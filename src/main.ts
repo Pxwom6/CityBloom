@@ -1,5 +1,6 @@
 import { clearAlive, takeAlive } from './client/alive';
-import { installTouch } from './ui/touch';
+import { installPageGestures, installTouch } from './ui/touch';
+import { installBackGuard } from './client/backGuard';
 import { render, h } from 'preact';
 import './ui/styles/main.css';
 import { BUILD_ID, GAME_TITLE, IS_TEST_BUILD } from './config';
@@ -651,6 +652,13 @@ async function boot(): Promise<void> {
   render(h(App, { game }), document.getElementById('ui')!);
   // Long presses show titles, and phone sheets close by dragging (M49).
   installTouch(document.getElementById('ui')!);
+  // The browser's pinch, double tap and edge swipes stay off the game (phones).
+  installPageGestures(document.getElementById('scene')!);
+  // Back in a city (a phone's back swipe) steps out of what's open rather than leaving the page.
+  game.backGuard = installBackGuard(
+    () => game.mode === 'play' && !game.readOnly,
+    () => game.back(),
+  );
   if (IS_TEST_BUILD) installTestApi(game);
   // Built pages keep a copy of the game for offline play and offer new versions (not the dev server).
   if (import.meta.env.PROD) game.updates.start(`${import.meta.env.BASE_URL}sw.js`, import.meta.env.BASE_URL);
@@ -679,7 +687,10 @@ async function boot(): Promise<void> {
       message: `The page closed while a city of ${died.population} residents was showing (graphics: ${died.quality}); the browser may have closed it for memory`,
     });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') clearAlive();
+    if (document.visibilityState !== 'hidden') return;
+    clearAlive();
+    // A phone may close a hidden page: bring the autosave up to date while there's time.
+    void game.saveOnHide();
   });
   window.addEventListener('pagehide', clearAlive);
   // Anything the player does counts as moving the scene (M49: a still one draws fewer frames).

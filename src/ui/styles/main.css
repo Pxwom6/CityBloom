@@ -15,10 +15,24 @@ body {
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  /* An iPhone held sideways otherwise makes text bigger by itself. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /*
+   * Fingers scroll what scrolls and nothing more: a pinch or a double tap that began on a bar or a
+   * panel zoomed the whole page on a phone, leaving the game half off the screen. The map takes
+   * every touch itself (`#scene`, below).
+   */
+  touch-action: pan-x pan-y;
 }
 #app {
   position: fixed;
   inset: 0;
+  touch-action: pan-x pan-y;
+}
+/* On each element as well (no weight, so a rule that takes the fingers itself still wins). */
+:where(#ui *) {
+  touch-action: pan-x pan-y;
 }
 #scene {
   position: absolute;
@@ -119,9 +133,11 @@ body {
     background var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out);
 }
-.btn:hover {
-  background: #fff;
-  border-color: var(--color-border-strong);
+@media (hover: hover) {
+  .btn:hover {
+    background: #fff;
+    border-color: var(--color-border-strong);
+  }
 }
 .btn:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -258,8 +274,10 @@ body {
   font-size: var(--font-size-xs);
   padding: 2px var(--space-2);
 }
-.debug .btn:hover {
-  background: rgba(255, 255, 255, 0.18);
+@media (hover: hover) {
+  .debug .btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
 }
 
 .hint {
@@ -351,8 +369,19 @@ body {
   width: 1.4rem;
   height: 1.4rem;
 }
-.tool-btn:hover:not(:disabled) {
-  background: var(--color-accent-soft);
+/*
+ * Hover styles apply only where a pointer can hover: after a tap a touch screen keeps the tapped
+ * button "hovered" until the next touch elsewhere, which left the tool just chosen pale with a white
+ * label nobody could read.
+ */
+@media (hover: hover) {
+  .tool-btn:hover:not(:disabled) {
+    background: var(--color-accent-soft);
+  }
+  /* The tool that's out keeps its blue under the mouse too (its label is white). */
+  .tool-btn.active:hover:not(:disabled) {
+    background: var(--color-accent-strong);
+  }
 }
 .tool-btn.active {
   background: var(--color-accent);
@@ -694,9 +723,11 @@ body {
     transform var(--duration-fast) var(--ease-out),
     background var(--duration-fast) var(--ease-out);
 }
-.shell-btn:hover:not(:disabled) {
-  background: var(--color-surface-strong);
-  transform: translateX(3px);
+@media (hover: hover) {
+  .shell-btn:hover:not(:disabled) {
+    background: var(--color-surface-strong);
+    transform: translateX(3px);
+  }
 }
 .shell-btn:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -712,8 +743,10 @@ body {
   color: #fff;
 }
 /* As specific as the plain hover rule, so hovering keeps the white label on blue. */
-.shell-btn.primary:hover:not(:disabled) {
-  background: var(--color-accent-strong);
+@media (hover: hover) {
+  .shell-btn.primary:hover:not(:disabled) {
+    background: var(--color-accent-strong);
+  }
 }
 .shell-btn.quiet {
   background: transparent;
@@ -726,8 +759,10 @@ body {
   color: var(--color-text-inverse);
   box-shadow: none;
 }
-.shell-btn.ghost:hover:not(:disabled) {
-  background: rgba(18, 26, 36, 0.66);
+@media (hover: hover) {
+  .shell-btn.ghost:hover:not(:disabled) {
+    background: rgba(18, 26, 36, 0.66);
+  }
 }
 .shell-btn .slot-meta {
   color: inherit;
@@ -777,8 +812,10 @@ body {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-.menu-tutorial:hover b {
-  text-decoration-thickness: 2px;
+@media (hover: hover) {
+  .menu-tutorial:hover b {
+    text-decoration-thickness: 2px;
+  }
 }
 .menu-sub {
   gap: var(--space-3);
@@ -803,8 +840,10 @@ body {
   font-weight: var(--font-weight-medium);
   cursor: pointer;
 }
-.menu-back:hover {
-  background: rgba(18, 26, 36, 0.7);
+@media (hover: hover) {
+  .menu-back:hover {
+    background: rgba(18, 26, 36, 0.7);
+  }
 }
 .menu-back svg {
   width: 1.1em;
@@ -888,8 +927,10 @@ body {
   cursor: pointer;
   transition: background var(--duration-fast) var(--ease-out);
 }
-.menu-card:hover {
-  background: rgba(18, 26, 36, 0.72);
+@media (hover: hover) {
+  .menu-card:hover {
+    background: rgba(18, 26, 36, 0.72);
+  }
 }
 .menu-card:focus-visible,
 .menu-back:focus-visible,
@@ -944,10 +985,12 @@ body {
   opacity: 0.88;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
 }
-.menu-link:hover {
-  opacity: 1;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+@media (hover: hover) {
+  .menu-link:hover {
+    opacity: 1;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 .menu-link svg {
   width: 1.15em;
@@ -1945,8 +1988,10 @@ body {
   padding: 2px var(--space-1);
   border-radius: var(--radius-sm);
 }
-.stat-btn:hover {
-  background: var(--color-accent-soft);
+@media (hover: hover) {
+  .stat-btn:hover {
+    background: var(--color-accent-soft);
+  }
 }
 .topbar .stat .sub {
   font-size: var(--font-size-xs);
@@ -2513,8 +2558,10 @@ body {
   color: var(--color-text);
   cursor: pointer;
 }
-.map-item:hover {
-  background: var(--color-accent-soft);
+@media (hover: hover) {
+  .map-item:hover {
+    background: var(--color-accent-soft);
+  }
 }
 .map-item.active {
   background: var(--color-accent);
@@ -2774,8 +2821,10 @@ body {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.thought:hover {
-  background: var(--color-surface-sunken);
+@media (hover: hover) {
+  .thought:hover {
+    background: var(--color-surface-sunken);
+  }
 }
 .thought svg {
   width: 14px;
@@ -3583,8 +3632,10 @@ body {
   text-align: left;
   cursor: pointer;
 }
-.district-row:hover {
-  background: var(--color-accent-soft);
+@media (hover: hover) {
+  .district-row:hover {
+    background: var(--color-accent-soft);
+  }
 }
 .district-row.active {
   border-color: var(--color-accent);
@@ -3989,9 +4040,13 @@ body {
   cursor: pointer;
   white-space: nowrap;
 }
-.room-chip.active,
-.room-chip:hover {
+.room-chip.active {
   border-color: var(--color-accent);
+}
+@media (hover: hover) {
+  .room-chip:hover {
+    border-color: var(--color-accent);
+  }
 }
 .room-chip.busy {
   background: rgba(227, 154, 33, 0.16);
@@ -6099,6 +6154,16 @@ body {
   :is(.btn.small, .btn.small.danger, .shell-btn, .map-item, .topbar .stat-btn, .topbar .goals-btn),
 #ui[data-phone] :is(input[type='text'], input[type='number'], input[type='search'], textarea) {
   min-height: 44px;
+}
+/*
+ * Fields a player types in: Safari on an iPhone zooms the page in on a field whose text is under
+ * 16 px and stays zoomed (the page's viewport also says not to, index.html).
+ */
+#ui[data-phone] :is(input[type='text'], input[type='search'], input:not([type]), textarea):not([readonly]) {
+  font-size: max(16px, var(--font-size-md));
+}
+#ui[data-phone] .friends-ways .field input:not([readonly]) {
+  font-size: max(16px, var(--font-size-lg));
 }
 #ui[data-phone] .btn.small {
   padding-left: var(--space-3);

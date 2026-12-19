@@ -782,6 +782,10 @@ export interface TestApi {
       installed: boolean;
       saves: SavesKept;
       savesAsked: number;
+      /** The guard on the browser's Back in a city: its step is in the history, Backs caught so far. */
+      back: { armed: boolean; caught: number };
+      /** Saves made because the page was hidden. */
+      hideSaves: number;
     };
     /** First-launch graphics check: running, and its last answer. */
     graphics: { checking: boolean; result: CheckResult | null };
@@ -1934,6 +1938,8 @@ export function installTestApi(game: Game): TestApi {
         installed: game.install.installed,
         saves: game.keeper.state,
         savesAsked: game.keeper.asks,
+        back: { armed: !!game.backGuard?.armed, caught: game.backGuard?.caught ?? 0 },
+        hideSaves: game.hideSaves,
       },
       graphics: { checking: !!game.graphicsCheck, result: game.graphicsResult },
       newCity: { host: game.hostKind, region: game.regionParam },

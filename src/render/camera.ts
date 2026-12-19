@@ -474,6 +474,13 @@ export class CameraController {
     e: Event & { scale?: number; rotation?: number; clientX?: number; clientY?: number },
   ): void => {
     e.preventDefault();
+    // An iPhone or iPad sends these for two fingers on the screen too, beside their pointer events:
+    // the fingers already move the camera (`moveGesture`), so a second zoom and turn from the same
+    // pinch made it stutter. Only a trackpad's gestures (no finger down) are read here.
+    if (this.touches.size > 0) {
+      this.gesture = null;
+      return;
+    }
     const scale = e.scale ?? 1;
     const rotation = e.rotation ?? 0;
     if (e.type === 'gesturestart') {

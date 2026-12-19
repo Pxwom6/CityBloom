@@ -12,6 +12,34 @@ const SLOP = 10;
 const CLOSE_DRAG = 80;
 /** How long a title's bubble stays (ms). */
 const BUBBLE_MS = 4000;
+/** How near a side of the screen (px) a touch on the map begins for the browser's back swipe to be turned down. */
+export const EDGE_SWIPE = 24;
+
+/** Whether a touch that begins at `x` on a screen `width` wide begins at its left or right edge. */
+export function atScreenEdge(x: number, width: number): boolean {
+  return x < EDGE_SWIPE || x > width - EDGE_SWIPE;
+}
+
+/**
+ * Keep the browser's own touch gestures off the game (phones, Safari above all):
+ * - a pinch anywhere zooms the map or nothing, never the page (Safari asks first with `gesturestart`;
+ *   the stylesheet's `touch-action` says the same to every browser);
+ * - a finger that starts on the map at a side of the screen pans or draws: Safari would take it as
+ *   its back or forward swipe (the back guard, `backGuard.ts`, catches the swipes it still takes).
+ */
+export function installPageGestures(canvas: HTMLElement, doc: Document = document): void {
+  if (!(navigator.maxTouchPoints > 0)) return;
+  const stop = (e: Event) => e.preventDefault();
+  for (const type of ['gesturestart', 'gesturechange'] as const) doc.addEventListener(type, stop);
+  canvas.addEventListener(
+    'touchstart',
+    (e) => {
+      const t = e.changedTouches[0];
+      if (t && e.cancelable && atScreenEdge(t.clientX, window.innerWidth)) e.preventDefault();
+    },
+    { passive: false },
+  );
+}
 
 export function installTouch(root: HTMLElement): void {
   let press: { timer: ReturnType<typeof setTimeout>; x: number; y: number; id: number } | null = null;

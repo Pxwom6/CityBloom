@@ -347,6 +347,18 @@ export class ToolManager {
     else this.game.openScreen('pause');
   }
 
+  /**
+   * The browser's Back in a city (a phone's back swipe, `backGuard.ts`): what Escape does, one step
+   * at a time. Photo mode steps out of picking, then out of photo mode.
+   */
+  back(): void {
+    const g = this.game;
+    if (g.photo) {
+      if (g.photo.picking) g.setPhoto({ picking: false });
+      else g.exitPhoto();
+    } else this.escape();
+  }
+
   private onKey(e: KeyboardEvent): void {
     if (typingIn(e)) return;
     // Menus handle their own keys.

@@ -3232,3 +3232,43 @@ The owner's brief: a short top level with sub-menus, every screen as it was, onl
   the menu itself. No tutorial or lesson card points at a main-menu button (all their targets are in a city); the
   words that named the old places (the tutorial's last card, the README, the Workshop guide) now say Play, Multiplayer
   or Create.
+
+## A real phone (the owner's iPhone in Safari, after phase 6)
+The owner played on an iPhone in Safari and found the camera, building by touch and the layout "funky". An audit
+in the phone emulation and of the code against what Safari really does gave 14 findings (the list is in
+PROGRESS.md, "A real phone"); the owner chose the first four. Real Safari can't run in the cloud VM (its engine
+can't be downloaded there), so each fix is tested by standing Safari's behaviour in (`e2e/phone-safari.spec.ts`)
+and listed for the owner to try on the phone.
+- *Safari's gesture events are ignored while a finger is on the map.* An iPhone sends `gesturestart/change/end`
+  for two fingers beside their pointer events; the camera read both, so one pinch zoomed and turned twice (replayed:
+  the zoom overshot 8–17 % and snapped back at every move, the turn flipped about 4° back and forth, and the view
+  ended 7 % too close). The fingers' own maths (the ground under them stays under them) is the one kept; a
+  trackpad's gestures (a Mac's Safari, no finger down) still zoom and turn.
+- *The page never zooms.* `touch-action: pan-x pan-y` on the page, `#app` and (weightless, so a rule that takes the
+  fingers itself still wins) every element of the interface: fingers scroll what scrolls, and a pinch or a double
+  tap on a bar or panel does nothing. Safari's `gesturestart` is also turned down anywhere on the page (touch
+  screens only). Tapping a text field zoomed Safari in, and it stayed zoomed: the viewport says `maximum-scale=1`
+  (an iPhone then doesn't zoom on focus) and a phone's text fields are 16 px or more. Zooming the page is given
+  up on purpose: the game has its own interface size setting, and a zoomed page left the game half off the screen.
+  `-webkit-text-size-adjust: 100%` stops an iPhone held sideways from enlarging text by itself.
+- *Back in a city steps out of what's open; it never leaves.* A city opens by a page navigation, so Safari's swipe
+  in from the left edge (easily made while moving the map) went back to the menu with the city unsaved. Now the
+  browser's Back does what Escape does, one step at a time (the tool, the panel, then the pause menu, and out of
+  the pause menu again); leaving is the pause menu's Quit, which saves first. How (`src/client/backGuard.ts`): the
+  city adds one step of its own to the history at the player's first press (browsers skip steps a page adds before
+  it is touched) and, when Back takes the page off it, goes forward onto it again; going forward rather than
+  adding a step each time keeps every later Back catchable. Not on the main menu (its sub-menus keep their own
+  steps), in the map editor, or on a visit to a neighbour's city (whose "Back to my city" is the browser's Back).
+- *A finger that starts on the map within 24 px of a side of the screen isn't offered to the browser* (its
+  `touchstart` default is refused), so Safari shouldn't take it as a back or forward swipe at all. Only on the map:
+  buttons at the screen's edge need their taps. Whether Safari honours it is for the phone to say; the guard above
+  holds either way.
+- *A hidden page saves.* A phone may close a page in the background without a word, so when the page is hidden
+  (another app, the lock screen, another tab) the autosave is brought up to date: only with autosaving on, not
+  within 15 s of the last save or the city's opening, and under every rule an autosave already keeps (never a
+  visit, a lesson's town, a quick match or a bankrupt city).
+- *Hover styles only where a pointer hovers* (`@media (hover: hover)` round all 15): a touch screen keeps a tapped
+  button "hovered" until the next touch elsewhere, and the hover's pale background under the active tool's white
+  label left the tool just chosen unreadable. The same pale-under-white showed with a mouse over the active tool:
+  it now keeps a (darker) blue there.
+

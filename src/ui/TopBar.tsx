@@ -117,7 +117,10 @@ export function TopBar() {
         </span>
       </button>
       <div class="stat">
-        <span class="label">Population</span>
+        <span class="label">
+          <span class="label-long">Population</span>
+          <span class="label-short">Pop.</span>
+        </span>
         <span class="value" data-testid="population">
           {formatNumber(st.population)}
         </span>

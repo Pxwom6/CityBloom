@@ -101,6 +101,8 @@ Layout:
 - [x] 13 Scenarios: Back and Play floated over the last row's words (the list scrolls inside the card)
 - [x] 14 Panels sized by Safari's tall `100vh` (now `--vh`, the height the browser shows)
 - [x] Smaller: the budget's column headers, the Battery saver tick, City history's header
+- [x] 15 (found reviewing every panel sideways) A scenario's top bar ran off a 667 px screen sideways, its menu
+  button out of reach (the goals are now a label over "2/3"; a bar that folds closes up and says "Pop.")
 
 **To try on the phone** (iPhone, Safari; nothing here can be checked in the VM):
 - Pinch and twist the map: smooth, no stutter, and it ends where the fingers put it. A pinch alone doesn't turn

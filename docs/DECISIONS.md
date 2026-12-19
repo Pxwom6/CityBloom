@@ -3315,4 +3315,11 @@ The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and th
 - *Scenarios' list scrolls inside its card* on a narrow screen (squeezed, its last rows ran on beneath Back and
   Play). Smaller: the budget's number columns keep a gap, a tick box keeps its size beside a long label (Battery
   saver's was squeezed), City history's "Since …" stays on one line.
-
+- *Sideways, a scenario's goals are a label over the count* ("Goals" over "2/3", "Won", "Lost"), as the bar's
+  other figures are. The city's name was already hidden there and "Goals 2/3 · 13 mo left" was squeezed to
+  "Goal…", yet the bar still ran 36 px past a 667 px screen (an iPhone SE held sideways), the menu button with
+  it. The months left are one tap away in the goals panel. A bar that still has to fold on a phone held sideways
+  also halves its gaps and shortens "Population" to "Pop.", rather than wrapping to a second row (height is
+  what a phone held sideways lacks). Found reviewing every panel sideways; the panel script's check missed it
+  (a button whose middle is off the screen had nothing "on top" of it, so it was skipped) and now counts any
+  button of a fixed bar that passes the edge.

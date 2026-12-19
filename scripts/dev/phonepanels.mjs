@@ -259,6 +259,14 @@ try {
             if (s.display === 'none' || s.visibility === 'hidden') continue;
             const r = el.getBoundingClientRect();
             if (!r.width && !r.height) continue;
+            // A fixed bar never scrolls: a button of its past the edge is lost, even one whose
+            // middle is off the screen (nothing is "on top" of a point out there).
+            if (el.closest('.topbar, .phone-bar') && (r.right > vw + 1 || r.left < -1)) {
+              out.push(
+                `${el.dataset.testid ?? el.getAttribute('aria-label') ?? 'a bar button'} off the screen`,
+              );
+              continue;
+            }
             // Under another layer (a sheet over the bar), or scrolled out of view: not counted.
             const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
             if (!top || !(el === top || el.contains(top) || top.contains(el))) continue;

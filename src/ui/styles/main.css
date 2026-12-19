@@ -3511,6 +3511,11 @@ body {
 .goals-btn.lost .sub {
   color: var(--color-negative);
 }
+/* The short forms: a phone held sideways shows them (below, with the phone's top bar). */
+.goals-btn :is(.goals-label, .goals-count),
+.topbar .label-short {
+  display: none;
+}
 .goal-list {
   list-style: none;
   margin: 0 0 var(--space-3);
@@ -6187,6 +6192,30 @@ body {
 }
 #ui[data-phone] .topbar .speed {
   gap: 2px;
+}
+/* Sideways, a scenario's goals read as the bar's other figures do (a label over the count): the name
+   and "Goals 1/3 · 13 mo left" were squeezed to "Goal…" and still pushed the menu button off a
+   667 px screen. A bar that folds there also closes its gaps up and shortens "Population". */
+#ui[data-phone][data-orient='landscape'] .goals-btn .sub {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .goals-btn :is(.goals-label, .goals-count) {
+  display: block;
+}
+#ui[data-phone][data-orient='landscape'] .goals-btn.won .goals-count {
+  color: var(--color-positive);
+}
+#ui[data-phone][data-orient='landscape'] .goals-btn.lost .goals-count {
+  color: var(--color-negative);
+}
+#ui[data-phone][data-orient='landscape'] .topbar.fold {
+  gap: var(--space-1);
+}
+#ui[data-phone][data-orient='landscape'] .topbar.fold .label-long {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .topbar.fold .label-short {
+  display: inline;
 }
 #ui[data-phone] .maps-menu {
   flex-wrap: wrap;

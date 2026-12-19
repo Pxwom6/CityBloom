@@ -311,3 +311,51 @@ test.describe('two fingers', () => {
     expect(u.distance, 'and do not zoom').toBeCloseTo(t.distance, -1);
   });
 });
+
+test.describe('a scenario sideways', () => {
+  test.use(phone('iPhone 13', 'landscape'));
+
+  test('a scenario city: the top bar fits a phone held sideways, its menu button on the screen', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const errs = watchErrors(page);
+    await settings(page, { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' });
+    await page.goto('./?scenario=holdline');
+    await page.waitForFunction(
+      () => window.__game?.ready === true && window.__game.getShell().mode === 'play',
+      null,
+      { timeout: 180_000 },
+    );
+    await page.getByTestId('scenario-begin').tap();
+    await page.evaluate(() => window.__game!.setSpeed(0));
+    await frames(page, 3);
+    // The goals as a label over the count, not a name and a line cut to "Goal…".
+    const goals = page.getByTestId('open-goals');
+    await expect(goals.locator('.goals-count')).toBeVisible();
+    await expect(goals.locator('.goals-count')).toHaveText(/^\d+\/\d+$/);
+    await expect(goals.locator('.goals-text')).toBeHidden();
+    await expect
+      .poll(() => phoneProblems(page, '[data-testid="topbar"]'), { message: 'the top bar' })
+      .toEqual([]);
+    const fits = await page.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>('[data-testid="topbar"]')!;
+      const menu = document.querySelector<HTMLElement>('[data-testid="menu-button"]')!;
+      const g = document.querySelector<HTMLElement>('[data-testid="open-goals"] .goals-count')!;
+      return {
+        spills: bar.scrollWidth - bar.clientWidth,
+        menuRight: menu.getBoundingClientRect().right,
+        width: innerWidth,
+        cut: g.scrollWidth - g.clientWidth,
+      };
+    });
+    expect(fits.spills, 'nothing spills out of the bar').toBeLessThanOrEqual(1);
+    expect(fits.menuRight, 'the menu button').toBeLessThanOrEqual(fits.width);
+    expect(fits.cut, 'the count is whole').toBeLessThanOrEqual(1);
+    // And the goals still open from it.
+    await goals.tap();
+    await expect(page.getByTestId('goals-panel')).toBeVisible();
+    await page.screenshot({ path: 'test-results/m49-phone-scenario-landscape.png', scale: 'css' });
+    errs.check();
+  });
+});

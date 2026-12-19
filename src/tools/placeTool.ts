@@ -4,7 +4,7 @@ import type { Command, CommandResult } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import { roadsidePose } from '../sim/world/civic';
 import type { Game } from '../game';
-import type { Tool, ToolPointer } from './tool';
+import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
 /**
  * Place civic buildings. The footprint snaps to the side of the nearest road, facing it, and
@@ -33,11 +33,36 @@ export class PlaceTool implements Tool {
   /** The civic building being moved (M14), or null when placing new ones. */
   moving: number | null = null;
 
+  /** The question a finger's tap put (build it here?), while it is open. */
+  private asked: ToolQuestion | null = null;
+
   constructor(private game: Game) {}
 
   activate(): void {}
 
+  /** Take back the question a tap put: the tool was left, or the ghost moved on. */
+  private dropQuestion(): void {
+    if (this.asked && this.game.question === this.asked) {
+      this.game.question = null;
+      this.game.notify();
+    }
+    this.asked = null;
+  }
+
+  /** Put the footprint and its hint away (after a build by touch, or a no). */
+  private clearGhost(): void {
+    this.seq++;
+    this.pose = null;
+    this.last = null;
+    this.covKey = '';
+    this.game.renderer.ghost.showFootprint(null, 'ok');
+    this.game.renderer.ghost.showCoverage(null);
+    this.clearLinkGhost();
+    this.game.setHint(null);
+  }
+
   deactivate(): void {
+    this.dropQuestion();
     // A preview still on its way back must not draw a footprint or a hint on the next tool (P11).
     this.seq++;
     this.armed = false;
@@ -80,6 +105,10 @@ export class PlaceTool implements Tool {
   }
 
   cancel(): boolean {
+    if (this.asked && this.game.question === this.asked) {
+      this.game.answer(false);
+      return true;
+    }
     if (this.moving === null) return false;
     // Escape puts a building being moved back where it was (nothing has changed yet).
     this.stopMove();
@@ -214,24 +243,28 @@ export class PlaceTool implements Tool {
     this.pose = roadsidePose(net, hit.seg, curve.length > def.w ? s : hit.s, side, def.d);
   }
 
-  private refresh(): void {
+  /**
+   * Draw the footprint and hint for where the building is now and ask the sim about it: resolves
+   * with its answer, or null if the footprint has moved on (or there is nothing to ask).
+   */
+  private refresh(): Promise<CommandResult | null> {
     const def = CIVIC.get(this.def)!;
     const cmd = this.command();
     const g = this.game.renderer.ghost;
     if (cmd?.type === 'buildRailLink') {
       this.hintFor(this.last?.res);
       const seq = ++this.seq;
-      void this.game.client.preview(cmd).then((r) => {
-        if (seq !== this.seq) return;
+      return this.game.client.preview(cmd).then((r) => {
+        if (seq !== this.seq) return null;
         this.last = { seq, res: r };
         this.showLink(r);
         this.hintFor(r);
+        return r;
       });
-      return;
     }
     if (!cmd || (cmd.type !== 'placeBuilding' && cmd.type !== 'moveBuilding')) {
       g.showFootprint(null, 'ok');
-      return;
+      return Promise.resolve(null);
     }
     const res = this.last?.res;
     const state = !res ? 'pending' : res.ok ? 'ok' : 'bad';
@@ -239,12 +272,13 @@ export class PlaceTool implements Tool {
     this.hintFor(res);
     this.previewCoverage();
     const seq = ++this.seq;
-    void this.game.client.preview(cmd).then((r) => {
-      if (seq !== this.seq) return;
+    return this.game.client.preview(cmd).then((r) => {
+      if (seq !== this.seq) return null;
       this.last = { seq, res: r };
       const st = r.ok ? 'ok' : 'bad';
       g.showFootprint({ x: cmd.x, z: cmd.z, hw: def.w / 2, hd: def.d / 2, angle: cmd.angle }, st, 8);
       this.hintFor(r);
+      return r;
     });
   }
 
@@ -287,15 +321,71 @@ export class PlaceTool implements Tool {
       return;
     }
     if (!p.ground) return;
+    // The footprint moves on: a question about where it was goes.
+    this.dropQuestion();
     this.computePose(p.ground);
-    this.refresh();
+    void this.refresh();
   }
 
   pointerDown(p: ToolPointer): void {
     if (!this.armed || p.button !== 0 || !p.ground) return;
     this.computePose(p.ground);
     const cmd = this.command();
+    if (cmd) this.build(cmd, false);
+  }
+
+  /**
+   * A finger's tap: the footprint goes where it would stand (it snaps to the road, so not always
+   * under the finger, which covers the spot anyway) with its hint, and a card asks before anything
+   * is built or paid. A tap elsewhere moves the footprint and asks again; a spot that won't do says
+   * why and asks nothing.
+   */
+  tap(p: ToolPointer): void {
+    this.pointer = { x: p.clientX, y: p.clientY };
+    if (!this.armed) {
+      this.game.setHint({ ...this.pointer, text: 'Pick a building from the bar below', tone: 'info' });
+      return;
+    }
+    if (!p.ground) return;
+    this.dropQuestion();
+    this.computePose(p.ground);
+    const cmd = this.command();
     if (!cmd) return;
+    this.last = null;
+    const defId = this.def;
+    void this.refresh().then((r) => {
+      if (!r?.ok || this.game.tools.activeId !== 'place' || this.def !== defId) return;
+      const def = CIVIC.get(defId)!;
+      const money = (n: number) => '$' + n.toLocaleString('en-US');
+      const demolish = (r.info?.demolish as number) ?? 0;
+      const stages = def.project?.stages;
+      const text =
+        cmd.type === 'moveBuilding'
+          ? `Moving the ${def.name.toLowerCase()} here costs ${money(r.cost)}.`
+          : stages
+            ? `${this.nameOf()} here costs ${money(stages[0]!.cost)} now, ${money(stages.reduce((a, s) => a + s.cost, 0))} in all.`
+            : `${this.nameOf()} here costs ${money(r.cost)}${demolish ? ` and replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}.`;
+      const q: ToolQuestion = {
+        ...this.pointer,
+        text,
+        yes: cmd.type === 'moveBuilding' ? 'Move it' : 'Build it',
+        no: 'Cancel',
+        onYes: () => {
+          this.asked = null;
+          this.build(cmd, true);
+        },
+        onNo: () => {
+          this.asked = null;
+          this.clearGhost();
+        },
+      };
+      this.asked = q;
+      this.game.ask(q);
+    });
+  }
+
+  /** Build (or move) as previewed. By touch the footprint is put away after: the next tap sets it again. */
+  private build(cmd: Command, touch: boolean): void {
     const moving = this.moving;
     const name = this.nameOf();
     void this.game.dispatch(cmd).then((r) => {
@@ -313,12 +403,18 @@ export class PlaceTool implements Tool {
           this.stopMove();
           return;
         }
+        // A finger isn't over the spot any more: no footprint left on the building just built
+        // (it read "Overlaps another building").
+        if (touch) {
+          this.clearGhost();
+          return;
+        }
       } else {
         this.game.audio?.play('error');
         this.game.setHint({ ...this.pointer, text: r.reason, tone: 'bad' });
       }
       this.last = null;
-      this.refresh();
+      void this.refresh();
     });
   }
 

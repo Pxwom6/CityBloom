@@ -269,7 +269,7 @@ export class ToolManager {
     };
     if (this.active === this.select) {
       this.select.pointerCancel();
-      this.game.select(this.game.renderer.pick(at.x, at.y));
+      this.game.select(this.game.renderer.pickNear(at.x, at.y));
     } else this.active.pointerMove(p);
   }
 
@@ -324,7 +324,11 @@ export class ToolManager {
       // The tool was left, or changed, between the press and the release: nothing to do.
       if (c.tool !== this.active) return;
       const p = this.pointer(e);
-      if (Math.hypot(e.clientX - c.x, e.clientY - c.y) <= clickSlop(c.type)) c.tool.pointerDown(p);
+      if (Math.hypot(e.clientX - c.x, e.clientY - c.y) <= clickSlop(c.type)) {
+        // A finger's tap shows what would happen and asks first, where the tool can (`Tool.tap`).
+        if (c.type === 'touch' && c.tool.tap) c.tool.tap(p);
+        else c.tool.pointerDown(p);
+      }
       // A pan: moves were not delivered while the camera held the pointer, so put the ghost and hint
       // back under it now.
       else c.tool.pointerMove(p);
@@ -339,6 +343,11 @@ export class ToolManager {
 
   /** Escape: cancel or leave the tool; with nothing left, close the open panel or pause. */
   private escape(): void {
+    // A question a tap put (build here? clear this?) is answered no first.
+    if (this.game.question) {
+      this.game.answer(false);
+      return;
+    }
     if (this.active.cancel()) return;
     // The map editor (M24) keeps its brush; its own bar has the way out.
     if (this.game.mode === 'editor') return;

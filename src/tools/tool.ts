@@ -46,6 +46,13 @@ export interface Tool {
    * make is dropped, and anything it began. The first finger's release still arrives.
    */
   pointerCancel?(): void;
+  /**
+   * A finger's tap, where a mouse would click (a `clickOnly` tool; a real phone): a finger can't
+   * hover to see where the thing would go or what it costs, and covers the spot as it taps, so the
+   * tool shows what would happen there and asks before it builds or clears (`game.ask`). Without
+   * it a tap is a click.
+   */
+  tap?(p: ToolPointer): void;
   key?(e: KeyboardEvent): boolean;
 }
 

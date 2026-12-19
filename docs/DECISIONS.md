@@ -3272,3 +3272,47 @@ and listed for the owner to try on the phone.
   label left the tool just chosen unreadable. The same pale-under-white showed with a mouse over the active tool:
   it now keeps a (darker) blue there.
 
+The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and the smaller ones):
+- *The map turns only once two fingers have clearly turned* (`TOUCH.twist`, 12°): a hand turns a few degrees in
+  every pinch, and with no threshold each zoom swung the map round (an 8° turn of the hand turned it 8°). Past the
+  threshold the view follows from where the fingers are then, so nothing jumps; a 40° twist turns the view 28°.
+  Zoom has no such threshold: a twist's small change of spread is expected, and a pinch is the commoner gesture.
+- *A flicked map glides on* (`TOUCH.glide`): when the last finger lets go while moving the map, it carries on at
+  that speed and dies away (time constant 0.32 s, about a third of a second's travel), the view moving with the
+  goal so the glide takes over from the finger without a hitch. Speeds are a share of the camera's distance, so
+  it feels the same at any zoom. No glide when the finger had come to rest (70 ms), after a slow drag, after a
+  pinch or twist (the map would slide off as the fingers lift; zoom itself doesn't glide), with reduced motion,
+  or when the browser took the touch. Any touch, key, wheel or camera move from the game stops it. Touch only:
+  a mouse's drag is as it was.
+- *By touch, a tap shows what would happen and asks first* (`Tool.tap`, for the place, stop and bulldoze tools):
+  a finger can't hover to see the footprint or the price, and covers the spot as it taps. The footprint goes where
+  the building would stand (it snaps to the road, so often not under the finger) with its hint, and a card says
+  "Wind turbines here costs $3,500." with Cancel and Build it; a tap elsewhere moves the footprint and asks again;
+  a spot that won't do says why and asks nothing. Clear lights up what the tap is on and asks "Clear this road?
+  Refund $175." (one stray tap took out 110 m of street). Roads already asked. One more tap per building is the
+  price of never building or clearing by accident; zoning and districts stay free strokes with undo a tap away,
+  and aimed disasters are left as they are (a deliberate toy). After a build by touch the footprint is put away
+  (it sat on the new building reading "Overlaps another building"). A mouse clicks exactly as before.
+- *The card stands clear of what it asks about*: on a phone it waits by the bottom bar, or under the top bar when
+  the tapped spot is in the lower half of the screen.
+- *A finger's tap has a finger's width* (`pickNear`, `FINGER_REACH` 24 px): a tap on bare ground means the nearest
+  building, vehicle or stop within reach, else the nearest road; a tap on something is still that thing (so a road
+  beside a building is still tappable). For the select tool, its long press, and Clear.
+- *Done stands above the options row* on a phone while a road is drawn (at the row's end it was off the screen),
+  and a row that scrolls sideways fades at the end that has more (`moreOf`), both ends in the middle.
+- *One sheet at a time*: with Build, More or a maps menu open the last tool's options step aside (and its hint
+  goes), and a Build button is as tall as its name needs ("Trade, research and ports").
+- *Sideways, the tools stand in two columns at the bottom left* (`--rail`), not in a third bar: a phone held
+  sideways is 390 px tall (about 340 in Safari), and the top bar, a tool's options and the tool bar left about
+  200 px of map, 60 with the Build sheet. Two columns of four rather than one of eight because eight 44 px
+  buttons don't fit Safari's height; at the bottom left because that is under the left thumb and clear of the top
+  bar, which stays as it is. Build, More and the maps open as a column beside the rail (the map keeps its full
+  height); a tool's options run along the bottom, one row (zones and brushes too: there is the width). What
+  stood at the left edge (the tutorial's card, a map's legend) stands beside the rail. Upright is unchanged.
+- *Heights go by the screen the browser shows* (`--vh`: `dvh`, or `vh` where a browser lacks it): Safari's `vh`
+  is the screen with its bars put away, so panels sized by it (the match lobby and peek, the battle map, the
+  photo panel, results) ran about 80 px under its bottom bar.
+- *Scenarios' list scrolls inside its card* on a narrow screen (squeezed, its last rows ran on beneath Back and
+  Play). Smaller: the budget's number columns keep a gap, a tick box keeps its size beside a long label (Battery
+  saver's was squeezed), City history's "Since …" stays on one line.
+

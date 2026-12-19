@@ -809,6 +809,15 @@ async function fingerPlace(
     return false;
   }
   await f.tap(at);
+  // By touch a building asks first with its price: yes builds it.
+  const yes = page.getByTestId('tool-question-yes');
+  if (
+    await yes
+      .waitFor({ timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false)
+  )
+    await yes.tap();
   const ok = await expect
     .poll(() => civicCount(page), { timeout: 15_000 })
     .toBeGreaterThan(n0)

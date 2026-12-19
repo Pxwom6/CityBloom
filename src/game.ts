@@ -95,6 +95,7 @@ import {
   loadSettings,
   saveSettings,
   type Settings,
+  prefersReducedMotion,
 } from './client/settings';
 import { typingIn } from './client/keys';
 import { atomBeats, blastSounds } from './render/atomFx';
@@ -2346,6 +2347,8 @@ export class Game {
     });
     this.renderer.atom.softFlash = s.reduceFlashes;
     this.renderer.controller.edgeScroll = s.edgeScroll;
+    // A flicked map glides on, unless the system asks for less motion.
+    this.renderer.controller.glide = !prefersReducedMotion();
     this.renderer.controller.pointerDevice = s.pointer;
     applyUiScale(s.uiScale);
   }

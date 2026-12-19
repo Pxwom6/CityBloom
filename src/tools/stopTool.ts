@@ -3,7 +3,7 @@ import { ROAD_TYPES } from '../data/roads';
 import type { Game } from '../game';
 import type { Vec2 } from '../sim/geom';
 import { roadUnderCursor } from './roadPick';
-import type { Tool, ToolPointer } from './tool';
+import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
 /**
  * Place bus stops: click beside a road. A depot's buses loop through every stop they reach. With
@@ -16,12 +16,24 @@ export class StopTool implements Tool {
   tram = false;
   private pointer = { x: 0, y: 0 };
   private seq = 0;
+  /** The question a finger's tap put (a stop here?), while it is open. */
+  private asked: ToolQuestion | null = null;
 
   constructor(private game: Game) {}
 
   activate(): void {}
 
+  /** Take back the question a tap put: the tool was left, or the finger moved on. */
+  private dropQuestion(): void {
+    if (this.asked && this.game.question === this.asked) {
+      this.game.question = null;
+      this.game.notify();
+    }
+    this.asked = null;
+  }
+
   deactivate(): void {
+    this.dropQuestion();
     // A preview still on its way back must not draw a marker or a hint on the next tool (P11).
     this.seq++;
     this.game.renderer.ghost.showMarker(null);
@@ -30,7 +42,9 @@ export class StopTool implements Tool {
   }
 
   cancel(): boolean {
-    return false;
+    if (!this.asked || this.game.question !== this.asked) return false;
+    this.game.answer(false);
+    return true;
   }
 
   /**
@@ -61,6 +75,8 @@ export class StopTool implements Tool {
   }
 
   pointerMove(p: ToolPointer): void {
+    // The finger moved on: a question about where it was goes.
+    this.dropQuestion();
     this.pointer = { x: p.clientX, y: p.clientY };
     const g = this.spot(p);
     if (!g) return;
@@ -88,10 +104,55 @@ export class StopTool implements Tool {
     });
   }
 
+  /**
+   * A finger's tap: the stop's marker goes where it would stand (on the road, not always under the
+   * finger) and a card asks before it is built and paid for.
+   */
+  tap(p: ToolPointer): void {
+    this.dropQuestion();
+    this.pointer = { x: p.clientX, y: p.clientY };
+    const g = this.spot(p);
+    if (!g) return;
+    const seq = ++this.seq;
+    const tram = this.tram;
+    void this.game.client.preview({ type: 'placeStop', x: g.x, z: g.z, tram }).then((r) => {
+      if (seq !== this.seq || this.game.tools.activeId !== 'stop') return;
+      const ghost = this.game.renderer.ghost;
+      if (!r.ok) {
+        ghost.showSnap(null);
+        ghost.showMarker(r.at ?? null);
+        this.game.setHint({ ...this.pointer, text: r.reason, tone: 'bad' });
+        return;
+      }
+      ghost.showSnap(r.info as { x: number; z: number });
+      ghost.showMarker(null);
+      this.game.setHint(null);
+      const q: ToolQuestion = {
+        ...this.pointer,
+        text: `A ${tram ? 'tram' : 'bus'} stop here costs $${TRANSIT.stopCost}.`,
+        yes: 'Build it',
+        no: 'Cancel',
+        onYes: () => {
+          this.asked = null;
+          ghost.showSnap(null);
+          this.place(g, tram);
+        },
+        onNo: () => {
+          this.asked = null;
+          ghost.showSnap(null);
+        },
+      };
+      this.asked = q;
+      this.game.ask(q);
+    });
+  }
+
   pointerDown(p: ToolPointer): void {
     const at = p.button === 0 ? this.spot(p) : null;
-    if (!at) return;
-    const tram = this.tram;
+    if (at) this.place(at, this.tram);
+  }
+
+  private place(at: Vec2, tram: boolean): void {
     void this.game.dispatch({ type: 'placeStop', x: at.x, z: at.z, tram }).then((r) => {
       if (r.ok) {
         this.game.audio?.play('build');

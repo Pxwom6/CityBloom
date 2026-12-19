@@ -73,41 +73,38 @@ holds the phase's end too. Reasons for every call are in `docs/DECISIONS.md`, "P
 brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 5 is complete and
 merged (its notes stay below and in git).
 
-## A real phone (after phase 6): in progress
+## A real phone (after phase 6): fixed in the emulation, to try on the phone
 The owner plays on an **iPhone in Safari** and found the camera, building by touch and the layout "funky"
-(19 December 2026). Branch `claude/gracious-hamilton-lc9zao` (from `main` at PR #25's merge); no pull request yet
-(the owner hasn't asked for one). An audit (phone emulation, plus the code read against what Safari really does)
-found 14 things; the owner picks what to fix, a few at a time. Real Safari can't run in the cloud VM, so each fix
-stands Safari's behaviour in (`e2e/phone-safari.spec.ts`, `tests/backGuard.test.ts`) and goes on the list below
-for the owner's phone. Reasons in `docs/DECISIONS.md`, "A real phone".
+(19 December 2026). Branch `claude/gracious-hamilton-lc9zao` (from `main` at PR #25's merge); no pull request (the
+owner merges the branch into `main`). An audit (phone emulation, plus the code read against what Safari
+really does) found 14 things; all are fixed. Real Safari can't run in the cloud VM, so each fix stands Safari's
+behaviour in (`e2e/phone-safari.spec.ts`, `tests/backGuard.test.ts`, `tests/cameraTouch.test.ts`) and is on the
+list below for the owner's phone. Reasons in `docs/DECISIONS.md`, "A real phone".
 
 Camera:
 - [x] 1 A pinch or twist was applied twice on an iPhone (Safari's gesture events beside the fingers' own)
-- [ ] 2 Every pinch also turns the map (no twist threshold: a hand that turns 8° turns the map 8°)
-- [ ] 3 No glide after a pan or pinch (the map stops dead)
+- [x] 2 Every pinch also turned the map (now only past a 12° twist)
+- [x] 3 No glide after a flick (the map now glides on and dies away; not after a pinch)
 - [x] 4 The whole page could zoom (a pinch or double tap on a bar or panel; tapping a text field under 16 px)
 - [x] 5 A swipe in from the left edge left the city, unsaved (Back now steps out of what's open; a hidden page saves)
 
 Building by touch:
-- [ ] 6 A tap builds at once, blind (the ghost shows only after a half-second hold and sits under the finger; no
-  question, though roads ask; after a build the hint turns red, "Overlaps another building")
-- [ ] 7 Clear removes on one tap, with no question (a tap took out 110 m of street)
-- [ ] 8 Selecting needs an exact hit (a tap 24 px beside a small building selects nothing)
-- [ ] 9 The road's Done button is off the screen (the end of the options row, which scrolls sideways with no cue;
-  curve and one-way too; building lists cut mid-word)
+- [x] 6 A tap built at once, blind (a tap now shows the footprint and asks with the price; no red hint after)
+- [x] 7 Clear removed on one tap (it asks, with the refund)
+- [x] 8 Selecting needed an exact hit (a tap on bare ground takes what is within 24 px)
+- [x] 9 The road's Done button was off the screen (it stands above the options row; rows fade where there is more)
 
 Layout:
 - [x] 10 A tapped button stayed washed out (the hover style stuck after a tap)
-- [ ] 11 Sideways leaves little map (the bars stack: about 200 of 390 px with a tool out, 60 with the Build sheet)
-- [ ] 12 Sheets stack (Build opens over the last tool's options; "Trade, research and ports" is clipped)
-- [ ] 13 Scenarios: Back and Play float over the last row's words
-- [ ] 14 Some panels are sized by `100vh`, Safari's tall viewport (the match lobby and peek, the battle map, the
-  photo panel, results: about 80 px under Safari's bottom bar)
-- Smaller: the budget's column headers touch ("This monthPer month"), the Battery saver tick is undersized, City
-  history's header wraps. The notch and home bar spacing looked right with safe areas emulated.
+- [x] 11 Sideways left little map (the tools are a two-column rail at the bottom left; sheets open beside it)
+- [x] 12 Sheets stacked (one at a time now; "Trade, research and ports" fits)
+- [x] 13 Scenarios: Back and Play floated over the last row's words (the list scrolls inside the card)
+- [x] 14 Panels sized by Safari's tall `100vh` (now `--vh`, the height the browser shows)
+- [x] Smaller: the budget's column headers, the Battery saver tick, City history's header
 
 **To try on the phone** (iPhone, Safari; nothing here can be checked in the VM):
-- Pinch and twist the map: smooth, no stutter, and it ends where the fingers put it.
+- Pinch and twist the map: smooth, no stutter, and it ends where the fingers put it. A pinch alone doesn't turn
+  the map; a deliberate twist does. Flick the map: it glides and settles (too far, too short? `TOUCH.glide`).
 - Pinch and double-tap on the bottom bar, the top bar and an open panel: the page doesn't zoom. Tap a text field
   (a save's name, a city's name, a join code): no zoom in, and the page is where it was when the keyboard closes.
 - Swipe in from the left edge while moving the map: the map moves (or, if Safari still takes the swipe, the tool
@@ -116,17 +113,12 @@ Layout:
 - Leave Safari for another app with a city open, wait, come back (or let iOS close the tab): Load city shows an
   autosave from when you left.
 - Tap Roads, Zones, Build: the button stays blue with its name readable. Held sideways, text is its usual size.
-
-Checked in the cloud VM (19 December 2026): typecheck and lint clean; `tests/backGuard.test.ts` 5 of 5 (the whole
-unit suite was 2,199 of 2,199 before the change); `e2e/phone-safari.spec.ts` 2 of 2, `e2e/m49-phone.spec.ts` 5 of 5
-(a town by touch on both phones, both ways up, and two fingers), `e2e/review-touch.spec.ts` 2 of 2,
-`e2e/m39-touch-scale.spec.ts` 1 of 1, `e2e/menu-tidy.spec.ts` its first 3 (the back gesture among them). The
-menu's "every button can be reached" tests (140 %, and by touch on each phone) run out of their 4 minutes here,
-still stepping through the buttons: the 140 % one does the same on an unchanged build of `main` in this VM (the
-menu's town draws slowly in software), so run `menu-tidy` on the Mac.
-
-Audit tools kept in the session's scratchpad only (not in the repo): a probe that replays Safari's pinch, and a
-picture run of building by touch; `scripts/dev/phoneshot.mjs` and `phonepanels.mjs` cover the layout.
+- Build → Power → Wind turbines, tap beside a road: the footprint shows and a card asks with the price; Build it
+  builds. Clear, tap a road: it asks first. Select, tap just beside a small building: it's picked.
+- Draw a road by taps: Done is above the options row. Drag the options row sideways: its faded end shows more.
+- Hold the phone sideways: the tools are at the bottom left, Build opens beside them, and the map keeps its height.
+  In Safari (not installed) check the rail's eight buttons all show above the home bar.
+- Open a quick match's lobby and the photo panel in Safari: their last buttons are above Safari's bottom bar.
 
 ## Menu tidy (after phase 6)
 The owner asked for a tidier main menu (28 November 2026): its 13 buttons are now Continue, **Play** (New city,

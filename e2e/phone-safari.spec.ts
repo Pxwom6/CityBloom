@@ -101,8 +101,8 @@ test('iPhone: a pinch moves the camera once, the page never zooms, a tapped tool
   expect(pinched.distance / 200, 'the pinch zooms once').toBeCloseTo(1, 2);
   expect(pinched.yaw).toBeCloseTo(0, 3);
 
-  // A twist of 40 degrees turns the view 40 degrees (it came out 4 degrees short, flipping back
-  // and forth on the way).
+  // A twist of 40 degrees turns the view once: 28 degrees, the view following from where the
+  // fingers passed the 12 degree threshold (read twice, it flipped back and forth on the way).
   await frame();
   const at = (deg: number, r = 80) => ({
     x: c.x + r * Math.cos((deg * Math.PI) / 180),
@@ -110,8 +110,8 @@ test('iPhone: a pinch moves the camera once, the page never zooms, a tapped tool
   });
   await safariTwo(page, at(180), at(0), at(220), at(40));
   const twisted = await cam();
-  expect(twisted.yaw, 'the twist turns once').toBeCloseTo((40 * Math.PI) / 180, 2);
-  expect(twisted.distance / 600).toBeCloseTo(1, 2);
+  expect(Math.abs(twisted.yaw - (28 * Math.PI) / 180), 'the twist turns once').toBeLessThan(0.06);
+  expect(twisted.distance / 600).toBeCloseTo(1, 1);
 
   // A trackpad's gesture (a Mac's Safari: no finger on the screen) still zooms.
   await frame();

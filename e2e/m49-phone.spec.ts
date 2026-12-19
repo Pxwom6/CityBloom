@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { watchErrors, clickMain } from './helpers';
 import {
+  answerTap,
   fingers,
   holdForSpot,
   phone,
@@ -98,6 +99,10 @@ async function buildTown(page: Page, f: Fingers, orient: Orient, tag: string): P
     await pickBuilding(page, category, def);
     const p = await holdForSpot(page, f, spots, def);
     await f.tap(p);
+    // The tap shows the footprint and asks, with the price: nothing is built or paid until yes.
+    await expect(page.getByTestId('tool-question')).toBeVisible({ timeout: 15_000 });
+    expect((await counts(page)).civics, 'nothing built before the yes').toBe(n);
+    await answerTap(page);
     // (A wind farm may stand several turbines on the spot.)
     await expect.poll(async () => (await counts(page)).civics, { timeout: 15_000 }).toBeGreaterThan(n);
   };
@@ -167,8 +172,19 @@ async function buildTown(page: Page, f: Fingers, orient: Orient, tag: string): P
   const n = (await counts(page)).civics;
   await pickBuilding(page, 'parks', 'park_small');
   const p = await holdForSpot(page, f, [...south, ...north], 'a park');
+  // A tap asks first; Cancel builds nothing and puts the footprint away, a second tap and Build it builds.
   await f.tap(p);
+  await answerTap(page, 'costs $', false);
+  await frames(page, 2);
+  expect((await counts(page)).civics).toBe(n);
+  await f.tap(p);
+  await answerTap(page);
   await expect.poll(async () => (await counts(page)).civics, { timeout: 15_000 }).toBe(n + 1);
+  // Nothing is left over the new park saying it overlaps a building.
+  await frames(page, 3);
+  expect(
+    await page.evaluate(() => document.querySelector('[data-testid="tool-hint"]')?.textContent ?? ''),
+  ).not.toContain('Overlaps');
   await page.getByTestId('tool-undo').tap();
   await expect.poll(async () => (await counts(page)).civics, { timeout: 15_000 }).toBe(n);
   await page.getByTestId('tool-select').tap();

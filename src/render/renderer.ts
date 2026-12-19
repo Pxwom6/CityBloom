@@ -112,6 +112,12 @@ export const DEFAULT_FOV = 45;
 /** The tallest roofs above the ground (m): the sky needle's is 130 m. */
 const SHADOW_TOP = 140;
 
+/**
+ * How far (px) from a tap something small may be and still be what the finger meant: a tap on bare
+ * ground looks this far round for a building, a vehicle or a road (a mouse points exactly).
+ */
+export const FINGER_REACH = 24;
+
 export class GameRenderer {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -520,6 +526,25 @@ export class GameRenderer {
       if (hit && hit.d <= net.halfWidth(hit.seg) + 1) return { kind: 'road', id: hit.seg };
     }
     return null;
+  }
+
+  /**
+   * What a finger's tap at a screen position means: what is under it, or, on bare ground, the
+   * nearest thing within `reach` px (a finger is wider than the small things it taps; a building
+   * or a vehicle before a road).
+   */
+  pickNear(clientX: number, clientY: number, reach = FINGER_REACH): ReturnType<GameRenderer['pick']> {
+    const exact = this.pick(clientX, clientY);
+    if (exact) return exact;
+    let road: ReturnType<GameRenderer['pick']> = null;
+    for (const r of [reach / 2, reach])
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        const hit = this.pick(clientX + Math.cos(a) * r, clientY + Math.sin(a) * r);
+        if (hit && hit.kind !== 'road') return hit;
+        road ??= hit;
+      }
+    return road;
   }
 
   /** Building under a screen position: marches the view ray and tests lot boxes by height. */

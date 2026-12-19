@@ -121,6 +121,29 @@ Layout:
 - Hold the phone sideways: the tools are at the bottom left, Build opens beside them, and the map keeps its height.
   In Safari (not installed) check the rail's eight buttons all show above the home bar.
 - Open a quick match's lobby and the photo panel in Safari: their last buttons are above Safari's bottom bar.
+- Open a scenario and hold the phone sideways: the top bar ends on the screen, with the menu button at its right.
+
+**Checked in the cloud VM** (19 December 2026, Playwright's Chromium on SwiftShader; phone emulation, not Safari):
+- `npm run typecheck`, `npm run lint` clean; `npm test` 2,215 of 2,215 (216 files).
+- Every phone panel upright and sideways (`phonepanels.mjs`, 41 scenes sideways): pictures looked at; the only
+  button past an edge is the road options' last one, in a row that scrolls.
+- E2E, phones and touch: `phone-safari` 2, `m49-phone` 6 (a town by touch on iPhone and Pixel, both ways up; two
+  fingers; a scenario's top bar sideways), `m43-phone` 2, `m44-phone` 4, `m45-phone` 4, `m46-phone` 4,
+  `m47-phone` 4, `m48-phone` 6, `m49-join`, `m33-narrow`, `m39-narrow`, `m39-touch-scale`, `review-touch` 2,
+  `m42-tutorial`, `m42-learn`: all pass. Desktop: `m18-scenarios`, `fix-input`, `fix-roads`, `fix-stops`,
+  `fixes-ui` pass but for the timeouts below.
+- **Fail here, and the same on a build of `main`** (this VM's software renderer: a hover or click takes 3–5 s):
+  `fix-layout` P13 tooltips (4, each hovers 60 buttons in 180 s) and two of its P14 thought-feed tests (the
+  disasters menu both times and one other, a different one each run: the feed changes cards every 4.5 s; its
+  other 20 pass), `fix-input` P4 "opening a category arms nothing" (180 s), `menu-tidy` "every button can be
+  reached" at 140 % (240 s; its by-touch variants time out here too and were not compared with `main`).
+- Failed once in a long run, passed alone and on `main`: `fix-roads` P2 (it takes most of its 180 s here),
+  `m43-phone` online (the one-minute match ended while the test was mid-step).
+- **Found, not from this work, not fixed:** `m39-battlemap` "the battle map is a sheet across the width, and works
+  by touch" fails here and on `main` alike: on a 390 × 844 phone the map's picture is 140 px tall (the test wants
+  over 150). The sheet's orders and log leave the picture its 11 rem minimum. Open.
+- Not run here (too slow for the VM; run on the Mac): `phase6-finale` (its `fingerPlace` now answers the tap's
+  card), `menu-tidy`'s reachability tests, the full e2e suite.
 
 ## Menu tidy (after phase 6)
 The owner asked for a tidier main menu (28 November 2026): its 13 buttons are now Continue, **Play** (New city,

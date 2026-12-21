@@ -3323,3 +3323,17 @@ The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and th
   what a phone held sideways lacks). Found reviewing every panel sideways; the panel script's check missed it
   (a button whose middle is off the screen had nothing "on top" of it, so it was skipped) and now counts any
   button of a fixed bar that passes the edge.
+- *The battle map on a phone is laid out for a phone* (the owner asked after the list above was done). It was a
+  sheet like every other panel: at most 62 % of the height and scrolling, which left the picture its 11 rem
+  minimum (140 px of map on an iPhone 13, under the spec's own 150) and, sideways, the orders under the screen's
+  edge. Upright the sheet now takes all the room between the top bar and the tools and the picture what the rest
+  leaves (282 px there, never under 12.5 rem): a battle map is its picture, and the city behind it is a tap on
+  the close button away. Sideways it runs from the tools' rail to the right edge as two columns: the picture down
+  the left, kept in place, and beside it the title, then the orders, then who is left and what was sent. The
+  orders come before the status there because they are what a commander must reach without scrolling (an iPhone's
+  height sideways holds the title, All and None, and the four orders as two rows of two, each a full 44 px press); the
+  clock shows only the time so far, so the title fits. No change to the map's markup order, a tablet or a
+  desktop window. Its buttons are 44 px on a phone (the narrow window's 36 to 40 px rules had outranked the
+  phone's). On a touch screen its hint reads for a finger ("Tap units to choose them, or press All", "tap a
+  building on the map"): a finger's drag moves the picture and never draws a box, so the mouse's words sent
+  a phone's player looking for something that isn't there.

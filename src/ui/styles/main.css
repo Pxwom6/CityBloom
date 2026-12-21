@@ -6107,6 +6107,89 @@ body {
   height: 2.5rem;
   margin: -1.25rem 0 0 0;
 }
+/* The battle map on a phone. It was a sheet like any other (at most 62 % of the height, scrolling),
+   which left its picture the 11 rem minimum (140 px of map on an iPhone) and, sideways, the orders
+   below the fold. Upright it takes all the room between the bars and the picture what the rest
+   leaves. Sideways it runs from the tools to the right edge: the picture down the left, kept in
+   place, and beside it the title, then the orders (they are what must be in reach), then who is
+   left and what was sent, scrolling if they must. */
+#ui[data-phone][data-orient='portrait'] aside.battle-map {
+  height: calc(
+    calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 1.5rem - env(safe-area-inset-top)
+  );
+  max-height: none;
+}
+#ui[data-phone][data-orient='portrait'] .battle-map .battle-map-stage {
+  min-height: 12.5rem;
+}
+#ui[data-phone][data-orient='landscape'] aside.battle-map {
+  left: var(--rail);
+  width: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
+  grid-auto-rows: min-content;
+  align-content: start;
+  column-gap: var(--space-2);
+}
+#ui[data-phone][data-orient='landscape'] .battle-map .battle-map-stage {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: start;
+  position: sticky;
+  top: var(--space-2);
+  /* The sheet's own height, less its edges: from under the top bar to the bottom of the screen. */
+  height: calc(
+    calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 3 * var(--space-2) - 2px -
+      env(safe-area-inset-top) - max(var(--space-2), env(safe-area-inset-bottom))
+  );
+  min-height: 0;
+  margin: var(--space-2) 0 0;
+}
+#ui[data-phone][data-orient='landscape'] .battle-map > header {
+  grid-column: 2;
+  grid-row: 1;
+  padding-left: 0;
+  padding-right: 0;
+}
+/* (The handle that says "drag me away" would stand in the middle of the sheet here; the drag and
+   the close button both still work.) */
+#ui[data-phone][data-orient='landscape'] .battle-map > header::before {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .battle-map h2 {
+  font-size: var(--font-size-md);
+}
+#ui[data-phone][data-orient='landscape'] .battle-map-clock-of {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .battle-map .battle-map-orders {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 0 0 var(--space-2);
+}
+#ui[data-phone][data-orient='landscape'] .battle-map .battle-map-status {
+  grid-column: 2;
+  grid-row: 3;
+  padding: 0 0 var(--space-2);
+}
+#ui[data-phone][data-orient='landscape'] .battle-map .battle-map-wait {
+  grid-column: 1 / -1;
+}
+/* Its buttons are full presses on a phone, as every other one is (the narrow window's 36 to 40 px
+   rules above outranked the phone's 44). */
+#ui[data-phone] .battle-map .battle-map-buttons .btn,
+#ui[data-phone] .battle-map .battle-map-select .btn.small {
+  min-height: 44px;
+}
+#ui[data-phone] .battle-map .battle-map-zoom .btn.icon {
+  width: 44px;
+  height: 44px;
+}
+/* Four orders in 18 rem: two rows of two, each a full press. */
+#ui[data-phone][data-orient='landscape'] .battle-map .battle-map-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
 /* Every press is at least 44 px. */
 #ui[data-phone] :is(.btn, select, [role='tab'], .segmented button, summary) {
   min-height: 44px;

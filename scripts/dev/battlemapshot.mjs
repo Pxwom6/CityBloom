@@ -214,6 +214,11 @@ try {
       await page.waitForTimeout(800);
       await page.evaluate(() => window.__game.waitFrames(3));
       await snap('phone-attacker');
+      // Held sideways: the picture beside the orders (an iPhone's 844 x 390, less Safari's bars).
+      await page.setViewportSize({ width: 750, height: 342 });
+      await page.waitForTimeout(800);
+      await page.evaluate(() => window.__game.waitFrames(3));
+      await snap('phone-attacker-landscape');
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.waitForTimeout(500);
     }
@@ -297,6 +302,10 @@ try {
     await page.waitForTimeout(800);
     await page.evaluate(() => window.__game.waitFrames(3));
     await snap('phone-watcher');
+    await page.setViewportSize({ width: 750, height: 342 });
+    await page.waitForTimeout(800);
+    await page.evaluate(() => window.__game.waitFrames(3));
+    await snap('phone-watcher-landscape');
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.getByTestId('map-close').click();
   }

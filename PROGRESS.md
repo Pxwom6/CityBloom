@@ -103,6 +103,9 @@ Layout:
 - [x] Smaller: the budget's column headers, the Battery saver tick, City history's header
 - [x] 15 (found reviewing every panel sideways) A scenario's top bar ran off a 667 px screen sideways, its menu
   button out of reach (the goals are now a label over "2/3"; a bar that folds closes up and says "Pop.")
+- [x] 16 (the owner asked, 21 December) The battle map on a phone: its picture was 140 px tall upright and cut off
+  sideways with the orders below the fold (upright the sheet now fills the room between the bars, picture 282 px
+  on an iPhone 13; sideways the picture is down the left, 308 x 220, with the orders beside it)
 
 **To try on the phone** (iPhone, Safari; nothing here can be checked in the VM):
 - Pinch and twist the map: smooth, no stutter, and it ends where the fingers put it. A pinch alone doesn't turn
@@ -122,6 +125,9 @@ Layout:
   In Safari (not installed) check the rail's eight buttons all show above the home bar.
 - Open a quick match's lobby and the photo panel in Safari: their last buttons are above Safari's bottom bar.
 - Open a scenario and hold the phone sideways: the top bar ends on the screen, with the menu button at its right.
+- In a live battle (a war city, Command on the battle bar): upright, the map's picture is most of the sheet and
+  All, None and the four orders are under it; sideways, the picture is on the left and the orders beside it, none
+  below the screen's edge. Choose units by tapping them, drag the picture when zoomed in.
 
 **Checked in the cloud VM** (19 December 2026, Playwright's Chromium on SwiftShader; phone emulation, not Safari):
 - `npm run typecheck`, `npm run lint` clean; `npm test` 2,215 of 2,215 (216 files).
@@ -139,9 +145,11 @@ Layout:
   reached" at 140 % (240 s; its by-touch variants time out here too and were not compared with `main`).
 - Failed once in a long run, passed alone and on `main`: `fix-roads` P2 (it takes most of its 180 s here),
   `m43-phone` online (the one-minute match ended while the test was mid-step).
-- **Found, not from this work, not fixed:** `m39-battlemap` "the battle map is a sheet across the width, and works
-  by touch" fails here and on `main` alike: on a 390 × 844 phone the map's picture is 140 px tall (the test wants
-  over 150). The sheet's orders and log leave the picture its 11 rem minimum. Open.
+- **Found then, fixed since (item 16):** `m39-battlemap` "the battle map is a sheet across the width, and works by
+  touch" failed here and on `main` alike (the picture 140 px tall, the test wanted over 150). It now passes and
+  asks for more: over 240 px upright, the picture beside the orders sideways with every order on the screen,
+  every button 44 px, the hint in a finger's words. `m39-battlemap` 3 of 3, `m39-narrow` 2, `m39-touch-scale`
+  pass (21 December); pictures from `battlemapshot.mjs` (`ONLY=phone,watcher`) looked at, both ways up.
 - Not run here (too slow for the VM; run on the Mac): `phase6-finale` (its `fingerPlace` now answers the tap's
   card), `menu-tidy`'s reachability tests, the full e2e suite.
 

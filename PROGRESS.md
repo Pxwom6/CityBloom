@@ -75,8 +75,8 @@ merged (its notes stay below and in git).
 
 ## A real phone (after phase 6): fixed in the emulation, to try on the phone
 The owner plays on an **iPhone in Safari** and found the camera, building by touch and the layout "funky"
-(19 December 2026). Branch `claude/gracious-hamilton-lc9zao` (from `main` at PR #25's merge); no pull request (the
-owner merges the branch into `main`). An audit (phone emulation, plus the code read against what Safari
+(19 December 2026). Branch `claude/gracious-hamilton-lc9zao` (from `main` at PR #25's merge); pull request #26 into
+`main` (the owner merges it). An audit (phone emulation, plus the code read against what Safari
 really does) found 14 things; all are fixed. Real Safari can't run in the cloud VM, so each fix stands Safari's
 behaviour in (`e2e/phone-safari.spec.ts`, `tests/backGuard.test.ts`, `tests/cameraTouch.test.ts`) and is on the
 list below for the owner's phone. Reasons in `docs/DECISIONS.md`, "A real phone".

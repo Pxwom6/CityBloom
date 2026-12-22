@@ -21,7 +21,7 @@ import { StreetLabels } from './client/labels';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
-import { writeSlot } from './client/saves';
+import { newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
 import { loadWarModels } from './client/models';
 import { formatNumber } from './ui/hooks';
 import {
@@ -89,6 +89,7 @@ import { commandShape, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
 import type { PresenceMark } from './render/presence';
 import { loadProfile, storedProfile } from './client/profile';
+import { AUTO, inFriendsRoom, isAutosave, newCity, ownCopy, type PageCity } from './client/autosave';
 import {
   DRAW_DISTANCE_PARAMS,
   QUALITY_PARAMS,
@@ -1577,11 +1578,21 @@ export class Game {
     this.notify();
   }
 
+  /**
+   * The city on this page, as its saves know it: whose the autosave is (`autosave.ts`). Set where a city
+   * is opened or joined; one founded here is new.
+   */
+  city: PageCity = newCity();
+  /** The slot this page last saved to: where the city is opened again from. */
+  savedIn: string | null = null;
+
   /** Stop sharing (the others carry on, unless this browser was the room). */
   leaveRoom(say = true): void {
     const mp = this.net;
     if (!mp) return;
     this.net = null;
+    // From here on it's a city of its own: going back to the room later mustn't write over it.
+    this.city = ownCopy(this.city, this.world.stats.tick);
     this.roomModels.detach();
     mp.leave();
     this.client.setSpeed(0);
@@ -2595,12 +2606,17 @@ export class Game {
     if (this.lessonTown && slot === 'auto') return false;
     // Likewise a quick match's city (M43): kept only when the player chooses to.
     if (this.match.active && !this.match.kept && slot === 'auto') return false;
-    // A weekly challenge city (M44) autosaves to a slot of its own, leaving the player's city alone.
-    const auto = slot === 'auto';
+    // A weekly challenge city (M44) autosaves to a slot of its own, leaving the player's city alone (a
+    // friend's challenge played in their room is the friend's: it goes with the autosaves).
+    const auto = slot === AUTO;
     const challenge = this.challengeDef;
-    if (challenge && auto) {
+    if (challenge && auto && !inFriendsRoom(this.city)) {
       slot = 'challenge';
       label = `Challenge, week ${challenge.week + 1}`;
+    } else if (!auto && isAutosave(slot)) {
+      // An autosave set aside is another city's, never the place for a save by hand.
+      slot = newSlotId();
+      label = undefined;
     }
     if (this.saving) return false;
     this.saving = true;
@@ -2615,7 +2631,14 @@ export class Game {
       // And the players' own models its buildings wear, so it opens anywhere with them (M46).
       const models = this.buildings.forSave(this.looksInCity());
       if (models.length) s.meta.models = models;
-      const info = await writeSlot(slot, s, label);
+      // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
+      s.meta.city = this.city.id;
+      let info: SlotInfo;
+      if (slot === AUTO) {
+        info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
+        this.city = { ...this.city, wrote: info.savedAt };
+      } else info = await writeSlot(slot, s, label);
+      this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
       if (!auto) {
         this.slot = slot;
@@ -3089,12 +3112,12 @@ export class Game {
       this.toast('That battle’s replay isn’t kept in this browser.', 'info');
       return;
     }
-    const slot = this.slot ?? 'auto';
+    const slot = this.slot ?? AUTO;
     if (!this.readOnly && !(await this.saveTo(slot, undefined, true))) {
       this.toast('The city couldn’t be saved first, so the battle can’t be shown now.', 'bad');
       return;
     }
-    location.href = `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(slot)}`;
+    location.href = `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`;
   }
 
   /**

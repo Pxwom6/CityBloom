@@ -40,6 +40,7 @@ import { loadProfile, regionRejoin, storedProfile } from './client/profile';
 import { askName } from './ui/JoinPrompt';
 import { menuSubFromHistory } from './ui/Shell';
 import { planMatch, type MatchPlan } from './client/matchBoot';
+import { isAutosave, openedCity, roomCity } from './client/autosave';
 import { relayUrl, signalling } from './net/multiplayer';
 import { webSocketLink } from './net/link';
 import { p2pConnect } from './net/p2p';
@@ -457,6 +458,8 @@ async function boot(): Promise<void> {
     );
   } else if (joined) {
     game.attachNet(joined.mp);
+    // Its autosaves keep out of the player's own slot.
+    if (joinInvite) game.city = roomCity(joinInvite.code);
     game.setCamera('overview', true);
     // A friend's city records on this machine under the room's code; nothing is sent (M45).
     if (joinInvite) void game.timelapse.begin(`room-${joinInvite.code}`, false);
@@ -542,6 +545,9 @@ async function boot(): Promise<void> {
     game.setSpeed(params.get('paused') === '1' || save ? 0 : 1);
     game.setCamera(scenario && save ? townPose(world) : 'overview', true);
     if (save && loadSlot) game.slot = loadSlot === 'import' ? null : loadSlot;
+    if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);
+    // An autosave set aside goes back to being the autosave as it's played.
+    if (loadSlot && isAutosave(loadSlot)) game.slot = null;
     if (loadSlot && !save)
       game.toast('That save could not be opened; here is a fresh map instead.', 'bad', 6000);
     if (params.get('map') && !cityMap)

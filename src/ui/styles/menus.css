@@ -22,6 +22,8 @@
     0 24px 60px rgba(12, 20, 32, 0.38),
     0 3px 0 rgba(12, 20, 32, 0.14);
   overflow: hidden;
+  /* (A tap flashed a blue square over round buttons on Android.) */
+  -webkit-tap-highlight-color: transparent;
   animation: mscreen-in var(--duration-med) var(--ease-out);
 }
 @keyframes mscreen-in {

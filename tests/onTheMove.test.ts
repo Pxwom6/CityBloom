@@ -1,0 +1,172 @@
+/**
+ * How the buses, trams, trains, lorries and service vehicles move (the polish round): round a
+ * roundabout and not over it, standing at their stops, short of a lowered barrier, tipped with the
+ * slope, and never through each other.
+ */
+import { describe, expect, it } from 'vitest';
+import { GAP } from '../src/render/roadFlow';
+import { drawn, streets, type Streets } from './streets';
+
+const RAIL = new URL('./fixtures/streets/rail.citybloom', import.meta.url);
+const HILL = new URL('./fixtures/streets/hill.citybloom', import.meta.url);
+const FRAME = 8 / 60;
+
+/** Goods trains to the terminal in the rail town, on the passenger trains' line. */
+function withGoods(s: Streets): void {
+  const rail = [...s.world.netState.segments.values()].filter(
+    (x) => x.type === 'mainline' || x.type === 'rail',
+  );
+  const at = (x: { a: number }) => s.world.netState.nodes.get(x.a)!.x;
+  rail.sort((a, b) => at(a) - at(b));
+  const freight = [
+    {
+      id: 1,
+      trucks: 5,
+      legs: rail.map((x, i) => ({
+        seg: x.id,
+        s0: 0,
+        s1: s.world.net.curve(x.id).length * (i === rail.length - 1 ? 0.5 : 1),
+      })),
+    },
+  ];
+  // (The sim says there are none whenever it sends the lines.)
+  const apply = s.world.applyFrame.bind(s.world);
+  s.world.applyFrame = (diff) =>
+    apply(diff.transit ? { ...diff, transit: { ...diff.transit, freight } } : diff);
+  s.world.freight = freight;
+  s.world.transitVersion++;
+}
+
+describe('buses and service vehicles', () => {
+  it('go round a roundabout, wait for the barriers, and buses stand at every stop', () => {
+    const s = streets(RAIL);
+    const nodes = [...s.world.netState.nodes.values()];
+    const rings = nodes.filter((n) => n.roundabout);
+    const crossings = nodes.filter((n) => s.world.junctionKind(n.id) === 'crossing');
+    expect(rings.length).toBeGreaterThan(0);
+    expect(crossings.length).toBeGreaterThan(0);
+    const stood = new Map<number, number>();
+    let onRing = 0;
+    let over = 0;
+    let onRails = 0;
+    const end = s.tick + 1440;
+    while (s.tick < end) {
+      s.step(FRAME * 2);
+      const all = drawn(s, (m) => m === 'buses' || m.startsWith('vehicles') || m.startsWith('rail-tram'));
+      for (const v of all) {
+        for (const n of rings) {
+          const d = Math.hypot(v.x - n.x, v.z - n.z);
+          if (d < n.roundabout! + 3) onRing++;
+          if (d < n.roundabout! - 3) over++;
+        }
+        for (const n of crossings)
+          if ((s.down.get(n.id) ?? 0) > 0.95 && Math.hypot(v.x - n.x, v.z - n.z) < 5) onRails++;
+      }
+      for (const st of s.world.stops.values())
+        if (!st.tram && s.transit.busPoses.some((b) => b.v === 0 && Math.hypot(b.x - st.x, b.z - st.z) < 14))
+          stood.set(st.id, (stood.get(st.id) ?? 0) + FRAME * 2);
+    }
+    expect(onRing, 'they did go round it').toBeGreaterThan(100);
+    expect(over, 'on the island').toBe(0);
+    expect(onRails, 'on a crossing with its barriers down').toBe(0);
+    for (const st of s.world.stops.values())
+      if (!st.tram) expect(stood.get(st.id) ?? 0, `ticks a bus stood at stop ${st.id}`).toBeGreaterThan(8);
+  }, 120_000);
+
+  it('tip with the slope of the road, wheels on it at both ends', () => {
+    const s = streets(HILL);
+    let steep = 0;
+    let worst = 0;
+    const end = s.tick + 700;
+    while (s.tick < end) {
+      s.step(FRAME * 4);
+      for (const b of s.transit.busPoses) {
+        if (b.join) continue;
+        const seg = b.legs[b.leg]!.seg;
+        const curve = s.world.net.curve(seg);
+        for (const at of [-4.3, 4.3]) {
+          const x = b.x + Math.cos(b.heading) * Math.cos(b.pitch) * at;
+          const z = b.z + Math.sin(b.heading) * Math.cos(b.pitch) * at;
+          const p = curve.project({ x, z });
+          if (p.s < 0.5 || p.s > curve.length - 0.5) continue;
+          const wheel = b.y + Math.sin(b.pitch) * at;
+          worst = Math.max(worst, Math.abs(wheel - s.world.roadHeight(seg, p.s, x, z)));
+        }
+        if (Math.abs(b.pitch) > 0.1) steep++;
+      }
+    }
+    expect(steep, 'buses on a street of 10 % or more').toBeGreaterThan(20);
+    expect(worst, 'a wheel off the road or in it, m').toBeLessThan(0.15);
+  }, 60_000);
+
+  it('queue a length apart, a lorry as well as a small car', () => {
+    const s = streets(RAIL);
+    let pairs = 0;
+    let lorries = 0;
+    let least = Infinity;
+    const end = s.tick + 900;
+    while (s.tick < end) {
+      s.step(0.4);
+      const lanes = new Map<number, { u: number; half: number }[]>();
+      for (const m of s.flow.movers)
+        // (Not those pulled aside, or passing between them with blue lights on.)
+        if (m.waited > 3 && !m.join && !m.parked && m.go < 0 && m.dwell <= 0 && Math.abs(m.side) < 0.3)
+          lanes.set(m.key, [...(lanes.get(m.key) ?? []), { u: m.base + m.t, half: m.half }]);
+      for (const list of lanes.values()) {
+        list.sort((a, b) => a.u - b.u);
+        for (let i = 0; i + 1 < list.length; i++) {
+          pairs++;
+          if (list[i]!.half === 4 || list[i + 1]!.half === 4) lorries++;
+          least = Math.min(least, list[i + 1]!.u - list[i + 1]!.half - (list[i]!.u + list[i]!.half));
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(200);
+    expect(lorries).toBeGreaterThan(20);
+    expect(least, 'the gap between two in a queue, m').toBeGreaterThan(GAP - 0.3);
+  }, 60_000);
+});
+
+describe('trains', () => {
+  it('never run through each other, hop across the tracks or shoot off from a standstill', () => {
+    const s = streets(RAIL);
+    s.step(0);
+    withGoods(s);
+    let last: { x: number; z: number }[] = [];
+    let near = Infinity;
+    let hop = 0;
+    let goods = 0;
+    let stood = 0;
+    const end = s.tick + 2880;
+    while (s.tick < end) {
+      s.step(FRAME);
+      // (The far end of the regional railway, off the map, is where a goods train comes from and goes to.)
+      const on = drawn(s, (m) => m.startsWith('rail-') && !m.includes('tram')).filter((d) => d.z > 100);
+      const pass = on.filter((d) => d.mesh.includes('train'));
+      const load = on.filter((d) => !d.mesh.includes('train'));
+      if (load.length) goods++;
+      for (const a of pass)
+        for (const b of load) {
+          // Side by side on the two tracks they are 4 m apart; end to end on one, clear of each other.
+          const along = Math.abs((b.x - a.x) * a.hx + (b.z - a.z) * a.hz) - a.half - b.half;
+          const across = Math.abs(-(b.x - a.x) * a.hz + (b.z - a.z) * a.hx);
+          near = Math.min(near, Math.max(along, across));
+        }
+      if (last.length === pass.length)
+        pass.forEach((d) => {
+          hop = Math.max(hop, Math.min(...last.map((o) => Math.hypot(o.x - d.x, o.z - d.z))));
+        });
+      if (
+        pass.length &&
+        pass.length === last.length &&
+        pass.every((d, i) => Math.hypot(d.x - last[i]!.x, d.z - last[i]!.z) < 1e-6)
+      )
+        stood += FRAME;
+      last = pass.map((d) => ({ x: d.x, z: d.z }));
+    }
+    expect(goods, 'frames with a goods train on the map').toBeGreaterThan(1000);
+    expect(near, 'the nearest two trains came, m').toBeGreaterThan(3.2);
+    expect(hop, 'the farthest a carriage moved in a frame, m').toBeLessThan(1);
+    expect(stood, 'ticks at a platform over two days').toBeGreaterThan(200);
+  }, 120_000);
+});

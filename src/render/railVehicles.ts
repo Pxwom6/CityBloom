@@ -166,8 +166,10 @@ const TRAIN: Consist = {
 };
 const FREIGHT: Consist = {
   cars: [
+    // An engine at each end: it goes out the way it came in.
     { model: 'loco', len: 18 },
-    ...Array.from({ length: 8 }, (_, i) => ({ model: (i % 2 ? 'wagonB' : 'wagonA') as ModelId, len: 14 })),
+    ...Array.from({ length: 6 }, (_, i) => ({ model: (i % 2 ? 'wagonB' : 'wagonA') as ModelId, len: 14 })),
+    { model: 'loco', len: 18, flip: true },
   ],
   gap: 0.8,
 };
@@ -233,30 +235,61 @@ interface Direction {
   path: Path;
   stops: number[];
   dwell: number[];
-  /** Level crossings the path passes, and how far along it (Phase 2 review). */
-  cross?: { node: number; d: number }[];
+  /**
+   * How far right of this track the train stood on the last way, in metres (negative: to the left). It
+   * sets off from the platform it came in at and eases across on to its own track as it goes.
+   */
+  over: number;
 }
 
-/**
- * Cars stop setting off across a crossing a little sooner, 8 s ahead, so one that has just gone has
- * cleared it before the barriers come down (at a low frame rate cars hear of a closing a frame late).
- */
-const HOLD_AHEAD_TICKS = 64;
-/** And keeps it closed until its tail is this far past (m). */
+/** A crossing stays closed until the train's tail is this far past (m). */
 const CLOSE_BEHIND = 6;
+/** Metres a train takes to pull away to full speed, and to stop. */
+const RAMP = 70;
+/** Metres it eases across to its own track in as it leaves the end of the line, and the least it needs. */
+const SLIP = 60;
+const SLIP_LEAST = 12;
+/** What a train keeps clear ahead of it: stopped behind another, and slowing down. */
+const TRAIN_GAP = 18;
+const TRAIN_LOOK = 60;
+/** Ticks a train takes to come to a stand when it is held, and to get going again. */
+const HOLD_TICKS = 10;
 
-/** A vehicle's round: one or more directions in turn at `v` metres a tick. */
+/** One train on its round. */
+interface Train {
+  /** Ticks into the round: the clock moves it on, slower or not at all while it is held. */
+  phase: number;
+  /** 1 running to time, 0 held behind another train. */
+  go: number;
+  /** Metres it has to ease across in, this time. */
+  slip: number;
+  /** Where it is, worked out from its phase: which way, how far its front is, and how far it has come that way. */
+  dir: number;
+  d: number;
+  /**
+   * Points along it from its front, x and z, and how many. Easing across it takes up both tracks: the
+   * same points again, on the track it is making for.
+   */
+  body: Float32Array;
+  points: number;
+  /** Standing at the end of the line, drawing up to it or only just leaving: it comes back this way. */
+  turning: boolean;
+}
+
+/** A train's round: one or more ways in turn at up to `v` metres a tick. */
 interface Run {
   kind: 'train' | 'freight';
-  loop: boolean;
+  key: string;
+  length: number;
+  trains: Train[];
   dirs: Direction[];
   consist: Consist;
   vehicles: number;
   v: number;
   /** Ticks for one round. */
   period: number;
-  /** Trains (Phase 2 review): when in the round its front reaches each level crossing, in ticks. */
-  passes?: { node: number; t: number }[];
+  /** When in the round it is on each level crossing (Phase 2 review), front to tail, in ticks. */
+  passes: { node: number; on: number; off: number }[];
 }
 
 /**
@@ -281,32 +314,81 @@ interface Spot {
   z: number;
 }
 
+/** Ticks from a standstill to a standstill `m` metres on, pulling away and slowing down over `RAMP`. */
+function hopTicks(m: number, v: number): number {
+  return m > 0 ? (m + 2 * Math.min(RAMP, m / 2)) / v : 0;
+}
+
+/** How far into such a hop a train is after `t` ticks, and how many ticks it takes to get `d` metres in. */
+function hopMetres(m: number, v: number, t: number): number {
+  const ramp = Math.min(RAMP, m / 2);
+  const up = (2 * ramp) / v;
+  const all = hopTicks(m, v);
+  if (t <= 0) return 0;
+  if (t >= all) return m;
+  if (t < up) return (v * t * t) / (2 * up);
+  if (t > all - up) return m - (v * (all - t) ** 2) / (2 * up);
+  return ramp + (t - up) * v;
+}
+function hopAt(m: number, v: number, d: number): number {
+  const ramp = Math.min(RAMP, m / 2);
+  const up = (2 * ramp) / v;
+  if (d <= 0) return 0;
+  if (d >= m) return hopTicks(m, v);
+  if (d < ramp) return Math.sqrt((2 * up * d) / v);
+  if (d > m - ramp) return hopTicks(m, v) - Math.sqrt((2 * up * (m - d)) / v);
+  return up + (d - ramp) / v;
+}
+
 function periodOf(dirs: Direction[], v: number): number {
   let t = 0;
   for (const d of dirs) {
-    t += d.dwell.reduce((a, b) => a + b, 0);
-    t += (d.stops[d.stops.length - 1]! - d.stops[0]!) / v;
+    for (const w of d.dwell) t += w;
+    for (let i = 0; i + 1 < d.stops.length; i++) t += hopTicks(d.stops[i + 1]! - d.stops[i]!, v);
   }
   return t;
 }
 
-/** Where a vehicle is `phase` ticks into its round: the path and the distance of its front. */
-function locate(run: Run, phase: number): { path: Path; d: number } {
-  let t = phase;
-  for (const dir of run.dirs) {
+/** Ticks into one way at which a train's front gets `d` metres along it (0 before its first stop). */
+function reaches(dir: Direction, v: number, d: number): number {
+  const st = dir.stops;
+  let t = 0;
+  for (let i = 0; i < st.length; i++) {
+    if (d <= st[i]!) return t;
+    t += dir.dwell[i]!;
+    if (i + 1 >= st.length) return t;
+    const m = st[i + 1]! - st[i]!;
+    if (d < st[i + 1]!) return t + hopAt(m, v, d - st[i]!);
+    t += hopTicks(m, v);
+  }
+  return t;
+}
+
+/** Work out where a train is from how far into its round it is. */
+function locate(run: Run, train: Train): void {
+  let t = train.phase;
+  for (let k = 0; k < run.dirs.length; k++) {
+    const dir = run.dirs[k]!;
     const st = dir.stops;
+    train.dir = k;
     for (let i = 0; i < st.length; i++) {
-      if (t < dir.dwell[i]!) return { path: dir.path, d: st[i]! };
+      train.d = st[i]!;
+      const last = i === st.length - 1;
+      train.turning = last || i === 0;
+      if (t < dir.dwell[i]!) return;
       t -= dir.dwell[i]!;
-      if (i + 1 < st.length) {
-        const move = (st[i + 1]! - st[i]!) / run.v;
-        if (t < move) return { path: dir.path, d: st[i]! + t * run.v };
-        t -= move;
+      if (last) break;
+      const m = st[i + 1]! - st[i]!;
+      const all = hopTicks(m, run.v);
+      if (t < all) {
+        train.d = st[i]! + hopMetres(m, run.v, t);
+        // On its way to the end of the line it will be coming back; just out of it, it still is.
+        train.turning = i + 1 === st.length - 1 || (i === 0 && train.d - st[0]! < SLIP);
+        return;
       }
+      t -= all;
     }
   }
-  const last = run.dirs[run.dirs.length - 1]!;
-  return { path: last.path, d: last.stops[last.stops.length - 1]! };
 }
 
 /** `p` moved `off` metres to the right of its direction (driving on the right). */
@@ -351,6 +433,23 @@ const MAX_CARS = 1024;
 const TRAM_SPEED = (30 / 3.6) * VEHICLE_SPEED_SCALE;
 const TRAIN_SPEED = (70 / 3.6) * VEHICLE_SPEED_SCALE;
 const FREIGHT_SPEED = (50 / 3.6) * VEHICLE_SPEED_SCALE;
+/** Ticks a train stands at a station. */
+const TRAIN_DWELL = 24;
+/** Metres between the points a train is felt for along its length, and either side of its track's middle. */
+const BODY_STEP = 5;
+const TRACK_HALF = 3.4;
+
+/** Are two trains on top of each other? */
+function touch(a: Train, b: Train): boolean {
+  for (let i = 0; i < a.points; i++)
+    for (let k = 0; k < b.points; k++)
+      if (
+        (a.body[i * 2]! - b.body[k * 2]!) ** 2 + (a.body[i * 2 + 1]! - b.body[k * 2 + 1]!) ** 2 <
+        TRACK_HALF ** 2
+      )
+        return true;
+  return false;
+}
 
 /**
  * Trams and trains (M20): each line's vehicles run along the track, stopping at every stop or station,
@@ -363,11 +462,12 @@ export class RailVehicleRenderer {
   private meshes = new Map<ModelId, InstancedMesh>();
   private runs: Run[] = [];
   private version = -1;
-  private netVersion = -1;
+  private roads = -1;
   private key = '';
   private m = new Matrix4();
   private a: Spot = { x: 0, y: 0, z: 0 };
   private b: Spot = { x: 0, y: 0, z: 0 };
+  private e: Spot = { x: 0, y: 0, z: 0 };
   private car = { x: 0, y: 0, z: 0, heading: 0, pitch: 0 };
   private drawn = new Map<ModelId, number>();
   /** Vehicles drawn last frame, by kind (tests and stats). */
@@ -376,13 +476,12 @@ export class RailVehicleRenderer {
   readonly fronts: { kind: 'tram' | 'train' | 'freight'; x: number; y: number; z: number }[] = [];
   /** Level crossings a train is nearing or passing over (Phase 2 review): barriers down. */
   readonly closed = new Set<number>();
-  /** Crossings cars mustn't set off across (a train a little further off, or closed). */
-  readonly holding = new Set<number>();
   /** Ticks until the next train reaches each crossing (0 while one is on it), for cars deciding to cross. */
   readonly eta = new Map<number, number>();
   /** How the trams move among the traffic (render/roadFlow.ts), and the depots' loops they run. */
   readonly flow: RoadFlow;
   private trams: LoopLines;
+  private lastTick = -1;
 
   constructor(
     private world: ClientWorld,
@@ -438,7 +537,7 @@ export class RailVehicleRenderer {
     return into.x.length >= 2 ? into : null;
   }
 
-  private rebuild(): void {
+  private rebuild(tick: number): void {
     const w = this.world;
     const lines = w.lines.filter((l) => l.mode === 'train');
     const key = JSON.stringify([
@@ -447,6 +546,8 @@ export class RailVehicleRenderer {
     ]);
     if (key === this.key) return;
     this.key = key;
+    // Trains whose route hasn't changed stay where they are.
+    const kept = new Map(this.runs.map((r) => [r.key, r.trains]));
     this.runs = [];
     const legLength = (legs: Leg[]) => legs.reduce((a, l) => a + Math.abs(l.s1 - l.s0), 0);
     for (const l of lines) {
@@ -462,18 +563,19 @@ export class RailVehicleRenderer {
       const L = centre.length;
       const out = at.map((d) => d + len);
       const back = at.map((d) => L - d + len).sort((a, b) => a - b);
-      const dirs = [
-        { path: fwd, stops: out, dwell: out.map(() => 2) },
-        { path: bwd, stops: back, dwell: back.map(() => 2) },
-      ];
-      this.runs.push({
+      // (At the ends of the line it stands once for arriving and once for leaving.)
+      const waits = (st: number[]) =>
+        st.map((_, i) => (i === 0 || i === st.length - 1 ? TRAIN_DWELL / 2 : TRAIN_DWELL));
+      this.addRun(tick, kept, {
         kind: 'train',
-        loop: false,
-        dirs,
+        key: JSON.stringify([l.legs, l.stopDist]),
+        dirs: [
+          { path: fwd, stops: out, dwell: waits(out), over: -2 * RAIL_TRACK_OFFSET },
+          { path: bwd, stops: back, dwell: waits(back), over: -2 * RAIL_TRACK_OFFSET },
+        ],
         consist: TRAIN,
         vehicles: l.buses,
         v: TRAIN_SPEED,
-        period: periodOf(dirs, TRAIN_SPEED),
       });
     }
     // Freight trains: in off the regional railway to each terminal's siding, a wait while loading,
@@ -484,7 +586,7 @@ export class RailVehicleRenderer {
       const x0 = hw.lineX + REGIONAL_RAIL_DX;
       const away = Math.sign(link!.z - hw.connectZ) || 1;
       const rad = REGIONAL_RAIL_CURVE;
-      const h = (x: number, z: number) => Math.max(0, w.heightAt(x, z)) + 0.5;
+      const h = (x: number, z: number) => Math.max(0, w.ground.h(x, z)) + 0.3;
       const centre = new Path();
       for (let d = 900; d > rad; d -= 20) centre.push(x0, h(x0, link!.z + away * d), link!.z + away * d);
       for (let i = 0; i <= 12; i++) {
@@ -501,30 +603,186 @@ export class RailVehicleRenderer {
       const len = consistLength(FREIGHT);
       const inn = offsetPath(centre, RAIL_TRACK_OFFSET);
       const outp = offsetPath(reversed(centre), RAIL_TRACK_OFFSET);
-      const dirs = [
-        { path: inn, stops: [0, inn.length], dwell: [20, 30] },
-        { path: outp, stops: [len, outp.length], dwell: [0, 0] },
-      ];
-      this.runs.push({
+      this.addRun(tick, kept, {
         kind: 'freight',
-        loop: false,
-        dirs,
+        key: JSON.stringify([f.id, f.legs]),
+        dirs: [
+          { path: inn, stops: [0, inn.length], dwell: [20, 20], over: 0 },
+          { path: outp, stops: [len, outp.length], dwell: [20, 0], over: -2 * RAIL_TRACK_OFFSET },
+        ],
         consist: FREIGHT,
         vehicles: 1,
         v: FREIGHT_SPEED,
-        period: periodOf(dirs, FREIGHT_SPEED),
       });
     }
   }
 
-  /** Where each run's paths pass the level crossings (a path sample within a few metres of the node). */
+  private addRun(
+    tick: number,
+    kept: Map<string, Train[]>,
+    r: Omit<Run, 'length' | 'trains' | 'period' | 'passes'>,
+  ): void {
+    const period = periodOf(r.dirs, r.v);
+    if (!(period > 0)) return;
+    const length = consistLength(r.consist);
+    const run: Run = {
+      ...r,
+      length,
+      period,
+      trains: kept.get(r.key)?.slice(0, r.vehicles) ?? [],
+      passes: [],
+    };
+    for (let k = run.trains.length; k < run.vehicles; k++) {
+      const points = Math.ceil(length / BODY_STEP) + 1;
+      const t: Train = {
+        phase: (tick + (k * period) / run.vehicles) % period,
+        go: 1,
+        slip: SLIP,
+        dir: 0,
+        d: 0,
+        body: new Float32Array(points * 4),
+        points,
+        turning: false,
+      };
+      // Evenly spread round the timetable, but never set down on top of another.
+      for (let tries = 0; tries < 24; tries++) {
+        this.lay(run, t);
+        if (!this.runs.some((o) => o.trains.some((x) => touch(t, x))) && !run.trains.some((x) => touch(t, x)))
+          break;
+        t.phase = (t.phase + period / 24) % period;
+      }
+      run.trains.push(t);
+    }
+    this.runs.push(run);
+  }
+
+  /** A point `d` metres along the way a train is going, `front` being where its front is or will be. */
+  private spot(run: Run, t: Train, d: number, front: number, out: Spot): void {
+    const dir = run.dirs[t.dir]!;
+    dir.path.at(d, false, out);
+    const gone = front - dir.stops[0]!;
+    if (!dir.over || gone >= t.slip) return;
+    // Still easing across from the platform it stood at.
+    const u = Math.max(0, gone) / t.slip;
+    const off = dir.over * (1 - u * u * (3 - 2 * u));
+    dir.path.at(d + 1, false, this.e);
+    const l = Math.hypot(this.e.x - out.x, this.e.z - out.z) || 1;
+    const hx = (this.e.x - out.x) / l;
+    const hz = (this.e.z - out.z) / l;
+    out.x -= hz * off;
+    out.z += hx * off;
+  }
+
+  /** Work out where a train is, and the points along it. */
+  private lay(run: Run, t: Train): void {
+    locate(run, t);
+    const dir = run.dirs[t.dir]!;
+    const gone = t.d - dir.stops[0]!;
+    const n = t.body.length / 4;
+    t.points = dir.over && gone > 0.5 && gone < t.slip ? 2 * n : n;
+    for (let i = 0; i < t.points; i++) {
+      const d = t.d - Math.min(run.length, (i % n) * BODY_STEP);
+      if (i < n) this.spot(run, t, d, t.d, this.a);
+      else dir.path.at(d, false, this.a);
+      t.body[i * 2] = this.a.x;
+      t.body[i * 2 + 1] = this.a.z;
+    }
+  }
+
+  /**
+   * Metres a train's front may go before it closes up on another on its track (Infinity when the way is
+   * clear). One at the end of the line comes back out this way before it is on its own track, so it is
+   * given the room to.
+   */
+  private clear(run: Run, t: Train): number {
+    let best = Infinity;
+    for (const r of this.runs)
+      for (const o of r.trains) {
+        if (o === t) continue;
+        const reach = TRAIN_GAP + TRAIN_LOOK + SLIP;
+        const dx = o.body[0]! - t.body[0]!;
+        const dz = o.body[1]! - t.body[1]!;
+        if (dx * dx + dz * dz > (reach + r.length + 10) ** 2) continue;
+        const spare = o.turning ? SLIP : 0;
+        for (let s = 4; s < Math.min(best, reach); s += 4) {
+          this.spot(run, t, t.d + s, t.d + s, this.b);
+          let hit = false;
+          for (let i = 0; i < o.points && !hit; i++)
+            hit = (o.body[i * 2]! - this.b.x) ** 2 + (o.body[i * 2 + 1]! - this.b.z) ** 2 < TRACK_HALF ** 2;
+          if (hit) {
+            best = Math.min(best, s - spare);
+            break;
+          }
+        }
+      }
+    return best;
+  }
+
+  /** Move every train on by the clock, each keeping clear of the others on its track. */
+  private runTrains(dt: number): void {
+    for (const run of this.runs)
+      for (const t of run.trains) {
+        // Leaving the end of the line it waits for its own track to be clear alongside it too.
+        const leaves = !!run.dirs[t.dir]!.over && t.d <= run.dirs[t.dir]!.stops[0]! + 0.5;
+        const room = leaves && this.beside(run, t) ? 0 : this.clear(run, t);
+        const want = Math.max(0, Math.min(1, (room - TRAIN_GAP) / TRAIN_LOOK));
+        const ease = dt / HOLD_TICKS;
+        t.go += Math.max(-ease, Math.min(ease, want - t.go));
+        if (room < TRAIN_GAP * 0.6) t.go = Math.min(t.go, want);
+        const dir = t.dir;
+        t.phase = (t.phase + dt * t.go) % run.period;
+        this.lay(run, t);
+        if (t.dir !== dir) t.slip = SLIP;
+        // How far it can ease across in before the first train standing on the track it is leaving.
+        if (t.turning && t.dir > 0 && t.d <= run.dirs[t.dir]!.stops[0]!) t.slip = this.slipRoom(run, t);
+      }
+  }
+
+  /** Is another train on the track this one is about to ease across to? */
+  private beside(run: Run, t: Train): boolean {
+    const { path, stops } = run.dirs[t.dir]!;
+    for (let s = -run.length; s < SLIP; s += 4) {
+      path.at(stops[0]! + s, false, this.b);
+      for (const r of this.runs)
+        for (const o of r.trains)
+          for (let i = 0; o !== t && i < o.points; i++)
+            if ((o.body[i * 2]! - this.b.x) ** 2 + (o.body[i * 2 + 1]! - this.b.z) ** 2 < TRACK_HALF ** 2)
+              return true;
+    }
+    return false;
+  }
+
+  private slipRoom(run: Run, t: Train): number {
+    const dir = run.dirs[t.dir]!;
+    if (!dir.over) return SLIP;
+    for (let s = 4; s < SLIP + TRAIN_GAP; s += 4) {
+      this.spot(run, t, t.d + s, t.d, this.b);
+      for (const r of this.runs)
+        for (const o of r.trains) {
+          if (o === t) continue;
+          for (let i = 0; i < o.points; i++)
+            if ((o.body[i * 2]! - this.b.x) ** 2 + (o.body[i * 2 + 1]! - this.b.z) ** 2 < TRACK_HALF ** 2)
+              return Math.max(SLIP_LEAST, Math.min(SLIP, s - TRAIN_GAP / 2));
+        }
+    }
+    return SLIP;
+  }
+
+  /**
+   * When in its round each train is on each level crossing its way passes, from its front reaching it to
+   * its tail leaving it, so one turning back at a station a little way off is seen coming too.
+   */
   private findCrossings(): void {
     const w = this.world;
     const nodes = [...w.netState.nodes.values()].filter((n) => w.junctionKind(n.id) === 'crossing');
-    for (const run of this.runs)
+    for (const run of this.runs) {
+      run.passes = [];
+      let start = 0;
       for (const dir of run.dirs) {
-        dir.cross = [];
         const p = dir.path;
+        const first = dir.stops[0]!;
+        const last = dir.stops[dir.stops.length - 1]!;
+        const whole = periodOf([dir], run.v);
         for (const n of nodes) {
           let best = -1;
           let bd = 6 * 6;
@@ -535,30 +793,17 @@ export class RailVehicleRenderer {
               best = i;
             }
           }
-          if (best >= 0) dir.cross.push({ node: n.id, d: p.cum[best]! });
+          if (best < 0) continue;
+          const c = p.cum[best]!;
+          const tail = c + run.length + CLOSE_BEHIND;
+          if (c > last || tail < first) continue;
+          run.passes.push({
+            node: n.id,
+            on: start + reaches(dir, run.v, c),
+            off: start + (tail > last ? whole : reaches(dir, run.v, tail)),
+          });
         }
-      }
-    // When in its round each train's front reaches each crossing (its timetable is fixed), so a
-    // train turning back at a terminus a little way off is seen coming too.
-    for (const run of this.runs) {
-      run.passes = [];
-      let t = 0;
-      for (const dir of run.dirs) {
-        const st = dir.stops;
-        const at: number[] = [];
-        let u = t;
-        for (let i = 0; i < st.length; i++) {
-          u += dir.dwell[i]!;
-          at.push(u);
-          if (i + 1 < st.length) u += (st[i + 1]! - st[i]!) / run.v;
-        }
-        for (const c of dir.cross ?? []) {
-          if (c.d < st[0]! || c.d > st[st.length - 1]!) continue;
-          let i = 0;
-          while (i + 1 < st.length && st[i + 1]! < c.d) i++;
-          run.passes.push({ node: c.node, t: at[i]! + (c.d - st[i]!) / run.v });
-        }
-        t = u;
+        start += whole;
       }
     }
   }
@@ -582,9 +827,18 @@ export class RailVehicleRenderer {
   }
 
   /** Draw a train or tram's cars, each between two points of the way it runs. */
-  private drawCars(consist: Consist, front: number, at: (d: number, out: Spot) => void, lift: number): void {
+  private drawCars(
+    consist: Consist,
+    front: number,
+    at: (d: number, out: Spot) => void,
+    lift: number,
+    /** Going back the way it came, what was its tail leads. */
+    turned = false,
+  ): void {
     let behind = 0;
-    for (const car of consist.cars) {
+    const n = consist.cars.length;
+    for (let k = 0; k < n; k++) {
+      const car = consist.cars[turned ? n - 1 - k : k]!;
       at(front - behind, this.a);
       at(front - behind - car.len, this.b);
       behind += car.len + consist.gap;
@@ -598,7 +852,7 @@ export class RailVehicleRenderer {
       v.z = (this.a.z + this.b.z) / 2;
       v.heading = Math.atan2(dz, dx);
       v.pitch = Math.atan2(this.a.y - this.b.y, Math.max(car.len / 2, Math.hypot(dx, dz)));
-      this.meshes.get(car.model)!.setMatrixAt(i, pose(this.m, v, lift, car.flip));
+      this.meshes.get(car.model)!.setMatrixAt(i, pose(this.m, v, lift, !!car.flip !== turned));
       this.drawn.set(car.model, i + 1);
     }
   }
@@ -611,44 +865,38 @@ export class RailVehicleRenderer {
   }
 
   update(displayTick: number): void {
-    if (this.version !== this.world.transitVersion || this.netVersion !== this.world.netVersion) {
+    if (this.version !== this.world.transitVersion || this.roads !== this.world.roadsVersion) {
       const rebuilt = this.version !== this.world.transitVersion;
       this.version = this.world.transitVersion;
-      this.netVersion = this.world.netVersion;
-      if (rebuilt) this.rebuild();
+      this.roads = this.world.roadsVersion;
+      if (rebuilt) this.rebuild(displayTick);
       this.findCrossings();
     }
+    const dt = this.lastTick < 0 ? 0 : Math.max(0, Math.min(30, displayTick - this.lastTick));
+    this.lastTick = displayTick;
+    const steps = Math.max(1, Math.ceil(dt / 2));
+    if (dt > 0) for (let i = 0; i < steps; i++) this.runTrains(dt / steps);
     this.trams.sync(displayTick);
     this.closed.clear();
-    this.holding.clear();
     this.eta.clear();
     for (const id of this.meshes.keys()) this.drawn.set(id, 0);
     this.counts = { tram: 0, train: 0, freight: 0 };
     this.fronts.length = 0;
-    for (const run of this.runs) {
-      if (run.period <= 0) continue;
-      for (let k = 0; k < run.vehicles; k++) {
-        const phase =
-          (((displayTick + (k * run.period) / run.vehicles) % run.period) + run.period) % run.period;
-        const { path, d } = locate(run, phase);
-        if (run.passes) {
-          const over = (consistLength(run.consist) + CLOSE_BEHIND) / run.v;
-          for (const c of run.passes) {
-            // Ticks until its front gets there, or since it did.
-            const until = (((c.t - phase) % run.period) + run.period) % run.period;
-            const since = run.period - until;
-            const t = since < over ? 0 : until;
-            if (t < (this.eta.get(c.node) ?? Infinity)) this.eta.set(c.node, t);
-            if (t < CLOSE_AHEAD_TICKS) this.closed.add(c.node);
-            if (t < HOLD_AHEAD_TICKS) this.holding.add(c.node);
-          }
+    for (const run of this.runs)
+      for (const t of run.trains) {
+        for (const c of run.passes) {
+          // Ticks until its front gets there if nothing holds it up, 0 while it is on it.
+          const until = (((c.on - t.phase) % run.period) + run.period) % run.period;
+          const left = (((c.off - t.phase) % run.period) + run.period) % run.period;
+          const eta = left < until ? 0 : until;
+          if (eta < (this.eta.get(c.node) ?? Infinity)) this.eta.set(c.node, eta);
+          if (eta < CLOSE_AHEAD_TICKS) this.closed.add(c.node);
         }
-        path.at(d, run.loop, this.a);
+        this.spot(run, t, t.d, t.d, this.a);
         this.fronts.push({ kind: run.kind, x: this.a.x, y: this.a.y, z: this.a.z });
         this.counts[run.kind]++;
-        this.drawCars(run.consist, d, (x, out) => path.at(x, run.loop, out), 0);
+        this.drawCars(run.consist, t.d, (x, out) => this.spot(run, t, x, t.d, out), 0, t.dir > 0);
       }
-    }
     this.flow.advance(displayTick);
     for (const loop of this.trams.loops) for (const m of loop.movers) if (!m.gone) this.drawTram(m);
     for (const [id, mesh] of this.meshes) {

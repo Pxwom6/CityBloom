@@ -18,6 +18,7 @@ import { DistrictView } from './client/districtView';
 import { OverlayController } from './client/overlay';
 import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
+import { FollowHeading } from './client/followHeading';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
@@ -357,7 +358,7 @@ export class Game {
   /** Photo mode, while it's on (M16). */
   photo: PhotoState | null = null;
   private photoSpeed: Speed = 1;
-  private followLast: { x: number; z: number; dx: number; dz: number; yaw: number } | null = null;
+  private followLast: FollowHeading | null = null;
   /** The graphics check in progress (first launch, or Settings → Check again), and its last answer. */
   graphicsCheck: GraphicsCheck | null = null;
   graphicsResult: CheckResult | null = null;
@@ -2890,18 +2891,9 @@ export class Game {
           note: `The ${p.follow.kind === 'vehicle' ? 'vehicle' : p.follow.kind} has arrived.`,
         });
       } else {
-        const l = this.followLast;
-        if (!l) this.followLast = { x: pos.x, z: pos.z, dx: 0, dz: 0, yaw: c.goal.yaw };
-        else {
-          // Heading from how it moved, smoothed; the camera sits behind it.
-          const k = 1 - Math.exp(-dt * 4);
-          l.dx += (pos.x - l.x - l.dx) * k;
-          l.dz += (pos.z - l.z - l.dz) * k;
-          l.x = pos.x;
-          l.z = pos.z;
-          if (Math.hypot(l.dx, l.dz) > 1e-3) l.yaw = Math.atan2(-l.dx, -l.dz);
-        }
-        c.follow = { x: pos.x, y: pos.y, z: pos.z, yaw: this.followLast!.yaw };
+        // The camera sits behind it.
+        this.followLast ??= new FollowHeading(pos.x, pos.z, c.goal.yaw);
+        c.follow = { x: pos.x, y: pos.y, z: pos.z, yaw: this.followLast.move(pos.x, pos.z, dt) };
       }
     }
     // Autofocus: keep what the camera looks at sharp.

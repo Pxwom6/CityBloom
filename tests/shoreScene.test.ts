@@ -53,6 +53,25 @@ describe('a beach on the islands', () => {
       }
   });
 
+  it('can be clicked on all of it, down to the sea', () => {
+    let far = 0;
+    for (const c of cells) {
+      expect(world.beachAt(c.x, c.z)).not.toBeNull();
+      for (const t of c.things) {
+        if (t.kind !== 'parasol' || t.y <= 0 || t.y > 0.6) continue;
+        expect(world.beachAt(t.x, t.z)).not.toBeNull();
+        far++;
+      }
+    }
+    expect(far).toBeGreaterThan(20);
+    // Not the sea off it, nor sand nobody laid.
+    const c = cells.find((o) => sandRun(h, o.x, o.z) > 0)!;
+    let d = 0;
+    while (h(c.x, c.z - d) > -1 && d < 400) d += 4;
+    expect(world.beachAt(c.x, c.z - d)).toBeNull();
+    expect(worldOf(newSim({ seed: 'sandy1', preset: 'islands' })).beachAt(c.x, c.z)).toBeNull();
+  });
+
   it('has no hut inside another', () => {
     const huts = cells.flatMap((c) => c.things.filter((t) => t.kind === 'hut'));
     expect(huts.length).toBeGreaterThan(20);

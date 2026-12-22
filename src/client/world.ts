@@ -26,7 +26,7 @@ import { TRAFFIC, JUNCTION } from '../data/balance';
 import type { TripSample } from '../sim/systems/traffic';
 import type { GameOptions } from '../sim/state';
 import type { BattleFrame } from '../sim/battle/types';
-import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
+import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../data/world';
 import { DrawnGround } from './drawnGround';
 import { drawnFoot, drawnSeat } from './lotGround';
 
@@ -204,7 +204,21 @@ export class ClientWorld {
     const i = Math.floor(x / GRID_CELL);
     const j = Math.floor(z / GRID_CELL);
     if (!this.beach || i < 0 || j < 0 || i >= GRID_RES || j >= GRID_RES) return null;
-    return this.beach[j * GRID_RES + i] ? j * GRID_RES + i : null;
+    if (this.beach[j * GRID_RES + i]) return j * GRID_RES + i;
+    // The sand below the height the sim builds from is no cell of it (`SHORE_HEIGHT`), and on the islands that
+    // is most of a beach to look at: it is part of the nearest stretch.
+    const y = this.ground.h(x, z);
+    if (y <= 0 || y > SHORE_HEIGHT) return null;
+    let best: number | null = null;
+    let near = 80;
+    for (let b = Math.max(0, j - 5); b <= Math.min(GRID_RES - 1, j + 5); b++)
+      for (let a = Math.max(0, i - 5); a <= Math.min(GRID_RES - 1, i + 5); a++) {
+        const d = Math.hypot((a + 0.5) * GRID_CELL - x, (b + 0.5) * GRID_CELL - z);
+        if (d >= near || !this.beach[b * GRID_RES + a]) continue;
+        near = d;
+        best = b * GRID_RES + a;
+      }
+    return best;
   }
 
   /** The district at a point (0: none). */

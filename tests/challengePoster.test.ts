@@ -10,7 +10,7 @@ describe('the challenge poster', () => {
   it('splits a goal into its number and what it counts', () => {
     expect(goalParts('1,500 residents')).toEqual({ big: '1,500', tail: '', small: 'residents' });
     expect(goalParts('$7,500 in the bank')).toEqual({ big: '$7,500', tail: '', small: 'in the bank' });
-    expect(goalParts('Approval 52 % or more')).toEqual({ big: '52 %', tail: 'or more', small: 'approval' });
+    expect(goalParts('Approval 52% or more')).toEqual({ big: '52%', tail: 'or more', small: 'approval' });
     expect(goalParts('Pollution 8 or less')).toEqual({ big: '8', tail: 'or less', small: 'pollution' });
     // One the owner wrote another way is shown as written.
     expect(goalParts('A thousand tram riders a day')).toBeNull();

@@ -3,6 +3,7 @@
  * by its code), and in a match city the lobby, the scoreboard along the top with the timer, the
  * countdowns, emotes (and chat, if the host allows it), a peek at a rival's city, and the results.
  */
+import { percentPoints } from '../data/percent';
 import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { useGame, useGameUpdates, formatMoney } from './hooks';
@@ -586,7 +587,7 @@ function MatchPeek(props: { slot: number; onClose: () => void }) {
           <dt>Money</dt>
           <dd>{formatMoney(matchMoney(r))}</dd>
           <dt>Approval</dt>
-          <dd>{Math.round(r.approval)} %</dd>
+          <dd>{percentPoints(r.approval)}</dd>
         </dl>
       )}
       <div class="modal-actions">
@@ -687,7 +688,7 @@ function RowFigures({ row, s }: { row: MatchResultRow; s: MatchSettings }) {
         <span title="Approval">
           <IconSmile />
           <span class="sr-only">Approval: </span>
-          {Math.round(row.approval)} %
+          {percentPoints(row.approval)}
         </span>
       )}
     </span>

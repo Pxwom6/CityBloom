@@ -12,14 +12,6 @@ import { changedTo, makeItHint } from '../src/tools/roadTool';
  * name for each thing. Read from the source, so a sentence nobody opened in a test is held to it too.
  */
 
-/**
- * The menu screens are being redrawn beside this change; each comes off the list once its percentages
- * use `percent` (src/data/percent.ts).
- */
-const REDRAWN = ['menus/MapStage.tsx', 'Match.tsx', 'Scenario.tsx', 'Timelapse.tsx'].map((f) =>
-  join('src/ui', f),
-);
-
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((f) =>
     f.isDirectory() ? files(join(dir, f.name)) : /\.tsx?$/.test(f.name) ? [join(dir, f.name)] : [],
@@ -51,7 +43,6 @@ describe('one way of writing', () => {
 
   it('a percentage has no space before its sign', () => {
     const bad = all
-      .filter((t) => !REDRAWN.includes(t.file))
       // A challenge's own words are part of its cities' hash and are tidied as they are shown.
       .filter((t) => t.file !== join('src/data', 'challenges.ts'))
       .filter((t) => /[\d}]\s%/.test(t.text));

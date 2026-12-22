@@ -1,3 +1,4 @@
+import { percentPoints } from '../data/percent';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { SCENARIO, SCENARIOS, type GoalMeasure, type ScenarioDef } from '../data/scenarios';
@@ -71,9 +72,9 @@ export function goalValueText(measure: GoalMeasure, v: number): string {
     case 'approval':
     case 'unemployment':
     case 'crime':
-      return `${Math.round(v)} %`;
+      return percentPoints(v);
     case 'pollution':
-      return `${v.toFixed(1)} %`;
+      return percentPoints(v, 1);
     case 'traffic':
       return `${v.toFixed(1)} min`;
     case 'project':
@@ -81,7 +82,7 @@ export function goalValueText(measure: GoalMeasure, v: number): string {
       return v >= 1 ? 'Done' : 'Not yet';
     // The war scenarios (M39).
     case 'standing':
-      return `${Math.round(v)} %`;
+      return percentPoints(v);
     case 'waves':
       return `${Math.round(v)} fought off`;
     case 'warWon':

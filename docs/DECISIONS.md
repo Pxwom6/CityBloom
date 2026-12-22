@@ -3432,3 +3432,13 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *Fog never hides more than about half of what the camera looks at*: the whole-city view was a blank sheet in it.
 - *Medium averages its corner shading over a 4 by 4 tile* instead of blurring it, which costs far less; the shading fades
   out from 900 to 1,800 m. A street name is left out rather than written across a building.
+- *A percentage is written "69%"*, by `src/data/percent.ts`; tests/words.test.ts reads every string for that, British
+  English and one name for each thing. *A weekly challenge's brief and goal labels stay as first written*: they are part
+  of its city's hash, so rewording them would fail the replay of runs already on the board (`challengeWords` tidies them
+  as they are shown).
+- *The traffic map runs from pale blue to dark red*, darkening all the way: green to red said nothing to a red-green
+  colour-blind player, and blue already means good on the other maps. Amber is for bars and marks; amber words use the
+  darker `--color-warning-text`.
+- *A button reached by the keyboard takes Space and Enter; after a mouse click Space still pauses* (how focus came is
+  remembered when it comes: Chrome calls a clicked button keyboard-focused at the next key).
+- *A siren is an event*: one wail, then 7 to 18 seconds of quiet, and routine calls count only near the view's centre.

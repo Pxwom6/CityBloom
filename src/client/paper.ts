@@ -422,7 +422,10 @@ function figures(s: CityStats, log: MonthLog): Issue['figures'] {
       label: 'Residents',
       value: `${num(s.population)}${grown ? ` (${grown > 0 ? '+' : '−'}${num(Math.abs(grown))})` : ''}`,
     },
-    { label: 'Pleased with the mayor', value: `${Math.round(s.approval * 100)}%` },
+    // (Nobody has been asked yet in a town a few days old.)
+    ...(s.approval > 0
+      ? [{ label: 'Pleased with the mayor', value: `${Math.round(s.approval * 100)}%` }]
+      : []),
     ...(minutes > 0 ? [{ label: 'Getting to work', value: `${minutes} min` }] : []),
     { label: 'In the treasury', value: `${s.treasury < 0 ? '−' : ''}$${num(Math.abs(s.treasury))}` },
   ];
@@ -698,8 +701,7 @@ export class Paper implements LifePart {
   }
 
   private publish(issue: PrintedIssue): void {
-    // (Played again from an earlier save: this month's paper, and any after it, are of a time that never was.)
-    const over = this.issues.filter((i) => i.month >= issue.month);
+    // (Played again from an earlier save, this month's paper, and any after it, are of a time that never was.)
     this.issues = [issue, ...this.issues.filter((i) => i.month < issue.month)];
     const old = this.issues.slice(PAPER.issues);
     this.issues = this.issues.slice(0, PAPER.issues);
@@ -711,7 +713,7 @@ export class Paper implements LifePart {
         this.city,
         issue.town,
         issue,
-        [...old, ...over].map((i) => i.month),
+        old.map((i) => i.month),
       )
       .catch((e: unknown) => this.failed(e));
     if (this.game.panel === 'paper') return;

@@ -18,7 +18,7 @@ import { cleanFollowed, diaryText, personOf, residentsOf } from '../src/client/p
 import { composeIssue, masthead, rankNews, writeIssue, writeStory, type Issue } from '../src/client/paper';
 import { MonthLog, gatherNews, knownOf } from '../src/client/paperNews';
 import { evenLines, fitText, wrapText } from '../src/client/paperShare';
-import { cleanIssue } from '../src/client/paperStore';
+import { cleanIssue, overLimit } from '../src/client/paperStore';
 import { StreetNames } from '../src/client/names';
 import { ClientWorld } from '../src/client/world';
 import { Player } from '../src/sim/ai/mayor';
@@ -327,6 +327,23 @@ describe('the newspaper', () => {
       letters: [],
       ads: ['Jigsaw, 999 pieces.'],
     });
+  });
+
+  it('past the device’s limit the cities printed least lately give up their papers, never this one', () => {
+    const cities = [
+      { id: 'here', lastAt: 1 },
+      { id: 'new', lastAt: 30 },
+      { id: 'old', lastAt: 10 },
+      { id: 'older', lastAt: 5 },
+    ];
+    const issues = cities.flatMap((c) => [
+      { city: c.id, bytes: 60 },
+      { city: c.id, bytes: 40 },
+    ]);
+    expect(overLimit(cities, issues, 400, 'here')).toEqual([]);
+    expect(overLimit(cities, issues, 399, 'here')).toEqual(['older']);
+    expect(overLimit(cities, issues, 250, 'here')).toEqual(['older', 'old']);
+    expect(overLimit(cities, issues, 0, 'here')).toEqual(['older', 'old', 'new']);
   });
 
   it('the page to share: words wrap, a long name fits, a headline breaks evenly', () => {

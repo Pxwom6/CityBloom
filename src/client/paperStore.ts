@@ -77,12 +77,16 @@ export class PaperStore {
     await done(tx);
   }
 
-  /** A new issue is out: keep it, let the months in `drop` go, and mark the city as printed now. */
+  /**
+   * A new issue is out: keep it, let the months in `drop` go, and mark the city as printed now. Any issue of
+   * a later month goes too: the city was played again from an earlier save, and what it told never was.
+   */
   async publish(city: string, name: string, issue: PrintedIssue, drop: readonly number[]): Promise<void> {
     const db = await this.db();
     const tx = db.transaction(['issues', 'cities'], 'readwrite');
     const store = tx.objectStore('issues');
-    for (const month of drop) if (month !== issue.month) store.delete([city, month]);
+    for (const month of drop) store.delete([city, month]);
+    store.delete(IDBKeyRange.bound([city, issue.month], [city, Infinity], true));
     store.put(PaperStore.record(city, issue));
     tx.objectStore('cities').put({ id: city, name, lastAt: Date.now() } satisfies CityRecord);
     await done(tx);
@@ -96,20 +100,35 @@ export class PaperStore {
     // (A city's worth at most, times the cities there are: nothing to weigh while that fits.)
     if (cities.length * PAPER.issues * (PAPER.picture.bytes + 10_000) <= limit) return [];
     const all: IssueRecord[] = await req(db.transaction('issues').objectStore('issues').getAll());
-    let total = all.reduce((n, r) => n + r.bytes, 0);
-    const gone: string[] = [];
-    for (const c of cities.sort((a, b) => a.lastAt - b.lastAt)) {
-      if (total <= limit) break;
-      if (c.id === keep) continue;
+    const gone = overLimit(cities, all, limit, keep);
+    for (const id of gone) {
       const tx = db.transaction(['issues', 'cities'], 'readwrite');
-      tx.objectStore('issues').delete(range(c.id));
-      tx.objectStore('cities').delete(c.id);
+      tx.objectStore('issues').delete(range(id));
+      tx.objectStore('cities').delete(id);
       await done(tx);
-      total -= all.filter((r) => r.city === c.id).reduce((n, r) => n + r.bytes, 0);
-      gone.push(c.id);
     }
     return gone;
   }
+}
+
+/** Which cities' papers go for the rest to fit in `limit` bytes: those printed least lately, never `keep`. */
+export function overLimit(
+  cities: readonly { id: string; lastAt: number }[],
+  issues: readonly { city: string; bytes: number }[],
+  limit: number,
+  keep: string,
+): string[] {
+  const weight = new Map<string, number>();
+  for (const r of issues) weight.set(r.city, (weight.get(r.city) ?? 0) + r.bytes);
+  let total = [...weight.values()].reduce((a, b) => a + b, 0);
+  const gone: string[] = [];
+  for (const { id } of [...cities].sort((a, b) => a.lastAt - b.lastAt)) {
+    if (total <= limit) break;
+    if (id === keep) continue;
+    total -= weight.get(id) ?? 0;
+    gone.push(id);
+  }
+  return gone;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);

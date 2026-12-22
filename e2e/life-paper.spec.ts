@@ -1,14 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { CITY_LIFE } from '../src/data/cityLife';
 import { auditButtons, auditText, buildTownViaApi, openGame, serveTownViaApi, watchErrors } from './helpers';
 import { nothingCovered, phone, phoneProblems, type Orient } from './phone';
-import { frames } from './ui';
+import { frames, settings } from './ui';
 
 /**
  * The town newspaper (City Life, feature 2; docs/plans/city-life-parts.md): a paper comes out as each month
  * closes, with a picture of the player's own town; the small notice says so; the newsstand has it and the
  * ones before; one can be shared as a picture; and they are there after a reload, on this device alone.
  */
+
+test.skip(!CITY_LIFE.paper, 'the paper isn’t ready for players in this build');
 
 /** Whatever is easing in has arrived (a word half faded in reads as a faint one). */
 const settled = (page: Page) =>
@@ -37,6 +40,8 @@ test('three months of papers: the notice, the stand, an old issue, one to share,
 }) => {
   test.setTimeout(300_000);
   const errs = watchErrors(page);
+  // (Only what this test saves: a page left for another saves the city by itself.)
+  await settings(page, { autosaveMinutes: 0 });
   await town(page);
   // Before the first month is out the stand says when to come back.
   await page.getByTestId('open-paper').click();
@@ -105,19 +110,36 @@ test('three months of papers: the notice, the stand, an old issue, one to share,
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350]);
   expect(png.length).toBeGreaterThan(200_000);
 
-  // Kept on this device, and nothing of it in the save.
+  // Kept on this device: all there after a reload.
+  const open = async () => {
+    await page.goto('./?load=auto');
+    await page.waitForFunction(
+      () => window.__game?.ready === true && window.__game.getShell().mode === 'play',
+      null,
+      { timeout: 120_000 },
+    );
+  };
   await page.evaluate(() => window.__game!.autosaveNow());
-  await page.goto('./?load=auto');
-  await page.waitForFunction(
-    () => window.__game?.ready === true && window.__game.getShell().mode === 'play',
-    null,
-    { timeout: 120_000 },
-  );
+  await open();
   await expect.poll(async () => (await paper(page)).issues.length).toBe(3);
   const again = await paper(page);
   expect(again.issues).toEqual(r.issues);
   expect(again.pictures.every((n) => n > 5_000)).toBe(true);
   expect(again.notice).toBeNull();
+
+  // Two months more, and back to the save: what they told hasn't happened, and once the month is played
+  // again its own paper stands in its place, for good.
+  await month(page);
+  await month(page);
+  expect((await paper(page)).issues.map((i) => i.no)).toEqual([5, 4, 3, 2, 1]);
+  await open();
+  await expect.poll(async () => (await paper(page)).issues.map((i) => i.no)).toEqual([3, 2, 1]);
+  await month(page);
+  expect((await paper(page)).issues.map((i) => i.no)).toEqual([4, 3, 2, 1]);
+  await month(page);
+  await page.evaluate(() => window.__game!.autosaveNow());
+  await open();
+  await expect.poll(async () => (await paper(page)).issues.map((i) => i.no)).toEqual([5, 4, 3, 2, 1]);
   errs.check();
 });
 

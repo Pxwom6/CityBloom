@@ -56,12 +56,16 @@ export const LETTERS: readonly LetterTemplate[] = [
     text: 'I should like to say a word for the fire station round the corner. I have never needed it, and I think of it often.',
   },
   {
-    about: /no police|crime/i,
+    about: /no police/i,
     text: 'Somebody has taken my gnome. He was called Derek, and he was fishing. Could we have a police station?',
   },
   {
     about: /no police|crime/i,
     text: 'I now lock the door, the gate and the biscuit tin. It takes me until lunch to have breakfast.',
+  },
+  {
+    about: /^crime/i,
+    text: 'To the person who took my bicycle: it pulls to the left. I did not want you to find out on the big hill.',
   },
   {
     about: /^police nearby/i,

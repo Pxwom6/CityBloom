@@ -19,8 +19,8 @@ export type LifeMeta = Pick<SaveMeta, 'life'>;
 
 /** What a part may be told. All but the city's opening are optional. */
 export interface LifePart {
-  /** The player's city has opened, from a save (its meta) or founded (null). */
-  begin(meta: SaveMeta | null): void;
+  /** The player's city has opened, from a save (its meta) or founded (null); `practice`: Learn's town for it. */
+  begin(meta: SaveMeta | null, practice?: boolean): void;
   /** A frame of the player's city arrived, about 20 a second: keep it light. */
   frame?(diff: FrameDiff): void;
   /** Month `k` (months since the city was founded) has closed. */
@@ -34,6 +34,8 @@ export class CityLife {
   readonly paper: Paper;
   readonly stickers: StickerBook;
   private monthNow = -1;
+  /** A lesson's town: its people and its paper are there to try, and nothing is kept or won. */
+  private practice = false;
 
   constructor(private readonly game: Game) {
     this.people = new People(game);
@@ -45,14 +47,18 @@ export class CityLife {
     const out: LifePart[] = [];
     if (lifeReady('people')) out.push(this.people);
     if (lifeReady('paper')) out.push(this.paper);
-    if (lifeReady('stickers')) out.push(this.stickers);
+    if (lifeReady('stickers') && !this.practice) out.push(this.stickers);
     return out;
   }
 
-  /** The city on this page is the player's to live in (not the menu's town, a visit, a lesson or a replay). */
-  begin(meta: SaveMeta | null): void {
+  /**
+   * The city on this page is the player's to live in (not the menu's town, a visit, a lesson but City Life's own
+   * (`practice`), or a replay).
+   */
+  begin(meta: SaveMeta | null, practice = false): void {
+    this.practice = practice;
     this.monthNow = dateOf(this.game.world.stats.tick).totalMonths;
-    for (const p of this.parts()) p.begin(meta);
+    for (const p of this.parts()) p.begin(meta, practice);
   }
 
   frame(diff: FrameDiff): void {

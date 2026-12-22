@@ -9,6 +9,8 @@ import type { Season, WeatherKind } from './climate';
 export interface LetterTemplate {
   /** The mood factor it is about (its label), or null for one that is about nothing. */
   about: RegExp | null;
+  /** Of one about nothing at home: the month's news it takes for granted (`lifeTags` in `paperLife.ts`). */
+  after?: 'won' | 'lost' | 'trophy' | 'festival' | 'ferry' | 'flash';
   /** Written by a child (their age is printed after their name), or by whoever runs a business. */
   by?: 'child' | 'trade';
   text: string;
@@ -145,6 +147,40 @@ export const LETTERS: readonly LetterTemplate[] = [
     text: 'The ducks in our park eat better than I do. I am not complaining. I have simply started going at the same time.',
   },
   {
+    about: /festival nearby/i,
+    text: 'There was a band outside my window, so I shut the window. There was then a band outside the other window.',
+  },
+  {
+    about: /festival nearby/i,
+    text: 'I went out to look at the stalls for five minutes. I have come home with a lamp, a cheese and a hat like a fish.',
+  },
+  {
+    about: /festival nearby/i,
+    by: 'child',
+    text: 'I had candyfloss and then I had another candyfloss and then I had a lie down.',
+  },
+  {
+    about: /talking about the festival/i,
+    text: 'Could anybody who was at the festival please tell me how I came home with a tambourine?',
+  },
+  {
+    about: /talking about the festival/i,
+    text: 'I have had the same tune in my head since the festival. I only know one line of it, and so, now, does everyone at work.',
+  },
+  {
+    about: /beach nearby/i,
+    text: 'I live so close to the beach that my carpet is now mostly beach.',
+  },
+  {
+    about: /beach nearby/i,
+    text: 'I went down to the sand for a bit of peace. So did everybody. It was very peaceful, in rows.',
+  },
+  {
+    about: /beach nearby/i,
+    by: 'child',
+    text: 'I dug a hole on the beach and my dad fell in it. It was a really good hole.',
+  },
+  {
     about: /polluted air/i,
     text: 'My washing goes out white and comes in with a map on it of where the wind has been.',
   },
@@ -202,6 +238,47 @@ export const LETTERS: readonly LetterTemplate[] = [
     about: /fully staffed/i,
     by: 'trade',
     text: 'Every post here is filled, and the rota finally works. Please could nobody have a baby until June.',
+  },
+  // About the month's news.
+  {
+    about: null,
+    after: 'won',
+    text: 'I shouted so much at the match that I have had to write this down. Could somebody read it to my wife?',
+  },
+  {
+    about: null,
+    after: 'won',
+    text: 'Will the gentleman I hugged when the goal went in please get in touch? You have my glasses.',
+  },
+  {
+    about: null,
+    after: 'lost',
+    text: 'I was told that following a team would give me something to do at the weekend. It has given me something to do until Wednesday.',
+  },
+  {
+    about: null,
+    after: 'lost',
+    text: 'I am not one to blame the referee, and I have written him four pages to say so.',
+  },
+  {
+    about: null,
+    after: 'trophy',
+    text: 'I have touched the cup. I will not be washing this hand, and I am sorry to everybody at the bakery.',
+  },
+  {
+    about: null,
+    after: 'festival',
+    text: 'My husband said that he would just look in at the celebrations. He came home at four, in a feather hat, and will not discuss it.',
+  },
+  {
+    about: null,
+    after: 'ferry',
+    text: 'I get seasick, and so does my friend, but we have both agreed to keep going until the other one says so.',
+  },
+  {
+    about: null,
+    after: 'flash',
+    text: 'I parked in the riverbed because the sign said that it was dry. I should like a word with the sign.',
   },
   // About nothing at all.
   { about: null, text: 'I agree with last month’s letter, whatever it was.' },
@@ -318,10 +395,13 @@ export const LETTERS: readonly LetterTemplate[] = [
   },
 ];
 
-/** A small ad: printed only in its season, or its weather, when it has one. */
+/**
+ * A small ad: printed only in its season, its weather, its land, or a month with a match or a festival in it
+ * (`lifeTags` in `paperLife.ts`), when it has one.
+ */
 export interface AdTemplate {
   text: string;
-  when?: Season | 'wet';
+  when?: Season | 'wet' | 'beach' | 'match' | 'festival' | 'arid' | 'tropical';
 }
 
 const ad = (text: string, when?: AdTemplate['when']): AdTemplate => (when ? { text, when } : { text });
@@ -408,6 +488,18 @@ export const ADS: readonly AdTemplate[] = [
   ad('Leaves, free. Bring a bag. Bring several.', 'autumn'),
   ad('Pumpkin, enormous. Buyer must take the shed door off.', 'autumn'),
   ad('Conker, undefeated. Offers.', 'autumn'),
+  ad('Bucket and spade. Not to be separated.', 'beach'),
+  ad('Windbreak. Broken by wind.', 'beach'),
+  ad('Lost at the match: my voice. If found, please speak quietly to it.', 'match'),
+  ad('Rattle, scarf, thermos. Owner taking up chess.', 'match'),
+  ad('Found after the festival: one trombone player.', 'festival'),
+  ad('Bunting, a mile of it. Tangled.', 'festival'),
+  ad('Cactus. Sold as seen, from a distance.', 'arid'),
+  ad('Wanted: ice. Must still be ice when it gets here.', 'arid'),
+  ad('Umbrella to let by the hour, for the shade.', 'arid'),
+  ad('Coconuts. Also, a man who can open coconuts. Also, plasters.', 'tropical'),
+  ad('Hammock. Two trees not included.', 'tropical'),
+  ad('Woolly hat, unworn. No idea why.', 'tropical'),
   ad('Umbrella repairs. Busy at present.', 'wet'),
   ad('Plans for an ark. Hardly used.', 'wet'),
 ];
@@ -516,9 +608,12 @@ export const SKIES: Readonly<Record<WeatherKind, readonly string[]>> = {
 };
 
 /** What is said of next month, by how its usual weather differs from this month's. */
-export const OUTLOOK: Readonly<Record<'warmer' | 'same' | 'colder' | 'nuclear', readonly string[]>> = {
+export const OUTLOOK: Readonly<
+  Record<'warmer' | 'same' | 'colder' | 'cooler' | 'nuclear', readonly string[]>
+> = {
   warmer: ['Next month: warmer.', 'Next month: one jumper fewer.'],
   same: ['Next month: more of this.', 'Next month: much the same, on a different page.'],
   colder: ['Next month: colder.', 'Next month: find the other glove.'],
+  cooler: ['Next month: not quite so warm.', 'Next month: cooler, but no need to tell your coat.'],
   nuclear: ['Next month: cold. Look in on each other.'],
 };

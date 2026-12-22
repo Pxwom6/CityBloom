@@ -25,9 +25,19 @@ async function screenAt(page: Page, x: number, z: number) {
   return { ...p, onMap: hit === 'scene' };
 }
 
-async function at(page: Page, x: number, z: number) {
-  const p = await screenAt(page, x, z);
-  expect(p.onMap, `(${x}, ${z}) is at screen ${Math.round(p.x)},${Math.round(p.y)}, under the UI`).toBe(true);
+/**
+ * Where a ground point is on the screen, with the mouse taken there (`go`) and nothing over it: a button's
+ * tooltip goes once the mouse has left it, and a milestone's banner after its few seconds.
+ */
+async function at(page: Page, x: number, z: number, go = true) {
+  let p = await screenAt(page, x, z);
+  if (go) await page.mouse.move(p.x, p.y);
+  await expect
+    .poll(async () => (p = await screenAt(page, x, z)).onMap, {
+      message: `(${x}, ${z}) is at screen ${Math.round(p.x)},${Math.round(p.y)}, under the UI`,
+      timeout: 20_000,
+    })
+    .toBe(true);
   return p;
 }
 
@@ -37,7 +47,7 @@ async function drag(page: Page, points: [number, number][], hold = 300): Promise
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
   for (const [x, z] of points.slice(1)) {
-    p = await at(page, x, z);
+    p = await at(page, x, z, false);
     await page.mouse.move(p.x, p.y, { steps: 6 });
   }
   await page.waitForTimeout(hold);

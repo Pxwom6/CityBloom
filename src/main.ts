@@ -697,12 +697,13 @@ async function boot(): Promise<void> {
     reportProblem('error', new Error('The page closed while a city was showing'), {
       message: `The page closed while a city of ${died.population} residents was showing (graphics: ${died.quality}); the browser may have closed it for memory`,
     });
+  // Out of sight, a city played alone waits, saved as it stands; what's shared goes on (`pageAway.ts`).
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'hidden') return;
+    if (document.visibilityState !== 'hidden') return game.pageAway.show();
     clearAlive();
-    // A phone may close a hidden page: bring the autosave up to date while there's time.
-    void game.saveOnHide();
+    game.pageAway.hide();
   });
+  if (document.visibilityState === 'hidden') game.pageAway.hide(true);
   window.addEventListener('pagehide', clearAlive);
   // Anything the player does counts as moving the scene (M49: a still one draws fewer frames).
   const touched = () => (game.lastInputAt = performance.now());

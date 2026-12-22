@@ -83,6 +83,7 @@ import { BUILD_ID, IS_TEST_BUILD } from './config';
 import { isIOS } from './client/platform';
 import { markAlive } from './client/alive';
 import { frameCap, frameDue, frameTurn } from './client/frameCap';
+import { PageAway } from './client/pageAway';
 import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
 import { commandShape, shapesMeet } from './net/shapes';
@@ -3077,6 +3078,29 @@ export class Game {
     return r;
   }
 
+  /** The page out of sight: a city played alone waits for it (`pageAway.ts`). */
+  readonly pageAway = new PageAway({
+    speed: () => this.speed,
+    playedAlone: () => this.playedAlone(),
+    run: (speed) => this.client.setSpeed(speed),
+    saveOnHide: () => this.saveOnHide(),
+    autosave: (now) => this.autosave(now),
+    say: (text) => this.toast(text, 'info', 4000),
+  });
+
+  /** Is this player the only one whose time runs with the city, and nothing under way that must go on? */
+  private playedAlone(): boolean {
+    const inMatch = this.match.active && !this.match.kept;
+    return (
+      this.mode === 'play' &&
+      !this.readOnly &&
+      !this.net &&
+      !this.region &&
+      !inMatch &&
+      !(this.makingVideo && this.timelapseCard)
+    );
+  }
+
   setSpeed(speed: Speed): void {
     // A quick match runs at one speed for everyone, and nothing stops its clock (M43).
     if (this.match.active && !this.match.kept) return;
@@ -3086,7 +3110,7 @@ export class Game {
       return;
     }
     this.speed = speed;
-    this.client.setSpeed(speed);
+    if (!this.pageAway.waits) this.client.setSpeed(speed);
     this.notify();
   }
 

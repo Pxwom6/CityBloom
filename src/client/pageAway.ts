@@ -1,0 +1,63 @@
+import type { Speed } from '../sim/time';
+
+/** How often a city that goes on without its page on screen is offered an autosave (ms). */
+export const AWAY_SAVE_MS = 30_000;
+/** Away for less than this (ms), a glance at another tab, nothing is said about the wait. */
+export const AWAY_TELL_MS = 2_000;
+
+/** What of the game it needs (tests stand one in). */
+export interface AwayCity {
+  /** The speed the player chose. */
+  speed(): Speed;
+  /** A city only this player is in: no room, region, match or video that has to carry on. */
+  playedAlone(): boolean;
+  /** Tell the worker how fast to go, leaving the player's chosen speed as it is. */
+  run(speed: Speed): void;
+  /** Autosave as the page goes, and now and then (`Game.saveOnHide`, `Game.autosave`). */
+  saveOnHide(): Promise<boolean>;
+  autosave(now: number): Promise<boolean>;
+  say(text: string): void;
+}
+
+/**
+ * The page goes out of sight (another tab, another app, the lock screen) and comes back (December 2026).
+ * A city played alone waits: it went on, and an hour at the fastest speed was five years of fires, raids
+ * and debts nobody saw. The speed the player chose stays chosen, and the city takes it up again when the
+ * page is back. Whatever others share goes on, as does a video being made; its autosaves, which come with
+ * drawn frames, come from a timer meanwhile.
+ */
+export class PageAway {
+  /** The city is waiting for its page. */
+  waits = false;
+  private since: number | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(private readonly city: AwayCity) {}
+
+  /** `opening`: the page was out of sight already when the city opened, so there is nothing to save yet. */
+  hide(opening = false, now = performance.now()): void {
+    if (this.since !== null) return;
+    this.since = now;
+    if (this.city.playedAlone()) {
+      this.waits = true;
+      this.city.run(0);
+    } else this.timer = setInterval(() => void this.city.autosave(performance.now()), AWAY_SAVE_MS);
+    // A phone may close a hidden page: bring the autosave up to date while there's time.
+    if (!opening) void this.city.saveOnHide();
+  }
+
+  show(now = performance.now()): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    const away = this.since === null ? 0 : now - this.since;
+    this.since = null;
+    if (!this.waits) return;
+    this.waits = false;
+    // (The game may have stopped by itself meanwhile, or been shared: its speed is the room's then.)
+    const speed = this.city.speed();
+    if (speed === 0) return;
+    this.city.run(speed);
+    if (away >= AWAY_TELL_MS && this.city.playedAlone())
+      this.city.say('Your city waited while you were away.');
+  }
+}

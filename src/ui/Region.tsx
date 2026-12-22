@@ -20,6 +20,7 @@ import {
 import { HelpButton } from './Help';
 import { Segmented } from './Shell';
 import type { SupplyBalance, UtilityBalance } from '../sim/systems/utilities';
+import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGameUpdates } from './hooks';
 import { IconRegion } from './icons';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
@@ -120,6 +121,9 @@ function Supply() {
   }, [game]);
   if (!s) return null;
   const g = s.garbage;
+  // (Flag 16: garbage piling up at a building.)
+  let piles = 0;
+  for (const b of game.world.buildings.values()) if (b.flags & 16) piles++;
   const net = g.made + g.taken - g.sent - g.process;
   const days = net > 0 ? Math.floor(g.room / net) : Infinity;
   const w = s.winter;
@@ -139,7 +143,11 @@ function Supply() {
           </>
         )}{' '}
         {net <= 0 ? (
-          <span class="pos">Handled.</span>
+          piles > 0 ? (
+            <span class="neg">That is enough, but it waits for a truck at {plural(piles, 'building')}.</span>
+          ) : (
+            <span class="pos">Handled.</span>
+          )
         ) : (
           <span class={days < 30 ? 'neg' : undefined}>
             The other {formatNumber(net)} a day goes to landfill,{' '}
@@ -297,7 +305,7 @@ function LiveWithFriend({ slot, name }: { slot: number; name: string }) {
 function NeighbourCard({ n }: { n: N }) {
   const game = useGameUpdates(500);
   const flows = game.world.stats.region.flows;
-  const f = flows.byNeighbour.find((x) => x.id === n.id);
+  const f = flows?.byNeighbour.find((x) => x.id === n.id);
   const def = NEIGHBOUR_KIND[n.kind];
   const growth = n.trend * 100;
   const offers = (['buy', 'sell'] as const).flatMap((dir) =>
@@ -391,13 +399,15 @@ export function RegionPanel() {
   if (game.panel !== 'region') return null;
   const r = game.world.stats.region;
   const t = game.world.stats;
-  const v = r.flows.visitors;
-  const arrivals = [
-    v.road > 0 && `${formatNumber(v.road)} by road`,
-    v.rail > 0 && `${formatNumber(v.rail)} by train`,
-    v.air > 0 && `${formatNumber(v.air)} by air`,
-    v.sea > 0 && `${formatNumber(v.sea)} by sea`,
-  ].filter(Boolean);
+  const v = r.flows?.visitors;
+  const arrivals =
+    v &&
+    [
+      v.road > 0 && `${formatNumber(v.road)} by road`,
+      v.rail > 0 && `${formatNumber(v.rail)} by train`,
+      v.air > 0 && `${formatNumber(v.air)} by air`,
+      v.sea > 0 && `${formatNumber(v.sea)} by sea`,
+    ].filter(Boolean);
   return (
     <aside class="advisors region panel" data-testid="region-panel">
       <header>
@@ -414,11 +424,17 @@ export function RegionPanel() {
         ) : (
           <>
             <p class="region-summary" data-testid="region-summary">
-              {formatNumber(r.flows.commutersIn)} people drive in from the neighbours to work here, and{' '}
-              {formatNumber(r.flows.commutersOut)} of your residents work out of town
-              {r.flows.byRail > 0 ? ` (${formatNumber(r.flows.byRail)} of them by train)` : ''}.{' '}
-              {r.flows.shoppersIn > 0 && <>{formatNumber(r.flows.shoppersIn)} come in to shop. </>}
-              {arrivals.length > 0 && <>Visitors today: {arrivals.join(', ')}.</>}
+              {r.flows ? (
+                <>
+                  {formatNumber(r.flows.commutersIn)} people drive in from the neighbours to work here, and{' '}
+                  {formatNumber(r.flows.commutersOut)} of your residents work out of town
+                  {r.flows.byRail > 0 ? ` (${formatNumber(r.flows.byRail)} of them by train)` : ''}.{' '}
+                  {r.flows.shoppersIn > 0 && <>{formatNumber(r.flows.shoppersIn)} come in to shop. </>}
+                  {!!arrivals?.length && <>Visitors today: {arrivals.join(', ')}.</>}
+                </>
+              ) : (
+                'Who travels to and from the neighbours to work is counted once time runs.'
+              )}
             </p>
             <SharedRegion />
             <Supply />

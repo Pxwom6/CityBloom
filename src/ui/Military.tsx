@@ -9,6 +9,7 @@ import { CIVIC } from '../data/civic';
 import { PERSONALITY, UNIT, UNIT_CLASSES, WAR, type UnitKind } from '../data/war';
 import type { MilitaryDetails } from '../sim/protocol';
 import type { WarSummary } from '../sim/systems/war';
+import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGameUpdates } from './hooks';
 import { IconWarRoom } from './icons';
 import { RegionMap, Reports, SendForce } from './Battle';
@@ -21,6 +22,7 @@ import { Trade } from './Trade';
 import { Bomb } from './Atom';
 import { bombTabShown, warTime } from './atomView';
 import type { WarTab } from '../client/atomUi';
+import { upkeepHere } from '../client/upkeep';
 
 /** Training time in the game's own terms: hours, or months for longer (a month is a day and night). */
 export function trainingTime(hours: number): string {
@@ -169,7 +171,7 @@ export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDe
                 <div>
                   <strong>{u.name}</strong>
                   <div class="muted">
-                    {trainingTime(t.hours)} · {formatMoney(u.upkeep)}/month upkeep
+                    {trainingTime(t.hours)} · {formatMoney(upkeepHere(game.world, u.upkeep))}/month upkeep
                     {t.imports > 0 ? ` · ${formatMoney(t.imports)} of materials bought in` : ''}
                     {t.why ? `. ${t.why}.` : ''}
                   </div>
@@ -682,7 +684,7 @@ function Economy({ w }: { w: WarSummary }) {
             {formatMoney(b.principal)} at {(b.annualRate * 100).toFixed(1)} %
           </span>
           <span class="muted">
-            {formatMoney(b.balance)} owed · {formatMoney(b.payment)}/month · {b.monthsLeft} months
+            {formatMoney(b.balance)} owed · {formatMoney(b.payment)}/month · {plural(b.monthsLeft, 'month')}
           </span>
           <button
             class="btn small"

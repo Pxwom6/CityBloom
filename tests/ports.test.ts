@@ -83,7 +83,7 @@ describe('airport and seaport (M23)', () => {
     expect(after.by!.air).toBeGreaterThan(before * 0.5);
     // Some drive into town from the airport, through the traffic model.
     sim.advance(TICKS_PER_HOUR * 2);
-    expect(sim.regionFlows.visitors.air).toBeGreaterThan(0);
+    expect(sim.regionFlows!.visitors.air).toBeGreaterThan(0);
     // Business: shops feel the airport.
     expect(sim.state.demand.factors.C.some((f) => f.label === 'Airport')).toBe(true);
     // Loud along its runway, quieter across it, quiet far away.

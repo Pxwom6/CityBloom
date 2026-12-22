@@ -3,6 +3,7 @@ import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import { roadsidePose } from '../sim/world/civic';
+import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
 import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
@@ -190,7 +191,7 @@ export class PlaceTool implements Tool {
       this.game.setHint({ ...this.pointer, text, tone: !res ? 'info' : res.ok ? 'ok' : 'bad' });
       return;
     }
-    const upkeep = `$${def.upkeep}/mo upkeep`;
+    const upkeep = `$${upkeepHere(this.game.world, def.upkeep).toLocaleString('en-US')}/mo upkeep`;
     // Big projects (M17): the first stage is paid now, the rest as each stage starts.
     const p = def.project;
     const price = p

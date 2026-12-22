@@ -915,8 +915,12 @@ export const SERVICES = {
   /** Emergencies per resident per hour. */
   emergencyRate: 0.00004,
   emergencyWindow: 600,
-  /** Share of new pollution-driven sickness cases that need an ambulance. */
+  /**
+   * Share of new pollution-driven sickness cases that need an ambulance, and the most calls pollution
+   * makes per resident per hour.
+   */
   emergencyPerCase: 0.15,
+  emergencyPollutedMax: 0.00008,
   /** Rubble is cleared automatically after this many hours. */
   rubbleClearHours: 36,
 };

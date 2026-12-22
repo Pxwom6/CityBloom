@@ -33,6 +33,7 @@ import { BattleMapPanel } from './BattleMap';
 import { AtomAftermath, AtomCountdown, CleanupBar } from './Atom';
 import { EditorApp } from './Editor';
 import { typingIn } from '../client/keys';
+import { plural } from '../sim/words';
 import { exportSave } from '../client/saves';
 
 function Shortcuts({ game }: { game: Game }) {
@@ -254,15 +255,16 @@ function MoneyBanner() {
     return (
       <div class="banner bad" data-testid="money-warning" role="alert">
         The treasury is empty ({formatMoney(st.treasury)}). Raise taxes, cut funding or take a loan:
-        bankruptcy in about {left} hours.
+        bankruptcy in about {plural(left, 'hour')}.
       </div>
     );
   }
   if (st.netMonthly < 0 && st.treasury < -st.netMonthly * 3) {
+    const months = Math.floor(st.treasury / -st.netMonthly);
     return (
       <div class="banner warn" data-testid="money-warning" role="status">
-        Money is running low: at {formatMoney(st.netMonthly)} a month, the treasury lasts about{' '}
-        {Math.max(0, Math.floor(st.treasury / -st.netMonthly))} months.
+        Money is running low: at {formatMoney(st.netMonthly)} a month, the treasury lasts{' '}
+        {months < 1 ? 'less than a month' : `about ${plural(months, 'month')}`}.
       </div>
     );
   }

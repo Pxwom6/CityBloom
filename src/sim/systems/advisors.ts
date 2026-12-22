@@ -10,8 +10,9 @@ import { railTerminals } from './rail';
 import { railLinkOffered } from '../actions/railLink';
 import type { Sim } from '../sim';
 import { BState, type Building } from '../world/buildings';
-import { civicDef, civicOnline } from '../world/civic';
-import { trucksFor } from './garbage';
+import { civicDef, civicOnline, civicVehicles } from '../world/civic';
+import { garbageCovered, garbageFull, trucksFor } from './garbage';
+import { waitingEmergencies } from './incidents';
 import { unploughable } from './ploughs';
 import { seasonEase, weatherUse, winterDepth } from './weather';
 import { coldestDay, powerOutlook, winterOutlook } from './utilities';
@@ -24,7 +25,9 @@ import { CIVIC } from '../../data/civic';
 import { capacity } from './region';
 import { noiseMood } from './noise';
 import type { DealResource } from '../../data/region';
+import { ledgerLabel } from '../../data/economy';
 import { formatInt } from '../dmath';
+import { plural } from '../words';
 
 export type AdvisorId =
   'finance' | 'utilities' | 'safety' | 'health' | 'education' | 'transport' | 'environment' | 'planning';
@@ -69,7 +72,6 @@ function orList(names: readonly string[]): string {
     ? (names[0] ?? '')
     : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
 }
-const plural = (n: number, one: string, many = `${one}s`) => `${formatInt(n)} ${n === 1 ? one : many}`;
 
 function active(sim: Sim): Building[] {
   return [...sim.state.buildings.values()]
@@ -77,26 +79,90 @@ function active(sim: Sim): Building[] {
     .sort((a, b) => a.id - b.id);
 }
 
-/** Centre of a group of buildings (where the camera should look). */
-function centre(list: Building[]): { x: number; z: number } | undefined {
-  if (!list.length) return undefined;
-  return {
-    x: list.reduce((s, b) => s + b.x, 0) / list.length,
-    z: list.reduce((s, b) => s + b.z, 0) / list.length,
-  };
+/**
+ * Where to look for a problem many buildings share: one of them, in the thick of the busiest 128 m
+ * square (by count, or by `weight`). (The middle of them all can be a lake, in a city that spreads.)
+ */
+function worstSpot(
+  list: readonly Building[],
+  weight: (b: Building) => number = () => 1,
+): { x: number; z: number } | undefined {
+  const squares = new Map<number, { n: number; x: number; z: number; list: Building[] }>();
+  for (const b of list) {
+    const k = Math.floor(b.z / 128) * 1024 + Math.floor(b.x / 128);
+    let q = squares.get(k);
+    if (!q) squares.set(k, (q = { n: 0, x: 0, z: 0, list: [] }));
+    const n = weight(b);
+    q.n += n;
+    q.x += b.x * n;
+    q.z += b.z * n;
+    q.list.push(b);
+  }
+  // Ties go to the square (and the building) with the lowest building id.
+  const firstId = (q: { list: Building[] }) => Math.min(...q.list.map((b) => b.id));
+  let top: { n: number; x: number; z: number; list: Building[] } | undefined;
+  for (const q of squares.values())
+    if (!top || q.n > top.n || (q.n === top.n && firstId(q) < firstId(top))) top = q;
+  if (!top) return undefined;
+  const mid = { x: top.x / (top.n || 1), z: top.z / (top.n || 1) };
+  let best = top.list[0]!;
+  let bestD = Infinity;
+  for (const b of top.list) {
+    const d = (b.x - mid.x) * (b.x - mid.x) + (b.z - mid.z) * (b.z - mid.z);
+    if (d < bestD || (d === bestD && b.id < best.id)) [best, bestD] = [b, d];
+  }
+  return { x: best.x, z: best.z };
 }
 
-/** Advice from every advisor, most urgent first (DESIGN §5). Pure: reads the state only. */
-/** What to do about piles of garbage, from what the city has: no sites, busy trucks, or out of reach. */
-function garbageAdvice(sim: Sim): string {
+/**
+ * What to do about piles of garbage, from what the city has: no sites, none with room, streets no
+ * truck can reach, or trucks that can't keep up (nine in ten out counts as all of them: a site or
+ * two always has one just back).
+ */
+function garbageAdvice(sim: Sim, dirty: readonly Building[]): string {
   const sites = [...sim.state.civics.values()].filter((c) => civicDef(c).garbage && civicOnline(c));
   if (!sites.length)
     return 'Nobody collects it yet. Build a landfill at the edge of town, on a road that reaches these streets.';
-  if (sites.every((c) => c.out >= trucksFor(sim, c)))
-    return 'Every truck is out and still can’t keep up. Buy extra trucks at the landfill (click it), or add a site nearer these streets.';
-  return 'Our trucks don’t reach these streets. Connect them by road, or add a landfill or recycling centre nearby.';
+  const open = sites.filter((c) => !garbageFull(c));
+  if (!open.length)
+    return 'Every place that takes it is full for now. Build another landfill, a recycling centre or an incinerator on a road that reaches these streets.';
+  const reached = garbageCovered(sim);
+  const cutOff = dirty.filter((b) => !reached.has(b.id)).length;
+  if (cutOff * 2 >= dirty.length)
+    return `Our trucks can’t reach ${cutOff === dirty.length ? 'them' : `${formatInt(cutOff)} of them`}. Connect their streets by road to a landfill or recycling centre, or build one there.`;
+  const trucks = open.reduce((n, c) => n + trucksFor(sim, c), 0);
+  const out = open.reduce((n, c) => n + c.out, 0);
+  if (out >= trucks * 0.9)
+    return `${out >= trucks ? 'Every' : 'Nearly every'} truck is out and still can’t keep up. Buy extra trucks at the landfill (click it), or add a site nearer these streets.`;
+  return 'Our trucks are working through it. If the piles stay, add a landfill or recycling centre nearer these streets.';
 }
 
+/** What to do about patients no ambulance is on its way to. */
+function ambulanceAdvice(sim: Sim, waiting: number): string {
+  const stations = [...sim.state.civics.values()].filter(
+    (c) => civicDef(c).service?.vehicle === 'ambulance' && civicOnline(c),
+  );
+  if (!stations.length) return 'There is no clinic or hospital to send one from. Build a clinic near homes.';
+  let fleet = 0;
+  let out = 0;
+  for (const c of stations) {
+    const all = Math.round(civicVehicles(c) * Math.min(1.25, sim.fundingEff(civicDef(c).dept)));
+    fleet += all;
+    out += Math.min(all, c.out);
+  }
+  // Most of them at home and still people wait: the calls are too far from where they stand. (One or
+  // two at home in a busy hour have only just come back.)
+  if (out * 2 < fleet)
+    return `The ambulances at home are too far away to be there in time. Build a clinic near ${waiting === 1 ? 'the patient' : 'them'}.`;
+  const bay = stations.some((c) => !c.modules.includes('ambulanceBay'));
+  return `${out >= fleet ? 'Every ambulance is' : 'Most ambulances are'} out. ${
+    bay
+      ? 'Add an ambulance bay to a clinic or hospital (click it): two more each. Or build a clinic nearby.'
+      : 'Build another clinic or hospital, nearest the homes that call most.'
+  }`;
+}
+
+/** Advice from every advisor, most urgent first (DESIGN §5). Pure: reads the state only. */
 export function advise(sim: Sim): Advice[] {
   const out: Advice[] = [];
   const s = sim.state;
@@ -115,21 +181,25 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'finance',
       severity: 3,
       title: 'The treasury is empty',
-      text: `We're ${money(s.treasury)} in debt. ${48 - e.negativeHours} hours until bankruptcy: take a loan, raise taxes or cut funding now.`,
+      text: `We're ${money(s.treasury)} in debt. ${plural(48 - e.negativeHours, 'hour')} until bankruptcy: take a loan, raise taxes or cut funding now.`,
     });
   else if (net < 0) {
     const runway = s.treasury / -net;
     const costs = Object.entries(rates)
       .filter(([, v]) => v < 0)
       .sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-    const biggest = costs[0]?.[0].replace('upkeep:', '').replace('roadUpkeep', 'road upkeep') ?? 'spending';
+    // The budget's own words for it, within a sentence.
+    const label = costs[0] ? ledgerLabel(costs[0][0]) : 'Spending';
+    const biggest = label.charAt(0).toLowerCase() + label.slice(1);
     out.push({
       advisor: 'finance',
       severity: runway < 3 ? 2 : 1,
       title:
-        runway < 3
-          ? `Money runs out in ${Math.max(0, Math.floor(runway))} months`
-          : 'Spending more than we earn',
+        runway < 1
+          ? 'Money runs out within a month'
+          : runway < 3
+            ? `Money runs out in ${plural(Math.floor(runway), 'month')}`
+            : 'Spending more than we earn',
       text: `We lose ${money(net)} a month; our biggest cost is ${biggest}. Raise taxes a point or two, trim funding, or grow the tax base.`,
     });
   } else
@@ -205,7 +275,7 @@ export function advise(sim: Sim): Advice[] {
           severity: 1,
           title: `${plural(part.length, 'building')} short of ${u}`,
           text: `${one ? 'It gets' : 'They get'} only part of the ${u} needed. Build ${fix} or connect ${one ? 'it' : 'them'} to one by road.`,
-          at: centre(part.slice(0, 20)),
+          at: worstSpot(part),
           map: u,
         });
       }
@@ -233,22 +303,20 @@ export function advise(sim: Sim): Advice[] {
       text: down
         ? `The ${civicDef(down).name.toLowerCase()} is ${down.flooded ? 'under water' : `being repaired (${down.damage} h left)`}. Until then ${buy ? `buy ${u} from a neighbour (Region panel, Shift+N) or ` : ''}build ${fix}. ${when}`
         : `Build ${fix} or connect these buildings to one by road. ${when}`,
-      at: centre((dark.length ? dark : without).slice(0, 20)),
+      at: worstSpot(dark.length ? dark : without),
       map: u,
       ...(soonest !== null ? { emptying: { why: 'utility' as const, hours: soonest } } : {}),
     });
   }
-  const dirty = list
-    .filter((b) => b.garbage >= GARBAGE.visible)
-    .sort((a, b) => b.garbage - a.garbage || a.id - b.id);
+  const dirty = list.filter((b) => b.garbage >= GARBAGE.visible);
   if (dirty.length > 3) {
     utilOk = false;
     out.push({
       advisor: 'utilities',
       severity: dirty.length > list.length * 0.1 ? 2 : 1,
       title: `Garbage piling up at ${plural(dirty.length, 'building')}`,
-      text: garbageAdvice(sim),
-      at: centre(dirty.slice(0, 10)),
+      text: garbageAdvice(sim, dirty),
+      at: worstSpot(dirty, (b) => b.garbage),
       map: 'garbage',
     });
   }
@@ -303,7 +371,7 @@ export function advise(sim: Sim): Advice[] {
       severity: rubble.length > 20 ? 2 : 1,
       title: `${plural(rubble.length, 'lot')} of rubble`,
       text: 'Crews clear rubble within a day or two, faster near a fire station. Bulldoze it to clear a lot now.',
-      at: centre(rubble.slice(0, 20)),
+      at: worstSpot(rubble),
     });
   const offline = [...s.civics.values()].filter((c) => c.damage > 0 || c.flooded).sort((a, b) => a.id - b.id);
   if (offline.length) {
@@ -347,7 +415,7 @@ export function advise(sim: Sim): Advice[] {
       severity: noFire.length > list.length * 0.4 ? 2 : 1,
       title: `${plural(noFire.length, 'building')} beyond fire cover`,
       text: 'A fire there would spread before engines arrived. Place a fire station where the map shows red roads.',
-      at: centre(noFire.slice(0, 20)),
+      at: worstSpot(noFire),
       map: 'fire',
     });
   let worst = -1;
@@ -377,20 +445,30 @@ export function advise(sim: Sim): Advice[] {
   // Health.
   const sick = homes.reduce((a, b) => a + b.sick, 0);
   const untreated = homes.reduce((a, b) => a + b.sick * (1 - b.treated), 0);
+  // Calls no ambulance is on its way to: each is a resident lost if none comes in time.
+  const calls = waitingEmergencies(sim);
+  if (calls.length) {
+    const at = calls.map((c) => s.buildings.get(c.building)).filter((b): b is Building => !!b);
+    out.push({
+      advisor: 'health',
+      // (A few always wait in a big city: one in 5,000 residents is a morning's worth too many.)
+      severity: calls.length > Math.max(2, pop / 5_000) ? 2 : 1,
+      title: `${plural(calls.length, 'patient')} waiting for an ambulance`,
+      text: ambulanceAdvice(sim, calls.length),
+      at: worstSpot(at),
+      map: 'health',
+    });
+  }
   if (pop > 0 && untreated / pop > 0.01) {
-    const worstHomes = [...homes].sort(
-      (a, b) =>
-        (b.sick * (1 - b.treated)) / (b.pop || 1) - (a.sick * (1 - a.treated)) / (a.pop || 1) || a.id - b.id,
-    );
     out.push({
       advisor: 'health',
       severity: untreated / pop > 0.03 ? 3 : 2,
       title: `${plural(Math.round(untreated), 'sick resident')} without care`,
       text: 'Build a clinic or hospital near them, or add beds. Look for what makes them sick: smog, polluted water or garbage.',
-      at: centre(worstHomes.slice(0, 8)),
+      at: worstSpot(homes, (b) => b.sick * (1 - b.treated)),
       map: 'health',
     });
-  } else if (sick > 0 && pop > 0)
+  } else if (sick > 0 && pop > 0 && !calls.length)
     out.push({
       advisor: 'health',
       severity: 0,
@@ -404,7 +482,7 @@ export function advise(sim: Sim): Advice[] {
       severity: 1,
       title: `${plural(noHealth.length, 'home')} far from health care`,
       text: 'A clinic is cheap and covers a neighbourhood; hospitals come later.',
-      at: centre(noHealth.slice(0, 20)),
+      at: worstSpot(noHealth),
       map: 'health',
     });
   if (!out.some((a) => a.advisor === 'health') && pop > 0)
@@ -420,7 +498,7 @@ export function advise(sim: Sim): Advice[] {
       severity: seated / pupils < 0.3 ? 2 : 1,
       title: `${plural(Math.round(pupils - seated), 'child', 'children')} without a school place`,
       text: 'Build a primary school near them. Educated residents earn more and bring cleaner industry.',
-      at: centre(unschooled.slice(0, 20)),
+      at: worstSpot(unschooled, (b) => b.pop * (1 - b.seat1)),
       map: 'education',
     });
   }
@@ -615,7 +693,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'transport',
       severity: 0,
       title: 'Traffic flows',
-      text: `The average commute is ${Math.max(1, Math.round(commute / 60))} minutes.`,
+      text: `The average commute is ${plural(Math.max(1, Math.round(commute / 60)), 'minute')}.`,
     });
 
   // Environment.
@@ -630,7 +708,7 @@ export function advise(sim: Sim): Advice[] {
         (sim.isUnlocked(5_000) && !sim.policyAnywhere('cleanIndustry')
           ? ' Clean industry grants on a district painted over the works cost only its share.'
           : ''),
-      at: centre(smoggy.slice(0, 20)),
+      at: worstSpot(smoggy, (b) => fieldAt(s.airPollution, b.x, b.z)),
       map: 'airPollution',
     });
   else if (pop > 0)
@@ -644,7 +722,7 @@ export function advise(sim: Sim): Advice[] {
       severity: abandoned.length > list.length * 0.08 ? 2 : 1,
       title: `${plural(abandoned.length, 'building')} abandoned`,
       text: 'Click one to see why its people left; the happiness map shows the unhappy areas.',
-      at: centre(abandoned.slice(0, 10) as Building[]),
+      at: worstSpot(abandoned),
       map: 'happiness',
     });
   // A town without services slowly shrinks (M42): homes unhappy for want of them say so plainly, with
@@ -670,7 +748,7 @@ export function advise(sim: Sim): Advice[] {
       text:
         `${plural(declining.length, 'home')} ${declining.length === 1 ? 'is' : 'are'} unhappy: the town has no ${orList(names)} yet. ` +
         `Build ${names[0]} first. Unhappy homes start to empty ${inHours(soonest)}.`,
-      at: centre(declining.slice(0, 20)),
+      at: worstSpot(declining),
       map: 'happiness',
       emptying: { why: 'services', hours: soonest },
     });
@@ -839,17 +917,21 @@ function regionAdvice(sim: Sim): Advice[] {
       map: res,
     });
   }
-  const full = [...s.civics.values()].find((c) => {
-    const g = civicDef(c).garbage;
-    return g?.storage && c.stored > g.storage * 0.85;
-  });
-  const garbage = full && offerOf('garbage');
+  // The landfills' room all together: one full site among several is no emergency.
+  const landfills = [...s.civics.values()].filter((c) => civicDef(c).garbage?.storage && civicOnline(c));
+  const storage = landfills.reduce((n, c) => n + civicDef(c).garbage!.storage!, 0);
+  const stored = landfills.reduce((n, c) => n + c.stored, 0);
+  const full = [...landfills].sort(
+    (a, b) =>
+      b.stored / civicDef(b).garbage!.storage! - a.stored / civicDef(a).garbage!.storage! || a.id - b.id,
+  )[0];
+  const garbage = full && stored > storage * 0.85 && offerOf('garbage');
   if (full && garbage)
     out.push({
       advisor: 'utilities',
       severity: 1,
       title: 'A neighbour could take our garbage',
-      text: `The landfill is nearly full. ${garbage.name} will take up to ${formatInt(garbage.cap)} a day off our hands for a fee: see the Region panel.`,
+      text: `${landfills.length > 1 ? 'The landfills are' : 'The landfill is'} nearly full. ${garbage.name} will take up to ${formatInt(garbage.cap)} a day off our hands for a fee: see the Region panel.`,
       at: { x: full.x, z: full.z },
     });
   let loud = 0;

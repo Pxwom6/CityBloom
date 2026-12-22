@@ -183,9 +183,9 @@ way out, which a software-drawn page hid. They wait for the thing itself now; no
   now looks from another side).
 - **The phase 6 playthroughs**: all seven pass (1, 5, 6 and 7 against one relay; 1 in installed Chrome for its video,
   the others in the suite's browser on the graphics chip, headless). The sideways Pixel's city reached 1,374 residents.
-- **In software**, as the suite is judged in the cloud: every lighter group passes (76), and of the heavy ones the
-  four-player and two-player online matches, the phone matches (peer-to-peer too, a first on this Mac), the tooltips
-  and the three-year timelapse. The four-player peer-to-peer match failed there: a guest's page took over two minutes
+- **In software**, as the suite is judged in the cloud, on builds of this branch along the way (not one run on the
+  final code): all 76 lighter groups pass, the phone matches (peer-to-peer too, a first on this Mac) and the tooltips
+  among them, and of the 19 heavy ones the two online matches and the three-year timelapse. The four-player peer-to-peer match failed there: a guest's page took over two minutes
   to open beside other work (it passes on the graphics chip). **Not run in software on this Mac**: the two-player
   peer-to-peer match, m42-tutorial, m39-friends, m40-friends, m44-challenge, m45-timelapse's other two, m35-friends,
   m37-friends, m39-history, m30-rooms, m31, m32, m49-join and f2-trystero (all pass on the graphics chip).

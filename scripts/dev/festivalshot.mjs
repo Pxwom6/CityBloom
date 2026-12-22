@@ -1,6 +1,7 @@
 // Dev (City Life): festivals and match days, in the 20,000 town with a city park, a plaza and a stadium
 // (`npx tsx scripts/dev/festivaltown.ts town.citybloom`, which also prints where each stands).
 // Usage: npm run build:test && GPU=1 node scripts/dev/festivalshot.mjs town.citybloom outDir [scene …]
+// Env DEVICE=phone|land: an iPhone 13, upright or sideways. `ui@15` is the City panel's Festivals tab, top to bottom.
 //   scene: festival:size:place@hour[:distance[:yaw[:tilt[:age]]]], as harvest:big:park_large@20:90 (`age`: hours it has been open);
 //   a place alone (`park_large@12`)
 //   shoots it with nothing on; `match@15.5` the stadium on a match day; `ui`, `ui-phone`, `ui-land` the City panel's tab.
@@ -9,6 +10,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { clickMain } from './menu.mjs';
+import { devices } from 'playwright';
 import { launchBrowser, QUALITY, SHADOWS } from './gpuLaunch.mjs';
 
 const [file, out, ...scenes] = process.argv.slice(2);
@@ -26,7 +28,11 @@ const server = process.env.URL
 if (server) await new Promise((r) => setTimeout(r, 1800));
 const browser = await launchBrowser();
 try {
-  const context = await browser.newContext({ viewport: { width: 1400, height: 860 } });
+  const { defaultBrowserType: _, ...phone } =
+    devices[process.env.DEVICE === 'land' ? 'iPhone 13 landscape' : 'iPhone 13'];
+  const context = await browser.newContext(
+    process.env.DEVICE ? phone : { viewport: { width: 1280, height: 800 } },
+  );
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && console.log('console error:', m.text()));
   page.on('pageerror', (e) => console.log('page error:', e.stack ?? String(e)));
@@ -51,8 +57,8 @@ try {
     g.setWeatherLook({ season: [0, 1, 0, 0], kind: 'clear', strength: 0, snow: 0, wet: 0 });
   });
   if (process.env.INIT) await page.evaluate(process.env.INIT);
-  const hide = await page.addStyleTag({ content: '#ui { visibility: hidden !important; }' });
-  await hide.evaluate((el) => (el.id = 'hide-ui'));
+  if (!scenes.some((s) => s.startsWith('ui')))
+    await page.addStyleTag({ content: '#ui { visibility: hidden !important; }' });
   const toHour = (hour) =>
     page.evaluate(async (hour) => {
       const g = window.__game;
@@ -66,13 +72,42 @@ try {
   for (const scene of scenes) {
     const [what, rest = ''] = scene.split('@');
     const [hour, distance = '95', yaw = '0.7', tilt = '0.95', age = '0.7'] = rest.split(':');
-    const [fest, size, place] = what.includes(':') ? what.split(':') : [null, null, what];
+    const [fest, size, place] =
+      what.includes(':') && !what.startsWith('ui') ? what.split(':') : [null, null, what];
     if (what === 'match') {
       // On to a match day, then to the hour.
       await page.evaluate(async () => {
         const g = window.__game;
         for (let h = 0; h < 80 && !(await g.getFestivals()).summary?.match; h++) await g.advance(60);
       });
+    }
+    if (what.startsWith('ui')) {
+      // (`ui:1@15`: a month on.)
+      for (let m = 0; m < Number(what.split(':')[1] ?? 0); m++)
+        await page.evaluate(() => window.__game.advance(1440));
+      await toHour(Number(hour));
+      await page.evaluate(() => document.querySelector('[data-testid="more-open"]')?.click());
+      const tap = (id) => page.evaluate((id) => document.querySelector(`[data-testid="${id}"]`)?.click(), id);
+      if (!(await page.getByTestId('city-panel').count())) await tap('open-city');
+      await page.waitForTimeout(500);
+      await tap('city-tab-festivals');
+      await page.getByTestId('festivals-tab').waitFor();
+      await page.waitForTimeout(700);
+      const name = `${what.replace(':', '')}-${process.env.DEVICE ?? 'laptop'}-${String(hour).replace('.', '-')}`;
+      const steps = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="festivals-tab"]').closest('.advisors-list');
+        return Math.ceil(el.scrollHeight / Math.max(1, el.clientHeight - 30));
+      });
+      for (let i = 0; i < Math.min(6, steps); i++) {
+        await page.evaluate((i) => {
+          const el = document.querySelector('[data-testid="festivals-tab"]').closest('.advisors-list');
+          el.scrollTop = i * (el.clientHeight - 30);
+        }, i);
+        await page.waitForTimeout(150);
+        await page.screenshot({ path: `${out}/${name}-${i + 1}.png` });
+      }
+      console.log(`${out}/${name}-*.png (${steps})`);
+      continue;
     }
     if (fest) {
       await toHour(Number(hour) - Number(age));

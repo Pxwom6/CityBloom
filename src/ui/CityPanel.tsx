@@ -12,7 +12,7 @@ import { useGameUpdates } from './hooks';
 import { IconCity, IconTrophy } from './icons';
 import { percent } from '../data/percent';
 import { lifeReady } from '../data/cityLife';
-import { FestivalsTab } from './Festivals';
+import { FestivalsTab, useFestivals } from './Festivals';
 
 type Tab = 'progress' | 'policies' | 'festivals' | 'election' | 'achievements';
 const TABS: { id: Tab; name: string }[] = [
@@ -29,6 +29,7 @@ const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 export function CityPanel() {
   const game = useGameUpdates(400);
   const [tab, setTab] = useState<Tab>('progress');
+  useFestivals(game, () => setTab('festivals'));
   if (game.panel !== 'city') return null;
   const st = game.world.stats;
   const k = st.milestone;

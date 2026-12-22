@@ -10,6 +10,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
 import type { BuildingDetails, CivicDetails } from '../sim/protocol';
+import { StadiumSeason, guestWords } from './Festivals';
 import { formatNumber, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
@@ -589,7 +590,6 @@ const PURPOSE: Record<string, [string, string]> = {
   freight: ['Delivery truck', 'Taking goods from industry to a shop'],
   export: ['Export truck', 'Taking goods out to the region'],
   import: ['Import truck', 'Bringing goods in from the region'],
-  event: ['Match-day fan', 'Driving in from the region for the match at the stadium'],
   incommute: ['Commuter from out of town', 'Driving in from a neighbouring town to work'],
   outcommute: ['Commuter', 'Driving out to work in a neighbouring town'],
   regionshop: ['Shopper from out of town', 'Driving in from a neighbouring town to the shops'],
@@ -638,7 +638,9 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
       ? car.trip.purpose === 'export'
         ? ['Export truck', 'Taking goods to the rail freight terminal, to go on by train']
         : ['Import truck', 'Bringing goods off the train at the rail freight terminal']
-      : ((walker ? WALKING : PURPOSE)[car.trip.purpose] ?? ['Vehicle', '']);
+      : car.trip.purpose === 'event'
+        ? guestWords(game, car.trip, walker, car.legs[0] !== car.trip.legs[0])
+        : ((walker ? WALKING : PURPOSE)[car.trip.purpose] ?? ['Vehicle', '']);
   const forward = car.legs[0] === car.trip.legs[0];
   const [from, to] = forward ? [car.trip.from, car.trip.to] : [car.trip.to, car.trip.from];
   const home = (car.trip.purpose === 'work' || car.trip.purpose === 'outcommute') && !forward;
@@ -776,6 +778,7 @@ function CivicInspector({ id }: { id: number }) {
         return null;
       })()}
       {d.project && <ProjectProgress p={d.project} />}
+      {d.def === 'stadium' && <StadiumSeason />}
       {d.transit?.why && (
         <div class="warn" data-testid="transit-why">
           {d.transit.why}

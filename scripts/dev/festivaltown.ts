@@ -1,16 +1,19 @@
 /**
  * City Life: the 20,000 town with room to celebrate in: a city park, a plaza and a finished stadium, saved
  * at noon for the pictures (`festivalshot.mjs`), and where each stands.
- *   npx tsx scripts/dev/festivaltown.ts out.citybloom [save=Saves/Town20k.citybloom]
+ *   npx tsx scripts/dev/festivaltown.ts out.citybloom [save=Saves/Town20k.citybloom] [--months n]
+ * `--months`: played on that long with some of the year chosen and the team backed, for the panel's pictures.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { CIVIC } from '../../src/data/civic';
 import { decodeSave, encodeSave } from '../../src/client/saves';
 import { Sim } from '../../src/sim/sim';
 import { roadsidePose } from '../../src/sim/world/civic';
-import { hourOfDay } from '../../src/sim/time';
+import { TICKS_PER_MONTH, hourOfDay } from '../../src/sim/time';
 
-const [out, from = 'Saves/Town20k.citybloom'] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const months = argv.includes('--months') ? Number(argv.splice(argv.indexOf('--months'), 2)[1]) : 0;
+const [out, from = 'Saves/Town20k.citybloom'] = argv;
 if (!out) throw new Error('usage: npx tsx scripts/dev/festivaltown.ts out.citybloom [save]');
 const sim = Sim.fromSave(decodeSave(readFileSync(from)));
 sim.testMode = true;
@@ -68,6 +71,14 @@ for (const [def, roads] of [
   const c = id !== null ? sim.state.civics.get(id)! : null;
   if (c?.build) sim.dispatch({ type: 'cheat', cheat: 'finishStages', civic: c.id });
   console.log(c ? `${def} ${c.id} at ${c.x.toFixed(0)},${c.z.toFixed(0)}` : `${def}: no room`);
+}
+if (months) {
+  sim.state.options.cityName = 'Ashford';
+  sim.dispatch({ type: 'setFestival', festival: 'harvest', size: 'big' });
+  sim.dispatch({ type: 'setFestival', festival: 'lights', size: 'small' });
+  sim.dispatch({ type: 'setFestival', festival: 'newyear', size: 'big' });
+  sim.dispatch({ type: 'setClub', size: 'big' });
+  sim.advance(months * TICKS_PER_MONTH);
 }
 while (Math.abs(hourOfDay(sim.tick) - 12) > 0.02) sim.step();
 writeFileSync(out, encodeSave(sim.save(new Date(0).toISOString())));

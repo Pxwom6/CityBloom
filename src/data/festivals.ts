@@ -268,10 +268,12 @@ export interface Club {
 export function clubOf(town: string, beside?: Club): Club {
   const h = nameHash(town);
   const own = (h >>> 8) % KITS.length;
+  // Too like the other side's shirts, and they play in another off the peg.
+  const step = 1 + 2 * ((h >>> 16) % 4);
   let k = own;
-  // Too like the other side's shirts, and they play in the next kit on the peg.
-  while (beside && k - own < KITS.length && alike(KITS[k % KITS.length]![0], beside.shirt)) k++;
-  const [shirt, trim] = KITS[k % KITS.length]!;
+  for (let i = 0; beside && i < KITS.length && alike(KITS[k]![0], beside.shirt); i++)
+    k = (k + step) % KITS.length;
+  const [shirt, trim] = KITS[k]!;
   return { name: `${town} ${CLUB_NAMES[h % CLUB_NAMES.length]}`, shirt, trim };
 }
 

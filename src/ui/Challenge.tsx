@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   bestOnDevice,
   CHALLENGE_PAGE,
@@ -206,7 +206,8 @@ function Fact(p: { icon: typeof IconTrophy; big: string; tail?: string; small?: 
       <span>
         <strong>
           {p.small ? <b>{p.big}</b> : p.big}
-          {p.tail && <i> {p.tail}</i>}
+          {p.tail && ' '}
+          {p.tail && <i>{p.tail}</i>}
         </strong>
         {p.small && <small>{p.small}</small>}
       </span>
@@ -278,14 +279,38 @@ function ScoreRules({ def }: { def: ChallengeDef }) {
   );
 }
 
+/**
+ * The poster stays in sight while a long board scrolls past it. One taller than the room it has scrolls
+ * along until its foot shows, and stays there.
+ */
+function usePosterStays() {
+  const poster = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = poster.current;
+    const body = el?.closest('.mscreen-body');
+    if (!el || !body) return;
+    const fit = () => {
+      const c = getComputedStyle(body);
+      const room = body.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom);
+      el.style.top = `${Math.min(0, Math.floor(room - el.offsetHeight))}px`;
+    };
+    const seen = new ResizeObserver(fit);
+    seen.observe(el);
+    seen.observe(body);
+    return () => seen.disconnect();
+  }, []);
+  return poster;
+}
+
 /** The week as a poster: its map as a model with the sun behind it, its name, the days left, what it asks. */
 function ChallengePoster({ now, left }: { now: ChallengeNow; left: number | null }) {
+  const stays = usePosterStays();
   const def = now.def;
   const src = useMemo(() => presetSource(def.seed, def.preset), [def.seed, def.preset]);
   const map = MAP_PRESETS.find((p) => p.id === def.preset)!;
   const time = leftParts(left);
   return (
-    <div class="cposter" data-testid="challenge-detail">
+    <div class={`cposter ${def.pinned ? 'pinned' : ''}`} data-testid="challenge-detail" ref={stays}>
       <div class="cposter-art">
         <div class="cposter-name">
           <h3 data-testid="challenge-name">{def.name}</h3>
@@ -320,7 +345,9 @@ const FIRST_ROWS = 10;
 /** One place on the board: the first three on a podium, the rest in a list. */
 function BoardPlace(p: { r: BoardRow; ok: boolean; you: boolean }) {
   const { r, ok, you } = p;
-  const place = r.rank <= 3 ? `cplace p${r.rank}` : 'crow';
+  // On the podium a long word is a size smaller, and cut with an ellipsis rather than in two.
+  const long = r.name.split(/\s+/).some((w) => w.length > 11);
+  const place = r.rank <= 3 ? `cplace p${r.rank} ${long ? 'long' : ''}` : 'crow';
   return (
     <li class={`${place} ${you ? 'you' : ''}`} data-testid="board-row">
       <span class="crank">

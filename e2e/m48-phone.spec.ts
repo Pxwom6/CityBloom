@@ -21,6 +21,10 @@ const cases: [string, Orient, boolean][] = [
 ];
 
 async function check(p: Page, where: string): Promise<void> {
+  // (Measured once the window has finished growing into place: a 44 px button is 43 on the way.)
+  await p
+    .getByTestId('submit-screen')
+    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => undefined));
   await frames(p, 2);
   expect(await phoneProblems(p, '[data-testid=submit-screen]'), where).toEqual([]);
 }

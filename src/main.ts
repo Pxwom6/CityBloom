@@ -43,6 +43,7 @@ import { menuSubFromHistory } from './ui/Shell';
 import { bootProblem } from './client/bootProblem';
 import { notOpened } from './client/notOpened';
 import { townPose } from './client/townPose';
+import type { CameraPose, CameraPresetName } from './render/camera';
 import { planMatch, type MatchPlan } from './client/matchBoot';
 import { isAutosave, openedCity, roomCity } from './client/autosave';
 import { relayUrl, signalling } from './net/multiplayer';
@@ -436,6 +437,13 @@ async function boot(): Promise<void> {
   reports.attach(game);
   game.reporter = reports.reporter;
   game.audio = new AudioEngine(game.settings);
+  // A new city's first view: the whole map, which a phone held upright can't show the width of. There it is the
+  // end the highway comes in at, where the first road goes (it opened on the middle, with no road in sight).
+  const newTown = (): CameraPresetName | Partial<CameraPose> => {
+    const hw = world.netState.nodes.get(world.highway.connect);
+    if (!hw || innerWidth >= innerHeight * 0.8) return 'overview';
+    return { x: hw.x + 420, z: hw.z + 120, distance: 2400, yaw: 0.28, tilt: 0 };
+  };
   // Where a city that has a town opens.
   const inTown = () => townPose(world.buildings.values(), innerWidth / innerHeight);
   if (editing) {
@@ -494,7 +502,7 @@ async function boot(): Promise<void> {
     // it (`Game.keepMatchPlace`), so a reload is the same player in the same match.
     const plan = matchPlan;
     game.match.begin({ invite: plan.invite ?? '', kind: plan.kind, round: plan.round, city: plan.city });
-    game.setCamera('overview', true);
+    game.setCamera(newTown(), true);
     history.replaceState(null, '', location.pathname);
     void (async () => {
       const ok = plan.host
@@ -584,7 +592,7 @@ async function boot(): Promise<void> {
   } else {
     // A loaded city opens paused, so the player can get their bearings; a new one starts running.
     game.setSpeed(params.get('paused') === '1' || save ? 0 : 1);
-    game.setCamera(save ? inTown() : 'overview', true);
+    game.setCamera(save ? inTown() : newTown(), true);
     if (save && loadSlot) game.slot = loadSlot === 'import' ? null : loadSlot;
     if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);
     // An autosave set aside goes back to being the autosave as it's played.

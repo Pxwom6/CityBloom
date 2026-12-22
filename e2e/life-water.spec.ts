@@ -10,6 +10,7 @@ import {
   pickBuilding,
   type Orient,
 } from './phone';
+import { lifeReady } from '../src/data/cityLife';
 import { findSpot, frames, screen, settledHint, state } from './ui';
 
 /**
@@ -18,6 +19,8 @@ import { findSpot, frames, screen, settledHint, state } from './ui';
  * clicked on, and empties in the rain; and what won't do says why. Then the pier and the beach again on an
  * iPhone, upright and sideways, where each asks its price first.
  */
+test.skip(!lifeReady('water'), 'the feature is off in this build');
+
 const water = (page: Page) => page.evaluate(() => window.__game!.getWaterLife());
 
 /** A street along a shore (the seed's coast), joined to the highway: its points, north to south. */

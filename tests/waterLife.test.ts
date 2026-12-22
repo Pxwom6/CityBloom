@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { scatterPiers } from '../scripts/dev/ferries';
 import { decodeSave } from '../src/client/saves';
 import type { WeatherKind } from '../src/data/climate';
+import { lifeReady } from '../src/data/cityLife';
 import { BEACH, FERRY, MOORINGS } from '../src/data/waterLife';
 import { ALL_PRESETS, GRID_CELL, GRID_RES } from '../src/data/world';
 import { ledgerLabel } from '../src/data/economy';
@@ -30,7 +31,10 @@ import { sandyRun } from './lockstep/waterSection';
 import { newSim, road } from './helpers';
 import { placeOnShore, riverTown, shoreStreet } from './waterTown';
 
-/** Life on the water (City Life, feature 4): ferries, the beach, and the buildings on the shore. */
+/**
+ * Life on the water (City Life, feature 4): ferries, the beach, and the buildings on the shore. (A build with
+ * the feature off knows no pier or marina, so there is none to test; the sand is the sim's either way.)
+ */
 
 function shoreTown(): { sim: Sim; shore: { x: number; z: number }[] } {
   const sim = newSim({ seed: 'port', preset: 'coast', disasters: false });
@@ -290,7 +294,7 @@ describe('what a beach does', () => {
   });
 });
 
-describe('the marina and the fishing pier', () => {
+describe.skipIf(!lifeReady('water'))('the marina and the fishing pier', () => {
   it('stand on a shore, bring visitors, and the marina’s moorings pay', () => {
     const sim = newSim({ seed: 'd', disasters: false });
     const { banks } = riverTown(sim);
@@ -313,7 +317,7 @@ describe('the marina and the fishing pier', () => {
   });
 });
 
-describe('ferries', () => {
+describe.skipIf(!lifeReady('water'))('ferries', () => {
   const ferries = (sim: Sim) => sim.lines().filter((l) => l.mode === 'ferry');
   /** The highest ground under a way (m), looked for every metre. */
   const shallowest = (sim: Sim, path: { x: number; z: number }[]) => {
@@ -467,7 +471,7 @@ describe('ferries', () => {
   }, 60_000);
 });
 
-describe('a town saved before any of this', () => {
+describe.skipIf(!lifeReady('water'))('a town saved before any of this', () => {
   it('takes a pier, a marina and a beach, and plays on the same from a save', () => {
     const save = decodeSave(readFileSync('Saves/legacy/v34-coast.citybloom'));
     const sim = Sim.fromSave(save);

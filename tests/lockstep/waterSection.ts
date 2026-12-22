@@ -3,6 +3,7 @@
  * town has, undone to nothing, put back and partly taken up, then two months played, one of them from a
  * save; and a river town with a ferry past its one bridge, its way over the water and its riders for a month.
  */
+import { lifeReady } from '../../src/data/cityLife';
 import { GRID_CELL, GRID_RES } from '../../src/data/world';
 import type { Command } from '../../src/sim/commands';
 import { checkInvariants } from '../../src/sim/invariants';
@@ -60,7 +61,8 @@ export function runWaterSection(note: Note): string[] {
   back.advance(TICKS_PER_MONTH);
   sim.advance(TICKS_PER_MONTH);
   out.push(`${back.hash()} ${sim.hash()}`);
-  return [...out, ...runFerries(note)];
+  // (A build with the feature off knows no piers.)
+  return lifeReady('water') ? [...out, ...runFerries(note)] : out;
 }
 
 function runFerries(note: Note): string[] {

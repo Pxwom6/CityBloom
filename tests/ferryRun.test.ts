@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scatterPiers } from '../scripts/dev/ferries';
+import { lifeReady } from '../src/data/cityLife';
 import { FERRY_BEAM, FERRY_HALF } from '../src/render/assets/waterModels';
 import {
   FERRY_LIES,
@@ -30,7 +31,7 @@ function runs(boats: number): { name: string; run: FerryRun; h: (x: number, z: n
   return out;
 }
 
-describe('a ferry on its way', () => {
+describe.skipIf(!lifeReady('water'))('a ferry on its way', () => {
   it('gathers way and eases in: from rest to rest, never faster than its pace', () => {
     for (const m of [30, 120, 900]) {
       const all = hopTicks(m);

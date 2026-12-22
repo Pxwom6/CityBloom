@@ -1,3 +1,4 @@
+import { lifeReady } from '../../src/data/cityLife';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../../src/client/saves';
@@ -77,6 +78,7 @@ describe('the cross-browser determinism script', () => {
     const refused = run().refused;
     expect(refused).toContain('setFestival: A festival needs an open park or plaza');
     expect(refused).toContain('paintBeach: Too far from the water for a beach');
+    if (!lifeReady('water')) return;
     // A ferry past the river town's bridge, its way in the same points everywhere, and people on it.
     const [way, riders] = water.slice(5);
     expect(way).toMatch(/^ferry 3 piers \d{2,} points 0,/);

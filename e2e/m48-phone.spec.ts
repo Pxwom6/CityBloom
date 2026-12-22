@@ -60,7 +60,7 @@ for (const [device, orient, full] of cases) {
       await page.getByTestId('pause-submit').tap();
       await expect(page.getByTestId('submit-screen')).toBeVisible();
       await check(page, `${tag}: the form`);
-      await page.getByTestId('submit-about').selectOption('scenario');
+      await page.getByTestId('submit-about-scenario').tap();
       await page.getByTestId('submit-title').fill(`A ferry town (${tag})`);
       await page.getByTestId('submit-text').fill('An island town where everything comes by boat.');
       await page.getByTestId('submit-shot').tap();
@@ -90,7 +90,7 @@ for (const [device, orient, full] of cases) {
       await page.getByTestId('tool-landmark').tap();
       await page.getByTestId('place-mybuildings').tap();
       await page.getByTestId(`buildings-send-${added.hash}`).tap();
-      await expect(page.getByTestId('submit-model')).toHaveValue(added.hash!);
+      await expect(page.getByTestId(`submit-model-${added.hash}`)).toHaveAttribute('aria-checked', 'true');
       await page.getByTestId('submit-line').fill('Where the ferry tickets are sold');
       await check(page, `${tag}: a building`);
       await page.getByTestId('submit-review').tap();

@@ -2248,7 +2248,7 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
 
   // Sent in: the building from its row in My buildings, then an idea with a picture from the pause menu.
   await ada.getByTestId(`buildings-send-${hash}`).click();
-  await expect(ada.getByTestId('submit-model')).toHaveValue(hash);
+  await expect(ada.getByTestId(`submit-model-${hash}`)).toHaveAttribute('aria-checked', 'true');
   await ada.getByTestId('submit-line').fill('A little clock tower for a town square');
   await ada.getByTestId('submit-credit').fill('Ada');
   await ada.getByTestId('submit-review').click();
@@ -2270,7 +2270,7 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
     .getByTestId('submit-kind-idea')
     .click()
     .catch(() => undefined);
-  await ada.getByTestId('submit-about').selectOption('feature');
+  await ada.getByTestId('submit-about-feature').click();
   await ada.getByTestId('submit-title').fill('A clock that chimes the hour');
   await ada
     .getByTestId('submit-text')

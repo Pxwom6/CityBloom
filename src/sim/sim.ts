@@ -396,6 +396,7 @@ export type SimEvent = {
     | 'season'
     | 'seasonsNew'
     | 'weather'
+    | 'flashFlood'
     // War (M34).
     | 'unitTrained'
     | 'bondRepaid'

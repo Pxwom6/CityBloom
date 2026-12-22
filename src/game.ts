@@ -2111,7 +2111,7 @@ export class Game {
       const atomEvent = atomEventNotice(e);
       // City Life: festivals, match days and the water (`lifeNotices.ts`).
       const life = lifeNotice(e);
-      if (life) this.notice(life.key, life.text, life.tone, at, life.toast);
+      if (life) this.notice(life.key, life.text, life.tone, life.at ?? at, life.toast);
       if (e.kind === 'closed')
         this.notice('closed', 'A business closed: no power or water for 12 hours.', 'bad', at);
       else if (e.kind === 'abandoned')

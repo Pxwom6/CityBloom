@@ -342,7 +342,8 @@
   padding-block: 0.3rem;
 }
 .match-lands .mpicks {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
 }
 /* The land fills its card, its name on a label in the corner: four alike green tiles in a wide sky said
    nothing about which is which. */
@@ -1088,21 +1089,28 @@
   width: 100%;
 }
 #ui[data-phone] .match-lands .mpicks {
-  display: flex;
-  gap: 0.6rem;
-  margin: 0 calc(var(--space-3) * -1);
-  padding: 4px var(--space-3) 6px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  touch-action: pan-x pan-y;
+  gap: 0.5rem;
 }
-#ui[data-phone] .match-lands .mpick {
-  flex: 0 0 8.6rem;
-  scroll-snap-align: center;
+#ui[data-phone] .match-lands .mpick-text {
+  left: 0.3rem;
+  bottom: 0.3rem;
+  max-width: calc(100% - 0.6rem);
+  padding-inline: 0.45rem;
+}
+#ui[data-phone] .match-lands .mpick-text strong {
+  font-size: var(--font-size-sm);
+}
+#ui[data-phone] .match-lands .mpick-tick {
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 1.35rem;
+  height: 1.35rem;
 }
 #ui[data-phone] .match-lands .mpick-pic {
   aspect-ratio: 16 / 10;
+}
+#ui[data-phone][data-orient='landscape'] .match-lands .mpicks {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 /* Sideways: the choices on the left, what they need on the right. */
 #ui[data-phone][data-orient='landscape'] .friends-screen .mscreen-body {

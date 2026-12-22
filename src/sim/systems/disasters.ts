@@ -1,4 +1,4 @@
-import { WEATHER } from '../../data/climate';
+import { FLASH_FLOOD, WEATHER } from '../../data/climate';
 import { chronicleEvent } from './chronicle';
 import { DISASTERS } from '../../data/balance';
 import { ROAD_TYPES } from '../../data/roads';
@@ -39,6 +39,8 @@ export interface Disaster {
   damaged: number;
   roads: number;
   casualties: number;
+  /** A desert's flash flood (City Life): up in an hour and gone in a few (`FLASH_FLOOD`). */
+  quick?: true;
 }
 
 /** A meteor's scorched crater (drawn until it fades). */
@@ -52,6 +54,7 @@ export interface Crater {
 export interface DisasterOptions {
   size?: number;
   heading?: number;
+  quick?: boolean;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -68,7 +71,7 @@ export function tornadoAt(d: Disaster, tick: number): { x: number; z: number } {
 
 /** Flood water level (terrain height, m) at `tick`: rises, holds, then falls away. */
 export function floodLevel(d: Disaster, tick: number): number {
-  const f = DISASTERS.flood;
+  const f = d.quick ? FLASH_FLOOD : DISASTERS.flood;
   const t = tick - d.start;
   if (t < 0 || tick > d.end) return 0;
   let k: number;
@@ -98,7 +101,7 @@ export function disasterReach(kind: DisasterKind, size: number): number {
   return size;
 }
 
-function waterDistanceAt(sim: Sim, x: number, z: number): number {
+export function waterDistanceAt(sim: Sim, x: number, z: number): number {
   const i = clamp(Math.floor(x / GRID_CELL), 0, GRID_RES - 1);
   const j = clamp(Math.floor(z / GRID_CELL), 0, GRID_RES - 1);
   return sim.waterDist()[j * GRID_RES + i]!;
@@ -188,7 +191,8 @@ export function startDisaster(
     d.end = start + Math.round(between(DISASTERS.tornado.ticks));
   } else if (kind === 'flood') {
     d.size = opts.size ?? floodPeak(sim, at.x, at.z);
-    const f = DISASTERS.flood;
+    if (opts.quick) d.quick = true;
+    const f = d.quick ? FLASH_FLOOD : DISASTERS.flood;
     d.end = start + f.riseTicks + f.holdTicks + f.fallTicks;
   } else {
     d.size = opts.size ?? between(DISASTERS.meteor.radius);

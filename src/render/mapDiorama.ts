@@ -37,6 +37,10 @@ import {
   WebGLRenderer,
 } from 'three';
 import { mapGrid, type MapFacts, type MapGrid, type MapSource } from '../client/mapModel';
+import type { ClimateId } from '../data/climate';
+import { LAND_LOOK, type Flora } from './landLook';
+import { cactusGeometry, jungleLow, palmGeometry } from './landTrees';
+import { painted } from './geom';
 import { HIGHWAY_CONNECT_X, MAP_SIZE } from '../data/world';
 
 /** The block's side, in the view's own units, and metres to units (heights stand 1.9 times too tall). */
@@ -64,6 +68,56 @@ const C = {
   clay: new Color(0xa9794d),
   stone: new Color(0x8b8177),
 };
+type Earth = typeof C;
+/** The islands: white sand, bright shallows over it and the deep beyond, jungle, a coral shelf below. */
+const ISLANDS: Earth = {
+  ...C,
+  sand: new Color(0xf4e4b6),
+  low: new Color(0x8fca58),
+  meadow: new Color(0x6db54e),
+  high: new Color(0x7ea05c),
+  rock: new Color(0x857b70),
+  wood: new Color(0x4c9447),
+  bed: new Color(0xc9e6c4),
+  deep: new Color(0x1f7096),
+  soil: new Color(0x7a5a3c),
+  clay: new Color(0xd8bd8a),
+  stone: new Color(0xa99c86),
+};
+/** The desert: sand, red rock in bands, a green strip, and red earth all the way down. */
+const DESERT: Earth = {
+  ...C,
+  sand: new Color(0xeed9a8),
+  low: new Color(0xeacb92),
+  meadow: new Color(0xdca870),
+  high: new Color(0xcf7f50),
+  rock: new Color(0xb04e30),
+  wood: new Color(0x6da048),
+  bed: new Color(0x9a9468),
+  deep: new Color(0x3c6c62),
+  soil: new Color(0xc98a55),
+  clay: new Color(0xb5603a),
+  stone: new Color(0x8c4530),
+};
+const GRASS = new Color(0x93bd54);
+const SILT = new Color(0xdcc7a0);
+const CREAM = new Color(0xe8b684);
+const earthOf = (climate: ClimateId): Earth =>
+  climate === 'arid' ? DESERT : climate === 'tropical' ? ISLANDS : C;
+
+/** The two trees of each kind of land on the table, a few units high, their colours in their corners. */
+const TREES: Record<Flora, () => [BufferGeometry, BufferGeometry]> = {
+  forest: () => {
+    const conifer = new ConeGeometry(0.62, 2.1, 6);
+    conifer.translate(0, 1.05, 0);
+    const round = new IcosahedronGeometry(0.72, 0);
+    round.translate(0, 0.85, 0);
+    return [painted(conifer, WHITE), painted(round, WHITE)];
+  },
+  tropical: () => [palmGeometry().scale(0.4, 0.4, 0.4), jungleLow().scale(0.42, 0.42, 0.42)],
+  desert: () => [palmGeometry().scale(0.4, 0.4, 0.4), cactusGeometry().scale(0.34, 0.34, 0.34)],
+};
+const WHITE = new Color(1, 1, 1);
 
 /** A steady number from 0 to 1 for a cell (the same trees each time a map is shown). */
 function hash(n: number): number {
@@ -105,6 +159,9 @@ export class MapDiorama {
   private sides: Mesh<BufferGeometry, MeshLambertMaterial>;
   private brim: Mesh<BufferGeometry, MeshPhongMaterial>;
   private trees: [InstancedMesh, InstancedMesh];
+  private flora: Flora = 'forest';
+  private earth: Earth = C;
+  private wet: MeshPhongMaterial;
   private flag = new Group();
   private clouds = new Group();
   private roads: Mesh[] = [];
@@ -162,7 +219,7 @@ export class MapDiorama {
     this.land.receiveShadow = this.land.castShadow = true;
     this.sides = new Mesh(new BufferGeometry(), new MeshLambertMaterial(lit));
     this.sides.receiveShadow = true;
-    const wet = new MeshPhongMaterial({
+    const wet = (this.wet = new MeshPhongMaterial({
       color: 0x3d93c9,
       transparent: true,
       opacity: 0.78,
@@ -170,19 +227,16 @@ export class MapDiorama {
       specular: 0x9fd0ee,
       side: DoubleSide,
       depthWrite: false,
-    });
+    }));
     const water = new Mesh(new PlaneGeometry(SIDE, SIDE), wet);
     water.rotation.x = -Math.PI / 2;
     water.receiveShadow = true;
     this.brim = new Mesh(new BufferGeometry(), wet);
     this.table.add(this.land, this.sides, water, this.brim, this.tray());
 
-    const bark = new MeshLambertMaterial();
-    const conifer = new ConeGeometry(0.62, 2.1, 6);
-    conifer.translate(0, 1.05, 0);
-    const round = new IcosahedronGeometry(0.72, 0);
-    round.translate(0, 0.85, 0);
-    this.trees = [new InstancedMesh(conifer, bark, MAX_TREES), new InstancedMesh(round, bark, MAX_TREES)];
+    const bark = new MeshLambertMaterial({ vertexColors: true });
+    const [tall, round] = TREES.forest();
+    this.trees = [new InstancedMesh(tall, bark, MAX_TREES), new InstancedMesh(round, bark, MAX_TREES)];
     for (const t of this.trees) {
       t.castShadow = this.opt.shadows;
       t.count = 0;
@@ -306,6 +360,7 @@ export class MapDiorama {
     this.from.h.set(this.now);
     this.from.c.set((this.land.geometry.getAttribute('color') as BufferAttribute).array as Float32Array);
     this.to.h.set(grid.heights);
+    this.dress(src.climate);
     this.paint(grid, src);
     this.plant(grid, src);
     this.lay(src);
@@ -314,6 +369,25 @@ export class MapDiorama {
     this.dirty = true;
     this.draw();
     return grid.facts;
+  }
+
+  /** The land's own earth, water and trees, by its climate. */
+  private dress(climate: ClimateId): void {
+    this.earth = earthOf(climate);
+    const [hue, opacity] =
+      climate === 'tropical' ? [0x2bb4cc, 0.56] : climate === 'arid' ? [0x3b9c93, 0.8] : [0x3d93c9, 0.78];
+    this.wet.color.setHex(hue);
+    this.wet.opacity = opacity;
+    // (Hardly a cloud over the desert.)
+    this.clouds.children.forEach((c, i) => (c.visible = climate !== 'arid' || i === 2));
+    const { flora } = LAND_LOOK[climate];
+    if (flora === this.flora) return;
+    this.flora = flora;
+    TREES[flora]().forEach((g, i) => {
+      const t = this.trees[i]!;
+      t.geometry.dispose();
+      t.geometry = g;
+    });
   }
 
   private sampled(src: MapSource): MapGrid {
@@ -331,6 +405,8 @@ export class MapDiorama {
     const w = n + 1;
     const step = MAP_SIZE / n;
     const c = new Color();
+    const C = this.earth;
+    const arid = src.climate === 'arid';
     const alpine = src.climate === 'alpine';
     for (let j = 0; j < w; j++)
       for (let i = 0; i < w; i++) {
@@ -341,6 +417,16 @@ export class MapDiorama {
         const slope = Math.hypot(dx, dz) / (2 * step);
         if (h < 0) c.lerpColors(C.bed, C.deep, clamp01(-h / 7));
         else if (h < 1.7) c.copy(C.sand);
+        else if (arid)
+          this.desertAt(
+            src,
+            i * step,
+            j * step,
+            h,
+            slope,
+            forest[Math.min(n - 1, j) * n + Math.min(n - 1, i)]!,
+            c,
+          );
         else {
           // (Large patches and small ones, turned from the grid, so a flat meadow shows no stripes.)
           const x = (i * 0.8 + j * 0.6) / n;
@@ -361,12 +447,40 @@ export class MapDiorama {
       }
   }
 
+  /** The desert's ground: sand in patches, red banded rock, silt in the dry riverbeds, grass by the river. */
+  private desertAt(
+    src: MapSource,
+    x: number,
+    z: number,
+    h: number,
+    slope: number,
+    f: number,
+    c: Color,
+  ): void {
+    const blotch = 0.6 * patches(x / 230, z / 230) + 0.4 * patches(x / 84 + 9, z / 84);
+    c.lerpColors(DESERT.low, DESERT.meadow, clamp01(blotch * 1.2 - 0.25));
+    c.lerp(DESERT.high, clamp01((h - 11) / 14) * 0.85);
+    const own = src.ground?.(x, z);
+    if (own && own.wash > 0) c.lerp(SILT, own.wash * 0.9);
+    const green = own ? own.green : clamp01((5 - h) / 1.6);
+    if (green > 0) c.lerp(f > 0.3 ? DESERT.wood : GRASS, clamp01(green * 1.5 - 0.3));
+    const steep = clamp01((slope - 0.3) * 2.6);
+    // (Bands of rock by height, a pale one now and then.)
+    if (steep > 0) c.lerp(Math.floor(h / 9) % 3 === 1 ? CREAM : DESERT.rock, steep * 0.9);
+  }
+
   /** Toy trees in the woods, the same ones each time a map is shown. */
   private plant(grid: MapGrid, src: MapSource): void {
     const { n, forest } = grid;
     const step = MAP_SIZE / n;
     const [conifers, rounds] = this.trees;
+    const forested = this.flora === 'forest';
     const hilly = src.climate === 'alpine' ? 0.95 : src.climate === 'continental' ? 0.6 : 0.4;
+    // Which of the land's two trees: palms by the water, jungle or cacti away from it.
+    const first = (y: number, f: number, roll: number) =>
+      forested ? roll < hilly : this.flora === 'desert' ? f > 0.24 && y < 6 : roll < (y < 5 ? 0.9 : 0.3);
+    /** Woods thinner than this have no trees on the table (a cactus stands in the thinnest). */
+    const bare = this.flora === 'desert' ? 0.03 : 0.12;
     const m = new Matrix4();
     const q = new Quaternion();
     const up = new Vector3(0, 1, 0);
@@ -379,12 +493,12 @@ export class MapDiorama {
       for (let i = 0; i < n; i++) {
         const f = forest[j * n + i]!;
         const k = j * n + i;
-        if (f < 0.12 || hash(k) > (f * 0.34) / every) continue;
+        if (f < bare || hash(k) > (f * 0.34) / every) continue;
         const x = (i + hash(k + 7e5)) * step;
         const z = (j + hash(k + 9e5)) * step;
         const y = src.height(x, z);
         if (y < 1.8) continue;
-        const conifer = hash(k + 3e5) < hilly;
+        const conifer = first(y, f, hash(k + 3e5));
         const at = conifer ? a : b;
         if (at >= MAX_TREES) continue;
         const s = 0.85 + hash(k + 5e5) * 0.6;
@@ -397,7 +511,9 @@ export class MapDiorama {
         const t = conifer ? conifers : rounds;
         t.setMatrixAt(at, m);
         const shade = hash(k + 2e6);
-        col.setHex(conifer ? 0x3f7d4a : 0x5d9c43).offsetHSL((shade - 0.5) * 0.04, 0, (shade - 0.5) * 0.09);
+        if (forested)
+          col.setHex(conifer ? 0x3f7d4a : 0x5d9c43).offsetHSL((shade - 0.5) * 0.04, 0, (shade - 0.5) * 0.09);
+        else col.setScalar(0.92 + shade * 0.2);
         t.setColorAt(at, col);
         if (conifer) a++;
         else b++;
@@ -519,7 +635,8 @@ export class MapDiorama {
           Math.min(top - 1.6, -7.5 + wave * 0.6),
           FOOT,
         ];
-        const bands = [C.soil, C.soil, C.clay, C.stone, C.stone];
+        const E = this.earth;
+        const bands = [E.soil, E.soil, E.clay, E.stone, E.stone];
         for (let r = 0; r < rows; r++) {
           pos.set([x * SIDE, Math.max(FOOT, ys[r]!), z * SIDE], v * 3);
           nrm.set([out[0], 0, out[1]], v * 3);
@@ -604,10 +721,12 @@ export class MapDiorama {
     this.camera.aspect = width / height;
     // The whole block in view, corner to corner, at any turn: as near as the view's shape lets it be, and
     // a little low in it (its name stands over the top left).
-    const reach = Math.max(288, 384 / this.camera.aspect);
+    // (In a wide, short view it stands lower and a little farther off, clear of the words over it.)
+    const short = low > 0 && this.camera.aspect > 1.9;
+    const reach = Math.max(short ? 306 : 288, 384 / this.camera.aspect);
     const tilt = 0.7;
     this.camera.position.set(0, Math.sin(tilt) * reach, Math.cos(tilt) * reach);
-    this.camera.lookAt(0, low, 0);
+    this.camera.lookAt(0, short ? low + 3.5 : low, 0);
     this.camera.updateProjectionMatrix();
     this.table.rotation.y = yaw;
   }

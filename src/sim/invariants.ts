@@ -84,6 +84,7 @@ export function checkInvariants(sim: Sim): void {
   checkPariah(sim);
   checkFallout(sim);
   checkWinters(sim);
+  checkFlash(sim);
   checkFestivals(sim);
   checkBeach(sim);
 }
@@ -142,6 +143,14 @@ function checkRivalBombs(sim: Sim): void {
     if (b.stage !== 'spent') racing++;
   }
   if (racing > 1) throw new InvariantError('two neighbours race for the atom bomb');
+}
+
+/** A flash flood on its way (City Life): when it comes, where, and how high it will stand. */
+function checkFlash(sim: Sim): void {
+  const f = sim.state.weather.flash;
+  if (!f) return;
+  if (!Number.isInteger(f.at) || ![f.x, f.z, f.level].every(Number.isFinite) || !(f.level > 0))
+    throw new InvariantError(`flash flood at ${f.at}, ${f.x}, ${f.z}, ${f.level} m`);
 }
 
 /** Nuclear winters (M40): each has a name of its own, a start in the past and a depth in range. */

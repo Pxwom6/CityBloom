@@ -10,7 +10,7 @@ import type { CityStats } from '../protocol';
 import type { Dept } from '../../data/economy';
 import type { Difficulty } from '../state';
 import { CELL, ROWS, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
-import { GRID_CELL, GRID_RES, MAP_SIZE, type MapPreset } from '../../data/world';
+import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT, type MapPreset } from '../../data/world';
 import { TICKS_PER_MONTH } from '../time';
 import { roadsidePose } from '../world/civic';
 import { BState } from '../world/buildings';
@@ -56,6 +56,11 @@ export const DISTRICT_ORDER: [number, number][] = [
   [3, 2],
   ...[-3, 3, -4, 4].flatMap((j) => [0, 1, 2, 3].map((i): [number, number] => [i, j])),
 ];
+
+/** In the desert the river's near bank comes first, up and down it, and the far bank once that is full. */
+const DESERT_ORDER = [...DISTRICT_ORDER].sort(
+  (a, b) => Number(a[0] > 0) - Number(b[0] > 0) || DISTRICT_ORDER.indexOf(a) - DISTRICT_ORDER.indexOf(b),
+);
 
 /**
  * The careful mayor's spending goals once the city can afford them: tourism and landmarks, a
@@ -164,7 +169,7 @@ export class Player {
       });
     let last = -1;
     const found: (typeof this.districts)[number][] = [];
-    DISTRICT_ORDER.forEach(([i, j], k) => {
+    this.order.forEach(([i, j], k) => {
       const x0 = this.c.x + i * DW;
       const z = this.c.z + j * ROW;
       const segs = mids
@@ -238,11 +243,144 @@ export class Player {
 
   /** The next district slot on the map, if any fits. */
   nextSlot(): [number, number] | undefined {
-    return DISTRICT_ORDER.slice(this.districts.length).find(([i, j]) => {
+    return this.order.slice(this.districts.length).find(([i, j]) => {
       const x0 = this.c.x + i * DW;
       const z = this.c.z + j * ROW;
-      return x0 + DW <= MAP_SIZE - 40 && z - HALF >= 40 && z + HALF <= MAP_SIZE - 40;
+      return (
+        x0 + DW <= MAP_SIZE - 40 &&
+        z - HALF >= 40 &&
+        z + HALF <= MAP_SIZE - 40 &&
+        (this.land !== 'islands' || this.dryShare(x0, z) > 0.34)
+      );
     });
+  }
+
+  // ——— City Life's two lands (feature 6): only a city on one of them comes here.
+
+  /** The slots in the order this land is settled. */
+  private get order(): [number, number][] {
+    return this.land === 'desert' ? DESERT_ORDER : DISTRICT_ORDER;
+  }
+
+  /** Which of the two new lands the city is on, if either. */
+  private get land(): 'islands' | 'desert' | undefined {
+    return this.sim.terrain.gen.params.land?.kind;
+  }
+
+  private dry(x: number, z: number): boolean {
+    return this.sim.terrain.heightAt(x, z) >= SHORE_HEIGHT + 0.5;
+  }
+
+  /** How much of a district's slot is land. */
+  private dryShare(x0: number, z: number): number {
+    let n = 0;
+    let all = 0;
+    for (let x = x0 + 24; x < x0 + DW; x += 48)
+      for (let dz = -HALF; dz <= HALF; dz += 40) {
+        all++;
+        if (this.dry(x, z + dz)) n++;
+      }
+    return n / all;
+  }
+
+  /** The dry stretch of a line round `at` (each end `back` m short of the water it meets), or null. */
+  private dryRun(a: Vec2, b: Vec2, at: Vec2, back = 0): [Vec2, Vec2] | null {
+    const len = DMath.hypot(b.x - a.x, b.z - a.z);
+    const u = { x: (b.x - a.x) / len, z: (b.z - a.z) / len };
+    const p = (s: number) => ({ x: a.x + u.x * s, z: a.z + u.z * s });
+    const ok = (s: number) => {
+      const q = p(s);
+      return (
+        this.dry(q.x, q.z) &&
+        this.dry(q.x + u.z * 12, q.z - u.x * 12) &&
+        this.dry(q.x - u.z * 12, q.z + u.x * 12)
+      );
+    };
+    const s0 = Math.min(len, Math.max(0, (at.x - a.x) * u.x + (at.z - a.z) * u.z));
+    if (!ok(s0)) return null;
+    let lo = s0;
+    let hi = s0;
+    while (lo > 0 && ok(Math.max(0, lo - 8))) lo = Math.max(0, lo - 8);
+    while (hi < len && ok(Math.min(len, hi + 8))) hi = Math.min(len, hi + 8);
+    if (lo > 0) lo = Math.min(s0, lo + back);
+    if (hi < len) hi = Math.max(s0, hi - back);
+    return hi - lo >= 40 ? [p(lo), p(hi)] : null;
+  }
+
+  /**
+   * A district on an island: its avenue as far as the land goes, stopping short of the shore so that a
+   * bridge has room for its ramp; its streets cut to the shore; and a bridge from the avenue to the west if
+   * there is water between.
+   */
+  private islandDistrict(i: number, j: number, quarter: boolean): number[] {
+    const x0 = this.c.x + i * DW;
+    const z = this.c.z + j * ROW;
+    const segs: number[] = [];
+    // The longest dry stretch along the avenue's line.
+    let run: [Vec2, Vec2] | null = null;
+    for (let x = x0; x <= x0 + DW; x += 40) {
+      const r = this.dryRun({ x: x0, z }, { x: x0 + DW, z }, { x, z }, 84);
+      if (r && (!run || r[1].x - r[0].x > run[1].x - run[0].x)) run = r;
+    }
+    if (!run || run[1].x - run[0].x < 120) return segs;
+    segs.push(...this.road('avenue', run[0], run[1]));
+    if (run[0].x > x0 + 1 || i > 0) {
+      // The avenue's end to the west, if there is one: over the water to it.
+      let west = -Infinity;
+      for (const n of this.sim.state.net.nodes.values())
+        if (Math.abs(n.z - z) < 1 && n.x < run[0].x - 1 && n.x > west) west = n.x;
+      if (run[0].x - west < 520) segs.push(...this.roadAcross('avenue', { x: west, z }, run[0]));
+    }
+    if (quarter) return segs;
+    for (let k = 1; k <= 4; k++) {
+      const x = x0 + (DW * k) / 5;
+      if (x < run[0].x || x > run[1].x) continue;
+      const cut = this.dryRun({ x, z: z - HALF }, { x, z: z + HALF }, { x, z });
+      if (!cut) continue;
+      segs.push(...this.road('street', cut[0], cut[1]));
+      for (const d of this.districts)
+        if (d.i === i && Math.abs(d.j - j) === 1 && !d.quarter && !d.dead) {
+          const zn = this.c.z + d.j * ROW;
+          const [a, b] = d.j < j ? [zn + HALF, z - HALF] : [z + HALF, zn - HALF];
+          if (this.dryRun({ x, z: a }, { x, z: b }, { x, z: a })?.[1].z === b)
+            segs.push(...this.road('street', { x, z: a }, { x, z: b }));
+        }
+    }
+    return segs;
+  }
+
+  /**
+   * In the desert a groundwater pump gives a fifth of its best: a street to the river and a river pump
+   * instead. Whether the matter is in hand (built, or being saved for with the taps still running).
+   */
+  private riverPump(short: boolean): boolean {
+    const def = CIVIC.get('riverpump')!;
+    if (this.land !== 'desert' || !this.districts.length || this.sim.state.totals.population < 150)
+      return false;
+    if (this.sim.state.treasury < def.cost + 5_000) return !short;
+    const wd = this.sim.waterDist();
+    const near = [...this.sim.state.net.segments.values()]
+      .filter((sg) => sg.type !== 'highway' && this.sim.isSegmentConnected(sg.id))
+      .filter((sg) => {
+        const cv = this.sim.net.curve(sg.id);
+        return [0, cv.length].some((s) => {
+          const p = cv.pointAt(s);
+          return wd[Math.floor(p.z / GRID_CELL) * GRID_RES + Math.floor(p.x / GRID_CELL)]! < 60;
+        });
+      })
+      .sort((a, b) => a.id - b.id);
+    if (this.placeOn('riverpump', def, near)) return true;
+    // No street at the river yet: one from the end of the first town's last side street, on either side.
+    const x = this.c.x + (DW * 4) / 5;
+    for (const dz of [HALF, -HALF]) {
+      const z = this.c.z + dz;
+      let to = x;
+      while (to < x + 640 && this.dry(to + 8, z)) to += 8;
+      if (to >= x + 640 || to < x + 40) continue;
+      const seg = this.road('street', { x, z }, { x: to - 6, z });
+      if (seg.length && this.placeOn('riverpump', def, seg.map((id) => ({ id })).reverse())) return true;
+    }
+    return false;
   }
 
   /**
@@ -255,18 +393,27 @@ export class Player {
     if (this.strategy === 'careful' && this.sim.reached(8_000) && !this.districts.some((d) => d.quarter))
       quarter = true;
     const next = this.nextSlot();
-    if (!next || this.sim.state.treasury < this.districtCost() + 2_000 + this.holdBack) return false;
-    while (DISTRICT_ORDER[this.districts.length] !== next) {
-      const [si, sj] = DISTRICT_ORDER[this.districts.length]!;
+    // (In the desert the way to the river's water comes before a second district.)
+    const water = this.land === 'desert' && this.districts.length && !this.count('riverpump') ? 14_000 : 0;
+    if (!next || this.sim.state.treasury < this.districtCost() + 2_000 + this.holdBack + water) return false;
+    while (this.order[this.districts.length] !== next) {
+      const [si, sj] = this.order[this.districts.length]!;
       this.districts.push({ i: si, j: sj, segs: [], dead: true });
     }
     const [i, j] = next;
     const x0 = this.c.x + i * DW;
     const z = this.c.z + j * ROW;
     const segs: number[] = [];
-    segs.push(...this.roadAcross('avenue', { x: x0, z }, { x: x0 + DW, z }));
+    const islands = this.land === 'islands';
+    if (islands) segs.push(...this.islandDistrict(i, j, quarter));
+    else segs.push(...this.roadAcross('avenue', { x: x0, z }, { x: x0 + DW, z }));
+    if (!segs.length && this.land) {
+      // No way across the water here: nothing built, nothing spent.
+      this.districts.push({ i, j, segs, dead: true });
+      return false;
+    }
     // Avenue rows off the highway row are also joined end to end at the district's west edge.
-    if (j !== 0 && i === 0) {
+    if (j !== 0 && i === 0 && !islands) {
       const zNear = this.c.z + (j > 0 ? j - 1 : j + 1) * ROW;
       segs.push(...this.road('avenue', { x: x0 + 12, z: zNear }, { x: x0 + 12, z }));
     }
@@ -284,7 +431,7 @@ export class Player {
       this.log.push(`m${this.month()}: quarter ${i},${j}`);
       return true;
     }
-    for (let k = 1; k <= 4; k++) {
+    for (let k = 1; k <= 4 && !islands; k++) {
       const x = x0 + (DW * k) / 5;
       segs.push(...this.road('street', { x, z: z - HALF }, { x, z: z + HALF }));
       // Join the side streets to the neighbouring rows so every district reaches the highway.
@@ -504,7 +651,10 @@ export class Player {
   utilities(cheap: boolean): void {
     const u = this.stats().utilities;
     if (u.power.supply < u.power.demand * 1.15 + 10) this.powerPlant(cheap, u.power.demand);
-    if (u.water.supply < u.water.demand * 1.15 + 10) this.place('pump', cheap ? 'industry' : 'clean');
+    if (u.water.supply < u.water.demand * 1.15 + 10) {
+      if (!(this.land === 'desert' && this.riverPump(u.water.supply < u.water.demand)))
+        this.place('pump', cheap ? 'industry' : 'clean');
+    }
     if (u.sewage.supply < u.sewage.demand * 1.15 + 10) {
       const big = u.sewage.demand > 300 && !cheap && this.sim.isUnlocked(2_000);
       if (!(big && this.place('treatment', 'industry'))) this.place('septic', 'industry');

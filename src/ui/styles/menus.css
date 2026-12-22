@@ -692,7 +692,8 @@
 .mapstage canvas {
   display: block;
   width: 100%;
-  height: clamp(14rem, calc(var(--vh) * 39.5), 27rem);
+  /* (As tall as leaves the six lands under it in sight.) */
+  height: clamp(12.5rem, calc(var(--vh) * 100 - 34.2rem), 27rem);
   cursor: grab;
   touch-action: pan-y;
 }
@@ -748,14 +749,35 @@
   height: 1.05rem;
   color: var(--tint-deep);
 }
+/* The six lands, two rows of three: each fills its card, its name on a label in the corner. */
 .newcity .mpicks {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.newcity .mpick-pic {
+  aspect-ratio: 21 / 10;
+  border-radius: inherit;
+}
+.newcity .mpick-pic img {
+  transform: scale(1.35);
 }
 .newcity .mpick-text {
-  padding: 0.45rem 0.6rem 0.55rem;
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.4rem;
+  max-width: calc(100% - 0.8rem);
+  box-sizing: border-box;
+  padding: 0.15rem 0.55rem 0.2rem;
+  border-radius: 9px;
+  background: #fffdf8;
+  box-shadow: 0 2px 0 rgba(40, 52, 66, 0.18);
 }
+/* (A map of the player's own has a name of its own length.) */
 .newcity .mpick-text strong {
+  overflow: hidden;
   font-size: var(--font-size-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .mrow {
   display: flex;
@@ -873,33 +895,40 @@
   flex: none;
   width: 100%;
 }
-/* Upright: the lands to pick from straight under the model, then what this one is like. */
-#ui[data-phone][data-orient='portrait'] .newcity .msection > .mpicks {
+/* The lands to pick from straight under the model, then what this one is like. */
+#ui[data-phone] .newcity .msection > .mpicks {
   order: 1;
 }
-#ui[data-phone][data-orient='portrait'] .newcity .msection > :is(.mapfacts, .climate-note) {
+#ui[data-phone] .newcity .msection > :is(.mapfacts, .climate-note) {
   order: 2;
 }
-#ui[data-phone][data-orient='portrait'] .newcity .msection > .mrow {
+#ui[data-phone] .newcity .msection > .mrow {
   order: 3;
 }
-#ui[data-phone][data-orient='portrait'] .newcity .mrow h3 {
+#ui[data-phone] .newcity .mrow h3 {
   display: none;
 }
-/* The maps in a row that slides, a little of the next one showing. */
+/* All six in sight: no land hides off the side of the screen. */
 #ui[data-phone] .newcity .mpicks {
-  display: flex;
-  gap: 0.6rem;
-  margin: 0 calc(var(--space-3) * -1);
-  padding: 4px var(--space-3) 6px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  touch-action: pan-x pan-y;
+  gap: 0.5rem;
 }
-#ui[data-phone] .newcity .mpick {
-  flex: 0 0 8.6rem;
-  scroll-snap-align: center;
+#ui[data-phone] .newcity .mpick-pic {
+  aspect-ratio: 16 / 10;
+}
+#ui[data-phone] .newcity .mpick-text {
+  left: 0.3rem;
+  bottom: 0.3rem;
+  max-width: calc(100% - 0.6rem);
+  padding-inline: 0.45rem;
+}
+#ui[data-phone] .newcity .mpick-text strong {
+  font-size: var(--font-size-sm);
+}
+#ui[data-phone] .newcity .mpick-tick {
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 1.35rem;
+  height: 1.35rem;
 }
 #ui[data-phone] .mapstage canvas {
   height: clamp(11rem, calc(var(--vh) * 30), 17rem);
@@ -913,6 +942,10 @@
 }
 #ui[data-phone][data-orient='landscape'] .mapstage canvas {
   height: clamp(9rem, calc(var(--vh) * 44), 14rem);
+}
+/* (Sideways, the model is short enough for the first row of lands to show under it.) */
+#ui[data-phone][data-orient='landscape'] .newcity .mapstage canvas {
+  height: clamp(6.5rem, calc(var(--vh) * 32), 14rem);
 }
 #ui[data-phone] .newcity .mscreen-foot .mbtn.primary {
   flex: 1;

@@ -5,7 +5,7 @@ import { Sim } from '../../src/sim/sim';
 import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../../src/sim/time';
 import { WEATHER_KINDS, type WeatherIntensity } from '../../src/data/climate';
 import { seasonAt } from '../../src/sim/systems/weather';
-import type { MapPreset } from '../../src/data/world';
+import { MAP_PRESETS } from '../../src/data/world';
 
 const seed = process.argv[2] ?? 'wx';
 const years = Number(process.argv[3] ?? 1);
@@ -22,7 +22,7 @@ const ABBR: Record<string, string> = {
 
 // SUMMARY=1: per climate and season, the share of hours of each kind, plus peaks, over all years.
 const summary = !!process.env.SUMMARY;
-for (const preset of ['river', 'coast', 'lakes', 'highlands'] as MapPreset[]) {
+for (const preset of MAP_PRESETS.map((p) => p.id)) {
   const bySeason = new Map<
     string,
     { hours: Record<string, number>; n: number; river: number; snow: number; dry: number }

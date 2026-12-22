@@ -12,6 +12,8 @@ export interface LifeNotice {
   tone: 'info' | 'ok' | 'bad';
   /** Also shown on screen, not only in the log. */
   toast: boolean;
+  /** Where it is, if not at the building the event names. */
+  at?: { x: number; z: number };
 }
 
 type Info = Record<string, number | string>;
@@ -48,6 +50,13 @@ const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
     text: 'Dirty water has emptied the beach. Clear up what is polluting the shore.',
     tone: 'bad',
     toast: true,
+  }),
+  /** The desert's (feature 6): `hours` until the water comes, and where (`x`, `z`). */
+  flashFlood: (i) => ({
+    text: `Storm over the mesas: a flash flood will come down the dry riverbed in about ${count(i.hours)} hours.`,
+    tone: 'bad',
+    toast: true,
+    at: { x: Number(i.x) || 0, z: Number(i.z) || 0 },
   }),
   beachClean: () => ({ text: 'The water is clean again, and the beach is open.', tone: 'ok', toast: true }),
 };

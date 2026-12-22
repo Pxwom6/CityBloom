@@ -135,7 +135,7 @@ export class Drape {
       this.inside(a, b, c, cell);
     }
     if (this.score > 1 && depth < 40) {
-      const parts = this.split(ring, this.fam, this.at);
+      const parts = this.split(ring, this.fam, this.at, true);
       if (parts.length === 2) {
         this.lay(parts[0]!, lift, col, depth + 1);
         this.lay(parts[1]!, lift, col, depth + 1);
@@ -281,7 +281,12 @@ export class Drape {
     return this.pt(x, z, a.s + (b.s - a.s) * t);
   }
 
-  private split(poly: Pt[], fam: number, v: number): Pt[][] {
+  /**
+   * Cut a shape in two along a fold. `sidesStay`: where the cut meets the shape's own sides it
+   * leaves them exactly where they lie (they follow the ground already), so the neighbour that shares
+   * a side, and isn't cut there, still meets it with no gap at all.
+   */
+  private split(poly: Pt[], fam: number, v: number, sidesStay = false): Pt[][] {
     const lo: Pt[] = [];
     const hi: Pt[] = [];
     for (let k = 0; k < poly.length; k++) {
@@ -293,6 +298,7 @@ export class Drape {
       if (dp >= -EPS) hi.push(p);
       if ((dp > EPS && dq < -EPS) || (dp < -EPS && dq > EPS)) {
         const m = this.cross(p, q, fam, v);
+        if (sidesStay) m.y = p.y + ((q.y - p.y) * dp) / (dp - dq);
         lo.push(m);
         hi.push(m);
       }

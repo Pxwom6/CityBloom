@@ -99,7 +99,7 @@ describe('laying things on the ground', () => {
         const z = 500 + off + u / 8;
         const [a] = drawn.over(400 + u, z - 1e-4);
         const [b] = drawn.over(400 + u, z + 1e-4);
-        expect(Math.abs(a! - b!)).toBeLessThan(2 * SURFACE.edge + 1e-3);
+        expect(Math.abs(a! - b!)).toBeLessThan(1e-3);
       }
   });
 

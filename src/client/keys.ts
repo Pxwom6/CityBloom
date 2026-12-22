@@ -17,12 +17,39 @@ const SLIDER_KEYS = new Set([
 ]);
 
 /**
+ * How the focus got where it is: by the keyboard, or by a click. The browser's own `:focus-visible` says
+ * so as the focus arrives, but turns true for a clicked button at the next key pressed, so it is asked
+ * once, then.
+ */
+export const focusRing = {
+  at: null as EventTarget | null,
+  byKeyboard: false,
+  /** The window lost the focus: coming back to the same button changes nothing. */
+  away: false,
+  moved(t: HTMLElement): void {
+    const back = this.away && t === this.at;
+    this.away = false;
+    if (back) return;
+    this.at = t;
+    this.byKeyboard = !!t.matches?.(':focus-visible');
+  },
+};
+if (typeof window !== 'undefined') {
+  window.addEventListener('focusin', (e) => focusRing.moved(e.target as HTMLElement), true);
+  window.addEventListener('pointerdown', () => (focusRing.byKeyboard = false), true);
+  window.addEventListener('blur', () => (focusRing.away = true));
+}
+
+/**
  * A button, link or tab the keyboard moved to is pressed by Space or Enter, as everywhere else. One
- * that was clicked keeps its focus too, but not visibly: Space still pauses for a mouse player.
+ * that was clicked keeps the focus too, but Space still pauses for a mouse player.
  */
 const PRESSED = 'button, a[href], summary, [role="button"], [role="tab"]';
 const pressing = (e: KeyboardEvent, t: HTMLElement): boolean =>
-  (e.key === ' ' || e.key === 'Enter') && !!t.matches?.(PRESSED) && t.matches(':focus-visible');
+  (e.key === ' ' || e.key === 'Enter') &&
+  focusRing.byKeyboard &&
+  focusRing.at === t &&
+  !!t.matches?.(PRESSED);
 
 export function typingIn(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;

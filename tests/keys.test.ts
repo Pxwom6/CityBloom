@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { typingIn } from '../src/client/keys';
+import { focusRing, typingIn } from '../src/client/keys';
 
 /** Shortcuts and typing: a ticked box doesn't swallow the game's shortcuts (M35 e2e). */
 describe('typing or a shortcut', () => {
@@ -30,11 +30,15 @@ describe('typing or a shortcut', () => {
   });
 
   it('a button the keyboard moved to keeps Space and Enter; a clicked one leaves them to the game', () => {
-    /** A focused button (or a plain panel): `shown` is whether the browser rings it, as after Tab. */
-    const focused = (selector: string, shown: boolean) => ({
-      tagName: selector === 'button' ? 'BUTTON' : 'DIV',
-      matches: (s: string) => (s === ':focus-visible' ? shown : s.split(', ').includes(selector)),
-    });
+    /** A button (or a plain panel) that has just been given the focus; `ringed` as after Tab. */
+    const focused = (selector: string, ringed: boolean) => {
+      const el = {
+        tagName: selector === 'button' ? 'BUTTON' : 'DIV',
+        matches: (s: string) => (s === ':focus-visible' ? ringed : s.split(', ').includes(selector)),
+      };
+      focusRing.moved(el as unknown as HTMLElement);
+      return el;
+    };
     for (const el of ['button', '[role="tab"]', 'a[href]']) {
       for (const k of [' ', 'Enter']) {
         expect(press(focused(el, true), k), `${el} ${k}`).toBe(true);
@@ -46,6 +50,23 @@ describe('typing or a shortcut', () => {
     }
     // Something else that has the focus (a panel that scrolls) presses nothing.
     expect(press(focused('[tabindex]', true), ' ')).toBe(false);
+
+    // The browser rings a clicked button at the next key: how the focus came is what counts.
+    let ringed = false;
+    const clicked = {
+      tagName: 'BUTTON',
+      matches: (s: string) => (s === ':focus-visible' ? ringed : s.split(', ').includes('button')),
+    };
+    focusRing.moved(clicked as unknown as HTMLElement);
+    ringed = true;
+    expect(press(clicked, ' ')).toBe(false);
+    // Away to another window and back, it is still the button that was clicked.
+    focusRing.away = true;
+    focusRing.moved(clicked as unknown as HTMLElement);
+    expect(press(clicked, ' ')).toBe(false);
+    // Tabbed back to, it is the keyboard's.
+    focusRing.moved(clicked as unknown as HTMLElement);
+    expect(press(clicked, ' ')).toBe(true);
   });
 
   it('anything else is a shortcut', () => {

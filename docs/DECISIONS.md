@@ -3469,3 +3469,11 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   with the save.
 - *The worker makes the save file*, the same to the byte apart from gzip's own time stamp, so the page never stops for an
   autosave: 202 to 219 ms became nothing over 50 ms on the 100,000 city with the processor slowed four times.
+- *A phone has four places for things to stand, and one rule for each*: a column under the top bar, beside the tools,
+  above the bottom bar, and one sheet at a time (`Game.oneSheet`). Cards placed one by one had landed on each other and on
+  the tools. `scripts/dev/covered.mjs` lists anything covered or off the screen, and the phone specs use it.
+- *At most two notices at once on a phone, one beside a sheet, and that one takes no taps*: they covered the tools and the
+  sheet's buttons. The bell keeps the logged ones, though not passing messages.
+- *A phone's top bar rounds money from ten million ("$21.8M")*, because the menu button has to stay on the screen.
+- *The phone spec runs its six screens on the GPU and only the two tightest in software*: a software test took up to four
+  minutes each.

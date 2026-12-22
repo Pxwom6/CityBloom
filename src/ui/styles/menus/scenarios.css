@@ -159,6 +159,39 @@
   font-size: 1rem;
 }
 
+/* The one to play next says so, where the tick would be. */
+.scen-flag {
+  position: absolute;
+  right: 0.45rem;
+  top: 0.45rem;
+  padding: 0.15rem 0.6rem 0.2rem;
+  border-radius: 99px;
+  background: var(--tint-deep);
+  color: #fff;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  box-shadow: 0 0 0 2.5px #fff;
+}
+/* Open in the list: pressing it again folds it away. */
+.scen-fold {
+  position: absolute;
+  right: 0.6rem;
+  top: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: rgba(14, 26, 38, 0.72);
+  color: #fff;
+}
+.scen-fold svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  stroke-width: 2.6;
+  transform: rotate(90deg);
+}
+
 /* ——— The one picked, big ——— */
 .scen-detail {
   display: flex;
@@ -166,6 +199,10 @@
   border-left: 1px solid var(--color-border);
   background: #f7f3e9;
   animation: scen-in var(--duration-med) var(--ease-out);
+}
+.scen-detail:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
 }
 @keyframes scen-in {
   from {
@@ -372,13 +409,16 @@
 }
 .scen-stars .mstars {
   flex: none;
-  width: 3.5rem;
-  font-size: 0.95rem;
+  font-size: 1.2rem;
 }
-/* Still to be won: the promise of gold. */
-.scen-stars:not(.judged) .mstars svg {
-  fill: #ffe7a3;
+/* Still to be won (or nothing known about it): the promise of gold. */
+.scen-stars li:not(.got, .missed) .mstars svg {
+  fill: #fff0bf;
   color: #c08a1a;
+}
+.scen-stars .scen-star-note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
 }
 .scen-stars li > span:not(.mstars, .scen-read, .scen-tick) {
   flex: 1;
@@ -389,6 +429,10 @@
 }
 .scen-stars li.missed {
   color: var(--color-text-muted);
+}
+.scen-look > h3 {
+  margin: 0.2rem 0 -0.15rem;
+  font-size: var(--font-size-md);
 }
 .scen-tick {
   display: grid;
@@ -485,7 +529,7 @@
   flex: 1;
 }
 
-/* Sideways: two columns, the picture lower so the goals are in sight. */
+/* Sideways: two columns, the picture lower and the goals straight under it. */
 #ui[data-phone][data-orient='landscape'] .scenario-screen .mscreen-body {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
@@ -494,7 +538,7 @@
   padding: var(--space-3);
 }
 #ui[data-phone][data-orient='landscape'] .scen-hero {
-  height: 6.6rem;
+  height: 5.6rem;
 }
 #ui[data-phone][data-orient='landscape'] .scen-hero-text {
   padding: 1.6rem var(--space-3) 0.6rem;
@@ -507,7 +551,17 @@
   height: 2.2rem;
 }
 #ui[data-phone][data-orient='landscape'] .scen-detail .scen-facts {
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+/* What it asks comes first there; the line about the town goes down to its story. */
+#ui[data-phone][data-orient='landscape'] .scen-detail :is(.scen-story-head, .scen-lead, .scen-story) {
+  order: 1;
+}
+#ui[data-phone][data-orient='landscape'] .scen-detail .scen-story-head {
+  order: 0;
+}
+#ui[data-phone][data-orient='landscape'] .scen-detail .scen-row h3 {
+  margin-top: 0;
 }
 #ui[data-phone] .scen-total {
   min-height: 2.2rem;
@@ -525,6 +579,16 @@
   .in-list .scen-shelf > ul > li.open {
     animation: none;
   }
+}
+
+/* A long name on the big button wraps rather than running out of the card. */
+:is(.scenario-screen, .learn-lessons, .scen-citycard) .mscreen-foot .mbtn {
+  min-width: 0;
+}
+:is(.scenario-screen, .learn-lessons, .scen-citycard) .mscreen-foot .mbtn > span {
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.2;
 }
 
 /* ——— Learn: a picture for each lesson, how long it takes, and a tick once it's done ——— */
@@ -592,8 +656,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   margin-top: auto;
   padding-top: 0.5rem;
+  white-space: nowrap;
 }
 .learn-time {
   display: inline-flex;
@@ -673,25 +739,24 @@
   font-weight: 600;
 }
 
-/* On a phone each lesson is a row, its picture on the left: two side by side when it's held sideways. */
+/* On a phone each lesson is a row, its picture on the left, two rows side by side when it's held sideways;
+   with little room (large words, a small phone) the picture goes on top, as wide as the card. */
 #ui[data-phone] .learn-cards {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(min(17.5rem, 100%), 1fr));
   gap: 0.7rem;
 }
-#ui[data-phone][data-orient='landscape'] .learn-cards {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 #ui[data-phone] .learn-card {
-  flex-direction: row;
+  flex-flow: row wrap;
+  overflow: hidden;
 }
 #ui[data-phone] .learn-card .mpick-pic {
-  flex: none;
-  width: 7.6rem;
+  flex: 1 1 6.6rem;
   min-height: 7.2rem;
   aspect-ratio: auto;
-  border-radius: 16px 0 0 16px;
+  border-radius: 0;
 }
 #ui[data-phone] .learn-card .mpick-text {
+  flex: 1000 1 9.6rem;
   padding: 0.5rem 0.7rem 0.6rem;
 }
 #ui[data-phone] .learn-card .mpick-text strong {
@@ -703,9 +768,6 @@
 #ui[data-phone] .learn-flag {
   left: 0.45rem;
   top: 0.45rem;
-}
-#ui[data-phone][data-orient='landscape'] .learn-card .mpick-pic {
-  width: 6.6rem;
 }
 #ui[data-phone] .learn-lessons .mscreen-foot .mbtn.primary {
   flex: 1;
@@ -763,11 +825,17 @@
   padding: 2.6rem var(--space-5) var(--space-3);
   background: linear-gradient(180deg, rgba(14, 26, 38, 0), rgba(14, 26, 38, 0.84));
 }
-.mscreen .scen-lid p {
-  margin: 0;
+/* The town's name (or "Scenario") on a chip of its own: over a busy picture bare words got lost. */
+.mscreen .scen-kicker {
+  width: fit-content;
+  margin: 0 0 0.3rem -0.1rem;
+  padding: 0.1rem 0.6rem 0.15rem;
+  border-radius: 99px;
+  background: rgba(14, 26, 38, 0.82);
+  color: #fff;
   font-size: var(--font-size-sm);
   font-weight: 650;
-  opacity: 0.95;
+  opacity: 1;
 }
 .scen-citycard .mscreen-head {
   padding-left: var(--space-5);
@@ -831,11 +899,11 @@
 }
 
 /* The goals panel in a running city: the same goals with how far along they are. */
-.scen-look,
-.scen-citycard {
-  --tint: #2f86c9;
+/* (The menus' blue, which this panel is outside of; the cards over the city have it from .mscreen.) */
+.scen-look {
+  --tint: #2577b9;
   --tint-deep: #1d5f95;
-  --tint-soft: rgba(47, 134, 201, 0.13);
+  --tint-soft: rgba(37, 119, 185, 0.13);
 }
 .goals .scen-look {
   gap: 0.6rem;
@@ -918,8 +986,16 @@
   line-height: 1.25;
 }
 .scen-progress-text small {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+}
+.scen-progress-text small b {
+  color: var(--color-text);
+  font-weight: 700;
 }
 .scen-bar {
   height: 0.6rem;
@@ -937,6 +1013,28 @@
 }
 .scen-progress li.met .scen-bar > span {
   background: var(--color-positive);
+}
+/* A goal that must hold: a block for each month, filled as they close, striped while one is running. */
+.scen-bar.months {
+  display: flex;
+  gap: 3px;
+  background: none;
+  border-radius: 0;
+}
+.scen-bar.months > span {
+  flex: 1;
+  border-radius: 99px;
+  background: #e7e2d6;
+}
+.scen-bar.months > span.on {
+  background: var(--tint);
+}
+.scen-bar.months > span.now {
+  background: repeating-linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--tint) 45%, #fff) 0 5px,
+    color-mix(in srgb, var(--tint) 22%, #fff) 5px 10px
+  );
 }
 
 #ui[data-phone] .scen-over {

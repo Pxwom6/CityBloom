@@ -3,12 +3,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { SCENARIO, SCENARIOS, type GoalMeasure, type ScenarioDef } from '../data/scenarios';
 import { loadProgress, type ScenarioBest } from '../client/scenarioProgress';
 import { prefersReducedMotion } from '../client/settings';
+import { touchScreen, touchWords } from '../client/touchWords';
 import type { ScenarioSummary } from '../sim/systems/scenario';
 import { formatMoney, useGame, useGameUpdates } from './hooks';
 import { ChallengeEnd, ChallengeFacts, weekName } from './Challenge';
-import { IconTick, IconTrophy } from './icons';
+import { IconBack, IconTick, IconTrophy } from './icons';
 import { MenuScreen } from './menus/kit';
-import { SCENARIO_KINDS, goalParts, kindOf } from './menus/scenarioCards';
+import {
+  SCENARIO_KINDS,
+  goalParts,
+  goalStanding,
+  kindOf,
+  nextTown,
+  rulesMet,
+  type Win,
+} from './menus/scenarioCards';
 import {
   IconBan,
   IconBulb,
@@ -48,7 +57,6 @@ export function Stars({ n, big = false }: { n: number; big?: boolean }) {
 export function monthsText(m: number): string {
   const n = Math.max(0, Math.round(m));
   if (n >= 24 && n % 12 === 0) return `${n / 12} years`;
-  if (n === 12) return 'a year';
   return `${n} month${n === 1 ? '' : 's'}`;
 }
 
@@ -128,31 +136,42 @@ function Limits({ def }: { def: ScenarioDef }) {
   );
 }
 
-/** What each star takes; `got`: how many were won (nothing said about it without). */
-function StarRows({ def, got }: { def: ScenarioDef; got?: number }) {
+/**
+ * What each star takes, a star to a row: they are won in any order, so no row counts the ones above it.
+ * With a win, the rows it won are gold and ticked, and the others empty.
+ */
+function StarRows({ def, win }: { def: ScenarioDef; win?: Win }) {
+  const met = win ? [true, ...rulesMet(def, win)] : [];
   const rows = ['Every goal met in time', def.stars[0].label, def.stars[1].label];
   return (
-    <ul class={`scen-stars ${got === undefined ? '' : 'judged'}`}>
-      {rows.map((label, k) => (
-        <li key={label} class={got === undefined ? '' : got > k ? 'got' : 'missed'}>
-          <span class="mstars" aria-hidden="true">
-            {[0, 1, 2].map((i) => i <= k && <IconStar key={i} class={(got ?? 0) > k ? 'on' : ''} />)}
-          </span>
-          <span class="scen-read">{`${k + 1} star${k ? 's' : ''}: `}</span>
-          <span>{label}</span>
-          {got !== undefined && got > k && (
-            <span class="scen-tick" role="img" aria-label="won">
-              <IconTick />
+    <ul class="scen-stars">
+      {rows.map((label, k) => {
+        const got = met[k];
+        return (
+          <li key={label} class={got === undefined ? '' : got ? 'got' : 'missed'}>
+            <span class="mstars" aria-hidden="true">
+              <IconStar class={got ? 'on' : ''} />
             </span>
-          )}
-        </li>
-      ))}
+            <span class="scen-read">
+              {got === undefined ? 'A star for: ' : got ? 'Star won: ' : 'Star not won: '}
+            </span>
+            <span>{label}</span>
+            {got && (
+              <span class="scen-tick" aria-hidden="true">
+                <IconTick />
+              </span>
+            )}
+          </li>
+        );
+      })}
+      {/* A win from before the game kept which rules it met. */}
+      {win && met[1] === undefined && <li class="scen-star-note">You won one of these last two.</li>}
     </ul>
   );
 }
 
 /** What a scenario asks, for its card and its brief: the goals, the time, the limits and the stars. */
-function ScenarioFacts({ def, got }: { def: ScenarioDef; got?: number }) {
+function ScenarioFacts({ def, win }: { def: ScenarioDef; win?: Win }) {
   return (
     <>
       <div class="scen-row">
@@ -164,8 +183,8 @@ function ScenarioFacts({ def, got }: { def: ScenarioDef; got?: number }) {
       </div>
       <GoalTiles def={def} />
       <Limits def={def} />
-      <h3>Stars</h3>
-      <StarRows def={def} got={got} />
+      <h3>A star for each</h3>
+      <StarRows def={def} win={win} />
     </>
   );
 }
@@ -179,11 +198,13 @@ function opensInList(): boolean {
 export function ScenarioScreen() {
   const game = useGame();
   const [progress] = useState(loadProgress);
+  const suggested = nextTown((s) => !!progress[s]);
   const [id, setId] = useState(() => {
     const pick = new URLSearchParams(location.search).get('pick');
-    if (pick && SCENARIO.has(pick)) return pick;
-    return (SCENARIOS.find((s) => !progress[s.id]) ?? SCENARIOS[0]!).id;
+    return pick && SCENARIO.has(pick) ? pick : suggested;
   });
+  // In the list the picked one opens at a press: until then it's marked, with the others around it.
+  const [open, setOpen] = useState(false);
   const [inList, setInList] = useState(opensInList);
   useEffect(() => {
     const f = () => setInList(opensInList());
@@ -194,9 +215,10 @@ export function ScenarioScreen() {
   const best = progress[def.id];
   const mine = SCENARIOS.filter((s) => progress[s.id]);
   const stars = mine.reduce((n, s) => n + progress[s.id]!.stars, 0);
+  const opened = inList && open;
 
-  // The picked card is brought into sight on opening; opening one in the list, the page stays under the
-  // finger (the one that closed above it took its room away) and then glides the card to the top.
+  // The picked card is brought into sight on opening the screen; opening one in the list, the page stays
+  // under the finger (the one that closed above it took its room away) and then glides to it.
   const list = useRef<HTMLDivElement>(null);
   const from = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -204,32 +226,42 @@ export function ScenarioScreen() {
     // What scrolls: the list itself beside the picked one, or the whole body with it inside.
     const box = inList ? list.current?.parentElement : list.current;
     if (!card || !box) return;
-    const top = () => card.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    const top = (el: Element = card) => el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    // Where to stop: at its shelf's heading when that's right above it, else in the gap over the card, so
+    // the top edge never cuts a heading in half.
+    const head = card.closest('.scen-shelf')!.querySelector('h3')!;
+    const first = top() - top(head) < head.offsetHeight + 24;
+    const stop = () => (first ? top(head) - 12 : top() - 8);
     const was = from.current;
     from.current = null;
     if (was !== null) {
       if (!inList) return;
       box.scrollTop += top() - was;
-      box.scrollTo({
-        top: box.scrollTop + top() - 12,
-        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      });
-    } else if (inList ? top() > 80 : top() + card.offsetHeight > box.clientHeight) {
-      box.scrollTop += top() - (inList ? 12 : 40);
+      if (opened || top() < 0)
+        box.scrollTo({
+          top: box.scrollTop + stop(),
+          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        });
+    } else if (top() + card.offsetHeight > box.clientHeight) {
+      // Its whole shelf from the heading down, if the card is still in sight then.
+      const shelf = top(head) - 12;
+      box.scrollTop += top() + card.offsetHeight - shelf <= box.clientHeight ? shelf : stop();
     }
-  }, [id, inList]);
+  }, [id, inList, opened]);
   const pick = (next: string, el: HTMLElement) => {
-    if (next === id) return;
+    // Beside the list there is nothing to close; in it a second press on the open one folds it away.
+    if (next === id && !inList) return;
     const box = list.current?.parentElement;
     from.current = box ? el.getBoundingClientRect().top - box.getBoundingClientRect().top : null;
+    setOpen(next !== id || !open);
     setId(next);
   };
 
   const facts = (
     <div class="scen-facts" key={def.id}>
       <p class="scen-lead">{def.blurb}</p>
-      <ScenarioFacts def={def} got={best?.stars} />
-      <h3>The story</h3>
+      <ScenarioFacts def={def} win={best} />
+      <h3 class="scen-story-head">The story</h3>
       <p class="scen-story">{def.brief}</p>
     </div>
   );
@@ -280,9 +312,27 @@ export function ScenarioScreen() {
                 {SCENARIOS.filter((s) => kindOf(s.id) === k.id).map((s) => {
                   const on = s.id === id;
                   return (
-                    <li key={s.id} data-scenario={s.id} class={on && inList ? 'open' : ''}>
-                      <ScenarioCard def={s} best={progress[s.id]} on={on} big={on && inList} onPick={pick} />
-                      {on && inList && <div data-testid="scenario-detail">{facts}</div>}
+                    <li key={s.id} data-scenario={s.id} class={on && opened ? 'open' : ''}>
+                      <ScenarioCard
+                        def={s}
+                        best={progress[s.id]}
+                        on={on}
+                        big={on && opened}
+                        opens={inList}
+                        flag={
+                          inList && s.id === suggested && !(on && opened)
+                            ? mine.length
+                              ? 'Next'
+                              : 'Start here'
+                            : undefined
+                        }
+                        onPick={pick}
+                      />
+                      {on && opened && (
+                        <div role="region" aria-label={s.name} data-testid="scenario-detail">
+                          {facts}
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -294,6 +344,9 @@ export function ScenarioScreen() {
       {!inList && (
         <div
           class="scen-detail"
+          role="region"
+          aria-label={def.name}
+          tabIndex={0}
           data-testid="scenario-detail"
           data-kind={kindOf(def.id)}
           data-goals={def.goals.length}
@@ -344,14 +397,20 @@ function ScenarioCard(p: {
   on: boolean;
   /** Opened in the list: the picture as wide as the screen, with the name on it. */
   big: boolean;
+  /** Whether pressing it opens it in the list (else it's shown beside). */
+  opens: boolean;
+  /** The one to play next says so. */
+  flag?: string;
   onPick: (id: string, el: HTMLElement) => void;
 }) {
-  const { def, best, on, big } = p;
+  const { def, best, on, big, flag } = p;
   const Badge = scenarioBadge(def.id) ?? IconTrophy;
   return (
     <button
       class={`mpick scen-card ${on ? 'active' : ''} ${big ? 'big' : ''}`}
       aria-pressed={on}
+      aria-expanded={p.opens ? big : undefined}
+      aria-label={`${def.name}, ${best ? `${best.stars} of 3 stars` : 'not won yet'}${flag ? `, ${flag.toLowerCase()}` : ''}`}
       data-testid={`scenario-${def.id}`}
       onClick={(e) => p.onPick(def.id, e.currentTarget as HTMLElement)}
     >
@@ -370,9 +429,19 @@ function ScenarioCard(p: {
             <Badge />
           </span>
         )}
-        {on && !big && (
-          <span class="mpick-tick" aria-hidden="true">
-            <IconTick />
+        {flag ? (
+          <span class="scen-flag">{flag}</span>
+        ) : (
+          on &&
+          !big && (
+            <span class="mpick-tick" aria-hidden="true">
+              <IconTick />
+            </span>
+          )
+        )}
+        {big && (
+          <span class="scen-fold" aria-hidden="true">
+            <IconBack />
           </span>
         )}
       </span>
@@ -408,7 +477,7 @@ function CityCard(p: {
           <header class="scen-lid">
             <img src={pictureOf(p.picture)} alt="" draggable={false} />
             <div>
-              <p>{p.kicker}</p>
+              <p class="scen-kicker">{p.kicker}</p>
               <h2>{p.title}</h2>
             </div>
           </header>
@@ -465,7 +534,7 @@ export function ScenarioBrief() {
             {def.hints.map((h) => (
               <li key={h}>
                 <IconBulb />
-                <span>{h}</span>
+                <span>{touchScreen() ? touchWords(h) : h}</span>
               </li>
             ))}
           </ul>
@@ -481,7 +550,7 @@ export function GoalsButton() {
   const st = game.world.stats;
   const sc = st.scenario;
   if (!sc) return null;
-  const met = sc.goals.filter((g) => g.met).length;
+  const met = sc.goals.filter((g) => goalStanding(g, sc.status).done).length;
   const when =
     sc.status === 'won' ? 'won' : sc.status === 'lost' ? 'lost' : `${Math.ceil(sc.monthsLeft)} mo left`;
   return (
@@ -508,36 +577,52 @@ export function GoalsButton() {
   );
 }
 
-function goalProgress(g: ScenarioSummary['goals'][number]): number {
-  if (g.met) return 1;
-  if (g.min !== undefined) return g.min > 0 ? Math.max(0, Math.min(1, g.value / g.min)) : 0;
-  if (g.max !== undefined) return g.value > 0 ? Math.max(0, Math.min(1, g.max / g.value)) : 1;
-  return 0;
-}
-
-/** Each goal against its target: how far along, what it stands at now, and how long it has held. */
-function GoalRows({ goals, testid }: { goals: ScenarioSummary['goals']; testid?: string }) {
+/**
+ * Each goal against its target: how near its value is, what it stands at now and, once that's right, the
+ * months it has held of those it must. Only a goal that has held long enough is ticked.
+ */
+function GoalRows({ sc, testid }: { sc: ScenarioSummary; testid?: string }) {
   return (
     <ul class="scen-progress">
-      {goals.map((g) => {
+      {sc.goals.map((g) => {
         const Pic = goalIcon(g.measure);
-        const along = Math.round(goalProgress(g) * 100);
+        const { done, held, along } = goalStanding(g, sc.status);
         return (
-          <li key={g.label} class={g.met ? 'met' : ''} data-testid={testid}>
+          <li key={g.label} class={done ? 'met' : ''} data-testid={testid}>
             <span class="scen-goal-pic" aria-hidden="true">
-              {g.met ? <IconTick /> : <Pic />}
+              {done ? <IconTick /> : <Pic />}
             </span>
             <span class="scen-progress-text">
               <strong>
                 {g.label}
-                {g.met && <span class="scen-read"> (met)</span>}
+                {done ? (
+                  <span class="scen-read"> (met)</span>
+                ) : (
+                  sc.status === 'lost' && <span class="scen-read"> (not met)</span>
+                )}
               </strong>
-              <span class="scen-bar" aria-hidden="true">
-                {along > 0 && <span style={{ width: `${along}%` }} />}
-              </span>
+              {g.met && !done ? (
+                // The value is right: a block for each month it must hold, the one running now tinted.
+                <span class="scen-bar months" aria-hidden="true">
+                  {Array.from({ length: g.hold }, (_, k) => (
+                    <span
+                      key={k}
+                      class={k < held ? 'on' : k === held && sc.status === 'playing' ? 'now' : ''}
+                    />
+                  ))}
+                </span>
+              ) : (
+                <span class="scen-bar" aria-hidden="true">
+                  {along > 0 && <span style={{ width: `${done ? 100 : Math.round(along * 100)}%` }} />}
+                </span>
+              )}
               <small>
-                Now {goalValueText(g.measure, g.value)}
-                {g.hold > 1 && ` · held ${Math.min(g.held, g.hold)} of ${g.hold} months`}
+                <span>Now {goalValueText(g.measure, g.value)}</span>
+                {g.hold > 1 && (
+                  <b>
+                    held {held} of {g.hold} months
+                  </b>
+                )}
               </small>
             </span>
           </li>
@@ -545,6 +630,13 @@ function GoalRows({ goals, testid }: { goals: ScenarioSummary['goals']; testid?:
       })}
     </ul>
   );
+}
+
+/** A won scenario's win, with which star rules it met when this device kept that. */
+function winOf(sc: ScenarioSummary): Win {
+  const best = loadProgress()[sc.id];
+  const same = best?.stars === sc.stars && Math.abs(best.months - sc.monthsTaken) < 0.06;
+  return { stars: sc.stars, months: sc.monthsTaken, rules: same ? best.rules : undefined };
 }
 
 /** The goals panel: each goal against its target, how long it has held, and the clock. */
@@ -584,9 +676,14 @@ export function GoalsPanel() {
             <strong>{sc.challenge.score.toLocaleString('en-US')}</strong>
           </p>
         )}
-        <GoalRows goals={sc.goals} testid="goal" />
+        <GoalRows sc={sc} testid="goal" />
         <Limits def={def} />
-        {!sc.challenge && <StarRows def={def} got={sc.status === 'won' ? sc.stars : undefined} />}
+        {!sc.challenge && (
+          <>
+            <h3>A star for each</h3>
+            <StarRows def={def} win={sc.status === 'won' ? winOf(sc) : undefined} />
+          </>
+        )}
       </div>
     </aside>
   );
@@ -607,7 +704,8 @@ export function ScenarioEnd() {
   if (game.challengeDef) return <ChallengeEnd />;
   const def = sc ? SCENARIO.get(sc.id) : undefined;
   if (!end || !def) return null;
-  const next = SCENARIOS[(SCENARIOS.findIndex((s) => s.id === def.id) + 1) % SCENARIOS.length]!;
+  const progress = end.won ? loadProgress() : {};
+  const next = SCENARIO.get(nextTown((s) => !!progress[s], def.id))!;
   const keep = (
     <button
       class="mbtn quiet"
@@ -640,7 +738,7 @@ export function ScenarioEnd() {
         location.href = `${location.pathname}?screen=scenarios&pick=${encodeURIComponent(end.won ? next.id : def.id)}`;
       }}
     >
-      {end.won ? 'Next scenario' : 'Scenarios'}
+      <span>{end.won ? `Next: ${next.name}` : 'Scenarios'}</span>
     </button>
   );
   return (
@@ -671,12 +769,12 @@ export function ScenarioEnd() {
           <>
             <Stars n={end.stars} big />
             <p class="scen-lead">Won in {monthsText(end.months)}.</p>
-            <StarRows def={def} got={end.stars} />
+            <StarRows def={def} win={end} />
           </>
         ) : (
           <>
             <p class="scen-lead">{LOST[end.reason] ?? 'The scenario is over.'}</p>
-            {sc && <GoalRows goals={sc.goals} />}
+            {sc && <GoalRows sc={sc} />}
           </>
         )}
       </div>

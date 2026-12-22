@@ -373,13 +373,13 @@ export const LESSONS: Lesson[] = [
     blurb: 'Rival neighbours, the war room, raids and defences.',
     minutes: 3,
     save: 'war.citybloom',
-    optIn: 'Only for cities with Rival neighbours ticked.',
+    optIn: 'Only for cities with Rival neighbours turned on.',
     steps: [
       {
         id: 'warIntro',
         title: 'Rival neighbours',
         text:
-          'With Rival neighbours ticked, the towns along the highway arm and may raid you. Without it, there’s ' +
+          'With Rival neighbours turned on, the towns along the highway arm and may raid you. Without it, there’s ' +
           'no war at all.',
         camera: town,
         pause: true,

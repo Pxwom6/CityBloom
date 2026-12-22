@@ -273,7 +273,7 @@ export class Game {
   /** A scenario's brief, shown when it begins (M18). */
   scenarioBrief = false;
   /** How the scenario ended, shown until the player carries on. */
-  scenarioEnd: { won: boolean; stars: number; reason: string; months: number } | null = null;
+  scenarioEnd: { won: boolean; stars: number; reason: string; months: number; rules?: string } | null = null;
   /** Milestone being celebrated (index into MILESTONES), if any. */
   celebration: number | null = null;
   private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2171,12 +2171,14 @@ export class Game {
         const sc = this.world.stats.scenario;
         const months = sc ? sc.monthsTaken : 0;
         const won = e.kind === 'scenarioWon';
-        this.scenarioEnd = { won, stars: e.id, reason: String(e.info?.reason ?? ''), months };
+        // Which of the two star rules a win met ('10': the first only).
+        const rules = e.info?.rules === undefined ? undefined : String(e.info.rules);
+        this.scenarioEnd = { won, stars: e.id, reason: String(e.info?.reason ?? ''), months, rules };
         // A weekly challenge (M44) keeps its best score on this device; a scenario its stars.
         const ch = this.challengeDef;
         if (ch) {
           if (sc?.challenge) keepBest(ch.week, sc.challenge.score);
-        } else if (won && sc) recordWin(sc.id, e.id, months);
+        } else if (won && sc) recordWin(sc.id, e.id, months, rules);
         this.setSpeed(0);
         this.notify();
       } else if (e.kind === 'electionWon' || e.kind === 'electionLost') {

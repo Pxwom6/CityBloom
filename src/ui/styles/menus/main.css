@@ -636,6 +636,7 @@
   font-size: 0.8125rem;
   line-height: 1.2;
   text-align: center;
+  text-wrap: balance;
 }
 /* Safari's steps: a note over the bar, pointing at its Install button. */
 .mm-install-note {
@@ -797,10 +798,12 @@
   min-height: 3rem;
   padding-inline: 0.2rem;
 }
-#ui[data-phone] :is(.mm-notice button, .mm-tutorial, .mm-box .mscreen-back) {
+#ui[data-phone] :is(.mm-notice button, .mm-tutorial) {
   min-height: 44px;
 }
-#ui[data-phone] .mm-join :is(input, .mbtn, .segmented button) {
+/* (Over the 44 px every press has: measured while the box slides in, exactly 44 comes out a hair under.) */
+#ui[data-phone] .mm-box :is(.mscreen-back, .mm-join input, .mm-join .mbtn, .mm-join .segmented button) {
+  min-width: 46px;
   min-height: 46px;
 }
 #ui[data-phone] .mm-box .mscreen-head {
@@ -819,6 +822,7 @@
 }
 /* A notice takes the line under the name, which makes room for it: no button moves or is covered. */
 #ui[data-phone]:has(.shell.menu) .toasts {
+  right: max(var(--space-2), env(safe-area-inset-right));
   max-width: none;
   align-items: stretch;
 }
@@ -872,6 +876,17 @@
   gap: 0.55rem 1.2rem;
   align-self: stretch;
   width: min(56rem, 100%);
+}
+/* (Sideways a notice keeps to the name's side; a new version's goes in the gap under it.) */
+#ui[data-phone][data-orient='landscape']:has(.mm) .toasts {
+  right: auto;
+}
+#ui[data-phone][data-orient='landscape']:has(.mm):has(.update-notice) .toasts {
+  top: calc(max(var(--space-2), env(safe-area-inset-top)) + 6.4rem);
+  bottom: auto;
+}
+#ui[data-phone][data-orient='landscape']:has(.update-notice) .shell.menu:has(.mm) {
+  padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
 }
 #ui[data-phone][data-orient='landscape'] .mm-brand {
   grid-area: 1 / 1;

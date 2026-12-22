@@ -6022,6 +6022,20 @@ body {
 #ui[data-phone][data-orient='landscape'] :is(.guide, .legend, .thoughts, .debug) {
   left: calc(var(--rail) + var(--space-2));
 }
+/* A sheet a finger just opened is on top of whatever stands there, notices included, and sideways the
+   tutorial's card or a tip moves beside it: even folded to a line the card lay across the Build sheet's
+   first row, so the step that asks for a power plant couldn't be done. */
+#ui[data-phone] .toolbar-wrap.sheet-open {
+  z-index: calc(var(--z-panel) + 1);
+}
+#ui[data-phone]:has(.toolbar-wrap.sheet-open) .toasts {
+  z-index: calc(var(--z-hud) - 1);
+}
+#ui[data-phone][data-orient='landscape']:has(.toolbar-wrap.sheet-open) .guide {
+  --beside: calc(var(--rail) + min(21rem, 46vw) + var(--space-2));
+  left: var(--beside);
+  max-width: calc(100vw - var(--beside) - max(var(--space-2), env(safe-area-inset-right)));
+}
 #ui[data-phone][data-orient='landscape'] .tool-question {
   left: calc(var(--rail) + var(--space-2)) !important;
   bottom: calc(var(--toolbar-height) + max(var(--space-2), env(safe-area-inset-bottom)));

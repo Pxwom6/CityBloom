@@ -426,6 +426,35 @@ test.describe('the tutorial card sideways', () => {
     await page.getByTestId('tool-build').tap();
     await expect(page.getByTestId('build-sheet')).toBeVisible();
     await folded();
+    // The card stands clear of the sheets: every button in sight takes a finger (folded to a line it lay
+    // over Power, Water, Garbage and Fire), and the card is still on the screen.
+    const covered = (scope: string) =>
+      page.evaluate((scope) => {
+        const sheet = document.querySelector(scope)!.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>(`${scope} button`)]
+          .filter((b) => {
+            const r = b.getBoundingClientRect();
+            const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+            if (y < sheet.top || y > Math.min(sheet.bottom, innerHeight)) return false; // scrolled away
+            const hit = document.elementFromPoint(x, y);
+            return !hit || !b.contains(hit);
+          })
+          .map((b) => b.dataset.testid);
+      }, scope);
+    for (const [button, sheet] of [
+      ['tool-build', '[data-testid=build-sheet]'],
+      ['tool-more', '[data-testid=more-sheet]'],
+      ['tool-maps', '[data-testid=maps-menu]'],
+    ] as const) {
+      if (!(await page.locator(sheet).isVisible())) await page.getByTestId(button).tap();
+      await expect(page.locator(sheet)).toBeVisible();
+      await frames(page, 10);
+      expect(await covered(sheet), `under something in ${button}`).toEqual([]);
+      const r = (await card.boundingBox())!;
+      expect(r.x + r.width, 'the card on the screen').toBeLessThanOrEqual(page.viewportSize()!.width);
+      await page.getByTestId(button).tap();
+      await expect(page.locator(sheet)).toHaveCount(0);
+    }
     errs.check();
   });
 });

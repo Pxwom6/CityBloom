@@ -3341,7 +3341,7 @@ The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and th
 ## The full test run on the Mac (after phase 6, December 2026)
 The whole browser suite run on the owner's Mac, in software as always and, new, on the GPU. A spec runs
 about ten times faster there (m21-districts 114 s in software beside two others, 10 s on the GPU), so everything
-that had leaned on a slow page came out: eight faults in the game and about twenty specs.
+that had leaned on a slow page came out: nine faults in the game and about twenty specs.
 
 - *A guest says it's ready again to a region the host reopens.* In a peer-to-peer quick match the region lives
   in the host's page, and a rematch reloads both pages. A guest back first told the host's old page it was ready,
@@ -3369,6 +3369,9 @@ that had leaned on a slow page came out: eight faults in the game and about twen
   Build sheet's first row, so nobody holding a phone sideways could place a power plant, a water pump or a fire
   station in a quick match (the sheets moved beside the tools in "A real phone"; the scoreboard wasn't looked at
   then). Lower rather than on top: the clock and the scores are what a match is about, and the sheet scrolls.
+- *On a phone an open sheet is on top of everything beside it, and sideways the tutorial's card moves next to it.*
+  Even folded to a line the card lay across Power, Water, Garbage and Fire, so the step that asks for a power plant
+  couldn't be done sideways; notices could cover a sheet the same way. What the finger just opened wins.
 - *A tutorial card tapped open folds again at the next tool or sheet.* It folded by itself once per card and then
   stayed open for good once read again, over half a sideways phone's map and the very road to zone along. Opened
   with a tool in hand it stays, to be read. Choosing one of the tool's options folds it too (Jobs and shops comes

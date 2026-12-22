@@ -18,6 +18,7 @@ import { listSlots, type SlotInfo } from '../client/saves';
 import { loadProfile, saveProfile } from '../client/profile';
 import {
   challengeMaxScore,
+  challengeWords,
   SCORE,
   TWIST_INFO,
   type ChallengeDef,
@@ -157,7 +158,7 @@ export function ChallengeMenuCard() {
 
 /** A goal in big and small: "1,500" over "residents", "52 %" "or more" over "approval" (null: only its label). */
 export function goalParts(label: string): { big: string; tail: string; small: string } | null {
-  const number = String.raw`(\$?-?[\d.,]+(?: %)?)( or (?:more|less))?`;
+  const number = String.raw`(\$?-?[\d.,]+(?: ?%)?)( or (?:more|less))?`;
   const first = new RegExp(`^${number} (.+)$`).exec(label);
   if (first) return { big: first[1]!, tail: first[2]?.trim() ?? '', small: first[3]! };
   const last = new RegExp(`^(\\D+?) ${number}$`).exec(label);
@@ -224,15 +225,15 @@ export function ChallengeFacts({ def, score = true }: { def: ChallengeDef; score
       <h3>{def.goals.length > 1 ? 'Goals' : 'Goal'}</h3>
       <ul class={`cfact-row goals n${def.goals.length}`} data-testid="challenge-goals">
         {def.goals.map((g) => {
-          const parts = goalParts(g.label);
+          const parts = goalParts(challengeWords(g.label));
           return (
             <Fact
               key={g.label}
               icon={MEASURE_ICON[g.measure] ?? IconMoney}
-              big={parts?.big ?? g.label}
+              big={parts?.big ?? challengeWords(g.label)}
               tail={parts?.tail ?? ''}
               small={parts?.small ?? ''}
-              label={g.label}
+              label={challengeWords(g.label)}
             />
           );
         })}
@@ -324,7 +325,7 @@ function ChallengePoster({ now, left }: { now: ChallengeNow; left: number | null
         </div>
       </div>
       {/* The generator's brief says again what the tiles show; one the owner wrote has more to say. */}
-      {def.pinned && <p class="cposter-brief">{def.brief}</p>}
+      {def.pinned && <p class="cposter-brief">{challengeWords(def.brief)}</p>}
       <ChallengeFacts def={def} />
       {now.last && (
         <p class="clast" data-testid="challenge-last">

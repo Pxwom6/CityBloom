@@ -107,7 +107,7 @@ describe('a match’s result in words', () => {
       { population: pop, approval: 77.6 },
       { population: pop, approval: 78.3 },
     ]);
-    expect(howItEnded(happy)).toBe('Time’s up. Samville took it by less than 1 %.');
+    expect(howItEnded(happy)).toBe('Time’s up. Samville took it by less than 1%.');
     const fuller = result('happy', [
       { population: pop + 50, approval: 78 },
       { population: pop, approval: 78 },
@@ -137,7 +137,7 @@ describe('a match’s result in words', () => {
   it('takes a score apart into its figure and what it counts', () => {
     expect(scoreParts('12,450 residents')).toEqual(['12,450', 'residents']);
     expect(scoreParts('1,850 of 2,000 residents')).toEqual(['1,850 of 2,000', 'residents']);
-    expect(scoreParts('71 % happy')).toEqual(['71 %', 'happy']);
+    expect(scoreParts('71% happy')).toEqual(['71%', 'happy']);
     expect(scoreParts('111.5 points')).toEqual(['111.5', 'points']);
     expect(scoreParts('−$12,300')).toEqual(['−$12,300', null]);
     expect(scoreParts('no score yet')).toEqual(['no score yet', null]);

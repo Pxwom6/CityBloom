@@ -17,7 +17,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'safeStreets',
     name: 'Safe streets',
-    blurb: 'Fire and police cover for 90 % of homes, with 2,000 residents.',
+    blurb: 'Fire and police cover for 90% of homes, with 2,000 residents.',
   },
   { id: 'greenGrid', name: 'Green grid', blurb: 'Power 2,000 residents with nothing but wind and sun.' },
   {

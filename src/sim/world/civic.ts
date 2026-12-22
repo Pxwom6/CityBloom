@@ -50,6 +50,11 @@ export interface Civic {
   damage: number;
   /** Knocked out in a battle (M35): a wreck until repaired. Absent otherwise. */
   wrecked?: true;
+  /**
+   * A power plant a raid hit: part of it still runs while the rest is repaired (`WAR_DAMAGE.plantOutput`),
+   * so that one raid doesn't black out a town. Damage of any other kind closes it, and clears this.
+   */
+  limping?: true;
   flooded: boolean;
   /** Add-on modules installed (M10); a repeatable one appears once per copy. */
   modules: string[];

@@ -6,12 +6,19 @@
  */
 import { ATOM, raceSlowWhy, spanWords } from '../data/atom';
 import type { SabotageTarget } from '../data/intel';
+import { calendarSpan } from '../sim/time';
 
-/** Hours as the war room says them: hours under a day, else days (a game month is a day). */
-export function warHours(h: number): string {
-  if (h < 24) return `${Math.max(1, Math.round(h))} h`;
-  const d = Math.round((h / 24) * 10) / 10;
-  return `${d} day${d === 1 ? '' : 's'}`;
+/**
+ * How long something in the war room takes, as the rest of the city counts it (`calendarSpan`): hours
+ * under a day and night, then the calendar's months. A trial of "3 days" stood beside a tank's "3 months",
+ * and they are the same wait.
+ */
+export const warHours = calendarSpan;
+
+/** What is left of a pact, in the months its terms were signed for ("24 months left", not "2 years"). */
+export function pactLeft(hours: number): string {
+  const months = Math.ceil(hours / 24 - 1e-6);
+  return hours < 24 ? `${calendarSpan(hours)} left` : `${months} month${months === 1 ? '' : 's'} left`;
 }
 
 /** What the dome is doing now, in a word or three. */

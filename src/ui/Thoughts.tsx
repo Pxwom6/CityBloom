@@ -8,6 +8,8 @@ export function ThoughtsFeed() {
   const game = useGameUpdates(200);
   const [list, setList] = useState<Thought[]>([]);
   const [shown, setShown] = useState(0);
+  // Asked again as a battle starts and ends: what was said a moment before doesn't fit any more.
+  const battle = !!game.world.battle;
   useEffect(() => {
     let live = true;
     const load = () =>
@@ -20,7 +22,7 @@ export function ThoughtsFeed() {
       clearInterval(t);
       clearInterval(r);
     };
-  }, [game]);
+  }, [game, battle]);
   // A press on the feed that turns into a drag pans the map, as it would anywhere else on it.
   const stopWatching = useRef<(() => void) | null>(null);
   useEffect(() => () => stopWatching.current?.(), []);

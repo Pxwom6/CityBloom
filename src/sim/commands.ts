@@ -192,7 +192,14 @@ export type Command =
    */
   | { type: 'regionUpdate'; update: RegionUpdate }
   /** Pay into the shared region's project (M32). */
-  | { type: 'contributeProject'; amount: number }
+  | { type: 'contributeProject'; amount: number; gift?: string }
+  /**
+   * The region's answer about a gift to its project (page only): `counted` of it stands and the rest
+   * comes back to the treasury, once. `giftsBack`: no region will answer any more (left for good, or
+   * gone), so every gift still held comes back.
+   */
+  | { type: 'settleGift'; gift: string; counted: number }
+  | { type: 'giftsBack' }
   /** Add a module (extra engines, beds, classrooms, buses...) to a civic building. */
   | { type: 'addModule'; civic: number; module: string }
   /** War (M34): train a unit at a military building, call training off, or stand a unit down. */
@@ -389,6 +396,8 @@ const COMMAND_KINDS = {
   setMapInfo: true,
   regionUpdate: true,
   contributeProject: true,
+  settleGift: true,
+  giftsBack: true,
   addModule: true,
   trainUnit: true,
   sendForce: true,

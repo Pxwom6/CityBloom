@@ -18,6 +18,7 @@ import { TRAM, TRANSIT } from '../data/balance';
 import { POLICY, type PolicyId } from '../data/policies';
 import { districtColour } from '../client/districtView';
 import { MAPS } from '../client/overlay';
+import { RAMP_STOPS, rampGradient } from '../client/ramps';
 import { onBuildMenu } from '../client/buildMenu';
 import {
   IconMilitary,
@@ -74,6 +75,7 @@ import { modKey } from '../client/platform';
 import { upkeepHere } from '../client/upkeep';
 import { DISASTER_INFO } from '../tools/disasterTool';
 import { TERRAFORM, TERRAFORM_MODES, type TerraformMode } from '../data/terraform';
+import { percent } from '../data/percent';
 
 interface TipContent {
   title: string;
@@ -265,7 +267,7 @@ const ZONES: {
 
 /** The civic categories on the bar (the phone's Build sheet), in order; Military only with war on. */
 type Category = [CivicCategory, typeof IconBolt, string, string];
-function categories(war: boolean): Category[] {
+export function categories(war: boolean): Category[] {
   return [
     ['power', IconBolt, 'Power', 'Power plants. Electricity flows along the roads.'],
     [
@@ -288,8 +290,8 @@ function categories(war: boolean): Category[] {
     [
       'transit',
       IconBus,
-      'Buses',
-      'A depot runs buses round the stops you place. Riders leave their cars at home.',
+      'Transit',
+      'Buses, trams and trains: riders leave their cars at home. Depots run round the stops you place; trains run between stations.',
     ],
     [
       'landmark',
@@ -416,7 +418,7 @@ export function Toolbar() {
                         `$${rt.costPerMetre}/m to build · $${upkeepHere(game.world, rt.upkeepPerMetre * 100).toLocaleString('en-US')}/100 m monthly upkeep`,
                         `Two tracks · trains up to ${rt.speed} km/h · no cars`,
                         'Crosses dirt roads, streets and avenues at level crossings (drawn across the middle of a road); goes over boulevards and highways on a bridge',
-                        `Climbs up to ${(rt.maxGrade * 100).toFixed(1)}\u00a0% and curves no tighter than ${rt.minRadius ?? 0} m radius`,
+                        `Climbs up to ${(rt.maxGrade * 100).toFixed(1)}% and curves no tighter than ${rt.minRadius ?? 0} m radius`,
                         'Stations on connected track run a train line; a rail freight terminal needs track linked to the regional railway',
                         ...(locked
                           ? [`Unlocks at ${rt.unlockPopulation.toLocaleString('en-US')} residents`]
@@ -428,7 +430,7 @@ export function Toolbar() {
                         rt.access
                           ? `Density up to ${['low', 'medium', 'high'][rt.maxDensity]}`
                           : 'No zoning or buildings along it',
-                        `Climbs up to ${Math.round(rt.maxGrade * 100)}\u00a0%: steeper ground is cut and filled (earthworks cost extra)`,
+                        `Climbs up to ${percent(rt.maxGrade)}: steeper ground is cut and filled (earthworks cost extra)`,
                         rt.blurb,
                         ...(locked
                           ? [`Unlocks at ${rt.unlockPopulation.toLocaleString('en-US')} residents`]
@@ -1240,14 +1242,6 @@ export function MapLegend() {
   const res = game.overlay.last;
   if (!game.overlay.active || !res) return null;
   const name = MAPS.find((m) => m.id === game.overlay.active)?.name ?? '';
-  const grad =
-    res.ramp === 'traffic'
-      ? 'linear-gradient(90deg, #3a9e5c, #9cc24a, #e8b43a, #e0662f, #b3261e)'
-      : res.ramp === 'diverging'
-        ? 'linear-gradient(90deg, #e34948, #f0efec, #2a78d6)'
-        : res.ramp === 'hazard'
-          ? 'linear-gradient(90deg, #fff0a8, #ffd24a, #f08a24, #d12a1f, #5a0f2e)'
-          : 'linear-gradient(90deg, #cde2fb, #9ec5f4, #6da7ec, #3987e5, #256abf, #184f95, #0d366b)';
   return (
     <div
       class={`legend panel ${game.panel === 'budget' ? 'beside-budget' : game.panel ? 'beside-panel' : ''} ${
@@ -1263,7 +1257,7 @@ export function MapLegend() {
           ×
         </button>
       </div>
-      <div class="legend-bar" style={{ background: grad }} />
+      <div class="legend-bar" style={{ background: rampGradient(res.ramp) }} />
       <div class="legend-labels">
         <span>{res.legend[0]}</span>
         <span>{res.legend[1]}</span>
@@ -1279,20 +1273,21 @@ export function MapLegend() {
       {game.overlay.active === 'radiation' && (
         <div class="legend-bands" data-testid="radiation-bands">
           <span>
-            <i style={{ background: '#fff0a8' }} /> In the air
+            <i style={{ background: RAMP_STOPS.hazard[0] }} /> In the air
           </span>
           <span>
-            <i style={{ background: '#f08a24' }} /> On open ground
+            <i style={{ background: RAMP_STOPS.hazard[2] }} /> On open ground
           </span>
           <span>
-            <i style={{ background: '#d12a1f' }} /> Closed: nothing can be built
+            <i style={{ background: RAMP_STOPS.hazard[3] }} /> Closed: nothing can be built
           </span>
         </div>
       )}
       {game.overlay.active === 'traffic' && (
         <div class="legend-note muted" data-testid="traffic-legend-note">
           Discs: junctions and roundabouts · Chevrons: one-way roads and ramps
-          {game.world.roadIslands().list.length > 0 && ' · Red with no cars: no road link to the highway'}
+          {game.world.roadIslands().list.length > 0 &&
+            ' · Dark red with no cars: no road link to the highway'}
         </div>
       )}
     </div>

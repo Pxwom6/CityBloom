@@ -96,7 +96,7 @@ export const LESSONS: Lesson[] = [
       {
         id: 'trafficMap',
         title: 'Where are the jams?',
-        text: 'Open the data maps and pick Traffic. Red roads are full; green ones have room.',
+        text: 'Open the data maps and pick Traffic. Dark red roads are full; pale blue ones have room.',
         target: 'tool-maps',
         done: (g) => saw(g, 'map:traffic'),
       },
@@ -128,7 +128,7 @@ export const LESSONS: Lesson[] = [
       {
         id: 'trafficWatch',
         title: 'Watch it work',
-        text: 'Press play. At rush hour, look at the Traffic map again: fewer red roads, and people on the bus.',
+        text: 'Press play. At rush hour, look at the Traffic map again: fewer dark red roads, and people on the bus.',
         target: 'speed-1',
       },
       finish('traffic and transit'),
@@ -160,7 +160,7 @@ export const LESSONS: Lesson[] = [
       {
         id: 'moneyTaxes',
         title: 'Taxes',
-        text: 'Raise the homes’ tax a point or two. Each point brings in more; above 9 % people start to stay away.',
+        text: 'Raise the homes’ tax a point or two. Each point brings in more; above 9% people start to stay away.',
         target: 'tax-R1',
         panel: 'budget',
       },
@@ -178,7 +178,7 @@ export const LESSONS: Lesson[] = [
         id: 'moneyFunding',
         title: 'Cutting costs',
         text:
-          'Funding sliders set how much each service gets. Below 100 % it saves money, but the service works ' +
+          'Funding sliders set how much each service gets. Below 100% it saves money, but the service works ' +
           'less well. Small cuts first.',
         target: 'budget-tab-funding',
         panel: 'budget',

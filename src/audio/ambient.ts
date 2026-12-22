@@ -1,4 +1,4 @@
-import type { AmbientMix } from './mix';
+import { sirenGap, sirenLoudness, type AmbientMix } from './mix';
 import { burst, noise, tone } from './synth';
 
 const LOOKAHEAD = 0.35;
@@ -178,11 +178,11 @@ export class AmbientBed {
       this.next.construction = t + (1.2 + r() * 2) / (0.4 + m.construction);
     }
 
-    // Sirens: a wail every few seconds while emergency vehicles are out nearby.
+    // Sirens: one wail, then quiet for 8 to 18 seconds, while emergency vehicles are out nearby.
     if (m.sirens > 0.03 && this.next.sirens < until) {
       const t = Math.max(now, this.next.sirens);
       const g = ctx.createGain();
-      g.gain.value = 0.5 + 0.5 * m.sirens;
+      g.gain.value = sirenLoudness(m.sirens);
       g.connect(this.out);
       const osc = ctx.createOscillator();
       osc.type = 'sawtooth';
@@ -202,7 +202,7 @@ export class AmbientBed {
       osc.start(t);
       osc.stop(t + 1.25);
       this.events.sirens++;
-      this.next.sirens = t + 1.25 + r() * 0.3;
+      this.next.sirens = t + sirenGap(m.sirens, r());
     }
 
     // Fire: crackles over the roar.

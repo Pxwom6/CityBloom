@@ -221,7 +221,7 @@ function checkUnitParsed(file: GlbFile, report: UnitReport): void {
       .filter(([v, e]) => Math.abs(v / e - 1) > SIZE_SLACK);
     if (off.length)
       errors.push(
-        `is ${off.map(([v, e, n]) => `${f1(v)} m ${n} (its prompt: ${f1(e)})`).join(', ')}: more than ${SIZE_SLACK * 100} % off`,
+        `is ${off.map(([v, e, n]) => `${f1(v)} m ${n} (its prompt: ${f1(e)})`).join(', ')}: more than ${SIZE_SLACK * 100}% off`,
       );
   }
   const cx = (all.min[0] + all.max[0]) / 2;

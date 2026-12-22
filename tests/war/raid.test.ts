@@ -234,7 +234,7 @@ describe('phase 5 end: why a force can’t be sent', () => {
     expect(r.ok).toBe(false);
     if (!r.ok)
       expect(r.reason).toBe(
-        'The military HQ is being repaired (18 h left): forces are sent from a working HQ',
+        'The military HQ is being repaired (18 hours left): forces are sent from a working HQ',
       );
     hq.damage = 0;
     hq.flooded = true;

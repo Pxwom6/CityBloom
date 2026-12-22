@@ -729,7 +729,7 @@ function buildRefusal(sim: Sim): string | null {
   if (sim.state.scenario) return SCENARIO_WHY;
   const fuel = a?.fuel ?? 0;
   if (fuel < ATOM.fuel.hours)
-    return `The bomb needs a full load of fuel (${Math.floor((fuel / ATOM.fuel.hours) * 100)} % made)`;
+    return `The bomb needs a full load of fuel (${Math.floor((fuel / ATOM.fuel.hours) * 100)}% made)`;
   return siloBlock(sim);
 }
 

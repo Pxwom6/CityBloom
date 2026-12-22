@@ -297,9 +297,9 @@ test.describe('with a mouse', () => {
     await later(page);
     await twiceOn(page, `trade-buy-${id}`, 200);
     await later(page);
-    await expect(page.getByTestId(`trade-stake-${id}`)).toContainText('You hold 5 %');
+    await expect(page.getByTestId(`trade-stake-${id}`)).toContainText('You hold 5%');
     await page.getByTestId(`trade-buy-${id}`).click();
-    await expect(page.getByTestId(`trade-stake-${id}`)).toContainText('You hold 10 %');
+    await expect(page.getByTestId(`trade-stake-${id}`)).toContainText('You hold 10%');
     errs.check();
   });
 

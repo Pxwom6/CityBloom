@@ -105,16 +105,20 @@ beforeAll(() => {
 
 /**
  * Runs `fn` with the bar of residents a city must have before it can be raided or declared on lowered,
- * as `raid.test.ts` does: the test town tops out under `RAIDS.minPopulation`.
+ * as `raid.test.ts` does: the test town tops out under `RAIDS.minPopulation`. So is the bar under which
+ * a computer neighbour declares no total war (`DIPLOMACY.grace`): a small town, not a young city.
  */
 function lowBar<T>(fn: () => T): T {
   const bar = RAIDS.minPopulation;
+  const grace = { ...DIPLOMACY.grace };
   (RAIDS as { minPopulation: number }).minPopulation = 1_000;
+  Object.assign(DIPLOMACY.grace, { population: 1_000, months: RAIDS.minMonths });
   try {
     expect(raidThreat(base).open, 'the town is old enough').toBe(true);
     return fn();
   } finally {
     (RAIDS as { minPopulation: number }).minPopulation = bar;
+    Object.assign(DIPLOMACY.grace, grace);
   }
 }
 

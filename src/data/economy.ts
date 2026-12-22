@@ -32,7 +32,7 @@ export type Dept =
  * no such key (it reads as 100 %), so its saves are as before.
  */
 export const DEPTS: { id: Dept; name: string; effect: string; war?: true }[] = [
-  { id: 'roads', name: 'Road maintenance', effect: 'Below 100 %, roads wear and traffic slows.' },
+  { id: 'roads', name: 'Road maintenance', effect: 'Below 100%, roads wear and traffic slows.' },
   { id: 'power', name: 'Power', effect: 'Scales power plant output.' },
   { id: 'water', name: 'Water', effect: 'Scales pumping capacity.' },
   { id: 'sewage', name: 'Sewage', effect: 'Scales treatment capacity.' },

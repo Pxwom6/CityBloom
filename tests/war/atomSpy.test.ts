@@ -156,7 +156,7 @@ describe('M40 spies: what a saboteur does to the race’s works', () => {
     const on = monthsToStage(control);
     expect(late - on).toBe(5);
     expect(plantSabotageText(strike, 'Gravelford')).toBe(
-      'Saboteurs from Gravelford put the enrichment plant back 5 days',
+      'Saboteurs from Gravelford put the enrichment plant back 5 months',
     );
   });
 
@@ -182,7 +182,7 @@ describe('M40 spies: what a saboteur does to the race’s works', () => {
     atomHour(sim);
     expect(atom(sim).fuel, 'open again: fuel is made').toBeGreaterThan(fuel - 120);
     expect(plantSabotageText(strike, 'Gravelford')).toBe(
-      'Saboteurs from Gravelford spoiled 5 days of fuel and closed the enrichment plant for 12 hours',
+      'Saboteurs from Gravelford spoiled 5 months of fuel and closed the enrichment plant for 12 hours',
     );
   });
 
@@ -283,7 +283,7 @@ describe('M40 spies: the three ways in', () => {
     expect(civicOnline(civic(sim, PLANT))).toBe(false);
     expect(results(sim).at(-1)).toMatchObject({
       text: expect.stringMatching(
-        /^Saboteurs from .+ spoiled 5 days of fuel and closed the enrichment plant/,
+        /^Saboteurs from .+ spoiled 5 months of fuel and closed the enrichment plant/,
       ),
       tone: 'bad',
     });
@@ -322,7 +322,7 @@ describe('M40 spies: the three ways in', () => {
     expect(atom(sim).fuel).toBe(480);
     expect(civicOnline(civic(sim, PLANT))).toBe(false);
     expect(results(sim).at(-1)!.text).toBe(
-      'Saboteurs from Brookside spoiled 5 days of fuel and closed the enrichment plant for 12 hours',
+      'Saboteurs from Brookside spoiled 5 months of fuel and closed the enrichment plant for 12 hours',
     );
     expect(sim.events.some((e) => e.kind === 'sabotaged' && e.id === civic(sim, PLANT).id)).toBe(true);
     expect(harmless(sim, resolve())).toBe(OP_TAKEN);
@@ -410,8 +410,8 @@ describe('M40 spies: the words and the checks', () => {
   });
 
   it('is told in a plain voice', () => {
-    expect(spanWords(120)).toBe('5 days');
-    expect(spanWords(24)).toBe('1 day');
+    expect(spanWords(120)).toBe('5 months');
+    expect(spanWords(24)).toBe('a month');
     expect(spanWords(12)).toBe('12 hours');
     const sim = clone(race);
     crewed(sim);
@@ -421,7 +421,7 @@ describe('M40 spies: the words and the checks', () => {
       plantSabotageText(sabotagePlant(sim)!, 'Gravelford'),
       plantSabotageText(sabotagePlant(clone(going))!, 'Gravelford'),
     ].join(' ');
-    expect(words).toMatch(/undid 5 days of work on the bomb and closed the atom silo for 12 hours/);
+    expect(words).toMatch(/undid 5 months of work on the bomb and closed the atom silo for 12 hours/);
     expect(words).not.toMatch(/casualt|killed|dead|victim|death/i);
   });
 
@@ -432,8 +432,8 @@ describe('M40 spies: the words and the checks', () => {
     expect(spanWords(1.4)).toBe('1 hour');
     expect(spanWords(1.6)).toBe('2 hours');
     expect(spanWords(23.4)).toBe('23 hours');
-    expect(spanWords(23.6)).toBe('1 day');
-    expect(spanWords(35)).toBe('1 day');
+    expect(spanWords(23.6)).toBe('a month');
+    expect(spanWords(35)).toBe('a month');
     expect(spanWords(0)).toBe('0 hours');
     // No hour a text can read as nothing.
     for (let h = 0.01; h < 60; h += 0.07) expect(spanWords(h), String(h)).not.toMatch(/^(0|24) hours?$/);
@@ -494,7 +494,7 @@ describe('M40 spies: the Intelligence menu', () => {
     expect(raceMark(rival())).toBe('');
     expect(raceMark(rival('ready'))).toBe('');
     expect(plantStrikeWords()).toBe(
-      'A strike puts its race back 5 days and closes the plant or silo for 12 hours.',
+      'A strike puts its race back 5 months and closes the plant or silo for 12 hours.',
     );
   });
 });

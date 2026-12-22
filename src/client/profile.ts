@@ -4,6 +4,7 @@
  */
 import { cleanName, parseInvite, PLAYER_COLORS } from '../../relay/protocol';
 import type { RegionBinding } from '../sim/save';
+import { places } from './places';
 
 const KEY = 'citybloom.player';
 const SUGGEST = [
@@ -62,7 +63,7 @@ export function saveProfile(p: Profile): void {
   }
 }
 
-/** Who this browser is in a room, so a reload of the page can rejoin as the same player. */
+/** Who this tab is in a room, so a reload of the page can rejoin as the same player. */
 export function roomCredentials(code: string): { id: number; secret: string } | null {
   try {
     return JSON.parse(sessionStorage.getItem(`citybloom.room.${code}`) ?? 'null') as {
@@ -80,6 +81,21 @@ export function keepRoomCredentials(code: string, id: number, secret: string): v
   } catch {
     /* no session storage: a reload joins as a new player */
   }
+}
+
+/**
+ * Who this page comes back to a room as: this tab's own player (a reload), else one this browser was in a
+ * tab closed since (a host opening their room again), but never one another tab is being now: two tabs
+ * are two players. Null for somebody new.
+ */
+export async function roomPlace(code: string): Promise<{ id: number; secret: string } | null> {
+  return roomCredentials(code) ?? (await places.claim<{ id: number; secret: string }>('room', code));
+}
+
+/** Keep this tab's place in a room, for its reload and for a later tab (`places.ts`). */
+export function keepRoomPlace(code: string, id: number, secret: string, host: boolean): void {
+  keepRoomCredentials(code, id, secret);
+  places.keep('room', code, id, { id, secret }, host);
 }
 
 /**

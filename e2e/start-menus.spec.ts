@@ -227,7 +227,7 @@ test('The map editor’s start: the land as a model, and your own maps as cards 
   await expect(page.getByTestId('maps-base-flat')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('maps-base-river')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('maps-seed')).toHaveCount(0);
-  await expect(page.getByTestId('map-facts')).toContainText('100 % easy to build on');
+  await expect(page.getByTestId('map-facts')).toContainText('100% easy to build on');
   await page.getByTestId('maps-name').fill('Tabletop');
   await page.getByTestId('maps-new').click();
   await booted(page, 'editor');

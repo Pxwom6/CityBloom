@@ -45,8 +45,8 @@ describe('the scenario screen', () => {
       words: 'average commute',
       hold: 3,
     });
-    expect(goalParts({ label: 'Every building powered (99 %), 2 months running', hold: 2 })).toEqual({
-      figure: '99 %',
+    expect(goalParts({ label: 'Every building powered (99%), 2 months running', hold: 2 })).toEqual({
+      figure: '99%',
       words: 'of buildings powered',
       hold: 2,
     });

@@ -6,7 +6,9 @@ import { useState } from 'preact/hooks';
 import { CIVIC } from '../data/civic';
 import { RAIDS, type BattleRoute, type BattleTarget, type Stance } from '../data/battle';
 import { travelHours } from '../sim/systems/raids';
+import { DIPLOMACY } from '../data/diplomacy';
 import { UNIT, type UnitKind } from '../data/war';
+import { percent } from '../data/percent';
 import { BRANCHES } from '../data/research';
 import type { BattleReport } from '../sim/systems/raids';
 import type { Command } from '../sim/commands';
@@ -16,15 +18,11 @@ import { HelpButton } from './Help';
 import { PIPS, cloudOnMap, etaClock, pipsOf } from './atomView';
 import { ATOM, ATOM_STAGE_NAMES, ATOM_STAGES, atomStageNo } from '../data/atom';
 import { helpForceLine } from './helpView';
+import { TARGETS, reportHead } from './raidWords';
+import { ON_FOOT, incomingLine, laneHours, routeShut } from './sendView';
+import { warHours } from './warView';
 import { damageLine, objectiveName } from './warWords';
-import { formatNumber, useGameUpdates } from './hooks';
-
-const TARGETS: Record<string, string> = {
-  military: 'military buildings',
-  industry: 'industry',
-  power: 'power plants',
-  cityhall: 'the HQ, the seat of power',
-};
+import { formatNumber, useGameUpdates, useOneOrder } from './hooks';
 
 /** The top bar's warning: a raid on its way (with a countdown), or a battle on now. */
 export function RaidChip() {
@@ -68,7 +66,8 @@ export function RaidChip() {
       class="btn raid-chip"
       data-testid="raid-chip"
       title={`${r.from} is sending ${r.units} unit${r.units === 1 ? '' : 's'} against ${TARGETS[r.target] ?? r.target}`}
-      onClick={() => game.openPanel('war')}
+      // (Opens it on the map, where the raid is, and never shuts it: an hour is seven seconds of play.)
+      onClick={() => game.openWarRoom('map')}
     >
       <span class="chip-long">Raid from {r.from} in </span>
       <span class="chip-short">Raid in </span>
@@ -79,6 +78,11 @@ export function RaidChip() {
   );
 }
 
+/** How a target stands, as the battle map colours it: green whole, amber hit, red nearly gone, empty fallen. */
+export function targetTone(hp: number): 'good' | 'warn' | 'bad' | 'fallen' {
+  return hp <= 0 ? 'fallen' : hp > 0.5 ? 'good' : hp > 0.25 ? 'warn' : 'bad';
+}
+
 /** While the city is fighting: both sides, what they're after, and a way to watch. */
 export function BattleBar() {
   const game = useGameUpdates(250);
@@ -87,28 +91,38 @@ export function BattleBar() {
   if (!f || game.inMenu() || game.panel === 'battleMap') return null;
   const live = game.live.view();
   const [them, us] = f.sides;
+  // The dots are what each side's units wear.
+  const [attackers, defenders] = game.renderer.units.battleColours(f.sides);
+  const ours = game.renderer.units.ours;
   const colour = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
   return (
     <div class="battle-bar panel" data-testid="battle-bar" role="status" aria-live="polite">
       <div class="battle-sides">
         <span class="battle-side" data-testid="battle-attacker">
-          <i style={{ background: colour(them?.color ?? 0xcc3333) }} /> {them?.name}: {them?.alive} of{' '}
-          {them?.total}
+          <i style={{ background: colour(attackers) }} /> {them?.name}: {them?.alive} of {them?.total}
         </span>
         <span class="battle-vs">against</span>
         <span class="battle-side" data-testid="battle-defender">
-          <i class="ours" /> {us?.name}: {us?.alive} of {us?.total}
+          <i style={{ background: colour(defenders) }} /> {us?.name}: {us?.alive} of {us?.total}
         </span>
       </div>
+      {f.targets.length > 0 && (
+        <span class="battle-after">{ours === 0 ? 'What we’re after' : 'What they’re after'}</span>
+      )}
       {f.targets.length > 0 && (
         <div class="battle-targets" data-testid="battle-targets">
           {f.targets.map((t) => {
             const c = game.world.civics.get(t.id);
             const name = objectiveName(c && CIVIC.get(c.def)?.name, game.world.buildings.get(t.id)?.zone);
             return (
-              <button key={t.id} class="battle-target" title={name} onClick={() => game.flyTo(t)}>
+              <button
+                key={t.id}
+                class="battle-target"
+                title={t.hp > 0 ? `${name}: ${percent(t.hp)} standing` : `${name}: knocked out`}
+                onClick={() => game.flyTo(t)}
+              >
                 <span>{name}</span>
-                <span class="bar">
+                <span class="bar" data-tone={targetTone(t.hp)} data-testid={`battle-target-${t.id}`}>
                   <span style={{ width: `${Math.round(t.hp * 100)}%` }} />
                 </span>
               </button>
@@ -117,7 +131,17 @@ export function BattleBar() {
         </div>
       )}
       <div class="battle-actions">
-        <button class="btn" data-testid="battle-follow" onClick={() => game.followBattle()}>
+        <button
+          class={`btn ${game.battleFollow.on ? 'active' : ''}`}
+          data-testid="battle-follow"
+          aria-pressed={game.battleFollow.on}
+          title={
+            game.battleFollow.on
+              ? 'The camera stays with the raiders: press, or move the map, to stop'
+              : 'Fly to the raiders and stay with them'
+          }
+          onClick={() => game.toggleBattleFollow()}
+        >
           Follow the fighting
         </button>
         {live?.role === 'defender' && !live.over && (
@@ -199,19 +223,7 @@ const unitName = (kind: string, n: number) => {
 /** One battle's report: what happened, what it cost, what's being repaired. */
 export function ReportCard({ r }: { r: BattleReport }) {
   const game = useGameUpdates(1000);
-  const head = r.help
-    ? `Our force helped ${r.other}: ${r.outcome === 'repelled' ? 'the defence held' : r.outcome === 'raided' ? 'the attack hit its targets' : 'the attackers pulled out'}`
-    : r.ours
-      ? r.outcome === 'raided'
-        ? `Our raid on ${r.other} hit ${TARGETS[r.target] ?? r.target}`
-        : r.outcome === 'repelled'
-          ? `Our raid on ${r.other} was beaten off`
-          : `Our force pulled back from ${r.other}`
-      : r.outcome === 'repelled'
-        ? `${r.other}'s raid was beaten off`
-        : r.outcome === 'withdrew'
-          ? `${r.other}'s force pulled back`
-          : `${r.other}'s raiders hit ${TARGETS[r.target] ?? r.target}`;
+  const head = reportHead(r);
   const lost = Object.entries(r.lost).filter(([, n]) => (n ?? 0) > 0);
   const day = formatDate(dateOf(r.end));
   if (r.help)
@@ -340,11 +352,13 @@ export function SendForce() {
   );
   const [to, setTo] = useState<number | null>(rivals[0]?.id ?? null);
   const [target, setTarget] = useState<BattleTarget>('military');
-  const [route, setRoute] = useState<BattleRoute>('highway');
+  const [way, setWay] = useState<BattleRoute>('highway');
   const [stance, setStance] = useState<Stance>('bold');
   const [picked, setPicked] = useState<Record<string, number>>({});
-  const [why, setWhy] = useState<string | null>(null);
+  /** A refusal, and the form it was about: change the form and it is no longer shown. */
+  const [why, setWhy] = useState<{ text: string; form: string } | null>(null);
   const [gate, setGate] = useState(false);
+  const order = useOneOrder();
   // A pact in the way (M36): the warning and the very command it was about.
   const [breaks, setBreaks] = useState<{
     text: string;
@@ -358,6 +372,9 @@ export function SendForce() {
   // At home and fit to go; a superweapon winding up waits (M37).
   const home = (game.world.forces?.units ?? []).filter((u) => !u.away && u.hp >= 0.5 && !u.ready);
   const gateState = w?.supers?.gate ?? null;
+  const n = rivals.find((x) => x.id === to) ?? rivals[0]!;
+  // A way that can't reach the town picked is off the list, and the road stands in for it.
+  const route = routeShut(way, n, w.routes) ? 'highway' : way;
   const kinds = [...new Set(home.map((u) => u.kind))].filter((k) =>
     ROUTE_DOMAINS[route].includes(UNIT.get(k)?.domain ?? 'land'),
   );
@@ -367,7 +384,6 @@ export function SendForce() {
       .slice(0, picked[k] ?? 0)
       .map((u) => u.id),
   );
-  const n = rivals.find((x) => x.id === to) ?? rivals[0]!;
   // As the sim works it out: Supply lines (M37), a superweapon's slow way, or the gate's hour.
   const picks = chosen.map((id) => ({ kind: home.find((u) => u.id === id)!.kind }));
   const slow = Math.max(1, ...picks.map((p) => UNIT.get(p.kind)?.super?.travel ?? 1));
@@ -395,7 +411,7 @@ export function SendForce() {
       return;
     }
     setBreaks(null);
-    setWhy(r.ok ? null : r.reason);
+    setWhy(r.ok ? null : { text: r.reason, form });
     if (r.ok) setPicked({});
     // M37: the gate opens, and a superweapon sets off with its own sound.
     if (r.ok && cmd.gate) game.audio?.play('gate');
@@ -472,13 +488,17 @@ export function SendForce() {
         <select
           data-testid="send-route"
           value={route}
-          onChange={(e) => setRoute((e.target as HTMLSelectElement).value as BattleRoute)}
+          onChange={(e) => setWay((e.target as HTMLSelectElement).value as BattleRoute)}
         >
-          {(['highway', 'rail', 'sea', 'air'] as const).map((r) => (
-            <option key={r} value={r}>
-              {ROUTE_NAMES[r]}
-            </option>
-          ))}
+          {(['highway', 'rail', 'sea', 'air'] as const).map((r) => {
+            const shut = routeShut(r, n, w.routes);
+            return (
+              <option key={r} value={r} disabled={!!shut}>
+                {ROUTE_NAMES[r]}
+                {shut ? ` (${shut})` : ''}
+              </option>
+            );
+          })}
         </select>
       </label>
       <label>
@@ -533,14 +553,14 @@ export function SendForce() {
             onChange={(e) => setGate((e.target as HTMLInputElement).checked)}
           />{' '}
           Through the express gate: arrives in an hour
-          {gateState.wait > 0 ? ` (recharging: ${Math.ceil(gateState.wait)} h)` : ''}
+          {gateState.wait > 0 ? ` (recharging: ${warHours(gateState.wait)})` : ''}
         </label>
       )}
       {(game.world.forces?.units ?? []).some((u) => !u.away && u.ready) && (
         <p class="muted" data-testid="send-winding">
           {(game.world.forces?.units ?? [])
             .filter((u) => !u.away && u.ready)
-            .map((u) => `${UNIT.get(u.kind)?.name} winding up: ${Math.ceil(u.ready!)} h`)
+            .map((u) => `${UNIT.get(u.kind)?.name} winding up: ${warHours(u.ready!)}`)
             .join(' · ')}
         </p>
       )}
@@ -549,17 +569,22 @@ export function SendForce() {
           ? `${chosen.length} unit${chosen.length === 1 ? '' : 's'}, ${hours} hours to get there; ${chosen.length === 1 ? 'it comes' : 'they come'} back the same way.`
           : 'Choose the units to send.'}
       </p>
-      {why && (
+      {why?.form === form && (
         <p class="war-warn" data-testid="send-why">
-          {why}
-          {newcomerNote(why)}
+          {why.text}
+          {newcomerNote(why.text)}
         </p>
       )}
       {breaks?.form === form && (
         <div class="dip-confirm" role="alertdialog" data-testid="send-breaks">
           <p>{breaks.text}. Your reputation will suffer, and its allies will turn against the city.</p>
           <div class="dip-actions">
-            <button class="btn danger" data-testid="send-breaks-yes" onClick={() => void send(breaks)}>
+            <button
+              class="btn danger"
+              data-testid="send-breaks-yes"
+              disabled={order.busy}
+              onClick={() => order.send(() => send(breaks))}
+            >
               Send it anyway
             </button>
             <button class="btn" onClick={() => setBreaks(null)}>
@@ -571,8 +596,8 @@ export function SendForce() {
       <button
         class="btn primary"
         data-testid="send-force"
-        disabled={!chosen.length}
-        onClick={() => void send()}
+        disabled={!chosen.length || order.busy}
+        onClick={() => order.send(() => send())}
       >
         Send the force
       </button>
@@ -665,8 +690,15 @@ export function RegionMap() {
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
   });
+  const raid = w.incoming?.kind === 'raid' ? w.incoming : null;
   return (
     <div class="war-map" data-testid="war-map">
+      {raid && (
+        <p class="war-incoming" data-testid="war-incoming">
+          <strong>Raid in {etaClock(raid.arrive - tick)}.</strong>{' '}
+          {incomingLine(raid, game.world.forces, w.defences)}
+        </p>
+      )}
       <svg
         viewBox="0 0 360 280"
         role="img"
@@ -675,7 +707,7 @@ export function RegionMap() {
         <rect x="0" y="0" width="360" height="280" rx="10" class="war-map-bg" />
         {ns.map((n) => {
           const p = at[n.id]!;
-          const hours = travelHours('highway', n.side, []);
+          const lanes = laneHours(n, w.routes, w.research?.travel ?? 1);
           const front = (n.rival && n.rival.relation <= -40) || recent.has(n.name);
           const mid = lerp(p, me, 0.5);
           // A front's label goes beside the road, on the side away from the air route drawn up and
@@ -695,13 +727,11 @@ export function RegionMap() {
             <g key={n.id} data-testid={`map-${n.id}`}>
               <line x1={p.x} y1={p.y} x2={me.x} y2={me.y} class={`war-map-route ${front ? 'front' : ''}`} />
               <line x1={p.x} y1={p.y} x2={me.x} y2={me.y} class="war-map-air" transform="translate(6 -6)" />
-              {w.routes.sea && (
+              {lanes.sea && (
                 <line x1={p.x} y1={p.y} x2={me.x} y2={me.y} class="war-map-sea" transform="translate(-6 6)" />
               )}
               <text x={label.x} y={label.y} class="war-map-hours" text-anchor={label.anchor}>
-                road {hours} h{w.routes.rail && ` · rail ${travelHours('rail', n.side, [])} h`}
-                {w.routes.sea && ` · sea ${travelHours('sea', n.side, [])} h`} · air{' '}
-                {travelHours('air', n.side, [])} h
+                {lanes.text}
               </text>
               <circle
                 cx={p.x}
@@ -738,7 +768,7 @@ export function RegionMap() {
                   <g class="war-map-race" data-testid={`map-race-${n.id}`}>
                     {race && (
                       <title>
-                        {`${n.name}: ${names}${race.fuel !== null && race.fuel > 0 && race.stage <= atomStageNo('bomb') ? `, ${race.fuel} % fuel` : ''}`}
+                        {`${n.name}: ${names}${race.fuel !== null && race.fuel > 0 && race.stage <= atomStageNo('bomb') ? `, ${race.fuel}% fuel` : ''}`}
                       </title>
                     )}
                     {ready && (
@@ -999,9 +1029,10 @@ export function RegionMap() {
           })()}
       </svg>
       <p class="muted">
-        Lines are the roads between the towns (dotted: the air route; dashed blue: the sea lane, with ships),
-        with the hours a force takes each way, and by rail with a rail link. Squares are forces on the move:
-        ours in blue, theirs in red. A front is where there's been fighting lately or feelings are hostile.
+        Lines are the roads between the towns (dotted: the air route; dashed blue: the sea lane, with ships,
+        to a town on the coast), with the hours a force takes each way, and by rail with a rail link: infantry
+        without a transport take {ON_FOOT} longer by road and rail. Squares are forces on the move: ours in
+        blue, theirs in red. A front is where there's been fighting lately or feelings are hostile.
       </p>
       {atom?.allowed && (
         <p class="muted" data-testid="war-map-atom-note">
@@ -1014,6 +1045,8 @@ export function RegionMap() {
         {w.threat.open
           ? 'Your neighbours may raid the city: the more they outgun you and the worse their feelings, the sooner.'
           : `Neighbours leave a city alone until it has ${formatNumber(RAIDS.minPopulation)} residents and is a year old.`}
+        {w.threat.grace &&
+          ` None of them declares total war on a city under ${formatNumber(DIPLOMACY.grace.population)} residents or two years old.`}
         {w.threat.answering.length > 0 &&
           ` ${ns
             .filter((n) => w.threat.answering.includes(n.id))

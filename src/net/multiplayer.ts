@@ -11,7 +11,9 @@ import { P2PHost, p2pConnect, type Signalling } from './p2p';
 import { RoomSession, type SessionOptions } from './session';
 import { writeSlot } from '../client/saves';
 import { decodeSnapshot } from './snapshot';
-import { keepRoomCredentials, roomCredentials, type Profile } from '../client/profile';
+import { keepRoomPlace, roomPlace, type Profile } from '../client/profile';
+import { places } from '../client/places';
+import type { Speed } from '../../relay/protocol';
 
 /** The online relay's address from the build (`VITE_RELAY_URL`), or null when none is set up. */
 export function relayUrl(): string | null {
@@ -66,9 +68,25 @@ export class Multiplayer {
       visible: () => typeof document === 'undefined' || document.visibilityState === 'visible',
     });
     const prev = this.session.onChange;
+    let kept = '';
+    const came = opts.rejoin?.id;
     this.session.onChange = () => {
-      const c = this.session.credentials;
-      if (c) keepRoomCredentials(code, c.id, c.secret);
+      const s = this.session;
+      const c = s.credentials;
+      // This tab's place, for its reload and for a later tab (a room in this browser goes with the tab).
+      const now = c && s.state !== 'closed' ? `${c.id} ${c.secret} ${s.isHost}` : '';
+      if (c && now && now !== kept) {
+        kept = now;
+        keepRoomPlace(code, c.id, c.secret, s.isHost);
+      }
+      // The room didn't know the player it was told of, and made a new one: the old place is no good.
+      if (came && now && c && c.id !== came) places.forget('room', code, came);
+      if (s.state === 'closed' && c) {
+        kept = '';
+        // Removed by the host, or no such room (any more): that place is nobody's now.
+        if (s.gone) places.forget('room', code, c.id);
+        else places.leave('room', code, c.id);
+      }
       prev?.();
     };
   }
@@ -84,6 +102,8 @@ export class Multiplayer {
     driver: SimDriver,
     profile: Profile,
     cityName: string,
+    /** The speed the city is at: the room starts there (0: paused). */
+    speed: Speed = 1,
   ): Promise<Multiplayer> {
     const code = makeCode(kind);
     const key = kind === 'p2p' ? makeKey() : null;
@@ -109,18 +129,21 @@ export class Multiplayer {
       await host.listen();
       connect = () => host!.connectSelf();
     }
-    const mp = new Multiplayer(code, key, connect, driver, { ...profile, create: { cityName } }, host);
+    const mp = new Multiplayer(code, key, connect, driver, { ...profile, create: { cityName, speed } }, host);
     return mp;
   }
 
-  /** Join a room by its invite (a peer-to-peer room's carries its key: see `inviteProblem`). */
-  static join(
+  /**
+   * Join a room by its invite (a peer-to-peer room's carries its key: see `inviteProblem`), as the player
+   * this browser was in it if it was (`roomPlace`).
+   */
+  static async join(
     invite: Invite,
     driver: SimDriver,
     profile: Profile,
     /** Called once a peer-to-peer host has answered, before the connection is made (F12). */
     onHost?: () => void,
-  ): Multiplayer {
+  ): Promise<Multiplayer> {
     const { code, key } = invite;
     const kind = codeKind(code);
     let connect: () => Promise<Link>;
@@ -130,7 +153,7 @@ export class Multiplayer {
         ? () => webSocketLink(`${url}/room/${code}`)
         : () => Promise.reject(new Error("Online rooms aren't set up yet, so this code can't be reached"));
     } else connect = () => p2pConnect(code, key ?? '', signalling(), 20_000, onHost);
-    const again = roomCredentials(code);
+    const again = await roomPlace(code);
     return new Multiplayer(
       code,
       kind === 'p2p' ? key : null,

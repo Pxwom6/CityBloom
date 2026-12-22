@@ -27,6 +27,7 @@ import { noiseMood } from './noise';
 import type { DealResource } from '../../data/region';
 import { ledgerLabel } from '../../data/economy';
 import { formatInt } from '../dmath';
+import { percent } from '../../data/percent';
 import { plural } from '../words';
 
 export type AdvisorId =
@@ -73,11 +74,11 @@ function reached(list: readonly Building[], cover: 'covFire' | 'covPolice'): num
 
 /** A calm day's words on fire and police: only what is so (it said both covered a city with neither). */
 function safeStreets(fire: number, police: number): string {
-  const pct = (v: number) => `${Math.round(v * 100)} %`;
   if (fire >= 0.9 && police >= 0.9) return 'Fire and police cover the city.';
-  if (fire >= 0.9) return `Fire stations cover the city; the police reach ${pct(police)} of its buildings.`;
-  if (police >= 0.9) return `Police cover the city; fire engines reach ${pct(fire)} of its buildings.`;
-  return `Fire engines reach ${pct(fire)} of the buildings, the police ${pct(police)}.`;
+  if (fire >= 0.9)
+    return `Fire stations cover the city; the police reach ${percent(police)} of its buildings.`;
+  if (police >= 0.9) return `Police cover the city; fire engines reach ${percent(fire)} of its buildings.`;
+  return `Fire engines reach ${percent(fire)} of the buildings, the police ${percent(police)}.`;
 }
 
 /** "a, b or c". */
@@ -231,7 +232,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'finance',
       severity: 1,
       title: 'Taxes are high',
-      text: `High ${high.join('/')} taxes are putting people off. Every point above 9 % slows growth.`,
+      text: `High ${high.join('/')} taxes are putting people off. Every point above 9% slows growth.`,
     });
   // Big projects waiting for money, and the council after a lost election (M17).
   for (const c of [...s.civics.values()].sort((a, b) => a.id - b.id)) {
@@ -263,7 +264,7 @@ export function advise(sim: Sim): Advice[] {
       severity: share < 0.5 ? 2 : 1,
       title: share < 0.5 ? 'We would lose the election' : `An election in ${plural(months, 'month')}`,
       text:
-        `If the vote were today we'd get ${Math.round(share * 100)} %. Voters follow approval above all.` +
+        `If the vote were today we'd get ${percent(share)}. Voters follow approval above all.` +
         (left > 0
           ? ` You can still make ${plural(left, 'promise')} (city panel, Election); each one kept adds ${Math.round(ELECTIONS.kept * 100)} points.`
           : ''),
@@ -317,7 +318,7 @@ export function advise(sim: Sim): Advice[] {
       severity: share > 0.2 || (soonest !== null && soonest <= 12) ? 3 : 2,
       title: `${plural(without.length, 'building')} without ${u}`,
       text: down
-        ? `The ${civicDef(down).name.toLowerCase()} is ${down.flooded ? 'under water' : `being repaired (${down.damage} h left)`}. Until then ${buy ? `buy ${u} from a neighbour (Region panel, Shift+N) or ` : ''}build ${fix}. ${when}`
+        ? `The ${civicDef(down).name.toLowerCase()} is ${down.flooded ? 'under water' : down.limping ? `being repaired after a raid, at half its power (${calendarSpan(down.damage)} left)` : `being repaired (${calendarSpan(down.damage)} left)`}. Until then ${buy ? `buy ${u} from a neighbour (Region panel, Shift+N) or ` : ''}build ${fix}. ${when}`
         : `Build ${fix} or connect these buildings to one by road. ${when}`,
       at: worstSpot(dark.length ? dark : without),
       map: u,
@@ -396,7 +397,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'utilities',
       severity: 2,
       title: `${plural(offline.length, 'city building')} out of action`,
-      text: `The ${civicDef(c).name.toLowerCase()} is ${c.flooded ? 'under water' : `being repaired (${c.damage} h left)`}. Its services are down until then.`,
+      text: `The ${civicDef(c).name.toLowerCase()} is ${c.flooded ? 'under water' : `being repaired (${calendarSpan(c.damage)} left)`}. ${c.limping && !c.flooded ? 'It gives half its power until then.' : 'Its services are down until then.'}`,
       at: { x: c.x, z: c.z },
     });
   }
@@ -564,8 +565,8 @@ export function advise(sim: Sim): Advice[] {
       title: 'Our industry is heavy and dirty',
       text:
         e1 < EDUCATION.manufacturing
-          ? `Only ${Math.round(e1 * 100)} % of workers finished school (${Math.round(EDUCATION.manufacturing * 100)} % brings manufacturing). More school places will help.`
-          : `Workers are ready for manufacturing; ${Math.round(e2 * 100)} % have high school (${Math.round(EDUCATION.highTech * 100)} % brings high-tech).`,
+          ? `Only ${percent(e1)} of workers finished school (${percent(EDUCATION.manufacturing)} brings manufacturing). More school places will help.`
+          : `Workers are ready for manufacturing; ${percent(e2)} have high school (${percent(EDUCATION.highTech)} brings high-tech).`,
       map: 'eduLevel',
     });
   if (!out.some((a) => a.advisor === 'education') && pop > 0)
@@ -575,7 +576,7 @@ export function advise(sim: Sim): Advice[] {
             advisor: 'education',
             severity: 0,
             title: 'Schools are coping',
-            text: `Workforce: ${Math.round(e1 * 100)} % schooled.`,
+            text: `Workforce: ${percent(e1)} schooled.`,
           }
         : {
             advisor: 'education',
@@ -860,7 +861,7 @@ function weatherAdvice(sim: Sim): Advice[] {
       advisor: 'utilities',
       severity: full.have < full.need * 0.95 ? 1 : 0,
       title: 'Seasons are new here',
-      text: `Winters now need heating. It counts for ${share} % now and in full in ${done} ${done === 1 ? 'month' : 'months'} (this first winter is spared). A full winter will lift power demand to about ${MW(full.need)}; we make ${MW(full.have)}.`,
+      text: `Winters now need heating. It counts for ${share}% now and in full in ${done} ${done === 1 ? 'month' : 'months'} (this first winter is spared). A full winter will lift power demand to about ${MW(full.need)}; we make ${MW(full.have)}.`,
       map: 'power',
     });
   }
@@ -872,8 +873,8 @@ function weatherAdvice(sim: Sim): Advice[] {
     const sun = [...s.civics.values()].some((c) => c.def === 'solar');
     const more = Math.round((weatherUse(w, s.tick).power.R - 1) * 100);
     const heating = w.mean < WEATHER.heatBelow && more > 0;
-    const solar = `Solar is down ${Math.round(WINTER.solar * depth * 100)} %`;
-    const heat = `homes use ${more} % more power than in mild weather`;
+    const solar = `Solar is down ${percent(WINTER.solar * depth)}`;
+    const heat = `homes use ${more}% more power than in mild weather`;
     const said = sun
       ? heating
         ? `${solar}; heating is up: ${heat}.`
@@ -919,7 +920,7 @@ function weatherAdvice(sim: Sim): Advice[] {
         advisor: 'transport',
         severity: share > 0.5 ? 2 : 1,
         title: 'Snow is slowing traffic',
-        text: `Deep snow lies on ${Math.round(share * 100)} % of the roads and it stays until it melts. A public works depot (Garbage and snow) sends ploughs to clear it, busiest roads first.`,
+        text: `Deep snow lies on ${percent(share)} of the roads and it stays until it melts. A public works depot (Garbage and snow) sends ploughs to clear it, busiest roads first.`,
       });
     else {
       const beyond = unploughable(sim);
@@ -928,7 +929,7 @@ function weatherAdvice(sim: Sim): Advice[] {
           advisor: 'transport',
           severity: 1,
           title: "Snow beyond the ploughs' reach",
-          text: `${Math.round(beyond * 100)} % of the snowy roads are more than 3 km of road from a public works depot. Another depot nearer them would clear them.`,
+          text: `${percent(beyond)} of the snowy roads are more than 3 km of road from a public works depot. Another depot nearer them would clear them.`,
         });
     }
   }
@@ -938,7 +939,7 @@ function weatherAdvice(sim: Sim): Advice[] {
       advisor: 'utilities',
       severity: water.supply < water.demand ? 2 : 1,
       title: 'A dry spell',
-      text: `The land is drying out: groundwater pumps give ${Math.round(WEATHER.droughtPump * w.dryness * 100)} % less. A river pump doesn't mind the drought.`,
+      text: `The land is drying out: groundwater pumps give ${percent(WEATHER.droughtPump * w.dryness)} less. A river pump doesn't mind the drought.`,
       map: 'water',
     });
   if (s.options.disasters && w.river > WEATHER.floodRise * 0.75)
@@ -1005,7 +1006,7 @@ function regionAdvice(sim: Sim): Advice[] {
       advisor: 'environment',
       severity: loud > 1_000 ? 2 : 1,
       title: 'Homes under the noise',
-      text: `${formatInt(loud)} residents live where the airport's planes or a busy motorway are loud. Keep homes off the runway's line; offices and industry mind less.`,
+      text: `${formatInt(loud)} residents live where the airport's planes or a busy highway are loud. Keep homes off the runway's line; offices and industry mind less.`,
       map: 'noise',
     });
   return out;

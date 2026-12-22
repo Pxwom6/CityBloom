@@ -45,11 +45,11 @@ test('M38: stakes, an ally’s loan, munitions and a unit, a war that freezes a 
   await expect(page.getByTestId(`trade-${a!.id}`)).toContainText(a!.name);
   await expect(page.getByTestId(`trade-stake-${a!.id}`)).toHaveText('No stake.');
   await page.getByTestId(`trade-buy-${a!.id}`).click();
-  await expect(page.getByTestId(`trade-stake-${a!.id}`)).toContainText('You hold 5 %');
+  await expect(page.getByTestId(`trade-stake-${a!.id}`)).toContainText('You hold 5%');
   await page.getByTestId(`trade-buy-${a!.id}`).click();
-  await expect(page.getByTestId(`trade-stake-${a!.id}`)).toContainText('You hold 10 %');
+  await expect(page.getByTestId(`trade-stake-${a!.id}`)).toContainText('You hold 10%');
   await page.getByTestId(`trade-buy-${b!.id}`).click();
-  await expect(page.getByTestId(`trade-stake-${b!.id}`)).toContainText('You hold 5 %');
+  await expect(page.getByTestId(`trade-stake-${b!.id}`)).toContainText('You hold 5%');
   await expect(page.getByTestId('trade-dividends')).toContainText('+$');
   await page.evaluate(() => window.__game!.advance(1440));
   const paid = (await ledger(page)).history.at(-1)?.lines.dividends ?? 0;
@@ -126,7 +126,7 @@ test('M38: stakes, an ally’s loan, munitions and a unit, a war that freezes a 
 
   // --- A sanction on C: the city's stake there freezes too, and C minds. ---
   await page.getByTestId(`trade-buy-${c!.id}`).click();
-  await expect(page.getByTestId(`trade-stake-${c!.id}`)).toContainText('You hold 5 %');
+  await expect(page.getByTestId(`trade-stake-${c!.id}`)).toContainText('You hold 5%');
   await page.getByTestId(`trade-sanction-${c!.id}`).click();
   await expect(page.getByTestId(`trade-${c!.id}`)).toContainText(`You sanction ${c!.name}`);
   await expect(page.getByTestId(`trade-stake-${c!.id}`)).toContainText('Sanctions between the city and');

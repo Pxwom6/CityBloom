@@ -14,14 +14,16 @@
   --color-border: rgba(40, 52, 66, 0.14);
   --color-border-strong: rgba(40, 52, 66, 0.3);
   --color-text: #24303c;
-  --color-text-muted: #66727f;
+  --color-text-muted: #596572;
   --color-text-inverse: #f6f3ea;
   --color-accent: #2f86c9;
   --color-accent-strong: #1f6aa6;
   --color-accent-soft: rgba(47, 134, 201, 0.14);
-  --color-positive: #2e9a5a;
-  --color-negative: #d2493b;
+  --color-positive: #1d7541;
+  --color-negative: #bb382b;
   --color-warning: #e39a21;
+  /* The warning's amber is for bars, edges and marks; its words are darker, or they can't be read. */
+  --color-warning-text: #8a5700;
   --color-info: #4a7fd0;
   --color-zone-r: #4caf7d;
   --color-zone-c: #3d8bfd;

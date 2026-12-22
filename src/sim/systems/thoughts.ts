@@ -128,6 +128,16 @@ const LINES: [RegExp, Line[]][] = [
   [/fire station nearby/i, [() => 'Good to have the fire station close.']],
 ];
 
+/** What the cheerful say instead while a battle is on in the city ("Business is booming!" under fire). */
+const UNDER_FIRE: Line[] = [
+  () => 'The sirens! Everyone to the shelter!',
+  () => 'We are under the stairs until it is over.',
+  () => 'There are tanks at the end of our road!',
+  () => 'That was not thunder. Stay away from the windows.',
+  () => 'The children think it is fireworks.',
+  () => 'Come on, our side!',
+];
+
 /**
  * A handful of thoughts for the feed: buildings are chosen by a hash of the hour, so the feed
  * changes every game hour without touching the RNG; each speaks to its strongest mood factor.
@@ -162,14 +172,14 @@ export function thoughts(sim: Sim, count = 6): Thought[] {
     const f = factors[second ? 1 : 0]!;
     const entry = LINES.find(([re]) => re.test(f.label));
     if (!entry) continue;
-    const variants = entry[1];
+    const variants = f.value > 0.02 && s.war?.battle ? UNDER_FIRE : entry[1];
     const line = variants[Math.floor(hash2(b.id, hour, 11) * variants.length)]!;
     if (said.has(line)) continue;
     said.add(line);
     out.push({
       id: b.id,
       text: line(b),
-      mood: f.value < -0.02 ? -1 : f.value > 0.02 ? 1 : 0,
+      mood: f.value < -0.02 ? -1 : f.value > 0.02 && variants !== UNDER_FIRE ? 1 : 0,
       x: b.x,
       z: b.z,
     });

@@ -136,7 +136,16 @@ export async function serveTownViaApi(page: Page): Promise<void> {
  * whatever is behind it (contrast at least 3:1; disabled buttons are exempt from contrast).
  * Returns one line per problem, prefixed with `where`.
  */
-export async function auditButtons(page: Page, where: string): Promise<string[]> {
+export const auditButtons = (page: Page, where: string): Promise<string[]> => audit(page, where, null);
+
+/**
+ * Every word on show inside `within` is easy to read: 4.5:1 against what is behind it (3:1 for large
+ * text), with any fading of it or of what holds it counted. Disabled controls are exempt.
+ */
+export const auditText = (page: Page, where: string, within: string): Promise<string[]> =>
+  audit(page, where, within);
+
+async function audit(page: Page, where: string, within: string | null): Promise<string[]> {
   // Let colour transitions (a button turning active or danger under the mouse) finish first.
   await page.evaluate(() =>
     Promise.all(
@@ -146,10 +155,19 @@ export async function auditButtons(page: Page, where: string): Promise<string[]>
         .map((a) => a.finished.catch(() => undefined)),
     ),
   );
-  const problems = await page.evaluate(() => {
+  const problems = await page.evaluate((within) => {
     const out: string[] = [];
     const rgba = (c: string): [number, number, number, number] => {
       const m = c.match(/rgba?\(([^)]+)\)/);
+      // (A `color-mix` computes to "color(srgb 0.9 0.9 0.8 / 0.5)".)
+      const mixed = c.match(/^color\(srgb ([^)]+)\)/);
+      if (mixed) {
+        const p = mixed[1]!
+          .split(/[\s/]+/)
+          .filter(Boolean)
+          .map(Number);
+        return [p[0]! * 255, p[1]! * 255, p[2]! * 255, p.length > 3 ? p[3]! : 1];
+      }
       if (!m) return [0, 0, 0, 0];
       const p = m[1]!
         .split(/[\s,/]+/)
@@ -219,6 +237,42 @@ export async function auditButtons(page: Page, where: string): Promise<string[]>
         ? `[data-testid=${id}]`
         : `<${el.tagName.toLowerCase()} class="${el.getAttribute('class') ?? ''}">`;
     };
+    /** The contrast of an element's own text with what is behind it, `faded` counting its opacity too. */
+    const contrastOf = (run: Element, faded: boolean) => {
+      const cs = getComputedStyle(run);
+      const fg = rgba(cs.color);
+      const bg = backdrop(run);
+      let a = fg[3];
+      if (faded) for (let e: Element | null = run; e; e = e.parentElement) a *= +getComputedStyle(e).opacity;
+      const shown = [0, 1, 2].map((i) => fg[i]! * a + bg[i]! * (1 - a));
+      const [x, y] = [lum(shown), lum(bg)];
+      const ratio = (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+      return { ratio, on: `${cs.color} on rgb(${bg.map(Math.round).join(', ')})`, cs };
+    };
+    if (within !== null) {
+      const runs = new Set<Element>();
+      for (const root of document.querySelectorAll(within)) {
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (w.nextNode())
+          if (w.currentNode.textContent?.trim() && w.currentNode.parentElement)
+            runs.add(w.currentNode.parentElement);
+      }
+      if (!runs.size) out.push(`nothing to read in ${within}`);
+      for (const run of runs) {
+        const r = run.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) continue;
+        if (!run.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        if (run.closest(':disabled, [aria-disabled="true"], [aria-hidden="true"]')) continue;
+        const { ratio, on, cs } = contrastOf(run, true);
+        const px = parseFloat(cs.fontSize);
+        const large = px >= 24 || (px >= 18.66 && +cs.fontWeight >= 700);
+        if (ratio < (large ? 3 : 4.5))
+          out.push(
+            `"${(run.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)}" is ${ratio.toFixed(2)}:1 at ${px.toFixed(0)} px (${on})`,
+          );
+      }
+      return out;
+    }
     const els = document.querySelectorAll(
       'button, [role="button"], a[href], input[type="button"], input[type="submit"]',
     );
@@ -243,23 +297,16 @@ export async function auditButtons(page: Page, where: string): Promise<string[]>
       };
       collect(el);
       for (const run of runs) {
-        const cs = getComputedStyle(run);
-        const fg = rgba(cs.color);
-        const bg = backdrop(run);
-        const shown = [0, 1, 2].map((i) => fg[i]! * fg[3] + bg[i]! * (1 - fg[3]));
-        const [a, b] = [lum(shown), lum(bg)];
-        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        const { ratio, on } = contrastOf(run, false);
         if (ratio < 3) {
           const text = (run.textContent ?? '').replace(/\s+/g, ' ').trim();
-          out.push(
-            `${describe(el)} "${text}" is unreadable: contrast ${ratio.toFixed(2)}:1 (${cs.color} on rgb(${bg.map(Math.round).join(', ')}))`,
-          );
+          out.push(`${describe(el)} "${text}" is unreadable: contrast ${ratio.toFixed(2)}:1 (${on})`);
           break;
         }
       }
     }
     return out;
-  });
+  }, within);
   return problems.map((p) => `${where}: ${p}`);
 }
 

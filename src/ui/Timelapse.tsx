@@ -458,7 +458,7 @@ export function TimelapseCard() {
             <Flipbook view={view} overlays={overlays} events={events} city={city} still={busy}>
               {busy && (
                 <div class="tlprogress" role="status" data-testid="timelapse-progress">
-                  <strong>{pct} %</strong>
+                  <strong>{pct}%</strong>
                   <span class="tlbar" aria-hidden="true">
                     <span style={{ width: `${pct}%` }} />
                   </span>

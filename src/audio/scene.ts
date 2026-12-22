@@ -2,11 +2,10 @@ import type { WeatherLook } from '../render/weather';
 import type { ClientWorld } from '../client/world';
 import type { GameRenderer } from '../render/renderer';
 import { GRID_CELL, GRID_RES } from '../data/world';
-import { listenRadius, type AmbientScene } from './mix';
+import { listenRadius, sirenHeard, type AmbientScene } from './mix';
 import { floodLevel, tornadoAt } from '../sim/systems/disasters';
 
 const STATE_CONSTRUCTION = 0;
-const EMERGENCY = new Set(['fire', 'police', 'ambulance']);
 
 /** Summarise what's around the view centre for the ambient bed. */
 export function ambientScene(world: ClientWorld, renderer: GameRenderer, paused: boolean): AmbientScene {
@@ -29,7 +28,7 @@ export function ambientScene(world: ClientWorld, renderer: GameRenderer, paused:
   }
   let sirens = 0;
   for (const v of renderer.vehicles.positions.values())
-    if (v.phase === 'out' && EMERGENCY.has(v.kind) && near(v.x, v.z)) sirens++;
+    if (v.phase === 'out') sirens += sirenHeard(v.kind, Math.hypot(v.x - cx, v.z - cz), r);
   // Mean tree density over the raster cells in the circle (sampled on a coarse lattice).
   let sum = 0;
   let n = 0;

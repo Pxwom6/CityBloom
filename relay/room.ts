@@ -28,6 +28,7 @@ import {
   type SnapshotMeta,
   type AdminAction,
   type Speed,
+  playerColor,
 } from './protocol';
 import { may, roomRefusal, setPerms, type SharedRules } from '../src/sim/rules';
 import { checkCommand } from '../src/sim/commandCheck';
@@ -543,6 +544,8 @@ export class Room {
       if (this.exists) return this.reject(conn, 'exists', 'That room code is taken');
       const p = this.addPlayer(conn, m.name, m.color, true);
       this.info.cityName = m.create.cityName;
+      // At the speed its host had it: a paused city stays paused while the invites go out.
+      if (m.create.speed !== undefined) this.info.speed = m.create.speed;
       this.info.rules.host = p.id;
       this.info.pacer = p.id;
       p.joining = true;
@@ -565,7 +568,7 @@ export class Room {
         }
         p.conn = conn;
         p.name = m.name;
-        p.color = m.color;
+        p.color = this.colourFor(m.color, p);
         st.player = p.id;
         conn.bind?.(p.id);
         // Caught up from the events the room holds: those after the stored snapshot, less any lost
@@ -605,11 +608,22 @@ export class Room {
     this.saveMeta();
   }
 
+  /** The colour a player gets: theirs alone, and nobody else's changed for it. */
+  private colourFor(wanted: number, p?: Player): number {
+    const others = [...this.players.values()].filter((x) => x !== p);
+    return playerColor(
+      wanted,
+      others.map((x) => x.color),
+      others.filter((x) => x.conn).map((x) => x.color),
+      p?.color,
+    );
+  }
+
   private addPlayer(conn: Conn, name: string, color: number, host: boolean): Player {
     const p: Player = {
       id: this.nextPlayer++,
       name,
-      color,
+      color: this.colourFor(color),
       host,
       secret: makeSecret(),
       tick: this.allowed,
@@ -700,11 +714,15 @@ export class Room {
           p.conn?.send({ t: 'notice', text: "The host hasn't let you pause or change the speed" });
           return;
         }
+        // The others hear who did it (M31); the player who did knows.
         if (m.speed !== this.info.speed)
-          this.broadcast({
-            t: 'notice',
-            text: `${p.name} ${m.speed === 0 ? 'paused the city' : this.info.speed === 0 ? 'set the city going' : `set the speed to ${['', 'normal', 'fast', 'fastest'][m.speed]}`}`,
-          });
+          this.broadcast(
+            {
+              t: 'notice',
+              text: `${p.name} ${m.speed === 0 ? 'paused the city' : this.info.speed === 0 ? 'set the city going' : `set the speed to ${['', 'normal', 'fast', 'fastest'][m.speed]}`}`,
+            },
+            p.id,
+          );
         this.setSpeed(m.speed);
         return;
       case 'rules': {

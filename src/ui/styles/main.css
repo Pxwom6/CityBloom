@@ -5900,6 +5900,7 @@ body {
 #ui[data-phone] .under-bar {
   position: absolute;
   top: var(--under-bar);
+  bottom: calc(var(--toolbar-height) + var(--space-2));
   left: var(--edge-left);
   right: var(--edge-right);
   display: flex;
@@ -5908,6 +5909,18 @@ body {
 }
 #ui[data-phone] .under-bar > :is(.cards, .lesson) {
   display: contents;
+}
+/* The notices have what room is left above the bar: with a bomb's card and a lesson's up they lay on the
+   tools. (The padding is for their shadows.) */
+#ui[data-phone] .under-bar > .toasts {
+  min-height: 0;
+  overflow: hidden;
+  margin: 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-2));
+  padding: 0 var(--space-2) var(--space-2);
+}
+#ui[data-phone] .under-bar > :not(.toasts),
+#ui[data-phone] .under-bar > :is(.cards, .lesson) > * {
+  flex-shrink: 0;
 }
 #ui[data-phone]
   .under-bar
@@ -5945,6 +5958,11 @@ body {
   top: 0;
   left: 0;
   right: 0;
+}
+/* "Show where" is words in a line, with a full press round them. */
+#ui[data-phone] .atom-countdown .link {
+  min-height: 44px;
+  margin-block: calc((1.6rem - 44px) / 2);
 }
 /* A battle: its targets are one row a finger swipes along, each a full press. */
 #ui[data-phone] .battle-targets {
@@ -6173,7 +6191,7 @@ body {
   );
   display: grid;
   grid-template-columns: fit-content(21rem) minmax(0, 1fr);
-  grid-template-rows: auto auto;
+  grid-template-rows: auto minmax(0, 1fr);
   align-items: start;
 }
 #ui[data-phone][data-orient='landscape'] .under-bar:has(.cards > *) {
@@ -6199,6 +6217,11 @@ body {
 #ui[data-phone][data-orient='landscape'] .under-bar > :is(.cards, .toasts) {
   justify-self: end;
   width: min(22rem, 100%);
+}
+#ui[data-phone][data-orient='landscape'] .under-bar > .toasts {
+  margin: 0;
+  padding: 0;
+  max-height: 100%;
 }
 #ui[data-phone][data-orient='landscape'] .under-bar :is(.guide, .battle-bar, .atom-countdown) {
   max-height: var(--room);
@@ -6484,6 +6507,14 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
+/* (Five tabs across the narrowest phone: the History tab ran past an iPhone SE's edge.) */
+#ui[data-phone][data-orient='portrait'] .budget > .tabs {
+  padding: 0 var(--space-2);
+}
+#ui[data-phone][data-orient='portrait'] .budget .tab {
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+}
 /* The war room's tabs: one row that scrolls (eleven of them took three rows of a short screen). The end with
    more fades out, as the tool options' does (`markMore`), and the open one is brought into view. */
 #ui[data-phone] .war-room .tabs {
@@ -6622,6 +6653,14 @@ body {
 }
 #ui[data-phone] .topbar.squeeze .stat-pop {
   display: none;
+}
+/* ("Saving…" for a moment pushed the bar onto another row, and everything under it down with it.) */
+#ui[data-phone] .topbar .saving {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 /* (A nuclear winter's badge opens the weather's card too, so it can stand for the date.) */
 #ui[data-phone] .topbar .stat-date {

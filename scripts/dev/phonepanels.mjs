@@ -223,7 +223,7 @@ const SCENES = [
       await tap(p, 'tool-photo');
     },
   ],
-  ['tutorial', 'town', 'play', (p) => p.evaluate(() => window.__game.showTutorialStep('budget'))],
+  ['tutorial', 'town', 'play', (p) => lesson(p, 'budget')],
   ['goals', '?scenario=holdline', 'play', (p) => panel(p, 'goals')],
   ['war-room', '?scenario=holdline', 'play', (p) => panel(p, 'war')],
   [
@@ -358,6 +358,15 @@ try {
             // Under another layer (a sheet over the bar), or scrolled out of view: not counted.
             const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
             if (!top || !(el === top || el.contains(top) || top.contains(el))) continue;
+            // In a row that scrolls sideways (a tool's options, the war room's tabs) the player brings it in.
+            let row = el.parentElement;
+            while (
+              row &&
+              !(
+                /(auto|scroll)/.test(getComputedStyle(row).overflowX) && row.scrollWidth > row.clientWidth + 1
+              )
+            )
+              row = row.parentElement;
             const label = el.closest('label');
             const t =
               (el.type === 'checkbox' || el.type === 'radio') && label ? label.getBoundingClientRect() : r;
@@ -366,7 +375,7 @@ try {
               el.getAttribute('aria-label') ??
               (el.textContent ?? '').trim().slice(0, 20);
             if (t.height < 43.5) out.push(`${name} ${Math.round(t.width)}×${Math.round(t.height)}`);
-            if (r.right > vw + 1 || r.left < -1) out.push(`${name} off the screen`);
+            if (!row && (r.right > vw + 1 || r.left < -1)) out.push(`${name} off the screen`);
           }
           return out;
         });

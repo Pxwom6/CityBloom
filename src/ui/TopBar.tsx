@@ -84,7 +84,13 @@ export function TopBar() {
       return;
     }
     const room = parseFloat(getComputedStyle(el).maxWidth) || window.innerWidth - 24;
-    const content = el.scrollWidth;
+    // (What spills into the bar's right-hand padding isn't in its `scrollWidth`: on a phone the menu button
+    // stood on the bar's rounded end.)
+    const last = el.lastElementChild as HTMLElement;
+    const spill = isPhone()
+      ? last.offsetLeft + last.offsetWidth + parseFloat(getComputedStyle(el).paddingRight)
+      : 0;
+    const content = Math.max(el.scrollWidth, Math.ceil(spill));
     // Just folded a step: what it gave back is the width before less the width now.
     if (fold && before.current) saved.current[fold] = Math.max(0, before.current - content);
     before.current = 0;

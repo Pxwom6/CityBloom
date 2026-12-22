@@ -195,5 +195,9 @@ try {
   }
 } finally {
   await browser.close();
-  if (server) process.kill(-server.pid);
+  try {
+    if (server) process.kill(-server.pid);
+  } catch {
+    // Gone already.
+  }
 }

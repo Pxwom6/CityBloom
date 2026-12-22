@@ -116,7 +116,8 @@ test('the city limit is one line where it crosses the sea', async ({ page }) => 
   await untilHour(page, 13);
   const lines = await page.evaluate(async () => {
     const g = window.__game!;
-    g.setWeatherLook({ kind: 'clear', strength: 0, wet: 0, snow: 0 });
+    // (Under cloud: by clear day the sun's glitter on the water would count as lines too.)
+    g.setWeatherLook({ kind: 'cloudy', strength: 1, wet: 0, snow: 0 });
     g.showGroup('icons', false);
     // Out over the bay, the map's edge running across the view, its bed well under water.
     g.setCamera({ x: 1950, z: 1950, distance: 700, yaw: 2.4, tilt: -0.1 });

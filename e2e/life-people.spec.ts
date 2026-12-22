@@ -43,11 +43,19 @@ const people = (page: Page) => page.evaluate(() => window.__game!.getPeople());
 
 /** Play until people are out near the view, stop the clock, and pick one there is a clear line to. */
 async function pickWalker(page: Page, press: (x: number, y: number) => Promise<void>): Promise<void> {
+  let tries = 0;
   await expect(async () => {
     await page.evaluate(() => window.__game!.setSpeed(1));
     await expect
       .poll(() => page.evaluate(() => window.__game!.getWalkers().length), { timeout: 30_000 })
       .toBeGreaterThan(3);
+    // (Nobody in this street, or only behind the houses: a phone sees one side of one. Look where somebody is.)
+    if (tries++)
+      await page.evaluate((k) => {
+        const walkers = window.__game!.getWalkers();
+        const w = walkers[k % walkers.length]!;
+        window.__game!.setCamera({ x: w.x, z: w.z });
+      }, tries * 5);
     await page.evaluate(() => window.__game!.setSpeed(0));
     await frames(page, 2);
     const spots = await page.evaluate(() => {

@@ -112,16 +112,36 @@ export class Ribbon {
     );
   }
 
+  /** Lines along the road by offset, one from each cross-section to the next: neighbours share them. */
+  private sides = new Map<number, { at: Pt[]; line: (readonly Pt[])[] }>();
+
+  private side(off: number): { at: Pt[]; line: (readonly Pt[])[] } {
+    let side = this.sides.get(off);
+    if (!side) {
+      const at = Array.from({ length: this.n + 1 }, (_, i) => this.sec(i, off));
+      side = { at, line: at.slice(1).map((q, i) => this.drape.line(at[i]!, q)) };
+      this.sides.set(off, side);
+    }
+    return side;
+  }
+
   /** A strip between two offsets along the whole road. */
   strip(from: number, to: number, lift: number, col: Color): void {
-    let a = this.sec(0, from);
-    let b = this.sec(0, to);
+    const f = this.side(from);
+    const t = this.side(to);
+    let near = this.drape.line(f.at[0]!, t.at[0]!);
     for (let i = 0; i < this.n; i++) {
-      const d = this.sec(i + 1, from);
-      const c = this.sec(i + 1, to);
-      this.drape.face([a, b, c, d], lift, col);
-      a = d;
-      b = c;
+      const [a, b, c, d] = [f.at[i]!, t.at[i]!, t.at[i + 1]!, f.at[i + 1]!];
+      const far = this.drape.line(d, c);
+      if (this.drape.across([a, b, c, d])) this.drape.face([a, b, c, d], lift, col);
+      else {
+        const ring = [a, ...near, b, ...t.line[i]!, c];
+        for (let k = far.length - 1; k >= 0; k--) ring.push(far[k]!);
+        ring.push(d);
+        for (let k = f.line[i]!.length - 1; k >= 0; k--) ring.push(f.line[i]![k]!);
+        this.drape.ring(ring, lift, col);
+      }
+      near = far;
     }
   }
 
@@ -141,12 +161,8 @@ export class Ribbon {
 
   /** An upright face along the whole road at one offset, seen from the right of it or the left. */
   kerb(off: number, low: number, high: number, col: Color, left: boolean): void {
-    let a = this.sec(0, off);
-    for (let i = 0; i < this.n; i++) {
-      const b = this.sec(i + 1, off);
-      this.drape.wall(a, b, low, high, col, left);
-      a = b;
-    }
+    const { at, line } = this.side(off);
+    for (let i = 0; i < this.n; i++) this.drape.wall(at[i]!, at[i + 1]!, low, high, col, left, line[i]!);
   }
 
   /** sa–sb cut at the cross-sections between them, where the road bends. */

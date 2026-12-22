@@ -4,6 +4,7 @@ import type { Sim } from '../sim';
 import { BState, buildingCapacity } from '../world/buildings';
 import { workforceEducation } from './health';
 import { launchCheer, matchDayNow } from './projects';
+import { matchCheer } from './season';
 import { honeymoon } from './elections';
 import { bondMood } from './war';
 import { bombShame } from './atomWorld';
@@ -107,7 +108,8 @@ export function computeTotals(sim: Sim): CityTotals {
   // So does a won election, for a year.
   const md = matchDayNow(sim);
   // War bonds (M34) weigh on it while they're owed, and so does being tired of war (M38). A city that
-  // has fired the atom bomb is ashamed of it (M40; the term is 0 for every other city).
+  // has fired the atom bomb is ashamed of it (M40; the term is 0 for every other city). A city that backs
+  // its team (City Life) feels its results.
   const cheer =
     (md?.approval ?? 0) +
     launchCheer(sim) +
@@ -115,7 +117,8 @@ export function computeTotals(sim: Sim): CityTotals {
     bondMood(sim) +
     raidMood(sim) +
     warCheer(sim) +
-    bombShame(sim);
+    bombShame(sim) +
+    matchCheer(sim);
   if (cheer && resW > 0) t.approval = Math.max(0, Math.min(1, t.approval + cheer));
   t.highwayConnected = sim.highwayConnectedBlocks() > 0;
   const [e1, e2] = workforceEducation(sim);

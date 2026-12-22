@@ -12,6 +12,10 @@ import {
   type FestivalsReport,
 } from '../src/sim/systems/festivals';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/sim/time';
+import { lifeNotice } from '../src/client/lifeNotices';
+import { FESTIVAL_DAY } from '../src/data/festivals';
+import { Sim as SimClass, type SimEvent } from '../src/sim/sim';
+import { festivalCost, festivalRoom, festivalWeather } from '../src/sim/systems/festivals';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 
 /** Festivals and match days (City Life, feature 3): the foundation, that the feature's own tests join. */
@@ -61,6 +65,7 @@ describe('the mayor’s choice', () => {
     expect(sim.stats().festivals).toEqual({
       now: null,
       next: { id: 'harvest', size: 'big', at: nextOpening(FESTIVAL.get('harvest')!, sim.tick) },
+      match: null,
     });
     sim.dispatch({ type: 'setFestival', festival: 'harvest', size: 'none' });
     expect(sim.state.festivals).toBeUndefined();
@@ -152,5 +157,158 @@ describe('what the city reads of a festival', () => {
     const { sim } = staged();
     sim.state.festivals!.now!.until = sim.state.festivals!.now!.from;
     expect(() => checkInvariants(sim)).toThrow(InvariantError);
+  });
+});
+
+describe('a year of festivals', () => {
+  /** Hour by hour for `months`, gathering what is announced. */
+  function play(sim: Sim, months: number, each?: () => void): SimEvent[] {
+    const out: SimEvent[] = [];
+    for (let h = 0; h < months * 24; h++) {
+      sim.advance(TICKS_PER_HOUR);
+      each?.();
+      out.push(...sim.events.splice(0));
+    }
+    return out;
+  }
+  const all = (sim: Sim, size: 'small' | 'big', at?: number) => {
+    for (const f of FESTIVALS)
+      sim.dispatch({ type: 'setFestival', festival: f.id, size, ...(at ? { at } : {}) });
+  };
+
+  it('each opens on its hour, is paid for once, draws its crowd and closes, and comes again next year', () => {
+    const { sim, park } = town();
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 500_000 });
+    all(sim, 'small', park);
+    const opened: { id: string; from: string; on: number }[] = [];
+    let spent = 0;
+    const events = play(sim, 12, () => {
+      const now = festivalNow(sim);
+      if (now && opened.at(-1)?.on !== now.from) {
+        const d = dateOf(now.from);
+        opened.push({ id: now.id, from: `${d.month}:${d.hour}`, on: now.from });
+        expect(now.civic).toBe(park);
+        expect(now.until - now.from).toBe(FESTIVAL.get(now.id)!.hours * TICKS_PER_HOUR);
+      }
+      spent = Math.max(spent, -(sim.state.economy.month.festivals ?? 0));
+    });
+    // From March: Town Day (chosen in time for its own noon), then round to New Year.
+    expect(opened.map((o) => [o.id, o.from])).toEqual([
+      ['townday', '2:12'],
+      ['blossom', '3:10'],
+      ['midsummer', '6:14'],
+      ['harvest', '9:9'],
+      ['lights', '11:16'],
+      ['newyear', '0:18'],
+    ]);
+    const kinds = events.filter((e) => e.kind.startsWith('festival'));
+    expect(kinds.filter((e) => e.kind === 'festival')).toHaveLength(6);
+    expect(kinds.filter((e) => e.kind === 'festivalOver')).toHaveLength(6);
+    expect(spent).toBe(1_500);
+    // The book says what each was; the history has each once.
+    const { last } = sim.state.festivals!;
+    expect(Object.keys(last)).toHaveLength(6);
+    for (const [id, h] of Object.entries(last)) {
+      const show = FESTIVAL.get(id as 'harvest')!.shows.small;
+      expect(h.cost, id).toBe(show.cost);
+      expect(h.times, id).toBe(1);
+      expect(h.visitors, id).toBeGreaterThan(show.visitors * FESTIVAL_DAY.wet * FESTIVAL_DAY.room.min * 0.85);
+      expect(h.visitors, id).toBeLessThanOrEqual(show.visitors * 1.25 * 1.1 * 1.1);
+    }
+    play(sim, 12);
+    expect(sim.state.festivals!.last.harvest!.times).toBe(2);
+    expect(sim.state.chronicle.events.filter((e) => e.kind === 'festival')).toHaveLength(6);
+  });
+
+  it('one chosen on the day itself still opens while most of it is to come, and only once', () => {
+    const { sim } = town();
+    // To noon in April: Blossom Day began at ten.
+    while (dateOf(sim.tick).month !== 3 || dateOf(sim.tick).hour !== 12) sim.advance(TICKS_PER_HOUR);
+    sim.dispatch({ type: 'setFestival', festival: 'blossom', size: 'small' });
+    sim.advance(TICKS_PER_HOUR);
+    expect(festivalNow(sim)).toMatchObject({ id: 'blossom' });
+    expect(dateOf(sim.state.festivals!.now!.from).hour).toBe(10);
+    // The evening is too late to begin.
+    const { sim: late } = town();
+    while (dateOf(late.tick).month !== 3 || dateOf(late.tick).hour !== 16) late.advance(TICKS_PER_HOUR);
+    late.dispatch({ type: 'setFestival', festival: 'blossom', size: 'small' });
+    late.advance(4 * TICKS_PER_HOUR);
+    expect(late.state.festivals!.last.blossom).toBeUndefined();
+  });
+
+  it('is called off, said once, for want of money, a park, or a quiet day', () => {
+    const off = (events: SimEvent[]) =>
+      events.filter((e) => e.kind === 'festivalOff').map((e) => lifeNotice(e)!.text);
+    // To the morning of Blossom Day.
+    const ready = (size: 'small' | 'big') => {
+      const t = town();
+      while (dateOf(t.sim.tick).month !== 3 || dateOf(t.sim.tick).hour !== 8) t.sim.advance(TICKS_PER_HOUR);
+      t.sim.dispatch({ type: 'setFestival', festival: 'blossom', size });
+      t.sim.events.length = 0;
+      return t;
+    };
+    const poor = ready('big');
+    poor.sim.spend(poor.sim.state.treasury - 5_000, 'cheats');
+    const events = play(poor.sim, 0.5);
+    expect(off(events)).toEqual(['Blossom Day was called off: there isn’t the money for it.']);
+    expect(poor.sim.state.economy.month.festivals).toBeUndefined();
+    expect(poor.sim.state.festivals!.last).toEqual({});
+
+    const bare = ready('small');
+    for (const c of [...bare.sim.state.civics.values()]) if (c.def === 'park_small') c.damage = 48;
+    expect(off(play(bare.sim, 0.5))).toEqual([
+      'Blossom Day was called off: there is no open park or plaza to hold it in.',
+    ]);
+
+    // Its park goes in the middle of it: it ends, and what it brought ends with it.
+    const lost = ready('small');
+    play(lost.sim, 0.15);
+    const now = festivalNow(lost.sim)!;
+    lost.sim.state.civics.get(now.civic)!.flooded = true;
+    expect(off(play(lost.sim, 0.1))).toEqual(['Blossom Day was called off: its park is under water.']);
+    expect([festivalVisitors(lost.sim), festivalCrowd(lost.sim)]).toEqual([0, null]);
+  });
+
+  it('a bigger place holds more, the weather thins it, and a big city holds a bigger one', () => {
+    expect([festivalRoom({ w: 16, d: 16 }), festivalRoom({ w: 48, d: 48 })]).toEqual([0.75, 1.25]);
+    const { sim } = town();
+    const w = sim.state.weather;
+    Object.assign(w, { kind: 'clear', strength: 0 });
+    expect(festivalWeather(sim, 'harvest')).toBe(1);
+    Object.assign(w, { kind: 'rain', strength: 1 });
+    expect(festivalWeather(sim, 'harvest')).toBe(FESTIVAL_DAY.wet);
+    Object.assign(w, { kind: 'snow', strength: 1 });
+    expect(festivalWeather(sim, 'lights')).toBeGreaterThan(1);
+    const { big } = FESTIVAL.get('lights')!.shows;
+    expect(festivalCost(sim, big)).toBe(big.cost);
+    sim.state.totals.population = 80_000;
+    expect(festivalCost(sim, big)).toBe(2 * big.cost);
+    sim.state.totals.population = 900_000;
+    expect(festivalCost(sim, big)).toBe(FESTIVAL_DAY.scaleMost * big.cost);
+  });
+
+  it('goes the same from a save, whether the save is before, during or after', () => {
+    const { sim } = town();
+    all(sim, 'small');
+    for (const hours of [2, 5, 24 * 3, 24 * 3 + 5]) {
+      const back = SimClass.fromSave(JSON.parse(JSON.stringify(sim.save())));
+      sim.advance(hours * TICKS_PER_HOUR);
+      back.advance(hours * TICKS_PER_HOUR);
+      expect(back.hash()).toBe(sim.hash());
+    }
+  });
+
+  it('the cheat holds one now, for pictures, and a city without a park can’t', () => {
+    const { sim, park } = town();
+    sim.dispatch({ type: 'setFestival', festival: 'lights', size: 'small', at: park });
+    expect(sim.dispatch({ type: 'cheat', cheat: 'festival', festival: 'lights', size: 'big' })).toMatchObject({
+      ok: true,
+      info: { civic: park },
+    });
+    expect(festivalNow(sim)).toMatchObject({ id: 'lights', size: 'big', civic: park, from: sim.tick });
+    const village = newSim();
+    expect(
+      village.dispatch({ type: 'cheat', cheat: 'festival', festival: 'lights', size: 'big' }).ok,
+    ).toBe(false);
   });
 });

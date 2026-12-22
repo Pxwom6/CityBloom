@@ -316,6 +316,7 @@ import {
   festivalsSummary,
   setFestival,
 } from './systems/festivals';
+import { setClub } from './systems/season';
 import { paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { homeFacts } from './systems/homeFacts';
 import { stickerFacts } from './systems/stickerFacts';
@@ -1774,6 +1775,8 @@ export class Sim {
       // City Life.
       case 'setFestival':
         return setFestival(this, cmd.festival, cmd.size, cmd.at, dryRun);
+      case 'setClub':
+        return setClub(this, cmd.size, dryRun);
       case 'paintBeach': {
         const no = cmd.on ? scenarioForbids(this, { at: cmd.area.points }) : null;
         return no ? fail(no) : paintBeach(this, cmd.on, cmd.area, dryRun);

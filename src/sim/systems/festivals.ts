@@ -1,8 +1,9 @@
 import {
   FESTIVAL,
   FESTIVALS,
+  FESTIVAL_DAY,
   FESTIVAL_SIZES,
-  type CupRound,
+  type ClubSize,
   type FestivalDef,
   type FestivalId,
   type FestivalShow,
@@ -20,8 +21,22 @@ import {
   TICKS_PER_MONTH,
   dateOf,
 } from '../time';
-import type { Building } from '../world/buildings';
+import { BState, type Building } from '../world/buildings';
 import { civicDef, civicOnline, type Civic } from '../world/civic';
+import { ZONE_R } from '../../data/zones';
+import { chronicleEvent } from './chronicle';
+import { openProject } from './projects';
+import {
+  matchSummary,
+  seasonHour,
+  seasonMonth,
+  seasonReport,
+  type MatchSummary,
+  type Season,
+  type SeasonReport,
+} from './season';
+
+export type { Match, MatchResult, MatchSummary, Season, SeasonReport, TeamRow } from './season';
 
 /**
  * Festivals and the stadium's season (City Life, feature 3; docs/plans/city-life-parts.md).
@@ -30,10 +45,11 @@ import { civicDef, civicOnline, type Civic } from '../world/civic';
  * one is the same to the bit. Nothing is held until the mayor asks (`setFestival`), and a choice taken
  * back before anything was held takes the whole record with it. The stadium's match days stay what M17
  * made them (`SimState.matchDay`); what City Life adds round them (a visiting team, a result, the table,
- * the cup) is `season`, from the first match day played.
+ * the cup) is `season` (`season.ts`), from the first match day played.
  *
- * What is here now: the record, the mayor's choice, the calendar's arithmetic and what the other systems
- * read while a festival is on. Holding one (`festivalsMonth`, `festivalsHour`) is feature 3's to write.
+ * A festival opens on its hour (`festivalsHour` runs twelve minutes before it), pays, picks its place and
+ * throws its own dice for the crowd; what the other systems read of it (`festivalVisitors`,
+ * `festivalCrowd`, `festivalMood`) is worked out from `now` alone, so it stops with it.
  */
 export interface Festivals {
   /** Dice of their own (crowds, results), so a festival never moves another system's. */
@@ -44,6 +60,10 @@ export interface Festivals {
   last: Partial<Record<FestivalId, FestivalHeld>>;
   /** The one on now. */
   now?: FestivalNow;
+  /** The opening each was last called off at, so it isn't tried again that day. */
+  off?: Partial<Record<FestivalId, number>>;
+  /** The mayor's backing for the stadium's team; absent, it plays on its own. */
+  club?: ClubSize;
   /** The stadium's season, from its first match day on. */
   season?: Season;
 }
@@ -73,46 +93,14 @@ export interface FestivalNow {
 }
 
 export interface FestivalHeld {
+  /** The tick it opened at. */
   tick: number;
   size: Exclude<FestivalSize, 'none'>;
   civic: number;
   visitors: number;
   cost: number;
-}
-
-/** A team's line in the table; points come from `LEAGUE.points`. */
-export interface TeamRow {
-  /** 0: the city's own; a neighbour's id; below 0, one of `LEAGUE.others` (−1 the first). */
-  team: number;
-  played: number;
-  won: number;
-  drawn: number;
-  lost: number;
-  scored: number;
-  conceded: number;
-}
-
-export interface MatchResult {
-  tick: number;
-  /** The visitors, as `TeamRow.team`, and their town's name then. */
-  team: number;
-  name: string;
-  home: number;
-  away: number;
-  /** The cup round it was, if it was the cup's. */
-  cup?: CupRound;
-}
-
-export interface Season {
-  /** The calendar year it is played in (`dateOf(tick).year`). */
-  year: number;
-  table: TeamRow[];
-  /** The latest results, newest last (at most `LEAGUE.results`). */
-  results: MatchResult[];
-  /** How far the city is in this year's cup: the round it plays next, or how it ended. */
-  cup: CupRound | 'won' | 'out';
-  /** Leagues and cups won over the city's life. */
-  titles: { league: number; cup: number };
+  /** How many of them the city has held. */
+  times: number;
 }
 
 /** The record, made on first use. */
@@ -125,9 +113,9 @@ export function festivalsOf(sim: Sim): Festivals {
 }
 
 /** Nothing chosen, nothing ever held: the record goes, and the city is as it was before it. */
-function tidy(sim: Sim): void {
+export function tidyFestivals(sim: Sim): void {
   const f = sim.state.festivals;
-  if (f && !f.now && !f.season && !Object.keys(f.choice).length && !Object.keys(f.last).length)
+  if (f && !f.now && !f.season && !f.club && !Object.keys(f.choice).length && !Object.keys(f.last).length)
     delete sim.state.festivals;
 }
 
@@ -147,7 +135,7 @@ export function setFestival(
   if (size === 'none') {
     if (dryRun) return ok(0);
     if (sim.state.festivals) delete sim.state.festivals.choice[id];
-    tidy(sim);
+    tidyFestivals(sim);
     return ok(0);
   }
   const show = def.shows[size];
@@ -155,11 +143,29 @@ export function setFestival(
     return fail(`Unlocks at ${formatInt(show.unlockPopulation)} residents`);
   if (typeof at === 'number' && !festivalPlaces(sim).some((c) => c.id === at))
     return fail('A festival needs an open park or plaza');
-  if (dryRun) return ok(0, { info: { cost: show.cost } });
+  const cost = festivalCost(sim, show);
+  if (dryRun) return ok(0, { info: { cost } });
   const f = festivalsOf(sim);
   const place = at === undefined ? f.choice[id]?.at : at;
   f.choice[id] = { size, ...(typeof place === 'number' ? { at: place } : {}) };
-  return ok(0, { info: { cost: show.cost } });
+  return ok(0, { info: { cost } });
+}
+
+/** How much bigger than the plain figures a festival is in a city this size (1 up to 20,000 residents). */
+export function festivalScale(sim: Sim): number {
+  const { scaleFrom, scaleMost } = FESTIVAL_DAY;
+  return Math.max(1, Math.min(scaleMost, Math.sqrt(sim.state.totals.population / scaleFrom)));
+}
+
+/** What a festival costs this city now, to the hundred. */
+export function festivalCost(sim: Sim, show: FestivalShow): number {
+  return Math.round((show.cost * festivalScale(sim)) / 100) * 100;
+}
+
+/** The share of a crowd a place holds: more in a park than on a corner. */
+export function festivalRoom(def: { w: number; d: number }): number {
+  const { base, perMetre, min, max } = FESTIVAL_DAY.room;
+  return Math.max(min, Math.min(max, base + Math.sqrt(def.w * def.d) * perMetre));
 }
 
 /** Parks and plazas a festival can be held in, the best first: the largest, then the oldest. */
@@ -183,22 +189,149 @@ export function nextOpening(def: FestivalDef, tick: number): number {
   return at >= tick ? at : at + MONTHS_PER_YEAR * TICKS_PER_MONTH;
 }
 
-// ---------------------------------------------------------------- the slots (feature 3 writes these)
+// ---------------------------------------------------------------- the slots
 
 /** As each month closes, after the stadium's match day is called (`projectEvents`): the season. */
-export function festivalsMonth(_sim: Sim): void {}
+export function festivalsMonth(sim: Sim): void {
+  seasonMonth(sim);
+}
 
 /** Every game hour, before the visitors are counted, only in a city with a record: opening and closing. */
-export function festivalsHour(_sim: Sim): void {}
+export function festivalsHour(sim: Sim): void {
+  const f = sim.state.festivals;
+  if (!f) return;
+  seasonHour(sim, f);
+  const now = f.now;
+  if (now) {
+    const why = placeTrouble(sim, now);
+    if (sim.state.tick >= now.until || why) closeFestival(sim, f, now, why);
+    return;
+  }
+  for (const def of FESTIVALS) {
+    const choice = f.choice[def.id];
+    if (choice && due(def, f, sim.state.tick)) return openFestival(sim, f, def, choice);
+  }
+}
+
+/** The hour that begins next (this runs at 48 minutes past), or the one under way for a choice made late. */
+function due(def: FestivalDef, f: Festivals, tick: number): boolean {
+  const next = tick + TICKS_PER_HOUR - (tick % TICKS_PER_HOUR);
+  const d = dateOf(tick);
+  if (d.month !== festivalMonth(def)) return false;
+  const start = d.totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
+  if (next < start || tick >= start + def.hours * TICKS_PER_HOUR * FESTIVAL_DAY.late) return false;
+  return f.last[def.id]?.tick !== start && f.off?.[def.id] !== start;
+}
+
+/** Why a festival can't go on where it is, or null: said as the end of "… was called off: ". */
+function placeTrouble(sim: Sim, at: { civic: number }): string | null {
+  const c = sim.state.civics.get(at.civic);
+  if (!c) return 'its park has gone';
+  if (c.flooded) return 'its park is under water';
+  return civicOnline(c) ? null : 'its park is closed for repairs';
+}
+
+/** Why nobody would come out to one now, or null. */
+function cityTrouble(sim: Sim): string | null {
+  const s = sim.state;
+  if (s.war?.battle || s.war?.incoming?.some((r) => r.warned)) return 'there are raiders on the way';
+  if (s.disasters.length) return 'the city has an emergency on its hands';
+  return null;
+}
+
+function openFestival(sim: Sim, f: Festivals, def: FestivalDef, choice: FestivalChoice): void {
+  const s = sim.state;
+  const show = def.shows[choice.size];
+  const cost = festivalCost(sim, show);
+  const d = dateOf(s.tick);
+  const start = d.totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
+  const places = festivalPlaces(sim);
+  const place = places.find((c) => c.id === choice.at) ?? places[0];
+  const why =
+    cityTrouble(sim) ??
+    (!place ? 'there is no open park or plaza to hold it in' : null) ??
+    (!s.options.sandbox && s.treasury < cost ? 'there isn’t the money for it' : null);
+  if (why || !place) {
+    (f.off ??= {})[def.id] = start;
+    sim.events.push({ kind: 'festivalOff', id: place?.id ?? 0, info: { festival: def.id, why: why! } });
+    return;
+  }
+  sim.spend(cost, 'festivals');
+  hold(sim, f, def, choice.size, place, start, start + def.hours * TICKS_PER_HOUR, cost);
+}
+
+/** Put a festival on at a place, and note it. */
+function hold(
+  sim: Sim,
+  f: Festivals,
+  def: FestivalDef,
+  size: Exclude<FestivalSize, 'none'>,
+  place: Civic,
+  from: number,
+  until: number,
+  cost: number,
+): void {
+  const rng = new Rng(f.rng);
+  const [lo, hi] = FESTIVAL_DAY.luck;
+  const visitors = Math.round(
+    def.shows[size].visitors *
+      festivalScale(sim) *
+      festivalRoom(civicDef(place)) *
+      festivalWeather(sim, def.id) *
+      rng.range(lo, hi),
+  );
+  f.rng = rng.getState();
+  if (!f.last[def.id]) chronicleEvent(sim, 'festival', def.id);
+  f.now = { id: def.id, size, civic: place.id, x: place.x, z: place.z, from, until, visitors };
+  f.last[def.id] = {
+    tick: from,
+    size,
+    civic: place.id,
+    visitors,
+    cost,
+    times: (f.last[def.id]?.times ?? 0) + 1,
+  };
+  sim.events.push({ kind: 'festival', id: place.id, info: { festival: def.id, size, visitors } });
+}
+
+/** How the weather suits it: rain and snow keep people in, except from the winter lights in the snow. */
+export function festivalWeather(sim: Sim, id: FestivalId): number {
+  const w = sim.state.weather;
+  if (w.kind === 'snow' && id === 'lights') return 1 + (FESTIVAL_DAY.snowyLights - 1) * w.strength;
+  if (w.kind !== 'rain' && w.kind !== 'storm' && w.kind !== 'snow') return 1;
+  return 1 - (1 - FESTIVAL_DAY.wet) * w.strength;
+}
+
+function closeFestival(sim: Sim, f: Festivals, now: FestivalNow, why: string | null): void {
+  delete f.now;
+  // (Over anyway by the time its park went: it was held.)
+  if (why && sim.state.tick < now.until)
+    sim.events.push({ kind: 'festivalOff', id: now.civic, info: { festival: now.id, why } });
+  else
+    sim.events.push({
+      kind: 'festivalOver',
+      id: now.civic,
+      info: { festival: now.id, size: now.size, visitors: now.visitors, cost: f.last[now.id]?.cost ?? 0 },
+    });
+}
 
 /** Test mode: hold a festival at once (the `festival` cheat), for e2e and pictures. */
 export function festivalCheat(
-  _sim: Sim,
-  _id: FestivalId,
-  _size: Exclude<FestivalSize, 'none'>,
-  _dryRun: boolean,
+  sim: Sim,
+  id: FestivalId,
+  size: Exclude<FestivalSize, 'none'>,
+  dryRun: boolean,
 ): CommandResult {
-  return fail('Festivals can’t be held yet');
+  const def = FESTIVAL.get(id);
+  if (!def || !FESTIVAL_SIZES.includes(size)) return fail('No such festival');
+  const places = festivalPlaces(sim);
+  if (!places.length) return fail('A festival needs an open park or plaza');
+  if (dryRun) return ok(0);
+  const f = festivalsOf(sim);
+  const place = places.find((c) => c.id === f.choice[id]?.at) ?? places[0]!;
+  const t = sim.state.tick;
+  hold(sim, f, def, size, place, t, t + def.hours * TICKS_PER_HOUR, 0);
+  return ok(0, { info: { civic: place.id, x: place.x, z: place.z } });
 }
 
 // ---------------------------------------------------------------- what the other systems read
@@ -220,7 +353,9 @@ export function festivalVisitors(sim: Sim): number {
 export function festivalCrowd(sim: Sim): { civic: Civic; trips: number } | null {
   const now = festivalNow(sim);
   const civic = now && sim.state.civics.get(now.civic);
-  return now && civic ? { civic, trips: showOf(now).trips } : null;
+  if (!now || !civic) return null;
+  const show = showOf(now);
+  return { civic, trips: Math.round((show.trips * now.visitors) / show.visitors) };
 }
 
 /** The lift to a home's mood near where it is held (`happinessFactors`), or 0. */
@@ -233,10 +368,11 @@ export function festivalMood(sim: Sim, b: Building): number {
 
 // ---------------------------------------------------------------- for the page
 
-/** In every frame's stats: the festival on now and the next one coming. Null in a city with no record. */
+/** In every frame's stats: the festival on now, the next one coming and today's match. Null in a city with no record. */
 export interface FestivalsSummary {
   now: FestivalNow | null;
   next: { id: FestivalId; size: Exclude<FestivalSize, 'none'>; at: number } | null;
+  match: MatchSummary | null;
 }
 
 export function festivalsSummary(sim: Sim): FestivalsSummary | null {
@@ -250,7 +386,9 @@ export function festivalsSummary(sim: Sim): FestivalsSummary | null {
     if (!next || at < next.at) next = { id: def.id, size: c.size, at };
   }
   const now = festivalNow(sim);
-  return { now: now ? { ...now } : null, next };
+  // (One opening within the hour is given too, so the page has its stalls up as the clock strikes.)
+  const soon = now ?? (f.now && sim.state.tick < f.now.from ? f.now : null);
+  return { now: soon ? { ...soon } : null, next, match: matchSummary(f) };
 }
 
 /** The `festivals` query: the year's calendar, the places to choose from, and the stadium's season. */
@@ -266,15 +404,29 @@ export interface FestivalsReport {
     last: FestivalHeld | null;
     /** Why each size can't be chosen yet, or null. */
     locked: Record<Exclude<FestivalSize, 'none'>, string | null>;
+    /** What each size costs this city now, and how many it should bring to the place it would be held in. */
+    cost: Record<Exclude<FestivalSize, 'none'>, number>;
+    visitors: Record<Exclude<FestivalSize, 'none'>, number>;
   }[];
-  places: { id: number; def: string; x: number; z: number }[];
-  season: Season | null;
+  /** Where one may be held, the best first, with the residents within 400 and 750 m of it. */
+  places: { id: number; def: string; x: number; z: number; near: number; wide: number }[];
+  season: SeasonReport | null;
+  /** The mayor's backing for the stadium's team, and whether there is one to back. */
+  club: FestivalSize;
+  stadium: number | null;
 }
 
 export function festivalsReport(sim: Sim): FestivalsReport {
   const f = sim.state.festivals;
   const lock = (show: FestivalShow) =>
     sim.isUnlocked(show.unlockPopulation) ? null : `Unlocks at ${formatInt(show.unlockPopulation)} residents`;
+  const places = festivalPlaces(sim);
+  const near = residentsNear(sim, places);
+  const draw = (def: FestivalDef, size: Exclude<FestivalSize, 'none'>) => {
+    const place = places.find((c) => c.id === f?.choice[def.id]?.at) ?? places[0];
+    const share = place ? festivalRoom(civicDef(place)) : 1;
+    return Math.round((def.shows[size].visitors * festivalScale(sim) * share) / 10) * 10;
+  };
   return {
     calendar: FESTIVALS.map((def) => ({
       id: def.id,
@@ -284,10 +436,37 @@ export function festivalsReport(sim: Sim): FestivalsReport {
       next: nextOpening(def, sim.state.tick),
       last: f?.last[def.id] ? { ...f.last[def.id]! } : null,
       locked: { small: lock(def.shows.small), big: lock(def.shows.big) },
+      cost: { small: festivalCost(sim, def.shows.small), big: festivalCost(sim, def.shows.big) },
+      visitors: { small: draw(def, 'small'), big: draw(def, 'big') },
     })),
-    places: festivalPlaces(sim).map((c) => ({ id: c.id, def: c.def, x: c.x, z: c.z })),
-    season: f?.season ? structuredClone(f.season) : null,
+    places: places.map((c, i) => ({ id: c.id, def: c.def, x: c.x, z: c.z, ...near[i]! })),
+    season: seasonReport(sim),
+    club: f?.club ?? 'none',
+    stadium: openProject(sim, 'stadium')?.id ?? null,
   };
+}
+
+/** Residents within 400 and 750 m of each place (metres a festival's good cheer carries, small and big). */
+function residentsNear(sim: Sim, places: readonly Civic[]): { near: number; wide: number }[] {
+  const out = places.map(() => ({ near: 0, wide: 0 }));
+  // (Homes are gathered by 64 m squares first: a big city has more of them than there are squares.)
+  const size = 64;
+  const squares = new Map<number, { x: number; z: number; pop: number }>();
+  for (const b of sim.state.buildings.values()) {
+    if (b.zone !== ZONE_R || b.state !== BState.Active || b.pop <= 0) continue;
+    const key = Math.floor(b.x / size) * 1024 + Math.floor(b.z / size);
+    const q = squares.get(key);
+    if (q) q.pop += b.pop;
+    else squares.set(key, { x: b.x, z: b.z, pop: b.pop });
+  }
+  for (const q of squares.values())
+    for (const [i, c] of places.entries()) {
+      const d2 = (q.x - c.x) ** 2 + (q.z - c.z) ** 2;
+      if (d2 > 750 * 750) continue;
+      out[i]!.wide += q.pop;
+      if (d2 <= 400 * 400) out[i]!.near += q.pop;
+    }
+  return out;
 }
 
 /**
@@ -299,4 +478,5 @@ export function repairFestivals(f: Festivals): void {
     if (!FESTIVAL.has(id) || !['small', 'big'].includes(f.choice[id]!.size)) delete f.choice[id];
   for (const id of Object.keys(f.last) as FestivalId[]) if (!FESTIVAL.has(id)) delete f.last[id];
   if (f.now && (!FESTIVAL.has(f.now.id) || !['small', 'big'].includes(f.now.size))) delete f.now;
+  if (f.club && !['small', 'big'].includes(f.club)) delete f.club;
 }

@@ -16,7 +16,7 @@ export const CITY_LIFE: Readonly<Record<LifeFeature, boolean>> = {
   /** 2. The town newspaper: the newsstand, the notice on screen. */
   paper: false,
   /** 3. Festivals and match days: the City panel's Festivals tab. */
-  festivals: false,
+  festivals: true,
   /** 4. Life on the water: ferry piers, marina, fishing pier and the beach brush. */
   water: false,
   /** 5. The sticker book, and the looks its stickers unlock. */

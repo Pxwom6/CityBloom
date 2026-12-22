@@ -2092,14 +2092,14 @@ body {
 .topbar.rows .room-chip {
   margin-left: 0;
 }
-.topbar.rows .room-chip :is(.room-code, .room-dots, .room-state) {
+:is(.topbar.rows, .topbar.pinch) .room-chip :is(.room-code, .room-dots, .room-state) {
   display: none;
 }
-.topbar.rows .room-chip .room-count {
+:is(.topbar.rows, .topbar.pinch) .room-chip .room-count {
   display: inline;
   font-weight: var(--font-weight-bold);
 }
-.topbar.rows .room-chip .room-count::before {
+:is(.topbar.rows, .topbar.pinch) .room-chip .room-count::before {
   content: '';
   display: inline-block;
   width: 0.5rem;

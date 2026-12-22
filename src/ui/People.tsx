@@ -168,7 +168,7 @@ export function PersonFace({ person: p, mood = 1 }: { person: Person; mood?: Min
         </g>
         {!small && (
           <path
-            d={mood < 0 ? 'M22 28l6 1.2M42 28l-6 1.2' : 'M22 28.5q3-2 6-.6M42 28.5q-3-2-6-.6'}
+            d={mood < 0 ? 'M22.5 28.6h5.5M36 26.8q3-1.8 6 .2' : 'M22 28.5q3-2 6-.6M42 28.5q-3-2-6-.6'}
             stroke={p.face.hair === FACE.hair.length - 1 ? '#8d8d92' : DARK}
             stroke-width="1.4"
             stroke-linecap="round"
@@ -199,7 +199,7 @@ export function PersonFace({ person: p, mood = 1 }: { person: Person; mood?: Min
           />
         ) : (
           <path
-            d={mood < 0 ? 'M28 43.6q2-1.6 4-.4t4-.4' : 'M28 42.8q4 1.7 8 0'}
+            d={mood < 0 ? 'M28.3 43.4l7.4-1' : 'M28 42.8q4 1.7 8 0'}
             stroke={DARK}
             stroke-width="1.6"
             stroke-linecap="round"
@@ -490,8 +490,8 @@ function Everybody({ game }: { game: Game }) {
     return (
       <div class="people-empty">
         <Empty icon={IconPeople} title="Who lives here, then?">
-          {game.pointerType === 'mouse' ? 'Click' : 'Tap'} anybody in the street, or a home, to meet them.
-          Follow up to {FOLLOW.most}, and read what they write about your city.
+          Pick anybody in the street, or a home, to meet them. Follow up to {FOLLOW.most}, and read what they
+          write about your city.
         </Empty>
         <IntroduceButton game={game} first />
       </div>
@@ -628,7 +628,7 @@ function Diary({ game, f }: { game: Game; f: Followed }) {
         </div>
       ) : (
         <div class="people-actions">
-          <button class="people-btn primary" data-testid="people-find" onClick={() => people.find(f)}>
+          <button class="people-btn primary" data-testid="diary-find" onClick={() => people.find(f)}>
             <IconPin />
             <span>Find {p.first}</span>
           </button>

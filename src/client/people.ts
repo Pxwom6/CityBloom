@@ -89,7 +89,7 @@ interface Home {
 /** A home on screen is asked again this long after its last answer (ms), one of the followed's in the panel this long. */
 const STALE_MS = 2_000;
 const OLD_MS = 10_000;
-const HOMES_KEPT = 40;
+const HOMES_KEPT = 60;
 const MET_KEPT = 400;
 /** Between questions for the followed (ms). */
 const ASK_MS = 1_000;
@@ -244,6 +244,8 @@ export class People implements LifePart {
   /** What a home says of itself: its last answer, asked again when that is a little old. Null until it comes. */
   home(id: number): HomeFacts | null {
     const h = this.homes.get(id);
+    // (The last looked at are the last to be forgotten.)
+    if (h && this.homes.delete(id)) this.homes.set(id, h);
     if (!h || (!h.asking && performance.now() - h.at > STALE_MS))
       void this.ask(id).then(() => this.game.notify());
     return h?.facts ?? null;
@@ -373,6 +375,7 @@ export class People implements LifePart {
         this.followed,
       ),
     ];
+    this.read.set(personKey(id), this.tick);
     this.game.notify();
     return true;
   }

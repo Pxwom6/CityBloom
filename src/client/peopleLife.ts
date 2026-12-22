@@ -330,7 +330,8 @@ export function mindOf(
   let best: { lines: { say: string }[]; value: number } | null = null;
   let top = 0;
   facts.factors.forEach((f, k) => {
-    const weight = Math.abs(f.value) * (f.value < 0 ? 1.4 : 1);
+    // (Past a point, worse is no likelier: a street with one great trouble has other things to say too.)
+    const weight = Math.min(0.1, Math.abs(f.value) * (f.value < 0 ? 1.4 : 1));
     if (weight < 0.012 || !concerns(f.label, p, d)) return;
     const words =
       f.label === 'Neighbourhood'
@@ -338,7 +339,7 @@ export function mindOf(
         : MIND.find((m) => m.on.test(f.label))?.lines;
     const lines = words ? linesFor(words, d.stage) : [];
     if (!lines.length) return;
-    const score = weight * (300 + (draw(10 + k) % 1000));
+    const score = weight * (200 + (draw(10 + k) % 1000));
     if (score > top) [best, top] = [{ lines, value: f.value }, score];
   });
   const said = best as { lines: { say: string }[]; value: number } | null;

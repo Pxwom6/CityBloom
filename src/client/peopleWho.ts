@@ -139,6 +139,9 @@ export function personOf(city: string, id: PersonId, tick: number): Person {
   const birthday = roll(2) % MONTHS_PER_YEAR;
   const age = start + birthdaysBetween(since, dateOf(tick).totalMonths, birthday);
   const cut = roll(4) % FACE.cut.length;
+  const skin = mix(seed, home, born, index, turn, 3) % FACE.skin.length;
+  // Dark hair goes with darker skin, but for one in four, who like a change.
+  const hair = skin >= 3 && roll(9) % 4 ? roll(3) % 2 : roll(3) % GREY;
   return {
     id: turn ? { home, born, slot, turn } : { home, born, slot },
     first: FIRST_NAMES[name(slot)]!,
@@ -148,9 +151,9 @@ export function personOf(city: string, id: PersonId, tick: number): Person {
     since,
     grownUp: place < 2,
     face: {
-      skin: mix(seed, home, born, index, turn, 3) % FACE.skin.length,
+      skin,
       // Grey comes with age, sooner for some.
-      hair: age > 55 + (roll(7) % 16) ? GREY : roll(3) % GREY,
+      hair: age > 55 + (roll(7) % 16) ? GREY : hair,
       // (Children have all got hair.)
       cut: FACE.cut[cut] === 'bald' && age < 45 ? 0 : cut,
       hat: roll(5) % FACE.hat.length,

@@ -153,7 +153,7 @@ describe('residents', () => {
     const good = {
       id: { home: 4, born: 10, slot: 2 },
       since: 900,
-      diary: [{ tick: 900, kind: 'met', line: 0, facts: { name: 'Meera', street: 'Mill Lane' } }],
+      diary: [{ tick: 900, kind: 'met', line: 0, facts: { street: 'Mill Lane' } }],
     };
     const list = cleanFollowed([
       good,
@@ -163,7 +163,9 @@ describe('residents', () => {
       'nobody',
     ]);
     expect(list).toEqual([good, { id: { home: 5, born: 0, slot: 0 }, since: 0, diary: [] }]);
-    expect(diaryText(list[0]!.diary[0]!)).toBe('You were introduced to Meera on Mill Lane.');
+    expect(diaryText(list[0]!.diary[0]!)).toMatch(/^Met the mayor on Mill Lane\. /);
+    // (A fact gone from an edited save: no words rather than a hole.)
+    expect(diaryText({ tick: 1, kind: 'met', line: 0, facts: {} })).toBeNull();
     for (const raw of [null, {}, 'x', 7]) expect(cleanFollowed(raw)).toEqual([]);
     const many = Array.from({ length: 9 }, (_, k) => ({ ...good, id: { home: k + 1, born: 0, slot: 0 } }));
     expect(cleanFollowed(many)).toHaveLength(6);

@@ -32,6 +32,7 @@ import {
   jobAt,
   jobPlace,
   linesFor,
+  mindOf,
   placeName,
   schoolNear,
   seedIn,
@@ -75,7 +76,7 @@ export interface Followed {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const whole = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 const words = (v: unknown): v is string => typeof v === 'string';
-const WORDS_MOST = 80;
+const WORDS_MOST = 120;
 
 /** Followed residents as a save has them, checked (a save may be edited, or older): the bad ones dropped. */
 export function cleanFollowed(raw: unknown): Followed[] {
@@ -129,19 +130,28 @@ export function diaryText(e: DiaryEntry): string | null {
   return whole ? text[0]!.toUpperCase() + text.slice(1) : null;
 }
 
-/** News of the town: everybody could write of it, so at most two in a month and no two in the same words. */
-const NEWS: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
+/** Small news of the street: worth a line when the month has nothing better, and one line only. */
+const SMALL: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
   'fireNear',
   'newShop',
   'newWork',
   'newHomes',
+  'storm',
+  'heat',
+  'rubbish',
+  'spring',
+  'summer',
+  'autumn',
+  'winter',
+]);
+/** News of any kind, which everybody could write of: a few in a month, and no two people in the same words. */
+const NEWS: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
+  ...SMALL,
   'newPark',
   'newSchool',
   'newService',
   'newSight',
   'snow',
-  'heat',
-  'storm',
   'milestone',
   'vote',
   'match',
@@ -153,13 +163,8 @@ const NEWS: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
   'festival',
   'ferry',
   'battle',
-  'rubbish',
-  'spring',
-  'summer',
-  'autumn',
-  'winter',
 ]);
-const NEWS_A_MONTH = 2;
+const NEWS_A_MONTH = 3;
 /** Months before the same words are fit to use again. */
 const FRESH = 30;
 
@@ -186,7 +191,10 @@ export function write(
   const ago = (e: DiaryEntry) => month - monthOf(e.tick);
   const rest = DIARY_REST[kind] ?? 0;
   if (rest && f.diary.some((e) => e.kind === kind && ago(e) < rest)) return false;
-  if (news && f.diary.filter((e) => NEWS.has(e.kind) && ago(e) === 0).length >= NEWS_A_MONTH) return false;
+  const already = (of: ReadonlySet<DiaryKind>) =>
+    f.diary.filter((e) => of.has(e.kind) && ago(e) === 0).length;
+  if (news && already(NEWS) >= NEWS_A_MONTH) return false;
+  if (SMALL.has(kind) && already(SMALL)) return false;
   const p = personOf(seedIn(town), f.id, tick);
   const said = (list: readonly DiaryEntry[], line: number) =>
     list.reduce((n, e) => (e.kind === kind && e.line === line ? Math.min(n, ago(e)) : n), Infinity);
@@ -370,7 +378,10 @@ function newsOf(
   const b = w.buildings.get(e.id);
   const c = b ? undefined : w.civics.get(e.id);
   const near = (r: number, o = b ?? c) => !!o && Math.hypot(o.x - at.x, o.z - at.z) <= r;
-  const named = () => ({ place: placeName(town, e.id) ?? 'place', street: streetOf(town, e.id) });
+  const named = () => {
+    const place = placeName(town, e.id) ?? 'place';
+    return { place, a: withArticle(place), street: streetOf(town, e.id) };
+  };
   // What the whole town could write of, about half of it does, each time a different half.
   const half = (what: number) => rollOf(seedIn(town), f.id, 300 + what + 37 * monthOf(tick)) % 2 === 0;
   switch (e.kind) {
@@ -443,9 +454,7 @@ function newsOf(
   }
 }
 
-const SEASON_KINDS = ['winter', 'spring', 'summer', 'autumn'] as const;
-
-/** A new month: a birthday, or, after two months of nothing, a word on the season. */
+/** A new month: a birthday, or a postcard from somebody who left. */
 export function newMonth(town: Town, f: Followed, tick: number, others: readonly Followed[]): void {
   const month = monthOf(tick);
   if (f.gone) {
@@ -462,11 +471,40 @@ export function newMonth(town: Town, f: Followed, tick: number, others: readonly
   if (calendarMonth(month) === p.birthday && month > monthOf(f.since)) {
     if (!f.diary.some((e) => e.kind === 'birthday' && month - monthOf(e.tick) < MONTHS_PER_YEAR - 1))
       write(town, f, 'birthday', tick, { age: p.age }, others);
-    return;
   }
+}
+
+/**
+ * Two months of nothing: a word on the season, or whatever was on their mind (which is their home's own good
+ * and bad points, `mindOf`), if they haven't said it lately, and nobody else has.
+ */
+function quietMonth(
+  town: Town,
+  f: Followed,
+  facts: HomeFacts,
+  tick: number,
+  others: readonly Followed[],
+): void {
+  const month = monthOf(tick);
   const last = f.diary.at(-1);
-  if (!last || month - monthOf(last.tick) >= 2)
-    write(town, f, SEASON_KINDS[Math.floor(((calendarMonth(month) + 1) % 12) / 3)]!, tick, {}, others);
+  if (last && month - monthOf(last.tick) < 2) return;
+  const seed = seedIn(town);
+  const p = personOf(seed, f.id, tick);
+  const thought = (): boolean => {
+    // (Another draw than this month's, which the card above the diary is showing.)
+    const d = doingOf(town, p, facts, knownOf(f));
+    const said = mindOf(town, p, d, facts, month + 5_000).text;
+    const heard = (o: Followed, months: number) =>
+      o.diary.some((e) => e.facts.said === said && month - monthOf(e.tick) < months);
+    if (heard(f, FRESH) || others.some((o) => heard(o, 6))) return false;
+    return write(town, f, 'thought', tick, { said }, others);
+  };
+  const { season, winter, temp } = town.world.stats.weather;
+  const now = winter > 0 ? 'winter' : season;
+  // (A winter in a warm land has no frost to write of.)
+  const word = () => (now !== 'winter' || temp < 10) && write(town, f, now, tick, {}, others);
+  if (rollOf(seed, f.id, 900 + month) % 2) void (thought() || word());
+  else void (word() || thought());
 }
 
 /** Months since they last wrote of any of these. */
@@ -494,6 +532,12 @@ export function review(
   const before = others.filter((o) => o !== f && !o.gone && o.id.home === home && o.id.slot < slot).length;
   if (!theirs || facts.pop <= before) return leave(town, f, tick, others);
   f.at = { x: facts.x, z: facts.z, street: town.street(facts.x, facts.z) };
+  stepOn(town, f, facts, tick, others);
+  quietMonth(town, f, facts, tick, others);
+}
+
+/** School and work, as their age and the home's figures have them now. */
+function stepOn(town: Town, f: Followed, facts: HomeFacts, tick: number, others: readonly Followed[]): void {
   const p = personOf(seedIn(town), f.id, tick);
   const stage = stageOf(p.age);
   const street = (level: 0 | 1 | 2): DiaryEntry['facts'] => {

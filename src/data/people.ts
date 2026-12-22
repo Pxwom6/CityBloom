@@ -181,10 +181,20 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
       kid('I don’t have to have a bath. This is the best day.'),
     ],
   },
-  { on: /sewage/i, lines: [grown('Something is up with the drains. We don’t discuss it at dinner.')] },
+  {
+    on: /sewage/i,
+    lines: [
+      grown('Something is up with the drains. We don’t discuss it at dinner.'),
+      kid('Our whole street smells and for once it isn’t me.'),
+    ],
+  },
   {
     on: /polluted tap water/i,
-    lines: [grown('The tap water has gone an interesting colour. I’m having squash.')],
+    lines: [
+      grown('The tap water has gone an interesting colour. I’m having squash.'),
+      grown('The tea tastes of pond. A nice pond, but still.'),
+      kid('Our bath water is a potion now.'),
+    ],
   },
   {
     on: /garbage/i,
@@ -201,13 +211,13 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
       kid('There’s a duck in the hall! Can we keep him?'),
     ],
   },
-  {
-    on: /on fire/i,
-    lines: ['We’re all out on the pavement in our slippers. Everyone’s fine.'],
-  },
+  { on: /on fire/i, lines: ['We’re all out on the pavement in our slippers. Everyone’s fine.'] },
   {
     on: /no fire station/i,
-    lines: [grown('The nearest fire engine is miles off. I’ve hidden the toaster.')],
+    lines: [
+      grown('The nearest fire engine is miles off. I’ve hidden the toaster.'),
+      grown('There’s no fire station near us. I blow out the candles twice.'),
+    ],
   },
   {
     on: /fire station nearby/i,
@@ -216,10 +226,19 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
       kid('I waved at the fire engine and it did the NOISE.'),
     ],
   },
-  { on: /no police/i, lines: [grown('My garden gnome has gone, and nobody came to take a statement.')] },
+  {
+    on: /no police/i,
+    lines: [
+      grown('My garden gnome has gone, and nobody came to take a statement.'),
+      grown('No police round here. The cat’s doing what she can.'),
+    ],
+  },
   {
     on: /police nearby/i,
-    lines: [grown('A police officer said good morning. I said I hadn’t done anything.')],
+    lines: [
+      grown('A police officer said good morning. I said I hadn’t done anything.'),
+      kid('A police officer let me try the hat on.'),
+    ],
   },
   {
     on: /crime/i,
@@ -230,9 +249,18 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
   },
   {
     on: /no health care/i,
-    lines: [grown('It’s a long old way to a doctor from here. I’m eating an apple.')],
+    lines: [
+      grown('It’s a long old way to a doctor from here. I’m eating an apple.'),
+      grown('No clinic near us. I’ve bought a scarf, to be on the safe side.'),
+    ],
   },
-  { on: /health care nearby/i, lines: [kid('The clinic has plasters with dinosaurs on. I’ve got four.')] },
+  {
+    on: /health care nearby/i,
+    lines: [
+      grown('The clinic has a fish tank. I’m perfectly well. I just like the fish.'),
+      kid('The clinic has plasters with dinosaurs on. I’ve got four.'),
+    ],
+  },
   {
     on: /primary school|high school/i,
     lines: [
@@ -252,7 +280,10 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
   },
   {
     on: /wet today/i,
-    lines: [grown('Bit damp for the park today. The ducks are thrilled.')],
+    lines: [
+      grown('Bit damp for the park today. The ducks are thrilled.'),
+      kid('The slide is wet, which makes it FASTER.'),
+    ],
   },
   {
     on: /park nearby/i,
@@ -266,11 +297,18 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
   { on: /beach nearby/i, lines: ['There’s still sand in my shoes. Worth it.'] },
   {
     on: /polluted air/i,
-    lines: [grown('The washing comes in greyer than it went out.')],
+    lines: [
+      grown('The washing comes in greyer than it went out.'),
+      grown('I opened a window for some fresh air. I’ve shut it again.'),
+      kid('The sky is a funny colour, so I drew it in brown.'),
+    ],
   },
   {
     on: /^noise/i,
-    lines: [grown('Pardon? You’ll have to speak up. It’s the road.')],
+    lines: [
+      grown('Pardon? You’ll have to speak up. It’s ever so loud here.'),
+      kid('I can shout louder than our whole street. Listen.'),
+    ],
   },
   { on: /fallout/i, lines: [grown('We’re keeping the windows shut for now, thank you.')] },
   { on: /feels safe/i, lines: [grown('There’s a shelter round the corner. It’s mostly full of chairs.')] },
@@ -283,7 +321,13 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
       adult('I wrote to forty firms. One wrote back: no, but ever so nicely.'),
     ],
   },
-  { on: /everyone has a job/i, lines: [adult('I’ve got a job, and a mug with my name on. Sorted.')] },
+  {
+    on: /everyone has a job/i,
+    lines: [
+      adult('I’ve got a job, and a mug with my name on. Sorted.'),
+      adult('Work’s going well. I’ve been trusted with the label printer.'),
+    ],
+  },
   {
     on: /short commute/i,
     lines: [
@@ -298,15 +342,28 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
       adult('I know the back of that lorry better than my own kitchen.'),
     ],
   },
-  { on: /few shops/i, lines: [grown('We’re out of milk. That’s the day gone, then.')] },
+  {
+    on: /few shops/i,
+    lines: [
+      grown('We’re out of milk. That’s the day gone, then.'),
+      grown('The nearest shop is so far off that ice cream comes home as soup.'),
+    ],
+  },
   {
     on: /shops nearby/i,
     lines: [
       grown('I popped out for milk and came back with a lamp.'),
+      grown('The shops are two minutes away. My wages are one minute away.'),
       kid('The shop has seven kinds of crisps.'),
     ],
   },
-  { on: /taxes are high/i, lines: [adult('I opened the tax bill. Then I closed it again.')] },
+  {
+    on: /taxes are high/i,
+    lines: [
+      adult('I opened the tax bill. Then I closed it again.'),
+      adult('Taxes are up. We’ve gone back to the plain biscuits.'),
+    ],
+  },
   { on: /taxes are low/i, lines: [adult('Taxes are low. I’ve started buying the good biscuits.')] },
   { on: /no road link/i, lines: [grown('There’s no road out of here. I’ve started waving at birds.')] },
 ];
@@ -316,7 +373,10 @@ export const MIND_PLACE = {
     grown('People say good morning round here, and they seem to mean it.'),
     grown('I like it here. Even the pigeons look well.'),
   ],
-  bad: [grown('It could do with a bit of love round here. And a bench.')],
+  bad: [
+    grown('It could do with a bit of love round here. And a bench.'),
+    grown('It’s not a pretty street, but it’s got personality. That’s what we tell people.'),
+  ],
 } satisfies Record<string, readonly Line[]>;
 
 /** What is on anyone's mind when nothing about the home is; and all a very small person ever says. */
@@ -338,7 +398,7 @@ export const MIND_ANY: Record<Stage, readonly string[]> = {
   adult: [
     'I went upstairs for something. It’ll come to me.',
     'I’m thinking of growing a marrow.',
-    'I’ve got a drawer for batteries and a drawer for dead batteries, and I’ve mixed them up.',
+    'I’ve got a drawer for batteries and a drawer for flat batteries, and I’ve mixed them up.',
     'Mustn’t grumble. I’ve got a list, though.',
     'I’ve been meaning to fix that shelf since we moved in.',
   ],
@@ -405,6 +465,7 @@ export type DiaryKind =
   | 'summer'
   | 'autumn'
   | 'winter'
+  | 'thought'
   | 'movedAway'
   | 'postcard'
   | 'cameBack';
@@ -529,12 +590,12 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     kid('There’s a digger at ours! I’ve named it.'),
   ],
   newShop: [
-    grown('There’s a {place} on {street} now. I went in for nothing and came out with nine things.'),
+    grown('There’s {a} on {street} now. I went in for nothing and came out with nine things.'),
     grown('The {place} on {street} opened. I was fourth through the door. I’d been aiming for third.'),
     young('There’s a new {place} on {street}. I’ve spent all my money already. Good.'),
   ],
   newWork: [
-    grown('A {place} has opened on {street}. Lots of people in hats walking about looking pleased.'),
+    grown('There’s {a} open on {street} now. Lots of people in hats walking about looking pleased.'),
     grown('They’ve finished the {place} on {street}. It hums. I’ve started humming back.'),
   ],
   newHomes: [
@@ -545,16 +606,16 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     kid('There are new people on {street} and they’ve got a DOG.'),
   ],
   newPark: [
-    grown('There’s a {place} by us now. I walked round it twice, being a jogger.'),
+    grown('There’s {a} by us now. I walked round it twice, being a jogger.'),
     grown('Went to see the new {place}. Sat down. Very good place for that.'),
     kid('There’s a new {place}! I ran all the way round it and then I fell over and it was brilliant.'),
   ],
   newSchool: [
     grown('The {place} on {street} has opened. You can hear break time from our kitchen. I like it.'),
-    kid('They’ve built a {place} on {street}. I’ve seen it and it’s got a big door.'),
+    kid('They’ve built {a} on {street}. I’ve seen it and it’s got a big door.'),
   ],
   newService: [
-    grown('We’ve got a {place} on {street} now. I feel better already, and I felt fine.'),
+    grown('We’ve got {a} on {street} now. I feel better already, and I felt fine.'),
     grown('The {place} on {street} is open. I went to have a look and they gave me a leaflet.'),
   ],
   newSight: [
@@ -625,30 +686,48 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     grown('Nothing happened on {street} this month. Perfect.'),
     grown('There’s a daffodil on {street}. We’ve all been out to look at it.'),
     grown('Spring clean. I’ve found the thing I bought the other thing to replace.'),
+    grown('Put my big coat away. It rained within the hour.'),
+    grown('There’s a robin nesting in next door’s gutter. We’re all pretending not to look.'),
+    grown('Washed the windows. There’s a whole street out there.'),
     kid('I planted a seed. I’ve checked it nine times today.'),
     kid('There are ducklings! There are SEVEN! I’ve named them all Gary.'),
+    kid('I found a worm on {street} and moved it somewhere nicer.'),
   ],
   summer: [
     grown('Sat outside until ten. {street} smelled of cut grass and somebody’s barbecue.'),
     grown('I’ve grown a tomato. Just the one. I’m not ready to eat him.'),
     grown('Quiet month. I’ve been learning the ukulele. The neighbours know.'),
+    grown('Cut the grass. Next door cut theirs. It’s a sort of conversation.'),
+    grown('Every front door on {street} was open today. I counted four different radios.'),
+    grown('Went for an ice cream. Saw the queue. Joined the queue. No regrets.'),
     kid('We had a water fight on {street}. I won, because I had the hose.'),
     kid('I learned to ride my bike on {street}! I haven’t learned to stop.'),
+    kid('I stayed out until the street lamps came on. ALL of them.'),
   ],
   autumn: [
     grown('Swept the leaves on {street}. The wind put them back, only neater.'),
     grown('Found last winter’s coat. There’s a biscuit in the pocket. Still good.'),
     grown('The clocks have changed and I’ve changed all of them but the oven.'),
+    grown('Somebody on {street} has left a box of free apples on the wall. I’ve had nine.'),
+    grown('Made soup out of everything left in the garden. It was mostly marrow.'),
+    grown('Bought new boots for the puddles. Went and found a puddle.'),
     kid('I found the best conker on {street}. I’m not telling you where I keep it.'),
     kid('I jumped in all the leaves on {street}. There was a puddle under one.'),
+    kid('I’ve collected forty-one leaves. This one is the best one.'),
   ],
   winter: [
     grown('Dark by teatime. Lit the lamps on {street}, or somebody did. Very cosy.'),
     grown('Finished a jigsaw. There’s a piece missing. I know who sat on it.'),
     grown('A quiet month. I’ve worn the same jumper for most of it, and it has stopped asking.'),
+    grown('Frost on {street}. Everybody’s out scraping and saying “fresh, isn’t it”.'),
+    grown('Found my gloves. Both of them. I’ve told everyone.'),
+    grown('Bought a new calendar. It has tractors on.'),
     kid('I can see my breath! I’m a dragon.'),
     kid('I made paper snowflakes for all the windows, and next door’s windows.'),
+    kid('I’m a sheep in the play. I’ve got one line. It’s “baa”.'),
   ],
+  /** What was on their mind (`MIND`), kept as it was said. */
+  thought: ['{said}'],
   movedAway: [
     'We’ve moved away from {street}. The neighbours waved until the van was round the corner. So did we.',
     'Goodbye, {street}. We’re off to live by the sea. I’ve labelled the boxes properly this time.',
@@ -674,11 +753,11 @@ export const DIARY_FACTS: Partial<Record<DiaryKind, readonly string[]>> = {
   powerCut: ['street', 'hours'],
   waterOut: ['street', 'hours'],
   fireNear: ['street', 'place'],
-  newShop: ['street', 'place'],
-  newWork: ['street', 'place'],
-  newPark: ['street', 'place'],
-  newSchool: ['street', 'place'],
-  newService: ['street', 'place'],
+  newShop: ['street', 'place', 'a'],
+  newWork: ['street', 'place', 'a'],
+  newPark: ['street', 'place', 'a'],
+  newSchool: ['street', 'place', 'a'],
+  newService: ['street', 'place', 'a'],
   newSight: ['street', 'place'],
   milestone: ['street', 'people'],
   matchWon: ['street', 'them', 'score'],
@@ -686,6 +765,7 @@ export const DIARY_FACTS: Partial<Record<DiaryKind, readonly string[]>> = {
   matchDrawn: ['street', 'them', 'score'],
   title: ['street', 'title'],
   festival: ['street', 'festival'],
+  thought: ['said'],
 };
 
 /**

@@ -432,8 +432,8 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  /* On the map, under every panel and bar. */
-  z-index: 0;
+  /* On the map: over the streets' names, under every panel and bar. */
+  z-index: 2;
 }
 .people-tag {
   position: absolute;

@@ -9,7 +9,7 @@ import { INTEL, SPY_OP, SPY_OPS, spyOdds, type SabotageTarget, type SpyOp } from
 import { BRANCHES, type Branch } from '../data/research';
 import { CIVIC } from '../data/civic';
 import { UNIT, type UnitKind } from '../data/war';
-import { formatMoney, formatNumber, useGameUpdates } from './hooks';
+import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
 import { warHours } from './Research';
 import { plantStrikeWords, raceMark, sabotageChoices } from './warView';
 
@@ -52,6 +52,7 @@ export function Intelligence() {
   const [branch, setBranch] = useState<Branch>('land');
   const [why, setWhy] = useState<string | null>(null);
   const [breaks, setBreaks] = useState<{ text: string; cmd: SpyCmd; form: string } | null>(null);
+  const order = useOneOrder();
   if (!w || !i) return null;
   const agency = [...game.world.civics.values()].some((c) => c.def === 'spyagency');
   if (!agency) {
@@ -207,7 +208,12 @@ export function Intelligence() {
             <div class="dip-confirm" role="alertdialog" data-testid="intel-breaks">
               <p>{breaks.text}. Your reputation will suffer, and its allies will turn against the city.</p>
               <div class="dip-actions">
-                <button class="btn danger" data-testid="intel-breaks-yes" onClick={() => void send(breaks)}>
+                <button
+                  class="btn danger"
+                  data-testid="intel-breaks-yes"
+                  disabled={order.busy}
+                  onClick={() => order.send(() => send(breaks))}
+                >
                   Send the agent anyway
                 </button>
                 <button class="btn" onClick={() => setBreaks(null)}>
@@ -219,9 +225,9 @@ export function Intelligence() {
           <button
             class="btn primary"
             data-testid="intel-send-go"
-            disabled={game.readOnly || i.free <= 0}
+            disabled={game.readOnly || i.free <= 0 || order.busy}
             title={i.free <= 0 ? 'Every agent is out' : undefined}
-            onClick={() => void send()}
+            onClick={() => order.send(() => send())}
           >
             Send the agent
           </button>

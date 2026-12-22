@@ -43,6 +43,7 @@ import { TransitRenderer } from './transit';
 import { PortRenderer } from './ports';
 import { UnitRenderer, type UnitQuality } from './units';
 import { BattleEffects } from './battle';
+import { BattleStreets } from './battleStreets';
 import { SuperEffects } from './shields';
 import { AtomEffects, type AtomStats } from './atom';
 import { CrossingRenderer } from './crossings';
@@ -153,6 +154,8 @@ export class GameRenderer {
   readonly units: UnitRenderer;
   /** A battle's tracers, shells and smoke (M35). */
   readonly battle: BattleEffects;
+  /** Streets the town has cleared for a battle, and how near a car comes to one of its units. */
+  readonly battleStreets: BattleStreets;
   /** The superweapon buildings' effects (M37): the dome, shield bubbles, the gate's swirl, the tower's ring. */
   readonly supers: SuperEffects;
   /** The atom bomb (M40): the missile, the silo's hatch, the flash, the mushroom cloud, the fallout's tint. */
@@ -290,6 +293,11 @@ export class GameRenderer {
     this.units = new UnitRenderer(world);
     this.scene.add(this.units.group);
     this.battle = new BattleEffects(world);
+    this.battle.units = this.units;
+    this.battleStreets = new BattleStreets(function* (x, z, r) {
+      for (const id of world.net.segHash.queryPoint(x, z, r))
+        if (world.net.curve(id).project({ x, z }).d <= r) yield id;
+    });
     this.scene.add(this.battle.group);
     this.supers = new SuperEffects(world);
     this.scene.add(this.supers.group);
@@ -939,6 +947,9 @@ export class GameRenderer {
     this.crossings.update(this.world.displayTick, this.railVehicles.closed);
     this.ports.update(this.world.displayTick);
     this.units.update(this.world.displayTick, this.camera.position, l.night);
+    // The town clears the streets where a battle is being fought.
+    if (this.battleStreets.update(this.units.field, this.world.displayTick))
+      this.pedestrians.closedStreets = this.battleStreets.streets;
     this.icons.update(this.time, this.buildings.heights, this.civics.heights);
     this.garbage.update();
     // Small things out of both passes from where they'd be specks (M26): piles of bags a metre

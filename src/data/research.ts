@@ -272,7 +272,7 @@ export const TIERS: TierDef[] = [
   }),
   tier('intel', 4, {
     name: 'Blackout tower',
-    blurb: 'A tower that cuts a rival’s power, radar and maps for half a day.',
+    blurb: 'A tower that cuts a rival’s power, radar and maps for twelve hours.',
     unlocks: { civics: ['blackouttower'] },
     park: true,
   }),

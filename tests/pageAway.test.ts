@@ -1,0 +1,96 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AWAY_SAVE_MS, PageAway, type AwayCity } from '../src/client/pageAway';
+import type { Speed } from '../src/sim/time';
+
+/** A stand-in for the game: its chosen speed, how fast its worker was told to go, and what it was asked. */
+class City implements AwayCity {
+  worker: Speed;
+  hides = 0;
+  autosaves = 0;
+  said: string[] = [];
+  constructor(
+    public chosen: Speed,
+    public alone = true,
+  ) {
+    this.worker = chosen;
+  }
+  speed = () => this.chosen;
+  playedAlone = () => this.alone;
+  run = (s: Speed) => void (this.worker = s);
+  saveOnHide = () => Promise.resolve(++this.hides > 0);
+  autosave = () => Promise.resolve(++this.autosaves > 0);
+  say = (t: string) => void this.said.push(t);
+}
+const city = (speed: Speed, alone = true) => new City(speed, alone);
+
+describe('a page out of sight', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('stops a city played alone, saved as it stands, and gives its speed back with one short word', () => {
+    const c = city(3);
+    const page = new PageAway(c);
+    page.hide(false, 1_000);
+    expect(c).toMatchObject({ worker: 0, chosen: 3, hides: 1 });
+    expect(page.waits).toBe(true);
+    // Told twice over (a phone's lock screen over another app), it is still away since the first.
+    page.hide(false, 3_599_000);
+    expect(c).toMatchObject({ worker: 0, chosen: 3 });
+    vi.advanceTimersByTime(3_600_000);
+    expect(c.autosaves, 'nothing changes while it waits').toBe(0);
+    page.show(3_600_000);
+    expect(c).toMatchObject({ worker: 3, said: ['Your city waited while you were away.'] });
+    expect(page.waits).toBe(false);
+    page.show(3_700_000);
+    expect(c.said).toHaveLength(1);
+  });
+
+  it('says nothing about a glance away, or a city that was paused or has stopped by itself', () => {
+    const glance = city(2);
+    const page = new PageAway(glance);
+    page.hide(false, 0);
+    page.show(900);
+    expect(glance).toMatchObject({ worker: 2, said: [] });
+    for (const c of [city(0), city(1)]) {
+      const p = new PageAway(c);
+      p.hide(false, 0);
+      // (A scenario won on its last tick stops the city as the page goes.)
+      c.chosen = 0;
+      p.show(60_000);
+      expect(c).toMatchObject({ worker: 0, said: [] });
+    }
+  });
+
+  it('leaves a room, a region, a match and a video being made going, and keeps them saved', () => {
+    const c = city(3, false);
+    const page = new PageAway(c);
+    page.hide(false, 0);
+    expect(c).toMatchObject({ worker: 3, hides: 1 });
+    expect(page.waits).toBe(false);
+    vi.advanceTimersByTime(AWAY_SAVE_MS * 10);
+    expect(c.autosaves).toBe(10);
+    page.show(AWAY_SAVE_MS * 10);
+    vi.advanceTimersByTime(AWAY_SAVE_MS * 10);
+    expect(c.autosaves).toBe(10);
+    expect(c.said).toEqual([]);
+  });
+
+  it('keeps to the others’ time if the city was shared while its page was away', () => {
+    const c = city(1);
+    const page = new PageAway(c);
+    page.hide(false, 0);
+    // (A room's speed is the game's too.)
+    Object.assign(c, { alone: false, chosen: 2, worker: 2 });
+    page.show(60_000);
+    expect(c).toMatchObject({ worker: 2, said: [] });
+  });
+
+  it('waits for a page that was already out of sight when its city opened, with nothing to save', () => {
+    const c = city(1);
+    const page = new PageAway(c);
+    page.hide(true, 0);
+    expect(c).toMatchObject({ worker: 0, hides: 0 });
+    page.show(20_000);
+    expect(c.worker).toBe(1);
+  });
+});

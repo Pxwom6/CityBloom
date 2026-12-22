@@ -652,8 +652,11 @@ export function homeBattleFacts(
     : aimed
       ? down / aimed
       : 0;
+  // (A force knocked out to the last one holds nothing, whatever it broke.)
   const seatDown =
-    report.target === 'cityhall' && report.civics.some((c) => c.wrecked && !!CIVIC.get(c.def)?.military?.hq);
+    !won &&
+    report.target === 'cityhall' &&
+    report.civics.some((c) => c.wrecked && !!CIVIC.get(c.def)?.military?.hq);
   return { outcome: report.outcome, decisive, worth: report.worth ?? 0, seatDown };
 }
 
@@ -736,7 +739,7 @@ function capitulate(sim: Sim, war: War, by: Party): void {
       sim,
       n.id,
       'theyCapitulate',
-      `${n.name} capitulates: set your terms within ${DIPLOMACY.termsDays} days, or the usual terms stand`,
+      `${n.name} capitulates: set your terms within ${DIPLOMACY.termsDays} months, or the usual terms stand`,
       'good',
     );
   }
@@ -1632,6 +1635,16 @@ export function diplomacyMonth(sim: Sim): void {
   computerMoves(sim);
 }
 
+/**
+ * A city still too young for a computer neighbour's total war (`DIPLOMACY.grace`): one that lost its
+ * first war lost its HQ and its freedom within days. Not a city that has fired the atom bomb (M40).
+ */
+export function underGrace(sim: Sim): boolean {
+  const s = sim.state;
+  const G = DIPLOMACY.grace;
+  return !isPariah(sim) && (s.totals.population < G.population || s.tick < G.months * M);
+}
+
 /** Computer neighbours' own moves, once a day: proposals, declarations, risings. */
 function computerMoves(sim: Sim): void {
   const s = sim.state;
@@ -1647,6 +1660,7 @@ function computerMoves(sim: Sim): void {
   // that has fired it has the whole world against it (call 14). Both are values, not draws.
   const deterred = atomDeters(sim);
   const pariah = isPariah(sim);
+  const limited = deterred || underGrace(sim);
   let declared = false;
   for (const n of s.region.neighbours) {
     const r = n.rival;
@@ -1672,7 +1686,7 @@ function computerMoves(sim: Sim): void {
         startWarWith(
           sim,
           n,
-          allowed === 'total' && !deterred ? 'total' : 'war',
+          allowed === 'total' && !limited ? 'total' : 'war',
           'them',
           'We will not kneel',
           true,
@@ -1752,7 +1766,7 @@ function computerMoves(sim: Sim): void {
     }
     const reasons = WAR_REASONS[r.personality];
     const scale: DeclaredScale =
-      allowed === 'total' && !deterred && (pariah || r.forces >= 2.5 * strength) ? 'total' : 'war';
+      allowed === 'total' && !limited && (pariah || r.forces >= 2.5 * strength) ? 'total' : 'war';
     const reason = reasons[rng.int(reasons.length)]!;
     startWarWith(
       sim,

@@ -11,7 +11,7 @@ import { ATOM, ATOM_STAGES, ATOM_STAGE_NAMES, FALLOUT, WINTER_YEARS, atomStageNo
 import { atomMarkText } from '../client/regionHistory';
 import { DOME } from '../data/research';
 import { HOST_ONLY_LAUNCH } from '../sim/rules';
-import { TICKS_PER_HOUR } from '../sim/time';
+import { TICKS_PER_HOUR, calendarSpan } from '../sim/time';
 import type { AtomSummary } from '../sim/systems/atom';
 import type { FalloutSummary } from '../sim/systems/fallout';
 import type { SupersSummary } from '../sim/systems/supers';
@@ -100,20 +100,10 @@ export function playWords(gameHours: number): string {
   return `${hours === Math.round(hours) ? hours : hours.toFixed(1)} hours`;
 }
 
-/**
- * Game hours in the game's own terms, as the war room counts a long wait: hours, or months for longer
- * (a month is a game day and night, 24 hours): "12 h", "1 month", "10 months".
- */
-export function warTime(hours: number): string {
-  if (hours < 24) return `${Math.max(0, Math.round(hours))} h`;
-  const months = Math.round((hours / 24) * 10) / 10;
-  return `${months} month${months === 1 ? '' : 's'}`;
-}
-
 /** When a computer neighbour's bomb leaves, from the war hours left of its preparation. */
 export function launchWords(hoursLeft: number): string {
   if (hoursLeft < 1) return 'leaves within the hour';
-  return `leaves in about ${warTime(hoursLeft)}`;
+  return `leaves in about ${calendarSpan(hoursLeft)}`;
 }
 
 // ---------------------------------------------------------------------------------------------

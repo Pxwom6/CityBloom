@@ -646,11 +646,11 @@ describe('M40: the dome inspector’s words', () => {
     atomTick(sim);
     // Down: how long, not "Charging" with an empty bar.
     expect(summary()).toMatchObject({ charge: 0, down: ATOM.dome.down });
-    expect(domeStatus(summary())).toBe('Down for 50 days more');
+    expect(domeStatus(summary())).toBe('Down for 4 years more');
     civic(sim, DOME_DEF).staff = 1;
     civic(sim, DOME_DEF).powered = 1;
     domeHours(sim, ATOM.dome.down - 12);
-    expect(domeStatus(summary())).toBe('Down for 12 h more');
+    expect(domeStatus(summary())).toBe('Down for 12 hours more');
     domeHours(sim, 12);
     expect(domeStatus(summary())).toBe('Charging');
     domeHours(sim, DOME.chargeHours);

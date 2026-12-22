@@ -9,6 +9,7 @@ import { useGame } from './hooks';
 import { IconAlert, IconCamera, IconShield } from './icons';
 import { IconBug, IconSend } from './menus/SettingsIcons';
 import { openSettings } from './menus/Settings';
+import { keptWhile } from './menus/keptWhile';
 import { MenuScreen, More, Toggle } from './menus/kit';
 import { REPORT_CAPS, type Report } from '../../relay/reports';
 
@@ -37,20 +38,17 @@ export function reportLines(r: Report): [string, string][] {
 }
 
 /** What was written, kept while Settings stands over this screen. */
-let draft: { note: string; withShot: boolean; shot: string | null } | null = null;
+const draft = keptWhile<{ note: string; withShot: boolean; shot: string | null }>('report');
 
 export function ReportScreen() {
   const game = useGame();
-  const [note, setNote] = useState(draft?.note ?? '');
-  const [withShot, setWithShot] = useState(draft?.withShot ?? false);
-  const [shot, setShot] = useState<string | null>(draft?.shot ?? null);
+  const [note, setNote] = useState(draft.get()?.note ?? '');
+  const [withShot, setWithShot] = useState(draft.get()?.withShot ?? false);
+  const [shot, setShot] = useState<string | null>(draft.get()?.shot ?? null);
   const [sending, setSending] = useState(false);
   // The picture is the view as it stands when the screen opens (the menu is drawn over it, not in it).
   useEffect(() => {
-    if (!draft) setShot(game.reportShot());
-    return () => {
-      if (!game.screens.includes('report')) draft = null;
-    };
+    if (!draft.get()) setShot(game.reportShot());
   }, []);
   const report = useMemo(
     () => game.reporter?.preview(note, withShot ? shot : null) ?? null,
@@ -154,8 +152,8 @@ export function ReportScreen() {
             <button
               data-testid="report-settings"
               onClick={() => {
-                draft = { note, withShot, shot };
-                openSettings(game, 'game');
+                draft.set(game, { note, withShot, shot });
+                openSettings(game, 'game', 'set-crash-reports');
               }}
             >
               Settings → Game

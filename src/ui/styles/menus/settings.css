@@ -8,6 +8,10 @@
   width: 2.9rem;
   height: 1.75rem;
 }
+/* The choices not picked, dark enough on their beige to read (4.5:1; this belongs in ../menus.css too). */
+.mscreen .segmented button:not(.active) {
+  color: #55616d;
+}
 
 /* ——— Settings: the tabs down the side, one short list each ——— */
 .msettings {
@@ -151,11 +155,18 @@
   cursor: default;
 }
 
-/* What each quality is for, as pictures. */
+/*
+ * What each quality is for, as pictures: four across where there are 25 rem for them, else two by two (never
+ * three and one). The width counts in rem, so big words get the wide cards they need on any screen.
+ */
 .mset-qualities {
+  --gap: var(--space-3);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(clamp(25% - var(--gap), (25rem - 100%) * 999, 50% - var(--gap)), 1fr)
+  );
+  gap: var(--gap);
   padding: 3px;
 }
 .mset-panel .msection > small {
@@ -293,17 +304,15 @@
   justify-content: center;
   gap: 0.1rem;
   min-width: 0;
-  min-height: 3.4rem;
+  min-height: max(44px, 3.4rem);
   padding: 0.3rem 0.2rem;
-  font-size: 0.875rem;
+  /* (Four names abreast on a phone: at the biggest size they grow only as far as they fit.) */
+  font-size: min(0.875rem, 4.3vw);
 }
 #ui:is([data-width='s'], [data-width='xs'], [data-phone]) .mset-tabs small {
   display: none;
 }
-#ui:is([data-width='xs'], [data-phone])[data-orient='portrait'] .mset-qualities {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-#ui:is([data-width='xs'], [data-phone])[data-orient='portrait'] .mset-qualities .mpick-pic {
+#ui[data-phone][data-orient='portrait'] .mset-qualities .mpick-pic {
   aspect-ratio: 16 / 8;
 }
 /* The choices under their name, the width of the card, to press with a thumb. */
@@ -322,6 +331,10 @@
 }
 #ui:is([data-width='s'], [data-width='xs'], [data-phone]) .mset-slider {
   flex: 1 1 100%;
+}
+/* A tablet upright has the height for its longest tab. */
+#ui:is([data-width='s'], [data-width='xs']) .msettings {
+  height: min(55.5rem, 100%);
 }
 #ui[data-phone] .msettings {
   height: 100%;
@@ -346,16 +359,15 @@
   min-height: 48px;
   padding: 0 var(--space-2);
 }
-/* (There is room beside a slider's name sideways.) */
-#ui[data-phone][data-orient='landscape'] .mset-slide {
-  flex-wrap: nowrap;
+/* (Sideways a slider goes beside its name where both fit, and under it at big text sizes.) */
+#ui[data-phone][data-orient='landscape'] .mset-slide .mtoggle-text {
+  flex: 1 1 8.5rem;
 }
 #ui[data-phone][data-orient='landscape'] .mset-slide .mset-slider {
-  flex: 0 1 15.5rem;
+  flex: 1 1 11.5rem;
 }
 #ui[data-phone][data-orient='landscape'] .mset-qualities {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
+  --gap: var(--space-2);
 }
 #ui[data-phone][data-orient='landscape'] .mset-qualities .mpick-text {
   padding-inline: 0.5rem;
@@ -378,6 +390,8 @@
   color: #fff;
   overflow: hidden;
   isolation: isolate;
+  /* Its words are sized by the card as well as by the interface (cqi). */
+  container-type: inline-size;
 }
 /* Until the photograph is taken: a drawn town. */
 .postcard::before {
@@ -462,12 +476,13 @@
   height: 4rem;
   transform: rotate(-14deg);
   fill: none;
-  stroke: #fff;
-  stroke-width: 1.8;
-  filter: drop-shadow(0 1px 1px rgba(10, 20, 30, 0.5));
+  /* Ink, as a real one's: white was lost on snow and a pale sky. */
+  stroke: #22364d;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.8)) drop-shadow(0 0 3px rgba(255, 255, 255, 0.55));
 }
 .postcard-stamp text {
-  fill: #fff;
+  fill: #22364d;
   stroke: none;
   font-size: 12px;
   font-weight: 800;
@@ -477,9 +492,16 @@
 .postcard-stamp .year {
   font-size: 7.5px;
 }
+/* The fade is dark enough at its first line for white words over snow (4.5:1), and starts under the postmark. */
 .postcard-words {
-  padding: 3.4rem 1rem 0.85rem;
-  background: linear-gradient(180deg, transparent, rgba(9, 20, 32, 0.46) 45%, rgba(9, 20, 32, 0.74));
+  padding: 4.3rem 1rem 0.85rem;
+  background: linear-gradient(
+    180deg,
+    transparent 0.9rem,
+    rgba(9, 20, 32, 0.3) 2.6rem,
+    rgba(9, 20, 32, 0.62) 4.2rem,
+    rgba(9, 20, 32, 0.76)
+  );
   text-shadow: 0 1px 3px rgba(6, 14, 24, 0.55);
 }
 .postcard-words > span {
@@ -495,7 +517,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   font-family: var(--font-display);
-  font-size: 2.1rem;
+  font-size: min(2.1rem, 12.7cqi);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.08;
@@ -503,8 +525,8 @@
 }
 /* A long name is set smaller, so all of it is on the card. */
 .postcard-words strong.long {
-  -webkit-line-clamp: 3;
-  font-size: 1.5rem;
+  -webkit-line-clamp: 4;
+  font-size: min(1.5rem, 8.7cqi);
 }
 .postcard-words p {
   display: flex;
@@ -520,6 +542,14 @@
   font-size: var(--font-size-sm);
 }
 
+/* The buttons scroll when they must (big text, a small phone); the way out under them doesn't. */
+.mpause-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .mpause-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -550,10 +580,13 @@
   height: 1.8rem;
   margin-left: -0.6rem;
 }
+/* Four across where their names fit, else two by two; the width counts in rem, so big text gets the room. */
 .mpause-tiles {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(clamp(25% - var(--space-2), (21.2rem - 100%) * 999, 50% - var(--space-2)), 1fr)
+  );
   gap: var(--space-2);
 }
 .mpause-tile {
@@ -573,7 +606,7 @@
   font: inherit;
   font-size: var(--font-size-md);
   font-weight: 650;
-  white-space: nowrap;
+  line-height: 1.2;
   cursor: pointer;
   box-shadow: 0 3px 0 rgba(40, 52, 66, 0.14);
   transition:
@@ -581,7 +614,14 @@
     box-shadow 90ms var(--ease-out),
     background var(--duration-fast) var(--ease-out);
 }
+/* The only one (a quick match): a button like the others, not a slab. */
+.mpause .mpause-tile:only-child {
+  flex-direction: row;
+  gap: 0.6rem;
+  min-height: 3.4rem;
+}
 .mpause-tile svg {
+  flex: none;
   width: 1.8rem;
   height: 1.8rem;
   color: var(--tint);
@@ -646,8 +686,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 3.2rem;
-  margin: 0 -0.9rem -0.8rem;
+  flex: none;
+  min-height: max(44px, 3.2rem);
   padding: 0.55rem 1.4rem 0.75rem;
   border: 0;
   border-top: 1px solid var(--color-border);
@@ -683,7 +723,7 @@
   padding-inline: 0.5rem;
 }
 #ui[data-phone][data-orient='portrait'] .postcard {
-  min-height: 11rem;
+  min-height: 12.5rem;
 }
 #ui[data-phone] .mpause-tile {
   min-height: 4.4rem;
@@ -721,7 +761,7 @@
 }
 #ui[data-phone][data-orient='landscape'] .mpause-go .mbtn {
   flex: 1 1 auto;
-  min-height: 2.9rem;
+  min-height: max(44px, 2.9rem);
   padding-inline: 0.8rem;
 }
 #ui[data-phone][data-orient='landscape'] .mpause-go .mbtn:not(.primary) {
@@ -737,7 +777,6 @@
   min-height: 4.1rem;
 }
 #ui[data-phone][data-orient='landscape'] .mpause-quit {
-  margin: auto -0.7rem -0.6rem;
   padding: 0.4rem 1.1rem;
 }
 

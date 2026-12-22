@@ -6436,6 +6436,11 @@ body {
   align-items: center;
   pointer-events: none;
 }
+/* While the top bar's More menu or the weather is open they go behind it: an alert with a place takes
+   taps, and covered six of the menu's buttons (the Mac's GPU run, December 2026). */
+#ui[data-phone]:has(:is(.topbar-panels.open, .weather-pop)) .toasts {
+  z-index: calc(var(--z-hud) - 1);
+}
 #ui[data-phone] .toast {
   max-width: 100%;
   /* A finger landing on a notice reaches the map beneath (phase 6 end: a stroke or a road begun on

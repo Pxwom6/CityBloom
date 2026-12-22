@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { watchErrors, clickMain } from './helpers';
+import { buildTownViaApi, watchErrors, clickMain } from './helpers';
 import {
   answerTap,
   fingers,
@@ -154,7 +154,7 @@ async function buildTown(page: Page, f: Fingers, orient: Orient, tag: string): P
   await frameTown(page, cz, orient);
   const home = await page.evaluate(async () => {
     const g = window.__game!;
-    for (const b of await g.getBuildings()) {
+    for (const b of g.getBuildings().filter((b) => b.state === 1)) {
       const p = g.worldToScreen(b.x, b.z);
       const el = document.elementFromPoint(p.x, p.y);
       if (el?.tagName === 'CANVAS') return p;
@@ -356,6 +356,72 @@ test.describe('a scenario sideways', () => {
     await goals.tap();
     await expect(page.getByTestId('goals-panel')).toBeVisible();
     await page.screenshot({ path: 'test-results/m49-phone-scenario-landscape.png', scale: 'css' });
+    errs.check();
+  });
+});
+
+test.describe('an alert and the top bar', () => {
+  test.use(phone('iPhone 13', 'portrait'));
+
+  test('an alert goes behind the More menu and the weather: every button of them takes a tap', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const errs = watchErrors(page);
+    await settings(page, { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' });
+    await page.goto('./?paused=1&seed=phone');
+    await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+    await buildTownViaApi(page);
+    await page.evaluate(() => window.__game!.advance(3 * 1440));
+    // What takes a tap on each button while a fire's alert is on the screen: read as soon as the alert is
+    // up, as it only stays a few seconds. Older notices go first, or it would stand below them; and the
+    // same kind of alert shows once in 20 s, so fires are lit until one does.
+    const under = async (scope: string) => {
+      await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 60_000 });
+      return page.evaluate(async (scope) => {
+        const g = window.__game!;
+        const toast = () => document.querySelector('[data-testid="toast"].clickable');
+        for (const b of g.getBuildings().filter((b) => b.state === 1)) {
+          if (toast()) break;
+          await g.dispatch({ type: 'cheat', cheat: 'ignite', id: b.id });
+          await g.advance(1);
+          await new Promise((r) => setTimeout(r, 500));
+        }
+        const alert = toast()?.getBoundingClientRect();
+        const box = document.querySelector(scope)?.getBoundingClientRect();
+        const meets =
+          !!alert &&
+          !!box &&
+          alert.left < box.right &&
+          alert.right > box.left &&
+          alert.top < box.bottom &&
+          alert.bottom > box.top;
+        const covered: string[] = [];
+        for (const b of document.querySelectorAll<HTMLElement>(`${scope} button`)) {
+          const r = b.getBoundingClientRect();
+          if (!r.width) continue;
+          // Its middle and towards each corner: a short alert covers only part of a button.
+          const hits = [
+            [0.5, 0.5],
+            [0.2, 0.2],
+            [0.8, 0.2],
+            [0.2, 0.8],
+            [0.8, 0.8],
+          ].map(([u, v]) => document.elementFromPoint(r.left + r.width * u!, r.top + r.height * v!));
+          const over = hits.find((h) => !h || !b.contains(h));
+          if (over !== undefined)
+            covered.push(`${b.dataset.testid ?? b.getAttribute('aria-label')} by ${over?.className}`);
+        }
+        return { meets, covered };
+      }, scope);
+    };
+    const clear = { meets: true, covered: [] };
+    await page.getByTestId('open-more').tap();
+    expect(await under('.topbar-panels.open'), 'the More menu, an alert behind it').toEqual(clear);
+    await page.getByTestId('open-more').tap();
+    await page.getByTestId('weather').tap();
+    await expect(page.getByTestId('weather-panel')).toBeVisible();
+    expect(await under('.weather-pop'), 'the weather, an alert behind it').toEqual(clear);
     errs.check();
   });
 });

@@ -184,6 +184,16 @@ function watch(game: Game, at: { x: number; z: number }, civic: number, distance
 
 type Place = FestivalsReport['places'][number];
 
+/** Names for a list, no two alike: with the part of town where that tells them apart, or else counted. */
+export function tellApart(list: readonly { name: string; area: string }[]): string[] {
+  const twice = (names: string[]) => names.map((n) => names.indexOf(n) !== names.lastIndexOf(n));
+  const plain = list.map((x) => x.name);
+  const longer = twice(plain).map((dup, k) => (dup ? `${plain[k]}, ${list[k]!.area}` : plain[k]!));
+  return twice(longer).map((dup, k) =>
+    dup ? `${longer[k]} (${longer.slice(0, k + 1).filter((n) => n === longer[k]).length})` : longer[k]!,
+  );
+}
+
 /** "City park, Cooper Way", and the street that would close for it. */
 function placeWords(game: Game, p: Place): { name: string; street: string | null } {
   const c = game.world.civics.get(p.id);
@@ -393,7 +403,15 @@ function Card(p: {
   const c = r.calendar.find((x) => x.id === p.id)!;
   const chosen = r.places.find((x) => x.id === c.at);
   const place = chosen ?? r.places[0];
-  const names = useMemo(() => new Map(r.places.slice(0, 60).map((x) => [x.id, placeWords(game, x)])), [r]);
+  // (Three "Pocket park, Orchid Parade" in a row, and no telling which was which.)
+  const names = useMemo(() => {
+    const list = r.places.slice(0, 60);
+    const words = list.map((x) => placeWords(game, x));
+    const apart = tellApart(
+      list.map((x, k) => ({ name: words[k]!.name, area: game.names.neighbourhood(x.x, x.z) })),
+    );
+    return new Map(list.map((x, k) => [x.id, { ...words[k]!, name: apart[k]! }]));
+  }, [r]);
   const words = place && (names.get(place.id) ?? placeWords(game, place));
   const size = c.size === 'none' ? null : c.size;
   const wait =

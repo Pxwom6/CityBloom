@@ -6,7 +6,7 @@ import type { ClientWorld } from '../src/client/world';
 import type { CityStats } from '../src/sim/protocol';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { SpatialHash } from '../src/sim/world/spatial';
-import { waitWords } from '../src/ui/Festivals';
+import { tellApart, waitWords } from '../src/ui/Festivals';
 
 /** A park at the middle of nowhere, with towers (24 m square, 95 m tall) where they are said to be. */
 function world(towers: { x: number; z: number }[]): ClientWorld {
@@ -99,5 +99,26 @@ describe('how long until a festival', () => {
     expect(waitWords(nov, at(8, 16))).toBe('in 15 hours');
     expect(waitWords(at(8, 23), at(9, 16))).toBe('in 17 hours');
     expect(waitWords(at(8, 15) + 30, at(8, 16))).toBe('any minute now');
+  });
+});
+
+describe('the parks a festival can be held in', () => {
+  it('are told apart: by the part of town, or counted', () => {
+    const park = (street: string, area: string) => ({ name: `Pocket park, ${street}`, area });
+    expect(
+      tellApart([
+        park('Orchid Parade', 'Beechcroft'),
+        park('Station Way', 'Old Town'),
+        park('Orchid Parade', 'Larkspur'),
+        park('Cobbler Road', 'Old Town'),
+        park('Cobbler Road', 'Old Town'),
+      ]),
+    ).toEqual([
+      'Pocket park, Orchid Parade, Beechcroft',
+      'Pocket park, Station Way',
+      'Pocket park, Orchid Parade, Larkspur',
+      'Pocket park, Cobbler Road, Old Town (1)',
+      'Pocket park, Cobbler Road, Old Town (2)',
+    ]);
   });
 });

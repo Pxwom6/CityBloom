@@ -10,7 +10,6 @@ import { footprint, type Building } from '../world/buildings';
 import { civicDef, civicOnline, civicRect, type Civic } from '../world/civic';
 import { cellsNearPath } from './districts';
 import { ferryWays } from './ferries';
-import { fieldAt } from './pollution';
 import { parkShare, seasonAt, type WeatherState } from './weather';
 
 /**
@@ -181,15 +180,55 @@ export function shoreCrowd(kind: 'marina' | 'fishingpier', w: Sky, hour: number)
 
 // ---------------------------------------------------------------- the sand in use
 
-/** Is something built on this cell: a road, a building or a civic building over its middle? */
-function builtOver(sim: Sim, x: number, z: number): boolean {
-  const at = { x, z };
-  for (const id of sim.net.segHash.queryPoint(x, z, 6))
-    if (sim.net.curve(id).project(at).d < sim.net.halfWidth(id) + 4) return true;
-  for (const id of sim.bldHash.queryPoint(x, z, 4))
+const middle = (k: number): Vec2 => ({
+  x: ((k % GRID_RES) + 0.5) * GRID_CELL,
+  z: (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL,
+});
+
+const roads = new WeakMap<Sim, { beach: number; roads: number; under: Set<number> }>();
+
+/** The painted cells with a road over their middle: found again only when the sand or a road has changed. */
+function underRoads(sim: Sim): Set<number> {
+  const had = roads.get(sim);
+  if (had && had.beach === sim.beachEdits && had.roads === sim.roadEdits) return had.under;
+  const under = new Set<number>();
+  sim.state.beach?.forEach((v, k) => {
+    if (!v) return;
+    const at = middle(k);
+    for (const id of sim.net.segHash.queryPoint(at.x, at.z, 6))
+      if (sim.net.curve(id).project(at).d < sim.net.halfWidth(id) + 4) {
+        under.add(k);
+        return;
+      }
+  });
+  roads.set(sim, { beach: sim.beachEdits, roads: sim.roadEdits, under });
+  return under;
+}
+
+/** The painted cells with a civic building over their middle (there are far fewer of those than of cells). */
+function underCivics(sim: Sim): Set<number> {
+  const under = new Set<number>();
+  const beach = sim.state.beach!;
+  for (const c of sim.state.civics.values()) {
+    const rect = civicRect(c);
+    const r = DMath.hypot(rect.hw, rect.hd) + 4;
+    const i0 = Math.max(0, Math.floor((c.x - r) / GRID_CELL));
+    const i1 = Math.min(GRID_RES - 1, Math.floor((c.x + r) / GRID_CELL));
+    const j0 = Math.max(0, Math.floor((c.z - r) / GRID_CELL));
+    const j1 = Math.min(GRID_RES - 1, Math.floor((c.z + r) / GRID_CELL));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const k = j * GRID_RES + i;
+        if (beach[k] && pointRectDistance(middle(k), rect) < 4) under.add(k);
+      }
+  }
+  return under;
+}
+
+/** Is a building over a point? */
+function underBuilding(sim: Sim, at: Vec2): boolean {
+  for (const id of sim.bldHash.queryPoint(at.x, at.z, 4))
     if (pointRectDistance(at, footprint(sim.state.buildings.get(id)!)) < 4) return true;
-  for (const id of sim.civHash.queryPoint(x, z, 4))
-    if (pointRectDistance(at, civicRect(sim.state.civics.get(id)!)) < 4) return true;
   return false;
 }
 
@@ -209,15 +248,16 @@ export function beachUse(sim: Sim): { open: number[]; dirty: number[]; built: nu
   const out = { open: [] as number[], dirty: [] as number[], built: [] as number[] };
   if (!s.beach) return out;
   const pipes = outflows(sim);
+  const road = underRoads(sim);
+  const civic = underCivics(sim);
   const ground = s.groundPollution;
   const air = s.airPollution;
   for (let k = 0; k < s.beach.length; k++) {
     if (!s.beach[k]) continue;
     const i = k % GRID_RES;
     const j = (k - i) / GRID_RES;
-    const x = (i + 0.5) * GRID_CELL;
-    const z = (j + 0.5) * GRID_CELL;
-    if (builtOver(sim, x, z)) {
+    const at = middle(k);
+    if (road.has(k) || civic.has(k) || underBuilding(sim, at)) {
       out.built.push(k);
       continue;
     }
@@ -227,7 +267,7 @@ export function beachUse(sim: Sim): { open: number[]; dirty: number[]; built: nu
     if (i < GRID_RES - 1) g = Math.max(g, ground[k + 1]!);
     if (j > 0) g = Math.max(g, ground[k - GRID_RES]!);
     if (j < GRID_RES - 1) g = Math.max(g, ground[k + GRID_RES]!);
-    for (const c of pipes) g = Math.max(g, 1 - DMath.hypot(c.x - x, c.z - z) / BEACH.outflow);
+    for (const c of pipes) g = Math.max(g, 1 - DMath.hypot(c.x - at.x, c.z - at.z) / BEACH.outflow);
     (g + BEACH.air * air[k]! >= BEACH.foul ? out.dirty : out.open).push(k);
   }
   return out;
@@ -264,16 +304,13 @@ export function waterHour(sim: Sim): void {
   }
   const use = beachUse(sim);
   const shore = (s.shore ??= { open: 0, dirty: 0 });
-  if (use.open.length !== shore.open || use.dirty.length !== shore.dirty) sim.beachChanged();
+  if (use.open.length !== shore.open || use.dirty.length !== shore.dirty) sim.beachChanged(false);
   shore.open = use.open.length;
   shore.dirty = use.dirty.length;
   const sand = shore.open + shore.dirty;
   const share = sand ? shore.dirty / sand : 0;
   const worst = use.dirty[Math.floor(use.dirty.length / 2)] ?? use.open[0] ?? 0;
-  const info = {
-    x: ((worst % GRID_RES) + 0.5) * GRID_CELL,
-    z: (Math.floor(worst / GRID_RES) + 0.5) * GRID_CELL,
-  };
+  const info = { ...middle(worst) };
   if (!shore.foul && share >= BEACH.closes) {
     shore.foul = true;
     sim.events.push({ kind: 'beachDirty', id: 0, info });
@@ -328,22 +365,32 @@ export function moorings(sim: Sim): number {
   return n;
 }
 
+/** The raster a walk to the beach is worked out on: twice as coarse as the sand's, which is fine enough for a walk. */
+const WALK = GRID_RES / 2;
 const near = new WeakMap<Sim, { edits: number; field: Float32Array }>();
 
-/** How much beach is within a walk of each cell, 0 to 1. It changes only when the sand is painted or taken up. */
-function beachNear(sim: Sim): Float32Array {
-  const had = near.get(sim);
-  if (had && had.edits === sim.beachEdits) return had.field;
-  const cells: number[] = [];
-  sim.state.beach!.forEach((v, k) => v && cells.push(k));
-  const field = reachOf(cells, BEACH.walk / GRID_CELL, BEACH.full);
-  near.set(sim, { edits: sim.beachEdits, field });
-  return field;
+/** How much beach is within a walk of a point, 0 to 1. It changes only when sand is painted or taken up. */
+function beachNear(sim: Sim, x: number, z: number): number {
+  let had = near.get(sim);
+  if (!had || had.edits !== sim.beachEdits) {
+    // Coarse cells, each with the painted cells in it.
+    const cells = new Map<number, number>();
+    sim.state.beach!.forEach((v, k) => {
+      if (!v) return;
+      const c = (Math.floor(k / GRID_RES) >> 1) * WALK + ((k % GRID_RES) >> 1);
+      cells.set(c, (cells.get(c) ?? 0) + 1);
+    });
+    had = { edits: sim.beachEdits, field: spreadOver(WALK, cells, BEACH.walk / (2 * GRID_CELL), BEACH.full) };
+    near.set(sim, had);
+  }
+  const i = Math.max(0, Math.min(WALK - 1, Math.floor(x / (2 * GRID_CELL))));
+  const j = Math.max(0, Math.min(WALK - 1, Math.floor(z / (2 * GRID_CELL))));
+  return had.field[j * WALK + i]!;
 }
 
-/** For every cell, the beach cells within `r` cells of it, nearer ones counting for more: 1 at `full` of them. */
-function reachOf(cells: readonly number[], r: number, full: number): Float32Array {
-  const field = new Float32Array(GRID_RES * GRID_RES);
+/** For every cell of a raster `n` wide, what lies within `r` cells of it, nearer counting for more: 1 at `full`. */
+function spreadOver(n: number, cells: ReadonlyMap<number, number>, r: number, full: number): Float32Array {
+  const field = new Float32Array(n * n);
   const R = Math.floor(r);
   const kernel: number[] = [];
   for (let dj = -R; dj <= R; dj++)
@@ -351,14 +398,14 @@ function reachOf(cells: readonly number[], r: number, full: number): Float32Arra
       const v = 1 - DMath.hypot(di, dj) / r;
       if (v > 0) kernel.push(di, dj, v / full);
     }
-  for (const k of cells) {
-    const ci = k % GRID_RES;
-    const cj = (k - ci) / GRID_RES;
+  for (const [k, many] of cells) {
+    const ci = k % n;
+    const cj = (k - ci) / n;
     for (let e = 0; e < kernel.length; e += 3) {
       const i = ci + kernel[e]!;
       const j = cj + kernel[e + 1]!;
-      if (i < 0 || j < 0 || i >= GRID_RES || j >= GRID_RES) continue;
-      field[j * GRID_RES + i]! += kernel[e + 2]!;
+      if (i < 0 || j < 0 || i >= n || j >= n) continue;
+      field[j * n + i]! += kernel[e + 2]! * many;
     }
   }
   for (let k = 0; k < field.length; k++) if (field[k]! > 1) field[k] = 1;
@@ -369,7 +416,7 @@ function reachOf(cells: readonly number[], r: number, full: number): Float32Arra
 export function beachMood(sim: Sim, b: Building): number {
   const { beach, shore, weather: w } = sim.state;
   if (!beach || !shore || shore.foul || !shore.open) return 0;
-  const by = fieldAt(beachNear(sim), b.x, b.z);
+  const by = beachNear(sim, b.x, b.z);
   if (by <= 0) return 0;
   // The day's warmth, not the hour's: a beach is a comfort at night too, and a walk in winter.
   const warm = clamp01((w.mean + 3 - BEACH.cool) / (BEACH.warm - BEACH.cool));
@@ -377,12 +424,24 @@ export function beachMood(sim: Sim, b: Building): number {
   return BEACH.mood * by * share * (BEACH.winter + (1 - BEACH.winter) * warm) * parkShare(w);
 }
 
+const values = new WeakMap<Sim, { open: number[]; field: Float32Array }>();
+
 /** What the beach adds to each raster cell's land value (`updateLandValue`), or null for nothing. */
 export function shoreValue(sim: Sim): Float32Array | null {
   const { beach, shore } = sim.state;
   if (!beach || shore?.foul) return null;
-  const field = reachOf(beachUse(sim).open, BEACH.valueReach / GRID_CELL, BEACH.valueFull);
+  const { open } = beachUse(sim);
+  // (The same sand open as last time, which is nearly always so: the same answer.)
+  const had = values.get(sim);
+  if (had && had.open.length === open.length && had.open.every((k, i) => k === open[i])) return had.field;
+  const field = spreadOver(
+    GRID_RES,
+    new Map(open.map((k) => [k, 1])),
+    BEACH.valueReach / GRID_CELL,
+    BEACH.valueFull,
+  );
   for (let k = 0; k < field.length; k++) field[k]! *= BEACH.value;
+  values.set(sim, { open, field });
   return field;
 }
 

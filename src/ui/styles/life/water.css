@@ -11,6 +11,6 @@
 .mood-fill.shore-fill {
   background: linear-gradient(90deg, #f3c553, #ef8f3c);
 }
-.shore-done {
+.subbar .btn.shore-done {
   align-self: center;
 }

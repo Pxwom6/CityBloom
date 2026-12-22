@@ -709,7 +709,7 @@ export class WaterLifeRenderer {
     dt: number,
     target: { x: number; z: number },
   ): void {
-    this.sand.show(this.cells.length && !f.mapOn ? 1 - 0.92 * clamp01(f.look.snow * 1.4) : 0);
+    this.sand.show(!!this.cells.length && !f.mapOn, f.look.snow);
     this.stats.bathers = 0;
     if (!this.cells.length) return;
     // People pack up over a few seconds when the rain comes, and drift back when it stops.

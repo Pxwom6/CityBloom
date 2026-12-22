@@ -8,6 +8,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, MeshLambertMaterial } fro
 import type { ClientWorld } from '../client/world';
 import { GRID_CELL, GRID_RES, HEIGHT_STEP } from '../data/world';
 import { PAL } from './palette';
+import { SNOW_COLOUR } from './weather';
 
 /** What `ClientWorld.beach` holds for a cell (`beachView`). */
 const DIRTY = 2;
@@ -225,7 +226,7 @@ function clash(world: ClientWorld, x: number, z: number): boolean {
  */
 export class SandMesh {
   readonly mesh: Mesh;
-  private readonly fade = { value: 1 };
+  private readonly snow = { value: 0 };
 
   constructor() {
     const mat = new MeshLambertMaterial({
@@ -237,7 +238,7 @@ export class SandMesh {
       polygonOffsetUnits: -2,
     });
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uFade = this.fade;
+      sh.uniforms.uSnow = this.snow;
       sh.vertexShader = sh.vertexShader
         .replace(
           '#include <common>',
@@ -250,7 +251,7 @@ export class SandMesh {
           `#include <common>
           varying float vSand;
           varying vec3 vAt;
-          uniform float uFade;
+          uniform float uSnow;
           float sHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
           float sNoise(vec2 q) {
             vec2 i = floor(q), f = fract(q);
@@ -268,8 +269,12 @@ export class SandMesh {
           float fine = sNoise(vAt.xz * 2.6);
           diffuseColor.rgb *= 0.93 + 0.1 * wide + 0.05 * fine;
           diffuseColor.rgb *= 1.0 - 0.2 * (1.0 - smoothstep(0.12, 0.75, vAt.y + (wide - 0.5) * 0.3));
+          // Snow lies on it as on the ground round it (terrain.ts), and never where the waves come.
+          float drift = sNoise(vAt.xz * 0.045) * 0.6 + sNoise(vAt.xz * 0.19) * 0.4;
+          float cover = smoothstep(0.0, 0.45, uSnow * 1.6 - drift * 0.75 + 0.05) * smoothstep(0.5, 0.8, vAt.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOUR} * (0.93 + 0.07 * drift), cover);
           // Under the water it is lost in the deep, not cut off.
-          diffuseColor.a = edge * uFade * smoothstep(-2.2, -0.25, vAt.y + (wide - 0.5) * 0.8);`,
+          diffuseColor.a = edge * smoothstep(-2.2, -0.25, vAt.y + (wide - 0.5) * 0.8);`,
         );
     };
     mat.customProgramCacheKey = () => 'beach-sand';
@@ -282,10 +287,10 @@ export class SandMesh {
     this.mesh.matrixAutoUpdate = false;
   }
 
-  /** How much of the sand shows: not under snow, and not under a data map. */
-  show(k: number): void {
-    this.fade.value = k;
-    this.mesh.visible = k > 0.02 && this.mesh.geometry.hasAttribute('position');
+  /** Shown, but not under a data map, whose ground it would hide; and as snowy as the ground round it. */
+  show(on: boolean, snow: number): void {
+    this.snow.value = snow;
+    this.mesh.visible = on && this.mesh.geometry.hasAttribute('position');
   }
 
   /** Lay it again over these cells. */

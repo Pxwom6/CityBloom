@@ -954,11 +954,13 @@ export class Sim {
   private beachDirty = false;
   /** Times the sand has changed in this sim, so what is worked out from it can be kept until it does. */
   beachEdits = 0;
+  /** The same for the roads. */
+  roadEdits = 0;
 
   /** The beach was painted or taken up (City Life): tell the client. */
-  beachChanged(): void {
+  beachChanged(painted = true): void {
     this.beachDirty = true;
-    this.beachEdits++;
+    if (painted) this.beachEdits++;
   }
 
   /** Is something that unlocks at `population` available? (Unlocks keep once reached.) */
@@ -1143,6 +1145,7 @@ export class Sim {
   }
 
   markNetworkChanged(): void {
+    this.roadEdits++;
     this.graphCache = null;
     this.fullGraphCache = null;
     this.islandCache = null;

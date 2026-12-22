@@ -205,7 +205,7 @@ function Fact(p: { icon: typeof IconTrophy; big: string; tail?: string; small?: 
       <Pic />
       <span>
         <strong>
-          {p.big}
+          {p.small ? <b>{p.big}</b> : p.big}
           {p.tail && <i> {p.tail}</i>}
         </strong>
         {p.small && <small>{p.small}</small>}
@@ -358,7 +358,7 @@ function BoardPlace(p: { r: BoardRow; ok: boolean; you: boolean }) {
 }
 
 /** Places nobody has taken yet, so a young board is still a podium. */
-function OpenPlaces({ from }: { from: number }) {
+function OpenPlaces({ from, ask = true }: { from: number; ask?: boolean }) {
   return (
     <>
       {[1, 2, 3]
@@ -368,7 +368,7 @@ function OpenPlaces({ from }: { from: number }) {
             <span class="crank">
               <b>{n}</b>
             </span>
-            <span class="cname">{n === from ? 'You?' : ''}</span>
+            <span class="cname">{ask && n === from ? 'You?' : ''}</span>
           </li>
         ))}
     </>
@@ -594,7 +594,9 @@ function ChallengeBoard({ now }: { now: ChallengeNow }) {
             {shown.map((r) => (
               <BoardPlace key={r.id} r={r} ok={r.checked || !!checked[r.id]} you={yours(r)} />
             ))}
-            {rows.length < 3 && <OpenPlaces from={rows.length + 1} />}
+            {rows.length < 3 && (
+              <OpenPlaces from={rows.length + 1} ask={tab !== 'last' && !rows.some(yours)} />
+            )}
           </ol>
           {rows.length > shown.length && (
             <button class="mbtn quiet" data-testid="board-all" onClick={() => setAll(true)}>

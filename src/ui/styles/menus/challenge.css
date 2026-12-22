@@ -1,5 +1,10 @@
 /* The weekly challenge, Send it in and Make a timelapse (the menu refresh, docs/plans/menu-refresh.md); the shared pieces are ../menus.css. */
 
+/* A tap shows in the button itself, not as the browser's blue box over it. */
+:is(.cscreen, .cend, .crun, .sscreen, .tlsection, .tlcard) {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* ——— The weekly challenge: a poster for the week, and the board beside it ——— */
 .cscreen .mscreen-body {
   display: grid;
@@ -204,6 +209,10 @@
   letter-spacing: -0.01em;
   line-height: 1.15;
   overflow-wrap: break-word;
+}
+.cfact strong b {
+  font-weight: inherit;
+  white-space: nowrap;
 }
 .cfact strong i {
   font-size: 0.8em;
@@ -502,6 +511,7 @@
 }
 .cboard > p {
   margin: 0;
+  font-size: var(--font-size-sm);
   text-align: center;
 }
 .clast {
@@ -575,7 +585,7 @@
 }
 .cgroup-join {
   display: flex;
-  flex: 1 1 15rem;
+  flex: 1 1 17rem;
   gap: 0.5rem;
 }
 .cgroup-join input {
@@ -585,7 +595,7 @@
   text-transform: none;
 }
 .cgroup-actions > .mbtn {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
 }
 .cgroup-actions .neg {
   flex: 1 1 100%;
@@ -919,11 +929,11 @@
 #ui[data-phone] .cgroup-actions > .mbtn {
   flex: 1 1 100%;
 }
-#ui[data-phone][data-orient='landscape'] :is(.cgroups, .scall) .mempty {
+#ui[data-phone][data-orient='landscape'] :is(.cboard, .scall) .mempty {
   gap: 0.3rem;
   padding: 0.8rem;
 }
-#ui[data-phone][data-orient='landscape'] :is(.cgroups, .scall) .mempty > span {
+#ui[data-phone][data-orient='landscape'] :is(.cboard, .scall) .mempty > span {
   display: none;
 }
 #ui[data-phone] :is(.cgroup, .cgroup-join input, .cend-post input) {
@@ -1290,6 +1300,9 @@
 }
 #ui:is([data-width='xs']:not([data-phone]), [data-phone][data-orient='portrait']) :is(.scols, .scard) {
   grid-template-columns: minmax(0, 1fr);
+}
+#ui[data-width='xs']:not([data-phone]) .sshot {
+  max-height: 14rem;
 }
 #ui:is([data-width='xs']:not([data-phone]), [data-phone][data-orient='portrait']) .sright {
   padding: var(--space-3) 0 0;

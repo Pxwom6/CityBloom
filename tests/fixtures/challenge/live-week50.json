@@ -1,0 +1,493 @@
+{
+  "v": 1,
+  "week": 50,
+  "def": {
+    "id": "week-50",
+    "name": "Boom town: small map",
+    "blurb": "Grow as big as you can, fast.",
+    "brief": "Grow as big as you can, fast. Build only within 650 m of where the highway comes in. You have 4 years.",
+    "save": "",
+    "months": 48,
+    "stars": [
+      { "months": 24, "label": "Within two years" },
+      { "months": 18, "label": "Within eighteen months" }
+    ],
+    "goals": [{ "measure": "population", "label": "1,500 residents", "min": 1500 }],
+    "limits": [{ "kind": "area", "size": 650, "label": "Only near the highway" }],
+    "disasters": false,
+    "elections": false,
+    "hints": [
+      "Power, water and a steady supply of zoned land keep a town growing.",
+      "Space is tight: build up, not out."
+    ],
+    "week": 50,
+    "seed": "cl6",
+    "preset": "lakes",
+    "template": "boom",
+    "twist": "smallMap",
+    "funds": 60000,
+    "extra": {
+      "measure": "population",
+      "perMille": 200,
+      "cap": 4000,
+      "label": "a point for every 5 residents"
+    }
+  },
+  "entries": [
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "avenue",
+        "points": [
+          { "x": 24, "z": 1000 },
+          { "x": 504, "z": 1000 }
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 120, "z": 840 },
+          { "x": 120, "z": 1160 }
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 216, "z": 840 },
+          { "x": 216, "z": 1160 }
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 312, "z": 840 },
+          { "x": 312, "z": 1160 }
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 408, "z": 840 },
+          { "x": 408, "z": 1160 }
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "zone",
+        "zone": "R",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 900 },
+            { "x": 504, "z": 900 }
+          ],
+          "radius": 70
+        }
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "zone",
+        "zone": "C",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 1020 },
+            { "x": 504, "z": 1020 }
+          ],
+          "radius": 22
+        }
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "zone",
+        "zone": "R",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 1090 },
+            { "x": 264, "z": 1090 }
+          ],
+          "radius": 50
+        }
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "zone",
+        "zone": "I",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 284, "z": 1110 },
+            { "x": 504, "z": 1110 }
+          ],
+          "radius": 50
+        }
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "park_small",
+        "x": 236.00000000000006,
+        "z": 981.0000000000001,
+        "angle": 0,
+        "side": 1
+      }
+    },
+    {
+      "tick": 360,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "wind",
+        "x": 422.5,
+        "z": 1020,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 360,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "pump",
+        "x": 134.5,
+        "z": 860,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 360,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "septic",
+        "x": 394.5,
+        "z": 1019,
+        "angle": 1.5707963267948966,
+        "side": -1
+      }
+    },
+    {
+      "tick": 1080,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "coal",
+        "x": 438.49999999999994,
+        "z": 1051.9999999999995,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 2160,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "pump",
+        "x": 105.5,
+        "z": 860,
+        "angle": 1.5707963267948966,
+        "side": -1
+      }
+    },
+    { "tick": 2520, "cmd": { "type": "takeLoan", "amount": 25000 } },
+    {
+      "tick": 2520,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 600, "z": 840 },
+          { "x": 600, "z": 1160 }
+        ]
+      }
+    },
+    {
+      "tick": 2880,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "septic",
+        "x": 394.50000000000006,
+        "z": 1039.0000000000002,
+        "angle": 1.5707963267948966,
+        "side": -1
+      }
+    },
+    {
+      "tick": 2880,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "firestation",
+        "x": 426.5,
+        "z": 864,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 2880,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "primary",
+        "x": 389.50000000000006,
+        "z": 868.0000000000001,
+        "angle": 1.5707963267948966,
+        "side": -1
+      }
+    },
+    {
+      "tick": 11520,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "clinic",
+        "x": 238,
+        "z": 1021.0000000000001,
+        "angle": 0,
+        "side": -1
+      }
+    },
+    {
+      "tick": 15840,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "works",
+        "x": 430.5,
+        "z": 900,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 20160,
+      "cmd": { "type": "placeBuilding", "def": "landfill", "x": 60, "z": 965, "angle": 0, "side": 1 }
+    },
+    {
+      "tick": 35280,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "avenue",
+        "points": [
+          { "x": 24, "z": 620 },
+          { "x": 504, "z": 620 }
+        ]
+      }
+    },
+    {
+      "tick": 35280,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "avenue",
+        "points": [
+          { "x": 36, "z": 1000 },
+          { "x": 36, "z": 620 }
+        ]
+      }
+    },
+    {
+      "tick": 35280,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 120, "z": 460 },
+          { "x": 120, "z": 780 }
+        ]
+      }
+    },
+    {
+      "tick": 35280,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 120, "z": 780 },
+          { "x": 120, "z": 840 }
+        ]
+      }
+    },
+    {
+      "tick": 35280,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 216, "z": 780 },
+          { "x": 216, "z": 840 }
+        ]
+      }
+    },
+    {
+      "tick": 35280,
+      "cmd": {
+        "type": "zone",
+        "zone": "R",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 520 },
+            { "x": 504, "z": 520 }
+          ],
+          "radius": 70
+        }
+      }
+    },
+    {
+      "tick": 35280,
+      "cmd": {
+        "type": "zone",
+        "zone": "R",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 640 },
+            { "x": 504, "z": 640 }
+          ],
+          "radius": 22
+        }
+      }
+    },
+    {
+      "tick": 35280,
+      "cmd": {
+        "type": "zone",
+        "zone": "R",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 710 },
+            { "x": 264, "z": 710 }
+          ],
+          "radius": 50
+        }
+      }
+    },
+    {
+      "tick": 35280,
+      "cmd": {
+        "type": "zone",
+        "zone": "I",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 284, "z": 730 },
+            { "x": 504, "z": 730 }
+          ],
+          "radius": 50
+        }
+      }
+    },
+    {
+      "tick": 36360,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "septic",
+        "x": 394.49999999999994,
+        "z": 1059,
+        "angle": 1.5707963267948966,
+        "side": -1
+      }
+    },
+    {
+      "tick": 37080,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "park_small",
+        "x": 230.49999999999997,
+        "z": 799.9999999999998,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 38880,
+      "cmd": {
+        "type": "zone",
+        "zone": "I",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 1090 },
+            { "x": 264, "z": 1090 }
+          ],
+          "radius": 50
+        }
+      }
+    },
+    {
+      "tick": 38880,
+      "cmd": {
+        "type": "zone",
+        "zone": "I",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 710 },
+            { "x": 264, "z": 710 }
+          ],
+          "radius": 50
+        }
+      }
+    },
+    {
+      "tick": 39240,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "septic",
+        "x": 421.5,
+        "z": 1079,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 39960,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "pump",
+        "x": 140,
+        "z": 601.0000000000002,
+        "angle": 0,
+        "side": 1
+      }
+    },
+    {
+      "tick": 40320,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "septic",
+        "x": 394.5,
+        "z": 1079,
+        "angle": 1.5707963267948966,
+        "side": -1
+      }
+    }
+  ],
+  "end": 41340,
+  "hash": "aae4c506",
+  "score": 5230
+}

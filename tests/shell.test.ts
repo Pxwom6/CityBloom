@@ -11,6 +11,7 @@ import { monthlyRates } from '../src/sim/systems/economy';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { buildTown, connectPoint, newSim, road, serveTown } from './helpers';
 import { TUTORIAL } from '../src/client/tutorial';
+import { ClientWorld } from '../src/client/world';
 import type { Game } from '../src/game';
 
 describe('settings', () => {
@@ -135,11 +136,21 @@ describe('the first road (P9)', () => {
     const sim = newSim();
     expect([...sim.state.net.segments.values()].map((s) => s.type).sort()).toEqual(['highway', 'mainline']);
     const step = TUTORIAL.find((t) => t.title === 'Lay a road')!;
-    const asGame = () => ({ world: { netState: sim.state.net } }) as unknown as Game;
+    const asGame = () => ({ world: new ClientWorld(sim.snapshot()) }) as unknown as Game;
     sim.advance(TICKS_PER_HOUR * 3);
     expect(step.done!(asGame())).toBe(false);
     expect(sim.state.progress.achievements.firstStreet).toBeUndefined();
-    road(sim, [connectPoint(sim), { x: connectPoint(sim).x + 120, z: connectPoint(sim).z }]);
+    // A street beside the highway's end, joined to nothing: nobody can ever move in along it.
+    const c = connectPoint(sim);
+    road(sim, [
+      { x: c.x + 126, z: c.z + 90 },
+      { x: c.x + 306, z: c.z + 90 },
+    ]);
+    sim.advance(TICKS_PER_HOUR * 2);
+    expect(step.done!(asGame())).toBe(false);
+    expect(sim.state.progress.achievements.firstStreet).toBeUndefined();
+    // Joined to the highway, both are.
+    road(sim, [c, { x: c.x + 126, z: c.z + 90 }]);
     expect(step.done!(asGame())).toBe(true);
     sim.advance(TICKS_PER_HOUR);
     expect(sim.state.progress.achievements.firstStreet).toBeDefined();

@@ -59,7 +59,8 @@ export function rollCollectionDay(c: Civic): void {
   c.collection = { today: emptyDay(), last: c.collection?.today ?? emptyDay() };
 }
 
-function full(c: Civic): boolean {
+/** A site that takes no more: a landfill with no room, a plant that has done its day’s work. */
+export function garbageFull(c: Civic): boolean {
   const g = civicDef(c).garbage!;
   if (g.storage !== undefined) return c.stored >= g.storage;
   if (g.process !== undefined) return c.processedToday >= g.process;
@@ -84,7 +85,7 @@ export function dispatchGarbage(sim: Sim): void {
   }
   for (const c of facilities) {
     let free = trucksFor(sim, c) - c.out;
-    if (free <= 0 || full(c)) continue;
+    if (free <= 0 || garbageFull(c)) continue;
     const seg = s.net.segments.get(c.access!.seg);
     if (!seg) continue;
     const node = g.index.get(c.access!.s < sim.net.curve(seg.id).length / 2 ? seg.a : seg.b);
@@ -154,7 +155,7 @@ export function garbageCovered(sim: Sim): Set<number> {
   const g = sim.graph();
   const covered = new Set<number>();
   for (const c of s.civics.values()) {
-    if (!civicDef(c).garbage || !c.access || full(c) || !civicOnline(c)) continue;
+    if (!civicDef(c).garbage || !c.access || garbageFull(c) || !civicOnline(c)) continue;
     const seg = s.net.segments.get(c.access.seg);
     if (!seg) continue;
     const node = g.index.get(c.access.s < sim.net.curve(seg.id).length / 2 ? seg.a : seg.b);

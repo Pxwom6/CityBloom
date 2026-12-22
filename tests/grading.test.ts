@@ -68,7 +68,7 @@ describe('graded road profiles (M13)', () => {
     expect(v.raisedLength).toBeGreaterThan(40);
     const far = gradeProfile(line(100), () => 10, 'street', 10, 40);
     expect(far.fail?.reason).toMatch(/Too steep: the ends are 30 m apart/);
-    expect(far.fail?.reason).toMatch(/climb 16\s%/);
+    expect(far.fail?.reason).toMatch(/climb 16%/);
     expect(far.fail?.reason).toMatch(/longer|wind/);
   });
 

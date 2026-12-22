@@ -172,7 +172,7 @@ describe('M37 spies between friends, end to end', () => {
     expect(plant.damage).toBe(INTEL.sabotageClosed);
     const log = sam.sim.state.war!.intel!.results.at(-1)!.text;
     expect(log).toBe(
-      `Saboteurs from Adaville closed the ${CIVIC.get(plant.def)!.name.toLowerCase()} for a day`,
+      `Saboteurs from Adaville closed the ${CIVIC.get(plant.def)!.name.toLowerCase()} for a month`,
     );
     // Taken once: the region has forgotten it, and the city keeps its mark.
     expect(sam.sim.state.war!.taken?.some((k) => k.startsWith('1:op:op-'))).toBe(true);

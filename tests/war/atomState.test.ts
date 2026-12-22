@@ -223,7 +223,7 @@ describe('M40: the stage of the race', () => {
       fuel: 0,
       fuelWait: null,
       bomb: null,
-      buildWhy: 'The bomb needs a full load of fuel (0 % made)',
+      buildWhy: 'The bomb needs a full load of fuel (0% made)',
       have: false,
       launch: null,
       launchWhy: null,

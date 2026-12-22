@@ -46,18 +46,20 @@ found by its code (six characters for an online one; one on someone's computer h
 like `A7KQ2M-BCDF-GHJK-MNPQ`, which the invite link carries), and nobody sees anything about you but
 the name and colour you choose.
 
-- **One city together (co-op, up to 8).** Main menu → **Multiplayer** → **Play with friends** (or type a friend's code straight into **Join with a code** there): pick a name and a
-  colour, then **Host online** (the city lives in an online room on Cloudflare and waits there between
-  sessions) or **Host on this computer** (your browser is the room; friends play while you're there). Or, in a
-  city you're already playing, pause (Escape) → **Invite friends**. Send your friends the invite
-  link from the room button by the city's name; opening it drops them straight into the city.
+- **One city together (co-op, up to 8).** Main menu → **Multiplayer** → **Play with friends** (or type a
+  friend's code straight into **Join with a code** there): pick a name and a colour, then **Play one city
+  together** and host it online (the city lives in an online room on Cloudflare and waits there between
+  sessions). **Another way to host** has **Host on this computer** (your browser is the room; friends play
+  while you're there). Or, in a city you're already playing, pause (Escape) → **Invite friends**. Send your
+  friends the invite link from the room button by the city's name; opening it drops them straight into the city.
   Everyone builds on the same map with the same money; you see each other's cursors and what's in
   their hands, **Shift+G** over the map points the others at a spot, the room panel has a short
   chat and **Follow** to ride along with someone's view. The host decides who may do what (taxes,
   policies, big projects, bulldozing others' work, spending above a limit, pausing) and can lock the
   room, mute someone, turn the chat off or remove a player.
-- **A shared region (up to 4 cities).** Open your city → **Region** (Shift+N) → **Start a region**,
-  and give friends the code; each brings their own city with **Join**. Your cities take the places
+- **A shared region (up to 4 cities).** On the same screen pick **Each our own city, side by side** (or open
+  your city → **Region**, Shift+N → **Start a region**) and give friends the code; each brings their own city
+  with **Join**. Your cities take the places
   of the neighbouring towns: you trade power, water and garbage (each city settles its deals every
   game month on its own clock), share commuters and shoppers along the highway, pay together for
   **Sunfield Commons** (the biggest giver builds it, everyone who gave shares its power) and can
@@ -69,8 +71,8 @@ the name and colour you choose.
 
 A short game against your mates, the length of a lunch break. Main menu → **Multiplayer** → **Quick match**: the host
 picks **Race** (first to 5,000, 10,000 or 15,000 residents), **Rich list**, **Happy town** or **Mixed**,
-a 15-, 20- or 30-minute timer and a map, then hosts online or on their own computer; two to four friends
-join by the code or the invite link. Everyone founds their own small city on the same map, side by side,
+a 15-, 20- or 30-minute timer and the land, then hosts online (or, under **Another way to host**, on their
+own computer); two to four of you play, joining by the code or the invite link. Everyone founds their own small city on the same map, side by side,
 with a fast start (more money, quicker growth). After a five-second countdown the clock runs at 3× for
 everyone, with no pausing. A scoreboard along the top shows every city's score and the time left, six
 quick reactions (and chat, if the host allows it) keep it lively, and tapping a rival's name peeks at
@@ -123,8 +125,8 @@ Home Screen** makes Citybloom an app of its own.
 
 - **"Couldn't connect directly to the host's computer"**: some home, school and office networks
   block direct connections between browsers. Try another network (a phone's hotspot often works),
-  or let a friend on a different network host, or use **Host online**, which goes through a server
-  and works on any network.
+  or let a friend on a different network host, or host online, which goes through a server and works on
+  any network.
 - **"The host's game has closed, and the room with it"**: a room on someone's computer runs in
   their browser, so it closes when they leave; everyone keeps a copy of the city to play alone.
 - **"This room is full"**: 8 players are in it (players who are away don't count); try again when
@@ -171,22 +173,25 @@ produced, so any change makes a new version.
 
 ## Play
 
-The main menu opens over a small town that keeps living in the background. Choose **Play** → **New city**
-(a first-timer can press **Start with the tutorial** under Play instead),
-pick a map (river, coast, lakes or highlands, or one of your own from the map editor), a seed, a difficulty, and whether you want sandbox
-money, random disasters or elections. The tutorial is on for your first city: eighteen short steps to a
-town of 1,000, an arrow at the button to press, the camera flying to what matters, and a first fire, power
-cut or jam explained the moment it happens. **Learn** (main menu → **Play**) has short lessons on small towns
-made for them (traffic, money, services, disasters, districts, friends, war, making buildings). The basics:
+The main menu opens over a small town that keeps living in the background, with **Continue** and a picture of
+your latest city once you have one. Choose **Play** → **New city** (a first-timer can press **Start with the
+tutorial** under Play instead). The land stands there as a model on its table, to turn round and to shuffle
+for another: a river valley, a coastal bay, lakelands or highlands, or a map of your own from the map editor
+(the map code gives a mate the same one). Name your town, say how hard it should be, and switch on what you
+want: random disasters, elections, rival neighbours, the tutorial, a sandbox with money to burn. The tutorial
+is on for your first city: eighteen short steps to a town of 1,000, an arrow at the button to press, the
+camera flying to what matters, and a first fire, power cut or jam explained the moment it happens. **Learn**
+(main menu → **Play**) has short lessons on small towns made for them (traffic, money, services, disasters,
+districts, friends, war, making buildings). The basics:
 
 1. **Roads** off the highway: drag to draw a straight road, or click point to point to keep going;
    the curve tool takes a start, a bend and an end, and the free tool follows the mouse. Over hills
-   the ground is cut and filled so a road climbs no steeper than its type allows (streets 16 %,
-   avenues 12 %, boulevards 8 %), with a viaduct across deep dips: the ghost shows the road at its
+   the ground is cut and filled so a road climbs no steeper than its type allows (streets 16%,
+   avenues 12%, boulevards 8%), with a viaduct across deep dips: the ghost shows the road at its
    built height, turning amber near the limit and red where it's too steep, and the hint gives the
    climb, the earthworks' cost, or what would fix it.
 2. **Zones** beside them: residential, commercial and industrial. Buildings grow on their own when
-   there's demand (the R, C and I bars in the top bar tell you what the city wants, and why).
+   there's demand (the R, C and I bars in the top bar tell you what the city wants; press them to see why).
 3. **Power, water and sewage** from the Utilities menu. Homes without them empty out.
 4. **Garbage, fire, police, health, schools and parks** as the town grows. The advisors say what's
    missing, and the data maps show where. Click a landfill to see whether its trucks keep up, and
@@ -333,24 +338,26 @@ along with a car, bus or passer-by, and save a PNG at up to twice the screen's r
 | Every shortcut on one card | | | ? |
 | Debug panel (FPS, cheats) | | | backtick |
 
-The game tells a trackpad from a mouse by what it sends; Settings → Pointing device fixes it to
-one or the other. Undo reaches back 30 actions (building, zoning, bulldozing, road changes, moves)
+The game tells a trackpad from a mouse by what it sends; Settings → Controls → **Pointing
+device** fixes it to one or the other. Undo reaches back 30 actions (building, zoning, bulldozing, road changes, moves)
 and gives the money back; if something has grown on top since, it says so instead.
 
 In the map editor the brushes take [ ] for size and , . for strength, and holding the button keeps
 a brush working; its bar has the map's name and climate, the check, save, export and play.
 
-The pause menu (Escape) has save, load, settings (graphics quality, shadows, draw distance,
-interface size, pointing device, volumes, edge scrolling, disasters, elections, autosave) and export/import of `.citybloom`
-save files. The city autosaves every few minutes.
+The pause menu (Escape) has save, load, settings (Graphics, Sound, Game and Controls) and export/import of
+`.citybloom` save files. A city autosaves every few minutes, and each city keeps one autosave of its own: the
+one you played last is **Continue** on the main menu, and starting or opening another puts it aside by name
+rather than writing over it. A city you play alone waits while its tab is out of sight, saved as it stands, and
+goes on when you come back; shared cities, regions and matches carry on without you.
 
 ### Your own buildings
 
 Make a building of your own and put it in your city: a landmark of 1×1 to 4×4 cells, or a new look for a
-building you place. **My buildings** (Tourism and landmarks → My buildings…) keeps them, and its
-**Workshop** walks you through it in five steps: pick what to make, make it (the prompt for an AI 3D tool
-written for you, or the basics in Blender), check it (what's wrong, why, and how to fix it), see it in a
-street by day and night, then place or share it. The guide, with a worked example:
+building you place. **My buildings** (Tourism and landmarks → My buildings…, or main menu → **Create**) keeps
+them, and its **Workshop** walks you through it in five steps: pick what to make, make it (the prompt for an
+AI 3D tool written for you, or the basics in Blender), check it (what's wrong, why, and how to fix it), see it
+in a street by day and night, then place or share it. The guide, with a worked example:
 [docs/making-buildings.md](docs/making-buildings.md). Friends in a shared city see your buildings too.
 
 **Send it in**: a building from My buildings, or an idea from the main menu's **Send an idea** (a
@@ -369,11 +376,11 @@ repairs, and roads that are cratered mend.
 
 **Turning it on**
 
-- **A city of your own:** on the New city screen tick **Rival neighbours**. The neighbouring towns then
+- **A city of your own:** on the New city screen turn on **Rival neighbours**. The neighbouring towns then
   arm month by month, each with a character (aggressive, cautious, mercantile, honourable or
-  treacherous), and in time raid, trade and bargain with you. The tick isn't remembered: every new city
+  treacherous), and in time raid, trade and bargain with you. The switch isn't remembered: every new city
   starts at peace.
-- **A shared region:** its host decides. Tick **War in the region** on the New city screen when starting
+- **A shared region:** its host decides. Turn on **War in the region** on the New city screen when starting
   the region, or later in the Region panel (Shift+N), and choose how far it may go (**Skirmishes only**,
   **Up to war** or **Total war allowed**) and whether **Superweapons** are allowed. Turning war off again
   ends every war in plain peace; cities keep what they built. Everyone else in the region sees the rules
@@ -502,8 +509,8 @@ The simulation is pure, deterministic TypeScript running in a Web Worker (`src/s
 renders a mirror of it (`src/client`, `src/render`) and every player action is a command, so the
 same seed and commands always give the same city. Balancing numbers live in `src/data`.
 
-- `SPEC.md`, `SPEC-2.md`, `SPEC-3.md`, `SPEC-4.md`: the briefs (the game, phase 2's features,
-  phase 3's graphics, phase 4's multiplayer).
+- `SPEC.md`, `SPEC-2.md` to `SPEC-6.md`: the briefs (the game, phase 2's features, phase 3's graphics,
+  phase 4's multiplayer, phase 5's war, phase 6's playing with friends).
 - `relay/`: the rooms and regions for playing with friends (the local relay, the Cloudflare Worker,
   and the room code a host's browser runs), with their own tests in `relay/tests`.
 - `docs/models/PROMPTS.md`: the model spec and a prompt for every building; `PROMPTS-2.md`, `PROMPTS-3.md`, …

@@ -1,4 +1,4 @@
-/** Pure layout rules for the interface (no DOM, so tests can pin them). */
+/** Layout rules for the interface: pure, so tests can pin them, but for `markMore`. */
 
 export type WidthClass = 'xs' | 's' | 'm' | 'l';
 export type BarsClass = 'compact' | 'tight' | 'full';
@@ -15,6 +15,21 @@ export const SCENARIO_TIGHT_BELOW_REM = 90;
 export function widthClass(rem: number): WidthClass {
   return rem < 60 ? 'xs' : rem < 68 ? 's' : rem < 78 ? 'm' : 'l';
 }
+
+/** What stands beside a menu, by the town (`#ui[data-beside]`). */
+export type BesideClass = 'none' | 'menu';
+
+/**
+ * Whether there's room beside the main menu (27 rem) for notices, in a window `rem` wide in scaled rem:
+ * `none` in a narrow window or on a phone, where they go under the name. (A media query's rem doesn't grow
+ * with the interface size; this does.)
+ */
+export function besideClass(rem: number, phone: boolean): BesideClass {
+  return phone || rem < 56 ? 'none' : 'menu';
+}
+
+/** A window lower than this in scaled rem (`#ui[data-short]`) has the main menu closer together. */
+export const SHORT_BELOW_REM = 45;
 
 /**
  * `#ui[data-bars]`: `compact` below the width the bottom toolbar needs, when it wraps onto two rows
@@ -59,15 +74,31 @@ export function tipShift(left: number, right: number, viewport: number, margin =
 }
 
 /**
- * Whether the top bar folds its lesser buttons into the More menu because they don't fit beside what
- * it shows now (phase 5 checks: a raid's or a bomb's chip, a nuclear winter's badge, pushed the speed
- * buttons and the menu off a 1280 px window). `content` is the bar's content width now (px), `room`
- * the most it may be, `saved` what folding saves (measured when it last folded). Folded, it unfolds
- * only once the unfolded bar would fit with a few px to spare, so it doesn't flicker at the edge.
+ * How far the top bar folds: 0 not at all, 1 its lesser buttons into the More menu, 2 pinched as well, 3
+ * (a phone held sideways only) without the population.
  */
-export function topbarFolds(folded: boolean, content: number, room: number, saved: number): boolean {
-  if (!folded) return content > room + 1;
-  return content + saved > room - 8;
+export type TopbarFold = 0 | 1 | 2 | 3;
+
+/**
+ * How far the top bar folds for what it shows now to fit (phase 5 checks: a raid's or a bomb's chip, a
+ * nuclear winter's badge, pushed the speed buttons and the menu off a 1280 px window). One step a call:
+ * `content` is the bar's content width as it is now (px), `room` the most it may be, `saved` what the
+ * last step of folding saved (measured then). It unfolds a step only once that would fit with a few px
+ * to spare, so it doesn't flicker at the edge. The second step (the polish update) drops the jobs, the
+ * time of day and the longer words: on a 1,100 px window, whose bar is always folded, $21,815,643 beside
+ * "Atom bomb from Adaville in 7:12" still pushed the menu button out of the window. `most` is the last step
+ * this window has: the third is for the narrowest phones sideways, where a raid still cost the menu button.
+ */
+export function topbarFolds(
+  fold: TopbarFold,
+  content: number,
+  room: number,
+  saved: number,
+  most: 2 | 3 = 2,
+): TopbarFold {
+  if (content > room + 1) return Math.min(fold + 1, most) as TopbarFold;
+  if (fold && content + saved <= room - 8) return (fold - 1) as TopbarFold;
+  return fold;
 }
 
 /**
@@ -87,4 +118,53 @@ export function moreOf(scrollLeft: number, width: number, content: number): 'end
   const after = content - width - scrollLeft > 4;
   const before = scrollLeft > 4;
   return after && before ? 'both' : after ? 'end' : before ? 'start' : '';
+}
+
+/**
+ * Keep a sideways-scrolling row's `data-more` (`moreOf`, which fades that end of it) right as it scrolls and
+ * as its contents change size. Returns what stops it.
+ */
+export function markMore(row: HTMLElement): () => void {
+  const mark = () => {
+    row.dataset.more = moreOf(row.scrollLeft, row.clientWidth, row.scrollWidth);
+  };
+  mark();
+  row.addEventListener('scroll', mark, { passive: true });
+  const watch = new ResizeObserver(mark);
+  watch.observe(row);
+  for (const child of row.children) watch.observe(child);
+  return () => {
+    row.removeEventListener('scroll', mark);
+    watch.disconnect();
+  };
+}
+
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Where on a phone's screen a spot of the map should move to, to be seen beside an open sheet: `at` is where
+ * it is now and `free` the part of the map nothing covers (px). Under something, or as good as (`near` its
+ * edge), it moves to `margin` inside that part, less where the part is small; in plain sight, or off the
+ * screen, not at all (null).
+ */
+export function clearSpot(
+  at: { x: number; y: number },
+  free: Box,
+  screen: { width: number; height: number },
+  margin = 56,
+  near = 12,
+): { x: number; y: number } | null {
+  if (at.x < 0 || at.y < 0 || at.x > screen.width || at.y > screen.height) return null;
+  const within = (v: number, lo: number, hi: number) => {
+    if (v >= lo + near && v <= hi - near) return v;
+    const m = Math.min(margin, Math.max(0, (hi - lo) / 2));
+    return Math.min(Math.max(v, lo + m), hi - m);
+  };
+  const to = { x: within(at.x, free.left, free.right), y: within(at.y, free.top, free.bottom) };
+  return to.x === at.x && to.y === at.y ? null : to;
 }

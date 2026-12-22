@@ -169,7 +169,7 @@ test('M6: upgrade a road, run buses, click a car and cross the river', async ({ 
   expect((await page.evaluate((cz) => window.__game!.segmentAt(216, cz - 120), cz))!.type).toBe('avenue');
   await page.keyboard.press('Escape');
 
-  // A bus depot and stops, placed through the Buses category.
+  // A bus depot and stops, placed through the Transit category.
   await page.getByTestId('tool-transit').click();
   await expect(page.getByTestId('place-options')).toBeVisible();
   await page.getByTestId('place-busdepot').click();

@@ -42,6 +42,11 @@ export interface SaveMeta {
    */
   timelapse?: string;
   /**
+   * The city's name for itself (`src/client/autosave.ts`), written by the page beside the city, never
+   * the sim's: whose an autosave is, so one city's never lands on another's. Older saves have none.
+   */
+  city?: string;
+  /**
    * The players' own models its buildings wear (M46), written by the page beside the city so it opens
    * anywhere with them: each checked again when the city opens. Older saves have none.
    */
@@ -74,6 +79,12 @@ export interface SaveFile {
   version: number;
   meta: SaveMeta;
   state: unknown;
+}
+
+/** A finished save (`saveBytes.ts`): the bytes it is kept in, and the parts of its head the lists show. */
+export interface PackedSave {
+  meta: Omit<SaveMeta, 'run' | 'models'>;
+  data: Uint8Array;
 }
 
 /** migrations[v] converts an encoded state of version v into version v + 1. */

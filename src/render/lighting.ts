@@ -30,28 +30,29 @@ interface Key {
  * Day/night keyframes by hour; everything in between is interpolated. Phase 3 (M26) adds the
  * blue hour before sunrise and after sunset (deep blue sky, violet horizon, a cool fill) and the
  * golden hour after sunrise and before sunset (a low warm sun, amber horizon, warm fill), and
- * gives the night a clearer blue.
+ * gives the night a clearer blue. The polish update lights the night by a proper moon: five game
+ * hours in twelve are dark, and from the height a player builds at the town was near-black green.
  */
 const KEYS: Key[] = [
   {
     h: 0,
     zenith: '#07102b',
     horizon: '#1c2a52',
-    sun: '#9db2ea',
-    sunI: 0.3,
-    hemiSky: '#3a4c8a',
-    hemiGround: '#1a1f33',
-    hemiI: 0.42,
+    sun: '#b4c8ff',
+    sunI: 0.85,
+    hemiSky: '#6f8ae0',
+    hemiGround: '#2c3560',
+    hemiI: 0.84,
   },
   {
     h: 4.6,
     zenith: '#0b1535',
     horizon: '#26325e',
-    sun: '#9db2ea',
-    sunI: 0.28,
-    hemiSky: '#3c4e8c',
-    hemiGround: '#1b2034',
-    hemiI: 0.44,
+    sun: '#b4c8ff',
+    sunI: 0.82,
+    hemiSky: '#6f8ae0',
+    hemiGround: '#2c3560',
+    hemiI: 0.86,
   },
   // Blue hour.
   {
@@ -59,10 +60,10 @@ const KEYS: Key[] = [
     zenith: '#223a7a',
     horizon: '#8a7fb8',
     sun: '#b8a8d8',
-    sunI: 0.45,
-    hemiSky: '#6272b0',
-    hemiGround: '#2c2a40',
-    hemiI: 0.6,
+    sunI: 0.9,
+    hemiSky: '#8593dc',
+    hemiGround: '#3a3a5c',
+    hemiI: 1.32,
   },
   // Sunrise.
   {
@@ -73,7 +74,7 @@ const KEYS: Key[] = [
     sunI: 1.5,
     hemiSky: '#a8b2dc',
     hemiGround: '#665240',
-    hemiI: 0.95,
+    hemiI: 1.12,
   },
   // Golden hour.
   {
@@ -143,10 +144,10 @@ const KEYS: Key[] = [
     zenith: '#435c9c',
     horizon: '#f0978c',
     sun: '#ff9066',
-    sunI: 1.1,
-    hemiSky: '#9690c2',
+    sunI: 1.2,
+    hemiSky: '#a49ed0',
     hemiGround: '#4e3c42',
-    hemiI: 0.84,
+    hemiI: 1.48,
   },
   // Blue hour.
   {
@@ -154,32 +155,37 @@ const KEYS: Key[] = [
     zenith: '#23367a',
     horizon: '#7e74b0',
     sun: '#aab0e0',
-    sunI: 0.42,
-    hemiSky: '#5a68aa',
-    hemiGround: '#2a2a42',
-    hemiI: 0.58,
+    sunI: 0.9,
+    hemiSky: '#7f8edc',
+    hemiGround: '#383a60',
+    hemiI: 1.4,
   },
   {
     h: 21.0,
     zenith: '#0b1432',
     horizon: '#233058',
-    sun: '#9db2ea',
-    sunI: 0.3,
-    hemiSky: '#3a4c8a',
-    hemiGround: '#1a1f33',
-    hemiI: 0.42,
+    sun: '#b4c8ff',
+    sunI: 0.85,
+    hemiSky: '#6f8ae0',
+    hemiGround: '#2c3560',
+    hemiI: 0.84,
   },
   {
     h: 24,
     zenith: '#07102b',
     horizon: '#1c2a52',
-    sun: '#9db2ea',
-    sunI: 0.3,
-    hemiSky: '#3a4c8a',
-    hemiGround: '#1a1f33',
-    hemiI: 0.42,
+    sun: '#b4c8ff',
+    sunI: 0.85,
+    hemiSky: '#6f8ae0',
+    hemiGround: '#2c3560',
+    hemiI: 0.84,
   },
 ];
+
+/** How much of the sun's own disc shows through the cloud, in the sky and on the water: next to none in a storm. */
+export function sunThrough(overcast: number): number {
+  return 1 - 0.92 * Math.min(1, Math.max(0, overcast));
+}
 
 const MOON = new Vector3(-0.35, 0.85, 0.4).normalize();
 /** What the ground bounces up by season (spring, summer, autumn, winter) and under snow. */
@@ -231,6 +237,7 @@ export class Lighting {
         uSunColor: { value: new Color() },
         uNight: { value: 0 },
         uLow: { value: 0 },
+        uClear: { value: 1 },
       },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
@@ -246,6 +253,7 @@ export class Lighting {
         uniform vec3 uSunColor;
         uniform float uNight;
         uniform float uLow;
+        uniform float uClear;
         varying vec3 vDir;
         float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
         void main() {
@@ -260,7 +268,7 @@ export class Lighting {
           float side = max(dot(normalize(vec3(d.x, 0.0, d.z)), sd), 0.0);
           col += uSunColor * uLow * pow(side, 3.0) * pow(1.0 - up, 5.0) * 0.35;
           vec3 cell = floor(d * 300.0);
-          float star = step(0.9975, hash(cell)) * uNight * smoothstep(0.05, 0.3, d.y);
+          float star = step(0.9975, hash(cell)) * uNight * uClear * smoothstep(0.05, 0.3, d.y);
           col += vec3(star);
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
@@ -332,18 +340,21 @@ export class Lighting {
    * Weather over the time of day (M22), after `update`: cloud greys the sky and softens the sun and
    * its shadows, heat hazes the horizon warm, and lightning flashes the sky and the fill light.
    */
-  applyWeather(w: { overcast: number; haze: number; flash: number }): void {
+  applyWeather(w: { overcast: number; haze: number; flash: number; fog?: number }): void {
     const oc = w.overcast;
     if (oc > 0) {
-      const dark = this.night > 0.5;
-      this.zenith.lerp(this.cA.set(dark ? '#2b3036' : '#a3abb3'), oc * 0.8);
-      this.horizon.lerp(this.cB.set(dark ? '#32373d' : '#c3c9ce'), oc * 0.7);
+      // The cloud's grey darkens with the evening (it changed from day's to night's in one frame).
+      const cloud = (day: string, night: string) =>
+        this.cA.set(day).lerp(this.cB.set(night), smoothstep(0, 1, this.night));
+      this.zenith.lerp(cloud('#a3abb3', '#2b3036'), oc * 0.8);
+      this.horizon.lerp(cloud('#c3c9ce', '#32373d'), oc * 0.7);
       this.sun.intensity *= 1 - 0.72 * oc;
       this.hemi.intensity *= 1 - 0.3 * oc;
       this.light *= 1 - 0.25 * oc;
     }
     if (w.haze > 0) {
-      this.horizon.lerp(this.cB.set('#eadcc0'), 0.5 * w.haze);
+      // Dust in the sun's light: next to none of it by night (a heatwave's night was pale beige).
+      this.horizon.lerp(this.cB.set('#eadcc0'), 0.5 * w.haze * (1 - 0.92 * this.night));
       this.sunColor.lerp(this.cA.set('#ffd49c'), 0.35 * w.haze);
       this.sun.color.copy(this.sunColor);
     }
@@ -356,8 +367,9 @@ export class Lighting {
     const u = this.skyMat.uniforms;
     u.uZenith!.value.copy(this.zenith);
     u.uHorizon!.value.copy(this.horizon);
-    // No sun disc behind the cloud.
-    u.uSunColor!.value.copy(this.sunColor).multiplyScalar(1 - 0.92 * oc);
+    // No stars through cloud or fog, and no sun disc behind the cloud.
+    u.uClear!.value = (1 - smoothstep(0.1, 0.7, oc)) * (1 - smoothstep(0.1, 0.6, w.fog ?? 0));
+    u.uSunColor!.value.copy(this.sunColor).multiplyScalar(sunThrough(oc));
   }
 
   /**
@@ -381,6 +393,15 @@ export class Lighting {
       const l = (this.sun.color.r + this.sun.color.g + this.sun.color.b) / 3;
       this.sun.color.lerp(this.cB.setRGB(l * 1.04, l, l * 0.94), 0.3 * k);
     }
+  }
+
+  /**
+   * The picture's exposure at this hour, seen from `distance` (m). A little more while the sun is low, as
+   * the eye does: golden hour glows rather than going dim (M26); and at night from far off, so the
+   * whole-city view reads as a town under the moon (walk-through after M28).
+   */
+  exposure(distance: number): number {
+    return 1.1 + this.night * (0.04 + 0.15 * smoothstep(800, 2400, distance)) + this.low * 0.2;
   }
 
   /**

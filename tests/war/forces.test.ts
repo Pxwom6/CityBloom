@@ -43,6 +43,11 @@ function allSegments(sim: Sim): number[] {
     .reverse();
 }
 
+/**
+ * The golden is what the scripted town came to on `main` before the war update, month by month. It was
+ * rewritten once, on 22 December 2026, for the ambulances' calls, a change meant for every city
+ * (`saveV32.test.ts` says how that was proved), by growing the same town and keeping its hashes.
+ */
 describe('peace is unchanged (M34)', () => {
   it('the scripted town plays exactly as on main, part for part, month by month', () => {
     const golden = JSON.parse(readFileSync('tests/fixtures/war/peace-main.json', 'utf8')) as {

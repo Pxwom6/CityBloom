@@ -12,7 +12,7 @@ import {
 import type { BudgetReport } from '../sim/protocol';
 import { formatMonth, shortMonthLabel } from '../sim/time';
 import { BarChart, LineChart } from './charts';
-import { formatMoney, useGameUpdates } from './hooks';
+import { formatMoney, useGameUpdates, useOneOrder } from './hooks';
 
 type Tab = 'overview' | 'taxes' | 'funding' | 'loans' | 'history';
 const TABS: { id: Tab; name: string }[] = [
@@ -79,6 +79,7 @@ export function BudgetPanel() {
   const game = useGameUpdates(250);
   const [tab, setTab] = useState<Tab>('overview');
   const [b, setB] = useState<BudgetReport | null>(null);
+  const order = useOneOrder();
   const open = game.panel === 'budget';
   useEffect(() => {
     if (!open) return;
@@ -202,7 +203,7 @@ export function BudgetPanel() {
       {tab === 'funding' && (
         <div class="tab-body">
           <p class="note">
-            Funding scales each department's cost and effectiveness (0–150 %). Above 100 % has diminishing
+            Funding scales each department's cost and effectiveness (0–150%). Above 100% has diminishing
             returns.
           </p>
           <BigCityNote factor={b.bigCity} />
@@ -257,10 +258,13 @@ export function BudgetPanel() {
               </div>
               <button
                 class="btn"
+                disabled={order.busy}
                 onClick={() =>
-                  void game
-                    .dispatch({ type: 'repayLoan', id: l.id })
-                    .then((r) => (r.ok ? refresh() : game.toast(r.reason, 'bad')))
+                  order.send(() =>
+                    game
+                      .dispatch({ type: 'repayLoan', id: l.id })
+                      .then((r) => (r.ok ? refresh() : game.toast(r.reason, 'bad'))),
+                  )
                 }
               >
                 Repay now
@@ -278,20 +282,22 @@ export function BudgetPanel() {
                   key={o.amount}
                   class="btn loan-option"
                   data-testid={`loan-${o.amount}`}
-                  disabled={locked || b.loans.length >= MAX_LOANS}
+                  disabled={locked || b.loans.length >= MAX_LOANS || order.busy}
                   title={
                     locked
                       ? `Needs ${o.unlockPopulation.toLocaleString('en-US')} residents`
                       : `${(o.annualRate * 100).toFixed(1)}% a year over ${o.months} months: ${formatMoney(payment)} a month, ${formatMoney(payment * o.months)} in all`
                   }
                   onClick={() =>
-                    void game
-                      .dispatch({ type: 'takeLoan', amount: o.amount })
-                      .then((r) =>
-                        r.ok
-                          ? (refresh(), game.toast(`Borrowed ${formatMoney(o.amount)}`, 'ok'))
-                          : game.toast(r.reason, 'bad'),
-                      )
+                    order.send(() =>
+                      game
+                        .dispatch({ type: 'takeLoan', amount: o.amount })
+                        .then((r) =>
+                          r.ok
+                            ? (refresh(), game.toast(`Borrowed ${formatMoney(o.amount)}`, 'ok'))
+                            : game.toast(r.reason, 'bad'),
+                        ),
+                    )
                   }
                 >
                   <span>

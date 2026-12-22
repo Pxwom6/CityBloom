@@ -23,6 +23,7 @@ import { DMath, formatInt } from '../dmath';
 import { standsDown } from '../systems/diplomacy';
 import { civicLock } from '../systems/research';
 import { falloutRefusal } from '../systems/fallout';
+import { pumpWouldGive } from '../systems/utilities';
 
 /** A player-placed civic building (utility, service, park, landmark). */
 export interface Civic {
@@ -49,6 +50,11 @@ export interface Civic {
   damage: number;
   /** Knocked out in a battle (M35): a wreck until repaired. Absent otherwise. */
   wrecked?: true;
+  /**
+   * A power plant a raid hit: part of it still runs while the rest is repaired (`WAR_DAMAGE.plantOutput`),
+   * so that one raid doesn't black out a town. Damage of any other kind closes it, and clears this.
+   */
+  limping?: true;
   flooded: boolean;
   /** Add-on modules installed (M10); a repeatable one appears once per copy. */
   modules: string[];
@@ -435,6 +441,12 @@ export function checkPlacement(
   return res;
 }
 
+/** A preview's facts, with what a pump would give there: its output follows the ground water. */
+function withOutput<T extends object>(sim: Sim, def: CivicDef, x: number, z: number, info: T): T {
+  const gives = pumpWouldGive(sim, def, x, z);
+  return gives ? { ...info, gives } : info;
+}
+
 export function placeCivic(
   sim: Sim,
   defId: string,
@@ -451,7 +463,7 @@ export function placeCivic(
   if (!chk.ok || !def) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const price = placementPrice(def);
   const total = price + (earth?.cost ?? 0);
-  if (dryRun) return ok(total, { info });
+  if (dryRun) return ok(total, { info: withOutput(sim, def, x, z, info) });
   const s = sim.state;
   const civ: Civic = {
     id: s.nextId++,
@@ -493,10 +505,14 @@ export function placeCivic(
   return ok(total, { created: [civ.id], info });
 }
 
-/** What moving a civic building costs, before any earthworks for its new site (M14). */
+/**
+ * What moving a civic building costs, before any earthworks for its new site (M14): a tenth of its
+ * price. A big project has no price of its own: it is all its stages together.
+ */
 export function moveFee(defId: string): number {
   const def = CIVIC.get(defId)!;
-  return Math.max(MOVE.minFee, Math.round(def.cost * MOVE.share));
+  const price = def.cost + (def.project?.stages.reduce((a, s) => a + s.cost, 0) ?? 0);
+  return Math.max(MOVE.minFee, Math.round(price * MOVE.share));
 }
 
 /**
@@ -522,7 +538,7 @@ export function moveCivic(
   const info = { demolish: chk.demolish.length, access: !!chk.access, earth, fee };
   if (!chk.ok) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const total = fee + (earth?.cost ?? 0);
-  if (dryRun) return ok(total, { info });
+  if (dryRun) return ok(total, { info: withOutput(sim, civicDef(c), x, z, info) });
   for (const bid of chk.demolish) sim.removeBuilding(bid);
   sim.relocateCivic(c, { x, z, angle, side, y: chk.y, access: chk.access });
   // Vehicles on their way back head for the new site; those still out find it when they turn home.

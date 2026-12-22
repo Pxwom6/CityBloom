@@ -1,12 +1,15 @@
 // Every panel on a phone (M49): opens each of the game's panels, sheets, menus and screens in turn in
 // a phone's emulation, upright and sideways, and saves a picture of each, plus contact sheets
 // (`sheet-<orient>-<n>.png`) for one-look review. Each picture is also checked for controls a finger
-// can't use (under 44 px, or off the screen): those are printed.
-// Usage: npm run build:test && node scripts/dev/phonepanels.mjs <outDir> [--device iphone|pixel]
-//   [--orient portrait,landscape] [--only name,…]
+// can't use (under 44 px, or off the screen), and for buttons and cards lying under something else
+// (`covered.mjs`): those are printed. The `+` scenes are what can be up at once: a raid, a battle or a bomb
+// with a sheet, a data map, a tool's options or a lesson.
+// Usage: npm run build:test && node scripts/dev/phonepanels.mjs <outDir> [--device iphone|se|pixel]
+//   [--orient portrait,landscape] [--only name,…] [--gpu]
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium, devices } from 'playwright';
+import { covered } from './covered.mjs';
 import { clickMain } from './menu.mjs';
 
 const out = process.argv[2] ?? 'phone-panels';
@@ -14,7 +17,9 @@ const arg = (name, d) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : d;
 };
-const device = { iphone: 'iPhone 13', pixel: 'Pixel 7' }[arg('device', 'iphone')] ?? arg('device', 'iphone');
+const device =
+  { iphone: 'iPhone 13', se: 'iPhone SE (3rd gen)', pixel: 'Pixel 7' }[arg('device', 'iphone')] ??
+  arg('device', 'iphone');
 const orients = arg('orient', 'portrait,landscape').split(',');
 const only = arg('only', '').split(',').filter(Boolean);
 const PORT = Number(process.env.PORT || 4196);
@@ -76,6 +81,36 @@ async function tapThing(page, kind) {
   }, kind);
   if (at) await page.touchscreen.tap(at.x, at.y);
 }
+
+const cheat = (page, cmd) =>
+  page.evaluate((cmd) => window.__game.dispatch({ type: 'cheat', ...cmd }).then(() => {}), cmd);
+const advance = (page, ticks) => page.evaluate((n) => window.__game.advance(n), ticks);
+/** Hold the Line with trouble on: the clock stopped, a raid, a battle or a bomb. */
+async function trouble(page, kind) {
+  await tap(page, 'speed-0');
+  if (kind === 'bomb') await cheat(page, { cheat: 'bombIn', hours: 20 });
+  else await cheat(page, { cheat: 'raidIn', hours: kind === 'raid' ? 3 : 0 });
+  for (let i = 0; i < 12 && !(await page.getByTestId('raid-chip').count()); i++) await advance(page, 15);
+}
+async function dataMap(page, map) {
+  await tap(page, 'tool-maps');
+  await tap(page, `map-${map}`);
+}
+/** A lesson's card, up long enough to take taps. */
+async function lesson(page, step) {
+  await page.evaluate((s) => window.__game.showTutorialStep(s), step);
+  await page.waitForTimeout(1000);
+}
+const war = (name, kind, then = async () => {}) => [
+  name,
+  '?scenario=holdline',
+  'play',
+  async (p) => {
+    await trouble(p, kind);
+    await then(p);
+  },
+];
+const town = (name, act) => [name, 'town', 'play', act];
 
 /** Each scene: where it starts (a URL), and how to open it. */
 const SCENES = [
@@ -188,7 +223,7 @@ const SCENES = [
       await tap(p, 'tool-photo');
     },
   ],
-  ['tutorial', 'town', 'play', (p) => p.evaluate(() => window.__game.showTutorialStep('budget'))],
+  ['tutorial', 'town', 'play', (p) => lesson(p, 'budget')],
   ['goals', '?scenario=holdline', 'play', (p) => panel(p, 'goals')],
   ['war-room', '?scenario=holdline', 'play', (p) => panel(p, 'war')],
   [
@@ -201,19 +236,72 @@ const SCENES = [
     },
   ],
   ['region-war', '?scenario=holdline', 'play', (p) => panel(p, 'region')],
+  // What can be up at once.
+  war('raid', 'raid'),
+  war('raid+build', 'raid', (p) => tap(p, 'tool-build')),
+  war('battle', 'battle'),
+  war('battle+more-menu', 'battle', (p) => tap(p, 'open-more')),
+  war('battle+demand', 'battle', (p) => tap(p, 'rci')),
+  war('battle+map', 'battle', (p) => dataMap(p, 'traffic')),
+  war('battle+roads', 'battle', (p) => tap(p, 'tool-road')),
+  war('battle+war-room', 'battle', (p) => panel(p, 'war')),
+  war('bomb', 'bomb'),
+  war('bomb+build', 'bomb', (p) => tap(p, 'tool-build')),
+  war('bomb+map', 'bomb', (p) => dataMap(p, 'traffic')),
+  war('bomb+budget', 'bomb', (p) => panel(p, 'budget')),
+  war('bomb+lesson', 'bomb', (p) => lesson(p, 'power')),
+  town('demand', (p) => tap(p, 'rci')),
+  town('budget+weather', async (p) => {
+    await tap(p, 'open-budget');
+    await tap(p, 'weather');
+  }),
+  town('map+roads', async (p) => {
+    await dataMap(p, 'traffic');
+    await tap(p, 'tool-road');
+  }),
+  town('map+budget', async (p) => {
+    await dataMap(p, 'traffic');
+    await tap(p, 'open-budget');
+  }),
+  town('lesson+taxes', async (p) => {
+    await tap(p, 'open-budget');
+    await tap(p, 'budget-tab-taxes');
+    await lesson(p, 'taxes');
+  }),
+  town('lesson+map', async (p) => {
+    await dataMap(p, 'power');
+    await lesson(p, 'coverage');
+  }),
+  town('lesson+build', async (p) => {
+    await lesson(p, 'power');
+    await tap(p, 'tool-build');
+    await p.waitForTimeout(400);
+  }),
+  [
+    'debt',
+    '?paused=1&seed=phone',
+    'play',
+    async (p) => {
+      await cheat(p, { cheat: 'addMoney', amount: -120_000 });
+      await advance(p, 5);
+    },
+  ],
 ];
 
 const browser = await chromium.launch({
-  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+  args: process.argv.includes('--gpu')
+    ? ['--use-angle=metal']
+    : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
 });
 const problems = [];
 try {
   for (const orient of orients) {
-    const { defaultBrowserType: _b, viewport: vp, ...profile } = devices[device];
-    const viewport = orient === 'landscape' ? { width: vp.height, height: vp.width } : vp;
+    // Sideways a phone's browser keeps bars of its own: Playwright has that window as a profile.
+    const { defaultBrowserType: _b, ...profile } =
+      devices[orient === 'landscape' ? `${device} landscape` : device];
     for (const [name, url, mode, act] of SCENES) {
       if (only.length && !only.includes(name)) continue;
-      const ctx = await browser.newContext({ ...profile, viewport });
+      const ctx = await browser.newContext(profile);
       const page = await ctx.newPage();
       page.on('pageerror', (e) => console.log(`${name} ${orient}: page error: ${e.message}`));
       await page.addInitScript(
@@ -270,6 +358,15 @@ try {
             // Under another layer (a sheet over the bar), or scrolled out of view: not counted.
             const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
             if (!top || !(el === top || el.contains(top) || top.contains(el))) continue;
+            // In a row that scrolls sideways (a tool's options, the war room's tabs) the player brings it in.
+            let row = el.parentElement;
+            while (
+              row &&
+              !(
+                /(auto|scroll)/.test(getComputedStyle(row).overflowX) && row.scrollWidth > row.clientWidth + 1
+              )
+            )
+              row = row.parentElement;
             const label = el.closest('label');
             const t =
               (el.type === 'checkbox' || el.type === 'radio') && label ? label.getBoundingClientRect() : r;
@@ -278,10 +375,11 @@ try {
               el.getAttribute('aria-label') ??
               (el.textContent ?? '').trim().slice(0, 20);
             if (t.height < 43.5) out.push(`${name} ${Math.round(t.width)}×${Math.round(t.height)}`);
-            if (r.right > vw + 1 || r.left < -1) out.push(`${name} off the screen`);
+            if (!row && (r.right > vw + 1 || r.left < -1)) out.push(`${name} off the screen`);
           }
           return out;
         });
+        bad.push(...(await page.evaluate(covered)).filter((x) => !bad.includes(x)));
         if (bad.length)
           problems.push(
             `${name} ${orient}: ${bad.slice(0, 8).join(', ')}${bad.length > 8 ? ` (+${bad.length - 8})` : ''}`,
@@ -297,7 +395,7 @@ try {
 }
 console.log(
   problems.length
-    ? `\nsmall or off the screen:\n  ${problems.join('\n  ')}`
-    : '\nevery control 44 px and on the screen',
+    ? `\nsmall, covered or off the screen:\n  ${problems.join('\n  ')}`
+    : '\nevery control 44 px, on the screen and on top',
 );
 process.exit(0);

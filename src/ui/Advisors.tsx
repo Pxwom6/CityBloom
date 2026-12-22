@@ -26,7 +26,7 @@ export function AdvisorsPanel() {
     <aside class="advisors panel" data-testid="advisors">
       <header>
         <h2>Advisors</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('advisors')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('advisors')}>
           ×
         </button>
       </header>

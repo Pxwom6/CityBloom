@@ -12,6 +12,7 @@
  * Tone: a toy look and a plain voice. Nothing that names people hurt: residents who leave the city
  * are counted as having left, and no string here says more.
  */
+import { calendarSpan } from '../sim/time';
 import { DOME } from './research';
 
 /** How far along the race a city is, in order (the index is the stage number the region report carries). */
@@ -244,15 +245,11 @@ export function raceSlowWhy(n: {
   return null;
 }
 
-/** A span of war hours in words: "5 days", "9 hours", or "under an hour" for a sliver of one. */
+/** A span of war hours in words: "5 months" (the calendar's: a day and night each), "9 hours", or "under an hour" for a sliver of one. */
 export function spanWords(hours: number): string {
   if (hours <= 0) return '0 hours';
   if (hours < 0.5) return 'under an hour';
-  const h = Math.round(hours);
-  // (23.6 hours is a day, not "24 hours".)
-  if (h < 24) return `${h} hour${h === 1 ? '' : 's'}`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? '' : 's'}`;
+  return calendarSpan(hours);
 }
 
 /** The notice a computer neighbour's stage gives the city (call 19), in a plain voice. */

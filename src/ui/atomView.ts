@@ -11,10 +11,11 @@ import { ATOM, ATOM_STAGES, ATOM_STAGE_NAMES, FALLOUT, WINTER_YEARS, atomStageNo
 import { atomMarkText } from '../client/regionHistory';
 import { DOME } from '../data/research';
 import { HOST_ONLY_LAUNCH } from '../sim/rules';
-import { TICKS_PER_HOUR } from '../sim/time';
+import { TICKS_PER_HOUR, calendarSpan } from '../sim/time';
 import type { AtomSummary } from '../sim/systems/atom';
 import type { FalloutSummary } from '../sim/systems/fallout';
 import type { SupersSummary } from '../sim/systems/supers';
+import { percent } from '../data/percent';
 
 /** Game hours the dome is out after stopping a bomb, charging again included (`DOME.bombRecharge`). */
 const DOME_AFTER = DOME.bombRecharge;
@@ -99,20 +100,10 @@ export function playWords(gameHours: number): string {
   return `${hours === Math.round(hours) ? hours : hours.toFixed(1)} hours`;
 }
 
-/**
- * Game hours in the game's own terms, as the war room counts a long wait: hours, or months for longer
- * (a month is a game day and night, 24 hours): "12 h", "1 month", "10 months".
- */
-export function warTime(hours: number): string {
-  if (hours < 24) return `${Math.max(0, Math.round(hours))} h`;
-  const months = Math.round((hours / 24) * 10) / 10;
-  return `${months} month${months === 1 ? '' : 's'}`;
-}
-
 /** When a computer neighbour's bomb leaves, from the war hours left of its preparation. */
 export function launchWords(hoursLeft: number): string {
   if (hoursLeft < 1) return 'leaves within the hour';
-  return `leaves in about ${warTime(hoursLeft)}`;
+  return `leaves in about ${calendarSpan(hoursLeft)}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -134,8 +125,6 @@ export interface LadderRow {
   /** A bar's fill, 0 to 1, when the rung is a quantity (fuel, the bomb's build, the preparation). */
   bar: number | null;
 }
-
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 /**
  * The race as a ladder from the research to the bomb's use. The rungs are the sim's own stages
@@ -195,7 +184,7 @@ export function ladderRows(a: AtomSummary): LadderRow[] {
     id: 'fuel',
     label: 'Fuel',
     state: full || spent ? 'done' : !fuelLive ? 'todo' : a.fuelWait ? 'wait' : 'now',
-    text: full ? 'A full load' : `${pct(a.fuel)} of a full load`,
+    text: full ? 'A full load' : `${percent(a.fuel)} of a full load`,
     reason: full || spent ? null : fuelLive ? a.fuelWait : 'Needs the plant',
     bar: a.fuel,
   });
@@ -240,7 +229,7 @@ export function ladderRows(a: AtomSummary): LadderRow[] {
     text: bombDone
       ? 'Built'
       : a.bomb
-        ? `${pct(a.bomb.done)} built, instalment ${a.bomb.paid} of ${a.bomb.of}`
+        ? `${percent(a.bomb.done)} built, instalment ${a.bomb.paid} of ${a.bomb.of}`
         : 'Not started',
     reason: bombDone ? null : a.bomb ? a.bomb.wait : a.buildWhy,
     bar: bombDone ? 1 : (a.bomb?.done ?? 0),
@@ -279,7 +268,7 @@ export function ladderRows(a: AtomSummary): LadderRow[] {
       : prep
         ? prep.ready
           ? `Prepared for ${prep.name}`
-          : `Preparing for ${prep.name}, ${pct(prep.done)}`
+          : `Preparing for ${prep.name}, ${percent(prep.done)}`
         : a.have
           ? 'Not aimed yet'
           : 'Not prepared',
@@ -388,7 +377,7 @@ export function buildTerms(): string {
  */
 export function stopTerms(bomb: { done: number; paid: number; of: number }): string {
   const i = ATOM.bomb.instalment;
-  return `The bomb is ${pct(bomb.done)} built, with ${bomb.paid} of ${bomb.of} instalments paid. If it is stopped, all of that is lost: what was paid (${moneyWords(bomb.paid * i.money)} and the materials) stays spent, and starting again begins from nothing and pays the first instalment again.`;
+  return `The bomb is ${percent(bomb.done)} built, with ${bomb.paid} of ${bomb.of} instalments paid. If it is stopped, all of that is lost: what was paid (${moneyWords(bomb.paid * i.money)} and the materials) stays spent, and starting again begins from nothing and pays the first instalment again.`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -452,7 +441,7 @@ export function domeLine(dome: Dome, stops: boolean, blackout: boolean, canRaise
     };
   if (dome.charge < 1)
     return {
-      text: `The dome shield is still charging (${pct(dome.charge)}): it can’t stop this bomb yet.`,
+      text: `The dome shield is still charging (${percent(dome.charge)}): it can’t stop this bomb yet.`,
       tone: 'bad',
       kind: 'charging',
       raise: false,

@@ -1,0 +1,110 @@
+/**
+ * Planes and ships at their own pace (the polish round): container ships spun three-quarters of a turn
+ * as they left the quay and tore off at 250 m/s, and planes crossed their 1.4 km approach in a second and
+ * a half and blinked out at the end of the runway.
+ */
+import { describe, expect, it } from 'vitest';
+import type { InstancedMesh } from 'three';
+import type { ClientWorld } from '../src/client/world';
+import { PortRenderer } from '../src/render/ports';
+import { PLANE_ROUND, SHIP_ROUND, planeAt, shipAt, type Placed } from '../src/render/portTracks';
+import { SPEED_TICKS_PER_SECOND } from '../src/sim/time';
+
+const PER_SECOND = SPEED_TICKS_PER_SECOND[1];
+const spot = (): Placed => ({ x: 0, y: 0, z: 0, h: 0, pitch: 0, size: 1 });
+const turned = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)));
+
+describe('ships', () => {
+  it('sail in and out at a ship’s pace, a quarter turn each way', () => {
+    for (const bend of [40, 70, 130]) {
+      let top = 0;
+      let turn = 0;
+      let last: Placed | null = null;
+      for (let t = 0; t < SHIP_ROUND; t += 0.25) {
+        const p = spot();
+        if (!shipAt(t, bend, p)) {
+          last = null;
+          continue;
+        }
+        if (last) {
+          top = Math.max(top, (Math.hypot(p.x - last.x, p.z - last.z) / 0.25) * PER_SECOND);
+          turn += turned(last.h, p.h);
+          // Always bow first.
+          const d = Math.hypot(p.x - last.x, p.z - last.z);
+          if (d > 0.05)
+            expect((p.x - last.x) * Math.cos(p.h) - (p.z - last.z) * Math.sin(p.h)).toBeGreaterThan(d * 0.98);
+        }
+        last = p;
+      }
+      expect(top, 'metres a second').toBeLessThan(60);
+      expect(turn).toBeCloseTo(Math.PI, 1);
+    }
+  });
+
+  it('never spin at the quay, whichever way it faces, nor meet each other', () => {
+    for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const world = {
+        civics: new Map([[1, { id: 1, def: 'seaport', x: 500, y: 0, z: 500, angle, side: 1, modules: [] }]]),
+        stats: { region: { shipLoads: 400, flows: { visitors: { air: 0 } } } },
+        terrainVersion: 1,
+        heightAt: () => -20,
+      } as unknown as ClientWorld;
+      const r = new PortRenderer(world);
+      const mesh = r.group.children.find((o) => o.name === 'ships') as InstancedMesh;
+      const last: (number[] | null)[] = [null, null];
+      let near = Infinity;
+      let most = 0;
+      for (let t = 0; t < SHIP_ROUND; t += 0.5) {
+        r.update(t);
+        const at = r.shown.filter((s) => s.kind === 'ship');
+        if (at.length === 2) near = Math.min(near, Math.hypot(at[0]!.x - at[1]!.x, at[0]!.z - at[1]!.z));
+        for (let i = 0; i < mesh.count; i++) {
+          const a = mesh.instanceMatrix.array;
+          const now = [a[i * 16]!, a[i * 16 + 2]!, a[i * 16 + 12]!, a[i * 16 + 14]!];
+          const p = last[i];
+          if (p && at.length === 2 && Math.hypot(now[2]! - p[2]!, now[3]! - p[3]!) < 20)
+            most = Math.max(most, turned(Math.atan2(p[1]!, p[0]!), Math.atan2(now[1]!, now[0]!)));
+          last[i] = now;
+        }
+      }
+      expect(near, 'the nearest two ships came, m').toBeGreaterThan(80);
+      expect(most, 'the most one turned in a sixteenth of a second').toBeLessThan(0.05);
+    }
+  });
+});
+
+describe('planes', () => {
+  it('fly at a plane’s speed and come and go high up, far off', () => {
+    let last: Placed | null = null;
+    let top = 0;
+    let stood = 0;
+    for (let t = 0; t <= PLANE_ROUND; t += 0.25) {
+      const p = spot();
+      const on = planeAt(0, t, p);
+      if (on && last) {
+        const d = Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z);
+        top = Math.max(top, (d / 0.25) * PER_SECOND);
+        if (d < 1e-6) stood += 0.25;
+        expect(turned(last.h, p.h), `a turn at ${t}`).toBeLessThan(0.1);
+      } else if (!!last !== on) expect((on ? p : last!).y, `coming or going at ${t}`).toBeGreaterThan(100);
+      last = on ? { ...p } : null;
+    }
+    expect(top, 'metres a second').toBeLessThan(150);
+    expect(stood, 'ticks at the gate').toBeGreaterThan(150);
+  });
+
+  it('keep clear of each other in the air and on the ground', () => {
+    let near = Infinity;
+    for (let t = 0; t < PLANE_ROUND; t += 0.5) {
+      const at: Placed[] = [];
+      for (let k = 0; k < 3; k++) {
+        const p = spot();
+        if (planeAt(k, (t + (k * PLANE_ROUND) / 3) % PLANE_ROUND, p)) at.push(p);
+      }
+      for (let i = 0; i < at.length; i++)
+        for (let k = i + 1; k < at.length; k++)
+          near = Math.min(near, Math.hypot(at[i]!.x - at[k]!.x, at[i]!.y - at[k]!.y, at[i]!.z - at[k]!.z));
+    }
+    expect(near, 'the nearest two planes came, m').toBeGreaterThan(24);
+  });
+});

@@ -13,34 +13,55 @@ function pct(v: number): string {
   return `${n > 0 ? '+' : ''}${n}`;
 }
 
-/** Three demand bars (−1..1 around a centre line); hover explains each one. */
+/** The bars in words, for a screen reader: "Demand: homes +82, shops −19, industry +25". */
+export function demandWords(d: Record<'R' | 'C' | 'I', number>): string {
+  const say = (v: number) => pct(v).replace('-', '−');
+  return `Demand: homes ${say(d.R)}, shops ${say(d.C)}, industry ${say(d.I)}`;
+}
+
+/**
+ * Three demand bars (−1..1 around a centre line). What pushes each up or down is on a card that a mouse
+ * opens by standing on them, and a tap, a click or the keyboard opens and closes; it was the mouse's alone,
+ * so a phone's player never learnt why nobody wanted shops.
+ */
 export function Rci() {
   const game = useGameUpdates(300);
-  const [open, setOpen] = useState(false);
+  const [hover, setHover] = useState(false);
+  // (Opened by a press it is one of the game's pop-ups: Escape, Back and a press on the map close it.)
+  const open = hover || game.popup === 'demand';
   const d = game.world.stats.demand;
   const f = game.world.stats.demandFactors;
   return (
     <div
       class="rci"
       data-testid="rci"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      aria-label="Zone demand"
+      // (A finger's tap sends a mouse's enter and leave too: only a real mouse hovers.)
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)}
+      onPointerLeave={() => setHover(false)}
     >
-      {ZONES.map(({ k, cls }) => {
-        const v = d[k];
-        const h = Math.min(1, Math.abs(v)) * 50;
-        return (
-          <div class={`rci-col ${cls}`} key={k}>
-            <div class="rci-track">
-              <div class="rci-bar" style={{ height: `${h}%`, [v >= 0 ? 'bottom' : 'top']: '50%' }} />
+      <button
+        class="rci-btn"
+        data-testid="rci-button"
+        aria-label={demandWords(d)}
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => game.togglePopup('demand')}
+      >
+        {ZONES.map(({ k, cls }) => {
+          const v = d[k];
+          const h = Math.min(1, Math.abs(v)) * 50;
+          return (
+            <div class={`rci-col ${cls}`} key={k}>
+              <div class="rci-track">
+                <div class="rci-bar" style={{ height: `${h}%`, [v >= 0 ? 'bottom' : 'top']: '50%' }} />
+              </div>
+              <span>{k}</span>
             </div>
-            <span>{k}</span>
-          </div>
-        );
-      })}
+          );
+        })}
+      </button>
       {open && (
-        <div class="rci-pop panel" role="tooltip">
+        <div class="rci-pop panel" data-testid="rci-card" role="group" aria-label="Zone demand">
           {ZONES.map(({ k, name, cls }) => (
             <div key={k} class="rci-section">
               <div class={`rci-head ${cls}`}>

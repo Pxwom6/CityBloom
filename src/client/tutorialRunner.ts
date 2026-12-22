@@ -26,8 +26,12 @@ export class TutorialRunner {
   event: TutorialStep | null = null;
   /** The card last shown (its id), so a new one pauses and moves the camera once. */
   private shownId: string | null = null;
+  /** The coverage map the "Who is covered" step had the player open, put away once they have moved on. */
+  private lessonMap: string | null = null;
   /** The speed a card held the game still from, given back once it's passed. */
   private held: Game['speed'] | null = null;
+  /** The speed a new city's tutorial opened still from, until time is set going (`openStill`). */
+  private opening: Game['speed'] | null = null;
   /** The speed the showing card will give back when passed (null: it didn't stop time). */
   get heldSpeed(): Game['speed'] | null {
     return this.held;
@@ -44,6 +48,31 @@ export class TutorialRunner {
   start(): void {
     this.event = null;
     this.g.updateSettings({ tutorialStep: 0, tutorialAway: false, tutorialSeen: [] });
+  }
+
+  /**
+   * A new city opens still for its tutorial: "Let time run" is the card that sets it going, once the
+   * homes have power and water (with the clock already running, its "press the space bar" stopped it,
+   * and the first families came to a town with neither). The player may start it sooner; a tutorial left
+   * or skipped, or that card skipped, starts it for them.
+   */
+  openStill(): void {
+    if (this.g.net || this.g.speed === 0) return;
+    this.opening = this.g.speed;
+    this.g.setSpeed(0);
+  }
+
+  /** Time stands since the city opened: is it the player's, or due to start by itself? (`openStill`) */
+  private startTime(): void {
+    if (this.opening === null) return;
+    const step = this.g.settings.tutorialStep;
+    const over =
+      step < 0 || this.g.settings.tutorialAway || step > TUTORIAL.findIndex((t) => t.id === 'time');
+    if (this.g.speed === 0 && !this.g.net) {
+      if (!over) return;
+      this.g.setSpeed(this.opening);
+    }
+    this.opening = null;
   }
 
   /** Play a lesson (Learn) from its first step, on the town it opened. */
@@ -87,9 +116,29 @@ export class TutorialRunner {
       this.g.notify();
       return;
     }
-    const next = this.g.settings.tutorialStep + 1;
+    const at = this.g.settings.tutorialStep;
+    const next = at + 1;
     this.g.updateSettings({ tutorialStep: next >= TUTORIAL.length ? -1 : next });
+    this.putMapAway(at, next);
+    // The panel the passed card taught closes with it: any panel hides the cards that aren't about it, so
+    // the tutorial seemed to end at the Taxes card, with the next one waiting behind the open budget.
+    const panel = TUTORIAL[at]?.panel;
+    if (panel && this.g.panel === panel && TUTORIAL[next]?.panel !== panel) this.g.openPanel(null);
     this.check();
+  }
+
+  /**
+   * The steps `from` up to `to` are done. The map opened for the coverage step stays through the next card
+   * (there is time to look at it), then goes: left on, it painted the town blue for the rest of the
+   * tutorial. Only that map, and only if it is still the one showing.
+   */
+  private putMapAway(from: number, to: number): void {
+    const step = TUTORIAL.findIndex((t) => t.id === 'coverage');
+    const showing = this.g.overlay?.active ?? null;
+    if (from <= step && to > step) this.lessonMap = showing;
+    if (to <= step + 1 || !this.lessonMap) return;
+    if (showing === this.lessonMap) this.g.overlay.set(null);
+    this.lessonMap = null;
   }
 
   /** Leave for now: the card goes, and "Continue the tutorial" brings it back at the same step. */
@@ -158,9 +207,12 @@ export class TutorialRunner {
     let step = g.settings.tutorialStep;
     while (step >= 0 && step < TUTORIAL.length && TUTORIAL[step]!.done?.(g)) step++;
     if (step !== g.settings.tutorialStep) {
+      const from = g.settings.tutorialStep;
       g.updateSettings({ tutorialStep: step >= TUTORIAL.length ? -1 : step });
+      this.putMapAway(from, step);
       g.audio?.play('good');
     }
+    this.startTime();
     const running = g.settings.tutorialStep >= 0 && !g.settings.tutorialAway;
     if (!running) this.event = null;
     if (this.event?.done?.(g)) this.event = null;

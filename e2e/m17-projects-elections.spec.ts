@@ -144,7 +144,7 @@ test('M17: a big project is placed from the toolbar and built stage by stage; an
   // Voting day.
   for (let m = 0; m < 3; m++) await nextMonth(page);
   await expect(page.getByTestId('election-last')).toBeVisible();
-  await expect(page.getByTestId('election-last')).toContainText(/(won|lost) with \d+ %/);
+  await expect(page.getByTestId('election-last')).toContainText(/(won|lost) with \d+%/);
   await expect(page.getByTestId('election-last')).toContainText('No tax rises (kept)');
   await expect(page.getByTestId('election-card')).toContainText('in 48 months');
   await panelTop(page);

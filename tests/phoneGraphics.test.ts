@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRAPHICS_PRESETS, GraphicsCheck, choosePreset, deviceKind } from '../src/client/graphicsCheck';
 import { DEFAULT_SETTINGS, QUALITIES, QUALITY_PARAMS, parseSettings } from '../src/client/settings';
-import { STILL_FPS, VIDEO_FPS, frameCap, frameDue } from '../src/client/frameCap';
+import { STILL_FPS, VIDEO_FPS, frameCap, frameDue, frameTurn } from '../src/client/frameCap';
 
 /** Playwright's device profiles' user agents, and a desktop's. */
 const UA = {
@@ -100,24 +100,48 @@ describe('frames a second (M49)', () => {
     expect(frameDue(2_000, 0, VIDEO_FPS)).toBe(true);
   });
 
-  it('draws every other frame of a 60 Hz screen at 30, and every fourth of a 120 Hz one', () => {
-    const drawn = (hz: number, cap: number, seconds = 2) => {
-      let at = -Infinity;
-      let n = 0;
-      for (let k = 0; k < hz * seconds; k++) {
-        // Screen frames arrive a millisecond early or late.
-        const now = (k * 1000) / hz + (k % 3) - 1;
-        if (frameDue(now, at, cap)) {
-          at = now;
-          n++;
-        }
+  /** Frames drawn a second on a screen of `hz`, as the game's loop draws them (`Game.frameDue`). */
+  const drawn = (hz: number, cap: number, seconds = 2, late = (k: number) => (k % 3) - 1) => {
+    let turn = -Infinity;
+    let n = 0;
+    for (let k = 0; k < hz * seconds; k++) {
+      // Screen frames arrive a millisecond early or late.
+      const now = (k * 1000) / hz + late(k);
+      if (frameDue(now, turn, cap)) {
+        turn = frameTurn(now, turn, cap);
+        n++;
       }
-      return n / seconds;
-    };
+    }
+    return n / seconds;
+  };
+
+  it('draws every other frame of a 60 Hz screen at 30, and every fourth of a 120 Hz one', () => {
     expect(drawn(60, 30)).toBe(30);
     expect(drawn(120, 30)).toBe(30);
     expect(drawn(120, 60)).toBe(60);
     expect(drawn(60, 0)).toBe(60);
     expect(drawn(60, 10)).toBe(10);
+  });
+
+  it('keeps to the setting on screens it doesn’t divide: 60 is 60 at 75, 90, 144 and 165 Hz', () => {
+    for (const hz of [60, 75, 90, 120, 144, 165, 240])
+      for (const cap of [30, 60]) {
+        const fps = drawn(hz, cap, 10);
+        expect(Math.abs(fps - cap), `${cap} on ${hz} Hz: ${fps}`).toBeLessThanOrEqual(1);
+      }
+    // A screen slower than the setting draws all it has.
+    expect(drawn(50, 60, 10)).toBe(50);
+    // A slow spell isn't made up for afterwards in a burst: at most one frame comes early.
+    let turn = 0;
+    const times: number[] = [];
+    for (const now of [16.7, 33.3, 200, 211.1, 222.2, 233.3, 244.4, 255.6, 266.7])
+      if (frameDue(now, turn, 60)) {
+        turn = frameTurn(now, turn, 60);
+        times.push(now);
+      }
+    expect(times.filter((t) => t >= 200 && t < 270)).toHaveLength(5);
+    // And a new cap counts from about the last frame, not from the old one's next.
+    turn = frameTurn(1_000, -Infinity, 10);
+    expect(frameDue(1_017, turn, 60)).toBe(true);
   });
 });

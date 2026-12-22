@@ -1,4 +1,6 @@
 import { devices, expect, type Page } from '@playwright/test';
+import { covered } from '../scripts/dev/covered.mjs';
+import { settled } from './helpers';
 import { frames, screen, settledHint } from './ui';
 
 /**
@@ -14,6 +16,26 @@ export function phone(name: string, orient: Orient) {
     ...rest,
     viewport: orient === 'landscape' ? { width: viewport.height, height: viewport.width } : viewport,
   };
+}
+
+/**
+ * As `phone`, but with the window the phone's own browser leaves held sideways (its bars stay: an iPhone 13
+ * shows 750 by 342, not 664 by 390).
+ */
+export function phoneInHand(name: string, orient: Orient) {
+  const { defaultBrowserType: _browser, ...rest } =
+    devices[orient === 'landscape' ? `${name} landscape` : name]!;
+  return rest;
+}
+
+/**
+ * Nothing on show is covered, off the screen or lying on something else (`scripts/dev/covered.mjs`).
+ * Looked at once, as it stands: a notice that covers a button is gone a few seconds later.
+ */
+export async function nothingCovered(page: Page, what: string): Promise<void> {
+  await frames(page, 2);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(covered), what).toEqual([]);
 }
 
 type Pt = { x: number; y: number };
@@ -168,6 +190,7 @@ export async function phoneProblems(page: Page, scope: string): Promise<string[]
 
 /** A picture for docs/screenshots at the phone's CSS size (a phone's 3× pixels would be ten times the file). */
 export async function phoneShot(page: Page, name: string): Promise<void> {
+  await settled(page);
   await frames(page, 2);
-  await page.screenshot({ path: `docs/screenshots/${name}.png`, scale: 'css' });
+  await page.screenshot({ path: `docs/screenshots/${name}.png`, scale: 'css', animations: 'disabled' });
 }

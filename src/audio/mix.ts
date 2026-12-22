@@ -7,7 +7,7 @@ export interface AmbientScene {
   /** Buildings near the view centre, and how many of them are going up. */
   buildings: number;
   construction: number;
-  /** Buildings on fire, and emergency vehicles on call, near the view centre. */
+  /** Buildings on fire near the view centre, and the emergency vehicles heard there (`sirenHeard`). */
   fires: number;
   sirens: number;
   /** Mean tree density (0–1) near the view centre. */
@@ -44,6 +44,30 @@ const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 /** Radius (m) around the view centre that the ambient bed listens to. */
 export function listenRadius(distance: number): number {
   return clamp(distance * 0.55, 90, 700);
+}
+
+/** Ambulances and patrol cars are heard only this close (m) to the middle of the view. */
+const ROUTINE_NEAR = 150;
+
+/**
+ * How much of a siren one vehicle on call adds, `away` metres from the middle of a view that listens
+ * out to `radius`. A big city always has an ambulance or a patrol car out on a routine call, so those
+ * count for little and only close by; a fire engine means a fire.
+ */
+export function sirenHeard(kind: string, away: number, radius: number): number {
+  if (kind === 'fire') return away <= radius ? 1 : 0;
+  if (kind === 'police' || kind === 'ambulance') return away <= Math.min(radius, ROUTINE_NEAR) ? 0.35 : 0;
+  return 0;
+}
+
+/** Seconds from one wail to the next: 8 or so with several engines out, up to 18 with one far off (`r` 0–1). */
+export function sirenGap(level: number, r: number): number {
+  return (16 - 8 * clamp(level)) * (0.9 + 0.2 * r);
+}
+
+/** A wail's loudness (0–1) at a siren level: a far-off one is a hint of a siren, not half of one. */
+export function sirenLoudness(level: number): number {
+  return 0.25 + 0.75 * clamp(level);
 }
 
 /**

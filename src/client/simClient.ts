@@ -12,11 +12,12 @@ import type {
 } from '../sim/protocol';
 import type { Stamped } from '../sim/lockstep';
 import type { SimDriver } from '../net/driver';
-import type { SaveFile } from '../sim/save';
+import type { PackedSave, SaveFile, SaveMeta } from '../sim/save';
 import type { GameOptions } from '../sim/state';
 import type { MapData } from '../sim/terrain/customMap';
 import type { Speed } from '../sim/time';
 import type { DesyncLogData } from '../sim/desyncLog';
+import { NotDownloaded } from './bootProblem';
 
 type FrameListener = (diff: FrameDiff, perf: WorkerPerf, speed: Speed) => void;
 /** What a shared city's worker reports (M29): applied events, checksums, snapshots, late events. */
@@ -30,11 +31,16 @@ type SharedListener = (msg: SharedMessage) => void;
 export class SimClient implements SimDriver {
   private worker: Worker;
   private nextId = 1;
-  private pending = new Map<number, (v: unknown) => void>();
+  private pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   private frameListeners: FrameListener[] = [];
   private sharedListeners: SharedListener[] = [];
   private readyResolve: ((s: Snapshot) => void) | null = null;
   private readyReject: ((e: Error) => void) | null = null;
+  /** The worker has answered: its code came. */
+  private heard = false;
+  /** It never will (its code didn't come, or can't run here): what's asked of it fails with this. */
+  private dead: Error | null = null;
+  private deadListeners: ((e: Error) => void)[] = [];
   /** The sim's tick and, in a shared city, how far behind the room it is (from the latest frame). */
   tick = 0;
   behind = 0;
@@ -46,8 +52,36 @@ export class SimClient implements SimDriver {
 
   constructor() {
     this.worker = new Worker(new URL('../sim/worker.ts', import.meta.url), { type: 'module' });
-    this.worker.onmessage = (e: MessageEvent<WorkerToMain>) => this.receive(e.data);
-    this.worker.onerror = (e) => this.onError(e.message);
+    this.worker.onmessage = (e: MessageEvent<WorkerToMain>) => {
+      this.heard = true;
+      this.receive(e.data);
+    };
+    this.worker.onerror = (e) => {
+      // (A script that never came is an error with no message.)
+      const err = e.message ? new Error(e.message) : new NotDownloaded('The simulation');
+      this.onError(err.message);
+      if (this.heard || this.dead) return;
+      this.dead = err;
+      this.readyReject?.(err);
+      this.readyResolve = this.readyReject = null;
+      for (const l of this.deadListeners) l(err);
+    };
+  }
+
+  /** Hear if the worker turns out never to answer (at once, if that's known already). */
+  onDead(l: (e: Error) => void): void {
+    if (this.dead) l(this.dead);
+    else this.deadListeners.push(l);
+  }
+
+  /** Ask for a city: its first snapshot, or why there is none. */
+  private city(msg: MainToWorker): Promise<Snapshot> {
+    return new Promise((resolve, reject) => {
+      if (this.dead) return reject(this.dead);
+      this.readyResolve = resolve;
+      this.readyReject = reject;
+      this.post(msg);
+    });
   }
 
   private receive(msg: WorkerToMain): void {
@@ -68,7 +102,8 @@ export class SimClient implements SimDriver {
       case 'reply': {
         const r = this.pending.get(msg.id);
         this.pending.delete(msg.id);
-        r?.(msg.result);
+        if (msg.failed !== undefined) r?.reject(new Error(msg.failed));
+        else r?.resolve(msg.result);
         break;
       }
       case 'error':
@@ -93,26 +128,19 @@ export class SimClient implements SimDriver {
 
   private request<T>(make: (id: number) => MainToWorker): Promise<T> {
     const id = this.nextId++;
-    return new Promise<T>((resolve) => {
-      this.pending.set(id, resolve as (v: unknown) => void);
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
       this.post(make(id));
     });
   }
 
   init(options: Partial<GameOptions>, testMode = false, map: MapData | null = null): Promise<Snapshot> {
-    return new Promise((resolve) => {
-      this.readyResolve = resolve;
-      this.post({ type: 'init', options, testMode, map });
-    });
+    return this.city({ type: 'init', options, testMode, map });
   }
 
   /** Open a saved city; rejects if the save can't be read (the worker is then empty). */
   load(save: SaveFile, testMode = false): Promise<Snapshot> {
-    return new Promise((resolve, reject) => {
-      this.readyResolve = resolve;
-      this.readyReject = reject;
-      this.post({ type: 'load', save, testMode });
-    });
+    return this.city({ type: 'load', save, testMode });
   }
 
   onFrame(l: FrameListener): () => void {
@@ -156,6 +184,11 @@ export class SimClient implements SimDriver {
 
   save(): Promise<SaveFile> {
     return this.request((id) => ({ type: 'save', id }));
+  }
+
+  /** The city as a finished save, made in the worker, with `add` in its head (`saveBytes.ts`). */
+  savePacked(add: Partial<SaveMeta>): Promise<PackedSave> {
+    return this.request((id) => ({ type: 'save', id, pack: add }));
   }
 
   /**
@@ -208,11 +241,7 @@ export class SimClient implements SimDriver {
 
   /** Join or resync from a room snapshot. */
   loadShared(snapshot: SharedSnapshot, player: number, resync = false): Promise<Snapshot> {
-    return new Promise((resolve, reject) => {
-      this.readyResolve = resolve;
-      this.readyReject = reject;
-      this.post({ type: 'loadShared', snapshot, player, testMode: this.testMode, resync });
-    });
+    return this.city({ type: 'loadShared', snapshot, player, testMode: this.testMode, resync });
   }
 
   onShared(l: SharedListener): () => void {

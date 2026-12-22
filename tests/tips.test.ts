@@ -153,6 +153,19 @@ describe('tips for war with friends', () => {
     expect(t.when(gameWith({}))).toBe(false);
   });
 
+  it('keeps a region’s tips out of a quick match, whose cities don’t trade or fight', () => {
+    const inRegion = (match: boolean) =>
+      ({
+        ...gameWith({}),
+        region: { state: 'in', isHost: true, view: { rules: { war: false }, cities: [{}, {}] } },
+        match: { active: match },
+      }) as unknown as Game;
+    for (const id of ['sharedRegion', 'regionWarOff']) {
+      expect(tip(id).when(inRegion(false)), id).toBe(true);
+      expect(tip(id).when(inRegion(true)), id).toBe(false);
+    }
+  });
+
   it('points a player in a live battle at the battle map, and not a watcher or after it ends', () => {
     const t = tip('liveBattle');
     const live = (view: object | null) =>

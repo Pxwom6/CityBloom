@@ -155,7 +155,7 @@ export const SCENARIOS: ScenarioDef[] = [
     name: 'Back from the Brink',
     blurb: 'Pay off a spendthrift mayor’s loans and put money back in the bank.',
     brief:
-      'Marlow’s last mayor cut taxes to 3 %, borrowed to the limit, spent it all on hospitals, schools ' +
+      'Marlow’s last mayor cut taxes to 3%, borrowed to the limit, spent it all on hospitals, schools ' +
       'and plazas, and paid every department over the odds. The treasury is empty and three loans ' +
       'are owed. Pay them off, put $250,000 in the bank, and keep the town behind you.',
     save: 'brink.citybloom',
@@ -167,14 +167,14 @@ export const SCENARIOS: ScenarioDef[] = [
     goals: [
       { measure: 'loans', max: 0, label: 'Every loan repaid' },
       { measure: 'treasury', min: 250_000, label: '$250,000 in the bank' },
-      { measure: 'approval', min: 60, label: 'Approval of 60 % or more' },
+      { measure: 'approval', min: 60, label: 'Approval of 60% or more' },
     ],
     limits: [{ kind: 'noLoans', label: 'New loans are not allowed' }],
     disasters: false,
     elections: false,
     hints: [
-      'Taxes of 9–10 % are normal; residents notice each point above that.',
-      'Funding over 100 % costs more than it gives back. The budget shows every line.',
+      'Taxes of 9–10% are normal; residents notice each point above that.',
+      'Funding over 100% costs more than it gives back. The budget shows every line.',
       'Repay a loan early from the budget’s Loans tab once the treasury can cover it.',
     ],
   },
@@ -189,12 +189,12 @@ export const SCENARIOS: ScenarioDef[] = [
     months: 16,
     stars: [
       {
-        goal: { measure: 'approval', min: 65, label: 'Approval of 65 %' },
-        label: 'Approval of 65 % on the day',
+        goal: { measure: 'approval', min: 65, label: 'Approval of 65%' },
+        label: 'Approval of 65% on the day',
       },
       {
-        goal: { measure: 'approval', min: 75, label: 'Approval of 75 %' },
-        label: 'Approval of 75 % on the day',
+        goal: { measure: 'approval', min: 75, label: 'Approval of 75%' },
+        label: 'Approval of 75% on the day',
       },
     ],
     goals: [{ measure: 'election', min: 1, label: 'Win the election' }],
@@ -278,7 +278,7 @@ export const SCENARIOS: ScenarioDef[] = [
     disasters: false,
     elections: false,
     hints: [
-      'The traffic map shades junctions as discs: a red one is where cars queue to get through.',
+      'The traffic map shades junctions as discs: a dark red one is where cars queue to get through.',
       'A roundabout passes far more traffic than a plain junction: pick Roundabout in the road tool and click the crossroads, or click one of its roads.',
       'A city highway round the town, joined by ramps, takes trucks off the crossroads too.',
     ],
@@ -334,8 +334,8 @@ export const SCENARIOS: ScenarioDef[] = [
     stars: [
       { months: 4, label: 'Within 4 months' },
       {
-        goal: { measure: 'approval', min: 65, label: '65 % approval' },
-        label: '65 % approval when you win',
+        goal: { measure: 'approval', min: 65, label: '65% approval' },
+        label: '65% approval when you win',
       },
     ],
     goals: [
@@ -370,12 +370,12 @@ export const SCENARIOS: ScenarioDef[] = [
     stars: [
       { months: 3, label: 'Won by the end of January' },
       {
-        goal: { measure: 'approval', min: 60, label: '60 % approval' },
-        label: '60 % approval when you win',
+        goal: { measure: 'approval', min: 60, label: '60% approval' },
+        label: '60% approval when you win',
       },
     ],
     goals: [
-      { measure: 'powered', min: 99, hold: 3, label: 'Every building powered (99 %), 3 months running' },
+      { measure: 'powered', min: 99, hold: 3, label: 'Every building powered (99%), 3 months running' },
       {
         measure: 'traffic',
         max: 1.88,
@@ -412,7 +412,7 @@ export const SCENARIOS: ScenarioDef[] = [
       },
     ],
     goals: [
-      { measure: 'powered', min: 99, hold: 2, label: 'Every building powered (99 %), 2 months running' },
+      { measure: 'powered', min: 99, hold: 2, label: 'Every building powered (99%), 2 months running' },
       { measure: 'shipped', min: 120, hold: 2, label: '120 truckloads a day onto ships, 2 months running' },
     ],
     limits: [
@@ -466,7 +466,7 @@ export const SCENARIOS: ScenarioDef[] = [
     brief:
       'Cinderford grew up around its mills and three coal plants, all on the south side of town, and ' +
       'the wind blows from the south. On a still day you can taste it. Bring air pollution where ' +
-      'people live under 4.5 % for three months running, and keep at least 3,000 jobs.',
+      'people live under 4.5% for three months running, and keep at least 3,000 jobs.',
     save: 'smokestack.citybloom',
     months: 24,
     stars: [
@@ -478,7 +478,7 @@ export const SCENARIOS: ScenarioDef[] = [
         measure: 'pollution',
         max: 4.5,
         hold: 3,
-        label: 'Air pollution at homes under 4.5 %, 3 months running',
+        label: 'Air pollution at homes under 4.5%, 3 months running',
       },
       { measure: 'jobs', min: 3_000, label: '3,000 jobs or more' },
     ],
@@ -510,7 +510,7 @@ export const SCENARIOS: ScenarioDef[] = [
     disasters: false,
     elections: false,
     hints: [
-      'Homes without water empty within days: pumps and a way to deal with sewage come first.',
+      'Homes without water empty within about two months: pumps and a way to deal with sewage come first.',
       'The water map shows clean ground for pumps; keep them away from sewage and industry.',
     ],
   },
@@ -520,7 +520,7 @@ export const SCENARIOS: ScenarioDef[] = [
     blurb: 'Turn a coastal town into a place people travel to see.',
     brief:
       'Saltmarsh has sand, sea and sunsets, and nobody comes. The council wants a resort, not more ' +
-      'factories: draw 2,000 visitors a day and keep residents happy with it, 65 % approval for two ' +
+      'factories: draw 2,000 visitors a day and keep residents happy with it, 65% approval for two ' +
       'months running.',
     save: 'resort.citybloom',
     months: 24,
@@ -530,7 +530,7 @@ export const SCENARIOS: ScenarioDef[] = [
     ],
     goals: [
       { measure: 'visitors', min: 2_000, hold: 2, label: '2,000 visitors a day, 2 months running' },
-      { measure: 'approval', min: 65, hold: 2, label: 'Approval of 65 %, 2 months running' },
+      { measure: 'approval', min: 65, hold: 2, label: 'Approval of 65%, 2 months running' },
     ],
     limits: [{ kind: 'noZone', zone: 'I', label: 'New industry zoning is not allowed' }],
     disasters: false,
@@ -563,7 +563,7 @@ export const SCENARIOS: ScenarioDef[] = [
     ],
     goals: [
       { measure: 'waves', min: 3, label: 'All three waves fought off' },
-      { measure: 'standing', zone: 'I', min: 90, label: '90 % of the town’s factories still standing' },
+      { measure: 'standing', zone: 'I', min: 90, label: '90% of the town’s factories still standing' },
       { measure: 'population', min: 2_300, label: '2,300 residents or more' },
     ],
     limits: [],

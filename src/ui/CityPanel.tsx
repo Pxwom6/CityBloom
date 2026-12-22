@@ -6,9 +6,11 @@ import { POLICIES, policyCost } from '../data/policies';
 import { unlocksAt } from '../data/unlocks';
 import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
+import { plural } from '../sim/words';
 import type { Game } from '../game';
 import { useGameUpdates } from './hooks';
 import { IconCity, IconTrophy } from './icons';
+import { percent } from '../data/percent';
 
 type Tab = 'progress' | 'policies' | 'election' | 'achievements';
 const TABS: { id: Tab; name: string }[] = [
@@ -34,7 +36,7 @@ export function CityPanel() {
     <aside class="advisors city panel" data-testid="city-panel">
       <header>
         <h2>{now.name}</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('city')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('city')}>
           ×
         </button>
       </header>
@@ -173,8 +175,6 @@ export function CityPanel() {
   );
 }
 
-const pct = (x: number) => `${Math.round(x * 100)} %`;
-
 /** The next vote: when, how it looks, the campaign's promises, and the last result and its term. */
 function ElectionTab({ game, st, e }: { game: Game; st: CityStats; e: ElectionSummary }) {
   const voteTick = e.nextMonth * TICKS_PER_MONTH - START_TICK_OFFSET;
@@ -187,23 +187,20 @@ function ElectionTab({ game, st, e }: { game: Game; st: CityStats; e: ElectionSu
     <>
       <section class="milestone-card" data-testid="election-card">
         <h3>
-          Next vote: {formatMonth(voteTick)}{' '}
-          <span class="muted">
-            (in {months} month{months === 1 ? '' : 's'})
-          </span>
+          Next vote: {formatMonth(voteTick)} <span class="muted">(in {plural(months, 'month')})</span>
         </h3>
         <div class="vote-bar" aria-label="Projected vote share">
-          <span class={winning ? 'win' : 'lose'} style={{ width: pct(e.projected) }} />
+          <span class={winning ? 'win' : 'lose'} style={{ width: percent(e.projected) }} />
           <i aria-hidden="true" />
         </div>
         <div class="milestone-next" data-testid="election-projected">
-          If the vote were today: <strong>{pct(e.projected)}</strong> —{' '}
+          If the vote were today: <strong>{percent(e.projected)}</strong> —{' '}
           {winning ? 'you would win' : 'you would lose'}.
         </div>
         <p class="muted">
-          Voters mostly follow approval (now {pct(st.approval)}; {pct(ELECTIONS.neutralApproval)} is an even
-          race). Each promise kept adds {Math.round(ELECTIONS.kept * 100)} points on the day; each broken one
-          costs {Math.round(-ELECTIONS.broken * 100)}.
+          Voters mostly follow approval (now {percent(st.approval)}; {percent(ELECTIONS.neutralApproval)} is
+          an even race). Each promise kept adds {Math.round(ELECTIONS.kept * 100)} points on the day; each
+          broken one costs {Math.round(-ELECTIONS.broken * 100)}.
         </p>
       </section>
       <section class="milestone-card">
@@ -211,7 +208,7 @@ function ElectionTab({ game, st, e }: { game: Game; st: CityStats; e: ElectionSu
         <p class="muted">
           {e.campaign
             ? `The campaign is on: make up to ${ELECTIONS.maxPromises}. Each is judged against where the city stands when you make it.`
-            : `Promises open ${ELECTIONS.campaign} months before the vote (in ${opens} month${opens === 1 ? '' : 's'}).`}
+            : `Promises open ${ELECTIONS.campaign} months before the vote (in ${plural(opens, 'month')}).`}
         </p>
         <ul class="policy-list promise-list">
           {PROMISES.map((p) => {
@@ -258,7 +255,7 @@ function ElectionTab({ game, st, e }: { game: Game; st: CityStats; e: ElectionSu
           <h3>Last election</h3>
           {e.last && (
             <p>
-              {formatMonth(e.last.tick)}: {e.last.won ? 'won' : 'lost'} with {pct(e.last.share)}.
+              {formatMonth(e.last.tick)}: {e.last.won ? 'won' : 'lost'} with {percent(e.last.share)}.
               {e.last.promises.length > 0 &&
                 ` Promises: ${e.last.promises
                   .map(
@@ -290,7 +287,7 @@ export function CityButton() {
   const game = useGameUpdates(500);
   const got = Object.keys(game.world.stats.achievements).length;
   const e = game.world.stats.election;
-  const vote = e?.campaign ? ` · Election in ${Math.max(1, Math.ceil(e.monthsToVote))} months` : '';
+  const vote = e?.campaign ? ` · Election in ${plural(Math.max(1, Math.ceil(e.monthsToVote)), 'month')}` : '';
   return (
     <button
       class={`btn icon city-btn ${game.panel === 'city' ? 'active' : ''} ${e?.campaign ? 'campaign' : ''}`}

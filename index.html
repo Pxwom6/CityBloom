@@ -39,18 +39,622 @@
       name="twitter:description"
       content="An original 3D city builder that runs in your browser, and offline once installed."
     />
+    <!--
+      The loading screen (the menu refresh): here and not in the stylesheet, so it stands from the first
+      moment on a slow phone. A bus drives along the high street as the game gets ready and the town goes
+      up behind it: main.ts moves #boot from step to step (data-step). Only transforms and opacity move,
+      so it keeps going while the page is busy, and all of it stops once the screen is hidden.
+    -->
+    <style>
+      #boot {
+        position: absolute;
+        inset: 0;
+        /* Over the menu's first notices, too, until the game is drawn. */
+        z-index: 100;
+        display: grid;
+        grid-template: minmax(0, 1fr) auto minmax(32%, auto) / minmax(0, 1fr);
+        place-items: stretch;
+        align-content: stretch;
+        gap: 0;
+        padding: 0;
+        overflow: hidden;
+        color: #17324a;
+        background: linear-gradient(#58aee3, #a5d8f2 38%, #e6f5f4 62%);
+        font-family:
+          ui-rounded,
+          'SF Pro Rounded',
+          'Inter',
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        font-size: 1rem;
+        text-align: center;
+      }
+      /* It leaves in two moves: its name, street and words first, then its sky from in front of the game
+         (all at once, two names and two sets of words showed through each other). */
+      #boot :is(.bt-top, .bt-town, .bt-foot, #boot-ask) {
+        transition: opacity 0.14s;
+      }
+      #boot.hidden :is(.bt-top, .bt-town, .bt-foot, #boot-ask) {
+        opacity: 0;
+      }
+      #boot.hidden {
+        visibility: hidden;
+        pointer-events: none;
+        transition:
+          opacity 0.3s 0.12s,
+          visibility 0s 0.42s;
+      }
+      #boot.hidden * {
+        animation-play-state: paused !important;
+      }
+      #boot * {
+        box-sizing: border-box;
+      }
+      #boot p {
+        margin: 0;
+      }
+      .bt-top {
+        position: relative;
+        display: grid;
+        place-items: center;
+        padding: 1rem;
+      }
+      .bt-logo {
+        position: relative;
+        width: min(30rem, 86vw, 100vh);
+        aspect-ratio: 522 / 138;
+      }
+      .bt-sun,
+      .bt-cloud {
+        position: absolute;
+      }
+      .bt-sun {
+        top: 9%;
+        right: 9%;
+        width: clamp(3.2rem, 8vw, 5.5rem);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: #fff3c4;
+        box-shadow:
+          0 0 0 0.9rem rgba(255, 243, 196, 0.35),
+          0 0 0 2rem rgba(255, 243, 196, 0.2);
+      }
+      .bt-cloud {
+        top: 16%;
+        left: 7%;
+        width: 6.5rem;
+        height: 1.9rem;
+        border-radius: 2rem;
+        background: #fff;
+        opacity: 0.85;
+      }
+      .bt-cloud::before {
+        content: '';
+        position: absolute;
+        left: 1.3rem;
+        bottom: 0.6rem;
+        width: 3.2rem;
+        height: 2.7rem;
+        border-radius: 50%;
+        background: inherit;
+      }
+      .bt-cloud + .bt-cloud {
+        top: 68%;
+        left: 76%;
+        scale: 0.72;
+        transform: translateX(5rem);
+      }
+      /*
+       * The slow things (the clouds, the bus creeping on between its steps, one tip after another) move only
+       * once the wait is worth it (.drift, below), and on a computer rest while the scene is made: without a
+       * graphics chip the page and the scene are drawn by the same processor, and redrawing this 60 times a
+       * second made the game 2 s longer to open. A phone's last step is long, so there they go on.
+       */
+      #boot.drift .bt-cloud {
+        animation: bt-drift 26s linear infinite alternate;
+      }
+      #boot.drift .bt-cloud + .bt-cloud {
+        animation-duration: 34s;
+        animation-direction: alternate-reverse;
+      }
+      #boot.drift .bt-bus {
+        animation: bt-drive 30s cubic-bezier(0.1, 0.65, 0.35, 1) both;
+      }
+      #boot.drift .bt-tips p {
+        animation: bt-tip 40s linear calc((var(--n) - var(--r, 0)) * 8s - 40.6s) infinite;
+      }
+      @media (pointer: fine) {
+        #boot.drift[data-step='4'] :is(.bt-cloud, .bt-bus, .bt-tips p) {
+          animation-play-state: paused;
+        }
+      }
+      @keyframes bt-drift {
+        from {
+          transform: none;
+        }
+        to {
+          transform: translateX(5rem);
+        }
+      }
+      .bt-town {
+        position: relative;
+        --u: min(1.3rem, 1.95vw, 2.4vh);
+        font-size: var(--u);
+      }
+      .bt-hills {
+        position: absolute;
+        left: 0;
+        bottom: 2.4em;
+        width: 100%;
+        height: 9em;
+      }
+      .bt-row {
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
+        gap: 0.35em;
+      }
+      .bt-row i {
+        flex: none;
+        overflow: hidden;
+        width: calc(var(--w) * 1em);
+        height: calc(var(--h) * 1em);
+      }
+      .bt-row svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        transform: translateY(101%);
+        transition: transform 0.7s cubic-bezier(0.2, 1.25, 0.35, 1) calc((var(--n) - var(--from, 1)) * 0.11s);
+      }
+      .bt-row .up svg,
+      #boot[data-step='1'] .bt-row i:nth-child(-n + 5) svg,
+      #boot[data-step='2'] .bt-row i:nth-child(-n + 7) svg,
+      #boot[data-step='3'] .bt-row i:nth-child(-n + 10) svg,
+      #boot[data-step='4'] .bt-row i svg {
+        transform: none;
+      }
+      #boot[data-step='2'] .bt-row {
+        --from: 5;
+      }
+      #boot[data-step='3'] .bt-row {
+        --from: 7;
+      }
+      #boot[data-step='4'] .bt-row {
+        --from: 10;
+      }
+      .bt-road {
+        position: relative;
+        height: 2.6em;
+        border-block: 0.28em solid #e9e4d6;
+        background: #4a5866;
+      }
+      .bt-road::before {
+        content: '';
+        position: absolute;
+        inset: 50% 0 auto;
+        height: 0.18em;
+        margin-top: -0.09em;
+        background: repeating-linear-gradient(90deg, #f7f3e6 0 1.3em, transparent 1.3em 2.8em);
+        opacity: 0.85;
+      }
+      .bt-way {
+        position: absolute;
+        left: 50%;
+        bottom: 0.35em;
+        width: 39em;
+        margin-left: -19.5em;
+      }
+      .bt-way {
+        transition: transform 1.1s cubic-bezier(0.3, 0.1, 0.2, 1);
+      }
+      .bt-bus svg {
+        display: block;
+        width: 5.4em;
+        height: 3em;
+      }
+      /* Each step takes it on, and between them it creeps. */
+      .bt-bus {
+        transform: translateX(-5%);
+      }
+      @keyframes bt-drive {
+        from {
+          transform: translateX(-5%);
+        }
+        to {
+          transform: translateX(14%);
+        }
+      }
+      #boot[data-step='1'] .bt-way {
+        transform: translateX(26%);
+      }
+      #boot[data-step='2'] .bt-way {
+        transform: translateX(44%);
+      }
+      #boot[data-step='3'] .bt-way {
+        transform: translateX(62%);
+      }
+      #boot[data-step='4'] .bt-way {
+        transform: translateX(80%);
+      }
+      .bt-foot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.35rem;
+        padding: clamp(0.6rem, 3.5vh, 2rem) 1rem max(0.8rem, env(safe-area-inset-bottom));
+        background: linear-gradient(#a9d27e, #8dbf67);
+      }
+      #boot-status {
+        font-size: 1.2rem;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      #boot .boot-size {
+        max-width: 30rem;
+        color: #234a33;
+        font-size: 0.8125rem;
+        opacity: 1;
+        text-wrap: balance;
+      }
+      .boot-size span {
+        white-space: nowrap;
+      }
+      /* (The dev server has no number to say.) */
+      .boot-size[data-size^='__'] {
+        display: none;
+      }
+      .bt-tips {
+        display: grid;
+        align-items: center;
+        width: min(27rem, 100%);
+        min-height: 3.9rem;
+        margin-top: clamp(0.3rem, 2vh, 0.9rem);
+        padding: 0.6rem 1rem 0.6rem 3.4rem;
+        border-radius: 16px;
+        background: #fffdf8 no-repeat 0.75rem center / 2rem;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23ffe9a8'/%3E%3Cpath d='M16 6.5a7 7 0 0 0-4 12.7c.8.6 1.2 1.3 1.2 2.3h5.6c0-1 .4-1.7 1.2-2.3a7 7 0 0 0-4-12.7z' fill='%23ffc531' stroke='%2317324a' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M13.8 24.5h4.4' stroke='%2317324a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+        box-shadow: 0 3px 0 rgba(23, 50, 74, 0.2);
+        font-family:
+          'Inter',
+          'SF Pro Text',
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        font-size: 0.875rem;
+        line-height: 1.35;
+        text-align: left;
+        text-wrap: pretty;
+      }
+      .bt-tips p {
+        grid-area: 1 / 1;
+        opacity: 0;
+      }
+      .bt-tips .on {
+        opacity: 1;
+      }
+      @keyframes bt-tip {
+        0% {
+          opacity: 0;
+        }
+        1.5%,
+        18.5% {
+          opacity: 1;
+        }
+        20%,
+        100% {
+          opacity: 0;
+        }
+      }
+      /* An invite link asks for a name before joining (JoinPrompt.tsx): a card in front of the town, under
+         the game's name, in place of the words. */
+      #boot-ask {
+        display: none;
+      }
+      #boot.asking {
+        --ask-logo: min(20rem, 70vw, 60vh);
+        grid-template-rows: minmax(0, 1fr) auto minmax(14%, auto);
+      }
+      #boot.asking .bt-foot > * {
+        display: none;
+      }
+      #boot.asking .bt-top {
+        place-items: start center;
+      }
+      #boot.asking .bt-logo {
+        width: var(--ask-logo);
+      }
+      #boot.asking #boot-ask {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: safe center center;
+        /* (Under the name: 0.265 is its height for its width.) */
+        padding: calc(var(--ask-logo) * 0.265 + 1.6rem) max(0.75rem, env(safe-area-inset-right))
+          max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+        overflow-y: auto;
+        text-align: left;
+      }
+      /* The game couldn't start: why, and another go, in place of the tips. */
+      #boot-reload {
+        display: none;
+        min-height: 2.9rem;
+        margin-top: 0.5rem;
+        padding: 0.4rem 1.6rem;
+        border: 0;
+        border-radius: 15px;
+        background: #1f6cab;
+        color: #fff;
+        box-shadow: 0 4px 0 #124a7a;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #boot-reload:focus-visible {
+        outline: 3px solid #17324a;
+        outline-offset: 3px;
+      }
+      #boot.failed #boot-reload {
+        display: block;
+      }
+      #boot.failed :is(.boot-size, .bt-tips) {
+        display: none;
+      }
+      #boot.failed #boot-status {
+        max-width: 30rem;
+        text-wrap: balance;
+      }
+      #boot.failed .bt-bus {
+        animation-play-state: paused;
+      }
+      @media (max-height: 30rem) {
+        #boot {
+          grid-template-rows: minmax(0, 1fr) auto auto;
+        }
+        /* (No room for the name over the card.) */
+        #boot.asking .bt-logo {
+          display: none;
+        }
+        #boot.asking #boot-ask {
+          padding-top: 0.75rem;
+        }
+        #boot.failed .bt-foot {
+          display: flex;
+          text-align: center;
+        }
+        #boot.failed .bt-logo {
+          width: min(17rem, 60vh);
+        }
+        .bt-foot {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+          align-items: center;
+          column-gap: 1.2rem;
+          padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+          text-align: left;
+        }
+        #boot-status {
+          align-self: end;
+        }
+        .boot-size {
+          align-self: start;
+        }
+        .bt-tips {
+          grid-area: 1 / 2 / 3 / 3;
+          width: 100%;
+          margin: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot,
+        #boot * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
   </head>
   <body>
+    <!-- The game’s name, drawn: the loading screen and the main menu both show this one. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <g id="cb-ink" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path
+            d="M68 33A34 34 0 1 0 68 79M100 58V91M132 28V77q0 14 15 14M118 51H147M169 51V70a17 17 0 0 0 34 0M203 51V97a17 17 0 0 1-17 17H177M235 21V91M301 21V91M436 51V91M436 67a16 16 0 0 1 32 0V91M468 67a16 16 0 0 1 32 0V91"
+          />
+          <circle cx="255" cy="71" r="20" />
+        </g>
+        <path id="cb-roof" d="M83 38L100 18l17 20z" stroke-linejoin="round" />
+        <g id="cb-petals">
+          <circle cy="-17" r="11" />
+          <circle cx="16.2" cy="-5.3" r="11" />
+          <circle cx="10" cy="13.8" r="11" />
+          <circle cx="-10" cy="13.8" r="11" />
+          <circle cx="-16.2" cy="-5.3" r="11" />
+          <circle r="14" />
+        </g>
+        <g id="cb-edge" fill="#17324a" stroke="#17324a">
+          <use href="#cb-ink" stroke-width="31" />
+          <use href="#cb-roof" stroke-width="16" />
+          <g stroke-width="14">
+            <use href="#cb-petals" x="345" y="69" />
+            <use href="#cb-petals" x="396" y="69" />
+          </g>
+        </g>
+      </defs>
+      <symbol id="cb-logo" viewBox="-8 0 526 138">
+        <use href="#cb-edge" y="7" />
+        <use href="#cb-edge" />
+        <use href="#cb-ink" y="3" stroke="#c5d6e2" stroke-width="18" />
+        <use href="#cb-ink" stroke="#fffdf8" stroke-width="18" />
+        <use href="#cb-roof" fill="#ef5b43" stroke="#ef5b43" stroke-width="5" />
+        <use href="#cb-petals" x="345" y="69" fill="#ff8558" />
+        <use href="#cb-petals" x="396" y="69" fill="#ffc531" />
+        <circle cx="345" cy="69" r="8.5" fill="#ffe391" />
+        <circle cx="396" cy="69" r="8.5" fill="#fff8e0" />
+        <path d="M296.5 24v36M305.5 24v36" stroke="#2f86c9" stroke-width="4" stroke-dasharray="5.5 5" />
+      </symbol>
+      <!-- The loading screen’s town, and the main menu’s toys (MainMenuArt.tsx). -->
+      <symbol id="bt-house" viewBox="0 0 50 48">
+        <path d="M7 22h36v26H7z" fill="#fff4dc" />
+        <path d="M25 2L1 22q-1 4 3 4h42q4 0 3-4z" />
+        <path d="M21 33h9v15h-9z" fill="#17324a" />
+        <path d="M11 30h6v7h-6zM34 30h6v7h-6z" fill="#8fd0f0" />
+      </symbol>
+      <symbol id="bt-shop" viewBox="0 0 56 44">
+        <path d="M3 8h50v36H3z" fill="#fff4dc" />
+        <path d="M2 2h52v9H2z" fill="#17324a" />
+        <path d="M2 11h52v7a6.5 6.5 0 0 1-13 0 6.5 6.5 0 0 1-13 0 6.5 6.5 0 0 1-13 0 6.5 6.5 0 0 1-13 0z" />
+        <path d="M8 28h24v11H8z" fill="#8fd0f0" />
+        <path d="M38 28h9v16h-9z" fill="#17324a" />
+      </symbol>
+      <symbol id="bt-flats" viewBox="0 0 42 86">
+        <path d="M3 6h36v80H3z" />
+        <path d="M1 1h40v7H1z" fill="#17324a" />
+        <path
+          d="M9 16v50M17 16v50M25 16v50M33 16v50"
+          stroke="#fff4dc"
+          stroke-width="5"
+          stroke-dasharray="8 6"
+        />
+        <path d="M16 70h10v16H16z" fill="#17324a" />
+      </symbol>
+      <symbol id="bt-tower" viewBox="0 0 44 118">
+        <path d="M22 1v14" stroke="#17324a" stroke-width="3" />
+        <path d="M10 13h24v14H10z" fill="#17324a" />
+        <path d="M4 24h36v94H4z" />
+        <path d="M9 34h26M9 46h26M9 58h26M9 70h26M9 82h26M9 94h26" stroke="#17324a" stroke-width="5.5" />
+        <path d="M16 105h12v13H16z" fill="#17324a" />
+      </symbol>
+      <symbol id="bt-tree" viewBox="0 0 24 36">
+        <path d="M10 22h4v14h-4z" fill="#8a5a34" />
+        <circle cx="12" cy="13" r="12" fill="#3f9a5c" />
+        <circle cx="8.5" cy="9.5" r="5" fill="#5bb374" />
+      </symbol>
+      <symbol id="bt-bus" viewBox="0 0 54 30">
+        <path d="M3 25V8q0-6 6-6h34q5 0 6 5l3 10v8z" fill="#ffc531" />
+        <path d="M7 7h9v9H7zM19 7h9v9h-9zM31 7h9v9h-9zM43 7h2.5l2.8 9H43z" fill="#17324a" />
+        <path d="M3 20h49" stroke="#ef5b43" stroke-width="2.5" />
+        <circle cx="14" cy="25" r="5" fill="#17324a" />
+        <circle cx="40" cy="25" r="5" fill="#17324a" />
+        <circle cx="14" cy="25" r="1.8" fill="#fffdf8" />
+        <circle cx="40" cy="25" r="1.8" fill="#fffdf8" />
+      </symbol>
+    </svg>
     <div id="app">
       <canvas id="scene"></canvas>
       <div id="ui"></div>
-      <div id="boot" class="boot">
-        Growing the landscape…
-        <small class="boot-size" data-size="__FIRST_DOWNLOAD__"
-          >Citybloom downloads about __FIRST_DOWNLOAD__ the first time, then plays offline.</small
-        >
+      <div id="boot" class="boot" data-step="0">
+        <div class="bt-top">
+          <i class="bt-sun"></i><i class="bt-cloud"></i><i class="bt-cloud"></i>
+          <svg class="bt-logo" role="img" aria-label="Citybloom"><use href="#cb-logo" /></svg>
+        </div>
+        <div class="bt-town" aria-hidden="true">
+          <svg class="bt-hills" viewBox="0 0 1200 90" preserveAspectRatio="none">
+            <path d="M0 52Q150 4 330 42T700 30T1010 40T1200 22V90H0z" fill="#a7d3a6" />
+            <path d="M0 74Q190 34 420 62T820 54T1200 60V90H0z" fill="#8ec583" />
+          </svg>
+          <div class="bt-row">
+            <i style="--n: 1; --w: 5; --h: 4.8"
+              ><svg><use href="#bt-house" fill="#ef5b43" /></svg
+            ></i>
+            <i style="--n: 2; --w: 2.4; --h: 3.6"
+              ><svg><use href="#bt-tree" /></svg
+            ></i>
+            <i style="--n: 3; --w: 5.6; --h: 4.4"
+              ><svg><use href="#bt-shop" fill="#2f86c9" /></svg
+            ></i>
+            <i style="--n: 4; --w: 4.2; --h: 8.6"
+              ><svg><use href="#bt-flats" fill="#f2b233" /></svg
+            ></i>
+            <i style="--n: 5; --w: 5; --h: 4.8"
+              ><svg><use href="#bt-house" fill="#7a5bd0" /></svg
+            ></i>
+            <i style="--n: 6; --w: 4.4; --h: 11.8"
+              ><svg><use href="#bt-tower" fill="#4f9bd6" /></svg
+            ></i>
+            <i style="--n: 7; --w: 2.4; --h: 3.6"
+              ><svg><use href="#bt-tree" /></svg
+            ></i>
+            <i style="--n: 8; --w: 4.2; --h: 8.6"
+              ><svg><use href="#bt-flats" fill="#ef7f5a" /></svg
+            ></i>
+            <i style="--n: 9; --w: 5.6; --h: 4.4"
+              ><svg><use href="#bt-shop" fill="#2c8f5b" /></svg
+            ></i>
+            <i style="--n: 10; --w: 2.4; --h: 3.6"
+              ><svg><use href="#bt-tree" /></svg
+            ></i>
+            <i style="--n: 11; --w: 4.4; --h: 11.8"
+              ><svg><use href="#bt-tower" fill="#fffdf8" /></svg
+            ></i>
+          </div>
+          <div class="bt-road">
+            <div class="bt-way">
+              <div class="bt-bus">
+                <svg><use href="#bt-bus" /></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="bt-foot">
+          <p id="boot-status" role="status">Growing the landscape…</p>
+          <button id="boot-reload" type="button" onclick="location.reload()">Try again</button>
+          <small class="boot-size" data-size="__FIRST_DOWNLOAD__"
+            >Citybloom downloads <span>about __FIRST_DOWNLOAD__</span> the first time, then plays
+            offline.</small
+          >
+          <div class="bt-tips">
+            <p style="--n: 0">Smoke drifts with the wind: keep factories downwind of your homes.</p>
+            <p style="--n: 1">A roundabout gets far more traffic through than a crossroads.</p>
+            <p style="--n: 2">
+              Level a hillside before you build a street on it, and more of its lots can be used.
+            </p>
+            <p style="--n: 3">Got a mate? Build one city together: Multiplayer, then Play with friends.</p>
+            <p style="--n: 4">
+              Your city saves itself every few minutes, so there’s no need to stop and do it.
+            </p>
+          </div>
+        </div>
+        <div id="boot-ask"></div>
       </div>
     </div>
+    <script>
+      // While the game itself downloads: another tip first each time, and the first houses go up, slower
+      // and slower (from then on main.ts moves things along).
+      (function () {
+        // The game's own code never came (the connection dropped, say): say so, rather than wait for good.
+        addEventListener(
+          'error',
+          function (e) {
+            if (!e.target || e.target.tagName !== 'SCRIPT') return;
+            document.getElementById('boot').classList.add('failed');
+            document.getElementById('boot-status').textContent =
+              'The game didn’t arrive. Check your connection, then try again.';
+          },
+          true,
+        );
+        var tips = document.querySelectorAll('.bt-tips p');
+        var first = Math.floor(Math.random() * tips.length);
+        tips[first].className = 'on';
+        tips[first].parentNode.style.setProperty('--r', first);
+        setTimeout(function () {
+          document.getElementById('boot').classList.add('drift');
+        }, 1200);
+        var town = document.querySelectorAll('.bt-row i');
+        [0.2, 1.4, 3.6, 8].forEach(function (seconds, i) {
+          setTimeout(function () {
+            town[i].className = 'up';
+          }, seconds * 1000);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

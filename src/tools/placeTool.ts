@@ -1,10 +1,18 @@
 import { CIVIC, type CivicCategory } from '../data/civic';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
-import type { Vec2 } from '../sim/geom';
+import { pointInRect, type ORect, type Vec2 } from '../sim/geom';
+import type { OverlayMap } from '../sim/systems/overlays';
 import { roadsidePose } from '../sim/world/civic';
+import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
-import type { Tool, ToolPointer, ToolQuestion } from './tool';
+import { CLICK_SLOP, type Tool, type ToolPointer, type ToolQuestion } from './tool';
+
+/** What a groundwater pump would give where it stands, for the hint: "" for a building the site doesn't change. */
+function givesHere(res: CommandResult): string {
+  const g = res.info?.gives as { water: number; of: number } | undefined;
+  return g ? ` · about ${g.water.toLocaleString('en-US')} of ${g.of.toLocaleString('en-US')} water here` : '';
+}
 
 /**
  * Place civic buildings. The footprint snaps to the side of the nearest road, facing it, and
@@ -27,6 +35,15 @@ export class PlaceTool implements Tool {
   private seq = 0;
   private last: { seq: number; res: CommandResult } | null = null;
   private pointer = { x: 0, y: 0 };
+  /** The ground under the pointer. */
+  private ground: Vec2 | null = null;
+  /**
+   * What the mouse just built, and where on the screen: the spot is taken now, so nothing is shown (it
+   * read "Overlaps another building" in red over every new building) until the mouse has moved off it.
+   */
+  private built: { x: number; y: number; rect: ORect } | null = null;
+  /** The data map put on for the building in hand (where ore or ground water is), and the one it replaced. */
+  private lent: { map: OverlayMap; was: OverlayMap | null } | null = null;
   /** Coverage preview: last requested pose key and whether a request is in flight. */
   private covKey = '';
   private covBusy = false;
@@ -63,6 +80,8 @@ export class PlaceTool implements Tool {
 
   deactivate(): void {
     this.dropQuestion();
+    this.putMapAway();
+    this.built = null;
     // A preview still on its way back must not draw a footprint or a hint on the next tool (P11).
     this.seq++;
     this.armed = false;
@@ -150,10 +169,37 @@ export class PlaceTool implements Tool {
     this.armed = true;
     this.category = CIVIC.get(id)!.category;
     this.last = null;
-    // Mines and wells go on deposits: show where they are.
-    if (CIVIC.get(id)!.resource && this.game.overlay.active !== 'resources')
-      this.game.overlay.set('resources');
+    this.built = null;
+    this.showSites();
     this.game.notify();
+  }
+
+  /**
+   * Mines and wells go on deposits, and a pump gives more the more water lies under it: show where with
+   * the building in hand. The map goes with the tool, or the next building, unless the player has chosen
+   * another since.
+   */
+  private showSites(): void {
+    const def = CIVIC.get(this.def)!;
+    const map: OverlayMap | null = def.resource ? 'resources' : def.groundwater ? 'groundwater' : null;
+    const overlay = this.game.overlay;
+    if (map && this.lent?.map === map && overlay.active === map) return;
+    this.putMapAway();
+    if (!map || overlay.active === map) return;
+    this.lent = { map, was: overlay.active };
+    overlay.set(map);
+  }
+
+  private putMapAway(): void {
+    const lent = this.lent;
+    this.lent = null;
+    if (lent && this.game.overlay.active === lent.map) this.game.overlay.set(lent.was);
+  }
+
+  /** Is the mouse still on what it just built (or hardly moved since)? */
+  private onBuilt(b: { x: number; y: number; rect: ORect }): boolean {
+    if (Math.hypot(this.pointer.x - b.x, this.pointer.y - b.y) <= CLICK_SLOP) return true;
+    return !!this.ground && pointInRect(this.ground, b.rect);
   }
 
   /** Place a building wearing a player's own model (M46): a landmark of theirs, by its hash. */
@@ -185,12 +231,12 @@ export class PlaceTool implements Tool {
       const text = !res
         ? `Move the ${def.name.toLowerCase()} · Esc to leave it`
         : res.ok
-          ? `Move the ${def.name.toLowerCase()} here · $${res.cost.toLocaleString('en-US')}`
+          ? `Move the ${def.name.toLowerCase()} here · $${res.cost.toLocaleString('en-US')}${givesHere(res)}`
           : res.reason;
       this.game.setHint({ ...this.pointer, text, tone: !res ? 'info' : res.ok ? 'ok' : 'bad' });
       return;
     }
-    const upkeep = `$${def.upkeep}/mo upkeep`;
+    const upkeep = `$${upkeepHere(this.game.world, def.upkeep).toLocaleString('en-US')}/mo upkeep`;
     // Big projects (M17): the first stage is paid now, the rest as each stage starts.
     const p = def.project;
     const price = p
@@ -208,7 +254,7 @@ export class PlaceTool implements Tool {
       const demolish = (res.info?.demolish as number) ?? 0;
       this.game.setHint({
         ...this.pointer,
-        text: `${this.nameOf()} · ${price} · ${upkeep}${demolish ? ` · replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}`,
+        text: `${this.nameOf()} · ${price} · ${upkeep}${givesHere(res)}${demolish ? ` · replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}`,
         tone: 'ok',
       });
     } else this.game.setHint({ ...this.pointer, text: res.reason, tone: 'bad' });
@@ -300,7 +346,8 @@ export class PlaceTool implements Tool {
       .query<{ seg: number; v: number[] }[]>({ type: 'coveragePreview', def: def.id, ...pose })
       .then((res) => {
         this.covBusy = false;
-        if (this.game.tools.activeId !== 'place' || this.def !== def.id) return;
+        // (Nor over a building just built, whose footprint was put away meanwhile.)
+        if (this.game.tools.activeId !== 'place' || this.def !== def.id || !this.pose) return;
         const net = this.game.world.net;
         const list = res
           .filter((r) => net.st.segments.has(r.seg))
@@ -310,7 +357,7 @@ export class PlaceTool implements Tool {
           });
         g.showCoverage(list);
         // The cursor may have moved on while we waited.
-        if (this.pose && this.pose !== pose) this.previewCoverage();
+        if (this.pose !== pose) this.previewCoverage();
       });
   }
 
@@ -321,6 +368,9 @@ export class PlaceTool implements Tool {
       return;
     }
     if (!p.ground) return;
+    this.ground = p.ground;
+    if (this.built && this.onBuilt(this.built)) return;
+    this.built = null;
     // The footprint moves on: a question about where it was goes.
     this.dropQuestion();
     this.computePose(p.ground);
@@ -329,6 +379,8 @@ export class PlaceTool implements Tool {
 
   pointerDown(p: ToolPointer): void {
     if (!this.armed || p.button !== 0 || !p.ground) return;
+    this.pointer = { x: p.clientX, y: p.clientY };
+    this.ground = p.ground;
     this.computePose(p.ground);
     const cmd = this.command();
     if (cmd) this.build(cmd, false);
@@ -384,10 +436,15 @@ export class PlaceTool implements Tool {
     });
   }
 
-  /** Build (or move) as previewed. By touch the footprint is put away after: the next tap sets it again. */
+  /**
+   * Build (or move) as previewed. The footprint is put away after: by touch the next tap sets it again,
+   * by mouse moving off the new building does.
+   */
   private build(cmd: Command, touch: boolean): void {
     const moving = this.moving;
     const name = this.nameOf();
+    const at = { ...this.pointer };
+    const def = CIVIC.get(this.def)!;
     void this.game.dispatch(cmd).then((r) => {
       if (r.ok && cmd.type === 'buildRailLink') {
         // One link a city: done, and the button leaves the toolbar.
@@ -408,6 +465,16 @@ export class PlaceTool implements Tool {
         if (touch) {
           this.clearGhost();
           return;
+        }
+        // Nor is there anything to say with the mouse still on it.
+        if (cmd.type === 'placeBuilding' && cmd.def === this.def) {
+          const { x, z, angle } = cmd;
+          const built = { ...at, rect: { x, z, angle, hw: def.w / 2, hd: def.d / 2 } };
+          if (this.onBuilt(built)) {
+            this.clearGhost();
+            this.built = built;
+            return;
+          }
         }
       } else {
         this.game.audio?.play('error');

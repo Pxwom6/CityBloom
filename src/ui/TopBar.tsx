@@ -3,7 +3,7 @@ import { RaidChip } from './Battle';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { GoalsButton } from './Scenario';
 import { dateOf, formatDate, formatMonth, type Speed } from '../sim/time';
-import { formatMoney, formatNumber, useGameUpdates } from './hooks';
+import { formatMoney, formatMoneyShort, formatNumber, useGameUpdates } from './hooks';
 import { WEATHER_ICON, weatherBrief, weatherLines, weatherName, winterBadgeText } from './weather';
 import { IconPause, IconSpeed1, IconSpeed2, IconSpeed3 } from './icons';
 import { Rci } from './Rci';
@@ -14,8 +14,9 @@ import { HistoryButton } from './History';
 import { RegionButton } from './Region';
 import { NotificationsButton } from './Notifications';
 import { RoomChip } from './Friends';
-import { topbarFolds, topbarRows } from './layout';
+import { topbarFolds, topbarRows, type TopbarFold } from './layout';
 import { isPhone, uiRem } from '../game';
+import { percent } from '../data/percent';
 
 const SPEEDS: { s: Speed; label: string; Icon: typeof IconPause; key: string }[] = [
   { s: 0, label: 'Pause', Icon: IconPause, key: 'Space' },
@@ -31,14 +32,16 @@ export function TopBar() {
   const date = dateOf(Math.floor(game.world.displayTick));
   const WeatherIcon = WEATHER_ICON[st.weather.kind];
   const winter = winterBadgeText(st.weather);
-  const [weatherOpen, setWeatherOpen] = useState(false);
+  // Which pop-up is open is the game's to know (`Game.popup`), so Escape and a phone's Back close it.
+  const weatherOpen = game.popup === 'weather';
   // On a narrow window the bar folds its lesser buttons into this menu (`#ui[data-bars='compact']`).
-  const [moreOpen, setMoreOpen] = useState(false);
+  const moreOpen = game.popup === 'more';
+  const closeMore = () => game.popup === 'more' && game.openPopup(null);
   const moreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!moreOpen) return;
     const away = (e: PointerEvent) => {
-      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
+      if (!moreRef.current?.contains(e.target as Node)) closeMore();
     };
     window.addEventListener('pointerdown', away);
     return () => window.removeEventListener('pointerdown', away);
@@ -63,11 +66,12 @@ export function TopBar() {
   }, [rows]);
   // Too much to show on one bar (a raid's or a bomb's chip, a nuclear winter's badge beside a war city's
   // buttons): it folds its lesser buttons into the More menu, as a narrow window's does, and the badge
-  // takes its short form (phase 5 checks). Measured after each drawing and on a resize; `saved` is what
-  // folding gave back, so it unfolds only once everything would fit again.
-  const [fold, setFold] = useState(false);
-  const saved = useRef(0);
-  const unfolded = useRef(0);
+  // takes its short form (phase 5 checks); still too much, it is pinched as well (`topbarFolds`). Measured
+  // after each drawing and on a resize; `saved` is what each step of folding gave back, so it unfolds only
+  // once everything would fit again.
+  const [fold, setFold] = useState<TopbarFold>(0);
+  const saved = useRef([0, 0, 0, 0]);
+  const before = useRef(0);
   const [, resized] = useState(0);
   useEffect(() => {
     const on = () => resized((n) => n + 1);
@@ -77,26 +81,34 @@ export function TopBar() {
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el || rows) {
-      if (fold) setFold(false);
+      if (fold) setFold(0);
       return;
     }
     const room = parseFloat(getComputedStyle(el).maxWidth) || window.innerWidth - 24;
-    const content = el.scrollWidth;
-    // Just folded: what it gave back is the width before less the width now.
-    if (fold && unfolded.current) {
-      saved.current = Math.max(0, unfolded.current - content);
-      unfolded.current = 0;
-    }
-    const next = topbarFolds(fold, content, room, saved.current);
-    if (next && !fold) unfolded.current = content;
+    // (What spills into the bar's right-hand padding isn't in its `scrollWidth`: on a phone the menu button
+    // stood on the bar's rounded end.)
+    const last = el.lastElementChild as HTMLElement;
+    const spill = isPhone()
+      ? last.offsetLeft + last.offsetWidth + parseFloat(getComputedStyle(el).paddingRight)
+      : 0;
+    const content = Math.max(el.scrollWidth, Math.ceil(spill));
+    // Just folded a step: what it gave back is the width before less the width now.
+    if (fold && before.current) saved.current[fold] = Math.max(0, before.current - content);
+    before.current = 0;
+    const next = topbarFolds(fold, content, room, saved.current[fold]!, isPhone() ? 3 : 2);
+    if (next > fold) before.current = content;
     if (next !== fold) setFold(next);
   });
+  // A phone's bar has no room for "$999,999,999" and "+$1,254,732/mo": the millions are rounded there.
+  const phone = isPhone();
+  const treasury = phone ? formatMoneyShort(st.treasury) : formatMoney(st.treasury);
+  const net = phone ? formatMoneyShort(st.netMonthly, 1_000_000) : formatMoney(st.netMonthly);
   return (
     <div
       ref={bar}
-      class={`topbar panel ${st.scenario ? 'scenario' : ''} ${rows ? 'rows' : ''} ${fold ? 'fold' : ''}`}
+      class={`topbar panel ${st.scenario ? 'scenario' : ''} ${rows ? 'rows' : ''} ${fold ? 'fold' : ''} ${fold >= 2 ? 'pinch' : ''} ${fold === 3 ? 'squeeze' : ''}`}
       data-testid="topbar"
-      data-fold={fold ? '1' : undefined}
+      data-fold={fold || undefined}
     >
       {st.scenario ? <GoalsButton /> : <span class="city">{st.cityName}</span>}
       <RoomChip />
@@ -109,14 +121,14 @@ export function TopBar() {
       >
         <span class="label">Treasury</span>
         <span class={`value ${st.treasury < 0 ? 'negative' : ''}`} data-testid="treasury">
-          {formatMoney(st.treasury)}
+          {treasury}
         </span>
         <span class={`sub ${st.netMonthly < 0 ? 'negative' : 'positive'}`} data-testid="net-income">
           {st.netMonthly >= 0 ? '+' : ''}
-          {formatMoney(st.netMonthly)}/mo
+          {net}/mo
         </span>
       </button>
-      <div class="stat">
+      <div class="stat stat-pop">
         <span class="label">
           <span class="label-long">Population</span>
           <span class="label-short">Pop.</span>
@@ -134,7 +146,7 @@ export function TopBar() {
       <div class="stat stat-approval" title="City approval: how happy residents are overall">
         <span class="label">Approval</span>
         <span class="value" data-testid="approval">
-          {st.population > 0 ? `${Math.round(st.approval * 100)}%` : '—'}
+          {st.population > 0 ? percent(st.approval) : '—'}
         </span>
       </div>
       <Rci />
@@ -147,14 +159,14 @@ export function TopBar() {
           aria-haspopup="true"
           aria-expanded={moreOpen}
           title={`More: city, history, region, advisors, notifications${game.world.stats.war?.hq != null ? ', war room' : ''}`}
-          onClick={() => setMoreOpen(!moreOpen)}
+          onClick={() => game.togglePopup('more')}
         >
           ⋯
         </button>
         <div
           class={`topbar-panels panel ${moreOpen ? 'open' : ''}`}
           data-testid="topbar-panels"
-          onClick={() => setMoreOpen(false)}
+          onClick={closeMore}
         >
           <CityButton />
           <HistoryButton />
@@ -171,7 +183,7 @@ export function TopBar() {
           data-testid="winter-badge"
           aria-label={winter.long}
           title={weatherLines(st.weather).join('\n')}
-          onClick={() => setWeatherOpen(!weatherOpen)}
+          onClick={() => game.togglePopup('weather')}
         >
           <span class="winter-long">{winter.long}</span>
           <span class="winter-short">{winter.short}</span>
@@ -183,7 +195,7 @@ export function TopBar() {
         data-testid="weather"
         aria-expanded={weatherOpen}
         title={weatherLines(st.weather).join('\n')}
-        onClick={() => setWeatherOpen(!weatherOpen)}
+        onClick={() => game.togglePopup('weather')}
       >
         <span class="label weather-label">
           <WeatherIcon width={13} height={13} />
@@ -200,7 +212,7 @@ export function TopBar() {
             <strong>
               <WeatherIcon width={16} height={16} /> {weatherName(st.weather.kind, st.weather.strength)}
             </strong>
-            <button class="btn icon" aria-label="Close" onClick={() => setWeatherOpen(false)}>
+            <button class="btn icon" aria-label="Close" onClick={() => game.openPopup(null)}>
               ×
             </button>
           </header>

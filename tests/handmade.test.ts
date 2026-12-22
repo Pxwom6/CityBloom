@@ -6,7 +6,7 @@ import { groundLift, inspectModel } from '../src/models/check';
 import { decodeModels, encodeModels } from '../src/models/codec';
 import { readBudgets } from '../scripts/lib/modelPipeline';
 import { GROUND_FLOOR } from '../src/models/spec';
-import { SURF_GRASS, type ModelData } from '../src/render/assets/builder';
+import { SURF_CAR, SURF_GRASS, type ModelData } from '../src/render/assets/builder';
 import {
   BASE_TOP,
   HandmadeModels,
@@ -105,6 +105,19 @@ describe('a hand-made model on a lot', () => {
     for (const p of paint) expect(brick).toContain(p);
     expect(m.hand).toBe('R103');
     expect(m.height).toBeCloseTo(25.8, 1);
+  });
+
+  it('marks the cars parked in the yard behind it, so snow only dusts them', () => {
+    const cars = (yard?: 'C') => {
+      let n = 0;
+      for (let seed = 0; seed < 6; seed++)
+        for (const e of buildHandModel(M.R103!, { ...opts(24, 24, seed), yard }).emi) if (e === SURF_CAR) n++;
+      return n;
+    };
+    // Each car is two open-bottomed boxes: 20 triangles.
+    expect(cars('C')).toBeGreaterThan(0);
+    expect(cars('C') % 60).toBe(0);
+    expect(cars()).toBe(0);
   });
 
   it('drops the windows a neighbour in the row hides, and keeps the outer ones', () => {

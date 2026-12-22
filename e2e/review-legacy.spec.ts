@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { shot, watchErrors, clickMain } from './helpers';
-import { frames, screen, settings, untilHour } from './ui';
+import { frames, pressAgain, screen, settings, untilHour } from './ui';
 
 /**
  * Phase 2 review: saves from past versions loaded through the real load screen (the playtest city
@@ -18,7 +18,7 @@ const SAVES = [
 
 /** Close whatever panel or popover is open (a second click on its button, or Escape once). */
 async function openClose(page: Page, button: string, panel?: string) {
-  await page.getByTestId(button).click();
+  await pressAgain(page, button);
   if (panel) await expect(page.getByTestId(panel)).toBeVisible();
   await frames(page);
 }

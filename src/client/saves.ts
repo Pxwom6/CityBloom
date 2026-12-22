@@ -1,5 +1,8 @@
-import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
-import type { SaveFile } from '../sim/save';
+import type { PackedSave, SaveFile } from '../sim/save';
+import { decodeSave, encodeSave } from '../sim/saveBytes';
+import { AUTO, planAutosave, tooMany, type PageCity } from './autosave';
+
+export { decodeSave, encodeSave };
 
 /**
  * Save storage: gzip-compressed JSON in IndexedDB (one record per slot), plus export/import as
@@ -22,9 +25,12 @@ export interface SlotInfo {
   bytes: number;
   /** A weekly challenge city (M44): its week, and whether its challenge has ended. */
   challenge?: { week: number; done: boolean };
+  /** Whose save it is (`SaveMeta.city`), and the scenario it's a try at. Older records have neither. */
+  city?: string;
+  scenario?: string;
 }
 
-interface SlotRecord extends SlotInfo {
+export interface SlotRecord extends SlotInfo {
   data: Uint8Array;
 }
 
@@ -67,15 +73,6 @@ export async function tx<T>(
   }
 }
 
-export function encodeSave(save: SaveFile): Uint8Array {
-  return gzipSync(strToU8(JSON.stringify(save)), { level: 6 });
-}
-
-export function decodeSave(bytes: Uint8Array): SaveFile {
-  const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? strFromU8(gunzipSync(bytes)) : strFromU8(bytes);
-  return JSON.parse(text) as SaveFile;
-}
-
 /** A fixed label for the special slots, else the player's own. */
 export function defaultLabel(slot: string, cityName: string): string {
   if (slot === 'auto') return 'Autosave';
@@ -89,9 +86,10 @@ export function newSlotId(): string {
   return `s${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 }
 
-export async function writeSlot(slot: string, save: SaveFile, label?: string): Promise<SlotInfo> {
-  const data = encodeSave(save);
-  const rec: SlotRecord = {
+/** A save's record: a city's own comes from the worker finished (`SimClient.savePacked`), others whole. */
+export function slotRecord(slot: string, save: SaveFile | PackedSave, label?: string): SlotRecord {
+  const data = 'data' in save ? save.data : encodeSave(save);
+  return {
     slot,
     label: label?.trim() || defaultLabel(slot, save.meta.cityName),
     cityName: save.meta.cityName,
@@ -100,11 +98,70 @@ export async function writeSlot(slot: string, save: SaveFile, label?: string): P
     savedAt: save.meta.savedAt,
     bytes: data.byteLength,
     ...(save.meta.challenge ? { challenge: { ...save.meta.challenge } } : {}),
+    ...(save.meta.city ? { city: save.meta.city } : {}),
     data,
   };
+}
+
+const infoOf = ({ data: _data, ...info }: SlotRecord): SlotInfo => info;
+
+export async function writeSlot(
+  slot: string,
+  save: SaveFile | PackedSave,
+  label?: string,
+): Promise<SlotInfo> {
+  const rec = slotRecord(slot, save, label);
   await tx('readwrite', (s) => s.put(rec));
-  const { data: _data, ...info } = rec;
-  return info;
+  return infoOf(rec);
+}
+
+/**
+ * Autosave the city on this page (`autosave.ts` has the rules): another city's autosave is put aside
+ * under its own name and this one written in a single transaction, so a page closed halfway through
+ * (a phone's, most likely) leaves both or neither moved, and never loses one.
+ */
+export async function writeAutosave(
+  me: PageCity,
+  save: SaveFile | PackedSave,
+  scenario?: string,
+): Promise<SlotInfo> {
+  const rec: SlotRecord = { ...slotRecord(AUTO, save), ...(scenario ? { scenario } : {}) };
+  const db = await openDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const t = db.transaction(STORE, 'readwrite');
+      t.oncomplete = () => resolve();
+      t.onerror = t.onabort = () => reject(t.error ?? new Error('IndexedDB request failed'));
+      const s = t.objectStore(STORE);
+      const get = (slot: string, then: (r: SlotRecord | undefined) => void) => {
+        const req = s.get(slot) as IDBRequest<SlotRecord | undefined>;
+        req.onsuccess = () => then(req.result);
+      };
+      get(AUTO, (current) =>
+        get(`${AUTO}-${me.id}`, (mine) => {
+          const write = (before?: SlotRecord) => {
+            const plan = planAutosave(me, rec.cityName, current, (name) => (name === me.id ? mine : before));
+            Object.assign(rec, { slot: plan.slot, label: plan.label });
+            if (plan.drop) s.delete(plan.drop);
+            if (plan.aside && current) s.put({ ...current, ...plan.aside });
+            s.put(rec);
+            // Another one in the list: the ones past keeping go. (A friend's room's own is always new or its own.)
+            if (!plan.aside && (plan.slot === AUTO || mine)) return;
+            const all = s.getAll() as IDBRequest<SlotRecord[]>;
+            all.onsuccess = () => tooMany(all.result.map(infoOf)).forEach((slot) => s.delete(slot));
+          };
+          const first = planAutosave(me, rec.cityName, current, (name) =>
+            name === me.id ? mine : undefined,
+          );
+          if (first.aside && first.aside.city !== me.id) get(first.aside.slot, write);
+          else write();
+        }),
+      );
+    });
+  } finally {
+    db.close();
+  }
+  return infoOf(rec);
 }
 
 export async function readSlot(slot: string): Promise<SaveFile | null> {
@@ -130,12 +187,25 @@ export async function deleteSlot(slot: string): Promise<void> {
 }
 
 /**
+ * A save as a file, which is a thing to give away: without what would let whoever opens it into a friend's
+ * room or a shared region. A room's city and its timelapse are named after its code, and a region's binding
+ * holds its invite; a code is all it takes to join. (Coming back needs this browser's own secret anyway.)
+ */
+export function forFile(save: SaveFile): SaveFile {
+  const meta = { ...save.meta };
+  delete meta.region;
+  if (meta.city?.startsWith('room')) delete meta.city;
+  if (meta.timelapse?.startsWith('room-')) delete meta.timelapse;
+  return { ...save, meta };
+}
+
+/**
  * Export a city to a file. On a phone or tablet whose browser can share files (M49), the share sheet
  * opens (Save to Files on an iPhone, Drive or Files on Android); elsewhere, or if sharing is refused,
  * the file downloads. Says which happened ('cancelled' when the player closed the share sheet).
  */
 export async function exportSave(save: SaveFile): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const bytes = encodeSave(save);
+  const bytes = encodeSave(forFile(save));
   const safe = save.meta.cityName.replace(/[^a-z0-9-_]+/gi, '_') || 'city';
   const name = `${safe}.citybloom`;
   const touch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0;

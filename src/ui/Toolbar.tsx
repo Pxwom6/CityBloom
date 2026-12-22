@@ -7,7 +7,7 @@ import type { ZoneLetter } from '../data/zones';
 import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
-import { moreOf, tipShift } from './layout';
+import { markMore, tipShift } from './layout';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
 import { targetId, targetsFor } from '../models/customCheck';
@@ -18,6 +18,8 @@ import { TRAM, TRANSIT } from '../data/balance';
 import { POLICY, type PolicyId } from '../data/policies';
 import { districtColour } from '../client/districtView';
 import { MAPS } from '../client/overlay';
+import { RAMP_STOPS, rampGradient } from '../client/ramps';
+import { onBuildMenu } from '../client/buildMenu';
 import {
   IconMilitary,
   IconBolt,
@@ -70,8 +72,10 @@ import {
 } from './icons';
 import { DISASTER_KINDS } from '../sim/systems/disasters';
 import { modKey } from '../client/platform';
+import { upkeepHere } from '../client/upkeep';
 import { DISASTER_INFO } from '../tools/disasterTool';
 import { TERRAFORM, TERRAFORM_MODES, type TerraformMode } from '../data/terraform';
+import { percent } from '../data/percent';
 
 interface TipContent {
   title: string;
@@ -79,7 +83,11 @@ interface TipContent {
   key?: string;
 }
 
-function Tip({ tip, children }: { tip: TipContent; children: ComponentChildren }) {
+/**
+ * A tooltip over a button. `quiet`: the button's own options are open just above it, where the tooltip
+ * would cover them, so a mouse over it opens none (a long press by touch asks for it, and gets it).
+ */
+function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; children: ComponentChildren }) {
   const [open, setOpen] = useState(false);
   const tipRef = useRef<HTMLSpanElement>(null);
   // By touch (M49) a tooltip opens on a long press, not on a tap (a tap's made-up mouse events
@@ -98,6 +106,10 @@ function Tip({ tip, children }: { tip: TipContent; children: ComponentChildren }
     const r = el.getBoundingClientRect();
     el.style.setProperty('--tip-shift', `${tipShift(r.left, r.right, window.innerWidth)}px`);
   }, [open]);
+  // Options opened by a key while the mouse is over the button.
+  useLayoutEffect(() => {
+    if (quiet) setOpen(false);
+  }, [quiet]);
   const endPress = () => {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
@@ -105,10 +117,11 @@ function Tip({ tip, children }: { tip: TipContent; children: ComponentChildren }
   return (
     <span
       class="tip-anchor"
-      onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(true)}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && !quiet && setOpen(true)}
       onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)}
       onPointerDown={(e) => {
-        if (e.pointerType === 'mouse') return;
+        // Pressed: read by now, and what the press opens is under it. Coming back to the button shows it.
+        if (e.pointerType === 'mouse') return setOpen(false);
         endPress();
         opened.current = false;
         const show = () => {
@@ -180,9 +193,11 @@ export function ToolButton(props: {
   children: ComponentChildren;
   disabled?: boolean;
   class?: string;
+  /** Its options are open above it (see `Tip`). */
+  quiet?: boolean;
 }) {
   return (
-    <Tip tip={props.tip}>
+    <Tip tip={props.tip} quiet={props.quiet}>
       <button
         class={`tool-btn ${props.active ? 'active' : ''} ${props.class ?? ''}`}
         data-testid={props.id}
@@ -252,7 +267,7 @@ const ZONES: {
 
 /** The civic categories on the bar (the phone's Build sheet), in order; Military only with war on. */
 type Category = [CivicCategory, typeof IconBolt, string, string];
-function categories(war: boolean): Category[] {
+export function categories(war: boolean): Category[] {
   return [
     ['power', IconBolt, 'Power', 'Power plants. Electricity flows along the roads.'],
     [
@@ -275,8 +290,8 @@ function categories(war: boolean): Category[] {
     [
       'transit',
       IconBus,
-      'Buses',
-      'A depot runs buses round the stops you place. Riders leave their cars at home.',
+      'Transit',
+      'Buses, trams and trains: riders leave their cars at home. Depots run round the stops you place; trains run between stations.',
     ],
     [
       'landmark',
@@ -317,28 +332,29 @@ export function Toolbar() {
   // Unlocks go by the highest population reached (and the unlock-all cheat / sandbox).
   const pop = game.world.stats.unlockAll ? Infinity : game.world.stats.peak;
   const use = (id: ToolId) => tools.toggle(id);
-  const [mapsOpen, setMapsOpen] = useState(false);
-  const [disastersOpen, setDisastersOpen] = useState(false);
+  // Which menu is open is the game's to know (`Game.popup`), so Escape and a phone's Back close it.
+  const mapsOpen = game.popup === 'maps';
+  const disastersOpen = game.popup === 'disasters';
+  const closePopup = () => game.openPopup(null);
   // Phones (M49): one row along the bottom; Build and More open sheets above it.
   const phone = isPhone();
-  const [sheet, setSheet] = useState<'build' | 'more' | null>(null);
+  const sheet = game.popup === 'build' || game.popup === 'tools' ? game.popup : null;
   // On a phone, panels open as sheets above the bar and whatever options sit on it: they're placed
-  // by its height as it stands (M49).
+  // by its height as it stands (M49). On a bigger screen only the notices are (`--toolbar-stack`): they
+  // came up over the options of the tool in hand.
   const wrap = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = wrap.current;
     const ui = document.getElementById('ui');
-    if (!el || !ui || !phone) {
-      ui?.style.removeProperty('--toolbar-height');
-      return;
-    }
-    const fit = () => ui.style.setProperty('--toolbar-height', `${el.offsetHeight}px`);
+    if (!el || !ui) return;
+    const height = phone ? '--toolbar-height' : '--toolbar-stack';
+    const fit = () => ui.style.setProperty(height, `${el.offsetHeight}px`);
     fit();
     const watch = new ResizeObserver(fit);
     watch.observe(el);
     return () => {
       watch.disconnect();
-      ui.style.removeProperty('--toolbar-height');
+      ui.style.removeProperty(height);
     };
   }, [phone]);
   // A phone's options rows scroll sideways: each says which way there is more (`data-more`, which
@@ -347,20 +363,7 @@ export function Toolbar() {
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el || !phone) return;
-    const offs = [...el.querySelectorAll<HTMLElement>('.subbar')].map((bar) => {
-      const mark = () => {
-        bar.dataset.more = moreOf(bar.scrollLeft, bar.clientWidth, bar.scrollWidth);
-      };
-      mark();
-      bar.addEventListener('scroll', mark, { passive: true });
-      const watch = new ResizeObserver(mark);
-      watch.observe(bar);
-      for (const child of bar.children) watch.observe(child);
-      return () => {
-        bar.removeEventListener('scroll', mark);
-        watch.disconnect();
-      };
-    });
+    const offs = [...el.querySelectorAll<HTMLElement>('.subbar')].map(markMore);
     return () => offs.forEach((off) => off());
   }, [phone, optionsKey]);
   // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two
@@ -399,22 +402,22 @@ export function Toolbar() {
                   title: rt.name,
                   lines: isRail(id)
                     ? [
-                        `$${rt.costPerMetre}/m to build · $${(rt.upkeepPerMetre * 100).toFixed(0)}/100 m monthly upkeep`,
+                        `$${rt.costPerMetre}/m to build · $${upkeepHere(game.world, rt.upkeepPerMetre * 100).toLocaleString('en-US')}/100 m monthly upkeep`,
                         `Two tracks · trains up to ${rt.speed} km/h · no cars`,
                         'Crosses dirt roads, streets and avenues at level crossings (drawn across the middle of a road); goes over boulevards and highways on a bridge',
-                        `Climbs up to ${(rt.maxGrade * 100).toFixed(1)}\u00a0% and curves no tighter than ${rt.minRadius ?? 0} m radius`,
+                        `Climbs up to ${(rt.maxGrade * 100).toFixed(1)}% and curves no tighter than ${rt.minRadius ?? 0} m radius`,
                         'Stations on connected track run a train line; a rail freight terminal needs track linked to the regional railway',
                         ...(locked
                           ? [`Unlocks at ${rt.unlockPopulation.toLocaleString('en-US')} residents`]
                           : []),
                       ]
                     : [
-                        `$${rt.costPerMetre}/m to build · $${(rt.upkeepPerMetre * 100).toFixed(0)}/100 m monthly upkeep`,
+                        `$${rt.costPerMetre}/m to build · $${upkeepHere(game.world, rt.upkeepPerMetre * 100).toLocaleString('en-US')}/100 m monthly upkeep`,
                         `${rt.lanes} lane${rt.lanes === 1 ? '' : 's'} · ${rt.speed} km/h · ${rt.capacity.toLocaleString('en-US')} vehicles/h`,
                         rt.access
                           ? `Density up to ${['low', 'medium', 'high'][rt.maxDensity]}`
                           : 'No zoning or buildings along it',
-                        `Climbs up to ${Math.round(rt.maxGrade * 100)}\u00a0%: steeper ground is cut and filled (earthworks cost extra)`,
+                        `Climbs up to ${percent(rt.maxGrade)}: steeper ground is cut and filled (earthworks cost extra)`,
                         rt.blurb,
                         ...(locked
                           ? [`Unlocks at ${rt.unlockPopulation.toLocaleString('en-US')} residents`]
@@ -560,7 +563,13 @@ export function Toolbar() {
               onClick={() => tools.zone.setZone(z)}
               tip={{
                 title: name,
-                lines: [effect, 'Zoning is free. Shift-click a road to fill both sides.'],
+                lines: [
+                  effect,
+                  ...(z === 'none'
+                    ? []
+                    : ['Bigger buildings grow here as the city does; the road sets how big.']),
+                  'Zoning is free. Shift-click a road to fill both sides.',
+                ],
                 key,
               }}
             >
@@ -591,10 +600,7 @@ export function Toolbar() {
           {CIVIC_DEFS.filter(
             (d) =>
               d.category === (active === 'stop' ? 'transit' : tools.place.category) &&
-              // The regional rail link only while the city has none (Phase 2 review).
-              (!d.railLink || game.world.stats.railLinkOffered) &&
-              // The atom bomb's buildings only where the rules allow the bomb (M40).
-              (!d.military?.atom || game.world.stats.war?.atom?.allowed),
+              onBuildMenu(d, game.world.stats),
           ).map((d) => {
             if (d.project) return <ProjectButton key={d.id} def={d} />;
             const locked = pop < d.unlockPopulation;
@@ -612,7 +618,7 @@ export function Toolbar() {
                 tip={{
                   title: d.name,
                   lines: [
-                    `$${d.cost.toLocaleString('en-US')} to build · $${d.upkeep.toLocaleString('en-US')}/month upkeep`,
+                    `$${d.cost.toLocaleString('en-US')} to build · $${upkeepHere(game.world, d.upkeep).toLocaleString('en-US')}/month upkeep`,
                     ...out,
                     ...(d.garbage ? [`${d.garbage.trucks} trucks`] : []),
                     ...(d.service ? [serviceLine(d.service)] : []),
@@ -644,7 +650,7 @@ export function Toolbar() {
               tip={{
                 title: 'Bus stop',
                 lines: [
-                  `$${TRANSIT.stopCost} each · $${TRANSIT.stopUpkeep}/month`,
+                  `$${TRANSIT.stopCost} each · $${upkeepHere(game.world, TRANSIT.stopUpkeep)}/month`,
                   'Click beside a road. Homes and jobs within a few minutes’ walk can use it.',
                   'Stops need a bus depot; its buses loop through every stop they can reach.',
                 ],
@@ -666,7 +672,7 @@ export function Toolbar() {
               tip={{
                 title: 'Tram stop',
                 lines: [
-                  `$${TRANSIT.stopCost} each · $${TRANSIT.stopUpkeep}/month`,
+                  `$${TRANSIT.stopCost} each · $${upkeepHere(game.world, TRANSIT.stopUpkeep)}/month`,
                   'Click a road with tram track (lay it with the road tool’s Tram track mode).',
                   `People walk a little further to a tram (up to ${Math.round(TRANSIT.walkRadius * TRAM.walkFactor)} m) and like the smoother ride; a tram depot on the track runs its trams through every stop they reach.`,
                   ...(pop < TRAM.unlockPopulation
@@ -682,32 +688,11 @@ export function Toolbar() {
           {active === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
         </div>
       )}
-      {mapsOpen && <MapsMenu onClose={() => setMapsOpen(false)} />}
-      {disastersOpen && <DisastersMenu onClose={() => setDisastersOpen(false)} />}
-      {phone && sheet && (
-        <PhoneSheet
-          which={sheet}
-          close={() => setSheet(null)}
-          openDisasters={() => setDisastersOpen(!disastersOpen)}
-          disastersOpen={disastersOpen}
-        />
-      )}
+      {mapsOpen && <MapsMenu onClose={closePopup} />}
+      {disastersOpen && <DisastersMenu onClose={closePopup} />}
+      {phone && sheet && <PhoneSheet which={sheet} close={closePopup} />}
       {phone ? (
-        <PhoneBar
-          sheet={sheet}
-          setSheet={(v) => {
-            setSheet(v);
-            // The last tool's hint would float over the sheet.
-            if (v) game.setHint(null);
-            setMapsOpen(false);
-            setDisastersOpen(false);
-          }}
-          mapsOpen={mapsOpen}
-          toggleMaps={() => {
-            setSheet(null);
-            setMapsOpen(!mapsOpen);
-          }}
-        />
+        <PhoneBar />
       ) : (
         <div class="toolbar toolbar-main panel" data-testid="toolbar">
           <ToolButton
@@ -721,6 +706,7 @@ export function Toolbar() {
           <ToolButton
             id="tool-road"
             active={active === 'road'}
+            quiet={active === 'road'}
             onClick={() => use('road')}
             tip={{
               title: 'Roads',
@@ -733,6 +719,7 @@ export function Toolbar() {
           <ToolButton
             id="tool-zone"
             active={active === 'zone'}
+            quiet={active === 'zone'}
             onClick={() => use('zone')}
             tip={{
               title: 'Zoning',
@@ -745,6 +732,7 @@ export function Toolbar() {
           <ToolButton
             id="tool-district"
             active={active === 'district'}
+            quiet={active === 'district'}
             onClick={() => use('district')}
             tip={{
               title: 'Districts',
@@ -759,6 +747,7 @@ export function Toolbar() {
           <ToolButton
             id="tool-terrain"
             active={active === 'terrain'}
+            quiet={active === 'terrain'}
             onClick={() => use('terrain')}
             tip={{
               title: 'Terrain',
@@ -776,12 +765,8 @@ export function Toolbar() {
               key={cat}
               id={`tool-${cat}`}
               active={tools.browsing(cat)}
-              onClick={() => {
-                if (tools.browsing(cat)) tools.use('select');
-                // Open the category to choose from; nothing is picked, so a stray click on the map builds
-                // nothing (P4).
-                else tools.place.browse(cat);
-              }}
+              quiet={tools.browsing(cat)}
+              onClick={() => tools.toggleCategory(cat)}
               tip={{ title: name, lines: [blurb] }}
             >
               <Icon />
@@ -798,9 +783,10 @@ export function Toolbar() {
           <ToolButton
             id="tool-disasters"
             active={disastersOpen || active === 'disaster'}
+            quiet={disastersOpen}
             onClick={() => {
               if (tools.activeId === 'disaster') tools.use('select');
-              setDisastersOpen(!disastersOpen);
+              game.togglePopup('disasters');
             }}
             tip={{
               title: 'Disasters',
@@ -815,7 +801,8 @@ export function Toolbar() {
           <ToolButton
             id="tool-maps"
             active={mapsOpen || game.overlay.active !== null}
-            onClick={() => setMapsOpen(!mapsOpen)}
+            quiet={mapsOpen}
+            onClick={() => game.togglePopup('maps')}
             tip={{
               title: 'Data maps',
               lines: ['See power, water, garbage, land value, pollution and resources at a glance.'],
@@ -876,17 +863,13 @@ export function Toolbar() {
  * The phone's bottom bar (M49): the tools a thumb wants most in one row with their names, Build and
  * More opening sheets above it, and Undo always there.
  */
-function PhoneBar(props: {
-  sheet: 'build' | 'more' | null;
-  setSheet: (s: 'build' | 'more' | null) => void;
-  mapsOpen: boolean;
-  toggleMaps: () => void;
-}) {
+function PhoneBar() {
   const game = useGameUpdates(100);
   const tools = game.tools;
   const active: ToolId = tools.activeId;
+  const popup = game.popup;
   const use = (id: ToolId) => {
-    props.setSheet(null);
+    game.openPopup(null);
     tools.toggle(id);
   };
   const building = active === 'place' || active === 'stop';
@@ -895,7 +878,7 @@ function PhoneBar(props: {
     <div class="toolbar toolbar-main phone-bar panel" data-testid="toolbar">
       <ToolButton
         id="tool-select"
-        active={active === 'select' && !props.sheet}
+        active={active === 'select' && popup !== 'build' && popup !== 'tools'}
         onClick={() => use('select')}
         tip={{ title: 'Select', lines: ['Tap things to inspect them; hold a finger on one for the same.'] }}
       >
@@ -922,13 +905,11 @@ function PhoneBar(props: {
       </ToolButton>
       <ToolButton
         id="tool-build"
-        active={props.sheet === 'build' || building}
+        active={popup === 'build' || building}
         onClick={() => {
-          if (props.sheet === 'build') props.setSheet(null);
-          else {
-            if (tools.activeId === 'place' || tools.activeId === 'stop') tools.use('select');
-            props.setSheet('build');
-          }
+          if (game.popup !== 'build' && (tools.activeId === 'place' || tools.activeId === 'stop'))
+            tools.use('select');
+          game.togglePopup('build');
         }}
         tip={{ title: 'Build', lines: ['Power, water, services, parks, transport and more.'] }}
       >
@@ -946,8 +927,8 @@ function PhoneBar(props: {
       </ToolButton>
       <ToolButton
         id="tool-maps"
-        active={props.mapsOpen || game.overlay.active !== null}
-        onClick={props.toggleMaps}
+        active={popup === 'maps' || game.overlay.active !== null}
+        onClick={() => game.togglePopup('maps')}
         tip={{ title: 'Data maps', lines: ['Power, water, land value, pollution and more at a glance.'] }}
       >
         <IconLayers />
@@ -955,8 +936,8 @@ function PhoneBar(props: {
       </ToolButton>
       <ToolButton
         id="tool-more"
-        active={props.sheet === 'more' || more}
-        onClick={() => props.setSheet(props.sheet === 'more' ? null : 'more')}
+        active={popup === 'tools' || more}
+        onClick={() => game.togglePopup('tools')}
         tip={{ title: 'More', lines: ['Districts, terrain, disasters, photo mode and redo.'] }}
       >
         <IconMore />
@@ -980,12 +961,7 @@ function PhoneBar(props: {
 }
 
 /** A sheet above the phone's bar (M49): Build's categories, or More's tools. */
-function PhoneSheet(props: {
-  which: 'build' | 'more';
-  close: () => void;
-  openDisasters: () => void;
-  disastersOpen: boolean;
-}) {
+function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
   const game = useGameUpdates(100);
   const tools = game.tools;
   const active: ToolId = tools.activeId;
@@ -1038,11 +1014,10 @@ function PhoneSheet(props: {
       </ToolButton>
       <ToolButton
         id="tool-disasters"
-        active={props.disastersOpen || active === 'disaster'}
+        active={active === 'disaster'}
         onClick={() => {
           if (tools.activeId === 'disaster') tools.use('select');
-          props.close();
-          props.openDisasters();
+          game.openPopup('disasters');
         }}
         tip={{ title: 'Disasters', lines: ['Set one off, or switch random disasters off.'] }}
       >
@@ -1254,14 +1229,6 @@ export function MapLegend() {
   const res = game.overlay.last;
   if (!game.overlay.active || !res) return null;
   const name = MAPS.find((m) => m.id === game.overlay.active)?.name ?? '';
-  const grad =
-    res.ramp === 'traffic'
-      ? 'linear-gradient(90deg, #3a9e5c, #9cc24a, #e8b43a, #e0662f, #b3261e)'
-      : res.ramp === 'diverging'
-        ? 'linear-gradient(90deg, #e34948, #f0efec, #2a78d6)'
-        : res.ramp === 'hazard'
-          ? 'linear-gradient(90deg, #fff0a8, #ffd24a, #f08a24, #d12a1f, #5a0f2e)'
-          : 'linear-gradient(90deg, #cde2fb, #9ec5f4, #6da7ec, #3987e5, #256abf, #184f95, #0d366b)';
   return (
     <div
       class={`legend panel ${game.panel === 'budget' ? 'beside-budget' : game.panel ? 'beside-panel' : ''} ${
@@ -1277,7 +1244,7 @@ export function MapLegend() {
           ×
         </button>
       </div>
-      <div class="legend-bar" style={{ background: grad }} />
+      <div class="legend-bar" style={{ background: rampGradient(res.ramp) }} />
       <div class="legend-labels">
         <span>{res.legend[0]}</span>
         <span>{res.legend[1]}</span>
@@ -1293,20 +1260,21 @@ export function MapLegend() {
       {game.overlay.active === 'radiation' && (
         <div class="legend-bands" data-testid="radiation-bands">
           <span>
-            <i style={{ background: '#fff0a8' }} /> In the air
+            <i style={{ background: RAMP_STOPS.hazard[0] }} /> In the air
           </span>
           <span>
-            <i style={{ background: '#f08a24' }} /> On open ground
+            <i style={{ background: RAMP_STOPS.hazard[2] }} /> On open ground
           </span>
           <span>
-            <i style={{ background: '#d12a1f' }} /> Closed: nothing can be built
+            <i style={{ background: RAMP_STOPS.hazard[3] }} /> Closed: nothing can be built
           </span>
         </div>
       )}
       {game.overlay.active === 'traffic' && (
         <div class="legend-note muted" data-testid="traffic-legend-note">
           Discs: junctions and roundabouts · Chevrons: one-way roads and ramps
-          {game.world.roadIslands().list.length > 0 && ' · Red with no cars: no road link to the highway'}
+          {game.world.roadIslands().list.length > 0 &&
+            ' · Dark red with no cars: no road link to the highway'}
         </div>
       )}
     </div>
@@ -1376,7 +1344,7 @@ function OwnLandmarks() {
             tip={{
               title: m.name,
               lines: [
-                `$${def.cost.toLocaleString('en-US')} to build · $${def.upkeep.toLocaleString('en-US')}/month upkeep`,
+                `$${def.cost.toLocaleString('en-US')} to build · $${upkeepHere(game.world, def.upkeep).toLocaleString('en-US')}/month upkeep`,
                 `Your own landmark, ${m.size.w} × ${m.size.d} m: it works like a park of its size.`,
                 ...(off ? [NO_CUSTOM] : []),
               ],
@@ -1566,7 +1534,7 @@ function ProjectButton({ def }: { def: CivicDef }) {
       tip={{
         title: def.name,
         lines: [
-          `$${total.toLocaleString('en-US')} over ${months} months, in ${p.stages.length} stages (${p.stages.map((s) => s.name.toLowerCase()).join(', ')}); $${def.upkeep.toLocaleString('en-US')}/month once open`,
+          `$${total.toLocaleString('en-US')} over ${months} months, in ${p.stages.length} stages (${p.stages.map((s) => s.name.toLowerCase()).join(', ')}); $${upkeepHere(game.world, def.upkeep).toLocaleString('en-US')}/month once open`,
           def.blurb,
           `Perk: ${p.perk}`,
           ...reqs.map((r) => `${r.met ? '✓' : '✗'} ${r.label}${r.met ? '' : ` (${r.now})`}`),

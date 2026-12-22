@@ -3393,3 +3393,119 @@ that had leaned on a slow page came out: ten faults in the game and about twenty
   crossing was watched for a number of frames. Each now waits for the thing itself. None checks less than before.
 - *The timelapse specs use the installed Chrome on a Mac.* Playwright's Chromium there makes H.264 but can't play
   it, and the specs play the video they made. A video that can't be played now fails at once and says why.
+
+## Fit and finish (the polish update, December 2026)
+The owner asked for "a massive polish update: see what seems odd/glitchy and fix them", with the menus redrawn
+(`docs/plans/menu-refresh.md`). Eleven hunters played the game, each with a sceptic who tried to refute its finds.
+
+- *The night is lit by a proper moon.* Ten game hours in twenty-four are dark, and from the height a player builds at
+  the town was near-black green (a new player's lesson on what people want came at 19:39, unreadable). Now about a
+  quarter of noon's light, bluer, with dusk and dawn never darker than midnight; the windows and lamps still lead.
+  The brightness by hour and height is `node scripts/dev/nightprobe.mjs <out>`.
+- *The top bar has a second step of folding.* Folding the lesser buttons away isn't enough on a window that is always
+  folded: $21,815,643 beside "Atom bomb from Adaville in 7:12" pushed the menu button out at 1,100 px. Pinched, it
+  drops the jobs and the time of day and says "Bomb in 7:12".
+- *The coverage lesson's map goes away once the player has moved on*, a card later (there is time to look at it), and
+  only if it is still the map the lesson opened.
+- *A new tutorial city opens paused, until the card that says to press play.* This overturns "a new city starts at normal
+  speed" for the tutorial: the card's instruction stopped the clock, and families arrived before there was water. A city
+  opened to share with friends still starts running.
+- *A second press on the same spot within 400 ms is a double click's tail* when what was pressed has gone from there: it
+  never reaches the map through a card that closed, clears a second house or undoes a toggle. A press elsewhere, later,
+  or beside a button that is still there always counts, so quick work isn't slowed.
+- *One pop-up at a time, held on the game* (`Game.popup`), so Escape, Back and a press on the map can close it.
+- *A tool's question stands above notices*, because it has to be answered; starting the tutorial closes the open panel,
+  which would hide its first card. Escape on a scenario's brief closes it with the clock stopped.
+- *A slider holds back only the keys that move it* (it kept every key before): the shortcuts died just when a player
+  wanted to unpause. A right click during a left-drag cancels the stroke and keeps the tool, as the shortcuts sheet says.
+- *Why a building stands empty is worked out, not recorded*: it is the mood people would have moving back in.
+- *"No police yet" is a note under 150 residents and "worth a look" from there*; the ore, oil and ground water maps go
+  away with the tool that brought them.
+- *Anything lying on the ground asks `world.ground`, not `heightAt`*: the lawn is drawn as flat 8 m triangles, and the
+  sim's smooth ground differs from it by up to a metre on steep hills, so roads, paint, rails and zones sank into it.
+  Buildings are seated and footed on the drawn ground in the client only, so saves and goldens stay put.
+- *Zone cells glow while zoning* rather than being unlit, so the daytime look is unchanged; a bridge deck within 0.4 m
+  of the ground is let down onto it, so the road meets its junction.
+- *Flashes follow "Soften flashes" alone*, which starts on where the system asks for less motion, so a player can still
+  turn it off; shaking stops for either (`src/render/calm.ts`). While paused nothing shakes and no lightning strikes;
+  rain, snow and water still move, and a fire still crackles.
+- *Fog never hides more than about half of what the camera looks at*: the whole-city view was a blank sheet in it.
+- *Medium averages its corner shading over a 4 by 4 tile* instead of blurring it, which costs far less; the shading fades
+  out from 900 to 1,800 m. A street name is left out rather than written across a building.
+- *A percentage is written "69%"*, by `src/data/percent.ts`; tests/words.test.ts reads every string for that, British
+  English and one name for each thing. *A weekly challenge's brief and goal labels stay as first written*: they are part
+  of its city's hash, so rewording them would fail the replay of runs already on the board (`challengeWords` tidies them
+  as they are shown).
+- *The traffic map runs from pale blue to dark red*, darkening all the way: green to red said nothing to a red-green
+  colour-blind player, and blue already means good on the other maps. Amber is for bars and marks; amber words use the
+  darker `--color-warning-text`.
+- *A button reached by the keyboard takes Space and Enter; after a mouse click Space still pauses* (how focus came is
+  remembered when it comes: Chrome calls a clicked button keyboard-focused at the next key).
+- *A siren is an event*: one wail, then 7 to 18 seconds of quiet, and routine calls count only near the view's centre.
+- *One autosave for each city.* `auto` is the city played last; another city's is first put aside as "Autosave: Ashford",
+  in the same transaction. A friend's room is kept as "Shared: ..." and never takes `auto`. A city of the player's own
+  that has people in it is never thrown away; empty towns, older tries at a scenario and looks at friends' rooms are cut
+  to the newest five. Before this a friend's room, or a second city, overwrote the first.
+- *A gift to the region waits for its word*: the city holds the money until the room says what it counted, and the rest
+  comes back once. If no word ever comes it goes back too: the other way would lose the player's money.
+- *A place in a room is kept in this browser behind a Web Lock*, so a host who closes the tab comes back as the host and
+  two tabs are still two players. A reload in a match returns to its place with an empty map: match cities are not saved.
+- *A raid wiped out with under half its targets down reads as beaten off* (`src/sim/battle/reading.ts`): a player who
+  knocked out every raider was told they had lost. The battle's own outcome stays as it was, because replays and both
+  friends' pages depend on it. In a friends' war the defender's page sends that reading in the message it already sent,
+  and the room alone keeps the score, so pages a version apart still share one. A wiped-out force takes no seat of power.
+- *A power plant hit in a raid keeps half its output while it is repaired* (one raid blacked out a town); sabotage, bombs
+  and floods still close it. It makes the war a little easier: 7 buildings lost in 20 years became 3 for the careful mayor.
+- *A computer neighbour declares only a limited war on a city under 3,000 residents or two years old*, unless that city
+  has fired the bomb. The neighbours' dice are untouched.
+- *A battle's two colours are kept clearly apart*: the player's stays, the enemy's changes when they are too close. Units
+  keep lanes and drive round wrecks in the drawing only.
+- *A city played alone waits while its page is out of sight*, is saved, and takes its speed back on return: an hour in
+  another tab at the fastest speed was five game years nobody saw. Rooms, regions, matches and a video being made go on.
+  A glance away of under two seconds says nothing.
+- *What the address asks for and can't be opened leads to the main menu*, with a plain notice and a way to try again,
+  never to an empty city in its place (which then saved itself over the real one).
+- *Every opened city starts framed on its town*, on computers too, as scenarios did. The last camera position isn't kept
+  with the save.
+- *The worker makes the save file*, the same to the byte apart from gzip's own time stamp, so the page never stops for an
+  autosave: 202 to 219 ms became nothing over 50 ms on the 100,000 city with the processor slowed four times.
+- *A phone has four places for things to stand, and one rule for each*: a column under the top bar, beside the tools,
+  above the bottom bar, and one sheet at a time (`Game.oneSheet`). Cards placed one by one had landed on each other and on
+  the tools. `scripts/dev/covered.mjs` lists anything covered or off the screen, and the phone specs use it.
+- *At most two notices at once on a phone, one beside a sheet, and that one takes no taps*: they covered the tools and the
+  sheet's buttons. The bell keeps the logged ones, though not passing messages.
+- *A phone's top bar rounds money from ten million ("$21.8M")*, because the menu button has to stay on the screen.
+- *The phone spec runs its six screens on the GPU and only the two tightest in software*: a software test took up to four
+  minutes each.
+- *Ambulances are sent only where they can be in time, and the calls a city makes are capped by its residents*
+  (`SERVICES` in `src/data/civic.ts`): a big city drowned in calls nobody could answer. The advisor turns to "needs
+  attention" when patients wait, and the balance mayor answers it with ambulance bays. Four goldens (peace, m36, v30,
+  v31) were rewritten on purpose, each with a dated note; with the old rules put back all four pass as they stood.
+- *A challenge keeps the rules it was set with, by week* (`SERVICES.emergencyChallengeWeek`): pages replay the board's
+  top runs, and new rules in the middle of a week would have thrown good scores out. Weeks before 53 keep the old
+  ambulance rules. If this ships on or after Monday 11 January 2027, raise that number to a later week first. Any later
+  change to the sim needs the same thought.
+- *Rail freight's test asks for under 0.7 of the trucks left, averaged over three months*, where it asked for under 0.6 in
+  one month. Measured on three maps with the old rules: 0.599, 0.649 and 0.716 in that month, so the old limit held on
+  one map by a hair; with the new rules 0.627, 0.652 and 0.718. Rail freight itself did not change.
+- *Everything that drives shares one set of rules* (`src/render/roadFlow.ts`: cars, buses, trams and service vehicles),
+  so none drives through another. Nobody enters a junction, ring or crossing without room beyond it, and whoever has
+  waited longest goes next. It is drawing only: the sim's traffic is untouched.
+- *A car stuck for 25 seconds at 1x shrinks away*, so a ring of full streets always comes loose; towns used to lock up for
+  days. Where the sim says a junction copes, the cars on show are thinned before they queue.
+- *A service vehicle may lag a little behind where the sim has it, and catch up*, rather than drive through the queue.
+- *It costs about 0.3 to 0.4 ms more a frame* on the Mac (the demo town and the 20,000 town, in the morning rush), service
+  vehicles now counted; worth it for a town that moves.
+- *Learn's towns open well*: three were dry in most homes and the Workshop's was on fire, because three pumps give too
+  little where the ground is poor. They have more pumps, on the clean side of town; whatever burns is put out before the
+  save; and the Disasters town has disasters turned on only once it is ready. `tests/lessons.test.ts` holds all of it.
+  The town of the services lesson stays short on purpose.
+- *Every drop-down in the city's panels is drawn as the menus draw theirs*, by one rule in `main.css`.
+- *A trip's car starts behind its line, or not at all where the road is too short*: one was put down on the crossing and
+  people walked through it. A vehicle stops for whoever is crossing in front of it, and people wait for one standing on
+  the crossing. Each person keeps a little to their own side, so two seldom stand in the same place.
+- *A notice stands clear of a menu opened in a city too* (the pause menu, Settings), by the rule the main menu's screens
+  had: beside the open screen, on its lid's empty end, or just above its foot.
+- *An exported file leaves out what would let its reader in*: a friend's room city and its timelapse are named after the
+  room's code, and a region's binding holds its invite. The save in the browser keeps them; coming back needs that
+  browser's own secret anyway.

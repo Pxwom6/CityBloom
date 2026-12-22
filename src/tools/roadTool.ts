@@ -7,6 +7,7 @@ import { modKey } from '../client/platform';
 import { fitFreeform, snapPoint, type SnapResult } from './snap';
 import { clickSlop, type Tool, type ToolPointer } from './tool';
 import type { GhostProfile } from '../render/ghost';
+import { percent } from '../data/percent';
 
 /** What a road build preview reports (see buildRoad in src/sim/actions/roads.ts). */
 interface PreviewInfo {
@@ -30,6 +31,10 @@ function doomedOf(info: unknown): number[] {
 
 const articled = (name: string) =>
   /^[aeiou]/i.test(name) ? `an ${name.toLowerCase()}` : `a ${name.toLowerCase()}`;
+
+/** The Upgrade mode's hint with no road under the pointer, and the message once a road is changed. */
+export const makeItHint = (type: RoadTypeId) => `Click a road to make it ${articled(ROAD_TYPES[type].name)}`;
+export const changedTo = (type: RoadTypeId) => `Road changed to ${articled(ROAD_TYPES[type].name)}`;
 
 /** P1: a road that joins nothing, or only roads that can't reach the highway, says so. */
 export function linkNotes(info: unknown): string[] {
@@ -57,9 +62,8 @@ function upgradeNotes(info: unknown): string[] {
 export function gradeNotes(info: PreviewInfo | undefined): string[] {
   const g = info?.grade;
   if (!g) return [];
-  const pct = (v: number) => `${Math.round(v * 100)}\u00a0%`;
   const out: string[] = [];
-  if (g.max >= 0.02) out.push(`climbs ${pct(g.max)} (max ${pct(g.limit)})`);
+  if (g.max >= 0.02) out.push(`climbs ${percent(g.max)} (max ${percent(g.limit)})`);
   if (g.earth && g.earth.cost > 0) out.push(`earthworks $${g.earth.cost.toLocaleString('en-US')}`);
   if (g.viaduct > 0) out.push(`${g.viaduct} m on a viaduct`);
   return out;
@@ -140,6 +144,11 @@ export class RoadTool implements Tool {
    */
   private tramPaint: { on: boolean; stroke: number; done: Set<number> } | null = null;
   private tramStrokes = 0;
+  /**
+   * The roads built click by click in the chain being drawn, oldest first: where each was drawn from,
+   * the segments it made and a spot in the middle of them, so that undoing one takes the pen back too.
+   */
+  private links: { from: SnapResult; segs: readonly number[]; on: Vec2 | null }[] = [];
   /** A preview has needed real earthworks or run into steep ground (drives a one-time tip). */
   sawEarthworks = false;
 
@@ -185,6 +194,7 @@ export class RoadTool implements Tool {
     this.dragging = false;
     this.freePath = [];
     this.freeEnd = null;
+    this.links = [];
     this.lastResult = null;
     this.game.renderer.ghost.showRoad(null, this.type, 'ok');
     this.game.renderer.ghost.showMarker(null);
@@ -384,7 +394,7 @@ export class RoadTool implements Tool {
       g.showMarker(null);
       this.game.setHint({
         ...this.pointer,
-        text: `Click a road to make it ${ROAD_TYPES[this.type].name.toLowerCase()}`,
+        text: makeItHint(this.type),
         tone: 'info',
       });
       return;
@@ -759,7 +769,7 @@ export class RoadTool implements Tool {
     const { res, live } = await this.send(cmd, epoch);
     if (res.ok) {
       this.game.audio?.play('build');
-      this.game.toast(`Road changed to ${ROAD_TYPES[cmd.road].name.toLowerCase()}`, 'ok', 2000);
+      this.game.toast(changedTo(cmd.road), 'ok', 2000);
     } else this.game.audio?.play('error');
     if (!live) return;
     this.lastResult = res.ok ? null : { seq: this.previewSeq, res };
@@ -776,6 +786,7 @@ export class RoadTool implements Tool {
     if (!cmd || cmd.type !== 'buildRoad') return false;
     // Replies count from the click (P11): an Escape while it was counted still ends the chain.
     const epoch = this.epoch;
+    const from = this.start;
     if (!confirmed && (await this.askFirst(cmd, () => void this.commit(chain, cmd), !chain))) return false;
     const { res, live } = await this.send(cmd, epoch);
     if (res.ok) this.game.audio?.play('build');
@@ -792,12 +803,46 @@ export class RoadTool implements Tool {
     if (!live) return res.ok;
     if (res.ok) {
       const end = cmd.points[cmd.points.length - 1]!;
+      const links = this.links;
       this.reset();
-      if (this.mode !== 'free' && chain) this.start = this.snap(end, null);
+      if (this.mode !== 'free' && chain) {
+        this.start = this.snap(end, null);
+        const segs = res.created ?? [];
+        const seg = segs.find((id) => this.game.world.netState.segments.has(id));
+        const curve = seg === undefined ? null : this.game.world.net.curve(seg);
+        if (from) this.links = [...links, { from, segs, on: curve && curve.pointAt(curve.length / 2) }];
+      }
     } else if (chain) this.lastResult = { seq: this.previewSeq, res };
     else this.reset();
     this.refresh();
     return res.ok;
+  }
+
+  /**
+   * An undo took something back. If that was the last road of the chain, the pen goes back to where the
+   * road was drawn from: it stayed at the end of a road that wasn't there any more, and the next click
+   * built a loose piece out in the open. A pen left on any other road that has gone is lifted.
+   */
+  undone(): void {
+    const { net, netState } = this.game.world;
+    let at = this.start;
+    for (let l = this.links.at(-1); l; l = this.links.at(-1)) {
+      if (l.segs.some((id) => netState.segments.has(id)) || (l.on && net.nearestSegment(l.on, 1.5))) break;
+      this.links.pop();
+      at = l.from;
+    }
+    if (!at) return;
+    const lifted = (at.kind === 'node' || at.kind === 'segment') && !net.nearestSegment(at, 2);
+    if (at === this.start && !lifted) return;
+    if (this.game.question) this.game.answer(false);
+    const links = this.links;
+    this.reset();
+    if (!lifted) {
+      this.start = at;
+      this.links = links;
+    }
+    this.refresh();
+    this.game.notify();
   }
 
   pointerDown(p: ToolPointer): void {
@@ -821,7 +866,8 @@ export class RoadTool implements Tool {
     }
     if (this.mode === 'tram') {
       const seg = this.hoverSeg !== null ? this.game.world.netState.segments.get(this.hoverSeg) : undefined;
-      if (!seg) return;
+      // (The second click of a double click would take up the track the first one laid.)
+      if (!seg || p.again) return;
       this.tramPaint = { on: !seg.tram, stroke: ++this.tramStrokes, done: new Set() };
       void this.commitTram();
       return;

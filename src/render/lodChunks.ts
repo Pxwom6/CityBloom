@@ -42,6 +42,8 @@ export interface ChunkItem {
   seed: number;
   /** How far the building reaches from (x, z): half its footprint's diagonal (m). */
   reach: number;
+  /** How far down its lot's base goes to reach the ground all round (m, negative; `appendModel`). */
+  foot?: number;
 }
 
 export interface LodMaterials {
@@ -206,7 +208,8 @@ export class LodChunks {
     }
     if (!list.length) return;
     const arr = new Arrays(false, true, { casters, rest });
-    for (const [it, m] of list) appendModel(arr, m, it.x, it.y, it.z, it.yaw, it.look, undefined, it.seed);
+    for (const [it, m] of list)
+      appendModel(arr, m, it.x, it.y, it.z, it.yaw, it.look, undefined, it.seed, it.foot);
     if (!arr.total) return;
     // The chunk's own sphere (every building's lot and height) bounds its mesh: no pass over it.
     if (!c.bounds) this.measure(c);

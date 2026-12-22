@@ -25,6 +25,11 @@ import { UNIT_ROLE_COLOURS, unitModel } from './assets/unitModels';
 import { PoseCache, unitPoses, type UnitActivity, type UnitPose } from './unitPoses';
 import { UNIT } from '../data/war';
 import type { BattleFrame } from '../sim/battle/types';
+import { ROAD_TYPES } from '../data/roads';
+import { BattleSpacing, type SpacedUnit } from './battleSpacing';
+import { UnitHandover, type ShownPose } from './unitHandover';
+import { sideColours } from './sideColours';
+import type { Fighter } from './battleStreets';
 
 /**
  * The city's units on screen (phase 5, M34): one instanced mesh per unit kind and level (near, and
@@ -384,6 +389,10 @@ export class UnitRenderer {
   quality: UnitQuality = { ...UNIT_QUALITY_DEFAULT };
   /** The owner's colour (an index into PLAYER_COLORS): the city's player, or a shared city's host. */
   owner = 0;
+  /** Whose side the city on this page is on in the battle on screen (null: watching two others). */
+  ours: 0 | 1 | null = 1;
+  /** Watching a battle in another town: what its own units wear (null: the owner's colour). */
+  townColour: number | null = null;
   /** Drawn last frame (stats and tests). */
   counts = { near: 0, far: 0, dots: 0 };
   readonly shown: UnitShown[] = [];
@@ -514,6 +523,59 @@ export class UnitRenderer {
   /** Distance each battle unit has rolled up to the latest frame (wheels and tracks turn by it). */
   private rolled = new Map<string, number>();
   private rolledVersion = -1;
+  private lanesVersion = -1;
+  /** Where battle units are drawn beside where the battle has them, and their coming and going. */
+  readonly spacing = new BattleSpacing();
+  private readonly handover = new UnitHandover();
+  /** Metres from the middle of the road to a lane, where each battle unit was last looked up. */
+  private lanes = new Map<string, { x: number; z: number; lane: number }>();
+
+  /** The player's colour as a number, and both sides' in a battle (what `battleBar`'s dots show too). */
+  get mine(): number {
+    return parseInt((PLAYER_COLORS[this.owner] ?? PLAYER_COLORS[0]).slice(1), 16);
+  }
+  battleColours(sides: readonly { color: number }[]): [number, number] {
+    return sideColours(this.ours, this.mine, sides);
+  }
+
+  /** The wrecks on the ground now, of a battle on or just over: they smoulder (`BattleEffects`). */
+  get wrecks(): readonly UnitPose[] {
+    return this.handover.wrecks;
+  }
+
+  /** The land units and wrecks of a battle on the field now, where they are drawn (`BattleStreets`). */
+  readonly field: Fighter[] = [];
+
+  /** How far from (x, z), where the battle has a unit, that unit is drawn: a tracer starts from there. */
+  drawnOffset(x: number, z: number): { x: number; z: number } {
+    let best: { x: number; z: number } | null = null;
+    let d = 3;
+    for (const u of this.world.battle?.units ?? []) {
+      const h = Math.hypot(u.x - x, u.z - z);
+      if (h < d && UNIT.get(u.kind)?.domain === 'land') {
+        d = h;
+        best = this.spacing.offset(`${u.side}:${u.id}`);
+      }
+    }
+    return best ?? { x: 0, z: 0 };
+  }
+
+  /** The middle of a lane from the middle of the road at (x, z); a little to the side off any road. */
+  private laneAt(x: number, z: number): number {
+    const net = this.world.net;
+    let best = Infinity;
+    let lane = 2;
+    for (const id of net.segHash.queryPoint(x, z, 14)) {
+      const seg = this.world.netState.segments.get(id);
+      if (!seg) continue;
+      const d = net.curve(id).project({ x, z }).d;
+      if (d < best) {
+        best = d;
+        lane = ROAD_TYPES[seg.type].width / 4;
+      }
+    }
+    return lane;
+  }
 
   /** A battle unit's colours: another side's, or the owner's; darkened for a wreck. */
   private tint(u: UnitPose): Color {
@@ -540,7 +602,22 @@ export class UnitRenderer {
           );
       }
     }
+    if (this.lanesVersion !== w.battleVersion) {
+      this.lanesVersion = w.battleVersion;
+      if (!prev) this.lanes.clear();
+      for (const u of f.units) {
+        if (UNIT.get(u.kind)?.domain !== 'land') continue;
+        // (Looked up again every few metres, not every tick.)
+        const key = `${u.side}:${u.id}`;
+        const had = this.lanes.get(key);
+        if (!had || Math.hypot(had.x - u.x, had.z - u.z) > 8)
+          this.lanes.set(key, { x: u.x, z: u.z, lane: this.laneAt(u.x, u.z) });
+      }
+    }
     const out: UnitPose[] = [];
+    const room: SpacedUnit[] = [];
+    const spaced: { pose: UnitPose; key: string }[] = [];
+    const [attackers] = this.battleColours(f.sides);
     for (const u of f.units) {
       const key = `${u.side}:${u.id}`;
       const p = before.get(key) ?? u;
@@ -554,7 +631,8 @@ export class UnitRenderer {
       const moved = Math.hypot(u.x - p.x, u.z - p.z);
       // The clockwork whale dived (M37): under the water, out of reach.
       const dived = u.state === 3 ? -7 : 0;
-      out.push({
+      const def = UNIT.get(u.kind);
+      const pose: UnitPose = {
         id: u.side === 0 ? -1_000_000 - Math.abs(u.id) : u.id,
         kind: u.kind,
         x,
@@ -570,9 +648,34 @@ export class UnitRenderer {
         open: u.state === 1 && UNIT.get(u.kind)?.super ? 1 : 0,
         spin: domain === 'air' && u.state !== 2 ? tick * 1.9 : 0,
         doing: 'battle',
-        color: u.side === 0 ? f.sides[0]?.color : undefined,
+        color: u.side === 0 ? attackers : undefined,
         wreck: u.state === 2,
+      };
+      out.push(pose);
+      if (domain !== 'land') continue;
+      const [length, width] = def ? [def.size[0], def.size[1]] : [7, 3.6];
+      room.push({
+        key,
+        x,
+        z,
+        yaw: pose.yaw,
+        length,
+        width,
+        lane: this.lanes.get(key)?.lane ?? 2,
+        side: Math.abs(u.id) % 2 ? 1 : 0,
+        fixed: pose.wreck || !!def?.super,
       });
+      spaced.push({ pose, key });
+    }
+    // The battle keeps them all on the middle of the road, often on one spot: each is drawn in a lane,
+    // clear of the others.
+    this.spacing.update(room, tick);
+    for (const { pose, key } of spaced) {
+      const o = this.spacing.offset(key);
+      const was = w.heightAt(pose.x, pose.z);
+      pose.x += o.x;
+      pose.z += o.z;
+      pose.y += w.heightAt(pose.x, pose.z) - was;
     }
     return out;
   }
@@ -581,13 +684,15 @@ export class UnitRenderer {
   update(tick: number, eye: Vector3, night: number): void {
     const w = this.world;
     this.shown.length = 0;
+    this.field.length = 0;
     const units = w.forces?.units;
     const battle = w.battle;
-    if (!units?.length && !w.forces?.trials?.length && !battle) {
+    if (!units?.length && !w.forces?.trials?.length && !battle && !this.handover.busy) {
       // War off, or no units (or prototypes on trial) yet: nothing drawn, nothing made until there is.
       for (const k of this.kinds.values()) for (const mesh of [k.near, k.far]) if (mesh) mesh.count = 0;
       this.dots?.geometry.setDrawRange(0, 0);
       this.counts = { near: 0, far: 0, dots: 0 };
+      this.handover.step([], tick, false);
       return;
     }
     const versions = `${w.forcesVersion}|${w.roadsVersion}|${w.terrainVersion}|${w.civics.size}`;
@@ -605,22 +710,28 @@ export class UnitRenderer {
       poses = poses.filter((p) => !fighting.has(p.id));
       for (const p of this.battlePoses(battle, w.battlePrev, w.displayTick - (w.battleTick - 1), tick))
         poses.push(p);
-    }
+    } else this.spacing.clear();
     // Sort by level and kind.
-    const byKind = new Map<string, UnitPose[]>();
+    const byKind = new Map<string, ShownPose[]>();
     const dots: UnitPose[] = [];
-    for (const pose of poses) {
+    for (const drawn of this.handover.step(poses, tick, !!battle)) {
+      const pose = drawn.pose;
+      if (pose.doing === 'battle' && UNIT.get(pose.kind)?.domain === 'land')
+        this.field.push({ x: pose.x, z: pose.z, state: pose.wreck || drawn.ghost ? 2 : 0 });
       const d = Math.hypot(pose.x - eye.x, pose.y - eye.y, pose.z - eye.z);
       const level = d < q.near ? 'near' : d < q.far ? 'far' : 'dot';
-      this.shown.push({
-        id: pose.id,
-        kind: pose.kind,
-        level,
-        x: pose.x,
-        y: pose.y,
-        z: pose.z,
-        doing: pose.doing,
-      });
+      // (What is left of a unit where it was is drawn, and counted where it is.)
+      if (!drawn.ghost)
+        this.shown.push({
+          id: pose.id,
+          kind: pose.kind,
+          level,
+          x: pose.x,
+          y: pose.y,
+          z: pose.z,
+          doing: pose.doing,
+        });
+      if (drawn.scale < 0.02) continue;
       if (level === 'dot') {
         dots.push(pose);
         continue;
@@ -628,9 +739,10 @@ export class UnitRenderer {
       const key = `${pose.kind}|${level}`;
       let list = byKind.get(key);
       if (!list) byKind.set(key, (list = []));
-      list.push(pose);
+      list.push(drawn);
     }
-    this.body.set(PLAYER_COLORS[this.owner] ?? PLAYER_COLORS[0]);
+    if (this.townColour !== null) this.body.set(this.townColour);
+    else this.body.set(PLAYER_COLORS[this.owner] ?? PLAYER_COLORS[0]);
     this.alt.copy(this.body).multiplyScalar(0.55);
     const mats = this.mats()[q.animate ? 'anim' : 'still'];
     let near = 0;
@@ -651,12 +763,13 @@ export class UnitRenderer {
       const ma = misc.array as Float32Array;
       const ba = body.array as Float32Array;
       const aa = alt.array as Float32Array;
-      list.forEach((u, i) => {
+      list.forEach(({ pose: u, scale }, i) => {
         const body = u.color !== undefined || u.wreck ? this.tint(u) : this.body;
         const alt = body === this.body ? this.alt : this.tintAlt;
         this.p.set(u.x, u.y, u.z);
         this.e.set(u.pitch, u.yaw, -u.bank, 'YXZ');
         this.q.setFromEuler(this.e);
+        this.s.setScalar(scale);
         this.m.compose(this.p, this.q, this.s);
         mesh.setMatrixAt(i, this.m);
         pa[i * 4] = u.turret;

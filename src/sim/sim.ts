@@ -111,10 +111,14 @@ import {
   weatherSummary,
   type WeatherSummary,
 } from './systems/weather';
-import { emptyRegionFlows, type RegionFlows } from './systems/regionFlows';
+import type { RegionFlows } from './systems/regionFlows';
+import { plural } from './words';
 import { computeNoise } from './systems/noise';
 import {
   applyRegionUpdate,
+  contributeProject,
+  giftsBack,
+  settleGift,
   garbageDealsHour,
   initialRegion,
   regionMonth,
@@ -128,8 +132,8 @@ import { seatHeight } from './world/earthworks';
 import { computeTotals, emptyTotals } from './systems/totals';
 import { emptyDemand, updateDemand } from './systems/demand';
 import { updateLandValue, waterDistance } from './systems/landValue';
-import { growthPass, lifecycle } from './systems/growth';
-import { happinessFactors, updateHappiness } from './systems/happiness';
+import { growthPass, ifLivedIn, lifecycle } from './systems/growth';
+import { computeHappiness, happinessFactors, updateHappiness } from './systems/happiness';
 import { MatchRound } from './systems/commute';
 import { advise } from './systems/advisors';
 import { thoughts } from './systems/thoughts';
@@ -322,7 +326,14 @@ import {
   setTax,
   takeLoan,
 } from './systems/economy';
-import { DIFFICULTY, SANDBOX_FUNDS, bigCityFactor, fundingEffect, type Dept } from '../data/economy';
+import {
+  DIFFICULTY,
+  SANDBOX_FUNDS,
+  bigCityFactor,
+  fundingEffect,
+  runningCostScale,
+  type Dept,
+} from '../data/economy';
 import { DMath, formatInt } from './dmath';
 import { checkCommand } from './commandCheck';
 
@@ -690,7 +701,7 @@ export class Sim {
   /** Running costs scale with difficulty. */
   /** Running costs: the difficulty's scale, and more for a big city (Phase 2 review). */
   upkeepScale(): number {
-    return (DIFFICULTY[this.state.options.difficulty]?.upkeep ?? 1) * this.bigCityScale();
+    return runningCostScale(this.state.options.difficulty, this.state.totals.population);
   }
 
   /** How much a big city's running costs are raised (1 for a town; `BIG_CITY`). */
@@ -807,7 +818,7 @@ export class Sim {
     const joined = !!r && this.net.segmentsAt(r.connect).length > 1;
     let freight = 0;
     for (const c of railTerminals(this)) freight += this.railFreight.get(c.id) ?? 0;
-    return { joined, freight, riders: this.regionFlows.byRail };
+    return { joined, freight, riders: this.regionFlows?.byRail ?? 0 };
   }
 
   /** Track from the regional railway's link to each shipping terminal's siding (M20, for the client). */
@@ -1759,21 +1770,12 @@ export class Sim {
         if (!dryRun) applyRegionUpdate(this, cmd.update);
         return ok(0);
       }
-      case 'contributeProject': {
-        const p = this.state.region.project;
-        if (!p) return fail('This city isn’t in a shared region with a project');
-        if (p.funded) return fail('The region’s project is paid for already');
-        const amount = Math.round(cmd.amount);
-        if (!(amount > 0)) return fail('Nothing to give');
-        const give = Math.min(amount, p.goal - p.total);
-        if (this.state.treasury < give) return fail('Not enough money');
-        if (!dryRun) {
-          this.spend(give, 'regionProject');
-          p.mine += give;
-          p.total += give;
-        }
-        return ok(give);
-      }
+      case 'contributeProject':
+        return contributeProject(this, cmd, dryRun);
+      case 'settleGift':
+        return settleGift(this, cmd.gift, cmd.counted, dryRun);
+      case 'giftsBack':
+        return giftsBack(this, dryRun);
       case 'setDeal': {
         const r = setDeal(this, cmd.neighbour, cmd.resource, cmd.direction, cmd.amount, !dryRun);
         return r.ok ? ok(0) : fail(r.reason);
@@ -2773,6 +2775,8 @@ export class Sim {
         return this.state.builtBy.get(q.id) ?? null;
       case 'regionReport':
         return regionReport(this);
+      case 'regionGifts':
+        return structuredClone(this.state.region.gifts ?? []);
       case 'friendTerms':
         return friendTermsQuery(this, q.slot, q.terms, !!q.imposed, q.side ?? 'a');
       case 'hash':
@@ -2897,7 +2901,7 @@ export class Sim {
                 ? null
                 : this.state.matchDay && this.state.tick < this.state.matchDay.until
                   ? 'Match day today'
-                  : `Next match day in ${d.project.matchDays.every - (dateOf(this.state.tick).totalMonths % d.project.matchDays.every)} month(s)`,
+                  : `Next match day in ${plural(d.project.matchDays.every - (dateOf(this.state.tick).totalMonths % d.project.matchDays.every), 'month')}`,
           }
         : null,
     };
@@ -2939,14 +2943,14 @@ export class Sim {
     };
   }
 
-  /** Seats filled per school at the last hourly coverage pass (UI only; not saved). */
+  /** Seats and beds filled at the last hourly coverage pass (UI only; not saved: empty until the first). */
   schoolUse = new Map<number, number>();
 
   /** Trucks a day each rail freight terminal loaded at the last assignment round (M20; not saved). */
   railFreight = new Map<number, number>();
 
-  /** Regional commuters, shoppers and visitors at the last assignment round (M23; not saved). */
-  regionFlows: RegionFlows = emptyRegionFlows();
+  /** Regional commuters, shoppers and visitors at the last assignment round (M23; not saved: null until one). */
+  regionFlows: RegionFlows | null = null;
 
   private noiseCache: { key: string; field: Float32Array } | null = null;
 
@@ -3019,7 +3023,7 @@ export class Sim {
       out: [...this.state.vehicles.values()].filter((v) => v.home === c.id).length,
       reach,
       seats: Math.round(civicCapacity(c) * eff),
-      used: this.schoolUse.get(c.id) ?? 0,
+      used: this.schoolUse.get(c.id) ?? (this.schoolUse.size ? 0 : null),
     };
   }
 
@@ -3027,7 +3031,11 @@ export class Sim {
     const b = this.state.buildings.get(id);
     if (!b) return null;
     const def = defOf(b);
-    const factors = b.state === BState.Active || b.pop > 0 ? happinessFactors(this, b) : [];
+    // An abandoned building has no mood of its own: what it would be like to move back in says why nobody
+    // does (it said nothing at all, and three texts send the player here to see why).
+    const empty = b.state === BState.Abandoned;
+    const as = empty ? ifLivedIn(b) : b;
+    const factors = b.state === BState.Active || b.pop > 0 || empty ? happinessFactors(this, as) : [];
     return {
       id: b.id,
       name: def.name,
@@ -3044,7 +3052,7 @@ export class Sim {
       fromRegion: b.fromRegion ?? 0,
       commute: b.commute,
       shop: b.shop,
-      happiness: b.happiness,
+      happiness: empty ? computeHappiness(this, as) : b.happiness,
       base: HAPPINESS.base,
       factors,
       distress: b.distress,

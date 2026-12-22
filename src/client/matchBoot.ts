@@ -2,8 +2,9 @@
  * Opening a quick match from the address (M43), before the city is founded: `?match=new&…` founds the
  * host's city on a new seed with the settings it chose on the Quick match screen; `?match=<invite>`
  * reads the match's settings from its region (as a visitor) and founds this player's city on its seed;
- * `&again=1` is the reload a rematch makes, back into the region as the same city (its place kept in
- * this tab's session storage), and a peer-to-peer host opens the region again from its record.
+ * a page that was in that match comes back to it as the same city: `&again=1` is a rematch's reload or
+ * the player's own (its place kept in this tab's session storage), and the code typed again, or opened
+ * in a later tab, does the same (`places.ts`). A peer-to-peer host opens the region again from its record.
  */
 import {
   MATCH,
@@ -19,6 +20,7 @@ import { codeKind, parseInvite, inviteProblem } from '../../relay/protocol';
 import { fetchRegionView } from '../net/regionLink';
 import type { Link } from '../net/link';
 import { loadMatchSession, type MatchSession } from './matchClient';
+import { places } from './places';
 
 export interface MatchPlan {
   kind: 'online' | 'p2p';
@@ -31,7 +33,7 @@ export interface MatchPlan {
   invite: string | null;
   /** This page opens the match (a new one, or a peer-to-peer host's region again). */
   host: boolean;
-  /** Back into the region as this city (a rematch's reload). */
+  /** Back into the region as this city (a rematch's reload, or the player's own). */
   rejoin?: { slot: number; secret: string };
   /** A peer-to-peer host's region record, to open it again from. */
   hub?: unknown;
@@ -118,7 +120,11 @@ export async function planMatch(
   const why = inviteProblem(inv);
   if (why || !inv) throw new Error(why?.replace('a room', 'a match') ?? 'That isn’t a match’s invite');
   const kind = codeKind(inv.code);
-  const again = params.get('again') === '1' && session?.invite === param ? session : null;
+  // This tab's place in that match, else one this browser had in a tab closed since.
+  const again =
+    session && parseInvite(session.invite)?.code === inv.code
+      ? session
+      : await places.claim<MatchSession>('match', inv.code);
   // A peer-to-peer host back for a rematch: the region is opened again from its record, in this page.
   const hubMatch = again?.hub ? (again.hub as RegionMeta).match : undefined;
   if (again && hubMatch) {

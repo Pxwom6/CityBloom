@@ -6,6 +6,7 @@ import {
   NormalBlending,
   Points,
   ShaderMaterial,
+  SRGBColorSpace,
 } from 'three';
 import type { ClientWorld } from '../client/world';
 
@@ -232,6 +233,8 @@ export class IconRenderer {
 
   constructor(private world: ClientWorld) {
     const tex = new CanvasTexture(drawAtlas());
+    // (The shader turns linear light into screen colour: without this the discs came out washed white.)
+    tex.colorSpace = SRGBColorSpace;
     this.mat = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -280,21 +283,25 @@ export class IconRenderer {
     });
   }
 
-  private islands = true;
+  private shown = true;
 
   /**
-   * Icons over roads that can't reach the highway (P1); off behind the main menu, whose demo town
-   * (grown by the balance mayor) has a few.
+   * Off behind the main menu: its town (grown by the balance mayor) has a few problems, and nobody to
+   * mend them. From there their icons were a scatter of white dots over the roofs.
    */
-  set showIslands(on: boolean) {
-    if (on === this.islands) return;
-    this.islands = on;
+  set show(on: boolean) {
+    if (on === this.shown) return;
+    this.shown = on;
     this.dirty = true;
   }
 
   private rebuild(heights: Map<number, number>, civicHeights: Map<number, number>): void {
     const pos: number[] = [];
     const icon: number[] = [];
+    if (!this.shown) {
+      this.geo.setDrawRange(0, 0);
+      return;
+    }
     for (const b of this.world.buildings.values()) {
       const k = iconFor(b.flags);
       if (k < 0) continue;
@@ -302,18 +309,16 @@ export class IconRenderer {
       icon.push(k);
     }
     // Roads cut off from the highway (P1): the "no road link" icon over each, longest first.
-    if (this.islands) {
-      let n = 0;
-      for (const isl of this.world.roadIslands().list)
-        for (const id of isl.segs) {
-          const curve = this.world.net.curve(id);
-          if (curve.length < 24 || n >= 60) continue;
-          const p = curve.pointAt(curve.length / 2);
-          pos.push(p.x, this.world.roadHeight(id, curve.length / 2, p.x, p.z) + 7, p.z);
-          icon.push(0);
-          n++;
-        }
-    }
+    let n = 0;
+    for (const isl of this.world.roadIslands().list)
+      for (const id of isl.segs) {
+        const curve = this.world.net.curve(id);
+        if (curve.length < 24 || n >= 60) continue;
+        const p = curve.pointAt(curve.length / 2);
+        pos.push(p.x, this.world.roadHeight(id, curve.length / 2, p.x, p.z) + 7, p.z);
+        icon.push(0);
+        n++;
+      }
     // Civic buildings knocked out by a disaster: under water, or waiting for repairs.
     for (const c of this.world.civics.values()) {
       if (!c.flooded && !(c.damage > 0)) continue;

@@ -32,7 +32,7 @@ export type Dept =
  * no such key (it reads as 100 %), so its saves are as before.
  */
 export const DEPTS: { id: Dept; name: string; effect: string; war?: true }[] = [
-  { id: 'roads', name: 'Road maintenance', effect: 'Below 100 %, roads wear and traffic slows.' },
+  { id: 'roads', name: 'Road maintenance', effect: 'Below 100%, roads wear and traffic slows.' },
   { id: 'power', name: 'Power', effect: 'Scales power plant output.' },
   { id: 'water', name: 'Water', effect: 'Scales pumping capacity.' },
   { id: 'sewage', name: 'Sewage', effect: 'Scales treatment capacity.' },
@@ -108,6 +108,11 @@ export const BIG_CITY = { from: 30_000, per: 27_000 };
 /** How much more a city of this many residents pays to run than a town (1 below `BIG_CITY.from`). */
 export function bigCityFactor(population: number): number {
   return 1 + Math.max(0, population - BIG_CITY.from) / BIG_CITY.per;
+}
+
+/** What a city's running costs are multiplied by: its difficulty, and more once it is big. */
+export function runningCostScale(difficulty: Difficulty, population: number): number {
+  return (DIFFICULTY[difficulty]?.upkeep ?? 1) * bigCityFactor(population);
 }
 
 export const BANKRUPTCY = {

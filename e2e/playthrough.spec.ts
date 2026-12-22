@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { skipGraphicsCheck, watchErrors, clickMain } from './helpers';
+import { settled, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
+import { pressAgain } from './ui';
 
 /**
  * Final playthrough (M12): a new player's first city, start to finish through the real UI. The main
@@ -13,6 +14,7 @@ type State = Awaited<ReturnType<NonNullable<Window['__game']>['getState']>>;
 const state = (page: Page): Promise<State> => page.evaluate(() => window.__game!.getState());
 
 async function shot(page: Page, name: string): Promise<void> {
+  await settled(page);
   await page.evaluate(() => window.__game!.waitFrames(3));
   await page.screenshot({ path: `docs/screenshots/m12-play-${name}.png` });
 }
@@ -333,10 +335,10 @@ test('playthrough: a first city from the main menu to a thriving town @playthrou
   await page.getByTestId('open-budget').click();
   await expect(page.getByTestId('budget')).toBeVisible();
   await shot(page, 'budget');
-  await page.getByTestId('open-budget').click();
+  await pressAgain(page, 'open-budget');
   await page.getByTestId('open-advisors').click();
   await shot(page, 'advisors');
-  await page.getByTestId('open-advisors').click();
+  await pressAgain(page, 'open-advisors');
   await page.getByTestId('tool-maps').click();
   await page.getByTestId('map-happiness').click();
   await expect(page.getByTestId('map-legend')).toBeVisible();

@@ -15,7 +15,7 @@ import type { ClimateId } from '../data/climate';
 import type { Command, CommandResult } from './commands';
 import type { RunEntry } from './runReplay';
 import type { GameOptions } from './state';
-import type { SaveFile } from './save';
+import type { SaveFile, SaveMeta } from './save';
 import type { Speed } from './time';
 import type { RoadTypeId } from '../data/roads';
 import type { Factor } from './systems/demand';
@@ -153,7 +153,8 @@ export interface CivicDetails {
     reach: number;
     /** Schools: seats at current funding and seats filled. */
     seats: number;
-    used: number;
+    /** Seats or beds in use at the last hourly count; null before the first (a city just loaded). */
+    used: number | null;
   } | null;
   /**
    * Bus and tram depots: their line; stations (M20): the train line they're on. `here` is riders a
@@ -218,6 +219,11 @@ export interface MilitaryDetails {
   trains: { kind: UnitKind; cost: number; imports: number; hours: number; why: string | null }[];
   /** Why training is held up here, or null. */
   stalled: string | null;
+  /**
+   * Why it does nothing just now: too few of its posts filled, or too little power; null when it works,
+   * while it is closed for repairs, before its first shift has come, and for a shelter (always open).
+   */
+  idle: string | null;
   hq: boolean;
   /** Residents it shelters; what it defends against; how far its radar sees (M35). */
   shelters: number;
@@ -560,6 +566,8 @@ export type Query =
   | { type: 'builtBy'; id: number }
   /** What this city tells a shared region about itself (M32). */
   | { type: 'regionReport' }
+  /** Its gifts to the region's project the region hasn't answered for yet (`RegionGift[]`). */
+  | { type: 'regionGifts' }
   /**
    * Why terms can't be put to (or accepted from) a friend's city now (M39): the region's rules as far
    * as this city can tell, and its own money limits. `null` when they can. Terms are as the proposer reads them.
@@ -606,7 +614,11 @@ export type MainToWorker =
   | { type: 'matchClock'; stop: true }
   | { type: 'matchClock'; off: true }
   | { type: 'advance'; id: number; ticks: number }
-  | { type: 'save'; id: number }
+  /**
+   * The city as a save. With `pack`, a finished one (`PackedSave`: the JSON and gzip are done here, not
+   * on the page, which would stop for it), those lines of the page's own added to its head.
+   */
+  | { type: 'save'; id: number; pack?: Partial<SaveMeta> }
   /** A weekly challenge city's run so far (M44): its entries, the tick, the hash and score; null in any other city. */
   | { type: 'challengeRun'; id: number }
   /**
@@ -632,7 +644,8 @@ export type MainToWorker =
 export type WorkerToMain =
   | { type: 'ready'; snapshot: Snapshot }
   | { type: 'frame'; diff: FrameDiff; perf: WorkerPerf; speed: Speed }
-  | { type: 'reply'; id: number; result: unknown }
+  /** `failed`: it couldn't be done, and why (a save). */
+  | { type: 'reply'; id: number; result: unknown; failed?: string }
   | { type: 'loadFailed'; message: string }
   /** Shared city (M29): what the room's events did, in order (commands with their results). */
   | { type: 'applied'; list: Applied[] }

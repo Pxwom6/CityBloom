@@ -3,6 +3,13 @@ import { installPageGestures, installTouch } from './ui/touch';
 import { installBackGuard } from './client/backGuard';
 import { render, h } from 'preact';
 import './ui/styles/main.css';
+import './ui/styles/menus.css';
+import './ui/styles/menus/start.css';
+import './ui/styles/menus/scenarios.css';
+import './ui/styles/menus/friends.css';
+import './ui/styles/menus/settings.css';
+import './ui/styles/menus/challenge.css';
+import './ui/styles/menus/main.css';
 import { BUILD_ID, GAME_TITLE, IS_TEST_BUILD } from './config';
 import { SimClient } from './client/simClient';
 import { ClientWorld } from './client/world';
@@ -32,7 +39,11 @@ import type { SimDriver } from './net/driver';
 import { loadProfile, regionRejoin, storedProfile } from './client/profile';
 import { askName } from './ui/JoinPrompt';
 import { menuSubFromHistory } from './ui/Shell';
+import { bootProblem } from './client/bootProblem';
+import { notOpened } from './client/notOpened';
+import { townPose } from './client/townPose';
 import { planMatch, type MatchPlan } from './client/matchBoot';
+import { isAutosave, openedCity, roomCity } from './client/autosave';
 import { relayUrl, signalling } from './net/multiplayer';
 import { webSocketLink } from './net/link';
 import { p2pConnect } from './net/p2p';
@@ -110,33 +121,36 @@ function menuPose(world: ClientWorld) {
   return { x: x / n, z: z / n, distance: 650, yaw: 2.2, tilt: -0.2 };
 }
 
-/** A scenario's town, framed as its preview is: the middle of its buildings, most of them in view. */
-function townPose(world: ClientWorld) {
-  const xs: number[] = [];
-  const zs: number[] = [];
-  for (const b of world.buildings.values()) {
-    xs.push(b.x);
-    zs.push(b.z);
-  }
-  if (!xs.length) return 'overview' as const;
-  xs.sort((a, b) => a - b);
-  zs.sort((a, b) => a - b);
-  const q = (a: number[], f: number) => a[Math.floor((a.length - 1) * f)]!;
-  const span = Math.max(q(xs, 0.9) - q(xs, 0.1), q(zs, 0.9) - q(zs, 0.1));
-  return {
-    x: (q(xs, 0.1) + q(xs, 0.9)) / 2,
-    z: (q(zs, 0.1) + q(zs, 0.9)) / 2,
-    distance: Math.min(1400, Math.max(260, span * 0.85)),
-    yaw: 0.55,
-    tilt: 0.2,
-  };
-}
-
 /** The boot screen's line while the game gets ready (F12: say what an invite link is waiting for). */
 function bootStatus(text: string): void {
+  const line = document.getElementById('boot-status');
+  if (line) line.textContent = text;
+}
+
+/**
+ * How far along the boot screen's bus is (index.html): 1 the game's own code is here, 2 its city is, 3 the
+ * city is open in the sim, 4 its models are and the scene is next. Never back.
+ */
+function bootStep(step: number): void {
   const boot = document.getElementById('boot');
-  if (boot && !boot.classList.contains('hidden') && !boot.classList.contains('asking'))
-    boot.textContent = text;
+  if (boot && Number(boot.dataset.step) < step) boot.dataset.step = String(step);
+}
+
+/** Let the boot screen draw before the page is busy for a while (a hidden page, which draws nothing, goes on). */
+const bootDrawn = () =>
+  new Promise<void>((done) => {
+    setTimeout(done, 80);
+    requestAnimationFrame(() => setTimeout(done, 0));
+  });
+
+/** An invite link's friend is asked for a name on the boot screen, in place of the bus and the tips. */
+async function askOnBoot(what: string): Promise<void> {
+  const boot = document.getElementById('boot');
+  const slot = document.getElementById('boot-ask');
+  if (!boot || !slot) return;
+  boot.classList.add('asking');
+  await askName(slot, what, loadProfile());
+  boot.classList.remove('asking');
 }
 
 /** How long a join may take to bring the room's city, all told (ms). */
@@ -165,7 +179,9 @@ async function joinRoom(invite: Invite, client: SimClient): Promise<{ mp: Multip
   };
   const p2p = codeKind(invite.code) === 'p2p';
   bootStatus(p2p ? 'Looking for the host’s computer…' : `Connecting to room ${invite.code}…`);
-  const mp = Multiplayer.join(invite, driver, loadProfile(), () => bootStatus('Connecting to the host…'));
+  const mp = await Multiplayer.join(invite, driver, loadProfile(), () =>
+    bootStatus('Connecting to the host…'),
+  );
   // Once the room has said hello, its city is on its way.
   const prev = mp.session.onChange;
   mp.session.onChange = () => {
@@ -174,6 +190,7 @@ async function joinRoom(invite: Invite, client: SimClient): Promise<{ mp: Multip
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
+    client.onDead(reject);
     timer = setTimeout(
       () => reject(new Error('The room didn’t send its city in time: try the invite link again.')),
       JOIN_DEADLINE,
@@ -198,6 +215,7 @@ async function boot(): Promise<void> {
     return;
   }
   document.title = GAME_TITLE;
+  bootStep(1);
   const params = new URLSearchParams(location.search);
   // The hand-made building models download while the city is made, opened or fetched from a room.
   const models = loadModels();
@@ -231,9 +249,7 @@ async function boot(): Promise<void> {
   let matchPlan: MatchPlan | null = null;
   let matchError: string | null = null;
   if (params.has('match')) {
-    const boot = document.getElementById('boot');
-    if (!storedProfile() && boot && params.get('match') !== 'new')
-      await askName(boot, 'Join a quick match', loadProfile());
+    if (!storedProfile() && params.get('match') !== 'new') await askOnBoot('Join a quick match');
     const url = relayUrl();
     matchPlan = await planMatch(
       params,
@@ -303,8 +319,7 @@ async function boot(): Promise<void> {
     : (visitError ?? matchError ?? watchError);
   if (joinInvite && !joinError) {
     // A friend arriving for the first time picks the name the others will see (F12).
-    const boot = document.getElementById('boot');
-    if (!storedProfile() && boot) await askName(boot, `Join room ${joinInvite.code}`, loadProfile());
+    if (!storedProfile()) await askOnBoot(`Join room ${joinInvite.code}`);
     const result = await joinRoom(joinInvite, client).catch((err: unknown) => {
       joinError = err instanceof Error ? err.message : String(err);
       return null;
@@ -317,7 +332,7 @@ async function boot(): Promise<void> {
   if (editorParam) {
     const saved = editorParam === 'new' ? null : await readMap(editorParam).catch(() => null);
     if (saved) editing = { id: editorParam, map: saved };
-    else {
+    else if (editorParam === 'new') {
       const o = optionsFrom(params);
       const name = params.get('name')?.trim().slice(0, 40) || 'New map';
       editing = {
@@ -355,6 +370,7 @@ async function boot(): Promise<void> {
               : menu
                 ? await shippedSave('demo.citybloom')
                 : null;
+  bootStep(2);
   const opened =
     found &&
     (await client.load(found, IS_TEST_BUILD).catch((err: unknown) => {
@@ -370,6 +386,15 @@ async function boot(): Promise<void> {
     );
     return;
   }
+  // What the address asks for that didn't come, or wouldn't open: the main menu says so, never an empty
+  // city in its place.
+  const missing = notOpened(params, {
+    opened: !!opened,
+    arrived: !!found,
+    map: !!cityMap,
+    editMap: !!editing,
+  });
+  joinError ??= missing?.text ?? null;
   // A player's save that opened (not the menu's demo town).
   const save = !menu && opened ? found : null;
   const snap = joined
@@ -398,15 +423,20 @@ async function boot(): Promise<void> {
             )
           : opened ||
             (await client.init(menu || joinError ? BACKDROP : optionsFrom(params), IS_TEST_BUILD, cityMap));
-  if (joined || visited) bootStatus('Building the scene…');
+  bootStatus('Building the scene…');
+  bootStep(3);
   const world = new ClientWorld(snap);
   await models;
+  bootStep(4);
+  await bootDrawn();
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const renderer = new GameRenderer(canvas, world);
   const game = new Game(client, world, renderer, install);
   reports.attach(game);
   game.reporter = reports.reporter;
   game.audio = new AudioEngine(game.settings);
+  // Where a city that has a town opens.
+  const inTown = () => townPose(world.buildings.values(), innerWidth / innerHeight);
   if (editing) {
     game.mode = 'editor';
     game.editor = new MapEditor(game, editing.id);
@@ -442,7 +472,7 @@ async function boot(): Promise<void> {
     // A friend's city brings the models its buildings wear (M46), checked as any are.
     if (visited.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(visited.meta.models));
     game.setSpeed(0);
-    game.setCamera('overview', true);
+    game.setCamera(inTown(), true);
     game.toast(
       `Visiting ${world.stats.cityName}: look round as much as you like; nothing here can be changed.`,
       'info',
@@ -450,13 +480,16 @@ async function boot(): Promise<void> {
     );
   } else if (joined) {
     game.attachNet(joined.mp);
-    game.setCamera('overview', true);
+    // Its autosaves keep out of the player's own slot.
+    if (joinInvite) game.city = roomCity(joinInvite.code);
+    game.setCamera(inTown(), true);
     // A friend's city records on this machine under the room's code; nothing is sent (M45).
     if (joinInvite) void game.timelapse.begin(`room-${joinInvite.code}`, false);
     game.toast(`You joined ${world.stats.cityName}.`, 'ok', 5000);
     history.replaceState(null, '', location.pathname);
   } else if (matchPlan) {
-    // A quick match (M43): the city waits on the match's clock; a reload goes back to the main menu.
+    // A quick match (M43): the city waits on the match's clock. Once it's in, the address leads back to
+    // it (`Game.keepMatchPlace`), so a reload is the same player in the same match.
     const plan = matchPlan;
     game.match.begin({ invite: plan.invite ?? '', kind: plan.kind, round: plan.round, city: plan.city });
     game.setCamera('overview', true);
@@ -469,9 +502,21 @@ async function boot(): Promise<void> {
             plan.rejoin && plan.invite ? { invite: plan.invite, ...plan.rejoin, hub: plan.hub } : undefined,
           )
         : await game.joinMatch(plan.invite!, plan.rejoin ?? null);
-      if (ok && !plan.invite) game.match.invite = game.matchInvite();
       if (!ok) setTimeout(() => location.replace(location.pathname), 4000);
+      else if (plan.rejoin && game.match.phase === 'playing' && !game.match.sittingOut)
+        game.toast(
+          'You’re back in the match. A match’s city isn’t saved, so yours starts again from an empty map.',
+          'info',
+          9000,
+        );
     })();
+    // Closing or reloading the page mid-match loses the city: the browser asks first.
+    window.addEventListener('beforeunload', (e) => {
+      if (!game.match.asksBeforeLeaving) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
+    window.addEventListener('pagehide', () => game.keepMatchHub());
   } else if (watched) {
     // Watching a weekly challenge run (M44): the city founded from the challenge takes the run's
     // commands at their ticks; at its end the worker says whether it came to the same city.
@@ -523,9 +568,13 @@ async function boot(): Promise<void> {
       game.openScreen('friends');
       history.replaceState(null, '', location.pathname);
     }
+    if (missing) {
+      game.menuSub ??= missing.sub;
+      if (missing.screen) game.openScreen(missing.screen);
+    }
     if (joinError) {
       game.toast(joinError, 'bad', 9000);
-      history.replaceState(null, '', location.pathname);
+      history.replaceState(null, '', location.pathname + (missing?.query ?? ''));
     }
     // The demo town carries on growing behind the menu (quietly: no notices in menu mode).
     game.setSpeed(opened ? 1 : 0);
@@ -533,24 +582,25 @@ async function boot(): Promise<void> {
   } else {
     // A loaded city opens paused, so the player can get their bearings; a new one starts running.
     game.setSpeed(params.get('paused') === '1' || save ? 0 : 1);
-    game.setCamera(scenario && save ? townPose(world) : 'overview', true);
+    game.setCamera(save ? inTown() : 'overview', true);
     if (save && loadSlot) game.slot = loadSlot === 'import' ? null : loadSlot;
-    if (loadSlot && !save)
-      game.toast('That save could not be opened; here is a fresh map instead.', 'bad', 6000);
-    if (params.get('map') && !cityMap)
-      game.toast('That map could not be opened; here is a generated one instead.', 'bad', 6000);
+    if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);
+    // An autosave set aside goes back to being the autosave as it's played.
+    if (loadSlot && isAutosave(loadSlot)) game.slot = null;
     if (scenario && save) {
       const r = await game.dispatch({ type: 'startScenario', id: scenario.id });
       if (r.ok) game.scenarioBrief = true;
-    } else if (scenario)
-      game.toast('That scenario could not be opened; here is a fresh map instead.', 'bad', 6000);
-    if (params.get('tutorial') === '1') game.startTutorial();
+    }
+    if (params.get('tutorial') === '1') {
+      game.startTutorial();
+      // Time waits for the card that starts it (not in a city opened to share with friends).
+      if (!save && !params.get('host')) game.tutorial.openStill();
+    }
     // A lesson's town opens paused where the lesson starts; it isn't one of the player's saves.
     if (lesson && save) {
       game.slot = null;
       game.startLesson(lesson.id);
-    } else if (lesson)
-      game.toast('That lesson’s town couldn’t be opened; here is a fresh map instead.', 'bad', 6000);
+    }
     // My buildings from the main menu (Menu tidy): a small town to make and try buildings in, kept out
     // of the saves like a lesson's; My buildings opens on the player's models, or the Workshop if none.
     if (workshopTown && save) {
@@ -566,8 +616,7 @@ async function boot(): Promise<void> {
         'info',
         9000,
       );
-    } else if (workshopTown)
-      game.toast('The Workshop’s town couldn’t be opened; here is a fresh map instead.', 'bad', 6000);
+    }
     // The city's timelapse (M45): a new city's from its founding; a saved one under the key its save
     // keeps, or (saved before timelapses, or on another device) from now. Never a lesson's town.
     if (!lesson && !workshopTown) void game.timelapse.begin(save?.meta.timelapse ?? null, !save);
@@ -632,11 +681,15 @@ async function boot(): Promise<void> {
     else if (mine) void game.joinRegion(mine.invite, mine.rejoin);
     // A loaded city that won't stand in a region now (M37): the region's fair-clock cap it saved, and
     // what it knew of friends there by their places, no longer apply (quietly nothing without war).
-    else if (loadSlot && save) void game.dispatch({ type: 'warClock', cap: null, left: true });
+    // Money it gave that region's great work and never heard about is its own again.
+    else if (loadSlot && save) {
+      void game.dispatch({ type: 'warClock', cap: null, left: true });
+      void game.dispatch({ type: 'giftsBack' });
+    }
   }
   // A first launch picks graphics to suit the device from its first few seconds: on the main menu, and
-  // in a room or a visit an invite link opened straight into (F12).
-  if (!game.settings.graphicsChecked && (game.mode === 'menu' || joined || visited))
+  // in a room, a visit or a match's lobby an invite link opened straight into (F12).
+  if (!game.settings.graphicsChecked && (game.mode === 'menu' || joined || visited || matchPlan))
     game.startGraphicsCheck();
   // A page that opened straight into a city (an invite link, a saved city) says once what crash reports
   // send, as the main menu does; until it has, nothing goes by itself. (Test builds only when asked,
@@ -686,12 +739,13 @@ async function boot(): Promise<void> {
     reportProblem('error', new Error('The page closed while a city was showing'), {
       message: `The page closed while a city of ${died.population} residents was showing (graphics: ${died.quality}); the browser may have closed it for memory`,
     });
+  // Out of sight, a city played alone waits, saved as it stands; what's shared goes on (`pageAway.ts`).
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'hidden') return;
+    if (document.visibilityState !== 'hidden') return game.pageAway.show();
     clearAlive();
-    // A phone may close a hidden page: bring the autosave up to date while there's time.
-    void game.saveOnHide();
+    game.pageAway.hide();
   });
+  if (document.visibilityState === 'hidden') game.pageAway.hide(true);
   window.addEventListener('pagehide', clearAlive);
   // Anything the player does counts as moving the scene (M49: a still one draws fewer frames).
   const touched = () => (game.lastInputAt = performance.now());
@@ -707,4 +761,17 @@ async function boot(): Promise<void> {
   document.getElementById('boot')?.classList.add('hidden');
 }
 
-void boot();
+/** The game can't start: the loading screen says why, with a button to try again (both in index.html). */
+function bootFailed(err: unknown): void {
+  const boot = document.getElementById('boot');
+  if (!boot || boot.classList.contains('hidden')) return;
+  boot.classList.remove('asking');
+  boot.classList.add('failed');
+  bootStatus(bootProblem(err));
+}
+
+boot().catch((err: unknown) => {
+  bootFailed(err);
+  // On to the crash reports and the console, as before.
+  throw err;
+});

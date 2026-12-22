@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { DOUBLE_CLICK_MS } from '../src/client/presses';
 
 /** Shared steps for driving the game through its interface (M22 onwards). */
 
@@ -7,6 +8,15 @@ export const screen = (page: Page, x: number, z: number) =>
 export const frames = (page: Page, n = 2) => page.evaluate((n) => window.__game!.waitFrames(n), n);
 export const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 
+/**
+ * Press the button that opened something again, to put it away. Sooner than a double click's time it
+ * would be the second click of one, which leaves what the first brought out where it is.
+ */
+export async function pressAgain(page: Page, testId: string, how: 'click' | 'tap' = 'click'): Promise<void> {
+  await page.waitForTimeout(DOUBLE_CLICK_MS + 50);
+  await page.getByTestId(testId)[how]();
+}
+
 /** Tips off and the graphics check done (plus any other settings), before every navigation. */
 export async function settings(page: Page, extra: Record<string, unknown> = {}): Promise<void> {
   await page.addInitScript((extra) => {
@@ -14,6 +24,16 @@ export async function settings(page: Page, extra: Record<string, unknown> = {}):
     const s = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
     localStorage.setItem(key, JSON.stringify({ ...s, tips: false, graphicsChecked: true, ...extra }));
   }, extra);
+}
+
+/** In Settings, open one of its tabs (the menu refresh: each setting is under its tab). */
+export async function settingsTab(
+  page: Page,
+  tab: 'graphics' | 'sound' | 'game' | 'controls',
+): Promise<void> {
+  const button = page.getByTestId(`settings-tab-${tab}`);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-selected', 'true');
 }
 
 /** Open a scenario from its URL, begin it and hold the clock (time moves only through `advance`). */

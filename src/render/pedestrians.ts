@@ -1,6 +1,6 @@
 import { Color, Group, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import type { ClientWorld } from '../client/world';
-import { TRAFFIC, JUNCTION } from '../data/balance';
+import { TRAFFIC } from '../data/balance';
 import { ROAD_TYPES } from '../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
 import { hourOfDay } from '../sim/time';
@@ -8,7 +8,10 @@ import type { TripSample } from '../sim/systems/traffic';
 import type { Leg } from '../sim/systems/graph';
 import { ModelBuilder } from './assets/builder';
 import { toGeometry } from './traffic';
+import { footOffset, Footways, type Way } from './footways';
 import { uploadInstances } from './geom';
+import { RoadFlow } from './roadFlow';
+import type { HeightOn } from './roadShape';
 
 /** Walkers only show when the camera is this close (m). */
 export const PEDESTRIAN_DISTANCE = 420;
@@ -18,6 +21,15 @@ const WALK_WORK = 900;
 const MAX = 240;
 /** Walking pace in metres per tick (1.4 m/s on the same time scale as vehicles). */
 const PACE = 1.4 * VEHICLE_SPEED_SCALE;
+/**
+ * They step out across a road smartly, when it is clear; after some ticks at the kerb the traffic stops
+ * for them, and if that is no use they think better of it.
+ */
+const CROSS_PACE = 1.7;
+const CROSS_ASK = 20;
+const CROSS_WAIT = 240;
+/** Ticks a walker takes to be indoors once a battle reaches its street. */
+const GO_IN = 8;
 
 const SHIRTS = ['#c94c4c', '#3f6fb5', '#e8c547', '#4f9a6a', '#e07b39', '#8e5bb5', '#f2f2ef', '#2b2d31'].map(
   (h) => new Color(h),
@@ -31,11 +43,31 @@ export interface Walker {
   t: number;
   /** +1 walks on the right-hand pavement, −1 the left. */
   side: 1 | -1;
+  /** Where on this street they turn off at the corner, and the way from there into the next one. */
+  end: number;
+  way: Way | null;
+  /** On that way: the point they are making for (-1 while on the street), and ticks spent waiting to cross. */
+  to: number;
+  waited: number;
+  /** Where they are on the pavement's line, and how far to the side of it they keep, so nobody walks inside anybody. */
+  px: number;
+  pz: number;
+  ox: number;
+  oz: number;
+  /** On its way in from a street a battle has emptied: 0 to 1, and gone. */
+  indoors?: number;
   pace: number;
   x: number;
   y: number;
   z: number;
   heading: number;
+}
+
+/** How far off the pavement's middle one keeps, by their number: within a step of it, each their own way. */
+function apart(id: number): { ox: number; oz: number } {
+  const turn = id * 2.399963;
+  const far = 0.3 * Math.sqrt(((id * 0.618034) % 1) * 0.9 + 0.1);
+  return { ox: Math.cos(turn) * far, oz: Math.sin(turn) * far };
 }
 
 function reversed(legs: Leg[]): Leg[] {
@@ -71,6 +103,8 @@ export class PedestrianRenderer {
   /** Share of the full crowd to show (graphics quality). */
   crowd = 1;
   walkers: Walker[] = [];
+  /** Streets a battle has emptied (`BattleStreets`): nobody sets out along one, and who is there goes in. */
+  closedStreets: ReadonlySet<number> = new Set();
   private mesh: InstancedMesh;
   private shirts: InstancedMesh;
   private nextId = 1;
@@ -83,11 +117,19 @@ export class PedestrianRenderer {
   private s = new Vector3(1, 1, 1);
   private up = new Vector3(0, 1, 0);
   private phase = 0;
+  private at = { x: 0, y: 0, z: 0 };
+  /** The traffic they cross in front of, and the way round each junction. */
+  readonly flow: RoadFlow;
+  private footways: Footways;
+  private roads = -1;
 
   constructor(
     private world: ClientWorld,
-    private heightOn: (seg: number, s: number, x: number, z: number) => number,
+    private heightOn: HeightOn,
+    flow?: RoadFlow,
   ) {
+    this.flow = flow ?? new RoadFlow(world, heightOn);
+    this.footways = new Footways(world, this.flow.shape);
     const mat = new MeshLambertMaterial({ vertexColors: true });
     this.mesh = new InstancedMesh(toGeometry(figure()), mat, MAX);
     this.shirts = new InstancedMesh(toGeometry(shirt()), mat, MAX);
@@ -157,6 +199,7 @@ export class PedestrianRenderer {
     if (trip.purpose === 'work') back = hour >= 13 || hour < 4 ? Math.random() < 0.85 : Math.random() < 0.15;
     else back = Math.random() < 0.5;
     const legs = back ? reversed(trip.legs) : trip.legs;
+    if (this.closedStreets.size && legs.some((l) => this.closedStreets.has(l.seg))) return;
     // Start somewhere along the route inside the view so the street fills straight away.
     const w: Walker = {
       id: this.nextId++,
@@ -170,6 +213,13 @@ export class PedestrianRenderer {
       y: 0,
       z: 0,
       heading: 0,
+      end: 0,
+      way: null,
+      to: -1,
+      waited: 0,
+      px: 0,
+      pz: 0,
+      ...apart(this.nextId),
     };
     const options: [number, number][] = [];
     for (let i = 0; i < legs.length; i++) {
@@ -186,14 +236,162 @@ export class PedestrianRenderer {
       w.leg = i;
       w.t = t;
     }
+    // Not standing in the junction they would have come by.
+    const came = w.leg > 0 ? this.footways.round(legs[w.leg - 1]!, legs[w.leg]!, w.side) : null;
+    if (came) {
+      w.side = came.side;
+      w.t = Math.max(w.t, came.lead);
+    }
+    this.plan(w);
+    w.t = Math.min(w.t, w.end);
+    this.onStreet(w, legs[w.leg]!);
+    // Nor under a bus turning round.
+    if (this.flow.swingsAt(Infinity, Infinity, w.px + w.ox, w.pz + w.oz)) return;
     this.walkers.push(w);
+  }
+
+  /** On to a street: how far along it they go, and which way round the corner at its end. */
+  private plan(w: Walker): void {
+    const l = w.legs[w.leg]!;
+    const next = w.legs[w.leg + 1];
+    const len = Math.abs(l.s1 - l.s0);
+    w.way = next ? this.footways.round(l, next, w.side) : null;
+    w.end = w.way ? Math.max(0, len - w.way.cut) : len;
+    w.to = -1;
+  }
+
+  /** Walk on for `dt` ticks; false once they have got where they were going. */
+  private walk(w: Walker, dt: number): boolean {
+    let budget = dt;
+    for (let guard = 0; budget > 1e-6 && guard < 12; guard++) {
+      if (w.to < 0) {
+        const l = w.legs[w.leg]!;
+        if (!this.world.netState.segments.has(l.seg)) return false;
+        // A level crossing ahead with its barriers down: they wait behind them too.
+        const hold = this.barriers(w, l);
+        const left = Math.min(w.end, hold) - w.t;
+        const need = left / w.pace;
+        if (need > budget) {
+          const t = w.t;
+          w.t += budget * w.pace;
+          const { px, pz } = w;
+          this.onStreet(w, l);
+          if (this.flow.swingsAt(px + w.ox, pz + w.oz, w.px + w.ox, w.pz + w.oz)) {
+            // A bus is turning round just there: they let it.
+            w.t = t;
+            this.onStreet(w, l);
+          }
+          return true;
+        }
+        w.t += Math.max(0, left);
+        this.onStreet(w, l);
+        if (hold < w.end) return true;
+        budget -= Math.max(0, need);
+        if (!w.legs[w.leg + 1]) return false;
+        if (!w.way) {
+          w.leg++;
+          w.t = 0;
+          this.plan(w);
+        } else w.to = 0;
+        continue;
+      }
+      const way = w.way!;
+      const i = w.to;
+      if (i * 2 >= way.pts.length) {
+        // Round the corner: on along the next street's pavement.
+        w.leg++;
+        w.side = way.side;
+        w.t = way.lead;
+        this.plan(w);
+        w.end = Math.max(w.end, w.t);
+        const l = w.legs[w.leg]!;
+        if (!this.world.netState.segments.has(l.seg)) return false;
+        continue;
+      }
+      const dx = way.pts[i * 2]! - w.px;
+      const dz = way.pts[i * 2 + 1]! - w.pz;
+      const d = Math.hypot(dx, dz);
+      const road = way.over[i]!;
+      const fresh = road >= 0 && w.waited >= 0;
+      if (fresh) {
+        const seg = this.world.netState.segments.get(road >> 1);
+        if (!seg) return false;
+        w.heading = Math.atan2(dz, dx);
+        const foot = this.flow.shape.node(road & 1 ? seg.b : seg.a).foot.get(seg.id) ?? 0;
+        if (!this.flow.clearToCross(road, foot)) {
+          w.waited += budget;
+          // A little patience, then the traffic stops for them.
+          if (w.waited > CROSS_ASK) this.flow.feet.add(road);
+          return w.waited < CROSS_WAIT;
+        }
+        // Off the kerb (marked by a wait below nothing until they are across).
+        w.waited = -1;
+      }
+      const pace = road >= 0 ? w.pace * CROSS_PACE : w.pace;
+      if (road >= 0) {
+        this.flow.feet.add(road);
+        // Something has stopped on the crossing: they wait for it to go rather than walk into it.
+        const step = Math.min(d, budget * pace + 0.15) / (d || 1);
+        const x = w.px + w.ox;
+        const z = w.pz + w.oz;
+        if (this.flow.inTheWay(road, x + dx * step, z + dz * step) && !this.flow.inTheWay(road, x, z)) {
+          w.heading = Math.atan2(dz, dx);
+          this.flow.afoot.push(w);
+          return true;
+        }
+        this.flow.afoot.push(w);
+      } else if (this.flow.turning.length) {
+        const step = Math.min(d, budget * pace) / (d || 1);
+        const x = w.px + w.ox;
+        const z = w.pz + w.oz;
+        if (this.flow.swingsAt(x, z, x + dx * step, z + dz * step)) return true;
+      }
+      if (d > budget * pace) {
+        w.px += (dx / d) * budget * pace;
+        w.pz += (dz / d) * budget * pace;
+        w.heading = Math.atan2(dz, dx);
+        return true;
+      }
+      w.px += dx;
+      w.pz += dz;
+      budget -= d / pace;
+      w.waited = 0;
+      w.to++;
+    }
+    return true;
+  }
+
+  /** How far along the street they can go before a level crossing's barriers. */
+  private barriers(w: Walker, l: Leg): number {
+    const closed = this.flow.closedCrossings;
+    if (!closed.size) return Infinity;
+    const node = this.flow.shape.endNode(l);
+    if (!closed.has(node)) return Infinity;
+    const stop = Math.abs(l.s1 - l.s0) - (this.flow.shape.node(node).stop.get(l.seg) ?? 0) + 0.6;
+    return w.t <= stop + 0.1 ? stop : Infinity;
+  }
+
+  private onStreet(w: Walker, l: Leg): void {
+    this.flow.shape.legPoint(l, w.t, footOffset(this.world, l.seg) * w.side, this.at);
+    w.px = this.at.x;
+    w.pz = this.at.z;
+    const c = this.world.net.curve(l.seg);
+    const dir = l.s1 >= l.s0 ? 1 : -1;
+    const tan = c.tangentAt(Math.max(0, Math.min(c.length, l.s0 + dir * w.t)));
+    w.heading = Math.atan2(tan.z * dir, tan.x * dir);
   }
 
   update(displayTick: number, cam: { x: number; z: number; distance: number }): void {
     const dt = this.lastTick < 0 ? 0 : Math.max(0, Math.min(30, displayTick - this.lastTick));
     this.lastTick = displayTick;
-    if (cam.distance > PEDESTRIAN_DISTANCE) {
-      this.walkers = [];
+    const far = cam.distance > PEDESTRIAN_DISTANCE;
+    // (Paused, whoever is on a crossing still is: the traffic mustn't set off as the game goes on.)
+    if (dt > 0 || far) {
+      this.flow.feet.clear();
+      this.flow.afoot.length = 0;
+    }
+    if (far) {
+      this.flow.people = this.walkers = [];
       this.mesh.count = 0;
       this.shirts.count = 0;
       return;
@@ -205,75 +403,46 @@ export class PedestrianRenderer {
     const target = Math.min(MAX, Math.round(this.candidates.length * 3 * Math.max(0.15, share) * this.crowd));
     let spawns = 0;
     while (this.walkers.length < target && spawns++ < 6) this.spawn(hour, cam.x, cam.z, r);
-    const net = this.world.net;
+    if (this.roads !== this.world.roadsVersion) {
+      // The streets changed: everyone starts afresh on the ones there now.
+      this.roads = this.world.roadsVersion;
+      this.flow.follow();
+      for (const w of this.walkers)
+        if (w.to < 0 && w.legs.every((l) => this.world.netState.segments.has(l.seg))) this.plan(w);
+    }
     const alive: Walker[] = [];
     this.phase += dt;
     let n = 0;
     for (const w of this.walkers) {
-      let budget = dt;
-      let done = false;
-      while (budget > 0 && !done) {
-        const l = w.legs[w.leg]!;
-        if (!this.world.netState.segments.has(l.seg)) {
-          done = true;
-          break;
-        }
-        const left = Math.abs(l.s1 - l.s0) - w.t;
-        const need = left / w.pace;
-        if (need > budget) {
-          w.t += budget * w.pace;
-          budget = 0;
-        } else {
-          budget -= need;
-          w.leg++;
-          w.t = 0;
-          if (w.leg >= w.legs.length) done = true;
-        }
-      }
-      if (done) continue;
+      if (!w.legs.every((l) => this.world.netState.segments.has(l.seg)) || !this.walk(w, dt)) continue;
+      w.x = w.px + w.ox;
+      w.z = w.pz + w.oz;
       const l = w.legs[w.leg]!;
-      const seg = this.world.netState.segments.get(l.seg);
-      if (!seg) continue;
+      const seg = this.world.netState.segments.get(l.seg)!;
+      if (this.closedStreets.has(l.seg)) w.indoors = (w.indoors ?? 0) + dt / GO_IN;
+      if ((w.indoors ?? 0) >= 1) continue;
       const rt = ROAD_TYPES[seg.type];
-      const curve = net.curve(l.seg);
-      const dir = l.s1 >= l.s0 ? 1 : -1;
-      const sArc = Math.max(0, Math.min(curve.length, l.s0 + dir * w.t));
-      const pt = curve.pointAt(sArc);
-      const tan = curve.tangentAt(sArc);
-      const hx = tan.x * dir;
-      const hz = tan.z * dir;
-      const off = (rt.width / 2 + Math.max(0.8, rt.sidewalk * 0.5)) * w.side;
-      w.x = pt.x - hz * off;
-      w.z = pt.z + hx * off;
-      w.heading = Math.atan2(hz, hx);
-      // Round a roundabout on its footway, not across the island (M19).
-      for (const nid of [seg.a, seg.b]) {
-        const nd = this.world.netState.nodes.get(nid);
-        if (!nd?.roundabout) continue;
-        const R = nd.roundabout + JUNCTION.ringWidth / 2 + 1.2;
-        const dx = w.x - nd.x;
-        const dz = w.z - nd.z;
-        const d = Math.hypot(dx, dz);
-        if (d < R) {
-          w.x = nd.x + (dx / Math.max(0.01, d)) * R;
-          w.z = nd.z + (dz / Math.max(0.01, d)) * R;
-        }
-      }
+      const crossing = w.to >= 0 && w.way!.over[w.to]! >= 0 && w.waited < 0;
       // Off-screen walkers finish quietly.
       if ((w.x - cam.x) ** 2 + (w.z - cam.z) ** 2 > r * r * 1.6) continue;
       alive.push(w);
       if (n >= MAX) continue;
       const bob = Math.abs(Math.sin((this.phase * 0.9 + w.id) * 1.3)) * 0.06;
-      w.y = this.heightOn(l.seg, sArc, w.x, w.z) + (rt.sidewalk > 0 ? 0.34 : 0.2);
+      const s = l.s0 + Math.sign(l.s1 - l.s0) * (w.to < 0 ? w.t : Math.abs(l.s1 - l.s0));
+      // Up on the pavement, down on the road.
+      const up = this.heightOn(l.seg, s, w.x, w.z) + (rt.sidewalk > 0 && !crossing ? 0.34 : 0.2);
+      w.y = w.y && dt > 0 ? w.y + Math.max(-0.05 * dt, Math.min(0.05 * dt, up - w.y)) : up;
+      if (Math.abs(w.y - up) > 0.3) w.y = up;
       this.p.set(w.x, w.y + bob, w.z);
       this.q.setFromAxisAngle(this.up, -w.heading);
+      this.s.setScalar(1 - (w.indoors ?? 0));
       this.m.compose(this.p, this.q, this.s);
       this.mesh.setMatrixAt(n, this.m);
       this.shirts.setMatrixAt(n, this.m);
       this.shirts.setColorAt(n, SHIRTS[w.id % SHIRTS.length]!);
       n++;
     }
-    this.walkers = alive;
+    this.flow.people = this.walkers = alive;
     for (const m of [this.mesh, this.shirts]) {
       m.count = n;
       uploadInstances(m);

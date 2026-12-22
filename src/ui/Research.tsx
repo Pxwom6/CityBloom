@@ -17,7 +17,7 @@ import {
 } from '../data/research';
 import { UNIT, type UnitKind } from '../data/war';
 import type { ResearchSummary } from '../sim/systems/research';
-import { formatMoney, formatNumber, useGameUpdates } from './hooks';
+import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
 import { warHours } from './warView';
 
 export { warHours };
@@ -113,18 +113,22 @@ function Tier({
 export function Research() {
   const game = useGameUpdates(500);
   const [branch, setBranch] = useState<Branch>('land');
+  const order = useOneOrder();
   const r = game.world.stats.war?.research ?? null;
   const labs = [...game.world.civics.values()].filter((c) => CIVIC.get(c.def)?.military?.lab);
   const grounds = [...game.world.civics.values()]
     .filter((c) => c.def === 'provingground')
     .sort((a, b) => a.id - b.id);
   const act = (cmd: Parameters<typeof game.dispatch>[0], ok?: string) =>
-    void game.dispatch(cmd).then((res) => {
-      if (res.ok) {
-        game.audio?.play('place');
-        if (ok) game.toast(ok, 'ok', 2500);
-      } else game.toast(res.reason, 'bad');
-    });
+    // (One at a time: the second click of a double click took out of the queue what the first put in.)
+    void order.send(() =>
+      game.dispatch(cmd).then((res) => {
+        if (res.ok) {
+          game.audio?.play('place');
+          if (ok) game.toast(ok, 'ok', 2500);
+        } else game.toast(res.reason, 'bad');
+      }),
+    );
   const needLab = (
     <p data-testid="research-none">
       Weapons research needs a weapons lab (Military, from{' '}
@@ -221,7 +225,7 @@ export function Research() {
                   <button
                     class="btn small"
                     data-testid={`trial-start-${k}`}
-                    disabled={!ground || game.readOnly}
+                    disabled={!ground || game.readOnly || order.busy}
                     title={
                       ground
                         ? undefined
@@ -263,7 +267,7 @@ export function Research() {
       <section class="research-branch" data-testid={`research-tiers-${branch}`}>
         <p class="muted">{BRANCHES.find((b) => b.id === branch)!.blurb}</p>
         {TIERS.filter((t) => t.branch === branch).map((t) => (
-          <Tier key={t.key} t={t} r={r} act={toggle} busy={game.readOnly} />
+          <Tier key={t.key} t={t} r={r} act={toggle} busy={game.readOnly || order.busy} />
         ))}
       </section>
       {head === undefined && r.done.length === 0 && (

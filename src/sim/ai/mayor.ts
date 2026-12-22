@@ -556,7 +556,10 @@ export class Player {
         act('garbage2', 'recycling');
       } else if (a.advisor === 'safety' && /fire cover/.test(t)) act('fire', 'firestation');
       else if (a.advisor === 'safety' && /crime|police/.test(t)) act('police', 'police');
-      else if (a.advisor === 'health') {
+      else if (a.advisor === 'health' && /ambulance/.test(t)) {
+        // Patients waiting: another ambulance bay where one fits (as the advice says), else a clinic.
+        if (!this.buyBay()) act('health', 'clinic');
+      } else if (a.advisor === 'health') {
         if (pop > 6_000) act('health2', 'hospital');
         act('health', 'clinic');
       } else if (a.advisor === 'utilities' && /winter/.test(t)) {
@@ -621,6 +624,23 @@ export class Player {
       if (this.sim.dispatch({ type: 'addModule', civic: c.id, module: truck.id }).ok) {
         this.lastBuilt.set('truck', now);
         this.log.push(`m${this.month()}: truck`);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Add an ambulance bay to a clinic or hospital that has none (once a month). */
+  buyBay(): boolean {
+    const now = this.sim.state.tick;
+    if (now - (this.lastBuilt.get('bay') ?? -1e9) < TICKS_PER_MONTH) return false;
+    const bay = MODULE.get('ambulanceBay')!;
+    if (this.sim.state.treasury < bay.cost + 5_000) return false;
+    for (const c of [...this.sim.state.civics.values()].sort((a, b) => a.id - b.id)) {
+      if (!bay.for.includes(c.def) || c.modules.includes(bay.id)) continue;
+      if (this.sim.dispatch({ type: 'addModule', civic: c.id, module: bay.id }).ok) {
+        this.lastBuilt.set('bay', now);
+        this.log.push(`m${this.month()}: ambulance bay`);
         return true;
       }
     }

@@ -1,0 +1,924 @@
+/*
+ * The menu screens (the menu refresh, docs/plans/menu-refresh.md): every one a toy box's lid over warm
+ * paper. All of it is under .mscreen, so the panels of a running city are untouched. The pieces are
+ * src/ui/menus/kit.tsx.
+ */
+/* (White words on each --tint are 4.5:1 or more: the buttons and the lid's small line. tests/menuTints.test.ts) */
+.mscreen {
+  --tint: #2577b9;
+  --tint-deep: #1d5f95;
+  --tint-soft: rgba(37, 119, 185, 0.13);
+  --m-radius: 22px;
+  --m-card: 14px;
+  display: flex;
+  flex-direction: column;
+  width: min(44rem, 100%);
+  max-height: 100%;
+  min-height: 0;
+  border-radius: var(--m-radius);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  box-shadow:
+    0 24px 60px rgba(12, 20, 32, 0.38),
+    0 3px 0 rgba(12, 20, 32, 0.14);
+  overflow: hidden;
+  /* (A tap flashed a blue square over round buttons on Android.) */
+  -webkit-tap-highlight-color: transparent;
+  animation: mscreen-in var(--duration-med) var(--ease-out);
+}
+@keyframes mscreen-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.mscreen-s {
+  width: min(27rem, 100%);
+}
+.mscreen-l {
+  width: min(66rem, 100%);
+}
+.mscreen[data-tint='violet'] {
+  --tint: #7a5bd0;
+  --tint-deep: #5638a6;
+  --tint-soft: rgba(122, 91, 208, 0.13);
+}
+.mscreen[data-tint='orange'] {
+  --tint: #bd570a;
+  --tint-deep: #a34e0c;
+  --tint-soft: rgba(189, 87, 10, 0.13);
+}
+.mscreen[data-tint='green'] {
+  --tint: #26824f;
+  --tint-deep: #1c6a41;
+  --tint-soft: rgba(38, 130, 79, 0.13);
+}
+.mscreen[data-tint='red'] {
+  --tint: #cc4a3c;
+  --tint-deep: #96291d;
+  --tint-soft: rgba(204, 74, 60, 0.13);
+}
+.mscreen[data-tint='slate'] {
+  --tint: #4b6076;
+  --tint-deep: #324356;
+  --tint-soft: rgba(75, 96, 118, 0.13);
+}
+
+/* ——— The lid: a band in the screen's colour, a town along its foot ——— */
+.mscreen-head {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4.75rem;
+  padding: var(--space-3) var(--space-5) var(--space-3) var(--space-3);
+  color: #fff;
+  background: linear-gradient(180deg, var(--tint), color-mix(in srgb, var(--tint) 82%, var(--tint-deep)));
+  isolation: isolate;
+}
+.mscreen-head::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2.6rem;
+  z-index: -1;
+  background: var(--tint-deep);
+  opacity: 0.5;
+  -webkit-mask: var(--m-skyline) right bottom / 30rem 2.6rem repeat-x;
+  mask: var(--m-skyline) right bottom / 30rem 2.6rem repeat-x;
+  --m-skyline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 42'%3E%3Cpath d='M0 42V30h14v-8l9-6 9 6v8h10V18h16v12h8V10h5V5h3v5h5v20h12v-9h20v9h9l7-9 7 9h8V14h7V8h9v6h7v16h11V22h18v8h7c0-7 3-11 6-11s6 4 6 11h7V12l11-7 11 7v18h9V20h15v10h7V7h4V2h4v5h4v23h13v-7h20v7h8c0-6 3-9 5-9s5 3 5 9h8V16h18v14h9V11h9V6h4v5h9v19h10v-9l8-6 8 6v9h9V19h16v11h8v12z'/%3E%3C/svg%3E");
+}
+.mscreen-back {
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.17);
+  color: inherit;
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.mscreen-back svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+@media (hover: hover) {
+  .mscreen-back:hover {
+    background: rgba(0, 0, 0, 0.3);
+  }
+}
+.mscreen-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 15px;
+  background: #fffdf8;
+  color: var(--tint);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16);
+  transform: rotate(-4deg);
+}
+.mscreen-badge svg {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+.mscreen-title {
+  flex: 1;
+  min-width: 0;
+}
+.mscreen h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+.mscreen-title p {
+  margin: 0.15rem 0 0;
+  font-size: var(--font-size-sm);
+  opacity: 0.94;
+  text-wrap: pretty;
+}
+.mscreen-aside {
+  flex: none;
+}
+
+/* ——— What a screen holds, scrolling, and the buttons at its foot, which don't ——— */
+.mscreen-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+.mscreen-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5) calc(var(--space-3) + 3px);
+  border-top: 1px solid var(--color-border);
+}
+.mscreen-foot > .grow {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.msection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.mscreen h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: var(--color-text);
+}
+.mscreen p {
+  text-wrap: pretty;
+}
+
+/* ——— Buttons: a toy's, with an edge that goes down when pressed ——— */
+.mbtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 1.1rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--m-card);
+  background: #fff;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(40, 52, 66, 0.16);
+  transition:
+    transform 90ms var(--ease-out),
+    box-shadow 90ms var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+.mbtn svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.mbtn.primary {
+  min-height: 3rem;
+  padding-inline: 1.5rem;
+  border-color: transparent;
+  background: var(--tint);
+  color: #fff;
+  font-size: 1.02rem;
+  box-shadow: 0 3px 0 var(--tint-deep);
+}
+.mbtn.danger {
+  color: var(--color-negative);
+}
+.mbtn.quiet {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--tint-deep);
+}
+.mbtn.small {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.8rem;
+  font-size: var(--font-size-sm);
+}
+@media (hover: hover) {
+  .mbtn:hover:not(:disabled) {
+    background: #f6f3ea;
+  }
+  .mbtn.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--tint) 88%, #fff);
+  }
+}
+.mbtn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 transparent;
+}
+.mbtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mbtn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mscreen :is(button, input, select, textarea, a):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ——— Fields ——— */
+.mfield {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.mfield > span:first-child {
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+.mfield > small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.mfield-box {
+  display: flex;
+  gap: var(--space-2);
+}
+.mscreen
+  :is(input[type='text'], input[type='search'], input[type='number'], input:not([type]), select, textarea) {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
+  border: 2px solid var(--color-border);
+  border-radius: var(--m-card);
+  background: #fff;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1rem;
+  user-select: text;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+.mscreen select:not([multiple]) {
+  appearance: none;
+  padding-right: 2.4rem;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2366727f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E")
+    right 0.7rem center / 1.2rem no-repeat;
+}
+.mscreen textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+.mscreen :is(input, select, textarea):focus {
+  border-color: var(--tint);
+}
+.mscreen input:disabled {
+  background: var(--color-surface-sunken);
+}
+.mscreen input[type='range'] {
+  accent-color: var(--tint);
+}
+
+/* ——— Switches ——— */
+.mtoggles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-2);
+}
+.mtoggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.4rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--m-card);
+  background: #fff;
+  cursor: pointer;
+}
+.mtoggle.off {
+  opacity: 0.55;
+  cursor: default;
+}
+.mtoggle-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 11px;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+}
+.mtoggle-icon svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.mtoggle-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mtoggle-text strong {
+  font-size: var(--font-size-md);
+  font-weight: 650;
+}
+.mtoggle-text small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+}
+.mscreen input[role='switch'] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 2.9rem;
+  height: 1.75rem;
+  margin: 0;
+  border-radius: 99px;
+  background: #c9c6bb;
+  cursor: inherit;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+.mscreen input[role='switch']::after {
+  content: '';
+  position: absolute;
+  inset: 0.2rem auto auto 0.2rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform var(--duration-med) var(--ease-out);
+}
+.mscreen input[role='switch']:checked {
+  background: var(--tint);
+}
+.mscreen input[role='switch']:checked::after {
+  transform: translateX(1.15rem);
+}
+
+/* (The phone's rule for plain tick boxes, main.css, squashed every switch into a blob.) */
+#ui .mscreen input[role='switch'] {
+  width: 2.9rem;
+  min-width: 2.9rem;
+  height: 1.75rem;
+  min-height: 0;
+}
+
+/* ——— One of a few ——— */
+.mchoices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.mchoices button {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-height: 3.4rem;
+  padding: var(--space-2);
+  border: 2px solid var(--color-border);
+  border-radius: var(--m-card);
+  background: #fff;
+  color: var(--color-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+.mchoices button.active {
+  border-color: var(--tint);
+  background: var(--tint-soft);
+}
+.mchoices svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--tint-deep);
+}
+.mchoices strong {
+  font-weight: 650;
+}
+.mchoices small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.mscreen .segmented {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: var(--m-card);
+}
+.mscreen .segmented button {
+  min-height: 2.4rem;
+  padding-inline: 0.95rem;
+  border-radius: 11px;
+  font-size: var(--font-size-md);
+}
+.mscreen .segmented button.active {
+  color: var(--tint-deep);
+}
+
+/* ——— Tabs ——— */
+.mtabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: calc(var(--m-card) + 2px);
+  background: var(--color-surface-sunken);
+}
+.mtabs button {
+  appearance: none;
+  flex: 1;
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.mtabs button.active {
+  background: #fff;
+  color: var(--tint-deep);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ——— Things to pick by their picture ——— */
+.mpicks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+.mpick {
+  appearance: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 3px 0 rgba(40, 52, 66, 0.12);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .mpick:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 0 0 1px var(--color-border-strong),
+      0 6px 14px rgba(40, 52, 66, 0.16);
+  }
+}
+.mpick.active {
+  box-shadow:
+    0 0 0 3px var(--tint),
+    0 5px 0 rgba(40, 52, 66, 0.12);
+}
+.mpick-pic:empty {
+  animation: mpick-wait 1.2s ease-in-out infinite alternate;
+}
+@keyframes mpick-wait {
+  to {
+    opacity: 0.55;
+  }
+}
+.mpick-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  border-radius: 16px 16px 0 0;
+  background: linear-gradient(180deg, #d6e9f6, #eef4ea);
+  color: var(--tint);
+  overflow: hidden;
+}
+.mpick-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mpick-pic > svg {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+.mpick-tick {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--tint);
+  color: #fff;
+  box-shadow: 0 0 0 3px #fff;
+}
+.mpick-tick svg {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 3.5;
+}
+.mpick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.55rem 0.75rem 0.7rem;
+}
+.mpick-text strong {
+  font-weight: 700;
+  line-height: 1.2;
+}
+.mpick-text small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+}
+
+/* ——— Nothing yet; and what is under a heading that opens ——— */
+.mempty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-5);
+  border: 2px dashed var(--color-border);
+  border-radius: 18px;
+  text-align: center;
+}
+.mempty > span {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 22px;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+}
+.mempty svg {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+.mempty strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+.mempty p {
+  max-width: 26rem;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+.mmore > button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tint-deep);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.mmore > button::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(-45deg);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+.mmore.open > button::before {
+  transform: rotate(45deg);
+}
+.mmore > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+
+/* ——— A new city: the map on its table, the maps to pick from, and the town ——— */
+.newcity .mscreen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+.mapstage {
+  position: relative;
+  border-radius: 20px;
+  background: radial-gradient(120% 90% at 50% 12%, #f4fafd 0%, #cfe4f2 58%, #b4d2e6 100%);
+  box-shadow: inset 0 0 0 1px rgba(40, 80, 110, 0.12);
+  overflow: hidden;
+}
+.mapstage canvas {
+  display: block;
+  width: 100%;
+  height: clamp(14rem, calc(var(--vh) * 39.5), 27rem);
+  cursor: grab;
+  touch-action: pan-y;
+}
+.mapstage canvas:active {
+  cursor: grabbing;
+}
+.mapstage-name {
+  position: absolute;
+  left: 1.1rem;
+  top: 0.9rem;
+  max-width: calc(100% - 9.5rem);
+  color: #1f3a4d;
+  pointer-events: none;
+}
+.mapstage-name strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+.mapstage-name span {
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+}
+.mapstage .mbtn {
+  position: absolute;
+  right: 0.8rem;
+  top: 0.8rem;
+}
+.mapfacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mapfacts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.9rem;
+  padding: 0 0.7rem 0 0.5rem;
+  border-radius: 99px;
+  background: var(--color-surface-sunken);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.mapfacts svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  color: var(--tint-deep);
+}
+.newcity .mpicks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.newcity .mpick-text {
+  padding: 0.45rem 0.6rem 0.55rem;
+}
+.newcity .mpick-text strong {
+  font-size: var(--font-size-md);
+}
+.mrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mrow h3 {
+  flex: 1;
+}
+.mapcode {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mscreen .mapcode input {
+  width: 7.5rem;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 11px;
+  font-size: var(--font-size-md);
+}
+.phone-only {
+  display: none;
+}
+#ui[data-phone] .phone-only {
+  display: inline;
+}
+#ui[data-phone] .mapstage-name span {
+  display: none;
+}
+#ui[data-phone] .mrow {
+  flex-wrap: wrap;
+}
+#ui[data-phone] .mrow h3 {
+  flex: 1 1 40%;
+}
+#ui[data-phone] .mapcode {
+  flex: 1 1 100%;
+}
+#ui[data-phone] .mapcode input {
+  flex: 1;
+  min-height: 44px;
+  font-size: max(16px, var(--font-size-md));
+}
+.newcity-town {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.newcity-town .msection {
+  gap: 0.4rem;
+}
+.newcity-town .mtoggle {
+  min-height: 3.1rem;
+  padding-block: 0.3rem;
+}
+.mscreen .climate-note {
+  max-width: none;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* ——— Phones: the whole screen, the lid closer, one column ——— */
+#ui[data-phone] .mscreen {
+  --m-radius: 18px;
+  width: 100%;
+  max-width: 44rem;
+}
+#ui[data-phone] .shell.menu .mscreen {
+  justify-self: stretch;
+}
+#ui[data-phone] .mscreen-head {
+  min-height: 3.6rem;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+}
+#ui[data-phone] .mscreen-badge {
+  display: none;
+}
+#ui[data-phone] .mscreen-back {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0;
+}
+#ui[data-phone] .mscreen-back span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#ui[data-phone] .mscreen h2 {
+  font-size: 1.35rem;
+}
+#ui[data-phone] .mscreen-body {
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-3);
+}
+#ui[data-phone] .mscreen-foot {
+  padding: var(--space-2) var(--space-3) calc(var(--space-2) + 3px);
+}
+#ui[data-phone] :is(.mbtn, .mbtn.small, .mtabs button, .mscreen .segmented button) {
+  min-height: 44px;
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .newcity .mscreen-body {
+  display: flex;
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .newcity .mscreen-body > * {
+  flex: none;
+  width: 100%;
+}
+/* Upright: the lands to pick from straight under the model, then what this one is like. */
+#ui[data-phone][data-orient='portrait'] .newcity .msection > .mpicks {
+  order: 1;
+}
+#ui[data-phone][data-orient='portrait'] .newcity .msection > :is(.mapfacts, .climate-note) {
+  order: 2;
+}
+#ui[data-phone][data-orient='portrait'] .newcity .msection > .mrow {
+  order: 3;
+}
+#ui[data-phone][data-orient='portrait'] .newcity .mrow h3 {
+  display: none;
+}
+/* The maps in a row that slides, a little of the next one showing. */
+#ui[data-phone] .newcity .mpicks {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0 calc(var(--space-3) * -1);
+  padding: 4px var(--space-3) 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+#ui[data-phone] .newcity .mpick {
+  flex: 0 0 8.6rem;
+  scroll-snap-align: center;
+}
+#ui[data-phone] .mapstage canvas {
+  height: clamp(11rem, calc(var(--vh) * 30), 17rem);
+}
+#ui[data-phone] .mapstage-name strong {
+  font-size: 1.2rem;
+}
+#ui[data-phone][data-orient='landscape'] .newcity .mscreen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+#ui[data-phone][data-orient='landscape'] .mapstage canvas {
+  height: clamp(9rem, calc(var(--vh) * 44), 14rem);
+}
+#ui[data-phone] .newcity .mscreen-foot .mbtn.primary {
+  flex: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mscreen {
+    animation: none;
+  }
+}

@@ -1,0 +1,222 @@
+[
+  {
+    "id": "autosave-overwrites-other-city",
+    "title": "I started a second city, looked at another app, and my first city was gone.",
+    "kind": "bug",
+    "severity": "high",
+    "seen": true,
+    "steps": "iPhone 13 emulation, default autosave setting. Open a 21,134-resident city called Ashford that has no save made by hand, then pause menu > Quit (it is autosaved). The menu says Continue: Autosave, Ashford. Start a new city (?new=1&name=Brookton&seed=abc&preset=river), do nothing for 16.5 s, then hide the page (visibilityState faked to 'hidden' and visibilitychange dispatched). Go back to the menu and open Load city. Script: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/slow/q2.mjs",
+    "why": "The game autosaves by itself and Quit says 'Your city is autosaved first', so many players never save by hand. Every ordinary city and scenario shares one autosave slot. DECISIONS (M11) chose one slot when autosave came every 5 minutes. Since hiding the page also saves, 15 seconds in a new city or scenario and one glance at a message wipes the old city for good, with no warning. The weekly challenge, lessons and matches were each given a way round this; new cities and scenarios were not.",
+    "files": [
+      "src/game.ts:2457",
+      "src/game.ts:2487",
+      "src/game.ts:2530",
+      "src/game.ts:3310",
+      "src/client/saves.ts:92"
+    ],
+    "fix": "Before writing 'auto', check whether the record there belongs to another city (its timelapse key in the save's meta is unique to a city). If so, move that record to a kept slot such as 'auto-<key>' labelled 'Autosave (Ashford)', and keep the last three. Test: found city A, quit, found city B, call saveOnHide after 15 s, and expect the load list to hold both A and B; today it holds only B.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/slow/q2.png (menu before, menu after, load list after). Slots before: [auto, Ashford, 21134]. 18 s into Brookton: [auto, Brookton, 0] and nothing else.",
+    "verdict": {
+      "id": "autosave-overwrites-other-city",
+      "real": true,
+      "severity": "high",
+      "cause": "src/game.ts:2487 (saveTo writes to the shared 'auto' slot without looking at whose city is in it; only lessons, matches and challenges are diverted, at 2463-2473), reached from saveOnHide at src/game.ts:2530-2534, the timed autosave at 2522 and Quit. src/client/saves.ts:92 puts the record over the old one.",
+      "reason": "I ran it through the real menus rather than a URL: iPhone 13 emulation, a 21,134-resident Ashford in the autosave slot, then Play > New city > Start, 16.5 s of nothing, then the page hidden (faked). The saves went from [auto, Ashford, 21134] to [auto, Rowanford, 0] and nothing else. The menu then offered 'Continue: Autosave, Rowanford, 0 residents'. The new-city screen says nothing about the autosave being replaced. I looked for a deliberate choice. DECISIONS line 151 (M11) does choose a single auto slot, but it only promises that manual saves are never overwritten. The 'hidden page saves' entry lists the rules it keeps and does not mention another city's autosave. DECISIONS M43 and M44 treat writing over the player's own city as something to avoid. Real loss of a city with no warning, so high stands."
+    }
+  },
+  {
+    "id": "boot-placeholder-text",
+    "title": "The first thing the game ever shows me says it downloads about __FIRST_DOWNLOAD__.",
+    "kind": "words",
+    "severity": "high",
+    "seen": true,
+    "steps": "Open http://localhost:4190/CityBloom/ on a slow line (200 kB/s, 150 ms latency through CDP), iPhone 13 emulation, and look at the loading screen. It also shows on any built page while it loads. Script: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/slow/b1.mjs",
+    "why": "It is a raw code placeholder on the very first screen, and it stays up longest for people on slow phones, the ones the line was written for. The build should have put '2.4 MB' there.",
+    "files": ["scripts/vite-pwa.ts:83", "index.html:49", "index.html:50"],
+    "fix": "The build step calls .replace with a string, which swaps only the first match: the hidden data-size attribute. The visible sentence keeps the placeholder, and the CSS that hides an unfilled line no longer applies because data-size is filled. Use replaceAll. Test: after a build, dist index.html must not contain '__FIRST_DOWNLOAD__'.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/slow/b1-4000.png. The built dist-e2e/index.html has data-size=\"2.4 MB\" beside the text 'downloads about __FIRST_DOWNLOAD__'.",
+    "verdict": {
+      "id": "boot-placeholder-text",
+      "real": true,
+      "severity": "high",
+      "cause": "scripts/vite-pwa.ts:83: .replace with a string swaps only the first '__FIRST_DOWNLOAD__' (the data-size attribute, index.html:49) and leaves the visible one (index.html:50). With data-size filled in, the rule .boot-size[data-size^='__'] in main.css no longer hides the line.",
+      "reason": "I opened the build on a 200 kB/s line with 150 ms latency in iPhone 13 emulation and looked at the picture: 'Citybloom downloads about __FIRST_DOWNLOAD__ the first time, then plays offline.' in plain view until the menu came, about 19 s after opening. The built dist-e2e/index.html has data-size=\"2.4 MB\" beside the raw placeholder in the sentence. It is in every build made by this step, so it is not specific to the test build. The working copy of the repository has the same index.html and build step. It is a raw code word on the first screen anyone sees, so high stands."
+    }
+  },
+  {
+    "id": "match-link-high-graphics",
+    "title": "I opened a friend's quick match link on my phone and it ran the heaviest graphics.",
+    "kind": "speed",
+    "severity": "high",
+    "seen": true,
+    "steps": "Host a match (?match=new&mkind=online&mode=race&minutes=20&target=5000&preset=river&chat=0). In a fresh iPhone 13 context with empty storage open ?match=<code>, enter a name, and read getShell(). Compare with ?join=<any code>, which does pick Phone. Script: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/slow/a2.mjs",
+    "why": "An invite link is how a new friend first meets the game. The first-launch graphics check is skipped for match links, so a phone plays the whole 15 to 30 minute match on High: shadows, 4x smoothing, occlusion, double resolution and no 30 fps cap, so a hot phone and dropped frames against a friend on a computer. DECISIONS (M49) says a phone never draws High first. A slow laptop is missed in the same way.",
+    "files": ["src/main.ts:639", "src/game.ts:2290"],
+    "fix": "Add matchPlan to the condition that starts the check (menu, joined or visited). For a computer, time it in the lobby, before the countdown. Test: a fresh phone context opening ?match=<code> reports quality 'phone', fpsCap 30 and shadows off in the lobby; today it reports 'high'.",
+    "evidence": "Friend's phone in the lobby: quality high, graphicsChecked false, fpsCap 0, shadows on, 2 cascades, 4 samples, occlusion 12, canvas 780x1328. After switching to Phone: canvas 390x664 (a quarter of the pixels), shadows off, 2 samples, cap 30. With the CPU 4x slower on an empty map, median frame work was 5.6 ms on High and 3.2 ms on Phone, with a 267 ms worst gap on High. Picture: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/slow/a2-friend.png",
+    "verdict": {
+      "id": "match-link-high-graphics",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/main.ts:639: the condition that starts the first-launch check is mode 'menu', joined or visited. A page opened by a match link is none of those (matchPlan is missing), so startGraphicsCheck (src/game.ts:2290) never runs and the default High stays.",
+      "reason": "I hosted a match and opened its invite in a fresh iPhone 13 context. In the lobby: quality high, graphicsChecked false, fpsCap 0, shadows on, 2 cascades, 4 samples, occlusion 12, canvas 780x1328. The same fresh phone with ?join=ZZZZZZ got quality phone, checked true, cap 30. DECISIONS F12 extended the check to rooms and visits for exactly this reason ('a phone used to join on the default graphics'), and M49 says a phone never draws High first, so match links were missed rather than chosen. I lowered it from high because the match still plays: the finder's own numbers at 4x slower are 5.6 ms of frame work against 3.2 ms. It also puts itself right the first time that player reaches the main menu, since graphicsChecked is still false. I did not test on a real phone."
+    }
+  },
+  {
+    "id": "failed-download-opens-empty-map",
+    "title": "The scenario didn't download, so I got an empty map, and that replaced my saved city.",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "iPhone 13 emulation, service worker blocked, a city in the autosave slot. Make scenarios/*.citybloom fail (a dropped line), open ?scenario=brink, wait 16 s, then hide the page (faked as in the first find). Script: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/slow/q3.mjs brink",
+    "why": "On a patchy phone line a scenario that fails to arrive drops you into a running, empty 'New Town' with a red notice and no way to try again. That unwanted town then autosaves over your real city. The code for battle replays avoids exactly this ('never a fresh city in its place, which would autosave over the player's'). Lessons, saved cities and maps that won't open take the same path in the code.",
+    "files": ["src/main.ts:68", "src/main.ts:400", "src/main.ts:539", "src/main.ts:546", "src/main.ts:553"],
+    "fix": "When a named scenario, lesson or save can't be opened, go to the main menu with the notice, as a failed room invite already does, instead of founding a city. Test: with the scenario file refused, the page ends in menu mode and slotCity('auto') is still the old city.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/slow/q3-fresh.png. Autosave slot before: 'careful'. Opened: New Town, 0 residents. Autosave slot after 16 s and hiding the page: 'New Town'.",
+    "verdict": {
+      "id": "failed-download-opens-empty-map",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/main.ts:399 (with no save opened, client.init founds optionsFrom(params), a fresh city) and the notices at src/main.ts:539, 546, 553 and 570. shippedSave (src/main.ts:68) turns any failure into null. The unwanted city then autosaves through src/game.ts:2530.",
+      "reason": "I refused scenarios/* and lessons/* with the service worker blocked. ?scenario=brink, ?lesson=traffic and ?load=<missing slot> each opened 'New Town', 0 residents, in play mode, with only a red 'here is a fresh map instead' notice and no way to try again (seen in the picture). After the scenario case, 16 s and hiding the page changed the autosave slot from my 20k town (its city is named 'careful') to 'New Town'. The fresh map is a deliberate fallback in the wording, but nothing in DECISIONS accepts it replacing the player's autosave. It needs a dropped download at the wrong moment, so medium is right. The loss itself goes away if the first find is fixed, but the empty map with no retry remains."
+    }
+  },
+  {
+    "id": "boot-stuck-forever",
+    "title": "If something goes wrong while loading, it says 'Growing the landscape\u2026' for ever.",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "(1) Launch Chromium with --disable-3d-apis (a computer with 3D graphics switched off) and open the game. (2) Open it with the worker-*.js request refused, as on a dropped line. Wait 6 s in each case. Script: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/slow/b2.mjs",
+    "why": "The player cannot tell a slow load from a dead one. There is no message, no Try again button and no hint that the browser's graphics are off, so they wait and then leave.",
+    "files": ["src/main.ts:710", "src/client/simClient.ts:50", "src/render/renderer.ts:221"],
+    "fix": "Catch errors from boot(), and have a sim worker error before 'ready' reject init and load. Both should put a plain line on the boot screen ('This browser can't show 3D graphics' or 'Part of the game didn't download') with a Try again button. Test: with WebGL off, and with the worker request refused, #boot shows the message and the button.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/slow/b2-nowebgl.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/slow/b2-noworker.png. In both cases #boot was still showing after 6 s. The only trace was a page error, 'Error creating WebGL context', in the first.",
+    "verdict": {
+      "id": "boot-stuck-forever",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/main.ts:710 (void boot() with nothing catching a rejection). Without WebGL, new WebGLRenderer throws at src/render/renderer.ts:221. A worker that fails to load only reaches onError, a console line (src/client/simClient.ts:50), and never rejects the pending init or load.",
+      "reason": "I ran three cases. With --disable-3d-apis, after 10 s the page still read only 'Growing the landscape...' and the download line, with the page error 'Error creating WebGL context.'. With the worker request refused (service worker off), after 12 s it showed the same screen, with '[sim] undefined' in the console. With the main script refused it was the same again; a fix inside main.ts cannot cover that case, so it would need something in index.html. No message or button appeared in any of them. I found no note of it in Known issues or DECISIONS. It stops the player completely but needs an unusual browser or a dropped file, so medium."
+    }
+  },
+  {
+    "id": "hidden-tab-city-runs-unsaved",
+    "title": "I left the game in another tab and years went by without me.",
+    "kind": "feel",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Demo town at speed 3. Hide the page (visibilityState faked to hidden, visibilitychange dispatched, animation frames held back as a browser does), wait 40 s, then read the tick and the autosave time. Script: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/slow/f1.mjs demo 40 4",
+    "why": "Opening the pause menu stops the city, but switching tabs does not. At speed 3 an hour in another tab is 60 game months, or 5 years, with fires, raids and debts nobody sees, and the notices time out unread. Autosaving stops as well, because it hangs off drawn frames: the only save is the one made at the moment of hiding, so if the browser drops the tab, everything after that is lost. I found no decision on this in DECISIONS for a city played alone.",
+    "files": ["src/main.ts:689", "src/sim/worker.ts:243", "src/sim/worker.ts:269", "src/game.ts:3262"],
+    "fix": "In a city played alone (not a room, region or match), pause when the page is hidden and give the speed back when it returns, with a short 'Paused while you were away' notice. Test: hide the page at speed 3 for 5 s and expect the tick to stand still, then show it and expect speed 3 again.",
+    "evidence": "Tick 104,213 to 105,176 during the hidden 40 s, which is 16 game hours; the 110k city ran 15.9. One save was made at the moment of hiding and none after it (the 40 s run is shorter than the 2-minute autosave setting; that no later save comes is read from the code). On return the first frame took 171 ms in the demo town and 265 ms in the 110k city at 4x.",
+    "verdict": {
+      "id": "hidden-tab-city-runs-unsaved",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/main.ts:689-695 (hiding the page only clears the alive marker and saves once; the speed is left alone), src/sim/worker.ts:243 (the worker's own 50 ms timer keeps ticking), and src/game.ts:3262 (the timed autosave is called only from a drawn frame, its only caller besides saveOnHide).",
+      "reason": "With the demo town at speed 3, the page hidden and animation frames held back, the tick went from 104,172 to 105,757 in 66 s: 26 game hours, more than a game month (a month is one game day). No autosave can come while hidden, because autosave() has no caller outside frame() and saveOnHide; that part I read in the code rather than waited for. DECISIONS says a background tab never pauses a shared city, a match catches up on purpose, and hidden pages draw nothing, but nothing covers a city played alone. Limits: the hiding is faked, and phones usually freeze a hidden page, so this is mainly a computer browser with another tab in front. Some players may like it running on, so it is partly taste, but years passing unseen and unsaved is worth fixing. Keep rooms, regions and matches out of any fix."
+    }
+  },
+  {
+    "id": "region-tip-covers-match-lobby",
+    "title": "A tip about trading covers the match lobby on my phone, and you can't trade in a match.",
+    "kind": "words",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Fresh iPhone 13 context with tips on (the default). Host a match or join one by link, and look at the lobby about 3 s after it opens. Scripts: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/slow/a1.mjs and a2.mjs",
+    "why": "The card hides the match's name, the invite and most of the player list just when a new player needs them. Its advice is also wrong here: it says to trade, pay into Sunfield Commons and open the war room, but match cities don't trade and are only played against the clock.",
+    "files": ["src/client/tutorial.ts:345", "src/client/tutorial.ts:350"],
+    "fix": "Make the tip's condition also require that no match is on (g.match.active false). Test: with tips on, getShell().tip is not 'sharedRegion' in a match lobby, and still appears in an ordinary region.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/slow/evidence-match.png (left half) and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/slow/a1-1.png",
+    "verdict": {
+      "id": "region-tip-covers-match-lobby",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/client/tutorial.ts:350: the 'sharedRegion' tip's condition is only g.region?.state === 'in', which is also true in a match, because a match is a region.",
+      "reason": "In a fresh iPhone 13 context with default tips, joining by a match link showed getShell().tip = 'sharedRegion' within 4 s. The picture shows the card (336x203 px at 12,133) over the match card (374x271 at 8,117). It hides the title, the invite code and the players' names; only the ends of 'Copy link' and 'Ready' and the Leave button show. The advice is wrong there too: DECISIONS M43 says match cities have no neighbours, trade or commuters, and that war and the region's project are off. It shows once and 'Got it' clears it, so it is not high, but it covers the one screen a newly invited player needs."
+    }
+  },
+  {
+    "id": "load-opens-on-empty-grass",
+    "title": "When I open my saved city on my phone it shows me mostly grass and river.",
+    "kind": "feel",
+    "severity": "medium",
+    "seen": true,
+    "steps": "iPhone 13 upright, Phone graphics. Put Saves/Town20k.citybloom or public/demo.citybloom in a slot, open ?load=<slot>, and look before touching anything. Scripts: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/slow/c1.mjs 20k and s1.mjs",
+    "why": "A loaded city always opens on the middle of the map from 2,750 m, wherever the town is and wherever you were last looking. On an upright phone the town is cut off at the left edge, so every visit starts with finding your own city. Scenarios already open framed on their town.",
+    "files": ["src/main.ts:536", "src/main.ts:114", "src/render/camera.ts:223"],
+    "fix": "Use townPose(world) for any loaded city that has buildings, not only for scenarios (keeping the last camera with the save would be better still). Test: load the 20k town at 390x664 and expect the middle of its buildings to be within the middle half of the screen.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/slow/c1-20k-open.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/slow/s1-open.png",
+    "verdict": {
+      "id": "load-opens-on-empty-grass",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/main.ts:536: only a scenario uses townPose; every other loaded city gets 'overview', which src/render/camera.ts:223-224 fixes at the middle of the map from 2,750 m.",
+      "reason": "I measured how many buildings are on screen between the bars when a save opens on an upright iPhone 13. The 20k town had 64 % on screen, with its middle at x=39 of 390. The demo town had 74 %, with its middle at x=91. The small playtest town Ashton (1,331 residents) had only 30 of its 192 buildings, with the highway's end off the left edge at x=-106. That picture is almost all empty ground with a scrap of town at the left edge. A computer window shows 100 % of the two larger towns, so this is an upright phone problem, and it is worst for young towns, which start beside the highway on the west edge. I found no decision choosing this view for saves. One swipe fixes it, but it happens on every visit, so medium."
+    }
+  },
+  {
+    "id": "autosave-hitch",
+    "title": "Every few minutes the game freezes for a moment.",
+    "kind": "speed",
+    "severity": "medium",
+    "seen": true,
+    "steps": "iPhone 13 emulation, Phone graphics, speed 1, four autosaves each at CPU 1x, 4x and 6x, taking the longest gap between frames. Script: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/slow/t1.mjs big, then demo",
+    "why": "Play is otherwise a steady 30 fps on the same slowed phone, so a quarter to half a second stop in the middle of a pan stands out. It comes back at every autosave (5 minutes by default), and grows with the city.",
+    "files": ["src/client/saves.ts:70", "src/client/saves.ts:93", "src/game.ts:2478", "src/game.ts:2487"],
+    "fix": "The sim worker sends the whole save as an object, then the page turns it into text and gzips it on the main thread. Do both in the worker and send the page finished bytes: the page passes in what it adds (region, timelapse key, models) with the request. Test: the page never calls encodeSave during an autosave, and the saved slot still opens to the same state hash.",
+    "evidence": "Longest frame gap per autosave. 110k city: 67 to 117 ms at 1x, 217 to 283 ms at 4x, 383 to 533 ms at 6x. 27k demo town: 34 to 50 ms at 1x, 133 to 167 ms at 4x, 217 to 250 ms at 6x. A normal frame there is 33 ms.",
+    "verdict": {
+      "id": "autosave-hitch",
+      "real": true,
+      "severity": "low",
+      "cause": "src/client/saves.ts:93 calling encodeSave (src/client/saves.ts:71: JSON.stringify and gzip on the page's main thread), reached from src/game.ts:2487. The worker's save object is also copied to the page first (src/game.ts:2478).",
+      "reason": "I reran the measurement. Longest frame gap per autosave, 27k demo town: 50-83 ms at 1x, 150-167 ms at 4x, 200-350 ms at 6x. 110k city: 67-133 ms at 1x, 200-267 ms at 4x, 333-383 ms at 6x. A normal frame there is 33 ms, so the hitch is real and the cause is right. I lowered it to low because it is one stop of about a sixth of a second in a normal-sized town, once every five minutes by default, on a phone four times slower than this Mac. The half-second figure needs a 110k city on a phone at the slowest setting. Few would notice or connect it to anything. PROGRESS Known issues mentions the room pacer's snapshot still being gzipped on the main thread, not this."
+    }
+  },
+  {
+    "id": "scenery-highway-slows-opening",
+    "title": "Opening a city on a phone sits frozen on the loading screen for seconds.",
+    "kind": "speed",
+    "severity": "low",
+    "seen": true,
+    "steps": "iPhone 13 emulation at CPU 4x, open Saves/Town20k.citybloom by ?load=, with a CPU profile. Script: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/slow/p1.mjs 20k phone 4, then an.mjs on the profile. Height calls counted with w/slow/hw.ts",
+    "why": "Once everything has downloaded, the page is one frozen block of about 2.6 s (3 to 4.5 s at the main menu). About 1 s of that goes on the highway and railway beyond the map's edge, scenery the player barely sees. Each strip of road asks the terrain noise for every corner again.",
+    "files": [
+      "src/render/roads.ts:468",
+      "src/render/roads.ts:490",
+      "src/render/roadMesh.ts:53",
+      "src/client/world.ts:482"
+    ],
+    "fix": "Give those two scenery roads a cheap height: sample the ground along the centre line every 12 m or so and ease between the samples, or remember heights already asked for. Test: count generator height calls while building the regional highway and expect under 5,000 (103,236 today).",
+    "evidence": "Profile at 4x: boot 2,520 ms, of which buildRegionalHighway 707 ms and buildRegionalRailway 300 ms. The highway makes 103,236 height calls for 32,896 distinct points. The same mesh in Node: 380 to 495 ms as it is, 100 to 382 ms with heights remembered, 29 to 185 ms from the centre line (noisy, shared machine).",
+    "verdict": {
+      "id": "scenery-highway-slows-opening",
+      "real": true,
+      "severity": "low",
+      "cause": "src/render/roads.ts:468-482 (buildRegionalHighway) and 490-515 (buildRegionalRailway) call buildSegmentRibbon, whose at() (src/render/roadMesh.ts:53) asks for the height of every quad corner again. Outside the map that runs the full terrain noise (src/client/world.ts:482-484).",
+      "reason": "I took my own CPU profile of opening the 20k town at 4x: boot 2,112 ms in one 2,214 ms block, of which buildRegionalHighway was 454 ms and buildRegionalRailway 177 ms, about 0.6 s rather than the 1 s claimed but still 30 % of the block. The probe counted 103,236 height calls for 32,896 distinct points. The same mesh in Node took 198-231 ms as it is and 19-31 ms from centre-line heights. It is one part of a loading screen, saves about half a second on a slow phone and changes nothing on screen, so low is right."
+    }
+  },
+  {
+    "id": "fps-cap-on-90hz",
+    "title": "I set the frame rate to 60 on my 90 Hz phone and it runs at 45.",
+    "kind": "speed",
+    "severity": "low",
+    "seen": false,
+    "steps": "Run the game's own frameDue over 10 s of evenly spaced screen frames at 60, 75, 90, 120, 144 and 165 Hz with caps of 60 and 30: npx tsx w/slow/fd.ts from /private/tmp/claude-502/s/809116379109/scratchpad/hunt. Computed, not seen on a real 90 Hz screen.",
+    "why": "Many mid-range Android phones have 90 Hz screens. There, choosing 60 in Settings gives 45, and on a 144 Hz monitor it gives 72, so the setting doesn't do what it says.",
+    "files": ["src/client/frameCap.ts:36", "src/game.ts:3237"],
+    "fix": "Keep a schedule instead of measuring from the last drawn frame: move the due time on by 1000/cap each time, and reset it if it falls more than a frame behind. Test: frameDue over 10 s at 90 and 144 Hz with cap 60 gives 60 frames a second, within one.",
+    "evidence": "Cap 60 gives 60 fps at 60 Hz, 75 at 75 Hz, 45 at 90 Hz, 60 at 120 Hz, 72 at 144 Hz and 55 at 165 Hz. Cap 30 gives 30, 25, 30, 30, 28.8 and 33.",
+    "verdict": {
+      "id": "fps-cap-on-90hz",
+      "real": true,
+      "severity": "low",
+      "cause": "src/client/frameCap.ts:36-38 (due is measured from the last drawn frame with 4 ms of slack) with src/game.ts:3239 (drawnAt is set to the current frame's time), so the rate can only be the screen's rate divided by a whole number.",
+      "reason": "I ran the game's own frameDue: cap 60 gives 60, 75, 45, 60, 72 and 55 fps on 60, 75, 90, 120, 144 and 165 Hz screens. I then ran the real page with its animation frames driven by an even clock and cap 60 set: 60.0 fps at 60 Hz and 45.0 fps at 90 Hz over 5 s. So it is proven in the page, though not on a real 90 Hz screen. A phone's default cap is 30, which is exact at 90 Hz, so only someone who picks 60 on a 75, 90, 144 or 165 Hz screen is affected. Low is right."
+    }
+  }
+]

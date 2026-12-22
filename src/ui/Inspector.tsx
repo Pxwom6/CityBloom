@@ -1,21 +1,26 @@
 import { MilitarySection } from './Military';
 import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
-import { CIVIC } from '../data/civic';
+import { CIVIC, SERVICES } from '../data/civic';
 import { LookChooser } from './MyBuildings';
-import { TRAM, TRANSIT } from '../data/balance';
+import { GROWTH, TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
 import type { Command } from '../sim/commands';
 import { useEffect, useState } from 'preact/hooks';
 import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
 import type { BuildingDetails, CivicDetails } from '../sim/protocol';
-import { formatNumber, useGame, useGameUpdates } from './hooks';
+import { formatNumber, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
 import { modKey } from '../client/platform';
+import { upkeepHere } from '../client/upkeep';
+import { whyEmpty } from '../client/whyEmpty';
+import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
+import { plural } from '../sim/words';
 import { IconBulldozer, IconMove } from './icons';
+import { percent } from '../data/percent';
 
 const ZONE_NAMES = ['', 'Residential', 'Commercial', 'Industrial'];
 const EDU_NAMES = ['Little schooling', 'Primary school', 'High school', 'University'];
@@ -90,6 +95,14 @@ function BulldozeButton(props: {
 /** Details of the selected building: who lives or works there, its mood and why. */
 export function Inspector() {
   const game = useGameUpdates(200);
+  const shown = game.selected && `${game.selected.kind}:${game.selected.id}`;
+  // The sheet is up by the next frame, and the finger off the map: a phone's view moves what was tapped out
+  // from under it.
+  useEffect(() => {
+    if (!shown) return;
+    const frame = requestAnimationFrame(() => game.clearOfSheet());
+    return () => cancelAnimationFrame(frame);
+  }, [shown]);
   if (game.selected?.kind === 'civic') return <CivicInspector id={game.selected.id} />;
   if (game.selected?.kind === 'car') return <CarInspector id={game.selected.id} />;
   if (game.selected?.kind === 'walker') return <CarInspector id={game.selected.id} walker />;
@@ -269,6 +282,8 @@ function loadText(vc: number): string {
  */
 function RoadInspector({ id }: { id: number }) {
   const game = useGameUpdates(400);
+  // Track and roundabouts: the button becomes its opposite in the same place, so one order at a time.
+  const order = useOneOrder();
   const w = game.world;
   const seg = w.netState.segments.get(id);
   if (!seg)
@@ -290,7 +305,7 @@ function RoadInspector({ id }: { id: number }) {
   const b = w.net.node(seg.b);
   const heading = (d: number) => compass((b.x - a.x) * d, (b.z - a.z) * d);
   const act = (cmd: Command, done: string) =>
-    void game.dispatch(cmd).then((r) => {
+    game.dispatch(cmd).then((r) => {
       if (r.ok) {
         game.audio?.play('place');
         game.toast(done, 'ok', 2000);
@@ -355,7 +370,7 @@ function RoadInspector({ id }: { id: number }) {
           <>
             <dt>Snow</dt>
             <dd class="neg" data-testid="road-snow">
-              {Math.round(seg.snow! * 100)} % · traffic {snowFactor(seg.snow).toFixed(1)}× slower
+              {percent(seg.snow!)} · traffic {snowFactor(seg.snow).toFixed(1)}× slower
               <div class="muted">
                 {[...w.civics.values()].some((c) => c.def === 'works')
                   ? 'Ploughs clear roads within about 3 km of a public works depot, busiest first.'
@@ -377,7 +392,10 @@ function RoadInspector({ id }: { id: number }) {
                 data-testid={`oneway-${dir}`}
                 onClick={() =>
                   (seg.oneway ?? 0) !== dir &&
-                  act({ type: 'setOneWay', seg: id, dir }, dir ? `Now ${label.toLowerCase()}` : 'Now two-way')
+                  void act(
+                    { type: 'setOneWay', seg: id, dir },
+                    dir ? `Now ${label.toLowerCase()}` : 'Now two-way',
+                  )
                 }
               >
                 {label}
@@ -416,7 +434,10 @@ function RoadInspector({ id }: { id: number }) {
                 <button
                   class="btn small"
                   data-testid="remove-roundabout"
-                  onClick={() => act({ type: 'removeRoundabout', node: e.n }, 'Roundabout removed')}
+                  disabled={order.busy}
+                  onClick={() =>
+                    order.send(() => act({ type: 'removeRoundabout', node: e.n }, 'Roundabout removed'))
+                  }
                 >
                   Remove
                 </button>
@@ -425,7 +446,8 @@ function RoadInspector({ id }: { id: number }) {
                   class="btn small"
                   data-testid="add-roundabout"
                   title="A roundabout passes far more traffic than a plain junction"
-                  onClick={() => act({ type: 'roundabout', node: e.n }, 'Roundabout built')}
+                  disabled={order.busy}
+                  onClick={() => order.send(() => act({ type: 'roundabout', node: e.n }, 'Roundabout built'))}
                 >
                   Roundabout
                 </button>
@@ -451,10 +473,13 @@ function RoadInspector({ id }: { id: number }) {
             <button
               class="btn small"
               data-testid={seg.tram ? 'tram-remove' : 'tram-lay'}
+              disabled={order.busy}
               onClick={() =>
-                act(
-                  { type: 'setTram', seg: id, on: !seg.tram },
-                  seg.tram ? 'Tram track taken up' : 'Tram track laid',
+                order.send(() =>
+                  act(
+                    { type: 'setTram', seg: id, on: !seg.tram },
+                    seg.tram ? 'Tram track taken up' : 'Tram track laid',
+                  ),
                 )
               }
             >
@@ -538,9 +563,9 @@ const NEEDS: [RegExp, string][] = [
   [/sick residents/i, 'A clinic or hospital with free beds nearby'],
 ];
 
-function needsOf(d: BuildingDetails): string[] {
+function needsOf(factors: BuildingDetails['factors']): string[] {
   const out: string[] = [];
-  for (const f of [...d.factors].sort((a, b) => a.value - b.value)) {
+  for (const f of [...factors].sort((a, b) => a.value - b.value)) {
     if (f.value > -0.02) break;
     const hit = NEEDS.find(([re]) => re.test(f.label));
     if (hit && !out.includes(hit[1])) out.push(hit[1]);
@@ -733,7 +758,10 @@ function CivicInspector({ id }: { id: number }) {
         if (c && c.damage > 0)
           return (
             <div class="warn" data-testid="inspector-damage">
-              Damaged: out of action while it's repaired ({c.damage} h left).
+              {d.produces.some((p) => p.utility === 'power')
+                ? 'Hit in a raid: it gives half its power while it’s repaired'
+                : 'Damaged: out of action while it’s repaired'}{' '}
+              ({calendarSpan(c.damage)} left).
             </div>
           );
         return null;
@@ -844,8 +872,12 @@ function CivicInspector({ id }: { id: number }) {
             {d.service.seats > 0 && (
               <>
                 <dt>{d.service.kind === 'health' ? 'Beds filled' : 'Seats filled'}</dt>
-                <dd class={d.service.used >= d.service.seats ? 'neg' : ''}>
-                  {d.service.used.toLocaleString('en-US')} / {d.service.seats.toLocaleString('en-US')}
+                <dd
+                  class={(d.service.used ?? 0) >= d.service.seats ? 'neg' : ''}
+                  title={d.service.used === null ? 'Counted once time runs' : undefined}
+                  data-testid="civic-used"
+                >
+                  {d.service.used?.toLocaleString('en-US') ?? '—'} / {d.service.seats.toLocaleString('en-US')}
                 </dd>
               </>
             )}
@@ -1025,7 +1057,7 @@ function GarbageTrucks({ civicId, g }: { civicId: number; g: NonNullable<CivicDe
           <strong>Extra trucks</strong>
           <div class="muted" data-testid="garbage-extra">
             {bought} of {g.maxExtraTrucks} bought. Each carries {g.truckCapacity} and costs +$
-            {m.upkeep}/month.
+            {upkeepHere(game.world, m.upkeep).toLocaleString('en-US')}/month.
           </div>
         </div>
         <button
@@ -1069,7 +1101,7 @@ function ModuleList({ civicId, def }: { civicId: number; def: string }) {
             <div>
               <strong>{m.name}</strong>
               <div class="muted">
-                {m.blurb} +${m.upkeep}/month.
+                {m.blurb} +${upkeepHere(game.world, m.upkeep).toLocaleString('en-US')}/month.
                 {locked ? ` Unlocks at ${m.unlockPopulation.toLocaleString('en-US')} residents.` : ''}
               </div>
             </div>
@@ -1093,6 +1125,65 @@ function ModuleList({ civicId, def }: { civicId: number; def: string }) {
           </div>
         );
       })}
+    </section>
+  );
+}
+
+/** The mood factors, each with what it adds or takes. */
+function Factors({ list }: { list: BuildingDetails['factors'] }) {
+  return (
+    <ul class="factors" data-testid="inspector-factors">
+      {list.map((f) => (
+        <li key={f.label} class={f.value > 0.004 ? 'pos' : f.value < -0.004 ? 'neg' : 'neutral'}>
+          <span>{f.label}</span>
+          <span>
+            {f.value > 0 ? '+' : ''}
+            {Math.round(f.value * 100)}%
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What would help most, from what is wrong. */
+function Needs({ list }: { list: BuildingDetails['factors'] }) {
+  const needs = needsOf(list);
+  if (!needs.length) return null;
+  return (
+    <div class="needs" data-testid="inspector-needs">
+      <h4>Would help</h4>
+      <ul>
+        {needs.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Why an abandoned building stands empty (the notice, the tip and the advisor all send the player here to
+ * see why, and it said nothing), what would bring people back, and what becomes of it if nobody comes.
+ */
+function EmptyBuilding({ d }: { d: BuildingDetails }) {
+  const game = useGame();
+  const e = whyEmpty(d, game.world.stats.utilities);
+  return (
+    <section data-testid="inspector-why-empty">
+      <h3>Why it stands empty</h3>
+      {e.returning ? (
+        <p>
+          Things are better here now: people should move back within about{' '}
+          {calendarSpan(GROWTH.reoccupyHours)}.
+        </p>
+      ) : (
+        <>
+          <Factors list={e.why} />
+          <Needs list={e.open} />
+          <p class="sub">{e.ruin}</p>
+        </>
+      )}
     </section>
   );
 }
@@ -1152,7 +1243,11 @@ function BuildingInspector({ id }: { id: number | null }) {
           {d.coverage.fire > 0 ? 'Fire engines are on their way.' : 'No fire station can reach it quickly.'}
         </div>
       )}
-      {d.state === 3 && <div class="warn">In ruins. The rubble is cleared after a day or so.</div>}
+      {d.state === 3 && (
+        <div class="warn">
+          In ruins. The rubble is cleared within about {calendarSpan(SERVICES.rubbleClearHours)}.
+        </div>
+      )}
       {(game.world.buildings.get(d.id)?.flags ?? 0) & 1024 ? (
         <div class="warn" data-testid="inspector-flooded">
           Flooded.{' '}
@@ -1227,35 +1322,17 @@ function BuildingInspector({ id }: { id: number | null }) {
       {d.closed && (
         <div class="warn">Closed: no power or water for too long. It reopens once both are back.</div>
       )}
-      {d.factors.length > 0 && (
+      {d.state === 2 && <EmptyBuilding d={d} />}
+      {d.state !== 2 && d.factors.length > 0 && (
         <section>
           <h3>Mood</h3>
           <Mood value={d.happiness} />
-          <ul class="factors" data-testid="inspector-factors">
-            {d.factors.map((f) => (
-              <li key={f.label} class={f.value > 0.004 ? 'pos' : f.value < -0.004 ? 'neg' : 'neutral'}>
-                <span>{f.label}</span>
-                <span>
-                  {f.value > 0 ? '+' : ''}
-                  {Math.round(f.value * 100)}%
-                </span>
-              </li>
-            ))}
-          </ul>
-          {needsOf(d).length > 0 && (
-            <div class="needs" data-testid="inspector-needs">
-              <h4>Would help</h4>
-              <ul>
-                {needsOf(d).map((n) => (
-                  <li key={n}>{n}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <Factors list={d.factors} />
+          <Needs list={d.factors} />
           {d.distress > 0 && d.state === 1 && (
             <div class="warn">
               Unhappy: {d.isResidential ? 'residents will move out' : 'the business will close'} in about{' '}
-              {Math.max(1, Math.round(left))} hours if nothing changes.
+              {plural(Math.max(1, Math.round(left)), 'hour')} if nothing changes.
             </div>
           )}
         </section>

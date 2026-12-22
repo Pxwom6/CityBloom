@@ -19,6 +19,10 @@ import { TICKS_PER_MONTH } from '../../src/sim/time';
  * script's war town, its battles and its diplomacy, as they stood at the M36 tip. New commands go in
  * a section of the script with its own city, so these never move. `GOLDEN=write` rewrites the file
  * (only at a milestone that means to change them, with a DECISIONS entry; then `npx prettier --write` it).
+ *
+ * Rewritten on 22 December 2026 for the ambulances' calls (`saveV32.test.ts` says how that was proved).
+ * Its battle at a rival's town moved for the same reason by another road: the mayor who grows that town
+ * (`src/sim/ai/mayor.ts`) now reads advice about patients waiting, and acts on it.
  */
 const FILE = 'tests/fixtures/war/m36-war.json';
 /** A war city saved at the M36 tip (v29): forces, a war fought and a treaty paying tribute. */

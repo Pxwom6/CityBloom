@@ -9,6 +9,7 @@ import {
 } from '../data/region';
 import type { RegionSummary, RivalNeighbour } from '../sim/systems/region';
 import type { RegionLink } from '../net/regionLink';
+import { calendarSpan, HOURS_PER_DAY } from '../sim/time';
 import {
   PEACE_RULES,
   PERSONALITY,
@@ -20,11 +21,14 @@ import {
 import { HelpButton } from './Help';
 import { Segmented } from './Shell';
 import type { SupplyBalance, UtilityBalance } from '../sim/systems/utilities';
+import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGameUpdates } from './hooks';
 import { IconRegion } from './icons';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import { regionRejoin } from '../client/profile';
+import { giftWords } from '../client/regionWords';
+import { copyText } from '../client/copyText';
 
 /**
  * The region (M23): the neighbouring towns, what they'll trade, the deals made with them, and the
@@ -120,8 +124,11 @@ function Supply() {
   }, [game]);
   if (!s) return null;
   const g = s.garbage;
+  // (Flag 16: garbage piling up at a building.)
+  let piles = 0;
+  for (const b of game.world.buildings.values()) if (b.flags & 16) piles++;
   const net = g.made + g.taken - g.sent - g.process;
-  const days = net > 0 ? Math.floor(g.room / net) : Infinity;
+  const days = net > 0 ? g.room / net : Infinity;
   const w = s.winter;
   const enough = w ? w.have >= w.need : true;
   return (
@@ -139,13 +146,17 @@ function Supply() {
           </>
         )}{' '}
         {net <= 0 ? (
-          <span class="pos">Handled.</span>
+          piles > 0 ? (
+            <span class="neg">That is enough, but it waits for a truck at {plural(piles, 'building')}.</span>
+          ) : (
+            <span class="pos">Handled.</span>
+          )
         ) : (
           <span class={days < 30 ? 'neg' : undefined}>
             The other {formatNumber(net)} a day goes to landfill,{' '}
             {g.room <= 0
               ? 'which is full.'
-              : `which has room for about ${formatNumber(days)} ${days === 1 ? 'day' : 'days'}.`}
+              : `which has room for about ${calendarSpan(days * HOURS_PER_DAY)}.`}
           </span>
         )}
       </SupplyRow>
@@ -297,7 +308,7 @@ function LiveWithFriend({ slot, name }: { slot: number; name: string }) {
 function NeighbourCard({ n }: { n: N }) {
   const game = useGameUpdates(500);
   const flows = game.world.stats.region.flows;
-  const f = flows.byNeighbour.find((x) => x.id === n.id);
+  const f = flows?.byNeighbour.find((x) => x.id === n.id);
   const def = NEIGHBOUR_KIND[n.kind];
   const growth = n.trend * 100;
   const offers = (['buy', 'sell'] as const).flatMap((dir) =>
@@ -340,7 +351,7 @@ function NeighbourCard({ n }: { n: N }) {
         <span class={growth >= 0.05 ? 'pos' : growth <= -0.05 ? 'neg' : 'muted'}>
           {Math.abs(growth) < 0.05
             ? 'steady'
-            : `${growth > 0 ? 'growing' : 'shrinking'} ${Math.abs(growth).toFixed(1)} % a month`}
+            : `${growth > 0 ? 'growing' : 'shrinking'} ${Math.abs(growth).toFixed(1)}% a month`}
         </span>
         <Trend values={n.history} />
       </div>
@@ -391,18 +402,20 @@ export function RegionPanel() {
   if (game.panel !== 'region') return null;
   const r = game.world.stats.region;
   const t = game.world.stats;
-  const v = r.flows.visitors;
-  const arrivals = [
-    v.road > 0 && `${formatNumber(v.road)} by road`,
-    v.rail > 0 && `${formatNumber(v.rail)} by train`,
-    v.air > 0 && `${formatNumber(v.air)} by air`,
-    v.sea > 0 && `${formatNumber(v.sea)} by sea`,
-  ].filter(Boolean);
+  const v = r.flows?.visitors;
+  const arrivals =
+    v &&
+    [
+      v.road > 0 && `${formatNumber(v.road)} by road`,
+      v.rail > 0 && `${formatNumber(v.rail)} by train`,
+      v.air > 0 && `${formatNumber(v.air)} by air`,
+      v.sea > 0 && `${formatNumber(v.sea)} by sea`,
+    ].filter(Boolean);
   return (
     <aside class="advisors region panel" data-testid="region-panel">
       <header>
         <h2>Region</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('region')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('region')}>
           ×
         </button>
       </header>
@@ -414,11 +427,17 @@ export function RegionPanel() {
         ) : (
           <>
             <p class="region-summary" data-testid="region-summary">
-              {formatNumber(r.flows.commutersIn)} people drive in from the neighbours to work here, and{' '}
-              {formatNumber(r.flows.commutersOut)} of your residents work out of town
-              {r.flows.byRail > 0 ? ` (${formatNumber(r.flows.byRail)} of them by train)` : ''}.{' '}
-              {r.flows.shoppersIn > 0 && <>{formatNumber(r.flows.shoppersIn)} come in to shop. </>}
-              {arrivals.length > 0 && <>Visitors today: {arrivals.join(', ')}.</>}
+              {r.flows ? (
+                <>
+                  {formatNumber(r.flows.commutersIn)} people drive in from the neighbours to work here, and{' '}
+                  {formatNumber(r.flows.commutersOut)} of your residents work out of town
+                  {r.flows.byRail > 0 ? ` (${formatNumber(r.flows.byRail)} of them by train)` : ''}.{' '}
+                  {r.flows.shoppersIn > 0 && <>{formatNumber(r.flows.shoppersIn)} come in to shop. </>}
+                  {!!arrivals?.length && <>Visitors today: {arrivals.join(', ')}.</>}
+                </>
+              ) : (
+                'Who travels to and from the neighbours to work is counted once time runs.'
+              )}
             </p>
             <SharedRegion />
             <Supply />
@@ -524,6 +543,7 @@ function SharedRegion() {
   }
   const v = link.view;
   const p = v?.project;
+  const away = link.state !== 'in';
   const mine = p ? (p.by[link.slot] ?? 0) : 0;
   const host = p?.host ? v?.cities.find((c) => c.slot === p.host)?.name : null;
   return (
@@ -531,17 +551,13 @@ function SharedRegion() {
       <h3>
         {v?.name ?? 'Shared region'} <span class="room-code">{game.regionCode}</span>
       </h3>
-      <p class="muted">
-        Friends join with their own cities: Region → Join, with the code{' '}
-        <strong data-testid="region-invite">{game.regionInvite}</strong>
-        {game.regionInvite && (
-          <>
-            {' '}
-            (<span class="region-link">{inviteLink(game.regionInvite).replace('?join=', '?region=')}</span>)
-          </>
-        )}
-        . {link.state === 'reconnecting' ? 'Reconnecting…' : ''}
-      </p>
+      <p class="muted">Friends join with their own cities: send them the link, or the code to type here.</p>
+      {game.regionInvite && <RegionInvite invite={game.regionInvite} />}
+      {away && (
+        <p class="room-line" data-testid="region-line">
+          Reconnecting…
+        </p>
+      )}
       {p && (
         <div class="region-project" data-testid="region-project">
           <h4>{p.name}</h4>
@@ -568,10 +584,12 @@ function SharedRegion() {
                   key={a}
                   class="btn"
                   data-testid={`region-give-${a}`}
+                  disabled={away}
+                  title={away ? 'Reconnecting to the region' : undefined}
                   onClick={() =>
                     void link.contribute(a).then((r) => {
-                      if (r.ok) game.toast(`You gave ${formatMoney(r.cost)} to ${p.name}`, 'ok', 3000);
-                      else game.toast(r.reason, 'bad', 4000);
+                      const said = giftWords(r, p.name);
+                      game.toast(said.text, said.tone, r.ok && !r.info ? 3000 : 6000);
                     })
                   }
                 >
@@ -590,6 +608,37 @@ function SharedRegion() {
         Leave the region
       </button>
     </section>
+  );
+}
+
+/** A shared region's invite: the link to copy, and the code to read out or type, both to select. */
+function RegionInvite({ invite }: { invite: string }) {
+  const [copied, setCopied] = useState(false);
+  const link = inviteLink(invite).replace('?join=', '?region=');
+  return (
+    <>
+      <div class="invite">
+        <input
+          readOnly
+          value={link}
+          class="region-link"
+          data-testid="region-link"
+          aria-label="Invite link"
+          onFocus={(e) => (e.target as HTMLInputElement).select()}
+          onKeyDown={(e) => e.stopPropagation()}
+        />
+        <button
+          class="btn"
+          data-testid="region-copy"
+          onClick={() => void copyText(link).then((ok) => setCopied(ok))}
+        >
+          {copied ? 'Copied' : 'Copy link'}
+        </button>
+      </div>
+      <p class="muted region-invite-code">
+        Or the code to type: <strong data-testid="region-invite">{invite}</strong>
+      </p>
+    </>
   );
 }
 

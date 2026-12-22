@@ -435,7 +435,7 @@ function resolveMission(sim: Sim, m: Mission): void {
       result(
         sim,
         n.id,
-        `${agent} sabotaged ${n.name}’s power: its guns are half-manned for three days`,
+        `${agent} sabotaged ${n.name}’s power: its guns are half-manned for three months`,
         'good',
       );
     } else if (m.target === 'plant') {
@@ -456,7 +456,7 @@ function resolveMission(sim: Sim, m: Mission): void {
       r.forces = Math.round(r.forces * INTEL.sabotageDepotForces * 10) / 10;
       // Its months are game days.
       ri.noArms = now + INTEL.sabotageDepotMonths * 24;
-      result(sim, n.id, `${agent} sabotaged ${n.name}’s depot: it arms no more for six days`, 'good');
+      result(sim, n.id, `${agent} sabotaged ${n.name}’s depot: it arms no more for six months`, 'good');
     }
     scoreIntel(sim, n.id, INTEL.score);
   } else {
@@ -525,7 +525,7 @@ function resolveTheirs(sim: Sim, spy: TheirSpy): void {
       result(
         sim,
         n.id,
-        `Saboteurs from ${n.name} closed the ${lowerName(CIVIC.get(c.def)!.name)} for a day`,
+        `Saboteurs from ${n.name} closed the ${lowerName(CIVIC.get(c.def)!.name)} for a month`,
         'bad',
       );
       sim.events.push({ kind: 'sabotaged', id: c.id, info: { from: n.name } });

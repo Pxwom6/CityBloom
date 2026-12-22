@@ -4,7 +4,7 @@
  * continued, skipped a step at a time and ended. A stand-in game holds just what the runner reads.
  */
 import { describe, expect, it } from 'vitest';
-import { TIPS, TUTORIAL, TUTORIAL_EVENTS, TUTORIAL_IDS, wordsFor } from '../src/client/tutorial';
+import { TIPS, TUTORIAL, TUTORIAL_EVENTS, TUTORIAL_IDS, cardWords, wordsFor } from '../src/client/tutorial';
 import { LESSONS } from '../src/client/lessons';
 import { TutorialRunner } from '../src/client/tutorialRunner';
 import type { Game } from '../src/game';
@@ -23,17 +23,21 @@ interface Fake {
   world: {
     stats: { population: number; utilities: { power: { supply: number; demand: number; unserved: number } } };
     netState: {
-      segments: Map<number, { type: string }>;
+      segments: Map<number, { id: number; type: string }>;
       blocks: Map<number, { zone: number[] }>;
       nodes: Map<number, { x: number; z: number }>;
     };
     highway: { connect: number };
     civics: Map<number, { def: string }>;
     buildings: Map<number, { x: number; z: number; flags: number }>;
+    /** The roads that can't reach the highway (P1), as `ClientWorld.roadIslands` gives them. */
+    roadIslands: () => { list: { segs: number[] }[]; of: Map<number, number> };
   };
 }
 
 function setup() {
+  /** Roads the player drew away from the highway. */
+  const cut = new Set<number>();
   const f: Fake = {
     settings: { tutorialStep: -1, tutorialAway: false, tutorialSeen: [] },
     speed: 1,
@@ -50,6 +54,10 @@ function setup() {
       highway: { connect: 1 },
       civics: new Map(),
       buildings: new Map(),
+      roadIslands: () => ({
+        list: cut.size ? [{ segs: [...cut] }] : [],
+        of: new Map([...cut].map((id) => [id, 0])),
+      }),
     },
   };
   const game = {
@@ -63,6 +71,8 @@ function setup() {
     get panel() {
       return f.panel;
     },
+    // (As the game's own: opening the panel that is open closes it, and null closes whatever is.)
+    openPanel: (p: string | null) => void (f.panel = f.panel === p ? null : p),
     get advice() {
       return f.advice;
     },
@@ -79,11 +89,19 @@ function setup() {
   Object.defineProperty(game, 'tutorialSaw', { get: () => runner.saw });
   const at = () => runner.card()?.step.id ?? null;
   const build = {
-    road: () => f.world.netState.segments.set(9, { type: 'street' }),
+    road: () => {
+      cut.clear();
+      f.world.netState.segments.set(9, { id: 9, type: 'street' });
+    },
+    /** A street off on its own, joined to nothing. */
+    loneRoad: () => {
+      f.world.netState.segments.set(8, { id: 8, type: 'street' });
+      cut.add(8);
+    },
     zones: () => f.world.netState.blocks.set(1, { zone: [ZONE_R, ZONE_C, ZONE_I] }),
     civic: (def: string) => f.world.civics.set(f.world.civics.size + 1, { def }),
   };
-  return { f, runner, at, build };
+  return { f, runner, at, build, game: game as unknown as Game };
 }
 
 describe('the first-city tutorial', () => {
@@ -91,7 +109,11 @@ describe('the first-city tutorial', () => {
     expect(new Set(TUTORIAL_IDS).size).toBe(TUTORIAL_IDS.length);
     expect(TUTORIAL.length).toBeGreaterThanOrEqual(15);
     expect(TUTORIAL.some((t) => t.id === 'grow1000')).toBe(true);
-    for (const t of [...TUTORIAL, ...TUTORIAL_EVENTS]) {
+    const cards = [...TUTORIAL, ...TUTORIAL_EVENTS].flatMap((t) => [
+      t,
+      ...(t.instead ?? []).map((w) => ({ id: `${t.id} (other words)`, text: w.text })),
+    ]);
+    for (const t of cards) {
       // Short sentences: none over 25 words, three sentences at most... four for the longest.
       const sentences = t.text.split(/(?<=[.!?:])\s+/);
       expect(sentences.length, t.id).toBeLessThanOrEqual(4);
@@ -117,6 +139,111 @@ describe('the first-city tutorial', () => {
     f.world.stats.population = 60;
     runner.check();
     expect(at()).toBe('demand');
+  });
+
+  it('waits for a road that reaches the highway, and says so while the only one drawn does not', () => {
+    const { runner, at, build, game } = setup();
+    const step = () => runner.card()!.step;
+    runner.start();
+    runner.next();
+    expect(at()).toBe('road');
+    expect(cardWords(step(), game).text).toMatch(/^Pick the road tool/);
+    build.loneRoad();
+    runner.check();
+    expect(at()).toBe('road');
+    expect(cardWords(step(), game).text).toMatch(/doesn’t reach the highway yet/);
+    // Joined up: on to the homes.
+    build.road();
+    runner.check();
+    expect(at()).toBe('homes');
+  });
+
+  it('opens a new city still, and time starts at the card that says how to start it', () => {
+    const { f, runner, at, build, game } = setup();
+    const words = () => cardWords(runner.card()!.step, game);
+    runner.start();
+    runner.openStill();
+    runner.check();
+    expect(f.speed).toBe(0);
+    runner.next();
+    build.road();
+    build.zones();
+    build.civic('wind');
+    build.civic('pump');
+    build.civic('septic');
+    runner.check();
+    expect(at()).toBe('time');
+    // Nobody has moved in and the clock stands: "press play (or the space bar)" is what to do.
+    expect(f.speed).toBe(0);
+    expect(words().text).toMatch(/^Press play \(or the space bar\)/);
+    // The space bar, as `App.tsx` answers it.
+    f.speed = f.speed === 0 ? 1 : 0;
+    runner.check();
+    expect(f.speed).toBe(1);
+    // Running now: no word of a key that would stop it.
+    expect(words().text).toMatch(/^Time is running/);
+    expect(words().text).not.toMatch(/space bar/);
+    expect(wordsFor(words(), true)).not.toMatch(/Press play/);
+    // Each day and night moves the date on a month: said once, here.
+    for (const w of [words(), runner.card()!.step]) expect(w.text).toMatch(/day and night is a month/);
+  });
+
+  it('sets a new city going if its tutorial is left, skipped or passes the card, but only once', () => {
+    for (const how of ['leave', 'end', 'skip'] as const) {
+      const { f, runner, at } = setup();
+      runner.start();
+      runner.openStill();
+      runner.check();
+      if (how === 'skip') {
+        f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'time');
+        runner.check();
+        expect(f.speed).toBe(0);
+        runner.next();
+        // The demand card holds the game still while it's read, then gives the time back.
+        expect(at()).toBe('demand');
+        expect(f.speed).toBe(0);
+        runner.next();
+      } else runner[how]();
+      expect(f.speed, how).toBe(1);
+      f.speed = 0;
+      runner.check();
+      expect(f.speed, `${how}: stopped again by the player`).toBe(0);
+    }
+    // The player had time going before that: the tutorial leaves it to them.
+    const { f, runner } = setup();
+    runner.start();
+    runner.openStill();
+    f.speed = 2;
+    runner.check();
+    f.speed = 0;
+    runner.end();
+    expect(f.speed).toBe(0);
+  });
+
+  it('closes the panel a card taught once it is passed, so the next card shows', () => {
+    const { f, runner, at } = setup();
+    runner.start();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'budget');
+    f.panel = 'budget';
+    runner.check();
+    // The next card is about the same panel: it stays open.
+    expect(at()).toBe('taxes');
+    expect(f.panel).toBe('budget');
+    runner.next();
+    expect(at()).toBe('services');
+    expect(f.panel).toBeNull();
+    // A panel of the player's own is left alone.
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'taxes');
+    f.panel = 'city';
+    runner.next();
+    expect(f.panel).toBe('city');
+    // The advisors open and tick their card off at once: the next card stands beside them.
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'advisors');
+    f.panel = 'advisors';
+    runner.check();
+    expect(at()).toBe('grow500');
+    expect(f.panel).toBe('advisors');
+    expect(runner.card()!.step.panel).toBe('advisors');
   });
 
   it('holds the game still while a card is read, once, and gives time back when it is passed', () => {
@@ -159,6 +286,36 @@ describe('the first-city tutorial', () => {
     f.panel = null;
     runner.check();
     expect(at()).toBe('grow500');
+  });
+
+  it('puts the coverage map away once the player has moved on, but not one they chose since', () => {
+    const at = (id: string) => TUTORIAL.findIndex((t) => t.id === id);
+    for (const [since, left] of [
+      ['fire', null],
+      ['traffic', 'traffic'],
+    ] as const) {
+      const { f, runner } = setup();
+      const o = f.overlay as { active: string | null; set?: (m: string | null) => void };
+      o.set = (m) => void (o.active = m);
+      f.settings.tutorialStep = at('coverage');
+      o.active = 'fire';
+      runner.check();
+      // The next card is up and the map is still there to look at.
+      expect(f.settings.tutorialStep).toBe(at('advisors'));
+      expect(o.active).toBe('fire');
+      o.active = since;
+      f.panel = 'advisors';
+      runner.check();
+      expect(f.settings.tutorialStep).toBeGreaterThan(at('advisors'));
+      expect(o.active).toBe(left);
+    }
+  });
+
+  it('names the colours the coverage map really has, and points at the tax that pays', () => {
+    // (Every service map runs from red, not covered, to blue, well covered: src/client/overlay.ts.)
+    expect(TUTORIAL.find((t) => t.id === 'coverage')!.text).toMatch(/Blue streets are covered; red/);
+    // A first town's homes are all in the low band: the other two raise nothing yet.
+    expect(TUTORIAL.find((t) => t.id === 'taxes')!.target).toBe('tax-R0');
   });
 
   it('waits for the budget and a coverage map to be opened, and stays beside the budget for taxes', () => {
@@ -260,12 +417,43 @@ describe('the first-city tutorial', () => {
   });
 });
 
+describe('what the cards and tips say (the first hour)', () => {
+  it('counts a wait in the calendar’s months, not days', () => {
+    const cut = TUTORIAL_EVENTS.find((t) => t.id === 'firstPowerCut')!;
+    expect(cut.text).toMatch(/without power for about two months start to empty/);
+    for (const t of [...TUTORIAL, ...TUTORIAL_EVENTS]) expect(t.text, t.id).not.toMatch(/\bdays\b/);
+  });
+
+  it('the no-water tip names a pump and nothing that fouls the water; sewage has a tip of its own', () => {
+    const tip = (id: string) => TIPS.find((t) => t.id === id)!;
+    expect(tip('noWater').text).toMatch(/water pump/);
+    expect(tip('noWater').text).not.toMatch(/sewage|outflow/i);
+    expect(tip('noSewage').text).toMatch(/septic tanks/i);
+    expect(tip('noSewage').text.search(/septic/i)).toBeLessThan(tip('noSewage').text.search(/outflow/i));
+    const short = (water: number, sewage: number) =>
+      ({
+        world: {
+          stats: {
+            utilities: { power: { unserved: 0 }, water: { unserved: water }, sewage: { unserved: sewage } },
+          },
+        },
+      }) as unknown as Game;
+    expect(tip('noWater').when(short(5, 0))).toBe(true);
+    expect(tip('noSewage').when(short(5, 0))).toBe(false);
+    expect(tip('noSewage').when(short(0, 5))).toBe(true);
+    expect(tip('noSewage').when(short(5, 5))).toBe(false);
+  });
+});
+
 describe('the words on a touch screen (phase 6 end)', () => {
   // A mouse's or a keyboard's words: a phone's first city was told to right-drag, scroll and press Esc.
   const MOUSE =
     /\b(click|clicks|clicking|right-drag|scroll|hover|space bar|Esc|Escape|Shift\+\w)\b|\([A-Z0-9]\)/i;
   const everything = [
     ...TUTORIAL.map((t) => ({ where: `tutorial ${t.id}`, ...t })),
+    ...TUTORIAL.flatMap((t) =>
+      (t.instead ?? []).map((w, k) => ({ where: `tutorial ${t.id}, other words ${k + 1}`, ...w })),
+    ),
     ...TUTORIAL_EVENTS.map((t) => ({ where: `lesson ${t.id}`, ...t })),
     ...LESSONS.flatMap((l) => l.steps.map((t) => ({ where: `${l.id} ${t.id}`, ...t }))),
     ...TIPS.map((t) => ({ where: `tip ${t.id}`, ...t })),

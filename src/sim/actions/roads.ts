@@ -26,6 +26,7 @@ import {
   type Straightening,
 } from '../world/roundabout';
 import { DMath, formatInt } from '../dmath';
+import { percent } from '../../data/percent';
 
 /** Refusal reason if a road type isn't available yet, else null. */
 function roadLocked(sim: Sim, road: RoadTypeId): string | null {
@@ -273,7 +274,7 @@ function regrade(
       if (g > limit * 1.02)
         return {
           earth: null,
-          reason: `Too steep for ${name}: this bridge climbs ${Math.round(g * 100)}\u00a0% and ${name} can climb ${Math.round(limit * 100)}\u00a0%`,
+          reason: `Too steep for ${name}: this bridge climbs ${percent(g)} and ${name} can climb ${percent(limit)}`,
           at: curve.pointAt(Math.min(curve.length, i * deck.step)),
         };
     }

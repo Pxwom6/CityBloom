@@ -1,0 +1,279 @@
+[
+  {
+    "id": "bend-wedge",
+    "title": "Every gentle bend I draw leaves a wedge of grass bitten out of the road, and the pavement cuts across the lanes on the inside",
+    "kind": "visual",
+    "severity": "high",
+    "seen": true,
+    "steps": "Open ?paused=1&seed=x&preset=river at 1280x800. Take the road tool in its default straight mode and click a chain from the highway stub (24, highwayZ) to (130, +0), (230, +26), (320, +10), (400, -50). Look down at each joint. It also shows by command: two avenues, boulevards, streets or dirt roads meeting at 12, 20 or 28 degrees all do it. On a wide avenue at 20 degrees the bite reaches from the kerb to the median.",
+    "why": "This is the first thing a new player draws. The road looks broken at every click: a triangle of grass in the carriageway on the outside, and doubled kerbs and white lines sticking into the lanes on the inside. The scripted towns are right-angle grids, so only one joint of this kind exists in the demo town, the saves and the scenarios I checked, which is probably why it went unnoticed.",
+    "files": ["src/render/roads.ts:232", "src/render/roads.ts:219", "src/render/roadMesh.ts:41"],
+    "fix": "nodeLayout returns no trims and no junction when two roads of one type meet within 30 degrees, so each ribbon ends square and the ends open or overlap. Give buildSegmentRibbon an optional end normal: at such a joint both ribbons use the bisector of the two directions, scaled by 1/cos(half the bend), for their last cross-section. Every strip, kerb and median then shares one mitred edge. The same change fixes railways (line 219). Test: build two streets at 20 degrees and check that at each strip offset the last points of one ribbon equal the first points of the other. Today they differ by up to 2 x totalHalf x tan(10 degrees).",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/ui-1.jpg (real road tool); also ui-2.jpg, be-04-avenue20.jpg and be-08-boulevard28.jpg in the same folder",
+    "verdict": {
+      "id": "bend-wedge",
+      "real": true,
+      "severity": "high",
+      "reason": "I drew my own chain with the real road tool (seed=x river: 24,0 / 120,8 / 215,40 / 300,30 / 390,-20 from the highway). Every joint has a triangle of grass bitten out of the outside, and the pavement laps over the carriageway on the inside. It shows from 250 m at the default tilt. junctionAt reports each joint as two arms, kind 'none'. Nothing in DECISIONS or Known issues makes it deliberate. The saves are nearly all right-angle grids: I found one such joint in the ten cities I ran, which explains why it went unseen. Pictures: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/check-ground-buildings/shots/1-whole.jpg and 1-far.jpg in the same folder.",
+      "cause": "src/render/roads.ts:232-233: two roads of one type within 30 degrees get no trims and no junction. src/render/roadMesh.ts:36-46 then ends each ribbon square to its own tangent. Railways do the same at src/render/roads.ts:219."
+    }
+  },
+  {
+    "id": "grass-through-road",
+    "title": "On hills the road disappears under the grass, sometimes for its whole width",
+    "kind": "bug",
+    "severity": "high",
+    "seen": true,
+    "steps": "Import public/demo.citybloom and look at (696,1152), distance 60, yaw 0.5, tilt 0.3: Orchard Terrace vanishes under grass before it reaches the avenue. Also at (1368,1593) and (1274,1510). In the Stadium scenario see (1176,942) and (1080,906); in the bench city (1384,1152). In a new highlands town (seed 'hill') it showed at 3 of the 6 junctions I looked at closely, for example streets from (560,1060) to (840,1060) and from (700,1060) to (700,1200).",
+    "why": "Lawn lies across the carriageway with the dashes still painted on it, and cars drive through it. My height check found it on 16 of 156 roads in the demo town (the one behind the main menu), 14 of 182 in Stadium, 9 of 121 in Resort and 40 of 517 in the bench city, with ground up to 1.8 m above the asphalt.",
+    "files": [
+      "src/render/roadMesh.ts:36",
+      "src/render/roadMesh.ts:56",
+      "src/render/roads.ts:137",
+      "src/client/world.ts:483",
+      "src/render/terrain.ts:402"
+    ],
+    "fix": "The asphalt is one flat quad from kerb to kerb, up to 6 m long, sampled only at its corners. It also uses bilinear heights while the ground is drawn as two triangles per 8 m cell, so ground between the samples rises above the 0.2 m lift. Add a render height that follows the drawn triangles (diagonal b-d, as terrain.ts:402) and use it in RoadRenderer. Where the ground isn't flat, split the ribbon into about 2 m steps and 4 columns; junction fans need the same height. In my check that took the demo from 16 bad roads to 0, Town20k from 2 to 0, and Resort from 9 to 2 (worst 0.28 m, so a slightly finer split or higher lift is needed there). Either change alone was not enough. Test: over a saved hilly town, no point of a road ribbon lies below the terrain triangle under it.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/d1-0.jpg; also st-1.jpg, st-8.jpg, rs-0.jpg, ha-7.jpg and b3-a.jpg in the same folder",
+    "verdict": {
+      "id": "grass-through-road",
+      "real": true,
+      "severity": "high",
+      "reason": "Reproduced at the default tilt. In the demo town, Orchard Terrace (696,1152), (1368,1593) and (1274,1510) all have lawn over the carriageway with dashes painted on the grass. In Stadium, (1080,906) and the avenue beside the coal plant do the same. The height check gave 16 bad roads in the demo (worst 1.00 m), 13 in Stadium (worst 1.80 m) and 40 in the bench city (worst 1.03 m). DECISIONS line 439 says roads over the hill town 'still sit on the ground' with 6 m steps, so this is an oversight, not a choice. Two notes on the fix. Triangle heights alone barely help (demo 16 to 15). The 2 m by 4 column split plus triangle heights clears the demo but still leaves 2 Stadium roads, worst 0.69 m near (1886,1506), so it needs a finer split or a clamp to the ground there. Pictures: shots/2-b.jpg, 2-c.jpg, 2-orch.jpg and 3-road2.jpg in w/check-ground-buildings.",
+      "cause": "src/render/roadMesh.ts:36 (steps of up to 6 m) and :56-66 (one flat quad across the asphalt, sampled only at its corners). It uses bilinear heights from src/client/world.ts:483 through src/render/roads.ts:137, while the ground is drawn as two triangles per 8 m cell (src/render/terrain.ts:402)."
+    }
+  },
+  {
+    "id": "ground-stripes",
+    "title": "The ground has faint horizontal stripes across it whenever I'm zoomed in, and on snow they're plain to see",
+    "kind": "visual",
+    "severity": "high",
+    "seen": true,
+    "steps": "High graphics (the default), any city, camera distance about 60 to 200 m over open grass, a road or snow. Clearest: import Saves/legacy/v21-lakes.citybloom, 13:00, camera (480,664), distance 110, yaw 2.19. The stripes stay level on screen however the camera turns. They go when the shading is switched off (__game.setPost({aoSamples:0})) and stay with shadows off.",
+    "why": "Snowfields and lawns look like an old TV picture, at 1x and at 2x (Retina), and the bands stay fixed to the screen while the map moves under them. It showed in nearly every close daytime picture I took on High.",
+    "files": ["src/render/post.ts:258", "src/render/post.ts:261", "src/render/post.ts:282"],
+    "fix": "The corner shading runs at half resolution, so its pixel centres and spiral taps fall between depth texels. The depth comes from the nearest texel while the position is rebuilt from the unsnapped point, so flat tilted ground shades itself, and the per-pixel noise turns that into bands. Snap both to texel centres before reading depth and before viewPos: c0 = (floor(vUv/uTexel)+0.5)*uTexel for P and its four neighbours, and the same for each tap's uv. I patched exactly this into the served build and the stripes were gone at 1x and 2x; the corner shading looked unchanged. Test: on a flat snowy view, the row-to-row brightness difference with AO on stays within a level or two of AO off (via framePixels).",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/a6.jpg (now on the left, patched on the right) and a6b.jpg (the same at 2x)",
+    "verdict": {
+      "id": "ground-stripes",
+      "real": true,
+      "severity": "medium",
+      "reason": "I measured it rather than trusting my eye. On open grass (seed=x, distance 90, default tilt) the row-to-row brightness wobble is 1.52 rms and 3.2 at peak as served, 0.04 rms with the corner shading off, and 0.04 rms with the texel-centre patch. On the snow view it is 2.08 as served, 0.90 off and 0.91 patched. So both the cause and the fix hold. The bands show in nearly every close High picture I took. I lowered it from high because the contrast is only about 1 to 2 % and it misleads nobody. Medium quality also runs this shading (4 taps); Low has it off. Pictures: shots/4-on-1.jpg against 4-off-1.jpg.",
+      "cause": "src/render/post.ts:258, 261, 266-269 and 282-283: the half-resolution pass reads the nearest depth texel but rebuilds the position from the unsnapped uv, so tilted flat ground shades itself."
+    }
+  },
+  {
+    "id": "floating-buildings",
+    "title": "A coal power station is hanging in the air, and I can see right underneath it",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Open the Stadium scenario (public/scenarios/stadium.citybloom), camera (1893,1545), distance 40, yaw 0.3, tilt -0.4: the station at (1879,1532) floats about 4 m up. By the numbers, smaller cases are in Resort (6 buildings), Stadium (3 more), Flood (2), Railhead (2), Town20k (2, for example (582,239)) and the bench city (12).",
+    "why": "The wall under the building stops in mid-air, with the road, the hillside and its own shadow visible beneath it.",
+    "files": [
+      "src/render/assets/handmade.ts:462",
+      "src/render/assets/models.ts:59",
+      "src/render/assets/civicModels.ts:86",
+      "src/sim/world/earthworks.ts:221"
+    ],
+    "fix": "Every lot base is a fixed 5 m deep, but a building sits at the highest ground under it, and the ground at its edge can be more than 5 m lower (9 m here; sites up to 12 m are allowed). When a building is added to its chunk (appendModel in src/render/modelMerge.ts), move the base's bottom vertices (model y -5) down to the lowest ground along the footprint minus half a metre. Test: for every building in the Stadium save, the base's bottom is at or below the ground at each point round its footprint.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/fc-1.jpg; also fc-2.jpg and st-2.jpg in the same folder",
+    "verdict": {
+      "id": "floating-buildings",
+      "real": true,
+      "severity": "low",
+      "reason": "The Stadium coal plant at (1879,1532) does hang 4.2 m up. It is visible even at the default tilt from 60 m, with road and hillside under its wall and its shadow detached. It is rare, though. My check found 0 of 1,114 buildings in the demo, 4 of 1,241 in Stadium, 7 of 1,125 in Resort (worst 0.6 m), 2 each in Flood, Railhead and Town20k (worst 0.9 m), and 12 of 2,443 in the bench city (worst a nuclear plant, 3.3 m). I also placed 817 coal plants and hospitals over five maps: 11 ended with the base in the air, worst 1.3 m, because civic sites get a levelled pad. Few players would meet a bad one, so low. Pictures: shots/3-coal-near.jpg and 3-coal-low.jpg.",
+      "cause": "src/render/assets/handmade.ts:462 (y0 = -5), src/render/assets/models.ts:59 and src/render/assets/civicModels.ts:86: every lot base is a fixed 5 m deep, while the seat height is the highest ground sampled (src/sim/world/earthworks.ts:221)."
+    }
+  },
+  {
+    "id": "lot-under-grass",
+    "title": "The clinic's car park is half buried, with a triangle of lawn over the parking bays",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "New city, seed=hill, preset=highlands. Build streets from (560,1000) to (840,1000) and from (560,1060) to (840,1060), then place a fire station and a clinic near (760,1030). Camera (800,1000), distance 85, yaw 0.5, tilt -0.1. The height check also finds it in the demo town at (674,1092) and (872,1003), in Winter at (792,869) and in Flood at (1162,1560).",
+    "why": "Grass pokes through paved yards and car parks, so the lot looks sunk into the hill. The check finds ground above the lot on 23 of 1,114 buildings in the demo town (up to 1.3 m), 27 of 1,125 in Resort and 54 of 2,443 in the bench city.",
+    "files": ["src/sim/world/earthworks.ts:221", "src/render/terrain.ts:402"],
+    "fix": "seatHeight looks only at the corners and centre (plus edge midpoints for civic buildings) and uses bilinear heights, so a crest or a raised triangle inside the lot is missed. The seat height is sim state, so to keep saves and goldens as they are, fix it where buildings are drawn: use the larger of the building's own height and the highest drawn terrain under the footprint (every 8 m sample inside it, plus the triangle height along its edges). Test: in the demo save, no drawn ground inside a lot is more than 5 cm above the lot.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/b1-03.jpg; also d1-5.jpg and wi-1.jpg in the same folder",
+    "verdict": {
+      "id": "lot-under-grass",
+      "real": true,
+      "severity": "low",
+      "reason": "Rebuilt the hill town. The clinic at (744,1043) has a green triangle over its parking bays, visible at the default tilt from 45 m but easy to miss from 110 m. My own sampling found ground more than 5 cm above the lot on 31 of 1,114 buildings in the demo, but more than 30 cm on only 12, and over a tenth of the lot on only 6. The bench city has 64, 16 and 8 of 2,443. The worst is 1.27 m at (872,1003). From the default camera the named spots in the demo and Winter were hard to pick out, so I lowered it from medium to low. Picture: shots/11-clinic-a.jpg.",
+      "cause": "src/sim/world/earthworks.ts:221-233: seatHeight samples only corners and centre (plus edge midpoints for civic buildings) with bilinear heights, so a crest or raised triangle inside the lot is missed. The ground is drawn as triangles at src/render/terrain.ts:402."
+    }
+  },
+  {
+    "id": "missing-road-paint",
+    "title": "My street has no centre line for 100 metres, and half the zebra crossing is missing",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "New city, preset=river with no seed given: build a street from (1136,1520) to (1524,1520) across the river. The west approach has no yellow line at all (camera (1160,1520), distance 40, yaw 1.2). For crossings: seed=hill highlands, the junction of two streets and an avenue at (840,1000), distance 60, yaw 0.4, tilt 0.4.",
+    "why": "The line stops and starts for no reason on ground that looks flat, and zebra crossings are eaten into arcs. By the height check 3 to 6 % of all paint is hidden in the demo town, Town20k and Stadium. In Stadium one 60 m street has lost all of it and another 93 %.",
+    "files": ["src/render/roadMesh.ts:97", "src/render/roadMesh.ts:113", "src/render/roadMesh.ts:380"],
+    "fix": "Paint is laid 3 cm above the ground at its own points, but the asphalt is stretched flat between the kerbs, so wherever the ground dips a few centimetres in the middle the paint is under the asphalt. Take the paint's height from the asphalt itself: interpolate between the same two edges and steps the strip uses. The finer ribbon from grass-through-road helps too. Test: for each marking vertex, height is at least the asphalt's height there plus 2 cm, over a dipped cross-section.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/b22-1.jpg; the half-eaten crossings are in b3-e.jpg in the same folder",
+    "verdict": {
+      "id": "missing-road-paint",
+      "real": true,
+      "severity": "medium",
+      "reason": "Built the street across the river on the no-seed map: the whole west approach has no centre line. I ran the ribbon's own arithmetic on that road, and the paint sits 1.2 to 4.8 cm below the asphalt for about the first 100 m, then 3 cm above it on the bridge. On the hill map, two of the three zebra crossings at (840,1000) are eaten into arcs, plain at the default tilt. The paint check gave 4.9 % hidden in the demo, 6.4 % in Stadium (one street 100 %, another 93 %) and 3.5 % in Town20k. The same fault swallows railway sleepers near (24,700) on seed=goods. Pictures: shots/6-paint.jpg, 5-cross.jpg and 7-rail-limit.jpg.",
+      "cause": "src/render/roadMesh.ts:97 and :113 (markings take the ground's height at their own points plus 3 cm) and :380 (junction paint does the same), while the asphalt is a flat quad stretched between the kerbs at :56-66."
+    }
+  },
+  {
+    "id": "zones-swallowed",
+    "title": "On a slope the zoning colours vanish into the ground, so I can't see what I've zoned",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "New city, seed=hill, preset=highlands. Build an avenue from (840,1000) to (960,860), brush residential round (860,980) to (960,700) with radius 60, and keep the zone tool open. Camera (900,930), distance 110, yaw 0.4, tilt 0.3: most of the row along the avenue shows only slivers.",
+    "why": "The coloured squares are the only sign of what is zoned. On hillsides whole cells are missing or torn, so it looks as if the brush missed them.",
+    "files": ["src/render/zones.ts:142", "src/render/terrain.ts:402"],
+    "fix": "Each cell is one flat quad 12 cm above the ground at its four corners, using bilinear heights, so the drawn terrain cuts through it. Drape the cells on the same triangle height as the roads and split each into 2x2 where the ground isn't flat. Test: for zoned cells on a 15 % cross-slope, no sampled point of the fill lies under the terrain triangle.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/zo-3.jpg; also zo-1.jpg in the same folder",
+    "verdict": {
+      "id": "zones-swallowed",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced with the zone tool open and the interface showing, at the default tilt. Along Pond Avenue, on the downhill side, the zoned cells show as slivers and whole cells are missing, clear from both 220 m and 110 m. On flatter ground nearby the same brush shows full squares. This is the only sign of what is zoned while painting, so on slopes it misleads. Pictures: shots/5-zone-ui.jpg and 5-zone-near.jpg.",
+      "cause": "src/render/zones.ts:142: each cell is one flat quad 12 cm above bilinear heights at its corners, and the drawn terrain triangles (src/render/terrain.ts:402) cut through it."
+    }
+  },
+  {
+    "id": "rail-gaps",
+    "title": "The rails stop short at every joint, so trains run over a gap in the track",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "New city, seed=goods, preset=river. The regional link has a gap right on the city limit before anything is built: camera (0,700), distance 40, yaw 0.4, tilt 0.3. Then lay a railway from (24,700) to (260,700) and on to (520,740), and look at (24,700) and (260,700).",
+    "why": "About 2 m of rails and sleepers are missing wherever two pieces of track meet, and at a slight bend there is also a wedge of grass between them. It reads as broken track, and the first one is there in every new city that has the regional railway.",
+    "files": ["src/render/roadMesh.ts:84", "src/render/roads.ts:219"],
+    "fix": "Line 83's comment says a railway's sleepers and rails run right up to the end, but line 84 keeps 1 m clear at both ends. Use [0, 0] for rail and carry the sleeper spacing across; the mitred joint from bend-wedge closes the wedge. Test: buildSegmentRibbon for a rail has rail quads reaching s0 and s1.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/ra-1.jpg; the one at the city limit is ra-0.jpg in the same folder",
+    "verdict": {
+      "id": "rail-gaps",
+      "real": true,
+      "severity": "medium",
+      "reason": "Seed=goods, river: a gap of about 2 m in both rails and sleepers at the city limit (part of the regional link), another at (24,700) where my track joins, and another at (260,700) even with two dead-straight pieces. It is visible from 150 m. The code's own comment says the rails should run right to the end, so it is not deliberate. The wedge of grass at a slight bend shows in the finder's picture and follows from the bend-wedge cause. Pictures: shots/7-rail-limit.jpg, 7-rail-straight.jpg and 7-rail-far.jpg.",
+      "cause": "src/render/roadMesh.ts:84: rail keeps [1, 1] metres clear at each end, against the comment on line 83. src/render/roads.ts:219 gives rail joints no trims, which leaves the wedge at bends."
+    }
+  },
+  {
+    "id": "lamp-pool-cut",
+    "title": "At night on a slope each street lamp's light is chopped off in a straight line across the road",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Hill town (seed=hill, highlands, streets from (560,1000) to (840,1000) and from (560,1060) to (840,1060)), 21:00, camera (800,1060), distance 70, yaw 3.4, tilt 0.2.",
+    "why": "On flat streets the light is a soft round glow. On a climbing street it is half a circle with a hard edge from kerb to kerb, repeated at every lamp.",
+    "files": ["src/render/streetLights.ts:66", "src/render/streetLights.ts:104"],
+    "fix": "Each pool of light is a level 22 m square at one height, so the uphill half is under the road. Tilt it to the road: take roadHeight about 8 m either way along the road and the ground 4 m either side, and turn the instance to that slope. Test: on a 12 % street, the pool's edge along the road lies within about 0.3 m of the road's surface on both sides.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/ni-5.jpg",
+    "verdict": {
+      "id": "lamp-pool-cut",
+      "real": true,
+      "severity": "low",
+      "reason": "Hill town at 21:00: on the climbing street two lamps' light ends in a hard straight line from kerb to kerb, while lamps on level stretches are soft and round. DECISIONS line 113 chose faked light quads on purpose, but not the cut. By the numbers, a pool 22 m across and 0.42 m above the road starts to go under at about a 4 % climb. I lowered it to low because it needs night, a slope and a close camera; from 160 m I could hardly see it. Pictures: shots/5-night.jpg and 5-night-far.jpg.",
+      "cause": "src/render/streetLights.ts:66 (a flat 22 m plane) and :121-123, where each pool is placed with an identity rotation at a single height. The cited line 104 is only the lamp's position."
+    }
+  },
+  {
+    "id": "lamps-in-junctions",
+    "title": "There's a lamp post standing in the middle of the junction, right in the traffic",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Seed=x, preset=river: avenue from (100,1300) to (500,1300), then a street from (300,1300) to (400,1370); look at (300,1300), distance 60, yaw 0.3, tilt 0.45. Also where a ramp leaves a city highway: motorway from (124, highwayZ+300) to (784, highwayZ+300) and a ramp from (454, highwayZ+300) curving to (514, highwayZ+200). Two posts stand on the asphalt there.",
+    "why": "Posts stand alone on the carriageway wherever a road leaves at a sharp angle, and at the highway exit I built. Drivers would hit them.",
+    "files": ["src/render/streetLights.ts:94", "src/render/streetLights.ts:97"],
+    "fix": "Lamps start a fixed 12 m from each end, but a sharp junction's asphalt reaches much further (up to three times the road's half width). Start them past the length RoadRenderer.nodeLayout trims at that end plus 2 m, or skip any post whose spot lies on another road's carriageway. Test: for a T-junction at 35 degrees, no lamp lies within another road's asphalt half width.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/be-12-tee35.jpg; the highway exit is to-4.jpg and tq-5.jpg in the same folder",
+    "verdict": {
+      "id": "lamps-in-junctions",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced both cases at the default tilt. At the 35 degree T-junction on (300,1300) a post stands on open asphalt in the middle of the junction. At the motorway exit two posts stand side by side in the carriageway. The lamp check found none in the ten saved cities I ran, because they are grids, but ramps leave a highway at a sharp angle, so highway exits are where a player will meet it. Pictures: shots/7-tee35.jpg and 9-ramp.jpg.",
+      "cause": "src/render/streetLights.ts:94-97: lamps start a fixed 12 m from each end, while the junction trim in src/render/roads.ts:239-242 can reach three times the widest road's half width."
+    }
+  },
+  {
+    "id": "tree-on-roundabout",
+    "title": "A tree is growing out of the roundabout's pavement",
+    "kind": "visual",
+    "severity": "low",
+    "seen": true,
+    "steps": "Seed=x, preset=river: avenue from (24, highwayZ) to (784, highwayZ), street from (274, highwayZ-200) to (274, highwayZ+420), roundabout at (274, highwayZ). Camera (299, highwayZ-10), distance 45, yaw 0.6, tilt 0.2.",
+    "why": "The tree stands on the footway at the ring's kerb while every other road is clear of trees, so it looks like a mistake.",
+    "files": ["src/render/roads.ts:515", "src/render/renderer.ts:305"],
+    "fix": "onRoad only measures the distance to a road's own centre line, so the ring and its footway between the arms aren't counted. Also return true within node.roundabout + ringWidth/2 + the footway + margin of a roundabout's centre. Test: onRoad is true all the way round a roundabout's footway.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/tq-3.jpg; also to-0.jpg in the same folder",
+    "verdict": {
+      "id": "tree-on-roundabout",
+      "real": true,
+      "severity": "low",
+      "reason": "Built the avenue, street and roundabout as described: a tree stands on the footway at the ring's kerb, with its trunk against the asphalt, visible from 100 m. All other trees keep clear of the roads. Pictures: shots/7-ring.jpg and 7-ring-near.jpg.",
+      "cause": "src/render/roads.ts:515-519: onRoad measures only the distance to a road's centre line and ignores a roundabout's ring and footway. It is used for trees at src/render/renderer.ts:305-306."
+    }
+  },
+  {
+    "id": "floating-bridge-rail",
+    "title": "The bridge's handrail floats in the air with nothing holding it up",
+    "kind": "visual",
+    "severity": "low",
+    "seen": true,
+    "steps": "New city, preset=river with no seed given: build a boulevard from (1344,880) to (1732,880) or a street from (1136,1520) to (1524,1520) across the river. Camera (1470,880), distance 30, yaw 3.0; or (1330,1520), distance 40, yaw 1.0.",
+    "why": "A thin strip hovers a metre above each edge of the bridge, with no posts, and stops dead in mid-air at both ends.",
+    "files": ["src/render/roadMesh.ts:454"],
+    "fix": "Add a slim post from the deck edge up to the rail every 3 m step or two (postBox is already in this file), and bring the rail down to the deck at the first and last raised step. Test: buildBridgeStructure puts a post under both ends of the rail.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/b22-5.jpg; also b22-4.jpg in the same folder",
+    "verdict": {
+      "id": "floating-bridge-rail",
+      "real": true,
+      "severity": "low",
+      "reason": "Street and boulevard bridges over the river both show a thin strip hovering about a metre above the deck edge, with no posts, ending in mid-air. It is visible at 45 m and faintly at 120 m. The code draws only the band; there is nothing under it. Pictures: shots/6-rail.jpg and 6-rail-far.jpg.",
+      "cause": "src/render/roadMesh.ts:453-462: the railing is a 20 cm band from 0.85 to 1.05 m above the deck, with no posts and no end pieces."
+    }
+  },
+  {
+    "id": "double-city-limit",
+    "title": "The city limit is drawn twice where it crosses water",
+    "kind": "visual",
+    "severity": "low",
+    "seen": true,
+    "steps": "Seed=b, preset=coast, camera (1950,1950), distance 700, yaw 2.4, tilt -0.1. It also shows where a river crosses the edge: seed=x, preset=river, camera (1000,60), distance 500, yaw 0.",
+    "why": "A second, paler line runs beside the real one across the sea, bending down at the shore, so it isn't clear which is the edge of the map.",
+    "files": ["src/render/terrain.ts:179", "src/render/water.ts:92"],
+    "fix": "The sea bed draws the line too, and it shows through the see-through water, offset by the depth. Fade the terrain's line out below the water level, for example limit *= step(0.0, vWorldPos.y), since the water draws its own. Test: on a coast map the terrain shader draws no limit where the ground is under water; a pixel check across the sea edge finds one line, not two.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/a1-coast-edgeSE.jpg",
+    "verdict": {
+      "id": "double-city-limit",
+      "real": true,
+      "severity": "low",
+      "reason": "Seed=b coast by day: a second pale blue line runs beside the real one across the sea and bends in at the shore. It also shows from 1,500 m, and where the river crosses the edge on seed=x. DECISIONS P21 means the water to draw the line because the ground's own would be hidden; the water is see-through, so the second line is an oversight. Pictures: shots/6-coast.jpg, 6-coast-far.jpg and 6-river.jpg.",
+      "cause": "src/render/terrain.ts:179 and :284 draw the limit on the sea bed as well, with no check for ground under water, and src/render/water.ts:91-94 draws it again on a surface about 72 % opaque."
+    }
+  },
+  {
+    "id": "stair-step-paths",
+    "title": "The footpaths across the fields turn into jagged little staircases up close",
+    "kind": "visual",
+    "severity": "low",
+    "seen": true,
+    "steps": "Import public/demo.citybloom, 13:00, camera (510,300), distance 60, yaw 0.379, tilt 0.337. Medium or High graphics.",
+    "why": "A path that is a smooth line at one end becomes a row of square steps at the other, like a low-resolution picture, on otherwise clean grass.",
+    "files": ["src/render/terrain.ts:224", "src/render/terrain.ts:227"],
+    "fix": "The path's position is shifted by up to 160 m using an 8-bit noise texture, so the shift moves in jumps of about 0.6 m, nearly the path's own width. Use the shader's own smooth noise for that shift (two wNoise calls, only where a path can be drawn), or a half-float texture. Test: sample the shift every 0.1 m along a line and check that no step is larger than a few centimetres.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/looks/pa-0.jpg",
+    "verdict": {
+      "id": "stair-step-paths",
+      "real": true,
+      "severity": "low",
+      "reason": "Demo town at (510,300), 13:00, distance 60: the path is a smooth line at one end and a row of square steps at the other. From 140 m it is only slightly rough. The finder's cause is close but not quite right, and it matters for the fix. I sampled across one texel on this GPU, and an 8-bit and a half-float texture both gave only 257 distinct values, a step of about 0.63 m once multiplied by 160. The steps come from the texture filter's own 1/256 precision, so the half-float option would not help. Use the shader's own noise for the shift, as the first option says. Pictures: shots/2-path.jpg and 2-path-far.jpg.",
+      "cause": "src/render/terrain.ts:224 and :227: the path's position is shifted by up to 160 m using wTex (:130-134), whose linear filtering moves in steps of 1/256 between texels."
+    }
+  }
+]

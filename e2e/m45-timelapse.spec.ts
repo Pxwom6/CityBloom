@@ -198,7 +198,7 @@ test('three game years, then a 15, 30 and 60 second timelapse made through City 
   await page.screenshot({ path: 'docs/screenshots/m45-history.png' });
   await page.getByTestId('timelapse-open').click();
   await expect(page.getByTestId('timelapse-card')).toBeVisible();
-  await page.screenshot({ path: 'docs/screenshots/m45-card.png' });
+  await page.screenshot({ path: 'docs/screenshots/m45-card.png', animations: 'disabled' });
   for (const [len, view] of [
     [15, 'wide'],
     [30, 'orbit'],

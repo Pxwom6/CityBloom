@@ -500,3 +500,54 @@ export const IconBack = (p: P) => (
     <path d="M15 5l-7 7 7 7" />
   </svg>
 );
+
+/** The menu refresh (docs/plans/menu-refresh.md). */
+export const IconTick = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+export const IconDice = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="4" />
+    <path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01" stroke-width="2.6" />
+  </svg>
+);
+export const IconMountain = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M3 19l6-11 4 7 2.5-4L21 19z" />
+    <path d="M7.4 11l1.6 1.4 1.7-1.3" />
+  </svg>
+);
+export const IconInfinity = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M7 9a3 3 0 100 6c3 0 7-6 10-6a3 3 0 110 6c-3 0-7-6-10-6z" />
+  </svg>
+);
+export const IconVote = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 13h16v7H4zM8 13l1-8h7l1 8" />
+    <path d="M10.5 9l1.3 1.3L14.4 8" />
+  </svg>
+);
+export const IconSwords = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 4l11 11M20 4L9 15M5 15l4 4M19 15l-4 4M4.5 19.5L7 17M19.5 19.5L17 17" />
+  </svg>
+);
+export const IconCompass = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M15.5 8.5l-2 5-5 2 2-5z" />
+  </svg>
+);
+export const IconFolder = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+  </svg>
+);
+export const IconLeaf = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M5 19c0-9 5-14 15-14 0 10-5 15-13 13M5 21c1-5 4-8 9-10" />
+  </svg>
+);

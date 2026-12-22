@@ -36,12 +36,13 @@ export class PageAway {
 
   /** `opening`: the page was out of sight already when the city opened, so there is nothing to save yet. */
   hide(opening = false, now = performance.now()): void {
-    if (this.since !== null) return;
-    this.since = now;
-    if (this.city.playedAlone()) {
-      this.waits = true;
-      this.city.run(0);
-    } else this.timer = setInterval(() => void this.city.autosave(performance.now()), AWAY_SAVE_MS);
+    if (this.since === null) {
+      this.since = now;
+      if (this.city.playedAlone()) {
+        this.waits = true;
+        this.city.run(0);
+      } else this.timer = setInterval(() => void this.city.autosave(performance.now()), AWAY_SAVE_MS);
+    }
     // A phone may close a hidden page: bring the autosave up to date while there's time.
     if (!opening) void this.city.saveOnHide();
   }

@@ -11,6 +11,7 @@ describe('what an address asked for and didn’t get (never an empty city in its
       text: 'That scenario didn’t download. Check your connection, then try again.',
       sub: 'play',
       screen: 'scenarios',
+      query: '?screen=scenarios&pick=brink',
     });
     expect(ask('lesson=traffic')).toMatchObject({ sub: 'play', screen: 'learn' });
     expect(ask('workshop=1')).toMatchObject({ sub: 'create', screen: null });

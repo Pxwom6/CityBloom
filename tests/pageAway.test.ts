@@ -33,9 +33,9 @@ describe('a page out of sight', () => {
     page.hide(false, 1_000);
     expect(c).toMatchObject({ worker: 0, chosen: 3, hides: 1 });
     expect(page.waits).toBe(true);
-    // Hidden twice over (a phone's lock screen over another app) is still one going away.
-    page.hide(false, 2_000);
-    expect(c.hides).toBe(1);
+    // Told twice over (a phone's lock screen over another app), it is still away since the first.
+    page.hide(false, 3_599_000);
+    expect(c).toMatchObject({ worker: 0, chosen: 3 });
     vi.advanceTimersByTime(3_600_000);
     expect(c.autosaves, 'nothing changes while it waits').toBe(0);
     page.show(3_600_000);

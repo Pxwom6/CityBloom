@@ -547,7 +547,7 @@ async function boot(): Promise<void> {
     }
     if (joinError) {
       game.toast(joinError, 'bad', 9000);
-      history.replaceState(null, '', location.pathname);
+      history.replaceState(null, '', location.pathname + (missing?.query ?? ''));
     }
     // The demo town carries on growing behind the menu (quietly: no notices in menu mode).
     game.setSpeed(opened ? 1 : 0);

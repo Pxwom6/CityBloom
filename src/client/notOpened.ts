@@ -5,6 +5,8 @@ export interface NotOpened {
   text: string;
   sub: MenuSub;
   screen: Screen | null;
+  /** The rest of the page's address there: the scenario is picked already. */
+  query?: string;
 }
 
 /**
@@ -26,7 +28,13 @@ export function notOpened(
         screen: 'load',
       };
     const why = got.arrived ? 'wouldn’t open.' : 'didn’t download. Check your connection, then try again.';
-    if (asks('scenario')) return { text: `That scenario ${why}`, sub: 'play', screen: 'scenarios' };
+    if (asks('scenario'))
+      return {
+        text: `That scenario ${why}`,
+        sub: 'play',
+        screen: 'scenarios',
+        query: `?screen=scenarios&pick=${encodeURIComponent(params.get('scenario')!)}`,
+      };
     if (asks('lesson')) return { text: `That lesson’s town ${why}`, sub: 'play', screen: 'learn' };
     if (params.get('workshop') === '1')
       return { text: `The town for making buildings in ${why}`, sub: 'create', screen: null };

@@ -115,6 +115,9 @@ async function regionAtWar() {
       mayor,
       color,
       saveEvery: 0,
+      // (Nor the half-minute news: on a very busy computer a neighbour's new population landed while a test
+      // was seeing that nothing else had changed.)
+      reportEvery: 3_600_000,
       fairClock: false,
       ...extra,
     });

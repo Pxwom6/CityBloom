@@ -93,6 +93,14 @@ function BulldozeButton(props: {
 /** Details of the selected building: who lives or works there, its mood and why. */
 export function Inspector() {
   const game = useGameUpdates(200);
+  const shown = game.selected && `${game.selected.kind}:${game.selected.id}`;
+  // The sheet is up by the next frame, and the finger off the map: a phone's view moves what was tapped out
+  // from under it.
+  useEffect(() => {
+    if (!shown) return;
+    const frame = requestAnimationFrame(() => game.clearOfSheet());
+    return () => cancelAnimationFrame(frame);
+  }, [shown]);
   if (game.selected?.kind === 'civic') return <CivicInspector id={game.selected.id} />;
   if (game.selected?.kind === 'car') return <CarInspector id={game.selected.id} />;
   if (game.selected?.kind === 'walker') return <CarInspector id={game.selected.id} walker />;

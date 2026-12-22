@@ -192,3 +192,23 @@ describe('one finger flicks the map', () => {
     expect(p.cam.gliding).toBe(false);
   });
 });
+
+describe('moving a spot of the ground on the screen (a phone: out from under its card)', () => {
+  it('eases until the spot stands where it was asked to', () => {
+    const p = phone();
+    const from = p.cam.groundToScreen(2040, 2110);
+    expect(from.y).toBeGreaterThan(H / 2);
+    p.cam.moveSpot(2040, 2110, { x: 200, y: 230 });
+    // It eases there: nothing has jumped yet.
+    expect(p.cam.groundToScreen(2040, 2110).y).toBeCloseTo(from.y, 0);
+    p.run(1500);
+    const to = p.cam.groundToScreen(2040, 2110);
+    expect(to.x).toBeCloseTo(200, 0);
+    expect(to.y).toBeCloseTo(230, 0);
+  });
+
+  it('says a spot behind the camera is nowhere on the screen', () => {
+    const p = phone();
+    expect(p.cam.groundToScreen(2000, 9000).x).toBeLessThan(0);
+  });
+});

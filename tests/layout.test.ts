@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   barsClass,
   besideClass,
+  clearSpot,
   moreOf,
   tipShift,
   topbarFolds,
@@ -84,6 +85,18 @@ describe('the top bar folding when what it shows doesn’t fit (phase 5 checks)'
   });
 });
 
+describe('the top bar’s last step, for a phone held sideways (the polish update)', () => {
+  it('drops the population only when a pinched bar still doesn’t fit, and only on a phone', () => {
+    expect(topbarFolds(2, 700, 651, 60, 3)).toBe(3);
+    expect(topbarFolds(3, 700, 651, 50, 3)).toBe(3);
+    expect(topbarFolds(2, 700, 651, 60)).toBe(2);
+    // One step a call, up and down.
+    expect(topbarFolds(0, 700, 651, 0, 3)).toBe(1);
+    expect(topbarFolds(3, 590, 651, 50, 3)).toBe(2);
+    expect(topbarFolds(3, 600, 651, 50, 3)).toBe(3);
+  });
+});
+
 describe("a row that scrolls sideways says which way it has more (a phone's tool options)", () => {
   it('nothing when it all fits, give or take a few pixels', () => {
     expect(moreOf(0, 390, 390)).toBe('');
@@ -94,5 +107,37 @@ describe("a row that scrolls sideways says which way it has more (a phone's tool
     expect(moreOf(200, 390, 900)).toBe('both');
     expect(moreOf(510, 390, 900)).toBe('start');
     expect(moreOf(507, 390, 900)).toBe('start');
+  });
+});
+
+describe('a spot tapped on a phone comes out from under its sheet', () => {
+  const screen = { width: 390, height: 664 };
+  /** Upright: the map between the top bar (113) and the inspector (286). */
+  const free = { left: 0, top: 113, right: 390, bottom: 286 };
+
+  it('moves a spot under the sheet up beside it, no further than it must', () => {
+    expect(clearSpot({ x: 200, y: 471 }, free, screen)).toEqual({ x: 200, y: 230 });
+  });
+
+  it('keeps it off the side of the screen and out from under the top bar', () => {
+    expect(clearSpot({ x: 380, y: 471 }, free, screen)).toEqual({ x: 334, y: 230 });
+    expect(clearSpot({ x: 200, y: 90 }, free, screen)).toEqual({ x: 200, y: 169 });
+  });
+
+  it('leaves what is in plain sight, and what is off the screen, alone', () => {
+    expect(clearSpot({ x: 200, y: 200 }, free, screen)).toBeNull();
+    // (Near a side of the screen, but nothing over it: the map doesn't jump about at every tap.)
+    expect(clearSpot({ x: 25, y: 140 }, free, screen)).toBeNull();
+    expect(clearSpot({ x: 200, y: 900 }, free, screen)).toBeNull();
+    expect(clearSpot({ x: -1e6, y: -1e6 }, free, screen)).toBeNull();
+  });
+
+  it('stands in the middle of a strip too thin for its margins', () => {
+    expect(clearSpot({ x: 200, y: 400 }, { ...free, bottom: 193 }, screen)).toEqual({ x: 200, y: 153 });
+  });
+
+  it('sideways, moves it left out from under the sheet', () => {
+    const side = { left: 118, top: 60, right: 280, bottom: 375 };
+    expect(clearSpot({ x: 416, y: 266 }, side, { width: 667, height: 375 })).toEqual({ x: 224, y: 266 });
   });
 });

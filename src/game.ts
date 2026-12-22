@@ -58,7 +58,15 @@ import {
 import { DEFAULT_FOV, type PhotoView } from './render/renderer';
 import { pickTip, type Tip } from './client/tutorial';
 import { TutorialRunner } from './client/tutorialRunner';
-import { barsClassWith, besideClass, phoneLayout, SHORT_BELOW_REM, widthClass } from './ui/layout';
+import {
+  barsClassWith,
+  besideClass,
+  clearSpot,
+  phoneLayout,
+  SHORT_BELOW_REM,
+  widthClass,
+  type Box,
+} from './ui/layout';
 import { Multiplayer, relayUrl, signalling } from './net/multiplayer';
 import {
   RegionLink,
@@ -183,6 +191,23 @@ export function isPhone(): boolean {
   return phone;
 }
 
+/**
+ * The part of the map a phone shows beside an open sheet (px): under the top bar (a match's scoreboard, a
+ * data map's key), above the sheet upright, between the tools and the sheet sideways. The sheet counts as
+ * tall as it may grow: its figures arrive a moment after it opens.
+ */
+function freeMap(sheet: HTMLElement): Box {
+  const box = (s: string) => document.querySelector(`#ui ${s}`)?.getBoundingClientRect();
+  const r = sheet.getBoundingClientRect();
+  const upright = window.innerWidth < window.innerHeight;
+  const over = ['.topbar', '.match-bar', ...(upright ? ['.legend'] : [])];
+  const top = Math.max(0, ...over.map((s) => box(s)?.bottom ?? 0));
+  const tallest = parseFloat(getComputedStyle(sheet).maxHeight) || r.height;
+  return upright
+    ? { left: 0, right: window.innerWidth, top, bottom: Math.min(r.top, r.bottom - tallest) }
+    : { left: box('.phone-bar')?.right ?? 0, right: r.left, top, bottom: window.innerHeight };
+}
+
 /** Toolbar buttons beyond a peaceful city's (M34: the Military category with war on). */
 let extraTools = 0;
 
@@ -242,7 +267,9 @@ export interface Selection {
  * A menu that opens over the city from a button and goes when it is done with: the data maps, the
  * disasters, the weather card, the top bar's More, and a phone's Build and More sheets.
  */
-export type Popup = 'maps' | 'disasters' | 'weather' | 'more' | 'build' | 'tools';
+export type Popup = 'maps' | 'disasters' | 'weather' | 'demand' | 'more' | 'build' | 'tools';
+/** The ones that open as a sheet above a phone's bottom bar. */
+const BAR_SHEETS: ReadonlySet<Popup> = new Set<Popup>(['maps', 'disasters', 'build', 'tools']);
 
 /** An entry in the notification log. */
 export interface Notice {
@@ -1703,6 +1730,7 @@ export class Game {
     this.panelBefore = was;
     // Watching a friend's battle lasts as long as its map is open.
     if (was === 'battleMap' && p !== 'battleMap') this.live.unwatch();
+    if (p) this.oneSheet('panel');
     this.drawNow();
   }
 
@@ -1712,6 +1740,7 @@ export class Game {
     this.popup = p;
     // The last tool's hint would float over a phone's sheet.
     if (p === 'build' || p === 'tools') this.setHint(null);
+    if (p && BAR_SHEETS.has(p)) this.oneSheet('bar');
     this.drawNow();
   }
 
@@ -1762,6 +1791,59 @@ export class Game {
     else this.openScreen('pause');
     this.drawNow();
     return true;
+  }
+
+  /**
+   * A phone has room for one sheet at a time (the polish update): a panel, what was tapped on the map, or
+   * the bar's own (Build, More, the maps), so opening one puts the others away. A building tapped with the
+   * Advisors open had its card come up underneath them, and a tool picked with the budget open had
+   * nowhere to be used. `keep` is what is being opened, or shown ('map'); `but` is a panel that comes with
+   * the tool being picked. True when a panel was closed.
+   */
+  oneSheet(keep: 'panel' | 'card' | 'bar' | 'tool' | 'map', but?: Game['panel']): boolean {
+    if (!isPhone()) return false;
+    if (keep !== 'bar' && this.popup) this.openPopup(null);
+    // (The Districts panel goes with its tool.)
+    if (keep === 'bar' && this.panel === 'districts') this.tools.use('select');
+    const closes = keep !== 'panel' && !!this.panel && this.panel !== but;
+    if (closes) this.closePanel();
+    if (keep !== 'card' && this.selected) this.select(null);
+    return closes;
+  }
+
+  /** Where the finger that picked something on the map came down (a phone moves it clear of its card). */
+  private picked: { x: number; z: number } | null = null;
+
+  /** Inspect what a finger picked, `at` that spot of ground (null: nothing there). */
+  selectByTouch(sel: Selection | null, at: { x: number; z: number } | null): void {
+    this.picked = sel && at;
+    this.select(sel, at);
+  }
+
+  /**
+   * On a phone the inspector is a sheet over the lower half (or the right) of the screen, and what was
+   * tapped there was under it, its outline with it. Once the sheet is up, the view eases just far enough
+   * to bring the spot out (not for a car or a walker, which move on; not under a finger already
+   * moving the map).
+   */
+  clearOfSheet(): void {
+    const at = this.picked;
+    this.picked = null;
+    const sel = this.selected;
+    const c = this.renderer.controller;
+    if (!at || !sel || !isPhone() || sel.kind === 'car' || sel.kind === 'walker') return;
+    const sheet = document.querySelector<HTMLElement>('#ui aside.inspector');
+    if (!sheet || c.isDragging || c.fingers) return;
+    const thing =
+      sel.kind === 'building'
+        ? this.world.buildings.get(sel.id)
+        : sel.kind === 'civic'
+          ? this.world.civics.get(sel.id)
+          : undefined;
+    const p = thing ? { x: thing.x, z: thing.z } : at;
+    const screen = { width: window.innerWidth, height: window.innerHeight };
+    const to = clearSpot(c.groundToScreen(p.x, p.z), freeMap(sheet), screen);
+    if (to) c.moveSpot(p.x, p.z, to);
   }
 
   /**
@@ -1828,6 +1910,7 @@ export class Game {
       sel = { ...sel, on: { x, z, type, name } };
     }
     this.selected = sel;
+    if (sel) this.oneSheet('card');
     let rect: { x: number; z: number; hw: number; hd: number; angle: number } | null = null;
     // A selected car shows its whole route; a selected depot shows its bus loop.
     const car =
@@ -3262,6 +3345,8 @@ export class Game {
 
   flyTo(at: { x: number; z: number }, map?: string): void {
     this.following = 0;
+    // (On a phone "Show me" flew to a spot under the very sheet it was pressed in.)
+    this.oneSheet('map');
     const cur = this.renderer.controller.goal;
     this.renderer.controller.setPose(
       {

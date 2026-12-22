@@ -7,7 +7,7 @@ import type { ZoneLetter } from '../data/zones';
 import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
-import { moreOf, tipShift } from './layout';
+import { markMore, tipShift } from './layout';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
 import { targetId, targetsFor } from '../models/customCheck';
@@ -362,20 +362,7 @@ export function Toolbar() {
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el || !phone) return;
-    const offs = [...el.querySelectorAll<HTMLElement>('.subbar')].map((bar) => {
-      const mark = () => {
-        bar.dataset.more = moreOf(bar.scrollLeft, bar.clientWidth, bar.scrollWidth);
-      };
-      mark();
-      bar.addEventListener('scroll', mark, { passive: true });
-      const watch = new ResizeObserver(mark);
-      watch.observe(bar);
-      for (const child of bar.children) watch.observe(child);
-      return () => {
-        bar.removeEventListener('scroll', mark);
-        watch.disconnect();
-      };
-    });
+    const offs = [...el.querySelectorAll<HTMLElement>('.subbar')].map(markMore);
     return () => offs.forEach((off) => off());
   }, [phone, optionsKey]);
   // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two

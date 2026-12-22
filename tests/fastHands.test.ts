@@ -254,6 +254,13 @@ function stand() {
     closePanel() {
       g.panel = null;
     },
+    /** On a phone (`phone`), as `Game.oneSheet` for a tool: the open panel goes, but for the tool's own. */
+    phone: false,
+    oneSheet(_keep: string, but?: string) {
+      if (!g.phone || !g.panel || g.panel === but) return false;
+      g.panel = null;
+      return true;
+    },
     openPopup(p: string | null) {
       g.popup = p;
     },
@@ -489,6 +496,33 @@ describe('a tool’s button', () => {
     road();
     hand.press(730, 880, () => tools.toggle('zone'));
     expect(tools.activeId).toBe('zone');
+  });
+});
+
+describe('a tool’s button on a phone, which has room for one sheet at a time (the polish update)', () => {
+  it('puts the open panel away; pressed again with the panel over its options, it brings them back', () => {
+    const { tools, hand, g } = stand();
+    g.phone = true;
+    const press = (id: 'zone') => {
+      hand.wait(1000);
+      hand.press(700, 880, () => tools.toggle(id));
+    };
+    g.panel = 'budget';
+    press('zone');
+    expect([tools.activeId, g.panel]).toEqual(['zone', null]);
+    // The budget opened with the zones out hides their options: the button shows them, the tool still in hand.
+    g.panel = 'budget';
+    press('zone');
+    expect([tools.activeId, g.panel]).toEqual(['zone', null]);
+    press('zone');
+    expect(tools.activeId).toBe('select');
+  });
+
+  it('leaves the panel alone on a bigger screen', () => {
+    const { tools, hand, g } = stand();
+    g.panel = 'budget';
+    hand.press(700, 880, () => tools.toggle('zone'));
+    expect([tools.activeId, g.panel]).toEqual(['zone', 'budget']);
   });
 });
 

@@ -1575,5 +1575,6 @@ function militaryLines(d: CivicDef): string[] {
   if (d.requires) out.push(`Needs a ${CIVIC.get(d.requires)?.name ?? d.requires} first`);
   if (d.waterfront === 'deep') out.push('Its back must stand in deep water');
   if (d.waterfront === 'shore') out.push('Stands on the shore, its back to the water');
+  if (d.waterfront === 'pier') out.push('Its far end must stand in the water');
   return out;
 }

@@ -19,6 +19,7 @@ import { clearTreesUnder, footprint as zonedFootprint } from './buildings';
 import { sendHome } from '../systems/vehicles';
 import { planPad, reshapeGround, type EarthPlan } from './earthworks';
 import { RAIL } from '../../data/balance';
+import { FERRY } from '../../data/waterLife';
 import { DMath, formatInt } from '../dmath';
 import { standsDown } from '../systems/diplomacy';
 import { civicLock } from '../systems/research';
@@ -235,6 +236,8 @@ const SEAPORT_BERTH = { from: 10, to: 60, step: 10, depth: BERTH_DEPTH };
 export const WATERFRONT = {
   deep: { from: 0, to: 24, step: 4, depth: BERTH_DEPTH },
   shore: { from: -2, to: 12, step: 2, depth: SHORE_HEIGHT - 0.5 },
+  /** A ferry pier or a marina (City Life): water for a small boat at its far end. */
+  pier: { from: 0, to: 24, step: 4, depth: FERRY.depth },
 };
 
 /** Nearest road the front edge touches (within its corridor plus a few metres). */
@@ -396,6 +399,8 @@ export function checkPlacement(
     return { ...res, reason: 'Needs deep water along its back for the warships (the sea or a deep lake)' };
   if (def.waterfront === 'shore' && !berth(sim, { x, z, angle, side, def: defId }, WATERFRONT.shore))
     return { ...res, reason: 'Must stand on the shore with its back to the water' };
+  if (def.waterfront === 'pier' && !berth(sim, { x, z, angle, side, def: defId }, WATERFRONT.pier))
+    return { ...res, reason: 'Its far end must stand in water deep enough for a boat' };
   // Zoned buildings in the way are demolished.
   for (const id of sim.bldHash.queryPoint(x, z, rad + 40)) {
     const b = sim.state.buildings.get(id)!;

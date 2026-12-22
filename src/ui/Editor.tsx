@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { CLIMATES, type ClimateId } from '../data/climate';
+import { CLIMATES, OFFERED_CLIMATES, type ClimateId } from '../data/climate';
 import { MAP_BRUSHES, MAP_EDIT, type MapBrush, type MapBrushGroup } from '../data/mapEditor';
 import { START_NEED } from '../sim/terrain/customMap';
 import type { MapToolMode } from '../tools/mapTool';
@@ -83,7 +83,7 @@ function EditorBar() {
             void game.dispatch({ type: 'setMapInfo', climate }).then((r) => r.ok && ed.changed());
           }}
         >
-          {(Object.keys(CLIMATES) as ClimateId[]).map((c) => (
+          {OFFERED_CLIMATES.map((c) => (
             <option key={c} value={c}>
               {CLIMATES[c].name}
             </option>

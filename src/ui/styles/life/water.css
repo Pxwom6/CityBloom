@@ -14,3 +14,7 @@
 .subbar .btn.shore-done {
   align-self: center;
 }
+.by-ferry {
+  margin: 0.5rem 0 0.25rem;
+  line-height: 1.4;
+}

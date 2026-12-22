@@ -177,7 +177,7 @@ export function BeachInspector() {
             <dt>Sand</dt>
             <dd data-testid="beach-sand">
               {(w.beach * 16).toLocaleString('en-US')} m
-              {w.beach - w.open - w.dirty > 0 ? ` (${(w.beach - w.open - w.dirty) * 16} m built over)` : ''}
+              {w.beach - w.open - w.dirty > 0 ? ` (${(w.beach - w.open - w.dirty) * 16} m out of use)` : ''}
             </dd>
             <dt>Visitors</dt>
             <dd data-testid="beach-visitors">{w.visitors.toLocaleString('en-US')} a day, at this rate</dd>

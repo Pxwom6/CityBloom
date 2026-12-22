@@ -996,7 +996,8 @@ export const TIPS: Tip[] = [
     id: 'ferry',
     text:
       'A ferry needs somewhere to go: build a second pier on the same water, and the boats start by ' +
-      'themselves. It pays where the way round by road is long, or in place of a bridge that is always full.',
+      'themselves. They carry people and vans, so homes and shops grow on an island with no bridge. Give it ' +
+      'power, water and a fire station of its own: those don’t come by boat, and nor do lorries.',
     when: (g) => hasCivic(g, (d) => !!CIVIC.get(d)?.ferry),
   },
   {

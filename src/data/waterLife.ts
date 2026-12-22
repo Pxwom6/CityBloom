@@ -10,12 +10,18 @@ export const FERRY = {
   /** Metres a second between piers, and seconds spent at each. */
   speed: 7,
   dwell: 25,
-  /** Boats leave a pier no closer together than this (s). */
+  /** Boats leave a pier no closer together than this (s), on a line of two piers; closer with more of them. */
   minHeadway: 180,
   /** People walk this much further to a pier than to a bus stop. */
   walkFactor: 1.4,
   /** Seconds a rider would add to sit on the deck rather than drive (as `RAIL.trainBonus`). */
   bonus: 120,
+  /**
+   * Where a boat is the only way over: the share of its room that is a deck for vans, and how many people a
+   * van takes the place of. Goods for the shops go over in vans, and what light industry makes; lorries don't.
+   */
+  vanShare: 0.1,
+  vanSeats: 8,
   /** The ground must be at least this deep under a boat's route (m below the water line). */
   depth: -1.2,
   /** Two piers further apart than this by water never share a line (m). */
@@ -118,10 +124,10 @@ export const WATER_DEFS: readonly CivicDef[] = [
     d: 24,
     cost: 14_000,
     upkeep: 420,
-    ferry: { boats: 2, capacity: 90 },
+    ferry: { boats: 2, capacity: 40 },
     waterfront: 'pier',
     blurb:
-      'Boats cross the water between piers, and people leave their cars at home. Needs two or more piers on the same water. Stands on the shore, its back to the water.',
+      'Boats carry people and vans between piers, so homes and shops can grow on an island with no bridge. Lorries, power, water and fire engines don’t go by boat. Needs two or more piers on the same water. Stands on the shore, its back to the water.',
     unlockPopulation: 2_000,
     model: 'ferrypier',
   },

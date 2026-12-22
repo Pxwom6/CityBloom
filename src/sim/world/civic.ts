@@ -467,9 +467,15 @@ export function checkPlacement(
  * A preview's facts, with what a pump would give there (its output follows the ground water) and how many
  * piers a ferry pier's boats would reach (City Life).
  */
-function withOutput<T extends object>(sim: Sim, site: Site, def: CivicDef, info: T): T {
+function withOutput<T extends object>(
+  sim: Sim,
+  site: Site,
+  def: CivicDef,
+  info: T,
+  access: Civic['access'],
+): T {
   const gives = pumpWouldGive(sim, def, site.x, site.z);
-  if (def.ferry) return { ...info, joins: pierWouldJoin(sim, site) };
+  if (def.ferry) return { ...info, ...pierWouldJoin(sim, site, access?.seg ?? null) };
   return gives ? { ...info, gives } : info;
 }
 type Site = { x: number; z: number; angle: number; side: 1 | -1; def: string };
@@ -490,7 +496,8 @@ export function placeCivic(
   if (!chk.ok || !def) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const price = placementPrice(def);
   const total = price + (earth?.cost ?? 0);
-  if (dryRun) return ok(total, { info: withOutput(sim, { x, z, angle, side, def: defId }, def, info) });
+  if (dryRun)
+    return ok(total, { info: withOutput(sim, { x, z, angle, side, def: defId }, def, info, chk.access) });
   const s = sim.state;
   const civ: Civic = {
     id: s.nextId++,
@@ -566,7 +573,9 @@ export function moveCivic(
   if (!chk.ok) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const total = fee + (earth?.cost ?? 0);
   if (dryRun)
-    return ok(total, { info: withOutput(sim, { x, z, angle, side, def: c.def }, civicDef(c), info) });
+    return ok(total, {
+      info: withOutput(sim, { x, z, angle, side, def: c.def }, civicDef(c), info, chk.access),
+    });
   for (const bid of chk.demolish) sim.removeBuilding(bid);
   sim.relocateCivic(c, { x, z, angle, side, y: chk.y, access: chk.access });
   // Vehicles on their way back head for the new site; those still out find it when they turn home.

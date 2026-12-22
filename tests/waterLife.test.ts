@@ -306,6 +306,30 @@ describe('what a beach does', () => {
     expect([...sim.collectFrame().beach!].filter((v) => v === 3)).toHaveLength(use.built.length);
   });
 
+  it('ground raised far under the sand is no beach; put back, it is again', () => {
+    const { sim, shore } = shoreTown();
+    sim.dispatch(paint(shore));
+    waterHour(sim);
+    const n = beachCells(sim.state.beach);
+    expect(sim.state.shore!.open).toBe(n);
+    const mid = shore[Math.floor(shore.length / 2)]!;
+    sim.collectFrame();
+    for (let k = 0; k < 12; k++) {
+      const up: Command = { type: 'terraform', mode: 'raise', points: [mid], radius: 40, stroke: 9 };
+      expect(sim.dispatch(up).ok).toBe(true);
+    }
+    // (Told at once, not on the hour: the city may be paused.)
+    expect(sim.collectFrame().beach!.filter((v) => v === 3).length).toBe(beachUse(sim).built.length);
+    expect(beachUse(sim).built.length).toBeGreaterThan(1);
+    expect(beachCells(sim.state.beach)).toBe(n);
+    expect(sim.terrain.heightAt(mid.x, mid.z)).toBeGreaterThan(BEACH.maxHeight + 3);
+    waterHour(sim);
+    expect(sim.state.shore!.open).toBe(n - beachUse(sim).built.length);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect(beachUse(sim).built).toEqual([]);
+    expect(beachUse(sim).open).toHaveLength(n);
+  });
+
   it('leaves nothing behind when it is taken up, and a save’s made-up figures are dropped', () => {
     const { sim, shore } = shoreTown();
     sim.dispatch(paint(shore));

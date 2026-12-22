@@ -6,6 +6,7 @@ import type { Sim } from '../sim';
 import { accessOf, type Building } from '../world/buildings';
 import { civicOnline } from '../world/civic';
 import type { Origin, Slot } from './commute';
+import type { Crossings, Via } from './crossings';
 import { Dijkstra, routeBetween, type Leg, type RoadGraph } from './graph';
 import { linkedToRegion } from './rail';
 import type { FlowAccumulator, TripPurpose, TripReservoir, TripSample } from './traffic';
@@ -178,12 +179,40 @@ export interface RegionRoundInput {
   origins: Map<number, Origin>;
   /** Cars per commuter (car share / occupancy). */
   car: number;
+  /** The boats to roads only a ferry joins (City Life; `g` and `costs` have the crossings in), and each stop's use. */
+  boats: Crossings | null;
+  stopUse: Float64Array[];
+}
+
+/**
+ * People from the highway, a station or a port, or on their way out to one, over the water (City Life): as many
+ * of `n` trips as the boats have seats for. They drive to the first pier; the rest is as islanders do it.
+ */
+function overWater(
+  r: RegionRoundInput,
+  start: number,
+  via: Via,
+  u: number,
+  n: number,
+  car: number,
+  seg: number,
+): { seconds: number; cars: number } {
+  const boats = r.boats!;
+  const trip = boats.trip(start, via, u, undefined, true);
+  boats.carry(via, n, r.stopUse);
+  trip.legs.forEach((leg, i) => {
+    const cars = n * car * leg.drive;
+    if (cars <= 0) return;
+    r.flows.addLoad(leg.to, cars);
+    if (i === trip.legs.length - 1) r.flows.addSegment(seg, cars);
+  });
+  return { seconds: trip.seconds, cars: n * car };
 }
 
 /** The regional part of a matching round (after the city's own residents are matched). */
 export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
   const out = emptyRegionFlows();
-  const { g, costs, flows, trips, car } = r;
+  const { g, costs, flows, trips, car, boats } = r;
   const hwNode = g.index.get(sim.state.highway.connect);
   if (hwNode === undefined || !sim.state.region.neighbours.length) return out;
   const approach = REGION.approachMinutes * 60;
@@ -217,16 +246,26 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
       [{ node: e.node, cost: e.cost }],
       COMMUTE.maxCommute,
       (u, cost) => {
+        const via = boats?.visit(dijkstra, u, cost) ?? null;
         for (const j of r.jobsAt.get(u) ?? []) {
           if (j.open <= 0 || workers <= 0 || !live(j.b)) continue;
           if (cost + j.att.offset > COMMUTE.maxCommute) continue;
-          const take = Math.min(j.open, workers);
+          const seats = via ? Math.floor(boats!.seats(via) / TRAFFIC.tripsPerWorker) : Infinity;
+          const take = Math.min(j.open, workers, seats);
+          if (take <= 0) continue;
           j.open -= take;
           j.b.pop += take;
           j.b.fromRegion = (j.b.fromRegion ?? 0) + take;
           workers -= take;
           inTotal += take;
           if (e.mode === 'rail') out.byRail += take;
+          if (via) {
+            const at = accessOf(sim, j.b)?.seg ?? -1;
+            const over = overWater(r, e.node, via, u, take * TRAFFIC.tripsPerWorker, e.car, at);
+            cars += over.cars;
+            trips.offer(over.cars, () => pierSample(r, via, j.b.id, 'incommute', e.mode === 'road', sim));
+            continue;
+          }
           const n = take * TRAFFIC.tripsPerWorker * e.car;
           cars += n;
           flows.addLoad(u, n);
@@ -237,12 +276,21 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
         if (shoppers > 0 && cost - e.cost <= COMMUTE.maxShopTrip)
           for (const sh of r.shopsAt.get(u) ?? []) {
             if (sh.open <= 0 || shoppers <= 0 || !live(sh.b)) continue;
-            const take = Math.min(sh.open, shoppers);
+            const seats = via ? Math.floor(boats!.seats(via) / TRAFFIC.shopTripsPerResident) : Infinity;
+            const take = Math.min(sh.open, shoppers, seats);
+            if (take <= 0) continue;
             sh.open -= take;
             shoppers -= take;
             shopTotal += take;
             if (e.mode === 'rail') out.byRail += take;
             r.customers.set(sh.b.id, (r.customers.get(sh.b.id) ?? 0) + take);
+            if (via) {
+              const at = accessOf(sim, sh.b)?.seg ?? -1;
+              const over = overWater(r, e.node, via, u, take * TRAFFIC.shopTripsPerResident, e.car, at);
+              cars += over.cars;
+              trips.offer(over.cars, () => pierSample(r, via, sh.b.id, 'regionshop', e.mode === 'road', sim));
+              continue;
+            }
             const n = take * TRAFFIC.shopTripsPerResident * e.car;
             cars += n;
             flows.addLoad(u, n);
@@ -275,6 +323,7 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
       [{ node: hwNode, cost: 0 }],
       COMMUTE.maxCommute - approach,
       (u, cost) => {
+        const via = boats?.visit(dijkstra, u, cost, g.hasOneWay) ?? null;
         const o = r.origins.get(u);
         if (o)
           for (const e of o.list) {
@@ -287,8 +336,13 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
                 REGION.outShare,
             );
             if (idle <= 0) continue;
-            const take = Math.min(idle, jobs);
-            const t = cost + e.att.offset + approach;
+            const seats = via ? Math.floor(boats!.seats(via) / TRAFFIC.tripsPerWorker) : Infinity;
+            const take = Math.min(idle, jobs, seats);
+            if (take <= 0) continue;
+            const seg = accessOf(sim, e.b)?.seg ?? -1;
+            const over =
+              via && overWater(r, hwNode, via, u, take * TRAFFIC.tripsPerWorker, car * (1 - rail), seg);
+            const t = (over ? over.seconds : cost) + e.att.offset + approach;
             e.b.commute = (e.b.commute * e.b.employed + t * take) / (e.b.employed + take);
             e.b.employed += take;
             e.b.toRegion = take;
@@ -296,6 +350,11 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
             outTotal += take;
             const trainShare = rail;
             if (trainShare) out.byRail += take * trainShare;
+            if (over) {
+              cars += over.cars;
+              trips.offer(over.cars, () => pierSample(r, via, e.b.id, 'outcommute', true, sim));
+              continue;
+            }
             const n = take * TRAFFIC.tripsPerWorker * car * (1 - trainShare);
             cars += n;
             loads.set(u, (loads.get(u) ?? 0) + n);
@@ -339,11 +398,21 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
         g,
         [{ node, cost: 0 }],
         Infinity,
-        (u) => {
+        (u, cost) => {
+          const via = boats?.visit(dijkstra, u, cost) ?? null;
           const s = sights.get(u);
           if (s) {
             left.delete(u);
             for (const x of s) {
+              // (Those the boats have no room for see the town they came through instead.)
+              if (via) {
+                const there = Math.min(people * x.share * 2, boats!.seats(via));
+                if (there <= 0) continue;
+                const over = overWater(r, node, via, u, there, v.car, x.seg);
+                cars += over.cars;
+                trips.offer(over.cars, () => pierSample(r, via, x.id, 'visit', v.mode === 'road', sim));
+                continue;
+              }
               const n = people * x.share * 2 * v.car;
               cars += n;
               flows.addLoad(u, n);
@@ -420,6 +489,26 @@ function sample(
   return legs.length ? { from: 0, to: b.id, purpose, legs, weight: 1 } : null;
 }
 
+/** Somebody from out of town on their way to the ferry that takes them to `to` (or, going out to work, from it). */
+function pierSample(
+  r: RegionRoundInput,
+  via: Via,
+  to: number,
+  purpose: TripPurpose,
+  road: boolean,
+  sim: Sim,
+): TripSample | null {
+  let first = via;
+  while (first.before) first = first.before;
+  const pier = r.boats!.pierAt(first, 0);
+  if (purpose === 'outcommute') {
+    const legs = pier && outboundLegs(sim, r.g, pier);
+    return legs?.length ? { from: to, to: 0, purpose, legs, weight: 1, ferry: 'off' } : null;
+  }
+  const legs = inboundLegs(sim, r.g, first.from, pier, road);
+  return legs.length ? { from: 0, to, purpose, legs, weight: 1, ferry: 'to' } : null;
+}
+
 function visitSample(sim: Sim, g: RoadGraph, u: number, s: Sight, road: boolean): TripSample | null {
   const legs = inboundLegs(sim, g, u, s.acc, road);
   return legs.length ? { from: 0, to: s.id, purpose: 'visit', legs, weight: 1 } : null;
@@ -428,10 +517,15 @@ function visitSample(sim: Sim, g: RoadGraph, u: number, s: Sight, road: boolean)
 /** A resident driving out to work in a neighbouring town: home to the edge of the map. */
 function outboundSample(sim: Sim, g: RoadGraph, home: Building): TripSample | null {
   const acc = accessOf(sim, home);
+  const legs = acc && outboundLegs(sim, g, acc);
+  return legs?.length ? { from: home.id, to: 0, purpose: 'outcommute', legs, weight: 1 } : null;
+}
+
+/** The drive from a place in the city to the edge of the map. */
+function outboundLegs(sim: Sim, g: RoadGraph, from: { seg: number; s: number }): Leg[] | null {
   const hw = sim.state.highway;
   const len = sim.net.curve(hw.segment).length;
   const hwSeg = sim.state.net.segments.get(hw.segment)!;
   const outside = { seg: hw.segment, s: hwSeg.a === hw.connect ? len : 0 };
-  const legs = acc ? routeBetween(g, sim.net, acc, outside, (sg) => segSpeed(sim, sg)) : null;
-  return legs?.length ? { from: home.id, to: 0, purpose: 'outcommute', legs, weight: 1 } : null;
+  return routeBetween(g, sim.net, from, outside, (sg) => segSpeed(sim, sg));
 }

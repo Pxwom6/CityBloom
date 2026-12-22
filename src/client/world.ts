@@ -239,6 +239,9 @@ export class ClientWorld {
     this.lines = t.lines;
     this.stopUse = new Map(t.use);
     this.freight = t.freight;
+    if (JSON.stringify(t.joined.map((j) => j.seg)) !== JSON.stringify(this.joined.map((j) => j.seg)))
+      this.islandMemo = null;
+    this.joined = t.joined;
     this.transitVersion++;
   }
 
@@ -320,20 +323,55 @@ export class ClientWorld {
     return ROAD_TYPES[seg.type].capacity * this.capScale * (seg.oneway ? TRAFFIC.oneWayCapacity : 1);
   }
 
-  private islandMemo: { version: number; list: RoadIsland[]; of: Map<number, number> } | null = null;
+  private islandMemo: {
+    version: number;
+    list: RoadIsland[];
+    of: Map<number, number>;
+    over: Map<number, number>;
+  } | null = null;
+  /** The stretches of road only a ferry joins to the highway (City Life), as the sim has them. */
+  joined: TransitData['joined'] = [];
 
   /**
    * Roads that can't reach the highway (P1), as the sim works them out (the same graph, without
-   * closures), with each cut-off road's island; worked out once per change to the roads.
+   * closures), with each cut-off road's island; worked out once per change to the roads, or to what
+   * ferries join (City Life: `over` has the roads that reach it only by boat).
    */
-  roadIslands(): { list: RoadIsland[]; of: Map<number, number> } {
+  roadIslands(): NonNullable<ClientWorld['islandMemo']> {
     if (this.islandMemo?.version !== this.roadsVersion) {
-      const list = roadIslands(this.net, new RoadGraph(this.net), this.highway.connect);
+      const graph = new RoadGraph(this.net);
+      const joined = new Map<number, number>();
+      for (const j of this.joined) {
+        const seg = this.netState.segments.get(j.seg);
+        if (seg) joined.set(graph.componentOfNode(seg.a), j.seg);
+      }
+      const list = roadIslands(this.net, graph, this.highway.connect, joined);
       const of = new Map<number, number>();
       list.forEach((isl, i) => isl.segs.forEach((id) => of.set(id, i)));
-      this.islandMemo = { version: this.roadsVersion, list, of };
+      const over = new Map<number, number>();
+      if (joined.size)
+        for (const seg of this.netState.segments.values()) {
+          const j = joined.get(graph.componentOfNode(seg.a));
+          if (j !== undefined && ROAD_TYPES[seg.type].access) over.set(seg.id, j);
+        }
+      this.islandMemo = { version: this.roadsVersion, list, of, over };
     }
     return this.islandMemo;
+  }
+
+  /** The road a civic building faces, or null. */
+  roadBy(civic: number): number | null {
+    const c = this.civics.get(civic);
+    const def = c && CIVIC.get(c.def);
+    if (!c || !def) return null;
+    const hit = this.net.nearestSegment(c, def.d + 12, (s) => ROAD_TYPES[this.net.segment(s).type].access);
+    return hit?.seg ?? null;
+  }
+
+  /** How it stands with the boats to a road only a ferry joins to the highway (City Life), or null. */
+  boatsTo(segId: number): TransitData['joined'][number] | null {
+    const j = this.roadIslands().over.get(segId);
+    return (j !== undefined && this.joined.find((x) => x.seg === j)) || null;
   }
 
   /** What kind of junction a node is (mirrors junctionKind in the sim, M19). */

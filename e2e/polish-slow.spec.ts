@@ -12,8 +12,7 @@ closeContextsAfterEach();
 
 const PHONE = phone('iPhone 13', 'portrait');
 const shell = (p: Page) => p.evaluate(() => window.__game!.getShell());
-const ready = (p: Page) =>
-  p.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+const ready = (p: Page) => p.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
 
 test.describe('part of the game doesn’t arrive', () => {
   // (The service worker would answer for the network.)

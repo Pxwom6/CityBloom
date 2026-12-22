@@ -53,6 +53,9 @@ export interface Join {
   pts: Float32Array;
   a: Leg;
   b: Leg;
+  /** Metres right of the centre line on the one leg and the next. */
+  offA: number;
+  offB: number;
   /** Round a roundabout: its radius, the angle it comes on at, and how far along it does and leaves. */
   r: number;
   a0: number;
@@ -60,8 +63,12 @@ export interface Join {
   leave: number;
   /** Turning back in the road: every lane it sweeps, and where along them. */
   sweeps: number[] | null;
-  /** Which other ways across the same junction it meets. */
-  clash: Map<number, boolean>;
+  /**
+   * All of the way over the junction, from the line it waits at till it is clear (x, z and metres from
+   * the start of the join); and for each other way over, how far along that one it still meets this.
+   */
+  over: Float32Array | null;
+  meets: Map<number, number>;
 }
 
 /** What vehicles need to know about a junction (M19). */
@@ -76,6 +83,8 @@ export interface NodeInfo {
   /** By road: how far short of the middle a vehicle's nose waits, and how far past it its tail is clear. */
   stop: Map<number, number>;
   clear: Map<number, number>;
+  /** The line's distance from the middle before it was brought in on a road too short for it. */
+  reach: Map<number, number>;
 }
 
 /** Speed round a roundabout's ring, metres per tick (about 25 km/h at VEHICLE_SPEED_SCALE). */
@@ -211,7 +220,7 @@ export class RoadShape {
   joinPoint(j: Join, u: number, out: Point): void {
     const n = j.pts.length / 2;
     if (n < 2 || j.length <= 0) {
-      this.legPoint(j.b, j.lead, this.offsetOf(j.b, j.to), out);
+      this.legPoint(j.b, j.lead, j.offB, out);
       return;
     }
     const f = Math.max(0, Math.min(1, u / j.length)) * (n - 1);
@@ -230,10 +239,6 @@ export class RoadShape {
       const s = j.b.s0 + Math.sign(j.b.s1 - j.b.s0) * j.lead * (2 * w - 1);
       out.y = this.heightOn(j.b.seg, s, x, z);
     }
-  }
-
-  private offsetOf(l: Leg, key: number): number {
-    return this.offset(l.seg, (key & 1) as Line);
   }
 
   // Junctions ---------------------------------------------------------------------------------------
@@ -257,11 +262,13 @@ export class RoadShape {
       r: n?.roundabout ?? 0,
       stop: new Map(),
       clear: new Map(),
+      reach: new Map(),
     };
     if (!n || segs.length < 2) return info;
     const roads = segs.filter((s) => !isRail(net.segment(s).type));
     const set = (seg: number, stop: number, clear: number) => {
       const most = net.curve(seg).length * 0.42;
+      info.reach.set(seg, stop);
       info.stop.set(seg, Math.min(stop, most));
       info.clear.set(seg, Math.min(clear, most));
     };
@@ -333,7 +340,8 @@ export class RoadShape {
     const roomA = Math.abs(a.s1 - a.s0) * 0.5;
     const roomB = Math.abs(b.s1 - b.s0) * 0.5;
     const node = this.endNode(a);
-    if (node < 0 || node !== this.startNode(b) || a.seg === b.seg) return this.build(a, b, la, lb, roomA, roomB);
+    if (node < 0 || node !== this.startNode(b) || a.seg === b.seg)
+      return this.build(a, b, la, lb, roomA, roomB);
     let of = this.joins.get(ka);
     if (!of) this.joins.set(ka, (of = new Map()));
     let j = of.get(kb);
@@ -366,15 +374,17 @@ export class RoadShape {
       pts: new Float32Array(0),
       a,
       b,
+      offA: this.offset(a.seg, la),
+      offB: this.offset(b.seg, lb),
       r: 0,
       a0: 0,
       enter: 0,
       leave: 0,
       sweeps: null,
-      clash: new Map(),
+      over: null,
+      meets: new Map(),
     };
-    const offA = this.offset(a.seg, la);
-    const offB = this.offset(b.seg, lb);
+    const { offA, offB } = j;
     if (a.seg === b.seg && Math.abs(a.s1 - b.s0) < 0.5) {
       if (fa === fb) return j;
       this.back(j, a, b, offA, offB, shared ? Math.min(limA, limB) : 0);
@@ -545,23 +555,44 @@ export class RoadShape {
     j.speed = Math.min(j.speed, sharp > 1e-3 ? Math.max(0.75, 0.62 / Math.sqrt(sharp)) : Infinity);
   }
 
-  /** Do two ways across a junction meet? The same road out, or lines that come within a car's width. */
-  clash(a: Join, b: Join): boolean {
-    let hit = a.clash.get(b.id);
-    if (hit !== undefined) return hit;
-    hit = a.to === b.to;
-    const near = a.long || b.long ? 3 : 2.4;
-    const p = a.pts;
-    const q = b.pts;
-    for (let i = 0; !hit && i < p.length; i += 2)
-      for (let k = 0; k < q.length; k += 2)
+  /** Points along the whole way over a junction, the bits of road either side of the bend included. */
+  private over(j: Join): Float32Array {
+    if (j.over) return j.over;
+    const out: number[] = [];
+    const n = this.node(j.node);
+    const lenA = Math.abs(j.a.s1 - j.a.s0);
+    for (let d = n.stop.get(j.a.seg) ?? 0; d > j.cut + 0.4; d -= 1.5) {
+      const p = this.at(j.a, lenA - d, j.offA);
+      out.push(p.x, p.z, j.cut - d);
+    }
+    const steps = j.pts.length / 2 - 1;
+    for (let i = 0; i <= steps; i++) out.push(j.pts[i * 2]!, j.pts[i * 2 + 1]!, (j.length * i) / steps);
+    for (let d = j.lead + 1.5; d < (n.clear.get(j.b.seg) ?? 0) + 1.4; d += 1.5) {
+      const p = this.at(j.b, d, j.offB);
+      out.push(p.x, p.z, j.length + d - j.lead);
+    }
+    return (j.over = new Float32Array(out));
+  }
+
+  /**
+   * How far along way `b` over a junction (metres from the start of its join) it still meets way `a`:
+   * their lines come within a vehicle's width, or they leave by the same lane. -Infinity if never.
+   */
+  meets(a: Join, b: Join): number {
+    let end = a.meets.get(b.id);
+    if (end !== undefined) return end;
+    end = a.to === b.to ? b.length : -Infinity;
+    const near = a.long || b.long ? 3 : 2.5;
+    const p = this.over(a);
+    const q = this.over(b);
+    for (let k = q.length - 3; k >= 0 && q[k + 2]! > end; k -= 3)
+      for (let i = 0; i < p.length; i += 3)
         if ((p[i]! - q[k]!) ** 2 + (p[i + 1]! - q[k + 1]!) ** 2 < near * near) {
-          hit = true;
+          end = q[k + 2]!;
           break;
         }
-    a.clash.set(b.id, hit);
-    b.clash.set(a.id, hit);
-    return hit;
+    a.meets.set(b.id, end);
+    return end;
   }
 }
 
@@ -615,16 +646,5 @@ function curveBetween(
       kb = (v * 2) / 3;
     }
   }
-  bezier(
-    out,
-    p.x,
-    p.z,
-    p.x + p.hx * ka,
-    p.z + p.hz * ka,
-    q.x - q.hx * kb,
-    q.z - q.hz * kb,
-    q.x,
-    q.z,
-    n,
-  );
+  bezier(out, p.x, p.z, p.x + p.hx * ka, p.z + p.hz * ka, q.x - q.hx * kb, q.z - q.hz * kb, q.x, q.z, n);
 }

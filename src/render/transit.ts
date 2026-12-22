@@ -14,10 +14,13 @@ import {
 import type { ClientWorld } from '../client/world';
 import { ROAD_TYPES } from '../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
-import type { Leg } from '../sim/systems/graph';
 import { ModelBuilder, type ModelData } from './assets/builder';
 import { VEHICLE_MODELS } from './vehicles';
 import { uploadInstances } from './geom';
+import { LoopLines } from './loopLines';
+import { RoadFlow, type Mover } from './roadFlow';
+import { LONG, type HeightOn } from './roadShape';
+import { pose } from './vehiclePose';
 
 const SHELTER = new Color('#e9e6de');
 const ROOF = new Color('#2f5d9e');
@@ -64,16 +67,9 @@ function toGeometry(m: ModelData): BufferGeometry {
   return g;
 }
 
-interface LineRun {
-  legs: Leg[];
-  cum: number[];
-  length: number;
-  buses: number;
-}
-
 /**
- * Bus stops (shelters beside the road) and the buses running each depot's loop. Buses are spaced
- * evenly round the loop and driven by the display clock, so they keep going at every speed.
+ * Bus stops (shelters beside the road) and the buses running each depot's loop (render/loopLines.ts):
+ * they drive among the traffic by its rules and stand a moment at every stop.
  */
 export class TransitRenderer {
   readonly group = new Group();
@@ -81,7 +77,6 @@ export class TransitRenderer {
   private tramStops: InstancedMesh;
   private buses: InstancedMesh;
   private version = -1;
-  private runs: LineRun[] = [];
   private m = new Matrix4();
   private q = new Quaternion();
   private p = new Vector3();
@@ -89,14 +84,28 @@ export class TransitRenderer {
   private up = new Vector3(0, 1, 0);
   /** Latest bus positions (tests and stats), and each bus's place this frame (the follow camera). */
   busCount = 0;
-  readonly busPoses: { x: number; y: number; z: number }[] = [];
+  readonly busPoses: Mover[] = [];
   /** Where each stop's shelter stands (for picking, M20). */
   shelters: { id: number; x: number; z: number }[] = [];
 
+  readonly flow: RoadFlow;
+  private lines: LoopLines;
+
   constructor(
     private world: ClientWorld,
-    private heightOn: (seg: number, s: number, x: number, z: number) => number,
+    heightOn: HeightOn,
+    flow?: RoadFlow,
   ) {
+    this.flow = flow ?? new RoadFlow(world, heightOn);
+    this.lines = new LoopLines(world, this.flow, {
+      mode: 'bus',
+      line: LONG,
+      half: 5.5,
+      axle: 3.9,
+      // A street's pace, a little under the cars'.
+      top: (40 / 3.6) * VEHICLE_SPEED_SCALE * 0.85,
+      dwell: 12,
+    });
     const mat = new MeshLambertMaterial({ vertexColors: true });
     this.stops = new InstancedMesh(toGeometry(shelterModel()), mat, 1024);
     this.stops.count = 0;
@@ -141,14 +150,6 @@ export class TransitRenderer {
     this.stops.instanceMatrix.needsUpdate = true;
     this.tramStops.count = j;
     this.tramStops.instanceMatrix.needsUpdate = true;
-    // Buses only here; trains have their own renderer (M20).
-    this.runs = w.lines
-      .filter((l) => l.mode === 'bus' && l.legs.every((x) => w.netState.segments.has(x.seg)))
-      .map((l) => {
-        const cum = [0];
-        for (const x of l.legs) cum.push(cum[cum.length - 1]! + Math.abs(x.s1 - x.s0));
-        return { legs: l.legs, cum, length: cum[cum.length - 1]!, buses: l.buses };
-      });
   }
 
   update(displayTick: number): void {
@@ -156,36 +157,15 @@ export class TransitRenderer {
       this.version = this.world.transitVersion;
       this.rebuild();
     }
+    this.lines.sync(displayTick);
+    this.flow.advance(displayTick);
     let n = 0;
-    const net = this.world.net;
-    for (const run of this.runs) {
-      if (run.length <= 0) continue;
-      const v = (40 / 3.6) * VEHICLE_SPEED_SCALE * 0.8; // metres per tick at a street's pace
-      for (let k = 0; k < run.buses && n < 256; k++) {
-        const d = (((displayTick * v + (k * run.length) / run.buses) % run.length) + run.length) % run.length;
-        let li = 0;
-        while (li < run.legs.length - 1 && run.cum[li + 1]! < d) li++;
-        const l = run.legs[li]!;
-        const t = d - run.cum[li]!;
-        const curve = net.curve(l.seg);
-        const dir = l.s1 >= l.s0 ? 1 : -1;
-        const sArc = Math.max(0, Math.min(curve.length, l.s0 + dir * t));
-        const pt = curve.pointAt(sArc);
-        const tan = curve.tangentAt(sArc);
-        const hx = tan.x * dir;
-        const hz = tan.z * dir;
-        const x = pt.x - hz * 2.4;
-        const z = pt.z + hx * 2.4;
-        this.p.set(x, this.heightOn(l.seg, sArc, x, z) + 0.25, z);
-        const pose = this.busPoses[n] ?? (this.busPoses[n] = { x: 0, y: 0, z: 0 });
-        pose.x = this.p.x;
-        pose.y = this.p.y;
-        pose.z = this.p.z;
-        this.q.setFromAxisAngle(this.up, -Math.atan2(hz, hx));
-        this.m.compose(this.p, this.q, this.s);
-        this.buses.setMatrixAt(n++, this.m);
+    for (const loop of this.lines.loops)
+      for (const m of loop.movers) {
+        if (n >= 256 || m.gone) continue;
+        this.busPoses[n] = m;
+        this.buses.setMatrixAt(n++, pose(this.m, m, 0.25));
       }
-    }
     this.buses.count = n;
     uploadInstances(this.buses);
     this.busCount = n;

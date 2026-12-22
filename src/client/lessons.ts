@@ -96,7 +96,7 @@ export const LESSONS: Lesson[] = [
       {
         id: 'trafficMap',
         title: 'Where are the jams?',
-        text: 'Open the data maps and pick Traffic. Red roads are full; green ones have room.',
+        text: 'Open the data maps and pick Traffic. Dark red roads are full; pale ones have room.',
         target: 'tool-maps',
         done: (g) => saw(g, 'map:traffic'),
       },
@@ -128,7 +128,7 @@ export const LESSONS: Lesson[] = [
       {
         id: 'trafficWatch',
         title: 'Watch it work',
-        text: 'Press play. At rush hour, look at the Traffic map again: fewer red roads, and people on the bus.',
+        text: 'Press play. At rush hour, look at the Traffic map again: fewer dark red roads, and people on the bus.',
         target: 'speed-1',
       },
       finish('traffic and transit'),

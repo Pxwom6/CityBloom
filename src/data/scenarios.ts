@@ -278,7 +278,7 @@ export const SCENARIOS: ScenarioDef[] = [
     disasters: false,
     elections: false,
     hints: [
-      'The traffic map shades junctions as discs: a red one is where cars queue to get through.',
+      'The traffic map shades junctions as discs: a dark red one is where cars queue to get through.',
       'A roundabout passes far more traffic than a plain junction: pick Roundabout in the road tool and click the crossroads, or click one of its roads.',
       'A city highway round the town, joined by ramps, takes trucks off the crossroads too.',
     ],

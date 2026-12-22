@@ -419,7 +419,7 @@ export class DisasterRenderer {
     // Closed roads.
     const damaged = d.damaged.filter((id) => w.netState.segments.has(id));
     this.closures.show(
-      damaged.map((id) => ({ curve: w.net.curve(id), v: [1, 1], half: 3.2 })),
+      damaged.map((id) => ({ curve: w.net.curve(id), v: [0.75, 0.75], half: 3.2 })),
       'traffic',
     );
     const m = new Matrix4();

@@ -18,6 +18,7 @@ import { TRAM, TRANSIT } from '../data/balance';
 import { POLICY, type PolicyId } from '../data/policies';
 import { districtColour } from '../client/districtView';
 import { MAPS } from '../client/overlay';
+import { RAMP_STOPS, rampGradient } from '../client/ramps';
 import { onBuildMenu } from '../client/buildMenu';
 import {
   IconMilitary,
@@ -1240,14 +1241,6 @@ export function MapLegend() {
   const res = game.overlay.last;
   if (!game.overlay.active || !res) return null;
   const name = MAPS.find((m) => m.id === game.overlay.active)?.name ?? '';
-  const grad =
-    res.ramp === 'traffic'
-      ? 'linear-gradient(90deg, #3a9e5c, #9cc24a, #e8b43a, #e0662f, #b3261e)'
-      : res.ramp === 'diverging'
-        ? 'linear-gradient(90deg, #e34948, #f0efec, #2a78d6)'
-        : res.ramp === 'hazard'
-          ? 'linear-gradient(90deg, #fff0a8, #ffd24a, #f08a24, #d12a1f, #5a0f2e)'
-          : 'linear-gradient(90deg, #cde2fb, #9ec5f4, #6da7ec, #3987e5, #256abf, #184f95, #0d366b)';
   return (
     <div
       class={`legend panel ${game.panel === 'budget' ? 'beside-budget' : game.panel ? 'beside-panel' : ''} ${
@@ -1263,7 +1256,7 @@ export function MapLegend() {
           ×
         </button>
       </div>
-      <div class="legend-bar" style={{ background: grad }} />
+      <div class="legend-bar" style={{ background: rampGradient(res.ramp) }} />
       <div class="legend-labels">
         <span>{res.legend[0]}</span>
         <span>{res.legend[1]}</span>
@@ -1279,20 +1272,21 @@ export function MapLegend() {
       {game.overlay.active === 'radiation' && (
         <div class="legend-bands" data-testid="radiation-bands">
           <span>
-            <i style={{ background: '#fff0a8' }} /> In the air
+            <i style={{ background: RAMP_STOPS.hazard[0] }} /> In the air
           </span>
           <span>
-            <i style={{ background: '#f08a24' }} /> On open ground
+            <i style={{ background: RAMP_STOPS.hazard[2] }} /> On open ground
           </span>
           <span>
-            <i style={{ background: '#d12a1f' }} /> Closed: nothing can be built
+            <i style={{ background: RAMP_STOPS.hazard[3] }} /> Closed: nothing can be built
           </span>
         </div>
       )}
       {game.overlay.active === 'traffic' && (
         <div class="legend-note muted" data-testid="traffic-legend-note">
           Discs: junctions and roundabouts · Chevrons: one-way roads and ramps
-          {game.world.roadIslands().list.length > 0 && ' · Red with no cars: no road link to the highway'}
+          {game.world.roadIslands().list.length > 0 &&
+            ' · Dark red with no cars: no road link to the highway'}
         </div>
       )}
     </div>

@@ -131,6 +131,11 @@ export class BulldozeTool implements Tool {
       if (r.ok) this.game.audio?.play('bulldoze');
       this.hover = null;
       this.highlight(null);
+      // (It read "Bulldoze Ferry pier" over bare ground until the mouse moved.)
+      if (r.ok && this.game.tools.activeId === 'bulldoze') {
+        this.seq++;
+        this.game.setHint(null);
+      }
     });
   }
 
@@ -180,6 +185,7 @@ export class BulldozeTool implements Tool {
         text: `Clear ${this.nameOf(t)}?${more ? ' ' + more : ''}`,
         yes: 'Clear it',
         no: 'Keep it',
+        danger: true,
         onYes: () => {
           this.asked = null;
           this.clear(t);

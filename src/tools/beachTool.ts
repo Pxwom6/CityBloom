@@ -290,6 +290,7 @@ export class BeachTool implements Tool {
       text: paint ? `Lay ${plots(n)} for ${money(pre.cost)}?` : `Take up ${plots(n)}? Nothing is paid back.`,
       yes: paint ? 'Lay it' : 'Take it up',
       no: 'Cancel',
+      danger: !paint,
       onYes: () => {
         this.asked = null;
         void this.game.dispatch(cmd).then((r) => {

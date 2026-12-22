@@ -144,6 +144,31 @@ export function markMore(row: HTMLElement): () => void {
   };
 }
 
+/**
+ * Where a row that scrolls sideways should scroll to for a button (`left` from the start of the row's content)
+ * to stand clear of its faded ends, `room` px in: where it is already, if it does.
+ */
+export function scrollFor(
+  scrollLeft: number,
+  width: number,
+  content: number,
+  left: number,
+  size: number,
+  room = 56,
+): number {
+  let to = scrollLeft;
+  if (left + size + room > to + width) to = left + size + room - width;
+  if (left - room < to) to = left - room;
+  return Math.max(0, Math.min(content - width, to));
+}
+
+/** Bring a button of a sideways-scrolling row into plain view (`scrollFor`). */
+export function bringIn(row: HTMLElement, el: HTMLElement): void {
+  const left = el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
+  const to = scrollFor(row.scrollLeft, row.clientWidth, row.scrollWidth, left, el.offsetWidth);
+  if (Math.abs(to - row.scrollLeft) > 1) row.scrollLeft = to;
+}
+
 export interface Box {
   left: number;
   top: number;

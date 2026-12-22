@@ -113,3 +113,9 @@
   border-radius: 50%;
   background: var(--color-accent-strong);
 }
+/* (On its corner: inside, it hid the last of the button's three dots.) */
+:is(#ui[data-bars='compact'], .topbar.fold)
+  .more-toggle:has(~ .topbar-panels .life-dot):not(:has(~ .topbar-panels .badge))::after {
+  top: -3px;
+  right: -3px;
+}

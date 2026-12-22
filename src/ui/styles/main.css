@@ -3974,6 +3974,12 @@ body {
   pointer-events: auto;
   font-size: var(--font-size-sm);
 }
+/* (Beside an open panel, as the guide's cards are: the City panel lay over the raiders and the button to see them.) */
+#ui:is([data-width='m'], [data-width='l']):has(aside.panel:is(.advisors, .budget)) .battle-bar {
+  left: calc(28rem + 2 * var(--space-3));
+  transform: none;
+  max-width: min(36rem, calc(100vw - 28rem - 3 * var(--space-3)));
+}
 .battle-sides {
   display: flex;
   align-items: center;

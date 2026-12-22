@@ -128,7 +128,13 @@ export function TopBar() {
       data-testid="topbar"
       data-fold={fold || undefined}
     >
-      {st.scenario ? <GoalsButton /> : <span class="city">{st.cityName}</span>}
+      {st.scenario ? (
+        <GoalsButton />
+      ) : (
+        <span class="city" title={st.cityName}>
+          {st.cityName}
+        </span>
+      )}
       <RoomChip />
       <span class="divider" />
       <button

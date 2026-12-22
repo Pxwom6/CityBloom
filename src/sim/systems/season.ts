@@ -401,7 +401,7 @@ function fullTime(sim: Sim, season: Season, m: Match, f: Festivals): void {
     kind: 'matchResult',
     id: m.civic,
     info: {
-      us: sim.state.options.cityName,
+      us: sim.state.cityName,
       them: m.name,
       home: h,
       away: a,
@@ -458,7 +458,7 @@ function decideLeague(sim: Sim, season: Season): void {
 function win(sim: Sim, season: Season, m: Match | undefined, title: TitleKind): void {
   season.titles[title]++;
   if (m) m.won = title;
-  sim.events.push({ kind: 'titleWon', id: m?.civic ?? 0, info: { title, us: sim.state.options.cityName } });
+  sim.events.push({ kind: 'titleWon', id: m?.civic ?? 0, info: { title, us: sim.state.cityName } });
   // (The history is for a city's whole life: the league and the cup are marked in it, the plate isn't.)
   if (title === 'league' || title === 'cup') chronicleEvent(sim, 'title', title);
   if (sim.state.festivals?.club && LEAGUE.prizes[title]) sim.earn(LEAGUE.prizes[title], 'prizeMoney');

@@ -472,7 +472,7 @@ export function battleLayout(sim: Sim, spec: LayoutSpec): BattleLayout {
   const mods = researchMods(sim);
   return {
     v: BATTLE_VERSION,
-    city: s.options.cityName,
+    city: s.cityName,
     tick: s.tick,
     box,
     nodes,

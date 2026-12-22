@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { challengeFor } from '../src/data/challenges';
 import { lifeReady } from '../src/data/cityLife';
@@ -204,6 +205,19 @@ describe.skipIf(!lifeReady('festivals'))('a year at the stadium', () => {
     expect(odd.state.festivals?.season).toBeUndefined();
     odd.advance(3 * TICKS_PER_MONTH);
     expect(odd.state.festivals!.season!.table).toHaveLength(LEAGUE.teams);
+  });
+
+  it('plays under the city’s name as it is now, not the one it was founded with', () => {
+    const { sim } = stadiumTown('season-n', { cityName: 'Oldham Green' });
+    expect(sim.dispatch({ type: 'renameCity', name: 'Newbridge' })).toMatchObject({ ok: true });
+    const events: SimEvent[] = [];
+    const result = () => events.find((e) => e.kind === 'matchResult');
+    until(sim, () => !!result(), events);
+    expect(result()!.info!.us).toBe('Newbridge');
+    // (Nor does a battle's record or a page's score board go by the first name: only a save's own options do.)
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
+    const old = files.filter((f) => readFileSync(`src/${f}`, 'utf8').includes('options.cityName'));
+    expect(old.map((f) => f.replaceAll('\\', '/'))).toEqual(['sim/sim.ts']);
   });
 
   it('no season in a challenge’s city while its run is on, nor in a quick match’s', () => {

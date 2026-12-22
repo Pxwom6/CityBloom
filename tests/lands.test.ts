@@ -17,7 +17,7 @@ import { pumpWouldGive } from '../src/sim/systems/utilities';
 import { checkMap, mapFromGenerator } from '../src/sim/terrain/customMap';
 import { TERRAIN_VERSION, TerrainGen } from '../src/sim/terrain/generate';
 import { Terrain } from '../src/sim/terrain/terrain';
-import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
 import { BERTH_DEPTH } from '../src/sim/world/civic';
 import { roadsidePose } from './helpers';
 
@@ -227,6 +227,50 @@ describe('the islands', () => {
     }
     expect(inland / a / 255).toBeGreaterThan(0.7);
     expect(shore / b / 255).toBeLessThan(0.4);
+  });
+});
+
+describe('the desert’s year', () => {
+  it('is never hotter than 45°, and a heatwave is over when it isn’t hot', () => {
+    let most = -Infinity;
+    let least = Infinity;
+    const hot = new Map<number, number>();
+    for (const seed of SEEDS.slice(0, 6)) {
+      const sim = Sim.create({ seed, preset: 'desert', disasters: false });
+      sim.state.weather.intensity = 3;
+      for (let h = 0; h < 24 * 12 * 3; h++) {
+        sim.advance(TICKS_PER_HOUR);
+        const w = sim.state.weather;
+        most = Math.max(most, w.temp);
+        if (w.kind !== 'heat') continue;
+        const { month } = dateOf(sim.tick);
+        hot.set(month, (hot.get(month) ?? 0) + 1);
+        least = Math.min(least, w.mean);
+      }
+    }
+    expect(most).toBeLessThanOrEqual(45);
+    expect(most).toBeGreaterThan(41);
+    // Summer has them, winter none, and the coolest day called one is a hot day.
+    expect(hot.get(6)! + hot.get(7)!).toBeGreaterThan(20);
+    for (const month of [10, 11, 0, 1, 2]) expect(hot.get(month), `month ${month}`).toBeUndefined();
+    expect(least).toBeGreaterThanOrEqual(28);
+  });
+
+  it('a hot spell that outlasts the summer goes on as fine weather to its own end', () => {
+    const sim = Sim.create({ seed: 'dry', preset: 'desert', disasters: false });
+    sim.testMode = true;
+    while (dateOf(sim.tick).month !== 8) sim.advance(TICKS_PER_MONTH);
+    sim.dispatch({ type: 'cheat', cheat: 'weather', kind: 'heat', strength: 1, hours: 60 });
+    const { until } = sim.state.weather;
+    sim.advance(TICKS_PER_HOUR);
+    expect(sim.state.weather.kind).toBe('heat');
+    while (sim.state.weather.kind === 'heat') {
+      expect(sim.state.weather.mean).toBeGreaterThanOrEqual(28);
+      sim.advance(TICKS_PER_HOUR);
+    }
+    expect(sim.tick).toBeLessThan(until);
+    expect(sim.state.weather).toMatchObject({ kind: 'clear', strength: 0, until });
+    expect(sim.state.weather.mean).toBeLessThan(28);
   });
 });
 

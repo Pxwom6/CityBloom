@@ -529,7 +529,7 @@ const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
 /** The match on today: who, the score as it stands, and the way there. */
 function Today({ game, m }: { game: Game; m: MatchSummary }) {
-  const us = clubOf(game.world.options.cityName);
+  const us = clubOf(game.world.stats.cityName);
   const them = clubOf(m.name, us);
   const s = scoreAt(m, game.world.displayTick);
   const when =
@@ -569,7 +569,7 @@ function Today({ game, m }: { game: Game; m: MatchSummary }) {
 
 /** What comes next, and how it looks: the three chances as one bar, said in words too. */
 function Next({ game, s }: { game: Game; s: SeasonReport }) {
-  const us = clubOf(game.world.options.cityName);
+  const us = clubOf(game.world.stats.cityName);
   const them = s.next.name ? clubOf(s.next.name, us) : null;
   const d = dateOf(s.next.at);
   const o = s.next.odds;
@@ -605,7 +605,7 @@ function Next({ game, s }: { game: Game; s: SeasonReport }) {
 }
 
 function Table({ game, s }: { game: Game; s: SeasonReport }) {
-  const us = clubOf(game.world.options.cityName);
+  const us = clubOf(game.world.stats.cityName);
   return (
     <table class="league" data-testid="league-table">
       <caption>
@@ -711,7 +711,7 @@ function Team({
   onBack: (v: FestivalSize) => void;
 }) {
   const s = r.season;
-  const us = clubOf(game.world.options.cityName);
+  const us = clubOf(game.world.stats.cityName);
   const place = s ? s.table.findIndex((t) => t.team === 0) : -1;
   const back = r.club === 'none' ? null : LEAGUE.backing[r.club];
   return (
@@ -768,7 +768,7 @@ export function guestWords(
   const how = walker ? 'Walking' : 'Driving';
   if (game.world.civics.get(trip.to)?.def === 'stadium')
     return [
-      walker ? `${clubOf(game.world.options.cityName).name} supporter` : 'Match-day fan',
+      walker ? `${clubOf(game.world.stats.cityName).name} supporter` : 'Match-day fan',
       home
         ? `${how} home from the match`
         : walker

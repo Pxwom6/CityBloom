@@ -493,7 +493,7 @@ export function startHomeBattle(sim: Sim, r: Raid): void {
       readiness: r.readiness,
       ...(mods ? { mods } : {}),
     },
-    defender: { name: s.options.cityName, color: 0x3a78c8 },
+    defender: { name: s.cityName, color: 0x3a78c8 },
     orders: [],
     caps: { maxCollapse: SKIRMISH.maxCollapse, maxWreck: SKIRMISH.maxWreck },
   });
@@ -781,7 +781,7 @@ export function liveBattleInput(sim: Sim, call: LiveCall): { input: BattleInput 
       readiness: f.readiness,
       ...(f.mods ? { mods: f.mods } : {}),
     },
-    defender: { name: s.options.cityName, color: 0x3a78c8 },
+    defender: { name: s.cityName, color: 0x3a78c8 },
     orders: [],
     caps: { maxCollapse: SKIRMISH.maxCollapse, maxWreck: SKIRMISH.maxWreck },
   });

@@ -78,7 +78,7 @@ export function awayCity(city: Sim, e: Expedition): AwayCity {
   const known = computer && revealed(city, n) ? INTEL.revealReadiness : 0;
   return {
     seed: s.options.seed,
-    cityName: s.options.cityName,
+    cityName: s.cityName,
     // Forward supply (M37) keeps a force away readier.
     readiness: Math.min(1, w.readiness + researchEffect(city, 'forwardReadiness') + known),
     expedition: { id: e.id, route: e.route, target: e.target, stance: e.stance },

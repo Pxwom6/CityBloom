@@ -14,8 +14,8 @@ const TALL = 12;
  * picked by the ground they are on, and a click on a tower picked whoever was in the street behind it.
  */
 export function inSight(
-  world: Pick<ClientWorld, 'buildingAt'>,
-  heightOf: (building: number) => number,
+  world: Pick<ClientWorld, 'buildingAt' | 'civicAt'>,
+  heights: { buildings: ReadonlyMap<number, number>; civics: ReadonlyMap<number, number> },
   camera: Point,
   ground: Point,
 ): boolean {
@@ -23,10 +23,14 @@ export function inSight(
   const len = Math.hypot(dx, dy, dz);
   for (let t = 0; t < len - 6; t += 2) {
     const k = t / len;
+    const [x, y, z] = [camera.x + dx * k, camera.y + dy * k, camera.z + dz * k];
+    const over = (b: { id: number; y: number } | null, tall: ReadonlyMap<number, number>) => {
+      const high = (b && tall.get(b.id)) ?? 0;
+      return !!b && high > TALL && y <= b.y + high;
+    };
     // (Its walls, not its lot's edge.)
-    const b = world.buildingAt(camera.x + dx * k, camera.z + dz * k, -3);
-    const high = b ? heightOf(b.id) : 0;
-    if (b && high > TALL && camera.y + dy * k <= b.y + high) return false;
+    if (over(world.buildingAt(x, z, -3), heights.buildings)) return false;
+    if (over(world.civicAt(x, z, 0.75), heights.civics)) return false;
   }
   return true;
 }

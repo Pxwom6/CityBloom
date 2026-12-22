@@ -375,7 +375,8 @@ export class ClientWorld {
   }
 
   /** Civic building whose footprint contains (x, z). */
-  civicAt(x: number, z: number): CivicData | null {
+  /** The city building at a spot, or (`share` under 1) only where its middle is: a clock tower's square isn't tall. */
+  civicAt(x: number, z: number, share = 1): CivicData | null {
     for (const id of this.civHash.queryPoint(x, z, 0)) {
       const c = this.civics.get(id)!;
       const d = CIVIC.get(c.def);
@@ -386,7 +387,7 @@ export class ClientWorld {
       const dz = z - c.z;
       const lx = dx * ca + dz * sa;
       const lz = -dx * sa + dz * ca;
-      if (Math.abs(lx) <= d.w / 2 && Math.abs(lz) <= d.d / 2) return c;
+      if (Math.abs(lx) <= (d.w / 2) * share && Math.abs(lz) <= (d.d / 2) * share) return c;
     }
     return null;
   }

@@ -608,8 +608,9 @@ hand). Calls: DECISIONS "M41"; design: DESIGN §3.35; SPEC_REVIEW "M41". Numbers
   m48-submit pass. **Failing here, and the same on the build before the phase end (6eb76c5), so not the phase end's
   doing**: every peer-to-peer join under Playwright on this Mac, in its Chromium and in Chrome (m30-rooms p2p,
   f2-trystero, m43-phone's peer-to-peer match; the online ones pass; they passed in the cloud VM at M49): put down
-  then to macOS and WebRTC, since found to be two software-drawn pages starving each other (Known issues); and m44-challenge's first test, whose page reaches
-  the main menu about 30 s late in that spec only, so the menu's challenge line isn't filled within the check's 30 s
+  then to macOS and WebRTC, since found to be two software-drawn pages starving each other (Known issues); and
+  m44-challenge's first test, whose page reaches the main menu about 30 s late in that spec only, so the menu's
+  challenge line isn't filled within the check's 30 s
   (in a probe of the same steps it fills in a second after the menu; the challenge plays, posts and replays in the
   playthrough and in m44-phone). Both under Known issues.
 - **Cross-browser** (`XB_FIREFOX=0 npm run xbrowser`): Chromium and WebKit give Node's state hash at every month end
@@ -2035,8 +2036,7 @@ _Checks that need a real new player (phase 6). Each milestone adds its own._
 - **Ran on the Mac at the phase-6 end**: m30-rooms online, m30-lobby, m31-together and m49-join pass; m30-rooms p2p,
   f2-trystero and m43-phone's peer-to-peer match fail under Playwright here (Chromium and Chrome, the build before
   the phase end too: starved by software drawing, Known issues; they pass on the GPU), so peer-to-peer between real
-  machines stays below. fix-layout (all 26, P13 and
-  P14 included) and fixes-ui pass.
+  machines stays below. fix-layout (all 26, P13 and P14 included) and fixes-ui pass.
 - Multiplayer review, e2e the cloud VM ran (October 2026, Playwright's Chromium on SwiftShader):
   app-install (3), smoke, m11-shell, m15-publish, m29-lockstep (alone, 5.9 min, all 72 hours equal
   to Node), m31-together (alone, 7.6 min), m32-region (20 min), m33-narrow (phone and tablet),

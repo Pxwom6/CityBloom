@@ -218,8 +218,9 @@ async function playRoundInner(
   }
   for (const p of pages) await until(p, (m) => m.started, 'the clock to start', 60_000);
   await expect(host.getByTestId('match-bar')).toBeVisible();
-  // The speed is the match's, and the buttons can't change it.
-  expect((await getMatch(host)).speed).toBe(3);
+  // The speed is the match's, and the buttons can't change it. (The page's clock says "started" a moment
+  // before the city's next frame says how fast it runs.)
+  await until(host, (m) => m.speed === 3, "the match's speed", 5_000);
   await expect(host.getByTestId('speed-0')).toBeDisabled();
   const built = await Promise.all(pages.map((p) => build(p)));
   for (const b of built) expect(b.every(Boolean)).toBe(true);

@@ -141,9 +141,34 @@ function townPose(world: ClientWorld) {
 
 /** The boot screen's line while the game gets ready (F12: say what an invite link is waiting for). */
 function bootStatus(text: string): void {
+  const line = document.getElementById('boot-status');
+  if (line) line.textContent = text;
+}
+
+/**
+ * How far along the boot screen's bus is (index.html): 1 the game's own code is here, 2 its city is, 3 the
+ * city is open in the sim, 4 its models are and the scene is next. Never back.
+ */
+function bootStep(step: number): void {
   const boot = document.getElementById('boot');
-  if (boot && !boot.classList.contains('hidden') && !boot.classList.contains('asking'))
-    boot.textContent = text;
+  if (boot && Number(boot.dataset.step) < step) boot.dataset.step = String(step);
+}
+
+/** Let the boot screen draw before the page is busy for a while (a hidden page, which draws nothing, goes on). */
+const bootDrawn = () =>
+  new Promise<void>((done) => {
+    setTimeout(done, 80);
+    requestAnimationFrame(() => setTimeout(done, 0));
+  });
+
+/** An invite link's friend is asked for a name on the boot screen, in place of the bus and the tips. */
+async function askOnBoot(what: string): Promise<void> {
+  const boot = document.getElementById('boot');
+  const slot = document.getElementById('boot-ask');
+  if (!boot || !slot) return;
+  boot.classList.add('asking');
+  await askName(slot, what, loadProfile());
+  boot.classList.remove('asking');
 }
 
 /** How long a join may take to bring the room's city, all told (ms). */
@@ -205,6 +230,7 @@ async function boot(): Promise<void> {
     return;
   }
   document.title = GAME_TITLE;
+  bootStep(1);
   const params = new URLSearchParams(location.search);
   // The hand-made building models download while the city is made, opened or fetched from a room.
   const models = loadModels();
@@ -238,9 +264,7 @@ async function boot(): Promise<void> {
   let matchPlan: MatchPlan | null = null;
   let matchError: string | null = null;
   if (params.has('match')) {
-    const boot = document.getElementById('boot');
-    if (!storedProfile() && boot && params.get('match') !== 'new')
-      await askName(boot, 'Join a quick match', loadProfile());
+    if (!storedProfile() && params.get('match') !== 'new') await askOnBoot('Join a quick match');
     const url = relayUrl();
     matchPlan = await planMatch(
       params,
@@ -310,8 +334,7 @@ async function boot(): Promise<void> {
     : (visitError ?? matchError ?? watchError);
   if (joinInvite && !joinError) {
     // A friend arriving for the first time picks the name the others will see (F12).
-    const boot = document.getElementById('boot');
-    if (!storedProfile() && boot) await askName(boot, `Join room ${joinInvite.code}`, loadProfile());
+    if (!storedProfile()) await askOnBoot(`Join room ${joinInvite.code}`);
     const result = await joinRoom(joinInvite, client).catch((err: unknown) => {
       joinError = err instanceof Error ? err.message : String(err);
       return null;
@@ -362,6 +385,7 @@ async function boot(): Promise<void> {
               : menu
                 ? await shippedSave('demo.citybloom')
                 : null;
+  bootStep(2);
   const opened =
     found &&
     (await client.load(found, IS_TEST_BUILD).catch((err: unknown) => {
@@ -405,9 +429,12 @@ async function boot(): Promise<void> {
             )
           : opened ||
             (await client.init(menu || joinError ? BACKDROP : optionsFrom(params), IS_TEST_BUILD, cityMap));
-  if (joined || visited) bootStatus('Building the scene…');
+  bootStatus('Building the scene…');
+  bootStep(3);
   const world = new ClientWorld(snap);
   await models;
+  bootStep(4);
+  await bootDrawn();
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const renderer = new GameRenderer(canvas, world);
   const game = new Game(client, world, renderer, install);

@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeContextsAfterEach } from './helpers';
+import { PLAYS_H264, closeContextsAfterEach, videoLoaded } from './helpers';
 import { phone, phoneProblems, type Orient } from './phone';
 import { frames } from './ui';
 
 closeContextsAfterEach();
+test.use(PLAYS_H264);
 
 /**
  * M45 on phones, by touch: an iPhone and an Android phone (Playwright's emulation), each upright and
@@ -90,12 +91,8 @@ for (const [device, orient, make] of cases) {
       await page.getByTestId('timelapse-make').tap();
       await expect(page.getByTestId('timelapse-result')).toBeVisible({ timeout: 300_000 });
       await check(page, '[data-testid=timelapse-card]', `${tag} card with the video`);
-      const d = await page.evaluate(async () => {
-        const el = document.querySelector<HTMLVideoElement>('[data-testid=timelapse-video]')!;
-        if (el.readyState < 1)
-          await new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }));
-        return el.duration;
-      });
+      await videoLoaded(page, 'timelapse-video');
+      const d = await page.getByTestId('timelapse-video').evaluate((el) => (el as HTMLVideoElement).duration);
       expect(d).toBeGreaterThan(14.7);
       await page.getByTestId('timelapse-result').scrollIntoViewIfNeeded();
       await page.screenshot({ path: `docs/screenshots/m45-${tag}-video.png`, scale: 'css' });

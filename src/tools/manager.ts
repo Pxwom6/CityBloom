@@ -1,3 +1,4 @@
+import type { CivicCategory } from '../data/civic';
 import { modDown } from '../client/platform';
 import type { Game } from '../game';
 import { BulldozeTool } from './bulldozeTool';
@@ -127,6 +128,23 @@ export class ToolManager {
 
   get activeId(): ToolId {
     return this.active.id as ToolId;
+  }
+
+  /**
+   * A toolbar button: take the tool out, or put it away if it's the one out now. (Now, not as the
+   * toolbar last drew it: that can be a tenth of a second old, and a click right after Escape put
+   * away a tool that wasn't out any more.)
+   */
+  toggle(id: ToolId): void {
+    this.use(this.activeId === id && id !== 'select' ? 'select' : id);
+  }
+
+  /** Whether a building category's options are out now (public transport's include the stop tool). */
+  browsing(category: CivicCategory): boolean {
+    return (
+      (this.activeId === 'place' && this.place.category === category) ||
+      (category === 'transit' && this.activeId === 'stop')
+    );
   }
 
   /** Pick up a civic building to move it (M14): the place tool carries it until it's put down. */

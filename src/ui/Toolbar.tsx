@@ -316,7 +316,7 @@ export function Toolbar() {
   const active: ToolId = tools.activeId;
   // Unlocks go by the highest population reached (and the unlock-all cheat / sandbox).
   const pop = game.world.stats.unlockAll ? Infinity : game.world.stats.peak;
-  const use = (id: ToolId) => tools.use(active === id && id !== 'select' ? 'select' : id);
+  const use = (id: ToolId) => tools.toggle(id);
   const [mapsOpen, setMapsOpen] = useState(false);
   const [disastersOpen, setDisastersOpen] = useState(false);
   // Phones (M49): one row along the bottom; Build and More open sheets above it.
@@ -775,16 +775,9 @@ export function Toolbar() {
             <ToolButton
               key={cat}
               id={`tool-${cat}`}
-              active={
-                (active === 'place' && tools.place.category === cat) ||
-                (cat === 'transit' && active === 'stop')
-              }
+              active={tools.browsing(cat)}
               onClick={() => {
-                if (
-                  (active === 'place' && tools.place.category === cat) ||
-                  (cat === 'transit' && active === 'stop')
-                )
-                  tools.use('select');
+                if (tools.browsing(cat)) tools.use('select');
                 // Open the category to choose from; nothing is picked, so a stray click on the map builds
                 // nothing (P4).
                 else tools.place.browse(cat);
@@ -806,7 +799,7 @@ export function Toolbar() {
             id="tool-disasters"
             active={disastersOpen || active === 'disaster'}
             onClick={() => {
-              if (active === 'disaster') tools.use('select');
+              if (tools.activeId === 'disaster') tools.use('select');
               setDisastersOpen(!disastersOpen);
             }}
             tip={{
@@ -894,7 +887,7 @@ function PhoneBar(props: {
   const active: ToolId = tools.activeId;
   const use = (id: ToolId) => {
     props.setSheet(null);
-    tools.use(active === id && id !== 'select' ? 'select' : id);
+    tools.toggle(id);
   };
   const building = active === 'place' || active === 'stop';
   const more = active === 'district' || active === 'terrain' || active === 'disaster';
@@ -933,7 +926,7 @@ function PhoneBar(props: {
         onClick={() => {
           if (props.sheet === 'build') props.setSheet(null);
           else {
-            if (building) tools.use('select');
+            if (tools.activeId === 'place' || tools.activeId === 'stop') tools.use('select');
             props.setSheet('build');
           }
         }}
@@ -1003,9 +996,7 @@ function PhoneSheet(props: {
           <ToolButton
             key={cat}
             id={`tool-${cat}`}
-            active={
-              (active === 'place' && tools.place.category === cat) || (cat === 'transit' && active === 'stop')
-            }
+            active={tools.browsing(cat)}
             onClick={() => {
               tools.place.browse(cat);
               props.close();
@@ -1020,7 +1011,7 @@ function PhoneSheet(props: {
     );
   const use = (id: ToolId) => {
     props.close();
-    tools.use(active === id ? 'select' : id);
+    tools.toggle(id);
   };
   return (
     <div class="phone-sheet panel" data-testid="more-sheet">
@@ -1049,7 +1040,7 @@ function PhoneSheet(props: {
         id="tool-disasters"
         active={props.disastersOpen || active === 'disaster'}
         onClick={() => {
-          if (active === 'disaster') tools.use('select');
+          if (tools.activeId === 'disaster') tools.use('select');
           props.close();
           props.openDisasters();
         }}

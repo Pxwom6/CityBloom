@@ -411,3 +411,48 @@ test.describe('P4: opening a category arms nothing', () => {
     errs.check();
   });
 });
+
+test.describe('a quick click on the toolbar', () => {
+  test('a tool picked right after Escape or Select comes out, before the toolbar has drawn again', async ({
+    page,
+  }) => {
+    const errs = watchErrors(page);
+    await openGame(page);
+    // Both presses within one task of the page, so the toolbar can't have drawn in between.
+    const quick = (first: 'Escape' | 'tool-select', then: string) =>
+      page.evaluate(
+        ([first, then]) => {
+          const button = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+          if (first === 'Escape')
+            document.body.dispatchEvent(
+              new KeyboardEvent('keydown', {
+                key: 'Escape',
+                code: 'Escape',
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+          else button(first!).click();
+          button(then!).click();
+          return window.__game!.getTools().active;
+        },
+        [first, then],
+      );
+    for (const [id, tool] of [
+      ['tool-road', 'road'],
+      ['tool-zone', 'zone'],
+      ['tool-power', 'place'],
+      ['tool-bulldoze', 'bulldoze'],
+    ] as const)
+      for (const first of ['Escape', 'tool-select'] as const) {
+        await page.getByTestId(id).click();
+        await expect(page.getByTestId(id)).toHaveAttribute('aria-pressed', 'true');
+        expect(await quick(first, id), `${id} after ${first}`).toBe(tool);
+        // And it still puts its own tool away.
+        await expect(page.getByTestId(id)).toHaveAttribute('aria-pressed', 'true');
+        await page.getByTestId(id).click();
+        await expect(page.getByTestId('tool-select')).toHaveAttribute('aria-pressed', 'true');
+      }
+    errs.check();
+  });
+});

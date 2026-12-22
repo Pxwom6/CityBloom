@@ -3460,3 +3460,12 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   has fired the bomb. The neighbours' dice are untouched.
 - *A battle's two colours are kept clearly apart*: the player's stays, the enemy's changes when they are too close. Units
   keep lanes and drive round wrecks in the drawing only.
+- *A city played alone waits while its page is out of sight*, is saved, and takes its speed back on return: an hour in
+  another tab at the fastest speed was five game years nobody saw. Rooms, regions, matches and a video being made go on.
+  A glance away of under two seconds says nothing.
+- *What the address asks for and can't be opened leads to the main menu*, with a plain notice and a way to try again,
+  never to an empty city in its place (which then saved itself over the real one).
+- *Every opened city starts framed on its town*, on computers too, as scenarios did. The last camera position isn't kept
+  with the save.
+- *The worker makes the save file*, the same to the byte apart from gzip's own time stamp, so the page never stops for an
+  autosave: 202 to 219 ms became nothing over 50 ms on the 100,000 city with the processor slowed four times.

@@ -161,6 +161,36 @@ describe('the first-city tutorial', () => {
     expect(at()).toBe('grow500');
   });
 
+  it('puts the coverage map away once the player has moved on, but not one they chose since', () => {
+    const at = (id: string) => TUTORIAL.findIndex((t) => t.id === id);
+    for (const [since, left] of [
+      ['fire', null],
+      ['traffic', 'traffic'],
+    ] as const) {
+      const { f, runner } = setup();
+      const o = f.overlay as { active: string | null; set?: (m: string | null) => void };
+      o.set = (m) => void (o.active = m);
+      f.settings.tutorialStep = at('coverage');
+      o.active = 'fire';
+      runner.check();
+      // The next card is up and the map is still there to look at.
+      expect(f.settings.tutorialStep).toBe(at('advisors'));
+      expect(o.active).toBe('fire');
+      o.active = since;
+      f.panel = 'advisors';
+      runner.check();
+      expect(f.settings.tutorialStep).toBeGreaterThan(at('advisors'));
+      expect(o.active).toBe(left);
+    }
+  });
+
+  it('names the colours the coverage map really has, and points at the tax that pays', () => {
+    // (Every service map runs from red, not covered, to blue, well covered: src/client/overlay.ts.)
+    expect(TUTORIAL.find((t) => t.id === 'coverage')!.text).toMatch(/Blue streets are covered; red/);
+    // A first town's homes are all in the low band: the other two raise nothing yet.
+    expect(TUTORIAL.find((t) => t.id === 'taxes')!.target).toBe('tax-R0');
+  });
+
   it('waits for the budget and a coverage map to be opened, and stays beside the budget for taxes', () => {
     const { f, runner, at } = setup();
     runner.start();

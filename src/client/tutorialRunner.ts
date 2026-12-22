@@ -26,6 +26,8 @@ export class TutorialRunner {
   event: TutorialStep | null = null;
   /** The card last shown (its id), so a new one pauses and moves the camera once. */
   private shownId: string | null = null;
+  /** The coverage map the "Who is covered" step had the player open, put away once they have moved on. */
+  private lessonMap: string | null = null;
   /** The speed a card held the game still from, given back once it's passed. */
   private held: Game['speed'] | null = null;
   /** The speed the showing card will give back when passed (null: it didn't stop time). */
@@ -87,9 +89,25 @@ export class TutorialRunner {
       this.g.notify();
       return;
     }
-    const next = this.g.settings.tutorialStep + 1;
+    const at = this.g.settings.tutorialStep;
+    const next = at + 1;
     this.g.updateSettings({ tutorialStep: next >= TUTORIAL.length ? -1 : next });
+    this.putMapAway(at, next);
     this.check();
+  }
+
+  /**
+   * The steps `from` up to `to` are done. The map opened for the coverage step stays through the next card
+   * (there is time to look at it), then goes: left on, it painted the town blue for the rest of the
+   * tutorial. Only that map, and only if it is still the one showing.
+   */
+  private putMapAway(from: number, to: number): void {
+    const step = TUTORIAL.findIndex((t) => t.id === 'coverage');
+    const showing = this.g.overlay?.active ?? null;
+    if (from <= step && to > step) this.lessonMap = showing;
+    if (to <= step + 1 || !this.lessonMap) return;
+    if (showing === this.lessonMap) this.g.overlay.set(null);
+    this.lessonMap = null;
   }
 
   /** Leave for now: the card goes, and "Continue the tutorial" brings it back at the same step. */
@@ -158,7 +176,9 @@ export class TutorialRunner {
     let step = g.settings.tutorialStep;
     while (step >= 0 && step < TUTORIAL.length && TUTORIAL[step]!.done?.(g)) step++;
     if (step !== g.settings.tutorialStep) {
+      const from = g.settings.tutorialStep;
       g.updateSettings({ tutorialStep: step >= TUTORIAL.length ? -1 : step });
+      this.putMapAway(from, step);
       g.audio?.play('good');
     }
     const running = g.settings.tutorialStep >= 0 && !g.settings.tutorialAway;

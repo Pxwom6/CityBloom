@@ -548,7 +548,7 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   // The budget opens on its Overview: the arrow points at the Taxes tab, then at the slider.
   expect(await arrow(page, 'taxes')).toBe('budget-tab-taxes');
   await page.getByTestId('budget-tab-taxes').click();
-  await expect.poll(() => arrow(page, 'taxes'), { timeout: 3_000 }).toBe('tax-R1');
+  await expect.poll(() => arrow(page, 'taxes'), { timeout: 3_000 }).toBe('tax-R0');
   await snap(page, `${who}-taxes`);
   await press(page, 'tutorial-next');
   await page.getByTestId('open-budget').click();
@@ -1344,7 +1344,7 @@ async function phoneTutorial(page: Page, key: string, orient: Orient) {
   await card(page, who, 'taxes', opts);
   expect(await arrow(page, 'taxes')).toBe('budget-tab-taxes');
   await page.getByTestId('budget-tab-taxes').tap();
-  await expect.poll(() => arrow(page, 'taxes'), { timeout: 3_000 }).toBe('tax-R1');
+  await expect.poll(() => arrow(page, 'taxes'), { timeout: 3_000 }).toBe('tax-R0');
   await snap(page, `${who}-taxes`);
   expect(await phoneProblems(page, '[data-testid=tutorial]'), `${who}: the taxes card`).toEqual([]);
   await press(page, 'tutorial-next', true);

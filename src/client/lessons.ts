@@ -231,7 +231,7 @@ export const LESSONS: Lesson[] = [
       {
         id: 'servicesCoverage',
         title: 'Coverage',
-        text: 'Open the data maps and pick Fire or Health care. Green streets are covered; red ones need another.',
+        text: 'Open the data maps and pick Fire or Health care. Blue streets are covered; red ones need another.',
         target: 'tool-maps',
         done: (g) => saw(g, 'coverage'),
       },

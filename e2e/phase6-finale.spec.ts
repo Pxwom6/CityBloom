@@ -122,6 +122,13 @@ async function readTips(page: Page, who: string, tap = false): Promise<void> {
 const press = (page: Page, id: string, tap = false) =>
   tap ? page.getByTestId(id).tap() : page.getByTestId(id).click();
 
+/** A first problem's card answered by touch: one that came while a sheet was open is folded, a tap away. */
+async function gotIt(page: Page): Promise<void> {
+  const next = page.getByTestId('tutorial-next');
+  if (!(await next.isVisible())) await page.getByTestId('tutorial').tap();
+  await next.tap();
+}
+
 type State = Awaited<ReturnType<NonNullable<Window['__game']>['getState']>>;
 const state = (page: Page): Promise<State> => page.evaluate(() => window.__game!.getState());
 const tut = (page: Page) => page.evaluate(() => window.__game!.getTutorial());
@@ -243,7 +250,8 @@ async function card(
       );
       await arrow(page, t.step);
       await snap(page, `${who}-${t.step}`);
-      await press(page, 'tutorial-next', o.tap);
+      if (o.tap) await gotIt(page);
+      else await press(page, 'tutorial-next');
       continue;
     }
     if (t.step === id) break;
@@ -710,7 +718,7 @@ async function fingerRoad(
   let asked = false;
   // (A lesson or a notice arriving mid-drag can take it: the player draws it again.)
   for (let attempt = 0; attempt < 2 && !asked; attempt++) {
-    if ((await tut(page)).event) await page.getByTestId('tutorial-next').tap();
+    if ((await tut(page)).event) await gotIt(page);
     if (!(await frameOn(page, pts, c))) {
       log(`phone: nowhere to see the whole of road ${JSON.stringify(pts)} beside the card`);
       return false;
@@ -772,7 +780,7 @@ async function fingerZone(
     const t = await tut(page);
     if (!t.event) return;
     log(`phone ${zone} stroke interrupted by ${t.step}: read, then painted again`);
-    await page.getByTestId('tutorial-next').tap();
+    await gotIt(page);
   }
 }
 

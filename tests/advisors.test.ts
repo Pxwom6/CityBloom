@@ -279,7 +279,7 @@ describe('advisors in a young town', () => {
     list.forEach((b, i) => (b.covPolice = i % 2));
     const half = find(advise(sim), 'safety', /safe streets/i)!;
     expect(half.text).not.toMatch(/police cover the city/);
-    expect(half.text).toMatch(/police reach (4|5)\d % of its buildings/);
+    expect(half.text).toMatch(/police reach (4|5)\d% of its buildings/);
   });
 
   it('speak of care and schools only where there are any', () => {

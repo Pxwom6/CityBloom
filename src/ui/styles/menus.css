@@ -309,7 +309,7 @@
   user-select: text;
   transition: border-color var(--duration-fast) var(--ease-out);
 }
-.mscreen select {
+.mscreen select:not([multiple]) {
   appearance: none;
   padding-right: 2.4rem;
   background: #fff
@@ -408,6 +408,14 @@
 }
 .mscreen input[role='switch']:checked::after {
   transform: translateX(1.15rem);
+}
+
+/* (The phone's rule for plain tick boxes, main.css, squashed every switch into a blob.) */
+#ui .mscreen input[role='switch'] {
+  width: 2.9rem;
+  min-width: 2.9rem;
+  height: 1.75rem;
+  min-height: 0;
 }
 
 /* ——— One of a few ——— */

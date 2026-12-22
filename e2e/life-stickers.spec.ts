@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { lifeReady } from '../src/data/cityLife';
 import { STICKERS } from '../src/data/stickers';
 import { clickMain, keepNotices, openGame, watchErrors } from './helpers';
 import { fingers, nothingCovered, phoneInHand, phoneProblems, type Orient } from './phone';
@@ -9,6 +10,8 @@ import { frames, settings } from './ui';
  * its place in the book; a look worn from it and still worn after a reload; a book opened on an old city; a
  * scenario's town and a sandbox, which give nothing away; and the whole of it by touch on a phone.
  */
+test.skip(!lifeReady('stickers'), 'the sticker book isn’t in this build');
+
 test.beforeEach(async ({ page }) => {
   // The moment a sticker is won is up for six seconds, which a page drawn in software can take to answer.
   test.setTimeout(420_000);

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StickerBook, type StickerRecord } from '../src/client/stickers';
+import { lifeReady } from '../src/data/cityLife';
 import { STICKER_FACTS, type StickerFact } from '../src/data/stickers';
 import type { Game } from '../src/game';
 import type { FrameDiff } from '../src/sim/protocol';
@@ -69,7 +70,8 @@ function page(
 }
 const event = (kind: string, info?: Record<string, number | string>) => ({ kind, id: 1, info });
 
-describe('the sticker book on the page', () => {
+// (Until the book is ready it counts nothing at all: the last test here.)
+describe.runIf(lifeReady('stickers'))('the sticker book on the page', () => {
   it('an old city’s stickers go in all at once as it opens, told once, with where and when', async () => {
     const p = page({ facts: { parks: 12, roundabouts: 1 } });
     Object.assign(p.g.world.stats.achievements, { village: 900, firstStreet: 60 });
@@ -278,5 +280,18 @@ describe('the sticker book on the page', () => {
     expect(kept().counts).toEqual({ photos: 1, fires: 1 });
     p.book.wear('lamp', null);
     expect(kept().looks).toEqual({});
+  });
+});
+
+describe.skipIf(lifeReady('stickers'))('a book that isn’t ready', () => {
+  it('counts nothing, wins nothing and keeps nothing', async () => {
+    const p = page({ facts: { parks: 12 } });
+    p.book.begin();
+    p.book.count('photos');
+    p.frame([event('fireOut')]);
+    p.second(5);
+    await p.settle();
+    expect(p.won()).toEqual([]);
+    expect(store.size).toBe(0);
   });
 });

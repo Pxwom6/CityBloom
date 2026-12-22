@@ -32,16 +32,14 @@ test('M18: pick a scenario from the menu, read the brief, follow the goals, win 
   // --- The scenario screen: every scenario with a preview, none won yet. ---
   await clickMain(page, 'main-scenarios');
   await expect(page.getByTestId('scenario-screen')).toBeVisible();
-  await expect(page.locator('.scenario-item')).toHaveCount(N);
+  await expect(page.getByTestId('scenario-screen').locator('[data-scenario]')).toHaveCount(N);
   await expect(page.getByTestId('scenario-screen')).toContainText(`0 of ${N} won`);
   await page.getByTestId('scenario-gridlock').click();
   await expect(page.getByTestId('scenario-detail')).toContainText('Gridlock');
   await expect(page.getByTestId('scenario-goals')).toContainText('Average commute under 3 minutes');
   // The previews load (the images are shipped beside the saves).
   await expect
-    .poll(() =>
-      page.evaluate(() => (document.querySelector('.scenario-preview') as HTMLImageElement).naturalWidth),
-    )
+    .poll(() => page.getByTestId('scenario-picture').evaluate((i) => (i as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0);
   await shot(page, 'm18-scenarios');
 

@@ -2954,6 +2954,9 @@ export class Game {
   }
 
   startTutorial(): void {
+    // Started from Settings with a panel left open behind the menu, its first card didn't show: a panel
+    // hides the cards that aren't about it.
+    this.closePanel();
     this.tutorial.start();
   }
   tutorialCard() {

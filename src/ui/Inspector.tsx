@@ -6,7 +6,7 @@ import { LookChooser } from './MyBuildings';
 import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
 import type { Command } from '../sim/commands';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
 import type { BuildingDetails, CivicDetails } from '../sim/protocol';
@@ -90,6 +90,11 @@ function BulldozeButton(props: {
 /** Details of the selected building: who lives or works there, its mood and why. */
 export function Inspector() {
   const game = useGameUpdates(200);
+  const shown = game.selected && `${game.selected.kind}:${game.selected.id}`;
+  // (The sheet is up by now: a phone's view moves what was tapped out from under it.)
+  useLayoutEffect(() => {
+    if (shown) game.clearOfSheet();
+  }, [shown]);
   if (game.selected?.kind === 'civic') return <CivicInspector id={game.selected.id} />;
   if (game.selected?.kind === 'car') return <CarInspector id={game.selected.id} />;
   if (game.selected?.kind === 'walker') return <CarInspector id={game.selected.id} walker />;

@@ -280,6 +280,15 @@ export class CameraController {
     return null;
   }
 
+  /** Where a spot of the ground is on the screen now (px; past the edges when it is out of view). */
+  groundToScreen(x: number, z: number): { x: number; y: number } {
+    const rect = this.dom.getBoundingClientRect();
+    const v = this.tmp.set(x, this.groundY(x, z), z).project(this.camera);
+    // (Behind the camera a point comes out mirrored: it is nowhere on the screen.)
+    if (v.z > 1) return { x: -1e6, y: -1e6 };
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+  }
+
   private rayPlane(clientX: number, clientY: number, plane: Plane, out: Vector3): Vector3 | null {
     const rect = this.dom.getBoundingClientRect();
     this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);

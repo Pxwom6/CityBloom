@@ -3,7 +3,7 @@ import { RaidChip } from './Battle';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { GoalsButton } from './Scenario';
 import { dateOf, formatDate, formatMonth, type Speed } from '../sim/time';
-import { formatMoney, formatNumber, useGameUpdates } from './hooks';
+import { formatMoney, formatMoneyShort, formatNumber, useGameUpdates } from './hooks';
 import { WEATHER_ICON, weatherBrief, weatherLines, weatherName, winterBadgeText } from './weather';
 import { IconPause, IconSpeed1, IconSpeed2, IconSpeed3 } from './icons';
 import { Rci } from './Rci';
@@ -90,6 +90,10 @@ export function TopBar() {
     if (next > fold) before.current = content;
     if (next !== fold) setFold(next);
   });
+  // A phone's bar has no room for "$999,999,999" and "+$1,254,732/mo": the millions are rounded there.
+  const phone = isPhone();
+  const treasury = phone ? formatMoneyShort(st.treasury) : formatMoney(st.treasury);
+  const net = phone ? formatMoneyShort(st.netMonthly, 1_000_000) : formatMoney(st.netMonthly);
   return (
     <div
       ref={bar}
@@ -108,11 +112,11 @@ export function TopBar() {
       >
         <span class="label">Treasury</span>
         <span class={`value ${st.treasury < 0 ? 'negative' : ''}`} data-testid="treasury">
-          {formatMoney(st.treasury)}
+          {treasury}
         </span>
         <span class={`sub ${st.netMonthly < 0 ? 'negative' : 'positive'}`} data-testid="net-income">
           {st.netMonthly >= 0 ? '+' : ''}
-          {formatMoney(st.netMonthly)}/mo
+          {net}/mo
         </span>
       </button>
       <div class="stat">

@@ -1,4 +1,4 @@
-/** Pure layout rules for the interface (no DOM, so tests can pin them). */
+/** Layout rules for the interface: pure, so tests can pin them, but for `markMore`. */
 
 export type WidthClass = 'xs' | 's' | 'm' | 'l';
 export type BarsClass = 'compact' | 'tight' | 'full';
@@ -93,4 +93,50 @@ export function moreOf(scrollLeft: number, width: number, content: number): 'end
   const after = content - width - scrollLeft > 4;
   const before = scrollLeft > 4;
   return after && before ? 'both' : after ? 'end' : before ? 'start' : '';
+}
+
+/**
+ * Keep a sideways-scrolling row's `data-more` (`moreOf`, which fades that end of it) right as it scrolls and
+ * as its contents change size. Returns what stops it.
+ */
+export function markMore(row: HTMLElement): () => void {
+  const mark = () => {
+    row.dataset.more = moreOf(row.scrollLeft, row.clientWidth, row.scrollWidth);
+  };
+  mark();
+  row.addEventListener('scroll', mark, { passive: true });
+  const watch = new ResizeObserver(mark);
+  watch.observe(row);
+  for (const child of row.children) watch.observe(child);
+  return () => {
+    row.removeEventListener('scroll', mark);
+    watch.disconnect();
+  };
+}
+
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Where on a phone's screen a spot of the map should move to, to be seen beside an open sheet: `at` is where
+ * it is now and `free` the part of the map nothing covers (px). It moves only as far as `margin` inside
+ * that part (less where the part is small), and not at all (null) when it is there already or off the screen.
+ */
+export function clearSpot(
+  at: { x: number; y: number },
+  free: Box,
+  screen: { width: number; height: number },
+  margin = 56,
+): { x: number; y: number } | null {
+  if (at.x < 0 || at.y < 0 || at.x > screen.width || at.y > screen.height) return null;
+  const within = (v: number, lo: number, hi: number) => {
+    const m = Math.min(margin, Math.max(0, (hi - lo) / 2));
+    return Math.min(Math.max(v, lo + m), hi - m);
+  };
+  const to = { x: within(at.x, free.left, free.right), y: within(at.y, free.top, free.bottom) };
+  return Math.hypot(to.x - at.x, to.y - at.y) < 4 ? null : to;
 }

@@ -548,10 +548,18 @@ body {
 .rci {
   position: relative;
   display: flex;
+}
+.rci-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  display: flex;
   gap: 3px;
   align-items: flex-end;
   height: 2.4rem;
   padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
   cursor: help;
 }
 .rci-col {
@@ -1550,14 +1558,8 @@ body {
 #ui[data-phone] .guide.beside-panel h3 {
   font-size: var(--font-size-md);
 }
-/* Upright, it stands at the top and the sheet makes room for it below. */
-#ui[data-phone][data-orient='portrait'] .guide.beside-panel {
-  top: calc(var(--topbar-height) + var(--space-2) + env(safe-area-inset-top));
-  bottom: auto;
-}
-#ui[data-phone][data-orient='portrait']:has(.guide.beside-panel) aside.panel {
-  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 12.5rem);
-}
+/* (Upright, it stands at the top and the sheet makes room for it below: `--keep`. Sideways it has the gap
+   between the tools and the sheet.) */
 /* A card that teaches a screen (the pause menu) stands above it, not under its dimming. */
 .guide.over-screen {
   z-index: calc(var(--z-shell) + 1);
@@ -2178,8 +2180,10 @@ body {
   border-radius: 50%;
   background: var(--color-negative);
 }
-/* Over the panels the top bar's own pop-ups sit under (z-hud against z-panel). */
-:is(#ui[data-bars='compact'] .topbar, .topbar.fold):has(.topbar-panels.open) {
+/* Over the panels the top bar's own pop-ups sit under (z-hud against z-panel): the More menu, and the
+   demand's and the weather's cards, which opened behind the budget. */
+:is(#ui[data-bars='compact'] .topbar, .topbar.fold):has(.topbar-panels.open),
+.topbar:has(:is(.rci-pop, .weather-pop)) {
   z-index: var(--z-modal);
 }
 
@@ -2518,7 +2522,9 @@ body {
   top: calc(var(--topbar-height) + var(--space-4));
   left: 50%;
   transform: translateX(-50%);
-  max-width: 40rem;
+  /* Its own width up to the limit: left at 50 % it had only the half of the window right of the middle. */
+  width: max-content;
+  max-width: min(40rem, calc(100vw - 2 * var(--space-3)));
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
@@ -2534,6 +2540,10 @@ body {
 .banner.warn {
   background: var(--color-warning);
   color: #2a1e05;
+}
+/* An amount never breaks from its minus sign. */
+.banner .amount {
+  white-space: nowrap;
 }
 .modal-backdrop {
   position: absolute;
@@ -5854,6 +5864,137 @@ body {
   --font-size-xs: 0.75rem;
   --phone-bar-height: 3.6rem;
   --toolbar-height: calc(var(--phone-bar-height) + env(safe-area-inset-bottom));
+  --edge-left: max(var(--space-2), env(safe-area-inset-left));
+  --edge-right: max(var(--space-2), env(safe-area-inset-right));
+  /* A quick match's scoreboard hangs under the top bar: everything else starts below it. */
+  --scoreboard: 0px;
+  --under-bar: calc(var(--topbar-height) + var(--scoreboard) + var(--space-3) + env(safe-area-inset-top));
+  /* What a sheet leaves free under the top bar, held upright. */
+  --keep: 1.5rem;
+}
+#ui[data-phone]:has(.match-bar) {
+  --scoreboard: calc(44px + 2px + 3 * var(--space-1));
+}
+/*
+ * Where things may stand on a phone (the polish update). The desktop gives every card a spot of its own,
+ * and on a small screen those spots landed on each other, on the tools and past the edge. A phone has
+ * four places, and whatever comes up takes one of them:
+ * - under the top bar: one column (`.under-bar`, `UnderBar` in App.tsx) between `--edge-left` and
+ *   `--edge-right`: the cards (a battle, a bomb on its way, money, a backup), then the tutorial's or a
+ *   tip's card, then the notices. Sideways the teaching card has the left and the rest the right.
+ * - beside the tools, sideways: `--edge-left` is clear of the rail, and of the Build sheet while it's open.
+ * - above the bottom bar: `--toolbar-height` is the bar and whatever options stand on it.
+ * - in a sheet, one at a time (`Game.oneSheet`): from the bottom upright, from the right sideways, where
+ *   `--edge-right` is clear of it. The cards step aside for it (the top bar's chip still counts down);
+ *   the newest notice, a data map's key and a card that teaches the sheet stay.
+ * Checked by `scripts/dev/phonepanels.mjs` and `e2e/polish-phone.spec.ts` (`covered()`).
+ */
+#ui[data-phone] .under-bar {
+  position: absolute;
+  top: var(--under-bar);
+  left: var(--edge-left);
+  right: var(--edge-right);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+#ui[data-phone] .under-bar > :is(.cards, .lesson) {
+  display: contents;
+}
+#ui[data-phone]
+  .under-bar
+  :is(.battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .guide, .toasts) {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: auto;
+  max-width: none;
+}
+#ui[data-phone] .under-bar .guide.guide-folded {
+  align-self: flex-start;
+  max-width: 100%;
+}
+/* Two notices at once, the newest (all of them are in Notifications); one beside an open sheet, and there it
+   takes no taps: it stands over the sheet's own buttons. */
+#ui[data-phone] .toast:not(.update-notice):nth-last-child(n + 3),
+#ui[data-phone]:has(aside.panel) .toast:not(.update-notice):nth-last-child(n + 2),
+#ui[data-phone]:has(aside.panel) .under-bar .update-notice {
+  display: none;
+}
+#ui[data-phone]:has(aside.panel) .under-bar .toast {
+  pointer-events: none;
+}
+#ui[data-phone]:has(aside.panel) .under-bar > .cards {
+  display: none;
+}
+/* Upright, a notice over a sheet stays at the top (lower, it would cover the sheet's tabs). */
+#ui[data-phone][data-orient='portrait']:has(aside.panel) .under-bar > .toasts {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+/* A battle: its targets are one row a finger swipes along, each a full press. */
+#ui[data-phone] .battle-targets {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+#ui[data-phone] .battle-target {
+  flex: 1 0 auto;
+  justify-content: center;
+  min-height: 44px;
+}
+/* A data map's key: its name, colours and ends in three short lines beside a full-size Hide. */
+#ui[data-phone] .legend {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  align-items: center;
+  left: var(--edge-left);
+  bottom: calc(var(--toolbar-height) + var(--space-2));
+}
+#ui[data-phone] .legend > * {
+  grid-column: 1 / -1;
+}
+#ui[data-phone] .legend > .legend-head {
+  display: contents;
+}
+#ui[data-phone] .legend :is(.legend-head strong, .legend-bar, .legend-labels) {
+  grid-column: 1;
+}
+#ui[data-phone] .legend .legend-bar {
+  margin: 2px 0;
+}
+#ui[data-phone] .legend .legend-head .btn {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}
+/* With a sheet open the key keeps to those lines: upright under the top bar, sideways between the tools
+   and the sheet. (The battle map has colours of its own.) */
+#ui[data-phone]:has(aside.panel) .legend {
+  right: var(--edge-right);
+  width: auto;
+}
+#ui[data-phone]:has(aside.panel) .legend :is(.legend-note, .legend-bands),
+#ui[data-phone][data-orient='landscape'] .legend.above-subbar .legend-note,
+#ui[data-phone]:has(aside.battle-map) .legend,
+#ui[data-phone][data-orient='portrait']:has(.guide.beside-panel) .legend {
+  display: none;
+}
+#ui[data-phone][data-orient='portrait']:has(aside.panel) .legend {
+  top: var(--under-bar);
+  bottom: auto;
+}
+#ui[data-phone][data-orient='portrait']:has(.legend) {
+  --keep: 6rem;
+}
+#ui[data-phone][data-orient='portrait']:has(.guide.beside-panel) {
+  --keep: 12.5rem;
+}
+#ui[data-phone] .milestone-banner {
+  top: var(--under-bar);
 }
 #ui[data-phone] .topbar {
   top: max(var(--space-1), env(safe-area-inset-top));
@@ -5957,20 +6098,22 @@ body {
   min-height: 44px;
 }
 /* Which way the row has more: that end fades out (set by the toolbar as the row scrolls). */
-#ui[data-phone] .subbar[data-more='end'] {
+#ui[data-phone] :is(.subbar, .tabs)[data-more='end'] {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
 }
-#ui[data-phone] .subbar[data-more='start'] {
+#ui[data-phone] :is(.subbar, .tabs)[data-more='start'] {
   -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent);
   mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent);
 }
-#ui[data-phone] .subbar[data-more='both'] {
+#ui[data-phone] :is(.subbar, .tabs)[data-more='both'] {
   -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
   mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
 }
-/* With Build, More or a maps menu open, the last tool's options step aside. */
-#ui[data-phone] .toolbar-wrap.sheet-open :is(.subbar, .road-done-row) {
+/* With Build, More or a maps menu open, or a sheet of figures, the last tool's options step aside (but
+   for the Districts sheet, which comes with its tool). */
+#ui[data-phone] .toolbar-wrap.sheet-open :is(.subbar, .road-done-row),
+#ui[data-phone]:has(aside.panel:not(.districts)) .toolbar-wrap :is(.subbar, .road-done-row) {
   display: none;
 }
 /* Done, while a road is being drawn: above the options row's end, always in reach. */
@@ -5996,6 +6139,85 @@ body {
  */
 #ui[data-phone][data-orient='landscape'] {
   --rail: calc(7.4rem + env(safe-area-inset-left));
+  --side-sheet: min(27rem, 58vw);
+  --edge-left: calc(var(--rail) + var(--space-2));
+}
+#ui[data-phone][data-orient='landscape']:has(aside.panel) {
+  --edge-right: calc(var(--side-sheet) + var(--space-2));
+}
+/* (The battle map runs from the tools to the edge: a notice stands over it.) */
+#ui[data-phone][data-orient='landscape']:has(aside.battle-map) {
+  --edge-right: max(var(--space-2), env(safe-area-inset-right));
+}
+#ui[data-phone][data-orient='landscape']:has(.toolbar-wrap.sheet-open) {
+  --edge-left: calc(var(--rail) + min(21rem, 46vw) + var(--space-2));
+}
+/* Under the top bar, sideways: what teaches on the left, as wide as it needs up to 21 rem; the cards and
+   the notices under them on the right. */
+#ui[data-phone][data-orient='landscape'] .under-bar {
+  --room: calc(
+    calc(var(--vh) * 100) - var(--under-bar) - var(--toolbar-height) - var(--space-2) -
+      env(safe-area-inset-bottom)
+  );
+  display: grid;
+  grid-template-columns: fit-content(21rem) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: start;
+}
+#ui[data-phone][data-orient='landscape'] .under-bar:has(.cards > *) {
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+}
+#ui[data-phone][data-orient='landscape'] .under-bar > .lesson {
+  display: block;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+#ui[data-phone][data-orient='landscape'] .under-bar > .cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  grid-column: 2;
+  grid-row: 1;
+}
+#ui[data-phone][data-orient='landscape'] .under-bar > .toasts {
+  grid-column: 2;
+  grid-row: 2;
+  align-items: stretch;
+}
+#ui[data-phone][data-orient='landscape'] .under-bar > :is(.cards, .toasts) {
+  justify-self: end;
+  width: min(22rem, 100%);
+}
+#ui[data-phone][data-orient='landscape'] .under-bar :is(.guide, .battle-bar, .atom-countdown) {
+  max-height: var(--room);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Beside a sheet, or the open Build sheet, there is one narrow column: the teaching card, then a notice. */
+#ui[data-phone][data-orient='landscape']:is(:has(aside.panel), :has(.toolbar-wrap.sheet-open)) .under-bar {
+  display: flex;
+}
+#ui[data-phone][data-orient='landscape']:is(:has(aside.panel), :has(.toolbar-wrap.sheet-open))
+  .under-bar
+  > .cards {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape']:is(:has(aside.panel), :has(.toolbar-wrap.sheet-open))
+  .under-bar
+  > .toasts {
+  width: 100%;
+}
+/* The key stands at the bottom left; a card that teaches has that side, so there it takes the right. */
+#ui[data-phone][data-orient='landscape'] .legend {
+  bottom: calc(var(--toolbar-height) + max(var(--space-2), env(safe-area-inset-bottom)));
+}
+#ui[data-phone][data-orient='landscape']:not(:has(aside.panel)):has(.guide) .legend {
+  left: auto;
+  right: var(--edge-right);
+}
+#ui[data-phone][data-orient='landscape'] .milestone-banner {
+  left: calc(50% + var(--rail) / 2);
+  width: min(30rem, calc(100vw - var(--rail) - 2 * var(--space-2)));
 }
 #ui[data-phone][data-orient='landscape'] .toolbar-wrap {
   left: var(--rail);
@@ -6023,7 +6245,7 @@ body {
   position: fixed;
   left: var(--rail);
   right: auto;
-  top: calc(var(--topbar-height) + var(--space-3) + env(safe-area-inset-top));
+  top: calc(var(--topbar-height) + var(--scoreboard) + var(--space-2) + env(safe-area-inset-top));
   bottom: 0;
   width: min(21rem, 46vw);
   max-height: none;
@@ -6033,26 +6255,20 @@ body {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* What stood at the left edge stands beside the tools. */
-#ui[data-phone][data-orient='landscape'] :is(.guide, .legend, .thoughts, .debug) {
-  left: calc(var(--rail) + var(--space-2));
+#ui[data-phone] .debug {
+  left: var(--edge-left);
 }
 /* A sheet a finger just opened is on top of whatever stands there, notices included, and sideways the
-   tutorial's card or a tip moves beside it: even folded to a line the card lay across the Build sheet's
-   first row, so the step that asks for a power plant couldn't be done. */
+   tutorial's card or a tip moves beside it (`--edge-left`): even folded to a line the card lay across the
+   Build sheet's first row, so the step that asks for a power plant couldn't be done. */
 #ui[data-phone] .toolbar-wrap.sheet-open {
   z-index: calc(var(--z-panel) + 1);
 }
 #ui[data-phone]:has(.toolbar-wrap.sheet-open) .toasts {
   z-index: calc(var(--z-hud) - 1);
 }
-#ui[data-phone][data-orient='landscape']:has(.toolbar-wrap.sheet-open) .guide {
-  --beside: calc(var(--rail) + min(21rem, 46vw) + var(--space-2));
-  left: var(--beside);
-  max-width: calc(100vw - var(--beside) - max(var(--space-2), env(safe-area-inset-right)));
-}
 #ui[data-phone][data-orient='landscape'] .tool-question {
-  left: calc(var(--rail) + var(--space-2)) !important;
+  left: var(--edge-left) !important;
   bottom: calc(var(--toolbar-height) + max(var(--space-2), env(safe-area-inset-bottom)));
 }
 /* A panel is at the right: its left side needs no room for the notch, its header some for the handle. */
@@ -6089,7 +6305,9 @@ body {
   max-width: none;
   max-height: min(
     calc(var(--vh) * 62),
-    calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 1.5rem)
+    calc(
+      calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep)
+    )
   );
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   padding-left: max(var(--space-3), env(safe-area-inset-left));
@@ -6102,13 +6320,15 @@ body {
 #ui[data-phone] aside.inspector {
   max-height: min(
     calc(var(--vh) * 48),
-    calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 1.5rem)
+    calc(
+      calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep)
+    )
   );
 }
 #ui[data-phone][data-orient='landscape'] aside.panel {
-  top: calc(var(--topbar-height) + var(--space-2) + env(safe-area-inset-top));
+  top: calc(var(--topbar-height) + var(--scoreboard) + var(--space-2) + env(safe-area-inset-top));
   left: auto;
-  width: min(27rem, 58vw);
+  width: var(--side-sheet);
   max-height: none;
   border-radius: var(--radius-lg) 0 0 var(--radius-lg);
   padding-right: max(var(--space-3), env(safe-area-inset-right));
@@ -6136,6 +6356,14 @@ body {
   height: 2.5rem;
   margin: -1.25rem 0 0 0;
 }
+/* Photo mode hides both bars: its sheet stands on the bottom of the screen, and sideways fills the side. */
+#ui[data-phone] aside.photo-panel {
+  bottom: 0;
+  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+}
+#ui[data-phone][data-orient='landscape'] aside.photo-panel {
+  top: max(var(--space-2), env(safe-area-inset-top));
+}
 /* The battle map on a phone. It was a sheet like any other (at most 62 % of the height, scrolling),
    which left its picture the 11 rem minimum (140 px of map on an iPhone) and, sideways, the orders
    below the fold. Upright it takes all the room between the bars and the picture what the rest
@@ -6144,7 +6372,8 @@ body {
    left and what was sent, scrolling if they must. */
 #ui[data-phone][data-orient='portrait'] aside.battle-map {
   height: calc(
-    calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 1.5rem - env(safe-area-inset-top)
+    calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - 1.5rem -
+      env(safe-area-inset-top)
   );
   max-height: none;
 }
@@ -6219,6 +6448,19 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
+/* The war room's tabs: one row that scrolls (eleven of them took three rows of a short screen); which way there
+   is more fades out, as the tool options do (`markMore`), and the open one is brought into view. */
+#ui[data-phone] .war-room .tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+#ui[data-phone] .war-room .tab {
+  flex: none;
+  white-space: nowrap;
+  padding: var(--space-2) var(--space-3);
+}
 /* Every press is at least 44 px. */
 #ui[data-phone] :is(.btn, select, [role='tab'], .segmented button, summary) {
   min-height: 44px;
@@ -6257,7 +6499,7 @@ body {
  * card waits under the top bar instead, so it doesn't cover what it asks about.
  */
 #ui[data-phone] .tool-question[data-at='top'] {
-  top: calc(var(--topbar-height) + var(--space-3) + env(safe-area-inset-top)) !important;
+  top: var(--under-bar) !important;
   bottom: auto;
 }
 /* The residents' thoughts take room a phone hasn't got. */
@@ -6305,20 +6547,66 @@ body {
 #ui[data-phone] .topbar .speed {
   gap: 2px;
 }
-/* Sideways, a scenario's goals read as the bar's other figures do (a label over the count): the name
+/* A scenario's goals read as the bar's other figures do (a label over the count): sideways, the name
    and "Goals 1/3 · 13 mo left" were squeezed to "Goal…" and still pushed the menu button off a
-   667 px screen. A bar that folds there also closes its gaps up and shortens "Population". */
-#ui[data-phone][data-orient='landscape'] .goals-btn .sub {
+   667 px screen; upright they pushed the demand bars and the menu onto a third row of their own. A bar
+   that folds sideways also closes its gaps up and shortens "Population", as a scenario's does upright. */
+#ui[data-phone] .goals-btn .sub {
   display: none;
 }
-#ui[data-phone][data-orient='landscape'] .goals-btn :is(.goals-label, .goals-count) {
+#ui[data-phone] .goals-btn :is(.goals-label, .goals-count) {
   display: block;
 }
-#ui[data-phone][data-orient='landscape'] .goals-btn.won .goals-count {
+#ui[data-phone] .goals-btn.won .goals-count {
   color: var(--color-positive);
 }
-#ui[data-phone][data-orient='landscape'] .goals-btn.lost .goals-count {
+#ui[data-phone] .goals-btn.lost .goals-count {
   color: var(--color-negative);
+}
+#ui[data-phone] .topbar.scenario.rows .label-long {
+  display: none;
+}
+#ui[data-phone] .topbar.scenario.rows .label-short {
+  display: inline;
+}
+/* A raid, a battle or a bomb says so in short words, in the date's place: upright always (it made a third
+   or a fourth row), sideways once the bar is pinched (a 667 px screen lost its menu button). */
+#ui[data-phone] .topbar:is(.rows, .pinch):has(.raid-chip) :is(.stat-date, .winter-badge),
+#ui[data-phone] .topbar.rows .chip-long,
+#ui[data-phone] .topbar .chip-in {
+  display: none;
+}
+#ui[data-phone] .topbar.rows .chip-short {
+  display: inline;
+}
+/* The demand's and the weather's cards hang from the bar, not from their own button: they ran off the side. */
+#ui[data-phone] .topbar .rci {
+  position: static;
+}
+#ui[data-phone] .rci-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+#ui[data-phone] .topbar :is(.rci-pop, .weather-pop) {
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: none;
+  transform: none;
+  max-height: calc(
+    calc(var(--vh) * 100) - var(--topbar-height) - 3 * var(--space-2) - env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+  );
+  overflow-y: auto;
+}
+#ui[data-phone][data-orient='landscape'] .topbar :is(.rci-pop, .weather-pop) {
+  left: auto;
+  width: min(24rem, 100%);
+}
+/* (One of them at a time.) */
+#ui[data-phone] .topbar:has(.rci-pop) .weather-pop {
+  display: none;
 }
 #ui[data-phone][data-orient='landscape'] .topbar.fold {
   gap: var(--space-1);
@@ -6455,9 +6743,9 @@ body {
   flex-wrap: wrap;
   justify-content: center;
 }
-/* Notices on a phone: under the top bar, out of the way of the sheets (M49); sideways, on the left. */
-#ui[data-phone] .toasts,
-#ui[data-phone] .toasts:is(.beside-panel, .beside-map) {
+/* Notices on a phone: under the top bar, out of the way of the sheets (M49); in a city their place is in
+   `.under-bar`, on the menus sideways they are on the left. */
+#ui[data-phone] .toasts {
   left: max(var(--space-2), env(safe-area-inset-left));
   right: max(var(--space-2), env(safe-area-inset-right));
   top: calc(var(--topbar-height) + var(--space-3) + env(safe-area-inset-top));
@@ -6465,9 +6753,9 @@ body {
   align-items: center;
   pointer-events: none;
 }
-/* While the top bar's More menu or the weather is open they go behind it: an alert with a place takes
+/* While the top bar's More menu, the demand or the weather is open they go behind it: an alert with a place takes
    taps, and covered six of the menu's buttons (the Mac's GPU run, December 2026). */
-#ui[data-phone]:has(:is(.topbar-panels.open, .weather-pop)) .toasts {
+#ui[data-phone]:has(:is(.topbar-panels.open, .rci-pop, .weather-pop)) .toasts {
   z-index: calc(var(--z-hud) - 1);
 }
 #ui[data-phone] .toast {
@@ -6479,8 +6767,7 @@ body {
 #ui[data-phone] .toast:is(.clickable, .update-notice) {
   pointer-events: auto;
 }
-#ui[data-phone][data-orient='landscape'] .toasts,
-#ui[data-phone][data-orient='landscape'] .toasts:is(.beside-panel, .beside-map) {
+#ui[data-phone][data-orient='landscape'] > .toasts {
   right: auto;
   width: min(24rem, 40vw);
   align-items: stretch;
@@ -6813,13 +7100,9 @@ body {
   transform: translateX(-50%);
   max-width: min(44rem, calc(100vw - 1rem));
 }
-/* Sideways the Build and More sheets, the maps menu and the panels fill the height: in a match they start
-   under the scoreboard, which lay over a sheet's first row (Power, Water, Garbage and snow, Fire) and a
-   panel's title. */
-#ui[data-phone][data-orient='landscape']:has(.match-bar)
-  :is(.phone-sheet, .maps-menu, aside.panel:not(.match-lobby)) {
-  top: calc(var(--topbar-height) + 44px + 5 * var(--space-1) + 2px + env(safe-area-inset-top));
-}
+/* (Sideways the Build and More sheets, the maps menu and the panels fill the height: in a match they start
+   under the scoreboard, `--scoreboard`, which lay over a sheet's first row (Power, Water, Garbage and snow,
+   Fire) and a panel's title. The notices and cards start below it too, `--under-bar`.) */
 #ui[data-phone] .match-chips {
   flex: 1;
   min-width: 0;
@@ -6834,9 +7117,6 @@ body {
   width: auto;
   max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 6rem);
   overflow: auto;
-}
-#ui[data-phone]:has(.match-bar) .toasts {
-  top: calc(var(--topbar-height) + 4.6rem + env(safe-area-inset-top));
 }
 #ui[data-phone] .match-table td:nth-child(2) {
   white-space: nowrap;

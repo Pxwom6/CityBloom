@@ -6,7 +6,7 @@
  * only draws and sends commands.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Game } from '../game';
+import { isPhone, type Game } from '../game';
 import type { FalloutQuery } from '../sim/systems/fallout';
 import type { AtomSummary } from '../sim/systems/atom';
 import { falloutYears } from '../sim/systems/fallout';
@@ -641,11 +641,15 @@ function CountdownCard() {
   const w = game.world.stats.war;
   const inbound = w?.atom?.inbound;
   if (!w || !inbound) return null;
+  // On a phone the card stands over half the map for the bomb's whole flight: it can be put away, and the top
+  // bar's chip goes on counting down (and opens the war room's Bomb tab, which says the same).
+  const [hidden, setHidden] = useState(false);
   // On a narrow window the war room's Bomb tab fills the screen and says the same (its first section is this
   // countdown), so the card steps aside for it.
   const width = typeof document === 'undefined' ? undefined : document.getElementById('ui')?.dataset.width;
   const roomOpen = game.panel === 'war' && game.warTab === 'atom';
   if ((width === 'xs' || width === 's') && roomOpen) return null;
+  if (hidden) return null;
   return (
     <CountdownView
       c={countdown(inbound, game.world.displayTick, w.supers?.dome ?? null, !!w.supers?.blackout)}
@@ -655,6 +659,7 @@ function CountdownCard() {
       onRaise={() => act({ type: 'setDome', mode: 'super' }, RAISED)}
       onLook={() => game.atomUi.look()}
       onRoom={() => game.openWarRoom('atom')}
+      onHide={isPhone() ? () => setHidden(true) : undefined}
     />
   );
 }
@@ -669,6 +674,8 @@ export interface CountdownViewProps {
   onRaise(): void;
   onLook(): void;
   onRoom(): void;
+  /** Put the card away (a phone's). */
+  onHide?(): void;
 }
 
 /**
@@ -676,7 +683,8 @@ export interface CountdownViewProps {
  * hold no clock and no figure, so they change only when the dome's state does); the clock is drawn
  * outside any live region, since it moves eight times a second.
  */
-export function CountdownView({ c, canLook, roomOpen, onShow, onRaise, onLook, onRoom }: CountdownViewProps) {
+export function CountdownView(props: CountdownViewProps) {
+  const { c, canLook, roomOpen, onShow, onRaise, onLook, onRoom, onHide } = props;
   return (
     <div
       class="atom-countdown panel"
@@ -692,6 +700,11 @@ export function CountdownView({ c, canLook, roomOpen, onShow, onRaise, onLook, o
         <span class="atom-eta" data-testid="atom-eta" title="Game time until it lands">
           {c.eta}
         </span>
+        {onHide && (
+          <button class="btn icon" data-testid="atom-hide" aria-label="Hide the card" onClick={onHide}>
+            ×
+          </button>
+        )}
       </header>
       <p class="muted" data-testid="atom-play-left">
         {c.when}

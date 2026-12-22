@@ -43,7 +43,9 @@ export function RaidChip() {
         onClick={() => game.openWarRoom('atom')}
       >
         <span class="chip-long">Atom bomb from {r.from} in </span>
-        <span class="chip-short">Bomb in </span>
+        <span class="chip-short">
+          Bomb <span class="chip-in">in </span>
+        </span>
         <strong data-testid="raid-eta">{etaClock(r.arrive - game.world.displayTick)}</strong>
       </button>
     );
@@ -71,7 +73,9 @@ export function RaidChip() {
       onClick={() => game.openPanel('war')}
     >
       <span class="chip-long">Raid from {r.from} in </span>
-      <span class="chip-short">Raid in </span>
+      <span class="chip-short">
+        Raid <span class="chip-in">in </span>
+      </span>
       <strong data-testid="raid-eta">
         {h}:{String(m).padStart(2, '0')}
       </strong>

@@ -55,7 +55,7 @@ import {
 import { DEFAULT_FOV, type PhotoView } from './render/renderer';
 import { pickTip, type Tip } from './client/tutorial';
 import { TutorialRunner } from './client/tutorialRunner';
-import { barsClassWith, phoneLayout, widthClass } from './ui/layout';
+import { barsClassWith, clearSpot, phoneLayout, widthClass, type Box } from './ui/layout';
 import { Multiplayer, relayUrl, signalling } from './net/multiplayer';
 import {
   RegionLink,
@@ -168,6 +168,23 @@ function layoutUi(): void {
 let phone = false;
 export function isPhone(): boolean {
   return phone;
+}
+
+/**
+ * The part of the map a phone shows beside an open sheet (px): under the top bar (a match's scoreboard, a
+ * data map's key), above the sheet upright, between the tools and the sheet sideways. The sheet counts as
+ * tall as it may grow: its figures arrive a moment after it opens.
+ */
+function freeMap(sheet: HTMLElement): Box {
+  const box = (s: string) => document.querySelector(`#ui ${s}`)?.getBoundingClientRect();
+  const r = sheet.getBoundingClientRect();
+  const upright = window.innerWidth < window.innerHeight;
+  const over = ['.topbar', '.match-bar', ...(upright ? ['.legend'] : [])];
+  const top = Math.max(0, ...over.map((s) => box(s)?.bottom ?? 0));
+  const tallest = parseFloat(getComputedStyle(sheet).maxHeight) || r.height;
+  return upright
+    ? { left: 0, right: window.innerWidth, top, bottom: Math.min(r.top, r.bottom - tallest) }
+    : { left: box('.phone-bar')?.right ?? 0, right: r.left, top, bottom: window.innerHeight };
 }
 
 /** Toolbar buttons beyond a peaceful city's (M34: the Military category with war on). */
@@ -1561,7 +1578,63 @@ export class Game {
     this.panel = was === p ? null : p;
     // Watching a friend's battle lasts as long as its map is open.
     if (was === 'battleMap' && this.panel !== 'battleMap') this.live.unwatch();
+    if (this.panel) this.oneSheet('panel');
     this.notify();
+  }
+
+  /**
+   * A phone has room for one sheet at a time (the polish update): a panel, what was tapped on the map, or
+   * the bar's own (Build, More, the maps), so opening one puts the others away. A building tapped with the
+   * Advisors open had its card come up underneath them, and a tool picked with the budget open had
+   * nowhere to be used. `keep` is what is being opened (the bar's sheets close themselves when `panel`
+   * or `selected` is set, Toolbar.tsx); `but` is a panel that comes with the tool being picked. True when a
+   * panel was closed.
+   */
+  oneSheet(keep: 'panel' | 'card' | 'bar' | 'tool', but?: Game['panel']): boolean {
+    if (!isPhone()) return false;
+    const closes = keep !== 'panel' && !!this.panel && this.panel !== but;
+    if (closes) this.openPanel(this.panel);
+    if (keep !== 'card' && this.selected) this.select(null);
+    return closes;
+  }
+
+  /** Where the finger that picked something on the map came down (a phone moves it clear of its card). */
+  private picked: { x: number; z: number } | null = null;
+
+  /** Inspect what a finger picked at this point of the screen (null: nothing there). */
+  selectAt(sel: Selection | null, clientX: number, clientY: number): void {
+    const g = sel && this.renderer.controller.screenToGround(clientX, clientY);
+    this.picked = g ? { x: g.x, z: g.z } : null;
+    this.select(sel);
+  }
+
+  /**
+   * On a phone the inspector is a sheet over the lower half (or the right) of the screen, and what was
+   * tapped there was under it, its outline with it. Once the sheet is up, the view eases just far enough
+   * to bring the spot out (not for a car or a walker, which move on; not under a finger already
+   * moving the map).
+   */
+  clearOfSheet(): void {
+    const at = this.picked;
+    this.picked = null;
+    const sel = this.selected;
+    const c = this.renderer.controller;
+    if (!at || !sel || !isPhone() || sel.kind === 'car' || sel.kind === 'walker') return;
+    const sheet = document.querySelector<HTMLElement>('#ui aside.inspector');
+    if (!sheet || c.isDragging || c.fingers) return;
+    const thing =
+      sel.kind === 'building'
+        ? this.world.buildings.get(sel.id)
+        : sel.kind === 'civic'
+          ? this.world.civics.get(sel.id)
+          : undefined;
+    const p = thing ? { x: thing.x, z: thing.z } : at;
+    const screen = { width: window.innerWidth, height: window.innerHeight };
+    const to = clearSpot(c.groundToScreen(p.x, p.z), freeMap(sheet), screen);
+    if (!to) return;
+    const g = c.screenToGround(to.x, to.y);
+    if (!g) return;
+    c.setPose({ x: c.current.x + p.x - g.x, z: c.current.z + p.z - g.z });
   }
 
   /**
@@ -1609,6 +1682,7 @@ export class Game {
 
   select(sel: Selection | null): void {
     this.selected = sel;
+    if (sel) this.oneSheet('card');
     let rect: { x: number; z: number; hw: number; hd: number; angle: number } | null = null;
     // A selected car shows its whole route; a selected depot shows its bus loop.
     const car =

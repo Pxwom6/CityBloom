@@ -1,13 +1,13 @@
 import { requirementStatus, type RequirementContext } from '../data/projects';
 import { treeProgress, type TierKey } from '../data/research';
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { BUILDABLE_ROADS, ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
 import type { ZoneLetter } from '../data/zones';
 import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
-import { moreOf, tipShift } from './layout';
+import { markMore, tipShift } from './layout';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
 import { targetId, targetsFor } from '../models/customCheck';
@@ -347,25 +347,25 @@ export function Toolbar() {
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el || !phone) return;
-    const offs = [...el.querySelectorAll<HTMLElement>('.subbar')].map((bar) => {
-      const mark = () => {
-        bar.dataset.more = moreOf(bar.scrollLeft, bar.clientWidth, bar.scrollWidth);
-      };
-      mark();
-      bar.addEventListener('scroll', mark, { passive: true });
-      const watch = new ResizeObserver(mark);
-      watch.observe(bar);
-      for (const child of bar.children) watch.observe(child);
-      return () => {
-        bar.removeEventListener('scroll', mark);
-        watch.disconnect();
-      };
-    });
+    const offs = [...el.querySelectorAll<HTMLElement>('.subbar')].map(markMore);
     return () => offs.forEach((off) => off());
   }, [phone, optionsKey]);
   // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two
   // sheets stacked took half a phone's screen).
   const sheetOpen = phone && (!!sheet || mapsOpen || disastersOpen);
+  // One sheet at a time (`Game.oneSheet`): a panel or an inspector opening puts these away, and the other
+  // way round. (A district tool's panel goes with its tool.)
+  const other = phone && (!!game.panel || !!game.selected);
+  useEffect(() => {
+    if (!other) return;
+    setSheet(null);
+    setMapsOpen(false);
+    setDisastersOpen(false);
+  }, [other]);
+  const makeRoom = () => {
+    if (active === 'district') tools.use('select');
+    game.oneSheet('bar');
+  };
   // By touch there's no Escape (M49): Done ends the road being drawn, or the chain. On a phone it
   // stands above the options row, always in reach (at the row's end it was off the screen).
   const roadDone = active === 'road' && (phone || game.pointerType === 'touch') && tools.road.drawing && (
@@ -698,13 +698,17 @@ export function Toolbar() {
           setSheet={(v) => {
             setSheet(v);
             // The last tool's hint would float over the sheet.
-            if (v) game.setHint(null);
+            if (v) {
+              game.setHint(null);
+              makeRoom();
+            }
             setMapsOpen(false);
             setDisastersOpen(false);
           }}
           mapsOpen={mapsOpen}
           toggleMaps={() => {
             setSheet(null);
+            if (!mapsOpen) makeRoom();
             setMapsOpen(!mapsOpen);
           }}
         />

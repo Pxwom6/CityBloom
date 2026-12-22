@@ -3341,7 +3341,7 @@ The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and th
 ## The full test run on the Mac (after phase 6, December 2026)
 The whole browser suite run on the owner's Mac, in software as always and, new, on the GPU. A spec runs
 about ten times faster there (m21-districts 114 s in software beside two others, 10 s on the GPU), so everything
-that had leaned on a slow page came out: nine faults in the game and about twenty specs.
+that had leaned on a slow page came out: ten faults in the game and about twenty specs.
 
 - *A guest says it's ready again to a region the host reopens.* In a peer-to-peer quick match the region lives
   in the host's page, and a rematch reloads both pages. A guest back first told the host's old page it was ready,
@@ -3376,6 +3376,10 @@ that had leaned on a slow page came out: nine faults in the game and about twent
   stayed open for good once read again, over half a sideways phone's map and the very road to zone along. Opened
   with a tool in hand it stays, to be read. Choosing one of the tool's options folds it too (Jobs and shops comes
   with the zone tool already out), and so does a press on the map once it has been up three seconds.
+- *On a phone a tutorial card lets a finger through for its first 0.8 s, and one folded unread comes back.* The next
+  card unfolds as the last step is done, often as the player taps to build again: a tap meant for the map pressed
+  Skip this step on the water lesson. And a card that came while the player was busy folded at their next press,
+  unread; it unfolds again when the tool is put away (three seconds is time enough to count as read).
 - *A finger's spot in the phone specs is clear by a finger's width (12 px)*, as Chrome gives a touch within 10 px of
   a button or card to it; only where a finger lands, not along the stroke.
 - *A second Playwright config for the GPU (`playwright.gpu.config.ts`), not a change of the first.* The suite has to

@@ -376,12 +376,37 @@ test.describe('the tutorial card sideways', () => {
     const card = page.getByTestId('tutorial');
     const folded = () => expect(card).toHaveAttribute('data-folded', '');
     const open = () => expect(page.getByTestId('tutorial-skip-step')).toBeVisible();
+    // The next card comes by itself: for a moment a finger on its way to the map goes through it.
     await page.getByTestId('tutorial-next').tap();
-    await expect(card).toHaveAttribute('data-step', 'road');
+    const arrival = await page.evaluate(async () => {
+      const el = () => document.querySelector<HTMLElement>('[data-testid=tutorial]');
+      const until = async (ok: () => boolean) => {
+        const end = performance.now() + 10_000;
+        while (!ok() && performance.now() < end) await new Promise((r) => requestAnimationFrame(r));
+        return ok();
+      };
+      const lets = () => getComputedStyle(el()!).pointerEvents;
+      const came = await until(() => el()?.dataset.step === 'road');
+      const first = lets();
+      const t0 = performance.now();
+      return { came, first, takes: await until(() => lets() === 'auto'), after: performance.now() - t0 };
+    });
+    expect(arrival).toMatchObject({ came: true, first: 'none', takes: true });
+    expect(arrival.after, 'ms until the card takes a press').toBeLessThan(5_000);
     await open();
-    // Folded by the first tool; tapped open with it in hand it stays, to be read.
+    // Folded by a tool before there was time to read it, it comes back when the tool is put away.
     await page.getByTestId('tool-road').tap();
     await folded();
+    await page.getByTestId('tool-select').tap();
+    await open();
+    // Read, then folded by the tool; tapped open with it in hand it stays, to be read again.
+    await page.waitForTimeout(3_200);
+    await page.getByTestId('tool-road').tap();
+    await folded();
+    await page.getByTestId('tool-select').tap();
+    await frames(page, 20);
+    await folded();
+    await page.getByTestId('tool-road').tap();
     await card.tap();
     await open();
     await frames(page, 20);

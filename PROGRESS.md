@@ -153,6 +153,29 @@ Layout:
 - Not run here (too slow for the VM; run on the Mac): `phase6-finale` (its `fingerPlace` now answers the tap's
   card), `menu-tidy`'s reachability tests, the full e2e suite.
 
+## The full test run on the Mac (after phase 6, December 2026)
+The owner asked for the whole browser suite and the phase 6 playthroughs to run on their Mac until everything
+passes. Branch `mac-test-fixes` (from `main` at PR #26's merge), one pull request into `main`. Reasons in
+`docs/DECISIONS.md`, "The full test run on the Mac". Nothing in `src/sim` or the relay changed.
+
+**Faults in the game, found and fixed** (each with a test that fails without the fix):
+- [x] 1 A peer-to-peer quick match's rematch waited for ever when the guest was back before the host
+- [x] 2 A toolbar button pressed right after Escape or Select did nothing
+- [x] 3 On a phone an alert covered six buttons of the top bar's More menu and the weather
+- [x] 4 Offline, the menu asked the challenge board anyway (an error at each launch) and not again once online
+- [x] 5 The menu's weekly card asked the board once, for 8 s, and never again on a slow page or connection
+- [x] 6 A timelapse video took minutes on slow graphics: the city was drawn at full speed behind the card
+- [x] 7 A phone held sideways in a quick match: the scoreboard lay over Power, Water, Garbage and Fire in Build, the
+  first row of More, and a panel's title
+- [x] 8 A phone's tutorial card, tapped open to read again, stayed over the map from then on
+- [x] 9 A phone held sideways: the tutorial's card lay over the Build sheet's first row, Power among it, at the step
+  that asks for a power plant
+- [x] 10 On a phone the next tutorial card could unfold under the finger and take its tap (it pressed Skip this
+  step), or fold before anyone had read it
+
+**Specs that moved too soon** (about twenty): each acted while the last panel, card or camera move was still on its
+way out, which a software-drawn page hid. They wait for the thing itself now; none checks less.
+
 ## Menu tidy (after phase 6)
 The owner asked for a tidier main menu (28 November 2026): its 13 buttons are now Continue, **Play** (New city,
 Load city, Scenarios, Learn), **Multiplayer** (Join with a code, Play with friends, Quick match), **Create** (My

@@ -90,6 +90,11 @@ function GuidePointer({ testid }: { testid: string }) {
 
 /** On a phone, a press on the map folds a card that has been up this long (ms): time to read it first. */
 const READ_MS = 3_000;
+/**
+ * On a phone a card that comes by itself lets a finger through to the map this long (ms): it can unfold
+ * just as the player taps to build, and the tap skipped a step nobody had read.
+ */
+const ARRIVE_MS = 800;
 
 /** The first-city tutorial: one step at a time, each ticking itself off when done (M42). */
 export function TutorialCard() {
@@ -111,14 +116,23 @@ export function TutorialCard() {
   // at the next tool or sheet (it stayed, over half a sideways phone's map and the road to zone along).
   // A first problem's card folds only for a sheet (its arrow's button is in one).
   // `tool` and `sheet`: what was in hand, and whether a sheet was open, when the card came or was opened
-  // (`at`, ms).
+  // (`at`, ms; `came`, 0 once the player opened or hid it). `unread`: folded before there was time to read
+  // it (it came while the player was busy building); it unfolds once the tool is put away.
   const fold = useRef<{
     id: string | undefined;
     tool: string;
     sheet: boolean;
     folded: boolean;
     at: number;
-  }>({ id: undefined, tool: 'select', sheet: false, folded: false, at: 0 });
+    came: number;
+    unread: boolean;
+  }>({ id: undefined, tool: 'select', sheet: false, folded: false, at: 0, came: 0, unread: false });
+  const act = () => {
+    const f = fold.current;
+    if (f.folded) return;
+    f.folded = true;
+    f.unread = !!f.came && performance.now() - f.came < READ_MS;
+  };
   const [, redraw] = useState(0);
   // (The bar's sheets are the toolbar's own state: a phone looks for them a few times a second.)
   useEffect(() => {
@@ -131,7 +145,7 @@ export function TutorialCard() {
       if (game.tools.activeId === 'select' || game.tutorialCard()?.event) return;
       const drawing = el?.tagName === 'CANVAS' && performance.now() - fold.current.at > READ_MS;
       if (!drawing && !el?.closest('.subbar')) return;
-      fold.current.folded = true;
+      act();
       redraw((n) => n + 1);
     };
     window.addEventListener('pointerdown', press, true);
@@ -147,6 +161,8 @@ export function TutorialCard() {
       sheet: false,
       folded: false,
       at: performance.now(),
+      came: performance.now(),
+      unread: false,
     };
   if (!visible || !card) return null;
   const k = card.index;
@@ -167,10 +183,24 @@ export function TutorialCard() {
   const acting = (sheet && !fold.current.sheet) || (tool && !card.event);
   // Once folded by acting it stays folded until tapped: closing the Build sheet on a building to place
   // unfolded it over the very spot the finger was going to (and its Skip tutorial).
-  if (phone && acting) fold.current.folded = true;
+  if (phone && acting) act();
+  if (fold.current.unread && !sheet && game.tools.activeId === 'select') {
+    const now = performance.now();
+    fold.current = { ...fold.current, folded: false, unread: false, at: now, came: now };
+  }
   const folded = phone && fold.current.folded;
+  const arriving = phone && !!fold.current.came && performance.now() - fold.current.came < ARRIVE_MS;
   const setOpen = (open: boolean) => {
-    fold.current = { id: step.id, tool: game.tools.activeId, sheet, folded: !open, at: performance.now() };
+    const now = performance.now();
+    fold.current = {
+      id: step.id,
+      tool: game.tools.activeId,
+      sheet,
+      folded: !open,
+      at: now,
+      came: 0,
+      unread: false,
+    };
     redraw((n) => n + 1);
   };
   // Beside the panel the step teaches, or (a lesson's last card) whatever panel the lesson left open:
@@ -202,7 +232,7 @@ export function TutorialCard() {
     <>
       {step.target && <GuidePointer testid={step.target} />}
       <div
-        class={`guide panel ${card.event ? 'guide-event' : ''} ${beside ? 'beside-panel' : ''} ${step.screen && game.screen === step.screen ? 'over-screen' : ''}`}
+        class={`guide panel ${card.event ? 'guide-event' : ''} ${beside ? 'beside-panel' : ''} ${step.screen && game.screen === step.screen ? 'over-screen' : ''} ${arriving ? 'arriving' : ''}`}
         data-testid="tutorial"
         data-step={step.id}
         role="dialog"

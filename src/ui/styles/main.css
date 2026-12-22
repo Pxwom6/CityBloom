@@ -1492,6 +1492,10 @@ body {
 #ui[data-width='xs'] .guide {
   width: min(21rem, calc(100% - 2 * var(--space-3)));
 }
+/* Just come by itself on a phone: a finger already on its way reaches the map (`ARRIVE_MS`). */
+.guide.arriving {
+  pointer-events: none;
+}
 /* A phone's card folds to one line while the player acts on it (phase 6 end), and has a Hide button. */
 .guide-fold {
   position: absolute;

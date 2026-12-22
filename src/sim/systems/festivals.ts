@@ -210,7 +210,8 @@ export function festivalsHour(sim: Sim): void {
   if (f.glow && sim.state.tick >= f.glow.until) delete f.glow;
   const now = f.now;
   if (now) {
-    const why = placeTrouble(sim, now);
+    // (Raiders in the middle of it send everyone home, as they would have kept them there.)
+    const why = placeTrouble(sim, now) ?? raiders(sim);
     if (sim.state.tick >= now.until || why) closeFestival(sim, f, now, why);
     return;
   }
@@ -238,10 +239,16 @@ function placeTrouble(sim: Sim, at: { civic: number }): string | null {
   return civicOnline(c) ? null : 'its park is closed for repairs';
 }
 
+function raiders(sim: Sim): string | null {
+  const { war } = sim.state;
+  return war?.battle || war?.incoming?.some((r) => r.warned) ? 'there are raiders on the way' : null;
+}
+
 /** Why nobody would come out to one now, or null. */
 function cityTrouble(sim: Sim): string | null {
   const s = sim.state;
-  if (s.war?.battle || s.war?.incoming?.some((r) => r.warned)) return 'there are raiders on the way';
+  const war = raiders(sim);
+  if (war) return war;
   if (s.disasters.length) return 'the city has an emergency on its hands';
   return null;
 }

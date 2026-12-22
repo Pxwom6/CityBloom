@@ -92,6 +92,20 @@ describe('the fair, laid out', () => {
     }
   });
 
+  it('in a park of the player’s own model, whatever is in it, all keep to its edge', () => {
+    const { s, now } = fair('townday', 'big');
+    s.world.civics.get(now.civic)!.look = '0123456789abcdef';
+    const { site, plan } = laid(s.world, now);
+    const inside = [...plan.stand, ...plan.sit, ...plan.poles, ...plan.props].filter((p) => {
+      const [dx, dz] = [p.x - site.x, p.z - site.z];
+      const [c, k] = [Math.cos(site.yaw), Math.sin(site.yaw)];
+      return Math.abs(dx * c - dz * k) < site.w / 2 - 2.6 && Math.abs(dx * k + dz * c) < site.d / 2 - 2.6;
+    });
+    expect(inside).toEqual([]);
+    expect(plan.stand.length).toBeGreaterThan(20);
+    expect(plan.stalls.length).toBeGreaterThan(5);
+  });
+
   it('strollers keep to the way between the stalls and never jump', () => {
     const { s, now } = fair('harvest', 'big');
     const { site, plan } = laid(s.world, now);

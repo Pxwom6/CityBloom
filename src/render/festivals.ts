@@ -277,7 +277,7 @@ export class FestivalEffects {
   private keyOf(now: FestivalNow): string {
     const civic = this.world.civics.get(now.civic);
     const snow = this.world.stats.weather.snow > 0.35;
-    return `${now.id}:${now.size}:${now.civic}:${now.from}:${civic?.def}:${this.world.roadsVersion}:${this.world.terrainVersion}:${this.quality.crowd}:${snow}`;
+    return `${now.id}:${now.size}:${now.civic}:${now.from}:${civic?.def}:${civic?.look ?? ''}:${this.world.roadsVersion}:${this.world.terrainVersion}:${this.quality.crowd}:${snow}`;
   }
 
   /** The streets closed now, the fair's and the match's together. */

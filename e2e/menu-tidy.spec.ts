@@ -1,10 +1,11 @@
 import { devices, expect, test, type Page } from '@playwright/test';
-import { auditButtons, clickMain, mainButton, skipGraphicsCheck, watchErrors } from './helpers';
+import { auditButtons, clickMain, mainButton, openGame, skipGraphicsCheck, watchErrors } from './helpers';
 
 /**
  * The tidied main menu (Menu tidy): Continue, Play, Multiplayer, Create and Settings; each sub-menu in
  * place of the main buttons with Back, Esc and the back gesture; the week's card; the quiet row; joining
- * with a code; the tutorial for a new player; My buildings' small town; phones and the 140 % size.
+ * with a code; the tutorial for a new player; My buildings' small town; phones and the 140 % size. And,
+ * since the menu refresh, the loading screen, Continue's picture, and that nothing is cut off or covered.
  */
 
 async function booted(page: Page, mode: 'menu' | 'play') {
@@ -41,6 +42,171 @@ async function stops(page: Page) {
       }),
   );
 }
+
+/** The menu's buttons, fields, name and notes that aren't whole in the window as it opens (no scrolling). */
+async function cutOff(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="main-menu"] :is(button, input, h1 svg, [data-testid="reports-notice"], [data-testid="shell-foot"])',
+      ),
+    ]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top < 0 || r.left < 0 || r.bottom > innerHeight + 0.5 || r.right > innerWidth + 0.5;
+      })
+      .map((el) => el.dataset.testid ?? el.tagName),
+  );
+}
+
+/** What a notice (`note`) lies over among `under`, by more than a pixel; says so if there's no notice. */
+async function covered(page: Page, note: string, under: string): Promise<string[]> {
+  return page.evaluate(
+    ([a, b]) => {
+      const el = document.querySelector(a!);
+      if (!el) return ['(no notice to see)'];
+      const n = el.getBoundingClientRect();
+      return [...document.querySelectorAll<HTMLElement>(b!)]
+        .filter((x) => !el.contains(x))
+        .filter((x) => {
+          const r = x.getBoundingClientRect();
+          const w = Math.min(n.right, r.right) - Math.max(n.left, r.left);
+          const h = Math.min(n.bottom, r.bottom) - Math.max(n.top, r.top);
+          return w > 1 && h > 1;
+        })
+        .map((x) => x.dataset.testid ?? x.tagName);
+    },
+    [note, under],
+  );
+}
+
+/** The game's name and everything to press on the main menu. */
+const MENU_PRESSES = '[data-testid="main-menu"] :is(button, input, h1 svg)';
+
+/**
+ * A first visit with everything it says at once: what crash reports send, then (an invite that can't be
+ * one) a notice. All of it is in the window, and neither note is over anything to press or the name.
+ */
+async function firstVisitFits(page: Page, name: string) {
+  await quietMenu(page, { reportsNotice: false });
+  await expect(page.getByTestId('reports-notice')).toBeVisible();
+  await expect(page.getByTestId('main-tutorial')).toBeVisible();
+  expect(await cutOff(page), 'cut off on a first visit').toEqual([]);
+  expect(await covered(page, '[data-testid="reports-notice"]', MENU_PRESSES)).toEqual([]);
+  await expect(page.getByTestId('shell-foot')).toContainText('Version');
+  await page.screenshot({ path: `test-results/menu-first-${name}.png` });
+  await page.goto('./?join=ABC');
+  await booted(page, 'menu');
+  await expect(page.getByTestId('toast')).toBeVisible();
+  // (On a phone the name makes room for it, over a fifth of a second.)
+  await expect.poll(() => covered(page, '[data-testid="toast"]', MENU_PRESSES)).toEqual([]);
+  await page.screenshot({ path: `test-results/menu-notice-${name}.png` });
+}
+
+test('the loading screen: the name, a town going up as the game gets ready, a tip, then nothing left running', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errs = watchErrors(page);
+  await skipGraphicsCheck(page);
+  // The game's own code comes when this test says, as on a slow phone.
+  let send = () => {};
+  const held = new Promise<void>((done) => (send = done));
+  await page.route('**/assets/main-*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('./', { waitUntil: 'commit' });
+  const boot = page.locator('#boot');
+  await expect(boot.getByRole('img', { name: 'Citybloom' })).toBeVisible();
+  await expect(page.locator('#boot-status')).toHaveText('Growing the landscape…');
+  // What the first visit downloads, as a number.
+  await expect(page.locator('.boot-size')).toHaveText(/downloads about \d[\d.]* [KM]B the first time/);
+  await expect(page.locator('.bt-tips p.on')).toHaveCount(1);
+  for (const part of ['.bt-logo', '.bt-road', '#boot-status', '.bt-tips'])
+    await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
+  // The first houses go up before a line of the game has run.
+  await expect(boot).toHaveAttribute('data-step', '0');
+  await expect.poll(() => page.locator('.bt-row i.up').count()).toBeGreaterThan(1);
+  await page.screenshot({ path: 'test-results/menu-loading.png' });
+
+  // From here on it goes by what has really arrived, step by step and never back.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __steps: string[] }).__steps = seen;
+    const el = document.getElementById('boot')!;
+    new MutationObserver(() => {
+      if (seen.at(-1) !== el.dataset.step) seen.push(el.dataset.step!);
+    }).observe(el, { attributes: true, attributeFilter: ['data-step'] });
+  });
+  send();
+  await booted(page, 'menu');
+  const steps = (await page.evaluate(() => (window as unknown as { __steps: string[] }).__steps)).map(Number);
+  expect(steps.at(-1)).toBe(4);
+  expect(steps.length).toBeGreaterThan(2);
+  expect(steps).toEqual([...steps].sort());
+  await expect(page.locator('#boot-status')).toHaveText('Building the scene…');
+  await expect(boot).toBeHidden();
+  // Nothing of it goes on moving behind the game.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const el = document.getElementById('boot')!;
+        return document
+          .getAnimations()
+          .filter((a) => a.playState === 'running' && el.contains((a.effect as KeyframeEffect).target))
+          .length;
+      }),
+    )
+    .toBe(0);
+  errs.check();
+});
+
+test('a first visit fits a laptop’s window; a notice covers nothing on the menu, nor a screen’s buttons', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await firstVisitFits(page, 'laptop');
+  // Over a screen: New city, whose card fills the window, when a file that isn't a map is opened.
+  await clickMain(page, 'main-new');
+  await page
+    .getByTestId('newmap-input')
+    .setInputFiles({ name: 'odd.citymap', mimeType: 'application/octet-stream', buffer: Buffer.from('odd') });
+  await expect(page.getByTestId('toast').first()).toBeVisible();
+  await expect
+    .poll(() =>
+      covered(page, '[data-testid="toast"]', '[data-testid="new-game"] :is(button, input, h2, canvas)'),
+    )
+    .toEqual([]);
+  await page.screenshot({ path: 'test-results/menu-notice-new-city.png' });
+});
+
+test('Continue shows the city it opens: its own picture, name, residents and date', async ({ page }) => {
+  test.setTimeout(240_000);
+  await openGame(page, '&seed=menupic&preset=river&name=Picton');
+  await page.evaluate(async () => {
+    const g = window.__game!;
+    const pause = () => new Promise((done) => setTimeout(done, 100));
+    while ((await g.getTimelapse()).captures < 1) {
+      g.captureTimelapse();
+      await pause();
+    }
+    while ((await g.getTimelapse()).busy) await pause();
+    await g.autosaveNow();
+  });
+  await quietMenu(page);
+  const card = page.getByTestId('main-continue');
+  await expect(card).toContainText('Continue');
+  await expect(card).toContainText('Picton');
+  await expect(card).toContainText(/\d+ residents · Mar, Year 1/);
+  await expect.poll(() => card.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960);
+  expect(await cutOff(page)).toEqual([]);
+  expect(await auditButtons(page, 'main menu with a city')).toEqual([]);
+  await page.screenshot({ path: 'test-results/menu-continue.png' });
+  await card.click();
+  await booted(page, 'play');
+  expect(await page.evaluate(async () => (await window.__game!.getState()).cityName)).toBe('Picton');
+});
 
 test('the main menu: a short top level, sub-menus in place, keys and the back gesture', async ({ page }) => {
   test.setTimeout(300_000);
@@ -246,6 +412,13 @@ for (const [name, orient] of [
     test.use({
       ...rest,
       viewport: orient === 'landscape' ? { width: viewport.height, height: viewport.width } : viewport,
+    });
+
+    test(`a first visit fits the screen, and a notice covers nothing (${name}, ${orient})`, async ({
+      page,
+    }) => {
+      test.setTimeout(240_000);
+      await firstVisitFits(page, `${name.split(' ')[0]!.toLowerCase()}-${orient}`);
     });
 
     test(`the menu by touch, every press at least 44 px (${name}, ${orient})`, async ({ page }) => {

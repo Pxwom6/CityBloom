@@ -65,6 +65,8 @@
 
   /* Typography */
   --font-family: 'Inter', 'SF Pro Text', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Names of screens and towns (the menu refresh): the system's rounded face where it has one. */
+  --font-display: ui-rounded, 'SF Pro Rounded', var(--font-family);
   --font-mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
   --font-size-xs: 0.6875rem;
   --font-size-sm: 0.8125rem;

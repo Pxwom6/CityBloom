@@ -493,6 +493,15 @@ test('a notice covers nothing at the 140 % interface size either, on a laptop or
     expect(await covered(page, '[data-testid="reports-notice"]', MENU_PRESSES)).toEqual([]);
     await page.screenshot({ path: `test-results/menu-notice-140-${width}.png` });
   }
+  // Over New city on the tablet: clear of its name, its Back and the button that builds.
+  await clickMain(page, 'main-new');
+  await expect(page.getByTestId('toast')).toHaveCount(0);
+  await page
+    .getByTestId('newmap-input')
+    .setInputFiles({ name: 'odd.citymap', mimeType: 'application/octet-stream', buffer: Buffer.from('odd') });
+  await expect(page.getByTestId('toast')).toBeVisible();
+  const head = ':is(h2, .mscreen-title p, .mscreen-back, .mscreen-foot button)';
+  expect(await covered(page, '[data-testid="toast"]', `[data-testid="new-game"] ${head}`)).toEqual([]);
 });
 
 for (const [name, orient] of [

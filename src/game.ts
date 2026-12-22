@@ -82,7 +82,7 @@ import { replayVerdict, type ReplayVerdict } from './client/regionHistory';
 import { BUILD_ID, IS_TEST_BUILD } from './config';
 import { isIOS } from './client/platform';
 import { markAlive } from './client/alive';
-import { frameCap, frameDue } from './client/frameCap';
+import { frameCap, frameDue, frameTurn } from './client/frameCap';
 import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding } from './sim/save';
 import { commandShape, shapesMeet } from './net/shapes';
@@ -3348,8 +3348,8 @@ export class Game {
     this.updateSettings({ backupAt: Date.now() });
   }
 
-  /** When the last frame was drawn (ms), for the frame cap (M49). */
-  private drawnAt = -Infinity;
+  /** The last drawn frame's place in the frame cap's schedule (ms, `frameTurn`; M49). */
+  private frameAt = -Infinity;
   /** When the player last pointed, tapped, scrolled or pressed a key (ms; M49's still scenes). */
   lastInputAt = 0;
   /**
@@ -3383,8 +3383,9 @@ export class Game {
 
   /** Is a frame due at `now` (the animation frame's time)? The first-launch check times every frame. */
   frameDue(now: number): boolean {
-    if (!frameDue(now, this.drawnAt, this.graphicsCheck ? 0 : this.frameLimit(now))) return false;
-    this.drawnAt = now;
+    const cap = this.graphicsCheck ? 0 : this.frameLimit(now);
+    if (!frameDue(now, this.frameAt, cap)) return false;
+    this.frameAt = frameTurn(now, this.frameAt, cap);
     return true;
   }
 

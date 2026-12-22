@@ -14,7 +14,17 @@ async function setOff(page: Page, kind: string, x: number, z: number) {
   await page.getByTestId('tool-disasters').click();
   await expect(page.getByTestId('disasters-menu')).toBeVisible();
   await page.getByTestId(`disaster-${kind}`).click();
-  const p = await screen(page, x, z);
+  // The camera at rest first: on a slow page it still glides, the click lands metres off, and a quake there
+  // is another town's history (a house that burns a day later is still rubble when the test looks).
+  let p = await screen(page, x, z);
+  await expect
+    .poll(async () => {
+      const was = p;
+      await page.evaluate(() => window.__game!.waitFrames(1));
+      p = await screen(page, x, z);
+      return Math.hypot(p.x - was.x, p.y - was.y);
+    })
+    .toBeLessThan(0.01);
   await page.mouse.move(p.x, p.y, { steps: 3 });
   await page.waitForTimeout(250);
   await page.mouse.click(p.x, p.y);

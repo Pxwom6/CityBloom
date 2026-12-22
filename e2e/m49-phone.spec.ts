@@ -74,6 +74,8 @@ async function buildTown(page: Page, f: Fingers, orient: Orient, tag: string): P
   await f.drag(cross, 8);
   await expect(page.getByTestId('tool-question')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('tool-question-no').tap();
+  // The card gone first: held sideways it lies over where the next stroke starts.
+  await expect(page.getByTestId('tool-question')).toHaveCount(0);
   await frames(page, 2);
   expect((await counts(page)).segments).toBe(mid.segments);
   await f.drag(cross, 8);

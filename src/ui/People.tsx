@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Vector3 } from 'three';
 import type { Game } from '../game';
 import { FACE, FOLLOW } from '../data/people';
@@ -132,8 +132,12 @@ function hatOn(hat: (typeof FACE.hat)[number], fill: string): JSX.Element | null
 /** The colours behind a face: soft, and one to a person. */
 const BACKS = ['#cfe6f2', '#f6e3b4', '#d5ead0', '#f6d5d6', '#ddd8f0', '#f3dcc4'];
 
-/** Somebody's face: a toy's, drawn from who they are, a little older each year. */
-export function PersonFace({ person: p, mood = 1 }: { person: Person; mood?: Mind['mood'] }) {
+/** Somebody's face: a toy's, drawn from who they are, a little older each year (and only then drawn again). */
+export function PersonFace({ person, mood = 1 }: { person: Person; mood?: Mind['mood'] }) {
+  return useMemo(() => drawFace(person, mood), [personKey(person.id), person.age, mood]);
+}
+
+function drawFace(p: Person, mood: Mind['mood']): JSX.Element {
   const stage = stageOf(p.age);
   const skin = FACE.skin[p.face.skin]!;
   const hair = FACE.hair[p.face.hair]!;
@@ -249,6 +253,8 @@ const IconHeart = () => (
 
 /* ——— Somebody met: in the inspector ——— */
 
+const ageWords = (p: Person): string => (p.age < 1 ? 'Not yet 1' : String(p.age));
+
 /** Two to five people in words: "Kofi, Ada and Sam". */
 const names = (list: readonly Person[]): string =>
   list.length < 2
@@ -315,7 +321,7 @@ function PersonCard(p: {
             {fullName(person)}
           </strong>
           <span class="person-role" data-testid="person-role">
-            {person.age} · {d ? people.role(d) : p.doing}
+            {ageWords(person)} · {d ? people.role(d) : p.doing}
           </span>
           {where && <span class="person-where">{where}</span>}
         </div>
@@ -392,12 +398,19 @@ export function HomePeople({ id }: { id: number }) {
   const game = useGame();
   const [from, setFrom] = useState(0);
   const people = game.life.people;
-  const [who, setWho] = useState<string | null>(people.introduced);
+  const [who, setWho] = useState<string | null>(null);
   useEffect(() => {
+    setFrom(0);
+    setWho(null);
+  }, [id]);
+  // Just introduced to one of them: they come to the door. (The last home's inspector is still up for a moment
+  // after another is picked, and nobody there has been sent for.)
+  useEffect(() => {
+    if (!people.introduced?.startsWith(`${id}.`)) return;
     setFrom(0);
     setWho(people.introduced);
     people.introduced = null;
-  }, [id]);
+  }, [id, people.introduced]);
   if (!lifeReady('people') || game.readOnly) return null;
   const facts = people.home(id);
   if (!facts?.lived) return null;
@@ -545,7 +558,7 @@ function FollowedCard({ game, f }: { game: Game; f: Followed }) {
           <span class="person-role">
             {f.gone
               ? `Moved away from ${f.gone.from}`
-              : `${p.age} · ${d ? people.role(d) : (f.at?.street ?? '')}`}
+              : `${ageWords(p)} · ${d ? people.role(d) : (f.at?.street ?? '')}`}
           </span>
           {last && <span class="people-last">{diaryText(last)}</span>}
         </span>
@@ -614,7 +627,7 @@ function Diary({ game, f }: { game: Game; f: Followed }) {
             {fullName(p)}
           </strong>
           <span class="person-role">
-            {f.gone ? 'Moved away' : `${p.age}${d ? ` · ${people.role(d)}` : ''}`}
+            {f.gone ? 'Moved away' : `${ageWords(p)}${d ? ` · ${people.role(d)}` : ''}`}
           </span>
           {where && <span class="person-where">{where}</span>}
           <span class="person-where">

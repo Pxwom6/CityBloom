@@ -229,7 +229,7 @@ export interface Known {
 /** What somebody does. */
 export function doingOf(town: Town, p: Person, facts: HomeFacts, known: Known = {}): Doing {
   const stage = stageOf(p.age);
-  if (stage === 'tiny') return { stage, kind: 'tiny' };
+  if (stage === 'tiny') return { stage, kind: 'tiny', job: p.age < 2 ? 'baby' : 'toddler' };
   if (stage === 'child' || stage === 'teen') {
     const level = stage === 'child' ? 0 : 1;
     const seat = known.school === undefined ? hasSeat(town, p, facts, level) : known.school === level;
@@ -259,7 +259,7 @@ export const withArticle = (job: string): string => `${/^[aeiou]/.test(job) ? 'a
 export function roleWords(d: Doing): string {
   switch (d.kind) {
     case 'tiny':
-      return 'Full-time toddler';
+      return `Full-time ${d.job}`;
     case 'pupil':
       return d.stage === 'child' ? 'Primary school pupil' : 'High school student';
     case 'noPlace':

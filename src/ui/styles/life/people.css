@@ -1,5 +1,13 @@
 /* The People panel (City Life, feature 1): every rule under `[data-testid='people-panel']` or `.people-…`. */
 
+/* The panel's rose, wherever somebody is met. */
+:root {
+  --people: #b3426a;
+  --people-deep: #8c2e50;
+  --people-soft: #fbe9ef;
+  --people-ink: #5b1f36;
+}
+
 /* A face stands in a rounded frame, like a photo in an album. */
 .person-face {
   display: block;
@@ -39,8 +47,6 @@
 
 /* ——— Buttons: the menus' chunky ones, in the panel's rose ——— */
 .people-btn {
-  --rose: #b3426a;
-  --rose-deep: #8c2e50;
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -68,15 +74,15 @@
 }
 .people-btn.primary {
   border-color: transparent;
-  background: var(--rose);
+  background: var(--people);
   color: #fff;
-  box-shadow: 0 3px 0 var(--rose-deep);
+  box-shadow: 0 3px 0 var(--people-deep);
 }
 .people-btn.quiet {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-  color: var(--rose-deep);
+  color: var(--people-deep);
 }
 .people-btn:active:not(:disabled) {
   transform: translateY(3px);
@@ -143,8 +149,8 @@
   margin-top: 0.3rem !important;
   padding: 0.5rem 0.75rem;
   border-radius: 12px;
-  background: #fbe9ef;
-  color: #5b1f36;
+  background: var(--people-soft);
+  color: var(--people-ink);
   font-weight: 550;
 }
 .person-says::before {
@@ -201,12 +207,12 @@
   height: 2.4rem;
 }
 .people-chip.active {
-  background: #fbe9ef;
-  color: #5b1f36;
+  background: var(--people-soft);
+  color: var(--people-ink);
   font-weight: 650;
 }
 .people-chip.active .person-face {
-  box-shadow: 0 0 0 2px #b3426a;
+  box-shadow: 0 0 0 2px var(--people);
 }
 /* A heart on whoever is followed. */
 .people-chip-face > svg:not(.person-face) {
@@ -215,7 +221,7 @@
   bottom: -0.25rem;
   width: 1.05rem;
   height: 1.05rem;
-  fill: #b3426a;
+  fill: var(--people);
   stroke: #fff;
 }
 .people-more .people-chip-face {
@@ -234,7 +240,7 @@
 
 /* ——— The panel ——— */
 [data-testid='people-panel'] {
-  --tint-soft: #fbe9ef;
+  --tint-soft: var(--people-soft);
 }
 .people-count {
   font-size: var(--font-size-sm);
@@ -298,7 +304,7 @@
   margin-left: 0.4rem;
   padding: 0.05rem 0.4rem;
   border-radius: var(--radius-pill);
-  background: #b3426a;
+  background: var(--people);
   color: #fff;
   font-family: var(--font-family);
   font-size: 0.8125rem;
@@ -321,7 +327,7 @@
   border: 0;
   border-left: 1px solid var(--color-border);
   background: none;
-  color: #8c2e50;
+  color: var(--people-deep);
   cursor: pointer;
 }
 .people-find svg {
@@ -334,7 +340,7 @@
 }
 @media (hover: hover) {
   :is(.people-open, .people-find):hover {
-    background: #fbe9ef;
+    background: var(--people-soft);
   }
 }
 
@@ -356,7 +362,7 @@
   border: 0;
   border-radius: 10px;
   background: none;
-  color: #8c2e50;
+  color: var(--people-deep);
   font: inherit;
   font-weight: 650;
   cursor: pointer;
@@ -376,7 +382,7 @@
 .people-ask {
   padding: var(--space-3);
   border-radius: 12px;
-  background: #fbe9ef;
+  background: var(--people-soft);
 }
 .people-ask p {
   flex: 1 1 100%;
@@ -404,7 +410,7 @@
 .diary h4 {
   margin: 0 0 0.15rem;
   font-size: var(--font-size-sm);
-  color: #8c2e50;
+  color: var(--people-deep);
 }
 .diary p {
   font-size: var(--font-size-md);
@@ -420,7 +426,7 @@
   gap: var(--space-2) var(--space-3);
   padding: var(--space-3);
   border-radius: 14px;
-  background: #fbe9ef;
+  background: var(--people-soft);
 }
 .people-next .people-btn {
   grid-column: 1 / -1;
@@ -451,7 +457,7 @@
   box-shadow: var(--shadow-sm);
 }
 .people-tag.known {
-  background: #b3426a;
+  background: var(--people);
   color: #fff;
 }
 

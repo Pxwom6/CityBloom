@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STICKERS } from '../src/data/stickers';
-import { clickMain, openGame, skipGraphicsCheck, watchErrors } from './helpers';
+import { clickMain, keepNotices, openGame, watchErrors } from './helpers';
 import { fingers, nothingCovered, phoneInHand, phoneProblems, type Orient } from './phone';
 import { frames, settings } from './ui';
 
@@ -9,6 +9,13 @@ import { frames, settings } from './ui';
  * its place in the book; a look worn from it and still worn after a reload; a book opened on an old city; a
  * scenario's town and a sandbox, which give nothing away; and the whole of it by touch on a phone.
  */
+test.beforeEach(async ({ page }) => {
+  // The moment a sticker is won is up for six seconds, which a page drawn in software can take to answer.
+  test.setTimeout(420_000);
+  await keepNotices(page);
+  await settings(page, { quality: 'low', shadows: false, drawDistance: 'near' });
+});
+
 const book = (page: Page) => page.evaluate(() => window.__game!.getStickers());
 const won = async (page: Page) => Object.keys((await book(page)).record.won).sort();
 
@@ -118,8 +125,6 @@ test('a sticker is won, stuck in, found in the book, and its look worn', async (
 
 test('a book opened on an old city, and cities that give nothing away', async ({ page }) => {
   const errs = watchErrors(page);
-  await skipGraphicsCheck(page);
-  await settings(page);
   // A harbour town from before the book: its achievements, and what its figures come to, all in one note.
   await openOldCity(page, 'Saves/legacy/v34-coast.citybloom');
   await expect(page.getByTestId('sticker-note')).toContainText('for your book');
@@ -131,9 +136,9 @@ test('a book opened on an old city, and cities that give nothing away', async ({
     path: 'docs/screenshots/life-sticker-won.png',
     clip: { x: 640, y: 0, width: 640, height: 400 },
   });
-  await expect(page.getByTestId('sticker-note')).toHaveCount(0, { timeout: 20_000 });
-  // Progress towards the rest is the city's own.
-  await page.getByTestId('open-stickers').click();
+  // It opens the book, and has gone. Progress towards the rest is the city's own.
+  await page.getByTestId('sticker-note').click();
+  await expect(page.getByTestId('sticker-note')).toHaveCount(0);
   await page.getByTestId('sticker-page-trade').click();
   await expect(page.getByTestId('sticker-touristTrap')).toContainText(/\d+ of 1,000/);
 

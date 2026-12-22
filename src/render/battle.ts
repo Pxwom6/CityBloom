@@ -41,6 +41,7 @@ void main() {
 }
 `;
 const PUFF_FRAG = /* glsl */ `
+uniform float uLight;
 varying float vAge;
 varying float vDark;
 void main() {
@@ -48,7 +49,8 @@ void main() {
   float r = dot(p, p);
   if (r > 1.0) discard;
   float a = (1.0 - r) * (1.0 - vAge) * 0.75;
-  vec3 c = mix(vec3(0.86, 0.85, 0.82), vec3(0.32, 0.31, 0.3), vDark);
+  // Smoke takes the light of the hour, as every other smoke does (M26); its flash is its own light.
+  vec3 c = mix(vec3(0.86, 0.85, 0.82), vec3(0.32, 0.31, 0.3), vDark) * uLight;
   // A warm core at first: the flash of the hit.
   c = mix(c, vec3(1.0, 0.78, 0.35), max(0.0, 1.0 - vAge * 5.0) * (1.0 - r));
   gl_FragColor = vec4(c, a);
@@ -111,7 +113,7 @@ export class BattleEffects {
       new ShaderMaterial({
         vertexShader: PUFF_VERT,
         fragmentShader: PUFF_FRAG,
-        uniforms: { uPixel: { value: 600 } },
+        uniforms: { uPixel: { value: 600 }, uLight: { value: 1 } },
         transparent: true,
         depthWrite: false,
         blending: NormalBlending,
@@ -170,7 +172,8 @@ export class BattleEffects {
     }
   }
 
-  update(now: number, pixel: number): void {
+  /** `light`: how bright smoke is at this hour (1 by day). */
+  update(now: number, pixel: number, light = 1): void {
     const w = this.world;
     if (!w.battle && !this.tracers.length && !this.puffList.length) {
       this.lines.geometry.setDrawRange(0, 0);
@@ -271,7 +274,9 @@ export class BattleEffects {
     }
     pp.needsUpdate = ps.needsUpdate = pa.needsUpdate = pd.needsUpdate = true;
     this.puffs.geometry.setDrawRange(0, m);
-    (this.puffs.material as ShaderMaterial).uniforms.uPixel!.value = pixel;
+    const u = (this.puffs.material as ShaderMaterial).uniforms;
+    u.uPixel!.value = pixel;
+    u.uLight!.value = light;
     this.counts = { tracers: n, puffs: m };
   }
 }

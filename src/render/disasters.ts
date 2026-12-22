@@ -20,7 +20,10 @@ import {
 import type { ClientWorld } from '../client/world';
 import { DISASTERS } from '../data/balance';
 import { floodLevel, impactTick, tornadoAt, type Disaster } from '../sim/systems/disasters';
+import { Calm } from './calm';
 import { RoadTint } from './roadTint';
+import { WATER_ORDER } from './water';
+import { SNOW_NOISE_GLSL } from './weather';
 
 const DUST_BURSTS = 64;
 const DUST_PER = 26;
@@ -29,6 +32,8 @@ const DEBRIS = 260;
 const CLOUD = 90;
 const TRAIL = 60;
 const MAX_BARRIERS = 400;
+/** The flood is drawn after the lake (`WATER_ORDER`). */
+export const FLOOD_ORDER = WATER_ORDER + 0.5;
 
 const DUST_VERT = /* glsl */ `
   attribute vec4 aSeed;   // dx, dz, rise, size
@@ -87,6 +92,7 @@ const FUNNEL_VERT = /* glsl */ `
   }
 `;
 const FUNNEL_FRAG = /* glsl */ `
+  uniform float uLight;
   varying float vH;
   varying float vA;
   void main() {
@@ -94,10 +100,14 @@ const FUNNEL_FRAG = /* glsl */ `
     float d = length(c);
     if (d > 0.5) discard;
     float a = smoothstep(0.5, 0.0, d) * 0.7 * vA;
-    vec3 col = mix(vec3(0.3, 0.27, 0.24), vec3(0.42, 0.43, 0.46), vH);
-    gl_FragColor = vec4(col, a);
+    vec3 col = FUNNEL_COLOUR;
+    gl_FragColor = vec4(col * uLight, a);
   }
 `;
+
+/** The funnel's greys from the ground up, and the brown earth whirling round its foot. */
+const FUNNEL_COLOUR = 'mix(vec3(0.3, 0.27, 0.24), vec3(0.42, 0.43, 0.46), vH)';
+const DEBRIS_COLOUR = 'vec3(0.38, 0.3, 0.22)';
 
 const CLOUD_VERT = /* glsl */ `
   attribute vec4 aSeed;   // radius, angle, height jitter, size
@@ -116,13 +126,14 @@ const CLOUD_VERT = /* glsl */ `
   }
 `;
 const CLOUD_FRAG = /* glsl */ `
+  uniform float uLight;
   varying float vA;
   void main() {
     vec2 c = gl_PointCoord - 0.5;
     float d = length(c);
     if (d > 0.5) discard;
     float a = smoothstep(0.5, 0.1, d) * 0.5 * vA;
-    gl_FragColor = vec4(0.27, 0.28, 0.31, a);
+    gl_FragColor = vec4(vec3(0.27, 0.28, 0.31) * uLight, a);
   }
 `;
 
@@ -172,15 +183,23 @@ const FLOOD_FRAG = /* glsl */ `
   uniform float uRadius;
   uniform float uTime;
   uniform float uFade;
+  uniform float uLight;
   varying vec2 vLocal;
+  ${SNOW_NOISE_GLSL}
   void main() {
     float r = length(vLocal) / uRadius;
     float edge = smoothstep(1.0, 0.82, r);
-    float rip = sin(vLocal.x * 0.09 + uTime * 1.3) * sin(vLocal.y * 0.11 - uTime * 1.1);
-    float glint = pow(max(0.0, sin(vLocal.x * 0.21 - uTime * 2.1) * sin(vLocal.y * 0.17 + uTime * 1.7)), 8.0);
-    // Silty flood water: brown-green in the shallows of the sheet, bluer where it catches the sky.
-    vec3 col = mix(vec3(0.36, 0.38, 0.27), vec3(0.32, 0.46, 0.52), 0.5 + 0.5 * rip) + glint * 0.25;
-    gl_FragColor = vec4(col, 0.8 * edge * uFade);
+    // Silty flood water: brown where the mud swirls, bluer where it clears and catches the sky.
+    vec2 p = vLocal;
+    float mud = 0.65 * wNoise(p * 0.016 + vec2(uTime * 0.03, uTime * 0.02)) + 0.35 * wNoise(p * 0.05 - uTime * 0.05);
+    vec3 col = mix(vec3(0.38, 0.38, 0.27), vec3(0.31, 0.43, 0.47), smoothstep(0.3, 0.7, mud));
+    // Short glints here and there as the ripples cross (sine waves made a grid of dots).
+    float glint = wNoise(vec2(p.x * 0.11 + uTime * 0.35, p.y * 0.42 - uTime * 0.12)) *
+                  wNoise(vec2(p.x * 0.07 - uTime * 0.2, p.y * 0.3 + uTime * 0.22) + 19.0);
+    col += 0.16 * smoothstep(0.5, 0.72, glint);
+    // It takes the light of the hour, as the lake does, cooler under the moon: it shone in a dark town.
+    col *= uLight * mix(vec3(0.72, 0.92, 1.25), vec3(1.0), smoothstep(0.5, 1.0, uLight));
+    gl_FragColor = vec4(col, 0.88 * edge * uFade);
   }
 `;
 
@@ -209,8 +228,14 @@ export class DisasterRenderer {
   stats = { dust: 0, funnels: 0, floods: 0, meteors: 0, craters: 0, closures: 0 };
   /** Camera shake offset for this frame (m). */
   readonly shake = new Vector3();
+  /** The light of the hour, one uniform for everything here that isn't a light itself (M26). */
+  private light = { value: 1 };
 
-  constructor(private world: ClientWorld) {
+  constructor(
+    private world: ClientWorld,
+    /** How much the picture may shake. */
+    private calm = new Calm(),
+  ) {
     // Dust bursts.
     const n = DUST_BURSTS * DUST_PER;
     const g = new BufferGeometry();
@@ -222,7 +247,7 @@ export class DisasterRenderer {
       new ShaderMaterial({
         vertexShader: DUST_VERT,
         fragmentShader: DUST_FRAG,
-        uniforms: { uTime: { value: 0 }, uPixel: { value: 1 }, uDur: { value: 7 }, uLight: { value: 1 } },
+        uniforms: { uTime: { value: 0 }, uPixel: { value: 1 }, uDur: { value: 7 }, uLight: this.light },
         transparent: true,
         depthWrite: false,
       }),
@@ -233,7 +258,12 @@ export class DisasterRenderer {
     this.floodMat = new ShaderMaterial({
       vertexShader: FLOOD_VERT,
       fragmentShader: FLOOD_FRAG,
-      uniforms: { uRadius: { value: DISASTERS.flood.radius }, uTime: { value: 0 }, uFade: { value: 1 } },
+      uniforms: {
+        uRadius: { value: DISASTERS.flood.radius },
+        uTime: { value: 0 },
+        uFade: { value: 1 },
+        uLight: this.light,
+      },
       transparent: true,
       depthWrite: false,
       side: DoubleSide,
@@ -365,6 +395,7 @@ export class DisasterRenderer {
             uHeight: { value: 150 },
             uWidth: { value: 30 },
             uFade: { value: 1 },
+            uLight: this.light,
           },
           transparent: true,
           depthWrite: false,
@@ -383,7 +414,7 @@ export class DisasterRenderer {
           i * 4,
         ),
       FUNNEL_VERT,
-      FUNNEL_FRAG,
+      FUNNEL_FRAG.replace('FUNNEL_COLOUR', FUNNEL_COLOUR),
     );
     const debris = mk(
       DEBRIS,
@@ -393,7 +424,7 @@ export class DisasterRenderer {
           i * 4,
         ),
       FUNNEL_VERT,
-      FUNNEL_FRAG.replace('mix(vec3(0.36, 0.33, 0.3), vec3(0.55, 0.56, 0.58), vH)', 'vec3(0.38, 0.3, 0.22)'),
+      FUNNEL_FRAG.replace('FUNNEL_COLOUR', DEBRIS_COLOUR),
     );
     const cloud = mk(
       CLOUD,
@@ -484,8 +515,10 @@ export class DisasterRenderer {
           varying vec4 vC;
           void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: /* glsl */ `
+          uniform float uLight;
           varying vec4 vC;
-          void main() { gl_FragColor = vC; }`,
+          void main() { gl_FragColor = vec4(vC.rgb * uLight, vC.a); }`,
+        uniforms: { uLight: this.light },
         transparent: true,
         depthWrite: false,
         polygonOffset: true,
@@ -503,7 +536,7 @@ export class DisasterRenderer {
 
   update(dtSec: number, displayTick: number, pxPerMetre: number, light = 1): void {
     this.time += dtSec;
-    (this.dust.material as ShaderMaterial).uniforms.uLight!.value = light;
+    this.light.value = light;
     const w = this.world;
     if (this.version !== w.disastersVersion) {
       this.version = w.disastersVersion;
@@ -513,9 +546,11 @@ export class DisasterRenderer {
     du.uTime!.value = this.time;
     du.uPixel!.value = pxPerMetre;
 
-    // Earthquake: shake while the ground moves (stronger for bigger quakes).
+    // Earthquake: shake while the ground moves (stronger for bigger quakes), if the picture may.
     this.shake.set(0, 0, 0);
-    for (const d of this.active('earthquake')) {
+    const quakes = this.active('earthquake');
+    if (quakes.length && this.calm.still) quakes.length = 0;
+    for (const d of quakes) {
       if (displayTick < d.start || displayTick > d.end) continue;
       const k = (d.end - displayTick) / (d.end - d.start);
       const amp = Math.max(0, d.size - 5) * 1.6 * k;
@@ -553,7 +588,8 @@ export class DisasterRenderer {
     while (this.floods.length < floods.length) {
       const mesh = new Mesh(new CircleGeometry(DISASTERS.flood.radius, 96), this.floodMat);
       mesh.rotation.x = -Math.PI / 2;
-      mesh.renderOrder = 2;
+      // Over the lake (renderOrder 5), which it stands above: drawn first, the lake covered it.
+      mesh.renderOrder = FLOOD_ORDER;
       mesh.frustumCulled = false;
       this.floods.push(mesh);
       this.group.add(mesh);

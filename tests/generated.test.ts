@@ -2,7 +2,7 @@ import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import { ZONED_DEFS } from '../src/data/buildings';
 import { CIVIC } from '../src/data/civic';
-import { IN_FAR, ModelBuilder, NEAR_ONLY, type ModelData } from '../src/render/assets/builder';
+import { IN_FAR, ModelBuilder, NEAR_ONLY, SURF_CAR, type ModelData } from '../src/render/assets/builder';
 import { buildZonedModel } from '../src/render/assets/models';
 import { VARIANTS, assets } from '../src/render/assets/registry';
 
@@ -77,5 +77,22 @@ describe('generated buildings (M28)', () => {
       }
     expect(heights.size).toBeGreaterThan(12);
     expect(counts.size).toBeGreaterThan(30);
+  });
+
+  it('marks parked cars, so snow only dusts them (a snowed-in lot was a scatter of dark slivers)', () => {
+    const cars = (m: ModelData) => [...m.emi].filter((e) => e === SURF_CAR).length / 3;
+    let marked = 0;
+    for (const def of ZONED_DEFS.values())
+      for (let v = 0; v < 4; v++) marked += cars(buildZonedModel(def, def.w, def.d, v)) > 0 ? 1 : 0;
+    expect(marked).toBeGreaterThan(5);
+    // The tag is the car's alone: what is drawn after it is not a car.
+    const b = new ModelBuilder();
+    const red = new Color('#c94c4c');
+    b.tagged(SURF_CAR, () => b.box(0, 1, 0, 1, 0, 1, red));
+    const one = b.build().emi.length;
+    b.box(2, 3, 0, 1, 0, 1, red);
+    const all = b.build().emi;
+    expect([...all].filter((e) => e === SURF_CAR)).toHaveLength(one);
+    expect(all.length).toBeGreaterThan(one);
   });
 });

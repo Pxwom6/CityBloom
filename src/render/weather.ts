@@ -14,6 +14,7 @@ import {
 import type { Season, WeatherKind } from '../data/climate';
 import type { ClientWorld } from '../client/world';
 import { dateOf } from '../sim/time';
+import { Calm, strikeFlash } from './calm';
 
 /**
  * Seasons and weather on screen (M22), DESIGN.md §4.2. The look — how far into each season the
@@ -145,7 +146,7 @@ float roadSnowAt(float tag) {
   return texture2D(uRoadSnow, uv).r;
 }`;
 
-/** GLSL: cheap value noise for patchy snow. */
+/** GLSL: cheap value noise (patchy snow, flood water's mud). */
 export const SNOW_NOISE_GLSL = `
 float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float wNoise(vec2 p) {
@@ -198,7 +199,25 @@ const OVERCAST: Record<WeatherKind, number> = {
   heat: 0,
 };
 
+/** How quickly cloud gathers and clears on screen (s, a time constant). */
+const CLOUD_EASE = 1.5;
+
 const MAX_DROPS = 9000;
+
+/** The box of falling rain or snow: its sizes are steps of `step` from `min` (m). */
+const BOX = { min: 120, step: 1.5, share: 1.1, height: 0.7 };
+
+/**
+ * How wide the box of falling rain and snow is for a view `distance` away (m): about as wide as the
+ * camera is far, so it fills the picture from the street to the whole-city view. It changes in steps,
+ * and stays the size it was (`was`) until the view is well past the next one, so zooming doesn't spread
+ * or squeeze the flakes.
+ */
+export function fallBox(distance: number, was = 0): number {
+  const want = Math.max(BOX.min, distance * BOX.share);
+  if (was > 0 && want < was * BOX.step * 0.9 && want > was / BOX.step / 0.9) return was;
+  return BOX.min * BOX.step ** Math.round(Math.log(want / BOX.min) / Math.log(BOX.step));
+}
 
 export class WeatherRenderer {
   readonly uniforms: WeatherUniforms;
@@ -225,10 +244,15 @@ export class WeatherRenderer {
   private texData: Uint8Array;
   private snowVersion = -1;
   private snowAt = -1;
-  private flashUntil = 0;
+  /** The storm's own clock (s, still while the game is paused), and the next strike on it. */
+  private stormClock = 0;
   private nextFlash = 0;
+  /** The strike on show: how long ago it began (s), how long it flickers and how strong the storm was. */
+  private strike = { age: Infinity, lasts: 0, storm: 0 };
   private started = false;
   private mid = new Vector3();
+  /** The falling box's width (m), which changes in steps. */
+  private box = 0;
   /** Jump straight to the next target instead of easing (a look picked in photo mode or a test). */
   snapNext = false;
   /** Particle count for the graphics quality. */
@@ -238,7 +262,11 @@ export class WeatherRenderer {
   /** Called on a lightning strike (the audio plays thunder). */
   onStrike: ((distance: number) => void) | null = null;
 
-  constructor(private world: ClientWorld) {
+  constructor(
+    private world: ClientWorld,
+    /** How much the picture may flash. */
+    private calm = new Calm(),
+  ) {
     this.texData = new Uint8Array(ROAD_SNOW_SIZE * ROAD_SNOW_SIZE);
     this.tex = new DataTexture(this.texData, ROAD_SNOW_SIZE, ROAD_SNOW_SIZE, RedFormat, UnsignedByteType);
     this.tex.needsUpdate = true;
@@ -284,15 +312,20 @@ uniform float uRain;
 uniform float uScale;
 uniform vec3 uWind;
 varying float vRain;
+varying float vEdge;
 void main() {
   vRain = uRain;
   // Rain falls fast and straight; snow drifts down and sways.
   float speed = mix(1.6, 11.0, uRain);
-  float y = fract(position.y - uTime * speed / uHeight);
-  vec2 drift = uWind.xz * (1.0 - y) * uHeight * mix(0.8, 0.25, uRain);
+  // Every drop has a place in the town, not in the picture: the box follows the camera, and a drop it
+  // leaves behind on one side comes in on the other (they hung on the glass while the map moved).
+  float y = uCentre.y + fract(position.y - (uTime * speed + uCentre.y) / uHeight) * uHeight;
+  vec2 drift = -uWind.xz * y * mix(0.8, 0.25, uRain);
   vec2 sway = vec2(sin(uTime * 1.3 + position.x * 40.0), cos(uTime * 1.1 + position.z * 37.0)) * (1.0 - uRain) * 1.5;
-  vec2 xz = (fract(position.xz + (drift + sway) / uSize) - 0.5) * uSize;
-  vec3 p = vec3(uCentre.x + xz.x, uCentre.y + y * uHeight, uCentre.z + xz.y);
+  vec2 xz = fract(position.xz + (drift + sway - uCentre.xz) / uSize + 0.5) - 0.5;
+  // Thinning out towards the box's sides, so it has no edge to see.
+  vEdge = 1.0 - smoothstep(0.34, 0.5, max(abs(xz.x), abs(xz.y)));
+  vec3 p = vec3(uCentre.x + xz.x * uSize, y, uCentre.z + xz.y * uSize);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   float s = mix(0.35, 0.9, uRain) * uScale / max(1.0, -mv.z);
@@ -301,12 +334,13 @@ void main() {
       fragmentShader: `
 uniform float uAlpha;
 varying float vRain;
+varying float vEdge;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   // Rain: a thin streak; snow: a soft flake.
   float streak = (1.0 - smoothstep(0.03, 0.09, abs(c.x))) * (1.0 - smoothstep(0.25, 0.5, abs(c.y)));
   float flake = 1.0 - smoothstep(0.18, 0.5, length(c));
-  float a = mix(flake, streak, vRain) * uAlpha;
+  float a = mix(flake, streak, vRain) * uAlpha * vEdge;
   if (a < 0.01) discard;
   gl_FragColor = vec4(mix(vec3(1.0), vec3(0.72, 0.78, 0.86), vRain), a);
 }`,
@@ -333,6 +367,9 @@ void main() {
   ): void {
     const snap = !this.started || this.snapNext;
     const k = snap ? 1 : 1 - Math.exp(-dt / 2.5);
+    // The cloud eases by itself towards what is wanted, whatever the rain is doing: as a share of the
+    // spell's strength it jumped from two fifths to none in the frame a storm ended.
+    this.overcast += (overcastOf(target) - this.overcast) * (snap ? 1 : 1 - Math.exp(-dt / CLOUD_EASE));
     this.started = true;
     this.snapNext = false;
     const L = this.look;
@@ -354,13 +391,12 @@ void main() {
     u.uWet.value = L.wet;
     u.uSeason.value.set(L.season[0], L.season[1], L.season[2], L.season[3]);
     const st = L.kind === 'clear' ? 0 : L.strength;
-    this.overcast = overcastOf(L);
     this.fog =
       L.kind === 'fog' ? st : L.kind === 'rain' || L.kind === 'snow' || L.kind === 'storm' ? st * 0.45 : 0;
     this.haze = L.kind === 'heat' ? st : 0;
     u.uGrade.value.set(this.overcast, this.haze);
     this.updateRoadSnow(time);
-    this.updateLightning(time, L.kind === 'storm' ? st : 0);
+    this.updateLightning(dt, L.kind === 'storm' ? st : 0);
     // Falling rain or snow.
     const falling = L.kind === 'rain' || L.kind === 'storm' || L.kind === 'snow';
     this.fall = falling ? st : 0;
@@ -368,13 +404,13 @@ void main() {
     const m = this.material.uniforms;
     // Rain and snow fill a box between the camera and what it looks at, so the nearest drops are
     // big enough to see from a strategic view.
-    const size = Math.min(1400, Math.max(120, distance * 0.9));
+    const size = (this.box = fallBox(distance, snap ? 0 : this.box));
     const mid = this.mid.copy(centre);
     if (camera) mid.lerp(camera, 0.45);
     m.uTime!.value = time;
     m.uCentre!.value.set(mid.x, Math.max(0, centre.y) - size * 0.05, mid.z);
     m.uSize!.value = size;
-    m.uHeight!.value = size * 0.7;
+    m.uHeight!.value = size * BOX.height;
     m.uRain!.value = this.rainMix;
     m.uScale!.value = pxPerMetre;
     m.uAlpha!.value = this.fall * (this.rainMix ? 0.7 : 0.9);
@@ -402,23 +438,24 @@ void main() {
     this.tex.needsUpdate = true;
   }
 
-  /** Storms: a flash every few seconds, at random, with thunder a moment later. */
-  private updateLightning(time: number, storm: number): void {
-    if (storm <= 0.05) {
-      this.flash = Math.max(0, this.flash - 0.1);
-      return;
+  /**
+   * Storms: a strike every few seconds, at random, with thunder a moment later; none while the game is
+   * paused (one already lit fades out).
+   */
+  private updateLightning(dt: number, storm: number): void {
+    const s = this.strike;
+    s.age += dt;
+    if (storm > 0.05 && this.calm.moving) {
+      const now = (this.stormClock += dt);
+      if (now >= this.nextFlash) {
+        const r = Math.abs(Math.sin(now * 91.7) * 43758.5453) % 1;
+        this.strike = { age: 0, lasts: 0.12 + r * 0.12, storm };
+        this.nextFlash = now + (2.5 + r * 7) / (0.5 + storm);
+        this.stats.strikes++;
+        this.onStrike?.(300 + r * 2500);
+      }
     }
-    if (time >= this.nextFlash) {
-      const r = Math.abs(Math.sin(time * 91.7) * 43758.5453) % 1;
-      this.flashUntil = time + 0.12 + r * 0.12;
-      this.nextFlash = time + (2.5 + r * 7) / (0.5 + storm);
-      this.stats.strikes++;
-      this.onStrike?.(300 + r * 2500);
-    }
-    const on = time < this.flashUntil;
-    // A double flicker, then fade.
-    this.flash = on
-      ? (Math.sin((this.flashUntil - time) * 90) > -0.3 ? 1 : 0.4) * storm
-      : Math.max(0, this.flash - 0.15);
+    const f = this.strike;
+    this.flash = strikeFlash(f.age, f.lasts, f.storm, this.calm.soft);
   }
 }

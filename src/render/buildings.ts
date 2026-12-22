@@ -77,6 +77,9 @@ bool lodHidden(vec3 p, vec2 px) {
 }
 #endif`;
 
+/** How much of the snow on a roof lies on a parked car. */
+const CAR_SNOW = '0.35';
+
 /** `lod`: 0 for a mesh drawn at every distance; 1 near, 2 far, 3 skyline (see LodChunks). */
 export function makeMaterial(
   uniforms: BuildingUniforms,
@@ -149,11 +152,13 @@ ${clip ? 'if (vWorldPos.y > vClip) discard;' : ''}
 if (lodHidden(vWorldPos, gl_FragCoord.xy)) discard;
 #endif
 // Lawns and hedges in their season (a negative emissive tags them: see ModelData).
-if (vEmi < -0.5) diffuseColor.rgb = vEmi < -1.5 ? seasonHedge(diffuseColor.rgb) : seasonGrass(diffuseColor.rgb);
+if (vEmi < -0.5 && vEmi > -2.5) diffuseColor.rgb = vEmi < -1.5 ? seasonHedge(diffuseColor.rgb) : seasonGrass(diffuseColor.rgb);
 // Snow on roofs and other flat tops, and rain-darkened ones (M22).
 {
   float up = smoothstep(0.62, 0.9, vUp);
   float cover = smoothstep(0.0, 0.4, uSnow * 1.5 - wNoise(vWorldPos.xz * 0.6) * 0.5) * up;
+  // (A parked car is only dusted: all white on top, a lot full of them was a scatter of dark slivers.)
+  if (vEmi < -2.5) cover *= ${CAR_SNOW};
   diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOUR}, cover * 0.95);
   diffuseColor.rgb *= 1.0 - 0.08 * uWet * up;
   diffuseColor.rgb = weatherGrade(diffuseColor.rgb);

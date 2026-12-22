@@ -246,6 +246,69 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
     });
   });
 
+/** The top bar's buttons a player could not press: past the window's edge, or under something. */
+const lost = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('[data-testid="topbar"] button')].flatMap((b) => {
+      const r = b.getBoundingClientRect();
+      if (!r.width) return [];
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      const out = r.left < 0 || r.right > innerWidth;
+      return out || !(hit === b || b.contains(hit)) ? [`${b.dataset.testid} at ${Math.round(r.left)}`] : [];
+    }),
+  );
+
+test('a war city’s top bar at 1280, 1160 and 1100 px, a raid on its way: all of it in reach, what matters most kept out', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errs = watchErrors(page);
+  await skipGraphicsCheck(page);
+  await page.goto('./?lesson=war');
+  await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
+    timeout: 90_000,
+  });
+  await page.evaluate(() => window.__game!.setSpeed(0));
+  const bar = page.getByTestId('topbar');
+  const inMenu = page.getByTestId('topbar-panels');
+  for (const raid of [false, true]) {
+    if (raid) {
+      await page.evaluate(() => window.__game!.dispatch({ type: 'cheat', cheat: 'raidIn', hours: 3 }));
+      for (let k = 0; k < 12 && !(await page.getByTestId('raid-chip').count()); k++)
+        await page.evaluate(() => window.__game!.advance(15));
+      await expect(page.getByTestId('raid-chip')).toBeVisible();
+    }
+    for (const width of [1440, 1280, 1160, 1100]) {
+      await page.setViewportSize({ width, height: 800 });
+      await frames(page, 3);
+      const where = `${width} px${raid ? ' in a raid' : ''}`;
+      await expect.poll(() => lost(page), { message: where }).toEqual([]);
+      const [box, fold] = [await bar.boundingBox(), await bar.getAttribute('data-fold')];
+      expect(box!.x, where).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width, where).toBeLessThanOrEqual(width);
+      await shot(page, `war-bar-${width}${raid ? '-raid' : ''}`);
+      const more = page.getByTestId('open-more');
+      // In peace a laptop's bar has every button on it.
+      if (!raid && width >= 1280) await expect(more, where).toBeHidden();
+      if (!(await more.isVisible())) continue;
+      // Folded where the window isn't narrow, the advisors, the notices and the war room are still at hand.
+      if (width >= 1280 && fold === '1')
+        for (const id of ['open-advisors', 'open-notifications', 'open-war']) {
+          await expect(page.getByTestId(id), where).toBeVisible();
+          await expect(inMenu.getByTestId(id), where).toHaveCount(0);
+        }
+      await more.click();
+      await expect(inMenu).toBeVisible();
+      for (const id of ['open-city', 'open-people', 'open-paper', 'open-stickers', 'open-war'])
+        await expect(page.getByTestId(id), `${id} at ${where}`).toBeVisible();
+      await expect.poll(() => lost(page), { message: `${where}, More open` }).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(inMenu).toBeHidden();
+    }
+  }
+  errs.check();
+});
+
 test('the new words on the top bar are read, and nothing is under anything', async ({ page }) => {
   const errs = watchErrors(page);
   await openGame(page, '&seed=e2e');

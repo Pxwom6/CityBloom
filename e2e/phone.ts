@@ -35,6 +35,8 @@ export function phoneInHand(name: string, orient: Orient) {
 export async function nothingCovered(page: Page, what: string): Promise<void> {
   await frames(page, 2);
   await page.waitForTimeout(300);
+  // (A card or a notice just come lets a finger through to the map for a moment, on purpose.)
+  await page.waitForFunction(() => !document.querySelector('.arriving'));
   expect(await page.evaluate(covered), what).toEqual([]);
 }
 

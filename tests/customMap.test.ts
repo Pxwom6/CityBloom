@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/client/saves';
-import { HEIGHT_RES, HEIGHT_STEP, MAP_PRESETS } from '../src/data/world';
+import { ClientWorld } from '../src/client/world';
+import { HEIGHT_RES, HEIGHT_STEP, MAP_PRESETS, MAP_SIZE } from '../src/data/world';
 import { SAVE_VERSION, migrations, type SaveFile } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
 import {
@@ -134,5 +135,48 @@ describe('custom maps (M24)', () => {
     expect(old.state.totals.population).toBeGreaterThan(pop * 0.9);
     const again = Sim.fromSave(JSON.parse(JSON.stringify(old.save())) as SaveFile);
     expect(again.hash()).toBe(old.hash());
+  });
+});
+
+describe('the country beyond a map of the player’s own', () => {
+  const outside: [number, number][] = [];
+  // (Along the edge where a map has a sample of its own: it keeps one every 8 m.)
+  for (let d = 4; d <= 420; d += 26)
+    for (let s = 40; s < MAP_SIZE; s += 184)
+      outside.push([MAP_SIZE + d, s], [s, -d], [s, MAP_SIZE + d], [-d, s]);
+
+  it('is the generator’s where nothing was changed, with no island smeared out past the edge', () => {
+    for (const preset of ['islands', 'desert', 'coast'] as const) {
+      const w = new ClientWorld(
+        Sim.create({ cityName: 'x' }, mapFromGenerator('euinss', preset, 'x')).snapshot(),
+      );
+      for (const [x, z] of outside) expect(w.heightAt(x, z)).toBeCloseTo(w.gen.height(x, z), 0);
+    }
+  });
+
+  it('comes down to the water at the city limit where a neighbouring island runs into it', () => {
+    // (Seed s17: the generator's island beyond the east limit ends there, 12 m above the sea in the map.)
+    const w = new ClientWorld(Sim.create({ seed: 's17', preset: 'islands' }).snapshot());
+    let cut = 0;
+    let worst = 0;
+    for (let s = 8; s < MAP_SIZE; s += 8) {
+      cut = Math.max(cut, Math.abs(w.gen.height(MAP_SIZE + 0.5, s) - w.gen.height(MAP_SIZE, s)));
+      worst = Math.max(worst, Math.abs(w.heightAt(MAP_SIZE + 0.5, s) - w.heightAt(MAP_SIZE, s)));
+      expect(w.heightAt(MAP_SIZE + 140, s)).toBe(w.gen.height(MAP_SIZE + 140, s));
+    }
+    expect(cut).toBeGreaterThan(10);
+    expect(worst).toBeLessThan(0.7);
+  });
+
+  it('takes up what was, without a step at the edge, and lets it go within 400 m', () => {
+    const w = new ClientWorld(
+      Sim.create({ cityName: 'x' }, mapFromGenerator('flatland', 'islands', 'x', true)).snapshot(),
+    );
+    const g = w.gen;
+    for (let s = 40; s < MAP_SIZE; s += 184) {
+      expect(w.heightAt(MAP_SIZE, s)).toBeCloseTo(6, 1);
+      expect(Math.abs(w.heightAt(MAP_SIZE + 0.5, s) - 6)).toBeLessThan(0.7);
+      expect(w.heightAt(MAP_SIZE + 420, s)).toBe(g.height(MAP_SIZE + 420, s));
+    }
   });
 });

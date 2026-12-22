@@ -548,13 +548,19 @@ export class ClientWorld {
   heightAt(x: number, z: number): number {
     if (x >= 0 && z >= 0 && x <= MAP_SIZE && z <= MAP_SIZE) return sampleHeights(this.heights, x, z);
     const g = this.gen.height(x, z);
-    if (!this.gen.params.custom) return g;
-    // A custom map (M24): its edge carries on outward, blending into the generated scenery.
+    const { custom, land } = this.gen.params;
+    if (!custom && land?.kind !== 'islands') return g;
+    // A custom map (M24): what the player changed at its edge carries on outward, less and less, over the
+    // generated scenery. (The edge itself did, so where nothing was changed an island that ran off the map was
+    // smeared straight out for 400 m.) The islands' neighbours beyond the map stop dead at the city limit on one
+    // map in nine, a beach 12 m high cut with a ruler: the same way they come down to the water there.
     const ex = Math.max(0, Math.min(MAP_SIZE, x));
     const ez = Math.max(0, Math.min(MAP_SIZE, z));
-    const t = Math.min(1, Math.hypot(x - ex, z - ez) / 400);
-    const edge = sampleHeights(this.heights, ex, ez);
-    return edge + (g - edge) * t * t * (3 - 2 * t);
+    const t = Math.hypot(x - ex, z - ez) / (custom ? 400 : 130);
+    if (t >= 1) return g;
+    const past = (v: number, e: number) => e + Math.sign(v - e) * 0.01;
+    const changed = sampleHeights(this.heights, ex, ez) - this.gen.height(past(x, ex), past(z, ez));
+    return g + changed * (1 - t * t * (3 - 2 * t));
   }
 
   /** The regional rail link was laid or taken away (Phase 2 review). */

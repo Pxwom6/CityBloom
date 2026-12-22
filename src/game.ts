@@ -1564,6 +1564,8 @@ export class Game {
     this.match.leave();
     this.leaveRegion(false);
     this.match.resultsOpen = false;
+    // City Life starts here for it: nobody is followed and no paper printed in a match.
+    this.life.begin(null);
     this.toast(`Carry on with ${this.world.stats.cityName}: it’s yours now, at your own speed.`, 'ok', 6000);
     this.notify();
   }

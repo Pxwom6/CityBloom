@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { shot, watchErrors, clickMain } from './helpers';
-import { frames, screen, settings, settledHint, state, untilHour } from './ui';
+import { frames, pressAgain, screen, settings, settledHint, state, untilHour } from './ui';
 
 /**
  * Phase 2 review: a city without a regional rail link lays one from the toolbar. The user's save
@@ -34,7 +34,7 @@ test('Phase 2 review: an older city lays its regional rail link from the toolbar
   // The transport advisor says what's missing and where it goes.
   await page.getByTestId('open-advisors').click();
   await expect(page.getByText('No regional rail link')).toBeVisible();
-  await page.getByTestId('open-advisors').click();
+  await pressAgain(page, 'open-advisors');
 
   // Transit: the button and its tooltip.
   await page.getByTestId('tool-transit').click();

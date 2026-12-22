@@ -8,6 +8,7 @@ import {
   watchErrors,
   clickMain,
 } from './helpers';
+import { pressAgain } from './ui';
 
 /**
  * Every visible button in the interface says what it does: it has a label or accessible name, and
@@ -135,7 +136,7 @@ test('every visible button has a readable label or accessible name, across the i
   await page.getByTestId('tool-disasters').click();
   await expect(page.getByTestId('disasters-menu')).toBeVisible();
   await check('disasters menu');
-  await page.getByTestId('tool-disasters').click();
+  await pressAgain(page, 'tool-disasters');
   await page.getByTestId('tool-maps').click();
   await check('data maps menu');
   await page.getByTestId('map-power').click();

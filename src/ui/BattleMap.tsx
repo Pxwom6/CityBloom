@@ -136,7 +136,7 @@ function BattleMap({ game }: { game: Game }) {
           class="btn icon"
           aria-label="Close the battle map"
           data-testid="map-close"
-          onClick={() => game.openPanel('battleMap')}
+          onClick={() => game.closePanel('battleMap')}
         >
           ×
         </button>

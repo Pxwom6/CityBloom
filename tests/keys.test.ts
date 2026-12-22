@@ -29,6 +29,25 @@ describe('typing or a shortcut', () => {
     for (const k of [' ', 'Escape', 't', '3', 'x', 'd', 'Enter']) expect(press(slider, k), k).toBe(false);
   });
 
+  it('a button the keyboard moved to keeps Space and Enter; a clicked one leaves them to the game', () => {
+    /** A focused button (or a plain panel): `shown` is whether the browser rings it, as after Tab. */
+    const focused = (selector: string, shown: boolean) => ({
+      tagName: selector === 'button' ? 'BUTTON' : 'DIV',
+      matches: (s: string) => (s === ':focus-visible' ? shown : s.split(', ').includes(selector)),
+    });
+    for (const el of ['button', '[role="tab"]', 'a[href]']) {
+      for (const k of [' ', 'Enter']) {
+        expect(press(focused(el, true), k), `${el} ${k}`).toBe(true);
+        expect(press(focused(el, false), k), `${el} ${k}, clicked`).toBe(false);
+      }
+      // Its other keys are the game's either way.
+      expect(press(focused(el, true), 'm')).toBe(false);
+      expect(press(focused(el, true), 'Escape')).toBe(false);
+    }
+    // Something else that has the focus (a panel that scrolls) presses nothing.
+    expect(press(focused('[tabindex]', true), ' ')).toBe(false);
+  });
+
   it('anything else is a shortcut', () => {
     expect(press({ tagName: 'CANVAS' }, 'M')).toBe(false);
     expect(press({ tagName: 'BUTTON' }, 'M')).toBe(false);

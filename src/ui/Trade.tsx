@@ -11,7 +11,7 @@ import { PERSONALITY, type Personality } from '../data/war';
 import type { Command } from '../sim/commands';
 import type { WarEconomySummary } from '../sim/systems/warEconomy';
 import { relationWord } from './Diplomacy';
-import { TICKS_PER_MONTH } from '../sim/time';
+import { TICKS_PER_HOUR, calendarSpan } from '../sim/time';
 import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
 import { percent } from '../data/percent';
 
@@ -197,9 +197,8 @@ export function Trade() {
   );
 }
 
-/** Days (game months) left until a tick, at least 1. */
-const daysTo = (tick: number, now: number) => Math.max(1, Math.ceil((tick - now) / TICKS_PER_MONTH));
-const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
+/** How long until a tick, as the calendar counts it. */
+const spanTo = (tick: number, now: number) => calendarSpan((tick - now) / TICKS_PER_HOUR);
 
 /**
  * Computer neighbours' offers to the city (M38): to buy munitions, to invest in it for a share of its
@@ -228,7 +227,7 @@ function Offers({
           {o.offers.map((x) => (
             <div key={x.id} class="dip-proposal" data-testid={`offer-${x.id}`}>
               <p>{x.text}.</p>
-              <p class="muted">Open {days(daysTo(x.expires, now))} more.</p>
+              <p class="muted">Open for {spanTo(x.expires, now)} more.</p>
               <div class="dip-actions">
                 <button
                   class="btn primary"
@@ -274,7 +273,7 @@ function Offers({
               <span>{i.name}</span>
               <span class="muted">
                 paid {formatMoney(i.amount)} for {i.share}% of industrial taxes: {formatMoney(i.perMonth)} a
-                month now, for {days(daysTo(i.until, now))} more
+                month now, for {spanTo(i.until, now)} more
               </span>
             </p>
           ))}

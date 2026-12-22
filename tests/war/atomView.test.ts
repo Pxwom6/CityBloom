@@ -36,8 +36,8 @@ import {
   shelterLine,
   stopTerms,
   targetRows,
-  warTime,
 } from '../../src/ui/atomView';
+import { pactLeft, warHours } from '../../src/ui/warView';
 import { HOST_ONLY_LAUNCH, roomRefusal, type SharedRules } from '../../src/sim/rules';
 import { openScenario } from '../scenarios/harness';
 import { clone, dip, rivals } from './economyHelpers';
@@ -705,15 +705,19 @@ describe('M40 step 11: the fallout block', () => {
 
 describe('M40 step 11 review: words, guards and the places they stand', () => {
   it('counts a rival’s wait in the game’s own months, one of them in the singular', () => {
-    expect(warTime(0)).toBe('0 h');
-    expect(warTime(12)).toBe('12 h');
-    expect(warTime(24)).toBe('1 month');
-    expect(warTime(36)).toBe('1.5 months');
-    expect(warTime(240)).toBe('10 months');
+    // (The one way the war room counts a wait, whatever it is for: a trial, training, a recharge.)
+    expect(warHours(12)).toBe('12 hours');
+    expect(warHours(24)).toBe('a month');
+    expect(warHours(72)).toBe('3 months');
+    expect(warHours(240)).toBe('10 months');
+    // A two-year pact read "573 hours left": in the months it was signed for.
+    expect(pactLeft(573)).toBe('24 months left');
+    expect(pactLeft(24)).toBe('1 month left');
+    expect(pactLeft(7)).toBe('7 hours left');
     expect(launchWords(240)).toBe('leaves in about 10 months');
-    expect(launchWords(24)).toBe('leaves in about 1 month');
-    expect(launchWords(5)).toBe('leaves in about 5 h');
-    expect(launchWords(1)).toBe('leaves in about 1 h');
+    expect(launchWords(24)).toBe('leaves in about a month');
+    expect(launchWords(5)).toBe('leaves in about 5 hours');
+    expect(launchWords(1)).toBe('leaves in about 1 hour');
     // Never "0 days", never "1 days": the last hour is the last hour.
     expect(launchWords(0.4)).toBe('leaves within the hour');
     expect(launchWords(0)).toBe('leaves within the hour');

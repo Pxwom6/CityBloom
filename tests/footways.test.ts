@@ -131,6 +131,62 @@ describe('people on foot', () => {
         expect(all.inside / all.people, 'people standing inside someone else').toBeLessThan(0.02);
       }, 60_000);
 
+  it('keep to the pavement as it is drawn round the corners', () => {
+    // Round a corner the kerb runs straight from where the one road's edge ends to where the next one's
+    // starts (`buildJunction` in render/roadMesh.ts): the walkers' way lies behind it.
+    let corners = 0;
+    for (const [, file] of towns) {
+      const s = morning(file, 7);
+      const { edge } = s.flow.shape.node(-1);
+      expect(edge).toBeInstanceOf(Map);
+      const seen = new Set<object>();
+      for (const [x, z] of towns.find((t) => t[1] === file)![2]) {
+        s.view.cam = { x, z, distance: 60 };
+        for (let k = 0; k < 200; k++) {
+          s.step(0.8);
+          for (const w of s.people.walkers) {
+            const way = w.way;
+            const node = s.flow.shape.endNode(w.legs[w.leg]!);
+            const info = s.flow.shape.node(node);
+            if (!way || seen.has(way) || info.kind !== 'plain' || info.tight.size) continue;
+            seen.add(way);
+            const arms = s.world.net
+              .segmentsAt(node)
+              .filter((id) => info.edge.has(id))
+              .map((id) => ({
+                d: s.world.net.directionAt(id, node),
+                half: ROAD_TYPES[s.world.netState.segments.get(id)!.type].width / 2,
+                edge: info.edge.get(id)!,
+              }))
+              .sort((a, b) => Math.atan2(a.d.z, a.d.x) - Math.atan2(b.d.z, b.d.x));
+            // Every point they turn at, and halfway to the next, against each corner's kerb.
+            for (let i = 0; i + 1 < way.over.length; i++) {
+              if (way.over[i + 1]! >= 0) continue;
+              const px = (way.pts[i * 2]! + way.pts[i * 2 + 2]!) / 2 - info.x;
+              const pz = (way.pts[i * 2 + 1]! + way.pts[i * 2 + 3]!) / 2 - info.z;
+              arms.forEach((a, k) => {
+                const b = arms[(k + 1) % arms.length]!;
+                const [ax, az] = [a.d.x * a.edge - a.d.z * a.half, a.d.z * a.edge + a.d.x * a.half];
+                const [bx, bz] = [b.d.x * b.edge + b.d.z * b.half, b.d.z * b.edge - b.d.x * b.half];
+                const [ex, ez] = [bx - ax, bz - az];
+                const len = Math.hypot(ex, ez);
+                const u = ((px - ax) * ex + (pz - az) * ez) / (len * len || 1);
+                if (len < 0.5 || u < 0 || u > 1) return;
+                const out = ((px - ax) * -ez + (pz - az) * ex) / len;
+                // On this corner's side of the junction, not across it.
+                if (Math.abs(out) > 3) return;
+                corners++;
+                const middle = (-ax * -ez + -az * ex) / len;
+                expect(out * Math.sign(middle), 'metres out over the kerb').toBeLessThan(0.1);
+              });
+            }
+          }
+        }
+      }
+    }
+    expect(corners, 'corners looked at').toBeGreaterThan(20);
+  }, 60_000);
+
   it('are still on their crossing, for the traffic too, while the game is paused', () => {
     const s = morning(RAIL, 7);
     s.view.cam = { x: 344, z: 1000, distance: 60 };

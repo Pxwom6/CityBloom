@@ -87,6 +87,8 @@ export interface NodeInfo {
   reach: Map<number, number>;
   /** How far from the middle people cross it on foot: its zebra, or the junction's edge. */
   foot: Map<number, number>;
+  /** How far from the middle each road's kerbs end and the corners' begin, as the junction is drawn. */
+  edge: Map<number, number>;
   /** Roads too short for a crossing clear of the junction: people go round another way if they can. */
   tight: Set<number>;
 }
@@ -270,6 +272,7 @@ export class RoadShape {
       clear: new Map(),
       reach: new Map(),
       foot: new Map(),
+      edge: new Map(),
       tight: new Set(),
     };
     if (!n || segs.length < 2) return info;
@@ -321,6 +324,7 @@ export class RoadShape {
         Math.max(widest, widest / Math.tan(Math.min(gap, Math.PI * 0.999) / 2)),
       );
       const over = trim + ZEBRA.from;
+      info.edge.set(q.s, trim);
       if (zebra && q.st.town) set(q.s, trim + ZEBRA.stop + 0.7, over + ZEBRA.depth, over + ZEBRA.depth / 2);
       else set(q.s, trim + 1.6, trim, trim - 0.2);
     });

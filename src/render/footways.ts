@@ -33,6 +33,8 @@ interface Arm {
   /** Middle of the road to its pavement, and middle of the junction to where people cross it. */
   off: number;
   foot: number;
+  /** Middle of the junction to where its kerbs end and the corners' begin. */
+  edge: number;
   most: number;
   /** Too short to cross clear of the junction (`NodeInfo.tight`). */
   tight: boolean;
@@ -65,6 +67,7 @@ export class Footways {
         angle: Math.atan2(d.z, d.x),
         off: footOffset(this.world, seg),
         foot: info.foot.get(seg) ?? 0,
+        edge: info.edge.get(seg) ?? 0,
         most: net.curve(seg).length * 0.45,
         tight: info.tight.has(seg),
       });
@@ -117,11 +120,12 @@ export class Footways {
       const toNext = last ? best.side < 0 : best.dir > 0;
       const c = this.corner(arms, i, n.x, n.z, n.roundabout ?? 0);
       const pts2 = byNext ? c.pts.slice().reverse() : c.pts;
-      if (byNext === toNext) go(pts2[0]![0], pts2[0]![1]);
-      else for (const p of pts2) go(p[0], p[1]);
-      if (k === 0) cut = byNext ? c.last : c.first;
+      // (Off one road's crossing and on along that same road, they don't come round the corner at all.)
+      if (byNext !== toNext) for (const p of pts2) go(p[0], p[1]);
+      const by = arms[byNext ? (i + 1) % count : i]!;
+      if (k === 0) cut = byNext === toNext ? by.foot : byNext ? c.last : c.first;
       if (last) {
-        lead = toNext ? c.last : c.first;
+        lead = byNext === toNext ? by.foot : toNext ? c.last : c.first;
         break;
       }
       // Along to the crossing, and over the road.
@@ -188,6 +192,9 @@ export class Footways {
       u = Math.max(-1.6 * a.off, Math.min(a.most, (ex * b.dz - ez * b.dx) / cross));
       w = Math.max(-1.6 * b.off, Math.min(b.most, (ex * a.dz - ez * a.dx) / cross));
     }
+    // The kerb runs straight across the corner from the end of one road's to the start of the next's.
+    u = Math.max(u, Math.min(a.most, a.edge));
+    w = Math.max(w, Math.min(b.most, b.edge));
     const p: [number, number] = [cx + ax + a.dx * u, cz + az + a.dz * u];
     const q: [number, number] = [cx + bx + b.dx * w, cz + bz + b.dz * w];
     const same = Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3;

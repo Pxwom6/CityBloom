@@ -104,6 +104,11 @@ for (const [device, orient, make] of cases) {
       }
       await page.getByTestId('timelapse-length-15').tap();
       await page.getByTestId('timelapse-make').tap();
+      // Back waits for the video, and says so.
+      await expect(page.getByTestId('timelapse-progress')).toBeVisible();
+      await page.getByTestId('timelapse-close').tap();
+      await expect(page.getByTestId('timelapse-wait')).toBeVisible();
+      await expect(page.getByTestId('timelapse-card')).toBeVisible();
       await expect(page.getByTestId('timelapse-result')).toBeVisible({ timeout: 300_000 });
       await check(page, '[data-testid=timelapse-card]', `${tag} card with the video`);
       await videoLoaded(page, 'timelapse-video');

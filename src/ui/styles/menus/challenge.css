@@ -1622,3 +1622,9 @@
 #ui[data-phone] .tlsection .mbtn {
   min-height: 44px;
 }
+
+/* The city's notices go behind these two cards (they stay in the bell's list): they stood over the
+   button that makes the video, and over a phone's final score. */
+#ui:has(:is(.tlback, .cendback)) .toasts {
+  z-index: calc(var(--z-modal) - 1);
+}

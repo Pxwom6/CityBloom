@@ -231,6 +231,8 @@ export function TimelapseCard() {
     null,
   );
   const [why, setWhy] = useState<string | null>(null);
+  /** Back was pressed while the video is being made. */
+  const [wait, setWait] = useState(false);
   const open = game.timelapseCard;
   const busy = progress !== null;
   const stage = useRef<HTMLDivElement>(null);
@@ -253,7 +255,7 @@ export function TimelapseCard() {
   }, [busy, video]);
   const close = () => {
     if (busy) {
-      game.toast('The video is still being made', 'bad');
+      setWait(true);
       return;
     }
     game.timelapseCard = false;
@@ -280,6 +282,7 @@ export function TimelapseCard() {
     const key = game.timelapse.key;
     if (!key) return;
     setWhy(null);
+    setWait(false);
     setVideo(null);
     setProgress(0);
     game.makingVideo = true;
@@ -331,6 +334,11 @@ export function TimelapseCard() {
               <p class="grow swhy" role="alert" data-testid={why ? 'timelapse-error' : undefined}>
                 <IconAlert />
                 <span>{cant}</span>
+              </p>
+            )}
+            {busy && wait && (
+              <p class="grow sprivate" role="status" data-testid="timelapse-wait">
+                The video is still being made: a moment more.
               </p>
             )}
             <button

@@ -59,17 +59,22 @@ async function cutOff(page: Page): Promise<string[]> {
   );
 }
 
-/** What a notice (`note`) lies over among `under`, by more than a pixel; says so if there's no notice. */
+/**
+ * What the newest notice (`note`) lies over among `under`, by more than a pixel (of a heading, its words);
+ * says so if there's no notice.
+ */
 async function covered(page: Page, note: string, under: string): Promise<string[]> {
   return page.evaluate(
     ([a, b]) => {
-      const el = document.querySelector(a!);
+      const el = [...document.querySelectorAll(a!)].at(-1);
       if (!el) return ['(no notice to see)'];
       const n = el.getBoundingClientRect();
       return [...document.querySelectorAll<HTMLElement>(b!)]
         .filter((x) => !el.contains(x))
         .filter((x) => {
-          const r = x.getBoundingClientRect();
+          const words = document.createRange();
+          words.selectNodeContents(x);
+          const r = (x.tagName === 'H2' ? words : x).getBoundingClientRect();
           const w = Math.min(n.right, r.right) - Math.max(n.left, r.left);
           const h = Math.min(n.bottom, r.bottom) - Math.max(n.top, r.top);
           return w > 1 && h > 1;
@@ -128,7 +133,6 @@ test('the loading screen: the name, a town going up as the game gets ready, a ti
   // The first houses go up before a line of the game has run.
   await expect(boot).toHaveAttribute('data-step', '0');
   await expect.poll(() => page.locator('.bt-row i.up').count()).toBeGreaterThan(1);
-  await page.screenshot({ path: 'test-results/menu-loading.png' });
 
   // From here on it goes by what has really arrived, step by step and never back.
   await page.evaluate(() => {
@@ -169,10 +173,11 @@ test('a first visit fits a laptop’s window; a notice covers nothing on the men
   await firstVisitFits(page, 'laptop');
   // Over a screen: New city, whose card fills the window, when a file that isn't a map is opened.
   await clickMain(page, 'main-new');
+  await expect(page.getByTestId('toast')).toHaveCount(0);
   await page
     .getByTestId('newmap-input')
     .setInputFiles({ name: 'odd.citymap', mimeType: 'application/octet-stream', buffer: Buffer.from('odd') });
-  await expect(page.getByTestId('toast').first()).toBeVisible();
+  await expect(page.getByTestId('toast')).toHaveText('That file is not a Citybloom map');
   await expect
     .poll(() =>
       covered(page, '[data-testid="toast"]', '[data-testid="new-game"] :is(button, input, h2, canvas)'),

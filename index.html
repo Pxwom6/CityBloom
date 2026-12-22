@@ -49,6 +49,8 @@
       #boot {
         position: absolute;
         inset: 0;
+        /* Over the menu's first notices, too, until the game is drawn. */
+        z-index: 100;
         display: grid;
         grid-template: minmax(0, 1fr) auto minmax(32%, auto) / minmax(0, 1fr);
         place-items: stretch;
@@ -266,6 +268,9 @@
         opacity: 1;
         text-wrap: balance;
       }
+      .boot-size span {
+        white-space: nowrap;
+      }
       /* (The dev server has no number to say.) */
       .boot-size[data-size^='__'] {
         display: none;
@@ -297,7 +302,7 @@
       .bt-tips p {
         grid-area: 1 / 1;
         opacity: 0;
-        animation: bt-tip 40s linear calc((var(--n) - var(--r, 0)) * 8s - 40s) infinite;
+        animation: bt-tip 40s linear calc((var(--n) - var(--r, 0)) * 8s - 40.6s) infinite;
       }
       @keyframes bt-tip {
         0% {
@@ -522,7 +527,8 @@
         <div class="bt-foot">
           <p id="boot-status" role="status">Growing the landscape…</p>
           <small class="boot-size" data-size="__FIRST_DOWNLOAD__"
-            >Citybloom downloads about __FIRST_DOWNLOAD__ the first time, then plays offline.</small
+            >Citybloom downloads <span>about __FIRST_DOWNLOAD__</span> the first time, then plays
+            offline.</small
           >
           <div class="bt-tips">
             <p style="--n: 0">Smoke drifts with the wind: keep factories downwind of your homes.</p>

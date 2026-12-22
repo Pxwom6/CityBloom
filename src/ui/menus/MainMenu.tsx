@@ -300,6 +300,7 @@ export function MainMenu() {
   // shell's own Escape, which on the main menu has nothing to close).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      menu.current?.removeAttribute('data-touch');
       if (game.screen !== 'main' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.code === 'Escape' && game.menuSub) {
         e.preventDefault();
@@ -349,7 +350,14 @@ export function MainMenu() {
   }, [sub]);
   const box = sub && PLACES[sub];
   return (
-    <div class={`mm ${fresh ? 'fresh' : ''}`} data-testid="main-menu" data-sub={sub ?? ''} ref={menu}>
+    <div
+      class={`mm ${fresh ? 'fresh' : ''}`}
+      data-testid="main-menu"
+      data-sub={sub ?? ''}
+      ref={menu}
+      // A finger needs no ring round what has the focus (Safari draws one when a box opens).
+      onPointerDown={(e) => e.currentTarget.toggleAttribute('data-touch', e.pointerType === 'touch')}
+    >
       <div class="mm-brand">
         <h1>
           <span class="mm-said">{GAME_TITLE}</span>

@@ -34,6 +34,9 @@
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
+#ui .mm[data-touch] button:focus-visible {
+  outline: none;
+}
 .mm-said {
   position: absolute;
   width: 1px;
@@ -325,6 +328,22 @@
   flex: none;
   width: 100%;
   max-height: none;
+  animation-name: mm-box-in;
+}
+@keyframes mm-box-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+/* (Darker than the lid, not lighter: white words on a lightened orange are too faint.) */
+.mm-box .mscreen-back {
+  background: rgba(20, 16, 40, 0.24);
+}
+@media (hover: hover) {
+  .mm-box .mscreen-back:hover {
+    background: rgba(20, 16, 40, 0.36);
+  }
 }
 .mm-box .mscreen-head {
   min-height: 4.2rem;
@@ -781,6 +800,9 @@
 #ui[data-phone] :is(.mm-notice button, .mm-tutorial, .mm-box .mscreen-back) {
   min-height: 44px;
 }
+#ui[data-phone] .mm-join :is(input, .mbtn, .segmented button) {
+  min-height: 46px;
+}
 #ui[data-phone] .mm-box .mscreen-head {
   min-height: 3.6rem;
 }
@@ -857,6 +879,15 @@
 #ui[data-phone][data-orient='landscape'] .mm-brand p {
   padding-inline: 0.6rem;
   font-size: 0.8125rem;
+}
+#ui[data-phone][data-orient='landscape'] .mm .mm-place:not(.primary) .mm-place-art {
+  height: clamp(2.9rem, calc(var(--vh) * 15), 5rem);
+}
+#ui[data-phone][data-orient='landscape'] .mm-place.primary {
+  height: clamp(4.5rem, calc(var(--vh) * 21), 7rem);
+}
+#ui[data-phone][data-orient='landscape'] .mm-continue {
+  height: clamp(5.8rem, calc(var(--vh) * 28), 9rem);
 }
 #ui[data-phone][data-orient='landscape'] .mm-place.primary small {
   font-size: 0.875rem;

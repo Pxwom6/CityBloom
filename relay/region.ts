@@ -50,6 +50,7 @@ import {
   MATCH_PROTOCOL,
   MIN_REGION_PROTOCOL,
   PLAYER_COLORS,
+  playerColor,
   PROTOCOL_VERSION,
   SNAPSHOT_PART,
   boundedJson,
@@ -117,6 +118,15 @@ export const MAX_PENDING_BATTLES = 8;
 const MAX_BATTLE_PARTS = 8;
 /** Operations kept for a city at most (M37), apart from its battles, and verdicts a sender's kept. */
 export const MAX_PENDING_OPS = 8;
+/**
+ * Gifts to the great work a city's record remembers (`City.gifts`): more than a city may have waiting
+ * for an answer at once (`MAX_GIFTS_HELD` in the sim), so one sent again is always known.
+ */
+export const MAX_GIFTS = 32;
+/** What a page is told whose code is the other kind's. */
+const MATCH_CODE =
+  'That code is a quick match’s, not a region’s: join it from the main menu, under Multiplayer, Quick match';
+const REGION_CODE = 'That code is a region’s, not a quick match’s: join it from the Region panel';
 const VERDICTS_KEEP = 24;
 /** The atom bomb's record (M40): marks kept, and winters kept for each city (four cities: 32 at most, under 2 KB each list). */
 export const ATOM_MARKS = 16;
@@ -208,9 +218,19 @@ export type RegionClientMsg =
       rejoin?: { slot: number; secret: string };
       /** Just looking (a visitor reading a city): no slot. */
       visitor?: boolean;
+      /**
+       * What the page came for: a match's code typed as a region's put a city in the match's lobby that
+       * would never be ready, and nobody could start. Absent from older pages, which are taken as before.
+       */
+      for?: 'region' | 'match';
     }
   | { t: 'report'; city: string; report: RegionReport; thumb?: string }
-  | { t: 'contribute'; amount: number }
+  /**
+   * Money for the great work, which the city has paid. With an `id` the room answers with what it
+   * counted (`gave`), and the same id again is answered the same and not counted twice: the city holds
+   * the money until it hears. An older page names none, and an older room answers none (`gifts`).
+   */
+  | { t: 'contribute'; amount: number; id?: string }
   /**
    * A quick match (M43, protocol 8): the city is founded on this round's seed (`mready`); the host
    * changes the settings in the lobby (`mset`: not the map), starts it (`mstart`) or, once it's over,
@@ -325,8 +345,12 @@ export type RegionRoomMsg =
        */
       atoms?: RegionAtomMark[];
       winters?: RegionWinter[];
+      /** This room answers a `contribute` that names itself with a `gave`. */
+      gifts?: true;
     }
   | { t: 'region'; region: RegionView }
+  /** How much of a gift (`contribute`'s `id`) the region counted: the rest is the city's again. */
+  | { t: 'gave'; id: string; counted: number }
   /**
    * A quick match's score line (M43): each city's last counted figures (the pages work out the scores
    * with `matchScore`), sent as reports come in instead of the whole view; an emote, or a line of chat
@@ -518,6 +542,11 @@ interface City {
     /** A live battle (M39): the row is a `LiveRecord`. */
     live?: true;
   }[];
+  /**
+   * Its last gifts to the great work that were counted, `[id, how much]`, oldest first: one sent again
+   * (the answer was lost) gets the same answer and isn't counted twice.
+   */
+  gifts?: [string, number][];
   /** Raids it took on a UTC day (M36): the day's number and how many. */
   raids?: { day: number; n: number };
   /** When each other city last raided it (ms, M36): a newcomer may answer those. */
@@ -797,6 +826,8 @@ const wholeIn = (v: unknown, lo: number, hi: number): v is number => finite(v, l
 /** A helping unit's id as `bhelp` carries it (the handler checks it is in the sender's own range). */
 const helpIdIn = (v: unknown): v is number => wholeIn(v, helpUnitId(1, 0), helpUnitId(64, LIVE.helpIds - 1));
 const ID = /^[\w-]{1,40}$/;
+/** A gift's id: the region's code, the city's place in it and a few letters of its own. */
+const GIFT_ID = /^[\w.-]{1,40}$/;
 const FRIEND_SCALES: readonly FriendScale[] = ['skirmish', 'war', 'total'];
 const BATTLE_OUTCOMES: readonly BattleOutcome[] = ['raided', 'repelled', 'withdrew'];
 
@@ -926,6 +957,7 @@ export function parseRegionMsg(raw: string): RegionClientMsg | null {
         out.rejoin = { slot: r.slot as number, secret: r.secret };
       }
       if (m.visitor === true) out.visitor = true;
+      if (m.for === 'region' || m.for === 'match') out.for = m.for;
       return out;
     }
     case 'report': {
@@ -944,7 +976,14 @@ export function parseRegionMsg(raw: string): RegionClientMsg | null {
       };
     }
     case 'contribute':
-      return finite(m.amount, 1, 1e8) ? { t: 'contribute', amount: Math.round(m.amount as number) } : null;
+      if (m.id !== undefined && (typeof m.id !== 'string' || !GIFT_ID.test(m.id))) return null;
+      return finite(m.amount, 1, 1e8)
+        ? {
+            t: 'contribute',
+            amount: Math.round(m.amount as number),
+            ...(m.id !== undefined ? { id: m.id } : {}),
+          }
+        : null;
     case 'mready':
       return wholeIn(m.round, 1, 1e6) ? { t: 'mready', round: m.round as number } : null;
     case 'mset': {
@@ -1836,8 +1875,14 @@ export class RegionRoom {
       }
       case 'contribute': {
         const p = this.meta.project;
-        if (p.total >= REGION_PROJECT.goal) return;
-        const give = Math.min(m.amount, REGION_PROJECT.goal - p.total);
+        const had = m.id === undefined ? undefined : city.gifts?.find(([id]) => id === m.id);
+        const give = had ? had[1] : Math.max(0, Math.min(m.amount, REGION_PROJECT.goal - p.total));
+        // The city holds the money until it hears how much of it was counted.
+        if (m.id !== undefined) conn.send({ t: 'gave', id: m.id, counted: give });
+        // (A gift that came too late counts for nothing whenever it's asked about: nothing to keep.)
+        if (had || !give) return;
+        if (m.id !== undefined)
+          city.gifts = [...(city.gifts ?? []), [m.id, give] as [string, number]].slice(-MAX_GIFTS);
         p.by[slot] = (p.by[slot] ?? 0) + give;
         p.total += give;
         if (p.total >= REGION_PROJECT.goal && !p.host) {
@@ -1864,8 +1909,11 @@ export class RegionRoom {
         this.meta.rules = m.rules;
         // War turned off: every war between friends ends in plain peace.
         if (was.war && !m.rules.war) this.fwRun(slot, (fw) => fw.warOff());
-        for (const c of this.conns.keys())
-          c.send({ t: 'notice', text: `${city.name} set the region's rules: ${warRulesText(m.rules)}` });
+        {
+          // Whether war is on comes first; the host, who set them, knows.
+          const text = `${m.rules.war ? `War is on: ${warRulesText(m.rules)}` : 'War is off'} (${city.name} set the region’s rules)`;
+          for (const [c, s] of this.conns) if (s.slot !== slot) c.send({ t: 'notice', text });
+        }
         this.broadcast();
         this.changed(slot);
         return;
@@ -2150,11 +2198,15 @@ export class RegionRoom {
         ...(m.create.match ? { match: newMatch(m.create.match) } : {}),
       };
     }
-    if (!this.meta) return this.reject(conn, 'no-region', 'No region with that code');
+    if (!this.meta)
+      return this.reject(conn, 'no-region', `No ${m.for === 'match' ? 'match' : 'region'} with that code`);
     if (m.visitor) {
       conn.send({ t: 'rwelcome', slot: 0, secret: '', region: this.view() });
       return;
     }
+    // A match's code in the region's box, or the other way round: turned away before it takes a place.
+    if (m.for && (m.for === 'match') !== !!this.meta.match)
+      return this.reject(conn, 'no-region', m.for === 'region' ? MATCH_CODE : REGION_CODE);
     let city = m.rejoin
       ? this.meta.cities.find((c) => c.slot === m.rejoin!.slot && c.secret === m.rejoin!.secret)
       : undefined;
@@ -2162,21 +2214,23 @@ export class RegionRoom {
     // Written only for a new city, or a mayor's new name or colour (F8): coming back writes nothing.
     let write: 'new' | 'changed' | null = null;
     if (!city) {
+      if (this.meta.match && this.meta.match.phase !== 'lobby')
+        return this.reject(conn, 'full', 'This match has already started: ask for a place in the next one');
       if (this.meta.cities.length >= MAX_CITIES)
         return this.reject(
           conn,
           'full',
-          `This region is full: it has places for ${MAX_CITIES} cities, and each keeps its place while its mayor is away`,
+          this.meta.match
+            ? 'This match is full: four players at most'
+            : `This region is full: it has places for ${MAX_CITIES} cities, and each keeps its place while its mayor is away`,
         );
-      if (this.meta.match && this.meta.match.phase !== 'lobby')
-        return this.reject(conn, 'full', 'This match has already started: ask for a place in the next one');
       if (this.budget.over(now)) return this.reject(conn, 'limit', dailyLimitText('region'));
       write = 'new';
       city = {
         slot: this.meta.nextSlot++,
         name: m.city,
         mayor: m.mayor,
-        color: m.color,
+        color: this.colourFor(m.color),
         secret: makeSecret(),
         report: null,
         thumb: null,
@@ -2188,9 +2242,13 @@ export class RegionRoom {
       for (const c of this.conns.keys())
         if (c !== conn)
           c.send({ t: 'notice', text: `${m.city} joined the ${this.meta.match ? 'match' : 'region'}` });
-    } else if (city.mayor !== m.mayor || city.color !== m.color || (city.v ?? 0) !== m.v) write = 'changed';
+    }
+    // Its own colour, or a free one: the others' never change.
+    const color = this.colourFor(m.color, city);
+    if (!write && (city.mayor !== m.mayor || city.color !== color || (city.v ?? 0) !== m.v))
+      write = 'changed';
     city.mayor = m.mayor;
-    city.color = m.color;
+    city.color = color;
     city.v = m.v;
     city.heard = now;
     st.slot = city.slot;
@@ -2220,6 +2278,7 @@ export class RegionRoom {
             winters: this.wintersOf(city.slot),
           }
         : {}),
+      gifts: true,
     });
     // Its page is told again that it finished first (it applies it once).
     if (m.v >= ATOM_PROTOCOL && this.meta.atoms?.some((x) => x.slot === city.slot && x.first))
@@ -2254,6 +2313,17 @@ export class RegionRoom {
     // Proposals for it to answer and treaties it hasn't applied, oldest first.
     for (const msg of friends?.after ?? []) conn.send(msg);
     this.broadcast();
+  }
+
+  /** The colour a city's player gets: theirs alone in the region. */
+  private colourFor(wanted: number, city?: City): number {
+    const others = this.meta!.cities.filter((c) => c !== city);
+    return playerColor(
+      wanted,
+      others.map((c) => c.color),
+      others.filter((c) => this.online(c.slot)).map((c) => c.color),
+      city?.color,
+    );
   }
 
   // ---- Quick matches (M43) ---------------------------------------------------------------------
@@ -2379,7 +2449,11 @@ export class RegionRoom {
       .sort((a, b) => a.slot - b.slot)[0];
     if (!next) return;
     meta.host = next.slot;
-    this.toAll({ t: 'notice', text: `${next.name} is the host now` });
+    for (const [c, s] of this.conns)
+      c.send({
+        t: 'notice',
+        text: s.slot === next.slot ? 'You’re the host now' : `${next.name} is the host now`,
+      });
     this.changed(next.slot);
     this.broadcast();
   }

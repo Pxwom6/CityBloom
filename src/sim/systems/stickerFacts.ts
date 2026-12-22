@@ -2,6 +2,7 @@ import type { StickerFact } from '../../data/stickers';
 import { PROJECT_DEFS } from '../../data/projects';
 import { ROAD_TYPES, isPlayerRoad } from '../../data/roads';
 import { ZONE_C, ZONE_I, ZONE_R } from '../../data/zones';
+import { DMath } from '../dmath';
 import type { Sim } from '../sim';
 import { BState } from '../world/buildings';
 import { civicDef, civicOnline, type Civic } from '../world/civic';
@@ -82,7 +83,7 @@ export function stickerFacts(sim: Sim): StickerFacts {
   let spills = 0;
   for (const c of civics) {
     const def = civicDef(c);
-    const near = (o: { x: number; z: number }, r: number) => Math.hypot(c.x - o.x, c.z - o.z) <= half(c) + r;
+    const near = (o: { x: number; z: number }, r: number) => DMath.hypot(c.x - o.x, c.z - o.z) <= half(c) + r;
     if (def.tourism?.draw) landmarks++;
     if (def.output?.sewage) {
       if (def.id === 'treatment') treats += civicOnline(c) ? 1 : 0;

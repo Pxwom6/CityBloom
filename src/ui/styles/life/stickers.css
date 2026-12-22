@@ -6,6 +6,8 @@
   width: 100%;
   height: 100%;
   overflow: visible;
+  /* (What holds it is pressed, wherever it has flown to.) */
+  pointer-events: none;
 }
 .sticker-art.won {
   filter: drop-shadow(0 1px 1px rgba(20, 30, 40, 0.28)) drop-shadow(0 3px 4px rgba(20, 30, 40, 0.16));
@@ -685,6 +687,10 @@
 #ui:has(aside.inspector) .sticker-note-place {
   right: calc(20rem + var(--space-3) * 2);
 }
+#ui:has(aside.battle-map) .sticker-note-place {
+  right: auto;
+  left: var(--space-3);
+}
 .sticker-note {
   appearance: none;
   position: relative;
@@ -888,8 +894,8 @@
   min-height: 0;
 }
 #ui[data-phone] .sticker-big {
-  width: 8.5rem;
-  height: 8.5rem;
+  width: 7rem;
+  height: 7rem;
 }
 #ui[data-phone] :is(.sticker-book .btn, .sticker-link, .sticker-nearly) {
   min-height: 44px;

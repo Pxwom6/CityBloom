@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isPhone, type Game } from '../game';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { figureWords, stickerFigure } from '../client/stickers';
@@ -105,6 +105,18 @@ function Book({ game }: { game: Game }) {
       game.drawNow();
     }
   }, []);
+  // Escape puts a sticker back before it shuts the book.
+  useLayoutEffect(() => {
+    if (!close) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setClose(null);
+    };
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
+  }, [close]);
   const won = STICKERS.filter((s) => book.record.won[s.id] !== undefined).length;
   const turn = (id: StickerPageId) => {
     book.page = id;
@@ -127,15 +139,7 @@ function Book({ game }: { game: Game }) {
         </span>
       }
     >
-      <div
-        class="sticker-book"
-        // (Escape puts a sticker back before it shuts the book.)
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape' || !close) return;
-          e.stopPropagation();
-          setClose(null);
-        }}
-      >
+      <div class="sticker-book">
         <PageTabs game={game} looks={looks} turn={turn} toLooks={() => setLooks(true)} />
         {!book.playing && (
           <p class="sticker-sandbox" data-testid="sticker-sandbox">
@@ -351,7 +355,11 @@ function CloseUp(p: { game: Game; sticker: StickerDef; done: () => void }) {
   const f = got ? null : stickerFigure(s, book.world());
   const place = book.record.places?.[s.id];
   const back = useRef<HTMLButtonElement>(null);
-  useEffect(() => back.current?.focus({ preventScroll: true }), [s.id]);
+  // On a phone the page's own top is off the sheet's first screen: this one starts at its top.
+  useLayoutEffect(() => {
+    back.current?.focus({ preventScroll: true });
+    if (isPhone()) back.current?.closest('.sticker-page')?.scrollIntoView({ block: 'start' });
+  }, [s.id]);
   return (
     <div
       class="sticker-close"
@@ -518,6 +526,8 @@ function Looks({ game, go }: { game: Game; go: (s: StickerDef) => void }) {
 /** Is the city itself on show, with nothing a player is in the middle of that a note would lie on? */
 function calm(game: Game): boolean {
   if (game.mode !== 'play' || game.screen || game.modal || game.photo || game.timelapseCard) return false;
+  // A milestone's banner and a battle have the top of the screen to themselves.
+  if (game.celebration || game.world.battle) return false;
   if (!isPhone()) return true;
   // A phone has one free spot, above the bar, and only while nothing else has a use for it.
   return (

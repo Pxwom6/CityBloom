@@ -73,6 +73,17 @@ function hash(n: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/** Soft patches from 0 to 1, about one to a unit of `x` and `z`: steady numbers, blended between. */
+function patches(x: number, z: number): number {
+  const i = Math.floor(x);
+  const j = Math.floor(z);
+  const u = (x - i) ** 2 * (3 - 2 * (x - i));
+  const v = (z - j) ** 2 * (3 - 2 * (z - j));
+  const at = (a: number, b: number) => hash((i + a) * 733 + (j + b) * 8191);
+  const near = at(0, 0) + (at(1, 0) - at(0, 0)) * u;
+  return near + (at(0, 1) + (at(1, 1) - at(0, 1)) * u - near) * v;
+}
+
 const ease = (t: number) => 1 - (1 - t) ** 3;
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 
@@ -331,8 +342,11 @@ export class MapDiorama {
         if (h < 0) c.lerpColors(C.bed, C.deep, clamp01(-h / 7));
         else if (h < 1.7) c.copy(C.sand);
         else {
-          const blotch = 0.5 + 0.5 * Math.sin(i * 0.21 + Math.sin(j * 0.17) * 2.1) * Math.cos(j * 0.19);
-          c.lerpColors(C.low, C.meadow, blotch);
+          // (Large patches and small ones, turned from the grid, so a flat meadow shows no stripes.)
+          const x = (i * 0.8 + j * 0.6) / n;
+          const z = (j * 0.8 - i * 0.6) / n;
+          const blotch = 0.62 * patches(x * 8, z * 8) + 0.38 * patches(x * 21 + 9, z * 21);
+          c.lerpColors(C.low, C.meadow, clamp01(blotch * 1.3 - 0.15));
           c.lerp(C.high, clamp01((h - 24) / 70));
           const f = forest[Math.min(n - 1, j) * n + Math.min(n - 1, i)]!;
           c.lerp(C.wood, clamp01((f - 0.2) * 1.4));

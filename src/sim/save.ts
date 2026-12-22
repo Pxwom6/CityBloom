@@ -76,6 +76,12 @@ export interface SaveFile {
   state: unknown;
 }
 
+/** A finished save (`saveBytes.ts`): the bytes it is kept in, and the parts of its head the lists show. */
+export interface PackedSave {
+  meta: Omit<SaveMeta, 'run' | 'models'>;
+  data: Uint8Array;
+}
+
 /** migrations[v] converts an encoded state of version v into version v + 1. */
 export const migrations: Record<number, (state: Record<string, unknown>) => Record<string, unknown>> = {
   // v1 → v2 (M3): the economy (taxes, funding, loans, ledger) arrived. Start from defaults.

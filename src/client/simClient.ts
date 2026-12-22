@@ -12,7 +12,7 @@ import type {
 } from '../sim/protocol';
 import type { Stamped } from '../sim/lockstep';
 import type { SimDriver } from '../net/driver';
-import type { SaveFile } from '../sim/save';
+import type { PackedSave, SaveFile, SaveMeta } from '../sim/save';
 import type { GameOptions } from '../sim/state';
 import type { MapData } from '../sim/terrain/customMap';
 import type { Speed } from '../sim/time';
@@ -30,7 +30,7 @@ type SharedListener = (msg: SharedMessage) => void;
 export class SimClient implements SimDriver {
   private worker: Worker;
   private nextId = 1;
-  private pending = new Map<number, (v: unknown) => void>();
+  private pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   private frameListeners: FrameListener[] = [];
   private sharedListeners: SharedListener[] = [];
   private readyResolve: ((s: Snapshot) => void) | null = null;
@@ -68,7 +68,8 @@ export class SimClient implements SimDriver {
       case 'reply': {
         const r = this.pending.get(msg.id);
         this.pending.delete(msg.id);
-        r?.(msg.result);
+        if (msg.failed !== undefined) r?.reject(new Error(msg.failed));
+        else r?.resolve(msg.result);
         break;
       }
       case 'error':
@@ -93,8 +94,8 @@ export class SimClient implements SimDriver {
 
   private request<T>(make: (id: number) => MainToWorker): Promise<T> {
     const id = this.nextId++;
-    return new Promise<T>((resolve) => {
-      this.pending.set(id, resolve as (v: unknown) => void);
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
       this.post(make(id));
     });
   }
@@ -156,6 +157,11 @@ export class SimClient implements SimDriver {
 
   save(): Promise<SaveFile> {
     return this.request((id) => ({ type: 'save', id }));
+  }
+
+  /** The city as a finished save, made in the worker, with `add` in its head (`saveBytes.ts`). */
+  savePacked(add: Partial<SaveMeta>): Promise<PackedSave> {
+    return this.request((id) => ({ type: 'save', id, pack: add }));
   }
 
   /**

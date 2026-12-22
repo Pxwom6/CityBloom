@@ -1,5 +1,7 @@
-import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
-import type { SaveFile } from '../sim/save';
+import type { PackedSave, SaveFile } from '../sim/save';
+import { decodeSave, encodeSave } from '../sim/saveBytes';
+
+export { decodeSave, encodeSave };
 
 /**
  * Save storage: gzip-compressed JSON in IndexedDB (one record per slot), plus export/import as
@@ -24,7 +26,7 @@ export interface SlotInfo {
   challenge?: { week: number; done: boolean };
 }
 
-interface SlotRecord extends SlotInfo {
+export interface SlotRecord extends SlotInfo {
   data: Uint8Array;
 }
 
@@ -67,15 +69,6 @@ export async function tx<T>(
   }
 }
 
-export function encodeSave(save: SaveFile): Uint8Array {
-  return gzipSync(strToU8(JSON.stringify(save)), { level: 6 });
-}
-
-export function decodeSave(bytes: Uint8Array): SaveFile {
-  const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? strFromU8(gunzipSync(bytes)) : strFromU8(bytes);
-  return JSON.parse(text) as SaveFile;
-}
-
 /** A fixed label for the special slots, else the player's own. */
 export function defaultLabel(slot: string, cityName: string): string {
   if (slot === 'auto') return 'Autosave';
@@ -89,9 +82,10 @@ export function newSlotId(): string {
   return `s${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 }
 
-export async function writeSlot(slot: string, save: SaveFile, label?: string): Promise<SlotInfo> {
-  const data = encodeSave(save);
-  const rec: SlotRecord = {
+/** A save's record: a city's own comes from the worker finished (`SimClient.savePacked`), others whole. */
+export function slotRecord(slot: string, save: SaveFile | PackedSave, label?: string): SlotRecord {
+  const data = 'data' in save ? save.data : encodeSave(save);
+  return {
     slot,
     label: label?.trim() || defaultLabel(slot, save.meta.cityName),
     cityName: save.meta.cityName,
@@ -102,9 +96,18 @@ export async function writeSlot(slot: string, save: SaveFile, label?: string): P
     ...(save.meta.challenge ? { challenge: { ...save.meta.challenge } } : {}),
     data,
   };
+}
+
+const infoOf = ({ data: _data, ...info }: SlotRecord): SlotInfo => info;
+
+export async function writeSlot(
+  slot: string,
+  save: SaveFile | PackedSave,
+  label?: string,
+): Promise<SlotInfo> {
+  const rec = slotRecord(slot, save, label);
   await tx('readwrite', (s) => s.put(rec));
-  const { data: _data, ...info } = rec;
-  return info;
+  return infoOf(rec);
 }
 
 export async function readSlot(slot: string): Promise<SaveFile | null> {

@@ -84,7 +84,7 @@ import { isIOS } from './client/platform';
 import { markAlive } from './client/alive';
 import { frameCap, frameDue, frameTurn } from './client/frameCap';
 import { forgetRegionSecret, keepRegionSecret } from './client/profile';
-import type { RegionBinding } from './sim/save';
+import type { RegionBinding, SaveMeta } from './sim/save';
 import { commandShape, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
 import type { PresenceMark } from './render/presence';
@@ -2616,16 +2616,17 @@ export class Game {
     this.saving = true;
     this.notify();
     try {
-      const s = await this.client.save();
+      const add: Partial<SaveMeta> = {};
       // A city in a shared region rejoins it when this save is opened again (M32); the binding is the
       // city's, so another city saved over this slot later doesn't inherit it (F6).
-      if (this.boundRegion) s.meta.region = { ...this.boundRegion };
+      if (this.boundRegion) add.region = { ...this.boundRegion };
       // The key its timelapse is kept under on this device goes with the city (M45).
-      if (this.timelapse.key) s.meta.timelapse = this.timelapse.key;
+      if (this.timelapse.key) add.timelapse = this.timelapse.key;
       // And the players' own models its buildings wear, so it opens anywhere with them (M46).
       const models = this.buildings.forSave(this.looksInCity());
-      if (models.length) s.meta.models = models;
-      const info = await writeSlot(slot, s, label);
+      if (models.length) add.models = models;
+      // The worker makes the file itself: turning a big city into text and gzipping it here stopped the page.
+      const info = await writeSlot(slot, await this.client.savePacked(add), label);
       this.lastSavedAt = performance.now();
       if (!auto) {
         this.slot = slot;

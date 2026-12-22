@@ -16,6 +16,7 @@ import type { Command, CommandLogEntry } from './commands';
 import type { RunEntry } from './runReplay';
 import { challengeDef, challengeScoreNow } from './systems/scenario';
 import type { RunFinal } from './save';
+import { packSave } from './saveBytes';
 import { checksum } from './sync';
 
 interface WorkerScope {
@@ -504,7 +505,11 @@ function handle(msg: MainToWorker): void {
           const week = sim.state.options.challenge?.week;
           if (week !== undefined) file.meta.challenge = { week, done: !!run.final };
         }
-        post({ type: 'reply', id: msg.id, result: file });
+        if (msg.pack) {
+          Object.assign(file.meta, msg.pack);
+          const packed = packSave(file);
+          post({ type: 'reply', id: msg.id, result: packed }, [packed.data.buffer as ArrayBuffer]);
+        } else post({ type: 'reply', id: msg.id, result: file });
       }
       break;
     case 'challengeRun':
@@ -552,6 +557,17 @@ ctx.onmessage = (e: MessageEvent<MainToWorker>) => {
         type: 'reply',
         id: msg.id,
         result: { ok: false, reason: 'The game could not carry out that command' },
+      });
+    // A city that can't be founded or opened says so (the loading screen would wait for good).
+    if (msg.type === 'init' || msg.type === 'load' || msg.type === 'loadShared')
+      post({ type: 'loadFailed', message: err instanceof Error ? err.message : String(err) });
+    // So does a save (the page would never save again).
+    if (msg.type === 'save')
+      post({
+        type: 'reply',
+        id: msg.id,
+        result: null,
+        failed: err instanceof Error ? err.message : String(err),
       });
   }
 };

@@ -442,6 +442,28 @@ describe('the bulldozer', () => {
   });
 });
 
+describe('tram track laid by clicking a road', () => {
+  it('stays down after a double click; a click a moment later takes it up', async () => {
+    const { tools, hand, sent } = stand();
+    tools.use('road');
+    tools.road.setMode('tram');
+    const at = { x: c.x + 96, z: c.z - 100 };
+    const track = () => sim.net.segment(sim.net.nearestSegment(at, 5)!.seg).tram;
+    hand.move(at.x, at.z);
+    hand.click(at.x, at.z);
+    await flush();
+    hand.wait(200);
+    hand.click(at.x, at.z);
+    await flush();
+    expect(sent.filter((x) => x.type === 'setTram')).toHaveLength(1);
+    expect(track()).toBeTruthy();
+    hand.wait(600);
+    hand.click(at.x, at.z);
+    await flush();
+    expect(track()).toBeFalsy();
+  });
+});
+
 describe('a tool’s button', () => {
   it('a double click leaves the tool out; pressed again a moment later it goes away', () => {
     const { tools, hand } = stand();

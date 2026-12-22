@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { clickMain, watchErrors } from './helpers';
+import { phone } from './phone';
 import { settings } from './ui';
 
 /**
@@ -35,6 +36,58 @@ async function dropFile(page: Page, name: string, path: string, overText: string
   expect(await drag('drop')).toBe(true);
 }
 
+/** What a card, the empty state or the foot cuts off: a button, tag, fact or name past its edge. */
+const cutOff = (page: Page) =>
+  page.evaluate(() => {
+    const cut: string[] = [];
+    for (const box of document.querySelectorAll('.savecard, .saves .mempty, .mscreen-foot')) {
+      const b = box.getBoundingClientRect();
+      for (const el of box.querySelectorAll('button, .slot-tag, .savecard-facts > span, strong, p')) {
+        const r = el.getBoundingClientRect();
+        if (r.width < 3) continue;
+        if (r.right > b.right + 0.6 || r.bottom > b.bottom + 0.6)
+          cut.push((el as HTMLElement).dataset.testid ?? el.textContent!.slice(0, 20));
+      }
+    }
+    return cut;
+  });
+
+/** Saves put straight into the browser's store: a list to look at, not cities to open. */
+const listOf = (page: Page, saves: [slot: string, label: string, week?: number][]) =>
+  page.evaluate(async (saves) => {
+    const db = await new Promise<IDBDatabase>((ok, no) => {
+      const r = indexedDB.open('citybloom');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+    await new Promise<void>((ok, no) => {
+      const t = db.transaction('saves', 'readwrite');
+      t.objectStore('saves').clear();
+      saves.forEach(([slot, label, week], i) =>
+        t.objectStore('saves').put({
+          slot,
+          label,
+          cityName: 'Pinewick',
+          population: 104_233,
+          tick: 41 * 1440,
+          savedAt: new Date(Date.now() - i * 3_600_000).toISOString(),
+          bytes: 4,
+          data: new Uint8Array(4),
+          ...(week === undefined ? {} : { challenge: { week, done: true } }),
+        }),
+      );
+      t.oncomplete = () => ok();
+      t.onerror = () => no(t.error);
+    });
+    db.close();
+  }, saves);
+const SAVES: [string, string, number?][] = [
+  ['auto', 'Autosave'],
+  ['s1', 'Pinewick before the big flood of year four'],
+  ['challenge', 'Challenge, week 51', 50],
+  ['s2', 'Llanfairpwllgwyngyllgogerychwyrndrobwlll'],
+];
+
 test('Load and save: an invitation, then cities as cards; overwriting and deleting ask first; a dropped file opens', async ({
   page,
 }) => {
@@ -53,6 +106,15 @@ test('Load and save: an invitation, then cities as cards; overwriting and deleti
 
   await page.goto('./?new=1&name=Cardington&seed=cards&paused=1');
   await booted(page, 'play');
+  // From a city being played, the empty list offers to save that one.
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('pause-load').click();
+  await expect(page.getByTestId('load-screen')).toContainText('Nothing saved yet');
+  await page.getByTestId('load-save').click();
+  await expect(page.getByTestId('save-screen')).toBeVisible();
+  await page.getByTestId('shell-back').click();
+  await page.getByTestId('shell-back').click();
+  await page.getByTestId('pause-resume').click();
   const save = async (name: string) => {
     await page.getByTestId('menu-button').click();
     await page.getByTestId('pause-save').click();
@@ -79,6 +141,13 @@ test('Load and save: an invitation, then cities as cards; overwriting and deleti
   await page.keyboard.press('Enter');
   await expect(first).not.toContainText('Replace it?');
   await expect(first.getByRole('button', { name: 'Overwrite First go' })).toBeFocused();
+  // Escape takes the question back too, and only the next one leaves the screen.
+  await page.keyboard.press('Enter');
+  await expect(first).toContainText('Replace it?');
+  await page.keyboard.press('Escape');
+  await expect(first).not.toContainText('Replace it?');
+  await expect(page.getByTestId('save-screen')).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Overwrite First go' })).toBeFocused();
   await first.getByRole('button', { name: 'Overwrite' }).click();
   await first.getByRole('button', { name: 'Overwrite' }).click();
   await expect(page.getByTestId('toast').filter({ hasText: 'Saved “First go”' }).last()).toBeVisible();
@@ -97,6 +166,9 @@ test('Load and save: an invitation, then cities as cards; overwriting and deleti
       await card.locator('.savecard-pic img').evaluate((el: HTMLImageElement) => el.naturalWidth),
     ).toBeGreaterThan(0);
 
+  // Its picture doesn't open another city over the one being played.
+  await expect(cards.first().locator('.savecard-pic')).not.toHaveClass(/press/);
+
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     cards.first().getByRole('button', { name: 'Export' }).click(),
@@ -113,6 +185,16 @@ test('Load and save: an invitation, then cities as cards; overwriting and deleti
   await cards.nth(1).getByRole('button', { name: 'Delete' }).click();
   await expect(cards).toHaveCount(1);
   await expect(cards.first()).toContainText('First go');
+  // The keyboard goes to the card beside the one that went.
+  await expect(cards.first().getByRole('button', { name: 'Delete First go' })).toBeFocused();
+
+  // A file that isn't a city says so, in plain words.
+  await page
+    .getByTestId('import-file')
+    .setInputFiles({ name: 'notes.citybloom', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+  const bad = page.getByTestId('toast').filter({ hasText: 'isn’t a Citybloom city' });
+  await expect(bad).toBeVisible();
+  await expect(bad).not.toContainText('JSON');
 
   // A city's file dropped on the page opens as a save of its own.
   await Promise.all([
@@ -175,12 +257,85 @@ test('The map editor’s start: the land as a model, and your own maps as cards 
   await page.keyboard.press('Enter');
   await expect(cards).toHaveCount(2);
   await cards.first().getByRole('button', { name: 'Delete' }).click();
+  // Its picture opens nothing from under the question.
+  await cards.first().locator('.savecard-pic').click();
+  await expect(cards.first()).toContainText('Cities on it keep their own copy');
   await cards.first().getByRole('button', { name: 'Delete' }).click();
   await expect(cards).toHaveCount(1);
+  await expect(cards.first().getByRole('button', { name: 'Delete Tabletop' })).toBeFocused();
+
+  // In a narrow window your own maps come before the land for a new one.
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect
+    .poll(async () => {
+      const mine = await cards.first().boundingBox();
+      const land = await page.getByTestId('maps-preview').boundingBox();
+      return mine!.y + mine!.height < land!.y;
+    })
+    .toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   // And the one left opens in the editor.
   await cards.first().getByRole('button', { name: 'Edit' }).click();
   await booted(page, 'editor');
   await expect(page.getByTestId('editor-name')).toHaveValue('Tabletop');
   errs.check();
+});
+
+test('The load screen on tablets, in narrow windows and with larger text: nothing is cut off', async ({
+  page,
+}) => {
+  test.setTimeout(420_000);
+  for (const uiScale of [1, 1.4]) {
+    await settings(page, { uiScale });
+    await page.goto('./');
+    await booted(page, 'menu');
+    await listOf(page, SAVES);
+    await clickMain(page, 'main-load');
+    await expect(page.getByTestId('slot-list').locator('.slot')).toHaveCount(SAVES.length);
+    for (const width of [620, 768, 834, 1024, 1180, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(() => cutOff(page), { message: `${width} px at ${uiScale * 100} %` }).toEqual([]);
+    }
+  }
+});
+
+test.describe('on a phone', () => {
+  test.use(phone('iPhone 13', 'portrait'));
+
+  test('The load screen on a phone with larger text: every button in its card, a first city in reach', async ({
+    page,
+  }) => {
+    test.setTimeout(420_000);
+    for (const uiScale of [1, 1.4]) {
+      await settings(page, { uiScale });
+      await page.goto('./');
+      await booted(page, 'menu');
+      await listOf(page, []);
+      await clickMain(page, 'main-load', { tap: true });
+      const start = page.getByTestId('load-first');
+      for (const [width, height] of [
+        [390, 664],
+        [664, 390],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(() => cutOff(page), { message: `empty, ${width} px at ${uiScale}` }).toEqual([]);
+        await start.scrollIntoViewIfNeeded();
+        await expect(start).toBeInViewport({ ratio: 1 });
+      }
+      await page.goto('./');
+      await booted(page, 'menu');
+      await listOf(page, SAVES);
+      await clickMain(page, 'main-load', { tap: true });
+      await expect(page.getByTestId('slot-list').locator('.slot')).toHaveCount(SAVES.length);
+      for (const [width, height] of [
+        [390, 664],
+        [320, 568],
+        [664, 390],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await expect.poll(() => cutOff(page), { message: `${width} px at ${uiScale * 100} %` }).toEqual([]);
+      }
+    }
+  });
 });

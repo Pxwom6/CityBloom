@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { deleteSlot, exportSave, newSlotId, readSlot, type SlotInfo } from '../../client/saves';
 import { seasonOf, type Season } from '../../data/climate';
 import { dateOf, formatDate, formatMonth } from '../../sim/time';
@@ -133,7 +133,8 @@ export function CardAsk(p: {
     p.no();
     requestAnimationFrame(() => byTestid(p.asker)?.focus({ preventScroll: true }));
   };
-  useEffect(() => {
+  // (As the question appears, not a frame later: a quick Escape would close the screen.)
+  useLayoutEffect(() => {
     no.current?.focus({ preventScroll: true });
     no.current?.closest('li')?.scrollIntoView({ block: 'nearest' });
     // The first Escape takes the question back; the next leaves the screen (Shell.tsx).

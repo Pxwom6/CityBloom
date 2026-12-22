@@ -27,6 +27,7 @@ import { civicDef, civicOnline, type Civic } from '../world/civic';
 import { ZONE_R } from '../../data/zones';
 import { chronicleEvent } from './chronicle';
 import { openProject } from './projects';
+import { lifeForbids } from './scenario';
 import {
   matchSummary,
   seasonHour,
@@ -141,6 +142,8 @@ export function setFestival(
     tidyFestivals(sim);
     return ok(0);
   }
+  const no = lifeForbids(sim);
+  if (no) return fail(no);
   const show = def.shows[size];
   if (!sim.isUnlocked(show.unlockPopulation))
     return fail(`Unlocks at ${formatInt(show.unlockPopulation)} residents`);
@@ -428,6 +431,8 @@ export interface FestivalsReport {
     cost: Record<Exclude<FestivalSize, 'none'>, number>;
     visitors: Record<Exclude<FestivalSize, 'none'>, number>;
   }[];
+  /** Why none can be chosen in this city now (a weekly challenge from before them), or null. */
+  closed: string | null;
   /** Where one may be held, the best first, with the residents within 400 and 750 m of it. */
   places: { id: number; def: string; x: number; z: number; near: number; wide: number }[];
   season: SeasonReport | null;
@@ -438,8 +443,12 @@ export interface FestivalsReport {
 
 export function festivalsReport(sim: Sim): FestivalsReport {
   const f = sim.state.festivals;
+  const no = lifeForbids(sim);
   const lock = (show: FestivalShow) =>
-    sim.isUnlocked(show.unlockPopulation) ? null : `Unlocks at ${formatInt(show.unlockPopulation)} residents`;
+    no ??
+    (sim.isUnlocked(show.unlockPopulation)
+      ? null
+      : `Unlocks at ${formatInt(show.unlockPopulation)} residents`);
   const places = festivalPlaces(sim);
   const near = residentsNear(sim, places);
   const draw = (def: FestivalDef, size: Exclude<FestivalSize, 'none'>) => {
@@ -459,6 +468,7 @@ export function festivalsReport(sim: Sim): FestivalsReport {
       cost: { small: festivalCost(sim, def.shows.small), big: festivalCost(sim, def.shows.big) },
       visitors: { small: draw(def, 'small'), big: draw(def, 'big') },
     })),
+    closed: no,
     places: places.map((c, i) => ({ id: c.id, def: c.def, x: c.x, z: c.z, ...near[i]! })),
     season: seasonReport(sim),
     club: f?.club ?? 'none',

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { challengeFor } from '../src/data/challenges';
 import { lifeReady } from '../src/data/cityLife';
 import { LEAGUE, clubOf } from '../src/data/festivals';
 import { lifeNotice } from '../src/client/lifeNotices';
@@ -205,15 +206,29 @@ describe.skipIf(!lifeReady('festivals'))('a year at the stadium', () => {
     expect(odd.state.festivals!.season!.table).toHaveLength(LEAGUE.teams);
   });
 
-  it('no season in a challenge’s city: its runs are replayed on other pages', () => {
+  it('no season in a challenge’s city while its run is on, nor in a quick match’s', () => {
     const { sim } = stadiumTown('season-e');
-    sim.state.options.challenge = {} as never;
-    sim.advance(TICKS_PER_HOUR);
-    const calls = sim.state.matchDay;
-    expect(calls).toBeNull();
+    const month = (kept: boolean) => {
+      until(sim, () => !sim.state.matchDay);
+      until(sim, () => !!sim.state.matchDay);
+      expect(!!sim.state.festivals?.season).toBe(kept);
+    };
+    // (Its runs are played again on other pages.)
+    const def = challengeFor(50);
+    sim.state.options.challenge = def;
+    const sc = { id: def.id, start: 0, status: 'playing' as const, stars: 0, end: -1, reason: '' as const };
+    sim.state.scenario = { ...sc, held: def.goals.map(() => 0) };
+    sim.state.scenario.start = sim.tick;
+    month(false);
+    expect(sim.dispatch({ type: 'setClub', size: 'big' })).toMatchObject({ ok: false });
     sim.state.options.challenge = undefined;
-    until(sim, () => !!sim.state.matchDay);
-    expect(sim.state.festivals?.season).toBeDefined();
+    sim.state.scenario = null;
+    sim.state.options.match = {} as never;
+    month(false);
+    expect(sim.dispatch({ type: 'setClub', size: 'big' })).toMatchObject({ ok: false });
+    // The city kept after the match has its season with the next match day.
+    sim.state.options.match = undefined;
+    month(true);
   });
 });
 

@@ -190,6 +190,7 @@ import {
 } from './systems/elections';
 import {
   scenarioBankrupt,
+  lifeForbids,
   scenarioForbids,
   scenarioMonth,
   scenarioSummary,
@@ -1800,7 +1801,7 @@ export class Sim {
       case 'setClub':
         return setClub(this, cmd.size, dryRun);
       case 'paintBeach': {
-        const no = cmd.on ? scenarioForbids(this, { at: cmd.area.points }) : null;
+        const no = cmd.on ? (lifeForbids(this) ?? scenarioForbids(this, { at: cmd.area.points })) : null;
         return no ? fail(no) : paintBeach(this, cmd.on, cmd.area, dryRun);
       }
       case 'createDistrict':

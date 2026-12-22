@@ -376,7 +376,7 @@ export function commonFacts(m: MonthNews, at?: Place): Facts {
   const s = m.world.stats;
   const mast = [...MASTHEADS].reverse().find((x) => s.population >= x.population) ?? MASTHEADS[0]!;
   return {
-    town: s.cityName,
+    town: capital(s.cityName),
     kind: kindOfPlace(s.population),
     residents: num(s.population),
     people: plural(s.population, 'person', 'people'),

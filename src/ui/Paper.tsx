@@ -92,7 +92,10 @@ export function FrontPage(p: { issue: PrintedIssue }) {
         <span>{look.price}</span>
       </div>
       {/* (The name's own length sets its size, so the longest town still has it on one line.) */}
-      <h2 class="paper-name" style={`--letters: ${issue.name.length}`}>
+      <h2
+        class={`paper-name ${issue.name.length > 26 ? 'long' : ''}`}
+        style={`--letters: ${issue.name.length}`}
+      >
         {issue.name}
       </h2>
       <div class="paper-date">
@@ -118,7 +121,8 @@ export function FrontPage(p: { issue: PrintedIssue }) {
             <p class="paper-sky">
               <Sky />
               <span>
-                <strong>{w.high}°</strong> / {w.low}°
+                <strong>{w.high}°</strong>
+                {w.low < w.high && ` / ${w.low}°`}
               </span>
             </p>
             <p>
@@ -293,12 +297,15 @@ export function PaperPanel() {
   );
 }
 
+/** How long the notice stays (ms), and how long it must have been up not to come back after a panel. */
+const NOTICE_MS = 14_000;
+const SEEN_MS = 4_000;
 /** Before a finger already on its way to the map can land on the notice (ms), as the guide's cards wait. */
 const ARRIVE_MS = 800;
 
 /**
  * An issue is out: a small folded paper in the corner where a tip would stand, for a while. Never over a
- * lesson, a tip, a panel or a screen, and at most one a month (`Paper.tell`). Seen or not, the newspaper's
+ * lesson, a tip, a panel or a screen (it waits for them), and at most one a month. Seen or not, the newspaper's
  * button wears a dot until the issue is opened (`.paper-unread`, in paper.css).
  */
 export function PaperNotice() {
@@ -316,9 +323,19 @@ function Notice() {
     !game.modal &&
     !game.panel &&
     !game.photo &&
+    game.celebration === null &&
     !game.tip &&
     !game.tutorialCard();
   const on = clear && !!issue && paper.notice === issue.no;
+  useEffect(() => {
+    if (!on) return;
+    const from = performance.now();
+    const t = setTimeout(() => paper.dismiss(), NOTICE_MS);
+    return () => {
+      clearTimeout(t);
+      if (performance.now() - from > SEEN_MS) paper.dismiss();
+    };
+  }, [on, issue?.no]);
   const [arriving, setArriving] = useState(false);
   useEffect(() => {
     if (!on || !isPhone()) return;

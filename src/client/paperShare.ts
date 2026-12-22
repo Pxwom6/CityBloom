@@ -307,7 +307,7 @@ function drawPage(
 
   // The weather along the foot, and where the paper is printed.
   const w = issue.weather;
-  const line = w ? `${w.high}° / ${w.low}°  ${w.words}` : '';
+  const line = w ? `${w.high}°${w.low < w.high ? ` / ${w.low}°` : ''}  ${w.words}` : '';
   rule(strip, news ? 4 : 2, c.accent);
   ctx.fillStyle = c.soft;
   ctx.font = font(24, c.body);
@@ -348,7 +348,7 @@ function drawPicture(
     const scale = Math.max(pw / img.width, ph / img.height);
     const [sw, sh] = [pw / scale, ph / scale];
     // (Safari's canvas has no filters: there the picture keeps its own colours, but for the warm wash.)
-    ctx.filter = solemn ? 'grayscale(1) sepia(0.12)' : 'saturate(0.9) contrast(1.03)';
+    ctx.filter = solemn ? 'grayscale(1) sepia(0.12)' : 'saturate(0.92) contrast(1.03) brightness(1.06)';
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, px, py, pw, ph);
     ctx.filter = 'none';

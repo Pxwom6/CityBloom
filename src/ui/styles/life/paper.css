@@ -82,6 +82,15 @@
     white-space: nowrap;
   }
 }
+/* A long name on a narrow page goes on two lines, rather than on one nobody can read across a room. */
+@container (max-width: 27rem) {
+  .life.panel .paper-page .paper-name.long {
+    font-size: 1.45rem;
+    font-size: min(1.7rem, calc(340cqi / (var(--letters) + 8)));
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
 .paper-date {
   padding: 0.2rem 0.1rem;
   border-block: 1px solid var(--ink);
@@ -114,7 +123,7 @@
   height: 100%;
   object-fit: cover;
   /* Printed, not shown on a screen: a little less colour, and the paper's warmth through it. */
-  filter: saturate(0.88) contrast(1.03) sepia(0.1);
+  filter: saturate(0.9) contrast(1.03) brightness(1.06) sepia(0.1);
 }
 .paper-page.solemn .paper-print img {
   filter: grayscale(1) contrast(1.02) sepia(0.12);

@@ -40,6 +40,7 @@ import type { StreetNames } from './names';
 import type { ClientWorld } from './world';
 import {
   MonthLog,
+  capital,
   commonFacts,
   gatherNews,
   knownOf,
@@ -198,7 +199,7 @@ export function writeStory(
 export function masthead(town: string, population: number): { name: string; style: Issue['style'] } {
   const m = [...MASTHEADS].reverse().find((x) => population >= x.population) ?? MASTHEADS[0]!;
   // ("The The Rocks Courier" is one The too many.)
-  return { name: m.name.replace('{town}', town.replace(/^the\s+/i, '')), style: m.style };
+  return { name: m.name.replace('{town}', capital(town.replace(/^the\s+/i, ''))), style: m.style };
 }
 
 /** The page's furniture: what stands under the masthead, by the page's style. */
@@ -322,7 +323,7 @@ export function furnish(
     const w = grown[roll(3) % grown.length]!;
     issue.quote = fillText(pool[roll(4) % pool.length]!, { name: w.name, address: w.street }) ?? undefined;
   }
-  issue.letters = chooseLetters(writers, before, roll, s.cityName);
+  issue.letters = chooseLetters(writers, before, roll, capital(s.cityName));
 
   const wet = kind === 'rain' || kind === 'storm';
   const season = seasonOf(calendarMonth(issue.month));
@@ -432,6 +433,8 @@ export interface Desk {
   names: Pick<StreetNames, 'street' | 'neighbourhood'>;
   ask: Ask;
   seed: number;
+  /** Told the time each piece of the page's own work took (ms), the sim's answers not counted. */
+  spent?: (ms: number) => void;
 }
 
 /** Residents and businesses with something to say this month, with how they really feel. */
@@ -457,6 +460,7 @@ export async function writersNow(d: Desk): Promise<Writer[]> {
     homes++;
     const h = await d.ask<HomeFacts | null>({ type: 'home', id: t.id });
     if (!h?.lived) continue;
+    const t0 = performance.now();
     const people = residentsOf(d.world.options.seed, h, tick, 40);
     const grown = people.filter((p) => p.age >= 18);
     const young = people.filter((p) => p.age >= 6 && p.age <= 9);
@@ -465,6 +469,7 @@ export async function writersNow(d: Desk): Promise<Writer[]> {
     const y = young[0];
     if (y && !children++)
       out.push({ name: `${y.first} ${y.family}`, child: y.age, street, hood, factors: h.factors });
+    d.spent?.(performance.now() - t0);
   }
   return out;
 }
@@ -484,6 +489,7 @@ export async function composeIssue(
     d.ask<BudgetReport>({ type: 'budget' }).catch(() => null),
     writersNow(d).catch(() => [] as Writer[]),
   ]);
+  const t0 = performance.now();
   const s = d.world.stats;
   const last = about.before[0];
   const m: MonthNews = {
@@ -527,6 +533,7 @@ export async function composeIssue(
       ? place
       : fillText(from[pick(d.seed, about.month, 9) % from.length]!, { place })!;
   }
+  d.spent?.(performance.now() - t0);
   return {
     issue,
     lead,
@@ -552,16 +559,13 @@ export interface PaperReport {
   error: string | null;
 }
 
-/** How long the notice stays (ms). */
-const NOTICE_MS = 14_000;
-
 /** The newspaper of the city on this page: `game.life.paper`. */
 export class Paper implements LifePart {
   /** The issues kept, newest first. */
   issues: PrintedIssue[] = [];
   /** The issue open on the newsstand (its number; null: the latest). */
   reading: number | null = null;
-  /** The issue whose small notice is on screen. */
+  /** The issue whose small notice is up, or waits for a card in its place to go. */
   notice: number | null = null;
   /** An issue nobody has opened yet. */
   unread = false;
@@ -573,7 +577,6 @@ export class Paper implements LifePart {
   /** Issues written since (a slow one doesn't come out after another city has opened). */
   private turn = 0;
   private writing = false;
-  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
   private ms = 0;
   private pictureMs = 0;
   private error: string | null = null;
@@ -637,21 +640,20 @@ export class Paper implements LifePart {
     const before = this.issues.filter((i) => i.month < month);
     this.writing = true;
     try {
-      const t0 = performance.now();
-      let waited = 0;
-      const ask: Ask = async (q) => {
-        const t = performance.now();
-        const r = await game.client.query(q);
-        waited += performance.now() - t;
-        return r as never;
-      };
+      let ms = 0;
       const made = await composeIssue(
-        { world: game.world, names: game.names, ask, seed: seedOf(this.city) },
+        {
+          world: game.world,
+          names: game.names,
+          ask: (q) => game.client.query(q),
+          seed: seedOf(this.city),
+          spent: (t) => (ms += t),
+        },
         log,
         known,
         { month, tick, no: (before[0]?.no ?? 0) + 1, before, people: this.followedNews(log) },
       );
-      this.ms = Math.max(0, performance.now() - t0 - waited);
+      this.ms = ms;
       if (!made || turn !== this.turn) return made?.taxes ?? null;
       const issue: PrintedIssue = made.issue;
       if (issue.lead.at) {
@@ -696,6 +698,8 @@ export class Paper implements LifePart {
     const old = this.issues.slice(PAPER.issues);
     this.issues = this.issues.slice(0, PAPER.issues);
     this.unread = this.game.panel !== 'paper' || this.reading !== null;
+    // (Last month's notice, if it is still up, is of last month's paper.)
+    this.dismiss();
     void this.store
       .publish(
         this.city,
@@ -705,19 +709,11 @@ export class Paper implements LifePart {
       )
       .catch((e: unknown) => this.failed(e));
     if (this.game.panel === 'paper') return;
-    if (issue.no === 1 || issue.weight >= PAPER.notice) this.tell(issue.no);
+    if (issue.no === 1 || issue.weight >= PAPER.notice) this.notice = issue.no;
   }
 
-  /** The small notice that an issue is out: gone by itself in a while. */
-  private tell(no: number): void {
-    this.dismiss();
-    this.notice = no;
-    this.noticeTimer = setTimeout(() => this.dismiss(), NOTICE_MS);
-  }
-
+  /** Take the small notice away (`PaperNotice` does so itself once it has been up for a while). */
   dismiss(): void {
-    if (this.noticeTimer) clearTimeout(this.noticeTimer);
-    this.noticeTimer = null;
     if (this.notice === null) return;
     this.notice = null;
     this.game.notify();

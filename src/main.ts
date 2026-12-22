@@ -551,7 +551,11 @@ async function boot(): Promise<void> {
       if (r.ok) game.scenarioBrief = true;
     } else if (scenario)
       game.toast('That scenario could not be opened; here is a fresh map instead.', 'bad', 6000);
-    if (params.get('tutorial') === '1') game.startTutorial();
+    if (params.get('tutorial') === '1') {
+      game.startTutorial();
+      // Time waits for the card that starts it (not in a city opened to share with friends).
+      if (!save && !params.get('host')) game.tutorial.openStill();
+    }
     // A lesson's town opens paused where the lesson starts; it isn't one of the player's saves.
     if (lesson && save) {
       game.slot = null;

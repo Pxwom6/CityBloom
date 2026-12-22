@@ -62,7 +62,22 @@ export class ToolManager {
   active: Tool;
   private rightDown: { x: number; y: number } | null = null;
   /** Where a left press began for a click-only tool (P3), until the button comes up. */
-  private clickDown: { tool: Tool; x: number; y: number; id: number; type: string } | null = null;
+  private clickDown: {
+    tool: Tool;
+    x: number;
+    y: number;
+    id: number;
+    type: string;
+    /** The second press of a double click. */
+    again: boolean;
+  } | null = null;
+  /**
+   * The pointer whose left press the active tool has and hasn't seen the end of. While one mouse button
+   * is down, browsers report the others going down and up as moves, and send one `pointerup` for
+   * whichever comes up last: `onButtons` watches for them, or a brush went on painting (and spending)
+   * with nothing held.
+   */
+  private leftDown: number | null = null;
 
   constructor(private game: Game) {
     this.select = new SelectTool(game);
@@ -78,6 +93,18 @@ export class ToolManager {
     this.ping = new PingTool(game);
     this.cleanup = new CleanTool(game);
     this.active = this.select;
+    // Every press and key is noted before anything acts on it, to know a double click's second press.
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.isPrimary && e.button === 0)
+          game.presses.press(e, !!(e.target as Element | null)?.closest?.('#ui'));
+      },
+      true,
+    );
+    // (Not a key held down, panning the map while the mouse works.)
+    window.addEventListener('keydown', (e) => !e.repeat && game.presses.key(), true);
+    window.addEventListener('pointermove', (e) => this.onButtons(e), true);
     const canvas = game.renderer.canvas;
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     canvas.addEventListener('pointermove', (e) => this.onMove(e));
@@ -87,6 +114,7 @@ export class ToolManager {
       this.endLong(e.pointerId);
       this.pressed.delete(e.pointerId);
       if (this.clickDown?.id === e.pointerId) this.clickDown = null;
+      if (this.leftDown === e.pointerId) this.leftDown = null;
       if (this.photoDown?.id === e.pointerId) this.photoDown = null;
       if (!this.pressed.size) this.pinch = false;
     });
@@ -136,12 +164,24 @@ export class ToolManager {
   /**
    * A toolbar button: take the tool out, or put it away if it's the one out now. (Now, not as the
    * toolbar last drew it: that can be a tenth of a second old, and a click right after Escape put
-   * away a tool that wasn't out any more.)
+   * away a tool that wasn't out any more.) The second click of the double click that took it out
+   * doesn't put it away again.
    */
   toggle(id: ToolId): void {
+    const out = this.activeId === id && id !== 'select';
+    if (out && this.game.presses.again()) return;
     // On a phone a panel hides the options of the tool in hand: its button brings them back.
-    if (id === this.activeId && id !== 'select' && this.game.oneSheet('tool', panelOf(id))) return;
-    this.use(this.activeId === id && id !== 'select' ? 'select' : id);
+    if (out && this.game.oneSheet('tool', panelOf(id))) return;
+    this.use(out ? 'select' : id);
+  }
+
+  /**
+   * A building category's button, as `toggle`. It opens the category to choose from; nothing is picked,
+   * so a stray click on the map builds nothing (P4).
+   */
+  toggleCategory(category: CivicCategory): void {
+    if (!this.browsing(category)) this.place.browse(category);
+    else if (!this.game.presses.again()) this.use('select');
   }
 
   /** Whether a building category's options are out now (public transport's include the stop tool). */
@@ -170,7 +210,7 @@ export class ToolManager {
     this.game.renderer.controller.leftDragPans = !next.usesLeftDrag;
     this.game.renderer.terrain.uniforms.uGridOn.value = id === 'road' ? 1 : 0;
     this.game.renderer.terrain.limitStrong = LIMIT_TOOLS.has(id);
-    this.game.notify();
+    this.game.drawNow();
   }
 
   private pointer(e: PointerEvent): ToolPointer {
@@ -196,11 +236,17 @@ export class ToolManager {
     }
     this.pressed.add(e.pointerId);
     this.endLong();
+    // A pop-up over the city goes when the map is pressed.
+    this.game.openPopup(null);
+    // The second click of a double click on a card or a panel's × that has gone: no press on the map
+    // (it built a second road, or knocked down the house behind).
+    if (e.isPrimary && e.button === 0 && this.game.presses.fellThrough()) return;
     if (!e.isPrimary) {
       // A second finger: the first one's press is a pinch, not a click.
       if (!this.pinch) {
         this.pinch = true;
         this.clickDown = null;
+        this.leftDown = null;
         this.photoDown = null;
         if (!this.game.photo) this.active.pointerCancel?.();
       }
@@ -216,6 +262,8 @@ export class ToolManager {
       this.rightDown = { x: e.clientX, y: e.clientY };
       return;
     }
+    if (e.button === 0) this.leftDown = e.pointerId;
+    const again = this.game.presses.again();
     // A finger or a pen held still is a long press (M49), for the select tool and the tools that act
     // on a tap (a drawing tool's press starts its stroke).
     if (
@@ -241,10 +289,28 @@ export class ToolManager {
           y: e.clientY,
           id: e.pointerId,
           type: e.pointerType,
+          again,
         };
       return;
     }
-    this.active.pointerDown(this.pointer(e));
+    this.active.pointerDown({ ...this.pointer(e), again });
+  }
+
+  /**
+   * A second mouse button went down, or the left one came up, while another is held. The right one is a
+   * change of mind: it takes back the stroke or the click, as Escape does, and the tool stays out. The
+   * left one's release ends the stroke there and then, though the browser says so only by a move.
+   */
+  private onButtons(e: PointerEvent): void {
+    if (this.leftDown !== e.pointerId || e.pointerType === 'touch') return;
+    if (e.buttons & 2) {
+      this.leftDown = null;
+      this.clickDown = null;
+      this.endLong();
+      // (The select tool's cancel lets go of what is selected: here it only forgets the press.)
+      if (this.active.usesLeftDrag) this.active.cancel();
+      else this.active.pointerCancel?.();
+    } else if (!(e.buttons & 1)) this.release(e);
   }
 
   private onMove(e: PointerEvent): void {
@@ -294,7 +360,7 @@ export class ToolManager {
     };
     if (this.active === this.select) {
       this.select.pointerCancel();
-      this.game.selectAt(this.game.renderer.pickNear(at.x, at.y), at.x, at.y);
+      this.game.selectByTouch(this.game.renderer.pickNear(at.x, at.y), p.ground);
     } else this.active.pointerMove(p);
   }
 
@@ -336,6 +402,8 @@ export class ToolManager {
         this.game.photoClick(e.clientX, e.clientY);
       return;
     }
+    // Another button came up last, with the left one's own release never told: its stroke is over too.
+    if (e.button !== 0 && this.leftDown === e.pointerId) this.release(e);
     if (e.button === 2) {
       const d = this.rightDown;
       this.rightDown = null;
@@ -343,41 +411,54 @@ export class ToolManager {
       if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) this.cancelOrExit();
       return;
     }
+    if (e.button === 0) this.release(e);
+  }
+
+  /** The left button (or the finger) came up: the tool's click, or the end of its stroke. */
+  private release(e: PointerEvent): void {
+    this.leftDown = null;
+    const up = { ...this.pointer(e), button: 0 };
     const c = this.clickDown;
-    if (c && e.button === 0 && e.pointerId === c.id) {
+    if (c && e.pointerId === c.id) {
       this.clickDown = null;
       // The tool was left, or changed, between the press and the release: nothing to do.
       if (c.tool !== this.active) return;
-      const p = this.pointer(e);
       if (Math.hypot(e.clientX - c.x, e.clientY - c.y) <= clickSlop(c.type)) {
         // A finger's tap shows what would happen and asks first, where the tool can (`Tool.tap`).
-        if (c.type === 'touch' && c.tool.tap) c.tool.tap(p);
-        else c.tool.pointerDown(p);
+        if (c.type === 'touch' && c.tool.tap) c.tool.tap(up);
+        else c.tool.pointerDown({ ...up, again: c.again });
       }
       // A pan: moves were not delivered while the camera held the pointer, so put the ghost and hint
       // back under it now.
-      else c.tool.pointerMove(p);
+      else c.tool.pointerMove(up);
       return;
     }
-    this.active.pointerUp(this.pointer(e));
+    this.active.pointerUp(up);
   }
 
   cancelOrExit(): void {
     if (!this.active.cancel() && this.active !== this.select) this.use('select');
   }
 
-  /** Escape: cancel or leave the tool; with nothing left, close the open panel or pause. */
+  /**
+   * Escape: close the pop-up that is open (a data map menu, the weather, a phone's Build sheet), cancel
+   * or leave the tool; with nothing left, close the open panel or pause.
+   */
   private escape(): void {
     // A question a tap put (build here? clear this?) is answered no first.
     if (this.game.question) {
       this.game.answer(false);
       return;
     }
+    if (this.game.popup) {
+      this.game.openPopup(null);
+      return;
+    }
     if (this.active.cancel()) return;
     // The map editor (M24) keeps its brush; its own bar has the way out.
     if (this.game.mode === 'editor') return;
     if (this.active !== this.select) this.use('select');
-    else if (this.game.panel) this.game.openPanel(this.game.panel);
+    else if (this.game.panel) this.game.closePanel();
     else this.game.openScreen('pause');
   }
 
@@ -390,7 +471,7 @@ export class ToolManager {
     if (g.photo) {
       if (g.photo.picking) g.setPhoto({ picking: false });
       else g.exitPhoto();
-    } else this.escape();
+    } else if (!g.leaveModal()) this.escape();
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -399,6 +480,11 @@ export class ToolManager {
     if (this.game.screen) return;
     if (this.game.photo) {
       if (this.photoKey(e)) e.preventDefault();
+      return;
+    }
+    // A card over the city (a scenario's brief) has the keys until it is answered.
+    if (this.game.modal) {
+      if (this.game.modalKey(e)) e.preventDefault();
       return;
     }
     if (this.active.key?.(e)) {

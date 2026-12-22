@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { barsClass, moreOf, tipShift, topbarFolds, topbarRows, widthClass } from '../src/ui/layout';
+import {
+  barsClass,
+  clearSpot,
+  moreOf,
+  tipShift,
+  topbarFolds,
+  topbarRows,
+  widthClass,
+} from '../src/ui/layout';
 
 describe('interface size classes', () => {
   it('sorts a window by its width in scaled rem', () => {
@@ -75,5 +83,35 @@ describe("a row that scrolls sideways says which way it has more (a phone's tool
     expect(moreOf(200, 390, 900)).toBe('both');
     expect(moreOf(510, 390, 900)).toBe('start');
     expect(moreOf(507, 390, 900)).toBe('start');
+  });
+});
+
+describe('a spot tapped on a phone comes out from under its sheet', () => {
+  const screen = { width: 390, height: 664 };
+  /** Upright: the map between the top bar (113) and the inspector (286). */
+  const free = { left: 0, top: 113, right: 390, bottom: 286 };
+
+  it('moves a spot under the sheet up beside it, no further than it must', () => {
+    expect(clearSpot({ x: 200, y: 471 }, free, screen)).toEqual({ x: 200, y: 230 });
+  });
+
+  it('keeps it off the side of the screen and out from under the top bar', () => {
+    expect(clearSpot({ x: 380, y: 471 }, free, screen)).toEqual({ x: 334, y: 230 });
+    expect(clearSpot({ x: 200, y: 90 }, free, screen)).toEqual({ x: 200, y: 169 });
+  });
+
+  it('leaves what is in plain sight, and what is off the screen, alone', () => {
+    expect(clearSpot({ x: 200, y: 200 }, free, screen)).toBeNull();
+    expect(clearSpot({ x: 200, y: 900 }, free, screen)).toBeNull();
+    expect(clearSpot({ x: -1e6, y: -1e6 }, free, screen)).toBeNull();
+  });
+
+  it('stands in the middle of a strip too thin for its margins', () => {
+    expect(clearSpot({ x: 200, y: 400 }, { ...free, bottom: 193 }, screen)).toEqual({ x: 200, y: 153 });
+  });
+
+  it('sideways, moves it left out from under the sheet', () => {
+    const side = { left: 118, top: 60, right: 280, bottom: 375 };
+    expect(clearSpot({ x: 416, y: 266 }, side, { width: 667, height: 375 })).toEqual({ x: 224, y: 266 });
   });
 });

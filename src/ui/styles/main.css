@@ -1948,7 +1948,8 @@ body {
 .toasts {
   position: absolute;
   right: var(--space-3);
-  bottom: calc(var(--space-3) + var(--toolbar-height));
+  /* Above the toolbar, and the options of the tool in hand (or an open menu) when it has any. */
+  bottom: calc(var(--space-3) + max(var(--toolbar-height), var(--toolbar-stack, 0px) + var(--space-3)));
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -6603,10 +6604,6 @@ body {
 #ui[data-phone][data-orient='landscape'] .topbar :is(.rci-pop, .weather-pop) {
   left: auto;
   width: min(24rem, 100%);
-}
-/* (One of them at a time.) */
-#ui[data-phone] .topbar:has(.rci-pop) .weather-pop {
-  display: none;
 }
 #ui[data-phone][data-orient='landscape'] .topbar.fold {
   gap: var(--space-1);

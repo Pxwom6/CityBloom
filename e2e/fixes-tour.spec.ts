@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, serveTownViaApi, shot, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
-import { frames, screen, state } from './ui';
+import { frames, pressAgain, screen, state } from './ui';
 
 /**
  * PLAYTHROUGH-FIXES.md, "When everything's done": one short city, Kestrel Bend on the playthrough's
@@ -99,7 +99,9 @@ test('Playthrough fixes: Kestrel Bend through the UI, touching every fixed area 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('tool-select')).toHaveAttribute('aria-pressed', 'true');
   expect((await page.evaluate(() => window.__game!.getRoadIslands())).islands.length).toBe(1);
+  // (Skipped, the tutorial sets its new city going; this tour keeps the clock to itself.)
   await page.getByTestId('tutorial-skip').click();
+  await page.evaluate(() => window.__game!.setSpeed(0));
 
   // A town: the planned town of the other specs, served, and given a few months (through the
   // test API, to be quick: what matters here is what the player then sees and does).
@@ -114,7 +116,7 @@ test('Playthrough fixes: Kestrel Bend through the UI, touching every fixed area 
     timeout: 15_000,
   });
   await shot(page, 'fixes-tour-03-island-advice');
-  await page.getByTestId('open-advisors').click();
+  await pressAgain(page, 'open-advisors');
   await page.evaluate(
     (cz) => window.__game!.setCamera({ x: 480, z: cz - 60, distance: 420, yaw: 0, tilt: 0.6 }),
     cz,
@@ -217,7 +219,7 @@ test('Playthrough fixes: Kestrel Bend through the UI, touching every fixed area 
   await page.getByTestId('open-region').click();
   await expect(page.getByTestId('region-supply-power')).toContainText('You make');
   await shot(page, 'fixes-tour-08-region');
-  await page.getByTestId('open-region').click();
+  await pressAgain(page, 'open-region');
 
   // P26, P16: a winter's notifications in groups, and the year turning in January.
   await page.evaluate(async () => {
@@ -230,7 +232,7 @@ test('Playthrough fixes: Kestrel Bend through the UI, touching every fixed area 
   await page.getByTestId('open-notifications').click();
   await expect(page.getByTestId('notifications').locator('h3.notice-group').first()).toBeVisible();
   await shot(page, 'fixes-tour-09-new-year');
-  await page.getByTestId('open-notifications').click();
+  await pressAgain(page, 'open-notifications');
 
   // P22: the save toast names the slot.
   await page.getByTestId('menu-button').click();
@@ -258,7 +260,7 @@ test('Playthrough fixes: Kestrel Bend through the UI, touching every fixed area 
       }),
     ).toBe(true);
   await shot(page, 'fixes-tour-11-maps-menu');
-  await page.getByTestId('tool-maps').click();
+  await pressAgain(page, 'tool-maps');
 
   // P6, P13: an iPad held upright, then a small laptop: every button in reach, tooltips on screen.
   const reach = (scope: string) =>

@@ -56,7 +56,9 @@ export function covered() {
   };
   const full = [...ui.querySelectorAll(FULL)].filter(shown).pop();
 
-  for (const el of ui.querySelectorAll('button, select, input:not([type=hidden]), a[href], summary, [role=tab]')) {
+  for (const el of ui.querySelectorAll(
+    'button, select, input:not([type=hidden]), a[href], summary, [role=tab]',
+  )) {
     if (!shown(el) || el.disabled || (full && !full.contains(el))) continue;
     const r = el.getBoundingClientRect();
     const box = seen(el);
@@ -102,7 +104,10 @@ export function covered() {
         // What was opened is in front of the map's cards. (A notice that takes no taps may cross a sheet.)
         if ((a.matches(FRONT) && !bars(b)) || (b.matches(FRONT) && !bars(a))) continue;
         const quiet = (el) => el.matches('.toast') && getComputedStyle(el).pointerEvents === 'none';
-        if ((quiet(a) && b.matches('aside.panel, .guide, .legend')) || (quiet(b) && a.matches('aside.panel, .guide, .legend')))
+        if (
+          (quiet(a) && b.matches('aside.panel, .guide, .legend')) ||
+          (quiet(b) && a.matches('aside.panel, .guide, .legend'))
+        )
           continue;
         const p = a.getBoundingClientRect();
         const q = b.getBoundingClientRect();

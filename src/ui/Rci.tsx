@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { Factor } from '../sim/systems/demand';
 import { useGameUpdates } from './hooks';
 
@@ -27,36 +27,14 @@ export function demandWords(d: Record<'R' | 'C' | 'I', number>): string {
 export function Rci() {
   const game = useGameUpdates(300);
   const [hover, setHover] = useState(false);
-  const [pinned, setPinned] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!pinned) return;
-    // A press anywhere else puts the card away, and so does Escape (before it leaves a tool or pauses).
-    const away = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setPinned(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.code !== 'Escape') return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      setPinned(false);
-      setHover(false);
-    };
-    window.addEventListener('pointerdown', away, true);
-    window.addEventListener('keydown', escape, true);
-    return () => {
-      window.removeEventListener('pointerdown', away, true);
-      window.removeEventListener('keydown', escape, true);
-    };
-  }, [pinned]);
-  const open = hover || pinned;
+  // (Opened by a press it is one of the game's pop-ups: Escape, Back and a press on the map close it.)
+  const open = hover || game.popup === 'demand';
   const d = game.world.stats.demand;
   const f = game.world.stats.demandFactors;
   return (
     <div
       class="rci"
       data-testid="rci"
-      ref={root}
       // (A finger's tap sends a mouse's enter and leave too: only a real mouse hovers.)
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)}
       onPointerLeave={() => setHover(false)}
@@ -67,7 +45,7 @@ export function Rci() {
         aria-label={demandWords(d)}
         aria-expanded={open}
         aria-haspopup="true"
-        onClick={() => setPinned(!pinned)}
+        onClick={() => game.togglePopup('demand')}
       >
         {ZONES.map(({ k, cls }) => {
           const v = d[k];

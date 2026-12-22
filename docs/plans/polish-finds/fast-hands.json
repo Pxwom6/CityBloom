@@ -1,334 +1,307 @@
 [
- {
-  "id": "double-click-falls-through-closed-card",
-  "title": "I double-clicked \"Build it\" and the game built a second road I never asked for",
-  "kind": "bug",
-  "severity": "high",
-  "seen": true,
-  "steps": "Seed x, 1440x900, the e2e planned town grown 4 days. Take Roads, click a point on the 4th street (x 408, z highway+100), then a point 90 m east so the road takes buildings and the card asks. Double-click \"Build it\" with the clicks 160, 220 or 280 ms apart (w/hands/f.mjs): 3 runs of 3 built a second road from the new end to where the button had been. With the bulldozer out and a house under the Budget panel's \u00d7, a double click on \u00d7 closed the panel and knocked down the house (2 of 3 gaps, w/hands/s.mjs). On an iPhone 13 profile, a double tap on \"Build it\" for a fire station built it and at once asked to build a second for $11,000 where the button was (w/hands/p.mjs).",
-  "why": "The card goes after the first click, so the second lands on the map with the tool still out. The player gets a stray road, or loses a building, with no question asked. One Undo takes back only the stray road.",
-  "files": [
-   "src/tools/manager.ts:184",
-   "src/tools/manager.ts:297",
-   "src/ui/Toolbar.tsx:1134",
-   "src/tools/roadTool.ts:796",
-   "src/tools/roadTool.ts:868"
-  ],
-  "fix": "In ToolManager, remember where and when the last press on the interface (#ui) was. Ignore a primary press on the canvas within about 350 ms and a click's slop of it. That covers the question card, panel \u00d7 buttons, tips and banners together. Test: an e2e that double-clicks tool-question-yes with a 200 ms gap and expects exactly one road (one Undo returns the segment count), plus a unit test on the manager with stand-in events.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/f-q0.png (the card), /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/f-q1-220.png (the extra road), /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/ph-q1.png (phone asks again). Treasury 179,362 to 177,852; after one Undo 178,462, after two 179,362.",
-  "verdict": {
-   "id": "double-click-falls-through-closed-card",
-   "real": true,
-   "severity": "medium",
-   "reason": "I ran my own script with the clicks 130, 180, 240 and 380 ms apart, with the city running and paused. All 5 double clicks on \"Build it\" built a second road from the new end to where the button had been (16 to 19 segments, $1,470 to $1,510; one click gives 18 segments and $900). It took two undos to get back. On an iPhone 13 profile, a double tap built the fire station and asked at once to build another for $11,000. With the bulldozer out and a house under the Budget panel's \u00d7, a double click took the house at 180 ms but not at 280 ms. DECISIONS.md has nothing that makes this deliberate. I lowered it from high: it needs a double click on a confirm button, Undo puts it right, the phone only asks again, and the \u00d7 case needs a house exactly under the button.",
-   "cause": "src/ui/Toolbar.tsx:1134 (the card goes after the first click) and src/tools/manager.ts:184 / :297 (onDown and onUp take the next press on the canvas with no memory of a press on the interface). src/tools/roadTool.ts:796 keeps the pen at the new road's end, so the second click finishes another road."
+  {
+    "id": "double-click-falls-through-closed-card",
+    "title": "I double-clicked \"Build it\" and the game built a second road I never asked for",
+    "kind": "bug",
+    "severity": "high",
+    "seen": true,
+    "steps": "Seed x, 1440x900, the e2e planned town grown 4 days. Take Roads, click a point on the 4th street (x 408, z highway+100), then a point 90 m east so the road takes buildings and the card asks. Double-click \"Build it\" with the clicks 160, 220 or 280 ms apart (w/hands/f.mjs): 3 runs of 3 built a second road from the new end to where the button had been. With the bulldozer out and a house under the Budget panel's \u00d7, a double click on \u00d7 closed the panel and knocked down the house (2 of 3 gaps, w/hands/s.mjs). On an iPhone 13 profile, a double tap on \"Build it\" for a fire station built it and at once asked to build a second for $11,000 where the button was (w/hands/p.mjs).",
+    "why": "The card goes after the first click, so the second lands on the map with the tool still out. The player gets a stray road, or loses a building, with no question asked. One Undo takes back only the stray road.",
+    "files": [
+      "src/tools/manager.ts:184",
+      "src/tools/manager.ts:297",
+      "src/ui/Toolbar.tsx:1134",
+      "src/tools/roadTool.ts:796",
+      "src/tools/roadTool.ts:868"
+    ],
+    "fix": "In ToolManager, remember where and when the last press on the interface (#ui) was. Ignore a primary press on the canvas within about 350 ms and a click's slop of it. That covers the question card, panel \u00d7 buttons, tips and banners together. Test: an e2e that double-clicks tool-question-yes with a 200 ms gap and expects exactly one road (one Undo returns the segment count), plus a unit test on the manager with stand-in events.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/f-q0.png (the card), /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/f-q1-220.png (the extra road), /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/ph-q1.png (phone asks again). Treasury 179,362 to 177,852; after one Undo 178,462, after two 179,362.",
+    "verdict": {
+      "id": "double-click-falls-through-closed-card",
+      "real": true,
+      "severity": "medium",
+      "reason": "I ran my own script with the clicks 130, 180, 240 and 380 ms apart, with the city running and paused. All 5 double clicks on \"Build it\" built a second road from the new end to where the button had been (16 to 19 segments, $1,470 to $1,510; one click gives 18 segments and $900). It took two undos to get back. On an iPhone 13 profile, a double tap built the fire station and asked at once to build another for $11,000. With the bulldozer out and a house under the Budget panel's \u00d7, a double click took the house at 180 ms but not at 280 ms. DECISIONS.md has nothing that makes this deliberate. I lowered it from high: it needs a double click on a confirm button, Undo puts it right, the phone only asks again, and the \u00d7 case needs a house exactly under the button.",
+      "cause": "src/ui/Toolbar.tsx:1134 (the card goes after the first click) and src/tools/manager.ts:184 / :297 (onDown and onUp take the next press on the canvas with no memory of a press on the interface). src/tools/roadTool.ts:796 keeps the pen at the new road's end, so the second click finishes another road."
+    }
+  },
+  {
+    "id": "both-mouse-buttons-stick-the-brush",
+    "title": "After pressing both mouse buttons the brush keeps painting, and digging, with nothing held down",
+    "kind": "bug",
+    "severity": "high",
+    "seen": true,
+    "steps": "Seed x planned town, paused, 1440x900 (w/hands/c.mjs). Take Terrain (Shift+T), hold the left button on open ground, press the right button (to turn the camera, say), let go of left, then right. Leave the mouse alone: the ground keeps rising and the money keeps going. Same with Dezone (V): after that press order, moving the mouse over the homes with no button down wiped their zoning. Related (w/hands/l.mjs): drag a road out, right-click to cancel, let go of left: the road is built anyway.",
+    "why": "Money and zoning go while the player isn't pressing anything, and nothing says why. Right-click cancels everywhere else in the game, but mid-drag it is ignored.",
+    "files": [
+      "src/tools/manager.ts:184",
+      "src/tools/manager.ts:297",
+      "src/tools/manager.ts:332",
+      "src/tools/terrainTool.ts:140",
+      "src/tools/zoneTool.ts:160"
+    ],
+    "fix": "With one button already down, browsers report the other as a pointermove with changed `buttons`, and send a single pointerup for whichever comes up last. In onMove, if a stroke is on and `(e.buttons & 1) === 0`, end it (active.pointerUp). If the right button has just gone down during a left stroke, call cancel(). In onUp, end the stroke before the `e.button === 2` branch returns. Test: e2e with mouse.down left, mouse.down right, up left, up right, then the treasury must not change over 2 s; and a road drag with a right click in the middle builds nothing.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/chord-terrain.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/chord-zone.png. Treasury 174,805 to 163,348 in 3 s with nothing pressed; residential cells 740 to 530 by moving the mouse; the cancelled road cost $1,516 (16 to 17 segments).",
+    "verdict": {
+      "id": "both-mouse-buttons-stick-the-brush",
+      "real": true,
+      "severity": "high",
+      "reason": "I logged the raw pointer events. With left down, right down, left up, right up, the page gets one pointerdown (button 0) and one pointerup (button 2). Terrain then spent $7,839 in 2 s with nothing held, until the next click on the map. In the same order with Dezone, moving the mouse with no button down cut residential from 740 to 529 cells. Other orders are clean: right up first, or right down first. A road drag cancelled with a right click was still built when left was let go (16 to 17 segments, $1,160 charged), while Escape in the same drag builds nothing. The shortcuts sheet promises right-click as \"Cancel, leave a tool\" (src/ui/ShortcutSheet.tsx:34). The stuck brush needs an unusual button order, but it spends money and wipes zoning with nothing pressed, and the ignored right-click cancel is easy to meet. I kept it high.",
+      "cause": "src/tools/manager.ts:332 (the pointerup with button 2 returns before active.pointerUp, so the stroke never ends) and src/tools/manager.ts:184 (a second mouse button sends no pointerdown, so rightDown is never set and nothing cancels). The strokes then run on at src/tools/terrainTool.ts:140 (interval) and src/tools/zoneTool.ts:160."
+    }
+  },
+  {
+    "id": "double-click-lays-then-lifts-track",
+    "title": "Double-clicking \"Lay track\" takes $7,200 and leaves no track",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Seed x planned town, running at 1x (w/hands/g.mjs). Click a street to open its inspector and double-click \"Lay track\" (140, 220 or 320 ms apart): 3 of 3 ended with no track and $7,200 gone. Double-click \"Roundabout\" under Junctions (160 or 260 ms): 2 of 2 built it and removed it again for $3,581.",
+    "why": "The button turns into its opposite (\"Take up\", \"Remove\") in the same place, so the second click undoes what was just paid for. Two green notices appear and the player has less money and nothing to show for it.",
+    "files": [
+      "src/ui/Inspector.tsx:292",
+      "src/ui/Inspector.tsx:418",
+      "src/ui/Inspector.tsx:426",
+      "src/ui/Inspector.tsx:453"
+    ],
+    "fix": "In RoadInspector, keep a busy flag from the click until about 500 ms after the reply and disable these buttons meanwhile (GarbageTrucks in the same file already does the busy part). Test: e2e that double-clicks tram-lay with a 220 ms gap and expects the track to be there and to have been paid for once.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/tram-320.png (\"Tram track laid\", \"Tram track taken up\", panel says \"No tram track\"), /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/rb-260.png",
+    "verdict": {
+      "id": "double-click-lays-then-lifts-track",
+      "real": true,
+      "severity": "medium",
+      "reason": "Double clicks on \"Lay track\" at 120, 200, 260 and 450 ms all ended with no track, $7,200 gone and both green notices showing. A double click on \"Roundabout\" at 160 and 260 ms built and removed it both times, for $3,581 each. One attempt was refused twice because a building was in the way, and cost nothing. One Undo only brings the paid-for track back; a second is needed for the money. I found no decision that covers it. It only affects people who double-click, so medium stands.",
+      "cause": "src/ui/Inspector.tsx:453 (one button sends setTram with on: !seg.tram and becomes its opposite in place), with the same swap between src/ui/Inspector.tsx:418 and :426 for roundabouts. act() at src/ui/Inspector.tsx:292 has no busy guard."
+    }
+  },
+  {
+    "id": "double-click-takes-two-loans",
+    "title": "I double-clicked a loan and the city borrowed twice",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Seed x planned town (w/hands/b.mjs). Open the Budget, Loans tab, double-click \"$25,000 \u00b7 5.0%\" with the clicks 160 ms apart.",
+    "why": "Two loans are taken, two of the three allowed, and the monthly payment doubles. \"Repay now\" puts it right, but a careless click should not sign two loans.",
+    "files": ["src/ui/Budget.tsx:289", "src/sim/systems/economy.ts:352"],
+    "fix": "Hold a busy flag while the command is out and for about 500 ms after, with the loan buttons disabled. War bonds (src/ui/Military.tsx:711) send their command the same way with no guard (read, not played), so give them the same flag. Test: e2e that double-clicks loan-25000 and expects one .loan row and +$25,000.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/loans0.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/loans1.png. Treasury 177,215 to 227,215, two loans listed, net income -1,722 to -2,665 a month.",
+    "verdict": {
+      "id": "double-click-takes-two-loans",
+      "real": true,
+      "severity": "medium",
+      "reason": "I double-clicked loan-25000 at 120 ms and again at 260 ms. Both times the treasury rose by $50,000, two loans were listed and two \"Borrowed $25,000\" notices showed. The buttons are only disabled when the loan limit is reached, and the sim allows up to MAX_LOANS. \"Repay now\" undoes it, so medium is right. War bonds use the same unguarded pattern in src/ui/Military.tsx:711; I read that and did not play it.",
+      "cause": "src/ui/Budget.tsx:289 (onClick dispatches takeLoan with no busy flag)"
+    }
+  },
+  {
+    "id": "double-click-tool-puts-it-away",
+    "title": "Double-clicking a tool on the bar does nothing: it comes out and goes straight back",
+    "kind": "feel",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Double-click (180 ms apart) Roads, Zoning, Power, Bulldoze or Data maps on the desktop toolbar (w/hands/f.mjs), or double-tap Roads, Zones, Build, Clear, Maps or More on an iPhone 13 profile (w/hands/p.mjs). Each time Select is still out and no menu or sheet is open.",
+    "why": "Many people double-click icons, and new players most of all. The button flashes and nothing happens, so the bar feels broken. Pressing a tool again to put it away is deliberate (DECISIONS.md), but the second click of a double click isn't that.",
+    "files": [
+      "src/tools/manager.ts:138",
+      "src/ui/Toolbar.tsx:779",
+      "src/ui/Toolbar.tsx:818",
+      "src/ui/Toolbar.tsx:926"
+    ],
+    "fix": "Note when a tool, menu or sheet was opened, and ignore a put-away by the same button within about 400 ms (one helper used by ToolManager.toggle, the category buttons, Maps, Disasters, Build and More). Test: a manager unit test (toggle twice within 200 ms stays out, a toggle a second later puts it away) and an e2e double click on tool-road.",
+    "evidence": "Measured: after the double click the active tool was \"select\" for tool-road, tool-zone, tool-power and tool-bulldoze, with 0 maps menus open. By touch, 6 of 6 buttons ended with Select out and 0 sheets.",
+    "verdict": {
+      "id": "double-click-tool-puts-it-away",
+      "real": true,
+      "severity": "low",
+      "reason": "Double-clicking Roads, Zoning, Power, Bulldoze and Data maps at 120 and 240 ms left Select out and no menu open, 10 of 10. By touch, Roads, Build and More did the same. The toggle itself is deliberate (DECISIONS.md, \"A toolbar button looks at the tool that is out now\"), and any toggle button does this on a double click. Nothing is lost and one more click works. I lowered it to low: only people who double-click toolbar icons meet it, though it would puzzle them each time.",
+      "cause": "src/tools/manager.ts:138 (toggle has no idea how recently the tool came out), and the same for the maps button at src/ui/Toolbar.tsx:818"
+    }
+  },
+  {
+    "id": "close-button-reopens-panel",
+    "title": "I double-clicked the \u00d7 and the panel came back",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Running at 1x, open Advisors, City, Notifications or Region from the top bar and double-click its \u00d7 (100, 160 or 240 ms apart, w/hands/a.mjs). 6 of 12 tries left the panel open. Budget and City history never did (6 of 6 closed).",
+    "why": "A close button that sometimes opens the panel again looks like a missed click, so people click again.",
+    "files": [
+      "src/game.ts:1559",
+      "src/ui/Advisors.tsx:29",
+      "src/ui/CityPanel.tsx:37",
+      "src/ui/Notifications.tsx:24",
+      "src/ui/Region.tsx:405",
+      "src/ui/Districts.tsx:60",
+      "src/ui/Scenario.tsx:276",
+      "src/ui/Friends.tsx:329",
+      "src/ui/Military.tsx:414",
+      "src/ui/MyBuildings.tsx:225",
+      "src/ui/Editor.tsx:253"
+    ],
+    "fix": "These \u00d7 buttons call openPanel('name'), which is a toggle, while the panel stays drawn until the next throttled redraw. Add closePanel(name), which only ever closes, or pass null as Budget and History do. Test: a unit test that calling the close handler twice leaves game.panel null, plus an e2e double click on each panel's \u00d7.",
+    "evidence": "Measured by the number of aside.panel elements 700 ms after the double click: advisors reopened at 160 and 240 ms, city at 100, notifications at 100, region at 100 and 240.",
+    "verdict": {
+      "id": "close-button-reopens-panel",
+      "real": true,
+      "severity": "medium",
+      "reason": "Double clicks on \u00d7 at 120, 180 and 240 ms reopened Advisors 3 of 3, Region 3 of 3, City 1 of 3 and Notifications 1 of 3. Budget closed 3 of 3. I also timed a single click on \u00d7: Advisors stayed on screen for 232 to 510 ms and Region for up to 498 ms. So a player who sees nothing happen and clicks again also reopens it, not only someone double-clicking. That supports medium.",
+      "cause": "src/game.ts:1559 (openPanel is a toggle), called by the \u00d7 buttons with the panel's own name (src/ui/Advisors.tsx:29, src/ui/CityPanel.tsx:37, src/ui/Notifications.tsx:24, src/ui/Region.tsx:405, src/ui/Districts.tsx:60, src/ui/Scenario.tsx:276, src/ui/Friends.tsx:329, src/ui/Military.tsx:414, src/ui/MyBuildings.tsx:225, src/ui/Editor.tsx:253). The throttled redraw, 400 to 500 ms in the panels I read (src/ui/hooks.ts:14), leaves the button up. Budget (src/ui/Budget.tsx:114) and History (src/ui/History.tsx:167) pass null and are fine."
+    }
+  },
+  {
+    "id": "undo-leaves-road-pen-in-nowhere",
+    "title": "After undoing a road, my next click builds a road from where the undone one ended",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Seed x planned town (w/hands/h.mjs). Take Roads, click the top of the 2nd street (x 216, z highway-160), click 100 m north, press U (\"Undone: road\"), then click 114 m to the east.",
+    "why": "The road is gone but the pen still sits at its far end, in open ground. The next click builds a loose piece joined to nothing, when the player meant to try again from the street.",
+    "files": ["src/tools/roadTool.ts:796", "src/game.ts:2918"],
+    "fix": "Remember the start each chained road was drawn from. When an undo succeeds and the chain's start was the undone road's end, go back to that start, or drop the chain if it is gone too. Test: e2e for click, click, undo, click, expecting no island in getRoadIslands() and the new road leaving from the first point.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/undo-chain.png (hint \"Doesn't join any road\") and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/undo-chain2.png (the loose road). getRoadIslands: one island, 114 m.",
+    "verdict": {
+      "id": "undo-leaves-road-pen-in-nowhere",
+      "real": true,
+      "severity": "medium",
+      "reason": "I played click, click, undo, move, click twice, once with U and once with the toolbar's Undo button. Both times the pen stayed at the end of the undone road, and the next click built a 104 m road joined to nothing (one island in getRoadIslands). The hint does say \"Doesn't join any road\" before the click, which softens it. Undo then redraw is an ordinary thing to do, so medium stands.",
+      "cause": "src/tools/roadTool.ts:796 (commit sets the chain's start to the built road's end) and src/game.ts:2918 (history('undo') never tells the road tool, so that start outlives its road)"
+    }
+  },
+  {
+    "id": "terrain-card-outlives-tool",
+    "title": "On a phone the \"Raise: this stroke costs $786\" card stays up after I pick another tool",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "iPhone 13 profile, upright (w/hands/k.mjs). More, Terrain, draw a stroke with a finger so the card asks. Tap Zones, then Select: the card is still there. Tap \"Do it\" with Select out: the ground is dug and $786 is spent.",
+    "why": "The ring showing where the stroke was has gone, so the card asks about something the player can no longer see and has moved on from. Every other tool takes its question back when it is put away.",
+    "files": ["src/tools/terrainTool.ts:55", "src/tools/terrainTool.ts:183", "src/tools/terrainTool.ts:193"],
+    "fix": "Keep the question as `asked` and drop it in deactivate(), as PlaceTool, StopTool and BulldozeTool do. In askStroke, ask nothing if the tool changed while the price was being worked out. Test: extend the phone terrain e2e so that after the card shows, tapping tool-zone leaves no tool-question.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/ph-t0.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/ph-t1.png (Zones out, terrain card still up). Spent 786 with Select active.",
+    "verdict": {
+      "id": "terrain-card-outlives-tool",
+      "real": true,
+      "severity": "low",
+      "reason": "On an iPhone 13 profile I drew a Raise stroke. The card \"this stroke costs $787\" stayed up with Zones out and again with Select out, and \"Do it\" then spent $787. As a control, the bulldozer's \"Clear this road?\" card went away when I took Zones out, so the terrain tool is the odd one. I lowered it to low: it needs terrain work on a phone and a change of tool with the question unanswered, the card still names the action and price, and Cancel is beside it.",
+      "cause": "src/tools/terrainTool.ts:55 (deactivate never drops the question that askStroke puts at src/tools/terrainTool.ts:193)"
+    }
+  },
+  {
+    "id": "bulldozer-double-click-takes-neighbour",
+    "title": "Double-clicking a house with the bulldozer also takes the house behind it",
+    "kind": "feel",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Seed x planned town grown 4 days, camera at 560 m (w/hands/f.mjs). Take the bulldozer and double-click a house south of the avenue, clicks 220 or 300 ms apart. Two buildings go each time; at 140 ms only one.",
+    "why": "The first click removes the house, so the second picks whatever now shows at that spot on the slanted view. With a mouse the bulldozer asks nothing, so the second loss is easy to miss.",
+    "files": ["src/tools/bulldozeTool.ts:122", "src/tools/bulldozeTool.ts:128"],
+    "fix": "After a clear, ignore another press within about 400 ms and the click slop of the last one. A moved pointer still clears one after another at full speed. Test: e2e that double-clicks a building with a 250 ms gap and expects exactly one fewer.",
+    "evidence": "Measured: buildings gone after one double click: 1 at 140 ms, 2 at 220 ms, 2 at 300 ms; road segments unchanged at 16.",
+    "verdict": {
+      "id": "bulldozer-double-click-takes-neighbour",
+      "real": true,
+      "severity": "low",
+      "reason": "Across my two runs, 5 of 9 double clicks between 180 and 320 ms took two buildings; a single click took one. The second was the house right behind: aimed at 230,1108 it also took 230,1116, and aimed at 134,1116 it also took 134,1124. A bulldozer that clears on every click is working as designed (\"A mouse clicks exactly as before\", DECISIONS.md), the loss is one zoned building and Undo is there. Low, and any fix must not slow down deliberate fast clearing.",
+      "cause": "src/tools/bulldozeTool.ts:122 and :128 (each release picks again at the same screen point and clears whatever shows there now)"
+    }
+  },
+  {
+    "id": "slider-swallows-shortcuts",
+    "title": "After I move the tax slider, Space and Escape stop working",
+    "kind": "feel",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Running at 1x (w/hands/h.mjs). Open the Budget, Taxes, click on a slider. Press Space (doesn't pause), Escape (the Budget stays open), T (no road tool), 3 (speed unchanged). Same with the zone brush slider: X doesn't switch to Commercial and Escape doesn't put the tool away. It works again after clicking elsewhere.",
+    "why": "The keys go dead with nothing on screen to say why, right when a player wants to unpause and see what the new tax does. DECISIONS.md does list sliders among the controls that keep their keys, but a slider needs only the arrows, Home, End and Page keys.",
+    "files": ["src/client/keys.ts:12", "src/client/keys.ts:14"],
+    "fix": "In typingIn, for a range input return true only for the arrow keys, Home, End, PageUp and PageDown. Update the DECISIONS line. Test: a unit test of typingIn with a range target (ArrowLeft kept; Space, Escape and KeyT passed on) and an e2e that moves a tax slider, then closes the Budget with Escape.",
+    "evidence": "Measured after clicking a tax slider: Space left speed-1, Escape left 1 panel open, T left the tool on select, 3 left speed-1. After blurring the slider, Escape closed the panel.",
+    "verdict": {
+      "id": "slider-swallows-shortcuts",
+      "real": true,
+      "severity": "medium",
+      "reason": "After dragging a tax slider, Space did not pause, Escape left the Budget open, T took out no tool and 3 left the speed alone. After clicking the panel's title, all of it worked again. The zone brush slider does the same: X stayed on Residential, Escape left the zone tool out, and D no longer panned the map. DECISIONS.md line 861 does list sliders among the controls that hold shortcuts back, but only as part of \"typing\", with no reason for a slider to keep Space, Escape or letters. So the entry needs a line changed rather than being a reason to leave this. Medium: the brush slider is in constant use.",
+      "cause": "src/client/keys.ts:12 and :14 (typingIn returns true for every key on a range input)"
+    }
+  },
+  {
+    "id": "escape-skips-open-popups",
+    "title": "Escape opens the pause menu instead of closing the maps menu",
+    "kind": "feel",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Open Data maps, Disasters or the weather card (click the date), then press Escape (w/hands/h.mjs). The pause menu opens on top with the pop-up still behind it. Press Escape again to go back: the pop-up is still open. Clicking the map doesn't close the maps menu either.",
+    "why": "Escape closes everything else one step at a time. Here it stops the game and leaves the thing the player wanted gone.",
+    "files": [
+      "src/tools/manager.ts:363",
+      "src/ui/Toolbar.tsx:320",
+      "src/ui/Toolbar.tsx:321",
+      "src/ui/TopBar.tsx:34"
+    ],
+    "fix": "Keep the open pop-up on the game (one of maps, disasters, weather, more) rather than in each component's own state. Have escape() close it before the panel and pause steps, and close it on a press on the map. The phone's Back uses the same escape(), so it gains this too. Test: e2e that opens tool-maps, presses Escape and expects no maps-menu and no screens.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/esc-tool-maps.png, /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/esc-weather.png, /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/esc-tool-disasters.png",
+    "verdict": {
+      "id": "escape-skips-open-popups",
+      "real": true,
+      "severity": "medium",
+      "reason": "I opened Data maps, Disasters and the weather card in turn and pressed Escape. Each time the pause menu opened over the pop-up, and the pop-up was still there after going back. A click on the map did not close any of the three either. The top bar's More menu does close on a press outside, so the game is not consistent. I found no decision for it. My picture shows the pause menu on top of the open maps menu.",
+      "cause": "src/tools/manager.ts:363 (escape knows only questions, tools and panels). The pop-ups are private component state at src/ui/Toolbar.tsx:320, src/ui/Toolbar.tsx:321 and src/ui/TopBar.tsx:34."
+    }
+  },
+  {
+    "id": "road-removed-when-split",
+    "title": "The panel says \"Road removed\" about a road that is still there",
+    "kind": "words",
+    "severity": "low",
+    "seen": true,
+    "steps": "Seed x planned town (w/hands/r.mjs). Click the 4th street north of the avenue to open its panel, take Roads and drag a new street out from the middle of it. The panel changes to \"Road removed\" while the street stays lit blue. Pressing U with the panel open does the same.",
+    "why": "The player added a road and is told one was removed. On a phone the empty sheet also covers part of the map.",
+    "files": ["src/ui/Inspector.tsx:273", "src/ui/Inspector.tsx:279"],
+    "fix": "When the selected segment's id goes, look for a road still at the spot that was clicked (keep the click point with the selection) and select that piece. Only if there is none, clear the selection and its blue line. Test: e2e that selects a road, joins another to its middle and expects the inspector to show the road's name still.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/road-removed.png, /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/road-removed2.png, /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/ph-road-true.png",
+    "verdict": {
+      "id": "road-removed-when-split",
+      "real": true,
+      "severity": "medium",
+      "reason": "I selected a street, took Roads and dragged a new street from its middle. The panel changed to a bare \"Road removed\" while the street was still there and still lit blue; my picture shows both. I did not replay the U or phone variants. I raised it from low: having a road's panel open and then building off that road is ordinary play, and the panel says something false right after the player adds a road. Nothing is lost.",
+      "cause": "src/ui/Inspector.tsx:273 and :279 (a selected segment id that no longer exists is always shown as \"Road removed\", but a join splits the road into new ids)"
+    }
+  },
+  {
+    "id": "keys-work-behind-scenario-brief",
+    "title": "Pressing a speed key while reading the scenario's brief starts the clock behind it",
+    "kind": "bug",
+    "severity": "low",
+    "seen": true,
+    "steps": "Open ?scenario=holdline and, with the brief still up, press 3 (w/hands/j.mjs). The game runs at full speed behind the card. T takes the road tool out and M opens the Budget behind it, and Escape puts the pause menu on top of the brief.",
+    "why": "The brief is where the time limit is explained, and that time is already running before \"Begin\". Hold the Line has a year on its clock and raids on fixed dates.",
+    "files": ["src/ui/App.tsx:42", "src/tools/manager.ts:392", "src/ui/Scenario.tsx:193"],
+    "fix": "Add a game.modal check (scenarioBrief to start with) beside the `game.screen` checks in Shortcuts and ToolManager.onKey, and let Enter begin. The scenario end card and the bankrupt card use the same backdrop and the same key checks (read, not played), so include them. Test: e2e that opens a scenario, presses 3 and expects the tick unchanged with the brief up.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/brief-3.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/brief-esc.png. 36 ticks passed in 1.5 s with the brief up.",
+    "verdict": {
+      "id": "keys-work-behind-scenario-brief",
+      "real": true,
+      "severity": "low",
+      "reason": "With Hold the Line's brief up, the clock stood still until I pressed a key. Space and 1 then ran 9 ticks in 1.2 s and 3 ran 32, with the brief still up. T took out the road tool, M opened a panel behind the card, and Escape put the pause menu over the brief. Enter does not begin, and nothing in the card has focus. Low is right: it needs a key press while reading and costs little of a year-long clock. Space or Enter is a natural way to dismiss a card, though.",
+      "cause": "src/ui/App.tsx:42 and src/tools/manager.ts:392 (both check only game.screen, and the brief is a modal drawn from game.scenarioBrief at src/ui/Scenario.tsx:193)"
+    }
+  },
+  {
+    "id": "save-as-new-twice",
+    "title": "A quick double click on \"Save as new\" makes two identical saves and closes the pause menu",
+    "kind": "bug",
+    "severity": "low",
+    "seen": true,
+    "steps": "Pause menu, Save city, double-click \"Save as new\". Two saves were made in 2 of 5 tries (120 ms in w/hands/t.mjs, 200 ms in w/hands/i.mjs); at 160, 220 and 280 ms in t.mjs it made one. Both times the pause menu closed too and the game ran on.",
+    "why": "The load list then shows two entries with the same name, residents and time, and the player is back in a running city without having pressed Resume.",
+    "files": ["src/ui/Shell.tsx:1151", "src/ui/Shell.tsx:1176", "src/game.ts:2432"],
+    "fix": "The first save finishes and closes the screen before the button is redrawn, so `game.saving` no longer guards it and the second save's closeScreen() closes the pause menu. Return early if game.screen isn't 'save', and close only that screen. The menus are being redrawn, so carry this into the new save screen (line numbers are from the frozen copy). Test: an e2e double click on save-new expecting one more slot and the pause menu still up.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/save-dbl.png (two \"Saved\" notices, no menu) and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/load0.png (two identical entries). At 120 ms: 0 to 2 saves, no screens left open.",
+    "verdict": {
+      "id": "save-as-new-twice",
+      "real": true,
+      "severity": "low",
+      "reason": "It is real but rare: 1 of my 26 double clicks made two saves and left no menu open (at 120 ms); the other 25 made one. I timed the button from inside the page. It is disabled while saving, then live again for about 75 to 100 ms after the save ends, with the save screen already gone from the stack, before it is redrawn. A press in that gap saves again and closes the pause menu. The finder's picture shows two identical entries. The new save screen in the working tree (src/ui/menus/Saves.tsx) has the same code, so it carries over.",
+      "cause": "src/ui/Shell.tsx:1151 (save() calls closeScreen without checking the save screen is still on top) with src/game.ts:2432 (closeScreen pops whatever is on top). The same function is now in src/ui/menus/Saves.tsx."
+    }
   }
- },
- {
-  "id": "both-mouse-buttons-stick-the-brush",
-  "title": "After pressing both mouse buttons the brush keeps painting, and digging, with nothing held down",
-  "kind": "bug",
-  "severity": "high",
-  "seen": true,
-  "steps": "Seed x planned town, paused, 1440x900 (w/hands/c.mjs). Take Terrain (Shift+T), hold the left button on open ground, press the right button (to turn the camera, say), let go of left, then right. Leave the mouse alone: the ground keeps rising and the money keeps going. Same with Dezone (V): after that press order, moving the mouse over the homes with no button down wiped their zoning. Related (w/hands/l.mjs): drag a road out, right-click to cancel, let go of left: the road is built anyway.",
-  "why": "Money and zoning go while the player isn't pressing anything, and nothing says why. Right-click cancels everywhere else in the game, but mid-drag it is ignored.",
-  "files": [
-   "src/tools/manager.ts:184",
-   "src/tools/manager.ts:297",
-   "src/tools/manager.ts:332",
-   "src/tools/terrainTool.ts:140",
-   "src/tools/zoneTool.ts:160"
-  ],
-  "fix": "With one button already down, browsers report the other as a pointermove with changed `buttons`, and send a single pointerup for whichever comes up last. In onMove, if a stroke is on and `(e.buttons & 1) === 0`, end it (active.pointerUp). If the right button has just gone down during a left stroke, call cancel(). In onUp, end the stroke before the `e.button === 2` branch returns. Test: e2e with mouse.down left, mouse.down right, up left, up right, then the treasury must not change over 2 s; and a road drag with a right click in the middle builds nothing.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/chord-terrain.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/chord-zone.png. Treasury 174,805 to 163,348 in 3 s with nothing pressed; residential cells 740 to 530 by moving the mouse; the cancelled road cost $1,516 (16 to 17 segments).",
-  "verdict": {
-   "id": "both-mouse-buttons-stick-the-brush",
-   "real": true,
-   "severity": "high",
-   "reason": "I logged the raw pointer events. With left down, right down, left up, right up, the page gets one pointerdown (button 0) and one pointerup (button 2). Terrain then spent $7,839 in 2 s with nothing held, until the next click on the map. In the same order with Dezone, moving the mouse with no button down cut residential from 740 to 529 cells. Other orders are clean: right up first, or right down first. A road drag cancelled with a right click was still built when left was let go (16 to 17 segments, $1,160 charged), while Escape in the same drag builds nothing. The shortcuts sheet promises right-click as \"Cancel, leave a tool\" (src/ui/ShortcutSheet.tsx:34). The stuck brush needs an unusual button order, but it spends money and wipes zoning with nothing pressed, and the ignored right-click cancel is easy to meet. I kept it high.",
-   "cause": "src/tools/manager.ts:332 (the pointerup with button 2 returns before active.pointerUp, so the stroke never ends) and src/tools/manager.ts:184 (a second mouse button sends no pointerdown, so rightDown is never set and nothing cancels). The strokes then run on at src/tools/terrainTool.ts:140 (interval) and src/tools/zoneTool.ts:160."
-  }
- },
- {
-  "id": "double-click-lays-then-lifts-track",
-  "title": "Double-clicking \"Lay track\" takes $7,200 and leaves no track",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Seed x planned town, running at 1x (w/hands/g.mjs). Click a street to open its inspector and double-click \"Lay track\" (140, 220 or 320 ms apart): 3 of 3 ended with no track and $7,200 gone. Double-click \"Roundabout\" under Junctions (160 or 260 ms): 2 of 2 built it and removed it again for $3,581.",
-  "why": "The button turns into its opposite (\"Take up\", \"Remove\") in the same place, so the second click undoes what was just paid for. Two green notices appear and the player has less money and nothing to show for it.",
-  "files": [
-   "src/ui/Inspector.tsx:292",
-   "src/ui/Inspector.tsx:418",
-   "src/ui/Inspector.tsx:426",
-   "src/ui/Inspector.tsx:453"
-  ],
-  "fix": "In RoadInspector, keep a busy flag from the click until about 500 ms after the reply and disable these buttons meanwhile (GarbageTrucks in the same file already does the busy part). Test: e2e that double-clicks tram-lay with a 220 ms gap and expects the track to be there and to have been paid for once.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/tram-320.png (\"Tram track laid\", \"Tram track taken up\", panel says \"No tram track\"), /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/rb-260.png",
-  "verdict": {
-   "id": "double-click-lays-then-lifts-track",
-   "real": true,
-   "severity": "medium",
-   "reason": "Double clicks on \"Lay track\" at 120, 200, 260 and 450 ms all ended with no track, $7,200 gone and both green notices showing. A double click on \"Roundabout\" at 160 and 260 ms built and removed it both times, for $3,581 each. One attempt was refused twice because a building was in the way, and cost nothing. One Undo only brings the paid-for track back; a second is needed for the money. I found no decision that covers it. It only affects people who double-click, so medium stands.",
-   "cause": "src/ui/Inspector.tsx:453 (one button sends setTram with on: !seg.tram and becomes its opposite in place), with the same swap between src/ui/Inspector.tsx:418 and :426 for roundabouts. act() at src/ui/Inspector.tsx:292 has no busy guard."
-  }
- },
- {
-  "id": "double-click-takes-two-loans",
-  "title": "I double-clicked a loan and the city borrowed twice",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Seed x planned town (w/hands/b.mjs). Open the Budget, Loans tab, double-click \"$25,000 \u00b7 5.0%\" with the clicks 160 ms apart.",
-  "why": "Two loans are taken, two of the three allowed, and the monthly payment doubles. \"Repay now\" puts it right, but a careless click should not sign two loans.",
-  "files": [
-   "src/ui/Budget.tsx:289",
-   "src/sim/systems/economy.ts:352"
-  ],
-  "fix": "Hold a busy flag while the command is out and for about 500 ms after, with the loan buttons disabled. War bonds (src/ui/Military.tsx:711) send their command the same way with no guard (read, not played), so give them the same flag. Test: e2e that double-clicks loan-25000 and expects one .loan row and +$25,000.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/loans0.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/loans1.png. Treasury 177,215 to 227,215, two loans listed, net income -1,722 to -2,665 a month.",
-  "verdict": {
-   "id": "double-click-takes-two-loans",
-   "real": true,
-   "severity": "medium",
-   "reason": "I double-clicked loan-25000 at 120 ms and again at 260 ms. Both times the treasury rose by $50,000, two loans were listed and two \"Borrowed $25,000\" notices showed. The buttons are only disabled when the loan limit is reached, and the sim allows up to MAX_LOANS. \"Repay now\" undoes it, so medium is right. War bonds use the same unguarded pattern in src/ui/Military.tsx:711; I read that and did not play it.",
-   "cause": "src/ui/Budget.tsx:289 (onClick dispatches takeLoan with no busy flag)"
-  }
- },
- {
-  "id": "double-click-tool-puts-it-away",
-  "title": "Double-clicking a tool on the bar does nothing: it comes out and goes straight back",
-  "kind": "feel",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Double-click (180 ms apart) Roads, Zoning, Power, Bulldoze or Data maps on the desktop toolbar (w/hands/f.mjs), or double-tap Roads, Zones, Build, Clear, Maps or More on an iPhone 13 profile (w/hands/p.mjs). Each time Select is still out and no menu or sheet is open.",
-  "why": "Many people double-click icons, and new players most of all. The button flashes and nothing happens, so the bar feels broken. Pressing a tool again to put it away is deliberate (DECISIONS.md), but the second click of a double click isn't that.",
-  "files": [
-   "src/tools/manager.ts:138",
-   "src/ui/Toolbar.tsx:779",
-   "src/ui/Toolbar.tsx:818",
-   "src/ui/Toolbar.tsx:926"
-  ],
-  "fix": "Note when a tool, menu or sheet was opened, and ignore a put-away by the same button within about 400 ms (one helper used by ToolManager.toggle, the category buttons, Maps, Disasters, Build and More). Test: a manager unit test (toggle twice within 200 ms stays out, a toggle a second later puts it away) and an e2e double click on tool-road.",
-  "evidence": "Measured: after the double click the active tool was \"select\" for tool-road, tool-zone, tool-power and tool-bulldoze, with 0 maps menus open. By touch, 6 of 6 buttons ended with Select out and 0 sheets.",
-  "verdict": {
-   "id": "double-click-tool-puts-it-away",
-   "real": true,
-   "severity": "low",
-   "reason": "Double-clicking Roads, Zoning, Power, Bulldoze and Data maps at 120 and 240 ms left Select out and no menu open, 10 of 10. By touch, Roads, Build and More did the same. The toggle itself is deliberate (DECISIONS.md, \"A toolbar button looks at the tool that is out now\"), and any toggle button does this on a double click. Nothing is lost and one more click works. I lowered it to low: only people who double-click toolbar icons meet it, though it would puzzle them each time.",
-   "cause": "src/tools/manager.ts:138 (toggle has no idea how recently the tool came out), and the same for the maps button at src/ui/Toolbar.tsx:818"
-  }
- },
- {
-  "id": "close-button-reopens-panel",
-  "title": "I double-clicked the \u00d7 and the panel came back",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Running at 1x, open Advisors, City, Notifications or Region from the top bar and double-click its \u00d7 (100, 160 or 240 ms apart, w/hands/a.mjs). 6 of 12 tries left the panel open. Budget and City history never did (6 of 6 closed).",
-  "why": "A close button that sometimes opens the panel again looks like a missed click, so people click again.",
-  "files": [
-   "src/game.ts:1559",
-   "src/ui/Advisors.tsx:29",
-   "src/ui/CityPanel.tsx:37",
-   "src/ui/Notifications.tsx:24",
-   "src/ui/Region.tsx:405",
-   "src/ui/Districts.tsx:60",
-   "src/ui/Scenario.tsx:276",
-   "src/ui/Friends.tsx:329",
-   "src/ui/Military.tsx:414",
-   "src/ui/MyBuildings.tsx:225",
-   "src/ui/Editor.tsx:253"
-  ],
-  "fix": "These \u00d7 buttons call openPanel('name'), which is a toggle, while the panel stays drawn until the next throttled redraw. Add closePanel(name), which only ever closes, or pass null as Budget and History do. Test: a unit test that calling the close handler twice leaves game.panel null, plus an e2e double click on each panel's \u00d7.",
-  "evidence": "Measured by the number of aside.panel elements 700 ms after the double click: advisors reopened at 160 and 240 ms, city at 100, notifications at 100, region at 100 and 240.",
-  "verdict": {
-   "id": "close-button-reopens-panel",
-   "real": true,
-   "severity": "medium",
-   "reason": "Double clicks on \u00d7 at 120, 180 and 240 ms reopened Advisors 3 of 3, Region 3 of 3, City 1 of 3 and Notifications 1 of 3. Budget closed 3 of 3. I also timed a single click on \u00d7: Advisors stayed on screen for 232 to 510 ms and Region for up to 498 ms. So a player who sees nothing happen and clicks again also reopens it, not only someone double-clicking. That supports medium.",
-   "cause": "src/game.ts:1559 (openPanel is a toggle), called by the \u00d7 buttons with the panel's own name (src/ui/Advisors.tsx:29, src/ui/CityPanel.tsx:37, src/ui/Notifications.tsx:24, src/ui/Region.tsx:405, src/ui/Districts.tsx:60, src/ui/Scenario.tsx:276, src/ui/Friends.tsx:329, src/ui/Military.tsx:414, src/ui/MyBuildings.tsx:225, src/ui/Editor.tsx:253). The throttled redraw, 400 to 500 ms in the panels I read (src/ui/hooks.ts:14), leaves the button up. Budget (src/ui/Budget.tsx:114) and History (src/ui/History.tsx:167) pass null and are fine."
-  }
- },
- {
-  "id": "undo-leaves-road-pen-in-nowhere",
-  "title": "After undoing a road, my next click builds a road from where the undone one ended",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Seed x planned town (w/hands/h.mjs). Take Roads, click the top of the 2nd street (x 216, z highway-160), click 100 m north, press U (\"Undone: road\"), then click 114 m to the east.",
-  "why": "The road is gone but the pen still sits at its far end, in open ground. The next click builds a loose piece joined to nothing, when the player meant to try again from the street.",
-  "files": [
-   "src/tools/roadTool.ts:796",
-   "src/game.ts:2918"
-  ],
-  "fix": "Remember the start each chained road was drawn from. When an undo succeeds and the chain's start was the undone road's end, go back to that start, or drop the chain if it is gone too. Test: e2e for click, click, undo, click, expecting no island in getRoadIslands() and the new road leaving from the first point.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/undo-chain.png (hint \"Doesn't join any road\") and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/undo-chain2.png (the loose road). getRoadIslands: one island, 114 m.",
-  "verdict": {
-   "id": "undo-leaves-road-pen-in-nowhere",
-   "real": true,
-   "severity": "medium",
-   "reason": "I played click, click, undo, move, click twice, once with U and once with the toolbar's Undo button. Both times the pen stayed at the end of the undone road, and the next click built a 104 m road joined to nothing (one island in getRoadIslands). The hint does say \"Doesn't join any road\" before the click, which softens it. Undo then redraw is an ordinary thing to do, so medium stands.",
-   "cause": "src/tools/roadTool.ts:796 (commit sets the chain's start to the built road's end) and src/game.ts:2918 (history('undo') never tells the road tool, so that start outlives its road)"
-  }
- },
- {
-  "id": "terrain-card-outlives-tool",
-  "title": "On a phone the \"Raise: this stroke costs $786\" card stays up after I pick another tool",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "iPhone 13 profile, upright (w/hands/k.mjs). More, Terrain, draw a stroke with a finger so the card asks. Tap Zones, then Select: the card is still there. Tap \"Do it\" with Select out: the ground is dug and $786 is spent.",
-  "why": "The ring showing where the stroke was has gone, so the card asks about something the player can no longer see and has moved on from. Every other tool takes its question back when it is put away.",
-  "files": [
-   "src/tools/terrainTool.ts:55",
-   "src/tools/terrainTool.ts:183",
-   "src/tools/terrainTool.ts:193"
-  ],
-  "fix": "Keep the question as `asked` and drop it in deactivate(), as PlaceTool, StopTool and BulldozeTool do. In askStroke, ask nothing if the tool changed while the price was being worked out. Test: extend the phone terrain e2e so that after the card shows, tapping tool-zone leaves no tool-question.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/ph-t0.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/ph-t1.png (Zones out, terrain card still up). Spent 786 with Select active.",
-  "verdict": {
-   "id": "terrain-card-outlives-tool",
-   "real": true,
-   "severity": "low",
-   "reason": "On an iPhone 13 profile I drew a Raise stroke. The card \"this stroke costs $787\" stayed up with Zones out and again with Select out, and \"Do it\" then spent $787. As a control, the bulldozer's \"Clear this road?\" card went away when I took Zones out, so the terrain tool is the odd one. I lowered it to low: it needs terrain work on a phone and a change of tool with the question unanswered, the card still names the action and price, and Cancel is beside it.",
-   "cause": "src/tools/terrainTool.ts:55 (deactivate never drops the question that askStroke puts at src/tools/terrainTool.ts:193)"
-  }
- },
- {
-  "id": "bulldozer-double-click-takes-neighbour",
-  "title": "Double-clicking a house with the bulldozer also takes the house behind it",
-  "kind": "feel",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Seed x planned town grown 4 days, camera at 560 m (w/hands/f.mjs). Take the bulldozer and double-click a house south of the avenue, clicks 220 or 300 ms apart. Two buildings go each time; at 140 ms only one.",
-  "why": "The first click removes the house, so the second picks whatever now shows at that spot on the slanted view. With a mouse the bulldozer asks nothing, so the second loss is easy to miss.",
-  "files": [
-   "src/tools/bulldozeTool.ts:122",
-   "src/tools/bulldozeTool.ts:128"
-  ],
-  "fix": "After a clear, ignore another press within about 400 ms and the click slop of the last one. A moved pointer still clears one after another at full speed. Test: e2e that double-clicks a building with a 250 ms gap and expects exactly one fewer.",
-  "evidence": "Measured: buildings gone after one double click: 1 at 140 ms, 2 at 220 ms, 2 at 300 ms; road segments unchanged at 16.",
-  "verdict": {
-   "id": "bulldozer-double-click-takes-neighbour",
-   "real": true,
-   "severity": "low",
-   "reason": "Across my two runs, 5 of 9 double clicks between 180 and 320 ms took two buildings; a single click took one. The second was the house right behind: aimed at 230,1108 it also took 230,1116, and aimed at 134,1116 it also took 134,1124. A bulldozer that clears on every click is working as designed (\"A mouse clicks exactly as before\", DECISIONS.md), the loss is one zoned building and Undo is there. Low, and any fix must not slow down deliberate fast clearing.",
-   "cause": "src/tools/bulldozeTool.ts:122 and :128 (each release picks again at the same screen point and clears whatever shows there now)"
-  }
- },
- {
-  "id": "slider-swallows-shortcuts",
-  "title": "After I move the tax slider, Space and Escape stop working",
-  "kind": "feel",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Running at 1x (w/hands/h.mjs). Open the Budget, Taxes, click on a slider. Press Space (doesn't pause), Escape (the Budget stays open), T (no road tool), 3 (speed unchanged). Same with the zone brush slider: X doesn't switch to Commercial and Escape doesn't put the tool away. It works again after clicking elsewhere.",
-  "why": "The keys go dead with nothing on screen to say why, right when a player wants to unpause and see what the new tax does. DECISIONS.md does list sliders among the controls that keep their keys, but a slider needs only the arrows, Home, End and Page keys.",
-  "files": [
-   "src/client/keys.ts:12",
-   "src/client/keys.ts:14"
-  ],
-  "fix": "In typingIn, for a range input return true only for the arrow keys, Home, End, PageUp and PageDown. Update the DECISIONS line. Test: a unit test of typingIn with a range target (ArrowLeft kept; Space, Escape and KeyT passed on) and an e2e that moves a tax slider, then closes the Budget with Escape.",
-  "evidence": "Measured after clicking a tax slider: Space left speed-1, Escape left 1 panel open, T left the tool on select, 3 left speed-1. After blurring the slider, Escape closed the panel.",
-  "verdict": {
-   "id": "slider-swallows-shortcuts",
-   "real": true,
-   "severity": "medium",
-   "reason": "After dragging a tax slider, Space did not pause, Escape left the Budget open, T took out no tool and 3 left the speed alone. After clicking the panel's title, all of it worked again. The zone brush slider does the same: X stayed on Residential, Escape left the zone tool out, and D no longer panned the map. DECISIONS.md line 861 does list sliders among the controls that hold shortcuts back, but only as part of \"typing\", with no reason for a slider to keep Space, Escape or letters. So the entry needs a line changed rather than being a reason to leave this. Medium: the brush slider is in constant use.",
-   "cause": "src/client/keys.ts:12 and :14 (typingIn returns true for every key on a range input)"
-  }
- },
- {
-  "id": "escape-skips-open-popups",
-  "title": "Escape opens the pause menu instead of closing the maps menu",
-  "kind": "feel",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Open Data maps, Disasters or the weather card (click the date), then press Escape (w/hands/h.mjs). The pause menu opens on top with the pop-up still behind it. Press Escape again to go back: the pop-up is still open. Clicking the map doesn't close the maps menu either.",
-  "why": "Escape closes everything else one step at a time. Here it stops the game and leaves the thing the player wanted gone.",
-  "files": [
-   "src/tools/manager.ts:363",
-   "src/ui/Toolbar.tsx:320",
-   "src/ui/Toolbar.tsx:321",
-   "src/ui/TopBar.tsx:34"
-  ],
-  "fix": "Keep the open pop-up on the game (one of maps, disasters, weather, more) rather than in each component's own state. Have escape() close it before the panel and pause steps, and close it on a press on the map. The phone's Back uses the same escape(), so it gains this too. Test: e2e that opens tool-maps, presses Escape and expects no maps-menu and no screens.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/esc-tool-maps.png, /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/esc-weather.png, /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/esc-tool-disasters.png",
-  "verdict": {
-   "id": "escape-skips-open-popups",
-   "real": true,
-   "severity": "medium",
-   "reason": "I opened Data maps, Disasters and the weather card in turn and pressed Escape. Each time the pause menu opened over the pop-up, and the pop-up was still there after going back. A click on the map did not close any of the three either. The top bar's More menu does close on a press outside, so the game is not consistent. I found no decision for it. My picture shows the pause menu on top of the open maps menu.",
-   "cause": "src/tools/manager.ts:363 (escape knows only questions, tools and panels). The pop-ups are private component state at src/ui/Toolbar.tsx:320, src/ui/Toolbar.tsx:321 and src/ui/TopBar.tsx:34."
-  }
- },
- {
-  "id": "road-removed-when-split",
-  "title": "The panel says \"Road removed\" about a road that is still there",
-  "kind": "words",
-  "severity": "low",
-  "seen": true,
-  "steps": "Seed x planned town (w/hands/r.mjs). Click the 4th street north of the avenue to open its panel, take Roads and drag a new street out from the middle of it. The panel changes to \"Road removed\" while the street stays lit blue. Pressing U with the panel open does the same.",
-  "why": "The player added a road and is told one was removed. On a phone the empty sheet also covers part of the map.",
-  "files": [
-   "src/ui/Inspector.tsx:273",
-   "src/ui/Inspector.tsx:279"
-  ],
-  "fix": "When the selected segment's id goes, look for a road still at the spot that was clicked (keep the click point with the selection) and select that piece. Only if there is none, clear the selection and its blue line. Test: e2e that selects a road, joins another to its middle and expects the inspector to show the road's name still.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/road-removed.png, /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/road-removed2.png, /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/ph-road-true.png",
-  "verdict": {
-   "id": "road-removed-when-split",
-   "real": true,
-   "severity": "medium",
-   "reason": "I selected a street, took Roads and dragged a new street from its middle. The panel changed to a bare \"Road removed\" while the street was still there and still lit blue; my picture shows both. I did not replay the U or phone variants. I raised it from low: having a road's panel open and then building off that road is ordinary play, and the panel says something false right after the player adds a road. Nothing is lost.",
-   "cause": "src/ui/Inspector.tsx:273 and :279 (a selected segment id that no longer exists is always shown as \"Road removed\", but a join splits the road into new ids)"
-  }
- },
- {
-  "id": "keys-work-behind-scenario-brief",
-  "title": "Pressing a speed key while reading the scenario's brief starts the clock behind it",
-  "kind": "bug",
-  "severity": "low",
-  "seen": true,
-  "steps": "Open ?scenario=holdline and, with the brief still up, press 3 (w/hands/j.mjs). The game runs at full speed behind the card. T takes the road tool out and M opens the Budget behind it, and Escape puts the pause menu on top of the brief.",
-  "why": "The brief is where the time limit is explained, and that time is already running before \"Begin\". Hold the Line has a year on its clock and raids on fixed dates.",
-  "files": [
-   "src/ui/App.tsx:42",
-   "src/tools/manager.ts:392",
-   "src/ui/Scenario.tsx:193"
-  ],
-  "fix": "Add a game.modal check (scenarioBrief to start with) beside the `game.screen` checks in Shortcuts and ToolManager.onKey, and let Enter begin. The scenario end card and the bankrupt card use the same backdrop and the same key checks (read, not played), so include them. Test: e2e that opens a scenario, presses 3 and expects the tick unchanged with the brief up.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/brief-3.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/brief-esc.png. 36 ticks passed in 1.5 s with the brief up.",
-  "verdict": {
-   "id": "keys-work-behind-scenario-brief",
-   "real": true,
-   "severity": "low",
-   "reason": "With Hold the Line's brief up, the clock stood still until I pressed a key. Space and 1 then ran 9 ticks in 1.2 s and 3 ran 32, with the brief still up. T took out the road tool, M opened a panel behind the card, and Escape put the pause menu over the brief. Enter does not begin, and nothing in the card has focus. Low is right: it needs a key press while reading and costs little of a year-long clock. Space or Enter is a natural way to dismiss a card, though.",
-   "cause": "src/ui/App.tsx:42 and src/tools/manager.ts:392 (both check only game.screen, and the brief is a modal drawn from game.scenarioBrief at src/ui/Scenario.tsx:193)"
-  }
- },
- {
-  "id": "save-as-new-twice",
-  "title": "A quick double click on \"Save as new\" makes two identical saves and closes the pause menu",
-  "kind": "bug",
-  "severity": "low",
-  "seen": true,
-  "steps": "Pause menu, Save city, double-click \"Save as new\". Two saves were made in 2 of 5 tries (120 ms in w/hands/t.mjs, 200 ms in w/hands/i.mjs); at 160, 220 and 280 ms in t.mjs it made one. Both times the pause menu closed too and the game ran on.",
-  "why": "The load list then shows two entries with the same name, residents and time, and the player is back in a running city without having pressed Resume.",
-  "files": [
-   "src/ui/Shell.tsx:1151",
-   "src/ui/Shell.tsx:1176",
-   "src/game.ts:2432"
-  ],
-  "fix": "The first save finishes and closes the screen before the button is redrawn, so `game.saving` no longer guards it and the second save's closeScreen() closes the pause menu. Return early if game.screen isn't 'save', and close only that screen. The menus are being redrawn, so carry this into the new save screen (line numbers are from the frozen copy). Test: an e2e double click on save-new expecting one more slot and the pause menu still up.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/save-dbl.png (two \"Saved\" notices, no menu) and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/hands/load0.png (two identical entries). At 120 ms: 0 to 2 saves, no screens left open.",
-  "verdict": {
-   "id": "save-as-new-twice",
-   "real": true,
-   "severity": "low",
-   "reason": "It is real but rare: 1 of my 26 double clicks made two saves and left no menu open (at 120 ms); the other 25 made one. I timed the button from inside the page. It is disabled while saving, then live again for about 75 to 100 ms after the save ends, with the save screen already gone from the stack, before it is redrawn. A press in that gap saves again and closes the pause menu. The finder's picture shows two identical entries. The new save screen in the working tree (src/ui/menus/Saves.tsx) has the same code, so it carries over.",
-   "cause": "src/ui/Shell.tsx:1151 (save() calls closeScreen without checking the save screen is still on top) with src/game.ts:2432 (closeScreen pops whatever is on top). The same function is now in src/ui/menus/Saves.tsx."
-  }
- }
 ]

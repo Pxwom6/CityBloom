@@ -3477,3 +3477,14 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *A phone's top bar rounds money from ten million ("$21.8M")*, because the menu button has to stay on the screen.
 - *The phone spec runs its six screens on the GPU and only the two tightest in software*: a software test took up to four
   minutes each.
+- *Ambulances are sent only where they can be in time, and the calls a city makes are capped by its residents*
+  (`SERVICES` in `src/data/civic.ts`): a big city drowned in calls nobody could answer. The advisor turns to "needs
+  attention" when patients wait, and the balance mayor answers it with ambulance bays. Four goldens (peace, m36, v30,
+  v31) were rewritten on purpose, each with a dated note; with the old rules put back all four pass as they stood.
+- *A challenge keeps the rules it was set with, by week* (`SERVICES.emergencyChallengeWeek`): pages replay the board's
+  top runs, and new rules in the middle of a week would have thrown good scores out. Weeks before 53 keep the old
+  ambulance rules. If this ships on or after Monday 11 January 2027, raise that number to a later week first. Any later
+  change to the sim needs the same thought.
+- *Rail freight's test asks for under 0.7 of the trucks left, averaged over three months*, where it asked for under 0.6 in
+  one month. Measured on three maps with the old rules: 0.599, 0.649 and 0.716 in that month, so the old limit held on
+  one map by a hair; with the new rules 0.627, 0.652 and 0.718. Rail freight itself did not change.

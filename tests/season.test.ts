@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lifeReady } from '../src/data/cityLife';
 import { LEAGUE, clubOf } from '../src/data/festivals';
 import { lifeNotice } from '../src/client/lifeNotices';
 import { roomRefusal } from '../src/sim/rules';
@@ -77,7 +78,8 @@ describe('the order of play', () => {
   });
 });
 
-describe('a year at the stadium', () => {
+// (With the feature off no season is ever begun, so there is nothing here to look at.)
+describe.skipIf(!lifeReady('festivals'))('a year at the stadium', () => {
   it('the first match day starts the season: rounds missed played away, a visitor, a result and a table', () => {
     const { sim, stadium } = stadiumTown();
     expect(sim.state.festivals).toBeUndefined();
@@ -215,7 +217,7 @@ describe('a year at the stadium', () => {
   });
 });
 
-describe('backing the team', () => {
+describe.skipIf(!lifeReady('festivals'))('backing the team', () => {
   it('needs a stadium, is a policy to a room, and taken back leaves nothing', () => {
     const { sim, stadium } = stadiumTown('season-f');
     const before = sim.hash();

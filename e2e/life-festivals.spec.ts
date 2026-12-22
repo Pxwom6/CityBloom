@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { lifeReady } from '../src/data/cityLife';
 import { FESTIVALS } from '../src/data/festivals';
 import { buildTownViaApi, openGame, shot, watchErrors } from './helpers';
 import { nothingCovered, phone, phoneProblems, phoneShot, type Orient } from './phone';
@@ -9,6 +10,8 @@ import { frames, screen, state } from './ui';
  * in the City panel, a street fair watched as it opens and gone when it is over; then the stadium's team,
  * its match followed from the kick-off to the result, and the table after it. And the panel by touch.
  */
+
+test.skip(!lifeReady('festivals'), 'festivals are off in this build');
 
 /** Three streets of a sandbox town with a plaza, and what it needs to grow, played on to June. */
 async function town(page: Page, extra = ''): Promise<{ plaza: number; x: number; z: number }> {

@@ -8,6 +8,7 @@ import { checkInvariants } from '../../src/sim/invariants';
 import { Sim } from '../../src/sim/sim';
 import { checksum } from '../../src/sim/sync';
 import { TICKS_PER_MONTH } from '../../src/sim/time';
+import { lifeReady } from '../../src/data/cityLife';
 import { buildTown, placeAlong } from '../helpers';
 import type { Note } from './lifeSection';
 
@@ -61,6 +62,8 @@ function season(note: Note): string[] {
   const backing: Command = { type: 'setClub', size: 'big' };
   note(backing, sim.dispatch(backing));
   const out: string[] = [];
+  // (With the feature off no season is played.)
+  if (!lifeReady('festivals')) return out;
   // To just after the first kick-off.
   for (let h = 0; h < 24 * 3 && !sim.state.festivals?.season?.match?.backed; h++) sim.advance(60);
   const back = Sim.fromSave(JSON.parse(JSON.stringify(sim.save('Life', true))) as ReturnType<Sim['save']>);

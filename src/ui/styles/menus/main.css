@@ -486,6 +486,11 @@
   background: #6243bd;
   color: #fff;
 }
+@media (hover: hover) {
+  .mm .mm-join .mbtn:hover:not(:disabled) {
+    background: #6f4fc9;
+  }
+}
 .mscreen .mm-join .segmented {
   align-self: stretch;
   display: flex;
@@ -731,6 +736,15 @@
   left: calc(var(--mm-left) + 1rem);
   min-height: 0;
 }
+/* (A narrow window's lid has no empty end: as on a phone, above the buttons at the screen's foot.) */
+#ui[data-beside='none']:not([data-phone]):has(.shell.menu > .mscreen) .toasts {
+  top: auto;
+  right: calc(var(--space-4) * 2);
+  bottom: calc(var(--space-4) + 5.2rem);
+  left: auto;
+  min-height: 0;
+  max-width: min(26rem, calc(100vw - var(--mm-left) - 3 * var(--space-4)));
+}
 
 /* A short window (a small laptop's): the menu closer together, all of it in sight. */
 #ui[data-short] {
@@ -948,6 +962,10 @@
 #ui[data-phone][data-orient='landscape']
   :is(.mm-place:not(.primary) small, .mm-dock button, .mm-version, .mm-notice, .toast) {
   font-size: max(13px, min(0.8125rem, 1.9vw));
+}
+#ui[data-phone][data-orient='landscape'] .mm-join .segmented button {
+  padding-inline: 0.2rem;
+  font-size: max(13px, min(1rem, 2.6vw));
 }
 #ui[data-phone][data-orient='landscape'] .mm-continue-text small {
   font-size: max(13px, min(0.875rem, 2.3vw));

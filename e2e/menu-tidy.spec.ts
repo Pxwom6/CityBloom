@@ -1,4 +1,6 @@
 import { devices, expect, test, type Page } from '@playwright/test';
+import { weekStart } from '../relay/week';
+import { challengeFor } from '../src/data/challenges';
 import { auditButtons, clickMain, mainButton, openGame, skipGraphicsCheck, watchErrors } from './helpers';
 
 /**
@@ -85,6 +87,41 @@ async function covered(page: Page, note: string, under: string): Promise<string[
   );
 }
 
+/** The coming two years' longest challenge name, and a time in its week: what the poster must have room for. */
+function longestWeek(): { name: string; at: number } {
+  const from = Math.floor((Date.now() - weekStart(0)) / (7 * 86_400_000));
+  const weeks = Array.from({ length: 104 }, (_, i) => from + i);
+  const week = weeks.reduce((a, b) => (challengeFor(b).name.length > challengeFor(a).name.length ? b : a));
+  return { name: challengeFor(week).name, at: weekStart(week) + 2 * 86_400_000 };
+}
+
+/** The contrast of some words with what is behind them (each see-through layer laid over the next). */
+async function contrast(page: Page, testid: string): Promise<number> {
+  return page.getByTestId(testid).evaluate((el) => {
+    const rgba = (c: string) => {
+      const n = (c.match(/[\d.]+/g) ?? []).map(Number);
+      return [n[0] ?? 0, n[1] ?? 0, n[2] ?? 0, n[3] ?? 1];
+    };
+    const layers: number[][] = [];
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const c = rgba(getComputedStyle(e).backgroundColor);
+      if (c[3]) layers.push(c);
+      if (c[3] === 1) break;
+    }
+    const behind = layers.reduceRight(
+      (under, c) => under.map((v, i) => v * (1 - c[3]!) + c[i]! * c[3]!),
+      [255, 255, 255],
+    );
+    const light = (c: number[]) =>
+      [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
+        const v = c[i]! / 255;
+        return sum + k * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      }, 0);
+    const [a, b] = [light(rgba(getComputedStyle(el).color)), light(behind)].sort((x, y) => y - x);
+    return (a! + 0.05) / (b! + 0.05);
+  });
+}
+
 /** The game's name and everything to press on the main menu. */
 const MENU_PRESSES = '[data-testid="main-menu"] :is(button, input, h1 svg)';
 
@@ -166,6 +203,29 @@ test('the loading screen: the name, a town going up as the game gets ready, a ti
   errs.check();
 });
 
+test('the loading screen says so when the game can’t start, with a button to try again', async ({ page }) => {
+  test.setTimeout(180_000);
+  await skipGraphicsCheck(page);
+  // A browser that can't draw 3D, until the page is loaded again.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('drawn')) return;
+    sessionStorage.setItem('drawn', '1');
+    const get = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...a: unknown[]) {
+      return String(a[0]).startsWith('webgl') ? null : get.apply(this, a);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await page.goto('./');
+  await expect(page.locator('#boot-status')).toContainText('can’t draw 3D', { timeout: 120_000 });
+  await expect(page.locator('.bt-tips')).toBeHidden();
+  const again = page.getByRole('button', { name: 'Try again' });
+  await expect(again).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: 'test-results/menu-cannot-start.png' });
+  await again.click();
+  await booted(page, 'menu');
+  await expect(page.locator('#boot')).toBeHidden();
+});
+
 test('a first visit fits a laptop’s window; a notice covers nothing on the menu, nor a screen’s buttons', async ({
   page,
 }) => {
@@ -201,8 +261,8 @@ test('Continue shows the city it opens: its own picture, name, residents and dat
   });
   await quietMenu(page);
   const card = page.getByTestId('main-continue');
-  await expect(card).toContainText('Continue');
-  await expect(card).toContainText('Picton');
+  // (A screen reader hears its words apart.)
+  await expect(card).toHaveAccessibleName(/^Continue Autosave, .+ Picton \d/);
   await expect(card).toContainText(/\d+ residents · Mar, Year 1/);
   await expect.poll(() => card.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960);
   expect(await cutOff(page)).toEqual([]);
@@ -336,6 +396,7 @@ test('join with a code: a city or a match at once, a region by way of Play with 
   await code.fill('ABC');
   await join.click();
   await expect(page.getByTestId('main-join-problem')).toContainText('six letters and numbers');
+  expect(await contrast(page, 'main-join-problem')).toBeGreaterThanOrEqual(4.5);
   // A peer-to-peer code without its key.
   await code.fill('A7KQ2M');
   await page.getByTestId('main-join-kind-match').click();
@@ -406,6 +467,34 @@ test('the menu at the 140 % interface size: every button can be reached', async 
   }
 });
 
+test('a notice covers nothing at the 140 % interface size either, on a laptop or a tablet', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await quietMenu(page, { uiScale: 1.4 });
+  for (const [width, height] of [
+    [1280, 800],
+    [768, 1024],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // What crash reports send as well, as on the first visit after an update.
+    await page.addInitScript(() => {
+      const key = 'citybloom.settings';
+      const was = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
+      localStorage.setItem(key, JSON.stringify({ ...was, reportsNotice: false }));
+    });
+    await page.goto('./?join=ABC');
+    await booted(page, 'menu');
+    await expect(page.getByTestId('toast')).toBeVisible();
+    await expect(page.getByTestId('reports-notice')).toBeVisible();
+    await expect
+      .poll(() => covered(page, '[data-testid="toast"]', `${MENU_PRESSES}, [data-testid="reports-notice"]`))
+      .toEqual([]);
+    expect(await covered(page, '[data-testid="reports-notice"]', MENU_PRESSES)).toEqual([]);
+    await page.screenshot({ path: `test-results/menu-notice-140-${width}.png` });
+  }
+});
+
 for (const [name, orient] of [
   ['iPhone 13', 'portrait'],
   ['iPhone 13', 'landscape'],
@@ -424,6 +513,44 @@ for (const [name, orient] of [
     }) => {
       test.setTimeout(240_000);
       await firstVisitFits(page, `${name.split(' ')[0]!.toLowerCase()}-${orient}`);
+    });
+
+    test(`never wider than the screen: the longest challenge name, and the 140 % size (${name}, ${orient})`, async ({
+      page,
+    }) => {
+      test.setTimeout(240_000);
+      const { name: challenge, at } = longestWeek();
+      expect(challenge.length).toBeGreaterThan(30);
+      // The board's clock is today's, so the week is the page's own.
+      await page.route('**/challenge/**', (route) => route.abort());
+      await page.clock.setFixedTime(at);
+      for (const uiScale of [1, 1.4]) {
+        await quietMenu(page, { uiScale });
+        const line = page.getByTestId('main-challenge-line');
+        await expect(line).toContainText(challenge);
+        const look = await page.evaluate(() => {
+          const shell = document.querySelector('.shell.menu')!;
+          // Words of a button that run past its sides or are cut short.
+          const out = [
+            ...document.querySelectorAll<HTMLElement>(
+              '[data-testid="main-menu"] :is(.mm-place, .mm-week, .mm-dock button) :is(strong, small, span)',
+            ),
+          ].filter((el) => {
+            const box = el.closest('button')!.getBoundingClientRect();
+            const words = document.createRange();
+            words.selectNodeContents(el);
+            const r = words.getBoundingClientRect();
+            return (
+              r.left < box.left - 0.5 || r.right > box.right + 0.5 || el.scrollWidth > el.clientWidth + 1
+            );
+          });
+          return { wider: shell.scrollWidth - shell.clientWidth, cut: out.map((el) => el.textContent) };
+        });
+        expect(look, `at ${uiScale * 100} %`).toEqual({ wider: 0, cut: [] });
+        await page.screenshot({
+          path: `test-results/menu-long-${name.split(' ')[0]!.toLowerCase()}-${orient}-${uiScale * 100}.png`,
+        });
+      }
     });
 
     test(`the menu by touch, every press at least 44 px (${name}, ${orient})`, async ({ page }) => {

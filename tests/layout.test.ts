@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { barsClass, moreOf, tipShift, topbarFolds, topbarRows, widthClass } from '../src/ui/layout';
+import {
+  barsClass,
+  besideClass,
+  moreOf,
+  tipShift,
+  topbarFolds,
+  topbarRows,
+  widthClass,
+} from '../src/ui/layout';
 
 describe('interface size classes', () => {
   it('sorts a window by its width in scaled rem', () => {
@@ -11,6 +19,17 @@ describe('interface size classes', () => {
     expect([59.9, 67.9, 72.4].map(barsClass)).toEqual(['compact', 'compact', 'compact']);
     expect([72.5, 77.9, 89.9].map(barsClass)).toEqual(['tight', 'tight', 'tight']);
     expect([90, 120].map(barsClass)).toEqual(['full', 'full']);
+  });
+});
+
+describe('what stands beside the menus', () => {
+  it('goes by the window in scaled rem: a laptop at 140 % keeps its corner, a tablet and any phone don’t', () => {
+    expect(besideClass(1280 / 16, false)).toBe('screen');
+    expect(besideClass(1280 / (16 * 1.4), false)).toBe('menu');
+    expect(besideClass(768 / 16, false)).toBe('none');
+    expect(besideClass(1024 / (16 * 1.4), false)).toBe('none');
+    // (A big phone held sideways at 80 % is wide enough in rem, but it's still a phone.)
+    expect(besideClass(932 / (16 * 0.8), true)).toBe('none');
   });
 });
 

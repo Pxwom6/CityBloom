@@ -3501,3 +3501,6 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   save; and the Disasters town has disasters turned on only once it is ready. `tests/lessons.test.ts` holds all of it.
   The town of the services lesson stays short on purpose.
 - *Every drop-down in the city's panels is drawn as the menus draw theirs*, by one rule in `main.css`.
+- *A trip's car starts behind its line, or not at all where the road is too short*: one was put down on the crossing and
+  people walked through it. A vehicle stops for whoever is crossing in front of it, and people wait for one standing on
+  the crossing. Each person keeps a little to their own side, so two seldom stand in the same place.

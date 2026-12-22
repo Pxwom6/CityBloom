@@ -20,6 +20,9 @@ import { CELL } from '../data/zones';
 import { hourOfDay } from '../sim/time';
 import { windAngle } from '../sim/systems/pollution';
 import { CameraController, type CameraPose } from './camera';
+import { insideBulk, modelBulk } from './bulk';
+import { Calm } from './calm';
+import { fogRange } from './fog';
 import { Lighting } from './lighting';
 import { TerrainRenderer } from './terrain';
 import { TreeRenderer, lotTree, type Placement } from './trees';
@@ -166,6 +169,8 @@ export class GameRenderer {
   private hidden: { obj: { visible: boolean }; was: boolean }[] = [];
   readonly disasters: DisasterRenderer;
   readonly weather: WeatherRenderer;
+  /** How much the picture may shake and flash: the disasters, the weather and the bomb all ask it. */
+  readonly calm = new Calm();
   /** A look to show instead of the city's own weather (photo mode, dev scenes); null for the city's. */
   weatherOverride: Partial<WeatherLook> | null = null;
   /** Tilt-shift blur when zoomed in (a player setting). */
@@ -231,7 +236,7 @@ export class GameRenderer {
 
     this.lighting = new Lighting(this.scene);
     // Seasons and weather (M22): shared uniforms for the ground, roads, buildings and trees.
-    this.weather = new WeatherRenderer(world);
+    this.weather = new WeatherRenderer(world, this.calm);
     this.scene.add(this.weather.points);
     this.terrain = new TerrainRenderer(world);
     this.terrain.weather = this.weather.uniforms;
@@ -265,7 +270,7 @@ export class GameRenderer {
     this.scene.add(this.traffic.group);
     this.pedestrians = new PedestrianRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
     this.scene.add(this.pedestrians.group);
-    this.disasters = new DisasterRenderer(world);
+    this.disasters = new DisasterRenderer(world, this.calm);
     this.scene.add(this.disasters.group);
     this.transit = new TransitRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
     this.scene.add(this.transit.group);
@@ -288,11 +293,11 @@ export class GameRenderer {
     this.scene.add(this.battle.group);
     this.supers = new SuperEffects(world);
     this.scene.add(this.supers.group);
-    this.atom = new AtomEffects(world, this.terrain);
+    this.atom = new AtomEffects(world, this.terrain, this.calm);
     this.scene.add(this.atom.group);
-    this.streetLights = new StreetLightRenderer(world);
+    this.streetLights = new StreetLightRenderer(world, this.roads);
     this.scene.add(this.streetLights.group);
-    this.streetProps = new StreetProps(world);
+    this.streetProps = new StreetProps(world, this.roads);
     this.scene.add(this.streetProps.group);
     this.routeTint = new RoadTint((x, z) => world.heightAt(x, z), 'sequential', 0.7);
     this.scene.add(this.routeTint.group);
@@ -466,6 +471,7 @@ export class GameRenderer {
       this.terrain.refresh(box);
       this.roads.refresh(box);
       this.zones.refresh(box);
+      this.streetProps.refresh(box);
       this.trees.rebuildBox(box);
     });
 
@@ -563,6 +569,27 @@ export class GameRenderer {
       if (b && y <= b.y + (this.buildings.heights.get(b.id) ?? 5) + 0.5) return b.id;
     }
     return null;
+  }
+
+  /**
+   * Is a building in front of the ground at a place on the screen (-1 to 1 across and up)? For the
+   * street names, which are chosen a few times a second: coarser than a pick, and it reads no layout.
+   */
+  buildingOver(nx: number, ny: number): boolean {
+    const cam = this.camera.position;
+    const dir = new Vector3(nx, ny, 0.5).unproject(this.camera).sub(cam).normalize();
+    if (dir.y > -0.01) return false;
+    for (let t = 2; t < 2000; t += 2) {
+      const x = cam.x + dir.x * t;
+      const y = cam.y + dir.y * t;
+      const z = cam.z + dir.z * t;
+      if (y <= this.world.heightAt(x, z)) return false;
+      const c = this.world.civicAt(x, z);
+      if (c && insideBulk(modelBulk(this.civics.model(c)), c, buildingYaw(c), x, y, z)) return true;
+      const b = this.world.buildingAt(x, z);
+      if (b && insideBulk(modelBulk(this.buildings.model(b)), b, buildingYaw(b), x, y, z)) return true;
+    }
+    return false;
   }
 
   /** Is (x, z) inside a building lot? Keeps trees off lots. */
@@ -817,6 +844,7 @@ export class GameRenderer {
       this.camera.fov = p.fov;
       this.zones.group.visible = p.zones;
     }
+    this.calm.frame(this.world.displayTick);
     this.controller.update(dt);
     // Data maps are read in flat daylight, whatever the time; photo mode can pick its own hour.
     const hour =
@@ -877,12 +905,10 @@ export class GameRenderer {
         this.nearMarked.add(o);
         castNearOnly(o, l.shadow);
       });
-    l.fog.near = Math.max(900, this.controller.current.distance * 1.1) * this.fogScale;
-    l.fog.far = Math.max(7500, this.controller.current.distance * 3.5) * this.fogScale;
     // Fog, rain and snow close the view in; heat hazes the distance (M22).
-    const wf = this.weather.fog;
-    l.fog.near *= (1 - 0.92 * wf) * (1 - 0.3 * this.weather.haze);
-    l.fog.far *= (1 - 0.8 * wf) * (1 - 0.35 * this.weather.haze);
+    const fog = fogRange(dist, this.fogScale, this.weather.fog, this.weather.haze);
+    l.fog.near = fog.near;
+    l.fog.far = fog.far;
     this.renderer.toneMappingExposure = l.exposure(dist) * (1 - 0.12 * this.weather.overcast);
     const tone = this.toneOverride;
     if (tone) {
@@ -895,6 +921,7 @@ export class GameRenderer {
       this.renderer.toneMappingExposure *= tone.exposure;
     }
     this.terrain.update(this.time, !!this.photo, this.renderer.getPixelRatio());
+    this.zones.light(l.light);
     // Blacked out by a friend's tower (M37): the city's windows go dark, but for a few candles.
     const dark = this.world.stats.war?.supers?.blackout ? 0.15 : 1;
     this.buildings.update(l.night * dark, this.camera.position);
@@ -926,14 +953,16 @@ export class GameRenderer {
     const bufH = this.renderer.getDrawingBufferSize(this.tmpSize).y;
     this.traffic.setScale(bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
     const pxPerMetre = bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    // Smoke, dust and flood water aren't lights: they take the light of the hour (M26).
+    const smokeLight = 0.35 + 0.65 * l.light;
     this.effects.update(
       this.time,
       pxPerMetre,
       windAngle(this.world.options.seed, this.world.displayTick),
-      0.35 + 0.65 * l.light,
+      smokeLight,
     );
-    this.disasters.update(dt, this.world.displayTick, pxPerMetre, 0.35 + 0.65 * l.light);
-    this.battle.update(this.time, pxPerMetre);
+    this.disasters.update(dt, this.world.displayTick, pxPerMetre, smokeLight);
+    this.battle.update(this.time, pxPerMetre, smokeLight);
     this.supers.update(this.time);
     this.atom.update(
       this.time,
@@ -956,11 +985,7 @@ export class GameRenderer {
     this.trees.update();
     this.trees.updateLod(this.camera.position.x, this.camera.position.y, this.camera.position.z);
     this.water.update(this.time);
-    const wu = this.water.material.uniforms;
-    wu.uSky!.value.copy(l.horizon);
-    wu.uSunDir!.value.copy(l.sunDir);
-    wu.uSunColor!.value.copy(l.sunColor);
-    wu.uLight!.value = l.light;
+    this.water.setLight(l, this.weather.overcast, pxPerMetre);
 
     this.renderer.info.reset();
     // Photo mode draws through its lens when it has anything to do.
@@ -973,6 +998,7 @@ export class GameRenderer {
       aoRadius: Math.min(7, Math.max(1.4, d * 0.012)),
       // Stronger from far off, where a lit window is a pixel and the glow is what makes it twinkle.
       glow: l.night * (1 + 0.8 * Math.min(1, Math.max(0, (d - 500) / 1500))),
+      fog,
     };
     // Through the post pipeline only when an effect is on now; otherwise straight to the screen,
     // which looks the same (both tone-map in the materials) and costs less (M26).

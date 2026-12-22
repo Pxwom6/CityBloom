@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
-import { pressAgain } from './ui';
+import { pressAgain, settingsTab } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -179,6 +179,7 @@ test('M8: night city, pedestrians, audio and tilt-shift', async ({ page }) => {
   await page.getByTestId('menu-button').click();
   await page.getByTestId('pause-settings').click();
   await page.getByTestId('tilt-shift').check();
+  await settingsTab(page, 'sound');
   await page.getByTestId('vol-masterVolume').fill('30');
   await page.getByTestId('shell-back').click();
   await page.getByTestId('pause-resume').click();
@@ -193,6 +194,7 @@ test('M8: night city, pedestrians, audio and tilt-shift', async ({ page }) => {
   await page.getByTestId('menu-button').click();
   await page.getByTestId('pause-settings').click();
   await expect(page.getByTestId('tilt-shift')).toBeChecked();
+  await settingsTab(page, 'sound');
   await expect(page.getByTestId('vol-masterVolume')).toHaveValue('30');
   errs.check();
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { settings } from './ui';
+import { settings, settingsTab } from './ui';
 import { clickMain } from './helpers';
 
 /**
@@ -15,6 +15,10 @@ test.use({ hasTouch: true, isMobile: false });
 /** The controls the touch rule covers (main.css, "Touch targets"), by the name a failure reports. */
 const COVERED: Record<string, string> = {
   'small button': '.btn.small',
+  // A menu screen's (the menu refresh): its small buttons and its switches.
+  'menu small button': '.mbtn.small',
+  // (A switch is pressed by its whole row, its label.)
+  'menu switch': '.mscreen label.mtoggle',
   'drop-down': 'select',
   'text field': 'input[type="text"]',
   'number field': 'input[type="number"]',
@@ -85,7 +89,10 @@ test('M39: touch targets are 24 px at the smallest interface size (80 %) on a ph
 
   await clickMain(page, 'main-settings', { tap: true });
   await expect(page.getByTestId('settings-screen')).toBeVisible();
-  await look('settings');
+  for (const tab of ['graphics', 'sound', 'game', 'controls'] as const) {
+    await settingsTab(page, tab);
+    await look(`settings: ${tab}`);
+  }
   await page.getByTestId('shell-back').tap();
 
   await clickMain(page, 'main-new', { tap: true });

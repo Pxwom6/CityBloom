@@ -42,6 +42,7 @@ import type { NeighbourSide } from '../data/region';
 import { handmade } from './assets/handmade';
 import type { BakedUnit } from '../models/baked';
 import { buildingYaw } from './buildings';
+import { Calm } from './calm';
 import { mergeGeometries, painted } from './geom';
 import type { Lighting } from './lighting';
 import { unitGeometry } from './units';
@@ -352,8 +353,6 @@ const AFTER_BLAST = 2400;
 export class AtomEffects {
   readonly group = new Group();
   private q: AtomQuality = atomCaps({ atomPuffs: 500, atomTrail: 60, atomTint: 1 });
-  /** Flashes softened (the `reduceFlashes` setting): a 0.8 s fade, and no shake. */
-  softFlash = false;
   /** The camera's shake for this frame (m), added by the renderer as the disasters' is. */
   readonly shake = new Vector3();
   /** The flash's strength this frame (0 to 1): the renderer brightens the exposure with it. */
@@ -424,6 +423,8 @@ export class AtomEffects {
   constructor(
     private readonly world: ClientWorld,
     private readonly terrain: { uniforms: { uRad: { value: DataTexture }; uRadOn: { value: number } } },
+    /** How much the picture may shake and flash: softened, the bomb is a 0.8 s fade with no shake. */
+    private readonly calm = new Calm(),
   ) {
     this.group.name = 'atom';
     this.puffs = cloudPuffs(this.q.atomPuffs);
@@ -797,7 +798,7 @@ export class AtomEffects {
     this.trail.done(trail);
 
     // ---------------------------------------------------------------- the end: flash, ring, cloud
-    const soft = st?.soft ?? this.softFlash;
+    const soft = st?.soft ?? this.calm.soft;
     let gz: { x: number; z: number } | null = null;
     let flashT: number | null = null;
     let ringT: number | null = null;
@@ -832,7 +833,7 @@ export class AtomEffects {
         cloudCalls++;
         cloudTris += 2;
       }
-      const sh = stopped ? 0 : shakeAt(flashT, soft);
+      const sh = stopped || (!st && this.calm.still) ? 0 : shakeAt(flashT, soft);
       if (sh > 0)
         this.shake.set(Math.sin(now * 61) * sh, Math.sin(now * 47 + 1) * sh * 0.5, Math.cos(now * 53) * sh);
     }

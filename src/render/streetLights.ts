@@ -15,9 +15,18 @@ import {
 } from 'three';
 import type { ClientWorld } from '../client/world';
 import { ROAD_TYPES, isRail } from '../data/roads';
+import type { Curve } from '../sim/geom';
+import type { RoadRenderer } from './roads';
 
 const MAX = 6000;
 const SPACING = 34;
+/** The first lamp stands this far from a road's end, or this far past where its junction begins (m). */
+const FROM_END = 12;
+const PAST_JUNCTION = 2;
+/** How far above the road the pools of light lie (m), and the slope they are laid to is measured. */
+const POOL_LIFT = 0.42;
+const POOL_REACH = 8;
+const POOL_SIDE = 3;
 
 /**
  * Street lamps along every road (not dirt tracks or the highway): posts with lamp heads that glow
@@ -30,10 +39,14 @@ export class StreetLightRenderer {
   private pools: InstancedMesh;
   private headMat = new MeshBasicMaterial({ color: new Color('#9aa0a6') });
   private poolMat: ShaderMaterial;
-  private version = -1;
+  private version = '';
   count = 0;
 
-  constructor(private world: ClientWorld) {
+  constructor(
+    private world: ClientWorld,
+    /** Where the junctions' asphalt ends on each road (render/roads.ts). */
+    private roads: Pick<RoadRenderer, 'trims'>,
+  ) {
     const post = new BoxGeometry(0.22, 7, 0.22).translate(0, 3.5, 0);
     this.posts = new InstancedMesh(post, new MeshLambertMaterial({ color: new Color('#6f757c') }), MAX);
     const head = new BoxGeometry(1.4, 0.25, 0.5).translate(0.6, 7.05, 0);
@@ -91,8 +104,11 @@ export class StreetLightRenderer {
       // No lamps on a roundabout's ring or island (M19).
       const ringA = w.netState.nodes.get(seg.a)?.roundabout;
       const ringB = w.netState.nodes.get(seg.b)?.roundabout;
-      const clearA = ringA ? ringA + JUNCTION.ringWidth / 2 + 4 : 12;
-      const clearB = ringB ? ringB + JUNCTION.ringWidth / 2 + 4 : 12;
+      const [trimA, trimB] = this.roads.trims.get(seg.id) ?? [0, 0];
+      const clear = (ring: number | undefined, trim: number) =>
+        ring ? ring + JUNCTION.ringWidth / 2 + 4 : Math.max(FROM_END, trim + PAST_JUNCTION);
+      const clearA = clear(ringA, trimA);
+      const clearB = clear(ringB, trimB);
       let side = 1;
       for (let d = clearA; d < curve.length - clearB && n < MAX; d += SPACING) {
         const pt = curve.pointAt(d);
@@ -101,17 +117,19 @@ export class StreetLightRenderer {
         const nz = -tan.x * side;
         const x = pt.x + nx * half;
         const z = pt.z + nz * half;
-        const y = w.roadHeight(seg.id, d, pt.x, pt.z);
+        const y = w.roadHeight(seg.id, d, x, z);
+        // Nor on another road's carriageway, where one leaves at a sharp angle (a highway's exit).
+        if (this.inTraffic(seg.id, x, z, y)) {
+          side = -side;
+          continue;
+        }
         // The arm points over the road.
         q.setFromAxisAngle(up, Math.atan2(nz, -nx));
         p.set(x, y, z);
         m.compose(p, q, s);
         this.posts.setMatrixAt(n, m);
         this.heads.setMatrixAt(n, m);
-        // Above the asphalt (0.2 m) and sidewalk (0.34 m) lifts.
-        p.set(pt.x + nx * (half - 3), y + 0.42, pt.z + nz * (half - 3));
-        m.compose(p, new Quaternion(), s);
-        this.pools.setMatrixAt(n, m);
+        this.pools.setMatrixAt(n, this.pool(m, seg.id, curve, d, (half - 3) * side));
         n++;
         side = -side;
       }
@@ -121,6 +139,48 @@ export class StreetLightRenderer {
       mesh.count = n;
       mesh.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  /**
+   * Where a lamp's light falls: a square laid to the slope of the road and the pavement there, above
+   * the asphalt (0.2 m) and the pavement (0.34 m). `off` is how far left of the road's middle it is.
+   */
+  private pool(m: Matrix4, seg: number, curve: Curve, d: number, off: number): Matrix4 {
+    const at = (s: number, o: number) => {
+      const c = Math.max(0, Math.min(curve.length, s));
+      const p = curve.pointAt(c);
+      const t = curve.tangentAt(c);
+      const x = p.x + t.z * o + t.x * (s - c);
+      const z = p.z - t.x * o + t.z * (s - c);
+      return { x, z, y: this.world.roadHeight(seg, c, x, z) };
+    };
+    const mid = at(d, off);
+    const fore = at(d + POOL_REACH, off).y;
+    const back = at(d - POOL_REACH, off).y;
+    const left = at(d, off + POOL_SIDE).y;
+    const right = at(d, off - POOL_SIDE).y;
+    const t = curve.tangentAt(d);
+    // Over a crest or through a dip the ground isn't one slope: the higher of its middle and its ends.
+    const y = Math.max(mid.y, (fore + back) / 2) + POOL_LIFT;
+    const climb = (fore - back) / (2 * POOL_REACH);
+    const tip = (left - right) / (2 * POOL_SIDE);
+    // Its two sides, along the road and across it (to the right, so it still faces up).
+    return m
+      .makeBasis(new Vector3(t.x, climb, t.z), new Vector3(0, 1, 0), new Vector3(-t.z, -tip, t.x))
+      .setPosition(mid.x, y, mid.z);
+  }
+
+  /** Is (x, z) on the carriageway of a road other than `seg`, at a lamp's own level? */
+  private inTraffic(seg: number, x: number, z: number, y: number): boolean {
+    const w = this.world;
+    for (const id of w.net.segHash.queryPoint(x, z, 1)) {
+      const other = w.netState.segments.get(id);
+      if (id === seg || !other) continue;
+      const hit = w.net.curve(id).project({ x, z });
+      if (hit.d < ROAD_TYPES[other.type].width / 2 + 0.3 && w.roadHeight(id, hit.s, x, z) > y - 2)
+        return true;
+    }
+    return false;
   }
 
   /** Posts cast shadows only close up: from further off they are a pixel wide (M26). */
@@ -133,8 +193,10 @@ export class StreetLightRenderer {
    * from the whole-city view at night they were bigger than the houses, strings of pearls).
    */
   update(night: number, distance = 0): void {
-    if (this.version !== this.world.netVersion) {
-      this.version = this.world.netVersion;
+    // The roads and the ground they stand on (a lot growing beside one changes neither).
+    const version = `${this.world.roadsVersion}/${this.world.terrainVersion}`;
+    if (this.version !== version) {
+      this.version = version;
       this.rebuild();
     }
     const far = Math.min(1, Math.max(0, (distance - 900) / 1500));

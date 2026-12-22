@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, type Sphere } from 'three';
+import { BASE_DEPTH } from '../client/lotGround';
 import type { ModelData } from './assets/builder';
 
 /**
@@ -184,7 +185,8 @@ function litWindows(chance: Float32Array, seed: number): Float32Array {
 
 /**
  * Transform a model into world space (position, yaw) and append it; optionally darken as abandoned.
- * `seed` tells one copy of a model from the next (its lit windows).
+ * `seed` tells one copy of a model from the next (its lit windows). `foot` is how far down the lot's
+ * base goes (negative): further than every model has it where the ground falls away more than that.
  */
 export function appendModel(
   out: Arrays,
@@ -196,6 +198,7 @@ export function appendModel(
   abandoned: boolean | number = false,
   clipTo?: number,
   seed = 0,
+  foot = -BASE_DEPTH,
 ): void {
   // true = abandoned (greyed, dark windows); a number = charred by fire to that degree (0..1).
   const char = typeof abandoned === 'number' ? abandoned : 0;
@@ -215,7 +218,8 @@ export function appendModel(
     // Each triangle into the casters or the rest.
     if (i % 3 === 0) dst = out.rest && !casts(m, i / 3) ? out.rest : out;
     const lx = m.pos[i * 3]!;
-    const ly = m.pos[i * 3 + 1]!;
+    let ly = m.pos[i * 3 + 1]!;
+    if (foot < -BASE_DEPTH && Math.abs(ly + BASE_DEPTH) < 0.01) ly = foot;
     const lz = m.pos[i * 3 + 2]!;
     const nx = m.nrm[i * 3]!;
     const nz = m.nrm[i * 3 + 2]!;

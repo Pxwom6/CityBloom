@@ -77,6 +77,11 @@ for (const [device, orient, play] of cases) {
       await expect(await mainButton(page, 'main-challenge-line')).toContainText('left');
       await clickMain(page, 'main-challenge', { tap: true });
       await expect(page.getByTestId('challenge-detail')).toBeVisible();
+      // The poster: the map as a model, the goal, and how the score works under its heading.
+      await expect(page.getByTestId('challenge-map')).toBeVisible();
+      await expect(page.getByTestId('challenge-goals').locator('li')).not.toHaveCount(0);
+      await page.getByTestId('challenge-score-rules').tap();
+      await expect(page.getByTestId('challenge-detail')).toContainText('is the most anyone can score');
       await check(page, '[data-testid=challenge-screen]', `${tag} challenge screen`);
       await page.getByTestId('board-tab-friends').tap();
       await page.getByTestId('group-make').tap();
@@ -106,6 +111,10 @@ for (const [device, orient, play] of cases) {
       await page.getByTestId('challenge-see-board').tap();
       await ready(page, 'menu');
       await expect(page.getByTestId('board-row').first()).toBeVisible();
+      // The player's own row says so (the board itself never says whose is whose).
+      await expect(page.getByTestId('board-row').filter({ has: page.locator('em') })).toContainText(
+        device === 'Pixel 7' ? 'Pix' : 'Phoebe',
+      );
       await check(page, '[data-testid=challenge-screen]', `${tag} board`);
       await page.getByTestId('board-row').first().getByRole('button', { name: 'Watch' }).tap();
       await ready(page, 'play');

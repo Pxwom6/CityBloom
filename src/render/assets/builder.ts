@@ -11,7 +11,7 @@ export interface ModelData {
   col: Float32Array;
   /**
    * Per vertex: 0..1 the night glow of a lit window; a negative value tags a surface that follows
-   * the seasons (SURF_GRASS, SURF_HEDGE) and never glows.
+   * the seasons (SURF_GRASS, SURF_HEDGE) or keeps most of the snow off (SURF_CAR) and never glows.
    */
   emi: Float32Array;
   height: number;
@@ -39,6 +39,8 @@ export interface ModelData {
 /** `emi` tags for surfaces that change with the seasons. */
 export const SURF_GRASS = -1;
 export const SURF_HEDGE = -2;
+/** A parked car: snow only dusts it, so it still reads as a car when the ground is white. */
+export const SURF_CAR = -3;
 
 /**
  * Colours the generator paints lawns and hedges with: triangles in them are tagged to follow
@@ -73,6 +75,8 @@ export class ModelBuilder {
   /** Per triangle: the levels of detail it is drawn at (M28, a mask). */
   private l: number[] = [];
   private casting = true;
+  /** The `emi` tag of what is being built (`tagged`), 0 for none. */
+  private tag = 0;
   /** The levels the next triangles belong to; `detail()` sets them for a block of drawing. */
   private level = IN_SKY;
   height = 0;
@@ -91,9 +95,20 @@ export class ModelBuilder {
     }
   }
 
+  /** Tag `fn`'s triangles as a surface of their own (SURF_CAR). */
+  tagged(surface: number, fn: () => void): void {
+    const was = this.tag;
+    this.tag = surface;
+    try {
+      fn();
+    } finally {
+      this.tag = was;
+    }
+  }
+
   /** Triangle with an explicit normal. */
   tri(a: number[], b: number[], c: number[], nx: number, ny: number, nz: number, col: Color, emi = 0): void {
-    if (emi === 0) emi = SEASONAL.get(col) ?? 0;
+    if (emi === 0) emi = this.tag || (SEASONAL.get(col) ?? 0);
     this.s.push(this.casting && emi <= 0 && Math.max(a[1]!, b[1]!, c[1]!) > 0.3 ? 1 : 0);
     this.l.push(this.level);
     for (const v of [a, b, c]) {

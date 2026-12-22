@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { pressAgain } from './ui';
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const photo = (page: Page) => page.evaluate(() => window.__game!.getPhoto());
@@ -74,7 +75,7 @@ test('M16: city history charts the city and survives save and load exactly; phot
   }).toPass({ timeout: 30_000 });
   await expect(page.getByTestId('history-population').locator('.chart-marker')).not.toHaveCount(0);
   await shot(page, 'm16-history');
-  await page.getByTestId('open-history').click();
+  await pressAgain(page, 'open-history');
   await expect(panel).toBeHidden();
 
   // --- Saved and loaded, exactly. ---

@@ -300,7 +300,7 @@ export class Game {
   /** A scenario's brief, shown when it begins (M18). */
   scenarioBrief = false;
   /** How the scenario ended, shown until the player carries on. */
-  scenarioEnd: { won: boolean; stars: number; reason: string; months: number } | null = null;
+  scenarioEnd: { won: boolean; stars: number; reason: string; months: number; rules?: string } | null = null;
   /** Milestone being celebrated (index into MILESTONES), if any. */
   celebration: number | null = null;
   private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
@@ -859,6 +859,14 @@ export class Game {
   timelapseCard = false;
   /** That card is making a video: the city behind it is hardly drawn meanwhile (`frameLimit`). */
   makingVideo = false;
+  /** Its way out was pressed meanwhile: it stays, and says the video is still being made. */
+  timelapseWait = false;
+  /** Leave Make timelapse (its Back, Escape, the browser's Back), unless it is making a video. */
+  closeTimelapse(): void {
+    if (this.makingVideo) this.timelapseWait = true;
+    else this.timelapseCard = false;
+    this.notify();
+  }
   /** The player's own models, and friends' that came with a city or a room (M46). */
   readonly buildings = new MyBuildings();
   /** Models passed between players in a shared city (M46). */
@@ -2376,12 +2384,14 @@ export class Game {
         const sc = this.world.stats.scenario;
         const months = sc ? sc.monthsTaken : 0;
         const won = e.kind === 'scenarioWon';
-        this.scenarioEnd = { won, stars: e.id, reason: String(e.info?.reason ?? ''), months };
+        // Which of the two star rules a win met ('10': the first only).
+        const rules = e.info?.rules === undefined ? undefined : String(e.info.rules);
+        this.scenarioEnd = { won, stars: e.id, reason: String(e.info?.reason ?? ''), months, rules };
         // A weekly challenge (M44) keeps its best score on this device; a scenario its stars.
         const ch = this.challengeDef;
         if (ch) {
           if (sc?.challenge) keepBest(ch.week, sc.challenge.score);
-        } else if (won && sc) recordWin(sc.id, e.id, months);
+        } else if (won && sc) recordWin(sc.id, e.id, months, rules);
         this.setSpeed(0);
         this.notify();
       } else if (e.kind === 'electionWon' || e.kind === 'electionLost') {
@@ -2552,7 +2562,7 @@ export class Game {
       closeShadowHz: q.closeShadowHz,
       units: q.units,
     });
-    this.renderer.atom.softFlash = s.reduceFlashes;
+    this.renderer.calm.reduceFlashes = s.reduceFlashes;
     this.renderer.controller.edgeScroll = s.edgeScroll;
     // A flicked map glides on, unless the system asks for less motion.
     this.renderer.controller.glide = !prefersReducedMotion();
@@ -2759,11 +2769,12 @@ export class Game {
   backGuard: BackGuard | null = null;
 
   /**
-   * The browser's Back in a city (`backGuard.ts`): close the screen on top, else what Escape does
-   * (leave the tool, close the panel, open the pause menu).
+   * The browser's Back in a city (`backGuard.ts`): close the screen on top or Make timelapse's card,
+   * else what Escape does (leave the tool, close the panel, open the pause menu).
    */
   back(): void {
     if (this.screen) this.closeScreen();
+    else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
   }
 
@@ -2775,6 +2786,7 @@ export class Game {
     if (this.match.active && !this.match.kept) return this.leaveMatch();
     if (
       !this.readOnly &&
+      !this.lessonTown &&
       !this.world.stats.bankrupt &&
       !this.quitUnsaved &&
       !(await this.saveTo('auto', 'Autosave', true))

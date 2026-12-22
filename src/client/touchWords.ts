@@ -21,6 +21,7 @@ export function touchWords(text: string): string {
     .replace(/ \((?:Shift\+)?[A-Z0-9]\)/g, '')
     .replace(/ \((?:Esc|Escape)\)/g, '')
     .replace(/\((?:Shift\+[A-Z]|Esc|Escape|[A-Z]), (?:or )?/g, '(')
+    .replace(/, (?:Shift\+[A-Z]|Esc|Escape)(?=[,)])/g, '')
     .replace(/\bClick\b/g, 'Tap')
     .replace(/\bclick\b/g, 'tap')
     .replace(/\bclicking\b/g, 'tapping');

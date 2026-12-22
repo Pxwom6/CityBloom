@@ -13,7 +13,8 @@ import {
   RGBAFormat,
   UnsignedByteType,
 } from 'three';
-import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SCENERY_MARGIN } from '../data/world';
+import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
+import { SCENERY_RES, SCENERY_START, SCENERY_STEP } from '../client/drawnGround';
 import { Noise2D, clamp, smoothstep } from '../sim/terrain/noise';
 import type { ClientWorld } from '../client/world';
 import type { RoadTypeId } from '../data/roads';
@@ -22,7 +23,6 @@ import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUnif
 import { LIMIT_COLOUR, LIMIT_GLSL, limitLook } from './cityLimit';
 
 const CHUNKS = 4; // buildable terrain split into CHUNKS² meshes for culling
-const SCENERY_STEP = 32;
 
 /** The town mask's cells (m): how near the roads the ground is, for the grass to know (M27). */
 const URBAN_CELL = 8;
@@ -132,6 +132,19 @@ vec4 wTex(vec2 p) {
   vec2 f = fract(p);
   return texture2D(uNoiseTex, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0);
 }
+// The first two channels of the same noise worked out in full: a texture's own filter moves in 256
+// steps from one texel to the next, which is far too coarse to shift a path a metre wide by.
+vec2 wFine(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  ivec2 t = ivec2(i);
+  vec2 a = texelFetch(uNoiseTex, t & 255, 0).rg;
+  vec2 b = texelFetch(uNoiseTex, (t + ivec2(1, 0)) & 255, 0).rg;
+  vec2 c = texelFetch(uNoiseTex, (t + ivec2(0, 1)) & 255, 0).rg;
+  vec2 d = texelFetch(uNoiseTex, (t + ivec2(1, 1)) & 255, 0).rg;
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
 uniform float uOverlayOn;
 uniform float uTime;
 uniform float uMapSize;
@@ -176,7 +189,8 @@ ${LIMIT_GLSL}`,
   float grey = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(grey), 0.22) * 0.96, outside);
   // The city limit (P21), drawn last of all (after the seasons, snow and data maps) a few pixels wide.
-  float limit = cityLimit(p, uMapSize, uLimitPx);
+  // Not on a sea or river bed: the water over it draws the line, and is clear enough to show two.
+  float limit = cityLimit(p, uMapSize, uLimitPx) * step(0.0, vWorldPos.y);
   // Grass with variety (M27): warm and cool patches and a fine mottle everywhere; out in the
   // country, fields of their own shades with hedgerows between and worn paths across; by the
   // roads, tidier grass. Before the seasons, so all of it turns with them.
@@ -224,7 +238,7 @@ ${LIMIT_GLSL}`,
         vec4 slow = wTex(p * 0.004);
         float some = smoothstep(0.55, 0.75, slow.b) * (1.0 - smoothstep(1.1, 2.2, fp));
         if (some > 0.0) {
-          vec2 w = p + slow.rg * 160.0;
+          vec2 w = p + wFine(p * 0.004) * 160.0;
           // The same width everywhere: the noise's distance from its middle over its slope (a
           // fixed band of noise values widened into broad loops where the noise was flat).
           vec3 n = wNoiseD(w * 0.0035);
@@ -463,10 +477,9 @@ ${LIMIT_GLSL}`,
   }
 
   private buildScenery(): void {
-    const start = -Math.ceil(SCENERY_MARGIN / SCENERY_STEP) * SCENERY_STEP;
-    const end = MAP_SIZE - start;
-    const n = (end - start) / SCENERY_STEP; // quads per side
-    const vx = n + 1;
+    const start = SCENERY_START;
+    const vx = SCENERY_RES;
+    const n = vx - 1; // quads per side
     // Room after the grid's own vertices for the skirt along the buildable square's edge (below).
     const along = MAP_SIZE / SCENERY_STEP + 1;
     const pos = new Float32Array((vx * vx + 4 * along) * 3);
@@ -474,10 +487,9 @@ ${LIMIT_GLSL}`,
     const heights = new Float32Array(vx * vx);
     for (let j = 0; j < vx; j++) {
       for (let i = 0; i < vx; i++) {
-        const x = start + i * SCENERY_STEP;
-        const z = start + j * SCENERY_STEP;
-        // The generator beyond the map (a custom map's edge blends into it, M24).
-        heights[j * vx + i] = this.world.heightAt(x, z);
+        // The generator beyond the map (a custom map's edge blends into it, M24), kept by the world
+        // so that what lies on the scenery lies on the scenery as it is drawn.
+        heights[j * vx + i] = this.world.ground.sceneryAt(i, j);
       }
     }
     const c = new Color();

@@ -3,6 +3,10 @@ import { MAP_SIZE, SCENERY_MARGIN, WATER_LEVEL } from '../data/world';
 import { PAL } from './palette';
 import type { TerrainUniforms } from './terrain';
 import { LIMIT_COLOUR, LIMIT_GLSL } from './cityLimit';
+import { sunThrough } from './lighting';
+
+/** When the lake is drawn among what is see-through (three.js `renderOrder`). */
+export const WATER_ORDER = 5;
 
 /** One large animated water plane at the water level; the riverbed shows through at the shallows. */
 export class WaterRenderer {
@@ -25,6 +29,7 @@ export class WaterRenderer {
         uSunDir: { value: new Vector3(0.3, 0.8, 0.2).normalize() },
         uSunColor: { value: new Color('#fff4dc') },
         uLight: { value: 1 },
+        uPixelM: { value: 0.001 },
       },
     ]);
     // (After the merge, which clones: these stay the terrain's own objects.)
@@ -58,11 +63,20 @@ export class WaterRenderer {
         uniform vec3 uSunDir;
         uniform vec3 uSunColor;
         uniform float uLight;
+        uniform float uPixelM;
         uniform float uMapSize;
         uniform float uLimitPx;
         uniform float uLimitAlpha;
         varying vec3 vWorld;
         ${LIMIT_GLSL}
+        float wHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+        // The slope of a small random ripple about a metre and a half across.
+        vec2 ripple(vec2 q) {
+          vec2 i = floor(q), f = fract(q);
+          vec2 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+          float a = wHash(i), b = wHash(i + vec2(1.0, 0.0)), c = wHash(i + vec2(0.0, 1.0)), d = wHash(i + vec2(1.0, 1.0));
+          return du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x));
+        }
         void main() {
           vec2 p = vWorld.xz;
           float t = uTime;
@@ -85,8 +99,21 @@ export class WaterRenderer {
           // At night the water takes the night sky's colour (it lit itself teal, the brightest
           // thing in a dark whole-city view: walk-through after M28).
           col = mix(col, uSky * 0.5, (1.0 - uLight) * 0.75);
-          float spec = pow(max(dot(reflect(-uSunDir, n), v), 0.0), 90.0);
-          col += uSunColor * spec * 0.9 * uLight;
+          // The sun on the water: a soft sheen round where it would be seen, and glitter on it, the
+          // small ripples that happen to face the right way (it was one flat white slab).
+          float toSun = max(dot(reflect(-uSunDir, n), v), 0.0);
+          float sheen = pow(toSun, 40.0) * 0.16;
+          #ifndef WATER_SIMPLE
+          if (sheen > 0.002) {
+            // Ripples smaller than a couple of pixels would only flicker: from far off, bigger ones.
+            float cell = max(1.6, uPixelM * length(cameraPosition - vWorld) * 3.0);
+            vec2 q = p / cell;
+            vec2 s = ripple(q + vec2(t * 0.55, t * 0.3)) + ripple(q * 1.7 + vec2(-t * 0.4, t * 0.62) + 31.0);
+            vec3 m = normalize(vec3(-dx - s.x * 0.11, 1.0, -dz - s.y * 0.11));
+            sheen += pow(max(dot(reflect(-uSunDir, m), v), 0.0), 420.0) * 0.5;
+          }
+          #endif
+          col += uSunColor * min(sheen, 0.55) * uLight;
           float alpha = 0.72 + fres * 0.25;
           // The city limit where it crosses water (P21): the plane would hide the ground's own line.
           float limit = cityLimit(p, uMapSize, uLimitPx) * uLimitAlpha;
@@ -99,12 +126,29 @@ export class WaterRenderer {
         }`,
     });
     this.mesh = new Mesh(geo, this.material);
-    this.mesh.renderOrder = 5;
+    this.mesh.renderOrder = WATER_ORDER;
     this.mesh.name = 'water';
   }
 
   update(time: number): void {
     this.material.uniforms.uTime!.value = time;
+  }
+
+  /**
+   * The light on the water: the sky it mirrors, the sun (none of it through cloud: a storm's lake shone
+   * as at noon) and `pxPerMetre`, how big a metre a metre off is on screen, for the glitter's size.
+   */
+  setLight(
+    l: { horizon: Color; sunDir: Vector3; sunColor: Color; light: number },
+    overcast: number,
+    pxPerMetre: number,
+  ): void {
+    const u = this.material.uniforms;
+    u.uSky!.value.copy(l.horizon);
+    u.uSunDir!.value.copy(l.sunDir);
+    u.uSunColor!.value.copy(l.sunColor).multiplyScalar(sunThrough(overcast));
+    u.uLight!.value = l.light;
+    u.uPixelM!.value = 1 / Math.max(1, pxPerMetre);
   }
 
   /** The Phone preset's water (M49): the two long swells only. */

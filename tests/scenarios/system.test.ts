@@ -89,6 +89,8 @@ describe('scenarios (M18)', () => {
     nextMonth(sim);
     // Won in the third month: no time star, but the million in the bank earns one.
     expect(sim.state.scenario).toMatchObject({ status: 'won', stars: 2 });
+    // The win says which of the two rules it met: the second, and not the first.
+    expect(sim.events.find((e) => e.kind === 'scenarioWon')).toMatchObject({ id: 2, info: { rules: '01' } });
     const sum = scenarioSummary(sim)!;
     expect(sum.goals.map((g) => g.met)).toEqual([true, true]);
     expect(sum.monthsTaken).toBeCloseTo(3, 0);

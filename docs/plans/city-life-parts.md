@@ -55,7 +55,9 @@ tested; what a feature does is mostly an empty function waiting for you. "You" i
 | Frame's stats | `CityStats.festivals` (null without any), `ClientWorld.beach` with `beachVersion` and the `beach` topic, a ferry line's `path` in `ClientWorld.lines` |
 | Picture | `renderer.life.festivals`, `renderer.life.water`: a group, `quality` by level, `stats`, `update(frame)` (`src/render/life.ts`) |
 | Test API | `getPeople()`, `getPaper()`, `getStickers()`, `getFestivals()`, `getWaterLife()`. What each tells is your own file's `report` (or `src/client/lifeView.ts`): `testApi.ts` needs no change |
-| Tests to grow | `tests/cityLife.test.ts` (the data's rules and the page's homes: add to your own `describe`), `tests/festivals.test.ts`, `tests/waterLife.test.ts`, `tests/homeFacts.test.ts`, `tests/lockstep/{festival,water,lands}Section.ts` |
+| Tests to grow (of the data, model, menu and terrain tests, three fail today with every flag on: two on the unshaped lands, one on the shore's heights) | `tests/cityLife.test.ts` (the data's rules and the page's homes: add to your own `describe`), `tests/festivals.test.ts`, `tests/waterLife.test.ts`, `tests/homeFacts.test.ts`, `tests/lockstep/{festival,water,lands}Section.ts` |
+
+`e2e/life-foundation.spec.ts` checks that a feature has a way in only when its flag is on; it follows the flags by itself.
 
 A town to look at: `Saves/legacy/v34-coast.citybloom` (a harbour town with buses, a park and a landmark), and
 `Saves/Town20k.citybloom`. E2E helpers are `e2e/ui.ts`, `e2e/helpers.ts` and `e2e/phone.ts`.
@@ -173,7 +175,9 @@ with all six big that a city of 20,000 can afford but feels; xbrowser: hold one,
 `tests/lockstep/waterSection.ts`, `e2e/life-water.spec.ts`.
 
 **Shared:** `src/tools/manager.ts` (the tool), `src/ui/Toolbar.tsx` (the beach brush in the Parks row, test id
-`tool-beach`, and its options), `src/render/assets/civicModels.ts` (your models' ids), `src/sim/systems/economy.ts` (`moorings`,
+`tool-beach`, and its options), `src/render/assets/civicModels.ts` (your models' ids),
+`src/models/heights.ts` (written by `npx tsx scripts/workshopHeights.ts`: the Workshop offers your buildings too, and
+`tests/workshop.test.ts` fails with your flag on until it knows their heights), `src/sim/systems/economy.ts` (`moorings`,
 beside `beaches`), `src/ui/Inspector.tsx` (a pier's line is there; the marina's and the beach's figures), `src/game.ts` (the
 selected ferry line's `path` in the route tint, in `showSelection`'s lines), `src/client/lifeNotices.ts`, `invariants.ts`
 (`checkBeach`), `sync.ts` (the `beach` line), `src/sim/systems/advisors.ts` (one entry: a pier with no line).

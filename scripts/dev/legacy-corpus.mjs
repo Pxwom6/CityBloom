@@ -6,6 +6,8 @@
 // The only change made to the old code is the map preset the mayor founds its city on (it was
 // hard-wired to the river map); towns grow for a different length on each preset so their saves
 // land in different months of the year.
+// (v34-coast isn't one of these: it is a harbour town laid out by hand on the last commit before City Life,
+// 39979ed7, and `tests/legacy/v34.test.ts` holds it to what that code played it on to.)
 import { execFileSync, spawn } from 'node:child_process';
 import {
   copyFileSync,

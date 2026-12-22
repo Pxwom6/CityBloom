@@ -3442,3 +3442,11 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *A button reached by the keyboard takes Space and Enter; after a mouse click Space still pauses* (how focus came is
   remembered when it comes: Chrome calls a clicked button keyboard-focused at the next key).
 - *A siren is an event*: one wail, then 7 to 18 seconds of quiet, and routine calls count only near the view's centre.
+- *One autosave for each city.* `auto` is the city played last; another city's is first put aside as "Autosave: Ashford",
+  in the same transaction. A friend's room is kept as "Shared: ..." and never takes `auto`. A city of the player's own
+  that has people in it is never thrown away; empty towns, older tries at a scenario and looks at friends' rooms are cut
+  to the newest five. Before this a friend's room, or a second city, overwrote the first.
+- *A gift to the region waits for its word*: the city holds the money until the room says what it counted, and the rest
+  comes back once. If no word ever comes it goes back too: the other way would lose the player's money.
+- *A place in a room is kept in this browser behind a Web Lock*, so a host who closes the tab comes back as the host and
+  two tabs are still two players. A reload in a match returns to its place with an empty map: match cities are not saved.

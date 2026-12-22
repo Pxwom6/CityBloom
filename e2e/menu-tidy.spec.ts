@@ -126,10 +126,23 @@ async function contrast(page: Page, testid: string): Promise<number> {
 const MENU_PRESSES = '[data-testid="main-menu"] :is(button, input, h1 svg)';
 
 /**
+ * Keep notices up while a test looks at where they stand. They go after 3.5 to 9 seconds, and a page drawn
+ * in software on a busy machine can take longer than that to answer.
+ */
+async function keepNotices(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const later = window.setTimeout as (f: TimerHandler, ms?: number, ...a: unknown[]) => number;
+    window.setTimeout = ((f: TimerHandler, ms = 0, ...a: unknown[]) =>
+      later(f, ms >= 3500 && ms <= 9000 ? 600_000 : ms, ...a)) as typeof window.setTimeout;
+  });
+}
+
+/**
  * A first visit with everything it says at once: what crash reports send, then (an invite that can't be
  * one) a notice. All of it is in the window, and neither note is over anything to press or the name.
  */
 async function firstVisitFits(page: Page, name: string) {
+  await keepNotices(page);
   await quietMenu(page, { reportsNotice: false });
   await expect(page.getByTestId('reports-notice')).toBeVisible();
   await expect(page.getByTestId('main-tutorial')).toBeVisible();
@@ -232,8 +245,9 @@ test('a first visit fits a laptop’s window; a notice covers nothing on the men
   test.setTimeout(240_000);
   await firstVisitFits(page, 'laptop');
   // Over a screen: New city, whose card fills the window, when a file that isn't a map is opened.
+  await page.goto('./');
+  await booted(page, 'menu');
   await clickMain(page, 'main-new');
-  await expect(page.getByTestId('toast')).toHaveCount(0);
   await page
     .getByTestId('newmap-input')
     .setInputFiles({ name: 'odd.citymap', mimeType: 'application/octet-stream', buffer: Buffer.from('odd') });
@@ -470,7 +484,8 @@ test('the menu at the 140 % interface size: every button can be reached', async 
 test('a notice covers nothing at the 140 % interface size either, on a laptop or a tablet', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
+  await keepNotices(page);
   await quietMenu(page, { uiScale: 1.4 });
   for (const [width, height] of [
     [1280, 800],
@@ -494,8 +509,9 @@ test('a notice covers nothing at the 140 % interface size either, on a laptop or
     await page.screenshot({ path: `test-results/menu-notice-140-${width}.png` });
   }
   // Over New city on the tablet: clear of its name, its Back and the button that builds.
+  await page.goto('./');
+  await booted(page, 'menu');
   await clickMain(page, 'main-new');
-  await expect(page.getByTestId('toast')).toHaveCount(0);
   await page
     .getByTestId('newmap-input')
     .setInputFiles({ name: 'odd.citymap', mimeType: 'application/octet-stream', buffer: Buffer.from('odd') });

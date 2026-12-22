@@ -37,6 +37,7 @@ import {
   type ForceIn,
   type Outcome,
 } from '../battle/types';
+import { readResult } from '../battle/reading';
 import { stampBattle } from '../battle/version';
 import { rivalMix, rivalMods } from '../ai/tech';
 import { DMath } from '../dmath';
@@ -94,7 +95,10 @@ export interface BattleReport {
   /** Its force went to help a friend in a live battle (M39 step 6), not to raid. */
   help?: true;
   target: BattleTarget;
+  /** How it ended, as the city reads it (`readOutcome`: a raid wiped out early was beaten off). */
   outcome: Outcome | null;
+  /** The attackers were all knocked out, though something they came for fell first. */
+  wiped?: true;
   collapsed: number[];
   burning: number[];
   civics: { id: number; def: string; wrecked: boolean }[];
@@ -1022,7 +1026,7 @@ export function applyWarDamage(
       }
       const c = s.civics.get(e.s);
       if (c) {
-        damageCivic(sim, c.id, WAR_DAMAGE.civicHours, false);
+        damageCivic(sim, c.id, WAR_DAMAGE.civicHours, false, true);
         if (!report.civics.some((x) => x.id === c.id))
           report.civics.push({ id: c.id, def: c.def, wrecked: false });
       }
@@ -1040,7 +1044,7 @@ export function applyWarDamage(
       const c = s.civics.get(e.s);
       if (c) {
         if (!c.wrecked) report.worth = (report.worth ?? 0) + (CIVIC.get(c.def)?.cost ?? 0);
-        damageCivic(sim, c.id, WAR_DAMAGE.wreckHours, true);
+        damageCivic(sim, c.id, WAR_DAMAGE.wreckHours, true, true);
         const r = report.civics.find((x) => x.id === c.id);
         if (r) r.wrecked = true;
         else report.civics.push({ id: c.id, def: c.def, wrecked: true });
@@ -1070,17 +1074,23 @@ export function applyWarDamage(
   }
 }
 
-/** A city building hit in a battle closes for repairs; knocked out, it's a wreck until repaired. */
-export function damageCivic(sim: Sim, id: number, hours: number, wreck: boolean): void {
+/**
+ * A city building hit in a battle closes for repairs; knocked out, it's a wreck until repaired. A power
+ * plant hit in a battle (`battle`) keeps part of its output meanwhile; closed any other way (a saboteur,
+ * a bomb), none.
+ */
+export function damageCivic(sim: Sim, id: number, hours: number, wreck: boolean, battle = false): void {
   const c = sim.state.civics.get(id);
   if (!c) return;
   const was = c.damage;
   // Repair crews (M37) put war-damaged buildings back sooner.
   c.damage = Math.max(c.damage, Math.round(hours * (1 - researchEffect(sim, 'repairSooner'))));
   if (wreck) c.wrecked = true;
+  if (battle && CIVIC.get(c.def)?.output?.power) c.limping = true;
+  else delete c.limping;
   if (!was || wreck) {
     sim.civicStatusChanged(c.id);
-    sim.events.push({ kind: 'civicDamaged', id: c.id });
+    sim.events.push({ kind: 'civicDamaged', id: c.id, ...(c.limping ? { info: { limping: 1 } } : {}) });
   }
 }
 
@@ -1109,7 +1119,11 @@ function endHomeBattle(sim: Sim, run: Battle): void {
   }
   const report = hb.report;
   report.end = s.tick;
-  report.outcome = result.outcome;
+  // As the city reads it: a raid wiped out with little of what it came for down was beaten off.
+  const outcome = readResult(result);
+  report.outcome = outcome;
+  const wiped = result.outcome === 'raided' && result.units.every((u) => u.side !== 0 || u.out);
+  if (wiped) report.wiped = true;
   w.reports = [...(w.reports ?? []), report].slice(-12);
   delete w.battle;
   sim.battleRun = null;
@@ -1133,7 +1147,8 @@ function endHomeBattle(sim: Sim, run: Battle): void {
     id: report.id,
     info: {
       from: report.other,
-      outcome: result.outcome,
+      outcome,
+      ...(wiped ? { wiped: 1, broke: report.civics.length === 1 ? report.civics[0]!.def : '' } : {}),
       collapsed: report.collapsed.length,
       civics: report.civics.length,
       lost: Object.values(report.lost).reduce((a, v) => a + (v ?? 0), 0),

@@ -231,7 +231,7 @@ export function advise(sim: Sim): Advice[] {
       severity: share > 0.2 || (soonest !== null && soonest <= 12) ? 3 : 2,
       title: `${plural(without.length, 'building')} without ${u}`,
       text: down
-        ? `The ${civicDef(down).name.toLowerCase()} is ${down.flooded ? 'under water' : `being repaired (${down.damage} h left)`}. Until then ${buy ? `buy ${u} from a neighbour (Region panel, Shift+N) or ` : ''}build ${fix}. ${when}`
+        ? `The ${civicDef(down).name.toLowerCase()} is ${down.flooded ? 'under water' : down.limping ? `being repaired after a raid, at half its power (${down.damage} h left)` : `being repaired (${down.damage} h left)`}. Until then ${buy ? `buy ${u} from a neighbour (Region panel, Shift+N) or ` : ''}build ${fix}. ${when}`
         : `Build ${fix} or connect these buildings to one by road. ${when}`,
       at: centre((dark.length ? dark : without).slice(0, 20)),
       map: u,
@@ -312,7 +312,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'utilities',
       severity: 2,
       title: `${plural(offline.length, 'city building')} out of action`,
-      text: `The ${civicDef(c).name.toLowerCase()} is ${c.flooded ? 'under water' : `being repaired (${c.damage} h left)`}. Its services are down until then.`,
+      text: `The ${civicDef(c).name.toLowerCase()} is ${c.flooded ? 'under water' : `being repaired (${c.damage} h left)`}. ${c.limping && !c.flooded ? 'It gives half its power until then.' : 'Its services are down until then.'}`,
       at: { x: c.x, z: c.z },
     });
   }

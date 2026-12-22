@@ -97,6 +97,11 @@ export const DIPLOMACY = {
   },
   /** Hours from a declaration to the war opening (the other side sees the reason and the time). */
   warningHours: 12,
+  /**
+   * A young city's grace: a computer neighbour declares no total war on a city under this many residents
+   * or this many months old, only a war a treaty ends (raids wait for `RAIDS.minPopulation` and `minMonths`).
+   */
+  grace: { population: 3_000, months: 24 },
   /** A declaration's reason, at most this many characters. */
   reasonMax: 80,
   /** Proposals lapse after this many hours. */

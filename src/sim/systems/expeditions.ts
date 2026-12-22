@@ -22,6 +22,7 @@ import { fail, ok, type CommandErr, type CommandResult } from '../commands';
 import type { Sim } from '../sim';
 import { TICKS_PER_HOUR } from '../time';
 import { civicOnline, type Civic } from '../world/civic';
+import { readAway } from '../battle/reading';
 import type { ForceIn, Outcome } from '../battle/types';
 import { travelHours, type BattleReport } from './raids';
 import { militaryCivics, militaryOf } from './war';
@@ -84,6 +85,8 @@ export interface AwayResult {
   outcome: Outcome;
   /** Our units: health after (0–1) and whether knocked out. */
   units: { id: number; hp: number; out: boolean }[];
+  /** Units of an ally's that fought beside them and weren't knocked out (none: left out). */
+  alliesLeft?: number;
   /** Their units knocked out (strength) of those that defended, and defences knocked out. */
   theirLost: number;
   theirStrength: number;
@@ -558,6 +561,8 @@ export function battleReport(sim: Sim, id: number, r: AwayResult, dryRun: boolea
       sim.events.push({ kind: 'unitLost', id: u.id, info: { kind: unit.kind } });
     } else unit.hp = Math.max(0.05, Math.min(1, Math.round(u.hp * 1000) / 1000));
   }
+  // As both cities read it: a force wiped out with little of what it came for down was beaten off.
+  const { outcome, wiped } = readAway(r);
   const sent = e.units.length;
   e.units = e.units.filter((u) => w.units.has(u));
   const n = s.region.neighbours.find((x) => x.id === e.to);
@@ -569,7 +574,7 @@ export function battleReport(sim: Sim, id: number, r: AwayResult, dryRun: boolea
     if (superStrike) superStruck(sim, n);
     else n.rival.relation = Math.max(-100, n.rival.relation - RAIDS.relationHit);
     // A raid won puts a racing neighbour's atom bomb back (M40, Hard only: no one else has a race).
-    if (r.outcome === 'raided' && n.rival.bomb) {
+    if (outcome === 'raided' && n.rival.bomb) {
       const back = setBackRival(sim, n, ATOM.spy.expedition);
       if (back > 0)
         intelResult(sim, n.id, `The raid put ${n.name}’s atom bomb race back ${spanWords(back)}`, 'good');
@@ -584,7 +589,8 @@ export function battleReport(sim: Sim, id: number, r: AwayResult, dryRun: boolea
     other: e.name,
     ours: true,
     target: e.target,
-    outcome: r.outcome,
+    outcome,
+    ...(wiped ? { wiped: true as const } : {}),
     collapsed: [],
     burning: [],
     civics: [],
@@ -612,7 +618,8 @@ export function battleReport(sim: Sim, id: number, r: AwayResult, dryRun: boolea
     id: e.id,
     info: {
       to: e.name,
-      outcome: r.outcome,
+      outcome,
+      ...(wiped ? { wiped: 1 } : {}),
       lost: Object.values(lost).reduce((a, v) => a + (v ?? 0), 0),
       destroyed: r.destroyed,
       down: r.objectives.down,

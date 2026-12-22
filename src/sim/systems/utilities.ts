@@ -1,4 +1,5 @@
 import { WINTER } from '../../data/atom';
+import { WAR_DAMAGE } from '../../data/battle';
 import { CIVIC, UTILITIES, UTILITY_USE, type Utility } from '../../data/civic';
 import { CLIMATES, WEATHER } from '../../data/climate';
 import { BLACKOUT } from '../../data/research';
@@ -64,9 +65,12 @@ export function winterSky(depth: number): PowerSky {
  * the one `sky` gives.
  */
 export function civicOutput(sim: Sim, c: Civic, u: Utility, sky?: PowerSky): number {
-  if (!civicOnline(c)) return 0;
+  // A power plant hit in a raid gives part of its power while it is repaired.
+  const limping = u === 'power' && !!c.limping && c.damage > 0 && !c.flooded && !c.build;
+  if (!civicOnline(c) && !limping) return 0;
   const def = civicDef(c);
   let out = def.output?.[u] ?? 0;
+  if (limping) out *= WAR_DAMAGE.plantOutput;
   if (u === 'power' && def.garbage?.powerPerUnit) out += c.lastDay * def.garbage.powerPerUnit; // incinerator: yesterday's burn
   if (!out) return 0;
   if (def.groundwater) {

@@ -377,6 +377,12 @@ export interface Tip {
   urgent?: true;
 }
 
+/**
+ * The city stands in a shared region (M32). A quick match's (M43) runs on one too, but its cities have
+ * no neighbours, trade or war: what a region offers isn't there.
+ */
+const inSharedRegion = (g: Game): boolean => g.region?.state === 'in' && !g.match?.active;
+
 export const TIPS: Tip[] = [
   {
     id: 'shared',
@@ -396,7 +402,7 @@ export const TIPS: Tip[] = [
       'Your city is in a shared region: the other players’ cities now stand where neighbouring towns did. ' +
       'Open the Region panel (Shift+N) to trade with them, pay into Sunfield Commons, or visit their cities. ' +
       'If war is on, a military HQ (the toolbar’s Military button, from 2,000 residents) opens the war room.',
-    when: (g) => g.region?.state === 'in',
+    when: inSharedRegion,
   },
   {
     id: 'sharedHost',
@@ -464,8 +470,8 @@ export const TIPS: Tip[] = [
       'in the Region panel (Shift+N): every city then raises forces, and a war can be declared on a ' +
       'friend. The same switch turns it off again and ends every war in plain peace.',
     when: (g) =>
-      g.region?.state === 'in' &&
-      g.region.isHost &&
+      inSharedRegion(g) &&
+      !!g.region?.isHost &&
       !(g.region.view?.rules.war ?? false) &&
       (g.region.view?.cities.length ?? 0) > 1,
   },

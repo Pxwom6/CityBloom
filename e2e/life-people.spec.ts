@@ -43,11 +43,19 @@ const people = (page: Page) => page.evaluate(() => window.__game!.getPeople());
 
 /** Play until people are out near the view, stop the clock, and pick one there is a clear line to. */
 async function pickWalker(page: Page, press: (x: number, y: number) => Promise<void>): Promise<void> {
+  let tries = 0;
   await expect(async () => {
     await page.evaluate(() => window.__game!.setSpeed(1));
     await expect
       .poll(() => page.evaluate(() => window.__game!.getWalkers().length), { timeout: 30_000 })
       .toBeGreaterThan(3);
+    // (Nobody in this street, or only behind the houses: a phone sees one side of one. Look where somebody is.)
+    if (tries++)
+      await page.evaluate((k) => {
+        const walkers = window.__game!.getWalkers();
+        const w = walkers[k % walkers.length]!;
+        window.__game!.setCamera({ x: w.x, z: w.z });
+      }, tries * 5);
     await page.evaluate(() => window.__game!.setSpeed(0));
     await frames(page, 2);
     const spots = await page.evaluate(() => {
@@ -64,6 +72,8 @@ async function pickWalker(page: Page, press: (x: number, y: number) => Promise<v
     await press(spots[0]!.x, spots[0]!.y);
     await expect(page.getByTestId('car-trip')).toBeVisible({ timeout: 5_000 });
     await expect(page.getByTestId('person-name')).toBeVisible({ timeout: 5_000 });
+    // (Not one who was on their own doorstep, and has gone in.)
+    await expect(page.getByTestId('people-tags')).toBeAttached({ timeout: 3_000 });
   }).toPass({ timeout: 90_000 });
 }
 
@@ -100,6 +110,15 @@ test('Meet a home and a passer-by, follow them, read what they write, save, and 
   await pickWalker(page, (x, y) => page.mouse.click(x, y));
   const passer = (await page.getByTestId('person-name').innerText()).trim();
   await expect(page.getByTestId('people-tags')).toContainText(passer.split(' ')[0]!);
+  // The name is theirs to click, whatever street is behind it.
+  const tag = page
+    .locator('.people-tag')
+    .filter({ hasText: passer.split(' ')[0]! })
+    .first();
+  const over = (await tag.boundingBox())!;
+  await page.mouse.click(over.x + over.width / 2, over.y + over.height / 2);
+  await expect(page.getByTestId('person-name')).toHaveText(passer);
+  await expect(page.getByTestId('car-trip')).toBeVisible();
   // They get where they are going while the player is still reading: their card stays, to be followed from.
   await page.evaluate(() => window.__game!.setSpeed(3));
   await expect(page.getByTestId('car-trip')).toHaveCount(0, { timeout: 90_000 });

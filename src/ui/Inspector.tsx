@@ -659,13 +659,13 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
   const game = useGameUpdates(300);
   const car = walker ? game.renderer.pedestrians.walker(id) : game.renderer.traffic.car(id);
   const name = (bid: number) => {
-    if (!bid) return 'the regional highway';
+    if (!bid) return 'Regional highway';
     const b = game.world.buildings.get(bid);
-    if (b) return ZONED_DEFS.get(b.def)?.name ?? 'a building';
+    if (b) return ZONED_DEFS.get(b.def)?.name ?? 'Building';
     // Rail freight (M20): trucks to and from a terminal.
     const c = game.world.civics.get(bid);
-    if (c) return `the ${(CIVIC.get(c.def)?.name ?? 'building').toLowerCase()}`;
-    return 'a building (since demolished)';
+    if (c) return CIVIC.get(c.def)?.name ?? 'City building';
+    return 'A building, since gone';
   };
   if (!car)
     return (
@@ -1420,7 +1420,7 @@ function BuildingInspector({ id }: { id: number | null }) {
             <Supply label="Water" v={d.water} />
             <Supply label="Sewage" v={d.sewage} />
             <dt>Garbage waiting</dt>
-            <dd class={d.garbage >= 20 ? 'neg' : ''}>{d.garbage} units</dd>
+            <dd class={d.garbage >= 20 ? 'neg' : ''}>{plural(d.garbage, 'unit')}</dd>
           </>
         )}
       </dl>

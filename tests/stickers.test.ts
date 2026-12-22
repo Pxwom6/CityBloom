@@ -251,6 +251,41 @@ describe('the looks', () => {
     expect(look()).toEqual(own);
   });
 
+  it('the town’s flag flies at the gates of its schools, parks and stations, whatever the shops do', () => {
+    const sim = newSim({ disasters: false });
+    buildTown(sim);
+    rich(sim);
+    const w = worldOf(sim);
+    const props = new StreetProps(w, new RoadRenderer(w));
+    const size = () => {
+      props.update(100, true);
+      return (props.group.children as Mesh[]).reduce(
+        (n, m) => n + m.geometry.getAttribute('position').count,
+        0,
+      );
+    };
+    wearLooks({});
+    const bare = size();
+    wearLooks({ flag: 'flag-stripes' });
+    const shops = size();
+    // A power plant flies nothing; a school does; and it goes when the school does.
+    const add = (def: string) => {
+      const id = placeNear(sim, def, { x: 300, z: connectPoint(sim).z }, 900);
+      const c = sim.state.civics.get(id)!;
+      const [{ net }, { civics }] = [sim.collectFrame(), { civics: { upserts: [c], removed: [] } }];
+      void net;
+      w.applyFrame({ ...structuredClone(sim.collectFrame()), civics } as never);
+      return id;
+    };
+    add('wind');
+    expect(size()).toBe(shops);
+    add('primary');
+    const flown = size() - shops;
+    expect(flown).toBeGreaterThan(60);
+    wearLooks({});
+    expect(size()).toBe(bare);
+  });
+
   it('a flag is cut into pieces that cover it once', () => {
     for (const id of Object.keys(FLAGS)) {
       const area = flagPieces(id)!.reduce((n, p) => n + (p.x1 - p.x0) * (p.y1 - p.y0), 0);

@@ -636,7 +636,7 @@ export const STICKER: ReadonlyMap<string, StickerDef> = new Map(STICKERS.map((s)
 export type LookKind = 'lamp' | 'bench' | 'car' | 'bus' | 'roof' | 'flag';
 export const LOOK_KINDS: readonly { id: LookKind; name: string; own: string }[] = [
   { id: 'lamp', name: 'Street lamps', own: 'Plain' },
-  { id: 'bench', name: 'Benches', own: 'Wood' },
+  { id: 'bench', name: 'Street benches', own: 'Wood' },
   { id: 'car', name: 'Cars', own: 'Mixed' },
   { id: 'bus', name: 'Buses', own: 'Yellow' },
   { id: 'roof', name: 'Roofs', own: 'As built' },

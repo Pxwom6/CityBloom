@@ -11,6 +11,10 @@
 #ui:is([data-width='m'], [data-width='l']):has([data-testid='paper-panel']) .guide.beside-panel {
   left: calc(35rem + 2 * var(--space-3));
 }
+#ui:is([data-width='m'], [data-width='l']):has(aside.life.panel[data-testid='paper-panel']) .battle-bar {
+  left: calc(35rem + 2 * var(--space-3));
+  max-width: min(36rem, calc(100vw - 35rem - 3 * var(--space-3)));
+}
 #ui[data-phone][data-orient='landscape'] .life.panel[data-testid='paper-panel'] {
   width: min(30rem, 62vw);
 }

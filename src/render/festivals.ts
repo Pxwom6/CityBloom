@@ -13,7 +13,7 @@ import { Color, Group, Mesh, MeshLambertMaterial, Vector3, type BufferGeometry }
 import type { ClientWorld } from '../client/world';
 import { prefersReducedMotion, type Quality } from '../client/settings';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
-import { FESTIVAL, type FestivalId } from '../data/festivals';
+import { FESTIVAL, rocketsLast, type FestivalId } from '../data/festivals';
 import type { SoundName } from '../audio/sounds';
 import type { FestivalNow } from '../sim/systems/festivals';
 import type { TripSample } from '../sim/systems/traffic';
@@ -168,6 +168,10 @@ interface Fair {
 export class FestivalEffects {
   readonly group = new Group();
   readonly stats: FestivalStats = { sparks: 0, lights: 0, crowd: 0, stalls: 0, closed: 0, stands: 0, ms: 0 };
+  /** Shells open at their widest now: a photographer waits for a couple. */
+  get bloom(): number {
+    return this.fireworks.bloom;
+  }
   quality: FestivalQuality = FESTIVAL_QUALITY.high;
   /** The traffic, for people to step aside from what still comes through (set by the renderer). */
   flow: RoadFlow | null = null;
@@ -624,7 +628,7 @@ export class FestivalEffects {
     // The fireworks: once it is dark, over the festival's last hours, done as it closes.
     let k: number | null = null;
     if (plan.rockets.length && night > 0.6) {
-      const last = now.id === 'newyear' ? (now.size === 'big' ? 270 : 150) : now.size === 'big' ? 130 : 80;
+      const last = rocketsLast(now.id, now.size === 'big');
       const from = span - last;
       if (t > from && t < span - 12) k = (t - from) / (last - 12);
     }

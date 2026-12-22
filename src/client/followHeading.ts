@@ -1,3 +1,6 @@
+/** The camera's turn behind something heading this way (radians, x towards z). */
+export const behind = (heading: number): number => Math.atan2(-Math.cos(heading), -Math.sin(heading));
+
 /**
  * Which way the follow camera looks (photo mode, M16): behind what it follows, from how that has
  * been moving, smoothed. The turn is counted on from the last one the short way round, so heading

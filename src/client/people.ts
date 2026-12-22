@@ -18,6 +18,7 @@ import { hourOfDay } from '../sim/time';
 import { BState } from '../sim/world/buildings';
 import type { SaveMeta } from '../sim/save';
 import type { LifeMeta, LifePart } from './cityLife';
+import { clearest } from './clearView';
 import {
   begin as beginDiary,
   cleanFollowed,
@@ -91,6 +92,8 @@ const STALE_MS = 2_000;
 const OLD_MS = 10_000;
 const HOMES_KEPT = 60;
 const MET_KEPT = 400;
+/** How far apart the doors are that the player is introduced at, where the town has the streets for it (m). */
+const APART = 220;
 /** Between questions for the followed (ms). */
 const ASK_MS = 1_000;
 /** Hours somebody is at work, and at school. */
@@ -109,6 +112,8 @@ export class People implements LifePart {
   private called = new Set<number>();
   /** The walker or car last looked at, and its trip: they may arrive while the player is reading. */
   lastTrip: { kind: 'walker' | 'car'; id: number; trip: TripSample; back: boolean } | null = null;
+  /** The name on the map under a pointer, and whose it is (the page's name tags say; none while none are up). */
+  tagAt: (x: number, y: number) => { kind: 'walker' | 'car'; id: number } | null = () => null;
   /** A city of the player's own is open: a lesson's town, or a match's, keeps no diaries. */
   live = false;
   /** The tick each diary was last read up to, this session. */
@@ -486,7 +491,7 @@ export class People implements LifePart {
     }
     const home = g.world.buildings.get(f.id.home);
     if (!home) return null;
-    this.goTo(home, 130);
+    this.goTo(home, 130, home.id);
     g.select({ kind: 'building', id: home.id });
     return say(
       hour >= 22 || hour < 6
@@ -495,16 +500,30 @@ export class People implements LifePart {
     );
   }
 
-  private goTo(at: { x: number; z: number }, distance: number): void {
+  /** To somebody, or (`home`) to a door: looking as the player was, or from the first side nothing is in front of. */
+  private goTo(at: { x: number; z: number }, distance: number, home?: number): void {
     // (`flyTo` clears a phone's sheets out of the way; the view goes closer than it would.)
     this.game.flyTo({ x: at.x, z: at.z });
-    this.game.renderer.controller.setPose({ distance }, false);
+    const { controller } = this.game.renderer;
+    const { yaw, tilt } = controller.goal;
+    const round = [0, 0.6, -0.6, 1.2, -1.2, 2, -2, Math.PI].map((turn) => yaw + turn);
+    // (Low down, as it is left after watching fireworks, the houses in front hid the one gone to.)
+    const low = Math.max(tilt, 0);
+    controller.setPose(clearest(this.game.world, at, round, distance, { low, but: home }), false);
   }
 
-  /** A lived-in home near a spot, for somebody to say hello to: the nearest that isn't one of the followed's. */
-  homeNear(at: { x: number; z: number }): number | null {
+  /**
+   * A lived-in home near a spot, for somebody to say hello to: the nearest that isn't one of the followed's.
+   * `apart`: and at least this far (m) from everybody met so far.
+   */
+  homeNear(at: { x: number; z: number }, apart = 0): number | null {
     const w = this.game.world;
     const taken = new Set([...this.called, ...this.followed.map((f) => f.id.home)]);
+    const met = apart
+      ? [...[...this.called].map((id) => w.buildings.get(id)), ...this.followed.map((f) => f.at)].filter(
+          (x) => !!x,
+        )
+      : [];
     for (const reach of [120, 400, 1_500, 12_000]) {
       let best: number | null = null;
       let bd = Infinity;
@@ -512,7 +531,8 @@ export class People implements LifePart {
         const b = w.buildings.get(id)!;
         if (b.zone !== ZONE_R || b.state !== BState.Active || taken.has(id)) continue;
         const d = Math.hypot(b.x - at.x, b.z - at.z);
-        if (d < bd) [best, bd] = [id, d];
+        if (d >= bd || met.some((m) => Math.hypot(b.x - m.x, b.z - m.z) < apart)) continue;
+        [best, bd] = [id, d];
       }
       if (best !== null) return best;
     }
@@ -520,11 +540,12 @@ export class People implements LifePart {
   }
 
   /** Somebody of the nearest home to a spot (a grown-up, if one is in); null when nobody lives in town yet. */
-  private async someoneNear(at: {
-    x: number;
-    z: number;
-  }): Promise<{ person: Person; facts: HomeFacts } | null> {
-    const id = this.homeNear(at);
+  private async someoneNear(
+    at: { x: number; z: number },
+    apart = 0,
+  ): Promise<{ person: Person; facts: HomeFacts } | null> {
+    // (A town of one street is all next door.)
+    const id = this.homeNear(at, apart) ?? this.homeNear(at);
     if (id === null) return null;
     const facts = this.homes.get(id)?.facts ?? (await this.ask(id));
     if (!facts?.lived) return null;
@@ -533,10 +554,14 @@ export class People implements LifePart {
     return person ? { person, facts } : null;
   }
 
-  /** Be introduced to somebody near the view, which goes to their door. Null when nobody lives in town yet. */
+  /**
+   * Be introduced to somebody near the view, which goes to their door. Null when nobody lives in town yet.
+   * The next is from another part of town: the nearest door each time was the next door along, and all six
+   * lived on one street.
+   */
   async introduce(): Promise<Person | null> {
     const spot = this.game.renderer.controller.current;
-    let who = await this.someoneNear(spot);
+    let who = await this.someoneNear(spot, APART);
     // (Every door in town has been knocked on: round again.)
     if (!who && this.called.size) {
       this.called.clear();
@@ -544,7 +569,7 @@ export class People implements LifePart {
     }
     if (!who) return null;
     this.called.add(who.facts.id);
-    this.goTo(who.facts, 130);
+    this.goTo(who.facts, 130, who.facts.id);
     this.introduced = who.person.id;
     this.game.select({ kind: 'building', id: who.facts.id });
     return who.person;

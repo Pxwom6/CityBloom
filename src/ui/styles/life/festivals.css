@@ -337,23 +337,23 @@
   text-align: center;
   line-height: 1.2;
 }
-.match-score {
+.club-score {
   display: grid;
   justify-items: center;
   min-width: 5.5rem;
   text-align: center;
 }
-.match-score strong {
+.club-score strong {
   font-family: var(--font-display);
   font-size: var(--font-size-xxl);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
-.match-score em {
+.club-score em {
   font-style: normal;
   font-weight: var(--font-weight-medium);
 }
-.match-today .match-score small {
+.match-today .club-score small {
   color: #ffd25e;
   font-size: var(--font-size-sm);
 }
@@ -453,7 +453,7 @@
   font-weight: var(--font-weight-bold);
 }
 
-.match-results {
+.club-results {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
@@ -461,16 +461,16 @@
   padding: 0;
   list-style: none;
 }
-.match-results li {
+.club-results li {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
-.match-results span {
+.club-results span {
   flex: 1;
   min-width: 0;
 }
-.match-results b {
+.club-results b {
   display: grid;
   place-items: center;
   flex: none;
@@ -480,10 +480,10 @@
   background: #5d6875;
   color: #fff;
 }
-.match-results .win b {
+.club-results .win b {
   background: var(--color-positive);
 }
-.match-results .loss b {
+.club-results .loss b {
   background: var(--color-negative);
 }
 

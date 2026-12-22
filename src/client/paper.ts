@@ -31,7 +31,7 @@ import {
   type LetterTemplate,
 } from '../data/paperSmalls';
 import { seasonOf, type WeatherKind } from '../data/climate';
-import { FESTIVAL } from '../data/festivals';
+import { FESTIVAL, rocketsLast } from '../data/festivals';
 import { calendarMonth, dateOf } from '../sim/time';
 import type { BudgetReport, BuildingDetails, CityStats, FrameDiff, Query } from '../sim/protocol';
 import type { FestivalsReport } from '../sim/systems/festivals';
@@ -313,7 +313,9 @@ export function furnish(
   );
   const to = outlook(s, issue.month);
   // (Nobody needs the other glove in a month that will be warm all the same.)
-  const next = OUTLOOK[to === 'colder' && log.low >= 14 ? 'cooler' : to];
+  const next = rested(OUTLOOK[to === 'colder' && log.low >= 14 ? 'cooler' : to], (w) =>
+    before.findIndex((i) => i.weather?.next === w),
+  );
   if (log.high > -Infinity)
     issue.weather = {
       kind,
@@ -592,6 +594,8 @@ interface Party {
   key: string;
   civic: number;
   span: number;
+  /** Rockets are going up over it. */
+  sky: boolean;
 }
 
 /**
@@ -603,12 +607,15 @@ export function partyNow(stats: CityStats, tick: number): Party | null {
   const { now, match } = f ?? {};
   if (now) {
     const { looks } = FESTIVAL.get(now.id)!;
-    const from = looks.includes('fireworks') ? now.until - 70 : (now.from + now.until) / 2;
+    const sky = looks.includes('fireworks');
+    const big = now.size === 'big';
+    // (From the middle of the rockets: a town hurrying along has only a few seconds of them.)
+    const from = sky ? now.until - rocketsLast(now.id, big) * 0.6 : (now.from + now.until) / 2;
     if (tick >= from && tick < now.until - 15)
-      return { key: `${now.id}:${now.from}`, civic: now.civic, span: now.size === 'big' ? 100 : 78 };
+      return { key: `${now.id}:${now.from}`, civic: now.civic, span: big ? 100 : 78, sky };
   }
   if (match?.final && tick >= match.kickOff + 20 && tick < match.until)
-    return { key: `final:${match.kickOff}`, civic: match.civic, span: 165 };
+    return { key: `final:${match.kickOff}`, civic: match.civic, span: 165, sky: false };
   return null;
 }
 
@@ -709,7 +716,7 @@ export class Paper implements LifePart {
     this.snapping = p.key;
     const { game, turn } = this;
     const at = game.world.civics.get(p.civic);
-    const shot = at && (await photograph(game, at, { span: p.span, now: true }, p.civic));
+    const shot = at && (await photograph(game, at, { span: p.span, now: true, sky: p.sky }, p.civic));
     if (!shot || turn !== this.turn) return;
     // (It waited for the player to let go of the map, and everybody went home.)
     if (partyNow(game.world.stats, game.world.stats.tick)?.key !== p.key) return;

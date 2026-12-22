@@ -247,6 +247,7 @@ export class TrafficRenderer {
     // Not on top of what is already there (M19), and not on a level crossing or its rails (Phase 2
     // review: a trip can start at a crossing's own node).
     const t = this.flow.setOut(legs[0]!, c.half);
+    if (t === null) return;
     if (!this.flow.free(legs[0]!, t, c.line, c.half) || this.flow.nearCrossing(legs[0]!, t, 12)) return;
     this.cars.push(c);
     this.flow.add(c, 0, t);

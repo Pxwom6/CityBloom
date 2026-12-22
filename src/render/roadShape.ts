@@ -87,6 +87,10 @@ export interface NodeInfo {
   reach: Map<number, number>;
   /** How far from the middle people cross it on foot: its zebra, or the junction's edge. */
   foot: Map<number, number>;
+  /** How far from the middle each road's kerbs end and the corners' begin, as the junction is drawn. */
+  edge: Map<number, number>;
+  /** Roads too short for a crossing clear of the junction: people go round another way if they can. */
+  tight: Set<number>;
 }
 
 /** Speed round a roundabout's ring, metres per tick (about 25 km/h at VEHICLE_SPEED_SCALE). */
@@ -268,6 +272,8 @@ export class RoadShape {
       clear: new Map(),
       reach: new Map(),
       foot: new Map(),
+      edge: new Map(),
+      tight: new Set(),
     };
     if (!n || segs.length < 2) return info;
     const roads = segs.filter((s) => !isRail(net.segment(s).type));
@@ -277,6 +283,7 @@ export class RoadShape {
       info.stop.set(seg, Math.min(stop, most));
       info.clear.set(seg, Math.min(clear, most));
       info.foot.set(seg, Math.min(foot, most));
+      if (foot > most) info.tight.add(seg);
     };
     const kind = this.world.junctionKind(id);
     if (kind === 'roundabout') {
@@ -317,6 +324,7 @@ export class RoadShape {
         Math.max(widest, widest / Math.tan(Math.min(gap, Math.PI * 0.999) / 2)),
       );
       const over = trim + ZEBRA.from;
+      info.edge.set(q.s, trim);
       if (zebra && q.st.town) set(q.s, trim + ZEBRA.stop + 0.7, over + ZEBRA.depth, over + ZEBRA.depth / 2);
       else set(q.s, trim + 1.6, trim, trim - 0.2);
     });

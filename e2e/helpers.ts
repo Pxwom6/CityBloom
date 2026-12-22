@@ -83,11 +83,26 @@ export async function keepNotices(page: Page): Promise<void> {
   });
 }
 
-export async function shot(page: Page, name: string): Promise<void> {
-  // (The loading screen fades for half a second after the game is ready.)
+/**
+ * Before a picture is kept: the loading screen has gone (it fades for half a second after the game is
+ * ready), and the new city screen's lands are drawn on their cards (one at a time, once it is up).
+ */
+export async function settled(page: Page): Promise<void> {
   await page.locator('#boot').waitFor({ state: 'hidden' });
+  const lands = page.locator('[data-testid^="preset-"]');
+  if (await lands.count())
+    await lands
+      .last()
+      .locator('img')
+      .waitFor({ timeout: 30_000 })
+      .catch(() => undefined);
+}
+
+export async function shot(page: Page, name: string): Promise<void> {
+  await settled(page);
   await page.evaluate(() => window.__game!.waitFrames(2));
-  await page.screenshot({ path: `docs/screenshots/${name}.png` });
+  // (What is still fading in is shown as it ends up.)
+  await page.screenshot({ path: `docs/screenshots/${name}.png`, animations: 'disabled' });
 }
 
 /** Same planned town as tests/helpers.ts `buildTown`, dispatched through the test API. */

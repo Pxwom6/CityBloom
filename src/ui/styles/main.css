@@ -113,14 +113,6 @@ body {
 .join-prompt p {
   margin: 0;
 }
-.join-prompt-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-.join-prompt-actions a.btn {
-  text-decoration: none;
-}
 
 /* Generic surfaces */
 .panel {
@@ -667,7 +659,7 @@ body {
   color: var(--color-text-muted);
 }
 
-/* Game shell: main menu, new game, pause menu, save/load, settings */
+/* Game shell: what the menu screens stand on (the screens themselves are menus.css and menus/). */
 .shell {
   position: absolute;
   inset: 0;
@@ -691,39 +683,6 @@ body {
   from {
     opacity: 0;
   }
-}
-.shell-main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  width: min(24rem, 100%);
-  color: var(--color-text-inverse);
-}
-/*
- * The main menu hangs from the top (Menu tidy), so its title stays put when a sub-menu takes the main
- * buttons' place; a window too short for it scrolls from its top, never cutting the title off.
- */
-.shell.menu > .shell-main {
-  align-self: start;
-  margin-top: max(0px, calc(var(--vh) * 12) - var(--space-4));
-}
-.shell-title {
-  margin: 0;
-  font-size: calc(var(--font-size-xxl) * 1.6);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
-}
-.shell-tagline {
-  margin: var(--space-2) 0 0;
-  font-size: var(--font-size-lg);
-  opacity: 0.9;
-}
-.shell-nav {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 .shell-btn {
   appearance: none;
@@ -761,512 +720,20 @@ body {
   opacity: 0.55;
   cursor: default;
 }
-.shell-btn.primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent-strong);
-  color: #fff;
-}
-/* As specific as the plain hover rule, so hovering keeps the white label on blue. */
-@media (hover: hover) {
-  .shell-btn.primary:hover:not(:disabled) {
-    background: var(--color-accent-strong);
-  }
-}
 .shell-btn.quiet {
   background: transparent;
   box-shadow: none;
-}
-/* A secondary entry on the main menu's dark backdrop (Install): smoked glass, light text. */
-.shell-btn.ghost {
-  background: rgba(18, 26, 36, 0.5);
-  border-color: rgba(246, 243, 234, 0.35);
-  color: var(--color-text-inverse);
-  box-shadow: none;
-}
-@media (hover: hover) {
-  .shell-btn.ghost:hover:not(:disabled) {
-    background: rgba(18, 26, 36, 0.66);
-  }
-}
-.shell-btn .slot-meta {
-  color: inherit;
-  font-size: inherit;
 }
 .shell-btn small {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-normal);
   opacity: 0.8;
 }
-/*
- * The main menu tidied (Menu tidy): Play, Multiplayer and Create open sub-menus in place of the main
- * buttons (a chevron says so), with Back; the week's challenge is a card under the buttons; Send an
- * idea, Report a problem and Install sit in a quiet row beside the version.
- */
-.shell-btn.has-sub {
-  position: relative;
-  padding-right: calc(var(--space-4) + 1.4rem);
-}
-.shell-btn.has-sub::after {
-  content: '›';
-  position: absolute;
-  right: var(--space-4);
-  top: 50%;
-  transform: translateY(-52%);
-  font-size: 1.6em;
-  font-weight: var(--font-weight-normal);
-  line-height: 1;
-  opacity: 0.55;
-}
-.menu-tutorial {
-  appearance: none;
-  align-self: flex-start;
-  margin: calc(var(--space-1) * -1) 0 var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-inverse);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  text-align: left;
-  cursor: pointer;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
-}
-.menu-tutorial b {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-@media (hover: hover) {
-  .menu-tutorial:hover b {
-    text-decoration-thickness: 2px;
-  }
-}
-.menu-sub {
-  gap: var(--space-3);
-}
-.menu-sub-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-.menu-back {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
-  border: 1px solid rgba(246, 243, 234, 0.35);
-  border-radius: var(--radius-md);
-  background: rgba(18, 26, 36, 0.5);
-  color: var(--color-text-inverse);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .menu-back:hover {
-    background: rgba(18, 26, 36, 0.7);
-  }
-}
-.menu-back svg {
-  width: 1.1em;
-  height: 1.1em;
-}
-.menu-sub-title {
-  margin: 0;
-  font-size: var(--font-size-xl);
-  font-weight: 700;
-  color: var(--color-text-inverse);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.4);
-}
-.menu-items {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.menu-join {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: var(--shadow-sm);
-}
-.menu-join-label {
-  font-weight: var(--font-weight-medium);
-}
-.menu-join-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.menu-join-row input {
-  flex: 1;
-  min-width: 0;
-  font: inherit;
-  font-size: var(--font-size-md);
-  letter-spacing: 0.06em;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: #fff;
-  color: var(--color-text);
-  user-select: text;
-}
-.menu-join-row .btn {
-  flex: none;
-  padding-left: var(--space-4);
-  padding-right: var(--space-4);
-}
-.menu-join .segmented {
-  align-self: stretch;
-}
-.menu-join .segmented button {
-  flex: 1;
-}
-.menu-join-hint {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
-.menu-join .friends-problem {
-  margin: 0;
-}
-.menu-card {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid rgba(246, 243, 234, 0.3);
-  border-radius: var(--radius-md);
-  background: rgba(18, 26, 36, 0.55);
-  color: var(--color-text-inverse);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-out);
-}
-@media (hover: hover) {
-  .menu-card:hover {
-    background: rgba(18, 26, 36, 0.72);
-  }
-}
-.menu-card:focus-visible,
-.menu-back:focus-visible,
-.menu-tutorial:focus-visible,
-.menu-link:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.menu-card-icon {
-  flex: none;
-  width: 1.4rem;
-  height: 1.4rem;
-  color: var(--color-warning);
-}
-.menu-card-text {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.35;
-}
-.menu-card-go {
-  flex: none;
-  font-size: 1.4em;
-  line-height: 1;
-  opacity: 0.6;
-}
-.shell-foot.menu-foot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  opacity: 1;
-}
-.menu-quiet {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-1);
-  margin-left: calc(var(--space-2) * -1);
-}
-.menu-link {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35em;
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-text-inverse);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  opacity: 0.88;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
-}
-@media (hover: hover) {
-  .menu-link:hover {
-    opacity: 1;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-}
-.menu-link svg {
-  width: 1.15em;
-  height: 1.15em;
-}
-.menu-install-note {
-  flex-basis: 100%;
-  padding: 0 var(--space-2) var(--space-1);
-  color: var(--color-text-inverse);
-  font-size: var(--font-size-xs);
-}
-.menu-version {
-  opacity: 0.7;
-}
-/* By touch (phones, and tablets too), every press on the main menu at least 44 px. */
-@media (pointer: coarse) {
-  :is(
-    .menu-link,
-    .menu-back,
-    .menu-tutorial,
-    .menu-card,
-    .menu-join .btn,
-    .menu-join input,
-    .menu-join .segmented button
-  ) {
-    min-height: 44px;
-  }
-}
-#ui[data-phone]
-  :is(
-    .menu-link,
-    .menu-back,
-    .menu-tutorial,
-    .menu-card,
-    .menu-join .btn,
-    .menu-join input,
-    .menu-join .segmented button
-  ) {
-  min-height: 44px;
-}
-.shell-nav.compact .shell-btn {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--font-size-sm);
-}
-.shell-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.settings-note {
-  margin: 0 0 var(--space-2);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-.shell-foot {
-  font-size: var(--font-size-xs);
-  opacity: 0.7;
-}
-.shell-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  width: min(34rem, 100%);
-  max-height: calc(100% - var(--space-4));
-  padding: var(--space-4) var(--space-5);
-  background: var(--color-surface-strong);
-  box-shadow: var(--shadow-lg);
-  overflow: auto;
-}
-.shell-card header {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.shell-card h2 {
-  margin: 0;
-  font-size: var(--font-size-xl);
-}
-.shell-card h3 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--color-text-muted);
-}
-.pause-menu {
-  width: min(21rem, 100%);
-}
-/* Report a problem, and the one sentence about crash reports (M41). */
-.learn-screen {
-  width: min(36rem, 100%);
-}
-.learn-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.learn-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-}
-.learn-item.done {
-  border-color: var(--color-positive);
-}
-.learn-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 .learn-tick {
   color: var(--color-positive);
 }
 .learn-note {
   color: var(--color-accent-strong);
-}
-.report-screen {
-  width: min(32rem, 100%);
-}
-.report-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.report-note {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.report-note textarea {
-  width: 100%;
-  resize: vertical;
-  font: inherit;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm, 6px);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-.report-preview {
-  width: 100%;
-  max-height: 9rem;
-  object-fit: contain;
-  border-radius: var(--radius-sm, 6px);
-  border: 1px solid var(--color-border);
-}
-.report-lines {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  font-size: var(--font-size-sm);
-}
-.report-lines div {
-  display: grid;
-  grid-template-columns: 9rem 1fr;
-  gap: var(--space-2);
-}
-.report-lines dt {
-  color: var(--color-text-muted);
-}
-.report-lines dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.shell-notice {
-  color: var(--color-text);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  max-width: 34rem;
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--font-size-sm);
-  background: var(--color-surface-strong);
-  border-radius: var(--radius-md, 8px);
-  box-shadow: var(--shadow-sm);
-}
-.shell-notice .btn {
-  flex: none;
-  align-self: center;
-}
-.shell-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-.new-game {
-  width: min(46rem, 100%);
-}
-.new-game-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: var(--space-5);
-}
-.new-game-map {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.map-preview {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-strong);
-  image-rendering: auto;
-}
-.preset-list {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-1);
-}
-.preset {
-  appearance: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.preset strong {
-  font-size: var(--font-size-sm);
-}
-.preset span {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  line-height: 1.25;
-}
-.preset.active {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-}
-.new-game-form,
-.settings-grid section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
 }
 .field {
   display: flex;
@@ -1291,13 +758,6 @@ body {
 }
 .field input[type='range'] {
   accent-color: var(--color-accent);
-}
-.field-row {
-  display: flex;
-  gap: var(--space-2);
-}
-.field-row input {
-  flex: 1;
 }
 .check {
   display: flex;
@@ -1339,14 +799,6 @@ body {
   font-weight: var(--font-weight-medium);
   box-shadow: var(--shadow-sm);
 }
-.settings-screen {
-  width: min(44rem, 100%);
-}
-.settings-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5) var(--space-6);
-}
 .btn.small {
   align-self: flex-start;
   font-size: var(--font-size-xs);
@@ -1365,27 +817,6 @@ body {
   opacity: 0.55;
   cursor: default;
 }
-.save-new {
-  display: flex;
-  gap: var(--space-2);
-}
-.save-new input {
-  flex: 1;
-}
-.slot-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  max-height: 22rem;
-  overflow: auto;
-}
-.slot-list.empty {
-  padding: var(--space-4) 0;
-  text-align: center;
-}
 .slot {
   display: flex;
   align-items: center;
@@ -1396,14 +827,6 @@ body {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
 }
-.slot-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.slot-text strong {
-  font-size: var(--font-size-sm);
-}
 .slot-meta {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
@@ -1413,12 +836,6 @@ body {
   align-items: center;
   gap: var(--space-1);
   flex-shrink: 0;
-}
-@media (max-width: 720px) {
-  .new-game-body,
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Tutorial and tips */
@@ -1657,22 +1074,6 @@ body {
   60% {
     box-shadow: 0 0 0 7px rgba(255, 176, 0, 0);
   }
-}
-.volume-row {
-  display: grid;
-  grid-template-columns: 4.5rem 1fr 2rem;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 2px 0;
-}
-.volume-row input {
-  width: 100%;
-  accent-color: var(--color-accent);
-}
-.volume-row .val {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-muted);
 }
 .volume-mute {
   display: flex;
@@ -2679,10 +2080,12 @@ body {
   padding: 0 0.35em;
   border-radius: var(--radius-pill);
   font-size: var(--font-size-xs);
-  color: #fff;
+  /* (White on the amber couldn't be read, 2.36:1.) */
+  color: var(--color-text);
   background: var(--color-warning);
 }
 .advisors-btn .badge.urgent {
+  color: #fff;
   background: var(--color-negative);
 }
 .advisors {
@@ -3392,135 +2795,6 @@ body {
   gap: var(--space-2);
   margin: var(--space-2) 0;
 }
-.scenarios {
-  width: min(52rem, 100%);
-}
-.scenarios-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: var(--space-4);
-  min-height: 0;
-}
-.scenario-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.scenario-item {
-  appearance: none;
-  width: 100%;
-  display: grid;
-  grid-template-columns: 4.5rem 1fr auto;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.scenario-item img {
-  width: 4.5rem;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 4px;
-  background: var(--color-surface-sunken);
-}
-.scenario-item-text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.scenario-item-text strong {
-  font-size: var(--font-size-sm);
-}
-.scenario-item-text span {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  line-height: 1.25;
-}
-.scenario-item.active {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-}
-.scenario-detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--font-size-sm);
-}
-.scenario-detail p {
-  margin: 0 0 var(--space-2);
-}
-.scenario-preview {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-surface-sunken);
-}
-.scenario-detail .scenario-name {
-  margin: var(--space-2) 0 0;
-  font-size: var(--font-size-lg);
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--color-text);
-}
-.scenario-goals {
-  margin: 0 0 var(--space-2);
-  padding-left: 1.2em;
-}
-.scenario-time,
-.scenario-stars-rules {
-  font-size: var(--font-size-sm);
-}
-.scenario-best {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.scenario-modal {
-  width: min(32rem, 92vw);
-  max-height: calc(100% - var(--space-5));
-  overflow: auto;
-}
-.scenario-modal h3 {
-  margin: var(--space-3) 0 var(--space-1);
-  font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--color-text-muted);
-}
-.scenario-modal p {
-  margin: 0 0 var(--space-2);
-}
-.scenario-hints {
-  margin: var(--space-2) 0 0;
-  padding-left: 1.2em;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-.scenario-modal.won h2 {
-  color: var(--color-positive);
-}
-.scenario-star-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  font-size: var(--font-size-sm);
-}
-.scenario-star-list li.missed {
-  color: var(--color-text-muted);
-  text-decoration: line-through;
-}
 .goals-btn {
   align-items: flex-start;
   overflow: hidden;
@@ -3556,33 +2830,6 @@ body {
 .goals-btn :is(.goals-label, .goals-count),
 .topbar .label-short {
   display: none;
-}
-.goal-list {
-  list-style: none;
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.goal-head {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--font-size-sm);
-}
-.goal-list li.met .goal-head strong {
-  color: var(--color-positive);
-}
-.goal-list li.met .milestone-bar span {
-  background: var(--color-positive);
-}
-#ui[data-width='s'] .scenarios-body,
-#ui[data-width='xs'] .scenarios-body {
-  grid-template-columns: 1fr;
-  /* The list scrolls inside the card: squeezed, its last rows ran on beneath Back and Play. */
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 /* Roads in the inspector (M19): which way it runs, and the junctions at its ends */
@@ -4034,39 +3281,6 @@ body {
 }
 
 /* ---------------------------------------------------------------- playing with friends (M30) */
-.friends {
-  width: min(44rem, calc(100vw - 2rem));
-}
-.friends-profile {
-  display: flex;
-  gap: var(--space-4, 1rem);
-  flex-wrap: wrap;
-  align-items: flex-end;
-  margin-bottom: var(--space-3, 0.75rem);
-}
-.friends-profile .field {
-  flex: 1 1 12rem;
-}
-.swatches {
-  display: flex;
-  gap: 0.375rem;
-  flex-wrap: wrap;
-}
-.swatch {
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
-  cursor: pointer;
-}
-.swatch.on {
-  border-color: var(--color-text);
-}
-.swatch:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
 .friends-ways {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -4349,14 +3563,6 @@ body {
   height: 60px;
   object-fit: cover;
   border-radius: var(--radius-sm);
-}
-.friends-region {
-  border-top: 1px solid var(--color-border);
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
-}
-.friends-region .field {
-  flex: 1 1 9rem;
 }
 .visit-banner {
   position: fixed;
@@ -6828,48 +6034,6 @@ body {
   padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-right))
     max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
 }
-#ui[data-phone] .shell-card {
-  width: 100%;
-  max-width: 40rem;
-  padding: var(--space-3) var(--space-4);
-}
-#ui[data-phone] .shell.menu .shell-card {
-  justify-self: stretch;
-}
-/*
- * A phone held sideways (Menu tidy): the title and the quiet row on the left, the buttons and the
- * week's card on the right, so the whole menu fits the short screen.
- */
-#ui[data-phone][data-orient='landscape'] .shell.menu > .shell-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  grid-auto-rows: min-content;
-  column-gap: var(--space-6);
-  row-gap: var(--space-3);
-  width: min(56rem, 100%);
-  margin-top: 0;
-}
-#ui[data-phone][data-orient='landscape'] .shell-main > .shell-brand {
-  grid-column: 1;
-  grid-row: 1;
-}
-#ui[data-phone][data-orient='landscape'] .shell-main > .shell-nav {
-  grid-column: 2;
-  grid-row: 1 / span 3;
-}
-#ui[data-phone][data-orient='landscape'] .shell-main > .menu-card {
-  grid-column: 2;
-  grid-row: 4;
-}
-#ui[data-phone][data-orient='landscape'] .shell-main > .shell-notice {
-  grid-column: 1;
-  grid-row: 2;
-}
-#ui[data-phone][data-orient='landscape'] .shell-main > .menu-foot {
-  grid-column: 1;
-  grid-row: 3 / span 2;
-  align-self: end;
-}
 /*
  * Phones: every press at least 44 px, small buttons, fields, the top bar's figures and the menus'
  * items included (the rules above for narrow windows give 24 px; these come later and weigh as much).
@@ -6966,36 +6130,6 @@ body {
 .match-lobby h3 {
   margin: 0;
 }
-.match-invite {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  font-size: var(--font-size-lg);
-}
-.match-invite b {
-  letter-spacing: 0.08em;
-  user-select: all;
-}
-.match-players {
-  list-style: none;
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.match-players li {
-  display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-.match-players li.away {
-  opacity: 0.55;
-}
 .match-players i,
 .match-chip i,
 .match-dot {
@@ -7004,21 +6138,12 @@ body {
   height: 0.7rem;
   border-radius: 50%;
 }
-.match-dot {
-  margin-right: var(--space-1);
-}
 .match-ready {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 .match-ready.yes {
   color: var(--color-success, var(--color-accent));
-}
-.match-settings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
 }
 .match-hint {
   margin: var(--space-2) 0 0;
@@ -7195,23 +6320,6 @@ body {
   max-height: calc(calc(var(--vh) * 100) - 2rem);
   overflow: auto;
 }
-.match-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--font-size-sm);
-  font-variant-numeric: tabular-nums;
-}
-.match-table th,
-.match-table td {
-  padding: var(--space-1) var(--space-2);
-  text-align: left;
-}
-.match-table tbody tr {
-  border-top: 1px solid var(--color-border);
-}
-.match-table tr.me td {
-  font-weight: 700;
-}
 .match-chart {
   margin: var(--space-3) 0 0;
 }
@@ -7229,10 +6337,6 @@ body {
 }
 .match-hashes code {
   word-break: break-all;
-}
-.match-actions {
-  flex-wrap: wrap;
-  align-items: center;
 }
 /* The results' and the lobby's buttons stay in view while the card scrolls (a phone held sideways). */
 .match-results .modal-actions,
@@ -7283,9 +6387,6 @@ body {
   width: auto;
   max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 6rem);
   overflow: auto;
-}
-#ui[data-phone] .match-table td:nth-child(2) {
-  white-space: nowrap;
 }
 #ui[data-phone] .match-chip,
 #ui[data-phone] .match-react .btn {
@@ -7350,236 +6451,19 @@ body {
   display: flex;
   align-items: center;
 }
-#ui[data-phone] .match-table {
-  font-size: var(--font-size-xs, 0.75rem);
-}
-#ui[data-phone] .match-table th:nth-child(6),
-#ui[data-phone] .match-table td:nth-child(6) {
-  display: none;
-}
 
-/* The weekly challenge (M44): its screen and board, the end card, and the bar while watching a run. */
-.challenge-screen {
-  width: min(56rem, 100%);
-}
-/* The card scrolls as a whole (its parts never squeeze under the footer). */
-.challenge-screen > * {
-  flex-shrink: 0;
-}
-.challenge-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-4);
-  min-height: 0;
-}
-#ui[data-width='s'] .challenge-body,
-#ui[data-width='xs'] .challenge-body,
-#ui[data-phone] .challenge-body {
-  grid-template-columns: 1fr;
-}
-.challenge-detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--font-size-sm);
-}
-.challenge-detail p {
-  margin: 0 0 var(--space-2);
-}
-.challenge-detail .scenario-name {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--color-text);
-}
-.challenge-pin {
-  font-size: var(--font-size-sm);
-  color: var(--color-accent-strong);
-}
-.challenge-score-rules {
-  font-size: var(--font-size-xs);
-}
-.challenge-best {
-  font-weight: var(--font-weight-medium);
-}
-.challenge-board {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  font-size: var(--font-size-sm);
-}
-.challenge-tabs {
-  display: flex;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-}
-.challenge-tabs .btn {
-  flex: 1;
-}
-.challenge-groups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.challenge-groups p {
-  margin: 0;
-}
-.challenge-group-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-.challenge-group-actions {
-  gap: var(--space-2);
-}
-.challenge-group-actions input {
-  text-transform: uppercase;
-}
-.challenge-group-actions input::placeholder {
-  text-transform: none;
-}
+/* The weekly challenge (M44): a saved challenge city's tag, a checked run's tick, the score in the goals panel
+   (its screen, end card and run viewer are menus/challenge.css). */
 .slot-tag {
   color: var(--color-accent-strong);
   font-weight: var(--font-weight-medium);
-}
-.challenge-made strong {
-  font-family: var(--font-mono, monospace);
-  letter-spacing: 0.08em;
-}
-.challenge-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 22rem;
-  overflow: auto;
-}
-.challenge-row {
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto 1.2rem auto;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-}
-.challenge-rank {
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-muted);
-  text-align: right;
-}
-.challenge-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.challenge-score {
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--font-weight-bold);
 }
 .challenge-check {
   color: var(--color-positive);
   text-align: center;
 }
-.challenge-final {
-  margin: var(--space-2) 0;
-  font-size: 2.4rem;
-  font-weight: var(--font-weight-bold);
-  font-variant-numeric: tabular-nums;
-}
-.challenge-final small {
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-muted);
-}
-.challenge-post {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-2) 0;
-}
-.challenge-post p {
-  margin: 0;
-}
 .challenge-now {
   margin: 0;
-}
-.run-viewer {
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.run-viewer-bar {
-  width: 8rem;
-  margin: 0;
-}
-#ui[data-phone] .run-viewer {
-  bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
-  gap: var(--space-2);
-  font-size: var(--font-size-sm);
-}
-
-/* The timelapse (M45): its line in City history, and Make timelapse's card. */
-.timelapse-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-}
-.timelapse-section .note {
-  margin: 0;
-}
-.timelapse-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.timelapse-line .muted {
-  flex: 1;
-  min-width: 10rem;
-  font-size: var(--font-size-sm);
-}
-.timelapse-modal {
-  width: min(34rem, 100%);
-  max-height: calc(100% - var(--space-4));
-  overflow: auto;
-}
-.timelapse-choices {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin: var(--space-2) 0;
-}
-.timelapse-progress {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.timelapse-result {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-2) 0;
-}
-.timelapse-video {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: var(--radius-md);
-  background: #000;
-}
-.timelapse-actions {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
 }
 
 /* My buildings (M46). */
@@ -7906,64 +6790,6 @@ body {
   float: none;
   display: block;
   margin: var(--space-1) 0;
-}
-
-/* Send it in (M48). */
-.submit-screen {
-  width: min(38rem, 100%);
-  max-height: calc(100% - var(--space-4));
-  overflow: auto;
-}
-.submit-form,
-.submit-review {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-2) 0;
-}
-.submit-review h3 {
-  margin: 0;
-}
-.submit-text {
-  white-space: pre-wrap;
-}
-.submit-who {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-accent-soft);
-}
-.submit-list {
-  list-style: none;
-  margin: var(--space-2) 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.submit-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
-}
-.submit-status {
-  font-weight: 600;
-}
-.submit-row.accepted .submit-status {
-  color: var(--color-positive);
-}
-.submit-row.declined .submit-status {
-  color: var(--color-text-muted);
-}
-.submit-reply {
-  flex-basis: 100%;
-  margin: 0;
-  font-style: italic;
 }
 /* City history's "Since …" stays on one line beside the title. */
 .history .budget-summary span {

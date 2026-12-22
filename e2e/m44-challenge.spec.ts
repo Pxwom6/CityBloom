@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { closeContextsAfterEach, newContext, watchErrors, clickMain, mainButton } from './helpers';
+import { closeContextsAfterEach, newContext, watchErrors, clickMain, mainButton, settled } from './helpers';
 import { frames, state } from './ui';
 
 closeContextsAfterEach();
@@ -267,6 +267,7 @@ test.describe.serial('M44 the weekly challenge', () => {
     await ready(a, 'play');
     await expect(a.getByTestId('run-viewer')).toContainText('Kit');
     await expect(a.getByTestId('toolbar')).toHaveCount(0);
+    await settled(a);
     await frames(a, 10);
     await a.screenshot({ path: 'docs/screenshots/m44-watch.png' });
     await a.getByTestId('run-rush').click();

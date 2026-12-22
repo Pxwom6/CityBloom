@@ -1,5 +1,6 @@
 import { devices, expect, type Page } from '@playwright/test';
 import { covered } from '../scripts/dev/covered.mjs';
+import { settled } from './helpers';
 import { frames, screen, settledHint } from './ui';
 
 /**
@@ -189,6 +190,7 @@ export async function phoneProblems(page: Page, scope: string): Promise<string[]
 
 /** A picture for docs/screenshots at the phone's CSS size (a phone's 3× pixels would be ten times the file). */
 export async function phoneShot(page: Page, name: string): Promise<void> {
+  await settled(page);
   await frames(page, 2);
-  await page.screenshot({ path: `docs/screenshots/${name}.png`, scale: 'css' });
+  await page.screenshot({ path: `docs/screenshots/${name}.png`, scale: 'css', animations: 'disabled' });
 }

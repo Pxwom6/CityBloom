@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeContextsAfterEach, clickMain, mainButton } from './helpers';
+import { closeContextsAfterEach, clickMain, mainButton, settled } from './helpers';
 import { phone, phoneProblems, type Orient } from './phone';
 import { frames } from './ui';
 
@@ -120,6 +120,7 @@ for (const [device, orient, play] of cases) {
       await ready(page, 'play');
       await expect(page.getByTestId('run-viewer')).toBeVisible();
       await check(page, '[data-testid=run-viewer]', `${tag} run viewer`);
+      await settled(page);
       await page.screenshot({ path: `docs/screenshots/m44-${tag}-watch.png`, scale: 'css' });
     });
   });

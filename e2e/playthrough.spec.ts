@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { skipGraphicsCheck, watchErrors, clickMain } from './helpers';
+import { settled, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
 import { pressAgain } from './ui';
 
 /**
@@ -14,6 +14,7 @@ type State = Awaited<ReturnType<NonNullable<Window['__game']>['getState']>>;
 const state = (page: Page): Promise<State> => page.evaluate(() => window.__game!.getState());
 
 async function shot(page: Page, name: string): Promise<void> {
+  await settled(page);
   await page.evaluate(() => window.__game!.waitFrames(3));
   await page.screenshot({ path: `docs/screenshots/m12-play-${name}.png` });
 }

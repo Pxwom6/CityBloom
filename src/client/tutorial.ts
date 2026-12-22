@@ -186,8 +186,8 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'demand',
     title: 'What people want',
     text:
-      'These bars show demand. A tall green R means people want homes; blue C, shops; yellow I, factories. ' +
-      'Zone more of whatever’s tall.',
+      'The bars show what people want: green R homes, blue C shops, yellow I factories. ' +
+      'Zone more of the tall ones. Click them to see why.',
     target: 'rci',
     pause: true,
   },

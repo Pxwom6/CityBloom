@@ -629,9 +629,9 @@ describe('M40: the bomb’s build', () => {
     expect(asked(peace)).toBe('War is off in this city');
     // Fuel short of a full load.
     const half = at('enriching');
-    expect(asked(half)).toBe('The bomb needs a full load of fuel (50 % made)');
+    expect(asked(half)).toBe('The bomb needs a full load of fuel (50% made)');
     const none = at('plant');
-    expect(asked(none)).toBe('The bomb needs a full load of fuel (0 % made)');
+    expect(asked(none)).toBe('The bomb needs a full load of fuel (0% made)');
     // The rules.
     const off = at('silo');
     off.state.region.rules = { war: true, scale: 'total', supers: true };

@@ -15,19 +15,13 @@ import { RegionMap, Reports, SendForce } from './Battle';
 import { Diplomacy } from './Diplomacy';
 import { domeStatus } from './warView';
 import { Research, warHours } from './Research';
-import { TIERS, type TierKey } from '../data/research';
+import { DOME, TIERS, type TierKey } from '../data/research';
 import { Intelligence } from './Intel';
 import { Trade } from './Trade';
 import { Bomb } from './Atom';
-import { bombTabShown, warTime } from './atomView';
+import { bombTabShown } from './atomView';
 import type { WarTab } from '../client/atomUi';
-
-/** Training time in the game's own terms: hours, or months for longer (a month is a day and night). */
-export function trainingTime(hours: number): string {
-  return warTime(hours);
-}
-
-const pct = (v: number) => `${Math.round(v * 100)} %`;
+import { percent } from '../data/percent';
 
 /** A small progress bar. */
 function Bar({ value, tone }: { value: number; tone?: 'good' | 'warn' | 'bad' }) {
@@ -40,19 +34,44 @@ function Bar({ value, tone }: { value: number; tone?: 'good' | 'warn' | 'bad' })
 
 const toneOf = (v: number) => (v >= 0.75 ? 'good' : v >= 0.4 ? 'warn' : 'bad');
 
+/** What an idle military building doesn't do, before why (`MilitaryDetails.idle`). */
+export function idleHead(
+  m: Pick<MilitaryDetails, 'defends' | 'radar' | 'staffed' | 'powered' | 'idle'>,
+): string {
+  const crew = m.idle?.startsWith('Short of staff');
+  const none = crew ? m.staffed === 0 : m.powered === 0;
+  const what = m.defends
+    ? none
+      ? 'it won’t fight'
+      : 'it can hardly fight'
+    : m.radar > 0
+      ? 'it sees nothing coming'
+      : 'it does no work';
+  return `${crew ? (none ? 'Not manned' : 'Hardly manned') : none ? 'No power' : 'Little power'}: ${what}.`;
+}
+
+/** How a defence stands: idle (its row greyed), or at a share of its strength (its crew and power). */
+export function defenceShare(m: Pick<MilitaryDetails, 'jobs' | 'staffed' | 'powered'>): number {
+  return m.jobs > 0 ? Math.min(1, m.staffed / m.jobs) * m.powered : m.powered;
+}
+
 /** A military building in the inspector (M34). */
 export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDetails }) {
   const game = useGameUpdates(300);
   const orders = game.world.ordersAt(civicId);
   const counts = new Map<UnitKind, number>();
   for (const u of m.units) counts.set(u.kind, (counts.get(u.kind) ?? 0) + 1);
+  // One order at a time: a double click trains one unit, not two.
+  const order = useOneOrder();
   const act = (cmd: Parameters<typeof game.dispatch>[0], done?: string) =>
-    void game.dispatch(cmd).then((r) => {
-      if (r.ok) {
-        game.audio?.play('place');
-        if (done) game.toast(done, 'ok', 2500);
-      } else game.toast(r.reason, 'bad');
-    });
+    void order.send(() =>
+      game.dispatch(cmd).then((r) => {
+        if (r.ok) {
+          game.audio?.play('place');
+          if (done) game.toast(done, 'ok', 2500);
+        } else game.toast(r.reason, 'bad');
+      }),
+    );
   return (
     <section class="military" data-testid="military">
       <dl>
@@ -63,7 +82,7 @@ export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDe
         <dt>Power</dt>
         <dd data-testid="military-power">
           {/* (MW, as the Region panel says: "units" here read as soldiers, beside "Keeps 0 of 12 units".) */}
-          {formatNumber(m.power)} MW ({pct(m.powered)} served)
+          {formatNumber(m.power)} MW ({percent(m.powered)} served)
         </dd>
         {m.holds > 0 && (
           <>
@@ -81,16 +100,17 @@ export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDe
         )}
         {m.defends && (
           <>
-            <dt>Defends</dt>
-            <dd>
+            <dt class={m.idle ? 'war-idle' : ''}>Defends</dt>
+            <dd class={m.idle ? 'war-idle' : ''} data-testid="military-defends">
               against {m.defends.against.join(' and ')} forces, {m.defends.range} m round about
+              {!m.idle && defenceShare(m) < 0.995 ? `, at ${percent(defenceShare(m))} of its strength` : ''}
             </dd>
           </>
         )}
         {m.radar > 0 && (
           <>
-            <dt>Radar</dt>
-            <dd>sees forces coming {(m.radar / 1000).toFixed(0)} km out</dd>
+            <dt class={m.idle ? 'war-idle' : ''}>Radar</dt>
+            <dd class={m.idle ? 'war-idle' : ''}>sees forces coming {(m.radar / 1000).toFixed(0)} km out</dd>
           </>
         )}
         {(m.safety || m.noise > 0) && (
@@ -103,6 +123,11 @@ export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDe
           </>
         )}
       </dl>
+      {m.idle && !m.stalled && (
+        <p class="war-warn" data-testid="military-idle">
+          {idleHead(m)} {m.idle}.
+        </p>
+      )}
       {m.stalled && (
         <p class="war-warn" data-testid="military-stalled">
           Training held up: {m.stalled}
@@ -169,14 +194,14 @@ export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDe
                 <div>
                   <strong>{u.name}</strong>
                   <div class="muted">
-                    {trainingTime(t.hours)} · {formatMoney(u.upkeep)}/month upkeep
+                    {warHours(t.hours)} · {formatMoney(u.upkeep)}/month upkeep
                     {t.imports > 0 ? ` · ${formatMoney(t.imports)} of materials bought in` : ''}
                     {t.why ? `. ${t.why}.` : ''}
                   </div>
                 </div>
                 <button
                   class="btn small"
-                  disabled={!!t.why}
+                  disabled={!!t.why || order.busy}
                   title={
                     t.why ??
                     `${u.blurb} Takes ${u.goods} goods, ${u.ore} ore and ${u.oil} oil from the stores.`
@@ -211,17 +236,19 @@ export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDe
 function NewBuildings({ civicId }: { civicId: number }) {
   const game = useGameUpdates(500);
   const [to, setTo] = useState<number | null>(null);
+  const order = useOneOrder();
   const w = game.world.stats.war;
   const c = game.world.civics.get(civicId);
   if (!w || !c) return null;
   const mil = CIVIC.get(c.def)?.military;
-  const act = (cmd: Parameters<typeof game.dispatch>[0], done?: string) =>
-    void game.dispatch(cmd).then((r) => {
+  const tell = (cmd: Parameters<typeof game.dispatch>[0], done?: string) =>
+    game.dispatch(cmd).then((r) => {
       if (r.ok) {
         game.audio?.play('place');
         if (done) game.toast(done, 'ok', 2500);
       } else game.toast(r.reason, 'bad');
     });
+  const act = (...a: Parameters<typeof tell>) => void order.send(() => tell(...a));
   const r = w.research;
   if (mil?.lab)
     return (
@@ -261,7 +288,7 @@ function NewBuildings({ civicId }: { civicId: number }) {
               <button
                 class="btn small"
                 data-testid={`ground-trial-${k}`}
-                disabled={game.readOnly}
+                disabled={game.readOnly || order.busy}
                 onClick={() =>
                   act({ type: 'startTrial', ground: civicId, kind: k }, `${UNIT.get(k)?.name} on trial`)
                 }
@@ -302,8 +329,9 @@ function NewBuildings({ civicId }: { civicId: number }) {
           <Bar value={d.charge} tone={d.charge >= 1 ? 'good' : 'warn'} />
         </div>
         <p class="muted">
-          Holds about a hundred houses’ worth of hits in one battle, then charges for ten days. It stops an
-          atom bomb whole, then stays down for {warHours(ATOM.dome.down)} before it charges again.
+          Holds about a hundred houses’ worth of hits in one battle, then charges for{' '}
+          {warHours(DOME.chargeHours)}. It stops an atom bomb whole, then stays down for{' '}
+          {warHours(ATOM.dome.down)} before it charges again.
         </p>
         <div class="segmented" role="radiogroup">
           {(['all', 'super', 'off'] as const).map((mode) => (
@@ -313,7 +341,7 @@ function NewBuildings({ civicId }: { civicId: number }) {
               aria-pressed={d.mode === mode}
               data-testid={`dome-mode-${mode}`}
               disabled={game.readOnly}
-              onClick={() => act({ type: 'setDome', mode })}
+              onClick={() => void tell({ type: 'setDome', mode })}
             >
               {mode === 'all' ? 'Every battle' : mode === 'super' ? 'Superweapons only' : 'Keep it down'}
             </button>
@@ -352,7 +380,7 @@ function NewBuildings({ civicId }: { civicId: number }) {
             <button
               class="btn danger"
               data-testid="blackout-use"
-              disabled={game.readOnly || t.wait > 0 || !!t.charging}
+              disabled={game.readOnly || t.wait > 0 || !!t.charging || order.busy}
               onClick={() =>
                 act({ type: 'useBlackout', neighbour: pick.id }, `The tower charges at ${pick.name}`)
               }
@@ -408,8 +436,8 @@ export function WarRoomPanel() {
       <header>
         <h2>War room</h2>
         <span class="war-head muted" data-testid="war-summary">
-          {formatNumber(w.units)} unit{w.units === 1 ? '' : 's'} · readiness {pct(w.readiness)}
-          {(w.economy?.weariness.value ?? 0) >= 0.01 && <> · weary {pct(w.economy!.weariness.value)}</>}
+          {formatNumber(w.units)} unit{w.units === 1 ? '' : 's'} · readiness {percent(w.readiness)}
+          {(w.economy?.weariness.value ?? 0) >= 0.01 && <> · weary {percent(w.economy!.weariness.value)}</>}
         </span>
         <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('war')}>
           ×
@@ -467,7 +495,7 @@ function superState(
     if (!r!.proven.includes(k)) return { text: 'Needs a trial at the proving ground', tone: '' };
     const u = world.forces?.units.find((x) => x.kind === k);
     const o = world.forces?.orders.find((x) => x.kind === k);
-    if (o) return { text: `Training: ${Math.round(world.orderProgress(o) * 100)} %`, tone: '' };
+    if (o) return { text: `Training: ${percent(world.orderProgress(o))}`, tone: '' };
     if (!u) return { text: `Train it at the ${slot.base}`, tone: '' };
     if (u.away) return { text: 'Away with a force', tone: '' };
     if (u.ready) return { text: `Winding up: ${warHours(u.ready)}`, tone: '' };
@@ -481,7 +509,7 @@ function superState(
   if (slot.civic === 'domeshield') {
     const d = s?.dome;
     if (d?.raised) return { text: 'Raised over a battle', tone: 'ready' };
-    if (!d || d.charge < 1) return { text: `Charging: ${Math.round((d?.charge ?? 0) * 100)} %`, tone: '' };
+    if (!d || d.charge < 1) return { text: `Charging: ${percent(d?.charge ?? 0)}`, tone: '' };
     return {
       text: `Charged (${d.mode === 'all' ? 'every battle' : d.mode === 'super' ? 'superweapons only' : 'kept down'})`,
       tone: 'ready',
@@ -654,7 +682,7 @@ function Economy({ w }: { w: WarSummary }) {
               })
             }
           />{' '}
-          {w.funding} %
+          {w.funding}%
         </dd>
       </dl>
       <h4>Stores</h4>
@@ -682,7 +710,7 @@ function Economy({ w }: { w: WarSummary }) {
       {w.bonds.map((b) => (
         <div key={b.id} class="war-row" data-testid={`bond-${b.id}`}>
           <span>
-            {formatMoney(b.principal)} at {(b.annualRate * 100).toFixed(1)} %
+            {formatMoney(b.principal)} at {(b.annualRate * 100).toFixed(1)}%
           </span>
           <span class="muted">
             {formatMoney(b.balance)} owed · {formatMoney(b.payment)}/month · {b.monthsLeft} months
@@ -709,7 +737,7 @@ function Economy({ w }: { w: WarSummary }) {
               title={
                 locked
                   ? `Needs ${formatNumber(o.unlockPopulation)} residents`
-                  : `${(o.annualRate * 100).toFixed(1)} % a year over ${o.months / 12} years`
+                  : `${(o.annualRate * 100).toFixed(1)}% a year over ${o.months / 12} years`
               }
               onClick={() =>
                 act({ type: 'issueBond', amount: o.amount }, `War bonds sold: ${formatMoney(o.amount)}`)
@@ -729,18 +757,19 @@ function Economy({ w }: { w: WarSummary }) {
 
 function Readiness({ w }: { w: WarSummary }) {
   const reasons: string[] = [];
-  if (w.hq === null) reasons.push(`No military HQ: readiness can’t rise above ${pct(WAR.noHqReadiness)}.`);
+  if (w.hq === null)
+    reasons.push(`No military HQ: readiness can’t rise above ${percent(WAR.noHqReadiness)}.`);
   if (w.staff.jobs && w.staff.filled < w.staff.jobs)
     reasons.push(
-      `${formatNumber(w.staff.jobs - w.staff.filled)} posts unfilled: the forces recruit the workers nearest their bases.`,
+      `${formatNumber(w.staff.jobs - w.staff.filled)} posts unfilled: the forces recruit the workers nearest their bases, and may take a quarter of the city’s workers.`,
     );
   if (w.power.need && w.power.served < w.power.need * 0.999) reasons.push('Short of power at some bases.');
-  if (w.funding < 100) reasons.push(`Defence funding at ${w.funding} %.`);
+  if (w.funding < 100) reasons.push(`Defence funding at ${w.funding}%.`);
   return (
     <>
       <p>
-        Readiness <strong data-testid="war-readiness-value">{pct(w.readiness)}</strong>, heading for{' '}
-        {pct(w.target)}.
+        Readiness <strong data-testid="war-readiness-value">{percent(w.readiness)}</strong>, heading for{' '}
+        {percent(w.target)}.
       </p>
       <Bar value={w.readiness} tone={toneOf(w.readiness)} />
       <p class="muted">

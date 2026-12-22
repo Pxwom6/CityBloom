@@ -196,6 +196,7 @@ export function awayResult(input: BattleInput, b: Battle): AwayResult {
   }
   const guns = new Set<number>();
   const L = input.layout;
+  const alliesLeft = r.units.filter((u) => u.side === 0 && (u.owner ?? 0) > 0 && !u.out).length;
   for (let k = 0; k < L.structs.length / S.stride; k++)
     if (L.structs[k * S.stride + S.gun]! > 0) guns.add(L.structs[k * S.stride + S.id]!);
   return {
@@ -204,6 +205,7 @@ export function awayResult(input: BattleInput, b: Battle): AwayResult {
     units: r.units
       .filter((u) => u.side === 0 && (u.owner ?? 0) === 0)
       .map((u) => ({ id: u.id, hp: u.hp, out: u.out })),
+    ...(alliesLeft ? { alliesLeft } : {}),
     theirLost,
     theirStrength,
     defencesLost: r.destroyed.filter((id) => guns.has(id)).length,

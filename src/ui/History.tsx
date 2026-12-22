@@ -11,6 +11,7 @@ import { IconHistory } from './icons';
 import { offersRegionHistory } from '../client/regionHistory';
 import { RegionAtWar } from './RegionHistory';
 import { TimelapseSection } from './Timelapse';
+import { percentPoints } from '../data/percent';
 
 type Range = 'all' | 'decade' | 'recent';
 const RANGES: { id: Range; name: string; months: number }[] = [
@@ -19,7 +20,7 @@ const RANGES: { id: Range; name: string; months: number }[] = [
   { id: 'recent', name: '2 years', months: 24 },
 ];
 
-const pct = (v: number) => `${Math.round(v)}%`;
+const pct = (v: number) => percentPoints(v);
 const minutes = (v: number) => `${v.toFixed(v < 10 ? 1 : 0)} min`;
 const count = (v: number) =>
   Math.abs(v) >= 10_000 ? `${Math.round(v / 1000)}k` : formatNumber(Math.round(v));

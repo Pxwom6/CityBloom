@@ -45,6 +45,7 @@ import {
   standDownReason,
   standsDown,
   theirDmz,
+  underGrace,
   type Diplomacy,
   type DiplomacySummary,
 } from './diplomacy';
@@ -61,6 +62,7 @@ import {
 import { atomHour, atomSummary, type Atom, type AtomSummary } from './atom';
 import { rivalBombHour } from './atomRival';
 import type { FlowAccumulator } from './traffic';
+import { percent } from '../../data/percent';
 
 /**
  * A city's armed forces (M34), DESIGN.md §3.28: its units and the training under way, readiness,
@@ -938,6 +940,8 @@ export interface WarSummary {
   /** Military posts and those filled; power drawn and served. */
   staff: { jobs: number; filled: number };
   power: { need: number; served: number };
+  /** Bunkers, batteries and the like, and those of them with the crew and power to fight. */
+  defences: { all: number; manned: number };
   /** The military HQ's id, or null without one (no war room). */
   hq: number | null;
   /** Military buildings. */
@@ -968,7 +972,12 @@ export interface WarSummary {
   } | null;
   reports: BattleReport[];
   /** Whether neighbours may raid yet, and those that may answer a raid of the city's own. */
-  threat: { open: boolean; answering: number[] };
+  threat: {
+    open: boolean;
+    answering: number[];
+    /** Too young or small for a computer neighbour's total war (`underGrace`). */
+    grace: boolean;
+  };
   /** The routes a force could take besides road and air: rail with a rail link, sea with ships. */
   routes: { rail: boolean; sea: boolean };
   /** Wars, treaties, pacts and the neighbours' standing (M36). */
@@ -1040,6 +1049,7 @@ export function warSummary(sim: Sim, extraction: (c: Civic) => number): WarSumma
   let served = 0;
   let hq: number | null = null;
   let buildings = 0;
+  const defences = { all: 0, manned: 0 };
   const bases = militaryCivics(sim);
   for (const c of bases) {
     const m = militaryOf(c)!;
@@ -1051,6 +1061,10 @@ export function warSummary(sim: Sim, extraction: (c: Civic) => number): WarSumma
     need += p;
     served += p * (c.powered ?? 0);
     if (m.hq && hq === null) hq = c.id;
+    if (m.defends) {
+      defences.all++;
+      if (civicOnline(c) && (c.staff ?? 0) >= WAR.minStaffed && (c.powered ?? 0) >= 0.5) defences.manned++;
+    }
     buildings += civicUpkeep(c);
   }
   const scale = sim.upkeepScale();
@@ -1090,6 +1104,7 @@ export function warSummary(sim: Sim, extraction: (c: Civic) => number): WarSumma
     bondMood: Math.round(bondMood(sim) * 1000) / 1000,
     staff: { jobs, filled },
     power: { need: Math.round(need), served: Math.round(served) },
+    defences,
     hq,
     bases: bases.length,
     incoming: incomingSummary(w),
@@ -1104,7 +1119,7 @@ export function warSummary(sim: Sim, extraction: (c: Civic) => number): WarSumma
         }
       : null,
     reports: [...(w.reports ?? [])].reverse(),
-    threat: raidThreat(sim),
+    threat: { ...raidThreat(sim), grace: underGrace(sim) },
     routes: {
       rail: !!s.railway,
       sea: [...w.units.values()].some((u) => UNIT.get(u.kind)?.domain === 'sea'),
@@ -1258,19 +1273,17 @@ export function militaryDetails(sim: Sim, c: Civic): MilitaryDetails {
   let posts = 0;
   for (const o of militaryCivics(sim)) if (civicOnline(o)) posts += militaryOf(o)!.jobs;
   const spare = Math.floor(sim.state.totals.workers * WAR.enlistShare);
-  const stalled = !training.length
-    ? null
-    : !civicOnline(c)
-      ? 'Closed for repairs'
-      : down
-        ? down
-        : staff < WAR.minStaffed
-          ? posts > spare
-            ? `Short of staff (${Math.round(staff * 100)} %): the forces may take a quarter of the city's workers (${formatInt(spare)}) and the bases have ${formatInt(posts)} posts; bases that started training sooner come first`
-            : `Short of staff (${Math.round(staff * 100)} %): not enough residents looking for work nearby`
-          : powered < 0.5
-            ? 'Short of power'
-            : null;
+  const short =
+    m.jobs > 0 && staff < WAR.minStaffed
+      ? posts > spare
+        ? `Short of staff (${percent(staff)}): the forces may take a quarter of the city's workers (${formatInt(spare)}) and the bases have ${formatInt(posts)} posts; bases that ${training.length ? 'started training sooner' : 'are training'} come first`
+        : `Short of staff (${percent(staff)}): not enough residents looking for work nearby`
+      : militaryPowerNeed(sim, c) > 0 && powered < 0.5
+        ? 'Short of power'
+        : null;
+  const stalled = !training.length ? null : !civicOnline(c) ? 'Closed for repairs' : down ? down : short;
+  // (Until the first shift is matched it has no crew to be short of.)
+  const idle = !civicOnline(c) || c.staff === undefined || m.shelters ? null : short;
   return {
     jobs: m.jobs,
     staffed: Math.round(m.jobs * Math.min(1, staff)),
@@ -1281,6 +1294,7 @@ export function militaryDetails(sim: Sim, c: Civic): MilitaryDetails {
     training,
     trains,
     stalled,
+    idle,
     hq: !!m.hq,
     shelters: m.shelters ?? 0,
     defends: m.defends ? { ...m.defends, against: [...m.defends.against] } : null,

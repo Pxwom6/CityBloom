@@ -41,6 +41,7 @@ void main() {
 }
 `;
 const PUFF_FRAG = /* glsl */ `
+uniform float uLight;
 varying float vAge;
 varying float vDark;
 void main() {
@@ -48,7 +49,8 @@ void main() {
   float r = dot(p, p);
   if (r > 1.0) discard;
   float a = (1.0 - r) * (1.0 - vAge) * 0.75;
-  vec3 c = mix(vec3(0.86, 0.85, 0.82), vec3(0.32, 0.31, 0.3), vDark);
+  // Smoke takes the light of the hour, as every other smoke does (M26); its flash is its own light.
+  vec3 c = mix(vec3(0.86, 0.85, 0.82), vec3(0.32, 0.31, 0.3), vDark) * uLight;
   // A warm core at first: the flash of the hit.
   c = mix(c, vec3(1.0, 0.78, 0.35), max(0.0, 1.0 - vAge * 5.0) * (1.0 - r));
   gl_FragColor = vec4(c, a);
@@ -84,6 +86,15 @@ export class BattleEffects {
   dust = 1;
   private dustAt = 0;
 
+  /**
+   * Where the units are drawn beside where the battle has them, and the wrecks on the ground, which
+   * smoulder on for a while after it (the unit renderer's: `drawnOffset`, `wrecks`).
+   */
+  units: {
+    drawnOffset(x: number, z: number): { x: number; z: number };
+    readonly wrecks: readonly { x: number; y: number; z: number }[];
+  } | null = null;
+
   constructor(private world: ClientWorld) {
     const lg = new BufferGeometry();
     lg.setAttribute('position', new BufferAttribute(new Float32Array(MAX_LINES * 6), 3));
@@ -111,7 +122,7 @@ export class BattleEffects {
       new ShaderMaterial({
         vertexShader: PUFF_VERT,
         fragmentShader: PUFF_FRAG,
-        uniforms: { uPixel: { value: 600 } },
+        uniforms: { uPixel: { value: 600 }, uLight: { value: 1 } },
         transparent: true,
         depthWrite: false,
         blending: NormalBlending,
@@ -141,7 +152,20 @@ export class BattleEffects {
     for (const s of f.shots) {
       const y0 = this.ground(s.x0, s.z0) + s.y0;
       const y1 = this.ground(s.x1, s.z1) + s.y1;
-      this.tracers.push({ ...s, y0, y1, born: now });
+      // From the gun as it is drawn, to the unit as it is drawn (each in its lane).
+      const from = this.units?.drawnOffset(s.x0, s.z0);
+      const to = s.hit ? this.units?.drawnOffset(s.x1, s.z1) : undefined;
+      const shot = {
+        ...s,
+        x0: s.x0 + (from?.x ?? 0),
+        z0: s.z0 + (from?.z ?? 0),
+        x1: s.x1 + (to?.x ?? 0),
+        z1: s.z1 + (to?.z ?? 0),
+        y0,
+        y1,
+        born: now,
+      };
+      this.tracers.push(shot);
       if (s.kind === 3) {
         // Stopped by an interceptor (M37): the shell bursts in a white puff at the top of its arc.
         const h = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) * 0.25;
@@ -151,7 +175,7 @@ export class BattleEffects {
       // Hits land in a puff (after the shell's flight); misses kick up a smaller one nearby.
       const delay = s.kind === 1 ? SHELL : TRACER * 0.5;
       const size = s.kind === 1 ? 9 : s.kind === 2 ? 5 : 2.6; // metres
-      if (s.hit) this.puff(s.x1, y1 + 1, s.z1, now + delay, size, s.kind === 2 ? 0.1 : 0.45);
+      if (s.hit) this.puff(shot.x1, y1 + 1, shot.z1, now + delay, size, s.kind === 2 ? 0.1 : 0.45);
       else if (s.kind === 1) this.puff(s.x1 + 6, y1, s.z1 - 4, now + delay, size * 0.6, 0.25);
     }
     if (this.tracers.length > MAX_LINES) this.tracers.splice(0, this.tracers.length - MAX_LINES);
@@ -163,16 +187,19 @@ export class BattleEffects {
       if (u.state === 2 && prev.get(key) !== 2 && !this.wrecks.has(key)) {
         // Knocked out: a puff of smoke, and a wreck that smoulders.
         const y = this.ground(u.x, u.z) + u.y;
-        this.puff(u.x, y + 2, u.z, now, 14, 0.7, 6);
-        this.puff(u.x + 1.5, y + 3, u.z - 1, now + 0.15, 11, 0.55, 8);
+        const o = this.units?.drawnOffset(u.x, u.z) ?? { x: 0, z: 0 };
+        this.puff(u.x + o.x, y + 2, u.z + o.z, now, 14, 0.7, 6);
+        this.puff(u.x + o.x + 1.5, y + 3, u.z + o.z - 1, now + 0.15, 11, 0.55, 8);
       }
       if (u.state === 2) this.wrecks.add(key);
     }
   }
 
-  update(now: number, pixel: number): void {
+  /** `light`: how bright smoke is at this hour (1 by day). */
+  update(now: number, pixel: number, light = 1): void {
     const w = this.world;
-    if (!w.battle && !this.tracers.length && !this.puffList.length) {
+    const wrecks = this.units?.wrecks ?? [];
+    if (!w.battle && !this.tracers.length && !this.puffList.length && !wrecks.length) {
       this.lines.geometry.setDrawRange(0, 0);
       this.puffs.geometry.setDrawRange(0, 0);
       this.counts = { tracers: 0, puffs: 0 };
@@ -183,11 +210,10 @@ export class BattleEffects {
       this.version = w.battleVersion;
       this.ingest(now);
     }
-    // Wrecks smoulder: a dark puff over each now and then.
-    if (w.battle && now - this.lastWreckSmoke > 0.5) {
+    // Wrecks smoulder, for a while after the battle too: a dark puff over each now and then.
+    if (wrecks.length && now - this.lastWreckSmoke > 0.5) {
       this.lastWreckSmoke = now;
-      for (const u of w.battle.units)
-        if (u.state === 2) this.puff(u.x, this.ground(u.x, u.z) + u.y + 2, u.z, now, 7, 0.8, 10);
+      for (const u of wrecks) this.puff(u.x, u.y + 2, u.z, now, 7, 0.8, 10);
     }
     // The robot's stomps (M37): dust at its feet as it walks, by the quality's share.
     if (w.battle && this.dust > 0 && now - this.dustAt > 0.35 / this.dust) {
@@ -271,7 +297,9 @@ export class BattleEffects {
     }
     pp.needsUpdate = ps.needsUpdate = pa.needsUpdate = pd.needsUpdate = true;
     this.puffs.geometry.setDrawRange(0, m);
-    (this.puffs.material as ShaderMaterial).uniforms.uPixel!.value = pixel;
+    const u = (this.puffs.material as ShaderMaterial).uniforms;
+    u.uPixel!.value = pixel;
+    u.uLight!.value = light;
     this.counts = { tracers: n, puffs: m };
   }
 }

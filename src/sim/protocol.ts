@@ -218,6 +218,11 @@ export interface MilitaryDetails {
   trains: { kind: UnitKind; cost: number; imports: number; hours: number; why: string | null }[];
   /** Why training is held up here, or null. */
   stalled: string | null;
+  /**
+   * Why it does nothing just now: too few of its posts filled, or too little power; null when it works,
+   * while it is closed for repairs, before its first shift has come, and for a shelter (always open).
+   */
+  idle: string | null;
   hq: boolean;
   /** Residents it shelters; what it defends against; how far its radar sees (M35). */
   shelters: number;
@@ -560,6 +565,8 @@ export type Query =
   | { type: 'builtBy'; id: number }
   /** What this city tells a shared region about itself (M32). */
   | { type: 'regionReport' }
+  /** Its gifts to the region's project the region hasn't answered for yet (`RegionGift[]`). */
+  | { type: 'regionGifts' }
   /**
    * Why terms can't be put to (or accepted from) a friend's city now (M39): the region's rules as far
    * as this city can tell, and its own money limits. `null` when they can. Terms are as the proposer reads them.

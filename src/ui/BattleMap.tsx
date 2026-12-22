@@ -46,6 +46,7 @@ import {
 } from './battleMapView';
 import { HelpSection } from './Help';
 import { useGameUpdates } from './hooks';
+import { battleOverLine } from './raidWords';
 
 /** A pointer moves this far (CSS pixels) before a press is a drag and not a click. */
 const SLOP = { mouse: 5, touch: 10 } as const;
@@ -345,14 +346,7 @@ function Status(p: {
       <div class="battle-map-flagrow">
         {view.over || p.outcome ? (
           <p class="battle-map-flag over" data-testid="map-over" role="status">
-            The battle is over:{' '}
-            {p.outcome === 'raided'
-              ? 'the attackers hit their targets.'
-              : p.outcome === 'repelled'
-                ? 'the defenders held.'
-                : p.outcome === 'withdrew'
-                  ? 'the attackers pulled out.'
-                  : 'it ended.'}
+            The battle is over: {battleOverLine(frame, p.outcome)}
           </p>
         ) : p.held && side !== null && !view.handed ? (
           <p class="battle-map-flag" data-testid="map-waiting" role="status">

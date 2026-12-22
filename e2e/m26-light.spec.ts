@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { buildTownViaApi, openGame, shot, watchErrors } from './helpers';
-import { untilHour } from './ui';
+import { shot, watchErrors } from './helpers';
+import { openScenario, untilHour } from './ui';
 
 /**
  * M26: light and sky in a real town. The frame as the player sees it: soft shading where things
@@ -15,12 +15,11 @@ test('M26: occlusion by day, glow at night, a bright golden hour, and the effect
 }) => {
   test.setTimeout(600_000);
   const errs = watchErrors(page);
-  await openGame(page, '&seed=light&preset=river&sandbox=1&disasters=0');
-  await buildTownViaApi(page);
-  // Let the town grow a little, then look down a street at noon in clear summer weather.
-  await page.evaluate(async () => {
+  // A town with its services, whose windows are lit at night, seen down a street at noon in clear summer
+  // weather. (One grown here without power was dark but for a window or two.)
+  await openScenario(page, 'market', 'Kingsmere');
+  await page.evaluate(() => {
     const g = window.__game!;
-    await g.advance(60 * 24 * 20);
     g.setWeatherLook({ season: [0, 1, 0, 0], kind: 'clear', strength: 0, snow: 0, wet: 0 });
     const b = g.getBuildings();
     const at = b[Math.floor(b.length / 2)]!;
@@ -53,10 +52,12 @@ test('M26: occlusion by day, glow at night, a bright golden hour, and the effect
   await page.evaluate(() => window.__game!.waitFrames(6));
   const night = await frame(page);
   expect(night.warm).toBeGreaterThan(0);
-  // The glow brightens the pixels round lit windows and lamps, and only those.
+  // The glow brightens the pixels round lit windows and lamps, and only those. (Without the problem icons
+  // and any fire: while the icons were washed nearly white, their glow was all this measured.)
   const glow = await page.evaluate(() => {
     const g = window.__game!;
     g.setSpeed(0);
+    for (const n of ['icons', 'effects']) g.showGroup(n, false);
     g.setPost({ glow: false });
     const off = g.framePixels();
     g.setPost({ glow: true });
@@ -68,8 +69,10 @@ test('M26: occlusion by day, glow at night, a bright golden hour, and the effect
       if (d > 12) brighter++;
       else if (d < -12) darker++;
     }
+    for (const n of ['icons', 'effects']) g.showGroup(n, true);
     return { brighter: brighter / (on.length / 4), darker: darker / (on.length / 4) };
   });
+  console.log(`[m26] glow round lit windows: ${(glow.brighter * 100).toFixed(2)} % of the picture`);
   expect(glow.brighter).toBeGreaterThan(0.002);
   expect(glow.darker).toBeLessThan(glow.brighter / 10);
   const dull = night;

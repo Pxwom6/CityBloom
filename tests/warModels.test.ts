@@ -389,7 +389,7 @@ describe('units (unit spec v1)', () => {
       (g.nodes as object[]).push({ name: 'big', children: scene.nodes, scale: [1.3, 1.3, 1.3] });
       scene.nodes = [(g.nodes as object[]).length - 1];
     });
-    expect(checkUnit(big, 'unit-tank.glb', budgets).errors.join(' ')).toMatch(/more than 10 % off/);
+    expect(checkUnit(big, 'unit-tank.glb', budgets).errors.join(' ')).toMatch(/more than 10% off/);
     const up = editGlb(tank, (g) => {
       const scene = (g.scenes as { nodes: number[] }[])[0]!;
       (g.nodes as object[]).push({ name: 'up', children: scene.nodes, translation: [0, 2, 0] });

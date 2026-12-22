@@ -80,7 +80,7 @@ export const TWIST_INFO: Record<ChallengeTwist, { name: string; line: string }> 
     name: 'Tight budget',
     line: `Start with $${formatInt(CHALLENGE_FUNDS.budget)}, three quarters of the usual.`,
   },
-  noHighway: { name: 'No city highways', line: 'Motorways and ramps can’t be built.' },
+  noHighway: { name: 'No city highways', line: 'City highways and ramps can’t be built.' },
   disaster: { name: 'Early disaster', line: 'Something will hit the town early on.' },
   railOnly: { name: 'Rail only', line: 'No buses: trains and trams carry the town.' },
   smallMap: {
@@ -88,6 +88,21 @@ export const TWIST_INFO: Record<ChallengeTwist, { name: string; line: string }> 
     line: `Build only within ${formatInt(SMALL_MAP)} m of where the highway comes in.`,
   },
 };
+
+/**
+ * A challenge's definition travels in its city's options, so its words are part of the city's hash:
+ * reworded, every run already on the week's board would replay to "another city" and be dropped. The
+ * brief and the goals keep the words they were first written in, and `challengeWords` puts them the
+ * way the rest of the game writes when they are shown.
+ */
+const BRIEF_LINE: Partial<Record<ChallengeTwist, string>> = {
+  noHighway: 'Motorways and ramps can’t be built.',
+};
+
+/** A challenge's brief, blurb or goal as it is shown: "52%", not "52 %", and a highway by its name. */
+export function challengeWords(text: string): string {
+  return text.replace(/(\d) %/g, '$1%').replace(BRIEF_LINE.noHighway!, TWIST_INFO.noHighway.line);
+}
 
 const goal = (measure: GoalMeasure, label: string, o: Partial<ScenarioGoal>): ScenarioGoal => ({
   measure,
@@ -170,7 +185,7 @@ export function challengeFor(week: number): ChallengeDef {
     id: `week-${week}`,
     name: `${info.name}: ${t.name.toLowerCase()}`,
     blurb: info.blurb,
-    brief: `${info.blurb} ${t.line} You have ${CHALLENGE_MONTHS / 12} years.`,
+    brief: `${info.blurb} ${BRIEF_LINE[twist] ?? t.line} You have ${CHALLENGE_MONTHS / 12} years.`,
     save: '',
     months: CHALLENGE_MONTHS,
     stars: [

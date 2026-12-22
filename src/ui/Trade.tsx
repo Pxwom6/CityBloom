@@ -11,8 +11,9 @@ import { PERSONALITY, type Personality } from '../data/war';
 import type { Command } from '../sim/commands';
 import type { WarEconomySummary } from '../sim/systems/warEconomy';
 import { relationWord } from './Diplomacy';
-import { TICKS_PER_MONTH } from '../sim/time';
+import { TICKS_PER_HOUR, calendarSpan } from '../sim/time';
 import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
+import { percent } from '../data/percent';
 
 type Row = WarEconomySummary['neighbours'][number];
 type Run = (cmd: Command, at: string, done: string) => Promise<void>;
@@ -21,7 +22,7 @@ type Send = (...order: Parameters<Run>) => boolean;
 
 /** A rate a month, signed as the ledger shows it. */
 const perMonth = (v: number) => `${v > 0 ? '+' : ''}${formatMoney(v)}/month`;
-const pct = (r: number) => `${(r * 100).toFixed(1)} %`;
+const pct = (r: number) => percent(r, 1);
 
 /** The steps a deal or a fund can be set to: 0 (none) up to `max`. */
 function steps(step: number, max: number): number[] {
@@ -92,7 +93,7 @@ export function Trade() {
           <>
             <dt>Investors’ share</dt>
             <dd data-testid="trade-investors-share">
-              {perMonth(-e.offers.investors.reduce((a, i) => a + i.perMonth, 0))} ({e.offers.sold} % of
+              {perMonth(-e.offers.investors.reduce((a, i) => a + i.perMonth, 0))} ({e.offers.sold}% of
               industrial taxes)
             </dd>
           </>
@@ -113,7 +114,7 @@ export function Trade() {
         </dd>
       </dl>
       <p class="muted">
-        Buy into a neighbour’s industry ({INVEST.step} % at a time, up to {INVEST.maxShare} %) for a monthly
+        Buy into a neighbour’s industry ({INVEST.step}% at a time, up to {INVEST.maxShare}%) for a monthly
         dividend; a war or sanctions between you freeze it. Allies borrow, buy munitions and units, and an
         ally fighting at your side can be paid to fight harder.
       </p>
@@ -150,7 +151,7 @@ export function Trade() {
             >
               {sellable.map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.name} #{x.id} ({Math.round(x.hp * 100)} %): {formatMoney(x.price)}
+                  {x.name} #{x.id} ({percent(x.hp)}): {formatMoney(x.price)}
                 </option>
               ))}
             </select>
@@ -187,7 +188,7 @@ export function Trade() {
         {u && (
           <p class="muted">
             {to?.name ?? 'The ally'}’s forces rise by {formatNumber(u.strength)}; an ally pays{' '}
-            {Math.round(ARMS.unitShare * 100)} % of a unit’s price, less for a hurt one.
+            {percent(ARMS.unitShare)} of a unit’s price, less for a hurt one.
           </p>
         )}
         {feedback('units')}
@@ -196,9 +197,8 @@ export function Trade() {
   );
 }
 
-/** Days (game months) left until a tick, at least 1. */
-const daysTo = (tick: number, now: number) => Math.max(1, Math.ceil((tick - now) / TICKS_PER_MONTH));
-const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
+/** How long until a tick, as the calendar counts it. */
+const spanTo = (tick: number, now: number) => calendarSpan((tick - now) / TICKS_PER_HOUR);
 
 /**
  * Computer neighbours' offers to the city (M38): to buy munitions, to invest in it for a share of its
@@ -227,7 +227,7 @@ function Offers({
           {o.offers.map((x) => (
             <div key={x.id} class="dip-proposal" data-testid={`offer-${x.id}`}>
               <p>{x.text}.</p>
-              <p class="muted">Open {days(daysTo(x.expires, now))} more.</p>
+              <p class="muted">Open for {spanTo(x.expires, now)} more.</p>
               <div class="dip-actions">
                 <button
                   class="btn primary"
@@ -272,8 +272,8 @@ function Offers({
             <p key={i.id} class="war-row" data-testid={`investor-${i.id}`}>
               <span>{i.name}</span>
               <span class="muted">
-                paid {formatMoney(i.amount)} for {i.share} % of industrial taxes: {formatMoney(i.perMonth)} a
-                month now, for {days(daysTo(i.until, now))} more
+                paid {formatMoney(i.amount)} for {i.share}% of industrial taxes: {formatMoney(i.perMonth)} a
+                month now, for {spanTo(i.until, now)} more
               </span>
             </p>
           ))}
@@ -352,7 +352,7 @@ function Neighbour({
       <p data-testid={`trade-stake-${n.id}`}>
         {n.held > 0 ? (
           <>
-            You hold {n.held} % ({formatMoney(n.paid)} paid), worth {formatMoney(n.worth)}:{' '}
+            You hold {n.held}% ({formatMoney(n.paid)} paid), worth {formatMoney(n.worth)}:{' '}
             {n.frozen ? (
               <span class="dip-bad">{n.frozen}</span>
             ) : (
@@ -373,11 +373,11 @@ function Neighbour({
             send(
               { type: 'buyStake', neighbour: n.id, share: INVEST.step },
               at,
-              `Bought ${INVEST.step} % of ${n.name}’s industry`,
+              `Bought ${INVEST.step}% of ${n.name}’s industry`,
             )
           }
         >
-          Buy {INVEST.step} % for {formatMoney(n.price)}
+          Buy {INVEST.step}% for {formatMoney(n.price)}
         </button>
         {n.held > 0 && (
           <button
@@ -470,7 +470,7 @@ function Neighbour({
             </select>
             {n.aid > 0 && (
               <span class="muted" data-testid={`trade-aid-effect-${n.id}`}>
-                arming and fighting {Math.round(n.effect * 100)} % harder
+                arming and fighting {percent(n.effect)} harder
               </span>
             )}
           </div>

@@ -5,6 +5,7 @@
  */
 import type { CivicDef } from './civic';
 import { formatInt } from '../sim/dmath';
+import { percent } from './percent';
 
 export interface ProjectStage {
   /** What the stage builds ("Foundations", "Stands"). */
@@ -72,7 +73,6 @@ export interface RequirementStatus {
   now: string;
 }
 
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 const num = (v: number) => formatInt(v);
 
 export function requirementStatus(r: ProjectRequirement, ctx: RequirementContext): RequirementStatus {
@@ -87,9 +87,9 @@ export function requirementStatus(r: ProjectRequirement, ctx: RequirementContext
       const share = ctx.education[r.level - 1] ?? 0;
       const what = r.level === 1 ? 'a basic education' : 'a high-school education';
       return {
-        label: `${pct(r.share)} of workers with ${what}`,
+        label: `${percent(r.share)} of workers with ${what}`,
         met: share >= r.share,
-        now: `${pct(share)} now`,
+        now: `${percent(share)} now`,
       };
     }
     case 'civic': {

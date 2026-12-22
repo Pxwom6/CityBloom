@@ -1630,14 +1630,20 @@ body {
     margin-top: 3px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .guide-pointer {
-    animation: none;
-  }
-}
 [data-guide] {
   position: relative;
   animation: guide-pulse 1.4s var(--ease-out) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-pointer.above,
+  .guide-pointer.below {
+    animation: none;
+  }
+  /* The ring stands still round the button instead of pulsing. */
+  [data-guide] {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(255, 176, 0, 0.9);
+  }
 }
 @keyframes guide-pulse {
   0%,
@@ -2904,6 +2910,12 @@ body {
     0 0 3px rgba(255, 255, 255, 0.95),
     0 0 6px rgba(255, 255, 255, 0.8);
   white-space: nowrap;
+  animation: street-label-in 0.25s ease-out;
+}
+@keyframes street-label-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* City panel: progress, policies, achievements (M10) */
@@ -2998,8 +3010,12 @@ body {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
-.policy.locked {
+/* Not open yet: the box and the name step back, and every word stays easy to read. */
+.policy.locked input {
   opacity: 0.55;
+}
+.policy.locked .policy-name {
+  color: var(--color-text-muted);
 }
 .policy.on .policy-name {
   color: var(--color-accent-strong);
@@ -3011,17 +3027,19 @@ body {
   padding: var(--space-2) 0;
   border-bottom: 1px dashed var(--color-border);
   font-size: var(--font-size-sm);
-  opacity: 0.5;
+}
+/* Not earned yet: a faint cup and a quieter name, over what it asks for at full strength. */
+.achievement:not(.got) strong {
+  color: var(--color-text-muted);
 }
 .achievement svg {
   flex: none;
   color: var(--color-text-muted);
-}
-.achievement.got {
-  opacity: 1;
+  opacity: 0.45;
 }
 .achievement.got svg {
   color: #d9a938;
+  opacity: 1;
 }
 
 /* Milestone banner */
@@ -3332,7 +3350,7 @@ body {
   color: var(--color-positive);
 }
 .promise-state.not {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 .note.warn {
   color: var(--color-negative);
@@ -4117,12 +4135,14 @@ body {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
-.room-panel .invite {
+.room-panel .invite,
+.region-share .invite {
   display: flex;
   gap: 0.5rem;
   margin: 0.5rem 0;
 }
-.room-panel .invite input {
+.room-panel .invite input,
+.region-share .invite input {
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
@@ -4133,7 +4153,7 @@ body {
   background: var(--color-surface-strong);
 }
 .room-line {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   font-weight: var(--font-weight-medium);
 }
 .room-players {
@@ -4288,10 +4308,15 @@ body {
   border: 1px solid var(--color-border-strong);
   border-radius: 0.375rem;
 }
-.region-link {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  word-break: break-all;
+/* The page selects no text (`body`): a code to pass on is there to be picked up whole. */
+.region-link,
+.region-invite-code strong,
+.region-share h3 .room-code {
+  -webkit-user-select: all;
+  user-select: all;
+}
+.region-invite-code {
+  margin: 0.25rem 0 0.5rem;
 }
 .region-project h4 {
   margin: 0.5rem 0 0.2rem;
@@ -4434,8 +4459,11 @@ body {
 .war-group strong {
   font-size: var(--font-size-lg);
 }
+/* None of them: an empty outline where the others are filled. */
 .war-group.none {
-  opacity: 0.5;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text-muted);
 }
 .war-base h4,
 .war-rivals h4 {
@@ -4462,6 +4490,18 @@ body {
 .war-warn {
   color: var(--color-negative);
   font-size: var(--font-size-sm);
+}
+/* A raid on its way, above the war room's map. */
+.war-incoming {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-negative) 12%, transparent);
+  font-size: var(--font-size-sm);
+}
+/* What a building would do if it were manned and powered. */
+.war-idle {
+  opacity: 0.6;
 }
 .war-reasons {
   font-size: var(--font-size-sm);
@@ -4584,7 +4624,10 @@ body {
   border-color: var(--color-accent);
 }
 .research-tier.locked {
-  opacity: 0.7;
+  border-style: dashed;
+}
+.research-tier.locked strong {
+  color: var(--color-text-muted);
 }
 .research-tier-head {
   display: flex;
@@ -4635,7 +4678,8 @@ body {
   border-color: var(--color-positive);
 }
 .supers-slot.off {
-  opacity: 0.55;
+  border-style: dashed;
+  color: var(--color-text-muted);
 }
 #ui[data-width='xs'] .supers-strip {
   grid-template-columns: repeat(2, 1fr);
@@ -4648,6 +4692,13 @@ body {
   border-color: transparent;
   font-size: var(--font-size-sm);
   white-space: nowrap;
+}
+/* (A pointer over it turned it white, its white words with it.) */
+@media (hover: hover) {
+  .raid-chip:hover {
+    background: color-mix(in srgb, var(--color-negative) 88%, #000);
+    border-color: transparent;
+  }
 }
 .raid-chip strong {
   font-variant-numeric: tabular-nums;
@@ -4667,6 +4718,8 @@ body {
 }
 .battle-bar {
   position: absolute;
+  /* (Over the street names, which slid across it for the whole battle.) */
+  z-index: var(--z-hud);
   top: calc(var(--space-6) + 3.6rem);
   left: 50%;
   transform: translateX(-50%);
@@ -4690,9 +4743,6 @@ body {
   height: 0.7rem;
   border-radius: 50%;
   vertical-align: -0.05rem;
-}
-.battle-side i.ours {
-  background: var(--color-accent);
 }
 .battle-vs {
   color: var(--color-text-muted);
@@ -4724,7 +4774,20 @@ body {
 .battle-target .bar span {
   display: block;
   height: 100%;
+  background: var(--color-positive);
+}
+.battle-target .bar[data-tone='warn'] span {
+  background: var(--color-warning);
+}
+.battle-target .bar[data-tone='bad'] span {
   background: var(--color-negative);
+}
+.battle-after {
+  color: var(--color-text-muted);
+}
+/* (A phone has no room for the line: the bars and their names say it.) */
+#ui[data-phone] .battle-after {
+  display: none;
 }
 .battle-actions {
   display: flex;
@@ -4894,6 +4957,7 @@ body {
 }
 .viewer-bar {
   position: fixed;
+  z-index: var(--z-hud);
   bottom: 1rem;
   left: 50%;
   transform: translateX(-50%);
@@ -5117,8 +5181,8 @@ body {
   background: var(--color-warning);
   border-color: var(--color-warning);
 }
-.atom-row.todo {
-  opacity: 0.7;
+.atom-row.todo strong {
+  color: var(--color-text-muted);
 }
 .atom-row-body {
   flex: 1;
@@ -5225,7 +5289,7 @@ body {
   margin: 0;
 }
 .atom-first {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   font-weight: var(--font-weight-bold);
 }
 .atom-race ul {
@@ -5349,7 +5413,7 @@ body {
   color: var(--color-positive);
 }
 .atom-dome.warn {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 .atom-dome.bad {
   color: var(--color-negative);
@@ -5793,7 +5857,7 @@ body {
   color: var(--color-positive);
 }
 .viewer-check.differs {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 /* Allies sending help into a friend's live battle (M39 step 6): the picker, and how the force is getting on. */

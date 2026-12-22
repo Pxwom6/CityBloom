@@ -61,7 +61,7 @@ describe('quick match (M43): settings, scores and the fast start', () => {
     expect(matchScoreText('race', a, s)).toBe('12,000 residents');
     expect(matchScoreText('rich', a, s)).toBe('$420,000');
     expect(matchScoreText('happy', tiny, s)).toBe('500 of 2,000 residents');
-    expect(matchScoreText('happy', b, s)).toBe('85 % happy');
+    expect(matchScoreText('happy', b, s)).toBe('85% happy');
   });
 
   it('starts a match city with more money, grows it faster, and opens unlocks sooner', () => {

@@ -75,7 +75,7 @@ export const ROAD_TYPES: Record<RoadTypeId, RoadType> = {
     maxDensity: 1,
     unlockPopulation: 0,
     buildable: true,
-    blurb: 'Two lanes with sidewalks. Supports up to medium density.',
+    blurb: 'Two lanes with pavements. Supports up to medium density.',
   },
   avenue: {
     id: 'avenue',
@@ -93,7 +93,7 @@ export const ROAD_TYPES: Record<RoadTypeId, RoadType> = {
     maxDensity: 2,
     unlockPopulation: 0,
     buildable: true,
-    blurb: 'Four lanes and a planted median. Carries heavy traffic; allows high density.',
+    blurb: 'Four lanes and a planted central strip. Carries heavy traffic; allows high density.',
   },
   boulevard: {
     id: 'boulevard',

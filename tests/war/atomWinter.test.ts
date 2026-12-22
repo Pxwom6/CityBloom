@@ -796,7 +796,7 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     expect(a).toBeDefined();
     expect(a.advisor).toBe('utilities');
     expect(a.map).toBe('power');
-    expect(a.text).toContain(`Solar is down ${Math.round(WINTER.solar * 100)} %; heating is up`);
+    expect(a.text).toContain(`Solar is down ${Math.round(WINTER.solar * 100)}%; heating is up`);
     // Without a solar plant it still talks of heating.
     for (const c of [...sim.state.civics.values()]) if (c.def === 'solar') sim.state.civics.delete(c.id);
     expect(line()!.text).toMatch(/^Heating is up/);
@@ -819,7 +819,7 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     winterIn(sim, 0.07, HOLD, 'faint');
     sim.advance(H);
     expect(w.mean).toBeGreaterThan(WEATHER.heatBelow);
-    expect(line()!.text).toContain(`Solar is down ${Math.round(WINTER.solar * 0.07 * 100)} %.`);
+    expect(line()!.text).toContain(`Solar is down ${Math.round(WINTER.solar * 0.07 * 100)}%.`);
     expect(line()!.text).not.toMatch(heating);
     // A heatwave in it: homes use more power to cool, which is not heating.
     setSpell(sim, 'heat', 1, 12);
@@ -835,11 +835,11 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     expect(w.mean).toBeLessThan(WEATHER.heatBelow);
     const more = Math.round((weatherUse(w, sim.state.tick).power.R - 1) * 100);
     expect(more).toBeGreaterThan(0);
-    expect(line()!.text).toContain(`Solar is down 55 %; heating is up: homes use ${more} % more power`);
+    expect(line()!.text).toContain(`Solar is down 55%; heating is up: homes use ${more}% more power`);
     // The same without a solar plant: heating alone.
     const plants = [...sim.state.civics.values()].filter((c) => c.def === 'solar');
     for (const c of plants) sim.state.civics.delete(c.id);
-    expect(line()!.text).toMatch(new RegExp(`^Heating is up: homes use ${more} % more power`));
+    expect(line()!.text).toMatch(new RegExp(`^Heating is up: homes use ${more}% more power`));
     // And a faint winter with no solar plant has nothing to tell a city yet.
     w.winters = [];
     winterIn(sim, 0.07, HOLD, 'faint2');
@@ -865,13 +865,13 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     // Faint: a degree colder, the sun a little weaker, July rain still rain.
     const light = tip(0.07);
     expect(light.text).toBe(
-      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 1 °C colder and solar plants give 4 % less.',
+      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 1 °C colder and solar plants give 4% less.',
     );
     expect(light.w.winterSnows).toBe(false);
     // Half way: nine degrees, and July rain is still rain (the snow line is at 4 °C, July is at 10).
     const half = tip(0.5);
     expect(half.text).toBe(
-      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 9 °C colder and solar plants give 28 % less.',
+      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 9 °C colder and solar plants give 28% less.',
     );
     expect(half.w.winterSnows).toBe(false);
     expect(half.text).not.toContain('snow');
@@ -879,7 +879,7 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     const deep = tip(1);
     expect(deep.w.winterSnows).toBe(true);
     expect(deep.text).toBe(
-      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 18 °C colder, solar plants give 55 % less and even summer rain falls as snow.',
+      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 18 °C colder, solar plants give 55% less and even summer rain falls as snow.',
     );
     // In a real winter month the rain is snow anyway: said without "even summer".
     const winterMonth = bare('river', 0);
@@ -925,7 +925,7 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     const lines = weatherLines(w).join('\n');
     expect(lines).toContain('Nuclear winter, year 2 of 6');
     expect(lines).toContain(`${WINTER.chill} °C colder`);
-    expect(lines).toContain('solar plants give 55 % less');
+    expect(lines).toContain('solar plants give 55% less');
     // The same sky in July: winter colours and snow whatever the calendar says.
     const summer = { ...w, season: 'summer' as const, seasons: true, snow: 0 };
     const look = (weather: typeof w, month = 6) =>

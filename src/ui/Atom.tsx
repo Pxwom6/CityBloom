@@ -36,12 +36,12 @@ import {
   type LadderRow,
   type RaceRow,
 } from './atomView';
-import { useGameUpdates } from './hooks';
+import { useGameUpdates, useOneOrder } from './hooks';
 
 /** Run a command and say how it went: a sound and a line on success, the sim's words on a refusal. */
 function useAct(game: Game) {
-  return (cmd: Parameters<Game['dispatch']>[0], done?: string) =>
-    void game.dispatch(cmd).then((r) => {
+  return (cmd: Parameters<Game['dispatch']>[0], done?: string): Promise<void> =>
+    game.dispatch(cmd).then((r) => {
       if (r.ok) {
         game.audio?.play('place');
         if (done) game.toast(done, 'ok', 2500);
@@ -350,7 +350,7 @@ function RaceLine({ r }: { r: RaceRow }) {
             <div class="war-bar good atom-fuel">
               <span style={{ width: `${r.fuel}%` }} />
             </div>
-            <small class="muted">{r.fuel} % fuel</small>
+            <small class="muted">{r.fuel}% fuel</small>
           </>
         )}
         {r.launchIn !== null && (
@@ -493,6 +493,7 @@ export function StopBuilding({ game, bomb }: { game: Game; bomb: NonNullable<Ato
 export function Bomb() {
   const game = useGameUpdates(300);
   const act = useAct(game);
+  const order = useOneOrder();
   const w = game.world.stats.war;
   const a = w?.atom;
   if (!w || !a) return null;
@@ -547,9 +548,9 @@ export function Bomb() {
           <button
             class="btn"
             data-testid="atom-build"
-            disabled={game.readOnly || !!a.buildWhy}
+            disabled={game.readOnly || !!a.buildWhy || order.busy}
             title={a.buildWhy ?? undefined}
-            onClick={() => act({ type: 'buildBomb' }, 'The bomb is being built')}
+            onClick={() => order.send(() => act({ type: 'buildBomb' }, 'The bomb is being built'))}
           >
             Build the bomb
           </button>

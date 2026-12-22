@@ -43,7 +43,7 @@ export const PROMISES: PromiseDef[] = [
   {
     id: 'crime',
     text: 'Cut crime by a fifth',
-    test: 'Crime where people live is at least 20 % lower on election day than when promised.',
+    test: 'Crime where people live is at least 20% lower on election day than when promised.',
   },
   {
     id: 'hospital',
@@ -53,17 +53,17 @@ export const PROMISES: PromiseDef[] = [
   {
     id: 'commute',
     text: 'Shorter commutes',
-    test: 'The average commute is at least 10 % shorter than when promised.',
+    test: 'The average commute is at least 10% shorter than when promised.',
   },
   {
     id: 'air',
     text: 'Cleaner air',
-    test: 'Air pollution where people live is at least 20 % lower than when promised.',
+    test: 'Air pollution where people live is at least 20% lower than when promised.',
   },
   {
     id: 'jobs',
     text: 'A job for everyone who wants one',
-    test: 'Unemployment is under 5 % on election day.',
+    test: 'Unemployment is under 5% on election day.',
   },
   { id: 'taxes', text: 'No tax rises', test: 'No tax rate is higher on election day than when promised.' },
 ];

@@ -77,8 +77,23 @@ for (const [label, size] of [
     await expect(page.getByTestId('friends-screen')).toBeVisible();
     await page.getByTestId('friends-help').locator('summary').tap();
     expect(await overflow(page, 'friends-screen')).toEqual([]);
+    await page.getByTestId('friends-help').locator('summary').tap();
+    // Hosting on this computer (under "Another way to host"), a region, the name's fields: each fits too.
+    await page.getByTestId('friends-more').tap();
+    await expect(page.getByTestId('friends-host-p2p')).toBeVisible();
+    expect(await overflow(page, 'friends-screen')).toEqual([]);
+    await page.getByTestId('friends-way-region').scrollIntoViewIfNeeded();
+    await page.getByTestId('friends-way-region').tap();
+    await expect(page.getByTestId('friends-region-start')).toBeVisible();
+    await page.getByTestId('friends-you').tap();
+    await expect(page.getByTestId('friends-name')).toHaveValue('Ada');
+    expect(await overflow(page, 'friends-screen')).toEqual([]);
+    await page.getByTestId('friends-you').tap();
     await page.screenshot({ path: `docs/screenshots/m33-lobby-${label}.png`, fullPage: false });
-    // Join box: a bad code says so plainly.
+    // Join a friend: a bad code says so plainly.
+    await page.getByTestId('friends-way-join').scrollIntoViewIfNeeded();
+    await page.getByTestId('friends-way-join').tap();
+    expect(await overflow(page, 'friends-screen')).toEqual([]);
     await page.getByTestId('friends-code').scrollIntoViewIfNeeded();
     await page.getByTestId('friends-code').fill('ab');
     await page.getByTestId('friends-join').tap();

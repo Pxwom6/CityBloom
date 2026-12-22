@@ -116,7 +116,8 @@ test('the city limit is one line where it crosses the sea', async ({ page }) => 
   await untilHour(page, 13);
   const lines = await page.evaluate(async () => {
     const g = window.__game!;
-    g.setWeatherLook({ kind: 'clear', strength: 0, wet: 0, snow: 0 });
+    // (Under cloud: by clear day the sun's glitter on the water would count as lines too.)
+    g.setWeatherLook({ kind: 'cloudy', strength: 1, wet: 0, snow: 0 });
     g.showGroup('icons', false);
     // Out over the bay, the map's edge running across the view, its bed well under water.
     g.setCamera({ x: 1950, z: 1950, distance: 700, yaw: 2.4, tilt: -0.1 });
@@ -125,15 +126,16 @@ test('the city limit is one line where it crosses the sea', async ({ page }) => 
     const px = g.framePixels();
     const w = canvas.width;
     const counts: number[] = [];
-    // Bright narrow runs along rows of the frame's middle, against the water a little either side.
+    // Bright narrow runs along rows of the frame's middle, against the water a little either side (a glint
+    // on the water is a pixel or two wide, the line several).
     for (let y = Math.round(canvas.height * 0.08); y < canvas.height * 0.4; y += 6) {
       const at = (x: number) => px[(y * w + x) * 4]!;
       let runs = 0;
-      let inside = false;
+      let wide = 0;
       for (let x = 60; x < w - 60; x++) {
         const lit = at(x) - Math.min(at(x - 9), at(x + 9)) > 12;
-        if (lit && !inside) runs++;
-        inside = lit;
+        wide = lit ? wide + 1 : 0;
+        if (wide === 4) runs++;
       }
       counts.push(runs);
     }

@@ -133,6 +133,8 @@ export class TrafficRenderer {
   private m = new Matrix4();
   /** How everything on the roads moves (render/roadFlow.ts). */
   readonly flow: RoadFlow;
+  /** How clear of a battle's units (x, z) is: 1, falling to 0 (`BattleStreets.carShare`). */
+  clearance: (x: number, z: number) => number = () => 1;
 
   /** Everyone's lights after dark (render/vehicleLights.ts). */
   readonly lights: VehicleLights;
@@ -276,6 +278,8 @@ export class TrafficRenderer {
     for (let k = 0; k < alive.length; k++) {
       const c = alive[k]!;
       if (c.gone) continue;
+      // A tank is coming: whoever is in its way leaves the road.
+      if (this.clearance(c.x, c.z) < 1) c.leaving = true;
       alive[kept++] = c;
       const i = this.counts.get(c.model) ?? 0;
       if (i >= 512) continue;

@@ -65,6 +65,8 @@ const SAMPLES: Record<CommandType, Command> = {
     update: { cities: [], contracts: [], project: null },
   },
   contributeProject: { type: 'contributeProject', amount: 1000 },
+  settleGift: { type: 'settleGift', gift: '7KQ2MX.2.a1b2', counted: 500 },
+  giftsBack: { type: 'giftsBack' },
   addModule: { type: 'addModule', civic: 5, module: 'engineBay' },
   trainUnit: { type: 'trainUnit', base: 5, kind: 'tank' },
   cancelTraining: { type: 'cancelTraining', order: 7 },

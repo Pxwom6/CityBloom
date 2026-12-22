@@ -7,13 +7,16 @@
  *
  * A rematch founds a new city on the room's new seed: the page reloads into it (`?match=<invite>`),
  * keeping its place in the region (its slot and secret) in this tab's session storage; a peer-to-peer
- * host keeps the region's record there too and opens the region again from it.
+ * host keeps the region's record there too and opens the region again from it. The place is kept from the
+ * moment the page is in the match, so a reload (or a phone closing the page) comes back to it, and the
+ * host's part with it; a tab opened later takes it up from local storage (`places.ts`).
  */
 import { MATCH, matchScore, type MatchFigures, type MatchSettings } from '../data/match';
 import { matchEndTick, type MatchPhase, type MatchRow, type MatchView } from '../../relay/match';
 import type { RegionRoomMsg, RegionView } from '../../relay/region';
 import type { MatchSink, RegionLink } from '../net/regionLink';
 import type { RegionReport } from '../sim/systems/region';
+import { cutWords, type MatchCityLine } from './matchWords';
 
 /** What a tab keeps between the rounds of a match (session storage: this tab only). */
 export interface MatchSession {
@@ -61,6 +64,11 @@ export function saveMatchSession(s: MatchSession | null): void {
   }
 }
 
+/** With no word from the match this long after its timer ran out (ms), it ends here without a result. */
+export const OUT_OF_TOUCH_MS = 60_000;
+/** Added to the room's pause between emotes (`MATCH.emoteEveryMs`): messages may arrive closer than sent. */
+const SAY_SLACK_MS = 150;
+
 /** What the match needs of the game around it. */
 export interface MatchHost {
   matchClock(clock: { startIn: number; endTick: number } | 'stop' | 'off'): void;
@@ -73,6 +81,10 @@ export interface MatchHost {
   notify(): void;
   /** The room asked for the next round: reload into it. */
   rematch(next: MatchSession): void;
+  /** This page's place in the match, to keep for a reload; null once there's none to come back to. */
+  place?(at: MatchSession | null): void;
+  /** The city's own figures now, for its line while the room can't be told them. */
+  figures?(): Promise<RegionReport>;
   /** Test builds: what the clock did, for a failing end-to-end test to print. */
   log?(line: string): void;
 }
@@ -115,6 +127,12 @@ export class MatchClient implements MatchSink {
   /** The match ended without a result (a peer-to-peer host left): why. */
   cut: string | null = null;
   private link: RegionLink | null = null;
+  /** The place last kept (`MatchHost.place`), as `slot.round`; and whether the player has left it. */
+  private placed = '';
+  private left = false;
+  /** When this city last said something (an emote or a line), and last read its own figures. */
+  private lastSaid = -Infinity;
+  private ownAt = -Infinity;
   private clockOn = false;
   private stopped = false;
   private readySent = 0;
@@ -176,6 +194,45 @@ export class MatchClient implements MatchSink {
     return !!this.link?.isHost;
   }
 
+  /** The cities of the match, as its words are worked out from (`matchWords.ts`). */
+  get cities(): MatchCityLine[] {
+    const players = this.info?.players ?? [];
+    return (this.region?.cities ?? []).map((c) => {
+      const p = players.find((x) => x.slot === c.slot);
+      return { slot: c.slot, name: c.name, online: c.online, ready: !!p?.ready, out: !!p?.out };
+    });
+  }
+
+  /** Is the page in touch with the match? (The scoreboard says "Reconnecting…" while it isn't.) */
+  get connected(): boolean {
+    return this.link?.state === 'in';
+  }
+
+  linkChanged(): void {
+    this.host.notify();
+  }
+
+  /** The city may be kept as an ordinary one: the match is decided, or was cut short, with a city to keep. */
+  get canKeep(): boolean {
+    return this.active && !this.kept && (!!this.info?.result || !!this.cut) && this.host.tick() > 0;
+  }
+
+  /**
+   * Closing or reloading the page now would lose the player's city (it isn't saved anywhere): the
+   * browser asks first. Not in the lobby, nor once the match is over, nor when the page goes by itself.
+   */
+  get asksBeforeLeaving(): boolean {
+    return (
+      this.active &&
+      !this.kept &&
+      !this.cut &&
+      !this.left &&
+      !this.rematching &&
+      !this.sittingOut &&
+      (this.phase === 'countdown' || this.phase === 'playing' || this.phase === 'final')
+    );
+  }
+
   /** Ms left on the timer (the countdown before the start: negative is not yet started). */
   timeLeft(now = performance.now()): number {
     return Math.max(0, this.endsAt - Math.max(now, this.startAt));
@@ -184,6 +241,7 @@ export class MatchClient implements MatchSink {
   /** Why a command can't be given now, or null (the city is built only while the match plays). */
   refusal(now = performance.now()): string | null {
     if (!this.active || this.kept) return null;
+    if (this.cut) return 'The match is over';
     const p = this.phase;
     if (this.sittingOut) return 'This round started without you: you’ll be in the next one';
     if (!p || p === 'lobby' || p === 'countdown' || (p === 'playing' && now < this.startAt))
@@ -210,6 +268,12 @@ export class MatchClient implements MatchSink {
     if (m.round > this.round) {
       if (m.phase === 'lobby') this.toNextRound(m);
       return this.host.notify();
+    }
+    this.keepPlace();
+    // Back in touch after it was given up on: the room's word stands, not the page's guess.
+    if (this.cut) {
+      this.cut = null;
+      this.resultsOpen = m.phase === 'over';
     }
     const now = performance.now();
     if (m.phase !== was?.phase)
@@ -254,6 +318,10 @@ export class MatchClient implements MatchSink {
         // in this same welcome says it again; a region that knows already ignores it.
         this.readySent = 0;
         return false;
+      case 'notice':
+        // Who won is the results card's to say, which opens with it: the notice lay over the card, and
+        // named one winner of a draw.
+        return / won the match$|^The match is over$/.test(m.text);
       case 'mscores':
         if (m.round === this.info?.round) {
           for (const r of m.rows) this.rows.set(r.slot, r);
@@ -306,8 +374,15 @@ export class MatchClient implements MatchSink {
   frame(tick: number, population: number): void {
     if (!this.active || !this.info || this.kept) return;
     const now = performance.now();
+    if (this.cut) return this.host.showSpeed(false);
     const playing = this.info.phase === 'playing' && now >= this.startAt && tick < this.endTick;
     this.host.showSpeed(playing);
+    if (!this.connected && this.phase !== 'over' && this.clockOn) {
+      // Out of touch: this city's own line goes on (the room hears nothing of it), and once the timer has
+      // been at zero for a minute with no word, there won't be one.
+      if (now - this.ownAt > MATCH.reportMs) void this.ownFigures(now);
+      if (now > this.endsAt + OUT_OF_TOUCH_MS) this.closed(null);
+    }
     const s = this.info.settings;
     if (s.mode === 'race' && this.reached === undefined && population >= s.target && this.clockOn) {
       this.reached = tick;
@@ -403,49 +478,101 @@ export class MatchClient implements MatchSink {
     return !!this.link?.sendMatch({ t: 'mset', settings });
   }
 
-  emote(e: number): boolean {
-    return !!this.link?.sendMatch({ t: 'emote', e });
+  /** How long until this city may send another emote or line (ms): the room drops one that comes sooner. */
+  sayWait(now = performance.now()): number {
+    return Math.max(0, this.lastSaid + MATCH.emoteEveryMs + SAY_SLACK_MS - now);
   }
 
+  private say(m: { t: 'emote'; e: number } | { t: 'mchat'; text: string }): boolean {
+    if (this.sayWait() > 0 || !this.link?.sendMatch(m)) return false;
+    this.lastSaid = performance.now();
+    return true;
+  }
+
+  emote(e: number): boolean {
+    return this.say({ t: 'emote', e });
+  }
+
+  /** A line of chat: false when it didn't go (too soon, or out of touch), and the box keeps it. */
   chat(text: string): boolean {
-    return !!this.link?.sendMatch({ t: 'mchat', text });
+    return this.say({ t: 'mchat', text });
   }
 
   /** The player leaves the match (out; it goes on without them). */
   leave(): void {
     // After the result too: a rematch then doesn't wait for this city.
     if (this.phase) this.link?.sendMatch({ t: 'mleave' });
+    this.left = true;
     saveMatchSession(null);
+    this.host.place?.(null);
   }
 
-  /** The region went (a peer-to-peer host left): the match ends here with the scores as they were. */
-  closed(why: string): void {
-    if (!this.active || this.phase === 'over' || this.kept) return;
-    this.cut = why;
+  /**
+   * The match went without a result: its region closed (a peer-to-peer host left: `why`, as the room put
+   * it), or it has been out of touch too long (null). It ends here with the scores as they were. Whether
+   * it was told so here (not when the result is already in, or the city kept).
+   */
+  closed(why: string | null): boolean {
+    if (!this.active || this.phase === 'over' || this.kept) return false;
+    if (why !== null) this.host.place?.(null);
+    if (this.cut) return true;
+    this.cut = cutWords(why, this.kind);
     this.resultsOpen = true;
+    this.stopped = true;
+    void this.ownFigures(performance.now());
     this.host.matchClock('stop');
     this.host.showSpeed(false);
     this.host.notify();
+    return true;
   }
 
-  /** The city is kept as an ordinary one: no more match (its fast start goes, its speed is the player's). */
-  keptAs(label: string): void {
-    this.kept = label;
-    this.host.matchClock('off');
+  /** This city's line from its own sim, while the room can't count it. */
+  private async ownFigures(now: number): Promise<void> {
+    this.ownAt = now;
+    const slot = this.slot;
+    const r = await this.host.figures?.().catch(() => null);
+    if (!r?.match || !slot) return;
+    const { treasury, assets, approval, tick } = r.match;
+    this.rows.set(slot, { slot, population: r.population, treasury, assets, approval, tick });
     this.host.notify();
   }
 
-  private toNextRound(m: MatchView): void {
-    if (this.rematching || !this.link?.slot || !this.invite || !this.kind) return;
-    this.rematching = true;
-    this.host.rematch({
+  /** Once the page has its place in the match: kept, so that a reload comes back to it. */
+  private keepPlace(): void {
+    const link = this.link;
+    if (!link?.slot || !this.invite || !this.kind || this.left || this.kept || this.rematching) return;
+    const key = `${link.slot}.${this.round}`;
+    if (key === this.placed) return;
+    this.placed = key;
+    this.host.place?.(this.session(this.round)!);
+  }
+
+  /** This page's place, as a tab keeps it for the given round. */
+  session(round = this.round): MatchSession | null {
+    if (!this.link?.slot || !this.invite || !this.kind || this.left || this.kept) return null;
+    return {
       invite: this.invite,
       kind: this.kind,
       slot: this.link.slot,
       secret: this.link.secret,
       city: this.city,
-      round: m.round,
-    });
+      round,
+    };
+  }
+
+  /** The city is kept as an ordinary one: no more match (its fast start goes, its speed is the player's). */
+  keptAs(label: string): void {
+    this.kept = label;
+    this.host.place?.(null);
+    this.host.matchClock('off');
+    this.host.notify();
+  }
+
+  private toNextRound(m: MatchView): void {
+    const next = this.session(m.round);
+    if (this.rematching || !next) return;
+    this.rematching = true;
+    this.host.rematch(next);
   }
 }
 

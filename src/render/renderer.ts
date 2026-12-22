@@ -371,6 +371,7 @@ export class GameRenderer {
       this.railVehicles.group,
       this.ports.group,
       this.units.group,
+      this.life.water.group,
       this.streetLights.group,
       this.streetProps.group,
       this.garbage.mesh,

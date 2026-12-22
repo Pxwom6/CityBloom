@@ -163,6 +163,8 @@ test('M21: Market Town: paint and name districts, a heavy-traffic ban on Old Mar
 
   // --- A back road south of the market for the lorries to take, drawn with the road tool. ---
   await page.getByTestId('tool-road').click();
+  // (The districts panel closes with its tool: the back road starts where it was.)
+  await expect(page.getByTestId('districts-panel')).toHaveCount(0);
   await page.getByTestId('road-street').click();
   await page.evaluate((p) => window.__game!.setCamera(p), {
     x: X(280),

@@ -153,6 +153,43 @@ Layout:
 - Not run here (too slow for the VM; run on the Mac): `phase6-finale` (its `fingerPlace` now answers the tap's
   card), `menu-tidy`'s reachability tests, the full e2e suite.
 
+## The full test run on the Mac (after phase 6, December 2026)
+The owner asked for the whole browser suite and the phase 6 playthroughs to run on their Mac until everything
+passes. Branch `mac-test-fixes` (from `main` at PR #26's merge), one pull request into `main`. Reasons in
+`docs/DECISIONS.md`, "The full test run on the Mac". Nothing in `src/sim` or the relay changed.
+
+**Faults in the game, found and fixed** (each with a test that fails without the fix):
+- [x] 1 A peer-to-peer quick match's rematch waited for ever when the guest was back before the host
+- [x] 2 A toolbar button pressed right after Escape or Select did nothing
+- [x] 3 On a phone an alert covered six buttons of the top bar's More menu and the weather
+- [x] 4 Offline, the menu asked the challenge board anyway (an error at each launch) and not again once online
+- [x] 5 The menu's weekly card asked the board once, for 8 s, and never again on a slow page or connection
+- [x] 6 A timelapse video took minutes on slow graphics: the city was drawn at full speed behind the card
+- [x] 7 A phone held sideways in a quick match: the scoreboard lay over Power, Water, Garbage and Fire in Build, the
+  first row of More, and a panel's title
+- [x] 8 A phone's tutorial card, tapped open to read again, stayed over the map from then on
+- [x] 9 A phone held sideways: the tutorial's card lay over the Build sheet's first row, Power among it, at the step
+  that asks for a power plant
+- [x] 10 On a phone the next tutorial card could unfold under the finger and take its tap (it pressed Skip this
+  step), or fold before anyone had read it
+
+**Specs that moved too soon** (about twenty): each acted while the last panel, card or camera move was still on its
+way out, which a software-drawn page hid. They wait for the thing itself now; none checks less.
+
+**Results on the final code** (22 December 2026, the owner's M5 MacBook Pro):
+- `npm run typecheck`, `npm run lint` clean; unit tests 2,194 of 2,194 (211 files; `--project unit`).
+- **The whole suite on the graphics chip** (`playwright.gpu.config.ts`, 95 groups on three lanes): 94 pass in one
+  run, and m20-rail on its rerun (someone stood in front of the tram stop it wanted to click, in a paused city; it
+  now looks from another side).
+- **The phase 6 playthroughs**: all seven pass (1, 5, 6 and 7 against one relay; 1 in installed Chrome for its video,
+  the others in the suite's browser on the graphics chip, headless). The sideways Pixel's city reached 1,374 residents.
+- **In software**, as the suite is judged in the cloud, on builds of this branch along the way (not one run on the
+  final code): all 76 lighter groups pass, the phone matches (peer-to-peer too, a first on this Mac) and the tooltips
+  among them, and of the 19 heavy ones the two online matches and the three-year timelapse. The four-player peer-to-peer match failed there: a guest's page took over two minutes
+  to open beside other work (it passes on the graphics chip). **Not run in software on this Mac**: the two-player
+  peer-to-peer match, m42-tutorial, m39-friends, m40-friends, m44-challenge, m45-timelapse's other two, m35-friends,
+  m37-friends, m39-history, m30-rooms, m31, m32, m49-join and f2-trystero (all pass on the graphics chip).
+
 ## Menu tidy (after phase 6)
 The owner asked for a tidier main menu (28 November 2026): its 13 buttons are now Continue, **Play** (New city,
 Load city, Scenarios, Learn), **Multiplayer** (Join with a code, Play with friends, Quick match), **Create** (My
@@ -607,9 +644,10 @@ hand). Calls: DECISIONS "M41"; design: DESIGN §3.35; SPEC_REVIEW "M41". Numbers
   VM), m30-lobby, m31-together and m49-join pass. In WebKit (`playwright.webkit.config.ts`): m47-workshop and
   m48-submit pass. **Failing here, and the same on the build before the phase end (6eb76c5), so not the phase end's
   doing**: every peer-to-peer join under Playwright on this Mac, in its Chromium and in Chrome (m30-rooms p2p,
-  f2-trystero, m43-phone's peer-to-peer match; the online ones pass; they passed in the cloud VM at M49): likely
-  macOS keeping headless pages' WebRTC off the local network; and m44-challenge's first test, whose page reaches
-  the main menu about 30 s late in that spec only, so the menu's challenge line isn't filled within the check's 30 s
+  f2-trystero, m43-phone's peer-to-peer match; the online ones pass; they passed in the cloud VM at M49): put down
+  then to macOS and WebRTC, since found to be two software-drawn pages starving each other (Known issues); and
+  m44-challenge's first test, whose page reaches the main menu about 30 s late in that spec only, so the menu's
+  challenge line isn't filled within the check's 30 s
   (in a probe of the same steps it fills in a second after the menu; the challenge plays, posts and replays in the
   playthrough and in m44-phone). Both under Known issues.
 - **Cross-browser** (`XB_FIREFOX=0 npm run xbrowser`): Chromium and WebKit give Node's state hash at every month end
@@ -1499,13 +1537,15 @@ clinic's and the police station's most). `tree_spot`s within a metre or two of a
 crown into the wall (a few homes, and two at the back of the remade `C213`).
 
 ## Known issues
-- **Peer-to-peer joins under Playwright on the Mac** (phase 6 end): m30-rooms p2p, f2-trystero and m43-phone's
-  peer-to-peer match time out with the joining page never in the room, in Playwright's Chromium and in Chrome alike,
-  on the phase's end and on the build before it; online rooms pass. Probably macOS keeping headless pages' WebRTC
-  off the local network. The real test is two machines (PROGRESS "To check on the Mac", "To try with a mate").
-- **m44-challenge's first test on the Mac** (phase 6 end, and on the build before it): the page reaches the main menu
-  about 30 s late in that spec only, so its check of the menu's challenge line (30 s) fails; the same steps in a probe,
-  and the challenge in the playthrough and m44-phone, are fine. Not found in the time; it passes in the cloud VM.
+- **Two 3D pages in software on the Mac** starve each other: in Playwright's software renderer a second page can go
+  unanswered for half a minute while the first draws, so f2-trystero, m30-rooms p2p and m43-phone's peer-to-peer
+  match can time out there with the joining page never in the room. It is not macOS keeping WebRTC off the network,
+  as this list said until December 2026: a bare channel between two headless pages opens in under half a second, and
+  all three pass on the Mac's GPU (`playwright.gpu.config.ts`). The real test is still two machines ("To check on
+  the Mac", "To try with a mate").
+- **m44-challenge's first test on the Mac in software** (phase 6 end, and on the build before it): the menu's challenge
+  line wasn't filled in time. The menu asked the board once, for 8 s, and a page still busy with its first frames gave
+  up for good; it now asks again (December 2026). The spec passes on the graphics chip; not run again in software here.
 - The atom bomb (M40): a computer neighbour races only on Hard after year 20, and only once its weapons
   are at their top tier, which happens only after the city researches its own; computer neighbours
   have no weather, so for them the nuclear winter is a drag on growth; the region keeps 16 marks of the
@@ -2032,8 +2072,8 @@ _Checks that need a real new player (phase 6). Each milestone adds its own._
   frame times on the GPU were checked in the phase 5 checks).
 - **Ran on the Mac at the phase-6 end**: m30-rooms online, m30-lobby, m31-together and m49-join pass; m30-rooms p2p,
   f2-trystero and m43-phone's peer-to-peer match fail under Playwright here (Chromium and Chrome, the build before
-  the phase end too: Known issues), so peer-to-peer between real machines stays below. fix-layout (all 26, P13 and
-  P14 included) and fixes-ui pass.
+  the phase end too: starved by software drawing, Known issues; they pass on the GPU), so peer-to-peer between real
+  machines stays below. fix-layout (all 26, P13 and P14 included) and fixes-ui pass.
 - Multiplayer review, e2e the cloud VM ran (October 2026, Playwright's Chromium on SwiftShader):
   app-install (3), smoke, m11-shell, m15-publish, m29-lockstep (alone, 5.9 min, all 72 hours equal
   to Node), m31-together (alone, 7.6 min), m32-region (20 min), m33-narrow (phone and tablet),

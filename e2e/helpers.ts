@@ -314,3 +314,24 @@ export async function clickMain(
   const button = await mainButton(page, id, opts);
   await (opts.tap ? button.tap() : button.click());
 }
+
+/**
+ * A browser that can play H.264 as well as make it, for `test.use`: Playwright's own Chromium on a Mac
+ * can't (its encoder is macOS's, and it has no decoder), so the timelapse specs use the installed Chrome
+ * there. Elsewhere, the suite's browser.
+ */
+export const PLAYS_H264 = process.platform === 'darwin' ? { channel: 'chrome' as const } : {};
+
+/** Wait until a video on the page knows its length; one this browser can't play fails at once, and says why. */
+export async function videoLoaded(page: Page, testId: string): Promise<void> {
+  await page.getByTestId(testId).evaluate(async (el) => {
+    const v = el as HTMLVideoElement;
+    const why = () => new Error(`The video can't be played here: ${v.error?.message ?? 'no reason given'}`);
+    if (v.error) throw why();
+    if (v.readyState >= 1) return;
+    await new Promise<void>((ok, no) => {
+      v.addEventListener('loadedmetadata', () => ok(), { once: true });
+      v.addEventListener('error', () => no(why()), { once: true });
+    });
+  });
+}

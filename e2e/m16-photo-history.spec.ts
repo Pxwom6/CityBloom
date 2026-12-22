@@ -80,7 +80,7 @@ test('M16: city history charts the city and survives save and load exactly; phot
   // --- Saved and loaded, exactly. ---
   await page.getByTestId('menu-button').click();
   await page.getByTestId('menu-save').click();
-  await expect(page.getByTestId('toast')).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   const before = await chronicle(page);
   const hash = await page.evaluate(() => window.__game!.hash());
   await page.goto('./?load=quick&paused=1');
@@ -169,6 +169,16 @@ test('M16: city history charts the city and survives save and load exactly; phot
 
   // Follow a car along its trip. The city is paused first: on this slow renderer the sim runs ahead
   // of the frames and a whole trip can pass in a few of them.
+  // (And on a fast one hardly any time has passed yet: a car has to be on its way first.)
+  await page.waitForFunction(
+    () => {
+      const g = window.__game!;
+      const c = g.getCamera();
+      return g.getCars().some((k) => Math.hypot(k.x - c.x, k.z - c.z) < 350);
+    },
+    null,
+    { timeout: 60_000 },
+  );
   await page.getByTestId('photo-running').uncheck();
   await page.getByTestId('photo-follow-car').click();
   await expect(page.getByTestId('photo-following')).toContainText('a car');

@@ -110,6 +110,7 @@ export function TimelapseCard() {
     setWhy(null);
     setVideo(null);
     setProgress(0);
+    game.makingVideo = true;
     try {
       const frames = await game.timelapse.store.frames(key, view);
       const chronicle = await game.client.query<Chronicle>({ type: 'chronicle' });
@@ -129,6 +130,7 @@ export function TimelapseCard() {
     } catch (e) {
       setWhy(e instanceof Error ? e.message : String(e));
     } finally {
+      game.makingVideo = false;
       setProgress(null);
     }
   };

@@ -134,10 +134,14 @@ async function clearTips(page: Page, who: string): Promise<void> {
   }
 }
 
-/** The war room open on its Diplomacy tab (the keyboard shortcut toggles it, so only if it isn't). */
+/**
+ * The war room open on its Diplomacy tab (the keyboard shortcut toggles it, so only if it isn't: the game
+ * says so, as a room just closed is still drawn for a moment).
+ */
 async function openDiplomacy(page: Page): Promise<void> {
   await page.bringToFront();
-  if (!(await page.getByTestId('war-tab-diplomacy').isVisible())) await page.keyboard.press('Shift+KeyM');
+  if (!(await page.evaluate(() => window.__game!.getWarRoom().open))) await page.keyboard.press('Shift+KeyM');
+  await expect(page.getByTestId('war-room')).toBeVisible();
   await page.getByTestId('war-tab-diplomacy').click();
 }
 

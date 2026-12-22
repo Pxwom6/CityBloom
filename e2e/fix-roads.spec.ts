@@ -321,8 +321,8 @@ test('PR #14 review R3: with Alt held a road end goes exactly where it is put', 
   // An end 26 m short of the street joins it…
   const b = await screen(page, cx + 100, cz + 26);
   await page.mouse.move(b.x, b.y, { steps: 4 });
-  await expect.poll(async () => (await hint()).text).toMatch(/^\$/);
-  expect((await hint()).text).not.toContain('join');
+  // (On its way there the pointer passes spots too far off to join, and the hint says so.)
+  await expect.poll(async () => (await hint()).text).toMatch(/^\$(?!.*join)/);
   // …but with Alt held it stays where it's put, and says it joins nothing.
   await page.keyboard.down('Alt');
   await page.mouse.move(b.x, b.y + 0.5, { steps: 2 });

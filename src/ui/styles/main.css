@@ -1492,6 +1492,10 @@ body {
 #ui[data-width='xs'] .guide {
   width: min(21rem, calc(100% - 2 * var(--space-3)));
 }
+/* Just come by itself on a phone: a finger already on its way reaches the map (`ARRIVE_MS`). */
+.guide.arriving {
+  pointer-events: none;
+}
 /* A phone's card folds to one line while the player acts on it (phase 6 end), and has a Hide button. */
 .guide-fold {
   position: absolute;
@@ -6022,6 +6026,20 @@ body {
 #ui[data-phone][data-orient='landscape'] :is(.guide, .legend, .thoughts, .debug) {
   left: calc(var(--rail) + var(--space-2));
 }
+/* A sheet a finger just opened is on top of whatever stands there, notices included, and sideways the
+   tutorial's card or a tip moves beside it: even folded to a line the card lay across the Build sheet's
+   first row, so the step that asks for a power plant couldn't be done. */
+#ui[data-phone] .toolbar-wrap.sheet-open {
+  z-index: calc(var(--z-panel) + 1);
+}
+#ui[data-phone]:has(.toolbar-wrap.sheet-open) .toasts {
+  z-index: calc(var(--z-hud) - 1);
+}
+#ui[data-phone][data-orient='landscape']:has(.toolbar-wrap.sheet-open) .guide {
+  --beside: calc(var(--rail) + min(21rem, 46vw) + var(--space-2));
+  left: var(--beside);
+  max-width: calc(100vw - var(--beside) - max(var(--space-2), env(safe-area-inset-right)));
+}
 #ui[data-phone][data-orient='landscape'] .tool-question {
   left: calc(var(--rail) + var(--space-2)) !important;
   bottom: calc(var(--toolbar-height) + max(var(--space-2), env(safe-area-inset-bottom)));
@@ -6436,6 +6454,11 @@ body {
   align-items: center;
   pointer-events: none;
 }
+/* While the top bar's More menu or the weather is open they go behind it: an alert with a place takes
+   taps, and covered six of the menu's buttons (the Mac's GPU run, December 2026). */
+#ui[data-phone]:has(:is(.topbar-panels.open, .weather-pop)) .toasts {
+  z-index: calc(var(--z-hud) - 1);
+}
 #ui[data-phone] .toast {
   max-width: 100%;
   /* A finger landing on a notice reaches the map beneath (phase 6 end: a stroke or a road begun on
@@ -6778,6 +6801,13 @@ body {
   right: auto;
   transform: translateX(-50%);
   max-width: min(44rem, calc(100vw - 1rem));
+}
+/* Sideways the Build and More sheets, the maps menu and the panels fill the height: in a match they start
+   under the scoreboard, which lay over a sheet's first row (Power, Water, Garbage and snow, Fire) and a
+   panel's title. */
+#ui[data-phone][data-orient='landscape']:has(.match-bar)
+  :is(.phone-sheet, .maps-menu, aside.panel:not(.match-lobby)) {
+  top: calc(var(--topbar-height) + 44px + 5 * var(--space-1) + 2px + env(safe-area-inset-top));
 }
 #ui[data-phone] .match-chips {
   flex: 1;

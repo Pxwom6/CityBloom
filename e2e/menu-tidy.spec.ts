@@ -135,6 +135,23 @@ test('the main menu: a short top level, sub-menus in place, keys and the back ge
   errs.check();
 });
 
+test('the week’s card asks the board again when it didn’t answer', async ({ page }) => {
+  test.setTimeout(180_000);
+  let asked = 0;
+  await page.route('**/challenge/current', async (route) => {
+    asked++;
+    if (asked === 1) return route.abort('timedout');
+    const real = (await (await route.fetch()).json()) as Record<string, unknown>;
+    return route.fulfill({ json: { ...real, top: { name: 'Ada', score: 12_345 } } });
+  });
+  await quietMenu(page);
+  // Meanwhile the week's own challenge is on the card, without a top score.
+  const line = page.getByTestId('main-challenge-line');
+  await expect(line).toContainText('This week');
+  await expect(line).toContainText('top score 12,345', { timeout: 60_000 });
+  expect(asked).toBe(2);
+});
+
 test('join with a code: a city or a match at once, a region by way of Play with friends', async ({
   page,
 }) => {

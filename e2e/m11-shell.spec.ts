@@ -108,9 +108,11 @@ test('M11: main menu → new city → save → quit → reload → continue; set
   await page.getByTestId('save-name').fill('Before the bridge');
   await page.getByTestId('save-new').click();
   // The toast names the slot, not the city (P22).
-  await expect(page.getByTestId('toast').first()).toContainText('Saved “Before the bridge”');
+  await expect(
+    page.getByTestId('toast').filter({ hasText: 'Saved “Before the bridge”' }).last(),
+  ).toBeVisible();
   await page.getByTestId('menu-save').click();
-  await expect(page.getByTestId('toast').last()).toContainText('Saved “Quick save”');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved “Quick save”' }).last()).toBeVisible();
   await expect(page.getByTestId('pause-menu')).toBeVisible();
   const hash = await page.evaluate(() => window.__game!.hash());
   const pop = (await page.evaluate(() => window.__game!.getState())).population;

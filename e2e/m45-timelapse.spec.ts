@@ -1,9 +1,17 @@
 import { expect, test, type Browser, type Download, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { buildTownViaApi, closeContextsAfterEach, newContext, watchErrors } from './helpers';
+import {
+  PLAYS_H264,
+  buildTownViaApi,
+  closeContextsAfterEach,
+  newContext,
+  videoLoaded,
+  watchErrors,
+} from './helpers';
 import { frames } from './ui';
 
 closeContextsAfterEach();
+test.use(PLAYS_H264);
 
 /**
  * M45, the timelapse, through the interface. A city grows for three game years with recording on (a
@@ -122,9 +130,9 @@ async function town(p: Page): Promise<void> {
 
 /** The video in the card: its length, size, and how much of its first and last frames is town. */
 async function videoFacts(p: Page) {
+  await videoLoaded(p, 'timelapse-video');
   return p.evaluate(async () => {
     const el = document.querySelector<HTMLVideoElement>('[data-testid=timelapse-video]')!;
-    if (el.readyState < 1) await new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }));
     const town = async (t: number) => {
       el.currentTime = t;
       await new Promise((r) => el.addEventListener('seeked', r, { once: true }));

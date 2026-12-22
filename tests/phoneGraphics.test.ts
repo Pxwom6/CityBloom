@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRAPHICS_PRESETS, GraphicsCheck, choosePreset, deviceKind } from '../src/client/graphicsCheck';
 import { DEFAULT_SETTINGS, QUALITIES, QUALITY_PARAMS, parseSettings } from '../src/client/settings';
-import { STILL_FPS, frameCap, frameDue } from '../src/client/frameCap';
+import { STILL_FPS, VIDEO_FPS, frameCap, frameDue } from '../src/client/frameCap';
 
 /** Playwright's device profiles' user agents, and a desktop's. */
 const UA = {
@@ -88,6 +88,16 @@ describe('frames a second (M49)', () => {
     expect(frameCap({ fpsCap: 60, batterySaver: true, still: false })).toBe(30);
     expect(frameCap({ fpsCap: 0, batterySaver: false, still: true })).toBe(STILL_FPS.normal);
     expect(frameCap({ fpsCap: 30, batterySaver: true, still: true })).toBe(STILL_FPS.saver);
+  });
+
+  it('hardly draws the city while a timelapse video is made, whatever the settings', () => {
+    for (const fpsCap of [0, 30, 60])
+      for (const batterySaver of [false, true])
+        for (const still of [false, true])
+          expect(frameCap({ fpsCap, batterySaver, still, makingVideo: true })).toBe(VIDEO_FPS);
+    // One frame every two seconds, not none: what the frame loop looks after keeps ticking over.
+    expect(frameDue(1_000, 0, VIDEO_FPS)).toBe(false);
+    expect(frameDue(2_000, 0, VIDEO_FPS)).toBe(true);
   });
 
   it('draws every other frame of a 60 Hz screen at 30, and every fourth of a 120 Hz one', () => {

@@ -1,7 +1,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
-import { closeContextsAfterEach, newContext, watchErrors, clickMain, mainButton } from './helpers';
-import { fingers, onMap, phone, phoneProblems, type Fingers, type Orient } from './phone';
+import {
+  clickMain,
+  closeContextsAfterEach,
+  mainButton,
+  newContext,
+  videoLoaded,
+  watchErrors,
+} from './helpers';
+import { answerTap, fingers, onMap, phone, phoneProblems, type Fingers, type Orient } from './phone';
 import { getMatch, matchLogs, until, type MatchView } from './match';
 import { testModels, goodModelParts, transformParts, writeGlb } from '../scripts/lib/makeGlb';
 import { frames, settledHint } from './ui';
@@ -115,6 +122,13 @@ async function readTips(page: Page, who: string, tap = false): Promise<void> {
 const press = (page: Page, id: string, tap = false) =>
   tap ? page.getByTestId(id).tap() : page.getByTestId(id).click();
 
+/** A first problem's card answered by touch: one that came while a sheet was open is folded, a tap away. */
+async function gotIt(page: Page): Promise<void> {
+  const next = page.getByTestId('tutorial-next');
+  if (!(await next.isVisible())) await page.getByTestId('tutorial').tap();
+  await next.tap();
+}
+
 type State = Awaited<ReturnType<NonNullable<Window['__game']>['getState']>>;
 const state = (page: Page): Promise<State> => page.evaluate(() => window.__game!.getState());
 const tut = (page: Page) => page.evaluate(() => window.__game!.getTutorial());
@@ -123,7 +137,14 @@ const civicCount = (page: Page) => page.evaluate(() => window.__game!.getCivics(
 
 async function screenAt(page: Page, x: number, z: number) {
   const p = await page.evaluate(([x, z]) => window.__game!.worldToScreen(x!, z!), [x, z]);
-  return { ...p, onMap: await onMap(page, p) };
+  const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, p);
+  return { ...p, onMap: hit === 'CANVAS' };
+}
+
+/** The same for where a finger first lands: clear of the interface by a finger's width. */
+async function fingerAt(page: Page, x: number, z: number) {
+  const p = await screenAt(page, x, z);
+  return { ...p, onMap: p.onMap && (await onMap(page, p)) };
 }
 
 /** Findings the playthroughs make along the way, gathered for the log and the notes file. */
@@ -229,7 +250,8 @@ async function card(
       );
       await arrow(page, t.step);
       await snap(page, `${who}-${t.step}`);
-      await press(page, 'tutorial-next', o.tap);
+      if (o.tap) await gotIt(page);
+      else await press(page, 'tutorial-next');
       continue;
     }
     if (t.step === id) break;
@@ -250,6 +272,11 @@ async function card(
   }
   const c = page.getByTestId('tutorial');
   await expect(c).toHaveAttribute('data-step', id);
+  // (A phone folds a card to a line once the player goes on building: tapped open to read it.)
+  if (o.tap && (await c.getAttribute('data-folded')) !== null) {
+    await c.tap();
+    await expect(c).not.toHaveAttribute('data-folded', '');
+  }
   log(
     `${who} card ${id}: ${(await c.innerText()).replace(/\s+/g, ' ')} [saw ${(await tut(page)).saw.join(',')}]`,
   );
@@ -272,7 +299,12 @@ async function dragMouse(page: Page, points: [number, number][]): Promise<boolea
   const ps = [];
   for (const [x, z] of points) {
     const p = await screenAt(page, x, z);
-    if (!p.onMap) return false;
+    if (!p.onMap) {
+      log(
+        `road ${JSON.stringify(points)}: (${x}, ${z}) is at ${Math.round(p.x)},${Math.round(p.y)}, off the map`,
+      );
+      return false;
+    }
     ps.push(p);
   }
   await page.mouse.move(ps[0]!.x, ps[0]!.y);
@@ -284,7 +316,9 @@ async function dragMouse(page: Page, points: [number, number][]): Promise<boolea
     .poll(async () => (await state(page)).segments, { timeout: 5_000 })
     .toBeGreaterThan(before)
     .catch(() => undefined);
-  return (await state(page)).segments > before;
+  const built = (await state(page)).segments > before;
+  if (!built) log(`road ${JSON.stringify(points)}: not built; hint ${(await settledHint(page)).text}`);
+  return built;
 }
 
 /** A building from the toolbar, put at the first spot the hint says is good (as a player hovers). */
@@ -563,7 +597,7 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   expect(await arrow(page, 'save')).toBe('menu-button');
   await page.getByTestId('menu-button').click();
   await page.getByTestId('menu-save').click();
-  await expect(page.getByTestId('toast').last()).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   await page.getByTestId('pause-resume').click();
 
   // 17–18. Grow to 1,000; the last card.
@@ -607,9 +641,10 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   await page.getByTestId('timelapse-make').click();
   await expect(page.getByTestId('timelapse-result')).toBeVisible({ timeout: 600_000 });
   log(`${who} a 30 s timelapse made in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  const v = await page.evaluate(async () => {
+  // (On a Mac only real Chrome plays it, `PHASE6_GPU=1`; elsewhere this fails at once and says why.)
+  await videoLoaded(page, 'timelapse-video');
+  const v = await page.evaluate(() => {
     const el = document.querySelector<HTMLVideoElement>('[data-testid=timelapse-video]')!;
-    if (el.readyState < 1) await new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }));
     return { duration: el.duration, width: el.videoWidth, height: el.videoHeight };
   });
   expect(v.duration).toBeGreaterThan(29.5);
@@ -666,8 +701,9 @@ async function frameOn(page: Page, pts: [number, number][], at: { x: number; z: 
         );
         await frames(page, 2);
         let all = true;
-        for (const [x, z] of pts)
-          if (!(await screenAt(page, x, z)).onMap) {
+        // (Only where the finger lands needs its width: the rest of a stroke is the map's once begun.)
+        for (const [i, [x, z]] of pts.entries())
+          if (!(await (i ? screenAt : fingerAt)(page, x, z)).onMap) {
             all = false;
             break;
           }
@@ -687,7 +723,7 @@ async function fingerRoad(
   let asked = false;
   // (A lesson or a notice arriving mid-drag can take it: the player draws it again.)
   for (let attempt = 0; attempt < 2 && !asked; attempt++) {
-    if ((await tut(page)).event) await page.getByTestId('tutorial-next').tap();
+    if ((await tut(page)).event) await gotIt(page);
     if (!(await frameOn(page, pts, c))) {
       log(`phone: nowhere to see the whole of road ${JSON.stringify(pts)} beside the card`);
       return false;
@@ -749,7 +785,7 @@ async function fingerZone(
     const t = await tut(page);
     if (!t.event) return;
     log(`phone ${zone} stroke interrupted by ${t.step}: read, then painted again`);
-    await page.getByTestId('tutorial-next').tap();
+    await gotIt(page);
   }
 }
 
@@ -777,8 +813,8 @@ async function fingerPlace(
   let fallback: [number, number] | null = null;
   const said: string[] = [];
   for (const [x, z] of spots) {
-    let p = await screenAt(page, x, z);
-    if (!p.onMap && (await frameOn(page, [[x, z]], c))) p = await screenAt(page, x, z);
+    let p = await fingerAt(page, x, z);
+    if (!p.onMap && (await frameOn(page, [[x, z]], c))) p = await fingerAt(page, x, z);
     if (!p.onMap) {
       said.push(`${x - 0},${Math.round(z)}: hidden`);
       continue;
@@ -800,24 +836,28 @@ async function fingerPlace(
     await page.getByTestId('tool-select').tap();
     return false;
   }
-  let at = await screenAt(page, pick[0], pick[1]);
-  if (!at.onMap && (await frameOn(page, [pick], c))) at = await screenAt(page, pick[0], pick[1]);
-  // (Never a tap on something covering the spot.)
-  if (!at.onMap) {
-    log(`${def}: its spot is covered now`);
-    await page.getByTestId('tool-select').tap();
-    return false;
-  }
-  await f.tap(at);
   // By touch a building asks first with its price: yes builds it.
   const yes = page.getByTestId('tool-question-yes');
-  if (
-    await yes
-      .waitFor({ timeout: 15_000 })
+  let asked = false;
+  for (let k = 0; k < 3 && !asked; k++) {
+    let at = await fingerAt(page, pick[0], pick[1]);
+    if (!at.onMap && (await frameOn(page, [pick], c))) at = await fingerAt(page, pick[0], pick[1]);
+    // (Never a tap on something covering the spot.)
+    if (!at.onMap) {
+      log(`${def}: its spot is covered now`);
+      await page.getByTestId('tool-select').tap();
+      return false;
+    }
+    await f.tap(at);
+    // The tutorial's next card can unfold under the finger just then and take the tap: look, and tap again
+    // (a second tap on the same spot asks the same question).
+    asked = await yes
+      .waitFor({ timeout: k < 2 ? 5_000 : 15_000 })
       .then(() => true)
-      .catch(() => false)
-  )
-    await yes.tap();
+      .catch(() => false);
+    if (!asked && k < 2) log(`${def}: no question after the tap, tapping again`);
+  }
+  if (asked) await yes.tap();
   const ok = await expect
     .poll(() => civicCount(page), { timeout: 15_000 })
     .toBeGreaterThan(n0)
@@ -1401,7 +1441,7 @@ async function phoneTutorial(page: Page, key: string, orient: Orient) {
   expect(await arrow(page, 'save')).toBe('menu-button');
   await page.getByTestId('menu-button').tap();
   await page.getByTestId('menu-save').tap();
-  await expect(page.getByTestId('toast').last()).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   await page.getByTestId('pause-resume').tap();
 
   // 17–18. Grow to 1,000; the last card.
@@ -2181,7 +2221,7 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
       [x, scz + 22],
     ])) {
       await frameOn(sam, [[x, z]], c);
-      const q = await screenAt(sam, x, z);
+      const q = await fingerAt(sam, x, z);
       if (!q.onMap) continue;
       await fs.hold(q, 650);
       const h = await settledHint(sam);
@@ -2191,6 +2231,8 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
   })();
   expect(spot, 'somewhere for the pavilion in Sam’s town').not.toBeNull();
   await fs.tap(spot!);
+  // By touch a building asks first, with its price.
+  await answerTap(sam);
   await expect
     .poll(
       async () =>

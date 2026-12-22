@@ -325,6 +325,8 @@ test.describe('P13: tooltips stay inside the window', () => {
 
   for (const { w, h } of SIZES) {
     test(`every toolbar and tool-panel tooltip fits at ${w}x${h}`, async ({ page }) => {
+      // (Over a hundred tooltips, about a second each in software.)
+      test.setTimeout(300_000);
       const errs = watchErrors(page);
       await page.setViewportSize({ width: w, height: h });
       await openGame(page);
@@ -361,6 +363,9 @@ test.describe('P13: tooltips stay inside the window', () => {
         await expect(page.getByTestId(options)).toBeVisible();
         await hoverAll(options);
         await page.getByTestId('tool-select').click();
+        // Gone before the next: a panel just closed is still drawn for a moment, and its buttons would be
+        // counted for the next category's.
+        await expect(page.getByTestId(options)).toHaveCount(0);
       }
       expect(hovered, 'hovered enough buttons for the check to mean something').toBeGreaterThan(60);
       expect(off, `tooltips outside the ${w}x${h} window`).toEqual([]);

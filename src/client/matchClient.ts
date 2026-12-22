@@ -247,6 +247,13 @@ export class MatchClient implements MatchSink {
 
   message(m: RegionRoomMsg): boolean {
     switch (m.t) {
+      case 'rwelcome':
+        // Ready is said once to each region this page gets into, not once a round: a guest back for a
+        // rematch before a peer-to-peer host is dropped as the host's old page goes, and the region
+        // opened again from the host's record never heard it (the rematch then waited for ever). The view
+        // in this same welcome says it again; a region that knows already ignores it.
+        this.readySent = 0;
+        return false;
       case 'mscores':
         if (m.round === this.info?.round) {
           for (const r of m.rows) this.rows.set(r.slot, r);

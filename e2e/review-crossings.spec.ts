@@ -87,7 +87,13 @@ test('Phase 2 review: barriers come down for trains, cars wait for them, and tra
   let tramSamples = 0;
   let overlaps = 0;
   let shotTaken = false;
-  for (let k = 0; k < 160; k++) {
+  // At least 160 frames and half a minute: a software renderer takes that long over the frames, but a GPU
+  // draws them in under 3 s, before a train arrives. Then on, up to 90 s in all, until barriers have come down.
+  const began = Date.now();
+  const watched = () => Date.now() - began;
+  let seen = 0;
+  for (let k = 0; k < 160 || watched() < 30_000 || (downSeen === 0 && watched() < 90_000); k++) {
+    seen++;
     await frames(page, 1);
     const r = await page.evaluate(() => {
       const g = window.__game!;
@@ -146,7 +152,7 @@ test('Phase 2 review: barriers come down for trains, cars wait for them, and tra
     `[crossings] visible cars ${rs.cars ?? '?'}, their cost ${rs.trafficMs?.toFixed(2) ?? '?'} ms a frame`,
   );
   console.log(
-    `[crossings] closed ${closedSeen}/160 frames, barriers down ${downSeen}, cars on the crossing while down ${onWhileDown}, cars queued at it ${queued}; ${tramSamples} tram samples, ${overlaps} cars inside a tram`,
+    `[crossings] closed ${closedSeen}/${seen} frames, barriers down ${downSeen}, cars on the crossing while down ${onWhileDown}, cars queued at it ${queued}; ${tramSamples} tram samples, ${overlaps} cars inside a tram`,
   );
   expect(closedSeen).toBeGreaterThan(0);
   expect(downSeen).toBeGreaterThan(0);

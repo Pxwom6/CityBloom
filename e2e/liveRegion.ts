@@ -65,10 +65,13 @@ export async function fightLive(relay = 'ws://127.0.0.1:8787'): Promise<LiveRegi
   // Each reports itself (and its city, for the battle's picture) until the other is a neighbour.
   const knows = (p: FwPage, other: FwPage) =>
     p.sim.state.region.neighbours.some((n) => n.player?.slot === other.link.slot);
+  // (And until Adaville has heard that Samford may be raided: its first report can still say it's new.)
+  const raidable = () =>
+    ada.sim.state.region.neighbours.some((n) => n.player?.slot === sam.link.slot && n.player.raid === 'open');
   let reported = 0;
   await until(
     'the two cities knowing each other',
-    () => knows(ada, sam) && knows(sam, ada),
+    () => knows(ada, sam) && knows(sam, ada) && raidable(),
     60_000,
     async () => {
       if (Date.now() - reported < 1_500) return;

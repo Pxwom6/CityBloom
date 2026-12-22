@@ -817,6 +817,8 @@ export class Game {
   readonly timelapse = new TimelapseRecorder(this);
   /** Make timelapse's card is open (M45). */
   timelapseCard = false;
+  /** That card is making a video: the city behind it is hardly drawn meanwhile (`frameLimit`). */
+  makingVideo = false;
   /** The player's own models, and friends' that came with a city or a room (M46). */
   readonly buildings = new MyBuildings();
   /** Models passed between players in a shared city (M46). */
@@ -3227,6 +3229,7 @@ export class Game {
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,
       still: this.idleFrames && this.isStill(now),
+      makingVideo: this.makingVideo && this.timelapseCard,
     });
   }
 

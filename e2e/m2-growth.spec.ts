@@ -69,7 +69,7 @@ test('M2: a town grows from zoning, buildings can be inspected, and save/load ro
   // in progress, so the city is hashed after the save, as it carries on.)
   await page.getByTestId('menu-button').click();
   await page.getByTestId('menu-save').click();
-  await expect(page.getByTestId('toast')).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   const hashBefore = await page.evaluate(() => window.__game!.hash());
   errs.check();
   await page.goto('./?load=quick&paused=1');

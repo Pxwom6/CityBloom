@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { watchErrors, clickMain } from './helpers';
+import { buildTownViaApi, watchErrors, clickMain } from './helpers';
 import {
   answerTap,
   fingers,
@@ -74,6 +74,8 @@ async function buildTown(page: Page, f: Fingers, orient: Orient, tag: string): P
   await f.drag(cross, 8);
   await expect(page.getByTestId('tool-question')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('tool-question-no').tap();
+  // The card gone first: held sideways it lies over where the next stroke starts.
+  await expect(page.getByTestId('tool-question')).toHaveCount(0);
   await frames(page, 2);
   expect((await counts(page)).segments).toBe(mid.segments);
   await f.drag(cross, 8);
@@ -154,7 +156,7 @@ async function buildTown(page: Page, f: Fingers, orient: Orient, tag: string): P
   await frameTown(page, cz, orient);
   const home = await page.evaluate(async () => {
     const g = window.__game!;
-    for (const b of await g.getBuildings()) {
+    for (const b of g.getBuildings().filter((b) => b.state === 1)) {
       const p = g.worldToScreen(b.x, b.z);
       const el = document.elementFromPoint(p.x, p.y);
       if (el?.tagName === 'CANVAS') return p;
@@ -236,7 +238,7 @@ for (const [key, name, orient] of PROFILES) {
       await page.getByTestId('menu-button').tap();
       await page.getByTestId('pause-save').tap();
       await page.getByTestId('save-new').tap();
-      await expect(page.getByTestId('toast').first()).toContainText('Saved');
+      await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
       await expect(page.getByTestId('pause-load')).toBeVisible();
       await page.getByTestId('pause-load').tap();
       await expect(page.getByTestId('slot-list')).toBeVisible();
@@ -356,6 +358,213 @@ test.describe('a scenario sideways', () => {
     await goals.tap();
     await expect(page.getByTestId('goals-panel')).toBeVisible();
     await page.screenshot({ path: 'test-results/m49-phone-scenario-landscape.png', scale: 'css' });
+    errs.check();
+  });
+});
+
+test.describe('the tutorial card sideways', () => {
+  test.use(phone('Pixel 7', 'landscape'));
+
+  test('tapped open to read again, the card folds at the next tool or sheet and leaves the map', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const errs = watchErrors(page);
+    await settings(page, { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' });
+    await page.goto('./?new=1&name=Foldton&tutorial=1&seed=m49fold');
+    await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+    const card = page.getByTestId('tutorial');
+    const folded = () => expect(card).toHaveAttribute('data-folded', '');
+    const open = () => expect(page.getByTestId('tutorial-skip-step')).toBeVisible();
+    // The next card comes by itself: for a moment a finger on its way to the map goes through it.
+    await page.getByTestId('tutorial-next').tap();
+    const arrival = await page.evaluate(async () => {
+      const el = () => document.querySelector<HTMLElement>('[data-testid=tutorial]');
+      const until = async (ok: () => boolean) => {
+        const end = performance.now() + 10_000;
+        while (!ok() && performance.now() < end) await new Promise((r) => requestAnimationFrame(r));
+        return ok();
+      };
+      const lets = () => getComputedStyle(el()!).pointerEvents;
+      const came = await until(() => el()?.dataset.step === 'road');
+      const first = lets();
+      const t0 = performance.now();
+      return { came, first, takes: await until(() => lets() === 'auto'), after: performance.now() - t0 };
+    });
+    expect(arrival).toMatchObject({ came: true, first: 'none', takes: true });
+    expect(arrival.after, 'ms until the card takes a press').toBeLessThan(5_000);
+    await open();
+    // A long press begun on the map as a card comes, let go once it is there: the click is not the card's.
+    await page.getByTestId('tutorial-skip-step').tap();
+    const skip = await page.evaluate(async () => {
+      const at = () => document.querySelector('[data-testid=tutorial-skip-step]')?.getBoundingClientRect();
+      while (document.querySelector<HTMLElement>('[data-testid=tutorial]')?.dataset.step !== 'homes')
+        await new Promise((r) => requestAnimationFrame(r));
+      const w = window as unknown as { __down?: string };
+      window.addEventListener('pointerdown', (e) => (w.__down = (e.target as Element).tagName), true);
+      const r = at()!;
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    const hand = await fingers(page);
+    await hand.hold(skip, 1_200);
+    // (A skipped step shows a moment later.)
+    await page.waitForTimeout(800);
+    // (A page too slow to be pressed in that moment gives the press to the card, which is then its own.)
+    const onMap = await page.evaluate(() => (window as unknown as { __down?: string }).__down === 'CANVAS');
+    if (onMap) await expect(card).toHaveAttribute('data-step', 'homes');
+    test.info().annotations.push({ type: 'press as the card came', description: onMap ? 'map' : 'card' });
+    // Folded by a tool before there was time to read it, it comes back when the tool is put away.
+    await page.getByTestId('tool-road').tap();
+    await folded();
+    await page.getByTestId('tool-select').tap();
+    await open();
+    // Read, then folded by the tool; tapped open with it in hand it stays, to be read again.
+    await page.waitForTimeout(3_200);
+    await page.getByTestId('tool-road').tap();
+    await folded();
+    await page.getByTestId('tool-select').tap();
+    await frames(page, 20);
+    await folded();
+    await page.getByTestId('tool-road').tap();
+    await card.tap();
+    await open();
+    await frames(page, 20);
+    await open();
+    // Another tool folds it again, and so does the same one picked up afresh, and a sheet.
+    await page.getByTestId('tool-zone').tap();
+    await folded();
+    await page.getByTestId('tool-select').tap();
+    await card.tap();
+    await open();
+    await page.getByTestId('tool-zone').tap();
+    await folded();
+    // What it leaves is map: most of the screen between the bars takes a finger.
+    const free = await page.evaluate(() => {
+      let map = 0;
+      let all = 0;
+      for (let x = 140; x < innerWidth - 10; x += 20)
+        for (let y = 80; y < innerHeight - 80; y += 20) {
+          all++;
+          if (document.elementFromPoint(x, y)?.tagName === 'CANVAS') map++;
+        }
+      return map / all;
+    });
+    expect(free, 'the share of the screen left to draw on').toBeGreaterThan(0.75);
+    // Opened with the zone tool in hand: an option of the tool's folds it, and so does a press on the
+    // map, but not straight away (there is time to read it).
+    await card.tap();
+    await open();
+    await page.getByTestId('zone-C').tap();
+    await folded();
+    await card.tap();
+    await open();
+    const f = await fingers(page);
+    await f.tap({ x: 700, y: 200 });
+    await frames(page, 20);
+    await open();
+    await page.waitForTimeout(3_000);
+    await f.tap({ x: 700, y: 200 });
+    await folded();
+    await card.tap();
+    await open();
+    await page.getByTestId('tool-build').tap();
+    await expect(page.getByTestId('build-sheet')).toBeVisible();
+    await folded();
+    // The card stands clear of the sheets: every button in sight takes a finger (folded to a line it lay
+    // over Power, Water, Garbage and Fire), and the card is still on the screen.
+    const covered = (scope: string) =>
+      page.evaluate((scope) => {
+        const sheet = document.querySelector(scope)!.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>(`${scope} button`)]
+          .filter((b) => {
+            const r = b.getBoundingClientRect();
+            const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+            if (y < sheet.top || y > Math.min(sheet.bottom, innerHeight)) return false; // scrolled away
+            const hit = document.elementFromPoint(x, y);
+            return !hit || !b.contains(hit);
+          })
+          .map((b) => b.dataset.testid);
+      }, scope);
+    for (const [button, sheet] of [
+      ['tool-build', '[data-testid=build-sheet]'],
+      ['tool-more', '[data-testid=more-sheet]'],
+      ['tool-maps', '[data-testid=maps-menu]'],
+    ] as const) {
+      if (!(await page.locator(sheet).isVisible())) await page.getByTestId(button).tap();
+      await expect(page.locator(sheet)).toBeVisible();
+      await frames(page, 10);
+      expect(await covered(sheet), `under something in ${button}`).toEqual([]);
+      const r = (await card.boundingBox())!;
+      expect(r.x + r.width, 'the card on the screen').toBeLessThanOrEqual(page.viewportSize()!.width);
+      await page.getByTestId(button).tap();
+      await expect(page.locator(sheet)).toHaveCount(0);
+    }
+    errs.check();
+  });
+});
+
+test.describe('an alert and the top bar', () => {
+  test.use(phone('iPhone 13', 'portrait'));
+
+  test('an alert goes behind the More menu and the weather: every button of them takes a tap', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const errs = watchErrors(page);
+    await settings(page, { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' });
+    await page.goto('./?paused=1&seed=phone');
+    await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+    await buildTownViaApi(page);
+    await page.evaluate(() => window.__game!.advance(3 * 1440));
+    // What takes a tap on each button while a fire's alert is on the screen: read as soon as the alert is
+    // up, as it only stays a few seconds. Older notices go first, or it would stand below them; and the
+    // same kind of alert shows once in 20 s, so fires are lit until one does.
+    const under = async (scope: string) => {
+      await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 60_000 });
+      return page.evaluate(async (scope) => {
+        const g = window.__game!;
+        const toast = () => document.querySelector('[data-testid="toast"].clickable');
+        for (const b of g.getBuildings().filter((b) => b.state === 1)) {
+          if (toast()) break;
+          await g.dispatch({ type: 'cheat', cheat: 'ignite', id: b.id });
+          await g.advance(1);
+          await new Promise((r) => setTimeout(r, 500));
+        }
+        const alert = toast()?.getBoundingClientRect();
+        const box = document.querySelector(scope)?.getBoundingClientRect();
+        const meets =
+          !!alert &&
+          !!box &&
+          alert.left < box.right &&
+          alert.right > box.left &&
+          alert.top < box.bottom &&
+          alert.bottom > box.top;
+        const covered: string[] = [];
+        for (const b of document.querySelectorAll<HTMLElement>(`${scope} button`)) {
+          const r = b.getBoundingClientRect();
+          if (!r.width) continue;
+          // Its middle and towards each corner: a short alert covers only part of a button.
+          const hits = [
+            [0.5, 0.5],
+            [0.2, 0.2],
+            [0.8, 0.2],
+            [0.2, 0.8],
+            [0.8, 0.8],
+          ].map(([u, v]) => document.elementFromPoint(r.left + r.width * u!, r.top + r.height * v!));
+          const over = hits.find((h) => !h || !b.contains(h));
+          if (over !== undefined)
+            covered.push(`${b.dataset.testid ?? b.getAttribute('aria-label')} by ${over?.className}`);
+        }
+        return { meets, covered };
+      }, scope);
+    };
+    const clear = { meets: true, covered: [] };
+    await page.getByTestId('open-more').tap();
+    expect(await under('.topbar-panels.open'), 'the More menu, an alert behind it').toEqual(clear);
+    await page.getByTestId('open-more').tap();
+    await page.getByTestId('weather').tap();
+    await expect(page.getByTestId('weather-panel')).toBeVisible();
+    expect(await under('.weather-pop'), 'the weather, an alert behind it').toEqual(clear);
     errs.check();
   });
 });

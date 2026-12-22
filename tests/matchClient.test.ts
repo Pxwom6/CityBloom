@@ -1,7 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MatchClient, type MatchHost } from '../src/client/matchClient';
 import { defaultMatch } from '../src/data/match';
-import type { RegionView } from '../relay/region';
+import { loopbackPair, type Link } from '../src/net/link';
+import { attach, type Hub } from '../src/net/p2p';
+import { RegionLink, type CityPort } from '../src/net/regionLink';
+import type { RegionReport } from '../src/sim/systems/region';
+import {
+  MemoryRegionStore,
+  RegionRoom,
+  type RegionConn,
+  type RegionMeta,
+  type RegionView,
+} from '../relay/region';
 import type { MatchView } from '../relay/match';
 
 /**
@@ -66,5 +76,94 @@ describe('M43 the page’s match clock', () => {
     c.view(region({ settings, phase: 'playing', round: 1, startIn: -1_000, endsIn: 899_000, players: [] }));
     setTick(15 * 60 * 24);
     expect(c.refusal()).toBe('The match is over');
+  });
+});
+
+/**
+ * A peer-to-peer rematch (the Mac's GPU run, December 2026): the host's page waits a moment before it
+ * reloads, so a guest that reloads faster gets into the region the old page still holds, says there that
+ * it's ready, and is dropped when that page goes. The region opened again from the host's record hasn't
+ * heard it: the guest has to say so again, or the round never starts.
+ */
+describe('M43 a rematch when the guest is back before the host', () => {
+  const report = (): RegionReport =>
+    ({
+      population: 0,
+      kind: 'suburb',
+      workers: 0,
+      jobs: 0,
+      shoppers: 0,
+      offers: { buy: { power: 0, water: 0, garbage: 0 }, sell: { power: 0, water: 0, garbage: 0 } },
+      deals: [],
+      projectBuilt: false,
+      match: { tick: 0, treasury: 100_000, assets: 0, approval: 50 },
+    }) as unknown as RegionReport;
+  const city = (name: string): CityPort => ({
+    command: () => Promise.resolve({ ok: true } as never),
+    report: () => Promise.resolve(report()),
+    save: () => Promise.resolve({} as never),
+    cityName: () => name,
+  });
+  /** A region in a host's page, from its record; `close` is that page going. */
+  const page = (meta: RegionMeta | null) => {
+    const store = new MemoryRegionStore();
+    if (meta) store.meta = JSON.parse(JSON.stringify(meta)) as RegionMeta;
+    const hub = new RegionRoom('AMATCH', 'p2p', store, {
+      now: () => Date.now(),
+      later: (ms, fn) => {
+        const t = setTimeout(fn, ms);
+        return () => clearTimeout(t);
+      },
+    });
+    const ends: Link[] = [];
+    return {
+      hub,
+      connect: (): Promise<Link> => {
+        const [mine, theirs] = loopbackPair();
+        attach(hub as Hub<RegionConn>, theirs);
+        ends.push(theirs);
+        return Promise.resolve(mine);
+      },
+      close: () => ends.forEach((l) => l.close()),
+    };
+  };
+  const player = (name: string, round: number, connect: () => Promise<Link>, extra: object) => {
+    const { c } = client();
+    c.begin({ invite: 'AMATCH-KEY', kind: 'p2p', round, city: name });
+    const link = new RegionLink(city(name), connect, { mayor: name, color: 0, ...extra });
+    c.attach(link);
+    return { c, link };
+  };
+
+  it('says it is ready again to the region the host opens after its reload', async () => {
+    // Round 1: the host and a guest have their places.
+    const first = page(null);
+    const a1 = player('Ada', 1, first.connect, { create: { name: 'Quick match', match: settings } });
+    await a1.link.start();
+    const b1 = player('Sam', 1, first.connect, {});
+    await b1.link.start();
+    const place = (l: RegionLink) => ({ rejoin: { slot: l.slot, secret: l.secret } });
+    // A rematch: the host keeps the region's record as the new round begins, nobody ready yet.
+    const record = first.hub.record()!;
+    record.match = { ...record.match!, round: 2, auto: true, lobbyAt: Date.now() };
+    for (const p of record.match.players) p.ready = false;
+    await Promise.all([a1.link.leave(), b1.link.leave()]);
+
+    // The guest is back first, in the region the host's old page still holds.
+    const old = page(record);
+    let host = old;
+    const b2 = player('Sam', 2, () => host.connect(), place(b1.link));
+    await b2.link.start();
+    const ready = (r: RegionRoom, slot: number) =>
+      r.record()!.match!.players.find((p) => p.slot === slot)?.ready;
+    await vi.waitFor(() => expect(ready(old.hub, b2.link.slot)).toBe(true));
+    // The host's page reloads: a new region from the record, and the old one gone.
+    host = page(record);
+    old.close();
+    const a2 = player('Ada', 2, host.connect, place(a1.link));
+    await a2.link.start();
+    await vi.waitFor(() => expect(ready(host.hub, b2.link.slot)).toBe(true), { timeout: 4000 });
+    // So the round starts by itself.
+    await vi.waitFor(() => expect(host.hub.record()!.match!.phase).toBe('countdown'), { timeout: 4000 });
   });
 });

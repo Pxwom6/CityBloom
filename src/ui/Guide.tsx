@@ -88,6 +88,14 @@ function GuidePointer({ testid }: { testid: string }) {
   );
 }
 
+/** On a phone, a press on the map folds a card that has been up this long (ms): time to read it first. */
+const READ_MS = 3_000;
+/**
+ * On a phone a card that comes by itself lets a finger through to the map this long (ms): it can unfold
+ * just as the player taps to build, and the tap skipped a step nobody had read.
+ */
+const ARRIVE_MS = 800;
+
 /** The first-city tutorial: one step at a time, each ticking itself off when done (M42). */
 export function TutorialCard() {
   const game = useGameUpdates(300);
@@ -104,25 +112,60 @@ export function TutorialCard() {
   useHighlight(visible ? step.target : undefined);
   // On a phone (phase 6 end) the card covered half the map held upright, and sideways the Build sheet's
   // buttons: it folds to one line once the player acts on it (picks a tool, or opens one of the bar's
-  // sheets) or taps Hide, and stays so until the next card or a tap. A first problem's card folds only
-  // for a sheet (its arrow's button is in one).
-  const fold = useRef<{ id: string | undefined; tool: string; open: boolean | null }>({
-    id: undefined,
-    tool: 'select',
-    open: null,
-  });
+  // sheets) or taps Hide, and stays so until the next card or a tap. Tapped open to read again, it folds
+  // at the next tool or sheet (it stayed, over half a sideways phone's map and the road to zone along).
+  // A first problem's card folds only for a sheet (its arrow's button is in one).
+  // `tool` and `sheet`: what was in hand, and whether a sheet was open, when the card came or was opened
+  // (`at`, ms; `came`, 0 once the player opened or hid it). `unread`: folded before there was time to read
+  // it (it came while the player was busy building); it unfolds once the tool is put away.
+  const fold = useRef<{
+    id: string | undefined;
+    tool: string;
+    sheet: boolean;
+    folded: boolean;
+    at: number;
+    came: number;
+    unread: boolean;
+  }>({ id: undefined, tool: 'select', sheet: false, folded: false, at: 0, came: 0, unread: false });
+  /** When a press last began on the card (ms). */
+  const pressed = useRef(0);
+  const act = () => {
+    const f = fold.current;
+    if (f.folded) return;
+    f.folded = true;
+    f.unread = !!f.came && performance.now() - f.came < READ_MS;
+  };
   const [, redraw] = useState(0);
   // (The bar's sheets are the toolbar's own state: a phone looks for them a few times a second.)
   useEffect(() => {
     if (!isPhone()) return;
     const timer = setInterval(() => redraw((n) => n + 1), 300);
-    return () => clearInterval(timer);
+    // A card that comes with the right tool already in hand (Jobs and shops, after the homes): choosing
+    // from the tool's options is acting on it, and so is drawing once there was time to read it.
+    const press = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (game.tools.activeId === 'select' || game.tutorialCard()?.event) return;
+      const drawing = el?.tagName === 'CANVAS' && performance.now() - fold.current.at > READ_MS;
+      if (!drawing && !el?.closest('.subbar')) return;
+      act();
+      redraw((n) => n + 1);
+    };
+    window.addEventListener('pointerdown', press, true);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('pointerdown', press, true);
+    };
   }, []);
-  if (fold.current.id !== step?.id) fold.current = { id: step?.id, tool: game.tools.activeId, open: null };
-  const setOpen = (open: boolean) => {
-    fold.current.open = open;
-    redraw((n) => n + 1);
-  };
+  if (fold.current.id !== step?.id)
+    fold.current = {
+      id: step?.id,
+      tool: game.tools.activeId,
+      sheet: false,
+      folded: false,
+      at: performance.now(),
+      came: performance.now(),
+      unread: false,
+    };
   if (!visible || !card) return null;
   const k = card.index;
   const kicker = card.lesson
@@ -136,12 +179,32 @@ export function TutorialCard() {
   const sheet =
     phone &&
     !!document.querySelector('[data-testid=maps-menu], [data-testid=build-sheet], [data-testid=more-sheet]');
+  if (!sheet) fold.current.sheet = false;
+  if (game.tools.activeId === 'select') fold.current.tool = 'select';
   const tool = game.tools.activeId !== 'select' && game.tools.activeId !== fold.current.tool;
-  const acting = sheet || (tool && !card.event);
+  const acting = (sheet && !fold.current.sheet) || (tool && !card.event);
   // Once folded by acting it stays folded until tapped: closing the Build sheet on a building to place
   // unfolded it over the very spot the finger was going to (and its Skip tutorial).
-  if (phone && acting && fold.current.open === null) fold.current.open = false;
-  const folded = phone && (fold.current.open === null ? acting : !fold.current.open);
+  if (phone && acting) act();
+  if (fold.current.unread && !sheet && game.tools.activeId === 'select') {
+    const now = performance.now();
+    fold.current = { ...fold.current, folded: false, unread: false, at: now, came: now };
+  }
+  const folded = phone && fold.current.folded;
+  const arriving = phone && !!fold.current.came && performance.now() - fold.current.came < ARRIVE_MS;
+  const setOpen = (open: boolean) => {
+    const now = performance.now();
+    fold.current = {
+      id: step.id,
+      tool: game.tools.activeId,
+      sheet,
+      folded: !open,
+      at: now,
+      came: 0,
+      unread: false,
+    };
+    redraw((n) => n + 1);
+  };
   // Beside the panel the step teaches, or (a lesson's last card) whatever panel the lesson left open:
   // over it, it covered the panel's tabs (phase 6 end: the Workshop lesson's "Lesson done").
   const beside =
@@ -171,7 +234,15 @@ export function TutorialCard() {
     <>
       {step.target && <GuidePointer testid={step.target} />}
       <div
-        class={`guide panel ${card.event ? 'guide-event' : ''} ${beside ? 'beside-panel' : ''} ${step.screen && game.screen === step.screen ? 'over-screen' : ''}`}
+        class={`guide panel ${card.event ? 'guide-event' : ''} ${beside ? 'beside-panel' : ''} ${step.screen && game.screen === step.screen ? 'over-screen' : ''} ${arriving ? 'arriving' : ''}`}
+        onPointerDownCapture={() => (pressed.current = performance.now())}
+        onClickCapture={(e) => {
+          // A press that began on the map before the card stood there: its click lands on what is under
+          // the finger now, and skipped a step. (A key's click has no detail.)
+          if (!phone || !e.detail || pressed.current > fold.current.came) return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
         data-testid="tutorial"
         data-step={step.id}
         role="dialog"

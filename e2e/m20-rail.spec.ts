@@ -235,10 +235,15 @@ test('M20: a railway with a level crossing and stations, trams on the avenue, ra
   await camera(page, { x: shelter.x, z: shelter.z, distance: 60, yaw: 0.4, tilt: 0 });
   // Click once the view has settled on it: what's under the pointer is the stop (one frame after
   // moving the camera was sometimes too soon, and the click missed the shelter).
+  // Someone waiting may stand right in front of it (the city is paused, so for good): look from another side.
+  let look = 0;
   await expect
     .poll(async () => {
       const p = await screen(page, shelter.x, shelter.z);
-      return (await page.evaluate(([x, y]) => window.__game!.pickAt(x!, y!), [p.x, p.y]))?.kind;
+      const kind = (await page.evaluate(([x, y]) => window.__game!.pickAt(x!, y!), [p.x, p.y]))?.kind;
+      if (kind === 'walker')
+        await camera(page, { x: shelter.x, z: shelter.z, distance: 60, yaw: 0.4 + ++look * 0.5, tilt: 0 });
+      return kind;
     })
     .toBe('stop');
   await clickAt(page, shelter.x, shelter.z);

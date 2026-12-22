@@ -37,6 +37,11 @@ test('M15: first launch picks graphics; the app installs, plays offline after on
     // --- A first visit: the main menu, and a quick graphics check for this device. ---
     await page.goto('./');
     await booted(page, 'menu');
+    // (The notice stays a few seconds: watched for from the start, as a busy page may answer late.)
+    const told = expect(
+      page.getByTestId('toast').filter({ hasText: 'Graphics set to Low for this device' }),
+    ).toBeVisible({ timeout: 60_000 });
+    told.catch(() => undefined);
     await expect
       .poll(async () => (await shell(page)).settings.graphicsChecked, { timeout: 30_000 })
       .toBe(true);
@@ -51,9 +56,7 @@ test('M15: first launch picks graphics; the app installs, plays offline after on
     });
     expect(sh.applied.pixelRatio).toBeLessThan(1);
     expect(sh.applied.shadows).toBe(false);
-    await expect(
-      page.getByTestId('toast').filter({ hasText: 'Graphics set to Low for this device' }),
-    ).toBeVisible();
+    await told;
     const firstBuild = sh.build;
     expect(firstBuild).not.toBe('e2e-next');
     // Settings says what was picked and can check again.

@@ -837,9 +837,17 @@ async function stamped(page: Page, kind: string) {
  * lesser buttons into the More menu instead.
  */
 async function barFits(page: Page, who: string): Promise<void> {
-  const menu = (await page.getByTestId('menu-button').boundingBox())!;
   const width = page.viewportSize()?.width ?? (await page.evaluate(() => innerWidth));
-  expect(menu.x + menu.width, `${who}'s menu button inside the window`).toBeLessThanOrEqual(width);
+  // (The bar folds once it has been drawn with what is new on it and found too wide.)
+  await expect
+    .poll(
+      async () => {
+        const menu = (await page.getByTestId('menu-button').boundingBox())!;
+        return menu.x + menu.width;
+      },
+      { message: `${who}'s menu button inside the window`, timeout: 5_000 },
+    )
+    .toBeLessThanOrEqual(width);
 }
 
 /** The notices stand clear of the battle map (phase 5 end: at 1100 px they covered its orders and their log). */

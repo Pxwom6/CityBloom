@@ -3337,3 +3337,59 @@ The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and th
   phone's). On a touch screen its hint reads for a finger ("Tap units to choose them, or press All", "tap a
   building on the map"): a finger's drag moves the picture and never draws a box, so the mouse's words sent
   a phone's player looking for something that isn't there.
+
+## The full test run on the Mac (after phase 6, December 2026)
+The whole browser suite run on the owner's Mac, in software as always and, new, on the GPU. A spec runs
+about ten times faster there (m21-districts 114 s in software beside two others, 10 s on the GPU), so everything
+that had leaned on a slow page came out: ten faults in the game and about twenty specs.
+
+- *A guest says it's ready again to a region the host reopens.* In a peer-to-peer quick match the region lives
+  in the host's page, and a rematch reloads both pages. A guest back first told the host's old page it was ready,
+  then never told the reopened one, so the lobby waited for ever. Joining (`rwelcome`) now forgets what was said
+  before; the room answers a repeated "ready" the same way, so saying it twice does no harm.
+- *A toolbar button looks at the tool that is out now, not the one last drawn.* The toolbar draws at most every
+  tenth of a second, and its buttons decided "take out or put away?" from that drawing: Roads pressed right after
+  Escape was read as "put Roads away" and did nothing. The decision is `ToolManager.toggle` and `browsing` now, in
+  one place for the desktop bar, the phone bar and its sheets.
+- *On a phone, alerts go behind an open More menu and the weather.* An alert is a button too (it flies to its
+  place), and it lay over the menu's own buttons for its five seconds. Behind rather than below: the menu is what
+  the player just opened, and the alert is kept in the notifications list, one of the buttons it used to cover.
+- *Offline, the menu doesn't ask for the week's challenge.* The generator's own is shown either way; asking only
+  put a failed request in the console at every offline launch. It asks when the connection is back, which it didn't
+  before. A browser that says it's offline is believed, the local relay included.
+- *A board that didn't answer is asked again*, after 10 s, then 20, 40, at most every two minutes. The menu asked
+  once and gave the board 8 s, so a page still busy with its first frames (or a slow connection) was left without
+  the top score, and with the generator's challenge in a week the owner had pinned another.
+- *While a timelapse video is made, the city behind the card is drawn once every two seconds* (`VIDEO_FPS`). Each
+  of the video's pictures waited for the city's frames on the same graphics chip: in software a 15 second video was
+  at 43 % after five minutes, and it is done in 11 seconds with the city held. A frame now and then, not none,
+  because the frame loop also looks after autosaves and the room; the city is dimmed behind the card, so a still
+  picture there reads as waiting.
+- *In a match, a sideways phone's sheets and panels start under the scoreboard.* The scoreboard lay over the
+  Build sheet's first row, so nobody holding a phone sideways could place a power plant, a water pump or a fire
+  station in a quick match (the sheets moved beside the tools in "A real phone"; the scoreboard wasn't looked at
+  then). Lower rather than on top: the clock and the scores are what a match is about, and the sheet scrolls.
+- *On a phone an open sheet is on top of everything beside it, and sideways the tutorial's card moves next to it.*
+  Even folded to a line the card lay across Power, Water, Garbage and Fire, so the step that asks for a power plant
+  couldn't be done sideways; notices could cover a sheet the same way. What the finger just opened wins.
+- *A tutorial card tapped open folds again at the next tool or sheet.* It folded by itself once per card and then
+  stayed open for good once read again, over half a sideways phone's map and the very road to zone along. Opened
+  with a tool in hand it stays, to be read. Choosing one of the tool's options folds it too (Jobs and shops comes
+  with the zone tool already out), and so does a press on the map once it has been up three seconds.
+- *On a phone a tutorial card lets a finger through for its first 0.8 s, and one folded unread comes back.* The next
+  card unfolds as the last step is done, often as the player taps to build again: a tap meant for the map pressed
+  Skip this step on the water lesson. A click whose press began before the card stood there isn't the card's either
+  (a long press let go over it skipped the budget). And a card that came while the player was busy folded at their next press,
+  unread; it unfolds again when the tool is put away (three seconds is time enough to count as read).
+- *A finger's spot in the phone specs is clear by a finger's width (12 px)*, as Chrome gives a touch within 10 px of
+  a button or card to it; only where a finger lands, not along the stroke.
+- *A second Playwright config for the GPU (`playwright.gpu.config.ts`), not a change of the first.* The suite has to
+  run in a cloud VM without one, so software stays the judge. On the Mac two or three 3D pages in software hold
+  each other up for half a minute, which made peer-to-peer joins look broken there. The same headless shell is used
+  with ANGLE on Metal: Chromium's new headless mode sees the Mac's mouse and gives phones the mouse's layout.
+  m15-publish is left out, as it checks what a first launch picks on a software renderer.
+- *Specs wait for what they need, not for how long it used to take.* A panel or card on its way out took the next
+  click, a "Saved" notice was looked for by its place among others, a car was followed before any had set out, a
+  crossing was watched for a number of frames. Each now waits for the thing itself. None checks less than before.
+- *The timelapse specs use the installed Chrome on a Mac.* Playwright's Chromium there makes H.264 but can't play
+  it, and the specs play the video they made. A video that can't be played now fails at once and says why.

@@ -25,9 +25,19 @@ async function screenAt(page: Page, x: number, z: number) {
 }
 
 /** Screen position of a ground point that must be on the map. */
-async function at(page: Page, x: number, z: number) {
-  const p = await screenAt(page, x, z);
-  expect(p.onMap, `(${x}, ${z}) is at screen ${Math.round(p.x)},${Math.round(p.y)}, under the UI`).toBe(true);
+/**
+ * Where a ground point is on the screen, with the mouse taken there (`go`) and nothing over it: a button's
+ * tooltip goes once the mouse has left it, and a milestone's banner after its few seconds.
+ */
+async function at(page: Page, x: number, z: number, go = true) {
+  let p = await screenAt(page, x, z);
+  if (go) await page.mouse.move(p.x, p.y);
+  await expect
+    .poll(async () => (p = await screenAt(page, x, z)).onMap, {
+      message: `(${x}, ${z}) is at screen ${Math.round(p.x)},${Math.round(p.y)}, under the UI`,
+      timeout: 20_000,
+    })
+    .toBe(true);
   return p;
 }
 
@@ -57,7 +67,7 @@ async function drag(page: Page, points: [number, number][]): Promise<string | nu
   await page.mouse.down();
   let hint = '';
   for (const [x, z] of points.slice(1)) {
-    p = await at(page, x, z);
+    p = await at(page, x, z, false);
     await page.mouse.move(p.x, p.y, { steps: 5 });
     const h = page.getByTestId('tool-hint');
     if (await h.isVisible()) hint = await h.innerText();
@@ -382,7 +392,7 @@ test('playthrough: a first city from the main menu to a thriving town @playthrou
   await page.getByTestId('pause-save').click();
   await page.getByTestId('save-name').fill('Maplewood, year 2');
   await page.getByTestId('save-new').click();
-  await expect(page.getByTestId('toast').first()).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   await page.getByTestId('pause-quit').click();
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'menu', null, {
     timeout: 90_000,

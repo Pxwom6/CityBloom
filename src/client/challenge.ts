@@ -283,6 +283,8 @@ export class ChallengeClient {
   /** This week's challenge, its time and its top score; the generator's on the page's clock if offline. */
   async current(now = Date.now()): Promise<ChallengeNow> {
     try {
+      // The menu asks at every launch: a device that knows it's offline isn't sent to fail at it.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Offline');
       const c = await this.get<{
         week: number;
         start: number;

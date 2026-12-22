@@ -3488,3 +3488,11 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *Rail freight's test asks for under 0.7 of the trucks left, averaged over three months*, where it asked for under 0.6 in
   one month. Measured on three maps with the old rules: 0.599, 0.649 and 0.716 in that month, so the old limit held on
   one map by a hair; with the new rules 0.627, 0.652 and 0.718. Rail freight itself did not change.
+- *Everything that drives shares one set of rules* (`src/render/roadFlow.ts`: cars, buses, trams and service vehicles),
+  so none drives through another. Nobody enters a junction, ring or crossing without room beyond it, and whoever has
+  waited longest goes next. It is drawing only: the sim's traffic is untouched.
+- *A car stuck for 25 seconds at 1x shrinks away*, so a ring of full streets always comes loose; towns used to lock up for
+  days. Where the sim says a junction copes, the cars on show are thinned before they queue.
+- *A service vehicle may lag a little behind where the sim has it, and catch up*, rather than drive through the queue.
+- *It costs about 0.3 to 0.4 ms more a frame* on the Mac (the demo town and the 20,000 town, in the morning rush), service
+  vehicles now counted; worth it for a town that moves.

@@ -49,6 +49,7 @@ function pose(view: string, gen: TerrainGen): Pose {
   if (view === 'start') return at(260, hz, 620, 0, 0.6);
   if (view === 'low') return at(360, hz, 420, 0.75, 0.2);
   if (view === 'causeway') return at(60, hz, 380, -0.9, 0.25);
+  if (view === 'town') return at(520, hz + 40, 900, 0.75, 0.28);
   if (view === 'street') return at(300, hz + 60, 120, 0.7, 0.22);
   if (view === 'near')
     return at(

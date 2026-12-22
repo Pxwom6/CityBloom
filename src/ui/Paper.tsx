@@ -307,7 +307,7 @@ const ARRIVE_MS = 800;
 /**
  * An issue is out: a small folded paper in the corner where a tip would stand, for a while. Never over a
  * lesson, a tip, a panel or a screen (it waits for them), and at most one a month. Seen or not, the newspaper's
- * button wears a dot until the issue is opened (`.paper-unread`, in paper.css).
+ * button wears a dot until the issue is opened (`LifeButtons`).
  */
 export function PaperNotice() {
   // (A constant of the build: no hook below comes and goes with it.)
@@ -346,7 +346,6 @@ function Notice() {
   }, [on, issue?.no]);
   return (
     <>
-      {paper.unread && <span class="paper-unread" hidden />}
       {on && issue && (
         <div
           class={`guide paper-notice panel ${issue.style} ${arriving ? 'arriving' : ''}`}

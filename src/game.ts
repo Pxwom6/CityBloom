@@ -3198,7 +3198,7 @@ export class Game {
     if (this.mode !== 'play') return;
     this.tutorial.check();
     // Tips wait for the tutorial, and come one at a time.
-    if (!this.settings.tips || this.settings.tutorialStep >= 0) return;
+    if (!this.settings.tips || this.settings.tutorialStep >= 0 || this.tutorial.card()) return;
     const tip = pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
     if (tip === this.tip) return;
     this.tip = tip;

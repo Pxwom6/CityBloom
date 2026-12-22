@@ -94,3 +94,22 @@
   width: 1.25rem;
   height: 1.25rem;
 }
+
+/* Something new behind a button (an issue, a diary's page, a sticker) until it has been looked at; and on More,
+   where the buttons are folded away, unless something urgent has its own dot there. */
+.life-btn {
+  position: relative;
+}
+.life-dot,
+:is(#ui[data-bars='compact'], .topbar.fold)
+  .more-toggle:has(~ .topbar-panels .life-dot):not(:has(~ .topbar-panels .badge))::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid var(--color-surface-strong);
+  border-radius: 50%;
+  background: var(--color-accent-strong);
+}

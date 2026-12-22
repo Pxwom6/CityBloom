@@ -40,10 +40,16 @@ function fireless(sim: Sim): void {
 }
 
 /** A small grid town, grown for `days` game days; with services or without, and any more pumps it needs. */
-function town(seed: string, name: string, services: boolean, days: number, { pumps = 0 } = {}): Sim {
+function town(
+  seed: string,
+  name: string,
+  services: boolean,
+  days: number,
+  { pumps = 0, length = 560, streets = 5 } = {},
+): Sim {
   const sim = Sim.create({ seed, preset: 'river', cityName: name, disasters: false });
   sim.testMode = true;
-  buildTown(sim, { length: 560, streets: 5 });
+  buildTown(sim, { length, streets });
   serveTown(sim, services);
   morePumps(sim, pumps);
   sim.advance(TICKS_PER_HOUR * 24 * days);
@@ -69,6 +75,24 @@ const RECIPES: Record<string, () => Sim> = {
   // A served town, disasters on.
   disasters: () => town('lessondisasters', 'Steadfield', true, 6, { pumps: 2 }),
   districts: () => town('lessondistricts', 'Quarterly', true, 6, { pumps: 2 }),
+  // A July morning in a town with a plaza, big enough to hold a fair and with nothing chosen yet.
+  citylife: () => {
+    const sim = town('lessonlife', 'Merrydown', true, 16, { pumps: 3, length: 640, streets: 6 });
+    sim.testMode = true;
+    const mid = [...sim.state.net.segments.values()]
+      .filter((s) => s.type === 'street')
+      .map((s) => ({ id: s.id, p: sim.net.curve(s.id).pointAt(sim.net.curve(s.id).length / 2) }))
+      .sort((a, b) => Math.hypot(a.p.x - 330, a.p.z) - Math.hypot(b.p.x - 330, b.p.z) || a.id - b.id);
+    for (const s of mid)
+      try {
+        placeAlong(sim, 'plaza', s.id);
+        break;
+      } catch {
+        /* the next street */
+      }
+    sim.testMode = false;
+    return sim;
+  },
   friends: () => town('lessonfriends', 'Twinbury', true, 6, { pumps: 2 }),
   // A small served town for the Workshop (M47): somewhere to place what's made.
   buildings: () => town('lessonbuildings', 'Maker’s Green', true, 5, { pumps: 2 }),

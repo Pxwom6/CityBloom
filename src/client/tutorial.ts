@@ -1001,8 +1001,8 @@ export const TIPS: Tip[] = [
     // The desert, once there are pumps, or nobody has any water yet.
     id: 'desertWater',
     text:
-      'There is little water under a desert, and less after a dry spell. A river pump (Water) on the ' +
-      'river’s bank gives as much as three or four ground pumps and minds no drought. Watch the forecast ' +
+      'There is little water under a desert, and less after a dry spell. A river pump on the ' +
+      'river’s bank gives as much as several ground pumps, and minds no drought. Watch the forecast ' +
       'too: a storm over the mesas sends a flood down the dry riverbeds.',
     when: (g) =>
       g.world.stats.weather.climate === 'arid' &&

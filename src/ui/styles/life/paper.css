@@ -545,21 +545,6 @@
   -webkit-line-clamp: 1;
   line-clamp: 1;
 }
-/* A dot on the newspaper's button until the new issue has been opened (and on More, where it is folded away). */
-#ui:has(.paper-unread) [data-testid='open-paper'] {
-  position: relative;
-}
-#ui:has(.paper-unread) [data-testid='open-paper']::after {
-  content: '';
-  position: absolute;
-  top: 0.15rem;
-  right: 0.15rem;
-  width: 0.55rem;
-  height: 0.55rem;
-  border: 2px solid var(--color-surface-strong);
-  border-radius: 50%;
-  background: var(--color-accent-strong);
-}
 @media (prefers-reduced-motion: reduce) {
   .paper-cover {
     transition: none;

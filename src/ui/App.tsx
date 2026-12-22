@@ -247,11 +247,7 @@ function BackupCard() {
         <button class="btn" data-testid="backup-later" onClick={() => game.backedUp()}>
           Not now
         </button>
-        <button
-          class="btn active"
-          data-testid="backup-export"
-          onClick={() => void game.exportCity()}
-        >
+        <button class="btn active" data-testid="backup-export" onClick={() => void game.exportCity()}>
           Export a copy
         </button>
       </div>

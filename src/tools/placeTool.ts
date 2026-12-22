@@ -8,8 +8,14 @@ import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
 import { CLICK_SLOP, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 
-/** What a groundwater pump would give where it stands, for the hint: "" for a building the site doesn't change. */
+/** What a groundwater pump would give where it stands, or where a pier's boats would go, for the hint: "" for a building the site doesn't change. */
 function givesHere(res: CommandResult): string {
+  const joins = res.info?.joins as number | undefined;
+  // A ferry pier (City Life): the boats need somewhere to go.
+  if (joins !== undefined)
+    return joins
+      ? ' · on the same water as another pier'
+      : ' · the first on this water: build a second to sail to';
   const g = res.info?.gives as { water: number; of: number } | undefined;
   return g ? ` · about ${g.water.toLocaleString('en-US')} of ${g.of.toLocaleString('en-US')} water here` : '';
 }

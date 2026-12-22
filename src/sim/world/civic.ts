@@ -24,6 +24,7 @@ import { DMath, formatInt } from '../dmath';
 import { standsDown } from '../systems/diplomacy';
 import { civicLock } from '../systems/research';
 import { falloutRefusal } from '../systems/fallout';
+import { pierWouldJoin } from '../systems/ferries';
 import { pumpWouldGive } from '../systems/utilities';
 
 /** A player-placed civic building (utility, service, park, landmark). */
@@ -400,7 +401,7 @@ export function checkPlacement(
   if (def.waterfront === 'shore' && !berth(sim, { x, z, angle, side, def: defId }, WATERFRONT.shore))
     return { ...res, reason: 'Must stand on the shore with its back to the water' };
   if (def.waterfront === 'pier' && !berth(sim, { x, z, angle, side, def: defId }, WATERFRONT.pier))
-    return { ...res, reason: 'Its far end must stand in water deep enough for a boat' };
+    return { ...res, reason: 'Must stand on the shore with its back to water deep enough for a boat' };
   // Zoned buildings in the way are demolished.
   for (const id of sim.bldHash.queryPoint(x, z, rad + 40)) {
     const b = sim.state.buildings.get(id)!;
@@ -446,11 +447,16 @@ export function checkPlacement(
   return res;
 }
 
-/** A preview's facts, with what a pump would give there: its output follows the ground water. */
-function withOutput<T extends object>(sim: Sim, def: CivicDef, x: number, z: number, info: T): T {
-  const gives = pumpWouldGive(sim, def, x, z);
+/**
+ * A preview's facts, with what a pump would give there (its output follows the ground water) and how many
+ * piers a ferry pier's boats would reach (City Life).
+ */
+function withOutput<T extends object>(sim: Sim, site: Site, def: CivicDef, info: T): T {
+  const gives = pumpWouldGive(sim, def, site.x, site.z);
+  if (def.ferry) return { ...info, joins: pierWouldJoin(sim, site) };
   return gives ? { ...info, gives } : info;
 }
+type Site = { x: number; z: number; angle: number; side: 1 | -1; def: string };
 
 export function placeCivic(
   sim: Sim,
@@ -468,7 +474,7 @@ export function placeCivic(
   if (!chk.ok || !def) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const price = placementPrice(def);
   const total = price + (earth?.cost ?? 0);
-  if (dryRun) return ok(total, { info: withOutput(sim, def, x, z, info) });
+  if (dryRun) return ok(total, { info: withOutput(sim, { x, z, angle, side, def: defId }, def, info) });
   const s = sim.state;
   const civ: Civic = {
     id: s.nextId++,
@@ -543,7 +549,8 @@ export function moveCivic(
   const info = { demolish: chk.demolish.length, access: !!chk.access, earth, fee };
   if (!chk.ok) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const total = fee + (earth?.cost ?? 0);
-  if (dryRun) return ok(total, { info: withOutput(sim, civicDef(c), x, z, info) });
+  if (dryRun)
+    return ok(total, { info: withOutput(sim, { x, z, angle, side, def: c.def }, civicDef(c), info) });
   for (const bid of chk.demolish) sim.removeBuilding(bid);
   sim.relocateCivic(c, { x, z, angle, side, y: chk.y, access: chk.access });
   // Vehicles on their way back head for the new site; those still out find it when they turn home.

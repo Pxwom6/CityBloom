@@ -1,7 +1,7 @@
 /**
  * Life on the water across browsers (City Life, feature 4): a beach painted along the longest sand a coast
  * town has, undone to nothing, put back and partly taken up, then two months played, one of them from a
- * save.
+ * save; and a river town with a ferry past its one bridge, its way over the water and its riders for a month.
  */
 import { GRID_CELL, GRID_RES } from '../../src/data/world';
 import type { Command } from '../../src/sim/commands';
@@ -10,7 +10,9 @@ import { Sim } from '../../src/sim/sim';
 import { checksum } from '../../src/sim/sync';
 import { beachCells, sandyCell } from '../../src/sim/systems/waterLeisure';
 import { TICKS_PER_MONTH } from '../../src/sim/time';
+import { ferryWays } from '../../src/sim/systems/ferries';
 import { buildTown } from '../helpers';
+import { placeOnShore, riverTown } from '../waterTown';
 import type { Note } from './lifeSection';
 
 /** The two ends of the longest north–south run of sand (raster cells): points for a brush. */
@@ -58,5 +60,30 @@ export function runWaterSection(note: Note): string[] {
   back.advance(TICKS_PER_MONTH);
   sim.advance(TICKS_PER_MONTH);
   out.push(`${back.hash()} ${sim.hash()}`);
+  return [...out, ...runFerries(note)];
+}
+
+function runFerries(note: Note): string[] {
+  const sim = Sim.create({ seed: 'd', preset: 'river', disasters: false });
+  sim.testMode = true;
+  const town = riverTown(sim);
+  town.piers();
+  placeOnShore(sim, 'ferrypier', town.south);
+  placeOnShore(sim, 'marina', { x: town.south.x, z: town.south.z + 60 });
+  note({ type: 'cheat', cheat: 'unlockAll' }, sim.dispatch({ type: 'cheat', cheat: 'unlockAll' }));
+  sim.advance(TICKS_PER_MONTH);
+  const [way] = ferryWays(sim);
+  const ways = way!.path.reduce(
+    (h, p) => Math.imul(h ^ Math.round(p.x * 100 + p.z), 16777619) >>> 0,
+    2166136261,
+  );
+  const out = [`ferry ${way!.piers.length} piers ${way!.path.length} points ${way!.dist.join()} ${ways}`];
+  // Their riders, round by round for a month.
+  const riders: string[] = [];
+  for (let k = 0; k < 6; k++) {
+    sim.advance(TICKS_PER_MONTH / 6);
+    riders.push([...sim.state.transit.riders].map(([id, n]) => `${id}:${n}`).join());
+  }
+  out.push(riders.join(' '), `${sim.hash()} ${checksum(sim)}`);
   return out;
 }

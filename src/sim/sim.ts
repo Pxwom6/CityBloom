@@ -316,7 +316,8 @@ import {
   festivalsSummary,
   setFestival,
 } from './systems/festivals';
-import { paintBeach, waterHour, waterReport } from './systems/waterLeisure';
+import { ferryPiers, ferryTrouble } from './systems/ferries';
+import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { homeFacts } from './systems/homeFacts';
 import { stickerFacts } from './systems/stickerFacts';
 import { awayCity } from './battle/away';
@@ -951,10 +952,13 @@ export class Sim {
   }
 
   private beachDirty = false;
+  /** Times the sand has changed in this sim, so what is worked out from it can be kept until it does. */
+  beachEdits = 0;
 
   /** The beach was painted or taken up (City Life): tell the client. */
   beachChanged(): void {
     this.beachDirty = true;
+    this.beachEdits++;
   }
 
   /** Is something that unlocks at `population` available? (Unlocks keep once reached.) */
@@ -2100,6 +2104,7 @@ export class Sim {
       }
       this.waterDistCache = null;
       this.deckCache.clear();
+      if (ferryPiers(this).length) this.transitChanged();
     }
     for (const i of t.arrays.trees ?? []) this.markTreesDirty(i);
     if (t.ids.districts || t.arrays.districtCells?.length) this.districtsChanged();
@@ -2271,7 +2276,7 @@ export class Sim {
           });
         // City Life, before the day's visitors are counted: a festival opens or closes, the beach fills.
         if (s.festivals) run('festivals', () => festivalsHour(this));
-        if (s.beach) run('water', () => waterHour(this));
+        if (s.beach || s.shore || ferryPiers(this).length > 1) run('water', () => waterHour(this));
         run('progress', () => {
           specialisationsHour(this);
           progressHour(this);
@@ -2528,7 +2533,7 @@ export class Sim {
       disasters: this.disasterData(),
       districts: this.districtData(),
       ...(this.state.war ? { forces: this.forceData()! } : {}),
-      ...(this.state.beach ? { beach: this.state.beach.slice() } : {}),
+      ...(this.state.beach ? { beach: beachView(this)! } : {}),
     };
   }
 
@@ -2757,7 +2762,7 @@ export class Sim {
       this.districtsDirty = false;
     }
     if (this.beachDirty) {
-      frame.beach = this.state.beach?.slice() ?? null;
+      frame.beach = beachView(this);
       this.beachDirty = false;
     }
     if (this.disastersDirty) {
@@ -2821,6 +2826,8 @@ export class Sim {
     for (const id of this.net.segHash.query(box)) this.deckCache.delete(id);
     // Water distance and the land's setting (views) are derived from the ground.
     this.waterDistCache = null;
+    // Ferries (City Life) go where the water is deep.
+    if (ferryPiers(this).length) this.transitChanged();
   }
 
   markTreesDirty(idx: number): void {
@@ -2924,6 +2931,7 @@ export class Sim {
       garbage: d.garbage ? this.garbageDetails(c) : null,
       service: d.service ? this.serviceDetails(c) : null,
       transit: d.transit || d.tram || d.rail || d.ferry ? this.transitDetails(c) : null,
+      leisure: leisureDetails(this, c),
       railFreight: d.railFreight
         ? { linked: railTerminals(this).some((t) => t.id === c.id), trucks: this.railFreight.get(c.id) ?? 0 }
         : null,
@@ -2994,7 +3002,7 @@ export class Sim {
         mode === 'train'
           ? 'Build another station on track connected to this one to start a train line.'
           : mode === 'ferry'
-            ? 'Build another pier on the same water to start a ferry line.'
+            ? ferryTrouble(this, c)
             : mode === 'tram' && !(c.access && this.state.net.segments.get(c.access.seg)?.tram)
               ? 'The road in front has no tram track: lay track on it (Roads → Tram track).'
               : stops < 2

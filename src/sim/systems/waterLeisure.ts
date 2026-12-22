@@ -1,12 +1,17 @@
-import { BEACH } from '../../data/waterLife';
+import { fundingPct } from './economy';
+import { BEACH, MOORINGS, SHORE_VISITORS } from '../../data/waterLife';
 import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
 import { fail, ok, type CommandResult } from '../commands';
-import { formatInt } from '../dmath';
-import type { Vec2 } from '../geom';
+import { DMath, formatInt } from '../dmath';
+import { pointRectDistance, type Vec2 } from '../geom';
 import type { Sim } from '../sim';
-import type { Building } from '../world/buildings';
-import { civicDef } from '../world/civic';
+import { hourOfDay } from '../time';
+import { footprint, type Building } from '../world/buildings';
+import { civicDef, civicOnline, civicRect, type Civic } from '../world/civic';
 import { cellsNearPath } from './districts';
+import { ferryWays } from './ferries';
+import { fieldAt } from './pollution';
+import { parkShare, seasonAt, type WeatherState } from './weather';
 
 /**
  * Leisure on the shore (City Life, feature 4; docs/plans/city-life-parts.md): the beach the player paints,
@@ -16,8 +21,9 @@ import { cellsNearPath } from './districts';
  * painted with the same brush, undone cell by cell, and read in one look by land value and mood. Unlike
  * districts it is absent until the first cell is painted, and goes again with the last.
  *
- * What is here now: painting it, and the places the other systems will ask it what it does. Those answers
- * (`waterVisitors`, `beachMood`, `shoreValue`) are nothing yet, and feature 4's to write.
+ * What it does the other systems ask it (`waterVisitors`, `beachMood`, `shoreValue`). A road or a building over
+ * the sand takes those cells out of use without unpainting them, and dirty water closes the ones it reaches
+ * (`beachUse`); the hour's count of both is kept in `SimState.shore`.
  */
 export function emptyBeach(): Uint8Array {
   return new Uint8Array(GRID_RES * GRID_RES);
@@ -84,26 +90,273 @@ export function paintBeach(
   return ok(cost, { info: { cells: cells.length } });
 }
 
-// ---------------------------------------------------------------- the slot (feature 4 writes this)
+// ---------------------------------------------------------------- what is kept
 
-/** Every game hour, before the visitors are counted, only in a city with a beach. */
-export function waterHour(_sim: Sim): void {}
+/**
+ * What the shore remembers (`SimState.shore`): made by the first hour that has something to keep, and gone
+ * again when a city that never had a ferry has no beach either.
+ */
+export interface ShoreState {
+  /** The tick the city's first ferry sailed. */
+  sailed?: number;
+  /** Dirty water has emptied the beach. */
+  foul?: true;
+  /** Beach cells in use at the last hour's look, and those dirty water has closed. (The rest are built over.) */
+  open: number;
+  dirty: number;
+}
+
+/** A save's own figures, or nothing if they aren't any (`readSaveFile`). */
+export function repairShore(v: unknown): ShoreState | undefined {
+  const o = v as ShoreState | null;
+  const whole = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+  if (!o || typeof o !== 'object' || !whole(o.open) || !whole(o.dirty)) return undefined;
+  return {
+    ...(whole(o.sailed) ? { sailed: o.sailed } : {}),
+    ...(o.foul === true ? { foul: true as const } : {}),
+    open: o.open,
+    dirty: o.dirty,
+  };
+}
+
+// ---------------------------------------------------------------- the weather and the clock
+
+type Sky = Pick<WeatherState, 'kind' | 'strength' | 'temp'>;
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** The time of day on the sand: 0 at night, 1 from late morning to teatime. */
+function daytime(hour: number): number {
+  return clamp01(Math.min((hour - BEACH.from) / 4, (BEACH.to - hour) / 4));
+}
+
+/** How much of a crowd the sky lets out, 0 to 1. */
+function fair(w: Sky): number {
+  const [light, heavy] = BEACH.rain as [number, number];
+  if (w.kind === 'storm' || w.kind === 'snow') return 0;
+  if (w.kind === 'rain') return light + (heavy - light) * w.strength;
+  if (w.kind === 'fog') return BEACH.fog;
+  return 1;
+}
+
+/** How full a clean beach is, 0 to 1: the thermometer, the sky and the clock. The page draws it from the same. */
+export function beachCrowd(w: Sky, hour: number): number {
+  const warm = w.kind === 'heat' ? 1 : clamp01((w.temp - BEACH.cool) / (BEACH.warm - BEACH.cool));
+  return warm * fair(w) * daytime(hour);
+}
+
+/** What part of its fine-day crowd one of the shore's buildings has now. */
+function shoreCrowd(kind: 'marina' | 'fishingpier', w: Sky, hour: number): number {
+  const least = SHORE_VISITORS[kind];
+  // (Nobody fishes in a storm.)
+  if (kind === 'fishingpier') return w.kind === 'storm' ? 0 : daytime(hour) * Math.max(least, fair(w));
+  return least + (1 - least) * beachCrowd(w, hour);
+}
+
+// ---------------------------------------------------------------- the sand in use
+
+/** Is something built on this cell: a road, a building or a civic building over its middle? */
+function builtOver(sim: Sim, x: number, z: number): boolean {
+  const at = { x, z };
+  for (const id of sim.net.segHash.queryPoint(x, z, 6))
+    if (sim.net.curve(id).project(at).d < sim.net.halfWidth(id) + 4) return true;
+  for (const id of sim.bldHash.queryPoint(x, z, 4))
+    if (pointRectDistance(at, footprint(sim.state.buildings.get(id)!)) < 4) return true;
+  for (const id of sim.civHash.queryPoint(x, z, 4))
+    if (pointRectDistance(at, civicRect(sim.state.civics.get(id)!)) < 4) return true;
+  return false;
+}
+
+/** The sewage outflows, in id order. */
+function outflows(sim: Sim): Civic[] {
+  const out: Civic[] = [];
+  for (const c of sim.state.civics.values()) {
+    const d = civicDef(c);
+    if (d.output?.sewage && d.nearWater !== undefined && d.groundPollution) out.push(c);
+  }
+  return out.sort((a, b) => a.id - b.id);
+}
+
+/** The painted cells by how they are: open, closed by dirty water, or built over. */
+export function beachUse(sim: Sim): { open: number[]; dirty: number[]; built: number[] } {
+  const s = sim.state;
+  const out = { open: [] as number[], dirty: [] as number[], built: [] as number[] };
+  if (!s.beach) return out;
+  const pipes = outflows(sim);
+  const ground = s.groundPollution;
+  const air = s.airPollution;
+  for (let k = 0; k < s.beach.length; k++) {
+    if (!s.beach[k]) continue;
+    const i = k % GRID_RES;
+    const j = (k - i) / GRID_RES;
+    const x = (i + 0.5) * GRID_CELL;
+    const z = (j + 0.5) * GRID_CELL;
+    if (builtOver(sim, x, z)) {
+      out.built.push(k);
+      continue;
+    }
+    // The worst of the cell and those beside it: the water people swim in is the next one over.
+    let g = ground[k]!;
+    if (i > 0) g = Math.max(g, ground[k - 1]!);
+    if (i < GRID_RES - 1) g = Math.max(g, ground[k + 1]!);
+    if (j > 0) g = Math.max(g, ground[k - GRID_RES]!);
+    if (j < GRID_RES - 1) g = Math.max(g, ground[k + GRID_RES]!);
+    for (const c of pipes) g = Math.max(g, 1 - DMath.hypot(c.x - x, c.z - z) / BEACH.outflow);
+    (g + BEACH.air * air[k]! >= BEACH.foul ? out.dirty : out.open).push(k);
+  }
+  return out;
+}
+
+/** The beach as the page draws it: 1 open, 2 closed by dirty water, 3 built over; null without one. */
+export function beachView(sim: Sim): Uint8Array | null {
+  if (!sim.state.beach) return null;
+  const view = sim.state.beach.slice();
+  const use = beachUse(sim);
+  for (const k of use.dirty) view[k] = 2;
+  for (const k of use.built) view[k] = 3;
+  return view;
+}
+
+// ---------------------------------------------------------------- the slot
+
+/** Every game hour, before the visitors are counted, in a city with a beach, a pier or a memory of either. */
+export function waterHour(sim: Sim): void {
+  const s = sim.state;
+  if (s.shore?.sailed === undefined) {
+    const first = ferryWays(sim)[0];
+    if (first) {
+      s.shore = { open: 0, dirty: 0, ...s.shore, sailed: s.tick };
+      sim.events.push({ kind: 'ferryStarted', id: first.piers[0]!.id });
+    }
+  }
+  if (!s.beach) {
+    if (!s.shore) return;
+    // The beach was taken up: what is left to remember is the ferry.
+    if (s.shore.sailed === undefined) delete s.shore;
+    else s.shore = { sailed: s.shore.sailed, open: 0, dirty: 0 };
+    return;
+  }
+  const use = beachUse(sim);
+  const shore = (s.shore ??= { open: 0, dirty: 0 });
+  if (use.open.length !== shore.open || use.dirty.length !== shore.dirty) sim.beachChanged();
+  shore.open = use.open.length;
+  shore.dirty = use.dirty.length;
+  const sand = shore.open + shore.dirty;
+  const share = sand ? shore.dirty / sand : 0;
+  const worst = use.dirty[Math.floor(use.dirty.length / 2)] ?? use.open[0] ?? 0;
+  const info = {
+    x: ((worst % GRID_RES) + 0.5) * GRID_CELL,
+    z: (Math.floor(worst / GRID_RES) + 0.5) * GRID_CELL,
+  };
+  if (!shore.foul && share >= BEACH.closes) {
+    shore.foul = true;
+    sim.events.push({ kind: 'beachDirty', id: 0, info });
+  } else if (shore.foul && share <= BEACH.opens) {
+    delete shore.foul;
+    if (sand) sim.events.push({ kind: 'beachClean', id: 0, info });
+  }
+}
 
 // ---------------------------------------------------------------- what the other systems read
 
+/** The shore's buildings at work, in id order: whole, dry and on a road that reaches the highway. */
+function leisure(sim: Sim): Civic[] {
+  const out: Civic[] = [];
+  for (const c of sim.state.civics.values())
+    if (civicDef(c).leisure && civicOnline(c) && c.access && sim.isSegmentConnected(c.access.seg))
+      out.push(c);
+  return out.sort((a, b) => a.id - b.id);
+}
+
+/** Visitors a day the beach brings now. */
+function beachVisitors(sim: Sim): number {
+  const shore = sim.state.shore;
+  if (!sim.state.beach || !shore || shore.foul) return 0;
+  return shore.open * BEACH.visitors * beachCrowd(sim.state.weather, hourOfDay(sim.state.tick));
+}
+
+/** Visitors a day one of the shore's buildings brings now. */
+export function leisureVisitors(sim: Sim, c: Civic): number {
+  const l = civicDef(c).leisure;
+  if (!l || !civicOnline(c)) return 0;
+  return l.visitors * shoreCrowd(l.kind, sim.state.weather, hourOfDay(sim.state.tick));
+}
+
 /** Visitors a day the marina, the fishing pier and the beach bring (`specialisationsHour`). */
-export function waterVisitors(_sim: Sim): number {
-  return 0;
+export function waterVisitors(sim: Sim): number {
+  let n = beachVisitors(sim);
+  for (const c of leisure(sim)) n += leisureVisitors(sim, c);
+  return n;
+}
+
+/** What the boats at one marina pay for their moorings, a month. */
+function mooringsOf(sim: Sim): number {
+  return MOORINGS.berths * MOORINGS.fee * MOORINGS.taken[seasonAt(sim.state.weather, sim.state.tick)];
+}
+
+/** What the boats at the city's marinas pay a month (`monthlyRates`, the `moorings` line). */
+export function moorings(sim: Sim): number {
+  let n = 0;
+  for (const c of sim.state.civics.values())
+    if (civicDef(c).leisure?.kind === 'marina' && civicOnline(c)) n += mooringsOf(sim);
+  return n;
+}
+
+const near = new WeakMap<Sim, { edits: number; field: Float32Array }>();
+
+/** How much beach is within a walk of each cell, 0 to 1. It changes only when the sand is painted or taken up. */
+function beachNear(sim: Sim): Float32Array {
+  const had = near.get(sim);
+  if (had && had.edits === sim.beachEdits) return had.field;
+  const cells: number[] = [];
+  sim.state.beach!.forEach((v, k) => v && cells.push(k));
+  const field = reachOf(cells, BEACH.walk / GRID_CELL, BEACH.full);
+  near.set(sim, { edits: sim.beachEdits, field });
+  return field;
+}
+
+/** For every cell, the beach cells within `r` cells of it, nearer ones counting for more: 1 at `full` of them. */
+function reachOf(cells: readonly number[], r: number, full: number): Float32Array {
+  const field = new Float32Array(GRID_RES * GRID_RES);
+  const R = Math.floor(r);
+  const kernel: number[] = [];
+  for (let dj = -R; dj <= R; dj++)
+    for (let di = -R; di <= R; di++) {
+      const v = 1 - DMath.hypot(di, dj) / r;
+      if (v > 0) kernel.push(di, dj, v / full);
+    }
+  for (const k of cells) {
+    const ci = k % GRID_RES;
+    const cj = (k - ci) / GRID_RES;
+    for (let e = 0; e < kernel.length; e += 3) {
+      const i = ci + kernel[e]!;
+      const j = cj + kernel[e + 1]!;
+      if (i < 0 || j < 0 || i >= GRID_RES || j >= GRID_RES) continue;
+      field[j * GRID_RES + i]! += kernel[e + 2]!;
+    }
+  }
+  for (let k = 0; k < field.length; k++) if (field[k]! > 1) field[k] = 1;
+  return field;
 }
 
 /** The lift to a home's mood from a beach near it (`happinessFactors`), or 0. */
-export function beachMood(_sim: Sim, _b: Building): number {
-  return 0;
+export function beachMood(sim: Sim, b: Building): number {
+  const { beach, shore, weather: w } = sim.state;
+  if (!beach || !shore || shore.foul || !shore.open) return 0;
+  const by = fieldAt(beachNear(sim), b.x, b.z);
+  if (by <= 0) return 0;
+  // The day's warmth, not the hour's: a beach is a comfort at night too, and a walk in winter.
+  const warm = clamp01((w.mean + 3 - BEACH.cool) / (BEACH.warm - BEACH.cool));
+  const share = shore.open / (shore.open + shore.dirty);
+  return BEACH.mood * by * share * (BEACH.winter + (1 - BEACH.winter) * warm) * parkShare(w);
 }
 
 /** What the beach adds to each raster cell's land value (`updateLandValue`), or null for nothing. */
-export function shoreValue(_sim: Sim): Float32Array | null {
-  return null;
+export function shoreValue(sim: Sim): Float32Array | null {
+  const { beach, shore } = sim.state;
+  if (!beach || shore?.foul) return null;
+  const field = reachOf(beachUse(sim).open, BEACH.valueReach / GRID_CELL, BEACH.valueFull);
+  for (let k = 0; k < field.length; k++) field[k]! *= BEACH.value;
+  return field;
 }
 
 /** The beach's care a month at 100 % funding (`monthlyRates`, the `beaches` line). */
@@ -119,9 +372,20 @@ export interface WaterReport {
   piers: number;
   lines: number;
   riders: number;
+  /** Beach cells painted; those open now, and those dirty water has closed. */
   beach: number;
+  open: number;
+  dirty: number;
+  /** The whole beach is empty for dirty water. */
+  foul: boolean;
+  /** How full it is now, 0 to 1, and the visitors a day it brings at that; its care a month. */
+  crowd: number;
+  visitors: number;
+  upkeep: number;
   marinas: number;
   fishingPiers: number;
+  /** What the marinas' moorings pay a month. */
+  moorings: number;
 }
 
 export function waterReport(sim: Sim): WaterReport {
@@ -130,13 +394,40 @@ export function waterReport(sim: Sim): WaterReport {
     for (const c of sim.state.civics.values()) if (f(civicDef(c))) n++;
     return n;
   };
+  const s = sim.state;
   const lines = sim.lines().filter((l) => l.mode === 'ferry');
+  const use = beachUse(sim);
+  const foul = !!s.beach && !!s.shore?.foul;
+  const crowd = foul || !use.open.length ? 0 : beachCrowd(s.weather, hourOfDay(s.tick));
+  const fund = (fundingPct(s.economy, 'parks') / 100) * sim.upkeepScale();
   return {
     piers: count((d) => !!d.ferry),
     lines: lines.length,
-    riders: lines.reduce((n, l) => n + (sim.state.transit.riders.get(l.depot) ?? 0), 0),
-    beach: beachCells(sim.state.beach),
+    riders: lines.reduce((n, l) => n + (s.transit.riders.get(l.depot) ?? 0), 0),
+    beach: beachCells(s.beach),
+    open: use.open.length,
+    dirty: use.dirty.length,
+    foul,
+    crowd: Math.round(crowd * 100) / 100,
+    visitors: Math.round(use.open.length * BEACH.visitors * crowd),
+    upkeep: Math.round(beachUpkeep(sim) * fund),
     marinas: count((d) => d.leisure?.kind === 'marina'),
     fishingPiers: count((d) => d.leisure?.kind === 'fishingpier'),
+    moorings: Math.round(moorings(sim)),
+  };
+}
+
+/** What a marina's or a fishing pier's inspector shows: its visitors now and on a fine day, and its moorings. */
+export function leisureDetails(
+  sim: Sim,
+  c: Civic,
+): { kind: 'marina' | 'fishingpier'; visitors: number; most: number; moorings: number } | null {
+  const l = civicDef(c).leisure;
+  if (!l) return null;
+  return {
+    kind: l.kind,
+    visitors: Math.round(leisureVisitors(sim, c)),
+    most: l.visitors,
+    moorings: l.kind === 'marina' && civicOnline(c) ? Math.round(mooringsOf(sim)) : 0,
   };
 }

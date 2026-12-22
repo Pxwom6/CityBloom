@@ -119,6 +119,12 @@ export function checksum(sim: Sim): string {
     m.int(fe.season?.results.length ?? -1);
   }
   if (s.beach) m.num(sumArray(s.beach));
+  if (s.shore) {
+    m.int(s.shore.sailed ?? -1);
+    m.int(s.shore.open);
+    m.int(s.shore.dirty);
+    m.int(s.shore.foul ? 1 : 0);
+  }
   // War (M34), only where it's on: a peaceful city's checksum is as before.
   const w = s.war;
   if (w) {

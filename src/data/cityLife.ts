@@ -18,7 +18,7 @@ export const CITY_LIFE: Readonly<Record<LifeFeature, boolean>> = {
   /** 3. Festivals and match days: the City panel's Festivals tab. */
   festivals: false,
   /** 4. Life on the water: ferry piers, marina, fishing pier and the beach brush. */
-  water: false,
+  water: true,
   /** 5. The sticker book, and the looks its stickers unlock. */
   stickers: false,
   /** 6. Islands and Desert in the map picker, and the arid climate. */

@@ -19,6 +19,7 @@ import { coldestDay, powerOutlook, winterOutlook } from './utilities';
 import { fieldAt } from './pollution';
 import { junctionKind, junctionVC, segVC } from './traffic';
 import { monthlyRates } from './economy';
+import { ferryTrouble } from './ferries';
 import { campaignOpen, councilUntil, monthsToVote, projectedShare } from './elections';
 import { ELECTIONS } from '../../data/elections';
 import { CIVIC } from '../../data/civic';
@@ -738,6 +739,20 @@ export function advise(sim: Sim): Advice[] {
       text: d.rail
         ? 'Trains run between two or more stations on connected track. Build another station along this railway.'
         : 'Its trams need the road in front to have tram track, and at least two tram stops on track they can reach.',
+      at: { x: c.x, z: c.z },
+    });
+    break;
+  }
+  // A pier whose boats have nowhere to go (City Life).
+  for (const c of [...s.civics.values()].sort((a, b) => a.id - b.id)) {
+    if (!civicDef(c).ferry || !civicOnline(c)) continue;
+    const why = ferryTrouble(sim, c);
+    if (!why) continue;
+    out.push({
+      advisor: 'transport',
+      severity: 1,
+      title: 'A pier with no ferry',
+      text: `Ferries run between two or more piers on the same water. ${why}`,
       at: { x: c.x, z: c.z },
     });
     break;

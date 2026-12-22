@@ -14,6 +14,7 @@ import { legacyStreetNames } from './world/legacyStreetNames';
 import type { SimState } from './state';
 import { rivalAllies } from './systems/war';
 import { repairFestivals } from './systems/festivals';
+import { repairShore } from './systems/waterLeisure';
 import type { Personality } from '../data/war';
 
 /** Bump when the saved state shape changes, and add a migration from the previous version. */
@@ -395,6 +396,11 @@ function repairState(state: SimState): void {
   if (state.festivals) repairFestivals(state.festivals);
   if (state.beach && !(state.beach instanceof Uint8Array && state.beach.length === GRID_RES * GRID_RES))
     delete state.beach;
+  if (state.shore) {
+    const shore = repairShore(state.shore);
+    if (shore) state.shore = shore;
+    else delete state.shore;
+  }
 }
 
 export function stateToCanonicalJson(state: SimState): string {

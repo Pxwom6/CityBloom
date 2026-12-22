@@ -191,7 +191,7 @@ export class ClientWorld {
     this.districtsVersion++;
   }
 
-  /** The beach's raster cells (City Life; 1: beach), or null in a city without one. */
+  /** The beach's raster cells (City Life; 1: open, 2: closed by dirty water, 3: built over), or null without one. */
   beach: Uint8Array | null = null;
   beachVersion = 0;
 

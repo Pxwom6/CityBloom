@@ -71,11 +71,11 @@ function reached(list: readonly Building[], cover: 'covFire' | 'covPolice'): num
 
 /** A calm day's words on fire and police: only what is so (it said both covered a city with neither). */
 function safeStreets(fire: number, police: number): string {
-  const pct = (v: number) => `${Math.round(v * 100)} %`;
   if (fire >= 0.9 && police >= 0.9) return 'Fire and police cover the city.';
-  if (fire >= 0.9) return `Fire stations cover the city; the police reach ${pct(police)} of its buildings.`;
-  if (police >= 0.9) return `Police cover the city; fire engines reach ${pct(fire)} of its buildings.`;
-  return `Fire engines reach ${pct(fire)} of the buildings, the police ${pct(police)}.`;
+  if (fire >= 0.9)
+    return `Fire stations cover the city; the police reach ${percent(police)} of its buildings.`;
+  if (police >= 0.9) return `Police cover the city; fire engines reach ${percent(fire)} of its buildings.`;
+  return `Fire engines reach ${percent(fire)} of the buildings, the police ${percent(police)}.`;
 }
 
 /** "a, b or c". */

@@ -865,13 +865,13 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     // Faint: a degree colder, the sun a little weaker, July rain still rain.
     const light = tip(0.07);
     expect(light.text).toBe(
-      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 1 °C colder and solar plants give 4 % less.',
+      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 1 °C colder and solar plants give 4% less.',
     );
     expect(light.w.winterSnows).toBe(false);
     // Half way: nine degrees, and July rain is still rain (the snow line is at 4 °C, July is at 10).
     const half = tip(0.5);
     expect(half.text).toBe(
-      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 9 °C colder and solar plants give 28 % less.',
+      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 9 °C colder and solar plants give 28% less.',
     );
     expect(half.w.winterSnows).toBe(false);
     expect(half.text).not.toContain('snow');

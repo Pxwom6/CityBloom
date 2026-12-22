@@ -15,7 +15,7 @@ import type { ClimateId } from '../data/climate';
 import type { Command, CommandResult } from './commands';
 import type { RunEntry } from './runReplay';
 import type { GameOptions } from './state';
-import type { SaveFile } from './save';
+import type { SaveFile, SaveMeta } from './save';
 import type { Speed } from './time';
 import type { RoadTypeId } from '../data/roads';
 import type { Factor } from './systems/demand';
@@ -157,7 +157,8 @@ export interface CivicDetails {
     reach: number;
     /** Schools: seats at current funding and seats filled. */
     seats: number;
-    used: number;
+    /** Seats or beds in use at the last hourly count; null before the first (a city just loaded). */
+    used: number | null;
   } | null;
   /**
    * Bus and tram depots: their line; stations (M20) and ferry piers (City Life): the line they're on.
@@ -631,7 +632,11 @@ export type MainToWorker =
   | { type: 'matchClock'; stop: true }
   | { type: 'matchClock'; off: true }
   | { type: 'advance'; id: number; ticks: number }
-  | { type: 'save'; id: number }
+  /**
+   * The city as a save. With `pack`, a finished one (`PackedSave`: the JSON and gzip are done here, not
+   * on the page, which would stop for it), those lines of the page's own added to its head.
+   */
+  | { type: 'save'; id: number; pack?: Partial<SaveMeta> }
   /** A weekly challenge city's run so far (M44): its entries, the tick, the hash and score; null in any other city. */
   | { type: 'challengeRun'; id: number }
   /**
@@ -657,7 +662,8 @@ export type MainToWorker =
 export type WorkerToMain =
   | { type: 'ready'; snapshot: Snapshot }
   | { type: 'frame'; diff: FrameDiff; perf: WorkerPerf; speed: Speed }
-  | { type: 'reply'; id: number; result: unknown }
+  /** `failed`: it couldn't be done, and why (a save). */
+  | { type: 'reply'; id: number; result: unknown; failed?: string }
   | { type: 'loadFailed'; message: string }
   /** Shared city (M29): what the room's events did, in order (commands with their results). */
   | { type: 'applied'; list: Applied[] }

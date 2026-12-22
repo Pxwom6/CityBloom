@@ -1,4 +1,5 @@
 import { dateOf, formatDate } from '../sim/time';
+import { unreadProblems } from '../client/adviceNotices';
 import { useGameUpdates } from './hooks';
 import { IconBell } from './icons';
 
@@ -52,10 +53,14 @@ export function NotificationsPanel() {
   );
 }
 
+/** When the list was last open (page time): what came before it has been read. */
+let readAt = -Infinity;
+
 export function NotificationsButton() {
   const game = useGameUpdates(500);
   const now = performance.now();
-  const recent = game.notifications.filter((n) => n.tone === 'bad' && now - n.time < 120_000).length;
+  if (game.panel === 'notifications') readAt = now;
+  const recent = unreadProblems(game.notifications, now, readAt);
   return (
     <button
       class={`btn icon bell ${game.panel === 'notifications' ? 'active' : ''}`}

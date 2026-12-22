@@ -29,9 +29,7 @@ export class SelectTool implements Tool {
     if (!d || p.button !== 0 || Math.hypot(p.clientX - d.x, p.clientY - d.y) > clickSlop(p.type)) return;
     // A finger's tap just beside something small still means it.
     const r = this.game.renderer;
-    this.game.select(
-      p.type === 'touch' ? r.pickNear(p.clientX, p.clientY) : r.pick(p.clientX, p.clientY),
-      p.ground,
-    );
+    if (p.type === 'touch') this.game.selectByTouch(r.pickNear(p.clientX, p.clientY), p.ground);
+    else this.game.select(r.pick(p.clientX, p.clientY), p.ground);
   }
 }

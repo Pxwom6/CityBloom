@@ -1,6 +1,7 @@
 import { RegionPanel } from './Region';
 import { MatchHud } from './Match';
 import { RoomPanel } from './Friends';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { isPhone, type Game } from '../game';
 import { DebugPanel } from './DebugPanel';
@@ -34,6 +35,7 @@ import { BattleMapPanel } from './BattleMap';
 import { AtomAftermath, AtomCountdown, CleanupBar } from './Atom';
 import { EditorApp } from './Editor';
 import { typingIn } from '../client/keys';
+import { plural } from '../sim/words';
 import { exportSave } from '../client/saves';
 
 function Shortcuts({ game }: { game: Game }) {
@@ -135,28 +137,63 @@ export function App({ game }: { game: Game }) {
       <RegionPanel />
       <WarRoomPanel />
       <FallenCard />
-      <BattleBar />
-      <LiveBar />
       <BattleMapPanel />
-      <AtomCountdown />
+      <UnderBar
+        cards={
+          <>
+            <BattleBar />
+            <LiveBar />
+            <AtomCountdown />
+            <CleanupBar />
+            <MoneyBanner />
+            <BackupCard />
+          </>
+        }
+        lesson={
+          <>
+            <TutorialCard />
+            <TipCard />
+            <RoomIntroCard />
+          </>
+        }
+        notices={<ToastLayer />}
+      />
       <AtomAftermath />
-      <CleanupBar />
       <ViewerBar />
       <RoomPanel />
       <MatchHud />
       <MilestoneBanner />
       <ThoughtsFeed />
-      <MoneyBanner />
-      <BackupCard />
-      <TutorialCard />
-      <TipCard />
-      <RoomIntroCard />
+      <Bankrupt />
       <ShortcutSheet />
       <ScenarioBrief />
       <ScenarioEnd />
-      <ToastLayer />
       <Shell />
     </GameContext.Provider>
+  );
+}
+
+/**
+ * What comes up over the map by itself: the cards (a battle, a bomb on its way, money, a backup), what
+ * teaches, and the notices. On a phone they are one column under the top bar, so none lands on another or on
+ * the tools (`.under-bar` in main.css says where things may stand); elsewhere each has its own spot.
+ */
+function UnderBar(p: { cards: ComponentChildren; lesson: ComponentChildren; notices: ComponentChildren }) {
+  useGameUpdates(500);
+  if (!isPhone())
+    return (
+      <>
+        {p.cards}
+        {p.lesson}
+        {p.notices}
+      </>
+    );
+  return (
+    <div class="under-bar">
+      <div class="cards">{p.cards}</div>
+      <div class="lesson">{p.lesson}</div>
+      {p.notices}
+    </div>
   );
 }
 
@@ -223,49 +260,56 @@ function BackupCard() {
   );
 }
 
-/** Escalating money warnings and the bankruptcy screen. */
+/** The end of a city that ran out of money. */
+function Bankrupt() {
+  const game = useGameUpdates(300);
+  const st = game.world.stats;
+  if (!st.bankrupt) return null;
+  return (
+    <div class="modal-backdrop" data-testid="bankrupt">
+      <div class="modal panel">
+        <h2>The city is bankrupt</h2>
+        <p>
+          {st.cityName} ran out of money and couldn't recover in time. The regional authority has taken over
+          its finances.
+        </p>
+        <div class="modal-actions">
+          <button class="btn" data-testid="bankrupt-load" onClick={() => game.openScreen('load')}>
+            Load a saved city
+          </button>
+          <button
+            class="btn active"
+            data-testid="bankrupt-menu"
+            onClick={() => (location.href = location.pathname)}
+          >
+            Main menu
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Escalating money warnings. */
 function MoneyBanner() {
   const game = useGameUpdates(300);
   const st = game.world.stats;
-  if (st.bankrupt) {
-    return (
-      <div class="modal-backdrop" data-testid="bankrupt">
-        <div class="modal panel">
-          <h2>The city is bankrupt</h2>
-          <p>
-            {st.cityName} ran out of money and couldn't recover in time. The regional authority has taken over
-            its finances.
-          </p>
-          <div class="modal-actions">
-            <button class="btn" data-testid="bankrupt-load" onClick={() => game.openScreen('load')}>
-              Load a saved city
-            </button>
-            <button
-              class="btn active"
-              data-testid="bankrupt-menu"
-              onClick={() => (location.href = location.pathname)}
-            >
-              Main menu
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (st.bankrupt) return null;
   if (st.treasury < 0) {
     const left = Math.max(0, 48 - st.negativeHours);
     return (
       <div class="banner bad" data-testid="money-warning" role="alert">
-        The treasury is empty ({formatMoney(st.treasury)}). Raise taxes, cut funding or take a loan:
-        bankruptcy in about {left} hours.
+        The treasury is empty <span class="amount">({formatMoney(st.treasury)})</span>. Raise taxes, cut
+        funding or take a loan: bankruptcy in about {plural(left, 'hour')}.
       </div>
     );
   }
   if (st.netMonthly < 0 && st.treasury < -st.netMonthly * 3) {
+    const months = Math.floor(st.treasury / -st.netMonthly);
     return (
       <div class="banner warn" data-testid="money-warning" role="status">
-        Money is running low: at {formatMoney(st.netMonthly)} a month, the treasury lasts about{' '}
-        {Math.max(0, Math.floor(st.treasury / -st.netMonthly))} months.
+        Money is running low: at <span class="amount">{formatMoney(st.netMonthly)}</span> a month, the
+        treasury lasts {months < 1 ? 'less than a month' : `about ${plural(months, 'month')}`}.
       </div>
     );
   }

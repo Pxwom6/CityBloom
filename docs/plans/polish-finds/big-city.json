@@ -1,336 +1,308 @@
 [
- {
-  "id": "ambulances-never-come",
-  "title": "Hundreds of residents a month die because \"an ambulance could not reach a patient in time\", while the Health advisor says \"All good: the sick are cared for\"",
-  "kind": "fairness",
-  "severity": "high",
-  "seen": true,
-  "steps": "Load Saves/Town20k.citybloom (2 hospitals, 7 clinics) at 1440x900, play 55 s at speed 3, open Notifications (N), then Advisors (J). The bench city (bench-results/city.gz) shows the same after 45 s. Scripts: `node w/bigcity/play2.mjs t20 55`, `node w/bigcity/play.mjs bench 45`; headless count: `npx tsx w/bigcity/amb.ts`.",
-  "why": "The red toast returns about every 20 seconds for ever, the log says \u00d7282 in under a game day (39 saved), and the advisor responsible reports green. The player cannot fix it either: buying an ambulance bay at every one of the 9 health buildings only moved the calls answered from 14% to 28%. Each missed call also removes a resident.",
-  "files": [
-   "src/sim/systems/incidents.ts:113",
-   "src/sim/systems/incidents.ts:164",
-   "src/data/civic.ts:919",
-   "src/sim/systems/advisors.ts:380",
-   "src/sim/systems/advisors.ts:397"
-  ],
-  "fix": "Cause: emergencyChance adds 0.15 of every pollution-driven case. Town20k expects 371 calls a day, only 20 of them from the base rate, against 15 ambulances. dispatch() is tried once, when the call comes in; if every ambulance is out the call is never tried again (incidentsHour retries fires only). The advisor looks only at beds (b.treated), never at calls. Smallest fix: (1) advise() counts open emergency incidents with no responder (already in state, 88 to 135 at any time here) and says \"N patients are waiting for an ambulance\" at severity 2, with what helps, instead of \"The sick are cared for\"; (2) incidentsHour retries waiting emergencies; (3) lower emergencyPerCase so a town with normal health cover answers most calls. (2) and (3) change the sim, so balance and goldens need a rerun. Tests: a town with every ambulance out gets a health advice of severity 2 or more; Town20k over two days answers at least half its calls.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/ev-ambulance.png (\u00d71420 in the bench city); /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/bench-played-advisors.png (All good); headless: Town20k 86 saved / 545 missed in 2 days, bench 98 / 1,941 in 1 day",
-  "verdict": {
-   "id": "ambulances-never-come",
-   "real": true,
-   "severity": "high",
-   "cause": "src/sim/systems/incidents.ts:113 (emergencyChance adds emergencyPerCase 0.15 of every pollution-driven case, src/data/civic.ts:919) and :173 (dispatch tried once; the hourly retry at :144 is for fires only). The Health advisor judges beds only: src/sim/systems/advisors.ts:380 and :397.",
-   "reason": "Could not refute it. My own headless count: Town20k one day 464 calls, 49 given an ambulance on the spot, 44 saved, 314 missed. Demo town three days: 101 saved, 1,284 missed. Bench city one day: 98 saved, 1,941 missed. Over two days Town20k answers 14%; an ambulance bay on all 9 health buildings makes it 28%. Expected calls are 371 a day, 20 of them from the base rate. In the browser (Town20k, 55 s at speed 3) the red toast came at 7, 27 and 47 s, the log read x282 missed against x40 saved, and Health said 'All good: The sick are cared for'. DECISIONS line 74 makes an unanswered call cost a life on purpose, but nothing there accepts missing 9 in 10. Two limits: a small town is fine (Ashton answered 7 of 8), and the advisor is not always green (the demo town after three days said '356 sick residents without care')."
+  {
+    "id": "ambulances-never-come",
+    "title": "Hundreds of residents a month die because \"an ambulance could not reach a patient in time\", while the Health advisor says \"All good: the sick are cared for\"",
+    "kind": "fairness",
+    "severity": "high",
+    "seen": true,
+    "steps": "Load Saves/Town20k.citybloom (2 hospitals, 7 clinics) at 1440x900, play 55 s at speed 3, open Notifications (N), then Advisors (J). The bench city (bench-results/city.gz) shows the same after 45 s. Scripts: `node w/bigcity/play2.mjs t20 55`, `node w/bigcity/play.mjs bench 45`; headless count: `npx tsx w/bigcity/amb.ts`.",
+    "why": "The red toast returns about every 20 seconds for ever, the log says \u00d7282 in under a game day (39 saved), and the advisor responsible reports green. The player cannot fix it either: buying an ambulance bay at every one of the 9 health buildings only moved the calls answered from 14% to 28%. Each missed call also removes a resident.",
+    "files": [
+      "src/sim/systems/incidents.ts:113",
+      "src/sim/systems/incidents.ts:164",
+      "src/data/civic.ts:919",
+      "src/sim/systems/advisors.ts:380",
+      "src/sim/systems/advisors.ts:397"
+    ],
+    "fix": "Cause: emergencyChance adds 0.15 of every pollution-driven case. Town20k expects 371 calls a day, only 20 of them from the base rate, against 15 ambulances. dispatch() is tried once, when the call comes in; if every ambulance is out the call is never tried again (incidentsHour retries fires only). The advisor looks only at beds (b.treated), never at calls. Smallest fix: (1) advise() counts open emergency incidents with no responder (already in state, 88 to 135 at any time here) and says \"N patients are waiting for an ambulance\" at severity 2, with what helps, instead of \"The sick are cared for\"; (2) incidentsHour retries waiting emergencies; (3) lower emergencyPerCase so a town with normal health cover answers most calls. (2) and (3) change the sim, so balance and goldens need a rerun. Tests: a town with every ambulance out gets a health advice of severity 2 or more; Town20k over two days answers at least half its calls.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/ev-ambulance.png (\u00d71420 in the bench city); /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/bench-played-advisors.png (All good); headless: Town20k 86 saved / 545 missed in 2 days, bench 98 / 1,941 in 1 day",
+    "verdict": {
+      "id": "ambulances-never-come",
+      "real": true,
+      "severity": "high",
+      "cause": "src/sim/systems/incidents.ts:113 (emergencyChance adds emergencyPerCase 0.15 of every pollution-driven case, src/data/civic.ts:919) and :173 (dispatch tried once; the hourly retry at :144 is for fires only). The Health advisor judges beds only: src/sim/systems/advisors.ts:380 and :397.",
+      "reason": "Could not refute it. My own headless count: Town20k one day 464 calls, 49 given an ambulance on the spot, 44 saved, 314 missed. Demo town three days: 101 saved, 1,284 missed. Bench city one day: 98 saved, 1,941 missed. Over two days Town20k answers 14%; an ambulance bay on all 9 health buildings makes it 28%. Expected calls are 371 a day, 20 of them from the base rate. In the browser (Town20k, 55 s at speed 3) the red toast came at 7, 27 and 47 s, the log read x282 missed against x40 saved, and Health said 'All good: The sick are cared for'. DECISIONS line 74 makes an unanswered call cost a life on purpose, but nothing there accepts missing 9 in 10. Two limits: a small town is fine (Ashton answered 7 of 8), and the advisor is not always green (the demo town after three days said '356 sick residents without care')."
+    }
+  },
+  {
+    "id": "show-me-flies-to-nothing",
+    "title": "\"427 buildings abandoned: Show me\" flies the camera to an empty lake",
+    "kind": "bug",
+    "severity": "high",
+    "seen": true,
+    "steps": "Load bench-results/city.gz, advance 2,880 ticks (two game days), open Advisors (J), press Show me under \"427 buildings abandoned\". Script: `node w/bigcity/show.mjs`.",
+    "why": "The advice says \"Click one to see why its people left\", and the view it gives has the lake in the middle; the nearest abandoned building is 172 m from where the camera lands. Every advice that points at a group works this way, and the \"Near Thistle Parade, Oakridge\" address in the text is that same averaged point.",
+    "files": [
+      "src/sim/systems/advisors.ts:81",
+      "src/sim/systems/advisors.ts:236",
+      "src/sim/systems/advisors.ts:251",
+      "src/sim/systems/advisors.ts:350",
+      "src/sim/systems/advisors.ts:423",
+      "src/sim/systems/advisors.ts:633",
+      "src/sim/systems/advisors.ts:647"
+    ],
+    "fix": "centre() averages the positions of the first 10 or 20 buildings, which in a big city lie all over the map. Return a real building instead: the one with the most affected neighbours within about 150 m (the busiest 128 m cell, ties by lowest id). Test: two clusters at opposite ends of a map must give a point that stands on an affected building; today it gives the empty middle.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/show-abandoned-plain.png and show-abandoned.png; camera at 1531.9, 1111.4, nearest abandoned building 172 m. Distances for every advice: `npx tsx w/bigcity/showme.ts`",
+    "verdict": {
+      "id": "show-me-flies-to-nothing",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/sim/systems/advisors.ts:81 (centre() averages the positions of the first 8 to 20 buildings; used for abandoned, garbage, smog, fire cover, utilities, health and schools)",
+      "reason": "Reproduced in the browser: the bench city after 2,880 ticks, Show me under '427 buildings abandoned' put the camera at 1531.9, 1111.4 with the lake across the middle; the nearest abandoned building is 172 m away and none is within 150 m. Lowered from high because that is the worst case. Over seven city states most points land within 60 m of an affected building (Town20k 8 to 57 m), with a few poor ones: demo town fire cover 135 m, garbage 116 m. In spread-out cities the view often holds only a few of the affected buildings. One detail is wrong: the 'Near street, neighbourhood' text is printed only for transport, safety and environment advice, so the abandoned advice shows no address."
+    }
+  },
+  {
+    "id": "dissolve-button-blank",
+    "title": "The button that deletes a district is a blank red pill",
+    "kind": "visual",
+    "severity": "high",
+    "seen": true,
+    "steps": "Any city with a district: open the district tool (I), pick the district, scroll the Districts panel to the bottom. Script: `node w/bigcity/x.mjs`.",
+    "why": "Three buttons sit in a row and the third has no words, so a player presses it to find out what it does. It dissolves the district and its policies at once, without asking.",
+    "files": ["src/ui/styles/main.css:4196", "src/ui/Districts.tsx:202", "src/ui/Friends.tsx:526"],
+    "fix": "`.btn.small.danger { color: var(--color-negative) }`, added for the room panel, overrides the white text of `.btn.danger` while the background stays the same red. Delete that rule, or give it a light background too. From the code, the room panel's own danger button (Friends.tsx:526) has the same fault; that one was not opened. Test: run auditButtons from e2e/helpers.ts on the Districts panel with a district picked and scrolled to its end; its 3:1 contrast check fails today.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/dissolve.png; computed text colour rgb(210, 73, 59) on background rgb(210, 73, 59)",
+    "verdict": {
+      "id": "dissolve-button-blank",
+      "real": true,
+      "severity": "high",
+      "cause": "src/ui/styles/main.css:4196 (.btn.small.danger sets the text to --color-negative over the same background from .btn.danger at :1348)",
+      "reason": "Reproduced: the text is 'Dissolve', computed colour rgb(210, 73, 59) on background rgb(210, 73, 59), no title, and my picture shows an empty red pill. One click removed the district with no question. It softens the harm that removeDistrict is undoable (src/sim/sim.ts undoScope), but the player still cannot tell what the button does. The only other use of the class pair is the room panel's Remove button (src/ui/Friends.tsx:526), which by the CSS has the same fault; I did not open that one, though it has a title."
+    }
+  },
+  {
+    "id": "inspector-close-squashed",
+    "title": "The inspector's close button is squeezed to a sliver on many buildings",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Click the airport, seaport, a pump, a hotel or a fire station in any city at 1440x900 and look at the \u00d7 in the top right. Script: `node w/bigcity/x.mjs` on a town made with `npx tsx scripts/dev/regiontown.ts`.",
+    "why": "The \u00d7 should be a 34 px square. It is 11 px wide on the seaport, 13 on the airport, 19 on a pump, 21 on a hotel and 22 on a fire station, and a different width on nearly every building. It looks broken and is hard to hit.",
+    "files": ["src/ui/styles/main.css:164", "src/ui/styles/main.css:1688"],
+    "fix": "The header is a flex row and the button may shrink when the blurb beside it is long. Add `flex: none` to `.btn.icon`. Test: an e2e that opens the seaport's or the airport's inspector and expects the close button at least 30 px wide.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/x-airport.png; measured widths: coal 33, pump 19, landfill 29, fire station 22, clinic 33, clock tower 24, hotel 21, seaport 11, airport 13",
+    "verdict": {
+      "id": "inspector-close-squashed",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/ui/styles/main.css:164 (.btn.icon has no flex: none, so it shrinks inside the flex row .inspector header at :1688)",
+      "reason": "Reproduced at 1440x900 on the region town: widths at a height of 34 px were seaport 11, airport 13, pump 19, hotel 21, fire station 22, clock tower 24, pocket park 26, police 28, landfill 29, coal 33, clinic 33, school 34. Computed flex-shrink is 1. The airport picture shows a thin sliver with the x in it. The inspector is one of the most used panels."
+    }
+  },
+  {
+    "id": "vote-bar-always-full",
+    "title": "The election bar is always completely full, whatever the vote",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Load Saves/Town20k.citybloom, open City (P), Election tab: \"If the vote were today: 72 %\" under a bar filled to 100%. Script: `node w/bigcity/vote.mjs`.",
+    "why": "The bar has a halfway mark to show how close the race is, but it reads as 100% of the vote. From the code, a mayor heading for a loss would see a completely full red bar.",
+    "files": ["src/ui/CityPanel.tsx:196", "src/ui/CityPanel.tsx:176"],
+    "fix": "The width is set with pct(), which returns \"72 %\" with a space. That is not valid CSS, so the browser drops it and the span fills its parent. Use `${Math.round(e.projected * 100)}%`. Test: in m17's e2e, the fill's width divided by the bar's must match the projected share.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/vote.png; the bar is 348 px, the fill is 348 px, and the span's style attribute is null at 72 %",
+    "verdict": {
+      "id": "vote-bar-always-full",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/ui/CityPanel.tsx:196 (width: pct(e.projected), and pct() at :176 returns '72 %' with a space, which is invalid CSS)",
+      "reason": "Reproduced on Town20k: bar 348 px, fill 348 px, the span's style attribute is null, while the words say 72 %. The picture shows a completely full green bar with the halfway mark. The number beneath is right, so the player is not wholly misled. I did not see the losing (red) case; it follows from the same line."
+    }
+  },
+  {
+    "id": "garbage-advice-wrong",
+    "title": "The garbage advisor says to connect streets that are already connected, and calls the landfill \"nearly full\" when there is room for years",
+    "kind": "words",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Load Saves/Town20k.citybloom and open Advisors, then Region (Shift+N). Load bench-results/city.gz, do the same, and click an incinerator.",
+    "why": "Town20k: \"Garbage piling up at 84 buildings. Our trucks don't reach these streets. Connect them by road\", yet all 84 are connected and every truck is out except the 8 at one full landfill. The next item says \"The landfill is nearly full\"; Region says there is room for about 57 days. In the bench city Region says garbage is \"Handled.\" in green, the advisor says trucks don't reach 381 buildings, and the incinerator says \"Every truck is out ... piles at 386\". Three panels, three stories, and the advice sends the player to build roads that change nothing.",
+    "files": [
+      "src/sim/systems/advisors.ts:91",
+      "src/sim/systems/advisors.ts:842",
+      "src/ui/Region.tsx:123",
+      "src/ui/Region.tsx:142"
+    ],
+    "fix": "garbageAdvice only says \"every truck is out\" if every site has none parked, so one full landfill or one parked truck flips it to \"out of reach\". Ignore sites that are full, treat 90% of trucks out as busy, and say \"out of reach\" only when some piled building is not connected. Judge \"nearly full\" on all landfills together. In the Region panel, say \"Handled.\" only when no piles are waiting. Test: the Town20k save must not be told to connect its streets, and must not be told its landfill is nearly full.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/advisors-zoom.png, t20-region.png, bench-region.png and insp-bench-incinerator.png (same folder); `npx tsx w/bigcity/probe.ts Saves/Town20k.citybloom`: 84 of 84 connected, landfills 100, 50, 30, 10 and 4% full",
+    "verdict": {
+      "id": "garbage-advice-wrong",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/sim/systems/advisors.ts:95 (sites.every(...) lets one full landfill or one parked truck turn the advice to 'out of reach') and :844 (any single landfill over 85% counts as 'the landfill is nearly full'); src/ui/Region.tsx (Supply: 'Handled.' whenever net <= 0, ignoring piles)",
+      "reason": "Reproduced. Town20k: 84 dirty buildings, all 84 connected; one full landfill has 0 of 8 trucks out and the other four sites have every truck out, yet the advice says to connect the streets by road. All landfills together hold 290,341 of 750,000, and Region says room for about 57 days, while the advisor says the landfill is nearly full. Bench city: 381 of 381 connected and only 3 trucks parked, on two recycling centres; Region says 'Handled.', the incinerator says 'Every truck is out', the advisor says trucks don't reach. DECISIONS line 189 intends the three cases (nobody collects, every truck busy, out of reach), so this misses its own intent. Partial credit to the text: it also suggests adding a site nearby, which does help."
+    }
+  },
+  {
+    "id": "upkeep-price-wrong",
+    "title": "The build menu says a hospital costs $1,100 a month; the one you build costs $4,366",
+    "kind": "words",
+    "severity": "medium",
+    "seen": true,
+    "steps": "In bench-results/city.gz hover Health > Hospital in the toolbar, then click an existing hospital. Script: `node w/bigcity/place.mjs bench`.",
+    "why": "In a big city the build card, the placing hint, the road prices and the add-on prices all quote about a quarter of what is charged. A player who budgets from the card is out by four times. Only a note in the Budget panel mentions the 3.97\u00d7 big-city cost. From the code, the same gap appears in any city on Relaxed (\u00d70.8) and Hard (\u00d71.25).",
+    "files": [
+      "src/ui/Toolbar.tsx:402",
+      "src/ui/Toolbar.tsx:615",
+      "src/ui/Toolbar.tsx:1379",
+      "src/ui/Toolbar.tsx:1569",
+      "src/tools/placeTool.ts:193",
+      "src/ui/Inspector.tsx:1028",
+      "src/ui/Inspector.tsx:1072",
+      "src/sim/sim.ts:692"
+    ],
+    "fix": "The cards print def.upkeep; the ledger and the inspector multiply it by sim.upkeepScale(). Work the scale out on the page (DIFFICULTY[...].upkeep \u00d7 bigCityFactor(population), both already in src/data/economy.ts) and use one helper for every quoted upkeep. Test: with a population of 110,000 the helper's figure for a hospital equals civicDetails().upkeep.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/place-hospital-hover.png ($1,100/month) against insp-bench-hospital.png in the same folder ($4,366/month); nuclear plant $12,702",
+    "verdict": {
+      "id": "upkeep-price-wrong",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/ui/Toolbar.tsx:402, :615, :1379, :1569, src/tools/placeTool.ts:193 and src/ui/Inspector.tsx:1028, :1072 print the unscaled upkeep; the charge is multiplied by upkeepScale(), src/sim/sim.ts:692",
+      "reason": "Reproduced in the bench city: the Hospital card says '$1,100/month upkeep' and an existing hospital's inspector says '$4,366/month (100% funding)'; the same inspector prices its add-ons unscaled (+$160, +$260). The rise in running costs past 30,000 residents is deliberate (DECISIONS line 379) and the Budget panel explains it, but no decision says the cards should quote the town price. It affects cities over 30,000 residents; from the code, any Relaxed (x0.8) or Hard (x1.25) city too, which I did not open. In Town20k (normal, 21,000 residents) the figures agree."
+    }
+  },
+  {
+    "id": "panels-open-late",
+    "title": "Advisors, Notifications and History often open half a second after you click",
+    "kind": "feel",
+    "severity": "medium",
+    "seen": true,
+    "steps": "In bench-results/city.gz, paused or at speed 3, click a top-bar button and time until the panel appears, then until it goes. Script: `node w/bigcity/lat.mjs bench 0` and `... 3`.",
+    "why": "The same button answers in 10 ms one time and 520 ms the next, and closing is just as uneven, so the game feels stuck and a player clicks again, which closes it. It happens on a paused city too, so it is not load.",
+    "files": [
+      "src/ui/hooks.ts:14",
+      "src/ui/hooks.ts:26",
+      "src/ui/Advisors.tsx:22",
+      "src/ui/Notifications.tsx:11",
+      "src/ui/History.tsx:126",
+      "src/game.ts:1559"
+    ],
+    "fix": "The panels redraw through useGameUpdates(500), and when an update arrives inside the window the hook waits a whole extra 500 ms rather than what is left of it. Wait `throttleMs - (now - last)` instead, and let things the player did (openPanel, select, tool changes) skip the throttle, for example an \"urgent\" flag on notify(). Test: a fake-timer test of the hook where a notify 400 ms after a redraw fires within 100 ms, and an e2e where a panel is in the page within 100 ms of the click.",
+    "evidence": "Measured open/close in ms, paused: advisors 523/203, 516/253, 521/17; history 478/19, 515/63, 518/507; notifications 511/528, 527/101, 511/516. At speed 3: notifications 511/350, 429/478; advisors 277/514",
+    "verdict": {
+      "id": "panels-open-late",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/ui/hooks.ts:26 (a notify inside the window sets a timer for the whole throttleMs instead of what is left of it); panels use useGameUpdates(500)",
+      "reason": "I suspected the quick clicking in the hunter's script, so I also timed a calm player: 1.5 to 1.8 s between clicks, Town20k. Paused open/close in ms: advisors 6/17, 291/408, 432/431; history 301/467, 56/221, 222/453; notifications 462/307, 378/512, 512/142. At speed 1: advisors 504/498, 444/506, 410/71. The quick script on the paused bench city gave advisors 160 to 530 ms and region 90 to 527 ms. So it is a random wait of 0 to about 530 ms, in a paused city too. Not every panel is as slow: Budget stayed under about 320 ms."
+    }
+  },
+  {
+    "id": "zeros-after-load",
+    "title": "Open a saved city and every school and hospital is empty and nobody commutes",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Load Saves/Town20k.citybloom, advance 480 ticks, click a hospital (Beds filled 300 / 300), a primary school (262 / 300) and open Region (635 work out of town). Save from the pause menu, load that save, look again. Script: `node w/bigcity/used.mjs`.",
+    "why": "Loaded cities open paused, so the first thing a returning player sees when checking on their city is Beds filled 0 / 300, Seats filled 0 / 300 and \"0 of your residents work out of town\", while the advisors count hundreds in care. It reads as if the save lost something, and it stays until time runs.",
+    "files": ["src/sim/sim.ts:2943", "src/sim/sim.ts:2949", "src/sim/sim.ts:3022", "src/ui/Region.tsx:416"],
+    "fix": "schoolUse and regionFlows are display-only fields that are not saved and are only filled by the next hourly coverage pass and matching round. Either carry these two small records in the save's page-side meta, or report them as unknown until the first pass and show a dash. Test: save, load, and compare civicDetails(hospital).service.used and the region flows with the values before the save.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/used-running-hospital.png against used-reloaded-hospital.png in the same folder; 300/300 becomes 0/300, 262/300 becomes 0/300, 635 commuters become 0",
+    "verdict": {
+      "id": "zeros-after-load",
+      "real": true,
+      "severity": "low",
+      "cause": "src/sim/sim.ts:2943 (schoolUse) and :2949 (regionFlows) are not saved and start empty, so civicDetails (:3022) and the Region panel print 0 as if it were a measurement",
+      "reason": "Reproduced through the real save and load: hospital beds 300/300 became 0/300, primary school seats 262/300 became 0/300, out-of-town workers 635 became 0. Lowered to low because it heals almost at once: headless, beds and seats return 6 ticks after the load and commuters after 33 ticks, which is under 1 s and about 4 s at speed 1. Only a player who inspects before pressing play sees it. Not saving the fields is deliberate (the code comments say so); showing 0 is not covered by any decision."
+    }
+  },
+  {
+    "id": "alerts-repeat-and-stick",
+    "title": "A new red alarm says \"1 fire burning\" when the other fire has just gone out, and the bell's red number stays after you have read it",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Load bench-results/city.gz, play 45 to 50 s at speed 3 and watch the toasts; then open Notifications, close it, and look at the bell. Scripts: `node w/bigcity/play.mjs bench 45`, `node w/bigcity/play2.mjs bench 50`.",
+    "why": "The run logged \"2 fires burning\" at 08:05, \"Firefighters put out a fire\" at 12:17, then a fresh red \"1 fire burning\" at 12:56: good news shown as a new emergency. The log then holds three separate rows for the same fires. The bell said 7 before opening the list and 7 after closing it, so it never means \"new\".",
+    "files": ["src/game.ts:2223", "src/ui/Notifications.tsx:58"],
+    "fix": "adviceNotices strips digits to know an advice again, but \"1 fire\" and \"2 fires\" still differ by the plural, so each change between them is announced afresh. Give Advice a stable key (or key on advisor and map). For the bell, remember when the list was last open and count only problems since. Tests: advice going from 2 fires to 1 makes no new notice; the badge is gone after opening and closing the list.",
+    "evidence": "Toast log from the runs (08:05, 12:17, 12:56) and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/bench-p2-notes.png; badge 7 before and 7 after (Town20k: 1 and 1)",
+    "verdict": {
+      "id": "alerts-repeat-and-stick",
+      "real": true,
+      "severity": "medium",
+      "cause": "src/game.ts:2223 (the key replaces digits only, so '# fire burning' and '# fires burning' are different advice); src/ui/Notifications.tsx:58 (the badge counts bad notices of the last 120 s, with no notion of read)",
+      "reason": "Reproduced in the bench city over 45 s at speed 3: '2 fires burning' at 08:11, 'Firefighters put out a fire' at 12:23, then a new red '1 fire burning' toast at 12:59. The log held separate rows for '1 fire burning' (x3), '2 fires burning' (x2) and 'Fire! A building is burning'. Badge 7 before opening the list and 7 after closing it; Town20k 1 and 1. The badge is written as 'problems in the last two minutes', so it does clear by itself in a quiet city, but I found no decision for ignoring that the list was read."
+    }
+  },
+  {
+    "id": "worth-a-look-label",
+    "title": "On the advisor cards \"Worth a look\" is a stray grey box jammed against the name",
+    "kind": "visual",
+    "severity": "low",
+    "seen": true,
+    "steps": "Load Saves/Town20k.citybloom, open Advisors (J) and compare Safety and Planning with the other cards. Script: `node w/bigcity/adv.mjs`.",
+    "why": "\"All good\" and \"Needs attention\" sit quietly at the right edge. \"Worth a look\" is a padded box with its own left stripe, right after the name, twice as tall, which pushes the heading out of line. This is the most common of the three warning levels.",
+    "files": ["src/ui/styles/main.css:2769", "src/ui/styles/main.css:2720", "src/ui/Advisors.tsx:49"],
+    "fix": "The label's class is `advisor-status notice`, so it picks up the notifications list's `.notice` row (flex, full width, 4 px border, 8 px padding). The same clash was already worked round for `.advisor.notice`. Scope the row's rule to `.notifications .notice`, or rename the tone. Test: every .advisor-status has the same height and no left border.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/advisors-zoom.png; height 31 px with a 4 px border against 15 px and none",
+    "verdict": {
+      "id": "worth-a-look-label",
+      "real": true,
+      "severity": "low",
+      "cause": "src/ui/styles/main.css:2769 (.notice, the notification row) also matches the label's class 'advisor-status notice' set in src/ui/Advisors.tsx:49",
+      "reason": "Reproduced on Town20k: Safety and Planning labels are 270 and 256 px wide, 31 px high with a 4 px left border and their own background; the 'All good' and 'Needs attention' labels are 44 and 85 px wide, 15 px high, no border, at the right edge. My picture shows the grey box straight after 'Safety'. The words can still be read, so low stands, though it is on a panel players open often."
+    }
+  },
+  {
+    "id": "stadium-moves-for-250",
+    "title": "You can move a $1.6 million stadium across town for $250",
+    "kind": "fairness",
+    "severity": "low",
+    "seen": true,
+    "steps": "In Saves/Town20k.citybloom unlock everything and add money (test cheats), place a City stadium and click it: the button says \"Move ($250)\". A university next to it says \"Move ($9,000)\". Script: `node w/bigcity/proj.mjs`. The button was seen; the move itself was not made.",
+    "why": "The rule everywhere else is a tenth of the price, so the dearest buildings in the game are the cheapest to move, for less than a clinic ($800).",
+    "files": ["src/sim/world/civic.ts:497", "src/data/projects.ts:137"],
+    "fix": "moveFee takes 10% of def.cost, but big projects have cost 0 and are paid for in stages, so they fall to the $250 minimum. Use the sum of the stages' costs for a project, or of the stages paid so far. Test: moveFee('stadium') is 160,000.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/proj-stadium-day.png",
+    "verdict": {
+      "id": "stadium-moves-for-250",
+      "real": true,
+      "severity": "low",
+      "cause": "src/sim/world/civic.ts:497 (moveFee takes 10% of def.cost; projects have cost 0 in src/data/projects.ts and are paid in stages)",
+      "reason": "Reproduced the button: the stadium says 'Move ($250)', the university 'Move ($9,000)'. I also made the move the hunter did not, headless: a stadium under construction moved 511 m for $2,062 in all, $250 of fee and the rest earthworks. So the real cost is a little more than $250, but still far below the 10% of the price that DECISIONS line 221 sets. No decision exempts projects."
+    }
+  },
+  {
+    "id": "chart-axis-labels",
+    "title": "Chart axes read 0%, 1%, 1% and cut the front off big money",
+    "kind": "visual",
+    "severity": "low",
+    "seen": true,
+    "steps": "Load bench-results/city.gz (a sandbox city), open City history (Y) and scroll to Treasury and Crime; then Budget > History. Script: `node w/bigcity/tabs.mjs bench`.",
+    "why": "A city with no crime gets an axis marked 0%, 1%, 1%. The treasury axis goes 994.3, 994.5, 994.8, 995.0, 995.3, so equal steps look unequal, and its first character is cut off. The budget chart's top label reads \"1000.0M\" with the $ missing. Sandbox cities hold close to a billion, so they all meet this.",
+    "files": [
+      "src/ui/charts.tsx:14",
+      "src/ui/charts.tsx:21",
+      "src/ui/charts.tsx:33",
+      "src/ui/History.tsx:22"
+    ],
+    "fix": "Ticks are rounded to a fixed number of digits whatever the step between them, and the left margin is a fixed 44 units. Pick the decimals from the step, use B above a billion, never let a percentage or count step fall below 1, and size the margin to the longest label. Test: for the ranges 0 to 0, 994.4M to 995.1M and 0 to 1B, every tick label is different and at most 7 characters.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/mh-bench.png (Treasury and Crime) and mt-bench.png in the same folder (last panel)",
+    "verdict": {
+      "id": "chart-axis-labels",
+      "real": true,
+      "severity": "low",
+      "cause": "src/ui/charts.tsx:33 (compactMoney keeps one decimal whatever the step, and has no billions), :14 (fixed left margin of 44) and :21 (niceTicks allows steps under 1); src/ui/History.tsx:22 (percent rounded to whole numbers)",
+      "reason": "Reproduced in the bench city. Crime axis 0%, 1%, 1%. Treasury axis $994.3M, $994.5M, $994.8M, $995.0M, $995.3M, with the $ sliced at the left edge (label starts at x = -2). Budget history's top label shows as '1000.0M' with the $ gone (x = -8). The clipped money labels need a treasury in the hundreds of millions, so mostly sandbox cities; the 0/1/1 crime axis can meet any city with no crime."
+    }
+  },
+  {
+    "id": "same-neighbourhood-everywhere",
+    "title": "Six different corners of the city are all called Kingsbridge",
+    "kind": "words",
+    "severity": "low",
+    "seen": true,
+    "steps": "Load bench-results/city.gz and click buildings near 963,185, near 79,1924 and near 1749,1929; read the address line. Script: `node w/bigcity/hood.mjs`; counts for other seeds: `npx tsx w/bigcity/hoods.ts`.",
+    "why": "Advisors, residents' thoughts and every inspector place things by neighbourhood (\"Near Thistle Parade, Oakridge\"). In a city that fills the map the name says nothing: Kingsbridge is six squares up to 1.9 km apart and Oakridge is three. Seed x1 has seven Millbrooks.",
+    "files": ["src/client/names.ts:52", "src/client/names.ts:4"],
+    "fix": "Each 384 m square picks one of 22 names on its own by hash, and the map has 36 squares. Deal the names out instead: shuffle a list of at least 36 by the city's seed and give each square the next one. It is page-only, so no save changes; districts already painted keep their names. Test: for several seeds the 36 squares have 36 different names.",
+    "evidence": "Addresses read in the game: Heron Avenue, Kingsbridge (963,185); Hazel Parade, Kingsbridge (79,1924), (1341,1929) and (1749,1929); Meadow Avenue, Kingsbridge (1329,1717). Seed big has 17 names for 36 squares",
+    "verdict": {
+      "id": "same-neighbourhood-everywhere",
+      "real": true,
+      "severity": "low",
+      "cause": "src/client/names.ts:52 (each 384 m square picks one of the 22 names on its own by hash; the map has 36 squares)",
+      "reason": "Reproduced in the game: five buildings at 963,185, 79,1924, 1341,1929, 1749,1929 and 1329,1717 all read 'Kingsbridge' in the inspector's address. The count over the 36 squares gives six Kingsbridges on seed big, and 16 to 19 different names on the six seeds tried (seven Millbrooks on x1). Some repeats are neighbouring squares, which read as one larger neighbourhood, and painted districts replace the names. DECISIONS mentions the generated names (line 319) but not the repeats."
+    }
   }
- },
- {
-  "id": "show-me-flies-to-nothing",
-  "title": "\"427 buildings abandoned: Show me\" flies the camera to an empty lake",
-  "kind": "bug",
-  "severity": "high",
-  "seen": true,
-  "steps": "Load bench-results/city.gz, advance 2,880 ticks (two game days), open Advisors (J), press Show me under \"427 buildings abandoned\". Script: `node w/bigcity/show.mjs`.",
-  "why": "The advice says \"Click one to see why its people left\", and the view it gives has the lake in the middle; the nearest abandoned building is 172 m from where the camera lands. Every advice that points at a group works this way, and the \"Near Thistle Parade, Oakridge\" address in the text is that same averaged point.",
-  "files": [
-   "src/sim/systems/advisors.ts:81",
-   "src/sim/systems/advisors.ts:236",
-   "src/sim/systems/advisors.ts:251",
-   "src/sim/systems/advisors.ts:350",
-   "src/sim/systems/advisors.ts:423",
-   "src/sim/systems/advisors.ts:633",
-   "src/sim/systems/advisors.ts:647"
-  ],
-  "fix": "centre() averages the positions of the first 10 or 20 buildings, which in a big city lie all over the map. Return a real building instead: the one with the most affected neighbours within about 150 m (the busiest 128 m cell, ties by lowest id). Test: two clusters at opposite ends of a map must give a point that stands on an affected building; today it gives the empty middle.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/show-abandoned-plain.png and show-abandoned.png; camera at 1531.9, 1111.4, nearest abandoned building 172 m. Distances for every advice: `npx tsx w/bigcity/showme.ts`",
-  "verdict": {
-   "id": "show-me-flies-to-nothing",
-   "real": true,
-   "severity": "medium",
-   "cause": "src/sim/systems/advisors.ts:81 (centre() averages the positions of the first 8 to 20 buildings; used for abandoned, garbage, smog, fire cover, utilities, health and schools)",
-   "reason": "Reproduced in the browser: the bench city after 2,880 ticks, Show me under '427 buildings abandoned' put the camera at 1531.9, 1111.4 with the lake across the middle; the nearest abandoned building is 172 m away and none is within 150 m. Lowered from high because that is the worst case. Over seven city states most points land within 60 m of an affected building (Town20k 8 to 57 m), with a few poor ones: demo town fire cover 135 m, garbage 116 m. In spread-out cities the view often holds only a few of the affected buildings. One detail is wrong: the 'Near street, neighbourhood' text is printed only for transport, safety and environment advice, so the abandoned advice shows no address."
-  }
- },
- {
-  "id": "dissolve-button-blank",
-  "title": "The button that deletes a district is a blank red pill",
-  "kind": "visual",
-  "severity": "high",
-  "seen": true,
-  "steps": "Any city with a district: open the district tool (I), pick the district, scroll the Districts panel to the bottom. Script: `node w/bigcity/x.mjs`.",
-  "why": "Three buttons sit in a row and the third has no words, so a player presses it to find out what it does. It dissolves the district and its policies at once, without asking.",
-  "files": [
-   "src/ui/styles/main.css:4196",
-   "src/ui/Districts.tsx:202",
-   "src/ui/Friends.tsx:526"
-  ],
-  "fix": "`.btn.small.danger { color: var(--color-negative) }`, added for the room panel, overrides the white text of `.btn.danger` while the background stays the same red. Delete that rule, or give it a light background too. From the code, the room panel's own danger button (Friends.tsx:526) has the same fault; that one was not opened. Test: run auditButtons from e2e/helpers.ts on the Districts panel with a district picked and scrolled to its end; its 3:1 contrast check fails today.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/dissolve.png; computed text colour rgb(210, 73, 59) on background rgb(210, 73, 59)",
-  "verdict": {
-   "id": "dissolve-button-blank",
-   "real": true,
-   "severity": "high",
-   "cause": "src/ui/styles/main.css:4196 (.btn.small.danger sets the text to --color-negative over the same background from .btn.danger at :1348)",
-   "reason": "Reproduced: the text is 'Dissolve', computed colour rgb(210, 73, 59) on background rgb(210, 73, 59), no title, and my picture shows an empty red pill. One click removed the district with no question. It softens the harm that removeDistrict is undoable (src/sim/sim.ts undoScope), but the player still cannot tell what the button does. The only other use of the class pair is the room panel's Remove button (src/ui/Friends.tsx:526), which by the CSS has the same fault; I did not open that one, though it has a title."
-  }
- },
- {
-  "id": "inspector-close-squashed",
-  "title": "The inspector's close button is squeezed to a sliver on many buildings",
-  "kind": "visual",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Click the airport, seaport, a pump, a hotel or a fire station in any city at 1440x900 and look at the \u00d7 in the top right. Script: `node w/bigcity/x.mjs` on a town made with `npx tsx scripts/dev/regiontown.ts`.",
-  "why": "The \u00d7 should be a 34 px square. It is 11 px wide on the seaport, 13 on the airport, 19 on a pump, 21 on a hotel and 22 on a fire station, and a different width on nearly every building. It looks broken and is hard to hit.",
-  "files": [
-   "src/ui/styles/main.css:164",
-   "src/ui/styles/main.css:1688"
-  ],
-  "fix": "The header is a flex row and the button may shrink when the blurb beside it is long. Add `flex: none` to `.btn.icon`. Test: an e2e that opens the seaport's or the airport's inspector and expects the close button at least 30 px wide.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/x-airport.png; measured widths: coal 33, pump 19, landfill 29, fire station 22, clinic 33, clock tower 24, hotel 21, seaport 11, airport 13",
-  "verdict": {
-   "id": "inspector-close-squashed",
-   "real": true,
-   "severity": "medium",
-   "cause": "src/ui/styles/main.css:164 (.btn.icon has no flex: none, so it shrinks inside the flex row .inspector header at :1688)",
-   "reason": "Reproduced at 1440x900 on the region town: widths at a height of 34 px were seaport 11, airport 13, pump 19, hotel 21, fire station 22, clock tower 24, pocket park 26, police 28, landfill 29, coal 33, clinic 33, school 34. Computed flex-shrink is 1. The airport picture shows a thin sliver with the x in it. The inspector is one of the most used panels."
-  }
- },
- {
-  "id": "vote-bar-always-full",
-  "title": "The election bar is always completely full, whatever the vote",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Load Saves/Town20k.citybloom, open City (P), Election tab: \"If the vote were today: 72 %\" under a bar filled to 100%. Script: `node w/bigcity/vote.mjs`.",
-  "why": "The bar has a halfway mark to show how close the race is, but it reads as 100% of the vote. From the code, a mayor heading for a loss would see a completely full red bar.",
-  "files": [
-   "src/ui/CityPanel.tsx:196",
-   "src/ui/CityPanel.tsx:176"
-  ],
-  "fix": "The width is set with pct(), which returns \"72 %\" with a space. That is not valid CSS, so the browser drops it and the span fills its parent. Use `${Math.round(e.projected * 100)}%`. Test: in m17's e2e, the fill's width divided by the bar's must match the projected share.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/vote.png; the bar is 348 px, the fill is 348 px, and the span's style attribute is null at 72 %",
-  "verdict": {
-   "id": "vote-bar-always-full",
-   "real": true,
-   "severity": "medium",
-   "cause": "src/ui/CityPanel.tsx:196 (width: pct(e.projected), and pct() at :176 returns '72 %' with a space, which is invalid CSS)",
-   "reason": "Reproduced on Town20k: bar 348 px, fill 348 px, the span's style attribute is null, while the words say 72 %. The picture shows a completely full green bar with the halfway mark. The number beneath is right, so the player is not wholly misled. I did not see the losing (red) case; it follows from the same line."
-  }
- },
- {
-  "id": "garbage-advice-wrong",
-  "title": "The garbage advisor says to connect streets that are already connected, and calls the landfill \"nearly full\" when there is room for years",
-  "kind": "words",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Load Saves/Town20k.citybloom and open Advisors, then Region (Shift+N). Load bench-results/city.gz, do the same, and click an incinerator.",
-  "why": "Town20k: \"Garbage piling up at 84 buildings. Our trucks don't reach these streets. Connect them by road\", yet all 84 are connected and every truck is out except the 8 at one full landfill. The next item says \"The landfill is nearly full\"; Region says there is room for about 57 days. In the bench city Region says garbage is \"Handled.\" in green, the advisor says trucks don't reach 381 buildings, and the incinerator says \"Every truck is out ... piles at 386\". Three panels, three stories, and the advice sends the player to build roads that change nothing.",
-  "files": [
-   "src/sim/systems/advisors.ts:91",
-   "src/sim/systems/advisors.ts:842",
-   "src/ui/Region.tsx:123",
-   "src/ui/Region.tsx:142"
-  ],
-  "fix": "garbageAdvice only says \"every truck is out\" if every site has none parked, so one full landfill or one parked truck flips it to \"out of reach\". Ignore sites that are full, treat 90% of trucks out as busy, and say \"out of reach\" only when some piled building is not connected. Judge \"nearly full\" on all landfills together. In the Region panel, say \"Handled.\" only when no piles are waiting. Test: the Town20k save must not be told to connect its streets, and must not be told its landfill is nearly full.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/advisors-zoom.png, t20-region.png, bench-region.png and insp-bench-incinerator.png (same folder); `npx tsx w/bigcity/probe.ts Saves/Town20k.citybloom`: 84 of 84 connected, landfills 100, 50, 30, 10 and 4% full",
-  "verdict": {
-   "id": "garbage-advice-wrong",
-   "real": true,
-   "severity": "medium",
-   "cause": "src/sim/systems/advisors.ts:95 (sites.every(...) lets one full landfill or one parked truck turn the advice to 'out of reach') and :844 (any single landfill over 85% counts as 'the landfill is nearly full'); src/ui/Region.tsx (Supply: 'Handled.' whenever net <= 0, ignoring piles)",
-   "reason": "Reproduced. Town20k: 84 dirty buildings, all 84 connected; one full landfill has 0 of 8 trucks out and the other four sites have every truck out, yet the advice says to connect the streets by road. All landfills together hold 290,341 of 750,000, and Region says room for about 57 days, while the advisor says the landfill is nearly full. Bench city: 381 of 381 connected and only 3 trucks parked, on two recycling centres; Region says 'Handled.', the incinerator says 'Every truck is out', the advisor says trucks don't reach. DECISIONS line 189 intends the three cases (nobody collects, every truck busy, out of reach), so this misses its own intent. Partial credit to the text: it also suggests adding a site nearby, which does help."
-  }
- },
- {
-  "id": "upkeep-price-wrong",
-  "title": "The build menu says a hospital costs $1,100 a month; the one you build costs $4,366",
-  "kind": "words",
-  "severity": "medium",
-  "seen": true,
-  "steps": "In bench-results/city.gz hover Health > Hospital in the toolbar, then click an existing hospital. Script: `node w/bigcity/place.mjs bench`.",
-  "why": "In a big city the build card, the placing hint, the road prices and the add-on prices all quote about a quarter of what is charged. A player who budgets from the card is out by four times. Only a note in the Budget panel mentions the 3.97\u00d7 big-city cost. From the code, the same gap appears in any city on Relaxed (\u00d70.8) and Hard (\u00d71.25).",
-  "files": [
-   "src/ui/Toolbar.tsx:402",
-   "src/ui/Toolbar.tsx:615",
-   "src/ui/Toolbar.tsx:1379",
-   "src/ui/Toolbar.tsx:1569",
-   "src/tools/placeTool.ts:193",
-   "src/ui/Inspector.tsx:1028",
-   "src/ui/Inspector.tsx:1072",
-   "src/sim/sim.ts:692"
-  ],
-  "fix": "The cards print def.upkeep; the ledger and the inspector multiply it by sim.upkeepScale(). Work the scale out on the page (DIFFICULTY[...].upkeep \u00d7 bigCityFactor(population), both already in src/data/economy.ts) and use one helper for every quoted upkeep. Test: with a population of 110,000 the helper's figure for a hospital equals civicDetails().upkeep.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/place-hospital-hover.png ($1,100/month) against insp-bench-hospital.png in the same folder ($4,366/month); nuclear plant $12,702",
-  "verdict": {
-   "id": "upkeep-price-wrong",
-   "real": true,
-   "severity": "medium",
-   "cause": "src/ui/Toolbar.tsx:402, :615, :1379, :1569, src/tools/placeTool.ts:193 and src/ui/Inspector.tsx:1028, :1072 print the unscaled upkeep; the charge is multiplied by upkeepScale(), src/sim/sim.ts:692",
-   "reason": "Reproduced in the bench city: the Hospital card says '$1,100/month upkeep' and an existing hospital's inspector says '$4,366/month (100% funding)'; the same inspector prices its add-ons unscaled (+$160, +$260). The rise in running costs past 30,000 residents is deliberate (DECISIONS line 379) and the Budget panel explains it, but no decision says the cards should quote the town price. It affects cities over 30,000 residents; from the code, any Relaxed (x0.8) or Hard (x1.25) city too, which I did not open. In Town20k (normal, 21,000 residents) the figures agree."
-  }
- },
- {
-  "id": "panels-open-late",
-  "title": "Advisors, Notifications and History often open half a second after you click",
-  "kind": "feel",
-  "severity": "medium",
-  "seen": true,
-  "steps": "In bench-results/city.gz, paused or at speed 3, click a top-bar button and time until the panel appears, then until it goes. Script: `node w/bigcity/lat.mjs bench 0` and `... 3`.",
-  "why": "The same button answers in 10 ms one time and 520 ms the next, and closing is just as uneven, so the game feels stuck and a player clicks again, which closes it. It happens on a paused city too, so it is not load.",
-  "files": [
-   "src/ui/hooks.ts:14",
-   "src/ui/hooks.ts:26",
-   "src/ui/Advisors.tsx:22",
-   "src/ui/Notifications.tsx:11",
-   "src/ui/History.tsx:126",
-   "src/game.ts:1559"
-  ],
-  "fix": "The panels redraw through useGameUpdates(500), and when an update arrives inside the window the hook waits a whole extra 500 ms rather than what is left of it. Wait `throttleMs - (now - last)` instead, and let things the player did (openPanel, select, tool changes) skip the throttle, for example an \"urgent\" flag on notify(). Test: a fake-timer test of the hook where a notify 400 ms after a redraw fires within 100 ms, and an e2e where a panel is in the page within 100 ms of the click.",
-  "evidence": "Measured open/close in ms, paused: advisors 523/203, 516/253, 521/17; history 478/19, 515/63, 518/507; notifications 511/528, 527/101, 511/516. At speed 3: notifications 511/350, 429/478; advisors 277/514",
-  "verdict": {
-   "id": "panels-open-late",
-   "real": true,
-   "severity": "medium",
-   "cause": "src/ui/hooks.ts:26 (a notify inside the window sets a timer for the whole throttleMs instead of what is left of it); panels use useGameUpdates(500)",
-   "reason": "I suspected the quick clicking in the hunter's script, so I also timed a calm player: 1.5 to 1.8 s between clicks, Town20k. Paused open/close in ms: advisors 6/17, 291/408, 432/431; history 301/467, 56/221, 222/453; notifications 462/307, 378/512, 512/142. At speed 1: advisors 504/498, 444/506, 410/71. The quick script on the paused bench city gave advisors 160 to 530 ms and region 90 to 527 ms. So it is a random wait of 0 to about 530 ms, in a paused city too. Not every panel is as slow: Budget stayed under about 320 ms."
-  }
- },
- {
-  "id": "zeros-after-load",
-  "title": "Open a saved city and every school and hospital is empty and nobody commutes",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Load Saves/Town20k.citybloom, advance 480 ticks, click a hospital (Beds filled 300 / 300), a primary school (262 / 300) and open Region (635 work out of town). Save from the pause menu, load that save, look again. Script: `node w/bigcity/used.mjs`.",
-  "why": "Loaded cities open paused, so the first thing a returning player sees when checking on their city is Beds filled 0 / 300, Seats filled 0 / 300 and \"0 of your residents work out of town\", while the advisors count hundreds in care. It reads as if the save lost something, and it stays until time runs.",
-  "files": [
-   "src/sim/sim.ts:2943",
-   "src/sim/sim.ts:2949",
-   "src/sim/sim.ts:3022",
-   "src/ui/Region.tsx:416"
-  ],
-  "fix": "schoolUse and regionFlows are display-only fields that are not saved and are only filled by the next hourly coverage pass and matching round. Either carry these two small records in the save's page-side meta, or report them as unknown until the first pass and show a dash. Test: save, load, and compare civicDetails(hospital).service.used and the region flows with the values before the save.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/used-running-hospital.png against used-reloaded-hospital.png in the same folder; 300/300 becomes 0/300, 262/300 becomes 0/300, 635 commuters become 0",
-  "verdict": {
-   "id": "zeros-after-load",
-   "real": true,
-   "severity": "low",
-   "cause": "src/sim/sim.ts:2943 (schoolUse) and :2949 (regionFlows) are not saved and start empty, so civicDetails (:3022) and the Region panel print 0 as if it were a measurement",
-   "reason": "Reproduced through the real save and load: hospital beds 300/300 became 0/300, primary school seats 262/300 became 0/300, out-of-town workers 635 became 0. Lowered to low because it heals almost at once: headless, beds and seats return 6 ticks after the load and commuters after 33 ticks, which is under 1 s and about 4 s at speed 1. Only a player who inspects before pressing play sees it. Not saving the fields is deliberate (the code comments say so); showing 0 is not covered by any decision."
-  }
- },
- {
-  "id": "alerts-repeat-and-stick",
-  "title": "A new red alarm says \"1 fire burning\" when the other fire has just gone out, and the bell's red number stays after you have read it",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Load bench-results/city.gz, play 45 to 50 s at speed 3 and watch the toasts; then open Notifications, close it, and look at the bell. Scripts: `node w/bigcity/play.mjs bench 45`, `node w/bigcity/play2.mjs bench 50`.",
-  "why": "The run logged \"2 fires burning\" at 08:05, \"Firefighters put out a fire\" at 12:17, then a fresh red \"1 fire burning\" at 12:56: good news shown as a new emergency. The log then holds three separate rows for the same fires. The bell said 7 before opening the list and 7 after closing it, so it never means \"new\".",
-  "files": [
-   "src/game.ts:2223",
-   "src/ui/Notifications.tsx:58"
-  ],
-  "fix": "adviceNotices strips digits to know an advice again, but \"1 fire\" and \"2 fires\" still differ by the plural, so each change between them is announced afresh. Give Advice a stable key (or key on advisor and map). For the bell, remember when the list was last open and count only problems since. Tests: advice going from 2 fires to 1 makes no new notice; the badge is gone after opening and closing the list.",
-  "evidence": "Toast log from the runs (08:05, 12:17, 12:56) and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/bench-p2-notes.png; badge 7 before and 7 after (Town20k: 1 and 1)",
-  "verdict": {
-   "id": "alerts-repeat-and-stick",
-   "real": true,
-   "severity": "medium",
-   "cause": "src/game.ts:2223 (the key replaces digits only, so '# fire burning' and '# fires burning' are different advice); src/ui/Notifications.tsx:58 (the badge counts bad notices of the last 120 s, with no notion of read)",
-   "reason": "Reproduced in the bench city over 45 s at speed 3: '2 fires burning' at 08:11, 'Firefighters put out a fire' at 12:23, then a new red '1 fire burning' toast at 12:59. The log held separate rows for '1 fire burning' (x3), '2 fires burning' (x2) and 'Fire! A building is burning'. Badge 7 before opening the list and 7 after closing it; Town20k 1 and 1. The badge is written as 'problems in the last two minutes', so it does clear by itself in a quiet city, but I found no decision for ignoring that the list was read."
-  }
- },
- {
-  "id": "worth-a-look-label",
-  "title": "On the advisor cards \"Worth a look\" is a stray grey box jammed against the name",
-  "kind": "visual",
-  "severity": "low",
-  "seen": true,
-  "steps": "Load Saves/Town20k.citybloom, open Advisors (J) and compare Safety and Planning with the other cards. Script: `node w/bigcity/adv.mjs`.",
-  "why": "\"All good\" and \"Needs attention\" sit quietly at the right edge. \"Worth a look\" is a padded box with its own left stripe, right after the name, twice as tall, which pushes the heading out of line. This is the most common of the three warning levels.",
-  "files": [
-   "src/ui/styles/main.css:2769",
-   "src/ui/styles/main.css:2720",
-   "src/ui/Advisors.tsx:49"
-  ],
-  "fix": "The label's class is `advisor-status notice`, so it picks up the notifications list's `.notice` row (flex, full width, 4 px border, 8 px padding). The same clash was already worked round for `.advisor.notice`. Scope the row's rule to `.notifications .notice`, or rename the tone. Test: every .advisor-status has the same height and no left border.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/advisors-zoom.png; height 31 px with a 4 px border against 15 px and none",
-  "verdict": {
-   "id": "worth-a-look-label",
-   "real": true,
-   "severity": "low",
-   "cause": "src/ui/styles/main.css:2769 (.notice, the notification row) also matches the label's class 'advisor-status notice' set in src/ui/Advisors.tsx:49",
-   "reason": "Reproduced on Town20k: Safety and Planning labels are 270 and 256 px wide, 31 px high with a 4 px left border and their own background; the 'All good' and 'Needs attention' labels are 44 and 85 px wide, 15 px high, no border, at the right edge. My picture shows the grey box straight after 'Safety'. The words can still be read, so low stands, though it is on a panel players open often."
-  }
- },
- {
-  "id": "stadium-moves-for-250",
-  "title": "You can move a $1.6 million stadium across town for $250",
-  "kind": "fairness",
-  "severity": "low",
-  "seen": true,
-  "steps": "In Saves/Town20k.citybloom unlock everything and add money (test cheats), place a City stadium and click it: the button says \"Move ($250)\". A university next to it says \"Move ($9,000)\". Script: `node w/bigcity/proj.mjs`. The button was seen; the move itself was not made.",
-  "why": "The rule everywhere else is a tenth of the price, so the dearest buildings in the game are the cheapest to move, for less than a clinic ($800).",
-  "files": [
-   "src/sim/world/civic.ts:497",
-   "src/data/projects.ts:137"
-  ],
-  "fix": "moveFee takes 10% of def.cost, but big projects have cost 0 and are paid for in stages, so they fall to the $250 minimum. Use the sum of the stages' costs for a project, or of the stages paid so far. Test: moveFee('stadium') is 160,000.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/proj-stadium-day.png",
-  "verdict": {
-   "id": "stadium-moves-for-250",
-   "real": true,
-   "severity": "low",
-   "cause": "src/sim/world/civic.ts:497 (moveFee takes 10% of def.cost; projects have cost 0 in src/data/projects.ts and are paid in stages)",
-   "reason": "Reproduced the button: the stadium says 'Move ($250)', the university 'Move ($9,000)'. I also made the move the hunter did not, headless: a stadium under construction moved 511 m for $2,062 in all, $250 of fee and the rest earthworks. So the real cost is a little more than $250, but still far below the 10% of the price that DECISIONS line 221 sets. No decision exempts projects."
-  }
- },
- {
-  "id": "chart-axis-labels",
-  "title": "Chart axes read 0%, 1%, 1% and cut the front off big money",
-  "kind": "visual",
-  "severity": "low",
-  "seen": true,
-  "steps": "Load bench-results/city.gz (a sandbox city), open City history (Y) and scroll to Treasury and Crime; then Budget > History. Script: `node w/bigcity/tabs.mjs bench`.",
-  "why": "A city with no crime gets an axis marked 0%, 1%, 1%. The treasury axis goes 994.3, 994.5, 994.8, 995.0, 995.3, so equal steps look unequal, and its first character is cut off. The budget chart's top label reads \"1000.0M\" with the $ missing. Sandbox cities hold close to a billion, so they all meet this.",
-  "files": [
-   "src/ui/charts.tsx:14",
-   "src/ui/charts.tsx:21",
-   "src/ui/charts.tsx:33",
-   "src/ui/History.tsx:22"
-  ],
-  "fix": "Ticks are rounded to a fixed number of digits whatever the step between them, and the left margin is a fixed 44 units. Pick the decimals from the step, use B above a billion, never let a percentage or count step fall below 1, and size the margin to the longest label. Test: for the ranges 0 to 0, 994.4M to 995.1M and 0 to 1B, every tick label is different and at most 7 characters.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/bigcity/mh-bench.png (Treasury and Crime) and mt-bench.png in the same folder (last panel)",
-  "verdict": {
-   "id": "chart-axis-labels",
-   "real": true,
-   "severity": "low",
-   "cause": "src/ui/charts.tsx:33 (compactMoney keeps one decimal whatever the step, and has no billions), :14 (fixed left margin of 44) and :21 (niceTicks allows steps under 1); src/ui/History.tsx:22 (percent rounded to whole numbers)",
-   "reason": "Reproduced in the bench city. Crime axis 0%, 1%, 1%. Treasury axis $994.3M, $994.5M, $994.8M, $995.0M, $995.3M, with the $ sliced at the left edge (label starts at x = -2). Budget history's top label shows as '1000.0M' with the $ gone (x = -8). The clipped money labels need a treasury in the hundreds of millions, so mostly sandbox cities; the 0/1/1 crime axis can meet any city with no crime."
-  }
- },
- {
-  "id": "same-neighbourhood-everywhere",
-  "title": "Six different corners of the city are all called Kingsbridge",
-  "kind": "words",
-  "severity": "low",
-  "seen": true,
-  "steps": "Load bench-results/city.gz and click buildings near 963,185, near 79,1924 and near 1749,1929; read the address line. Script: `node w/bigcity/hood.mjs`; counts for other seeds: `npx tsx w/bigcity/hoods.ts`.",
-  "why": "Advisors, residents' thoughts and every inspector place things by neighbourhood (\"Near Thistle Parade, Oakridge\"). In a city that fills the map the name says nothing: Kingsbridge is six squares up to 1.9 km apart and Oakridge is three. Seed x1 has seven Millbrooks.",
-  "files": [
-   "src/client/names.ts:52",
-   "src/client/names.ts:4"
-  ],
-  "fix": "Each 384 m square picks one of 22 names on its own by hash, and the map has 36 squares. Deal the names out instead: shuffle a list of at least 36 by the city's seed and give each square the next one. It is page-only, so no save changes; districts already painted keep their names. Test: for several seeds the 36 squares have 36 different names.",
-  "evidence": "Addresses read in the game: Heron Avenue, Kingsbridge (963,185); Hazel Parade, Kingsbridge (79,1924), (1341,1929) and (1749,1929); Meadow Avenue, Kingsbridge (1329,1717). Seed big has 17 names for 36 squares",
-  "verdict": {
-   "id": "same-neighbourhood-everywhere",
-   "real": true,
-   "severity": "low",
-   "cause": "src/client/names.ts:52 (each 384 m square picks one of the 22 names on its own by hash; the map has 36 squares)",
-   "reason": "Reproduced in the game: five buildings at 963,185, 79,1924, 1341,1929, 1749,1929 and 1329,1717 all read 'Kingsbridge' in the inspector's address. The count over the 36 squares gives six Kingsbridges on seed big, and 16 to 19 different names on the six seeds tried (seven Millbrooks on x1). Some repeats are neighbouring squares, which read as one larger neighbourhood, and painted districts replace the names. DECISIONS mentions the generated names (line 319) but not the repeats."
-  }
- }
 ]

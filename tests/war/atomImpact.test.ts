@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ATOM } from '../../src/data/atom';
-import { SERVICES } from '../../src/data/civic';
+import { CIVIC, SERVICES } from '../../src/data/civic';
 import { GRID_CELL, GRID_RES, MAP_SIZE } from '../../src/data/world';
 import { ZONE_R } from '../../src/data/zones';
 import { DMath } from '../../src/sim/dmath';
@@ -493,7 +493,8 @@ describe('M40: the blast and what stands in it', () => {
       open(shop, 'crime', SERVICES.crimeWindow),
     ];
     const kept = open(safe, 'emergency', SERVICES.emergencyWindow);
-    // An ambulance already on its way to another.
+    // An ambulance already on its way to another. (The clinic's one may be out on a call of its own.)
+    for (const c of s.civics.values()) if (CIVIC.get(c.def)?.service?.vehicle === 'ambulance') c.out = 0;
     const way = open(homes[2]!, 'emergency', SERVICES.emergencyWindow);
     const v = dispatch(sim, 'health', 'ambulance', homes[2]!.id, way.id);
     expect(v, 'an ambulance was sent').not.toBeNull();

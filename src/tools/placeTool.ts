@@ -4,6 +4,7 @@ import type { Command, CommandResult } from '../sim/commands';
 import { pointInRect, type ORect, type Vec2 } from '../sim/geom';
 import type { OverlayMap } from '../sim/systems/overlays';
 import { roadsidePose } from '../sim/world/civic';
+import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
 import { CLICK_SLOP, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 
@@ -235,7 +236,7 @@ export class PlaceTool implements Tool {
       this.game.setHint({ ...this.pointer, text, tone: !res ? 'info' : res.ok ? 'ok' : 'bad' });
       return;
     }
-    const upkeep = `$${def.upkeep}/mo upkeep`;
+    const upkeep = `$${upkeepHere(this.game.world, def.upkeep).toLocaleString('en-US')}/mo upkeep`;
     // Big projects (M17): the first stage is paid now, the rest as each stage starts.
     const p = def.project;
     const price = p

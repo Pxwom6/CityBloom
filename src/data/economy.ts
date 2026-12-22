@@ -110,6 +110,11 @@ export function bigCityFactor(population: number): number {
   return 1 + Math.max(0, population - BIG_CITY.from) / BIG_CITY.per;
 }
 
+/** What a city's running costs are multiplied by: its difficulty, and more once it is big. */
+export function runningCostScale(difficulty: Difficulty, population: number): number {
+  return (DIFFICULTY[difficulty]?.upkeep ?? 1) * bigCityFactor(population);
+}
+
 export const BANKRUPTCY = {
   /** Hours the treasury may stay negative before the city is declared bankrupt (2 months). */
   graceHours: 48,

@@ -3,13 +3,15 @@
  * its units and training, and Train buttons), and the war room panel (forces, the war economy,
  * readiness and research), opened from the military HQ, the top bar or Shift+M.
  */
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ATOM } from '../data/atom';
 import { CIVIC } from '../data/civic';
 import { PERSONALITY, UNIT, UNIT_CLASSES, WAR, type UnitKind } from '../data/war';
 import type { MilitaryDetails } from '../sim/protocol';
 import type { WarSummary } from '../sim/systems/war';
+import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
+import { markMore } from './layout';
 import { IconWarRoom } from './icons';
 import { RegionMap, Reports, SendForce } from './Battle';
 import { Diplomacy } from './Diplomacy';
@@ -21,6 +23,7 @@ import { Trade } from './Trade';
 import { Bomb } from './Atom';
 import { bombTabShown } from './atomView';
 import type { WarTab } from '../client/atomUi';
+import { upkeepHere } from '../client/upkeep';
 import { percent } from '../data/percent';
 
 /** A small progress bar. */
@@ -194,7 +197,7 @@ export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDe
                 <div>
                   <strong>{u.name}</strong>
                   <div class="muted">
-                    {warHours(t.hours)} · {formatMoney(u.upkeep)}/month upkeep
+                    {warHours(t.hours)} · {formatMoney(upkeepHere(game.world, u.upkeep))}/month upkeep
                     {t.imports > 0 ? ` · ${formatMoney(t.imports)} of materials bought in` : ''}
                     {t.why ? `. ${t.why}.` : ''}
                   </div>
@@ -443,20 +446,7 @@ export function WarRoomPanel() {
           ×
         </button>
       </header>
-      <nav class="tabs" role="tablist">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            class={`tab ${tab === t.id ? 'active' : ''}`}
-            data-testid={`war-tab-${t.id}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.name}
-          </button>
-        ))}
-      </nav>
+      <WarTabs tabs={tabs} tab={tab} setTab={setTab} />
       {/* Keyed by tab: each tab opens at its top, not where the last one was scrolled to. */}
       <div key={tab} class="tab-body advisors-list" data-testid={`war-${tab}`}>
         {tab === 'forces' && <Forces w={w} />}
@@ -472,6 +462,39 @@ export function WarRoomPanel() {
         {tab === 'atom' && <Bomb />}
       </div>
     </aside>
+  );
+}
+
+/**
+ * The war room's tabs. On a phone they are one row that scrolls, so the open one is brought into view and
+ * the row's ends say which way there are more (`markMore`).
+ */
+function WarTabs(p: { tabs: { id: WarTab; name: string }[]; tab: WarTab; setTab: (t: WarTab) => void }) {
+  const nav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => (nav.current ? markMore(nav.current) : undefined), []);
+  useLayoutEffect(() => {
+    const row = nav.current;
+    const open = row?.querySelector<HTMLElement>('.tab.active');
+    if (!row || !open) return;
+    const r = row.getBoundingClientRect();
+    const t = open.getBoundingClientRect();
+    row.scrollLeft += t.left + t.width / 2 - (r.left + r.width / 2);
+  }, [p.tab]);
+  return (
+    <nav class="tabs" role="tablist" ref={nav}>
+      {p.tabs.map((t) => (
+        <button
+          key={t.id}
+          role="tab"
+          aria-selected={p.tab === t.id}
+          class={`tab ${p.tab === t.id ? 'active' : ''}`}
+          data-testid={`war-tab-${t.id}`}
+          onClick={() => p.setTab(t.id)}
+        >
+          {t.name}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -713,7 +736,7 @@ function Economy({ w }: { w: WarSummary }) {
             {formatMoney(b.principal)} at {(b.annualRate * 100).toFixed(1)}%
           </span>
           <span class="muted">
-            {formatMoney(b.balance)} owed · {formatMoney(b.payment)}/month · {b.monthsLeft} months
+            {formatMoney(b.balance)} owed · {formatMoney(b.payment)}/month · {plural(b.monthsLeft, 'month')}
           </span>
           <button
             class="btn small"

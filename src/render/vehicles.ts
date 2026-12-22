@@ -5,15 +5,19 @@ import {
   InstancedMesh,
   Matrix4,
   MeshLambertMaterial,
-  Quaternion,
-  Vector3,
   BufferAttribute,
   BufferGeometry,
 } from 'three';
 import type { ClientWorld } from '../client/world';
 import type { VehicleData } from '../sim/protocol';
+import { snowFactor } from '../data/climate';
+import type { Leg } from '../sim/systems/graph';
 import { ModelBuilder, type ModelData } from './assets/builder';
 import { uploadInstances } from './geom';
+import { Mover, RoadFlow } from './roadFlow';
+import { LONG, OUTER } from './roadShape';
+import { VehicleLights } from './vehicleLights';
+import { pose } from './vehiclePose';
 
 const C = (h: string) => new Color(h);
 const MAX = 512;
@@ -66,7 +70,6 @@ export const VEHICLE_MODELS: Record<string, ModelData> = {
   fire: truckModel(C('#d0342c'), C('#d0342c'), C('#f4f4f4'), 8),
   ambulance: truckModel(C('#f4f4f2'), C('#f4f4f2'), C('#d0342c'), 6),
   police: carModel(C('#f2f4f7'), C('#2a6fdb')),
-  bus: truckModel(C('#f2b31b'), C('#f2b31b'), C('#2f3b48'), 11),
 };
 
 function toGeometry(m: ModelData): BufferGeometry {
@@ -77,22 +80,66 @@ function toGeometry(m: ModelData): BufferGeometry {
   return g;
 }
 
-/** Dispatched service vehicles, moved along their legs every frame (extrapolated from the sim). */
+/** Half of each kind's length and of the distance between its axles, metres. */
+const SIZE: Record<string, { half: number; axle: number }> = {
+  garbage: { half: 3.6, axle: 2.4 },
+  fire: { half: 4, axle: 2.8 },
+  ambulance: { half: 3, axle: 1.8 },
+  police: { half: 2.2, axle: 1.4 },
+  plough: { half: 3.6, axle: 2.2 },
+};
+const EMERGENCY = new Set(['fire', 'police', 'ambulance']);
+/** Ploughs work at four times a service vehicle's pace and aren't slowed by snow (sim/systems/vehicles.ts). */
+const PLOUGH_PACE = 4;
+/** Farther behind the sim than this (m), one is put where it should be: it was held up beyond catching up. */
+const LOST = 220;
+/** One the sim is done with drives on home, but not for longer than this (ticks). */
+const HOME_TICKS = 240;
+
+/** Ticks it stands where it was called to when the sim had already sent it on. */
+const CALL_TICKS = 8;
+
+type Place = { x: number; y: number; z: number; kind: string; phase: VehicleData['phase']; heading: number };
+
+interface Service {
+  id: number;
+  kind: string;
+  m: Mover;
+  /** The route as the sim last had it, and which of the mover's legs it starts at. */
+  legs: Leg[];
+  first: number;
+  phase: VehicleData['phase'];
+  /** Ticks since the sim stopped listing it. */
+  over: number;
+  seen: boolean;
+  at: Place;
+}
+
+/**
+ * Dispatched service vehicles: the sim says where each one is, and it drives there by the rules of the
+ * road (render/roadFlow.ts), a little behind when it is held up and faster until it has caught up. On
+ * a call with blue lights the cars pull aside; at work it stands at the kerb and they go round it.
+ */
 export class VehicleRenderer {
   readonly group = new Group();
   private meshes = new Map<string, InstancedMesh>();
+  private counts = new Map<string, number>();
   private m = new Matrix4();
-  private q = new Quaternion();
-  private p = new Vector3();
-  private s = new Vector3(1, 1, 1);
-  private up = new Vector3(0, 1, 0);
+  private out = new Map<number, Service>();
+  private lastTick = -1;
+  private data: VehicleData[] | null = null;
+  readonly flow: RoadFlow;
+  readonly lights: VehicleLights;
   /** Latest positions (for picking and tests). */
-  readonly positions = new Map<
-    number,
-    { x: number; y: number; z: number; kind: string; phase: VehicleData['phase']; heading: number }
-  >();
+  readonly positions = new Map<number, Place>();
 
-  constructor(private world: ClientWorld) {
+  constructor(
+    private world: ClientWorld,
+    flow?: RoadFlow,
+    lights?: VehicleLights,
+  ) {
+    this.lights = lights ?? new VehicleLights();
+    this.flow = flow ?? new RoadFlow(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
     const mat = new MeshLambertMaterial({ vertexColors: true });
     for (const [kind, model] of Object.entries(VEHICLE_MODELS)) {
       const mesh = new InstancedMesh(toGeometry(model), mat, MAX);
@@ -106,75 +153,171 @@ export class VehicleRenderer {
     }
   }
 
-  /** Point and heading along a vehicle's route after driving `extra` more ticks. */
-  locate(
-    v: VehicleData,
-    extra: number,
-  ): { x: number; z: number; heading: number; seg: number; s: number } | null {
-    const net = this.world.net;
+  /** How much faster than its legs' own speeds one drives (a plough isn't slowed by the snow it clears). */
+  private pace(kind: string, seg: number): number {
+    if (kind !== 'plough') return 1;
+    return PLOUGH_PACE * snowFactor(this.world.netState.segments.get(seg)?.snow);
+  }
+
+  /** Where the sim has a vehicle after `extra` more ticks: which leg of its route, and how far along. */
+  private aim(v: VehicleData, extra: number, m: Mover, first: number): void {
     let leg = v.leg;
     let t = v.t;
     if (v.phase !== 'work') {
-      let budget = extra * (v.legs[leg]?.v ?? 0);
-      while (leg < v.legs.length && budget > 0) {
+      let ticks = extra;
+      while (ticks > 0 && leg < v.legs.length) {
         const l = v.legs[leg]!;
+        const speed = Math.max(0.01, l.v * this.pace(v.kind, l.seg));
         const left = Math.abs(l.s1 - l.s0) - t;
-        if (budget < left) {
-          t += budget;
-          budget = 0;
-        } else {
-          budget -= left;
-          if (leg === v.legs.length - 1) {
-            t = Math.abs(l.s1 - l.s0);
-            break;
-          }
-          leg++;
-          t = 0;
-          budget *= (v.legs[leg]?.v ?? 1) / (l.v || 1);
+        if (ticks * speed < left || leg === v.legs.length - 1) {
+          t = Math.min(t + ticks * speed, t + left);
+          break;
         }
+        ticks -= left / speed;
+        leg++;
+        t = 0;
       }
     }
-    const l = v.legs[Math.min(leg, v.legs.length - 1)];
-    if (!l || !this.world.netState.segments.has(l.seg)) return null;
-    const curve = net.curve(l.seg);
-    const dir = l.s1 >= l.s0 ? 1 : -1;
-    const s = Math.max(0, Math.min(curve.length, l.s0 + dir * t));
-    const pt = curve.pointAt(s);
-    const tan = curve.tangentAt(s);
-    const hx = tan.x * dir;
-    const hz = tan.z * dir;
-    // Drive on the right: offset to the right of the heading.
-    const lane = 2.4;
-    return { x: pt.x - hz * lane, z: pt.z + hx * lane, heading: Math.atan2(hz, hx), seg: l.seg, s };
+    // At work by a junction it stands short of it, not out among those crossing.
+    if (v.phase === 'work') t = Math.min(t, this.flow.beforeLine(v.legs[leg]!, m.half));
+    m.goalLeg = first + leg;
+    m.goalT = t;
+  }
+
+  private sameRoute(a: Leg[], b: Leg[]): boolean {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++)
+      if (a[i]!.seg !== b[i]!.seg || a[i]!.s0 !== b[i]!.s0 || a[i]!.s1 !== b[i]!.s1) return false;
+    return true;
+  }
+
+  /** A vehicle new to the road, or one put back where the sim has it. */
+  private launch(v: VehicleData): Service | null {
+    const size = SIZE[v.kind] ?? SIZE.garbage!;
+    const line = v.kind === 'police' ? OUTER : LONG;
+    const leg = Math.min(v.leg, v.legs.length - 1);
+    this.out.delete(v.id);
+    // Not on top of what is there (a little later, a little farther on), nor out in a junction.
+    if (!this.world.netState.segments.has(v.legs[leg]!.seg)) return null;
+    const t = Math.min(v.t, this.flow.beforeLine(v.legs[leg]!, size.half));
+    if (!this.flow.free(v.legs[leg]!, t, line, size.half)) return null;
+    const m = new Mover(v.id, 'service', v.legs, line, size.half, size.axle);
+    const at: Place = { x: 0, y: 0, z: 0, kind: v.kind, phase: v.phase, heading: 0 };
+    const { id, kind, legs, phase } = v;
+    const s: Service = { id, kind, m, legs, first: 0, phase, over: 0, seen: true, at };
+    this.flow.add(m, leg, t);
+    this.out.set(v.id, s);
+    return s;
+  }
+
+  /** The sim has given it somewhere else to go: it drives on from the end of what it was doing. */
+  private reroute(s: Service, v: VehicleData): Service | null {
+    const m = s.m;
+    const a = v.legs[0]!;
+    // What it had left of the old route, as far as where the new one starts.
+    const keep = m.legs.slice(m.leg);
+    let end = keep.length - 1;
+    for (; end >= 0; end--) {
+      const l = keep[end]!;
+      if (l.seg === a.seg && a.s0 >= Math.min(l.s0, l.s1) - 0.5 && a.s0 <= Math.max(l.s0, l.s1) + 0.5) break;
+    }
+    const last = keep[end];
+    const dir = last && last.s1 < last.s0 ? -1 : 1;
+    if (!last || (end === 0 && (m.join || (a.s0 - last.s0) * dir < m.t - 0.5))) {
+      this.flow.remove(m);
+      return this.launch(v);
+    }
+    keep.length = end + 1;
+    // (Never quite no length: it would lose which way it was going.)
+    keep[end] = { seg: last.seg, s0: last.s0, s1: last.s0 + dir * Math.max(0.3, (a.s0 - last.s0) * dir) };
+    s.first = keep.length;
+    m.legs = [...keep, ...v.legs];
+    // Where it was going, it stops a moment all the same when it got there late.
+    m.dwells = m.legs.map((_, i) => (i === end && !m.parked ? CALL_TICKS : 0));
+    m.short = m.legs.map(() => 0);
+    m.leg = 0;
+    const join = m.join;
+    this.flow.settle(m);
+    if (join && m.out?.kind === join.kind) m.join = m.out;
+    else if (join) {
+      m.join = null;
+      m.t = m.end;
+    }
+    return s;
   }
 
   update(displayTick: number): void {
-    const counts = new Map<string, number>();
-    const extra = Math.max(0, Math.min(40, displayTick - this.world.vehiclesTick));
+    const dt = this.lastTick < 0 ? 0 : Math.max(0, displayTick - this.lastTick);
+    this.lastTick = displayTick;
+    const w = this.world;
+    const extra = Math.max(0, Math.min(40, displayTick - w.vehiclesTick));
+    const fresh = this.data !== w.vehicles;
+    this.data = w.vehicles;
+    this.flow.follow();
+    for (const s of this.out.values()) s.seen = false;
+    for (const v of w.vehicles) {
+      if (!this.meshes.has(v.kind) || !v.legs.length) continue;
+      let s: Service | null = this.out.get(v.id) ?? null;
+      if (!s || s.m.gone) s = this.launch(v);
+      else if (fresh && v.legs !== s.legs) {
+        if (!this.sameRoute(v.legs, s.legs)) s = this.reroute(s, v);
+        if (s) s.legs = v.legs;
+      }
+      if (!s) continue;
+      s.seen = true;
+      s.phase = v.phase;
+      const m = s.m;
+      this.aim(v, extra, m, s.first);
+      let behind = this.flow.toGoal(m);
+      if (behind > LOST || behind < -LOST) {
+        this.flow.remove(m);
+        s = this.launch(v);
+        if (!s) continue;
+        this.aim(v, extra, s.m, 0);
+        behind = this.flow.toGoal(s.m);
+      }
+      s.m.parked = s.m.dwell > 0 || (v.phase === 'work' && behind < 1);
+      s.m.blue = v.phase === 'out' && EMERGENCY.has(v.kind);
+      s.m.pace = this.pace(v.kind, s.m.legs[s.m.leg]!.seg) * (1 + Math.max(0, Math.min(1, behind / 30)));
+    }
+    for (const s of this.out.values()) {
+      if (s.seen) continue;
+      if (s.m.gone) {
+        this.out.delete(s.id);
+        continue;
+      }
+      // Its work is done: it drives the rest of the way home, then is gone.
+      const m = s.m;
+      s.over += dt;
+      m.goalLeg = m.legs.length - 1;
+      const l = m.legs[m.goalLeg]!;
+      m.goalT = Math.abs(l.s1 - l.s0);
+      m.blue = m.parked = false;
+      const left = this.flow.toGoal(m);
+      if (left < 1 || left > LOST || s.over > HOME_TICKS) m.leaving = true;
+    }
+    this.flow.advance(displayTick);
+    this.counts.clear();
     this.positions.clear();
-    for (const v of this.world.vehicles) {
-      const mesh = this.meshes.get(v.kind);
-      if (!mesh) continue;
-      const at = this.locate(v, extra);
-      if (!at) continue;
-      const i = counts.get(v.kind) ?? 0;
-      if (i >= MAX) continue;
-      this.p.set(at.x, this.world.roadHeight(at.seg, at.s, at.x, at.z) + 0.25, at.z);
-      this.q.setFromAxisAngle(this.up, -at.heading);
-      this.m.compose(this.p, this.q, this.s);
-      mesh.setMatrixAt(i, this.m);
-      counts.set(v.kind, i + 1);
-      this.positions.set(v.id, {
-        x: at.x,
-        y: this.p.y,
-        z: at.z,
-        kind: v.kind,
-        phase: v.phase,
-        heading: at.heading,
-      });
+    for (const s of this.out.values()) {
+      const m = s.m;
+      const i = this.counts.get(s.kind) ?? 0;
+      if (m.gone || i >= MAX) continue;
+      this.meshes.get(s.kind)!.setMatrixAt(i, pose(this.m, m, 0.25));
+      this.counts.set(s.kind, i + 1);
+      this.lights.add(m, m.half, m.half, 0.75, s.kind === 'police' ? 0.9 : 1.05);
+      if (!s.seen) continue;
+      const at = s.at;
+      at.x = m.x;
+      at.y = m.y + 0.25;
+      at.z = m.z;
+      at.heading = m.heading;
+      // Not at work until it is seen to have got there.
+      at.phase = s.phase === 'work' && !m.parked ? 'out' : s.phase;
+      this.positions.set(s.id, at);
     }
     for (const [kind, mesh] of this.meshes) {
-      mesh.count = counts.get(kind) ?? 0;
+      mesh.count = this.counts.get(kind) ?? 0;
       uploadInstances(mesh);
     }
   }

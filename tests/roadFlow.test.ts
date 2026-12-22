@@ -1,0 +1,93 @@
+/**
+ * The visible traffic keeps moving (the polish round). A small town's streets had filled bumper to
+ * bumper by the first afternoon and never moved again: a car waited in the middle of a junction for
+ * room on the road beyond, and nobody else could ever cross it.
+ */
+import { describe, expect, it } from 'vitest';
+import { GIVE_UP_TICKS } from '../src/render/roadFlow';
+import { collisions, drawn, streets, type Streets } from './streets';
+
+const ASHTON = new URL('../Saves/Ashton.citybloom', import.meta.url);
+const RAIL = new URL('./fixtures/streets/rail.citybloom', import.meta.url);
+
+/** Play a city on for `ticks`: how long anyone stood still, who ran into whom, and who hopped or spun. */
+function play(s: Streets, ticks: number, dt: number) {
+  const last = new Map<number, { x: number; z: number; h: number }>();
+  const out = { cars: 0, frames: 0, samples: 0, longest: 0, hits: 0, hops: 0, spins: 0, night: Infinity };
+  const end = s.tick + ticks;
+  while (s.tick < end) {
+    s.step(dt);
+    out.frames++;
+    for (const c of s.traffic.cars) {
+      out.longest = Math.max(out.longest, c.waited);
+      const p = last.get(c.id);
+      if (p) {
+        // The fastest road is 5 m a tick.
+        if (Math.hypot(c.x - p.x, c.z - p.z) > 5.2 * dt + 0.6) out.hops++;
+        const turn = Math.abs(Math.atan2(Math.sin(c.heading - p.h), Math.cos(c.heading - p.h)));
+        if (turn > 0.3 + 0.7 * dt) out.spins++;
+      }
+      last.set(c.id, { x: c.x, z: c.z, h: c.heading });
+    }
+    if (out.frames % 20) continue;
+    out.samples++;
+    out.cars += s.traffic.cars.length;
+    out.hits += collisions(drawn(s)).length;
+    if (s.hour > 2 && s.hour < 4) out.night = Math.min(out.night, s.traffic.cars.length);
+  }
+  return out;
+}
+
+describe('visible traffic', () => {
+  for (const [name, file, fps] of [
+    ['a small town (Ashton)', ASHTON, 60],
+    ['a town with trams, buses, a roundabout and a railway', RAIL, 60],
+    ['the same town on a slow machine', RAIL, 12],
+  ] as const)
+    it(`flows for a day and a half in ${name}: nobody stands for ever, nobody drives through anybody`, () => {
+      const s = streets(file);
+      const r = play(s, 2160, 8 / fps);
+      expect(r.cars / r.samples, 'cars out').toBeGreaterThan(20);
+      // A car that gets nowhere for this long turns off, so no jam can last.
+      expect(r.longest, 'the longest anyone stood still, ticks').toBeLessThan(GIVE_UP_TICKS * 1.5 + 2);
+      expect(s.flow.gaveUp, 'cars that had to').toBeLessThan(12);
+      expect(r.night, 'cars still out in the small hours').toBeLessThan(25);
+      expect(r.hits / r.samples, 'vehicles inside each other at a time').toBeLessThan(0.05);
+      expect(r.hops, 'cars that hopped sideways').toBe(0);
+      expect(r.spins, 'cars that turned in one frame').toBe(0);
+    }, 120_000);
+
+  it('stands still while the game is paused', () => {
+    const s = streets(RAIL);
+    for (let i = 0; i < 600; i++) s.step(0.4);
+    const before = JSON.stringify(drawn(s));
+    for (let i = 0; i < 5; i++) s.step(0);
+    expect(JSON.stringify(drawn(s))).toBe(before);
+  });
+
+  it('keeps cars off a street closed to them', () => {
+    const s = streets(ASHTON);
+    for (let i = 0; i < 1500; i++) s.step(0.4);
+    const busy = new Map<number, number>();
+    for (const c of s.traffic.cars) busy.set(c.legs[c.leg]!.seg, (busy.get(c.legs[c.leg]!.seg) ?? 0) + 1);
+    const [street] = [...busy].sort((a, b) => b[1] - a[1])[0]!;
+    // On it already, or halfway round the corner into it.
+    const on = new Set(
+      s.traffic.cars
+        .filter((c) => c.legs[c.leg]!.seg === street || c.join?.b.seg === street || c.go >= 0)
+        .map((c) => c.id),
+    );
+    expect(on.size).toBeGreaterThan(0);
+    s.flow.closeStreets(new Set([street]));
+    let came = 0;
+    for (let i = 0; i < 1500; i++) {
+      s.step(0.4);
+      for (const c of s.traffic.cars)
+        if (c.legs[c.leg]!.seg === street && !on.has(c.id) && !c.join) {
+          came++;
+          on.add(c.id);
+        }
+    }
+    expect(came, 'cars that drove into it').toBe(0);
+  });
+});

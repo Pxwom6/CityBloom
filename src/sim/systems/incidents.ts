@@ -12,6 +12,7 @@ import { HEALTH } from '../../data/balance';
 import { POLICY_EFFECTS } from '../../data/policies';
 import {
   despawnVehicle,
+  driveTicks,
   registerVehicleKind,
   route,
   sendHome,
@@ -33,7 +34,8 @@ const dijkstra = new Dijkstra();
 
 /**
  * Send the nearest free vehicle of a service to a building: a Dijkstra outward from the building
- * finds the closest station (by travel time) that still has a vehicle at home.
+ * finds the closest station (by travel time) that still has a vehicle at home. With `by`, only if it
+ * would be there before that tick.
  */
 export function dispatch(
   sim: Sim,
@@ -41,6 +43,7 @@ export function dispatch(
   vehicle: VehicleKind,
   targetId: number,
   ref = 0,
+  by = Infinity,
 ): Vehicle | null {
   const s = sim.state;
   const target = s.buildings.get(targetId);
@@ -79,10 +82,33 @@ export function dispatch(
   if (found < 0) return null;
   const home = s.civics.get(found)!;
   const legs = route(sim, home.access!, acc);
-  if (!legs) return null;
+  if (!legs || s.tick + driveTicks(sim, vehicle, legs) >= by) return null;
   const v = spawnVehicle(sim, vehicle, home.id, targetId, legs);
   v.ref = ref;
   return v;
+}
+
+/**
+ * Does the town of a weekly challenge keep the rules it was set with (`emergencyChallengeWeek`)? Then a
+ * call is tried once, by any ambulance however far, and pollution makes calls without a limit: until its
+ * challenge ends, as its run records it. A town played on after that is like any other.
+ */
+function firstRules(sim: Sim): boolean {
+  const s = sim.state;
+  const week = s.options.challenge?.week;
+  if (week === undefined || week >= SERVICES.emergencyChallengeWeek) return false;
+  const end = s.scenario?.end ?? -1;
+  return end < 0 || s.tick <= end;
+}
+
+/**
+ * Send an ambulance to an emergency if one can be there in time. A free one too far off stays for the
+ * patients it can save, and the call is tried again every hour until its time is up.
+ */
+export function callAmbulance(sim: Sim, inc: Incident): void {
+  const by = firstRules(sim) ? Infinity : inc.deadline;
+  const v = dispatch(sim, 'health', 'ambulance', inc.building, inc.id, by);
+  if (v) inc.responder = v.id;
 }
 
 /** Hourly chance a building catches fire by itself. */
@@ -107,15 +133,27 @@ export function ignite(sim: Sim, b: Building): void {
 
 /**
  * The chance an ambulance is called to a home this hour: a small base rate plus a share of the new
- * cases the usual causes make (so pollution brings ambulances). Fallout's cases are left out: under a
- * plume they would make a flood of calls, each unanswered one a resident lost.
+ * cases the usual causes make (so pollution brings ambulances), up to a limit per resident: a big
+ * city under its smog would otherwise call for more ambulances than it could ever run. Fallout's
+ * cases are left out: under a plume they would make a flood of calls, each unanswered one a resident lost.
  */
 export function emergencyChance(sim: Sim, b: Building): number {
-  return Math.min(
-    0.3,
-    SERVICES.emergencyRate * b.pop +
-      SERVICES.emergencyPerCase * (b.pop - b.sick) * (usualSicknessRate(sim, b) - HEALTH.baseRate),
-  );
+  const well = b.pop - b.sick;
+  let polluted = SERVICES.emergencyPerCase * well * (usualSicknessRate(sim, b) - HEALTH.baseRate);
+  if (!firstRules(sim)) polluted = Math.min(polluted, SERVICES.emergencyPollutedMax * well);
+  return Math.min(0.3, SERVICES.emergencyRate * b.pop + polluted);
+}
+
+/** Medical emergencies no ambulance is on its way to, in the order the calls came in. */
+export function waitingEmergencies(sim: Sim): Incident[] {
+  const s = sim.state;
+  return [...s.incidents.values()]
+    .filter((inc) => {
+      if (inc.kind !== 'emergency') return false;
+      const v = inc.responder ? s.vehicles.get(inc.responder) : undefined;
+      return !(v && v.phase === 'out' && v.ref === inc.id);
+    })
+    .sort((a, b) => a.id - b.id);
 }
 
 /**
@@ -135,13 +173,14 @@ export function crimeRisk(sim: Sim, b: Building): number {
   );
 }
 
-/** Hourly: roll fires, crimes and emergencies; retry dispatch for fires still waiting. */
+/** Hourly: roll fires, crimes and emergencies; retry dispatch for fires and patients still waiting. */
 export function incidentsHour(sim: Sim): void {
   const s = sim.state;
   const rng = sim.rng.events;
   const engines = new Set<number>();
   for (const v of s.vehicles.values()) if (v.kind === 'fire') engines.add(v.target);
   for (const id of s.burning) if (!engines.has(id)) dispatch(sim, 'fire', 'fire', id);
+  if (!firstRules(sim)) for (const inc of waitingEmergencies(sim)) callAmbulance(sim, inc);
   for (const b of [...s.buildings.values()]) {
     if (b.state !== BState.Active && b.state !== BState.Abandoned) continue;
     if (b.fire <= 0 && rng.chance(fireRisk(sim, b))) ignite(sim, b);
@@ -170,8 +209,7 @@ export function incidentsHour(sim: Sim): void {
         responder: 0,
       };
       s.incidents.set(inc.id, inc);
-      const v = dispatch(sim, 'health', 'ambulance', b.id, inc.id);
-      if (v) inc.responder = v.id;
+      callAmbulance(sim, inc);
     }
     b.rubbleH = 0;
   }

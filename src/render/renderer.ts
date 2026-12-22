@@ -39,6 +39,8 @@ import { GarbageProps } from './props';
 import { EffectsRenderer } from './effects';
 import { RoadTint } from './roadTint';
 import { TrafficRenderer } from './traffic';
+import { RoadFlow } from './roadFlow';
+import { VehicleLights } from './vehicleLights';
 import { TransitRenderer } from './transit';
 import { PortRenderer } from './ports';
 import { UnitRenderer, type UnitQuality } from './units';
@@ -145,6 +147,8 @@ export class GameRenderer {
   readonly garbage: GarbageProps;
   readonly effects: EffectsRenderer;
   readonly traffic: TrafficRenderer;
+  /** The lights of everything that moves, after dark. */
+  readonly vehicleLights = new VehicleLights();
   /** Milliseconds per frame the visible cars take to move (smoothed). */
   trafficMs = 0;
   readonly transit: TransitRenderer;
@@ -259,7 +263,9 @@ export class GameRenderer {
     this.scene.add(this.buildings.group);
     this.civics = new CivicRenderer(world, this.buildings.lodMaterials);
     this.scene.add(this.civics.group);
-    this.vehicles = new VehicleRenderer(world);
+    // Everything on the roads moves by one set of rules (render/roadFlow.ts).
+    const flow = new RoadFlow(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
+    this.vehicles = new VehicleRenderer(world, flow, this.vehicleLights);
     this.scene.add(this.vehicles.group);
     this.icons = new IconRenderer(world);
     this.scene.add(this.icons.points);
@@ -273,25 +279,23 @@ export class GameRenderer {
     this.scene.add(this.effects.group);
     this.coverageMap = new RoadTint((x, z) => world.heightAt(x, z), 'diverging', 0.85);
     this.scene.add(this.coverageMap.group);
-    this.traffic = new TrafficRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
+    this.traffic = new TrafficRenderer(world, flow.shape.heightOn, flow, this.vehicleLights);
+    this.traffic.group.add(this.vehicleLights.points);
     this.scene.add(this.traffic.group);
-    this.pedestrians = new PedestrianRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
+    this.pedestrians = new PedestrianRenderer(world, flow.shape.heightOn, flow);
     this.scene.add(this.pedestrians.group);
     this.disasters = new DisasterRenderer(world, this.calm);
     this.scene.add(this.disasters.group);
-    this.transit = new TransitRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
+    this.transit = new TransitRenderer(world, flow.shape.heightOn, flow, this.vehicleLights);
     this.scene.add(this.transit.group);
-    this.railVehicles = new RailVehicleRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
+    this.railVehicles = new RailVehicleRenderer(world, flow.shape.heightOn, flow, this.vehicleLights);
     this.scene.add(this.railVehicles.group);
-    // Level-crossing barriers come down while a train is near, and cars wait (Phase 2 review).
+    // Level-crossing barriers come down while a train is near, and the road waits (Phase 2 review).
     this.crossings = new CrossingRenderer(this.roads);
     this.railVehicles.group.add(this.crossings.mesh);
-    this.traffic.closedCrossings = this.railVehicles.holding;
-    this.traffic.barrierDown = (node) => this.crossings.downShare(node);
-    this.traffic.trainEta = this.railVehicles.eta;
-    // Trams and cars keep out of each other's way (Phase 2 review).
-    this.traffic.trams = this.railVehicles.tramBodies;
-    this.railVehicles.traffic = this.traffic;
+    flow.closedCrossings = this.railVehicles.closed;
+    flow.barrierDown = (node) => this.crossings.downShare(node);
+    flow.trainEta = this.railVehicles.eta;
     this.ports = new PortRenderer(world);
     this.scene.add(this.ports.group);
     this.units = new UnitRenderer(world);
@@ -302,6 +306,7 @@ export class GameRenderer {
       for (const id of world.net.segHash.queryPoint(x, z, r))
         if (world.net.curve(id).project({ x, z }).d <= r) yield id;
     });
+    this.traffic.clearance = this.battleStreets.carShare;
     this.scene.add(this.battle.group);
     this.supers = new SuperEffects(world);
     this.scene.add(this.supers.group);
@@ -943,22 +948,27 @@ export class GameRenderer {
     const dark = this.world.stats.war?.supers?.blackout ? 0.15 : 1;
     this.buildings.update(l.night * dark, this.camera.position);
     this.civics.update(this.camera.position, this.buildings.range);
-    this.vehicles.update(this.world.displayTick);
-    this.traffic.night = l.night;
+    this.vehicleLights.night = l.night;
+    this.vehicleLights.begin();
     const t0 = performance.now();
+    this.vehicles.update(this.world.displayTick);
     this.traffic.update(this.world.displayTick);
-    // Visible cars' own cost (M19: following and giving way), smoothed.
+    // What everything on the roads costs (M19: following and giving way), smoothed. Whoever comes
+    // first at a tick moves them all.
     this.trafficMs = this.trafficMs * 0.9 + (performance.now() - t0) * 0.1;
     this.pedestrians.update(this.world.displayTick, this.controller.current);
     this.streetLights.update(l.night, this.controller.current.distance);
     this.transit.update(this.world.displayTick);
     this.railVehicles.update(this.world.displayTick);
+    this.vehicleLights.end();
     this.crossings.update(this.world.displayTick, this.railVehicles.closed);
     this.ports.update(this.world.displayTick);
     this.units.update(this.world.displayTick, this.camera.position, l.night);
     // The town clears the streets where a battle is being fought.
-    if (this.battleStreets.update(this.units.field, this.world.displayTick))
+    if (this.battleStreets.update(this.units.field, this.world.displayTick)) {
       this.pedestrians.closedStreets = this.battleStreets.streets;
+      this.traffic.flow.closeStreets(this.battleStreets.streets);
+    }
     this.icons.update(this.time, this.buildings.heights, this.civics.heights);
     this.garbage.update();
     // Small things out of both passes from where they'd be specks (M26): piles of bags a metre
@@ -971,7 +981,7 @@ export class GameRenderer {
     // a few per cent of shading for a millisecond of the GPU's time (M27).
     this.terrain.uniforms.uGroundDetail.value = this.groundDetail * (1 - smoothstep(1600, 2400, dist));
     const bufH = this.renderer.getDrawingBufferSize(this.tmpSize).y;
-    this.traffic.setScale(bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
+    this.vehicleLights.setScale(bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
     const pxPerMetre = bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     // Smoke, dust and flood water aren't lights: they take the light of the hour (M26).
     const smokeLight = 0.35 + 0.65 * l.light;

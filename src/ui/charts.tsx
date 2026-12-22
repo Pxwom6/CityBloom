@@ -1,5 +1,6 @@
 import type { ChronicleEvent } from '../sim/systems/chronicle';
 import { useState } from 'preact/hooks';
+import { axisMargin, axisTicks, type AxisKind } from './chartAxis';
 
 /**
  * Small SVG charts for the budget (one axis each, thin marks, recessive grid, hover tooltip).
@@ -12,25 +13,12 @@ export interface Point {
 
 const W = 300;
 const H = 120;
-const PAD = { l: 44, r: 8, t: 10, b: 20 };
-
-function niceTicks(min: number, max: number, count = 3): number[] {
-  if (min === max) max = min + 1;
-  const span = max - min;
-  const step0 = span / count;
-  const mag = Math.pow(10, Math.floor(Math.log10(step0)));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0) ?? mag * 10;
-  const out: number[] = [];
-  const top = Math.ceil(max / step - 1e-9) * step;
-  for (let v = Math.floor(min / step + 1e-9) * step; v <= top + step * 1e-6; v += step)
-    out.push(Math.round(v * 1e6) / 1e6);
-  if (out.length < 2) out.push(out[0]! + step);
-  return out;
-}
+const PAD = { r: 8, t: 10, b: 20 };
 
 export function compactMoney(v: number): string {
   const a = Math.abs(v);
   const sign = v < 0 ? '−' : '';
+  if (a >= 1e9) return `${sign}$${(a / 1e9).toFixed(2)}B`;
   if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(1)}M`;
   if (a >= 1e3) return `${sign}$${(a / 1e3).toFixed(a >= 1e4 ? 0 : 1)}k`;
   return `${sign}$${Math.round(a)}`;
@@ -38,25 +26,26 @@ export function compactMoney(v: number): string {
 
 function Frame(props: {
   ticks: number[];
+  labels: string[];
+  /** Left edge of the plot: the labels stand before it. */
+  left: number;
   y: (v: number) => number;
   children: preact.ComponentChildren;
   title: string;
-  fmt?: (v: number) => string;
 }) {
-  const fmt = props.fmt ?? compactMoney;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} class="chart" role="img" aria-label={props.title}>
-      {props.ticks.map((t) => (
+      {props.ticks.map((t, i) => (
         <g key={t}>
           <line
-            x1={PAD.l}
+            x1={props.left}
             x2={W - PAD.r}
             y1={props.y(t)}
             y2={props.y(t)}
             class={t === 0 ? 'chart-base' : 'chart-grid'}
           />
-          <text x={PAD.l - 6} y={props.y(t) + 3} class="chart-tick" text-anchor="end">
-            {fmt(t)}
+          <text x={props.left - 6} y={props.y(t) + 3} class="chart-tick" text-anchor="end">
+            {props.labels[i]}
           </text>
         </g>
       ))}
@@ -70,16 +59,17 @@ export function LineChart({ points, title }: { points: Point[]; title: string })
   const [hover, setHover] = useState<number | null>(null);
   if (points.length < 2) return <div class="chart-empty">History appears after the first month closes.</div>;
   const vals = points.map((p) => p.value);
-  const ticks = niceTicks(Math.min(0, ...vals), Math.max(...vals));
+  const { ticks, labels } = axisTicks(Math.min(0, ...vals), Math.max(...vals), 'money');
+  const left = axisMargin(labels);
   const lo = ticks[0]!;
   const hi = ticks[ticks.length - 1]!;
-  const x = (i: number) => PAD.l + ((W - PAD.l - PAD.r) * i) / (points.length - 1);
+  const x = (i: number) => left + ((W - left - PAD.r) * i) / (points.length - 1);
   const y = (v: number) => PAD.t + (H - PAD.t - PAD.b) * (1 - (v - lo) / (hi - lo || 1));
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
   const hp = hover !== null ? points[hover] : null;
   return (
     <div class="chart-wrap">
-      <Frame ticks={ticks} y={y} title={title}>
+      <Frame ticks={ticks} labels={labels} left={left} y={y} title={title}>
         <path d={d} class="chart-line" />
         {hover !== null && hp && (
           <g>
@@ -87,16 +77,16 @@ export function LineChart({ points, title }: { points: Point[]; title: string })
             <circle cx={x(hover)} cy={y(hp.value)} r={4} class="chart-dot" />
           </g>
         )}
-        <text x={PAD.l} y={H - 4} class="chart-tick">
+        <text x={left} y={H - 4} class="chart-tick">
           {points[0]!.label}
         </text>
         <text x={W - PAD.r} y={H - 4} class="chart-tick" text-anchor="end">
           {points[points.length - 1]!.label}
         </text>
         <rect
-          x={PAD.l}
+          x={left}
           y={PAD.t}
-          width={W - PAD.l - PAD.r}
+          width={W - left - PAD.r}
           height={H - PAD.t - PAD.b}
           fill="transparent"
           onMouseMove={(e) => {
@@ -121,24 +111,25 @@ export function BarChart({ points, title }: { points: Point[]; title: string }) 
   const [hover, setHover] = useState<number | null>(null);
   if (!points.length) return <div class="chart-empty">No months closed yet.</div>;
   const vals = points.map((p) => p.value);
-  const ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals));
+  const { ticks, labels } = axisTicks(Math.min(0, ...vals), Math.max(0, ...vals), 'money');
+  const left = axisMargin(labels);
   const lo = ticks[0]!;
   const hi = ticks[ticks.length - 1]!;
   const y = (v: number) => PAD.t + (H - PAD.t - PAD.b) * (1 - (v - lo) / (hi - lo || 1));
-  const slot = (W - PAD.l - PAD.r) / points.length;
+  const slot = (W - left - PAD.r) / points.length;
   const bw = Math.max(2, Math.min(14, slot - 2));
   const hp = hover !== null ? points[hover] : null;
   return (
     <div class="chart-wrap">
-      <Frame ticks={ticks} y={y} title={title}>
+      <Frame ticks={ticks} labels={labels} left={left} y={y} title={title}>
         {points.map((p, i) => {
-          const x0 = PAD.l + slot * i + (slot - bw) / 2;
+          const x0 = left + slot * i + (slot - bw) / 2;
           const top = Math.min(y(p.value), y(0));
           const h = Math.max(1, Math.abs(y(p.value) - y(0)));
           return (
             <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
               <rect
-                x={PAD.l + slot * i}
+                x={left + slot * i}
                 y={PAD.t}
                 width={slot}
                 height={H - PAD.t - PAD.b}
@@ -156,7 +147,7 @@ export function BarChart({ points, title }: { points: Point[]; title: string }) 
             </g>
           );
         })}
-        <text x={PAD.l} y={H - 4} class="chart-tick">
+        <text x={left} y={H - 4} class="chart-tick">
           {points[0]!.label}
         </text>
         <text x={W - PAD.r} y={H - 4} class="chart-tick" text-anchor="end">
@@ -202,8 +193,8 @@ export function TimeChart(props: {
   to: number;
   markers: TimeMarker[];
   fmt: (v: number) => string;
-  /** Axis ticks (compact), when they need a shorter form than the tooltip. */
-  tickFmt?: (v: number) => string;
+  /** What the axis counts (the tooltip's own form is `fmt`). */
+  axis: AxisKind;
   monthLabel: (m: number) => string;
   /** Keep 0 on the axis (counts and rates); money can dip below it. */
   floor?: number;
@@ -217,11 +208,12 @@ export function TimeChart(props: {
   let hi = Math.max(...vals);
   if (props.floor !== undefined) lo = Math.min(lo, props.floor);
   if (props.ceil !== undefined) hi = Math.max(hi, props.ceil);
-  const ticks = niceTicks(lo, hi);
+  const { ticks, labels } = axisTicks(lo, hi, props.axis);
+  const left = axisMargin(labels);
   const tlo = ticks[0]!;
   const thi = ticks[ticks.length - 1]!;
   const span = Math.max(1, props.to - props.from);
-  const x = (m: number) => PAD.l + ((W - PAD.l - PAD.r) * (m - props.from)) / span;
+  const x = (m: number) => left + ((W - left - PAD.r) * (m - props.from)) / span;
   const y = (v: number) => PAD.t + (H - PAD.t - PAD.b) * (1 - (v - tlo) / (thi - tlo || 1));
   const markers = props.markers.filter((m) => m.month >= props.from && m.month <= props.to);
   const hi2 = hover !== null ? idx[hover]! : null;
@@ -241,7 +233,7 @@ export function TimeChart(props: {
           ))}
         </div>
       )}
-      <Frame ticks={ticks} y={y} title={props.title} fmt={props.tickFmt ?? props.fmt}>
+      <Frame ticks={ticks} labels={labels} left={left} y={y} title={props.title}>
         {markers.map((m, k) => (
           <g key={k} class={`chart-marker ${m.kind}`}>
             <line x1={x(m.month)} x2={x(m.month)} y1={PAD.t} y2={H - PAD.b} />
@@ -283,16 +275,16 @@ export function TimeChart(props: {
             ))}
           </g>
         )}
-        <text x={PAD.l} y={H - 4} class="chart-tick">
+        <text x={left} y={H - 4} class="chart-tick">
           {props.monthLabel(props.from)}
         </text>
         <text x={W - PAD.r} y={H - 4} class="chart-tick" text-anchor="end">
           {props.monthLabel(props.to)}
         </text>
         <rect
-          x={PAD.l}
+          x={left}
           y={PAD.t}
-          width={W - PAD.l - PAD.r}
+          width={W - left - PAD.r}
           height={H - PAD.t - PAD.b}
           fill="transparent"
           onMouseMove={(e) => {

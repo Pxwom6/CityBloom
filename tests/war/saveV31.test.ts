@@ -14,7 +14,8 @@ import { newSim } from '../helpers';
  *
  * Its war with a neighbour is still open, so from step 6 on it grows weary and its approval (and what
  * hangs on it: demand, the chronicle) moves: the golden below was rewritten once for that, and only
- * those parts and the war's own (the weariness it now keeps) differ.
+ * those parts and the war's own (the weariness it now keeps) differ. It was rewritten again on
+ * 22 December 2026 for the ambulances' calls (`saveV32.test.ts` says how that was proved).
  */
 const V30 = 'tests/fixtures/war/v30-war.citybloom';
 /** What that save plays on to: the parts of its state after two months, but the version. `GOLDEN=write` rewrites it. */

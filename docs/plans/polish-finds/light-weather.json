@@ -1,328 +1,296 @@
 [
- {
-  "id": "ao-stripes-weave",
-  "title": "Horizontal stripes on High, and a cloth-like weave on Medium, lie over the ground, walls and snow",
-  "kind": "visual",
-  "severity": "high",
-  "seen": true,
-  "steps": "Load public/demo.citybloom, 13:00, setWeatherLook winter clear with snow 0.8, setCamera({x:1024,z:1000,distance:260,yaw:0.6,tilt:0.2}), window 1280x800, High: broad grey stripes cross the whole snowfield. Medium at 960x600 with setCamera('street'): a woven mesh over grass, walls and roofs, in summer too. setPost({aoSamples:0}) removes it. A window of odd size (1333x777) shows no stripes.",
-  "why": "The stripes sit still on the screen while the town slides underneath when you pan, so it looks like a dirty screen or a broken graphics card. It is there at every zoom closer than about 900 m on High and 600 m on Medium, and strongest on snow.",
-  "files": [
-   "src/render/post.ts:258",
-   "src/render/post.ts:264",
-   "src/render/post.ts:328",
-   "src/render/post.ts:315",
-   "src/client/settings.ts:263"
-  ],
-  "fix": "The half-resolution occlusion pass reads the full-size, nearest-filtered depth exactly on the border between two texels whenever the window's size is even, so rounding picks one row or the other in bands and the normals come out wrong. Read at a texel's centre: use `vUv + 0.5 * uTexel` for the depth read, the position and the neighbour reads in makeAo. I tried exactly that by patching the served shader: the mean step between rows of ground fell from 2.65 to 0.42 (Medium, mid view) and 0.56 to 0.22 (High), and the stripes were gone. Medium also needs its blur on (aoBlur) or a small 2x2 blur, because its 4 taps still leave a faint dither far off. Occlusion should also fade out past 1-2 km, where the hills go grey. Test: a GPU e2e that measures the row-to-row step on flat snow at an even window size, with occlusion on against off.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/aofix/sheet.png (now against patched); /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/weather/13-snowclear-near.png; /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/ao/medium-crop.png",
-  "verdict": {
-   "id": "ao-stripes-weave",
-   "real": true,
-   "severity": "high",
-   "reason": "Tried to refute it with my own band measure (row mean against its 25-row average on open ground, demo town, 13:00). High 1280x800 snow, distance 260: 1.51 with occlusion on, 0.19 off. Summer grass: 1.33 against 0.30. Medium 960x600: 3.31 against 0.25. An odd window (1333x777) shows no difference (0.19 against 0.18), which fits the stated cause. It is not only a low-density effect: at device pixel ratio 2, as on the owner's Mac, it is still 0.96 against 0.12. The stripes are plain in the pictures, faintly even in ordinary summer views with the interface on. At the 'street' camera my measure was swamped by buildings, so there I rely on the finder's pictures. DECISIONS (M26) chose half-resolution occlusion with no blur on Medium, but not this pattern, and Known issues doesn't list it.",
-   "cause": "src/render/post.ts:258 (also 264-271, the neighbour reads): with an even drawing buffer the half-size target (post.ts:328) puts every vUv exactly on the border between two texels of the nearest-filtered full-size depth (post.ts:326-327), so rounding picks one row or the other in bands and P and N come out wrong. Medium has no blur to hide it (src/client/settings.ts:263)."
+  {
+    "id": "ao-stripes-weave",
+    "title": "Horizontal stripes on High, and a cloth-like weave on Medium, lie over the ground, walls and snow",
+    "kind": "visual",
+    "severity": "high",
+    "seen": true,
+    "steps": "Load public/demo.citybloom, 13:00, setWeatherLook winter clear with snow 0.8, setCamera({x:1024,z:1000,distance:260,yaw:0.6,tilt:0.2}), window 1280x800, High: broad grey stripes cross the whole snowfield. Medium at 960x600 with setCamera('street'): a woven mesh over grass, walls and roofs, in summer too. setPost({aoSamples:0}) removes it. A window of odd size (1333x777) shows no stripes.",
+    "why": "The stripes sit still on the screen while the town slides underneath when you pan, so it looks like a dirty screen or a broken graphics card. It is there at every zoom closer than about 900 m on High and 600 m on Medium, and strongest on snow.",
+    "files": [
+      "src/render/post.ts:258",
+      "src/render/post.ts:264",
+      "src/render/post.ts:328",
+      "src/render/post.ts:315",
+      "src/client/settings.ts:263"
+    ],
+    "fix": "The half-resolution occlusion pass reads the full-size, nearest-filtered depth exactly on the border between two texels whenever the window's size is even, so rounding picks one row or the other in bands and the normals come out wrong. Read at a texel's centre: use `vUv + 0.5 * uTexel` for the depth read, the position and the neighbour reads in makeAo. I tried exactly that by patching the served shader: the mean step between rows of ground fell from 2.65 to 0.42 (Medium, mid view) and 0.56 to 0.22 (High), and the stripes were gone. Medium also needs its blur on (aoBlur) or a small 2x2 blur, because its 4 taps still leave a faint dither far off. Occlusion should also fade out past 1-2 km, where the hills go grey. Test: a GPU e2e that measures the row-to-row step on flat snow at an even window size, with occlusion on against off.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/aofix/sheet.png (now against patched); /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/weather/13-snowclear-near.png; /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/ao/medium-crop.png",
+    "verdict": {
+      "id": "ao-stripes-weave",
+      "real": true,
+      "severity": "high",
+      "reason": "Tried to refute it with my own band measure (row mean against its 25-row average on open ground, demo town, 13:00). High 1280x800 snow, distance 260: 1.51 with occlusion on, 0.19 off. Summer grass: 1.33 against 0.30. Medium 960x600: 3.31 against 0.25. An odd window (1333x777) shows no difference (0.19 against 0.18), which fits the stated cause. It is not only a low-density effect: at device pixel ratio 2, as on the owner's Mac, it is still 0.96 against 0.12. The stripes are plain in the pictures, faintly even in ordinary summer views with the interface on. At the 'street' camera my measure was swamped by buildings, so there I rely on the finder's pictures. DECISIONS (M26) chose half-resolution occlusion with no blur on Medium, but not this pattern, and Known issues doesn't list it.",
+      "cause": "src/render/post.ts:258 (also 264-271, the neighbour reads): with an even drawing buffer the half-size target (post.ts:328) puts every vUv exactly on the border between two texels of the nearest-filtered full-size depth (post.ts:326-327), so rounding picks one row or the other in bands and P and N come out wrong. Medium has no blur to hide it (src/client/settings.ts:263)."
+    }
+  },
+  {
+    "id": "fog-blanks-overview",
+    "title": "In thick fog the whole-city view is a blank sheet with a few black dots on it",
+    "kind": "visual",
+    "severity": "high",
+    "seen": true,
+    "steps": "Demo town, setCamera('overview') (distance 2750), 09:00, setWeatherLook({kind:'fog',strength:1,season:[0,0,1,0],snow:0,wet:0,winter:0}): nothing but pale blue and black specks. At strength 0.85 only the river and faint roads show. At 0.5 it is fine.",
+    "why": "The town vanishes for 3-8 game hours, and the only things left are chimney smoke puffs, which look like dirt. Spells roll a strength of 0.35-1 on normal weather, so about one fog in four is 0.85 or worse.",
+    "files": [
+      "src/render/renderer.ts:880",
+      "src/render/renderer.ts:884",
+      "src/render/renderer.ts:885",
+      "src/render/effects.ts:65",
+      "src/render/effects.ts:114"
+    ],
+    "fix": "Weather fog multiplies the fog distances by up to 0.08 and 0.2, so at 2750 m the far limit is 1925 m, nearer than the town. Keep the far limit beyond the ground being looked at, for example fog.far = max(fog.far, distance * 1.9) after the weather factors, so fog at the camera's target never passes about 60 %. Make the smoke and flame points take scene fog (fog: true with the fog chunks). Test: a unit test on the fog range (at any distance and strength the target's fog share stays under 0.65), and an e2e that the overview in full fog still has contrast.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/pop/fog100-overview.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/weather/13-fog-overview.png; mean brightness 0.84 against 0.65 on a clear noon",
+    "verdict": {
+      "id": "fog-blanks-overview",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced on the demo town at 09:00. At strength 1 the overview (2750 m) is a flat pale sheet with about ten dark smoke specks (spread of green 2.1, against 24.1 in clear weather); at 0.85 only a ghost of the river and roads is left (8.2); at 0.5 and 0.7 it reads well. It also blanks nearer in than reported: at 2000 m full fog is blank, and at 1500 m most of the town is gone. The usual 'city' view is fine at every strength. Lowered to medium: strengths roll 0.35-1 on normal weather, so about 23 % of fogs reach 0.85; a spell lasts 3-8 game hours (about 20-60 s at 1x); zooming in cures it. Nothing in DECISIONS says the blank view is meant.",
+      "cause": "src/render/renderer.ts:884-885: the weather factors (down to 0.08 and 0.2) are applied after the distance-based limits, so at 2750 m fog.far is about 1,925 m, nearer than the ground looked at. The smoke stays dark because its shader takes no scene fog (src/render/effects.ts:65-77)."
+    }
+  },
+  {
+    "id": "flood-glows-at-night",
+    "title": "Flood water glows in the dark, is covered in a grid of dots, and the lake shows through the top of it",
+    "kind": "visual",
+    "severity": "high",
+    "seen": true,
+    "steps": "?paused=1&seed=b&preset=lakes, dispatch {type:'disaster',kind:'flood',at:{x:618,z:969}}, advance 300, setCamera({x:600,z:980,distance:480,yaw:2.2,tilt:0.05}); look at noon, then at 22:30. Tornado: dispatch one at 22:30. Battle smoke: ?paused=1&scenario=holdline, stageBattle('max') at 21:30, camera at x 320, z 1150, distance 200.",
+    "why": "At night the flood is a bright pale sheet, twice as bright as the lake beside it. By day it is a perfect polka-dot pattern, and the lake keeps its clean blue outline as if the flood had a hole in it. The tornado's funnel and the smoke of shell hits are also pale grey-white in a dark town.",
+    "files": [
+      "src/render/disasters.ts:171",
+      "src/render/disasters.ts:180",
+      "src/render/disasters.ts:556",
+      "src/render/water.ts:102",
+      "src/render/disasters.ts:89",
+      "src/render/disasters.ts:118",
+      "src/render/disasters.ts:396",
+      "src/render/disasters.ts:488",
+      "src/render/battle.ts:43",
+      "src/render/renderer.ts:941"
+    ],
+    "fix": "DECISIONS says smoke and disaster dust take the light of the hour. The flood, funnel, wall cloud and crater shaders and the battle puffs were missed: give each the uLight uniform that the dust already gets (renderer.ts:940 passes it, battle.update isn't given it). Draw the flood after the lake (renderOrder above 5), and break up the glint grid with two waves that are not lined up on x and y. The debris recolour at line 396 replaces a string that is no longer in the shader, so it does nothing. Test: extend tests/light.test.ts to check every disaster and battle material has uLight and is dimmed at night, and that the flood's renderOrder is above the water's.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/disnight/sheet.png; at 22:30 flood [73,100,92], lake [20,62,81], grass [16,48,7]. Battle smoke: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/battle3/b2.png",
+    "verdict": {
+      "id": "flood-glows-at-night",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced on seed b, lakes. At 22:20 the flood is a bright pale blue and tan sheet beside a dark lake and near-black grass. By day and night it carries a regular grid of white dots, and the lake is drawn over it with its clean shoreline. The tornado's funnel and cloud are also pale grey at night, and shell-hit puffs in Hold the Line at 21:30 are pale grey-white, though small. DECISIONS:418 says smoke and disaster dust take the light of the hour, so these were missed, not chosen. The debris recolour is indeed a no-op: the string it replaces is not in the shader. Lowered to medium because floods, tornadoes and night battles are occasional and can be switched off, though the flood is ugly when it comes.",
+      "cause": "src/render/disasters.ts:171-184 (flood shader: no light uniform, and the glint at line 180 is a product of two axis-aligned sines, hence the grid); disasters.ts:556 (renderOrder 2, under the lake's 5 at src/render/water.ts:102); disasters.ts:97 and 126 (funnel and cloud fixed greys); disasters.ts:396 (replace matches nothing); src/render/battle.ts:51 with src/render/renderer.ts:941 (battle.update isn't given the light)."
+    }
+  },
+  {
+    "id": "street-names-swim",
+    "title": "Street names lag behind the map when you move, jump about, and are written across buildings",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Demo town, setCamera({x:420,z:640,distance:200,yaw:0.2,tilt:0}): 'Maple Avenue' is written across a tower and 'Chapel Avenue' across the power station. Hold D to pan and watch any name.",
+    "why": "While you pan, each name stays still for 6 frames, then leaps 80-146 px to catch up, so names slide off their roads and shudder. They also hop to another block of the street (jumps of +294 and +487 px). Names on the side of a tower look like shop signs in the wrong place.",
+    "files": ["src/client/labels.ts:29", "src/client/labels.ts:32", "src/client/labels.ts:53"],
+    "fix": "Choose which streets to name a few times a second as now, but place the chosen names every frame from their saved world point. Keep the same segment while it is still on screen. Hide a name whose road point is behind a building (the renderer's march from the camera, as pick does), or try the street's next segment. Test: a unit test with a stand-in camera that a chosen label moves on every update, and that one behind a tower isn't shown.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/labels/still.png; steps as [frames held, label px, map px]: [6,-81,-93], [6,-138,-146], [6,294,-132], [6,487,-84]",
+    "verdict": {
+      "id": "street-names-swim",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced both parts. Standing still at the given camera, 'Maple Avenue' is written across a tower and 'Chapel Avenue' across the power station. Holding D and reading every frame, each label holds for 6 frames and then steps 60-207 px, while the map moves 65-131 px in the same time. Labels also hop to another block: Chapel Avenue +310 and +466 px, Kiln Parade +749 px. The file's comment says the layer is refreshed a few times a second, which explains it, but DECISIONS has nothing that accepts the swimming. It happens on every pan closer than 330 m.",
+      "cause": "src/client/labels.ts:29 (positions are only worked out every 6th frame); labels.ts:41-49 (the segment nearest the view centre is chosen afresh each time, so a name hops); no test for a building in front before labels.ts:66."
+    }
+  },
+  {
+    "id": "sky-snaps-at-dusk",
+    "title": "Under cloud, the sky suddenly goes dark at 19:06 and suddenly light at 06:24",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Demo town, setCamera('city') then {tilt:-0.35}, setWeatherLook rain strength 1 (or winter:1 for a nuclear winter), step one minute at a time from 19:02 to 19:09 and from 06:20 to 06:27.",
+    "why": "In one game minute the whole sky, the far hills and the haze change colour, as if somebody flicked a switch. It happens at every dusk and dawn in cloud, rain, storm, snow or fog, and twice a day for as long as a nuclear winter lasts.",
+    "files": ["src/render/lighting.ts:338", "src/render/lighting.ts:339", "src/render/lighting.ts:340"],
+    "fix": "applyWeather picks the day or night cloud grey with `const dark = this.night > 0.5`. Blend instead: mix the two greys by `this.night` for both the zenith and the horizon. Test: in tests/light.test.ts, step the clock minute by minute through a day at overcast 0.95 and check the zenith and horizon never move more than a few levels in a minute.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/pop/rain-1905.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/pop/rain-1906.png; mean sky in rain 19:05 [188,168,176], 19:06 [138,98,109]; nuclear winter 06:23 [154,129,132], 06:24 [192,177,181]",
+    "verdict": {
+      "id": "sky-snaps-at-dusk",
+      "real": true,
+      "severity": "medium",
+      "reason": "Stepped minute by minute at the city camera tilted to -0.35. In rain the mean sky goes from [190,168,177] at 19:05 to [140,99,109] at 19:06; nuclear winter from [191,162,172] to [153,107,118]; snow at 0.5 does the same; clear weather changes by about 1 level. At dawn, rain goes from [144,120,120] at 06:23 to [193,181,184] at 06:24. One frame, twice a day, under any cloud. The haze and the water take the same horizon colour, so it shows without the sky in view too. Not deliberate. Note: the served build has it, but the repository's working tree already holds an uncommitted fix (the cloud's grey blended by the night), so check that before doing it again.",
+      "cause": "src/render/lighting.ts:338-340 in the served build: `const dark = this.night > 0.5` picks the day or night cloud grey outright."
+    }
+  },
+  {
+    "id": "weather-change-pops",
+    "title": "When a storm ends the whole picture jumps brighter in a single frame",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Demo town at 12:00 with the city's own weather: dispatch {type:'cheat',cheat:'weather',kind:'storm',strength:1,hours:40}, advance 1, wait 4 s, then kind 'clear', advance 1, and read getWeather().overcast and frameStats().lum each frame.",
+    "why": "The weather is meant to ease over a few seconds, and it does until the last moment. Then the light leaps by a fifth, which looks like a glitch. The same step down happens when clouds arrive in a clear sky.",
+    "files": ["src/render/weather.ts:69", "src/render/weather.ts:357"],
+    "fix": "overcastOf multiplies the cloud by min(1, 0.4 + strength), so cloud never fades below 40 % of its value before the kind is swapped at strength 0.02. Ease the overcast itself towards its target (keep an eased value in the look), or make the 0.4 fade in over the first 0.15 of strength. Test: in tests/weather.test.ts, run update() at 60 fps through storm to clear to cloudy and check overcast never moves more than about 0.03 in a frame.",
+    "evidence": "Measured: overcast 0.42 to 0 and picture brightness 0.492 to 0.597 between two frames (1563 ms and 1617 ms). Clear to cloudy: overcast was already 0.22 on the first frame seen, brightness 0.597 to 0.543",
+    "verdict": {
+      "id": "weather-change-pops",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced with the city's own weather and the cheat, reading every frame. Storm to clear eases from overcast 0.95 to 0.402, then goes to 0 in one frame, and the picture's brightness jumps from 0.521 to 0.622. Snow to clear jumps the same way (0.299 to 0, brightness 0.549 to 0.622). Clear to cloudy starts at 0.22 at once and clear to storm at 0.38. Cloudy to rain has a small step (0.234 to 0.301). It happens at the end of nearly every cloudy, wet or snowy spell, and nothing in DECISIONS accepts it.",
+      "cause": "src/render/weather.ts:69: `Math.min(1, 0.4 + st)` keeps the cloud at 40 % or more of its full value until the kind is swapped at strength 0.02 (weather.ts:350), when it drops to 0 or starts at the 40 % floor."
+    }
+  },
+  {
+    "id": "heatwave-night-daylight-haze",
+    "title": "On a heatwave night the sky is pale beige with stars in it and the river looks like concrete",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Demo town, 23:00, setWeatherLook({kind:'heat',strength:0.9,season:[0,1,0,0],snow:0,wet:0,winter:0}); setCamera('overview'), then setCamera('city') with {tilt:-0.35}. Compare with a clear night.",
+    "why": "The town is lit for midnight while the sky and hills are lit like a dusty afternoon, and the river turns from dark blue to flat grey. Heatwaves last 8-18 hours, so most of them run through a night.",
+    "files": ["src/render/lighting.ts:346", "src/render/lighting.ts:347", "src/render/renderer.ts:967"],
+    "fix": "The heat haze mixes a daylight cream (#eadcc0) into the horizon whatever the hour, and the fog, sky and water all take the horizon's colour. Scale the haze by the daylight: `w.haze * (1 - this.night)`, or mix towards a dark warm grey at night. Test: in tests/light.test.ts, at 23:00 with haze 0.9 the horizon's brightness stays within a small margin of a clear night's.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/misc/heat-night-city.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/misc/heat-night-overview.png; sky [137,130,123] against [25,37,74] on a clear night, river [76,86,90] against [3,52,77]",
+    "verdict": {
+      "id": "heatwave-night-daylight-haze",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced at 23:00. With heat 0.9 the sky is pale beige-grey with stars in it over a midnight town, the far hills are lit like a dusty day, and the river in the overview is flat concrete grey against dark blue on a clear night. At strength 0.5 it is still plainly wrong (sky [98,94,98] against dark blue). Heat spells last 8-18 hours (src/data/climate.ts:139), so most take in some night; summer only. Not deliberate. Note: the repository's working tree already has an uncommitted fix that scales the haze by the night.",
+      "cause": "src/render/lighting.ts:346 in the served build: the horizon is mixed 50 % x haze towards daylight cream #eadcc0 at any hour; the fog, the sky and the water (src/render/renderer.ts:965) take that colour."
+    }
+  },
+  {
+    "id": "zones-unreadable-at-night",
+    "title": "With the zoning tool out at night you can't see what is zoned or where you may zone",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Saves/Town20k.citybloom, setCamera({x:420,z:760,distance:520,yaw:0.3,tilt:0.25}), click tool-zone at 13:00, at 23:00, and at 23:12 in a storm (strength 1).",
+    "why": "By day the green, blue and yellow squares and the free cells read well enough. At night, and most of all in rain, they sink into the black-green ground, so a player zones blind until morning or has to wait. Data maps are lit as midday for this very reason.",
+    "files": ["src/render/zones.ts:49", "src/render/zones.ts:58"],
+    "fix": "The zone and grid squares are MeshLambertMaterial, so they get only the moon's light. While the zoning tool is out, draw both layers unlit (MeshBasicMaterial, or an emissive that rises with lighting.night), so their colour stays the same at any hour. Keep the quiet everyday tint lit. Check the district paint the same way. Test: an e2e at 23:00 in a storm with the zone tool out that a zoned cell and the grass beside it differ by a contrast of at least 1.4.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/tools/nightrain-zone.png against /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/tools/day-zone.png; contrast of a zoned home cell with grass: day 1.41, clear night 1.21, rainy night 1.01",
+    "verdict": {
+      "id": "zones-unreadable-at-night",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced on Town20k with the zone tool out. By day the green cells and the pale free grid read clearly. On a clear night they are faint but can be made out from close in; in a night storm the free cells almost vanish (contrast with the grass 1.02, against 1.16 by day) and the zoned strips are barely there. So 'can't see' is fair in rain and a little strong on a clear night. Data maps are lit as midday for this reason (DECISIONS:80) and there is no zone data map (DECISIONS:434), so a player has no other way to see it. The uncommitted brighter moonlight in the working tree will help a clear night but doesn't change the cause; check it again after that lands.",
+      "cause": "src/render/zones.ts:49 and 58: the zoned and grid layers are MeshLambertMaterial at 0.55 and 0.28 opacity, lit only by the scene's night light, with no change while the zoning tool is out."
+    }
+  },
+  {
+    "id": "snow-only-in-a-patch",
+    "title": "From far out, snow and rain fall on only part of the map",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Saves/Town20k.citybloom or the demo town, setCamera('overview'), setWeatherLook({kind:'snow',strength:0.85,snow:0.75,season:[0,0,0,1],wet:0,winter:0}), at 13:00 and at 23:00.",
+    "why": "The flakes stop at a clear edge: the lower middle of the map is thick with them while the top of the town, the sides and all the country round it have none. At night it looks like a swarm hanging over one spot.",
+    "files": ["src/render/weather.ts:371", "src/render/weather.ts:372"],
+    "fix": "The box of flakes is capped at 1400 m across and centred 45 % of the way to the camera, but the overview sees more than 3 km of ground. Let the box grow with the view (about distance * 1.6 past 1500 m) and centre it over the ground in view, or fade the flakes out past about 1800 m and let the grey light and the haze say it is snowing. Test: a unit test that at the overview's distance the box covers the ground under the frame's corners, or that the flakes' opacity is 0 there.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/weather/13-snow-overview.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/weather/23-snow-overview.png",
+    "verdict": {
+      "id": "snow-only-in-a-patch",
+      "real": true,
+      "severity": "low",
+      "reason": "Reproduced from the overview. The flakes fill the lower middle of the picture and stop, leaving the top of the town, the sides and the country round it with none. At 23:00 it reads as a swarm over one spot; at 13:00 it is white on grey-white and easy to miss. Rain from that height is practically invisible, so the 'and rain' half doesn't show. At the 'city' view the flakes cover the frame. Lowered to low: only snow, only from the whole-city view, and mostly at night.",
+      "cause": "src/render/weather.ts:371-373: the box is capped at 1,400 m across and centred 45 % of the way to the camera, while the overview (2,750 m) shows several km of ground."
+    }
+  },
+  {
+    "id": "snow-stuck-to-camera",
+    "title": "Falling snow and rain are stuck to the screen when you move the map",
+    "kind": "feel",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Demo town at 23:00, setWeatherLook snow strength 1, setCamera({x:700,z:900,distance:150,yaw:0,tilt:0.2}); hide every group but 'weather' and 'sky', read framePixels(), setCamera({x:760,z:880}), read again. In play: pan while it snows.",
+    "why": "The ground slides past but every flake keeps its place on the glass, so the snow looks like dust on the monitor. When you zoom, the flakes also spread and shrink with the camera.",
+    "files": ["src/render/weather.ts:295", "src/render/weather.ts:371"],
+    "fix": "Each flake is placed at the camera's centre plus a fixed offset. Wrap the flakes round the centre in world space instead: take fract(seed + drift - centre / size) for x, z and height, so flakes hold their place in the town and new ones come in at the edges. Change the box's size in steps (powers of 1.5) so zooming doesn't rescale them all the time. Test: the same measurement as an e2e: after a 60 m pan fewer than a fifth of the flake pixels are where they were.",
+    "evidence": "Measured: 8,980 flake pixels before a 63 m move, 8,979 after, 8,978 of them at the very same place on the screen. Picture of the view: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/storm/pan-a.png",
+    "verdict": {
+      "id": "snow-stuck-to-camera",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced with my own measurement (town hidden, flake pixels compared). After a 63 m pan, which moved the ground about 380 px on screen, 9,118 of 9,125 snow pixels and all 12,762 rain pixels were at exactly the same place. Turning the view does move them (143 of 9,125 the same), so only panning and zooming are affected. Snow falls at 1.6 m/s, so in a pan the flakes really do look fixed to the glass; rain falls fast enough to hide it better. Moderate: it shows on every pan while it snows, but it misleads nobody.",
+      "cause": "src/render/weather.ts:295 (each particle is uCentre plus a fixed offset within the box) with weather.ts:371-377 (the centre and the size follow the camera every frame)."
+    }
+  },
+  {
+    "id": "lightning-ignores-soften-flashes",
+    "title": "Night storms strobe the whole screen, and 'Soften flashes' doesn't stop it",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "Settings with reduceFlashes: true, demo town, 23:00, setWeatherLook storm strength 1, setCamera('city') with {tilt:-0.3}; read frameStats().lum every frame for 14 s.",
+    "why": "Each strike flickers the whole picture bright, dimmer, bright again within a fifth of a second, every few seconds for the length of the storm. A player who turned on Soften flashes, or whose computer asks for less motion (which turns it on), still gets it. The setting's hint speaks only of the atom bomb, so there is no way to turn lightning down.",
+    "files": [
+      "src/render/weather.ts:421",
+      "src/render/lighting.ts:350",
+      "src/game.ts:2350",
+      "src/ui/Shell.tsx:1432"
+    ],
+    "fix": "Pass the setting to the weather too: with it on, one slow soft glow (peak about 0.3, no flicker, 0.6 s fade) while the thunder still plays. Fade the flash by time rather than by 0.15 a frame, so it lasts as long at 30 as at 120 fps. Say 'lightning and the atom bomb' in the hint. Test: in tests/weather.test.ts, with softened flashes the flash never passes 0.35 and never rises twice in one strike.",
+    "evidence": "Measured with Soften flashes on: brightness 0.141 at rest, then 0.259, 0.362, 0.259, 0.259, 0.362, 0.312 over about 130 ms; 5 strikes in 14 s. /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/storm/flash.png against /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/storm/between.png",
+    "verdict": {
+      "id": "lightning-ignores-soften-flashes",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced with reduceFlashes confirmed true in the running game, 23:00, storm strength 1. Each strike takes the picture's brightness from 0.143 to 0.364, down to 0.261, back to 0.364 (some strikes a third time) within about 0.2-0.3 s; 3 strikes in 14 s here. A search of src shows the setting reaches only the atom bomb. DECISIONS (M40) describes the setting for the bomb and says nothing of leaving lightning out on purpose. The hint mentions only the bomb, so it isn't a false promise, but the label 'Soften flashes' and its default from the system's reduced-motion setting suggest more, and nothing turns lightning down. It matters most to players sensitive to flashing.",
+      "cause": "src/render/weather.ts:418-422 (the flicker, and a fade of 0.15 a frame rather than by time); src/game.ts:2350 passes reduceFlashes only to renderer.atom; src/ui/Shell.tsx:1432-1436 is the hint."
+    }
+  },
+  {
+    "id": "lake-sun-slab",
+    "title": "The sun on a lake is a big white checked slab, even in a storm with no sun",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "?paused=1&seed=b&preset=lakes, 16:30, setCamera({x:760,z:1250,distance:700,yaw:2.6,tilt:0}); look in clear weather, then storm strength 1, then snow, then winter:1. On Phone the same patch is one smooth white blob.",
+    "why": "It is a flat pale patch with straight-line gaps, hundreds of metres across, and reads as ice, a sandbar or a missing tile rather than a glitter of sunlight. Under black storm cloud there is no sun to reflect at all.",
+    "files": ["src/render/water.ts:88", "src/render/water.ts:89", "src/render/renderer.ts:967"],
+    "fix": "The ripples are a few straight waves lined up with the map, and the glint adds nearly full white over a wide angle. Raise the power (90 to about 400) and break it up with a finer ripple so it sparkles, cap it near 0.45, and scale it by the cloud: pass sunColor * (1 - 0.92 * overcast), as the sky's sun disc already is. Test: a unit test that the water's sun colour is near black at overcast 0.95, and an e2e that no more than a few per cent of the lake is near white at 16:30.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/glint/sheet.png; in the storm the glint is [140,156,158] against water [46,93,114], in clear weather [167,189,191] against [34,119,146]",
+    "verdict": {
+      "id": "lake-sun-slab",
+      "real": true,
+      "severity": "medium",
+      "reason": "Reproduced on seed b, lakes, 16:30, distance 700: a flat pale patch with straight, map-aligned gaps covers about a third of the bay in clear weather, in a full storm and in a nuclear winter alike. On Phone it is one smooth white blob. At 13:00 and 18:00 it is smaller but still there under storm cloud. It depends on the view: facing away from the sun (yaw 0) it is gone, and from 1,600 m it is a small speckle. The storm case is plainly wrong, as the sky's own sun disc is dimmed by the cloud in lighting.ts and the water's isn't. Not listed as a choice.",
+      "cause": "src/render/water.ts:88-89 (power 90 at 0.9 strength over a few long straight waves, water.ts:73-80) and src/render/renderer.ts:967 (the water gets the sun's full colour, not scaled by the overcast)."
+    }
+  },
+  {
+    "id": "stars-through-cloud",
+    "title": "Stars shine through heavy cloud, fog and nuclear winter ash",
+    "kind": "visual",
+    "severity": "low",
+    "seen": true,
+    "steps": "Demo town, 23:00, setCamera('city') then {tilt:-0.35}, setWeatherLook cloudy strength 1, then fog strength 1.",
+    "why": "The sky is grey with cloud and still has bright white stars in it. In fog the far town fades away while the stars stay sharp.",
+    "files": ["src/render/lighting.ts:263"],
+    "fix": "Add an overcast uniform to the sky and multiply the stars by (1 - overcast), as the sun's disc already is (lighting.ts:361 onward sets its colour that way). They are gone by about 0.5. Test: in tests/light.test.ts check the star strength is 0 at 23:00 with overcast 0.75 and full on a clear night.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/more/stars-cloudy.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/more/stars-fog.png",
+    "verdict": {
+      "id": "stars-through-cloud",
+      "real": true,
+      "severity": "low",
+      "reason": "Reproduced at 23:00 with the camera tilted to -0.35: the same bright stars show in full in cloudy 1, fog 1 and nuclear winter as on a clear night. They are only seen when the camera is tilted up to the sky, so low is right. Note: the repository's working tree already has an uncommitted fix (a uClear uniform fed by the overcast and the fog).",
+      "cause": "src/render/lighting.ts:263 in the served build: the star term depends only on uNight and the height in the sky, not on cloud or fog."
+    }
+  },
+  {
+    "id": "parked-cars-in-snow",
+    "title": "Under snow, parked cars turn into black and coloured slivers",
+    "kind": "visual",
+    "severity": "low",
+    "seen": true,
+    "steps": "Demo town, January, cheat weather snow strength 1 for 20 hours, 12:00, setCamera('street'), 1200x750: look at the parking lot behind the shops. setWeatherLook with snow 0.8 shows the same.",
+    "why": "The car's roof and bonnet are painted exactly the white of the ground, so only the thin dark sides are left, and the lot seems full of broken bits. Cars driving past have no snow on them at all, which makes the parked ones look more wrong.",
+    "files": ["src/render/buildings.ts:156"],
+    "fix": "Snow is laid on every upward face of a building's model, the cars in its yard included. Mark the parked cars' faces in the generator (as windows are) and give them at most about 35 % snow, or a slightly greyer snow with the body colour showing. Test: a unit test that car faces carry the mark, and a street picture in snow where a parked car's roof differs from the ground.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/realsnow/cars-crop.png",
+    "verdict": {
+      "id": "parked-cars-in-snow",
+      "real": true,
+      "severity": "low",
+      "reason": "Reproduced at the 'street' camera, 12:00. At snow 0 the parked cars read as cars. At 0.4 the roofs and bonnets are mostly white, and at 0.8 only thin black, blue and green side strips are left on a white lot, which read as broken slivers. The traffic renderer has no snow handling, so driving cars stay bare beside them. A cosmetic detail seen only close up in deep snow.",
+      "cause": "src/render/buildings.ts:153-157: snow at up to 95 % is laid on every upward face of a building's model, including the cars built by parkedCar (src/render/assets/models.ts:92), with no mark to tell them apart."
+    }
   }
- },
- {
-  "id": "fog-blanks-overview",
-  "title": "In thick fog the whole-city view is a blank sheet with a few black dots on it",
-  "kind": "visual",
-  "severity": "high",
-  "seen": true,
-  "steps": "Demo town, setCamera('overview') (distance 2750), 09:00, setWeatherLook({kind:'fog',strength:1,season:[0,0,1,0],snow:0,wet:0,winter:0}): nothing but pale blue and black specks. At strength 0.85 only the river and faint roads show. At 0.5 it is fine.",
-  "why": "The town vanishes for 3-8 game hours, and the only things left are chimney smoke puffs, which look like dirt. Spells roll a strength of 0.35-1 on normal weather, so about one fog in four is 0.85 or worse.",
-  "files": [
-   "src/render/renderer.ts:880",
-   "src/render/renderer.ts:884",
-   "src/render/renderer.ts:885",
-   "src/render/effects.ts:65",
-   "src/render/effects.ts:114"
-  ],
-  "fix": "Weather fog multiplies the fog distances by up to 0.08 and 0.2, so at 2750 m the far limit is 1925 m, nearer than the town. Keep the far limit beyond the ground being looked at, for example fog.far = max(fog.far, distance * 1.9) after the weather factors, so fog at the camera's target never passes about 60 %. Make the smoke and flame points take scene fog (fog: true with the fog chunks). Test: a unit test on the fog range (at any distance and strength the target's fog share stays under 0.65), and an e2e that the overview in full fog still has contrast.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/pop/fog100-overview.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/weather/13-fog-overview.png; mean brightness 0.84 against 0.65 on a clear noon",
-  "verdict": {
-   "id": "fog-blanks-overview",
-   "real": true,
-   "severity": "medium",
-   "reason": "Reproduced on the demo town at 09:00. At strength 1 the overview (2750 m) is a flat pale sheet with about ten dark smoke specks (spread of green 2.1, against 24.1 in clear weather); at 0.85 only a ghost of the river and roads is left (8.2); at 0.5 and 0.7 it reads well. It also blanks nearer in than reported: at 2000 m full fog is blank, and at 1500 m most of the town is gone. The usual 'city' view is fine at every strength. Lowered to medium: strengths roll 0.35-1 on normal weather, so about 23 % of fogs reach 0.85; a spell lasts 3-8 game hours (about 20-60 s at 1x); zooming in cures it. Nothing in DECISIONS says the blank view is meant.",
-   "cause": "src/render/renderer.ts:884-885: the weather factors (down to 0.08 and 0.2) are applied after the distance-based limits, so at 2750 m fog.far is about 1,925 m, nearer than the ground looked at. The smoke stays dark because its shader takes no scene fog (src/render/effects.ts:65-77)."
-  }
- },
- {
-  "id": "flood-glows-at-night",
-  "title": "Flood water glows in the dark, is covered in a grid of dots, and the lake shows through the top of it",
-  "kind": "visual",
-  "severity": "high",
-  "seen": true,
-  "steps": "?paused=1&seed=b&preset=lakes, dispatch {type:'disaster',kind:'flood',at:{x:618,z:969}}, advance 300, setCamera({x:600,z:980,distance:480,yaw:2.2,tilt:0.05}); look at noon, then at 22:30. Tornado: dispatch one at 22:30. Battle smoke: ?paused=1&scenario=holdline, stageBattle('max') at 21:30, camera at x 320, z 1150, distance 200.",
-  "why": "At night the flood is a bright pale sheet, twice as bright as the lake beside it. By day it is a perfect polka-dot pattern, and the lake keeps its clean blue outline as if the flood had a hole in it. The tornado's funnel and the smoke of shell hits are also pale grey-white in a dark town.",
-  "files": [
-   "src/render/disasters.ts:171",
-   "src/render/disasters.ts:180",
-   "src/render/disasters.ts:556",
-   "src/render/water.ts:102",
-   "src/render/disasters.ts:89",
-   "src/render/disasters.ts:118",
-   "src/render/disasters.ts:396",
-   "src/render/disasters.ts:488",
-   "src/render/battle.ts:43",
-   "src/render/renderer.ts:941"
-  ],
-  "fix": "DECISIONS says smoke and disaster dust take the light of the hour. The flood, funnel, wall cloud and crater shaders and the battle puffs were missed: give each the uLight uniform that the dust already gets (renderer.ts:940 passes it, battle.update isn't given it). Draw the flood after the lake (renderOrder above 5), and break up the glint grid with two waves that are not lined up on x and y. The debris recolour at line 396 replaces a string that is no longer in the shader, so it does nothing. Test: extend tests/light.test.ts to check every disaster and battle material has uLight and is dimmed at night, and that the flood's renderOrder is above the water's.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/disnight/sheet.png; at 22:30 flood [73,100,92], lake [20,62,81], grass [16,48,7]. Battle smoke: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/battle3/b2.png",
-  "verdict": {
-   "id": "flood-glows-at-night",
-   "real": true,
-   "severity": "medium",
-   "reason": "Reproduced on seed b, lakes. At 22:20 the flood is a bright pale blue and tan sheet beside a dark lake and near-black grass. By day and night it carries a regular grid of white dots, and the lake is drawn over it with its clean shoreline. The tornado's funnel and cloud are also pale grey at night, and shell-hit puffs in Hold the Line at 21:30 are pale grey-white, though small. DECISIONS:418 says smoke and disaster dust take the light of the hour, so these were missed, not chosen. The debris recolour is indeed a no-op: the string it replaces is not in the shader. Lowered to medium because floods, tornadoes and night battles are occasional and can be switched off, though the flood is ugly when it comes.",
-   "cause": "src/render/disasters.ts:171-184 (flood shader: no light uniform, and the glint at line 180 is a product of two axis-aligned sines, hence the grid); disasters.ts:556 (renderOrder 2, under the lake's 5 at src/render/water.ts:102); disasters.ts:97 and 126 (funnel and cloud fixed greys); disasters.ts:396 (replace matches nothing); src/render/battle.ts:51 with src/render/renderer.ts:941 (battle.update isn't given the light)."
-  }
- },
- {
-  "id": "street-names-swim",
-  "title": "Street names lag behind the map when you move, jump about, and are written across buildings",
-  "kind": "visual",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Demo town, setCamera({x:420,z:640,distance:200,yaw:0.2,tilt:0}): 'Maple Avenue' is written across a tower and 'Chapel Avenue' across the power station. Hold D to pan and watch any name.",
-  "why": "While you pan, each name stays still for 6 frames, then leaps 80-146 px to catch up, so names slide off their roads and shudder. They also hop to another block of the street (jumps of +294 and +487 px). Names on the side of a tower look like shop signs in the wrong place.",
-  "files": [
-   "src/client/labels.ts:29",
-   "src/client/labels.ts:32",
-   "src/client/labels.ts:53"
-  ],
-  "fix": "Choose which streets to name a few times a second as now, but place the chosen names every frame from their saved world point. Keep the same segment while it is still on screen. Hide a name whose road point is behind a building (the renderer's march from the camera, as pick does), or try the street's next segment. Test: a unit test with a stand-in camera that a chosen label moves on every update, and that one behind a tower isn't shown.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/labels/still.png; steps as [frames held, label px, map px]: [6,-81,-93], [6,-138,-146], [6,294,-132], [6,487,-84]",
-  "verdict": {
-   "id": "street-names-swim",
-   "real": true,
-   "severity": "medium",
-   "reason": "Reproduced both parts. Standing still at the given camera, 'Maple Avenue' is written across a tower and 'Chapel Avenue' across the power station. Holding D and reading every frame, each label holds for 6 frames and then steps 60-207 px, while the map moves 65-131 px in the same time. Labels also hop to another block: Chapel Avenue +310 and +466 px, Kiln Parade +749 px. The file's comment says the layer is refreshed a few times a second, which explains it, but DECISIONS has nothing that accepts the swimming. It happens on every pan closer than 330 m.",
-   "cause": "src/client/labels.ts:29 (positions are only worked out every 6th frame); labels.ts:41-49 (the segment nearest the view centre is chosen afresh each time, so a name hops); no test for a building in front before labels.ts:66."
-  }
- },
- {
-  "id": "sky-snaps-at-dusk",
-  "title": "Under cloud, the sky suddenly goes dark at 19:06 and suddenly light at 06:24",
-  "kind": "visual",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Demo town, setCamera('city') then {tilt:-0.35}, setWeatherLook rain strength 1 (or winter:1 for a nuclear winter), step one minute at a time from 19:02 to 19:09 and from 06:20 to 06:27.",
-  "why": "In one game minute the whole sky, the far hills and the haze change colour, as if somebody flicked a switch. It happens at every dusk and dawn in cloud, rain, storm, snow or fog, and twice a day for as long as a nuclear winter lasts.",
-  "files": [
-   "src/render/lighting.ts:338",
-   "src/render/lighting.ts:339",
-   "src/render/lighting.ts:340"
-  ],
-  "fix": "applyWeather picks the day or night cloud grey with `const dark = this.night > 0.5`. Blend instead: mix the two greys by `this.night` for both the zenith and the horizon. Test: in tests/light.test.ts, step the clock minute by minute through a day at overcast 0.95 and check the zenith and horizon never move more than a few levels in a minute.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/pop/rain-1905.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/pop/rain-1906.png; mean sky in rain 19:05 [188,168,176], 19:06 [138,98,109]; nuclear winter 06:23 [154,129,132], 06:24 [192,177,181]",
-  "verdict": {
-   "id": "sky-snaps-at-dusk",
-   "real": true,
-   "severity": "medium",
-   "reason": "Stepped minute by minute at the city camera tilted to -0.35. In rain the mean sky goes from [190,168,177] at 19:05 to [140,99,109] at 19:06; nuclear winter from [191,162,172] to [153,107,118]; snow at 0.5 does the same; clear weather changes by about 1 level. At dawn, rain goes from [144,120,120] at 06:23 to [193,181,184] at 06:24. One frame, twice a day, under any cloud. The haze and the water take the same horizon colour, so it shows without the sky in view too. Not deliberate. Note: the served build has it, but the repository's working tree already holds an uncommitted fix (the cloud's grey blended by the night), so check that before doing it again.",
-   "cause": "src/render/lighting.ts:338-340 in the served build: `const dark = this.night > 0.5` picks the day or night cloud grey outright."
-  }
- },
- {
-  "id": "weather-change-pops",
-  "title": "When a storm ends the whole picture jumps brighter in a single frame",
-  "kind": "visual",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Demo town at 12:00 with the city's own weather: dispatch {type:'cheat',cheat:'weather',kind:'storm',strength:1,hours:40}, advance 1, wait 4 s, then kind 'clear', advance 1, and read getWeather().overcast and frameStats().lum each frame.",
-  "why": "The weather is meant to ease over a few seconds, and it does until the last moment. Then the light leaps by a fifth, which looks like a glitch. The same step down happens when clouds arrive in a clear sky.",
-  "files": [
-   "src/render/weather.ts:69",
-   "src/render/weather.ts:357"
-  ],
-  "fix": "overcastOf multiplies the cloud by min(1, 0.4 + strength), so cloud never fades below 40 % of its value before the kind is swapped at strength 0.02. Ease the overcast itself towards its target (keep an eased value in the look), or make the 0.4 fade in over the first 0.15 of strength. Test: in tests/weather.test.ts, run update() at 60 fps through storm to clear to cloudy and check overcast never moves more than about 0.03 in a frame.",
-  "evidence": "Measured: overcast 0.42 to 0 and picture brightness 0.492 to 0.597 between two frames (1563 ms and 1617 ms). Clear to cloudy: overcast was already 0.22 on the first frame seen, brightness 0.597 to 0.543",
-  "verdict": {
-   "id": "weather-change-pops",
-   "real": true,
-   "severity": "medium",
-   "reason": "Reproduced with the city's own weather and the cheat, reading every frame. Storm to clear eases from overcast 0.95 to 0.402, then goes to 0 in one frame, and the picture's brightness jumps from 0.521 to 0.622. Snow to clear jumps the same way (0.299 to 0, brightness 0.549 to 0.622). Clear to cloudy starts at 0.22 at once and clear to storm at 0.38. Cloudy to rain has a small step (0.234 to 0.301). It happens at the end of nearly every cloudy, wet or snowy spell, and nothing in DECISIONS accepts it.",
-   "cause": "src/render/weather.ts:69: `Math.min(1, 0.4 + st)` keeps the cloud at 40 % or more of its full value until the kind is swapped at strength 0.02 (weather.ts:350), when it drops to 0 or starts at the 40 % floor."
-  }
- },
- {
-  "id": "heatwave-night-daylight-haze",
-  "title": "On a heatwave night the sky is pale beige with stars in it and the river looks like concrete",
-  "kind": "visual",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Demo town, 23:00, setWeatherLook({kind:'heat',strength:0.9,season:[0,1,0,0],snow:0,wet:0,winter:0}); setCamera('overview'), then setCamera('city') with {tilt:-0.35}. Compare with a clear night.",
-  "why": "The town is lit for midnight while the sky and hills are lit like a dusty afternoon, and the river turns from dark blue to flat grey. Heatwaves last 8-18 hours, so most of them run through a night.",
-  "files": [
-   "src/render/lighting.ts:346",
-   "src/render/lighting.ts:347",
-   "src/render/renderer.ts:967"
-  ],
-  "fix": "The heat haze mixes a daylight cream (#eadcc0) into the horizon whatever the hour, and the fog, sky and water all take the horizon's colour. Scale the haze by the daylight: `w.haze * (1 - this.night)`, or mix towards a dark warm grey at night. Test: in tests/light.test.ts, at 23:00 with haze 0.9 the horizon's brightness stays within a small margin of a clear night's.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/misc/heat-night-city.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/misc/heat-night-overview.png; sky [137,130,123] against [25,37,74] on a clear night, river [76,86,90] against [3,52,77]",
-  "verdict": {
-   "id": "heatwave-night-daylight-haze",
-   "real": true,
-   "severity": "medium",
-   "reason": "Reproduced at 23:00. With heat 0.9 the sky is pale beige-grey with stars in it over a midnight town, the far hills are lit like a dusty day, and the river in the overview is flat concrete grey against dark blue on a clear night. At strength 0.5 it is still plainly wrong (sky [98,94,98] against dark blue). Heat spells last 8-18 hours (src/data/climate.ts:139), so most take in some night; summer only. Not deliberate. Note: the repository's working tree already has an uncommitted fix that scales the haze by the night.",
-   "cause": "src/render/lighting.ts:346 in the served build: the horizon is mixed 50 % x haze towards daylight cream #eadcc0 at any hour; the fog, the sky and the water (src/render/renderer.ts:965) take that colour."
-  }
- },
- {
-  "id": "zones-unreadable-at-night",
-  "title": "With the zoning tool out at night you can't see what is zoned or where you may zone",
-  "kind": "visual",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Saves/Town20k.citybloom, setCamera({x:420,z:760,distance:520,yaw:0.3,tilt:0.25}), click tool-zone at 13:00, at 23:00, and at 23:12 in a storm (strength 1).",
-  "why": "By day the green, blue and yellow squares and the free cells read well enough. At night, and most of all in rain, they sink into the black-green ground, so a player zones blind until morning or has to wait. Data maps are lit as midday for this very reason.",
-  "files": [
-   "src/render/zones.ts:49",
-   "src/render/zones.ts:58"
-  ],
-  "fix": "The zone and grid squares are MeshLambertMaterial, so they get only the moon's light. While the zoning tool is out, draw both layers unlit (MeshBasicMaterial, or an emissive that rises with lighting.night), so their colour stays the same at any hour. Keep the quiet everyday tint lit. Check the district paint the same way. Test: an e2e at 23:00 in a storm with the zone tool out that a zoned cell and the grass beside it differ by a contrast of at least 1.4.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/tools/nightrain-zone.png against /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/tools/day-zone.png; contrast of a zoned home cell with grass: day 1.41, clear night 1.21, rainy night 1.01",
-  "verdict": {
-   "id": "zones-unreadable-at-night",
-   "real": true,
-   "severity": "medium",
-   "reason": "Reproduced on Town20k with the zone tool out. By day the green cells and the pale free grid read clearly. On a clear night they are faint but can be made out from close in; in a night storm the free cells almost vanish (contrast with the grass 1.02, against 1.16 by day) and the zoned strips are barely there. So 'can't see' is fair in rain and a little strong on a clear night. Data maps are lit as midday for this reason (DECISIONS:80) and there is no zone data map (DECISIONS:434), so a player has no other way to see it. The uncommitted brighter moonlight in the working tree will help a clear night but doesn't change the cause; check it again after that lands.",
-   "cause": "src/render/zones.ts:49 and 58: the zoned and grid layers are MeshLambertMaterial at 0.55 and 0.28 opacity, lit only by the scene's night light, with no change while the zoning tool is out."
-  }
- },
- {
-  "id": "snow-only-in-a-patch",
-  "title": "From far out, snow and rain fall on only part of the map",
-  "kind": "visual",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Saves/Town20k.citybloom or the demo town, setCamera('overview'), setWeatherLook({kind:'snow',strength:0.85,snow:0.75,season:[0,0,0,1],wet:0,winter:0}), at 13:00 and at 23:00.",
-  "why": "The flakes stop at a clear edge: the lower middle of the map is thick with them while the top of the town, the sides and all the country round it have none. At night it looks like a swarm hanging over one spot.",
-  "files": [
-   "src/render/weather.ts:371",
-   "src/render/weather.ts:372"
-  ],
-  "fix": "The box of flakes is capped at 1400 m across and centred 45 % of the way to the camera, but the overview sees more than 3 km of ground. Let the box grow with the view (about distance * 1.6 past 1500 m) and centre it over the ground in view, or fade the flakes out past about 1800 m and let the grey light and the haze say it is snowing. Test: a unit test that at the overview's distance the box covers the ground under the frame's corners, or that the flakes' opacity is 0 there.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/weather/13-snow-overview.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/weather/23-snow-overview.png",
-  "verdict": {
-   "id": "snow-only-in-a-patch",
-   "real": true,
-   "severity": "low",
-   "reason": "Reproduced from the overview. The flakes fill the lower middle of the picture and stop, leaving the top of the town, the sides and the country round it with none. At 23:00 it reads as a swarm over one spot; at 13:00 it is white on grey-white and easy to miss. Rain from that height is practically invisible, so the 'and rain' half doesn't show. At the 'city' view the flakes cover the frame. Lowered to low: only snow, only from the whole-city view, and mostly at night.",
-   "cause": "src/render/weather.ts:371-373: the box is capped at 1,400 m across and centred 45 % of the way to the camera, while the overview (2,750 m) shows several km of ground."
-  }
- },
- {
-  "id": "snow-stuck-to-camera",
-  "title": "Falling snow and rain are stuck to the screen when you move the map",
-  "kind": "feel",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Demo town at 23:00, setWeatherLook snow strength 1, setCamera({x:700,z:900,distance:150,yaw:0,tilt:0.2}); hide every group but 'weather' and 'sky', read framePixels(), setCamera({x:760,z:880}), read again. In play: pan while it snows.",
-  "why": "The ground slides past but every flake keeps its place on the glass, so the snow looks like dust on the monitor. When you zoom, the flakes also spread and shrink with the camera.",
-  "files": [
-   "src/render/weather.ts:295",
-   "src/render/weather.ts:371"
-  ],
-  "fix": "Each flake is placed at the camera's centre plus a fixed offset. Wrap the flakes round the centre in world space instead: take fract(seed + drift - centre / size) for x, z and height, so flakes hold their place in the town and new ones come in at the edges. Change the box's size in steps (powers of 1.5) so zooming doesn't rescale them all the time. Test: the same measurement as an e2e: after a 60 m pan fewer than a fifth of the flake pixels are where they were.",
-  "evidence": "Measured: 8,980 flake pixels before a 63 m move, 8,979 after, 8,978 of them at the very same place on the screen. Picture of the view: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/storm/pan-a.png",
-  "verdict": {
-   "id": "snow-stuck-to-camera",
-   "real": true,
-   "severity": "medium",
-   "reason": "Reproduced with my own measurement (town hidden, flake pixels compared). After a 63 m pan, which moved the ground about 380 px on screen, 9,118 of 9,125 snow pixels and all 12,762 rain pixels were at exactly the same place. Turning the view does move them (143 of 9,125 the same), so only panning and zooming are affected. Snow falls at 1.6 m/s, so in a pan the flakes really do look fixed to the glass; rain falls fast enough to hide it better. Moderate: it shows on every pan while it snows, but it misleads nobody.",
-   "cause": "src/render/weather.ts:295 (each particle is uCentre plus a fixed offset within the box) with weather.ts:371-377 (the centre and the size follow the camera every frame)."
-  }
- },
- {
-  "id": "lightning-ignores-soften-flashes",
-  "title": "Night storms strobe the whole screen, and 'Soften flashes' doesn't stop it",
-  "kind": "visual",
-  "severity": "medium",
-  "seen": true,
-  "steps": "Settings with reduceFlashes: true, demo town, 23:00, setWeatherLook storm strength 1, setCamera('city') with {tilt:-0.3}; read frameStats().lum every frame for 14 s.",
-  "why": "Each strike flickers the whole picture bright, dimmer, bright again within a fifth of a second, every few seconds for the length of the storm. A player who turned on Soften flashes, or whose computer asks for less motion (which turns it on), still gets it. The setting's hint speaks only of the atom bomb, so there is no way to turn lightning down.",
-  "files": [
-   "src/render/weather.ts:421",
-   "src/render/lighting.ts:350",
-   "src/game.ts:2350",
-   "src/ui/Shell.tsx:1432"
-  ],
-  "fix": "Pass the setting to the weather too: with it on, one slow soft glow (peak about 0.3, no flicker, 0.6 s fade) while the thunder still plays. Fade the flash by time rather than by 0.15 a frame, so it lasts as long at 30 as at 120 fps. Say 'lightning and the atom bomb' in the hint. Test: in tests/weather.test.ts, with softened flashes the flash never passes 0.35 and never rises twice in one strike.",
-  "evidence": "Measured with Soften flashes on: brightness 0.141 at rest, then 0.259, 0.362, 0.259, 0.259, 0.362, 0.312 over about 130 ms; 5 strikes in 14 s. /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/storm/flash.png against /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/storm/between.png",
-  "verdict": {
-   "id": "lightning-ignores-soften-flashes",
-   "real": true,
-   "severity": "medium",
-   "reason": "Reproduced with reduceFlashes confirmed true in the running game, 23:00, storm strength 1. Each strike takes the picture's brightness from 0.143 to 0.364, down to 0.261, back to 0.364 (some strikes a third time) within about 0.2-0.3 s; 3 strikes in 14 s here. A search of src shows the setting reaches only the atom bomb. DECISIONS (M40) describes the setting for the bomb and says nothing of leaving lightning out on purpose. The hint mentions only the bomb, so it isn't a false promise, but the label 'Soften flashes' and its default from the system's reduced-motion setting suggest more, and nothing turns lightning down. It matters most to players sensitive to flashing.",
-   "cause": "src/render/weather.ts:418-422 (the flicker, and a fade of 0.15 a frame rather than by time); src/game.ts:2350 passes reduceFlashes only to renderer.atom; src/ui/Shell.tsx:1432-1436 is the hint."
-  }
- },
- {
-  "id": "lake-sun-slab",
-  "title": "The sun on a lake is a big white checked slab, even in a storm with no sun",
-  "kind": "visual",
-  "severity": "medium",
-  "seen": true,
-  "steps": "?paused=1&seed=b&preset=lakes, 16:30, setCamera({x:760,z:1250,distance:700,yaw:2.6,tilt:0}); look in clear weather, then storm strength 1, then snow, then winter:1. On Phone the same patch is one smooth white blob.",
-  "why": "It is a flat pale patch with straight-line gaps, hundreds of metres across, and reads as ice, a sandbar or a missing tile rather than a glitter of sunlight. Under black storm cloud there is no sun to reflect at all.",
-  "files": [
-   "src/render/water.ts:88",
-   "src/render/water.ts:89",
-   "src/render/renderer.ts:967"
-  ],
-  "fix": "The ripples are a few straight waves lined up with the map, and the glint adds nearly full white over a wide angle. Raise the power (90 to about 400) and break it up with a finer ripple so it sparkles, cap it near 0.45, and scale it by the cloud: pass sunColor * (1 - 0.92 * overcast), as the sky's sun disc already is. Test: a unit test that the water's sun colour is near black at overcast 0.95, and an e2e that no more than a few per cent of the lake is near white at 16:30.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/glint/sheet.png; in the storm the glint is [140,156,158] against water [46,93,114], in clear weather [167,189,191] against [34,119,146]",
-  "verdict": {
-   "id": "lake-sun-slab",
-   "real": true,
-   "severity": "medium",
-   "reason": "Reproduced on seed b, lakes, 16:30, distance 700: a flat pale patch with straight, map-aligned gaps covers about a third of the bay in clear weather, in a full storm and in a nuclear winter alike. On Phone it is one smooth white blob. At 13:00 and 18:00 it is smaller but still there under storm cloud. It depends on the view: facing away from the sun (yaw 0) it is gone, and from 1,600 m it is a small speckle. The storm case is plainly wrong, as the sky's own sun disc is dimmed by the cloud in lighting.ts and the water's isn't. Not listed as a choice.",
-   "cause": "src/render/water.ts:88-89 (power 90 at 0.9 strength over a few long straight waves, water.ts:73-80) and src/render/renderer.ts:967 (the water gets the sun's full colour, not scaled by the overcast)."
-  }
- },
- {
-  "id": "stars-through-cloud",
-  "title": "Stars shine through heavy cloud, fog and nuclear winter ash",
-  "kind": "visual",
-  "severity": "low",
-  "seen": true,
-  "steps": "Demo town, 23:00, setCamera('city') then {tilt:-0.35}, setWeatherLook cloudy strength 1, then fog strength 1.",
-  "why": "The sky is grey with cloud and still has bright white stars in it. In fog the far town fades away while the stars stay sharp.",
-  "files": [
-   "src/render/lighting.ts:263"
-  ],
-  "fix": "Add an overcast uniform to the sky and multiply the stars by (1 - overcast), as the sun's disc already is (lighting.ts:361 onward sets its colour that way). They are gone by about 0.5. Test: in tests/light.test.ts check the star strength is 0 at 23:00 with overcast 0.75 and full on a clear night.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/more/stars-cloudy.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/more/stars-fog.png",
-  "verdict": {
-   "id": "stars-through-cloud",
-   "real": true,
-   "severity": "low",
-   "reason": "Reproduced at 23:00 with the camera tilted to -0.35: the same bright stars show in full in cloudy 1, fog 1 and nuclear winter as on a clear night. They are only seen when the camera is tilted up to the sky, so low is right. Note: the repository's working tree already has an uncommitted fix (a uClear uniform fed by the overcast and the fog).",
-   "cause": "src/render/lighting.ts:263 in the served build: the star term depends only on uNight and the height in the sky, not on cloud or fog."
-  }
- },
- {
-  "id": "parked-cars-in-snow",
-  "title": "Under snow, parked cars turn into black and coloured slivers",
-  "kind": "visual",
-  "severity": "low",
-  "seen": true,
-  "steps": "Demo town, January, cheat weather snow strength 1 for 20 hours, 12:00, setCamera('street'), 1200x750: look at the parking lot behind the shops. setWeatherLook with snow 0.8 shows the same.",
-  "why": "The car's roof and bonnet are painted exactly the white of the ground, so only the thin dark sides are left, and the lot seems full of broken bits. Cars driving past have no snow on them at all, which makes the parked ones look more wrong.",
-  "files": [
-   "src/render/buildings.ts:156"
-  ],
-  "fix": "Snow is laid on every upward face of a building's model, the cars in its yard included. Mark the parked cars' faces in the generator (as windows are) and give them at most about 35 % snow, or a slightly greyer snow with the body colour showing. Test: a unit test that car faces carry the mark, and a street picture in snow where a parked car's roof differs from the ground.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/look/realsnow/cars-crop.png",
-  "verdict": {
-   "id": "parked-cars-in-snow",
-   "real": true,
-   "severity": "low",
-   "reason": "Reproduced at the 'street' camera, 12:00. At snow 0 the parked cars read as cars. At 0.4 the roofs and bonnets are mostly white, and at 0.8 only thin black, blue and green side strips are left on a white lot, which read as broken slivers. The traffic renderer has no snow handling, so driving cars stay bare beside them. A cosmetic detail seen only close up in deep snow.",
-   "cause": "src/render/buildings.ts:153-157: snow at up to 95 % is laid on every upward face of a building's model, including the cars built by parkedCar (src/render/assets/models.ts:92), with no mark to tell them apart."
-  }
- }
 ]

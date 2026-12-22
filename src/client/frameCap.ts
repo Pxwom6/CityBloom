@@ -32,7 +32,22 @@ export function frameCap(o: {
   return cap;
 }
 
-/** Is a frame due at `now`, the last having been drawn at `drawnAt` (ms), under `cap`? */
-export function frameDue(now: number, drawnAt: number, cap: number): boolean {
-  return !cap || now - drawnAt >= 1000 / cap - DUE_SLACK_MS;
+/**
+ * Is a frame due at `now`, under `cap`? `turn` is the last drawn frame's place in the schedule
+ * (`frameTurn`), not when it was drawn.
+ */
+export function frameDue(now: number, turn: number, cap: number): boolean {
+  return !cap || now - turn >= 1000 / cap - DUE_SLACK_MS;
+}
+
+/**
+ * The place in the schedule of a frame drawn at `now`, the last one's having been `turn`: a frame's
+ * length on from it, however late the screen's own frame came. (Counted from when the last was drawn,
+ * only whole numbers of the screen's frames fit between two, and 60 on a 90 Hz screen was 45.) More
+ * than a frame behind, the schedule starts again from now.
+ */
+export function frameTurn(now: number, turn: number, cap: number): number {
+  if (!cap) return now;
+  const every = 1000 / cap;
+  return now - (turn + every) > every ? now : turn + every;
 }

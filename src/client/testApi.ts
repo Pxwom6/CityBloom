@@ -530,6 +530,8 @@ export interface TestApi {
   getCrossings(): { node: number; x: number; z: number; closed: boolean; down: number }[];
   /** Trams on the streets as cars see them: front, rear, heading and points along the track (Phase 2 review). */
   getTrams(): { fx: number; fz: number; rx: number; rz: number; hx: number; hz: number; pts: number[] }[];
+  /** Buses on the streets, and whether each is standing at a stop. */
+  getBuses(): { id: number; x: number; z: number; heading: number; pitch: number; calling: boolean }[];
   /** Pedestrians on screen (close zoom only), with their trip purpose and route length. */
   getWalkers(): { id: number; x: number; z: number; purpose: string; route: number }[];
   /** Bus stops and lines on the client mirror: stops per line, and each line's mode and riders (M20). */
@@ -1567,6 +1569,15 @@ export function installTestApi(game: Game): TestApi {
         };
       }),
     getTrams: () => game.renderer.railVehicles.tramBodies.map((t) => ({ ...t, pts: [...t.pts] })),
+    getBuses: () =>
+      game.renderer.transit.busPoses.map((b) => ({
+        id: b.id,
+        x: b.x,
+        z: b.z,
+        heading: b.heading,
+        pitch: b.pitch,
+        calling: b.dwell > 0,
+      })),
     getWalkers: () =>
       game.renderer.pedestrians.walkers.map((w) => ({
         id: w.id,

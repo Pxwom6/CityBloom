@@ -16,12 +16,13 @@ import { ModelBuilder, type ModelData } from './assets/builder';
 import { plane } from './assets/specialModels';
 import { buildingYaw } from './buildings';
 import { uploadInstances } from './geom';
+import { PLANE_ROUND, SHIP_ROUND, planeAt, shipAt, type Placed } from './portTracks';
 
 /**
- * Planes and ships (M23). Each airport has planes landing along its runway and taking off from it,
+ * Planes and ships (M23). Each airport has planes landing, standing at a gate and taking off again,
  * more of them the more visitors fly in; each seaport has container ships sailing in from the open
- * water to its berth, lying alongside a while, and sailing out again. They follow the city's clock
- * (paused when it is) and are drawn as instanced meshes, a draw call each.
+ * water to its berth, lying alongside a while, and sailing out again (render/portTracks.ts). They
+ * follow the city's clock (paused when it is) and are drawn as instanced meshes, a draw call each.
  */
 
 const C = (h: string) => new Color(h);
@@ -76,9 +77,6 @@ function mesh(d: ModelData, name: string): InstancedMesh {
   return m;
 }
 
-const smooth = (t: number) => t * t * (3 - 2 * t);
-const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
-
 export class PortRenderer {
   readonly group = new Group();
   private planes = mesh(planeModel(), 'planes');
@@ -89,7 +87,10 @@ export class PortRenderer {
   private s = new Vector3(1, 1, 1);
   private up = new Vector3(0, 1, 0);
   private tilt = new Quaternion();
-  private side = new Vector3();
+  private across = new Vector3(0, 0, 1);
+  private at: Placed = { x: 0, y: 0, z: 0, h: 0, pitch: 0, size: 1 };
+  /** How wide each seaport's ships swing in and out, and the water it was worked out for. */
+  private bends = new Map<number, { key: string; berth: { x: number; z: number } | null; bend: number }>();
   /** Drawn last frame (tests and stats), with their positions. */
   counts = { planes: 0, ships: 0 };
   readonly shown: { kind: 'plane' | 'ship'; x: number; y: number; z: number }[] = [];
@@ -97,6 +98,64 @@ export class PortRenderer {
   constructor(private world: ClientWorld) {
     this.group.name = 'ports';
     this.group.add(this.planes, this.ships);
+  }
+
+  private put(
+    mesh: InstancedMesh,
+    i: number,
+    x: number,
+    y: number,
+    z: number,
+    heading: number,
+    pitch: number,
+    size: number,
+  ): void {
+    this.p.set(x, y, z);
+    this.q.setFromAxisAngle(this.up, heading);
+    if (pitch) this.q.multiply(this.tilt.setFromAxisAngle(this.across, pitch));
+    this.s.setScalar(Math.max(0.01, size));
+    mesh.setMatrixAt(i, this.m.compose(this.p, this.q, this.s));
+  }
+
+  /**
+   * A seaport's berth, the first deep water out from the back of the quay (as the sim finds it), and how
+   * wide a ship can swing round to it and stay in the water. Worked out when the ground changes.
+   */
+  private berth(
+    id: number,
+    yaw: number,
+    depth: number,
+    at: (lx: number, lz: number) => { x: number; z: number },
+  ): { berth: { x: number; z: number } | null; bend: number } {
+    const w = this.world;
+    const key = `${w.terrainVersion}/${yaw}/${at(0, 0).x}/${at(0, 0).z}`;
+    const was = this.bends.get(id);
+    if (was?.key === key) return was;
+    let berth: { x: number; z: number } | null = null;
+    let from = 0;
+    for (let d = 20; d <= 70 && !berth; d += 10) {
+      const p = at(0, depth / 2 + d);
+      if (w.heightAt(p.x, p.z) <= -6) berth = p;
+      from = depth / 2 + d;
+    }
+    // The widest swing that keeps to the water both ways; in a narrow inlet, the tightest.
+    let bend = 40;
+    const o: Placed = { x: 0, y: 0, z: 0, h: 0, pitch: 0, size: 1 };
+    for (const r of berth ? [130, 100, 70, 50] : []) {
+      let wet = true;
+      for (let t = 0; t < SHIP_ROUND && wet; t += 20)
+        if (shipAt(t, r, o) && o.z < 450) {
+          const p = at(o.x, from + o.z);
+          wet = w.heightAt(p.x, p.z) <= -3;
+        }
+      if (wet) {
+        bend = r;
+        break;
+      }
+    }
+    const now = { key, berth, bend };
+    this.bends.set(id, now);
+    return now;
   }
 
   update(tick: number): void {
@@ -115,96 +174,29 @@ export class PortRenderer {
       const sin = Math.sin(yaw);
       // Local (x along the road, z back from it) to world.
       const at = (lx: number, lz: number) => ({ x: c.x + lx * cos + lz * sin, z: c.z - lx * sin + lz * cos });
+      const o = this.at;
       if (def.airport) {
-        const z = def.d / 2 - 19;
-        const half = def.w / 2;
-        // A plane lands every so often and another takes off in between; more flights, more planes.
+        // Each plane lands, stands at its gate and takes off again; more flights, more planes.
         const concurrent = Math.min(3, Math.ceil(flights / 8));
         for (let k = 0; k < concurrent && np < MAX; k++) {
-          const period = 40;
-          const t = (((tick / period + k / concurrent) % 1) + 1) % 1;
-          let lx: number;
-          let y: number;
-          let heading: number;
-          let pitch = 0;
-          if (t < 0.3) {
-            // Final approach from far out along the runway line, down the glide slope.
-            const u = t / 0.3;
-            lx = half + 1400 * (1 - u) - 20;
-            y = 3 + 140 * (1 - u) ** 1.2;
-            heading = Math.PI;
-            pitch = -0.05;
-          } else if (t < 0.42) {
-            const u = smooth((t - 0.3) / 0.12);
-            lx = half - 20 - (half + 40) * u;
-            y = 0.2;
-            heading = Math.PI;
-          } else if (t < 0.55) continue;
-          else if (t < 0.66) {
-            // The take-off roll, then up and away.
-            const u = ((t - 0.55) / 0.11) ** 2;
-            lx = -half + 20 + (half + 40) * u;
-            y = 0.2;
-            heading = 0;
-          } else if (t < 0.9) {
-            const u = (t - 0.66) / 0.24;
-            lx = 60 + 1600 * u;
-            y = 0.2 + 260 * u ** 1.1;
-            heading = 0;
-            pitch = 0.12 * clamp01(u * 5);
-          } else continue;
-          const pos = at(lx, z);
-          this.p.set(pos.x, (c.y ?? 0) + y, pos.z);
-          this.q.setFromAxisAngle(this.up, yaw + heading);
-          this.side.set(0, 0, 1).applyQuaternion(this.q);
-          this.tilt.setFromAxisAngle(this.side, pitch);
-          this.q.premultiply(this.tilt);
-          this.m.compose(this.p, this.q, this.s);
-          this.planes.setMatrixAt(np++, this.m);
+          const t = (((tick + (k * PLANE_ROUND) / 3) % PLANE_ROUND) + PLANE_ROUND) % PLANE_ROUND;
+          if (!planeAt(k, t, o)) continue;
+          const pos = at(o.x, o.z);
+          this.put(this.planes, np++, pos.x, (c.y ?? 0) + o.y, pos.z, yaw + o.h, o.pitch, o.size);
           this.shown.push({ kind: 'plane', x: pos.x, y: this.p.y, z: pos.z });
         }
       }
       if (def.seaport && loads > 0) {
-        // The berth: the first deep water out from the back of the quay (as the sim finds it).
-        let berth: { x: number; z: number } | null = null;
-        for (let d = 20; d <= 70 && !berth; d += 10) {
-          const p = at(0, def.d / 2 + d);
-          if (w.heightAt(p.x, p.z) <= -6) berth = p;
-        }
+        const { berth, bend } = this.berth(c.id, yaw, def.d, at);
         if (!berth) continue;
-        const out = { x: (berth.x - c.x) / Math.hypot(berth.x - c.x, berth.z - c.z), z: 0 };
-        out.z = (berth.z - c.z) / Math.hypot(berth.x - c.x, berth.z - c.z);
         const ships = Math.min(2, Math.ceil(loads / 240));
         for (let k = 0; k < ships && ns < MAX; k++) {
-          const t = (((tick / 180 + k / ships) % 1) + 1) % 1;
-          // In from the open water, alongside the quay, and out again.
-          let dist: number;
-          let turn = 0;
-          if (t < 0.35) {
-            const u = smooth(t / 0.35);
-            dist = 1300 * (1 - u) + 12;
-            turn = clamp01((u - 0.8) / 0.2);
-          } else if (t < 0.65) {
-            dist = 12;
-            turn = 1;
-          } else {
-            const u = smooth((t - 0.65) / 0.35);
-            dist = 12 + 1300 * u;
-            turn = 1 - clamp01(u / 0.2);
-          }
-          const x = berth.x + out.x * dist;
-          const z = berth.z + out.z * dist;
-          // Heading: bow towards the quay while sailing in (away when sailing out), alongside when docked.
-          const inbound = Math.atan2(out.z, -out.x);
-          const alongside = yaw;
-          const h =
-            t < 0.65
-              ? inbound + (alongside - inbound) * turn
-              : inbound + Math.PI + (alongside - inbound - Math.PI) * turn;
-          this.p.set(x, 0, z);
-          this.q.setFromAxisAngle(this.up, h);
-          this.m.compose(this.p, this.q, this.s);
-          this.ships.setMatrixAt(ns++, this.m);
+          const t = (((tick + (k * SHIP_ROUND) / 2) % SHIP_ROUND) + SHIP_ROUND) % SHIP_ROUND;
+          if (!shipAt(t, bend, o)) continue;
+          // (The water is behind the quay: its z runs on out from the berth.)
+          const x = berth.x + o.x * cos + o.z * sin;
+          const z = berth.z - o.x * sin + o.z * cos;
+          this.put(this.ships, ns++, x, 0, z, yaw + o.h, 0, o.size);
           this.shown.push({ kind: 'ship', x, y: 0, z });
         }
       }

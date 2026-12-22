@@ -1,342 +1,316 @@
 [
- {
-  "id": "guest-room-overwrites-own-autosave",
-  "title": "I opened my friend's invite link, quit, and my own city was gone: Load city only had my friend's.",
-  "kind": "bug",
-  "severity": "high",
-  "seen": true,
-  "steps": "w/friends/s1.mjs, two pages 960x640, Low. Sam: ?paused=1&seed=samtown&name=Samford, builds roads, menu > Quit to main menu (autosave slot holds 'Samford', 'Load city: 1 saved'). Ada hosts online (seed=rooms, name=Roomsby). Sam opens ?join=<code>, then menu > Quit to main menu. __game.slotCity('auto') now says 'Roomsby', and Load city still says '1 saved'. The five-minute autosave and the save made when the page is hidden go to the same slot.",
-  "why": "A player who has only ever let the game autosave loses their own city by looking at a friend's for a moment. The pause menu only says 'A copy is autosaved here first', not over what. Lessons, matches, visits and challenge cities are all kept out of this slot for exactly this reason (DECISIONS M43: 'they'd write over the player's own city in the autosave slot'); a guest's copy of a room was missed.",
-  "files": [
-   "src/game.ts:2456",
-   "src/game.ts:2466",
-   "src/game.ts:2555",
-   "src/game.ts:3262"
-  ],
-  "fix": "In saveTo, when the slot is 'auto' and the city came from a friend's room (net and not host, and still after leaving that room), write to a slot of its own such as `room<code>`, labelled 'Shared: <city>', as a peer-to-peer host already does and as the challenge does with 'challenge'. Test: a page with an 'auto' save of city A joins a room of city B, autosaves and quits; slotCity('auto') is still A and a 'Shared: B' slot exists.",
-  "evidence": "Measured: slotCity('auto') 'Samford' before joining and while in the room, 'Roomsby' after quitting. /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/s1-pause.png, s1-menu-before.png, s1-menu-after.png (same folder)",
-  "verdict": {
-   "id": "guest-room-overwrites-own-autosave",
-   "real": true,
-   "severity": "high",
-   "reason": "Ran it with my own script (w/check-multiplayer/1.mjs) and read the save database directly. Sam's only save was slot 'auto' = MyOwnTown. It was still that while he was in the room. After Quit to main menu the store held one key, 'auto' = TheirTown, and the Load city list showed only 'Autosave \u00b7 TheirTown'. His own city was gone with no copy. The case against it: the game has a single auto slot by design (DECISIONS M11), so any second city replaces the first. But lessons, visits, match cities and challenge cities are all kept out of that slot, M43 for exactly this reason, and no note covers a guest in a room. The pause menu says only 'A copy is autosaved here first'. I ran the quit path only. The timed autosave and the save on hiding reach the same saveTo('auto') by the code.",
-   "cause": "src/game.ts:2456-2476 (saveTo has exceptions for readOnly, lessonTown, match and challenge, none for a guest's room copy); reached from src/game.ts:2555 (quitToMenu), autosave() and saveOnHide()"
+  {
+    "id": "guest-room-overwrites-own-autosave",
+    "title": "I opened my friend's invite link, quit, and my own city was gone: Load city only had my friend's.",
+    "kind": "bug",
+    "severity": "high",
+    "seen": true,
+    "steps": "w/friends/s1.mjs, two pages 960x640, Low. Sam: ?paused=1&seed=samtown&name=Samford, builds roads, menu > Quit to main menu (autosave slot holds 'Samford', 'Load city: 1 saved'). Ada hosts online (seed=rooms, name=Roomsby). Sam opens ?join=<code>, then menu > Quit to main menu. __game.slotCity('auto') now says 'Roomsby', and Load city still says '1 saved'. The five-minute autosave and the save made when the page is hidden go to the same slot.",
+    "why": "A player who has only ever let the game autosave loses their own city by looking at a friend's for a moment. The pause menu only says 'A copy is autosaved here first', not over what. Lessons, matches, visits and challenge cities are all kept out of this slot for exactly this reason (DECISIONS M43: 'they'd write over the player's own city in the autosave slot'); a guest's copy of a room was missed.",
+    "files": ["src/game.ts:2456", "src/game.ts:2466", "src/game.ts:2555", "src/game.ts:3262"],
+    "fix": "In saveTo, when the slot is 'auto' and the city came from a friend's room (net and not host, and still after leaving that room), write to a slot of its own such as `room<code>`, labelled 'Shared: <city>', as a peer-to-peer host already does and as the challenge does with 'challenge'. Test: a page with an 'auto' save of city A joins a room of city B, autosaves and quits; slotCity('auto') is still A and a 'Shared: B' slot exists.",
+    "evidence": "Measured: slotCity('auto') 'Samford' before joining and while in the room, 'Roomsby' after quitting. /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/s1-pause.png, s1-menu-before.png, s1-menu-after.png (same folder)",
+    "verdict": {
+      "id": "guest-room-overwrites-own-autosave",
+      "real": true,
+      "severity": "high",
+      "reason": "Ran it with my own script (w/check-multiplayer/1.mjs) and read the save database directly. Sam's only save was slot 'auto' = MyOwnTown. It was still that while he was in the room. After Quit to main menu the store held one key, 'auto' = TheirTown, and the Load city list showed only 'Autosave \u00b7 TheirTown'. His own city was gone with no copy. The case against it: the game has a single auto slot by design (DECISIONS M11), so any second city replaces the first. But lessons, visits, match cities and challenge cities are all kept out of that slot, M43 for exactly this reason, and no note covers a guest in a room. The pause menu says only 'A copy is autosaved here first'. I ran the quit path only. The timed autosave and the save on hiding reach the same saveTo('auto') by the code.",
+      "cause": "src/game.ts:2456-2476 (saveTo has exceptions for readOnly, lessonTown, match and challenge, none for a guest's room copy); reached from src/game.ts:2555 (quitToMenu), autosave() and saveOnHide()"
+    }
+  },
+  {
+    "id": "host-returns-as-stranger",
+    "title": "I closed the tab, came back to my own online room with the code, and it told me 'The host has locked this room'. I am the host.",
+    "kind": "bug",
+    "severity": "high",
+    "seen": true,
+    "steps": "w/friends/a2.mjs. Ada hosts online, Sam joins, Ada ticks Lock the room, closes the tab, opens a new tab in the same browser and goes to ?join=<code>: main menu with 'The host has locked this room'. Same again unlocked (Eve hosts, Kit joins, Eve closes the tab and comes back): Eve joins as player 3, host false; the list reads 'Eve (host, away)', 'Kit', 'Eve (you)', and the host's controls are gone.",
+    "why": "The room panel promises 'the city waits here between sessions', but the host loses the room by closing a tab. Nobody can ever unlock it, change what players may do, mute or remove again, and a locked room is shut for its owner. Guests also come back as strangers: their name twice in the list, and any permissions the host took away given back, because a new player gets them all.",
+    "files": [
+      "src/client/profile.ts:66",
+      "src/client/profile.ts:77",
+      "src/net/multiplayer.ts:133",
+      "relay/room.ts:591"
+    ],
+    "fix": "Keep an online room's id and secret in localStorage (as regions already do with regionSecret, src/client/profile.ts), with sessionStorage first so two tabs can still be two players, and don't reuse one that is online in another tab. Test: host, lock, close the page, open a new page in the same context with ?join=: host is true and there is still one player of that name.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/a2-host-back-locked.png and a2-host-back.png; measured getNet() after coming back: you 3, host false, players Eve (offline, host), Kit, Eve",
+    "verdict": {
+      "id": "host-returns-as-stranger",
+      "real": true,
+      "severity": "high",
+      "reason": "Ran it (2.mjs). Reopening ?join= in the same tab, Eve is still player 1 and host. After closing the tab and opening a new one in the same browser she is player 3, host false, and the list reads '1:Eve away HOST, 2:Kit, 3:Eve'. The panel has no lock control. With the room locked, the host's new tab lands on the main menu with 'The host has locked this room'. DECISIONS (Reconnecting) chooses sessionStorage so that a reloaded page rejoins. It says nothing about a closed tab, and the panel promises 'the city waits here between sessions'. Region secrets are already kept in localStorage. Picture: shots/check-multiplayer/2-newtab.png.",
+      "cause": "src/client/profile.ts:66-83 (room id and secret kept only in sessionStorage); src/net/multiplayer.ts:133 (no credentials, so no rejoin is sent); relay/room.ts:591 (the lock refuses anyone without a rejoin), then addPlayer(..., host=false)"
+    }
+  },
+  {
+    "id": "rematch-alone-waits-for-ever",
+    "title": "Everyone else left, I pressed Rematch, and it says it will start by itself. It never does, and there is no Start button.",
+    "kind": "bug",
+    "severity": "high",
+    "seen": true,
+    "steps": "w/friends/m6.mjs. Online match, Ada hosts, Sam joins, Ada starts. Sam: menu > Leave the match. Ada gets 'You won! Everyone else left the match.' with a blue Rematch button. Press it: the page reloads into a lobby with only Ada, 'A rematch: it starts by itself once everyone's new city is ready.', and only Leave. It is the same if the other player closes the tab and the two-minute wait runs out.",
+    "why": "The one bright button on the results leads to a screen that waits for ever and says the wrong thing: everyone's city is ready, and nothing happens. It never says another player is needed.",
+    "files": [
+      "src/ui/Match.tsx:320",
+      "src/ui/Match.tsx:338",
+      "src/ui/Match.tsx:628",
+      "relay/match.ts:350",
+      "relay/match.ts:167"
+    ],
+    "fix": "In the lobby, when the match is automatic and fewer than two players are in it, say 'Everyone else has left: send the code to a friend, and it starts once they're here' (a joiner does start it). On the results, with nobody else still in the match, label the button 'Play again with someone new' or grey it with that reason. Test: MatchLobby with auto and one player shows the invite words, not 'starts by itself'.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/m6-rematch-alone.png and m6-alone.png; the lobby text was unchanged when read again 4 s later",
+    "verdict": {
+      "id": "rematch-alone-waits-for-ever",
+      "real": true,
+      "severity": "medium",
+      "reason": "Ran it (3.mjs). With Sam gone, Ada's Rematch reloads her into a one-player lobby reading 'A rematch: it starts by itself once everyone's new city is ready.', her own row 'ready', and 0 Start buttons. It was unchanged 20 s later. When Sam joined by the code it did start by itself, so the screen is not dead, but it never says another player is needed. Lowered from high: it only happens once everyone else has left, and Leave and Copy invite link are both on the card. Picture: shots/check-multiplayer/3-alone.png.",
+      "cause": "src/ui/Match.tsx:319-321 (the auto wording ignores the player count) and :338 (Start hidden when auto); src/ui/Match.tsx:628 (Rematch offered with nobody left); relay/match.ts:350-355 with startRefusal at :167 (needs two players)"
+    }
+  },
+  {
+    "id": "match-reload-loses-place",
+    "title": "I refreshed the page in a match and couldn't get back in; in the lobby I came back as a second me and we had to wait for the first one.",
+    "kind": "bug",
+    "severity": "high",
+    "seen": true,
+    "steps": "w/friends/m2.mjs and m3.mjs. Lobby: Ada hosts online, Sam joins, Ada reloads: main menu, no word. She joins again by the code: the lobby lists 'Adaton Ada \u00b7 host away', 'Sambury Sam', 'Adabury Ada \u00b7 you', and both pages say 'Waiting for Adaton to start the match'. After about a minute (53 s measured from her return) Sam is made host. The ghost keeps one of the four places. In play: Sam reloads: main menu, no word; ?match=<code> answers 'That match has already started: ask for a place in the next one'.",
+    "why": "A refresh, a mistaken swipe or a phone closing the tab ends the match for that player with no warning, and in the lobby the host's own ghost holds everybody up. The page already knows how to come back to its place: it does so for every rematch.",
+    "files": [
+      "src/main.ts:463",
+      "src/game.ts:1378",
+      "src/client/matchClient.ts:54",
+      "src/client/matchBoot.ts:150"
+    ],
+    "fix": "Write the tab's MatchSession (slot, secret, city, round) as soon as the region welcomes the page, not only before a rematch, and leave ?match=<invite>&again=1 in the address, so a reload in the lobby comes back to the same place and keeps the host's part. While the match plays, add a beforeunload question ('Leave the match?'), since the city isn't saved (there is none in src today). Test: host reloads in the lobby; there are still two players and the host is still slot 1.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/m2-ada-back.png, m2-sam-host.png, m3-sam-locked-out.png; sessionStorage 'citybloom.match' was null after the reload",
+    "verdict": {
+      "id": "match-reload-loses-place",
+      "real": true,
+      "severity": "medium",
+      "reason": "Ran it (4.mjs). In the lobby the address is the bare page and sessionStorage 'citybloom.match' is null. The host's reload goes to the main menu with no toast. Coming back by the code, Ada is slot 3 and not host, beside her own ghost 'Ada \u00b7 host away', and everyone waits. Sam was made host 55 s after she returned. In play a reload goes to the menu with no question asked, and the code answers 'That match has already started'. Lowered from high: a comment at src/main.ts:449 says 'a reload goes back to the main menu', DECISIONS M43 keeps match cities unsaved on purpose and gives an absent host a minute, and the lobby recovers by itself. The missing warning and the player's own ghost are not covered by either note.",
+      "cause": "src/main.ts:449-453 (address reset to the bare path, no session kept); src/game.ts:1378 (saveMatchSession is called only for a rematch); src/client/matchBoot.ts:150-153; no beforeunload anywhere in src"
+    }
+  },
+  {
+    "id": "region-gift-vanishes",
+    "title": "I gave $100,000 to the region's great work. It took my money and the region says nobody gave anything.",
+    "kind": "bug",
+    "severity": "high",
+    "seen": true,
+    "steps": "w/friends/r2.mjs: two cities in an online region, Sam's connection drops (the panel says 'Reconnecting\u2026'), he presses Give $100,000: treasury $943,080 to $843,080, notice 'You gave $100,000 to Sunfield Commons'. Back online the project is $0 of $600,000 on both pages and the money is gone. w/friends/r1.mjs: with $100,000 to go, Ada and Sam press Give at the same moment: both pay and both are thanked, but only Ada's counts ('you gave $600,000'; nothing for Sam, so he gets no share of the power).",
+    "why": "Real money disappears while the game says thank you, and the share of free power it should have bought never comes.",
+    "files": ["src/net/regionLink.ts:870", "relay/region.ts:1837", "src/sim/sim.ts:1762"],
+    "fix": "In RegionLink.contribute refuse unless state is 'in' ('Reconnecting to the region: try again in a moment') before touching the treasury. Have the room answer a contribution with what it counted, and give the city back the rest. Tests: contribute while reconnecting returns ok:false and leaves the treasury alone; two gifts at once over the goal add up to the goal and the second city gets its difference back.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/r2-gave-offline.png and r2-back.png; measured 943080 to 843080 with project total 0, and in the race total 600000 with by-Sam nothing",
+    "verdict": {
+      "id": "region-gift-vanishes",
+      "real": true,
+      "severity": "medium",
+      "reason": "Ran both cases (5.mjs). With the link down the panel said 'Reconnecting\u2026' and the Give button was still enabled. The treasury went from 943,080 to 843,080 with 'You gave $100,000 to Sunfield Commons'. Once back, both pages showed $0 of $600,000 and the money was gone. An online gift counted properly. In the race with $75,000 to go, both cities paid $75,000 and both were thanked, but Sam's credited total stayed at $25,000. Lowered from high because each case needs a press during a short outage or two presses within a moment. The money lost is real and nothing says so. Picture: shots/check-multiplayer/5-offline.png.",
+      "cause": "src/net/regionLink.ts:870-874 (the city's sim pays first, then send() silently drops the message when there is no link, line 395); relay/region.ts:1837-1842 (a gift over the goal is cut or ignored with no answer to the giver); src/sim/sim.ts:1762"
+    }
+  },
+  {
+    "id": "left-region-comes-back",
+    "title": "I pressed Leave the region, but next time I opened my city it was back in it.",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "w/friends/r2.mjs. Sam's city stands in Ada's online region. Region panel > Leave the region ('Your city left the region: its neighbours stay as they last were.'). Menu > Quit to main menu, then open the save again (?load=auto): 'Samford joined the region.', state 'in', slot 2, without asking.",
+    "why": "The button does the opposite of what it says the next time you play. DECISIONS F6 says leaving for good drops the city's tie to the region, so this isn't meant.",
+    "files": ["src/game.ts:1209", "src/game.ts:1257", "src/net/regionLink.ts:877"],
+    "fix": "leaveRegion() forgets the region at once, but link.leave() finishes later and calls onChange, whose first lines write boundRegion and the secret again. Only bind when `this.region === link && link.state !== 'closed'`. Test: start a region, leave it, wait for leave() to settle; boundRegion is null, the secret is gone, and a save made then carries no meta.region.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/r2-sam-reopened.png; getRegion() after reopening: code 5JNJUZ, slot 2, state 'in'",
+    "verdict": {
+      "id": "left-region-comes-back",
+      "real": true,
+      "severity": "medium",
+      "reason": "Ran it (5.mjs). Leave the region gave 'Your city left the region' and getRegion() was null. After Quit to main menu and reopening the autosave the page said 'Samford joined the region.', same code, slot 2, state 'in', without asking. The code explains it every time: leaveRegion forgets the binding at once, then link.leave() finishes later and calls onChange, which writes the secret and boundRegion again because it checks only slot and secret. DECISIONS F6 says 'Leaving a region for good drops the binding and the secret', so this goes against the stated design.",
+      "cause": "src/game.ts:1209-1218 (onChange binds the city again without checking that the link is still the current one); set off by the late onChange in src/net/regionLink.ts:877-889 after src/game.ts:1257-1284 has forgotten the region"
+    }
+  },
+  {
+    "id": "match-host-gone",
+    "title": "The host's browser closed and my match just sat at 0:00 with no result; when he quits properly it talks about 'neighbours' and I can't keep my city.",
+    "kind": "words",
+    "severity": "medium",
+    "seen": true,
+    "steps": "w/friends/p2.mjs: a match hosted on Ada's computer, one minute, Ada's tab closes. Sam gets one small 'Reconnecting to the region\u2026' for a few seconds, then nothing: the timer runs to 0:00, the scoreboard still says Samville 0 while the top bar says 120 residents, and 80 s after the host went there was still no result or word. By the code it is about 3 min 40 s (eight tries of 20 s plus the waits between). w/friends/p1.mjs: Ada uses Leave the match: Sam's card reads 'The match ended early. Ada's region closed: it ran in their browser. Your city keeps its neighbours as they last were.', with only Back to menu. w/friends/m3.mjs: a fifth player joining a full match reads 'This region is full: it has places for 4 cities, and each keeps its place while its mayor is away', then is put on the main menu.",
+    "why": "The player is left on a dead screen, then told about a region and neighbours in a game that has neither. After perhaps 14 minutes of building, Keep this city is missing because it is only offered when there is a result.",
+    "files": [
+      "src/game.ts:1270",
+      "src/game.ts:1358",
+      "src/net/regionLink.ts:430",
+      "src/net/regionLink.ts:441",
+      "src/net/regionLink.ts:470",
+      "src/ui/Match.tsx:370",
+      "src/ui/Match.tsx:612",
+      "relay/region.ts:2169"
+    ],
+    "fix": "Give RegionLink a word for what it is ('match' or 'region') and use it in its notices, the closing line ('Ada left, and the match ran in their browser: it ends here') and the full message ('This match is full: four players at most'). Show 'Reconnecting\u2026' in MatchBar while link.state isn't 'in', and give up after about a minute once the timer is at zero. Offer Keep this city when the match was cut too. Tests: closed() with a cut match still offers match-keep; no text a match page shows contains 'region' or 'neighbours'.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/p2-end.png, p1-guest-cut.png, m3-fifth.png",
+    "verdict": {
+      "id": "match-host-gone",
+      "real": true,
+      "severity": "medium",
+      "reason": "Ran both peer-to-peer cases. Host's tab closed (6.mjs): one 'Reconnecting to the region\u2026' toast, gone by the 8 s check. The timer then ran to 0:00 with the scoreboard at 'Samfield 0' while the top bar said 120. At 66 s there was still no result or word, and the state was 'reconnecting' (6-dead.png). By the code it gives up after eight 20 s tries plus waits, about 3.5 minutes; I did not wait that out. Host leaves by the menu (6b.mjs): the results card says 'Ada's region closed\u2026 Your city keeps its neighbours as they last were', with no Keep button (6b-cut.png). I did not rerun the fifth player's 'This region is full' line, but the hunter's picture shows it and the code gives that text to matches too. DECISIONS M43 makes a match end with a peer-to-peer host, but not these words or the silence.",
+      "cause": "src/net/regionLink.ts:430 and :441 (region wording; one notice, then silence); src/game.ts:1270 (closing line about a region and neighbours) and :1358 (giveUpAfter: 8); src/ui/Match.tsx:612 (Keep only with a result); relay/region.ts:2164-2169 (region-full text comes before the match check)"
+    }
+  },
+  {
+    "id": "region-invite-cannot-be-copied",
+    "title": "The region shows me a link to send my friends, but I can't select it and there's no copy button.",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "w/friends/r4.mjs. Start a region from the Region panel, then triple-click or drag over the link or the code in 'Friends join with their own cities\u2026'. Nothing is selected (getSelection() is empty for both), and the panel has no Copy button.",
+    "why": "It is the only place the invite is shown, so a friend has to be read the code aloud. For a region on your own computer that is 18 characters. The room panel and the match lobby both have a copy button.",
+    "files": [
+      "src/ui/Region.tsx:536",
+      "src/ui/Region.tsx:540",
+      "src/ui/styles/main.css:30",
+      "src/ui/styles/main.css:4278"
+    ],
+    "fix": "Use the room panel's row here: a read-only field with the link and Copy link, plus the code. Give the code and link `user-select: all` as well (the page sets user-select: none on everything). Test: region-copy puts the ?region= link on the clipboard.",
+    "evidence": "Measured: triple click and drag both select '' on .region-link and region-invite, computed user-select 'none', copy buttons in the panel 0. /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/r4-invite.png",
+    "verdict": {
+      "id": "region-invite-cannot-be-copied",
+      "real": true,
+      "severity": "medium",
+      "reason": "Ran it (7.mjs). Double click and drag over the link, the invite code and the code in the heading all selected ''. Cmd+C left the clipboard unchanged, and the computed user-select is 'none' on all three. The only controls in the section are Give $25,000, Give $100,000, a checkbox and Leave the region. A search of src finds inviteLink() used only here and in the room panel, so there is no other place to copy it from. The room panel does have a field and a Copy link button. Picture: shots/check-multiplayer/7-invite.png.",
+      "cause": "src/ui/Region.tsx:534-543 (invite and link are plain text with no copy control); src/ui/styles/main.css:30 (user-select: none on the page, with no exception for .region-link)"
+    }
+  },
+  {
+    "id": "sent-while-line-drops-is-lost",
+    "title": "I built a road and said something as my connection blinked: the road never came, a blue line stayed on the map, and my message vanished.",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "w/friends/c1.mjs: Sam in an online room; his sends go nowhere for a moment (as when wifi goes), he builds an avenue, then the socket closes and comes back ('Back in the room'). The command is never answered (still waiting 8 s after), no notice says it failed, and its thin blue outline is still on the map 15 s later. w/friends/a1.mjs: with 'Reconnecting\u2026' showing, type in the room chat and press Send: the box empties, and the line never reaches anyone or his own log. In a match with chat on (w/friends/m1.mjs) a second line sent within two seconds of the first is dropped the same way, box emptied.",
+    "why": "The game looks as if it took the road and the words. The outline stays until the page is reloaded, so the player thinks something is still coming.",
+    "files": [
+      "src/net/session.ts:526",
+      "src/net/session.ts:226",
+      "src/net/session.ts:556",
+      "src/ui/Friends.tsx:547",
+      "src/ui/Match.tsx:441",
+      "relay/region.ts:2497"
+    ],
+    "fix": "On coming back into the room, once the missed events are applied, settle every command that was sent before the drop and has no answer with 'The connection dropped before this reached the room: try it again' (that also clears the outline). Make session.chat() say whether it went, as MatchClient.chat does, and keep the text when it didn't; in a match keep the line until the two seconds are up. Tests: a session whose link eats one command and then drops resolves it with ok:false after rejoining; chat while reconnecting returns false.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/c1-ghost-crop.png and c1-tool-after.png; a1 log: chat box '' with state 'reconnecting', and the line absent from both chat logs afterwards",
+    "verdict": {
+      "id": "sent-while-line-drops-is-lost",
+      "real": true,
+      "severity": "medium",
+      "reason": "Ran it with the real road tool (9.mjs), making sends go nowhere before the socket closed. After 'Back in the room' the road count was still 10 and no notice said the road was lost. A thin blue line was still on the map 21 s later (9-after21s.png; faint, one pixel wide). Commands made once the drop is noticed are refused with 'Reconnecting\u2026', so only the gap before it is affected. Room chat sent while reconnecting: the box emptied, the state was 'reconnecting', and the line was in neither player's log afterwards. I did not rerun the match chat's two-second drop, but the code shows it: the room returns silently and the page clears the box because sendMatch said it went.",
+      "cause": "src/net/session.ts:526-541 with :226 (pending commands are settled only by an event, a refusal, fail() or leave(), never on rejoining); src/net/session.ts:556 (chat() returns nothing) with src/ui/Friends.tsx:547-552 (box always cleared); the outline comes from src/game.ts:469-480; match chat relay/region.ts:2497 and src/ui/Match.tsx:441"
+    }
+  },
+  {
+    "id": "region-city-blocks-match-lobby",
+    "title": "A friend typed the match code in the wrong box, and now nobody can start the match.",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "w/friends/x1.mjs. Ada hosts an online match, Kit joins. Sam, in his own city, opens the Region panel, types the match's code in Region code and presses Join. Sam is told 'Samford joined the region.' and gets a panel headed 'Quick match 652Q3P' with a great work to pay for. Ada's lobby lists 'Samford Sam founding\u2026', still says '2 players ready. The timer starts after a 5-second countdown.', and Start only answers 'A player is still founding their city.' every time.",
+    "why": "All the codes look alike (six characters starting with a digit) and the game has separate boxes for rooms, regions and matches, so this is an easy slip. The host can't start and has no way to remove him. The other way round is guarded ('That code is a region's, not a quick match's').",
+    "files": ["src/game.ts:1103", "relay/region.ts:2199", "relay/match.ts:167", "src/ui/Match.tsx:320"],
+    "fix": "In the relay's hello, take a city into a match only from a page that says it comes for the match, and answer others 'That code is a quick match's: join it from Multiplayer > Quick match'. A page-side check of view.match in joinRegion gives the same words sooner. Test: a plain rhello to a match region is refused and the lobby still has two players.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/x1-ada-start.png and x1-sam.png",
+    "verdict": {
+      "id": "region-city-blocks-match-lobby",
+      "real": true,
+      "severity": "medium",
+      "reason": "Ran it (10.mjs). Sam typed the match's code into the Region panel and was told 'Samford joined the region.', in a panel headed 'Quick match 2TSDEB' that offered Sunfield Commons to pay for. Ada's lobby listed 'Samford \u00b7 founding\u2026' beside '2 players ready', and Start answered only 'A player is still founding their city.' with the phase still 'lobby'. The host has no way to remove him. It does clear: once Sam left the region he showed as away and Start worked. So the match is blocked for as long as he stays, not for good. It needs a friend to use the wrong box. The reverse mistake is guarded in matchBoot.ts. Picture: shots/check-multiplayer/10-ada.png.",
+      "cause": "relay/region.ts:2199 (any city that says hello to a match region becomes a player of it); relay/match.ts:167 (startRefusal waits on a player who is never ready); src/game.ts:1103 (joinRegion has no check for a match)"
+    }
+  },
+  {
+    "id": "same-colour-players",
+    "title": "We both had blue, so I can't tell which line on the results chart is me.",
+    "kind": "visual",
+    "severity": "medium",
+    "seen": true,
+    "steps": "w/friends/m4.mjs. Two players with colour 2 (blue) in a one-minute match: the scoreboard shows two blue dots, the results table two blue dots, and the chart two lines of the same blue. Nothing in the lobby warns of it or changes it.",
+    "why": "First-time players are handed one of eight colours at random, so four friends who keep theirs clash more often than not. The chart has no labels, so colour is the only key, and on an upright phone the scoreboard shows a city by its colour alone (DECISIONS M43). In a shared city the cursors, name tags and outlines rely on it too.",
+    "files": [
+      "relay/region.ts:2179",
+      "relay/room.ts:599",
+      "src/ui/Match.tsx:717",
+      "src/client/profile.ts:51"
+    ],
+    "fix": "When a player joins, the room gives them their colour if it's free, else the next free one of the eight (never changing the others). The page already draws from what the room says. Test: two hellos with the same colour come back with different ones, in relay/tests for both Room and RegionRoom.",
+    "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/m4-over.png and m4-bar.png",
+    "verdict": {
+      "id": "same-colour-players",
+      "real": true,
+      "severity": "medium",
+      "reason": "Ran it (11.mjs) with two players on colour 1. The lobby, scoreboard and results all showed the same blue dot, and both chart lines have stroke #2e86de (11-over.png). With two players the winner's line is thicker, so you can work it out. With three or four, equal lines have no key at all, since the chart has no labels. Room dots clash the same way: the chip showed rgb(46,134,222) twice (14.mjs). New players get a random colour out of eight, so four of them clash about 59 % of the time. DECISIONS M43 says an upright phone shows a city by its colour, which makes it worse there. I found no note accepting the clash.",
+      "cause": "relay/region.ts:2179 and :2193 and relay/room.ts addPlayer (the colour is taken as sent, with no check that it is free); src/client/profile.ts:52 (random default); src/ui/Match.tsx MatchChart (stroke by colour only, no labels)"
+    }
+  },
+  {
+    "id": "sharing-unpauses-the-city",
+    "title": "I paused, invited my friends, and the city started running while I was still sending the link.",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "w/friends/b5.mjs. A paused city (tick 0, still 0 after 1.5 s), menu > Invite friends. As the room panel opens the speed is 1x and four seconds later the tick is 31, with no word about it. Hosting a saved city from Play with friends opens it with ?load=\u2026&host=, which goes through the same code.",
+    "why": "The player paused on purpose, and a saved city is meant to open paused so they can get their bearings (DECISIONS, line 152). Instead time and money run while they wait for friends. A city at 3x would drop to 1x the same way.",
+    "files": ["relay/room.ts:270", "src/game.ts:1530", "src/game.ts:1442"],
+    "fix": "Send the city's speed with the room's `create` and start info.speed from it (0 if paused), or have hostRoom call session.setSpeed(speed before the menu) before anything else runs. Test: hosting a paused city leaves getNet().speed at 0 and the tick where it was.",
+    "evidence": "Measured tick 0 then 31, getNet().speed 1. /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/b5-before.png and b5-after.png",
+    "verdict": {
+      "id": "sharing-unpauses-the-city",
+      "real": true,
+      "severity": "medium",
+      "reason": "Ran it (12.mjs). A paused city stayed at tick 0. After menu > Invite friends it was at speed 1 and tick 35 four seconds later, and the only toast was the room code. DECISIONS says menus don't pause a shared city and the speed is the room's, but nothing says sharing should start a paused city, and M11 deliberately opens loaded cities paused. The 1x button does light up, so an attentive player can see it and pause again. I read the code path for hosting a saved city from the lobby, which is the same, but did not run it.",
+      "cause": "relay/room.ts:270 (a new room's speed is always 1); src/game.ts:1530-1535 (the page and worker then take the room's speed); src/game.ts:1442 (hostRoom never passes the city's own speed)"
+    }
+  },
+  {
+    "id": "permissions-come-back",
+    "title": "I unticked four things my friend may do, and two of them ticked themselves again.",
+    "kind": "bug",
+    "severity": "medium",
+    "seen": true,
+    "steps": "w/friends/r4.mjs and b3.mjs. The host opens Allow\u2026 for a guest and unticks the first four boxes one after another. With 60 ms each way to the room and a click every 250 ms, 111111111 becomes 001011111: Policies is back on. With no delay it happens at a click every 150 ms (010011111). At 350 ms the clicks all hold.",
+    "why": "The host thinks they have taken a permission away and the guest still has it, with nothing said. Going down a list of nine boxes, people click about that fast, and a slower connection makes it easier to hit.",
+    "files": ["src/ui/Friends.tsx:505", "src/ui/Friends.tsx:510", "relay/room.ts:708"],
+    "fix": "Each click sends the whole list worked out from the last list the room sent, so a click made before the answer puts the previous one back. Keep the host's own latest list in PlayerRules (or the session) until the room's matches it, and work from that. Test: two setPermissions calls made before any reply end with both removed.",
+    "evidence": "Measured before/after strings above. /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/r4-perms-250.png",
+    "verdict": {
+      "id": "permissions-come-back",
+      "real": true,
+      "severity": "medium",
+      "reason": "My first try (12.mjs) held in all four runs, but its lag was not reaching the clicks cleanly. With the box positions known beforehand (13.mjs, run twice) unticked boxes came back in 13 of 14 runs. That included real gaps of about 255 ms with no added delay, 300 ms gaps with 60 ms each way, and 450 ms gaps with 150 ms each way (111111111 became 010011111). So it happens at ordinary clicking speed, easier than the find says. The box does visibly tick itself again, but nothing is said and the guest keeps the permission. Picture: shots/check-multiplayer/13-lost.png.",
+      "cause": "src/ui/Friends.tsx:505-511 (each click sends a whole list built from the last list drawn from the room, so a click made before the answer restores the earlier one); relay/room.ts:708-722 (the room takes the whole list as sent)"
+    }
+  },
+  {
+    "id": "notices-about-yourself-and-false-joins",
+    "title": "The game tells me what I just did, by name, and says my friend 'joined' when she never left.",
+    "kind": "words",
+    "severity": "low",
+    "seen": true,
+    "steps": "w/friends/a1.mjs, b2.mjs, r3.mjs, m2.mjs. Ada presses pause: Ada's own page says 'Ada paused the city' (and 'Ada set the speed to fastest'). The region's host turns war on: their own page says 'Adaville set the region's rules: skirmishes only.' The new match host reads 'Sambury is the host now.' about their own city. Sam's game falls out of step: Ada reads 'Sam's game fell out of step; catching up' and then 'Sam joined'. Ada comes back to a room: Sam reads 'Ada is back' and then 'Ada joined'.",
+    "why": "Your own name in a notice makes you wonder whether someone else pressed it, and 'joined' for a player who was there all along is untrue. DECISIONS M31 wants everyone told who changed the speed; the person who did it already knows. The war notice also never says that war is now on.",
+    "files": [
+      "relay/room.ts:703",
+      "relay/region.ts:1868",
+      "relay/region.ts:2382",
+      "src/net/session.ts:319",
+      "src/net/session.ts:321"
+    ],
+    "fix": "Leave the doer out of the speed and rules notices (broadcast takes an `except`), and say 'You're the host now' to the new host. In the players case, say 'joined' only for a player who wasn't in the list before; after a resync say 'Sam is back in step', and after 'is back' nothing more. Begin the rules line with 'War is on:'. Test: a session that sees online, joining, not joining for a known player raises one notice.",
+    "evidence": "Notice logs: Ada ['Ada paused the city']; Ada [\"Sam's game fell out of step; catching up\",\"Sam joined\"]; Sam [\"Ada is back\",\"Ada joined\"]; Ada [\"Adaville set the region's rules: skirmishes only.\"]. Pictures: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/r3-rules-ada.png, b1-bar-960.png",
+    "verdict": {
+      "id": "notices-about-yourself-and-false-joins",
+      "real": true,
+      "severity": "low",
+      "reason": "Ran most of it (12.mjs, 14.mjs). Ada's own page said 'Ada paused the city', 'Ada set the city going' and 'Ada set the speed to fast'. Turning war on, the host's own page said 'Adaville set the region's rules: skirmishes only.', which never says war is on. After a forced resync Ada read 'Sam's game fell out of step; catching up' and then 'Sam joined'. When Ada came back Sam read 'Ada is back' and then 'Ada joined'. I did not rerun the 'is the host now' line on the new host's own page, but handOver sends it to everyone. DECISIONS M31 says everyone is told who changed the speed, which partly covers the first case, but not 'joined' for a player who never left. Wording only, so low.",
+      "cause": "relay/room.ts:703-707 (speed notice sent to everyone, the doer included); relay/region.ts:1867-1868 (rules notice) and :2382 (host notice); src/net/session.ts:319-321 ('joined' whenever joining goes from true to false, even after a resync or 'is back')"
+    }
   }
- },
- {
-  "id": "host-returns-as-stranger",
-  "title": "I closed the tab, came back to my own online room with the code, and it told me 'The host has locked this room'. I am the host.",
-  "kind": "bug",
-  "severity": "high",
-  "seen": true,
-  "steps": "w/friends/a2.mjs. Ada hosts online, Sam joins, Ada ticks Lock the room, closes the tab, opens a new tab in the same browser and goes to ?join=<code>: main menu with 'The host has locked this room'. Same again unlocked (Eve hosts, Kit joins, Eve closes the tab and comes back): Eve joins as player 3, host false; the list reads 'Eve (host, away)', 'Kit', 'Eve (you)', and the host's controls are gone.",
-  "why": "The room panel promises 'the city waits here between sessions', but the host loses the room by closing a tab. Nobody can ever unlock it, change what players may do, mute or remove again, and a locked room is shut for its owner. Guests also come back as strangers: their name twice in the list, and any permissions the host took away given back, because a new player gets them all.",
-  "files": [
-   "src/client/profile.ts:66",
-   "src/client/profile.ts:77",
-   "src/net/multiplayer.ts:133",
-   "relay/room.ts:591"
-  ],
-  "fix": "Keep an online room's id and secret in localStorage (as regions already do with regionSecret, src/client/profile.ts), with sessionStorage first so two tabs can still be two players, and don't reuse one that is online in another tab. Test: host, lock, close the page, open a new page in the same context with ?join=: host is true and there is still one player of that name.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/a2-host-back-locked.png and a2-host-back.png; measured getNet() after coming back: you 3, host false, players Eve (offline, host), Kit, Eve",
-  "verdict": {
-   "id": "host-returns-as-stranger",
-   "real": true,
-   "severity": "high",
-   "reason": "Ran it (2.mjs). Reopening ?join= in the same tab, Eve is still player 1 and host. After closing the tab and opening a new one in the same browser she is player 3, host false, and the list reads '1:Eve away HOST, 2:Kit, 3:Eve'. The panel has no lock control. With the room locked, the host's new tab lands on the main menu with 'The host has locked this room'. DECISIONS (Reconnecting) chooses sessionStorage so that a reloaded page rejoins. It says nothing about a closed tab, and the panel promises 'the city waits here between sessions'. Region secrets are already kept in localStorage. Picture: shots/check-multiplayer/2-newtab.png.",
-   "cause": "src/client/profile.ts:66-83 (room id and secret kept only in sessionStorage); src/net/multiplayer.ts:133 (no credentials, so no rejoin is sent); relay/room.ts:591 (the lock refuses anyone without a rejoin), then addPlayer(..., host=false)"
-  }
- },
- {
-  "id": "rematch-alone-waits-for-ever",
-  "title": "Everyone else left, I pressed Rematch, and it says it will start by itself. It never does, and there is no Start button.",
-  "kind": "bug",
-  "severity": "high",
-  "seen": true,
-  "steps": "w/friends/m6.mjs. Online match, Ada hosts, Sam joins, Ada starts. Sam: menu > Leave the match. Ada gets 'You won! Everyone else left the match.' with a blue Rematch button. Press it: the page reloads into a lobby with only Ada, 'A rematch: it starts by itself once everyone's new city is ready.', and only Leave. It is the same if the other player closes the tab and the two-minute wait runs out.",
-  "why": "The one bright button on the results leads to a screen that waits for ever and says the wrong thing: everyone's city is ready, and nothing happens. It never says another player is needed.",
-  "files": [
-   "src/ui/Match.tsx:320",
-   "src/ui/Match.tsx:338",
-   "src/ui/Match.tsx:628",
-   "relay/match.ts:350",
-   "relay/match.ts:167"
-  ],
-  "fix": "In the lobby, when the match is automatic and fewer than two players are in it, say 'Everyone else has left: send the code to a friend, and it starts once they're here' (a joiner does start it). On the results, with nobody else still in the match, label the button 'Play again with someone new' or grey it with that reason. Test: MatchLobby with auto and one player shows the invite words, not 'starts by itself'.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/m6-rematch-alone.png and m6-alone.png; the lobby text was unchanged when read again 4 s later",
-  "verdict": {
-   "id": "rematch-alone-waits-for-ever",
-   "real": true,
-   "severity": "medium",
-   "reason": "Ran it (3.mjs). With Sam gone, Ada's Rematch reloads her into a one-player lobby reading 'A rematch: it starts by itself once everyone's new city is ready.', her own row 'ready', and 0 Start buttons. It was unchanged 20 s later. When Sam joined by the code it did start by itself, so the screen is not dead, but it never says another player is needed. Lowered from high: it only happens once everyone else has left, and Leave and Copy invite link are both on the card. Picture: shots/check-multiplayer/3-alone.png.",
-   "cause": "src/ui/Match.tsx:319-321 (the auto wording ignores the player count) and :338 (Start hidden when auto); src/ui/Match.tsx:628 (Rematch offered with nobody left); relay/match.ts:350-355 with startRefusal at :167 (needs two players)"
-  }
- },
- {
-  "id": "match-reload-loses-place",
-  "title": "I refreshed the page in a match and couldn't get back in; in the lobby I came back as a second me and we had to wait for the first one.",
-  "kind": "bug",
-  "severity": "high",
-  "seen": true,
-  "steps": "w/friends/m2.mjs and m3.mjs. Lobby: Ada hosts online, Sam joins, Ada reloads: main menu, no word. She joins again by the code: the lobby lists 'Adaton Ada \u00b7 host away', 'Sambury Sam', 'Adabury Ada \u00b7 you', and both pages say 'Waiting for Adaton to start the match'. After about a minute (53 s measured from her return) Sam is made host. The ghost keeps one of the four places. In play: Sam reloads: main menu, no word; ?match=<code> answers 'That match has already started: ask for a place in the next one'.",
-  "why": "A refresh, a mistaken swipe or a phone closing the tab ends the match for that player with no warning, and in the lobby the host's own ghost holds everybody up. The page already knows how to come back to its place: it does so for every rematch.",
-  "files": [
-   "src/main.ts:463",
-   "src/game.ts:1378",
-   "src/client/matchClient.ts:54",
-   "src/client/matchBoot.ts:150"
-  ],
-  "fix": "Write the tab's MatchSession (slot, secret, city, round) as soon as the region welcomes the page, not only before a rematch, and leave ?match=<invite>&again=1 in the address, so a reload in the lobby comes back to the same place and keeps the host's part. While the match plays, add a beforeunload question ('Leave the match?'), since the city isn't saved (there is none in src today). Test: host reloads in the lobby; there are still two players and the host is still slot 1.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/m2-ada-back.png, m2-sam-host.png, m3-sam-locked-out.png; sessionStorage 'citybloom.match' was null after the reload",
-  "verdict": {
-   "id": "match-reload-loses-place",
-   "real": true,
-   "severity": "medium",
-   "reason": "Ran it (4.mjs). In the lobby the address is the bare page and sessionStorage 'citybloom.match' is null. The host's reload goes to the main menu with no toast. Coming back by the code, Ada is slot 3 and not host, beside her own ghost 'Ada \u00b7 host away', and everyone waits. Sam was made host 55 s after she returned. In play a reload goes to the menu with no question asked, and the code answers 'That match has already started'. Lowered from high: a comment at src/main.ts:449 says 'a reload goes back to the main menu', DECISIONS M43 keeps match cities unsaved on purpose and gives an absent host a minute, and the lobby recovers by itself. The missing warning and the player's own ghost are not covered by either note.",
-   "cause": "src/main.ts:449-453 (address reset to the bare path, no session kept); src/game.ts:1378 (saveMatchSession is called only for a rematch); src/client/matchBoot.ts:150-153; no beforeunload anywhere in src"
-  }
- },
- {
-  "id": "region-gift-vanishes",
-  "title": "I gave $100,000 to the region's great work. It took my money and the region says nobody gave anything.",
-  "kind": "bug",
-  "severity": "high",
-  "seen": true,
-  "steps": "w/friends/r2.mjs: two cities in an online region, Sam's connection drops (the panel says 'Reconnecting\u2026'), he presses Give $100,000: treasury $943,080 to $843,080, notice 'You gave $100,000 to Sunfield Commons'. Back online the project is $0 of $600,000 on both pages and the money is gone. w/friends/r1.mjs: with $100,000 to go, Ada and Sam press Give at the same moment: both pay and both are thanked, but only Ada's counts ('you gave $600,000'; nothing for Sam, so he gets no share of the power).",
-  "why": "Real money disappears while the game says thank you, and the share of free power it should have bought never comes.",
-  "files": [
-   "src/net/regionLink.ts:870",
-   "relay/region.ts:1837",
-   "src/sim/sim.ts:1762"
-  ],
-  "fix": "In RegionLink.contribute refuse unless state is 'in' ('Reconnecting to the region: try again in a moment') before touching the treasury. Have the room answer a contribution with what it counted, and give the city back the rest. Tests: contribute while reconnecting returns ok:false and leaves the treasury alone; two gifts at once over the goal add up to the goal and the second city gets its difference back.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/r2-gave-offline.png and r2-back.png; measured 943080 to 843080 with project total 0, and in the race total 600000 with by-Sam nothing",
-  "verdict": {
-   "id": "region-gift-vanishes",
-   "real": true,
-   "severity": "medium",
-   "reason": "Ran both cases (5.mjs). With the link down the panel said 'Reconnecting\u2026' and the Give button was still enabled. The treasury went from 943,080 to 843,080 with 'You gave $100,000 to Sunfield Commons'. Once back, both pages showed $0 of $600,000 and the money was gone. An online gift counted properly. In the race with $75,000 to go, both cities paid $75,000 and both were thanked, but Sam's credited total stayed at $25,000. Lowered from high because each case needs a press during a short outage or two presses within a moment. The money lost is real and nothing says so. Picture: shots/check-multiplayer/5-offline.png.",
-   "cause": "src/net/regionLink.ts:870-874 (the city's sim pays first, then send() silently drops the message when there is no link, line 395); relay/region.ts:1837-1842 (a gift over the goal is cut or ignored with no answer to the giver); src/sim/sim.ts:1762"
-  }
- },
- {
-  "id": "left-region-comes-back",
-  "title": "I pressed Leave the region, but next time I opened my city it was back in it.",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "w/friends/r2.mjs. Sam's city stands in Ada's online region. Region panel > Leave the region ('Your city left the region: its neighbours stay as they last were.'). Menu > Quit to main menu, then open the save again (?load=auto): 'Samford joined the region.', state 'in', slot 2, without asking.",
-  "why": "The button does the opposite of what it says the next time you play. DECISIONS F6 says leaving for good drops the city's tie to the region, so this isn't meant.",
-  "files": [
-   "src/game.ts:1209",
-   "src/game.ts:1257",
-   "src/net/regionLink.ts:877"
-  ],
-  "fix": "leaveRegion() forgets the region at once, but link.leave() finishes later and calls onChange, whose first lines write boundRegion and the secret again. Only bind when `this.region === link && link.state !== 'closed'`. Test: start a region, leave it, wait for leave() to settle; boundRegion is null, the secret is gone, and a save made then carries no meta.region.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/r2-sam-reopened.png; getRegion() after reopening: code 5JNJUZ, slot 2, state 'in'",
-  "verdict": {
-   "id": "left-region-comes-back",
-   "real": true,
-   "severity": "medium",
-   "reason": "Ran it (5.mjs). Leave the region gave 'Your city left the region' and getRegion() was null. After Quit to main menu and reopening the autosave the page said 'Samford joined the region.', same code, slot 2, state 'in', without asking. The code explains it every time: leaveRegion forgets the binding at once, then link.leave() finishes later and calls onChange, which writes the secret and boundRegion again because it checks only slot and secret. DECISIONS F6 says 'Leaving a region for good drops the binding and the secret', so this goes against the stated design.",
-   "cause": "src/game.ts:1209-1218 (onChange binds the city again without checking that the link is still the current one); set off by the late onChange in src/net/regionLink.ts:877-889 after src/game.ts:1257-1284 has forgotten the region"
-  }
- },
- {
-  "id": "match-host-gone",
-  "title": "The host's browser closed and my match just sat at 0:00 with no result; when he quits properly it talks about 'neighbours' and I can't keep my city.",
-  "kind": "words",
-  "severity": "medium",
-  "seen": true,
-  "steps": "w/friends/p2.mjs: a match hosted on Ada's computer, one minute, Ada's tab closes. Sam gets one small 'Reconnecting to the region\u2026' for a few seconds, then nothing: the timer runs to 0:00, the scoreboard still says Samville 0 while the top bar says 120 residents, and 80 s after the host went there was still no result or word. By the code it is about 3 min 40 s (eight tries of 20 s plus the waits between). w/friends/p1.mjs: Ada uses Leave the match: Sam's card reads 'The match ended early. Ada's region closed: it ran in their browser. Your city keeps its neighbours as they last were.', with only Back to menu. w/friends/m3.mjs: a fifth player joining a full match reads 'This region is full: it has places for 4 cities, and each keeps its place while its mayor is away', then is put on the main menu.",
-  "why": "The player is left on a dead screen, then told about a region and neighbours in a game that has neither. After perhaps 14 minutes of building, Keep this city is missing because it is only offered when there is a result.",
-  "files": [
-   "src/game.ts:1270",
-   "src/game.ts:1358",
-   "src/net/regionLink.ts:430",
-   "src/net/regionLink.ts:441",
-   "src/net/regionLink.ts:470",
-   "src/ui/Match.tsx:370",
-   "src/ui/Match.tsx:612",
-   "relay/region.ts:2169"
-  ],
-  "fix": "Give RegionLink a word for what it is ('match' or 'region') and use it in its notices, the closing line ('Ada left, and the match ran in their browser: it ends here') and the full message ('This match is full: four players at most'). Show 'Reconnecting\u2026' in MatchBar while link.state isn't 'in', and give up after about a minute once the timer is at zero. Offer Keep this city when the match was cut too. Tests: closed() with a cut match still offers match-keep; no text a match page shows contains 'region' or 'neighbours'.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/p2-end.png, p1-guest-cut.png, m3-fifth.png",
-  "verdict": {
-   "id": "match-host-gone",
-   "real": true,
-   "severity": "medium",
-   "reason": "Ran both peer-to-peer cases. Host's tab closed (6.mjs): one 'Reconnecting to the region\u2026' toast, gone by the 8 s check. The timer then ran to 0:00 with the scoreboard at 'Samfield 0' while the top bar said 120. At 66 s there was still no result or word, and the state was 'reconnecting' (6-dead.png). By the code it gives up after eight 20 s tries plus waits, about 3.5 minutes; I did not wait that out. Host leaves by the menu (6b.mjs): the results card says 'Ada's region closed\u2026 Your city keeps its neighbours as they last were', with no Keep button (6b-cut.png). I did not rerun the fifth player's 'This region is full' line, but the hunter's picture shows it and the code gives that text to matches too. DECISIONS M43 makes a match end with a peer-to-peer host, but not these words or the silence.",
-   "cause": "src/net/regionLink.ts:430 and :441 (region wording; one notice, then silence); src/game.ts:1270 (closing line about a region and neighbours) and :1358 (giveUpAfter: 8); src/ui/Match.tsx:612 (Keep only with a result); relay/region.ts:2164-2169 (region-full text comes before the match check)"
-  }
- },
- {
-  "id": "region-invite-cannot-be-copied",
-  "title": "The region shows me a link to send my friends, but I can't select it and there's no copy button.",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "w/friends/r4.mjs. Start a region from the Region panel, then triple-click or drag over the link or the code in 'Friends join with their own cities\u2026'. Nothing is selected (getSelection() is empty for both), and the panel has no Copy button.",
-  "why": "It is the only place the invite is shown, so a friend has to be read the code aloud. For a region on your own computer that is 18 characters. The room panel and the match lobby both have a copy button.",
-  "files": [
-   "src/ui/Region.tsx:536",
-   "src/ui/Region.tsx:540",
-   "src/ui/styles/main.css:30",
-   "src/ui/styles/main.css:4278"
-  ],
-  "fix": "Use the room panel's row here: a read-only field with the link and Copy link, plus the code. Give the code and link `user-select: all` as well (the page sets user-select: none on everything). Test: region-copy puts the ?region= link on the clipboard.",
-  "evidence": "Measured: triple click and drag both select '' on .region-link and region-invite, computed user-select 'none', copy buttons in the panel 0. /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/r4-invite.png",
-  "verdict": {
-   "id": "region-invite-cannot-be-copied",
-   "real": true,
-   "severity": "medium",
-   "reason": "Ran it (7.mjs). Double click and drag over the link, the invite code and the code in the heading all selected ''. Cmd+C left the clipboard unchanged, and the computed user-select is 'none' on all three. The only controls in the section are Give $25,000, Give $100,000, a checkbox and Leave the region. A search of src finds inviteLink() used only here and in the room panel, so there is no other place to copy it from. The room panel does have a field and a Copy link button. Picture: shots/check-multiplayer/7-invite.png.",
-   "cause": "src/ui/Region.tsx:534-543 (invite and link are plain text with no copy control); src/ui/styles/main.css:30 (user-select: none on the page, with no exception for .region-link)"
-  }
- },
- {
-  "id": "sent-while-line-drops-is-lost",
-  "title": "I built a road and said something as my connection blinked: the road never came, a blue line stayed on the map, and my message vanished.",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "w/friends/c1.mjs: Sam in an online room; his sends go nowhere for a moment (as when wifi goes), he builds an avenue, then the socket closes and comes back ('Back in the room'). The command is never answered (still waiting 8 s after), no notice says it failed, and its thin blue outline is still on the map 15 s later. w/friends/a1.mjs: with 'Reconnecting\u2026' showing, type in the room chat and press Send: the box empties, and the line never reaches anyone or his own log. In a match with chat on (w/friends/m1.mjs) a second line sent within two seconds of the first is dropped the same way, box emptied.",
-  "why": "The game looks as if it took the road and the words. The outline stays until the page is reloaded, so the player thinks something is still coming.",
-  "files": [
-   "src/net/session.ts:526",
-   "src/net/session.ts:226",
-   "src/net/session.ts:556",
-   "src/ui/Friends.tsx:547",
-   "src/ui/Match.tsx:441",
-   "relay/region.ts:2497"
-  ],
-  "fix": "On coming back into the room, once the missed events are applied, settle every command that was sent before the drop and has no answer with 'The connection dropped before this reached the room: try it again' (that also clears the outline). Make session.chat() say whether it went, as MatchClient.chat does, and keep the text when it didn't; in a match keep the line until the two seconds are up. Tests: a session whose link eats one command and then drops resolves it with ok:false after rejoining; chat while reconnecting returns false.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/c1-ghost-crop.png and c1-tool-after.png; a1 log: chat box '' with state 'reconnecting', and the line absent from both chat logs afterwards",
-  "verdict": {
-   "id": "sent-while-line-drops-is-lost",
-   "real": true,
-   "severity": "medium",
-   "reason": "Ran it with the real road tool (9.mjs), making sends go nowhere before the socket closed. After 'Back in the room' the road count was still 10 and no notice said the road was lost. A thin blue line was still on the map 21 s later (9-after21s.png; faint, one pixel wide). Commands made once the drop is noticed are refused with 'Reconnecting\u2026', so only the gap before it is affected. Room chat sent while reconnecting: the box emptied, the state was 'reconnecting', and the line was in neither player's log afterwards. I did not rerun the match chat's two-second drop, but the code shows it: the room returns silently and the page clears the box because sendMatch said it went.",
-   "cause": "src/net/session.ts:526-541 with :226 (pending commands are settled only by an event, a refusal, fail() or leave(), never on rejoining); src/net/session.ts:556 (chat() returns nothing) with src/ui/Friends.tsx:547-552 (box always cleared); the outline comes from src/game.ts:469-480; match chat relay/region.ts:2497 and src/ui/Match.tsx:441"
-  }
- },
- {
-  "id": "region-city-blocks-match-lobby",
-  "title": "A friend typed the match code in the wrong box, and now nobody can start the match.",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "w/friends/x1.mjs. Ada hosts an online match, Kit joins. Sam, in his own city, opens the Region panel, types the match's code in Region code and presses Join. Sam is told 'Samford joined the region.' and gets a panel headed 'Quick match 652Q3P' with a great work to pay for. Ada's lobby lists 'Samford Sam founding\u2026', still says '2 players ready. The timer starts after a 5-second countdown.', and Start only answers 'A player is still founding their city.' every time.",
-  "why": "All the codes look alike (six characters starting with a digit) and the game has separate boxes for rooms, regions and matches, so this is an easy slip. The host can't start and has no way to remove him. The other way round is guarded ('That code is a region's, not a quick match's').",
-  "files": [
-   "src/game.ts:1103",
-   "relay/region.ts:2199",
-   "relay/match.ts:167",
-   "src/ui/Match.tsx:320"
-  ],
-  "fix": "In the relay's hello, take a city into a match only from a page that says it comes for the match, and answer others 'That code is a quick match's: join it from Multiplayer > Quick match'. A page-side check of view.match in joinRegion gives the same words sooner. Test: a plain rhello to a match region is refused and the lobby still has two players.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/x1-ada-start.png and x1-sam.png",
-  "verdict": {
-   "id": "region-city-blocks-match-lobby",
-   "real": true,
-   "severity": "medium",
-   "reason": "Ran it (10.mjs). Sam typed the match's code into the Region panel and was told 'Samford joined the region.', in a panel headed 'Quick match 2TSDEB' that offered Sunfield Commons to pay for. Ada's lobby listed 'Samford \u00b7 founding\u2026' beside '2 players ready', and Start answered only 'A player is still founding their city.' with the phase still 'lobby'. The host has no way to remove him. It does clear: once Sam left the region he showed as away and Start worked. So the match is blocked for as long as he stays, not for good. It needs a friend to use the wrong box. The reverse mistake is guarded in matchBoot.ts. Picture: shots/check-multiplayer/10-ada.png.",
-   "cause": "relay/region.ts:2199 (any city that says hello to a match region becomes a player of it); relay/match.ts:167 (startRefusal waits on a player who is never ready); src/game.ts:1103 (joinRegion has no check for a match)"
-  }
- },
- {
-  "id": "same-colour-players",
-  "title": "We both had blue, so I can't tell which line on the results chart is me.",
-  "kind": "visual",
-  "severity": "medium",
-  "seen": true,
-  "steps": "w/friends/m4.mjs. Two players with colour 2 (blue) in a one-minute match: the scoreboard shows two blue dots, the results table two blue dots, and the chart two lines of the same blue. Nothing in the lobby warns of it or changes it.",
-  "why": "First-time players are handed one of eight colours at random, so four friends who keep theirs clash more often than not. The chart has no labels, so colour is the only key, and on an upright phone the scoreboard shows a city by its colour alone (DECISIONS M43). In a shared city the cursors, name tags and outlines rely on it too.",
-  "files": [
-   "relay/region.ts:2179",
-   "relay/room.ts:599",
-   "src/ui/Match.tsx:717",
-   "src/client/profile.ts:51"
-  ],
-  "fix": "When a player joins, the room gives them their colour if it's free, else the next free one of the eight (never changing the others). The page already draws from what the room says. Test: two hellos with the same colour come back with different ones, in relay/tests for both Room and RegionRoom.",
-  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/m4-over.png and m4-bar.png",
-  "verdict": {
-   "id": "same-colour-players",
-   "real": true,
-   "severity": "medium",
-   "reason": "Ran it (11.mjs) with two players on colour 1. The lobby, scoreboard and results all showed the same blue dot, and both chart lines have stroke #2e86de (11-over.png). With two players the winner's line is thicker, so you can work it out. With three or four, equal lines have no key at all, since the chart has no labels. Room dots clash the same way: the chip showed rgb(46,134,222) twice (14.mjs). New players get a random colour out of eight, so four of them clash about 59 % of the time. DECISIONS M43 says an upright phone shows a city by its colour, which makes it worse there. I found no note accepting the clash.",
-   "cause": "relay/region.ts:2179 and :2193 and relay/room.ts addPlayer (the colour is taken as sent, with no check that it is free); src/client/profile.ts:52 (random default); src/ui/Match.tsx MatchChart (stroke by colour only, no labels)"
-  }
- },
- {
-  "id": "sharing-unpauses-the-city",
-  "title": "I paused, invited my friends, and the city started running while I was still sending the link.",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "w/friends/b5.mjs. A paused city (tick 0, still 0 after 1.5 s), menu > Invite friends. As the room panel opens the speed is 1x and four seconds later the tick is 31, with no word about it. Hosting a saved city from Play with friends opens it with ?load=\u2026&host=, which goes through the same code.",
-  "why": "The player paused on purpose, and a saved city is meant to open paused so they can get their bearings (DECISIONS, line 152). Instead time and money run while they wait for friends. A city at 3x would drop to 1x the same way.",
-  "files": [
-   "relay/room.ts:270",
-   "src/game.ts:1530",
-   "src/game.ts:1442"
-  ],
-  "fix": "Send the city's speed with the room's `create` and start info.speed from it (0 if paused), or have hostRoom call session.setSpeed(speed before the menu) before anything else runs. Test: hosting a paused city leaves getNet().speed at 0 and the tick where it was.",
-  "evidence": "Measured tick 0 then 31, getNet().speed 1. /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/b5-before.png and b5-after.png",
-  "verdict": {
-   "id": "sharing-unpauses-the-city",
-   "real": true,
-   "severity": "medium",
-   "reason": "Ran it (12.mjs). A paused city stayed at tick 0. After menu > Invite friends it was at speed 1 and tick 35 four seconds later, and the only toast was the room code. DECISIONS says menus don't pause a shared city and the speed is the room's, but nothing says sharing should start a paused city, and M11 deliberately opens loaded cities paused. The 1x button does light up, so an attentive player can see it and pause again. I read the code path for hosting a saved city from the lobby, which is the same, but did not run it.",
-   "cause": "relay/room.ts:270 (a new room's speed is always 1); src/game.ts:1530-1535 (the page and worker then take the room's speed); src/game.ts:1442 (hostRoom never passes the city's own speed)"
-  }
- },
- {
-  "id": "permissions-come-back",
-  "title": "I unticked four things my friend may do, and two of them ticked themselves again.",
-  "kind": "bug",
-  "severity": "medium",
-  "seen": true,
-  "steps": "w/friends/r4.mjs and b3.mjs. The host opens Allow\u2026 for a guest and unticks the first four boxes one after another. With 60 ms each way to the room and a click every 250 ms, 111111111 becomes 001011111: Policies is back on. With no delay it happens at a click every 150 ms (010011111). At 350 ms the clicks all hold.",
-  "why": "The host thinks they have taken a permission away and the guest still has it, with nothing said. Going down a list of nine boxes, people click about that fast, and a slower connection makes it easier to hit.",
-  "files": [
-   "src/ui/Friends.tsx:505",
-   "src/ui/Friends.tsx:510",
-   "relay/room.ts:708"
-  ],
-  "fix": "Each click sends the whole list worked out from the last list the room sent, so a click made before the answer puts the previous one back. Keep the host's own latest list in PlayerRules (or the session) until the room's matches it, and work from that. Test: two setPermissions calls made before any reply end with both removed.",
-  "evidence": "Measured before/after strings above. /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/r4-perms-250.png",
-  "verdict": {
-   "id": "permissions-come-back",
-   "real": true,
-   "severity": "medium",
-   "reason": "My first try (12.mjs) held in all four runs, but its lag was not reaching the clicks cleanly. With the box positions known beforehand (13.mjs, run twice) unticked boxes came back in 13 of 14 runs. That included real gaps of about 255 ms with no added delay, 300 ms gaps with 60 ms each way, and 450 ms gaps with 150 ms each way (111111111 became 010011111). So it happens at ordinary clicking speed, easier than the find says. The box does visibly tick itself again, but nothing is said and the guest keeps the permission. Picture: shots/check-multiplayer/13-lost.png.",
-   "cause": "src/ui/Friends.tsx:505-511 (each click sends a whole list built from the last list drawn from the room, so a click made before the answer restores the earlier one); relay/room.ts:708-722 (the room takes the whole list as sent)"
-  }
- },
- {
-  "id": "notices-about-yourself-and-false-joins",
-  "title": "The game tells me what I just did, by name, and says my friend 'joined' when she never left.",
-  "kind": "words",
-  "severity": "low",
-  "seen": true,
-  "steps": "w/friends/a1.mjs, b2.mjs, r3.mjs, m2.mjs. Ada presses pause: Ada's own page says 'Ada paused the city' (and 'Ada set the speed to fastest'). The region's host turns war on: their own page says 'Adaville set the region's rules: skirmishes only.' The new match host reads 'Sambury is the host now.' about their own city. Sam's game falls out of step: Ada reads 'Sam's game fell out of step; catching up' and then 'Sam joined'. Ada comes back to a room: Sam reads 'Ada is back' and then 'Ada joined'.",
-  "why": "Your own name in a notice makes you wonder whether someone else pressed it, and 'joined' for a player who was there all along is untrue. DECISIONS M31 wants everyone told who changed the speed; the person who did it already knows. The war notice also never says that war is now on.",
-  "files": [
-   "relay/room.ts:703",
-   "relay/region.ts:1868",
-   "relay/region.ts:2382",
-   "src/net/session.ts:319",
-   "src/net/session.ts:321"
-  ],
-  "fix": "Leave the doer out of the speed and rules notices (broadcast takes an `except`), and say 'You're the host now' to the new host. In the players case, say 'joined' only for a player who wasn't in the list before; after a resync say 'Sam is back in step', and after 'is back' nothing more. Begin the rules line with 'War is on:'. Test: a session that sees online, joining, not joining for a known player raises one notice.",
-  "evidence": "Notice logs: Ada ['Ada paused the city']; Ada [\"Sam's game fell out of step; catching up\",\"Sam joined\"]; Sam [\"Ada is back\",\"Ada joined\"]; Ada [\"Adaville set the region's rules: skirmishes only.\"]. Pictures: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/friends/r3-rules-ada.png, b1-bar-960.png",
-  "verdict": {
-   "id": "notices-about-yourself-and-false-joins",
-   "real": true,
-   "severity": "low",
-   "reason": "Ran most of it (12.mjs, 14.mjs). Ada's own page said 'Ada paused the city', 'Ada set the city going' and 'Ada set the speed to fast'. Turning war on, the host's own page said 'Adaville set the region's rules: skirmishes only.', which never says war is on. After a forced resync Ada read 'Sam's game fell out of step; catching up' and then 'Sam joined'. When Ada came back Sam read 'Ada is back' and then 'Ada joined'. I did not rerun the 'is the host now' line on the new host's own page, but handOver sends it to everyone. DECISIONS M31 says everyone is told who changed the speed, which partly covers the first case, but not 'joined' for a player who never left. Wording only, so low.",
-   "cause": "relay/room.ts:703-707 (speed notice sent to everyone, the doer included); relay/region.ts:1867-1868 (rules notice) and :2382 (host notice); src/net/session.ts:319-321 ('joined' whenever joining goes from true to false, even after a resync or 'is back')"
-  }
- }
 ]

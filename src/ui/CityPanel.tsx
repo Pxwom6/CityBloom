@@ -6,6 +6,7 @@ import { POLICIES, policyCost } from '../data/policies';
 import { unlocksAt } from '../data/unlocks';
 import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
+import { plural } from '../sim/words';
 import type { Game } from '../game';
 import { useGameUpdates } from './hooks';
 import { IconCity, IconTrophy } from './icons';
@@ -192,10 +193,7 @@ function ElectionTab({ game, st, e }: { game: Game; st: CityStats; e: ElectionSu
     <>
       <section class="milestone-card" data-testid="election-card">
         <h3>
-          Next vote: {formatMonth(voteTick)}{' '}
-          <span class="muted">
-            (in {months} month{months === 1 ? '' : 's'})
-          </span>
+          Next vote: {formatMonth(voteTick)} <span class="muted">(in {plural(months, 'month')})</span>
         </h3>
         <div class="vote-bar" aria-label="Projected vote share">
           <span class={winning ? 'win' : 'lose'} style={{ width: percent(e.projected) }} />
@@ -216,7 +214,7 @@ function ElectionTab({ game, st, e }: { game: Game; st: CityStats; e: ElectionSu
         <p class="muted">
           {e.campaign
             ? `The campaign is on: make up to ${ELECTIONS.maxPromises}. Each is judged against where the city stands when you make it.`
-            : `Promises open ${ELECTIONS.campaign} months before the vote (in ${opens} month${opens === 1 ? '' : 's'}).`}
+            : `Promises open ${ELECTIONS.campaign} months before the vote (in ${plural(opens, 'month')}).`}
         </p>
         <ul class="policy-list promise-list">
           {PROMISES.map((p) => {
@@ -295,7 +293,7 @@ export function CityButton() {
   const game = useGameUpdates(500);
   const got = Object.keys(game.world.stats.achievements).length;
   const e = game.world.stats.election;
-  const vote = e?.campaign ? ` · Election in ${Math.max(1, Math.ceil(e.monthsToVote))} months` : '';
+  const vote = e?.campaign ? ` · Election in ${plural(Math.max(1, Math.ceil(e.monthsToVote)), 'month')}` : '';
   return (
     <button
       class={`btn icon city-btn ${game.panel === 'city' ? 'active' : ''} ${e?.campaign ? 'campaign' : ''}`}

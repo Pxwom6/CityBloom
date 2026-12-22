@@ -280,6 +280,22 @@ export class CameraController {
     return null;
   }
 
+  /** Where a spot of the ground is on the screen now (px; past the edges when it is out of view). */
+  groundToScreen(x: number, z: number): { x: number; y: number } {
+    const rect = this.dom.getBoundingClientRect();
+    const v = this.tmp.set(x, this.groundY(x, z), z).project(this.camera);
+    // (Behind the camera a point comes out mirrored: it is nowhere on the screen.)
+    if (v.z > 1) return { x: -1e6, y: -1e6 };
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+  }
+
+  /** Ease the view over until a spot of the ground, on the screen now, stands at this point of it (px). */
+  moveSpot(x: number, z: number, to: { x: number; y: number }): void {
+    const there = this.screenToGround(to.x, to.y);
+    if (!there) return;
+    this.setPose({ x: this.current.x + x - there.x, z: this.current.z + z - there.z });
+  }
+
   private rayPlane(clientX: number, clientY: number, plane: Plane, out: Vector3): Vector3 | null {
     const rect = this.dom.getBoundingClientRect();
     this.ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
@@ -708,6 +724,12 @@ export class CameraController {
       g.x = f.x;
       g.z = f.z;
     } else {
+      if (this.followYaw !== null) {
+        // It may have gone round and round: back to within a turn, or the next move would unwind them all.
+        const turns = Math.round(g.yaw / (2 * Math.PI)) * 2 * Math.PI;
+        g.yaw -= turns;
+        this.current.yaw -= turns;
+      }
       this.followYaw = null;
       this.followOffset = 0;
     }

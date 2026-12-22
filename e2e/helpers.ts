@@ -71,7 +71,21 @@ export async function openGame(page: Page, query = ''): Promise<void> {
   await page.evaluate(() => window.__game!.waitFrames(2));
 }
 
+/**
+ * Keep notices up while a test looks for them, or at where they stand. They go after 3.5 to 9 seconds, and a page drawn
+ * in software on a busy machine can take longer than that to answer.
+ */
+export async function keepNotices(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const later = window.setTimeout as (f: TimerHandler, ms?: number, ...a: unknown[]) => number;
+    window.setTimeout = ((f: TimerHandler, ms = 0, ...a: unknown[]) =>
+      later(f, ms >= 3500 && ms <= 9000 ? 600_000 : ms, ...a)) as typeof window.setTimeout;
+  });
+}
+
 export async function shot(page: Page, name: string): Promise<void> {
+  // (The loading screen fades for half a second after the game is ready.)
+  await page.locator('#boot').waitFor({ state: 'hidden' });
   await page.evaluate(() => window.__game!.waitFrames(2));
   await page.screenshot({ path: `docs/screenshots/${name}.png` });
 }

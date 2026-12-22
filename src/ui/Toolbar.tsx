@@ -7,7 +7,7 @@ import type { ZoneLetter } from '../data/zones';
 import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
-import { moreOf, tipShift } from './layout';
+import { markMore, tipShift } from './layout';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
 import { targetId, targetsFor } from '../models/customCheck';
@@ -72,6 +72,7 @@ import {
 } from './icons';
 import { DISASTER_KINDS } from '../sim/systems/disasters';
 import { modKey } from '../client/platform';
+import { upkeepHere } from '../client/upkeep';
 import { DISASTER_INFO } from '../tools/disasterTool';
 import { TERRAFORM, TERRAFORM_MODES, type TerraformMode } from '../data/terraform';
 import { percent } from '../data/percent';
@@ -362,20 +363,7 @@ export function Toolbar() {
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el || !phone) return;
-    const offs = [...el.querySelectorAll<HTMLElement>('.subbar')].map((bar) => {
-      const mark = () => {
-        bar.dataset.more = moreOf(bar.scrollLeft, bar.clientWidth, bar.scrollWidth);
-      };
-      mark();
-      bar.addEventListener('scroll', mark, { passive: true });
-      const watch = new ResizeObserver(mark);
-      watch.observe(bar);
-      for (const child of bar.children) watch.observe(child);
-      return () => {
-        bar.removeEventListener('scroll', mark);
-        watch.disconnect();
-      };
-    });
+    const offs = [...el.querySelectorAll<HTMLElement>('.subbar')].map(markMore);
     return () => offs.forEach((off) => off());
   }, [phone, optionsKey]);
   // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two
@@ -414,7 +402,7 @@ export function Toolbar() {
                   title: rt.name,
                   lines: isRail(id)
                     ? [
-                        `$${rt.costPerMetre}/m to build · $${(rt.upkeepPerMetre * 100).toFixed(0)}/100 m monthly upkeep`,
+                        `$${rt.costPerMetre}/m to build · $${upkeepHere(game.world, rt.upkeepPerMetre * 100).toLocaleString('en-US')}/100 m monthly upkeep`,
                         `Two tracks · trains up to ${rt.speed} km/h · no cars`,
                         'Crosses dirt roads, streets and avenues at level crossings (drawn across the middle of a road); goes over boulevards and highways on a bridge',
                         `Climbs up to ${(rt.maxGrade * 100).toFixed(1)}% and curves no tighter than ${rt.minRadius ?? 0} m radius`,
@@ -424,7 +412,7 @@ export function Toolbar() {
                           : []),
                       ]
                     : [
-                        `$${rt.costPerMetre}/m to build · $${(rt.upkeepPerMetre * 100).toFixed(0)}/100 m monthly upkeep`,
+                        `$${rt.costPerMetre}/m to build · $${upkeepHere(game.world, rt.upkeepPerMetre * 100).toLocaleString('en-US')}/100 m monthly upkeep`,
                         `${rt.lanes} lane${rt.lanes === 1 ? '' : 's'} · ${rt.speed} km/h · ${rt.capacity.toLocaleString('en-US')} vehicles/h`,
                         rt.access
                           ? `Density up to ${['low', 'medium', 'high'][rt.maxDensity]}`
@@ -630,7 +618,7 @@ export function Toolbar() {
                 tip={{
                   title: d.name,
                   lines: [
-                    `$${d.cost.toLocaleString('en-US')} to build · $${d.upkeep.toLocaleString('en-US')}/month upkeep`,
+                    `$${d.cost.toLocaleString('en-US')} to build · $${upkeepHere(game.world, d.upkeep).toLocaleString('en-US')}/month upkeep`,
                     ...out,
                     ...(d.garbage ? [`${d.garbage.trucks} trucks`] : []),
                     ...(d.service ? [serviceLine(d.service)] : []),
@@ -662,7 +650,7 @@ export function Toolbar() {
               tip={{
                 title: 'Bus stop',
                 lines: [
-                  `$${TRANSIT.stopCost} each · $${TRANSIT.stopUpkeep}/month`,
+                  `$${TRANSIT.stopCost} each · $${upkeepHere(game.world, TRANSIT.stopUpkeep)}/month`,
                   'Click beside a road. Homes and jobs within a few minutes’ walk can use it.',
                   'Stops need a bus depot; its buses loop through every stop they can reach.',
                 ],
@@ -684,7 +672,7 @@ export function Toolbar() {
               tip={{
                 title: 'Tram stop',
                 lines: [
-                  `$${TRANSIT.stopCost} each · $${TRANSIT.stopUpkeep}/month`,
+                  `$${TRANSIT.stopCost} each · $${upkeepHere(game.world, TRANSIT.stopUpkeep)}/month`,
                   'Click a road with tram track (lay it with the road tool’s Tram track mode).',
                   `People walk a little further to a tram (up to ${Math.round(TRANSIT.walkRadius * TRAM.walkFactor)} m) and like the smoother ride; a tram depot on the track runs its trams through every stop they reach.`,
                   ...(pop < TRAM.unlockPopulation
@@ -1356,7 +1344,7 @@ function OwnLandmarks() {
             tip={{
               title: m.name,
               lines: [
-                `$${def.cost.toLocaleString('en-US')} to build · $${def.upkeep.toLocaleString('en-US')}/month upkeep`,
+                `$${def.cost.toLocaleString('en-US')} to build · $${upkeepHere(game.world, def.upkeep).toLocaleString('en-US')}/month upkeep`,
                 `Your own landmark, ${m.size.w} × ${m.size.d} m: it works like a park of its size.`,
                 ...(off ? [NO_CUSTOM] : []),
               ],
@@ -1546,7 +1534,7 @@ function ProjectButton({ def }: { def: CivicDef }) {
       tip={{
         title: def.name,
         lines: [
-          `$${total.toLocaleString('en-US')} over ${months} months, in ${p.stages.length} stages (${p.stages.map((s) => s.name.toLowerCase()).join(', ')}); $${def.upkeep.toLocaleString('en-US')}/month once open`,
+          `$${total.toLocaleString('en-US')} over ${months} months, in ${p.stages.length} stages (${p.stages.map((s) => s.name.toLowerCase()).join(', ')}); $${upkeepHere(game.world, def.upkeep).toLocaleString('en-US')}/month once open`,
           def.blurb,
           `Perk: ${p.perk}`,
           ...reqs.map((r) => `${r.met ? '✓' : '✗'} ${r.label}${r.met ? '' : ` (${r.now})`}`),

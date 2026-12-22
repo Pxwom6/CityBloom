@@ -3460,3 +3460,39 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   has fired the bomb. The neighbours' dice are untouched.
 - *A battle's two colours are kept clearly apart*: the player's stays, the enemy's changes when they are too close. Units
   keep lanes and drive round wrecks in the drawing only.
+- *A city played alone waits while its page is out of sight*, is saved, and takes its speed back on return: an hour in
+  another tab at the fastest speed was five game years nobody saw. Rooms, regions, matches and a video being made go on.
+  A glance away of under two seconds says nothing.
+- *What the address asks for and can't be opened leads to the main menu*, with a plain notice and a way to try again,
+  never to an empty city in its place (which then saved itself over the real one).
+- *Every opened city starts framed on its town*, on computers too, as scenarios did. The last camera position isn't kept
+  with the save.
+- *The worker makes the save file*, the same to the byte apart from gzip's own time stamp, so the page never stops for an
+  autosave: 202 to 219 ms became nothing over 50 ms on the 100,000 city with the processor slowed four times.
+- *A phone has four places for things to stand, and one rule for each*: a column under the top bar, beside the tools,
+  above the bottom bar, and one sheet at a time (`Game.oneSheet`). Cards placed one by one had landed on each other and on
+  the tools. `scripts/dev/covered.mjs` lists anything covered or off the screen, and the phone specs use it.
+- *At most two notices at once on a phone, one beside a sheet, and that one takes no taps*: they covered the tools and the
+  sheet's buttons. The bell keeps the logged ones, though not passing messages.
+- *A phone's top bar rounds money from ten million ("$21.8M")*, because the menu button has to stay on the screen.
+- *The phone spec runs its six screens on the GPU and only the two tightest in software*: a software test took up to four
+  minutes each.
+- *Ambulances are sent only where they can be in time, and the calls a city makes are capped by its residents*
+  (`SERVICES` in `src/data/civic.ts`): a big city drowned in calls nobody could answer. The advisor turns to "needs
+  attention" when patients wait, and the balance mayor answers it with ambulance bays. Four goldens (peace, m36, v30,
+  v31) were rewritten on purpose, each with a dated note; with the old rules put back all four pass as they stood.
+- *A challenge keeps the rules it was set with, by week* (`SERVICES.emergencyChallengeWeek`): pages replay the board's
+  top runs, and new rules in the middle of a week would have thrown good scores out. Weeks before 53 keep the old
+  ambulance rules. If this ships on or after Monday 11 January 2027, raise that number to a later week first. Any later
+  change to the sim needs the same thought.
+- *Rail freight's test asks for under 0.7 of the trucks left, averaged over three months*, where it asked for under 0.6 in
+  one month. Measured on three maps with the old rules: 0.599, 0.649 and 0.716 in that month, so the old limit held on
+  one map by a hair; with the new rules 0.627, 0.652 and 0.718. Rail freight itself did not change.
+- *Everything that drives shares one set of rules* (`src/render/roadFlow.ts`: cars, buses, trams and service vehicles),
+  so none drives through another. Nobody enters a junction, ring or crossing without room beyond it, and whoever has
+  waited longest goes next. It is drawing only: the sim's traffic is untouched.
+- *A car stuck for 25 seconds at 1x shrinks away*, so a ring of full streets always comes loose; towns used to lock up for
+  days. Where the sim says a junction copes, the cars on show are thinned before they queue.
+- *A service vehicle may lag a little behind where the sim has it, and catch up*, rather than drive through the queue.
+- *It costs about 0.3 to 0.4 ms more a frame* on the Mac (the demo town and the 20,000 town, in the morning rush), service
+  vehicles now counted; worth it for a town that moves.

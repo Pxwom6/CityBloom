@@ -1,0 +1,210 @@
+import type { ClientWorld } from '../client/world';
+import type { Leg } from '../sim/systems/graph';
+import { GAP, Mover, type RoadFlow } from './roadFlow';
+import type { Join, Line } from './roadShape';
+
+/** What runs round the loops: which lines, and what each vehicle is like. */
+export interface LoopKind {
+  mode: 'bus' | 'tram';
+  line: Line;
+  half: number;
+  axle: number;
+  /** Top speed, metres a tick. */
+  top: number;
+  /** Ticks it stands at each stop. */
+  dwell: number;
+}
+
+/** One depot's loop, with the vehicles running it. */
+interface Loop {
+  key: string;
+  depot: number;
+  legs: Leg[];
+  joins: Join[];
+  dwells: number[];
+  short: number[];
+  /** Metres round the loop to the start of each leg, and all the way round. */
+  at: number[];
+  length: number;
+  want: number;
+  movers: Mover[];
+}
+
+/**
+ * The buses and trams going round each depot's loop (M6, M20). They start evenly spaced and then keep
+ * their own place among the traffic, calling at every stop; one that has caught up with the next
+ * waits a little longer at its stop. A line that changes keeps its vehicles where they are.
+ */
+export class LoopLines {
+  readonly loops: Loop[] = [];
+  private transit = -1;
+  private roads = -1;
+  private nextId = 1;
+  /** Vehicles of a line whose road has just changed, by depot, till the sim sends its new way round. */
+  private lost = new Map<number, Mover[]>();
+
+  constructor(
+    private world: ClientWorld,
+    private flow: RoadFlow,
+    private kind: LoopKind,
+  ) {}
+
+  /** Follow the city's lines: new loops, more or fewer vehicles, roads that changed under them. */
+  sync(tick: number): void {
+    const w = this.world;
+    if (this.transit !== w.transitVersion || this.roads !== w.roadsVersion) {
+      const roads = this.roads !== w.roadsVersion;
+      this.transit = w.transitVersion;
+      this.roads = w.roadsVersion;
+      this.rebuild(roads);
+    }
+    for (const loop of this.loops) {
+      while (loop.movers.length > loop.want) this.flow.remove(loop.movers.pop()!);
+      for (let i = loop.movers.length - 1; i >= 0; i--) if (loop.movers[i]!.gone) loop.movers.splice(i, 1);
+      if (loop.movers.length < loop.want) this.start(loop, tick);
+      this.spread(loop);
+    }
+  }
+
+  private rebuild(roads: boolean): void {
+    const w = this.world;
+    this.flow.follow();
+    const old = this.loops.splice(0);
+    for (const l of w.lines) {
+      if (l.mode !== this.kind.mode || !l.legs.length) continue;
+      if (!l.legs.every((x) => w.netState.segments.has(x.seg))) continue;
+      const key = JSON.stringify([l.legs, l.stopDist]);
+      const same = old.find((o) => o.key === key && o.depot === l.depot);
+      if (same && !roads) {
+        // Only its figures changed (the riders, how many run).
+        same.want = l.buses;
+        old.splice(old.indexOf(same), 1);
+        this.loops.push(same);
+        continue;
+      }
+      const loop = this.make(l, key);
+      this.loops.push(loop);
+      const from = same ?? old.find((o) => o.depot === l.depot);
+      if (from) old.splice(old.indexOf(from), 1);
+      for (const m of from?.movers ?? this.lost.get(l.depot) ?? []) this.move(m, loop);
+      this.lost.delete(l.depot);
+    }
+    for (const o of old) {
+      for (const m of o.movers) this.flow.remove(m);
+      if (o.movers.length) this.lost.set(o.depot, o.movers);
+    }
+  }
+
+  private make(l: ClientWorld['lines'][number], key: string): Loop {
+    const legs = l.legs;
+    const s = this.flow.shape;
+    const joins = legs.map((a, i) => s.join(a, legs[(i + 1) % legs.length]!, this.kind.line));
+    const at: number[] = [];
+    const dwells = legs.map(() => 0);
+    const short = legs.map(() => 0);
+    let d = 0;
+    let raw = 0;
+    legs.forEach((leg, i) => {
+      const len = Math.abs(leg.s1 - leg.s0);
+      at.push(d);
+      raw += len;
+      const j = joins[i]!;
+      d += len - j.cut - joins[(i - 1 + legs.length) % legs.length]!.lead + j.length;
+      if (!l.stopDist.some((x) => Math.abs(x - raw) < 0.5)) return;
+      dwells[i] = this.kind.dwell;
+      // By a corner it draws up short of the stop, with its nose behind the line.
+      const next = legs[(i + 1) % legs.length]!;
+      // Before turning back it stands straight along the kerb.
+      if (j.kind === 'back') short[i] = Math.min(this.kind.half - 1, Math.max(0, len - 1));
+      if (j.kind !== 'through') return;
+      const node = s.endNode(next);
+      if (node < 0) return;
+      const stop = s.node(node).stop.get(next.seg) ?? 0;
+      const over = this.kind.half - (Math.abs(next.s1 - next.s0) - stop);
+      if (over > 0) short[i] = Math.min(over, Math.max(0, len - 1));
+    });
+    return { key, depot: l.depot, legs, joins, dwells, short, at, length: d, want: l.buses, movers: [] };
+  }
+
+  private create(loop: Loop): Mover {
+    const k = this.kind;
+    const m = new Mover(this.nextId++, k.mode, loop.legs, k.line, k.half, k.axle);
+    m.top = k.top;
+    // They keep up with the traffic, no more: the pace is the road's, the top speed their own.
+    m.pace = 1.1;
+    m.loop = true;
+    m.joins = loop.joins;
+    m.dwells = loop.dwells;
+    m.short = loop.short;
+    return m;
+  }
+
+  /** Put a vehicle of a line that has changed on to it as it now runs, near where it is. */
+  private move(m: Mover, loop: Loop): void {
+    let best: { leg: number; t: number; d: number } | null = null;
+    const hx = Math.cos(m.heading);
+    const hz = Math.sin(m.heading);
+    for (let i = 0; i < loop.legs.length; i++) {
+      const l = loop.legs[i]!;
+      const c = this.world.net.curve(l.seg);
+      const p = c.project(m);
+      if (p.d > 14) continue;
+      const dir = l.s1 >= l.s0 ? 1 : -1;
+      const tan = c.tangentAt(p.s);
+      if ((tan.x * hx + tan.z * hz) * dir < 0.5) continue;
+      const t = (p.s - l.s0) * dir;
+      if (t < -0.5 || t > Math.abs(l.s1 - l.s0) + 0.5) continue;
+      if (!best || p.d < best.d) best = { leg: i, t: Math.max(0, t), d: p.d };
+    }
+    this.flow.remove(m);
+    if (!best) return;
+    const n = this.create(loop);
+    n.v = m.v;
+    n.side = m.side;
+    loop.movers.push(n);
+    this.flow.add(n, best.leg, best.t);
+    n.t = Math.max(n.start, Math.min(n.end, n.t));
+    this.flow.place(n);
+  }
+
+  /** Put out the vehicles a line is short of, evenly round it, where there is room for them. */
+  private start(loop: Loop, tick: number): void {
+    if (loop.length < 1) return;
+    for (let k = loop.movers.length; k < loop.want; k++) {
+      const d = (tick * this.kind.top + (k * loop.length) / loop.want) % loop.length;
+      let i = 0;
+      while (i < loop.legs.length - 1 && loop.at[i + 1]! <= d) i++;
+      const lead = loop.joins[(i - 1 + loop.legs.length) % loop.legs.length]!.lead;
+      const l = loop.legs[i]!;
+      const end = Math.abs(l.s1 - l.s0) - loop.joins[i]!.cut;
+      // (Not with its nose out in the junction ahead.)
+      const line = this.flow.beforeLine(l, this.kind.half);
+      const t = Math.max(lead, Math.min(end, line, lead + d - loop.at[i]!));
+      if (!this.flow.free(l, t, this.kind.line, this.kind.half)) return;
+      if (this.flow.nearCrossing(l, t, this.kind.half + 10)) return;
+      const m = this.create(loop);
+      loop.movers.push(m);
+      this.flow.add(m, i, t);
+    }
+  }
+
+  /** Metres round the loop a vehicle has got to. */
+  private placeOf(loop: Loop, m: Mover): number {
+    return loop.at[m.leg]! + (m.join ? m.end - m.start + m.jt : m.t - m.start);
+  }
+
+  /** One that has closed up on the next waits longer at its stop, so they spread out again. */
+  private spread(loop: Loop): void {
+    if (loop.movers.length < 2) return;
+    for (const m of loop.movers) {
+      if (m.dwell <= 0 || m.spread) continue;
+      m.spread = true;
+      const at = this.placeOf(loop, m);
+      let gap = Infinity;
+      for (const o of loop.movers)
+        if (o !== m) gap = Math.min(gap, (this.placeOf(loop, o) - at + 2 * loop.length) % loop.length);
+      if (gap < (loop.length / loop.movers.length) * 0.5 && gap > 2 * m.half + GAP)
+        m.dwell += this.kind.dwell;
+    }
+  }
+}

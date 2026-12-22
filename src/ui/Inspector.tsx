@@ -14,9 +14,11 @@ import { formatNumber, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
 import { modKey } from '../client/platform';
+import { upkeepHere } from '../client/upkeep';
 import { whyEmpty } from '../client/whyEmpty';
 import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
+import { plural } from '../sim/words';
 import { IconBulldozer, IconMove } from './icons';
 import { percent } from '../data/percent';
 import type { TransitMode } from '../sim/systems/transit';
@@ -102,6 +104,14 @@ function BulldozeButton(props: {
 /** Details of the selected building: who lives or works there, its mood and why. */
 export function Inspector() {
   const game = useGameUpdates(200);
+  const shown = game.selected && `${game.selected.kind}:${game.selected.id}`;
+  // The sheet is up by the next frame, and the finger off the map: a phone's view moves what was tapped out
+  // from under it.
+  useEffect(() => {
+    if (!shown) return;
+    const frame = requestAnimationFrame(() => game.clearOfSheet());
+    return () => cancelAnimationFrame(frame);
+  }, [shown]);
   if (game.selected?.kind === 'civic') return <CivicInspector id={game.selected.id} />;
   if (game.selected?.kind === 'car') return <CarInspector id={game.selected.id} />;
   if (game.selected?.kind === 'walker') return <CarInspector id={game.selected.id} walker />;
@@ -871,8 +881,12 @@ function CivicInspector({ id }: { id: number }) {
             {d.service.seats > 0 && (
               <>
                 <dt>{d.service.kind === 'health' ? 'Beds filled' : 'Seats filled'}</dt>
-                <dd class={d.service.used >= d.service.seats ? 'neg' : ''}>
-                  {d.service.used.toLocaleString('en-US')} / {d.service.seats.toLocaleString('en-US')}
+                <dd
+                  class={(d.service.used ?? 0) >= d.service.seats ? 'neg' : ''}
+                  title={d.service.used === null ? 'Counted once time runs' : undefined}
+                  data-testid="civic-used"
+                >
+                  {d.service.used?.toLocaleString('en-US') ?? '—'} / {d.service.seats.toLocaleString('en-US')}
                 </dd>
               </>
             )}
@@ -1050,7 +1064,7 @@ function GarbageTrucks({ civicId, g }: { civicId: number; g: NonNullable<CivicDe
           <strong>Extra trucks</strong>
           <div class="muted" data-testid="garbage-extra">
             {bought} of {g.maxExtraTrucks} bought. Each carries {g.truckCapacity} and costs +$
-            {m.upkeep}/month.
+            {upkeepHere(game.world, m.upkeep).toLocaleString('en-US')}/month.
           </div>
         </div>
         <button
@@ -1094,7 +1108,7 @@ function ModuleList({ civicId, def }: { civicId: number; def: string }) {
             <div>
               <strong>{m.name}</strong>
               <div class="muted">
-                {m.blurb} +${m.upkeep}/month.
+                {m.blurb} +${upkeepHere(game.world, m.upkeep).toLocaleString('en-US')}/month.
                 {locked ? ` Unlocks at ${m.unlockPopulation.toLocaleString('en-US')} residents.` : ''}
               </div>
             </div>
@@ -1325,7 +1339,7 @@ function BuildingInspector({ id }: { id: number | null }) {
           {d.distress > 0 && d.state === 1 && (
             <div class="warn">
               Unhappy: {d.isResidential ? 'residents will move out' : 'the business will close'} in about{' '}
-              {Math.max(1, Math.round(left))} hours if nothing changes.
+              {plural(Math.max(1, Math.round(left)), 'hour')} if nothing changes.
             </div>
           )}
         </section>

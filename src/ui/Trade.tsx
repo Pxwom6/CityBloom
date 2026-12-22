@@ -12,6 +12,7 @@ import type { Command } from '../sim/commands';
 import type { WarEconomySummary } from '../sim/systems/warEconomy';
 import { relationWord } from './Diplomacy';
 import { TICKS_PER_HOUR, calendarSpan } from '../sim/time';
+import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
 import { percent } from '../data/percent';
 
@@ -287,7 +288,7 @@ function Offers({
               <span>{d.name}</span>
               <span class="muted">
                 {formatMoney(d.balance)} of {formatMoney(d.principal)} owed at {pct(d.annualRate)}:{' '}
-                {formatMoney(d.payment)} a month, {d.monthsLeft} months left
+                {formatMoney(d.payment)} a month, {plural(d.monthsLeft, 'month')} left
               </span>
             </p>
           ))}
@@ -407,7 +408,7 @@ function Neighbour({
                 <span class="dip-bad">repayments frozen</span>
               ) : (
                 <>
-                  {formatMoney(n.loan.payment)} a month, {n.loan.monthsLeft} months left
+                  {formatMoney(n.loan.payment)} a month, {plural(n.loan.monthsLeft, 'month')} left
                 </>
               )}
             </p>

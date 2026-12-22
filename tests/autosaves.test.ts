@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeIdb } from './fakeIdb';
 import { Sim } from '../src/sim/sim';
-import type { SaveFile } from '../src/sim/save';
+import type { SaveMeta } from '../src/sim/save';
+import { packSave } from '../src/sim/saveBytes';
 import type { Game as GameClass } from '../src/game';
 
 /**
@@ -60,17 +61,21 @@ async function page(name: string, o: { pop?: number; tick?: number; slot?: strin
       stats: { cityName: name, bankrupt: false, scenario: o.scenario ? { id: o.scenario } : null, tick },
     },
     client: {
-      save: () =>
-        Promise.resolve({
-          ...structuredClone(base),
-          meta: {
-            ...base.meta,
-            cityName: name,
-            population: at.pop,
-            tick: at.tick,
-            savedAt: new Date((clock += 60_000)).toISOString(),
-          },
-        } as SaveFile),
+      // (The worker's part: the finished file, with the page's lines in its head.)
+      savePacked: (add: Partial<SaveMeta>) =>
+        Promise.resolve(
+          packSave({
+            ...structuredClone(base),
+            meta: {
+              ...base.meta,
+              cityName: name,
+              population: at.pop,
+              tick: at.tick,
+              savedAt: new Date((clock += 60_000)).toISOString(),
+              ...add,
+            },
+          }),
+        ),
     },
   });
   g.city = opened ? auto.openedCity(o.slot!, opened.meta) : auto.newCity(tick);

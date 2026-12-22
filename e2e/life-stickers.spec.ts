@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STICKERS } from '../src/data/stickers';
 import { clickMain, openGame, skipGraphicsCheck, watchErrors } from './helpers';
-import { nothingCovered, phoneInHand, phoneProblems, type Orient } from './phone';
+import { fingers, nothingCovered, phoneInHand, phoneProblems, type Orient } from './phone';
 import { frames, settings } from './ui';
 
 /**
@@ -198,6 +198,15 @@ for (const orient of ['portrait', 'landscape'] as Orient[]) {
 
       await page.getByTestId('sticker-before').tap();
       await expect(page.getByTestId('sticker-page')).toHaveAttribute('data-page', 'money');
+      // A finger along the page turns it.
+      const f = await fingers(page);
+      const box = (await page.getByTestId('sticker-page').boundingBox())!;
+      const y = Math.min(box.y + 90, page.viewportSize()!.height - 80);
+      await f.drag([
+        { x: box.x + box.width - 60, y },
+        { x: box.x + 60, y: y + 4 },
+      ]);
+      await expect(page.getByTestId('sticker-page')).toHaveAttribute('data-page', 'green');
       await page.getByTestId('sticker-page-building').tap();
       await page.getByTestId('sticker-lightsOn').tap();
       expect(await phoneProblems(page, '[data-testid=stickers-panel]')).toEqual([]);

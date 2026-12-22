@@ -161,6 +161,8 @@
     var(--shadow-md);
   animation: sticker-page-in 260ms var(--ease-out);
   transform-origin: left center;
+  /* A finger along it turns the page; up and down still scrolls. */
+  touch-action: pan-y;
 }
 @keyframes sticker-page-in {
   from {

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { InstancedMesh, Mesh } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { cleanStickers, figureWords, newlyWon, stickerFigure, stickerProgress } from '../src/client/stickers';
 import { decodeSave } from '../src/client/saves';
@@ -26,11 +27,15 @@ import {
   lookVersion,
   wearLooks,
 } from '../src/render/looks';
+import { RoadRenderer } from '../src/render/roads';
+import { StreetLightRenderer } from '../src/render/streetLights';
+import { StreetProps } from '../src/render/streetProps';
 import { Sim } from '../src/sim/sim';
 import { stickerFacts, type StickerFacts } from '../src/sim/systems/stickerFacts';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { roadsidePose } from '../src/sim/world/civic';
 import { ART } from '../src/ui/stickerArt';
+import { worldOf } from './drawn';
 import { buildTown, connectPoint, newSim, placeAlong, road } from './helpers';
 import { trainCorridor, tramCorridor } from './railTown';
 import { twoDistricts } from './trafficTown';
@@ -201,6 +206,43 @@ describe('the looks', () => {
     const v = lookVersion();
     wearLooks({});
     expect(lookVersion()).toBe(v);
+  });
+
+  it('swaps shapes and paint on the streets and adds no mesh, and off again they are as they were', () => {
+    const sim = newSim({ disasters: false });
+    buildTown(sim);
+    const w = worldOf(sim);
+    const roads = new RoadRenderer(w);
+    const lamps = new StreetLightRenderer(w, roads);
+    const props = new StreetProps(w, roads);
+    const look = () => {
+      lamps.update(1);
+      props.update(100, true);
+      const [posts, heads] = lamps.group.children as InstancedMesh[];
+      const street = props.group.children as Mesh[];
+      return {
+        meshes: lamps.group.children.length + street.length,
+        lamps: lamps.count,
+        post: posts!.geometry.getAttribute('position').count,
+        head: heads!.geometry.getAttribute('position').count,
+        street: street.map((m) => m.geometry.getAttribute('position').count),
+        paint: street.map((m) => [...(m.geometry.getAttribute('color').array as Float32Array)].join()),
+      };
+    };
+    wearLooks({});
+    const own = look();
+    expect(own.lamps).toBeGreaterThan(10);
+    wearLooks({ lamp: 'lamp-lantern', bench: 'bench-red', flag: 'flag-smile' });
+    const worn = look();
+    expect([worn.meshes, worn.lamps]).toEqual([own.meshes, own.lamps]);
+    expect(worn.post).not.toBe(own.post);
+    expect(worn.head).toBeLessThan(400);
+    expect(worn.street[0]).toBeGreaterThan(own.street[0]!);
+    wearLooks({ bench: 'bench-red' });
+    expect(look().street).toEqual(own.street);
+    expect(look().paint).not.toEqual(own.paint);
+    wearLooks({});
+    expect(look()).toEqual(own);
   });
 
   it('a flag is cut into pieces that cover it once', () => {

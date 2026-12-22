@@ -91,7 +91,17 @@ const server = spawn(
   ['vite', 'preview', '--outDir', process.env.DIST ?? 'dist-test', '--port', String(PORT), '--strictPort'],
   { stdio: 'ignore', detached: true },
 );
-await new Promise((r) => setTimeout(r, 1500));
+// (Up when it answers: on a busy machine that takes a while.)
+for (let k = 0; k < 120; k++) {
+  if (
+    await fetch(`http://localhost:${PORT}/`).then(
+      (r) => r.ok,
+      () => false,
+    )
+  )
+    break;
+  await new Promise((r) => setTimeout(r, 500));
+}
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
 const files: string[] = [];
 const S: Record<string, number[]> = {

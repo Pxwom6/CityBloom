@@ -390,10 +390,13 @@ export function whoIs(
     if (working ? f.work === where : couldBe(town, p, trip, facts, driving)) return p;
   }
   const key = mix(seedOf(seed), facts.id, facts.born, trip.to, working ? 1 : 0, 9);
+  const asked = new Set<number>();
+  const most = Math.min(facts.pop, 120);
   let grownUp: Person | null = null;
-  for (let j = 0; j < 6_000; j++) {
+  for (let j = 0; asked.size < most && j < 20_000; j++) {
     const slot = mix(key, j) % 1024;
-    if (slot >= facts.pop) continue;
+    if (slot >= facts.pop || asked.has(slot)) continue;
+    asked.add(slot);
     const p = residentAt(seed, facts, slot, tick);
     if (couldBe(town, p, trip, facts, driving)) return p;
     if (!grownUp && p.age >= AGES.adult) grownUp = p;

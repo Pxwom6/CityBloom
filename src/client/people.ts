@@ -119,6 +119,7 @@ export class People implements LifePart {
   /** The followed whose home is still to be asked this month. */
   private due = new Set<string>();
   private doings = new WeakMap<HomeFacts, Map<string, Doing>>();
+  private trips = new WeakMap<HomeFacts, Map<string, Person | null>>();
   private readonly town: Town;
 
   constructor(private readonly game: Game) {
@@ -348,7 +349,14 @@ export class People implements LifePart {
   ): { person: Person; facts: HomeFacts | null } | null {
     if (!isResidents(trip)) return { person: strangerOn(this.town, trip, this.tick), facts: null };
     if (!facts) return null;
-    const person = whoIs(this.town, trip, facts, this.tick, driving, this.of(facts));
+    // (Worked out once for each answer of the home's: a busy street is looked over several times a second.)
+    let there = this.trips.get(facts);
+    if (!there) this.trips.set(facts, (there = new Map()));
+    const ours = this.of(facts);
+    const key = `${trip.to}:${trip.purpose}:${driving}:${ours.map((f) => `${f.id.slot}.${f.work}`).join()}`;
+    let person = there.get(key);
+    if (person === undefined)
+      there.set(key, (person = whoIs(this.town, trip, facts, this.tick, driving, ours)));
     if (!person) return null;
     // Met on the way to work: that is where they work.
     if (trip.purpose !== 'shop' && !this.follows(person.id)) {

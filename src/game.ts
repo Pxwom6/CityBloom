@@ -2477,7 +2477,7 @@ export class Game {
       closeShadowHz: q.closeShadowHz,
       units: q.units,
     });
-    this.renderer.atom.softFlash = s.reduceFlashes;
+    this.renderer.calm.reduceFlashes = s.reduceFlashes;
     this.renderer.controller.edgeScroll = s.edgeScroll;
     // A flicked map glides on, unless the system asks for less motion.
     this.renderer.controller.glide = !prefersReducedMotion();

@@ -20,6 +20,7 @@ import { CELL } from '../data/zones';
 import { hourOfDay } from '../sim/time';
 import { windAngle } from '../sim/systems/pollution';
 import { CameraController, type CameraPose } from './camera';
+import { Calm } from './calm';
 import { fogRange } from './fog';
 import { Lighting } from './lighting';
 import { TerrainRenderer } from './terrain';
@@ -167,6 +168,8 @@ export class GameRenderer {
   private hidden: { obj: { visible: boolean }; was: boolean }[] = [];
   readonly disasters: DisasterRenderer;
   readonly weather: WeatherRenderer;
+  /** How much the picture may shake and flash: the disasters, the weather and the bomb all ask it. */
+  readonly calm = new Calm();
   /** A look to show instead of the city's own weather (photo mode, dev scenes); null for the city's. */
   weatherOverride: Partial<WeatherLook> | null = null;
   /** Tilt-shift blur when zoomed in (a player setting). */
@@ -232,7 +235,7 @@ export class GameRenderer {
 
     this.lighting = new Lighting(this.scene);
     // Seasons and weather (M22): shared uniforms for the ground, roads, buildings and trees.
-    this.weather = new WeatherRenderer(world);
+    this.weather = new WeatherRenderer(world, this.calm);
     this.scene.add(this.weather.points);
     this.terrain = new TerrainRenderer(world);
     this.terrain.weather = this.weather.uniforms;
@@ -289,7 +292,7 @@ export class GameRenderer {
     this.scene.add(this.battle.group);
     this.supers = new SuperEffects(world);
     this.scene.add(this.supers.group);
-    this.atom = new AtomEffects(world, this.terrain);
+    this.atom = new AtomEffects(world, this.terrain, this.calm);
     this.scene.add(this.atom.group);
     this.streetLights = new StreetLightRenderer(world, this.roads);
     this.scene.add(this.streetLights.group);
@@ -819,6 +822,7 @@ export class GameRenderer {
       this.camera.fov = p.fov;
       this.zones.group.visible = p.zones;
     }
+    this.calm.frame(this.world.displayTick);
     this.controller.update(dt);
     // Data maps are read in flat daylight, whatever the time; photo mode can pick its own hour.
     const hour =

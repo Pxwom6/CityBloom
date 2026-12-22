@@ -49,6 +49,11 @@ export interface Walker {
   /** On that way: the point they are making for (-1 while on the street), and ticks spent waiting to cross. */
   to: number;
   waited: number;
+  /** Where they are on the pavement's line, and how far to the side of it they keep, so nobody walks inside anybody. */
+  px: number;
+  pz: number;
+  ox: number;
+  oz: number;
   /** On its way in from a street a battle has emptied: 0 to 1, and gone. */
   indoors?: number;
   pace: number;
@@ -56,6 +61,13 @@ export interface Walker {
   y: number;
   z: number;
   heading: number;
+}
+
+/** How far off the pavement's middle one keeps, by their number: within a step of it, each their own way. */
+function apart(id: number): { ox: number; oz: number } {
+  const turn = id * 2.399963;
+  const far = 0.3 * Math.sqrt(((id * 0.618034) % 1) * 0.9 + 0.1);
+  return { ox: Math.cos(turn) * far, oz: Math.sin(turn) * far };
 }
 
 function reversed(legs: Leg[]): Leg[] {
@@ -105,6 +117,7 @@ export class PedestrianRenderer {
   private s = new Vector3(1, 1, 1);
   private up = new Vector3(0, 1, 0);
   private phase = 0;
+  private at = { x: 0, y: 0, z: 0 };
   /** The traffic they cross in front of, and the way round each junction. */
   readonly flow: RoadFlow;
   private footways: Footways;
@@ -204,6 +217,9 @@ export class PedestrianRenderer {
       way: null,
       to: -1,
       waited: 0,
+      px: 0,
+      pz: 0,
+      ...apart(this.nextId),
     };
     const options: [number, number][] = [];
     for (let i = 0; i < legs.length; i++) {
@@ -229,6 +245,8 @@ export class PedestrianRenderer {
     this.plan(w);
     w.t = Math.min(w.t, w.end);
     this.onStreet(w, legs[w.leg]!);
+    // Nor under a bus turning round.
+    if (this.flow.swingsAt(Infinity, Infinity, w.px + w.ox, w.pz + w.oz)) return;
     this.walkers.push(w);
   }
 
@@ -254,8 +272,15 @@ export class PedestrianRenderer {
         const left = Math.min(w.end, hold) - w.t;
         const need = left / w.pace;
         if (need > budget) {
+          const t = w.t;
           w.t += budget * w.pace;
+          const { px, pz } = w;
           this.onStreet(w, l);
+          if (this.flow.swingsAt(px + w.ox, pz + w.oz, w.px + w.ox, w.pz + w.oz)) {
+            // A bus is turning round just there: they let it.
+            w.t = t;
+            this.onStreet(w, l);
+          }
           return true;
         }
         w.t += Math.max(0, left);
@@ -283,8 +308,8 @@ export class PedestrianRenderer {
         if (!this.world.netState.segments.has(l.seg)) return false;
         continue;
       }
-      const dx = way.pts[i * 2]! - w.x;
-      const dz = way.pts[i * 2 + 1]! - w.z;
+      const dx = way.pts[i * 2]! - w.px;
+      const dz = way.pts[i * 2 + 1]! - w.pz;
       const d = Math.hypot(dx, dz);
       const road = way.over[i]!;
       const fresh = road >= 0 && w.waited >= 0;
@@ -303,15 +328,32 @@ export class PedestrianRenderer {
         w.waited = -1;
       }
       const pace = road >= 0 ? w.pace * CROSS_PACE : w.pace;
-      if (road >= 0) this.flow.feet.add(road);
+      if (road >= 0) {
+        this.flow.feet.add(road);
+        // Something has stopped on the crossing: they wait for it to go rather than walk into it.
+        const step = Math.min(d, budget * pace + 0.15) / (d || 1);
+        const x = w.px + w.ox;
+        const z = w.pz + w.oz;
+        if (this.flow.inTheWay(road, x + dx * step, z + dz * step) && !this.flow.inTheWay(road, x, z)) {
+          w.heading = Math.atan2(dz, dx);
+          this.flow.afoot.push(w);
+          return true;
+        }
+        this.flow.afoot.push(w);
+      } else if (this.flow.turning.length) {
+        const step = Math.min(d, budget * pace) / (d || 1);
+        const x = w.px + w.ox;
+        const z = w.pz + w.oz;
+        if (this.flow.swingsAt(x, z, x + dx * step, z + dz * step)) return true;
+      }
       if (d > budget * pace) {
-        w.x += (dx / d) * budget * pace;
-        w.z += (dz / d) * budget * pace;
+        w.px += (dx / d) * budget * pace;
+        w.pz += (dz / d) * budget * pace;
         w.heading = Math.atan2(dz, dx);
         return true;
       }
-      w.x += dx;
-      w.z += dz;
+      w.px += dx;
+      w.pz += dz;
       budget -= d / pace;
       w.waited = 0;
       w.to++;
@@ -330,7 +372,9 @@ export class PedestrianRenderer {
   }
 
   private onStreet(w: Walker, l: Leg): void {
-    this.flow.shape.legPoint(l, w.t, footOffset(this.world, l.seg) * w.side, w);
+    this.flow.shape.legPoint(l, w.t, footOffset(this.world, l.seg) * w.side, this.at);
+    w.px = this.at.x;
+    w.pz = this.at.z;
     const c = this.world.net.curve(l.seg);
     const dir = l.s1 >= l.s0 ? 1 : -1;
     const tan = c.tangentAt(Math.max(0, Math.min(c.length, l.s0 + dir * w.t)));
@@ -340,9 +384,14 @@ export class PedestrianRenderer {
   update(displayTick: number, cam: { x: number; z: number; distance: number }): void {
     const dt = this.lastTick < 0 ? 0 : Math.max(0, Math.min(30, displayTick - this.lastTick));
     this.lastTick = displayTick;
-    this.flow.feet.clear();
-    if (cam.distance > PEDESTRIAN_DISTANCE) {
-      this.walkers = [];
+    const far = cam.distance > PEDESTRIAN_DISTANCE;
+    // (Paused, whoever is on a crossing still is: the traffic mustn't set off as the game goes on.)
+    if (dt > 0 || far) {
+      this.flow.feet.clear();
+      this.flow.afoot.length = 0;
+    }
+    if (far) {
+      this.flow.people = this.walkers = [];
       this.mesh.count = 0;
       this.shirts.count = 0;
       return;
@@ -366,6 +415,8 @@ export class PedestrianRenderer {
     let n = 0;
     for (const w of this.walkers) {
       if (!w.legs.every((l) => this.world.netState.segments.has(l.seg)) || !this.walk(w, dt)) continue;
+      w.x = w.px + w.ox;
+      w.z = w.pz + w.oz;
       const l = w.legs[w.leg]!;
       const seg = this.world.netState.segments.get(l.seg)!;
       if (this.closedStreets.has(l.seg)) w.indoors = (w.indoors ?? 0) + dt / GO_IN;
@@ -391,7 +442,7 @@ export class PedestrianRenderer {
       this.shirts.setColorAt(n, SHIRTS[w.id % SHIRTS.length]!);
       n++;
     }
-    this.walkers = alive;
+    this.flow.people = this.walkers = alive;
     for (const m of [this.mesh, this.shirts]) {
       m.count = n;
       uploadInstances(m);

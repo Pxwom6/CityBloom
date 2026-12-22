@@ -6,7 +6,15 @@ import { hourOfDay } from '../sim/time';
 import type { Curve } from '../sim/geom';
 import type { Leg } from '../sim/systems/graph';
 import { congestedSeconds } from '../sim/systems/traffic';
-import { RoadShape, type HeightOn, type Join, type Line, type NodeInfo, type Point } from './roadShape';
+import {
+  RoadShape,
+  armKey,
+  type HeightOn,
+  type Join,
+  type Line,
+  type NodeInfo,
+  type Point,
+} from './roadShape';
 
 /**
  * Everything seen on the roads moves by the rules here (M19, the polish round): cars, buses, trams and
@@ -176,6 +184,54 @@ const CROSSED = 0;
 const FULL = 1;
 const BLOCKED = 2;
 
+interface Afoot {
+  x: number;
+  z: number;
+  /** Ticks waiting to cross a road (none while walking). */
+  waited: number;
+}
+
+/**
+ * Does a vehicle swing over (x, z) by way `j`? Turning back in the road, all of a circle; a long one
+ * turning a corner, the strip its body takes across the inside of it.
+ */
+function inSwing(m: Mover, j: Join, x: number, z: number): boolean {
+  const { pts } = j;
+  const n = pts.length;
+  const px = pts[0]!;
+  const pz = pts[1]!;
+  const qx = pts[n - 2]!;
+  const qz = pts[n - 1]!;
+  if (j.kind === 'back') return (x - (px + qx) / 2) ** 2 + (z - (pz + qz) / 2) ** 2 < (m.half + 1.5) ** 2;
+  // Its ends are still on the straight either side of the turn as its middle goes by the corner.
+  const d1 = LONG_REACH / (Math.hypot(pts[2]! - px, pts[3]! - pz) || 1);
+  const d2 = LONG_REACH / (Math.hypot(qx - pts[n - 4]!, qz - pts[n - 3]!) || 1);
+  const ax = px - (pts[2]! - px) * d1;
+  const az = pz - (pts[3]! - pz) * d1;
+  const bx = qx + (qx - pts[n - 4]!) * d2 - ax;
+  const bz = qz + (qz - pts[n - 3]!) * d2 - az;
+  const u = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz || 1)));
+  return (x - ax - u * bx) ** 2 + (z - az - u * bz) ** 2 < 1.7 ** 2;
+}
+
+/** The way a vehicle is on or has asked for, if it is one it swings wide on (`inSwing`). */
+function swing(m: Mover): Join | null {
+  const j = m.join ?? (m.out?.kind === 'back' ? m.out : m.via);
+  return j && (j.kind === 'back' || (j.kind === 'turn' && m.half > 4.5)) ? j : null;
+}
+
+/** Is (x, z) on a vehicle, or within a step of it? */
+function within(m: Mover, x: number, z: number): boolean {
+  const dx = x - m.x;
+  const dz = z - m.z;
+  const c = Math.cos(m.heading);
+  const s = Math.sin(m.heading);
+  return Math.abs(dx * c + dz * s) < m.half + 0.5 && Math.abs(dz * c - dx * s) < 1.65;
+}
+/** Ticks one waits to turn back in the road before people on the pavement stop to let it. */
+const TURN_ASK = 8;
+/** How far beyond a corner a long vehicle's ends still are as its middle goes by it, metres. */
+const LONG_REACH = 2.5;
 const noOne = (): Held => ({ n: 0, who: [], by: [] });
 
 export class RoadFlow {
@@ -192,8 +248,13 @@ export class RoadFlow {
    * a car whose way leads there turns off at the junction before it. Closed with `closeStreets`.
    */
   closedStreets: ReadonlySet<number> = new Set();
-  /** Arms of junctions (`armKey`) someone is crossing on foot. */
+  /** Arms of junctions (`armKey`) someone is crossing on foot, or has asked to. */
   readonly feet = new Set<number>();
+  /** Everyone out on foot, and those of them out on the road (the walkers' own lists, as of last frame). */
+  people: readonly Afoot[] = [];
+  readonly afoot: Afoot[] = [];
+  /** Those turning back in the road or swinging round a corner, or waiting to: people keep out of their way. */
+  readonly turning: Mover[] = [];
   /** Cars that turned off after getting nowhere for too long (tests, probes). */
   gaveUp = 0;
   private lanes = new Map<number, Lane>();
@@ -277,6 +338,9 @@ export class RoadFlow {
       m.len = Math.max(0, m.len - (n >= 0 ? (s.node(n).stop.get(l.seg) ?? m.out.cut) + m.half : 0));
       m.out = null;
     }
+    if (m.kind === 'car' && !m.out && m.leg === m.legs.length - 1)
+      // Its trip ends short of the junction ahead, not out among those crossing it.
+      m.len = Math.min(m.len, Math.max(m.into?.lead ?? 0, this.lineAt(l) - m.half));
     m.tail = (m.into && m.into.node >= 0 && this.clearOf(m.into)) || 0;
     m.start = Math.min(m.len, m.into?.lead ?? 0);
     m.end = Math.max(m.start, m.len - (m.out?.cut ?? 0));
@@ -430,6 +494,7 @@ export class RoadFlow {
       was.n = 0;
     }
     this.usedBoxes.length = 0;
+    this.turning.length = 0;
     this.blues = this.parkedCount = 0;
     for (const m of this.movers) {
       if (m.gone) continue;
@@ -453,10 +518,14 @@ export class RoadFlow {
         // Its tail is still in the junction behind it.
         const i = m.into;
         if (i && i.node >= 0 && m.t - m.half < m.tail) this.occupy(i.node, m, i);
+        // Or still across the road where it turned back.
+        else if (i?.kind === 'back' && m.t - m.half < i.lead) this.sweep(m, i);
         if (m.out?.kind === 'back' && (m.back || (m.waited > TURN_BACK_WAIT && m.t > m.end - m.half)))
           this.sweep(m, m.out);
       }
       if (m.half > 4.5) this.trail(m);
+      if (this.people.length && (m.join || m.back || (m.via && m.go === m.via.node)) && swing(m))
+        this.turning.push(m);
     }
     for (const lane of this.usedLanes) {
       const e = lane.list;
@@ -583,31 +652,71 @@ export class RoadFlow {
     const box = sd && this.boxes.get(l.s1 >= l.s0 ? sd.a : sd.b);
     const key = this.shape.key(l, line);
     for (let i = 0; box?.used && i < box.n; i++) if (box.way[i]!.to === key) return false;
-    return true;
+    // Nor on the tail of one just starting round the junction ahead.
+    const len = this.world.net.curve(l.seg).length;
+    const ahead = this.boxes.get(this.shape.endNode({ ...l, s1: l.s1 >= l.s0 ? len : 0 }));
+    for (let i = 0; ahead?.used && i < ahead.n; i++) {
+      const m = ahead.who[i]!;
+      const j = ahead.way[i]!;
+      if (m.join === j && j.from === key && len - j.cut + m.jt - m.half < u + half + GAP) return false;
+    }
+    // Nor in front of someone crossing the road.
+    const at = l.s0 + (l.s1 >= l.s0 ? t : -t);
+    return !this.crossed(l.seg, at - half, at + half);
   }
 
   /**
    * How far along its first road a trip sets out: from where it starts, but clear of the junction or
-   * bend behind it, which others come round.
+   * bend behind it, which others come round, and behind the line of the one ahead (back along the road
+   * if need be: a car set down on the crossing stood there while people walked into it). Null where the
+   * road is too short for either.
    */
-  setOut(l: Leg, half: number): number {
+  setOut(l: Leg, half: number): number | null {
+    if (!this.world.netState.segments.has(l.seg)) return null;
+    const low = this.pastJunction(l, half);
+    const high = this.lineAt(l) - half;
+    const t = Math.min(Math.max(0, low), high);
+    return t < low || t > Math.abs(l.s1 - l.s0) / 2 ? null : t;
+  }
+
+  /** How far along a leg a vehicle is clear of the junction or bend behind it. */
+  pastJunction(l: Leg, half: number): number {
     const sd = this.world.netState.segments.get(l.seg);
     if (!sd) return 0;
     const node = l.s1 >= l.s0 ? sd.a : sd.b;
-    if (this.world.net.segmentsAt(node).length < 2) return 0;
-    const clear = (this.shape.node(node).clear.get(l.seg) ?? 4) + 3 + half;
-    return Math.min(Math.abs(l.s1 - l.s0) / 2, Math.max(0, clear - this.inLane(l, 0)));
+    const ends = this.world.net.segmentsAt(node).length < 2;
+    const clear = ends ? half : (this.shape.node(node).clear.get(l.seg) ?? 4) + 3 + half;
+    return clear - this.inLane(l, 0);
+  }
+
+  /** Metres along a leg to the line of the junction ahead (less than none if it starts beyond it). */
+  private lineAt(l: Leg): number {
+    const sd = this.world.netState.segments.get(l.seg);
+    if (!sd) return 0;
+    const fwd = l.s1 >= l.s0;
+    const stop = this.shape.node(fwd ? sd.b : sd.a).stop.get(l.seg);
+    if (stop === undefined) return Infinity;
+    return (fwd ? this.world.net.curve(l.seg).length - l.s0 : l.s0) - stop;
   }
 
   /** How far along a leg a vehicle can stand with its nose behind the line of the junction ahead. */
   beforeLine(l: Leg, half: number): number {
-    const sd = this.world.netState.segments.get(l.seg);
-    if (!sd) return 0;
-    const fwd = l.s1 >= l.s0;
-    const len = this.world.net.curve(l.seg).length;
-    const stop = this.shape.node(fwd ? sd.b : sd.a).stop.get(l.seg);
-    if (stop === undefined) return Infinity;
-    return Math.max(0, (fwd ? len - l.s0 : l.s0) - stop - half);
+    return Math.max(0, this.lineAt(l) - half);
+  }
+
+  /** Is someone on foot crossing a road between two places along it (metres from its start)? */
+  private crossed(seg: number, lo: number, hi: number): boolean {
+    if (!this.feet.size) return false;
+    const sd = this.world.netState.segments.get(seg);
+    if (!sd) return false;
+    const len = this.world.net.curve(seg).length;
+    for (const atB of [false, true]) {
+      if (!this.feet.has(armKey(seg, atB))) continue;
+      const foot = this.shape.node(atB ? sd.b : sd.a).foot.get(seg) ?? 0;
+      const at = atB ? len - foot : foot;
+      if (at > lo - 1.5 && at < hi + 1.5) return true;
+    }
+    return false;
   }
 
   /** Is the place `t` metres along a leg by a level crossing (within `r` metres of its rails)? */
@@ -705,7 +814,17 @@ export class RoadFlow {
       const eta = (this.trainEta.get(info.id) ?? Infinity) - this.frameClock;
       if (eta < CLOSE_AHEAD_TICKS + 8 + (1.4 * far) / Math.max(0.1, v)) return false;
     }
-    if (this.feet.size && (this.feet.has(j.armA) || this.feet.has(j.armB))) return false;
+    if (this.feet.size) {
+      if (this.feet.has(j.armB)) return false;
+      // (One whose nose is on the crossing already only blocks it by waiting: they let it by.)
+      const past = m.viaAt + j.cut - m.t - m.half < (info.foot.get(j.a.seg) ?? 0) + 0.7;
+      if (this.feet.has(j.armA) && !past) return false;
+    }
+    if (this.people.length && swing(m)) {
+      // A long one waits for those walking round the corner it will cut across; soon they wait for it.
+      if (m.waited > TURN_ASK) this.turning.push(m);
+      for (const p of this.people) if (p.waited === 0 && inSwing(m, j, p.x, p.z)) return false;
+    }
     if (!this.roomBeyond(m, j, box)) return this.wait(m, box, FULL);
     if (info.kind === 'ring') {
       for (let i = 0; i < box.n; i++) {
@@ -748,8 +867,12 @@ export class RoadFlow {
     if (!sd) return false;
     const atB = (arm & 1) === 1;
     const box = this.boxes.get(atB ? sd.b : sd.a);
-    for (let i = 0; box?.used && i < box.n; i++)
-      if (box.way[i]!.armA === arm || box.way[i]!.armB === arm) return false;
+    for (let i = 0; box?.used && i < box.n; i++) {
+      const way = box.way[i]!;
+      const m = box.who[i]!;
+      // (One still waiting for leave won't get it while they are crossing.)
+      if ((way.armA === arm || way.armB === arm) && (m.join || m.go >= 0 || m.via !== way)) return false;
+    }
     const len = this.world.net.curve(seg).length;
     const s = atB ? len - foot : foot;
     for (const key of this.shape.lanes(seg)) {
@@ -758,18 +881,67 @@ export class RoadFlow {
       const lane = this.lane(key);
       for (let i = 0; i < lane.n; i++) {
         const e = lane.list[i]!;
-        if (e.rear > u + 1.6) continue;
-        if (e.front > u - 1.6) return false;
+        // (Where it is now: the lists are from before its last step.)
+        const on = e.main && !e.m.join ? e.m.base + e.m.t + e.m.half - e.front : 0;
+        if (e.rear + on > u + 1.6) continue;
+        if (e.front + on > u - 1.6) return false;
         const v = e.m.v;
-        if (e.main && v > 0.2 && e.front + (v * v) / (2 * BRAKE) + 3 > u - 2) return false;
+        if (e.main && v > 0.2 && e.front + on + (v * v) / (2 * BRAKE) + 3 > u - 2) return false;
       }
     }
     return true;
   }
 
+  /** Is there a vehicle on an arm's crossing where someone on foot would step to (x, z)? */
+  inTheWay(arm: number, x: number, z: number): boolean {
+    const seg = arm >> 1;
+    const sd = this.world.netState.segments.get(seg);
+    if (!sd) return false;
+    for (const key of this.shape.lanes(seg)) {
+      const lane = this.lane(key);
+      for (let i = 0; i < lane.n; i++) if (within(lane.list[i]!.m, x, z)) return true;
+    }
+    const box = this.boxes.get((arm & 1) === 1 ? sd.b : sd.a);
+    for (let i = 0; box?.used && i < box.n; i++) if (within(box.who[i]!, x, z)) return true;
+    return false;
+  }
+
+  /** Would a step from (x, z) to (nx, nz) take someone on foot in under a vehicle turning back or cutting a corner? */
+  swingsAt(x: number, z: number, nx: number, nz: number): boolean {
+    for (const m of this.turning) {
+      const j = swing(m);
+      if (j && inSwing(m, j, nx, nz) && !inSwing(m, j, x, z)) return true;
+    }
+    return false;
+  }
+
+  /** Metres its nose may go before it would come to someone crossing the road in front of it. */
+  private someoneAhead(m: Mover, look: number): number {
+    // The crossings it comes to: those of the junction it is at, and the one on its way out of the last.
+    const way = m.join ?? m.via;
+    if (
+      !(way && (this.feet.has(way.armA) || this.feet.has(way.armB))) &&
+      !(!m.join && this.feet.has(armKey(m.legs[m.leg]!.seg, m.dir < 0)))
+    )
+      return Infinity;
+    const c = Math.cos(m.heading);
+    const s = Math.sin(m.heading);
+    let room = Infinity;
+    for (const p of this.afoot) {
+      const dx = p.x - m.x;
+      const dz = p.z - m.z;
+      const along = dx * c + dz * s - m.half;
+      if (along > -0.3 && along < look && Math.abs(dz * c - dx * s) < 1.5) room = Math.min(room, along - 1);
+    }
+    return room;
+  }
+
   /** Is the road clear for one to turn back across it here? */
   private mayTurnBack(m: Mover, j: Join): boolean {
     const s = j.b.s0;
+    if (this.crossed(j.b.seg, s - m.half - 3, s + m.half + 3)) return false;
+    // Its nose and tail swing out over the pavement.
+    for (const p of this.people) if (inSwing(m, j, p.x, p.z)) return false;
     const len = this.world.net.curve(j.b.seg).length;
     for (const key of j.sweeps!) {
       const u = key & 2 ? s : len - s;
@@ -914,6 +1086,7 @@ export class RoadFlow {
     const brakes = (m.v * m.v) / (2 * BRAKE);
     const look = brakes + cap * dt + 6;
     let room = this.roomAhead(m, look + 6);
+    if (this.afoot.length && this.feet.size) room = Math.min(room, this.someoneAhead(m, look));
     // What it is held by: itself a cause of the queue, or only standing in it.
     let held = room;
     let leads = false;
@@ -939,7 +1112,10 @@ export class RoadFlow {
       } else if (m.out?.kind === 'back' && !m.back) {
         // It waits still straight along the road, its nose no more than started round.
         const line = left - m.half + 1;
-        if (line < look) m.back = this.mayTurnBack(m, m.out);
+        if (line < look) {
+          m.back = this.mayTurnBack(m, m.out);
+          if (m.back || m.waited > TURN_ASK) this.turning.push(m);
+        }
         if (!m.back && line < room) {
           room = Math.max(0, line);
           leads = true;
@@ -953,6 +1129,8 @@ export class RoadFlow {
         if (stop <= 0.02) {
           m.served = true;
           m.dwell = wait;
+          // (Leave to turn back from here is asked for when it is ready to go, not held all the while.)
+          m.back = false;
           m.v = 0;
           m.waited = 0;
           return;

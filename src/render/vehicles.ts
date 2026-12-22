@@ -178,8 +178,8 @@ export class VehicleRenderer {
         t = 0;
       }
     }
-    // At work by a junction it stands short of it, not out among those crossing.
-    if (v.phase === 'work') t = Math.min(t, this.flow.beforeLine(v.legs[leg]!, m.half));
+    // Called to somewhere by a junction it stands short of it, not out among those crossing.
+    if (leg === v.legs.length - 1) t = Math.min(t, this.flow.beforeLine(v.legs[leg]!, m.half));
     m.goalLeg = first + leg;
     m.goalT = t;
   }
@@ -199,7 +199,9 @@ export class VehicleRenderer {
     this.out.delete(v.id);
     // Not on top of what is there (a little later, a little farther on), nor out in a junction.
     if (!this.world.netState.segments.has(v.legs[leg]!.seg)) return null;
-    const t = Math.min(v.t, this.flow.beforeLine(v.legs[leg]!, size.half));
+    const ahead = this.flow.beforeLine(v.legs[leg]!, size.half);
+    const past = v.phase === 'work' ? 0 : this.flow.pastJunction(v.legs[leg]!, size.half);
+    const t = Math.min(Math.max(v.t, past), ahead);
     if (!this.flow.free(v.legs[leg]!, t, line, size.half)) return null;
     const m = new Mover(v.id, 'service', v.legs, line, size.half, size.axle);
     const at: Place = { x: 0, y: 0, z: 0, kind: v.kind, phase: v.phase, heading: 0 };
@@ -291,7 +293,7 @@ export class VehicleRenderer {
       s.over += dt;
       m.goalLeg = m.legs.length - 1;
       const l = m.legs[m.goalLeg]!;
-      m.goalT = Math.abs(l.s1 - l.s0);
+      m.goalT = Math.min(Math.abs(l.s1 - l.s0), this.flow.beforeLine(l, m.half));
       m.blue = m.parked = false;
       const left = this.flow.toGoal(m);
       if (left < 1 || left > LOST || s.over > HOME_TICKS) m.leaving = true;

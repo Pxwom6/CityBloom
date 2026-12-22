@@ -3341,7 +3341,7 @@ The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and th
 ## The full test run on the Mac (after phase 6, December 2026)
 The whole browser suite run on the owner's Mac, in software as always and, new, on the GPU. A spec runs
 about ten times faster there (m21-districts 114 s in software beside two others, 10 s on the GPU), so everything
-that had leaned on a slow page came out: five faults in the game and over a dozen specs.
+that had leaned on a slow page came out: six faults in the game and over a dozen specs.
 
 - *A guest says it's ready again to a region the host reopens.* In a peer-to-peer quick match the region lives
   in the host's page, and a rematch reloads both pages. A guest back first told the host's old page it was ready,
@@ -3360,6 +3360,11 @@ that had leaned on a slow page came out: five faults in the game and over a doze
 - *A board that didn't answer is asked again*, after 10 s, then 20, 40, at most every two minutes. The menu asked
   once and gave the board 8 s, so a page still busy with its first frames (or a slow connection) was left without
   the top score, and with the generator's challenge in a week the owner had pinned another.
+- *While a timelapse video is made, the city behind the card is drawn once every two seconds* (`VIDEO_FPS`). Each
+  of the video's pictures waited for the city's frames on the same graphics chip: in software a 15 second video was
+  at 43 % after five minutes, and it is done in 11 seconds with the city held. A frame now and then, not none,
+  because the frame loop also looks after autosaves and the room; the city is dimmed behind the card, so a still
+  picture there reads as waiting.
 - *A second Playwright config for the GPU (`playwright.gpu.config.ts`), not a change of the first.* The suite has to
   run in a cloud VM without one, so software stays the judge. On the Mac two or three 3D pages in software hold
   each other up for half a minute, which made peer-to-peer joins look broken there. The same headless shell is used

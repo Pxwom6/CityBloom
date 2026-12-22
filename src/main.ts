@@ -636,8 +636,8 @@ async function boot(): Promise<void> {
     else if (loadSlot && save) void game.dispatch({ type: 'warClock', cap: null, left: true });
   }
   // A first launch picks graphics to suit the device from its first few seconds: on the main menu, and
-  // in a room or a visit an invite link opened straight into (F12).
-  if (!game.settings.graphicsChecked && (game.mode === 'menu' || joined || visited))
+  // in a room, a visit or a match's lobby an invite link opened straight into (F12).
+  if (!game.settings.graphicsChecked && (game.mode === 'menu' || joined || visited || matchPlan))
     game.startGraphicsCheck();
   // A page that opened straight into a city (an invite link, a saved city) says once what crash reports
   // send, as the main menu does; until it has, nothing goes by itself. (Test builds only when asked,

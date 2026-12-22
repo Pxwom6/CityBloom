@@ -50,6 +50,7 @@ async function page(name: string, o: { pop?: number; tick?: number; slot?: strin
     hideSaves: 0,
     match: { active: false, kept: null },
     timelapse: { key: null },
+    life: { save: () => undefined },
     buildings: { forSave: () => [] },
     looksInCity: () => [],
     notify: () => undefined,

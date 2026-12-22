@@ -8,7 +8,7 @@ import { SAVE_VERSION, encodeState, migrations, type SaveFile } from '../../src/
 import { Sim } from '../../src/sim/sim';
 import { checksum, partHashes } from '../../src/sim/sync';
 import { TICKS_PER_MONTH } from '../../src/sim/time';
-import { sandyRun } from '../lockstep/lifeSection';
+import { sandyRun } from '../lockstep/waterSection';
 import { newSim } from '../helpers';
 
 /**

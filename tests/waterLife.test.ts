@@ -9,7 +9,7 @@ import { ferryLines, ferryPiers } from '../src/sim/systems/ferries';
 import { monthlyRates } from '../src/sim/systems/economy';
 import { beachCells, sandyCell, type WaterReport } from '../src/sim/systems/waterLeisure';
 import { TICKS_PER_MONTH } from '../src/sim/time';
-import { sandyRun } from './lockstep/lifeSection';
+import { sandyRun } from './lockstep/waterSection';
 import { newSim } from './helpers';
 
 /** Life on the water (City Life, feature 4): the foundation, that the feature's own tests join. */

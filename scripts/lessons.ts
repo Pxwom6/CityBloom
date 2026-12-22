@@ -1,5 +1,7 @@
 // Learn's prepared towns (M42): a small town for each lesson, written to public/lessons/<id>.citybloom.
 // Usage: npx tsx scripts/lessons.ts [id,id...]   (all when none given)
+//        npx tsx scripts/lessons.ts --resave     (every town as it is, at this build's save version: what a
+//                                                 new version whose migration changes nothing needs)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { decodeSave, encodeSave } from '../src/client/saves';
 import { Sim } from '../src/sim/sim';
@@ -44,7 +46,19 @@ const RECIPES: Record<string, () => Sim> = {
   war: () => Sim.fromSave(decodeSave(readFileSync('public/scenarios/holdline.citybloom'))),
 };
 
-const wanted = (process.argv[2] ?? Object.keys(RECIPES).join(',')).split(',');
+const resave = process.argv[2] === '--resave';
+if (resave)
+  for (const { save } of LESSONS) {
+    if (!save) continue;
+    const file = `public/lessons/${save}`;
+    const was = decodeSave(readFileSync(file));
+    const now = Sim.fromSave(was).save(was.meta.savedAt);
+    const parts = (s: unknown) => JSON.stringify({ ...(s as object), version: 0 });
+    if (parts(was.state) !== parts(now.state)) throw new Error(`${file}: more than its version would change`);
+    writeFileSync(file, encodeSave({ ...now, meta: was.meta }));
+    console.log(`${file}: v${was.version} to v${now.version}, nothing else changed`);
+  }
+const wanted = resave ? [] : (process.argv[2] ?? Object.keys(RECIPES).join(',')).split(',');
 mkdirSync('public/lessons', { recursive: true });
 for (const id of wanted) {
   const make = RECIPES[id];

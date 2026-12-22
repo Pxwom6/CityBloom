@@ -56,7 +56,9 @@ describe('the cross-browser determinism script', () => {
   // City Life: a choice taken back leaves the city as it was, a beach undone leaves none, and the save
   // with both in it loads to the same city a month on.
   it('the life section keeps festivals and a beach, takes them back to nothing, and saves them', () => {
-    const [chosen, calledOff, painted, undone, taken, , saves] = run().life;
+    const { festivals, water, lands } = run().life;
+    const [chosen, calledOff, , held] = festivals;
+    const [painted, undone, taken, , saves] = water;
     expect(JSON.parse(chosen!)).toMatchObject({ harvest: { size: 'big' }, lights: { size: 'small' } });
     expect(calledOff).toBe('true false');
     expect(undone).toBe('true false');
@@ -64,8 +66,14 @@ describe('the cross-browser determinism script', () => {
     expect(cells(painted)).toBeGreaterThan(10);
     expect(cells(taken)).toBeGreaterThan(0);
     expect(cells(taken)).toBeLessThan(cells(painted));
-    const [loaded, kept] = saves!.split(' ');
-    expect(loaded).toBe(kept);
+    for (const both of [held, saves]) {
+      const [loaded, kept] = both!.split(' ');
+      expect(loaded).toBe(kept);
+    }
+    // Two seeds of each new land. (The two lands are the same plain hills until feature 6 shapes them:
+    // from then on all four differ.)
+    expect(lands).toHaveLength(4);
+    expect(new Set(lands.map((l) => l.split(' ')[1])).size).toBeGreaterThanOrEqual(2);
     const refused = run().refused;
     expect(refused).toContain('setFestival: A festival needs an open park or plaza');
     expect(refused).toContain('paintBeach: A beach needs low ground along the water');

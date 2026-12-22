@@ -246,6 +246,12 @@ export function GoalsButton() {
         </span>
         {sc.status === 'won' && <Stars n={sc.stars} />}
       </span>
+      {/* A phone held sideways has no room for the name and that line: a label and the count, as
+          the bar's other figures are (main.css shows these two there, and hides the rest). */}
+      <span class="label goals-label">Goals</span>
+      <span class="value goals-count">
+        {sc.status === 'won' ? 'Won' : sc.status === 'lost' ? 'Lost' : `${met}/${sc.goals.length}`}
+      </span>
     </button>
   );
 }

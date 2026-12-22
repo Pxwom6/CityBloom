@@ -37,6 +37,7 @@ import {
 import { LiveBattles } from './client/liveBattles';
 import { atomEventNotice, ownRaceLine, quietIntel, raceNotice } from './client/atomNotices';
 import { BattleMapState } from './client/battleMapState';
+import type { BackGuard } from './client/backGuard';
 import { awayCaps, BATTLE_BUSY, BATTLE_TAKEN } from './sim/systems/raids';
 import type { BattleInput, ForceIn } from './sim/battle/types';
 import type { BattleFrame } from './sim/battle/types';
@@ -94,6 +95,7 @@ import {
   loadSettings,
   saveSettings,
   type Settings,
+  prefersReducedMotion,
 } from './client/settings';
 import { typingIn } from './client/keys';
 import { atomBeats, blastSounds } from './render/atomFx';
@@ -2345,6 +2347,8 @@ export class Game {
     });
     this.renderer.atom.softFlash = s.reduceFlashes;
     this.renderer.controller.edgeScroll = s.edgeScroll;
+    // A flicked map glides on, unless the system asks for less motion.
+    this.renderer.controller.glide = !prefersReducedMotion();
     this.renderer.controller.pointerDevice = s.pointer;
     applyUiScale(s.uiScale);
   }
@@ -2514,6 +2518,33 @@ export class Game {
     if (!this.lastSavedAt) this.lastSavedAt = now;
     if (now - this.lastSavedAt < every && !force) return Promise.resolve(false);
     return this.saveTo('auto', 'Autosave', true);
+  }
+
+  /**
+   * The page was hidden (another app, the lock screen, another tab): a phone may close a hidden page
+   * without a word, so the autosave is brought up to date first. Only where autosaving is on, and not
+   * straight after a save (or the city's opening).
+   */
+  saveOnHide(now = performance.now()): Promise<boolean> {
+    if (this.settings.autosaveMinutes <= 0) return Promise.resolve(false);
+    if (this.lastSavedAt && now - this.lastSavedAt < SAVE_ON_HIDE_AFTER_MS) return Promise.resolve(false);
+    this.hideSaves++;
+    return this.autosave(now, true);
+  }
+
+  /** Saves made because the page was hidden (tests). */
+  hideSaves = 0;
+
+  /** The guard on the browser's Back (`backGuard.ts`; set at start-up). */
+  backGuard: BackGuard | null = null;
+
+  /**
+   * The browser's Back in a city (`backGuard.ts`): close the screen on top, else what Escape does
+   * (leave the tool, close the panel, open the pause menu).
+   */
+  back(): void {
+    if (this.screen) this.closeScreen();
+    else this.tools.back();
   }
 
   private quitUnsaved = false;
@@ -3271,6 +3302,9 @@ function fairClockOff(): boolean {
 
 /** When an iPhone is asked to export a backup (M49): after 20 minutes the first time, then weekly. */
 export const BACKUP = { firstMs: 20 * 60_000, everyMs: 7 * 24 * 3600_000 };
+
+/** A page being hidden saves the city unless it was saved (or opened) within this long (ms). */
+export const SAVE_ON_HIDE_AFTER_MS = 15_000;
 
 /** A value kept in localStorage by a spec or a player's browser (null where storage is shut). */
 function localFlag(key: string): string | null {

@@ -3232,3 +3232,108 @@ The owner's brief: a short top level with sub-menus, every screen as it was, onl
   the menu itself. No tutorial or lesson card points at a main-menu button (all their targets are in a city); the
   words that named the old places (the tutorial's last card, the README, the Workshop guide) now say Play, Multiplayer
   or Create.
+
+## A real phone (the owner's iPhone in Safari, after phase 6)
+The owner played on an iPhone in Safari and found the camera, building by touch and the layout "funky". An audit
+in the phone emulation and of the code against what Safari really does gave 14 findings (the list is in
+PROGRESS.md, "A real phone"); the owner chose the first four. Real Safari can't run in the cloud VM (its engine
+can't be downloaded there), so each fix is tested by standing Safari's behaviour in (`e2e/phone-safari.spec.ts`)
+and listed for the owner to try on the phone.
+- *Safari's gesture events are ignored while a finger is on the map.* An iPhone sends `gesturestart/change/end`
+  for two fingers beside their pointer events; the camera read both, so one pinch zoomed and turned twice (replayed:
+  the zoom overshot 8–17 % and snapped back at every move, the turn flipped about 4° back and forth, and the view
+  ended 7 % too close). The fingers' own maths (the ground under them stays under them) is the one kept; a
+  trackpad's gestures (a Mac's Safari, no finger down) still zoom and turn.
+- *The page never zooms.* `touch-action: pan-x pan-y` on the page, `#app` and (weightless, so a rule that takes the
+  fingers itself still wins) every element of the interface: fingers scroll what scrolls, and a pinch or a double
+  tap on a bar or panel does nothing. Safari's `gesturestart` is also turned down anywhere on the page (touch
+  screens only). Tapping a text field zoomed Safari in, and it stayed zoomed: the viewport says `maximum-scale=1`
+  (an iPhone then doesn't zoom on focus) and a phone's text fields are 16 px or more. Zooming the page is given
+  up on purpose: the game has its own interface size setting, and a zoomed page left the game half off the screen.
+  `-webkit-text-size-adjust: 100%` stops an iPhone held sideways from enlarging text by itself.
+- *Back in a city steps out of what's open; it never leaves.* A city opens by a page navigation, so Safari's swipe
+  in from the left edge (easily made while moving the map) went back to the menu with the city unsaved. Now the
+  browser's Back does what Escape does, one step at a time (the tool, the panel, then the pause menu, and out of
+  the pause menu again); leaving is the pause menu's Quit, which saves first. How (`src/client/backGuard.ts`): the
+  city adds one step of its own to the history at the player's first press (browsers skip steps a page adds before
+  it is touched) and, when Back takes the page off it, goes forward onto it again; going forward rather than
+  adding a step each time keeps every later Back catchable. Not on the main menu (its sub-menus keep their own
+  steps), in the map editor, or on a visit to a neighbour's city (whose "Back to my city" is the browser's Back).
+- *A finger that starts on the map within 24 px of a side of the screen isn't offered to the browser* (its
+  `touchstart` default is refused), so Safari shouldn't take it as a back or forward swipe at all. Only on the map:
+  buttons at the screen's edge need their taps. Whether Safari honours it is for the phone to say; the guard above
+  holds either way.
+- *A hidden page saves.* A phone may close a page in the background without a word, so when the page is hidden
+  (another app, the lock screen, another tab) the autosave is brought up to date: only with autosaving on, not
+  within 15 s of the last save or the city's opening, and under every rule an autosave already keeps (never a
+  visit, a lesson's town, a quick match or a bankrupt city).
+- *Hover styles only where a pointer hovers* (`@media (hover: hover)` round all 15): a touch screen keeps a tapped
+  button "hovered" until the next touch elsewhere, and the hover's pale background under the active tool's white
+  label left the tool just chosen unreadable. The same pale-under-white showed with a mouse over the active tool:
+  it now keeps a (darker) blue there.
+
+The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and the smaller ones):
+- *The map turns only once two fingers have clearly turned* (`TOUCH.twist`, 12°): a hand turns a few degrees in
+  every pinch, and with no threshold each zoom swung the map round (an 8° turn of the hand turned it 8°). Past the
+  threshold the view follows from where the fingers are then, so nothing jumps; a 40° twist turns the view 28°.
+  Zoom has no such threshold: a twist's small change of spread is expected, and a pinch is the commoner gesture.
+- *A flicked map glides on* (`TOUCH.glide`): when the last finger lets go while moving the map, it carries on at
+  that speed and dies away (time constant 0.32 s, about a third of a second's travel), the view moving with the
+  goal so the glide takes over from the finger without a hitch. Speeds are a share of the camera's distance, so
+  it feels the same at any zoom. No glide when the finger had come to rest (70 ms), after a slow drag, after a
+  pinch or twist (the map would slide off as the fingers lift; zoom itself doesn't glide), with reduced motion,
+  or when the browser took the touch. Any touch, key, wheel or camera move from the game stops it. Touch only:
+  a mouse's drag is as it was.
+- *By touch, a tap shows what would happen and asks first* (`Tool.tap`, for the place, stop and bulldoze tools):
+  a finger can't hover to see the footprint or the price, and covers the spot as it taps. The footprint goes where
+  the building would stand (it snaps to the road, so often not under the finger) with its hint, and a card says
+  "Wind turbines here costs $3,500." with Cancel and Build it; a tap elsewhere moves the footprint and asks again;
+  a spot that won't do says why and asks nothing. Clear lights up what the tap is on and asks "Clear this road?
+  Refund $175." (one stray tap took out 110 m of street). Roads already asked. One more tap per building is the
+  price of never building or clearing by accident; zoning and districts stay free strokes with undo a tap away,
+  and aimed disasters are left as they are (a deliberate toy). After a build by touch the footprint is put away
+  (it sat on the new building reading "Overlaps another building"). A mouse clicks exactly as before.
+- *The card stands clear of what it asks about*: on a phone it waits by the bottom bar, or under the top bar when
+  the tapped spot is in the lower half of the screen.
+- *A finger's tap has a finger's width* (`pickNear`, `FINGER_REACH` 24 px): a tap on bare ground means the nearest
+  building, vehicle or stop within reach, else the nearest road; a tap on something is still that thing (so a road
+  beside a building is still tappable). For the select tool, its long press, and Clear.
+- *Done stands above the options row* on a phone while a road is drawn (at the row's end it was off the screen),
+  and a row that scrolls sideways fades at the end that has more (`moreOf`), both ends in the middle.
+- *One sheet at a time*: with Build, More or a maps menu open the last tool's options step aside (and its hint
+  goes), and a Build button is as tall as its name needs ("Trade, research and ports").
+- *Sideways, the tools stand in two columns at the bottom left* (`--rail`), not in a third bar: a phone held
+  sideways is 390 px tall (about 340 in Safari), and the top bar, a tool's options and the tool bar left about
+  200 px of map, 60 with the Build sheet. Two columns of four rather than one of eight because eight 44 px
+  buttons don't fit Safari's height; at the bottom left because that is under the left thumb and clear of the top
+  bar, which stays as it is. Build, More and the maps open as a column beside the rail (the map keeps its full
+  height); a tool's options run along the bottom, one row (zones and brushes too: there is the width). What
+  stood at the left edge (the tutorial's card, a map's legend) stands beside the rail. Upright is unchanged.
+- *Heights go by the screen the browser shows* (`--vh`: `dvh`, or `vh` where a browser lacks it): Safari's `vh`
+  is the screen with its bars put away, so panels sized by it (the match lobby and peek, the battle map, the
+  photo panel, results) ran about 80 px under its bottom bar.
+- *Scenarios' list scrolls inside its card* on a narrow screen (squeezed, its last rows ran on beneath Back and
+  Play). Smaller: the budget's number columns keep a gap, a tick box keeps its size beside a long label (Battery
+  saver's was squeezed), City history's "Since …" stays on one line.
+- *Sideways, a scenario's goals are a label over the count* ("Goals" over "2/3", "Won", "Lost"), as the bar's
+  other figures are. The city's name was already hidden there and "Goals 2/3 · 13 mo left" was squeezed to
+  "Goal…", yet the bar still ran 36 px past a 667 px screen (an iPhone SE held sideways), the menu button with
+  it. The months left are one tap away in the goals panel. A bar that still has to fold on a phone held sideways
+  also halves its gaps and shortens "Population" to "Pop.", rather than wrapping to a second row (height is
+  what a phone held sideways lacks). Found reviewing every panel sideways; the panel script's check missed it
+  (a button whose middle is off the screen had nothing "on top" of it, so it was skipped) and now counts any
+  button of a fixed bar that passes the edge.
+- *The battle map on a phone is laid out for a phone* (the owner asked after the list above was done). It was a
+  sheet like every other panel: at most 62 % of the height and scrolling, which left the picture its 11 rem
+  minimum (140 px of map on an iPhone 13, under the spec's own 150) and, sideways, the orders under the screen's
+  edge. Upright the sheet now takes all the room between the top bar and the tools and the picture what the rest
+  leaves (282 px there, never under 12.5 rem): a battle map is its picture, and the city behind it is a tap on
+  the close button away. Sideways it runs from the tools' rail to the right edge as two columns: the picture down
+  the left, kept in place, and beside it the title, then the orders, then who is left and what was sent. The
+  orders come before the status there because they are what a commander must reach without scrolling (an iPhone's
+  height sideways holds the title, All and None, and the four orders as two rows of two, each a full 44 px press); the
+  clock shows only the time so far, so the title fits. No change to the map's markup order, a tablet or a
+  desktop window. Its buttons are 44 px on a phone (the narrow window's 36 to 40 px rules had outranked the
+  phone's). On a touch screen its hint reads for a finger ("Tap units to choose them, or press All", "tap a
+  building on the map"): a finger's drag moves the picture and never draws a box, so the mouse's words sent
+  a phone's player looking for something that isn't there.

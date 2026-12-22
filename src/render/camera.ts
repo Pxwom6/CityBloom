@@ -33,7 +33,31 @@ const BOUND = 300;
  * Touch (M49): two fingers decide between moving (pinch, twist, pan) and tilting once one has moved
  * `decide` px; a tilt turns `tilt` per px the fingers slide (as a right-drag does with a mouse).
  */
-export const TOUCH = { decide: 8, tilt: 0.004 };
+export const TOUCH = {
+  decide: 8,
+  tilt: 0.004,
+  /**
+   * How far two fingers must turn (radians, 12 degrees) before the view turns with them: a hand
+   * turns a little in every pinch, and the map swung round with each zoom. Past it the view follows
+   * the fingers from where they are then (no jump).
+   */
+  twist: 0.21,
+  /**
+   * The glide after a finger lets go of the map while moving (a flick): the speed is read over the
+   * last `window` ms, a finger still for `rest` ms before lifting leaves the map where it is, and
+   * the glide dies away with time constant `tau` (s). Speeds are per second as a share of the
+   * camera's distance, so a flick feels the same at any zoom: none under `min`, at most `max`,
+   * over at `stop`. A pinch or a twist in that window (`zoomed`, `turned`) glides nowhere.
+   */
+  glide: { window: 110, rest: 70, tau: 0.32, min: 0.12, max: 5, stop: 0.012, zoomed: 0.04, turned: 0.03 },
+};
+
+/** An angle's difference brought into (-pi, pi]. */
+function wrapAngle(a: number): number {
+  while (a > Math.PI) a -= 2 * Math.PI;
+  while (a <= -Math.PI) a += 2 * Math.PI;
+  return a;
+}
 
 export class CameraController {
   readonly goal: CameraPose = { x: MAP_SIZE / 2, z: MAP_SIZE / 2, distance: 2200, yaw: 0.3, tilt: 0 };
@@ -127,7 +151,17 @@ export class CameraController {
     distance: number;
     yaw: number;
     tilt: number;
+    /** Whether the fingers have turned far enough for the view to turn with them (`TOUCH.twist`). */
+    turning: boolean;
   } | null = null;
+  /**
+   * Where fingers lately put the view (time in ms), for the glide when they let go; and the glide
+   * itself, in metres a second.
+   */
+  private trail: { t: number; x: number; z: number; distance: number; yaw: number }[] = [];
+  private fling: { vx: number; vz: number } | null = null;
+  /** Whether the map glides on after a flick (off with reduced motion). */
+  glide = true;
   private ray = new Raycaster();
   private ndc = new Vector2();
   private tmp = new Vector3();
@@ -173,6 +207,7 @@ export class CameraController {
   }
 
   setPose(pose: Partial<CameraPose>, instant = false): void {
+    this.fling = null;
     Object.assign(this.goal, pose);
     this.clampGoal();
     if (instant) {
@@ -253,7 +288,10 @@ export class CameraController {
   }
 
   private onPointerDown = (e: PointerEvent): void => {
+    // Any press catches a gliding map.
+    this.fling = null;
     if (e.pointerType === 'touch') {
+      if (this.touches.size === 0) this.trail.length = 0;
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       // A second finger: whatever the first was doing (a pan, or a tool's stroke, which the tool
       // manager cancels), the two now move the camera.
@@ -292,7 +330,52 @@ export class CameraController {
       distance: this.goal.distance,
       yaw: this.goal.yaw,
       tilt: this.goal.tilt,
+      turning: false,
     };
+  }
+
+  /** Note where a finger has just put the view (for the glide when it lets go). */
+  private track(t: number): void {
+    const g = this.goal;
+    const trail = this.trail;
+    trail.push({ t, x: g.x, z: g.z, distance: g.distance, yaw: g.yaw });
+    while (trail.length > 2 && t - trail[0]!.t > 4 * TOUCH.glide.window) trail.shift();
+  }
+
+  /**
+   * The last finger let go at `t`: if it was moving the map just then, the map glides on. Not after
+   * a pinch or a twist (the map would slide off as the fingers lift), nor when the finger had come
+   * to rest first.
+   */
+  private letGo(t: number): void {
+    const G = TOUCH.glide;
+    const trail = this.trail;
+    const last = trail[trail.length - 1];
+    this.trail = [];
+    if (!this.glide || !this.inputEnabled || !last || t - last.t > G.rest) return;
+    const first = trail.find((p) => last.t - p.t <= G.window);
+    if (!first || first === last) return;
+    const dt = (last.t - first.t) / 1000;
+    if (dt < 0.012) return;
+    if (
+      Math.abs(Math.log(last.distance / first.distance)) > G.zoomed ||
+      Math.abs(wrapAngle(last.yaw - first.yaw)) > G.turned
+    )
+      return;
+    let vx = (last.x - first.x) / dt;
+    let vz = (last.z - first.z) / dt;
+    const speed = Math.hypot(vx, vz) / this.goal.distance;
+    if (speed < G.min) return;
+    if (speed > G.max) {
+      vx *= G.max / speed;
+      vz *= G.max / speed;
+    }
+    this.fling = { vx, vz };
+  }
+
+  /** Whether the map is gliding on after a flick (tests). */
+  get gliding(): boolean {
+    return this.fling !== null;
   }
 
   /** The two fingers moved: zoom, turn and pan, or tilt. */
@@ -327,9 +410,14 @@ export class CameraController {
       this.clampGoal();
       return;
     }
-    // Pinch and twist, the camera following the fingers at once (no easing: it's under them).
+    // Pinch and twist, the camera following the fingers at once (no easing: it's under them). The
+    // view turns only once the fingers have clearly turned, and from where they are then.
+    if (!gs.turning && Math.abs(wrapAngle(angle - gs.angle)) >= TOUCH.twist) {
+      gs.turning = true;
+      gs.angle = angle;
+    }
     g.distance = gs.distance * (gs.dist / dist);
-    g.yaw = gs.yaw + (angle - gs.angle);
+    if (gs.turning) g.yaw = gs.yaw + wrapAngle(angle - gs.angle);
     this.clampGoal();
     const c = this.current;
     c.distance = g.distance;
@@ -385,6 +473,7 @@ export class CameraController {
       t.y = e.clientY;
       if (this.twoFinger) {
         this.moveGesture();
+        if (this.twoFinger.mode === 'move') this.track(e.timeStamp);
         return;
       }
     }
@@ -400,6 +489,7 @@ export class CameraController {
         this.current.x = this.goal.x;
         this.current.z = this.goal.z;
         this.apply();
+        if (t) this.track(e.timeStamp);
       }
     } else {
       this.goal.yaw -= (e.clientX - d.lastX) * 0.006;
@@ -411,20 +501,29 @@ export class CameraController {
   };
 
   private onPointerUp = (e: PointerEvent): void => {
-    if (this.touches.delete(e.pointerId) && this.twoFinger) {
+    const finger = this.touches.delete(e.pointerId);
+    if (finger && this.twoFinger) {
       // One of two fingers lifted: the gesture ends, and the one left carries on panning (where a
       // tool's stroke doesn't take a single finger).
       this.twoFinger = null;
       const [rest] = [...this.touches.entries()];
       if (rest && this.touches.size === 1 && this.leftDragPans)
         this.beginDrag('pan', rest[1].x, rest[1].y, rest[0]);
+      if (this.touches.size === 0 && e.type === 'pointerup') this.letGo(e.timeStamp);
       return;
     }
+    const panned = this.drag?.mode === 'pan' && e.pointerId === this.drag.id;
     if (!this.drag || e.pointerId === this.drag.id) this.drag = null;
+    // The last finger let go of the map while moving it: it glides on (not a touch the browser took).
+    if (finger && this.touches.size === 0) {
+      if (panned && e.type === 'pointerup') this.letGo(e.timeStamp);
+      else this.trail = [];
+    }
   };
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
+    this.fling = null;
     this.userMoves++;
     const lines = e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 600 : 1;
     const dx = e.deltaX * lines;
@@ -474,6 +573,13 @@ export class CameraController {
     e: Event & { scale?: number; rotation?: number; clientX?: number; clientY?: number },
   ): void => {
     e.preventDefault();
+    // An iPhone or iPad sends these for two fingers on the screen too, beside their pointer events:
+    // the fingers already move the camera (`moveGesture`), so a second zoom and turn from the same
+    // pinch made it stutter. Only a trackpad's gestures (no finger down) are read here.
+    if (this.touches.size > 0) {
+      this.gesture = null;
+      return;
+    }
     const scale = e.scale ?? 1;
     const rotation = e.rotation ?? 0;
     if (e.type === 'gesturestart') {
@@ -510,6 +616,7 @@ export class CameraController {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (typingIn(e)) return;
     if (!this.inputEnabled) return;
+    this.fling = null;
     this.keys.add(e.code);
   };
 
@@ -570,6 +677,28 @@ export class CameraController {
     if (k.has('KeyF')) g.tilt -= 0.8 * dt;
     if (k.has('Equal') || k.has('NumpadAdd')) g.distance *= Math.exp(-1.8 * dt);
     if (k.has('Minus') || k.has('NumpadSubtract')) g.distance *= Math.exp(1.8 * dt);
+    // Gliding on after a flick: the speed dies away, and the view goes with the goal (no easing, as
+    // under the finger) so the glide carries straight on from the drag.
+    let glided = false;
+    const fl = this.fling;
+    if (fl) {
+      if (!this.inputEnabled || this.follow || this.roam || this.drag || this.twoFinger) this.fling = null;
+      else {
+        const x = g.x + fl.vx * dt;
+        const z = g.z + fl.vz * dt;
+        g.x = x;
+        g.z = z;
+        this.clampGoal();
+        const fade = Math.exp(-dt / TOUCH.glide.tau);
+        fl.vx *= fade;
+        fl.vz *= fade;
+        glided = true;
+        // The map's edge stops it that way (it slides on along the edge).
+        if (g.x !== x) fl.vx = 0;
+        if (g.z !== z) fl.vz = 0;
+        if (Math.hypot(fl.vx, fl.vz) / g.distance < TOUCH.glide.stop) this.fling = null;
+      }
+    }
     const f = this.follow;
     if (f) {
       // Keep any turn the player made since the last frame as an offset from the heading.
@@ -586,7 +715,7 @@ export class CameraController {
 
     const a = 1 - Math.exp(-dt * 9);
     const c = this.current;
-    if (f) {
+    if (f || glided) {
       // Ride with it: no easing on position, or the camera trails behind.
       c.x = g.x;
       c.z = g.z;
@@ -639,6 +768,7 @@ export class CameraController {
     const c = this.current;
     return (
       !this.drag &&
+      !this.fling &&
       !this.roam &&
       !this.home &&
       this.keys.size === 0 &&

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barsClass, tipShift, topbarFolds, topbarRows, widthClass } from '../src/ui/layout';
+import { barsClass, moreOf, tipShift, topbarFolds, topbarRows, widthClass } from '../src/ui/layout';
 
 describe('interface size classes', () => {
   it('sorts a window by its width in scaled rem', () => {
@@ -50,5 +50,18 @@ describe('the top bar folding when what it shows doesn’t fit (phase 5 checks)'
     expect(topbarFolds(true, 890, 1256, 310)).toBe(false);
     // At the edge it doesn't flicker: 4 px short of the room is still folded.
     expect(topbarFolds(true, 1252 - 310, 1256, 310)).toBe(true);
+  });
+});
+
+describe("a row that scrolls sideways says which way it has more (a phone's tool options)", () => {
+  it('nothing when it all fits, give or take a few pixels', () => {
+    expect(moreOf(0, 390, 390)).toBe('');
+    expect(moreOf(0, 390, 393)).toBe('');
+  });
+  it('the end at first, both ways in the middle, the start at the end', () => {
+    expect(moreOf(0, 390, 900)).toBe('end');
+    expect(moreOf(200, 390, 900)).toBe('both');
+    expect(moreOf(510, 390, 900)).toBe('start');
+    expect(moreOf(507, 390, 900)).toBe('start');
   });
 });

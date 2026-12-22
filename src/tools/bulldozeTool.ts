@@ -1,6 +1,6 @@
 import type { BulldozeTarget } from '../sim/commands';
 import type { Game } from '../game';
-import type { Tool, ToolPointer } from './tool';
+import type { Tool, ToolPointer, ToolQuestion } from './tool';
 import { CIVIC } from '../data/civic';
 
 /** Click a building, civic building or road to demolish it. Hovering shows what would go. */
@@ -11,12 +11,24 @@ export class BulldozeTool implements Tool {
   private hover: string | null = null;
   private hoverInfo: string | null = null;
   private seq = 0;
+  /** The question a finger's tap put (clear this?), while it is open. */
+  private asked: ToolQuestion | null = null;
 
   constructor(private game: Game) {}
 
   activate(): void {}
 
+  /** Take back the question a tap put: the tool was left, or the finger moved on. */
+  private dropQuestion(): void {
+    if (this.asked && this.game.question === this.asked) {
+      this.game.question = null;
+      this.game.notify();
+    }
+    this.asked = null;
+  }
+
   deactivate(): void {
+    this.dropQuestion();
     // A preview still on its way back must not draw a hint on the next tool (P11).
     this.seq++;
     this.hover = null;
@@ -26,11 +38,15 @@ export class BulldozeTool implements Tool {
   }
 
   cancel(): boolean {
-    return false;
+    if (!this.asked || this.game.question !== this.asked) return false;
+    this.game.answer(false);
+    return true;
   }
 
   private pick(p: ToolPointer): BulldozeTarget | null {
-    const hitB = this.game.renderer.pick(p.clientX, p.clientY);
+    // A finger just beside a small building still means it (a mouse points exactly).
+    const r = this.game.renderer;
+    const hitB = p.type === 'touch' ? r.pickNear(p.clientX, p.clientY) : r.pick(p.clientX, p.clientY);
     if (hitB?.kind === 'civic' || hitB?.kind === 'building') return { kind: hitB.kind, id: hitB.id };
     if (!p.ground) return null;
     const stop = this.game.world.stopAt(p.ground.x, p.ground.z, 8);
@@ -72,6 +88,8 @@ export class BulldozeTool implements Tool {
   }
 
   pointerMove(p: ToolPointer): void {
+    // The finger moved on: a question about what it was on goes.
+    this.dropQuestion();
     const t = this.pick(p);
     const key = t ? `${t.kind}:${t.id}` : null;
     if (key !== this.hover) {
@@ -104,11 +122,75 @@ export class BulldozeTool implements Tool {
   pointerDown(p: ToolPointer): void {
     if (p.button !== 0) return;
     const t = this.pick(p);
-    if (!t) return;
+    if (t) this.clear(t);
+  }
+
+  private clear(t: BulldozeTarget): void {
     void this.game.dispatch({ type: 'bulldoze', target: t }).then((r) => {
       if (r.ok) this.game.audio?.play('bulldoze');
       this.hover = null;
       this.highlight(null);
+    });
+  }
+
+  /** What a question calls the thing a tap is on. */
+  private nameOf(t: BulldozeTarget): string {
+    if (t.kind === 'segment') return 'this road';
+    if (t.kind === 'stop') return 'this stop';
+    if (t.kind === 'civic')
+      return `the ${(CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building').toLowerCase()}`;
+    return 'this building';
+  }
+
+  /**
+   * A finger's tap: what it is on lights up as hovering shows with a mouse, and a card asks before
+   * anything is cleared (one stray tap took out a whole street). A tap elsewhere asks about that
+   * instead; something that can't be cleared says why.
+   */
+  tap(p: ToolPointer): void {
+    this.dropQuestion();
+    const t = this.pick(p);
+    const at = { x: p.clientX, y: p.clientY };
+    this.hover = t ? `${t.kind}:${t.id}` : null;
+    this.hoverInfo = null;
+    this.highlight(t);
+    const seq = ++this.seq;
+    if (!t) {
+      this.game.setHint({ ...at, text: 'Bulldozer — click a road or building', tone: 'info' });
+      return;
+    }
+    void this.game.client.preview({ type: 'bulldoze', target: t }).then((r) => {
+      if (seq !== this.seq || this.game.tools.activeId !== 'bulldoze') return;
+      if (!r.ok) {
+        this.game.setHint({ ...at, text: r.reason, tone: 'info' });
+        return;
+      }
+      this.game.setHint(null);
+      const n = ((r.info?.buildings as number[]) ?? []).length;
+      const refund = -r.cost;
+      const more = [
+        n ? `It demolishes ${n} building${n > 1 ? 's' : ''} beside it.` : '',
+        refund > 0 ? `Refund $${refund.toLocaleString('en-US')}.` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const q: ToolQuestion = {
+        ...at,
+        text: `Clear ${this.nameOf(t)}?${more ? ' ' + more : ''}`,
+        yes: 'Clear it',
+        no: 'Keep it',
+        onYes: () => {
+          this.asked = null;
+          this.clear(t);
+        },
+        onNo: () => {
+          this.asked = null;
+          this.hover = null;
+          this.highlight(null);
+        },
+      };
+      this.asked = q;
+      this.game.ask(q);
     });
   }
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closeContextsAfterEach } from './helpers';
-import { fingers, holdForSpot, phone, phoneProblems, phoneShot, type Orient } from './phone';
+import { answerTap, fingers, holdForSpot, phone, phoneProblems, phoneShot, type Orient } from './phone';
 import { frames } from './ui';
 import { testModels } from '../scripts/lib/makeGlb';
 
@@ -124,9 +124,8 @@ for (const [device, orient, place] of cases) {
       ]);
       const p = await holdForSpot(page, f, spots, 'the pavilion');
       await f.tap(p);
-      // By touch, a building asks first with its price (M49).
-      const yes = page.getByTestId('tool-question-yes');
-      if (await yes.isVisible({ timeout: 3000 }).catch(() => false)) await yes.tap();
+      // By touch, a building asks first with its price.
+      await answerTap(page);
       await expect
         .poll(
           async () =>

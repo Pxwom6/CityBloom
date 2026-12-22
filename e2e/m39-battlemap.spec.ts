@@ -208,7 +208,8 @@ test('M39: commanding a live battle on the map: choose, focus, hold and free, th
   await page.getByTestId('map-select-all').click();
   await page.getByTestId('map-order-focus').click();
   expect((await map(page)).armed).toBe('focus');
-  await expect(page.getByTestId('map-hint')).toContainText('click a building');
+  // (This file's pages have a touch screen, so the hint's words are a finger's.)
+  await expect(page.getByTestId('map-hint')).toContainText('tap a building');
   await page.mouse.click(c.x + 4, c.y + c.h - 4);
   expect(await map(page)).toMatchObject({ armed: 'focus', note: 'Click a building that still stands' });
   await page.keyboard.press('Escape');
@@ -309,7 +310,7 @@ test('M39: as the defender the city’s own sim hosts the battle; a friend’s b
   expect(standingNear(pts, hq, 6)).toContain(guard.target);
   // Focus is on an attacker: a click on a building is not one.
   await page.getByTestId('map-order-focus').click();
-  await expect(page.getByTestId('map-hint')).toContainText('click an attacker');
+  await expect(page.getByTestId('map-hint')).toContainText('tap an attacker');
   await page.mouse.click(hq.x, hq.y);
   expect((await map(page)).note).toBe('Click an attacker');
   pts = await pointsWhen(page, 'an attacker', (p) => p.enemy.some((u) => u.visible));
@@ -384,9 +385,60 @@ test.describe('on a phone', () => {
     // (A notice toast over the sheet's corner would cover a button for a few seconds.)
     await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 30_000 });
     expect(await unreachable(page, 'battle-map')).toEqual([]);
+    // Its hint speaks of a finger: taps choose (a finger's drag moves the picture, it draws no box).
+    await expect(page.getByTestId('map-hint')).toContainText('Tap units to choose them');
     const m0 = await drawn(page);
     expect(m0.canvas.w).toBeGreaterThan(300);
-    expect(m0.canvas.h).toBeGreaterThan(150);
+    // The sheet takes the room between the bars, and the picture what the rest of it leaves: most of
+    // a phone's width each way (it was the 11 rem minimum, 140 px, in a sheet 62 % of the height).
+    expect(m0.canvas.h, 'the picture upright').toBeGreaterThan(240);
+
+    // Held sideways (an iPhone in Safari, its bars showing): the picture down the left, the orders
+    // beside it and all in reach without scrolling.
+    await page.setViewportSize({ width: 750, height: 342 });
+    await expect(page.locator('#ui')).toHaveAttribute('data-orient', 'landscape');
+    await expect
+      .poll(async () => (await map(page)).canvas.h, { message: 'the picture sideways' })
+      .toBeGreaterThan(180);
+    const side = await page.evaluate(() => {
+      const box = (id: string) =>
+        document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.getBoundingClientRect();
+      const canvas = box('map-canvas');
+      const orders = [
+        'map-select-all',
+        'map-order-focus',
+        'map-order-hold',
+        'map-order-free',
+        'map-order-withdraw',
+      ];
+      return {
+        canvas: { right: canvas.right, bottom: canvas.bottom, width: canvas.width },
+        ordersLeft: Math.min(...orders.map((id) => box(id).left)),
+        ordersBottom: Math.max(...orders.map((id) => box(id).bottom)),
+        short: orders.filter((id) => box(id).height < 43.5),
+        rail: document.querySelector<HTMLElement>('.phone-bar')!.getBoundingClientRect().right,
+        sheetLeft: box('battle-map').left,
+        height: innerHeight,
+      };
+    });
+    expect((await map(page)).canvas.w, 'the picture sideways').toBeGreaterThan(250);
+    expect(side.canvas.right, 'the orders are beside the picture').toBeLessThanOrEqual(side.ordersLeft);
+    expect(side.canvas.bottom, 'the whole picture is on the screen').toBeLessThanOrEqual(side.height);
+    expect(side.ordersBottom, 'every order is on the screen').toBeLessThanOrEqual(side.height);
+    expect(side.short, 'every order is a full press').toEqual([]);
+    expect(side.sheetLeft, 'the sheet stands beside the tools').toBeGreaterThanOrEqual(side.rail - 1);
+    expect(await unreachable(page, 'battle-map')).toEqual([]);
+    await page.screenshot({ path: 'test-results/m39-battlemap-phone-landscape.png' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('#ui')).toHaveAttribute('data-orient', 'portrait');
+    await drawn(page);
+    // Upright too, every button of the sheet is a full 44 px press.
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('[data-testid="battle-map"] button')]
+        .filter((b) => b.getBoundingClientRect().height < 43.5 || b.getBoundingClientRect().width < 43.5)
+        .map((b) => b.dataset.testid ?? b.getAttribute('aria-label') ?? b.textContent),
+    );
+    expect(small, 'buttons under 44 px upright').toEqual([]);
 
     // Taps choose: All, then a unit toggles off; None; two taps choose two.
     await page.getByTestId('map-select-all').tap();

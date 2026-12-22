@@ -78,3 +78,13 @@ export function topbarFolds(folded: boolean, content: number, room: number, save
 export function phoneLayout(width: number, height: number, coarse: boolean): boolean {
   return coarse && Math.min(width, height) < 600;
 }
+
+/**
+ * Which way a row that scrolls sideways has more to show (a phone's tool options): `end`, `start`,
+ * `both`, or '' when it all fits (a few pixels don't count). That end of the row fades out.
+ */
+export function moreOf(scrollLeft: number, width: number, content: number): 'end' | 'start' | 'both' | '' {
+  const after = content - width - scrollLeft > 4;
+  const before = scrollLeft > 4;
+  return after && before ? 'both' : after ? 'end' : before ? 'start' : '';
+}

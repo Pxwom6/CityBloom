@@ -7,6 +7,7 @@
  * arithmetic is in `battleMapView.ts`, the state in `Game.battleMap`, the battle in `Game.live`.
  */
 import { useEffect, useRef } from 'preact/hooks';
+import { touchScreen, touchWords } from '../client/touchWords';
 import type { Game } from '../game';
 import type { LiveView, OrderLogEntry } from '../client/liveBattles';
 import { UNIT } from '../data/war';
@@ -50,6 +51,9 @@ import { useGameUpdates } from './hooks';
 const SLOP = { mouse: 5, touch: 10 } as const;
 
 const colour = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+/** A hint's words for a finger: a finger taps, and never draws a box (its drag moves the picture). */
+const byFinger = (text: string): string => (touchScreen() ? touchWords(text) : text);
 
 /** The panel, when it is open. */
 export function BattleMapPanel() {
@@ -123,7 +127,9 @@ function BattleMap({ game }: { game: Game }) {
         </h2>
         {view && (
           <span class="battle-map-clock muted" data-testid="map-clock">
-            {battleClock(stepNow)} of {battleClock(frame?.maxSteps ?? 1440)}
+            {battleClock(stepNow)}
+            {/* (A phone held sideways shows only the time so far: the title needs the room.) */}
+            <span class="battle-map-clock-of"> of {battleClock(frame?.maxSteps ?? 1440)}</span>
           </span>
         )}
         <button
@@ -219,12 +225,16 @@ function BattleMap({ game }: { game: Game }) {
               </>
             )}
             <p class="battle-map-hint" data-testid="map-hint" role="status">
-              {m.armed && side !== null
-                ? armedHint(m.armed, side)
-                : (m.note ??
-                  (side === null
-                    ? ''
-                    : 'Click a unit, drag a box round some, or press All; then give an order.'))}
+              {byFinger(
+                m.armed && side !== null
+                  ? armedHint(m.armed, side)
+                  : (m.note ??
+                      (side === null
+                        ? ''
+                        : touchScreen()
+                          ? 'Tap units to choose them, or press All; then give an order.'
+                          : 'Click a unit, drag a box round some, or press All; then give an order.')),
+              )}
             </p>
             {view.handed && side !== null && !view.over && (
               <div class="battle-map-handed" data-testid="map-handed" role="alert">

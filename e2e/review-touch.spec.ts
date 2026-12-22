@@ -99,11 +99,17 @@ test('PR #14 review R5: a tap allows a finger 10 px, a mouse click still 5', asy
   const { nextSpot, parks } = await parkStreet(page);
   const touch = await fingers(page);
 
-  // A finger that wanders 8 px is a tap: a park.
+  // A finger that wanders 8 px is a tap: the park is offered there (a finger's tap asks first, with
+  // the price), and yes builds it.
+  const question = page.getByTestId('tool-question');
   let p = await nextSpot();
   let n = await parks();
   await touch.tap(p, 8);
-  await expect.poll(parks, { message: 'a tap that wanders 8 px' }).toBe(n + 1);
+  await expect(question, 'a tap that wanders 8 px').toBeVisible();
+  await expect(question).toContainText('costs $');
+  expect(await parks(), 'nothing built before the yes').toBe(n);
+  await page.getByTestId('tool-question-yes').click();
+  await expect.poll(parks, { message: 'a tap that wanders 8 px, then yes' }).toBe(n + 1);
   await shot(page, 'review-r5-tap');
 
   // A finger that wanders 30 px is a pan: no park.
@@ -112,6 +118,7 @@ test('PR #14 review R5: a tap allows a finger 10 px, a mouse click still 5', asy
   await touch.tap(p, 30);
   await frames(page, 3);
   expect(await parks(), 'a 30 px swipe').toBe(n);
+  await expect(question, 'a swipe asks nothing').toHaveCount(0);
 
   // A mouse click that moves 8 px is still a pan.
   p = await nextSpot();
@@ -139,6 +146,7 @@ test('PR #14 review R5: a second finger makes a pinch, and nothing in a pinch is
   await touch.pinch(p, { x: p.x + 40, y: p.y });
   await frames(page, 3);
   expect(await parks(), 'a pinch').toBe(n);
+  await expect(page.getByTestId('tool-question'), 'a pinch asks nothing').toHaveCount(0);
 
   // A park put down with the mouse; with the select tool a pinch over it selects nothing, a tap does.
   await page.mouse.click(p.x, p.y);

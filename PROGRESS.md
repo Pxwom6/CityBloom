@@ -73,6 +73,86 @@ holds the phase's end too. Reasons for every call are in `docs/DECISIONS.md`, "P
 brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 5 is complete and
 merged (its notes stay below and in git).
 
+## A real phone (after phase 6): fixed in the emulation, to try on the phone
+The owner plays on an **iPhone in Safari** and found the camera, building by touch and the layout "funky"
+(19 December 2026). Branch `claude/gracious-hamilton-lc9zao` (from `main` at PR #25's merge); pull request #26 into
+`main` (the owner merges it). An audit (phone emulation, plus the code read against what Safari
+really does) found 14 things; all are fixed. Real Safari can't run in the cloud VM, so each fix stands Safari's
+behaviour in (`e2e/phone-safari.spec.ts`, `tests/backGuard.test.ts`, `tests/cameraTouch.test.ts`) and is on the
+list below for the owner's phone. Reasons in `docs/DECISIONS.md`, "A real phone".
+
+Camera:
+- [x] 1 A pinch or twist was applied twice on an iPhone (Safari's gesture events beside the fingers' own)
+- [x] 2 Every pinch also turned the map (now only past a 12° twist)
+- [x] 3 No glide after a flick (the map now glides on and dies away; not after a pinch)
+- [x] 4 The whole page could zoom (a pinch or double tap on a bar or panel; tapping a text field under 16 px)
+- [x] 5 A swipe in from the left edge left the city, unsaved (Back now steps out of what's open; a hidden page saves)
+
+Building by touch:
+- [x] 6 A tap built at once, blind (a tap now shows the footprint and asks with the price; no red hint after)
+- [x] 7 Clear removed on one tap (it asks, with the refund)
+- [x] 8 Selecting needed an exact hit (a tap on bare ground takes what is within 24 px)
+- [x] 9 The road's Done button was off the screen (it stands above the options row; rows fade where there is more)
+
+Layout:
+- [x] 10 A tapped button stayed washed out (the hover style stuck after a tap)
+- [x] 11 Sideways left little map (the tools are a two-column rail at the bottom left; sheets open beside it)
+- [x] 12 Sheets stacked (one at a time now; "Trade, research and ports" fits)
+- [x] 13 Scenarios: Back and Play floated over the last row's words (the list scrolls inside the card)
+- [x] 14 Panels sized by Safari's tall `100vh` (now `--vh`, the height the browser shows)
+- [x] Smaller: the budget's column headers, the Battery saver tick, City history's header
+- [x] 15 (found reviewing every panel sideways) A scenario's top bar ran off a 667 px screen sideways, its menu
+  button out of reach (the goals are now a label over "2/3"; a bar that folds closes up and says "Pop.")
+- [x] 16 (the owner asked, 21 December) The battle map on a phone: its picture was 140 px tall upright and cut off
+  sideways with the orders below the fold (upright the sheet now fills the room between the bars, picture 282 px
+  on an iPhone 13; sideways the picture is down the left, 308 x 220, with the orders beside it)
+
+**To try on the phone** (iPhone, Safari; nothing here can be checked in the VM):
+- Pinch and twist the map: smooth, no stutter, and it ends where the fingers put it. A pinch alone doesn't turn
+  the map; a deliberate twist does. Flick the map: it glides and settles (too far, too short? `TOUCH.glide`).
+- Pinch and double-tap on the bottom bar, the top bar and an open panel: the page doesn't zoom. Tap a text field
+  (a save's name, a city's name, a join code): no zoom in, and the page is where it was when the keyboard closes.
+- Swipe in from the left edge while moving the map: the map moves (or, if Safari still takes the swipe, the tool
+  is put away, a panel closes or the pause menu opens; a second swipe closes it); the city never closes. The same
+  installed to the Home Screen.
+- Leave Safari for another app with a city open, wait, come back (or let iOS close the tab): Load city shows an
+  autosave from when you left.
+- Tap Roads, Zones, Build: the button stays blue with its name readable. Held sideways, text is its usual size.
+- Build → Power → Wind turbines, tap beside a road: the footprint shows and a card asks with the price; Build it
+  builds. Clear, tap a road: it asks first. Select, tap just beside a small building: it's picked.
+- Draw a road by taps: Done is above the options row. Drag the options row sideways: its faded end shows more.
+- Hold the phone sideways: the tools are at the bottom left, Build opens beside them, and the map keeps its height.
+  In Safari (not installed) check the rail's eight buttons all show above the home bar.
+- Open a quick match's lobby and the photo panel in Safari: their last buttons are above Safari's bottom bar.
+- Open a scenario and hold the phone sideways: the top bar ends on the screen, with the menu button at its right.
+- In a live battle (a war city, Command on the battle bar): upright, the map's picture is most of the sheet and
+  All, None and the four orders are under it; sideways, the picture is on the left and the orders beside it, none
+  below the screen's edge. Choose units by tapping them, drag the picture when zoomed in.
+
+**Checked in the cloud VM** (19 December 2026, Playwright's Chromium on SwiftShader; phone emulation, not Safari):
+- `npm run typecheck`, `npm run lint` clean; `npm test` 2,215 of 2,215 (216 files).
+- Every phone panel upright and sideways (`phonepanels.mjs`, 41 scenes sideways): pictures looked at; the only
+  button past an edge is the road options' last one, in a row that scrolls.
+- E2E, phones and touch: `phone-safari` 2, `m49-phone` 6 (a town by touch on iPhone and Pixel, both ways up; two
+  fingers; a scenario's top bar sideways), `m43-phone` 2, `m44-phone` 4, `m45-phone` 4, `m46-phone` 4,
+  `m47-phone` 4, `m48-phone` 6, `m49-join`, `m33-narrow`, `m39-narrow`, `m39-touch-scale`, `review-touch` 2,
+  `m42-tutorial`, `m42-learn`: all pass. Desktop: `m18-scenarios`, `fix-input`, `fix-roads`, `fix-stops`,
+  `fixes-ui` pass but for the timeouts below.
+- **Fail here, and the same on a build of `main`** (this VM's software renderer: a hover or click takes 3–5 s):
+  `fix-layout` P13 tooltips (4, each hovers 60 buttons in 180 s) and two of its P14 thought-feed tests (the
+  disasters menu both times and one other, a different one each run: the feed changes cards every 4.5 s; its
+  other 20 pass), `fix-input` P4 "opening a category arms nothing" (180 s), `menu-tidy` "every button can be
+  reached" at 140 % (240 s; its by-touch variants time out here too and were not compared with `main`).
+- Failed once in a long run, passed alone and on `main`: `fix-roads` P2 (it takes most of its 180 s here),
+  `m43-phone` online (the one-minute match ended while the test was mid-step).
+- **Found then, fixed since (item 16):** `m39-battlemap` "the battle map is a sheet across the width, and works by
+  touch" failed here and on `main` alike (the picture 140 px tall, the test wanted over 150). It now passes and
+  asks for more: over 240 px upright, the picture beside the orders sideways with every order on the screen,
+  every button 44 px, the hint in a finger's words. `m39-battlemap` 3 of 3, `m39-narrow` 2, `m39-touch-scale`
+  pass (21 December); pictures from `battlemapshot.mjs` (`ONLY=phone,watcher`) looked at, both ways up.
+- Not run here (too slow for the VM; run on the Mac): `phase6-finale` (its `fingerPlace` now answers the tap's
+  card), `menu-tidy`'s reachability tests, the full e2e suite.
+
 ## Menu tidy (after phase 6)
 The owner asked for a tidier main menu (28 November 2026): its 13 buttons are now Continue, **Play** (New city,
 Load city, Scenarios, Learn), **Multiplayer** (Join with a code, Play with friends, Quick match), **Create** (My

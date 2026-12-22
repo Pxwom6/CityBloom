@@ -7,7 +7,7 @@ import type { ZoneLetter } from '../data/zones';
 import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
-import { tipShift } from './layout';
+import { moreOf, tipShift } from './layout';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
 import { targetId, targetsFor } from '../models/customCheck';
@@ -341,8 +341,48 @@ export function Toolbar() {
       ui.style.removeProperty('--toolbar-height');
     };
   }, [phone]);
+  // A phone's options rows scroll sideways: each says which way there is more (`data-more`, which
+  // fades that end of the row), so the buttons past the edge aren't a secret.
+  const optionsKey = `${active}:${tools.place.category}:${tools.road.mode}`;
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el || !phone) return;
+    const offs = [...el.querySelectorAll<HTMLElement>('.subbar')].map((bar) => {
+      const mark = () => {
+        bar.dataset.more = moreOf(bar.scrollLeft, bar.clientWidth, bar.scrollWidth);
+      };
+      mark();
+      bar.addEventListener('scroll', mark, { passive: true });
+      const watch = new ResizeObserver(mark);
+      watch.observe(bar);
+      for (const child of bar.children) watch.observe(child);
+      return () => {
+        bar.removeEventListener('scroll', mark);
+        watch.disconnect();
+      };
+    });
+    return () => offs.forEach((off) => off());
+  }, [phone, optionsKey]);
+  // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two
+  // sheets stacked took half a phone's screen).
+  const sheetOpen = phone && (!!sheet || mapsOpen || disastersOpen);
+  // By touch there's no Escape (M49): Done ends the road being drawn, or the chain. On a phone it
+  // stands above the options row, always in reach (at the row's end it was off the screen).
+  const roadDone = active === 'road' && (phone || game.pointerType === 'touch') && tools.road.drawing && (
+    <button
+      class="btn"
+      data-testid="road-done"
+      onClick={() => {
+        tools.road.cancel();
+        game.notify();
+      }}
+    >
+      Done
+    </button>
+  );
   return (
-    <div class={`toolbar-wrap${phone ? ' phone' : ''}`} ref={wrap}>
+    <div class={`toolbar-wrap${phone ? ' phone' : ''}${sheetOpen ? ' sheet-open' : ''}`} ref={wrap}>
+      {phone && roadDone && <div class="road-done-row">{roadDone}</div>}
       {active === 'road' && (
         <div class="subbar panel" data-testid="road-options">
           {BUILDABLE_ROADS.map((id) => {
@@ -456,19 +496,7 @@ export function Toolbar() {
           >
             <IconDrawOneWay />
           </ToolButton>
-          {/* By touch there's no Escape (M49): Done ends the road being drawn, or the chain. */}
-          {(phone || game.pointerType === 'touch') && tools.road.drawing && (
-            <button
-              class="btn"
-              data-testid="road-done"
-              onClick={() => {
-                tools.road.cancel();
-                game.notify();
-              }}
-            >
-              Done
-            </button>
-          )}
+          {!phone && roadDone}
           <ToolButton
             id="grid-snap"
             active={tools.road.grid}
@@ -669,6 +697,8 @@ export function Toolbar() {
           sheet={sheet}
           setSheet={(v) => {
             setSheet(v);
+            // The last tool's hint would float over the sheet.
+            if (v) game.setHint(null);
             setMapsOpen(false);
             setDisastersOpen(false);
           }}
@@ -1129,6 +1159,8 @@ export function ToolQuestionCard() {
     <div
       ref={ref}
       class="tool-question panel"
+      // A phone's card waits by the bar, or under the top bar when the spot it asks about is low.
+      data-at={q.y > window.innerHeight * 0.5 ? 'top' : 'bottom'}
       style={{ left: `${q.x + 18}px`, top: `${q.y + 18}px` }}
       role="alertdialog"
       aria-label="Confirm"

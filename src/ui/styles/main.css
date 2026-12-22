@@ -1,5 +1,18 @@
 @import './tokens.css';
 
+/*
+ * A hundredth of the height the browser really shows: on a phone `vh` is the screen with the
+ * browser's bars put away (Safari), so anything sized by it ran under the bottom bar. `dvh` follows
+ * the bars; `vh` where a browser doesn't know it.
+ */
+:root {
+  --vh: 1vh;
+}
+@supports (height: 1dvh) {
+  :root {
+    --vh: 1dvh;
+  }
+}
 html {
   font-size: calc(16px * var(--ui-scale));
 }
@@ -15,10 +28,24 @@ body {
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  /* An iPhone held sideways otherwise makes text bigger by itself. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /*
+   * Fingers scroll what scrolls and nothing more: a pinch or a double tap that began on a bar or a
+   * panel zoomed the whole page on a phone, leaving the game half off the screen. The map takes
+   * every touch itself (`#scene`, below).
+   */
+  touch-action: pan-x pan-y;
 }
 #app {
   position: fixed;
   inset: 0;
+  touch-action: pan-x pan-y;
+}
+/* On each element as well (no weight, so a rule that takes the fingers itself still wins). */
+:where(#ui *) {
+  touch-action: pan-x pan-y;
 }
 #scene {
   position: absolute;
@@ -119,9 +146,11 @@ body {
     background var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out);
 }
-.btn:hover {
-  background: #fff;
-  border-color: var(--color-border-strong);
+@media (hover: hover) {
+  .btn:hover {
+    background: #fff;
+    border-color: var(--color-border-strong);
+  }
 }
 .btn:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -258,8 +287,10 @@ body {
   font-size: var(--font-size-xs);
   padding: 2px var(--space-2);
 }
-.debug .btn:hover {
-  background: rgba(255, 255, 255, 0.18);
+@media (hover: hover) {
+  .debug .btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
 }
 
 .hint {
@@ -351,8 +382,19 @@ body {
   width: 1.4rem;
   height: 1.4rem;
 }
-.tool-btn:hover:not(:disabled) {
-  background: var(--color-accent-soft);
+/*
+ * Hover styles apply only where a pointer can hover: after a tap a touch screen keeps the tapped
+ * button "hovered" until the next touch elsewhere, which left the tool just chosen pale with a white
+ * label nobody could read.
+ */
+@media (hover: hover) {
+  .tool-btn:hover:not(:disabled) {
+    background: var(--color-accent-soft);
+  }
+  /* The tool that's out keeps its blue under the mouse too (its label is white). */
+  .tool-btn.active:hover:not(:disabled) {
+    background: var(--color-accent-strong);
+  }
 }
 .tool-btn.active {
   background: var(--color-accent);
@@ -652,7 +694,7 @@ body {
  */
 .shell.menu > .shell-main {
   align-self: start;
-  margin-top: max(0px, 12vh - var(--space-4));
+  margin-top: max(0px, calc(var(--vh) * 12) - var(--space-4));
 }
 .shell-title {
   margin: 0;
@@ -694,9 +736,11 @@ body {
     transform var(--duration-fast) var(--ease-out),
     background var(--duration-fast) var(--ease-out);
 }
-.shell-btn:hover:not(:disabled) {
-  background: var(--color-surface-strong);
-  transform: translateX(3px);
+@media (hover: hover) {
+  .shell-btn:hover:not(:disabled) {
+    background: var(--color-surface-strong);
+    transform: translateX(3px);
+  }
 }
 .shell-btn:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -712,8 +756,10 @@ body {
   color: #fff;
 }
 /* As specific as the plain hover rule, so hovering keeps the white label on blue. */
-.shell-btn.primary:hover:not(:disabled) {
-  background: var(--color-accent-strong);
+@media (hover: hover) {
+  .shell-btn.primary:hover:not(:disabled) {
+    background: var(--color-accent-strong);
+  }
 }
 .shell-btn.quiet {
   background: transparent;
@@ -726,8 +772,10 @@ body {
   color: var(--color-text-inverse);
   box-shadow: none;
 }
-.shell-btn.ghost:hover:not(:disabled) {
-  background: rgba(18, 26, 36, 0.66);
+@media (hover: hover) {
+  .shell-btn.ghost:hover:not(:disabled) {
+    background: rgba(18, 26, 36, 0.66);
+  }
 }
 .shell-btn .slot-meta {
   color: inherit;
@@ -777,8 +825,10 @@ body {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-.menu-tutorial:hover b {
-  text-decoration-thickness: 2px;
+@media (hover: hover) {
+  .menu-tutorial:hover b {
+    text-decoration-thickness: 2px;
+  }
 }
 .menu-sub {
   gap: var(--space-3);
@@ -803,8 +853,10 @@ body {
   font-weight: var(--font-weight-medium);
   cursor: pointer;
 }
-.menu-back:hover {
-  background: rgba(18, 26, 36, 0.7);
+@media (hover: hover) {
+  .menu-back:hover {
+    background: rgba(18, 26, 36, 0.7);
+  }
 }
 .menu-back svg {
   width: 1.1em;
@@ -888,8 +940,10 @@ body {
   cursor: pointer;
   transition: background var(--duration-fast) var(--ease-out);
 }
-.menu-card:hover {
-  background: rgba(18, 26, 36, 0.72);
+@media (hover: hover) {
+  .menu-card:hover {
+    background: rgba(18, 26, 36, 0.72);
+  }
 }
 .menu-card:focus-visible,
 .menu-back:focus-visible,
@@ -944,10 +998,12 @@ body {
   opacity: 0.88;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
 }
-.menu-link:hover {
-  opacity: 1;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
+@media (hover: hover) {
+  .menu-link:hover {
+    opacity: 1;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 .menu-link svg {
   width: 1.15em;
@@ -1242,6 +1298,7 @@ body {
 .check input {
   margin-top: 0.2em;
   accent-color: var(--color-accent);
+  flex: none;
 }
 .check small {
   display: block;
@@ -1495,7 +1552,7 @@ body {
   bottom: auto;
 }
 #ui[data-phone][data-orient='portrait']:has(.guide.beside-panel) aside.panel {
-  max-height: calc(100vh - var(--topbar-height) - var(--toolbar-height) - 12.5rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 12.5rem);
 }
 /* A card that teaches a screen (the pause menu) stands above it, not under its dimming. */
 .guide.over-screen {
@@ -1618,7 +1675,7 @@ body {
   top: calc(var(--topbar-height) + var(--space-5));
   right: var(--space-3);
   width: 20rem;
-  max-height: calc(100vh - var(--topbar-height) - var(--toolbar-height) - 4rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 4rem);
   overflow: auto;
   padding: var(--space-3) var(--space-4);
   z-index: var(--z-panel);
@@ -1818,7 +1875,7 @@ body {
   transform: translate(-50%, -50%);
   z-index: var(--z-modal);
   width: min(52rem, calc(100vw - 2 * var(--space-4)));
-  max-height: calc(100vh - 2 * var(--space-4));
+  max-height: calc(calc(var(--vh) * 100) - 2 * var(--space-4));
   overflow: auto;
   padding: var(--space-3) var(--space-4) var(--space-4);
 }
@@ -1945,8 +2002,10 @@ body {
   padding: 2px var(--space-1);
   border-radius: var(--radius-sm);
 }
-.stat-btn:hover {
-  background: var(--color-accent-soft);
+@media (hover: hover) {
+  .stat-btn:hover {
+    background: var(--color-accent-soft);
+  }
 }
 .topbar .stat .sub {
   font-size: var(--font-size-xs);
@@ -2115,7 +2174,7 @@ body {
   top: calc(var(--topbar-height) + var(--space-5));
   left: var(--space-3);
   width: 27rem;
-  max-height: calc(100vh - var(--topbar-height) - var(--toolbar-height) - 4rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 4rem);
   display: flex;
   flex-direction: column;
   z-index: var(--z-panel);
@@ -2194,6 +2253,9 @@ body {
   text-align: right;
   padding: 3px 0;
   border-bottom: 1px dashed var(--color-border);
+}
+.ledger :is(th, td):not(:first-child) {
+  padding-left: var(--space-2);
 }
 .ledger tr.total td {
   font-weight: var(--font-weight-bold);
@@ -2513,8 +2575,10 @@ body {
   color: var(--color-text);
   cursor: pointer;
 }
-.map-item:hover {
-  background: var(--color-accent-soft);
+@media (hover: hover) {
+  .map-item:hover {
+    background: var(--color-accent-soft);
+  }
 }
 .map-item.active {
   background: var(--color-accent);
@@ -2593,7 +2657,7 @@ body {
   width: 25rem;
   /* A phone held upright is narrower than the panel (M33). */
   max-width: calc(100vw - 2 * var(--space-3));
-  max-height: calc(100vh - var(--topbar-height) - var(--toolbar-height) - 4rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 4rem);
   display: flex;
   flex-direction: column;
   z-index: var(--z-panel);
@@ -2774,8 +2838,10 @@ body {
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.thought:hover {
-  background: var(--color-surface-sunken);
+@media (hover: hover) {
+  .thought:hover {
+    background: var(--color-surface-sunken);
+  }
 }
 .thought svg {
   width: 14px;
@@ -3053,7 +3119,7 @@ body {
   top: var(--space-3);
   right: var(--space-3);
   width: 19rem;
-  max-height: calc(100vh - var(--space-3) * 2);
+  max-height: calc(calc(var(--vh) * 100) - var(--space-3) * 2);
   overflow-y: auto;
   padding: var(--space-3) var(--space-4);
   font-size: var(--font-size-sm);
@@ -3445,6 +3511,11 @@ body {
 .goals-btn.lost .sub {
   color: var(--color-negative);
 }
+/* The short forms: a phone held sideways shows them (below, with the phone's top bar). */
+.goals-btn :is(.goals-label, .goals-count),
+.topbar .label-short {
+  display: none;
+}
 .goal-list {
   list-style: none;
   margin: 0 0 var(--space-3);
@@ -3468,6 +3539,9 @@ body {
 #ui[data-width='s'] .scenarios-body,
 #ui[data-width='xs'] .scenarios-body {
   grid-template-columns: 1fr;
+  /* The list scrolls inside the card: squeezed, its last rows ran on beneath Back and Play. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Roads in the inspector (M19): which way it runs, and the junctions at its ends */
@@ -3583,8 +3657,10 @@ body {
   text-align: left;
   cursor: pointer;
 }
-.district-row:hover {
-  background: var(--color-accent-soft);
+@media (hover: hover) {
+  .district-row:hover {
+    background: var(--color-accent-soft);
+  }
 }
 .district-row.active {
   border-color: var(--color-accent);
@@ -3626,7 +3702,7 @@ body {
 }
 /* The district tool's options sit above the toolbar while this panel is open: stop above them. */
 .advisors.districts {
-  max-height: calc(100vh - var(--topbar-height) - var(--toolbar-height) - 9rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 9rem);
 }
 /* A tool's options bar sits above the toolbar: the legend goes above it too (M21). */
 .legend.above-subbar {
@@ -3989,9 +4065,13 @@ body {
   cursor: pointer;
   white-space: nowrap;
 }
-.room-chip.active,
-.room-chip:hover {
+.room-chip.active {
   border-color: var(--color-accent);
+}
+@media (hover: hover) {
+  .room-chip:hover {
+    border-color: var(--color-accent);
+  }
 }
 .room-chip.busy {
   background: rgba(227, 154, 33, 0.16);
@@ -5366,7 +5446,7 @@ body {
   top: calc(var(--topbar-height) + var(--space-5));
   right: var(--space-3);
   width: min(46rem, calc(100vw - 2 * var(--space-3)));
-  max-height: calc(100vh - var(--topbar-height) - var(--toolbar-height) - 3rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 3rem);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -5826,14 +5906,16 @@ body {
   padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) var(--space-2)
     max(var(--space-2), env(safe-area-inset-left));
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  max-height: 45vh;
+  max-height: calc(var(--vh) * 45);
   overflow-y: auto;
 }
 #ui[data-phone] .phone-sheet .tip-anchor {
   display: flex;
 }
+/* (As tall as its name needs: "Trade, research and ports" takes three lines.) */
 #ui[data-phone] .phone-sheet .tool-btn {
-  height: 3.6rem;
+  height: auto;
+  min-height: 3.6rem;
 }
 #ui[data-phone] .phone-sheet .phone-label {
   white-space: normal;
@@ -5859,6 +5941,99 @@ body {
 #ui[data-phone] .subbar .tool-btn {
   min-height: 44px;
 }
+/* Which way the row has more: that end fades out (set by the toolbar as the row scrolls). */
+#ui[data-phone] .subbar[data-more='end'] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+}
+#ui[data-phone] .subbar[data-more='start'] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 3rem), transparent);
+}
+#ui[data-phone] .subbar[data-more='both'] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
+}
+/* With Build, More or a maps menu open, the last tool's options step aside. */
+#ui[data-phone] .toolbar-wrap.sheet-open :is(.subbar, .road-done-row) {
+  display: none;
+}
+/* Done, while a road is being drawn: above the options row's end, always in reach. */
+.road-done-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 max(var(--space-2), env(safe-area-inset-right)) var(--space-2) var(--space-2);
+  pointer-events: none;
+}
+.road-done-row .btn {
+  pointer-events: auto;
+  min-width: 5.5rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--color-accent);
+  border-color: var(--color-accent-strong);
+  box-shadow: var(--shadow-md);
+}
+/*
+ * Sideways the screen is wide and short, and three bars stacked left a strip of map. The tools stand
+ * in two columns at the bottom left instead (under the left thumb, clear of the top bar), Build, More
+ * and the maps open beside them as a column, and only a tool's options run along the bottom.
+ */
+#ui[data-phone][data-orient='landscape'] {
+  --rail: calc(7.4rem + env(safe-area-inset-left));
+}
+#ui[data-phone][data-orient='landscape'] .toolbar-wrap {
+  left: var(--rail);
+}
+#ui[data-phone][data-orient='landscape'] .phone-bar {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: var(--rail);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  overflow: visible;
+  padding: var(--space-1) var(--space-1) max(var(--space-1), env(safe-area-inset-bottom))
+    max(var(--space-1), env(safe-area-inset-left));
+  border-radius: 0 var(--radius-lg) 0 0;
+  border-left: none;
+}
+#ui[data-phone][data-orient='landscape'] .subbar {
+  padding-left: var(--space-2);
+  padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  border-radius: var(--radius-lg) 0 0 0;
+}
+#ui[data-phone][data-orient='landscape'] :is(.phone-sheet, .maps-menu) {
+  position: fixed;
+  left: var(--rail);
+  right: auto;
+  top: calc(var(--topbar-height) + var(--space-3) + env(safe-area-inset-top));
+  bottom: 0;
+  width: min(21rem, 46vw);
+  max-height: none;
+  align-content: start;
+  padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* What stood at the left edge stands beside the tools. */
+#ui[data-phone][data-orient='landscape'] :is(.guide, .legend, .thoughts, .debug) {
+  left: calc(var(--rail) + var(--space-2));
+}
+#ui[data-phone][data-orient='landscape'] .tool-question {
+  left: calc(var(--rail) + var(--space-2)) !important;
+  bottom: calc(var(--toolbar-height) + max(var(--space-2), env(safe-area-inset-bottom)));
+}
+/* A panel is at the right: its left side needs no room for the notch, its header some for the handle. */
+#ui[data-phone][data-orient='landscape'] aside.panel {
+  padding-left: var(--space-3);
+  padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+}
+#ui[data-phone][data-orient='landscape'] aside.panel > header {
+  padding-left: 0.9rem;
+}
 /* A data map's or a disaster's menu: a sheet above the bar. */
 #ui[data-phone] .maps-menu {
   position: fixed;
@@ -5868,7 +6043,7 @@ body {
   top: auto;
   width: auto;
   max-width: none;
-  max-height: 50vh;
+  max-height: calc(var(--vh) * 50);
   overflow-y: auto;
   transform: none;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
@@ -5883,7 +6058,10 @@ body {
   bottom: var(--toolbar-height);
   width: auto;
   max-width: none;
-  max-height: min(62vh, calc(100vh - var(--topbar-height) - var(--toolbar-height) - 1.5rem));
+  max-height: min(
+    calc(var(--vh) * 62),
+    calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 1.5rem)
+  );
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   padding-left: max(var(--space-3), env(safe-area-inset-left));
   padding-right: max(var(--space-3), env(safe-area-inset-right));
@@ -5893,7 +6071,10 @@ body {
   z-index: var(--z-panel);
 }
 #ui[data-phone] aside.inspector {
-  max-height: min(48vh, calc(100vh - var(--topbar-height) - var(--toolbar-height) - 1.5rem));
+  max-height: min(
+    calc(var(--vh) * 48),
+    calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 1.5rem)
+  );
 }
 #ui[data-phone][data-orient='landscape'] aside.panel {
   top: calc(var(--topbar-height) + var(--space-2) + env(safe-area-inset-top));
@@ -5925,6 +6106,89 @@ body {
   width: 0.28rem;
   height: 2.5rem;
   margin: -1.25rem 0 0 0;
+}
+/* The battle map on a phone. It was a sheet like any other (at most 62 % of the height, scrolling),
+   which left its picture the 11 rem minimum (140 px of map on an iPhone) and, sideways, the orders
+   below the fold. Upright it takes all the room between the bars and the picture what the rest
+   leaves. Sideways it runs from the tools to the right edge: the picture down the left, kept in
+   place, and beside it the title, then the orders (they are what must be in reach), then who is
+   left and what was sent, scrolling if they must. */
+#ui[data-phone][data-orient='portrait'] aside.battle-map {
+  height: calc(
+    calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 1.5rem - env(safe-area-inset-top)
+  );
+  max-height: none;
+}
+#ui[data-phone][data-orient='portrait'] .battle-map .battle-map-stage {
+  min-height: 12.5rem;
+}
+#ui[data-phone][data-orient='landscape'] aside.battle-map {
+  left: var(--rail);
+  width: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
+  grid-auto-rows: min-content;
+  align-content: start;
+  column-gap: var(--space-2);
+}
+#ui[data-phone][data-orient='landscape'] .battle-map .battle-map-stage {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: start;
+  position: sticky;
+  top: var(--space-2);
+  /* The sheet's own height, less its edges: from under the top bar to the bottom of the screen. */
+  height: calc(
+    calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 3 * var(--space-2) - 2px -
+      env(safe-area-inset-top) - max(var(--space-2), env(safe-area-inset-bottom))
+  );
+  min-height: 0;
+  margin: var(--space-2) 0 0;
+}
+#ui[data-phone][data-orient='landscape'] .battle-map > header {
+  grid-column: 2;
+  grid-row: 1;
+  padding-left: 0;
+  padding-right: 0;
+}
+/* (The handle that says "drag me away" would stand in the middle of the sheet here; the drag and
+   the close button both still work.) */
+#ui[data-phone][data-orient='landscape'] .battle-map > header::before {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .battle-map h2 {
+  font-size: var(--font-size-md);
+}
+#ui[data-phone][data-orient='landscape'] .battle-map-clock-of {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .battle-map .battle-map-orders {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 0 0 var(--space-2);
+}
+#ui[data-phone][data-orient='landscape'] .battle-map .battle-map-status {
+  grid-column: 2;
+  grid-row: 3;
+  padding: 0 0 var(--space-2);
+}
+#ui[data-phone][data-orient='landscape'] .battle-map .battle-map-wait {
+  grid-column: 1 / -1;
+}
+/* Its buttons are full presses on a phone, as every other one is (the narrow window's 36 to 40 px
+   rules above outranked the phone's 44). */
+#ui[data-phone] .battle-map .battle-map-buttons .btn,
+#ui[data-phone] .battle-map .battle-map-select .btn.small {
+  min-height: 44px;
+}
+#ui[data-phone] .battle-map .battle-map-zoom .btn.icon {
+  width: 44px;
+  height: 44px;
+}
+/* Four orders in 18 rem: two rows of two, each a full press. */
+#ui[data-phone][data-orient='landscape'] .battle-map .battle-map-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
 }
 /* Every press is at least 44 px. */
 #ui[data-phone] :is(.btn, select, [role='tab'], .segmented button, summary) {
@@ -5958,6 +6222,14 @@ body {
 }
 #ui[data-phone] .tool-question .actions .btn {
   flex: 1 1 0;
+}
+/*
+ * The question is about a spot on the map: when that spot is in the lower half of the screen the
+ * card waits under the top bar instead, so it doesn't cover what it asks about.
+ */
+#ui[data-phone] .tool-question[data-at='top'] {
+  top: calc(var(--topbar-height) + var(--space-3) + env(safe-area-inset-top)) !important;
+  bottom: auto;
 }
 /* The residents' thoughts take room a phone hasn't got. */
 #ui[data-phone] .thoughts {
@@ -6004,6 +6276,30 @@ body {
 #ui[data-phone] .topbar .speed {
   gap: 2px;
 }
+/* Sideways, a scenario's goals read as the bar's other figures do (a label over the count): the name
+   and "Goals 1/3 · 13 mo left" were squeezed to "Goal…" and still pushed the menu button off a
+   667 px screen. A bar that folds there also closes its gaps up and shortens "Population". */
+#ui[data-phone][data-orient='landscape'] .goals-btn .sub {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .goals-btn :is(.goals-label, .goals-count) {
+  display: block;
+}
+#ui[data-phone][data-orient='landscape'] .goals-btn.won .goals-count {
+  color: var(--color-positive);
+}
+#ui[data-phone][data-orient='landscape'] .goals-btn.lost .goals-count {
+  color: var(--color-negative);
+}
+#ui[data-phone][data-orient='landscape'] .topbar.fold {
+  gap: var(--space-1);
+}
+#ui[data-phone][data-orient='landscape'] .topbar.fold .label-long {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .topbar.fold .label-short {
+  display: inline;
+}
 #ui[data-phone] .maps-menu {
   flex-wrap: wrap;
   row-gap: var(--space-3);
@@ -6015,8 +6311,8 @@ body {
 #ui[data-phone] .maps-group :is(button, .btn) {
   min-height: 40px;
 }
-/* A few options (zones, brushes, districts, terrain): wrap rather than scroll. */
-#ui[data-phone]
+/* A few options (zones, brushes, districts, terrain): wrap rather than scroll (upright; sideways one row fits). */
+#ui[data-phone][data-orient='portrait']
   .subbar:is(
     [data-testid='zone-options'],
     [data-testid='terrain-options'],
@@ -6100,6 +6396,16 @@ body {
 #ui[data-phone] :is(input[type='text'], input[type='number'], input[type='search'], textarea) {
   min-height: 44px;
 }
+/*
+ * Fields a player types in: Safari on an iPhone zooms the page in on a field whose text is under
+ * 16 px and stays zoomed (the page's viewport also says not to, index.html).
+ */
+#ui[data-phone] :is(input[type='text'], input[type='search'], input:not([type]), textarea):not([readonly]) {
+  font-size: max(16px, var(--font-size-md));
+}
+#ui[data-phone] .friends-ways .field input:not([readonly]) {
+  font-size: max(16px, var(--font-size-lg));
+}
 #ui[data-phone] .btn.small {
   padding-left: var(--space-3);
   padding-right: var(--space-3);
@@ -6156,7 +6462,7 @@ body {
   left: 50%;
   transform: translateX(-50%);
   width: min(30rem, calc(100vw - 2rem));
-  max-height: calc(100vh - var(--topbar-height) - var(--toolbar-height) - 3rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 3rem);
   overflow: auto;
   padding: var(--space-4);
   pointer-events: auto;
@@ -6399,7 +6705,7 @@ body {
 }
 .match-results {
   width: min(36rem, calc(100vw - 2rem));
-  max-height: calc(100vh - 2rem);
+  max-height: calc(calc(var(--vh) * 100) - 2rem);
   overflow: auto;
 }
 .match-table {
@@ -6485,7 +6791,7 @@ body {
   right: 0;
   transform: none;
   width: auto;
-  max-height: calc(100vh - var(--topbar-height) - var(--toolbar-height) - 6rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 6rem);
   overflow: auto;
 }
 #ui[data-phone]:has(.match-bar) .toasts {
@@ -6532,7 +6838,7 @@ body {
 #ui[data-phone] .match-lobby {
   top: calc(var(--topbar-height) + var(--space-2));
   width: calc(100vw - 1rem);
-  max-height: calc(100vh - var(--topbar-height) - var(--toolbar-height) - 1.5rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 1.5rem);
 }
 #ui[data-phone][data-orient='landscape'] .match-lobby {
   width: min(30rem, calc(100vw - 1rem));
@@ -6860,7 +7166,7 @@ body {
   width: 100%;
   aspect-ratio: 16 / 10;
   /* A phone keeps the list in reach below it (M49's sheets). */
-  max-height: 34vh;
+  max-height: calc(var(--vh) * 34);
   border-radius: var(--radius-md);
   background: #bcd8f0;
   display: block;
@@ -7152,4 +7458,8 @@ body {
   flex-basis: 100%;
   margin: 0;
   font-style: italic;
+}
+/* City history's "Since …" stays on one line beside the title. */
+.history .budget-summary span {
+  white-space: nowrap;
 }

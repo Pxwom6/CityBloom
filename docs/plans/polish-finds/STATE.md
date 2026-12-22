@@ -73,3 +73,22 @@ War MERGED (39979ed7): 94 finds in. t3 23/24, the city limit spec since fixed an
 City Life's foundation started: agent a5da7af6ab3edc489, branch city-life on polish (save v35, data files, flags off, docs/plans/city-life-parts.md). The six feature agents start only after it reports.
 Still out: menus-main (correct:main), polish-traffic a935129a4234ce97e, polish-big-city a468c50c2765a2f42 (its tip bbcb4d5f rewrites FOUR GOLDENS: read why, and settle the weekly challenge question, before merging), polish-phones a03382ad5c2055f2f (conflict expected in RaidChip: keep its chip-in spans and openWarRoom('map')), polish-slow a93f198ae9413156d.
 Alarms: 03:07 and 08:07.
+polish-slow MERGED. When menus-main merges: conflict in src/main.ts bootFailed, resolved copy at slowwork/main-merged-with-menus-main.ts (check it against the current main.ts first).
+
+# 01:05, 23 Dec
+MERGED: slow devices, phones. t4 17/17 (war + phase 5 finale 1-3). t5 running (41 sets, copy taken BEFORE phones): t5/progress.log.
+After it: t6 = phone sets on the joined game (polish-phone, m49-phone, phone-safari, m43-phone, m44-phone, m45-phone, m46-phone, m47-phone, m48-phone, m33-narrow, m39-narrow, m39-touch-scale, review-touch, fast-hands, m35-battle, fixes-tour).
+Still out: menus-main, polish-traffic, polish-big-city, city-life foundation.
+Known small ones: a notice under a bomb card plus a full lesson card (phone, upright) is cut off at the tool bar; the tutorial's demand card doesn't say the bars can be pressed.
+
+# 01:22, 23 Dec
+MERGED: big cities (goldens rewritten on purpose; challenge weeks < 53 keep the old rules: IF SHIPPING ON/AFTER 11 JAN 2027 raise SERVICES.emergencyChallengeWeek). Freight limit checked by me on 3 maps, fair. Population leans 7 % lower by year 10 (maybe luck): look in the final balance, also rerun `balance 20 careful --rivals --difficulty normal` as war and big city both moved it.
+q/sync.sh now copies scripts, public, index.html, owner.html, vite.config too (t6's phone sets failed to start without scripts/dev/covered.mjs). t7 = those again + big city's.
+Still out: menus-main, polish-traffic, city-life foundation.
+
+# 01:32, 23 Dec
+ALL polish pieces merged on local `polish` (menus-main, traffic too), NOT PUSHED since f070e24c because tests/footways.test.ts fails (a walker walks through a car stopped on the crossing): traffic agent a935129a4234ce97e is fixing it on polish-traffic. Merge it, then push.
+Lesson towns rebuilt (v34) on polish: city-life must take them and run `npx tsx scripts/lessons.ts --resave`.
+city-life = 87b14277 (foundation + polish up to 6c42ba19, golden retaken). Six builders start after the 03:00 reset (docs/plans/city-life-parts.md), on Opus 5.6 = no model given.
+Final menu pictures: final-menus/ (sent to the owner).
+Then: t8 = all browser sets again on the final code + unit suite + software + playthroughs + xbrowser + balance (rivals too) + bench + frame times (traffic +0.3-0.4 ms, phone not measured), docs/screenshots, unused menu CSS in main.css, README, CLAUDE.md, PROGRESS.md, PR.

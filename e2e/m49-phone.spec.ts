@@ -406,6 +406,21 @@ test.describe('the tutorial card sideways', () => {
       return map / all;
     });
     expect(free, 'the share of the screen left to draw on').toBeGreaterThan(0.75);
+    // Opened with the zone tool in hand: an option of the tool's folds it, and so does a press on the
+    // map, but not straight away (there is time to read it).
+    await card.tap();
+    await open();
+    await page.getByTestId('zone-C').tap();
+    await folded();
+    await card.tap();
+    await open();
+    const f = await fingers(page);
+    await f.tap({ x: 700, y: 200 });
+    await frames(page, 20);
+    await open();
+    await page.waitForTimeout(3_000);
+    await f.tap({ x: 700, y: 200 });
+    await folded();
     await card.tap();
     await open();
     await page.getByTestId('tool-build').tap();

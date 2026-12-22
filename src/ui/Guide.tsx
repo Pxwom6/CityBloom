@@ -88,6 +88,9 @@ function GuidePointer({ testid }: { testid: string }) {
   );
 }
 
+/** On a phone, a press on the map folds a card that has been up this long (ms): time to read it first. */
+const READ_MS = 3_000;
+
 /** The first-city tutorial: one step at a time, each ticking itself off when done (M42). */
 export function TutorialCard() {
   const game = useGameUpdates(300);
@@ -107,22 +110,44 @@ export function TutorialCard() {
   // sheets) or taps Hide, and stays so until the next card or a tap. Tapped open to read again, it folds
   // at the next tool or sheet (it stayed, over half a sideways phone's map and the road to zone along).
   // A first problem's card folds only for a sheet (its arrow's button is in one).
-  // `tool` and `sheet`: what was in hand, and whether a sheet was open, when the card came or was opened.
-  const fold = useRef<{ id: string | undefined; tool: string; sheet: boolean; folded: boolean }>({
-    id: undefined,
-    tool: 'select',
-    sheet: false,
-    folded: false,
-  });
+  // `tool` and `sheet`: what was in hand, and whether a sheet was open, when the card came or was opened
+  // (`at`, ms).
+  const fold = useRef<{
+    id: string | undefined;
+    tool: string;
+    sheet: boolean;
+    folded: boolean;
+    at: number;
+  }>({ id: undefined, tool: 'select', sheet: false, folded: false, at: 0 });
   const [, redraw] = useState(0);
   // (The bar's sheets are the toolbar's own state: a phone looks for them a few times a second.)
   useEffect(() => {
     if (!isPhone()) return;
     const timer = setInterval(() => redraw((n) => n + 1), 300);
-    return () => clearInterval(timer);
+    // A card that comes with the right tool already in hand (Jobs and shops, after the homes): choosing
+    // from the tool's options is acting on it, and so is drawing once there was time to read it.
+    const press = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (game.tools.activeId === 'select' || game.tutorialCard()?.event) return;
+      const drawing = el?.tagName === 'CANVAS' && performance.now() - fold.current.at > READ_MS;
+      if (!drawing && !el?.closest('.subbar')) return;
+      fold.current.folded = true;
+      redraw((n) => n + 1);
+    };
+    window.addEventListener('pointerdown', press, true);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('pointerdown', press, true);
+    };
   }, []);
   if (fold.current.id !== step?.id)
-    fold.current = { id: step?.id, tool: game.tools.activeId, sheet: false, folded: false };
+    fold.current = {
+      id: step?.id,
+      tool: game.tools.activeId,
+      sheet: false,
+      folded: false,
+      at: performance.now(),
+    };
   if (!visible || !card) return null;
   const k = card.index;
   const kicker = card.lesson
@@ -145,7 +170,7 @@ export function TutorialCard() {
   if (phone && acting) fold.current.folded = true;
   const folded = phone && fold.current.folded;
   const setOpen = (open: boolean) => {
-    fold.current = { id: step.id, tool: game.tools.activeId, sheet, folded: !open };
+    fold.current = { id: step.id, tool: game.tools.activeId, sheet, folded: !open, at: performance.now() };
     redraw((n) => n + 1);
   };
   // Beside the panel the step teaches, or (a lesson's last card) whatever panel the lesson left open:

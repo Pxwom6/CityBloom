@@ -3371,7 +3371,8 @@ that had leaned on a slow page came out: eight faults in the game and about twen
   then). Lower rather than on top: the clock and the scores are what a match is about, and the sheet scrolls.
 - *A tutorial card tapped open folds again at the next tool or sheet.* It folded by itself once per card and then
   stayed open for good once read again, over half a sideways phone's map and the very road to zone along. Opened
-  with a tool in hand it stays, to be read.
+  with a tool in hand it stays, to be read. Choosing one of the tool's options folds it too (Jobs and shops comes
+  with the zone tool already out), and so does a press on the map once it has been up three seconds.
 - *A finger's spot in the phone specs is clear by a finger's width (12 px)*, as Chrome gives a touch within 10 px of
   a button or card to it; only where a finger lands, not along the stroke.
 - *A second Playwright config for the GPU (`playwright.gpu.config.ts`), not a change of the first.* The suite has to

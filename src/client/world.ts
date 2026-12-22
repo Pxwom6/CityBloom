@@ -16,6 +16,7 @@ import type {
 import { TICKS_PER_HOUR } from '../sim/time';
 import { Network, type NetworkState, type RoadSegment, type ZoneBlock } from '../sim/world/network';
 import { SpatialHash, type Box } from '../sim/world/spatial';
+import type { ORect } from '../sim/geom';
 import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
 import { CIVIC } from '../data/civic';
@@ -27,6 +28,7 @@ import type { GameOptions } from '../sim/state';
 import type { BattleFrame } from '../sim/battle/types';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
 import { DrawnGround } from './drawnGround';
+import { drawnFoot, drawnSeat } from './lotGround';
 
 type Listener = () => void;
 
@@ -78,7 +80,7 @@ export class ClientWorld {
   /** Tree grid cells changed since the tree renderer last looked (it takes and clears them). */
   readonly treeChanges = new Set<number>();
   /** Civic footprints by place, for `civicAt` (tree placement asks it for every tree). */
-  private readonly civHash = new SpatialHash(64);
+  readonly civHash = new SpatialHash(64);
   private civicListeners: ((changed: number[], removed: number[]) => void)[] = [];
   /** Active service vehicles and the tick they were reported at (the renderer extrapolates). */
   vehicles: VehicleData[] = [];
@@ -360,15 +362,38 @@ export class ClientWorld {
     return null;
   }
 
+  /** A building's lot, and a civic building's site. */
+  private lot(b: BuildingData): ORect {
+    return { x: b.x, z: b.z, hw: b.w * 4, hd: b.d * 4, angle: b.angle };
+  }
+  private site(c: CivicData): ORect {
+    const d = CIVIC.get(c.def);
+    return { x: c.x, z: c.z, hw: (d?.w ?? 8) / 2, hd: (d?.d ?? 8) / 2, angle: c.angle };
+  }
+
+  /** How far down a building's base goes, from its own height, to reach the drawn ground all round it. */
+  buildingFoot(b: BuildingData): number {
+    return drawnFoot(this.ground, this.lot(b), b.y);
+  }
+  civicFoot(c: CivicData): number {
+    return drawnFoot(this.ground, this.site(c), c.y);
+  }
+
+  /** The same thing, raised to `y` where the lawn as it is drawn would come up through its lot. */
+  private seated<T extends { y: number }>(o: T, r: ORect): T {
+    const y = drawnSeat(this.ground, r, o.y);
+    return y > o.y ? { ...o, y } : o;
+  }
+
   private setCivic(c: CivicData): void {
-    this.civics.set(c.id, c);
+    this.civics.set(c.id, this.seated(c, this.site(c)));
     const d = CIVIC.get(c.def);
     const r = d ? Math.hypot(d.w, d.d) / 2 : 0;
     this.civHash.insert(c.id, { minX: c.x - r, minZ: c.z - r, maxX: c.x + r, maxZ: c.z + r });
   }
 
   private setBuilding(b: BuildingData): void {
-    this.buildings.set(b.id, b);
+    this.buildings.set(b.id, this.seated(b, this.lot(b)));
     const r = Math.hypot(b.w * 4, b.d * 4);
     this.bldHash.insert(b.id, { minX: b.x - r, minZ: b.z - r, maxX: b.x + r, maxZ: b.z + r });
   }

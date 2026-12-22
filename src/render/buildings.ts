@@ -243,7 +243,16 @@ export class BuildingRenderer {
   /** What each building's chunks were last built with (updates that change nothing are skipped). */
   private drawn = new Map<
     number,
-    { model: ModelData; state: number; look: boolean | number; x: number; y: number; z: number; yaw: number }
+    {
+      model: ModelData;
+      state: number;
+      look: boolean | number;
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      foot: number;
+    }
   >();
   /** Scale on the hand-over distances (the graphics quality: coarser pixels hand over sooner). */
   lodScale = 1;
@@ -270,6 +279,14 @@ export class BuildingRenderer {
       for (const id of removed) this.place(id);
       for (const id of changed) this.place(id);
     });
+    // Ground cut away beside a lot: its base goes further down.
+    world.onTerrain((box) => {
+      for (const id of world.bldHash.query(box)) {
+        const b = world.buildings.get(id);
+        const was = this.drawn.get(id)?.foot;
+        if (b && was !== undefined && Math.abs(world.buildingFoot(b) - was) >= 0.1) this.place(id);
+      }
+    });
   }
 
   /** The hand-over distances in force. */
@@ -295,6 +312,7 @@ export class BuildingRenderer {
       look: b.fire > 0 ? Math.min(1, b.fire * 1.2) : b.state === STATE_ABANDONED,
       seed: b.id,
       reach: Math.hypot(b.w, b.d) * (CELL / 2) + 2,
+      foot: this.world.buildingFoot(b),
     };
   }
 
@@ -332,6 +350,7 @@ export class BuildingRenderer {
     this.heights.set(id, m.height);
     // Most updates change only what a building needs (power, water, garbage): nothing drawn.
     const look = b.fire > 0 ? Math.min(1, b.fire * 1.2) : b.state === STATE_ABANDONED;
+    const foot = this.world.buildingFoot(b);
     const drawn = this.drawn.get(id);
     if (
       drawn &&
@@ -341,10 +360,11 @@ export class BuildingRenderer {
       drawn.x === b.x &&
       drawn.y === b.y &&
       drawn.z === b.z &&
-      drawn.yaw === buildingYaw(b)
+      drawn.yaw === buildingYaw(b) &&
+      Math.abs(drawn.foot - foot) < 0.1
     )
       return;
-    this.drawn.set(id, { model: m, state: b.state, look, x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b) });
+    this.drawn.set(id, { model: m, state: b.state, look, x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), foot });
     this.chunks.set(id, b.state === STATE_CONSTRUCTION ? null : b);
   }
 
@@ -401,7 +421,8 @@ export class BuildingRenderer {
   /** Append a building's model, transformed into world space, to the arrays. */
   private append(b: BuildingData, m: ModelData, out: Arrays, clipTo?: number): void {
     const look = b.fire > 0 ? Math.min(1, b.fire * 1.2) : b.state === STATE_ABANDONED;
-    appendModel(out, m, b.x, b.y, b.z, buildingYaw(b), look, clipTo, b.id);
+    const foot = this.world.buildingFoot(b);
+    appendModel(out, m, b.x, b.y, b.z, buildingYaw(b), look, clipTo, b.id, foot);
   }
 
   /**

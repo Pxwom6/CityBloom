@@ -1,5 +1,5 @@
 import { FERRY } from '../../data/waterLife';
-import { HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
+import { HEIGHT_RES, HEIGHT_STEP, SHORE_HEIGHT } from '../../data/world';
 import { DMath } from '../dmath';
 import type { Vec2 } from '../geom';
 import type { Sim } from '../sim';
@@ -699,7 +699,7 @@ export function ferryTrouble(sim: Sim, c: Civic): string | null {
   const others = ferryPiers(sim).filter((p) => p.civic.id !== c.id);
   if (!others.length) return 'It needs somewhere to go: build a second pier across the water.';
   if (!pierLanding(sim, c)) return 'The water in front of it is too shallow for a boat.';
-  return 'No other pier can be reached by water from here: land or a low bridge is in the way.';
+  return 'No other pier can be reached from here: land, shallows or a low bridge is in the way.';
 }
 
 /** Would a pier here join others, and how many? Told while it is being placed. */
@@ -750,9 +750,4 @@ function sameWater(sim: Sim, p: Vec2): Uint8Array {
   }
   flood.set(sim, { edits: sim.terrainEdits, at: start, water });
   return water;
-}
-
-/** Is a point on the map's water at all (tests, dev tools)? */
-export function deepAt(sim: Sim, x: number, z: number): boolean {
-  return x >= 0 && z >= 0 && x <= MAP_SIZE && z <= MAP_SIZE && sim.terrain.heightAt(x, z) <= FERRY.depth;
 }

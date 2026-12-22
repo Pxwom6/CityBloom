@@ -1,6 +1,7 @@
 import { createContext } from 'preact';
 import { useContext, useEffect, useReducer } from 'preact/hooks';
 import type { Game } from '../game';
+import { Redraws } from './redraws';
 
 export const GameContext = createContext<Game | null>(null);
 
@@ -10,29 +11,16 @@ export function useGame(): Game {
   return g;
 }
 
-/** Re-render when the game notifies, at most every `throttleMs`. */
+/** Re-render when the game notifies: at once when it answers the player, else at most every `throttleMs`. */
 export function useGameUpdates(throttleMs = 150): Game {
   const game = useGame();
   const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => {
-    let last = 0;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const unsub = game.subscribe(() => {
-      const now = performance.now();
-      if (now - last >= throttleMs) {
-        last = now;
-        force(0);
-      } else if (!timer) {
-        timer = setTimeout(() => {
-          timer = null;
-          last = performance.now();
-          force(0);
-        }, throttleMs);
-      }
-    });
+    const redraws = new Redraws(throttleMs, () => force(0));
+    const unsub = game.subscribe(() => redraws.ask());
     return () => {
       unsub();
-      if (timer) clearTimeout(timer);
+      redraws.stop();
     };
   }, [game, throttleMs]);
   return game;

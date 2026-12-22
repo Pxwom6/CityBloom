@@ -272,6 +272,11 @@ async function card(
   }
   const c = page.getByTestId('tutorial');
   await expect(c).toHaveAttribute('data-step', id);
+  // (A phone folds a card to a line once the player goes on building: tapped open to read it.)
+  if (o.tap && (await c.getAttribute('data-folded')) !== null) {
+    await c.tap();
+    await expect(c).not.toHaveAttribute('data-folded', '');
+  }
   log(
     `${who} card ${id}: ${(await c.innerText()).replace(/\s+/g, ' ')} [saw ${(await tut(page)).saw.join(',')}]`,
   );

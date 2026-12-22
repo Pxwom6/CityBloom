@@ -757,6 +757,7 @@ export class GameRenderer {
         this.coverageMap.group,
         this.zones.group,
         this.life.festivals.match.signs,
+        ...this.life.water.marks,
       ].map((obj) => ({ obj, was: obj.visible }));
       for (const h of this.hidden) h.obj.visible = false;
     } else if (!view && this.photo) {
@@ -826,6 +827,7 @@ export class GameRenderer {
     const was = [
       ...this.scene.children.filter((k) => hide.has(k.name) || k === this.presence.group),
       this.life.festivals.match.signs,
+      ...this.life.water.marks,
     ].map((k) => [k, k.visible] as const);
     for (const [k] of was) k.visible = false;
     const overlay = this.terrain.uniforms.uOverlayOn.value;

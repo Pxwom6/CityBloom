@@ -187,12 +187,25 @@ export async function deleteSlot(slot: string): Promise<void> {
 }
 
 /**
+ * A save as a file, which is a thing to give away: without what would let whoever opens it into a friend's
+ * room or a shared region. A room's city and its timelapse are named after its code, and a region's binding
+ * holds its invite; a code is all it takes to join. (Coming back needs this browser's own secret anyway.)
+ */
+export function forFile(save: SaveFile): SaveFile {
+  const meta = { ...save.meta };
+  delete meta.region;
+  if (meta.city?.startsWith('room')) delete meta.city;
+  if (meta.timelapse?.startsWith('room-')) delete meta.timelapse;
+  return { ...save, meta };
+}
+
+/**
  * Export a city to a file. On a phone or tablet whose browser can share files (M49), the share sheet
  * opens (Save to Files on an iPhone, Drive or Files on Android); elsewhere, or if sharing is refused,
  * the file downloads. Says which happened ('cancelled' when the player closed the share sheet).
  */
 export async function exportSave(save: SaveFile): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const bytes = encodeSave(save);
+  const bytes = encodeSave(forFile(save));
   const safe = save.meta.cityName.replace(/[^a-z0-9-_]+/gi, '_') || 'city';
   const name = `${safe}.citybloom`;
   const touch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0;

@@ -77,6 +77,9 @@ export interface Followed {
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const whole = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
+/** A place on the map or a little beyond it: a doctored save's 1e300 would have the search for neighbours never end. */
+const onMap = (v: unknown): v is number =>
+  Number.isFinite(v) && (v as number) > -2048 && (v as number) < 4096;
 const words = (v: unknown): v is string => typeof v === 'string';
 const WORDS_MOST = 120;
 
@@ -102,7 +105,7 @@ export function cleanFollowed(raw: unknown): Followed[] {
       diary.push({ tick: e.tick, kind: e.kind as DiaryKind, line: e.line, facts });
     }
     const f: Followed = { id, since: r.since, diary };
-    if (isObj(r.at) && Number.isFinite(r.at.x) && Number.isFinite(r.at.z) && words(r.at.street))
+    if (isObj(r.at) && onMap(r.at.x) && onMap(r.at.z) && words(r.at.street))
       f.at = { x: r.at.x as number, z: r.at.z as number, street: r.at.street.slice(0, WORDS_MOST) };
     if (r.work === NO_WORK || whole(r.work)) f.work = r.work;
     if (r.school === 0 || r.school === 1 || r.school === 2) f.school = r.school;

@@ -486,7 +486,11 @@ async function boot(): Promise<void> {
     game.setCamera(inTown(), true);
     // A friend's city records on this machine under the room's code; nothing is sent (M45).
     if (joinInvite) void game.timelapse.begin(`room-${joinInvite.code}`, false);
-    game.life.begin(null);
+    // Whom this player follows here, from their own copy of the friend's city: coming back, or a phone
+    // reloading the page, had them start again with nobody.
+    void readSlot(`auto-${game.city.id}`)
+      .catch(() => null)
+      .then((own) => game.life.begin(own?.meta ?? null));
     game.toast(`You joined ${world.stats.cityName}.`, 'ok', 5000);
     history.replaceState(null, '', location.pathname);
   } else if (matchPlan) {

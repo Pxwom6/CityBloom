@@ -3506,8 +3506,11 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   the crossing. Each person keeps a little to their own side, so two seldom stand in the same place.
 - *A notice stands clear of a menu opened in a city too* (the pause menu, Settings), by the rule the main menu's screens
   had: beside the open screen, on its lid's empty end, or just above its foot.
+- *An exported file leaves out what would let its reader in*: a friend's room city and its timelapse are named after the
+  room's code, and a region's binding holds its invite. The save in the browser keeps them; coming back needs that
+  browser's own secret anyway.
 
-## City Life (December 2026 and January 2027)
+## City Life (December 2026)
 
 Six features the owner picked from a list (`docs/plans/city-life.md`), built side by side on one foundation. Save
 version 35; everything new in the state is absent until it is first used, so an old city plays on as before.

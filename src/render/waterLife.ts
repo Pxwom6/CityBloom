@@ -10,7 +10,7 @@ import { Color, Group, type BufferGeometry } from 'three';
 import type { Quality } from '../client/settings';
 import type { ClientWorld } from '../client/world';
 import { CIVIC } from '../data/civic';
-import { MOORINGS } from '../data/waterLife';
+import { BEACH, MOORINGS } from '../data/waterLife';
 import { MAP_SIZE } from '../data/world';
 import { pierBerth, type Site } from '../sim/systems/ferries';
 import { windAngle } from '../sim/systems/pollution';
@@ -42,8 +42,9 @@ import {
 import { BrushCells } from './beachBrush';
 import { SandMesh, layBeach, type BeachCell, type BeachThing } from './beachScene';
 import { buildingYaw } from './buildings';
-import { FerryRun, type FerryPose } from './ferryRun';
+import { FerryRun, levelFor, type FerryPose } from './ferryRun';
 import type { LifeFrame } from './life';
+import type { WeatherUniforms } from './weather';
 import { Flock, Wakes, propMaterial, swell } from './waterProps';
 
 /** What each kind may cost at a quality; 0 is off. (Ferries are always drawn: they are the city's.) */
@@ -132,7 +133,7 @@ export class WaterLifeRenderer {
   private flocks!: ReturnType<WaterLifeRenderer['build']>;
   /** The meshes put together afresh every frame: all but the beach's still things. */
   private lively: Flock[] = [];
-  private readonly sand = new SandMesh();
+  private readonly sand: SandMesh;
   private readonly wakes = new Wakes();
 
   private runs: { run: FerryRun; key: string; line: number }[] = [];
@@ -144,6 +145,8 @@ export class WaterLifeRenderer {
   private sortedAt = { x: Infinity, z: Infinity };
   /** How full the beach looks: people come and go, they don't appear and vanish. */
   private crowd = -1;
+  /** Dirty water has emptied all of it, the clean stretches too. */
+  private foul = false;
   private lastTime = 0;
   private lastTick = 0;
   private sites = new Map<number, ShoreSite>();
@@ -159,7 +162,11 @@ export class WaterLifeRenderer {
   /** Where the beach brush may paint, while it is out. */
   private brush: BrushCells | null = null;
 
-  constructor(protected readonly world: ClientWorld) {
+  constructor(
+    protected readonly world: ClientWorld,
+    weather: WeatherUniforms,
+  ) {
+    this.sand = new SandMesh(weather);
     this.group.name = 'waterLife';
     world.onCivics(() => (this.civicsDirty = true));
   }
@@ -258,10 +265,25 @@ export class WaterLifeRenderer {
     return { stages: [], gangways: [], fingers: [], moorings: [], anglers: [], waiting: [] };
   }
 
-  /** A gangway from a deck at height `y` down to a stage `long` metres out. */
-  private static slope(from: { x: number; z: number }, y: number, yaw: number, long: number, to: number) {
+  /** A gangway from a deck at height `y` down to a stage `long` metres out: level over the bank, then down. */
+  private slope(from: { x: number; z: number }, y: number, yaw: number, long: number, to: number) {
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const flat = levelFor((d) => this.world.ground.h(from.x + cos * d, from.z - sin * d), y, to, long);
     const drop = to - y;
-    return { x: from.x, y, z: from.z, yaw, pitch: Math.atan2(drop, long), long: Math.hypot(long, drop) };
+    const rest = long - flat;
+    const out = [
+      {
+        x: from.x + cos * flat,
+        y,
+        z: from.z - sin * flat,
+        yaw,
+        pitch: Math.atan2(drop, rest),
+        long: Math.hypot(rest, drop),
+      },
+    ];
+    if (flat) out.push({ x: from.x, y, z: from.z, yaw, pitch: 0, long: flat });
+    return out;
   }
 
   private pierSite(c: CivicData): ShoreSite {
@@ -284,7 +306,7 @@ export class WaterLifeRenderer {
       const gap = mid - 2.6;
       if (gap > 0.4) {
         const root = { x: end.x - away.x * 0.3 - away.z * aside, z: end.z - away.z * 0.3 + away.x * aside };
-        site.gangways.push(WaterLifeRenderer.slope(root, deck, out, gap + 0.3, 0.74));
+        site.gangways.push(...this.slope(root, deck, out, gap + 0.3, 0.74));
       }
       // Who is waiting: on the stage, and under the roof on the pier.
       for (let k = 0; k < 4; k++) {
@@ -329,7 +351,7 @@ export class WaterLifeRenderer {
       const long = D / 2 + 34 - from;
       if (long < 6) continue;
       const root = at(x, edge - 0.2);
-      site.gangways.push(WaterLifeRenderer.slope(root, c.y + 0.06, out, from - edge + 0.4, 0.52));
+      site.gangways.push(...this.slope(root, c.y + 0.06, out, from - edge + 0.4, 0.52));
       site.fingers.push({ ...at(x, from), yaw: out, long });
       for (const s of [-1, 1])
         for (let z = from + 2.6; z < from + long - 1.5; z += 4.1) {
@@ -535,6 +557,7 @@ export class WaterLifeRenderer {
     if (beachKey !== this.beachKey) {
       this.beachKey = beachKey;
       this.cells = layBeach(w);
+      this.foul = beachFoul(w.beach, this.foul);
       this.sand.lay(w);
       this.sortedAt.x = Infinity;
     }
@@ -719,7 +742,7 @@ export class WaterLifeRenderer {
     dt: number,
     target: { x: number; z: number },
   ): void {
-    this.sand.show(!!this.cells.length && !f.mapOn, f.look.snow);
+    this.sand.show(!!this.cells.length && !f.mapOn);
     const k = this.flocks;
     if (!this.cells.length) {
       this.stats.bathers = 0;
@@ -729,7 +752,7 @@ export class WaterLifeRenderer {
       return;
     }
     // People pack up over a few seconds when the rain comes, and drift back when it stops.
-    const want = beachCrowd(sky, hour);
+    const want = this.foul ? 0 : beachCrowd(sky, hour);
     // (The clock put on by hours, not run: nobody is seen to come or go.)
     if (this.crowd < 0 || Math.abs(f.tick - this.lastTick) > 60) this.crowd = want;
     else this.crowd += Math.max(-0.3 * dt, Math.min(0.2 * dt, want - this.crowd));
@@ -863,6 +886,21 @@ export class WaterLifeRenderer {
     this.brush ??= new BrushCells(this.world, this.group);
     this.brush.set(b.cells, b.on, this.world.beach);
   }
+}
+
+/**
+ * Has dirty water emptied the beach? As the sim has it (`waterHour`): once half of it is closed, until no more
+ * than a fifth is.
+ */
+export function beachFoul(beach: Uint8Array | null, was: boolean): boolean {
+  let open = 0;
+  let dirty = 0;
+  for (const v of beach ?? []) {
+    if (v === 1) open++;
+    else if (v === 2) dirty++;
+  }
+  const share = dirty / Math.max(1, open + dirty);
+  return share >= BEACH.closes || (was && share > BEACH.opens);
 }
 
 /** The season most of the look is in (0 spring … 3 winter). */

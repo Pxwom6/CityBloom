@@ -313,7 +313,7 @@ export class GameRenderer {
     this.scene.add(this.supers.group);
     this.atom = new AtomEffects(world, this.terrain, this.calm);
     this.scene.add(this.atom.group);
-    this.life = new LifeRenderer(world, this.calm);
+    this.life = new LifeRenderer(world, this.calm, this.weather.uniforms);
     this.scene.add(this.life.group);
     this.life.festivals.flow = flow;
     this.life.festivals.trees = (id) => {

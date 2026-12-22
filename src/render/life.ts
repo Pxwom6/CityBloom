@@ -10,7 +10,7 @@ import { lifeReady } from '../data/cityLife';
 import type { Calm } from './calm';
 import { FESTIVAL_QUALITY, FestivalEffects } from './festivals';
 import { WATER_QUALITY, WaterLifeRenderer } from './waterLife';
-import type { WeatherLook } from './weather';
+import type { WeatherLook, WeatherUniforms } from './weather';
 
 /** What a frame is drawn with. */
 export interface LifeFrame {
@@ -35,9 +35,9 @@ export class LifeRenderer {
   readonly festivals: FestivalEffects;
   readonly water: WaterLifeRenderer;
 
-  constructor(world: ClientWorld, calm: Calm) {
+  constructor(world: ClientWorld, calm: Calm, weather: WeatherUniforms) {
     this.festivals = new FestivalEffects(world, calm);
-    this.water = new WaterLifeRenderer(world);
+    this.water = new WaterLifeRenderer(world, weather);
     this.group.add(this.festivals.group, this.water.group);
   }
 

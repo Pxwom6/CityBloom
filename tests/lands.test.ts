@@ -108,6 +108,12 @@ describe.each(['islands', 'desert'] as const)('%s, on twenty seeds', (preset) =>
       const map = mapFromGenerator(seed, preset, 'A land');
       expect(checkMap(map).problems, seed).toEqual([]);
       expect(map.railZ, seed).not.toBeNull();
+      // Made into a map of the player's own, its water still lies where this land's does.
+      const own = new Terrain(seed, preset, TERRAIN_VERSION, map);
+      let apart = 0;
+      for (let k = 0; k < own.groundwater.length; k++)
+        apart += Math.abs(own.groundwater[k]! - sim.terrain.groundwater[k]!) / 255;
+      expect(apart / own.groundwater.length, seed).toBeLessThan(0.08);
     }
   });
 
@@ -276,7 +282,7 @@ describe('the desert', () => {
       });
       expect(r, seed).toMatchObject({ ok: true });
       // Somewhere along the last of that street, on either side.
-      const last = Math.max(...r.created!.filter((id) => sim.state.net.segments.has(id)));
+      const last = Math.max(...((r.ok && r.created) || []).filter((id) => sim.state.net.segments.has(id)));
       const { length } = sim.net.curve(last);
       const placed = [1, -1].some((side) =>
         Array.from({ length: 10 }, (_, k) => length - 12 - k * 6).some(

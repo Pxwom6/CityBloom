@@ -49,6 +49,8 @@ export interface LandLook {
     sunLean: number;
     /** What the ground bounces up, whatever the season. */
     bounce: Color;
+    /** How much paler and cooler the light of a low sun is (0 to 1), over ground already its colour. */
+    pale: number;
   } | null;
   /**
    * What each season of the calendar looks like here, as a mix of spring's, summer's, autumn's and winter's
@@ -94,6 +96,7 @@ const TROPICAL: LandLook = {
     sun: new Color('#fff6e2'),
     sunLean: 0.3,
     bounce: new Color('#8d9a62'),
+    pale: 0.35,
   },
   seasons: [
     [0.35, 0.65, 0, 0],
@@ -128,6 +131,7 @@ const ARID: LandLook = {
     sun: new Color('#ffeccb'),
     sunLean: 0.45,
     bounce: new Color('#b98d5e'),
+    pale: 1,
   },
   seasons: [
     [0.45, 0.45, 0.1, 0],

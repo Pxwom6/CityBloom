@@ -286,12 +286,16 @@ export class TerrainGen {
     return smoothstep(0.02, 0.42, this.nForest.fbm(x / 380 + 900, z / 380 - 300, 4));
   }
 
-  /** Ground water in [0, 1] on the two new lands, by where their water is; null on the others. */
-  landWater(x: number, z: number): number | null {
+  /**
+   * Ground water in [0, 1] on the two new lands, by where their water is (or `dist` m from it, on a map the
+   * player has reshaped); null on the others.
+   */
+  landWater(x: number, z: number, dist?: number): number | null {
     const l = this.params.land;
     if (!l) return null;
-    const bank = l.kind === 'desert' ? bankOut(l, this.nLand, this.params.river!, x, z) : Infinity;
-    return landWater(l, this.shoreIn(x, z), bank, this.resourceNoise('water', x, z));
+    const away =
+      dist ?? (l.kind === 'desert' ? bankOut(l, this.nLand, this.params.river!, x, z) : this.shoreIn(x, z));
+    return landWater(l, away, this.resourceNoise('water', x, z));
   }
 
   /**

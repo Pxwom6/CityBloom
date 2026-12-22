@@ -723,10 +723,10 @@ export class MapDiorama {
     // a little low in it (its name stands over the top left).
     // (In a wide, short view it stands lower and a little farther off, clear of the words over it.)
     const short = low > 0 && this.camera.aspect > 1.9;
-    const reach = Math.max(short ? 306 : 288, 384 / this.camera.aspect);
+    const reach = Math.max(short ? 320 : 288, 384 / this.camera.aspect);
     const tilt = 0.7;
     this.camera.position.set(0, Math.sin(tilt) * reach, Math.cos(tilt) * reach);
-    this.camera.lookAt(0, short ? low + 3.5 : low, 0);
+    this.camera.lookAt(0, short ? low + 6 : low, 0);
     this.camera.updateProjectionMatrix();
     this.table.rotation.y = yaw;
   }

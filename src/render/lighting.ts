@@ -323,10 +323,18 @@ export class Lighting {
     if (this.land) {
       // By day only, and less at a low sun: dawn, dusk and the night are the same over every land.
       const L = this.land;
-      const day = (1 - this.night) * (1 - 0.7 * Math.max(lowSun(hour, 6.2), lowSun(hour, 18.9)));
+      const low = Math.max(lowSun(hour, 6.2), lowSun(hour, 18.9));
+      const day = (1 - this.night) * (1 - 0.7 * low);
       this.zenith.lerp(L.zenith, L.lean * day);
       this.horizon.lerp(L.horizon, L.lean * day);
       this.sunColor.lerp(L.sun, L.sunLean * day);
+      // Ground as warm as the light on it went to mud at a low sun: there the sun pales and the sky cools.
+      const pale = L.pale * low * (1 - this.night);
+      if (pale > 0) {
+        this.sunColor.lerp(this.cA.set('#ffe4c4'), 0.6 * pale);
+        this.hemi.color.lerp(this.cB.set('#bcd0f2'), 0.7 * pale);
+        this.hemi.intensity *= 1 + 0.22 * pale;
+      }
       this.sun.color.copy(this.sunColor);
     }
     const u = this.skyMat.uniforms;

@@ -49,6 +49,15 @@ function pose(view: string, gen: TerrainGen): Pose {
   if (view === 'start') return at(260, hz, 620, 0, 0.6);
   if (view === 'low') return at(360, hz, 420, 0.75, 0.2);
   if (view === 'causeway') return at(60, hz, 380, -0.9, 0.25);
+  if (view === 'street') return at(300, hz + 60, 120, 0.7, 0.22);
+  if (view === 'near')
+    return at(
+      land?.kind === 'desert' ? land.pool.x - 90 : 150,
+      land?.kind === 'desert' ? land.pool.z : hz + 160,
+      60,
+      0.5,
+      0.15,
+    );
   if (land?.kind === 'islands') {
     const isles = [...land.main, ...land.others];
     if (view === 'peak') {

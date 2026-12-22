@@ -92,17 +92,18 @@ test('City Life: islands and desert among six lands in sight, and a town begun o
       const gives = await page.evaluate(async () => {
         const g = window.__game!;
         const { highwayZ: z } = await g.getState();
-        const r = await g.preview({
-          type: 'placeBuilding',
-          def: 'pump',
-          x: 200,
-          z: z + 24,
-          angle: 0,
-          side: 1,
-        });
-        return r.info?.gives as { water: number; of: number };
+        for (const side of [1, -1] as const)
+          for (let dz = 14; dz < 44; dz += 2) {
+            const at = { x: 150, z: z + side * dz, angle: 0 };
+            for (const facing of [1, -1] as const) {
+              const r = await g.preview({ type: 'placeBuilding', def: 'pump', ...at, side: facing });
+              if (r.info?.gives) return r.info.gives as { water: number; of: number };
+            }
+          }
+        return null;
       });
-      expect(gives.water / gives.of).toBeLessThan(0.45);
+      expect(gives).not.toBeNull();
+      expect(gives!.water / gives!.of).toBeLessThan(0.45);
     }
   }
   errs.check();
@@ -124,13 +125,11 @@ test('City Life: a flash flood is told of, then runs down the desert’s dry riv
   await clickMain(page, 'main-load', { timeout: 120_000 });
   await Promise.all([
     page.waitForURL(/\?load=/),
-    page
-      .getByTestId('import-file')
-      .setInputFiles({
-        name: 'Dustwater.citybloom',
-        mimeType: 'application/octet-stream',
-        buffer: Buffer.from(file),
-      }),
+    page.getByTestId('import-file').setInputFiles({
+      name: 'Dustwater.citybloom',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(file),
+    }),
   ]);
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
     timeout: 180_000,

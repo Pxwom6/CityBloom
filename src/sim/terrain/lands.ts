@@ -399,11 +399,11 @@ export function bankOut(
     d2 = Math.min(d2, px * px + pz * pz);
   }
   const d = Math.sqrt(d2) - river.halfWidth;
+  // The pool, its shore wandering in and out.
   const p = l.pool;
-  return Math.min(
-    d,
-    DMath.hypot(x - p.x, z - p.z) - p.r + (d < 160 ? 26 * n.detail.noise(x / 74, z / 74) : 0),
-  );
+  let out = DMath.hypot(x - p.x, z - p.z) - p.r;
+  if (out < 130) out += 26 * n.detail.noise(x / 74, z / 74) * (1 - smoothstep(20, 130, out));
+  return Math.min(d, out);
 }
 
 /**
@@ -671,10 +671,10 @@ export function landForest(
   );
 }
 
-/** Ground water at a point, 0 to 1, before the land's height is counted. */
-export function landWater(l: LandLayout, shore: number, bank: number, noise: number): number {
+/** Ground water (about 0 to 1) at a point `away` m from the nearest water, with the map's `noise` (-1 to 1). */
+export function landWater(l: LandLayout, away: number, noise: number): number {
   // Rain that fell on an island lies under its middle: thin near the shore, and thinner on a small one.
-  if (l.kind === 'islands') return 0.22 + 0.62 * smoothstep(20, 260, shore) + 0.14 * noise;
+  if (l.kind === 'islands') return 0.22 + 0.62 * smoothstep(20, 260, away) + 0.14 * noise;
   // In the desert it is near the river or not at all.
-  return 0.05 + 0.08 * Math.max(0, noise) + 0.72 * (1 - smoothstep(50, 310, bank));
+  return 0.05 + 0.08 * Math.max(0, noise) + 0.72 * (1 - smoothstep(50, 310, away));
 }

@@ -265,14 +265,15 @@ export class SandMesh {
           `#include <color_fragment>
           float wide = sNoise(vAt.xz * 0.22) * 0.7 + sNoise(vAt.xz * 0.9) * 0.3;
           float edge = smoothstep(0.24, 0.5, vSand + (wide - 0.5) * 0.34);
-          // Raked lines, footprints and the odd damp patch; and darker where the waves reach.
-          float fine = sNoise(vAt.xz * 2.6);
-          diffuseColor.rgb *= 0.93 + 0.1 * wide + 0.05 * fine;
+          // A little lighter and darker, as if raked; and darker where the waves reach.
+          diffuseColor.rgb *= 0.95 + 0.11 * wide;
           diffuseColor.rgb *= 1.0 - 0.2 * (1.0 - smoothstep(0.12, 0.75, vAt.y + (wide - 0.5) * 0.3));
           // Snow lies on it as on the ground round it (terrain.ts), and never where the waves come.
-          float drift = sNoise(vAt.xz * 0.045) * 0.6 + sNoise(vAt.xz * 0.19) * 0.4;
-          float cover = smoothstep(0.0, 0.45, uSnow * 1.6 - drift * 0.75 + 0.05) * smoothstep(0.5, 0.8, vAt.y);
-          diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOUR} * (0.93 + 0.07 * drift), cover);
+          if (uSnow > 0.01) {
+            float drift = sNoise(vAt.xz * 0.045) * 0.6 + sNoise(vAt.xz * 0.19) * 0.4;
+            float cover = smoothstep(0.0, 0.45, uSnow * 1.6 - drift * 0.75 + 0.05) * smoothstep(0.5, 0.8, vAt.y);
+            diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOUR} * (0.93 + 0.07 * drift), cover);
+          }
           // Under the water it is lost in the deep, not cut off.
           diffuseColor.a = edge * smoothstep(-2.2, -0.25, vAt.y + (wide - 0.5) * 0.8);`,
         );

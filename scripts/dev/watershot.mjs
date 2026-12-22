@@ -25,7 +25,10 @@ const browser = await chromium.launch({
   args:
     process.env.METAL === '0'
       ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist']
-      : ['--use-angle=metal'],
+      : [
+          '--use-angle=metal',
+          ...(only?.includes('bench') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
+        ],
 });
 const device = process.env.DEVICE;
 const { defaultBrowserType: _no, ...phone } = device
@@ -182,6 +185,40 @@ try {
       await page.waitForTimeout(900);
       await shot(name, null);
       await page.keyboard.press('Escape');
+    }
+  }
+  if (only?.includes('bench')) {
+    // What it costs a frame: the same view with it shown and hidden by turns, the frame rate let go.
+    await weather('heat', 1);
+    await page.evaluate(() => window.__game.advance(1));
+    for (const [name, at, distance, yaw, tilt] of [
+      ['beach', beachAt, 150, -1.1, 0.5],
+      ['shore', beachAt, 420, -1.1, 0.7],
+      ['far', { x: 1024, z: 1024 }, 2300, 0, 0.9],
+    ]) {
+      await page.evaluate((p) => window.__game.setCamera(p), pose(at, distance, yaw, tilt));
+      await page.evaluate(() => window.__game.setSpeed(1));
+      await page.waitForTimeout(2500);
+      const ms = { shown: [], hidden: [] };
+      for (let k = 0; k < 14; k++) {
+        const how = k % 2 ? 'hidden' : 'shown';
+        await page.evaluate((v) => window.__game.showGroup('life', v), how === 'shown');
+        await page.waitForTimeout(400);
+        const r = await page.evaluate(() => window.__game.recordFrames(1500));
+        ms[how].push(r.interval.reduce((a, b) => a + b, 0) / r.interval.length);
+      }
+      await page.evaluate(() => window.__game.showGroup('life', true));
+      // (The quietest turns: whatever else the machine is drawing only ever adds.)
+      const mean = (a) => {
+        const best = [...a].sort((x, y) => x - y).slice(0, 3);
+        return (best.reduce((x, y) => x + y, 0) / best.length).toFixed(2);
+      };
+      const own = (await page.evaluate(() => window.__game.getWaterLife())).drawn;
+      const calls = await page.evaluate(async () => (await window.__game.getState()).renderStats.calls);
+      console.log(
+        `bench ${name}: ${mean(ms.shown)} ms a frame with it, ${mean(ms.hidden)} without (${ms.shown.map((v) => v.toFixed(2))} / ${ms.hidden.map((v) => v.toFixed(2))}); its own work ${own.ms.toFixed(2)} ms · ${own.bathers} bathers, ${own.boats} boats · ${calls} calls`,
+      );
+      await page.evaluate(() => window.__game.setSpeed(0));
     }
   }
   if (want('rain')) {

@@ -66,6 +66,8 @@ export interface WaterLifeStats {
   bathers: number;
   boats: number;
   ducks: number;
+  /** Its own work a frame (ms), smoothed. */
+  ms: number;
 }
 
 /** From how far off (the camera's distance, m) the small things are too small to draw. */
@@ -120,7 +122,7 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 export class WaterLifeRenderer {
   readonly group = new Group();
-  readonly stats: WaterLifeStats = { ferries: 0, bathers: 0, boats: 0, ducks: 0 };
+  readonly stats: WaterLifeStats = { ferries: 0, bathers: 0, boats: 0, ducks: 0, ms: 0 };
   quality: WaterQuality = WATER_QUALITY.high;
   /** Each ferry drawn last frame, for the test API and the pictures. */
   readonly ferries: (FerryPose & { line: number })[] = [];
@@ -182,15 +184,15 @@ export class WaterLifeRenderer {
       parasol: f('parasol', parasol(), 480),
       sunbather: f('sunbather', sunbather(), 480, false),
       sitter: f('sitter', sitter(), 480, false),
-      bather: f('bather', bather(), 480),
+      bather: f('bather', bather(), 480, false),
       swimmer: f('swimmer', swimmer(false), 320, false),
       ring: f('ring', swimmer(true), 240, false),
       castle: f('castle', sandcastle(), 240, false),
       hut: f('hut', beachHut(), 240),
       lifeguard: f('lifeguard', lifeguard(), 48),
-      flag: f('flag', beachFlag(), 48),
-      angler: f('angler', angler(), 64),
-      passenger: f('passenger', passenger(), 160),
+      flag: f('flag', beachFlag(), 48, false),
+      angler: f('angler', angler(), 64, false),
+      passenger: f('passenger', passenger(), 160, false),
       duck: f('duck', duck(), 96, false),
     };
   }
@@ -516,6 +518,7 @@ export class WaterLifeRenderer {
   // -------------------------------------------------------------- the frame
 
   update(f: LifeFrame): void {
+    const t0 = performance.now();
     this.refreshLines();
     this.refreshSites();
     this.refreshCourses(f.time);
@@ -545,6 +548,7 @@ export class WaterLifeRenderer {
     this.lastTick = f.tick;
     this.wakes.end();
     for (const k of Object.values(this.flocks)) k.end();
+    this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t0) * 0.05;
   }
 
   /** The point on the water's level the camera looks at. */

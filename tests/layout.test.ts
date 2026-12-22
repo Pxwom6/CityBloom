@@ -42,14 +42,26 @@ describe('the top bar on a phone (F11)', () => {
 describe('the top bar folding when what it shows doesn’t fit (phase 5 checks)', () => {
   it('folds when its content passes the room it has, and unfolds only with room to spare', () => {
     // 1280 px window: room 1256 px. A war city's bar with a nuclear winter's badge: 1430 px.
-    expect(topbarFolds(false, 1180, 1256, 0)).toBe(false);
-    expect(topbarFolds(false, 1430, 1256, 0)).toBe(true);
+    expect(topbarFolds(0, 1180, 1256, 0)).toBe(0);
+    expect(topbarFolds(0, 1430, 1256, 0)).toBe(1);
     // Folded it is 1120 px; folding saved 310 px. The badge still there: it stays folded.
-    expect(topbarFolds(true, 1120, 1256, 310)).toBe(true);
+    expect(topbarFolds(1, 1120, 1256, 310)).toBe(1);
     // The winter over (the bar 890 px folded, 1200 unfolded): it unfolds.
-    expect(topbarFolds(true, 890, 1256, 310)).toBe(false);
+    expect(topbarFolds(1, 890, 1256, 310)).toBe(0);
     // At the edge it doesn't flicker: 4 px short of the room is still folded.
-    expect(topbarFolds(true, 1252 - 310, 1256, 310)).toBe(true);
+    expect(topbarFolds(1, 1252 - 310, 1256, 310)).toBe(1);
+  });
+
+  it('is pinched when folding is not enough, and comes back a step at a time', () => {
+    // 1100 px window: room 1076 px, the bar always folded there. $21,815,643 and a bomb's chip: 1160 px.
+    expect(topbarFolds(0, 1160, 1076, 0)).toBe(1);
+    expect(topbarFolds(1, 1160, 1076, 0)).toBe(2);
+    // Pinched it is 850 px (310 px saved): it stays so while the chip is there, and there is no more to fold.
+    expect(topbarFolds(2, 850, 1076, 310)).toBe(2);
+    expect(topbarFolds(2, 1100, 1076, 310)).toBe(2);
+    // The bomb stopped: back to folded, then to the full bar where that fits.
+    expect(topbarFolds(2, 740, 1076, 310)).toBe(1);
+    expect(topbarFolds(1, 1050, 1076, 0)).toBe(0);
   });
 });
 

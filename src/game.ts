@@ -3264,7 +3264,7 @@ export class Game {
       this.checkBackup(now);
       this.keepAlive(now);
     }
-    this.renderer.icons.showIslands = this.mode === 'play';
+    this.renderer.icons.show = this.mode === 'play';
     this.districts.update();
     this.regionView.update();
     this.editor?.update();

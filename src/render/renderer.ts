@@ -883,12 +883,7 @@ export class GameRenderer {
     const wf = this.weather.fog;
     l.fog.near *= (1 - 0.92 * wf) * (1 - 0.3 * this.weather.haze);
     l.fog.far *= (1 - 0.8 * wf) * (1 - 0.35 * this.weather.haze);
-    // A little more exposure while the sun is low, as the eye does: golden hour glows rather than
-    // going dim (M26); and at night from far off, so the whole-city view reads as a town under the
-    // moon rather than near-black ground (walk-through after M28).
-    const farNight = l.night * smoothstep(800, 2400, dist);
-    this.renderer.toneMappingExposure =
-      (1.1 + l.night * 0.04 + l.low * 0.2 + farNight * 0.35) * (1 - 0.12 * this.weather.overcast);
+    this.renderer.toneMappingExposure = l.exposure(dist) * (1 - 0.12 * this.weather.overcast);
     const tone = this.toneOverride;
     if (tone) {
       this.renderer.toneMapping = {

@@ -73,7 +73,12 @@ function freezeRun(): void {
   if (!run || run.final || !sim) return;
   const sc = sim.state.scenario;
   if (!sc || sc.status === 'playing' || !challengeDef(sim)) return;
-  run.final = { count: run.entries.length, end: sim.tick, hash: sim.hash(), score: challengeScoreNow(sim) };
+  run.final = {
+    count: run.entries.length,
+    end: sim.tick,
+    hash: sim.runHash(),
+    score: challengeScoreNow(sim),
+  };
 }
 
 /**

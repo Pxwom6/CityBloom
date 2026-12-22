@@ -471,6 +471,9 @@ export type SimEvent = {
   info?: Record<string, number | string>;
 };
 
+/** The save version the first weekly challenges' runs were hashed at: it stays, however far saves move on. */
+const RUN_HASH_VERSION = 34;
+
 /**
  * The simulation. Pure TypeScript, deterministic, runs in the worker and headlessly in tests.
  * All mutation goes through `dispatch` (commands) and `step` (one fixed tick).
@@ -2328,6 +2331,15 @@ export class Sim {
   hash(): string {
     this.syncRng();
     return fnv1a(stateToCanonicalJson(this.state));
+  }
+
+  /**
+   * The hash a weekly challenge's run is known by: the town, whatever save version keeps it. The number is
+   * part of the state, so a new save version alone made every run on the board come to "another city".
+   */
+  runHash(): string {
+    this.syncRng();
+    return fnv1a(stateToCanonicalJson({ ...this.state, version: RUN_HASH_VERSION }));
   }
 
   // ---------------------------------------------------------------- views for the main thread

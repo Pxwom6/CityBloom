@@ -402,7 +402,7 @@ export function RegionPanel() {
     <aside class="advisors region panel" data-testid="region-panel">
       <header>
         <h2>Region</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('region')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('region')}>
           ×
         </button>
       </header>

@@ -250,7 +250,7 @@ function CheckPanel() {
     <aside class="advisors editor-check panel" data-testid="editor-check">
       <header>
         <h2>Playability</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('editorCheck')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('editorCheck')}>
           ×
         </button>
       </header>

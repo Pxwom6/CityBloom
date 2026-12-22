@@ -39,7 +39,8 @@ function Shortcuts({ game }: { game: Game }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (typingIn(e)) return;
-      if (game.screen) return;
+      // A menu, or a card over the city (a scenario's brief), has the keys to itself.
+      if (game.screen || game.modal) return;
       // The active tool has first claim on a key (its listener runs first and marks what it
       // handled): with the road tool open, G toggles grid snap, not the scenario's goals.
       if (e.defaultPrevented) return;

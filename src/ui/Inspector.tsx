@@ -10,7 +10,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
 import type { BuildingDetails, CivicDetails } from '../sim/protocol';
-import { formatNumber, useGame, useGameUpdates } from './hooks';
+import { formatNumber, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
 import { modKey } from '../client/platform';
@@ -269,6 +269,8 @@ function loadText(vc: number): string {
  */
 function RoadInspector({ id }: { id: number }) {
   const game = useGameUpdates(400);
+  // Track and roundabouts: the button becomes its opposite in the same place, so one order at a time.
+  const order = useOneOrder();
   const w = game.world;
   const seg = w.netState.segments.get(id);
   if (!seg)
@@ -290,7 +292,7 @@ function RoadInspector({ id }: { id: number }) {
   const b = w.net.node(seg.b);
   const heading = (d: number) => compass((b.x - a.x) * d, (b.z - a.z) * d);
   const act = (cmd: Command, done: string) =>
-    void game.dispatch(cmd).then((r) => {
+    game.dispatch(cmd).then((r) => {
       if (r.ok) {
         game.audio?.play('place');
         game.toast(done, 'ok', 2000);
@@ -377,7 +379,10 @@ function RoadInspector({ id }: { id: number }) {
                 data-testid={`oneway-${dir}`}
                 onClick={() =>
                   (seg.oneway ?? 0) !== dir &&
-                  act({ type: 'setOneWay', seg: id, dir }, dir ? `Now ${label.toLowerCase()}` : 'Now two-way')
+                  void act(
+                    { type: 'setOneWay', seg: id, dir },
+                    dir ? `Now ${label.toLowerCase()}` : 'Now two-way',
+                  )
                 }
               >
                 {label}
@@ -416,7 +421,10 @@ function RoadInspector({ id }: { id: number }) {
                 <button
                   class="btn small"
                   data-testid="remove-roundabout"
-                  onClick={() => act({ type: 'removeRoundabout', node: e.n }, 'Roundabout removed')}
+                  disabled={order.busy}
+                  onClick={() =>
+                    order.send(() => act({ type: 'removeRoundabout', node: e.n }, 'Roundabout removed'))
+                  }
                 >
                   Remove
                 </button>
@@ -425,7 +433,8 @@ function RoadInspector({ id }: { id: number }) {
                   class="btn small"
                   data-testid="add-roundabout"
                   title="A roundabout passes far more traffic than a plain junction"
-                  onClick={() => act({ type: 'roundabout', node: e.n }, 'Roundabout built')}
+                  disabled={order.busy}
+                  onClick={() => order.send(() => act({ type: 'roundabout', node: e.n }, 'Roundabout built'))}
                 >
                   Roundabout
                 </button>
@@ -451,10 +460,13 @@ function RoadInspector({ id }: { id: number }) {
             <button
               class="btn small"
               data-testid={seg.tram ? 'tram-remove' : 'tram-lay'}
+              disabled={order.busy}
               onClick={() =>
-                act(
-                  { type: 'setTram', seg: id, on: !seg.tram },
-                  seg.tram ? 'Tram track taken up' : 'Tram track laid',
+                order.send(() =>
+                  act(
+                    { type: 'setTram', seg: id, on: !seg.tram },
+                    seg.tram ? 'Tram track taken up' : 'Tram track laid',
+                  ),
                 )
               }
             >

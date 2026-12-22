@@ -1,9 +1,11 @@
-import { PerspectiveCamera } from 'three';
+import { Matrix4, PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FESTIVALS, KITS, LEAGUE, clubOf, type FestivalId } from '../src/data/festivals';
 import type { ClientWorld } from '../src/client/world';
 import { buildingYaw } from '../src/render/buildings';
 import { Calm } from '../src/render/calm';
+import type { Crowd } from '../src/render/crowd';
+import type { Mover } from '../src/render/roadFlow';
 import { FESTIVAL_QUALITY, FestivalEffects, PACE } from '../src/render/festivals';
 import {
   PROP_ROOM,
@@ -195,6 +197,63 @@ describe('the fair, drawn', () => {
     expect(fx.streets.size).toBe(0);
     expect(fx.guests).toBeNull();
     expect([fx.stats.crowd, fx.stats.stalls, fx.stats.sparks]).toEqual([0, 0, 0]);
+  }, 60_000);
+
+  it('a fire engine comes through it: down the middle, clear of the stalls, and everyone stands aside', () => {
+    const { s, now } = fair('midsummer', 'big');
+    const { fx, draw } = effects(s);
+    draw(now, 0);
+    const { plan, site } = laid(s.world, now);
+    const st = site.street!;
+    s.flow.closeStreets(fx.closedWith(new Set()));
+    for (let i = 0; i < 150; i++) s.step(1);
+    // Fires in the houses along the street, and the station's engines out to them.
+    const near = [...s.sim.state.buildings.values()]
+      .filter((b) => b.state === 1)
+      .sort((a, b) => Math.hypot(a.x - now.x, a.z - now.z) - Math.hypot(b.x - now.x, b.z - now.z));
+    for (const b of near.slice(0, 6)) s.sim.dispatch({ type: 'cheat', cheat: 'ignite', id: b.id });
+    let seen = 0;
+    let touched = 0;
+    let stalls = Infinity;
+    const turned = new Map<Mover, number>();
+    const m = new Matrix4();
+    const { people } = (fx as unknown as { crowd: Crowd }).crowd;
+    for (let t = 0; t < 500; t += 0.5) {
+      s.step(0.5);
+      draw(now, 0, 0.03);
+      for (const v of s.flow.movers) {
+        const l = v.legs[v.leg];
+        if (v.gone || v.kind === 'car' || l?.seg !== st.seg) continue;
+        // (Turning round to go home it needs the width of the street, whoever is in it.)
+        if (v.join) turned.set(v, t);
+        if (v.join || t - (turned.get(v) ?? -99) < 6) continue;
+        const at = l.s0 + Math.sign(l.s1 - l.s0) * v.t;
+        // (Swinging out to the middle as it turns in, it passes the barriers and no stall.)
+        if (at < st.from + 6 || at > st.to - 6) continue;
+        seen++;
+        const c = Math.cos(v.heading);
+        const k = Math.sin(v.heading);
+        /** How far a point is from the vehicle's side, seen from above. */
+        const off = (x: number, z: number) => {
+          const [dx, dz] = [x - v.x, z - v.z];
+          const along = Math.max(0, Math.abs(dx * c + dz * k) - v.half);
+          return Math.hypot(along, Math.max(0, Math.abs(dz * c - dx * k) - 1.2));
+        };
+        let near = Infinity;
+        for (let i = 0; i < people.count; i++) {
+          people.getMatrixAt(i, m);
+          near = Math.min(near, off(m.elements[12]!, m.elements[14]!));
+        }
+        if (!near) touched++;
+        // A stall's counter stands a metre out from its middle.
+        for (const q of plan.stalls)
+          stalls = Math.min(stalls, off(q.x - Math.sin(q.yaw), q.z - Math.cos(q.yaw)));
+      }
+    }
+    expect(seen, 'an engine on the street').toBeGreaterThan(5);
+    // (But for a moment as it pulls out on the slant.)
+    expect(touched / seen, 'nobody in its way').toBeLessThan(0.02);
+    expect(stalls, 'nor a stall').toBeGreaterThan(0.1);
   }, 60_000);
 
   it('costs a phone a third of what it costs High, and never more than a quality may have', () => {

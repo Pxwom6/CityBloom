@@ -46,6 +46,8 @@ const FADE_TICKS = 5;
 const FADE_METRES = 5;
 /** Ticks before a vehicle turning back in the road makes the others wait for it. */
 const TURN_BACK_WAIT = 12;
+/** What a fair's stalls and half a fire engine take of each side of its street (m from the kerb). */
+const STALLS = 2.95;
 const TWO_PI = Math.PI * 2;
 
 interface Lane {
@@ -365,6 +367,19 @@ export class RoadFlow {
     m.served = m.spread = m.back = false;
     const sd = this.world.netState.segments.get(l.seg)!;
     m.bay = m.kind === 'bus' ? Math.max(0, Math.min(0.8, ROAD_TYPES[sd.type].width / 2 - 1.6 - m.off)) : 0;
+  }
+
+  /**
+   * How far right of its own line a bus or a fire engine may be on a street closed to cars: clear of the stalls
+   * that stand at the kerb of one closed for a fair (City Life), wherever it stops too, and still beside one
+   * coming the other way.
+   */
+  private mostRight(m: Mover): number {
+    const seg = m.legs[m.leg]?.seg;
+    if (seg === undefined || (m.join && m.join.kind !== 'back') || !this.closedStreets.has(seg))
+      return Infinity;
+    const type = this.world.netState.segments.get(seg)?.type;
+    return type ? ROAD_TYPES[type].width / 2 - STALLS - m.off : Infinity;
   }
 
   /** Close these streets to cars, and open every other: the one place that says so. */
@@ -1333,8 +1348,9 @@ export class RoadFlow {
     } else this.drop();
     const ease = 0.22 * dt;
     for (const m of this.movers) {
-      if (m.side !== m.want) {
-        m.side += Math.max(-ease, Math.min(ease, m.want - m.side));
+      const want = this.closedStreets.size && m.kind !== 'car' ? Math.min(m.want, this.mostRight(m)) : m.want;
+      if (m.side !== want) {
+        m.side += Math.max(-ease, Math.min(ease, want - m.side));
         m.still = false;
       }
       if (m.kind === 'car' && !m.leaving) {

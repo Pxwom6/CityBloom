@@ -34,7 +34,7 @@ export function lobbyHint(o: {
   if (!o.isHost) return `Waiting for ${o.hostName} to start the match.`;
   return ready < MATCH.minPlayers
     ? `Send the code to a friend: a match needs ${MATCH.minPlayers} to ${MATCH.maxPlayers} players.`
-    : `${ready} players ready. The timer starts after a ${MATCH.countdownMs / 1000}-second countdown.`;
+    : `${ready} players ready, then a countdown from ${MATCH.countdownMs / 1000}.`;
 }
 
 const names = (cities: readonly MatchCityLine[]): string => {

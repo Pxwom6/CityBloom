@@ -3407,3 +3407,17 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   drops the jobs and the time of day and says "Bomb in 7:12".
 - *The coverage lesson's map goes away once the player has moved on*, a card later (there is time to look at it), and
   only if it is still the map the lesson opened.
+- *A new tutorial city opens paused, until the card that says to press play.* This overturns "a new city starts at normal
+  speed" for the tutorial: the card's instruction stopped the clock, and families arrived before there was water. A city
+  opened to share with friends still starts running.
+- *A second press on the same spot within 400 ms is a double click's tail* when what was pressed has gone from there: it
+  never reaches the map through a card that closed, clears a second house or undoes a toggle. A press elsewhere, later,
+  or beside a button that is still there always counts, so quick work isn't slowed.
+- *One pop-up at a time, held on the game* (`Game.popup`), so Escape, Back and a press on the map can close it.
+- *A tool's question stands above notices*, because it has to be answered; starting the tutorial closes the open panel,
+  which would hide its first card. Escape on a scenario's brief closes it with the clock stopped.
+- *A slider holds back only the keys that move it* (it kept every key before): the shortcuts died just when a player
+  wanted to unpause. A right click during a left-drag cancels the stroke and keeps the tool, as the shortcuts sheet says.
+- *Why a building stands empty is worked out, not recorded*: it is the mood people would have moving back in.
+- *"No police yet" is a note under 150 residents and "worth a look" from there*; the ore, oil and ground water maps go
+  away with the tool that brought them.

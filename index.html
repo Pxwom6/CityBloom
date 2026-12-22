@@ -130,7 +130,6 @@
         border-radius: 2rem;
         background: #fff;
         opacity: 0.85;
-        animation: bt-drift 26s linear infinite alternate;
       }
       .bt-cloud::before {
         content: '';
@@ -146,10 +145,36 @@
         top: 68%;
         left: 76%;
         scale: 0.72;
+        transform: translateX(5rem);
+      }
+      /*
+       * The slow things (the clouds, the bus creeping on between its steps, one tip after another) move only
+       * once the wait is worth it (.drift, below), and on a computer rest while the scene is made: without a
+       * graphics chip the page and the scene are drawn by the same processor, and redrawing this 60 times a
+       * second made the game 2 s longer to open. A phone's last step is long, so there they go on.
+       */
+      #boot.drift .bt-cloud {
+        animation: bt-drift 26s linear infinite alternate;
+      }
+      #boot.drift .bt-cloud + .bt-cloud {
         animation-duration: 34s;
         animation-direction: alternate-reverse;
       }
+      #boot.drift .bt-bus {
+        animation: bt-drive 30s cubic-bezier(0.1, 0.65, 0.35, 1) both;
+      }
+      #boot.drift .bt-tips p {
+        animation: bt-tip 40s linear calc((var(--n) - var(--r, 0)) * 8s - 40.6s) infinite;
+      }
+      @media (pointer: fine) {
+        #boot.drift[data-step='4'] :is(.bt-cloud, .bt-bus, .bt-tips p) {
+          animation-play-state: paused;
+        }
+      }
       @keyframes bt-drift {
+        from {
+          transform: none;
+        }
         to {
           transform: translateX(5rem);
         }
@@ -232,9 +257,9 @@
         width: 5.4em;
         height: 3em;
       }
-      /* It never stands still: each step takes it on, and between them it creeps. */
+      /* Each step takes it on, and between them it creeps. */
       .bt-bus {
-        animation: bt-drive 30s cubic-bezier(0.1, 0.65, 0.35, 1) both;
+        transform: translateX(-5%);
       }
       @keyframes bt-drive {
         from {
@@ -310,7 +335,9 @@
       .bt-tips p {
         grid-area: 1 / 1;
         opacity: 0;
-        animation: bt-tip 40s linear calc((var(--n) - var(--r, 0)) * 8s - 40.6s) infinite;
+      }
+      .bt-tips .on {
+        opacity: 1;
       }
       @keyframes bt-tip {
         0% {
@@ -429,9 +456,6 @@
         #boot * {
           animation: none !important;
           transition: none !important;
-        }
-        .bt-tips .on {
-          opacity: 1;
         }
       }
     </style>
@@ -620,6 +644,9 @@
         var first = Math.floor(Math.random() * tips.length);
         tips[first].className = 'on';
         tips[first].parentNode.style.setProperty('--r', first);
+        setTimeout(function () {
+          document.getElementById('boot').classList.add('drift');
+        }, 1200);
         var town = document.querySelectorAll('.bt-row i');
         [0.2, 1.4, 3.6, 8].forEach(function (seconds, i) {
           setTimeout(function () {

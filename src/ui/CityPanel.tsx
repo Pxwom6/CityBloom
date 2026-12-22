@@ -10,11 +10,14 @@ import type { Game } from '../game';
 import { useGameUpdates } from './hooks';
 import { IconCity, IconTrophy } from './icons';
 import { percent } from '../data/percent';
+import { lifeReady } from '../data/cityLife';
+import { FestivalsTab } from './Festivals';
 
-type Tab = 'progress' | 'policies' | 'election' | 'achievements';
+type Tab = 'progress' | 'policies' | 'festivals' | 'election' | 'achievements';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'progress', name: 'Progress' },
   { id: 'policies', name: 'Policies' },
+  { id: 'festivals', name: 'Festivals' },
   { id: 'election', name: 'Election' },
   { id: 'achievements', name: 'Achievements' },
 ];
@@ -40,7 +43,9 @@ export function CityPanel() {
         </button>
       </header>
       <nav class="tabs" role="tablist">
-        {TABS.filter((t) => t.id !== 'election' || st.election).map((t) => (
+        {TABS.filter(
+          (t) => (t.id !== 'election' || st.election) && (t.id !== 'festivals' || lifeReady('festivals')),
+        ).map((t) => (
           <button
             key={t.id}
             role="tab"
@@ -89,6 +94,7 @@ export function CityPanel() {
             </section>
           </>
         )}
+        {tab === 'festivals' && <FestivalsTab />}
         {tab === 'policies' && (
           <ul class="policy-list">
             {POLICIES.map((p) => {

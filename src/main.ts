@@ -10,6 +10,7 @@ import './ui/styles/menus/friends.css';
 import './ui/styles/menus/settings.css';
 import './ui/styles/menus/challenge.css';
 import './ui/styles/menus/main.css';
+import './ui/styles/life.css';
 import { BUILD_ID, GAME_TITLE, IS_TEST_BUILD } from './config';
 import { SimClient } from './client/simClient';
 import { ClientWorld } from './client/world';
@@ -465,6 +466,7 @@ async function boot(): Promise<void> {
     game.setCamera('overview', true);
     // A friend's city records on this machine under the room's code; nothing is sent (M45).
     if (joinInvite) void game.timelapse.begin(`room-${joinInvite.code}`, false);
+    game.life.begin(null);
     game.toast(`You joined ${world.stats.cityName}.`, 'ok', 5000);
     history.replaceState(null, '', location.pathname);
   } else if (matchPlan) {
@@ -603,6 +605,8 @@ async function boot(): Promise<void> {
     // The city's timelapse (M45): a new city's from its founding; a saved one under the key its save
     // keeps, or (saved before timelapses, or on another device) from now. Never a lesson's town.
     if (!lesson && !workshopTown) void game.timelapse.begin(save?.meta.timelapse ?? null, !save);
+    // City Life: the residents its save says are followed, the paper's issues, the sticker book.
+    if (!lesson && !workshopTown) game.life.begin(save?.meta ?? null);
     // The players' own models the city's buildings wear (M46), checked and kept as a friend's would be.
     if (save?.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(save.meta.models));
     // A new city takes the player's seasons and weather settings (M22); saves and scenarios keep theirs.

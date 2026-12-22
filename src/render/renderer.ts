@@ -42,10 +42,12 @@ import { TrafficRenderer } from './traffic';
 import { TransitRenderer } from './transit';
 import { PortRenderer } from './ports';
 import { UnitRenderer, type UnitQuality } from './units';
+import type { Quality } from '../client/settings';
 import { BattleEffects } from './battle';
 import { BattleStreets } from './battleStreets';
 import { SuperEffects } from './shields';
 import { AtomEffects, type AtomStats } from './atom';
+import { LifeRenderer } from './life';
 import { CrossingRenderer } from './crossings';
 import { RailVehicleRenderer } from './railVehicles';
 import { StreetLightRenderer } from './streetLights';
@@ -160,6 +162,8 @@ export class GameRenderer {
   readonly supers: SuperEffects;
   /** The atom bomb (M40): the missile, the silo's hatch, the flash, the mushroom cloud, the fallout's tint. */
   readonly atom: AtomEffects;
+  /** City Life: festivals and life on the water. */
+  readonly life: LifeRenderer;
   readonly streetLights: StreetLightRenderer;
   /** Benches, bins and planters along the pavements (M27). */
   readonly streetProps: StreetProps;
@@ -303,6 +307,8 @@ export class GameRenderer {
     this.scene.add(this.supers.group);
     this.atom = new AtomEffects(world, this.terrain, this.calm);
     this.scene.add(this.atom.group);
+    this.life = new LifeRenderer(world, this.calm);
+    this.scene.add(this.life.group);
     this.streetLights = new StreetLightRenderer(world, this.roads);
     this.scene.add(this.streetLights.group);
     this.streetProps = new StreetProps(world, this.roads);
@@ -387,6 +393,7 @@ export class GameRenderer {
       [this.battle.group, 'battle'],
       [this.supers.group, 'supers'],
       [this.atom.group, 'atom'],
+      [this.life.group, 'life'],
       [this.streetLights.group, 'streetLights'],
       [this.streetProps.group, 'streetProps'],
       [this.routeTint.group, 'routeTint'],
@@ -666,6 +673,7 @@ export class GameRenderer {
     ground: 0 | 1;
     closeShadowHz: number;
     units: UnitQuality;
+    quality: Quality;
   }): void {
     this.closeShadowEvery = g.closeShadowHz > 0 ? 1 / g.closeShadowHz : 0;
     this.groundDetail = g.ground;
@@ -710,6 +718,7 @@ export class GameRenderer {
     this.supers.quality = g.units.shields;
     this.battle.dust = g.units.dust;
     this.atom.quality = g.units;
+    this.life.setQuality(g.quality);
   }
 
   /**
@@ -983,6 +992,14 @@ export class GameRenderer {
       this.controller,
       windAngle(this.world.options.seed, this.world.displayTick),
     );
+    this.life.update({
+      time: this.time,
+      tick: this.world.displayTick,
+      camera: this.camera,
+      distance: dist,
+      night: l.night,
+      pxPerMetre,
+    });
     // The bomb's flash brightens the whole frame for a moment (M40), and its blast shakes the camera.
     this.renderer.toneMappingExposure *= 1 + 2.4 * this.atom.flash;
     this.camera.position.add(this.disasters.shake);

@@ -1,0 +1,71 @@
+/**
+ * City Life on the page (docs/plans/city-life.md): the residents, the newspaper and the sticker book of the
+ * city on this page, in one place (`game.life`), so the game itself has one line for them all. A part whose
+ * feature isn't ready (`CITY_LIFE`) is made but never called, so nothing of it runs or is kept.
+ *
+ * Festivals and life on the water have no part here: they are the sim's, drawn from the frame's stats.
+ */
+import type { Game } from '../game';
+import type { SaveMeta } from '../sim/save';
+import type { FrameDiff } from '../sim/protocol';
+import { lifeReady } from '../data/cityLife';
+import { dateOf } from '../sim/time';
+import { People } from './people';
+import { Paper } from './paper';
+import { StickerBook } from './stickers';
+
+/** What a part may be told. All but the city's opening are optional. */
+export interface LifePart {
+  /** The player's city has opened, from a save (its meta) or founded (null). */
+  begin(meta: SaveMeta | null): void;
+  /** A frame of the player's city arrived, about 20 a second: keep it light. */
+  frame?(diff: FrameDiff): void;
+  /** Month `k` (months since the city was founded) has closed. */
+  month?(k: number): void;
+  /** The city is being saved: put what goes beside it in its meta. */
+  save?(meta: SaveMeta): void;
+}
+
+export class CityLife {
+  readonly people: People;
+  readonly paper: Paper;
+  readonly stickers: StickerBook;
+  private monthNow = -1;
+
+  constructor(private readonly game: Game) {
+    this.people = new People(game);
+    this.paper = new Paper(game);
+    this.stickers = new StickerBook(game);
+  }
+
+  private parts(): LifePart[] {
+    const out: LifePart[] = [];
+    if (lifeReady('people')) out.push(this.people);
+    if (lifeReady('paper')) out.push(this.paper);
+    if (lifeReady('stickers')) out.push(this.stickers);
+    return out;
+  }
+
+  /** The city on this page is the player's to live in (not the menu's town, a visit, a lesson or a replay). */
+  begin(meta: SaveMeta | null): void {
+    this.monthNow = dateOf(this.game.world.stats.tick).totalMonths;
+    for (const p of this.parts()) p.begin(meta);
+  }
+
+  frame(diff: FrameDiff): void {
+    if (this.monthNow < 0) return;
+    const parts = this.parts();
+    if (!parts.length) return;
+    for (const p of parts) p.frame?.(diff);
+    const k = dateOf(diff.tick).totalMonths;
+    if (k === this.monthNow) return;
+    // (A jump of several months, in a fast-forward or a slow page, closes only the last of them.)
+    this.monthNow = k;
+    for (const p of parts) p.month?.(k - 1);
+  }
+
+  save(meta: SaveMeta): void {
+    if (this.monthNow < 0) return;
+    for (const p of this.parts()) p.save?.(meta);
+  }
+}

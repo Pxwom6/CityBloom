@@ -1,4 +1,8 @@
 import { TUTORIAL, TUTORIAL_EVENTS } from './tutorial';
+import type { PeopleReport } from './people';
+import type { PaperReport } from './paper';
+import type { StickersReport } from './stickers';
+import { festivalsView, waterView, type FestivalsView, type WaterView } from './lifeView';
 import { cleanTarget, fromBase64 } from './myBuildings';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
 import type { FriendsWarClient } from './friendsWar';
@@ -351,6 +355,16 @@ export interface TestApi {
   getAtomFx(): AtomStats;
   /** The fallout in the city and what the map's tooltip would say at a spot (the `fallout` query). */
   getFallout(x?: number, z?: number): Promise<FalloutQuery>;
+  /**
+   * City Life (docs/plans/city-life-parts.md): the residents followed and their diaries, the newspaper's
+   * issues, the sticker book, the festivals and the stadium's season, and the ferries and the beach. Each
+   * says whether its feature is `ready` for players; what each tells is its own file's to change.
+   */
+  getPeople(): PeopleReport;
+  getPaper(): PaperReport;
+  getStickers(): StickersReport;
+  getFestivals(): Promise<FestivalsView>;
+  getWaterLife(): Promise<WaterView>;
   /** Diplomacy (M36): wars, pacts, proposals, the neighbours' standing; null with war off. */
   getDiplomacy(): DiplomacySummary | null;
   /**
@@ -1272,6 +1286,11 @@ export function installTestApi(game: Game): TestApi {
         .map((u) => ({ id: u.id, kind: u.kind, away: !!u.away, ready: u.ready ?? null, hp: u.hp })),
     }),
     getLedger: () => game.client.query<BudgetReport>({ type: 'budget' }),
+    getPeople: () => game.life.people.report(),
+    getPaper: () => game.life.paper.report(),
+    getStickers: () => game.life.stickers.report(),
+    getFestivals: () => festivalsView(game),
+    getWaterLife: () => waterView(game),
     getAtom: () => {
       const st = game.world.stats;
       const a = st.war?.atom ?? null;

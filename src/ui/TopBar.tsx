@@ -12,6 +12,7 @@ import { AdvisorsButton } from './Advisors';
 import { CityButton } from './CityPanel';
 import { HistoryButton } from './History';
 import { RegionButton } from './Region';
+import { LifeButtons } from './Life';
 import { NotificationsButton } from './Notifications';
 import { RoomChip } from './Friends';
 import { topbarFolds, topbarRows, type TopbarFold } from './layout';
@@ -161,6 +162,7 @@ export function TopBar() {
           <CityButton />
           <HistoryButton />
           <RegionButton />
+          <LifeButtons />
           <AdvisorsButton />
           <NotificationsButton />
           <WarRoomButton />

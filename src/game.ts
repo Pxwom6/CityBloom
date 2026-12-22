@@ -115,6 +115,8 @@ import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
 import { ChallengeClient, keepBest, loadGroups, type ChallengeNow, type PostReply } from './client/challenge';
 import type { ChallengeDef } from './data/challenges';
 import { TimelapseRecorder } from './client/timelapse';
+import { CityLife } from './client/cityLife';
+import { lifeNotice } from './client/lifeNotices';
 import { MyBuildings, REGION_MODEL_CHARS } from './client/myBuildings';
 import { RoomModels } from './client/roomModels';
 import { WorkshopState } from './client/workshopState';
@@ -289,6 +291,10 @@ export class Game {
     | 'battleMap'
     /** My Buildings (M46): the player's own models. */
     | 'buildings'
+    /** City Life: the residents followed, the newsstand, the sticker book (`src/ui/Life.tsx`). */
+    | 'people'
+    | 'paper'
+    | 'stickers'
     | null = null;
   /** The panel that was open before the last change, so a double click doesn't bring it back. */
   private panelBefore: Game['panel'] = null;
@@ -405,6 +411,7 @@ export class Game {
       if (!this.inMenu() && !this.readOnly) this.match.frame(diff.stats.tick, diff.stats.population);
       // The city's own race for the atom bomb (M40): the region hears when its stage changes.
       if (!this.inMenu() && !this.readOnly && !this.net) this.atomRegion.frame(diff.stats.war?.atom?.stage);
+      if (!this.inMenu() && !this.readOnly) this.life.frame(diff);
       const sel = this.selected;
       if (sel?.kind === 'building' && diff.buildings) {
         if (diff.buildings.removed.includes(sel.id)) this.select(null);
@@ -857,6 +864,8 @@ export class Game {
   viewerStart = 0;
   /** Watching a battle away from the city (M35, `?battle=`): its record and the slot to go back to. */
   viewing: { record: BattleRecord; back: string | null } | null = null;
+  /** City Life on the page: the residents, the newspaper and the sticker book. */
+  readonly life = new CityLife(this);
   /** The city's timelapse (M45): small frames from fixed views, kept on this device as it plays. */
   readonly timelapse = new TimelapseRecorder(this);
   /** Make timelapse's card is open (M45). */
@@ -1835,7 +1844,10 @@ export class Game {
     // A depot or station, or a stop (M20), shows the line it runs or is on.
     const line =
       sel?.kind === 'civic'
-        ? this.world.lines.find((l) => l.depot === sel.id || (l.mode === 'train' && l.stops.includes(sel.id)))
+        ? this.world.lines.find(
+            (l) =>
+              l.depot === sel.id || ((l.mode === 'train' || l.mode === 'ferry') && l.stops.includes(sel.id)),
+          )
         : sel?.kind === 'stop'
           ? this.world.lines.find((l) => l.mode !== 'train' && l.stops.includes(sel.id))
           : undefined;
@@ -2007,6 +2019,9 @@ export class Game {
       const civicName = () => nameOf(e.id);
       // The city's own bomb: a strike put to the room, a launch held, a bomb gone (`atomNotices.ts`).
       const atomEvent = atomEventNotice(e);
+      // City Life: festivals, match days and the water (`lifeNotices.ts`).
+      const life = lifeNotice(e);
+      if (life) this.notice(life.key, life.text, life.tone, at, life.toast);
       if (e.kind === 'closed')
         this.notice('closed', 'A business closed: no power or water for 12 hours.', 'bad', at);
       else if (e.kind === 'abandoned')
@@ -2531,6 +2546,7 @@ export class Game {
       ground: q.ground,
       closeShadowHz: q.closeShadowHz,
       units: q.units,
+      quality: s.quality,
     });
     this.renderer.calm.reduceFlashes = s.reduceFlashes;
     this.renderer.controller.edgeScroll = s.edgeScroll;
@@ -2675,6 +2691,8 @@ export class Game {
       // And the players' own models its buildings wear, so it opens anywhere with them (M46).
       const models = this.buildings.forSave(this.looksInCity());
       if (models.length) s.meta.models = models;
+      // And the residents the player follows (City Life).
+      this.life.save(s.meta);
       // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
       s.meta.city = this.city.id;
       let info: SlotInfo;

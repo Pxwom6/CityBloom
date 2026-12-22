@@ -567,6 +567,11 @@
 .mpause-body > * {
   flex: none;
 }
+/* More under the last button in sight (set by the menu as it scrolls). */
+.mpause-body:is([data-more='end'], [data-more='both']) {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 1.7rem), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 1.7rem), transparent);
+}
 .mpause-go {
   display: flex;
   flex-direction: column;
@@ -674,7 +679,10 @@
 }
 .mpause-quiet {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(clamp(50% - var(--space-2), (13rem - 100%) * 999, 100%), 1fr)
+  );
   gap: 0 var(--space-2);
 }
 /* (Big text takes a second line rather than lose its end.) */
@@ -739,9 +747,16 @@
   min-height: 4.4rem;
   font-size: var(--font-size-sm);
 }
-#ui[data-phone] .mpause-friends:has(> :nth-child(2)) {
-  grid-auto-flow: row;
-  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+/* Side by side, the one with more to say wider; on a small phone with big text, one over the other. */
+#ui[data-phone] .mpause-friends {
+  display: flex;
+  flex-wrap: wrap;
+}
+#ui[data-phone] .mpause-friends > :first-child {
+  flex: 0.82 1 5.9rem;
+}
+#ui[data-phone] .mpause-friends > :nth-child(2) {
+  flex: 1.18 1 8rem;
 }
 #ui[data-phone] .mpause-friends .mbtn {
   gap: 0.5rem;

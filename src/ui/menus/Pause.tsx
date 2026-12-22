@@ -1,6 +1,6 @@
 import { relayUrl } from '../../net/multiplayer';
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MAP_SIZE } from '../../data/world';
 import { MONTH_NAMES, dateOf, formatDate } from '../../sim/time';
 import { busiestCell } from '../../client/timelapseThin';
@@ -9,6 +9,7 @@ import { isPhone, type Game } from '../../game';
 import type { CameraPose } from '../../render/camera';
 import { formatNumber, useGame, useGameUpdates } from '../hooks';
 import { IconBolt, IconBook, IconCity, IconFolder, IconInstall, IconPause, IconSpeed1 } from '../icons';
+import { moreOf } from '../layout';
 import { ImportInput } from './common';
 import { keptWhile } from './keptWhile';
 import {
@@ -31,6 +32,24 @@ type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
 export function PauseMenu() {
   const game = useGameUpdates(250);
   const file = useRef<HTMLInputElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  // Where the buttons don't all fit (big text on a phone) the last in sight fades, so the rest aren't a secret.
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const mark = () => {
+      el.dataset.more = moreOf(el.scrollTop, el.clientHeight, el.scrollHeight);
+    };
+    mark();
+    el.addEventListener('scroll', mark, { passive: true });
+    const watch = new ResizeObserver(mark);
+    watch.observe(el);
+    for (const child of el.children) watch.observe(child);
+    return () => {
+      el.removeEventListener('scroll', mark);
+      watch.disconnect();
+    };
+  }, []);
   // A quick match's clock doesn't stop for menus (M43), and its city is kept only from the results.
   const inMatch = game.match.active && !game.match.kept;
   // A shared city doesn't pause for menus: it runs at the room's speed (review, minor).
@@ -51,7 +70,7 @@ export function PauseMenu() {
         }
       />
       <nav class="mpause-main" aria-label="Menu">
-        <div class="mpause-body">
+        <div class="mpause-body" ref={body}>
           <div class="mpause-go">
             <button
               class="mbtn primary mpause-resume"

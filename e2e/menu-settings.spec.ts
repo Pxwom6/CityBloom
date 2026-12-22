@@ -325,6 +325,14 @@ for (const orient of ['portrait', 'landscape'] as const) {
         expect(await misfits(page), `pause menu, a tutorial waiting, at ${s}`).toEqual([]);
         await expect(page.getByTestId('pause-quit'), `the way out at ${s}`).toBeInViewport({ ratio: 1 });
       }
+      // Buttons under the ones in sight are hinted at, until they're reached.
+      const buttons = page.locator('.mpause-body');
+      await size(1.4);
+      await expect(buttons).toHaveAttribute('data-more', 'end');
+      await page.getByTestId('pause-report').scrollIntoViewIfNeeded();
+      await expect(buttons).toHaveAttribute('data-more', 'start');
+      await size(1);
+      await expect(buttons).toHaveAttribute('data-more', '');
       await page.getByTestId('pause-settings').tap();
       for (const s of sizes) {
         await size(s);

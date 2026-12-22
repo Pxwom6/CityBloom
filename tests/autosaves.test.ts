@@ -271,3 +271,21 @@ describe('a friend’s room and the player’s own autosave', () => {
     expect((await saves.listSlots()).map((s) => s.slot)).toEqual(['auto-room7KQ2MX']);
   });
 });
+
+describe('a save as a file, to give away', () => {
+  it('says nothing that would let whoever opens it into a friend’s room or a region', () => {
+    const invite = 'A7KQ2M-BCDF-GHJK-MNPQ';
+    const meta = { ...base.meta, city: auto.roomCity('7KQ2MX').id, timelapse: 'room-7KQ2MX' };
+    const save = { ...base, meta: { ...meta, region: { invite, slot: 1 } } };
+    const file = saves.forFile(save);
+    expect(JSON.stringify(file.meta)).not.toMatch(/7KQ2MX|A7KQ2M/);
+    expect(file.state).toBe(base.state);
+    // The save itself keeps them: it is how its own browser comes back.
+    expect(save.meta).toMatchObject({ city: 'room7KQ2MX', timelapse: 'room-7KQ2MX', region: { invite } });
+  });
+
+  it('keeps what is the city’s own', () => {
+    const own = { ...base, meta: { ...base.meta, city: auto.newCity().id, timelapse: 'k3f9' } };
+    expect(saves.forFile(own).meta).toEqual(own.meta);
+  });
+});

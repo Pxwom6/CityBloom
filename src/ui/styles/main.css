@@ -2998,8 +2998,12 @@ body {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
-.policy.locked {
+/* Not open yet: the box and the name step back, and every word stays easy to read. */
+.policy.locked input {
   opacity: 0.55;
+}
+.policy.locked .policy-name {
+  color: var(--color-text-muted);
 }
 .policy.on .policy-name {
   color: var(--color-accent-strong);
@@ -3011,17 +3015,19 @@ body {
   padding: var(--space-2) 0;
   border-bottom: 1px dashed var(--color-border);
   font-size: var(--font-size-sm);
-  opacity: 0.5;
+}
+/* Not earned yet: a faint cup and a quieter name, over what it asks for at full strength. */
+.achievement:not(.got) strong {
+  color: var(--color-text-muted);
 }
 .achievement svg {
   flex: none;
   color: var(--color-text-muted);
-}
-.achievement.got {
-  opacity: 1;
+  opacity: 0.45;
 }
 .achievement.got svg {
   color: #d9a938;
+  opacity: 1;
 }
 
 /* Milestone banner */
@@ -3332,7 +3338,7 @@ body {
   color: var(--color-positive);
 }
 .promise-state.not {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 .note.warn {
   color: var(--color-negative);
@@ -4133,7 +4139,7 @@ body {
   background: var(--color-surface-strong);
 }
 .room-line {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   font-weight: var(--font-weight-medium);
 }
 .room-players {
@@ -4434,8 +4440,11 @@ body {
 .war-group strong {
   font-size: var(--font-size-lg);
 }
+/* None of them: an empty outline where the others are filled. */
 .war-group.none {
-  opacity: 0.5;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text-muted);
 }
 .war-base h4,
 .war-rivals h4 {
@@ -4584,7 +4593,10 @@ body {
   border-color: var(--color-accent);
 }
 .research-tier.locked {
-  opacity: 0.7;
+  border-style: dashed;
+}
+.research-tier.locked strong {
+  color: var(--color-text-muted);
 }
 .research-tier-head {
   display: flex;
@@ -4635,7 +4647,8 @@ body {
   border-color: var(--color-positive);
 }
 .supers-slot.off {
-  opacity: 0.55;
+  border-style: dashed;
+  color: var(--color-text-muted);
 }
 #ui[data-width='xs'] .supers-strip {
   grid-template-columns: repeat(2, 1fr);
@@ -5117,8 +5130,8 @@ body {
   background: var(--color-warning);
   border-color: var(--color-warning);
 }
-.atom-row.todo {
-  opacity: 0.7;
+.atom-row.todo strong {
+  color: var(--color-text-muted);
 }
 .atom-row-body {
   flex: 1;
@@ -5225,7 +5238,7 @@ body {
   margin: 0;
 }
 .atom-first {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   font-weight: var(--font-weight-bold);
 }
 .atom-race ul {
@@ -5349,7 +5362,7 @@ body {
   color: var(--color-positive);
 }
 .atom-dome.warn {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 .atom-dome.bad {
   color: var(--color-negative);
@@ -5793,7 +5806,7 @@ body {
   color: var(--color-positive);
 }
 .viewer-check.differs {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 /* Allies sending help into a friend's live battle (M39 step 6): the picker, and how the force is getting on. */

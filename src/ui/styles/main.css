@@ -6293,9 +6293,10 @@ body {
 #ui[data-phone] .debug {
   left: var(--edge-left);
 }
-/* A sheet a finger just opened (or a card that wants an answer) is on top of whatever stands there, notices included, and sideways the
-   tutorial's card or a tip moves beside it (`--edge-left`): even folded to a line the card lay across the
-   Build sheet's first row, so the step that asks for a power plant couldn't be done. */
+/* A sheet a finger just opened, or a card that wants an answer, is on top of whatever stands there, notices
+   included, and sideways the tutorial's card or a tip moves beside it (`--edge-left`): even folded to a
+   line the card lay across the Build sheet's first row, so the step that asks for a power plant couldn't
+   be done. */
 #ui[data-phone] .toolbar-wrap.sheet-open {
   z-index: calc(var(--z-panel) + 1);
 }
@@ -6483,8 +6484,8 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
-/* The war room's tabs: one row that scrolls (eleven of them took three rows of a short screen); which way there
-   is more fades out, as the tool options do (`markMore`), and the open one is brought into view. */
+/* The war room's tabs: one row that scrolls (eleven of them took three rows of a short screen). The end with
+   more fades out, as the tool options' does (`markMore`), and the open one is brought into view. */
 #ui[data-phone] .war-room .tabs {
   flex-wrap: nowrap;
   overflow-x: auto;

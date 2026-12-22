@@ -496,7 +496,7 @@ test.describe('the tutorial card sideways', () => {
       expect(await covered(sheet), `under something in ${button}`).toEqual([]);
       const r = (await card.boundingBox())!;
       expect(r.x + r.width, 'the card on the screen').toBeLessThanOrEqual(page.viewportSize()!.width);
-      await page.getByTestId(button).tap();
+      await pressAgain(page, button, 'tap');
       await expect(page.locator(sheet)).toHaveCount(0);
     }
     errs.check();

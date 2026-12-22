@@ -257,6 +257,13 @@ for (const [key, name] of PHONES)
         await page.getByTestId('inspector').getByLabel('Close').tap();
         await expect(page.getByTestId('inspector')).toHaveCount(0);
 
+        // "Show me" shows it: the sheet it was pressed in steps aside.
+        await openPanel(page, 'advisors');
+        await page.getByTestId('advice-show').first().tap();
+        await expect(page.getByTestId('advisors')).toHaveCount(0);
+        await nothingCovered(page, 'what an advisor showed');
+        await page.getByLabel('Hide data map').tap();
+
         // What was tapped low on the screen comes out from under its card.
         await page.evaluate(() => window.__game!.setCamera('city'));
         await page.waitForTimeout(600);

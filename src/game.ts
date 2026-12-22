@@ -1698,10 +1698,10 @@ export class Game {
    * A phone has room for one sheet at a time (the polish update): a panel, what was tapped on the map, or
    * the bar's own (Build, More, the maps), so opening one puts the others away. A building tapped with the
    * Advisors open had its card come up underneath them, and a tool picked with the budget open had
-   * nowhere to be used. `keep` is what is being opened; `but` is a panel that comes with the tool being
-   * picked. True when a panel was closed.
+   * nowhere to be used. `keep` is what is being opened, or shown ('map'); `but` is a panel that comes with
+   * the tool being picked. True when a panel was closed.
    */
-  oneSheet(keep: 'panel' | 'card' | 'bar' | 'tool', but?: Game['panel']): boolean {
+  oneSheet(keep: 'panel' | 'card' | 'bar' | 'tool' | 'map', but?: Game['panel']): boolean {
     if (!isPhone()) return false;
     if (keep !== 'bar' && this.popup) this.openPopup(null);
     // (The Districts panel goes with its tool.)
@@ -3241,6 +3241,8 @@ export class Game {
 
   flyTo(at: { x: number; z: number }, map?: string): void {
     this.following = 0;
+    // (On a phone "Show me" flew to a spot under the very sheet it was pressed in.)
+    this.oneSheet('map');
     const cur = this.renderer.controller.goal;
     this.renderer.controller.setPose(
       {

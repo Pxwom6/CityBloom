@@ -2352,9 +2352,6 @@ body {
 .city-btn {
   padding: var(--space-1) var(--space-2);
 }
-.city-btn.active {
-  background: var(--color-accent-soft);
-}
 .milestone-card {
   padding: var(--space-3);
   border: 1px solid var(--color-border);
@@ -2382,6 +2379,8 @@ body {
   margin: var(--space-2) 0 0;
   padding-left: 1.2em;
   columns: 2;
+  /* (Room for the second column's bullets, which hang to the left of it.) */
+  column-gap: 1.8em;
   font-size: var(--font-size-xs);
 }
 .city-stats {

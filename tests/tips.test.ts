@@ -326,10 +326,11 @@ describe('tips for City Life', () => {
     population?: number;
     beach?: boolean;
     issues?: number;
+    unread?: boolean;
   }) =>
     ({
       challengeDef: null,
-      life: { paper: { issues: Array(o.issues ?? 0).fill({}) } },
+      life: { paper: { issues: Array(o.issues ?? 0).fill({}), unread: !!o.unread } },
       world: {
         beach: o.beach ? new Uint8Array(4) : null,
         civics: new Map((o.civics ?? []).map((c, k) => [k, c])),
@@ -345,7 +346,10 @@ describe('tips for City Life', () => {
   const says = (id: string, o: Parameters<typeof city>[0]) => tip(id).when(city(o));
 
   it('the paper’s first issue, a festival to choose, the stadium’s team, a pier, a beach and a river pump', () => {
-    expect([says('paper', {}), says('paper', { issues: 1 })]).toEqual([false, true]);
+    // (Nobody who has opened the paper is told there is one.)
+    expect(says('paper', {})).toBe(false);
+    expect(says('paper', { issues: 1, unread: true })).toBe(true);
+    expect(says('paper', { issues: 1 })).toBe(false);
     // Big enough, with a park, and nothing chosen.
     const park = { def: 'park_small' };
     expect(says('festivals', { peak: 700, civics: [park] })).toBe(false);

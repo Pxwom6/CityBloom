@@ -951,12 +951,12 @@ export const TIPS: Tip[] = [
   },
   // City Life.
   {
-    // The first issue is out.
+    // An issue is out and hasn't been opened (whoever has read one needs no telling).
     id: 'paper',
     text:
       'Your town has a newspaper. It comes out at the end of every month, and prints only what really ' +
       'happened, biscuits aside. The newspaper button in the top bar opens it; Share makes a picture of the page.',
-    when: (g) => lifeReady('paper') && g.life.paper.issues.length > 0,
+    when: (g) => lifeReady('paper') && g.life.paper.unread,
   },
   {
     // Big enough to hold a festival, somewhere to hold it, and none chosen.

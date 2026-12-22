@@ -1,6 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { shot, watchErrors, clickMain } from './helpers';
-import { frames, openScenario, pauseMenu, placeFromToolbar, screen, settings, state, untilHour } from './ui';
+import {
+  frames,
+  openScenario,
+  pauseMenu,
+  placeFromToolbar,
+  screen,
+  settings,
+  settingsTab,
+  state,
+  untilHour,
+} from './ui';
 
 test('M22: Long Winter through the UI: the weather panel, locked settings, a coal plant and a depot from the toolbar, snow and ploughs', async ({
   page,
@@ -31,6 +41,7 @@ test('M22: Long Winter through the UI: the weather panel, locked settings, a coa
   // --- Settings: the scenario sets its own seasons and weather, so they're locked. ---
   await pauseMenu(page);
   await page.getByTestId('pause-settings').click();
+  await settingsTab(page, 'game');
   await expect(page.getByTestId('set-seasons')).toBeDisabled();
   await expect(page.getByTestId('weather-intensity-2')).toBeDisabled();
   await expect(page.getByTestId('settings-screen')).toContainText('this scenario sets its own');
@@ -179,6 +190,7 @@ test('M22: Long Winter through the UI: the weather panel, locked settings, a coa
   // --- With the scenario won, Settings change this city's weather. ---
   await pauseMenu(page);
   await page.getByTestId('pause-settings').click();
+  await settingsTab(page, 'game');
   await expect(page.getByTestId('set-seasons')).toBeEnabled();
   await page.getByTestId('set-seasons').uncheck();
   await expect.poll(async () => (await state(page)).weather.seasons).toBe(false);

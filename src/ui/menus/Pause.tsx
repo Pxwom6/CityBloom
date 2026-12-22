@@ -1,114 +1,186 @@
 import { relayUrl } from '../../net/multiplayer';
-import { useRef } from 'preact/hooks';
-import { dateOf, formatDate } from '../../sim/time';
+import type { ComponentChildren, JSX } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { MAP_SIZE } from '../../data/world';
+import { MONTH_NAMES, dateOf, formatDate } from '../../sim/time';
+import { busiestCell } from '../../client/timelapseThin';
 import { exportSave } from '../../client/saves';
-import { useGame } from '../hooks';
+import { isPhone, type Game } from '../../game';
+import type { CameraPose } from '../../render/camera';
+import { formatNumber, useGame, useGameUpdates } from '../hooks';
+import { IconBolt, IconBook, IconCity, IconFolder, IconInstall, IconPause, IconSpeed1 } from '../icons';
 import { ImportInput } from './common';
+import {
+  IconBug,
+  IconBulb,
+  IconDoor,
+  IconExport,
+  IconLaptop,
+  IconPeople,
+  IconSave,
+  IconSliders,
+} from './SettingsIcons';
 
+type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
+
+/**
+ * The pause menu (the menu refresh): a postcard of the city on top, then Resume, what's used most as big
+ * buttons, friends, the rarer things quieter, and the way out last, which says the city is saved.
+ */
 export function PauseMenu() {
-  const game = useGame();
+  const game = useGameUpdates(250);
   const file = useRef<HTMLInputElement>(null);
-  const st = game.world.stats;
   // A quick match's clock doesn't stop for menus (M43), and its city is kept only from the results.
   const inMatch = game.match.active && !game.match.kept;
+  // A shared city doesn't pause for menus: it runs at the room's speed (review, minor).
   const running = !!game.net || inMatch;
+  // A neighbour's city seen read-only is never saved here (F5); nor a match city mid-match (M43).
+  const keeps = !game.readOnly && !inMatch;
   return (
-    <div class="shell-card panel pause-menu" data-testid="pause-menu">
-      <header>
-        {/* A shared city doesn't pause for menus: it runs at the room's speed (review, minor). */}
-        <h2>{running ? 'Menu' : 'Paused'}</h2>
-        <span class="muted">
-          {st.cityName} · {formatDate(dateOf(st.tick))}
-          {game.net && ' · the city keeps running for everyone'}
-          {inMatch && ' · the match’s clock keeps running'}
-        </span>
-      </header>
-      <nav class="shell-nav compact">
-        <button class="shell-btn primary" data-testid="pause-resume" onClick={() => game.resume()}>
+    <div class="mscreen mpause" data-testid="pause-menu" data-tint="blue">
+      <Postcard
+        game={game}
+        title={running ? 'Menu' : 'Paused'}
+        note={
+          [
+            game.net && 'The city keeps running for everyone',
+            inMatch && 'The match’s clock keeps running',
+          ].filter(Boolean)[0]
+        }
+      />
+      <nav class="mpause-body" aria-label="Menu">
+        <button class="mbtn primary mpause-resume" data-testid="pause-resume" onClick={() => game.resume()}>
+          <IconSpeed1 />
           <span>{running ? 'Back to the city' : 'Resume'}</span>
         </button>
         {/* The tutorial left for now (M42) carries on from the step it was on. */}
         {game.settings.tutorialStep >= 0 && game.settings.tutorialAway && (
           <button
-            class="shell-btn"
+            class="mbtn"
             data-testid="pause-tutorial"
             onClick={() => {
               game.continueTutorial();
               game.resume();
             }}
           >
-            <span>Continue the tutorial</span>
-            <small>step {game.settings.tutorialStep + 1}</small>
+            <IconBook />
+            <span>
+              Continue the tutorial <small>step {game.settings.tutorialStep + 1}</small>
+            </span>
           </button>
         )}
-        {/* A neighbour's city seen read-only is never saved here (F5); nor a match city mid-match (M43). */}
-        {!game.readOnly && !inMatch && (
-          <>
-            <button class="shell-btn" data-testid="pause-save" onClick={() => game.openScreen('save')}>
-              <span>Save city…</span>
-            </button>
-            <button
-              class="shell-btn"
-              data-testid="menu-save"
-              disabled={game.saving}
-              onClick={() => void game.saveTo('quick', 'Quick save')}
-            >
-              <span>Quick save</span>
-            </button>
-          </>
-        )}
-        {!inMatch && (
-          <button class="shell-btn" data-testid="pause-load" onClick={() => game.openScreen('load')}>
-            <span>Load city…</span>
-          </button>
-        )}
-        <button class="shell-btn" data-testid="pause-settings" onClick={() => game.openScreen('settings')}>
-          <span>Settings</span>
-        </button>
-        <button class="shell-btn quiet" data-testid="pause-submit" onClick={() => game.openSubmit()}>
-          <span>Send an idea</span>
-        </button>
-        <button class="shell-btn quiet" data-testid="pause-report" onClick={() => game.openScreen('report')}>
-          <span>Report a problem</span>
-        </button>
-        {!game.net && !game.readOnly && !game.region && <InviteButtons />}
-        <div class="shell-row">
-          {!game.readOnly && !inMatch && (
-            <button
-              class="shell-btn"
-              data-testid="pause-export"
-              onClick={async () => {
-                if ((await exportSave(await game.client.save())) !== 'cancelled') game.backedUp();
-              }}
-            >
-              <span>Export to file</span>
-            </button>
+        <div class="mpause-tiles">
+          {keeps && (
+            <>
+              <Tile
+                icon={IconSave}
+                label="Save city…"
+                testid="pause-save"
+                go={() => game.openScreen('save')}
+              />
+              <Tile
+                icon={IconBolt}
+                label={game.saving ? 'Saving…' : 'Quick save'}
+                testid="menu-save"
+                disabled={game.saving}
+                go={() => void game.saveTo('quick', 'Quick save')}
+              />
+            </>
           )}
           {!inMatch && (
-            <button class="shell-btn" data-testid="pause-import" onClick={() => file.current?.click()}>
-              <span>Import file</span>
-            </button>
+            <Tile
+              icon={IconFolder}
+              label="Load city…"
+              testid="pause-load"
+              go={() => game.openScreen('load')}
+            />
           )}
+          <Tile
+            icon={IconSliders}
+            label="Settings"
+            testid="pause-settings"
+            go={() => game.openScreen('settings')}
+          />
         </div>
-        <button class="shell-btn quiet" data-testid="pause-quit" onClick={() => void game.quitToMenu()}>
-          <span>{inMatch ? 'Leave the match' : 'Quit to main menu'}</span>
-          <small>
-            {inMatch
-              ? game.match.kind === 'p2p' && game.match.isHost
-                ? 'The match ends for everyone: it runs in this browser.'
-                : 'You’re out of the match; it goes on for the others.'
-              : game.readOnly
-                ? 'You were only visiting: nothing is saved.'
-                : game.net?.host
-                  ? 'The room closes for everyone: it runs in this browser. Your city is autosaved first.'
-                  : game.net
-                    ? 'You leave the room; the city carries on for the others. A copy is autosaved here first.'
-                    : 'Your city is autosaved first.'}
-          </small>
+        {!game.net && !game.readOnly && !game.region && <InviteButtons />}
+        <div class="mpause-quiet">
+          {keeps && (
+            <Quiet
+              icon={IconExport}
+              label="Export to file"
+              testid="pause-export"
+              go={async () => {
+                if ((await exportSave(await game.client.save())) !== 'cancelled') game.backedUp();
+              }}
+            />
+          )}
+          {!inMatch && (
+            <Quiet
+              icon={IconInstall}
+              label="Import file"
+              testid="pause-import"
+              go={() => file.current?.click()}
+            />
+          )}
+          <Quiet icon={IconBulb} label="Send an idea" testid="pause-submit" go={() => game.openSubmit()} />
+          <Quiet
+            icon={IconBug}
+            label="Report a problem"
+            testid="pause-report"
+            go={() => game.openScreen('report')}
+          />
+        </div>
+        <button class="mpause-quit" data-testid="pause-quit" onClick={() => void game.quitToMenu()}>
+          <IconDoor />
+          <span>
+            <strong>{inMatch ? 'Leave the match' : 'Quit to main menu'}</strong>
+            <small>
+              {inMatch
+                ? game.match.kind === 'p2p' && game.match.isHost
+                  ? 'The match ends for everyone: it runs in this browser.'
+                  : 'You’re out of the match; it goes on for the others.'
+                : game.readOnly
+                  ? 'You were only visiting: nothing is saved.'
+                  : game.net?.host
+                    ? 'The room closes for everyone: it runs in this browser. Your city is autosaved first.'
+                    : game.net
+                      ? 'You leave the room; the city carries on for the others. A copy is autosaved here first.'
+                      : game.lessonTown
+                        ? 'A practice town isn’t autosaved.'
+                        : game.world.stats.bankrupt
+                          ? 'A bankrupt city isn’t autosaved: its last save stays as it was.'
+                          : 'Your city is autosaved first.'}
+            </small>
+          </span>
         </button>
       </nav>
       <ImportInput inputRef={file} />
     </div>
+  );
+}
+
+interface ButtonProps {
+  icon: Icon;
+  label: ComponentChildren;
+  testid: string;
+  disabled?: boolean;
+  go: () => void;
+}
+/** A big square button: its picture over its name. */
+function Tile(p: ButtonProps) {
+  return (
+    <button class="mpause-tile" data-testid={p.testid} disabled={p.disabled} onClick={p.go}>
+      <p.icon />
+      <span>{p.label}</span>
+    </button>
+  );
+}
+function Quiet(p: ButtonProps) {
+  return (
+    <button class="mbtn quiet small" data-testid={p.testid} onClick={p.go}>
+      <p.icon />
+      <span>{p.label}</span>
+    </button>
   );
 }
 
@@ -121,9 +193,9 @@ function InviteButtons() {
     if (await game.hostRoom(kind)) game.openPanel('room');
   };
   return (
-    <div class="shell-row">
+    <div class="mpause-friends">
       <button
-        class="shell-btn"
+        class="mbtn"
         data-testid="pause-invite"
         title={
           online
@@ -132,19 +204,126 @@ function InviteButtons() {
         }
         onClick={() => void host(online ? 'online' : 'p2p')}
       >
-        <span>Invite friends</span>
-        <small>{online ? 'an online room' : 'from this computer'}</small>
+        <IconPeople />
+        <span>
+          Invite friends
+          <small>{online ? 'online room' : isPhone() ? 'from this phone' : 'from this computer'}</small>
+        </span>
       </button>
       {online && (
         <button
-          class="shell-btn"
+          class="mbtn"
           data-testid="pause-invite-p2p"
           title="Friends connect straight to this browser, so they can see your internet (IP) address; an online room doesn't share it"
           onClick={() => void host('p2p')}
         >
-          <span>Host on this computer</span>
+          <IconLaptop />
+          <span>
+            {isPhone() ? 'Host on this phone' : 'Host on this computer'}
+            <small>shares your IP address</small>
+          </span>
         </button>
       )}
     </div>
+  );
+}
+
+/** The postcard's picture, kept while the menu's own screens (Settings, Save) stand over it. */
+let kept: HTMLCanvasElement | null = null;
+const PHOTO = { width: 960, height: 400, hour: 15 };
+/** Below this many frames a second, two more frames for a picture would hold the menu up. */
+const PHOTO_FPS = 6;
+
+/** Where the photographer stands: before the busiest part of town, closer in a smaller one. */
+function photoPose(game: Game): CameraPose {
+  const w = game.world;
+  const busy = busiestCell(w.buildings.values());
+  const road = w.netState.nodes.get(w.highway.connect);
+  const at = busy ?? { x: (road?.x ?? MAP_SIZE / 2) + 200, z: road?.z ?? MAP_SIZE / 2 };
+  const distance = Math.min(620, 260 + Math.sqrt(w.buildings.size) * 9);
+  return { x: at.x, z: at.z, distance, yaw: 0.55, tilt: -0.22 };
+}
+
+/** The top of the menu: "Greetings from" the city, over a photograph of it, with a stamp. */
+function Postcard({ game, title, note }: { game: Game; title: string; note?: string | false | null }) {
+  const st = game.world.stats;
+  const date = dateOf(st.tick);
+  const view = useRef<HTMLCanvasElement>(null);
+  const [taken, setTaken] = useState(!!kept);
+  useEffect(() => {
+    const show = () => {
+      if (kept) view.current?.getContext('2d')?.drawImage(kept, 0, 0);
+    };
+    show();
+    // Taken once the menu is up, so pausing is as quick as it was; a slow device keeps the drawn one.
+    const timer =
+      !kept && game.fps >= PHOTO_FPS
+        ? setTimeout(() => {
+            const c = document.createElement('canvas');
+            c.width = PHOTO.width;
+            c.height = PHOTO.height;
+            const ctx = c.getContext('2d');
+            if (!ctx) return;
+            try {
+              game.renderer.captureView(photoPose(game), ctx, PHOTO.width, PHOTO.height, PHOTO.hour);
+              // The player's own view again before anything is shown.
+              game.renderer.frame(0);
+            } catch {
+              return;
+            }
+            kept = c;
+            show();
+            setTaken(true);
+          }, 260)
+        : undefined;
+    return () => {
+      clearTimeout(timer);
+      if (!game.screens.includes('pause')) kept = null;
+    };
+  }, []);
+  return (
+    <header class={`postcard ${taken ? 'taken' : ''}`}>
+      <canvas
+        ref={view}
+        class="postcard-photo"
+        width={PHOTO.width}
+        height={PHOTO.height}
+        aria-hidden="true"
+      />
+      <h2>
+        {title === 'Paused' && <IconPause />}
+        {title}
+      </h2>
+      <span class="postcard-stamp" aria-hidden="true">
+        <span>
+          <IconCity />
+        </span>
+        <svg viewBox="0 0 64 64">
+          <circle cx="32" cy="32" r="27" />
+          <circle cx="32" cy="32" r="20" />
+          <text x="32" y="31">
+            {MONTH_NAMES[date.month]!.toUpperCase()}
+          </text>
+          <text x="32" y="42" class="year">
+            YEAR {date.year}
+          </text>
+        </svg>
+      </span>
+      <div class="postcard-words">
+        <span>Greetings from</span>
+        <strong data-testid="pause-city" class={st.cityName.length > 20 ? 'long' : ''}>
+          {st.cityName}
+        </strong>
+        <p>
+          <span>{formatDate(date)}</span>
+          <span>
+            {st.population
+              ? `${formatNumber(st.population)} ${st.population === 1 ? 'resident' : 'residents'}`
+              : 'No residents yet'}
+          </span>
+        </p>
+        {note && <p class="postcard-note">{note}</p>}
+      </div>
+    </header>
   );
 }

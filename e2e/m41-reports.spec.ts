@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { closeContextsAfterEach, newContext, openGame, clickMain } from './helpers';
+import { settingsTab } from './ui';
 
 /**
  * M41, hearing about problems, through the real interface against the local relay (started by the
@@ -106,6 +107,7 @@ test('a deliberate error folds across two pages; with crash reports off nothing 
   // Sam switches crash reports off in Settings → Game: an error then sends nothing at all.
   await sam.keyboard.press('Escape');
   await sam.getByTestId('pause-settings').click();
+  await settingsTab(sam, 'game');
   await expect(sam.getByTestId('set-crash-reports')).toBeChecked();
   await sam.getByTestId('set-crash-reports').uncheck();
   await sam.screenshot({ path: `${OUT}/settings-crash-reports.png` });

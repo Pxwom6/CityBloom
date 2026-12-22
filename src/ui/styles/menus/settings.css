@@ -1,1 +1,836 @@
 /* Settings, the pause menu and Report a problem (the menu refresh, docs/plans/menu-refresh.md); the shared pieces are ../menus.css. */
+
+/* A phone's rule for plain tick boxes (main.css) is stronger than the switch's own size: put it back. */
+#ui .mscreen:is(.msettings, .mreport) input[role='switch'] {
+  width: 2.9rem;
+  height: 1.75rem;
+}
+
+/* ——— Settings: the tabs down the side, one short list each ——— */
+.msettings {
+  width: min(56rem, 100%);
+  /* The same height for every tab, so the lid stays put as they're gone through. */
+  height: min(46.5rem, 100%);
+}
+.msettings .mscreen-body {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.mset-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-3);
+  background: linear-gradient(180deg, #f4f0e5, #efeade);
+  border-right: 1px solid var(--color-border);
+}
+.mset-tabs button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.6rem;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--m-card);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mset-tabs svg {
+  flex: none;
+  width: 1.55rem;
+  height: 1.55rem;
+  color: var(--tint);
+}
+.mset-tabs button > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mset-tabs strong {
+  font-weight: 700;
+  line-height: 1.25;
+}
+.mset-tabs small {
+  color: #5c6773;
+  font-size: var(--font-size-sm);
+  line-height: 1.25;
+}
+@media (hover: hover) {
+  .mset-tabs button:hover:not(.active) {
+    background: rgba(255, 255, 255, 0.6);
+  }
+}
+.mset-tabs button.active {
+  background: var(--tint);
+  color: #fff;
+  box-shadow: 0 3px 0 var(--tint-deep);
+}
+.mset-tabs button.active :is(svg, small) {
+  color: inherit;
+}
+.mset-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-5);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mset-panel > .msection {
+  flex: none;
+  gap: var(--space-2);
+}
+.mset-panel h3 {
+  font-size: 0.95rem;
+}
+/* A heading with a word beside it, and a button at the end of the row. */
+.mset-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem var(--space-3);
+}
+.mset-head > span {
+  flex: 1;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* The settings in one white card, a line between them. */
+.mset-group {
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: #fff;
+  overflow: hidden;
+}
+.mset-group > :is(.mtoggle, .mset-row) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.35rem;
+  padding: 0.35rem var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.mset-group > * + * {
+  border-top: 1px solid var(--color-border) !important;
+}
+.mset-row .mtoggle-text {
+  flex: 1 1 9rem;
+}
+.mset-row.off .mtoggle-text,
+.mset-row.off .mtoggle-icon {
+  opacity: 0.55;
+}
+.mset-row .segmented {
+  flex: none;
+  align-self: center;
+}
+.mset-row .segmented button {
+  min-height: 2.2rem;
+  padding-inline: 0.8rem;
+  font-weight: 600;
+}
+.mset-row .segmented button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* What each quality is for, as pictures. */
+.mset-qualities {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: 3px;
+}
+.mset-panel .msection > small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.mset-qualities .mpick-pic {
+  aspect-ratio: 16 / 9.6;
+}
+.mset-qualities .mpick-text {
+  padding: 0.45rem 0.65rem 0.6rem;
+}
+
+/* A slider like a toy's: a fat groove, a round knob. */
+.mset-slider {
+  flex: 0 1 19rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.mset-slider output {
+  flex: none;
+  width: 3.4rem;
+  padding: 0.15rem 0;
+  border-radius: 99px;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.mscreen .mset-slider input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 2rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+.mset-slider input::-webkit-slider-runnable-track {
+  height: 0.7rem;
+  border-radius: 99px;
+  /* The filled part ends under the knob's middle. */
+  --end: calc(0.75rem + var(--at) * (100% - 1.5rem));
+  background: linear-gradient(90deg, var(--tint) var(--end), #dedacd var(--end));
+  box-shadow: inset 0 1px 2px rgba(20, 30, 40, 0.18);
+}
+.mset-slider input::-moz-range-track {
+  height: 0.7rem;
+  border-radius: 99px;
+  background: #dedacd;
+}
+.mset-slider input::-moz-range-progress {
+  height: 0.7rem;
+  border-radius: 99px;
+  background: var(--tint);
+}
+.mset-slider input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.4rem;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 0.3rem var(--tint),
+    0 2px 5px rgba(20, 30, 40, 0.35);
+}
+.mset-slider input::-moz-range-thumb {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 0.3rem solid var(--tint);
+  border-radius: 50%;
+  background: #fff;
+}
+.mscreen .mset-slider input:disabled {
+  opacity: 0.45;
+  background: none;
+  cursor: default;
+}
+.mset-sample {
+  display: inline-block;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 3px;
+}
+/* How the view moves, as short cards. */
+.mset-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mset-moves li {
+  padding: 0.35rem 0.75rem;
+  border-radius: 99px;
+  background: var(--color-surface-sunken);
+  font-size: var(--font-size-sm);
+}
+.mset-moves span {
+  color: #55616d;
+}
+.mset-moves span::after {
+  content: ' →';
+}
+
+/* Narrow windows and phones held upright: the tabs along the top, a picture over each name. */
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]):not([data-orient='landscape'])
+  .msettings
+  .mscreen-body {
+  display: flex;
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]):not([data-orient='landscape']) .mset-tabs {
+  flex: none;
+  flex-direction: row;
+  padding: var(--space-2) var(--space-2) calc(var(--space-2) + 3px);
+  border-right: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]):not([data-orient='landscape']) .mset-tabs button {
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1rem;
+  min-width: 0;
+  min-height: 3.4rem;
+  padding: 0.3rem 0.2rem;
+  font-size: 0.875rem;
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .mset-tabs small {
+  display: none;
+}
+#ui:is([data-width='xs'], [data-phone][data-orient='portrait']) .mset-qualities {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#ui:is([data-width='xs'], [data-phone][data-orient='portrait']) .mset-qualities .mpick-pic {
+  aspect-ratio: 16 / 8;
+}
+/* The choices under their name, the width of the card, to press with a thumb. */
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .mset-row {
+  flex-wrap: wrap;
+  row-gap: 0.4rem;
+  padding-block: 0.55rem;
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .mset-row .segmented {
+  display: flex;
+  flex: 1 1 100%;
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .mset-row .segmented button {
+  flex: 1 1 auto;
+  padding-inline: 0.4rem;
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .mset-slider {
+  flex: 1 1 100%;
+}
+#ui[data-phone] .msettings {
+  height: 100%;
+}
+#ui[data-phone] .msettings .mscreen-body {
+  padding: 0;
+  gap: 0;
+}
+#ui[data-phone] .mset-panel {
+  padding: var(--space-4) var(--space-3);
+}
+#ui[data-phone][data-orient='landscape'] .msettings .mscreen-body {
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+}
+#ui[data-phone][data-orient='landscape'] .mset-tabs {
+  gap: 2px;
+  padding: var(--space-2);
+  overflow-y: auto;
+}
+#ui[data-phone][data-orient='landscape'] .mset-tabs button {
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-2);
+}
+#ui[data-phone][data-orient='landscape'] .mset-qualities {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+#ui[data-phone][data-orient='landscape'] .mset-qualities .mpick-text {
+  padding-inline: 0.5rem;
+}
+
+/* ——— The pause menu: a postcard, then what to do ——— */
+.mpause {
+  width: min(31rem, 100%);
+}
+.postcard {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 13.5rem;
+  margin: 0.6rem 0.6rem 0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #74b5e2 0%, #cfe6f3 62%, #84bd5e 62.5%, #6aa748 100%);
+  color: #fff;
+  overflow: hidden;
+  isolation: isolate;
+}
+/* Until the photograph is taken: a drawn town. */
+.postcard::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 36%;
+  height: 4.4rem;
+  z-index: -2;
+  background: #4d7fa6;
+  -webkit-mask: var(--m-town) center bottom / 32rem 4.4rem repeat-x;
+  mask: var(--m-town) center bottom / 32rem 4.4rem repeat-x;
+  --m-town: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 44' preserveAspectRatio='none'%3E%3Cpath d='M0 44V34h12v-8l8-6 8 6v8h8V16h14v14h7V8h5V4h3v4h5v20h9v-8h16v8h8l6-8 6 8h7V12h7V7h8v5h7v16h9V22h15v8h6c0-7 3-10 5-10s5 3 5 10h6V12l10-6 10 6v18h8V20h13v10h6V8h4V3h4v5h4v22h12v-7h18v21z'/%3E%3C/svg%3E");
+}
+.postcard-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 500ms var(--ease-out);
+}
+.postcard.taken .postcard-photo {
+  opacity: 1;
+}
+#ui .mpause .postcard h2 {
+  position: absolute;
+  top: 0.7rem;
+  left: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.8rem 0.3rem 0.6rem;
+  border-radius: 99px;
+  background: rgba(16, 28, 42, 0.72);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+#ui .mpause .postcard h2:not(:has(svg)) {
+  padding-left: 0.8rem;
+}
+.postcard h2 svg {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 3;
+}
+.postcard-stamp {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+}
+/* The stamp: perforated edges cut by circles along each side. */
+.postcard-stamp > span {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 4.2rem;
+  padding: 0.4rem;
+  background: #fffdf8;
+  -webkit-mask: var(--m-stamp);
+  mask: var(--m-stamp);
+  --m-stamp:
+    linear-gradient(#000 0 0) center / calc(100% - 0.36rem) calc(100% - 0.36rem) no-repeat,
+    radial-gradient(circle 0.17rem, transparent 97%, #000) -0.35rem -0.35rem / 0.7rem 0.7rem;
+}
+.postcard-stamp > span > svg {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0.35rem 0.3rem;
+  background: linear-gradient(180deg, var(--tint), var(--tint-deep));
+  color: #fff;
+}
+/* And the postmark over its corner, with the month and the year. */
+.postcard-stamp > svg {
+  position: absolute;
+  top: 0.9rem;
+  right: 2.95rem;
+  width: 4rem;
+  height: 4rem;
+  transform: rotate(-14deg);
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.8;
+  filter: drop-shadow(0 1px 1px rgba(10, 20, 30, 0.5));
+}
+.postcard-stamp text {
+  fill: #fff;
+  stroke: none;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-anchor: middle;
+}
+.postcard-stamp .year {
+  font-size: 7.5px;
+}
+.postcard-words {
+  padding: 3.4rem 1rem 0.85rem;
+  background: linear-gradient(180deg, transparent, rgba(9, 20, 32, 0.46) 45%, rgba(9, 20, 32, 0.74));
+  text-shadow: 0 1px 3px rgba(6, 14, 24, 0.55);
+}
+.postcard-words > span {
+  display: block;
+  font-size: var(--font-size-md);
+  font-style: italic;
+  font-weight: 600;
+}
+.postcard-words strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
+  font-size: 2.1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+/* A long name is set smaller, so all of it is on the card. */
+.postcard-words strong.long {
+  -webkit-line-clamp: 3;
+  font-size: 1.5rem;
+}
+.postcard-words p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin: 0.3rem 0 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.postcard-words .postcard-note {
+  margin-top: 0.15rem;
+  font-size: var(--font-size-sm);
+}
+
+.mpause-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0.85rem 0.9rem 0.8rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mpause-body > * {
+  flex: none;
+}
+.mbtn.mpause-resume {
+  min-height: 3.5rem;
+  border-radius: 16px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+.mpause-resume svg {
+  width: 1.8rem;
+  height: 1.8rem;
+  margin-left: -0.6rem;
+}
+.mpause-tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.mpause-tile {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 0;
+  min-height: 5rem;
+  padding: var(--space-2) 0.2rem;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-md);
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(40, 52, 66, 0.14);
+  transition:
+    transform 90ms var(--ease-out),
+    box-shadow 90ms var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+.mpause-tile svg {
+  width: 1.8rem;
+  height: 1.8rem;
+  color: var(--tint);
+}
+.mpause-tile:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 transparent;
+}
+.mpause-tile:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.mpause-friends {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.mpause-friends .mbtn {
+  justify-content: flex-start;
+  gap: 0.6rem;
+  min-height: 3.4rem;
+  padding: 0.35rem 0.75rem;
+  border-color: var(--color-border);
+  border-radius: 16px;
+  font-size: var(--font-size-md);
+  text-align: left;
+}
+.mpause-friends svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  /* Playing with friends is violet everywhere. */
+  color: #7a5bd0;
+}
+.mpause-friends .mbtn > span {
+  line-height: 1.2;
+  white-space: normal;
+}
+.mpause small {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-muted);
+}
+.mpause-friends small {
+  display: block;
+}
+.mpause-quiet {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--space-2);
+}
+.mpause-quiet .mbtn {
+  justify-content: flex-start;
+  color: var(--color-text);
+  font-weight: 600;
+}
+.mpause-quiet .mbtn svg {
+  color: var(--color-text-muted);
+}
+.mpause-quit {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.2rem;
+  margin: 0 -0.9rem -0.8rem;
+  padding: 0.55rem 1.4rem 0.75rem;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mpause-quit > svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-negative);
+}
+.mpause-quit > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.mscreen .mpause-quit:focus-visible {
+  outline-offset: -4px;
+}
+@media (hover: hover) {
+  .mpause-tile:hover:not(:disabled) {
+    background: #f3f8fc;
+  }
+  .mpause-quit:hover {
+    background: rgba(210, 73, 59, 0.07);
+  }
+}
+#ui[data-phone] .mpause-quiet .mbtn {
+  padding-inline: 0.5rem;
+}
+#ui[data-phone][data-orient='portrait'] .postcard {
+  min-height: 11rem;
+}
+#ui[data-phone] .mpause-tile {
+  min-height: 4.4rem;
+  font-size: var(--font-size-sm);
+}
+#ui[data-phone] .mpause-friends:has(> :nth-child(2)) {
+  grid-auto-flow: row;
+  grid-template-columns: 0.82fr 1.18fr;
+}
+#ui[data-phone] .mpause-friends .mbtn {
+  gap: 0.5rem;
+  padding-inline: 0.6rem;
+  font-size: var(--font-size-sm);
+}
+#ui[data-phone] .mpause-friends svg {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+/* Sideways: the postcard on the left, the buttons beside it. */
+#ui[data-phone][data-orient='landscape'] .mpause {
+  flex-direction: row;
+}
+#ui[data-phone][data-orient='landscape'] .postcard {
+  flex: 0 0 41%;
+  min-height: 0;
+  margin: 0.6rem 0 0.6rem 0.6rem;
+}
+#ui[data-phone][data-orient='landscape'] .mpause-body {
+  gap: 0.45rem;
+  padding: 0.6rem 0.7rem;
+}
+#ui[data-phone][data-orient='landscape'] .mpause-resume {
+  min-height: 2.9rem;
+}
+#ui[data-phone][data-orient='landscape'] .mpause-tile {
+  min-height: 4.1rem;
+}
+#ui[data-phone][data-orient='landscape'] .mpause-quit {
+  margin: auto -0.7rem -0.6rem;
+  padding: 0.4rem 1.1rem;
+}
+
+/* ——— Report a problem ——— */
+.mreport {
+  width: min(32rem, 100%);
+}
+.mreport .mscreen-body {
+  gap: var(--space-4);
+}
+.mreport .mscreen-body > * {
+  flex: none;
+}
+.mreport .mfield > span small {
+  color: var(--color-text-muted);
+  font-size: inherit;
+  font-weight: var(--font-weight-normal);
+}
+.mreport textarea {
+  min-height: 7.5rem;
+}
+.mreport textarea::placeholder {
+  color: #6b7682;
+}
+.mreport-count {
+  display: flex;
+  gap: var(--space-3);
+}
+.mreport-count > :first-child {
+  flex: 1;
+}
+.mreport-count > :last-child {
+  font-variant-numeric: tabular-nums;
+}
+.mreport-shot {
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: #fff;
+}
+.mreport-shot .mtoggle {
+  border: 0;
+  background: none;
+}
+/* The picture as a print, stuck on a little askew. */
+.mreport-shot img {
+  display: block;
+  box-sizing: border-box;
+  max-width: calc(100% - 2.5rem);
+  max-height: min(15rem, calc(var(--vh) * 42));
+  margin: 0.6rem auto 1.1rem;
+  border: 0.5rem solid #fff;
+  border-bottom-width: 1.5rem;
+  border-radius: 4px;
+  box-shadow: 0 5px 16px rgba(20, 30, 40, 0.3);
+  transform: rotate(-1.2deg);
+}
+.mreport-lines {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: #fff;
+  font-size: var(--font-size-md);
+}
+.mreport-lines > div {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: 0.4rem 0.9rem;
+}
+.mreport-lines > div + div {
+  border-top: 1px solid var(--color-border);
+}
+.mreport-lines dt {
+  color: var(--color-text-muted);
+}
+.mreport-lines dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mreport-only,
+.mreport-cant {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.mreport :is(.mreport-only, .mreport-cant) svg {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  color: var(--tint-deep);
+}
+.mreport-only button {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tint-deep);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Upright, what's still missing goes over the buttons rather than squeezed beside them. */
+#ui[data-phone][data-orient='portrait'] .mreport .mscreen-foot > .grow {
+  flex: 1 1 100%;
+  text-align: center;
+}
+#ui[data-phone][data-orient='portrait'] .mreport .mscreen-foot .mbtn {
+  flex: 1 1 auto;
+}
+#ui[data-phone] .mreport-only button {
+  min-height: 44px;
+  margin: -0.8rem 0;
+}
+.mreport-cant {
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  background: var(--tint-soft);
+  color: var(--color-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .postcard-photo {
+    transition: none;
+  }
+}

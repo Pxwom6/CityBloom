@@ -16,6 +16,16 @@ export async function settings(page: Page, extra: Record<string, unknown> = {}):
   }, extra);
 }
 
+/** In Settings, open one of its tabs (the menu refresh: each setting is under its tab). */
+export async function settingsTab(
+  page: Page,
+  tab: 'graphics' | 'sound' | 'game' | 'controls',
+): Promise<void> {
+  const button = page.getByTestId(`settings-tab-${tab}`);
+  await button.click();
+  await expect(button).toHaveAttribute('aria-selected', 'true');
+}
+
 /** Open a scenario from its URL, begin it and hold the clock (time moves only through `advance`). */
 export async function openScenario(page: Page, id: string, town: string): Promise<void> {
   await settings(page);

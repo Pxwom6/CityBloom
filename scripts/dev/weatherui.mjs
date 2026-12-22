@@ -92,6 +92,7 @@ try {
   // Settings (from the pause menu).
   await page.keyboard.press('Escape');
   await page.getByTestId('pause-settings').click();
+  await page.getByTestId('settings-tab-game').click();
   await frames();
   await page.getByTestId('set-seasons').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${out}/settings.png` });

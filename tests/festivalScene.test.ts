@@ -1,0 +1,270 @@
+import { PerspectiveCamera } from 'three';
+import { describe, expect, it } from 'vitest';
+import { FESTIVALS, KITS, LEAGUE, clubOf, type FestivalId } from '../src/data/festivals';
+import type { ClientWorld } from '../src/client/world';
+import { buildingYaw } from '../src/render/buildings';
+import { Calm } from '../src/render/calm';
+import { FESTIVAL_QUALITY, FestivalEffects, PACE } from '../src/render/festivals';
+import {
+  PROP_ROOM,
+  planFair,
+  planStroll,
+  siteOf,
+  strollAt,
+  type FairPlan,
+  type Site,
+} from '../src/render/festivalPlan';
+import { walksTo } from '../src/render/festivalWalks';
+import { Fireworks } from '../src/render/fireworks';
+import { ballAt, scoreAt } from '../src/render/matchDay';
+import type { FestivalNow } from '../src/sim/systems/festivals';
+import type { MatchSummary } from '../src/sim/systems/season';
+import { placeAlong } from './helpers';
+import { streets, type Streets } from './streets';
+
+/** What a festival and a match look like, without a screen (City Life, feature 3): where things stand and who goes where. */
+
+const ASHTON = new URL('../Saves/Ashton.citybloom', import.meta.url);
+
+/** Ashton with a plaza on one of its streets, where a festival can be put on. */
+function town(): Streets {
+  const s = streets(ASHTON);
+  s.sim.testMode = true;
+  s.sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+  s.sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 200_000 });
+  const longest = [...s.sim.state.net.segments.values()]
+    .filter((g) => g.type === 'street' && s.sim.isSegmentConnected(g.id))
+    .sort((a, b) => s.sim.net.curve(b.id).length - s.sim.net.curve(a.id).length);
+  for (const g of longest)
+    try {
+      placeAlong(s.sim, 'plaza', g.id);
+      return s;
+    } catch {
+      // No room along this one.
+    }
+  throw new Error('no room for a plaza');
+}
+/** Put one on there now. */
+function hold(s: Streets, id: FestivalId, size: 'small' | 'big'): FestivalNow {
+  expect(s.sim.dispatch({ type: 'cheat', cheat: 'festival', festival: id, size }).ok).toBe(true);
+  s.step(1);
+  return s.world.stats.festivals!.now!;
+}
+function fair(id: FestivalId, size: 'small' | 'big'): { s: Streets; now: FestivalNow } {
+  const s = town();
+  return { s, now: hold(s, id, size) };
+}
+function laid(world: ClientWorld, now: FestivalNow): { site: Site; plan: FairPlan } {
+  const site = siteOf(world, now, buildingYaw(world.civics.get(now.civic)!))!;
+  return { site, plan: planFair(world, site, now) };
+}
+
+describe('the fair, laid out', () => {
+  it('stands down both kerbs with a way kept clear, the gate open and nothing in anything', () => {
+    const s = town();
+    for (const f of FESTIVALS) {
+      const now = hold(s, f.id, 'big');
+      const { site, plan } = laid(s.world, now);
+      const st = site.street!;
+      expect(st, f.id).toBeTruthy();
+      expect(plan.stalls.length, f.id).toBeGreaterThan(3);
+      for (const a of plan.stalls) {
+        // Three metres and more down the middle for whatever has to get through.
+        const p = st.curve.project(a);
+        expect(p.d, f.id).toBeGreaterThan(st.half - 0.5);
+        expect(p.s).toBeGreaterThanOrEqual(st.from - 0.01);
+        expect(p.s).toBeLessThanOrEqual(st.to + 0.01);
+        if (Math.sign(a.v) === st.side) expect(Math.abs(a.s - st.s)).toBeGreaterThan(3);
+        for (const b of plan.stalls)
+          if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(2.9);
+      }
+      for (const who of [...plan.stand, ...plan.sit])
+        for (const p of plan.props)
+          if (p.kind !== 'rug' && p.kind !== 'barrier')
+            expect(Math.hypot(p.x - who.x, p.z - who.z), `${f.id} ${p.kind}`).toBeGreaterThan(
+              PROP_ROOM[p.kind] * p.size * 0.6,
+            );
+      // The same for everybody who looks.
+      expect(laid(s.world, now).plan).toEqual(plan);
+      const small = laid(s.world, { ...now, size: 'small' }).plan;
+      expect(small.stalls.length, f.id).toBeLessThan(plan.stalls.length);
+      expect(small.ropes.length, f.id).toBeLessThan(plan.ropes.length);
+    }
+  });
+
+  it('strollers keep to the way between the stalls and never jump', () => {
+    const { s, now } = fair('harvest', 'big');
+    const { site, plan } = laid(s.world, now);
+    const st = site.street!;
+    const at = { s: 0, v: 0, dir: 0, walking: false };
+    for (let k = 0; k < 40; k++) {
+      const w = planStroll(now, st, plan.stalls, k, PACE);
+      let last: { s: number; v: number } | null = null;
+      for (let t = 0; t < 900; t += 0.5) {
+        strollAt(w, t, at);
+        expect(Math.abs(at.v)).toBeLessThanOrEqual(st.half - 1.8);
+        expect(at.s).toBeGreaterThan(st.from - 2);
+        expect(at.s).toBeLessThan(st.to + 2);
+        if (last) expect(Math.hypot(at.s - last.s, at.v - last.v)).toBeLessThanOrEqual(PACE * 0.5 + 1e-6);
+        last = { s: at.s, v: at.v };
+      }
+    }
+  });
+
+  it('people walk there from real homes, street by street, and end at the gate', () => {
+    const { s, now } = fair('harvest', 'big');
+    const { site } = laid(s.world, now);
+    const st = site.street!;
+    const trips = walksTo(s.world, now.civic, st.seg, st.s, 30);
+    expect(trips.length).toBeGreaterThan(10);
+    const segs = s.world.netState.segments;
+    const nodeAt = (l: { seg: number; s0: number; s1: number }, end: boolean) => {
+      const seg = segs.get(l.seg)!;
+      return l.s1 > l.s0 === end ? seg.b : seg.a;
+    };
+    for (const t of trips) {
+      expect(t.purpose).toBe('event');
+      expect(s.world.buildings.get(t.from)?.zone).toBe(1);
+      const last = t.legs.at(-1)!;
+      expect([last.seg, last.s1]).toEqual([st.seg, st.s]);
+      for (let i = 1; i < t.legs.length; i++)
+        expect(nodeAt(t.legs[i - 1]!, true)).toBe(nodeAt(t.legs[i]!, false));
+    }
+  });
+});
+
+describe('the fair, drawn', () => {
+  function effects(s: Streets, quality: 'high' | 'phone' = 'high') {
+    const fx = new FestivalEffects(s.world, new Calm(() => false), () => false);
+    fx.quality = FESTIVAL_QUALITY[quality];
+    fx.flow = s.flow;
+    const camera = new PerspectiveCamera(45, 1.6, 1, 5000);
+    let time = 0;
+    const draw = (at: { x: number; z: number }, night: number, dt = 0.1) => {
+      camera.position.set(at.x, 80, at.z + 80);
+      camera.lookAt(at.x, 0, at.z);
+      camera.updateMatrixWorld();
+      time += dt;
+      fx.update({
+        time,
+        tick: s.world.displayTick,
+        camera,
+        distance: Math.hypot(80, 80),
+        night,
+        pxPerMetre: 1000,
+      });
+    };
+    return { fx, draw };
+  }
+
+  it('closes its street, fills it, and is gone when it is over', () => {
+    const { s, now } = fair('midsummer', 'big');
+    const { fx, draw } = effects(s);
+    draw(now, 0);
+    expect(fx.streets.size).toBe(1);
+    expect(fx.takeStreetsMoved()).toBe(true);
+    expect(fx.takeStreetsMoved()).toBe(false);
+    expect([...fx.closedWith(new Set([999]))].sort((a, b) => a - b)).toContain(999);
+    expect(fx.stats.stalls).toBeGreaterThan(5);
+    const early = fx.stats.crowd;
+    for (let i = 0; i < 150; i++) s.step(1);
+    draw(now, 0);
+    // They come over the first part of it.
+    expect(fx.stats.crowd).toBeGreaterThan(early);
+    expect(fx.guests!.trips.length).toBeGreaterThan(5);
+    expect(fx.guests!.home).toBe(false);
+    for (let i = 0; i < 9 * 60 - 140; i++) s.step(1);
+    expect(s.world.stats.festivals!.now).toBeNull();
+    draw(now, 1);
+    expect(fx.streets.size).toBe(0);
+    expect(fx.guests).toBeNull();
+    expect([fx.stats.crowd, fx.stats.stalls, fx.stats.sparks]).toEqual([0, 0, 0]);
+  }, 60_000);
+
+  it('costs a phone a fraction of what it costs High', () => {
+    const { s, now } = fair('lights', 'big');
+    for (let i = 0; i < 100; i++) s.step(1);
+    const [high, phone] = (['high', 'phone'] as const).map((q) => {
+      const { fx, draw } = effects(s, q);
+      draw(now, 1);
+      return { ...fx.stats };
+    });
+    expect(high!.crowd).toBeGreaterThan(80);
+    for (const k of ['crowd', 'lights'] as const) expect(phone![k], k).toBeLessThan(high![k] / 3);
+  });
+
+  it('rockets go up when it is dark; softened, there are fewer and nothing flashes', () => {
+    const show = (soft: boolean) => {
+      const f = new Fireworks();
+      f.setSparks(FESTIVAL_QUALITY.high.sparks);
+      let bangs = 0;
+      let light = 0;
+      f.onBurst = () => bangs++;
+      for (let t = 0; t < 40; t += 1 / 60) {
+        f.update(t, t / 40, [{ x: 0, y: 0, z: 0 }], true, soft, 5, 1000);
+        light = Math.max(light, f.light);
+      }
+      return { bangs, light, alive: f.alive };
+    };
+    const [plain, soft] = [show(false), show(true)];
+    expect(plain.bangs).toBeGreaterThan(30);
+    expect(soft.bangs).toBeLessThan(plain.bangs * 0.75);
+    expect(soft.bangs).toBeGreaterThan(8);
+    expect(plain.light).toBeGreaterThan(0.5);
+    expect(soft.light).toBe(0);
+  });
+});
+
+describe('a match, drawn', () => {
+  const m: MatchSummary = {
+    name: 'Saltergate',
+    civic: 1,
+    kickOff: 9_000,
+    until: 9_000 + 2 * LEAGUE.half + LEAGUE.break,
+    crowd: 12_000,
+    home: [12, 88],
+    away: [40],
+  };
+
+  it('the score goes up as each goal goes in, and the clock stops for half time', () => {
+    const at = (t: number) => scoreAt(m, m.kickOff + t);
+    expect(at(-5)).toMatchObject({ phase: 'before', home: 0, away: 0 });
+    expect(at(11.9)).toMatchObject({ phase: 'first', home: 0, minute: 12 });
+    expect(at(12)).toMatchObject({ home: 1, away: 0 });
+    expect(at(50)).toMatchObject({ phase: 'break', home: 1, away: 1, minute: 45 });
+    expect(at(61)).toMatchObject({ phase: 'second', minute: 47 });
+    expect(at(104)).toMatchObject({ home: 2, minute: 90 });
+    expect(at(110)).toMatchObject({ phase: 'over', home: 2, away: 1 });
+  });
+
+  it('the ball is in the net when a goal is given, on the pitch when it isn’t, and never jumps', () => {
+    const p = { x: 0, z: 0, up: 0 };
+    let last: { x: number; z: number } | null = null;
+    for (let t = 0; t < 105; t += 0.1) {
+      ballAt(m, m.kickOff + t, p);
+      expect(Math.abs(p.x)).toBeLessThanOrEqual(31);
+      expect(Math.abs(p.z)).toBeLessThanOrEqual(20);
+      if (last && (t < 44.9 || t > 60.2))
+        expect(Math.hypot(p.x - last.x, p.z - last.z), `at ${t}`).toBeLessThan(4);
+      last = { x: p.x, z: p.z };
+    }
+    // The city attacks one end before the break and the other after it; the visitors the other way about.
+    for (const [t, way] of [
+      [12, 1],
+      [40, -1],
+      [88, -1],
+    ] as const) {
+      ballAt(m, m.kickOff + t + 1, p);
+      expect(Math.sign(p.x), `goal at ${t}`).toBe(way);
+      expect(Math.abs(p.x)).toBeGreaterThan(26);
+    }
+  });
+
+  it('no two clubs that meet wear shirts taken for each other', () => {
+    const far = (a: string, b: string) =>
+      Math.hypot(...[1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
+    for (const [shirt, trim] of KITS)
+      for (const town of [...LEAGUE.others, 'Ashford', 'Norton', 'Ivy Spa'])
+        expect(far(clubOf(town, { name: 'x', shirt, trim }).shirt, shirt)).toBeGreaterThan(150);
+  });
+});

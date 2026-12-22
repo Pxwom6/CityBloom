@@ -68,7 +68,7 @@ export interface Match {
   kickOff: number;
   until: number;
   crowd: number;
-  /** The tick of each goal, once it has kicked off. */
+  /** When each goal goes in, in ticks after the kick-off (the break counted), once it is about to start. */
   home: number[];
   away: number[];
   final?: FinalKind;
@@ -367,7 +367,7 @@ function kickOff(sim: Sim, f: Festivals, season: Season, m: Match): void {
   const other = season.table.find((r) => r.team === m.team)!;
   const rng = new Rng(f.rng);
   const g = playMatch(rng, cityRating(sim, m.backed), other.rating, !!m.final);
-  const at = (minute: number) => m.kickOff + minute + (minute > LEAGUE.half ? LEAGUE.break : 0);
+  const at = (minute: number) => minute + (minute > LEAGUE.half ? LEAGUE.break : 0);
   m.home = g.home.map(at);
   m.away = g.away.map(at);
   if (m.final && g.home.length === g.away.length) {

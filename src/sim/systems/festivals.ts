@@ -388,7 +388,13 @@ export function festivalsSummary(sim: Sim): FestivalsSummary | null {
   const now = festivalNow(sim);
   // (One opening within the hour is given too, so the page has its stalls up as the clock strikes.)
   const soon = now ?? (f.now && sim.state.tick < f.now.from ? f.now : null);
-  return { now: soon ? { ...soon } : null, next, match: matchSummary(f) };
+  // (In every frame: places to the tenth of a metre are near enough to draw by.)
+  const near = (v: number) => Math.round(v * 10) / 10;
+  return {
+    now: soon ? { ...soon, x: near(soon.x), z: near(soon.z) } : null,
+    next,
+    match: matchSummary(f),
+  };
 }
 
 /** The `festivals` query: the year's calendar, the places to choose from, and the stadium's season. */
@@ -461,10 +467,10 @@ function residentsNear(sim: Sim, places: readonly Civic[]): { near: number; wide
   }
   for (const q of squares.values())
     for (const [i, c] of places.entries()) {
-      const d2 = (q.x - c.x) ** 2 + (q.z - c.z) ** 2;
-      if (d2 > 750 * 750) continue;
+      const d = DMath.hypot(q.x - c.x, q.z - c.z);
+      if (d > 750) continue;
       out[i]!.wide += q.pop;
-      if (d2 <= 400 * 400) out[i]!.near += q.pop;
+      if (d <= 400) out[i]!.near += q.pop;
     }
   return out;
 }

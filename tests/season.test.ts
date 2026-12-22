@@ -111,8 +111,8 @@ describe('a year at the stadium', () => {
     expect(said[0]!.info).toMatchObject({ them: m.name, home: home.length, away: away.length });
     expect(lifeNotice(said[0]!)!.text).toContain(`${home.length}–${away.length}`);
     for (const t of [...home, ...away]) {
-      expect(t).toBeGreaterThan(m.kickOff);
-      expect(t).toBeLessThanOrEqual(m.until);
+      expect(t).toBeGreaterThan(0);
+      expect(m.kickOff + t).toBeLessThanOrEqual(m.until);
     }
     expect(season(sim).round).toBe(3);
     expect(season(sim).table.map((r) => r.played)).toEqual([3, 3, 3, 3, 3, 3]);

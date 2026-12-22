@@ -2,7 +2,7 @@
  * A match day on screen (City Life, feature 3): the stadium's stands filling with the two clubs' colours,
  * supporters down the closed street with their flags, two teams and a ball on the pitch, the score over
  * the ground, and the roar when one goes in. All of it is read from today's match (`MatchSummary`: who, when, and
- * the tick of each goal) and the display clock, so every player of a shared city sees the same goals at
+ * when each goal goes in) and the display clock, so every player of a shared city sees the same goals at
  * the same moment; the runs and passes in between are only for show.
  *
  * The ground is the hand-made stadium's (`assets/models/stadium.glb`): three tiers round a 60 by 40 pitch.
@@ -108,8 +108,8 @@ export function scoreAt(m: MatchSummary, tick: number): Scoreline {
   const t = tick - m.kickOff;
   const { half } = LEAGUE;
   const rest = LEAGUE.break;
-  const home = m.home.filter((g) => g <= tick).length;
-  const away = m.away.filter((g) => g <= tick).length;
+  const home = m.home.filter((g) => g <= t).length;
+  const away = m.away.filter((g) => g <= t).length;
   if (t < 0) return { phase: 'before', home: 0, away: 0, minute: 0 };
   if (t < half) return { phase: 'first', home, away, minute: Math.floor(t) + 1 };
   if (t < half + rest) return { phase: 'break', home, away, minute: 45 };
@@ -138,7 +138,7 @@ export function ballAt(m: MatchSummary, tick: number, out: { x: number; z: numbe
       [m.away, -ends],
     ] as const)
       for (const g of list) {
-        const at = Math.round((g - m.kickOff) / PASS);
+        const at = Math.round(g / PASS);
         if (i === at || i === at + 1) return [way * (PITCH.x + 0.7), (hash2(at, 3, m.kickOff) - 0.5) * 4];
         if (i === at + 2) return [0, 0];
         if (i === at - 1) return [way * 21, (hash2(i, 4, m.kickOff) - 0.5) * 24];
@@ -465,7 +465,8 @@ transformed.y += jump;`,
     this.seatTime.value = show;
     const joy = (goals: readonly number[]) => {
       let best = 0;
-      for (const x of goals) if (t >= x) best = Math.max(best, 1 - smooth(4, 16, t - x));
+      const since = t - m.kickOff;
+      for (const x of goals) if (since >= x) best = Math.max(best, 1 - smooth(4, 16, since - x));
       return best;
     };
     let [ours, theirs] = [joy(m.home), joy(m.away)];
@@ -602,6 +603,8 @@ transformed.y += jump;`,
       return;
     }
     if (!this.board) {
+      // (No page, no board: the tests' and the headless tools'.)
+      if (typeof document === 'undefined') return;
       const canvas = document.createElement('canvas');
       canvas.width = 640;
       canvas.height = 176;
@@ -652,9 +655,10 @@ transformed.y += jump;`,
     this.was = t;
     if (!(t > from) || t - from > 30 || away > HEARD || f.distance > 700) return;
     const passed = (x: number) => x > from && x <= t;
+    const goal = (x: number) => passed(m.kickOff + x);
     const { half } = LEAGUE;
-    if (m.home.some(passed)) this.onSound?.('matchCheer');
-    else if (m.away.some(passed)) this.onSound?.('matchGroan');
+    if (m.home.some(goal)) this.onSound?.('matchCheer');
+    else if (m.away.some(goal)) this.onSound?.('matchGroan');
     if (passed(m.kickOff) || passed(m.kickOff + half) || passed(m.kickOff + half + LEAGUE.break))
       this.onSound?.('matchWhistle');
     if (passed(m.kickOff + 2 * half + LEAGUE.break)) {

@@ -6,6 +6,7 @@
 //   a place alone (`park_large@12`)
 //   shoots it with nothing on; `match@15.5` the stadium on a match day; `ui`, `ui-phone`, `ui-land` the City panel's tab.
 // Env: GPU=1 (headed Chrome on the GPU), QUALITY, PORT=4287, URL=http://localhost:4274/ (a dev server in place of dist-test),
+//   BENCH=2500 (ms a sample: the frame cap off, each scene's frame time with the festival shown and hidden, in turn),
 //   SETTINGS='{"reduceFlashes":true}', INIT='js run first', SAY='js whose answer is printed after each', FRAMES=20 (drawn after the hour is reached).
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -26,7 +27,21 @@ const server = process.env.URL
       detached: true,
     });
 if (server) await new Promise((r) => setTimeout(r, 1800));
-const browser = await launchBrowser();
+const BENCH = Number(process.env.BENCH ?? 0);
+const browser = await launchBrowser(
+  BENCH
+    ? {
+        channel: 'chrome',
+        headless: false,
+        args: [
+          '--disable-gpu-vsync',
+          '--disable-frame-rate-limit',
+          '--disable-backgrounding-occluded-windows',
+          '--disable-renderer-backgrounding',
+        ],
+      }
+    : {},
+);
 try {
   const { defaultBrowserType: _, ...phone } =
     devices[process.env.DEVICE === 'land' ? 'iPhone 13 landscape' : 'iPhone 13'];
@@ -148,6 +163,34 @@ try {
       return JSON.stringify((await g.getFestivals()).drawn);
     });
     console.log(f, said);
+    if (BENCH) {
+      const r = await page.evaluate(async (ms) => {
+        const g = window.__game;
+        const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+        const p95 = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length * 0.95)];
+        const runs = { on: [], off: [], onWork: [], offWork: [] };
+        for (let k = 0; k < 4; k++)
+          for (const on of k % 2 ? [false, true] : [true, false]) {
+            g.showGroup('life', on);
+            await g.waitFrames(20);
+            const s = await g.recordFrames(ms);
+            runs[on ? 'on' : 'off'].push(...s.interval);
+            runs[on ? 'onWork' : 'offWork'].push(...s.work);
+          }
+        g.showGroup('life', true);
+        await g.waitFrames(3);
+        const passes = g.passBreakdown().find((x) => x.name === 'life');
+        const f = (a) => `${mean(a).toFixed(2)} (95th ${p95(a).toFixed(2)})`;
+        return {
+          shown: f(runs.on),
+          hidden: f(runs.off),
+          work: f(runs.onWork),
+          workHidden: f(runs.offWork),
+          passes,
+        };
+      }, BENCH);
+      console.log(JSON.stringify(r));
+    }
     if (process.env.SAY) console.log(await page.evaluate(process.env.SAY));
   }
 } finally {

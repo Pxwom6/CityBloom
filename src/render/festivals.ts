@@ -52,10 +52,10 @@ export interface FestivalQuality {
   stands: number;
 }
 export const FESTIVAL_QUALITY: Record<Quality, FestivalQuality> = {
-  phone: { sparks: 240, lights: 90, crowd: 36, stands: 260 },
-  low: { sparks: 320, lights: 120, crowd: 44, stands: 320 },
-  medium: { sparks: 960, lights: 380, crowd: 180, stands: 1_200 },
-  high: { sparks: 1_920, lights: 760, crowd: 400, stands: 2_400 },
+  phone: { sparks: 240, lights: 130, crowd: 36, stands: 260 },
+  low: { sparks: 320, lights: 180, crowd: 44, stands: 320 },
+  medium: { sparks: 960, lights: 480, crowd: 180, stands: 1_200 },
+  high: { sparks: 1_920, lights: 1_000, crowd: 400, stands: 2_400 },
 };
 
 /** What it drew last frame (the test API's `getFestivals().drawn`). */
@@ -414,7 +414,7 @@ export class FestivalEffects {
     const winter = now.id === 'lights' || now.id === 'newyear';
     const lanterns = FESTIVAL.get(now.id)!.looks.includes('lanterns');
     const length = plan.ropes.reduce((a, r) => a + Math.hypot(r.a.x - r.b.x, r.a.z - r.b.z), 0);
-    const step = Math.max(winter ? 0.9 : 1.25, length / (this.quality.lights * 0.62));
+    const step = Math.max(winter ? 0.9 : 1.25, length / (this.quality.lights * 0.5));
     const colours = (BULB[now.id] ?? WARM).map(glowing);
     const paper = lanterns
       ? now.id === 'harvest'
@@ -471,7 +471,7 @@ export class FestivalEffects {
           });
         }
     }
-    this.bulbs.hang(glows);
+    this.bulbs.hang(thin(glows, this.quality.lights));
     this.stats.lights = this.bulbs.count;
     const warm = glowing(now.id === 'newyear' ? '#4e3d2a' : '#5e4222');
     const pools: Glow[] = [];
@@ -734,6 +734,16 @@ export class FestivalEffects {
       }
     }
   }
+}
+
+/** No more lamps than a quality may have: every so many is left out, and the rest shine a little wider. */
+function thin(list: Glow[], most: number): Glow[] {
+  if (list.length <= most) return list;
+  const share = most / list.length;
+  const wider = Math.min(1.5, Math.sqrt(1 / share));
+  return list
+    .filter((_, i) => Math.floor((i + 1) * share) > Math.floor(i * share))
+    .map((g) => ({ ...g, r: g.r * wider }));
 }
 
 /** The back of the park, where lanterns are let go. */

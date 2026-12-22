@@ -100,6 +100,15 @@ test('Meet a home and a passer-by, follow them, read what they write, save, and 
   await pickWalker(page, (x, y) => page.mouse.click(x, y));
   const passer = (await page.getByTestId('person-name').innerText()).trim();
   await expect(page.getByTestId('people-tags')).toContainText(passer.split(' ')[0]!);
+  // The name is theirs to click, whatever street is behind it.
+  const tag = page
+    .locator('.people-tag')
+    .filter({ hasText: passer.split(' ')[0]! })
+    .first();
+  const over = (await tag.boundingBox())!;
+  await page.mouse.click(over.x + over.width / 2, over.y + over.height / 2);
+  await expect(page.getByTestId('person-name')).toHaveText(passer);
+  await expect(page.getByTestId('car-trip')).toBeVisible();
   // They get where they are going while the player is still reading: their card stays, to be followed from.
   await page.evaluate(() => window.__game!.setSpeed(3));
   await expect(page.getByTestId('car-trip')).toHaveCount(0, { timeout: 90_000 });

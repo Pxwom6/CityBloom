@@ -607,8 +607,8 @@ hand). Calls: DECISIONS "M41"; design: DESIGN §3.35; SPEC_REVIEW "M41". Numbers
   VM), m30-lobby, m31-together and m49-join pass. In WebKit (`playwright.webkit.config.ts`): m47-workshop and
   m48-submit pass. **Failing here, and the same on the build before the phase end (6eb76c5), so not the phase end's
   doing**: every peer-to-peer join under Playwright on this Mac, in its Chromium and in Chrome (m30-rooms p2p,
-  f2-trystero, m43-phone's peer-to-peer match; the online ones pass; they passed in the cloud VM at M49): likely
-  macOS keeping headless pages' WebRTC off the local network; and m44-challenge's first test, whose page reaches
+  f2-trystero, m43-phone's peer-to-peer match; the online ones pass; they passed in the cloud VM at M49): put down
+  then to macOS and WebRTC, since found to be two software-drawn pages starving each other (Known issues); and m44-challenge's first test, whose page reaches
   the main menu about 30 s late in that spec only, so the menu's challenge line isn't filled within the check's 30 s
   (in a probe of the same steps it fills in a second after the menu; the challenge plays, posts and replays in the
   playthrough and in m44-phone). Both under Known issues.
@@ -1499,10 +1499,12 @@ clinic's and the police station's most). `tree_spot`s within a metre or two of a
 crown into the wall (a few homes, and two at the back of the remade `C213`).
 
 ## Known issues
-- **Peer-to-peer joins under Playwright on the Mac** (phase 6 end): m30-rooms p2p, f2-trystero and m43-phone's
-  peer-to-peer match time out with the joining page never in the room, in Playwright's Chromium and in Chrome alike,
-  on the phase's end and on the build before it; online rooms pass. Probably macOS keeping headless pages' WebRTC
-  off the local network. The real test is two machines (PROGRESS "To check on the Mac", "To try with a mate").
+- **Two 3D pages in software on the Mac** starve each other: in Playwright's software renderer a second page can go
+  unanswered for half a minute while the first draws, so f2-trystero, m30-rooms p2p and m43-phone's peer-to-peer
+  match can time out there with the joining page never in the room. It is not macOS keeping WebRTC off the network,
+  as this list said until December 2026: a bare channel between two headless pages opens in under half a second, and
+  all three pass on the Mac's GPU (`playwright.gpu.config.ts`). The real test is still two machines ("To check on
+  the Mac", "To try with a mate").
 - **m44-challenge's first test on the Mac** (phase 6 end, and on the build before it): the page reaches the main menu
   about 30 s late in that spec only, so its check of the menu's challenge line (30 s) fails; the same steps in a probe,
   and the challenge in the playthrough and m44-phone, are fine. Not found in the time; it passes in the cloud VM.
@@ -2032,7 +2034,8 @@ _Checks that need a real new player (phase 6). Each milestone adds its own._
   frame times on the GPU were checked in the phase 5 checks).
 - **Ran on the Mac at the phase-6 end**: m30-rooms online, m30-lobby, m31-together and m49-join pass; m30-rooms p2p,
   f2-trystero and m43-phone's peer-to-peer match fail under Playwright here (Chromium and Chrome, the build before
-  the phase end too: Known issues), so peer-to-peer between real machines stays below. fix-layout (all 26, P13 and
+  the phase end too: starved by software drawing, Known issues; they pass on the GPU), so peer-to-peer between real
+  machines stays below. fix-layout (all 26, P13 and
   P14 included) and fixes-ui pass.
 - Multiplayer review, e2e the cloud VM ran (October 2026, Playwright's Chromium on SwiftShader):
   app-install (3), smoke, m11-shell, m15-publish, m29-lockstep (alone, 5.9 min, all 72 hours equal

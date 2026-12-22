@@ -136,6 +136,12 @@ const WORDS: Record<Permission, string> = {
   defence: 'spend on defence',
 };
 
+/** What a command is called where its permission's own words don't say it (City Life). */
+const OWN_WORDS: Partial<Record<Command['type'], string>> = {
+  setFestival: 'choose the festivals',
+  setClub: 'back the team',
+};
+
 /**
  * A player's permissions as they stand: the defaults if the host never set them, and the roles of
  * war added to a list set before the roles existed (it names none of them).
@@ -187,7 +193,8 @@ export function roomRefusal(rules: SharedRules | null, player: number, cmd: Comm
   )
     return NO_CUSTOM;
   const need = needOf(cmd);
-  if (need && !may(rules, player, need)) return `The host hasn't let you ${WORDS[need]}`;
+  if (need && !may(rules, player, need))
+    return `The host hasn't let you ${OWN_WORDS[cmd.type] ?? WORDS[need]}`;
   if (cmd.type === 'placeBuilding' && CIVIC.get(cmd.def)?.project && !may(rules, player, 'projects'))
     return `The host hasn't let you ${WORDS.projects}`;
   return null;

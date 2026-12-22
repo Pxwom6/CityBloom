@@ -49,7 +49,10 @@ export function placeInTown(
     .sort((a, b) => a.far - b.far || a.id - b.id);
   for (const { id } of segs) {
     const len = sim.net.curve(id).length;
-    for (let s = d.w / 2 + 6; s < len - d.w / 2 - 6; s += 8)
+    // (Its middle too, for a short street a wide building overhangs at both ends.)
+    const spots = [len / 2];
+    for (let s = d.w / 2 + 6; s < len - d.w / 2 - 6; s += 8) spots.push(s);
+    for (const s of spots)
       for (const side of [1, -1] as const) {
         const pose = roadsidePose(sim.net, id, s, side, d.d);
         // (Homes in the way go; another of the city's own buildings doesn't.)

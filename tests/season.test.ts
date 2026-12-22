@@ -248,7 +248,7 @@ describe.skipIf(!lifeReady('festivals'))('backing the team', () => {
         type: 'setClub',
         size: 'big',
       }),
-    ).toMatch(/change policies/);
+    ).toMatch(/back the team/);
   });
 
   it('is paid before the kick-off, makes the team better, and shares its gate and its mood', () => {

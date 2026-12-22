@@ -14,6 +14,7 @@ import {
 } from '../../data/region';
 import { Rng } from '../rng';
 import type { Sim } from '../sim';
+import type { CommandResult } from '../commands';
 import type { RegionFlows } from './regionFlows';
 import { BERTH_DEPTH, civicDef, civicOnline } from '../world/civic';
 import { seasonAt, winterTownDrag, type WeatherState } from './weather';
@@ -191,6 +192,81 @@ export interface RegionState {
    * peaceful city's state has no such key.
    */
   rules?: RegionWarRules;
+  /**
+   * Gifts to the region's project the region hasn't answered for yet: the money has left the treasury,
+   * and what wasn't counted comes back (`settleGift`). In the save, so a page closed meanwhile settles
+   * them when the city is next opened; absent when there are none.
+   */
+  gifts?: RegionGift[];
+}
+
+/** Money on its way to the region's project (December 2026): its id is the page's, and never used twice. */
+export interface RegionGift {
+  id: string;
+  amount: number;
+}
+
+/** The most gifts a city may have waiting for the region's answer. */
+export const MAX_GIFTS_HELD = 8;
+
+/**
+ * Pay into the shared region's project (M32). With `gift` the city holds the gift until the region says
+ * how much of it was counted; without (an older region, which never says), it's gone when it's sent.
+ */
+export function contributeProject(
+  sim: Sim,
+  cmd: { amount: number; gift?: string },
+  dryRun: boolean,
+): CommandResult {
+  const r = sim.state.region;
+  const p = r.project;
+  if (!p) return { ok: false, reason: 'This city isn’t in a shared region with a project' };
+  if (p.funded) return { ok: false, reason: 'The region’s project is paid for already' };
+  const amount = Math.round(cmd.amount);
+  if (!(amount > 0)) return { ok: false, reason: 'Nothing to give' };
+  const give = Math.min(amount, p.goal - p.total);
+  if (sim.state.treasury < give) return { ok: false, reason: 'Not enough money' };
+  if (cmd.gift !== undefined) {
+    if ((r.gifts?.length ?? 0) >= MAX_GIFTS_HELD)
+      return { ok: false, reason: 'Your last gifts are still on their way: try again in a moment' };
+    if (r.gifts?.some((g) => g.id === cmd.gift))
+      return { ok: false, reason: 'That gift is on its way already' };
+  }
+  if (!dryRun) {
+    sim.spend(give, 'regionProject');
+    p.mine += give;
+    p.total += give;
+    if (cmd.gift !== undefined && give > 0) r.gifts = [...(r.gifts ?? []), { id: cmd.gift, amount: give }];
+  }
+  return { ok: true, cost: give };
+}
+
+/** A gift is over: `counted` of it stands, and the rest is the city's again. */
+function giftOver(sim: Sim, g: RegionGift, counted: number): number {
+  const r = sim.state.region;
+  const back = g.amount - Math.min(g.amount, Math.max(0, Math.round(counted)));
+  r.gifts = (r.gifts ?? []).filter((x) => x.id !== g.id);
+  if (!r.gifts.length) delete r.gifts;
+  if (back > 0) {
+    sim.earn(back, 'regionProject');
+    // (The region's own word on the total comes with its news.)
+    if (r.project) r.project.mine = Math.max(0, r.project.mine - back);
+  }
+  return back;
+}
+
+/** The region's answer about a gift (page only): applied once, however often it's heard. */
+export function settleGift(sim: Sim, id: string, counted: number, dryRun: boolean): CommandResult {
+  const g = sim.state.region.gifts?.find((x) => x.id === id);
+  if (!g || dryRun || !Number.isFinite(counted)) return { ok: true, cost: 0, info: { back: 0 } };
+  return { ok: true, cost: 0, info: { back: giftOver(sim, g, counted) } };
+}
+
+/** No region will answer any more (left for good, or gone): every gift still held is the city's again. */
+export function giftsBack(sim: Sim, dryRun: boolean): CommandResult {
+  let back = 0;
+  if (!dryRun) for (const g of [...(sim.state.region.gifts ?? [])]) back += giftOver(sim, g, 0);
+  return { ok: true, cost: 0, info: { back } };
 }
 
 const SIDES: NeighbourSide[] = ['north', 'south', 'west'];

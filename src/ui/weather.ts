@@ -3,6 +3,7 @@ import { WINTER, WINTER_YEARS } from '../data/atom';
 import { CLIMATES, WEATHER, type WeatherKind } from '../data/climate';
 import { weatherUse, type WeatherSummary } from '../sim/systems/weather';
 import { IconCloud, IconFog, IconHeat, IconRain, IconSnow, IconStorm, IconSun } from './icons';
+import { percent } from '../data/percent';
 
 /** Seasons and weather in the interface (M22): names, icons and the "why" lines. */
 
@@ -38,7 +39,6 @@ export function weatherName(kind: WeatherKind, strength: number): string {
 }
 
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 /** One line for the top bar: season and temperature. */
 export function weatherBrief(w: WeatherSummary): string {
@@ -70,18 +70,18 @@ export function weatherLines(w: WeatherSummary): string[] {
   if (use.power.R > 1.02)
     out.push(
       w.mean < 14
-        ? `Heating: homes use ${pct(use.power.R - 1)} more power, shops ${pct(use.power.C - 1)} more.`
-        : `Cooling: homes use ${pct(use.power.R - 1)} more power, and ${pct(use.water.R - 1)} more water.`,
+        ? `Heating: homes use ${percent(use.power.R - 1)} more power, shops ${percent(use.power.C - 1)} more.`
+        : `Cooling: homes use ${percent(use.power.R - 1)} more power, and ${percent(use.water.R - 1)} more water.`,
     );
   if (w.winter > 0) out.push(winterLine(w));
   if (w.roadsSnowy > 0.02)
     out.push(
-      `Snow on ${pct(w.roadsSnowy)} of the roads (deep on ${pct(w.roadsDeep)}): traffic up to ${(1 + WEATHER.snowSlow).toFixed(1)}× slower until it melts or is ploughed.`,
+      `Snow on ${percent(w.roadsSnowy)} of the roads (deep on ${percent(w.roadsDeep)}): traffic up to ${(1 + WEATHER.snowSlow).toFixed(1)}× slower until it melts or is ploughed.`,
     );
   else if (w.snow > 0.05) out.push('Snow lies on the fields and roofs; the roads are clear.');
   if (w.kind === 'rain' || w.kind === 'storm' || w.kind === 'snow') out.push('Parks see fewer visitors.');
   if (w.dryness > 0.15)
-    out.push(`Dry spell: groundwater pumps give ${pct(WEATHER.droughtPump * w.dryness)} less.`);
+    out.push(`Dry spell: groundwater pumps give ${percent(WEATHER.droughtPump * w.dryness)} less.`);
   if (w.river > 0.3)
     out.push(
       `The river is ${w.river.toFixed(1)} m above normal${w.river > WEATHER.floodRise ? ': homes by the water may flood' : ''}.`,
@@ -99,7 +99,7 @@ function winterLine(w: WeatherSummary): string {
   const chill = Math.round(WINTER.chill * w.winterDepth);
   if (chill >= 1) says.push(`every month is ${chill} °C colder`);
   const dim = Math.round(WINTER.solar * w.winterDepth * 100);
-  if (dim >= 1) says.push(`solar plants give ${dim} % less`);
+  if (dim >= 1) says.push(`solar plants give ${dim}% less`);
   if (w.winterSnows) says.push(`${w.season === 'summer' ? 'even summer rain' : 'rain'} falls as snow`);
   const head = `Nuclear winter, year ${w.winterYear} of ${WINTER_YEARS}: ash dims the sky.`;
   if (!says.length) return head;

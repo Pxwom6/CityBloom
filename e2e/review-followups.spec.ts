@@ -29,14 +29,18 @@ test('F4: backing out of the lobby leaves the next new city your own', async ({ 
   await clickMain(page, 'main-friends');
   await page.getByTestId('friends-name').fill('Ada');
   // No saved city in this browser: Host founds a new one, and the new-city screen says it's shared.
+  await page.getByTestId('friends-more').click();
   await page.getByTestId('friends-host-p2p').click();
   await expect(page.getByTestId('new-sharing')).toContainText('shared from this browser');
   expect((await shell(page)).newCity.host).toBe('p2p');
   await page.getByTestId('shell-back').click();
   // Starting a region from the lobby, then thinking better of it.
+  await page.getByTestId('friends-way-region').click();
   await page.getByTestId('friends-region-start').click();
   await expect(page.getByTestId('new-sharing')).toContainText('region');
   await page.getByTestId('shell-back').click();
+  // (Back on the way that was picked.)
+  await expect(page.getByTestId('friends-region-start')).toBeVisible();
   await page.getByTestId('shell-back').click();
   await expect(page.getByTestId('main-menu')).toBeVisible();
   expect((await shell(page)).newCity).toEqual({ host: null, region: null });

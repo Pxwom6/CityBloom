@@ -18,6 +18,7 @@ import { whyEmpty } from '../client/whyEmpty';
 import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
 import { IconBulldozer, IconMove } from './icons';
+import { percent } from '../data/percent';
 
 const ZONE_NAMES = ['', 'Residential', 'Commercial', 'Industrial'];
 const EDU_NAMES = ['Little schooling', 'Primary school', 'High school', 'University'];
@@ -367,7 +368,7 @@ function RoadInspector({ id }: { id: number }) {
           <>
             <dt>Snow</dt>
             <dd class="neg" data-testid="road-snow">
-              {Math.round(seg.snow! * 100)} % · traffic {snowFactor(seg.snow).toFixed(1)}× slower
+              {percent(seg.snow!)} · traffic {snowFactor(seg.snow).toFixed(1)}× slower
               <div class="muted">
                 {[...w.civics.values()].some((c) => c.def === 'works')
                   ? 'Ploughs clear roads within about 3 km of a public works depot, busiest first.'

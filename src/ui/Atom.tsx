@@ -350,7 +350,7 @@ function RaceLine({ r }: { r: RaceRow }) {
             <div class="war-bar good atom-fuel">
               <span style={{ width: `${r.fuel}%` }} />
             </div>
-            <small class="muted">{r.fuel} % fuel</small>
+            <small class="muted">{r.fuel}% fuel</small>
           </>
         )}
         {r.launchIn !== null && (

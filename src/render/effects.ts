@@ -6,6 +6,8 @@ import {
   NormalBlending,
   Points,
   ShaderMaterial,
+  UniformsLib,
+  UniformsUtils,
   Vector2,
 } from 'three';
 import type { ClientWorld } from '../client/world';
@@ -14,6 +16,7 @@ import { CIVIC } from '../data/civic';
 import type { BuildingData, CivicData } from '../sim/protocol';
 import type { ModelData } from './assets/builder';
 import type { VehicleRenderer } from './vehicles';
+import { FOG_FADE, FOG_FRAG, FOG_FRAG_PARS, FOG_VERT, FOG_VERT_PARS } from './fog';
 
 const FLAMES_PER = 28;
 const SMOKE_PER = 22;
@@ -32,6 +35,7 @@ const VERT = /* glsl */ `
   uniform vec2 uWind;
   varying float vLife;
   varying float vSeed;
+  ${FOG_VERT_PARS}
   void main() {
     float life = fract(aSeed.x + uTime * aSeed.y);
     vLife = life;
@@ -41,15 +45,17 @@ const VERT = /* glsl */ `
     p.x += aSeed.z * spread + uWind.x * uDrift * life * life + sin(uTime * 3.0 + aSeed.x * 20.0) * 0.4 * life;
     p.z += aSeed.w * spread + uWind.y * uDrift * life * life;
     p.y += life * uRise * (0.6 + aSeed.y);
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    gl_Position = projectionMatrix * mv;
+    vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+    ${FOG_VERT}
+    gl_Position = projectionMatrix * mvPosition;
     float grow = mix(1.0, 2.6, life) * (uDrift > 0.0 ? 1.0 : (1.0 - life * 0.7));
-    gl_PointSize = aSize * grow * uPixel / max(1.0, -mv.z);
+    gl_PointSize = aSize * grow * uPixel / max(1.0, -mvPosition.z);
   }
 `;
 
 const FLAME_FRAG = /* glsl */ `
   varying float vLife;
+  ${FOG_FRAG_PARS}
   void main() {
     vec2 c = gl_PointCoord - 0.5;
     float d = length(c);
@@ -59,6 +65,7 @@ const FLAME_FRAG = /* glsl */ `
     vec3 warm = vec3(1.0, 0.45, 0.08);
     vec3 col = mix(hot, warm, smoothstep(0.0, 0.6, vLife + d));
     gl_FragColor = vec4(col * a * 1.4, a);
+    ${FOG_FADE}
   }
 `;
 
@@ -66,6 +73,7 @@ const SMOKE_FRAG = /* glsl */ `
   uniform float uLight;
   varying float vLife;
   varying float vSeed;
+  ${FOG_FRAG_PARS}
   void main() {
     vec2 c = gl_PointCoord - 0.5;
     float d = length(c);
@@ -75,6 +83,8 @@ const SMOKE_FRAG = /* glsl */ `
     // Smoke takes the light of the hour: grey by day, dim at night (it isn't a light; M26).
     col *= uLight;
     gl_FragColor = vec4(col, a);
+    // And the fog's colour: soot-black specks were all that was left of a town in thick fog.
+    ${FOG_FRAG}
   }
 `;
 
@@ -84,24 +94,28 @@ const SIREN_VERT = /* glsl */ `
   uniform float uPixel;
   varying float vOn;
   varying float vBlue;
+  ${FOG_VERT_PARS}
   void main() {
     float t = fract(uTime * 2.2 + aPhase);
     vBlue = step(0.5, t);
     vOn = 0.35 + 0.65 * abs(sin(t * 6.2832 * 2.0));
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_Position = projectionMatrix * mv;
-    gl_PointSize = 1.4 * uPixel / max(1.0, -mv.z) + 3.0;
+    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    ${FOG_VERT}
+    gl_Position = projectionMatrix * mvPosition;
+    gl_PointSize = 1.4 * uPixel / max(1.0, -mvPosition.z) + 3.0;
   }
 `;
 const SIREN_FRAG = /* glsl */ `
   varying float vOn;
   varying float vBlue;
+  ${FOG_FRAG_PARS}
   void main() {
     float d = length(gl_PointCoord - 0.5);
     if (d > 0.5) discard;
     vec3 col = mix(vec3(1.0, 0.18, 0.12), vec3(0.2, 0.45, 1.0), vBlue);
     float a = smoothstep(0.5, 0.0, d) * vOn;
     gl_FragColor = vec4(col * a * 1.6, a);
+    ${FOG_FADE}
   }
 `;
 
@@ -121,7 +135,9 @@ function makePoints(max: number, frag: string, additive: boolean, rise: number, 
       uPixel: { value: 1 },
       uWind: { value: new Vector2(1, 0) },
       uLight: { value: 1 },
+      ...UniformsUtils.clone(UniformsLib.fog),
     },
+    fog: true,
     transparent: true,
     depthWrite: false,
     blending: additive ? AdditiveBlending : NormalBlending,
@@ -190,7 +206,8 @@ export class EffectsRenderer {
       new ShaderMaterial({
         vertexShader: SIREN_VERT,
         fragmentShader: SIREN_FRAG,
-        uniforms: { uTime: { value: 0 }, uPixel: { value: 1 } },
+        uniforms: { uTime: { value: 0 }, uPixel: { value: 1 }, ...UniformsUtils.clone(UniformsLib.fog) },
+        fog: true,
         transparent: true,
         depthWrite: false,
         blending: AdditiveBlending,

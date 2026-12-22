@@ -8,7 +8,7 @@ import {
   watchErrors,
   clickMain,
 } from './helpers';
-import { pressAgain } from './ui';
+import { pressAgain, settingsTab } from './ui';
 
 /**
  * Every visible button in the interface says what it does: it has a label or accessible name, and
@@ -85,7 +85,10 @@ test('every visible button has a readable label or accessible name, across the i
   await page.evaluate(() => document.getElementById('probe')!.remove());
   await check('main menu');
   await clickMain(page, 'main-settings');
-  await check('settings (main menu)');
+  for (const tab of ['graphics', 'sound', 'game', 'controls'] as const) {
+    await settingsTab(page, tab);
+    await check(`settings (main menu): ${tab}`);
+  }
   await page.getByTestId('shell-back').click();
   await clickMain(page, 'main-new');
   await check('new city');
@@ -154,7 +157,8 @@ test('every visible button has a readable label or accessible name, across the i
   for (const panel of ['advisors', 'notifications', 'city']) {
     await page.getByTestId(`open-${panel}`).click();
     await check(`panel: ${panel}`);
-    await page.getByTestId(`open-${panel}`).click();
+    await pressAgain(page, `open-${panel}`);
+    await expect(page.locator('#ui aside.panel')).toHaveCount(0);
   }
 
   // Inspectors: a home, and service and utility buildings.
@@ -217,6 +221,7 @@ test('every visible button has a readable label or accessible name, across the i
   await check('load screen: delete confirmation');
   await page.getByTestId('shell-back').click();
   await page.getByTestId('pause-settings').click();
+  await settingsTab(page, 'game');
   await check('settings (pause menu)');
   // Starting the tutorial closes the menus.
   await page.getByTestId('restart-tutorial').click();

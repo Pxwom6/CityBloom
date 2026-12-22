@@ -231,7 +231,7 @@ describe('M40 step 11 review: stopping the build', () => {
     // The question, as it stands once asked.
     hooks.start = true;
     const asked = StopBuilding({ game, bomb });
-    expect(text(byId(asked, 'atom-stop-terms'))).toMatch(/75 % built, with 9 of 12 instalments paid/);
+    expect(text(byId(asked, 'atom-stop-terms'))).toMatch(/75% built, with 9 of 12 instalments paid/);
     expect(text(byId(asked, 'atom-stop-terms'))).toMatch(/all of that is lost/);
     expect(text(byId(asked, 'atom-stop-terms'))).toMatch(/starting again begins from nothing/);
     // Keeping it sends nothing; only the second, plain-worded button does.

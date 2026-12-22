@@ -3407,3 +3407,46 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   drops the jobs and the time of day and says "Bomb in 7:12".
 - *The coverage lesson's map goes away once the player has moved on*, a card later (there is time to look at it), and
   only if it is still the map the lesson opened.
+- *A new tutorial city opens paused, until the card that says to press play.* This overturns "a new city starts at normal
+  speed" for the tutorial: the card's instruction stopped the clock, and families arrived before there was water. A city
+  opened to share with friends still starts running.
+- *A second press on the same spot within 400 ms is a double click's tail* when what was pressed has gone from there: it
+  never reaches the map through a card that closed, clears a second house or undoes a toggle. A press elsewhere, later,
+  or beside a button that is still there always counts, so quick work isn't slowed.
+- *One pop-up at a time, held on the game* (`Game.popup`), so Escape, Back and a press on the map can close it.
+- *A tool's question stands above notices*, because it has to be answered; starting the tutorial closes the open panel,
+  which would hide its first card. Escape on a scenario's brief closes it with the clock stopped.
+- *A slider holds back only the keys that move it* (it kept every key before): the shortcuts died just when a player
+  wanted to unpause. A right click during a left-drag cancels the stroke and keeps the tool, as the shortcuts sheet says.
+- *Why a building stands empty is worked out, not recorded*: it is the mood people would have moving back in.
+- *"No police yet" is a note under 150 residents and "worth a look" from there*; the ore, oil and ground water maps go
+  away with the tool that brought them.
+- *Anything lying on the ground asks `world.ground`, not `heightAt`*: the lawn is drawn as flat 8 m triangles, and the
+  sim's smooth ground differs from it by up to a metre on steep hills, so roads, paint, rails and zones sank into it.
+  Buildings are seated and footed on the drawn ground in the client only, so saves and goldens stay put.
+- *Zone cells glow while zoning* rather than being unlit, so the daytime look is unchanged; a bridge deck within 0.4 m
+  of the ground is let down onto it, so the road meets its junction.
+- *Flashes follow "Soften flashes" alone*, which starts on where the system asks for less motion, so a player can still
+  turn it off; shaking stops for either (`src/render/calm.ts`). While paused nothing shakes and no lightning strikes;
+  rain, snow and water still move, and a fire still crackles.
+- *Fog never hides more than about half of what the camera looks at*: the whole-city view was a blank sheet in it.
+- *Medium averages its corner shading over a 4 by 4 tile* instead of blurring it, which costs far less; the shading fades
+  out from 900 to 1,800 m. A street name is left out rather than written across a building.
+- *A percentage is written "69%"*, by `src/data/percent.ts`; tests/words.test.ts reads every string for that, British
+  English and one name for each thing. *A weekly challenge's brief and goal labels stay as first written*: they are part
+  of its city's hash, so rewording them would fail the replay of runs already on the board (`challengeWords` tidies them
+  as they are shown).
+- *The traffic map runs from pale blue to dark red*, darkening all the way: green to red said nothing to a red-green
+  colour-blind player, and blue already means good on the other maps. Amber is for bars and marks; amber words use the
+  darker `--color-warning-text`.
+- *A button reached by the keyboard takes Space and Enter; after a mouse click Space still pauses* (how focus came is
+  remembered when it comes: Chrome calls a clicked button keyboard-focused at the next key).
+- *A siren is an event*: one wail, then 7 to 18 seconds of quiet, and routine calls count only near the view's centre.
+- *One autosave for each city.* `auto` is the city played last; another city's is first put aside as "Autosave: Ashford",
+  in the same transaction. A friend's room is kept as "Shared: ..." and never takes `auto`. A city of the player's own
+  that has people in it is never thrown away; empty towns, older tries at a scenario and looks at friends' rooms are cut
+  to the newest five. Before this a friend's room, or a second city, overwrote the first.
+- *A gift to the region waits for its word*: the city holds the money until the room says what it counted, and the rest
+  comes back once. If no word ever comes it goes back too: the other way would lose the player's money.
+- *A place in a room is kept in this browser behind a Web Lock*, so a host who closes the tab comes back as the host and
+  two tabs are still two players. A reload in a match returns to its place with an empty map: match cities are not saved.

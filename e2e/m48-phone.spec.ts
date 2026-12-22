@@ -21,6 +21,10 @@ const cases: [string, Orient, boolean][] = [
 ];
 
 async function check(p: Page, where: string): Promise<void> {
+  // (Measured once the window has finished growing into place: a 44 px button is 43 on the way.)
+  await p
+    .getByTestId('submit-screen')
+    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => undefined));
   await frames(p, 2);
   expect(await phoneProblems(p, '[data-testid=submit-screen]'), where).toEqual([]);
 }
@@ -60,7 +64,7 @@ for (const [device, orient, full] of cases) {
       await page.getByTestId('pause-submit').tap();
       await expect(page.getByTestId('submit-screen')).toBeVisible();
       await check(page, `${tag}: the form`);
-      await page.getByTestId('submit-about').selectOption('scenario');
+      await page.getByTestId('submit-about-scenario').tap();
       await page.getByTestId('submit-title').fill(`A ferry town (${tag})`);
       await page.getByTestId('submit-text').fill('An island town where everything comes by boat.');
       await page.getByTestId('submit-shot').tap();
@@ -90,7 +94,7 @@ for (const [device, orient, full] of cases) {
       await page.getByTestId('tool-landmark').tap();
       await page.getByTestId('place-mybuildings').tap();
       await page.getByTestId(`buildings-send-${added.hash}`).tap();
-      await expect(page.getByTestId('submit-model')).toHaveValue(added.hash!);
+      await expect(page.getByTestId(`submit-model-${added.hash}`)).toHaveAttribute('aria-checked', 'true');
       await page.getByTestId('submit-line').fill('Where the ferry tickets are sold');
       await check(page, `${tag}: a building`);
       await page.getByTestId('submit-review').tap();

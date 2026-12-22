@@ -22,9 +22,10 @@ const FRESH_MS = 1500;
 
 export class Presses {
   private last: { x: number; y: number; at: number } | null = null;
-  /** The last press carried on from the one before it, and the first of that run was on the interface. */
+  /** The last press carried on from the one before it. */
   private repeat = false;
-  private onUi = false;
+  /** Where the run of presses began, if that was on the interface. */
+  private began: { x: number; y: number } | null = null;
 
   constructor(private now: () => number = () => performance.now()) {}
 
@@ -34,7 +35,7 @@ export class Presses {
     const slop = e.pointerType === 'mouse' ? DOUBLE_CLICK_SLOP : DOUBLE_TAP_SLOP;
     this.repeat =
       !!p && e.timeStamp - p.at <= DOUBLE_CLICK_MS && Math.hypot(e.clientX - p.x, e.clientY - p.y) <= slop;
-    if (!this.repeat) this.onUi = ui;
+    if (!this.repeat) this.began = ui ? { x: e.clientX, y: e.clientY } : null;
     this.last = { x: e.clientX, y: e.clientY, at: e.timeStamp };
   }
 
@@ -53,10 +54,11 @@ export class Presses {
   }
 
   /**
-   * Did this press on the map begin on the interface: the second click of a double click on a card, a
-   * panel's × or a button that has gone? It is no press on the map.
+   * For a press on the map: where on the interface the double click it belongs to began, or null. If
+   * there is only map at that spot now, what was pressed there (a card, a panel's ×) has gone, and this
+   * is no press on the map. (If it is still there, this one came down beside it, and was meant.)
    */
-  fellThrough(): boolean {
-    return this.repeat && this.onUi;
+  cameThrough(): { x: number; y: number } | null {
+    return this.repeat ? this.began : null;
   }
 }

@@ -240,7 +240,8 @@ export class ToolManager {
     this.game.openPopup(null);
     // The second click of a double click on a card or a panel's × that has gone: no press on the map
     // (it built a second road, or knocked down the house behind).
-    if (e.isPrimary && e.button === 0 && this.game.presses.fellThrough()) return;
+    const from = e.isPrimary && e.button === 0 ? this.game.presses.cameThrough() : null;
+    if (from && document.elementFromPoint(from.x, from.y) === this.game.renderer.canvas) return;
     if (!e.isPrimary) {
       // A second finger: the first one's press is a pinch, not a click.
       if (!this.pinch) {

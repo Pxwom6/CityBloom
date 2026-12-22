@@ -5,11 +5,17 @@
  * single player: it runs at its own speed on its owner's machine.
  */
 import type { Command, CommandResult } from '../sim/commands';
-import type { RaidVerdict, RegionReport, RegionUpdate } from '../sim/systems/region';
+import type { RaidVerdict, RegionGift, RegionReport, RegionUpdate } from '../sim/systems/region';
 import type { SaveFile } from '../sim/save';
-import { PROTOCOL_VERSION, type FriendsClientMsg, type FriendsWelcome } from '../../relay/protocol';
+import {
+  PROTOCOL_VERSION,
+  makeSecret,
+  type FriendsClientMsg,
+  type FriendsWelcome,
+} from '../../relay/protocol';
 import {
   FAIR,
+  REGION_PROJECT,
   type LiveRecord,
   type OpOutcome,
   type RegionAtomMark,
@@ -29,6 +35,7 @@ import { decodeBattle, decodeSnapshot, encodeBattle, encodeSnapshot } from './sn
 import { inputOfRecord } from './liveRecord';
 import type { BattleInput } from '../sim/battle/types';
 import { battleHasSuper } from '../sim/systems/regionOps';
+import { formatInt } from '../sim/dmath';
 
 /** What a region link needs from the city: its own commands and queries, and a save. */
 export interface CityPort {
@@ -36,6 +43,8 @@ export interface CityPort {
   report(): Promise<RegionReport>;
   save(): Promise<SaveFile>;
   cityName(): string;
+  /** Its gifts to the great work the region hasn't answered for (none from a port that doesn't say). */
+  gifts?(): Promise<RegionGift[]>;
   /** A small picture of the city (a data URL), or null. */
   thumb?(): string | null;
   /**
@@ -250,6 +259,8 @@ export function roomBattleId(id: string): string {
 export interface MatchSink {
   /** The region's view changed (it carries the match). */
   view(view: RegionView): void;
+  /** The connection to the match went, or is back. */
+  linkChanged?(): void;
   /** A message of the match's: taken here. */
   message(m: RegionRoomMsg): boolean;
   /** The city's report, with what the page adds. */
@@ -343,6 +354,10 @@ export class RegionLink {
     string,
     { id: string; input: BattleInput; from: number; late: boolean; away?: boolean; super?: boolean }
   >();
+  /** Whether this region says how much of a gift it counted; an older one doesn't. */
+  private answersGifts = false;
+  /** Gifts waiting for the region's word, by id: told what was counted, or null if the wait is over. */
+  private giftWaits = new Map<string, (counted: number | null) => void>();
   sent = { messages: 0, bytes: 0 };
   /** What the room sent this page (M43: a match's network budget). */
   received = { messages: 0, bytes: 0 };
@@ -421,16 +436,19 @@ export class RegionLink {
         mayor: this.opts.mayor,
         color: this.opts.color,
         city: this.city.cityName(),
+        for: this.what,
         ...(this.opts.create && !this.slot ? { create: this.opts.create } : {}),
         ...(this.slot ? { rejoin: { slot: this.slot, secret: this.secret } } : {}),
       });
     } catch (err) {
       if (this.opts.giveUpAfter && ++this.misses >= this.opts.giveUpAfter)
         return this.fail(
-          'The region isn’t open: it runs in its host’s browser while they play. Your city keeps its neighbours as they last were.',
+          this.match
+            ? 'The match isn’t there any more: it ran in its host’s browser, and they’ve gone.'
+            : 'The region isn’t open: it runs in its host’s browser while they play. Your city keeps its neighbours as they last were.',
         );
       if (this.slot) return this.dropped();
-      this.fail(`Couldn't reach the region (${err instanceof Error ? err.message : String(err)})`);
+      this.fail(`Couldn't reach the ${this.what} (${err instanceof Error ? err.message : String(err)})`);
     }
   }
 
@@ -438,8 +456,9 @@ export class RegionLink {
     this.link = null;
     if (this.state === 'closed') return;
     if (!this.slot) return this.fail('The connection closed');
-    if (this.state !== 'reconnecting') this.onNotice?.('Reconnecting to the region…');
+    if (this.state !== 'reconnecting') this.onNotice?.(`Reconnecting to the ${this.what}…`);
     this.state = 'reconnecting';
+    this.match?.linkChanged?.();
     this.onChange?.();
     setTimeout(
       () => this.state === 'reconnecting' && void this.open(),
@@ -455,6 +474,7 @@ export class RegionLink {
     this.started = null;
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
+    for (const w of [...this.giftWaits.values()]) w(null);
     this.onChange?.();
   }
 
@@ -463,12 +483,25 @@ export class RegionLink {
     if (this.match?.message(m)) return;
     switch (m.t) {
       case 'rwelcome':
+        if (m.region.match && !this.match) {
+          // A quick match's code typed as a region's, let in by a relay from before `for`: out of its
+          // lobby again at once, or nobody there could start.
+          this.send({ t: 'mleave' });
+          this.missing = true;
+          this.fail(
+            'That code is a quick match’s, not a region’s: join it from the main menu, under Multiplayer, Quick match',
+          );
+          this.link?.close();
+          return;
+        }
         this.slot = m.slot;
         this.secret = m.secret;
         this.retry = 0;
         this.misses = 0;
-        if (this.state === 'reconnecting') this.onNotice?.('Back in the region');
+        if (this.state === 'reconnecting') this.onNotice?.(`Back in the ${this.what}`);
         this.state = 'in';
+        this.answersGifts = m.gifts === true;
+        this.match?.linkChanged?.();
         // The bomb's record and the winters in the welcome are the room's word as of the welcome, and the
         // room says them whole again whenever they change (`atoms`, `winters`), which it does when the report
         // below tells it a bomb fell, while this handler is still waiting for the city's save. So the welcome's
@@ -484,6 +517,7 @@ export class RegionLink {
           const held: RegionRoomMsg[] = (this.friendsHeld = []);
           try {
             await this.take(m.region);
+            await this.sendGifts();
             await this.reportNow(true);
             this.started?.resolve();
             this.started = null;
@@ -499,6 +533,9 @@ export class RegionLink {
         return;
       case 'region':
         await this.take(m.region);
+        return;
+      case 'gave':
+        await this.giftAnswered(m.id, m.counted);
         return;
       case 'notice':
         this.onNotice?.(m.text);
@@ -821,6 +858,8 @@ export class RegionLink {
     if (this.state !== 'in' || !this.link) return;
     if (!last) for (const b of [...this.battlesWaiting.values()]) await this.takeBattle(b);
     if (!last) for (const o of [...this.opsWaiting.values()]) await this.takeOp(o);
+    // A gift with no answer yet (its message, or the word on it, never came): asked about again.
+    if (!last && !force) await this.sendGifts();
     const now = performance.now();
     const raw = await this.city.report();
     const report = this.match ? await this.match.extend(raw) : raw;
@@ -866,25 +905,113 @@ export class RegionLink {
     return !!this.slot && (this.view?.host ?? 1) === this.slot;
   }
 
-  /** Pay into the region project: this city's sim takes the money, then the region hears of it. */
-  async contribute(amount: number): Promise<CommandResult> {
-    const r = await this.city.command({ type: 'contributeProject', amount });
-    if (r.ok && r.cost > 0) this.send({ t: 'contribute', amount: r.cost });
-    return r;
+  /** What the player calls it: a quick match is a region underneath (M43), with its sink attached. */
+  private get what(): 'match' | 'region' {
+    return this.match ? 'match' : 'region';
+  }
+
+  /**
+   * Pay into the region project. The city's sim takes the money and holds it as a gift until the region
+   * says how much of it was counted: two cities' gifts may meet at the goal, and the line may drop with
+   * one on its way. What wasn't counted comes back, once (`settleGift`). `cost` is what was counted, and
+   * `info` says what came `back`, or that the gift is still `waiting` for the region's word.
+   */
+  async contribute(amount: number, wait = 8_000): Promise<CommandResult> {
+    if (this.state !== 'in' || !this.link)
+      return { ok: false, reason: 'Reconnecting to the region: try again in a moment' };
+    // An older region counts what it's sent and never says (as every region did).
+    if (!this.answersGifts) {
+      const r = await this.city.command({ type: 'contributeProject', amount });
+      if (r.ok && r.cost > 0) this.send({ t: 'contribute', amount: r.cost });
+      return r;
+    }
+    const id = `${this.giftsFrom}${makeSecret().slice(0, 12)}`;
+    const r = await this.city.command({ type: 'contributeProject', amount, gift: id });
+    if (!r.ok || !(r.cost > 0)) return r;
+    const answer = new Promise<number | null>((resolve) => {
+      const timer = setTimeout(() => settle(null), wait);
+      const settle = (counted: number | null) => {
+        clearTimeout(timer);
+        if (this.giftWaits.get(id) === settle) this.giftWaits.delete(id);
+        resolve(counted);
+      };
+      this.giftWaits.set(id, settle);
+    });
+    // (Lost if the line went meanwhile: the city has it down as waiting, and it's sent again.)
+    if (this.state === 'in') this.send({ t: 'contribute', amount: r.cost, id });
+    const counted = await answer;
+    if (counted === null) return { ok: true, cost: 0, info: { waiting: r.cost } };
+    const back = r.cost - Math.min(counted, r.cost);
+    if (counted > 0) return { ok: true, cost: counted, ...(back ? { info: { back } } : {}) };
+    return {
+      ok: false,
+      reason: `${REGION_PROJECT.name} was paid for just before yours arrived: your $${formatInt(back)} is back`,
+      info: { back },
+    };
+  }
+
+  /** How this city's gifts to this region begin: its code and the city's place in it. */
+  private get giftsFrom(): string {
+    return `${this.view?.code ?? ''}.${this.slot}.`;
+  }
+
+  /**
+   * Gifts the city holds that this region hasn't answered for: sent (again), and it answers the same
+   * whether it had them or not. One held for another region the city has left is the city's again.
+   */
+  private async sendGifts(): Promise<void> {
+    if (!this.answersGifts || !this.city.gifts) return;
+    for (const g of await this.city.gifts()) {
+      if (this.state !== 'in') return;
+      if (g.id.startsWith(this.giftsFrom)) this.send({ t: 'contribute', amount: g.amount, id: g.id });
+      else await this.city.command({ type: 'settleGift', gift: g.id, counted: 0 });
+    }
+  }
+
+  private async giftAnswered(id: string, counted: number): Promise<void> {
+    if (typeof id !== 'string' || typeof counted !== 'number') return;
+    const r = await this.city.command({ type: 'settleGift', gift: id, counted });
+    const waiting = this.giftWaits.get(id);
+    const back = r.ok ? Number(r.info?.back ?? 0) : 0;
+    if (waiting) waiting(counted);
+    // The player was told it was on its way: now what came back of it.
+    else if (back > 0)
+      this.onNotice?.(`${REGION_PROJECT.name} needed no more: $${formatInt(back)} of your gift is back`);
+    this.onChange?.();
+  }
+
+  /** The region's word on gifts still on their way, waited for a moment as the city leaves. */
+  private giftsSettled(ms: number): Promise<void> {
+    if (this.state !== 'in' || !this.giftWaits.size) return Promise.resolve();
+    return new Promise((resolve) => {
+      const over = performance.now() + ms;
+      const look = () =>
+        !this.giftWaits.size || this.state !== 'in' || performance.now() > over
+          ? resolve()
+          : void setTimeout(look, 20);
+      look();
+    });
   }
 
   /** Leave the region: the city's last report and save go first (resolves once they're sent). */
   leave(): Promise<void> {
     if (this.state === 'closed') return Promise.resolve();
     // The save sent as the player leaves is the one the region keeps (a raid while away is fought in it).
-    return this.reportNow(true, true).finally(() => {
-      this.state = 'closed';
-      for (const t of this.timers) clearInterval(t);
-      this.timers = [];
-      this.link?.close();
-      this.link = null;
-      this.onChange?.();
-    });
+    return this.reportNow(true, true)
+      .then(() => this.giftsSettled(3_000))
+      .finally(() => this.forget());
+  }
+
+  /** Out of the region at once, with nothing more said (the page is done with it). */
+  forget(): void {
+    if (this.state === 'closed') return;
+    this.state = 'closed';
+    for (const t of this.timers) clearInterval(t);
+    this.timers = [];
+    this.link?.close();
+    this.link = null;
+    for (const w of [...this.giftWaits.values()]) w(null);
+    this.onChange?.();
   }
 
   /** For tests: the connection drops (it comes back by itself). */
@@ -987,6 +1114,7 @@ export function fetchRegionView(
             color: 0,
             city: '',
             visitor: true,
+            for: 'match',
           } satisfies RegionClientMsg),
         );
       },

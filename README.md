@@ -181,8 +181,8 @@ made for them (traffic, money, services, disasters, districts, friends, war, mak
 
 1. **Roads** off the highway: drag to draw a straight road, or click point to point to keep going;
    the curve tool takes a start, a bend and an end, and the free tool follows the mouse. Over hills
-   the ground is cut and filled so a road climbs no steeper than its type allows (streets 16 %,
-   avenues 12 %, boulevards 8 %), with a viaduct across deep dips: the ghost shows the road at its
+   the ground is cut and filled so a road climbs no steeper than its type allows (streets 16%,
+   avenues 12%, boulevards 8%), with a viaduct across deep dips: the ghost shows the road at its
    built height, turning amber near the limit and red where it's too steep, and the hint gives the
    climb, the earthworks' cost, or what would fix it.
 2. **Zones** beside them: residential, commercial and industrial. Buildings grow on their own when

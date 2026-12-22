@@ -517,7 +517,8 @@ body {
 /* A tool's question at the pointer (P2), like the inspector's bulldoze confirmation. */
 .tool-question {
   position: fixed;
-  z-index: var(--z-toast);
+  /* Over the notices: one that came up across the card's buttons took the clicks meant for them. */
+  z-index: calc(var(--z-toast) + 1);
   pointer-events: auto;
   display: flex;
   flex-direction: column;
@@ -1631,14 +1632,20 @@ body {
     margin-top: 3px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .guide-pointer {
-    animation: none;
-  }
-}
 [data-guide] {
   position: relative;
   animation: guide-pulse 1.4s var(--ease-out) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-pointer.above,
+  .guide-pointer.below {
+    animation: none;
+  }
+  /* The ring stands still round the button instead of pulsing. */
+  [data-guide] {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(255, 176, 0, 0.9);
+  }
 }
 @keyframes guide-pulse {
   0%,
@@ -2913,6 +2920,12 @@ body {
     0 0 3px rgba(255, 255, 255, 0.95),
     0 0 6px rgba(255, 255, 255, 0.8);
   white-space: nowrap;
+  animation: street-label-in 0.25s ease-out;
+}
+@keyframes street-label-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* City panel: progress, policies, achievements (M10) */
@@ -3007,8 +3020,12 @@ body {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
-.policy.locked {
+/* Not open yet: the box and the name step back, and every word stays easy to read. */
+.policy.locked input {
   opacity: 0.55;
+}
+.policy.locked .policy-name {
+  color: var(--color-text-muted);
 }
 .policy.on .policy-name {
   color: var(--color-accent-strong);
@@ -3020,17 +3037,19 @@ body {
   padding: var(--space-2) 0;
   border-bottom: 1px dashed var(--color-border);
   font-size: var(--font-size-sm);
-  opacity: 0.5;
+}
+/* Not earned yet: a faint cup and a quieter name, over what it asks for at full strength. */
+.achievement:not(.got) strong {
+  color: var(--color-text-muted);
 }
 .achievement svg {
   flex: none;
   color: var(--color-text-muted);
-}
-.achievement.got {
-  opacity: 1;
+  opacity: 0.45;
 }
 .achievement.got svg {
   color: #d9a938;
+  opacity: 1;
 }
 
 /* Milestone banner */
@@ -3341,7 +3360,7 @@ body {
   color: var(--color-positive);
 }
 .promise-state.not {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 .note.warn {
   color: var(--color-negative);
@@ -4126,12 +4145,14 @@ body {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
-.room-panel .invite {
+.room-panel .invite,
+.region-share .invite {
   display: flex;
   gap: 0.5rem;
   margin: 0.5rem 0;
 }
-.room-panel .invite input {
+.room-panel .invite input,
+.region-share .invite input {
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
@@ -4142,7 +4163,7 @@ body {
   background: var(--color-surface-strong);
 }
 .room-line {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   font-weight: var(--font-weight-medium);
 }
 .room-players {
@@ -4297,10 +4318,15 @@ body {
   border: 1px solid var(--color-border-strong);
   border-radius: 0.375rem;
 }
-.region-link {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  word-break: break-all;
+/* The page selects no text (`body`): a code to pass on is there to be picked up whole. */
+.region-link,
+.region-invite-code strong,
+.region-share h3 .room-code {
+  -webkit-user-select: all;
+  user-select: all;
+}
+.region-invite-code {
+  margin: 0.25rem 0 0.5rem;
 }
 .region-project h4 {
   margin: 0.5rem 0 0.2rem;
@@ -4449,8 +4475,11 @@ body {
 .war-group strong {
   font-size: var(--font-size-lg);
 }
+/* None of them: an empty outline where the others are filled. */
 .war-group.none {
-  opacity: 0.5;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text-muted);
 }
 .war-base h4,
 .war-rivals h4 {
@@ -4599,7 +4628,10 @@ body {
   border-color: var(--color-accent);
 }
 .research-tier.locked {
-  opacity: 0.7;
+  border-style: dashed;
+}
+.research-tier.locked strong {
+  color: var(--color-text-muted);
 }
 .research-tier-head {
   display: flex;
@@ -4650,7 +4682,8 @@ body {
   border-color: var(--color-positive);
 }
 .supers-slot.off {
-  opacity: 0.55;
+  border-style: dashed;
+  color: var(--color-text-muted);
 }
 #ui[data-width='xs'] .supers-strip {
   grid-template-columns: repeat(2, 1fr);
@@ -5133,8 +5166,8 @@ body {
   background: var(--color-warning);
   border-color: var(--color-warning);
 }
-.atom-row.todo {
-  opacity: 0.7;
+.atom-row.todo strong {
+  color: var(--color-text-muted);
 }
 .atom-row-body {
   flex: 1;
@@ -5241,7 +5274,7 @@ body {
   margin: 0;
 }
 .atom-first {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
   font-weight: var(--font-weight-bold);
 }
 .atom-race ul {
@@ -5365,7 +5398,7 @@ body {
   color: var(--color-positive);
 }
 .atom-dome.warn {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 .atom-dome.bad {
   color: var(--color-negative);
@@ -5809,7 +5842,7 @@ body {
   color: var(--color-positive);
 }
 .viewer-check.differs {
-  color: var(--color-warning);
+  color: var(--color-warning-text);
 }
 
 /* Allies sending help into a friend's live battle (M39 step 6): the picker, and how the force is getting on. */
@@ -6316,6 +6349,24 @@ body {
 #ui[data-phone] .debug {
   left: var(--edge-left);
 }
+/* A map's key with a tool in hand (a pump brings the ground water's): in the corner under the top bar.
+   Above the tool's options it stood in the middle of the map, on the very street a pump goes beside. (With a
+   battle's or a bomb's card in that corner it stays at the left; the notices start below it.) */
+#ui[data-phone][data-orient='landscape']:not(:has(:is(aside.panel, .under-bar > .cards > *)))
+  .legend.above-subbar {
+  left: auto;
+  right: var(--edge-right);
+  top: var(--under-bar);
+  bottom: auto;
+  width: 12rem;
+}
+#ui[data-phone][data-orient='landscape']:not(:has(:is(aside.panel, .under-bar > .cards > *))):has(
+    .legend.above-subbar
+  )
+  .under-bar
+  > .toasts {
+  margin-top: calc(67px + var(--space-2));
+}
 /* A sheet a finger just opened, or a card that wants an answer, is on top of whatever stands there, notices
    included, and sideways the tutorial's card or a tip moves beside it (`--edge-left`): even folded to a
    line the card lay across the Build sheet's first row, so the step that asks for a power plant couldn't
@@ -6560,7 +6611,6 @@ body {
   top: auto !important;
   bottom: calc(var(--toolbar-height) + var(--space-2));
   max-width: none;
-  z-index: var(--z-modal);
 }
 #ui[data-phone] .tool-question .actions .btn {
   flex: 1 1 0;

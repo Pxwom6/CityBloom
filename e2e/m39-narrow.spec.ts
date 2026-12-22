@@ -143,16 +143,20 @@ for (const [label, size] of [
     // --- The lobby: its region ways. ---
     await clickMain(page, 'main-friends', { tap: true });
     await expect(page.getByTestId('friends-screen')).toBeVisible();
-    await page.getByTestId('friends-region-start').scrollIntoViewIfNeeded();
-    expect.soft(await layoutProblems(page, 'friends-screen'), 'the lobby').toEqual([]);
-    await shot(page, `lobby-${label}`);
     // A bad code to join a region says so plainly, beside the box.
+    await page.getByTestId('friends-way-join').tap();
+    await page.getByTestId('friends-joining-region').tap();
+    expect.soft(await layoutProblems(page, 'friends-screen'), 'the lobby, joining a region').toEqual([]);
     await page.getByTestId('friends-region-code').fill('ab');
     await page.getByTestId('friends-region-join').tap();
     await expect(page.getByRole('alert').last()).toBeVisible();
     expect.soft(await layoutProblems(page, 'friends-screen'), 'the lobby with a problem shown').toEqual([]);
 
     // --- Starting a region: the new-city screen has the war switch, with its scale. ---
+    await page.getByTestId('friends-way-region').tap();
+    await page.getByTestId('friends-region-start').scrollIntoViewIfNeeded();
+    expect.soft(await layoutProblems(page, 'friends-screen'), 'the lobby').toEqual([]);
+    await shot(page, `lobby-${label}`);
     await page.getByTestId('friends-region-start').tap();
     await expect(page.getByTestId('new-game')).toBeVisible();
     await page.getByTestId('new-region-war').check();

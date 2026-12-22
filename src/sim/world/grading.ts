@@ -1,6 +1,7 @@
 import { GRADE_SEP, GRADING, ROAD_TYPES, type RoadTypeId } from '../../data/roads';
 import { SHORE_HEIGHT } from '../../data/world';
 import type { Curve } from '../geom';
+import { percent } from '../../data/percent';
 
 /**
  * Road grading (M13). A road no longer drapes over every bump: it gets a smoothed vertical profile
@@ -55,7 +56,6 @@ export function profileAt(p: { step: number; h: ArrayLike<number> }, s: number):
 }
 
 /** A grade as a percentage (a non-breaking space keeps the number and sign together). */
-const pct = (g: number) => `${Math.round(g * 100)}\u00a0%`;
 
 /**
  * Grade a road along `curve` over ground given by `groundAt`. `pinA`/`pinB` fix the height at an
@@ -106,7 +106,7 @@ export function gradeProfile(
   if (pinA !== null && pinB !== null && Math.abs(pinB - pinA) > G * L * 1.0001) {
     const rise = Math.abs(pinB - pinA);
     out.fail = {
-      reason: `Too steep: the ends are ${Math.round(rise)} m apart in height over ${Math.round(L)} m (${pct(rise / L)}); ${roadName(type)} can climb ${pct(G)}. Make it longer, or wind it up the slope`,
+      reason: `Too steep: the ends are ${Math.round(rise)} m apart in height over ${Math.round(L)} m (${percent(rise / L)}); ${roadName(type)} can climb ${percent(G)}. Make it longer, or wind it up the slope`,
       at: Math.floor(n / 2),
     };
     return out;
@@ -213,7 +213,7 @@ export function gradeProfile(
     }
     if (d < -GRADING.maxCut && !out.fail)
       out.fail = {
-        reason: `Too steep: the ground here rises ${pct(out.groundGrade)} and ${roadName(type)} can climb ${pct(G)}, so it would need a ${Math.ceil(-d)} m cutting (${GRADING.maxCut} m at most). Go round the hill, or wind up it`,
+        reason: `Too steep: the ground here rises ${percent(out.groundGrade)} and ${roadName(type)} can climb ${percent(G)}, so it would need a ${Math.ceil(-d)} m cutting (${GRADING.maxCut} m at most). Go round the hill, or wind up it`,
         at: i,
       };
     if (d > 0) out.maxFill = Math.max(out.maxFill, d);

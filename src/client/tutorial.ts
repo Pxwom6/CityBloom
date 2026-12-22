@@ -212,7 +212,7 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'taxes',
     title: 'Taxes',
     text:
-      'Taxes pay for everything. Each point brings in more, but above 9 % people stay away. Keep income ' +
+      'Taxes pay for everything. Each point brings in more, but above 9% people stay away. Keep income ' +
       'above costs: the net figure under your money.',
     target: 'tax-R0',
     panel: 'budget',
@@ -867,7 +867,7 @@ export const TIPS: Tip[] = [
   {
     id: 'railway',
     text:
-      'Railways climb no more than 3.5 % and curve no tighter than 100 m, so they need room. Draw one ' +
+      'Railways climb no more than 3.5% and curve no tighter than 100 m, so they need room. Draw one ' +
       'across the middle of a street, avenue or dirt road for a level crossing; over boulevards and ' +
       'highways it goes on a bridge. Stations face the track.',
     when: (g) => g.tools.activeId === 'road' && g.tools.road.type === 'rail',
@@ -876,7 +876,7 @@ export const TIPS: Tip[] = [
     id: 'earthworks',
     text:
       'Roads are laid into hills: the ground is cut and filled so they climb no steeper than their type ' +
-      'allows (streets 16 %, boulevards 8 %). The ghost turns amber near the limit and red where it is ' +
+      'allows (streets 16%, boulevards 8%). The ghost turns amber near the limit and red where it is ' +
       'too steep; a longer, winding route is cheaper to grade.',
     when: (g) => g.tools.road.sawEarthworks,
   },

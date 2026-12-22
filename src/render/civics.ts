@@ -43,12 +43,16 @@ export class CivicRenderer {
       for (const id of removed) this.place(id);
       for (const id of changed) this.place(id);
     });
+    // Ground cut away beside a site: its base goes further down.
+    world.onTerrain((box) => {
+      for (const id of world.civHash.query(box)) this.place(id);
+    });
   }
 
   private look(c: CivicData): string {
     // Fill by the steps the model has (a landfill's mound), so a truckload doesn't rebuild the chunk.
     const own = c.look && this.customLook?.(c.look, c.def) ? c.look : '';
-    return `${c.def}:${c.variant}:${Math.round((c.fill ?? 0) * 4)}:${(c.modules ?? []).join('+')}:${c.stage ?? '-'}:${c.x}:${c.y}:${c.z}:${c.angle}:${c.side}:${own}`;
+    return `${c.def}:${c.variant}:${Math.round((c.fill ?? 0) * 4)}:${(c.modules ?? []).join('+')}:${c.stage ?? '-'}:${c.x}:${c.y}:${c.z}:${c.angle}:${c.side}:${this.world.civicFoot(c).toFixed(1)}:${own}`;
   }
 
   /** The model a civic building is drawn with: a player's own (M46) when it's here and shown. */
@@ -80,6 +84,7 @@ export class CivicRenderer {
       look: false,
       seed: c.id,
       reach: def ? Math.hypot(def.w, def.d) / 2 + 2 : 30,
+      foot: this.world.civicFoot(c),
     };
   }
 

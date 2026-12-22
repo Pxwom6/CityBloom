@@ -21,7 +21,12 @@ type Listener = (e: unknown) => void;
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const onWindow = new Map<string, Listener[]>();
 const saved = (globalThis as { window?: unknown }).window;
+/** What the page shows at a spot, for `document.elementFromPoint`: the map, unless a test says otherwise. */
+let shownAt: (x: number, y: number) => unknown = () => null;
 beforeAll(() => {
+  (globalThis as { document?: unknown }).document = {
+    elementFromPoint: (x: number, y: number) => shownAt(x, y),
+  };
   (globalThis as { window?: unknown }).window = {
     // The tools' own listeners hear the capture phase first, as a page does.
     addEventListener: (type: string, on: Listener, capture?: boolean) =>
@@ -30,6 +35,7 @@ beforeAll(() => {
 });
 afterAll(() => {
   (globalThis as { window?: unknown }).window = saved;
+  delete (globalThis as { document?: unknown }).document;
 });
 
 const mouse = (x: number, y: number, t: number) => ({
@@ -182,6 +188,7 @@ function stand() {
     addEventListener: (type: string, on: Listener) => onCanvas.set(type, [...(onCanvas.get(type) ?? []), on]),
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 4000, height: 4000 }),
   };
+  shownAt = () => canvas;
   const sent: Command[] = [];
   const quiet: object = new Proxy({}, { get: () => () => {} });
   let now = 1000;
@@ -404,6 +411,17 @@ describe('a double click on something that closes', () => {
     expect(g.presses.again()).toBe(false);
   });
 
+  it('a press beside a button that is still there is meant, however soon and near', () => {
+    const { tools, hand } = stand();
+    tools.use('road');
+    // The road tool's button, at the edge of the bar, then the map a finger's width above it.
+    shownAt = (_x, y) => (y >= 850 ? {} : null);
+    hand.press(700, 855, undefined, 'touch');
+    hand.wait(200);
+    hand.click(700, 840, 'touch');
+    expect(tools.road.drawing).toBe(true);
+  });
+
   it('two taps with a finger are the same', () => {
     const { tools, hand } = stand();
     tools.use('road');
@@ -428,6 +446,28 @@ describe('the bulldozer', () => {
     hand.wait(40);
     hand.click(490, 400);
     expect(sent, 'a quick run along a street').toHaveLength(4);
+  });
+});
+
+describe('tram track laid by clicking a road', () => {
+  it('stays down after a double click; a click a moment later takes it up', async () => {
+    const { tools, hand, sent } = stand();
+    tools.use('road');
+    tools.road.setMode('tram');
+    const at = { x: c.x + 96, z: c.z - 100 };
+    const track = () => sim.net.segment(sim.net.nearestSegment(at, 5)!.seg).tram;
+    hand.move(at.x, at.z);
+    hand.click(at.x, at.z);
+    await flush();
+    hand.wait(200);
+    hand.click(at.x, at.z);
+    await flush();
+    expect(sent.filter((x) => x.type === 'setTram')).toHaveLength(1);
+    expect(track()).toBeTruthy();
+    hand.wait(600);
+    hand.click(at.x, at.z);
+    await flush();
+    expect(track()).toBeFalsy();
   });
 });
 

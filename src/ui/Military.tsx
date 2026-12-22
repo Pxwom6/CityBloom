@@ -22,13 +22,12 @@ import { Trade } from './Trade';
 import { Bomb } from './Atom';
 import { bombTabShown, warTime } from './atomView';
 import type { WarTab } from '../client/atomUi';
+import { percent } from '../data/percent';
 
 /** Training time in the game's own terms: hours, or months for longer (a month is a day and night). */
 export function trainingTime(hours: number): string {
   return warTime(hours);
 }
-
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 
 /** A small progress bar. */
 function Bar({ value, tone }: { value: number; tone?: 'good' | 'warn' | 'bad' }) {
@@ -64,7 +63,7 @@ export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDe
         <dt>Power</dt>
         <dd data-testid="military-power">
           {/* (MW, as the Region panel says: "units" here read as soldiers, beside "Keeps 0 of 12 units".) */}
-          {formatNumber(m.power)} MW ({pct(m.powered)} served)
+          {formatNumber(m.power)} MW ({percent(m.powered)} served)
         </dd>
         {m.holds > 0 && (
           <>
@@ -409,8 +408,8 @@ export function WarRoomPanel() {
       <header>
         <h2>War room</h2>
         <span class="war-head muted" data-testid="war-summary">
-          {formatNumber(w.units)} unit{w.units === 1 ? '' : 's'} · readiness {pct(w.readiness)}
-          {(w.economy?.weariness.value ?? 0) >= 0.01 && <> · weary {pct(w.economy!.weariness.value)}</>}
+          {formatNumber(w.units)} unit{w.units === 1 ? '' : 's'} · readiness {percent(w.readiness)}
+          {(w.economy?.weariness.value ?? 0) >= 0.01 && <> · weary {percent(w.economy!.weariness.value)}</>}
         </span>
         <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('war')}>
           ×
@@ -488,7 +487,7 @@ function superState(
     if (!r!.proven.includes(k)) return { text: 'Needs a trial at the proving ground', tone: '' };
     const u = world.forces?.units.find((x) => x.kind === k);
     const o = world.forces?.orders.find((x) => x.kind === k);
-    if (o) return { text: `Training: ${Math.round(world.orderProgress(o) * 100)} %`, tone: '' };
+    if (o) return { text: `Training: ${percent(world.orderProgress(o))}`, tone: '' };
     if (!u) return { text: `Train it at the ${slot.base}`, tone: '' };
     if (u.away) return { text: 'Away with a force', tone: '' };
     if (u.ready) return { text: `Winding up: ${warHours(u.ready)}`, tone: '' };
@@ -502,7 +501,7 @@ function superState(
   if (slot.civic === 'domeshield') {
     const d = s?.dome;
     if (d?.raised) return { text: 'Raised over a battle', tone: 'ready' };
-    if (!d || d.charge < 1) return { text: `Charging: ${Math.round((d?.charge ?? 0) * 100)} %`, tone: '' };
+    if (!d || d.charge < 1) return { text: `Charging: ${percent(d?.charge ?? 0)}`, tone: '' };
     return {
       text: `Charged (${d.mode === 'all' ? 'every battle' : d.mode === 'super' ? 'superweapons only' : 'kept down'})`,
       tone: 'ready',
@@ -675,7 +674,7 @@ function Economy({ w }: { w: WarSummary }) {
               })
             }
           />{' '}
-          {w.funding} %
+          {w.funding}%
         </dd>
       </dl>
       <h4>Stores</h4>
@@ -703,7 +702,7 @@ function Economy({ w }: { w: WarSummary }) {
       {w.bonds.map((b) => (
         <div key={b.id} class="war-row" data-testid={`bond-${b.id}`}>
           <span>
-            {formatMoney(b.principal)} at {(b.annualRate * 100).toFixed(1)} %
+            {formatMoney(b.principal)} at {(b.annualRate * 100).toFixed(1)}%
           </span>
           <span class="muted">
             {formatMoney(b.balance)} owed · {formatMoney(b.payment)}/month · {b.monthsLeft} months
@@ -730,7 +729,7 @@ function Economy({ w }: { w: WarSummary }) {
               title={
                 locked
                   ? `Needs ${formatNumber(o.unlockPopulation)} residents`
-                  : `${(o.annualRate * 100).toFixed(1)} % a year over ${o.months / 12} years`
+                  : `${(o.annualRate * 100).toFixed(1)}% a year over ${o.months / 12} years`
               }
               onClick={() =>
                 act({ type: 'issueBond', amount: o.amount }, `War bonds sold: ${formatMoney(o.amount)}`)
@@ -750,18 +749,19 @@ function Economy({ w }: { w: WarSummary }) {
 
 function Readiness({ w }: { w: WarSummary }) {
   const reasons: string[] = [];
-  if (w.hq === null) reasons.push(`No military HQ: readiness can’t rise above ${pct(WAR.noHqReadiness)}.`);
+  if (w.hq === null)
+    reasons.push(`No military HQ: readiness can’t rise above ${percent(WAR.noHqReadiness)}.`);
   if (w.staff.jobs && w.staff.filled < w.staff.jobs)
     reasons.push(
       `${formatNumber(w.staff.jobs - w.staff.filled)} posts unfilled: the forces recruit the workers nearest their bases.`,
     );
   if (w.power.need && w.power.served < w.power.need * 0.999) reasons.push('Short of power at some bases.');
-  if (w.funding < 100) reasons.push(`Defence funding at ${w.funding} %.`);
+  if (w.funding < 100) reasons.push(`Defence funding at ${w.funding}%.`);
   return (
     <>
       <p>
-        Readiness <strong data-testid="war-readiness-value">{pct(w.readiness)}</strong>, heading for{' '}
-        {pct(w.target)}.
+        Readiness <strong data-testid="war-readiness-value">{percent(w.readiness)}</strong>, heading for{' '}
+        {percent(w.target)}.
       </p>
       <Bar value={w.readiness} tone={toneOf(w.readiness)} />
       <p class="muted">

@@ -71,7 +71,7 @@ describe('the order of play', () => {
     expect(clubOf('Thistlewick')).toEqual(clubOf('Thistlewick'));
     for (const town of LEAGUE.others) {
       const home = clubOf('Ashford');
-      expect(clubOf(town, home.shirt).shirt).not.toBe(home.shirt);
+      expect(clubOf(town, home).shirt).not.toBe(home.shirt);
       expect(clubOf(town).name.startsWith(`${town} `)).toBe(true);
     }
   });
@@ -92,7 +92,9 @@ describe('a year at the stadium', () => {
     // The neighbours, and towns further off to make up the six.
     const names = s.table.map((r) => r.name);
     for (const n of sim.state.region.neighbours) expect(names).toContain(n.name);
-    expect(names.filter((n) => LEAGUE.others.includes(n))).toHaveLength(5 - sim.state.region.neighbours.length);
+    expect(names.filter((n) => LEAGUE.others.includes(n))).toHaveLength(
+      5 - sim.state.region.neighbours.length,
+    );
     const m = s.match!;
     expect(m.civic).toBe(stadium);
     expect(dateOf(m.kickOff)).toMatchObject({ month: 4, hour: 15, minute: 0 });
@@ -116,7 +118,11 @@ describe('a year at the stadium', () => {
     expect(season(sim).table.map((r) => r.played)).toEqual([3, 3, 3, 3, 3, 3]);
     // Nobody chose anything: no money moved for it, and nobody's mood did.
     const lines = sim.state.economy.month;
-    expect([lines.matchTakings, lines.prizeMoney, lines.clubBacking]).toEqual([undefined, undefined, undefined]);
+    expect([lines.matchTakings, lines.prizeMoney, lines.clubBacking]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
     expect(matchCheer(sim)).toBe(0);
     expect(plain).toBeGreaterThan(0);
     // The ground empties, and the day is done.
@@ -208,7 +214,10 @@ describe('backing the team', () => {
     sim.dispatch({ type: 'setClub', size: 'none' });
     expect(sim.hash()).toBe(before);
     expect(
-      roomRefusal({ perms: { 2: ['money'] }, host: 1, spendLimit: null }, 2, { type: 'setClub', size: 'big' }),
+      roomRefusal({ perms: { 2: ['money'] }, host: 1, spendLimit: null }, 2, {
+        type: 'setClub',
+        size: 'big',
+      }),
     ).toMatch(/change policies/);
   });
 
@@ -238,7 +247,9 @@ describe('backing the team', () => {
       return !!season(sim).match?.over;
     });
     const off = events.find((e) => e.kind === 'festivalOff');
-    expect(lifeNotice(off!)!.text).toBe('The city couldn’t back its team today: there isn’t the money for it.');
+    expect(lifeNotice(off!)!.text).toBe(
+      'The city couldn’t back its team today: there isn’t the money for it.',
+    );
     expect(season(sim).match?.backed).toBeUndefined();
   });
 

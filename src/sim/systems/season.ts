@@ -187,7 +187,8 @@ function count(r: TeamRow, scored: number, conceded: number): void {
 
 function remember(season: Season, m: MatchResult): void {
   season.results.push(m);
-  if (season.results.length > LEAGUE.results) season.results.splice(0, season.results.length - LEAGUE.results);
+  if (season.results.length > LEAGUE.results)
+    season.results.splice(0, season.results.length - LEAGUE.results);
 }
 
 /** A new year's teams, the city's first: its neighbours, then towns further off to make up the six. */
@@ -287,12 +288,21 @@ export function seasonMonth(sim: Sim): void {
     };
   // Rounds played before the ground was there, or while it was out of service.
   while (season.round < Math.min(k, LEAGUE.rounds))
-    playRound(sim, season, rng, season.round, true, s.tick - (k - season.round) * LEAGUE.every * TICKS_PER_MONTH);
+    playRound(
+      sim,
+      season,
+      rng,
+      season.round,
+      true,
+      s.tick - (k - season.round) * LEAGUE.every * TICKS_PER_MONTH,
+    );
   if (k >= LEAGUE.rounds) decideLeague(sim, season);
   let other: TeamRow;
   let final: FinalKind | undefined;
   if (k < LEAGUE.rounds) {
-    const pair = roundPairs(k).find(([i, j]) => season!.table[i]!.team === 0 || season!.table[j]!.team === 0)!;
+    const pair = roundPairs(k).find(
+      ([i, j]) => season!.table[i]!.team === 0 || season!.table[j]!.team === 0,
+    )!;
     other = season.table[pair[0]]!.team === 0 ? season.table[pair[1]]! : season.table[pair[0]]!;
   } else {
     const order = standings(season.table);
@@ -333,7 +343,8 @@ export function seasonHour(sim: Sim, f: Festivals): void {
     return;
   }
   const soon = t + (TICKS_PER_HOUR - (t % TICKS_PER_HOUR));
-  if (!m.over && soon >= m.kickOff && !m.home.length && !m.away.length && t < m.kickOff) kickOff(sim, f, season, m);
+  if (!m.over && soon >= m.kickOff && !m.home.length && !m.away.length && t < m.kickOff)
+    kickOff(sim, f, season, m);
   else if (!m.over && t >= m.until) fullTime(sim, season, m, f);
   else if (m.over && t >= m.until + LEAGUE.after * TICKS_PER_HOUR) delete season.match;
 }
@@ -406,8 +417,16 @@ function fullTime(sim: Sim, season: Season, m: Match, f: Festivals): void {
       season.honours.cup = (g.home.length >= g.away.length ? x! : y!).name;
     }
   } else {
-    count(season.table.find((r) => r.team === 0)!, h, a);
-    count(season.table.find((r) => r.team === m.team)!, a, h);
+    count(
+      season.table.find((r) => r.team === 0)!,
+      h,
+      a,
+    );
+    count(
+      season.table.find((r) => r.team === m.team)!,
+      a,
+      h,
+    );
     playRound(sim, season, rng, season.round, false, tick);
     if (season.round >= LEAGUE.rounds) decideLeague(sim, season);
   }
@@ -417,7 +436,8 @@ function fullTime(sim: Sim, season: Season, m: Match, f: Festivals): void {
   sim.earn(m.crowd * back.gate, 'matchTakings');
   // A trophy is talked about for days; any other result until tomorrow.
   const trophy = !!m.won && m.won !== 'spoon';
-  const lift = (won ? back.cheer.win : lost ? back.cheer.loss : back.cheer.draw) + (trophy ? LEAGUE.trophyCheer : 0);
+  const lift =
+    (won ? back.cheer.win : lost ? back.cheer.loss : back.cheer.draw) + (trophy ? LEAGUE.trophyCheer : 0);
   if (lift)
     season.cheer = {
       lift,
@@ -464,7 +484,11 @@ export function setClub(sim: Sim, size: FestivalSize, dryRun: boolean): CommandR
 }
 
 /** The chances of a win, a draw and a defeat between two ratings at the city's ground, worked out goal by goal. */
-export function matchOdds(ours: number, theirs: number, level: boolean): { win: number; draw: number; loss: number } {
+export function matchOdds(
+  ours: number,
+  theirs: number,
+  level: boolean,
+): { win: number; draw: number; loss: number } {
   const mean = (LEAGUE.goals.home + LEAGUE.goals.away) / 2;
   const chances = (goals: number) => {
     // Eighteen throws at this chance each: a binomial, one throw at a time.

@@ -301,14 +301,16 @@ describe('a year of festivals', () => {
   it('the cheat holds one now, for pictures, and a city without a park can’t', () => {
     const { sim, park } = town();
     sim.dispatch({ type: 'setFestival', festival: 'lights', size: 'small', at: park });
-    expect(sim.dispatch({ type: 'cheat', cheat: 'festival', festival: 'lights', size: 'big' })).toMatchObject({
-      ok: true,
-      info: { civic: park },
-    });
+    expect(sim.dispatch({ type: 'cheat', cheat: 'festival', festival: 'lights', size: 'big' })).toMatchObject(
+      {
+        ok: true,
+        info: { civic: park },
+      },
+    );
     expect(festivalNow(sim)).toMatchObject({ id: 'lights', size: 'big', civic: park, from: sim.tick });
     const village = newSim();
-    expect(
-      village.dispatch({ type: 'cheat', cheat: 'festival', festival: 'lights', size: 'big' }).ok,
-    ).toBe(false);
+    expect(village.dispatch({ type: 'cheat', cheat: 'festival', festival: 'lights', size: 'big' }).ok).toBe(
+      false,
+    );
   });
 });

@@ -247,6 +247,16 @@ function nameHash(name: string): number {
   return h >>> 0;
 }
 
+/** Would two shirts be taken for each other across a pitch? */
+function alike(a: string, b: string): boolean {
+  let d = 0;
+  for (const i of [1, 3, 5]) {
+    const by = parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16);
+    d += by * by;
+  }
+  return d < 26_000;
+}
+
 export interface Club {
   /** "Thistlewick Rovers". */
   name: string;
@@ -254,12 +264,14 @@ export interface Club {
   trim: string;
 }
 
-/** A town's club, worked out from its name; `beside`: another kit it has to be told from. */
-export function clubOf(town: string, beside?: string): Club {
+/** A town's club, worked out from its name; `beside`: another it plays, to be told from by its shirt. */
+export function clubOf(town: string, beside?: Club): Club {
   const h = nameHash(town);
-  let k = (h >>> 8) % KITS.length;
-  if (KITS[k]![0] === beside) k = (k + 3) % KITS.length;
-  const [shirt, trim] = KITS[k]!;
+  const own = (h >>> 8) % KITS.length;
+  let k = own;
+  // Too like the other side's shirts, and they play in the next kit on the peg.
+  while (beside && k - own < KITS.length && alike(KITS[k % KITS.length]![0], beside.shirt)) k++;
+  const [shirt, trim] = KITS[k % KITS.length]!;
   return { name: `${town} ${CLUB_NAMES[h % CLUB_NAMES.length]}`, shirt, trim };
 }
 

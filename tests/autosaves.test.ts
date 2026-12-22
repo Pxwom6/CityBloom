@@ -1,0 +1,257 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeIdb } from './fakeIdb';
+import { Sim } from '../src/sim/sim';
+import type { SaveFile } from '../src/sim/save';
+import type { Game as GameClass } from '../src/game';
+
+/**
+ * Whose the autosave is (December 2026). There was one autosave slot and whatever city was on the page
+ * wrote to it: a player whose city lived only there lost it by starting another and putting the phone
+ * away, or by looking in on a friend's room. Now a city that finds another's autosave there puts it aside
+ * under its own name first, each city has one, and nothing with people in it is ever thrown away.
+ */
+let idb: FakeIdb;
+let Game: typeof GameClass;
+let saves: typeof import('../src/client/saves');
+let auto: typeof import('../src/client/autosave');
+
+beforeEach(async () => {
+  idb = new FakeIdb();
+  vi.stubGlobal('indexedDB', idb);
+  ({ Game } = await import('../src/game'));
+  saves = await import('../src/client/saves');
+  auto = await import('../src/client/autosave');
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const base = Sim.create({ seed: 'auto', preset: 'river' }).save('2026-12-22T00:00:00.000Z');
+let clock = Date.parse('2026-12-22T10:00:00.000Z');
+
+/** A page with a city on it, as far as saving goes; `slot` opens one from the saves. */
+async function page(name: string, o: { pop?: number; tick?: number; slot?: string; scenario?: string } = {}) {
+  let { pop = 1000, tick = 5000 } = o;
+  const g = Object.create(Game.prototype) as GameClass;
+  const opened = o.slot ? await saves.readSlot(o.slot) : null;
+  if (o.slot && !opened) throw new Error(`no save in ${o.slot}`);
+  if (opened) ({ cityName: name, population: pop, tick } = opened.meta);
+  const at = { pop, tick };
+  Object.assign(g, {
+    settings: { autosaveMinutes: 5 },
+    mode: 'play',
+    readOnly: false,
+    lessonTown: false,
+    saving: false,
+    net: null,
+    region: null,
+    boundRegion: null,
+    slot: null,
+    manualSaves: 0,
+    lastSavedAt: 0,
+    hideSaves: 0,
+    match: { active: false, kept: null },
+    timelapse: { key: null },
+    buildings: { forSave: () => [] },
+    looksInCity: () => [],
+    notify: () => undefined,
+    toast: () => undefined,
+    world: {
+      options: {},
+      stats: { cityName: name, bankrupt: false, scenario: o.scenario ? { id: o.scenario } : null, tick },
+    },
+    client: {
+      save: () =>
+        Promise.resolve({
+          ...structuredClone(base),
+          meta: {
+            ...base.meta,
+            cityName: name,
+            population: at.pop,
+            tick: at.tick,
+            savedAt: new Date((clock += 60_000)).toISOString(),
+          },
+        } as SaveFile),
+    },
+  });
+  g.city = opened ? auto.openedCity(o.slot!, opened.meta) : auto.newCity(tick);
+  return {
+    g,
+    /** Time passes, and the page is put away (a phone's app switcher). */
+    away: async (ticks = 100, people = 0) => {
+      at.tick += ticks;
+      at.pop += people;
+      expect(await g.saveOnHide(1e9)).toBe(true);
+    },
+  };
+}
+const list = async () => (await saves.listSlots()).map((s) => `${s.label} | ${s.cityName} | ${s.population}`);
+
+describe('a second city and the first one’s autosave', () => {
+  it('starting another and putting the page away keeps both, each by its name', async () => {
+    const a = await page('Ashford', { pop: 21_134 });
+    await a.away();
+    const b = await page('Brookton', { pop: 0, tick: 0 });
+    await b.away();
+    // The city played last is what Continue opens.
+    expect(await list()).toEqual(['Autosave | Brookton | 0', 'Autosave: Ashford | Ashford | 21134']);
+    expect((await saves.readSlot('auto'))!.meta.cityName).toBe('Brookton');
+    // Back to Ashford from the list: it has the slot again, Brookton steps aside, and there's one of each.
+    const kept = (await saves.listSlots()).find((s) => s.cityName === 'Ashford')!;
+    const again = await page('', { slot: kept.slot });
+    await again.away(100, 6);
+    expect(await list()).toEqual(['Autosave | Ashford | 21140', 'Autosave: Brookton | Brookton | 0']);
+    await again.away(100, 6);
+    expect(await list()).toHaveLength(2);
+  });
+
+  it('puts one aside and writes the other in one go, so a page closed halfway loses neither', async () => {
+    await (await page('Ashford')).away();
+    const before = idb.commits;
+    await (await page('Brookton')).away();
+    expect(idb.commits - before).toBe(1);
+  });
+
+  it('an autosave from before this, which says nothing of whose it is, is kept too', async () => {
+    // As every build until now wrote it.
+    await saves.writeSlot('auto', { ...base, meta: { ...base.meta, cityName: 'Oldham', population: 900 } }, 'Autosave');
+    await (await page('Brookton')).away();
+    expect((await list()).sort()).toEqual(['Autosave | Brookton | 1000', 'Autosave: Oldham | Oldham | 900']);
+    // Opened again it is the same city from then on, and goes on in the one slot.
+    const kept = (await saves.listSlots()).find((s) => s.cityName === 'Oldham')!;
+    const old = await page('', { slot: kept.slot });
+    await old.away();
+    await old.away();
+    expect((await list()).sort()).toEqual(['Autosave | Oldham | 900', 'Autosave: Brookton | Brookton | 1000']);
+  });
+
+  it('continuing from an old autosave writes over it, as ever', async () => {
+    await saves.writeSlot('auto', { ...base, meta: { ...base.meta, cityName: 'Oldham', population: 900 } }, 'Autosave');
+    const old = await page('', { slot: 'auto' });
+    await old.away(100, 1);
+    await old.away(100, 1);
+    expect(await list()).toEqual(['Autosave | Oldham | 902']);
+  });
+
+  it('a hand save opened to look back doesn’t write over the autosave that’s further on', async () => {
+    const a = await page('Ashford', { pop: 100, tick: 1000 });
+    expect(await a.g.saveTo('s1', 'Ashford, early', true)).toBe(true);
+    await a.away(90_000, 20_000);
+    const early = await page('', { slot: 's1' });
+    await early.away(50);
+    expect((await list()).sort()).toEqual([
+      'Ashford, early | Ashford | 100',
+      'Autosave | Ashford | 100',
+      'Autosave: Ashford | Ashford | 20100',
+    ]);
+    // The other way about, a hand save made just now holds all the autosave did: nothing is put aside.
+    const now = await page('Kitsbury', { tick: 100 });
+    await now.away();
+    expect(await now.g.saveTo('s2', undefined, true)).toBe(true);
+    await (await page('', { slot: 's2' })).away();
+    expect((await list()).filter((l) => l.includes('Kitsbury'))).toHaveLength(2);
+  });
+});
+
+describe('the number of autosaves', () => {
+  it('is one for each city, and the emptiest go first: never one with people in it', async () => {
+    await (await page('Ashford', { pop: 21_134 })).away();
+    for (let k = 0; k < 12; k++) await (await page(`Empty${k}`, { pop: 0, tick: 0 })).away();
+    const left = await saves.listSlots();
+    expect(left.map((s) => s.cityName)).toContain('Ashford');
+    expect(left.filter((s) => s.population === 0)).toHaveLength(1 + auto.SPARE_AUTOSAVES);
+    // The newest of the empty ones are the ones that stay.
+    expect(left.map((s) => s.cityName)).toContain('Empty11');
+    expect(left.map((s) => s.cityName)).not.toContain('Empty0');
+    for (let k = 0; k < 12; k++) await (await page(`Lived${k}`, { pop: 50 })).away();
+    const all = (await saves.listSlots()).map((s) => s.cityName);
+    expect(all).toContain('Ashford');
+    for (let k = 0; k < 12; k++) expect(all).toContain(`Lived${k}`);
+  });
+
+  it('tries at one scenario don’t pile up, and never push out a city', async () => {
+    await (await page('Ashford', { pop: 21_134 })).away();
+    for (let k = 0; k < 9; k++) await (await page('Brinkton', { pop: 4000 + k, scenario: 'brink' })).away();
+    const left = await saves.listSlots();
+    expect(left.filter((s) => s.cityName === 'Brinkton')).toHaveLength(1 + auto.SPARE_AUTOSAVES);
+    expect(left[0]!.population).toBe(4008);
+    expect(left.map((s) => s.cityName)).toContain('Ashford');
+    // The last try at each is a city like any other: another scenario doesn't make it spare.
+    await (await page('Valley', { scenario: 'valley' })).away();
+    for (let k = 0; k < 9; k++) await (await page(`Empty${k}`, { pop: 0 })).away();
+    const now = (await saves.listSlots()).map((s) => s.population);
+    expect(now).toContain(4008);
+  });
+
+  it('leaves the player’s own saves alone', async () => {
+    const a = await page('Ashford');
+    for (let k = 0; k < 8; k++) await a.g.saveTo(`s${k}`, `Copy ${k}`, true);
+    await a.away();
+    for (let k = 0; k < 8; k++) await (await page(`Empty${k}`, { pop: 0 })).away();
+    expect((await saves.listSlots()).filter((s) => !auto.isAutosave(s.slot))).toHaveLength(8);
+  });
+});
+
+describe('a friend’s room and the player’s own autosave', () => {
+  it('a city seen in a friend’s room has a slot of its own, and the player’s is untouched', async () => {
+    const mine = await page('Samford', { pop: 300 });
+    await mine.away();
+    const guest = await page('Roomsby', { pop: 5000 });
+    guest.g.city = auto.roomCity('7KQ2MX');
+    await guest.away();
+    await guest.away();
+    expect((await saves.readSlot('auto'))!.meta.cityName).toBe('Samford');
+    expect(await list()).toEqual(['Shared: Roomsby | Roomsby | 5000', 'Autosave | Samford | 300']);
+    // The same room another day writes over the last look at it, however far it had got.
+    const again = await page('Roomsby', { pop: 4000, tick: 10 });
+    again.g.city = auto.roomCity('7KQ2MX');
+    await again.away();
+    expect(await list()).toEqual(['Shared: Roomsby | Roomsby | 4000', 'Autosave | Samford | 300']);
+  });
+
+  it('played on alone after leaving, it’s a city of the player’s: neither the room nor their own is lost to it', async () => {
+    await (await page('Samford', { pop: 300 })).away();
+    const guest = await page('Roomsby', { pop: 5000 });
+    Object.assign(guest.g, {
+      net: { leave: () => undefined },
+      roomModels: { detach: () => undefined },
+    });
+    Object.assign(guest.g.client, { setSpeed: () => undefined });
+    guest.g.city = auto.roomCity('7KQ2MX');
+    await guest.away();
+    guest.g.leaveRoom();
+    await guest.away(500, 70);
+    expect(await list()).toEqual([
+      'Autosave | Roomsby | 5070',
+      'Shared: Roomsby | Roomsby | 5000',
+      'Autosave: Samford | Samford | 300',
+    ]);
+    // Back to the room: the copy played alone isn't written over.
+    const back = await page('Roomsby', { pop: 8000, tick: 90_000 });
+    back.g.city = auto.roomCity('7KQ2MX');
+    await back.away();
+    expect((await list()).sort()).toEqual([
+      'Autosave | Roomsby | 5070',
+      'Autosave: Samford | Samford | 300',
+      'Shared: Roomsby | Roomsby | 8000',
+    ]);
+    // And opening the shared copy to play alone starts another city, leaving the shared one as it was.
+    const shared = (await saves.listSlots()).find((s) => s.label === 'Shared: Roomsby')!;
+    const alone = await page('', { slot: shared.slot });
+    await alone.away(10, 1);
+    expect((await list()).sort()).toEqual([
+      'Autosave | Roomsby | 8001',
+      'Autosave: Roomsby | Roomsby | 5070',
+      'Autosave: Samford | Samford | 300',
+      'Shared: Roomsby | Roomsby | 8000',
+    ]);
+  });
+
+  it('a challenge being played in a friend’s room keeps out of the player’s own challenge', async () => {
+    const guest = await page('Challenge town');
+    guest.g.city = auto.roomCity('7KQ2MX');
+    const def = { id: 'week-3', week: 3 };
+    guest.g.world.options.challenge = def as never;
+    guest.g.world.stats.scenario = { id: 'week-3' } as never;
+    await guest.away();
+    expect((await saves.listSlots()).map((s) => s.slot)).toEqual(['auto-room7KQ2MX']);
+  });
+});

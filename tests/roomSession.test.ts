@@ -1,0 +1,355 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryStore, Room, type Conn } from '../relay/room';
+import { PROTOCOL_VERSION, type RoomMsg } from '../relay/protocol';
+import type { Stamped } from '../src/sim/lockstep';
+import type { SharedMessage } from '../src/client/simClient';
+import type { SaveFile } from '../src/sim/save';
+import type { SimDriver } from '../src/net/driver';
+import type { Link } from '../src/net/link';
+import { RoomSession, type NetNotice, type SessionOptions } from '../src/net/session';
+import { permsOf, type Permission } from '../src/sim/rules';
+
+/**
+ * A player's side of a room against the real room, on a clock the test moves (December 2026): what was
+ * sent as the line dropped is answered, a host's quick clicks all count, and the notices say what
+ * happened to the others, once. The city itself is a stand-in that applies every event it's given.
+ */
+const SAVE = { meta: { tick: 0, cityName: 'Twinbrook', population: 0 }, state: {} } as unknown as SaveFile;
+
+class StubDriver implements SimDriver {
+  tick = 0;
+  /** Hold the events it's given, as a city still running up to them does. */
+  hold = false;
+  private held: Stamped[] = [];
+  private listeners: ((m: SharedMessage) => void)[] = [];
+  private player = 0;
+  emit(m: SharedMessage): void {
+    for (const l of this.listeners) l(m);
+  }
+  share(player: number, lastSeq: number): void {
+    this.player = player;
+    this.emit({
+      type: 'snapshot',
+      tick: 0,
+      reason: 'upload',
+      snapshot: { save: SAVE, history: [], seq: lastSeq, eventHash: 0 },
+    });
+  }
+  stamped(events: Stamped[], allow: number): void {
+    this.held.push(...events);
+    this.tick = allow;
+    if (!this.hold) this.release();
+  }
+  release(): void {
+    this.hold = false;
+    for (const e of this.held.splice(0)) {
+      if (e.ev.kind === 'cmd')
+        this.emit({ type: 'applied', list: [{ ...e, tick: e.tick, result: { ok: true, cost: 0 } }] });
+      else if (e.ev.kind === 'settle' && e.ev.taker === this.player)
+        this.emit({
+          type: 'snapshot',
+          tick: e.tick,
+          reason: e.ev.reason,
+          snapshot: { save: SAVE, history: [], seq: e.seq, eventHash: 0 },
+        });
+    }
+  }
+  async loadShared(): Promise<void> {
+    /* the city as the room has it */
+  }
+  unshare(): void {
+    /* alone again */
+  }
+  save(): Promise<SaveFile> {
+    return Promise.resolve(SAVE);
+  }
+  onShared(l: (m: SharedMessage) => void): () => void {
+    this.listeners.push(l);
+    return () => (this.listeners = this.listeners.filter((x) => x !== l));
+  }
+}
+
+/** A link to the room whose messages take `lag` ms each way, and may be lost going up. */
+function wire(room: () => Room, state: { lag: number; eat: boolean; closed?: () => void }) {
+  return async (): Promise<Link> => {
+    let open = true;
+    const link: Link = {
+      onmessage: null,
+      onclose: null,
+      send: (t) => {
+        if (state.eat) return;
+        setTimeout(() => open && room().message(conn, t), state.lag);
+      },
+      close: () => {
+        if (!open) return;
+        open = false;
+        room().closed(conn);
+      },
+    };
+    const conn: Conn = {
+      send: (m: RoomMsg) => {
+        const t = JSON.stringify(m);
+        setTimeout(() => open && link.onmessage?.(t), state.lag);
+      },
+      close: () => {
+        if (!open) return;
+        open = false;
+        setTimeout(() => link.onclose?.('closed'), state.lag);
+      },
+    };
+    // The network goes: the room hears the socket close, and so does the page.
+    state.closed = () => {
+      if (!open) return;
+      open = false;
+      room().closed(conn);
+      link.onclose?.('gone');
+    };
+    room().open(conn);
+    return link;
+  };
+}
+
+const running: RoomSession[] = [];
+
+async function players(opts: Partial<SessionOptions>[], lag = 5) {
+  const room = new Room('7ROOMS', 'local', new MemoryStore(), { now: () => performance.now() });
+  const all = [];
+  for (const [k, o] of opts.entries()) {
+    const net: { lag: number; eat: boolean; closed?: () => void } = { lag, eat: false };
+    const driver = new StubDriver();
+    const session = new RoomSession(driver, wire(() => room, net), {
+      name: ['Ada', 'Sam', 'Kit'][k]!,
+      color: k,
+      ...(k === 0 ? { create: { cityName: 'Twinbrook' } } : {}),
+      ...o,
+    });
+    const notices: NetNotice[] = [];
+    session.onNotice = (n) => notices.push(n);
+    running.push(session);
+    let ready = false;
+    const started = session.start().then(() => (ready = true));
+    for (let t = 0; t < 40 && !ready; t++) await vi.advanceTimersByTimeAsync(100);
+    await started;
+    all.push({ session, driver, net, notices, texts: () => notices.map((n) => n.text) });
+  }
+  // Joiners are in step at their first report.
+  await vi.advanceTimersByTimeAsync(3000);
+  return { room, all };
+}
+const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+const ROAD = { type: 'setPolicy', id: 'recycling', on: true } as never;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'] });
+});
+afterEach(() => {
+  for (const s of running.splice(0)) s.leave();
+  vi.useRealTimers();
+});
+
+describe('what was sent as the line dropped', () => {
+  it('a command that never reached the room is answered once the player is back in it', async () => {
+    const { all } = await players([{}, {}]);
+    const sam = all[1]!;
+    // One that arrived, still to be applied here; then one that goes nowhere, and the line drops.
+    sam.driver.hold = true;
+    const first = vi.fn();
+    void sam.session.command(ROAD).then(first);
+    await later(50);
+    sam.net.eat = true;
+    const lost = vi.fn();
+    void sam.session.command(ROAD).then(lost);
+    await later(50);
+    sam.net.closed!();
+    sam.net.eat = false;
+    await later(2000);
+    expect(sam.session.state).toBe('playing');
+    expect(lost).toHaveBeenCalledWith({
+      ok: false,
+      reason: 'The connection dropped before this reached the room: try it again',
+    });
+    // The one the room has is still coming, and says so when it's done.
+    expect(first).not.toHaveBeenCalled();
+    sam.driver.release();
+    await later(1);
+    expect(first).toHaveBeenCalledWith({ ok: true, cost: 0 });
+  });
+
+  it('one ordered while the player was away is told as done, not lost', async () => {
+    const { all } = await players([{}, {}]);
+    const sam = all[1]!;
+    const sent = vi.fn();
+    void sam.session.command(ROAD).then(sent);
+    // It gets there; the answer doesn't.
+    await later(7);
+    sam.net.closed!();
+    await later(2000);
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(sent).toHaveBeenCalledWith({ ok: true, cost: 0 });
+  });
+
+  it('after a fresh copy of the city, one nobody can answer for says to look first', async () => {
+    const { room, all } = await players([{}, {}]);
+    const sam = all[1]!;
+    sam.net.eat = true;
+    const lost = vi.fn();
+    void sam.session.command(ROAD).then(lost);
+    await later(50);
+    // The room was lost with its last events meanwhile, so it catches Sam up from a snapshot.
+    (room as unknown as { lost: [number, number][] }).lost = [[-2, 1_000_000]];
+    sam.net.closed!();
+    sam.net.eat = false;
+    await later(12_000);
+    expect(sam.session.state).toBe('playing');
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect((lost.mock.calls[0]![0] as { reason: string }).reason).toMatch(
+      /^The connection dropped.*see whether it’s there/,
+    );
+  });
+
+  it('chat says whether it went, so the box can keep what didn’t', async () => {
+    const { all } = await players([{}, {}]);
+    const [ada, sam] = all;
+    expect(sam!.session.chat('hello')).toBe(true);
+    await later(50);
+    expect(ada!.texts()).toContain('hello');
+    sam!.net.closed!();
+    await later(1);
+    expect(sam!.session.state).toBe('reconnecting');
+    expect(sam!.session.chat('are you there?')).toBe(false);
+    await later(2000);
+    // Faster than the room takes lines: not sent, rather than sent and dropped.
+    const went = Array.from({ length: 6 }, (_, k) => sam!.session.chat(`line ${k}`));
+    expect(went).toEqual([true, true, true, false, false, false]);
+    await later(50);
+    expect(ada!.texts().filter((t) => t.startsWith('line'))).toEqual(['line 0', 'line 1', 'line 2']);
+  });
+});
+
+describe('the host’s say over what a player may do', () => {
+  const OFF: Permission[] = ['bulldoze', 'money', 'policies', 'projects'];
+
+  it.each([
+    [60, 250],
+    [150, 450],
+    [5, 5],
+  ])('four boxes unticked one after another stay unticked (%i ms each way, a click every %i ms)', async (lag, every) => {
+    const { room, all } = await players([{}, {}], lag);
+    const [ada, sam] = all;
+    const now = () => permsOf(ada!.session.room!.rules, sam!.session.you);
+    for (const p of OFF) {
+      // As the panel does: the whole list, from what it shows now.
+      ada!.session.setPermissions(
+        sam!.session.you,
+        now().filter((x) => x !== p),
+      );
+      expect(now()).not.toContain(p);
+      await later(every);
+    }
+    await later(5000);
+    for (const p of OFF) {
+      expect(now()).not.toContain(p);
+      expect(permsOf(room.info.rules, sam!.session.you)).not.toContain(p);
+      expect(permsOf(sam!.session.room!.rules, sam!.session.you)).not.toContain(p);
+    }
+    expect(now()).toHaveLength(5);
+  });
+
+  it('a change the room turned away for going too fast is asked again', async () => {
+    const { room, all } = await players([{}, {}], 20);
+    const [ada, sam] = all;
+    const now = () => permsOf(ada!.session.room!.rules, sam!.session.you);
+    for (let k = 0; k < 15; k++) {
+      const has = now().includes('speed');
+      ada!.session.setPermissions(
+        sam!.session.you,
+        has ? now().filter((x) => x !== 'speed') : [...now(), 'speed'],
+      );
+      await later(30);
+    }
+    await later(10_000);
+    expect(now()).not.toContain('speed');
+    expect(permsOf(room.info.rules, sam!.session.you)).not.toContain('speed');
+  });
+});
+
+describe('notices about the others', () => {
+  it('a new player joined, once; one who comes back is back, and no more', async () => {
+    const { all } = await players([{}, {}]);
+    const [ada, sam] = all;
+    expect(ada!.texts()).toEqual(['Sam is joining', 'Sam joined']);
+    ada!.notices.length = 0;
+    sam!.net.closed!();
+    await later(5000);
+    expect(ada!.texts()).toEqual(['Sam left', 'Sam is back']);
+  });
+
+  it('a player who came back by a fresh copy of the city is back, not new', async () => {
+    const { room, all } = await players([{}, {}]);
+    const [ada, sam] = all;
+    ada!.notices.length = 0;
+    (room as unknown as { lost: [number, number][] }).lost = [[-2, 1_000_000]];
+    sam!.net.closed!();
+    await later(12_000);
+    expect(sam!.session.state).toBe('playing');
+    expect(ada!.texts()).toEqual(['Sam left', 'Sam is back']);
+  });
+
+  it('a player caught up after falling out of step is back in step, and never “joined”', async () => {
+    const { all } = await players([{}, {}]);
+    const [ada, sam] = all;
+    ada!.notices.length = 0;
+    for (const [p, sum] of [
+      [ada!, 'right'],
+      [sam!, 'wrong'],
+    ] as const)
+      p.driver.emit({ type: 'checksum', tick: 60, sum });
+    await later(12_000);
+    expect(ada!.texts()).toEqual(["Sam's game fell out of step; catching up", 'Sam is back in step']);
+  });
+});
+
+describe('sharing a city', () => {
+  it('starts the room at the speed the city had, and asks an older room for it before time moves', async () => {
+    const { room, all } = await players([{ create: { cityName: 'Twinbrook', speed: 0 } }]);
+    expect(room.info.speed).toBe(0);
+    await later(5000);
+    expect(room.allowed).toBe(0);
+    expect(all[0]!.texts()).toEqual([]);
+    // A room from before this starts everyone at 1× whatever it's told: the page then asks for the speed.
+    const says: { t: string; speed?: number }[] = [];
+    const old: Link = {
+      onmessage: null,
+      onclose: null,
+      close: () => undefined,
+      send: (t) => {
+        const m = JSON.parse(t) as { t: string; speed?: number };
+        says.push(m);
+        if (m.t === 'hello')
+          setTimeout(() =>
+            old.onmessage?.(
+              JSON.stringify({
+                t: 'welcome',
+                you: 1,
+                secret: 's',
+                join: 'upload',
+                players: [],
+                room: { ...room.info, speed: 1 },
+              }),
+            ),
+          );
+      },
+    };
+    const s = new RoomSession(new StubDriver(), async () => old, {
+      name: 'Ada',
+      color: 0,
+      create: { cityName: 'Twinbrook', speed: 0 },
+    });
+    running.push(s);
+    void s.start().catch(() => undefined);
+    await later(50);
+    expect(says.find((m) => m.t === 'speed')).toEqual({ t: 'speed', speed: 0 });
+    expect(says.findIndex((m) => m.t === 'speed')).toBeLessThan(says.findIndex((m) => m.t === 'snap'));
+    expect(PROTOCOL_VERSION).toBe(9);
+  });
+});

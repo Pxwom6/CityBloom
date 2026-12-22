@@ -222,7 +222,9 @@ describe('M43 a quick match in the region room', () => {
       phase: 'playing',
       players: [{ slot: 1, out: true }, { slot: 2 }, { slot: 3 }],
     });
-    expect(b!.got.some((m) => m.t === 'notice' && m.text === 'Boton is the host now')).toBe(true);
+    const heard = (r: Raw) => r.got.flatMap((m) => (m.t === 'notice' ? [m.text] : []));
+    expect(heard(b!)).toContain('You’re the host now');
+    expect(heard(c!)).toContain('Boton is the host now');
     // Bo leaves too: Cy is alone, and wins.
     b!.say({ t: 'mleave' });
     expect(view(c!).match).toMatchObject({ phase: 'final', endedBy: 'alone' });

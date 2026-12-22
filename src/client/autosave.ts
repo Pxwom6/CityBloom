@@ -1,0 +1,150 @@
+/**
+ * Whose the autosave is, and what happens when another city wants it (December 2026). There was one slot
+ * and the city on the page wrote to it, so a city that lived only there was lost by starting another, by
+ * trying a scenario, or by looking in on a friend's room and quitting.
+ *
+ * - `auto` ("Autosave") is the city played last. Continue opens the newest save, which is it.
+ * - A city that finds another's there puts it aside first, as `auto-<city>` ("Autosave: Ashford"), in the
+ *   one transaction. Opened from there it takes `auto` back, and the one set aside goes. So each city has
+ *   one autosave (and a second only when an older save of it is opened to look back: the further on is
+ *   the one kept).
+ * - A friend's city, while it's in their room, never takes `auto`: it's `auto-room<CODE>` ("Shared:
+ *   Roomsby"), the city as the room last had it, and each visit may write over the last. Played on alone,
+ *   after leaving the room or from that save, it's a new city of the player's own like any other.
+ * - None with people in it is ever thrown away. Of those that hold nothing much (nobody lives there, or
+ *   it's an earlier try at a scenario tried again since) the newest few stay, and so with friends' rooms.
+ *
+ * A city's name for itself is `SaveMeta.city`, written by the page beside the city and never the sim's.
+ * Saves from before it have none: opened, they get one that stays the same (`openedCity`), and an old
+ * autosave nobody can put a name to is always set aside, never written over by another city.
+ *
+ * (A weekly challenge's city keeps its own slot, `challenge`; lessons, visits and match cities none.)
+ */
+import type { SaveMeta } from '../sim/save';
+import type { SlotInfo } from './saves';
+
+export const AUTO = 'auto';
+const ASIDE = 'auto-';
+const ROOM = 'room';
+
+/** How many are kept of the autosaves that hold nothing much, and of looks at friends' rooms. */
+export const SPARE_AUTOSAVES = 5;
+
+/** The city on this page, as its autosaves go. */
+export interface PageCity {
+  id: string;
+  /** Where it was when it came to this page (its tick): an autosave of it no further on holds nothing new. */
+  start: number;
+  /** The save it was opened from, by when that was made: how an autosave with no name is known as its own. */
+  opened: string | null;
+  /** The autosave this page last wrote, likewise. */
+  wrote: string | null;
+}
+
+const newId = (): string =>
+  `c${Date.now().toString(36)}${Math.floor(Math.random() * 36 ** 5)
+    .toString(36)
+    .padStart(5, '0')}`;
+const isRoom = (id: string): boolean => id.startsWith(ROOM);
+const named = (id: unknown): string | null =>
+  typeof id === 'string' && /^[\w-]{1,40}$/.test(id) ? id : null;
+
+/** Is this slot one the game keeps by itself (the player's own saves are the others)? */
+export const isAutosave = (slot: string): boolean => slot === AUTO || slot.startsWith(ASIDE);
+
+/** A city founded on this page. */
+export const newCity = (tick = 0): PageCity => ({ id: newId(), start: tick, opened: null, wrote: null });
+
+/** A friend's city, in the room `code`. */
+export const roomCity = (code: string): PageCity => ({
+  id: `${ROOM}${code.replace(/[^\w]/g, '')}`,
+  start: 0,
+  opened: null,
+  wrote: null,
+});
+
+/** Is it in a friend's room now? */
+export const inFriendsRoom = (c: PageCity): boolean => isRoom(c.id);
+
+/** The friend's room is left: from here on it's a city of the player's own. */
+export const ownCopy = (c: PageCity, tick: number): PageCity => (isRoom(c.id) ? newCity(tick) : c);
+
+/** The city in a save opened from `slot`. */
+export function openedCity(slot: string, meta: Pick<SaveMeta, 'city' | 'tick' | 'savedAt'>): PageCity {
+  const at = { start: meta.tick, opened: meta.savedAt, wrote: null };
+  const inAside = slot.startsWith(ASIDE) ? named(slot.slice(ASIDE.length)) : null;
+  // A friend's room as it was left: played on, it's another city, and the look at the room stays.
+  if (inAside && isRoom(inAside)) return { ...at, id: newId() };
+  const id = named(meta.city);
+  if (id && !isRoom(id)) return { ...at, id };
+  if (inAside) return { ...at, id: inAside };
+  // Saved by hand before cities had names (or in a friend's room): the same name each time it's opened.
+  return { ...at, id: slot === AUTO ? newId() : `from-${slot.replace(/[^\w-]/g, '').slice(0, 30)}` };
+}
+
+/** Does this page's city hold everything in `rec` already, so that it may write over it? */
+function holds(me: PageCity, rec: SlotInfo): boolean {
+  if (rec.city === undefined) return me.opened === rec.savedAt;
+  return rec.city === me.id && (rec.tick <= me.start || rec.savedAt === me.wrote);
+}
+
+/** The name an autosave is set aside under: its city's, or one of its own when it's from before they had any. */
+const nameOf = (rec: SlotInfo): string =>
+  rec.city ?? `old${(Date.parse(rec.savedAt) || 0).toString(36)}`;
+
+/** Where an autosave of `me` goes, and what the list of saves calls it. */
+export function autosaveSlot(me: PageCity, cityName: string): { slot: string; label: string } {
+  return isRoom(me.id)
+    ? { slot: `${ASIDE}${me.id}`, label: `Shared: ${cityName}` }
+    : { slot: AUTO, label: 'Autosave' };
+}
+
+/** What writing an autosave of `me` does to the ones there: `auto`, and whatever is under a city's name. */
+export interface AutosavePlan {
+  slot: string;
+  label: string;
+  /** Put the one in `auto` aside, as this. */
+  aside: { slot: string; label: string; city: string } | null;
+  /** This city's own that was set aside: it's back in `auto`. */
+  drop: string | null;
+}
+
+/**
+ * `current` is what's in `auto`; `under(name)` what's set aside under a name. Neither is needed for a
+ * friend's room.
+ */
+export function planAutosave(
+  me: PageCity,
+  cityName: string,
+  current: SlotInfo | undefined,
+  under: (name: string) => SlotInfo | undefined,
+): AutosavePlan {
+  const to = autosaveSlot(me, cityName);
+  if (to.slot !== AUTO) return { ...to, aside: null, drop: null };
+  const mine = under(me.id);
+  const plan: AutosavePlan = {
+    ...to,
+    aside: null,
+    drop: mine && holds(me, mine) ? `${ASIDE}${me.id}` : null,
+  };
+  if (!current || holds(me, current)) return plan;
+  const city = nameOf(current);
+  // The same city set aside before: the further on of the two is the one to keep.
+  const before = under(city);
+  if (before && before.tick > current.tick && !(city === me.id && plan.drop)) return plan;
+  plan.aside = { slot: `${ASIDE}${city}`, label: `Autosave: ${current.cityName}`, city };
+  if (plan.drop === plan.aside.slot) plan.drop = null;
+  return plan;
+}
+
+/** Of all the saves, the autosaves set aside that are past the few of their kind to keep (see the top). */
+export function tooMany(all: readonly SlotInfo[]): string[] {
+  const newest = (a: SlotInfo, b: SlotInfo) => b.savedAt.localeCompare(a.savedAt);
+  const aside = all.filter((s) => s.slot.startsWith(ASIDE)).sort(newest);
+  const rooms = aside.filter((s) => isRoom(s.slot.slice(ASIDE.length)));
+  const triedSince = (s: SlotInfo): boolean =>
+    !!s.scenario &&
+    all.some((x) => x !== s && isAutosave(x.slot) && x.scenario === s.scenario && x.savedAt > s.savedAt);
+  const slight = aside.filter((s) => !rooms.includes(s) && (!s.population || triedSince(s)));
+  return [...rooms.slice(SPARE_AUTOSAVES), ...slight.slice(SPARE_AUTOSAVES)].map((s) => s.slot);
+}

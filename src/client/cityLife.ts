@@ -14,6 +14,9 @@ import { People } from './people';
 import { Paper } from './paper';
 import { StickerBook } from './stickers';
 
+/** The part of a save's head that is City Life's. */
+export type LifeMeta = Pick<SaveMeta, 'life'>;
+
 /** What a part may be told. All but the city's opening are optional. */
 export interface LifePart {
   /** The player's city has opened, from a save (its meta) or founded (null). */
@@ -22,8 +25,8 @@ export interface LifePart {
   frame?(diff: FrameDiff): void;
   /** Month `k` (months since the city was founded) has closed. */
   month?(k: number): void;
-  /** The city is being saved: put what goes beside it in its meta. */
-  save?(meta: SaveMeta): void;
+  /** The city is being saved: put what goes beside it in the save's head. */
+  save?(meta: LifeMeta): void;
 }
 
 export class CityLife {
@@ -64,7 +67,7 @@ export class CityLife {
     for (const p of parts) p.month?.(k - 1);
   }
 
-  save(meta: SaveMeta): void {
+  save(meta: LifeMeta): void {
     if (this.monthNow < 0) return;
     for (const p of this.parts()) p.save?.(meta);
   }

@@ -14,7 +14,7 @@ import { AVOID, DIARY, FACE, FAMILY_NAMES, FIRST_NAMES, FOLLOW, type DiaryKind }
 import { lifeReady } from '../data/cityLife';
 import { MONTHS_PER_YEAR, dateOf } from '../sim/time';
 import type { SaveMeta } from '../sim/save';
-import type { LifePart } from './cityLife';
+import type { LifeMeta, LifePart } from './cityLife';
 
 /** Who somebody is: the home they live in, when it was built, and which of its residents they are. */
 export interface PersonId {
@@ -199,7 +199,7 @@ export class People implements LifePart {
   }
 
   /** What goes in the save beside the city. */
-  save(meta: SaveMeta): void {
+  save(meta: LifeMeta): void {
     if (this.followed.length) meta.life = { ...meta.life, people: this.followed };
   }
 

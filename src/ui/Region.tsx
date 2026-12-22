@@ -9,6 +9,7 @@ import {
 } from '../data/region';
 import type { RegionSummary, RivalNeighbour } from '../sim/systems/region';
 import type { RegionLink } from '../net/regionLink';
+import { calendarSpan, HOURS_PER_DAY } from '../sim/time';
 import {
   PEACE_RULES,
   PERSONALITY,
@@ -121,7 +122,7 @@ function Supply() {
   if (!s) return null;
   const g = s.garbage;
   const net = g.made + g.taken - g.sent - g.process;
-  const days = net > 0 ? Math.floor(g.room / net) : Infinity;
+  const days = net > 0 ? g.room / net : Infinity;
   const w = s.winter;
   const enough = w ? w.have >= w.need : true;
   return (
@@ -145,7 +146,7 @@ function Supply() {
             The other {formatNumber(net)} a day goes to landfill,{' '}
             {g.room <= 0
               ? 'which is full.'
-              : `which has room for about ${formatNumber(days)} ${days === 1 ? 'day' : 'days'}.`}
+              : `which has room for about ${calendarSpan(days * HOURS_PER_DAY)}.`}
           </span>
         )}
       </SupplyRow>
@@ -402,7 +403,7 @@ export function RegionPanel() {
     <aside class="advisors region panel" data-testid="region-panel">
       <header>
         <h2>Region</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('region')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('region')}>
           ×
         </button>
       </header>

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { skipGraphicsCheck, watchErrors, clickMain } from './helpers';
+import { pressAgain } from './ui';
 
 /**
  * The end of phase 2: a playthrough through the real UI that uses the new features. A map made in
@@ -426,11 +427,11 @@ test('finale: a map from the editor, a city on it, and the phase-2 tools through
   await page.getByTestId('weather').click();
   await expect(page.getByTestId('weather-panel')).toBeVisible();
   await shot(page, 'weather');
-  await page.getByTestId('weather').click();
+  await pressAgain(page, 'weather');
   await page.getByTestId('open-history').click();
   await expect(page.getByTestId('history-panel')).toBeVisible();
   await shot(page, 'history');
-  await page.getByTestId('open-history').click();
+  await pressAgain(page, 'open-history');
   await page.evaluate(
     (cz) => window.__game!.setCamera({ x: 300, z: cz - 60, distance: 380, yaw: 2.4, tilt: -0.05 }),
     cz,

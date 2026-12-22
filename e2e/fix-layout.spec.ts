@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, shot, watchErrors } from './helpers';
-import { frames, openScenario, settings } from './ui';
+import { frames, openScenario, pressAgain, settings } from './ui';
 
 /**
  * Playthrough fixes to layout (PLAYTHROUGH-FIXES.md): P6 narrow windows, P13 tooltips, P14 the thought
@@ -91,7 +91,7 @@ async function expectBarsReachable(page: Page, scenario = false): Promise<void> 
     expect(await unreachable(page, 'topbar'), 'topbar with More open').toEqual([]);
     expect(await unreachable(page, 'topbar-panels'), 'topbar-panels').toEqual([]);
     for (const id of TOP_BUTTONS.slice(7)) await expect(page.getByTestId(id)).toBeVisible();
-    await more.click();
+    await pressAgain(page, 'open-more');
     await expect(page.getByTestId('topbar-panels')).toBeHidden();
   }
   // What stays in the bar itself.
@@ -438,7 +438,7 @@ test.describe('P14: the thought feed leaves the data-map menu and the map alone'
         .evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')!));
       expect(ids.length, 'the menu lists the data maps').toBeGreaterThan(15);
       await shot(page, `fix-layout-p14-menu-${w}x${h}`);
-      await page.getByTestId('tool-maps').click();
+      await pressAgain(page, 'tool-maps');
 
       for (const id of ids) {
         await expect(thoughts, `the feed is showing before ${id}`).toBeVisible();

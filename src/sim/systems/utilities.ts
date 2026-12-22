@@ -1,5 +1,5 @@
 import { WINTER } from '../../data/atom';
-import { CIVIC, UTILITIES, UTILITY_USE, type Utility } from '../../data/civic';
+import { CIVIC, UTILITIES, UTILITY_USE, type CivicDef, type Utility } from '../../data/civic';
 import { CLIMATES, WEATHER } from '../../data/climate';
 import { BLACKOUT } from '../../data/research';
 import { GRID_CELL, GRID_RES } from '../../data/world';
@@ -70,9 +70,7 @@ export function civicOutput(sim: Sim, c: Civic, u: Utility, sky?: PowerSky): num
   if (u === 'power' && def.garbage?.powerPerUnit) out += c.lastDay * def.garbage.powerPerUnit; // incinerator: yesterday's burn
   if (!out) return 0;
   if (def.groundwater) {
-    const i = Math.min(GRID_RES - 1, Math.max(0, Math.floor(c.x / GRID_CELL)));
-    const j = Math.min(GRID_RES - 1, Math.max(0, Math.floor(c.z / GRID_CELL)));
-    out *= 0.3 + 0.7 * (sim.terrain.groundwater[j * GRID_RES + i]! / 255);
+    out *= groundShare(sim, c.x, c.z);
     // A dry spell lowers the water table (M22).
     out *= pumpShare(sim.state.weather);
   }
@@ -84,6 +82,29 @@ export function civicOutput(sim: Sim, c: Civic, u: Utility, sky?: PowerSky): num
   // Blacked out by a friend's tower (M37): the city's plants falter today (a forecast counts on none).
   if (u === 'power' && !sky) out *= blackoutFactor(sim);
   return out * sim.fundingEff(def.dept);
+}
+
+/** The share of its best a groundwater pump gives for the water under (x, z). */
+function groundShare(sim: Sim, x: number, z: number): number {
+  const i = Math.min(GRID_RES - 1, Math.max(0, Math.floor(x / GRID_CELL)));
+  const j = Math.min(GRID_RES - 1, Math.max(0, Math.floor(z / GRID_CELL)));
+  return 0.3 + 0.7 * (sim.terrain.groundwater[j * GRID_RES + i]! / 255);
+}
+
+/**
+ * What a groundwater pump would give at (x, z) today, of the most it can, as `civicOutput` will count it
+ * once it stands (null for any other building): the place tool says so before the player pays.
+ */
+export function pumpWouldGive(
+  sim: Sim,
+  def: CivicDef,
+  x: number,
+  z: number,
+): { water: number; of: number } | null {
+  const of = def.output?.water;
+  if (!def.groundwater || !of) return null;
+  const share = groundShare(sim, x, z) * pumpShare(sim.state.weather) * sim.fundingEff(def.dept);
+  return { water: Math.round(of * share), of };
 }
 
 /**

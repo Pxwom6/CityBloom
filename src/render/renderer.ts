@@ -290,9 +290,9 @@ export class GameRenderer {
     this.scene.add(this.supers.group);
     this.atom = new AtomEffects(world, this.terrain);
     this.scene.add(this.atom.group);
-    this.streetLights = new StreetLightRenderer(world);
+    this.streetLights = new StreetLightRenderer(world, this.roads);
     this.scene.add(this.streetLights.group);
-    this.streetProps = new StreetProps(world);
+    this.streetProps = new StreetProps(world, this.roads);
     this.scene.add(this.streetProps.group);
     this.routeTint = new RoadTint((x, z) => world.heightAt(x, z), 'sequential', 0.7);
     this.scene.add(this.routeTint.group);
@@ -466,6 +466,7 @@ export class GameRenderer {
       this.terrain.refresh(box);
       this.roads.refresh(box);
       this.zones.refresh(box);
+      this.streetProps.refresh(box);
       this.trees.rebuildBox(box);
     });
 
@@ -895,6 +896,7 @@ export class GameRenderer {
       this.renderer.toneMappingExposure *= tone.exposure;
     }
     this.terrain.update(this.time, !!this.photo, this.renderer.getPixelRatio());
+    this.zones.light(l.light);
     // Blacked out by a friend's tower (M37): the city's windows go dark, but for a few candles.
     const dark = this.world.stats.war?.supers?.blackout ? 0.15 : 1;
     this.buildings.update(l.night * dark, this.camera.position);

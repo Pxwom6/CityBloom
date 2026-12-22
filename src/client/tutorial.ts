@@ -177,9 +177,16 @@ export const TUTORIAL: TutorialStep[] = [
     target: 'tool-water',
     instead: [
       {
+        when: (g) => g.world.gen.params.land?.kind === 'desert',
+        text:
+          'A desert keeps its water in two places: the old well by the highway, where the grass is, and the ' +
+          'river. Place a pump on the grass (the tool shows what it gives). Then septic tanks for the ' +
+          'sewage, away from homes.',
+      },
+      {
         when: (g) => g.world.stats.weather.climate === 'arid',
         text:
-          'There is little water under a desert. Place a river pump on the river’s bank, or two pumps where ' +
+          'There is little water under dry land. Place a river pump on a river’s bank, or two pumps where ' +
           'the tool shows most. Then septic tanks for the sewage, away from homes.',
       },
     ],

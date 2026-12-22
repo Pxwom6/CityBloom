@@ -136,260 +136,283 @@ async function problems(page: Page, seen: string[]): Promise<void> {
   if (await tip.isVisible()) await page.getByTestId('tip-ok').click();
 }
 
-test('the first-city tutorial from the main menu to 1,000 residents', async ({ browser }) => {
-  test.setTimeout(30 * 60_000);
-  const ctx = await newContext(browser, { viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
-  const errs = watchErrors(page);
-  await skipGraphicsCheck(page);
-  await page.addInitScript(() => {
-    const key = 'citybloom.settings';
-    const s = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
-    localStorage.setItem(key, JSON.stringify({ ...s, quality: 'low', shadows: false, reportsNotice: true }));
-  });
-  const log = (m: string) => console.log(`[m42] ${m}`);
-  await page.goto('./');
-  await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 90_000 });
-  await clickMain(page, 'main-new');
-  await page.getByTestId('new-name').fill('Firstville');
-  await page.getByTestId('preset-river').click();
-  await page.getByTestId('new-seed').fill('maplewood');
-  await expect(page.getByTestId('new-tutorial')).toBeChecked();
-  await page.getByTestId('new-start').click();
-  await expect(page.getByTestId('topbar')).toBeVisible({ timeout: 90_000 });
-  await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play');
-  const cz = (await state(page)).highwayZ;
-  const seen: string[] = [];
+/**
+ * The town's seed on each land. River Valley's is the phase-1 playthrough's; `LANDS=1` plays the tutorial on
+ * City Life's two as well (some five minutes each on the Mac's GPU).
+ */
+const LANDS: [land: string, seed: string][] = [
+  ['river', 'maplewood'],
+  ...(process.env.LANDS
+    ? ([
+        ['islands', 'land1'],
+        ['desert', 'land1'],
+      ] as [string, string][])
+    : []),
+];
+for (const [land, seed] of LANDS)
+  test(`the first-city tutorial from the main menu to 1,000 residents${land === 'river' ? '' : `, ${land}`}`, async ({
+    browser,
+  }) => {
+    test.setTimeout(30 * 60_000);
+    const ctx = await newContext(browser, { viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    const errs = watchErrors(page);
+    await skipGraphicsCheck(page);
+    await page.addInitScript(() => {
+      const key = 'citybloom.settings';
+      const s = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...s, quality: 'low', shadows: false, reportsNotice: true }),
+      );
+    });
+    const log = (m: string) => console.log(`[m42] ${m}`);
+    await page.goto('./');
+    await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 90_000 });
+    await clickMain(page, 'main-new');
+    await page.getByTestId('new-name').fill('Firstville');
+    await page.getByTestId(`preset-${land}`).click();
+    await page.getByTestId('new-seed').fill(seed);
+    await expect(page.getByTestId('new-tutorial')).toBeChecked();
+    await page.getByTestId('new-start').click();
+    await expect(page.getByTestId('topbar')).toBeVisible({ timeout: 90_000 });
+    await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play');
+    const cz = (await state(page)).highwayZ;
+    const seen: string[] = [];
 
-  // 1. Welcome: the camera at the highway's end.
-  await card(page, 'welcome');
-  // The clock stands until the card that sets it going: nobody moves in before there is water.
-  await expect(page.getByTestId('speed-0')).toHaveClass(/active/);
-  const opened = (await state(page)).tick;
-  await page.getByTestId('tutorial-next').click();
+    // 1. Welcome: the camera at the highway's end.
+    await card(page, 'welcome');
+    // The clock stands until the card that sets it going: nobody moves in before there is water.
+    await expect(page.getByTestId('speed-0')).toHaveClass(/active/);
+    const opened = (await state(page)).tick;
+    await page.getByTestId('tutorial-next').click();
 
-  // 2. Roads: an avenue off the highway, four side streets, a service road and a utility road.
-  await card(page, 'road');
-  await expect(page.getByTestId('guide-pointer')).toBeVisible();
-  await expect(page.getByTestId('tool-road')).toHaveAttribute('data-guide', '');
-  await topDown(page, cz);
-  await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-avenue').click();
-  const failed: string[] = [];
-  const road = async (pts: [number, number][]) => {
-    const why = await drag(page, pts);
-    if (why) failed.push(why);
-  };
-  await road([
-    [24, cz],
-    [264, cz],
-    [504, cz],
-  ]);
-  await page.getByTestId('road-street').click();
-  for (const x of [120, 216, 312, 408])
-    await road([
-      [x, cz - 160],
-      [x, cz],
-      [x, cz + 160],
-    ]);
-  await road([
-    [120, cz - 160],
-    [264, cz - 160],
-    [408, cz - 160],
-  ]);
-  await road([
-    [504, cz],
-    [760, cz],
-  ]);
-  expect(failed, failed.join('\n')).toEqual([]);
-  await page.getByTestId('tool-select').click();
-
-  // 3–4. Homes, then shops and industry.
-  await card(page, 'homes');
-  await page.getByTestId('tool-zone').click();
-  const fill = async (zone: string, spots: [number, number][]) => {
-    await page.getByTestId(`zone-${zone}`).click();
-    for (const [x, z] of spots) {
-      const p = await at(page, x, z);
-      await page.mouse.move(p.x, p.y, { steps: 2 });
-      await page.keyboard.down('Shift');
-      await page.mouse.click(p.x, p.y);
-      await page.keyboard.up('Shift');
-    }
-  };
-  await fill('R', [
-    [120, cz - 80],
-    [216, cz - 80],
-    [312, cz - 80],
-    [408, cz - 80],
-    [120, cz + 80],
-    [216, cz + 80],
-  ]);
-  await card(page, 'jobs');
-  await fill('C', [
-    [72, cz],
-    [168, cz],
-    [264, cz],
-  ]);
-  await fill('I', [
-    [312, cz + 80],
-    [408, cz + 80],
-  ]);
-  await page.getByTestId('tool-select').click();
-
-  // 5–6. Power, water and sewage.
-  const sides = (xs: number[], z: number, off: number): [number, number][] =>
-    xs.flatMap((x) => [
-      [x, z - off],
-      [x, z + off],
-    ]);
-  const east = sides([530, 560, 590, 620, 650, 680, 710, 740], cz, 30);
-  const north = sides([140, 170, 200, 230, 260, 290, 320, 350, 380], cz - 160, 30).filter(
-    ([, z]) => z < cz - 160,
-  );
-  await card(page, 'power');
-  expect(await place(page, 'power', 'wind', east)).toBe(true);
-  expect(await place(page, 'power', 'wind', east)).toBe(true);
-  await card(page, 'water');
-  expect(await place(page, 'water', 'pump', north)).toBe(true);
-  expect(await place(page, 'water', 'septic', east)).toBe(true);
-  await page.getByTestId('tool-select').click();
-
-  // 7. Let time run, with the space bar, as the card says: it starts the clock, and the card then speaks
-  // of a clock that runs (it asked for the space bar with time already running, which stopped it).
-  await card(page, 'time');
-  expect((await state(page)).tick, 'the clock stood while the player built').toBe(opened);
-  await expect(page.getByTestId('tutorial')).toContainText('Press play (or the space bar)');
-  await page.keyboard.press('Space');
-  await expect(page.getByTestId('speed-1')).toHaveClass(/active/);
-  await expect(page.getByTestId('tutorial')).toContainText('Time is running');
-  await expect(page.getByTestId('tutorial')).not.toContainText('space bar');
-  for (let k = 0; k < 6 && (await state(page)).population < 40; k++)
-    await page.evaluate(() => window.__game!.advance(600));
-
-  // 8. The demand bars: the game holds still while it's read.
-  await card(page, 'demand');
-  await expect(page.getByTestId('rci')).toHaveAttribute('data-guide', '');
-  await expect(page.getByTestId('speed-0')).toHaveClass(/active/);
-  const held = (await tut(page)).held;
-  expect(held).toBe(1);
-  await page.getByTestId('tutorial-next').click();
-  // 9. Grow to 150, keeping the utilities ahead of demand.
-  const keepUp = async () => {
-    const s = await state(page);
+    // 2. Roads: an avenue off the highway, four side streets, a service road and a utility road.
+    await card(page, 'road');
+    await expect(page.getByTestId('guide-pointer')).toBeVisible();
+    await expect(page.getByTestId('tool-road')).toHaveAttribute('data-guide', '');
     await topDown(page, cz);
-    const u = s.utilities;
-    if (u.power.supply < u.power.demand * 1.2 + 10)
-      await place(page, 'power', s.population > 800 && s.treasury > 20_000 ? 'coal' : 'wind', east);
-    if (u.water.supply < u.water.demand * 1.2 + 10) await place(page, 'water', 'pump', north);
-    if (u.sewage.supply < u.sewage.demand * 1.2 + 10) await place(page, 'water', 'septic', east);
+    await page.getByTestId('tool-road').click();
+    await page.getByTestId('road-avenue').click();
+    const failed: string[] = [];
+    const road = async (pts: [number, number][]) => {
+      const why = await drag(page, pts);
+      if (why) failed.push(why);
+    };
+    await road([
+      [24, cz],
+      [264, cz],
+      [504, cz],
+    ]);
+    await page.getByTestId('road-street').click();
+    for (const x of [120, 216, 312, 408])
+      await road([
+        [x, cz - 160],
+        [x, cz],
+        [x, cz + 160],
+      ]);
+    await road([
+      [120, cz - 160],
+      [264, cz - 160],
+      [408, cz - 160],
+    ]);
+    await road([
+      [504, cz],
+      [760, cz],
+    ]);
+    expect(failed, failed.join('\n')).toEqual([]);
     await page.getByTestId('tool-select').click();
-  };
-  const month = async () => {
-    await page.evaluate(() => window.__game!.advance(1440));
-    await problems(page, seen);
-  };
-  await card(page, 'grow150', 30_000, true);
-  // Time runs again as it was, once the demand card (and any first problem's lesson) is passed.
-  if ((await tut(page)).step === 'grow150') await expect(page.getByTestId('speed-1')).toHaveClass(/active/);
-  for (let m = 0; m < 12 && (await state(page)).population < 150; m++) {
-    await keepUp();
-    await month();
-  }
 
-  // 10–11. The budget, then taxes beside it.
-  await card(page, 'budget', 60_000);
-  await page.getByTestId('open-budget').click();
-  await card(page, 'taxes');
-  await expect(page.getByTestId('budget')).toBeVisible();
-  await page.getByTestId('tutorial-next').click();
+    // 3–4. Homes, then shops and industry.
+    await card(page, 'homes');
+    await page.getByTestId('tool-zone').click();
+    const fill = async (zone: string, spots: [number, number][]) => {
+      await page.getByTestId(`zone-${zone}`).click();
+      for (const [x, z] of spots) {
+        const p = await at(page, x, z);
+        await page.mouse.move(p.x, p.y, { steps: 2 });
+        await page.keyboard.down('Shift');
+        await page.mouse.click(p.x, p.y);
+        await page.keyboard.up('Shift');
+      }
+    };
+    await fill('R', [
+      [120, cz - 80],
+      [216, cz - 80],
+      [312, cz - 80],
+      [408, cz - 80],
+      [120, cz + 80],
+      [216, cz + 80],
+    ]);
+    await card(page, 'jobs');
+    await fill('C', [
+      [72, cz],
+      [168, cz],
+      [264, cz],
+    ]);
+    await fill('I', [
+      [312, cz + 80],
+      [408, cz + 80],
+    ]);
+    await page.getByTestId('tool-select').click();
 
-  // 12. Services: a fire station and a clinic, near the homes. The budget goes with the card that taught
-  // it, so this one shows by itself.
-  await card(page, 'services');
-  await expect(page.getByTestId('budget')).toHaveCount(0);
-  await page.evaluate(() => window.__game!.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 30_000 }));
-  await topDown(page, cz);
-  expect(await place(page, 'fire', 'firestation', north)).toBe(true);
-  expect(await place(page, 'health', 'clinic', north)).toBe(true);
-  await page.getByTestId('tool-select').click();
+    // 5–6. Power, water and sewage.
+    const sides = (xs: number[], z: number, off: number): [number, number][] =>
+      xs.flatMap((x) => [
+        [x, z - off],
+        [x, z + off],
+      ]);
+    const east = sides([530, 560, 590, 620, 650, 680, 710, 740], cz, 30);
+    const north = sides([140, 170, 200, 230, 260, 290, 320, 350, 380], cz - 160, 30).filter(
+      ([, z]) => z < cz - 160,
+    );
+    // (The desert's water is at the old well by the highway, as its card says.)
+    const water = land === 'desert' ? sides([70, 100, 130, 160, 190], cz, 30) : north;
+    await card(page, 'power');
+    expect(await place(page, 'power', 'wind', east)).toBe(true);
+    expect(await place(page, 'power', 'wind', east)).toBe(true);
+    await card(page, 'water');
+    expect(await place(page, 'water', 'pump', water)).toBe(true);
+    expect(await place(page, 'water', 'septic', east)).toBe(true);
+    await page.getByTestId('tool-select').click();
 
-  // 13. A coverage map, from the data maps.
-  await card(page, 'coverage');
-  await page.getByTestId('tool-maps').click();
-  await page.getByTestId('map-fire').click();
-  await card(page, 'advisors');
-  await page.getByTestId('tool-maps').click();
-  await page
-    .getByTestId('map-fire')
-    .click()
-    .catch(() => undefined);
+    // 7. Let time run, with the space bar, as the card says: it starts the clock, and the card then speaks
+    // of a clock that runs (it asked for the space bar with time already running, which stopped it).
+    await card(page, 'time');
+    expect((await state(page)).tick, 'the clock stood while the player built').toBe(opened);
+    await expect(page.getByTestId('tutorial')).toContainText('Press play (or the space bar)');
+    await page.keyboard.press('Space');
+    await expect(page.getByTestId('speed-1')).toHaveClass(/active/);
+    await expect(page.getByTestId('tutorial')).toContainText('Time is running');
+    await expect(page.getByTestId('tutorial')).not.toContainText('space bar');
+    for (let k = 0; k < 6 && (await state(page)).population < 40; k++)
+      await page.evaluate(() => window.__game!.advance(600));
 
-  // 14. The advisors: opened, read, closed.
-  const advisors = page.getByTestId('open-advisors');
-  if (!(await advisors.isVisible())) await page.getByTestId('open-more').click();
-  await advisors.click();
-  await expect(page.getByTestId('advisors')).toBeVisible();
-  // The next card comes beside them.
-  await expect(page.getByTestId('tutorial')).toHaveAttribute('data-step', /^(grow500|save|first\w+)$/);
-  await page.screenshot({ path: `${OUT}/play-advisors-open.png` });
-  await page.getByTestId('advisors').getByRole('button', { name: 'Close' }).click();
-  await card(page, 'grow500', 30_000, true);
-
-  // 15. Grow to 500: utilities, the other services as money allows.
-  const services: [string, string][] = [
-    ['parks', 'park_small'],
-    ['garbage', 'landfill'],
-    ['education', 'primary'],
-    ['police', 'police'],
-  ];
-  for (let m = 0; m < 24 && (await state(page)).population < 500; m++) {
-    await keepUp();
-    const s = await state(page);
-    if (services.length && s.treasury > 16_000) {
-      const [cat, def] = services[0]!;
-      if (await place(page, cat, def, cat === 'garbage' ? east : north)) services.shift();
+    // 8. The demand bars: the game holds still while it's read.
+    await card(page, 'demand');
+    await expect(page.getByTestId('rci')).toHaveAttribute('data-guide', '');
+    await expect(page.getByTestId('speed-0')).toHaveClass(/active/);
+    const held = (await tut(page)).held;
+    expect(held).toBe(1);
+    await page.getByTestId('tutorial-next').click();
+    // 9. Grow to 150, keeping the utilities ahead of demand.
+    const keepUp = async () => {
+      const s = await state(page);
+      await topDown(page, cz);
+      const u = s.utilities;
+      if (u.power.supply < u.power.demand * 1.2 + 10)
+        await place(page, 'power', s.population > 800 && s.treasury > 20_000 ? 'coal' : 'wind', east);
+      if (u.water.supply < u.water.demand * 1.2 + 10) await place(page, 'water', 'pump', water);
+      if (u.sewage.supply < u.sewage.demand * 1.2 + 10) await place(page, 'water', 'septic', east);
       await page.getByTestId('tool-select').click();
+    };
+    const month = async () => {
+      await page.evaluate(() => window.__game!.advance(1440));
+      await problems(page, seen);
+    };
+    await card(page, 'grow150', 30_000, true);
+    // Time runs again as it was, once the demand card (and any first problem's lesson) is passed.
+    if ((await tut(page)).step === 'grow150') await expect(page.getByTestId('speed-1')).toHaveClass(/active/);
+    for (let m = 0; m < 12 && (await state(page)).population < 150; m++) {
+      await keepUp();
+      await month();
     }
-    await month();
-    log(`month ${Math.floor(s.tick / 1440)}: pop ${s.population}, $${s.treasury}`);
-  }
 
-  // 16. Save the city from the menu.
-  await card(page, 'save', 60_000);
-  await page.getByTestId('menu-button').click();
-  await page.getByTestId('menu-save').click();
-  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
-  await page.getByTestId('pause-resume').click();
+    // 10–11. The budget, then taxes beside it.
+    await card(page, 'budget', 60_000);
+    await page.getByTestId('open-budget').click();
+    await card(page, 'taxes');
+    await expect(page.getByTestId('budget')).toBeVisible();
+    await page.getByTestId('tutorial-next').click();
 
-  // 17. Grow to 1,000.
-  await card(page, 'grow1000', 30_000, true);
-  for (let m = 0; m < 36 && (await state(page)).population < 1000; m++) {
-    await keepUp();
+    // 12. Services: a fire station and a clinic, near the homes. The budget goes with the card that taught
+    // it, so this one shows by itself.
+    await card(page, 'services');
+    await expect(page.getByTestId('budget')).toHaveCount(0);
+    await page.evaluate(() => window.__game!.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 30_000 }));
+    await topDown(page, cz);
+    expect(await place(page, 'fire', 'firestation', north)).toBe(true);
+    expect(await place(page, 'health', 'clinic', north)).toBe(true);
+    await page.getByTestId('tool-select').click();
+
+    // 13. A coverage map, from the data maps.
+    await card(page, 'coverage');
+    await page.getByTestId('tool-maps').click();
+    await page.getByTestId('map-fire').click();
+    await card(page, 'advisors');
+    await page.getByTestId('tool-maps').click();
+    await page
+      .getByTestId('map-fire')
+      .click()
+      .catch(() => undefined);
+
+    // 14. The advisors: opened, read, closed.
+    const advisors = page.getByTestId('open-advisors');
+    if (!(await advisors.isVisible())) await page.getByTestId('open-more').click();
+    await advisors.click();
+    await expect(page.getByTestId('advisors')).toBeVisible();
+    // The next card comes beside them.
+    await expect(page.getByTestId('tutorial')).toHaveAttribute('data-step', /^(grow500|save|first\w+)$/);
+    await page.screenshot({ path: `${OUT}/play-advisors-open.png` });
+    await page.getByTestId('advisors').getByRole('button', { name: 'Close' }).click();
+    await card(page, 'grow500', 30_000, true);
+
+    // 15. Grow to 500: utilities, the other services as money allows.
+    const services: [string, string][] = [
+      ['parks', 'park_small'],
+      ['garbage', 'landfill'],
+      ['education', 'primary'],
+      ['police', 'police'],
+    ];
+    for (let m = 0; m < 24 && (await state(page)).population < 500; m++) {
+      await keepUp();
+      const s = await state(page);
+      if (services.length && s.treasury > 16_000) {
+        const [cat, def] = services[0]!;
+        if (await place(page, cat, def, cat === 'garbage' ? east : north)) services.shift();
+        await page.getByTestId('tool-select').click();
+      }
+      await month();
+      log(`month ${Math.floor(s.tick / 1440)}: pop ${s.population}, $${s.treasury}`);
+    }
+
+    // 16. Save the city from the menu.
+    await card(page, 'save', 60_000);
+    await page.getByTestId('menu-button').click();
+    await page.getByTestId('menu-save').click();
+    await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
+    await page.getByTestId('pause-resume').click();
+
+    // 17. Grow to 1,000.
+    await card(page, 'grow1000', 30_000, true);
+    for (let m = 0; m < 36 && (await state(page)).population < 1000; m++) {
+      await keepUp();
+      const s = await state(page);
+      if (services.length && s.treasury > 16_000) {
+        const [cat, def] = services[0]!;
+        if (await place(page, cat, def, cat === 'garbage' ? east : north)) services.shift();
+        await page.getByTestId('tool-select').click();
+      }
+      await month();
+      log(`month ${Math.floor(s.tick / 1440)}: pop ${s.population}, $${s.treasury}`);
+    }
+
+    // 18. A thousand people: the last card, and the tutorial is over.
+    await card(page, 'finish', 60_000);
     const s = await state(page);
-    if (services.length && s.treasury > 16_000) {
-      const [cat, def] = services[0]!;
-      if (await place(page, cat, def, cat === 'garbage' ? east : north)) services.shift();
-      await page.getByTestId('tool-select').click();
-    }
-    await month();
-    log(`month ${Math.floor(s.tick / 1440)}: pop ${s.population}, $${s.treasury}`);
-  }
-
-  // 18. A thousand people: the last card, and the tutorial is over.
-  await card(page, 'finish', 60_000);
-  const s = await state(page);
-  log(`finished: pop ${s.population}, first problems met: ${[...seen, ...metProblems].join(', ') || 'none'}`);
-  expect(s.population).toBeGreaterThanOrEqual(1000);
-  await page.getByTestId('tutorial-next').click();
-  await expect(page.getByTestId('tutorial')).toHaveCount(0);
-  expect(
-    (await page.evaluate(() => window.__game!.getShell().settings)) as { tutorialStep: number },
-  ).toMatchObject({
-    tutorialStep: -1,
+    log(
+      `finished: pop ${s.population}, first problems met: ${[...seen, ...metProblems].join(', ') || 'none'}`,
+    );
+    expect(s.population).toBeGreaterThanOrEqual(1000);
+    await page.getByTestId('tutorial-next').click();
+    await expect(page.getByTestId('tutorial')).toHaveCount(0);
+    expect(
+      (await page.evaluate(() => window.__game!.getShell().settings)) as { tutorialStep: number },
+    ).toMatchObject({
+      tutorialStep: -1,
+    });
+    errs.check();
   });
-  errs.check();
-});
 
 test('leaving the tutorial, skipping a step, and picking it up again after a reload', async ({ browser }) => {
   test.setTimeout(300_000);

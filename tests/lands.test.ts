@@ -5,7 +5,15 @@ import { LANDS_WEEK, challengeFor } from '../src/data/challenges';
 import { CHALLENGE_LANDS } from '../src/data/challengeMaps';
 import { MATCH_PRESETS, cleanMatchSettings, defaultMatch } from '../src/data/match';
 import { FERRY } from '../src/data/waterLife';
-import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT, type MapPreset } from '../src/data/world';
+import {
+  GRID_CELL,
+  GRID_RES,
+  HEIGHT_RES,
+  HEIGHT_STEP,
+  MAP_SIZE,
+  SHORE_HEIGHT,
+  type MapPreset,
+} from '../src/data/world';
 import { lifeNotice } from '../src/client/lifeNotices';
 import { LAND_LOOK, landSeason } from '../src/render/landLook';
 import { checkInvariants } from '../src/sim/invariants';
@@ -16,9 +24,10 @@ import { sandyCell } from '../src/sim/systems/waterLeisure';
 import { pumpWouldGive } from '../src/sim/systems/utilities';
 import { checkMap, mapFromGenerator } from '../src/sim/terrain/customMap';
 import { TERRAIN_VERSION, TerrainGen } from '../src/sim/terrain/generate';
+import { fillPits } from '../src/sim/terrain/lands';
 import { Terrain } from '../src/sim/terrain/terrain';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
-import { BERTH_DEPTH } from '../src/sim/world/civic';
+import { BERTH_DEPTH, WATERFRONT } from '../src/sim/world/civic';
 import { roadsidePose } from './helpers';
 
 /**
@@ -212,6 +221,62 @@ describe('the islands', () => {
     }
   });
 
+  it('go down to the sea at the shore: no dry-looking flats that count as water, and room for a pier nearly anywhere', () => {
+    const pier = CIVIC.get('ferrypier')!;
+    for (const seed of SEEDS) {
+      const t = land('islands', seed);
+      const h = (x: number, z: number) => t.heightAt(x, z);
+      const strip: number[] = [];
+      let fits = 0;
+      for (let j = 4; j < HEIGHT_RES - 4; j += 2)
+        for (let i = 4; i < HEIGHT_RES - 4; i += 2) {
+          const [x, z] = [i * HEIGHT_STEP, j * HEIGHT_STEP];
+          if (h(x, z) < SHORE_HEIGHT || h(x, z) > 3) continue;
+          const dx = h(x - 8, z) - h(x + 8, z);
+          const dz = h(x, z - 8) - h(x, z + 8);
+          const steep = Math.hypot(dx, dz);
+          if (steep < 0.05) continue;
+          const [ux, uz] = [dx / steep, dz / steep];
+          // From the last dry step on the way out to where the sea covers the ground.
+          let edge = 0;
+          while (edge < 12 && h(x + ux * edge, z + uz * edge) >= SHORE_HEIGHT) edge++;
+          if (edge >= 12) continue;
+          let d = 0;
+          while (d < 120 && h(x + ux * (edge + d), z + uz * (edge + d)) > 0) d++;
+          strip.push(d);
+          // A pier's middle on the last dry ground: deep water within its boat's reach of the far end.
+          const out = edge - 1 + pier.d / 2;
+          for (let k = WATERFRONT.pier.from; k <= WATERFRONT.pier.to; k += WATERFRONT.pier.step)
+            if (h(x + ux * (out + k), z + uz * (out + k)) <= FERRY.depth) {
+              fits++;
+              break;
+            }
+        }
+      strip.sort((a, b) => a - b);
+      expect(strip.length, seed).toBeGreaterThan(300);
+      // (It was 24 m at the middle and up to 60, and 24 to 32% took a pier. A coast has 2 m and all of it.)
+      expect(strip[Math.floor(strip.length / 2)], seed).toBeLessThanOrEqual(5);
+      expect(strip[Math.floor(strip.length * 0.95)], seed).toBeLessThanOrEqual(14);
+      expect(fits / strip.length, seed).toBeGreaterThan(0.8);
+    }
+  });
+
+  it('beyond the map stand off it: no shore is cut with a ruler at the city limit', () => {
+    for (let k = 0; k < 60; k++) {
+      const gen = TerrainGen.create(`edge${k}`, 'islands');
+      for (let a = 0; a <= MAP_SIZE; a += 16)
+        for (const [x, z, dx, dz] of [
+          [0, a, -1, 0],
+          [MAP_SIZE, a, 1, 0],
+          [a, 0, 0, -1],
+          [a, MAP_SIZE, 0, 1],
+        ] as const) {
+          const jump = Math.abs(gen.height(x, z) - gen.height(x + dx * 0.02, z + dz * 0.02));
+          expect(jump, `edge${k} at ${x}, ${z}`).toBeLessThan(0.3);
+        }
+    }
+  });
+
   it('keep their fresh water under the middle of an island, and thin at the shore', () => {
     const t = land('islands', 'l1');
     const h = heightOf(t);
@@ -275,6 +340,35 @@ describe('the desert’s year', () => {
 });
 
 describe('the desert', () => {
+  it('has no pit in the flat top of a rock', () => {
+    const n = HEIGHT_RES;
+    for (const seed of SEEDS) {
+      const h = land('desert', seed).heights;
+      const filled = h.slice();
+      fillPits(filled, n);
+      // What is filled again is what was still a pit.
+      expect(filled, seed).toEqual(h);
+      // Checked apart from the filling: from any ground up on a rock there is a way off it that never climbs.
+      const low = new Uint8Array(n * n);
+      const order = [...h.keys()].sort((a, b) => h[a]! - h[b]!);
+      for (const k of order) {
+        const i = k % n;
+        low[k] = !i || i === n - 1 || k < n || k >= n * n - n || h[k]! < 22 ? 1 : 0;
+      }
+      for (let again = true; again;) {
+        again = false;
+        for (const k of order) {
+          if (low[k]) continue;
+          if ([k - 1, k + 1, k - n, k + n].some((m) => low[m] && h[m]! <= h[k]!)) {
+            low[k] = 1;
+            again = true;
+          }
+        }
+      }
+      expect(low.indexOf(0), seed).toBe(-1);
+    }
+  });
+
   it('has one river to pump from, little ground water anywhere else, and oil', () => {
     for (const seed of SEEDS) {
       const t = land('desert', seed);

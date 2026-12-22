@@ -228,6 +228,11 @@ export function layIslands(rng: Rng, connectZ: number): IslandsLayout {
   return { kind: 'islands', main, others, far, railZ };
 }
 
+/** How far beyond the city limit a point is (m), 0 on the map. */
+const beyond = (x: number, z: number): number => Math.max(0, -x, x - MAP_SIZE, -z, z - MAP_SIZE);
+/** The islands beyond the map keep this far off the city limit (m), their shores wandering up to 90 m of it. */
+const FAR_OFF = 230;
+
 /** Metres in from the nearest shore at a point, its bays and points and all (negative: out to sea). */
 export function shoreIn(l: IslandsLayout, n: LandNoise, x: number, z: number, connectZ: number): number {
   let d = -Infinity;
@@ -238,12 +243,16 @@ export function shoreIn(l: IslandsLayout, n: LandNoise, x: number, z: number, co
     d = Math.max(d, 60 - Math.abs(x + 92));
     if (x > -92 && x < 160) d = Math.max(d, 27 - Math.abs(z - connectZ), 21 - Math.abs(z - l.railZ));
   }
-  if (x < 0 || z < 0 || x > MAP_SIZE || z > MAP_SIZE) {
-    for (const i of l.far) d = Math.max(d, inIsle(i, x, z));
+  const past = beyond(x, z);
+  if (past > 0) {
+    // (Kept back from the city limit, where the map's own ground knows nothing of them: a shore that ran up
+    // to it was cut off with a ruler.)
+    for (const i of l.far) d = Math.max(d, Math.min(inIsle(i, x, z), past - FAR_OFF));
     // Low keys strung along the highway, away from the way in.
     if (x < 0) {
       const open = 1 - smoothstep(200, 420, Math.abs(z - connectZ));
-      d = Math.max(d, 170 * n.hills.noise(z / 340, 8.1) - 40 - Math.abs(x + 185) * 0.75 - 220 * open);
+      const key = 170 * n.hills.noise(z / 340, 8.1) - 40 - Math.abs(x + 185) * 0.75 - 220 * open;
+      d = Math.max(d, Math.min(key, past - 40));
     }
     // The mainland the highway comes from, across the lagoon to the west.
     d = Math.max(d, (-1080 - x) * 0.8 + 260 * n.base.noise(z / 1100, 4.2));
@@ -264,9 +273,14 @@ function islandHeight(l: IslandsLayout, n: LandNoise, x: number, z: number, conn
   const kind = n.base.noise(x / 520 + 40, z / 520 - 9);
   const sand = smoothstep(-0.35, 0.3, kind);
   if (d <= 0) {
-    const shelf = lerp(14, 96, sand);
-    const shallow = lerp(0.6, -1.9, smoothstep(0, shelf, -d));
-    return lerp(shallow, -13, smoothstep(shelf * 0.9, shelf * 0.9 + 78, -d));
+    // Under the shore line (0.6 m) the ground goes down at once, whatever the shore: sand left lying dry
+    // there looked like beach and counted as water. Then the shallows, long off a beach, short off a bluff;
+    // even the longest is deep enough for a small boat (`FERRY.depth`) at a pier's end.
+    const out = -d;
+    const step = Math.min(1, out / 11);
+    const shelf = lerp(14, 58, sand);
+    const shallow = 0.6 - 1.55 * step * (2 - step) - 0.95 * clamp((out - 3) / (shelf - 3), 0, 1);
+    return lerp(shallow, -13, smoothstep(shelf * 0.9, shelf * 0.9 + 78, out));
   }
   const beach = lerp(22, 74, sand);
   let h = 0.6 + 2.1 * smoothstep(0, beach, d) + 5.6 * smoothstep(beach * 0.7, beach + 190, d);
@@ -279,22 +293,24 @@ function islandHeight(l: IslandsLayout, n: LandNoise, x: number, z: number, conn
   // Hills: each island's own, rising from its middle; the volcano's cone with its crater.
   if (start > 0) {
     let rise = 0;
-    const hill = (i: Isle) => {
-      if (i.hill <= 0) return;
+    const hill = (i: Isle, share = 1) => {
+      if (i.hill * share <= 0) return;
       const t = inIsle(i, x, z) / Math.min(i.rx, i.rz);
       if (t <= 0) return;
       if (i.crater) {
         const k = t - 0.86;
-        rise = Math.max(rise, i.hill * (k > 0 ? 1 - k * 1.9 : DMath.pow(t / 0.86, 1.5)));
+        rise = Math.max(rise, share * i.hill * (k > 0 ? 1 - k * 1.9 : DMath.pow(t / 0.86, 1.5)));
       } else {
         const rough = 0.6 + 0.4 * n.hills.fbm(x / 260 + 50, z / 260, 3);
-        rise = Math.max(rise, i.hill * smoothstep(0.18, 0.95, t) * rough);
+        rise = Math.max(rise, share * i.hill * smoothstep(0.18, 0.95, t) * rough);
       }
     };
     for (const i of l.main) hill(i);
     for (const i of l.others) hill(i);
-    if (x < 0 || z < 0 || x > MAP_SIZE || z > MAP_SIZE) {
-      for (const i of l.far) hill(i);
+    const past = beyond(x, z);
+    if (past > 0) {
+      const share = smoothstep(FAR_OFF, FAR_OFF + 190, past);
+      for (const i of l.far) hill(i, share);
       const inland = smoothstep(60, 1500, d) * (x < -1000 ? 1 : 0);
       if (inland > 0) rise = Math.max(rise, inland * (40 + 190 * n.base.ridged(x / 1100, z / 1100, 4)));
     }
@@ -619,6 +635,36 @@ function desertHeight(
     if (bank < 17) h = lerp(lerp(-3.4, -7.5, smoothstep(-24, -60, bank)), h, smoothstep(-7, 17, bank));
   }
   return h;
+}
+
+/** A hollow that would spill over above this is in a rock: the floor and its dunes stay as they are. */
+const ROCK = 22;
+
+/**
+ * Pits in the flat tops of the desert's rocks, where a cliff's raggedness reached in behind its edge, are
+ * filled to where they would spill over: up to 58 m deep, they looked like bomb craters. Works on the map's own
+ * height samples, in place.
+ */
+export function fillPits(h: Float32Array, n: number): void {
+  const fill = new Float32Array(h.length);
+  for (let k = 0; k < h.length; k++) {
+    const i = k % n;
+    fill[k] = !i || i === n - 1 || k < n || k >= h.length - n ? h[k]! : Infinity;
+  }
+  // Down from everywhere at once to the lowest way out, there and back until nothing moves.
+  for (let again = true; again;) {
+    again = false;
+    for (const way of [1, -1]) {
+      for (let k = way > 0 ? n : h.length - n - 1; k >= n && k < h.length - n; k += way) {
+        if (fill[k] === h[k]) continue;
+        const v = Math.max(h[k]!, Math.min(fill[k - 1]!, fill[k + 1]!, fill[k - n]!, fill[k + n]!));
+        if (v >= fill[k]!) continue;
+        fill[k] = v;
+        again = true;
+      }
+    }
+  }
+  for (let k = 0; k < h.length; k++) if (fill[k]! > h[k]! && fill[k]! > ROCK) h[k] = fill[k]!;
 }
 
 // —————————————————————————————————————— What the generator asks ——————————————————————————————————————

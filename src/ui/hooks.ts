@@ -56,6 +56,17 @@ export function formatMoney(v: number): string {
   return `${sign}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
 }
 
+/**
+ * Money for a narrow top bar (a phone's): in full below `from`, then in millions or billions to three
+ * figures ("$21.8M"), so a rich city's treasury is never wider than a young one's.
+ */
+export function formatMoneyShort(v: number, from = 10_000_000): string {
+  const a = Math.abs(Math.round(v));
+  if (a < from) return formatMoney(v);
+  const [n, unit] = a < 999_500_000 ? [a / 1e6, 'M'] : [a / 1e9, 'B'];
+  return `${v < 0 ? '−' : ''}$${n.toFixed(n < 9.995 ? 2 : n < 99.95 ? 1 : 0)}${unit}`;
+}
+
 export function formatNumber(v: number): string {
   return Math.round(v).toLocaleString('en-US');
 }

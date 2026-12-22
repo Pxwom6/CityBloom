@@ -37,6 +37,9 @@ export const LONG_PRESS_SLOP = 6;
 /** Tools that build roads or buildings: the city limit is drawn stronger while one is out (P21). */
 const LIMIT_TOOLS = new Set<ToolId>(['road', 'zone', 'place']);
 
+/** The panel that comes with a tool, if one does. */
+const panelOf = (id: ToolId) => (id === 'district' ? 'districts' : undefined);
+
 /** Routes canvas pointer and keyboard input to the active tool. */
 export class ToolManager {
   readonly select: SelectTool;
@@ -167,6 +170,8 @@ export class ToolManager {
   toggle(id: ToolId): void {
     const out = this.activeId === id && id !== 'select';
     if (out && this.game.presses.again()) return;
+    // On a phone a panel hides the options of the tool in hand: its button brings them back.
+    if (out && this.game.oneSheet('tool', panelOf(id))) return;
     this.use(out ? 'select' : id);
   }
 
@@ -197,6 +202,8 @@ export class ToolManager {
   use(id: ToolId): void {
     const next = this[id];
     if (next === this.active) return;
+    // On a phone the sheet that was open makes room for the map (the Districts panel comes with its tool).
+    if (id !== 'select') this.game.oneSheet('tool', panelOf(id));
     this.active.deactivate();
     this.active = next;
     this.active.activate();
@@ -354,7 +361,7 @@ export class ToolManager {
     };
     if (this.active === this.select) {
       this.select.pointerCancel();
-      this.game.select(this.game.renderer.pickNear(at.x, at.y), p.ground);
+      this.game.selectByTouch(this.game.renderer.pickNear(at.x, at.y), p.ground);
     } else this.active.pointerMove(p);
   }
 

@@ -14,6 +14,7 @@ import { TerrainTool } from './terrainTool';
 import { MapTool } from './mapTool';
 import { PingTool } from './pingTool';
 import { CleanTool } from './cleanTool';
+import { BeachTool } from './beachTool';
 import { typingIn } from '../client/keys';
 
 export type ToolId =
@@ -28,7 +29,8 @@ export type ToolId =
   | 'terrain'
   | 'map'
   | 'ping'
-  | 'cleanup';
+  | 'cleanup'
+  | 'beach';
 
 /** A finger held this long without moving is a long press (M49), within this many px. */
 export const LONG_PRESS_MS = 500;
@@ -59,6 +61,8 @@ export class ToolManager {
   readonly ping: PingTool;
   /** Clean-up crews on the fallout map (M40). */
   readonly cleanup: CleanTool;
+  /** The beach brush (City Life). */
+  readonly beach: BeachTool;
   active: Tool;
   private rightDown: { x: number; y: number } | null = null;
   /** Where a left press began for a click-only tool (P3), until the button comes up. */
@@ -92,6 +96,7 @@ export class ToolManager {
     this.map = new MapTool(game);
     this.ping = new PingTool(game);
     this.cleanup = new CleanTool(game);
+    this.beach = new BeachTool(game);
     this.active = this.select;
     // Every press and key is noted before anything acts on it, to know a double click's second press.
     window.addEventListener(
@@ -184,11 +189,12 @@ export class ToolManager {
     else if (!this.game.presses.again()) this.use('select');
   }
 
-  /** Whether a building category's options are out now (public transport's include the stop tool). */
+  /** Whether a building category's options are out now (public transport's include the stop tool, the parks' the beach brush). */
   browsing(category: CivicCategory): boolean {
     return (
       (this.activeId === 'place' && this.place.category === category) ||
-      (category === 'transit' && this.activeId === 'stop')
+      (category === 'transit' && this.activeId === 'stop') ||
+      (category === 'parks' && this.activeId === 'beach')
     );
   }
 

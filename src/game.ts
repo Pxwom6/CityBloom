@@ -102,6 +102,7 @@ import type { RegionBinding, SaveMeta } from './sim/save';
 import { commandShape, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
 import type { PresenceMark } from './render/presence';
+import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
 import { AUTO, inFriendsRoom, isAutosave, newCity, ownCopy, type PageCity } from './client/autosave';
@@ -257,8 +258,8 @@ export type Screen =
 
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
-  /** `stop`: a bus or tram stop (M20). */
-  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop';
+  /** `stop`: a bus or tram stop (M20). `beach`: the sand (City Life), all of it whichever cell (`id`) was clicked. */
+  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach';
   id: number;
   /**
    * A road: the spot on it that was clicked, and what road it was, to find it again when a new road's
@@ -1944,25 +1945,27 @@ export class Game {
     const net = this.world.net;
     const road = sel?.kind === 'road' ? this.world.netState.segments.get(sel.id) : undefined;
     this.renderer.routeTint.show(
-      legs
-        ? [...new Set(legs.map((l) => l.seg))]
-            .filter((id) => this.world.netState.segments.has(id))
-            .map((id) => ({
-              curve: net.curve(id),
-              v: [1, 1],
-              half: 2.5,
-              surface: (s: number, x: number, z: number) => this.world.roadHeight(id, s, x, z),
-            }))
-        : road
-          ? [
-              {
-                curve: net.curve(road.id),
+      line?.path
+        ? ferryDashes(line.path)
+        : legs
+          ? [...new Set(legs.map((l) => l.seg))]
+              .filter((id) => this.world.netState.segments.has(id))
+              .map((id) => ({
+                curve: net.curve(id),
                 v: [1, 1],
-                half: net.halfWidth(road.id),
-                surface: (s: number, x: number, z: number) => this.world.roadHeight(road.id, s, x, z),
-              },
-            ]
-          : null,
+                half: 2.5,
+                surface: (s: number, x: number, z: number) => this.world.roadHeight(id, s, x, z),
+              }))
+          : road
+            ? [
+                {
+                  curve: net.curve(road.id),
+                  v: [1, 1],
+                  half: net.halfWidth(road.id),
+                  surface: (s: number, x: number, z: number) => this.world.roadHeight(road.id, s, x, z),
+                },
+              ]
+            : null,
     );
     if (sel?.kind === 'building') {
       const b = this.world.buildings.get(sel.id);

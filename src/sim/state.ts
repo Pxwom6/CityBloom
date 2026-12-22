@@ -26,6 +26,7 @@ import type { MapData } from './terrain/customMap';
 import type { RegionState } from './systems/region';
 import type { WarState } from './systems/war';
 import type { Festivals } from './systems/festivals';
+import type { ShoreState } from './systems/waterLeisure';
 
 export type { Difficulty };
 
@@ -201,4 +202,6 @@ export interface SimState {
    * (Ferries keep nothing here: their piers are civic buildings, and their riders are in `transit`.)
    */
   beach?: Uint8Array;
+  /** What the shore remembers (City Life): the first ferry, and the beach's cells open and closed. Absent until then. */
+  shore?: ShoreState;
 }

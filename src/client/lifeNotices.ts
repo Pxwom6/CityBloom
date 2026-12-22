@@ -12,13 +12,15 @@ export interface LifeNotice {
   tone: 'info' | 'ok' | 'bad';
   /** Also shown on screen, not only in the log. */
   toast: boolean;
-  /** Where it is, if not at the building the event names. */
+  /** Where it happened, when that is no building of the event's (`id`). */
   at?: { x: number; z: number };
 }
 
 type Info = Record<string, number | string>;
 const count = (v: number | string | undefined): string => Math.round(Number(v) || 0).toLocaleString('en-US');
 const festival = (i: Info): string => FESTIVAL.get(i.festival as FestivalId)?.name ?? 'The festival';
+
+const spot = (i: Info): { x: number; z: number } => ({ x: Number(i.x) || 0, z: Number(i.z) || 0 });
 
 const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
   /** `festival`, `size`. The event's id is the park's. */
@@ -46,19 +48,26 @@ const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
   titleWon: (i) => ({ text: `The city’s team has won the ${i.title}!`, tone: 'ok', toast: true }),
   /** The event's id is the line's first pier. */
   ferryStarted: () => ({ text: 'The first ferry has sailed.', tone: 'ok', toast: true }),
-  beachDirty: () => ({
-    text: 'Dirty water has emptied the beach. Clear up what is polluting the shore.',
+  /** `x`, `z`: the sand it is worst at. */
+  beachDirty: (i) => ({
+    text: 'Dirty water has emptied the beach. Move sewage outflows and heavy industry away from the shore.',
     tone: 'bad',
     toast: true,
+    at: spot(i),
+  }),
+  beachClean: (i) => ({
+    text: 'The water is clean again, and the beach is open.',
+    tone: 'ok',
+    toast: true,
+    at: spot(i),
   }),
   /** The desert's (feature 6): `hours` until the water comes, and where (`x`, `z`). */
   flashFlood: (i) => ({
     text: `Storm over the mesas: a flash flood will come down the dry riverbed in about ${count(i.hours)} hours.`,
     tone: 'bad',
     toast: true,
-    at: { x: Number(i.x) || 0, z: Number(i.z) || 0 },
+    at: spot(i),
   }),
-  beachClean: () => ({ text: 'The water is clean again, and the beach is open.', tone: 'ok', toast: true }),
 };
 
 /** An event of City Life's in words, or null for any other. */

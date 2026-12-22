@@ -1,18 +1,40 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BEACH } from '../src/data/waterLife';
-import { GRID_CELL, GRID_RES } from '../src/data/world';
+import { scatterPiers } from '../scripts/dev/ferries';
+import { decodeSave } from '../src/client/saves';
+import type { WeatherKind } from '../src/data/climate';
+import { lifeReady } from '../src/data/cityLife';
+import { BEACH, FERRY, MOORINGS } from '../src/data/waterLife';
+import { ALL_PRESETS, GRID_CELL, GRID_RES } from '../src/data/world';
 import { ledgerLabel } from '../src/data/economy';
 import { checkInvariants } from '../src/sim/invariants';
 import type { Command } from '../src/sim/commands';
-import type { Sim } from '../src/sim/sim';
-import { ferryLines, ferryPiers } from '../src/sim/systems/ferries';
+import { Sim } from '../src/sim/sim';
+import { advise } from '../src/sim/systems/advisors';
+import { ferryLines, ferryPiers, ferryTrouble, ferryWays } from '../src/sim/systems/ferries';
 import { monthlyRates } from '../src/sim/systems/economy';
-import { beachCells, sandyCell, type WaterReport } from '../src/sim/systems/waterLeisure';
-import { TICKS_PER_MONTH } from '../src/sim/time';
+import {
+  beachCells,
+  beachMood,
+  beachUse,
+  repairShore,
+  sandyCell,
+  shoreValue,
+  waterHour,
+  waterVisitors,
+  type WaterReport,
+} from '../src/sim/systems/waterLeisure';
+import { TICKS_PER_MONTH, ticksUntilHour } from '../src/sim/time';
+import type { Building } from '../src/sim/world/buildings';
+import type { Civic } from '../src/sim/world/civic';
 import { sandyRun } from './lockstep/waterSection';
-import { newSim } from './helpers';
+import { newSim, road } from './helpers';
+import { placeOnShore, riverTown, shoreStreet } from './waterTown';
 
-/** Life on the water (City Life, feature 4): the foundation, that the feature's own tests join. */
+/**
+ * Life on the water (City Life, feature 4): ferries, the beach, and the buildings on the shore. (A build with
+ * the feature off knows no pier or marina, so there is none to test; the sand is the sim's either way.)
+ */
 
 function shoreTown(): { sim: Sim; shore: { x: number; z: number }[] } {
   const sim = newSim({ seed: 'port', preset: 'coast', disasters: false });
@@ -57,7 +79,7 @@ describe('the beach', () => {
     const { sim, shore } = shoreTown();
     expect(sim.dispatch(paint([{ x: 300, z: 1000 }]))).toMatchObject({
       ok: false,
-      reason: 'A beach needs low ground along the water',
+      reason: 'Too far from the water for a beach',
     });
     for (const radius of [0, 5, 81, NaN])
       expect(sim.dispatch(paint(shore, true, radius))).toMatchObject({ ok: false, reason: 'Invalid brush' });
@@ -123,18 +145,351 @@ describe('the beach', () => {
   });
 });
 
-describe('ferries', () => {
+describe('what a beach does', () => {
+  /** July at an hour, under a sky: the calendar is moved, the systems then run on it. */
+  const at = (sim: Sim, month: number, hour: number) => {
+    // (Every city is founded in March, at `START_TICK_OFFSET` into its first day.)
+    const want = ((month - 2 + 12) % 12) * TICKS_PER_MONTH + ticksUntilHour(0, hour);
+    sim.state.tick = want;
+  };
+  const sky = (sim: Sim, kind: WeatherKind, strength = 1) => {
+    sim.state.weather.offset = 0;
+    return sim.dispatch({ type: 'cheat', cheat: 'weather', kind, strength, hours: 40 });
+  };
+  const visitors = (sim: Sim) => {
+    waterHour(sim);
+    return Math.round(waterVisitors(sim));
+  };
+
+  it('fills on a hot day and empties in the cold, the rain, a storm and the dark', () => {
+    const { sim, shore } = shoreTown();
+    sim.dispatch(paint(shore));
+    at(sim, 6, 13);
+    sky(sim, 'clear');
+    const fine = visitors(sim);
+    expect(fine).toBeGreaterThan(sim.state.shore!.open * BEACH.visitors * 0.5);
+    sky(sim, 'heat');
+    expect(visitors(sim)).toBe(sim.state.shore!.open * BEACH.visitors);
+    sky(sim, 'rain', 0.4);
+    const wet = visitors(sim);
+    expect(wet).toBeLessThan(fine * 0.2);
+    sky(sim, 'storm');
+    expect(visitors(sim)).toBe(0);
+    sky(sim, 'clear');
+    at(sim, 6, 2);
+    expect(visitors(sim)).toBe(0);
+    at(sim, 0, 13);
+    sky(sim, 'clear');
+    expect(visitors(sim)).toBe(0);
+  });
+
+  it('lifts the homes and the land beside it, less in winter, and nothing far off', () => {
+    const { sim, shore } = shoreTown();
+    const mid = { x: shore[0]!.x - 60, z: (shore[0]!.z + shore[1]!.z) / 2 };
+    const home = (x: number, z: number) => ({ x, z }) as Building;
+    expect(beachMood(sim, home(mid.x, mid.z))).toBe(0);
+    expect(shoreValue(sim)).toBeNull();
+    sim.dispatch(paint(shore));
+    at(sim, 6, 13);
+    sky(sim, 'clear');
+    waterHour(sim);
+    const summer = beachMood(sim, home(mid.x, mid.z));
+    expect(summer).toBeGreaterThan(BEACH.mood * 0.4);
+    expect(summer).toBeLessThanOrEqual(BEACH.mood);
+    expect(beachMood(sim, home(mid.x - BEACH.walk - 60, mid.z))).toBe(0);
+    at(sim, 0, 13);
+    sky(sim, 'clear');
+    const winter = beachMood(sim, home(mid.x, mid.z));
+    expect(winter).toBeGreaterThan(0);
+    expect(winter).toBeLessThan(summer / 2);
+    const value = shoreValue(sim)!;
+    const cell = (x: number, z: number) => Math.floor(z / GRID_CELL) * GRID_RES + Math.floor(x / GRID_CELL);
+    expect(value[cell(mid.x, mid.z)]).toBeGreaterThan(BEACH.value * 0.4);
+    expect(value[cell(mid.x - BEACH.valueReach - 60, mid.z)]).toBe(0);
+    for (const v of value) expect(v).toBeLessThanOrEqual(BEACH.value + 1e-6);
+  });
+
+  it('is emptied by dirty water, says so once, and opens again when it is clean', () => {
+    const { sim, shore } = shoreTown();
+    sim.dispatch(paint(shore));
+    at(sim, 6, 13);
+    sky(sim, 'clear');
+    sim.collectFrame();
+    const said = () => (sim.collectFrame().events ?? []).map((e) => e.kind).filter((k) => /^beach/.test(k));
+    const fine = visitors(sim);
+    expect(said()).toEqual([]);
+    // Pollution over the sand, as an outflow or a works leaves it.
+    sim.state.groundPollution.fill(0.6);
+    expect(visitors(sim)).toBe(0);
+    expect(sim.state.shore).toMatchObject({ foul: true, open: 0 });
+    const frame = sim.collectFrame();
+    expect(frame.events!.filter((e) => e.kind === 'beachDirty')).toHaveLength(1);
+    expect(new Set(frame.beach!)).toEqual(new Set([0, 2]));
+    expect(beachMood(sim, { x: shore[0]!.x - 60, z: shore[0]!.z } as Building)).toBe(0);
+    expect(shoreValue(sim)).toBeNull();
+    waterHour(sim);
+    expect(said()).toEqual([]);
+    expect(sim.query({ type: 'water' })).toMatchObject({ foul: true, open: 0, crowd: 0, visitors: 0 });
+    checkInvariants(sim);
+    sim.state.groundPollution.fill(0);
+    expect(visitors(sim)).toBe(fine);
+    expect(said()).toEqual(['beachClean']);
+    expect(sim.state.shore!.foul).toBeUndefined();
+  });
+
+  it('a sewage outflow by the sand closes the cells near it at once', () => {
+    const { sim, shore } = shoreTown();
+    sim.dispatch(paint(shore));
+    const all = beachUse(sim).open.length;
+    const id = sim.state.nextId++;
+    const pipe = { id, def: 'outflow', ...shore[0]!, damage: 0, flooded: false, modules: [] };
+    sim.state.civics.set(id, pipe as unknown as Civic);
+    const use = beachUse(sim);
+    expect(use.dirty.length).toBeGreaterThan(0);
+    expect(use.open.length + use.dirty.length).toBe(all);
+    for (const k of use.dirty) {
+      const d = Math.hypot(
+        ((k % GRID_RES) + 0.5) * 16 - pipe.x,
+        (Math.floor(k / GRID_RES) + 0.5) * 16 - pipe.z,
+      );
+      expect(d).toBeLessThan(BEACH.outflow);
+    }
+  });
+
+  it('a road over the sand takes its cells out of use and leaves them painted', () => {
+    const { sim, shore } = shoreTown();
+    sim.dispatch(paint(shore));
+    const n = beachCells(sim.state.beach);
+    const z = (shore[0]!.z + shore[1]!.z) / 2;
+    const x = shore[0]!.x;
+    road(sim, [
+      { x: x - 90, z },
+      { x, z },
+    ]);
+    const use = beachUse(sim);
+    expect(use.built.length).toBeGreaterThan(0);
+    expect(use.open.length).toBe(n - use.built.length);
+    expect(beachCells(sim.state.beach)).toBe(n);
+    waterHour(sim);
+    expect(sim.state.shore!.open).toBe(use.open.length);
+    expect([...sim.collectFrame().beach!].filter((v) => v === 3)).toHaveLength(use.built.length);
+  });
+
+  it('leaves nothing behind when it is taken up, and a save’s made-up figures are dropped', () => {
+    const { sim, shore } = shoreTown();
+    sim.dispatch(paint(shore));
+    waterHour(sim);
+    expect('shore' in sim.state).toBe(true);
+    const save = JSON.parse(JSON.stringify(sim.save())) as ReturnType<Sim['save']>;
+    expect(Sim.fromSave(save).state.shore).toEqual(sim.state.shore);
+    for (const bad of [null, 'x', { open: -1, dirty: 0 }, { open: 1.5, dirty: 0 }, []])
+      expect(repairShore(bad)).toBeUndefined();
+    expect(repairShore({ open: 3, dirty: 1, foul: 'yes', sailed: -4, more: 1 })).toEqual({
+      open: 3,
+      dirty: 1,
+    });
+    sim.dispatch(paint(shore, false, BEACH.brush.max));
+    waterHour(sim);
+    expect('shore' in sim.state).toBe(false);
+  });
+});
+
+describe.skipIf(!lifeReady('water'))('the marina and the fishing pier', () => {
+  it('stand on a shore, bring visitors, and the marina’s moorings pay', () => {
+    const sim = newSim({ seed: 'd', disasters: false });
+    const { banks } = riverTown(sim);
+    const marina = placeOnShore(sim, 'marina', banks[0]!);
+    const pier = placeOnShore(sim, 'fishingpier', banks[1]!);
+    sim.dispatch({ type: 'cheat', cheat: 'weather', kind: 'clear', strength: 0, hours: 30 });
+    sim.advance(60);
+    expect(sim.query({ type: 'water' })).toMatchObject({ marinas: 1, fishingPiers: 1 });
+    const pay = MOORINGS.berths * MOORINGS.fee * MOORINGS.taken.spring;
+    expect(monthlyRates(sim).moorings).toBeCloseTo(pay, 6);
+    expect(ledgerLabel('moorings')).toBe('Marina moorings');
+    const details = sim.civicDetails(marina)!;
+    expect(details.leisure).toMatchObject({ kind: 'marina', most: 180, moorings: Math.round(pay) });
+    expect(sim.civicDetails(pier)!.leisure).toMatchObject({ kind: 'fishingpier', most: 45, moorings: 0 });
+    expect(details.leisure!.visitors).toBeGreaterThan(0);
+    expect(waterVisitors(sim)).toBeGreaterThan(0);
+    // One in a town with no road to it brings nobody; one under repair earns nothing.
+    sim.state.civics.get(marina)!.damage = 10;
+    expect(monthlyRates(sim).moorings).toBeUndefined();
+  });
+});
+
+describe.skipIf(!lifeReady('water'))('ferries', () => {
+  const ferries = (sim: Sim) => sim.lines().filter((l) => l.mode === 'ferry');
+  /** The highest ground under a way (m), looked for every metre. */
+  const shallowest = (sim: Sim, path: { x: number; z: number }[]) => {
+    let worst = -Infinity;
+    for (let i = 0; i + 1 < path.length; i++) {
+      const [a, b] = [path[i]!, path[i + 1]!];
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)));
+      for (let k = 0; k <= n; k++)
+        worst = Math.max(
+          worst,
+          sim.terrain.heightAt(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n),
+        );
+    }
+    return worst;
+  };
+
   it('a city without piers has none, and asks nothing of its lines', () => {
     const { sim } = shoreTown();
     expect(ferryPiers(sim)).toEqual([]);
     expect(ferryLines(sim)).toEqual([]);
-    expect(sim.query({ type: 'water' })).toEqual({
+    expect(sim.query({ type: 'water' })).toMatchObject({
       piers: 0,
       lines: 0,
       riders: 0,
       beach: 0,
       marinas: 0,
-      fishingPiers: 0,
     });
+    sim.advance(TICKS_PER_MONTH / 12);
+    expect('shore' in sim.state).toBe(false);
+  });
+
+  it('keep to deep water on every kind of map, turning on curves', () => {
+    for (const preset of ALL_PRESETS)
+      for (const seed of ['f0', 'f1', 'f2']) {
+        const sim = newSim({ seed, preset: preset.id });
+        scatterPiers(sim, 8, seed);
+        for (const way of ferryWays(sim)) {
+          expect(shallowest(sim, way.path), `${preset.id} ${seed}`).toBeLessThanOrEqual(FERRY.depth);
+          expect(way.dist).toHaveLength(way.piers.length);
+          expect([...way.dist].sort((a, b) => a - b)).toEqual(way.dist);
+          let gone = 0;
+          for (let i = 0; i + 1 < way.path.length; i++) {
+            const [a, b, c] = [way.path[i]!, way.path[i + 1]!, way.path[i + 2]];
+            const step = Math.hypot(b.x - a.x, b.z - a.z);
+            gone += step;
+            expect(step).toBeLessThan(8.1);
+            // (A pier it calls at on the way it leaves as it came: that is the only place it turns back.)
+            if (!c || way.dist.some((d) => Math.abs(d - gone) < 6)) continue;
+            const turn = Math.atan2(c.z - b.z, c.x - b.x) - Math.atan2(b.z - a.z, b.x - a.x);
+            const deg = (Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) * 180) / Math.PI;
+            expect(deg, `${preset.id} ${seed} at ${Math.round(gone)} m`).toBeLessThan(70);
+          }
+          expect(gone).toBeCloseTo(way.dist[way.dist.length - 1]!, 0);
+        }
+      }
+  });
+
+  it('two waters, two lines; a lone pier has none, and is told why', () => {
+    const sim = newSim({ seed: 'f0', preset: 'lakes' });
+    const piers = scatterPiers(sim, 8, 'f0');
+    const ways = ferryWays(sim);
+    expect(ways.length).toBeGreaterThan(1);
+    const seen = ways.flatMap((w) => w.piers.map((p) => p.id));
+    expect(new Set(seen).size).toBe(seen.length);
+    // All but one of a line's piers gone: the last has nowhere to go.
+    const [last, ...others] = ways[0]!.piers;
+    for (const c of others) sim.state.civics.delete(c.id);
+    expect(ferryWays(sim)).toHaveLength(ways.length - 1);
+    expect(ferryTrouble(sim, last!)).toMatch(/No other pier can be reached/);
+    for (const c of piers) if (c.id !== last!.id) sim.state.civics.delete(c.id);
+    expect(ferryTrouble(sim, last!)).toMatch(/build a second pier/);
+  });
+
+  it('a pier flooded, damaged or bulldozed stops the line, and it runs again when it can', () => {
+    const sim = newSim({ seed: 'd', disasters: false });
+    const town = riverTown(sim);
+    const [a, b] = town.piers() as [number, number];
+    expect(ferries(sim)).toHaveLength(1);
+    expect(sim.civicDetails(a)!.transit).toMatchObject({ mode: 'ferry', stops: 2, why: null });
+    sim.state.civics.get(b)!.flooded = true;
+    sim.civicStatusChanged(b);
+    expect(ferries(sim)).toHaveLength(0);
+    expect(sim.civicDetails(b)!.transit!.why).toMatch(/water has gone down/);
+    expect(advise(sim).some((x) => x.title === 'A pier with no ferry')).toBe(true);
+    sim.state.civics.get(b)!.flooded = false;
+    sim.civicStatusChanged(b);
+    expect(ferries(sim)).toHaveLength(1);
+    expect(advise(sim).some((x) => x.title === 'A pier with no ferry')).toBe(false);
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: b } }).ok).toBe(true);
+    expect(ferries(sim)).toHaveLength(0);
+  });
+
+  it('goes under a bridge midway between its piers, square to it', () => {
+    const sim = newSim({ seed: 'd', disasters: false });
+    const town = riverTown(sim);
+    // One pier either side of the bridge, on the same bank.
+    const north = placeOnShore(sim, 'ferrypier', town.banks[1]!);
+    const south = placeOnShore(sim, 'ferrypier', town.south);
+    const [way] = ferryWays(sim);
+    expect(way!.piers.map((p) => p.id).sort()).toEqual([north, south].sort());
+    expect(shallowest(sim, way!.path)).toBeLessThanOrEqual(FERRY.depth);
+    let under = 0;
+    for (const id of town.bridge) {
+      const curve = sim.net.curve(id);
+      const half = sim.net.halfWidth(id);
+      for (let i = 0; i + 1 < way!.path.length; i++) {
+        const p = way!.path[i]!;
+        const on = curve.project(p);
+        if (on.d > half || on.s < 1 || on.s > curve.length - 1) continue;
+        under++;
+        // The road's piers stand 12, 36, 60 … metres along it.
+        const off = Math.abs(((((on.s - 12) % 24) + 24) % 24) - 12);
+        expect(off, `${on.s} m along`).toBeLessThan(1.5);
+      }
+    }
+    expect(under).toBeGreaterThan(0);
+  });
+
+  it('a ferry takes cars off the bridge beside it, and the first one is news', () => {
+    // Homes west, jobs east, and one narrow bridge between them.
+    const sim = newSim({ seed: 'd', disasters: false });
+    const town = riverTown(sim);
+    sim.advance(5 * TICKS_PER_MONTH);
+    sim.finishMatching();
+    const control = Sim.fromSave(JSON.parse(JSON.stringify(sim.save())) as ReturnType<Sim['save']>);
+    sim.collectFrame();
+    const [first] = town.piers();
+    const events: string[] = [];
+    for (let m = 0; m < 2; m++) {
+      sim.advance(TICKS_PER_MONTH);
+      events.push(...(sim.collectFrame().events ?? []).map((e) => e.kind));
+    }
+    control.advance(2 * TICKS_PER_MONTH);
+    const cars = (s: Sim) => town.bridge.reduce((n, id) => n + (s.state.traffic.get(id) ?? 0), 0);
+    const [line] = ferries(sim);
+    const riders = sim.state.transit.riders.get(line!.depot) ?? 0;
+    expect(line!.stops).toContain(first);
+    expect(cars(control)).toBeGreaterThan(1_500);
+    expect(riders).toBeGreaterThan(300);
+    expect(cars(sim)).toBeLessThan(cars(control) * 0.9);
+    expect(events.filter((k) => k === 'ferryStarted')).toHaveLength(1);
+    expect((sim.query({ type: 'water' }) as WaterReport).riders).toBe(riders);
+    // The way it goes reaches the page, and it plays on the same from a save.
+    expect(sim.transitData().lines.find((l) => l.mode === 'ferry')!.path).toEqual(line!.path);
+    sim.finishMatching();
+    const again = Sim.fromSave(JSON.parse(JSON.stringify(sim.save())) as ReturnType<Sim['save']>);
+    expect(again.hash()).toBe(sim.hash());
+    again.advance(TICKS_PER_MONTH);
+    sim.advance(TICKS_PER_MONTH);
+    expect(again.hash()).toBe(sim.hash());
+  }, 60_000);
+});
+
+describe.skipIf(!lifeReady('water'))('a town saved before any of this', () => {
+  it('takes a pier, a marina and a beach, and plays on the same from a save', () => {
+    const save = decodeSave(readFileSync('Saves/legacy/v34-coast.citybloom'));
+    const sim = Sim.fromSave(save);
+    sim.testMode = true;
+    expect('beach' in sim.state || 'shore' in sim.state).toBe(false);
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 200_000 });
+    const shore = sandyRun(sim);
+    expect(sim.dispatch(paint(shore, true, 24)).ok).toBe(true);
+    // A road down to the water, and one along it for the shore's buildings to stand on.
+    const at = shoreStreet(sim, shore);
+    placeOnShore(sim, 'ferrypier', at[0]!);
+    placeOnShore(sim, 'marina', at[1]!);
+    sim.advance(TICKS_PER_MONTH);
+    const again = Sim.fromSave(JSON.parse(JSON.stringify(sim.save())) as ReturnType<Sim['save']>);
+    again.advance(TICKS_PER_MONTH);
+    sim.advance(TICKS_PER_MONTH);
+    expect(again.hash()).toBe(sim.hash());
+    checkInvariants(sim);
   });
 });

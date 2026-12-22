@@ -28,6 +28,7 @@ import type { Vec2 } from './geom';
 import type { Leg } from './systems/graph';
 import type { ServiceKind } from '../data/civic';
 import type { LiveCall } from './systems/raids';
+import type { leisureDetails } from './systems/waterLeisure';
 
 export interface CityStats {
   tick: number;
@@ -176,6 +177,8 @@ export interface CivicDetails {
     here: number;
     why: string | null;
   } | null;
+  /** The marina and the fishing pier (City Life): visitors a day now and at most, and what its moorings pay a month. */
+  leisure: ReturnType<typeof leisureDetails>;
   /** Rail freight terminals (M20): linked to the regional railway, and truckloads a day onto trains. */
   railFreight: { linked: boolean; trucks: number } | null;
   /**
@@ -401,7 +404,7 @@ export interface Snapshot {
   districts: DistrictData;
   /** The city's forces (M34); absent with war off. */
   forces?: ForceData;
-  /** The beach's raster cells (City Life, `SimState.beach`); absent in a city without one. */
+  /** The beach's raster cells (City Life, `beachView`: 1 open, 2 closed by dirty water, 3 built over); absent without one. */
   beach?: Uint8Array;
 }
 

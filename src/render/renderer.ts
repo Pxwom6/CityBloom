@@ -372,6 +372,7 @@ export class GameRenderer {
       this.railVehicles.group,
       this.ports.group,
       this.units.group,
+      this.life.water.group,
       this.streetLights.group,
       this.streetProps.group,
       this.garbage.mesh,
@@ -520,7 +521,7 @@ export class GameRenderer {
   pick(
     clientX: number,
     clientY: number,
-  ): { kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop'; id: number } | null {
+  ): { kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach'; id: number } | null {
     const ground = this.controller.screenToGround(clientX, clientY);
     if (ground) {
       const walker = this.pedestrians.walkerAt(ground.x, ground.z, 1.4);
@@ -551,6 +552,8 @@ export class GameRenderer {
       const net = this.world.net;
       const hit = net.nearestSegment(ground, 20);
       if (hit && hit.d <= net.halfWidth(hit.seg) + 1) return { kind: 'road', id: hit.seg };
+      const sand = this.world.beachAt(ground.x, ground.z);
+      if (sand !== null) return { kind: 'beach', id: sand };
     }
     return null;
   }
@@ -1024,6 +1027,8 @@ export class GameRenderer {
       distance: dist,
       night: l.night,
       pxPerMetre,
+      look: this.weather.look,
+      mapOn,
     });
     // The bomb's flash brightens the whole frame for a moment (M40), and its blast shakes the camera.
     this.renderer.toneMappingExposure *= 1 + 2.4 * this.atom.flash;

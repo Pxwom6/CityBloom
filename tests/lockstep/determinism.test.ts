@@ -1,3 +1,4 @@
+import { lifeReady } from '../../src/data/cityLife';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../../src/client/saves';
@@ -75,7 +76,12 @@ describe('the cross-browser determinism script', () => {
     expect(new Set(lands.map((l) => l.split(' ')[1])).size).toBe(4);
     const refused = run().refused;
     expect(refused).toContain('setFestival: A festival needs an open park or plaza');
-    expect(refused).toContain('paintBeach: A beach needs low ground along the water');
+    expect(refused).toContain('paintBeach: Too far from the water for a beach');
+    if (!lifeReady('water')) return;
+    // A ferry past the river town's bridge, its way in the same points everywhere, and people on it.
+    const [way, riders] = water.slice(5);
+    expect(way).toMatch(/^ferry 3 piers \d{2,} points 0,/);
+    expect(Math.max(...riders!.split(' ').map((r) => Number(r.split(':')[1])))).toBeGreaterThan(50);
   });
 
   it('the challenge section plays a run to its end and replays it to the same city', () => {

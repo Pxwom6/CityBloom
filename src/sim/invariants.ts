@@ -119,6 +119,12 @@ function checkFestivals(sim: Sim): void {
 /** The beach (City Life): one byte a raster cell, painted or not, and gone once nothing is painted. */
 function checkBeach(sim: Sim): void {
   const cells = sim.state.beach;
+  const shore = sim.state.shore;
+  if (shore) {
+    if (![shore.open, shore.dirty, shore.sailed ?? 0].every((n) => Number.isInteger(n) && n >= 0))
+      throw new InvariantError(`shore ${JSON.stringify(shore)}`);
+    if ((shore.sailed ?? 0) > sim.state.tick) throw new InvariantError(`a ferry sailed at ${shore.sailed}`);
+  }
   // (Scanned once an hour, not every tick: it only changes when it is painted.)
   if (!cells || sim.state.tick % TICKS_PER_HOUR !== 0) return;
   if (cells.length !== GRID_RES * GRID_RES) throw new InvariantError(`beach of ${cells.length} cells`);

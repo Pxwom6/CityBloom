@@ -13,6 +13,8 @@ import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/ci
 import { targetId, targetsFor } from '../models/customCheck';
 import { NO_CUSTOM } from '../sim/rules';
 import { customOff, placeOwn } from './MyBuildings';
+import { lifeReady } from '../data/cityLife';
+import { BeachButton, BeachOptions } from './WaterLife';
 import { UNIT } from '../data/war';
 import { TRAM, TRANSIT } from '../data/balance';
 import { POLICY, type PolicyId } from '../data/policies';
@@ -552,6 +554,7 @@ export function Toolbar() {
       )}
       {active === 'district' && <DistrictOptions />}
       {active === 'terrain' && <TerrainOptions />}
+      {active === 'beach' && <BeachOptions />}
       {active === 'zone' && (
         <div class="subbar panel" data-testid="zone-options">
           {ZONES.map(({ z, name, Icon, key, cls, effect }) => (
@@ -686,6 +689,7 @@ export function Toolbar() {
             </ToolButton>
           )}
           {active === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
+          {active === 'place' && tools.place.category === 'parks' && lifeReady('water') && <BeachButton />}
         </div>
       )}
       {mapsOpen && <MapsMenu onClose={closePopup} />}
@@ -872,7 +876,7 @@ function PhoneBar() {
     game.openPopup(null);
     tools.toggle(id);
   };
-  const building = active === 'place' || active === 'stop';
+  const building = active === 'place' || active === 'stop' || active === 'beach';
   const more = active === 'district' || active === 'terrain' || active === 'disaster';
   return (
     <div class="toolbar toolbar-main phone-bar panel" data-testid="toolbar">
@@ -907,8 +911,7 @@ function PhoneBar() {
         id="tool-build"
         active={popup === 'build' || building}
         onClick={() => {
-          if (game.popup !== 'build' && (tools.activeId === 'place' || tools.activeId === 'stop'))
-            tools.use('select');
+          if (game.popup !== 'build' && building) tools.use('select');
           game.togglePopup('build');
         }}
         tip={{ title: 'Build', lines: ['Power, water, services, parks, transport and more.'] }}

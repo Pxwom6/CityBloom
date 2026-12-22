@@ -21,6 +21,7 @@ import { moveFee } from '../sim/world/civic';
 import { plural } from '../sim/words';
 import { IconBulldozer, IconMove } from './icons';
 import { percent } from '../data/percent';
+import { BeachInspector, ShoreFigures } from './WaterLife';
 import type { TransitMode } from '../sim/systems/transit';
 
 /** A line's words by what runs on it: the inspector's rows. */
@@ -117,6 +118,7 @@ export function Inspector() {
   if (game.selected?.kind === 'walker') return <CarInspector id={game.selected.id} walker />;
   if (game.selected?.kind === 'road') return <RoadInspector id={game.selected.id} />;
   if (game.selected?.kind === 'stop') return <StopInspector id={game.selected.id} />;
+  if (game.selected?.kind === 'beach') return <BeachInspector />;
   return <BuildingInspector id={game.selected?.id ?? null} />;
 }
 
@@ -926,6 +928,7 @@ function CivicInspector({ id }: { id: number }) {
             )}
           </>
         )}
+        {d.leisure && <ShoreFigures l={d.leisure} />}
         {d.railLink && (
           <>
             <dt>Track</dt>

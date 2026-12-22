@@ -191,9 +191,17 @@ export class ClientWorld {
     this.districtsVersion++;
   }
 
-  /** The beach's raster cells (City Life; 1: beach), or null in a city without one. */
+  /** The beach's raster cells (City Life; 1: open, 2: closed by dirty water, 3: built over), or null without one. */
   beach: Uint8Array | null = null;
   beachVersion = 0;
+
+  /** The beach's cell at a point (City Life), or null where there is no beach. */
+  beachAt(x: number, z: number): number | null {
+    const i = Math.floor(x / GRID_CELL);
+    const j = Math.floor(z / GRID_CELL);
+    if (!this.beach || i < 0 || j < 0 || i >= GRID_RES || j >= GRID_RES) return null;
+    return this.beach[j * GRID_RES + i] ? j * GRID_RES + i : null;
+  }
 
   /** The district at a point (0: none). */
   districtAt(x: number, z: number): number {

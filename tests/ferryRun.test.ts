@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import { scatterPiers } from '../scripts/dev/ferries';
+import { lifeReady } from '../src/data/cityLife';
+import { FERRY_BEAM, FERRY_HALF } from '../src/render/assets/waterModels';
+import {
+  FERRY_LIES,
+  FERRY_PACE,
+  FerryRun,
+  ferryDashes,
+  hop,
+  hopTicks,
+  type FerryPose,
+} from '../src/render/ferryRun';
+import { ferryWays } from '../src/sim/systems/ferries';
+import { newSim } from './helpers';
+
+/** How ferries are seen to move (City Life, feature 4), without a pixel of it. */
+const pose = (): FerryPose => ({ x: 0, z: 0, heading: 0, speed: 0, leg: 0, d: 0, dir: 1 });
+
+/** Every line of a few towns on each kind of water, as the page draws it. */
+function runs(boats: number): { name: string; run: FerryRun; h: (x: number, z: number) => number }[] {
+  const out: { name: string; run: FerryRun; h: (x: number, z: number) => number }[] = [];
+  for (const preset of ['coast', 'river', 'lakes'] as const)
+    for (const seed of ['f0', 'f2']) {
+      const sim = newSim({ seed, preset });
+      scatterPiers(sim, 5, seed);
+      const h = (x: number, z: number) => sim.terrain.heightAt(x, z);
+      for (const w of ferryWays(sim))
+        out.push({ name: `${preset} ${seed}`, run: new FerryRun(w.path, w.dist, boats, h), h });
+    }
+  return out;
+}
+
+describe.skipIf(!lifeReady('water'))('a ferry on its way', () => {
+  it('gathers way and eases in: from rest to rest, never faster than its pace', () => {
+    for (const m of [30, 120, 900]) {
+      const all = hopTicks(m);
+      expect(hop(m, 0)).toEqual({ d: 0, speed: 0 });
+      expect(hop(m, all)).toEqual({ d: m, speed: 0 });
+      let last = 0;
+      for (let t = 0; t <= all; t += 0.5) {
+        const { d, speed } = hop(m, t);
+        expect(d - last).toBeLessThanOrEqual(FERRY_PACE * 0.5 + 1e-9);
+        expect(d).toBeGreaterThanOrEqual(last);
+        expect(speed).toBeGreaterThanOrEqual(0);
+        expect(speed).toBeLessThanOrEqual(1 + 1e-9);
+        last = d;
+      }
+      expect(hop(m, all / 2).d).toBeCloseTo(m / 2, 6);
+    }
+  });
+
+  it('keeps its hull in the water, turns on curves and never jumps', () => {
+    for (const { name, run, h } of runs(1)) {
+      const o = pose();
+      const last = pose();
+      run.at(0, 0, last);
+      let lay = 0;
+      for (let t = 0.5; t < run.period; t += 0.5) {
+        run.at(0, t, o);
+        const step = Math.hypot(o.x - last.x, o.z - last.z);
+        // (The outside of a bend is a little further round than the middle of the way.)
+        expect(step, `${name} at ${t}`).toBeLessThan(FERRY_PACE * 0.5 * 1.25);
+        if (!o.speed) lay += 0.5;
+        // (It is the same at both ends, so half a turn is no turn.)
+        const turn = Math.abs(
+          ((((o.heading - last.heading) % Math.PI) + 1.5 * Math.PI) % Math.PI) - Math.PI / 2,
+        );
+        expect((turn * 180) / Math.PI, `${name} at ${t}`).toBeLessThan(12);
+        for (const [a, b] of [
+          [FERRY_HALF - 2, 0],
+          [2 - FERRY_HALF, 0],
+          [0, FERRY_BEAM / 2],
+          [0, -FERRY_BEAM / 2],
+        ] as const) {
+          const x = o.x + Math.cos(o.heading) * a + Math.sin(o.heading) * b;
+          const z = o.z - Math.sin(o.heading) * a + Math.cos(o.heading) * b;
+          expect(h(x, z), `${name} at ${t}: ${x.toFixed(0)}, ${z.toFixed(0)}`).toBeLessThan(-0.4);
+        }
+        Object.assign(last, o);
+      }
+      expect(lay).toBeGreaterThan(2 * run.legs.length * FERRY_LIES - 3);
+    }
+  });
+
+  it('two that meet pass abreast, at a pier too', () => {
+    let met = 0;
+    for (const { name, run } of runs(3)) {
+      if (run.boats < 2) continue;
+      const a = pose();
+      const b = pose();
+      for (let t = 0; t < run.period / run.boats; t += 1)
+        for (let k = 1; k < run.boats; k++) {
+          run.at(0, t, a);
+          run.at(k, t, b);
+          if (Math.hypot(a.x - b.x, a.z - b.z) > 2 * FERRY_HALF + 4) continue;
+          met++;
+          // The gap between the two hulls' middle lines, end to end.
+          let gap = Infinity;
+          for (let u = -FERRY_HALF; u <= FERRY_HALF; u += 1)
+            for (let v = -FERRY_HALF; v <= FERRY_HALF; v += 1)
+              gap = Math.min(
+                gap,
+                Math.hypot(
+                  a.x + Math.cos(a.heading) * u - b.x - Math.cos(b.heading) * v,
+                  a.z - Math.sin(a.heading) * u - b.z + Math.sin(b.heading) * v,
+                ),
+              );
+          expect(gap, `${name} at ${t}, boats 0 and ${k}`).toBeGreaterThan(FERRY_BEAM);
+        }
+    }
+    expect(met).toBeGreaterThan(20);
+  });
+
+  it('is drawn in dashes along its way when its line is picked out', () => {
+    const sim = newSim({ seed: 'f0', preset: 'river' });
+    scatterPiers(sim, 3, 'f0');
+    const path = ferryWays(sim)[0]!.path;
+    const dashes = ferryDashes(path);
+    expect(dashes.length).toBeGreaterThan(path.length / 2);
+    expect(dashes.length).toBeLessThan(path.length * 0.75);
+  });
+});

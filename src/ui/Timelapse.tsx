@@ -211,10 +211,64 @@ function Flipbook(p: {
   );
 }
 
+/** Tab goes round what is in `box` and nothing else. */
+function keepTab(e: KeyboardEvent, box: HTMLElement): void {
+  const stops = [...box.querySelectorAll<HTMLElement>('button, input, video')].filter(
+    (x) => !x.matches(':disabled') && x.offsetParent,
+  );
+  const i = stops.indexOf(document.activeElement as HTMLElement);
+  const inside = box.contains(document.activeElement);
+  if (e.shiftKey ? i > 0 : inside && i < stops.length - 1) return;
+  e.preventDefault();
+  stops.at(e.shiftKey ? -1 : 0)?.focus();
+}
+
+/**
+ * The card is a dialog: focus moves into it and goes back where it was afterwards, and the keys are its
+ * own meanwhile (Space picks what is focused rather than pausing the city; Escape closes the card before
+ * the panel under it).
+ */
+function useDialogKeys(box: { current: HTMLElement | null }, open: boolean): void {
+  const game = useGame();
+  useEffect(() => {
+    const el = box.current;
+    if (!open || !el) return;
+    const from = document.activeElement as HTMLElement | null;
+    el.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (game.screen) return;
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        game.closeTimelapse();
+      } else if (e.key === 'Tab') keepTab(e, el);
+      // Pressed with nothing in the card focused: not the city's either.
+      else if (!el.contains(e.target as Node)) e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', onKey, { capture: true });
+      from?.focus({ preventScroll: true });
+    };
+  }, [open]);
+}
+
 /** Make timelapse: the choices beside a preview, the progress, then the video in the preview's place. */
 export function TimelapseCard() {
   const game = useGame();
   useGameUpdates(500);
+  // (Straight from the game, not at the next redraw: Back and Escape act at once.)
+  const [open, setOpen] = useState(game.timelapseCard);
+  /** Its way out was pressed while the video is being made. */
+  const [wait, setWait] = useState(false);
+  useEffect(
+    () =>
+      game.subscribe(() => {
+        setOpen(game.timelapseCard);
+        setWait(game.timelapseWait);
+      }),
+    [game],
+  );
   const [seconds, setSeconds] = useState<number>(30);
   const [view, setView] = useState<TimelapseView>('wide');
   const [overlays, setOverlays] = useState<TimelapseOverlays>({
@@ -231,13 +285,16 @@ export function TimelapseCard() {
     null,
   );
   const [why, setWhy] = useState<string | null>(null);
-  /** Back was pressed while the video is being made. */
-  const [wait, setWait] = useState(false);
-  const open = game.timelapseCard;
   const busy = progress !== null;
+  const card = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  useDialogKeys(card, open);
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setVideo(null);
+      setWhy(null);
+      return;
+    }
     if (!support) void videoSupport().then(setSupport);
     void captions(game).then(setEvents, () => undefined);
   }, [open]);
@@ -249,32 +306,14 @@ export function TimelapseCard() {
     },
     [video],
   );
-  // The video, or its progress, is up at the top of a phone's page.
+  // The video, or its progress, is up at the top of a phone's page. The button pressed for it can't be
+  // pressed meanwhile, so the card has the focus.
   useEffect(() => {
     if (busy || video) stage.current?.closest('.mscreen-body')?.scrollTo(0, 0);
+    const at = document.activeElement;
+    if (card.current && (!card.current.contains(at) || at!.matches(':disabled')))
+      card.current.focus({ preventScroll: true });
   }, [busy, video]);
-  const close = () => {
-    if (busy) {
-      setWait(true);
-      return;
-    }
-    game.timelapseCard = false;
-    setVideo(null);
-    setProgress(null);
-    game.notify();
-  };
-  // Escape closes the card before the panel under it.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Escape' || game.screen) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      close();
-    };
-    window.addEventListener('keydown', onKey, { capture: true });
-    return () => window.removeEventListener('keydown', onKey, { capture: true });
-  }, [open, busy]);
   if (!open) return null;
   const info = game.timelapse.info();
   const city = game.world.stats.cityName;
@@ -282,10 +321,10 @@ export function TimelapseCard() {
     const key = game.timelapse.key;
     if (!key) return;
     setWhy(null);
-    setWait(false);
     setVideo(null);
     setProgress(0);
     game.makingVideo = true;
+    game.timelapseWait = false;
     try {
       const v = await makeTimelapseVideo({
         frames: await game.timelapse.store.frames(key, view),
@@ -307,13 +346,24 @@ export function TimelapseCard() {
     } finally {
       game.makingVideo = false;
       setProgress(null);
+      game.timelapseWait = false;
+      setWait(false);
     }
   };
   const pct = Math.round((progress ?? 0) * 100);
   const cant =
     support && !support.video ? 'This browser can’t make videos. Chrome, Edge or Safari can.' : why;
   return (
-    <div class="modal-backdrop tlback" data-testid="timelapse-card">
+    <div
+      class="modal-backdrop tlback"
+      data-testid="timelapse-card"
+      ref={card}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Make a timelapse"
+      tabIndex={-1}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
       <MenuScreen
         icon={IconFilm}
         tint="orange"
@@ -327,7 +377,7 @@ export function TimelapseCard() {
         }
         testid="timelapse-screen"
         backTestid="timelapse-close"
-        back={close}
+        back={() => game.closeTimelapse()}
         foot={
           <>
             {cant && (

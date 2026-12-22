@@ -723,23 +723,27 @@
 #ui[data-phone] .mapsnew .mpick-text strong {
   font-size: var(--font-size-md);
 }
-/* Upright: the lands straight under the model, then what this one is like. */
-#ui[data-phone][data-orient='portrait'] .mapsnew-land > .mpicks {
+/* The lands straight under the model, then what this one is like. */
+#ui[data-phone] .mapsnew-land > .mpicks {
   order: 1;
 }
-#ui[data-phone][data-orient='portrait'] .mapsnew-land > .mapfacts {
+#ui[data-phone] .mapsnew-land > .mapfacts {
   order: 2;
 }
-#ui[data-phone][data-orient='portrait'] .mapsnew-land > .mrow {
+#ui[data-phone] .mapsnew-land > .mrow {
   order: 3;
 }
-#ui[data-phone][data-orient='portrait'] .mapsnew-land > .mrow.bare,
-#ui[data-phone][data-orient='portrait'] .mapsnew-land > .mrow h3 {
+#ui[data-phone] .mapsnew-land > .mrow.bare,
+#ui[data-phone] .mapsnew-land > .mrow h3 {
   display: none;
 }
 #ui[data-phone][data-orient='landscape'] .mapsnew .mscreen-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+#ui[data-phone][data-orient='landscape'] .mapsnew .mpicks {
+  margin-right: 0;
+  padding-right: 4px;
 }
 /* Sideways: two cards abreast where they fit, and the newest as wide as both. */
 #ui[data-phone][data-orient='landscape'] .savecards {
@@ -759,7 +763,7 @@
   flex-basis: 14rem;
 }
 #ui[data-phone][data-orient='landscape'] .mapsnew .mapstage canvas {
-  height: clamp(9rem, calc(var(--vh) * 44), 14rem);
+  height: clamp(7.5rem, calc(var(--vh) * 34), 14rem);
 }
 #ui[data-phone][data-orient='landscape'] .saves .mempty {
   column-gap: var(--space-2);

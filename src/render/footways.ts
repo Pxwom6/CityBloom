@@ -34,6 +34,8 @@ interface Arm {
   off: number;
   foot: number;
   most: number;
+  /** Too short to cross clear of the junction (`NodeInfo.tight`). */
+  tight: boolean;
 }
 
 /**
@@ -64,6 +66,7 @@ export class Footways {
         off: footOffset(this.world, seg),
         foot: info.foot.get(seg) ?? 0,
         most: net.curve(seg).length * 0.45,
+        tight: info.tight.has(seg),
       });
     }
     return out.sort((a, b) => a.angle - b.angle);
@@ -83,11 +86,18 @@ export class Footways {
     // the corner before the arm, going out on the right the corner after it.
     const start = side > 0 ? (from + count - 1) % count : from;
     let best = { steps: Infinity, dir: 1, side: side as 1 | -1 };
+    let least = Infinity;
     for (const s of [side, -side as 1 | -1]) {
       const end = s > 0 ? to : (to + count - 1) % count;
       for (const dir of [1, -1]) {
         const steps = ((((end - start) * dir) % count) + count) % count;
-        if (steps < best.steps) best = { steps, dir, side: s };
+        let cost = steps;
+        for (let k = 0, i = start; k < steps; k++, i = (i + dir + count) % count)
+          if (arms[dir > 0 ? (i + 1) % count : i]!.tight) cost += count;
+        if (cost < least) {
+          least = cost;
+          best = { steps, dir, side: s };
+        }
       }
     }
     const pts: number[] = [];

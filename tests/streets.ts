@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { InstancedMesh } from 'three';
 import { decodeSave } from '../src/client/saves';
 import { ClientWorld } from '../src/client/world';
+import { PedestrianRenderer } from '../src/render/pedestrians';
 import { RailVehicleRenderer } from '../src/render/railVehicles';
 import { RoadFlow } from '../src/render/roadFlow';
 import { TrafficRenderer } from '../src/render/traffic';
@@ -26,6 +27,9 @@ export function streets(file: string | URL, seed = 7) {
   const lights = new VehicleLights();
   const vehicles = new VehicleRenderer(world, flow, lights);
   const traffic = new TrafficRenderer(world, h, flow, lights);
+  const people = new PedestrianRenderer(world, h, flow);
+  /** Where the camera looks: people are out on foot only near it. Null for none. */
+  const view: { cam: { x: number; z: number; distance: number } | null } = { cam: null };
   const transit = new TransitRenderer(world, h, flow, lights);
   const rail = new RailVehicleRenderer(world, h, flow, lights);
   // The barriers swing as render/crossings.ts swings them.
@@ -54,6 +58,7 @@ export function streets(file: string | URL, seed = 7) {
       lights.begin();
       vehicles.update(t);
       traffic.update(t);
+      if (view.cam) people.update(t, view.cam);
       transit.update(t);
       rail.update(t);
       lights.end();
@@ -72,6 +77,8 @@ export function streets(file: string | URL, seed = 7) {
     lights,
     vehicles,
     traffic,
+    people,
+    view,
     transit,
     rail,
     down,

@@ -560,6 +560,8 @@ export type Query =
   | { type: 'builtBy'; id: number }
   /** What this city tells a shared region about itself (M32). */
   | { type: 'regionReport' }
+  /** Its gifts to the region's project the region hasn't answered for yet (`RegionGift[]`). */
+  | { type: 'regionGifts' }
   /**
    * Why terms can't be put to (or accepted from) a friend's city now (M39): the region's rules as far
    * as this city can tell, and its own money limits. `null` when they can. Terms are as the proposer reads them.

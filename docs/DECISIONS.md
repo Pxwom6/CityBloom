@@ -3393,3 +3393,17 @@ that had leaned on a slow page came out: ten faults in the game and about twenty
   crossing was watched for a number of frames. Each now waits for the thing itself. None checks less than before.
 - *The timelapse specs use the installed Chrome on a Mac.* Playwright's Chromium there makes H.264 but can't play
   it, and the specs play the video they made. A video that can't be played now fails at once and says why.
+
+## Fit and finish (the polish update, December 2026)
+The owner asked for "a massive polish update: see what seems odd/glitchy and fix them", with the menus redrawn
+(`docs/plans/menu-refresh.md`). Eleven hunters played the game, each with a sceptic who tried to refute its finds.
+
+- *The night is lit by a proper moon.* Ten game hours in twenty-four are dark, and from the height a player builds at
+  the town was near-black green (a new player's lesson on what people want came at 19:39, unreadable). Now about a
+  quarter of noon's light, bluer, with dusk and dawn never darker than midnight; the windows and lamps still lead.
+  The brightness by hour and height is `node scripts/dev/nightprobe.mjs <out>`.
+- *The top bar has a second step of folding.* Folding the lesser buttons away isn't enough on a window that is always
+  folded: $21,815,643 beside "Atom bomb from Adaville in 7:12" pushed the menu button out at 1,100 px. Pinched, it
+  drops the jobs and the time of day and says "Bomb in 7:12".
+- *The coverage lesson's map goes away once the player has moved on*, a card later (there is time to look at it), and
+  only if it is still the map the lesson opened.

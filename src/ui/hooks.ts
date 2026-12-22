@@ -2,6 +2,7 @@ import { createContext } from 'preact';
 import { useContext, useEffect, useReducer, useRef } from 'preact/hooks';
 import { OneOrder } from '../client/oneOrder';
 import type { Game } from '../game';
+import { Redraws, answersPress } from './redraws';
 
 export const GameContext = createContext<Game | null>(null);
 
@@ -12,36 +13,23 @@ export function useGame(): Game {
 }
 
 /**
- * Re-render when the game notifies, at most every `throttleMs`; at once when what is on screen changed
- * (`Game.drawNow`: a panel closed, a tool came out), so no button outlives what it belongs to.
+ * Re-render when the game notifies, at most every `throttleMs`; at once when it answers a click or a
+ * key, or when what is on screen changed (`Game.drawNow`: a panel closed, a tool came out), so no
+ * button outlives what it belongs to.
  */
 export function useGameUpdates(throttleMs = 150): Game {
   const game = useGame();
   const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => {
-    let last = 0;
-    let timer: ReturnType<typeof setTimeout> | null = null;
     let view = game.viewChanges;
-    const unsub = game.subscribe(() => {
-      const now = performance.now();
-      if (now - last >= throttleMs || view !== game.viewChanges) {
-        if (timer) clearTimeout(timer);
-        timer = null;
-        view = game.viewChanges;
-        last = now;
-        force(0);
-      } else if (!timer) {
-        timer = setTimeout(() => {
-          timer = null;
-          view = game.viewChanges;
-          last = performance.now();
-          force(0);
-        }, throttleMs);
-      }
+    const redraws = new Redraws(throttleMs, () => {
+      view = game.viewChanges;
+      force(0);
     });
+    const unsub = game.subscribe(() => redraws.ask(view !== game.viewChanges || answersPress()));
     return () => {
       unsub();
-      if (timer) clearTimeout(timer);
+      redraws.stop();
     };
   }, [game, throttleMs]);
   return game;

@@ -39,7 +39,7 @@ function grow(withRegion: boolean): string[] {
   for (let m = 1; m <= months; m++) {
     sim.advance(TICKS_PER_MONTH);
     const t = sim.state.totals;
-    const f = sim.regionFlows;
+    const f = sim.regionFlows!;
     rows.push(
       `m${m}: pop ${t.population} jobs ${t.jobsFilled}/${t.jobs} (in ${t.fromRegion}) unemployed ${t.unemployed} (out ${t.toRegion}) shoppers in ${f.shoppersIn} visitors ${JSON.stringify(f.visitors)} highway ${Math.round(sim.state.traffic.get(sim.state.highway.segment) ?? 0)} demand ${sim.state.demand.R.toFixed(2)}/${sim.state.demand.C.toFixed(2)}/${sim.state.demand.I.toFixed(2)}`,
     );

@@ -505,10 +505,14 @@ export function placeCivic(
   return ok(total, { created: [civ.id], info });
 }
 
-/** What moving a civic building costs, before any earthworks for its new site (M14). */
+/**
+ * What moving a civic building costs, before any earthworks for its new site (M14): a tenth of its
+ * price. A big project has no price of its own: it is all its stages together.
+ */
 export function moveFee(defId: string): number {
   const def = CIVIC.get(defId)!;
-  return Math.max(MOVE.minFee, Math.round(def.cost * MOVE.share));
+  const price = def.cost + (def.project?.stages.reduce((a, s) => a + s.cost, 0) ?? 0);
+  return Math.max(MOVE.minFee, Math.round(price * MOVE.share));
 }
 
 /**

@@ -68,6 +68,14 @@ export function routeLength(legs: Leg[]): number {
   return legs.reduce((s, l) => s + Math.abs(l.s1 - l.s0), 0);
 }
 
+/** Ticks a service vehicle takes to drive a route at today's speeds. */
+export function driveTicks(sim: Sim, kind: VehicleKind, legs: Leg[]): number {
+  return legs.reduce(
+    (t, l) => t + Math.abs(l.s1 - l.s0) / (VEHICLE_SPEED_SCALE * speedOf(sim, kind, l.seg)),
+    0,
+  );
+}
+
 export interface VehicleHandlers {
   arrive(sim: Sim, v: Vehicle): void;
   workDone(sim: Sim, v: Vehicle): void;

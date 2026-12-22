@@ -111,7 +111,8 @@ import {
   weatherSummary,
   type WeatherSummary,
 } from './systems/weather';
-import { emptyRegionFlows, type RegionFlows } from './systems/regionFlows';
+import type { RegionFlows } from './systems/regionFlows';
+import { plural } from './words';
 import { computeNoise } from './systems/noise';
 import {
   applyRegionUpdate,
@@ -325,7 +326,14 @@ import {
   setTax,
   takeLoan,
 } from './systems/economy';
-import { DIFFICULTY, SANDBOX_FUNDS, bigCityFactor, fundingEffect, type Dept } from '../data/economy';
+import {
+  DIFFICULTY,
+  SANDBOX_FUNDS,
+  bigCityFactor,
+  fundingEffect,
+  runningCostScale,
+  type Dept,
+} from '../data/economy';
 import { DMath, formatInt } from './dmath';
 import { checkCommand } from './commandCheck';
 
@@ -693,7 +701,7 @@ export class Sim {
   /** Running costs scale with difficulty. */
   /** Running costs: the difficulty's scale, and more for a big city (Phase 2 review). */
   upkeepScale(): number {
-    return (DIFFICULTY[this.state.options.difficulty]?.upkeep ?? 1) * this.bigCityScale();
+    return runningCostScale(this.state.options.difficulty, this.state.totals.population);
   }
 
   /** How much a big city's running costs are raised (1 for a town; `BIG_CITY`). */
@@ -810,7 +818,7 @@ export class Sim {
     const joined = !!r && this.net.segmentsAt(r.connect).length > 1;
     let freight = 0;
     for (const c of railTerminals(this)) freight += this.railFreight.get(c.id) ?? 0;
-    return { joined, freight, riders: this.regionFlows.byRail };
+    return { joined, freight, riders: this.regionFlows?.byRail ?? 0 };
   }
 
   /** Track from the regional railway's link to each shipping terminal's siding (M20, for the client). */
@@ -2893,7 +2901,7 @@ export class Sim {
                 ? null
                 : this.state.matchDay && this.state.tick < this.state.matchDay.until
                   ? 'Match day today'
-                  : `Next match day in ${d.project.matchDays.every - (dateOf(this.state.tick).totalMonths % d.project.matchDays.every)} month(s)`,
+                  : `Next match day in ${plural(d.project.matchDays.every - (dateOf(this.state.tick).totalMonths % d.project.matchDays.every), 'month')}`,
           }
         : null,
     };
@@ -2935,14 +2943,14 @@ export class Sim {
     };
   }
 
-  /** Seats filled per school at the last hourly coverage pass (UI only; not saved). */
+  /** Seats and beds filled at the last hourly coverage pass (UI only; not saved: empty until the first). */
   schoolUse = new Map<number, number>();
 
   /** Trucks a day each rail freight terminal loaded at the last assignment round (M20; not saved). */
   railFreight = new Map<number, number>();
 
-  /** Regional commuters, shoppers and visitors at the last assignment round (M23; not saved). */
-  regionFlows: RegionFlows = emptyRegionFlows();
+  /** Regional commuters, shoppers and visitors at the last assignment round (M23; not saved: null until one). */
+  regionFlows: RegionFlows | null = null;
 
   private noiseCache: { key: string; field: Float32Array } | null = null;
 
@@ -3015,7 +3023,7 @@ export class Sim {
       out: [...this.state.vehicles.values()].filter((v) => v.home === c.id).length,
       reach,
       seats: Math.round(civicCapacity(c) * eff),
-      used: this.schoolUse.get(c.id) ?? 0,
+      used: this.schoolUse.get(c.id) ?? (this.schoolUse.size ? 0 : null),
     };
   }
 

@@ -19,6 +19,13 @@ import { labTown, ok } from './researchTown';
  * The fixture is a war city saved at the M39 tip, before any M40 change (step 0): research done and
  * queued, a war ended by a treaty paying tribute, war weariness and a sanction. Its golden is what it
  * played on to in two months then. A moved hash is a bug to find, never a golden to rewrite.
+ *
+ * Rewritten once, on 22 December 2026, for a change that was meant: the ambulances' calls (a limit on
+ * what pollution makes, a call tried again each hour, one sent only where it can be in time). Proved
+ * first: with those three switched off (`firstRules` in `incidents.ts` true for every city) this golden,
+ * the v30 one, the M36 one and the peace one all passed as they stood; and stepping both rules side by
+ * side, the first thing to differ in each town was a call, an ambulance out and the ids they take, then
+ * the residents saved, and only from them the money and the rest. Do the same before any other rewrite.
  */
 const V31 = 'tests/fixtures/war/v31-war.citybloom';
 const GOLDEN = 'tests/fixtures/war/v31-war.json';

@@ -199,8 +199,8 @@ describe('a regional rail link for older cities (Phase 2 review)', () => {
     expect(sim.transitData().freight.length).toBe(1);
     expect(sim.transitData().lines.some((l) => l.mode === 'train')).toBe(true);
     console.log(
-      `[railLink] placed link: ${sim.railFreight.get(term)} truckloads a day by rail, ${sim.regionFlows.byRail} regional trips by train`,
+      `[railLink] placed link: ${sim.railFreight.get(term)} truckloads a day by rail, ${sim.regionFlows!.byRail} regional trips by train`,
     );
-    expect(sim.regionFlows.byRail).toBeGreaterThan(0);
+    expect(sim.regionFlows!.byRail).toBeGreaterThan(0);
   });
 });

@@ -206,7 +206,7 @@ test('M23: an airport from the toolbar: planes, the noise map and the region tra
   );
   await shot(page, 'm23-airport');
   // Visitors fly in.
-  expect((await state(page)).region.flows.visitors.air).toBeGreaterThan(0);
+  expect((await state(page)).region.flows!.visitors.air).toBeGreaterThan(0);
   const ap = await screen(page, airport.x, airport.z);
   await page.mouse.click(ap.x, ap.y);
   await expect(page.getByTestId('port-visitors')).toContainText('visitors a day');

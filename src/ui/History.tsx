@@ -5,6 +5,7 @@ import { MILESTONES } from '../data/progression';
 import { CHRONICLE_SERIES, type Chronicle, type SeriesKey } from '../sim/systems/chronicle';
 import { dateOf, monthLabel } from '../sim/time';
 import { DISASTER_INFO } from '../tools/disasterTool';
+import type { AxisKind } from './chartAxis';
 import { TimeChart, compactMoney, type TimeMarker } from './charts';
 import { formatNumber, useGameUpdates } from './hooks';
 import { IconHistory } from './icons';
@@ -22,15 +23,13 @@ const RANGES: { id: Range; name: string; months: number }[] = [
 
 const pct = (v: number) => percentPoints(v);
 const minutes = (v: number) => `${v.toFixed(v < 10 ? 1 : 0)} min`;
-const count = (v: number) =>
-  Math.abs(v) >= 10_000 ? `${Math.round(v / 1000)}k` : formatNumber(Math.round(v));
 
 interface Figure {
   title: string;
   keys: SeriesKey[];
   names?: string[];
   fmt: (v: number) => string;
-  tickFmt?: (v: number) => string;
+  axis: AxisKind;
   floor?: number;
   ceil?: number;
   /** What the figure measures, in a line. */
@@ -42,7 +41,7 @@ const FIGURES: Figure[] = [
     title: 'Population',
     keys: ['population'],
     fmt: formatNumber,
-    tickFmt: count,
+    axis: 'count',
     floor: 0,
     note: 'Residents.',
   },
@@ -50,6 +49,7 @@ const FIGURES: Figure[] = [
     title: 'Approval',
     keys: ['approval'],
     fmt: pct,
+    axis: 'percent',
     floor: 0,
     ceil: 100,
     note: 'How happy residents are overall.',
@@ -58,7 +58,7 @@ const FIGURES: Figure[] = [
     title: 'Jobs',
     keys: ['jobs'],
     fmt: formatNumber,
-    tickFmt: count,
+    axis: 'count',
     floor: 0,
     note: 'Jobs in shops and industry.',
   },
@@ -66,6 +66,7 @@ const FIGURES: Figure[] = [
     title: 'Unemployment',
     keys: ['unemployment'],
     fmt: pct,
+    axis: 'percent',
     floor: 0,
     note: 'Share of working-age residents without a job.',
   },
@@ -73,6 +74,7 @@ const FIGURES: Figure[] = [
     title: 'Treasury',
     keys: ['treasury'],
     fmt: compactMoney,
+    axis: 'money',
     note: 'Money in the bank as each month closed.',
   },
   {
@@ -80,6 +82,7 @@ const FIGURES: Figure[] = [
     keys: ['income', 'spending'],
     names: ['Income', 'Spending'],
     fmt: compactMoney,
+    axis: 'money',
     floor: 0,
     note: 'Per month, from the ledger (loans taken not counted as income).',
   },
@@ -87,14 +90,23 @@ const FIGURES: Figure[] = [
     title: 'Air pollution',
     keys: ['pollution'],
     fmt: pct,
+    axis: 'percent',
     floor: 0,
     note: 'Average air pollution where people live.',
   },
-  { title: 'Crime', keys: ['crime'], fmt: pct, floor: 0, note: 'Average crime where people live.' },
+  {
+    title: 'Crime',
+    keys: ['crime'],
+    fmt: pct,
+    axis: 'percent',
+    floor: 0,
+    note: 'Average crime where people live.',
+  },
   {
     title: 'Traffic',
     keys: ['traffic'],
     fmt: minutes,
+    axis: 'minutes',
     floor: 0,
     note: 'Average commute, door to door; it grows as roads jam.',
   },
@@ -233,7 +245,7 @@ export function HistoryPanel() {
                   to={to}
                   markers={markers}
                   fmt={f.fmt}
-                  tickFmt={f.tickFmt}
+                  axis={f.axis}
                   monthLabel={monthName}
                   floor={f.floor}
                   ceil={f.ceil}

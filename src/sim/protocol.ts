@@ -153,7 +153,8 @@ export interface CivicDetails {
     reach: number;
     /** Schools: seats at current funding and seats filled. */
     seats: number;
-    used: number;
+    /** Seats or beds in use at the last hourly count; null before the first (a city just loaded). */
+    used: number | null;
   } | null;
   /**
    * Bus and tram depots: their line; stations (M20): the train line they're on. `here` is riders a

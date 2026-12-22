@@ -38,6 +38,7 @@ import {
   type BattleRecord,
 } from './client/battles';
 import { LiveBattles } from './client/liveBattles';
+import { adviceKey } from './client/adviceNotices';
 import { atomEventNotice, ownRaceLine, quietIntel, raceNotice } from './client/atomNotices';
 import { BattleMapState } from './client/battleMapState';
 import type { BackGuard } from './client/backGuard';
@@ -1985,6 +1986,7 @@ export class Game {
     const head = this.notifications.find((n) => n.kind === kind && now - n.time < 60_000);
     if (head) {
       head.count++;
+      head.text = text;
       head.time = now;
       head.tick = this.world.stats.tick;
       if (at) head.at = at;
@@ -2481,7 +2483,7 @@ export class Game {
       }
       // Disasters announce themselves; don't repeat them as advice.
       if (a.severity < 3 || a.title.endsWith('under way')) continue;
-      const key = `${a.advisor}:${a.title.replace(/[0-9,]+/g, '#')}`;
+      const key = adviceKey(a);
       keys.add(key);
       if (this.lastAdviceKeys.has(key)) continue;
       this.notice(key, `${a.title}. ${a.text}`, 'bad', a.at, !toasted);

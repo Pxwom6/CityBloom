@@ -94,7 +94,7 @@ describe('regional commuters, shoppers and visitors (M23)', () => {
     expect(sim.state.tourism.visitors).toBeGreaterThan(0);
     expect(by.road).toBe(sim.state.tourism.visitors);
     // The traffic round (every two hours) saw nearly the same number as the hourly count.
-    expect(Math.abs(sim.regionFlows.visitors.road - by.road)).toBeLessThan(by.road * 0.05 + 2);
+    expect(Math.abs(sim.regionFlows!.visitors.road - by.road)).toBeLessThan(by.road * 0.05 + 2);
     const visit = sim.tripSamples.filter((x) => x.purpose === 'visit');
     expect(visit.length).toBeGreaterThan(0);
     expect(visit.every((x) => x.to === tower && x.legs[0]!.seg === sim.state.highway.segment)).toBe(true);

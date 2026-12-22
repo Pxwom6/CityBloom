@@ -539,7 +539,8 @@ export interface RegionSummary {
   deals: Deal[];
   season: string;
   /** Commuters, shoppers and visitors at the last traffic round. */
-  flows: RegionFlows;
+  /** Null until the first assignment round (a city just founded or loaded). */
+  flows: RegionFlows | null;
   /** Truckloads a day put on ships at the seaport (M23), for the ships on screen. */
   shipLoads: number;
   /** This city is to build the shared region's great work (M32): paid for, hosted here, not standing yet. */

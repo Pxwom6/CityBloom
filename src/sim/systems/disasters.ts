@@ -9,7 +9,7 @@ import { TICKS_PER_HOUR } from '../time';
 import { BState, type Building } from '../world/buildings';
 import { civicDef, civicRect, type Civic } from '../world/civic';
 import { book } from './economy';
-import { dispatch, ignite, toRubble, type Incident } from './incidents';
+import { callAmbulance, ignite, toRubble, type Incident } from './incidents';
 import { SERVICES } from '../../data/civic';
 import { DMath } from '../dmath';
 
@@ -218,8 +218,7 @@ function collapse(sim: Sim, b: Building, d: Disaster): void {
     responder: 0,
   };
   s.incidents.set(inc.id, inc);
-  const v = dispatch(sim, 'health', 'ambulance', b.id, inc.id);
-  if (v) inc.responder = v.id;
+  callAmbulance(sim, inc);
 }
 
 function damageRoad(sim: Sim, seg: number, hours: number, d: Disaster): void {

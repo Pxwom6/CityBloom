@@ -6,17 +6,26 @@ import { CITY_LIFE, LIFE_FEATURES } from '../src/data/cityLife';
 import { CLIMATES, OFFERED_CLIMATES, PRESET_CLIMATE, SEASONS } from '../src/data/climate';
 import { LEDGER_LABELS } from '../src/data/economy';
 import { FESTIVALS, FESTIVAL_IDS } from '../src/data/festivals';
-import { MASTHEADS, STORIES, fillTemplate } from '../src/data/paper';
+import { MASTHEADS, PAPER, fillTemplate, type StoryKind } from '../src/data/paper';
+import { COMMON_FACTS, FACTS, STORIES } from '../src/data/paperStories';
+import { ADS, CAPTIONS, CORRECTIONS, LETTERS, OUTLOOK, QUOTES, SKIES } from '../src/data/paperSmalls';
 import { AVOID, DIARY, FAMILY_NAMES, FIRST_NAMES } from '../src/data/people';
 import { MILESTONES } from '../src/data/progression';
 import { LOOKS, STICKERS, STICKER_FACTS, STICKER_PAGES } from '../src/data/stickers';
 import { BEACH, WATER_DEFS } from '../src/data/waterLife';
 import { ALL_PRESETS, MAP_PRESETS } from '../src/data/world';
 import { cleanFollowed, diaryText, personOf, residentsOf } from '../src/client/people';
-import { masthead, rankNews, writeIssue, writeStory } from '../src/client/paper';
+import { composeIssue, masthead, rankNews, writeIssue, writeStory, type Issue } from '../src/client/paper';
+import { MonthLog, gatherNews, knownOf } from '../src/client/paperNews';
+import { evenLines, fitText, wrapText } from '../src/client/paperShare';
+import { cleanIssue, overLimit } from '../src/client/paperStore';
+import { StreetNames } from '../src/client/names';
+import { ClientWorld } from '../src/client/world';
+import { Player } from '../src/sim/ai/mayor';
+import { Sim } from '../src/sim/sim';
 import { cleanStickers, newlyWon, stickerProgress } from '../src/client/stickers';
 import { lifeNotice } from '../src/client/lifeNotices';
-import { HOURS_PER_DAY, TICKS_PER_MONTH, TICKS_PER_YEAR } from '../src/sim/time';
+import { HOURS_PER_DAY, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/sim/time';
 
 /** City Life's foundation (docs/plans/city-life-parts.md): the data's own rules, and the page's homes. */
 
@@ -190,11 +199,26 @@ describe('residents', () => {
 });
 
 describe('the newspaper', () => {
+  /** Everything the paper could print, with what it is, for the rules that hold for all of it. */
+  const printed: [string, string][] = [
+    ...STORIES.map((t): [string, string] => [t.id, `${t.headline} ${t.body}`]),
+    ...LETTERS.map((l, k): [string, string] => [`letter ${k}`, l.text]),
+    ...ADS.map((x, k): [string, string] => [`ad ${k}`, x.text]),
+    ...CORRECTIONS.map((c, k): [string, string] => [`correction ${k}`, c]),
+    ...Object.values(QUOTES).flatMap((list) => list.map((q): [string, string] => ['quote', q])),
+    ...Object.values(CAPTIONS).flatMap((list) => list.map((q): [string, string] => ['caption', q])),
+    ...[...Object.values(SKIES), ...Object.values(OUTLOOK)].flatMap((l) =>
+      l.map((q): [string, string] => ['weather', q]),
+    ),
+  ];
+
   it('every template needs exactly the facts it prints, and prints none without them', () => {
     expect(new Set(STORIES.map((t) => t.id)).size).toBe(STORIES.length);
     for (const t of STORIES) {
       const used = new Set([...`${t.headline} ${t.body}`.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!));
       expect([...used].sort(), t.id).toEqual([...t.needs].sort());
+      const known: readonly string[] = [...COMMON_FACTS, ...(FACTS[t.kind] ?? [])];
+      for (const k of t.needs) expect(known, `${t.id} asks for ${k}`).toContain(k);
       const facts = Object.fromEntries(t.needs.map((k) => [k, `<${k}>`]));
       const words = fillTemplate(t, facts)!;
       expect(`${words.headline}${words.body}`).not.toMatch(/[{}]/);
@@ -203,26 +227,330 @@ describe('the newspaper', () => {
     }
   });
 
+  it('has three stories or more for each kind of news, and a dozen fronts for a quiet month', () => {
+    const kinds = new Map<string, number>();
+    for (const t of STORIES) kinds.set(t.kind, (kinds.get(t.kind) ?? 0) + 1);
+    for (const [kind, n] of kinds) expect(n, kind).toBeGreaterThanOrEqual(3);
+    expect(kinds.get('quiet')).toBeGreaterThanOrEqual(PAPER.rest);
+    // One headline to a story: no two begin a page alike.
+    expect(new Set(STORIES.map((t) => t.headline)).size).toBe(STORIES.length);
+  });
+
+  it('is never cruel: nobody is hurt in it, in a war or out of one', () => {
+    const cruel =
+      /\b(kill|dead|death|die[sd]?|dying|injur|wound|hurt|blood|casualt|corpse|grave|funeral|victim|stupid|idiot|fat|ugly|poor people)/i;
+    for (const [id, text] of printed) expect(text, id).not.toMatch(cruel);
+  });
+
+  it('is printed properly: short enough, curly quotes, one space, a stop at the end', () => {
+    for (const t of STORIES) {
+      expect(t.headline.length, t.id).toBeLessThanOrEqual(62);
+      expect(t.body.length, t.id).toBeLessThanOrEqual(260);
+      expect(t.headline, t.id).not.toMatch(/\.$/);
+      expect(t.body, t.id).toMatch(/([.?!]|[.?!]”|\{line\})$/);
+    }
+    for (const [id, text] of printed) expect(text, id).not.toMatch(/['"]| {2}|\s$/);
+  });
+
   it('leads with the heaviest news it has words for, and a quiet month still has a paper', () => {
     const about = { town: 'Ashford', population: 6_000, no: 3, month: 12, tick: 17_000 };
-    const quiet = { kind: 'quiet' as const, weight: 1, facts: { town: 'Ashford' } };
+    const common = {
+      town: 'Ashford',
+      street: 'Mill Lane',
+      hood: 'Old Town',
+      month: 'March',
+      paper: 'Courier',
+    };
+    const quiet = { kind: 'quiet' as const, weight: 15, facts: common };
     const grown = {
       kind: 'milestone' as const,
       weight: 60,
-      facts: { town: 'Ashford', rank: 'large town', residents: '5,000' },
+      facts: { ...common, rank: 'large town', residents: '5,000' },
       at: { x: 5, z: 6 },
     };
     // (Nothing can be said of this one yet: no template of its kind.)
     const wordless = { kind: 'sticker' as const, weight: 99, facts: {} };
-    expect(rankNews([quiet, grown, wordless]).map((n) => n.weight)).toEqual([99, 60, 1]);
+    expect(rankNews([quiet, grown, wordless]).map((n) => n.weight)).toEqual([99, 60, 15]);
     const issue = writeIssue(about, [quiet, wordless, grown])!;
-    expect(issue.lead).toMatchObject({ headline: 'Ashford is now a large town', at: { x: 5, z: 6 } });
+    expect(issue.lead).toMatchObject({ kind: 'milestone', at: { x: 5, z: 6 } });
+    expect(issue.lead.headline + issue.lead.body).toMatch(/Ashford.*large town|large town.*Ashford/s);
     expect(issue.stories.map((s) => s.kind)).toEqual(['quiet']);
+    // Beside real news, no story says that nothing happened.
+    expect(STORIES.find((t) => t.id === issue.stories[0]!.template)?.when ?? []).not.toContain('lead');
     expect(issue).toMatchObject({ name: 'The Ashford Courier', style: 'broadsheet', no: 3 });
     expect(writeIssue(about, [wordless])).toBeNull();
-    expect(writeStory(quiet, 7)?.headline).toBe('Nothing happens in Ashford');
     expect(masthead('Ashford', 0)).toEqual({ name: 'The Ashford Newsletter', style: 'newsletter' });
+    expect(masthead('the Rocks', 0).name).toBe('The Rocks Newsletter');
     expect(MASTHEADS[0]!.population).toBe(0);
+  });
+
+  it('no two issues of a year lead with the same story, whatever keeps happening', () => {
+    const common = {
+      town: 'Ashford',
+      street: 'Mill Lane',
+      hood: 'Old Town',
+      month: 'March',
+      paper: 'Courier',
+    };
+    const same = { ...common, residents: '900', people: '900 people', kind: 'village' };
+    const before: Issue[] = [];
+    for (let m = 0; m < 48; m++) {
+      const issue = writeIssue(
+        { town: 'Ashford', population: 900, no: m + 1, month: m, tick: m * 1440, seed: 7, before },
+        [
+          { kind: 'quiet', weight: 15, facts: same },
+          // A fire that burns a building down, every single month.
+          { kind: 'fire', weight: 40, facts: { ...same, Lost: 'One building' }, tags: ['lost'] },
+        ],
+      )!;
+      const year = before.slice(0, PAPER.rest - 1).map((i) => i.lead.template);
+      expect(year, `month ${m}`).not.toContain(issue.lead.template);
+      before.unshift(issue);
+      before.length = Math.min(before.length, PAPER.issues);
+    }
+  });
+
+  it('a stored issue is checked: another version’s, or anything else', () => {
+    const issue = writeIssue({ town: 'Ashford', population: 10, no: 1, month: 0, tick: 1_020 }, [
+      { kind: 'quiet', weight: 15, facts: { town: 'Ashford', month: 'March', people: '10 people' } },
+    ])!;
+    expect(cleanIssue(structuredClone(issue))).toEqual(issue);
+    for (const raw of [
+      null,
+      7,
+      'x',
+      [],
+      {},
+      { ...issue, lead: null },
+      { ...issue, no: -1 },
+      { ...issue, name: 3 },
+    ])
+      expect(cleanIssue(raw)).toBeNull();
+    expect(
+      cleanIssue({
+        ...issue,
+        style: 'tabloid',
+        stories: [{ headline: 'x' }, 7, issue.lead],
+        letters: ['no', { text: 'Dear', from: 5 }],
+        ads: [4, 'Jigsaw, 999 pieces.'],
+        weather: { kind: 'frogs', high: 1 },
+        picture: 'data:image/png,',
+      }),
+    ).toMatchObject({
+      style: 'newsletter',
+      stories: [issue.lead],
+      letters: [],
+      ads: ['Jigsaw, 999 pieces.'],
+    });
+  });
+
+  it('past the device’s limit the cities printed least lately give up their papers, never this one', () => {
+    const cities = [
+      { id: 'here', lastAt: 1 },
+      { id: 'new', lastAt: 30 },
+      { id: 'old', lastAt: 10 },
+      { id: 'older', lastAt: 5 },
+    ];
+    const issues = cities.flatMap((c) => [
+      { city: c.id, bytes: 60 },
+      { city: c.id, bytes: 40 },
+    ]);
+    expect(overLimit(cities, issues, 400, 'here')).toEqual([]);
+    expect(overLimit(cities, issues, 399, 'here')).toEqual(['older']);
+    expect(overLimit(cities, issues, 250, 'here')).toEqual(['older', 'old']);
+    expect(overLimit(cities, issues, 0, 'here')).toEqual(['older', 'old', 'new']);
+  });
+
+  it('the page to share: words wrap, a long name fits, a headline breaks evenly', () => {
+    const ten = (s: string) => s.length * 10;
+    expect(wrapText('one two three four', 90, ten)).toEqual(['one two', 'three', 'four']);
+    expect(wrapText('Llanfairpwllgwyngyll', 100, ten)).toEqual(['Llanfairpw', 'llgwyngyll']);
+    expect(evenLines(['Marlow Bridge needs a', 'bigger sign'], ten)).toEqual([
+      'Marlow Bridge',
+      'needs a bigger sign',
+    ]);
+    const { name } = masthead('Upper Little Wobblingford', 9_000);
+    const { size, lines } = fitText(
+      name,
+      984,
+      1,
+      [124, 100, 76, 56, 50, 44, 38],
+      (z) => (s) => s.length * z * 0.52,
+    );
+    expect(lines).toEqual([name]);
+    expect(size).toBeGreaterThanOrEqual(50);
+  });
+});
+
+describe('a town’s papers', () => {
+  /** A careful mayor's town as this page would see it, a paper written at each month's close. */
+  async function play(months: number, during?: (sim: Sim, month: number) => void) {
+    const sim = new Player('careful', { seed: 'balance', cityName: 'ashford', rivals: true });
+    const world = new ClientWorld(sim.sim.snapshot());
+    const names = new StreetNames(world);
+    const known = knownOf(world);
+    let log = new MonthLog(world.stats, known);
+    let k = dateOf(sim.sim.tick).totalMonths;
+    const issues: Issue[] = [];
+    const facts: { population: number; streets: Set<string>; treasury: number }[] = [];
+    while (issues.length < months) {
+      sim.play();
+      for (let i = 0; i < 18; i++) {
+        sim.sim.advance(20);
+        const diff = sim.sim.collectFrame();
+        world.applyFrame(diff);
+        log.frame(diff, world);
+        const now = dateOf(diff.tick).totalMonths;
+        if (now === k) continue;
+        during?.(sim.sim, now);
+        const closed = log;
+        log = new MonthLog(world.stats, known);
+        const made = await composeIssue(
+          { world, names, ask: (q) => Promise.resolve(sim.sim.query(q) as never), seed: 11 },
+          closed,
+          known,
+          { month: k, tick: diff.tick, no: issues.length + 1, before: issues, people: [] },
+        );
+        k = now;
+        if (!made) continue;
+        log.taxes = made.taxes;
+        issues.unshift(made.issue);
+        facts.push({
+          population: world.stats.population,
+          treasury: world.stats.treasury,
+          streets: new Set([...world.netState.segments.values()].map((s) => s.name ?? '')),
+        });
+      }
+    }
+    return { issues: issues.reverse(), facts };
+  }
+
+  it('a year of them is whole, true to the city, and never tells one story twice at the top', async () => {
+    const { issues, facts } = await play(14);
+    const residents = /^\D*([\d,]+)/;
+    expect(issues.map((i) => i.no)).toEqual(issues.map((_, k) => k + 1));
+    expect(issues[0]!.lead.kind).toBe('first');
+    expect(
+      issues.some((i) => i.lead.kind === 'anniversary' || i.stories.some((s) => s.kind === 'anniversary')),
+    ).toBe(true);
+    expect(new Set(issues.slice(0, 12).map((i) => i.lead.template)).size).toBe(12);
+    issues.forEach((i, n) => {
+      const all = JSON.stringify(i);
+      expect(all, `no. ${i.no}`).not.toMatch(/[{]\w+[}]|undefined|NaN|null/);
+      expect(all.length, `no. ${i.no}`).toBeLessThan(10_000);
+      expect(i.name).toBe('The Ashford Newsletter');
+      expect(i.stories.length, `no. ${i.no}`).toBeGreaterThanOrEqual(2);
+      expect(i.ads).toHaveLength(3);
+      expect(i.letters.length).toBeGreaterThan(0);
+      expect(i.weather!.high).toBeGreaterThanOrEqual(i.weather!.low);
+      // The numbers are the city's own.
+      expect(residents.exec(i.figures[0]!.value)![1]).toBe(facts[n]!.population.toLocaleString('en-US'));
+      expect(i.figures.at(-1)!.value).toBe(`$${facts[n]!.treasury.toLocaleString('en-US')}`);
+      // Everybody who writes in lives on a street that is there.
+      for (const l of i.letters) {
+        const street = l.from.split(', ').at(-1)!;
+        expect(facts[n]!.streets, l.from).toContain(street);
+      }
+    });
+    // No letter twice in a year, nor an ad while the stand still has the one before.
+    const letters = issues.slice(0, 11).flatMap((i) => i.letters.map((l) => l.key));
+    expect(new Set(letters).size).toBe(letters.length);
+    const ads = issues.flatMap((i) => i.ads);
+    expect(new Set(ads).size).toBe(ads.length);
+  }, 60_000);
+
+  it('every event it knows has words, in peace, in war and after the bomb', async () => {
+    const sim = Sim.create({ seed: 'paper', cityName: 'Ashford', rivals: true });
+    const world = new ClientWorld(sim.snapshot());
+    const known = knownOf(world);
+    const n = world.stats.region.neighbours[0]!;
+    const told = (kind: string, info: Record<string, string | number>, id: number = n.id) => {
+      const log = new MonthLog(world.stats, known);
+      log.frame({ tick: sim.tick + 60, stats: world.stats, events: [{ kind, id, info }] }, world);
+      return gatherNews({
+        log,
+        known,
+        world,
+        names: { street: () => 'Mill Lane', neighbourhood: () => 'Old Town' },
+        month: 5,
+        tick: sim.tick,
+        no: 6,
+        before: { style: 'newsletter', population: 0 },
+        budget: null,
+        people: [{ name: 'Meera Novak', line: 'Meera has a new job.', gone: false }],
+      });
+    };
+    const cases: [string, Record<string, string | number>, StoryKind, number?][] = [
+      ...['earthquake', 'tornado', 'flood', 'meteor'].flatMap((kind): typeof cases => [
+        ['disasterOver', { kind, destroyed: 0, damaged: 0, roads: 0, x: 90, z: 1000 }, 'disaster'],
+        ['disasterOver', { kind, destroyed: 0, damaged: 4, roads: 1, x: 90, z: 1000 }, 'disaster'],
+        ['disasterOver', { kind, destroyed: 7, damaged: 4, roads: 1, x: 90, z: 1000 }, 'disaster'],
+      ]),
+      ['milestone', {}, 'milestone', 2],
+      ['campaign', {}, 'election'],
+      ['electionWon', { share: 0.61 }, 'election'],
+      ['electionLost', { share: 0.44 }, 'election'],
+      ['launch', {}, 'launch'],
+      ['moneyNegative', {}, 'money'],
+      ['loanRepaid', {}, 'money'],
+      ['battleEnded', { from: n.name, outcome: 'repelled' }, 'war'],
+      ['battleEnded', { from: n.name, outcome: 'raided', collapsed: 3 }, 'war'],
+      ['expeditionReport', { to: n.name, outcome: 'raided' }, 'war'],
+      ['expeditionReport', { to: n.name, outcome: 'repelled' }, 'war'],
+      [
+        'diplomacy',
+        { what: 'declaredOn', text: `${n.name} declares war on the city: “We are bored”.` },
+        'war',
+      ],
+      ['diplomacy', { what: 'signed', text: `A treaty signed with ${n.name}: peace` }, 'war'],
+      ['diplomacy', { what: 'neutral', text: 'The city declares itself neutral' }, 'war'],
+      ['bombLanded', { from: n.name, x: 90, z: 1000 }, 'atom'],
+      ['bombStopped', { from: n.name }, 'atom'],
+      ['bombFired', { to: n.name }, 'atom'],
+      ['bombReady', {}, 'atom'],
+      ['nuclearWinter', { depth: 1 }, 'atom'],
+      ['rivalBomb', { name: n.name, stage: 5, text: `${n.name} has finished an atom bomb.` }, 'atom'],
+    ];
+    for (const [kind, info, about, id] of cases) {
+      const news = told(kind, info, id);
+      const item = news.find((x) => x.kind === about)!;
+      const where = `${kind} ${JSON.stringify(info)}`;
+      expect(item, where).toBeTruthy();
+      // (On an empty map there is no street to name: a story that wants one gets it here.)
+      const facts = { ...item.facts, street: 'Mill Lane', hood: 'Old Town' };
+      for (const leads of [true, false])
+        for (let turn = 0; turn < 8; turn++) {
+          const s = writeStory({ ...item, facts }, turn, undefined, leads);
+          expect(s, where).toBeTruthy();
+          expect(`${s!.headline} ${s!.body}`, where).not.toMatch(/undefined|NaN|\.\.|bored/);
+        }
+      expect(news.find((x) => x.kind === 'person')?.facts.line).toBe('Meera has a new job.');
+    }
+    // A page with the bomb on it carries nothing else.
+    const worst = writeIssue(
+      { town: 'Ashford', population: 9_000, no: 6, month: 5, tick: 0 },
+      told('bombLanded', { from: n.name, x: 90, z: 1000 }),
+    )!;
+    expect(worst).toMatchObject({ solemn: true, stories: [], lead: { kind: 'atom' } });
+  });
+
+  it('a month’s own log: ruins cleared are nobody’s order, and a building is remembered after it goes', () => {
+    const sim = Sim.create({ seed: 'paper', cityName: 'Ashford' });
+    const world = new ClientWorld(sim.snapshot());
+    const known = knownOf(world);
+    known.civics.set(77, { def: 'clinic', x: 5, z: 6 });
+    const log = new MonthLog(world.stats, known);
+    const at = (events: { kind: string; id: number }[], more = {}) =>
+      log.frame({ tick: sim.tick + 10, stats: world.stats, events, ...more }, world);
+    at([{ kind: 'destroyed', id: 5 }]);
+    at([
+      { kind: 'demolished', id: 5 },
+      { kind: 'demolished', id: 6 },
+    ]);
+    expect(log.count('demolished')).toBe(1);
+    at([{ kind: 'civicRemoved', id: 77 }], { civics: { upserts: [], removed: [77] } });
+    expect(log.of('civicRemoved')[0]).toMatchObject({ def: 'clinic', at: { x: 5, z: 6 } });
+    expect(known.civics.has(77)).toBe(false);
   });
 });
 

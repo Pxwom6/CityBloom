@@ -28,6 +28,7 @@ import { TimelapseCard } from './Timelapse';
 import { DistrictsPanel } from './Districts';
 import { MyBuildingsPanel } from './MyBuildings';
 import { LifePanels } from './Life';
+import { PaperNotice } from './Paper';
 import { WarRoomPanel } from './Military';
 import { FallenCard } from './Diplomacy';
 import { BattleBar, LiveBar, ViewerBar } from './Battle';
@@ -154,6 +155,7 @@ export function App({ game }: { game: Game }) {
             <TutorialCard />
             <TipCard />
             <RoomIntroCard />
+            <PaperNotice />
           </>
         }
         notices={<ToastLayer />}

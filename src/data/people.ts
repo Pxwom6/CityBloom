@@ -11,6 +11,8 @@
  * nothing is said that the city itself didn't do. "They", never "he" or "she": a name says nothing of that.
  */
 
+import type { FestivalId } from './festivals';
+
 const list = (s: string): readonly string[] => s.split(' ');
 
 export const FIRST_NAMES: readonly string[] = list(
@@ -358,6 +360,30 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
     ],
   },
   {
+    on: /festival nearby/i,
+    lines: [
+      grown('There’s a band outside. We’ve given up on the television.'),
+      grown('I only went out for milk, and I’ve come home with a prize.'),
+      kid('I can smell sausages and hear a DRUM.'),
+    ],
+  },
+  {
+    on: /talking about the festival/i,
+    lines: [
+      grown('I’m still finding confetti. Some of it’s in the toaster.'),
+      grown('I’m having a quiet sit down. It was a very good festival.'),
+      kid('I’m going to talk about it until there’s another one.'),
+    ],
+  },
+  {
+    on: /beach nearby/i,
+    lines: [
+      grown('There’s sand in the hall. There’s always sand in the hall. I don’t mind.'),
+      grown('It’s five minutes to the beach, and forty to find the towel.'),
+      kid('I’m nearly all sand.'),
+    ],
+  },
+  {
     on: /taxes are high/i,
     lines: [
       adult('I opened the tax bill. Then I closed it again.'),
@@ -428,6 +454,7 @@ export type DiaryKind =
   | 'leftSchool'
   | 'job'
   | 'jobAway'
+  | 'jobBack'
   | 'promoted'
   | 'laidOff'
   | 'workShut'
@@ -456,15 +483,25 @@ export type DiaryKind =
   | 'matchWon'
   | 'matchLost'
   | 'matchDrawn'
+  | 'finalLost'
+  | 'bottom'
+  | 'notBottom'
   | 'title'
   | 'launch'
-  | 'festival'
+  | FestivalId
+  | 'festivalOff'
   | 'ferry'
+  | 'beachShut'
+  | 'beachOpen'
+  | 'beachDay'
+  | 'flashFlood'
   | 'battle'
   | 'spring'
   | 'summer'
   | 'autumn'
   | 'winter'
+  | 'desert'
+  | 'island'
   | 'thought'
   | 'movedAway'
   | 'postcard'
@@ -536,6 +573,11 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     grown('Found work in the next town. The sandwiches are better there. I’ve told no one.'),
     grown('Working over in the next town now. I wave at our sign on the way out.'),
   ],
+  jobBack: [
+    grown('Back at the {place} on {street}. Same mug. Somebody’s adjusted my chair.'),
+    grown('The {place} has asked me back! They’d kept my mug. I’d kept their stapler.'),
+    grown('I’ve got my old job back at the {place}. We all pretended I’d been on holiday.'),
+  ],
   promoted: [
     grown('They’re making the {place} bigger, and I’ve been promoted. New badge, same stairs.'),
     grown('Promoted! The {place} on {street} is growing, and I get a key to a cupboard.'),
@@ -585,6 +627,7 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
   fireNear: [
     grown('Fire at the {place} on {street}. We stood outside with a flask and were no help at all.'),
     grown('A fire engine came for the {place} on {street}. Lovely and shiny. I offered them a biscuit.'),
+    grown('Fire at the {place} on {street}. All out, all fine. I’ve lent somebody my dressing gown.'),
     kid('There was a fire engine on {street} and it was REALLY LOUD.'),
   ],
   homeWorks: [
@@ -606,6 +649,7 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
       'New neighbours on {street}. I took round a cake. They brought round a cake. We are up to our necks in cake.',
     ),
     grown('Somebody’s moved in on {street}. They have a piano. I hope they can play it.'),
+    grown('New people on {street}. We’ve nodded. In a year or two we may speak.'),
     kid('There are new people on {street} and they’ve got a DOG.'),
   ],
   newPark: [
@@ -642,6 +686,8 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
   storm: [
     grown('Big storm. Counted from the flash to the bang, and then ran out of numbers.'),
     grown('Thunder all evening on {street}. The cat has moved into the wardrobe.'),
+    grown('Thunder. I said “that was close” after every one. None of them was.'),
+    grown('Storm in the night. Got up to shut the window, and stayed up to watch.'),
     kid('There was thunder and I wasn’t scared and I’ve told everyone.'),
   ],
   milestone: [
@@ -657,30 +703,154 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
   match: [
     grown('Match day. The town went very quiet, and then very loud.'),
     grown('Went to the match. The pie was hot in the middle and cold at both ends. Perfect.'),
+    grown('Off to the match in my good scarf. Came back in somebody else’s.'),
+    grown('Went to the match with next door. We agreed about everything but the referee.'),
     kid('I went to the match and shouted so much I’ve run out.'),
   ],
   matchWon: [
     grown('We beat {them} {score}! I hugged a stranger. We’re having tea on Thursday.'),
     grown('{score} against {them}. I’ve not stopped singing. I’ve been asked to.'),
+    grown('Beat {them} {score}. I’ll be modest about it in a day or two.'),
+    grown('We won, {score}. I didn’t see the goals. I had my hands over my eyes, for luck.'),
+    grown('We won! {score}! I’ve told the postman, the cat and a man with a ladder.'),
+    grown('Won {score}. I’ve kept the ticket. I keep all the tickets. There’s a drawer.'),
+    grown('{them} went home very quiet. {score}. I’ve been smiling since about five o’clock.'),
+    kid('WE WON {score}! I shouted the loudest and a man moved seats.'),
+    kid('We won {score}. My voice has gone, but I can still do the arms.'),
   ],
   matchLost: [
     grown('Lost to {them}, {score}. We were the better side, in spirit.'),
     grown('{them} won, {score}. The pies were good. I’m choosing to remember the pies.'),
+    grown('We lost {score}. I’ve taken the scarf off the hook and put it in the drawer, to think.'),
+    grown('Lost {score}. I blame the socks. I’ve put them outside.'),
+    grown('{score} to {them}. We walked home the long way and nobody said a word, very kindly.'),
+    kid('We lost {score} but I got a scarf, so really I won.'),
+    kid('We lost {score}, so we had chips to feel better. I think we should lose more.'),
   ],
-  matchDrawn: [grown('{score} with {them}. Nobody’s happy, but nobody’s cross. I’ll take it.')],
+  matchDrawn: [
+    grown('{score} with {them}. Nobody’s happy, but nobody’s cross. I’ll take it.'),
+    grown('Drew {score} with {them}. Came home and couldn’t decide about tea either.'),
+    grown('{score}. I clapped both lots. It seemed only fair.'),
+    kid('It was {score} so nobody won, so I said I did.'),
+  ],
+  /** Finals day, when it doesn’t go our way, and the match to stay off the bottom. */
+  finalLost: [
+    grown('Lost the final to {them}, {score}. We clapped them off, and then had a very long sit down.'),
+    grown('Second, then. Second’s good. I’ve said so nine times, and I nearly mean it.'),
+    kid('We didn’t win the cup, so I’ve made us one. It’s a yoghurt pot.'),
+  ],
+  bottom: [
+    grown('We’ve come last. There’s a wooden spoon for it. It’s a very nice spoon.'),
+    grown('Bottom of the league. The only way is up, or staying here, which is cosy.'),
+    kid('We came last and we get a SPOON.'),
+  ],
+  notBottom: [
+    grown('Beat {them} {score}, so we’re not bottom. I’ve never heard singing like it.'),
+    grown('Second from bottom! You’d think we’d won the cup.'),
+    kid('We’re not last! I’ve told everybody on {street}, and some of them twice.'),
+  ],
   title: [
     grown('We won the {title}! There’s an open-topped bus. I waved at it. It’s empty, it’s for later.'),
+    grown('We’ve won the {title}! I’ve been singing out of the window. I only know the middle bit.'),
+    grown('We won the {title}. I’ve hugged people I’ve been avoiding since March.'),
+    grown('The {title} is ours! Nobody on {street} has gone to bed. Somebody’s brought a trombone.'),
+    kid('We won the {title}! I’ve run round the garden eleven times and I’m going again.'),
+    kid('We won the {title} and I was allowed to stay up and be silly.'),
   ],
   launch: [
     grown('Watched the rocket go up from {street}. I said “wow” out loud, to nobody.'),
     kid('I SAW THE ROCKET. I waved and it definitely saw me.'),
   ],
-  festival: [
-    grown('Went out for the {festival}. Home late, with glitter on me, and I don’t know whose.'),
-    grown('The {festival}! Ate something on a stick. Ate another one, to be fair to it.'),
-    kid('We went to the {festival} and I was allowed to stay up until I fell asleep.'),
+  /** The festivals, each written of when it is over. */
+  newyear: [
+    grown('Fireworks for New Year. Everybody said “ooh”. I like to think mine was the best “ooh”.'),
+    grown('Saw the year in with a stranger’s flask. We’re friends now. I’ve still got the flask.'),
+    grown('Happy New Year. I’ve resolved to finish the shelf.'),
+    grown('Stood on the step in my slippers for the fireworks. Best seat in town.'),
+    grown('The rockets woke next door’s baby, who said “ooh” as well. So that’s everybody.'),
+    kid('FIREWORKS! I stayed up for all of them. The last one was the size of the sky.'),
+    kid('I saw the new year come in. It looks the same as the old one, but louder.'),
+    kid('I wrote my name with a sparkler. It only stays up for the first bit.'),
   ],
-  ferry: [grown('There’s a ferry now! I went there and back, for the going there and back.')],
+  blossom: [
+    grown('Blossom Day. Lay on a rug and looked up until there were petals in my tea.'),
+    grown('Blossom Day. Nine of us, one rug. We know each other much better now.'),
+    grown('Sat under a tree for Blossom Day. A wasp came. We made it a sandwich of its own.'),
+    grown('Blossom Day. I took the potato salad. So did everybody.'),
+    grown('Blossom in my hat, blossom in the teapot, blossom in the cat. A good day.'),
+    kid('I caught eleven petals on Blossom Day and I’m keeping them in my shoe.'),
+    kid('I climbed the blossom tree and it snowed on everybody. They said thank you, mostly.'),
+  ],
+  midsummer: [
+    grown('Went to the street fair and won a coconut. I’ve no idea how you get into one.'),
+    grown('Danced at the street fair. It was a small crowd by the band, so I’ve been seen.'),
+    grown('Popped out to the fair for ten minutes. Home at eleven, in a hat.'),
+    grown('Street fair. The band knows four songs, and I now know three of them.'),
+    grown('Guessed how many beans were in the jar at the fair. There were more.'),
+    kid('I got my face painted as a tiger at the fair and I’m not washing it off.'),
+    kid('I had candyfloss at the fair. It’s in my hair. I’m saving it.'),
+  ],
+  harvest: [
+    grown('Harvest market. I was beaten by a marrow the size of a canoe.'),
+    grown('Harvest market. Bought one pumpkin. We had to wheel it home in next door’s pram.'),
+    grown('Tried every jam at the Harvest market. I may be up for some time.'),
+    grown('Entered my marrow at the Harvest market. It came fourth. There were four.'),
+    grown('Only bought a leek at the Harvest market. They wrapped it so nicely that it’s in a vase.'),
+    kid('I guessed the weight of a pig at the Harvest market. I was only out by one pig.'),
+    kid('I went to the Harvest market and stroked a goat. It ate my ticket.'),
+  ],
+  lights: [
+    grown('Went round the Winter lights with a hot chocolate in each hand. One was for somebody else.'),
+    grown('Winter lights. Even next door’s teenager said “wow”, and then looked round to see who’d said it.'),
+    grown('Home from the Winter lights. I’ve been looking at our one lamp. It’s doing its best.'),
+    grown('Winter lights. Somebody started singing, and then we all had to.'),
+    grown('Stood under the biggest tree at the Winter lights until my tea went cold. Worth it.'),
+    kid('There were a MILLION lights. I counted up to forty and then it was obvious.'),
+    kid('I saw the Winter lights from on top of somebody’s shoulders. I think they were ours.'),
+  ],
+  townday: [
+    grown('Town Day. Cake for everybody. I had a corner, which is the best bit, and told no one.'),
+    grown('Town Day. The mayor’s speech was four words long. We cheered every one of them.'),
+    grown('Happy birthday, town. I clapped until my hands were the colour of the bunting.'),
+    grown('Town Day. I was put in charge of the cake. It was a short job.'),
+    grown('Town Day. Waved at the mayor. The mayor waved back, or was swatting something.'),
+    kid('It was the town’s birthday and we ate its cake. It didn’t mind.'),
+    kid('On Town Day I waved a flag for so long that my arm’s still doing it.'),
+  ],
+  festivalOff: [
+    grown('The party’s been called off. I’d ironed a shirt. I’m wearing it anyway, to do the bins.'),
+    grown('No celebrations after all. We had our own in the kitchen. It was mostly crisps.'),
+    kid('They called it off, so I did my own parade round the table. I was all of it.'),
+  ],
+  ferry: [
+    grown('There’s a ferry now! I went there and back, for the going there and back.'),
+    grown('Took the new ferry. Stood at the front the whole way. Somebody has to.'),
+    kid('There’s a BOAT and you can just GO ON IT. I was the captain. There was another one, but I was too.'),
+  ],
+  beachShut: [
+    grown('The beach is shut. The water’s gone a colour I’d call “no”.'),
+    grown('They’ve closed the beach until the water’s clean. I’ve told my bucket.'),
+    kid('We’re not allowed on the beach, so I’ve made one in the bath.'),
+  ],
+  beachOpen: [
+    grown('The beach is open again. Went in up to the ankles and told everyone it was lovely.'),
+    grown('The water’s clean again. I’ve been in, and I’ve come out, and I’ll be warm by Friday.'),
+    kid('The beach is BACK! I dug so far down I found some more beach.'),
+  ],
+  beachDay: [
+    grown('Down to the beach. Read the same page of my book four times, so it’s working.'),
+    grown('Beach today. I’ve brought most of it home with me.'),
+    grown('Paddled. Shrieked. Paddled again.'),
+    grown('Fell asleep on the beach with my hat half on. I’m now two colours.'),
+    kid('I made a sandcastle with a moat, a flag and a CAR PARK.'),
+    kid('I buried my dad’s feet at the beach. He’s got new ones made of sand.'),
+    teen('Went to the beach. Sat there fully dressed. It was a statement.'),
+  ],
+  flashFlood: [
+    grown('There’s water coming down the dry riverbed. We’ve moved the car, the bins and next door’s gnome.'),
+    grown('They say the river’s on its way. Half of {street} has gone up the hill with chairs, to watch.'),
+    kid('There’s going to be a river where there isn’t one! I’ve got my wellies on already.'),
+  ],
   battle: [
     grown('A noisy night. We sat under the stairs and played I-spy. It was mostly “stairs”. All fine.'),
     grown('Sat out the battle at home with the neighbours and a big pot of tea. Everyone’s all right.'),
@@ -733,6 +903,35 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     kid('I’m a sheep in the play. I’ve got one line. It’s “baa”.'),
     teen('Dark when I got up, dark when I got in. Very dramatic of it.'),
   ],
+  /** A quiet month in the desert, and on the islands: no daffodils, no frost, no leaves to sweep. */
+  desert: [
+    grown('Hung the washing out. The first sock was dry before I’d got to the second.'),
+    grown('Found a patch of shade on {street}. I’m not telling anyone where.'),
+    grown('There’s a cactus outside that looks just like my uncle. I’ve started nodding to it.'),
+    grown('Swept the sand out of the front door. The wind’s bringing it round to the back.'),
+    grown('It clouded over for ten minutes. The whole of {street} came out to look.'),
+    grown('Cool this morning. I had the good blanket on for nearly a quarter of an hour.'),
+    grown('So many stars over {street} tonight. I’ve named one after the kettle.'),
+    grown('Quiet month. A tumbleweed came past. We didn’t speak.'),
+    kid('I saw a lizard on {street} and it saw me and we both ran away.'),
+    kid('I fried an egg on the pavement! It had a bit of pavement in it.'),
+    kid('I gave the cactus a hat. I was very careful.'),
+    teen('Nothing to do here. Watched the mesa go orange. Fine, that was quite good.'),
+  ],
+  island: [
+    grown('Windows open, fan on, feet up. That’s me until about Thursday.'),
+    grown('It rained for exactly as long as it took to get the washing in. Then it stopped.'),
+    grown('A coconut came down on {street}. Everyone’s fine. The bin’s a different shape.'),
+    grown('Somebody on {street} has a parrot. It knows my name, and what I said about the fence.'),
+    grown('Wore shoes today, for a change. I didn’t care for it.'),
+    grown('The tide brought in a very good stick. I’ve kept it.'),
+    grown('You can smell the sea from {street}. And next door’s barbecue. Mostly the barbecue.'),
+    grown('A quiet month. I’ve been watching a crab. I think the crab’s been watching me.'),
+    kid('I found a crab and it walks like me when I need the toilet.'),
+    kid('I know the names of all the islands. I named most of them.'),
+    kid('I’m learning to swim. I can do the legs. Dad does the rest.'),
+    teen('Sunset again. Everybody on {street} took the same picture.'),
+  ],
   /** What was on their mind (`MIND`), kept as it was said. */
   thought: ['{said}'],
   movedAway: [
@@ -754,6 +953,9 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
 export const DIARY_FACTS: Partial<Record<DiaryKind, readonly string[]>> = {
   birthday: ['street', 'age'],
   job: ['street', 'place', 'a'],
+  jobBack: ['street', 'place'],
+  /** (Where it was, for when they are asked back.) */
+  laidOff: ['street', 'place', 'at'],
   promoted: ['street', 'place'],
   workShut: ['street', 'place'],
   workFire: ['street', 'place'],
@@ -770,8 +972,9 @@ export const DIARY_FACTS: Partial<Record<DiaryKind, readonly string[]>> = {
   matchWon: ['street', 'them', 'score'],
   matchLost: ['street', 'them', 'score'],
   matchDrawn: ['street', 'them', 'score'],
+  finalLost: ['street', 'them', 'score'],
+  notBottom: ['street', 'them', 'score'],
   title: ['street', 'title'],
-  festival: ['street', 'festival'],
   thought: ['said'],
 };
 
@@ -801,9 +1004,11 @@ export const DIARY_REST: Partial<Record<DiaryKind, number>> = {
   match: 13,
   matchWon: 5,
   matchLost: 9,
-  matchDrawn: 12,
+  matchDrawn: 9,
   launch: 12,
-  festival: 3,
+  beachDay: 9,
+  festivalOff: 6,
+  flashFlood: 14,
   battle: 3,
   laidOff: 6,
   workFire: 5,

@@ -5,6 +5,7 @@
  * be true, kind and worth its place.
  */
 import { gapsIn, type StoryKind, type StoryTemplate } from './paper';
+import { LIFE_STORIES } from './paperLifeStories';
 
 /** Facts any story may use, whatever it is about. */
 export const COMMON_FACTS = [
@@ -50,6 +51,11 @@ export const FACTS: Partial<Record<StoryKind, readonly string[]>> = {
   neighbour: ['neighbour', 'theirs'],
   complaint: ['buildings', 'Buildings'],
   person: ['name', 'line'],
+  festival: ['name', 'festival', 'Festival', 'visitors', 'years', 'high', 'why'],
+  match: ['us', 'them', 'score', 'home', 'away', 'crowd', 'place', 'minute', 'pens', 'why'],
+  ferry: ['riders'],
+  beach: ['high'],
+  sticker: ['sticker', 'count', 'Count'],
 };
 
 export const STORIES: StoryTemplate[] = [];
@@ -645,6 +651,35 @@ tell(
     'New neighbours on {street} keep to themselves',
     'The {building} is open, and there is a man at the gate who knows everybody’s name and will not give his own.',
   ],
+);
+tell('opening', 'pier lonely', [
+  'Pier opens, points at other side',
+  'The new ferry pier by {street} is ready, and a ferry will need another one to go to. For now people walk to the end, look, and walk back.',
+]);
+tell('opening', 'pier !lonely', [
+  'Ferry gets another place to stop',
+  'It is the new pier by {street}. The boat will wait for anybody who is running, as long as they look sorry.',
+]);
+tell(
+  'opening',
+  'marina',
+  [
+    'Boats parked neatly, for once',
+    'The marina by {street} is open. Several cars have been driven down to the shore and asked to look at how it is done.',
+  ],
+  [
+    'Marina opens to small boats and large hats',
+    'It is by {street}, with berths for twenty-four. The owners seldom go anywhere, but can be seen from the shore, wiping things.',
+  ],
+);
+tell(
+  'opening',
+  'fishingpier',
+  [
+    'Fishing pier opens; fish informed',
+    'They have taken it well. The anglers at the end of the new pier by {street} say that it isn’t about the fish, and nothing suggests that it ever will be.',
+  ],
+  ['Nothing caught', 'The new fishing pier by {street} has had a very good month.'],
 );
 tell('opening', 'shelter', [
   'Shelter opens, smells of paint',
@@ -1817,14 +1852,25 @@ tell('atom', 'rival', [
 ]);
 
 // ——— People the player follows ———
+// (In a small way: `!lead`, the top of the page is for the town.)
 tell(
   'person',
-  '',
+  '!lead',
   ['News of {name}', '{line} Anybody who knows {name} is asked not to make a fuss.'],
   ['Round our way: {name}', '{line} The {paper} had it from three people before breakfast.'],
   ['{name}: an update', '{line} That is all we know, and we stood outside for some time.'],
+  ['A word from {name}', '{line} We had asked about the drains, but took this down instead.'],
+  ['{name} speaks', '{line} The {paper} asked {name} for more, and was given a biscuit.'],
+  ['Overheard, and written down', '{line} It was {name} who said it, and who thought that we had gone.'],
+  [
+    '{name}, everybody',
+    '{line} Readers who would like to hear more are asked to form a queue. There is no need for one, but {name} would love it.',
+  ],
   [
     'Seen and heard',
     '{line} {name} has been told that this would be in the paper, and has bought four copies.',
   ],
 );
+
+// ——— Festivals, match days, the water, the new lands and the sticker book ———
+for (const [kind, when, ...words] of LIFE_STORIES) tell(kind, when, ...words);

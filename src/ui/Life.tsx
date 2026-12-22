@@ -57,23 +57,35 @@ export const LIFE_PANELS: readonly LifePanelInfo[] = [
 /** The panels players may open. */
 export const lifePanels = (): LifePanelInfo[] => LIFE_PANELS.filter((p) => lifeReady(p.feature));
 
+/** Is there something in a panel that the player hasn't looked at: an issue, a diary's new page, a sticker? */
+function news(game: Game, id: LifePanelId): boolean {
+  const { people, paper, stickers } = game.life;
+  if (id === 'paper') return paper.unread;
+  if (id === 'people') return people.followed.some((f) => people.unread(f));
+  return !!stickers.record.fresh?.length;
+}
+
 /** The top bar's buttons for the panels that are ready (`open-people`, `open-paper`, `open-stickers`). */
 export function LifeButtons() {
   const game = useGameUpdates(500);
   return (
     <>
-      {lifePanels().map(({ id, title, hint, Icon }) => (
-        <button
-          key={id}
-          class={`btn icon ${game.panel === id ? 'active' : ''}`}
-          data-testid={`open-${id}`}
-          title={hint}
-          aria-label={title}
-          onClick={() => game.openPanel(id)}
-        >
-          <Icon />
-        </button>
-      ))}
+      {lifePanels().map(({ id, title, hint, Icon }) => {
+        const fresh = news(game, id);
+        return (
+          <button
+            key={id}
+            class={`btn icon life-btn ${game.panel === id ? 'active' : ''}`}
+            data-testid={`open-${id}`}
+            title={hint}
+            aria-label={fresh ? `${title}, something new` : title}
+            onClick={() => game.openPanel(id)}
+          >
+            <Icon />
+            {fresh && <i class="life-dot" data-testid={`new-${id}`} aria-hidden="true" />}
+          </button>
+        );
+      })}
     </>
   );
 }

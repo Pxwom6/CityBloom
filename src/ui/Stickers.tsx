@@ -569,12 +569,6 @@ function StickerNote({ game }: { game: Game }) {
   useEffect(() => {
     if (list.length && (!ready || open)) setList([]);
   }, [ready, open]);
-  // The book's button in the top bar has a dot until what's new has been looked at.
-  const fresh = !!book.record.fresh?.length;
-  useEffect(() => {
-    const ui = document.getElementById('ui');
-    if (ui) ui.toggleAttribute('data-new-stickers', fresh);
-  }, [fresh]);
   const first = list[0];
   const page = first && STICKER_PAGES.find((p) => p.id === first.page)!;
   return (

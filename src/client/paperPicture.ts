@@ -112,7 +112,7 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 export async function photograph(
   game: Game,
   at: Place,
-  item: Pick<NewsItem, 'span' | 'night'>,
+  item: Pick<NewsItem, 'span' | 'night'> & { /** As it is, by whatever light there is. */ now?: true },
   turn: number,
 ): Promise<{ blob: Blob; ms: number } | null> {
   const from = performance.now();
@@ -128,7 +128,7 @@ export async function photograph(
   const ctx = c.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!ctx) return null;
   const t0 = performance.now();
-  const hour = item.night ?? HOURS[turn % HOURS.length]!;
+  const hour = item.now ? null : (item.night ?? HOURS[turn % HOURS.length]!);
   game.renderer.captureView(poseFor(game.world, at, item.span ?? 130, turn), ctx, width, height, hour);
   // The player's own view is drawn again at once: a still city's next frame may be a tenth of a second away.
   game.renderer.frame(0);

@@ -181,6 +181,19 @@ const SCENES = [
   ['history', 'town', 'play', (p) => panel(p, 'history')],
   ['districts', 'town', 'play', (p) => panel(p, 'districts')],
   ['region', 'town', 'play', (p) => panel(p, 'region')],
+  // City Life: the residents followed, the newsstand, the sticker book, and the year's festivals.
+  ['people', 'town', 'play', (p) => panel(p, 'people')],
+  ['paper', 'town', 'play', (p) => panel(p, 'paper')],
+  ['stickers', 'town', 'play', (p) => panel(p, 'stickers')],
+  [
+    'festivals',
+    'town',
+    'play',
+    async (p) => {
+      await panel(p, 'city');
+      await tap(p, 'city-tab-festivals');
+    },
+  ],
   // My buildings (M46), empty (the import card and a kept model are checked by e2e/m46-phone.spec.ts).
   ['buildings', 'town', 'play', (p) => panel(p, 'buildings')],
   ['weather', 'town', 'play', (p) => tap(p, 'weather')],

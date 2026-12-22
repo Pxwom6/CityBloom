@@ -110,7 +110,9 @@ test('three months of papers: the notice, the stand, an old issue, one to share,
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350]);
   expect(png.length).toBeGreaterThan(200_000);
 
-  // Kept on this device: all there after a reload.
+  // Kept on this device: all there after a reload, and which of them have been read.
+  r = await paper(page);
+  expect(r.issues.map((i) => (i as { opened?: boolean }).opened ?? false)).toEqual([true, true, true]);
   const open = async () => {
     await page.goto('./?load=auto');
     await page.waitForFunction(

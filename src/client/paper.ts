@@ -31,16 +31,19 @@ import {
   type LetterTemplate,
 } from '../data/paperSmalls';
 import { seasonOf, type WeatherKind } from '../data/climate';
-import { calendarMonth } from '../sim/time';
+import { FESTIVAL } from '../data/festivals';
+import { calendarMonth, dateOf } from '../sim/time';
 import type { BudgetReport, BuildingDetails, CityStats, FrameDiff, Query } from '../sim/protocol';
+import type { FestivalsReport } from '../sim/systems/festivals';
+import type { SaveMeta } from '../sim/save';
 import type { HomeFacts } from '../sim/systems/homeFacts';
+import type { WaterReport } from '../sim/systems/waterLeisure';
 import type { Thought } from '../sim/systems/thoughts';
 import type { LifePart } from './cityLife';
 import type { StreetNames } from './names';
 import type { ClientWorld } from './world';
 import {
   MonthLog,
-  capital,
   commonFacts,
   gatherNews,
   knownOf,
@@ -52,6 +55,8 @@ import {
   type NewsItem,
   type Place,
 } from './paperNews';
+import { isWarm, lifeTags } from './paperLife';
+import { capital } from './paperWords';
 import { diaryText, residentsOf } from './people';
 import { PaperStore, cleanIssue } from './paperStore';
 import { photograph } from './paperPicture';
@@ -115,6 +120,8 @@ export interface Issue {
 /** An issue with its picture, as the page keeps it (`url` while it is on this page). */
 export interface PrintedIssue extends Issue {
   picture?: Blob;
+  /** The player has opened it. */
+  opened?: true;
 }
 
 /** The month's news, heaviest first; items of one weight stay in the order they happened. */
@@ -238,27 +245,25 @@ export function writeIssue(about: About, news: readonly NewsItem[]): Issue | nul
   let led: NewsItem | null = null;
   const stories: Story[] = [];
   const kinds = new Set<StoryKind>();
+  const turnOf = (item: NewsItem) => pick(seed, about.month, ranked.indexOf(item));
   for (const item of ranked) {
-    if (lead && (stories.length >= PAPER.stories || led?.solemn)) break;
-    // A kind once to a page (a new clinic and a new school are two stories, not one told twice).
-    if (kinds.has(item.kind) && item.kind !== 'opening') continue;
-    if (!lead && item.weight < PAPER.lead && item.kind !== 'quiet') continue;
-    const s = writeStory(item, pick(seed, about.month, ranked.indexOf(item)), used, !lead);
-    if (!s || [lead, ...stories].some((x) => x?.template === s.template)) continue;
+    if (item.weight < PAPER.lead && item.kind !== 'quiet') continue;
+    lead = writeStory(item, turnOf(item), used, true);
+    if (!lead) continue;
+    led = item;
     kinds.add(item.kind);
-    if (lead) stories.push(s);
-    else [lead, led] = [s, item];
+    break;
   }
-  if (!lead || !led) return null;
-  // Room left on the page, and a trifle that couldn't lead can still fill it.
   for (const item of ranked) {
-    if (stories.length >= PAPER.stories || led.solemn) break;
-    if (kinds.has(item.kind)) continue;
-    const s = writeStory(item, pick(seed, about.month, 77), used);
-    if (!s) continue;
+    if (!lead || stories.length >= PAPER.stories || led?.solemn) break;
+    // A kind once to a page (a new clinic and a new school are two stories, not one told twice).
+    if (item === led || (kinds.has(item.kind) && item.kind !== 'opening')) continue;
+    const s = writeStory(item, turnOf(item), used);
+    if (!s || [lead, ...stories].some((x) => x.template === s.template)) continue;
     kinds.add(item.kind);
     stories.push(s);
   }
+  if (!lead || !led) return null;
   return {
     no: about.no,
     month: about.month,
@@ -303,8 +308,12 @@ export function furnish(
   const s = world.stats;
   const roll = (what: number) => pick(seed, issue.month, what);
   const kind = mainWeather(log);
-  const skies = rested(SKIES[kind], (w) => before.findIndex((i) => i.weather?.words === w));
-  const next = OUTLOOK[outlook(s, issue.month)];
+  const skies = rested(SKIES[kind === 'heat' && log.high < 26 ? 'clear' : kind], (w) =>
+    before.findIndex((i) => i.weather?.words === w),
+  );
+  const to = outlook(s, issue.month);
+  // (Nobody needs the other glove in a month that will be warm all the same.)
+  const next = OUTLOOK[to === 'colder' && log.low >= 14 ? 'cooler' : to];
   if (log.high > -Infinity)
     issue.weather = {
       kind,
@@ -325,16 +334,23 @@ export function furnish(
     const w = grown[roll(3) % grown.length]!;
     issue.quote = fillText(pool[roll(4) % pool.length]!, { name: w.name, address: w.street }) ?? undefined;
   }
-  issue.letters = chooseLetters(writers, before, roll, capital(s.cityName));
+  const tags = lifeTags(m);
+  issue.letters = chooseLetters(writers, before, roll, capital(s.cityName), tags);
 
-  const wet = kind === 'rain' || kind === 'storm';
+  // What a small ad may take for granted: the season (a warm land has only the one), and the month's news.
+  const warm = isWarm(s.weather.climate);
   const season = seasonOf(calendarMonth(issue.month));
+  const so = new Set<string>([
+    ...tags,
+    ...(kind === 'rain' || kind === 'storm' ? ['wet'] : []),
+    ...(warm ? (season === 'summer' ? ['summer'] : []) : [season]),
+  ]);
   const printed = before.flatMap((i) => i.ads);
   const now = ADS.map((a) => ({
     a,
     text: fillText(a.text, facts),
-    // (One of the season's own among them, when there is one left.)
-    own: a.when === season || (a.when === 'wet' && wet),
+    // (One of the season's or the month's own among them, when there is one left.)
+    own: !!a.when && so.has(a.when),
   })).filter((x) => x.text && (!x.a.when || x.own) && !printed.some((ad) => madeFrom(ad, x.a.text)));
   const shuffled = now
     .map((x, k) => ({ x, r: roll(100 + k) }))
@@ -371,6 +387,7 @@ function chooseLetters(
   before: readonly Issue[],
   roll: (what: number) => number,
   town: string,
+  tags: ReadonlySet<string>,
 ): Letter[] {
   const used = new Set(before.flatMap((i) => i.letters.map((l) => l.key)));
   // (A complaint may be made again sooner than a letter about nothing: it is still so.)
@@ -402,11 +419,16 @@ function chooseLetters(
       if (from.length && put(from[roll(20) % from.length]!.key, w)) break;
     }
   }
-  const idle = LETTERS.map((l, key) => ({ l, key })).filter(({ l, key }) => !l.about && !used.has(key));
+  // (About the month's news, where there is a letter about it; or else about nothing.)
+  const idle = LETTERS.map((l, key) => ({ l, key })).filter(
+    ({ l, key }) => !l.about && !used.has(key) && (!l.after || tags.has(l.after)),
+  );
   const order = [...writers].filter((w) => !wrote.has(w) && !w.trade);
   for (let k = 0; k < order.length && out.length < PAPER.letters; k++) {
     const w = order[(roll(21) + k) % order.length]!;
-    const mine = idle.filter(({ l }) => may(l, w));
+    const any = idle.filter(({ l }) => may(l, w));
+    const news = any.filter(({ l }) => l.after);
+    const mine = news.length ? news : any;
     if (mine.length) put(mine[roll(22) % mine.length]!.key, w);
   }
   return out;
@@ -489,12 +511,26 @@ export async function composeIssue(
   d: Desk,
   log: MonthLog,
   known: Known,
-  about: { month: number; tick: number; no: number; before: readonly Issue[]; people: MonthNews['people'] },
+  about: {
+    month: number;
+    tick: number;
+    no: number;
+    before: readonly Issue[];
+    people: MonthNews['people'];
+    stickers?: MonthNews['stickers'];
+  },
 ): Promise<{ issue: Issue; lead: NewsItem; taxes: number[] | null } | null> {
   if (d.world.stats.population <= 0) return null;
-  const [budget, writers] = await Promise.all([
+  // (The celebrations and the water are asked after only where there are any.)
+  const { world } = d;
+  const party = log.of('festival').length + log.of('matchResult').length > 0;
+  const shore =
+    !!world.beach || log.of('beachDirty').length > 0 || world.lines.some((l) => l.mode === 'ferry');
+  const [budget, writers, festivals, water] = await Promise.all([
     d.ask<BudgetReport>({ type: 'budget' }).catch(() => null),
     writersNow(d).catch(() => [] as Writer[]),
+    party ? d.ask<FestivalsReport>({ type: 'festivals' }).catch(() => null) : null,
+    shore ? d.ask<WaterReport>({ type: 'water' }).catch(() => null) : null,
   ]);
   const t0 = performance.now();
   const s = d.world.stats;
@@ -510,6 +546,9 @@ export async function composeIssue(
     before: last ? { style: last.style, population: last.population } : null,
     budget,
     people: about.people,
+    festivals,
+    water,
+    stickers: about.stickers,
   };
   const news = gatherNews(m);
   const issue = writeIssue(
@@ -548,6 +587,33 @@ export async function composeIssue(
   };
 }
 
+/** A festival or a final to take the picture of. */
+interface Party {
+  key: string;
+  civic: number;
+  span: number;
+}
+
+/**
+ * The one on now, at its best: a festival in its second half (the rockets go up over the last hours of one that
+ * has any, and the lamps are lit), a final once it has been under way for a while. Null for the rest of the time.
+ */
+export function partyNow(stats: CityStats, tick: number): Party | null {
+  const f = stats.festivals;
+  const { now, match } = f ?? {};
+  if (now) {
+    const { looks } = FESTIVAL.get(now.id)!;
+    const from = looks.includes('fireworks') ? now.until - 70 : (now.from + now.until) / 2;
+    if (tick >= from && tick < now.until - 15)
+      return { key: `${now.id}:${now.from}`, civic: now.civic, span: now.size === 'big' ? 100 : 78 };
+  }
+  if (match?.final && tick >= match.kickOff + 20 && tick < match.until)
+    return { key: `final:${match.kickOff}`, civic: match.civic, span: 165 };
+  return null;
+}
+
+const samePlace = (a: Place, b?: Place): boolean => !!b && Math.hypot(a.x - b.x, a.z - b.z) < 1;
+
 /** What the test API's `getPaper` tells. */
 export interface PaperReport {
   ready: boolean;
@@ -578,6 +644,13 @@ export class Paper implements LifePart {
   unread = false;
   readonly store: PaperStore;
 
+  /** Issues are kept on the device (not a lesson's: its town is only practice). */
+  private keeps = true;
+  /** Issues out before the page's first: a lesson's town has had a paper all along, one a month. */
+  private firstNo = 0;
+  /** The month's festival or final, taken while it was on: by the month's close there's nobody there. */
+  private snap: { key: string; at: Place; blob: Blob } | null = null;
+  private snapping = '';
   private city = '';
   private log: MonthLog | null = null;
   private known: Known | null = null;
@@ -594,9 +667,13 @@ export class Paper implements LifePart {
   }
 
   /** The player's city has opened: its papers so far, but for any from a later time than it is now. */
-  begin(): void {
+  begin(_meta: SaveMeta | null = null, practice = false): void {
     const { world, city } = this.game;
     this.turn++;
+    this.keeps = !practice;
+    this.firstNo = practice ? dateOf(world.stats.tick).totalMonths : 0;
+    this.snap = null;
+    this.snapping = '';
     this.issues = [];
     this.reading = null;
     this.dismiss();
@@ -605,6 +682,7 @@ export class Paper implements LifePart {
     this.known = knownOf(world);
     this.log = new MonthLog(world.stats, this.known);
     const turn = this.turn;
+    if (practice) return;
     void this.store
       .issues(this.city)
       .then((all) => {
@@ -622,6 +700,20 @@ export class Paper implements LifePart {
 
   frame(diff: FrameDiff): void {
     this.log?.frame(diff, this.game.world);
+    const party = partyNow(diff.stats, diff.tick);
+    if (party && party.key !== this.snapping) void this.snapParty(party);
+  }
+
+  /** A festival in full swing, or a final being played: its picture, for the page that tells of it. */
+  private async snapParty(p: Party): Promise<void> {
+    this.snapping = p.key;
+    const { game, turn } = this;
+    const at = game.world.civics.get(p.civic);
+    const shot = at && (await photograph(game, at, { span: p.span, now: true }, p.civic));
+    if (!shot || turn !== this.turn) return;
+    // (It waited for the player to let go of the map, and everybody went home.)
+    if (partyNow(game.world.stats, game.world.stats.tick)?.key !== p.key) return;
+    this.snap = { key: p.key, at: { x: at.x, z: at.z }, blob: shot.blob };
   }
 
   month(k: number): void {
@@ -641,7 +733,7 @@ export class Paper implements LifePart {
     const { game } = this;
     const turn = this.turn;
     // A friend's city played on alone is another city now: its papers come along.
-    if (game.city.id !== this.city) {
+    if (game.city.id !== this.city && this.keeps) {
       this.city = game.city.id;
       for (const i of this.issues) void this.store.put(this.city, i).catch(() => undefined);
     }
@@ -660,12 +752,23 @@ export class Paper implements LifePart {
         },
         log,
         known,
-        { month, tick, no: (before[0]?.no ?? 0) + 1, before, people: this.followedNews(log) },
+        {
+          month,
+          tick,
+          no: (before[0]?.no ?? this.firstNo) + 1,
+          before,
+          people: this.followedNews(month),
+          stickers: this.keeps ? game.life.stickers.wonBetween(log.since, Date.now()) : [],
+        },
       );
       this.ms = ms;
       if (!made || turn !== this.turn) return made?.taxes ?? null;
       const issue: PrintedIssue = made.issue;
-      if (issue.lead.at) {
+      const { snap } = this;
+      this.snap = null;
+      if (snap && ['festival', 'match'].includes(issue.lead.kind) && samePlace(snap.at, issue.lead.at))
+        issue.picture = snap.blob;
+      else if (issue.lead.at) {
         const shot = await photograph(game, issue.lead.at, made.lead, pick(seedOf(this.city), month));
         if (shot) {
           issue.picture = shot.blob;
@@ -685,11 +788,12 @@ export class Paper implements LifePart {
   }
 
   /** What happened this month to the residents the player follows, from their diaries. */
-  private followedNews(log: MonthLog): MonthNews['people'] {
+  private followedNews(month: number): MonthNews['people'] {
     if (!lifeReady('people')) return [];
     const { people } = this.game.life;
     return people.followed.flatMap((f) => {
-      const e = f.diary.filter((x) => x.tick >= log.start.tick && x.kind !== 'met').at(-1);
+      // (The new month's first entries, a birthday say, are there already: they are for the next issue.)
+      const e = f.diary.filter((x) => dateOf(x.tick).totalMonths === month && x.kind !== 'met').at(-1);
       const line = e && diaryText(e);
       if (!line) return [];
       const p = people.person(f.id);
@@ -708,14 +812,15 @@ export class Paper implements LifePart {
     this.unread = this.game.panel !== 'paper' || this.reading !== null;
     // (Last month's notice, if it is still up, is of last month's paper.)
     this.dismiss();
-    void this.store
-      .publish(
-        this.city,
-        issue.town,
-        issue,
-        old.map((i) => i.month),
-      )
-      .catch((e: unknown) => this.failed(e));
+    if (this.keeps)
+      void this.store
+        .publish(
+          this.city,
+          issue.town,
+          issue,
+          old.map((i) => i.month),
+        )
+        .catch((e: unknown) => this.failed(e));
     if (this.game.panel === 'paper') return;
     if (issue.no === 1 || issue.weight >= PAPER.notice) this.notice = issue.no;
   }
@@ -735,8 +840,16 @@ export class Paper implements LifePart {
     this.game.notify();
   }
 
-  /** The latest issue has been looked at. */
+  /** The issue on show has been looked at: the first time each is counts towards a sticker. */
   seen(): void {
+    const on = this.shown()?.issue;
+    if (on && !on.opened) {
+      on.opened = true;
+      if (this.keeps) {
+        this.game.life.stickers.count('papers');
+        void this.store.put(this.city, on).catch((e: unknown) => this.failed(e));
+      }
+    }
     if (this.reading !== null) return;
     this.unread = false;
     this.dismiss();

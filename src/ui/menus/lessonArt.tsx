@@ -327,6 +327,99 @@ const Districts = () => (
   </Scene>
 );
 
+/** One of the toy town's people, from the feet up, waving if they like. */
+const Someone = (p: {
+  x: number;
+  y: number;
+  s?: number;
+  shirt: string;
+  skin: string;
+  hair: string;
+  wave?: boolean;
+}) => (
+  <g transform={at(p.x, p.y, p.s)}>
+    {p.wave && <path d="M7-17l9-10" stroke={p.skin} stroke-width="4.4" stroke-linecap="round" />}
+    <path d="M-9 0v-13a9 9 0 0118 0V0z" fill={p.shirt} />
+    <path d="M3-21.4A9 9 0 019-13V0H4z" fill="#1d2b3a" opacity="0.12" />
+    <circle cx="0" cy="-29" r="8.6" fill={p.skin} />
+    <path d="M-8.8-28.5a8.8 8.8 0 0117.6 0c-3-4.4-14-5.4-17.6 0z" fill={p.hair} />
+    <circle cx="-3" cy="-28" r="1.2" fill="#2a1c17" />
+    <circle cx="3" cy="-28" r="1.2" fill="#2a1c17" />
+    <path
+      d="M-2.8-24.6q2.8 2.6 5.6 0"
+      stroke="#2a1c17"
+      stroke-width="1.2"
+      fill="none"
+      stroke-linecap="round"
+    />
+  </g>
+);
+
+const Life = () => (
+  <Scene id="citylife" top="#f9a8b4" foot="#ffeccb">
+    <circle cx="196" cy="52" r="15" fill="#fff3c4" />
+    <Cloud x={52} y={44} s={0.8} fill="#fff" />
+    <path d="M0 98c50-16 180-16 240 0v52H0z" fill="#86c46a" />
+    <House x={28} y={106} s={1.05} wall="#fff4dc" roof="#5b7fc4" />
+    <House x={214} y={106} s={1.05} wall="#fbe3e0" roof="#c8534a" />
+    <path d="M0 122h240v28H0z" fill="#d9d2c0" />
+    {/* Bunting from one side of the street to the other. */}
+    <path d="M0 20Q60 44 120 30T240 18" stroke="#6b4a3a" stroke-width="1.4" fill="none" />
+    {(
+      [
+        [14, 25, '#e8534a'],
+        [36, 32, '#ffc531'],
+        [58, 35.5, '#3f8fd6'],
+        [80, 36, '#4d9e4a'],
+        [102, 33.5, '#e8534a'],
+        [124, 29.4, '#ffc531'],
+        [146, 25.6, '#3f8fd6'],
+        [168, 22.6, '#4d9e4a'],
+        [190, 20.4, '#e8534a'],
+        [212, 19, '#ffc531'],
+      ] as const
+    ).map(([x, y, fill]) => (
+      <path key={x} d={`M${x} ${y}h13l-6.5 13z`} fill={fill} />
+    ))}
+    {/* The stall, with something on it for everybody. */}
+    <g transform="translate(120 128)">
+      <path d="M-31-52v52M31-52v52" stroke="#8a5a34" stroke-width="3.4" />
+      <path d="M-38-52l6-15h64l6 15z" fill="#fff" />
+      <path d="M-38-52l6-15h11l-3 15zM-10-52l1-15H2l1 15zM17-52l-3-15h11l5 15z" fill="#e8534a" />
+      <path
+        d="M-38-52a7 7 0 0014 0zM-24-52a7 7 0 0014 0zM-10-52a6.5 6.5 0 0013 0zM3-52a7 7 0 0014 0zM17-52a7 7 0 0014 0z"
+        fill="#1d2b3a"
+        opacity="0.12"
+      />
+      <rect x="-35" y="-20" width="70" height="20" rx="2" fill="#b87a45" />
+      <rect x="-35" y="-20" width="70" height="4" fill="#d79a5e" />
+      <circle cx="-22" cy="-25" r="5" fill="#f2902f" />
+      <circle cx="-13" cy="-24" r="4" fill="#f2902f" />
+      <path d="M0-20l3-11h10l3 11z" fill="#8a5bd0" />
+      <circle cx="26" cy="-25" r="5" fill="#4d9e4a" />
+    </g>
+    <Someone x={52} y={142} shirt="#3f8fd6" skin="#9b6440" hair="#2b2320" wave />
+    <Someone x={82} y={146} s={0.78} shirt="#ffc531" skin="#e8b98f" hair="#a5402c" />
+    <Someone x={184} y={143} shirt="#4f9a6a" skin="#f6d7bd" hair="#c9c9cc" />
+    {/* Reading all about it. */}
+    <g transform="translate(184 128) rotate(-5)">
+      <rect
+        x="-13"
+        y="-9"
+        width="26"
+        height="18"
+        rx="1.5"
+        fill="#fffdf4"
+        stroke="#1d2b3a"
+        stroke-opacity="0.18"
+      />
+      <path d="M-9-5h18" stroke="#2f3945" stroke-width="2.4" />
+      <path d="M-9 0h8M-9 3.6h8M3 0h6M3 3.6h6" stroke="#8a93a0" stroke-width="1.5" />
+      <path d="M0-2v10" stroke="#1d2b3a" stroke-opacity="0.18" />
+    </g>
+  </Scene>
+);
+
 const Friends = () => (
   <Scene id="friends" top="#c4b4f5" foot="#f1e9ff">
     <Cloud x={38} y={26} s={0.8} />
@@ -468,6 +561,7 @@ const ART: Record<string, () => JSX.Element> = {
   services: Services,
   disasters: Disasters,
   districts: Districts,
+  citylife: Life,
   friends: Friends,
   war: War,
   buildings: Buildings,

@@ -5,7 +5,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MAP_SIZE } from '../../data/world';
 import { MONTH_NAMES, dateOf, formatDate } from '../../sim/time';
 import { busiestCell } from '../../client/timelapseThin';
-import { exportSave } from '../../client/saves';
 import { isPhone, type Game } from '../../game';
 import type { CameraPose } from '../../render/camera';
 import { formatNumber, useGame, useGameUpdates } from '../hooks';
@@ -139,9 +138,7 @@ export function PauseMenu() {
                 icon={IconExport}
                 label="Export to file"
                 testid="pause-export"
-                go={async () => {
-                  if ((await exportSave(await game.client.save())) !== 'cancelled') game.backedUp();
-                }}
+                go={() => void game.exportCity()}
               />
             )}
             {!inMatch && (

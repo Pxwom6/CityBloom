@@ -5,13 +5,14 @@
 //   [--from month] [--json file] (--upset: a disaster of each kind, one every other month)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Player } from '../lib/mayor';
+import { printIssue } from '../lib/printIssue';
 import { Sim } from '../../src/sim/sim';
 import { decodeSave } from '../../src/sim/saveBytes';
 import { ClientWorld } from '../../src/client/world';
 import { StreetNames } from '../../src/client/names';
 import { MonthLog, knownOf } from '../../src/client/paperNews';
 import { composeIssue, seedOf, type Issue } from '../../src/client/paper';
-import { monthLabel, dateOf } from '../../src/sim/time';
+import { dateOf } from '../../src/sim/time';
 import type { DisasterKind } from '../../src/sim/systems/disasters';
 
 const args = process.argv.slice(2);
@@ -79,28 +80,8 @@ while (k < first + months) {
     issues.unshift(made.issue);
     issues.length = Math.min(issues.length, 24);
     all.push(made.issue);
-    if (k - 1 >= from) print(made.issue);
+    if (k - 1 >= from) printIssue(made.issue);
   }
-}
-
-function print(i: Issue): void {
-  const w = i.weather;
-  console.log(
-    [
-      '',
-      `═══ ${i.name} ═══ No. ${i.no}, ${monthLabel(i.month)} (${i.weight})`,
-      `# ${i.lead.headline}`,
-      `  ${i.lead.body}`,
-      ...(i.quote ? [`  ${i.quote}`] : []),
-      ...(i.caption ? [`  [${i.caption}]`] : []),
-      ...i.stories.map((s) => `- ${s.headline}\n    ${s.body}`),
-      ...i.letters.map((l) => `  ✉ ${l.text} — ${l.from}`),
-      `  ¶ ${i.ads.join(' | ')}`,
-      ...(i.correction ? [`  ✗ ${i.correction}`] : []),
-      `  ☁ ${w ? `${w.high}° / ${w.low}°. ${w.words} ${w.next}` : ''}`,
-      `  # ${i.figures.map((f) => `${f.label} ${f.value}`).join(' · ')}`,
-    ].join('\n'),
-  );
 }
 
 const leads = new Map<string, number[]>();

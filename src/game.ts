@@ -25,7 +25,7 @@ import { FollowHeading } from './client/followHeading';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
-import { newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
+import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
 import { loadWarModels } from './client/models';
 import { formatNumber } from './ui/hooks';
 import {
@@ -2756,6 +2756,31 @@ export class Game {
     this.speedBeforeMenu = null;
   }
 
+  /** What the page keeps beside the city, for a save's head: a slot's and an exported file's alike. */
+  private saveHead(): Partial<SaveMeta> {
+    const add: Partial<SaveMeta> = {};
+    // The key its timelapse is kept under on this device goes with the city (M45).
+    if (this.timelapse.key) add.timelapse = this.timelapse.key;
+    // And the players' own models its buildings wear, so it opens anywhere with them (M46).
+    const models = this.buildings.forSave(this.looksInCity());
+    if (models.length) add.models = models;
+    // And the residents the player follows (City Life).
+    this.life.save(add);
+    // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
+    add.city = this.city.id;
+    return add;
+  }
+
+  /**
+   * The city as a file to keep or send, with all a save by hand has in its head but the city's seat in a
+   * shared region: whoever opens the file isn't to sit in it.
+   */
+  async exportCity(): Promise<void> {
+    const save = await this.client.save();
+    Object.assign(save.meta, this.saveHead());
+    if ((await exportSave(save)) !== 'cancelled') this.backedUp();
+  }
+
   /** Save the city to a slot (with an optional label for the slot list). */
   async saveTo(slot: string, label?: string, quiet = false): Promise<boolean> {
     // A neighbour's city seen read-only is theirs: it never lands in this browser's saves (F5).
@@ -2783,19 +2808,10 @@ export class Game {
     this.saving = true;
     this.notify();
     try {
-      const add: Partial<SaveMeta> = {};
+      const add = this.saveHead();
       // A city in a shared region rejoins it when this save is opened again (M32); the binding is the
       // city's, so another city saved over this slot later doesn't inherit it (F6).
       if (this.boundRegion) add.region = { ...this.boundRegion };
-      // The key its timelapse is kept under on this device goes with the city (M45).
-      if (this.timelapse.key) add.timelapse = this.timelapse.key;
-      // And the players' own models its buildings wear, so it opens anywhere with them (M46).
-      const models = this.buildings.forSave(this.looksInCity());
-      if (models.length) add.models = models;
-      // And the residents the player follows (City Life).
-      this.life.save(add);
-      // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
-      add.city = this.city.id;
       // The worker makes the file itself: turning a big city into text and gzipping it here stopped the page.
       const s = await this.client.savePacked(add);
       let info: SlotInfo;
@@ -3184,7 +3200,7 @@ export class Game {
     if (this.mode !== 'play') return;
     this.tutorial.check();
     // Tips wait for the tutorial, and come one at a time.
-    if (!this.settings.tips || this.settings.tutorialStep >= 0) return;
+    if (!this.settings.tips || this.settings.tutorialStep >= 0 || this.tutorial.card()) return;
     const tip = pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
     if (tip === this.tip) return;
     this.tip = tip;

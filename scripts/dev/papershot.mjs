@@ -3,7 +3,7 @@
 // page as it is shared, with what writing and photographing an issue cost. For the words alone, a year of
 // them in seconds, use `npx tsx scripts/dev/paper.ts`.
 // Usage (after `npm run build:test`): node scripts/dev/papershot.mjs <outDir> [months=6]
-// Env: VIEW=laptop|phone|side, SAVE=city.citybloom, NAME=…, PORT (4183), GPU=1 (headed Chrome) or
+// Env: VIEW=laptop|phone|side, SAVE=city.citybloom, NAME=…, PORT (4183), DIST=dist-test, GPU=1 (headed Chrome) or
 // METAL=1 (headless on a Mac's GPU; else software)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,9 @@ const months = Number(process.argv[3] ?? 6);
 const { VIEW: view = 'laptop', SAVE: save, NAME: name = 'Marlow Bridge' } = process.env;
 const port = Number(process.env.PORT ?? 4183);
 mkdirSync(out, { recursive: true });
-const server = spawn('node', ['e2e/serve.mjs', 'dist-test', String(port), '/'], { stdio: 'ignore' });
+const server = spawn('node', ['e2e/serve.mjs', process.env.DIST ?? 'dist-test', String(port), '/'], {
+  stdio: 'ignore',
+});
 process.on('exit', () => server.kill());
 const game = `http://localhost:${port}/index.html`;
 for (let i = 0; i < 50; i++) {
@@ -105,7 +107,11 @@ for (let m = 0; m < months; m++) {
       for (const d of defs) await g.placeCivic(d, { x: 330, z: highwayZ - 60 });
     }, BUILT[m] ?? []);
   const had = (await paper()).issues[0]?.no ?? 0;
-  for (let k = 0; k < 8; k++) await page.evaluate(() => window.__game.advance(180));
+  // (In steps short enough to catch a festival, or a cup final, in the act.)
+  for (let k = 0; k < 48; k++) {
+    await page.evaluate(() => window.__game.advance(30));
+    await page.evaluate(() => window.__game.waitFrames(2));
+  }
   await page.waitForFunction((had) => (window.__game.getPaper().issues[0]?.no ?? 0) > had, had);
   const r = await paper();
   console.log(

@@ -201,6 +201,7 @@ export function cleanIssue(raw: unknown): PrintedIssue | null {
       return label && value ? [{ label, value }] : [];
     }),
     ...(words(raw.caption, 200) ? { caption: words(raw.caption, 200)! } : {}),
+    ...(raw.opened === true ? { opened: true as const } : {}),
     ...(raw.picture instanceof Blob ? { picture: raw.picture } : {}),
   };
 }

@@ -191,6 +191,12 @@ export const IconMoney = (p: P) => (
     <path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.9 2.5 2-1 2-2.5 2c-1.2 0-2.2-.6-2.6-1.5M12 6.5v11" />
   </svg>
 );
+/** The advisors, where there is no room for the word: a bright idea. */
+export const IconAdvisor = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 3a6 6 0 00-3.8 10.6c.8.7 1.1 1.4 1.1 2.4h5.4c0-1 .3-1.7 1.1-2.4A6 6 0 0012 3zM9.5 19h5M10.5 21.5h3" />
+  </svg>
+);
 export const IconBell = (p: P) => (
   <svg {...base} {...p}>
     <path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20a2 2 0 004 0" />

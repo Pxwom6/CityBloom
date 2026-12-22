@@ -5,7 +5,7 @@ import { decodeSave } from '../src/client/saves';
 import type { WeatherKind } from '../src/data/climate';
 import { lifeReady } from '../src/data/cityLife';
 import { BEACH, FERRY, MOORINGS } from '../src/data/waterLife';
-import { ALL_PRESETS, GRID_CELL, GRID_RES } from '../src/data/world';
+import { ALL_PRESETS, GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../src/data/world';
 import { ledgerLabel } from '../src/data/economy';
 import { checkInvariants } from '../src/sim/invariants';
 import type { Command } from '../src/sim/commands';
@@ -29,7 +29,7 @@ import type { Building } from '../src/sim/world/buildings';
 import { awayDir, berth, type Civic } from '../src/sim/world/civic';
 import { sandyRun } from './lockstep/waterSection';
 import { newSim, road } from './helpers';
-import { placeOnShore, riverTown, shoreStreet } from './waterTown';
+import { islandTown, placeOnShore, riverTown, shoreStreet } from './waterTown';
 
 /**
  * Life on the water (City Life, feature 4): ferries, the beach, and the buildings on the shore. (A build with
@@ -535,6 +535,50 @@ describe.skipIf(!lifeReady('water'))('ferries', () => {
     again.advance(TICKS_PER_MONTH);
     sim.advance(TICKS_PER_MONTH);
     expect(again.hash()).toBe(sim.hash());
+  }, 60_000);
+
+  it('one runs between two of a real map’s islands, and saves the bridge between them its cars', () => {
+    const sim = newSim({ seed: 'isle72', preset: 'islands', disasters: false });
+    const town = islandTown(sim);
+    sim.advance(5 * TICKS_PER_MONTH);
+    sim.finishMatching();
+    const control = Sim.fromSave(JSON.parse(JSON.stringify(sim.save())) as ReturnType<Sim['save']>);
+    const [a, b] = town.piers().map((id) => sim.state.civics.get(id)!) as [Civic, Civic];
+    // Another island: no dry way from one pier to the other.
+    const n = GRID_RES;
+    const dry = (k: number) =>
+      sim.terrain.heightAt(((k % n) + 0.5) * GRID_CELL, (Math.floor(k / n) + 0.5) * GRID_CELL) >=
+      SHORE_HEIGHT;
+    const cell = (c: Civic) => {
+      // (A pier stands half in the water: the nearest dry cell behind it.)
+      let best = -1;
+      let bd = Infinity;
+      for (let k = 0; k < n * n; k++) {
+        if (!dry(k)) continue;
+        const d = Math.hypot(((k % n) + 0.5) * GRID_CELL - c.x, (Math.floor(k / n) + 0.5) * GRID_CELL - c.z);
+        if (d < bd) [best, bd] = [k, d];
+      }
+      return best;
+    };
+    const seen = new Set([cell(a)]);
+    for (const k of seen)
+      for (const o of [k % n ? k - 1 : -1, k % n < n - 1 ? k + 1 : -1, k - n, k + n])
+        if (o >= 0 && o < n * n && dry(o)) seen.add(o);
+    expect(seen.size).toBeGreaterThan(500);
+    expect(seen.has(cell(b))).toBe(false);
+
+    sim.collectFrame();
+    sim.advance(2 * TICKS_PER_MONTH);
+    control.advance(2 * TICKS_PER_MONTH);
+    const [line] = ferries(sim);
+    expect(line!.stops.slice().sort()).toEqual([a.id, b.id].sort());
+    expect(shallowest(sim, line!.path!)).toBeLessThanOrEqual(FERRY.depth);
+    expect(sim.collectFrame().events!.filter((e) => e.kind === 'ferryStarted')).toHaveLength(1);
+    expect(sim.state.transit.riders.get(line!.depot)).toBeGreaterThan(300);
+    const cars = (s: Sim) => town.bridge.reduce((sum, id) => sum + (s.state.traffic.get(id) ?? 0), 0);
+    expect(cars(control)).toBeGreaterThan(1_000);
+    expect(cars(sim)).toBeLessThan(cars(control) * 0.9);
+    checkInvariants(sim);
   }, 60_000);
 });
 

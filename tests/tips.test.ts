@@ -315,3 +315,59 @@ describe('the README on what the region refuses a friend’s raid for', () => {
     expect(saved).toMatch(/Not in a peer-to-peer region/);
   });
 });
+
+/** City Life's tips: each comes at the first of its thing, and none before. */
+describe('tips for City Life', () => {
+  const city = (o: {
+    civics?: object[];
+    peak?: number;
+    festivals?: object | null;
+    climate?: string;
+    population?: number;
+    beach?: boolean;
+    issues?: number;
+  }) =>
+    ({
+      challengeDef: null,
+      life: { paper: { issues: Array(o.issues ?? 0).fill({}) } },
+      world: {
+        beach: o.beach ? new Uint8Array(4) : null,
+        civics: new Map((o.civics ?? []).map((c, k) => [k, c])),
+        stats: {
+          peak: o.peak ?? 0,
+          unlockAll: false,
+          population: o.population ?? 0,
+          festivals: o.festivals ?? null,
+          weather: { climate: o.climate ?? 'continental' },
+        },
+      },
+    }) as unknown as Game;
+  const says = (id: string, o: Parameters<typeof city>[0]) => tip(id).when(city(o));
+
+  it('the paper’s first issue, a festival to choose, the stadium’s team, a pier, a beach and a river pump', () => {
+    expect([says('paper', {}), says('paper', { issues: 1 })]).toEqual([false, true]);
+    // Big enough, with a park, and nothing chosen.
+    const park = { def: 'park_small' };
+    expect(says('festivals', { peak: 700, civics: [park] })).toBe(false);
+    expect(says('festivals', { peak: 900 })).toBe(false);
+    expect(says('festivals', { peak: 900, civics: [{ def: 'fishingpier' }] })).toBe(false);
+    expect(says('festivals', { peak: 900, civics: [park] })).toBe(true);
+    expect(says('festivals', { peak: 900, civics: [park], festivals: { next: { id: 'harvest' } } })).toBe(
+      false,
+    );
+    expect(says('team', { civics: [{ def: 'stadium', stage: 2 }] })).toBe(false);
+    expect(says('team', { civics: [{ def: 'stadium' }] })).toBe(true);
+    expect([says('ferry', {}), says('ferry', { civics: [{ def: 'ferrypier' }] })]).toEqual([false, true]);
+    expect([says('beach', {}), says('beach', { beach: true })]).toEqual([false, true]);
+    expect(says('desertWater', { climate: 'arid', population: 90 })).toBe(true);
+    expect(says('desertWater', { climate: 'arid', population: 90, civics: [{ def: 'riverpump' }] })).toBe(
+      false,
+    );
+    expect(says('desertWater', { climate: 'tropical', population: 90 })).toBe(false);
+  });
+
+  it('are as short as the others, and speak of a finger’s taps on a touch screen', () => {
+    for (const id of ['paper', 'festivals', 'team', 'ferry', 'beach', 'desertWater'])
+      expect(tip(id).text.split(/\s+/).length, id).toBeLessThanOrEqual(56);
+  });
+});

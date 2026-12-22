@@ -823,22 +823,6 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
-/* Something in the book hasn't been looked at. */
-#ui[data-new-stickers] [data-testid='open-stickers'] {
-  position: relative;
-}
-#ui[data-new-stickers] [data-testid='open-stickers']::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  background: #ffc531;
-  box-shadow: 0 0 0 2px var(--color-surface-strong);
-}
-
 .sticker-book button:focus-visible,
 .sticker-link:focus-visible,
 .sticker-note:focus-visible {

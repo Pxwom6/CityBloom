@@ -3,7 +3,15 @@
  * Pure, and in one place, so the two features that announce things don't write in the same lines of the
  * game. Each says what facts its event carries (`SimEvent.info`).
  */
-import { FESTIVAL, FINAL_NAMES, clubOf, type FestivalId, type FinalKind } from '../data/festivals';
+import {
+  FESTIVAL,
+  FINAL_NAMES,
+  clubOf,
+  festivalPlural,
+  festivalWords,
+  type FestivalId,
+  type FinalKind,
+} from '../data/festivals';
 
 export interface LifeNotice {
   /** What `Game.notice` folds repeats by. */
@@ -18,7 +26,13 @@ export interface LifeNotice {
 
 type Info = Record<string, number | string>;
 const count = (v: number | string | undefined): string => Math.round(Number(v) || 0).toLocaleString('en-US');
-const festival = (i: Info): string => FESTIVAL.get(i.festival as FestivalId)?.name ?? 'The festival';
+/** "The Harvest market has", "The Winter lights have": a festival at the start of its line, with its verb. */
+const festival = (i: Info, one: string, many: string): string => {
+  const id = i.festival as FestivalId;
+  if (!FESTIVAL.has(id)) return `The festival ${one}`;
+  const name = festivalWords(id);
+  return `${name[0]!.toUpperCase()}${name.slice(1)} ${festivalPlural(id) ? many : one}`;
+};
 /** The city's side by its name, and the visitors' (`info.us` and `info.them` are their towns). */
 const side = (town: unknown, plain: string): string => (town ? clubOf(String(town)).name : plain);
 
@@ -26,10 +40,10 @@ const spot = (i: Info): { x: number; z: number } => ({ x: Number(i.x) || 0, z: N
 
 const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
   /** `festival`, `size`, `visitors`. The event's id is the park's. */
-  festival: (i) => ({ text: `${festival(i)} has begun.`, tone: 'ok', toast: true }),
+  festival: (i) => ({ text: `${festival(i, 'has', 'have')} begun.`, tone: 'ok', toast: true }),
   /** `festival`, `size`, `visitors`, `cost`. */
   festivalOver: (i) => ({
-    text: `${festival(i)} is over: ${count(i.visitors)} visitors came.`,
+    text: `${festival(i, 'is', 'are')} over: ${count(i.visitors)} visitors came.`,
     tone: 'info',
     toast: false,
   }),
@@ -41,7 +55,7 @@ const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
     text:
       i.festival === 'club'
         ? `The city couldn’t back its team today: ${i.why}.`
-        : `${festival(i)} was called off: ${i.why}.`,
+        : `${festival(i, 'was', 'were')} called off: ${i.why}.`,
     tone: 'bad',
     toast: true,
   }),

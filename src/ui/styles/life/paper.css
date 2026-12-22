@@ -7,6 +7,10 @@
 #ui[data-phone] .life.panel[data-testid='paper-panel'] {
   width: auto;
 }
+/* (A lesson's card beside it: it is wider than the panels the card usually stands by.) */
+#ui:is([data-width='m'], [data-width='l']):has([data-testid='paper-panel']) .guide.beside-panel {
+  left: calc(35rem + 2 * var(--space-3));
+}
 #ui[data-phone][data-orient='landscape'] .life.panel[data-testid='paper-panel'] {
   width: min(30rem, 62vw);
 }
@@ -544,21 +548,6 @@
 #ui[data-phone] .paper-notice-text strong {
   -webkit-line-clamp: 1;
   line-clamp: 1;
-}
-/* A dot on the newspaper's button until the new issue has been opened (and on More, where it is folded away). */
-#ui:has(.paper-unread) [data-testid='open-paper'] {
-  position: relative;
-}
-#ui:has(.paper-unread) [data-testid='open-paper']::after {
-  content: '';
-  position: absolute;
-  top: 0.15rem;
-  right: 0.15rem;
-  width: 0.55rem;
-  height: 0.55rem;
-  border: 2px solid var(--color-surface-strong);
-  border-radius: 50%;
-  background: var(--color-accent-strong);
 }
 @media (prefers-reduced-motion: reduce) {
   .paper-cover {

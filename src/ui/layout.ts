@@ -5,8 +5,12 @@ export type BarsClass = 'compact' | 'tight' | 'full';
 
 /** Window width in scaled rem (pixels over 16 times the interface scale) below which the bars fold. */
 export const COMPACT_BELOW_REM = 72.5;
-/** Below this a scenario's top bar closes its gaps up: its Goals button (name and progress) is the widest item. */
-export const SCENARIO_TIGHT_BELOW_REM = 90;
+/**
+ * Below this the top bar closes its gaps up, and the advisors' button is a picture: a war city's bar with every
+ * button on it (City Life's three too) needs 94 rem with room between them, a scenario's (its Goals button, name and
+ * progress, is the widest item) 90.
+ */
+export const TIGHT_BELOW_REM = 96;
 
 /**
  * Size class of the interface for a window `rem` wide in scaled rem (`#ui[data-width]`): layouts
@@ -33,8 +37,8 @@ export const SHORT_BELOW_REM = 45;
 
 /**
  * `#ui[data-bars]`: `compact` below the width the bottom toolbar needs, when it wraps onto two rows
- * and the top bar folds its lesser buttons into the More menu; `tight` up to the width a scenario's
- * top bar needs, when only a scenario's top bar closes its gaps up; `full` above. The toolbar is about 70.7 rem of
+ * and the top bar folds its lesser buttons into the More menu; `tight` up to the width the top bar needs with
+ * room between its buttons, when it closes its gaps up; `full` above. The toolbar is about 70.7 rem of
  * buttons plus its margins, so raise `COMPACT_BELOW_REM` if a tool is added (the e2e in
  * fix-layout.spec.ts fails when the toolbar clips at 1160 px).
  */
@@ -51,7 +55,7 @@ export const TOOL_REM = 3.1;
  */
 export function barsClassWith(rem: number, extra: number): BarsClass {
   const compact = COMPACT_BELOW_REM + extra * TOOL_REM;
-  return rem < compact ? 'compact' : rem < Math.max(SCENARIO_TIGHT_BELOW_REM, compact) ? 'tight' : 'full';
+  return rem < compact ? 'compact' : rem < Math.max(TIGHT_BELOW_REM, compact) ? 'tight' : 'full';
 }
 
 /**
@@ -74,8 +78,9 @@ export function tipShift(left: number, right: number, viewport: number, margin =
 }
 
 /**
- * How far the top bar folds: 0 not at all, 1 its lesser buttons into the More menu, 2 pinched as well, 3
- * (a phone held sideways only) without the population.
+ * How far the top bar folds: 0 not at all, 1 its lesser buttons into the More menu (the advisors, the notices and
+ * the war room stay out where the window isn't narrow), 2 all of them and pinched as well, 3 (a phone held sideways
+ * only) without the population.
  */
 export type TopbarFold = 0 | 1 | 2 | 3;
 

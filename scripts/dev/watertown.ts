@@ -2,7 +2,8 @@
  * A town with everything on its water (City Life, feature 4), grown headlessly for pictures: homes and shops
  * along the shore, two or three ferry piers, a marina, a fishing pier and as much beach as there is sand.
  *
- *   npx tsx scripts/dev/watertown.ts out.citybloom [coast|river|lakes] [seed] [months=16]
+ *   npx tsx scripts/dev/watertown.ts out.citybloom [coast|river|lakes|islands] [seed] [months=16]
+ * On the islands (seed isle72 or isle38) it is a town on two of them with a ferry between (`islandTown`).
  *
  * Then `node scripts/dev/watershot.mjs out.citybloom <dir>` (after `npm run build:test`).
  */
@@ -11,14 +12,14 @@ import { gzipSync, strToU8 } from 'fflate';
 import { CIVIC } from '../../src/data/civic';
 import { roadsidePose } from '../../src/sim/world/civic';
 import type { MapPreset } from '../../src/data/world';
-import { MAP_SIZE, SHORE_HEIGHT } from '../../src/data/world';
+import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT } from '../../src/data/world';
 import { TICKS_PER_MONTH } from '../../src/sim/time';
 import { Sim } from '../../src/sim/sim';
 import type { Command } from '../../src/sim/commands';
 import type { Vec2 } from '../../src/sim/geom';
-import { beachCells } from '../../src/sim/systems/waterLeisure';
+import { beachCells, sandyCell } from '../../src/sim/systems/waterLeisure';
 import { connectPoint } from '../../tests/helpers';
-import { placeOnShore } from '../../tests/waterTown';
+import { islandTown, placeOnShore } from '../../tests/waterTown';
 
 const [out = 'water.citybloom', preset = 'coast', seed = 'port', months = '16'] = process.argv.slice(2);
 const sim = Sim.create({ seed, preset: preset as MapPreset, disasters: false, cityName: 'Saltmarsh' });
@@ -28,6 +29,19 @@ const road = (a: Vec2, b: Vec2, type: 'street' | 'avenue' = 'street') =>
 go({ type: 'cheat', cheat: 'unlockAll' });
 go({ type: 'cheat', cheat: 'addMoney', amount: 2_000_000 });
 
+if (preset === 'islands') {
+  const town = islandTown(sim);
+  sim.advance(5 * TICKS_PER_MONTH);
+  town.piers();
+  for (let k = 0; k < GRID_RES * GRID_RES; k++)
+    if (sandyCell(sim, k) && k % 7 < 5) {
+      const at = { x: ((k % GRID_RES) + 0.5) * GRID_CELL, z: (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL };
+      if (at.x < 1_300)
+        go({ type: 'paintBeach', on: true, area: { kind: 'brush', points: [at], radius: 8 } });
+    }
+  finish(Number(months) - 5);
+  process.exit(0);
+}
 const c = connectPoint(sim);
 /** The first water east of the highway at `z`. */
 const shore = (z: number): number => {
@@ -113,16 +127,21 @@ for (let i = 0; i + 1 < front.length && process.env.BEACH !== '0'; i++)
       radius: 40,
     },
   });
-sim.advance((Number(months) - 1) * TICKS_PER_MONTH);
-console.log(
-  `${preset} ${seed}: ${sim.state.totals.population} residents, ${beachCells(sim.state.beach)} cells of beach, ` +
-    `${
-      sim
-        .lines()
-        .filter((l) => l.mode === 'ferry')
-        .map((l) => `ferry ${l.stops.length} piers ${l.buses} boats`)
-        .join(', ') || 'no ferry'
-    }, ` +
-    `riders ${[...sim.state.transit.riders.values()].join('+') || 0}`,
-);
-writeFileSync(out, gzipSync(strToU8(JSON.stringify(sim.save()))));
+finish(Number(months) - 1);
+
+/** Played on for so many months, told of, and saved. */
+function finish(more: number): void {
+  sim.advance(more * TICKS_PER_MONTH);
+  console.log(
+    `${preset} ${seed}: ${sim.state.totals.population} residents, ${beachCells(sim.state.beach)} cells of beach, ` +
+      `${
+        sim
+          .lines()
+          .filter((l) => l.mode === 'ferry')
+          .map((l) => `ferry ${l.stops.length} piers ${l.buses} boats`)
+          .join(', ') || 'no ferry'
+      }, ` +
+      `riders ${[...sim.state.transit.riders.values()].join('+') || 0}`,
+  );
+  writeFileSync(out, gzipSync(strToU8(JSON.stringify(sim.save()))));
+}

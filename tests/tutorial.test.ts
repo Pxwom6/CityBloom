@@ -445,6 +445,52 @@ describe('what the cards and tips say (the first hour)', () => {
   });
 });
 
+describe('a lesson and the panels it uses', () => {
+  it('a panel a card stood beside is put away for the next card, unless that stays beside it or is the last', () => {
+    const { f, runner, at, game } = setup();
+    const card = (id: string, more: object = {}) => ({ id, title: id, text: id, ...more });
+    let met = false;
+    const steps = [
+      card('meet', { panel: 'people', done: () => met }),
+      card('diary', { panel: 'people' }),
+      card('party', { panel: 'city' }),
+      card('last'),
+    ];
+    runner.lesson = { id: 'x', title: '', blurb: '', minutes: 2, save: null, steps } as never;
+    f.panel = 'people';
+    runner.check();
+    expect([at(), f.panel]).toEqual(['meet', 'people']);
+    // Done by itself, and the next is about the same panel: it stays.
+    met = true;
+    runner.check();
+    expect([at(), f.panel]).toEqual(['diary', 'people']);
+    // (Left open it hid the next card, and the lesson seemed to be over.)
+    runner.next();
+    expect([at(), f.panel]).toEqual(['party', null]);
+    f.panel = 'city';
+    runner.next();
+    expect([at(), f.panel]).toEqual(['last', 'city']);
+    // A panel the player opened of their own accord is left alone.
+    expect(game).toBeTruthy();
+  });
+
+  it('the first card says what land the city is on, and the desert is told where its water is', () => {
+    const on = (preset: string, climate: string, map: object | null = null) =>
+      ({ world: { options: { preset }, stats: { map, weather: { climate } } } }) as unknown as Game;
+    const step = (id: string) => TUTORIAL.find((t) => t.id === id)!;
+    const first = (g: Game) => cardWords(step('welcome'), g).text.split(' yours')[0];
+    expect(first(on('river', 'continental'))).toBe('This valley is');
+    expect(first(on('highlands', 'alpine'))).toBe('This valley is');
+    expect(first(on('islands', 'tropical'))).toBe('These islands are');
+    expect(first(on('desert', 'arid'))).toBe('This desert is');
+    expect(first(on('coast', 'maritime'))).toBe('This coast is');
+    // A map the player made is only "this land", whatever it began as.
+    expect(first(on('desert', 'arid', { name: 'Mine' }))).toBe('This land is');
+    expect(cardWords(step('water'), on('river', 'continental')).text).toMatch(/ground water is good/);
+    expect(cardWords(step('water'), on('desert', 'arid')).text).toMatch(/river pump/);
+  });
+});
+
 describe('the words on a touch screen (phase 6 end)', () => {
   // A mouse's or a keyboard's words: a phone's first city was told to right-drag, scroll and press Esc.
   const MOUSE =

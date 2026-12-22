@@ -4,7 +4,7 @@
  * here is read from the city as it is: a story's facts are true, and what nobody can tell is left out, so
  * the template that wanted it is passed over.
  *
- * Another feature's news joins in one place: `fromEvents`, below.
+ * The other features' news (festivals, matches, the water, stickers) is `paperLife.ts`.
  */
 import { CIVIC, type CivicDef } from '../data/civic';
 import { CLIMATES, seasonOf, type WeatherKind } from '../data/climate';
@@ -16,7 +16,12 @@ import { BState } from '../sim/world/buildings';
 import { MONTHS_PER_YEAR, calendarMonth, hourOfDay } from '../sim/time';
 import { plural } from '../sim/words';
 import type { BudgetReport, CityStats, FrameDiff } from '../sim/protocol';
+import type { FestivalsReport } from '../sim/systems/festivals';
+import type { MatchSummary } from '../sim/systems/season';
+import type { WaterReport } from '../sim/systems/waterLeisure';
 import { nameInSentence } from '../ui/warWords';
+import { isWarm, lifeNews } from './paperLife';
+import { capital, inWords, listed, num, some } from './paperWords';
 import type { RoadSegment } from '../sim/world/network';
 import type { StreetNames } from './names';
 import { busiestCell } from './timelapseThin';
@@ -56,6 +61,9 @@ export interface Happening {
   info: Info;
   at?: Place;
   hour: number;
+  tick: number;
+  /** The weather it happened in. */
+  sky: WeatherKind;
   /** The city building it was about. */
   def?: string;
 }
@@ -109,6 +117,12 @@ export class MonthLog {
     policies: Set<string>;
     deals: Set<number>;
   };
+  /** The month's match, with the minutes of its goals. */
+  goals: MatchSummary | null = null;
+  /** The city's first sand was laid this month. */
+  newBeach = false;
+  /** When this page's clock said the month began (ms since 1970): what the player did since is this month's. */
+  readonly since = Date.now();
   /** Taxes as the month began (null: not known, a city just opened). */
   taxes: number[] | null = null;
   private lastTick: number;
@@ -159,10 +173,13 @@ export class MonthLog {
       this.known.streets.add(s.name);
       if (a && b) this.streets.set(s.name, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
     }
-    if (diff.events) {
-      const hour = Math.floor(hourOfDay(diff.tick));
-      for (const e of diff.events) this.note(e, hour, world);
+    const match = diff.stats.festivals?.match;
+    if (match) this.goals = match;
+    if (diff.beach !== undefined) {
+      if (diff.beach && !this.known.sand) this.newBeach = true;
+      this.known.sand = !!diff.beach;
     }
+    for (const e of diff.events ?? []) this.note(e, diff.tick, w.kind, world);
     // (After the events: one about a building just taken away still finds it.)
     for (const id of diff.civics?.removed ?? []) this.known.civics.delete(id);
     for (const c of diff.civics?.upserts ?? []) this.known.civics.set(c.id, { def: c.def, x: c.x, z: c.z });
@@ -170,7 +187,8 @@ export class MonthLog {
 
   private note(
     e: NonNullable<FrameDiff['events']>[number],
-    hour: number,
+    tick: number,
+    sky: WeatherKind,
     world: Pick<ClientWorld, 'buildings'>,
   ): void {
     const info = e.info ?? {};
@@ -198,7 +216,9 @@ export class MonthLog {
         kind: e.kind,
         id: e.id,
         info,
-        hour,
+        hour: Math.floor(hourOfDay(tick)),
+        tick,
+        sky,
         ...(at ? { at } : {}),
         ...(civic ? { def: civic.def } : {}),
       });
@@ -212,6 +232,8 @@ export interface Known {
   ruins: Set<number>;
   /** How many of each city building stood as the month began. */
   had: Map<string, number>;
+  /** Whether the city has a beach. */
+  sand: boolean;
 }
 
 export function knownOf(world: ClientWorld): Known {
@@ -224,22 +246,14 @@ export function knownOf(world: ClientWorld): Known {
     civics: new Map([...world.civics.values()].map((c) => [c.id, { def: c.def, x: c.x, z: c.z }])),
     ruins,
     had: new Map(),
+    sand: !!world.beach,
   };
 }
 
 // ——— Words for facts ———
 
-const SMALL = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-const num = (n: number): string => Math.round(n).toLocaleString('en-US');
-/** "three", "11": numbers as a newspaper writes them. */
-export const inWords = (n: number): string => SMALL[n] ?? num(n);
-export const capital = (s: string): string => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
-const some = (n: number, one: string, many = `${one}s`): string => `${inWords(n)} ${n === 1 ? one : many}`;
 const money = (v: number): string => `$${num(Math.abs(v))}`;
 const percent = (v: number): string => `${Math.round(v * 100)}%`;
-/** "a", "a and b", "a, b and c". */
-export const listed = (items: readonly string[]): string =>
-  items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 const NTH = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
 /** What a building is called in the middle of a sentence, where its own name won't do. */
@@ -313,6 +327,9 @@ const OPENING: Readonly<Record<string, readonly [weight: number, ...tags: string
   oilwell: [38, 'oilwell'],
   techpark: [46, 'techpark', 'doors'],
   hotel: [44, 'hotel', 'doors'],
+  ferrypier: [38, 'pier'],
+  marina: [54, 'marina'],
+  fishingpier: [38, 'fishingpier'],
   clocktower: [62, 'landmark', 'clocktower'],
   wheel: [62, 'landmark', 'wheel'],
   shelter: [38, 'shelter'],
@@ -349,6 +366,11 @@ export interface MonthNews {
   budget: BudgetReport | null;
   /** What happened to the residents the player follows: a sentence each. */
   people: readonly { name: string; line: string; gone: boolean; at?: Place }[];
+  /** The calendar and the stadium's season, the ferries and the beach, where the city has any. */
+  festivals?: FestivalsReport | null;
+  water?: WaterReport | null;
+  /** Stickers the player won this month. */
+  stickers?: readonly { name: string; shiny?: boolean }[];
 }
 
 /** The nearest street to a place, its neighbourhood, and both as an address. */
@@ -424,7 +446,9 @@ export function gatherNews(m: MonthNews): NewsItem[] {
   const reached = log.of('milestone').at(-1);
   const rank = reached && MILESTONES[reached.id]?.name.toLowerCase();
   if (rank) add('milestone', 88, { rank }, { tone: 'good', ...townView(world) });
-  if (m.month > 0 && m.month % MONTHS_PER_YEAR === 0) {
+  // (A city that held its Town Day has had its birthday told already.)
+  const party = log.of('festival').some((e) => e.info.festival === 'townday');
+  if (m.month > 0 && m.month % MONTHS_PER_YEAR === 0 && !party) {
     const n = m.month / MONTHS_PER_YEAR;
     add(
       'anniversary',
@@ -475,6 +499,7 @@ export function gatherNews(m: MonthNews): NewsItem[] {
 
   trouble(m, add);
   fromEvents(m, add);
+  lifeNews(m, add);
 
   // The town's own business.
   // (The highway into town is always the busiest road there is, which is no news.)
@@ -494,9 +519,10 @@ export function gatherNews(m: MonthNews): NewsItem[] {
     else if (minutes >= 2 && minutes <= 8 && s.population >= 500)
       add('traffic', 10, { minutes: `${minutes} minutes` }, { tags: ['quick'], tone: 'good' });
   }
-  if (s.busRiders >= 40 && world.lines.length && world.lines.every((l) => l.mode === 'bus')) {
+  const buses = world.lines.filter((l) => l.mode === 'bus').reduce((n, l) => n + l.riders, 0);
+  if (buses >= 40) {
     const stop = [...world.stops.values()][m.month % Math.max(1, world.stops.size)];
-    add('buses', 12, { riders: num(s.busRiders) }, { ...(stop ? { at: stop, span: 90 } : {}) });
+    add('buses', 12, { riders: num(buses) }, { ...(stop ? { at: stop, span: 90 } : {}) });
   }
   if (s.workers >= 100) {
     const vacancies = s.jobs - s.jobsFilled;
@@ -505,7 +531,9 @@ export function gatherNews(m: MonthNews): NewsItem[] {
     else if (vacancies >= 30 && vacancies >= s.jobs * 0.12)
       add('jobs', 14, { vacancies: num(vacancies) }, { tags: ['hiring'] });
   }
-  if (s.visitors >= 100) add('visitors', 13, { visitors: num(s.visitors) }, { tone: 'good' });
+  // (On the day of a festival or a match there is no asking what brought them.)
+  const drawn = log.of('festival').length + log.of('matchResult').length > 0;
+  if (s.visitors >= 100 && !drawn) add('visitors', 13, { visitors: num(s.visitors) }, { tone: 'good' });
   if (s.population >= 200) {
     if (s.approval >= 0.75) add('mood', 14, { mood: percent(s.approval) }, { tags: ['high'], tone: 'good' });
     else if (s.approval <= 0.42)
@@ -537,10 +565,12 @@ export function gatherNews(m: MonthNews): NewsItem[] {
       { tags: [n.population > s.population ? 'bigger' : 'smaller'] },
     );
 
-  for (const p of m.people)
+  // (Each of them in turn has the first word, so it isn't always the same one in the paper.)
+  const turn = m.month % Math.max(1, m.people.length);
+  for (const p of [...m.people.slice(turn), ...m.people.slice(0, turn)])
     add(
       'person',
-      p.gone ? 36 : 26,
+      p.gone ? 36 : 20,
       { name: p.name, line: p.line },
       { ...(p.at ? { at: p.at } : {}), span: 90, tags: [p.gone ? 'gone' : 'here'] },
     );
@@ -549,7 +579,7 @@ export function gatherNews(m: MonthNews): NewsItem[] {
 
 const HIGHWAYS: ReadonlySet<string> = new Set(['highway', 'motorway', 'ramp']);
 
-type Add = (kind: StoryKind, weight: number, facts?: Facts, more?: Partial<NewsItem>) => void;
+export type Add = (kind: StoryKind, weight: number, facts?: Facts, more?: Partial<NewsItem>) => void;
 
 /** What the mayor built, moved and took down. */
 function built(m: MonthNews, add: Add): void {
@@ -560,12 +590,15 @@ function built(m: MonthNews, add: Add): void {
     const c = world.civics.get(e.id);
     const d = c && CIVIC.get(c.def);
     if (!c || !d || 'project' in d) continue;
+    // (The ferry's first day is the news, not the piers it goes from.)
+    if (d.ferry && log.of('ferryStarted').length) continue;
     opened.set(c.def, { n: (opened.get(c.def)?.n ?? 0) + 1, at: { x: c.x, z: c.z } });
   }
   const news = [...opened]
     .map(([id, o]) => {
       const d = CIVIC.get(id)!;
       const [weight, ...tags] = opening(d);
+      if (d.ferry && !world.lines.some((l) => l.mode === 'ferry')) tags.push('lonely');
       // The town's third clinic is less of a surprise than its first.
       const had = known.had.get(id) ?? 0;
       return { d, ...o, tags, weight: weight - Math.min(14, had * 5) };
@@ -652,6 +685,8 @@ function trouble(m: MonthNews, add: Add): void {
     if (!what) continue;
     const down = Number(e.info.destroyed) || 0;
     const hurt = (Number(e.info.damaged) || 0) + (Number(e.info.roads) || 0);
+    // (The desert's river come and gone, and nothing broken: `paperLife.ts` tells it.)
+    if (what === 'flood' && !down && !hurt && log.of('flashFlood').length) continue;
     add(
       'disaster',
       down ? Math.min(100, 72 + down * 1.5) : hurt ? 64 : 46,
@@ -688,9 +723,9 @@ function trouble(m: MonthNews, add: Add): void {
       );
   }
   if (log.count('crimeStopped'))
-    add('crime', 16, {}, { tags: ['caught'], at: log.last.get('crimeStopped'), span: 90, tone: 'good' });
+    add('crime', 12, {}, { tags: ['caught'], at: log.last.get('crimeStopped'), span: 90, tone: 'good' });
   if (log.count('crime') >= Math.max(1, world.stats.buildings / 500))
-    add('crime', 21, {}, { tags: ['loose'], at: log.last.get('crime'), span: 90, tone: 'bad' });
+    add('crime', 17, {}, { tags: ['loose'], at: log.last.get('crime'), span: 90, tone: 'bad' });
 
   // Short of power, water or drains: for two hours or more, in more than a corner of town.
   for (const [u, tag] of [
@@ -765,9 +800,8 @@ function ledger(m: MonthNews, add: Add): void {
 const SMALL_TALK = new Set(['rejected', 'refused', 'lapsed', 'countered', 'offer', 'offerDeclined', 'ended']);
 
 /**
- * Votes, seasons, weather and the war: news that comes ready made as an event. Another feature's events
- * join here (festivals, matches, ferries, the beach: their facts are in `lifeNotices.ts`), with templates
- * of their kind in `paperStories.ts` and the facts they bring in its `FACTS`.
+ * Votes, seasons, weather and the war: news that comes ready made as an event, with templates of its kind in
+ * `paperStories.ts` and the facts it brings in its `FACTS`. (City Life's own events are `paperLife.ts`'s.)
  */
 function fromEvents(m: MonthNews, add: Add): void {
   const { log } = m;
@@ -784,17 +818,27 @@ function fromEvents(m: MonthNews, add: Add): void {
 
   // (The first month of a season, by the calendar: its event comes with the month before's last frame.)
   const month = calendarMonth(m.month);
+  const { climate } = m.world.stats.weather;
+  const season = seasonOf(month);
+  // (The desert and the islands have no frost and no fallen leaves: the season is told in words of their own.)
+  const land =
+    climate === 'arid'
+      ? ['arid', season === 'summer' ? 'hot' : season === 'winter' ? 'cool' : 'mild']
+      : [climate];
   if (m.world.stats.weather.seasons && month % 3 === 2)
-    add('season', 18, {}, { tags: [seasonOf(month)], span: 130 });
+    add('season', 18, {}, { tags: isWarm(climate) ? land : [season], span: 130 });
   const lasted = [...log.sky.values()].reduce((a, v) => a + v, 0) || 1;
   const share = (k: WeatherKind) => (log.sky.get(k) ?? 0) / lasted;
   const degrees = { high: `${Math.round(log.high)}°C`, low: `${Math.round(log.low)}°C` };
   if (share('storm') >= 0.1) add('weather', 25, degrees, { tags: ['storm'] });
   if (share('snow') >= 0.12 || m.world.stats.weather.snow >= 0.4)
     add('weather', 31, degrees, { tags: ['snow'] });
-  if (share('heat') >= 0.15) add('weather', 29, degrees, { tags: ['heat'] });
+  // (What the sim calls a heatwave may be a mild day in winter: it is news when it was hot.)
+  if (share('heat') >= 0.15 && log.high >= (isWarm(climate) ? 33 : 26))
+    add('weather', 29, degrees, { tags: ['heat'] });
   if (share('fog') >= 0.3) add('weather', 20, degrees, { tags: ['fog'], span: 90 });
-  if (share('rain') >= 0.4) add('weather', 17, degrees, { tags: ['rain'] });
+  if (climate === 'arid' && share('rain') >= 0.12) add('weather', 27, degrees, { tags: ['downpour'] });
+  else if (share('rain') >= 0.4) add('weather', 17, degrees, { tags: ['rain'] });
 
   // War. Nobody is hurt in the {paper}: things are broken, and mended.
   for (const e of log.of('battleEnded')) {

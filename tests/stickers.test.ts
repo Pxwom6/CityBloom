@@ -32,14 +32,20 @@ import { StreetLightRenderer } from '../src/render/streetLights';
 import { StreetProps } from '../src/render/streetProps';
 import { Sim } from '../src/sim/sim';
 import { stickerFacts, type StickerFacts } from '../src/sim/systems/stickerFacts';
+import { sandyCell } from '../src/sim/systems/waterLeisure';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+import { Player } from '../src/sim/ai/mayor';
+import { FESTIVALS } from '../src/data/festivals';
+import { GRID_CELL, GRID_RES } from '../src/data/world';
 import { roadsidePose } from '../src/sim/world/civic';
 import { ART } from '../src/ui/stickerArt';
 import { worldOf } from './drawn';
 import { buildTown, connectPoint, newSim, placeAlong, road } from './helpers';
 import { trainCorridor, tramCorridor } from './railTown';
+import { stadiumTown } from './stadiumTown';
 import { twoDistricts } from './trafficTown';
 import { addUnit, friendTakesPlace, rivals, treaty, warCity } from './war/economyHelpers';
+import { islandTown } from './waterTown';
 
 const load = (file: string): Sim => {
   const sim = Sim.fromSave(decodeSave(readFileSync(file)));
@@ -456,6 +462,51 @@ describe('every sticker of the city’s can be won', () => {
     expect(see(sim).raidsBeaten).toBe(1);
     friendTakesPlace(sim);
     expect(see(sim).friendsNext).toBe(1);
+  });
+
+  it('two islands with a ferry between them and sand to dig, and enough people to be cast away on them', () => {
+    const sim = newSim({ seed: 'isle72', preset: 'islands', disasters: false });
+    const town = islandTown(sim);
+    sim.advance(5 * TICKS_PER_MONTH);
+    expect(see(sim)).toMatchObject({ ferryTrips: 0, beach: 0 });
+    expect(town.piers()).toHaveLength(2);
+    // The sand nearest the piers, a cell at a time, as a small brush lays it.
+    for (let k = 0; k < GRID_RES * GRID_RES && see(sim).beach < 20; k++)
+      if (sandyCell(sim, k)) {
+        const at = { x: ((k % GRID_RES) + 0.5) * GRID_CELL, z: (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL };
+        sim.dispatch({ type: 'paintBeach', on: true, area: { kind: 'brush', points: [at], radius: 8 } });
+      }
+    expect(won(sim)).toContain('sandcastle');
+    const there = () => see(sim).islanders >= 2_000 && see(sim).ferryTrips >= 200;
+    for (let m = 0; m < 8 && !there(); m++) sim.advance(TICKS_PER_MONTH);
+    expect(won(sim)).toEqual(expect.arrayContaining(['shipmates', 'castaway']));
+    expect(won(sim)).not.toContain('highNoon');
+  });
+
+  it('a careful mayor’s town in the desert, grown by itself', () => {
+    const p = new Player('careful', { seed: 'one', preset: 'desert' });
+    expect(won(p.sim)).toEqual([]);
+    for (let k = 0; k < 48 * 4 && see(p.sim).desertFolk < 2_000; k++) {
+      p.play();
+      p.sim.advance(6 * TICKS_PER_HOUR);
+    }
+    expect(won(p.sim)).toContain('highNoon');
+    expect(won(p.sim)).not.toContain('castaway');
+  });
+
+  it('three festivals held, and a season won by the stadium’s team', () => {
+    const { sim } = stadiumTown('season');
+    for (const f of FESTIVALS) sim.dispatch({ type: 'setFestival', festival: f.id, size: 'small' });
+    sim.dispatch({ type: 'setClub', size: 'big' });
+    const seen: number[] = [];
+    for (let m = 0; m < 36 && !see(sim).titles; m++) {
+      sim.advance(TICKS_PER_MONTH);
+      seen.push(see(sim).festivals);
+      // (Chosen is not held: the third opens before it is won.)
+      expect(won(sim).includes('oohAah')).toBe(see(sim).festivals >= 3);
+    }
+    expect(seen[0]).toBeLessThan(3);
+    expect(won(sim)).toEqual(expect.arrayContaining(['oohAah', 'backOfTheNet']));
   });
 
   it('and between them, those towns have won every one that this build has', () => {

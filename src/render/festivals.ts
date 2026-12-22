@@ -648,7 +648,8 @@ export class FestivalEffects {
     );
     this.crowd.begin();
     if (near && f.distance < CROWD_FAR && away < CROWD_FAR) this.mingle(fair, f, here, still);
-    this.crowd.end(this.show);
+    // (The parade's flags hang still too.)
+    this.crowd.end(still ? 0 : this.show);
     if (plan.band && this.calm.moving && away < HEARD.band && f.distance < 420 && f.time > this.bandAt) {
       this.bandAt = f.time + 7.2;
       this.onSound?.('fairBand');
@@ -708,7 +709,10 @@ export class FestivalEffects {
     return out;
   }
 
-  /** The parade: two by two up the middle of the street and back again, flags at the front and all along. */
+  /**
+   * The parade: two by two up the middle of the street and back again, flags at the front and all along. With
+   * less motion asked for it is drawn up in the middle of the street, and stands there.
+   */
   private parade(
     fair: Fair,
     st: Street,
@@ -726,9 +730,11 @@ export class FestivalEffects {
     const v0 = 0.75;
     const { at } = this;
     const coat = BRIGHT[1]!;
+    // (How far the first of them has come: half the column past the middle, where it stands.)
+    const gone = still ? Math.min(run, (run + ((fair.parade - 1) >> 1) * 1.55) / 2) : t * PACE * 0.62;
     for (let i = 0; i < fair.parade; i++) {
       const row = Math.floor(i / 2);
-      const u = (((t * PACE * 0.62 - row * 1.55) % round) + round) % round;
+      const u = (((gone - row * 1.55) % round) + round) % round;
       const back = u > run;
       const s = back ? to - (u - run) : from + u;
       // Turning round at each end, they cross over.

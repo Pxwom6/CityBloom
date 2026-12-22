@@ -7,7 +7,7 @@ import { decodeSave, encodeSave } from '../src/client/saves';
 import { Sim } from '../src/sim/sim';
 import { TICKS_PER_HOUR } from '../src/sim/time';
 import { LESSONS } from '../src/client/lessons';
-import { buildTown, placeAlong, serveTown } from '../tests/helpers';
+import { buildTown, connectPoint, placeAlong, serveTown } from '../tests/helpers';
 import { toMorning } from './lib/scenarioCities';
 
 /**
@@ -40,11 +40,18 @@ function fireless(sim: Sim): void {
 }
 
 /** A small grid town, grown for `days` game days; with services or without, and any more pumps it needs. */
-function town(seed: string, name: string, services: boolean, days: number, { pumps = 0 } = {}): Sim {
+function town(
+  seed: string,
+  name: string,
+  services: boolean,
+  days: number,
+  { pumps = 0, length = 560, streets = 5, first = (_: Sim): void => {} } = {},
+): Sim {
   const sim = Sim.create({ seed, preset: 'river', cityName: name, disasters: false });
   sim.testMode = true;
-  buildTown(sim, { length: 560, streets: 5 });
+  buildTown(sim, { length, streets });
   serveTown(sim, services);
+  first(sim);
   morePumps(sim, pumps);
   sim.advance(TICKS_PER_HOUR * 24 * days);
   sim.testMode = false;
@@ -69,6 +76,24 @@ const RECIPES: Record<string, () => Sim> = {
   // A served town, disasters on.
   disasters: () => town('lessondisasters', 'Steadfield', true, 6, { pumps: 2 }),
   districts: () => town('lessondistricts', 'Quarterly', true, 6, { pumps: 2 }),
+  // A July morning in a town with a plaza among its homes, where nobody has chosen anything to celebrate yet.
+  citylife: () =>
+    town('lessonlife', 'Merrydown', true, 16, {
+      pumps: 3,
+      length: 640,
+      streets: 6,
+      first: (sim) => {
+        const c = connectPoint(sim);
+        const off = (id: number) => {
+          const p = sim.net.curve(id).pointAt(sim.net.curve(id).length / 2);
+          return Math.hypot(p.x - (c.x + 300), p.z - (c.z - 80));
+        };
+        const streets = [...sim.state.net.segments.values()].filter((s) => s.type === 'street');
+        streets.sort((a, b) => off(a.id) - off(b.id) || a.id - b.id);
+        for (const [k, def] of ['plaza', 'park_small', 'clinic', 'clinic'].entries())
+          placeAlong(sim, def, streets[k]!.id);
+      },
+    }),
   friends: () => town('lessonfriends', 'Twinbury', true, 6, { pumps: 2 }),
   // A small served town for the Workshop (M47): somewhere to place what's made.
   buildings: () => town('lessonbuildings', 'Maker’s Green', true, 5, { pumps: 2 }),

@@ -624,6 +624,7 @@ async function boot(): Promise<void> {
     if (!lesson && !workshopTown) void game.timelapse.begin(save?.meta.timelapse ?? null, !save);
     // City Life: the residents its save says are followed, the paper's issues, the sticker book.
     if (!lesson && !workshopTown) game.life.begin(save?.meta ?? null);
+    else if (lesson?.life) game.life.begin(null, true);
     // The players' own models the city's buildings wear (M46), checked and kept as a friend's would be.
     if (save?.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(save.meta.models));
     // A new city takes the player's seasons and weather settings (M22); saves and scenarios keep theirs.

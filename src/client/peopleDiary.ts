@@ -7,8 +7,10 @@
  */
 import { CIVIC } from '../data/civic';
 import { AGES, DIARY, DIARY_FACTS, DIARY_REST, FOLLOW, type DiaryKind, type Stage } from '../data/people';
-import { FESTIVAL, type FestivalId } from '../data/festivals';
+import { FESTIVAL, FESTIVAL_IDS, type FestivalId, type FinalKind } from '../data/festivals';
+import { BEACH } from '../data/waterLife';
 import { MILESTONES } from '../data/progression';
+import { GRID_CELL, GRID_RES } from '../data/world';
 import { ZONE_C, ZONE_R } from '../data/zones';
 import type { FrameDiff } from '../sim/protocol';
 import type { HomeFacts } from '../sim/systems/homeFacts';
@@ -143,6 +145,9 @@ const SMALL: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
   'summer',
   'autumn',
   'winter',
+  'desert',
+  'island',
+  'beachDay',
 ]);
 /** News of any kind, which everybody could write of: a few in a month, and no two people in the same words. */
 const NEWS: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
@@ -158,13 +163,33 @@ const NEWS: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
   'matchWon',
   'matchLost',
   'matchDrawn',
+  'finalLost',
+  'bottom',
+  'notBottom',
   'title',
   'launch',
-  'festival',
+  ...FESTIVAL_IDS,
+  'festivalOff',
   'ferry',
+  'beachShut',
+  'beachOpen',
+  'flashFlood',
   'battle',
 ]);
 const NEWS_A_MONTH = 3;
+/** What the whole town was out for: there is still the rest of their life to write about (`quietMonth`). */
+const PARTIES: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
+  ...FESTIVAL_IDS,
+  'festivalOff',
+  'match',
+  'matchWon',
+  'matchLost',
+  'matchDrawn',
+  'finalLost',
+  'bottom',
+  'notBottom',
+  'title',
+]);
 /** Months before the same words are fit to use again. */
 const FRESH = 48;
 
@@ -363,12 +388,14 @@ export function hear(
   for (const e of events)
     for (const f of list) {
       if (f.gone || !f.at) continue;
-      const told = newsOf(town, f, e, tick);
-      if (told) write(town, f, told.kind, tick, told.facts, list);
+      // (The first of the ways to tell it that they haven't written of lately.)
+      for (const told of newsOf(town, f, e, tick))
+        if (write(town, f, told.kind, told.tick ?? tick, told.facts, list)) break;
     }
 }
 
-type Told = { kind: DiaryKind; facts?: DiaryEntry['facts'] } | null;
+/** News as it would go in somebody's diary; `tick`: when it was, if that was not now. */
+type Told = { kind: DiaryKind; facts?: DiaryEntry['facts']; tick?: number };
 
 /** How far off something new is still "by us" (m). */
 const REACH = { shop: 170, work: 220, homes: 80, park: 450, school: 900, service: 700, fire: 90 };
@@ -378,7 +405,17 @@ function newsOf(
   f: Followed,
   e: { kind: string; id: number; info?: Record<string, number | string> },
   tick: number,
-): Told {
+): Told[] {
+  const told = tell(town, f, e, tick);
+  return Array.isArray(told) ? told : told ? [told] : [];
+}
+
+function tell(
+  town: Town,
+  f: Followed,
+  e: { kind: string; id: number; info?: Record<string, number | string> },
+  tick: number,
+): Told | Told[] | null {
   const w = town.world;
   const at = f.at!;
   const { home } = f.id;
@@ -423,7 +460,9 @@ function newsOf(
     case 'weather': {
       // (By their place in `WEATHER_KINDS`: 3 a storm, 4 snow, 6 a heatwave.)
       const kind = ({ 3: 'storm', 4: 'snow', 6: 'heat' } as const)[e.id as 3 | 4 | 6];
-      return kind && half(2) ? { kind } : null;
+      // (A heatwave in the middle of winter has nobody's feet in the washing-up bowl.)
+      if (!kind || !half(2) || (kind === 'heat' && w.stats.weather.temp < 24)) return null;
+      return kind === 'heat' && sunny(town, f) ? [{ kind: 'beachDay' }, { kind }] : { kind };
     }
     case 'milestone': {
       const m = MILESTONES[e.id];
@@ -434,26 +473,50 @@ function newsOf(
     case 'electionWon':
     case 'electionLost':
       return half(4) ? { kind: 'vote' } : null;
-    case 'matchDay':
-      return half(5) ? { kind: 'match' } : null;
     case 'matchResult': {
-      if (!half(6)) return null;
       const [ours, theirs] = [Number(e.info?.home) || 0, Number(e.info?.away) || 0];
-      return {
-        kind: ours > theirs ? 'matchWon' : ours < theirs ? 'matchLost' : 'matchDrawn',
-        facts: { them: String(e.info?.them ?? 'the visitors'), score: `${ours}–${theirs}` },
+      const pens = String(e.info?.pens ?? '');
+      const [p, q] = pens.split('–').map(Number);
+      const by = ours - theirs || (p || 0) - (q || 0);
+      const final = e.info?.cup as FinalKind | undefined;
+      // (Finals day is everybody's: a cup or a plate won is written of as it is lifted, `titleWon`.)
+      // (Some people live for it, and some hardly notice there is a team.)
+      const keen = [70, 30, 0][rollOf(seedIn(town), f.id, 320) % 3]!;
+      const goes = rollOf(seedIn(town), f.id, 321 + monthOf(tick)) % 100 < keen;
+      if (final ? final !== 'spoon' && by > 0 : !goes) return null;
+      const facts = {
+        them: String(e.info?.them ?? 'the visitors'),
+        // (As it is said: the winners' goals first.)
+        score: `${Math.max(ours, theirs)}–${Math.min(ours, theirs)}${pens ? ', on penalties' : ''}`,
       };
+      if (final === 'spoon') return { kind: by > 0 ? 'notBottom' : 'bottom', facts };
+      if (final === 'cup') return { kind: 'finalLost', facts };
+      return [
+        { kind: by > 0 ? 'matchWon' : by < 0 ? 'matchLost' : 'matchDrawn', facts },
+        { kind: 'match', facts: {} },
+      ];
     }
-    case 'titleWon':
-      return half(7) ? { kind: 'title', facts: { title: String(e.info?.title ?? 'cup') } } : null;
+    case 'titleWon': {
+      const title = String(e.info?.title ?? '');
+      return title === 'spoon' ? null : { kind: 'title', facts: { title } };
+    }
     case 'launch':
       return half(8) ? { kind: 'launch' } : null;
-    case 'festival': {
-      const name = FESTIVAL.get(e.info?.festival as FestivalId)?.name;
-      return name && half(9) ? { kind: 'festival', facts: { festival: name } } : null;
+    // (Once it is over: it is dated by its last hour, for two of them end as the month does.)
+    case 'festivalOver': {
+      const id = e.info?.festival as FestivalId;
+      return FESTIVAL.has(id) && half(9) ? { kind: id, tick: tick - 2 * TICKS_PER_HOUR } : null;
     }
+    case 'festivalOff':
+      return FESTIVAL.has(e.info?.festival as FestivalId) && half(9) ? { kind: 'festivalOff' } : null;
     case 'ferryStarted':
-      return half(10) ? { kind: 'ferry' } : null;
+      return { kind: 'ferry' };
+    case 'beachDirty':
+      return half(12) ? { kind: 'beachShut' } : null;
+    case 'beachClean':
+      return half(13) ? { kind: 'beachOpen' } : null;
+    case 'flashFlood':
+      return half(14) ? { kind: 'flashFlood' } : null;
     case 'battleEnded':
       return half(11) ? { kind: 'battle' } : null;
     default:
@@ -482,7 +545,7 @@ export function newMonth(town: Town, f: Followed, tick: number, others: readonly
 }
 
 /**
- * Two months of nothing: a word on the season, or whatever was on their mind (which is their home's own good
+ * Two months of nothing, or three of nothing but parties and matches: a word on the season, or whatever was on their mind (which is their home's own good
  * and bad points, `mindOf`), if they haven't said it lately, and nobody else has.
  */
 function quietMonth(
@@ -494,7 +557,9 @@ function quietMonth(
 ): void {
   const month = monthOf(tick);
   const last = f.diary.at(-1);
-  if (last && month - monthOf(last.tick) < 2) return;
+  const own = f.diary.findLast((e) => !PARTIES.has(e.kind));
+  const ago = (e?: DiaryEntry) => (e ? month - monthOf(e.tick) : Infinity);
+  if (ago(last) < 2 && (ago(last) < 1 || ago(own) < 3)) return;
   const seed = seedIn(town);
   const p = personOf(seed, f.id, tick);
   const thought = (): boolean => {
@@ -506,12 +571,29 @@ function quietMonth(
     if (heard(f, FRESH) || others.some((o) => heard(o, 6))) return false;
     return write(town, f, 'thought', tick, { said }, others);
   };
-  const { season, winter, temp } = town.world.stats.weather;
-  const now = winter > 0 ? 'winter' : season;
-  // (A winter in a warm land has no frost to write of.)
-  const word = () => (now !== 'winter' || temp < 10) && write(town, f, now, tick, {}, others);
+  const { season, winter, temp, climate } = town.world.stats.weather;
+  // (The desert and the islands have no frost to write of, and no leaves to sweep.)
+  const land = climate === 'arid' ? 'desert' : climate === 'tropical' ? 'island' : season;
+  const now = winter > 0 ? 'winter' : land;
+  const word = () =>
+    (sunny(town, f) && write(town, f, 'beachDay', tick, {}, others)) ||
+    ((now !== 'winter' || temp < 10) && write(town, f, now, tick, {}, others));
   if (rollOf(seed, f.id, 900 + month) % 2) void (thought() || word());
   else void (word() || thought());
+}
+
+/** Beach weather, and open sand near enough to walk to. */
+function sunny(town: Town, f: Followed): boolean {
+  const { world } = town;
+  const { kind, temp } = world.stats.weather;
+  if (!world.beach || !f.at || (temp < BEACH.warm && kind !== 'heat') || kind === 'rain' || kind === 'storm')
+    return false;
+  const reach = Math.floor(BEACH.walk / GRID_CELL);
+  const [i, j] = [Math.floor(f.at.x / GRID_CELL), Math.floor(f.at.z / GRID_CELL)];
+  for (let y = Math.max(0, j - reach); y <= Math.min(GRID_RES - 1, j + reach); y++)
+    for (let x = Math.max(0, i - reach); x <= Math.min(GRID_RES - 1, i + reach); x++)
+      if (world.beach[y * GRID_RES + x] === 1 && Math.hypot(x - i, y - j) <= reach) return true;
+  return false;
 }
 
 /** Months since they last wrote of any of these. */
@@ -590,21 +672,22 @@ function stepOn(town: Town, f: Followed, facts: HomeFacts, tick: number, others:
       const place = at === null ? null : jobPlace(town, at);
       if (at === null || !place) return;
       f.work = at;
+      const where = { place: placeName(town, at) ?? 'place', street: streetOf(town, at) };
+      const left = f.diary.findLast((e) => e.kind === 'laidOff')?.facts;
+      const back = left?.place === where.place && left.at === where.street;
       write(
         town,
         f,
-        'job',
+        back ? 'jobBack' : 'job',
         tick,
-        {
-          a: withArticle(jobAt(town, p, place)),
-          place: placeName(town, at) ?? 'place',
-          street: streetOf(town, at),
-        },
+        back ? where : { a: withArticle(jobAt(town, p, place)), ...where },
         others,
       );
-    } else if (!hasWork(town, p, facts, 0.1) && since(f, tick, 'job', 'jobAway', 'met') >= 4) {
+    } else if (!hasWork(town, p, facts, 0.1) && since(f, tick, 'job', 'jobAway', 'jobBack', 'met') >= 4) {
+      const place = f.work > 0 ? placeName(town, f.work) : null;
+      const was: DiaryEntry['facts'] = place ? { place, at: streetOf(town, f.work) } : {};
       f.work = NO_WORK;
-      write(town, f, 'laidOff', tick, {}, others);
+      write(town, f, 'laidOff', tick, was, others);
     }
     return;
   }

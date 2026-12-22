@@ -724,6 +724,12 @@ export class CameraController {
       g.x = f.x;
       g.z = f.z;
     } else {
+      if (this.followYaw !== null) {
+        // It may have gone round and round: back to within a turn, or the next move would unwind them all.
+        const turns = Math.round(g.yaw / (2 * Math.PI)) * 2 * Math.PI;
+        g.yaw -= turns;
+        this.current.yaw -= turns;
+      }
       this.followYaw = null;
       this.followOffset = 0;
     }

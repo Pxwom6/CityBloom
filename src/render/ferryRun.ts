@@ -201,6 +201,30 @@ export class FerryRun {
     out.z = z + (hx / h) * s;
   }
 
+  /**
+   * The next moment, from a tick on, when as many boats as ever do lie at a pier each: where a storm keeps them.
+   */
+  inPort(from: number): number {
+    const o: FerryPose = { x: 0, z: 0, heading: 0, speed: 0, leg: 0, d: 0, dir: 1 };
+    let best = from;
+    let most = -1;
+    for (let t = from; t < from + this.period; t += 2) {
+      const piers = new Set<number>();
+      for (let k = 0; k < this.boats; k++) {
+        // (And for the while it takes the line's clock to stop.)
+        this.at(k, t + EASE * 1.5, o);
+        const stays = !o.speed;
+        this.at(k, t, o);
+        if (stays && !o.speed) piers.add(o.d > 0 ? o.leg + 1 : o.leg);
+      }
+      if (piers.size <= most) continue;
+      most = piers.size;
+      best = t;
+      if (most === this.boats) break;
+    }
+    return best;
+  }
+
   /** Where boat `k` is at a tick of the display clock. */
   at(k: number, tick: number, out: FerryPose): void {
     const n = this.legs.length;
@@ -269,15 +293,38 @@ export class GiveWay {
   rate = 1;
   private readonly o: FerryPose = { x: 0, z: 0, heading: 0, speed: 0, leg: 0, d: 0, dir: 1 };
 
-  /** On by `dt` ticks to `tick`; the boats are then where `run.at(k, tick - lag)` has them. */
-  step(run: FerryRun, tick: number, dt: number, ships: readonly Ship[]): void {
+  /** A storm (City Life): when they are all in, by their own clock. */
+  private port: number | null = null;
+
+  /** Are the boats lying in port until a storm has passed? Those with nowhere to lie are out of sight. */
+  get lying(): boolean {
+    return this.port !== null && this.rate < 0.5;
+  }
+
+  /**
+   * On by `dt` ticks to `tick`; the boats are then where `run.at(k, tick - lag)` has them. In a storm (`stay`)
+   * they go on to the next pier and lie there until it is over.
+   */
+  step(run: FerryRun, tick: number, dt: number, ships: readonly Ship[], stay = false): void {
     // (A jump in the clock: the city was fast-forwarded, or loaded.)
     if (dt < 0 || dt > 60) {
       this.lag = 0;
-      this.rate = 1;
+      this.rate = stay ? 0 : 1;
+      this.port = null;
+      // (Fast-forwarded into a storm: they are in already.)
+      if (stay) {
+        this.port = run.inPort(tick) - run.period;
+        this.lag = tick - this.port;
+      }
       return;
     }
-    const want = this.meets(run, tick - this.lag, ships) ? 0 : this.lag > 0 ? HURRY : 1;
+    if (!stay && this.port !== null) {
+      // Off again, no later than one time round behind.
+      this.port = null;
+      this.lag %= run.period;
+    } else if (stay) this.port ??= run.inPort(tick - this.lag);
+    const held = this.port !== null && tick - this.lag >= this.port;
+    const want = held || this.meets(run, tick - this.lag, ships) ? 0 : this.lag > 0 && !stay ? HURRY : 1;
     this.rate += (want - this.rate) * (1 - Math.exp(-dt / EASE));
     this.lag = Math.max(0, this.lag + dt * (1 - this.rate));
   }

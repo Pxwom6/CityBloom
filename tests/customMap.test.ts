@@ -154,8 +154,9 @@ describe('the country beyond a map of the player’s own', () => {
     }
   });
 
-  it('comes down to the water at the city limit where a neighbouring island runs into it', () => {
-    // (Seed s17: the generator's island beyond the east limit ends there, 12 m above the sea in the map.)
+  it('meets the islands’ own sea at the city limit, with no neighbouring island cut off there', () => {
+    // (Seed s17: the generator's island beyond the east limit ended there, 12 m above the sea in the map. It
+    // stands off it now, and the page has nothing left to put right.)
     const w = new ClientWorld(Sim.create({ seed: 's17', preset: 'islands' }).snapshot());
     let cut = 0;
     let worst = 0;
@@ -164,7 +165,7 @@ describe('the country beyond a map of the player’s own', () => {
       worst = Math.max(worst, Math.abs(w.heightAt(MAP_SIZE + 0.5, s) - w.heightAt(MAP_SIZE, s)));
       expect(w.heightAt(MAP_SIZE + 140, s)).toBe(w.gen.height(MAP_SIZE + 140, s));
     }
-    expect(cut).toBeGreaterThan(10);
+    expect(cut).toBeLessThan(0.7);
     expect(worst).toBeLessThan(0.7);
   });
 

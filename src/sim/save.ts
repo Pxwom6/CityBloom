@@ -392,6 +392,17 @@ function repairState(state: SimState): void {
   // is dropped, so no page asks a room for a name it would refuse (every player loads the same save).
   for (const c of state.civics.values())
     if (c.look !== undefined && !(typeof c.look === 'string' && LOOK_HASH.test(c.look))) delete c.look;
+  // City Life: who crosses by ferry, a line at a time; anything that isn't two counts is dropped.
+  const { transit } = state;
+  if (transit.crossing !== undefined) {
+    const count = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
+    const ok =
+      transit.crossing instanceof Map &&
+      [...transit.crossing].every(
+        ([id, use]) => count(id) && Array.isArray(use) && use.length === 2 && use.every(count),
+      );
+    if (!ok) delete transit.crossing;
+  }
   // City Life: a festival there isn't, or a beach of the wrong size, is dropped the same way.
   if (state.festivals) repairFestivals(state.festivals);
   if (state.beach && !(state.beach instanceof Uint8Array && state.beach.length === GRID_RES * GRID_RES))

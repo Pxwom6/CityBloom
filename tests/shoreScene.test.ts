@@ -29,7 +29,8 @@ describe('a beach on the islands', () => {
 
   it('fills its sand down to the sea, however far the flats run out', () => {
     expect(cells.length).toBeGreaterThan(30);
-    const wide = cells.filter((c) => sandRun(h, c.x, c.z) > 34);
+    // (The flats that lay dry below the shore line went on for 60 m; what is left runs a cell's width and more.)
+    const wide = cells.filter((c) => sandRun(h, c.x, c.z) > 18);
     expect(wide.length).toBeGreaterThan(5);
     let near = 0;
     for (const c of wide) {

@@ -248,8 +248,9 @@ export class MatchRound {
       COMMUTE.maxCommute,
       (u, cost) => {
         const via = boats?.visit(dijkstra, u, cost) ?? null;
-        const way = via && { via, trip: boats!.trip(node, via, u, rides) };
         const jobs = this.jobsAt.get(u);
+        const way =
+          via && (jobs || this.shopsAt.has(u)) ? { via, trip: boats!.trip(node, via, u, rides) } : null;
         if (jobs && workersLeft > 0) {
           for (const j of jobs) {
             if (j.open <= 0 || workersLeft <= 0 || !live(j.b)) continue;

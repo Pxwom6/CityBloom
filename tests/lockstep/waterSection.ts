@@ -12,6 +12,7 @@ import { checksum } from '../../src/sim/sync';
 import { beachCells, sandyCell } from '../../src/sim/systems/waterLeisure';
 import { TICKS_PER_MONTH } from '../../src/sim/time';
 import { ferryWays } from '../../src/sim/systems/ferries';
+import { ferryTown } from '../ferryTown';
 import { buildTown } from '../helpers';
 import { placeOnShore, riverTown } from '../waterTown';
 import type { Note } from './lifeSection';
@@ -87,5 +88,29 @@ function runFerries(note: Note): string[] {
     riders.push([...sim.state.transit.riders].map(([id, n]) => `${id}:${n}`).join());
   }
   out.push(riders.join(' '), `${sim.hash()} ${checksum(sim)}`);
+  return [...out, ...runIsle(note)];
+}
+
+/** An island only a ferry reaches: where its piers went, who crossed, round by round, and a storm. */
+function runIsle(note: Note): string[] {
+  const sim = Sim.create({ seed: 'isle2', preset: 'islands', disasters: false });
+  sim.testMode = true;
+  const town = ferryTown(sim);
+  const out = [`isle ${town.piers.join()} ${town.isle.length} roads ${town.over} m ${sim.hash()}`];
+  const over: string[] = [];
+  for (let k = 0; k < 6; k++) {
+    if (k === 4) {
+      const storm: Command = { type: 'cheat', cheat: 'weather', kind: 'storm', strength: 0.8, hours: 4 };
+      note(storm, sim.dispatch(storm));
+    }
+    sim.advance(TICKS_PER_MONTH / 3);
+    over.push(JSON.stringify([[...(sim.state.transit.crossing ?? [])], sim.boatsTo(town.isle[0]!)]));
+  }
+  checkInvariants(sim);
+  sim.finishMatching();
+  const back = Sim.fromSave(JSON.parse(JSON.stringify(sim.save('Life', true))) as ReturnType<Sim['save']>);
+  back.advance(TICKS_PER_MONTH / 2);
+  sim.advance(TICKS_PER_MONTH / 2);
+  out.push(over.join(' '), `${sim.hash()} ${back.hash() === sim.hash()} ${checksum(sim)}`);
   return out;
 }

@@ -992,6 +992,19 @@ export const TIPS: Tip[] = [
       [...g.world.civics.values()].some((c) => c.def === 'stadium' && c.stage === undefined),
   },
   {
+    // On the islands, once there is a town to spread out from.
+    id: 'nextIsland',
+    text:
+      'The next island is yours to settle. A bridge carries everything to it. A ferry, with a pier (Transit) ' +
+      'on each shore, carries people and vans: homes and shops grow over there while it has room, on power, ' +
+      'water and services of the island’s own.',
+    when: (g) =>
+      onLand(g, 'islands') &&
+      reached(g, 2_000) &&
+      !hasCivic(g, (d) => !!CIVIC.get(d)?.ferry) &&
+      !g.challengeDef,
+  },
+  {
     // One pier, and no line yet.
     id: 'ferry',
     text:

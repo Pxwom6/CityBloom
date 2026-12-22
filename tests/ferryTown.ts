@@ -12,6 +12,7 @@ import {
   placeOnRoads,
   type PierSite,
 } from '../src/sim/ai/isles';
+import { DMath } from '../src/sim/dmath';
 import { BState, type Building } from '../src/sim/world/buildings';
 import { buildTown, connectPoint, placeAlong } from './helpers';
 
@@ -110,7 +111,7 @@ export function ferryTown(sim: Sim, opts: { industry?: boolean; piers?: boolean 
         figuresOf: (other) => figures(other, roadsOn(piece)),
         spare: (other) =>
           sites
-            .filter((s) => s.piece === own && Math.hypot(s.mid.x - from.mid.x, s.mid.z - from.mid.z) > 90)
+            .filter((s) => s.piece === own && DMath.hypot(s.mid.x - from.mid.x, s.mid.z - from.mid.z) > 90)
             .map((s) => ({ s, d: fromRoads(other, s, home) }))
             .filter((x) => x.d < Infinity)
             .sort((p, q) => p.d - q.d)[0]?.s,

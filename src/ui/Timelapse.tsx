@@ -341,6 +341,7 @@ export function TimelapseCard() {
         poster: URL.createObjectURL(v.last),
         tag: `${seconds}s-${view}`,
       });
+      game.life.stickers.count('videos');
     } catch (e) {
       setWhy(e instanceof Error ? e.message : String(e));
     } finally {

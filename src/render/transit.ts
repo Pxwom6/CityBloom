@@ -16,6 +16,7 @@ import { ROAD_TYPES } from '../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
 import { ModelBuilder, type ModelData } from './assets/builder';
 import { uploadInstances } from './geom';
+import { busPaint, lookVersion } from './looks';
 import { LoopLines } from './loopLines';
 import { RoadFlow, type Mover } from './roadFlow';
 import { LONG, type HeightOn } from './roadShape';
@@ -62,9 +63,20 @@ function tramStopModel(): ModelData {
 /** A bus, 11 m long and facing +x: its body, and the windows that light up after dark. */
 function busModel(): { body: ModelData; panes: ModelData } {
   const m = new ModelBuilder();
-  const yellow = new Color('#f2b31b');
+  const paint = busPaint();
   const dark = new Color('#2f3b48');
-  m.box(-5.5, 5.5, 0.55, 3.05, -1.15, 1.15, yellow, new Color('#f6cf6a'));
+  m.box(
+    -5.5,
+    5.5,
+    0.55,
+    3.05,
+    -1.15,
+    1.15,
+    paint?.body ?? new Color('#f2b31b'),
+    paint?.roof ?? new Color('#f6cf6a'),
+  );
+  if (paint?.hoops)
+    for (const x of [-4.4, -1.9, 0.6, 3.1]) m.box(x, x + 1.1, 0.6, 3.07, -1.16, 1.16, paint.hoops);
   m.box(-5.5, 5.5, 0.4, 0.62, -1.17, 1.17, dark);
   m.box(-3.6, -1.2, 3.05, 3.25, -0.8, 0.8, new Color('#d9dcde'));
   // Doors at the kerb side, and lamps at both ends.
@@ -179,7 +191,16 @@ export class TransitRenderer {
     this.tramStops.instanceMatrix.needsUpdate = true;
   }
 
+  /** The looks as the buses were painted (the sticker book, City Life). */
+  private worn = lookVersion();
+
   update(displayTick: number): void {
+    if (this.worn !== lookVersion()) {
+      this.worn = lookVersion();
+      const bus = busModel();
+      this.buses.geometry.dispose();
+      this.buses.geometry = vehicleGeometry(bus.body, bus.panes);
+    }
     if (this.version !== this.world.transitVersion) {
       this.version = this.world.transitVersion;
       this.rebuild();

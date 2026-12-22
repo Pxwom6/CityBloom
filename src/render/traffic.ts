@@ -15,6 +15,7 @@ import type { TripSample } from '../sim/systems/traffic';
 import type { Leg } from '../sim/systems/graph';
 import { ModelBuilder, type ModelData } from './assets/builder';
 import { uploadInstances } from './geom';
+import { carPaints, lookVersion } from './looks';
 import { Mover, RoadFlow } from './roadFlow';
 import { INNER, LONG, OUTER, type HeightOn } from './roadShape';
 import { VehicleLights } from './vehicleLights';
@@ -95,7 +96,7 @@ export class Car extends Mover {
     readonly trip: TripSample,
     legs: Leg[],
     readonly model: ModelName,
-    readonly color: Color,
+    public color: Color,
     readonly lane: number,
   ) {
     const s = SIZE[model];
@@ -230,7 +231,7 @@ export class TrafficRenderer {
     const freight = trip.purpose === 'freight' || trip.purpose === 'export' || trip.purpose === 'import';
     const r = Math.random();
     const model: ModelName = freight ? 'truck' : r < 0.55 ? 'sedan' : r < 0.85 ? 'hatch' : 'van';
-    const paint = freight ? TRUCK_PAINT : PAINT;
+    const paint = freight ? TRUCK_PAINT : (carPaints() ?? PAINT);
     let legs = back ? (trip.back ?? reversed(trip.legs)) : trip.legs;
     if (!this.world.netState.segments.has(legs[0]!.seg)) return;
     const closed = this.flow.closedStreets;
@@ -258,7 +259,18 @@ export class TrafficRenderer {
     this.flow.add(c, 0, t);
   }
 
+  /** The looks as the cars out now were painted (the sticker book, City Life). */
+  private worn = 0;
+
+  /** A look put on or taken off: the cars already out are painted at once. */
+  private repaint(): void {
+    this.worn = lookVersion();
+    const paint = carPaints() ?? PAINT;
+    for (const c of this.cars) if (c.model !== 'truck') c.color = paint[c.id % paint.length]!;
+  }
+
   update(displayTick: number): void {
+    if (this.worn !== lookVersion()) this.repaint();
     const dt = this.lastTick < 0 ? 0 : Math.max(0, Math.min(30, displayTick - this.lastTick));
     this.lastTick = displayTick;
     const hour = hourOfDay(displayTick);

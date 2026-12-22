@@ -3,6 +3,7 @@ import type { ClientWorld, NetChanges } from '../client/world';
 import { ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import { CELL, ROWS, ZONE_C, ZONE_R } from '../data/zones';
 import { GeoBuffer, mergeChunks, type GeoChunk } from './geoBuffer';
+import { benchPaint, lookVersion, townFlag, type FlagPiece } from './looks';
 import type { RoadRenderer } from './roads';
 import type { Box } from '../sim/world/spatial';
 
@@ -21,6 +22,7 @@ const IRON = new Color('#4a4f55');
 const BIN = new Color('#4d7a58');
 const LID = new Color('#3a3f44');
 const STONE = new Color('#d9d3c6');
+const POLE = new Color('#e8ebee');
 const BUSH = new Color('#5f9a4c');
 const BUSH_TOP = new Color('#78b25a');
 
@@ -72,10 +74,30 @@ function box(
 }
 
 /** A bench facing the road, seat and back on two iron legs (about 40 triangles). */
-function bench(out: GeoBuffer, f: Frame): void {
+function bench(out: GeoBuffer, f: Frame, wood: Color): void {
   for (const u of [-0.72, 0.72]) box(out, f, u - 0.05, u + 0.05, -0.2, 0.26, 0, 0.42, IRON);
-  box(out, f, -0.9, 0.9, -0.22, 0.2, 0.42, 0.5, WOOD);
-  box(out, f, -0.9, 0.9, 0.2, 0.28, 0.5, 0.95, WOOD);
+  box(out, f, -0.9, 0.9, -0.22, 0.2, 0.42, 0.5, wood);
+  box(out, f, -0.9, 0.9, 0.2, 0.28, 0.5, 0.95, wood);
+}
+
+/**
+ * The town's flag on its pole (the sticker book's; about 60 triangles), flying out over the kerb at a slant,
+ * so it is seen both from along the street and from across it, and well above a bus.
+ */
+function flagpole(out: GeoBuffer, f: Frame, flag: FlagPiece[]): void {
+  box(out, f, -0.2, 0.2, -0.2, 0.2, 0, 0.3, STONE);
+  box(out, f, -0.06, 0.06, -0.06, 0.06, 0.3, 6.6, POLE);
+  const [dx, dz] = [f.tx * 0.75 - f.nx * 0.66, f.tz * 0.75 - f.nz * 0.66];
+  const at = (u: number, y: number) => [
+    f.x + dx * (0.06 + u * 2.7),
+    f.y + 6.4 - y * 1.8,
+    f.z + dz * (0.06 + u * 2.7),
+  ];
+  for (const p of flag) {
+    const [a, b, c, d] = [at(p.x0, p.y0), at(p.x1, p.y0), at(p.x1, p.y1), at(p.x0, p.y1)];
+    out.quad(a, b, c, d, p.colour, false);
+    out.quad(a, d, c, b, p.colour, false);
+  }
 }
 
 /** A litter bin with a dark lid (20 triangles). */
@@ -107,6 +129,8 @@ export class StreetProps {
   private dirtyChunks = new Set<number>();
   private transitVersion = -1;
   private stopSegs = new Set<number>();
+  /** What the player wore when these were built (the sticker book's looks, City Life). */
+  private worn = 0;
   count = 0;
 
   constructor(
@@ -143,6 +167,11 @@ export class StreetProps {
       for (const id of now) if (!this.stopSegs.has(id)) this.dirty.add(id);
       for (const id of this.stopSegs) if (!now.has(id)) this.dirty.add(id);
       this.stopSegs = now;
+    }
+    if (this.worn !== lookVersion()) {
+      this.worn = lookVersion();
+      this.keys.clear();
+      for (const id of this.world.netState.segments.keys()) this.dirty.add(id);
     }
     if (this.dirty.size) this.flush();
     this.group.visible = on && cameraDistance < 900;
@@ -224,6 +253,7 @@ export class StreetProps {
     const wide = seg.type !== 'street';
     const [trimA, trimB] = this.roads.trims.get(id) ?? [0, 0];
     const buf = new GeoBuffer(1024);
+    const flag = townFlag();
     let count = 0;
     for (const side of [1, -1] as const) {
       const blk = st.blocks.get((side === 1 ? seg.left : seg.right) ?? -1);
@@ -251,7 +281,9 @@ export class StreetProps {
         const z = pt.z + nz * v;
         const f: Frame = { x, y: w.roadHeight(id, d, x, z) + WALK, z, tx: tan.x, tz: tan.z, nx, nz };
         if (what === 'bench') {
-          bench(buf, f);
+          bench(buf, f, benchPaint(id + k) ?? WOOD);
+          // The town's flag, by every other bench.
+          if (flag && j % 4 === 0) flagpole(buf, { ...f, x: x - tan.x * 1.9, z: z - tan.z * 1.9 }, flag);
           bin(buf, { ...f, x: x + tan.x * 1.6, z: z + tan.z * 1.6 });
           count += 2;
         } else if (what === 'planter') {

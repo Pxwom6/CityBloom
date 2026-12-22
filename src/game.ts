@@ -2152,7 +2152,9 @@ export class Game {
         }
       } else if (e.kind === 'achievement') {
         const a = ACHIEVEMENTS[e.id];
-        if (a) this.notice(`achievement:${a.id}`, `Achievement: ${a.name}. ${a.blurb}`, 'ok');
+        // (A sticker the book hasn't got is the news: this notice is only kept.)
+        const say = !(a && this.life.stickers.willStick(a.id));
+        if (a) this.notice(`achievement:${a.id}`, `Achievement: ${a.name}. ${a.blurb}`, 'ok', undefined, say);
       } else if (e.kind === 'disaster') this.disasterNotice(e.id);
       else if (e.kind === 'disasterOver' && e.info) this.disasterReport(e.info);
       else if (e.kind === 'collapsed') this.notice('collapsed', 'A building collapsed.', 'bad', at, false);

@@ -42,9 +42,9 @@
   --tint-soft: rgba(122, 91, 208, 0.13);
 }
 .mscreen[data-tint='orange'] {
-  --tint: #c15a0a;
+  --tint: #bd570a;
   --tint-deep: #a34e0c;
-  --tint-soft: rgba(193, 90, 10, 0.13);
+  --tint-soft: rgba(189, 87, 10, 0.13);
 }
 .mscreen[data-tint='green'] {
   --tint: #26824f;

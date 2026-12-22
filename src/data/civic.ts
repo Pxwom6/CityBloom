@@ -921,6 +921,13 @@ export const SERVICES = {
    */
   emergencyPerCase: 0.15,
   emergencyPollutedMax: 0.00008,
+  /**
+   * The first weekly challenge (`relay/week.ts`: 53 begins on Monday 11 January 2027) played by that
+   * limit, the hourly retry and the arrival check. The towns of earlier ones keep the calls as they
+   * were, so a run posted before the game was updated still replays to the same town. It must be a week
+   * that begins after the update is out: later does no harm, sooner drops runs from the board.
+   */
+  emergencyChallengeWeek: 53,
   /** Rubble is cleared automatically after this many hours. */
   rubbleClearHours: 36,
 };

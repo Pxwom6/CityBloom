@@ -89,11 +89,25 @@ export function dispatch(
 }
 
 /**
+ * Does the town of a weekly challenge keep the rules it was set with (`emergencyChallengeWeek`)? Then a
+ * call is tried once, by any ambulance however far, and pollution makes calls without a limit: until its
+ * challenge ends, as its run records it. A town played on after that is like any other.
+ */
+function firstRules(sim: Sim): boolean {
+  const s = sim.state;
+  const week = s.options.challenge?.week;
+  if (week === undefined || week >= SERVICES.emergencyChallengeWeek) return false;
+  const end = s.scenario?.end ?? -1;
+  return end < 0 || s.tick <= end;
+}
+
+/**
  * Send an ambulance to an emergency if one can be there in time. A free one too far off stays for the
  * patients it can save, and the call is tried again every hour until its time is up.
  */
 export function callAmbulance(sim: Sim, inc: Incident): void {
-  const v = dispatch(sim, 'health', 'ambulance', inc.building, inc.id, inc.deadline);
+  const by = firstRules(sim) ? Infinity : inc.deadline;
+  const v = dispatch(sim, 'health', 'ambulance', inc.building, inc.id, by);
   if (v) inc.responder = v.id;
 }
 
@@ -124,11 +138,10 @@ export function ignite(sim: Sim, b: Building): void {
  * cases are left out: under a plume they would make a flood of calls, each unanswered one a resident lost.
  */
 export function emergencyChance(sim: Sim, b: Building): number {
-  const polluted = Math.min(
-    SERVICES.emergencyPollutedMax,
-    SERVICES.emergencyPerCase * (usualSicknessRate(sim, b) - HEALTH.baseRate),
-  );
-  return Math.min(0.3, SERVICES.emergencyRate * b.pop + (b.pop - b.sick) * polluted);
+  const well = b.pop - b.sick;
+  let polluted = SERVICES.emergencyPerCase * well * (usualSicknessRate(sim, b) - HEALTH.baseRate);
+  if (!firstRules(sim)) polluted = Math.min(polluted, SERVICES.emergencyPollutedMax * well);
+  return Math.min(0.3, SERVICES.emergencyRate * b.pop + polluted);
 }
 
 /** Medical emergencies no ambulance is on its way to, in the order the calls came in. */
@@ -167,7 +180,7 @@ export function incidentsHour(sim: Sim): void {
   const engines = new Set<number>();
   for (const v of s.vehicles.values()) if (v.kind === 'fire') engines.add(v.target);
   for (const id of s.burning) if (!engines.has(id)) dispatch(sim, 'fire', 'fire', id);
-  for (const inc of waitingEmergencies(sim)) callAmbulance(sim, inc);
+  if (!firstRules(sim)) for (const inc of waitingEmergencies(sim)) callAmbulance(sim, inc);
   for (const b of [...s.buildings.values()]) {
     if (b.state !== BState.Active && b.state !== BState.Abandoned) continue;
     if (b.fire <= 0 && rng.chance(fireRisk(sim, b))) ignite(sim, b);

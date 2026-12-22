@@ -1,0 +1,282 @@
+{
+  "v": 1,
+  "week": 52,
+  "def": {
+    "id": "week-52",
+    "name": "Balanced books: tight budget",
+    "blurb": "Money in the bank and a town that pays its way.",
+    "brief": "Money in the bank and a town that pays its way. Start with $45,000, three quarters of the usual. You have 4 years.",
+    "save": "",
+    "months": 48,
+    "stars": [
+      { "months": 24, "label": "Within two years" },
+      { "months": 18, "label": "Within eighteen months" }
+    ],
+    "goals": [
+      { "measure": "treasury", "label": "$5,000 in the bank", "min": 5000 },
+      { "measure": "population", "label": "750 residents", "min": 750 }
+    ],
+    "limits": [],
+    "disasters": false,
+    "elections": false,
+    "hints": ["Keep services lean at first and let taxes build up."],
+    "week": 52,
+    "seed": "cr3",
+    "preset": "river",
+    "template": "books",
+    "twist": "budget",
+    "funds": 45000,
+    "extra": {
+      "measure": "treasury",
+      "perMille": 50,
+      "cap": 3000,
+      "label": "a point for every $20 in the bank"
+    }
+  },
+  "entries": [
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "avenue",
+        "points": [
+          { "x": 24, "z": 1050 },
+          { "x": 504, "z": 1050 }
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 120, "z": 890 },
+          { "x": 120, "z": 1210 }
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 216, "z": 890 },
+          { "x": 216, "z": 1210 }
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 312, "z": 890 },
+          { "x": 312, "z": 1210 }
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "buildRoad",
+        "road": "street",
+        "points": [
+          { "x": 408, "z": 890 },
+          { "x": 408, "z": 1210 }
+        ]
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "zone",
+        "zone": "R",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 950 },
+            { "x": 504, "z": 950 }
+          ],
+          "radius": 70
+        }
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "zone",
+        "zone": "C",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 1070 },
+            { "x": 504, "z": 1070 }
+          ],
+          "radius": 22
+        }
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "zone",
+        "zone": "R",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 44, "z": 1140 },
+            { "x": 264, "z": 1140 }
+          ],
+          "radius": 50
+        }
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "zone",
+        "zone": "I",
+        "area": {
+          "kind": "brush",
+          "points": [
+            { "x": 284, "z": 1160 },
+            { "x": 504, "z": 1160 }
+          ],
+          "radius": 50
+        }
+      }
+    },
+    {
+      "tick": 0,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "park_small",
+        "x": 236.00000000000006,
+        "z": 1031,
+        "angle": 0,
+        "side": 1
+      }
+    },
+    {
+      "tick": 360,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "wind",
+        "x": 422.5,
+        "z": 1070,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 360,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "pump",
+        "x": 326.5,
+        "z": 910,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 360,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "septic",
+        "x": 394.5,
+        "z": 1069,
+        "angle": 1.5707963267948966,
+        "side": -1
+      }
+    },
+    {
+      "tick": 720,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "wind",
+        "x": 422.5,
+        "z": 1090,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 1800,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "wind",
+        "x": 393.5,
+        "z": 1090,
+        "angle": 1.5707963267948966,
+        "side": -1
+      }
+    },
+    { "tick": 2160, "cmd": { "type": "takeLoan", "amount": 25000 } },
+    {
+      "tick": 2520,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "pump",
+        "x": 134.5,
+        "z": 910,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 2520,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "septic",
+        "x": 421.49999999999994,
+        "z": 1109,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 2520,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "firestation",
+        "x": 426.5,
+        "z": 914,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    },
+    {
+      "tick": 2880,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "wind",
+        "x": 393.5,
+        "z": 1110,
+        "angle": 1.5707963267948966,
+        "side": -1
+      }
+    },
+    {
+      "tick": 5760,
+      "cmd": { "type": "placeBuilding", "def": "clinic", "x": 238, "z": 1071, "angle": 0, "side": -1 }
+    },
+    {
+      "tick": 8280,
+      "cmd": {
+        "type": "placeBuilding",
+        "def": "wind",
+        "x": 422.5,
+        "z": 1130,
+        "angle": 1.5707963267948966,
+        "side": 1
+      }
+    }
+  ],
+  "end": 11100,
+  "hash": "ff23b289",
+  "score": 7304
+}

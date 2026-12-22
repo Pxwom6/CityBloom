@@ -1,0 +1,324 @@
+[
+ {
+  "id": "traffic-gridlock",
+  "title": "By the first afternoon every car in my small town has stopped, and they never move again",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "Main menu, Load, import Saves/Ashton.citybloom (1,331 residents, no trams, no roundabouts), press speed 3 and wait about 40 s (04:00 to 22:00). In the browser at 1280x800: 119 of 119 cars stuck at 13:48, 167 of 167 at 21:48. Then at speed 1 for 5 s, 167 of 167 cars had not moved half a metre. Script: hunt/w/moves/r10.mjs. A grid town with an avenue tram (seed goods, scripts/dev/railshot.mjs layout) locks by 21:00 on day 1 and is still locked two game days later (190 of 190), tram included (hunt/w/moves/d.mjs plain).",
+  "why": "The streets fill bumper to bumper at midnight and nothing moves for days, while the sim says traffic is fine. Ashton is the size of a new player's first town. The demo town (27k) and Town20k do not lock, which is why it has gone unnoticed.",
+  "files": [
+   "src/render/traffic.ts:578",
+   "src/render/traffic.ts:614",
+   "src/render/traffic.ts:690",
+   "src/render/traffic.ts:650"
+  ],
+  "fix": "Two causes, both confirmed. (1) A car drives to the middle of a plain junction, finds the next road backed up, and waits there. Each step it calls mayEnter again and renews its own claim, so no other road can ever cross. Fix: treat 'plain' like 'crossing'. At the stop line, ask roomAhead(next leg, info.stop + SPACING) before mayEnter, and let a car already past the line go on without claiming again. (2) roomAhead counts a tram within 10.5 m of the node in any direction, so cars wait for a tram on the other side that is waiting for them. Fix: test points along the car's own lane on the next road. I tried both in a patched copy (/private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/moves/traffic2.ts): Ashton, the region town and the tram town ran 3 days with no lock and emptied at night. Test: load Saves/Ashton.citybloom headless, run TrafficRenderer for 24 game hours, expect no car with waited > 300 at 03:00.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/ashton-jam.png ; headless logs /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/moves/jam-Ashton.citybloom.log (before) and jam2-Ashton.citybloom.log (patched)",
+  "verdict": {
+   "id": "traffic-gridlock",
+   "real": true,
+   "severity": "high",
+   "reason": "Reproduced in my own run on the served build. I imported Saves/Ashton.citybloom and ran it at speed 3: 89 of 89 cars were stuck by 13:42 and 168 of 168 by 20:54, still 168 at 22:12. At speed 1 for 5 s, 168 of 168 cars had not moved half a metre (shots/check-traffic/ashton.png shows full streets at 23:14). Headless on the shipped code at a 60 fps step (0.133 tick), Ashton stays locked for more than two game days: 156 of 156 at 04:00 on the second day, 180 of 180 at 08:00 on the third. One softening: at a coarser step (0.4 tick) the first jam cleared by the next morning, though cars jammed again on the second day, so 'never move again' holds at a normal frame rate only. I reran the finder's patched copy: Ashton and the tram town both empty at night with no lock. The finder's saved jam2-rail log still shows a lock and does not match the current patch; my rerun does not lock. DECISIONS (M19) describes simple queueing rules but does not accept a gridlock, and Known issues does not list it.",
+   "cause": "src/render/traffic.ts:615 leaves a car waiting in the middle of a plain junction while the next road is full. Each step it passes the 'blocked' test at 578 again and mayEnter renews its own claim at 690, so no other road ever crosses. Only a level crossing checks for room before entering (557 and 580). Second cause, with trams: 650 in roomAhead counts a tram within span + 3 m (10.5 m) of the node in any direction."
+  }
+ },
+ {
+  "id": "follow-camera-spins",
+  "title": "Riding with a bus heading down the map, the camera whirls round and round",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "Photo mode, follow a bus, car or person driving straight towards +z (away from north), for example down any straight north-south street. Seen on the tram town (hunt/w/moves/rail.citybloom at tick 5830, camera at 344,1000, tool-photo, followNearest(['bus']), speed 1), 1280x800. Script: hunt/w/moves/r5.mjs.",
+  "why": "The bus drives dead straight, but the view swings past its front, side and back several times a second. The ride is unusable and unpleasant to watch, and one of the four grid directions triggers it.",
+  "files": [
+   "src/game.ts:2770",
+   "src/render/camera.ts:706",
+   "src/render/camera.ts:727"
+  ],
+  "fix": "l.yaw = atan2(-dx, -dz) flips between +pi and -pi when dx is about 0, and the camera eases the long way round each time. Take the turn from the last yaw instead: l.yaw += wrap(newYaw - l.yaw) into -pi..pi. Test: feed photoFrame a target moving along +z with dx of +/-1e-9 and expect the goal yaw never to change by more than 0.1 a frame.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-fbbus.png (first 10 pictures, 150 ms apart; the camera's yaw read 3.14, -3.14, 3.14 ... while the bus moved only in z)",
+  "verdict": {
+   "id": "follow-camera-spins",
+   "real": true,
+   "severity": "high",
+   "reason": "Reproduced. In photo mode at tick 5830 I followed the nearest bus (x fixed at 341.6, z rising steadily). The pictures (shots/check-traffic/S-fbus.png) show the view swing past its rear, side and front and back again, twice within 2.5 s of dead-straight driving. Following vehicles for 40 s, the target yaw flipped between +3.14 and -3.14 over 100 times on a bus heading +z, and 35 to 49 times on each car heading +z; heading -x or -z the largest step was 0.09. It does not happen on every +z ride: in one of my runs a bus kept the sign of dx and the view stayed steady, but the turn from +z to +x still went the long way round. Note that getCamera() reports the goal yaw, not the drawn one; the pictures prove the drawn view whirls. Photo mode is not a main screen, but this breaks following for one of the four street directions.",
+   "cause": "src/game.ts:2770 sets l.yaw = atan2(-dx, -dz), which jumps between +pi and -pi when dx is about 0. src/render/camera.ts:706 copies it into the goal and camera.ts:727 eases towards it with no wrap."
+  }
+ },
+ {
+  "id": "bus-through-train",
+  "title": "The bus drives through the lowered barriers and straight through the train",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "A bus line whose route uses a street that crosses a railway with a train line (hunt/w/moves/rail.citybloom, built by hunt/w/moves/town.ts rail). Advance to tick 5962, camera at 344,700 distance 75, speed 1. Script: hunt/w/moves/r1.mjs, 1280x800.",
+  "why": "Cars wait at the barrier while a yellow bus slides out through the side of a moving train. Buses and service vehicles also pass through cars: over one game day 7 to 9 % of bus frames and 9 to 13 % of fire, police, bin-lorry and ambulance frames were inside a visible car.",
+  "files": [
+   "src/render/transit.ts:165",
+   "src/render/vehicles.ts:147"
+  ],
+  "fix": "Buses are placed from the display clock alone and know nothing of crossings, cars or junctions. Give each bus its own place round its loop, as stepTram does for trams: hold short of a crossing in railVehicles.holding and keep behind the car ahead in its lane, and let cars see buses as they see TramBody. For service vehicles, at least have cars ahead in the lane keep clear or pull aside. Test: in the rail town, no bus within 5 m of a crossing node while its barriers are down (today 159 frames in one day).",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-xbus.png ; numbers from hunt/w/moves/q.ts",
+  "verdict": {
+   "id": "bus-through-train",
+   "real": true,
+   "severity": "medium",
+   "reason": "Reproduced at tick 5962: shots/check-traffic/S-xbus.png shows the barriers down and the yellow bus sliding out through the side of the moving train. My rerun of the day count gave the same figures: 159 bus frames on a closed crossing, 0 car frames, 7.2 % of bus frames and 12.9 % of service-vehicle frames inside a visible car. DECISIONS covers cars and trams at crossings and Known issues lists only walkers, so buses were missed rather than chosen. I lowered it from high: it needs a bus route over a railway, and 159 frames is about 2.6 s in a three-minute game day.",
+   "cause": "src/render/transit.ts:165 places each bus from the display clock alone (displayTick * v), with no check for crossings, cars or junctions. src/render/vehicles.ts:147 does the same for service vehicles from the sim's route."
+  }
+ },
+ {
+  "id": "trains-through-each-other",
+  "title": "The passenger train runs right through the goods train",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "Seed goods, a railway from the regional link with two stations and a rail freight terminal on the same line (the railshot layout, built by railTown() in hunt/w/moves/lib.mjs with roundabouts). At 08:00 plus 216 ticks, camera at 420,702 distance 120, speed 1 for 12 s. Script: hunt/w/moves/r7.mjs.",
+  "why": "The white train catches the slower goods train, slides inside it until the two are one jumble, stops inside it at the station, then pops out on the other track. Any line with both stations and a terminal will do this.",
+  "files": [
+   "src/render/railVehicles.ts:511",
+   "src/render/railVehicles.ts:556",
+   "src/render/railVehicles.ts:765"
+  ],
+  "fix": "Every run keeps its own fixed timetable on the same right-hand track (70 km/h and 50 km/h), and nothing compares them. Smallest fix: when a goods run shares track with a passenger run, hold the goods train off the map (or the passenger train at its platform) until the shared stretch is clear, or make each train keep a gap to the one ahead on the same path. Test: in the rail town with freight, sample a day and expect no loco or wagon centre within 12 m of a passenger car on the same track.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-fr.png (goods front at x 490, passenger front at x 401 to 487, both z 702)",
+  "verdict": {
+   "id": "trains-through-each-other",
+   "real": true,
+   "severity": "medium",
+   "reason": "Reproduced in the seed goods town with freight, 216 ticks after 08:00. The passenger front ran from x 173 to 487 on z 702 while the goods front stood at x 490 on the same z 702. The pictures (shots/check-traffic/S-fr.png) show the white train inside the coloured containers, then popping out on the other track. DECISIONS says visible trains are 'pictures of the line, not simulated vehicles', which explains the cause but does not accept trains overlapping, and Known issues does not list it. I lowered it from high: it needs stations and a freight terminal on the same line, and the timetables have to coincide.",
+   "cause": "src/render/railVehicles.ts:511 and 556 onwards put the passenger and goods runs on the same right-hand track, each with its own timetable and speed (526 and 565). locate(run, phase) at 767 places each one without looking at the other."
+  }
+ },
+ {
+  "id": "over-the-roundabout",
+  "title": "Buses and bin lorries drive straight over the grass in the middle of the roundabout",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "Any roundabout on a bus route or a garbage round. Seen at the 14 m ring at 244,1100 in the rail town: advance to tick 6248, camera at 244,1100 distance 75, speed 1 (hunt/w/moves/r1.mjs), and for the bin lorry hunt/w/moves/c.mjs.",
+  "why": "Cars circle the island properly, so a bus or lorry ploughing across the lawn and turning on the spot in the middle is obvious. The roundabout is a tool the game sells to the player.",
+  "files": [
+   "src/render/transit.ts:177",
+   "src/render/vehicles.ts:148",
+   "src/render/railVehicles.ts:432"
+  ],
+  "fix": "Only TrafficRenderer knows about rings (placeOnRing). Share one helper that, for a route position within the ring of a roundabout node, returns the point and heading round the ring anticlockwise from the entry angle to the exit angle, and use it in transit.ts and vehicles.ts. The tram path is sampled the same straight way (read in the code, not seen). Test: a bus loop through a roundabout never has a bus nearer the node than the ring radius minus 3 m (today 572 frames a day).",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-isl.png (bus) and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-ringbus.png (bin lorry, twice)",
+  "verdict": {
+   "id": "over-the-roundabout",
+   "real": true,
+   "severity": "medium",
+   "reason": "Reproduced at tick 6248 at the ring at 244,1100: shots/check-traffic/S-isl.png shows the bus crossing the middle of the grass while cars go round it. The finder's S-ringbus.png shows the bin lorry doing it twice and turning on the spot. My rerun of the day count gave 572 bus frames and 129 service-vehicle frames on the island. No decision or known issue covers it. I lowered it from high: it needs a roundabout on a bus or service route and shows for a small part of the day. The tram part is only read in the code; I did not see it.",
+   "cause": "src/render/transit.ts:177 and src/render/vehicles.ts:147 follow the road centre line through the node with a fixed 2.4 m offset. Only TrafficRenderer.placeOnRing in src/render/traffic.ts knows about rings. railVehicles.ts pathOf (line 432) is sampled the same straight way."
+  }
+ },
+ {
+  "id": "cars-snap-round-corners",
+  "title": "Cars flick round 90 degrees in a single frame at every corner",
+  "kind": "visual",
+  "severity": "high",
+  "seen": true,
+  "steps": "Any plain junction at street zoom, speed 1. Seen at 344,1000 in the seed goods town (hunt/w/moves/b.mjs, camera distance 45). Following a lorry in photo mode shows it best (hunt/w/moves/r3.mjs follow).",
+  "why": "A car reaches the middle of the junction, turns on the spot and hops sideways into its new lane. In 20 s of play with 38 to 159 cars I counted 216 one-frame turns and 114 sideways hops of 3 to 6.2 m. In the follow camera an 8 m lorry goes from tail-on to side-on between two frames. Buses and service vehicles do the same.",
+  "files": [
+   "src/render/traffic.ts:789",
+   "src/render/traffic.ts:792",
+   "src/render/transit.ts:177",
+   "src/render/vehicles.ts:148"
+  ],
+  "fix": "Draw the corner. Within the junction's stop distance of the node, place the vehicle on a quadratic curve from its lane point at the stop line, through where the two lanes meet, to its lane point the same distance along the next road, with the heading from the curve. It is display only, so t and the queueing stay as they are. Use the same helper for buses and service vehicles. Test: drive a car through a right and a left turn at 60 fps, and expect heading change under 0.35 rad and movement under 1.5 m a frame.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-turn.png (white car, pictures 3 and 4) and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-folcar.png (blue lorry, pictures 7 and 8)",
+  "verdict": {
+   "id": "cars-snap-round-corners",
+   "real": true,
+   "severity": "high",
+   "reason": "Reproduced. In 12 s at speed 1 with 156 cars I counted 89 one-frame turns of more than 0.8 rad (mostly 1.57), and 54 of them also hopped more than 3 m sideways, up to 6.0 m. The finder's S-turn.png shows the white car side-on in one picture and turned in the next. No decision covers it. I kept it high because it happens to every car at every plain corner in every town, in the main view, though from far out the cars are small enough that it reads as a flicker.",
+   "cause": "src/render/traffic.ts:789-792 takes the position and heading straight from the current leg's curve and lane offset, so both jump when c.leg increases. The same in src/render/transit.ts:177-184 and src/render/vehicles.ts:147-163."
+  }
+ },
+ {
+  "id": "ship-pirouette",
+  "title": "Container ships tear about at jet speed and spin three-quarters of a turn as they leave the quay",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "A coast town with a working seaport (npx tsx scripts/dev/regiontown.ts out.citybloom, seed port). Load it, advance to tick 7316, camera at 1620,549 distance 420, speed 1 for 3 s. Script: hunt/w/moves/r2.mjs.",
+  "why": "A 120 m ship whirls through 270 degrees in about 2 s, then leaves at 250 m/s, while cars beside it do about 22 m/s. It is the main thing to look at in a seaport, and it looks like a toy flicked across a table.",
+  "files": [
+   "src/render/ports.ts:200",
+   "src/render/ports.ts:203",
+   "src/render/ports.ts:179",
+   "src/render/ports.ts:185"
+  ],
+  "fix": "The turn between 'alongside' and the sailing heading is a raw subtraction, so it is 90 degrees one way and 270 the other. At any quay angle either the arrival or the departure takes the long way. Wrap (alongside - inbound) and (alongside - inbound - pi) into -pi..pi. Slow the trip too: 1,300 m takes 63 ticks, so raise the 180-tick cycle about fivefold or shorten the run and fade the ship in at its far end. Test in tests/ports.test.ts: for quay yaws 0, 90, 180 and 270 degrees, total turning on arrival and on departure is at most 180 degrees, and top speed is under 60 m/s at 1x.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-ship.png (16 pictures over 2.3 s) ; measured top speed 256 m/s",
+  "verdict": {
+   "id": "ship-pirouette",
+   "real": true,
+   "severity": "medium",
+   "reason": "Reproduced in the region town from tick 7316: shots/check-traffic/S-ship.png shows the ship leave the quay and swing about three-quarters of a turn in roughly 2.3 s. I measured a top speed of 255 m/s at speed 1. The arithmetic agrees: the sailing heading is always the quay's yaw plus 90 degrees, so without a wrap either the arrival or the departure always turns 270 degrees. DECISIONS and Known issues mention only the ship's straight line, not the spin or the speed. I lowered it from high: it only shows in a town with a working seaport, a late and optional building.",
+   "cause": "src/render/ports.ts:202-203 interpolate (alongside - inbound) and (alongside - inbound - pi) without wrapping. src/render/ports.ts:179, 185 and 192 cover 1,300 m in 35 % of a 180-tick cycle, about 8 s at speed 1."
+  }
+ },
+ {
+  "id": "plane-rocket",
+  "title": "Planes shoot across the map in a second and a half, then vanish at the end of the runway",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "The same region town with an airport (hunt/w/moves/region.citybloom), advance to tick 7360, camera at 760,487 distance 620, speed 1. Script: hunt/w/moves/r2.mjs.",
+  "why": "At normal speed a plane covers its 1.4 km approach in 1.5 s, more than 900 m/s, and at speed 3 it is a flicker. It lands, rolls to the end of the runway and blinks out, and a moment later another appears from nothing. With two flights running, one takes off head-on at the one landing (x 1173 at 80 m against x 1103 at 41 m).",
+  "files": [
+   "src/render/ports.ts:124",
+   "src/render/ports.ts:133",
+   "src/render/ports.ts:142",
+   "src/render/ports.ts:155"
+  ],
+  "fix": "The whole landing and take-off is squeezed into a period of 40 ticks (5 s). Make it about 240 ticks, let the landed plane taxi off to the apron instead of the 'continue' between 0.42 and 0.55, take off in the same direction as landing so two flights never meet, and scale the plane in and out at the far ends. Test in tests/ports.test.ts: speed under 150 m/s at 1x, and no plane appears or disappears below 100 m height.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-plane.png ; measured 117 m a tick (934 m/s at 8 ticks a second) on approach, top 1,470 m/s climbing out",
+  "verdict": {
+   "id": "plane-rocket",
+   "real": true,
+   "severity": "medium",
+   "reason": "Reproduced from tick 7360. I measured a top speed of 1,423 m/s, and the approach covers 1,400 m in 12 ticks, which is 1.5 s at speed 1 (about 930 m/s). In shots/check-traffic/S-plane.png the plane lands, reaches the end of the runway and is gone in the next picture. The head-on pass is in my positions too: one at x 1173 and 80 m climbing against one at x 1103 and 41 m landing, on the same line. No decision covers the speed.",
+   "cause": "src/render/ports.ts:124 sets a 40-tick period for a landing and a take-off together. 133 and 151 give the 1,400 m and 1,600 m runs, 142 draws nothing between 0.42 and 0.55, and landings and take-offs use the same line in opposite directions."
+  }
+ },
+ {
+  "id": "walkers-in-the-junction",
+  "title": "People stand about in the middle of crossroads and cars drive through them",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "Any busy crossroads at street zoom, speed 1. Seen at 344,1000 in the seed goods town at 08:00, camera distance 42. Script: hunt/w/moves/r6.mjs, first part.",
+  "why": "The junction has zebra crossings, yet up to eight people walk out into the middle of it. A dark van passes straight through a man in yellow. When a walker's route turns, he jumps about 10 m to the next street in one frame (45 jumps in 20 s, median 10.5 m, largest 34 m).",
+  "files": [
+   "src/render/pedestrians.ts:229",
+   "src/render/pedestrians.ts:245"
+  ],
+  "fix": "A walker follows the road's centre line to the node with a sideways offset, so the last half-width of each road is out on the crossing carriageway, and the next road starts from the node again. End each walk at the corner (stop short by the crossing road's half width) and start the next one at the same corner, choosing the side that shares it. Where he must cross, walk him along the zebra. This is not the known issue about walkers on closed crossings. Test: a walker on a route with a left and a right turn never moves more than 1.5 m in a frame, and is on a carriageway only within a crossing's strip.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-walk.png",
+  "verdict": {
+   "id": "walkers-in-the-junction",
+   "real": true,
+   "severity": "medium",
+   "reason": "Seen in a real save as well as the finder's town. In Ashton at 11:05 my picture (shots/check-traffic/walkj.png) shows people standing in the middle of the Fern Street crossroads, off the zebras, one of them against a van. In 15 s I counted 5 one-frame jumps of 7.0 to 7.2 m at street corners; the finder's larger jumps (up to 34 m) are on the wider avenue and I did not reproduce that size. The finder's S-walk.png shows a van passing through a man in yellow. The known issue covers only walkers on a closed level crossing.",
+   "cause": "src/render/pedestrians.ts:240-245 follows the road's centre line all the way to the node with a sideways offset, so the last part of each road lies on the crossing carriageway. At 228 the next leg starts from the node with its own offset, which is the jump."
+  }
+ },
+ {
+  "id": "nothing-stops-at-stops",
+  "title": "Buses never stop at a bus stop, and trains stop for a quarter of a second, then hop onto the other track",
+  "kind": "feel",
+  "severity": "medium",
+  "seen": true,
+  "steps": "Rail town (hunt/w/moves/rail.citybloom). Bus: photo mode, follow a bus for 22 s at speed 1 (hunt/w/moves/r10.mjs, second part). Train: advance to tick 6016, camera at 174,700 distance 95, speed 1 (hunt/w/moves/r1.mjs).",
+  "why": "The player places shelters and stations one by one, and nothing calls at them. The bus passes its own stops at 14 m/s, and in a whole day not one bus frame out of 64,812 was standing still. A train arrives at full speed, freezes for 0.25 s and leaves at full speed. At the end of the line it moves 4 m sideways to the other track between two frames.",
+  "files": [
+   "src/render/transit.ts:165",
+   "src/render/railVehicles.ts:517",
+   "src/render/railVehicles.ts:476"
+  ],
+  "fix": "Give buses a dwell at each stop, as trams have (stopDist is already on the line), and raise the dwells: about 12 ticks for buses and trams, 24 for trains, easing the last 30 m in and out. At a terminus ease the train across between the two offset paths as it sets off, or fade it. Headway and capacity come from the sim, so nothing there changes. Test: over a day each bus is still for at least 8 ticks near each stop, and no train car moves more than 1.5 m a frame at 60 fps.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-rev.png (pictures 2 and 3 are one frame apart) ; bus speeds at stops 14.2 and 14.3 m/s",
+  "verdict": {
+   "id": "nothing-stops-at-stops",
+   "real": true,
+   "severity": "medium",
+   "reason": "Confirmed for both. My rerun of the day count found 0 still frames out of 64,812 bus frames, and the bus code has no dwell at all. For the train at the end of the line, my frame-by-frame record shows it standing at x 132.8 on z 698 for 15 frames (0.25 s), then on z 702 in the very next frame for another 15 before leaving (shots/check-traffic/S-rev.png). Intermediate stops also last 0.25 s. DECISIONS says trams and trains follow a timetable with dwell times, so a pause was meant; nothing says buses should not stop.",
+   "cause": "src/render/transit.ts:165 moves buses at a constant speed round the loop with no stops. src/render/railVehicles.ts:517-518 give trains a dwell of 2 ticks (0.25 s) and put the two directions on opposite tracks, so the train changes track in one frame. Trams have a dwell of 1 tick at about line 476."
+  }
+ },
+ {
+  "id": "flat-on-hills",
+  "title": "On a hill the bus stays level: its nose hangs in the air and its tail sinks into the road",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "Seed hill, highlands preset, the earthshot town with a bus line on the ridge street (hunt/w/moves/town.ts hill). Load it, advance to tick 5849, camera at 660,998 distance 30, tilt -0.1, speed 1. Script: hunt/w/moves/r3.mjs hill.",
+  "why": "The road slopes and the vehicle does not. On a 17 % street the 11 m bus floats 0.9 m at the front and is buried almost 1 m at the back, and it was off by more than 0.3 m for 55 % of its loop. Lorries, cars and service vehicles are drawn the same way.",
+  "files": [
+   "src/render/transit.ts:184",
+   "src/render/traffic.ts:799",
+   "src/render/vehicles.ts:163"
+  ],
+  "fix": "All three set only the heading. Take the road height half a body length ahead and behind (heightOn is already there), pitch the vehicle by that slope and use the mean height. ports.ts already pitches planes this way. Test: on a 12 % street, the wheels at both ends of a bus are within 0.15 m of the road.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-hill.png ; numbers from hunt/w/moves/hillwhen.ts",
+  "verdict": {
+   "id": "flat-on-hills",
+   "real": true,
+   "severity": "low",
+   "reason": "Real: at tick 5849 on the hill street my pictures (shots/check-traffic/S-hill.png) show a level bus on a sloping road, its front wheel off the road and its rear wheels sunk in. I lowered it from medium because the pictures were taken from 30 m with a very low camera. From 100 m at a normal tilt (shots/check-traffic/hill-100.png) it is hard to notice, and it needs a steep street. Cars are shorter, so they are off by less.",
+   "cause": "src/render/transit.ts:184, src/render/vehicles.ts:163 and the car placement in src/render/traffic.ts (heading set at 792, height taken at one point) only turn the vehicle about the vertical axis, with no pitch from the road's slope."
+  }
+ },
+ {
+  "id": "dark-buses-and-trains",
+  "title": "At night cars have headlights, but buses, trams, trains and fire engines run completely dark",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "Rail town after 21:00, speed 1. A bus on Ridge Terrace beside lit cars at 21:18, and the level crossing at 344,700 at 22:00. Scripts: hunt/w/moves/r1.mjs and r9.mjs.",
+  "why": "Every car has white and red lights, so a black train sliding over a crossing and a dark bus in a line of lit cars look unfinished. Trains have a painted window band that never lights. I saw it on buses and trains. Trams and service vehicles have no lights in the code either.",
+  "files": [
+   "src/render/traffic.ts:808",
+   "src/render/transit.ts:184",
+   "src/render/railVehicles.ts:765",
+   "src/render/vehicles.ts:163"
+  ],
+  "fix": "The light points belong to TrafficRenderer and only loop over its cars. Let the bus, rail and service renderers add their front and rear points to the same buffer (it holds 1,440 points, 4 a car), and make the window band of buses, trams and trains glow with the same night value. Blue flashes on police, fire and ambulance would be a cheap extra. Test: at night with one bus and no cars, the light buffer draws 4 points.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-ntrain.png and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/night1.png (yellow bus top left among lit cars)",
+  "verdict": {
+   "id": "dark-buses-and-trains",
+   "real": true,
+   "severity": "medium",
+   "reason": "Reproduced at 21:01 in the rail town. In shots/check-traffic/night1.png the bus and the bin lorry have no lights beside cars with white and red ones. In shots/check-traffic/nighttram.png the tram is dark too, with an unlit window band. The finder's S-ntrain.png shows the dark train on the crossing. I did not see a fire engine at night, but service vehicles all share the same renderer, which has no lights. No decision or known issue covers it.",
+   "cause": "src/render/traffic.ts:808 onwards builds the light points from TrafficRenderer's own cars only. src/render/transit.ts, src/render/vehicles.ts and src/render/railVehicles.ts have no light code, and their materials are plain vertex colours."
+  }
+ },
+ {
+  "id": "sleepers-missing",
+  "title": "The railway loses its sleepers in patches and shows bare rails",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "Seed goods, a railway from the regional link past a station. Load hunt/w/moves/rail.citybloom, camera at 200,700 distance 60, yaw 0.5, tilt 0.3. Script: hunt/w/moves/r8.mjs.",
+  "why": "The wooden sleepers stop in the middle of the track, two thin rails carry on over plain gravel for 20 to 100 m, then the sleepers start again. It looks half built, and it is worst beside stations, where people look.",
+  "files": [
+   "src/render/roadStyle.ts:91",
+   "src/render/roadMesh.ts:59"
+  ],
+  "fix": "The ballast is one strip 12 m wide, drawn straight between its two edges. Where the ground dips in the middle, the ballast lies above the sleepers, which sit only 3 cm over the true ground. In this town 154 of 1,680 sleepers are buried, up to 14 cm deep. Split the ballast into three or four strips (-6..-2, -2..2, 2..6) so it follows the ground where the tracks are, or lift the sleepers from the drawn strip's height. Test: for every rail segment of the rail town, no sleeper is below the strip under it.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/S-slee.png (top left) ; count from hunt/w/moves/slee2.ts",
+  "verdict": {
+   "id": "sleepers-missing",
+   "real": true,
+   "severity": "medium",
+   "reason": "Reproduced: shots/check-traffic/slee1.png shows the sleepers stop beside the station and two bare rails carry on before they start again, on both tracks. It is also plain from 120 m in shots/check-traffic/S-fr.png. My rerun of the count found 154 of 1,680 sleepers under the ballast, up to 0.144 m deep. The cause checks out in the code: the ballast is one flat strip between its two edges, while sleepers sit on the true ground height plus 3 cm.",
+   "cause": "src/render/roadStyle.ts:91 makes the ballast one strip from -tot to +tot, which src/render/roadMesh.ts draws as one quad across. The sleepers' height is taken at their own points plus 0.03 at roadMesh.ts:97, so where the ground dips in the middle the strip covers them."
+  }
+ },
+ {
+  "id": "lorries-in-lorries",
+  "title": "Lorries waiting in a queue are pushed into each other",
+  "kind": "visual",
+  "severity": "low",
+  "seen": true,
+  "steps": "Any industrial street where two lorries queue one behind the other. Seen on the street north of 344,1000 in the rail town at about 10:30, speed 1. Script: hunt/w/moves/r8.mjs, last part.",
+  "why": "The cab of the lorry behind disappears into the box of the one in front, so a queue of lorries looks like one long lump.",
+  "files": [
+   "src/render/traffic.ts:117"
+  ],
+  "fix": "SPACING is 7.5 m centre to centre for everything, but a lorry is 8 m long. Make the gap half of each vehicle's length plus 2.5 m (sedan 4.4, hatch 3.6, van 4.8, lorry 8), used in step, roomAhead and driveRing. Test: two lorries queued at a stop line are at least 8.5 m apart. Today every queued pair is exactly 7.5 m apart (19,288 of 19,288 samples in one day).",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/moves/lorry-crop.png",
+  "verdict": {
+   "id": "lorries-in-lorries",
+   "real": true,
+   "severity": "low",
+   "reason": "Real and visible in my own pictures: in Ashton (shots/check-traffic/walkj.png) the yellow lorry's cab runs into the back of the white lorry, and in shots/check-traffic/nighttram.png three grey lorries queue as one lump. The numbers agree: queued vehicles stop 7.5 m centre to centre and a lorry is 8 m long. The overlap is only half a metre, so 'the cab disappears' overstates it. DECISIONS states the 7.5 m gap as a rule for cars but does not consider lorries. Low is right.",
+   "cause": "src/render/traffic.ts:117 (SPACING = 7.5 for every vehicle, used at 553, in roomAhead and in driveRing), against the 8 m truck model built at line 61."
+  }
+ }
+]

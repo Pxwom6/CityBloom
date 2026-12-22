@@ -1,0 +1,316 @@
+[
+ {
+  "id": "road-step-accepts-cut-off-road",
+  "title": "The tutorial ticks off my first road even though it does not touch the highway, then walks me through a town nobody can ever move into",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "1440x900, http://localhost:4190/CityBloom/?new=1&name=Firstville&tutorial=1&seed=maplewood. Press Next on Welcome, pick the road tool, drag a street from world (150, highwayZ+90) to (330, highwayZ+90), beside the highway stub rather than on it. Wait 3 s. Then zone R, C and I along it and run at 3x for 12 s. Script: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/w/newplayer/r1.mjs",
+  "why": "The card says 'Every road must join the highway', then marks itself done for a road that does not, and a green toast says 'Achievement: Breaking ground. Build your first road off the highway.' The cards go on to homes, jobs and power while population stays 0. The only clues are an amber 'Doesn't join any road' while dragging, a red toast that lasts 5 s, and a small badge on Advisors. The later card 'Watch the first families move in' (done at 40 residents) can then never finish.",
+  "files": [
+   "src/client/tutorial.ts:102",
+   "src/sim/systems/progress.ts:13"
+  ],
+  "fix": "Make the road step done only when a player road is connected to the highway (the page already has ClientWorld.roadIslands(), src/client/world.ts:273), and use the same test for the firstStreet achievement. While a cut-off road exists, the card can say 'That road doesn't reach the highway yet: draw one from the highway's end to it.' Test in tests/tutorial.test.ts: a world with one unlinked street must stay on 'road', and linking it must move on to 'homes'.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/r02-after.png (red 'No road to the highway' and green achievement together, card already on step 3) and r04-later.png (step 5, population 0, 13:12)",
+  "verdict": {
+   "id": "road-step-accepts-cut-off-road",
+   "real": true,
+   "severity": "high",
+   "cause": "src/client/tutorial.ts:102 (the road step is done for any player road) and src/sim/systems/progress.ts:13 (firstStreet uses the same test); neither asks whether the road reaches the highway",
+   "reason": "I ran it on a fresh tutorial city (seed maplewood) and dragged a street from (150, highwayZ+90) to (330, highwayZ+90). Within about a second the tutorial went from 'road' to 'homes', and zoning plus a turbine took it on to step 6 with population 0. The red 'No road to the highway' toast and the green 'Breaking ground. Build your first road off the highway' were up together. After 10 s at 3x the population was still 0, with only an Advisors badge left. DECISIONS P1 deliberately allows building cut-off roads and lists its warnings, but no decision lets the tutorial or the achievement count one. In its favour: there is an amber hint while drawing, the red toast, a small icon on the road and an Urgent advisor line. The card still contradicts its own words, and step 7 cannot finish until the road is linked."
+  }
+ },
+ {
+  "id": "let-time-run-pauses",
+  "title": "The card says press play or the space bar to let time run, but time is already running and the space bar stops it",
+  "kind": "words",
+  "severity": "high",
+  "seen": true,
+  "steps": "1440x900, seed maplewood, tutorial on. Do steps 1 to 6 (road, homes, shops and industry, wind turbine, pump, septic tanks). At step 7 'Let time run' press Space, as told. Script: w/newplayer/a4.mjs",
+  "why": "The arrow points at a play button that is already lit. Pressing Space, the thing the card asks for, set speed 1 to 0 and the clock stood at 14:03 while the card kept saying 'Waiting for you\u2026'. Because the clock runs from the first second, homes also fill while the player is still being taught power and water. My literal playthrough had 14 residents at 14 % approval on the Water card and 0 % approval on 'Let time run', with red badges and 'No water again' thoughts for doing exactly what the cards said.",
+  "files": [
+   "src/client/tutorial.ts:137",
+   "src/main.ts:535",
+   "src/ui/App.tsx:47"
+  ],
+  "fix": "Open a new city that has the tutorial on paused, and leave it paused until this step. Then the card is true, pressing Space starts time, and nobody moves in before there is water. If time is already running when the step comes, use words without the space bar ('Time is running. Speed it up with 2 and 3.'). Test: a new tutorial city has speed 0 at 'road', and pressing Space at the 'time' step leaves speed above 0. The m42 e2e notes 'A new city is already running' and needs changing with it.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/d02-time.png (arrow on the lit play button, approval 0%) and d03-space.png. Measured: speed 1 before Space, 0 after, clock 14:03 both right after and 3 s later",
+  "verdict": {
+   "id": "let-time-run-pauses",
+   "real": true,
+   "severity": "high",
+   "cause": "src/client/tutorial.ts:139 (card words) against src/main.ts:535 in the served build (542 in the working tree now), where a new city starts at speed 1, and src/ui/App.tsx:49, where Space toggles pause",
+   "reason": "I played steps 1 to 6 for real. At 'Let time run' the speed was already 1 and the play button was lit. Pressing Space took speed 1 to 0, the clock stopped at 09:25 and the card kept saying 'Waiting for you\u2026'. A second press started time again. DECISIONS line 152 (a new city starts at normal speed) and M42 ('a step that asks the player to build leaves time alone') make the running clock deliberate, and the m42 e2e notes it too. The card's words were never matched to that. Changing only the words respects those decisions; opening the tutorial paused would overturn them, so it needs a DECISIONS line. I did not see the 0 % approval part myself, because my town was still empty when I reached the card quickly."
+  }
+ },
+ {
+  "id": "abandoned-inspector-no-reason",
+  "title": "I'm told three times to click an abandoned building to see why, and when I click it there is no reason",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "1440x900, a town with abandoned homes (mine, seed maplewood, Sep Year 1, 110 abandoned after a power cut). Click an abandoned house. Script: w/newplayer/p6.mjs",
+  "why": "The toast says 'A building was abandoned. Click it to see why.' The tip says 'the inspector says why (no power, no jobs, crime, pollution\u2026)'. The Planning advisor says 'Click one to see why its people left'. The inspector shows only: Abandoned, Residents 0 / 5, Employed 0, Commute \u2014, Shopping nearby 0%, Bulldoze. It is a dead end just when a new player needs help most.",
+  "files": [
+   "src/sim/sim.ts:3030",
+   "src/ui/Inspector.tsx:1100",
+   "src/client/tutorial.ts:679",
+   "src/game.ts:1808"
+  ],
+  "fix": "buildingDetails returns factors only for active or occupied buildings, and pop is set to 0 on abandonment. Smallest fix: for an abandoned building, compute the same what-if mood that lifecycle() already uses to decide if anyone moves back (src/sim/systems/growth.ts:285-292) and show it as 'What keeps people away'. Better: record the cause when it is abandoned (no power, no water, cut off, or the worst mood factor) and show 'Left because\u2026'. Test: abandon a home by cutting its power and expect buildingDetails to name power.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/p26-abandoned.png",
+  "verdict": {
+   "id": "abandoned-inspector-no-reason",
+   "real": true,
+   "severity": "high",
+   "cause": "src/sim/sim.ts:3030 (factors only for Active or occupied buildings) and src/ui/Inspector.tsx:1230 (the mood section is drawn only when there are factors; the Power and Water rows show only for state 1)",
+   "reason": "I opened a copy of the 3,229-resident town (110 abandoned) and clicked two abandoned cottages. The whole inspector was: Abandoned, Residents 0 / 5, Employed 0, Commute \u2014, Shopping nearby 0%, Bulldoze. Three texts promise a reason: src/game.ts:1808, src/client/tutorial.ts:680 and src/sim/systems/advisors.ts:646. One exception in the code: a building with no road link still shows the 'No road link to the highway' warning. Power, water and mood causes show nothing. I found no decision or known issue covering it."
+  }
+ },
+ {
+  "id": "pump-tool-shows-no-groundwater",
+  "title": "The Water card says the tool shows where the ground water is good, but the tool shows nothing",
+  "kind": "words",
+  "severity": "high",
+  "seen": true,
+  "steps": "1440x900, seed maplewood, tutorial step 6 'Water and sewage'. Pick Water, Groundwater pump, and move over the map. Scripts: w/newplayer/a3.mjs, p5.mjs",
+  "why": "The card reads 'Place a water pump where the ground water is good (the tool shows it)'. With the pump in hand the map is unchanged and the hint is only 'Groundwater pump \u00b7 $5,000 \u00b7 $160/mo upkeep' at every spot. The spot matters: output runs from 30 % to 100 % of the 260 units on the button. In the planned town my only pump gave 140, and nothing said so before I paid.",
+  "files": [
+   "src/client/tutorial.ts:129",
+   "src/tools/placeTool.ts:146",
+   "src/sim/systems/utilities.ts:72"
+  ],
+  "fix": "In PlaceTool.setDef, switch on the existing 'groundwater' data map for defs with groundwater: true, exactly as is already done for ore and oil ('resources') three lines below, and put it away with the tool. Also add the expected output to the hint ('about 140 of 260 water here'). Test: picking the pump makes overlay.active 'groundwater', and picking wind does not.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/c05-pump.png; measured water supply 140 from one pump whose button says 260",
+  "verdict": {
+   "id": "pump-tool-shows-no-groundwater",
+   "real": true,
+   "severity": "medium",
+   "cause": "src/client/tutorial.ts:129 promises it; src/tools/placeTool.ts:154 switches a data map on only for defs with `resource` (ore, oil), never for `groundwater`; the output share is at src/sim/systems/utilities.ts:72",
+   "reason": "With the pump in hand I hovered four spots. Every hint read 'Groundwater pump \u00b7 $5,000 \u00b7 $160/mo upkeep', no data map came on, and the picture shows a plain map. The pump I placed gave 145 of the 260 on its button. The card's claim is false. I lowered it from high: any spot still works and finishes the step, the pump's tooltip does say 'Output depends on the water table (see the groundwater map)', and that map exists under Data maps."
+  }
+ },
+ {
+  "id": "advisor-says-police-cover-city",
+  "title": "The advisor says 'Fire and police cover the city' when I have no police station and a crime has just gone unanswered",
+  "kind": "words",
+  "severity": "medium",
+  "seen": true,
+  "steps": "1440x900, seed maplewood. Build a fire station and a clinic but no police, reach about 400 residents, open Advisors (tutorial step 14 asks for this). Also at 14 residents with no fire station and no police at all. Scripts: w/newplayer/p4.mjs, a3.mjs",
+  "why": "Safety reads 'All good. Safe streets. Fire and police cover the city.' In the same minute the toast said 'A crime went unanswered. Police coverage is thin.' and residents said 'I don't walk home alone after dark any more.' In the 14-resident town it said the same with neither service built. There Health also said 'The sick are cared for: 0 residents unwell' and Education said 'Schools are coping: 0 % schooled', with no clinic and no school. The tutorial calls the advisors 'the first place to look', and this one tells the player not to build the thing the town needs.",
+  "files": [
+   "src/sim/systems/advisors.ts:370",
+   "src/sim/systems/advisors.ts:343",
+   "src/sim/systems/advisors.ts:397"
+  ],
+  "fix": "Only say what is so. The good line should name the services that exist and reach people. With no police station, say 'No police yet: build a police station before crime takes hold' (severity 0 or 1 by town size). Do the same for the health and education good lines when there is no clinic or school. Test: advise() on a town with a fire station and no police must not contain 'police cover'.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/p17-advisors.png (advisor text), p14-coverage.png (the crime toast at the same clock time, 09:07), c02-advisors.png (14 residents, neither service)",
+  "verdict": {
+   "id": "advisor-says-police-cover-city",
+   "real": true,
+   "severity": "medium",
+   "cause": "src/sim/systems/advisors.ts:374 (fixed words whenever there is no other safety advice; nothing looks at police cover), also :397 (the sick) and :444 (schools)",
+   "reason": "I built a town of 168 residents with one fire station and no police, clinic or school. Advisors said 'All good. Safe streets. Fire and police cover the city.' while the thoughts said 'Someone broke into the shop next door', the home's inspector said 'No police nearby -4%', and a 'Police coverage is thin' toast came soon after. With no clinic at all it also said 'The sick are cared for: 0 residents unwell and in care'. That line shows because the unrounded sick count is above 0. The code has a missing-police line only when homes are already declining at 150 or more residents."
+  }
+ },
+ {
+  "id": "tooltip-hides-the-options",
+  "title": "When I pick a tool, its own tooltip covers the choices that just opened",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "1440x900, any city. Click Roads (or Power, Water, Fire\u2026) in the toolbar with the mouse and leave the pointer there. Scripts: w/newplayer/a1.mjs, b6.mjs",
+  "why": "The dark tooltip sits on the options row that opened above the button. Measured by overlap: Roads hides Dirt, Street and Avenue. Power hides Wind, Coal and Gas. Water hides both pumps. Fire and Police hide the only button there is. A new player follows the tutorial's arrow, clicks, and the very thing the card asks for ('Wind is cheap and clean') is behind the tooltip until the mouse moves away.",
+  "files": [
+   "src/ui/Toolbar.tsx:83",
+   "src/ui/styles/main.css:457"
+  ],
+  "fix": "Close the tooltip when its button is clicked (setOpen(false) on a mouse press, open again only on a fresh pointerenter), and don't open it for the tool whose options are showing. Test: click tool-power in e2e and expect no [role=tooltip] overlapping [data-testid=place-options].",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/a07-roadtool.png, s04-tipover.png, b09-powertool.png",
+  "verdict": {
+   "id": "tooltip-hides-the-options",
+   "real": true,
+   "severity": "medium",
+   "cause": "src/ui/Toolbar.tsx:108 (the tip opens on mouse enter and closes only on leave, never on a click) with src/ui/styles/main.css:457 (.tip sits just above the button, where the options row opens)",
+   "reason": "I hovered and clicked each tool, then waited 1.5 s with the pointer still. Counting buttons at least 30 % covered each way: Roads hid Dirt, Street and Avenue; Power hid Wind and Coal; Water hid both pumps; Fire hid Fire station; Zone hid Residential. The picture shows the Power tip over 'Wind turbines' and 'Coal power plant'. It goes as soon as the mouse moves off the button, so medium is right. No decision covers it: P13 only slides tips sideways."
+  }
+ },
+ {
+  "id": "toasts-cover-tool-options",
+  "title": "Notices pop up on top of the tool's options, over the brush slider and half the road modes",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "1440x900, seed maplewood, tutorial on. Drag the first street from the highway, keep the road tool out for a second or two, then open the zone tool. Script: w/newplayer/t1.mjs",
+  "why": "The very first achievement notice covers Upgrade, One-way, Roundabout, Tram track and the grid button, then the zone brush slider, for five seconds, just as the next card sends the player to that bar. A red notice on top of it covers still more of the row and the cursor's hint. Clicks do pass through, but the buttons cannot be read.",
+  "files": [
+   "src/ui/styles/main.css:1946",
+   "src/ui/styles/tokens.css:106"
+  ],
+  "fix": "--toolbar-height is a fixed 4.5rem on a desktop, which is only the lower bar. Measure the whole toolbar wrap, options row included, as Toolbar.tsx:335 already does for a phone, or raise .toasts by the options row's height while one is open. Test: with the road tool out and a toast up at 1440x900, no .subbar button may overlap .toast.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/r02-after.png, b04-zonetool.png, t01-toastroad.png; measured covered: mode-upgrade, mode-oneway, mode-roundabout, mode-tram, draw-oneway, grid-snap, then the brush input",
+  "verdict": {
+   "id": "toasts-cover-tool-options",
+   "real": true,
+   "severity": "medium",
+   "cause": "src/ui/styles/main.css:1949 (.toasts bottom uses --toolbar-height) with src/ui/styles/tokens.css, where that is a fixed 4.5rem on a desktop, the lower bar only; src/ui/Toolbar.tsx measures the real height only on a phone",
+   "reason": "At 1440x900 with the road tool out, one toast covered Freehand, Upgrade, One-way, Roundabout, Tram track, the one-way drawing toggle and the grid button. In the picture the labels are hidden behind it. After placing a turbine, two toasts covered the right end of the power row. This comes up with every notice while a tool's options are open. Clicks pass through, as the find says."
+  }
+ },
+ {
+  "id": "overlaps-after-building",
+  "title": "Every time I build something, a red 'Overlaps another building' appears on top of it",
+  "kind": "feel",
+  "severity": "medium",
+  "seen": true,
+  "steps": "1440x900, seed maplewood. Place a wind turbine or fire station with the mouse and leave the pointer where it is. Scripts: w/newplayer/a2.mjs, p3.mjs",
+  "why": "The build worked, but the player at once sees a red footprint over the new building and a red error at the cursor, with the small green 'Fire station built' far away in the corner. It reads as if the placement failed. The code already says so for touch ('no footprint left on the building just built (it read \"Overlaps another building\")') but only clears it for a finger.",
+  "files": [
+   "src/tools/placeTool.ts:408",
+   "src/tools/placeTool.ts:417"
+  ],
+  "fix": "After a successful build by mouse, clear the ghost too and don't ask for a new preview until the pointer has moved off the new footprint (or by more than a few pixels). The tool stays armed. Test: place a building through the UI without moving the mouse and expect no .tool-hint.bad.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/p11-fireplaced.png, b12-water.png",
+  "verdict": {
+   "id": "overlaps-after-building",
+   "real": true,
+   "severity": "medium",
+   "cause": "src/tools/placeTool.ts:408-417 (the ghost is cleared only for touch; by mouse `this.last = null; void this.refresh()` previews the same spot again, now taken)",
+   "reason": "I placed a wind turbine and left the pointer where it was. At 1.2 s and again 1.5 s later the hint was 'tool-hint bad | Overlaps another building', with a red footprint over the new turbine and the green 'Wind turbines built' far off in the corner. The comment in the code already calls this wrong for a finger. It happens on every mouse placement."
+  }
+ },
+ {
+  "id": "days-against-a-month-calendar",
+  "title": "Warnings count in days, but the clock only shows months, so '72 days' of landfill is really six years",
+  "kind": "words",
+  "severity": "medium",
+  "seen": true,
+  "steps": "1440x900. Reach about 3,000 residents with one landfill and open the Region panel (Shift+N). For the short warnings, let a home go without power and open Advisors. Script: w/newplayer/p6.mjs",
+  "why": "One sunrise to the next moves the date on a whole month (Mar, Apr\u2026), and no screen a peaceful player sees explains that a 'day' is a month. The Region panel says the landfill 'has room for about 72 days' and, right below, 'When winter comes (in 3 months)'. 72 of those days is 72 months. Advisors and the power-cut lesson say homes empty 'after about two days', which is March to May on the date shown, while Finance counts 'Money runs out in N months'. A new player cannot tell how long they have. The war screens already fixed exactly this (warTime says hours, then months).",
+  "files": [
+   "src/ui/Region.tsx:148",
+   "src/sim/systems/advisors.ts:59",
+   "src/sim/systems/advisors.ts:222",
+   "src/client/tutorial.ts:326"
+  ],
+  "fix": "Use the war room's rule everywhere: hours under a day, months above it ('room for about 6 years', 'homes empty after about two months; the first in about 40 hours'). warTime in src/ui/atomView.ts has the wording. Or add one line to the 'Let time run' card: 'Each day and night here is a month.' Test: the Region landfill line and advise() texts contain no 'days'.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/p24-region.png (72 days beside 3 months), c02-advisors.png ('empty after about two days', date 'Mar, Year 1')",
+  "verdict": {
+   "id": "days-against-a-month-calendar",
+   "real": true,
+   "severity": "medium",
+   "cause": "src/ui/Region.tsx:148 (landfill room in days), src/sim/systems/advisors.ts:59-65 and :228 (inHours, 'after about two days'), src/client/tutorial.ts:266 (power-cut lesson)",
+   "reason": "In the 3,229-resident town the Region panel read 'has room for about 72 days' directly above 'When winter comes (in 3 months)'. One game day moves the date on a month (src/ui/Military.tsx:25 and atomView.ts:104 both say so), so 72 days is 72 months on the date shown. I searched the interface and tutorial text and found nothing that tells a peaceful player this. The landfill line is the misleading one. 'About two days' is milder, since it matches the sunrises a player watches and the hours are given near the end. DECISIONS M42 chose the countdown but not a unit that clashes with the calendar."
+  }
+ },
+ {
+  "id": "sunfield-zero-dollars",
+  "title": "The power menu offers a $0 power plant called Sunfield Commons that can never be built in my city",
+  "kind": "bug",
+  "severity": "medium",
+  "seen": true,
+  "steps": "1440x900, any single-player city, population 0. Pick Power, then Sunfield Commons, and move over the map. Script: w/newplayer/a4.mjs",
+  "why": "It is shown unlocked between the locked Solar farm and Nuclear plant, with '$0 to build \u00b7 $0/month upkeep' and no word that it needs friends. During the Power lesson a free plant is the obvious pick. Every spot then says 'Only a city in a shared region can host its great work', which means nothing to someone on their own. DECISIONS.md (M32) says it 'appears with the power plants for that city only', meaning the host's, so this is not the intended behaviour.",
+  "files": [
+   "src/ui/Toolbar.tsx:591",
+   "src/data/civic.ts:207"
+  ],
+  "fix": "Add it to the filter beside railLink and the atom buildings: show a regionProject def only when this city hosts a funded, unbuilt region project. Test: a solo city's Power row has no place-sunfield, and the m32-region e2e still finds it for the host.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/c03-sunfield.png, d01-sunfield.png",
+  "verdict": {
+   "id": "sunfield-zero-dollars",
+   "real": true,
+   "severity": "medium",
+   "cause": "src/ui/Toolbar.tsx:595 (the options filter hides railLink and atom buildings but not `regionProject`); the def is src/data/civic.ts:207, unlocked at 0 and costing $0",
+   "reason": "In a fresh solo city the Power row shows Sunfield Commons as an unlocked button between the locked Solar farm and Nuclear plant. Its tooltip reads '$0 to build \u00b7 $0/month upkeep', with 'every city paying into it' as the only clue. The refusal 'Only a city in a shared region can host its great work' is at src/sim/world/civic.ts:407, and the finder's log shows it at every spot tried. DECISIONS (M32) says it 'appears with the power plants for that city only', meaning the host, so showing it to everyone breaks the stated design."
+  }
+ },
+ {
+  "id": "tutorial-vanishes-after-taxes",
+  "title": "I press Next on the Taxes card and the tutorial disappears",
+  "kind": "feel",
+  "severity": "medium",
+  "seen": true,
+  "steps": "1440x900, tutorial step 10. Click the money to open the budget, open its Taxes tab, press Next on the Taxes card and leave the budget open. Script: w/newplayer/p2.mjs",
+  "why": "The card has only taught the player to open the budget. Next removes the card and its arrow, the budget stays open, and nothing on the screen says the tutorial goes on or that the budget must be closed. The next card ('Keep people safe') is waiting but hidden while any panel is open, so it looks finished or broken.",
+  "files": [
+   "src/ui/Guide.tsx:108",
+   "src/client/tutorialRunner.ts:81"
+  ],
+  "fix": "When Next leaves a step that belongs to a panel (step.panel) and the next step does not use that panel, close the panel. Do the same after the advisors step, or show the hidden card beside the open panel as Taxes does. Test: after Next on 'taxes', game.panel is null and the 'services' card is visible.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/p08-services-open.png (budget open, no card, though the tutorial state is 'services')",
+  "verdict": {
+   "id": "tutorial-vanishes-after-taxes",
+   "real": true,
+   "severity": "medium",
+   "cause": "src/ui/Guide.tsx:108-109 (a card is hidden while any panel but its own is open) with src/client/tutorialRunner.ts:79-93 (next() leaves the panel open)",
+   "reason": "I ran the budget and taxes steps. After Next the tutorial state was 'services', no card or arrow was on screen even 2.5 s later, and the budget stayed open. Closing the budget brought up 'Keep people safe' at once. Nothing on screen says to close the panel. The player will close it sooner or later, so medium stands. By the same rule the card after the advisors step is hidden too; the finder's log shows that as well."
+  }
+ },
+ {
+  "id": "medium-density-zones-unlock",
+  "title": "The Village milestone unlocks 'Medium-density zones', but there is no such zone to pick",
+  "kind": "words",
+  "severity": "medium",
+  "seen": true,
+  "steps": "1440x900. Reach 800 residents, read the milestone banner, then open the zone tool. Scripts: w/newplayer/g1.mjs, p6.mjs",
+  "why": "It is the first thing on the list of what I just won. The zone tool still has only Residential, Commercial, Industrial and Dezone, and none of their tooltips mention density. In fact taller buildings now grow by themselves on the same zones, if the road allows it ('Density up to medium', in the road tooltips only). No card, tip or panel says so, and 'High-density zones' is promised the same way at 5,000.",
+  "files": [
+   "src/data/unlocks.ts:15",
+   "src/data/unlocks.ts:16"
+  ],
+  "fix": "Say what happens: 'Bigger buildings along streets and avenues' and 'Tall buildings along avenues and boulevards'. Add a line to the zone buttons' tooltip: 'Bigger buildings grow here as the city does; the road sets how big.' Test: unlocksAt(800) has no label ending in 'zones'.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/g1-end.png (banner), p22-zone.png (zone tool at 3,229 residents, same three zones)",
+  "verdict": {
+   "id": "medium-density-zones-unlock",
+   "real": true,
+   "severity": "medium",
+   "cause": "src/data/unlocks.ts:15-16",
+   "reason": "The Village banner picture lists 'Medium-density zones' first among the unlocks. In the 3,229-resident town the zone tool still offered only Residential, Commercial, Industrial and Dezone. The code grows denser buildings on the same zones by population and road type (growth.ts, maxDensity in roads.ts). The only words on it are 'Density up to medium' in the road tooltips and 'bigger buildings unlock as you grow' on the last tutorial card. Every player sees this at their first milestone and looks for a zone that is not there."
+  }
+ },
+ {
+  "id": "no-water-tip-wrong-fix",
+  "title": "The 'no water' tip tells me to build a sewage outflow too, which can't go near my town and would foul the water",
+  "kind": "words",
+  "severity": "low",
+  "seen": true,
+  "steps": "1440x900, seed maplewood, tutorial finished, septic tanks built, more than 3 buildings short of water. Read the tip, then try Sewage outflow beside the town. Scripts: w/newplayer/g2.mjs, b5.mjs",
+  "why": "The tip reads 'Some buildings have no water (the drop icon). Place a pump, and a sewage outflow for the waste.' The tutorial had just taught septic tanks for sewage, and I had them. On this map the outflow refuses every spot in town ('Must be next to a river, lake or the sea'). Its own button warns it is 'polluting the ground and water nearby', which is bad advice in the same breath as a new pump.",
+  "files": [
+   "src/client/tutorial.ts:663"
+  ],
+  "fix": "Say only the fix for the problem shown: 'Some buildings have no water (the drop icon). Place another water pump beside a connected road.' Mention sewage only when sewage is short, and then name septic tanks first. Test: the noWater tip's text does not name the outflow.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/s00-outflow.png (refusal hint); tip text logged in w/newplayer/g2.log at population 2,100",
+  "verdict": {
+   "id": "no-water-tip-wrong-fix",
+   "real": true,
+   "severity": "low",
+   "cause": "src/client/tutorial.ts:663",
+   "reason": "With the tutorial over and working septic tanks, I removed the pump. The tip read 'Some buildings have no water (the drop icon). Place a pump, and a sewage outflow for the waste.' The outflow then answered 'Must be next to a river, lake or the sea' at the two spots I could hover in town. Its condition looks only at water, never sewage. Low is right: the pump half is correct, the tip shows once, and on a riverside town an outflow is a fair choice."
+  }
+ },
+ {
+  "id": "ten-minutes-to-work",
+  "title": "A resident says 'Ten minutes to work. Perfect.' and their house says the commute is 1 minute",
+  "kind": "words",
+  "severity": "low",
+  "seen": true,
+  "steps": "1440x900, seed maplewood, about 44 residents. Wait for the thought 'Ten minutes to work. Perfect.' and click it. Script: w/newplayer/b6.mjs",
+  "why": "Clicking a thought opens the home of the person who said it, and the inspector reads 'Commute 1 min'. The Transport advisor in the same kind of town says 'The average commute is 1 minutes.' (sic). It was one of the most repeated lines in the first hour, so the mismatch shows often. By the code, 'Over an hour in traffic every morning' has the same fault: it can start at commutes of about 16 minutes.",
+  "files": [
+   "src/sim/systems/thoughts.ts:107",
+   "src/sim/systems/advisors.ts:618"
+  ],
+  "fix": "Write the lines from the building's own commute, as the no-water line already does ('Two minutes to work. Perfect.', '18 minutes in traffic every morning.'), or drop the number. Use the advisors' plural() helper for 'minute'. Test: a thought from a home with a 60 s commute contains no 'Ten', and the advisor says '1 minute'.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/newplayer/s02-tenminutes.png",
+  "verdict": {
+   "id": "ten-minutes-to-work",
+   "real": true,
+   "severity": "low",
+   "cause": "src/sim/systems/thoughts.ts:107 and :95 (fixed numbers), src/sim/systems/advisors.ts:618 ('minutes' never singular)",
+   "reason": "I clicked 'Ten minutes to work. Perfect.' in my own town of about 160, and the home it opened said 'Commute 1 min'. Advisors said 'The average commute is 1 minutes.' at 152 residents. By src/data/balance.ts:277-280 and the thoughts' 0.02 cut-off, 'Over an hour in traffic every morning' can start at a commute of about 15.6 minutes, as the find says. It is flavour text, so low."
+  }
+ }
+]

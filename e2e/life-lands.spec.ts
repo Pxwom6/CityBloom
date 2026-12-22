@@ -88,22 +88,26 @@ test('City Life: islands and desert among six lands in sight, and a town begun o
     await page.getByTestId('weather').click();
     await shot(page, `life-lands-${land}-start`);
     if (land === 'desert') {
-      // A pump by the highway says what little it would give; one by the river needs no luck.
-      const gives = await page.evaluate(async () => {
-        const g = window.__game!;
-        const { highwayZ: z } = await g.getState();
-        for (const side of [1, -1] as const)
-          for (let dz = 14; dz < 44; dz += 2) {
-            const at = { x: 150, z: z + side * dz, angle: 0 };
-            for (const facing of [1, -1] as const) {
-              const r = await g.preview({ type: 'placeBuilding', def: 'pump', ...at, side: facing });
-              if (r.info?.gives) return r.info.gives as { water: number; of: number };
+      // The old well by the highway waters a first town; out on the open desert a pump says how little it gives.
+      const gives = (x: number) =>
+        page.evaluate(async (x) => {
+          const g = window.__game!;
+          const { highwayZ: z } = await g.getState();
+          for (const side of [1, -1] as const)
+            for (let dz = 14; dz < 44; dz += 2) {
+              const at = { x, z: z + side * dz, angle: 0 };
+              for (const facing of [1, -1] as const) {
+                const r = await g.preview({ type: 'placeBuilding', def: 'pump', ...at, side: facing });
+                if (r.info?.gives) {
+                  const { water, of } = r.info.gives as { water: number; of: number };
+                  return water / of;
+                }
+              }
             }
-          }
-        return null;
-      });
-      expect(gives).not.toBeNull();
-      expect(gives!.water / gives!.of).toBeLessThan(0.45);
+          return NaN;
+        }, x);
+      expect(await gives(120), 'at the well').toBeGreaterThan(0.85);
+      expect(await gives(330), 'past it').toBeLessThan(0.45);
     }
   }
   errs.check();

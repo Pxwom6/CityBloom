@@ -6,6 +6,7 @@ import {
   auditButtons,
   auditText,
   buildTownViaApi,
+  clickMain,
   openGame,
   serveTownViaApi,
   skipGraphicsCheck,
@@ -264,7 +265,13 @@ test('a war city’s top bar at 1280, 1160 and 1100 px, a raid on its way: all o
   test.setTimeout(300_000);
   const errs = watchErrors(page);
   await skipGraphicsCheck(page);
-  await page.goto('./?lesson=war');
+  // (The war lesson's town as a city of the player's own: in the lesson itself City Life has no buttons.)
+  await page.goto('./');
+  await clickMain(page, 'main-load', { timeout: 120_000 });
+  await Promise.all([
+    page.waitForURL(/\?load=/),
+    page.getByTestId('import-file').setInputFiles('public/lessons/war.citybloom'),
+  ]);
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
     timeout: 90_000,
   });

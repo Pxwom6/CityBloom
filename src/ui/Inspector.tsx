@@ -23,6 +23,7 @@ import { moveFee } from '../sim/world/civic';
 import { plural } from '../sim/words';
 import { IconBulldozer, IconMove } from './icons';
 import { percent } from '../data/percent';
+import { FERRY } from '../data/waterLife';
 import { BeachInspector, ShoreFigures } from './WaterLife';
 import type { TransitMode } from '../sim/systems/transit';
 
@@ -56,8 +57,8 @@ function BoatsTo({ seg }: { seg: number }) {
 
 type Crossing = NonNullable<NonNullable<CivicDetails['transit']>['crossing']>;
 /** Is every seat taken by those with no other way over, or the van deck full (as the sim has it: `boatState`)? */
-const ferryFull = (c: Crossing) => c.people >= c.room.people * 0.97;
-const vansFull = (c: Crossing) => c.vans >= c.room.vans * 0.97;
+const ferryFull = (c: Crossing) => c.people >= c.room.people * FERRY.full;
+const vansFull = (c: Crossing) => c.vans >= c.room.vans * FERRY.full;
 
 /** What a ferry means to the place across the water that has nothing else, under its pier's name. */
 function CrossingNote({ c }: { c: Crossing }) {

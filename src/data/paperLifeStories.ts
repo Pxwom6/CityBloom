@@ -443,7 +443,7 @@ export const LIFE_STORIES: readonly Told[] = [
   // ——— The ferry ———
   [
     'ferry',
-    'first',
+    'first !island',
     [
       'First ferry sails',
       'It left on time, turned round once so that everybody could wave, and got there. The driver would like to be called the captain, and now is.',
@@ -457,9 +457,42 @@ export const LIFE_STORIES: readonly Told[] = [
       'The new ferry goes from near {street}, straight over the water. People who used to drive round have been across and back three times, to be sure.',
     ],
   ],
+  // (A shore with a road on it and none to it: only the boat goes there.)
   [
     'ferry',
-    'running',
+    'first island',
+    [
+      'Far shore no longer just a view',
+      'A ferry sails to it now, and there is a street at the other end. The first people to move in went over with a kettle, two chairs and a cat that has asked to be taken home.',
+    ],
+    [
+      'Island joins {town}; timetable attached',
+      'There is no road to it and no plan to miss one. Everything over there arrives by boat, apart from the gulls, who say they were first.',
+    ],
+    [
+      'Estate agent seasick',
+      'He took the first ferry across to show somebody the plots on the far side. She is moving in on Tuesday. He is walking up and down until it stops.',
+    ],
+  ],
+  [
+    'ferry',
+    'running island',
+    [
+      'Islanders make {riders} trips a day',
+      'There is no other way over, so everybody on the ferry knows everybody else on the ferry. Newcomers are given a seat, a biscuit and the news.',
+    ],
+    [
+      'Piano arrives by boat',
+      'It went over on the van deck, and was played on the way. {riders} trips a day are made to the island and back, most of them more quietly.',
+    ],
+    [
+      'Last boat waits for man with cake',
+      'It left four minutes late, and he shared it. {town}’s islanders make {riders} trips a day by ferry, and have asked if he could be late again.',
+    ],
+  ],
+  [
+    'ferry',
+    'running !island',
     [
       '{riders} trips a day by water',
       'Half of the ferry’s passengers sit inside with the {paper}. The other half stand at the front, being the captain.',

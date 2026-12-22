@@ -110,9 +110,6 @@ export interface BoatState {
   vans: boolean;
 }
 
-/** Full from this share of its room on: the last few seats are never the right ones. */
-const FULL = 0.97;
-
 export function boatState(sim: Sim, joins: ReadonlyMap<number, FerryJoin>, part: number): BoatState {
   const out: BoatState = { sails: false, people: false, vans: false };
   if (boatsStayIn(sim)) return out;
@@ -127,8 +124,8 @@ export function boatState(sim: Sim, joins: ReadonlyMap<number, FerryJoin>, part:
     out.sails = true;
     const room = ferryRoom(l);
     const [people, vans] = carried?.get(l.depot) ?? [0, 0];
-    if (people < room.people * FULL) out.people = true;
-    if (vans < room.vans * FULL) out.vans = true;
+    if (people < room.people * FERRY.full) out.people = true;
+    if (vans < room.vans * FERRY.full) out.vans = true;
   }
   if (join.via === null || !out.sails) return out;
   const before = boatState(sim, joins, join.via);

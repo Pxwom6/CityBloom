@@ -22,6 +22,8 @@ export const FERRY = {
    */
   vanShare: 0.1,
   vanSeats: 8,
+  /** Full from this share of its room on: the last few seats are never the right ones. */
+  full: 0.97,
   /** The ground must be at least this deep under a boat's route (m below the water line). */
   depth: -1.2,
   /** Two piers further apart than this by water never share a line (m). */

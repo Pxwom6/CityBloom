@@ -178,12 +178,14 @@ function water(m: MonthNews, add: Add): void {
   const { log, world } = m;
   const w = m.water;
   const started = log.of('ferryStarted').at(-1);
+  // (Somewhere only the boats go.)
+  const island = world.joined?.length ? ['island'] : [];
   if (started)
     add(
       'ferry',
       62,
       {},
-      { tags: ['first'], ...(started.at ? { at: started.at } : {}), span: 140, tone: 'good' },
+      { tags: ['first', ...island], ...(started.at ? { at: started.at } : {}), span: 140, tone: 'good' },
     );
   else if (w && w.riders >= 40) {
     const lines = world.lines.filter((l) => l.mode === 'ferry');
@@ -193,7 +195,7 @@ function water(m: MonthNews, add: Add): void {
       'ferry',
       12,
       { riders: num(w.riders) },
-      { tags: ['running'], ...(pier ? { at: { x: pier.x, z: pier.z } } : {}), span: 120 },
+      { tags: ['running', ...island], ...(pier ? { at: { x: pier.x, z: pier.z } } : {}), span: 120 },
     );
   }
 

@@ -5,6 +5,7 @@ import { DMath } from '../dmath';
 import {
   CAUSEWAY_HEIGHT,
   bankOut,
+  dunesAt,
   DESERT_FLOOR,
   isNewLand,
   landForest,
@@ -293,12 +294,20 @@ export class TerrainGen {
     return landWater(l, this.shoreIn(x, z), bank, this.resourceNoise('water', x, z));
   }
 
-  /** How green the desert is at a point and how much of it is a dry riverbed, each 0 to 1 (null elsewhere). */
-  desertGround(x: number, z: number): { green: number; wash: number } | null {
+  /**
+   * How green the desert is at a point, how much of it is a dry riverbed and how much dunes, each 0 to 1
+   * (null on every other land).
+   */
+  desertGround(x: number, z: number): { green: number; wash: number; dunes: number } | null {
     const l = this.params.land;
     if (l?.kind !== 'desert') return null;
     const bank = bankOut(l, this.nLand, this.params.river!, x, z);
-    return { green: oasis(this.nLand, bank, x, z), wash: washAt(l, this.nLand, x, z)?.k ?? 0 };
+    const out = DMath.hypot(Math.max(0, -x, x - MAP_SIZE), Math.max(0, -z, z - MAP_SIZE));
+    return {
+      green: oasis(this.nLand, bank, x, z),
+      wash: washAt(l, this.nLand, x, z)?.k ?? 0,
+      dunes: Math.min(1, dunesAt(l, this.nLand, x, z, out)),
+    };
   }
 
   resourceNoise(kind: 'water' | 'ore' | 'oil', x: number, z: number): number {
@@ -338,11 +347,13 @@ export function generateTerrain(gen: TerrainGen): TerrainData {
       const hz = sampleHeights(heights, x, z + 8) - sampleHeights(heights, x, z - 8);
       const slope = DMath.hypot(hx, hz) / 16;
       const k = j * GRID_RES + i;
-      const nearWater = Math.min(
-        gen.riverDistance(x, z),
-        Math.max(0, -gen.coastDistance(x, z)),
-        Math.max(0, gen.lakeDistance(x, z)),
-      );
+      const nearWater = land
+        ? 0
+        : Math.min(
+            gen.riverDistance(x, z),
+            Math.max(0, -gen.coastDistance(x, z)),
+            Math.max(0, gen.lakeDistance(x, z)),
+          );
       // Trees: forests on dry, not-too-steep land, thinned near the highway so the start is open.
       let forest = gen.forestNoise(x, z);
       if (h < 1.6 || slope > 0.7) forest = 0;

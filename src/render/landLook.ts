@@ -79,8 +79,9 @@ const TROPICAL: LandLook = {
     // The sand under the shallows, shining up through them, and the dark of the deep.
     riverbed: new Color('#a5dccb'),
     deepBed: new Color('#1c5f86'),
-    rock: new Color('#8d8478'),
-    rockDark: new Color('#6a625a'),
+    // (Coral limestone round the shores; the volcano's own rock is darker: `BASALT`.)
+    rock: new Color('#cdbfa3'),
+    rockDark: new Color('#a8977b'),
   },
   flora: 'tropical',
   arid: false,
@@ -160,13 +161,17 @@ export function landSeason(
 
 /** The colours of a desert's green strip, the grass by its river. */
 export const OASIS = { light: new Color('#a9cf6d'), mid: new Color('#86b653'), wood: new Color('#6a9a4a') };
+/** The islands' old volcano, high on its cone. */
+export const BASALT = new Color('#7d7268');
 /** A dry riverbed's pale silt, and the red a mesa sheds round its foot. */
-export const WASH = new Color('#d9bf94');
+export const WASH = new Color('#e3d2b2');
 export const SCREE = new Color('#d08a5c');
+/** The dunes: pale on their long backs, and in their own shade down the steep side. */
+export const DUNE = { back: new Color('#f3dfb6'), lee: new Color('#cda06a') };
 
-const ground = { green: 0, wash: 0 };
+const ground = { green: 0, wash: 0, dunes: 0 };
 /**
- * What the desert's ground is at a point `h` m up: how green it is and how much of it is dry riverbed. On a
+ * What the desert's ground is at a point `h` m up: how green it is, how much of it is dry riverbed or dunes. On a
  * desert the generator laid out it asks the generator; on a player's own map, low ground is green.
  */
 export function desertGround(
@@ -174,9 +179,10 @@ export function desertGround(
   x: number,
   z: number,
   h: number,
-): { green: number; wash: number } {
+): { green: number; wash: number; dunes: number } {
   const own = gen.desertGround(x, z);
   ground.wash = own?.wash ?? 0;
+  ground.dunes = gen.params.custom ? 0 : (own?.dunes ?? 0);
   ground.green = own && !gen.params.custom ? own.green : (1 - smoothstep(3.4, 5, h)) * (1 - ground.wash);
   return ground;
 }

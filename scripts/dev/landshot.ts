@@ -2,11 +2,13 @@
 // from above, from the highway, along a shore or the river, at the volcano or a mesa.
 // Usage (after `npm run build:test`, or DIST=dir):
 //   npx tsx scripts/dev/landshot.ts <outDir> [--land islands,desert] [--seeds a,b] [--views whole,start,low,water,peak,wash]
-//     [--hours 13] [--season summer] [--quality high] [--size 1280x800] [--save city.citybloom] [--look '{"kind":"storm"}'] [--sheet n]
+//     [--flood] (a flash flood running down each desert's riverbed) [--hours 13] [--season summer] [--quality high] [--size 1280x800] [--save city.citybloom] [--look '{"kind":"storm"}'] [--sheet n]
 import { chromium } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { MAP_SIZE, type MapPreset } from '../../src/data/world';
+// @ts-expect-error (a plain script)
+import { clickMain } from './menu.mjs';
 import { TerrainGen } from '../../src/sim/terrain/generate';
 
 const argv = process.argv.slice(2);
@@ -111,7 +113,7 @@ try {
       if (save) {
         await page.goto(`http://localhost:${PORT}/`);
         await page.waitForFunction(() => (window as never as { __game?: { ready: boolean } }).__game?.ready);
-        await page.getByTestId('main-load').click();
+        await clickMain(page, 'main-load');
         await Promise.all([
           page.waitForURL(/\?load=/),
           page.getByTestId('import-file').setInputFiles({
@@ -145,6 +147,22 @@ try {
       await page.keyboard.press('k');
       await page.addStyleTag({ content: '#ui, #boot { display: none !important; }' });
       const gen = TerrainGen.create(seed, land);
+      if (argv.includes('--flood') && gen.params.land?.kind === 'desert') {
+        // The sim's own way (`flashWarning`) needs a town: this is the water it sends, at its height.
+        const [x, z] = gen.params.land.washes[1]!.points[13]!;
+        await page.evaluate(
+          async (at) => {
+            const g = (
+              window as never as {
+                __game: G & { dispatch(c: object): Promise<object>; advance(n: number): Promise<void> };
+              }
+            ).__game;
+            await g.dispatch({ type: 'disaster', kind: 'flood', at, size: 5.4 });
+            await g.advance(60 * 5);
+          },
+          { x, z },
+        );
+      }
       for (const season of seasons)
         for (const hour of hours) {
           await page.evaluate(

@@ -90,8 +90,8 @@ const SPINE = {
   islands: { from: -24, to: 66, fall: 26 },
   desert: { from: -44, to: 78, fall: 40 },
 };
-/** The highway comes in at this height on the islands' causeways, and the desert's floor lies about here. */
-export const CAUSEWAY_HEIGHT = 4.2;
+/** The highway comes in at this height on the islands' causeways (over most floods), and the desert's floor lies about here. */
+export const CAUSEWAY_HEIGHT = 5.6;
 export const DESERT_FLOOR = 9;
 
 // ———————————————————————————————————————————— Islands ————————————————————————————————————————————
@@ -306,10 +306,16 @@ function islandHeight(l: IslandsLayout, n: LandNoise, x: number, z: number, conn
 // ———————————————————————————————————————————— Desert ————————————————————————————————————————————
 
 /** Distance to a line of points and how far along it (0 to 1) the nearest one is. */
-export function alongPath(points: [number, number][], x: number, z: number): { d: number; t: number } {
+export function alongPath(
+  points: [number, number][],
+  x: number,
+  z: number,
+  from = 0,
+  to = points.length - 2,
+): { d: number; t: number } {
   let best = Infinity;
   let at = 0;
-  for (let i = 0; i < points.length - 1; i++) {
+  for (let i = from; i <= to; i++) {
     const [ax, az] = points[i]!;
     const [bx, bz] = points[i + 1]!;
     if (x < Math.min(ax, bx) - best || x > Math.max(ax, bx) + best) continue;
@@ -369,7 +375,7 @@ function riverAt(points: [number, number][], z: number): number {
   return lerp(points[i]![0], points[i + 1]![0], f - i);
 }
 
-/** Metres from the desert's river bank or its pool's (negative: in the water), exact within some 300 m. */
+/** Metres from the desert's river bank or its pool's (negative: in the water), exact within some 400 m. */
 export function bankOut(
   l: DesertLayout,
   n: LandNoise,
@@ -380,6 +386,9 @@ export function bankOut(
   const pts = river.points;
   let d2 = Infinity;
   const mid = Math.floor((z - RIVER_FROM) / RIVER_STEP);
+  // Far out in the desert it only matters that the river is far.
+  const here = pts[clamp(mid, 0, pts.length - 1)]!;
+  if (Math.abs(x - here[0]) > 700) return 450;
   // Its points are a step apart down the map, so only the few by this line can be near.
   for (let i = Math.max(0, mid - 4); i <= Math.min(pts.length - 2, mid + 4); i++) {
     const [ax, az] = pts[i]!;
@@ -474,8 +483,10 @@ export function layDesert(rng: Rng, river: [number, number][], connectZ: number)
   for (let k = 0; k < 6; k++) sizes.push([rng.range(24, 42), rng.range(34, 62), 0]);
   for (const [r, h, step] of sizes)
     for (let k = 0; k < 26; k++) {
-      const x = rng.range(60, MAP_SIZE + 60);
-      const z = rng.range(-40, MAP_SIZE + 40);
+      // (Whole on the map: across its edge the coarse ground beyond meets a cliff badly.)
+      const edge = r * 1.3 + 60;
+      const x = rng.range(edge, MAP_SIZE - edge);
+      const z = rng.range(edge, MAP_SIZE - edge);
       const m = mesa(x, z, r, h, step);
       if (!clearOf(x, z, Math.max(m.rx, m.rz) + 40)) continue;
       mesas.push(m);
@@ -517,11 +528,16 @@ export function washAt(
   for (const w of l.washes) {
     const b = w.box;
     if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
-    const { d, t } = alongPath(w.points, x, z);
+    // Its points are evenly spaced across the map, so only the few by this line can be near.
+    const last = w.points.length - 1;
+    const x0 = w.points[0]![0];
+    const mid = Math.floor(((x - x0) / (w.points[last]![0] - x0)) * last);
+    const { d, t } = alongPath(w.points, x, z, clamp(mid - 1, 0, last - 1), clamp(mid + 1, 0, last - 1));
+    if (d >= w.halfWidth * 1.2 + 32) continue;
     const half = w.halfWidth * (0.75 + 0.45 * t) + 5 * n.detail.noise(x / 80 - 7, z / 80);
-    if (d >= half + 36) continue;
+    if (d >= half + 27) continue;
     return {
-      k: 1 - smoothstep(half, half + 36, d),
+      k: 1 - smoothstep(half, half + 27, d),
       bed: lerp(6.1, 2.2, smoothstep(0, 1, t)) + 0.35 * n.detail.noise(x / 40, z / 40),
     };
   }
@@ -539,6 +555,14 @@ function duneHeight(n: LandNoise, x: number, z: number): number {
   );
 }
 
+/** How much of a dune field a point `out` m beyond the map (0: on it) lies in: 0 to 1, more far off. */
+export function dunesAt(l: DesertLayout, n: LandNoise, x: number, z: number, out: number): number {
+  const own = 1 - smoothstep(l.dunes.r * 0.55, l.dunes.r, DMath.hypot(x - l.dunes.x, z - l.dunes.z));
+  if (out <= 0) return own;
+  const far = smoothstep(120, 700, out) * smoothstep(-0.1, 0.3, n.base.noise(x / 2600 + 9, z / 2600)) * 1.3;
+  return Math.max(own, far);
+}
+
 function desertHeight(
   l: DesertLayout,
   n: LandNoise,
@@ -551,13 +575,9 @@ function desertHeight(
   const ox = Math.max(0, -x, x - MAP_SIZE);
   const oz = Math.max(0, -z, z - MAP_SIZE);
   const out = DMath.hypot(ox, oz);
-  let sand = 1 - smoothstep(l.dunes.r * 0.55, l.dunes.r, DMath.hypot(x - l.dunes.x, z - l.dunes.z));
+  const sand = dunesAt(l, n, x, z, out);
   if (out > 0) {
-    // Beyond the map: more dunes, and tablelands in steps, higher the farther off.
-    sand = Math.max(
-      sand,
-      smoothstep(120, 700, out) * smoothstep(-0.1, 0.3, n.base.noise(x / 2600 + 9, z / 2600)) * 1.5,
-    );
+    // Beyond the map: tablelands in steps, higher the farther off.
     const country = n.base.fbm(x / 1150 + 21, z / 1150, 4) + 0.2 * smoothstep(900, 2700, out);
     const tier = 34 + 44 * smoothstep(400, 1800, out);
     h +=
@@ -565,7 +585,7 @@ function desertHeight(
       tier *
       (smoothstep(0.2, 0.25, country) + smoothstep(0.38, 0.43, country) + smoothstep(0.55, 0.6, country));
   }
-  if (sand > 0) h += sand * 7.5 * duneHeight(n, x, z);
+  if (sand > 0) h += sand * 13 * duneHeight(n, x, z);
   let rock = 0;
   let rough = 0;
   const ragged = () => (rough ||= 17 * n.detail.noise(x / 74, z / 74) + 6 * n.hills.noise(x / 37, z / 37));
@@ -585,7 +605,8 @@ function desertHeight(
     }
   }
   h += rock;
-  const bank = bankOut(l, n, river, x, z);
+  // (Beyond the map the ground is drawn coarsely: a channel as narrow as the river's own would break up.)
+  const bank = bankOut(l, n, river, x, z) - 20 * smoothstep(-10, 90, out);
   const w = washAt(l, n, x, z);
   if (w) h = lerp(h, Math.min(h, w.bed), w.k);
   // The river: a green strip a few metres below the floor, and the channel in it.

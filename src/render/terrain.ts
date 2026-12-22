@@ -19,7 +19,7 @@ import { Noise2D, clamp, smoothstep } from '../sim/terrain/noise';
 import type { ClientWorld } from '../client/world';
 import type { RoadTypeId } from '../data/roads';
 import { PAL } from './palette';
-import { LAND_LOOK, OASIS, SCREE, WASH, desertGround, type LandLook } from './landLook';
+import { BASALT, DUNE, LAND_LOOK, OASIS, SCREE, WASH, desertGround, type LandLook } from './landLook';
 import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUniforms } from './weather';
 import { LIMIT_COLOUR, LIMIT_GLSL, limitLook } from './cityLimit';
 
@@ -30,6 +30,8 @@ const URBAN_CELL = 8;
 const URBAN_RES = MAP_SIZE / URBAN_CELL;
 /** How far from a road the ground still counts as town (m). */
 const URBAN_REACH = 46;
+/** How far the ground's skirts hang where a cliff may cross the city limit (m; elsewhere a few). */
+const CLIFF_SKIRT = 45;
 const TOWN_ROADS = new Set<RoadTypeId>(['dirt', 'street', 'avenue', 'boulevard']);
 
 export interface TerrainUniforms {
@@ -380,8 +382,10 @@ ${LIMIT_GLSL}`,
     if (this.land.arid) {
       // The desert: redder round the mesas' feet and on their tops, pale silt in the dry riverbeds, and
       // grass where the river is.
-      out.lerp(SCREE, smoothstep(11.5, 19, h + n2 * 3) * 0.75);
       const d = desertGround(this.world.gen, x, z, h);
+      out.lerp(SCREE, smoothstep(11.5, 19, h + n2 * 3) * 0.75 * (1 - d.dunes));
+      if (d.dunes > 0)
+        out.lerp(this.tmp.copy(DUNE.back).lerp(DUNE.lee, smoothstep(0.1, 0.24, slope)), d.dunes * 0.8);
       if (d.wash > 0) out.lerp(WASH, d.wash * 0.85);
       if (d.green > 0) {
         const grass = this.tmp.copy(OASIS.light).lerp(OASIS.mid, n1);
@@ -391,10 +395,17 @@ ${LIMIT_GLSL}`,
         );
       }
     } else out.lerp(G.grassDark, smoothstep(40, 110, h) * 0.5);
+    // (The sandbar the highway runs along off the islands: sand and grass in patches.)
+    if (x < 0 && x > -220 && this.world.gen.params.land?.kind === 'islands')
+      out.lerp(G.sand, smoothstep(0.38, 0.62, n1) * 0.85);
     const sandy = 1 - smoothstep(1.2, 2.6, h + n2 * 0.6);
     out.lerp(G.sand, sandy);
     const rocky = smoothstep(0.42, 0.85, slope + (n2 - 0.5) * 0.15);
-    if (rocky > 0) out.lerp(this.tmp.copy(G.rock).lerp(G.rockDark, n1), rocky);
+    if (rocky > 0) {
+      this.tmp.copy(G.rock).lerp(G.rockDark, n1);
+      if (this.land.flora === 'tropical') this.tmp.lerp(BASALT, smoothstep(14, 40, h));
+      out.lerp(this.tmp, rocky);
+    }
     // (No snow lies on the peaks where it is always warm.)
     const snowy = this.land.seasons
       ? 0
@@ -506,7 +517,7 @@ ${LIMIT_GLSL}`,
       const start = s;
       for (const v of edge) {
         pos[s * 3] = pos[v * 3]!;
-        pos[s * 3 + 1] = pos[v * 3 + 1]! - 4;
+        pos[s * 3 + 1] = pos[v * 3 + 1]! - (this.land.arid ? CLIFF_SKIRT : 4);
         pos[s * 3 + 2] = pos[v * 3 + 2]!;
         col[s * 3] = col[v * 3]!;
         col[s * 3 + 1] = col[v * 3 + 1]!;
@@ -622,7 +633,8 @@ ${LIMIT_GLSL}`,
     for (const side of sides) {
       const first = s;
       for (const v of side) {
-        pos.set([pos[v * 3]!, pos[v * 3 + 1]! - 6, pos[v * 3 + 2]!], s * 3);
+        const down = this.land.arid ? CLIFF_SKIRT : 6;
+        pos.set([pos[v * 3]!, pos[v * 3 + 1]! - down, pos[v * 3 + 2]!], s * 3);
         col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
         skirtOf[s] = v;
         s++;

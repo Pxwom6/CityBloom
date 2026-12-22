@@ -271,6 +271,13 @@ export class Player {
     return this.sim.terrain.heightAt(x, z) >= SHORE_HEIGHT + 0.5;
   }
 
+  /** A district stands next to this slot, to the west of it or in the next row. */
+  private beside(i: number, j: number): boolean {
+    return this.districts.some(
+      (d) => !d.dead && ((d.i === i - 1 && d.j === j) || (d.i === i && Math.abs(d.j - j) === 1)),
+    );
+  }
+
   /** How much of a district's slot is land. */
   private dryShare(x0: number, z: number): number {
     let n = 0;
@@ -323,14 +330,23 @@ export class Player {
       if (r && (!run || r[1].x - r[0].x > run[1].x - run[0].x)) run = r;
     }
     if (!run || run[1].x - run[0].x < 120) return segs;
+    // How it will be reached: along the avenue's line from the west, over the water if there is any...
+    let west = -Infinity;
+    for (const n of this.sim.state.net.nodes.values())
+      if (Math.abs(n.z - z) < 1 && n.x <= run[0].x + 1 && n.x > west) west = n.x;
+    if (west < run[0].x - 1 && run[0].x - west < 560)
+      segs.push(...this.roadAcross('avenue', { x: west, z }, run[0]));
+    // ...or by a side street from the next row. Neither: leave it alone.
+    const rows = this.districts.filter((d) => d.i === i && Math.abs(d.j - j) === 1 && !d.dead && !d.quarter);
+    const joined = [1, 2, 3, 4].some((k) =>
+      rows.some((d) => {
+        const x = x0 + (DW * k) / 5;
+        const to = { x, z: this.c.z + d.j * ROW };
+        return x >= run[0].x && x <= run[1].x && this.dryRun({ x, z }, to, { x, z })?.[1].z === to.z;
+      }),
+    );
+    if (!segs.length && !joined && west < run[0].x - 1) return segs;
     segs.push(...this.road('avenue', run[0], run[1]));
-    if (run[0].x > x0 + 1 || i > 0) {
-      // The avenue's end to the west, if there is one: over the water to it.
-      let west = -Infinity;
-      for (const n of this.sim.state.net.nodes.values())
-        if (Math.abs(n.z - z) < 1 && n.x < run[0].x - 1 && n.x > west) west = n.x;
-      if (run[0].x - west < 520) segs.push(...this.roadAcross('avenue', { x: west, z }, run[0]));
-    }
     if (quarter) return segs;
     for (let k = 1; k <= 4; k++) {
       const x = x0 + (DW * k) / 5;
@@ -406,7 +422,9 @@ export class Player {
     const segs: number[] = [];
     const islands = this.land === 'islands';
     if (islands) segs.push(...this.islandDistrict(i, j, quarter));
-    else segs.push(...this.roadAcross('avenue', { x: x0, z }, { x: x0 + DW, z }));
+    // (On the desert's far bank a district is built only beside one that is there already.)
+    else if (this.land !== 'desert' || i === 0 || this.beside(i, j))
+      segs.push(...this.roadAcross('avenue', { x: x0, z }, { x: x0 + DW, z }));
     if (!segs.length && this.land) {
       // No way across the water here: nothing built, nothing spent.
       this.districts.push({ i, j, segs, dead: true });
@@ -813,7 +831,9 @@ export class Player {
       // borrowing for it while the budget is in the black.
       if (
         this.districts.length === 0 ||
-        (growRoom && Math.min(this.vacancy(ZONE_R), this.vacancy(ZONE_I)) < 0.25)
+        (growRoom && Math.min(this.vacancy(ZONE_R), this.vacancy(ZONE_I)) < 0.25) ||
+        // (On the new lands, room before it is short once there is money for three districts.)
+        (this.land && this.wantsRoom(0.3, 0.4) && this.sim.state.treasury > 3 * this.districtCost())
       ) {
         if (
           this.sim.state.treasury < this.districtCost() + 2_000 &&

@@ -627,6 +627,7 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
   fireNear: [
     grown('Fire at the {place} on {street}. We stood outside with a flask and were no help at all.'),
     grown('A fire engine came for the {place} on {street}. Lovely and shiny. I offered them a biscuit.'),
+    grown('Fire at the {place} on {street}. All out, all fine. I’ve lent somebody my dressing gown.'),
     kid('There was a fire engine on {street} and it was REALLY LOUD.'),
   ],
   homeWorks: [
@@ -648,6 +649,7 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
       'New neighbours on {street}. I took round a cake. They brought round a cake. We are up to our necks in cake.',
     ),
     grown('Somebody’s moved in on {street}. They have a piano. I hope they can play it.'),
+    grown('New people on {street}. We’ve nodded. In a year or two we may speak.'),
     kid('There are new people on {street} and they’ve got a DOG.'),
   ],
   newPark: [
@@ -684,6 +686,8 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
   storm: [
     grown('Big storm. Counted from the flash to the bang, and then ran out of numbers.'),
     grown('Thunder all evening on {street}. The cat has moved into the wardrobe.'),
+    grown('Thunder. I said “that was close” after every one. None of them was.'),
+    grown('Storm in the night. Got up to shut the window, and stayed up to watch.'),
     kid('There was thunder and I wasn’t scared and I’ve told everyone.'),
   ],
   milestone: [

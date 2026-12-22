@@ -1,4 +1,5 @@
 import { MilitarySection } from './Military';
+import { HomePeople, TripPerson } from './People';
 import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
@@ -622,12 +623,13 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
         <header>
           <div>
             <h2>Arrived</h2>
-            <div class="sub">{walker ? 'They reached' : 'This vehicle reached'} its destination.</div>
+            <div class="sub">{walker ? 'They reached their' : 'This vehicle reached its'} destination.</div>
           </div>
           <button class="btn icon" aria-label="Close" onClick={() => game.select(null)}>
             ×
           </button>
         </header>
+        <TripPerson kind={walker ? 'walker' : 'car'} id={id} />
       </aside>
     );
   const byRail = !walker && game.world.civics.get(car.trip.to)?.def === 'railfreight';
@@ -663,6 +665,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
           ×
         </button>
       </header>
+      <TripPerson kind={walker ? 'walker' : 'car'} id={id} trip={car.trip} back={!forward} />
       <dl data-testid="car-trip">
         <dt>From</dt>
         <dd>{name(from)}</dd>
@@ -1267,6 +1270,7 @@ function BuildingInspector({ id }: { id: number | null }) {
           {d.zone === 1 ? 'The residents are sitting it out upstairs.' : 'Closed until the water drains.'}
         </div>
       ) : null}
+      {d.isResidential && <HomePeople id={d.id} />}
       <dl>
         <dt>{people}</dt>
         <dd data-testid="inspector-pop">

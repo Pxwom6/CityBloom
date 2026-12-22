@@ -3421,3 +3421,8 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *Why a building stands empty is worked out, not recorded*: it is the mood people would have moving back in.
 - *"No police yet" is a note under 150 residents and "worth a look" from there*; the ore, oil and ground water maps go
   away with the tool that brought them.
+- *Anything lying on the ground asks `world.ground`, not `heightAt`*: the lawn is drawn as flat 8 m triangles, and the
+  sim's smooth ground differs from it by up to a metre on steep hills, so roads, paint, rails and zones sank into it.
+  Buildings are seated and footed on the drawn ground in the client only, so saves and goldens stay put.
+- *Zone cells glow while zoning* rather than being unlit, so the daytime look is unchanged; a bridge deck within 0.4 m
+  of the ground is let down onto it, so the road meets its junction.

@@ -37,7 +37,10 @@ export interface LandLook {
   water: {
     shallow: Color;
     deep: Color;
-    /** How much of it shows, looking straight down (0 to 1). */ alpha: number;
+    /** How much of it shows, looking straight down (0 to 1). */
+    alpha: number;
+    /** How deep the bed has its darkest colour (m): clear water shows the way down. */
+    bed: number;
   };
   /** The sky's and the light's leaning by day (null: as drawn for every other land). */
   light: {
@@ -64,7 +67,7 @@ const MILD: LandLook = {
   flora: 'forest',
   arid: false,
   farms: true,
-  water: { shallow: PAL.water, deep: PAL.waterDeep, alpha: 0.72 },
+  water: { shallow: PAL.water, deep: PAL.waterDeep, alpha: 0.72, bed: 5 },
   light: null,
   seasons: null,
 };
@@ -88,7 +91,7 @@ const TROPICAL: LandLook = {
   flora: 'tropical',
   arid: false,
   farms: false,
-  water: { shallow: new Color('#33bfcb'), deep: new Color('#1a86b8'), alpha: 0.5 },
+  water: { shallow: new Color('#33bfcb'), deep: new Color('#1a86b8'), alpha: 0.5, bed: 11 },
   light: {
     zenith: new Color('#2f8fe8'),
     horizon: new Color('#cdf0f8'),
@@ -123,7 +126,7 @@ const ARID: LandLook = {
   flora: 'desert',
   arid: true,
   farms: true,
-  water: { shallow: new Color('#4aa79a'), deep: new Color('#2a7583'), alpha: 0.74 },
+  water: { shallow: new Color('#4aa79a'), deep: new Color('#2a7583'), alpha: 0.74, bed: 5 },
   light: {
     zenith: new Color('#3b86dc'),
     horizon: new Color('#f6e3c4'),

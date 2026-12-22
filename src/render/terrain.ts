@@ -369,7 +369,7 @@ ${LIMIT_GLSL}`,
     const n2 = this.noise.fbm(x / 47 + 30, z / 47, 2) * 0.5 + 0.5;
     const G = this.land.ground;
     if (h < 0.4) {
-      const depth = clamp(-h / 5, 0, 1);
+      const depth = clamp(-h / this.land.water.bed, 0, 1);
       out
         .copy(G.wetSand)
         .lerp(G.riverbed, smoothstep(0, 0.3, depth))

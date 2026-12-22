@@ -58,8 +58,11 @@ export function tipShift(left: number, right: number, viewport: number, margin =
   return 0;
 }
 
-/** How far the top bar folds: 0 not at all, 1 its lesser buttons into the More menu, 2 pinched as well. */
-export type TopbarFold = 0 | 1 | 2;
+/**
+ * How far the top bar folds: 0 not at all, 1 its lesser buttons into the More menu, 2 pinched as well, 3
+ * (a phone held sideways only) without the population.
+ */
+export type TopbarFold = 0 | 1 | 2 | 3;
 
 /**
  * How far the top bar folds for what it shows now to fit (phase 5 checks: a raid's or a bomb's chip, a
@@ -68,11 +71,18 @@ export type TopbarFold = 0 | 1 | 2;
  * last step of folding saved (measured then). It unfolds a step only once that would fit with a few px
  * to spare, so it doesn't flicker at the edge. The second step (the polish update) drops the jobs, the
  * time of day and the longer words: on a 1,100 px window, whose bar is always folded, $21,815,643 beside
- * "Atom bomb from Adaville in 7:12" still pushed the menu button out of the window.
+ * "Atom bomb from Adaville in 7:12" still pushed the menu button out of the window. `most` is the last step
+ * this window has: the third is for the narrowest phones sideways, where a raid still cost the menu button.
  */
-export function topbarFolds(fold: TopbarFold, content: number, room: number, saved: number): TopbarFold {
-  if (content > room + 1) return fold === 0 ? 1 : 2;
-  if (fold && content + saved <= room - 8) return fold === 2 ? 1 : 0;
+export function topbarFolds(
+  fold: TopbarFold,
+  content: number,
+  room: number,
+  saved: number,
+  most: 2 | 3 = 2,
+): TopbarFold {
+  if (content > room + 1) return Math.min(fold + 1, most) as TopbarFold;
+  if (fold && content + saved <= room - 8) return (fold - 1) as TopbarFold;
   return fold;
 }
 

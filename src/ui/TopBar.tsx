@@ -69,7 +69,7 @@ export function TopBar() {
   // after each drawing and on a resize; `saved` is what each step of folding gave back, so it unfolds only
   // once everything would fit again.
   const [fold, setFold] = useState<TopbarFold>(0);
-  const saved = useRef([0, 0, 0]);
+  const saved = useRef([0, 0, 0, 0]);
   const before = useRef(0);
   const [, resized] = useState(0);
   useEffect(() => {
@@ -88,7 +88,7 @@ export function TopBar() {
     // Just folded a step: what it gave back is the width before less the width now.
     if (fold && before.current) saved.current[fold] = Math.max(0, before.current - content);
     before.current = 0;
-    const next = topbarFolds(fold, content, room, saved.current[fold]!);
+    const next = topbarFolds(fold, content, room, saved.current[fold]!, isPhone() ? 3 : 2);
     if (next > fold) before.current = content;
     if (next !== fold) setFold(next);
   });
@@ -99,7 +99,7 @@ export function TopBar() {
   return (
     <div
       ref={bar}
-      class={`topbar panel ${st.scenario ? 'scenario' : ''} ${rows ? 'rows' : ''} ${fold ? 'fold' : ''} ${fold === 2 ? 'pinch' : ''}`}
+      class={`topbar panel ${st.scenario ? 'scenario' : ''} ${rows ? 'rows' : ''} ${fold ? 'fold' : ''} ${fold >= 2 ? 'pinch' : ''} ${fold === 3 ? 'squeeze' : ''}`}
       data-testid="topbar"
       data-fold={fold || undefined}
     >
@@ -121,7 +121,7 @@ export function TopBar() {
           {net}/mo
         </span>
       </button>
-      <div class="stat">
+      <div class="stat stat-pop">
         <span class="label">
           <span class="label-long">Population</span>
           <span class="label-short">Pop.</span>

@@ -73,6 +73,18 @@ describe('the top bar folding when what it shows doesn’t fit (phase 5 checks)'
   });
 });
 
+describe('the top bar’s last step, for a phone held sideways (the polish update)', () => {
+  it('drops the population only when a pinched bar still doesn’t fit, and only on a phone', () => {
+    expect(topbarFolds(2, 700, 651, 60, 3)).toBe(3);
+    expect(topbarFolds(3, 700, 651, 50, 3)).toBe(3);
+    expect(topbarFolds(2, 700, 651, 60)).toBe(2);
+    // One step a call, up and down.
+    expect(topbarFolds(0, 700, 651, 0, 3)).toBe(1);
+    expect(topbarFolds(3, 590, 651, 50, 3)).toBe(2);
+    expect(topbarFolds(3, 600, 651, 50, 3)).toBe(3);
+  });
+});
+
 describe("a row that scrolls sideways says which way it has more (a phone's tool options)", () => {
   it('nothing when it all fits, give or take a few pixels', () => {
     expect(moreOf(0, 390, 390)).toBe('');

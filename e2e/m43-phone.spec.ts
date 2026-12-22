@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { closeContextsAfterEach } from './helpers';
-import { phone, phoneProblems, type Orient } from './phone';
+import { nothingCovered, phone, phoneProblems, type Orient } from './phone';
 import { getMatch, hostMatch, joinMatch, matchPlayer, playRound, rematch, until } from './match';
 import { frames, pressAgain } from './ui';
 
@@ -58,6 +58,18 @@ async function clearOfScoreboard(p: Page, where: string): Promise<void> {
   ).toEqual([]);
   await pressAgain(p, 'open-budget', 'tap');
   await expect(p.getByTestId('budget')).toHaveCount(0);
+  // The demand's and the weather's cards hang over the scoreboard, which hid their headings and Close.
+  await nothingCovered(p, `${where}: the match itself`);
+  for (const [button, card] of [
+    ['rci', 'rci-card'],
+    ['weather', 'weather-panel'],
+  ] as const) {
+    await p.getByTestId(button).tap();
+    await expect(p.getByTestId(card)).toBeVisible();
+    await nothingCovered(p, `${where}: ${card}`);
+  }
+  await p.getByTestId('weather-panel').getByLabel('Close').tap();
+  await expect(p.getByTestId('weather-panel')).toHaveCount(0);
 }
 
 async function phones(

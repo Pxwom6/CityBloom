@@ -4375,6 +4375,12 @@ body {
 .advisors.war-room {
   width: 27rem;
 }
+.war-room header {
+  gap: var(--space-2);
+}
+.war-room header h2 {
+  white-space: nowrap;
+}
 .war-room header .war-head {
   font-size: var(--font-size-sm);
   margin-left: auto;
@@ -4676,7 +4682,8 @@ body {
 }
 .battle-bar {
   position: absolute;
-  top: calc(var(--space-6) + 3.6rem);
+  /* (Below a top bar of two rows too: a tablet in a room.) */
+  top: max(calc(var(--space-6) + 3.6rem), calc(var(--topbar-height) + var(--space-5)));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -5911,6 +5918,10 @@ body {
   width: auto;
   max-width: none;
 }
+/* (The Hide button is in that corner.) */
+#ui[data-phone] .under-bar .guide:not(.guide-folded) > .guide-kicker {
+  margin-right: 28px;
+}
 #ui[data-phone] .under-bar .guide.guide-folded {
   align-self: flex-start;
   max-width: 100%;
@@ -6197,6 +6208,7 @@ body {
 /* Beside a sheet, or the open Build sheet, there is one narrow column: the teaching card, then a notice. */
 #ui[data-phone][data-orient='landscape']:is(:has(aside.panel), :has(.toolbar-wrap.sheet-open)) .under-bar {
   display: flex;
+  align-items: stretch;
 }
 #ui[data-phone][data-orient='landscape']:is(:has(aside.panel), :has(.toolbar-wrap.sheet-open))
   .under-bar
@@ -6208,6 +6220,13 @@ body {
   > .toasts {
   width: 100%;
 }
+/* (Beside a sheet it is narrow: the colours and their ends run under Hide, not beside it.) */
+#ui[data-phone][data-orient='landscape']:has(aside.panel) .legend :is(.legend-bar, .legend-labels) {
+  grid-column: 1 / -1;
+}
+#ui[data-phone][data-orient='landscape']:has(aside.panel) .legend .legend-head .btn {
+  grid-row: 1;
+}
 /* The key stands at the bottom left; a card that teaches has that side, so there it takes the right. */
 #ui[data-phone][data-orient='landscape'] .legend {
   bottom: calc(var(--toolbar-height) + max(var(--space-2), env(safe-area-inset-bottom)));
@@ -6216,9 +6235,24 @@ body {
   left: auto;
   right: var(--edge-right);
 }
-#ui[data-phone][data-orient='landscape'] .milestone-banner {
+/* With no card to teach, the notices stand on the left beside the cards, which leave the key its width. */
+#ui[data-phone][data-orient='landscape'] .under-bar:has(.cards > *):not(:has(.guide)) {
+  grid-template-columns:
+    minmax(0, 1fr)
+    min(22rem, calc(100vw - var(--edge-left) - var(--edge-right) - 15.5rem));
+}
+#ui[data-phone][data-orient='landscape'] .under-bar:has(.cards > *):not(:has(.guide)) > .toasts {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+}
+/* What stands in the middle stands in the middle of the map, not over the tools. */
+#ui[data-phone][data-orient='landscape'] :is(.milestone-banner, .atom-after, .fallen) {
   left: calc(50% + var(--rail) / 2);
-  width: min(30rem, calc(100vw - var(--rail) - 2 * var(--space-2)));
+  max-width: calc(100vw - var(--rail) - 2 * var(--space-2));
+}
+#ui[data-phone][data-orient='landscape'] :is(.atom-after, .fallen) {
+  top: calc(var(--under-bar) + var(--space-2));
 }
 #ui[data-phone][data-orient='landscape'] .toolbar-wrap {
   left: var(--rail);
@@ -6259,13 +6293,13 @@ body {
 #ui[data-phone] .debug {
   left: var(--edge-left);
 }
-/* A sheet a finger just opened is on top of whatever stands there, notices included, and sideways the
+/* A sheet a finger just opened (or a card that wants an answer) is on top of whatever stands there, notices included, and sideways the
    tutorial's card or a tip moves beside it (`--edge-left`): even folded to a line the card lay across the
    Build sheet's first row, so the step that asks for a power plant couldn't be done. */
 #ui[data-phone] .toolbar-wrap.sheet-open {
   z-index: calc(var(--z-panel) + 1);
 }
-#ui[data-phone]:has(.toolbar-wrap.sheet-open) .toasts {
+#ui[data-phone]:is(:has(.toolbar-wrap.sheet-open), :has(.modal-backdrop)) .toasts {
   z-index: calc(var(--z-hud) - 1);
 }
 #ui[data-phone][data-orient='landscape'] .tool-question {
@@ -6573,12 +6607,24 @@ body {
 /* A raid, a battle or a bomb says so in short words, in the date's place: upright always (it made a third
    or a fourth row), sideways once the bar is pinched (a 667 px screen lost its menu button). */
 #ui[data-phone] .topbar:is(.rows, .pinch):has(.raid-chip) :is(.stat-date, .winter-badge),
+#ui[data-phone] .topbar:is(.rows, .pinch):has(.winter-badge) .stat-date,
 #ui[data-phone] .topbar.rows .chip-long,
 #ui[data-phone] .topbar .chip-in {
   display: none;
 }
 #ui[data-phone] .topbar.rows .chip-short {
   display: inline;
+}
+#ui[data-phone] .topbar .raid-chip {
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+}
+#ui[data-phone] .topbar.squeeze .stat-pop {
+  display: none;
+}
+/* (A nuclear winter's badge opens the weather's card too, so it can stand for the date.) */
+#ui[data-phone] .topbar .stat-date {
+  justify-content: center;
 }
 /* The demand's and the weather's cards hang from the bar, not from their own button: they ran off the side. */
 #ui[data-phone] .topbar .rci {
@@ -6587,6 +6633,10 @@ body {
 #ui[data-phone] .rci-btn {
   min-height: 44px;
   min-width: 44px;
+}
+#ui[data-phone] .topbar :is(.rci-pop, .weather-pop, .topbar-panels) {
+  /* (Over a sheet's figures or a battle's, which showed through.) */
+  background: var(--color-surface-strong);
 }
 #ui[data-phone] .topbar :is(.rci-pop, .weather-pop) {
   top: calc(100% + var(--space-2));

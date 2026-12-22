@@ -1,7 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
-import { closeContextsAfterEach } from './helpers';
+import { clickMain, closeContextsAfterEach } from './helpers';
 import { phone, phoneProblems, type Orient } from './phone';
-import { getMatch, hostMatch, joinMatch, matchPlayer, playRound, rematch, until } from './match';
+import {
+  getMatch,
+  hostMatch,
+  joinMatch,
+  matchPlayer,
+  playRound,
+  quickMatchScreen,
+  rematch,
+  until,
+} from './match';
 import { frames } from './ui';
 
 closeContextsAfterEach();
@@ -126,3 +135,41 @@ test('an Android phone upright hosts an iPhone held sideways, peer-to-peer', asy
   test.setTimeout(1_200_000);
   await phones(browser, ['Pixel 7', 'portrait'], ['iPhone 13', 'landscape'], 'p2p');
 });
+
+for (const orient of ['portrait', 'landscape'] as const)
+  test(`the multiplayer screens by touch on an iPhone held ${orient}`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const p = await matchPlayer(browser, 0, phone('iPhone 13', orient));
+    const tap = async (id: string) => {
+      await p.getByTestId(id).scrollIntoViewIfNeeded();
+      await p.getByTestId(id).tap();
+    };
+    // Quick match: the name's fields open, hosting on this computer open, and without Race's target.
+    await quickMatchScreen(p, true);
+    await tap('friends-you');
+    await expect(p.getByTestId('friends-name')).toHaveValue('Ada');
+    await tap('match-more');
+    await expect(p.getByTestId('match-host-p2p')).toBeVisible();
+    await check(p, '[data-testid=match-screen]', `Quick match, ${orient}`);
+    await tap('match-mode-happy');
+    await expect(p.getByTestId('match-target-5000')).toHaveCount(0);
+    await expect(p.getByTestId('match-mode-blurb')).toContainText('2,000 residents');
+    await tap('match-chat');
+    await expect(p.getByTestId('match-chat')).toBeChecked();
+    // (A switch keeps its shape on a phone: wider than it is tall.)
+    const knob = (await p.getByTestId('match-chat').boundingBox())!;
+    expect(knob.width).toBeGreaterThan(knob.height * 1.4);
+    await tap('shell-back');
+    // Play with friends: each way to play, with what it needs.
+    await clickMain(p, 'main-friends', { tap: true });
+    await tap('friends-more');
+    await check(p, '[data-testid=friends-screen]', `one city together, ${orient}`);
+    await tap('friends-way-region');
+    await expect(p.getByTestId('friends-region-start')).toBeEnabled();
+    await check(p, '[data-testid=friends-screen]', `side by side, ${orient}`);
+    await tap('friends-way-join');
+    await tap('friends-joining-region');
+    await p.getByTestId('friends-region-code').fill('7KQ2MX');
+    await expect(p.getByTestId('friends-region-join')).toBeEnabled();
+    await check(p, '[data-testid=friends-screen]', `join a friend, ${orient}`);
+  });

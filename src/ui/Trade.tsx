@@ -12,9 +12,12 @@ import type { Command } from '../sim/commands';
 import type { WarEconomySummary } from '../sim/systems/warEconomy';
 import { relationWord } from './Diplomacy';
 import { TICKS_PER_MONTH } from '../sim/time';
-import { formatMoney, formatNumber, useGameUpdates } from './hooks';
+import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
 
 type Row = WarEconomySummary['neighbours'][number];
+type Run = (cmd: Command, at: string, done: string) => Promise<void>;
+/** A button's order (`useOneOrder`): not sent while one is out, and the buttons are off meanwhile. */
+type Send = (...order: Parameters<Run>) => boolean;
 
 /** A rate a month, signed as the ledger shows it. */
 const perMonth = (v: number) => `${v > 0 ? '+' : ''}${formatMoney(v)}/month`;
@@ -44,8 +47,9 @@ export function Trade() {
   const [lend, setLend] = useState<Record<number, number>>({});
   const [unit, setUnit] = useState<number | null>(null);
   const [buyer, setBuyer] = useState<number | null>(null);
+  const order = useOneOrder();
   if (!e) return null;
-  const run = async (cmd: Command, at: string, done: string) => {
+  const run: Run = async (cmd, at, done) => {
     const r = await game.dispatch(cmd);
     setAsked(r.ok ? null : { at, text: r.reason });
     if (r.ok) {
@@ -53,6 +57,7 @@ export function Trade() {
       game.toast(done, 'ok', 2500);
     }
   };
+  const send: Send = (...o) => order.send(() => run(...o));
   const feedback = (at: string) =>
     asked?.at === at ? (
       <p class="dip-why" role="alert" data-testid="trade-refused">
@@ -112,7 +117,7 @@ export function Trade() {
         dividend; a war or sanctions between you freeze it. Allies borrow, buy munitions and units, and an
         ally fighting at your side can be paid to fight harder.
       </p>
-      <Offers o={e.offers} run={run} feedback={feedback} />
+      <Offers o={e.offers} send={send} busy={order.busy} feedback={feedback} />
       {e.neighbours.length === 0 && (
         <p data-testid="trade-none">The city has no computer neighbours to trade with.</p>
       )}
@@ -123,6 +128,8 @@ export function Trade() {
           lendAmount={lend[n.id] ?? LENDING.amounts[0]!}
           setLendAmount={(v) => setLend({ ...lend, [n.id]: v })}
           run={run}
+          send={send}
+          busy={order.busy}
           feedback={feedback}
         />
       ))}
@@ -162,11 +169,11 @@ export function Trade() {
             <button
               class="btn"
               data-testid="trade-unit-sell"
-              disabled={!u || !to}
+              disabled={!u || !to || order.busy}
               onClick={() =>
                 u &&
                 to &&
-                void run(
+                send(
                   { type: 'sellUnit', unit: u.id, neighbour: to.id },
                   'units',
                   `${u.name} sold to ${to.name} for ${formatMoney(u.price)}`,
@@ -200,11 +207,13 @@ const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
  */
 function Offers({
   o,
-  run,
+  send,
+  busy,
   feedback,
 }: {
   o: WarEconomySummary['offers'];
-  run: (cmd: Command, at: string, done: string) => Promise<void>;
+  send: Send;
+  busy: boolean;
   feedback: (at: string) => JSX.Element | null;
 }) {
   const game = useGameUpdates(400);
@@ -223,10 +232,10 @@ function Offers({
                 <button
                   class="btn primary"
                   data-testid={`offer-accept-${x.id}`}
-                  disabled={!!x.why}
+                  disabled={!!x.why || busy}
                   title={x.why ?? undefined}
                   onClick={() =>
-                    void run(
+                    send(
                       { type: 'answerOffer', offer: x.id, accept: true },
                       `offer${x.id}`,
                       `${x.name}’s offer taken`,
@@ -238,8 +247,9 @@ function Offers({
                 <button
                   class="btn"
                   data-testid={`offer-decline-${x.id}`}
+                  disabled={busy}
                   onClick={() =>
-                    void run(
+                    send(
                       { type: 'answerOffer', offer: x.id, accept: false },
                       `offer${x.id}`,
                       `${x.name}’s offer turned down`,
@@ -292,12 +302,16 @@ function Neighbour({
   lendAmount,
   setLendAmount,
   run,
+  send,
+  busy,
   feedback,
 }: {
   n: Row;
   lendAmount: number;
   setLendAmount: (v: number) => void;
-  run: (cmd: Command, at: string, done: string) => Promise<void>;
+  run: Run;
+  send: Send;
+  busy: boolean;
   feedback: (at: string) => JSX.Element | null;
 }) {
   const at = `n${n.id}`;
@@ -353,10 +367,10 @@ function Neighbour({
         <button
           class="btn"
           data-testid={`trade-buy-${n.id}`}
-          disabled={!!n.buy}
+          disabled={!!n.buy || busy}
           title={n.buy ?? undefined}
           onClick={() =>
-            void run(
+            send(
               { type: 'buyStake', neighbour: n.id, share: INVEST.step },
               at,
               `Bought ${INVEST.step} % of ${n.name}’s industry`,
@@ -369,11 +383,9 @@ function Neighbour({
           <button
             class="btn"
             data-testid={`trade-sell-${n.id}`}
-            disabled={!!n.sell}
+            disabled={!!n.sell || busy}
             title={n.sell ?? undefined}
-            onClick={() =>
-              void run({ type: 'sellStake', neighbour: n.id }, at, `Sold the stake in ${n.name}`)
-            }
+            onClick={() => send({ type: 'sellStake', neighbour: n.id }, at, `Sold the stake in ${n.name}`)}
           >
             Sell for {formatMoney(n.sale)}
           </button>
@@ -415,10 +427,10 @@ function Neighbour({
               <button
                 class="btn"
                 data-testid={`trade-lend-${n.id}`}
-                disabled={!!n.lend}
+                disabled={!!n.lend || busy}
                 title={n.lend ?? undefined}
                 onClick={() =>
-                  void run(
+                  send(
                     { type: 'lendAlly', neighbour: n.id, amount: lendAmount },
                     at,
                     `Lent ${formatMoney(lendAmount)} to ${n.name}`,
@@ -507,10 +519,10 @@ function Neighbour({
         <button
           class="btn"
           data-testid={`trade-sanction-${n.id}`}
-          disabled={!!n.sanction}
+          disabled={!!n.sanction || busy}
           title={n.sanction ?? undefined}
           onClick={() =>
-            void run(
+            send(
               { type: 'setSanction', neighbour: n.id, on: !n.sanctioning },
               at,
               n.sanctioning ? `Sanctions on ${n.name} lifted` : `${n.name} is under the city’s sanctions`,

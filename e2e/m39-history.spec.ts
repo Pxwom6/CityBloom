@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame, watchErrors } from './helpers';
+import { pressAgain } from './ui';
 import { fightLive } from './liveRegion';
 
 /**
@@ -36,7 +37,7 @@ test('M39: the region’s war history lists a live battle, and Watch plays it ag
     await fay.getByTestId('open-history').click();
     await expect(fay.getByTestId('history-panel')).toBeVisible();
     await expect(fay.getByTestId('history-view-region')).toBeHidden();
-    await fay.getByTestId('open-history').click();
+    await pressAgain(fay, 'open-history');
 
     // Fay joins the region the two cities fought in.
     await fay.keyboard.press('Shift+N');

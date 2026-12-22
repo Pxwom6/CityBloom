@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { closeContextsAfterEach } from './helpers';
 import { phone, phoneProblems, type Orient } from './phone';
 import { getMatch, hostMatch, joinMatch, matchPlayer, playRound, rematch, until } from './match';
-import { frames } from './ui';
+import { frames, pressAgain } from './ui';
 
 closeContextsAfterEach();
 
@@ -46,7 +46,7 @@ async function clearOfScoreboard(p: Page, where: string): Promise<void> {
     await frames(p, 2);
     expect(await p.locator('.phone-sheet button').count(), `${where} ${button}`).toBeGreaterThan(3);
     expect(await under('.phone-sheet button'), `${where}: under the scoreboard in ${button}`).toEqual([]);
-    await p.getByTestId(button).tap();
+    await pressAgain(p, button, 'tap');
     await expect(p.locator('.phone-sheet')).toHaveCount(0);
   }
   await p.getByTestId('open-budget').tap();
@@ -56,7 +56,7 @@ async function clearOfScoreboard(p: Page, where: string): Promise<void> {
     await under('[data-testid=budget] :is(h2, header button)'),
     `${where}: the Budget panel's header under the scoreboard`,
   ).toEqual([]);
-  await p.getByTestId('open-budget').tap();
+  await pressAgain(p, 'open-budget', 'tap');
   await expect(p.getByTestId('budget')).toHaveCount(0);
 }
 

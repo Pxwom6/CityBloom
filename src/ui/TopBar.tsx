@@ -31,14 +31,16 @@ export function TopBar() {
   const date = dateOf(Math.floor(game.world.displayTick));
   const WeatherIcon = WEATHER_ICON[st.weather.kind];
   const winter = winterBadgeText(st.weather);
-  const [weatherOpen, setWeatherOpen] = useState(false);
+  // Which pop-up is open is the game's to know (`Game.popup`), so Escape and a phone's Back close it.
+  const weatherOpen = game.popup === 'weather';
   // On a narrow window the bar folds its lesser buttons into this menu (`#ui[data-bars='compact']`).
-  const [moreOpen, setMoreOpen] = useState(false);
+  const moreOpen = game.popup === 'more';
+  const closeMore = () => game.popup === 'more' && game.openPopup(null);
   const moreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!moreOpen) return;
     const away = (e: PointerEvent) => {
-      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
+      if (!moreRef.current?.contains(e.target as Node)) closeMore();
     };
     window.addEventListener('pointerdown', away);
     return () => window.removeEventListener('pointerdown', away);
@@ -146,14 +148,14 @@ export function TopBar() {
           aria-haspopup="true"
           aria-expanded={moreOpen}
           title={`More: city, history, region, advisors, notifications${game.world.stats.war?.hq != null ? ', war room' : ''}`}
-          onClick={() => setMoreOpen(!moreOpen)}
+          onClick={() => game.togglePopup('more')}
         >
           ⋯
         </button>
         <div
           class={`topbar-panels panel ${moreOpen ? 'open' : ''}`}
           data-testid="topbar-panels"
-          onClick={() => setMoreOpen(false)}
+          onClick={closeMore}
         >
           <CityButton />
           <HistoryButton />
@@ -170,7 +172,7 @@ export function TopBar() {
           data-testid="winter-badge"
           aria-label={winter.long}
           title={weatherLines(st.weather).join('\n')}
-          onClick={() => setWeatherOpen(!weatherOpen)}
+          onClick={() => game.togglePopup('weather')}
         >
           <span class="winter-long">{winter.long}</span>
           <span class="winter-short">{winter.short}</span>
@@ -182,7 +184,7 @@ export function TopBar() {
         data-testid="weather"
         aria-expanded={weatherOpen}
         title={weatherLines(st.weather).join('\n')}
-        onClick={() => setWeatherOpen(!weatherOpen)}
+        onClick={() => game.togglePopup('weather')}
       >
         <span class="label weather-label">
           <WeatherIcon width={13} height={13} />
@@ -199,7 +201,7 @@ export function TopBar() {
             <strong>
               <WeatherIcon width={16} height={16} /> {weatherName(st.weather.kind, st.weather.strength)}
             </strong>
-            <button class="btn icon" aria-label="Close" onClick={() => setWeatherOpen(false)}>
+            <button class="btn icon" aria-label="Close" onClick={() => game.openPopup(null)}>
               ×
             </button>
           </header>

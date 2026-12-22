@@ -21,7 +21,7 @@ export function NotificationsPanel() {
     <aside class="advisors notifications panel" data-testid="notifications">
       <header>
         <h2>Notifications</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('notifications')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('notifications')}>
           ×
         </button>
       </header>

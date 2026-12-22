@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { pressAgain } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -118,7 +119,7 @@ test('M9: an earthquake, a tornado and a meteor from the menu do visible damage,
   // The notification log tells the story.
   await page.getByTestId('open-notifications').click();
   await expect(page.getByTestId('notifications')).toContainText('The earthquake is over');
-  await page.getByTestId('open-notifications').click();
+  await pressAgain(page, 'open-notifications');
 
   // Random disasters can be switched off from the menu.
   await page.getByTestId('tool-disasters').click();

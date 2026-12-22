@@ -57,6 +57,15 @@ function useChallengeNow(): { now: ChallengeNow | null; left: number | null } {
     refreshedAt = performance.now();
     void game.refreshChallenge();
   }, []);
+  // Opened offline, it asks once the connection is back.
+  useEffect(() => {
+    const back = () => {
+      refreshedAt = performance.now();
+      void game.refreshChallenge();
+    };
+    addEventListener('online', back);
+    return () => removeEventListener('online', back);
+  }, [game]);
   // Once the week is over, asked again every few seconds until the board has the new one.
   const over = left !== null && left <= 0;
   useEffect(() => {

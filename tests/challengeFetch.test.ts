@@ -5,7 +5,7 @@
  * it dropped it from the board. The playthrough's four-year run on week 46 found it; M44's tests only
  * ever used pinned weeks.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChallengeClient, packRun } from '../src/client/challenge';
 import { challengeFor, challengeOptions, cleanChallengeDef, type ChallengeDef } from '../src/data/challenges';
 import { CHALLENGE_TOWN, replayRun, type RunEntry } from '../src/sim/runReplay';
@@ -80,5 +80,38 @@ describe('a run fetched from the board', () => {
     const fetched = await board(week, pin, run, await packRun(run.entries, run.end)).fetchRun(7);
     expect(fetched.run.def.pinned).toBe(true);
     expect(replayRun(fetched.run)).toMatchObject({ ok: true, hash: run.hash });
+  });
+});
+
+/** The menu's card asks for the week at every launch, and the installed game opens offline (M15). */
+describe('this week’s challenge', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const asking = () => {
+    const asked: string[] = [];
+    const client = new ChallengeClient('https://board.test', (async (url: string) => {
+      asked.push(url);
+      const week = 46;
+      const at = { start: 0, end: 1, now: 0 };
+      return new Response(
+        JSON.stringify({ week, ...at, pin: null, top: { name: 'Ada', score: 900 }, last: null }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch);
+    return { asked, client };
+  };
+
+  it('is the generator’s, without asking the board, on a device that is offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    const { asked, client } = asking();
+    const c = await client.current();
+    expect(asked).toEqual([]);
+    expect(c).toMatchObject({ online: false, top: null, def: challengeFor(c.week) });
+  });
+
+  it('comes from the board once the device is online', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const { asked, client } = asking();
+    expect(await client.current()).toMatchObject({ online: true, week: 46, top: { score: 900 } });
+    expect(asked).toEqual(['https://board.test/challenge/current']);
   });
 });

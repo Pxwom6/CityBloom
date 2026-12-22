@@ -3,6 +3,7 @@
  * by its code), and in a match city the lobby, the scoreboard along the top with the timer, the
  * countdowns, emotes (and chat, if the host allows it), a peek at a rival's city, and the results.
  */
+import { lobbyHint, matchBarNote, rematchButton } from '../client/matchWords';
 import { percentPoints } from '../data/percent';
 import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
@@ -314,13 +315,7 @@ function MatchLobby() {
   const hostName = here.find((c) => c.slot === region?.host)?.name ?? 'the host';
   const readyCount = here.filter((c) => c.online && players.find((p) => p.slot === c.slot)?.ready).length;
   const change = (patch: Partial<MatchSettings>) => s && m.setSettings({ ...s, ...patch });
-  const hint = auto
-    ? 'A rematch: it starts by itself once everyone’s new city is ready.'
-    : isHost
-      ? readyCount < MATCH.minPlayers
-        ? `Send the code to a friend: a match needs ${MATCH.minPlayers} to ${MATCH.maxPlayers} players.`
-        : `${readyCount} players ready, then a countdown from ${MATCH.countdownMs / 1000}.`
-      : `Waiting for ${hostName} to start the match.`;
+  const hint = lobbyHint({ auto, isHost, hostName, me: m.slot, cities: m.cities });
   return (
     <MatchCard
       icon={IconStopwatch}
@@ -479,6 +474,11 @@ function MatchBar() {
         {over ? 'Time!' : clockText(now < m.startAt ? m.endsAt - m.startAt : left)}
         {last && <small data-testid="match-last-minute">last minute</small>}
       </div>
+      {matchBarNote(m.connected) && (
+        <span class="match-sitout muted" data-testid="match-reconnecting" role="status">
+          {matchBarNote(m.connected)}
+        </span>
+      )}
       {m.sittingOut && (
         <span class="match-sitout muted" data-testid="match-sitting-out">
           This round started without you
@@ -731,7 +731,7 @@ function MatchResults() {
                 Play on
               </button>
             )}
-            {!m.kept && r && (
+            {m.canKeep && (
               <button
                 class={`mbtn ${canRematch ? '' : 'primary'}`}
                 data-testid="match-keep"
@@ -767,9 +767,10 @@ function MatchResults() {
                 <button
                   class={`mbtn ${m.kept ? '' : 'primary'}`}
                   data-testid="match-rematch"
+                  title={rematchButton(m.slot, m.cities).title}
                   onClick={() => m.requestRematch(mode && mode !== s.mode ? { ...s, mode } : undefined)}
                 >
-                  Rematch
+                  {rematchButton(m.slot, m.cities).text}
                 </button>
               </span>
             )}

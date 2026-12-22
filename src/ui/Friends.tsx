@@ -737,8 +737,8 @@ function Chat() {
   const send = () => {
     const t = text.trim();
     if (!t) return;
-    s.chat(t);
-    setText('');
+    // (Kept in the box when the line was down: it didn't go.)
+    if (s.chat(t)) setText('');
   };
   return (
     <div class="chat" data-testid="chat">

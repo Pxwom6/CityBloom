@@ -193,6 +193,29 @@ export const PLAYER_COLORS = [
   '#6c757d',
 ] as const;
 
+/**
+ * The colour a player gets (December 2026): the one they ask for if nobody else has it, else the one
+ * they have already if that's still theirs alone, else the next free one after what they asked for. The
+ * others' never change. `taken` is everyone else's; where that leaves none free (more have come and gone
+ * than there are colours), only `here`, the ones here now, count.
+ */
+export function playerColor(
+  wanted: number,
+  taken: readonly number[],
+  here: readonly number[] = taken,
+  has?: number,
+): number {
+  for (const others of [taken, here]) {
+    if (!others.includes(wanted)) return wanted;
+    if (has !== undefined && !others.includes(has)) return has;
+    for (let k = 1; k < PLAYER_COLORS.length; k++) {
+      const c = (wanted + k) % PLAYER_COLORS.length;
+      if (!others.includes(c)) return c;
+    }
+  }
+  return wanted;
+}
+
 export type Speed = 0 | 1 | 2 | 3;
 
 export interface PlayerInfo {
@@ -266,6 +289,11 @@ export interface Presence {
 /** What a player asks for when making a room (the city comes after, as a snapshot). */
 export interface CreateRoom {
   cityName: string;
+  /**
+   * The speed the city was at (0: paused), for the room to start at. Absent from older pages (the room
+   * starts at 1×), and an older room ignores it: the page then asks for it itself.
+   */
+  speed?: Speed;
 }
 
 // ---------------------------------------------------------------- player → room
@@ -615,7 +643,10 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (m.create !== undefined) {
         const c = m.create as Record<string, unknown>;
         if (!c || typeof c !== 'object' || typeof c.cityName !== 'string') return null;
-        out.create = { cityName: cleanCityName(c.cityName) };
+        out.create = {
+          cityName: cleanCityName(c.cityName),
+          ...(isSpeed(c.speed) ? { speed: c.speed } : {}),
+        };
       }
       if (m.rejoin !== undefined) {
         const r = m.rejoin as Record<string, unknown>;

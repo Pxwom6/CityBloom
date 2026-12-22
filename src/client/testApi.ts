@@ -60,7 +60,7 @@ import { handmade } from '../render/assets/handmade';
 import { touching } from '../render/buildings';
 import type { AmbientMix } from '../audio/mix';
 import type { Stamped } from '../sim/lockstep';
-import { readSlot } from './saves';
+import { listSlots, readSlot, type SlotInfo } from './saves';
 import { loadWarModels, warModelsAsked } from './models';
 import type { UnitShown } from '../render/units';
 import { MILITARY_SITES } from '../render/assets/militaryModels';
@@ -146,10 +146,18 @@ export interface TestApi {
     host: boolean;
     pacer: number;
     speed: number;
+    locked: boolean;
     tick: number;
     allowed: number;
     waitingFor: string | null;
-    players: { id: number; name: string; online: boolean; joining: boolean; host: boolean }[];
+    players: {
+      id: number;
+      name: string;
+      color: number;
+      online: boolean;
+      joining: boolean;
+      host: boolean;
+    }[];
     sent: { messages: number; bytes: number };
     received: { messages: number; bytes: number };
     /** This page's sim: average and worst tick (ms) over the last second. */
@@ -796,6 +804,8 @@ export interface TestApi {
   checkForUpdate(): Promise<void>;
   /** Autosave now, as the timer would (F5): resolves with whether it saved. */
   autosaveNow(): Promise<boolean>;
+  /** This browser's saves as the Load city list has them, the last made first. */
+  saveList(): Promise<SlotInfo[]>;
   /** The city name in a save slot of this browser, or null. */
   slotCity(slot: string): Promise<string | null>;
   /** When the save in a slot of this browser was made, or null. */
@@ -965,12 +975,14 @@ export function installTestApi(game: Game): TestApi {
         host: s.isHost,
         pacer: s.room?.pacer ?? 0,
         speed: s.room?.speed ?? 0,
+        locked: s.room?.locked ?? false,
         tick: game.client.tick,
         allowed: s.allowed,
         waitingFor: s.waitingFor,
         players: s.players.map((p) => ({
           id: p.id,
           name: p.name,
+          color: p.color,
           online: p.online,
           joining: p.joining,
           host: p.host,
@@ -1946,6 +1958,7 @@ export function installTestApi(game: Game): TestApi {
     }),
     checkForUpdate: () => game.updates.check(),
     autosaveNow: () => game.autosave(performance.now(), true),
+    saveList: () => listSlots(),
     slotCity: async (slot) => (await readSlot(slot).catch(() => null))?.meta.cityName ?? null,
     slotSavedAt: async (slot) => (await readSlot(slot).catch(() => null))?.meta.savedAt ?? null,
     getChronicle: () => game.client.query<Chronicle>({ type: 'chronicle' }),

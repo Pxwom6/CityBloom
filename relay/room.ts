@@ -17,6 +17,7 @@ import type { Stamped } from '../src/sim/lockstep';
 import {
   MAX_PLAYERS,
   PROTOCOL_VERSION,
+  versionWords,
   MODEL_LIMITS,
   type ModelPartMsg,
   makeSecret,
@@ -531,11 +532,7 @@ export class Room {
 
   private hello(conn: Conn, m: Extract<ClientMsg, { t: 'hello' }>): void {
     if (m.v !== PROTOCOL_VERSION)
-      return this.reject(
-        conn,
-        'version',
-        'This room runs a different version of Citybloom: reload to update',
-      );
+      return this.reject(conn, 'version', versionWords('city', m.v < PROTOCOL_VERSION, this.info.kind));
     const st = this.conns.get(conn)!;
     if (st.player) return;
     if (m.create) {

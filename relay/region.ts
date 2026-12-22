@@ -51,7 +51,9 @@ import {
   MIN_REGION_PROTOCOL,
   PLAYER_COLORS,
   playerColor,
+  LIFE_PROTOCOL,
   PROTOCOL_VERSION,
+  versionWords,
   SNAPSHOT_PART,
   boundedJson,
   cleanChat,
@@ -104,6 +106,7 @@ import {
   type MatchView,
 } from './match';
 import { MATCH, cleanMatchSettings, matchSeed, type MatchSettings } from '../src/data/match';
+import { NEW_LANDS } from '../src/data/world';
 
 export type { LiveEnd, LiveOrder, LiveOrderIn, LiveRecord, LiveSide } from './live';
 export type { FriendsClientMsg, FriendsRoomMsg, FriendsWelcome } from './protocol';
@@ -2195,12 +2198,16 @@ export class RegionRoom {
       return this.reject(
         conn,
         'version',
-        'This region runs a different version of Citybloom: reload to update',
+        versionWords(m.for === 'match' ? 'match' : 'region', m.v < PROTOCOL_VERSION, this.kind),
       );
     st.v = m.v;
     // A quick match (M43) is for pages that speak it.
     if (m.v < MATCH_PROTOCOL && (m.create?.match || this.meta?.match))
-      return this.reject(conn, 'version', 'This quick match needs a newer Citybloom: reload to update');
+      return this.reject(conn, 'version', versionWords('match', true, this.kind));
+    // One on City Life's lands is for pages that know them: an older one would found its city elsewhere.
+    const map = (m.create?.match ?? this.meta?.match?.settings)?.preset;
+    if (m.v < LIFE_PROTOCOL && map && NEW_LANDS.includes(map))
+      return this.reject(conn, 'version', versionWords('match', true, this.kind));
     if (m.create?.match?.minutes === MATCH.testMinutes && !this.limits.testMatches)
       return this.reject(conn, 'bad-message', 'A match lasts 15, 20 or 30 minutes');
     if (m.create) {

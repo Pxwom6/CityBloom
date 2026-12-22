@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryStore, Room, type Conn } from '../room';
 import { MemoryRegionStore, RegionRoom, type RegionConn, type RegionRoomMsg } from '../region';
-import { PROTOCOL_VERSION, type RoomMsg } from '../protocol';
+import { LIFE_PROTOCOL, PROTOCOL_VERSION, versionWords, type RoomMsg } from '../protocol';
+import { lifeReady } from '../../src/data/cityLife';
+import { NEW_LANDS, type MapPreset } from '../../src/data/world';
 import { MATCH, defaultMatch } from '../../src/data/match';
 import { FakeClock } from './harness';
 
@@ -151,5 +153,34 @@ describe('a quick match’s words', () => {
       text: expect.stringContaining('That code is a region’s') as string,
     });
     expect(refused(r.join('Kit', 2, { for: 'region' }))).toBeUndefined();
+  });
+});
+
+describe('a page of another version (City Life took the protocol to 10)', () => {
+  const OLD = LIFE_PROTOCOL - 1;
+  const why = (r: Raw<RoomMsg> | Raw<RegionRoomMsg>) =>
+    (r.got as { t: string; text?: string }[]).find((m) => m.t === 'error')?.text;
+
+  it('a shared city takes only its own version, and says which of the two is to reload', () => {
+    const { join } = shared();
+    expect(PROTOCOL_VERSION).toBe(LIFE_PROTOCOL);
+    expect(why(join('Old', 1, { v: OLD }))).toMatch(/newer version of Citybloom: reload to update/);
+    expect(why(join('New', 1, { v: PROTOCOL_VERSION + 1 }))).toMatch(/newer .* than the server: try again/);
+    // A friend's own page keeps a peer-to-peer room: it is theirs that must be reloaded.
+    expect(versionWords('city', false, 'p2p')).toMatch(/ask them to reload the page and invite you again/);
+  });
+
+  it('a region still takes the pages before it, and a match too, but not on the two new lands', () => {
+    expect(why(region().join('Old', 1, { v: OLD }))).toBeUndefined();
+    const on = (preset: MapPreset) =>
+      region({ ...defaultMatch('mabc12'), preset }).join('Old', 1, { v: OLD });
+    expect(why(on('coast'))).toBeUndefined();
+    for (const land of NEW_LANDS) {
+      const settings = { ...defaultMatch('mabc12'), preset: land };
+      if (!lifeReady('lands')) continue;
+      expect(why(on(land)), land).toMatch(/^This match is on a newer version of Citybloom: reload/);
+      // Nobody with it is turned away, and a page from before it can't have made one.
+      expect(why(region(settings).join('Bo', 1))).toBeUndefined();
+    }
   });
 });

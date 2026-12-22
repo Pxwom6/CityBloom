@@ -92,27 +92,23 @@ export function ChallengeMenuCard() {
   const going = left !== null && left > 0;
   return (
     <button
-      class="menu-card"
+      class="mm-week"
       data-testid="main-challenge"
       title="The same challenge for everyone this week: play it as often as you like, your best score counts"
       onClick={() => game.openScreen('challenge')}
     >
-      <IconTrophy class="menu-card-icon" />
-      <span class="menu-card-text" data-testid="main-challenge-line">
-        {now ? (
-          <>
-            <b>This week:</b> {now.def.name}
-            {` · ${going ? `${timeLeftWords(left!)} left` : 'a new one is coming'}`}
-            {now.top ? ` · top score ${fmt(now.top.score)}` : ''}
-          </>
-        ) : (
-          <>
-            <b>Weekly challenge:</b> a new one every Monday
-          </>
-        )}
+      <span class="mm-week-art" aria-hidden="true">
+        <IconTrophy />
       </span>
-      <span class="menu-card-go" aria-hidden="true">
-        ›
+      <span class="mm-week-text" data-testid="main-challenge-line">
+        <small>{now ? 'This week’s challenge' : 'Weekly challenge'}</small>
+        <strong>{now ? now.def.name : 'A new one every Monday'}</strong>
+        {now && (
+          <small>
+            {going ? `${timeLeftWords(left!)} left` : 'a new one is coming'}
+            {now.top ? ` · top score ${fmt(now.top.score)}` : ''}
+          </small>
+        )}
       </span>
     </button>
   );

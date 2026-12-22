@@ -1,18 +1,58 @@
 import { isPhone, type Game, type MenuSub } from '../../game';
-import { ChallengeMenuCard } from '../Challenge';
+import type { ComponentChildren, JSX } from 'preact';
+import { ChallengeMenuCard, weekName } from '../Challenge';
 import { formatInvite, INVITE_INPUT_MAX, inviteProblem, parseInvite } from '../../../relay/protocol';
-import { IconAlert, IconBack, IconChat, IconInstall } from '../icons';
+import {
+  IconAlert,
+  IconBook,
+  IconChat,
+  IconCity,
+  IconCompass,
+  IconCrane,
+  IconFolder,
+  IconInstall,
+  IconSpeed1,
+  IconTerrain,
+  IconTrophy,
+} from '../icons';
 import { SCENARIOS } from '../../data/scenarios';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { BUILD_ID, GAME_TITLE, GAME_VERSION } from '../../config';
 import { useGame, useGameUpdates } from '../hooks';
 import { REPORTS_NOTICE } from '../../client/reports';
-import { Segmented, SlotLine, openSlot, startTutorialCity, useSlots } from './common';
+import { slotPicture } from '../../client/cityPicture';
+import type { SlotInfo } from '../../client/saves';
+import { formatMonth } from '../../sim/time';
+import { MenuScreen, type Tint } from './kit';
+import {
+  CreateArt,
+  FriendsArt,
+  IconFriends,
+  IconSettings,
+  IconStopwatch,
+  PlayArt,
+  TownPicture,
+} from './MainMenuArt';
+import { Segmented, ago, openSlot, startTutorialCity, useSlots } from './common';
 
 /** Where each sub-menu sits in the browser's history, so a phone's back gesture closes it. */
 const MENU_STATE = 'citybloomMenu';
 
-const SUB_TITLES: Record<MenuSub, string> = { play: 'Play', multiplayer: 'Multiplayer', create: 'Create' };
+/** The three places to go from the main menu, each with its colour (the same as its screens') and its toy. */
+const PLACES: Record<
+  MenuSub,
+  { title: string; note: string; tint: Tint; art: () => JSX.Element; icon: (p: object) => JSX.Element }
+> = {
+  play: { title: 'Play', note: 'new or saved', tint: 'blue', art: PlayArt, icon: IconCompass },
+  multiplayer: {
+    title: 'Multiplayer',
+    note: 'with friends',
+    tint: 'violet',
+    art: FriendsArt,
+    icon: IconFriends,
+  },
+  create: { title: 'Create', note: 'buildings, maps', tint: 'orange', art: CreateArt, icon: IconCrane },
+};
 
 /** Open one of the main menu's sub-menus in place of its main buttons, with a step in history. */
 function openSub(game: Game, sub: MenuSub): void {
@@ -90,11 +130,9 @@ function JoinWithCode() {
     }
   };
   return (
-    <div class="menu-join" data-testid="main-join-box">
-      <label class="menu-join-label" for="main-join-code">
-        Join with a code
-      </label>
-      <div class="menu-join-row">
+    <div class="mm-join" data-testid="main-join-box">
+      <label for="main-join-code">Join with a code</label>
+      <div class="mm-join-row">
         <input
           id="main-join-code"
           type="text"
@@ -112,8 +150,8 @@ function JoinWithCode() {
           }}
           onKeyDown={(e) => e.key === 'Enter' && code.trim() && join()}
         />
-        <button class="btn active" data-testid="main-join" disabled={!code.trim()} onClick={join}>
-          Join
+        <button class="mbtn primary" data-testid="main-join" disabled={!code.trim()} onClick={join}>
+          <span>Join</span>
         </button>
       </div>
       <Segmented
@@ -126,9 +164,7 @@ function JoinWithCode() {
           setProblem(null);
         }}
       />
-      <small class="menu-join-hint" data-testid="main-join-hint">
-        {JOIN_HINT[kind]}
-      </small>
+      <small data-testid="main-join-hint">{JOIN_HINT[kind]}</small>
       {problem && (
         <p class="friends-problem" role="alert" data-testid="main-join-problem">
           {problem}
@@ -145,10 +181,111 @@ function menuStops(menu: HTMLElement): HTMLElement[] {
   );
 }
 
+/** A line of a sub-menu's box: its picture, its name and a few words. */
+function Way(p: {
+  icon: (p: object) => JSX.Element;
+  title: string;
+  note?: ComponentChildren;
+  testid: string;
+  primary?: boolean;
+  hint?: string;
+  go: () => void;
+}) {
+  const Pic = p.icon;
+  return (
+    <button
+      class={`mm-way ${p.primary ? 'primary' : ''}`}
+      data-testid={p.testid}
+      title={p.hint}
+      onClick={p.go}
+    >
+      <span class="mm-way-icon" aria-hidden="true">
+        <Pic />
+      </span>
+      <span class="mm-way-text">
+        <strong>{p.title}</strong>
+        {p.note && <small>{p.note}</small>}
+      </span>
+    </button>
+  );
+}
+
+/** The latest city, as it was last seen: its own picture (from its timelapse, or drawn), name and age. */
+function ContinueCard({ s }: { s: SlotInfo }) {
+  const game = useGame();
+  // null: none on this device, so one is drawn; undefined: not known yet.
+  const [picture, setPicture] = useState<string | null>();
+  useEffect(() => {
+    let url: string | null = null;
+    let gone = false;
+    void slotPicture(game.timelapse.store, s.slot, s.tick).then((blob) => {
+      if (gone) return;
+      if (blob) url = URL.createObjectURL(blob);
+      setPicture(url);
+    });
+    return () => {
+      gone = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [s.slot, s.savedAt]);
+  // What the player called the save, where that isn't the city's name; a weekly challenge's week.
+  const said = s.challenge
+    ? `Challenge, ${weekName(s.challenge.week).toLowerCase()}${s.challenge.done ? ' (finished)' : ''}`
+    : s.label !== s.cityName && s.label;
+  return (
+    <button class="mm-continue" data-testid="main-continue" onClick={() => openSlot(s.slot, s)}>
+      <span class={`mm-continue-pic ${picture ? '' : 'drawn'}`} aria-hidden="true">
+        {picture ? (
+          <img src={picture} alt="" draggable={false} />
+        ) : (
+          picture === null && <TownPicture name={s.cityName} population={s.population} />
+        )}
+      </span>
+      <span class="mm-continue-text">
+        <small class="mm-continue-say">
+          <b>Continue</b>
+          {said && <span data-testid={s.challenge && 'slot-challenge'}>{said}, </span>}
+          {ago(s.savedAt)}
+        </small>
+        <strong>{s.cityName}</strong>
+        <small>{`${s.population.toLocaleString('en-US')} residents · ${formatMonth(s.tick)}`}</small>
+      </span>
+      <span class="mm-continue-go" aria-hidden="true">
+        <IconSpeed1 />
+      </span>
+    </button>
+  );
+}
+
+/** One of the three big buttons: a toy in its place's colour, that opens the place's box. */
+function Place({ to, wide }: { to: MenuSub; wide?: boolean }) {
+  const game = useGame();
+  const p = PLACES[to];
+  const Art = p.art;
+  return (
+    <button
+      class={`mm-place ${wide ? 'primary' : ''}`}
+      data-tint={p.tint}
+      data-testid={`main-${to}`}
+      aria-haspopup="menu"
+      onClick={() => openSub(game, to)}
+    >
+      <span class="mm-place-art" aria-hidden="true">
+        <Art />
+      </span>
+      <span class="mm-place-text">
+        <strong>{p.title}</strong>
+        <small>{wide ? 'Build a town of your own' : p.note}</small>
+      </span>
+    </button>
+  );
+}
+
 /**
- * The main menu (tidied): Continue, then Play, Multiplayer and Create (each a sub-menu shown in place
- * of these buttons, with Back), and Settings; the week's challenge as a card under them; Send an idea,
- * Report a problem and Install in a quiet row beside the version.
+ * The main menu (the menu refresh): the game's name, the latest city to go on with (its picture on it),
+ * then Play, Multiplayer and Create as three toys, each opening a box in place of these buttons, with
+ * Back; the week's challenge as a poster; Settings, Send an idea, Report a problem and Install in a
+ * quiet bar at the foot, over the version.
  */
 export function MainMenu() {
   const game = useGameUpdates(500);
@@ -156,6 +293,7 @@ export function MainMenu() {
   const latest = slots?.[0];
   const fresh = slots !== null && slots.length === 0;
   const sub = game.menuSub;
+  const [installing, setInstalling] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const lastSub = useRef<MenuSub | null>(sub);
   // Keyboard: the arrows step through the menu's buttons, Esc backs out of a sub-menu (before the
@@ -168,10 +306,17 @@ export function MainMenu() {
         backFromSub(game);
         return;
       }
-      const step = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[e.key];
+      const step = {
+        ArrowDown: 1,
+        ArrowRight: 1,
+        ArrowUp: -1,
+        ArrowLeft: -1,
+        Home: -Infinity,
+        End: Infinity,
+      }[e.key];
       if (step === undefined || !menu.current) return;
       const typing = (e.target as HTMLElement | null)?.tagName === 'INPUT';
-      if (typing && (e.key === 'Home' || e.key === 'End')) return;
+      if (typing && !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
       const stops = menuStops(menu.current);
       if (!stops.length) return;
       e.preventDefault();
@@ -198,165 +343,151 @@ export function MainMenu() {
     lastSub.current = sub;
     if (was === sub || !menu.current) return;
     const target = sub
-      ? menu.current.querySelector<HTMLElement>('.menu-items button.shell-btn:not(:disabled)')
+      ? menu.current.querySelector<HTMLElement>('.mm-ways button:not(:disabled)')
       : menu.current.querySelector<HTMLElement>(`[data-testid="main-${was}"]`);
     target?.focus({ preventScroll: true });
   }, [sub]);
+  const box = sub && PLACES[sub];
   return (
-    <div class="shell-main" data-testid="main-menu" data-sub={sub ?? ''} ref={menu}>
-      <div class="shell-brand">
-        <h1 class="shell-title">{GAME_TITLE}</h1>
-        <p class="shell-tagline">Grow a living city from an empty valley.</p>
+    <div class={`mm ${fresh ? 'fresh' : ''}`} data-testid="main-menu" data-sub={sub ?? ''} ref={menu}>
+      <div class="mm-brand">
+        <h1>
+          <span class="mm-said">{GAME_TITLE}</span>
+          {/* Drawn once, in index.html, for the loading screen and here. */}
+          <svg class="mm-logo" aria-hidden="true">
+            <use href="#cb-logo" />
+          </svg>
+        </h1>
+        <p>Grow a living city from an empty valley.</p>
       </div>
-      {sub ? (
-        <nav class="shell-nav menu-sub" data-testid={`main-sub-${sub}`} aria-label={SUB_TITLES[sub]}>
-          <div class="menu-sub-head">
-            <button class="menu-back" data-testid="main-back" onClick={() => backFromSub(game)}>
-              <IconBack />
-              <span>Back</span>
-            </button>
-            <h2 class="menu-sub-title">{SUB_TITLES[sub]}</h2>
-          </div>
+      {box ? (
+        <MenuScreen
+          icon={box.icon}
+          tint={box.tint}
+          title={box.title}
+          size="s"
+          testid={`main-sub-${sub}`}
+          back={() => backFromSub(game)}
+          backTestid="main-back"
+          class="mm-box"
+        >
           {sub === 'multiplayer' && <JoinWithCode />}
-          <div class="menu-items">
+          <nav class="mm-ways" aria-label={box.title}>
             {sub === 'play' && (
               <>
-                <button
-                  class={`shell-btn ${fresh ? 'primary' : ''}`}
-                  data-testid="main-new"
-                  onClick={() => game.openScreen('newGame')}
-                >
-                  <span>New city</span>
-                </button>
-                <button class="shell-btn" data-testid="main-load" onClick={() => game.openScreen('load')}>
-                  <span>Load city</span>
-                  {slots && slots.length > 0 && <small>{slots.length} saved</small>}
-                </button>
-                <button
-                  class="shell-btn"
-                  data-testid="main-scenarios"
-                  onClick={() => game.openScreen('scenarios')}
-                >
-                  <span>Scenarios</span>
-                  <small>{SCENARIOS.length} cities, each with goals to win</small>
-                </button>
-                <button class="shell-btn" data-testid="main-learn" onClick={() => game.openScreen('learn')}>
-                  <span>Learn</span>
-                  <small>short lessons, a few minutes each</small>
-                </button>
+                <Way
+                  icon={IconCompass}
+                  title="New city"
+                  note="pick your land, name your town"
+                  testid="main-new"
+                  primary={fresh}
+                  go={() => game.openScreen('newGame')}
+                />
+                <Way
+                  icon={IconFolder}
+                  title="Load city"
+                  note={slots && (slots.length ? `${slots.length} saved` : 'none saved yet')}
+                  testid="main-load"
+                  go={() => game.openScreen('load')}
+                />
+                <Way
+                  icon={IconTrophy}
+                  title="Scenarios"
+                  note={`${SCENARIOS.length} cities, each with goals to win`}
+                  testid="main-scenarios"
+                  go={() => game.openScreen('scenarios')}
+                />
+                <Way
+                  icon={IconBook}
+                  title="Learn"
+                  note="short lessons, a few minutes each"
+                  testid="main-learn"
+                  go={() => game.openScreen('learn')}
+                />
               </>
             )}
             {sub === 'multiplayer' && (
               <>
-                <button
-                  class="shell-btn"
-                  data-testid="main-friends"
-                  title="Build one city together, or each bring your own to a shared region: host, or join with a code"
-                  onClick={() => game.openScreen('friends')}
-                >
-                  <span>Play with friends</span>
-                  <small>one city together, or a region of your cities</small>
-                </button>
-                <button
-                  class="shell-btn"
-                  data-testid="main-match"
-                  title="Two to four of you, each with a small city on the same map, against the clock"
-                  onClick={() => game.openScreen('match')}
-                >
-                  <span>Quick match</span>
-                  <small>race friends in 15 to 30 minutes</small>
-                </button>
+                <Way
+                  icon={IconFriends}
+                  title="Play with friends"
+                  note="one city together, or a region of your cities"
+                  testid="main-friends"
+                  hint="Build one city together, or each bring your own to a shared region: host, or join with a code"
+                  go={() => game.openScreen('friends')}
+                />
+                <Way
+                  icon={IconStopwatch}
+                  title="Quick match"
+                  note="race friends in 15 to 30 minutes"
+                  testid="main-match"
+                  hint="Two to four of you, each with a small city on the same map, against the clock"
+                  go={() => game.openScreen('match')}
+                />
               </>
             )}
             {sub === 'create' && (
               <>
-                <button
-                  class="shell-btn"
-                  data-testid="main-buildings"
-                  title="Make a building of your own in the Workshop, then try it in a small town that isn’t saved"
-                  onClick={() => (location.href = `${location.pathname}?workshop=1`)}
-                >
-                  <span>My buildings</span>
-                  <small>make your own in the Workshop</small>
-                </button>
-                <button class="shell-btn" data-testid="main-editor" onClick={() => game.openScreen('maps')}>
-                  <span>Map editor</span>
-                  <small>{isPhone() ? 'needs a tablet or a computer' : 'make and share your own maps'}</small>
-                </button>
+                <Way
+                  icon={IconCity}
+                  title="My buildings"
+                  note="make your own in the Workshop"
+                  testid="main-buildings"
+                  hint="Make a building of your own in the Workshop, then try it in a small town that isn’t saved"
+                  go={() => (location.href = `${location.pathname}?workshop=1`)}
+                />
+                <Way
+                  icon={IconTerrain}
+                  title="Map editor"
+                  note={isPhone() ? 'needs a tablet or a computer' : 'make and share your own maps'}
+                  testid="main-editor"
+                  go={() => game.openScreen('maps')}
+                />
               </>
             )}
-          </div>
-        </nav>
+          </nav>
+        </MenuScreen>
       ) : (
-        <nav class="shell-nav" data-testid="main-top">
-          {latest && (
-            <button
-              class="shell-btn primary"
-              data-testid="main-continue"
-              onClick={() => openSlot(latest.slot, latest)}
-            >
-              <span>Continue</span>
-              <small>
-                {latest.label !== latest.cityName && `${latest.label} · `}
-                <SlotLine s={latest} />
-              </small>
-            </button>
-          )}
-          <button
-            class={`shell-btn has-sub ${fresh ? 'primary' : ''}`}
-            data-testid="main-play"
-            aria-haspopup="menu"
-            onClick={() => openSub(game, 'play')}
-          >
-            <span>Play</span>
-            <small>a new city, your saves, scenarios, lessons</small>
-          </button>
+        <nav class="mm-top" data-testid="main-top" aria-label="Main menu">
+          {latest && <ContinueCard s={latest} />}
+          <Place to="play" wide={fresh} />
           {fresh && (
-            <button class="menu-tutorial" data-testid="main-tutorial" onClick={() => startTutorialCity(game)}>
-              New here? <b>Start with the tutorial</b>
+            <button class="mm-tutorial" data-testid="main-tutorial" onClick={() => startTutorialCity(game)}>
+              <IconBook />
+              <span>
+                New here? <b>Start with the tutorial</b>
+              </span>
             </button>
           )}
-          <button
-            class="shell-btn has-sub"
-            data-testid="main-multiplayer"
-            aria-haspopup="menu"
-            onClick={() => openSub(game, 'multiplayer')}
-          >
-            <span>Multiplayer</span>
-            <small>with friends, or a quick match</small>
-          </button>
-          <button
-            class="shell-btn has-sub"
-            data-testid="main-create"
-            aria-haspopup="menu"
-            onClick={() => openSub(game, 'create')}
-          >
-            <span>Create</span>
-            <small>your own buildings and maps</small>
-          </button>
-          <button class="shell-btn" data-testid="main-settings" onClick={() => game.openScreen('settings')}>
-            <span>Settings</span>
-          </button>
+          <Place to="multiplayer" />
+          <Place to="create" />
         </nav>
       )}
-      {!sub && <ChallengeMenuCard />}
       <ReportsNotice />
-      <footer class="shell-foot menu-foot" data-testid="shell-foot">
-        <div class="menu-quiet">
-          <button class="menu-link" data-testid="main-submit" onClick={() => game.openSubmit()}>
-            <IconChat />
-            <span>Send an idea</span>
-          </button>
-          <button class="menu-link" data-testid="main-report" onClick={() => game.openScreen('report')}>
-            <IconAlert />
-            <span>Report a problem</span>
-          </button>
-          <InstallButton />
+      {!sub && <ChallengeMenuCard />}
+      <footer class="mm-foot" data-testid="shell-foot">
+        <InstallSteps open={installing} />
+        <div class="mm-dock">
+          <div>
+            <button data-testid="main-settings" onClick={() => game.openScreen('settings')}>
+              <IconSettings />
+              <span>Settings</span>
+            </button>
+            <button data-testid="main-submit" onClick={() => game.openSubmit()}>
+              <IconChat />
+              <span>Send an idea</span>
+            </button>
+            <button data-testid="main-report" onClick={() => game.openScreen('report')}>
+              <IconAlert />
+              <span>Report a problem</span>
+            </button>
+            <InstallButton open={installing} setOpen={setInstalling} />
+          </div>
+          <p class="mm-version">
+            Version {GAME_VERSION} · build {BUILD_ID}
+            {game.updates.offlineReady && ' · works offline'}
+          </p>
         </div>
-        <span class="menu-version">
-          Version {GAME_VERSION} · build {BUILD_ID}
-          {game.updates.offlineReady && ' · works offline'}
-        </span>
       </footer>
     </div>
   );
@@ -375,12 +506,12 @@ function ReportsNotice() {
   }, []);
   if (!open) return null;
   return (
-    <p class="shell-notice" data-testid="reports-notice">
-      <span>{REPORTS_NOTICE}</span>
-      <button class="btn small" data-testid="reports-notice-ok" onClick={() => setOpen(false)}>
+    <div class="mm-notice" data-testid="reports-notice">
+      <p>{REPORTS_NOTICE}</p>
+      <button data-testid="reports-notice-ok" onClick={() => setOpen(false)}>
         OK
       </button>
-    </p>
+    </div>
   );
 }
 
@@ -395,28 +526,30 @@ const INSTALL_STEPS = {
  * shares the tab's saves), or the steps in Safari (whose app keeps its own, so cities move across
  * by file).
  */
-function InstallButton() {
+function InstallButton(p: { open: boolean; setOpen: (v: boolean) => void }) {
   const game = useGame();
-  const [steps, setSteps] = useState(false);
   const way = game.install.way;
   if (!way) return null;
   return (
-    <>
-      <button
-        class="menu-link"
-        data-testid="main-install"
-        title="Its own icon and window, like any other app"
-        aria-expanded={way === 'prompt' ? undefined : steps}
-        onClick={() => (way === 'prompt' ? void game.install.prompt() : setSteps(!steps))}
-      >
-        <IconInstall />
-        <span>Install</span>
-      </button>
-      {way !== 'prompt' && steps && (
-        <small class="menu-install-note" data-testid="install-note" role="status">
-          {`${INSTALL_STEPS[way]} Saved cities stay here: Export one, then Import it in the app.`}
-        </small>
-      )}
-    </>
+    <button
+      data-testid="main-install"
+      title="Its own icon and window, like any other app"
+      aria-expanded={way === 'prompt' ? undefined : p.open}
+      onClick={() => (way === 'prompt' ? void game.install.prompt() : p.setOpen(!p.open))}
+    >
+      <IconInstall />
+      <span>Install</span>
+    </button>
+  );
+}
+
+/** Safari's steps, over the bar while its Install button is pressed. */
+function InstallSteps(p: { open: boolean }) {
+  const way = useGame().install.way;
+  if (!way || way === 'prompt' || !p.open) return null;
+  return (
+    <p class="mm-install-note" data-testid="install-note" role="status">
+      <b>{INSTALL_STEPS[way]}</b> Saved cities stay here: Export one, then Import it in the app.
+    </p>
   );
 }

@@ -245,7 +245,7 @@ export const WATERFRONT = {
 function noBerth(sim: Sim, c: { x: number; z: number; angle: number; side: 1 | -1; def: string }): string {
   const { to, step } = WATERFRONT.pier;
   const wet = berth(sim, c, { from: 0, to, step, depth: SHORE_HEIGHT - 0.1 });
-  if (wet) return 'The water behind it is too shallow for a boat';
+  if (wet) return 'Too shallow for a boat: try a shore with deep, dark water close by';
   return 'Too far from the water: its back must reach the shore';
 }
 

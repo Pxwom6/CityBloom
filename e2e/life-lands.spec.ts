@@ -217,3 +217,40 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       errs.check();
     });
   });
+
+/** Words in sight that are cut off with dots, by what holds them. */
+const cutOff = (page: Page, scope: string) =>
+  page.evaluate(
+    (scope) =>
+      [...document.querySelectorAll<HTMLElement>(`${scope} *`)]
+        .filter((el) => !el.children.length && el.clientWidth > 0)
+        .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 3)
+        .map((el) => el.textContent),
+    scope,
+  );
+
+for (const orient of ['portrait', 'landscape'] as Orient[])
+  test.describe(`on the smallest iPhone, ${orient}`, () => {
+    test.use(phoneInHand('iPhone SE', orient));
+
+    test(`City Life: the lands’ whole names, and the highway in the first view, ${orient}`, async ({
+      page,
+    }) => {
+      test.setTimeout(420_000);
+      const errs = watchErrors(page);
+      await newCity(page);
+      // ("River V…" and "Lakelan…" they read.)
+      expect(await cutOff(page, '.newcity .mpick-text')).toEqual([]);
+      await page.getByTestId('new-seed').fill('l2');
+      await page.getByTestId('preset-islands').tap();
+      await found(page);
+      const { highwayZ: z } = await state(page);
+      const end = await screen(page, 24, z);
+      const { width, height } = page.viewportSize()!;
+      expect(end.x).toBeGreaterThan(0);
+      expect(end.x).toBeLessThan(width);
+      expect(end.y).toBeGreaterThan(0);
+      expect(end.y).toBeLessThan(height);
+      errs.check();
+    });
+  });

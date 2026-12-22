@@ -42,33 +42,36 @@ export function PauseMenu() {
         game={game}
         title={running ? 'Menu' : 'Paused'}
         note={
-          [
-            game.net && 'The city keeps running for everyone',
-            inMatch && 'The match’s clock keeps running',
-          ].filter(Boolean)[0]
+          game.net
+            ? 'The city keeps running for everyone'
+            : inMatch
+              ? 'The match’s clock keeps running'
+              : undefined
         }
       />
       <nav class="mpause-body" aria-label="Menu">
-        <button class="mbtn primary mpause-resume" data-testid="pause-resume" onClick={() => game.resume()}>
-          <IconSpeed1 />
-          <span>{running ? 'Back to the city' : 'Resume'}</span>
-        </button>
-        {/* The tutorial left for now (M42) carries on from the step it was on. */}
-        {game.settings.tutorialStep >= 0 && game.settings.tutorialAway && (
-          <button
-            class="mbtn"
-            data-testid="pause-tutorial"
-            onClick={() => {
-              game.continueTutorial();
-              game.resume();
-            }}
-          >
-            <IconBook />
-            <span>
-              Continue the tutorial <small>step {game.settings.tutorialStep + 1}</small>
-            </span>
+        <div class="mpause-go">
+          <button class="mbtn primary mpause-resume" data-testid="pause-resume" onClick={() => game.resume()}>
+            <IconSpeed1 />
+            <span>{running ? 'Back to the city' : 'Resume'}</span>
           </button>
-        )}
+          {/* The tutorial left for now (M42) carries on from the step it was on. */}
+          {game.settings.tutorialStep >= 0 && game.settings.tutorialAway && (
+            <button
+              class="mbtn"
+              data-testid="pause-tutorial"
+              onClick={() => {
+                game.continueTutorial();
+                game.resume();
+              }}
+            >
+              <IconBook />
+              <span>
+                Continue the tutorial <small>step {game.settings.tutorialStep + 1}</small>
+              </span>
+            </button>
+          )}
+        </div>
         <div class="mpause-tiles">
           {keeps && (
             <>
@@ -245,7 +248,7 @@ function photoPose(game: Game): CameraPose {
 }
 
 /** The top of the menu: "Greetings from" the city, over a photograph of it, with a stamp. */
-function Postcard({ game, title, note }: { game: Game; title: string; note?: string | false | null }) {
+function Postcard({ game, title, note }: { game: Game; title: string; note?: string | undefined }) {
   const st = game.world.stats;
   const date = dateOf(st.tick);
   const view = useRef<HTMLCanvasElement>(null);

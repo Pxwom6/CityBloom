@@ -210,6 +210,13 @@ for (const orient of ['portrait', 'landscape'] as const) {
       expect(await misfits(page), 'pause menu').toEqual([]);
       // The way out is in sight without scrolling, both ways up.
       await expect(page.getByTestId('pause-quit')).toBeInViewport({ ratio: 1 });
+      // With a tutorial left for now there is one button more, and the way out is still in sight.
+      await page.getByTestId('pause-resume').tap();
+      await page.evaluate(() => window.__game!.setSettings({ tutorialStep: 4, tutorialAway: true }));
+      await page.getByTestId('menu-button').tap();
+      await expect(page.getByTestId('pause-tutorial')).toContainText('step 5');
+      expect(await misfits(page), 'pause menu, a tutorial waiting').toEqual([]);
+      await expect(page.getByTestId('pause-quit')).toBeInViewport({ ratio: 1 });
       await page.getByTestId('pause-settings').tap();
       for (const tab of TABS) {
         await settingsTab(page, tab);

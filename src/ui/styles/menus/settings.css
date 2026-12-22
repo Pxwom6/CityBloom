@@ -346,6 +346,13 @@
   min-height: 48px;
   padding: 0 var(--space-2);
 }
+/* (There is room beside a slider's name sideways.) */
+#ui[data-phone][data-orient='landscape'] .mset-slide {
+  flex-wrap: nowrap;
+}
+#ui[data-phone][data-orient='landscape'] .mset-slide .mset-slider {
+  flex: 0 1 15.5rem;
+}
 #ui[data-phone][data-orient='landscape'] .mset-qualities {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-2);
@@ -526,6 +533,11 @@
 .mpause-body > * {
   flex: none;
 }
+.mpause-go {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
 .mbtn.mpause-resume {
   min-height: 3.5rem;
   border-radius: 16px;
@@ -703,8 +715,23 @@
   gap: 0.45rem;
   padding: 0.6rem 0.7rem;
 }
-#ui[data-phone][data-orient='landscape'] .mpause-resume {
+#ui[data-phone][data-orient='landscape'] .mpause-go {
+  flex-direction: row;
+  gap: var(--space-2);
+}
+#ui[data-phone][data-orient='landscape'] .mpause-go .mbtn {
+  flex: 1 1 auto;
   min-height: 2.9rem;
+  padding-inline: 0.8rem;
+}
+#ui[data-phone][data-orient='landscape'] .mpause-go .mbtn:not(.primary) {
+  padding-block: 0.2rem;
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+  text-align: left;
+}
+#ui[data-phone][data-orient='landscape'] .mpause-go small {
+  display: block;
 }
 #ui[data-phone][data-orient='landscape'] .mpause-tile {
   min-height: 4.1rem;

@@ -158,20 +158,30 @@ test('iPhone: a pinch moves the camera once, the page never zooms, a tapped tool
   // A tapped tool is the tool that's out, in its own colours (not the hover's pale ones).
   await page.getByTestId('tool-road').tap();
   await frames(page, 2);
-  const colours = await page.evaluate(() => {
-    const probe = document.createElement('div');
-    probe.style.background = 'var(--color-accent)';
-    document.getElementById('ui')!.appendChild(probe);
-    const accent = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    const btn = document.querySelector('[data-testid="tool-road"]')!;
-    return {
-      accent,
-      button: getComputedStyle(btn).backgroundColor,
-      hovers: matchMedia('(hover: hover)').matches,
-    };
-  });
-  expect(colours.button, 'the tapped tool keeps its blue').toBe(colours.accent);
+  const colours = () =>
+    page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.background = 'var(--color-accent)';
+      document.getElementById('ui')!.appendChild(probe);
+      const accent = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const btn = document.querySelector('[data-testid="tool-road"]')!;
+      return {
+        accent,
+        button: getComputedStyle(btn).backgroundColor,
+        hovers: matchMedia('(hover: hover)').matches,
+      };
+    });
+  // (Once its 120 ms fade is over: on a GPU two frames are only 30 ms.)
+  await expect
+    .poll(async () => ((c) => c.button === c.accent)(await colours()), {
+      message: 'the tapped tool keeps its blue',
+      timeout: 5000,
+    })
+    .toBe(true);
+  await page.waitForTimeout(300);
+  const settled = await colours();
+  expect(settled.button, 'the tapped tool keeps its blue').toBe(settled.accent);
   await page.screenshot({ path: 'test-results/phone-safari-tapped-tool.png', scale: 'css' });
   await page.getByTestId('tool-select').tap();
 

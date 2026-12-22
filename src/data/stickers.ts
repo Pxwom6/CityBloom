@@ -1,7 +1,7 @@
 /**
  * The sticker book (City Life, feature 5): its pages, its stickers and how each is won, and the looks
  * stickers unlock for the player's own screen. The book is the player's, not a city's: what is won is
- * kept in the browser (`src/client/stickers.ts`).
+ * kept in the browser (`src/client/stickers.ts`), and each sticker is drawn in `src/ui/stickerArt.tsx`.
  *
  * How a sticker is won is one of three kinds, named by `check.by`:
  * - `achievement`: one of the 14 the sim has always awarded (`achievements.ts`, `progress.ts`). Their ids
@@ -9,9 +9,11 @@
  * - `city`: a figure the sim can count from the state it has, asked for by the `stickers` query
  *   (`src/sim/systems/stickerFacts.ts`). It is only read, never saved: a new sticker of this kind must not
  *   become an achievement, or every city that has earned it would play on from a different state.
- * - `page`: something the page counts for itself (photos taken, lessons done), kept with the book.
+ * - `page`: something the page counts for itself (photos taken, fires put out), kept with the book.
  */
 import { ACHIEVEMENTS } from './achievements';
+import { lifeReady, type LifeFeature } from './cityLife';
+import { SEASONS, WEATHER_KINDS } from './climate';
 
 export type StickerPageId =
   | 'building'
@@ -27,32 +29,123 @@ export type StickerPageId =
   | 'making'
   | 'silly';
 
-export const STICKER_PAGES: readonly { id: StickerPageId; name: string }[] = [
-  { id: 'building', name: 'Building' },
-  { id: 'people', name: 'People' },
-  { id: 'money', name: 'Money' },
-  { id: 'green', name: 'Green' },
-  { id: 'travel', name: 'Getting about' },
-  { id: 'weather', name: 'Weather' },
-  { id: 'disasters', name: 'Disasters' },
-  { id: 'trade', name: 'Trade' },
-  { id: 'war', name: 'War' },
-  { id: 'friends', name: 'Friends' },
-  { id: 'making', name: 'Making' },
-  { id: 'silly', name: 'Silly' },
+export interface StickerPage {
+  id: StickerPageId;
+  name: string;
+  /** Under the page's name. */
+  line: string;
+  /** The page's colour: its band and its tab (white words are read on it). */
+  colour: string;
+}
+
+export const STICKER_PAGES: readonly StickerPage[] = [
+  { id: 'building', name: 'Building', line: 'Roads, roofs and very tall things.', colour: '#2f6aa8' },
+  { id: 'people', name: 'People', line: 'Everyone who calls it home.', colour: '#b83c66' },
+  { id: 'money', name: 'Money', line: 'Where it comes from, and where it goes.', colour: '#94650a' },
+  { id: 'green', name: 'Green', line: 'Leaves, clean taps and quiet chimneys.', colour: '#3a7a38' },
+  { id: 'travel', name: 'Getting about', line: 'Wheels, rails and the long way round.', colour: '#bf4a22' },
+  { id: 'weather', name: 'Weather', line: 'Whatever falls out of the sky.', colour: '#2b7596' },
+  { id: 'disasters', name: 'Disasters', line: 'It was like that when we got here.', colour: '#a1402c' },
+  { id: 'trade', name: 'Trade', line: 'Things in, things out, people through.', colour: '#1f7670' },
+  { id: 'war', name: 'War', line: 'For cities founded with rival neighbours.', colour: '#5f6a36' },
+  { id: 'friends', name: 'Friends', line: 'Better with someone to blame.', colour: '#7650ac' },
+  { id: 'making', name: 'Making', line: 'Made by you, not by the game.', colour: '#a85512' },
+  { id: 'silly', name: 'Silly', line: 'All of them secret. None of them sensible.', colour: '#ad3a88' },
 ];
 
-/** Figures the sim counts for stickers (the `stickers` query answers with every one of them). */
-export type StickerFact = 'parks' | 'visitors' | 'stops';
-export const STICKER_FACTS: readonly StickerFact[] = ['parks', 'visitors', 'stops'];
+/**
+ * Figures the sim counts for stickers (the `stickers` query answers with every one of them). What each
+ * is stands beside it in `stickerFacts.ts`.
+ */
+export const STICKER_FACTS = [
+  // How far along the old 14 are, where that is a number.
+  'residents',
+  'savings',
+  'visitors',
+  'landmarks',
+  'covered',
+  'schooling',
+  // Building, people and money.
+  'towers',
+  'projects',
+  'wins',
+  'income',
+  'lightTouch',
+  'boutiques',
+  // Green.
+  'parks',
+  'recycled',
+  'freshAir',
+  'cleanSewage',
+  // Getting about.
+  'roundabouts',
+  'busTrips',
+  'tramTrips',
+  'trainTrips',
+  'flyovers',
+  'deadEnds',
+  // Weather and disasters.
+  'ploughed',
+  'keptCool',
+  'craterParks',
+  // Trade.
+  'partners',
+  'byAir',
+  'bySea',
+  'diggings',
+  'smellyHotels',
+  // War and friends.
+  'units',
+  'raidsBeaten',
+  'pacts',
+  'friendsNext',
+  // City Life's other features.
+  'festivals',
+  'titles',
+  'ferryTrips',
+  'beach',
+  'islanders',
+  'desertFolk',
+] as const;
+export type StickerFact = (typeof STICKER_FACTS)[number];
 
 /** Things the page counts for itself. */
-export type PageCount = 'photos' | 'lessons';
+export const PAGE_COUNTS = [
+  'photos',
+  'nightPhotos',
+  'stormPhotos',
+  'fires',
+  'scratches',
+  'rides',
+  'chases',
+  'lessons',
+  'videos',
+  'ownBuildings',
+  'ownMaps',
+  'pairs',
+  'fullTables',
+  'matches',
+  'challenges',
+  'followed',
+  'papers',
+] as const;
+export type PageCount = (typeof PAGE_COUNTS)[number];
+
+/** Things of which the page collects one of each kind: what there is to collect. */
+export const PAGE_SETS = {
+  photoSeasons: SEASONS as readonly string[],
+  weatherSeen: WEATHER_KINDS as readonly string[],
+  disastersSeen: ['earthquake', 'tornado', 'flood', 'meteor'] as readonly string[],
+} as const;
+export type PageSet = keyof typeof PAGE_SETS;
 
 export type StickerCheck =
   | { by: 'achievement'; id: string }
   | { by: 'city'; fact: StickerFact; goal: number }
-  | { by: 'page'; count: PageCount; goal: number };
+  | { by: 'page'; count: PageCount | PageSet; goal: number };
+
+/** What a sticker's figure is a figure of, for its progress in words. */
+export type StickerUnit = 'money' | 'percent' | 'metres';
 
 export interface StickerDef {
   id: string;
@@ -61,56 +154,499 @@ export interface StickerDef {
   /** How it is won, in a few words (shown under its silver outline). */
   blurb: string;
   check: StickerCheck;
+  /** One of the old 14, whose check is yes or no: the figure that says how far along it is. */
+  towards?: { fact: StickerFact; goal: number };
+  unit?: StickerUnit;
+  /** A secret: until it is won, this riddle stands in place of its name, its drawing and how it is won. */
+  riddle?: string;
+  /** The hard one of its page: gold-edged, and it glitters. */
+  shiny?: true;
+  /** Needs another feature of City Life: not in the book until that is ready. */
+  needs?: LifeFeature;
 }
 
-/** The page each of the 14 goes on. */
-const OLD_PAGES: Record<string, StickerPageId> = {
-  firstStreet: 'building',
-  village: 'people',
-  lightsOn: 'building',
-  debtFree: 'money',
-  safeStreets: 'people',
-  greenGrid: 'green',
-  scholars: 'people',
-  comeback: 'disasters',
-  touristTrap: 'trade',
-  skyline: 'building',
-  nestEgg: 'money',
-  metropolis: 'people',
-  underTheDome: 'war',
-  firstBomb: 'war',
+/** The old 14: the page each goes on, and how far along each is where that can be counted. */
+const OLD: Record<string, Pick<StickerDef, 'page' | 'towards' | 'unit' | 'shiny'>> = {
+  firstStreet: { page: 'building' },
+  village: { page: 'people', towards: { fact: 'residents', goal: 800 } },
+  lightsOn: { page: 'building' },
+  debtFree: { page: 'money' },
+  safeStreets: { page: 'people', towards: { fact: 'covered', goal: 90 }, unit: 'percent' },
+  greenGrid: { page: 'green', shiny: true },
+  scholars: { page: 'people', towards: { fact: 'schooling', goal: 100 }, unit: 'percent' },
+  comeback: { page: 'disasters', shiny: true },
+  touristTrap: { page: 'trade', towards: { fact: 'visitors', goal: 1_000 }, shiny: true },
+  skyline: { page: 'building', towards: { fact: 'landmarks', goal: 3 } },
+  nestEgg: { page: 'money', towards: { fact: 'savings', goal: 500_000 }, unit: 'money', shiny: true },
+  metropolis: { page: 'people', towards: { fact: 'residents', goal: 100_000 }, shiny: true },
+  underTheDome: { page: 'war', shiny: true },
+  firstBomb: { page: 'war' },
 };
 
-export const STICKERS: readonly StickerDef[] = [
-  ...ACHIEVEMENTS.map((a): StickerDef => ({
-    id: a.id,
-    page: OLD_PAGES[a.id] ?? 'building',
-    name: a.name,
-    blurb: a.blurb,
-    check: { by: 'achievement', id: a.id },
-  })),
+const old = (id: string): StickerDef => {
+  const a = ACHIEVEMENTS.find((x) => x.id === id)!;
+  return { id, name: a.name, blurb: a.blurb, check: { by: 'achievement', id }, ...OLD[id]! };
+};
+const city = (fact: StickerFact, goal = 1): StickerCheck => ({ by: 'city', fact, goal });
+const page = (count: PageCount | PageSet, goal = 1): StickerCheck => ({ by: 'page', count, goal });
+
+/** Every sticker there is, in the book's order. (`STICKERS` leaves out those whose feature isn't ready.) */
+export const ALL_STICKERS: readonly StickerDef[] = [
+  // Building.
+  old('firstStreet'),
+  old('lightsOn'),
+  old('skyline'),
+  {
+    id: 'topFloor',
+    page: 'building',
+    name: 'Room at the top',
+    blurb: 'Five high-density buildings at their top level.',
+    check: city('towers', 5),
+  },
+  {
+    id: 'cutTheRibbon',
+    page: 'building',
+    name: 'Cut the ribbon',
+    blurb: 'Finish a big project. A stadium, say.',
+    check: city('projects'),
+    shiny: true,
+  },
+  {
+    id: 'castaway',
+    page: 'building',
+    name: 'Castaway',
+    blurb: '2,000 residents on the Islands.',
+    check: city('islanders', 2_000),
+    needs: 'lands',
+  },
+  // People.
+  old('village'),
+  old('safeStreets'),
+  old('scholars'),
+  old('metropolis'),
+  {
+    id: 'secondTerm',
+    page: 'people',
+    name: 'Four more years',
+    blurb: 'Win an election.',
+    check: city('wins'),
+  },
+  {
+    id: 'oohAah',
+    page: 'people',
+    name: 'Ooh! Aah!',
+    blurb: 'Hold three different festivals.',
+    check: city('festivals', 3),
+    needs: 'festivals',
+  },
+  // Money.
+  old('debtFree'),
+  old('nestEgg'),
+  {
+    id: 'payday',
+    page: 'money',
+    name: 'Payday',
+    blurb: 'Make $20,000 a month after the bills.',
+    check: city('income', 20_000),
+    unit: 'money',
+  },
+  {
+    id: 'lightTouch',
+    page: 'money',
+    name: 'Light touch',
+    blurb: 'Turn a profit with every tax at 6% or less, and 2,000 residents.',
+    check: city('lightTouch'),
+  },
+  {
+    id: 'windowShopping',
+    page: 'money',
+    name: 'Window shopping',
+    blurb: 'Five high-wealth shops in one city.',
+    check: city('boutiques', 5),
+  },
+  {
+    id: 'backOfTheNet',
+    page: 'money',
+    name: 'Back of the net',
+    blurb: 'Win the league or the cup.',
+    check: city('titles'),
+    needs: 'festivals',
+  },
+  // Green.
+  old('greenGrid'),
   {
     id: 'greenThumb',
     page: 'green',
     name: 'Green thumb',
     blurb: 'Ten parks and plazas in one city.',
-    check: { by: 'city', fact: 'parks', goal: 10 },
+    check: city('parks', 10),
   },
+  {
+    id: 'secondLife',
+    page: 'green',
+    name: 'Second life',
+    blurb: 'Recycle 500 units of garbage in a day.',
+    check: city('recycled', 500),
+  },
+  {
+    id: 'freshAir',
+    page: 'green',
+    name: 'Breath of fresh air',
+    blurb: 'Ten factories, 5,000 residents, and nine homes in ten out of the smoke.',
+    check: city('freshAir', 90),
+    unit: 'percent',
+  },
+  {
+    id: 'clearStream',
+    page: 'green',
+    name: 'Clear as a stream',
+    blurb: 'Treat all the sewage of 2,000 residents, with no outflow.',
+    check: city('cleanSewage'),
+  },
+  {
+    id: 'sandcastle',
+    page: 'weather',
+    name: 'Sandcastle',
+    blurb: 'Paint a beach of 20 squares.',
+    check: city('beach', 20),
+    needs: 'water',
+  },
+  // Getting about.
+  {
+    id: 'roundWeGo',
+    page: 'travel',
+    name: 'Round we go',
+    blurb: 'Build a roundabout.',
+    check: city('roundabouts'),
+  },
+  {
+    id: 'roomForOneMore',
+    page: 'travel',
+    name: 'Room for one more',
+    blurb: '500 trips by bus in a day.',
+    check: city('busTrips', 500),
+  },
+  {
+    id: 'dingDing',
+    page: 'travel',
+    name: 'Ding ding',
+    blurb: '500 trips by tram in a day.',
+    check: city('tramTrips', 500),
+  },
+  {
+    id: 'allAboard',
+    page: 'travel',
+    name: 'All aboard',
+    blurb: '500 trips by train in a day.',
+    check: city('trainTrips', 500),
+    shiny: true,
+  },
+  {
+    id: 'upAndOver',
+    page: 'travel',
+    name: 'Up and over',
+    blurb: 'Build a flyover: one road over another.',
+    check: city('flyovers'),
+  },
+  {
+    id: 'shipmates',
+    page: 'travel',
+    name: 'Mind the gap',
+    blurb: '200 trips by ferry in a day.',
+    check: city('ferryTrips', 200),
+    needs: 'water',
+  },
+  // Weather.
+  {
+    id: 'snowPatrol',
+    page: 'weather',
+    name: 'Snow patrol',
+    blurb: 'Plough 2 km of road in a day.',
+    check: city('ploughed', 2_000),
+    unit: 'metres',
+  },
+  {
+    id: 'keepCool',
+    page: 'weather',
+    name: 'Keeping cool',
+    blurb: 'Power for all 2,000 residents through a heatwave.',
+    check: city('keptCool'),
+  },
+  {
+    id: 'fourSeasons',
+    page: 'weather',
+    name: 'Four seasons',
+    blurb: 'Save a photo in each season.',
+    check: page('photoSeasons', SEASONS.length),
+    shiny: true,
+  },
+  {
+    id: 'flashPhoto',
+    page: 'weather',
+    name: 'Flash photography',
+    blurb: 'Save a photo of a thunderstorm.',
+    check: page('stormPhotos'),
+  },
+  {
+    id: 'bitOfEverything',
+    page: 'weather',
+    name: 'A bit of everything',
+    blurb: 'See every kind of weather, seven in all.',
+    check: page('weatherSeen', WEATHER_KINDS.length),
+  },
+  {
+    id: 'highNoon',
+    page: 'weather',
+    name: 'High noon',
+    blurb: '2,000 residents in the Desert.',
+    check: city('desertFolk', 2_000),
+    needs: 'lands',
+  },
+  // Disasters.
+  old('comeback'),
+  {
+    id: 'blueLights',
+    page: 'disasters',
+    name: 'Blue lights',
+    blurb: 'Put out ten fires.',
+    check: page('fires', 10),
+  },
+  {
+    id: 'onlyAScratch',
+    page: 'disasters',
+    name: 'Only a scratch',
+    blurb: 'A disaster that damages buildings and flattens none.',
+    check: page('scratches'),
+  },
+  {
+    id: 'fullSet',
+    page: 'disasters',
+    name: 'The full set',
+    blurb: 'See out an earthquake, a tornado, a flood and a meteor.',
+    check: page('disastersSeen', PAGE_SETS.disastersSeen.length),
+  },
+  {
+    id: 'souvenir',
+    page: 'disasters',
+    name: 'Souvenir',
+    blurb: 'Build a park beside a meteor’s crater.',
+    check: city('craterParks'),
+  },
+  // Trade.
+  old('touristTrap'),
+  {
+    id: 'goodNeighbours',
+    page: 'trade',
+    name: 'Good neighbours',
+    blurb: 'Deals with two neighbours at once.',
+    check: city('partners', 2),
+  },
+  {
+    id: 'nowBoarding',
+    page: 'trade',
+    name: 'Now boarding',
+    blurb: '500 visitors a day by air.',
+    check: city('byAir', 500),
+  },
+  {
+    id: 'landAhoy',
+    page: 'trade',
+    name: 'Land ahoy',
+    blurb: '150 visitors a day by sea.',
+    check: city('bySea', 150),
+  },
+  {
+    id: 'buriedTreasure',
+    page: 'trade',
+    name: 'Buried treasure',
+    blurb: 'Dig up ore, or pump oil, from a deposit.',
+    check: city('diggings'),
+  },
+  // War.
+  old('underTheDome'),
+  old('firstBomb'),
+  {
+    id: 'fallIn',
+    page: 'war',
+    name: 'Fall in',
+    blurb: 'Train five units.',
+    check: city('units', 5),
+  },
+  {
+    id: 'notToday',
+    page: 'war',
+    name: 'Not today',
+    blurb: 'Beat off a raid.',
+    check: city('raidsBeaten'),
+  },
+  {
+    id: 'shakeOnIt',
+    page: 'war',
+    name: 'Shake on it',
+    blurb: 'Sign a pact of friendship with a neighbour.',
+    check: city('pacts'),
+  },
+  // Friends.
+  {
+    id: 'twoHeads',
+    page: 'friends',
+    name: 'Two heads',
+    blurb: 'Run one city together with a friend.',
+    check: page('pairs'),
+  },
+  {
+    id: 'fullTable',
+    page: 'friends',
+    name: 'Full table',
+    blurb: 'Four mayors in one city at once.',
+    check: page('fullTables'),
+    shiny: true,
+  },
+  {
+    id: 'onYourMarks',
+    page: 'friends',
+    name: 'On your marks',
+    blurb: 'Play a quick match to the end.',
+    check: page('matches'),
+  },
+  {
+    id: 'overTheFence',
+    page: 'friends',
+    name: 'Over the fence',
+    blurb: 'Share a region with a friend’s city.',
+    check: city('friendsNext'),
+  },
+  {
+    id: 'mayorOfTheWeek',
+    page: 'friends',
+    name: 'Mayor of the week',
+    blurb: 'Post a score in the weekly challenge.',
+    check: page('challenges'),
+  },
+  {
+    id: 'noseyNeighbour',
+    page: 'friends',
+    name: 'Nosy neighbour',
+    blurb: 'Follow six residents at once.',
+    check: page('followed', 6),
+    needs: 'people',
+  },
+  // Making.
   {
     id: 'sayCheese',
     page: 'making',
     name: 'Say cheese',
     blurb: 'Save a photo from photo mode.',
-    check: { by: 'page', count: 'photos', goal: 1 },
+    check: page('photos'),
+  },
+  {
+    id: 'rollFilm',
+    page: 'making',
+    name: 'Roll film',
+    blurb: 'Make a timelapse video of a city.',
+    check: page('videos'),
+  },
+  {
+    id: 'mapMaker',
+    page: 'making',
+    name: 'Map maker',
+    blurb: 'Play a city on a map you made.',
+    check: page('ownMaps'),
+  },
+  {
+    id: 'brightSpark',
+    page: 'making',
+    name: 'Bright spark',
+    blurb: 'Finish three lessons in Learn.',
+    check: page('lessons', 3),
+  },
+  {
+    id: 'hotOffThePress',
+    page: 'making',
+    name: 'Hot off the press',
+    blurb: 'Read three issues of the paper.',
+    check: page('papers', 3),
+    needs: 'paper',
+  },
+  {
+    id: 'myOwnWork',
+    page: 'making',
+    name: 'All my own work',
+    blurb: 'Put a building you made in a city.',
+    check: page('ownBuildings'),
+    shiny: true,
+  },
+  // Silly: secrets, every one.
+  {
+    id: 'nightOwl',
+    page: 'silly',
+    name: 'Night owl',
+    blurb: 'You saved a photo between two and four in the morning.',
+    riddle: 'The city looks different when it’s asleep. Got a picture?',
+    check: page('nightPhotos'),
+  },
+  {
+    id: 'areWeThereYet',
+    page: 'silly',
+    name: 'Are we there yet?',
+    blurb: 'You rode along with one car for a whole minute.',
+    riddle: 'Pick a car. Go where it goes. Complain.',
+    check: page('rides'),
+  },
+  {
+    id: 'dizzy',
+    page: 'silly',
+    name: 'Dizzy',
+    blurb: 'You built five roundabouts in one city.',
+    riddle: 'Round and round and round and round and round.',
+    check: city('roundabouts', 5),
+  },
+  {
+    id: 'roomWithAView',
+    page: 'silly',
+    name: 'Room with a view',
+    blurb: 'You put a hotel beside a landfill.',
+    riddle: 'The hotel’s brochure didn’t mention the smell.',
+    check: city('smellyHotels'),
+  },
+  {
+    id: 'noWayBack',
+    page: 'silly',
+    name: 'No way back',
+    blurb: 'You built a one-way street into a dead end.',
+    riddle: 'A street anyone can drive into, and nobody can drive out of.',
+    check: city('deadEnds'),
+  },
+  {
+    id: 'stormChaser',
+    page: 'silly',
+    name: 'Storm chaser',
+    blurb: 'You rode along with a car while a tornado was about.',
+    riddle: 'A drive in the country, on the one day everybody else stays in.',
+    check: page('chases'),
+    shiny: true,
   },
 ];
 
+/** The stickers in this build's book. */
+export const STICKERS: readonly StickerDef[] = ALL_STICKERS.filter((s) => !s.needs || lifeReady(s.needs));
+export const STICKER: ReadonlyMap<string, StickerDef> = new Map(STICKERS.map((s) => [s.id, s]));
+
 /** What a look changes on the player's own screen. */
 export type LookKind = 'lamp' | 'bench' | 'car' | 'bus' | 'roof' | 'flag';
+export const LOOK_KINDS: readonly { id: LookKind; name: string; own: string }[] = [
+  { id: 'lamp', name: 'Street lamps', own: 'Plain' },
+  { id: 'bench', name: 'Benches', own: 'Wood' },
+  { id: 'car', name: 'Cars', own: 'Mixed' },
+  { id: 'bus', name: 'Buses', own: 'Yellow' },
+  { id: 'roof', name: 'Roofs', own: 'As built' },
+  { id: 'flag', name: 'Town flag', own: 'None' },
+];
 
 /**
  * A look a sticker unlocks. Only drawn: the sim never hears of it, and in a shared room nothing but its id
- * is ever sent (an id no page knows is drawn as the game's own).
+ * is ever sent (an id no page knows is drawn as the game's own). What each looks like is
+ * `src/render/looks.ts`.
  */
 export interface LookDef {
   id: string;
@@ -121,6 +657,25 @@ export interface LookDef {
 }
 
 export const LOOKS: readonly LookDef[] = [
-  { id: 'lamp-lantern', kind: 'lamp', name: 'Lantern lamps', sticker: 'lightsOn' },
-  { id: 'bench-green', kind: 'bench', name: 'Park green benches', sticker: 'greenThumb' },
+  { id: 'lamp-lantern', kind: 'lamp', name: 'Lanterns', sticker: 'lightsOn' },
+  { id: 'lamp-globe', kind: 'lamp', name: 'Globes', sticker: 'flashPhoto' },
+  { id: 'lamp-candy', kind: 'lamp', name: 'Candy canes', sticker: 'nightOwl' },
+  { id: 'bench-green', kind: 'bench', name: 'Park green', sticker: 'greenThumb' },
+  { id: 'bench-red', kind: 'bench', name: 'Post box red', sticker: 'village' },
+  { id: 'bench-rainbow', kind: 'bench', name: 'Rainbow', sticker: 'bitOfEverything' },
+  { id: 'car-pastel', kind: 'car', name: 'Ice cream', sticker: 'keepCool' },
+  { id: 'car-taxi', kind: 'car', name: 'All taxis', sticker: 'areWeThereYet' },
+  { id: 'car-bright', kind: 'car', name: 'Toy box', sticker: 'roundWeGo' },
+  { id: 'bus-red', kind: 'bus', name: 'Red', sticker: 'roomForOneMore' },
+  { id: 'bus-blue', kind: 'bus', name: 'Sky blue', sticker: 'goodNeighbours' },
+  { id: 'bus-bee', kind: 'bus', name: 'Bumblebee', sticker: 'dizzy' },
+  { id: 'roof-terracotta', kind: 'roof', name: 'Terracotta', sticker: 'comeback' },
+  { id: 'roof-slate', kind: 'roof', name: 'Slate', sticker: 'safeStreets' },
+  { id: 'roof-moss', kind: 'roof', name: 'Moss', sticker: 'freshAir' },
+  { id: 'roof-candy', kind: 'roof', name: 'Candy pink', sticker: 'myOwnWork' },
+  { id: 'flag-stripes', kind: 'flag', name: 'Stripes', sticker: 'firstStreet' },
+  { id: 'flag-sun', kind: 'flag', name: 'Rising sun', sticker: 'secondTerm' },
+  { id: 'flag-cross', kind: 'flag', name: 'Cross', sticker: 'landAhoy' },
+  { id: 'flag-chequers', kind: 'flag', name: 'Chequers', sticker: 'onYourMarks' },
+  { id: 'flag-smile', kind: 'flag', name: 'Smile', sticker: 'sayCheese' },
 ];

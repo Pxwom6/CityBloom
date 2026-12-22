@@ -5,6 +5,7 @@ import {
   Color,
   Group,
   InstancedMesh,
+  type Material,
   Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -16,6 +17,7 @@ import {
 import type { ClientWorld } from '../client/world';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Curve } from '../sim/geom';
+import { lampShape, lookVersion } from './looks';
 import type { RoadRenderer } from './roads';
 
 const MAX = 6000;
@@ -86,6 +88,24 @@ export class StreetLightRenderer {
     }
     this.posts.castShadow = true;
     this.posts.name = 'street-lamps';
+    this.own = { post, head, paint: this.posts.material as Material };
+  }
+
+  /** The game's own lamp, and the look it wears now (the sticker book, City Life). */
+  private own: { post: InstancedMesh['geometry']; head: InstancedMesh['geometry']; paint: Material };
+  private readonly painted = new MeshLambertMaterial({ vertexColors: true });
+  private worn = 0;
+
+  private dress(): void {
+    this.worn = lookVersion();
+    const look = lampShape();
+    if (this.posts.geometry !== this.own.post) {
+      this.posts.geometry.dispose();
+      this.heads.geometry.dispose();
+    }
+    this.posts.geometry = look?.post ?? this.own.post;
+    this.posts.material = look ? this.painted : this.own.paint;
+    this.heads.geometry = look?.head ?? this.own.head;
   }
 
   private rebuild(): void {
@@ -199,6 +219,7 @@ export class StreetLightRenderer {
       this.version = version;
       this.rebuild();
     }
+    if (this.worn !== lookVersion()) this.dress();
     const far = Math.min(1, Math.max(0, (distance - 900) / 1500));
     this.poolMat.uniforms.uNight!.value = night * (1 - 0.7 * far);
     // The lamp heads light up at night; from far off much less, or the glow blooms each into a

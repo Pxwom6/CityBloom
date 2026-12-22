@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { closeContextsAfterEach, newContext, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
+import { pressAgain } from './ui';
 
 /**
  * M42, learning to play, through the real interface: the whole first-city tutorial from the main menu
@@ -505,7 +506,7 @@ test('every tutorial card at 100 % and 140 % interface size and on a phone', asy
       expect(box!.y + box!.height, id).toBeLessThanOrEqual(viewport.height + 1);
       await page.evaluate(() => window.__game!.waitFrames(1));
       await page.screenshot({ path: `${OUT}/card-${size}-${id}.png` });
-      if (id === 'taxes') await page.getByTestId('open-budget').click();
+      if (id === 'taxes') await pressAgain(page, 'open-budget');
     }
     await ctx.close();
   }

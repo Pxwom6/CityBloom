@@ -109,8 +109,9 @@ export function covered() {
           (quiet(b) && a.matches('aside.panel, .guide, .legend'))
         )
           continue;
-        const p = a.getBoundingClientRect();
-        const q = b.getBoundingClientRect();
+        // (What is on show of them: the notices are cut off where their room ends.)
+        const p = seen(a);
+        const q = seen(b);
         const w = Math.min(p.right, q.right) - Math.max(p.left, q.left);
         const h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
         if (w > 3 && h > 3) out.push(`${name(a)} over ${name(b)} (${Math.round(w)}×${Math.round(h)})`);

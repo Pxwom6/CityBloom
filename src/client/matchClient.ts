@@ -254,6 +254,10 @@ export class MatchClient implements MatchSink {
         // in this same welcome says it again; a region that knows already ignores it.
         this.readySent = 0;
         return false;
+      case 'notice':
+        // Who won is the results card's to say, which opens with it: the notice lay over the card, and
+        // named one winner of a draw.
+        return / won the match$|^The match is over$/.test(m.text);
       case 'mscores':
         if (m.round === this.info?.round) {
           for (const r of m.rows) this.rows.set(r.slot, r);

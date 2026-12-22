@@ -1,11 +1,13 @@
 /**
- * Playing with friends (M30): the lobby from the main menu (host online, host on this computer,
- * join with a code), the room button in the top bar and the room panel (code and invite link,
- * who's here, the host's controls, leaving).
+ * Playing with friends (M30): the lobby from the main menu (one city together, a region of cities side
+ * by side, or joining with a code), the room button in the top bar and the room panel (code and invite
+ * link, who's here, the host's controls, leaving).
  */
-import { useState } from 'preact/hooks';
+import type { ComponentChildren, JSX } from 'preact';
+import { useRef, useState } from 'preact/hooks';
 import { useGame, useGameUpdates } from './hooks';
-import { loadProfile, saveProfile, type Profile } from '../client/profile';
+import { loadProfile, saveProfile, storedProfile, type Profile } from '../client/profile';
+import { prefersReducedMotion } from '../client/settings';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import {
   INVITE_INPUT_MAX,
@@ -20,42 +22,183 @@ import {
 } from '../../relay/protocol';
 import type { Game } from '../game';
 import { PERMISSIONS, permsOf, type Permission } from '../sim/rules';
+import { Choices, MenuScreen, More, PickCard, Section } from './menus/kit';
+import { useCardPictures } from './menus/cardPictures';
+import {
+  IconBolt,
+  IconCity,
+  IconCloud,
+  IconCompass,
+  IconCrane,
+  IconLock,
+  IconRegion,
+  IconSwords,
+} from './icons';
+import { IconComputer, IconFriends, IconPencil, IconTicket } from './menus/playIcons';
 
-export function ProfileFields(props: { profile: Profile; onChange: (p: Profile) => void }) {
-  const { profile, onChange } = props;
+type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
+
+// ---- The player's name and colour -----------------------------------------------------------------
+
+/** A player's colour with their initial on it. */
+export function Avatar(props: { name: string; color: number; class?: string }) {
   return (
-    <div class="friends-profile">
-      <label class="field">
-        <span>Your name</span>
-        <input
-          type="text"
-          maxLength={MAX_NAME}
-          value={profile.name}
-          data-testid="friends-name"
-          title="Shown to the others in the room, nothing else about you is"
-          onInput={(e) => onChange({ ...profile, name: (e.target as HTMLInputElement).value })}
+    <span
+      class={`avatar ${props.class ?? ''}`}
+      style={{ background: PLAYER_COLORS[props.color] ?? PLAYER_COLORS[0] }}
+      aria-hidden="true"
+    >
+      {[...props.name.trim()][0]?.toUpperCase() ?? '?'}
+    </span>
+  );
+}
+
+/** The colours to pick from, each a full press for a finger. */
+export function ColorPicker(props: { color: number; testid?: string; onPick: (i: number) => void }) {
+  return (
+    <div class="you-colors" role="radiogroup" aria-label="Your colour">
+      {PLAYER_COLORS.map((c, i) => (
+        <button
+          key={c}
+          type="button"
+          class={props.color === i ? 'on' : ''}
+          style={{ '--c': c }}
+          role="radio"
+          aria-checked={props.color === i}
+          aria-label={`Colour ${i + 1}`}
+          data-testid={props.testid && `${props.testid}-${i}`}
+          onClick={() => props.onPick(i)}
         />
-      </label>
-      <div class="field">
-        <span>Your colour</span>
-        <div class="swatches" role="radiogroup" aria-label="Your colour">
-          {PLAYER_COLORS.map((c, i) => (
-            <button
-              key={c}
-              class={`swatch ${profile.color === i ? 'on' : ''}`}
-              style={{ background: c }}
-              role="radio"
-              aria-checked={profile.color === i}
-              aria-label={`Colour ${i + 1}`}
-              data-testid={`friends-color-${i}`}
-              onClick={() => onChange({ ...profile, color: i })}
-            />
-          ))}
-        </div>
-      </div>
+      ))}
     </div>
   );
 }
+
+/**
+ * Who the player is to the others: a chip for the lid ("Ada", their colour, a pencil), and the fields it
+ * opens. Open by itself the first time; after that this browser remembers them.
+ */
+export function useYou() {
+  const [profile, setProfile] = useState(loadProfile);
+  const [open, setOpen] = useState(() => !storedProfile());
+  const name = cleanName(profile.name);
+  const change = (p: Profile) => {
+    setProfile(p);
+    const n = cleanName(p.name);
+    if (n) saveProfile({ ...p, name: n });
+  };
+  return {
+    ready: !!name,
+    /** Kept before the page goes to a room, so the name it suggested is the one the others see. */
+    keep: () => name && saveProfile({ ...profile, name }),
+    chip: (
+      <button
+        class={`you-chip ${open ? 'open' : ''}`}
+        aria-expanded={open}
+        aria-label={`You are ${name ?? 'nobody yet'}: change your name and colour`}
+        title="Your name and colour"
+        data-testid="friends-you"
+        // (With no name typed the fields stay: closed, they shut on the first letter of the next one.)
+        onClick={() => setOpen(!open || !name)}
+      >
+        <Avatar name={profile.name} color={profile.color} />
+        <span>{name ?? 'You'}</span>
+        <IconPencil />
+      </button>
+    ),
+    fields: (open || !name) && (
+      <div class="you-fields" data-testid="friends-profile">
+        <label class="mfield">
+          <span>Your name</span>
+          <input
+            type="text"
+            maxLength={MAX_NAME}
+            value={profile.name}
+            data-testid="friends-name"
+            title="Shown to the others in the room, nothing else about you is"
+            onInput={(e) => change({ ...profile, name: (e.target as HTMLInputElement).value })}
+          />
+        </label>
+        <div class="mfield">
+          <span>Your colour</span>
+          <ColorPicker
+            color={profile.color}
+            testid="friends-color"
+            onPick={(color) => change({ ...profile, color })}
+          />
+        </div>
+        <small>
+          {name ? 'All the others see of you.' : 'Type a name first: it’s all the others see of you.'}
+        </small>
+      </div>
+    ),
+  };
+}
+
+/** A code to type in, large, with why it won't do under it. */
+export function CodeField(props: {
+  label: string;
+  value: string;
+  testid: string;
+  placeholder: string;
+  problem: string | null;
+  onInput: (v: string) => void;
+  onEnter: () => void;
+  children?: ComponentChildren;
+}) {
+  return (
+    <div class="codefield">
+      <label class="mfield">
+        <span>{props.label}</span>
+        <span class="mfield-box">
+          <input
+            type="text"
+            inputMode="text"
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellcheck={false}
+            maxLength={INVITE_INPUT_MAX}
+            placeholder={props.placeholder}
+            value={props.value}
+            data-testid={props.testid}
+            aria-invalid={!!props.problem}
+            onInput={(e) => props.onInput((e.target as HTMLInputElement).value.toUpperCase())}
+            onKeyDown={(e) => e.key === 'Enter' && props.onEnter()}
+          />
+          {props.children}
+        </span>
+      </label>
+      {props.problem && (
+        <p class="friends-problem" role="alert">
+          {props.problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---- Play with friends ----------------------------------------------------------------------------
+
+type Way = 'together' | 'region' | 'join';
+const WAYS: { id: Way; title: string; note: string; icon: Icon }[] = [
+  {
+    id: 'together',
+    title: 'Play one city together',
+    note: 'Up to 8 of you, all building at once',
+    icon: IconCity,
+  },
+  {
+    id: 'region',
+    title: 'Each our own city, side by side',
+    note: 'Up to 4 neighbours, friendly or not',
+    icon: IconRegion,
+  },
+  { id: 'join', title: 'Join a friend', note: 'They’ve sent you a code', icon: IconTicket },
+];
+const PICTURES = ['toy:together', 'toy:region', 'toy:join'] as const;
+
+/** What was last picked, kept while the page is open: backing out of the new-city screen comes back to it. */
+const last: { way: Way; fresh: boolean } = { way: 'together', fresh: false };
 
 /** Where a hosted city comes from: a new one, or the latest save. */
 function hostCity(game: Game, kind: 'online' | 'p2p', latest: string | null) {
@@ -68,187 +211,234 @@ function hostCity(game: Game, kind: 'online' | 'p2p', latest: string | null) {
   }
 }
 
-export function FriendsScreen(props: { latestSlot: string | null; latestName: string | null }) {
-  const game = useGame();
-  const [profile, setProfile] = useState(loadProfile);
-  const [code, setCode] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const online = !!relayUrl();
-  const change = (p: Profile) => {
-    setProfile(p);
-    const name = cleanName(p.name);
-    if (name) saveProfile({ ...p, name });
-  };
-  const ready = !!cleanName(profile.name);
-  const join = () => {
-    const inv = parseInvite(code);
-    const why = inviteProblem(inv);
-    if (why) return setProblem(why);
-    location.href = `${location.pathname}?join=${formatInvite(inv!)}`;
-  };
-  const city = props.latestName ? `“${props.latestName}”` : 'a new city';
+/** A city brought to a region (M32): `q` is `newregion=…` or `region=CODE`. */
+function bringCity(game: Game, q: string, latest: string | null) {
+  if (latest) location.href = `${location.pathname}?load=${encodeURIComponent(latest)}&${q}`;
+  else {
+    game.forgetFriendsChoice();
+    game.regionParam = q;
+    game.openScreen('newGame');
+  }
+}
+
+function Facts(props: { list: readonly (readonly [Icon, string])[] }) {
   return (
-    <div class="shell-card panel friends" data-testid="friends-screen">
-      <header>
-        <h2>Play with friends</h2>
-        <span class="muted">
-          Build one city together, up to 8 of you. No accounts: a room is found by its code.
-        </span>
-      </header>
-      <ProfileFields profile={profile} onChange={change} />
-      <div class="friends-ways">
-        <section>
-          <h3>Host</h3>
-          <button
-            class="shell-btn"
-            data-testid="friends-host-online"
-            disabled={!online || !ready}
-            title="The city lives in an online room: friends can come and go, and it waits for you all between sessions"
-            onClick={() => hostCity(game, 'online', props.latestSlot)}
-          >
-            <span>Host online</span>
-            <small>
-              {online
-                ? `Share ${city} in an online room`
-                : 'Online rooms aren’t set up yet: host on this computer'}
-            </small>
-          </button>
-          <button
-            class="shell-btn"
-            data-testid="friends-host-p2p"
-            disabled={!ready}
-            title="Your browser is the room: friends connect straight to it while you play. The city stays in your saves. Connecting straight means they can see your internet (IP) address; an online room doesn't share it."
-            onClick={() => hostCity(game, 'p2p', props.latestSlot)}
-          >
-            <span>Host on this computer</span>
-            <small>Share {city} straight from this browser (friends see your IP address)</small>
-          </button>
-          {props.latestSlot && (
-            <button
-              class="shell-btn quiet"
-              data-testid="friends-host-new"
-              disabled={!ready}
-              onClick={() => hostCity(game, online ? 'online' : 'p2p', null)}
-            >
-              <span>Host a new city instead</span>
-            </button>
-          )}
-        </section>
-        <section>
-          <h3>Join</h3>
-          <label class="field">
-            <span>Room code</span>
-            <input
-              type="text"
-              inputMode="text"
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellcheck={false}
-              maxLength={INVITE_INPUT_MAX}
-              placeholder="7KQ2MX"
-              value={code}
-              data-testid="friends-code"
-              onInput={(e) => {
-                setCode((e.target as HTMLInputElement).value.toUpperCase());
-                setProblem(null);
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && ready && join()}
-            />
-          </label>
-          <button
-            class="shell-btn primary"
-            data-testid="friends-join"
-            disabled={!ready || !code.trim()}
-            onClick={join}
-          >
-            <span>Join</span>
-            <small>Or open the invite link a friend sent you</small>
-          </button>
-          {problem && (
-            <p class="friends-problem" role="alert">
-              {problem}
-            </p>
-          )}
-        </section>
-      </div>
-      <RegionWays latestSlot={props.latestSlot} latestName={props.latestName} ready={ready} />
-      <Troubleshooting />
-      <footer class="shell-actions">
-        <button class="btn" data-testid="shell-back" onClick={() => game.closeScreen()}>
-          Back
-        </button>
-      </footer>
-    </div>
+    <ul class="friends-facts">
+      {props.list.map(([Pic, text]) => (
+        <li key={text}>
+          <Pic />
+          <span>{text}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-/** Shared regions from the lobby (M32): each brings their own city. */
-function RegionWays(props: { latestSlot: string | null; latestName: string | null; ready: boolean }) {
+export function FriendsScreen(props: { latestSlot: string | null; latestName: string | null }) {
   const game = useGame();
-  const [code, setCode] = useState(game.pendingRegion ?? '');
+  const you = useYou();
+  const picture = useCardPictures(PICTURES);
+  // A region's invite (its link, or its code from the main menu) opens on joining it, this once.
+  const [invited] = useState(() => {
+    const code = game.pendingRegion;
+    game.pendingRegion = null;
+    return code;
+  });
+  const [way, setWay] = useState<Way>(invited ? 'join' : last.way);
+  const [joining, setJoining] = useState<'room' | 'region'>(invited ? 'region' : 'room');
+  const [fresh, setFresh] = useState(last.fresh);
+  const [code, setCode] = useState(invited ?? '');
+  const panel = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const city = props.latestName ? `“${props.latestName}”` : 'a new city';
-  const go = (q: string) => {
-    if (props.latestSlot)
-      location.href = `${location.pathname}?load=${encodeURIComponent(props.latestSlot)}&${q}`;
-    else {
-      game.forgetFriendsChoice();
-      game.regionParam = q;
-      game.openScreen('newGame');
-    }
+  const online = !!relayUrl();
+  const latest = fresh ? null : props.latestSlot;
+  const city = (latest && props.latestName) || 'a new city';
+  // (On the button a long name gives way: the city picked is in sight above it.)
+  const it = city.length > 20 ? 'this city' : city;
+  const pick = (w: Way) => {
+    setWay((last.way = w));
+    setProblem(null);
+    // What it needs comes into sight: on a phone it opens under the fold, the code's box and all.
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+    requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'nearest', behavior }));
   };
+  const go = (f: () => void) => {
+    you.keep();
+    f();
+  };
+  const join = () => {
+    if (!you.ready || !code.trim()) return;
+    const inv = parseInvite(code);
+    const why = inviteProblem(inv);
+    if (why) return setProblem(joining === 'region' ? why.replace('a room', 'a region') : why);
+    const invite = formatInvite(inv!);
+    go(() => {
+      if (joining === 'region') {
+        // (Backing out of the new-city screen finds the code still here.)
+        if (!latest) game.pendingRegion = invite;
+        bringCity(game, `region=${invite}`, latest);
+      } else location.href = `${location.pathname}?join=${invite}`;
+    });
+  };
+  const which = props.latestSlot && (
+    <Section title={way === 'together' ? 'Which city?' : 'Which city is yours?'} class="friends-which">
+      <Choices
+        label="Which city"
+        value={fresh ? 'new' : 'mine'}
+        testid="friends-host"
+        onChange={(v) => setFresh((last.fresh = v === 'new'))}
+        options={[
+          { id: 'mine', label: props.latestName ?? 'Your latest', note: 'Your latest', icon: IconCity },
+          { id: 'new', label: 'A new city', note: 'Pick its land next', icon: IconCompass },
+        ]}
+      />
+    </Section>
+  );
+  const note = !you.ready
+    ? 'Type your name first, at the top.'
+    : way === 'together'
+      ? online
+        ? 'You get a code to send your friends.'
+        : 'Online rooms aren’t set up yet: host on this computer.'
+      : way === 'region'
+        ? 'You get a code to send your friends.'
+        : 'Sent a link instead? Just open it.';
   return (
-    <div class="friends-region">
-      <h3>A shared region</h3>
-      <p class="muted">
-        Or each play your own city side by side (up to four): your cities take the neighbouring towns’ places,
-        trade power and water, share commuters and build a great work together, or, if the host turns war on,
-        raid each other, fight live battles and make peace.
-      </p>
-      <div class="friends-region-row">
-        <button
-          class="shell-btn"
-          data-testid="friends-region-start"
-          disabled={!props.ready}
-          onClick={() => go(`newregion=${relayUrl() ? 'online' : 'p2p'}`)}
-        >
-          <span>Start a region</span>
-          <small>with {city}</small>
-        </button>
-        <label class="field">
-          <span>Region code</span>
-          <input
-            type="text"
-            maxLength={INVITE_INPUT_MAX}
-            placeholder="4RT9KW"
+    <MenuScreen
+      icon={IconFriends}
+      tint="violet"
+      title="Play with friends"
+      note="Just a name and a code"
+      testid="friends-screen"
+      class="friends-screen"
+      back={() => game.closeScreen()}
+      aside={you.chip}
+      foot={
+        <>
+          <span class="grow">{note}</span>
+          {way === 'together' ? (
+            <button
+              class="mbtn primary"
+              data-testid="friends-host-online"
+              disabled={!online || !you.ready}
+              title="The city lives in an online room: friends can come and go, and it waits for you all between sessions"
+              onClick={() => go(() => hostCity(game, 'online', latest))}
+            >
+              <span>{`Host ${it} online`}</span>
+            </button>
+          ) : way === 'region' ? (
+            <button
+              class="mbtn primary"
+              data-testid="friends-region-start"
+              disabled={!you.ready}
+              onClick={() => go(() => bringCity(game, `newregion=${online ? 'online' : 'p2p'}`, latest))}
+            >
+              <span>{`Start a region with ${it}`}</span>
+            </button>
+          ) : (
+            <button
+              class="mbtn primary"
+              data-testid={joining === 'region' ? 'friends-region-join' : 'friends-join'}
+              disabled={!you.ready || !code.trim()}
+              onClick={join}
+            >
+              <span>{joining === 'region' ? `Join with ${it}` : 'Join'}</span>
+            </button>
+          )}
+        </>
+      }
+    >
+      {you.fields}
+      <div class="mpicks friends-ways" role="group" aria-label="How do you want to play?">
+        {WAYS.map((w) => (
+          <PickCard
+            key={w.id}
+            on={way === w.id}
+            title={w.title}
+            note={w.note}
+            icon={w.icon}
+            picture={picture(`toy:${w.id}`)}
+            testid={`friends-way-${w.id}`}
+            onPick={() => pick(w.id)}
+          />
+        ))}
+      </div>
+      {way === 'together' && (
+        <div class="friends-panel" key="together" ref={panel}>
+          {which}
+          <Facts
+            list={[
+              [IconFriends, 'Everyone builds in the same city, live'],
+              [IconCloud, 'It waits online for you between sessions'],
+              [IconLock, 'You say who may spend, bulldoze and more'],
+            ]}
+          />
+          <More label="Another way to host" testid="friends-more" open={!online}>
+            <div class="friends-other">
+              <button
+                class="mbtn"
+                data-testid="friends-host-p2p"
+                disabled={!you.ready}
+                title="Your browser is the room: friends connect straight to it while you play. The city stays in your saves."
+                onClick={() => go(() => hostCity(game, 'p2p', latest))}
+              >
+                <IconComputer />
+                <span>Host on this computer</span>
+              </button>
+              <p>
+                Friends connect straight to this browser and play while you’re here. That way they can see
+                your internet (IP) address; an online room doesn’t share it.
+              </p>
+            </div>
+          </More>
+        </div>
+      )}
+      {way === 'region' && (
+        <div class="friends-panel" key="region" ref={panel}>
+          {which}
+          <Facts
+            list={[
+              [IconBolt, 'Trade power and water, share workers'],
+              [IconCrane, 'Build one great work together'],
+              [IconSwords, 'Raids, live battles and treaties, if the host turns war on'],
+            ]}
+          />
+        </div>
+      )}
+      {way === 'join' && (
+        <div class="friends-panel" key="join" ref={panel}>
+          <Section title="What’s the code for?" class="friends-which">
+            <Choices
+              label="What the code is for"
+              value={joining}
+              testid="friends-joining"
+              onChange={(v) => {
+                setJoining(v);
+                setProblem(null);
+              }}
+              options={[
+                { id: 'room', label: 'Their city', note: 'Build in it too', icon: IconFriends },
+                { id: 'region', label: 'Their region', note: 'Bring your own', icon: IconRegion },
+              ]}
+            />
+          </Section>
+          <CodeField
+            label={joining === 'region' ? 'Region code' : 'Room code'}
             value={code}
-            data-testid="friends-region-code"
-            onInput={(e) => {
-              setCode((e.target as HTMLInputElement).value.toUpperCase());
+            testid={joining === 'region' ? 'friends-region-code' : 'friends-code'}
+            placeholder={joining === 'region' ? '4RT9KW' : '7KQ2MX'}
+            problem={problem}
+            onInput={(v) => {
+              setCode(v);
               setProblem(null);
             }}
+            onEnter={join}
           />
-        </label>
-        <button
-          class="shell-btn"
-          data-testid="friends-region-join"
-          disabled={!props.ready || !code.trim()}
-          onClick={() => {
-            const inv = parseInvite(code);
-            const why = inviteProblem(inv);
-            if (why) return setProblem(why.replace('a room', 'a region'));
-            go(`region=${formatInvite(inv!)}`);
-          }}
-        >
-          <span>Join with {city}</span>
-        </button>
-      </div>
-      {problem && (
-        <p class="friends-problem" role="alert">
-          {problem}
-        </p>
+          {joining === 'region' && which}
+        </div>
       )}
-    </div>
+      <Troubleshooting />
+    </MenuScreen>
   );
 }
 

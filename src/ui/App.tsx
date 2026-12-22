@@ -37,7 +37,6 @@ import { AtomAftermath, AtomCountdown, CleanupBar } from './Atom';
 import { EditorApp } from './Editor';
 import { typingIn } from '../client/keys';
 import { plural } from '../sim/words';
-import { exportSave } from '../client/saves';
 
 function Shortcuts({ game }: { game: Game }) {
   useEffect(() => {
@@ -251,9 +250,7 @@ function BackupCard() {
         <button
           class="btn active"
           data-testid="backup-export"
-          onClick={async () => {
-            if ((await exportSave(await game.client.save())) !== 'cancelled') game.backedUp();
-          }}
+          onClick={() => void game.exportCity()}
         >
           Export a copy
         </button>

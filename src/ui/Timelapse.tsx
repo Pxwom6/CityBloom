@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Chronicle } from '../sim/systems/chronicle';
 import { dateOf, monthLabel } from '../sim/time';
+import { plural } from '../sim/words';
 import { prefersReducedMotion } from '../client/settings';
 import { fileName, shareOrDownload } from '../client/shareFile';
 import type { FrameRecord } from '../client/timelapseStore';
@@ -49,7 +50,7 @@ export function TimelapseSection() {
         <strong>Timelapse</strong>
         <small data-testid="timelapse-recorded">
           {frames > 0
-            ? `${frames} frames since ${since} · ${mb(info.bytes)}`
+            ? `${plural(frames, 'frame')} since ${since} · ${mb(info.bytes)}`
             : on
               ? 'The first frames come as the city plays.'
               : 'Nothing recorded yet.'}
@@ -373,7 +374,7 @@ export function TimelapseCard() {
         title="Make a timelapse"
         note={
           info
-            ? `${city}, ${info.frames[view]} frames since ${monthLabel(dateOf(info.startTick).totalMonths)}`
+            ? `${city}, ${plural(info.frames[view], 'frame')} since ${monthLabel(dateOf(info.startTick).totalMonths)}`
             : city
         }
         testid="timelapse-screen"

@@ -252,7 +252,7 @@ const ZONES: {
 
 /** The civic categories on the bar (the phone's Build sheet), in order; Military only with war on. */
 type Category = [CivicCategory, typeof IconBolt, string, string];
-function categories(war: boolean): Category[] {
+export function categories(war: boolean): Category[] {
   return [
     ['power', IconBolt, 'Power', 'Power plants. Electricity flows along the roads.'],
     [
@@ -275,8 +275,8 @@ function categories(war: boolean): Category[] {
     [
       'transit',
       IconBus,
-      'Buses',
-      'A depot runs buses round the stops you place. Riders leave their cars at home.',
+      'Transit',
+      'Buses, trams and trains: riders leave their cars at home. Depots run round the stops you place; trains run between stations.',
     ],
     [
       'landmark',

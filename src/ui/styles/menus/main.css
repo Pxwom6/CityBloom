@@ -689,6 +689,11 @@
 /* ——— Notices over the menus (App's toasts): never on the title, nor on a screen's own buttons ——— */
 /* The main menu: the corner by the town, where there is nothing. */
 #ui:has(.shell.menu) .toasts {
+  position: fixed;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+  left: auto;
   right: var(--space-4);
   bottom: var(--space-4);
   max-width: min(26rem, calc(100vw - 2 * var(--space-4)));
@@ -711,39 +716,16 @@
 #ui:not([data-beside='none']):has(.mm-notice) .toasts {
   bottom: calc(var(--space-4) + 7rem);
 }
-/* Over a screen: beside it where the window is wide enough; else on its lid, whose right-hand end is empty
-   (or, if something is there, at its foot's left). */
-#ui[data-beside='screen']:has(.shell.menu > .mscreen:not(.mscreen-l)) .toasts {
-  max-width: min(26rem, calc(var(--mm-beside) - 17rem));
-}
-#ui:not([data-phone], [data-beside='screen']):has(.shell.menu > .mscreen:not(.mscreen-l)) .toasts {
-  top: calc(var(--space-4) + 0.4rem);
-  bottom: auto;
-  max-width: min(24rem, 46vw);
-}
-#ui:not([data-phone]):has(.shell.menu > .mscreen-l) .toasts {
-  top: var(--space-4);
-  bottom: auto;
-  right: max(calc(var(--space-4) * 2), calc(100vw - var(--mm-left) - 65rem));
-  justify-content: center;
-  max-width: min(29rem, 46vw);
-  min-height: 4.75rem;
-}
-#ui:not([data-phone]):has(.shell.menu > .mscreen-l .mscreen-aside) .toasts {
-  top: auto;
-  right: auto;
-  bottom: calc(var(--space-4) + 0.6rem);
-  left: calc(var(--mm-left) + 1rem);
-  min-height: 0;
-}
-/* (A narrow window's lid has no empty end: as on a phone, above the buttons at the screen's foot.) */
-#ui[data-beside='none']:not([data-phone]):has(.shell.menu > .mscreen) .toasts {
-  top: auto;
-  right: calc(var(--space-4) * 2);
-  bottom: calc(var(--space-4) + 5.2rem);
-  left: auto;
-  min-height: 0;
-  max-width: min(26rem, calc(100vw - var(--mm-left) - 3 * var(--space-4)));
+/* Over a screen: where its frame says (notices.ts measures the open one). */
+#ui:has(.shell.menu > .mscreen) .toasts {
+  top: var(--notice-top, auto);
+  right: var(--notice-right, var(--space-4));
+  bottom: var(--notice-bottom, var(--space-4));
+  left: var(--notice-left, auto);
+  width: auto;
+  max-width: var(--notice-width, 26rem);
+  min-height: var(--notice-height, 0);
+  justify-content: var(--notice-from, flex-end);
 }
 
 /* A short window (a small laptop's): the menu closer together, all of it in sight. */
@@ -911,19 +893,11 @@
     min-height: 44px;
   }
 }
-#ui[data-phone]:has(.shell.menu) .toasts {
+#ui[data-phone]:has(.mm) .toasts {
+  left: max(var(--space-2), env(safe-area-inset-left));
   right: max(var(--space-2), env(safe-area-inset-right));
   max-width: none;
   align-items: stretch;
-}
-/* A screen: over the end of what scrolls, above the buttons at its foot. */
-#ui[data-phone]:has(.shell.menu > .mscreen) .toasts {
-  top: auto;
-  bottom: calc(max(var(--space-2), env(safe-area-inset-bottom)) + 4.6rem);
-}
-#ui[data-phone][data-orient='landscape']:has(.shell.menu > .mscreen) .toasts {
-  right: max(var(--space-2), env(safe-area-inset-right));
-  width: auto;
 }
 /* Held sideways: the name and the quiet bar on the left, what to press on the right. */
 #ui[data-phone][data-orient='landscape'] {
@@ -940,6 +914,7 @@
 /* (Sideways a notice keeps to the name's side; a new version's goes in the gap under it.) */
 #ui[data-phone][data-orient='landscape']:has(.mm) .toasts {
   right: auto;
+  width: min(24rem, 40vw);
 }
 #ui[data-phone][data-orient='landscape']:has(.mm):has(.update-notice) .toasts {
   top: calc(max(var(--space-2), env(safe-area-inset-top)) + 6.4rem);
@@ -960,7 +935,8 @@
   font-size: min(1.15rem, 2.75vw);
 }
 #ui[data-phone][data-orient='landscape']
-  :is(.mm-place:not(.primary) small, .mm-dock button, .mm-version, .mm-notice, .toast) {
+  :is(.mm-place:not(.primary) small, .mm-dock button, .mm-version, .mm-notice),
+#ui[data-phone][data-orient='landscape']:has(.mm) .toast {
   font-size: max(13px, min(0.8125rem, 1.9vw));
 }
 #ui[data-phone][data-orient='landscape'] .mm-join .segmented button {

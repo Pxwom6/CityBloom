@@ -156,6 +156,13 @@ async function firstVisitFits(page: Page, name: string) {
   // (On a phone the name makes room for it, over a fifth of a second.)
   await expect.poll(() => covered(page, '[data-testid="toast"]', MENU_PRESSES)).toEqual([]);
   await page.screenshot({ path: `test-results/menu-notice-${name}.png` });
+  // Nor over the name of a screen opened under it, or the buttons at its foot.
+  await page.getByTestId('main-report').click();
+  await expect(page.locator('.shell.menu > .mscreen')).toBeVisible();
+  const ends = ':is(.mscreen-head :is(h2, button), .mscreen-foot button)';
+  await expect
+    .poll(() => covered(page, '[data-testid="toast"]', `.shell.menu > .mscreen ${ends}`))
+    .toEqual([]);
 }
 
 test('the loading screen: the name, a town going up as the game gets ready, a tip, then nothing left running', async ({

@@ -17,15 +17,15 @@ export function widthClass(rem: number): WidthClass {
 }
 
 /** What stands beside a menu, by the town (`#ui[data-beside]`). */
-export type BesideClass = 'none' | 'menu' | 'screen';
+export type BesideClass = 'none' | 'menu';
 
 /**
- * Whether there's room beside the menus for notices, in a window `rem` wide in scaled rem: `menu` beside the
- * main menu (27 rem), `screen` beside a middling screen too (44 rem), `none` in a narrow window or on a
- * phone, where they go under the name. (A media query's rem doesn't grow with the interface size; this does.)
+ * Whether there's room beside the main menu (27 rem) for notices, in a window `rem` wide in scaled rem:
+ * `none` in a narrow window or on a phone, where they go under the name. (A media query's rem doesn't grow
+ * with the interface size; this does.)
  */
 export function besideClass(rem: number, phone: boolean): BesideClass {
-  return phone || rem < 56 ? 'none' : rem < 75 ? 'menu' : 'screen';
+  return phone || rem < 56 ? 'none' : 'menu';
 }
 
 /** A window lower than this in scaled rem (`#ui[data-short]`) has the main menu closer together. */

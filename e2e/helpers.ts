@@ -72,6 +72,8 @@ export async function openGame(page: Page, query = ''): Promise<void> {
 }
 
 export async function shot(page: Page, name: string): Promise<void> {
+  // (The loading screen fades for half a second after the game is ready.)
+  await page.locator('#boot').waitFor({ state: 'hidden' });
   await page.evaluate(() => window.__game!.waitFrames(2));
   await page.screenshot({ path: `docs/screenshots/${name}.png` });
 }

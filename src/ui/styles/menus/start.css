@@ -413,6 +413,15 @@
 }
 
 /* ——— The map editor's start: the land on its table, the lands to start from, and your own maps ——— */
+/* (White on a lightened orange is hard to read, so Back stands on a darker patch here.) */
+.mapsnew .mscreen-back {
+  background: rgba(70, 28, 0, 0.32);
+}
+@media (hover: hover) {
+  .mapsnew .mscreen-back:hover {
+    background: rgba(70, 28, 0, 0.46);
+  }
+}
 .mapsnew .mscreen-body {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);

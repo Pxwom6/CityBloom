@@ -111,6 +111,12 @@ export class Flock {
     return true;
   }
 
+  /** Nothing of it any more. */
+  clear(): void {
+    this.begin();
+    this.end();
+  }
+
   end(): void {
     this.mesh.count = this.n;
     this.mesh.visible = this.n > 0;

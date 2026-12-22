@@ -196,16 +196,21 @@ try {
       ['shore', beachAt, 420, -1.1, 0.7],
       ['far', { x: 1024, z: 1024 }, 2300, 0, 0.9],
     ]) {
+      // (Eleven in the morning each time: the clock runs while it is timed.)
+      await hour(11);
       await page.evaluate((p) => window.__game.setCamera(p), pose(at, distance, yaw, tilt));
       await page.evaluate(() => window.__game.setSpeed(1));
       await page.waitForTimeout(2500);
       const ms = { shown: [], hidden: [] };
+      const drawn = {};
       for (let k = 0; k < 14; k++) {
         const how = k % 2 ? 'hidden' : 'shown';
         await page.evaluate((v) => window.__game.showGroup('life', v), how === 'shown');
         await page.waitForTimeout(400);
         const r = await page.evaluate(() => window.__game.recordFrames(1500));
         ms[how].push(r.interval.reduce((a, b) => a + b, 0) / r.interval.length);
+        const st = (await page.evaluate(() => window.__game.getState())).renderStats;
+        drawn[how] = `${st.calls} calls, ${Math.round(st.triangles / 1000)}k triangles`;
       }
       await page.evaluate(() => window.__game.showGroup('life', true));
       // (The quietest turns: whatever else the machine is drawing only ever adds.)
@@ -214,9 +219,8 @@ try {
         return (best.reduce((x, y) => x + y, 0) / best.length).toFixed(2);
       };
       const own = (await page.evaluate(() => window.__game.getWaterLife())).drawn;
-      const calls = await page.evaluate(async () => (await window.__game.getState()).renderStats.calls);
       console.log(
-        `bench ${name}: ${mean(ms.shown)} ms a frame with it, ${mean(ms.hidden)} without (${ms.shown.map((v) => v.toFixed(2))} / ${ms.hidden.map((v) => v.toFixed(2))}); its own work ${own.ms.toFixed(2)} ms · ${own.bathers} bathers, ${own.boats} boats · ${calls} calls`,
+        `bench ${name}: ${mean(ms.shown)} ms a frame with it, ${mean(ms.hidden)} without (${ms.shown.map((v) => v.toFixed(2))} / ${ms.hidden.map((v) => v.toFixed(2))}); its own work ${own.ms.toFixed(2)} ms · ${own.bathers} bathers, ${own.boats} boats · ${drawn.shown} / ${drawn.hidden}`,
       );
       await page.evaluate(() => window.__game.setSpeed(0));
     }

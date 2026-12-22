@@ -40,7 +40,7 @@ import {
   swimmer,
 } from './assets/waterModels';
 import { BrushCells } from './beachBrush';
-import { SandMesh, layBeach, type BeachCell, type BeachKind } from './beachScene';
+import { SandMesh, layBeach, type BeachCell, type BeachThing } from './beachScene';
 import { buildingYaw } from './buildings';
 import { FerryRun, type FerryPose } from './ferryRun';
 import type { LifeFrame } from './life';
@@ -71,7 +71,7 @@ export interface WaterLifeStats {
 }
 
 /** From how far off (the camera's distance, m) the small things are too small to draw. */
-const FAR = { people: 900, parasols: 2_600, ducks: 420, piers: 3_200 };
+const FAR = { shadows: 450, people: 900, parasols: 2_600, ducks: 420, piers: 3_200 };
 
 const C = (h: string) => new Color(h);
 const WHITE = C('#ffffff');
@@ -130,6 +130,8 @@ export class WaterLifeRenderer {
   private readonly glow = { value: 0 };
   private readonly mat = propMaterial(this.glow);
   private flocks!: ReturnType<WaterLifeRenderer['build']>;
+  /** The meshes put together afresh every frame: all but the beach's still things. */
+  private lively: Flock[] = [];
   private readonly sand = new SandMesh();
   private readonly wakes = new Wakes();
 
@@ -524,7 +526,11 @@ export class WaterLifeRenderer {
     this.refreshCourses(f.time);
     const w = this.world;
     const beachKey = w.beach ? `${w.beachVersion}/${w.terrainVersion}/${w.roadsVersion}` : '';
-    this.flocks ??= this.build();
+    if (!this.flocks) {
+      this.flocks = this.build();
+      const still = new Set(this.still());
+      this.lively = Object.values(this.flocks).filter((k) => !still.has(k));
+    }
     const target = this.target(f);
     if (beachKey !== this.beachKey) {
       this.beachKey = beachKey;
@@ -536,7 +542,7 @@ export class WaterLifeRenderer {
     this.glow.value = clamp01((f.night - 0.25) / 0.4);
     const dt = Math.max(0, Math.min(0.5, f.time - this.lastTime));
     this.lastTime = f.time;
-    for (const k of Object.values(this.flocks)) k.begin();
+    for (const k of this.lively) k.begin();
     this.wakes.begin(f.time, f.night);
     const hour = hourOfDay(f.tick);
     const sky = { kind: f.look.kind, strength: f.look.strength, temp: w.stats.weather.temp };
@@ -547,7 +553,7 @@ export class WaterLifeRenderer {
     this.drawDucks(f, target);
     this.lastTick = f.tick;
     this.wakes.end();
-    for (const k of Object.values(this.flocks)) k.end();
+    for (const k of this.lively) k.end();
     this.stats.ms = this.stats.ms * 0.95 + (performance.now() - t0) * 0.05;
   }
 
@@ -714,8 +720,14 @@ export class WaterLifeRenderer {
     target: { x: number; z: number },
   ): void {
     this.sand.show(!!this.cells.length && !f.mapOn, f.look.snow);
-    this.stats.bathers = 0;
-    if (!this.cells.length) return;
+    const k = this.flocks;
+    if (!this.cells.length) {
+      this.stats.bathers = 0;
+      if (this.layout) for (const x of this.still()) x.clear();
+      this.layout = '';
+      this.moving = [];
+      return;
+    }
     // People pack up over a few seconds when the rain comes, and drift back when it stops.
     const want = beachCrowd(sky, hour);
     // (The clock put on by hours, not run: nobody is seen to come or go.)
@@ -728,22 +740,54 @@ export class WaterLifeRenderer {
         .map((cell) => ({ cell, d: Math.hypot(cell.x - target.x, cell.z - target.z) }))
         .sort((a, b) => a.d - b.d);
     }
-    const k = this.flocks;
+    // From far off their shadows are specks, and still a draw call each for every cascade.
+    for (const x of [k.parasol, k.hut, k.lifeguard]) x.mesh.castShadow = f.distance < FAR.shadows;
+    // What only stands or lies there is put down again when something about it changes, not every frame.
     const near = f.distance < FAR.people;
     const rough = sky.kind === 'storm' || (sky.kind === 'rain' && sky.strength > 0.6);
+    const at = this.sortedAt;
+    const layout = `${this.beachKey}|${at.x},${at.z}|${this.crowd.toFixed(4)}|${near}${rough}${f.distance > FAR.parasols}|${this.quality.bathers}`;
+    if (layout !== this.layout) {
+      this.layout = layout;
+      this.layOut(near, rough, f.distance > FAR.parasols);
+    }
+    for (const { t, grow } of this.moving) {
+      const a = f.time * 0.35 + t.own * 40;
+      if (t.kind === 'swimmer' || t.kind === 'ring') {
+        // Round and about in the shallows, the rings hardly at all.
+        const ring = t.kind === 'ring';
+        const r = ring ? 0.7 : 2.4;
+        const x = t.x + Math.cos(a * 0.6) * r;
+        const z = t.z + Math.sin(a * 0.6) * r;
+        const y = 0.04 * Math.sin(f.time * 1.3 + t.own * 30) - (1 - grow) * 0.7;
+        (ring ? k.ring : k.swimmer).add(x, y, z, ring ? a * 0.4 : -a * 0.6 - Math.PI / 2, 1, t.color);
+      } else {
+        // On their feet: a step this way and that, and the odd jump.
+        const x = t.x + Math.sin(a * 0.9) * 0.7;
+        const z = t.z + Math.cos(a * 0.7) * 0.7;
+        const jump = Math.max(0, Math.sin(f.time * 2.1 + t.own * 50) - 0.82) * 1.6;
+        k.bather.add(x, t.y + jump, z, t.yaw + Math.sin(a) * 0.5, t.size * grow, t.color);
+      }
+    }
+  }
+
+  /** The beach's things that keep still, and the meshes they are in. */
+  private layout = '';
+  private moving: { t: BeachThing; grow: number }[] = [];
+  private still(): Flock[] {
+    const k = this.flocks;
+    return [k.parasol, k.hut, k.lifeguard, k.flag, k.sunbather, k.sitter, k.castle];
+  }
+
+  /** Put the beach's things down, those nearest the view first: as many as the quality allows. */
+  private layOut(near: boolean, rough: boolean, none: boolean): void {
+    const k = this.flocks;
     let people = this.quality.bathers;
-    let parasols = Math.round(this.quality.bathers * 0.7);
-    let huts = Math.round(40 + this.quality.bathers * 0.35);
-    if (f.distance > FAR.parasols) return;
-    const flockOf: Record<Exclude<BeachKind, 'child' | 'lifeguard' | 'hut' | 'parasol'>, Flock> = {
-      sunbather: k.sunbather,
-      sitter: k.sitter,
-      bather: k.bather,
-      swimmer: k.swimmer,
-      ring: k.ring,
-      castle: k.castle,
-    };
-    for (const { cell } of this.order) {
+    let parasols = Math.round(this.quality.bathers * 0.55);
+    let huts = Math.round(24 + this.quality.bathers * 0.2);
+    this.moving = [];
+    for (const x of this.still()) x.begin();
+    for (const { cell } of none ? [] : this.order) {
       const crowd = cell.dirty ? 0 : this.crowd;
       for (const t of cell.things) {
         if (t.kind === 'hut') {
@@ -764,24 +808,13 @@ export class WaterLifeRenderer {
         }
         if (!near || people <= 0) continue;
         people--;
-        const a = f.time * 0.35 + t.own * 40;
-        if (t.kind === 'swimmer' || t.kind === 'ring') {
-          // Round and about in the shallows, the rings hardly at all.
-          const r = t.kind === 'ring' ? 0.7 : 2.4;
-          const x = t.x + Math.cos(a * 0.6) * r;
-          const z = t.z + Math.sin(a * 0.6) * r;
-          const y = 0.04 * Math.sin(f.time * 1.3 + t.own * 30) - (1 - grow) * 0.7;
-          flockOf[t.kind].add(x, y, z, t.kind === 'ring' ? a * 0.4 : -a * 0.6 - Math.PI / 2, 1, t.color);
-        } else if (t.kind === 'bather' || t.kind === 'child') {
-          // On their feet: a step this way and that, and the odd jump.
-          const x = t.x + Math.sin(a * 0.9) * 0.7;
-          const z = t.z + Math.cos(a * 0.7) * 0.7;
-          const jump = Math.max(0, Math.sin(f.time * 2.1 + t.own * 50) - 0.82) * 1.6;
-          k.bather.add(x, t.y + jump, z, t.yaw + Math.sin(a) * 0.5, t.size * grow, t.color);
-        } else flockOf[t.kind].add(t.x, t.y + 0.04, t.z, t.yaw, t.size * grow, t.color);
+        if (t.kind === 'sunbather' || t.kind === 'sitter' || t.kind === 'castle')
+          k[t.kind].add(t.x, t.y + 0.04, t.z, t.yaw, t.size * grow, t.color);
+        else this.moving.push({ t, grow });
       }
     }
-    this.stats.bathers = this.quality.bathers - Math.max(0, people);
+    for (const x of this.still()) x.end();
+    this.stats.bathers = this.quality.bathers - people;
   }
 
   private drawDucks(f: LifeFrame, target: { x: number; z: number }): void {

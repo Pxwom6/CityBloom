@@ -159,14 +159,12 @@
     0 3px 0 -1px #f4ecd8,
     0 4px 0 -1px #d9cfb4,
     var(--shadow-md);
-  animation: sticker-page-in 260ms var(--ease-out);
-  transform-origin: left center;
   /* A finger along it turns the page; up and down still scrolls. */
   touch-action: pan-y;
 }
 @keyframes sticker-page-in {
   from {
-    transform: perspective(60rem) rotateY(-24deg);
+    transform: perspective(60rem) rotateY(28deg);
     opacity: 0.4;
   }
 }
@@ -336,6 +334,9 @@
   margin: 0;
   padding: var(--space-2) var(--space-1) var(--space-3);
   list-style: none;
+  /* The leaf swings in (away from the reader, so never out over the tabs); its head and buttons stay put. */
+  animation: sticker-page-in 260ms var(--ease-out);
+  transform-origin: left center;
 }
 .sticker-grid > li {
   flex: 0 0 33.333%;
@@ -904,7 +905,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sticker-page,
+  .sticker-grid,
   .sticker-close,
   .sticker-big,
   .sticker-words,

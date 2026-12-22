@@ -102,8 +102,11 @@ describe('the sticker book on the page', () => {
       expect(p.won()).toEqual([]);
       // What the city goes on to earn with the player in it is.
       p.g.world.stats.achievements.lightsOn = 1_000;
+      // (An achievement that will be a sticker is told by it; any other is still a notice.)
+      expect(['lightsOn', 'village'].map((id) => p.book.willStick(id))).toEqual([true, false]);
       p.frame([event('achievement')]);
       expect(p.won()).toEqual(['lightsOn']);
+      expect(p.book.willStick('lightsOn')).toBe(false);
     }
   });
 

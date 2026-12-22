@@ -413,6 +413,11 @@ export class StickerBook implements LifePart {
     this.game.notify();
   }
 
+  /** Would this one be new in the book, earned now? (Then its sticker says so, and nothing else need.) */
+  willStick(id: string): boolean {
+    return this.playing && !!this.given && !this.given.has(id) && this.record.won[id] === undefined;
+  }
+
   /** Those not shown on screen yet, for the moment they are stuck in: shown once. */
   tell(): StickerDef[] {
     const list = (this.record.untold ?? []).map((id) => STICKER.get(id)).filter((s): s is StickerDef => !!s);

@@ -87,33 +87,37 @@ function SaveCard(p: { s: SlotInfo; big?: boolean; onPicture?: () => void; child
       <div class={`savecard-pic ${p.onPicture ? 'press' : ''}`} aria-hidden="true" onClick={p.onPicture}>
         <img src={cityPicture(s, p.big ? 'wide' : 'card')} alt="" draggable={false} />
       </div>
-      <div class="savecard-text">
-        {(s.challenge || own) && (
-          <span class="savecard-tags">
-            {/* A weekly challenge city (M44) says so, and whether its challenge is over. */}
-            {s.challenge && (
-              <span class="slot-tag trophy" data-testid="slot-challenge">
-                <IconTrophy />
-                {`Challenge · ${weekName(s.challenge.week)}`}
-              </span>
-            )}
-            {s.challenge?.done && <span class="slot-tag">Finished</span>}
-            {(s.slot === 'auto' || s.slot === 'quick') && <span class="slot-tag">{s.label}</span>}
-          </span>
-        )}
-        <strong title={title}>{title}</strong>
-        {!title.includes(s.cityName) && <span class="savecard-city">{s.cityName}</span>}
-        <CityFacts s={s} />
-        <small>Saved {savedAgo(s.savedAt)}</small>
+      <div class="savecard-side">
+        <div class="savecard-text">
+          {(s.challenge || own) && (
+            <span class="savecard-tags">
+              {/* A weekly challenge city (M44) says so, and whether its challenge is over. */}
+              {s.challenge && (
+                <span class="slot-tag trophy" data-testid="slot-challenge">
+                  <IconTrophy />
+                  {`Challenge · ${weekName(s.challenge.week)}`}
+                </span>
+              )}
+              {s.challenge?.done && <span class="slot-tag">Finished</span>}
+              {(s.slot === 'auto' || s.slot === 'quick') && <span class="slot-tag">{s.label}</span>}
+            </span>
+          )}
+          <strong title={title}>{title}</strong>
+          {!title.includes(s.cityName) && <span class="savecard-city">{s.cityName}</span>}
+          <CityFacts s={s} />
+          <small>Saved {savedAgo(s.savedAt)}</small>
+        </div>
+        <div class="slot-actions savecard-act">{p.children}</div>
       </div>
-      <div class="slot-actions savecard-act">{p.children}</div>
     </li>
   );
 }
 
+const byTestid = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
 /**
- * "Are you sure?", in place of a card's buttons. The way back has the keyboard, and gives it back to the
- * button that asked (`asker`, its test id) when it's taken.
+ * "Are you sure?", in place of a card's buttons. The way back has the keyboard (Escape takes it too), and
+ * gives it back to the button that asked (`asker`, its test id).
  */
 export function CardAsk(p: {
   ask: string;
@@ -124,9 +128,22 @@ export function CardAsk(p: {
   asker: string;
 }) {
   const no = useRef<HTMLButtonElement>(null);
+  const cancel = useRef(() => {});
+  cancel.current = () => {
+    p.no();
+    requestAnimationFrame(() => byTestid(p.asker)?.focus({ preventScroll: true }));
+  };
   useEffect(() => {
     no.current?.focus({ preventScroll: true });
     no.current?.closest('li')?.scrollIntoView({ block: 'nearest' });
+    // The first Escape takes the question back; the next leaves the screen (Shell.tsx).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      cancel.current();
+    };
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
   }, []);
   return (
     <div class="savecard-ask" role="group" aria-label={p.ask}>
@@ -134,21 +151,34 @@ export function CardAsk(p: {
       <button class="mbtn danger" data-testid={p.yesTestid} onClick={p.onYes}>
         {p.yes}
       </button>
-      <button
-        class="mbtn"
-        ref={no}
-        onClick={() => {
-          const card = no.current?.closest('li');
-          p.no();
-          requestAnimationFrame(() =>
-            card?.querySelector<HTMLElement>(`[data-testid="${p.asker}"]`)?.focus({ preventScroll: true }),
-          );
-        }}
-      >
+      <button class="mbtn" ref={no} onClick={() => cancel.current()}>
         Cancel
       </button>
     </div>
   );
+}
+
+/**
+ * Where the keyboard goes once a card is deleted: the card after it (or the one before, for the last), at
+ * its own Delete, so several can go one after another; the way back when none is left. Given the list as
+ * shown and a card's delete button by its id, returns what to call as the card goes.
+ */
+export function useFocusAfterDelete<T>(
+  list: readonly T[] | null,
+  id: (item: T) => string,
+  button: (id: string) => string,
+): (gone: T) => void {
+  const next = useRef<string | null>(null);
+  useEffect(() => {
+    if (next.current === null) return;
+    (byTestid(next.current) ?? byTestid('shell-back'))?.focus();
+    next.current = null;
+  }, [list]);
+  return (gone) => {
+    const at = list?.findIndex((x) => id(x) === id(gone)) ?? -1;
+    const beside = list?.[at + 1] ?? list?.[at - 1];
+    next.current = beside ? button(id(beside)) : '';
+  };
 }
 
 /** The saves as cards, newest first; grey cards while they're being read. */
@@ -287,6 +317,9 @@ export function SaveScreen() {
   );
 }
 
+const SAVES_NOTE =
+  'Cities are saved in this browser. Export one to keep a copy or play it on another device.';
+
 /** A meadow with a flag in it, where the first city will be. */
 const FirstCity = () => (
   <img
@@ -300,6 +333,11 @@ export function LoadScreen() {
   const game = useGame();
   const [slots, refresh] = useSlots();
   const [confirm, setConfirm] = useState<string | null>(null);
+  const deleting = useFocusAfterDelete(
+    slots,
+    (s) => s.slot,
+    (slot) => `delete-${slot}`,
+  );
   const file = useRef<HTMLInputElement>(null);
   // A dropped file goes in by the same door as a chosen one.
   const over = useFileDrop((files) => {
@@ -308,6 +346,8 @@ export function LoadScreen() {
     file.current.dispatchEvent(new Event('change', { bubbles: true }));
   });
   const playing = game.mode === 'play';
+  // A neighbour's city seen read-only is theirs, and a bankrupt one is over.
+  const canSave = !game.readOnly && !game.world.stats.bankrupt;
   return (
     <MenuScreen
       icon={IconFolder}
@@ -325,9 +365,7 @@ export function LoadScreen() {
           </span>
           <span class="dropin-text">
             <strong>{over ? 'Let go to open it' : 'Drop a .citybloom file here to open it'}</strong>
-            <small data-testid="saves-note">
-              Cities are saved in this browser. Export one to keep a copy or play it on another device.
-            </small>
+            <small data-testid="saves-note">{SAVES_NOTE}</small>
           </span>
           <button class="mbtn" data-testid="load-import" onClick={() => file.current?.click()}>
             <span>Import a file…</span>
@@ -336,20 +374,33 @@ export function LoadScreen() {
       }
     >
       {slots?.length === 0 ? (
-        <Empty icon={FirstCity} title="Your first city starts here">
-          {playing
-            ? 'Save this one and it turns up here.'
-            : 'It saves itself as you play, and waits for you here.'}
-          {!playing && (
+        playing ? (
+          <Empty icon={FirstCity} title="Nothing saved yet">
+            {canSave ? 'Save this city and it turns up here.' : 'The cities you save turn up here.'}
+            {canSave && (
+              <button class="mbtn primary" data-testid="load-save" onClick={() => game.openScreen('save')}>
+                Save this city
+              </button>
+            )}
+          </Empty>
+        ) : (
+          <Empty icon={FirstCity} title="Your first city starts here">
+            It saves itself as you play, and waits for you here.
             <button class="mbtn primary" data-testid="load-first" onClick={() => game.openScreen('newGame')}>
               Start a city
             </button>
-          )}
-        </Empty>
+          </Empty>
+        )
       ) : (
         <SaveCards slots={slots}>
           {(s, i) => (
-            <SaveCard key={s.slot} s={s} big={i === 0} onPicture={() => openSlot(s.slot, s)}>
+            <SaveCard
+              key={s.slot}
+              s={s}
+              big={i === 0}
+              // Its picture opens a city too: not from under a question, nor in place of a city being played.
+              {...(playing || confirm === s.slot ? {} : { onPicture: () => openSlot(s.slot, s) })}
+            >
               {confirm === s.slot ? (
                 <CardAsk
                   ask="Delete it for good?"
@@ -357,6 +408,7 @@ export function LoadScreen() {
                   yesTestid={`delete-yes-${s.slot}`}
                   asker={`delete-${s.slot}`}
                   onYes={async () => {
+                    deleting(s);
                     await deleteSlot(s.slot);
                     setConfirm(null);
                     refresh();
@@ -373,35 +425,39 @@ export function LoadScreen() {
                   >
                     Load
                   </button>
-                  <button
-                    class="mbtn quiet"
-                    data-testid={`export-${s.slot}`}
-                    title="Export: a copy as a .citybloom file"
-                    aria-label={`Export ${s.label}`}
-                    onClick={async () => {
-                      const save = await readSlot(s.slot);
-                      if (save && (await exportSave(save)) !== 'cancelled') game.backedUp();
-                    }}
-                  >
-                    <IconExport />
-                    <span>Export</span>
-                  </button>
-                  <button
-                    class="mbtn quiet"
-                    data-testid={`delete-${s.slot}`}
-                    title="Delete this save"
-                    aria-label={`Delete ${s.label}`}
-                    onClick={() => setConfirm(s.slot)}
-                  >
-                    <IconTrash />
-                    <span>Delete</span>
-                  </button>
+                  <span class="savecard-tools">
+                    <button
+                      class="mbtn quiet"
+                      data-testid={`export-${s.slot}`}
+                      title="Export: a copy as a .citybloom file"
+                      aria-label={`Export ${s.label}`}
+                      onClick={async () => {
+                        const save = await readSlot(s.slot);
+                        if (save && (await exportSave(save)) !== 'cancelled') game.backedUp();
+                      }}
+                    >
+                      <IconExport />
+                      <span>Export</span>
+                    </button>
+                    <button
+                      class="mbtn quiet"
+                      data-testid={`delete-${s.slot}`}
+                      title="Delete this save"
+                      aria-label={`Delete ${s.label}`}
+                      onClick={() => setConfirm(s.slot)}
+                    >
+                      <IconTrash />
+                      <span>Delete</span>
+                    </button>
+                  </span>
                 </>
               )}
             </SaveCard>
           )}
         </SaveCards>
       )}
+      {/* A phone's foot is only the button: this goes with the cities, and scrolls. */}
+      {!!slots?.length && <p class="saves-note">{SAVES_NOTE}</p>}
       <ImportInput inputRef={file} />
     </MenuScreen>
   );

@@ -18,7 +18,7 @@ import { Empty, Field, MenuScreen, PickCard, Section } from './menus/kit';
 import { MapFactsRow, MapStage, mapPicture } from './menus/MapStage';
 import { randomSeed } from './menus/common';
 import { FLAT_PRESET, drawOwnMaps, editorSource, flatSource, ownMapPicture } from './menus/mapPictures';
-import { CardAsk, IconExport, savedAgo, useFileDrop } from './menus/Saves';
+import { CardAsk, IconExport, savedAgo, useFileDrop, useFocusAfterDelete } from './menus/Saves';
 
 /** The land the cards show, as on the new-city screen (the one picked is shown with the player's code). */
 const CARD_SEED = 'postcard';
@@ -40,6 +40,11 @@ export function MapsScreen() {
   const [seed, setSeed] = useState(randomSeed);
   const [facts, setFacts] = useState<MapFacts | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const deleting = useFocusAfterDelete(
+    maps,
+    (m) => m.id,
+    (id) => `maps-delete-${id}`,
+  );
   const [, drawn] = useState(0);
   const file = useRef<HTMLInputElement>(null);
   const refresh = () =>
@@ -91,7 +96,7 @@ export function MapsScreen() {
       note="Sculpt hills, rivers and sea."
       testid="maps-screen"
       size="l"
-      class="mapsnew"
+      class={`mapsnew ${maps?.length ? 'has-maps' : ''}`}
       back={() => game.closeScreen()}
       foot={
         <button class="mbtn primary" data-testid="maps-new" onClick={start}>
@@ -149,7 +154,7 @@ export function MapsScreen() {
             onInput={(e) => setName((e.target as HTMLInputElement).value)}
           />
         </Field>
-        <Section>
+        <Section class="mapsnew-mine">
           <div class="mrow">
             <h3>Your maps</h3>
             <button
@@ -172,68 +177,77 @@ export function MapsScreen() {
             <ul class="mapcards" data-testid="maps-list">
               {maps.map((m) => (
                 <li key={m.id} class="slot savecard" data-testid={`maps-item-${m.id}`}>
-                  <div class="savecard-pic press" aria-hidden="true" onClick={() => open({ editor: m.id })}>
+                  <div
+                    class={`savecard-pic ${confirm === m.id ? '' : 'press'}`}
+                    aria-hidden="true"
+                    onClick={() => confirm !== m.id && open({ editor: m.id })}
+                  >
                     {ownMapPicture(m) ? (
                       <img src={ownMapPicture(m)!} alt="" draggable={false} />
                     ) : (
                       <IconTerrain />
                     )}
                   </div>
-                  <div class="savecard-text">
-                    <strong title={m.name}>{m.name}</strong>
-                    <span class="savecard-facts">
-                      <span class={m.playable ? 'ready' : 'draft'}>
-                        {m.playable && <IconTick />}
-                        {m.playable ? 'Playable' : 'Draft'}
+                  <div class="savecard-side">
+                    <div class="savecard-text">
+                      <strong title={m.name}>{m.name}</strong>
+                      <span class="savecard-facts">
+                        <span class={m.playable ? 'ready' : 'draft'}>
+                          {m.playable && <IconTick />}
+                          {m.playable ? 'Playable' : 'Draft'}
+                        </span>
+                        <span>{savedAgo(m.savedAt)}</span>
                       </span>
-                      <span>{savedAgo(m.savedAt)}</span>
-                    </span>
-                  </div>
-                  <div class="slot-actions savecard-act">
-                    {confirm === m.id ? (
-                      <CardAsk
-                        ask="Delete it for good? Cities on it keep their own copy."
-                        yes="Delete"
-                        yesTestid={`maps-delete-yes-${m.id}`}
-                        asker={`maps-delete-${m.id}`}
-                        onYes={() => {
-                          setConfirm(null);
-                          void deleteMap(m.id).then(refresh);
-                        }}
-                        no={() => setConfirm(null)}
-                      />
-                    ) : (
-                      <>
-                        <button
-                          class="mbtn go"
-                          data-testid={`maps-edit-${m.id}`}
-                          aria-label={`Edit ${m.name}`}
-                          onClick={() => open({ editor: m.id })}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          class="mbtn quiet"
-                          data-testid={`maps-export-${m.id}`}
-                          title="Export: a copy as a .citymap file"
-                          aria-label={`Export ${m.name}`}
-                          onClick={() => void readMap(m.id).then((map) => map && downloadMap(map))}
-                        >
-                          <IconExport />
-                          <span>Export</span>
-                        </button>
-                        <button
-                          class="mbtn quiet"
-                          data-testid={`maps-delete-${m.id}`}
-                          title="Delete this map"
-                          aria-label={`Delete ${m.name}`}
-                          onClick={() => setConfirm(m.id)}
-                        >
-                          <IconTrash />
-                          <span>Delete</span>
-                        </button>
-                      </>
-                    )}
+                    </div>
+                    <div class="slot-actions savecard-act">
+                      {confirm === m.id ? (
+                        <CardAsk
+                          ask="Delete it for good? Cities on it keep their own copy."
+                          yes="Delete"
+                          yesTestid={`maps-delete-yes-${m.id}`}
+                          asker={`maps-delete-${m.id}`}
+                          onYes={() => {
+                            deleting(m);
+                            setConfirm(null);
+                            void deleteMap(m.id).then(refresh);
+                          }}
+                          no={() => setConfirm(null)}
+                        />
+                      ) : (
+                        <>
+                          <button
+                            class="mbtn go"
+                            data-testid={`maps-edit-${m.id}`}
+                            aria-label={`Edit ${m.name}`}
+                            onClick={() => open({ editor: m.id })}
+                          >
+                            Edit
+                          </button>
+                          <span class="savecard-tools">
+                            <button
+                              class="mbtn quiet"
+                              data-testid={`maps-export-${m.id}`}
+                              title="Export: a copy as a .citymap file"
+                              aria-label={`Export ${m.name}`}
+                              onClick={() => void readMap(m.id).then((map) => map && downloadMap(map))}
+                            >
+                              <IconExport />
+                              <span>Export</span>
+                            </button>
+                            <button
+                              class="mbtn quiet"
+                              data-testid={`maps-delete-${m.id}`}
+                              title="Delete this map"
+                              aria-label={`Delete ${m.name}`}
+                              onClick={() => setConfirm(m.id)}
+                            >
+                              <IconTrash />
+                              <span>Delete</span>
+                            </button>
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </li>
               ))}

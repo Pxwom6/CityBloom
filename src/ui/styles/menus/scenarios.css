@@ -114,11 +114,6 @@
   aspect-ratio: 16 / 9.6;
   background: #58793f;
 }
-/* The towns are photographed from high up in soft light: closer and brighter on a small card. */
-.scen-card img {
-  transform: scale(1.35);
-  filter: brightness(1.2) saturate(1.15) contrast(1.05);
-}
 .scen-badge {
   display: grid;
   place-items: center;
@@ -226,7 +221,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: brightness(1.18) saturate(1.12);
+  object-position: 50% 38%;
 }
 .scen-hero-text {
   position: absolute;
@@ -516,9 +511,6 @@
   max-height: calc(var(--vh) * 27);
   border-radius: 0;
 }
-.scen-card.big img {
-  transform: none;
-}
 .scen-card.big .scen-hero-text {
   padding: 2.4rem 0.9rem 0.7rem;
 }
@@ -798,6 +790,10 @@
 .scen-citycard.mscreen {
   width: min(31rem, 100%);
 }
+/* (Room for the next town's name beside the other two buttons.) */
+.scen-citycard.mscreen.won {
+  width: min(35.5rem, 100%);
+}
 .scen-lid {
   position: relative;
   flex: none;
@@ -814,7 +810,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: brightness(1.18) saturate(1.12);
+  object-position: 50% 38%;
 }
 .scen-citycard.lost .scen-lid img {
   filter: brightness(0.9) saturate(0.35);
@@ -1070,6 +1066,9 @@
 }
 #ui[data-phone][data-orient='landscape'] .scen-lid {
   height: 4.6rem;
+}
+#ui[data-phone][data-orient='landscape'] .scen-citycard.won .mstars.big {
+  font-size: 2.3rem;
 }
 #ui[data-phone][data-orient='landscape'] .scen-lid > div {
   padding-top: 1.2rem;

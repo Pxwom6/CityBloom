@@ -1,26 +1,61 @@
 /**
  * The town newspaper (City Life, feature 2; docs/plans/city-life-parts.md): at each month's close the page
- * ranks what happened and writes an issue from the templates in `src/data/paper.ts`. The last
- * `PAPER.issues` of each city stay on this device, under the city's own name for itself (`SaveMeta.city`),
+ * ranks what happened (`paperNews.ts`) and writes an issue from the templates in `src/data/paperStories.ts`,
+ * with a picture of the place, the weather, letters from residents and small ads. The last `PAPER.issues`
+ * of each city stay on this device (`paperStore.ts`), under the city's own name for itself (`PageCity.id`),
  * so nothing of the paper is in the save, and nothing of it is sent to anyone.
  *
- * What is here now: the shape of an issue and how a month's news becomes one. Gathering the news, the
- * picture, the store and the newsstand are feature 2's to write.
+ * The words are chosen so a year of papers doesn't repeat itself: a template that was used in the last
+ * `PAPER.rest` issues is passed over while there is another, and never leads twice in that time.
  */
 import type { Game } from '../game';
 import { lifeReady } from '../data/cityLife';
-import { MASTHEADS, PAPER, STORIES, fillTemplate, type Facts, type StoryKind } from '../data/paper';
+import {
+  MASTHEADS,
+  PAPER,
+  fillTemplate,
+  fillText,
+  fits,
+  type StoryKind,
+  type StoryTemplate,
+} from '../data/paper';
+import { STORIES } from '../data/paperStories';
+import {
+  ADS,
+  CAPTIONS,
+  CORRECTIONS,
+  LETTERS,
+  OUTLOOK,
+  QUOTES,
+  SKIES,
+  type LetterTemplate,
+} from '../data/paperSmalls';
+import { seasonOf, type WeatherKind } from '../data/climate';
+import { calendarMonth } from '../sim/time';
+import type { BudgetReport, BuildingDetails, CityStats, FrameDiff, Query } from '../sim/protocol';
+import type { HomeFacts } from '../sim/systems/homeFacts';
+import type { Thought } from '../sim/systems/thoughts';
 import type { LifePart } from './cityLife';
+import type { StreetNames } from './names';
+import type { ClientWorld } from './world';
+import {
+  MonthLog,
+  commonFacts,
+  gatherNews,
+  knownOf,
+  mainWeather,
+  outlook,
+  placeWords,
+  type Known,
+  type MonthNews,
+  type NewsItem,
+  type Place,
+} from './paperNews';
+import { diaryText, residentsOf } from './people';
+import { PaperStore, cleanIssue } from './paperStore';
+import { photograph } from './paperPicture';
 
-/** Something that happened, for the paper to weigh up. */
-export interface NewsItem {
-  kind: StoryKind;
-  /** The heavier leads (a disaster 100, a milestone 60, a quiet month 1). */
-  weight: number;
-  facts: Facts;
-  /** Where, for the picture and for flying the camera there. */
-  at?: { x: number; z: number };
-}
+export type { NewsItem } from './paperNews';
 
 export interface Story {
   kind: StoryKind;
@@ -28,7 +63,24 @@ export interface Story {
   template: string;
   headline: string;
   body: string;
-  at?: { x: number; z: number };
+  at?: Place;
+}
+
+export interface Letter {
+  /** Its place in `LETTERS`, so it isn't printed again soon. */
+  key: number;
+  text: string;
+  /** "Meera Novak, Mill Lane". */
+  from: string;
+}
+
+/** The weather box. */
+export interface WeatherBox {
+  kind: WeatherKind;
+  high: number;
+  low: number;
+  words: string;
+  next: string;
 }
 
 export interface Issue {
@@ -39,8 +91,29 @@ export interface Issue {
   tick: number;
   name: string;
   style: 'newsletter' | 'broadsheet';
+  /** The city's name and size as it came out. */
+  town: string;
+  population: number;
   lead: Story;
   stories: Story[];
+  /** How heavy its lead was (`PAPER.notice`), and whether nothing funny goes with it. */
+  weight: number;
+  solemn?: boolean;
+  /** What a resident said of the lead. */
+  quote?: string;
+  weather?: WeatherBox;
+  letters: Letter[];
+  ads: string[];
+  correction?: string;
+  /** The month in numbers. */
+  figures: { label: string; value: string }[];
+  /** Under the picture. */
+  caption?: string;
+}
+
+/** An issue with its picture, as the page keeps it (`url` while it is on this page). */
+export interface PrintedIssue extends Issue {
+  picture?: Blob;
 }
 
 /** The month's news, heaviest first; items of one weight stay in the order they happened. */
@@ -51,44 +124,413 @@ export function rankNews(news: readonly NewsItem[]): NewsItem[] {
     .map(({ item }) => item);
 }
 
-/** A story from an item, told in one of its kind's templates (`turn` picks which); null if none fits. */
-export function writeStory(item: NewsItem, turn: number): Story | null {
-  const kin = STORIES.filter((t) => t.kind === item.kind);
-  for (let k = 0; k < kin.length; k++) {
-    const t = kin[(turn + k) % kin.length]!;
-    const words = fillTemplate(t, item.facts);
-    if (words)
-      return { kind: item.kind, template: t.id, ...words, ...(item.at ? { at: { ...item.at } } : {}) };
+/** A whole number from a few others, the same every time (which words, which resident). */
+export function pick(...parts: number[]): number {
+  let h = 0x9e3779b9;
+  for (const p of parts) {
+    h = Math.imul(h ^ (p | 0), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    h ^= h >>> 16;
   }
-  return null;
+  return h >>> 0;
+}
+export const seedOf = (text: string): number =>
+  pick(...Array.from(text, (c) => c.charCodeAt(0)), text.length);
+
+/** Which templates the last issues used, and which led: how many issues ago (1: the last). */
+export interface Used {
+  any: Map<string, number>;
+  led: Map<string, number>;
+}
+
+export function usedIn(before: readonly Pick<Issue, 'lead' | 'stories'>[]): Used {
+  const used: Used = { any: new Map(), led: new Map() };
+  before.forEach((issue, i) => {
+    if (!used.led.has(issue.lead.template)) used.led.set(issue.lead.template, i + 1);
+    for (const s of [issue.lead, ...issue.stories])
+      if (!used.any.has(s.template)) used.any.set(s.template, i + 1);
+  });
+  return used;
+}
+
+/**
+ * A story from an item: in a template of its kind that suits it, the more particular the better, not used
+ * of late. News that matters is told even if its words have been used (the longest ago first); a trifle
+ * isn't. Null when there are no words for it.
+ */
+export function writeStory(
+  item: NewsItem,
+  turn: number,
+  used: Used = { any: new Map(), led: new Map() },
+  leads = false,
+): Story | null {
+  const tags = new Set([...(item.tags ?? []), ...(leads ? ['lead'] : [])]);
+  const kin: { t: StoryTemplate; words: { headline: string; body: string }; close: number }[] = [];
+  for (const t of STORIES) {
+    if (t.kind !== item.kind || !fits(t.when, tags)) continue;
+    if (leads && (used.led.get(t.id) ?? Infinity) < PAPER.rest) continue;
+    const words = fillTemplate(t, item.facts);
+    // (Fitting the news is what makes it particular, not where it stands on the page.)
+    if (words)
+      kin.push({ t, words, close: (t.when ?? []).filter((w) => w !== 'lead' && !w.startsWith('!')).length });
+  }
+  const story = (k: (typeof kin)[number]): Story => ({
+    kind: item.kind,
+    template: k.t.id,
+    ...k.words,
+    ...(item.at ? { at: { x: item.at.x, z: item.at.z } } : {}),
+  });
+  const ago = (k: (typeof kin)[number]) => used.any.get(k.t.id) ?? Infinity;
+  const fresh = kin.filter((k) => ago(k) >= PAPER.rest);
+  if (fresh.length) {
+    const closest = Math.max(...fresh.map((k) => k.close));
+    const near = fresh.filter((k) => k.close === closest);
+    // The longest rested of those, or one of the never used.
+    const rest = Math.max(...near.map(ago));
+    const best = near.filter((k) => ago(k) === rest);
+    return story(best[pick(turn, seedOf(item.kind)) % best.length]!);
+  }
+  if (!kin.length || (item.weight < PAPER.notice && item.kind !== 'quiet')) return null;
+  return story(kin.reduce((a, b) => (ago(b) > ago(a) ? b : a)));
 }
 
 /** The paper's name in a town of this size, and how its page is set. */
 export function masthead(town: string, population: number): { name: string; style: Issue['style'] } {
   const m = [...MASTHEADS].reverse().find((x) => population >= x.population) ?? MASTHEADS[0]!;
-  return { name: m.name.replace('{town}', town), style: m.style };
+  // ("The The Rocks Courier" is one The too many.)
+  return { name: m.name.replace('{town}', town.replace(/^the\s+/i, '')), style: m.style };
+}
+
+/** The page's furniture: what stands under the masthead, by the page's style. */
+export const paperStyle = (style: Issue['style']): (typeof MASTHEADS)[number] =>
+  MASTHEADS.find((m) => m.style === style) ?? MASTHEADS[0]!;
+
+export interface About {
+  town: string;
+  population: number;
+  no: number;
+  month: number;
+  tick: number;
+  /** Which words, of those that would do (the city's own, so no two towns' papers run alike). */
+  seed?: number;
+  /** The issues before this one, newest first. */
+  before?: readonly Issue[];
 }
 
 /** An issue from a month's news, or null when there is nothing it has words for. */
-export function writeIssue(
-  about: { town: string; population: number; no: number; month: number; tick: number },
-  news: readonly NewsItem[],
-): Issue | null {
+export function writeIssue(about: About, news: readonly NewsItem[]): Issue | null {
+  const before = about.before ?? [];
+  const used = usedIn(before);
+  const seed = about.seed ?? 0;
+  const last = before[0];
+  // The same thing two months running is less news the second time, unless it is big.
+  const told = new Set(last ? [last.lead, ...last.stories].map((s) => s.kind) : []);
+  const ranked = rankNews(
+    news.map((n) =>
+      n.weight >= 60 || !told.has(n.kind)
+        ? n
+        : { ...n, weight: n.weight * (n.kind === last!.lead.kind ? 0.55 : 0.75) },
+    ),
+  );
+  let lead: Story | null = null;
+  let led: NewsItem | null = null;
   const stories: Story[] = [];
-  for (const item of rankNews(news)) {
-    if (stories.length > PAPER.stories) break;
-    const s = writeStory(item, about.no);
-    if (s) stories.push(s);
+  const kinds = new Set<StoryKind>();
+  for (const item of ranked) {
+    if (lead && (stories.length >= PAPER.stories || led?.solemn)) break;
+    // A kind once to a page (a new clinic and a new school are two stories, not one told twice).
+    if (kinds.has(item.kind) && item.kind !== 'opening') continue;
+    if (!lead && item.weight < PAPER.lead && item.kind !== 'quiet') continue;
+    const s = writeStory(item, pick(seed, about.month, ranked.indexOf(item)), used, !lead);
+    if (!s || [lead, ...stories].some((x) => x?.template === s.template)) continue;
+    kinds.add(item.kind);
+    if (lead) stories.push(s);
+    else [lead, led] = [s, item];
   }
-  const [lead, ...rest] = stories;
-  if (!lead) return null;
+  if (!lead || !led) return null;
+  // Room left on the page, and a trifle that couldn't lead can still fill it.
+  for (const item of ranked) {
+    if (stories.length >= PAPER.stories || led.solemn) break;
+    if (kinds.has(item.kind)) continue;
+    const s = writeStory(item, pick(seed, about.month, 77), used);
+    if (!s) continue;
+    kinds.add(item.kind);
+    stories.push(s);
+  }
   return {
     no: about.no,
     month: about.month,
     tick: about.tick,
     ...masthead(about.town, about.population),
+    town: about.town,
+    population: about.population,
     lead,
-    stories: rest,
+    stories,
+    weight: Math.round(led.weight),
+    ...(led.solemn ? { solemn: true } : {}),
+    letters: [],
+    ads: [],
+    figures: [],
+  };
+}
+
+/** Somebody who may write to the paper: a resident as they are, or whoever runs a business. */
+export interface Writer {
+  name: string;
+  /** Their age, when they are young enough to say so. */
+  child?: number;
+  street: string;
+  hood: string;
+  /** How they really feel: the mood factors of where they live or work. */
+  factors: readonly { label: string; value: number }[];
+  trade?: boolean;
+}
+
+/** What goes round the stories: weather, letters, small ads, a correction, the numbers, a quote. */
+export function furnish(
+  issue: Issue,
+  m: MonthNews,
+  before: readonly Issue[],
+  writers: readonly Writer[],
+  seed: number,
+  mood: 'good' | 'bad' | undefined,
+): void {
+  const { log, world } = m;
+  const s = world.stats;
+  const roll = (what: number) => pick(seed, issue.month, what);
+  const kind = mainWeather(log);
+  const skies = rested(SKIES[kind], (w) => before.findIndex((i) => i.weather?.words === w));
+  const next = OUTLOOK[outlook(s, issue.month)];
+  if (log.high > -Infinity)
+    issue.weather = {
+      kind,
+      high: Math.round(log.high),
+      low: Math.round(log.low),
+      words: skies[roll(1) % skies.length]!,
+      next: next[roll(2) % next.length]!,
+    };
+  issue.figures = figures(s, log);
+  if (issue.solemn) return;
+
+  const home = issue.lead.at ?? undefined;
+  const facts = commonFacts(m, home);
+  const grown = writers.filter((w) => !w.child && !w.trade);
+  if (grown.length) {
+    const pool = rested([...QUOTES.any, ...(mood ? QUOTES[mood] : [])], (q) =>
+      before.findIndex((i) => !!i.quote && madeFrom(i.quote, q)),
+    );
+    const w = grown[roll(3) % grown.length]!;
+    issue.quote = fillText(pool[roll(4) % pool.length]!, { name: w.name, address: w.street }) ?? undefined;
+  }
+  issue.letters = chooseLetters(writers, before, roll, s.cityName);
+
+  const wet = kind === 'rain' || kind === 'storm';
+  const season = seasonOf(calendarMonth(issue.month));
+  const printed = before.flatMap((i) => i.ads);
+  const now = ADS.map((a) => ({
+    a,
+    text: fillText(a.text, facts),
+    // (One of the season's own among them, when there is one left.)
+    own: a.when === season || (a.when === 'wet' && wet),
+  })).filter((x) => x.text && (!x.a.when || x.own) && !printed.some((ad) => madeFrom(ad, x.a.text)));
+  const shuffled = now
+    .map((x, k) => ({ x, r: roll(100 + k) }))
+    .sort((a, b) => a.r - b.r)
+    .map(({ x }) => x);
+  const seasonal = shuffled.find((x) => x.own);
+  const rest = shuffled.filter((x) => x !== seasonal && !x.own);
+  issue.ads = [...(seasonal ? [seasonal] : []), ...rest].slice(0, PAPER.ads).map((x) => x.text!);
+
+  // Every third issue or so owns up to something.
+  if (before.length && roll(5) % 3 === 0) {
+    const left = CORRECTIONS.filter((c) => !before.some((i) => i.correction && madeFrom(i.correction, c)));
+    const said = left.length ? left[roll(6) % left.length]! : null;
+    issue.correction = (said && fillText(said, { ...facts, last: before[0]!.lead.headline })) ?? undefined;
+  }
+}
+
+/** Whether these words came from this template: they hold everything in it but what fills its gaps. */
+const madeFrom = (said: string, template: string): boolean =>
+  template.split(/\{\w+\}/).every((part) => said.includes(part));
+
+/** Those of a list never used in the issues kept (`ago`: how many issues back, −1 for never), or the longest rested. */
+function rested<T>(list: readonly T[], ago: (x: T) => number): T[] {
+  const at = list.map((x) => ({ x, ago: ago(x) }));
+  const never = at.filter((k) => k.ago < 0);
+  if (never.length) return never.map((k) => k.x);
+  const most = Math.max(...at.map((k) => k.ago));
+  return at.filter((k) => k.ago === most).map((k) => k.x);
+}
+
+/** Two letters at most: one from somebody with something on their mind, and one from anybody. */
+function chooseLetters(
+  writers: readonly Writer[],
+  before: readonly Issue[],
+  roll: (what: number) => number,
+  town: string,
+): Letter[] {
+  const used = new Set(before.flatMap((i) => i.letters.map((l) => l.key)));
+  // (A complaint may be made again sooner than a letter about nothing: it is still so.)
+  const lately = new Set(before.slice(0, PAPER.rest - 1).flatMap((i) => i.letters.map((l) => l.key)));
+  const signed = (w: Writer) =>
+    w.trade ? `The management, ${w.street}` : `${w.name}${w.child ? `, aged ${w.child}` : ''}, ${w.street}`;
+  const may = (l: LetterTemplate, w: Writer) =>
+    (l.by === 'child') === !!w.child && (l.by === 'trade') === !!w.trade;
+  const out: Letter[] = [];
+  const from = new Set<Writer>();
+  const put = (key: number, w: Writer): boolean => {
+    const text = fillText(LETTERS[key]!.text, { street: w.street, hood: w.hood, town });
+    if (!text) return false;
+    out.push({ key, text, from: signed(w) });
+    from.add(w);
+    return true;
+  };
+  for (const w of writers) {
+    if (out.length) break;
+    const strong = [...w.factors]
+      .filter((f) => Math.abs(f.value) >= 0.02)
+      .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+    for (const f of strong) {
+      const about = LETTERS.map((l, key) => ({ l, key })).filter(
+        ({ l, key }) => l.about?.test(f.label) && may(l, w) && !lately.has(key),
+      );
+      if (about.length && put(about[roll(20) % about.length]!.key, w)) break;
+    }
+  }
+  const idle = LETTERS.map((l, key) => ({ l, key })).filter(({ l, key }) => !l.about && !used.has(key));
+  const order = [...writers].filter((w) => !from.has(w) && !w.trade);
+  for (let k = 0; k < order.length && out.length < PAPER.letters; k++) {
+    const w = order[(roll(21) + k) % order.length]!;
+    const mine = idle.filter(({ l }) => may(l, w));
+    if (mine.length) put(mine[roll(22) % mine.length]!.key, w);
+  }
+  return out;
+}
+
+/** The month in numbers, all of them the city's own. */
+function figures(s: CityStats, log: MonthLog): Issue['figures'] {
+  const num = (v: number) => Math.round(v).toLocaleString('en-US');
+  const grown = s.population - log.start.population;
+  const minutes = Math.round(s.avgCommute / 60);
+  return [
+    {
+      label: 'Residents',
+      value: `${num(s.population)}${grown ? ` (${grown > 0 ? '+' : '−'}${num(Math.abs(grown))})` : ''}`,
+    },
+    { label: 'Pleased with the mayor', value: `${Math.round(s.approval * 100)}%` },
+    ...(minutes > 0 ? [{ label: 'Getting to work', value: `${minutes} min` }] : []),
+    { label: 'In the treasury', value: `${s.treasury < 0 ? '−' : ''}$${num(Math.abs(s.treasury))}` },
+  ];
+}
+
+/** Ask the sim (its answers come a frame or two later). */
+export type Ask = <T>(q: Query) => Promise<T>;
+
+/** What an issue is written from, but for the picture and the store: the page's, or a script's (`scripts/dev/paper.ts`). */
+export interface Desk {
+  world: ClientWorld;
+  names: Pick<StreetNames, 'street' | 'neighbourhood'>;
+  ask: Ask;
+  seed: number;
+}
+
+/** Residents and businesses with something to say this month, with how they really feel. */
+export async function writersNow(d: Desk): Promise<Writer[]> {
+  const thoughts = await d.ask<Thought[]>({ type: 'thoughts', count: 8 });
+  const out: Writer[] = [];
+  let homes = 0;
+  let trades = 0;
+  let children = 0;
+  const tick = d.world.stats.tick;
+  for (const t of thoughts) {
+    const { street, hood } = placeWords(d.world, d.names, t);
+    if (!street) continue;
+    const where = d.world.buildings.get(t.id);
+    if (!where) continue;
+    if (where.zone !== 1) {
+      if (trades++) continue;
+      const b = await d.ask<BuildingDetails | null>({ type: 'building', id: t.id });
+      if (b) out.push({ name: '', street, hood, factors: b.factors, trade: true });
+      continue;
+    }
+    if (homes >= 4) continue;
+    homes++;
+    const h = await d.ask<HomeFacts | null>({ type: 'home', id: t.id });
+    if (!h?.lived) continue;
+    const people = residentsOf(d.world.options.seed, h, tick, 40);
+    const grown = people.filter((p) => p.age >= 18);
+    const young = people.filter((p) => p.age >= 6 && p.age <= 9);
+    const g = grown[pick(d.seed, tick, t.id) % Math.max(1, grown.length)];
+    if (g) out.push({ name: `${g.first} ${g.family}`, street, hood, factors: h.factors });
+    const y = young[0];
+    if (y && !children++)
+      out.push({ name: `${y.first} ${y.family}`, child: y.age, street, hood, factors: h.factors });
+  }
+  return out;
+}
+
+/**
+ * Write the month's issue: the sim asked once, the news ranked, the page filled. Null while nobody lives
+ * here (there is nobody to read it).
+ */
+export async function composeIssue(
+  d: Desk,
+  log: MonthLog,
+  known: Known,
+  about: { month: number; tick: number; no: number; before: readonly Issue[]; people: MonthNews['people'] },
+): Promise<{ issue: Issue; lead: NewsItem; taxes: number[] | null } | null> {
+  if (d.world.stats.population <= 0) return null;
+  const [budget, writers] = await Promise.all([
+    d.ask<BudgetReport>({ type: 'budget' }).catch(() => null),
+    writersNow(d).catch(() => [] as Writer[]),
+  ]);
+  const s = d.world.stats;
+  const last = about.before[0];
+  const m: MonthNews = {
+    log,
+    known,
+    world: d.world,
+    names: d.names,
+    month: about.month,
+    tick: about.tick,
+    no: about.no,
+    before: last ? { style: last.style, population: last.population } : null,
+    budget,
+    people: about.people,
+  };
+  const news = gatherNews(m);
+  const issue = writeIssue(
+    {
+      town: s.cityName,
+      population: s.population,
+      no: about.no,
+      month: about.month,
+      tick: about.tick,
+      seed: d.seed,
+      before: about.before,
+    },
+    news,
+  );
+  if (!issue) return null;
+  const lead =
+    news.find(
+      (n) => n.kind === issue.lead.kind && n.at?.x === issue.lead.at?.x && n.at?.z === issue.lead.at?.z,
+    ) ?? news[0]!;
+  furnish(issue, m, about.before, writers, d.seed, lead.tone);
+  if (issue.lead.at) {
+    const { street, hood } = placeWords(d.world, d.names, issue.lead.at);
+    const list = CAPTIONS[lead.night !== undefined ? 'night' : 'day'];
+    const left = list.filter((c) => !about.before.slice(0, 5).some((i) => i.caption?.endsWith(c.slice(7))));
+    const from = left.length ? left : list;
+    const place = street ? `${street}, ${hood}` : hood;
+    issue.caption = issue.solemn
+      ? place
+      : fillText(from[pick(d.seed, about.month, 9) % from.length]!, { place })!;
+  }
+  return {
+    issue,
+    lead,
+    taxes: budget ? [...budget.taxes.R, ...budget.taxes.C, ...budget.taxes.I] : null,
   };
 }
 
@@ -97,24 +539,231 @@ export interface PaperReport {
   ready: boolean;
   open: boolean;
   issues: Issue[];
+  /** Whether each issue has its picture, newest first, and its size (bytes). */
+  pictures: number[];
+  /** The issue whose notice is on screen, and whether one waits unread. */
+  notice: number | null;
+  unread: boolean;
+  /** An issue is being written now. */
+  writing: boolean;
+  /** The last issue's cost on the main thread (ms), beside its picture's; and what went wrong, if anything. */
+  ms: number;
+  pictureMs: number;
+  error: string | null;
 }
+
+/** How long the notice stays (ms). */
+const NOTICE_MS = 14_000;
 
 /** The newspaper of the city on this page: `game.life.paper`. */
 export class Paper implements LifePart {
   /** The issues kept, newest first. */
-  issues: Issue[] = [];
+  issues: PrintedIssue[] = [];
+  /** The issue open on the newsstand (its number; null: the latest). */
+  reading: number | null = null;
+  /** The issue whose small notice is on screen. */
+  notice: number | null = null;
+  /** An issue nobody has opened yet. */
+  unread = false;
+  readonly store: PaperStore;
 
-  constructor(private readonly game: Game) {}
+  private city = '';
+  private log: MonthLog | null = null;
+  private known: Known | null = null;
+  /** Issues written since (a slow one doesn't come out after another city has opened). */
+  private turn = 0;
+  private writing = false;
+  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  private ms = 0;
+  private pictureMs = 0;
+  private error: string | null = null;
 
+  constructor(private readonly game: Game) {
+    this.store = new PaperStore();
+  }
+
+  /** The player's city has opened: its papers so far, but for any from a later time than it is now. */
   begin(): void {
+    const { world, city } = this.game;
+    this.turn++;
     this.issues = [];
+    this.reading = null;
+    this.dismiss();
+    this.unread = false;
+    this.city = city.id;
+    this.known = knownOf(world);
+    this.log = new MonthLog(world.stats, this.known);
+    const turn = this.turn;
+    void this.store
+      .issues(this.city)
+      .then((all) => {
+        if (turn !== this.turn) return;
+        const now = this.game.world.stats.tick;
+        const kept = all.map(cleanIssue).filter((i): i is PrintedIssue => !!i && i.tick <= now);
+        // (One may have come out while the store was opening.)
+        this.issues = [...this.issues, ...kept.filter((k) => !this.issues.some((i) => i.month === k.month))]
+          .sort((a, b) => b.month - a.month)
+          .slice(0, PAPER.issues);
+        this.game.notify();
+      })
+      .catch((e: unknown) => this.failed(e));
+  }
+
+  frame(diff: FrameDiff): void {
+    this.log?.frame(diff, this.game.world);
+  }
+
+  month(k: number): void {
+    const { log, known } = this;
+    if (!log || !known) return;
+    const { world } = this.game;
+    // The new month's own page, from this frame on.
+    const next = new MonthLog(world.stats, known);
+    this.log = next;
+    void this.write(k, log, known).then((taxes) => {
+      next.taxes = taxes;
+    });
+  }
+
+  private async write(month: number, log: MonthLog, known: Known): Promise<number[] | null> {
+    const { game } = this;
+    const turn = this.turn;
+    // A friend's city played on alone is another city now: its papers come along.
+    if (game.city.id !== this.city) {
+      this.city = game.city.id;
+      for (const i of this.issues) void this.store.put(this.city, i).catch(() => undefined);
+    }
+    const tick = game.world.stats.tick;
+    const before = this.issues.filter((i) => i.month < month);
+    this.writing = true;
+    try {
+      const t0 = performance.now();
+      let waited = 0;
+      const ask: Ask = async (q) => {
+        const t = performance.now();
+        const r = await game.client.query(q);
+        waited += performance.now() - t;
+        return r as never;
+      };
+      const made = await composeIssue(
+        { world: game.world, names: game.names, ask, seed: seedOf(this.city) },
+        log,
+        known,
+        { month, tick, no: (before[0]?.no ?? 0) + 1, before, people: this.followedNews(log) },
+      );
+      this.ms = Math.max(0, performance.now() - t0 - waited);
+      if (!made || turn !== this.turn) return made?.taxes ?? null;
+      const issue: PrintedIssue = made.issue;
+      if (issue.lead.at) {
+        const shot = await photograph(game, issue.lead.at, made.lead, pick(seedOf(this.city), month));
+        if (shot) {
+          issue.picture = shot.blob;
+          this.pictureMs = shot.ms;
+        }
+      }
+      if (turn !== this.turn) return made.taxes;
+      this.publish(issue);
+      return made.taxes;
+    } catch (e) {
+      this.failed(e);
+      return null;
+    } finally {
+      if (turn === this.turn) this.writing = false;
+      game.notify();
+    }
+  }
+
+  /** What happened this month to the residents the player follows, from their diaries. */
+  private followedNews(log: MonthLog): MonthNews['people'] {
+    if (!lifeReady('people')) return [];
+    const { people } = this.game.life;
+    return people.followed.flatMap((f) => {
+      const e = f.diary.filter((x) => x.tick >= log.start.tick && x.kind !== 'met').at(-1);
+      const line = e && diaryText(e);
+      if (!line) return [];
+      const p = people.person(f.id);
+      const b = this.game.world.buildings.get(f.id.home);
+      return [
+        { name: `${p.first} ${p.family}`, line, gone: !!f.gone, ...(b ? { at: { x: b.x, z: b.z } } : {}) },
+      ];
+    });
+  }
+
+  private publish(issue: PrintedIssue): void {
+    // (Played again from an earlier save: this month's paper, and any after it, are of a time that never was.)
+    const over = this.issues.filter((i) => i.month >= issue.month);
+    this.issues = [issue, ...this.issues.filter((i) => i.month < issue.month)];
+    const old = this.issues.slice(PAPER.issues);
+    this.issues = this.issues.slice(0, PAPER.issues);
+    this.unread = this.game.panel !== 'paper' || this.reading !== null;
+    void this.store
+      .publish(
+        this.city,
+        issue.town,
+        issue,
+        [...old, ...over].map((i) => i.month),
+      )
+      .catch((e: unknown) => this.failed(e));
+    if (this.game.panel === 'paper') return;
+    if (issue.no === 1 || issue.weight >= PAPER.notice) this.tell(issue.no);
+  }
+
+  /** The small notice that an issue is out: gone by itself in a while. */
+  private tell(no: number): void {
+    this.dismiss();
+    this.notice = no;
+    this.noticeTimer = setTimeout(() => this.dismiss(), NOTICE_MS);
+  }
+
+  dismiss(): void {
+    if (this.noticeTimer) clearTimeout(this.noticeTimer);
+    this.noticeTimer = null;
+    if (this.notice === null) return;
+    this.notice = null;
+    this.game.notify();
+  }
+
+  /** Open the newsstand at an issue (null: the latest). */
+  open(no: number | null = null): void {
+    this.reading = no === null || this.issues[0]?.no === no ? null : no;
+    if (this.game.panel !== 'paper') this.game.openPanel('paper');
+    this.seen();
+    this.game.notify();
+  }
+
+  /** The latest issue has been looked at. */
+  seen(): void {
+    if (this.reading !== null) return;
+    this.unread = false;
+    this.dismiss();
+  }
+
+  /** The issue on show, and its place in `issues` (0 the latest); null with none. */
+  shown(): { issue: PrintedIssue; at: number } | null {
+    const at = Math.max(
+      0,
+      this.issues.findIndex((i) => i.no === this.reading),
+    );
+    const issue = this.issues[at];
+    return issue ? { issue, at } : null;
+  }
+
+  private failed(e: unknown): void {
+    this.error = e instanceof Error ? e.message : String(e);
   }
 
   report(): PaperReport {
     return {
       ready: lifeReady('paper'),
       open: this.game.panel === 'paper',
-      issues: structuredClone(this.issues),
+      issues: this.issues.map(({ picture: _picture, ...issue }) => structuredClone(issue)),
+      pictures: this.issues.map((i) => i.picture?.size ?? 0),
+      notice: this.notice,
+      unread: this.unread,
+      writing: this.writing,
+      ms: this.ms,
+      pictureMs: this.pictureMs,
+      error: this.error,
     };
   }
 }

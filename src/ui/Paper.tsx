@@ -1,8 +1,359 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { paperStyle, type PrintedIssue, type Story } from '../client/paper';
+import { makePaperPicture } from '../client/paperShare';
+import { MONTHS } from '../client/paperNews';
+import { fileName, shareOrDownload } from '../client/shareFile';
+import { lifeReady } from '../data/cityLife';
+import { calendarMonth, calendarYear, monthLabel } from '../sim/time';
+import { isPhone, type Game } from '../game';
 import { useGameUpdates } from './hooks';
+import { IconPaper } from './icons';
 import { LifePanel } from './Life';
+import { Empty } from './menus/kit';
+import { WEATHER_ICON } from './weather';
 
-/** The newsstand (City Life, feature 2): the latest issue and the ones before. Its body is feature 2's. */
+/**
+ * The newsstand (City Life, feature 2): the latest issue as a front page, and the ones before it as covers
+ * to pick from; and the small notice that one is out. An issue is written by `src/client/paper.ts`; the
+ * page as a picture to share is drawn by `src/client/paperShare.ts` in the same clothes.
+ */
+
+/** "March, Year 2". */
+const longDate = (month: number): string => `${MONTHS[calendarMonth(month)]}, Year ${calendarYear(month)}`;
+
+/** The address of an issue's picture while something on the page shows it. */
+function usePicture(issue: PrintedIssue): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!issue.picture) return setUrl(null);
+    const u = URL.createObjectURL(issue.picture);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [issue.picture]);
+  return url;
+}
+
+/** What stands where a picture would have, when none could be taken. */
+function NoPicture() {
+  return (
+    <div class="paper-nopicture">
+      <svg viewBox="0 0 120 72" aria-hidden="true">
+        <path d="M20 58h80M32 58V34l16-12 16 12v24M42 58V46h11v12M72 58V28h20v30M77 35h4M84 35h4M77 43h4M84 43h4" />
+        <circle cx="98" cy="14" r="6" />
+      </svg>
+      <span>Our photographer missed it. This is from memory.</span>
+    </div>
+  );
+}
+
+function Picture(p: { issue: PrintedIssue }) {
+  const url = usePicture(p.issue);
+  return (
+    <figure class="paper-picture">
+      <div class="paper-print">
+        {url ? <img src={url} alt={`Picture: ${p.issue.caption ?? p.issue.town}`} /> : <NoPicture />}
+      </div>
+      {p.issue.caption && p.issue.picture && <figcaption>{p.issue.caption}</figcaption>}
+    </figure>
+  );
+}
+
+const StoryPiece = (p: { story: Story }) => (
+  <section class="paper-story">
+    <h4>{p.story.headline}</h4>
+    <p>{p.story.body}</p>
+  </section>
+);
+
+const Box = (p: { title: string; class?: string; children: ComponentChildren }) => (
+  <section class={`paper-box ${p.class ?? ''}`}>
+    <h4>{p.title}</h4>
+    {p.children}
+  </section>
+);
+
+/** The front page itself. */
+export function FrontPage(p: { issue: PrintedIssue }) {
+  const { issue } = p;
+  const look = paperStyle(issue.style);
+  const w = issue.weather;
+  const Sky = w && WEATHER_ICON[w.kind];
+  return (
+    <article
+      class={`paper-page ${issue.style} ${issue.solemn ? 'solemn' : ''}`}
+      data-testid="paper-page"
+      data-issue={issue.no}
+      aria-label={`${issue.name}, ${longDate(issue.month)}`}
+    >
+      <div class="paper-ears">
+        <span>No. {issue.no}</span>
+        <span class="paper-motto">{look.motto}</span>
+        <span>{look.price}</span>
+      </div>
+      {/* (The name's own length sets its size, so the longest town still has it on one line.) */}
+      <h2 class="paper-name" style={`--letters: ${issue.name.length}`}>
+        {issue.name}
+      </h2>
+      <div class="paper-date">
+        <span>{longDate(issue.month)}</span>
+        <span>{issue.population.toLocaleString('en-US')} readers, more or less</span>
+      </div>
+      <h3 class="paper-headline">{issue.lead.headline}</h3>
+      <Picture issue={issue} />
+      <div class="paper-lead">
+        <p>{issue.lead.body}</p>
+        {issue.quote && <p>{issue.quote}</p>}
+      </div>
+      {issue.stories.length > 0 && (
+        <div class="paper-stories" data-n={issue.stories.length}>
+          {issue.stories.map((s) => (
+            <StoryPiece key={s.template} story={s} />
+          ))}
+        </div>
+      )}
+      <div class="paper-foot">
+        {w && Sky && (
+          <Box title="Weather" class="paper-weather">
+            <p class="paper-sky">
+              <Sky />
+              <span>
+                <strong>{w.high}°</strong> / {w.low}°
+              </span>
+            </p>
+            <p>
+              {w.words} {w.next}
+            </p>
+          </Box>
+        )}
+        {issue.letters.length > 0 && (
+          <Box title="Letters" class="paper-letters">
+            {issue.letters.map((l) => (
+              <blockquote key={l.text}>
+                <p>{l.text}</p>
+                <cite>{l.from}</cite>
+              </blockquote>
+            ))}
+          </Box>
+        )}
+        {issue.ads.length > 0 && (
+          <Box title="Small ads" class="paper-ads">
+            {issue.ads.map((a) => (
+              <p key={a}>{a}</p>
+            ))}
+          </Box>
+        )}
+      </div>
+      {issue.figures.length > 0 && (
+        <dl class="paper-figures">
+          {issue.figures.map((f) => (
+            <div key={f.label}>
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {issue.correction && (
+        <p class="paper-correction">
+          <strong>Correction.</strong> {issue.correction}
+        </p>
+      )}
+    </article>
+  );
+}
+
+/** An issue on the stand: its picture, its month and its headline. */
+function Cover(p: { game: Game; issue: PrintedIssue; on: boolean }) {
+  const url = usePicture(p.issue);
+  const { issue } = p;
+  return (
+    <button
+      class={`paper-cover ${issue.style} ${p.on ? 'on' : ''}`}
+      data-testid={`paper-cover-${issue.no}`}
+      aria-current={p.on ? 'true' : undefined}
+      onClick={() => p.game.life.paper.open(issue.no)}
+    >
+      <span class="paper-cover-picture" style={url ? `background-image: url(${url})` : ''} />
+      <small>{monthLabel(issue.month)}</small>
+      <strong>{issue.lead.headline}</strong>
+    </button>
+  );
+}
+
+/** The newsstand: the latest issue and the ones before. */
 export function PaperPanel() {
   const game = useGameUpdates(500);
-  return <LifePanel game={game} id="paper" />;
+  const { paper } = game.life;
+  const open = game.panel === 'paper';
+  const top = useRef<HTMLDivElement>(null);
+  const [sharing, setSharing] = useState(false);
+  const shown = paper.shown();
+  // Opened on the latest, whichever was read last time; the notice has done its work.
+  useEffect(() => {
+    if (!open) return;
+    paper.seen();
+    return () => {
+      paper.reading = null;
+    };
+  }, [open]);
+  const no = shown?.issue.no;
+  useEffect(() => {
+    top.current?.closest('.life-body')?.scrollTo(0, 0);
+    top.current?.closest('aside.panel')?.scrollTo(0, 0);
+    if (open) paper.seen();
+  }, [no, open]);
+  if (!open) return null;
+  if (!shown)
+    return (
+      <LifePanel game={game} id="paper">
+        <Empty icon={IconPaper} title="The first issue is at the printer’s">
+          {game.world.stats.population > 0
+            ? 'It comes out as the month ends, with whatever you get up to before then.'
+            : 'It comes out at the end of the first month that anybody lives here to read it.'}
+        </Empty>
+      </LifePanel>
+    );
+  const { issue, at } = shown;
+  const turn = (by: number) => {
+    const next = paper.issues[at + by];
+    if (next) paper.open(next.no);
+  };
+  const share = async () => {
+    setSharing(true);
+    try {
+      const png = await makePaperPicture(issue);
+      const name = fileName(issue.town, `paper-${issue.no}.png`);
+      await shareOrDownload(png, name, `${issue.name}: ${issue.lead.headline}`);
+    } catch {
+      game.toast('This browser couldn’t make a picture of the page.', 'bad');
+    } finally {
+      setSharing(false);
+    }
+  };
+  return (
+    <LifePanel game={game} id="paper">
+      <div class="paper-bar" ref={top}>
+        <button
+          class="btn icon"
+          data-testid="paper-older"
+          aria-label="The issue before"
+          title="The issue before"
+          disabled={at >= paper.issues.length - 1}
+          onClick={() => turn(1)}
+        >
+          ‹
+        </button>
+        <span class="paper-which" aria-live="polite" data-testid="paper-which">
+          {at === 0 ? 'Latest issue' : `${at} back`}
+        </span>
+        <button
+          class="btn icon"
+          data-testid="paper-newer"
+          aria-label="The issue after"
+          title="The issue after"
+          disabled={at === 0}
+          onClick={() => turn(-1)}
+        >
+          ›
+        </button>
+        <span class="paper-space" />
+        {issue.lead.at && (
+          <button
+            class="btn"
+            data-testid="paper-where"
+            title="Fly to where the front page’s picture was taken"
+            onClick={() => game.flyTo(issue.lead.at!)}
+          >
+            Show me
+          </button>
+        )}
+        <button
+          class="btn active"
+          data-testid="paper-share"
+          disabled={sharing}
+          title="A picture of this page, to send or keep"
+          onClick={() => void share()}
+        >
+          {sharing ? 'Printing…' : 'Share'}
+        </button>
+      </div>
+      <FrontPage issue={issue} />
+      {paper.issues.length > 1 && (
+        <section class="paper-stand" data-testid="paper-stand">
+          <h3>On the stand</h3>
+          <div class="paper-covers">
+            {paper.issues.map((i) => (
+              <Cover key={i.no} game={game} issue={i} on={i.no === issue.no} />
+            ))}
+          </div>
+        </section>
+      )}
+    </LifePanel>
+  );
+}
+
+/** Before a finger already on its way to the map can land on the notice (ms), as the guide's cards wait. */
+const ARRIVE_MS = 800;
+
+/**
+ * An issue is out: a small folded paper in the corner where a tip would stand, for a while. Never over a
+ * lesson, a tip, a panel or a screen, and at most one a month (`Paper.tell`). Seen or not, the newspaper's
+ * button wears a dot until the issue is opened (`.paper-unread`, in paper.css).
+ */
+export function PaperNotice() {
+  // (A constant of the build: no hook below comes and goes with it.)
+  return lifeReady('paper') ? <Notice /> : null;
+}
+
+function Notice() {
+  const game = useGameUpdates(500);
+  const { paper } = game.life;
+  const issue = paper.issues[0];
+  const clear =
+    game.mode === 'play' &&
+    !game.screen &&
+    !game.modal &&
+    !game.panel &&
+    !game.photo &&
+    !game.tip &&
+    !game.tutorialCard();
+  const on = clear && !!issue && paper.notice === issue.no;
+  const [arriving, setArriving] = useState(false);
+  useEffect(() => {
+    if (!on || !isPhone()) return;
+    setArriving(true);
+    const t = setTimeout(() => setArriving(false), ARRIVE_MS);
+    return () => clearTimeout(t);
+  }, [on, issue?.no]);
+  return (
+    <>
+      {paper.unread && <span class="paper-unread" hidden />}
+      {on && issue && (
+        <div
+          class={`guide paper-notice panel ${issue.style} ${arriving ? 'arriving' : ''}`}
+          data-testid="paper-notice"
+          role="status"
+        >
+          <button class="paper-notice-open" data-testid="paper-notice-open" onClick={() => paper.open()}>
+            <span class="paper-notice-fold" aria-hidden="true">
+              <IconPaper />
+            </span>
+            <span class="paper-notice-text">
+              <small>{issue.name}</small>
+              <strong>{issue.lead.headline}</strong>
+            </span>
+          </button>
+          <button
+            class="btn icon paper-notice-close"
+            data-testid="paper-notice-close"
+            aria-label="Not now"
+            onClick={() => paper.dismiss()}
+          >
+            ×
+          </button>
+        </div>
+      )}
+    </>
+  );
 }

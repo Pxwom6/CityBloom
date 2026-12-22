@@ -65,7 +65,7 @@ export function placeOwn(game: Game, m: StoredModel, as: CustomTarget = m.target
   }
   const def = CIVIC.get(targetId(as));
   if (!def) return;
-  if (game.panel === 'buildings') game.openPanel('buildings');
+  game.closePanel('buildings');
   game.tools.place.setOwn(def.id, m.hash);
   game.tools.use('place');
 }
@@ -222,7 +222,7 @@ export function MyBuildingsPanel() {
     >
       <header>
         <h2>My buildings</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('buildings')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('buildings')}>
           ×
         </button>
       </header>

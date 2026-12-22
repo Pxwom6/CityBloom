@@ -98,6 +98,8 @@ import {
   prefersReducedMotion,
 } from './client/settings';
 import { typingIn } from './client/keys';
+import { Presses } from './client/presses';
+import type { RoadTypeId } from './data/roads';
 import { atomBeats, blastSounds } from './render/atomFx';
 import { asSentence, nameInSentence, shelterSentence, unitsKnockedOut } from './ui/warWords';
 import { seasonNotice } from './ui/weather';
@@ -218,7 +220,18 @@ export interface Selection {
   /** `stop`: a bus or tram stop (M20). */
   kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop';
   id: number;
+  /**
+   * A road: the spot on it that was clicked, and what road it was, to find it again when a new road's
+   * join (or an undo) cuts it into pieces with other ids.
+   */
+  on?: { x: number; z: number; type: RoadTypeId; name: string | undefined };
 }
+
+/**
+ * A menu that opens over the city from a button and goes when it is done with: the data maps, the
+ * disasters, the weather card, the top bar's More, and a phone's Build and More sheets.
+ */
+export type Popup = 'maps' | 'disasters' | 'weather' | 'more' | 'build' | 'tools';
 
 /** An entry in the notification log. */
 export interface Notice {
@@ -270,6 +283,17 @@ export class Game {
     /** My Buildings (M46): the player's own models. */
     | 'buildings'
     | null = null;
+  /** The panel that was open before the last change, so a double click doesn't bring it back. */
+  private panelBefore: Game['panel'] = null;
+  /**
+   * The pop-up open over the city, one at a time. Kept here, not in the component that draws it, so
+   * that Escape, a phone's Back and a press on the map close it first (`ToolManager`).
+   */
+  popup: Popup | null = null;
+  /** The presses so far, for telling the second click of a double click (`ToolManager` notes them). */
+  readonly presses = new Presses();
+  /** Counts the changes to what is on screen that are drawn at once (`drawNow`). */
+  viewChanges = 0;
   /** A scenario's brief, shown when it begins (M18). */
   scenarioBrief = false;
   /** How the scenario ended, shown until the player carries on. */
@@ -379,6 +403,7 @@ export class Game {
         if (diff.buildings.removed.includes(sel.id)) this.select(null);
         else if (diff.buildings.upserts.some((b) => b.id === sel.id)) this.select(sel);
       }
+      if (sel?.kind === 'road' && diff.net?.removedSegments.includes(sel.id)) this.select(this.sameRoad(sel));
       if (sel?.kind === 'civic' && diff.civics?.removed.includes(sel.id)) this.select(null);
       this.perf = perf;
       // Not `this.speed = speed`: frames queued before a speed change still carry the old one, and
@@ -452,6 +477,16 @@ export class Game {
     this.listeners.forEach((l) => l());
   }
 
+  /**
+   * As `notify`, for a change the player made to what is on screen (a panel, a pop-up, a card, a menu, a
+   * tool): every part of the interface draws it now rather than at its next turn, up to half a second
+   * later. A panel that stayed drawn after its × was pressed was pressed again.
+   */
+  drawNow(): void {
+    this.viewChanges++;
+    this.notify();
+  }
+
   dispatch(cmd: Command): Promise<CommandResult> {
     if (this.readOnly)
       return Promise.resolve({
@@ -509,7 +544,7 @@ export class Game {
    */
   armPing(): void {
     if (!this.net) return;
-    if (this.panel === 'room') this.openPanel('room');
+    this.closePanel('room');
     if (this.tools.activeId !== 'ping') this.tools.ping.back = this.tools.activeId;
     this.tools.use('ping');
     this.toast('Tap the map where you want the others to look.', 'info', 4000);
@@ -1556,12 +1591,86 @@ export class Game {
     this.notify();
   }
 
+  /**
+   * Open a panel, or put it away if it is the one open: what its button and its key do. The second
+   * click of a double click undoes neither (the panel stays open, or closed).
+   */
   openPanel(p: Game['panel']): void {
     const was = this.panel;
-    this.panel = was === p ? null : p;
+    if (p && this.presses.again() && (p === was || p === this.panelBefore)) return;
+    this.setPanel(was === p ? null : p);
+  }
+
+  /** Close the open panel, or `p` if that is the one open: a panel's ×. Twice is the same as once. */
+  closePanel(p: Game['panel'] = this.panel): void {
+    if (p && this.panel === p) this.setPanel(null);
+  }
+
+  private setPanel(p: Game['panel']): void {
+    const was = this.panel;
+    this.panel = p;
+    this.panelBefore = was;
     // Watching a friend's battle lasts as long as its map is open.
-    if (was === 'battleMap' && this.panel !== 'battleMap') this.live.unwatch();
-    this.notify();
+    if (was === 'battleMap' && p !== 'battleMap') this.live.unwatch();
+    this.drawNow();
+  }
+
+  /** Open a pop-up over the city in place of any other, or close the one open (null). */
+  openPopup(p: Popup | null): void {
+    if (this.popup === p) return;
+    this.popup = p;
+    // The last tool's hint would float over a phone's sheet.
+    if (p === 'build' || p === 'tools') this.setHint(null);
+    this.drawNow();
+  }
+
+  /** A pop-up's own button: open it, or put it away (but not with the second click of a double click). */
+  togglePopup(p: Popup): void {
+    if (this.popup !== p) this.openPopup(p);
+    else if (!this.presses.again()) this.openPopup(null);
+  }
+
+  /**
+   * The card that covers the city until it is answered, if there is one: a scenario's brief, how it
+   * ended, or the bankruptcy. The shortcuts and the tools' keys wait behind it.
+   */
+  get modal(): 'brief' | 'end' | 'bankrupt' | null {
+    const st = this.world.stats;
+    if (this.scenarioBrief && st.scenario) return 'brief';
+    if (this.scenarioEnd && st.scenario) return 'end';
+    return st.bankrupt ? 'bankrupt' : null;
+  }
+
+  /** Begin the scenario from its brief: the clock starts. */
+  beginScenario(): void {
+    this.scenarioBrief = false;
+    this.setSpeed(1);
+    this.drawNow();
+  }
+
+  /** A key pressed with a card over the city; true if it did something. */
+  modalKey(e: KeyboardEvent): boolean {
+    if (e.code === 'Escape') return this.leaveModal();
+    // A focused button on the card answers Enter and Space itself.
+    if ((e.target as HTMLElement | null)?.closest?.('.modal button')) return false;
+    if (this.modal !== 'brief' || !['Enter', 'NumpadEnter', 'Space'].includes(e.code)) return false;
+    this.beginScenario();
+    return true;
+  }
+
+  /**
+   * Escape or a phone's Back with a card over the city: the brief goes with the clock still stopped, the
+   * end card is "Keep playing", and from a bankrupt city there is only the pause menu to go to. False
+   * when there is no card.
+   */
+  leaveModal(): boolean {
+    const m = this.modal;
+    if (!m) return false;
+    if (m === 'brief') this.scenarioBrief = false;
+    else if (m === 'end') this.scenarioEnd = null;
+    else this.openScreen('pause');
+    this.drawNow();
+    return true;
   }
 
   /**
@@ -1583,7 +1692,7 @@ export class Game {
 
   /** The battle map's key and buttons: open it, or close it if it is open. */
   toggleBattleMap(): void {
-    if (this.panel === 'battleMap') this.openPanel('battleMap');
+    if (this.panel === 'battleMap') this.closePanel();
     else this.openBattleMap();
   }
 
@@ -1607,7 +1716,26 @@ export class Game {
     if (w === 'xs' || w === 's') this.select(null);
   }
 
-  select(sel: Selection | null): void {
+  /** The road a selection was on, now that its segment has gone: the piece at the spot clicked, or null. */
+  private sameRoad(sel: Selection): Selection | null {
+    const at = sel.on;
+    if (!at) return null;
+    const hit = this.world.net.nearestSegment(at, 6, (id) => {
+      const s = this.world.net.segment(id);
+      return s.type === at.type && s.name === at.name;
+    });
+    return hit && { kind: 'road', id: hit.seg, on: at };
+  }
+
+  /** Inspect something, or nothing. `at`: the ground clicked, for a road (else its middle). */
+  select(sel: Selection | null, at?: { x: number; z: number } | null): void {
+    const was = this.selected;
+    if (sel?.kind === 'road' && !sel.on && this.world.netState.segments.has(sel.id)) {
+      const curve = this.world.net.curve(sel.id);
+      const { x, z } = at ? curve.project(at) : curve.pointAt(curve.length / 2);
+      const { type, name } = this.world.net.segment(sel.id);
+      sel = { ...sel, on: { x, z, type, name } };
+    }
     this.selected = sel;
     let rect: { x: number; z: number; hw: number; hd: number; angle: number } | null = null;
     // A selected car shows its whole route; a selected depot shows its bus loop.
@@ -1657,7 +1785,9 @@ export class Game {
       if (c && d) rect = { x: c.x, z: c.z, hw: d.w / 2, hd: d.d / 2, angle: c.angle };
     }
     this.renderer.ghost.showSelection(rect);
-    this.notify();
+    // (A building that grew while it is inspected is selected again: nothing opened or closed.)
+    if (was?.kind === sel?.kind && was?.id === sel?.id) this.notify();
+    else this.drawNow();
   }
 
   toast(text: string, tone: 'info' | 'ok' | 'bad' = 'info', ms = 3500, at?: { x: number; z: number }): void {
@@ -1803,7 +1933,7 @@ export class Game {
       // The city's own bomb: a strike put to the room, a launch held, a bomb gone (`atomNotices.ts`).
       const atomEvent = atomEventNotice(e);
       if (e.kind === 'closed')
-        this.notice('closed', 'A business closed: no power or water for half a day.', 'bad', at);
+        this.notice('closed', 'A business closed: no power or water for 12 hours.', 'bad', at);
       else if (e.kind === 'abandoned')
         this.notice('abandoned', 'A building was abandoned. Click it to see why.', 'bad', at);
       else if (e.kind === 'bankrupt') this.notice('bankrupt', 'The city is bankrupt.', 'bad');
@@ -2423,9 +2553,10 @@ export class Game {
       this.tools.use('select');
       this.select(null);
     }
+    this.popup = null;
     this.screens = [...this.screens, s];
     this.renderer.controller.inputEnabled = false;
-    this.notify();
+    this.drawNow();
   }
 
   /** Back out of the top screen (the main menu itself never closes). */
@@ -2436,7 +2567,7 @@ export class Game {
     if (this.screen === 'friends' || this.screen === 'newGame') this.forgetFriendsChoice();
     this.screens = this.screens.slice(0, -1);
     if (this.screens.length === 0) this.resumeFromMenu();
-    this.notify();
+    this.drawNow();
   }
 
   /** Close every menu and carry on playing. */
@@ -2444,7 +2575,7 @@ export class Game {
     if (this.mode !== 'play') return;
     this.screens = [];
     this.resumeFromMenu();
-    this.notify();
+    this.drawNow();
   }
 
   private resumeFromMenu(): void {
@@ -2607,6 +2738,7 @@ export class Game {
     this.select(null);
     this.overlay.set(null);
     this.panel = null;
+    this.popup = null;
     this.shortcutsOpen = false;
     this.setHint(null);
     this.photoSpeed = this.speed || 1;
@@ -2822,6 +2954,9 @@ export class Game {
   }
 
   startTutorial(): void {
+    // Started from Settings with a panel left open behind the menu, its first card didn't show: a panel
+    // hides the cards that aren't about it.
+    this.closePanel();
     this.tutorial.start();
   }
   tutorialCard() {
@@ -2887,7 +3022,7 @@ export class Game {
   ask(q: ToolQuestion): void {
     this.answer(false);
     this.question = q;
-    this.notify();
+    this.drawNow();
   }
 
   /** Answer the open question, if there is one. */
@@ -2895,7 +3030,7 @@ export class Game {
     const q = this.question;
     if (!q) return;
     this.question = null;
-    this.notify();
+    this.drawNow();
     (yes ? q.onYes : q.onNo)();
   }
 
@@ -2920,6 +3055,7 @@ export class Game {
     const label = (r.info?.label as string | undefined) ?? '';
     if (r.ok) {
       this.audio?.play(dir === 'undo' ? 'bulldoze' : 'build');
+      if (dir === 'undo') this.tools.road.undone();
       this.toast(`${dir === 'undo' ? 'Undone' : 'Redone'}: ${label}`, 'info', 1800);
     } else {
       this.audio?.play('error');

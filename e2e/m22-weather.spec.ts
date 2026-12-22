@@ -1,6 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { shot, watchErrors, clickMain } from './helpers';
-import { frames, openScenario, pauseMenu, placeFromToolbar, screen, settings, state, untilHour } from './ui';
+import {
+  frames,
+  openScenario,
+  pauseMenu,
+  placeFromToolbar,
+  pressAgain,
+  screen,
+  settings,
+  state,
+  untilHour,
+} from './ui';
 
 test('M22: Long Winter through the UI: the weather panel, locked settings, a coal plant and a depot from the toolbar, snow and ploughs', async ({
   page,
@@ -19,7 +29,7 @@ test('M22: Long Winter through the UI: the weather panel, locked settings, a coa
   await expect(page.getByTestId('weather')).toContainText('°C');
   await page.getByTestId('weather').click();
   await expect(page.getByTestId('weather-panel')).toContainText('Alpine climate');
-  await page.getByTestId('weather').click();
+  await pressAgain(page, 'weather');
   await expect(page.getByTestId('weather-panel')).toHaveCount(0);
 
   // --- The advisors warn that winter will need more power than the town has. ---
@@ -150,7 +160,7 @@ test('M22: Long Winter through the UI: the weather panel, locked settings, a coa
   await expect(page.getByTestId('weather-panel')).toContainText('Snow on');
   await expect(page.getByTestId('weather-panel')).toContainText('Heating');
   await shot(page, 'm22-panel');
-  await page.getByTestId('weather').click();
+  await pressAgain(page, 'weather');
 
   // --- The depot's inspector: ploughs out and road cleared; the camera on one of them. ---
   const depot = await page.evaluate(() => window.__game!.getCivics().find((c) => c.def === 'works')!);

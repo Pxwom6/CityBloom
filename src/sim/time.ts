@@ -1,3 +1,5 @@
+import { formatInt } from './dmath';
+
 /**
  * Compressed calendar: 1 tick = 1 game minute, and one day/night cycle is one calendar month.
  * See DESIGN.md §3.1.
@@ -108,6 +110,19 @@ export function formatDate(d: GameDate): string {
 export function formatMonth(tick: number): string {
   const d = dateOf(tick);
   return `${MONTH_NAMES[d.month]}, Year ${d.year}`;
+}
+
+/**
+ * How long something takes, in the words of the date on screen: "7 hours", "a month", "3 months",
+ * "6 years". A day and night moves the date on a month, so a count of days reads as a tenth of the wait
+ * it is (72 days of landfill was six years): hours under a day, as the war room counts, then months.
+ */
+export function calendarSpan(hours: number): string {
+  const h = Math.max(1, Math.round(hours));
+  if (h < HOURS_PER_DAY) return h === 1 ? '1 hour' : `${h} hours`;
+  const months = Math.round(hours / HOURS_PER_DAY);
+  if (months < 2 * MONTHS_PER_YEAR) return months === 1 ? 'a month' : `${months} months`;
+  return `${formatInt(Math.round(months / MONTHS_PER_YEAR))} years`;
 }
 
 /** True when this tick is the first tick of a new hour. */

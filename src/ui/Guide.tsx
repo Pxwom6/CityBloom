@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useGameUpdates } from './hooks';
-import { touchScreen, wordsFor } from '../client/tutorial';
+import { cardWords, touchScreen, wordsFor } from '../client/tutorial';
 import { isPhone } from '../game';
 
 /** Pulse the button a tutorial step points at. */
@@ -101,6 +101,7 @@ export function TutorialCard() {
   const game = useGameUpdates(300);
   const card = game.tutorialCard();
   const step = card?.step;
+  const words = step && cardWords(step, game);
   const visible =
     !!step &&
     game.mode === 'play' &&
@@ -109,7 +110,7 @@ export function TutorialCard() {
       (!!step.panel && game.panel === step.panel) ||
       // A lesson's last card shows whatever panel the lesson left open.
       (!!card?.lesson && card.index === card.total - 1));
-  useHighlight(visible ? step.target : undefined);
+  useHighlight(visible ? words?.target : undefined);
   // On a phone (phase 6 end) the card covered half the map held upright, and sideways the Build sheet's
   // buttons: it folds to one line once the player acts on it (picks a tool, or opens one of the bar's
   // sheets) or taps Hide, and stays so until the next card or a tap. Tapped open to read again, it folds
@@ -166,7 +167,7 @@ export function TutorialCard() {
       came: performance.now(),
       unread: false,
     };
-  if (!visible || !card) return null;
+  if (!visible || !card || !words) return null;
   const k = card.index;
   const kicker = card.lesson
     ? `Lesson · ${card.lesson.title} · ${k + 1} of ${card.total}`
@@ -213,7 +214,7 @@ export function TutorialCard() {
   if (folded)
     return (
       <>
-        {step.target && <GuidePointer testid={step.target} />}
+        {words.target && <GuidePointer testid={words.target} />}
         <button
           class="guide guide-folded panel"
           data-testid="tutorial"
@@ -232,7 +233,7 @@ export function TutorialCard() {
     );
   return (
     <>
-      {step.target && <GuidePointer testid={step.target} />}
+      {words.target && <GuidePointer testid={words.target} />}
       <div
         class={`guide panel ${card.event ? 'guide-event' : ''} ${beside ? 'beside-panel' : ''} ${step.screen && game.screen === step.screen ? 'over-screen' : ''} ${arriving ? 'arriving' : ''}`}
         onPointerDownCapture={() => (pressed.current = performance.now())}
@@ -260,7 +261,7 @@ export function TutorialCard() {
         )}
         <div class="guide-kicker">{kicker}</div>
         <h3>{step.title}</h3>
-        <p>{wordsFor(step, touchScreen())}</p>
+        <p>{wordsFor(words, touchScreen())}</p>
         {!card.event && (
           <div class="guide-progress" aria-hidden="true">
             {Array.from({ length: card.total }, (_, i) => (

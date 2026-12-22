@@ -3,7 +3,8 @@ import type { Sim } from '../sim';
 import { BState, type Building } from '../world/buildings';
 import { happinessFactors } from './happiness';
 import { hash2 } from '../rng';
-import { TICKS_PER_HOUR } from '../time';
+import { formatInt } from '../dmath';
+import { calendarSpan, TICKS_PER_HOUR } from '../time';
 
 /** A short line from a resident or business, reflecting real conditions where they are. */
 export interface Thought {
@@ -17,6 +18,17 @@ export interface Thought {
 
 type Line = (b: Building) => string;
 
+const NUMBERS = ['', 'A', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'] as const;
+
+/**
+ * This home's commute, to begin a sentence with: "A minute", "Eight minutes", "18 minutes". Counted as
+ * its inspector counts it, which a click on the thought opens.
+ */
+function commuteWords(b: Building): string {
+  const n = Math.max(1, Math.round(b.commute / 60));
+  return `${NUMBERS[n] || formatInt(n)} minute${n === 1 ? '' : 's'}`;
+}
+
 /** Lines by mood factor (matched on the factor's label). Several variants each. */
 const LINES: [RegExp, Line[]][] = [
   [
@@ -24,7 +36,7 @@ const LINES: [RegExp, Line[]][] = [
     [
       (b) =>
         b.noWaterH >= 48
-          ? `Day ${Math.floor(b.noWaterH / 24) + 1} without water. We're moving out.`
+          ? `${calendarSpan(b.noWaterH)} without water. We're moving out.`
           : 'No water again. How do they expect us to live?',
       () => 'Nothing comes out of the tap.',
     ],
@@ -34,7 +46,7 @@ const LINES: [RegExp, Line[]][] = [
     [
       (b) =>
         b.noPowerH > 6
-          ? `The lights have been out for ${b.noPowerH} hours.`
+          ? `The lights have been out for ${calendarSpan(b.noPowerH)}.`
           : 'Another blackout. Candles again.',
       () => 'The fridge is warm and the lights are dead.',
     ],
@@ -92,7 +104,10 @@ const LINES: [RegExp, Line[]][] = [
   [/without jobs/i, [() => 'Still looking for work.', () => 'Another rejection letter today.']],
   [
     /long commute/i,
-    [() => 'Over an hour in traffic every morning.', () => 'I spend more time in the car than at home.'],
+    [
+      (b) => `${commuteWords(b)} in traffic every morning.`,
+      () => 'I spend more time in the car than at home.',
+    ],
   ],
   [/few shops/i, [() => 'Nowhere to buy milk around here.']],
   [/taxes are high/i, [() => 'Taxes went up again?', () => 'The tax bill is more than the mortgage.']],
@@ -104,7 +119,7 @@ const LINES: [RegExp, Line[]][] = [
   [/on fire/i, [() => 'FIRE! Call the fire brigade!']],
   // Good news.
   [/park nearby/i, [() => 'Love the park round the corner.', () => 'Picnic in the park this weekend!']],
-  [/short commute/i, [() => 'Ten minutes to work. Perfect.', () => 'I can walk to work!']],
+  [/short commute/i, [(b) => `${commuteWords(b)} to work. Perfect.`, () => 'I can walk to work!']],
   [/school nearby/i, [() => 'The kids love their new school.']],
   [/shops nearby/i, [() => 'Everything we need is a short walk away.']],
   [/plenty of customers/i, [() => 'Business is booming!', () => 'Busiest week we’ve ever had.']],
@@ -129,6 +144,8 @@ export function thoughts(sim: Sim, count = 6): Thought[] {
     )
     .sort((a, b) => hash2(a.id, hour, 7) - hash2(b.id, hour, 7) || a.id - b.id);
   const out: Thought[] = [];
+  // Each line once a feed, whatever figures it is said with.
+  const said = new Set<Line>();
   for (const b of list) {
     if (out.length >= count) break;
     const factors = happinessFactors(sim, b).filter((f) => Math.abs(f.value) >= 0.02);
@@ -146,9 +163,16 @@ export function thoughts(sim: Sim, count = 6): Thought[] {
     const entry = LINES.find(([re]) => re.test(f.label));
     if (!entry) continue;
     const variants = entry[1];
-    const text = variants[Math.floor(hash2(b.id, hour, 11) * variants.length)]!(b);
-    if (out.some((t) => t.text === text)) continue;
-    out.push({ id: b.id, text, mood: f.value < -0.02 ? -1 : f.value > 0.02 ? 1 : 0, x: b.x, z: b.z });
+    const line = variants[Math.floor(hash2(b.id, hour, 11) * variants.length)]!;
+    if (said.has(line)) continue;
+    said.add(line);
+    out.push({
+      id: b.id,
+      text: line(b),
+      mood: f.value < -0.02 ? -1 : f.value > 0.02 ? 1 : 0,
+      x: b.x,
+      z: b.z,
+    });
   }
   return out;
 }

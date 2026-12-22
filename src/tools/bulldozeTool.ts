@@ -120,7 +120,8 @@ export class BulldozeTool implements Tool {
   }
 
   pointerDown(p: ToolPointer): void {
-    if (p.button !== 0) return;
+    // (The second click of a double click is on whatever stood behind what the first one cleared.)
+    if (p.button !== 0 || p.again) return;
     const t = this.pick(p);
     if (t) this.clear(t);
   }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { findSpot, frames, holdSim, screen, state } from './ui';
+import { findSpot, frames, holdSim, pressAgain, screen, state } from './ui';
 import { buildTownViaApi, openGame, shot, watchErrors } from './helpers';
 
 /**
@@ -448,9 +448,10 @@ test.describe('a quick click on the toolbar', () => {
         await page.getByTestId(id).click();
         await expect(page.getByTestId(id)).toHaveAttribute('aria-pressed', 'true');
         expect(await quick(first, id), `${id} after ${first}`).toBe(tool);
-        // And it still puts its own tool away.
+        // And it still puts its own tool away. (A moment later: the presses made here in the page are no
+        // mouse's, so right after the first they would be the second click of a double click.)
         await expect(page.getByTestId(id)).toHaveAttribute('aria-pressed', 'true');
-        await page.getByTestId(id).click();
+        await pressAgain(page, id);
         await expect(page.getByTestId('tool-select')).toHaveAttribute('aria-pressed', 'true');
       }
     errs.check();

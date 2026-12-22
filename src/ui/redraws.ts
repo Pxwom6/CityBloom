@@ -11,7 +11,7 @@ export class Redraws {
     private draw: () => void,
   ) {}
 
-  ask(atOnce = answersPress()): void {
+  ask(atOnce: boolean): void {
     const left = this.ms - (performance.now() - this.last);
     if (atOnce || left <= 0) this.now();
     else this.timer ??= setTimeout(() => this.now(), left);

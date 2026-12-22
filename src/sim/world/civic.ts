@@ -23,6 +23,7 @@ import { DMath, formatInt } from '../dmath';
 import { standsDown } from '../systems/diplomacy';
 import { civicLock } from '../systems/research';
 import { falloutRefusal } from '../systems/fallout';
+import { pumpWouldGive } from '../systems/utilities';
 
 /** A player-placed civic building (utility, service, park, landmark). */
 export interface Civic {
@@ -435,6 +436,12 @@ export function checkPlacement(
   return res;
 }
 
+/** A preview's facts, with what a pump would give there: its output follows the ground water. */
+function withOutput<T extends object>(sim: Sim, def: CivicDef, x: number, z: number, info: T): T {
+  const gives = pumpWouldGive(sim, def, x, z);
+  return gives ? { ...info, gives } : info;
+}
+
 export function placeCivic(
   sim: Sim,
   defId: string,
@@ -451,7 +458,7 @@ export function placeCivic(
   if (!chk.ok || !def) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const price = placementPrice(def);
   const total = price + (earth?.cost ?? 0);
-  if (dryRun) return ok(total, { info });
+  if (dryRun) return ok(total, { info: withOutput(sim, def, x, z, info) });
   const s = sim.state;
   const civ: Civic = {
     id: s.nextId++,
@@ -526,7 +533,7 @@ export function moveCivic(
   const info = { demolish: chk.demolish.length, access: !!chk.access, earth, fee };
   if (!chk.ok) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const total = fee + (earth?.cost ?? 0);
-  if (dryRun) return ok(total, { info });
+  if (dryRun) return ok(total, { info: withOutput(sim, civicDef(c), x, z, info) });
   for (const bid of chk.demolish) sim.removeBuilding(bid);
   sim.relocateCivic(c, { x, z, angle, side, y: chk.y, access: chk.access });
   // Vehicles on their way back head for the new site; those still out find it when they turn home.

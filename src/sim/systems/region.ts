@@ -467,6 +467,8 @@ export interface RegionSummary {
   flows: RegionFlows | null;
   /** Truckloads a day put on ships at the seaport (M23), for the ships on screen. */
   shipLoads: number;
+  /** This city is to build the shared region's great work (M32): paid for, hosted here, not standing yet. */
+  greatWork: boolean;
 }
 
 export function regionSummary(sim: Sim): RegionSummary {
@@ -481,6 +483,7 @@ export function regionSummary(sim: Sim): RegionSummary {
     deals: r.deals.map((d) => ({ ...d })),
     season: seasonAt(sim.state.weather, sim.state.tick),
     flows: sim.regionFlows,
+    greatWork: !!r.project?.funded && r.project.host && !r.project.built,
     shipLoads: [...sim.state.civics.values()]
       .filter((c) => civicDef(c).seaport)
       .reduce((n, c) => n + (sim.railFreight.get(c.id) ?? 0), 0),

@@ -1,7 +1,8 @@
 import { createContext } from 'preact';
-import { useContext, useEffect, useReducer } from 'preact/hooks';
+import { useContext, useEffect, useReducer, useRef } from 'preact/hooks';
+import { OneOrder } from '../client/oneOrder';
 import type { Game } from '../game';
-import { Redraws } from './redraws';
+import { Redraws, answersPress } from './redraws';
 
 export const GameContext = createContext<Game | null>(null);
 
@@ -11,19 +12,43 @@ export function useGame(): Game {
   return g;
 }
 
-/** Re-render when the game notifies: at once when it answers the player, else at most every `throttleMs`. */
+/**
+ * Re-render when the game notifies, at most every `throttleMs`; at once when it answers a click or a
+ * key, or when what is on screen changed (`Game.drawNow`: a panel closed, a tool came out), so no
+ * button outlives what it belongs to.
+ */
 export function useGameUpdates(throttleMs = 150): Game {
   const game = useGame();
   const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => {
-    const redraws = new Redraws(throttleMs, () => force(0));
-    const unsub = game.subscribe(() => redraws.ask());
+    let view = game.viewChanges;
+    const redraws = new Redraws(throttleMs, () => {
+      view = game.viewChanges;
+      force(0);
+    });
+    const unsub = game.subscribe(() => redraws.ask(view !== game.viewChanges || answersPress()));
     return () => {
       unsub();
       redraws.stop();
     };
   }, [game, throttleMs]);
   return game;
+}
+
+/**
+ * For buttons that spend the city's money and stay on screen while the answer is out: `send` the order
+ * from the click, and draw them `disabled` while it is `busy`, so a double click sends one
+ * (`src/client/oneOrder.ts`).
+ */
+export function useOneOrder(): OneOrder {
+  const game = useGame();
+  const [, draw] = useReducer((x: number) => x + 1, 0);
+  const ref = useRef<OneOrder | null>(null);
+  ref.current ??= new OneOrder(
+    () => draw(0),
+    () => game.presses.again(),
+  );
+  return ref.current;
 }
 
 export function formatMoney(v: number): string {

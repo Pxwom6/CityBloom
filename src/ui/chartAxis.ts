@@ -4,8 +4,11 @@
  */
 export type AxisKind = 'money' | 'count' | 'percent' | 'minutes';
 
-/** The longest label a tick may have, in characters ("$994.5M"); a minus sign may stand before it. */
-const LONGEST = 7;
+/**
+ * The longest label a tick may have, in characters ("$994.5M", "1000 min"); a minus sign may stand
+ * before it.
+ */
+const longest = (kind: AxisKind) => (kind === 'minutes' ? 8 : 7);
 
 /** Decimals a step (above 0) needs to be written out exactly (at most 6). */
 function decimalsOf(step: number): number {
@@ -60,23 +63,24 @@ export function axisTicks(
   const { minStep, labels } = KINDS[kind];
   if (min === max) max = min + 1;
   const want = Math.max(minStep, (max - min) / count);
-  let mag = 10 ** Math.floor(Math.log10(want));
-  for (;;) {
+  const start = 10 ** Math.floor(Math.log10(want));
+  let first: { ticks: number[]; labels: string[] } | undefined;
+  // A step so fine that its labels won't fit gives way to a coarser one, within reason: if none fits,
+  // the finest stands.
+  for (let mag = start; mag <= start * 1e6; mag *= 10)
     for (const m of [1, 2, 2.5, 5]) {
       const step = m * mag;
       // (A percentage or a count has no halves.)
       if (step < want * (1 - 1e-9) || Math.abs(step / minStep - Math.round(step / minStep)) > 1e-6) continue;
-      const first = Math.floor(min / step + 1e-9);
-      const last = Math.max(first + 1, Math.ceil(max / step - 1e-9));
+      const lo = Math.floor(min / step + 1e-9);
+      const hi = Math.max(lo + 1, Math.ceil(max / step - 1e-9));
       const ticks: number[] = [];
-      for (let k = first; k <= last; k++) ticks.push(Math.round(k * step * 1e6) / 1e6);
-      const said = labels(ticks, step);
-      // A step so fine that its labels won't fit gives way to a coarser one.
-      if (step > 1e12 || said.every((l) => l.replace('−', '').length <= LONGEST))
-        return { ticks, labels: said };
+      for (let k = lo; k <= hi; k++) ticks.push(Math.round(k * step * 1e6) / 1e6);
+      const said = { ticks, labels: labels(ticks, step) };
+      first ??= said;
+      if (said.labels.every((l) => l.replace('−', '').length <= longest(kind))) return said;
     }
-    mag *= 10;
-  }
+  return first!;
 }
 
 /** Left margin a chart needs for its tick labels (9 px figures), at least `least`. */

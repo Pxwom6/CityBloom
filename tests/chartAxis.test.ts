@@ -6,7 +6,8 @@ function check(min: number, max: number, kind: AxisKind): string[] {
   const { ticks, labels } = axisTicks(min, max, kind);
   const what = `${kind} ${min} to ${max}: ${labels.join(' ')}`;
   expect(new Set(labels).size, what).toBe(labels.length);
-  for (const l of labels) expect(l.replace('−', '').length, what).toBeLessThanOrEqual(7);
+  for (const l of labels)
+    expect(l.replace('−', '').length, what).toBeLessThanOrEqual(kind === 'minutes' ? 8 : 7);
   expect(ticks[0]!, what).toBeLessThanOrEqual(min);
   expect(ticks[ticks.length - 1]!, what).toBeGreaterThanOrEqual(max);
   expect(ticks.length, what).toBeGreaterThanOrEqual(2);
@@ -37,6 +38,11 @@ describe('chart axes', () => {
           const top = kind === 'money' ? Infinity : kind === 'count' ? 1_000_000 : 1000;
           if (base + span < top) check(base, base + span, kind);
         }
+  });
+
+  it('never runs away to a silly scale when no short label will do', () => {
+    const { ticks } = axisTicks(0, 250_000, 'minutes');
+    expect(ticks[ticks.length - 1]!).toBeLessThanOrEqual(500_000);
   });
 
   it('makes room for the longest label', () => {

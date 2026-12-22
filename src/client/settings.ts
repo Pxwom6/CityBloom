@@ -54,8 +54,9 @@ export interface Settings {
   /** Learn's lessons played to the end (M42). */
   lessonsDone: string[];
   /**
-   * Tone down the atom bomb's flash (M40 step 11): a short fade in place of the white-out, and no shake.
-   * Its default follows the system's "reduce motion" setting. Read by the effects (`src/render/atom.ts`).
+   * Tone down the flashes of the atom bomb (M40 step 11) and of lightning: a gentle glow in place of the
+   * white-out, and no shake. Its default follows the system's "reduce motion" setting. Read by the
+   * effects through `Calm` (`src/render/calm.ts`).
    */
   reduceFlashes: boolean;
   /** The first-launch graphics check has run (or the player chose graphics settings first). */

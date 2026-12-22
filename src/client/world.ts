@@ -16,6 +16,7 @@ import type {
 import { TICKS_PER_HOUR } from '../sim/time';
 import { Network, type NetworkState, type RoadSegment, type ZoneBlock } from '../sim/world/network';
 import { SpatialHash, type Box } from '../sim/world/spatial';
+import type { Curve, ORect } from '../sim/geom';
 import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
 import { CIVIC } from '../data/civic';
@@ -26,6 +27,8 @@ import type { TripSample } from '../sim/systems/traffic';
 import type { GameOptions } from '../sim/state';
 import type { BattleFrame } from '../sim/battle/types';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
+import { DrawnGround } from './drawnGround';
+import { drawnFoot, drawnSeat } from './lotGround';
 
 type Listener = () => void;
 
@@ -46,6 +49,8 @@ export class ClientWorld {
   readonly options: GameOptions;
   readonly gen: TerrainGen;
   readonly heights: Float32Array;
+  /** The ground exactly as it is drawn: what lies or stands on it on screen asks here. */
+  readonly ground: DrawnGround;
   /** Earthworks (M13): each height sample's change from the generated terrain. */
   readonly terrainDelta: Float32Array;
   /** Bumped whenever earthworks change the ground. */
@@ -75,7 +80,7 @@ export class ClientWorld {
   /** Tree grid cells changed since the tree renderer last looked (it takes and clears them). */
   readonly treeChanges = new Set<number>();
   /** Civic footprints by place, for `civicAt` (tree placement asks it for every tree). */
-  private readonly civHash = new SpatialHash(64);
+  readonly civHash = new SpatialHash(64);
   private civicListeners: ((changed: number[], removed: number[]) => void)[] = [];
   /** Active service vehicles and the tick they were reported at (the renderer extrapolates). */
   vehicles: VehicleData[] = [];
@@ -128,6 +133,7 @@ export class ClientWorld {
     this.options = snap.options;
     this.gen = new TerrainGen(snap.terrainParams);
     this.heights = snap.heights;
+    this.ground = new DrawnGround(this.heights, (x, z) => this.heightAt(x, z));
     this.terrainDelta = snap.terrainDelta ?? new Float32Array(snap.heights.length);
     this.trees = snap.trees;
     this.groundwater = snap.groundwater;
@@ -228,7 +234,12 @@ export class ClientWorld {
 
   private deckCache = new Map<number, DeckProfile | null>();
 
-  /** Bridge deck profile of a segment, or null on dry land (same maths as the sim). */
+  /**
+   * Bridge deck profile of a segment, or null on dry land: the sim's own, but where it is only a step
+   * above the ground (or on it) it is let down out of sight, so the road is drawn on the ground there.
+   * Kept level right across and every 4 m along, it came out up to a hand off the ground, and left a slit
+   * between the road and the junction it runs into, which lies on the ground.
+   */
   deck(segId: number): DeckProfile | null {
     let d = this.deckCache.get(segId);
     if (d === undefined) {
@@ -238,14 +249,28 @@ export class ClientWorld {
         : seg.deck
           ? viaductDeck(seg.deck, this.net.curve(segId), (x, z) => this.heightAt(x, z))
           : deckProfile(this.net.curve(segId), (x, z) => this.heightAt(x, z), ROAD_TYPES[seg.type].maxGrade);
+      if (d) this.landDeck(d, this.net.curve(segId));
       this.deckCache.set(segId, d);
     }
     return d;
   }
 
-  /** Height of the road surface at arc length s along a segment (the deck on bridges). */
+  private landDeck(d: DeckProfile, curve: Curve): void {
+    const step = 0.4;
+    for (let i = 0; i < d.h.length; i++) {
+      const p = curve.pointAt(Math.min(curve.length, i * d.step));
+      const gap = d.h[i]! - Math.max(0, this.ground.h(p.x, p.z));
+      // Level with its own height at a step above the ground, and a step under the ground at it.
+      if (gap < step) d.h[i]! += gap - step;
+    }
+  }
+
+  /**
+   * Height of the ground under a road's surface at arc length s along it (the deck on bridges), as
+   * it is drawn, so what stands on the road stands on its asphalt.
+   */
   roadHeight(segId: number, s: number, x: number, z: number): number {
-    const g = Math.max(0, this.heightAt(x, z));
+    const g = Math.max(0, this.ground.h(x, z));
     const d = this.deck(segId);
     return d ? Math.max(g, deckAt(d, s)) : g;
   }
@@ -353,15 +378,38 @@ export class ClientWorld {
     return null;
   }
 
+  /** A building's lot, and a civic building's site. */
+  private lot(b: BuildingData): ORect {
+    return { x: b.x, z: b.z, hw: b.w * 4, hd: b.d * 4, angle: b.angle };
+  }
+  private site(c: CivicData): ORect {
+    const d = CIVIC.get(c.def);
+    return { x: c.x, z: c.z, hw: (d?.w ?? 8) / 2, hd: (d?.d ?? 8) / 2, angle: c.angle };
+  }
+
+  /** How far down a building's base goes, from its own height, to reach the drawn ground all round it. */
+  buildingFoot(b: BuildingData): number {
+    return drawnFoot(this.ground, this.lot(b), b.y);
+  }
+  civicFoot(c: CivicData): number {
+    return drawnFoot(this.ground, this.site(c), c.y);
+  }
+
+  /** The same thing, raised to `y` where the lawn as it is drawn would come up through its lot. */
+  private seated<T extends { y: number }>(o: T, r: ORect): T {
+    const y = drawnSeat(this.ground, r, o.y);
+    return y > o.y ? { ...o, y } : o;
+  }
+
   private setCivic(c: CivicData): void {
-    this.civics.set(c.id, c);
+    this.civics.set(c.id, this.seated(c, this.site(c)));
     const d = CIVIC.get(c.def);
     const r = d ? Math.hypot(d.w, d.d) / 2 : 0;
     this.civHash.insert(c.id, { minX: c.x - r, minZ: c.z - r, maxX: c.x + r, maxZ: c.z + r });
   }
 
   private setBuilding(b: BuildingData): void {
-    this.buildings.set(b.id, b);
+    this.buildings.set(b.id, this.seated(b, this.lot(b)));
     const r = Math.hypot(b.w * 4, b.d * 4);
     this.bldHash.insert(b.id, { minX: b.x - r, minZ: b.z - r, maxX: b.x + r, maxZ: b.z + r });
   }
@@ -429,6 +477,7 @@ export class ClientWorld {
         net.unindexSegment(old);
         if (old.type !== sgData.type) reindexBlocksOf.add(sgData.id);
       }
+      this.deckCache.delete(sgData.id);
       const sg: RoadSegment = { ...sgData };
       st.segments.set(sg.id, sg);
       net.indexSegment(sg);

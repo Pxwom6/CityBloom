@@ -9,8 +9,10 @@ import { civicDef } from '../world/civic';
 
 /** Is each achievement's goal met right now? (Sim state only; checked hourly.) */
 const CHECKS: Record<string, (sim: Sim) => boolean> = {
-  // A new city starts with the regional highway and railway, which nobody built (P9).
-  firstStreet: (sim) => [...sim.state.net.segments.values()].some((s) => isPlayerRoad(s.type)),
+  // A new city starts with the regional highway and railway, which nobody built (P9). And "off the
+  // highway" means it: a road that can't reach it is one nobody can ever move in along.
+  firstStreet: (sim) =>
+    [...sim.state.net.segments.values()].some((s) => isPlayerRoad(s.type) && sim.isSegmentConnected(s.id)),
   village: (sim) => sim.state.progress.peak >= 800,
   lightsOn: (sim) => {
     const u = sim.state.utilityStats;

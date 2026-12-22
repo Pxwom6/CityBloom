@@ -52,7 +52,12 @@ export interface PostFrame {
   aoRadius: number;
   /** How strong the glow is now, 0..1 (night). */
   glow: number;
+  /** The fog's range (m): what it hides is given no occlusion. */
+  fog: { near: number; far: number };
 }
+
+/** Occlusion fades out over this stretch of the view (m): beyond it corners are smaller than a pixel. */
+const AO_REACH = { near: 900, far: 1800 };
 
 const QUAD_VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -98,7 +103,7 @@ export class PostPipeline {
   private glowAddMat: ShaderMaterial;
   /** The screen's frame, copied for the glow's bright pass. */
   private screen: FramebufferTexture | null = null;
-  private samplesBuilt = -1;
+  private aoBuilt = '';
 
   constructor() {
     this.aoMat = this.makeAo(8);
@@ -110,6 +115,8 @@ export class PostPipeline {
         tAO: { value: null },
         tDepth: { value: null },
         uDir: { value: new Vector2() },
+        uTexel: { value: new Vector2() },
+        uHalf: { value: new Vector2() },
         uProj: { value: new Vector4() },
         uNear: { value: 1 },
         uFar: { value: 1000 },
@@ -118,16 +125,18 @@ export class PostPipeline {
       fragmentShader: /* glsl */ `
         #include <packing>
         uniform sampler2D tAO;
-        uniform vec2 uDir;
+        uniform vec2 uDir, uTexel, uHalf;
         ${VIEW_POS}
         varying vec2 vUv;
+        // The full-size pixel whose depth the occlusion here was worked out from (see makeAo).
+        vec2 pixelOf(vec2 uv) { return (floor(uv * uHalf) * 2.0 + 0.5) * uTexel; }
         void main() {
-          float z0 = viewZ(vUv);
+          float z0 = viewZ(pixelOf(vUv));
           float sum = 0.0;
           float wsum = 0.0;
           for (int i = -3; i <= 3; i++) {
             vec2 uv = vUv + uDir * float(i);
-            float z = viewZ(uv);
+            float z = viewZ(pixelOf(uv));
             // Not across an edge: a neighbour at another depth doesn't count.
             float w = exp(-float(i * i) / 8.0) * max(0.0, 1.0 - abs(z - z0) / (0.03 * -z0 + 0.3));
             sum += texture2D(tAO, uv).r * w;
@@ -190,6 +199,7 @@ export class PostPipeline {
         tGlow: { value: null },
         uAO: { value: 0 },
         uAOTint: { value: AO_TINT.clone() },
+        uAOTile: { value: new Vector2() },
         uGlow: { value: 0 },
       },
       vertexShader: QUAD_VERTEX,
@@ -199,11 +209,19 @@ export class PostPipeline {
         uniform sampler2D tGlow;
         uniform float uAO, uGlow;
         uniform vec3 uAOTint;
+        uniform vec2 uAOTile;
         varying vec2 vUv;
         void main() {
           vec3 col = texture2D(tColor, vUv).rgb;
           if (uAO > 0.0) {
-            float ao = texture2D(tAO, vUv).r;
+            float ao;
+            if (uAOTile.x > 0.0) {
+              // Not smoothed yet (Medium): the mean of the 4 x 4 pixels round here, one of each turn
+              // of the taps, in four reads (each between four pixels).
+              vec2 c = floor(vUv / uAOTile + 0.5) * uAOTile;
+              ao = 0.25 * (texture2D(tAO, c + uAOTile * vec2(-1.0, -1.0)).r + texture2D(tAO, c + uAOTile * vec2(1.0, -1.0)).r +
+                           texture2D(tAO, c + uAOTile * vec2(-1.0, 1.0)).r + texture2D(tAO, c + uAOTile).r);
+            } else ao = texture2D(tAO, vUv).r;
             col *= mix(vec3(1.0), mix(uAOTint, vec3(1.0), ao), uAO);
           }
           if (uGlow > 0.0) col += texture2D(tGlow, vUv).rgb * uGlow;
@@ -231,12 +249,13 @@ export class PostPipeline {
     this.scene.add(this.quad);
   }
 
-  private makeAo(samples: number): ShaderMaterial {
+  /** `tiled`: turn the taps by a 4 x 4 tile that the composite then averages (Medium), not at random. */
+  private makeAo(samples: number, tiled = false): ShaderMaterial {
     return new ShaderMaterial({
       depthTest: false,
       depthWrite: false,
       toneMapped: false,
-      defines: { SAMPLES: samples },
+      defines: tiled ? { SAMPLES: samples, TILED: '' } : { SAMPLES: samples },
       uniforms: {
         tDepth: { value: null },
         uTexel: { value: new Vector2() },
@@ -246,47 +265,61 @@ export class PostPipeline {
         uRadius: { value: 2 },
         uPxPerM: { value: 800 },
         uIntensity: { value: 1.2 },
+        uFade: { value: new Vector2(AO_REACH.near, AO_REACH.far) },
       },
       vertexShader: QUAD_VERTEX,
       fragmentShader: /* glsl */ `
         #include <packing>
-        uniform vec2 uTexel;
+        uniform vec2 uTexel, uFade;
         uniform float uRadius, uPxPerM, uIntensity;
         ${VIEW_POS}
-        varying vec2 vUv;
+        // One full-size pixel's middle, always: this pass is half the size, so its own middles fall on
+        // the border between two of them, and reading there took one or the other in bands (stripes
+        // across the ground that stayed on the screen while the map moved).
+        vec2 middle(vec2 uv) { return (floor(uv / uTexel) + 0.5) * uTexel; }
+        // The taps' turn: one of sixteen, a different one in every pixel of a 4 x 4 tile.
+        float bayer2(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+        float turn(vec2 a) { return bayer2(a * 0.5) * 0.25 + bayer2(a); }
         void main() {
-          float d = texture2D(tDepth, vUv).x;
-          if (d >= 1.0) { gl_FragColor = vec4(1.0); return; }
-          float z = perspectiveDepthToViewZ(d, uNear, uFar);
-          vec3 P = viewPos(vUv, z);
+          vec2 c = (floor(gl_FragCoord.xy) * 2.0 + 0.5) * uTexel;
+          float d = texture2D(tDepth, c).x;
+          float z = d >= 1.0 ? -1e9 : perspectiveDepthToViewZ(d, uNear, uFar);
+          float fade = 1.0 - smoothstep(uFade.x, uFade.y, -z);
+          // The sky, and what is too far off to have corners or lost in the fog.
+          if (fade <= 0.0) { gl_FragColor = vec4(1.0); return; }
+          vec3 P = viewPos(c, z);
           // The surface's normal from its neighbours: on each axis the nearer one, so a depth
           // edge doesn't bend it.
           vec2 dx = vec2(uTexel.x * 2.0, 0.0);
           vec2 dy = vec2(0.0, uTexel.y * 2.0);
-          vec3 px = viewPos(vUv + dx, viewZ(vUv + dx)) - P;
-          vec3 nx = P - viewPos(vUv - dx, viewZ(vUv - dx));
-          vec3 py = viewPos(vUv + dy, viewZ(vUv + dy)) - P;
-          vec3 ny = P - viewPos(vUv - dy, viewZ(vUv - dy));
+          vec3 px = viewPos(c + dx, viewZ(c + dx)) - P;
+          vec3 nx = P - viewPos(c - dx, viewZ(c - dx));
+          vec3 py = viewPos(c + dy, viewZ(c + dy)) - P;
+          vec3 ny = P - viewPos(c - dy, viewZ(c - dy));
           vec3 ddx = abs(px.z) < abs(nx.z) ? px : nx;
           vec3 ddy = abs(py.z) < abs(ny.z) ? py : ny;
           vec3 N = normalize(cross(ddx, ddy));
           if (dot(N, P) > 0.0) N = -N;
           // Taps on a spiral, turned per pixel; their reach is uRadius metres, in pixels here.
           float rPx = min(uRadius * uPxPerM / -z, 90.0);
+          #ifdef TILED
+          float phi = 6.2831853 * turn(gl_FragCoord.xy);
+          #else
           float phi = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          #endif
           float occ = 0.0;
           float r2 = uRadius * uRadius;
           for (int i = 0; i < SAMPLES; i++) {
             float t = (float(i) + 0.5) / float(SAMPLES);
             float a = t * 7.0 * 6.2831853 + phi;
-            vec2 uv = vUv + vec2(cos(a), sin(a)) * (rPx * t) * uTexel;
+            vec2 uv = middle(c + vec2(cos(a), sin(a)) * (rPx * t) * uTexel);
             vec3 v = viewPos(uv, viewZ(uv)) - P;
             float vv = dot(v, v);
             float vn = dot(v, N);
             float fall = max(0.0, 1.0 - vv / r2);
             occ += fall * max(0.0, vn * inversesqrt(vv + 1e-4) - 0.08);
           }
-          float ao = clamp(1.0 - uIntensity * occ / float(SAMPLES), 0.0, 1.0);
+          float ao = clamp(1.0 - fade * uIntensity * occ / float(SAMPLES), 0.0, 1.0);
           gl_FragColor = vec4(ao, 0.0, 0.0, 1.0);
         }`,
     });
@@ -372,10 +405,11 @@ export class PostPipeline {
     const projInfo = (v: Vector4) => v.set(2 / proj[0]!, 2 / proj[5]!, -1 / proj[0]!, -1 / proj[5]!);
     const ao = s.aoSamples > 0 && frame.ao > 0.01;
     if (ao) {
-      if (this.samplesBuilt !== s.aoSamples) {
+      const kind = `${s.aoSamples}:${s.aoBlur}`;
+      if (this.aoBuilt !== kind) {
         this.aoMat.dispose();
-        this.aoMat = this.makeAo(s.aoSamples);
-        this.samplesBuilt = s.aoSamples;
+        this.aoMat = this.makeAo(s.aoSamples, !s.aoBlur);
+        this.aoBuilt = kind;
       }
       const u = this.aoMat.uniforms;
       u.tDepth!.value = target.depthTexture;
@@ -384,11 +418,17 @@ export class PostPipeline {
       u.uNear!.value = camera.near;
       u.uFar!.value = camera.far;
       u.uRadius!.value = frame.aoRadius;
+      (u.uFade!.value as Vector2).set(
+        Math.min(AO_REACH.near, frame.fog.near),
+        Math.min(AO_REACH.far, frame.fog.far),
+      );
       u.uPxPerM!.value = h / (2 * Math.tan((camera.fov * Math.PI) / 360));
       this.pass(renderer, this.aoMat, this.aoA);
       if (s.aoBlur) {
         const b = this.blurMat.uniforms;
         b.tDepth!.value = target.depthTexture;
+        (b.uTexel!.value as Vector2).set(1 / w, 1 / h);
+        (b.uHalf!.value as Vector2).set(this.aoA!.width, this.aoA!.height);
         projInfo(b.uProj!.value as Vector4);
         b.uNear!.value = camera.near;
         b.uFar!.value = camera.far;
@@ -406,6 +446,10 @@ export class PostPipeline {
     c.tColor!.value = target.texture;
     c.tAO!.value = ao ? this.aoA!.texture : null;
     c.uAO!.value = ao ? frame.ao : 0;
+    // (0 where the blur has smoothed it already: High.)
+    const tile = c.uAOTile!.value as Vector2;
+    if (ao && !s.aoBlur) tile.set(1 / this.aoA!.width, 1 / this.aoA!.height);
+    else tile.set(0, 0);
     c.tGlow!.value = glow ? this.glowA!.texture : null;
     c.uGlow!.value = glow ? frame.glow : 0;
     this.pass(renderer, this.compositeMat, into);

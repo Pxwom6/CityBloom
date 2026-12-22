@@ -3407,3 +3407,28 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   drops the jobs and the time of day and says "Bomb in 7:12".
 - *The coverage lesson's map goes away once the player has moved on*, a card later (there is time to look at it), and
   only if it is still the map the lesson opened.
+- *A new tutorial city opens paused, until the card that says to press play.* This overturns "a new city starts at normal
+  speed" for the tutorial: the card's instruction stopped the clock, and families arrived before there was water. A city
+  opened to share with friends still starts running.
+- *A second press on the same spot within 400 ms is a double click's tail* when what was pressed has gone from there: it
+  never reaches the map through a card that closed, clears a second house or undoes a toggle. A press elsewhere, later,
+  or beside a button that is still there always counts, so quick work isn't slowed.
+- *One pop-up at a time, held on the game* (`Game.popup`), so Escape, Back and a press on the map can close it.
+- *A tool's question stands above notices*, because it has to be answered; starting the tutorial closes the open panel,
+  which would hide its first card. Escape on a scenario's brief closes it with the clock stopped.
+- *A slider holds back only the keys that move it* (it kept every key before): the shortcuts died just when a player
+  wanted to unpause. A right click during a left-drag cancels the stroke and keeps the tool, as the shortcuts sheet says.
+- *Why a building stands empty is worked out, not recorded*: it is the mood people would have moving back in.
+- *"No police yet" is a note under 150 residents and "worth a look" from there*; the ore, oil and ground water maps go
+  away with the tool that brought them.
+- *Anything lying on the ground asks `world.ground`, not `heightAt`*: the lawn is drawn as flat 8 m triangles, and the
+  sim's smooth ground differs from it by up to a metre on steep hills, so roads, paint, rails and zones sank into it.
+  Buildings are seated and footed on the drawn ground in the client only, so saves and goldens stay put.
+- *Zone cells glow while zoning* rather than being unlit, so the daytime look is unchanged; a bridge deck within 0.4 m
+  of the ground is let down onto it, so the road meets its junction.
+- *Flashes follow "Soften flashes" alone*, which starts on where the system asks for less motion, so a player can still
+  turn it off; shaking stops for either (`src/render/calm.ts`). While paused nothing shakes and no lightning strikes;
+  rain, snow and water still move, and a fire still crackles.
+- *Fog never hides more than about half of what the camera looks at*: the whole-city view was a blank sheet in it.
+- *Medium averages its corner shading over a 4 by 4 tile* instead of blurring it, which costs far less; the shading fades
+  out from 900 to 1,800 m. A street name is left out rather than written across a building.

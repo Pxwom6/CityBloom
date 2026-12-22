@@ -3,10 +3,14 @@ import type { ClientWorld, NetChanges } from '../client/world';
 import { ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import { CELL, ROWS, ZONE_C, ZONE_R } from '../data/zones';
 import { GeoBuffer, mergeChunks, type GeoChunk } from './geoBuffer';
+import type { RoadRenderer } from './roads';
+import type { Box } from '../sim/world/spatial';
 
 const CHUNK = 512;
 /** Props stand between the street lamps (every 34 m from 12 m off the junction). */
 const START = 12 + 17;
+/** Past the last of a junction's asphalt, where one reaches further (m). */
+const PAST_JUNCTION = 6;
 const STEP = 34;
 /** Height of the pavement above the road's ground (roadStyle's sidewalk lift). */
 const WALK = 0.34;
@@ -105,16 +109,30 @@ export class StreetProps {
   private stopSegs = new Set<number>();
   count = 0;
 
-  constructor(private world: ClientWorld) {
+  constructor(
+    private world: ClientWorld,
+    /** Where the junctions' asphalt ends on each road (render/roads.ts). */
+    private roads: Pick<RoadRenderer, 'trims'>,
+  ) {
     this.group.name = 'street-props';
     for (const id of world.netState.segments.keys()) this.dirty.add(id);
     world.onNet((c: NetChanges) => {
       for (const id of c.segments) this.dirty.add(id);
+      // A road joining at a node moves where the junction ends on the others there.
+      for (const n of c.nodes) for (const id of world.net.segmentsAt(n)) this.dirty.add(id);
       for (const id of c.blocks) {
         const b = world.netState.blocks.get(id);
         if (b) this.dirty.add(b.seg);
       }
     });
+  }
+
+  /** The ground moved in `box`: stand the props of the roads there on it again. */
+  refresh(box: Box): void {
+    for (const id of this.world.net.segHash.query(box)) {
+      this.keys.delete(id);
+      this.dirty.add(id);
+    }
   }
 
   /** Close up only, and their shadows closer still. */
@@ -147,7 +165,8 @@ export class StreetProps {
       .filter((s) => s.seg === id)
       .map((s) => s.s.toFixed(0))
       .join(',');
-    return `${seg.type}|${this.world.net.curve(id).length.toFixed(1)}|${front(seg.left)}|${front(seg.right)}|${stops}`;
+    const trims = (this.roads.trims.get(id) ?? []).map((t) => t.toFixed(0)).join(',');
+    return `${seg.type}|${trims}|${this.world.net.curve(id).length.toFixed(1)}|${front(seg.left)}|${front(seg.right)}|${stops}`;
   }
 
   private flush(): void {
@@ -203,6 +222,7 @@ export class StreetProps {
     const curve = w.net.curve(id);
     const stops = [...w.stops.values()].filter((s) => s.seg === id).map((s) => s.s);
     const wide = seg.type !== 'street';
+    const [trimA, trimB] = this.roads.trims.get(id) ?? [0, 0];
     const buf = new GeoBuffer(1024);
     let count = 0;
     for (const side of [1, -1] as const) {
@@ -211,6 +231,7 @@ export class StreetProps {
       // Along the pavement's back, the bench's back to the lots.
       const v = t.width / 2 + t.sidewalk - 0.55;
       for (let k = 0, d = START; d < curve.length - START + STEP / 2 - 6; k++, d += STEP) {
+        if (d < trimA + PAST_JUNCTION || d > curve.length - trimB - PAST_JUNCTION) continue;
         // The zone of the frontage cell here.
         const c = Math.floor((d - blk.s0) / CELL);
         if (c < 0 || c >= blk.cols || !blk.valid[c * ROWS]) continue;
@@ -228,7 +249,7 @@ export class StreetProps {
         const nz = -tan.x * side;
         const x = pt.x + nx * v;
         const z = pt.z + nz * v;
-        const f: Frame = { x, y: w.roadHeight(id, d, pt.x, pt.z) + WALK, z, tx: tan.x, tz: tan.z, nx, nz };
+        const f: Frame = { x, y: w.roadHeight(id, d, x, z) + WALK, z, tx: tan.x, tz: tan.z, nx, nz };
         if (what === 'bench') {
           bench(buf, f);
           bin(buf, { ...f, x: x + tan.x * 1.6, z: z + tan.z * 1.6 });

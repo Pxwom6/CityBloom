@@ -1,6 +1,6 @@
 import { Color } from 'three';
 import type { CivicDef } from '../../data/civic';
-import { ModelBuilder, SEASONAL, SURF_GRASS, modelRng, type ModelData } from './builder';
+import { ModelBuilder, SEASONAL, SURF_CAR, SURF_GRASS, modelRng, type ModelData } from './builder';
 import { buildSpecialModel, moduleAnnex } from './specialModels';
 import { buildProjectModel } from './projectModels';
 import { buildMilitaryModel } from './militaryModels';
@@ -78,8 +78,10 @@ function bench(m: ModelBuilder, x: number, z: number, alongX: boolean): void {
 }
 
 function car(m: ModelBuilder, x: number, z: number, col: Color): void {
-  m.box(x - 0.9, x + 0.9, 0.2, 1.1, z - 2, z + 2, col);
-  m.box(x - 0.8, x + 0.8, 1.1, 1.6, z - 1, z + 1, GLASS);
+  m.tagged(SURF_CAR, () => {
+    m.box(x - 0.9, x + 0.9, 0.2, 1.1, z - 2, z + 2, col);
+    m.box(x - 0.8, x + 0.8, 1.1, 1.6, z - 1, z + 1, GLASS);
+  });
 }
 
 function base(m: ModelBuilder, W: number, D: number, top: Color): void {

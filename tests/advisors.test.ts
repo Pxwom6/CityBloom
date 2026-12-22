@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { advise, type Advice } from '../src/sim/systems/advisors';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { thoughts } from '../src/sim/systems/thoughts';
-import { BState } from '../src/sim/world/buildings';
+import { BState, type Building } from '../src/sim/world/buildings';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 import { twoDistricts } from './trafficTown';
 import { windStreet } from './envTown';
 import { CIVIC } from '../src/data/civic';
+import { whyEmpty } from '../src/client/whyEmpty';
 
 const find = (list: Advice[], advisor: Advice['advisor'], re: RegExp) =>
   list.find((a) => a.advisor === advisor && re.test(a.title));
@@ -209,5 +210,218 @@ describe('advisors', () => {
       // The town did sit at its limit at some point, or this test proves nothing.
       expect(partial).toBeGreaterThan(0);
     });
+  });
+});
+
+// The first hour (December 2026): what the advisors tell a new player must be so.
+describe('advisors in a young town', () => {
+  const town = (services: string[] = []) => {
+    const sim = newSim();
+    buildTown(sim);
+    serveTown(sim, false);
+    const segs = [...sim.state.net.segments.values()].filter((s) => s.type === 'avenue').map((s) => s.id);
+    for (const def of services) {
+      const at = segs.find((id) => {
+        try {
+          placeAlong(sim, def, id);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      expect(at, def).toBeDefined();
+    }
+    return sim;
+  };
+  /** Keep the first `n` buildings only, so none of the advice for bigger towns comes. */
+  const shrink = (sim: ReturnType<typeof newSim>, n: number) => {
+    for (const id of [...sim.state.buildings.keys()].slice(n)) sim.removeBuilding(id);
+  };
+
+  it('never say the police cover a town that has no police', () => {
+    const sim = town(['firestation']);
+    sim.advance(TICKS_PER_MONTH);
+    // Fire cover everywhere, no crime to speak of: this read "Fire and police cover the city."
+    for (const b of sim.state.buildings.values()) b.covFire = 1;
+    sim.state.crime.fill(0);
+    const safety = advise(sim).filter((a) => a.advisor === 'safety');
+    expect(safety.length).toBeGreaterThan(0);
+    for (const a of safety) expect(`${a.title} ${a.text}`).not.toMatch(/police cover/i);
+    const none = find(safety, 'safety', /no police yet/i)!;
+    expect(none).toBeDefined();
+    expect(none.text).toMatch(/fire/i);
+    expect(none.text).toMatch(/build a police station/i);
+    // A need of its own once the town is a town, no more than a note in a hamlet.
+    expect(none.severity).toBe(1);
+    shrink(sim, 6);
+    sim.state.totals.population = 14;
+    expect(find(advise(sim), 'safety', /no police yet/i)!.severity).toBe(0);
+  });
+
+  it('name neither service in a hamlet with neither', () => {
+    const sim = town();
+    sim.advance(TICKS_PER_MONTH);
+    shrink(sim, 6);
+    sim.state.crime.fill(0);
+    const safety = advise(sim).filter((a) => a.advisor === 'safety');
+    expect(safety).toHaveLength(1);
+    expect(safety[0]!.title).toBe('No fire station or police yet');
+    expect(safety[0]!.text).not.toMatch(/cover the city/);
+  });
+
+  it('say both cover the city when both do, and how far the police reach when they do not', () => {
+    const sim = town(['firestation', 'police']);
+    sim.advance(TICKS_PER_MONTH);
+    sim.state.crime.fill(0);
+    const list = [...sim.state.buildings.values()];
+    for (const b of list) b.covFire = b.covPolice = 1;
+    expect(find(advise(sim), 'safety', /safe streets/i)!.text).toBe('Fire and police cover the city.');
+    list.forEach((b, i) => (b.covPolice = i % 2));
+    const half = find(advise(sim), 'safety', /safe streets/i)!;
+    expect(half.text).not.toMatch(/police cover the city/);
+    expect(half.text).toMatch(/police reach (4|5)\d % of its buildings/);
+  });
+
+  it('speak of care and schools only where there are any', () => {
+    const sim = town();
+    sim.advance(TICKS_PER_MONTH);
+    shrink(sim, 6);
+    const homes = [...sim.state.buildings.values()].filter((b) => b.zone === 1);
+    // A sick fraction of a resident: "0 residents unwell and in care" with no clinic in town.
+    for (const b of homes) b.sick = 0;
+    if (homes[0]) homes[0].sick = 0.02;
+    let list = advise(sim);
+    expect(find(list, 'health', /cared for/i)).toBeUndefined();
+    expect(find(list, 'health', /no clinic yet/i)).toBeDefined();
+    expect(find(list, 'education', /schools are coping/i)).toBeUndefined();
+    expect(find(list, 'education', /no school yet/i)).toBeDefined();
+    // With a clinic and a school, and nobody unwell to the nearest resident: a healthy city.
+    const segs = [...sim.state.net.segments.values()].filter((s) => s.type === 'avenue').map((s) => s.id);
+    for (const def of ['clinic', 'primary'])
+      expect(
+        segs.some((id) => {
+          try {
+            placeAlong(sim, def, id);
+            return true;
+          } catch {
+            return false;
+          }
+        }),
+        def,
+      ).toBe(true);
+    list = advise(sim);
+    expect(list.map((a) => a.text).join(' ')).not.toMatch(/\b0 residents unwell/);
+    expect(find(list, 'health', /a healthy city/i)).toBeDefined();
+    expect(find(list, 'education', /schools are coping/i)).toBeDefined();
+  });
+
+  it('count in the calendar’s months, never in days, and one minute as one', () => {
+    const sim = newSim();
+    buildTown(sim);
+    sim.advance(TICKS_PER_MONTH);
+    const dark = find(advise(sim), 'utilities', /without power/i)!;
+    expect(dark.text).toMatch(/empty after about 2 months: the first will start to empty in about/);
+    // Rubble and closed businesses too.
+    const list = [...sim.state.buildings.values()];
+    list.slice(0, 4).forEach((b) => (b.state = BState.Rubble));
+    for (const b of list) b.pop = b.zone === 1 ? 0 : b.pop;
+    for (const a of advise(sim)) expect(a.text, a.title).not.toMatch(/\bdays?\b/);
+
+    const served = town();
+    served.advance(TICKS_PER_MONTH);
+    const flows = () => find(advise(served), 'transport', /traffic flows/i)!;
+    expect(flows()).toBeDefined();
+    served.avgCommute = () => 60;
+    expect(flows().text).toBe('The average commute is 1 minute.');
+    served.avgCommute = () => 300;
+    expect(flows().text).toBe('The average commute is 5 minutes.');
+  });
+});
+
+describe('residents say what is so of their own home', () => {
+  const says = (re: RegExp, set: (b: Building) => void) => {
+    const sim = newSim();
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_MONTH * 2);
+    const homes = [...sim.state.buildings.values()].filter((b) => b.zone === 1 && b.pop > 0);
+    const out = new Map<number, string>();
+    // (Which of its lines a home says goes by the hour.)
+    for (let h = 0; h < 24; h++) {
+      sim.state.tick += TICKS_PER_HOUR;
+      for (const b of homes) set(b);
+      for (const t of thoughts(sim, 1000)) if (re.test(t.text)) out.set(t.id, t.text);
+    }
+    return [...new Set(out.values())];
+  };
+
+  it('a home a minute from work never says ten', () => {
+    const lines = says(/to work\. Perfect/, (b) => {
+      b.seekers = b.employed = 2;
+      b.commute = 60;
+      // Nothing else to say: the commute is the strongest thing about the place.
+      b.covFire = b.covPolice = b.covHealth = b.covEdu = 0.5;
+      b.covPark = 0;
+      b.shop = 0.6;
+      b.sick = 0;
+      b.garbage = 0;
+    });
+    expect(lines).toEqual(['A minute to work. Perfect.']);
+  });
+
+  it('a long commute is said as long as it is', () => {
+    const lines = says(/in traffic every/, (b) => {
+      b.seekers = b.employed = 2;
+      b.commute = 18 * 60;
+      b.covFire = b.covPolice = b.covHealth = b.covEdu = 0.5;
+      b.covPark = 0;
+      b.shop = 0.6;
+      b.sick = 0;
+      b.garbage = 0;
+    });
+    expect(lines).toEqual(['18 minutes in traffic every morning.']);
+  });
+});
+
+describe('an abandoned building says why it stands empty', () => {
+  it('names the power that was cut, and what would bring people back', () => {
+    const sim = newSim();
+    buildTown(sim);
+    const { civics } = serveTown(sim);
+    sim.advance(TICKS_PER_MONTH * 3);
+    const plant = civics.find((id) => sim.state.civics.get(id)?.def === 'coal')!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: plant } }).ok).toBe(true);
+    const before = new Set(
+      [...sim.state.buildings.values()].filter((b) => b.state === BState.Abandoned).map((b) => b.id),
+    );
+    let home: Building | undefined;
+    for (let h = 0; h < 72 && !home; h++) {
+      sim.advance(TICKS_PER_HOUR);
+      home = [...sim.state.buildings.values()].find(
+        (b) => b.state === BState.Abandoned && b.zone === 1 && !before.has(b.id),
+      );
+    }
+    expect(home).toBeDefined();
+    const d = sim.buildingDetails(home!.id)!;
+    expect(d.state).toBe(BState.Abandoned);
+    expect(d.pop).toBe(0);
+    const worst = [...d.factors].sort((a, b) => a.value - b.value)[0]!;
+    expect(worst.label).toBe('No power');
+    expect(worst.value).toBeLessThan(-0.1);
+    // What the inspector makes of it: the reason, what would help, and how long the shell stands.
+    const now = whyEmpty(d, sim.stats().utilities);
+    expect(now.returning).toBe(false);
+    expect(now.why[0]!.label).toBe('No power');
+    expect(now.open[0]!.label).toBe('No power');
+    expect(now.ruin).toMatch(/^Left empty it falls into ruin in about 4 months, /);
+    // With power to spare again it says so: the building's own figure is from the day it emptied.
+    const plenty = { supply: 100, demand: 10, served: 9, unserved: 0 };
+    const later = whyEmpty(d, { power: plenty, water: plenty, sewage: plenty });
+    expect(later.why[0]!.label).toBe('No power when they left');
+    expect(later.open.map((f) => f.label)).not.toContain('No power');
+    // Asking changes nothing (the inspector asks twice a second).
+    const hash = sim.hash();
+    sim.buildingDetails(home!.id);
+    expect(sim.hash()).toBe(hash);
   });
 });

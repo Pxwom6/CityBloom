@@ -57,7 +57,7 @@ export function DistrictsPanel() {
     <aside class="advisors districts panel" data-testid="districts-panel">
       <header>
         <h2>Districts</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('districts')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('districts')}>
           ×
         </button>
       </header>

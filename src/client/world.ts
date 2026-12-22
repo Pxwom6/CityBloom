@@ -133,7 +133,11 @@ export class ClientWorld {
     this.options = snap.options;
     this.gen = new TerrainGen(snap.terrainParams);
     this.heights = snap.heights;
-    this.ground = new DrawnGround(this.heights, (x, z) => this.heightAt(x, z));
+    this.ground = new DrawnGround(
+      this.heights,
+      (x, z) => this.heightAt(x, z),
+      this.gen.params.land?.kind === 'islands',
+    );
     this.terrainDelta = snap.terrainDelta ?? new Float32Array(snap.heights.length);
     this.trees = snap.trees;
     this.groundwater = snap.groundwater;

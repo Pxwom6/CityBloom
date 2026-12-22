@@ -14,7 +14,7 @@ import {
   UnsignedByteType,
 } from 'three';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
-import { SCENERY_RES, SCENERY_START, SCENERY_STEP } from '../client/drawnGround';
+import { FINE_SHORE, SCENERY_RES, SCENERY_START, SCENERY_STEP } from '../client/drawnGround';
 import { Noise2D, clamp, smoothstep } from '../sim/terrain/noise';
 import type { ClientWorld } from '../client/world';
 import type { RoadTypeId } from '../data/roads';
@@ -214,6 +214,10 @@ ${LIMIT_GLSL}`,
   // The city limit (P21), drawn last of all (after the seasons, snow and data maps) a few pixels wide.
   // Not on a sea or river bed: the water over it draws the line, and is clear enough to show two.
   float limit = cityLimit(p, uMapSize, uLimitPx) * step(0.0, vWorldPos.y);
+  // Nor down the upright skirts between the map's ground and the scenery's: all of a skirt is on the limit, and
+  // where a mesa crosses it that was a cream cliff.
+  vec3 face = cross(dFdx(vWorldPos), dFdy(vWorldPos));
+  limit *= step(0.0001, face.y * face.y - 0.0004 * dot(face, face));
   // Grass with variety (M27): warm and cool patches and a fine mottle everywhere; out in the
   // country, fields of their own shades with hedgerows between and worn paths across; by the
   // roads, tidier grass. Before the seasons, so all of it turns with them.
@@ -615,8 +619,13 @@ ${LIMIT_GLSL}`,
       }
     }
     const idx: number[] = [];
+    const shores: [number, number][] = [];
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
+        if (this.world.ground.isFine(i, j)) {
+          shores.push([i, j]);
+          continue;
+        }
         const x0 = start + i * SCENERY_STEP;
         const z0 = start + j * SCENERY_STEP;
         if (x0 >= 0 && x0 + SCENERY_STEP <= MAP_SIZE && z0 >= 0 && z0 + SCENERY_STEP <= MAP_SIZE) continue;
@@ -676,6 +685,56 @@ ${LIMIT_GLSL}`,
     mesh.receiveShadow = true;
     mesh.name = 'terrain-scenery';
     this.group.add(mesh);
+    this.buildShores(shores);
+  }
+
+  /** The shores beyond the map that are drawn finer (`FINE_SHORE`): the islands' sandbar and its neighbours. */
+  private buildShores(cells: [number, number][]): void {
+    if (!cells.length) return;
+    const { cut } = FINE_SHORE;
+    const step = SCENERY_STEP / cut;
+    const ground = this.world.ground;
+    const at = new Map<number, number>();
+    const pos: number[] = [];
+    const col: number[] = [];
+    const idx: number[] = [];
+    const c = new Color();
+    const vertex = (i: number, j: number): number => {
+      const key = j * SCENERY_RES * cut + i;
+      let v = at.get(key);
+      if (v === undefined) {
+        v = pos.length / 3;
+        at.set(key, v);
+        const x = SCENERY_START + i * step;
+        const z = SCENERY_START + j * step;
+        const h = ground.fineAt(i, j);
+        const slope =
+          Math.hypot(ground.h(x + 8, z) - ground.h(x - 8, z), ground.h(x, z + 8) - ground.h(x, z - 8)) / 16;
+        pos.push(x, h, z);
+        this.colourAt(x, z, h, slope, this.forestAt(x, z), c);
+        col.push(c.r, c.g, c.b);
+      }
+      return v;
+    };
+    for (const [ci, cj] of cells)
+      for (let j = cj * cut; j < (cj + 1) * cut; j++)
+        for (let i = ci * cut; i < (ci + 1) * cut; i++) {
+          const a = vertex(i, j);
+          const b = vertex(i + 1, j);
+          const d = vertex(i, j + 1);
+          const e = vertex(i + 1, j + 1);
+          idx.push(a, d, b, b, d, e);
+        }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    const mesh = new Mesh(geo, this.material);
+    mesh.receiveShadow = true;
+    mesh.name = 'terrain-shores';
+    this.group.add(mesh);
   }
 
   update(time: number, photo = false, pixelRatio = 1): void {
@@ -696,8 +755,9 @@ ${LIMIT_GLSL}`,
     this.uniforms.uFarms.value = this.land.farms ? 1 : 0;
     this.uniforms.uFlats.value = this.land.flats ? 1 : 0;
     this.refresh({ minX: 0, minZ: 0, maxX: MAP_SIZE, maxZ: MAP_SIZE });
-    const old = this.group.getObjectByName('terrain-scenery') as Mesh | undefined;
-    if (old) {
+    for (const name of ['terrain-scenery', 'terrain-shores']) {
+      const old = this.group.getObjectByName(name) as Mesh | undefined;
+      if (!old) continue;
       this.group.remove(old);
       old.geometry.dispose();
     }

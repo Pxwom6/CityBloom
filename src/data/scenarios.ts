@@ -510,7 +510,7 @@ export const SCENARIOS: ScenarioDef[] = [
     disasters: false,
     elections: false,
     hints: [
-      'Homes without water empty within days: pumps and a way to deal with sewage come first.',
+      'Homes without water empty within about two months: pumps and a way to deal with sewage come first.',
       'The water map shows clean ground for pumps; keep them away from sewage and industry.',
     ],
   },

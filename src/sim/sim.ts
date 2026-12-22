@@ -128,8 +128,8 @@ import { seatHeight } from './world/earthworks';
 import { computeTotals, emptyTotals } from './systems/totals';
 import { emptyDemand, updateDemand } from './systems/demand';
 import { updateLandValue, waterDistance } from './systems/landValue';
-import { growthPass, lifecycle } from './systems/growth';
-import { happinessFactors, updateHappiness } from './systems/happiness';
+import { growthPass, ifLivedIn, lifecycle } from './systems/growth';
+import { computeHappiness, happinessFactors, updateHappiness } from './systems/happiness';
 import { MatchRound } from './systems/commute';
 import { advise } from './systems/advisors';
 import { thoughts } from './systems/thoughts';
@@ -3027,7 +3027,11 @@ export class Sim {
     const b = this.state.buildings.get(id);
     if (!b) return null;
     const def = defOf(b);
-    const factors = b.state === BState.Active || b.pop > 0 ? happinessFactors(this, b) : [];
+    // An abandoned building has no mood of its own: what it would be like to move back in says why nobody
+    // does (it said nothing at all, and three texts send the player here to see why).
+    const empty = b.state === BState.Abandoned;
+    const as = empty ? ifLivedIn(b) : b;
+    const factors = b.state === BState.Active || b.pop > 0 || empty ? happinessFactors(this, as) : [];
     return {
       id: b.id,
       name: def.name,
@@ -3044,7 +3048,7 @@ export class Sim {
       fromRegion: b.fromRegion ?? 0,
       commute: b.commute,
       shop: b.shop,
-      happiness: b.happiness,
+      happiness: empty ? computeHappiness(this, as) : b.happiness,
       base: HAPPINESS.base,
       factors,
       distress: b.distress,

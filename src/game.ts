@@ -1803,7 +1803,7 @@ export class Game {
       // The city's own bomb: a strike put to the room, a launch held, a bomb gone (`atomNotices.ts`).
       const atomEvent = atomEventNotice(e);
       if (e.kind === 'closed')
-        this.notice('closed', 'A business closed: no power or water for half a day.', 'bad', at);
+        this.notice('closed', 'A business closed: no power or water for 12 hours.', 'bad', at);
       else if (e.kind === 'abandoned')
         this.notice('abandoned', 'A building was abandoned. Click it to see why.', 'bad', at);
       else if (e.kind === 'bankrupt') this.notice('bankrupt', 'The city is bankrupt.', 'bad');

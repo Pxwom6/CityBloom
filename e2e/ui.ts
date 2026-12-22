@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { DOUBLE_CLICK_MS } from '../src/client/presses';
 
 /** Shared steps for driving the game through its interface (M22 onwards). */
 
@@ -6,6 +7,15 @@ export const screen = (page: Page, x: number, z: number) =>
   page.evaluate(([x, z]) => window.__game!.worldToScreen(x!, z!), [x, z]);
 export const frames = (page: Page, n = 2) => page.evaluate((n) => window.__game!.waitFrames(n), n);
 export const state = (page: Page) => page.evaluate(() => window.__game!.getState());
+
+/**
+ * Press the button that opened something again, to put it away. Sooner than a double click's time it
+ * would be the second click of one, which leaves what the first brought out where it is.
+ */
+export async function pressAgain(page: Page, testId: string, how: 'click' | 'tap' = 'click'): Promise<void> {
+  await page.waitForTimeout(DOUBLE_CLICK_MS + 50);
+  await page.getByTestId(testId)[how]();
+}
 
 /** Tips off and the graphics check done (plus any other settings), before every navigation. */
 export async function settings(page: Page, extra: Record<string, unknown> = {}): Promise<void> {

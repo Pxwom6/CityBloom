@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { pressAgain } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -163,6 +164,6 @@ test('M10: milestones celebrate and unlock, policies and modules work, specialis
   await page.getByTestId('open-budget').click();
   await expect(page.getByTestId('budget')).toContainText('Ore and oil sales');
   await expect(page.getByTestId('budget')).toContainText('Tourism');
-  await page.getByTestId('open-budget').click();
+  await pressAgain(page, 'open-budget');
   errs.check();
 });

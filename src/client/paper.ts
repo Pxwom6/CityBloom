@@ -297,6 +297,8 @@ export function furnish(
   seed: number,
   mood: 'good' | 'bad' | undefined,
 ): void {
+  // (Beside the worst news there is, nothing: not the weather either.)
+  if (issue.solemn) return;
   const { log, world } = m;
   const s = world.stats;
   const roll = (what: number) => pick(seed, issue.month, what);
@@ -312,7 +314,6 @@ export function furnish(
       next: next[roll(2) % next.length]!,
     };
   issue.figures = figures(s, log);
-  if (issue.solemn) return;
 
   const home = issue.lead.at ?? undefined;
   const facts = commonFacts(m, home);

@@ -34,16 +34,15 @@ export function poseFor(world: ClientWorld, at: Place, span: number, turn: numbe
   const yaws = front
     ? STANDS.flatMap((lean) => [frontYaw(front) + lean * hand, frontYaw(front) - lean * hand])
     : Array.from({ length: 8 }, (_, k) => ((turn + k) % 8) * (Math.PI / 4) + 0.35);
-  // Lower than the game looks from this far, so there is some sky and some skyline in it.
-  if (distance >= 220) return { x: at.x, z: at.z, distance, yaw: yaws[0]!, tilt: -0.12 };
-  // Among tall buildings: the way with the least in it, from higher up only where that is much the better.
-  let best = { yaw: yaws[0]!, tilt: -0.02 };
+  // Lower than the game looks from this far, so there is some sky and some skyline in it; among tall
+  // buildings, the way with the least in it, from higher up only where that is much the better.
+  const low = distance > 220 ? -0.12 : -0.02;
+  let best = { yaw: yaws[0]!, tilt: low };
   let least = Infinity;
-  for (const tilt of [-0.02, 0.2, 0.45])
+  for (const up of [0, 0.22, 0.47])
     yaws.forEach((yaw, k) => {
-      const cost =
-        inTheWay(world, at, yaw, distance, PITCH + tilt, building?.id) + k * 2 + (tilt + 0.02) * 160;
-      if (cost < least) [best, least] = [{ yaw, tilt }, cost];
+      const cost = inTheWay(world, at, yaw, distance, PITCH + low + up, building?.id) + k * 2 + up * 160;
+      if (cost < least) [best, least] = [{ yaw, tilt: low + up }, cost];
     });
   return { x: at.x, z: at.z, distance, ...best };
 }

@@ -10,6 +10,12 @@ import { calendarMonth, calendarYear } from '../sim/time';
 
 export const SHARE = { width: 1080, height: 1350, margin: 48 } as const;
 
+/** What stands in for a picture nobody could take: a drawing (120 × 72), and a word about it. */
+export const FROM_MEMORY = {
+  path: 'M20 58h80M32 58V34l16-12 16 12v24M42 58V46h11v12M72 58V28h20v30M77 35h4M84 35h4M77 43h4M84 43h4M104 14a6 6 0 1 1-12 0a6 6 0 1 1 12 0',
+  words: 'Our photographer missed it. This is from memory.',
+} as const;
+
 interface Clothes {
   paper: string;
   ink: string;
@@ -284,6 +290,7 @@ function drawPage(
     ph,
     news,
     !!issue.solemn,
+    c,
   );
   y += ph + pad;
   /** Pieces down a column while they fit; one too tall is passed over for the next. */
@@ -325,6 +332,7 @@ function drawPicture(
   h: number,
   stuck: boolean,
   solemn: boolean,
+  c: Clothes,
 ): void {
   ctx.save();
   if (stuck) {
@@ -354,6 +362,25 @@ function drawPicture(
     ctx.filter = 'none';
     ctx.fillStyle = 'rgba(150,110,50,0.07)';
     ctx.fillRect(px, py, pw, ph);
+  } else {
+    if (stuck) {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(px, py, pw, ph);
+    }
+    const by = ph / 110;
+    ctx.save();
+    ctx.translate(px + pw / 2 - 60 * by, py + ph / 2 - 46 * by);
+    ctx.scale(by, by);
+    ctx.strokeStyle = c.soft;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke(new Path2D(FROM_MEMORY.path));
+    ctx.restore();
+    ctx.fillStyle = c.soft;
+    ctx.font = `italic 27px ${c.body}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(FROM_MEMORY.words, px + pw / 2, py + ph - 50);
   }
   if (stuck)
     for (const [cx, turn] of [

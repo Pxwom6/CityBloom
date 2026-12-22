@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { paperStyle, type PrintedIssue, type Story } from '../client/paper';
-import { makePaperPicture } from '../client/paperShare';
+import { FROM_MEMORY, makePaperPicture } from '../client/paperShare';
 import { MONTHS } from '../client/paperNews';
 import { fileName, shareOrDownload } from '../client/shareFile';
 import { lifeReady } from '../data/cityLife';
@@ -39,10 +39,9 @@ function NoPicture() {
   return (
     <div class="paper-nopicture">
       <svg viewBox="0 0 120 72" aria-hidden="true">
-        <path d="M20 58h80M32 58V34l16-12 16 12v24M42 58V46h11v12M72 58V28h20v30M77 35h4M84 35h4M77 43h4M84 43h4" />
-        <circle cx="98" cy="14" r="6" />
+        <path d={FROM_MEMORY.path} />
       </svg>
-      <span>Our photographer missed it. This is from memory.</span>
+      <span>{FROM_MEMORY.words}</span>
     </div>
   );
 }
@@ -115,39 +114,41 @@ export function FrontPage(p: { issue: PrintedIssue }) {
           ))}
         </div>
       )}
-      <div class="paper-foot">
-        {w && Sky && (
-          <Box title="Weather" class="paper-weather">
-            <p class="paper-sky">
-              <Sky />
-              <span>
-                <strong>{w.high}°</strong>
-                {w.low < w.high && ` / ${w.low}°`}
-              </span>
-            </p>
-            <p>
-              {w.words} {w.next}
-            </p>
-          </Box>
-        )}
-        {issue.letters.length > 0 && (
-          <Box title="Letters" class="paper-letters">
-            {issue.letters.map((l) => (
-              <blockquote key={l.text}>
-                <p>{l.text}</p>
-                <cite>{l.from}</cite>
-              </blockquote>
-            ))}
-          </Box>
-        )}
-        {issue.ads.length > 0 && (
-          <Box title="Small ads" class="paper-ads">
-            {issue.ads.map((a) => (
-              <p key={a}>{a}</p>
-            ))}
-          </Box>
-        )}
-      </div>
+      {(w || issue.letters.length > 0 || issue.ads.length > 0) && (
+        <div class="paper-foot">
+          {w && Sky && (
+            <Box title="Weather" class="paper-weather">
+              <p class="paper-sky">
+                <Sky />
+                <span>
+                  <strong>{w.high}°</strong>
+                  {w.low < w.high && ` / ${w.low}°`}
+                </span>
+              </p>
+              <p>
+                {w.words} {w.next}
+              </p>
+            </Box>
+          )}
+          {issue.letters.length > 0 && (
+            <Box title="Letters" class="paper-letters">
+              {issue.letters.map((l) => (
+                <blockquote key={l.text}>
+                  <p>{l.text}</p>
+                  <cite>{l.from}</cite>
+                </blockquote>
+              ))}
+            </Box>
+          )}
+          {issue.ads.length > 0 && (
+            <Box title="Small ads" class="paper-ads">
+              {issue.ads.map((a) => (
+                <p key={a}>{a}</p>
+              ))}
+            </Box>
+          )}
+        </div>
+      )}
       {issue.figures.length > 0 && (
         <dl class="paper-figures">
           {issue.figures.map((f) => (

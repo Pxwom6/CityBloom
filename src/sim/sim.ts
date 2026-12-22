@@ -42,6 +42,7 @@ import type {
 import { checkInvariants } from './invariants';
 import { Network, type ZoneBlock } from './world/network';
 import {
+  BEACH_SCOPE,
   DISTRICT_SCOPE,
   FULL_SCOPE,
   HISTORY_LIMIT,
@@ -306,6 +307,17 @@ import {
   updateFallout,
 } from './systems/fallout';
 import { atomFirst, friendWinter } from './systems/atomFriends';
+import {
+  festivalCheat,
+  festivalsHour,
+  festivalsMonth,
+  festivalsReport,
+  festivalsSummary,
+  setFestival,
+} from './systems/festivals';
+import { paintBeach, waterHour, waterReport } from './systems/waterLeisure';
+import { homeFacts } from './systems/homeFacts';
+import { stickerFacts } from './systems/stickerFacts';
 import { awayCity } from './battle/away';
 import type { Battle } from './battle/battle';
 import type { BattleFrame } from './battle/types';
@@ -434,7 +446,18 @@ export type SimEvent = {
     // A computer neighbour reaches a stage of its race for the bomb (M40 step 7, Hard only).
     | 'rivalBomb'
     // Diplomacy (M36): `info.what` says what happened, `info.text` in words.
-    | 'diplomacy';
+    | 'diplomacy'
+    // Festivals and match days (City Life; their facts and words are in `src/client/lifeNotices.ts`):
+    // one opens, one is over, one couldn't be paid for; a match's result, and a league or cup won.
+    | 'festival'
+    | 'festivalOver'
+    | 'festivalOff'
+    | 'matchResult'
+    | 'titleWon'
+    // Life on the water (City Life): a first ferry line, and a beach emptied by dirty water or open again.
+    | 'ferryStarted'
+    | 'beachDirty'
+    | 'beachClean';
   id: number;
   /** Extra details for the notification (disaster reports, destroyed buildings). */
   info?: Record<string, number | string>;
@@ -792,6 +815,7 @@ export class Sim {
         stops: [...l.stops],
         stopDist: [...l.stopDist],
         legs: l.legs.map((x) => ({ ...x })),
+        ...(l.path ? { path: l.path.map((p) => ({ ...p })) } : {}),
         loopTime: l.loopTime,
         headway: l.headway,
         capacity: Math.round(l.capacityPerHour),
@@ -916,6 +940,13 @@ export class Sim {
   districtsChanged(): void {
     this.districtsDirty = true;
     this.districtPolicyCache = null;
+  }
+
+  private beachDirty = false;
+
+  /** The beach was painted or taken up (City Life): tell the client. */
+  beachChanged(): void {
+    this.beachDirty = true;
   }
 
   /** Is something that unlocks at `population` available? (Unlocks keep once reached.) */
@@ -1453,6 +1484,10 @@ export class Sim {
           if (!this.testMode) return fail('Test mode only');
           return rivalBombCheat(this, cmd.neighbour, cmd.stage, cmd.hours, dryRun);
         }
+        if (cmd.cheat === 'festival') {
+          if (!this.testMode) return fail('Test mode only');
+          return festivalCheat(this, cmd.festival, cmd.size, dryRun);
+        }
         if (cmd.cheat === 'electionIn') {
           if (!this.testMode) return fail('Test mode only');
           if (!electionsOn(this)) return fail('This city has no elections');
@@ -1728,6 +1763,13 @@ export class Sim {
         return cleanFallout(this, cmd.x, cmd.z, dryRun);
       case 'repayBond':
         return repayBond(this, cmd.id, dryRun);
+      // City Life.
+      case 'setFestival':
+        return setFestival(this, cmd.festival, cmd.size, cmd.at, dryRun);
+      case 'paintBeach': {
+        const no = cmd.on ? scenarioForbids(this, { at: cmd.area.points }) : null;
+        return no ? fail(no) : paintBeach(this, cmd.on, cmd.area, dryRun);
+      }
       case 'createDistrict':
         // (In a weekly challenge, districts are named by number: M44.)
         return createDistrict(
@@ -1870,6 +1912,8 @@ export class Sim {
       case 'removeDistrict':
       case 'setDistrictPolicy':
         return DISTRICT_SCOPE;
+      case 'paintBeach':
+        return BEACH_SCOPE;
       case 'buildRoad':
       case 'setOneWay':
       case 'setTram':
@@ -1911,6 +1955,8 @@ export class Sim {
         return 'new district';
       case 'paintDistrict':
         return cmd.district ? 'district painting' : 'district erasing';
+      case 'paintBeach':
+        return cmd.on ? 'beach' : 'taking up the beach';
       case 'renameDistrict':
         return 'district name';
       case 'removeDistrict':
@@ -1948,6 +1994,7 @@ export class Sim {
       cmd.type === 'zone' ||
       cmd.type === 'setTram' ||
       cmd.type === 'paintDistrict' ||
+      cmd.type === 'paintBeach' ||
       cmd.type === 'terraform' ||
       cmd.type === 'editMap'
         ? cmd.stroke
@@ -2048,6 +2095,7 @@ export class Sim {
     }
     for (const i of t.arrays.trees ?? []) this.markTreesDirty(i);
     if (t.ids.districts || t.arrays.districtCells?.length) this.districtsChanged();
+    if (t.arrays.beach?.length) this.beachChanged();
     this.flagCache.clear();
   }
 
@@ -2097,6 +2145,8 @@ export class Sim {
         recordMonth(s.chronicle, monthFigures(this));
         projectsMonth(this);
         projectEvents(this);
+        // The stadium's season (City Life), after its match day is called.
+        festivalsMonth(this);
         electionsMonth(this);
         regionMonth(this);
         // Computer neighbours arm (M34), only where war is on.
@@ -2211,6 +2261,9 @@ export class Sim {
             // Diplomacy (M36): wars open, seats of power held, proposals answered.
             diplomacyHour(this);
           });
+        // City Life, before the day's visitors are counted: a festival opens or closes, the beach fills.
+        if (s.festivals) run('festivals', () => festivalsHour(this));
+        if (s.beach) run('water', () => waterHour(this));
         run('progress', () => {
           specialisationsHour(this);
           progressHour(this);
@@ -2325,6 +2378,7 @@ export class Sim {
           }
         : null,
       war: this.warStats(),
+      festivals: festivalsSummary(this),
     };
   }
 
@@ -2443,6 +2497,7 @@ export class Sim {
     this.trafficDirty = false;
     this.transitDirty = false;
     this.districtsDirty = false;
+    this.beachDirty = false;
     this.events = [];
     return {
       options: { ...this.state.options },
@@ -2465,6 +2520,7 @@ export class Sim {
       disasters: this.disasterData(),
       districts: this.districtData(),
       ...(this.state.war ? { forces: this.forceData()! } : {}),
+      ...(this.state.beach ? { beach: this.state.beach.slice() } : {}),
     };
   }
 
@@ -2604,7 +2660,7 @@ export class Sim {
     for (const id of n.segments.keys()) this.snowDirty.add(id);
     this.vehiclesDirty = this.trafficDirty = this.transitDirty = true;
     this.districtsDirty = this.disastersDirty = true;
-    this.warDirty = true;
+    this.warDirty = this.beachDirty = true;
   }
 
   collectFrame(): FrameDiff {
@@ -2691,6 +2747,10 @@ export class Sim {
     if (this.districtsDirty) {
       frame.districts = this.districtData();
       this.districtsDirty = false;
+    }
+    if (this.beachDirty) {
+      frame.beach = this.state.beach?.slice() ?? null;
+      this.beachDirty = false;
     }
     if (this.disastersDirty) {
       frame.disasters = this.disasterData();
@@ -2802,6 +2862,14 @@ export class Sim {
           reading: q.x !== undefined && q.z !== undefined ? falloutReading(this, q.x, q.z) : null,
           summary: falloutSummary(this),
         };
+      case 'home':
+        return homeFacts(this, q.id);
+      case 'festivals':
+        return festivalsReport(this);
+      case 'water':
+        return waterReport(this);
+      case 'stickers':
+        return stickerFacts(this);
       case 'coveragePreview':
         return coveragePreview(this, q.def, q.x, q.z, q.angle, q.side);
       case 'advisors':
@@ -2847,7 +2915,7 @@ export class Sim {
         this.groundPollutionAt(c.x, c.z) > UTILITIES.pollutedPumpThreshold,
       garbage: d.garbage ? this.garbageDetails(c) : null,
       service: d.service ? this.serviceDetails(c) : null,
-      transit: d.transit || d.tram || d.rail ? this.transitDetails(c) : null,
+      transit: d.transit || d.tram || d.rail || d.ferry ? this.transitDetails(c) : null,
       railFreight: d.railFreight
         ? { linked: railTerminals(this).some((t) => t.id === c.id), trucks: this.railFreight.get(c.id) ?? 0 }
         : null,
@@ -2901,9 +2969,11 @@ export class Sim {
 
   private transitDetails(c: Civic): NonNullable<CivicDetails['transit']> {
     const d = civicDef(c);
-    const mode = d.rail ? 'train' : d.tram ? 'tram' : 'bus';
+    const mode = d.rail ? 'train' : d.ferry ? 'ferry' : d.tram ? 'tram' : 'bus';
+    // A station or a pier is a stop on its line; a depot is where its line starts.
+    const calls = mode === 'train' || mode === 'ferry';
     const line = this.lines().find((l) =>
-      mode === 'train' ? l.mode === 'train' && l.stops.includes(c.id) : l.depot === c.id,
+      calls ? l.mode === mode && l.stops.includes(c.id) : l.depot === c.id,
     );
     const key = line?.depot ?? c.id;
     const min = (sec: number) => Math.round(sec / 6) / 10;
@@ -2915,11 +2985,13 @@ export class Sim {
       why =
         mode === 'train'
           ? 'Build another station on track connected to this one to start a train line.'
-          : mode === 'tram' && !(c.access && this.state.net.segments.get(c.access.seg)?.tram)
-            ? 'The road in front has no tram track: lay track on it (Roads → Tram track).'
-            : stops < 2
-              ? `Place at least two ${mode} stops on ${mode === 'tram' ? 'tram track' : 'roads'} this depot can reach to start a line.`
-              : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''} (another depot may be nearer).`;
+          : mode === 'ferry'
+            ? 'Build another pier on the same water to start a ferry line.'
+            : mode === 'tram' && !(c.access && this.state.net.segments.get(c.access.seg)?.tram)
+              ? 'The road in front has no tram track: lay track on it (Roads → Tram track).'
+              : stops < 2
+                ? `Place at least two ${mode} stops on ${mode === 'tram' ? 'tram track' : 'roads'} this depot can reach to start a line.`
+                : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''} (another depot may be nearer).`;
     }
     return {
       mode,
@@ -2930,7 +3002,7 @@ export class Sim {
       capacity: line ? Math.round(line.capacityPerHour) : 0,
       riders: this.state.transit.riders.get(key) ?? 0,
       full: (this.state.transit.load.get(key) ?? 1) < 0.95,
-      here: mode === 'train' ? (this.stopUse.get(c.id) ?? 0) : 0,
+      here: calls ? (this.stopUse.get(c.id) ?? 0) : 0,
       why,
     };
   }

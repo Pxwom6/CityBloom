@@ -22,6 +22,7 @@ import type { AtomStage, RivalStage } from '../data/atom';
 import type { UnitKind } from '../data/war';
 import type { DeclaredScale, Term } from '../data/diplomacy';
 import type { FriendPactsIn, FriendTreatyIn, FriendWarFacts } from './systems/friendsWar';
+import type { FestivalId, FestivalSize } from '../data/festivals';
 
 export type ZoneArea = { kind: 'brush'; points: Vec2[]; radius: number } | { kind: 'segment'; id: number };
 export type BulldozeTarget =
@@ -348,7 +349,21 @@ export type Command =
    */
   | { type: 'friendFallout'; from: number; total: number; base?: number }
   | { type: 'friendWinter'; id: string }
-  | { type: 'atomFirst' };
+  | { type: 'atomFirst' }
+  /**
+   * Festivals (City Life): how big the city holds a celebration, every year until it is changed, and where
+   * (`at`: a park or plaza; null: the best there is; left out: as it was).
+   */
+  | { type: 'setFestival'; festival: FestivalId; size: FestivalSize; at?: number | null }
+  /** The beach (City Life): sand along a shore with a round brush (`on` false takes it up); a drag is one undo step. */
+  | {
+      type: 'paintBeach';
+      on: boolean;
+      area: { kind: 'brush'; points: Vec2[]; radius: number };
+      stroke?: number;
+    }
+  /** Test mode (City Life): hold this festival now, whatever the calendar and the mayor say. */
+  | { type: 'cheat'; cheat: 'festival'; festival: FestivalId; size: Exclude<FestivalSize, 'none'> };
 
 export type CommandType = Command['type'];
 
@@ -451,6 +466,8 @@ const COMMAND_KINDS = {
   friendWinter: true,
   atomFirst: true,
   setLook: true,
+  setFestival: true,
+  paintBeach: true,
 } as const satisfies Record<CommandType, true>;
 
 export const COMMAND_TYPES = Object.keys(COMMAND_KINDS) as CommandType[];

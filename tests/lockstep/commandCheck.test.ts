@@ -38,6 +38,13 @@ const SAMPLES: Record<CommandType, Command> = {
   repayLoan: { type: 'repayLoan', id: 1 },
   placeBuilding: { type: 'placeBuilding', def: 'firestation', x: 300, z: 330, angle: 0, side: 1 },
   setLook: { type: 'setLook', civic: 7, look: '0123456789abcdef' },
+  setFestival: { type: 'setFestival', festival: 'harvest', size: 'small', at: 7 },
+  paintBeach: {
+    type: 'paintBeach',
+    on: true,
+    area: { kind: 'brush', points: [P(1500, 900), P(1500, 960)], radius: 32 },
+    stroke: 4,
+  },
   disaster: { type: 'disaster', kind: 'tornado', at: P(900, 900) },
   setDisasters: { type: 'setDisasters', on: false },
   setWeather: { type: 'setWeather', seasons: true, intensity: 2 },

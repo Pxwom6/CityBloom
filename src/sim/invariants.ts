@@ -1,6 +1,7 @@
 import type { Sim } from './sim';
 import { ATOM, RIVAL_STAGES, WINTER } from '../data/atom';
-import { MAP_SIZE } from '../data/world';
+import { FESTIVAL, type FestivalId } from '../data/festivals';
+import { GRID_RES, MAP_SIZE } from '../data/world';
 import { TICKS_PER_HOUR } from './time';
 import { buildingCapacity } from './world/buildings';
 
@@ -83,6 +84,49 @@ export function checkInvariants(sim: Sim): void {
   checkPariah(sim);
   checkFallout(sim);
   checkWinters(sim);
+  checkFestivals(sim);
+  checkBeach(sim);
+}
+
+/** Festivals (City Life): known ones at known sizes, finite figures, and a table whose sums agree. */
+function checkFestivals(sim: Sim): void {
+  const f = sim.state.festivals;
+  if (!f) return;
+  const size = (what: string, v: string) => {
+    if (v !== 'small' && v !== 'big') throw new InvariantError(`festival ${what} size ${v}`);
+  };
+  for (const [id, c] of Object.entries(f.choice)) {
+    if (!FESTIVAL.has(id as FestivalId)) throw new InvariantError(`no such festival: ${id}`);
+    size(id, c.size);
+  }
+  for (const [id, h] of Object.entries(f.last)) {
+    if (!FESTIVAL.has(id as FestivalId)) throw new InvariantError(`no such festival: ${id}`);
+    size(id, h.size);
+    if (![h.tick, h.visitors, h.cost].every((v) => Number.isFinite(v) && v >= 0))
+      throw new InvariantError(`festival ${id} last held at ${h.tick}: ${h.visitors}, ${h.cost}`);
+  }
+  const now = f.now;
+  if (now) {
+    size(now.id, now.size);
+    if (![now.x, now.z, now.from, now.until, now.visitors].every(Number.isFinite) || now.until <= now.from)
+      throw new InvariantError(`festival ${now.id} from ${now.from} to ${now.until}`);
+  }
+  for (const r of f.season?.table ?? [])
+    if (r.won + r.drawn + r.lost !== r.played) throw new InvariantError(`team ${r.team} played ${r.played}`);
+}
+
+/** The beach (City Life): one byte a raster cell, painted or not, and gone once nothing is painted. */
+function checkBeach(sim: Sim): void {
+  const cells = sim.state.beach;
+  // (Scanned once an hour, not every tick: it only changes when it is painted.)
+  if (!cells || sim.state.tick % TICKS_PER_HOUR !== 0) return;
+  if (cells.length !== GRID_RES * GRID_RES) throw new InvariantError(`beach of ${cells.length} cells`);
+  let n = 0;
+  for (const v of cells) {
+    if (v > 1) throw new InvariantError(`beach cell ${v}`);
+    n += v;
+  }
+  if (!n) throw new InvariantError('a beach with no cell painted');
 }
 
 /** Computer neighbours' races for the bomb (M40 step 7): a known stage, finite times, at most one still racing. */

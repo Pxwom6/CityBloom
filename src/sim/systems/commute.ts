@@ -19,6 +19,7 @@ import {
 } from './traffic';
 import { busShare, busTime, busTraffic, stopsNearNodes } from './transit';
 import { matchDayNow } from './projects';
+import { festivalCrowd } from './festivals';
 import { railTerminals } from './rail';
 import { regionRound } from './regionFlows';
 import { militaryStaffing, type MilitaryStaff } from './war';
@@ -473,15 +474,15 @@ function runFreight(
     loads.push({ node, amount, id: b.id, acc: accessOf(sim, b), purpose });
   for (const [node, e] of exports) load(node, e.amount, e.b, 'export');
   for (const [node, list] of need) for (const c of list) if (c.open > 0) load(node, c.open, c.b, 'import');
-  // A match day (M17): the crowd drives in from the highway to the stadium.
-  const match = matchDayNow(sim);
-  const acc = match?.civic.access;
-  const seg = acc && sim.state.net.segments.get(acc.seg);
-  if (match && acc && seg) {
+  // A match day (M17), a festival (City Life): the crowd drives in from the highway to it.
+  for (const crowd of [matchDayNow(sim), festivalCrowd(sim)]) {
+    const acc = crowd?.civic.access;
+    const seg = acc && sim.state.net.segments.get(acc.seg);
+    if (!crowd || !acc || !seg) continue;
     const len = sim.net.curve(seg.id).length;
     const node = g.index.get(acc.s <= len / 2 ? seg.a : seg.b);
     if (node !== undefined)
-      loads.push({ node, amount: match.trips, id: match.civic.id, acc, purpose: 'event', cars: true });
+      loads.push({ node, amount: crowd.trips, id: crowd.civic.id, acc, purpose: 'event', cars: true });
   }
   sim.railFreight = new Map();
   railFreight(sim, g, costs, flows, trips, loads, hwNode);

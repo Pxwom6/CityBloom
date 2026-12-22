@@ -156,6 +156,7 @@ export class ClientWorld {
     this.setTransit(snap.transit);
     this.setDisasters(snap.disasters);
     this.setDistricts(snap.districts);
+    this.beach = snap.beach ?? null;
     this.forces = snap.forces ?? null;
     this.forcesTick = snap.stats.tick;
   }
@@ -189,6 +190,10 @@ export class ClientWorld {
     this.districtCells = d.cells;
     this.districtsVersion++;
   }
+
+  /** The beach's raster cells (City Life; 1: beach), or null in a city without one. */
+  beach: Uint8Array | null = null;
+  beachVersion = 0;
 
   /** The district at a point (0: none). */
   districtAt(x: number, z: number): number {
@@ -650,6 +655,11 @@ export class ClientWorld {
       this.emit('transit');
     }
     if (diff.districts) this.setDistricts(diff.districts);
+    if (diff.beach !== undefined) {
+      this.beach = diff.beach;
+      this.beachVersion++;
+      this.emit('beach');
+    }
     if (diff.roadSnow) {
       for (const [id, v] of diff.roadSnow) {
         const seg = this.netState.segments.get(id);

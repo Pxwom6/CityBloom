@@ -7,6 +7,7 @@ import { civicDef } from '../world/civic';
 import { DMath } from '../dmath';
 import { FALLOUT } from '../../data/atom';
 import { doseAtCell } from './fallout';
+import { shoreValue } from './waterLeisure';
 
 /** Distance (m) from each raster cell to the nearest water cell, capped. Derived from terrain. */
 export function waterDistance(sim: Sim): Float32Array {
@@ -118,6 +119,7 @@ export function updateLandValue(sim: Sim, instant = false): void {
   const crime = sim.state.crime;
   const air = sim.state.airPollution;
   const fallout = sim.state.fallout;
+  const shore = shoreValue(sim);
   // Average service coverage of nearby buildings (fire, police, health, education).
   const svcSum = new Float32Array(n);
   const svcW = new Float32Array(n);
@@ -146,6 +148,8 @@ export function updateLandValue(sim: Sim, instant = false): void {
     target -= 0.2 * Math.min(1, crime[k]!);
     // Fallout (M40): nothing taken off without it.
     if (fallout) target -= FALLOUT.effect.landValue * doseAtCell(fallout, k);
+    // A beach (City Life): nothing added without one.
+    if (shore) target += shore[k]!;
     if (svcWBlur[k]! > 0) target += 0.12 * (svcBlur[k]! / svcWBlur[k]!);
     if (heritage?.has(cells[k]!)) target += DISTRICT.heritageLandValue;
     target = Math.max(0, Math.min(1, target));

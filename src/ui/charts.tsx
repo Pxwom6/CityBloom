@@ -1,3 +1,4 @@
+import type { ChronicleEvent } from '../sim/systems/chronicle';
 import { useState } from 'preact/hooks';
 
 /**
@@ -182,7 +183,7 @@ export interface TimeSeries {
 export interface TimeMarker {
   /** Month since the city began (fractional). */
   month: number;
-  kind: 'milestone' | 'disaster' | 'project' | 'election' | 'atom';
+  kind: ChronicleEvent['kind'];
   label: string;
 }
 

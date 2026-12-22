@@ -33,6 +33,7 @@ import { bondRates, forcesUpkeep } from './war';
 import { diplomacyRates } from './diplomacy';
 import { warEconomyRates } from './warEconomy';
 import { radiationWork } from './fallout';
+import { beachUpkeep } from './waterLeisure';
 
 export interface Loan {
   id: number;
@@ -235,6 +236,8 @@ export function monthlyRates(sim: Sim): Record<string, number> {
     if (p) add('policies', -policyCost(p, s.totals.population));
   }
   if (districtPeople) add('policies', -districtPolicyCosts(sim, districtPeople, everyone).total);
+  // The beach's care (City Life), at the parks' funding.
+  if (s.beach) add('beaches', -beachUpkeep(sim) * (fundingPct(e, 'parks') / 100) * scale);
   for (const loan of e.loans) {
     const r = loan.annualRate / 12;
     const interest = Math.min(loan.balance * r, loan.payment);

@@ -6,6 +6,8 @@ import type { Sim } from '../sim';
 import { BState } from '../world/buildings';
 import { civicDef, civicOnline, civicRect, railSiding, resourceRichness, type Civic } from '../world/civic';
 import { matchDayNow, openProject } from './projects';
+import { festivalVisitors } from './festivals';
+import { waterVisitors } from './waterLeisure';
 import { linkedToRegion } from './rail';
 import { REGION } from '../../data/region';
 import { radiationWork } from './fallout';
@@ -114,7 +116,8 @@ export function specialisationsHour(sim: Sim): void {
     if (d.airport) air += d.airport.visitors * eff * appeal + base * d.airport.boost;
     if (d.seaport) sea += d.seaport.visitors * eff * appeal;
   }
-  const visitors = base + air + sea + match * eff;
+  // A festival's crowd, and the shore's (City Life): nothing without them.
+  const visitors = base + air + sea + match * eff + (festivalVisitors(sim) + waterVisitors(sim)) * eff;
   const overnight = Math.min(visitors * SPECIALISATION.overnightShare, rooms * eff);
   // The rest come by road, or some by train where a station serves the regional line.
   const byLand = Math.max(0, visitors - air - sea);

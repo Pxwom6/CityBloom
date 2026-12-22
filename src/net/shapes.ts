@@ -75,6 +75,7 @@ export function commandShape(cmd: Command): Shape | null {
     case 'zone':
       return cmd.area.kind === 'brush' ? brush(cmd.area.points, cmd.area.radius) : null;
     case 'paintDistrict':
+    case 'paintBeach':
     case 'terraform':
       return brush(
         cmd.type === 'terraform' ? cmd.points : cmd.area.points,

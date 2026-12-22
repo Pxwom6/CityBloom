@@ -34,9 +34,11 @@ export const CHRONICLE = {
 
 export interface ChronicleEvent {
   tick: number;
-  kind: 'milestone' | 'disaster' | 'project' | 'election' | 'atom';
+  kind: 'milestone' | 'disaster' | 'project' | 'election' | 'atom' | 'festival' | 'title';
   /**
-   * Milestone index, the disaster's kind, or the finished project; for the atom bomb (M40) what
+   * Milestone index, the disaster's kind, or the finished project; for a festival (City Life) which one,
+   * noted the first time each is held and not every year (the ring is short); `league` or `cup` for a title
+   * the stadium's team won; for the atom bomb (M40) what
    * happened, `ready`, `fired:Name`, `landed:Name`, `hit:Name` or `stopped:Name` (`atomEventText`).
    */
   ref: number | string;

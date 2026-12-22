@@ -12,6 +12,8 @@ import { safetyAt } from './war';
 import { tiredOfWar } from './weariness';
 import { falloutMood } from './fallout';
 import { homeShame } from './atomWorld';
+import { festivalMood } from './festivals';
+import { beachMood } from './waterLeisure';
 
 const ZONE_LETTER = ['R', 'R', 'C', 'I'] as const;
 
@@ -89,6 +91,11 @@ export function happinessFactors(sim: Sim, b: Building): Factor[] {
         value: HAPPINESS.park * b.covPark * k,
       });
     }
+    // City Life: a festival on nearby, and a beach to walk to.
+    const fair = festivalMood(sim, b);
+    if (fair >= 0.005) f.push({ label: 'Festival nearby', value: fair });
+    const beach = beachMood(sim, b);
+    if (beach >= 0.005) f.push({ label: 'Beach nearby', value: beach });
   } else {
     svc('Fire station', b.covFire, HAPPINESS.bizServiceGain, HAPPINESS.bizServiceLoss);
     svc('Police', b.covPolice, HAPPINESS.bizServiceGain, HAPPINESS.bizServiceLoss);

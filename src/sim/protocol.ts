@@ -22,7 +22,9 @@ import type { Factor } from './systems/demand';
 import type { UtilityStats } from './systems/utilities';
 import type { OverlayMap } from './systems/overlays';
 import type { TripSample } from './systems/traffic';
-import type { BusStop } from './systems/transit';
+import type { BusStop, TransitMode } from './systems/transit';
+import type { FestivalsSummary } from './systems/festivals';
+import type { Vec2 } from './geom';
 import type { Leg } from './systems/graph';
 import type { ServiceKind } from '../data/civic';
 import type { LiveCall } from './systems/raids';
@@ -93,6 +95,8 @@ export interface CityStats {
   } | null;
   /** War (M34): the forces' figures for the war room, budget and toolbar; null with war off. */
   war: WarSummary | null;
+  /** Festivals (City Life): the one on now and the next; null in a city that has chosen none. */
+  festivals: FestivalsSummary | null;
 }
 
 export interface ElectionSummary {
@@ -156,11 +160,11 @@ export interface CivicDetails {
     used: number;
   } | null;
   /**
-   * Bus and tram depots: their line; stations (M20): the train line they're on. `here` is riders a
-   * day getting on or off at a station; `why` says why there's no line yet.
+   * Bus and tram depots: their line; stations (M20) and ferry piers (City Life): the line they're on.
+   * `here` is riders a day getting on or off at a station or pier; `why` says why there's no line yet.
    */
   transit: {
-    mode: 'bus' | 'tram' | 'train';
+    mode: TransitMode;
     stops: number;
     buses: number;
     loopMinutes: number;
@@ -396,6 +400,8 @@ export interface Snapshot {
   districts: DistrictData;
   /** The city's forces (M34); absent with war off. */
   forces?: ForceData;
+  /** The beach's raster cells (City Life, `SimState.beach`); absent in a city without one. */
+  beach?: Uint8Array;
 }
 
 /** The city's units and the training under way (M34), sent whenever they change. */
@@ -463,6 +469,8 @@ export interface FrameDiff {
   /** A battle in the city (M35): every tick while it's on, then null once as it ends. */
   battle?: BattleFrame | null;
   districts?: DistrictData;
+  /** The beach's cells (City Life) when it was painted or taken up; null once it's all gone. */
+  beach?: Uint8Array | null;
   /** Snow on roads (M22): segments whose snow changed, with their new depth (0 = clear). */
   roadSnow?: [number, number][];
 }
@@ -488,14 +496,16 @@ export interface TrafficData {
 export interface TransitData {
   stops: BusStop[];
   lines: {
-    /** Buses, trams or trains (M20). */
-    mode: 'bus' | 'tram' | 'train';
+    /** Buses, trams or trains (M20), or ferries (City Life). */
+    mode: TransitMode;
     shuttle: boolean;
     depot: number;
     stops: number[];
     /** Metres along `legs` to each stop (M20). */
     stopDist: number[];
     legs: Leg[];
+    /** A ferry's way over the water (City Life), first pier to last; its `legs` are empty. */
+    path?: Vec2[];
     /** Seconds round the loop (there and back for a shuttle), and between vehicles. */
     loopTime: number;
     headway: number;
@@ -551,6 +561,14 @@ export type Query =
   | { type: 'coveragePreview'; def: string; x: number; z: number; angle: number; side: 1 | -1 }
   | { type: 'advisors' }
   | { type: 'thoughts'; count?: number }
+  /** City Life: what a home knows of the people in it (`HomeFacts`, or null: no such home). */
+  | { type: 'home'; id: number }
+  /** The year's festivals, the parks to hold them in, and the stadium's season (`FestivalsReport`). */
+  | { type: 'festivals' }
+  /** The ferries, the beach and the shore's buildings (`WaterReport`). */
+  | { type: 'water' }
+  /** Every figure the sticker book counts (`StickerFacts`). */
+  | { type: 'stickers' }
   /** Coverage samples along every road for one service (for the coverage data maps). */
   | { type: 'coverageRoads'; kind: ServiceKind }
   /** Districts' figures and budgets (M21). */

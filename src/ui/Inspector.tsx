@@ -19,6 +19,15 @@ import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
 import { IconBulldozer, IconMove } from './icons';
 import { percent } from '../data/percent';
+import type { TransitMode } from '../sim/systems/transit';
+
+/** A line's words by what runs on it: the inspector's rows. */
+const LINE_WORDS: Record<TransitMode, { stops: string; fleet: string; trip: string }> = {
+  bus: { stops: 'Stops served', fleet: 'Buses', trip: 'Round trip' },
+  tram: { stops: 'Stops served', fleet: 'Trams', trip: 'Round trip' },
+  train: { stops: 'Stations on the line', fleet: 'Trains', trip: 'There and back' },
+  ferry: { stops: 'Piers on the line', fleet: 'Boats', trip: 'There and back' },
+};
 
 const ZONE_NAMES = ['', 'Residential', 'Commercial', 'Industrial'];
 const EDU_NAMES = ['Little schooling', 'Primary school', 'High school', 'University'];
@@ -873,21 +882,19 @@ function CivicInspector({ id }: { id: number }) {
         )}
         {d.transit && (
           <>
-            <dt>{d.transit.mode === 'train' ? 'Stations on the line' : 'Stops served'}</dt>
+            <dt>{LINE_WORDS[d.transit.mode].stops}</dt>
             <dd data-testid="depot-stops">{d.transit.stops}</dd>
-            <dt>{d.transit.mode === 'train' ? 'Trains' : d.transit.mode === 'tram' ? 'Trams' : 'Buses'}</dt>
+            <dt>{LINE_WORDS[d.transit.mode].fleet}</dt>
             <dd data-testid="depot-vehicles">
               {d.transit.buses}
               {d.transit.headwayMinutes ? ` · every ${d.transit.headwayMinutes} min` : ''}
             </dd>
-            <dt>{d.transit.mode === 'train' ? 'There and back' : 'Round trip'}</dt>
+            <dt>{LINE_WORDS[d.transit.mode].trip}</dt>
             <dd>{d.transit.loopMinutes ? `${d.transit.loopMinutes} min` : '—'}</dd>
             <dt>Riders</dt>
             <dd data-testid="depot-riders" class={d.transit.full ? 'neg' : ''}>
               {d.transit.riders.toLocaleString('en-US')} trips/day
-              {d.transit.full
-                ? ` (${d.transit.mode === 'train' ? 'trains' : d.transit.mode === 'tram' ? 'trams' : 'buses'} full)`
-                : ''}
+              {d.transit.full ? ` (${LINE_WORDS[d.transit.mode].fleet.toLowerCase()} full)` : ''}
             </dd>
             {d.transit.capacity > 0 && (
               <>
@@ -895,7 +902,7 @@ function CivicInspector({ id }: { id: number }) {
                 <dd>{d.transit.capacity.toLocaleString('en-US')} passengers an hour</dd>
               </>
             )}
-            {d.transit.mode === 'train' && (
+            {(d.transit.mode === 'train' || d.transit.mode === 'ferry') && (
               <>
                 <dt>Here</dt>
                 <dd data-testid="station-use">

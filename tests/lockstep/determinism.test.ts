@@ -53,6 +53,24 @@ describe('the cross-browser determinism script', () => {
     expect(loaded).toBe(kept);
   });
 
+  // City Life: a choice taken back leaves the city as it was, a beach undone leaves none, and the save
+  // with both in it loads to the same city a month on.
+  it('the life section keeps festivals and a beach, takes them back to nothing, and saves them', () => {
+    const [chosen, calledOff, painted, undone, taken, , saves] = run().life;
+    expect(JSON.parse(chosen!)).toMatchObject({ harvest: { size: 'big' }, lights: { size: 'small' } });
+    expect(calledOff).toBe('true false');
+    expect(undone).toBe('true false');
+    const cells = (s: string | undefined) => Number(s!.split(' ')[1]);
+    expect(cells(painted)).toBeGreaterThan(10);
+    expect(cells(taken)).toBeGreaterThan(0);
+    expect(cells(taken)).toBeLessThan(cells(painted));
+    const [loaded, kept] = saves!.split(' ');
+    expect(loaded).toBe(kept);
+    const refused = run().refused;
+    expect(refused).toContain('setFestival: A festival needs an open park or plaza');
+    expect(refused).toContain('paintBeach: A beach needs low ground along the water');
+  });
+
   it('the challenge section plays a run to its end and replays it to the same city', () => {
     const [, ended, replayed] = run().challenge;
     const [status, end, hash, score] = ended!.split(' ');

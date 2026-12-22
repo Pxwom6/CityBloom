@@ -1,5 +1,6 @@
 import { canonicalStringify, decodeValue, encodeValue } from './serialize';
 import type { SimState } from './state';
+import { GRID_RES } from '../data/world';
 
 /**
  * Undo and redo (M14). Rather than hand-written reversal code per command, every undoable command
@@ -95,6 +96,7 @@ const ARRAYS = {
   terrainDelta: true,
   trees: false,
   districtCells: false,
+  beach: false,
   mapOre: false,
   mapOil: false,
 } as const;
@@ -105,8 +107,13 @@ function arrayOf(s: SimState, k: ArrayKey): Float32Array | Uint8Array {
     if (!s.map) return new Uint8Array(0);
     return k === 'mapOre' ? s.map.ore : s.map.oil;
   }
+  // A city without a beach (City Life) has no such key: it reads as one with no cell painted.
+  if (k === 'beach') return s.beach ?? NO_BEACH;
   return s[k];
 }
+
+/** Never written to: an edit that puts beach back makes the city an array of its own first. */
+const NO_BEACH: Uint8Array = new Uint8Array(GRID_RES * GRID_RES);
 
 /** Other values a command can change (restored where untouched). */
 const VALUES = ['nextId', 'rng', 'burning', 'riders', 'load', 'railway'] as const;
@@ -165,6 +172,8 @@ export const EDITOR_SCOPE: Scope = {
 };
 /** Districts (M21): their records and the painted cells. */
 export const DISTRICT_SCOPE: Scope = { containers: ['districts'], arrays: ['districtCells'] };
+/** The beach (City Life): its painted cells. */
+export const BEACH_SCOPE: Scope = { containers: [], arrays: ['beach'] };
 
 /**
  * A captured entity: its JSON, or for one holding typed arrays (lots), the JSON of its other fields
@@ -428,6 +437,7 @@ export function applyEdit(
     const want = from(ch);
     const next = to(ch);
     if (ch.c in ARRAYS) {
+      if (ch.c === 'beach') s.beach ??= new Uint8Array(NO_BEACH);
       const arr = arrayOf(s, ch.c as ArrayKey);
       if (arr[ch.i!] !== want) continue; // trees regrown or cleared since: leave them
       arr[ch.i!] = next as number;
@@ -477,6 +487,9 @@ export function applyEdit(
     }
     touch(c, ch.id!);
   }
+
+  // The last of a beach undone: the city has none, and no key for one, as before it was painted.
+  if (s.beach && !s.beach.some((v) => v)) delete s.beach;
 
   // 3. The order entries were in: the recorded order for those still there, then any others.
   for (const o of edit.orders) {

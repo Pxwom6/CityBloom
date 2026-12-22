@@ -19,7 +19,7 @@ export const ROLES: readonly Permission[] = ['war', 'treaties', 'defence'];
 export const PERMISSIONS: readonly { id: Permission; label: string; blurb: string }[] = [
   { id: 'bulldoze', label: 'Bulldoze others’ work', blurb: 'roads, buildings and stops someone else built' },
   { id: 'money', label: 'Taxes, budget and loans', blurb: 'tax rates, department funding, loans' },
-  { id: 'policies', label: 'Policies', blurb: 'city and district policies, election promises' },
+  { id: 'policies', label: 'Policies', blurb: 'city and district policies, election promises, festivals' },
   { id: 'projects', label: 'Big projects', blurb: 'start a stadium, an expo and the like' },
   { id: 'spend', label: 'Spend above the limit', blurb: 'anything costing more than the limit at once' },
   { id: 'speed', label: 'Pause and speed', blurb: 'pause the city or change its speed' },
@@ -118,6 +118,9 @@ const NEED: Partial<Record<Command['type'], Permission>> = {
   setPolicy: 'policies',
   setDistrictPolicy: 'policies',
   promise: 'policies',
+  // Festivals (City Life) are the mayor's standing choice, as a policy is. (A beach is painted by anyone,
+  // like a road or a park; what it costs still counts against the host's spending limit.)
+  setFestival: 'policies',
 };
 
 const WORDS: Record<Permission, string> = {

@@ -73,11 +73,17 @@ function town(g: Game) {
   return n ? { x: x / n, z: z / n, distance: 620, yaw: 0.6, tilt: 0.2 } : null;
 }
 
-/** Where a festival would be held: the town's plaza or park. */
+/** Where a festival is held, or would be: the biggest park or plaza, the oldest of those (`festivalPlaces`). */
 function plaza(g: Game) {
-  for (const c of g.world.civics.values())
-    if (CIVIC.get(c.def)?.category === 'parks') return { x: c.x, z: c.z, distance: 190, tilt: 0.1 };
-  return town(g);
+  const now = g.world.stats.festivals?.now;
+  const area = (def: string) => {
+    const d = CIVIC.get(def);
+    return d?.category === 'parks' && !d.leisure ? d.w * d.d : 0;
+  };
+  const [best] = [...g.world.civics.values()]
+    .filter((c) => (now ? c.id === now.civic : area(c.def) > 0))
+    .sort((a, b) => area(b.def) - area(a.def) || a.id - b.id);
+  return best ? { x: best.x, z: best.z, distance: 200, tilt: 0.12 } : town(g);
 }
 
 const finish = (what: string): TutorialStep => ({
@@ -351,6 +357,14 @@ export const LESSONS: Lesson[] = [
         done: (g) => g.life.people.followed.length > 0,
       },
       {
+        id: 'lifeDiary',
+        title: 'Dear diary',
+        text:
+          'That’s one friend made. Their diary fills up with what really happens to them: a new job, a power cut, ' +
+          'a good match. You can follow six people at once.',
+        panel: 'people',
+      },
+      {
         id: 'lifeFestival',
         title: 'Give them a party',
         text:
@@ -373,6 +387,7 @@ export const LESSONS: Lesson[] = [
           'Press play. The stalls open at two, in the plaza you see, and people walk over from their homes. ' +
           'The fastest button hurries the morning along.',
         target: 'speed-1',
+        panel: 'city',
         camera: plaza,
         done: (g) => !!g.world.stats.festivals?.now && g.world.stats.tick >= g.world.stats.festivals.now.from,
       },

@@ -105,6 +105,7 @@ export class TutorialRunner {
   next(): void {
     if (this.lesson) {
       this.lessonStep++;
+      this.putPanelAway(this.lessonStep - 1);
       if (this.lessonStep >= this.lesson.steps.length) this.finishLesson();
       this.check();
       this.g.notify();
@@ -139,6 +140,18 @@ export class TutorialRunner {
     if (to <= step + 1 || !this.lessonMap) return;
     if (showing === this.lessonMap) this.g.overlay.set(null);
     this.lessonMap = null;
+  }
+
+  /**
+   * A lesson's step `from` is done: the panel it stayed beside closes, unless the next card stays beside it too
+   * (or is the last, which shows whatever is open). Left open it hid the next card, and the lesson seemed over.
+   */
+  private putPanelAway(from: number): void {
+    const { steps } = this.lesson!;
+    const panel = steps[from]?.panel;
+    const next = steps[this.lessonStep];
+    if (panel && this.g.panel === panel && next && this.lessonStep < steps.length - 1 && next.panel !== panel)
+      this.g.openPanel(null);
   }
 
   /** Leave for now: the card goes, and "Continue the tutorial" brings it back at the same step. */
@@ -199,8 +212,10 @@ export class TutorialRunner {
     this.noteSeen();
     // A lesson's steps tick themselves off as the tutorial's do (no first-problem lessons in one).
     if (this.lesson) {
+      const from = this.lessonStep;
       while (this.lessonStep < this.lesson.steps.length && this.lesson.steps[this.lessonStep]!.done?.(g))
         this.lessonStep++;
+      if (this.lessonStep > from) this.putPanelAway(from);
       if (this.lessonStep >= this.lesson.steps.length) this.finishLesson();
     }
     if (this.frozen) return;

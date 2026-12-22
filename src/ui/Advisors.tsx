@@ -1,7 +1,17 @@
 import type { Game } from '../game';
 import type { Advice, AdvisorId } from '../sim/systems/advisors';
 import { useGameUpdates } from './hooks';
-import { IconBolt, IconBook, IconHealth, IconMoney, IconRoad, IconShield, IconTree, IconZone } from './icons';
+import {
+  IconAdvisor,
+  IconBolt,
+  IconBook,
+  IconHealth,
+  IconMoney,
+  IconRoad,
+  IconShield,
+  IconTree,
+  IconZone,
+} from './icons';
 
 const ADVISORS: { id: AdvisorId; name: string; Icon: typeof IconBolt }[] = [
   { id: 'finance', name: 'Finance', Icon: IconMoney },
@@ -103,9 +113,11 @@ export function AdvisorsButton() {
       class={`btn advisors-btn ${game.panel === 'advisors' ? 'active' : ''}`}
       data-testid="open-advisors"
       title="Advisors (J)"
+      aria-label="Advisors"
       onClick={() => game.openPanel('advisors')}
     >
-      Advisors
+      <span class="advisors-word">Advisors</span>
+      <IconAdvisor class="advisors-icon" />
       {urgent > 0 && <span class={`badge ${TONE[worst]}`}>{urgent}</span>}
     </button>
   );

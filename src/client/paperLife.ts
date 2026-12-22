@@ -72,7 +72,7 @@ function festivals(m: MonthNews, add: Add): void {
               ...(isWarm(m.world.stats.weather.climate) ? ['warm'] : []),
             ],
         at: held.at,
-        span: big ? 150 : 115,
+        span: big ? 100 : 78,
         ...(BY_NIGHT[id] ? { night: BY_NIGHT[id] } : {}),
         tone: cut ? 'bad' : 'good',
       },

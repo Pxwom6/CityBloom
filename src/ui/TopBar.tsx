@@ -12,7 +12,7 @@ import { AdvisorsButton } from './Advisors';
 import { CityButton } from './CityPanel';
 import { HistoryButton } from './History';
 import { RegionButton } from './Region';
-import { LifeButtons } from './Life';
+import { LifeButtons, lifePanels } from './Life';
 import { NotificationsButton } from './Notifications';
 import { RoomChip } from './Friends';
 import { topbarFolds, topbarRows, type TopbarFold } from './layout';
@@ -25,6 +25,12 @@ const SPEEDS: { s: Speed; label: string; Icon: typeof IconPause; key: string }[]
   { s: 2, label: 'Fast', Icon: IconSpeed2, key: '2' },
   { s: 3, label: 'Fastest', Icon: IconSpeed3, key: '3' },
 ];
+
+/** The names of City Life's buttons, for the More button's: ", people, newspaper, sticker book". */
+const lifeWords = (): string =>
+  lifePanels()
+    .map((p) => `, ${p.title.toLowerCase()}`)
+    .join('');
 
 export function TopBar() {
   const game = useGameUpdates(200);
@@ -102,12 +108,23 @@ export function TopBar() {
   });
   // A phone's bar has no room for "$999,999,999" and "+$1,254,732/mo": the millions are rounded there.
   const phone = isPhone();
+  // Folded once in a window that isn't narrow, there is room still for what may need the player: the advisors, the
+  // notices and the war room stay on the bar, and the rest go in the menu (City Life brought three more).
+  const narrow = document.getElementById('ui')?.dataset.bars === 'compact';
+  const some = fold === 1 && !narrow;
+  const urgent = (
+    <>
+      <AdvisorsButton />
+      <NotificationsButton />
+      <WarRoomButton />
+    </>
+  );
   const treasury = phone ? formatMoneyShort(st.treasury) : formatMoney(st.treasury);
   const net = phone ? formatMoneyShort(st.netMonthly, 1_000_000) : formatMoney(st.netMonthly);
   return (
     <div
       ref={bar}
-      class={`topbar panel ${st.scenario ? 'scenario' : ''} ${rows ? 'rows' : ''} ${fold ? 'fold' : ''} ${fold >= 2 ? 'pinch' : ''} ${fold === 3 ? 'squeeze' : ''}`}
+      class={`topbar panel ${st.scenario ? 'scenario' : ''} ${rows ? 'rows' : ''} ${fold ? 'fold' : ''} ${some ? 'some' : ''} ${fold >= 2 ? 'pinch' : ''} ${fold === 3 ? 'squeeze' : ''}`}
       data-testid="topbar"
       data-fold={fold || undefined}
     >
@@ -159,7 +176,7 @@ export function TopBar() {
           aria-label="More"
           aria-haspopup="true"
           aria-expanded={moreOpen}
-          title={`More: city, history, region, advisors, notifications${game.world.stats.war?.hq != null ? ', war room' : ''}`}
+          title={`More: city, history, region${lifeWords()}${some ? '' : `, advisors, notifications${game.world.stats.war?.hq != null ? ', war room' : ''}`}`}
           onClick={() => game.togglePopup('more')}
         >
           ⋯
@@ -173,11 +190,10 @@ export function TopBar() {
           <HistoryButton />
           <RegionButton />
           <LifeButtons />
-          <AdvisorsButton />
-          <NotificationsButton />
-          <WarRoomButton />
+          {!some && urgent}
         </div>
       </div>
+      {some && urgent}
       <RaidChip />
       {winter && (
         <button

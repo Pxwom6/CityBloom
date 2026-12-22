@@ -1458,7 +1458,7 @@ body {
 }
 
 /*
- * Up to 90 rem (data-bars='tight') the bar uses the tight gaps of the narrower sizes, so a city's name
+ * Up to 96 rem (data-bars='tight') the bar uses the tight gaps of the narrower sizes, so a city's name
  * (or a scenario's Goals button, the widest item) keeps room at 1280 px with every stat showing.
  */
 #ui[data-bars='tight'] .topbar {
@@ -2072,6 +2072,27 @@ body {
   font-weight: var(--font-weight-bold);
   font-size: var(--font-size-sm);
   padding: var(--space-1) var(--space-3);
+}
+/* Where the bar is tight the word gives its room to the city's name (three more buttons stand beside it since
+   City Life); folded into the More menu it has room again. */
+.advisors-btn .advisors-icon {
+  display: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+#ui[data-bars='tight'] .topbar:is(.some, :not(.fold)) .advisors-word {
+  display: none;
+}
+#ui[data-bars='tight'] .topbar:is(.some, :not(.fold)) .advisors-icon {
+  display: block;
+}
+#ui[data-bars='tight'] .topbar:is(.some, :not(.fold)) .advisors-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+}
+#ui[data-bars='tight'] .topbar:not(.fold) .topbar-panels .btn {
+  margin-inline: -2px;
 }
 .advisors-btn .badge {
   margin-left: var(--space-2);

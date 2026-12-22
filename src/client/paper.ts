@@ -605,7 +605,7 @@ export function partyNow(stats: CityStats, tick: number): Party | null {
     const { looks } = FESTIVAL.get(now.id)!;
     const from = looks.includes('fireworks') ? now.until - 70 : (now.from + now.until) / 2;
     if (tick >= from && tick < now.until - 15)
-      return { key: `${now.id}:${now.from}`, civic: now.civic, span: now.size === 'big' ? 150 : 115 };
+      return { key: `${now.id}:${now.from}`, civic: now.civic, span: now.size === 'big' ? 100 : 78 };
   }
   if (match?.final && tick >= match.kickOff + 20 && tick < match.until)
     return { key: `final:${match.kickOff}`, civic: match.civic, span: 165 };
@@ -646,6 +646,8 @@ export class Paper implements LifePart {
 
   /** Issues are kept on the device (not a lesson's: its town is only practice). */
   private keeps = true;
+  /** Issues out before the page's first: a lesson's town has had a paper all along, one a month. */
+  private firstNo = 0;
   /** The month's festival or final, taken while it was on: by the month's close there's nobody there. */
   private snap: { key: string; at: Place; blob: Blob } | null = null;
   private snapping = '';
@@ -669,6 +671,7 @@ export class Paper implements LifePart {
     const { world, city } = this.game;
     this.turn++;
     this.keeps = !practice;
+    this.firstNo = practice ? dateOf(world.stats.tick).totalMonths : 0;
     this.snap = null;
     this.snapping = '';
     this.issues = [];
@@ -752,7 +755,7 @@ export class Paper implements LifePart {
         {
           month,
           tick,
-          no: (before[0]?.no ?? 0) + 1,
+          no: (before[0]?.no ?? this.firstNo) + 1,
           before,
           people: this.followedNews(month),
           stickers: this.keeps ? game.life.stickers.wonBetween(log.since, Date.now()) : [],

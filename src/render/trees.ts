@@ -172,7 +172,7 @@ const FLORA: Record<Flora, Species> = {
     near: () => [palmGeometry(), cactusGeometry()],
     far: () => [palmLow(), cactusLow()],
     turns: false,
-    pick: (h, d) => (d > 0.24 && h < 6 ? 0 : 1),
+    pick: (h, d) => (h < 4.6 || (d > 0.24 && h < 6) ? 0 : 1),
     garden: (roll) => (roll < 0.6 ? 0 : 1),
   },
 };

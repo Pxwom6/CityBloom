@@ -2396,7 +2396,7 @@ export class Sim {
   /** Season and weather for the client, worked out once a game hour (it walks every road). */
   private weatherStats(): WeatherSummary {
     const w = this.state.weather;
-    const key = `${Math.floor(this.state.tick / TICKS_PER_HOUR)}:${w.kind}:${w.until}:${w.intensity}:${w.seasons}:${w.winters?.length ?? 0}`;
+    const key = `${Math.floor(this.state.tick / TICKS_PER_HOUR)}:${w.kind}:${w.until}:${w.intensity}:${w.seasons}:${w.winters?.length ?? 0}:${w.climate}:${w.flash?.at ?? 0}`;
     if (this.weatherCache?.key !== key) this.weatherCache = { key, value: weatherSummary(this) };
     return this.weatherCache.value;
   }

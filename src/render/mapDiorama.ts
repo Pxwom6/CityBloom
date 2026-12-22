@@ -478,7 +478,7 @@ export class MapDiorama {
     const hilly = src.climate === 'alpine' ? 0.95 : src.climate === 'continental' ? 0.6 : 0.4;
     // Which of the land's two trees: palms by the water, jungle or cacti away from it.
     const first = (y: number, f: number, roll: number) =>
-      forested ? roll < hilly : this.flora === 'desert' ? f > 0.24 && y < 6 : roll < (y < 5 ? 0.9 : 0.3);
+      forested ? roll < hilly : this.flora === 'desert' ? y < 4.6 : roll < (y < 5 ? 0.9 : 0.3);
     /** Woods thinner than this have no trees on the table (a cactus stands in the thinnest). */
     const bare = this.flora === 'desert' ? 0.03 : 0.12;
     const m = new Matrix4();

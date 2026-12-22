@@ -119,11 +119,9 @@ export function cactusGeometry(): BufferGeometry {
       new CylinderGeometry(0.27, 0.27, 0.95, 5, 1, true).rotateZ(Math.PI / 2).translate(x, y, 0),
       T.cactus,
     );
+  // Dry grass at its foot.
   const tuft = (x: number, z: number, s: number) =>
-    painted(
-      new ConeGeometry(0.55 * s, 0.95 * s, 4, 1, true).rotateX(Math.PI).translate(x, 0.45 * s, z),
-      T.straw,
-    );
+    painted(new ConeGeometry(0.42 * s, 0.75 * s, 4, 1, true).translate(x, 0.36 * s, z), T.straw);
   return mergeGeometries([
     ...stem(0, 0, 0, 4.7, 0.46),
     elbow(0.75, 2.0),

@@ -42,7 +42,8 @@ export function RaidChip() {
         title={`${r.from} has fired an atom bomb at the city: click for the Bomb tab`}
         onClick={() => game.openWarRoom('atom')}
       >
-        Atom bomb from {r.from} in{' '}
+        <span class="chip-long">Atom bomb from {r.from} in </span>
+        <span class="chip-short">Bomb in </span>
         <strong data-testid="raid-eta">{etaClock(r.arrive - game.world.displayTick)}</strong>
       </button>
     );
@@ -54,7 +55,8 @@ export function RaidChip() {
         title="A battle in the city: click to watch it"
         onClick={() => game.followBattle()}
       >
-        Battle: {w.battle.from}
+        <span class="chip-long">Battle: {w.battle.from}</span>
+        <span class="chip-short">Battle</span>
       </button>
     );
   if (!r) return null;
@@ -68,7 +70,8 @@ export function RaidChip() {
       title={`${r.from} is sending ${r.units} unit${r.units === 1 ? '' : 's'} against ${TARGETS[r.target] ?? r.target}`}
       onClick={() => game.openPanel('war')}
     >
-      Raid from {r.from} in{' '}
+      <span class="chip-long">Raid from {r.from} in </span>
+      <span class="chip-short">Raid in </span>
       <strong data-testid="raid-eta">
         {h}:{String(m).padStart(2, '0')}
       </strong>

@@ -14,7 +14,7 @@ import { HistoryButton } from './History';
 import { RegionButton } from './Region';
 import { NotificationsButton } from './Notifications';
 import { RoomChip } from './Friends';
-import { topbarFolds, topbarRows } from './layout';
+import { topbarFolds, topbarRows, type TopbarFold } from './layout';
 import { isPhone, uiRem } from '../game';
 
 const SPEEDS: { s: Speed; label: string; Icon: typeof IconPause; key: string }[] = [
@@ -63,11 +63,12 @@ export function TopBar() {
   }, [rows]);
   // Too much to show on one bar (a raid's or a bomb's chip, a nuclear winter's badge beside a war city's
   // buttons): it folds its lesser buttons into the More menu, as a narrow window's does, and the badge
-  // takes its short form (phase 5 checks). Measured after each drawing and on a resize; `saved` is what
-  // folding gave back, so it unfolds only once everything would fit again.
-  const [fold, setFold] = useState(false);
-  const saved = useRef(0);
-  const unfolded = useRef(0);
+  // takes its short form (phase 5 checks); still too much, it is pinched as well (`topbarFolds`). Measured
+  // after each drawing and on a resize; `saved` is what each step of folding gave back, so it unfolds only
+  // once everything would fit again.
+  const [fold, setFold] = useState<TopbarFold>(0);
+  const saved = useRef([0, 0, 0]);
+  const before = useRef(0);
   const [, resized] = useState(0);
   useEffect(() => {
     const on = () => resized((n) => n + 1);
@@ -77,26 +78,24 @@ export function TopBar() {
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el || rows) {
-      if (fold) setFold(false);
+      if (fold) setFold(0);
       return;
     }
     const room = parseFloat(getComputedStyle(el).maxWidth) || window.innerWidth - 24;
     const content = el.scrollWidth;
-    // Just folded: what it gave back is the width before less the width now.
-    if (fold && unfolded.current) {
-      saved.current = Math.max(0, unfolded.current - content);
-      unfolded.current = 0;
-    }
-    const next = topbarFolds(fold, content, room, saved.current);
-    if (next && !fold) unfolded.current = content;
+    // Just folded a step: what it gave back is the width before less the width now.
+    if (fold && before.current) saved.current[fold] = Math.max(0, before.current - content);
+    before.current = 0;
+    const next = topbarFolds(fold, content, room, saved.current[fold]!);
+    if (next > fold) before.current = content;
     if (next !== fold) setFold(next);
   });
   return (
     <div
       ref={bar}
-      class={`topbar panel ${st.scenario ? 'scenario' : ''} ${rows ? 'rows' : ''} ${fold ? 'fold' : ''}`}
+      class={`topbar panel ${st.scenario ? 'scenario' : ''} ${rows ? 'rows' : ''} ${fold ? 'fold' : ''} ${fold === 2 ? 'pinch' : ''}`}
       data-testid="topbar"
-      data-fold={fold ? '1' : undefined}
+      data-fold={fold || undefined}
     >
       {st.scenario ? <GoalsButton /> : <span class="city">{st.cityName}</span>}
       <RoomChip />

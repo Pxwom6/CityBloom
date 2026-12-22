@@ -58,16 +58,22 @@ export function tipShift(left: number, right: number, viewport: number, margin =
   return 0;
 }
 
+/** How far the top bar folds: 0 not at all, 1 its lesser buttons into the More menu, 2 pinched as well. */
+export type TopbarFold = 0 | 1 | 2;
+
 /**
- * Whether the top bar folds its lesser buttons into the More menu because they don't fit beside what
- * it shows now (phase 5 checks: a raid's or a bomb's chip, a nuclear winter's badge, pushed the speed
- * buttons and the menu off a 1280 px window). `content` is the bar's content width now (px), `room`
- * the most it may be, `saved` what folding saves (measured when it last folded). Folded, it unfolds
- * only once the unfolded bar would fit with a few px to spare, so it doesn't flicker at the edge.
+ * How far the top bar folds for what it shows now to fit (phase 5 checks: a raid's or a bomb's chip, a
+ * nuclear winter's badge, pushed the speed buttons and the menu off a 1280 px window). One step a call:
+ * `content` is the bar's content width as it is now (px), `room` the most it may be, `saved` what the
+ * last step of folding saved (measured then). It unfolds a step only once that would fit with a few px
+ * to spare, so it doesn't flicker at the edge. The second step (the polish update) drops the jobs, the
+ * time of day and the longer words: on a 1,100 px window, whose bar is always folded, $21,815,643 beside
+ * "Atom bomb from Adaville in 7:12" still pushed the menu button out of the window.
  */
-export function topbarFolds(folded: boolean, content: number, room: number, saved: number): boolean {
-  if (!folded) return content > room + 1;
-  return content + saved > room - 8;
+export function topbarFolds(fold: TopbarFold, content: number, room: number, saved: number): TopbarFold {
+  if (content > room + 1) return fold === 0 ? 1 : 2;
+  if (fold && content + saved <= room - 8) return fold === 2 ? 1 : 0;
+  return fold;
 }
 
 /**

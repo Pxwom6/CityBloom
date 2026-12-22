@@ -173,7 +173,7 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'Taxes pay for everything. Each point brings in more, but above 9 % people stay away. Keep income ' +
       'above costs: the net figure under your money.',
-    target: 'tax-R1',
+    target: 'tax-R0',
     panel: 'budget',
     pause: true,
   },
@@ -192,7 +192,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     id: 'coverage',
     title: 'Who is covered',
-    text: 'Open the data maps and pick Fire. Green streets are covered; red ones need another station.',
+    text: 'Open the data maps and pick Fire. Blue streets are covered; red ones need another station.',
     target: 'tool-maps',
     done: (g) => g.tutorialSaw.has('coverage'),
   },

@@ -162,6 +162,9 @@ test('the first-city tutorial from the main menu to 1,000 residents', async ({ b
 
   // 1. Welcome: the camera at the highway's end.
   await card(page, 'welcome');
+  // The clock stands until the card that sets it going: nobody moves in before there is water.
+  await expect(page.getByTestId('speed-0')).toHaveClass(/active/);
+  const opened = (await state(page)).tick;
   await page.getByTestId('tutorial-next').click();
 
   // 2. Roads: an avenue off the highway, four side streets, a service road and a utility road.
@@ -251,13 +254,17 @@ test('the first-city tutorial from the main menu to 1,000 residents', async ({ b
   expect(await place(page, 'water', 'septic', east)).toBe(true);
   await page.getByTestId('tool-select').click();
 
-  // 7. Let time run (it ticks itself off if the first families arrived while the player built).
-  await expect(page.getByTestId('tutorial')).toHaveAttribute('data-step', /^(time|demand)$/);
-  // (A new city is already running: the player only has to wait.)
-  if ((await tut(page)).step === 'time') {
-    await card(page, 'time');
+  // 7. Let time run, with the space bar, as the card says: it starts the clock, and the card then speaks
+  // of a clock that runs (it asked for the space bar with time already running, which stopped it).
+  await card(page, 'time');
+  expect((await state(page)).tick, 'the clock stood while the player built').toBe(opened);
+  await expect(page.getByTestId('tutorial')).toContainText('Press play (or the space bar)');
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('speed-1')).toHaveClass(/active/);
+  await expect(page.getByTestId('tutorial')).toContainText('Time is running');
+  await expect(page.getByTestId('tutorial')).not.toContainText('space bar');
+  for (let k = 0; k < 6 && (await state(page)).population < 40; k++)
     await page.evaluate(() => window.__game!.advance(600));
-  }
 
   // 8. The demand bars: the game holds still while it's read.
   await card(page, 'demand');
@@ -295,10 +302,11 @@ test('the first-city tutorial from the main menu to 1,000 residents', async ({ b
   await card(page, 'taxes');
   await expect(page.getByTestId('budget')).toBeVisible();
   await page.getByTestId('tutorial-next').click();
-  await page.getByTestId('open-budget').click();
 
-  // 12. Services: a fire station and a clinic, near the homes.
+  // 12. Services: a fire station and a clinic, near the homes. The budget goes with the card that taught
+  // it, so this one shows by itself.
   await card(page, 'services');
+  await expect(page.getByTestId('budget')).toHaveCount(0);
   await page.evaluate(() => window.__game!.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 30_000 }));
   await topDown(page, cz);
   expect(await place(page, 'fire', 'firestation', north)).toBe(true);
@@ -321,6 +329,8 @@ test('the first-city tutorial from the main menu to 1,000 residents', async ({ b
   if (!(await advisors.isVisible())) await page.getByTestId('open-more').click();
   await advisors.click();
   await expect(page.getByTestId('advisors')).toBeVisible();
+  // The next card comes beside them.
+  await expect(page.getByTestId('tutorial')).toHaveAttribute('data-step', /^(grow500|save|first\w+)$/);
   await page.screenshot({ path: `${OUT}/play-advisors-open.png` });
   await page.getByTestId('advisors').getByRole('button', { name: 'Close' }).click();
   await card(page, 'grow500', 30_000, true);
@@ -401,8 +411,11 @@ test('leaving the tutorial, skipping a step, and picking it up again after a rel
   await page.getByTestId('tutorial-skip-step').click();
   await card(page, 'homes');
   // Leave for now: the card goes; the pause menu brings it back at the same step.
+  // The city, still until now, starts running: nothing else would say why it stands.
+  await expect(page.getByTestId('speed-0')).toHaveClass(/active/);
   await page.getByTestId('tutorial-leave').click();
   await expect(page.getByTestId('tutorial')).toHaveCount(0);
+  await expect(page.getByTestId('speed-1')).toHaveClass(/active/);
   expect((await tut(page)).away).toBe(true);
   await page.getByTestId('menu-button').click();
   await page.screenshot({ path: `${OUT}/resume-pause-menu.png` });

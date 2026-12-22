@@ -29,6 +29,7 @@
     "playwright.xb.config.ts",
     "vite.config.ts",
     "playwright.config.ts",
+    "playwright.gpu.config.ts",
     "vitest.config.ts"
   ]
 }

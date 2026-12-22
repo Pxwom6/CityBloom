@@ -22,3 +22,4 @@ dist-coop
 .claude/worktrees/
 /shots
 test-results-webkit
+test-results-gpu

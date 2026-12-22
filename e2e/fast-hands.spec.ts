@@ -103,11 +103,19 @@ test.describe('with a mouse', () => {
     await page.keyboard.press('h');
 
     // Two clicks 200 ms apart on one house clear that house; on two houses, both.
+    await look(page, 190, Z + 150, 520);
     await page.keyboard.press('b');
-    const south = await page.evaluate(
-      (z) => window.__game!.getBuildings().filter((b) => b.z > z + 40 && b.x < 300),
-      Z,
-    );
+    // Homes south of the avenue that nothing of the interface (a notice, say) stands over.
+    const homes = () =>
+      page.evaluate((z) => {
+        const g = window.__game!;
+        return g.getBuildings().filter((b) => {
+          if (b.z <= z + 40 || b.x >= 300) return false;
+          const p = g.worldToScreen(b.x, b.z);
+          return document.elementFromPoint(p.x, p.y)?.tagName === 'CANVAS';
+        });
+      }, Z);
+    const south = await homes();
     const house = south[Math.floor(south.length / 2)]!;
     const n0 = (await buildings(page)).length;
     await twice(page, await screen(page, house.x, house.z), 220);
@@ -115,10 +123,7 @@ test.describe('with a mouse', () => {
     await later(page);
     expect((await buildings(page)).length, 'a double click clears one house').toBe(n0 - 1);
 
-    const left = await page.evaluate(
-      (z) => window.__game!.getBuildings().filter((b) => b.z > z + 40 && b.x < 300),
-      Z,
-    );
+    const left = await homes();
     // Two that are clear of each other on the slanted view.
     const one = left[0]!;
     const two = left.find((b) => Math.hypot(b.x - one.x, b.z - one.z) > 60)!;
@@ -264,7 +269,7 @@ test.describe('with a mouse', () => {
     errs.check();
   });
 
-  test('a double click sells one issue of war bonds', async ({ page }) => {
+  test('a double click sells one issue of war bonds and buys one stake', async ({ page }) => {
     test.setTimeout(180_000);
     const errs = watchErrors(page);
     await openGame(page, '&rivals=1');
@@ -283,6 +288,18 @@ test.describe('with a mouse', () => {
     await expect(page.locator('[data-testid^="bond-"]')).toHaveCount(1);
     await page.getByTestId('issue-bond-40000').click();
     await expect(page.locator('[data-testid^="bond-"]')).toHaveCount(2);
+
+    // The Trade tab's buttons are the same: one stake bought, and another a moment later.
+    await page.getByTestId('war-tab-trade').click();
+    const buy = page.locator('[data-testid^="trade-buy-"]:not([data-testid*="why"]):enabled').first();
+    const id = (await buy.getAttribute('data-testid'))!.replace('trade-buy-', '');
+    await buy.scrollIntoViewIfNeeded();
+    await later(page);
+    await twiceOn(page, `trade-buy-${id}`, 200);
+    await later(page);
+    await expect(page.getByTestId(`trade-stake-${id}`)).toContainText('You hold 5 %');
+    await page.getByTestId(`trade-buy-${id}`).click();
+    await expect(page.getByTestId(`trade-stake-${id}`)).toContainText('You hold 10 %');
     errs.check();
   });
 

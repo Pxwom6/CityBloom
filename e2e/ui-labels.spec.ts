@@ -154,7 +154,8 @@ test('every visible button has a readable label or accessible name, across the i
   for (const panel of ['advisors', 'notifications', 'city']) {
     await page.getByTestId(`open-${panel}`).click();
     await check(`panel: ${panel}`);
-    await page.getByTestId(`open-${panel}`).click();
+    await pressAgain(page, `open-${panel}`);
+    await expect(page.locator('#ui aside.panel')).toHaveCount(0);
   }
 
   // Inspectors: a home, and service and utility buildings.

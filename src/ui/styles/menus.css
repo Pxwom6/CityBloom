@@ -3,10 +3,11 @@
  * paper. All of it is under .mscreen, so the panels of a running city are untouched. The pieces are
  * src/ui/menus/kit.tsx.
  */
+/* (White words on each --tint are 4.5:1 or more: the buttons and the lid's small line. tests/menuTints.test.ts) */
 .mscreen {
-  --tint: #2f86c9;
+  --tint: #2577b9;
   --tint-deep: #1d5f95;
-  --tint-soft: rgba(47, 134, 201, 0.13);
+  --tint-soft: rgba(37, 119, 185, 0.13);
   --m-radius: 22px;
   --m-card: 14px;
   display: flex;
@@ -41,14 +42,14 @@
   --tint-soft: rgba(122, 91, 208, 0.13);
 }
 .mscreen[data-tint='orange'] {
-  --tint: #d9731f;
+  --tint: #c15a0a;
   --tint-deep: #a34e0c;
-  --tint-soft: rgba(217, 115, 31, 0.13);
+  --tint-soft: rgba(193, 90, 10, 0.13);
 }
 .mscreen[data-tint='green'] {
-  --tint: #2c8f5b;
+  --tint: #26824f;
   --tint-deep: #1c6a41;
-  --tint-soft: rgba(44, 143, 91, 0.13);
+  --tint-soft: rgba(38, 130, 79, 0.13);
 }
 .mscreen[data-tint='red'] {
   --tint: #cc4a3c;

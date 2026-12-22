@@ -176,6 +176,20 @@ passes. Branch `mac-test-fixes` (from `main` at PR #26's merge), one pull reques
 **Specs that moved too soon** (about twenty): each acted while the last panel, card or camera move was still on its
 way out, which a software-drawn page hid. They wait for the thing itself now; none checks less.
 
+**Results on the final code** (22 December 2026, the owner's M5 MacBook Pro):
+- `npm run typecheck`, `npm run lint` clean; unit tests 2,194 of 2,194 (211 files; `--project unit`).
+- **The whole suite on the graphics chip** (`playwright.gpu.config.ts`, 95 groups on three lanes): 94 pass in one
+  run, and m20-rail on its rerun (someone stood in front of the tram stop it wanted to click, in a paused city; it
+  now looks from another side).
+- **The phase 6 playthroughs**: all seven pass (1, 5, 6 and 7 against one relay; 1 in installed Chrome for its video,
+  the others in the suite's browser on the graphics chip, headless). The sideways Pixel's city reached 1,374 residents.
+- **In software**, as the suite is judged in the cloud: every lighter group passes (76), and of the heavy ones the
+  four-player and two-player online matches, the phone matches (peer-to-peer too, a first on this Mac), the tooltips
+  and the three-year timelapse. The four-player peer-to-peer match failed there: a guest's page took over two minutes
+  to open beside other work (it passes on the graphics chip). **Not run in software on this Mac**: the two-player
+  peer-to-peer match, m42-tutorial, m39-friends, m40-friends, m44-challenge, m45-timelapse's other two, m35-friends,
+  m37-friends, m39-history, m30-rooms, m31, m32, m49-join and f2-trystero (all pass on the graphics chip).
+
 ## Menu tidy (after phase 6)
 The owner asked for a tidier main menu (28 November 2026): its 13 buttons are now Continue, **Play** (New city,
 Load city, Scenarios, Learn), **Multiplayer** (Join with a code, Play with friends, Quick match), **Create** (My
@@ -1529,9 +1543,9 @@ crown into the wall (a few homes, and two at the back of the remade `C213`).
   as this list said until December 2026: a bare channel between two headless pages opens in under half a second, and
   all three pass on the Mac's GPU (`playwright.gpu.config.ts`). The real test is still two machines ("To check on
   the Mac", "To try with a mate").
-- **m44-challenge's first test on the Mac** (phase 6 end, and on the build before it): the page reaches the main menu
-  about 30 s late in that spec only, so its check of the menu's challenge line (30 s) fails; the same steps in a probe,
-  and the challenge in the playthrough and m44-phone, are fine. Not found in the time; it passes in the cloud VM.
+- **m44-challenge's first test on the Mac in software** (phase 6 end, and on the build before it): the menu's challenge
+  line wasn't filled in time. The menu asked the board once, for 8 s, and a page still busy with its first frames gave
+  up for good; it now asks again (December 2026). The spec passes on the graphics chip; not run again in software here.
 - The atom bomb (M40): a computer neighbour races only on Hard after year 20, and only once its weapons
   are at their top tier, which happens only after the city researches its own; computer neighbours
   have no weather, so for them the nuclear winter is a drag on growth; the region keeps 16 marks of the

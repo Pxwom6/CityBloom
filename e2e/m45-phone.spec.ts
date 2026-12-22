@@ -85,8 +85,23 @@ for (const [device, orient, make] of cases) {
       await page.getByTestId('timelapse-open').tap();
       await expect(page.getByTestId('timelapse-card')).toBeVisible();
       await check(page, '[data-testid=timelapse-card]', `${tag} card`);
+      // The preview plays the frames kept, with only what will be written on the video.
+      const preview = page.getByTestId('timelapse-preview');
+      await expect(preview.locator('img')).not.toHaveCount(0);
+      await expect(preview).toContainText('Pocketton');
+      await page.getByTestId('timelapse-overlay-name').tap();
+      await expect(preview).not.toContainText('Pocketton');
+      await expect(preview).toContainText('residents');
+      await page.getByTestId('timelapse-overlay-name').tap();
+      await expect(preview).toContainText('Pocketton');
       await page.screenshot({ path: `docs/screenshots/m45-${tag}-card.png`, scale: 'css' });
-      if (!make) return;
+      if (!make) {
+        // Escape closes the card alone, not the panel it came from.
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('timelapse-card')).toHaveCount(0);
+        await expect(page.getByTestId('timelapse-section')).toBeVisible();
+        return;
+      }
       await page.getByTestId('timelapse-length-15').tap();
       await page.getByTestId('timelapse-make').tap();
       await expect(page.getByTestId('timelapse-result')).toBeVisible({ timeout: 300_000 });

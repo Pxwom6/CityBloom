@@ -1,23 +1,33 @@
-import { useEffect, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Chronicle } from '../sim/systems/chronicle';
 import { dateOf, monthLabel } from '../sim/time';
+import { prefersReducedMotion } from '../client/settings';
 import { fileName, shareOrDownload } from '../client/shareFile';
+import type { FrameRecord } from '../client/timelapseStore';
 import type { TimelapseView } from '../client/timelapseThin';
 import { TIMELAPSE } from '../client/timelapseThin';
 import {
+  captionAt,
   makeTimelapseVideo,
+  overlayText,
   videoSupport,
   type TimelapseOverlays,
   type TimelapseVideo,
   type VideoSupport,
 } from '../client/timelapseVideo';
+import { isPhone } from '../game';
 import { eventLabel } from './History';
 import { useGame, useGameUpdates } from './hooks';
+import { IconAlert, IconCity, IconInstall, IconLand, IconTrophy } from './icons';
+import { IconCalendar, IconFilm, IconMusic, IconPeople, IconPicture, IconSign } from './menus/challengeIcons';
+import { Choices, MenuScreen, Section, Toggle } from './menus/kit';
 
 /**
  * The timelapse in City history (M45): what has been recorded (and since when: a city older than its
- * recording says so plainly), and Make timelapse: a length, a view, overlays and music, then the video
- * to watch, share or download, and its first and last frames as pictures.
+ * recording says so plainly), and Make timelapse: a length, a view, overlays and music with the frames
+ * themselves playing as a preview, then the video to watch, share or download, and its first and last
+ * frames as pictures.
  */
 
 const mb = (n: number) => `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
@@ -31,28 +41,31 @@ export function TimelapseSection() {
   const frames = info.frames.wide + info.frames.orbit;
   const since = monthLabel(dateOf(info.startTick).totalMonths);
   return (
-    <section class="timelapse-section" data-testid="timelapse-section">
-      <div class="timelapse-line">
+    <section class="tlsection" data-testid="timelapse-section">
+      <span class="tlsection-icon" aria-hidden="true">
+        <IconFilm />
+      </span>
+      <div class="tlsection-text">
         <strong>Timelapse</strong>
-        <span class="muted" data-testid="timelapse-recorded">
+        <small data-testid="timelapse-recorded">
           {frames > 0
             ? `${frames} frames since ${since} · ${mb(info.bytes)}`
             : on
               ? 'The first frames come as the city plays.'
               : 'Nothing recorded yet.'}
-        </span>
-        <button
-          class="btn small"
-          data-testid="timelapse-open"
-          disabled={Math.min(info.frames.wide, info.frames.orbit) < 2}
-          onClick={() => {
-            game.timelapseCard = true;
-            game.notify();
-          }}
-        >
-          Make timelapse
-        </button>
+        </small>
       </div>
+      <button
+        class="mbtn primary small"
+        data-testid="timelapse-open"
+        disabled={Math.min(info.frames.wide, info.frames.orbit) < 2}
+        onClick={() => {
+          game.timelapseCard = true;
+          game.notify();
+        }}
+      >
+        <span>Make timelapse</span>
+      </button>
       {info.late && (
         <p class="note" data-testid="timelapse-late">
           This city is older than its timelapse: recording began in {since}, when this version of the game
@@ -68,12 +81,137 @@ export function TimelapseSection() {
   );
 }
 
-const VIEWS: { id: TimelapseView; name: string }[] = [
-  { id: 'wide', name: 'Whole map' },
-  { id: 'orbit', name: 'Busiest area' },
+const VIEWS: { id: TimelapseView; label: string; icon: typeof IconCity }[] = [
+  { id: 'wide', label: 'Whole map', icon: IconLand },
+  { id: 'orbit', label: 'Busiest area', icon: IconCity },
 ];
 
-/** Make timelapse: the choices, the progress, then the video. */
+const LENGTH_NOTES: Record<number, string> = { 15: 'quick clip', 30: 'just right', 60: 'every street' };
+
+const ON_VIDEO: { key: keyof TimelapseOverlays; label: string; icon: typeof IconCity }[] = [
+  { key: 'name', label: 'The city’s name', icon: IconSign },
+  { key: 'date', label: 'The date', icon: IconCalendar },
+  { key: 'population', label: 'Population', icon: IconPeople },
+  { key: 'events', label: 'Milestones and disasters', icon: IconTrophy },
+];
+
+type TimedEvent = { tick: number; label: string };
+
+/** The city's milestones and disasters, as captions. */
+async function captions(game: ReturnType<typeof useGame>): Promise<TimedEvent[]> {
+  const chronicle = await game.client.query<Chronicle>({ type: 'chronicle' });
+  return chronicle.events
+    .filter((e) => e.kind === 'milestone' || e.kind === 'disaster')
+    .map((e) => ({ tick: e.tick, label: eventLabel(e) }));
+}
+
+/** How the preview turns its pages: frames at most, and the time each stays (ms). */
+const FLIP = { frames: 16, phone: 8, ms: 260, hold: 6 } as const;
+/** Pictures on the strip under it. */
+const STRIP = 5;
+
+/**
+ * The recorded frames of a view as a flip-book, with what will be written on the video over them: some
+ * frames, evenly spread, and the last one held (it alone with reduced motion).
+ */
+function Flipbook(p: {
+  view: TimelapseView;
+  overlays: TimelapseOverlays;
+  events: TimedEvent[];
+  city: string;
+  still: boolean;
+  /** Over the picture (the progress while a video is made). */
+  children?: ComponentChildren;
+}) {
+  const game = useGame();
+  const [pages, setPages] = useState<{ url: string; f: FrameRecord }[]>([]);
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    let urls: string[] = [];
+    const key = game.timelapse.key;
+    if (key)
+      void game.timelapse.store
+        .frames(key, p.view)
+        .then((all) => {
+          if (!live || !all.length) return;
+          const n = Math.min(all.length, prefersReducedMotion() ? 1 : isPhone() ? FLIP.phone : FLIP.frames);
+          const picked = Array.from(
+            { length: n },
+            (_, i) => all[n === 1 ? all.length - 1 : Math.round((i * (all.length - 1)) / (n - 1))]!,
+          );
+          const next = picked.map((f) => ({ url: URL.createObjectURL(f.blob), f }));
+          urls = next.map((x) => x.url);
+          setPages(next);
+          setAt(n - 1);
+        })
+        .catch(() => undefined);
+    return () => {
+      live = false;
+      for (const u of urls) URL.revokeObjectURL(u);
+    };
+  }, [p.view, game.timelapse.key]);
+  const moving = pages.length > 1 && !p.still;
+  useEffect(() => {
+    if (!moving) return;
+    const t = setInterval(() => setAt((n) => (n + 1) % (pages.length + FLIP.hold)), FLIP.ms);
+    return () => clearInterval(t);
+  }, [moving, pages]);
+  const i = Math.min(at, pages.length - 1);
+  const page = pages[i];
+  const gap = page ? page.f.tick - (pages[i - 1]?.f.tick ?? page.f.tick) : 0;
+  const t =
+    page &&
+    overlayText(
+      p.overlays,
+      p.city,
+      page.f.tick,
+      page.f.population,
+      captionAt(p.events, page.f.tick, Math.max(gap, 1440)),
+    );
+  // Under it, a strip of the film: a few pages, the one showing marked.
+  const strip = pages.length >= STRIP ? STRIP : 0;
+  const from = (k: number) => Math.round((k * (pages.length - 1)) / (STRIP - 1));
+  return (
+    <>
+      <div class="tlscreen">
+        <div class="tlflip" data-testid="timelapse-preview" aria-hidden="true">
+          {pages.map((x, k) => (
+            <img key={x.url} src={x.url} alt="" draggable={false} class={k === i ? 'on' : ''} />
+          ))}
+          {t && (
+            <>
+              {(t.name || t.date) && (
+                <span class="tlplate name">
+                  {t.name && <b>{t.name}</b>}
+                  {t.date && <i>{t.date}</i>}
+                </span>
+              )}
+              {t.population && <span class="tlplate people">{t.population}</span>}
+              {t.caption && <span class="tlplate caption">{t.caption}</span>}
+            </>
+          )}
+        </div>
+        {p.children}
+      </div>
+      {strip > 0 && (
+        <div class="tlstrip" aria-hidden="true">
+          {Array.from({ length: strip }, (_, k) => (
+            <img
+              key={k}
+              src={pages[from(k)]!.url}
+              alt=""
+              draggable={false}
+              class={from(k) <= i && (k === strip - 1 || from(k + 1) > i) ? 'on' : ''}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Make timelapse: the choices beside a preview, the progress, then the video in the preview's place. */
 export function TimelapseCard() {
   const game = useGame();
   useGameUpdates(500);
@@ -87,23 +225,57 @@ export function TimelapseCard() {
   });
   const [music, setMusic] = useState(false);
   const [support, setSupport] = useState<VideoSupport | null>(null);
+  const [events, setEvents] = useState<TimedEvent[]>([]);
   const [progress, setProgress] = useState<number | null>(null);
-  const [video, setVideo] = useState<(TimelapseVideo & { url: string }) | null>(null);
+  const [video, setVideo] = useState<(TimelapseVideo & { url: string; poster: string; tag: string }) | null>(
+    null,
+  );
   const [why, setWhy] = useState<string | null>(null);
   const open = game.timelapseCard;
+  const busy = progress !== null;
+  const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (open && !support) void videoSupport().then(setSupport);
+    if (!open) return;
+    if (!support) void videoSupport().then(setSupport);
+    void captions(game).then(setEvents, () => undefined);
   }, [open]);
-  useEffect(() => () => video && URL.revokeObjectURL(video.url), [video]);
-  if (!open) return null;
-  const info = game.timelapse.info();
-  const city = game.world.stats.cityName;
+  useEffect(
+    () => () => {
+      if (!video) return;
+      URL.revokeObjectURL(video.url);
+      URL.revokeObjectURL(video.poster);
+    },
+    [video],
+  );
+  // The video, or its progress, is up at the top of a phone's page.
+  useEffect(() => {
+    if (busy || video) stage.current?.closest('.mscreen-body')?.scrollTo(0, 0);
+  }, [busy, video]);
   const close = () => {
+    if (busy) {
+      game.toast('The video is still being made', 'bad');
+      return;
+    }
     game.timelapseCard = false;
     setVideo(null);
     setProgress(null);
     game.notify();
   };
+  // Escape closes the card before the panel under it.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape' || game.screen) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    };
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
+  }, [open, busy]);
+  if (!open) return null;
+  const info = game.timelapse.info();
+  const city = game.world.stats.cityName;
   const make = async () => {
     const key = game.timelapse.key;
     if (!key) return;
@@ -112,21 +284,21 @@ export function TimelapseCard() {
     setProgress(0);
     game.makingVideo = true;
     try {
-      const frames = await game.timelapse.store.frames(key, view);
-      const chronicle = await game.client.query<Chronicle>({ type: 'chronicle' });
-      const events = chronicle.events
-        .filter((e) => e.kind === 'milestone' || e.kind === 'disaster')
-        .map((e) => ({ tick: e.tick, label: eventLabel(e) }));
       const v = await makeTimelapseVideo({
-        frames,
+        frames: await game.timelapse.store.frames(key, view),
         seconds,
         cityName: city,
         overlays,
-        events,
+        events: await captions(game),
         music,
         onProgress: (p) => setProgress(p),
       });
-      setVideo({ ...v, url: URL.createObjectURL(v.blob) });
+      setVideo({
+        ...v,
+        url: URL.createObjectURL(v.blob),
+        poster: URL.createObjectURL(v.last),
+        tag: `${seconds}s-${view}`,
+      });
     } catch (e) {
       setWhy(e instanceof Error ? e.message : String(e));
     } finally {
@@ -134,165 +306,159 @@ export function TimelapseCard() {
       setProgress(null);
     }
   };
-  const busy = progress !== null;
-  const toggle = (k: keyof TimelapseOverlays) => setOverlays({ ...overlays, [k]: !overlays[k] });
-  const tag = `${seconds}s-${view}`;
+  const pct = Math.round((progress ?? 0) * 100);
+  const cant =
+    support && !support.video ? 'This browser can’t make videos. Chrome, Edge or Safari can.' : why;
   return (
-    <div class="modal-backdrop" data-testid="timelapse-card">
-      <div class="modal panel timelapse-modal">
-        <div class="milestone-kicker">City history</div>
-        <h2>Make a timelapse</h2>
-        {info && (
-          <p class="muted">
-            {info.frames[view]} frames of this view since {monthLabel(dateOf(info.startTick).totalMonths)}.
-          </p>
-        )}
-        <div class="timelapse-choices">
-          <div class="field">
-            <span>Length</span>
-            <div class="segmented" role="radiogroup">
-              {TIMELAPSE.lengths.map((s) => (
-                <button
-                  key={s}
-                  role="radio"
-                  aria-checked={seconds === s}
-                  class={seconds === s ? 'active' : ''}
-                  data-testid={`timelapse-length-${s}`}
-                  disabled={busy}
-                  onClick={() => setSeconds(s)}
-                >
-                  {s} s
-                </button>
-              ))}
-            </div>
-          </div>
-          <div class="field">
-            <span>View</span>
-            <div class="segmented" role="radiogroup">
-              {VIEWS.map((v) => (
-                <button
-                  key={v.id}
-                  role="radio"
-                  aria-checked={view === v.id}
-                  class={view === v.id ? 'active' : ''}
-                  data-testid={`timelapse-view-${v.id}`}
-                  disabled={busy}
-                  onClick={() => setView(v.id)}
-                >
-                  {v.name}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div class="field">
-            <span>On the video</span>
-            {(
-              [
-                ['name', 'The city’s name'],
-                ['date', 'The date'],
-                ['population', 'Population'],
-                ['events', 'Milestones and disasters'],
-              ] as const
-            ).map(([k, label]) => (
-              <label key={k} class="check">
-                <input
-                  type="checkbox"
-                  checked={overlays[k]}
-                  disabled={busy}
-                  data-testid={`timelapse-overlay-${k}`}
-                  onChange={() => toggle(k)}
-                />
-                <span>{label}</span>
-              </label>
-            ))}
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={music && !!support?.audio}
-                disabled={busy || !support?.audio}
-                data-testid="timelapse-music"
-                onChange={() => setMusic(!music)}
-              />
-              <span>
-                Music
-                {support && !support.audio && (
-                  <small class="muted"> (this browser can’t put sound in a video)</small>
-                )}
-              </span>
-            </label>
-          </div>
-        </div>
-        {support && !support.video && (
-          <p class="neg">This browser can’t make videos. Chrome, Edge or Safari can.</p>
-        )}
-        {busy && (
-          <div class="timelapse-progress" data-testid="timelapse-progress">
-            <div class="milestone-bar" aria-hidden="true">
-              <span style={{ width: `${Math.round((progress ?? 0) * 100)}%` }} />
-            </div>
-            <small class="muted">Making the video… {Math.round((progress ?? 0) * 100)} %</small>
-          </div>
-        )}
-        {why && (
-          <p class="neg" data-testid="timelapse-error">
-            {why}
-          </p>
-        )}
-        {video && (
-          <div class="timelapse-result" data-testid="timelapse-result">
-            <video
-              class="timelapse-video"
-              data-testid="timelapse-video"
-              src={video.url}
-              controls
-              playsInline
-              muted={!video.audio}
-            />
-            <small class="muted">
-              {video.seconds} s · {mb(video.blob.size)} · {video.ext.toUpperCase()}
-              {video.audio ? ' with music' : ''}
-            </small>
-            <div class="timelapse-actions">
+    <div class="modal-backdrop tlback" data-testid="timelapse-card">
+      <MenuScreen
+        icon={IconFilm}
+        tint="orange"
+        size="l"
+        class={`tlcard ${video ? 'made' : ''} ${busy ? 'busy' : ''}`}
+        title="Make a timelapse"
+        note={
+          info
+            ? `${city}, ${info.frames[view]} frames since ${monthLabel(dateOf(info.startTick).totalMonths)}`
+            : city
+        }
+        testid="timelapse-screen"
+        backTestid="timelapse-close"
+        back={close}
+        foot={
+          <>
+            {cant && (
+              <p class="grow swhy" role="alert" data-testid={why ? 'timelapse-error' : undefined}>
+                <IconAlert />
+                <span>{cant}</span>
+              </p>
+            )}
+            <button
+              class={`mbtn ${video ? '' : 'primary'}`}
+              data-testid="timelapse-make"
+              disabled={busy || !support?.video || (info?.frames[view] ?? 0) < 2}
+              onClick={() => void make()}
+            >
+              <IconFilm />
+              <span>{busy ? 'Making it…' : video ? 'Make another' : `Make a ${seconds} second video`}</span>
+            </button>
+            {video && (
               <button
-                class="btn active"
+                class="mbtn primary"
                 data-testid="timelapse-download"
                 onClick={() =>
-                  void shareOrDownload(video.blob, fileName(city, `timelapse-${tag}.${video.ext}`), city)
+                  void shareOrDownload(
+                    video.blob,
+                    fileName(city, `timelapse-${video.tag}.${video.ext}`),
+                    city,
+                  )
                 }
               >
-                Share or save the video
+                <IconInstall />
+                <span>{isPhone() ? 'Share or save' : 'Share or save the video'}</span>
               </button>
-              <button
-                class="btn"
-                data-testid="timelapse-first"
-                onClick={() => void shareOrDownload(video.first, fileName(city, 'first.jpg'), city)}
-              >
-                First picture
-              </button>
-              <button
-                class="btn"
-                data-testid="timelapse-last"
-                onClick={() => void shareOrDownload(video.last, fileName(city, 'last.jpg'), city)}
-              >
-                Last picture
-              </button>
+            )}
+          </>
+        }
+      >
+        <div class="tlstage" ref={stage}>
+          {video ? (
+            <div class="tlresult" data-testid="timelapse-result">
+              <video
+                class="tlscreen"
+                data-testid="timelapse-video"
+                src={video.url}
+                poster={video.poster}
+                controls
+                playsInline
+                muted={!video.audio}
+              />
+              <div class="tlunder">
+                <small>
+                  {video.seconds} s · {mb(video.blob.size)} · {video.ext.toUpperCase()}
+                  {video.audio ? ' with music' : ''}
+                </small>
+                <button
+                  class="mbtn quiet small"
+                  data-testid="timelapse-first"
+                  onClick={() => void shareOrDownload(video.first, fileName(city, 'first.jpg'), city)}
+                >
+                  <IconPicture />
+                  <span>First picture</span>
+                </button>
+                <button
+                  class="mbtn quiet small"
+                  data-testid="timelapse-last"
+                  onClick={() => void shareOrDownload(video.last, fileName(city, 'last.jpg'), city)}
+                >
+                  <IconPicture />
+                  <span>Last picture</span>
+                </button>
+              </div>
             </div>
-          </div>
-        )}
-        <div class="modal-actions">
-          <button class="btn" data-testid="timelapse-close" onClick={close} disabled={busy}>
-            Close
-          </button>
-          <button
-            class="btn active"
-            data-testid="timelapse-make"
-            disabled={busy || !support?.video || (info?.frames[view] ?? 0) < 2}
-            onClick={() => void make()}
-          >
-            {video ? 'Make another' : 'Make'}
-          </button>
+          ) : (
+            <Flipbook view={view} overlays={overlays} events={events} city={city} still={busy}>
+              {busy && (
+                <div class="tlprogress" role="status" data-testid="timelapse-progress">
+                  <strong>{pct} %</strong>
+                  <span class="tlbar" aria-hidden="true">
+                    <span style={{ width: `${pct}%` }} />
+                  </span>
+                  <span>Making the video…</span>
+                </div>
+              )}
+            </Flipbook>
+          )}
         </div>
-      </div>
+        <div class="tlchoices">
+          <Section title="How long?">
+            <Choices
+              label="Length"
+              value={seconds}
+              testid="timelapse-length"
+              disabled={busy}
+              onChange={setSeconds}
+              options={TIMELAPSE.lengths.map((s) => ({
+                id: s as number,
+                label: `${s} s`,
+                note: LENGTH_NOTES[s],
+              }))}
+            />
+          </Section>
+          <Section title="Which view?">
+            <Choices
+              label="View"
+              value={view}
+              testid="timelapse-view"
+              disabled={busy}
+              onChange={setView}
+              options={VIEWS}
+            />
+          </Section>
+          <Section title="On the video">
+            {ON_VIDEO.map((o) => (
+              <Toggle
+                key={o.key}
+                icon={o.icon}
+                label={o.label}
+                on={overlays[o.key]}
+                set={(v) => setOverlays({ ...overlays, [o.key]: v })}
+                disabled={busy}
+                testid={`timelapse-overlay-${o.key}`}
+              />
+            ))}
+            <Toggle
+              icon={IconMusic}
+              label="Music"
+              hint={support && !support.audio ? 'This browser can’t put sound in a video' : undefined}
+              on={music && !!support?.audio}
+              set={setMusic}
+              disabled={busy || !support?.audio}
+              testid="timelapse-music"
+            />
+          </Section>
+        </div>
+      </MenuScreen>
     </div>
   );
 }

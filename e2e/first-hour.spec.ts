@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, watchErrors } from './helpers';
-import { frames, placeFromToolbar, screen, settings, state } from './ui';
+import { findSpot, frames, screen, settings, state } from './ui';
 
 /**
  * What every new player met in their first hour (December 2026), where only a page can show it: a tool's
@@ -81,13 +81,19 @@ test('notices stand clear of the options of the tool in hand, and a new building
   await page.getByTestId('tool-power').click();
   await expect(page.getByTestId('place-wind')).toBeVisible();
   await expect(page.getByTestId('place-sunfield')).toHaveCount(0);
-
-  await placeFromToolbar(page, 'power', 'wind', [
-    [560, cz - 30],
-    [450, cz - 200],
-    [300, cz - 200],
-    [200, cz + 200],
-  ]);
+  // (Placed by hand: the shared step puts the tool away, and it is what stays with the tool out that counts.)
+  await page.getByTestId('place-wind').click();
+  const at = await findSpot(
+    page,
+    [
+      [450, cz - 30],
+      [170, cz - 30],
+      [360, cz + 30],
+    ],
+    'a turbine',
+  );
+  const spot = await screen(page, ...at);
+  await page.mouse.click(spot.x, spot.y);
   await expect(toast.filter({ hasText: 'Wind turbines built' })).toBeVisible();
   // The mouse hasn't moved: no footprint or hint over what it just built.
   await expect(page.getByTestId('tool-hint')).toHaveCount(0);
@@ -123,8 +129,15 @@ test('a pump in hand shows the ground water, and what it would give at the spot'
   await page.getByTestId('place-pump').click();
   await expect(page.getByTestId('map-legend')).toContainText('Groundwater');
   await expect(page.getByTestId('map-legend')).toContainText('Plenty of water');
-  const p = await screen(page, 450, cz - 200);
-  await page.mouse.move(p.x, p.y, { steps: 3 });
+  await findSpot(
+    page,
+    [
+      [450, cz - 30],
+      [170, cz - 30],
+      [360, cz + 30],
+    ],
+    'a pump',
+  );
   await expect(page.getByTestId('tool-hint')).toContainText(/about \d+ of 260 water here/);
   await page.screenshot({ path: 'test-results/first-hour-pump.png' });
   // Put away with the tool.

@@ -100,6 +100,12 @@ test('Meet a home and a passer-by, follow them, read what they write, save, and 
   await pickWalker(page, (x, y) => page.mouse.click(x, y));
   const passer = (await page.getByTestId('person-name').innerText()).trim();
   await expect(page.getByTestId('people-tags')).toContainText(passer.split(' ')[0]!);
+  // They get where they are going while the player is still reading: their card stays, to be followed from.
+  await page.evaluate(() => window.__game!.setSpeed(3));
+  await expect(page.getByTestId('car-trip')).toHaveCount(0, { timeout: 90_000 });
+  await page.evaluate(() => window.__game!.setSpeed(0));
+  await expect(page.getByTestId('inspector')).toContainText('Arrived');
+  await expect(page.getByTestId('person-name')).toHaveText(passer);
   const follow = page.getByTestId('person-follow');
   if (await follow.count()) await follow.click();
   await expect.poll(async () => (await people(page)).followed.length).toBe(passer === first ? 1 : 2);

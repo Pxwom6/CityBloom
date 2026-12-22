@@ -1,8 +1,9 @@
 // Dev: residents with names (City Life, feature 1): opens a saved town through the load screen, meets a
 // home's people and a walker, follows some, plays on, and photographs each step on a laptop, a phone
 // upright and a phone sideways, printing what the page says of them.
-// Usage: node scripts/dev/peopleshot.mjs <save.citybloom> <out> --url http://localhost:4273/
-//   [--only laptop,phone,sideways] [--months 14]
+// Usage: npx vite build --mode test --outDir dist-people && npx vite preview --outDir dist-people --port 4273 &
+//   node scripts/dev/peopleshot.mjs <save.citybloom> <out> [--url http://localhost:4273/]
+//   [--only laptop,phone,sideways] [--months 14]   (e.g. Saves/legacy/v34-coast.citybloom)
 import { chromium, devices } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { clickMain } from './menu.mjs';
@@ -38,8 +39,6 @@ try {
       await page.screenshot({ path: `${out}/${name}-${what}.png`, scale: touch ? 'device' : 'css' });
     };
     page.on('console', (m) => m.type() === 'error' && console.log(`${name} console:`, m.text()));
-    page.on('console', (m) => m.text().includes('[vite]') && console.log(m.text()));
-    page.on('framenavigated', (f) => console.log('navigated', f.url()));
     page.on('pageerror', (e) => console.log(`${name} page error:`, e.message));
     await page.addInitScript(() =>
       localStorage.setItem(

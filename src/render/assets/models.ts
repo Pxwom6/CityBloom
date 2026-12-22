@@ -7,6 +7,7 @@ import {
   ModelBuilder,
   NEAR_ONLY,
   SEASONAL,
+  SURF_CAR,
   SURF_GRASS,
   SURF_HEDGE,
   modelRng,
@@ -92,10 +93,12 @@ function yardTree(m: ModelBuilder, x: number, z: number, r: () => number): void 
 function parkedCar(m: ModelBuilder, x: number, z: number, alongZ: boolean, col: Color): void {
   const [hx, hz] = alongZ ? [0.9, 2.1] : [2.1, 0.9];
   const [cx, cz] = alongZ ? [0.8, 1.1] : [1.1, 0.8];
-  m.detail(NEAR_ONLY, () => {
-    m.box(x - hx, x + hx, 0.3, 1.0, z - hz, z + hz, col);
-    m.box(x - cx, x + cx, 1.0, 1.5, z - cz, z + cz, CAR_GLASS, col);
-  });
+  m.detail(NEAR_ONLY, () =>
+    m.tagged(SURF_CAR, () => {
+      m.box(x - hx, x + hx, 0.3, 1.0, z - hz, z + hz, col);
+      m.box(x - cx, x + cx, 1.0, 1.5, z - cz, z + cz, CAR_GLASS, col);
+    }),
+  );
 }
 
 /** Garden trees in the back yard (behind z1), if there's room. */

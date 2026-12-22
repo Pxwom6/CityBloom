@@ -85,10 +85,48 @@ for (const [device, orient, make] of cases) {
       await page.getByTestId('timelapse-open').tap();
       await expect(page.getByTestId('timelapse-card')).toBeVisible();
       await check(page, '[data-testid=timelapse-card]', `${tag} card`);
+      // The preview plays the frames kept, with only what will be written on the video.
+      const preview = page.getByTestId('timelapse-preview');
+      await expect(preview.locator('img')).not.toHaveCount(0);
+      await expect(preview).toContainText('Pocketton');
+      await page.getByTestId('timelapse-overlay-name').tap();
+      await expect(preview).not.toContainText('Pocketton');
+      await expect(preview).toContainText('residents');
+      await page.getByTestId('timelapse-overlay-name').tap();
+      await expect(preview).toContainText('Pocketton');
       await page.screenshot({ path: `docs/screenshots/m45-${tag}-card.png`, scale: 'css' });
-      if (!make) return;
+      if (!make) {
+        // With a keyboard: Tab goes round the card alone, and Space picks what it is on (it paused the city).
+        const card = page.getByTestId('timelapse-card');
+        const speed = () => page.evaluate(() => window.__game!.getTutorial().speed);
+        const before = await speed();
+        for (let i = 0; i < 16; i++) {
+          await page.keyboard.press('Tab');
+          expect(await card.evaluate((el) => el.contains(document.activeElement)), `Tab ${i + 1}`).toBe(true);
+        }
+        await page.getByTestId('timelapse-length-60').focus();
+        await page.keyboard.press('Space');
+        await expect(page.getByTestId('timelapse-length-60')).toHaveAttribute('aria-checked', 'true');
+        expect(await speed()).toBe(before);
+        // Escape closes the card alone, not the panel it came from; so does the phone's Back.
+        await page.keyboard.press('Escape');
+        await expect(card).toHaveCount(0);
+        await expect(page.getByTestId('timelapse-section')).toBeVisible();
+        await page.getByTestId('timelapse-open').tap();
+        await expect(card).toBeVisible();
+        await page.goBack();
+        await expect(card).toHaveCount(0);
+        await expect(page.getByTestId('timelapse-section')).toBeVisible();
+        return;
+      }
       await page.getByTestId('timelapse-length-15').tap();
       await page.getByTestId('timelapse-make').tap();
+      // Back waits for the video, and says so.
+      await expect(page.getByTestId('timelapse-progress')).toBeVisible();
+      await page.goBack();
+      await expect(page.getByTestId('timelapse-wait')).toBeVisible();
+      await page.getByTestId('timelapse-close').tap();
+      await expect(page.getByTestId('timelapse-card')).toBeVisible();
       await expect(page.getByTestId('timelapse-result')).toBeVisible({ timeout: 300_000 });
       await check(page, '[data-testid=timelapse-card]', `${tag} card with the video`);
       await videoLoaded(page, 'timelapse-video');

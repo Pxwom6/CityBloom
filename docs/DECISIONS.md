@@ -3421,3 +3421,14 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *Why a building stands empty is worked out, not recorded*: it is the mood people would have moving back in.
 - *"No police yet" is a note under 150 residents and "worth a look" from there*; the ore, oil and ground water maps go
   away with the tool that brought them.
+- *Anything lying on the ground asks `world.ground`, not `heightAt`*: the lawn is drawn as flat 8 m triangles, and the
+  sim's smooth ground differs from it by up to a metre on steep hills, so roads, paint, rails and zones sank into it.
+  Buildings are seated and footed on the drawn ground in the client only, so saves and goldens stay put.
+- *Zone cells glow while zoning* rather than being unlit, so the daytime look is unchanged; a bridge deck within 0.4 m
+  of the ground is let down onto it, so the road meets its junction.
+- *Flashes follow "Soften flashes" alone*, which starts on where the system asks for less motion, so a player can still
+  turn it off; shaking stops for either (`src/render/calm.ts`). While paused nothing shakes and no lightning strikes;
+  rain, snow and water still move, and a fire still crackles.
+- *Fog never hides more than about half of what the camera looks at*: the whole-city view was a blank sheet in it.
+- *Medium averages its corner shading over a 4 by 4 tile* instead of blurring it, which costs far less; the shading fades
+  out from 900 to 1,800 m. A street name is left out rather than written across a building.

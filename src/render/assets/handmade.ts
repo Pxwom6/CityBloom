@@ -15,7 +15,7 @@ import {
   type BakedUnit,
 } from '../../models/baked';
 import { ROLES, type Role } from '../../models/spec';
-import { SURF_GRASS, SURF_HEDGE, modelRng, type ModelData } from './builder';
+import { SURF_CAR, SURF_GRASS, SURF_HEDGE, modelRng, type ModelData } from './builder';
 import { PALETTES } from './models';
 
 /**
@@ -527,7 +527,7 @@ function pitsOn(model: BakedModel, copies: Copy[]): number[] {
   return out;
 }
 
-/** A box's top and four sides (no bottom), each wound to face out. */
+/** A box's top and four sides (no bottom), each wound to face out; `tag` its surface (SURF_CAR). */
 function soupBox(
   out: Soup,
   x0: number,
@@ -537,10 +537,11 @@ function soupBox(
   z0: number,
   z1: number,
   col: Color,
+  tag = 0,
 ): void {
   const q = (a: number[], b: number[], c: number[], d: number[]) => {
-    out.tri(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, c[0]!, c[1]!, c[2]!, col, 0, 0);
-    out.tri(a[0]!, a[1]!, a[2]!, c[0]!, c[1]!, c[2]!, d[0]!, d[1]!, d[2]!, col, 0, 0);
+    out.tri(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, c[0]!, c[1]!, c[2]!, col, tag, 0);
+    out.tri(a[0]!, a[1]!, a[2]!, c[0]!, c[1]!, c[2]!, d[0]!, d[1]!, d[2]!, col, tag, 0);
   };
   q([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]);
   q([x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]);
@@ -607,8 +608,18 @@ function yard(
         const cx = left + (b + 0.5) * bay;
         const cz = (zLo + zHi) / 2;
         const col = PALETTES.cars[Math.floor(r() * PALETTES.cars.length)]!;
-        soupBox(out, cx - 0.85, cx + 0.85, y + 0.3, y + 1.0, cz - 2.05, cz + 2.05, col);
-        soupBox(out, cx - 0.75, cx + 0.75, y + 1.0, y + 1.48, cz - 1.05, cz + 1.05, PALETTES.carGlass);
+        soupBox(out, cx - 0.85, cx + 0.85, y + 0.3, y + 1.0, cz - 2.05, cz + 2.05, col, SURF_CAR);
+        soupBox(
+          out,
+          cx - 0.75,
+          cx + 0.75,
+          y + 1.0,
+          y + 1.48,
+          cz - 1.05,
+          cz + 1.05,
+          PALETTES.carGlass,
+          SURF_CAR,
+        );
       }
     });
   } else if (kind === 'I') {

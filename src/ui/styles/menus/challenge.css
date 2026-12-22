@@ -1,1 +1,1682 @@
 /* The weekly challenge, Send it in and Make a timelapse (the menu refresh, docs/plans/menu-refresh.md); the shared pieces are ../menus.css. */
+
+/* The pieces that stand outside a menu screen (in a city's brief, its history, over its foot) wear the
+   menus' orange too. (The same values as in ../menus.css: tests/menuTints.test.ts) */
+:is(.cfacts, .crun, .tlsection) {
+  --tint: #bd570a;
+  --tint-deep: #a34e0c;
+  --tint-soft: rgba(189, 87, 10, 0.13);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ——— The weekly challenge: a poster for the week, and the board beside it ——— */
+.cscreen .mscreen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+.cposter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+/* A long board scrolls past the poster (its `top`, for one taller than its room: `usePosterStays`). */
+.cscreen .cposter {
+  position: sticky;
+  top: 0;
+}
+.cposter-art {
+  --sun: 50% 74%;
+  position: relative;
+  border-radius: 20px;
+  background:
+    repeating-conic-gradient(
+      from 4deg at var(--sun),
+      rgba(255, 247, 224, 0.34) 0 9deg,
+      transparent 9deg 18deg
+    ),
+    radial-gradient(90% 120% at var(--sun), #fff4d2 0%, #ffd48a 34%, #f8a552 72%, #ee8a3a 100%);
+  box-shadow: inset 0 0 0 1px rgba(120, 60, 10, 0.18);
+  overflow: hidden;
+}
+.cposter-art .mapstage {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.cposter-art .mapstage canvas {
+  height: clamp(11.5rem, calc(var(--vh) * 27.5), 20rem);
+  margin-top: -2.6rem;
+}
+/* A week picked by hand has more to say: a smaller map, so its twist and terms are in sight too. */
+.cposter.pinned .mapstage canvas {
+  height: clamp(8rem, calc(var(--vh) * 16), 13rem);
+}
+.cposter.pinned .goals.n4 .cfact {
+  padding-block: 0.35rem;
+}
+.cposter-art .mapstage-name {
+  display: none;
+}
+.cposter-name {
+  position: relative;
+  z-index: 1;
+  min-height: 5rem;
+  padding: 0.95rem 7rem 0 1.15rem;
+  color: #4d2403;
+  pointer-events: none;
+}
+.cposter-name h3 {
+  color: inherit;
+  font-size: 1.7rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.cposter-name p {
+  margin: 0.3rem 0 0;
+  max-width: 24rem;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.cposter-pin {
+  display: inline-block;
+  margin-top: 0.45rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 99px;
+  background: #4d2403;
+  color: #ffe9c4;
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+/* The days left: a sticker on the poster's corner. */
+.cposter-left {
+  position: absolute;
+  right: 0.9rem;
+  top: 0.9rem;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 50%;
+  background: #fffdf8;
+  color: var(--tint-deep);
+  box-shadow:
+    0 0 0 3px var(--tint) inset,
+    0 3px 0 rgba(77, 36, 3, 0.28);
+  transform: rotate(8deg);
+  pointer-events: none;
+}
+.cposter-left strong {
+  font-family: var(--font-display);
+  font-size: 1.95rem;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.cposter-left.over strong {
+  font-size: 1.3rem;
+}
+.cposter-left span {
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  line-height: 1.15;
+}
+.cposter-brief {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cposter.waiting .cposter-art {
+  height: clamp(13rem, calc(var(--vh) * 36), 24rem);
+  animation: mpick-wait 1.2s ease-in-out infinite alternate;
+}
+
+/* What it asks: the twist on a ribbon, the goals big, then what there is to do it with. (On the brief too.) */
+.cfacts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.cfacts h3,
+.scenario-modal .cfacts h3 {
+  margin: 0 0 -0.15rem;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -0.005em;
+  text-transform: none;
+}
+.cfacts .ctwist {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  border-radius: 14px;
+  background: var(--tint-deep);
+  color: #fff;
+  font-size: var(--font-size-md);
+  line-height: 1.3;
+}
+.ctwist svg {
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  color: #ffd48a;
+}
+.ctwist strong {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+.ctwist strong::after {
+  content: '.';
+}
+/* Side by side while each tile's words fit in it; else over more than one line. */
+.cfact-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cfact {
+  display: flex;
+  flex: 1 1 5rem;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: #fff;
+}
+.cfact svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--tint-deep);
+}
+.cfact > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cfact strong {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+.cfact strong b {
+  font-weight: inherit;
+}
+.goals .cfact strong b {
+  white-space: nowrap;
+}
+.cfact strong i {
+  font-size: 0.8em;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cfact small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.25;
+}
+.goals .cfact {
+  gap: 0.75rem;
+  border-color: transparent;
+  background: var(--tint-soft);
+}
+.goals.n4 .cfact {
+  flex-basis: calc(50% - 0.3rem);
+}
+.goals .cfact svg {
+  width: 2.7rem;
+  height: 2.7rem;
+  padding: 0.5rem;
+  border-radius: 13px;
+  background: var(--tint-deep);
+  color: #fff;
+}
+.goals .cfact strong {
+  font-size: 1.45rem;
+}
+.goals .cfact small {
+  color: var(--tint-deep);
+  font-weight: 650;
+}
+.goals .cfact.words strong {
+  font-size: 1.05rem;
+}
+/* One goal alone: its number and its name on one line, as big as they go. */
+.goals.n1 .cfact > span {
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+}
+.goals.n1 .cfact:not(.words) strong {
+  font-size: 1.9rem;
+}
+.goals.n1 .cfact small {
+  font-size: 1.15rem;
+}
+.cfacts .mmore > button {
+  margin-block: -0.35rem;
+}
+.cfacts .mmore > div {
+  padding-top: 0.2rem;
+}
+.cscore {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.3rem 0.8rem;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+.cscore li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.cscore b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cscore .most {
+  margin-top: 0.2rem;
+  padding-top: 0.4rem;
+  border-top: 2px dashed var(--color-border);
+  font-weight: 650;
+}
+
+/* The board: a podium, then the rest. */
+.cboard,
+.cgroups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.cgroups {
+  gap: var(--space-2);
+}
+.crows {
+  --gold: linear-gradient(180deg, #ffdf7a, #f2b632);
+  --silver: linear-gradient(180deg, #e6ecf2, #b7c3cf);
+  --bronze: linear-gradient(180deg, #f3c8a1, #d5925a);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.4rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cplace {
+  container-type: inline-size;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  text-align: center;
+}
+.cplace.p1 {
+  grid-column: 2;
+}
+.cplace.p2 {
+  grid-column: 1;
+}
+.cplace.p3 {
+  grid-column: 3;
+}
+/* Name and points stand over the step, which carries the place and Watch. */
+.cplace .cname {
+  order: 1;
+  max-width: 100%;
+  font-weight: 700;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cplace.long .cname {
+  font-size: var(--font-size-sm);
+}
+.cplace .cpoints {
+  order: 2;
+  gap: 0.25em;
+  margin-bottom: 0.4rem;
+  font-size: min(1rem, 19cqi);
+}
+.cplace .crank {
+  order: 3;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border-radius: 14px 14px 0 0;
+  background: var(--metal);
+  color: #3a2a10;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  line-height: 1;
+}
+.cplace .mbtn,
+.cplace .cnorun {
+  order: 4;
+  width: 100%;
+}
+.p1 {
+  --metal: var(--gold);
+}
+.p2 {
+  --metal: var(--silver);
+}
+.p3 {
+  --metal: var(--bronze);
+}
+.p1 .crank {
+  height: 5.4rem;
+  font-size: 2.3rem;
+}
+.p2 .crank {
+  height: 4.1rem;
+}
+.p3 .crank {
+  height: 3.1rem;
+}
+.p1 .cname {
+  font-size: 1.08rem;
+}
+.crank svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-bottom: -0.9rem;
+}
+/* Too narrow for its word, a step's Watch is the play button alone: the word goes to a second line, out
+   of sight below. */
+.cplace .mbtn {
+  --h: 2.5rem;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: var(--h);
+  padding: 0 0.4rem;
+  border-width: 0;
+  border-radius: 0 0 14px 14px;
+  overflow: hidden;
+}
+.cplace .mbtn > * {
+  margin-block: calc((var(--h) - 1.25rem) / 2);
+  line-height: 1.25rem;
+}
+.cplace .cnorun {
+  height: 0.7rem;
+  border-radius: 0 0 14px 14px;
+  background: var(--metal);
+  filter: brightness(0.86);
+}
+.cplace.open .cname {
+  margin-bottom: 0.4rem;
+  color: var(--color-text-muted);
+}
+.cplace.open .crank {
+  border: 2px dashed var(--color-border-strong);
+  border-radius: 14px;
+  background: none;
+  color: var(--color-text-muted);
+}
+.cpoints {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+.cpoints .challenge-check {
+  color: #1f7a45;
+  font-weight: 800;
+}
+.cpoints .challenge-check:empty {
+  display: none;
+}
+.cname em {
+  margin-left: 0.35rem;
+  padding: 0 0.4rem;
+  border-radius: 99px;
+  background: var(--tint-deep);
+  color: #fff;
+  font-size: var(--font-size-sm);
+  font-style: normal;
+  font-weight: 650;
+}
+.crow {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.9rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--m-card);
+  background: #fff;
+}
+.crow.you {
+  border: 2px solid var(--tint);
+  background: var(--tint-soft);
+}
+.crow .crank {
+  color: var(--color-text-muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.crow .cname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.crow .cnorun,
+.crow .mbtn {
+  width: 5.6rem;
+}
+.crow .mbtn {
+  padding-inline: 0.4rem;
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
+  color: var(--tint-deep);
+}
+.crows.waiting .cplace {
+  animation: mpick-wait 0.9s ease-in-out infinite alternate;
+}
+.crows.waiting .cname {
+  visibility: hidden;
+}
+.cfirst {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+.cfirst .crows {
+  align-self: stretch;
+}
+.cfirst strong {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+}
+.cagain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.cagain .mbtn {
+  align-self: center;
+}
+.cboard > .mbtn.quiet {
+  align-self: center;
+}
+.cboard > p {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+.clast {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 14px;
+  background: #fff3d1;
+  color: #5a3c05;
+}
+.clast svg {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.clast span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Friends: a group is its code. */
+.cgroup-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cgroup {
+  appearance: none;
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
+  border: 2px dashed var(--color-border-strong);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.cgroup.active {
+  border-color: var(--tint);
+  border-style: solid;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+}
+.cgroup-tools {
+  display: inline-flex;
+  margin-left: auto;
+}
+.cgroup-tools .mbtn {
+  padding-inline: 0.6rem;
+}
+.cmade {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  background: #fff3d1;
+  color: #5a3c05;
+}
+.cmade strong {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.cgroup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.cgroup-join {
+  display: flex;
+  flex: 1 1 17rem;
+  gap: 0.5rem;
+}
+.cgroup-join input {
+  text-transform: uppercase;
+}
+.cgroup-join input::placeholder {
+  text-transform: none;
+}
+.cgroup-actions > .mbtn {
+  flex: 1 1 auto;
+}
+.cgroup-actions .neg {
+  flex: 1 1 100%;
+  margin: 0;
+}
+/* The words of a tab keep to one line: at a large interface size they stop growing at the bar's width. */
+:is(.cscreen, .sscreen) .mtabs {
+  container-type: inline-size;
+}
+:is(.cscreen, .sscreen) .mtabs button {
+  padding-inline: 0.2rem;
+  font-size: min(1rem, 6cqi);
+  white-space: nowrap;
+}
+.sscreen .mtabs button {
+  flex-basis: auto;
+  font-size: min(1rem, 5.4cqi);
+}
+.mscreen-foot > .cbest {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+}
+.cbest span {
+  color: var(--color-text-muted);
+}
+.cscreen .mscreen-foot .primary {
+  min-width: 9.5rem;
+  font-size: 1.15rem;
+}
+
+/* ——— A challenge city's end ——— */
+.cendback {
+  padding: var(--space-3);
+}
+.cend-lid {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  flex: none;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  background:
+    repeating-conic-gradient(from 4deg at 50% 30%, rgba(30, 12, 0, 0.13) 0 9deg, transparent 9deg 18deg),
+    linear-gradient(180deg, var(--tint), var(--tint-deep));
+  color: #fff;
+  text-align: center;
+}
+.cend-lid .mscreen-badge {
+  width: 3.8rem;
+  height: 3.8rem;
+  margin-bottom: 0.4rem;
+}
+.cend-lid .mscreen-badge svg {
+  width: 2.3rem;
+  height: 2.3rem;
+}
+.cend-lid p {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.cend .mscreen-body {
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
+.cend-score {
+  margin: 0;
+  text-align: center;
+  line-height: 1;
+}
+.cend-score strong {
+  font-family: var(--font-display);
+  font-size: 3.4rem;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--tint-deep);
+}
+.cend-score small {
+  color: var(--color-text-muted);
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+.cend-line {
+  margin: 0;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+.cend-post {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+.cend-post .mfield {
+  flex: 1 1 11rem;
+}
+.cend-post .mbtn {
+  min-height: 2.75rem;
+}
+.cend-reply {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 14px;
+  font-weight: 650;
+}
+.cend-reply svg {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.cend-reply.ok {
+  background: #dff3e6;
+  color: #17603a;
+}
+.cend-reply.bad {
+  background: #fbe5e1;
+  color: #96291d;
+}
+.cend .mscreen-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.cend .mscreen-foot .mbtn {
+  min-height: 2.75rem;
+}
+.cend .mscreen-foot .quiet {
+  grid-column: 1 / -1;
+}
+/* A phone held sideways has little height: a slim lid, and the buttons in one row. */
+#ui[data-phone][data-orient='landscape'] .cend {
+  width: min(34rem, 100%);
+}
+#ui[data-phone][data-orient='landscape'] .cend-lid {
+  padding: var(--space-2);
+}
+#ui[data-phone][data-orient='landscape'] .cend-lid .mscreen-badge {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .cend .mscreen-foot {
+  grid-template-columns: repeat(3, 1fr);
+}
+#ui[data-phone][data-orient='landscape'] .cend .mscreen-foot .quiet {
+  grid-column: auto;
+}
+#ui[data-phone][data-orient='landscape'] .cend .mscreen-body {
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+#ui[data-phone][data-orient='landscape'] .cend-score strong {
+  font-size: 2.4rem;
+}
+
+/* ——— Watching a run: a bar along the foot of the city ——— */
+.crun {
+  --m-card: 14px;
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  z-index: var(--z-panel);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.6rem 0.8rem;
+  border-radius: 20px;
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  box-shadow:
+    0 14px 36px rgba(12, 20, 32, 0.32),
+    0 3px 0 rgba(12, 20, 32, 0.14);
+  pointer-events: auto;
+}
+.crun-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 14px;
+  background: var(--tint);
+  color: #fff;
+}
+.crun-badge svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.crun-who {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 14rem;
+}
+.crun-bar {
+  height: 0.55rem;
+  border-radius: 99px;
+  background: var(--color-surface-sunken);
+  overflow: hidden;
+}
+.crun-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tint);
+}
+.crun-result {
+  font-weight: 650;
+}
+.crun-result.ok {
+  color: #17603a;
+}
+.crun-result.bad {
+  color: #96291d;
+}
+.crun-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+#ui[data-phone] .crun {
+  flex-wrap: wrap;
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+  max-width: calc(100vw - 1rem);
+}
+#ui[data-phone][data-orient='portrait'] .crun {
+  width: calc(100vw - 1rem);
+}
+#ui[data-phone][data-orient='portrait'] .crun-buttons {
+  flex: 1 1 100%;
+}
+#ui[data-phone][data-orient='portrait'] .crun-buttons .mbtn {
+  flex: 1;
+}
+#ui[data-phone] .crun-badge {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .crun {
+  flex-wrap: nowrap;
+}
+#ui[data-phone][data-orient='landscape'] .crun-buttons {
+  flex: none;
+}
+
+/* ——— Narrow windows and phones ——— */
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .cscreen .mscreen-body {
+  display: flex;
+  align-items: stretch;
+}
+#ui[data-phone][data-orient='landscape'] .cscreen .mscreen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .cscreen .cposter {
+  position: static;
+}
+#ui[data-phone] .cposter-art {
+  min-height: 0;
+}
+#ui[data-phone] .cposter-art .mapstage canvas {
+  height: clamp(9.5rem, calc(var(--vh) * 27), 15rem);
+  margin-top: -1.6rem;
+}
+#ui[data-phone] .cposter-name {
+  min-height: 0;
+  padding: 0.8rem 5.9rem 0 1rem;
+}
+#ui[data-phone] .cposter-name h3 {
+  font-size: 1.35rem;
+}
+#ui[data-phone] .cposter-left {
+  right: 0.7rem;
+  top: 0.7rem;
+  width: 4.8rem;
+  height: 4.8rem;
+}
+#ui[data-phone] .cposter-left strong {
+  font-size: 1.6rem;
+}
+/* Three little tiles across a phone: the picture over the words. */
+#ui[data-phone] .terms .cfact {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.5rem 0.6rem;
+}
+#ui[data-phone] .terms .cfact strong {
+  font-size: 1rem;
+}
+#ui[data-phone] .goals.n1 .cfact:not(.words) strong {
+  font-size: 1.7rem;
+}
+#ui[data-phone] .goals:not(.n1) .cfact:not(.words) strong {
+  font-size: 1.25rem;
+}
+#ui[data-phone] .goals:not(.n1) .cfact svg {
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0.4rem;
+}
+#ui[data-phone] .goals:not(.n1) .cfact {
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+#ui[data-phone] .goals.n3 .cfact,
+#ui[data-phone][data-orient='landscape'] .goals.n4 .cfact {
+  flex-basis: 100%;
+}
+/* A name has the room: in the list, Watch is its play button alone. */
+#ui[data-phone] .crow {
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto auto;
+}
+#ui[data-phone] .crow .cname {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#ui[data-phone] .crow :is(.mbtn, .cnorun) {
+  width: 44px;
+  padding: 0;
+}
+#ui[data-phone] .crow .mbtn span {
+  display: none;
+}
+#ui[data-phone] .cplace .mbtn {
+  --h: max(2.5rem, 44px);
+}
+#ui[data-phone] .cgroup-actions > .mbtn {
+  flex: 1 1 100%;
+}
+#ui[data-phone][data-orient='landscape'] :is(.cboard, .scall) .mempty {
+  gap: 0.3rem;
+  padding: 0.8rem;
+}
+#ui[data-phone][data-orient='landscape'] :is(.cboard, .scall) .mempty > span {
+  display: none;
+}
+#ui[data-phone] :is(.cgroup, .cgroup-join input, .cend-post input) {
+  min-height: 44px;
+}
+#ui[data-phone] .cscreen .mscreen-foot > .cbest {
+  flex: 1 1 9rem;
+}
+#ui[data-phone][data-orient='portrait'] .cscreen .mscreen-foot > .cbest {
+  flex: 1 1 100%;
+}
+#ui[data-phone][data-orient='portrait'] .cscreen .mscreen-foot .mbtn {
+  flex: 1;
+}
+
+/* ——— Send it in ——— */
+/* (One height for its three tabs, so the bar doesn't move from under the pointer.) */
+.sscreen {
+  height: min(100%, 47rem);
+}
+#ui[data-phone] .sscreen {
+  height: 100%;
+}
+.sscreen .mscreen-body {
+  gap: var(--space-4);
+}
+.sform {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.sscreen :is(.sform, .scall) {
+  flex: 1 0 auto;
+}
+/* An idea or a building: the picture beside the words. */
+.sform > .mchoices {
+  container-type: inline-size;
+}
+.sform > .mchoices button {
+  flex-direction: row;
+  gap: min(0.6rem, 3cqi);
+}
+.sform > .mchoices strong {
+  font-size: min(1rem, 5.2cqi);
+  white-space: nowrap;
+}
+.skinds {
+  gap: 0.5rem;
+}
+/* (Over two lines when the words are too big for one.) */
+.skinds .mchoices {
+  display: flex;
+  flex-wrap: wrap;
+}
+.skinds .mchoices button {
+  flex: 1 1 3rem;
+  gap: 0.25rem;
+  min-height: 4.6rem;
+}
+.skinds .mchoices svg {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+.skinds .mchoices button.active svg {
+  color: var(--tint);
+}
+.scols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4) var(--space-5);
+}
+.scol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.sscreen ::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+.sscreen textarea {
+  min-height: 8.6rem;
+}
+.sshot {
+  display: block;
+  width: 100%;
+  max-height: 7.2rem;
+  border: 5px solid #fff;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 4px 12px rgba(20, 30, 40, 0.18);
+  object-fit: cover;
+}
+.smodels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-height: 11rem;
+  padding: 2px;
+  overflow: auto;
+}
+.smodels button {
+  appearance: none;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.9rem;
+  border: 2px solid var(--color-border);
+  border-radius: var(--m-card);
+  background: #fff;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.smodels button.active {
+  border-color: var(--tint);
+  background: var(--tint-soft);
+}
+.sturn {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #cfe4f2, #eef4ea);
+  overflow: hidden;
+}
+.sturn canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+.sturn > svg {
+  width: 4rem;
+  height: 4rem;
+  color: var(--tint);
+}
+.schecked,
+.soffline {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+.schecked {
+  color: var(--color-text-muted);
+}
+.schecked svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--tint);
+  stroke-width: 3;
+}
+.soffline {
+  align-items: center;
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  background: #fff3d1;
+  color: #5a3c05;
+  font-size: var(--font-size-md);
+}
+.soffline svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.scall {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.scall > .mempty {
+  flex: 1;
+  justify-content: center;
+}
+.scall > .mbtn {
+  align-self: center;
+}
+.mscreen-foot > .sprivate {
+  margin: 0;
+}
+.mscreen-foot > .swhy {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: #a83224;
+  font-weight: 650;
+}
+.swhy svg {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+}
+/* What will be sent: a postcard, its stamp the kind of thing it is. */
+.spreview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.scard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 8px 22px rgba(40, 52, 66, 0.14);
+}
+.scard dl {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin: 0;
+  min-width: 0;
+}
+.scard dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.scard dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.scard .title dd {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.scard .sshot {
+  max-height: 14rem;
+}
+.scard .stext {
+  white-space: pre-wrap;
+}
+.sright {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-left: var(--space-4);
+  border-left: 2px dashed var(--color-border);
+}
+.sright small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: right;
+}
+.sstamp {
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 4.2rem;
+  height: 4.8rem;
+  border: 0.35rem solid var(--tint-soft);
+  outline: 2px dotted var(--tint);
+  outline-offset: 1px;
+  background: var(--tint);
+  color: #fff;
+  transform: rotate(3deg);
+}
+.sstamp svg {
+  width: 2.3rem;
+  height: 2.3rem;
+}
+.spromise {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spromise li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+.spromise svg {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  color: var(--tint);
+}
+/* What I sent, and what was accepted. */
+.slist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.slist li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: #fff;
+}
+.slist.waiting li {
+  height: 4.2rem;
+  animation: mpick-wait 0.9s ease-in-out infinite alternate;
+}
+.skind {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 13px;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+}
+.skind svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.swhat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.swhat strong {
+  font-weight: 700;
+  line-height: 1.25;
+}
+.swhat small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.sstatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  padding: 0 0.8rem 0 0.6rem;
+  border-radius: 99px;
+  background: var(--color-surface-sunken);
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+.sstatus svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.seen .sstatus {
+  background: #dcebf7;
+  color: #1d5f95;
+}
+.accepted .sstatus {
+  background: var(--tint-deep);
+  color: #fff;
+}
+.sreply {
+  position: relative;
+  grid-column: 2 / -1;
+  justify-self: start;
+  margin: 0.3rem 0 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 4px 14px 14px;
+  background: var(--tint-soft);
+  overflow-wrap: anywhere;
+}
+.sreply span {
+  display: block;
+  color: var(--tint-deep);
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+.declined .sreply {
+  background: var(--color-surface-sunken);
+}
+.declined .sreply span {
+  color: var(--color-text-muted);
+}
+#ui:is([data-width='xs']:not([data-phone]), [data-phone][data-orient='portrait']) :is(.scols, .scard) {
+  grid-template-columns: minmax(0, 1fr);
+}
+#ui[data-width='xs']:not([data-phone]) .sshot {
+  max-height: 14rem;
+}
+#ui:is([data-width='xs']:not([data-phone]), [data-phone][data-orient='portrait']) .sright {
+  padding: var(--space-3) 0 0;
+  border: 0;
+  border-top: 2px dashed var(--color-border);
+}
+#ui[data-phone][data-orient='portrait'] .slist li {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+#ui[data-phone][data-orient='portrait'] .slist :is(.sstatus, .sreply) {
+  grid-column: 2;
+  justify-self: start;
+}
+#ui[data-phone] .skinds .mchoices {
+  gap: 0.35rem;
+}
+#ui[data-phone] .skinds .mchoices button {
+  min-height: 4.2rem;
+  padding: 0.3rem 0.1rem;
+}
+#ui[data-phone] .skinds .mchoices strong {
+  font-size: var(--font-size-sm);
+}
+#ui[data-phone] .smodels button,
+#ui[data-phone] .sscreen input[type='text'] {
+  min-height: 44px;
+}
+#ui[data-phone] .sscreen :is(input[type='text'], textarea) {
+  font-size: max(16px, 1rem);
+}
+#ui[data-phone][data-orient='portrait'] .sscreen .mscreen-foot > .grow {
+  flex: 1 1 100%;
+}
+#ui[data-phone][data-orient='portrait'] .sscreen .mscreen-foot .mbtn {
+  flex: 1;
+}
+
+/* ——— Make a timelapse: its line in City history, then the card ——— */
+.tlsection {
+  --m-card: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.75rem;
+  margin-bottom: var(--space-3);
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: #fff;
+}
+.tlsection-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 13px;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+}
+.tlsection-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.tlsection-text {
+  display: flex;
+  flex: 1 1 9rem;
+  flex-direction: column;
+  min-width: 0;
+}
+.tlsection-text small {
+  text-wrap: balance;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.tlsection .mbtn {
+  font-size: var(--font-size-md);
+}
+.tlsection .note {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.tlback {
+  padding: var(--space-4);
+}
+/* (The whole card holds the focus when it opens; what a key moves to has the ring.) */
+.tlback:focus {
+  outline: none;
+}
+.tlcard .mscreen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(17rem, 1fr);
+  align-items: start;
+}
+.tlcard.made .mscreen-body {
+  grid-template-columns: minmax(0, 1.9fr) minmax(17rem, 1fr);
+}
+.tlstage {
+  min-width: 0;
+}
+@media (min-height: 560px) {
+  .tlstage {
+    position: sticky;
+    top: 0;
+  }
+}
+.tlscreen {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  background: #20283a;
+  box-shadow:
+    0 0 0 5px #20283a,
+    0 12px 28px rgba(20, 28, 46, 0.35);
+  overflow: hidden;
+}
+.tlstage {
+  padding: 5px;
+}
+.tlflip {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+}
+.tlflip img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+.tlflip img.on {
+  visibility: visible;
+}
+/* As `drawOverlays` writes them on the video, in shares of its width. */
+.tlplate {
+  position: absolute;
+  padding: 0.7cqw 1.4cqw;
+  border-radius: 1.4cqw;
+  background: rgba(20, 28, 24, 0.55);
+  color: #fff;
+  font-size: 2.6cqw;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.tlplate.name {
+  left: 2cqw;
+  top: 2cqw;
+  max-width: 60cqw;
+}
+.tlplate.name b,
+.tlplate.name i {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tlplate.name b {
+  font-size: 3.4cqw;
+  line-height: 1.25;
+}
+.tlplate.name i {
+  font-size: 2.3cqw;
+  font-style: normal;
+  font-weight: 500;
+}
+.tlplate.people {
+  right: 2cqw;
+  top: 2cqw;
+}
+.tlplate.caption {
+  left: 50%;
+  bottom: 2cqw;
+  transform: translateX(-50%);
+  color: #ffe9a8;
+}
+/* The film under the picture, its holes along both edges. */
+.tlstrip {
+  --hole: linear-gradient(90deg, transparent 0 0.3rem, #fffdf8 0.3rem 0.7rem, transparent 0.7rem 1rem)
+    repeat-x;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin-top: 1.4rem;
+  padding: 0.85rem 0.5rem;
+  border-radius: 10px;
+  background:
+    var(--hole) 0 0.25rem / 1rem 0.32rem,
+    var(--hole) 0 calc(100% - 0.25rem) / 1rem 0.32rem,
+    #20283a;
+}
+.tlstrip img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 4px;
+  object-fit: cover;
+  opacity: 0.62;
+}
+.tlstrip img.on {
+  opacity: 1;
+  outline: 3px solid #ffb84d;
+}
+#ui[data-phone] .tlstrip {
+  display: none;
+}
+.tlprogress {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: rgba(32, 24, 16, 0.62);
+  color: #fff;
+}
+.tlprogress strong {
+  font-family: var(--font-display);
+  font-size: 3rem;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.tlbar {
+  width: min(16rem, 70%);
+  height: 0.8rem;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+.tlbar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #fff;
+  transition: width 200ms linear;
+}
+.tlunder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.25rem;
+  padding-top: 0.8rem;
+}
+.tlunder small {
+  flex: 1 1 8rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.tlchoices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.tlchoices .msection {
+  gap: 0.45rem;
+}
+.tlchoices .mtoggle {
+  min-height: 2.9rem;
+  padding-block: 0.3rem;
+}
+.tlcard.busy .mscreen-back {
+  opacity: 0.55;
+}
+#ui[data-phone] .tlback {
+  padding: var(--space-2);
+}
+/* One column only in a window taller than it is wide (or nearly): in a low one the picture took all of it. */
+@media (max-aspect-ratio: 5/4) {
+  #ui:is([data-width='s'], [data-width='xs']) .tlcard .mscreen-body {
+    display: flex;
+    align-items: stretch;
+  }
+  #ui:is([data-width='s'], [data-width='xs']) .tlstage {
+    position: static;
+  }
+}
+#ui[data-phone][data-orient='landscape'] .tlcard .mscreen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+#ui[data-phone][data-orient='landscape'] .tlstage {
+  position: sticky;
+  top: 0;
+}
+#ui[data-phone][data-orient='portrait'] .tlcard .mscreen-foot .grow {
+  flex: 1 1 100%;
+}
+#ui[data-phone][data-orient='portrait'] .tlcard .mscreen-foot .mbtn {
+  flex: 1 1 auto;
+}
+#ui[data-phone] .tlcard .mscreen-foot .mbtn {
+  padding-inline: 0.8rem;
+}
+#ui[data-phone] .tlunder small {
+  flex: 1 1 100%;
+}
+#ui[data-phone] .tlunder .mbtn:first-of-type {
+  margin-left: -0.8rem;
+}
+#ui[data-phone] .tlcard .mtoggle {
+  min-height: 44px;
+}
+#ui[data-phone] .tlsection .mbtn {
+  min-height: 44px;
+}
+
+/* The city's notices and its milestone's banner go behind these two cards (they stay in the bell's
+   list): they stood over the card's name, the button that makes the video, and a phone's final score. */
+#ui:has(:is(.tlback, .cendback)) :is(.toasts, .milestone-banner) {
+  z-index: calc(var(--z-modal) - 1);
+}

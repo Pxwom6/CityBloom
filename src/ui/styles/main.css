@@ -1630,14 +1630,20 @@ body {
     margin-top: 3px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .guide-pointer {
-    animation: none;
-  }
-}
 [data-guide] {
   position: relative;
   animation: guide-pulse 1.4s var(--ease-out) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-pointer.above,
+  .guide-pointer.below {
+    animation: none;
+  }
+  /* The ring stands still round the button instead of pulsing. */
+  [data-guide] {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(255, 176, 0, 0.9);
+  }
 }
 @keyframes guide-pulse {
   0%,
@@ -2904,6 +2910,12 @@ body {
     0 0 3px rgba(255, 255, 255, 0.95),
     0 0 6px rgba(255, 255, 255, 0.8);
   white-space: nowrap;
+  animation: street-label-in 0.25s ease-out;
+}
+@keyframes street-label-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* City panel: progress, policies, achievements (M10) */

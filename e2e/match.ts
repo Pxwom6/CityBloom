@@ -125,6 +125,8 @@ export async function hostMatch(
   if (o.mode === 'race' && o.target) await press(`match-target-${o.target}`);
   await press('match-minutes-1');
   if (o.chat) await press('match-chat');
+  // (Hosting on this computer is under "Another way to host".)
+  if (o.kind === 'p2p') await press('match-more');
   await press(`match-host-${o.kind}`);
   await p.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
   const m = await until(p, (x) => !!x.invite && x.phase === 'lobby', 'the match to open');

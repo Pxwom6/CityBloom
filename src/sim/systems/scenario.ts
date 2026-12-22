@@ -332,8 +332,13 @@ function finish(
   sc.reason = reason;
   const months = Math.ceil((sc.end - sc.start) / TICKS_PER_MONTH - 1e-9);
   const figures = monthFigures(sim);
-  if (won)
-    sc.stars = 1 + def.stars.filter((r) => starMet(r, months, (g) => goalValue(sim, g, figures))).length;
+  // Each star rule is a star of its own; the event says which were met ('10': the first only).
+  let rules = '';
+  if (won) {
+    const met = def.stars.map((r) => starMet(r, months, (g) => goalValue(sim, g, figures)));
+    sc.stars = 1 + met.filter(Boolean).length;
+    rules = met.map((m) => (m ? '1' : '0')).join('');
+  }
   // A weekly challenge's score (M44), kept with the city: its goals' progress, the win and the months
   // left, and its extra measure.
   const ch = challengeDef(sim);
@@ -345,7 +350,11 @@ function finish(
       won,
       months,
     );
-  sim.events.push({ kind: won ? 'scenarioWon' : 'scenarioLost', id: sc.stars, info: { reason } });
+  sim.events.push({
+    kind: won ? 'scenarioWon' : 'scenarioLost',
+    id: sc.stars,
+    info: won ? { reason, rules } : { reason },
+  });
 }
 
 /** As each month closes (after the ledger, history and elections): check the goals and the clock. */

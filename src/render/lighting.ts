@@ -182,6 +182,11 @@ const KEYS: Key[] = [
   },
 ];
 
+/** How much of the sun's own disc shows through the cloud, in the sky and on the water: next to none in a storm. */
+export function sunThrough(overcast: number): number {
+  return 1 - 0.92 * Math.min(1, Math.max(0, overcast));
+}
+
 const MOON = new Vector3(-0.35, 0.85, 0.4).normalize();
 /** What the ground bounces up by season (spring, summer, autumn, winter) and under snow. */
 const GROUNDS = [new Color('#8a9a5a'), new Color('#86955a'), new Color('#a08a58'), new Color('#8c8a72')];
@@ -364,7 +369,7 @@ export class Lighting {
     u.uHorizon!.value.copy(this.horizon);
     // No stars through cloud or fog, and no sun disc behind the cloud.
     u.uClear!.value = (1 - smoothstep(0.1, 0.7, oc)) * (1 - smoothstep(0.1, 0.6, w.fog ?? 0));
-    u.uSunColor!.value.copy(this.sunColor).multiplyScalar(1 - 0.92 * oc);
+    u.uSunColor!.value.copy(this.sunColor).multiplyScalar(sunThrough(oc));
   }
 
   /**

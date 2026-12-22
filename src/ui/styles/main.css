@@ -6536,6 +6536,10 @@ body {
   width: 44px;
   height: 44px;
 }
+/* (A long title beside it squeezed a sheet's × to half its width.) */
+#ui[data-phone] :is(aside.panel, .atom-countdown) > header .btn.icon {
+  flex: none;
+}
 #ui[data-phone] input[type='range'] {
   min-height: 44px;
 }

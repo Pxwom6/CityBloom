@@ -80,7 +80,7 @@ export function pwa(opts: PwaOptions = {}): Plugin {
       // The boot screen says what the first visit costs (M49), before the version is hashed.
       const bytes = firstDownload(out, files);
       const index = join(out, 'index.html');
-      writeFileSync(index, readFileSync(index, 'utf8').replace('__FIRST_DOWNLOAD__', sizeText(bytes)));
+      writeFileSync(index, readFileSync(index, 'utf8').replaceAll('__FIRST_DOWNLOAD__', sizeText(bytes)));
       const hash = createHash('sha256');
       for (const f of files) hash.update(f).update(readFileSync(join(out, f)));
       const version = hash.digest('hex').slice(0, 12);

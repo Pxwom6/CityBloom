@@ -33,7 +33,7 @@ export function randomSeed(): string {
     .padStart(6, '0');
 }
 
-function ago(iso: string): string {
+export function ago(iso: string): string {
   const s = (Date.now() - Date.parse(iso)) / 1000;
   if (!Number.isFinite(s)) return '';
   if (s < 60) return 'just now';

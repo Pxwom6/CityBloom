@@ -16,6 +16,21 @@ export function widthClass(rem: number): WidthClass {
   return rem < 60 ? 'xs' : rem < 68 ? 's' : rem < 78 ? 'm' : 'l';
 }
 
+/** What stands beside a menu, by the town (`#ui[data-beside]`). */
+export type BesideClass = 'none' | 'menu';
+
+/**
+ * Whether there's room beside the main menu (27 rem) for notices, in a window `rem` wide in scaled rem:
+ * `none` in a narrow window or on a phone, where they go under the name. (A media query's rem doesn't grow
+ * with the interface size; this does.)
+ */
+export function besideClass(rem: number, phone: boolean): BesideClass {
+  return phone || rem < 56 ? 'none' : 'menu';
+}
+
+/** A window lower than this in scaled rem (`#ui[data-short]`) has the main menu closer together. */
+export const SHORT_BELOW_REM = 45;
+
 /**
  * `#ui[data-bars]`: `compact` below the width the bottom toolbar needs, when it wraps onto two rows
  * and the top bar folds its lesser buttons into the More menu; `tight` up to the width a scenario's

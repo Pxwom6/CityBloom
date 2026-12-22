@@ -1,6 +1,7 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { IconBack, IconTick } from '../icons';
+import { useNoticesClear } from './notices';
 
 /**
  * What every menu screen is built from (the menu refresh, docs/plans/menu-refresh.md): a frame like the lid
@@ -33,6 +34,7 @@ export function MenuScreen(p: {
   children: ComponentChildren;
 }) {
   const Badge = p.icon;
+  useNoticesClear();
   return (
     <div
       class={`mscreen mscreen-${p.size ?? 'm'} ${p.class ?? ''}`}

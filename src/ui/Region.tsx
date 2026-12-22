@@ -26,6 +26,8 @@ import { IconRegion } from './icons';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import { regionRejoin } from '../client/profile';
+import { giftWords } from '../client/regionWords';
+import { copyText } from '../client/copyText';
 
 /**
  * The region (M23): the neighbouring towns, what they'll trade, the deals made with them, and the
@@ -525,6 +527,7 @@ function SharedRegion() {
   }
   const v = link.view;
   const p = v?.project;
+  const away = link.state !== 'in';
   const mine = p ? (p.by[link.slot] ?? 0) : 0;
   const host = p?.host ? v?.cities.find((c) => c.slot === p.host)?.name : null;
   return (
@@ -532,17 +535,13 @@ function SharedRegion() {
       <h3>
         {v?.name ?? 'Shared region'} <span class="room-code">{game.regionCode}</span>
       </h3>
-      <p class="muted">
-        Friends join with their own cities: Region → Join, with the code{' '}
-        <strong data-testid="region-invite">{game.regionInvite}</strong>
-        {game.regionInvite && (
-          <>
-            {' '}
-            (<span class="region-link">{inviteLink(game.regionInvite).replace('?join=', '?region=')}</span>)
-          </>
-        )}
-        . {link.state === 'reconnecting' ? 'Reconnecting…' : ''}
-      </p>
+      <p class="muted">Friends join with their own cities: send them the link, or the code to type here.</p>
+      {game.regionInvite && <RegionInvite invite={game.regionInvite} />}
+      {away && (
+        <p class="room-line" data-testid="region-line">
+          Reconnecting…
+        </p>
+      )}
       {p && (
         <div class="region-project" data-testid="region-project">
           <h4>{p.name}</h4>
@@ -569,10 +568,12 @@ function SharedRegion() {
                   key={a}
                   class="btn"
                   data-testid={`region-give-${a}`}
+                  disabled={away}
+                  title={away ? 'Reconnecting to the region' : undefined}
                   onClick={() =>
                     void link.contribute(a).then((r) => {
-                      if (r.ok) game.toast(`You gave ${formatMoney(r.cost)} to ${p.name}`, 'ok', 3000);
-                      else game.toast(r.reason, 'bad', 4000);
+                      const said = giftWords(r, p.name);
+                      game.toast(said.text, said.tone, r.ok && !r.info ? 3000 : 6000);
                     })
                   }
                 >
@@ -591,6 +592,37 @@ function SharedRegion() {
         Leave the region
       </button>
     </section>
+  );
+}
+
+/** A shared region's invite: the link to copy, and the code to read out or type, both to select. */
+function RegionInvite({ invite }: { invite: string }) {
+  const [copied, setCopied] = useState(false);
+  const link = inviteLink(invite).replace('?join=', '?region=');
+  return (
+    <>
+      <div class="invite">
+        <input
+          readOnly
+          value={link}
+          class="region-link"
+          data-testid="region-link"
+          aria-label="Invite link"
+          onFocus={(e) => (e.target as HTMLInputElement).select()}
+          onKeyDown={(e) => e.stopPropagation()}
+        />
+        <button
+          class="btn"
+          data-testid="region-copy"
+          onClick={() => void copyText(link).then((ok) => setCopied(ok))}
+        >
+          {copied ? 'Copied' : 'Copy link'}
+        </button>
+      </div>
+      <p class="muted region-invite-code">
+        Or the code to type: <strong data-testid="region-invite">{invite}</strong>
+      </p>
+    </>
   );
 }
 

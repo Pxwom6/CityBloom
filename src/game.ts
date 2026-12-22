@@ -21,7 +21,7 @@ import { StreetLabels } from './client/labels';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
-import { writeSlot } from './client/saves';
+import { newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
 import { loadWarModels } from './client/models';
 import { formatNumber } from './ui/hooks';
 import {
@@ -70,7 +70,7 @@ import { P2PHost, p2pConnect, wallClock } from './net/p2p';
 import { webSocketLink, type Link } from './net/link';
 import { RegionRoom, MemoryRegionStore, type RegionMeta } from '../relay/region';
 import { codeKind, formatInvite, inviteProblem, makeCode, makeKey, parseInvite } from '../relay/protocol';
-import type { RegionReport } from './sim/systems/region';
+import type { RegionGift, RegionReport } from './sim/systems/region';
 import { RegionOps, resolveOp } from './client/ops';
 import { AtomRegion } from './client/atomRegion';
 import { AtomUi, type WarTab } from './client/atomUi';
@@ -89,6 +89,9 @@ import { commandShape, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
 import type { PresenceMark } from './render/presence';
 import { loadProfile, storedProfile } from './client/profile';
+import { places } from './client/places';
+import { AUTO, inFriendsRoom, isAutosave, newCity, ownCopy, type PageCity } from './client/autosave';
+import { cutWords } from './client/matchWords';
 import {
   DRAW_DISTANCE_PARAMS,
   QUALITY_PARAMS,
@@ -840,6 +843,8 @@ export class Game {
     },
     notify: () => this.notify(),
     rematch: (next) => this.toNextRound(next),
+    place: (at) => this.keepMatchPlace(at),
+    figures: () => this.client.query<RegionReport>({ type: 'regionReport' }),
     ...(IS_TEST_BUILD ? { log: (line: string) => console.info(`[match] ${line}`) } : {}),
   });
   /** In the battle viewer, a replay of a live battle: how its run ended against the battle as fought. */
@@ -959,6 +964,7 @@ export class Game {
         return s;
       },
       cityName: () => this.world.stats.cityName,
+      gifts: () => this.client.query<RegionGift[]>({ type: 'regionGifts' }),
       thumb: () => this.thumbnail(),
       battle: (input, meta) => this.takeBattle(input, meta),
       op: (o) => this.takeOp(o),
@@ -1202,7 +1208,10 @@ export class Game {
     this.friends.attach(link);
     this.atomRegion.attach(link);
     this.replays.attach(link);
-    if (this.match.active) this.match.attach(link);
+    if (this.match.active) {
+      this.match.invite ||= formatInvite({ code, key });
+      this.match.attach(link);
+    }
     // The race among friends is in the notification log, and the bomb in hand, a launch, a bomb fired
     // or fallen are red alerts (`raceNotice`); any other line of the room's is a toast.
     link.onNotice = (t) => {
@@ -1251,8 +1260,10 @@ export class Game {
     // Until it's in, a failure is the caller's to report (one toast, not two).
     let started = false;
     link.onChange = () => {
-      // The city's place in the region travels with the city, in its saves (F6).
-      if (link.slot && link.secret) {
+      // The city's place in the region travels with the city, in its saves (F6). Only while it stands
+      // there: a link says a last word after the player has left, which would tie the city to the region
+      // again. (A match's city stands in no region: its place is the tab's, `MatchSession`.)
+      if (this.region === link && link.state !== 'closed' && link.slot && link.secret && !this.match.active) {
         keepRegionSecret(code, link.slot, link.secret);
         this.boundRegion = {
           invite: formatInvite({ code, key }),
@@ -1267,8 +1278,10 @@ export class Game {
       } else if (link.state !== 'in') welcomed = false;
       if (link.state === 'closed' && this.region === link) {
         // A quick match whose region went (its peer-to-peer host left): it ends here as it stood.
-        if (this.match.active && started) this.match.closed(link.error ?? 'The match’s region closed');
-        if (link.error && started) this.toast(link.error, 'bad', 8000);
+        const inMatch = this.match.active;
+        const told = inMatch && started && this.match.closed(link.error ?? 'The match has closed');
+        if (link.error && started && !told)
+          this.toast(inMatch ? cutWords(link.error, this.match.kind) : link.error, 'bad', 8000);
         // The region shut for good (its host left it): the city's saves no longer name it (F10). One
         // that no longer exists is let go too, if it's the one the city is bound to (M37: its fair
         // clock would otherwise hold the city's war clock for good).
@@ -1277,6 +1290,8 @@ export class Game {
           (link.missing && this.boundRegion && parseInvite(this.boundRegion.invite)?.code === code)
         )
           this.forgetRegion();
+        // A region in its host's browser that can't be found again won't answer for a gift either.
+        else if (codeKind(code) === 'p2p') void this.client.command({ type: 'giftsBack' });
         this.leaveRegion(false);
       }
       this.notify();
@@ -1286,8 +1301,13 @@ export class Game {
     this.notify();
   }
 
-  /** The city no longer stands in its region: drop the binding its saves carry, and its secret (F6). */
-  private forgetRegion(): void {
+  /**
+   * The city no longer stands in its region: drop the binding its saves carry, and its secret (F6). Money
+   * it gave the great work that the region never answered for is its own again, once the link has had its
+   * last word (`left`).
+   */
+  private forgetRegion(left: Promise<void> = Promise.resolve()): void {
+    void left.catch(() => undefined).then(() => this.client.command({ type: 'giftsBack' }));
     const bound = this.boundRegion;
     const code = bound ? parseInvite(bound.invite)?.code : null;
     if (bound && code) forgetRegionSecret(code, bound.slot);
@@ -1306,17 +1326,20 @@ export class Game {
     this.friends.detach();
     this.atomRegion.detach();
     this.replays.detach();
+    const inMatch = this.match.active;
     this.match.detach();
-    link?.leave();
+    const left = link?.leave();
     // A region in this browser closes with it, and its cities are told (F10).
     this.regionHost?.close(
-      `${loadProfile().name}’s region closed: it ran in their browser. Your city keeps its neighbours as they last were.`,
+      inMatch
+        ? `${loadProfile().name} left, and the match ran in their browser: it ends here.`
+        : `${loadProfile().name}’s region closed: it ran in their browser. Your city keeps its neighbours as they last were.`,
     );
     this.regionHost = null;
     this.regionHub = null;
     if (say) {
       // Left for good: the city's saves no longer name the region.
-      this.forgetRegion();
+      this.forgetRegion(left);
       this.toast('Your city left the region: its neighbours stay as they last were.', 'info', 6000);
     }
     this.notify();
@@ -1427,6 +1450,41 @@ export class Game {
     );
   }
 
+  /** Where this page's place in its match is kept for a later tab (`places.ts`). */
+  private matchPlace: { code: string; slot: number } | null = null;
+
+  /**
+   * Keep this page's place in its match, so that a reload (or a phone closing the page) comes back to
+   * it as the same player: in the tab, with the address leading there, and for a later tab. A
+   * peer-to-peer host's region goes with the page: its record is kept in the tab, to open again from.
+   */
+  private keepMatchPlace(at: MatchSession | null): void {
+    const code = at && parseInvite(at.invite)?.code;
+    if (!at || !code) {
+      saveMatchSession(null);
+      if (this.matchPlace) places.forget('match', this.matchPlace.code, this.matchPlace.slot);
+      this.matchPlace = null;
+      history.replaceState(history.state, '', location.pathname);
+      return;
+    }
+    saveMatchSession({ ...at, ...(this.regionHub ? { hub: this.regionHub.record() } : {}) });
+    if (!this.regionHub) {
+      this.matchPlace = { code, slot: at.slot };
+      places.keep('match', code, at.slot, at, this.match.isHost);
+    }
+    history.replaceState(
+      history.state,
+      '',
+      `${location.pathname}?match=${encodeURIComponent(at.invite)}&again=1`,
+    );
+  }
+
+  /** The page is going: a match it runs for the others is kept as it stands now, for the reload. */
+  keepMatchHub(): void {
+    const at = this.regionHub && this.match.session(this.match.info?.round);
+    if (at) saveMatchSession({ ...at, hub: this.regionHub!.record() });
+  }
+
   /**
    * Keep the match city as an ordinary save (M43): its fast start goes (`endMatch`), it's saved to a
    * new slot, and the player may carry on with it (the match's result stays on screen until then).
@@ -1496,7 +1554,14 @@ export class Game {
       return false;
     }
     try {
-      const mp = await Multiplayer.host(kind, this.client, loadProfile(), this.world.stats.cityName);
+      // The room starts at the speed the city was at (before a menu paused it), a paused one paused.
+      const mp = await Multiplayer.host(
+        kind,
+        this.client,
+        loadProfile(),
+        this.world.stats.cityName,
+        this.speedBeforeMenu ?? this.speed,
+      );
       this.attachNet(mp);
       await mp.session.start();
       this.toast(
@@ -1585,11 +1650,21 @@ export class Game {
     this.notify();
   }
 
+  /**
+   * The city on this page, as its saves know it: whose the autosave is (`autosave.ts`). Set where a city
+   * is opened or joined; one founded here is new.
+   */
+  city: PageCity = newCity();
+  /** The slot this page last saved to: where the city is opened again from. */
+  savedIn: string | null = null;
+
   /** Stop sharing (the others carry on, unless this browser was the room). */
   leaveRoom(say = true): void {
     const mp = this.net;
     if (!mp) return;
     this.net = null;
+    // From here on it's a city of its own: going back to the room later mustn't write over it.
+    this.city = ownCopy(this.city, this.world.stats.tick);
     this.roomModels.detach();
     mp.leave();
     this.client.setSpeed(0);
@@ -2605,12 +2680,17 @@ export class Game {
     if (this.lessonTown && slot === 'auto') return false;
     // Likewise a quick match's city (M43): kept only when the player chooses to.
     if (this.match.active && !this.match.kept && slot === 'auto') return false;
-    // A weekly challenge city (M44) autosaves to a slot of its own, leaving the player's city alone.
-    const auto = slot === 'auto';
+    // A weekly challenge city (M44) autosaves to a slot of its own, leaving the player's city alone (a
+    // friend's challenge played in their room is the friend's: it goes with the autosaves).
+    const auto = slot === AUTO;
     const challenge = this.challengeDef;
-    if (challenge && auto) {
+    if (challenge && auto && !inFriendsRoom(this.city)) {
       slot = 'challenge';
       label = `Challenge, week ${challenge.week + 1}`;
+    } else if (!auto && isAutosave(slot)) {
+      // An autosave set aside is another city's, never the place for a save by hand.
+      slot = newSlotId();
+      label = undefined;
     }
     if (this.saving) return false;
     this.saving = true;
@@ -2625,7 +2705,14 @@ export class Game {
       // And the players' own models its buildings wear, so it opens anywhere with them (M46).
       const models = this.buildings.forSave(this.looksInCity());
       if (models.length) s.meta.models = models;
-      const info = await writeSlot(slot, s, label);
+      // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
+      s.meta.city = this.city.id;
+      let info: SlotInfo;
+      if (slot === AUTO) {
+        info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
+        this.city = { ...this.city, wrote: info.savedAt };
+      } else info = await writeSlot(slot, s, label);
+      this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
       if (!auto) {
         this.slot = slot;
@@ -3101,12 +3188,12 @@ export class Game {
       this.toast('That battle’s replay isn’t kept in this browser.', 'info');
       return;
     }
-    const slot = this.slot ?? 'auto';
+    const slot = this.slot ?? AUTO;
     if (!this.readOnly && !(await this.saveTo(slot, undefined, true))) {
       this.toast('The city couldn’t be saved first, so the battle can’t be shown now.', 'bad');
       return;
     }
-    location.href = `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(slot)}`;
+    location.href = `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`;
   }
 
   /**
@@ -3421,7 +3508,9 @@ export class Game {
     if (w.forces && now - this.ownerAt > 1000) {
       this.ownerAt = now;
       const host = this.net?.session.players.find((p) => p.host);
-      this.renderer.units.owner = this.net ? (host?.color ?? 0) : (storedProfile()?.color ?? 0);
+      // (In a region, the colour the region has it by, which may not be the one asked for.)
+      const mine = this.region?.view?.cities.find((c) => c.slot === this.region!.slot)?.color;
+      this.renderer.units.owner = this.net ? (host?.color ?? 0) : (mine ?? storedProfile()?.color ?? 0);
     }
     if (this.mode !== 'menu') this.atomFrame(now);
     // A timelapse frame, when one is due, drawn before the player's own (M45).

@@ -38,6 +38,8 @@ export const PAGE_ONLY: ReadonlySet<CommandType> = new Set<CommandType>([
   'cheat',
   'regionUpdate',
   'contributeProject',
+  'settleGift',
+  'giftsBack',
   'editMap',
   'setMapEntry',
   'setMapInfo',
@@ -341,6 +343,8 @@ const CHECKS: Record<CommandType, Check> = {
   },
   regionUpdate: () => 'Only your own game passes on the region’s news',
   contributeProject: () => 'Only a city in a shared region pays into its project',
+  settleGift: () => 'Only your own game hears from the region',
+  giftsBack: () => 'Only your own game hears from the region',
   addModule: (c) =>
     isInt(c.civic) && typeof c.module === 'string' && MODULE.has(c.module)
       ? { type: 'addModule', civic: c.civic, module: c.module }

@@ -1,5 +1,6 @@
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import type { SaveFile } from '../sim/save';
+import { AUTO, planAutosave, tooMany, type PageCity } from './autosave';
 
 /**
  * Save storage: gzip-compressed JSON in IndexedDB (one record per slot), plus export/import as
@@ -22,6 +23,9 @@ export interface SlotInfo {
   bytes: number;
   /** A weekly challenge city (M44): its week, and whether its challenge has ended. */
   challenge?: { week: number; done: boolean };
+  /** Whose save it is (`SaveMeta.city`), and the scenario it's a try at. Older records have neither. */
+  city?: string;
+  scenario?: string;
 }
 
 interface SlotRecord extends SlotInfo {
@@ -89,9 +93,9 @@ export function newSlotId(): string {
   return `s${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 }
 
-export async function writeSlot(slot: string, save: SaveFile, label?: string): Promise<SlotInfo> {
+function slotRecord(slot: string, save: SaveFile, label?: string): SlotRecord {
   const data = encodeSave(save);
-  const rec: SlotRecord = {
+  return {
     slot,
     label: label?.trim() || defaultLabel(slot, save.meta.cityName),
     cityName: save.meta.cityName,
@@ -100,11 +104,62 @@ export async function writeSlot(slot: string, save: SaveFile, label?: string): P
     savedAt: save.meta.savedAt,
     bytes: data.byteLength,
     ...(save.meta.challenge ? { challenge: { ...save.meta.challenge } } : {}),
+    ...(save.meta.city ? { city: save.meta.city } : {}),
     data,
   };
+}
+
+const infoOf = ({ data: _data, ...info }: SlotRecord): SlotInfo => info;
+
+export async function writeSlot(slot: string, save: SaveFile, label?: string): Promise<SlotInfo> {
+  const rec = slotRecord(slot, save, label);
   await tx('readwrite', (s) => s.put(rec));
-  const { data: _data, ...info } = rec;
-  return info;
+  return infoOf(rec);
+}
+
+/**
+ * Autosave the city on this page (`autosave.ts` has the rules): another city's autosave is put aside
+ * under its own name and this one written in a single transaction, so a page closed halfway through
+ * (a phone's, most likely) leaves both or neither moved, and never loses one.
+ */
+export async function writeAutosave(me: PageCity, save: SaveFile, scenario?: string): Promise<SlotInfo> {
+  const rec: SlotRecord = { ...slotRecord(AUTO, save), ...(scenario ? { scenario } : {}) };
+  const db = await openDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const t = db.transaction(STORE, 'readwrite');
+      t.oncomplete = () => resolve();
+      t.onerror = t.onabort = () => reject(t.error ?? new Error('IndexedDB request failed'));
+      const s = t.objectStore(STORE);
+      const get = (slot: string, then: (r: SlotRecord | undefined) => void) => {
+        const req = s.get(slot) as IDBRequest<SlotRecord | undefined>;
+        req.onsuccess = () => then(req.result);
+      };
+      get(AUTO, (current) =>
+        get(`${AUTO}-${me.id}`, (mine) => {
+          const write = (before?: SlotRecord) => {
+            const plan = planAutosave(me, rec.cityName, current, (name) => (name === me.id ? mine : before));
+            Object.assign(rec, { slot: plan.slot, label: plan.label });
+            if (plan.drop) s.delete(plan.drop);
+            if (plan.aside && current) s.put({ ...current, ...plan.aside });
+            s.put(rec);
+            // Another one in the list: the ones past keeping go. (A friend's room's own is always new or its own.)
+            if (!plan.aside && (plan.slot === AUTO || mine)) return;
+            const all = s.getAll() as IDBRequest<SlotRecord[]>;
+            all.onsuccess = () => tooMany(all.result.map(infoOf)).forEach((slot) => s.delete(slot));
+          };
+          const first = planAutosave(me, rec.cityName, current, (name) =>
+            name === me.id ? mine : undefined,
+          );
+          if (first.aside && first.aside.city !== me.id) get(first.aside.slot, write);
+          else write();
+        }),
+      );
+    });
+  } finally {
+    db.close();
+  }
+  return infoOf(rec);
 }
 
 export async function readSlot(slot: string): Promise<SaveFile | null> {

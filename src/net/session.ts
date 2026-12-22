@@ -23,7 +23,8 @@ import {
 } from '../../relay/protocol';
 import type { SharedMessage } from '../client/simClient';
 import type { SimDriver } from './driver';
-import type { Permission } from '../sim/rules';
+import { TokenBucket } from '../../relay/limits';
+import { permsOf, setPerms, type Permission } from '../sim/rules';
 import type { Link } from './link';
 import { decodeSnapshot, encodeSnapshot, SnapshotAssembler } from './snapshot';
 
@@ -54,6 +55,33 @@ export interface SessionOptions {
 /** What a guest sees when the room in the host's browser has gone with it (F10). */
 export const HOST_GONE =
   'The host’s game has closed, and the room with it: it ran in their browser. This copy of the city is yours to play on your own.';
+
+/** What a player is told of a command the room never got, and of one nobody can answer for (`Waiting`). */
+export const NOT_REACHED = 'The connection dropped before this reached the room: try it again';
+const NO_ANSWER = 'before the room answered: see whether it’s there, and try again if not';
+
+/** How long a command may go unanswered after a fresh copy of the city, which may hold it already (ms). */
+const COPY_WAIT = 5_000;
+/** A change of the host's the room hasn't shown yet is asked again this often (ms), this many times. */
+const ASK_AGAIN = 1_500;
+const ASK_TRIES = 6;
+
+/** A command sent to the room and not yet done here. */
+interface Waiting {
+  resolve(r: CommandResult): void;
+  /** The room has ordered it: this game's sim will say how it went. */
+  ordered: boolean;
+  /** The connection it was sent on has gone. */
+  dropped?: true;
+  /**
+   * When a fresh copy of the city was loaded over this one (ms). The command may be in that copy, whose
+   * events are never applied here, so nothing will say.
+   */
+  copied?: number;
+}
+
+const samePerms = (a: readonly Permission[], b: readonly Permission[]): boolean =>
+  a.length === b.length && a.every((p) => b.includes(p));
 
 export interface NetNotice {
   text: string;
@@ -91,14 +119,30 @@ export class RoomSession {
   allowed = 0;
   /** Why the session ended, if it did. */
   error: string | null = null;
+  /** The room has nobody by this player's name to come back to: removed by the host, or the room is gone. */
+  gone = false;
   /** Who the city is waiting for, if anyone ("Waiting for Sam…"). */
   waitingFor: string | null = null;
 
   private link: Link | null = null;
   private chain: Promise<void> = Promise.resolve();
   private assembler = new SnapshotAssembler();
-  private nextRef = 1;
-  private pending = new Map<number, (r: CommandResult) => void>();
+  /**
+   * The next command's number. Not from 1: a player back in a later page is sent the events of the one
+   * before too, and theirs would answer for this page's.
+   */
+  private nextRef = 1 + Math.floor(Math.random() * 1e9);
+  private pending = new Map<number, Waiting>();
+  /** Back in the room with the events missed on their way: what isn't among them never got there. */
+  private missed = false;
+  /** The room as it last said, and what the host has asked players may do that it hasn't shown yet. */
+  private said: RoomInfo | null = null;
+  private asked = new Map<number, { perms: Permission[]; at: number; tries: number }>();
+  /** Players who came in while this one was here, still loading the city; and any being caught up. */
+  private newcomers = new Set<number>();
+  private resynced = new Set<number>();
+  /** Lines of chat, as the room takes them (one a second, three at once), a shade slower. */
+  private lines: TokenBucket;
   private sums: [number, string][] = [];
   private lastStatus = { tick: -1, at: 0, visible: true };
   private clockAcc = 0;
@@ -135,6 +179,7 @@ export class RoomSession {
   ) {
     this.now = opts.now ?? (() => performance.now());
     this.tps = opts.ticksPerSecond ?? SPEED_TICKS_PER_SECOND;
+    this.lines = new TokenBucket(0.9, 3, this.now());
     if (opts.rejoin) {
       this.you = opts.rejoin.id;
       this.secret = opts.rejoin.secret;
@@ -226,6 +271,7 @@ export class RoomSession {
   private dropped(why: string): void {
     this.link = null;
     if (this.state === 'closed') return;
+    for (const w of this.pending.values()) if (!w.ordered) w.dropped = true;
     if (!this.you) return this.fail(`The connection closed: ${why}`);
     if (this.state !== 'reconnecting') this.notice('Reconnecting…', 'warn');
     this.state = 'reconnecting';
@@ -248,9 +294,21 @@ export class RoomSession {
     this.unsub?.();
     this.unsub = null;
     this.driver.unshare();
-    for (const r of this.pending.values()) r({ ok: false, reason: 'Not connected to the room' });
-    this.pending.clear();
+    this.settle(() => 'Not connected to the room');
     this.changed();
+  }
+
+  /** Answer the commands `why` has a reason for: nothing else will. */
+  private settle(why: (w: Waiting) => string | null): number {
+    let n = 0;
+    for (const [ref, w] of [...this.pending]) {
+      const reason = why(w);
+      if (reason === null) continue;
+      this.pending.delete(ref);
+      w.resolve({ ok: false, reason });
+      n++;
+    }
+    return n;
   }
 
   private stopTimers(): void {
@@ -285,16 +343,35 @@ export class RoomSession {
       case 'welcome':
         this.you = m.you;
         this.secret = m.secret;
-        this.room = m.room;
+        this.takeRoom(m.room);
+        for (const p of m.players)
+          if (p.joining && p.id !== m.you && !this.players.some((x) => x.id === p.id))
+            this.newcomers.add(p.id);
         this.players = m.players;
-        if (m.join === 'upload') this.upload();
-        else if (m.join === 'snapshot') {
+        this.missed = m.join === 'events';
+        if (m.join === 'upload') {
+          // An older room starts every city at 1×: at the speed this one had, before its time moves.
+          const speed = this.opts.create?.speed;
+          if (speed !== undefined && m.room.speed !== speed) this.setSpeed(speed);
+          this.upload();
+        } else if (m.join === 'snapshot') {
           this.state = 'joining';
           this.changed();
         } else this.playing();
         return;
       case 'ev':
-        for (const e of m.list) if (e.seq > this.lastSeq) this.lastSeq = e.seq;
+        for (const e of m.list) {
+          if (e.seq > this.lastSeq) this.lastSeq = e.seq;
+          const w =
+            e.ev.kind === 'cmd' && e.ev.by === this.you ? this.pending.get(e.ev.ref ?? -1) : undefined;
+          if (w) w.ordered = true;
+        }
+        if (this.missed) {
+          // Everything ordered while the line was down is in this message: the rest never arrived.
+          this.missed = false;
+          if (this.settle((w) => (w.dropped && !w.ordered && w.copied === undefined ? NOT_REACHED : null)))
+            this.notice('What you did as the connection dropped didn’t reach the room: try it again', 'warn');
+        }
         if (m.allow !== this.allowed) this.lastAllowAt = this.now();
         this.allowed = m.allow;
         this.driver.stamped(m.list, m.allow);
@@ -307,6 +384,11 @@ export class RoomSession {
         await this.driver.loadShared(snap, this.you, m.reason === 'resync' || this.loadedOnce);
         this.lastSeq = snap.seq;
         this.loadedOnce = true;
+        // What was sent before may be in this copy, and then no event of it will follow.
+        for (const w of this.pending.values()) {
+          w.ordered = false;
+          w.copied = this.now();
+        }
         return;
       }
       case 'players': {
@@ -316,9 +398,21 @@ export class RoomSession {
         for (const p of m.list) {
           const was = before.get(p.id);
           if (p.id === this.you) continue;
-          if (was && was.online && !p.online) this.notice(`${p.name} left`);
-          else if (was && !was.online && p.online) this.notice(`${p.name} is back`);
-          else if (was?.joining && !p.joining && p.online) this.notice(`${p.name} joined`);
+          if (!was) {
+            if (p.joining) this.newcomers.add(p.id);
+            continue;
+          }
+          if (was.online && !p.online) {
+            this.newcomers.delete(p.id);
+            this.resynced.delete(p.id);
+            this.notice(`${p.name} left`);
+          } else if (!was.online && p.online) this.notice(`${p.name} is back`);
+          // In step with the city: somebody new has joined; one who fell out of step is back in it (one
+          // who came back was said to be already).
+          if (was.joining && !p.joining && p.online) {
+            if (this.newcomers.delete(p.id)) this.notice(`${p.name} joined`);
+            else if (this.resynced.delete(p.id)) this.notice(`${p.name} is back in step`);
+          }
         }
         this.changed();
         return;
@@ -344,7 +438,7 @@ export class RoomSession {
         }
         return;
       case 'room':
-        this.room = m.room;
+        this.takeRoom(m.room);
         this.changed();
         return;
       case 'resync':
@@ -357,12 +451,12 @@ export class RoomSession {
         if (m.player === this.you) {
           this.state = 'joining';
           this.changed();
-        }
+        } else this.resynced.add(m.player);
         return;
       case 'refused': {
-        const r = this.pending.get(m.ref);
+        const w = this.pending.get(m.ref);
         this.pending.delete(m.ref);
-        r?.({ ok: false, reason: m.reason });
+        w?.resolve({ ok: false, reason: m.reason });
         return;
       }
       case 'chat':
@@ -372,6 +466,7 @@ export class RoomSession {
         this.notice(m.text);
         return;
       case 'error':
+        this.gone = m.code === 'kicked' || m.code === 'no-room' || m.code === 'closed';
         this.fail(m.text);
         this.link?.close();
         return;
@@ -399,9 +494,9 @@ export class RoomSession {
         for (const a of m.list) {
           if (a.ev.kind !== 'cmd') continue;
           if (a.ev.by === this.you && a.ev.ref !== undefined) {
-            const r = this.pending.get(a.ev.ref);
+            const w = this.pending.get(a.ev.ref);
             this.pending.delete(a.ev.ref);
-            r?.(a.result!);
+            w?.resolve(a.result!);
           }
           try {
             this.onApplied?.(a);
@@ -443,6 +538,13 @@ export class RoomSession {
     const quiet = tick === this.lastStatus.tick && visible === this.lastStatus.visible && !this.sums.length;
     // Who the city waits for, also while it stands still waiting for them (M49: a held joiner).
     this.updateWaiting(now);
+    // Commands a fresh copy of the city may hold already: nobody will say any more.
+    this.settle((w) =>
+      w.copied !== undefined && !w.ordered && now - w.copied > COPY_WAIT
+        ? `${w.dropped ? 'The connection dropped' : 'Your game was caught up with the others'} ${NO_ANSWER}`
+        : null,
+    );
+    this.askAgain(now);
     // Report while the city runs; when it stands still, only a keep-alive now and then, which an
     // online room answers without waking up.
     // While joining, keep the room hearing from us (it checks on a stalled snapshot as messages come).
@@ -535,7 +637,7 @@ export class RoomSession {
       });
     const ref = this.nextRef++;
     return new Promise((resolve) => {
-      this.pending.set(ref, resolve);
+      this.pending.set(ref, { resolve, ordered: false });
       this.send({ t: 'cmd', ref, cmd: cmd as unknown as { type: string } });
     });
   }
@@ -553,13 +655,64 @@ export class RoomSession {
     this.send({ t: 'speed', speed });
   }
 
-  chat(text: string): void {
+  /**
+   * Say something. False when it didn't go (the line is down, or it's faster than the room takes lines):
+   * the box keeps what was typed.
+   */
+  chat(text: string): boolean {
+    if (!this.link || this.state !== 'playing' || !this.lines.take(this.now())) return false;
     this.send({ t: 'chat', text });
+    return true;
   }
 
-  /** The host: what a player may do, or the spending limit (M31). */
+  /**
+   * The host: what a player may do (M31). The whole list goes each time, so the host's own latest stands
+   * here (`room`) until the room shows it: a box clicked before the room has answered the last click
+   * would otherwise be worked out from the list before it, and put that one back.
+   */
   setPermissions(player: number, perms: Permission[]): void {
+    this.asked.set(player, { perms: [...perms], at: this.now(), tries: 1 });
     this.send({ t: 'rules', player, perms });
+    this.showAsked();
+    this.changed();
+  }
+
+  /** The room as it says it is, with what the host has asked for since on top. */
+  private takeRoom(room: RoomInfo): void {
+    this.said = room;
+    for (const [id, a] of this.asked) if (samePerms(permsOf(room.rules, id), a.perms)) this.asked.delete(id);
+    this.showAsked();
+  }
+
+  private showAsked(): void {
+    const room = this.said;
+    if (!room || !this.asked.size) {
+      this.room = room;
+      return;
+    }
+    const rules = JSON.parse(JSON.stringify(room.rules)) as RoomInfo['rules'];
+    for (const [id, a] of this.asked) setPerms(rules, id, a.perms);
+    this.room = { ...room, rules };
+  }
+
+  /** The room turned a change away (too many at once) or never got it: asked again, then given up. */
+  private askAgain(now: number): void {
+    for (const [player, a] of [...this.asked]) {
+      if (now - a.at < ASK_AGAIN) continue;
+      if (this.said && samePerms(permsOf(this.said.rules, player), a.perms)) this.asked.delete(player);
+      else if (a.tries >= ASK_TRIES) {
+        this.asked.delete(player);
+        const who = this.players.find((p) => p.id === player)?.name ?? 'that player';
+        this.notice(`The room didn’t take the change to what ${who} may do: try it again`, 'warn');
+      } else {
+        a.tries++;
+        a.at = now;
+        this.send({ t: 'rules', player, perms: a.perms });
+        continue;
+      }
+      this.showAsked();
+      this.changed();
+    }
   }
 
   setSpendLimit(limit: number | null): void {
@@ -596,8 +749,7 @@ export class RoomSession {
     this.link?.close();
     this.link = null;
     this.driver.unshare();
-    for (const r of this.pending.values()) r({ ok: false, reason: 'You left the room' });
-    this.pending.clear();
+    this.settle(() => 'You left the room');
     this.changed();
   }
 

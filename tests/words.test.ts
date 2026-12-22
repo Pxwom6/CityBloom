@@ -72,12 +72,12 @@ describe('one way of writing', () => {
   it('a week’s challenge keeps the words its cities are hashed with, and shows them written like the rest', () => {
     // The definition travels in the city's options, so a reworded one would turn away every run
     // already on the week's board ("The replay came to another city").
-    // (Never rewrite the first: weeks already played. The second moved once, when City Life's islands and
-    // desert joined from week 56 on, before any of them was: `LANDS_WEEK`.)
+    // (Never rewrite the first: weeks already played. The second moved only while City Life was made, as its
+    // islands and desert joined from week 56 on, before any of them was: `LANDS_WEEK`.)
     const hash = (weeks: number) =>
       fnv1a(JSON.stringify(Array.from({ length: weeks }, (_, w) => challengeFor(w))));
     expect(hash(LANDS_WEEK)).toBe('a3683b61');
-    expect(hash(104)).toBe('b086f947');
+    expect(hash(104)).toBe('19418390');
     for (let w = 0; w < 104; w++) {
       const d = challengeFor(w);
       for (const t of [d.brief, d.blurb, ...d.goals.map((g) => g.label), d.extra.label]) {

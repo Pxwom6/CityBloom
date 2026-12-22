@@ -102,13 +102,18 @@ async function lookAway(page: Page): Promise<void> {
 }
 
 /** The war room open on a tab (its shortcut toggles it, so only if it isn't). */
+const roomOpen = (page: Page) => page.evaluate(() => window.__game!.getWarRoom().open);
+// The shortcut toggles the room, so the game says whether it is open, never the page: a room just closed
+// is still drawn for a moment. Both wait for the page to catch up.
 async function warTab(page: Page, tab: string): Promise<void> {
   await page.bringToFront();
-  if (!(await page.getByTestId(`war-tab-${tab}`).isVisible())) await page.keyboard.press('Shift+KeyM');
+  if (!(await roomOpen(page))) await page.keyboard.press('Shift+KeyM');
+  await expect(page.getByTestId('war-room')).toBeVisible();
   await page.getByTestId(`war-tab-${tab}`).click();
 }
 async function closeRoom(page: Page): Promise<void> {
-  if (await page.evaluate(() => window.__game!.getWarRoom().open)) await page.keyboard.press('Shift+KeyM');
+  if (await roomOpen(page)) await page.keyboard.press('Shift+KeyM');
+  await expect(page.getByTestId('war-room')).toHaveCount(0);
 }
 
 /** Computer neighbours' forces back to nothing: no raid moves a war's score while the race is played on. */
@@ -138,6 +143,7 @@ async function noticed(page: Page, text: string | RegExp): Promise<void> {
 }
 async function closeNotices(page: Page): Promise<void> {
   if (await page.getByTestId('notifications').isVisible()) await page.keyboard.press('KeyN');
+  await expect(page.getByTestId('notifications')).toHaveCount(0);
 }
 
 test('M40: two friends race for the atom bomb, one strikes the other, and the region turns on it', async ({

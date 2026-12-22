@@ -49,11 +49,13 @@ async function closeRoom(page: Page): Promise<void> {
   if ((await page.evaluate(() => window.__game!.getWarRoom().open)) === true)
     await page.keyboard.press('Shift+KeyM');
   await expect.poll(() => page.evaluate(() => window.__game!.getWarRoom().open)).toBe(false);
+  await expect(page.getByTestId('war-room')).toHaveCount(0);
 }
 
-/** The war room open on a tab. */
+/** The war room open on a tab (the game says whether it is open: a room just closed is still drawn a moment). */
 async function warTab(page: Page, tab: string): Promise<void> {
-  if (!(await page.getByTestId(`war-tab-${tab}`).isVisible())) await page.keyboard.press('Shift+KeyM');
+  if (!(await page.evaluate(() => window.__game!.getWarRoom().open))) await page.keyboard.press('Shift+KeyM');
+  await expect(page.getByTestId('war-room')).toBeVisible();
   await page.getByTestId(`war-tab-${tab}`).click();
 }
 

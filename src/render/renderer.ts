@@ -54,6 +54,7 @@ import { LifeRenderer } from './life';
 import { CrossingRenderer } from './crossings';
 import { RailVehicleRenderer } from './railVehicles';
 import { StreetLightRenderer } from './streetLights';
+import { inSight } from './sight';
 import { StreetProps } from './streetProps';
 import { smoothstep } from '../sim/terrain/noise';
 import { PedestrianRenderer } from './pedestrians';
@@ -537,7 +538,10 @@ export class GameRenderer {
     clientY: number,
   ): { kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach'; id: number } | null {
     const ground = this.controller.screenToGround(clientX, clientY);
-    if (ground) {
+    // (What is out in the street is picked by the ground it is on: not through the tower in front of it.)
+    const seen = (g: Vector3) =>
+      inSight(this.world, (id) => this.buildings.heights.get(id) ?? 0, this.camera.position, g);
+    if (ground && seen(ground)) {
       const walker = this.pedestrians.walkerAt(ground.x, ground.z, 1.4);
       if (walker) return { kind: 'walker', id: walker.id };
       const car = this.traffic.carAt(ground.x, ground.z, 3.5);

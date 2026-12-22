@@ -1,13 +1,4 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  DynamicDrawUsage,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  MeshLambertMaterial,
-} from 'three';
+import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4 } from 'three';
 import type { ClientWorld } from '../client/world';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
 import type { Leg } from '../sim/systems/graph';
@@ -18,9 +9,16 @@ import { CLOSE_AHEAD_TICKS, RoadFlow, type Mover } from './roadFlow';
 import { TRACK, type HeightOn } from './roadShape';
 import { RAIL_TRACK_OFFSET } from './roadStyle';
 import { uploadInstances } from './geom';
+import { VehicleLights, vehicleGeometry } from './vehicleLights';
 import { pose } from './vehiclePose';
 
 const C = (h: string) => new Color(h);
+
+/** A car's body, and the windows in it that light up after dark. */
+interface Model {
+  body: ModelData;
+  panes?: ModelData;
+}
 
 /** One car of a tram or train: local x forward, z to the right, y up, centred on the origin. */
 function railCar(opts: {
@@ -33,8 +31,9 @@ function railCar(opts: {
   nose?: 'front' | 'both';
   roof?: Color;
   pantograph?: boolean;
-}): ModelData {
+}): Model {
   const m = new ModelBuilder();
+  const panes = new ModelBuilder();
   const { len, width, height } = opts;
   const hl = len / 2;
   const hw = width / 2;
@@ -42,13 +41,13 @@ function railCar(opts: {
   m.box(-hl, hl, 0.35, 0.95, -hw, hw, opts.skirt);
   m.box(-hl, hl, 0.95, height, -hw, hw, opts.body, opts.roof ?? opts.body);
   // Window band down both sides.
-  m.box(-hl + 0.6, hl - 0.6, 1.55, height - 0.55, -hw - 0.02, hw + 0.02, glass);
+  panes.box(-hl + 0.6, hl - 0.6, 1.55, height - 0.55, -hw - 0.02, hw + 0.02, glass);
   if (opts.stripe) m.box(-hl, hl, 1.2, 1.4, -hw - 0.03, hw + 0.03, opts.stripe);
   // Windscreens and a darker cab end where the car leads.
   const ends = opts.nose === 'both' ? [1, -1] : opts.nose === 'front' ? [1] : [];
   for (const e of ends) {
     const x = e * hl;
-    m.box(
+    panes.box(
       Math.min(x, x + e * 0.04),
       Math.max(x, x + e * 0.04),
       1.45,
@@ -66,10 +65,10 @@ function railCar(opts: {
   }
   // Bogies.
   for (const x of [-hl + 2, hl - 2]) m.box(x - 1.1, x + 1.1, 0.05, 0.4, -hw + 0.2, hw - 0.2, C('#2b2f33'));
-  return m.build();
+  return { body: m.build(), panes: panes.build() };
 }
 
-function locoModel(): ModelData {
+function locoModel(): Model {
   const m = new ModelBuilder();
   const hl = 9;
   const hw = 1.5;
@@ -81,10 +80,10 @@ function locoModel(): ModelData {
   m.box(-hl, -hl + 0.6, 1.1, 1.8, -hw - 0.02, hw + 0.02, C('#f2b31b'));
   for (const x of [-hl + 2.5, hl - 2.5])
     m.box(x - 1.4, x + 1.4, 0.05, 0.45, -hw + 0.2, hw - 0.2, C('#1f2326'));
-  return m.build();
+  return { body: m.build() };
 }
 
-function wagonModel(a: Color, b: Color): ModelData {
+function wagonModel(a: Color, b: Color): Model {
   const m = new ModelBuilder();
   const hl = 7;
   const hw = 1.4;
@@ -92,7 +91,7 @@ function wagonModel(a: Color, b: Color): ModelData {
   m.box(-hl + 0.3, -0.15, 1.05, 3.6, -hw + 0.05, hw - 0.05, a);
   m.box(0.15, hl - 0.3, 1.05, 3.6, -hw + 0.05, hw - 0.05, b);
   for (const x of [-hl + 1.8, hl - 1.8]) m.box(x - 1, x + 1, 0.05, 0.4, -hw + 0.2, hw - 0.2, C('#1f2326'));
-  return m.build();
+  return { body: m.build() };
 }
 
 const MODELS = {
@@ -480,6 +479,7 @@ export class RailVehicleRenderer {
   readonly eta = new Map<number, number>();
   /** How the trams move among the traffic (render/roadFlow.ts), and the depots' loops they run. */
   readonly flow: RoadFlow;
+  readonly lights: VehicleLights;
   private trams: LoopLines;
   private lastTick = -1;
 
@@ -487,8 +487,10 @@ export class RailVehicleRenderer {
     private world: ClientWorld,
     private heightOn: HeightOn,
     flow?: RoadFlow,
+    lights?: VehicleLights,
   ) {
     this.flow = flow ?? new RoadFlow(world, heightOn);
+    this.lights = lights ?? new VehicleLights();
     this.trams = new LoopLines(world, this.flow, {
       mode: 'tram',
       line: TRACK,
@@ -497,14 +499,9 @@ export class RailVehicleRenderer {
       top: TRAM_SPEED,
       dwell: 12,
     });
-    const mat = new MeshLambertMaterial({ vertexColors: true });
     for (const id of Object.keys(MODELS) as ModelId[]) {
-      const d = MODELS[id];
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(d.pos, 3));
-      g.setAttribute('normal', new BufferAttribute(d.nrm, 3));
-      g.setAttribute('color', new BufferAttribute(d.col, 3));
-      const mesh = new InstancedMesh(g, mat, MAX_CARS);
+      const d: Model = MODELS[id];
+      const mesh = new InstancedMesh(vehicleGeometry(d.body, d.panes), this.lights.glowing, MAX_CARS);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.count = 0;
       mesh.castShadow = true;
@@ -854,6 +851,9 @@ export class RailVehicleRenderer {
       v.pitch = Math.atan2(this.a.y - this.b.y, Math.max(car.len / 2, Math.hypot(dx, dz)));
       this.meshes.get(car.model)!.setMatrixAt(i, pose(this.m, v, lift, !!car.flip !== turned));
       this.drawn.set(car.model, i + 1);
+      // White at the front of the train, red at the back.
+      if (k === 0 || k === n - 1)
+        this.lights.add(v, k === 0 ? car.len / 2 : 0, k ? car.len / 2 : 0, 0.8, lift + 0.8);
     }
   }
 

@@ -154,17 +154,21 @@ interface Box {
   n: number;
   who: Mover[];
   way: Join[];
-  /** Who was held at the line a step ago, and who is now; `full` if for want of room on the far side. */
+  /** Who was held at the line a step ago, and who is now, and what by. */
   held: Held;
   now: Held;
 }
 interface Held {
   n: number;
   who: Mover[];
-  full: boolean[];
+  by: number[];
 }
+/** Held for traffic crossing; for want of room on the far side; by someone standing in the way. */
+const CROSSED = 0;
+const FULL = 1;
+const BLOCKED = 2;
 
-const noOne = (): Held => ({ n: 0, who: [], full: [] });
+const noOne = (): Held => ({ n: 0, who: [], by: [] });
 const NONE: Lane = { n: 0, list: [] };
 
 export class RoadFlow {
@@ -398,7 +402,7 @@ export class RoadFlow {
       if (m.gone) continue;
       m.want = 0;
       if (m.blue && !m.parked) this.blues++;
-      if (m.parked || m.kerb) this.parkedCount++;
+      if (m.parked || m.kerb || this.between(m)) this.parkedCount++;
       const j = m.join;
       if (j) {
         if (j.node >= 0) this.occupy(j.node, m, j);
@@ -416,7 +420,7 @@ export class RoadFlow {
         // Its tail is still in the junction behind it.
         const i = m.into;
         if (i && i.node >= 0 && m.t - m.half < (this.clearOf(i) ?? 0)) this.occupy(i.node, m, i);
-        if (m.out?.kind === 'back' && (m.back || (m.waited > TURN_BACK_WAIT && m.t > m.end - m.axle - 1)))
+        if (m.out?.kind === 'back' && (m.back || (m.waited > TURN_BACK_WAIT && m.t > m.end - m.half)))
           this.sweep(m, m.out);
       }
       if (m.half > 4.5) this.trail(m);
@@ -482,25 +486,34 @@ export class RoadFlow {
     }
   }
 
+  /** Is one that has just turned its blue lights off still out between the lanes? */
+  private between(m: Mover): boolean {
+    return m.kind === 'service' && !m.blue && m.side < -0.3;
+  }
+
   /** Cars pull aside for blue lights, and round what stands at the kerb. */
   private makeWay(): void {
     for (const m of this.movers) {
-      if (m.gone || m.join || (!m.blue && !m.parked && !m.kerb)) continue;
+      const stands = m.parked || m.kerb;
+      if (m.gone || m.join || (!m.blue && !stands && !this.between(m))) continue;
       const lanes = this.shape.lanes(m.legs[m.leg]!.seg).length;
       const u = m.base + m.t;
-      if (m.parked || m.kerb) {
-        // In to the kerb, once there is nobody beside it there; until then they stay pulled aside.
+      if (!m.blue || stands) {
+        // In to the kerb, or back into its lane, once there is nobody beside it there; until then they
+        // stay pulled aside.
         const between = m.side < 0.7 && this.besides(m, 1);
-        m.want = between ? m.side : 1.4;
+        m.want = between ? m.side : stands ? 1.4 : 0;
         const lane = this.lane(m.key);
         for (let i = 0; i < lane.n; i++) {
           const e = lane.list[i]!;
           if (e.m === m || e.m.parked || e.front < u - m.half - 14 || e.rear > u + m.half + 1) continue;
-          e.m.want = between && m.side < -0.3 ? 1.25 : -1.1;
+          if (between && m.side < -0.3) e.m.want = 1.25;
+          else if (stands) e.m.want = -1.1;
         }
         continue;
       }
       let near = false;
+      let tight = false;
       const fwd = (m.key & 2) !== 0;
       const len = m.curve!.length;
       for (const key of this.shape.lanes(m.legs[m.leg]!.seg)) {
@@ -509,13 +522,18 @@ export class RoadFlow {
         const lane = this.lane(key);
         for (let i = 0; i < lane.n; i++) {
           const e = lane.list[i]!;
-          if (e.m === m || e.m.kind !== 'car') continue;
+          if (e.m === m) continue;
           if (same ? e.front < at - m.half - 1 || e.rear > at + 45 : Math.abs(e.rear - at) > 45) continue;
+          if (e.m.kind !== 'car') {
+            // No room to pass between a tram or a bus and the rest: it keeps behind.
+            if (same && lanes > 2) tight = true;
+            continue;
+          }
           if (same) near = true;
           e.m.want = lanes > 2 && !(key & 1) ? -0.35 : 1.25;
         }
       }
-      if (near) m.want = (lanes > 2 ? 4.1 : 0.1) - m.off;
+      if (near && !tight) m.want = (lanes > 2 ? 4.1 : 0.1) - m.off;
     }
   }
 
@@ -608,16 +626,16 @@ export class RoadFlow {
       if (e.m === m || e.front < from || (e.main && this.passes(m, e.m, j.offB))) continue;
       const strict = m.info?.kind === 'crossing';
       // One that is moving off will have made the room by the time it's needed.
-      return e.rear - from + (strict ? 0 : e.m.v * 4) >= need;
+      return e.rear - from + (strict ? 0 : e.m.v * 3) >= need;
     }
     return true;
   }
 
   /** Held at a junction: noted, so that whoever has waited longest goes next. */
-  private wait(m: Mover, box: Box, full: boolean): boolean {
+  private wait(m: Mover, box: Box, by: number): boolean {
     const h = box.now;
     h.who[h.n] = m;
-    h.full[h.n++] = full;
+    h.by[h.n++] = by;
     return false;
   }
 
@@ -628,14 +646,21 @@ export class RoadFlow {
       const o = h.who[i]!;
       if (o === m || o.gone || o.go >= 0 || !o.out || o.out.from === j.from) continue;
       if (!o.blue && (o.waited < PATIENCE || o.waited <= m.waited)) continue;
-      // One waiting for room is only in the way of those who would take it.
-      if (h.full[i] ? o.out.to === j.to : this.shape.meets(j, o.out) > -Infinity) return true;
+      // One waiting for room is only owed it by those who would take it; one that couldn't go anyway,
+      // with someone standing in its way, is owed nothing (they may be waiting for this one).
+      if (h.by[i] === BLOCKED) continue;
+      if (h.by[i] === FULL ? o.out.to === j.to : this.shape.meets(j, o.out) > -Infinity) return true;
     }
     return false;
   }
 
   /** May a vehicle cross (or join the ring at) the junction ahead now? */
   private mayEnter(m: Mover, j: Join, info: NodeInfo): boolean {
+    if (m.kind === 'car' && this.closedStreets.has(j.b.seg)) {
+      // Closed since it set off along this road: it turns off here.
+      m.leaving = true;
+      return false;
+    }
     const box = this.box(info.id);
     if (info.kind === 'crossing') {
       // Not while the barriers are down or on their way, nor without time to be over (there is room on
@@ -647,7 +672,7 @@ export class RoadFlow {
       if (eta < CLOSE_AHEAD_TICKS + 8 + (1.4 * far) / Math.max(0.1, v)) return false;
     }
     if (this.feet.size && (this.feet.has(j.armA) || this.feet.has(j.armB))) return false;
-    if (!this.roomBeyond(m, j, box)) return this.wait(m, box, true);
+    if (!this.roomBeyond(m, j, box)) return this.wait(m, box, FULL);
     if (info.kind === 'ring') {
       for (let i = 0; i < box.n; i++) {
         const o = box.who[i]!;
@@ -672,10 +697,40 @@ export class RoadFlow {
       const o = box.who[i]!;
       // Two that both set out from beyond their lines don't wait for each other.
       if (o.go < 0 && !o.join && o.out === k && this.over(m) && m.waited > o.waited) continue;
-      if (this.along(o, k) - o.half < this.shape.meets(j, k)) return this.wait(m, box, false);
+      if (this.along(o, k) - o.half < this.shape.meets(j, k))
+        return this.wait(m, box, o.waited > 6 ? BLOCKED : CROSSED);
     }
     // (One that set out from beyond the line is in everyone's way until it has gone.)
     return m.blue || this.over(m) || !this.yields(m, j, box);
+  }
+
+  /**
+   * Can someone on foot step out across an arm of a junction (`armKey`), `foot` metres from its middle?
+   * Not with anything on the crossing, on its way over the junction by this road, or too near to stop.
+   */
+  clearToCross(arm: number, foot: number): boolean {
+    const seg = arm >> 1;
+    const sd = this.world.netState.segments.get(seg);
+    if (!sd) return false;
+    const atB = (arm & 1) === 1;
+    const box = this.boxes.get(atB ? sd.b : sd.a);
+    for (let i = 0; box?.used && i < box.n; i++)
+      if (box.way[i]!.armA === arm || box.way[i]!.armB === arm) return false;
+    const len = this.world.net.curve(seg).length;
+    const s = atB ? len - foot : foot;
+    for (const key of this.shape.lanes(seg)) {
+      const fwd = (key & 2) !== 0;
+      const u = fwd ? s : len - s;
+      const lane = this.lane(key);
+      for (let i = 0; i < lane.n; i++) {
+        const e = lane.list[i]!;
+        if (e.rear > u + 1.6) continue;
+        if (e.front > u - 1.6) return false;
+        const v = e.m.v;
+        if (e.main && v > 0.2 && e.front + (v * v) / (2 * BRAKE) + 3 > u - 2) return false;
+      }
+    }
+    return true;
   }
 
   /** Is the road clear for one to turn back across it here? */
@@ -715,6 +770,17 @@ export class RoadFlow {
         room = e.rear - (u + nose) - GAP;
         break;
       }
+      // Just out of a place where lanes run together, one still merging may be ahead.
+      const i = m.into;
+      const box = i && i.node >= 0 && m.t < 20 ? this.boxes.get(i.node) : undefined;
+      if (box?.used)
+        for (let q = 0; q < box.n; q++) {
+          const o = box.who[q]!;
+          const k = box.way[q]!;
+          if (o === m || o.join !== k || k.to !== m.key || k.kind === 'ring') continue;
+          const gap = k.lead - k.length + o.jt - m.t;
+          if (gap > 0) room = Math.min(room, gap - o.half - nose - GAP);
+        }
       if (m.end - m.t > look + nose || !m.out || room < 0) return room;
     }
     const way = j ?? m.out!;
@@ -736,6 +802,7 @@ export class RoadFlow {
           } else if (
             way.kind === 'ring' &&
             k.kind === 'ring' &&
+            k.to !== way.to &&
             pos > way.enter - 4 &&
             at - o.half < k.leave + 4
           ) {
@@ -744,7 +811,7 @@ export class RoadFlow {
             const d = (((mine - theirs) % TWO_PI) + TWO_PI) % TWO_PI;
             // Ahead is further round, within half a turn, and only as far as its own way off.
             if (d < Math.PI && pos + d * way.r - o.half < way.leave) gap = d * way.r;
-          } else if (k.to === way.to && way.kind !== 'ring') {
+          } else if (k.to === way.to) {
             // Two lanes running into one: whoever is farther on goes first, the other falls in behind it.
             const mine = way.lead - way.length + pos;
             const theirs = k.lead - k.length + at;
@@ -833,8 +900,8 @@ export class RoadFlow {
           }
         }
       } else if (m.out?.kind === 'back' && !m.back) {
-        // It waits with its front wheels still straight.
-        const line = left - m.axle - 0.2;
+        // It waits still straight along the road, its nose no more than started round.
+        const line = left - m.half + 1;
         if (line < look) m.back = this.mayTurnBack(m, m.out);
         if (!m.back && line < room) {
           room = Math.max(0, line);

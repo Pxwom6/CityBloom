@@ -85,6 +85,8 @@ export interface NodeInfo {
   clear: Map<number, number>;
   /** The line's distance from the middle before it was brought in on a road too short for it. */
   reach: Map<number, number>;
+  /** How far from the middle people cross it on foot: its zebra, or the junction's edge. */
+  foot: Map<number, number>;
 }
 
 /** Speed round a roundabout's ring, metres per tick (about 25 km/h at VEHICLE_SPEED_SCALE). */
@@ -263,20 +265,22 @@ export class RoadShape {
       stop: new Map(),
       clear: new Map(),
       reach: new Map(),
+      foot: new Map(),
     };
     if (!n || segs.length < 2) return info;
     const roads = segs.filter((s) => !isRail(net.segment(s).type));
-    const set = (seg: number, stop: number, clear: number) => {
+    const set = (seg: number, stop: number, clear: number, foot = 0) => {
       const most = net.curve(seg).length * 0.42;
       info.reach.set(seg, stop);
       info.stop.set(seg, Math.min(stop, most));
       info.clear.set(seg, Math.min(clear, most));
+      info.foot.set(seg, Math.min(foot, most));
     };
     const kind = this.world.junctionKind(id);
     if (kind === 'roundabout') {
       info.kind = 'ring';
       const outer = info.r + JUNCTION.ringWidth / 2;
-      for (const s of roads) set(s, outer + 1, outer + 0.5);
+      for (const s of roads) set(s, outer + 3, outer + 0.5, outer + 1.4);
       return info;
     }
     if (kind === 'crossing') {
@@ -310,8 +314,9 @@ export class RoadShape {
         widest * 3,
         Math.max(widest, widest / Math.tan(Math.min(gap, Math.PI * 0.999) / 2)),
       );
-      if (zebra && q.st.town) set(q.s, trim + ZEBRA.stop + 0.7, trim + ZEBRA.from + ZEBRA.depth);
-      else set(q.s, trim + 1.1, trim);
+      const over = trim + ZEBRA.from;
+      if (zebra && q.st.town) set(q.s, trim + ZEBRA.stop + 0.7, over + ZEBRA.depth, over + ZEBRA.depth / 2);
+      else set(q.s, trim + 1.6, trim, trim - 0.2);
     });
     return info;
   }

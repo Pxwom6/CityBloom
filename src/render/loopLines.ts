@@ -40,6 +40,8 @@ export class LoopLines {
   private transit = -1;
   private roads = -1;
   private nextId = 1;
+  /** Vehicles of a line whose road has just changed, by depot, till the sim sends its new way round. */
+  private lost = new Map<number, Mover[]>();
 
   constructor(
     private world: ClientWorld,
@@ -83,12 +85,14 @@ export class LoopLines {
       const loop = this.make(l, key);
       this.loops.push(loop);
       const from = same ?? old.find((o) => o.depot === l.depot);
-      if (from) {
-        old.splice(old.indexOf(from), 1);
-        for (const m of from.movers) this.move(m, loop);
-      }
+      if (from) old.splice(old.indexOf(from), 1);
+      for (const m of from?.movers ?? this.lost.get(l.depot) ?? []) this.move(m, loop);
+      this.lost.delete(l.depot);
     }
-    for (const o of old) for (const m of o.movers) this.flow.remove(m);
+    for (const o of old) {
+      for (const m of o.movers) this.flow.remove(m);
+      if (o.movers.length) this.lost.set(o.depot, o.movers);
+    }
   }
 
   private make(l: ClientWorld['lines'][number], key: string): Loop {

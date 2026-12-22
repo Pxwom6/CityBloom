@@ -71,7 +71,12 @@ describe('visible traffic', () => {
     const busy = new Map<number, number>();
     for (const c of s.traffic.cars) busy.set(c.legs[c.leg]!.seg, (busy.get(c.legs[c.leg]!.seg) ?? 0) + 1);
     const [street] = [...busy].sort((a, b) => b[1] - a[1])[0]!;
-    const on = new Set(s.traffic.cars.filter((c) => c.legs[c.leg]!.seg === street).map((c) => c.id));
+    // On it already, or halfway round the corner into it.
+    const on = new Set(
+      s.traffic.cars
+        .filter((c) => c.legs[c.leg]!.seg === street || c.join?.b.seg === street || c.go >= 0)
+        .map((c) => c.id),
+    );
     expect(on.size).toBeGreaterThan(0);
     s.flow.closeStreets(new Set([street]));
     let came = 0;
@@ -83,7 +88,6 @@ describe('visible traffic', () => {
           on.add(c.id);
         }
     }
-    // (One already in the junction before it when it closed drives on.)
-    expect(came, 'cars that drove into it').toBeLessThanOrEqual(1);
+    expect(came, 'cars that drove into it').toBe(0);
   });
 });

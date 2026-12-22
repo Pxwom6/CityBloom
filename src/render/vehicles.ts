@@ -16,6 +16,7 @@ import { ModelBuilder, type ModelData } from './assets/builder';
 import { uploadInstances } from './geom';
 import { Mover, RoadFlow } from './roadFlow';
 import { LONG, OUTER } from './roadShape';
+import { VehicleLights } from './vehicleLights';
 import { pose } from './vehiclePose';
 
 const C = (h: string) => new Color(h);
@@ -69,7 +70,6 @@ export const VEHICLE_MODELS: Record<string, ModelData> = {
   fire: truckModel(C('#d0342c'), C('#d0342c'), C('#f4f4f4'), 8),
   ambulance: truckModel(C('#f4f4f2'), C('#f4f4f2'), C('#d0342c'), 6),
   police: carModel(C('#f2f4f7'), C('#2a6fdb')),
-  bus: truckModel(C('#f2b31b'), C('#f2b31b'), C('#2f3b48'), 11),
 };
 
 function toGeometry(m: ModelData): BufferGeometry {
@@ -129,13 +129,16 @@ export class VehicleRenderer {
   private lastTick = -1;
   private data: VehicleData[] | null = null;
   readonly flow: RoadFlow;
+  readonly lights: VehicleLights;
   /** Latest positions (for picking and tests). */
   readonly positions = new Map<number, Place>();
 
   constructor(
     private world: ClientWorld,
     flow?: RoadFlow,
+    lights?: VehicleLights,
   ) {
+    this.lights = lights ?? new VehicleLights();
     this.flow = flow ?? new RoadFlow(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
     const mat = new MeshLambertMaterial({ vertexColors: true });
     for (const [kind, model] of Object.entries(VEHICLE_MODELS)) {
@@ -194,14 +197,15 @@ export class VehicleRenderer {
     const line = v.kind === 'police' ? OUTER : LONG;
     const leg = Math.min(v.leg, v.legs.length - 1);
     this.out.delete(v.id);
-    // Not on top of what is there: a little later, a little farther on.
+    // Not on top of what is there (a little later, a little farther on), nor out in a junction.
     if (!this.world.netState.segments.has(v.legs[leg]!.seg)) return null;
-    if (!this.flow.free(v.legs[leg]!, v.t, line, size.half)) return null;
+    const t = Math.min(v.t, this.flow.beforeLine(v.legs[leg]!, size.half));
+    if (!this.flow.free(v.legs[leg]!, t, line, size.half)) return null;
     const m = new Mover(v.id, 'service', v.legs, line, size.half, size.axle);
     const at: Place = { x: 0, y: 0, z: 0, kind: v.kind, phase: v.phase, heading: 0 };
     const { id, kind, legs, phase } = v;
     const s: Service = { id, kind, m, legs, first: 0, phase, over: 0, seen: true, at };
-    this.flow.add(m, leg, v.t);
+    this.flow.add(m, leg, t);
     this.out.set(v.id, s);
     return s;
   }
@@ -301,6 +305,7 @@ export class VehicleRenderer {
       if (m.gone || i >= MAX) continue;
       this.meshes.get(s.kind)!.setMatrixAt(i, pose(this.m, m, 0.25));
       this.counts.set(s.kind, i + 1);
+      this.lights.add(m, m.half, m.half, 0.75, s.kind === 'police' ? 0.9 : 1.05);
       if (!s.seen) continue;
       const at = s.at;
       at.x = m.x;

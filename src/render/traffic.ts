@@ -7,9 +7,6 @@ import {
   InstancedMesh,
   Matrix4,
   MeshLambertMaterial,
-  Points,
-  ShaderMaterial,
-  AdditiveBlending,
 } from 'three';
 import type { ClientWorld } from '../client/world';
 import { TRAFFIC } from '../data/balance';
@@ -20,6 +17,7 @@ import { ModelBuilder, type ModelData } from './assets/builder';
 import { uploadInstances } from './geom';
 import { Mover, RoadFlow } from './roadFlow';
 import { INNER, LONG, OUTER, type HeightOn } from './roadShape';
+import { VehicleLights } from './vehicleLights';
 import { pose } from './vehiclePose';
 
 const W = new Color(1, 1, 1);
@@ -68,7 +66,6 @@ function truck(): ModelData {
 
 const MODELS = { sedan: sedan(), hatch: hatch(), van: van(), truck: truck() } as const;
 type ModelName = keyof typeof MODELS;
-const MAX_LIGHTS = 360 * 4;
 const PAINT = [
   '#d9d9d6',
   '#565b63',
@@ -137,52 +134,17 @@ export class TrafficRenderer {
   /** How everything on the roads moves (render/roadFlow.ts). */
   readonly flow: RoadFlow;
 
-  /** Head and tail lights at night: one additive point system (4 points per car). */
-  private lights: Points;
-  private lightPos = new Float32Array(MAX_LIGHTS * 3);
-  private lightCol = new Float32Array(MAX_LIGHTS * 3);
-  night = 0;
+  /** Everyone's lights after dark (render/vehicleLights.ts). */
+  readonly lights: VehicleLights;
 
   constructor(
     private world: ClientWorld,
     heightOn: HeightOn,
     flow?: RoadFlow,
+    lights?: VehicleLights,
   ) {
     this.flow = flow ?? new RoadFlow(world, heightOn);
-    const lg = new BufferGeometry();
-    lg.setAttribute('position', new BufferAttribute(this.lightPos, 3));
-    lg.setAttribute('color', new BufferAttribute(this.lightCol, 3));
-    lg.setDrawRange(0, 0);
-    this.lights = new Points(
-      lg,
-      new ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-        vertexColors: true,
-        uniforms: { uScale: { value: 1 } },
-        vertexShader: /* glsl */ `
-          varying vec3 vCol;
-          uniform float uScale;
-          void main() {
-            vCol = color;
-            vec4 mv = modelViewMatrix * vec4(position, 1.0);
-            gl_Position = projectionMatrix * mv;
-            gl_PointSize = max(2.0, 0.9 * uScale / max(1.0, -mv.z));
-          }`,
-        fragmentShader: /* glsl */ `
-          varying vec3 vCol;
-          void main() {
-            float d = length(gl_PointCoord - 0.5);
-            if (d > 0.5) discard;
-            float a = smoothstep(0.5, 0.0, d);
-            gl_FragColor = vec4(vCol * a * 1.5, a);
-          }`,
-      }),
-    );
-    this.lights.frustumCulled = false;
-    this.lights.renderOrder = 9;
-    this.group.add(this.lights);
+    this.lights = lights ?? new VehicleLights();
     const mat = new MeshLambertMaterial({ vertexColors: true });
     for (const [name, model] of Object.entries(MODELS) as [ModelName, ModelData][]) {
       const mesh = new InstancedMesh(toGeometry(model), mat, 512);
@@ -288,11 +250,6 @@ export class TrafficRenderer {
     this.flow.add(c, 0, t);
   }
 
-  /** Pixels per metre at distance 1, for sizing the light sprites. */
-  setScale(pxPerMetre: number): void {
-    (this.lights.material as ShaderMaterial).uniforms.uScale!.value = pxPerMetre;
-  }
-
   update(displayTick: number): void {
     const dt = this.lastTick < 0 ? 0 : Math.max(0, Math.min(30, displayTick - this.lastTick));
     this.lastTick = displayTick;
@@ -326,45 +283,9 @@ export class TrafficRenderer {
       mesh.setMatrixAt(i, pose(this.m, c, 0.2));
       mesh.setColorAt(i, c.color);
       this.counts.set(c.model, i + 1);
+      if (c.size > 0.6) this.lights.add(c, c.half, c.half, 0.6, 0.9);
     }
     alive.length = kept;
-    // Lights after dark.
-    let nl = 0;
-    if (this.night > 0.25) {
-      const k = Math.min(1, (this.night - 0.25) / 0.4);
-      for (const c of alive) {
-        if (nl + 4 > MAX_LIGHTS) break;
-        const len = c.model === 'truck' ? 4 : c.model === 'van' ? 2.4 : c.model === 'hatch' ? 1.8 : 2.2;
-        const hx = Math.cos(c.heading);
-        const hz = Math.sin(c.heading);
-        for (const [f, side, r, g, b] of [
-          [len, 0.6, 1, 0.92, 0.7],
-          [len, -0.6, 1, 0.92, 0.7],
-          [-len, 0.6, 0.9, 0.08, 0.05],
-          [-len, -0.6, 0.9, 0.08, 0.05],
-        ] as const) {
-          const i = nl * 3;
-          this.lightPos[i] = c.x + hx * f - hz * side;
-          this.lightPos[i + 1] = c.y + 0.7;
-          this.lightPos[i + 2] = c.z + hz * f + hx * side;
-          this.lightCol[i] = r * k;
-          this.lightCol[i + 1] = g * k;
-          this.lightCol[i + 2] = b * k;
-          nl++;
-        }
-      }
-    }
-    const lg = this.lights.geometry;
-    // Only the lights and cars in use are sent to the GPU (see `uploadInstances`).
-    if (nl > 0) {
-      for (const name of ['position', 'color']) {
-        const a = lg.getAttribute(name) as BufferAttribute;
-        a.clearUpdateRanges();
-        a.addUpdateRange(0, nl * 3);
-        a.needsUpdate = true;
-      }
-    }
-    lg.setDrawRange(0, nl);
     for (const [name, mesh] of this.meshes) {
       mesh.count = this.counts.get(name) ?? 0;
       uploadInstances(mesh);

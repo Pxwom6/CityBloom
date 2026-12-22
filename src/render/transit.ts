@@ -15,11 +15,11 @@ import type { ClientWorld } from '../client/world';
 import { ROAD_TYPES } from '../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
 import { ModelBuilder, type ModelData } from './assets/builder';
-import { VEHICLE_MODELS } from './vehicles';
 import { uploadInstances } from './geom';
 import { LoopLines } from './loopLines';
 import { RoadFlow, type Mover } from './roadFlow';
 import { LONG, type HeightOn } from './roadShape';
+import { VehicleLights, vehicleGeometry } from './vehicleLights';
 import { pose } from './vehiclePose';
 
 const SHELTER = new Color('#e9e6de');
@@ -59,6 +59,29 @@ function tramStopModel(): ModelData {
   return m.build();
 }
 
+/** A bus, 11 m long and facing +x: its body, and the windows that light up after dark. */
+function busModel(): { body: ModelData; panes: ModelData } {
+  const m = new ModelBuilder();
+  const yellow = new Color('#f2b31b');
+  const dark = new Color('#2f3b48');
+  m.box(-5.5, 5.5, 0.55, 3.05, -1.15, 1.15, yellow, new Color('#f6cf6a'));
+  m.box(-5.5, 5.5, 0.4, 0.62, -1.17, 1.17, dark);
+  m.box(-3.6, -1.2, 3.05, 3.25, -0.8, 0.8, new Color('#d9dcde'));
+  // Doors at the kerb side, and lamps at both ends.
+  for (const x of [3.6, -0.4]) m.box(x - 0.6, x + 0.6, 0.6, 2.55, 1.1, 1.18, dark);
+  m.box(5.45, 5.54, 0.75, 1.0, -0.95, 0.95, new Color('#f4e7a1'));
+  m.box(-5.54, -5.45, 0.8, 1.05, -0.95, 0.95, new Color('#b03a2e'));
+  for (const x of [-3.7, 3.4])
+    for (const z of [-1.2, 0.95]) m.box(x - 0.48, x + 0.48, 0, 0.96, z, z + 0.25, new Color('#222222'));
+  const w = new ModelBuilder();
+  const glass = new Color('#3d4c5a');
+  for (let x = -5.1; x < 4.4; x += 1.6)
+    for (const z of [-1.17, 1.09]) w.box(x, x + 1.4, 1.5, 2.45, z, z + 0.08, glass);
+  w.box(5.48, 5.56, 1.35, 2.75, -1.0, 1.0, glass);
+  w.box(-5.56, -5.48, 1.6, 2.5, -0.9, 0.9, glass);
+  return { body: m.build(), panes: w.build() };
+}
+
 function toGeometry(m: ModelData): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(m.pos, 3));
@@ -89,14 +112,17 @@ export class TransitRenderer {
   shelters: { id: number; x: number; z: number }[] = [];
 
   readonly flow: RoadFlow;
+  readonly lights: VehicleLights;
   private lines: LoopLines;
 
   constructor(
     private world: ClientWorld,
     heightOn: HeightOn,
     flow?: RoadFlow,
+    lights?: VehicleLights,
   ) {
     this.flow = flow ?? new RoadFlow(world, heightOn);
+    this.lights = lights ?? new VehicleLights();
     this.lines = new LoopLines(world, this.flow, {
       mode: 'bus',
       line: LONG,
@@ -115,7 +141,8 @@ export class TransitRenderer {
     this.tramStops.count = 0;
     this.tramStops.castShadow = true;
     this.tramStops.name = 'tram-stops';
-    this.buses = new InstancedMesh(toGeometry(VEHICLE_MODELS.bus!), mat, 256);
+    const bus = busModel();
+    this.buses = new InstancedMesh(vehicleGeometry(bus.body, bus.panes), this.lights.glowing, 256);
     this.buses.instanceMatrix.setUsage(DynamicDrawUsage);
     this.buses.count = 0;
     this.buses.castShadow = true;
@@ -165,6 +192,7 @@ export class TransitRenderer {
         if (n >= 256 || m.gone) continue;
         this.busPoses[n] = m;
         this.buses.setMatrixAt(n++, pose(this.m, m, 0.25));
+        this.lights.add(m, 5.5, 5.5, 0.8, 1.1);
       }
     this.buses.count = n;
     uploadInstances(this.buses);

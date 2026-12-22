@@ -6,6 +6,7 @@ import { RailVehicleRenderer } from '../src/render/railVehicles';
 import { RoadFlow } from '../src/render/roadFlow';
 import { TrafficRenderer } from '../src/render/traffic';
 import { TransitRenderer } from '../src/render/transit';
+import { VehicleLights } from '../src/render/vehicleLights';
 import { VehicleRenderer } from '../src/render/vehicles';
 import { Sim } from '../src/sim/sim';
 
@@ -22,10 +23,11 @@ export function streets(file: string | URL, seed = 7) {
   world.applyFrame(sim.collectFrame());
   const h = (seg: number, s: number, x: number, z: number) => world.roadHeight(seg, s, x, z);
   const flow = new RoadFlow(world, h);
-  const vehicles = new VehicleRenderer(world, flow);
-  const traffic = new TrafficRenderer(world, h, flow);
-  const transit = new TransitRenderer(world, h, flow);
-  const rail = new RailVehicleRenderer(world, h, flow);
+  const lights = new VehicleLights();
+  const vehicles = new VehicleRenderer(world, flow, lights);
+  const traffic = new TrafficRenderer(world, h, flow, lights);
+  const transit = new TransitRenderer(world, h, flow, lights);
+  const rail = new RailVehicleRenderer(world, h, flow, lights);
   // The barriers swing as render/crossings.ts swings them.
   const down = new Map<number, number>();
   flow.closedCrossings = rail.closed;
@@ -49,10 +51,12 @@ export function streets(file: string | URL, seed = 7) {
         world.applyFrame(sim.collectFrame());
       }
       world.displayTick = t;
+      lights.begin();
       vehicles.update(t);
       traffic.update(t);
       transit.update(t);
       rail.update(t);
+      lights.end();
       for (const n of new Set([...down.keys(), ...rail.closed])) {
         const a = down.get(n) ?? 0;
         down.set(n, rail.closed.has(n) ? Math.min(1, a + dt / 12) : Math.max(0, a - dt / 12));
@@ -65,6 +69,7 @@ export function streets(file: string | URL, seed = 7) {
     sim,
     world,
     flow,
+    lights,
     vehicles,
     traffic,
     transit,

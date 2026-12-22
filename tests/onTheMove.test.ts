@@ -3,6 +3,7 @@
  * roundabout and not over it, standing at their stops, short of a lowered barrier, tipped with the
  * slope, and never through each other.
  */
+import type { InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GAP } from '../src/render/roadFlow';
 import { drawn, streets, type Streets } from './streets';
@@ -124,6 +125,71 @@ describe('buses and service vehicles', () => {
     expect(pairs).toBeGreaterThan(200);
     expect(lorries).toBeGreaterThan(20);
     expect(least, 'the gap between two in a queue, m').toBeGreaterThan(GAP - 0.3);
+  }, 60_000);
+
+  it('stay where they are when a street is built off the road they are on', () => {
+    const s = streets(RAIL);
+    while (s.hour < 10 || s.hour > 11) s.step(0.8);
+    const before = s.transit.busPoses.map((b) => ({ x: b.x, z: b.z }));
+    expect(before.length).toBeGreaterThan(3);
+    // Off the street the first bus is on, halfway along it.
+    const bus = s.transit.busPoses[0]!;
+    const seg = s.sim.state.net.segments.get(bus.legs[bus.leg]!.seg)!;
+    const curve = s.sim.net.curve(seg.id);
+    const at = curve.pointAt(curve.length / 2);
+    const tan = curve.tangentAt(curve.length / 2);
+    s.sim.testMode = true;
+    s.sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 1_000_000 });
+    const built = [1, -1].some(
+      (side) =>
+        s.sim.dispatch({
+          type: 'buildRoad',
+          road: 'street',
+          points: [at, { x: at.x - tan.z * side * 40, z: at.z + tan.x * side * 40 }],
+        }).ok,
+    );
+    expect(built).toBe(true);
+    // Until the sim has worked out its lines again, and a moment after.
+    for (let i = 0; i < 40; i++) s.step(1);
+    const after = s.transit.busPoses;
+    expect(after.length).toBe(before.length);
+    const kept = before.filter((p) => after.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < 100)).length;
+    expect(kept, 'buses still near where they were').toBeGreaterThanOrEqual(before.length - 1);
+  }, 60_000);
+});
+
+describe('lights after dark', () => {
+  it('are on every bus, tram, train and service vehicle, not only the cars', () => {
+    const s = streets(RAIL);
+    // The middle of the day, then late in the evening.
+    for (const [hour, night] of [
+      [12, 0],
+      [22, 1],
+    ] as const) {
+      while (Math.abs(s.hour - hour) > 0.05) s.step(0.8);
+      s.lights.night = night;
+      s.step(0.1);
+      const cars = s.traffic.cars.filter((c) => c.size > 0.6).length;
+      const services = s.vehicles.positions.size;
+      const buses = s.transit.busPoses.length;
+      expect(buses).toBeGreaterThan(0);
+      expect(s.rail.counts).toMatchObject({ tram: 1, train: 1 });
+      if (!night) expect(s.lights.count).toBe(0);
+      // Two white and two red for each (one driving home with its work done is not listed).
+      else expect(s.lights.count).toBeGreaterThanOrEqual(4 * (cars + services + buses + 2));
+    }
+    // The windows of buses, trams and trains are marked to glow; the rest of them isn't.
+    for (const [group, name] of [
+      [s.transit.group, 'buses'],
+      [s.rail.group, 'rail-tramEnd'],
+      [s.rail.group, 'rail-trainMid'],
+    ] as const) {
+      const mesh = group.children.find((o) => o.name === name) as InstancedMesh;
+      const pane = mesh.geometry.getAttribute('aPane').array as Float32Array;
+      const lit = pane.reduce((n, x) => n + x, 0) / pane.length;
+      expect(lit, name).toBeGreaterThan(0.1);
+      expect(lit, name).toBeLessThan(0.8);
+    }
   }, 60_000);
 });
 

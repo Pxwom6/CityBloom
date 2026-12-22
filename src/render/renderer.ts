@@ -37,6 +37,7 @@ import { EffectsRenderer } from './effects';
 import { RoadTint } from './roadTint';
 import { TrafficRenderer } from './traffic';
 import { RoadFlow } from './roadFlow';
+import { VehicleLights } from './vehicleLights';
 import { TransitRenderer } from './transit';
 import { PortRenderer } from './ports';
 import { UnitRenderer, type UnitQuality } from './units';
@@ -140,6 +141,8 @@ export class GameRenderer {
   readonly garbage: GarbageProps;
   readonly effects: EffectsRenderer;
   readonly traffic: TrafficRenderer;
+  /** The lights of everything that moves, after dark. */
+  readonly vehicleLights = new VehicleLights();
   /** Milliseconds per frame the visible cars take to move (smoothed). */
   trafficMs = 0;
   readonly transit: TransitRenderer;
@@ -250,7 +253,7 @@ export class GameRenderer {
     this.scene.add(this.civics.group);
     // Everything on the roads moves by one set of rules (render/roadFlow.ts).
     const flow = new RoadFlow(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
-    this.vehicles = new VehicleRenderer(world, flow);
+    this.vehicles = new VehicleRenderer(world, flow, this.vehicleLights);
     this.scene.add(this.vehicles.group);
     this.icons = new IconRenderer(world);
     this.scene.add(this.icons.points);
@@ -264,15 +267,16 @@ export class GameRenderer {
     this.scene.add(this.effects.group);
     this.coverageMap = new RoadTint((x, z) => world.heightAt(x, z), 'diverging', 0.85);
     this.scene.add(this.coverageMap.group);
-    this.traffic = new TrafficRenderer(world, flow.shape.heightOn, flow);
+    this.traffic = new TrafficRenderer(world, flow.shape.heightOn, flow, this.vehicleLights);
+    this.traffic.group.add(this.vehicleLights.points);
     this.scene.add(this.traffic.group);
-    this.pedestrians = new PedestrianRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
+    this.pedestrians = new PedestrianRenderer(world, flow.shape.heightOn, flow);
     this.scene.add(this.pedestrians.group);
     this.disasters = new DisasterRenderer(world);
     this.scene.add(this.disasters.group);
-    this.transit = new TransitRenderer(world, flow.shape.heightOn, flow);
+    this.transit = new TransitRenderer(world, flow.shape.heightOn, flow, this.vehicleLights);
     this.scene.add(this.transit.group);
-    this.railVehicles = new RailVehicleRenderer(world, flow.shape.heightOn, flow);
+    this.railVehicles = new RailVehicleRenderer(world, flow.shape.heightOn, flow, this.vehicleLights);
     this.scene.add(this.railVehicles.group);
     // Level-crossing barriers come down while a train is near, and the road waits (Phase 2 review).
     this.crossings = new CrossingRenderer(this.roads);
@@ -901,7 +905,8 @@ export class GameRenderer {
     const dark = this.world.stats.war?.supers?.blackout ? 0.15 : 1;
     this.buildings.update(l.night * dark, this.camera.position);
     this.civics.update(this.camera.position, this.buildings.range);
-    this.traffic.night = l.night;
+    this.vehicleLights.night = l.night;
+    this.vehicleLights.begin();
     const t0 = performance.now();
     this.vehicles.update(this.world.displayTick);
     this.traffic.update(this.world.displayTick);
@@ -912,6 +917,7 @@ export class GameRenderer {
     this.streetLights.update(l.night, this.controller.current.distance);
     this.transit.update(this.world.displayTick);
     this.railVehicles.update(this.world.displayTick);
+    this.vehicleLights.end();
     this.crossings.update(this.world.displayTick, this.railVehicles.closed);
     this.ports.update(this.world.displayTick);
     this.units.update(this.world.displayTick, this.camera.position, l.night);
@@ -927,7 +933,7 @@ export class GameRenderer {
     // a few per cent of shading for a millisecond of the GPU's time (M27).
     this.terrain.uniforms.uGroundDetail.value = this.groundDetail * (1 - smoothstep(1600, 2400, dist));
     const bufH = this.renderer.getDrawingBufferSize(this.tmpSize).y;
-    this.traffic.setScale(bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
+    this.vehicleLights.setScale(bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
     const pxPerMetre = bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     this.effects.update(
       this.time,

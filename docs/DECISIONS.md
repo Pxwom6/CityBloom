@@ -3426,3 +3426,9 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   Buildings are seated and footed on the drawn ground in the client only, so saves and goldens stay put.
 - *Zone cells glow while zoning* rather than being unlit, so the daytime look is unchanged; a bridge deck within 0.4 m
   of the ground is let down onto it, so the road meets its junction.
+- *Flashes follow "Soften flashes" alone*, which starts on where the system asks for less motion, so a player can still
+  turn it off; shaking stops for either (`src/render/calm.ts`). While paused nothing shakes and no lightning strikes;
+  rain, snow and water still move, and a fire still crackles.
+- *Fog never hides more than about half of what the camera looks at*: the whole-city view was a blank sheet in it.
+- *Medium averages its corner shading over a 4 by 4 tile* instead of blurring it, which costs far less; the shading fades
+  out from 900 to 1,800 m. A street name is left out rather than written across a building.

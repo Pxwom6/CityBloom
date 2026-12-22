@@ -133,7 +133,10 @@ void main() {
     vCol = mix(uColA[b], uColB[b], step(0.62, k.z) * step(kind, 4.5));
     // White hot at first.
     vCol = mix(vec3(1.0, 0.97, 0.9), vCol, clamp(0.35 + age * 6.0 + uSoft, 0.0, 1.0));
-    vShow *= 1.0 - 0.5 * uSoft;
+    vShow *= 1.0 - 0.45 * uSoft;
+    // A young shell is all its sparks in one place: held back until they spread, or that is a flash too.
+    float open = 1.0 - exp(-3.0 * age);
+    vShow *= mix(min(1.0, 0.25 + open), open * open, uSoft);
   }
   if (vShow <= 0.002) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);

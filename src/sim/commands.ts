@@ -355,6 +355,8 @@ export type Command =
    * (`at`: a park or plaza; null: the best there is; left out: as it was).
    */
   | { type: 'setFestival'; festival: FestivalId; size: FestivalSize; at?: number | null }
+  /** The stadium's team (City Life): how much the city backs it, every match day until it is changed. */
+  | { type: 'setClub'; size: FestivalSize }
   /** The beach (City Life): sand along a shore with a round brush (`on` false takes it up); a drag is one undo step. */
   | {
       type: 'paintBeach';
@@ -467,6 +469,7 @@ const COMMAND_KINDS = {
   atomFirst: true,
   setLook: true,
   setFestival: true,
+  setClub: true,
   paintBeach: true,
 } as const satisfies Record<CommandType, true>;
 

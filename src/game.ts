@@ -470,6 +470,10 @@ export class Game {
         if (s.delay) setTimeout(() => this.audio?.play(s.name), s.delay);
         else this.audio?.play(s.name);
     };
+    // City Life: the rockets, the band and the crowd, as the page shows them.
+    renderer.life.festivals.onSound = (name) => {
+      if (!this.inMenu()) this.audio?.play(name);
+    };
     // The atom bomb in the sky (M40 step 11b): the countdown card's "Look at the missile".
     this.atomUi.missile = {
       available: () => renderer.atom.canLook,

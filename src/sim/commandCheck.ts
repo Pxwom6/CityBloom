@@ -510,6 +510,7 @@ const CHECKS: Record<CommandType, Check> = {
           ...(c.at !== undefined ? { at: c.at as number | null } : {}),
         }
       : BAD,
+  setClub: (c) => (oneOf(c.size, FESTIVAL_SIZES) ? { type: 'setClub', size: c.size } : BAD),
   paintBeach: (c) => {
     const area = brush(c.area, BEACH.brush.max);
     const s = stroke(c);

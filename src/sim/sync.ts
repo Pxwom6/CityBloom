@@ -116,7 +116,8 @@ export function checksum(sim: Sim): string {
     m.int(Object.keys(fe.choice).length);
     m.int(fe.now ? fe.now.from : -1);
     m.num(fe.now?.visitors ?? 0);
-    m.int(fe.season?.results.length ?? -1);
+    m.int(fe.season?.round ?? -1);
+    for (const r of fe.season?.results ?? []) m.int(r.tick + r.home * 7 + r.away);
   }
   if (s.beach) m.num(sumArray(s.beach));
   if (s.shore) {

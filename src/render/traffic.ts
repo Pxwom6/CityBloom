@@ -231,9 +231,14 @@ export class TrafficRenderer {
     const r = Math.random();
     const model: ModelName = freight ? 'truck' : r < 0.55 ? 'sedan' : r < 0.85 ? 'hatch' : 'van';
     const paint = freight ? TRUCK_PAINT : PAINT;
-    const legs = back ? (trip.back ?? reversed(trip.legs)) : trip.legs;
+    let legs = back ? (trip.back ?? reversed(trip.legs)) : trip.legs;
     if (!this.world.netState.segments.has(legs[0]!.seg)) return;
     const closed = this.flow.closedStreets;
+    // (Driving to a festival or a match, they get out where its street is closed.)
+    if (closed.size && trip.purpose === 'event') {
+      const shut = legs.findIndex((l) => closed.has(l.seg));
+      if (shut > 0) legs = legs.slice(0, shut);
+    }
     if (closed.size && legs.some((l) => closed.has(l.seg))) return;
     const lane = Math.random() < 0.5 ? 1 : 0;
     const c = new Car(

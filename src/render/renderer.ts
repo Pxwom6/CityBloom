@@ -315,6 +315,19 @@ export class GameRenderer {
     this.scene.add(this.atom.group);
     this.life = new LifeRenderer(world, this.calm);
     this.scene.add(this.life.group);
+    this.life.festivals.flow = flow;
+    this.life.festivals.trees = (id) => {
+      const c = world.civics.get(id);
+      const t = c && this.civics.model(c).trees;
+      if (!c || !t) return [];
+      const [cos, sin] = [Math.cos(buildingYaw(c)), Math.sin(buildingYaw(c))];
+      const out: Placement[] = [];
+      for (let i = 0; i < t.length; i += 3)
+        out.push(
+          lotTree(c.x + t[i]! * cos + t[i + 2]! * sin, c.y + t[i + 1]!, c.z - t[i]! * sin + t[i + 2]! * cos),
+        );
+      return out;
+    };
     this.streetLights = new StreetLightRenderer(world, this.roads);
     this.scene.add(this.streetLights.group);
     this.streetProps = new StreetProps(world, this.roads);
@@ -376,6 +389,7 @@ export class GameRenderer {
       this.streetLights.group,
       this.streetProps.group,
       this.garbage.mesh,
+      this.life.group,
     ];
     // Names for debugging (the test API's render breakdown).
     const named: [{ name: string }, string][] = [
@@ -742,6 +756,7 @@ export class GameRenderer {
         this.routeTint.group,
         this.coverageMap.group,
         this.zones.group,
+        this.life.festivals.match.signs,
       ].map((obj) => ({ obj, was: obj.visible }));
       for (const h of this.hidden) h.obj.visible = false;
     } else if (!view && this.photo) {
@@ -808,9 +823,10 @@ export class GameRenderer {
     const goal = { ...c.goal };
     const current = { ...c.current };
     const hide = new Set(['icons', 'ghost', 'routeTint', 'coverageMap', 'zones']);
-    const was = this.scene.children
-      .filter((k) => hide.has(k.name) || k === this.presence.group)
-      .map((k) => [k, k.visible] as const);
+    const was = [
+      ...this.scene.children.filter((k) => hide.has(k.name) || k === this.presence.group),
+      this.life.festivals.match.signs,
+    ].map((k) => [k, k.visible] as const);
     for (const [k] of was) k.visible = false;
     const overlay = this.terrain.uniforms.uOverlayOn.value;
     this.terrain.uniforms.uOverlayOn.value = 0;
@@ -983,10 +999,13 @@ export class GameRenderer {
     this.ports.update(this.world.displayTick);
     this.units.update(this.world.displayTick, this.camera.position, l.night);
     // The town clears the streets where a battle is being fought.
-    if (this.battleStreets.update(this.units.field, this.world.displayTick)) {
-      this.pedestrians.closedStreets = this.battleStreets.streets;
-      this.traffic.flow.closeStreets(this.battleStreets.streets);
-    }
+    const cleared = this.battleStreets.update(this.units.field, this.world.displayTick);
+    if (cleared) this.pedestrians.closedStreets = this.battleStreets.streets;
+    // City Life: a street is closed for a festival or a match too, and people walk there from home.
+    const { festivals } = this.life;
+    if (festivals.takeStreetsMoved() || cleared)
+      this.traffic.flow.closeStreets(festivals.closedWith(this.battleStreets.streets));
+    this.pedestrians.guests = festivals.guests;
     this.icons.update(this.time, this.buildings.heights, this.civics.heights);
     this.garbage.update();
     // Small things out of both passes from where they'd be specks (M26): piles of bags a metre

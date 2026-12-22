@@ -12,6 +12,7 @@ import { footOffset, Footways, type Way } from './footways';
 import { uploadInstances } from './geom';
 import { RoadFlow } from './roadFlow';
 import type { HeightOn } from './roadShape';
+import type { Guests } from './festivals';
 
 /** Walkers only show when the camera is this close (m). */
 export const PEDESTRIAN_DISTANCE = 420;
@@ -54,6 +55,9 @@ export interface Walker {
   pz: number;
   ox: number;
   oz: number;
+  /** Walking to a festival or a match (City Life), in this shirt if it matters. */
+  guest?: boolean;
+  shirt?: Color;
   /** On its way in from a street a battle has emptied: 0 to 1, and gone. */
   indoors?: number;
   pace: number;
@@ -105,6 +109,8 @@ export class PedestrianRenderer {
   walkers: Walker[] = [];
   /** Streets a battle has emptied (`BattleStreets`): nobody sets out along one, and who is there goes in. */
   closedStreets: ReadonlySet<number> = new Set();
+  /** Who else is out: people walking to a festival or a match, or home from it (`FestivalEffects.guests`). */
+  guests: Guests | null = null;
   private mesh: InstancedMesh;
   private shirts: InstancedMesh;
   private nextId = 1;
@@ -191,12 +197,14 @@ export class PedestrianRenderer {
     });
   }
 
-  private spawn(hour: number, cx: number, cz: number, r: number): void {
-    const list = this.candidates;
+  private spawn(hour: number, cx: number, cz: number, r: number, guest = false): void {
+    const list = guest ? this.guests!.trips : this.candidates;
     if (!list.length) return;
     const trip = list[Math.floor(Math.random() * list.length)]!;
     let back = false;
-    if (trip.purpose === 'work') back = hour >= 13 || hour < 4 ? Math.random() < 0.85 : Math.random() < 0.15;
+    if (guest) back = this.guests!.home;
+    else if (trip.purpose === 'work')
+      back = hour >= 13 || hour < 4 ? Math.random() < 0.85 : Math.random() < 0.15;
     else back = Math.random() < 0.5;
     const legs = back ? reversed(trip.legs) : trip.legs;
     if (this.closedStreets.size && legs.some((l) => this.closedStreets.has(l.seg))) return;
@@ -234,7 +242,8 @@ export class PedestrianRenderer {
     if (options.length) {
       const [i, t] = options[Math.floor(Math.random() * options.length)]!;
       w.leg = i;
-      w.t = t;
+      // (Many people walk the same way to a festival: they don't all set out from the same yard of it.)
+      w.t = guest ? t + Math.random() * 24 : t;
     }
     // Not standing in the junction they would have come by.
     const came = w.leg > 0 ? this.footways.round(legs[w.leg - 1]!, legs[w.leg]!, w.side) : null;
@@ -245,6 +254,11 @@ export class PedestrianRenderer {
     this.plan(w);
     w.t = Math.min(w.t, w.end);
     this.onStreet(w, legs[w.leg]!);
+    if (guest) {
+      const { shirts } = this.guests!;
+      w.guest = true;
+      if (shirts) w.shirt = shirts[Math.floor(Math.random() * shirts.length)];
+    }
     // Nor under a bus turning round.
     if (this.flow.swingsAt(Infinity, Infinity, w.px + w.ox, w.pz + w.oz)) return;
     this.walkers.push(w);
@@ -403,6 +417,13 @@ export class PedestrianRenderer {
     const target = Math.min(MAX, Math.round(this.candidates.length * 3 * Math.max(0.15, share) * this.crowd));
     let spawns = 0;
     while (this.walkers.length < target && spawns++ < 6) this.spawn(hour, cam.x, cam.z, r);
+    const many = this.guests?.trips.length ? Math.round(this.guests.many * this.crowd) : 0;
+    if (many) {
+      let out = 0;
+      for (const w of this.walkers) if (w.guest) out++;
+      for (let k = 0; k < 4 && out + k < many && this.walkers.length < MAX; k++)
+        this.spawn(hour, cam.x, cam.z, r, true);
+    }
     if (this.roads !== this.world.roadsVersion) {
       // The streets changed: everyone starts afresh on the ones there now.
       this.roads = this.world.roadsVersion;
@@ -439,7 +460,7 @@ export class PedestrianRenderer {
       this.m.compose(this.p, this.q, this.s);
       this.mesh.setMatrixAt(n, this.m);
       this.shirts.setMatrixAt(n, this.m);
-      this.shirts.setColorAt(n, SHIRTS[w.id % SHIRTS.length]!);
+      this.shirts.setColorAt(n, w.shirt ?? SHIRTS[w.id % SHIRTS.length]!);
       n++;
     }
     this.flow.people = this.walkers = alive;

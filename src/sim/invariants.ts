@@ -1,6 +1,6 @@
 import type { Sim } from './sim';
 import { ATOM, RIVAL_STAGES, WINTER } from '../data/atom';
-import { FESTIVAL, type FestivalId } from '../data/festivals';
+import { FESTIVAL, LEAGUE, type FestivalId } from '../data/festivals';
 import { GRID_RES, MAP_SIZE } from '../data/world';
 import { TICKS_PER_HOUR } from './time';
 import { buildingCapacity } from './world/buildings';
@@ -112,8 +112,19 @@ function checkFestivals(sim: Sim): void {
     if (![now.x, now.z, now.from, now.until, now.visitors].every(Number.isFinite) || now.until <= now.from)
       throw new InvariantError(`festival ${now.id} from ${now.from} to ${now.until}`);
   }
-  for (const r of f.season?.table ?? [])
+  if (f.club !== undefined) size('club', f.club);
+  if (f.glow && !Object.values(f.glow).every(Number.isFinite)) throw new InvariantError('a festival’s glow');
+  const season = f.season;
+  if (!season) return;
+  for (const r of season.table)
     if (r.won + r.drawn + r.lost !== r.played) throw new InvariantError(`team ${r.team} played ${r.played}`);
+  if (season.table.length !== LEAGUE.teams || season.table[0]!.team !== 0)
+    throw new InvariantError(`a league of ${season.table.length} teams`);
+  if (season.round > LEAGUE.rounds || season.results.length > LEAGUE.results)
+    throw new InvariantError(`round ${season.round}, ${season.results.length} results`);
+  const m = season.match;
+  if (m && (![m.kickOff, m.until, m.crowd].every(Number.isFinite) || m.until <= m.kickOff))
+    throw new InvariantError(`a match from ${m.kickOff} to ${m.until}`);
 }
 
 /** The beach (City Life): one byte a raster cell, painted or not, and gone once nothing is painted. */

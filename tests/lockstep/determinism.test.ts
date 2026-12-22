@@ -67,7 +67,12 @@ describe('the cross-browser determinism script', () => {
     expect(cells(painted)).toBeGreaterThan(10);
     expect(cells(taken)).toBeGreaterThan(0);
     expect(cells(taken)).toBeLessThan(cells(painted));
-    for (const both of [held, saves]) {
+    // A festival held and a stadium's year: who won it is every browser's to agree on.
+    const [, , , , year, league, played] = festivals;
+    const [last] = JSON.parse(year!) as [Record<string, { times: number }>];
+    expect(Object.keys(last).sort()).toEqual(['midsummer', 'townday']);
+    if (league) expect(JSON.parse(league)).toMatchObject({ year: 2, titles: {} });
+    for (const both of [held, saves, ...(played ? [played] : [])]) {
       const [loaded, kept] = both!.split(' ');
       expect(loaded).toBe(kept);
     }

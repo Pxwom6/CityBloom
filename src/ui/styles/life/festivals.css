@@ -1,1 +1,516 @@
-/* The City panel's Festivals tab (City Life, feature 3): every rule under `.festival-…`. */
+/* The City panel's Festivals tab (City Life, feature 3): every rule under `.festival-…`, and the team's
+ * under `.club…`, `.match-…` and `.league`. */
+.festivals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+/* Each festival's own colour: its disc in the strip, and its card's edge. White is read on all of them. */
+[data-fest='newyear'] {
+  --fest: #3f4fa6;
+  --fest-soft: #e6e9fb;
+}
+[data-fest='townday'] {
+  --fest: #b3403a;
+  --fest-soft: #fbe7e2;
+}
+[data-fest='blossom'] {
+  --fest: #b5457a;
+  --fest-soft: #fce6ef;
+}
+[data-fest='midsummer'] {
+  --fest: #287a4b;
+  --fest-soft: #e2f4e6;
+}
+[data-fest='harvest'] {
+  --fest: #a9540f;
+  --fest-soft: #fcebd7;
+}
+[data-fest='lights'] {
+  --fest: #1f6f72;
+  --fest-soft: #dff1f0;
+}
+
+/* Five tabs in the City panel, where there were four. */
+.city.panel .tabs .tab {
+  padding-inline: 0.4rem;
+}
+
+/* The year: six discs under a string of bunting. */
+.festival-string {
+  display: block;
+  width: 100%;
+  margin-bottom: calc(-1 * var(--space-3));
+  color: var(--color-border-strong);
+}
+.festival-year {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+}
+.festival-year button {
+  appearance: none;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.festival-disc {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 2px solid var(--fest);
+  border-radius: 50%;
+  background: var(--color-surface-strong);
+  color: var(--fest);
+  transition: transform 160ms ease;
+}
+.festival-disc svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.festival-year :is(.small, .big) .festival-disc,
+.festival-now .festival-disc {
+  background: var(--fest);
+  color: #fff;
+}
+.festival-year .active {
+  background: var(--fest-soft);
+}
+.festival-year .active .festival-disc {
+  transform: scale(1.08);
+}
+.festival-month {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+/* How big it is held: one dot or two, as well as its filled disc. */
+.festival-dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+.festival-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+.festival-year .none .festival-dots i:first-child {
+  width: 12px;
+  height: 2px;
+  margin-top: 2px;
+  border-radius: 1px;
+  background: var(--color-border-strong);
+}
+.festival-year .none .festival-dots i:last-child {
+  display: none;
+}
+.festival-year .small .festival-dots i:first-child,
+.festival-year .big .festival-dots i {
+  background: var(--fest);
+}
+.festival-year .small .festival-dots i:last-child {
+  display: none;
+}
+.festival-year .on .festival-disc {
+  box-shadow: 0 0 0 3px var(--color-focus);
+}
+
+.festival-now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--fest-soft);
+}
+.festival-now > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.festival-now strong {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+}
+.festival-now small,
+.club small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.festival-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: 4px solid var(--fest);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-strong);
+  box-shadow: 0 1px 0 var(--color-border-strong);
+}
+.festival-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  padding: 0;
+}
+.festival-card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+}
+.festival-when {
+  color: var(--color-text-muted);
+}
+.festival-card p {
+  margin: 0;
+}
+
+/* Three choices side by side, the one chosen pressed in. */
+.festival-sizes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-1);
+}
+.festival-sizes button {
+  appearance: none;
+  display: grid;
+  gap: 1px;
+  align-content: center;
+  justify-items: center;
+  min-height: 3rem;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-strong);
+  border-bottom-width: 3px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+.festival-sizes button.active {
+  border-color: var(--fest, var(--tint));
+  border-bottom-width: 1px;
+  padding-top: calc(var(--space-1) + 2px);
+  background: var(--fest, var(--tint));
+  color: #fff;
+}
+.festival-sizes small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.festival-sizes .active small {
+  color: inherit;
+}
+.festival-sizes button:disabled {
+  cursor: default;
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  border-bottom-width: 1px;
+}
+.festival-sizes button.active:disabled {
+  background: var(--fest, var(--tint));
+  color: #fff;
+}
+@media (hover: hover) {
+  .festival-sizes button:not(:disabled, .active):hover,
+  .festival-year button:not(.active):hover {
+    background: var(--color-surface-sunken);
+  }
+}
+
+.festival-place {
+  display: flex;
+  align-items: end;
+  gap: var(--space-2);
+}
+.festival-place label {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  color: var(--color-text-muted);
+}
+.festival-place select {
+  width: 100%;
+  min-width: 0;
+}
+.festival-place .btn {
+  flex: none;
+}
+.festival-facts {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.festival-facts.quiet,
+.festival-last,
+.festival-sum {
+  color: var(--color-text-muted);
+}
+.festival-sum {
+  margin: 0;
+  text-align: center;
+}
+.festival-sum strong {
+  color: var(--color-text);
+}
+.festival-invite {
+  margin: 0;
+  padding: var(--space-3);
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+.festival-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+}
+.festival-heading svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  color: var(--tint);
+}
+
+/* The team. */
+.club {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.club > header {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+}
+.club > header div {
+  display: grid;
+}
+.club > header strong {
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+}
+.club-shirt {
+  flex: none;
+}
+.club p {
+  margin: 0;
+}
+
+.match-today {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-2) var(--space-1);
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-dark);
+  color: #fff;
+}
+.match-side {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  text-align: center;
+  line-height: 1.2;
+}
+.match-score {
+  display: grid;
+  justify-items: center;
+  min-width: 5.5rem;
+  text-align: center;
+}
+.match-score strong {
+  font-family: var(--font-display);
+  font-size: var(--font-size-xxl);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.match-score em {
+  font-style: normal;
+  font-weight: var(--font-weight-medium);
+}
+.match-today .match-score small {
+  color: #ffd25e;
+  font-size: var(--font-size-sm);
+}
+.match-today .btn {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
+.match-next {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-strong);
+  box-shadow: 0 1px 0 var(--color-border-strong);
+}
+.match-next-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.match-next-who span {
+  display: grid;
+}
+.match-next small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.match-odds {
+  display: flex;
+  overflow: hidden;
+  height: 1.5rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+.match-odds span {
+  flex-basis: 0;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  white-space: nowrap;
+}
+.match-odds .win {
+  background: var(--tint);
+  color: #fff;
+}
+.match-odds .draw {
+  padding: 0;
+  background: var(--color-border-strong);
+}
+.match-odds .loss {
+  background: var(--color-surface-sunken);
+  text-align: right;
+}
+
+.league {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.league caption {
+  padding-bottom: var(--space-1);
+  color: var(--color-text-muted);
+  text-align: left;
+}
+.league thead th {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+}
+.league :is(td, th) {
+  padding: 3px 4px;
+  text-align: center;
+  white-space: nowrap;
+}
+.league tbody th {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 11rem;
+  font-weight: inherit;
+  text-align: left;
+}
+.league thead th:nth-child(2) {
+  text-align: left;
+}
+.league tbody th span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.league tbody tr {
+  border-top: 1px solid var(--color-border);
+}
+.league .ours {
+  background: color-mix(in srgb, var(--tint) 14%, transparent);
+  font-weight: var(--font-weight-bold);
+}
+
+.match-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.match-results li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.match-results span {
+  flex: 1;
+  min-width: 0;
+}
+.match-results b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: var(--radius-sm);
+  background: #5d6875;
+  color: #fff;
+}
+.match-results .win b {
+  background: var(--color-positive);
+}
+.match-results .loss b {
+  background: var(--color-negative);
+}
+
+/* (Its button's picture stands on the words' own line.) */
+.stadium-season .btn svg {
+  vertical-align: -3px;
+}
+.stadium-season {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+/* Fingers: what is pressed is 44 px high, and a field's words large enough that the page doesn't zoom. */
+#ui[data-phone] :is(.festival-sizes button, .festival-place .btn, .match-today .btn, .stadium-season .btn) {
+  min-height: 44px;
+}
+#ui[data-phone] .festival-place select {
+  min-height: 44px;
+  font-size: 16px;
+}
+#ui[data-phone] .festival-disc {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .festival-disc {
+    transition: none;
+  }
+}

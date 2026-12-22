@@ -121,6 +121,7 @@ const NEED: Partial<Record<Command['type'], Permission>> = {
   // Festivals (City Life) are the mayor's standing choice, as a policy is. (A beach is painted by anyone,
   // like a road or a park; what it costs still counts against the host's spending limit.)
   setFestival: 'policies',
+  setClub: 'policies',
 };
 
 const WORDS: Record<Permission, string> = {

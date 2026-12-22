@@ -3,7 +3,7 @@
  * Pure, and in one place, so the two features that announce things don't write in the same lines of the
  * game. Each says what facts its event carries (`SimEvent.info`).
  */
-import { FESTIVAL, type FestivalId } from '../data/festivals';
+import { FESTIVAL, FINAL_NAMES, clubOf, type FestivalId, type FinalKind } from '../data/festivals';
 
 export interface LifeNotice {
   /** What `Game.notice` folds repeats by. */
@@ -19,33 +19,60 @@ export interface LifeNotice {
 type Info = Record<string, number | string>;
 const count = (v: number | string | undefined): string => Math.round(Number(v) || 0).toLocaleString('en-US');
 const festival = (i: Info): string => FESTIVAL.get(i.festival as FestivalId)?.name ?? 'The festival';
+/** The city's side by its name, and the visitors' (`info.us` and `info.them` are their towns). */
+const side = (town: unknown, plain: string): string => (town ? clubOf(String(town)).name : plain);
 
 const spot = (i: Info): { x: number; z: number } => ({ x: Number(i.x) || 0, z: Number(i.z) || 0 });
 
 const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
-  /** `festival`, `size`. The event's id is the park's. */
+  /** `festival`, `size`, `visitors`. The event's id is the park's. */
   festival: (i) => ({ text: `${festival(i)} has begun.`, tone: 'ok', toast: true }),
-  /** `festival`, `visitors`, `cost`. */
+  /** `festival`, `size`, `visitors`, `cost`. */
   festivalOver: (i) => ({
     text: `${festival(i)} is over: ${count(i.visitors)} visitors came.`,
     tone: 'info',
     toast: false,
   }),
-  /** `festival`, `why`: no money for it, or nowhere to hold it, said as the end of the sentence. */
-  festivalOff: (i) => ({ text: `${festival(i)} was called off: ${i.why}.`, tone: 'bad', toast: true }),
-  /** `them`, `home`, `away`, and `cup` (the round) in the cup. The event's id is the stadium's. */
+  /**
+   * `festival`, `why`: no money for it, or nowhere to hold it, said as the end of the sentence. For the
+   * city's backing of its team `festival` is `club`.
+   */
+  festivalOff: (i) => ({
+    text:
+      i.festival === 'club'
+        ? `The city couldn’t back its team today: ${i.why}.`
+        : `${festival(i)} was called off: ${i.why}.`,
+    tone: 'bad',
+    toast: true,
+  }),
+  /**
+   * `us`, `them` (the two towns), `home`, `away`, `crowd`; `cup` on finals day (`cup`, `plate` or `spoon`:
+   * which one it was for) and `pens` ("5–4") if it took penalties. The event's id is the stadium's.
+   */
   matchResult: (i) => {
     const home = Number(i.home) || 0;
     const away = Number(i.away) || 0;
-    const how = home > away ? 'beat' : home < away ? 'lost to' : 'drew with';
+    const [p, q] = String(i.pens ?? '')
+      .split('–')
+      .map(Number);
+    const by = home - away || (p || 0) - (q || 0);
+    const how = by > 0 ? 'beat' : by < 0 ? 'lost to' : 'drew with';
+    const what = i.cup ? `${FINAL_NAMES[i.cup as FinalKind] ?? 'Final'}` : 'Full time';
     return {
-      text: `Full time: the city ${how} ${i.them}, ${home}–${away}.`,
-      tone: home > away ? 'ok' : 'info',
-      toast: false,
+      text: `${what}: ${side(i.us, 'the city')} ${how} ${i.us ? side(i.them, '') : i.them}, ${home}–${away}${i.pens ? ` (${i.pens} on penalties)` : ''}.`,
+      tone: by > 0 ? 'ok' : 'info',
+      toast: true,
     };
   },
-  /** `title`: `league` or `cup`. */
-  titleWon: (i) => ({ text: `The city’s team has won the ${i.title}!`, tone: 'ok', toast: true }),
+  /** `title`: `league`, `cup`, `plate` or `spoon`; `us`, the city. */
+  titleWon: (i) => ({
+    text:
+      i.title === 'spoon'
+        ? 'The city’s team has kept off the bottom, and left the wooden spoon to somebody else.'
+        : `The city’s team has won the ${i.title}!`,
+    tone: 'ok',
+    toast: true,
+  }),
   /** The event's id is the line's first pier. */
   ferryStarted: () => ({ text: 'The first ferry has sailed.', tone: 'ok', toast: true }),
   /** `x`, `z`: the sand it is worst at. */

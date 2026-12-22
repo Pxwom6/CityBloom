@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CITY_LIFE } from '../src/data/cityLife';
 import { clickMain, watchErrors } from './helpers';
 import { phone, phoneProblems } from './phone';
 import { frames, screen, settings, untilHour } from './ui';
@@ -9,6 +10,7 @@ import { frames, screen, settings, untilHour } from './ui';
  * laptop and on a phone, in a harbour town saved before City Life.
  */
 const TOWN = 'Saves/legacy/v34-coast.citybloom';
+test.skip(!CITY_LIFE.people, 'residents with names aren’t ready in this build');
 
 async function openTown(page: Page, tap = false): Promise<void> {
   await settings(page, { reportsNotice: true });

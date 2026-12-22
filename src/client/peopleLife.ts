@@ -299,7 +299,8 @@ function concerns(label: string, p: Person, d: Doing): boolean {
   const adult = d.stage === 'adult';
   if (/without jobs/i.test(label)) return d.kind === 'seeking';
   if (/has a job|commute/i.test(label)) return d.kind === 'work' || d.kind === 'away';
-  if (/school|university/i.test(label)) {
+  if (/university/i.test(label)) return d.stage === 'teen';
+  if (/school/i.test(label)) {
     if (adult) return p.household.length > 2;
     return /nearby$/.test(label) && !/^no /i.test(label) ? d.kind === 'pupil' : d.kind === 'noPlace';
   }

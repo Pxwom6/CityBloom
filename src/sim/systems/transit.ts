@@ -31,6 +31,11 @@ export interface TransitState {
   riders: Map<number, number>;
   /** Share of would-be riders who fit on each line (1 unless the buses are full). */
   load: Map<number, number>;
+  /**
+   * Trips a day on each ferry line by those with no road to take instead (City Life): people, and vans that
+   * crossed or wanted to. Absent in a city where no ferry joins roads that are apart.
+   */
+  crossing?: Map<number, [number, number]>;
 }
 
 export function emptyTransit(): TransitState {

@@ -83,8 +83,8 @@ function seaward(h: (x: number, z: number) => number, x: number, z: number): { d
 }
 
 /**
- * Metres from the middle of a cell to where the sea begins as it is drawn. A coast's sand is a cell wide; the
- * islands' runs out nearly flat, and the sim counts its last 20 to 60 m as water though they look dry.
+ * Metres from the middle of a cell to where the sea begins as it is drawn. A coast's sand is a cell wide; an
+ * island's can run on past it, and the last few metres look dry though the sim counts them as water.
  */
 export function sandRun(
   h: (x: number, z: number) => number,
@@ -127,10 +127,13 @@ export function layBeach(world: ClientWorld): BeachCell[] {
       color: Color,
       size = 1,
     ) => {
+      const y = h(px, pz);
+      // (Nobody lies down in the sea, though their parasol may stand just clear of it.)
+      if (y < -0.05) return;
       things.push({
         kind,
         x: px,
-        y: h(px, pz),
+        y,
         z: pz,
         yaw,
         size,

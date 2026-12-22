@@ -379,7 +379,7 @@ describe('tips for City Life', () => {
   });
 
   it('are as short as the others, and speak of a finger’s taps on a touch screen', () => {
-    for (const id of ['people', 'paper', 'festivals', 'team', 'ferry', 'beach', 'desertWater'])
+    for (const id of ['people', 'paper', 'festivals', 'team', 'nextIsland', 'ferry', 'beach', 'desertWater'])
       expect(tip(id).text.split(/\s+/).length, id).toBeLessThanOrEqual(56);
   });
 });

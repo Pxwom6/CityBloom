@@ -47,7 +47,15 @@ function schoolLack(b: Building): string | undefined {
 export function happinessFactors(sim: Sim, b: Building): Factor[] {
   const f: Factor[] = [];
   const connected = sim.isBuildingConnected(b);
-  if (!connected) f.push({ label: 'No road link to the highway', value: HAPPINESS.noHighwayAccess });
+  if (!connected)
+    f.push({
+      // (Heavy industry on roads only a ferry joins: City Life.)
+      label:
+        b.zone === ZONE_I && sim.ferryOnly(sim.state.net.blocks.get(b.block)?.seg ?? 0)
+          ? 'No bridge for its lorries'
+          : 'No road link to the highway',
+      value: HAPPINESS.noHighwayAccess,
+    });
   // Utilities (DESIGN §3.6).
   if (b.power < 0.999)
     f.push({

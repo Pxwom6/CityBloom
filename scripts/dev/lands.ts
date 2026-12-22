@@ -3,6 +3,7 @@
 // and a sheet of them from above.
 // Usage: npx tsx scripts/dev/lands.ts islands|desert|… [seeds=40] [--sheet out.png] [--per 5] [--px 256]
 //        [--prefix s] [--wide] (the scenery beyond the map too) [--roads] (lays the first grid of streets)
+//        [--shore] (how much of the shore a ferry pier fits on, and how wide the sand is that counts as water)
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import {
@@ -14,7 +15,10 @@ import {
   SHORE_HEIGHT,
   type MapPreset,
 } from '../../src/data/world';
+import { CIVIC } from '../../src/data/civic';
+import { GRADING } from '../../src/data/roads';
 import { Terrain } from '../../src/sim/terrain/terrain';
+import { pierBerth } from '../../src/sim/systems/ferries';
 import { Sim } from '../../src/sim/sim';
 
 const args = process.argv.slice(2);
@@ -183,6 +187,62 @@ function roads(seed: string): string[] {
   return why;
 }
 
+/**
+ * The shore all round, a spot at a time (every height sample where dry ground meets wet): how far the sand
+ * goes on past the line the sim calls water before the sea covers it, and whether a ferry pier fits there, its
+ * back to the sea (the footprint's own rules, `checkPlacement`: the ground alone, without the road).
+ */
+function shoreOf(t: Terrain): { strip: number[]; fits: number; spots: number } {
+  const def = CIVIC.get('ferrypier')!;
+  const h = (x: number, z: number) => t.heightAt(x, z);
+  const strip: number[] = [];
+  let fits = 0;
+  for (let j = 4; j < HEIGHT_RES - 4; j++)
+    for (let i = 4; i < HEIGHT_RES - 4; i++) {
+      const at = (a: number, b: number) => t.heights[(j + b) * HEIGHT_RES + i + a]!;
+      if (at(0, 0) < SHORE_HEIGHT) continue;
+      if (Math.min(at(1, 0), at(-1, 0), at(0, 1), at(0, -1)) >= SHORE_HEIGHT) continue;
+      const gx = at(-1, 0) - at(1, 0) + (at(-1, 1) - at(1, 1) + at(-1, -1) - at(1, -1)) / 2;
+      const gz = at(0, -1) - at(0, 1) + (at(1, -1) - at(1, 1) + at(-1, -1) - at(-1, 1)) / 2;
+      const len = Math.hypot(gx, gz);
+      if (len < 1e-6) continue;
+      const [ux, uz] = [gx / len, gz / len];
+      const [x, z] = [i * HEIGHT_STEP, j * HEIGHT_STEP];
+      let edge = 0;
+      while (edge < 12 && h(x + ux * edge, z + uz * edge) >= SHORE_HEIGHT) edge++;
+      if (edge >= 12) continue;
+      let d = 0;
+      while (d < 120 && h(x + ux * (edge + d), z + uz * (edge + d)) > 0) d++;
+      strip.push(d);
+      // The pier's back is `side`'s own way out (`awayDir`): turned so that is straight out to sea.
+      const angle = Math.atan2(-ux, uz);
+      const ok = [0, 4, 8, 12].some((back) => {
+        const c = { x: x + ux * (edge - 1 - back), z: z + uz * (edge - 1 - back) };
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (const u of [-1, 0, 1])
+          for (const v of [-1, 0]) {
+            const y = h(
+              c.x + (u * def.w * -uz) / 2 + (v * def.d * ux) / 2,
+              c.z + (u * def.w * ux) / 2 + (v * def.d * uz) / 2,
+            );
+            lo = Math.min(lo, y);
+            hi = Math.max(hi, y);
+          }
+        if (lo < SHORE_HEIGHT || hi - lo > GRADING.padMax * 2) return false;
+        return ([1, -1] as const).some((side) => {
+          const site = { ...c, angle, side, def: def.id };
+          const b = pierBerth(h, site);
+          return !!b && (b.landing.x - c.x) * ux + (b.landing.z - c.z) * uz > 0;
+        });
+      });
+      if (ok) fits++;
+    }
+  return { strip, fits, spots: strip.length };
+}
+
+const strips: number[] = [];
+const fit: number[] = [];
 const rows = Math.ceil(seeds / per);
 const W = per * (px + 6);
 const H = rows * (px + 6);
@@ -200,6 +260,11 @@ for (let k = 0; k < seeds; k++) {
   const f = look(t);
   if (flag('roads')) f.bad.push(...roads(seed));
   if (f.bad.length) troubled++;
+  if (flag('shore')) {
+    const o = shoreOf(t);
+    strips.push(...o.strip);
+    fit.push(o.fits / Math.max(1, o.spots));
+  }
   sums.land += f.land;
   sums.flat += f.flat;
   sums.start += f.start;
@@ -245,4 +310,12 @@ const mean = (v: number) => v / seeds;
 console.log(
   `${preset}: ${seeds} seeds, ${troubled} with trouble; land ${(mean(sums.land) * 100).toFixed(1)}% (least ${(least.land * 100).toFixed(0)}%), flat ${(mean(sums.flat) * 100).toFixed(1)}%, start ${mean(sums.start).toFixed(0)} ha (least ${least.start.toFixed(0)}), woods ${(mean(sums.wood) * 100).toFixed(1)}%, oil ${(mean(sums.oil) * 100).toFixed(1)}%, ore ${(mean(sums.ore) * 100).toFixed(1)}%; ${mean(made).toFixed(1)} ms a map`,
 );
+if (fit.length) {
+  strips.sort((a, b) => a - b);
+  fit.sort((a, b) => a - b);
+  const pct = (list: number[], q: number) => list[Math.min(list.length - 1, Math.floor(list.length * q))]!;
+  console.log(
+    `shore: a pier fits on ${(pct(fit, 0.5) * 100).toFixed(0)}% of it (${(fit[0]! * 100).toFixed(0)} to ${(fit[fit.length - 1]! * 100).toFixed(0)}%); dry-looking sand that counts as water: ${pct(strips, 0.5)} m wide at the middle, ${pct(strips, 0.9)} m at nine in ten, ${pct(strips, 0.99)} m at 99 in 100, ${strips[strips.length - 1]} m at most`,
+  );
+}
 if (sheet) writeFileSync(sheet, png(W, H, img));

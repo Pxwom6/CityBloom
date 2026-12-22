@@ -7,7 +7,7 @@ import { ZONE_C, ZONE_I, ZONE_R } from '../../data/zones';
 import type { Sim } from '../sim';
 import { BState, accessOf, type Building } from '../world/buildings';
 import { civicOnline } from '../world/civic';
-import { Dijkstra, routeBetween, type RoadGraph } from './graph';
+import { Dijkstra, routeBetween, type Leg, type RoadGraph } from './graph';
 import { segSpeed } from './vehicles';
 import {
   FlowAccumulator,
@@ -18,6 +18,7 @@ import {
   type TripSample,
 } from './traffic';
 import { busShare, busTime, busTraffic, stopsNearNodes } from './transit';
+import { Crossings, type Trip, type Via } from './crossings';
 import { matchDayNow } from './projects';
 import { festivalCrowd } from './festivals';
 import { railTerminals } from './rail';
@@ -74,6 +75,8 @@ export interface Origin {
 export class MatchRound {
   private readonly g: RoadGraph;
   private readonly costs: Float64Array;
+  /** The boats of a city with roads only a ferry joins (City Life): `g` and `costs` have the crossings in. */
+  private readonly boats: Crossings | null;
   private readonly flows: FlowAccumulator;
   private readonly trips: TripReservoir;
   private readonly jobsAt = new Map<number, Slot[]>();
@@ -100,8 +103,13 @@ export class MatchRound {
 
   constructor(private readonly sim: Sim) {
     const s = sim.state;
-    const g = (this.g = sim.graph());
-    this.costs = congestedEdgeCosts(sim, g, 1);
+    const roads = sim.graph();
+    const driving = congestedEdgeCosts(sim, roads, 1);
+    // Buses: stops near each junction, riders per line this round.
+    this.lines = sim.linesForRound(driving);
+    this.boats = Crossings.of(sim, roads, driving, this.lines);
+    const g = (this.g = this.boats?.g ?? roads);
+    this.costs = this.boats?.costs ?? driving;
     this.flows = new FlowAccumulator(g);
     this.trips = new TripReservoir(sim);
     for (const b of s.buildings.values()) {
@@ -142,13 +150,12 @@ export class MatchRound {
     // The military's posts (M34) go first, to the workers nearest each base.
     this.military = militaryStaffing(sim, {
       g,
-      costs: this.costs,
+      // (A base is manned from its own side of the water.)
+      costs: this.boats?.dry ?? driving,
       flows: this.flows,
       origins: this.origins,
       car: this.car,
     });
-    // Buses: stops near each junction, riders per line this round.
-    this.lines = sim.linesForRound(this.costs);
     this.near = this.lines.length ? stopsNearNodes(sim, this.lines) : new Map();
     this.riders = new Float64Array(this.lines.length);
     this.stopUse = this.lines.map((l) => new Float64Array(l.stops.length));
@@ -174,7 +181,7 @@ export class MatchRound {
   }
 
   private matchOrigin(node: number): void {
-    const { sim, g, lines, near, flows, trips, car, customers } = this;
+    const { sim, g, lines, near, flows, trips, car, customers, boats } = this;
     // Buildings gone since the round began (a fire or disaster between slices) drop out.
     const live = (b: Building) => b.state === BState.Active && sim.state.buildings.get(b.id) === b;
     const all = this.origins.get(node)!;
@@ -209,23 +216,59 @@ export class MatchRound {
     };
     let pick = 0;
     const home = () => o.list[pick++ % o.list.length]!.b;
+    // Over the water (City Life): on foot to the pier and from it, or by bus, or by car where it is far.
+    const rides = { near, loads: this.loadOf, bonus: freeRide };
+    let onFoot = 0;
+    /** `n` trips over the water to `b`, which is reached at `u`. */
+    const crossing = (way: { via: Via; trip: Trip }, n: number, b: Building, purpose: 'work' | 'shop') => {
+      boats!.carry(way.via, n, this.stopUse);
+      const { legs } = way.trip;
+      legs.forEach((leg, i) => {
+        if (leg.bus) {
+          this.riders[leg.bus.line]! += n * leg.ride;
+          this.stopUse[leg.bus.line]![leg.bus.a]! += n * leg.ride;
+          this.stopUse[leg.bus.line]![leg.bus.b]! += n * leg.ride;
+        }
+        const cars = n * car * leg.drive;
+        if (!i) onFoot += n * (1 - leg.drive);
+        if (!leg.drive && !leg.ride)
+          trips.offer(n * car, () => {
+            const t = crossTrip(sim, g, boats!, way.via, legs, i, home(), b, purpose);
+            return t && { ...t, foot: true };
+          });
+        if (cars <= 0) return;
+        load(leg.to, cars);
+        if (i === legs.length - 1) flows.addSegment(accessOf(sim, b)?.seg ?? -1, cars);
+        trips.offer(cars, () => crossTrip(sim, g, boats!, way.via, legs, i, home(), b, purpose));
+      });
+    };
     dijkstra.run(
       g,
       [{ node, cost: baseOffset }],
       COMMUTE.maxCommute,
       (u, cost) => {
+        const via = boats?.visit(dijkstra, u, cost) ?? null;
         const jobs = this.jobsAt.get(u);
+        const way =
+          via && (jobs || this.shopsAt.has(u)) ? { via, trip: boats!.trip(node, via, u, rides) } : null;
         if (jobs && workersLeft > 0) {
           for (const j of jobs) {
             if (j.open <= 0 || workersLeft <= 0 || !live(j.b)) continue;
-            const t = cost + j.att.offset;
+            const t = (way ? way.trip.seconds : cost) + j.att.offset;
             if (t > COMMUTE.maxCommute) continue;
-            const take = Math.min(j.open, workersLeft);
+            const seats = way ? Math.floor(boats!.seats(way.via) / TRAFFIC.tripsPerWorker) : Infinity;
+            const take = Math.min(j.open, workersLeft, seats);
+            if (take <= 0) continue;
             j.open -= take;
             this.openJobs -= take;
             j.b.pop += take;
             workersLeft -= take;
             employed += take;
+            if (way) {
+              commuteSum += take * t;
+              crossing(way, take * TRAFFIC.tripsPerWorker, j.b, 'work');
+              continue;
+            }
             const bus = lines.length ? busTime(lines, near, node, u) : null;
             const share = bus && bus.line >= 0 ? busShare(t, bus.t - freeRide, this.loadOf[bus.line]!) : 0;
             commuteSum += take * (share > 0 ? share * bus!.t + (1 - share) * t : t);
@@ -242,15 +285,21 @@ export class MatchRound {
           }
         }
         const shops = this.shopsAt.get(u);
-        if (shops && shoppersLeft > 0 && cost <= COMMUTE.maxShopTrip) {
+        if (shops && shoppersLeft > 0 && (way ? way.trip.seconds : cost) <= COMMUTE.maxShopTrip) {
           for (const sh of shops) {
             if (sh.open <= 0 || shoppersLeft <= 0 || !live(sh.b)) continue;
-            const take = Math.min(sh.open, shoppersLeft);
+            const seats = way ? Math.floor(boats!.seats(way.via) / TRAFFIC.shopTripsPerResident) : Infinity;
+            const take = Math.min(sh.open, shoppersLeft, seats);
+            if (take <= 0) continue;
             sh.open -= take;
             this.openShops -= take;
             shoppersLeft -= take;
             shopped += take;
             customers.set(sh.b.id, (customers.get(sh.b.id) ?? 0) + take);
+            if (way) {
+              crossing(way, take * TRAFFIC.shopTripsPerResident, sh.b, 'shop');
+              continue;
+            }
             const n = take * TRAFFIC.shopTripsPerResident * car;
             load(u, n);
             flows.addSegment(accessOf(sim, sh.b)?.seg ?? -1, n);
@@ -283,7 +332,8 @@ export class MatchRound {
           }
           return left > 0;
         },
-        this.costs,
+        // (Home by the boats they came by, full now or not.)
+        boats?.open ?? this.costs,
         true,
       );
       flows.accumulateReverse(dijkstra);
@@ -299,6 +349,10 @@ export class MatchRound {
       (e, v) => (e.b.employed = v + enlisted(e)),
     );
     const shopShare = o.shoppers > 0 ? shopped / o.shoppers : 0;
+    // (Those who walk to the ferry put no car on their street.)
+    const out = onFoot
+      ? 1 - onFoot / (employed * TRAFFIC.tripsPerWorker + shopped * TRAFFIC.shopTripsPerResident)
+      : 1;
     for (const e of o.list) {
       const m = enlisted(e);
       e.b.commute =
@@ -314,7 +368,8 @@ export class MatchRound {
         flows.addSegment(
           acc.seg,
           (e.b.employed * TRAFFIC.tripsPerWorker + e.shoppers * shopShare * TRAFFIC.shopTripsPerResident) *
-            car,
+            car *
+            out,
         );
     }
   }
@@ -336,6 +391,8 @@ export class MatchRound {
       customers: this.customers,
       origins: this.origins,
       car: this.car,
+      boats: this.boats,
+      stopUse: this.stopUse,
     });
     if (this.order.length || sim.regionFlows.shoppersIn > 0)
       for (const list of this.shopsAt.values()) {
@@ -344,21 +401,36 @@ export class MatchRound {
           sh.b.shop = capacity > 0 ? (this.customers.get(sh.b.id) ?? 0) / capacity : 0;
         }
       }
-    runFreight(sim, this.g, truckCosts(sim, this.g, this.costs), flows, this.trips, this.jobsAt);
+    const { boats } = this;
+    const lorries = truckCosts(sim, this.g, boats?.open ?? this.costs);
+    runFreight(sim, this.g, lorries, flows, this.trips, this.jobsAt, boats, this.stopUse);
     // Buses add a little traffic along their loops; full buses turn riders away next round.
     busTraffic(lines, (seg, pcu) => flows.addSegment(seg, pcu));
     s.transit.riders = new Map();
     s.transit.load = new Map();
+    if (boats)
+      s.transit.crossing = new Map(
+        lines.flatMap((line, i) => {
+          const use: [number, number] = [Math.round(boats.crossed[i]!), Math.round(boats.loaded[i]!)];
+          return line.mode === 'ferry' && use[0] + use[1] > 0 ? [[line.depot, use]] : [];
+        }),
+      );
+    else delete s.transit.crossing;
     sim.stopUse = new Map();
     lines.forEach((line, i) => {
       line.stops.forEach((id, k) =>
         sim.stopUse.set(id, (sim.stopUse.get(id) ?? 0) + Math.round(this.stopUse[i]![k]!)),
       );
-      const r = Math.round(this.riders[i]!);
+      // Those with no other way over (City Life) have their seats first.
+      const crossed = boats?.crossed[i] ?? 0;
+      const r = Math.round(this.riders[i]! + crossed);
       s.transit.riders.set(line.depot, r);
       const load = this.loadOf[i]!;
       const demand = ((this.riders[i]! / Math.max(0.05, load)) * TRAFFIC.peakShare) / 2;
-      const target = demand > 0 ? Math.min(1, line.capacityPerHour / demand) : 1;
+      const seats = crossed
+        ? Math.max(0, line.capacityPerHour - (crossed * TRAFFIC.peakShare) / 2)
+        : line.capacityPerHour;
+      const target = demand > 0 ? Math.min(1, seats / demand) : 1;
       s.transit.load.set(line.depot, Math.round((load + 0.5 * (target - load)) * 1000) / 1000);
     });
     applyVolumes(sim, flows.next);
@@ -379,6 +451,7 @@ export function truckCosts(sim: Sim, g: RoadGraph, costs: Float64Array): Float64
   const inside = new Map<number, boolean>();
   for (let k = 0; k < g.seg.length; k++) {
     const sid = g.seg[k]!;
+    if (sid < 0) continue; // a ferry crossing (City Life)
     let b = inside.get(sid);
     if (b === undefined) {
       const c = sim.net.curve(sid);
@@ -402,8 +475,16 @@ function runFreight(
   flows: FlowAccumulator,
   trips: TripReservoir,
   jobsAt: Map<number, Slot[]>,
+  /** The boats (City Life), and the use made of each stop. Goods cross in vans, as many as there is deck for. */
+  boats: Crossings | null,
+  stopUse: Float64Array[],
 ): void {
   const pcu = TRAFFIC.truckPcu;
+  /** Vans on the road at both ends of a crossing: to each pier on the way, and on to `u`. */
+  const vans = (via: Via | null, u: number, n: number) => {
+    flows.addLoad(u, n);
+    for (let v = via; v; v = v.before) flows.addLoad(v.from, n);
+  };
   const need = new Map<number, { b: Building; att: Attachment; open: number }[]>();
   const makers: { node: number; b: Building; out: number }[] = [];
   for (const [node, list] of [...jobsAt].sort((a, b) => a[0] - b[0])) {
@@ -416,6 +497,8 @@ function runFreight(
           need.set(node, l);
         }
       } else if (j.b.zone === ZONE_I && j.b.pop > 0) {
+        // (Heavy industry with only a ferry to send its goods by sends none: City Life.)
+        if (boats && !sim.isBuildingConnected(j.b)) continue;
         makers.push({
           node,
           b: j.b,
@@ -438,14 +521,24 @@ function runFreight(
       g,
       [{ node, cost: 0 }],
       COMMUTE.maxCommute,
-      (u) => {
+      (u, cost) => {
+        const via = boats?.visit(dijkstra, u, cost) ?? null;
         for (const c of need.get(u) ?? []) {
           if (c.open <= 0 || left <= 0) continue;
-          const take = Math.min(c.open, left);
+          const take = Math.min(c.open, left, via ? boats!.deck(via) : Infinity);
+          if (take <= 0) continue;
+          if (via) boats!.ship(via, take);
           c.open -= take;
           left -= take;
-          flows.addLoad(u, take * pcu);
-          trips.offer(take * pcu, () => trip(sim, g, from, c.b, u, 'freight'));
+          vans(via, u, take * pcu);
+          trips.offer(take * pcu, () => {
+            if (!via) return trip(sim, g, from, c.b, u, 'freight');
+            // (Seen on its way from the pier it lands at.)
+            const legs = legsThroughTree(sim, g, dijkstra, boats!.pierAt(via, 1), u, accessOf(sim, c.b));
+            return legs.length
+              ? { from: from.id, to: c.b.id, purpose: 'freight', legs, weight: 1, ferry: 'off' }
+              : null;
+          });
         }
         return left > 0;
       },
@@ -485,14 +578,24 @@ function runFreight(
       loads.push({ node, amount: crowd.trips, id: crowd.civic.id, acc, purpose: 'event', cars: true });
   }
   sim.railFreight = new Map();
-  railFreight(sim, g, costs, flows, trips, loads, hwNode);
+  // (Lorries for a port or a goods station stay on their own side of the water.)
+  railFreight(
+    sim,
+    g,
+    boats ? costs.map((c, k) => (g.seg[k]! < 0 ? Infinity : c)) : costs,
+    flows,
+    trips,
+    loads,
+    hwNode,
+  );
   if (!loads.length) return;
   const reach = new Set<number>();
   dijkstra.run(
     g,
     [{ node: hwNode, cost: 0 }],
     Infinity,
-    (u) => {
+    (u, cost) => {
+      boats?.visit(dijkstra, u, cost);
       reach.add(u);
       return true;
     },
@@ -501,9 +604,48 @@ function runFreight(
   );
   let crowd = 0;
   // With one-way roads (M19) exports leave by their own route to the highway (below).
-  const outbound = g.hasOneWay ? loads.filter((l) => l.purpose === 'export') : [];
+  const outbound = g.hasOneWay
+    ? loads.filter((l) => l.purpose === 'export' && !(reach.has(l.node) && boats?.on(l.node)))
+    : [];
   for (const l of loads) {
     if (!reach.has(l.node) || outbound.includes(l)) continue;
+    const via = boats?.on(l.node);
+    if (via) {
+      // Over the water: goods in vans, and a crowd on foot from the pier, as many as there is room for.
+      const people = l.amount * TRAFFIC.occupancy;
+      const sent = l.cars
+        ? Math.min(people, boats!.seats(via)) / TRAFFIC.occupancy
+        : Math.min(l.amount, boats!.deck(via));
+      if (l.cars) boats!.carry(via, sent * TRAFFIC.occupancy, stopUse);
+      else boats!.ship(via, sent, l.amount);
+      if (sent <= 0) continue;
+      const units = sent * (l.cars ? 1 : pcu);
+      if (l.cars) crowd += sent;
+      else external += sent;
+      const walk = l.cars && boats!.walkable(via.to, l.node) !== null;
+      if (walk) for (let v: Via | null = via; v; v = v.before) flows.addLoad(v.from, units);
+      else {
+        vans(via, l.node, units);
+        flows.addSegment(l.acc?.seg ?? -1, units);
+      }
+      // (Seen on the way to the first pier from the highway.)
+      let first = via;
+      while (first.before) first = first.before;
+      trips.offer(units, () => {
+        const legs = legsThroughTree(sim, g, dijkstra, null, first.from, boats!.pierAt(first, 0));
+        const out = l.purpose === 'export';
+        const all = [highwayLeg(sim), ...legs];
+        return {
+          from: l.id,
+          to: 0,
+          purpose: l.purpose,
+          legs: out ? all.reverse().map((x) => ({ seg: x.seg, s0: x.s1, s1: x.s0 })) : all,
+          weight: units,
+          ferry: out ? 'off' : 'to',
+        };
+      });
+      continue;
+    }
     const units = l.amount * (l.cars ? 1 : pcu);
     if (l.cars) crowd += l.amount;
     else external += l.amount;
@@ -558,6 +700,14 @@ function runFreight(
     flows.accumulateReverse(dijkstra);
   }
   flows.addSegment(hw.segment, external * pcu + crowd);
+}
+
+/** In along the regional highway from the edge of the map to where it ends. */
+function highwayLeg(sim: Sim): Leg {
+  const hw = sim.state.highway;
+  const len = sim.net.curve(hw.segment).length;
+  const outside = sim.state.net.segments.get(hw.segment)!.a === hw.connect ? len : 0;
+  return { seg: hw.segment, s0: outside, s1: len - outside };
 }
 
 /** An export, import or match-day crowd heading for the highway (see runFreight). */
@@ -667,6 +817,44 @@ function railFreight(
   }
   // Loads the terminals took in full drop out; the rest drive to the highway as before.
   for (let i = loads.length - 1; i >= 0; i--) if (loads[i]!.amount <= 1e-9) loads.splice(i, 1);
+}
+
+/**
+ * A sampled trip over the water (City Life), the part of it that is driven: stretch `i` of a way with crossings
+ * in it, to a pier or from one. Whoever it is, they are on their way from `a` to `b`.
+ */
+function crossTrip(
+  sim: Sim,
+  g: RoadGraph,
+  boats: Crossings,
+  via: Via,
+  legs: Trip['legs'],
+  i: number,
+  a: Building,
+  b: Building,
+  purpose: 'work' | 'shop',
+): TripSample | null {
+  // The crossings in order from the start, so that stretch `i` lies between two of them.
+  const crossings: Via[] = [];
+  for (let v: Via | null = via; v; v = v.before) crossings.unshift(v);
+  const from = i ? boats.pierAt(crossings[i - 1]!, 1) : accessOf(sim, a);
+  const last = i === legs.length - 1;
+  const to = last ? accessOf(sim, b) : boats.pierAt(crossings[i]!, 0);
+  const way = legsThroughTree(sim, g, dijkstra, from, legs[i]!.to, to);
+  if (!way.length) return null;
+  const sample: TripSample = {
+    from: a.id,
+    to: b.id,
+    purpose,
+    legs: way,
+    weight: 1,
+    ferry: last ? 'off' : 'to',
+  };
+  if (g.hasOneWay && from && to && way.some((l) => sim.state.net.segments.get(l.seg)?.oneway)) {
+    const home = routeBetween(g, sim.net, to, from, (seg) => segSpeed(sim, seg));
+    if (home?.length) sample.back = home;
+  }
+  return sample;
 }
 
 /** A sampled trip from building `a` to building `b` (reached at node `u` of the current tree). */

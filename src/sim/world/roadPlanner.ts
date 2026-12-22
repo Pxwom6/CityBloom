@@ -132,6 +132,68 @@ function subdivide(a: Vec2, c: Vec2, b: Vec2, curve: Curve, cuts: number[]): [Ve
   return out;
 }
 
+/** Where a road too long for one segment is cut: into equal pieces. */
+function evenCuts(length: number): number[] {
+  const parts = Math.ceil(length / ROAD_RULES.maxSegmentLength);
+  const cuts: number[] = [];
+  for (let k = 1; k < parts; k++) cuts.push((length * k) / parts);
+  return cuts;
+}
+
+/**
+ * The same with every cut on land, a ramp's length from any water: a bridge is one segment, and has its land
+ * on each side in it. Null where the equal cuts do that already. A bridge and its ramps may make a piece longer
+ * than the usual most.
+ */
+function dryCuts(curve: Curve, terrain: Terrain, ramps: number): number[] | null {
+  const even = evenCuts(curve.length);
+  if (!even.length) return null;
+  const step = BRIDGE.step;
+  const n = Math.ceil(curve.length / step);
+  // How far each sample is from water along the road, both ways.
+  const off = new Float64Array(n + 1).fill(Infinity);
+  let last = -Infinity;
+  for (let i = 0; i <= n; i++) {
+    const p = curve.pointAt(Math.min(curve.length, i * step));
+    if (terrain.heightAt(p.x, p.z) < SHORE_HEIGHT) last = i;
+    off[i] = (i - last) * step;
+  }
+  last = Infinity;
+  for (let i = n; i >= 0; i--) {
+    if (off[i] === 0) last = i;
+    off[i] = Math.min(off[i]!, (last - i) * step);
+  }
+  const fits = (s: number) => off[Math.floor(s / step)]! >= ramps && off[Math.ceil(s / step)]! >= ramps;
+  if (even.every(fits)) return null;
+  /** The place nearest `s` a cut may go, strictly between two others, or null. */
+  const nearest = (s: number, a: number, b: number): number | null => {
+    let best: number | null = null;
+    for (let i = Math.ceil((a + CUT_GAP) / step); i * step <= b - CUT_GAP; i++)
+      if (off[i]! >= ramps && (best === null || Math.abs(i * step - s) < Math.abs(best - s))) best = i * step;
+    return best;
+  };
+  const cuts: number[] = [];
+  for (const s of even) {
+    const at = nearest(s, cuts[cuts.length - 1] ?? 0, curve.length);
+    if (at !== null) cuts.push(at);
+  }
+  // A piece left too long by the move is cut again where there is land for it.
+  for (let i = 0; i <= cuts.length; i++) {
+    const [a, b] = [cuts[i - 1] ?? 0, cuts[i] ?? curve.length];
+    if (b - a <= ROAD_RULES.maxSegmentLength) continue;
+    const at = nearest((a + b) / 2, a, b);
+    if (at !== null) cuts.splice(i--, 0, at);
+  }
+  return cuts;
+}
+
+/** Cuts made on land are no nearer each other, or the road's ends, than this (m). */
+const CUT_GAP = 40;
+
+/**
+ * Plan a road along a drawn path. One that is refused as it is usually cut, with a cut in the water or on a
+ * bridge's ramps, is tried again with its cuts on land: what was allowed already stays as it was.
+ */
 export function planRoad(
   net: Network,
   terrain: Terrain,
@@ -141,6 +203,32 @@ export function planRoad(
   sandbox: boolean,
   /** Given the validated pieces, the ground the earthworks must leave alone (under buildings). */
   keep?: (pieces: PlanPiece[]) => (x: number, z: number) => boolean,
+): RoadPlan {
+  const long: Curve[] = [];
+  const plan = planCut(net, terrain, type, points, treasury, sandbox, keep, (c) => {
+    if (c.length > ROAD_RULES.maxSegmentLength) long.push(c);
+    return evenCuts(c.length);
+  });
+  if (plan.ok || !long.length) return plan;
+  const ramps = rampLengthAt(ROAD_TYPES[type].maxGrade);
+  const dry = long.map((c) => dryCuts(c, terrain, ramps));
+  if (dry.every((cuts) => !cuts)) return plan;
+  let k = 0;
+  return planCut(net, terrain, type, points, treasury, sandbox, keep, (c) =>
+    c.length > ROAD_RULES.maxSegmentLength ? (dry[k++] ?? evenCuts(c.length)) : [],
+  );
+}
+
+function planCut(
+  net: Network,
+  terrain: Terrain,
+  type: RoadTypeId,
+  points: Vec2[],
+  treasury: number,
+  sandbox: boolean,
+  keep: ((pieces: PlanPiece[]) => (x: number, z: number) => boolean) | undefined,
+  /** Where along a piece that is too long for one segment it is cut (m). */
+  cutsOf: (curve: Curve) => number[],
 ): RoadPlan {
   const plan: RoadPlan = {
     ok: true,
@@ -172,10 +260,7 @@ export function planRoad(
           : 'Curve is too tight',
         c,
       );
-    const parts = Math.ceil(curve.length / ROAD_RULES.maxSegmentLength);
-    const cuts: number[] = [];
-    for (let k = 1; k < parts; k++) cuts.push((curve.length * k) / parts);
-    pieces.push(...subdivide(a, c, b, curve, cuts));
+    pieces.push(...subdivide(a, c, b, curve, cutsOf(curve)));
   }
   if (!pieces.length) return fail(plan, 'Road is too short');
   const rawLength = pieces.reduce((sum, p) => sum + new Curve(p[0], p[1], p[2]).length, 0);

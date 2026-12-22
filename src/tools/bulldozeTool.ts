@@ -63,8 +63,25 @@ export class BulldozeTool implements Tool {
       return `Bulldoze road${money}${buildings ? ` · demolishes ${buildings} building${buildings > 1 ? 's' : ''}` : ''}`;
     if (t.kind === 'stop') return `Remove bus stop${money}`;
     if (t.kind === 'civic')
-      return `Bulldoze ${CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building'}${money}`;
+      return `Bulldoze ${CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building'}${money}${this.cutsOff(t.id) ? ' · cuts off the place its boats go to' : ''}`;
     return 'Bulldoze building';
+  }
+
+  /** Would a ferry pier's going leave roads with no way to the highway (City Life)? */
+  private cutsOff(id: number): boolean {
+    const w = this.game.world;
+    const { over, of } = w.roadIslands();
+    if (!over.size) return false;
+    // Which side of the water a pier is on: one of the stretches only boats reach, or the highway's own.
+    const side = (pier: number): number | null => {
+      const road = w.roadBy(pier);
+      return road === null || of.has(road) ? null : (over.get(road) ?? 0);
+    };
+    const line = w.lines.find((l) => l.mode === 'ferry' && l.stops.includes(id));
+    const mine = side(id);
+    if (!line || mine === null) return false;
+    const others = line.stops.filter((s) => s !== id).map(side);
+    return !others.includes(mine) && others.some((s) => s !== null && s !== mine);
   }
 
   private highlight(t: BulldozeTarget | null): void {

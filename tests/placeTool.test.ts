@@ -186,11 +186,13 @@ describe('a groundwater pump in hand', () => {
 });
 
 describe('a ferry pier in hand', () => {
-  it('says where its boats would go, and that homes need a bridge on a road that can’t reach the highway', () => {
+  it('says where its boats would go, and which roads they would join to the highway', () => {
     expect(givesHere({ info: {} })).toBe('');
     expect(givesHere({ info: { joins: 0 } })).toMatch(/build a second/);
     expect(givesHere({ info: { joins: 1 } })).toMatch(/same water as another pier/);
-    expect(givesHere({ info: { joins: 1 } }, true)).toMatch(/won’t grow .* bridge/);
+    expect(givesHere({ info: { joins: 1, opens: 'here' } }, true)).toMatch(/homes can grow here/);
+    expect(givesHere({ info: { joins: 1, opens: 'there' } })).toMatch(/across the water to the highway/);
+    expect(givesHere({ info: { joins: 1 } }, true)).toMatch(/no pier .* road to the highway/);
     // Nothing else on such a road speaks of boats.
     expect(givesHere({ info: {} }, true)).toBe('');
   });

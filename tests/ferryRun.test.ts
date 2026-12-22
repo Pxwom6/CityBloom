@@ -169,6 +169,44 @@ describe.skipIf(!lifeReady('water'))('a ferry on its way', () => {
     expect(way.lag).toBe(0);
   });
 
+  it('lies in port through a storm, every boat at a pier of its own, and sails on after it', () => {
+    const path = Array.from({ length: 61 }, (_, i) => ({ x: i * 8, z: 0 }));
+    for (const boats of [1, 2])
+      for (const from of [0, 17, 61, 140]) {
+        const run = new FerryRun(path, [0, 480], boats, () => -9);
+        const way = new GiveWay();
+        const o = pose();
+        const was = [pose(), pose()];
+        let step = 0;
+        const play = (at: number, ticks: number, stay: boolean) => {
+          for (let t = 0; t < ticks; t += 0.5) {
+            way.step(run, at + t, 0.5, [], stay);
+            for (let k = 0; k < boats; k++) {
+              run.at(k, at + t - way.lag, o);
+              if (at + t > from) step = Math.max(step, Math.hypot(o.x - was[k]!.x, o.z - was[k]!.z));
+              Object.assign(was[k]!, o);
+            }
+          }
+        };
+        play(from, 40, false);
+        play(from + 40, 400, true);
+        expect(way.lying).toBe(true);
+        const piers = was.slice(0, boats).map((p) => (p.speed ? 'at sea' : Math.round(p.x / 480)));
+        expect(piers).not.toContain('at sea');
+        expect(new Set(piers).size).toBe(boats);
+        const [lay] = was.map((p) => p.x);
+        play(from + 440, 30, true);
+        expect(was[0]!.x).toBeCloseTo(lay!, 3);
+        play(from + 470, 60, false);
+        expect(way.lying).toBe(false);
+        expect(was.slice(0, boats).some((p) => p.speed > 0 || p.x !== lay)).toBe(true);
+        // No boat jumped at any of it, and the line is on time again after a while.
+        expect(step).toBeLessThan(FERRY_PACE * 0.5 * 1.36 + 0.3);
+        play(from + 530, 3 * run.period, false);
+        expect(way.lag).toBe(0);
+      }
+  });
+
   it('is drawn in dashes along its way when its line is picked out', () => {
     const sim = newSim({ seed: 'f0', preset: 'river' });
     scatterPiers(sim, 3, 'f0');

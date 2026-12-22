@@ -14,13 +14,16 @@ import { CLICK_SLOP, type Tool, type ToolPointer, type ToolQuestion } from './to
  */
 export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): string {
   const joins = res.info?.joins as number | undefined;
-  // A ferry pier (City Life): the boats need somewhere to go, and somebody to carry. Homes only grow on
-  // roads that reach the highway, which a boat doesn't stand in for.
-  if (joins !== undefined && cutOff) return ' · homes won’t grow here until a bridge reaches this road';
-  if (joins !== undefined)
+  // A ferry pier (City Life): the boats need somewhere to go, and join roads that no bridge does.
+  if (joins !== undefined) {
+    const opens = res.info?.opens as 'here' | 'there' | undefined;
+    if (opens === 'here') return ' · boats will join this road to the highway: homes can grow here';
+    if (opens === 'there') return ' · boats will join the roads across the water to the highway';
+    if (joins && cutOff) return ' · no pier on this water has a road to the highway yet';
     return joins
       ? ' · on the same water as another pier'
       : ' · the first on this water: build a second to sail to';
+  }
   const g = res.info?.gives as { water: number; of: number } | undefined;
   return g ? ` · about ${g.water.toLocaleString('en-US')} of ${g.of.toLocaleString('en-US')} water here` : '';
 }

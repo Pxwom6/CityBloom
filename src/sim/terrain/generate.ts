@@ -7,6 +7,7 @@ import {
   bankOut,
   dunesAt,
   DESERT_FLOOR,
+  fillPits,
   isNewLand,
   landForest,
   landHeight,
@@ -341,6 +342,7 @@ export function generateTerrain(gen: TerrainGen): TerrainData {
       heights[j * HEIGHT_RES + i] = gen.height(i * HEIGHT_STEP, j * HEIGHT_STEP);
     }
   }
+  if (gen.params.land?.kind === 'desert') fillPits(heights, HEIGHT_RES);
   const n = GRID_RES * GRID_RES;
   const trees = new Uint8Array(n);
   const groundwater = new Uint8Array(n);

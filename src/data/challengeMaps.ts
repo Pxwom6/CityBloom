@@ -111,7 +111,7 @@ export const CHALLENGE_LANDS: { seed: string; preset: MapPreset; budget?: true }
   { seed: 'ci14', preset: 'islands' },
   { seed: 'ci15', preset: 'islands' },
   { seed: 'ci16', preset: 'islands' },
-  { seed: 'ci17', preset: 'islands' },
+  { seed: 'ci17', preset: 'islands', budget: true },
   { seed: 'ci18', preset: 'islands' },
   { seed: 'ci20', preset: 'islands', budget: true },
   { seed: 'ci21', preset: 'islands' },

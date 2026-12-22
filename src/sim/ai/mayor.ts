@@ -19,6 +19,7 @@ import { trucksFor } from '../systems/garbage';
 import { campaignOpen } from '../systems/elections';
 import { projectBlocked, projectCost } from '../systems/projects';
 import { scenarioForbids } from '../systems/scenario';
+import { IsleMayor } from './isleMayor';
 import { WarPlan, type WarSample } from './warMayor';
 
 export type Vec2 = { x: number; z: number };
@@ -123,6 +124,8 @@ export class Player {
   goalSpend = 0;
   /** The careful mayor's play at war (M38): idle in a city with war off. */
   readonly warPlan = new WarPlan(this);
+  /** The careful mayor's islands (City Life): idle on every other land. */
+  readonly isles = new IsleMayor(this);
   /** Money the war plan is saving for the seat of its forces: districts and goals wait (0 in peace). */
   holdBack = 0;
   /**
@@ -265,6 +268,15 @@ export class Player {
   /** Which of the two new lands the city is on, if either. */
   private get land(): 'islands' | 'desert' | undefined {
     return this.sim.terrain.gen.params.land?.kind;
+  }
+
+  /** The city's roads that cars reach from the highway: what a building there serves is the town. */
+  linkedRoads(): number[] {
+    const { sim } = this;
+    return [...sim.state.net.segments.values()]
+      .filter((s) => s.type !== 'highway' && ROAD_TYPES[s.type].access)
+      .filter((s) => sim.isSegmentConnected(s.id) && !sim.ferryOnly(s.id))
+      .map((s) => s.id);
   }
 
   private dry(x: number, z: number): boolean {
@@ -509,8 +521,10 @@ export class Player {
     if (!d || this.avoid.includes(def) || !this.sim.isUnlocked(d.unlockPopulation)) return false;
     if (this.sim.state.treasury < d.cost + 1_000) return false;
     // Only roads joined to the highway: a building on a cut-off piece of road serves nobody.
+    // (Nor one a ferry joins, City Life: what stands there serves only its own side, and the island's
+    // mayor sees to that.)
     const segs = [...this.sim.state.net.segments.values()].filter(
-      (s) => s.type !== 'highway' && this.sim.isSegmentConnected(s.id),
+      (s) => s.type !== 'highway' && this.sim.isSegmentConnected(s.id) && !this.sim.ferryOnly(s.id),
     );
     const mid = (id: number) => {
       const cv = this.sim.net.curve(id);
@@ -665,7 +679,7 @@ export class Player {
 
   /** Keep power, water and sewage ahead of demand. */
   utilities(cheap: boolean): void {
-    const u = this.stats().utilities;
+    const u = this.isles.town(this.stats().utilities);
     if (u.power.supply < u.power.demand * 1.15 + 10) this.powerPlant(cheap, u.power.demand);
     if (u.water.supply < u.water.demand * 1.15 + 10) {
       if (!(this.land === 'desert' && this.riverPump(u.water.supply < u.water.demand)))
@@ -839,8 +853,8 @@ export class Player {
           e.loans.length === 0
         )
           this.sim.dispatch({ type: 'takeLoan', amount: 25_000 });
-        this.buildDistrict();
-      }
+        if (this.land !== 'islands' || !this.isles.play(true)) this.buildDistrict();
+      } else if (this.land === 'islands') this.isles.play(false);
       if (this.count('park_small') < this.districts.filter((d) => !d.quarter && !d.dead).length)
         this.place('park_small');
       this.densify();

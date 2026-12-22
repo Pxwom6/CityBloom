@@ -205,6 +205,23 @@ function underRoads(sim: Sim): Set<number> {
   return under;
 }
 
+const banks = new WeakMap<Sim, { beach: number; ground: number; gone: Set<number> }>();
+
+/**
+ * The painted cells that are no beach any more: their ground was raised out of reach of the water. Out of use
+ * without being unpainted, as under a road: put back, the sand is where it was.
+ */
+function reshaped(sim: Sim): Set<number> {
+  const had = banks.get(sim);
+  if (had && had.beach === sim.beachEdits && had.ground === sim.terrainEdits) return had.gone;
+  const gone = new Set<number>();
+  sim.state.beach?.forEach((v, k) => {
+    if (v && !sandyCell(sim, k)) gone.add(k);
+  });
+  banks.set(sim, { beach: sim.beachEdits, ground: sim.terrainEdits, gone });
+  return gone;
+}
+
 /** The painted cells with a civic building over their middle (there are far fewer of those than of cells). */
 function underCivics(sim: Sim): Set<number> {
   const under = new Set<number>();
@@ -242,7 +259,7 @@ function outflows(sim: Sim): Civic[] {
   return out.sort((a, b) => a.id - b.id);
 }
 
-/** The painted cells by how they are: open, closed by dirty water, or built over. */
+/** The painted cells by how they are: open, closed by dirty water, or built over (or no longer on a shore). */
 export function beachUse(sim: Sim): { open: number[]; dirty: number[]; built: number[] } {
   const s = sim.state;
   const out = { open: [] as number[], dirty: [] as number[], built: [] as number[] };
@@ -250,6 +267,7 @@ export function beachUse(sim: Sim): { open: number[]; dirty: number[]; built: nu
   const pipes = outflows(sim);
   const road = underRoads(sim);
   const civic = underCivics(sim);
+  const moved = reshaped(sim);
   const ground = s.groundPollution;
   const air = s.airPollution;
   for (let k = 0; k < s.beach.length; k++) {
@@ -257,7 +275,7 @@ export function beachUse(sim: Sim): { open: number[]; dirty: number[]; built: nu
     const i = k % GRID_RES;
     const j = (k - i) / GRID_RES;
     const at = middle(k);
-    if (road.has(k) || civic.has(k) || underBuilding(sim, at)) {
+    if (road.has(k) || civic.has(k) || moved.has(k) || underBuilding(sim, at)) {
       out.built.push(k);
       continue;
     }

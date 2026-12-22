@@ -36,6 +36,10 @@ export interface TripSample {
   weight: number;
   /** The way back, when it isn't the way there reversed (one-way roads, M19). */
   back?: Leg[];
+  /** Over the water by ferry (City Life): these legs are the drive to the pier, or on from the one across. */
+  ferry?: 'to' | 'off';
+  /** They go on foot, those of them that are near enough: no car is seen on it. */
+  foot?: true;
 }
 
 /** Travel-time multiplier for a volume/capacity ratio. */
@@ -195,7 +199,8 @@ export class FlowAccumulator {
       if (l <= 0) continue;
       this.load[u] = 0;
       const k = d.pred[u]!;
-      if (k < 0) continue;
+      // (Cars stay on their own side of a ferry crossing: City Life.)
+      if (k < 0 || g.seg[k]! < 0) continue;
       this.addSegment(g.seg[k]!, l);
       const p = g.to[k]!;
       this.load[p] = this.load[p]! + l;
@@ -211,7 +216,7 @@ export class FlowAccumulator {
       if (l <= 0) continue;
       this.load[u] = 0;
       const k = d.pred[u]!;
-      if (k < 0) continue;
+      if (k < 0 || g.seg[k]! < 0) continue;
       this.addSegment(g.seg[k]!, l);
       const p = g.from[k]!;
       this.load[p] = this.load[p]! + l;
@@ -235,7 +240,8 @@ export function applyVolumes(sim: Sim, next: Map<number, number>): void {
 
 /**
  * Road legs from a building on (accSeg, s) through the Dijkstra tree to node `dest`, then onto
- * (toSeg, toS). The tree must have been grown from the node the building attaches to.
+ * (toSeg, toS). The tree must have been grown from the node the building attaches to. Where the way there
+ * crosses water by ferry (City Life) they are the last stretch's alone, from the pier it lands at.
  */
 export function legsThroughTree(
   sim: Sim,
@@ -248,7 +254,7 @@ export function legsThroughTree(
   const edges: number[] = [];
   let k = d.pred[dest]!;
   let guard = 0;
-  while (k >= 0 && guard++ < g.size) {
+  while (k >= 0 && g.seg[k]! >= 0 && guard++ < g.size) {
     edges.push(k);
     k = d.pred[g.from[k]!]!;
   }

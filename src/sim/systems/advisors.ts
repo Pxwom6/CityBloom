@@ -19,6 +19,7 @@ import { coldestDay, powerOutlook, winterOutlook } from './utilities';
 import { fieldAt } from './pollution';
 import { junctionKind, junctionVC, segVC } from './traffic';
 import { monthlyRates } from './economy';
+import { ferryAdvice } from './ferryAdvice';
 import { ferryTrouble } from './ferries';
 import { campaignOpen, councilUntil, monthsToVote, projectedShare } from './elections';
 import { ELECTIONS } from '../../data/elections';
@@ -135,7 +136,7 @@ function worstSpot(
  * truck can reach, or trucks that can't keep up (nine in ten out counts as all of them: a site or
  * two always has one just back).
  */
-function garbageAdvice(sim: Sim, dirty: readonly Building[]): string {
+function garbageAdvice(sim: Sim, dirty: readonly Building[], overWater: boolean): string {
   const sites = [...sim.state.civics.values()].filter((c) => civicDef(c).garbage && civicOnline(c));
   if (!sites.length)
     return 'Nobody collects it yet. Build a landfill at the edge of town, on a road that reaches these streets.';
@@ -144,6 +145,8 @@ function garbageAdvice(sim: Sim, dirty: readonly Building[]): string {
     return 'Every place that takes it is full for now. Build another landfill, a recycling centre or an incinerator on a road that reaches these streets.';
   const reached = garbageCovered(sim);
   const cutOff = dirty.filter((b) => !reached.has(b.id)).length;
+  if (cutOff * 2 >= dirty.length && overWater)
+    return `Our trucks don’t go by boat. Build a landfill or a recycling centre on ${cutOff === dirty.length ? 'their' : 'that'} side of the water, or a bridge.`;
   if (cutOff * 2 >= dirty.length)
     return `Our trucks can’t reach ${cutOff === dirty.length ? 'them' : `${formatInt(cutOff)} of them`}. Connect their streets by road to a landfill or recycling centre, or build one there.`;
   const trucks = open.reduce((n, c) => n + trucksFor(sim, c), 0);
@@ -153,11 +156,42 @@ function garbageAdvice(sim: Sim, dirty: readonly Building[]): string {
   return 'Our trucks are working through it. If the piles stay, add a landfill or recycling centre nearer these streets.';
 }
 
+/**
+ * What to do about roads that can't reach the highway: a road to it, or, where they are by the water, a ferry
+ * (City Life). With a pier there already, why no boat joins them.
+ */
+function cutOffText(sim: Sim, segs: readonly number[]): string {
+  const on = new Set(segs);
+  const pier = [...sim.state.civics.values()]
+    .filter((c) => civicDef(c).ferry && c.access && on.has(c.access.seg))
+    .sort((a, b) => a.id - b.id)[0];
+  const lived = [...sim.state.buildings.values()].some(
+    (b) => b.pop > 0 && b.zone === ZONE_R && on.has(sim.state.net.blocks.get(b.block)?.seg ?? 0),
+  );
+  const empty = lived ? ` Homes there empty after about ${calendarSpan(GROWTH.abandonAt / 2)}.` : '';
+  if (pier) {
+    const why = ferryTrouble(sim, pier);
+    return why
+      ? `Nothing grows along them, and no boat calls at their pier. ${why} A bridge would do as well.${empty}`
+      : `Nothing grows along them: the boats from their pier go nowhere that has a road to the highway. Build a pier that has, or a bridge.${empty}`;
+  }
+  const wd = sim.waterDist();
+  const byWater = segs.some((id) => {
+    const p = sim.net.curve(id).pointAt(sim.net.curve(id).length / 2);
+    return wd[Math.floor(p.z / GRID_CELL) * GRID_RES + Math.floor(p.x / GRID_CELL)]! < 200;
+  });
+  return `Nothing grows along them, and services there reach nobody. Draw a road from one of their ends to a street that reaches the highway${byWater && CIVIC.get('ferrypier') ? ', or join them by ferry: a pier here, and one on such a street' : ''}.${empty}`;
+}
+
 /** What to do about patients no ambulance is on its way to. */
-function ambulanceAdvice(sim: Sim, waiting: number): string {
-  const stations = [...sim.state.civics.values()].filter(
+function ambulanceAdvice(sim: Sim, waiting: number, overWater: boolean): string {
+  const all = [...sim.state.civics.values()].filter(
     (c) => civicDef(c).service?.vehicle === 'ambulance' && civicOnline(c),
   );
+  // (Over the water, City Life: only those that stand there too can come.)
+  const stations = overWater ? all.filter((c) => c.access && sim.ferryOnly(c.access.seg)) : all;
+  if (all.length && !stations.length)
+    return `Ambulances don’t go by boat. Build a clinic on ${waiting === 1 ? 'the patient’s' : 'their'} side of the water.`;
   if (!stations.length) return 'There is no clinic or hospital to send one from. Build a clinic near homes.';
   let fleet = 0;
   let out = 0;
@@ -272,6 +306,13 @@ export function advise(sim: Sim): Advice[] {
     });
   }
 
+  /** Are most of these on roads that only a ferry joins to the rest (City Life), where nothing is piped to them? */
+  const overWater = (some: readonly Building[]): boolean => {
+    let n = 0;
+    for (const b of some) if (sim.ferryOnly(s.net.blocks.get(b.block)?.seg ?? 0)) n++;
+    return n > 0 && n * 2 >= some.length;
+  };
+
   // Utilities.
   const util = [
     ['power', 'a power plant', (b: Building) => b.power < 0.5],
@@ -292,7 +333,7 @@ export function advise(sim: Sim): Advice[] {
           advisor: 'utilities',
           severity: 1,
           title: `${plural(part.length, 'building')} short of ${u}`,
-          text: `${one ? 'It gets' : 'They get'} only part of the ${u} needed. Build ${fix} or connect ${one ? 'it' : 'them'} to one by road.`,
+          text: `${one ? 'It gets' : 'They get'} only part of the ${u} needed. ${overWater(part) ? `None comes by boat: build ${fix} on ${one ? 'its' : 'their'} side of the water.` : `Build ${fix} or connect ${one ? 'it' : 'them'} to one by road.`}`,
           at: worstSpot(part),
           map: u,
         });
@@ -320,7 +361,7 @@ export function advise(sim: Sim): Advice[] {
       title: `${plural(without.length, 'building')} without ${u}`,
       text: down
         ? `The ${civicDef(down).name.toLowerCase()} is ${down.flooded ? 'under water' : down.limping ? `being repaired after a raid, at half its power (${calendarSpan(down.damage)} left)` : `being repaired (${calendarSpan(down.damage)} left)`}. Until then ${buy ? `buy ${u} from a neighbour (Region panel, Shift+N) or ` : ''}build ${fix}. ${when}`
-        : `Build ${fix} or connect these buildings to one by road. ${when}`,
+        : `${overWater(without) ? `None comes by boat: build ${fix} on their side of the water.` : `Build ${fix} or connect these buildings to one by road.`} ${when}`,
       at: worstSpot(dark.length ? dark : without),
       map: u,
       ...(soonest !== null ? { emptying: { why: 'utility' as const, hours: soonest } } : {}),
@@ -333,7 +374,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'utilities',
       severity: dirty.length > list.length * 0.1 ? 2 : 1,
       title: `Garbage piling up at ${plural(dirty.length, 'building')}`,
-      text: garbageAdvice(sim, dirty),
+      text: garbageAdvice(sim, dirty, overWater(dirty)),
       at: worstSpot(dirty, (b) => b.garbage),
       map: 'garbage',
     });
@@ -500,7 +541,7 @@ export function advise(sim: Sim): Advice[] {
       // (A few always wait in a big city: one in 5,000 residents is a morning's worth too many.)
       severity: calls.length > Math.max(2, pop / 5_000) ? 2 : 1,
       title: `${plural(calls.length, 'patient')} waiting for an ambulance`,
-      text: ambulanceAdvice(sim, calls.length),
+      text: ambulanceAdvice(sim, calls.length, overWater(at)),
       at: worstSpot(at),
       map: 'health',
     });
@@ -510,7 +551,11 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'health',
       severity: untreated / pop > 0.03 ? 3 : 2,
       title: `${plural(Math.round(untreated), 'sick resident')} without care`,
-      text: 'Build a clinic or hospital near them, or add beds. Look for what makes them sick: smog, polluted water or garbage.',
+      text:
+        (overWater(homes.filter((b) => b.sick * (1 - b.treated) > 0.5))
+          ? 'Nobody goes to hospital by boat: build a clinic on their side of the water, or add beds there. '
+          : 'Build a clinic or hospital near them, or add beds. ') +
+        'Look for what makes them sick: smog, polluted water or garbage.',
       at: worstSpot(homes, (b) => b.sick * (1 - b.treated)),
       map: 'health',
     });
@@ -631,7 +676,7 @@ export function advise(sim: Sim): Advice[] {
       severity: worst.severity,
       title: `${plural(worst.isl.segs.length, 'road')} can't reach the highway`,
       text:
-        'Nothing grows along them, and services there reach nobody. Draw a road from one of their ends to a street that reaches the highway.' +
+        cutOffText(sim, worst.isl.segs) +
         (more ? ` (${plural(more, 'more stretch', 'more stretches')} cut off elsewhere.)` : ''),
       at: worst.isl.at,
       map: 'traffic',
@@ -752,7 +797,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'transport',
       severity: 1,
       title: 'A pier with no ferry',
-      text: `Ferries run between two or more piers on the same water. ${why}`,
+      text: why,
       at: { x: c.x, z: c.z },
     });
     break;
@@ -819,12 +864,13 @@ export function advise(sim: Sim): Advice[] {
   if (pop >= SERVICES_WANTED && missing.length && declining.length) {
     const soonest = Math.min(...declining.map((b) => hoursToEmpty(sim, b)));
     const names = missing.map(([, n]) => n);
+    const lacks = names.map((n) => n.replace(/^an? /, ''));
     out.push({
       advisor: 'planning',
       severity: soonest <= 24 ? 3 : 2,
       title: 'The town will shrink without services',
       text:
-        `${plural(declining.length, 'home')} ${declining.length === 1 ? 'is' : 'are'} unhappy: the town has no ${orList(names)} yet. ` +
+        `${plural(declining.length, 'home')} ${declining.length === 1 ? 'is' : 'are'} unhappy: the town has no ${orList(lacks)} yet. ` +
         `Build ${names[0]} first. Unhappy homes start to empty ${inHours(soonest)}.`,
       at: worstSpot(declining),
       map: 'happiness',
@@ -849,6 +895,7 @@ export function advise(sim: Sim): Advice[] {
         title: `The city wants more ${names[z]}`,
         text: `Zone more ${z === 'R' ? 'residential' : z === 'C' ? 'commercial' : 'industrial'} land along roads with access to the highway.`,
       });
+  out.push(...ferryAdvice(sim));
   out.push(...weatherAdvice(sim));
   out.push(...regionAdvice(sim));
   return out.sort((a, b) => b.severity - a.severity);
@@ -964,14 +1011,24 @@ function weatherAdvice(sim: Sim): Advice[] {
       title: 'Flash flood coming',
       text: `Water will run down the dry riverbed in about ${Math.max(1, Math.ceil((w.flash.at - s.tick) / TICKS_PER_HOUR))} hours, and over the river’s low banks. The desert floor stays dry. It is gone in a few hours.`,
     });
+  const high = risingWater(sim);
   if (s.options.disasters && w.river > WEATHER.floodRise * 0.75)
     out.push({
       advisor: 'safety',
       severity: w.river > WEATHER.floodRise ? 2 : 1,
-      title: 'The river is high',
-      text: `Rain has lifted the river ${w.river.toFixed(1)} m above normal. ${w.river > WEATHER.floodRise ? 'Homes by the water may flood.' : 'Much more and homes by the water may flood.'}`,
+      title: high.title,
+      text: `${high.lifted} ${w.river.toFixed(1)} m above normal. ${w.river > WEATHER.floodRise ? 'Homes by the water may flood.' : 'Much more and homes by the water may flood.'}`,
     });
   return out;
+}
+
+/** What the rain lifts here, in a sentence's words: only some lands have a river. */
+function risingWater(sim: Sim): { title: string; lifted: string } {
+  const { preset, custom, river } = sim.terrain.gen.params;
+  if (custom) return { title: 'The water is high', lifted: 'Rain has lifted the water' };
+  if (river) return { title: 'The river is high', lifted: 'Rain has lifted the river' };
+  if (preset === 'lakes') return { title: 'The lakes are high', lifted: 'Rain has lifted the lakes' };
+  return { title: 'The sea is high', lifted: 'Wind and rain have pushed the sea' };
 }
 
 /** The region (M23): neighbours who'd cover a shortage, a filling landfill, homes under a flight path. */
@@ -991,7 +1048,15 @@ function regionAdvice(sim: Sim): Advice[] {
   };
   for (const res of ['power', 'water'] as const) {
     const u = s.utilityStats[res];
-    if (u.unserved <= 0) continue;
+    // (What is bought comes in by the highway: it is no help to a place cars can't reach.)
+    const short =
+      u.unserved > 0 &&
+      [...s.buildings.values()].some((b) => {
+        if (b.state !== BState.Active || b[res] >= 0.999) return false;
+        const seg = s.net.blocks.get(b.block)?.seg ?? 0;
+        return sim.isSegmentConnected(seg) && !sim.ferryOnly(seg);
+      });
+    if (!short) continue;
     const offer = offerOf(res);
     if (!offer) continue;
     out.push({

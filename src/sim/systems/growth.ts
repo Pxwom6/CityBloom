@@ -29,6 +29,7 @@ import { toRubble } from './incidents';
 import { landValueAt } from './landValue';
 import { educationCap, welcome } from './health';
 import { falloutBanned } from './fallout';
+import { boatsWillDo } from './crossings';
 
 const ZONE_KEY = ['R', 'R', 'C', 'I'] as const;
 
@@ -206,11 +207,18 @@ export function growthPass(sim: Sim): void {
     sim.markBuildingDirty(b.id);
   }
 
+  // Over the water (City Life) nobody comes while the boats have no room, or stay in.
+  const room = sim.boatGate();
   // Occupancy: residents move towards a target set by happiness and demand.
   for (const b of s.buildings.values()) {
     if (b.zone !== ZONE_R || b.state !== BState.Active) continue;
     const target = Math.round(b.cap * Math.max(0, Math.min(1, 0.3 + b.happiness)));
-    if (b.pop < target && s.demand.R > GROWTH.moveInMinDemand && sim.isBuildingConnected(b)) {
+    if (
+      b.pop < target &&
+      s.demand.R > GROWTH.moveInMinDemand &&
+      sim.isBuildingConnected(b) &&
+      room(s.net.blocks.get(b.block)!.seg, ZONE_R)
+    ) {
       const before = b.pop;
       b.pop = Math.min(target, b.pop + Math.max(1, Math.ceil(b.cap * Math.min(1, GROWTH.moveIn * pace))));
       welcome(b, before);
@@ -238,10 +246,12 @@ export function growthPass(sim: Sim): void {
     const seg = s.net.segments.get(block.seg);
     if (!seg || !sim.isSegmentConnected(seg.id)) continue;
     const roadDensity = ROAD_TYPES[seg.type].maxDensity;
+    const over = sim.ferryOnly(seg.id);
     for (let c = 0; c < block.cols && budget > 0; c++) {
       const i0 = c * ROWS;
       const zone = block.zone[i0] as ZoneCode;
       if (!zone || !block.valid[i0] || block.bld[i0]) continue;
+      if (!room(seg.id, zone)) continue;
       const cell = sim.net.cellCenter(block.id, i0);
       // Ground that fallout has closed (M40) grows nothing.
       if (fallout && lotClosed(sim, block, c, 1)) continue;
@@ -256,6 +266,8 @@ export function growthPass(sim: Sim): void {
               educationCap(sim, zone, lv),
             ) as Wealth);
       while (wealth > 0 && spawnDemand(sim, zone, wealth) <= 0) wealth = (wealth - 1) as Wealth;
+      // Heavy industry's lorries can't go by boat (City Life).
+      if (over && !boatsWillDo({ zone, wealth }, over)) continue;
       const demand = spawnDemand(sim, zone, wealth);
       if (demand <= 0) continue;
       let def: ZonedDef | null = null;
@@ -287,6 +299,7 @@ export function ifLivedIn(b: Building): Building {
 export function lifecycle(sim: Sim): void {
   const s = sim.state;
   const dens = unlockedDensity(sim);
+  const room = sim.boatGate();
   const ids = [...s.buildings.keys()];
   for (const id of ids) {
     const b = s.buildings.get(id);
@@ -344,6 +357,8 @@ export function lifecycle(sim: Sim): void {
     if (b.happiness >= GROWTH.upgradeHappiness && occupancy >= GROWTH.upgradeOccupancy) b.good++;
     else b.good = 0;
     if (b.good < GROWTH.upgradeChecks) continue;
+    // A bigger building over the water needs room on the boats too (City Life).
+    if (!room(s.net.blocks.get(b.block)?.seg ?? 0, b.zone)) continue;
     // Only grow when the city wants more of this zone.
     const zoneDemand = b.zone === ZONE_R ? s.demand.R : b.zone === ZONE_I ? s.demand.I : s.demand.C;
     if (zoneDemand <= 0) continue;

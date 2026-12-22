@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
-import { ROAD_TYPES } from '../src/data/roads';
+import { ROAD_RULES, ROAD_TYPES } from '../src/data/roads';
+import { ALL_PRESETS, SHORE_HEIGHT } from '../src/data/world';
+import type { Vec2 } from '../src/sim/geom';
 import { deckAt } from '../src/sim/world/bridge';
 import { ROWS } from '../src/data/zones';
 
@@ -354,6 +356,61 @@ describe('determinism with roads and zones', () => {
 });
 
 describe('bridges', () => {
+  it('a long road with a bridge in it is cut on land, on every kind of map', () => {
+    // Cut into equal pieces, a cut could land in the water, and a road with 140 m of land on each side of the
+    // bridge was told it needed 68.
+    let wet = 0;
+    for (const { id: preset } of ALL_PRESETS)
+      for (const seed of ['cut0', 'cut1']) {
+        const sim = Sim.create({ seed, preset });
+        sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
+        const h = (x: number, z: number) => sim.terrain.heightAt(x, z);
+        for (let z = 100; z < 1950; z += 60)
+          for (let x = 80; x < 1200; x += 70)
+            for (const long of [460, 640, 850]) {
+              if (x + long > 2000) continue;
+              const is = (d: number) => h(x + d, z) < SHORE_HEIGHT;
+              let first = -1;
+              let last = -1;
+              let runs = 0;
+              for (let d = 0; d <= long; d += 2) {
+                if (!is(d)) continue;
+                if (first < 0 || d - last > 2) runs++;
+                if (first < 0) first = d;
+                last = d;
+              }
+              // One stretch of water a bridge can span, with plenty of land on both sides of it.
+              if (runs !== 1 || last - first > 340 || first < 110 || long - last < 110) continue;
+              const points = [
+                { x, z },
+                { x: x + long, z },
+              ];
+              const r = sim.preview({ type: 'buildRoad', road: 'street', points });
+              const pieces = Math.ceil(long / ROAD_RULES.maxSegmentLength);
+              const inWater = Array.from({ length: pieces - 1 }, (_, k) => (long * (k + 1)) / pieces).some(
+                (s) => s > first - 68 && s < last + 68,
+              );
+              if (inWater) wet++;
+              const name = `${preset} ${seed} at ${x}, ${z}, ${long} m`;
+              if (!r.ok) expect(r.reason, name).not.toMatch(/of land on each side/);
+              if (!r.ok) continue;
+              const cut = (r.info as { pieces: { a: Vec2; b: Vec2 }[] }).pieces;
+              // Cut as it always was where that does.
+              if (!inWater)
+                expect(
+                  cut.map((p) => Math.round(p.b.x - p.a.x)),
+                  name,
+                ).toEqual(Array(pieces).fill(Math.round(long / pieces)));
+              for (const p of cut) expect(h(p.a.x, p.a.z), name).toBeGreaterThanOrEqual(SHORE_HEIGHT);
+              expect(
+                cut.reduce((n, p) => n + (p.b.x - p.a.x), 0),
+                name,
+              ).toBeCloseTo(long, 1);
+            }
+      }
+    expect(wet).toBeGreaterThan(20);
+  });
+
   it('cross water on a raised deck, cost more, and need land for their ramps', () => {
     const sim = newSim();
     sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 200_000 });

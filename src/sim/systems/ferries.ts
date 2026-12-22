@@ -21,11 +21,11 @@ import type { BusLine } from './transit';
  * straight and its corners are rounded, checking the water under every metre of it again.
  */
 
-/** Piers in service, in id order, each with the water its boats call at. */
-export function ferryPiers(sim: Sim): { civic: Civic; landing: Vec2 }[] {
+/** Piers in service (or, `built`, every one that stands), in id order, each with the water its boats call at. */
+export function ferryPiers(sim: Sim, built = false): { civic: Civic; landing: Vec2 }[] {
   const out: { civic: Civic; landing: Vec2 }[] = [];
   for (const c of sim.state.civics.values()) {
-    if (!civicDef(c).ferry || !civicOnline(c)) continue;
+    if (!civicDef(c).ferry || (!built && !civicOnline(c))) continue;
     const landing = pierLanding(sim, c);
     if (landing) out.push({ civic: c, landing });
   }
@@ -531,24 +531,28 @@ export interface FerryWay {
   dist: number[];
 }
 
-const ways = new WeakMap<Sim, { key: string; ways: FerryWay[] }>();
+/** The ways of the last few calls: boats run between the piers in service, and roads are joined by all that stand. */
+const ways = new WeakMap<Sim, Map<string, FerryWay[]>>();
 
 /**
  * The ways boats go, a line for each water with two piers or more. Kept until the ground, a pier, a bridge
  * or something else that stands in the water changes: finding them is dear, and lines are worked out again
  * every round of traffic.
  */
-export function ferryWays(sim: Sim): FerryWay[] {
-  const piers = ferryPiers(sim);
+export function ferryWays(sim: Sim, built = false): FerryWay[] {
+  const piers = ferryPiers(sim, built);
   if (piers.length < 2) return [];
   const quays = inTheWater(sim);
   const spans = bridges(sim);
   const at = (c: Civic) => `${c.id}:${c.x}:${c.z}:${c.angle}:${c.side}`;
   const key = `${sim.terrainEdits}|${piers.map((p) => p.civic.id).join()}|${quays.map(at).join()}|${spans.map((id) => `${id}:${sim.state.net.segments.get(id)!.type}`).join()}`;
-  const had = ways.get(sim);
-  if (had?.key === key) return had.ways;
+  let had = ways.get(sim);
+  if (!had) ways.set(sim, (had = new Map()));
+  const same = had.get(key);
+  if (same) return same;
   const found = findWays(sim, piers, survey(sim, quays, spans));
-  ways.set(sim, { key, ways: found });
+  if (had.size > 1) had.delete(had.keys().next().value!);
+  had.set(key, found);
   return found;
 }
 
@@ -675,7 +679,9 @@ export function ferryLines(sim: Sim): BusLine[] {
           Math.min(1.25, sim.fundingEff('transit')),
       ),
     );
-    const boats = Math.max(1, Math.min(funded, Math.floor(loopTime / FERRY.minHeadway)));
+    // (More piers, more places to load at once: a third or a fourth makes room for more boats.)
+    const apart = (FERRY.minHeadway * 2) / way.piers.length;
+    const boats = Math.max(1, Math.min(funded, Math.floor(loopTime / apart)));
     out.push({
       mode: 'ferry',
       shuttle: true,
@@ -707,15 +713,31 @@ export function ferryTrouble(sim: Sim, c: Civic): string | null {
   return 'No other pier can be reached from here: land, shallows or a low bridge is in the way.';
 }
 
-/** Would a pier here join others, and how many? Told while it is being placed. */
-export function pierWouldJoin(sim: Sim, site: Site): number {
+/**
+ * Would a pier here join others, and how many? Told while it is being placed. `opens`: its boats would be what
+ * joins roads to the highway, the one it faces itself (`here`) or one that another pier faces (`there`).
+ */
+export function pierWouldJoin(
+  sim: Sim,
+  site: Site,
+  road: number | null,
+): { joins: number; opens?: 'here' | 'there' } {
   const landing = pierLanding(sim, site);
   const piers = ferryPiers(sim);
-  if (!landing || !piers.length) return 0;
+  if (!landing || !piers.length) return { joins: 0 };
   const water = sameWater(sim, landing);
-  let n = 0;
-  for (const p of piers) if (water[nodeAt(p.landing.x, p.landing.z)]) n++;
-  return n;
+  const linked = (seg: number | null | undefined) => seg != null && sim.isSegmentConnected(seg);
+  let joins = 0;
+  let there = false;
+  let apart = false;
+  for (const p of piers) {
+    if (!water[nodeAt(p.landing.x, p.landing.z)]) continue;
+    joins++;
+    if (linked(p.civic.access?.seg)) there = true;
+    else apart = true;
+  }
+  if (linked(road)) return apart ? { joins, opens: 'there' } : { joins };
+  return there ? { joins, opens: 'here' } : { joins };
 }
 
 const flood = new WeakMap<Sim, { edits: number; at: number; water: Uint8Array }>();

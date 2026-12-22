@@ -175,6 +175,8 @@ export interface CivicDetails {
     riders: number;
     full: boolean;
     here: number;
+    /** A ferry that is the only way over for some (City Life): as `TransitData.lines`' own. */
+    crossing: TransitData['lines'][number]['crossing'];
     why: string | null;
   } | null;
   /** The marina and the fishing pier (City Life): visitors a day now and at most, and what its moorings pay a month. */
@@ -318,6 +320,8 @@ export interface BuildingDetails {
   abandonAt: number;
   isResidential: boolean;
   connected: boolean;
+  /** On roads only a ferry joins to the highway (City Life). */
+  byBoat: boolean;
   born: number;
   power: number;
   water: number;
@@ -519,7 +523,17 @@ export interface TransitData {
     riders: number;
     /** Share of would-be riders who fit (1 unless it's full). */
     load: number;
+    /**
+     * A ferry that is the only way over for some (City Life): trips a day by them, and by vans, with the room
+     * there is for each. Null for every other line.
+     */
+    crossing: { people: number; vans: number; room: { people: number; vans: number } } | null;
   }[];
+  /**
+   * Roads only a ferry joins to the highway (City Life): one of each stretch, and how it stands with its boats
+   * (`sails`: they run now; `people`, `vans`: they have room for more). The page finds the rest of the stretch.
+   */
+  joined: { seg: number; sails: boolean; people: boolean; vans: boolean }[];
   /** Riders a day getting on or off at each stop or station (M20), by stop or station id. */
   use: [number, number][];
   /**

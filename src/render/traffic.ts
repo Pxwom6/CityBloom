@@ -220,6 +220,8 @@ export class TrafficRenderer {
     const trips = this.world.trips;
     if (!trips.length) return;
     const trip = trips[Math.floor(Math.random() * trips.length)]!;
+    // (On foot to the ferry, or from it: the walkers' own.)
+    if (trip.foot) return;
     if (!trip.legs.every((l) => this.world.netState.segments.has(l.seg))) return;
     // Commuters head to work in the morning and home in the evening.
     let back = false;
@@ -230,7 +232,16 @@ export class TrafficRenderer {
       back = Math.random() < 0.5;
     const freight = trip.purpose === 'freight' || trip.purpose === 'export' || trip.purpose === 'import';
     const r = Math.random();
-    const model: ModelName = freight ? 'truck' : r < 0.55 ? 'sedan' : r < 0.85 ? 'hatch' : 'van';
+    // (Goods for the ferry go by van: City Life.)
+    const model: ModelName = freight
+      ? trip.ferry
+        ? 'van'
+        : 'truck'
+      : r < 0.55
+        ? 'sedan'
+        : r < 0.85
+          ? 'hatch'
+          : 'van';
     const paint = freight ? TRUCK_PAINT : (carPaints() ?? PAINT);
     let legs = back ? (trip.back ?? reversed(trip.legs)) : trip.legs;
     if (!this.world.netState.segments.has(legs[0]!.seg)) return;

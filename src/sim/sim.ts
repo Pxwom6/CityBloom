@@ -1,5 +1,14 @@
 import { UNIT } from '../data/war';
 import { roadIslands, type RoadIsland } from './world/islands';
+import {
+  boatState,
+  boatsWillDo,
+  ferryJoins,
+  ferryRoom,
+  roomFor,
+  type BoatState,
+  type FerryJoin,
+} from './systems/crossings';
 import { WEATHER_KINDS } from '../data/climate';
 import {
   queueResearch,
@@ -827,6 +836,9 @@ export class Sim {
   /** Stops or depots changed: rebuild the lines and tell the client. */
   transitChanged(): void {
     this.linesCache = null;
+    // (A pier built or gone, or its water: what boats join, and so what is cut off.)
+    this.joinCache = null;
+    this.islandCache = null;
     this.transitDirty = true;
   }
 
@@ -848,7 +860,9 @@ export class Sim {
         buses: l.buses,
         riders: t.riders.get(l.depot) ?? 0,
         load: t.load.get(l.depot) ?? 1,
+        crossing: this.crossingOf(l),
       })),
+      joined: this.ferryJoinedRoads(),
       use: [...this.stopUse].sort((a, b) => a[0] - b[0]),
       freight: this.freightRoutes(),
     };
@@ -1129,20 +1143,106 @@ export class Sim {
 
   /** Roads that can't reach the highway (P1), largest first; derived, so neither saved nor hashed. */
   roadIslands(): RoadIsland[] {
-    return (this.islandCache ??= roadIslands(this.net, this.fullGraph(), this.state.highway.connect));
+    return (this.islandCache ??= roadIslands(
+      this.net,
+      this.fullGraph(),
+      this.state.highway.connect,
+      this.ferryJoins(),
+    ));
   }
 
-  isSegmentConnected(segId: number): boolean {
+  private joinCache: ReadonlyMap<number, FerryJoin> | null = null;
+
+  /** The stretches of road only a ferry joins to the highway (City Life), by their part of the whole network. */
+  private ferryJoins(): ReadonlyMap<number, FerryJoin> {
+    return (this.joinCache ??= ferryJoins(this, this.fullGraph(), this.fullHighwayComponent));
+  }
+
+  /** The part of the road network a road is in, as built: the highway's, or one that boats join to it, or -1. */
+  private partOf(segId: number): number {
     const seg = this.state.net.segments.get(segId);
     // Railways aren't roads: nothing drives onto them from the highway (M20).
-    if (!seg || isRail(seg.type)) return false;
-    const g = this.fullGraph();
-    return g.componentOfNode(seg.a) === this.fullHighwayComponent;
+    if (!seg || isRail(seg.type)) return -1;
+    const part = this.fullGraph().componentOfNode(seg.a);
+    return part === this.fullHighwayComponent || this.ferryJoins().has(part) ? part : -1;
+  }
+
+  /** Does a road reach the highway, by road or over the water by ferry (City Life)? */
+  isSegmentConnected(segId: number): boolean {
+    return this.partOf(segId) >= 0;
+  }
+
+  /** The boats a road's stretch is joined to the highway by, when nothing else joins it, or null. */
+  ferryOnly(segId: number): FerryJoin | null {
+    return this.ferryJoins().get(this.partOf(segId)) ?? null;
+  }
+
+  /** How it stands with those boats now (null for a road that needs none). */
+  boatsTo(segId: number): BoatState | null {
+    const part = this.partOf(segId);
+    return this.ferryJoins().has(part) ? boatState(this, this.ferryJoins(), part) : null;
+  }
+
+  /**
+   * May more of a zone's buildings, or people, come to a road? Always, where cars can drive; over the water, as
+   * the boats have room. Worked out once a stretch: good for the pass that asks, not to be kept.
+   */
+  boatGate(): (segId: number, zone: number) => boolean {
+    const joins = this.ferryJoins();
+    if (!joins.size) return () => true;
+    const known = new Map<number, BoatState>();
+    return (segId, zone) => {
+      const part = this.partOf(segId);
+      if (!joins.has(part)) return true;
+      let state = known.get(part);
+      if (!state) known.set(part, (state = boatState(this, joins, part)));
+      return roomFor(zone, state);
+    };
   }
 
   isBuildingConnected(b: Building): boolean {
     const block = this.state.net.blocks.get(b.block);
-    return !!block && this.isSegmentConnected(block.seg);
+    if (!block || !this.isSegmentConnected(block.seg)) return false;
+    // Heavy industry's lorries can't go by boat (City Life).
+    const join = b.zone === ZONE_I ? this.ferryOnly(block.seg) : null;
+    return !join || boatsWillDo(b, join);
+  }
+
+  /** The stretches of road that only boats join to the highway: each one's roads, in id order. */
+  ferryStretches(): { part: number; segs: number[]; join: FerryJoin }[] {
+    const joins = this.ferryJoins();
+    if (!joins.size) return [];
+    const g = this.fullGraph();
+    const segs = new Map<number, number[]>();
+    for (const [id, seg] of this.state.net.segments) {
+      const part = ROAD_TYPES[seg.type].access ? g.componentOfNode(seg.a) : -1;
+      if (!joins.has(part)) continue;
+      const list = segs.get(part);
+      if (list) list.push(id);
+      else segs.set(part, [id]);
+    }
+    return [...segs]
+      .map(([part, list]) => ({ part, segs: list.sort((a, b) => a - b), join: joins.get(part)! }))
+      .sort((a, b) => a.segs[0]! - b.segs[0]!);
+  }
+
+  /** One road of each, and how it stands with the boats, for the page. */
+  private ferryJoinedRoads(): TransitData['joined'] {
+    return this.ferryStretches().map(({ part, segs }) => ({
+      seg: segs[0]!,
+      ...boatState(this, this.ferryJoins(), part),
+    }));
+  }
+
+  /** Who and what goes by a ferry line because there is no road over (City Life), and the room for them; or null. */
+  private crossingOf(l: BusLine): TransitData['lines'][number]['crossing'] {
+    if (l.mode !== 'ferry') return null;
+    const joins = this.ferryJoins();
+    let only = false;
+    for (const j of joins.values()) only ||= l.stops.some((id) => j.piers.includes(id));
+    if (!only) return null;
+    const [people, vans] = this.state.transit.crossing?.get(l.depot) ?? [0, 0];
+    return { people, vans, room: ferryRoom(l) };
   }
 
   highwayConnectedBlocks(): number {
@@ -2127,6 +2227,7 @@ export class Sim {
       this.waterDistCache = null;
       this.deckCache.clear();
       if (ferryPiers(this).length) this.transitChanged();
+      if (this.state.beach) this.beachChanged(false);
     }
     for (const i of t.arrays.trees ?? []) this.markTreesDirty(i);
     if (t.ids.districts || t.arrays.districtCells?.length) this.districtsChanged();
@@ -2857,8 +2958,9 @@ export class Sim {
     for (const id of this.net.segHash.query(box)) this.deckCache.delete(id);
     // Water distance and the land's setting (views) are derived from the ground.
     this.waterDistCache = null;
-    // Ferries (City Life) go where the water is deep.
+    // Ferries (City Life) go where the water is deep, and a beach is a beach while it lies along it.
     if (ferryPiers(this).length) this.transitChanged();
+    if (this.state.beach) this.beachChanged(false);
   }
 
   markTreesDirty(idx: number): void {
@@ -3050,6 +3152,7 @@ export class Sim {
       riders: this.state.transit.riders.get(key) ?? 0,
       full: (this.state.transit.load.get(key) ?? 1) < 0.95,
       here: calls ? (this.stopUse.get(c.id) ?? 0) : 0,
+      crossing: line ? this.crossingOf(line) : null,
       why,
     };
   }
@@ -3170,6 +3273,7 @@ export class Sim {
       abandonAt: GROWTH.abandonAt,
       isResidential: b.zone === ZONE_R,
       connected: this.isBuildingConnected(b),
+      byBoat: !!this.ferryOnly(this.state.net.blocks.get(b.block)?.seg ?? 0),
       born: b.born,
       power: b.power,
       water: b.water,

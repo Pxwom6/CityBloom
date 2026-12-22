@@ -23,19 +23,56 @@ import { moveFee } from '../sim/world/civic';
 import { plural } from '../sim/words';
 import { IconBulldozer, IconMove } from './icons';
 import { percent } from '../data/percent';
+import { FERRY } from '../data/waterLife';
 import { BeachInspector, ShoreFigures } from './WaterLife';
 import type { TransitMode } from '../sim/systems/transit';
 
-/** Does a ferry pier (City Life) face a road that can't reach the highway? */
+/** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
 function pierCutOff(game: Game, id: number): boolean {
-  const c = game.world.civics.get(id);
-  const def = c && CIVIC.get(c.def);
-  if (!c || !def) return false;
-  const road = game.world.net.nearestSegment(c, def.d + 12, (s) => {
-    const t = ROAD_TYPES[game.world.net.segment(s).type];
-    return t.access;
-  });
-  return !!road && game.world.roadIslands().of.has(road.seg);
+  const road = game.world.roadBy(id);
+  return road !== null && game.world.roadIslands().of.has(road);
+}
+
+/** A road only a ferry joins to the highway (City Life): how it stands with the boats, in a line. */
+function BoatsTo({ seg }: { seg: number }) {
+  const game = useGameUpdates(1000);
+  const boats = game.world.boatsTo(seg);
+  if (!boats) return null;
+  const storm = game.world.stats.weather.kind === 'storm';
+  const [text, bad] = storm
+    ? ['The boats are staying in port until the storm has passed.', true]
+    : !boats.sails
+      ? ['No boat is running now, so nobody can cross.', true]
+      : !boats.people
+        ? ['The boats are full: no more homes come here until there is room.', true]
+        : !boats.vans
+          ? ['The boats have no room for more vans: no more shops or works open here.', true]
+          : ['People and vans come and go by ferry. Lorries, power, water and fire engines don’t.', false];
+  return (
+    <div class={bad ? 'warn' : 'muted by-ferry'} data-testid="road-by-ferry">
+      {text}
+    </div>
+  );
+}
+
+type Crossing = NonNullable<NonNullable<CivicDetails['transit']>['crossing']>;
+/** Is every seat taken by those with no other way over, or the van deck full (as the sim has it: `boatState`)? */
+const ferryFull = (c: Crossing) => c.people >= c.room.people * FERRY.full;
+const vansFull = (c: Crossing) => c.vans >= c.room.vans * FERRY.full;
+
+/** What a ferry means to the place across the water that has nothing else, under its pier's name. */
+function CrossingNote({ c }: { c: Crossing }) {
+  const full = ferryFull(c);
+  const vans = vansFull(c);
+  return (
+    <div class={full || vans ? 'warn' : 'muted by-ferry'} data-testid="ferry-only">
+      {full
+        ? 'Every seat is taken, so no more homes come over the water. Another pier on either shore means more boats; shops and work over there, fewer trips; a bridge, no limit at all.'
+        : vans
+          ? 'The van deck is full, so no more shops or works open over the water. Build another pier on either shore, or a bridge.'
+          : 'This ferry is the only way over: homes and shops grow across the water while it has room.'}
+    </div>
+  );
 }
 
 /** A line's words by what runs on it: the inspector's rows. */
@@ -377,9 +414,11 @@ function RoadInspector({ id }: { id: number }) {
         <div class="warn" data-testid="road-island">
           Not connected to the highway
           {others ? ` (nor ${others === 1 ? 'the road' : `the ${others} roads`} joined to it)` : ''}: nothing
-          grows here, and nobody can drive to or from town. Join one of its ends to a road that is.
+          grows here, and nobody can drive to or from town. Join one of its ends to a road that is, or, over
+          the water, build a ferry pier here and another by such a road.
         </div>
       )}
+      <BoatsTo seg={id} />
       <dl data-testid="road-traffic">
         <dt>Traffic</dt>
         <dd>{Math.round(w.traffic.get(id) ?? 0).toLocaleString('en-US')} cars a day</dd>
@@ -646,18 +685,26 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
     );
   const byRail = !walker && game.world.civics.get(car.trip.to)?.def === 'railfreight';
   const bySea = !walker && game.world.civics.get(car.trip.to)?.def === 'seaport';
-  const [title, what] = bySea
-    ? car.trip.purpose === 'export'
-      ? ['Export truck', 'Taking goods to the seaport, to go on by ship']
-      : ['Import truck', 'Bringing goods off a ship at the seaport']
-    : byRail
-      ? car.trip.purpose === 'export'
-        ? ['Export truck', 'Taking goods to the rail freight terminal, to go on by train']
-        : ['Import truck', 'Bringing goods off the train at the rail freight terminal']
-      : car.trip.purpose === 'event'
-        ? guestWords(game, car.trip, walker, car.legs[0] !== car.trip.legs[0])
-        : ((walker ? WALKING : PURPOSE)[car.trip.purpose] ?? ['Vehicle', '']);
+  // Goods cross on the ferry in vans (City Life).
+  const van = !walker && car.trip.ferry;
+  const [title, what] =
+    van && ['freight', 'export', 'import'].includes(car.trip.purpose)
+      ? ['Delivery van', 'Taking goods between the town and its shops']
+      : bySea
+        ? car.trip.purpose === 'export'
+          ? ['Export truck', 'Taking goods to the seaport, to go on by ship']
+          : ['Import truck', 'Bringing goods off a ship at the seaport']
+        : byRail
+          ? car.trip.purpose === 'export'
+            ? ['Export truck', 'Taking goods to the rail freight terminal, to go on by train']
+            : ['Import truck', 'Bringing goods off the train at the rail freight terminal']
+          : car.trip.purpose === 'event'
+            ? guestWords(game, car.trip, walker, car.legs[0] !== car.trip.legs[0])
+            : ((walker ? WALKING : PURPOSE)[car.trip.purpose] ?? ['Vehicle', '']);
   const forward = car.legs[0] === car.trip.legs[0];
+  // (Over the water by ferry, City Life: this is the drive or the walk at one end of it.)
+  const pier = car.trip.ferry && (forward === (car.trip.ferry === 'to') ? 'to' : 'off');
+  const afloat = pier === 'to' ? ', and catching the ferry' : pier === 'off' ? ', off the ferry' : '';
   const [from, to] = forward ? [car.trip.from, car.trip.to] : [car.trip.to, car.trip.from];
   const home = (car.trip.purpose === 'work' || car.trip.purpose === 'outcommute') && !forward;
   const leg = car.legs[car.leg];
@@ -671,6 +718,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
           <h2>{title}</h2>
           <div class="sub">
             {home ? (walker ? 'Walking home from work' : 'Heading home from work') : what}
+            {afloat}
           </div>
         </div>
         <button class="btn icon" aria-label="Close" onClick={() => game.select(null)}>
@@ -803,10 +851,11 @@ function CivicInspector({ id }: { id: number }) {
       )}
       {d.transit?.mode === 'ferry' && !d.transit.why && pierCutOff(game, d.id) && (
         <div class="warn" data-testid="pier-cut-off">
-          Its road can’t reach the highway, so nothing grows here and there is nobody to carry. Build a bridge
-          across too: the ferry then takes cars off it.
+          None of the piers its boats call at has a road to the highway, so nothing grows here and there is
+          nobody to carry. Build one that has.
         </div>
       )}
+      {d.transit?.crossing && <CrossingNote c={d.transit.crossing} />}
       {d.railFreight && !d.railFreight.linked && (
         <div class="warn" data-testid="freight-unlinked">
           Its railway isn't linked to the regional railway: lay track from the rail link at the map's west
@@ -932,14 +981,30 @@ function CivicInspector({ id }: { id: number }) {
             <dt>{LINE_WORDS[d.transit.mode].trip}</dt>
             <dd>{d.transit.loopMinutes ? `${d.transit.loopMinutes} min` : '—'}</dd>
             <dt>Riders</dt>
-            <dd data-testid="depot-riders" class={d.transit.full ? 'neg' : ''}>
+            <dd
+              data-testid="depot-riders"
+              class={(d.transit.crossing ? ferryFull(d.transit.crossing) : d.transit.full) ? 'neg' : ''}
+            >
               {d.transit.riders.toLocaleString('en-US')} trips/day
-              {d.transit.full ? ` (${LINE_WORDS[d.transit.mode].fleet.toLowerCase()} full)` : ''}
+              {d.transit.crossing
+                ? `, room for ${formatNumber(d.transit.crossing.room.people)}`
+                : d.transit.full
+                  ? ` (${LINE_WORDS[d.transit.mode].fleet.toLowerCase()} full)`
+                  : ''}
             </dd>
             {d.transit.capacity > 0 && (
               <>
                 <dt>Carries</dt>
                 <dd>{d.transit.capacity.toLocaleString('en-US')} passengers an hour</dd>
+              </>
+            )}
+            {d.transit.crossing && (
+              <>
+                <dt>Vans</dt>
+                <dd data-testid="ferry-vans" class={vansFull(d.transit.crossing) ? 'neg' : ''}>
+                  {formatNumber(d.transit.crossing.vans)} a day, room for{' '}
+                  {formatNumber(d.transit.crossing.room.vans)}
+                </dd>
               </>
             )}
             {(d.transit.mode === 'train' || d.transit.mode === 'ferry') && (
@@ -1270,7 +1335,13 @@ function BuildingInspector({ id }: { id: number | null }) {
         {STATE_NAMES[d.state]}
         {d.state === 0 ? ` · ${Math.round(d.progress * 100)}%` : ''}
       </div>
-      {!d.connected && <div class="warn">No road link to the highway: nobody can reach this building.</div>}
+      {!d.connected && (
+        <div class="warn" data-testid="inspector-cut-off">
+          {d.byBoat
+            ? 'Its lorries can’t go by ferry: heavy industry needs a bridge, or a seaport on this shore.'
+            : 'No road link to the highway: nobody can reach this building.'}
+        </div>
+      )}
       {d.fire > 0 && (
         <div class="warn fire" data-testid="inspector-fire">
           On fire ({Math.round(d.fire * 100)}%).{' '}

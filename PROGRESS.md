@@ -73,6 +73,61 @@ holds the phase's end too. Reasons for every call are in `docs/DECISIONS.md`, "P
 brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 5 is complete and
 merged (its notes stay below and in git).
 
+## Fit and finish (the polish update, December 2026)
+The owner asked for "a massive polish update: see what seems odd/glitchy and fix them", with the map picker and every
+menu that needs it done again. Branch `polish` (from `main` at PR #27's merge), one pull request into `main`, which the
+owner merges. Reasons in `docs/DECISIONS.md`, "Fit and finish"; the finds with their evidence in
+`docs/plans/polish-finds/`, how the menus are made in `docs/plans/menu-refresh.md`.
+
+**The menus:** new city (a model of the land that turns, four lands with pictures, plain facts), main menu and loading
+screen, load, save, map editor, scenarios, Learn, friends, quick match, weekly challenge, settings, report, send it in,
+pause. One kit (`src/ui/menus/`), a laptop, a tablet and a phone both ways up.
+
+**The hunt:** eleven looks at the game from eleven sides found 151 things; a second look threw one out (the city's roar
+when paused is meant). All 150 are fixed, each by a cause and, where one could be written, a test:
+- [x] First hour (14), fast hands (14), ground and buildings (14), light and weather (14), sound, words and access (13)
+- [x] Traffic (14): towns no longer lock up; buses, trams, trains, planes and ships move as they should; people cross at
+  the crossings
+- [x] Big cities (14): ambulances go where they can be in time; prices tell the truth; chart scales
+- [x] War (14): a raid wiped out early is beaten off; a hit power plant keeps half its power; young cities are spared total war
+- [x] Multiplayer (14): one autosave a city, a host comes back as the host, a gift can't vanish
+- [x] Phones (14): four places for things to stand, one sheet at a time
+- [x] Slow devices (11): no hitch at an autosave, no empty map after a failed download, no endless loading screen
+- [x] Found on the way: Learn's towns were dry and one was burning; people walked through a car on a crossing
+
+**Tests on the finished code** (the owner's Mac, 23 December 2026):
+- Unit: 2,621 tests in 275 files. One failed on a very busy Mac: a region's half-minute news landed while the test watched
+  for changes; the test now keeps that timer out (cause reproduced to the same hash), and passes.
+- Browser, on the GPU: 104 of 104 sets; in software: a spread of 20 sets, all pass. Playthroughs: all of phase 5's and
+  phase 6's (part 1's video in real Chrome), the first city, the phase 2 finale and the fixes' tour.
+- Cross-browser: Chromium and WebKit give Node's hash for 24 months. Firefox runs only on GitHub.
+
+**Performance** (100,000 city, real Chrome, frame cap off, `main` and `polish` back to back, average ms a frame):
+
+| View | `main` (two runs) | `polish` (two runs) |
+| --- | --- | --- |
+| High, overview | 7.99 / 7.83 | 8.71 / 8.62 |
+| High, city | 13.25 / 13.29 | 13.47 / 13.26 |
+| High, street | 11.29 / 10.94 | 11.22 / 11.09 |
+| Phone, city | 2.70 | 2.57 |
+| Phone, street | 1.77 | 1.66 |
+
+Sim, `bench.ts 6 --big`: 0.244 ms a tick in month 6 (0.241 on `main`), worst 14.5 ms (14.3).
+
+**Balance** (`balance.ts 20 careful`): 59,592 residents, $1.14M, 69 % at year 20 in peace; 58,281, $0.74M, 77 % with
+rivals (25 raids, 3 buildings lost). Every vote won, every goal met; the neglectful and greedy mayors lose every vote.
+**Big cities settle about a tenth smaller than before** (67,373 at the end of phase 6; ten seeds lean 7 to 9 % lower at
+years 8 to 10): it comes with the ambulances' new rules. Not a difficulty change by any vote, goal or scenario, but a
+real one.
+
+**Known and left:**
+- If this is merged on or after Monday 11 January 2027, raise `SERVICES.emergencyChallengeWeek` (`src/data/civic.ts`)
+  first: weekly challenges before that week keep the old ambulance rules, so that posted runs still replay.
+- A crime the police miss is never gone back to. A few people give up at the busiest kerbs and disappear. Buses turn
+  round in the road where their route turns back.
+- Colours laid over roads (maps, districts) are flat strips on steep ground.
+- Nothing here was tried on a real iPhone or in Safari itself: see "To try on the phone" below, and look at the new menus.
+
 ## A real phone (after phase 6): fixed in the emulation, to try on the phone
 The owner plays on an **iPhone in Safari** and found the camera, building by touch and the layout "funky"
 (19 December 2026). Branch `claude/gracious-hamilton-lc9zao` (from `main` at PR #25's merge); pull request #26 into

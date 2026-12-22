@@ -92,3 +92,24 @@ Lesson towns rebuilt (v34) on polish: city-life must take them and run `npx tsx 
 city-life = 87b14277 (foundation + polish up to 6c42ba19, golden retaken). Six builders start after the 03:00 reset (docs/plans/city-life-parts.md), on Opus 5.6 = no model given.
 Final menu pictures: final-menus/ (sent to the owner).
 Then: t8 = all browser sets again on the final code + unit suite + software + playthroughs + xbrowser + balance (rivals too) + bench + frame times (traffic +0.3-0.4 ms, phone not measured), docs/screenshots, unused menu CSS in main.css, README, CLAUDE.md, PROGRESS.md, PR.
+
+# 01:36: balance on 66d1b969 (seed as before, normal), year 20
+careful, peace: 59,592 residents, $1.14M, 69 % (phase 6 end: 67,373, $1.84M, 73 %). All five elections won, all goals met.
+careful, rivals: 58,281, $0.74M, 77 %; 25 raids (raided 14, repelled 3, withdrew 8), 3 buildings lost, no wars. (war branch alone 67,486; before 65,786)
+neglectful 326 residents, loses every vote (as it should). greedy: approval 16 %, loses every vote.
+So: big cities settle about 10 % smaller since the ambulances' new rules (ten seeds said 7 to 9 % at years 8 to 10). Say it plainly in PROGRESS; not a blocker: every goal, vote and scenario is still won.
+t7 17/17.
+
+# 01:55, 23 Dec: ALL POLISH CODE IS IN and pushed (polish 1fe7d82b)
+Unit 2,609 of 2,610 before the crossing fix (that one since fixed: footways 9 tests pass). xbrowser Chromium + WebKit pass. t8 running: all 104 browser sets on the final code, GPU, two lanes (t8/progress.log, task bg53e1zbk).
+LEFT FOR THE POLISH PR, in order:
+ 1. t8's failures, if any. 2. m15-publish + a spread of sets in software (the judge). 3. Playthroughs: phase6-finale, playthrough, finale, fixes-tour (PLAYTHROUGH=1; phase5 done). 4. bench 12 --big, frame times (framebench on city.gz: traffic + phone quality), against main. 5. docs/screenshots retaken, unused .shell-*/.menu-*/.boot/.join-prompt CSS in main.css removed, README ("Another way to host"), CLAUDE.md notes, PROGRESS.md (honest: big cities ~10 % smaller, amber Advisors badge contrast, crimes never retried, no real iPhone tried). 6. PR polish -> main, titled "Fit and finish"; bind it; NEVER merge. Say in it: if merged on/after 11 Jan 2027 raise SERVICES.emergencyChallengeWeek.
+CITY LIFE: branch city-life 028325b4 (pushed) = foundation + all of polish. Start the six builders after 03:00, one worktree each FROM city-life (they start on main: `git reset --hard city-life`), brief = docs/plans/city-life-parts.md + city-life.md, Opus 5.6 = leave model out; bq.sh for heavy commands; own e2e ports each. Then the join-up agent.
+
+# 02:32: t8 = 104 of 104 browser sets pass on polish 1fe7d82b (GPU). Speed on city.gz, live main e8012afc vs polish, avg frame ms (two runs each, High): overview 7.99/7.83 vs 8.71/8.62; city 13.25/13.29 vs 13.47/13.26; street 11.29/10.94 vs 11.22/11.09. Phone quality: city 2.70 vs 2.57, street 1.77 vs 1.66. Sim bench month 6: 0.241 vs 0.244 ms a tick, worst 14.3 vs 14.5.
+t9 = playthroughs (lane4, GPU), t10 = software spread (lane1).
+
+# 03:10, 23 Dec: limit reset; 7 agents started (Opus 5.6)
+City Life, each from city-life 028325b4 in its own worktree: 1 people a7a3f2be9e06ccfaa (life-people, ports 4271/8871), 2 paper aa6276003d13e86c9 (life-paper, 4272), 3 festivals ae55236eeaad09052 (life-festivals, 4273), 4 water a2986528db8dda444 (life-water, 4274), 5 stickers aa5651effbd689e17 (life-stickers, 4275), 6 lands a82a6bf03e4c15452 (life-lands, 4276). Join order: 6, 4, 3, 5, 1, 2, then the join-up list at the end of city-life-parts.md.
+Polish tidy a4fd9facc70d38fd6 (polish-tidy, 4277): old menu CSS, badge contrast, screenshots, README, CLAUDE.md. Then PROGRESS (me), quick recheck, PR.
+t9 playthroughs 4 of 4 (phase 6 finale 7 tests with real Chrome, first city, finale, fixes tour). t10 software 17 of 17 so far (of 20).

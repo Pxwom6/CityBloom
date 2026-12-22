@@ -48,6 +48,17 @@ describe('readable words', () => {
     },
   );
 
+  it.each(['.advisors-btn .badge', '.advisors-btn .badge.urgent', '.bell .badge'])(
+    'the figure on %s reads on its own colour',
+    (selector) => {
+      const of = (prop: string) => {
+        const v = rule(selector).match(new RegExp(`(?:^|\\s)${prop}: ([^;]+);`))![1]!;
+        return v === '#fff' ? ([255, 255, 255] as Rgb) : colour(v.match(/^var\(--([\w-]+)\)$/)![1]!);
+      };
+      expect(contrast(of('color'), of('background'))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
   it.each([
     '.achievement',
     '.policy.locked',

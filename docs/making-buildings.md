@@ -72,8 +72,8 @@ Your building on its lot, beside two of the game's own buildings and the road it
 **Add to My buildings**, then **Place it in the city**: click where it should stand, beside a road. A new
 look goes on a building you place, or on one that's already standing: pick it on the map and choose your
 model under **Look** in its panel. **Share with a friend** makes a small `.citybloom-building` file they can
-add in their own My buildings (it goes through the same check). Sending your building in for everyone's
-game is coming in a later update.
+add in their own My buildings (it goes through the same check). **Send it in** sends it to the game's
+maker for everyone's game; if it's picked, it comes in an update with your name.
 
 ![Step 5: in My buildings, ready to place or share](screenshots/workshop-5-use.png)
 

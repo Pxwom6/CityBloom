@@ -716,8 +716,8 @@
 #ui:not([data-beside='none']):has(.mm-notice) .toasts {
   bottom: calc(var(--space-4) + 7rem);
 }
-/* Over a screen: where its frame says (notices.ts measures the open one). */
-#ui:has(.shell.menu > .mscreen) .toasts {
+/* Over a screen: where its frame says (notices.ts measures the open one). A phone's city keeps its own place. */
+#ui:is(:has(.shell.menu > .mscreen), :not([data-phone]):has(.shell > .mscreen)) .toasts {
   top: var(--notice-top, auto);
   right: var(--notice-right, var(--space-4));
   bottom: var(--notice-bottom, var(--space-4));

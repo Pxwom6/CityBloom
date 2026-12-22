@@ -98,9 +98,9 @@ when paused is meant). All 150 are fixed, each by a cause and, where one could b
 **Tests on the finished code** (the owner's Mac, 23 December 2026):
 - Unit: 2,621 tests in 275 files. One failed on a very busy Mac: a region's half-minute news landed while the test watched
   for changes; the test now keeps that timer out (cause reproduced to the same hash), and passes.
-- Browser, on the GPU: 104 of 104 sets; in software: a spread of 20 sets, all pass. Playthroughs: all of phase 5's and
+- Browser, on the GPU: 104 of 104 sets on the final code; in software: a spread of 20 sets, all pass. Playthroughs: all of phase 5's and
   phase 6's (part 1's video in real Chrome), the first city, the phase 2 finale and the fixes' tour.
-- Cross-browser: Chromium and WebKit give Node's hash for 24 months. Firefox runs only on GitHub.
+- Cross-browser: Chromium and WebKit give Node's hash for 24 months, and Firefox on GitHub.
 
 **Performance** (100,000 city, real Chrome, frame cap off, `main` and `polish` back to back, average ms a frame):
 

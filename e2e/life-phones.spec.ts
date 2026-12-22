@@ -293,9 +293,21 @@ test('by the keyboard alone, at a desk', async ({ page }) => {
   await expect(page.getByTestId('club-back-none')).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('city-panel')).toHaveCount(0);
+  // With less motion asked for, nothing in the panels moves as they open or lie open.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const id of ['people', 'paper', 'stickers']) {
     await press(`open-${id}`);
     await expect(page.getByTestId(`${id}-panel`)).toBeVisible();
+    const moving = await page.evaluate(
+      (sel) =>
+        document
+          .querySelector(sel)!
+          .getAnimations({ subtree: true })
+          .filter((a) => a instanceof CSSAnimation && a.playState === 'running')
+          .map((a) => (a as CSSAnimation).animationName),
+      `[data-testid=${id}-panel]`,
+    );
+    expect(moving, `${id}: still moving`).toEqual([]);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId(`${id}-panel`)).toHaveCount(0);
   }

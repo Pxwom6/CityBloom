@@ -119,6 +119,9 @@ test('two players run their own cities in one region: trade, a great work, a vis
   ]);
   await visit.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
   await expect(visit.getByTestId('visit-banner')).toContainText('Adaville');
+  // Another mayor's residents are theirs to follow, and their newspaper is on their own device (City Life).
+  for (const id of ['people', 'paper', 'stickers'])
+    await expect(visit.getByTestId(`open-${id}`)).toHaveCount(0);
   expect(
     (
       await visit.evaluate(() =>

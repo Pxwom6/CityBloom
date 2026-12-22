@@ -6,6 +6,7 @@
 // past the minimum population; Rich list: a winner richer than it started; Mixed: a winner).
 // Usage: npx tsx scripts/matchBalance.ts [minutes=20] [seeds=4] [careful,greedy,neglectful]
 //   [--fast funds=250000,growth=3,unlock=0.25] (try other fast-start numbers) [--target 10000]
+//   [--preset islands] (the land they are played on; River Valley without)
 //   [--plain] (the same cities without the fast start, for comparison)
 import { Sim } from '../src/sim/sim';
 import {
@@ -16,6 +17,7 @@ import {
   type MatchFigures,
   type MatchStart,
 } from '../src/data/match';
+import type { MapPreset } from '../src/data/world';
 import { matchOptions } from '../src/client/matchBoot';
 import { matchReport } from '../src/sim/systems/region';
 import { SPEED_TICKS_PER_SECOND, TICKS_PER_HOUR } from '../src/sim/time';
@@ -28,6 +30,7 @@ const flag = (name: string) => {
 };
 const fastArg = flag('--fast');
 const target = Number(flag('--target') ?? MATCH.raceTarget);
+const preset = (flag('--preset') ?? 'river') as MapPreset;
 const plain = args.includes('--plain');
 if (plain) args.splice(args.indexOf('--plain'), 1);
 const minutes = Number(args[0] ?? 20);
@@ -52,7 +55,7 @@ for (let k = 0; k < seeds; k++) {
   const seed = `match${k}`;
   const settings = {
     seed,
-    preset: 'river' as const,
+    preset,
     mode: 'race' as const,
     minutes,
     target,

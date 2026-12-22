@@ -57,6 +57,9 @@ export const LIFE_PANELS: readonly LifePanelInfo[] = [
 /** The panels players may open. */
 export const lifePanels = (): LifePanelInfo[] => LIFE_PANELS.filter((p) => lifeReady(p.feature));
 
+/** Those with a way in on this page (`CityLife.running`). */
+export const panelsIn = (game: Game): LifePanelInfo[] => (game.life.running ? lifePanels() : []);
+
 /** Is there something in a panel that the player hasn't looked at: an issue, a diary's new page, a sticker? */
 function news(game: Game, id: LifePanelId): boolean {
   const { people, paper, stickers } = game.life;
@@ -70,7 +73,7 @@ export function LifeButtons() {
   const game = useGameUpdates(500);
   return (
     <>
-      {lifePanels().map(({ id, title, hint, Icon }) => {
+      {panelsIn(game).map(({ id, title, hint, Icon }) => {
         const fresh = news(game, id);
         return (
           <button

@@ -153,11 +153,13 @@ test('a match day: the team backed, the match followed, the table after it', asy
 
   // July's match, 20 minutes in: two sides, a score, and the ground filling up behind it.
   await playTo(page, 6, 15, 20);
-  await expect(page.getByTestId('match-today')).toHaveAttribute('data-phase', 'first');
-  await expect(page.getByTestId('match-score')).toHaveText(/^\d+–\d+$/);
-  await page.getByTestId('match-watch').click();
+  // (The stadium is still picked beside the panel, and shows it too.)
+  const club = page.getByTestId('club');
+  await expect(club.getByTestId('match-today')).toHaveAttribute('data-phase', 'first');
+  await expect(club.getByTestId('match-score')).toHaveText(/^\d+–\d+$/);
+  await club.getByTestId('match-watch').click();
   await expect.poll(async () => (await festivals(page)).drawn.stands).toBeGreaterThan(200);
-  await page.keyboard.press('Escape');
+  await page.getByTestId('city-panel').getByLabel('Close').click();
   await page.evaluate(
     ([x, z]) => window.__game!.setCamera({ x: x!, z: z!, distance: 150, tilt: 0 }),
     [at.x, at.z],

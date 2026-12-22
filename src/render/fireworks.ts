@@ -114,7 +114,7 @@ void main() {
         p = mix(uFrom[b].xyz, uAt[b].xyz, e);
         p.x += sin(back * 19.0 + uAge[b].w * 9.0) * 0.7;
         q = p - vec3(0.0, 2.2, 0.0);
-        size = 0.75;
+            size = 0.55;
         vShow = (1.0 - k.x) * (1.0 - 0.45 * uSoft);
         vCol = vec3(1.0, 0.78, 0.42);
       }
@@ -123,7 +123,7 @@ void main() {
     float share = age / (life * (0.72 + 0.28 * k.z));
     p = placeAt(b, age, k);
     q = placeAt(b, max(0.0, age - (kind > 1.5 && kind < 3.5 ? 0.26 : 0.1)), k);
-    size = kind > 2.5 && kind < 3.5 ? 1.15 : 0.85;
+    size = kind > 2.5 && kind < 3.5 ? 0.95 : 0.62;
     vShow = 1.0 - share * share;
     if (kind > 3.5 && kind < 4.5 && share > 0.45) {
       // Crackling out: each spark blinks on its own, or with flashes softened only fades.
@@ -132,7 +132,7 @@ void main() {
     }
     vCol = mix(uColA[b], uColB[b], step(0.62, k.z) * step(kind, 4.5));
     // White hot at first.
-    vCol = mix(vec3(1.0, 0.97, 0.9), vCol, clamp(age * 5.0 + uSoft, 0.0, 1.0));
+    vCol = mix(vec3(1.0, 0.97, 0.9), vCol, clamp(0.35 + age * 6.0 + uSoft, 0.0, 1.0));
     vShow *= 1.0 - 0.5 * uSoft;
   }
   if (vShow <= 0.002) {
@@ -160,7 +160,7 @@ void main() {
   float r = length(vec2(vUv.x, vUv.y * 0.85));
   float core = smoothstep(1.0, 0.0, r);
   // The colour is the thing: only the very middle of a spark burns towards white.
-  vec3 c = mix(vCol, vec3(1.0), 0.45 * smoothstep(0.3, 0.0, r)) * core * vShow;
+  vec3 c = mix(vCol, vec3(1.0), 0.3 * smoothstep(0.25, 0.0, r)) * core * vShow;
   gl_FragColor = vec4(c, 1.0);
 }`;
 

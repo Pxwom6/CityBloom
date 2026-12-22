@@ -26,7 +26,7 @@ import type { Game } from '../game';
 import { buildingYaw } from '../render/buildings';
 import { streetOf } from '../render/festivalPlan';
 import { scoreAt } from '../render/matchDay';
-import type { FestivalsReport, MatchSummary, SeasonReport } from '../sim/systems/festivals';
+import type { FestivalNow, FestivalsReport, MatchSummary, SeasonReport } from '../sim/systems/festivals';
 import { MONTH_NAMES, TICKS_PER_HOUR, calendarSpan, dateOf } from '../sim/time';
 import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGame, useGameUpdates } from './hooks';
@@ -137,7 +137,7 @@ export function useFestivals(game: Game, show: () => void): void {
     }
     game.notice(
       'festivals',
-      `${def.name} would be next month, if the city held it. The City panel (P) has a year of celebrations to choose from`,
+      `${def.name} would be next month, if the city held it. The City panel has a year of celebrations to choose from`,
       'info',
     );
   }, [d.totalMonths, st.peak >= FESTIVAL_AT]);
@@ -173,10 +173,27 @@ function useReport(game: Game, on = true): [FestivalsReport | null, () => void] 
   return [r, () => again((x) => x + 1)];
 }
 
-/** Go and look, near enough to see people's shirts. */
-function watch(game: Game, at: { x: number; z: number }, distance: number): void {
+/**
+ * Go and look: up the street the place is on, from whichever end is nearer to how the player is looking now,
+ * so the houses across from it aren't in the way. `sky`: low and back, with room over the rooftops for rockets.
+ */
+function watch(game: Game, at: { x: number; z: number }, civic: number, distance: number, sky = false): void {
   game.flyTo(at);
-  game.setCamera({ x: at.x, z: at.z, distance, tilt: 0 }, false);
+  const c = game.world.civics.get(civic);
+  const st = c && streetOf(game.world, c, buildingYaw(c), 30);
+  let { yaw } = game.renderer.controller.goal;
+  if (st) {
+    const t = st.curve.tangentAt(st.s);
+    // (The camera stands off along (sin yaw, cos yaw); a little to the side, it sees into the park as well.)
+    const along = Math.atan2(t.x, t.z);
+    const near = (a: number) => Math.abs(Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)));
+    const ends = [along + 0.32 * st.side, along + Math.PI - 0.32 * st.side];
+    yaw = near(ends[0]!) <= near(ends[1]!) ? ends[0]! : ends[1]!;
+  }
+  game.setCamera(
+    { x: at.x, z: at.z, distance: sky ? Math.max(190, distance) : distance, yaw, tilt: sky ? -0.24 : 0 },
+    false,
+  );
 }
 
 type Place = FestivalsReport['places'][number];
@@ -333,15 +350,12 @@ function Bunting() {
 }
 
 /** What is on this minute, and the way there. */
-function OnNow({
-  game,
-  now,
-}: {
-  game: Game;
-  now: { id: FestivalId; x: number; z: number; from: number; until: number; visitors: number; size: string };
-}) {
+function OnNow({ game, now }: { game: Game; now: FestivalNow }) {
   const Pic = PICTURE[now.id];
   const end = dateOf(now.until).hour;
+  const sky =
+    FESTIVAL.get(now.id)!.looks.includes('fireworks') &&
+    game.world.displayTick > now.until - 5 * TICKS_PER_HOUR;
   return (
     <section class="festival-now" data-fest={now.id} data-testid="festival-now">
       <span class="festival-disc">
@@ -357,7 +371,7 @@ function OnNow({
       <button
         class="btn primary"
         data-testid="festival-watch"
-        onClick={() => watch(game, now, now.size === 'big' ? 130 : 95)}
+        onClick={() => watch(game, now, now.civic, now.size === 'big' ? 130 : 95, sky)}
       >
         Watch
       </button>
@@ -448,7 +462,7 @@ function Card(p: {
                 class="btn"
                 data-testid="festival-show"
                 title="Look at the place"
-                onClick={() => watch(game, place, 130)}
+                onClick={() => watch(game, place, place.id, 130)}
               >
                 Show
               </button>
@@ -537,7 +551,7 @@ function Today({ game, m }: { game: Game; m: MatchSummary }) {
         <span>{them.name}</span>
       </div>
       {at && (
-        <button class="btn primary" data-testid="match-watch" onClick={() => watch(game, at, 175)}>
+        <button class="btn primary" data-testid="match-watch" onClick={() => watch(game, at, m.civic, 175)}>
           Watch · {formatNumber(m.crowd)} in the ground
         </button>
       )}

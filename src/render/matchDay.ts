@@ -188,6 +188,8 @@ interface Ground {
 
 export class MatchEffects {
   readonly group = new Group();
+  /** The score over the ground: a sign for the player, not part of the city (photo mode hides it). */
+  readonly signs = new Group();
   /** The street closed for it, or null. */
   street: number | null = null;
   guests: Guests | null = null;
@@ -228,7 +230,7 @@ export class MatchEffects {
     private readonly lessMotion: () => boolean,
   ) {
     this.group.name = 'match-day';
-    this.group.add(this.crowd.group, this.paper.mesh, this.fireworks.mesh);
+    this.group.add(this.crowd.group, this.paper.mesh, this.fireworks.mesh, this.signs);
     this.fireworks.onBurst = (shell) =>
       this.onSound?.(shell === Shell.Crackle || shell === Shell.Willow ? 'fireworkCrackle' : 'firework');
   }
@@ -305,12 +307,14 @@ export class MatchEffects {
     if (this.seats) {
       this.group.remove(this.seats);
       this.seats.geometry.dispose();
+      (this.seats.material as MeshLambertMaterial).dispose();
       this.seats.dispose();
       this.seats = null;
     }
     if (this.fair.mesh) {
       this.group.remove(this.fair.mesh);
       this.fair.mesh.geometry.dispose();
+      (this.fair.mesh.material as MeshLambertMaterial).dispose();
       this.fair.mesh = null;
     }
     if (this.board) this.board.sprite.visible = false;
@@ -615,7 +619,7 @@ transformed.y += jump;`,
       );
       sprite.renderOrder = 8;
       sprite.name = 'match-score';
-      this.group.add(sprite);
+      this.signs.add(sprite);
       this.board = { sprite, canvas, tex, said: '' };
     }
     const b = this.board;

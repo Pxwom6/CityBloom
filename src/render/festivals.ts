@@ -20,7 +20,7 @@ import type { TripSample } from '../sim/systems/traffic';
 import { buildingYaw } from './buildings';
 import type { Calm } from './calm';
 import { Crowd, SHIRTS } from './crowd';
-import { Bulbs, Drift, Pools, SWAY, type Glow } from './festivalLights';
+import { Bulbs, Drift, Pools, SWAY, type Glow, type Pool } from './festivalLights';
 import { BRIGHT, DRESS, Merger, carouselTop, pole, prop, stall } from './festivalModels';
 import {
   alongRope,
@@ -161,7 +161,7 @@ interface Fair {
   goers: Goer[];
   strolls: { walk: Stroll; shirt: Color; size: number; own: number }[];
   parade: number;
-  ride: { group: Group; bulbs: Bulbs } | null;
+  ride: { group: Group; body: Mesh; bulbs: Bulbs } | null;
   guests: Guests;
 }
 
@@ -314,6 +314,7 @@ export class FestivalEffects {
       old.mesh.geometry.dispose();
       if (old.ride) {
         this.group.remove(old.ride.group);
+        old.ride.body.geometry.dispose();
         old.ride.bulbs.dispose();
       }
     }
@@ -344,7 +345,7 @@ export class FestivalEffects {
       bulbs.hang(top.lamps.map((l) => ({ ...l, c: l.c.clone().convertLinearToSRGB() })));
       group.add(body, bulbs.mesh);
       this.group.add(group);
-      ride = { group, bulbs };
+      ride = { group, body, bulbs };
     }
     const tall = new Map<number, ReturnType<typeof pole>>();
     for (const p of plan.poles) {
@@ -445,7 +446,13 @@ export class FestivalEffects {
   /** Hang the bulbs and lay their pools: the strings', the stalls' and the trees'. */
   private light(now: FestivalNow, site: Site, m: Merger, glows: Glow[]): void {
     for (const l of m.lamps)
-      glows.push({ x: l.x, y: l.y, z: l.z, r: l.r * 1.35, c: l.c.clone().convertLinearToSRGB() });
+      glows.push({
+        x: l.x,
+        y: l.y,
+        z: l.z,
+        r: Math.min(1.5, l.r * 1.3),
+        c: l.c.clone().convertLinearToSRGB(),
+      });
     if (now.id === 'lights') {
       // Every tree in the park wired up, bottom to top.
       const colours = ['#ffd98a', '#ff7a66', '#8fd4ff', '#9dffac'].map(glowing);
@@ -474,14 +481,18 @@ export class FestivalEffects {
     this.bulbs.hang(thin(glows, this.quality.lights));
     this.stats.lights = this.bulbs.count;
     const warm = glowing(now.id === 'newyear' ? '#4e3d2a' : '#5e4222');
-    const pools: Glow[] = [];
+    const pools: Pool[] = [];
+    const rise = (x: number, z: number) => ({
+      tx: (this.world.ground.h(x + 5, z) - this.world.ground.h(x - 5, z)) / 10,
+      tz: (this.world.ground.h(x, z + 5) - this.world.ground.h(x, z - 5)) / 10,
+    });
     const st = site.street;
     if (st) {
       const gap = 7;
       for (let s = st.from + 2; s < st.to; s += gap)
         for (const v of st.half > 6 ? [-st.half * 0.55, st.half * 0.55] : [0]) {
           const p = onStreet(this.world, st, s, v);
-          pools.push({ ...p, y: p.y + 0.24, c: warm, r: 11 });
+          pools.push({ ...p, y: p.y + 0.24, c: warm, r: 11, ...rise(p.x, p.z) });
         }
     }
     const soft = warm.clone().multiplyScalar(0.55);
@@ -740,7 +751,7 @@ export class FestivalEffects {
 function thin(list: Glow[], most: number): Glow[] {
   if (list.length <= most) return list;
   const share = most / list.length;
-  const wider = Math.min(1.5, Math.sqrt(1 / share));
+  const wider = Math.min(1.35, Math.sqrt(1 / share));
   return list
     .filter((_, i) => Math.floor((i + 1) * share) > Math.floor(i * share))
     .map((g) => ({ ...g, r: g.r * wider }));

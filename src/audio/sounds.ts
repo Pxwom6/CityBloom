@@ -505,7 +505,7 @@ export const SOUNDS: Record<
       f0: 480 + v * 120,
       f1: 620,
       q: 0.7,
-      gain: 0.1,
+      gain: 0.17,
       attack: 1.6,
       dur: 5.4,
     });
@@ -519,7 +519,7 @@ export const SOUNDS: Record<
       f0: 620,
       f1: 1150 + v * 150,
       q: 0.6,
-      gain: 0.34,
+      gain: 0.75,
       attack: 0.12,
       dur: 3.1,
     });
@@ -528,7 +528,7 @@ export const SOUNDS: Record<
       f0: 1700,
       f1: 1300,
       q: 1.1,
-      gain: 0.14,
+      gain: 0.3,
       attack: 0.2,
       dur: 2.4,
     });
@@ -562,7 +562,7 @@ export const SOUNDS: Record<
       f0: 560,
       f1: 260,
       q: 0.8,
-      gain: 0.24,
+      gain: 0.4,
       attack: 0.15,
       dur: 1.7,
     });

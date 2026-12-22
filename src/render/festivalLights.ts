@@ -141,12 +141,14 @@ export class Bulbs {
 const POOL_VERT = /* glsl */ `
 attribute vec4 iAt;
 attribute vec4 iGlow;
+attribute vec2 iTilt; // how the ground rises along x and z
 varying vec2 vUv;
 varying vec3 vCol;
 void main() {
   vUv = position.xy;
   vCol = iGlow.rgb;
-  vec3 at = iAt.xyz + vec3(position.x * iAt.w, 0.0, -position.y * iAt.w);
+  vec2 off = vec2(position.x, -position.y) * iAt.w;
+  vec3 at = iAt.xyz + vec3(off.x, dot(iTilt, off), off.y);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
 }`;
 const POOL_FRAG = /* glsl */ `
@@ -157,6 +159,12 @@ void main() {
   float a = smoothstep(1.0, 0.0, length(vUv));
   gl_FragColor = vec4(vCol * a * a * uNight, 1.0);
 }`;
+
+/** A pool of light, lying on ground that rises so much a metre along x and along z. */
+export interface Pool extends Glow {
+  tx?: number;
+  tz?: number;
+}
 
 /** Warm light on the ground under the strings. */
 export class Pools {
@@ -181,15 +189,17 @@ export class Pools {
     this.mesh.name = 'festival-pools';
   }
 
-  lay(list: readonly Glow[]): void {
+  lay(list: readonly Pool[]): void {
     const at = new Float32Array(list.length * 4);
+    const tilt = new Float32Array(list.length * 2);
     const glow = new Float32Array(list.length * 4);
     for (const [i, g] of list.entries()) {
       at.set([g.x, g.y, g.z, g.r], i * 4);
       glow.set([g.c.r, g.c.g, g.c.b, 0], i * 4);
+      tilt.set([g.tx ?? 0, g.tz ?? 0], i * 2);
     }
     this.mesh.geometry.dispose();
-    this.mesh.geometry = quads(list.length, { iAt: [at, 4], iGlow: [glow, 4] });
+    this.mesh.geometry = quads(list.length, { iAt: [at, 4], iGlow: [glow, 4], iTilt: [tilt, 2] });
     this.count = list.length;
   }
 

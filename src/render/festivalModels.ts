@@ -215,7 +215,7 @@ function fir(): Made {
       m.tri(p(0.24, u, z), p(0.55, a, z), [0, 7.7, z * 2], 0, 0, Math.sign(z), GOLD);
     }
   }
-  const lamps: Lamp[] = [{ x: 0, y: 7.7, z: 0, c: C('#ffe08a'), r: 2.2 }];
+  const lamps: Lamp[] = [{ x: 0, y: 7.7, z: 0, c: C('#ffe08a'), r: 1.5 }];
   const cols = ['#ff6b5e', '#ffd36b', '#7fd0ff', '#8dffa0', '#ffd36b'].map(C);
   const turns = 5.5;
   const n = 46;

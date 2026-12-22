@@ -1,3 +1,4 @@
+import { lifeReady } from '../src/data/cityLife';
 import { test, expect, type Page } from '@playwright/test';
 import { clickMain, closeContextsAfterEach } from './helpers';
 import { nothingCovered, phone, phoneProblems, type Orient } from './phone';
@@ -96,6 +97,7 @@ async function phones(
   await joinMatch(b, invite, true);
   await check(b, '[data-testid=match-lobby]', `${tag(b)} lobby`);
   await shot(b, `${tag(b)}-lobby`);
+  let matchHasNoPaper = false;
   const { result } = await playRound([a, b], 1, {
     start: true,
     tap: true,
@@ -103,6 +105,10 @@ async function phones(
       // The scoreboard with the reactions open, and a peek at the rival, on both phones.
       for (const p of [a, b]) {
         await check(p, '[data-testid=match-bar]', `${tag(p)} scoreboard`);
+        await p.getByTestId('open-more').tap();
+        await expect(p.getByTestId('open-city')).toBeVisible();
+        matchHasNoPaper = (await p.getByTestId('open-paper').count()) === 0;
+        await p.getByTestId('open-more').tap();
         await p.getByTestId('match-emote-btn').tap();
         await check(p, '[data-testid=match-bar]', `${tag(p)} reactions`);
         await p.getByTestId('match-emote-btn').tap();
@@ -136,6 +142,12 @@ async function phones(
   await expect(b.getByTestId('speed-1')).toBeEnabled();
   await b.getByTestId('speed-1').tap();
   await expect.poll(async () => (await getMatch(b)).tick, { timeout: 60_000 }).toBeGreaterThan(1440 + 30);
+  // City Life has begun there: a match prints no paper, and its city's next month has one.
+  const paper = () => b.evaluate(() => window.__game!.getPaper().issues.length);
+  expect(await paper()).toBe(0);
+  expect(matchHasNoPaper, 'a way in to an empty newsstand during the match').toBe(true);
+  await b.evaluate(() => window.__game!.advance(1440));
+  if (lifeReady('paper')) await expect.poll(paper, { timeout: 60_000 }).toBeGreaterThan(0);
 }
 
 test('an iPhone upright hosts an Android phone held sideways, online', async ({ browser }) => {

@@ -1,4 +1,6 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { challengeFor } from '../src/data/challenges';
 import { lifeReady } from '../src/data/cityLife';
 import { LEAGUE, clubOf } from '../src/data/festivals';
 import { lifeNotice } from '../src/client/lifeNotices';
@@ -205,15 +207,48 @@ describe.skipIf(!lifeReady('festivals'))('a year at the stadium', () => {
     expect(odd.state.festivals!.season!.table).toHaveLength(LEAGUE.teams);
   });
 
-  it('no season in a challenge’s city: its runs are replayed on other pages', () => {
+  it('plays under the city’s name as it is now, not the one it was founded with', () => {
+    const { sim } = stadiumTown('season-n', { cityName: 'Oldham Green' });
+    expect(sim.dispatch({ type: 'renameCity', name: 'Newbridge' })).toMatchObject({ ok: true });
+    const events: SimEvent[] = [];
+    const result = () => events.find((e) => e.kind === 'matchResult');
+    until(sim, () => !!result(), events);
+    expect(result()!.info!.us).toBe('Newbridge');
+    // Nor do the pages go by the first name: only a save's own options do, and a battle's record, which goes
+    // into what every page fights it out from (`tests/fixtures/war/m36-war.json`).
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
+    const old = files.filter((f) => readFileSync(`src/${f}`, 'utf8').includes('options.cityName'));
+    expect(old.map((f) => f.replaceAll('\\', '/')).sort()).toEqual([
+      'sim/battle/away.ts',
+      'sim/battle/layout.ts',
+      'sim/sim.ts',
+      'sim/systems/raids.ts',
+    ]);
+  });
+
+  it('no season in a challenge’s city while its run is on, nor in a quick match’s', () => {
     const { sim } = stadiumTown('season-e');
-    sim.state.options.challenge = {} as never;
-    sim.advance(TICKS_PER_HOUR);
-    const calls = sim.state.matchDay;
-    expect(calls).toBeNull();
+    const month = (kept: boolean) => {
+      until(sim, () => !sim.state.matchDay);
+      until(sim, () => !!sim.state.matchDay);
+      expect(!!sim.state.festivals?.season).toBe(kept);
+    };
+    // (Its runs are played again on other pages.)
+    const def = challengeFor(50);
+    sim.state.options.challenge = def;
+    const sc = { id: def.id, start: 0, status: 'playing' as const, stars: 0, end: -1, reason: '' as const };
+    sim.state.scenario = { ...sc, held: def.goals.map(() => 0) };
+    sim.state.scenario.start = sim.tick;
+    month(false);
+    expect(sim.dispatch({ type: 'setClub', size: 'big' })).toMatchObject({ ok: false });
     sim.state.options.challenge = undefined;
-    until(sim, () => !!sim.state.matchDay);
-    expect(sim.state.festivals?.season).toBeDefined();
+    sim.state.scenario = null;
+    sim.state.options.match = {} as never;
+    month(false);
+    expect(sim.dispatch({ type: 'setClub', size: 'big' })).toMatchObject({ ok: false });
+    // The city kept after the match has its season with the next match day.
+    sim.state.options.match = undefined;
+    month(true);
   });
 });
 
@@ -233,7 +268,7 @@ describe.skipIf(!lifeReady('festivals'))('backing the team', () => {
         type: 'setClub',
         size: 'big',
       }),
-    ).toMatch(/change policies/);
+    ).toMatch(/back the team/);
   });
 
   it('is paid before the kick-off, makes the team better, and shares its gate and its mood', () => {

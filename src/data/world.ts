@@ -35,7 +35,7 @@ export const ALL_PRESETS: readonly MapPresetInfo[] = [
   { id: 'desert', name: 'Desert', blurb: 'Red mesas, one green river, and oil under the sand.' },
 ];
 /** City Life's two lands: real to the types, and offered nowhere until `CITY_LIFE.lands` is on. */
-const NEW_LANDS: readonly MapPreset[] = ['islands', 'desert'];
+export const NEW_LANDS: readonly MapPreset[] = ['islands', 'desert'];
 /** The presets players found cities, matches and maps on. */
 export const MAP_PRESETS: MapPresetInfo[] = ALL_PRESETS.filter(
   (p) => !NEW_LANDS.includes(p.id) || lifeReady('lands'),

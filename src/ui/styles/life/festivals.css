@@ -509,6 +509,11 @@
   width: 2.4rem;
   height: 2.4rem;
 }
+/* Where the keyboard is: as plain here as in the residents' and the stickers' panels. */
+.festivals :is(button, select):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
 @media (prefers-reduced-motion: reduce) {
   .festival-disc {
     transition: none;

@@ -5,7 +5,7 @@
 // render buffers counted as they're made and deleted), and the renderer and GPU processes' resident
 // memory (ps). SwiftShader draws on the CPU here, so frame intervals mean little; the work, calls,
 // triangles, heaps and GPU bytes are what to read.
-// Usage: npm run build:test && node scripts/dev/phoneprobe.mjs [--cities demo,20k,bench]
+// Usage: npm run build:test && node scripts/dev/phoneprobe.mjs [--cities demo,20k,bench,<a save>]
 //   [--devices iphone,pixel] [--quality low,phone] [--throttle 4] [--views overview,city,street]
 //   [--json out.json] [--shots dir]
 import { spawn, execSync } from 'node:child_process';
@@ -177,11 +177,18 @@ function gpuTracker() {
 
 /**
  * The renderer process's memory (MB): resident, and private (pages no other process shares: closest
- * to what a phone counts against a tab), from /proc's smaps_rollup; and the GPU process's resident
+ * to what a phone counts against a tab), from /proc's smaps_rollup or macOS's footprint; and the GPU process's resident
  * memory (where SwiftShader keeps what a phone's GPU would hold).
  */
 function processRss() {
-  const rollup = (pid) => {
+  const rollup = (pid, rss) => {
+    // (macOS has no /proc; `footprint` says there what a phone would count against the tab.)
+    if (process.platform === 'darwin') {
+      const m = execSync(`footprint ${pid}`, { encoding: 'utf8' }).match(
+        /Footprint:\s*([\d.]+)\s*(KB|MB|GB)/,
+      );
+      return { rss, priv: m ? Number(m[1]) * { KB: 1, MB: 1024, GB: 1024 * 1024 }[m[2]] : 0 };
+    }
     try {
       const t = readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8');
       const kb = (k) => Number(t.match(new RegExp(`^${k}:\\s+(\\d+)`, 'm'))?.[1] ?? 0);
@@ -191,17 +198,26 @@ function processRss() {
     }
   };
   try {
-    const rows = execSync('ps -eo pid,rss,args --no-headers', { encoding: 'utf8' }).split('\n');
+    // (This probe's own browser only: on a machine shared with others theirs may be bigger.)
+    const rows = execSync('ps -axo pid,ppid,rss,args', { encoding: 'utf8', maxBuffer: 64e6 })
+      .split('\n')
+      .flatMap((r) => {
+        const m = r.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/);
+        return m ? [{ pid: Number(m[1]), parent: Number(m[2]), kb: Number(m[3]), args: m[4] }] : [];
+      });
+    const parents = new Map(rows.map((r) => [r.pid, r.parent]));
+    const mine = (pid) => {
+      for (let p = pid; p > 1; p = parents.get(p) ?? 0) if (p === process.pid) return true;
+      return false;
+    };
     let renderer = { pid: 0, rss: 0 };
     let gpu = 0;
-    for (const r of rows) {
-      const m = r.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
-      if (!m) continue;
-      const kb = Number(m[2]);
-      if (/--type=renderer/.test(m[3]) && kb > renderer.rss) renderer = { pid: Number(m[1]), rss: kb };
-      else if (/--type=gpu-process/.test(m[3])) gpu = Math.max(gpu, kb);
+    for (const { pid, kb, args } of rows) {
+      if (!/--type=(renderer|gpu-process)/.test(args) || !mine(pid)) continue;
+      if (/--type=gpu-process/.test(args)) gpu = Math.max(gpu, kb);
+      else if (kb > renderer.rss) renderer = { pid, rss: kb };
     }
-    const r = rollup(renderer.pid);
+    const r = rollup(renderer.pid, renderer.rss);
     return {
       renderer: Math.round(r.rss / 1024),
       private: Math.round(r.priv / 1024),
@@ -301,7 +317,7 @@ try {
         await clickMain(page, 'main-load', { timeout: 180_000 });
         await Promise.all([
           page.waitForURL(/\?load=/, { timeout: 180_000 }),
-          page.getByTestId('import-file').setInputFiles(CITIES[city] ?? city),
+          page.getByTestId('import-file').setInputFiles(CITIES[city] ?? city ?? city),
         ]);
         await page.waitForFunction(
           () => window.__game?.ready && window.__game.getShell().mode === 'play',

@@ -190,6 +190,7 @@ import {
 } from './systems/elections';
 import {
   scenarioBankrupt,
+  lifeForbids,
   scenarioForbids,
   scenarioMonth,
   scenarioSummary,
@@ -810,6 +811,17 @@ export class Sim {
   lines(): BusLine[] {
     if (!this.linesCache) this.linesCache = computeLines(this);
     return this.linesCache;
+  }
+
+  /**
+   * The lines a round of traffic rides (`costs`: its rush-hour seconds per road), always worked out afresh.
+   * Snow falls and melts between two rounds, and the ones kept were worked out when a page last drew them:
+   * a player whose page had drawn and one whose hadn't would run different buses, and fall out of step.
+   */
+  linesForRound(costs: Float64Array): BusLine[] {
+    this.peakCache = costs;
+    this.linesCache = null;
+    return this.lines();
   }
 
   /** Stops or depots changed: rebuild the lines and tell the client. */
@@ -1789,7 +1801,7 @@ export class Sim {
       case 'setClub':
         return setClub(this, cmd.size, dryRun);
       case 'paintBeach': {
-        const no = cmd.on ? scenarioForbids(this, { at: cmd.area.points }) : null;
+        const no = cmd.on ? (lifeForbids(this) ?? scenarioForbids(this, { at: cmd.area.points })) : null;
         return no ? fail(no) : paintBeach(this, cmd.on, cmd.area, dryRun);
       }
       case 'createDistrict':

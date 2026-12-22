@@ -43,6 +43,14 @@ export class CityLife {
     this.stickers = new StickerBook(game);
   }
 
+  /**
+   * Is there a city of the player's to live in on this page? In a visit, a quick match or a run watched the
+   * panels have no way in: they would say that the first issue is at the printer's, and never have one.
+   */
+  get running(): boolean {
+    return this.monthNow >= 0;
+  }
+
   private parts(): LifePart[] {
     const out: LifePart[] = [];
     if (lifeReady('people')) out.push(this.people);

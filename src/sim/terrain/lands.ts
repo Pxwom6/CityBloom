@@ -655,6 +655,7 @@ export function landForest(
   x: number,
   z: number,
   river: { points: [number, number][]; halfWidth: number } | null,
+  connectZ: number,
 ): number {
   if (l.kind === 'islands') {
     // Jungle inland in patches, and palms along the sand.
@@ -663,7 +664,7 @@ export function landForest(
     return Math.max(inland, clamp(palms, 0, 1));
   }
   // Palms along the river; a cactus here and there on the desert floor, in loose company.
-  const green = oasis(n, bankOut(l, n, river!, x, z), x, z);
+  const green = Math.max(oasis(n, bankOut(l, n, river!, x, z), x, z), wellAt(n, connectZ, x, z).green);
   const cacti = 0.02 + 0.2 * smoothstep(-0.1, 0.55, forest.fbm(x / 260, z / 260, 3));
   return Math.max(
     cacti,
@@ -671,10 +672,36 @@ export function landForest(
   );
 }
 
-/** Ground water (about 0 to 1) at a point `away` m from the nearest water, with the map's `noise` (-1 to 1). */
-export function landWater(l: LandLayout, away: number, noise: number): number {
+/**
+ * The desert's old well, the reason the highway stops where it does: good ground water in a patch by the way
+ * in, `x` m along it, whole to `full` m from its middle and gone by `out`. The first pumps of a town there give
+ * what they do on the wetter lands, dry air and all; a bigger town goes to the river for its water. (Without
+ * it a first town paid for three pumps in place of one, and stood still at 900 residents for two years.)
+ */
+export const WELL = { x: 120, full: 90, out: 190, water: 0.95 };
+
+/** How much of the well there is at a point (0 to 1); `green` a few palms and some grass right round it. */
+export function wellAt(
+  n: LandNoise,
+  connectZ: number,
+  x: number,
+  z: number,
+): { water: number; green: number } {
+  const d = DMath.hypot(x - WELL.x, z - connectZ);
+  if (d >= WELL.out) return { water: 0, green: 0 };
+  // (Its grass runs out into the sand in tongues: a round lawn looked like a golf course.)
+  const edge = 30 * n.detail.noise(x / 47 + 3, z / 47) + 12 * n.detail.noise(x / 17, z / 17 - 8);
+  return { water: 1 - smoothstep(WELL.full, WELL.out, d), green: 0.86 * (1 - smoothstep(14, 74, d + edge)) };
+}
+
+/**
+ * Ground water (about 0 to 1) at a point `away` m from the nearest water, with the map's `noise` (-1 to 1) and
+ * how much of the desert's old well is there.
+ */
+export function landWater(l: LandLayout, away: number, noise: number, well = 0): number {
   // Rain that fell on an island lies under its middle: thin near the shore, and thinner on a small one.
   if (l.kind === 'islands') return 0.22 + 0.62 * smoothstep(20, 260, away) + 0.14 * noise;
-  // In the desert it is near the river or not at all.
-  return 0.05 + 0.08 * Math.max(0, noise) + 0.72 * (1 - smoothstep(50, 310, away));
+  // In the desert it is near the river or not at all, but for the old well.
+  const near = Math.max(0.72 * (1 - smoothstep(50, 310, away)), WELL.water * well);
+  return 0.05 + 0.08 * Math.max(0, noise) + near;
 }

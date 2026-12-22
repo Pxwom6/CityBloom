@@ -1,6 +1,7 @@
 import { CIVIC } from '../../data/civic';
 import { goalMet, SCENARIO, starMet, type ScenarioDef, type ScenarioGoal } from '../../data/scenarios';
 import { UNIT } from '../../data/war';
+import { WATER_DEFS } from '../../data/waterLife';
 import { ZONE_C, ZONE_I, ZONE_R } from '../../data/zones';
 import { objectiveSpots } from '../battle/layout';
 import type { CommandResult } from '../commands';
@@ -12,7 +13,7 @@ import { BState } from '../world/buildings';
 import { CHRONICLE_SERIES, monthFigures, type SeriesKey } from './chronicle';
 import { openProject } from './projects';
 import { planRaid } from './raids';
-import { challengeScore, challengeWords, type ChallengeDef } from '../../data/challenges';
+import { challengeScore, challengeWords, LANDS_WEEK, type ChallengeDef } from '../../data/challenges';
 import { scriptedDisaster } from './disasters';
 
 /**
@@ -85,6 +86,28 @@ export function scenarioDef(sim: Sim): ScenarioDef | undefined {
 export function challengeDef(sim: Sim): ChallengeDef | undefined {
   const ch = sim.state.options.challenge;
   return ch && sim.state.scenario?.id === ch.id ? ch : undefined;
+}
+
+/**
+ * The weekly challenge whose run is still being played (its last tick with it): every page that checks the
+ * run plays it again and must come to the same town. Once it is over the town is like any other.
+ */
+export function challengeRunning(sim: Sim): ChallengeDef | undefined {
+  const def = challengeDef(sim);
+  const end = sim.state.scenario?.end ?? -1;
+  return def && (end < 0 || sim.state.tick <= end) ? def : undefined;
+}
+
+/**
+ * City Life in a weekly challenge: festivals, the beach and the shore's buildings join in with the new lands
+ * (`LANDS_WEEK`). A run with one of them in it would be thrown off the board by every page from before them,
+ * and the runs already there were made without. Why not, or null.
+ */
+export function lifeForbids(sim: Sim): string | null {
+  const def = challengeRunning(sim);
+  return def && def.week < LANDS_WEEK
+    ? 'This week’s challenge is played without festivals, beaches or boats'
+    : null;
 }
 
 /**
@@ -407,6 +430,10 @@ export function scenarioForbids(
   const def = scenarioDef(sim);
   if (!sc || !def || sc.status !== 'playing') return null;
   const where = challengeDef(sim) ? 'in this challenge' : 'in this scenario';
+  if (what.civic && WATER_DEFS.some((d) => d.id === what.civic)) {
+    const no = lifeForbids(sim);
+    if (no) return no;
+  }
   for (const l of def.limits) {
     if (l.kind === 'noCivic' && what.civic && l.defs.includes(what.civic)) return `${l.label} ${where}`;
     if (l.kind === 'noLoans' && what.loan) return `${l.label} ${where}`;

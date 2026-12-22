@@ -41,6 +41,11 @@ export interface Climate {
   /** Half the day–night swing (°C): warmest mid-afternoon, coldest before dawn. */
   swing: number;
   weights: Record<Season, Weights>;
+  /**
+   * Heatwaves here, where the usual ones (`WEATHER.heatOffset`) would be past belief on top of the summer: how
+   * far over the month's mean they run, and the day's mean below which the hot spell is over.
+   */
+  heat?: { offset: readonly [number, number]; least: number };
   /** A line for the new-city screen and the weather tooltip. */
   blurb: string;
 }
@@ -117,8 +122,10 @@ export const CLIMATES: Record<ClimateId, Climate> = {
   arid: {
     id: 'arid',
     name: 'Arid',
-    temps: [10, 12, 16, 21, 26, 31, 34, 33, 28, 22, 15, 11],
-    swing: 9,
+    // (31 on a July day, 39 at three o'clock; 45 at the height of the worst heatwave there is.)
+    temps: [10, 12, 16, 21, 25, 29, 31, 30, 27, 21, 15, 11],
+    swing: 8,
+    heat: { offset: [4, 6], least: 28 },
     weights: {
       spring: w(7, 1.5, 0.4, 0.2, 0, 0.6),
       summer: w(7, 1, 0.1, 0.8, 0, 2.5),

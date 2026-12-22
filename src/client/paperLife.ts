@@ -88,7 +88,7 @@ function festivals(m: MonthNews, add: Add): void {
 function matches(m: MonthNews, add: Add): void {
   const { log } = m;
   const club = (town: unknown) => capital(clubOf(String(town)).name);
-  const city = m.world.options.cityName;
+  const city = m.world.stats.cityName;
   const unbacked = log.of('festivalOff').find((e) => e.info.festival === 'club');
   if (unbacked)
     add(

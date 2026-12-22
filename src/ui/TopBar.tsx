@@ -12,11 +12,11 @@ import { AdvisorsButton } from './Advisors';
 import { CityButton } from './CityPanel';
 import { HistoryButton } from './History';
 import { RegionButton } from './Region';
-import { LifeButtons, lifePanels } from './Life';
+import { LifeButtons, panelsIn } from './Life';
 import { NotificationsButton } from './Notifications';
 import { RoomChip } from './Friends';
 import { topbarFolds, topbarRows, type TopbarFold } from './layout';
-import { isPhone, uiRem } from '../game';
+import { isPhone, uiRem, type Game } from '../game';
 import { percent } from '../data/percent';
 
 const SPEEDS: { s: Speed; label: string; Icon: typeof IconPause; key: string }[] = [
@@ -27,8 +27,8 @@ const SPEEDS: { s: Speed; label: string; Icon: typeof IconPause; key: string }[]
 ];
 
 /** The names of City Life's buttons, for the More button's: ", people, newspaper, sticker book". */
-const lifeWords = (): string =>
-  lifePanels()
+const lifeWords = (game: Game): string =>
+  panelsIn(game)
     .map((p) => `, ${p.title.toLowerCase()}`)
     .join('');
 
@@ -176,7 +176,7 @@ export function TopBar() {
           aria-label="More"
           aria-haspopup="true"
           aria-expanded={moreOpen}
-          title={`More: city, history, region${lifeWords()}${some ? '' : `, advisors, notifications${game.world.stats.war?.hq != null ? ', war room' : ''}`}`}
+          title={`More: city, history, region${lifeWords(game)}${some ? '' : `, advisors, notifications${game.world.stats.war?.hq != null ? ', war room' : ''}`}`}
           onClick={() => game.togglePopup('more')}
         >
           ⋯

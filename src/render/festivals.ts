@@ -277,7 +277,7 @@ export class FestivalEffects {
   private keyOf(now: FestivalNow): string {
     const civic = this.world.civics.get(now.civic);
     const snow = this.world.stats.weather.snow > 0.35;
-    return `${now.id}:${now.size}:${now.civic}:${now.from}:${civic?.def}:${this.world.roadsVersion}:${this.world.terrainVersion}:${this.quality.crowd}:${snow}`;
+    return `${now.id}:${now.size}:${now.civic}:${now.from}:${civic?.def}:${civic?.look ?? ''}:${this.world.roadsVersion}:${this.world.terrainVersion}:${this.quality.crowd}:${snow}`;
   }
 
   /** The streets closed now, the fair's and the match's together. */
@@ -722,7 +722,7 @@ export class FestivalEffects {
     here: number,
     still: boolean,
   ): void {
-    if (!fair.parade || aside.length || here < 0.5) return;
+    if (!fair.parade || here < 0.5) return;
     const from = st.from + 2;
     const to = st.to - 2;
     const run = to - from;
@@ -740,7 +740,10 @@ export class FestivalEffects {
       // Turning round at each end, they cross over.
       const turn = Math.min(1, Math.min(u, Math.abs(u - run), round - u) / 1.6);
       const lane = (back ? -1 : 1) * v0 * turn;
-      const v = lane + (i % 2 ? 0.42 : -0.42);
+      let v = lane + (i % 2 ? 0.42 : -0.42);
+      // They part for what comes through, one of each two to either side, and close up behind it.
+      const edge = Math.max(0.8, st.half - 1.6);
+      for (const a of aside) v += ((i % 2 ? edge : -edge) - v) * smooth(14, 7, Math.abs(a - s));
       line.place(s, v, at);
       const yaw = -(at.angle + (back ? Math.PI : 0));
       const step = still ? 0 : Math.abs(Math.sin(this.show * 5 + row * 0.4)) * 0.08;

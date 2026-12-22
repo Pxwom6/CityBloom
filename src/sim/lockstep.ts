@@ -65,6 +65,11 @@ export class Lockstep {
    * Carried in snapshots.
    */
   eventHash = 0x811c9dc5;
+  /**
+   * The city's news up to this tick has been heard: a player brought back from an older copy of the city
+   * plays the ticks between again, and what happened in them isn't told twice.
+   */
+  heardTo = -1;
 
   /** Called when the sim is replaced by a fresh copy at a settle (the old one, for its dirty marks). */
   onRebirth: ((old: Sim) => void) | null = null;
@@ -128,6 +133,7 @@ export class Lockstep {
     while (n < maxTicks && this.sim.tick < this.allowed) {
       this.applyDue();
       this.sim.step();
+      if (this.sim.tick <= this.heardTo) this.sim.events = [];
       n++;
       this.ticksRun++;
       if (this.sim.tick % TICKS_PER_HOUR === 0) {

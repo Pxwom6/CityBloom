@@ -187,7 +187,9 @@ describe('players’ models through a room (M46)', () => {
     ada.say(part(HASH, 0, 1));
     const old = raw(room);
     old.say(hello('Old', { v: PROTOCOL_VERSION - 1 }));
-    expect(of(old, 'error')[0]?.text).toMatch(/different version of Citybloom: reload to update/);
+    expect(of(old, 'error')[0]?.text).toBe(
+      'This city is on a newer version of Citybloom: reload to update, then come back with the same code',
+    );
   });
 
   it('skips a player whose answer was wrong, forgets a transfer that stops, and stops when the host turns them off', () => {

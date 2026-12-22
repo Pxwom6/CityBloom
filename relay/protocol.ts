@@ -37,8 +37,13 @@ import type { Term } from '../src/data/diplomacy';
  * `look`, `setLook`), the host's `customBuildings` rule, and the models themselves pass between
  * players through the room by hash (`mneed`, `mpart`), relayed and never kept. A region takes 5 to 9.
  * A room (a shared city) is stricter: every player runs the same sim.
+ * 10: City Life. A shared city's commands may be festivals, the club's backing, sand and piers, and its
+ * ground islands or desert: a page on 9 can play none of it, so a room keeps to 10. A region still takes 5
+ * to 10 (its cities share no sim, and a battle carries its town by facts, never by a building's name), but
+ * a quick match on one of the new lands is for pages that know them (`LIFE_PROTOCOL`): an older one would
+ * found its city on another map and be scored against the rest.
  */
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */
@@ -47,6 +52,21 @@ export const LIVE_PROTOCOL = 6;
 export const ATOM_PROTOCOL = 7;
 /** The first protocol with quick matches (M43). */
 export const MATCH_PROTOCOL = 8;
+/** The first protocol with City Life: its commands in a shared city, and matches on its two lands. */
+export const LIFE_PROTOCOL = 10;
+
+/**
+ * What a page is told that can't play here for its version. `old`: the page is the older one, and a reload
+ * brings it up to date. Otherwise the room is: a friend's page keeps it (`p2p`), or the server, which is
+ * minutes behind the site at most.
+ */
+export function versionWords(what: 'city' | 'region' | 'match', old: boolean, kind: string): string {
+  if (old)
+    return `This ${what} is on a newer version of Citybloom: reload to update, then come back with the same code`;
+  return kind === 'p2p'
+    ? `You have a newer version of Citybloom than the player this ${what} belongs to: ask them to reload the page and invite you again`
+    : `You have a newer version of Citybloom than the server: try again in a few minutes`;
+}
 export const MAX_PLAYERS = 8;
 /** Room codes: no look-alike characters (no I, L, O, 0 or 1). */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

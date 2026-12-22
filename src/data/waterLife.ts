@@ -28,6 +28,8 @@ export const FERRY = {
   approach: 40,
   /** What it gives a wide berth: a building standing in the water, and a bridge's piers (m). */
   berth: 12,
+  /** Past the middle of a seaport's berth: a container ship lying there, and room to pass it (m). */
+  ship: 32,
   /** The marina's berths lie this far out from its back edge, and boats going by keep outside them (m). */
   marina: 34,
   /** Under a bridge it goes through the middle of a span, and only where the deck is this high above the water (m). */

@@ -111,7 +111,8 @@ export function siteOf(world: ClientWorld, now: FestivalNow, yaw: number): Site 
   if (!c || !def) return null;
   return {
     id: c.id,
-    def: c.def,
+    // (A park in the player's own model isn't laid out as the game's is: `freeOf` keeps to its edge.)
+    def: c.look ? '' : c.def,
     x: c.x,
     y: c.y,
     z: c.z,
@@ -275,7 +276,7 @@ const FREE: Record<string, Free> = {
   },
 };
 
-/** A landmark or a park this file doesn't know: people keep to its edge. */
+/** A park this file doesn't know (a player's own model): people keep to its edge. */
 function freeOf(site: Site): Free {
   const known = FREE[site.def];
   if (known) return known;

@@ -108,7 +108,7 @@ describe('the mayor’s choice', () => {
   it('is a policy to a room: a player without policies can’t make it', () => {
     const rules: SharedRules = { perms: { 2: ['money'] }, host: 1, spendLimit: null };
     const cmd = { type: 'setFestival', festival: 'harvest', size: 'big' } as const;
-    expect(roomRefusal(rules, 2, cmd)).toBe('The host hasn’t let you change policies'.replace('’', "'"));
+    expect(roomRefusal(rules, 2, cmd)).toBe("The host hasn't let you choose the festivals");
     expect(roomRefusal({ ...rules, perms: { 2: ['policies'] } }, 2, cmd)).toBeNull();
   });
 });

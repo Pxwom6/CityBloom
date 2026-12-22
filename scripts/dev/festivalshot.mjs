@@ -4,7 +4,7 @@
 // Env DEVICE=phone|land: an iPhone 13, upright or sideways. `ui@15` is the City panel's Festivals tab, top to bottom.
 //   scene: festival:size:place@hour[:distance[:yaw[:tilt[:age]]]], as harvest:big:park_large@20:90 (`age`: hours it has been open);
 //   a place alone (`park_large@12`)
-//   shoots it with nothing on; `match@15.5` the stadium on a match day; `ui`, `ui-phone`, `ui-land` the City panel's tab.
+//   shoots it with nothing on, and `sand@13` the middle of the beach; `match@15.5` the stadium on a match day; `ui`, `ui-phone`, `ui-land` the City panel's tab.
 // Env: GPU=1 (headed Chrome on the GPU), QUALITY, PORT=4287, URL=http://localhost:4274/ (a dev server in place of dist-test),
 //   BENCH=2500 (ms a sample: the frame cap off, each scene's frame time with the festival shown and hidden, in turn),
 //   SETTINGS='{"reduceFlashes":true}', INIT='js run first', SAY='js whose answer is printed after each', FRAMES=20 (drawn after the hour is reached).
@@ -142,7 +142,10 @@ try {
     await page.evaluate(
       async ({ place, distance, yaw, tilt, frames }) => {
         const g = window.__game;
-        const c = (await g.getCivics()).filter((c) => c.def === place).at(-1);
+        const c =
+          place === 'sand'
+            ? (await g.getWaterLife()).sand
+            : (await g.getCivics()).filter((c) => c.def === place).at(-1);
         if (c) g.setCamera({ x: c.x, z: c.z, distance, yaw, tilt });
         g.setSpeed(1);
         await g.waitFrames(frames);

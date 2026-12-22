@@ -217,11 +217,20 @@ async function audit(page: Page, where: string, within: string | null): Promise<
       const layers: number[][] = [];
       for (let e: Element | null = el; e; e = e.parentElement) {
         const st = getComputedStyle(e);
-        // A gradient counts as an opaque layer of its average colour.
-        const stops = [...st.backgroundImage.matchAll(/rgba?\([^)]+\)/g)].map((m) => rgba(m[0]));
+        // A gradient counts as a layer of its average colour, as see-through as its stops are on average
+        // (the ruled lines of a diary, the pattern on an album's page: ink a pixel wide on clear paper).
+        const stops = [...st.backgroundImage.matchAll(/rgba?\([^)]+\)|color\(srgb [^)]+\)/g)].map((m) =>
+          rgba(m[0]),
+        );
         if (stops.length) {
-          layers.push([0, 1, 2].map((i) => stops.reduce((t, c) => t + c[i]!, 0) / stops.length).concat(1));
-          break;
+          const a = stops.reduce((t, c) => t + c[3], 0) / stops.length;
+          if (a > 0)
+            layers.push(
+              [0, 1, 2]
+                .map((i) => stops.reduce((t, c) => t + c[i]! * c[3], 0) / (a * stops.length))
+                .concat(a),
+            );
+          if (a >= 1) break;
         }
         const c = rgba(st.backgroundColor);
         if (c[3] > 0) layers.push(c);

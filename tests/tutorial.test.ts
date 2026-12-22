@@ -476,7 +476,13 @@ describe('a lesson and the panels it uses', () => {
 
   it('the first card says what land the city is on, and the desert is told where its water is', () => {
     const on = (preset: string, climate: string, map: object | null = null) =>
-      ({ world: { options: { preset }, stats: { map, weather: { climate } } } }) as unknown as Game;
+      ({
+        world: {
+          options: { preset },
+          gen: { params: { land: preset === 'desert' ? { kind: 'desert' } : undefined } },
+          stats: { map, weather: { climate } },
+        },
+      }) as unknown as Game;
     const step = (id: string) => TUTORIAL.find((t) => t.id === id)!;
     const first = (g: Game) => cardWords(step('welcome'), g).text.split(' yours')[0];
     expect(first(on('river', 'continental'))).toBe('This valley is');
@@ -487,7 +493,9 @@ describe('a lesson and the panels it uses', () => {
     // A map the player made is only "this land", whatever it began as.
     expect(first(on('desert', 'arid', { name: 'Mine' }))).toBe('This land is');
     expect(cardWords(step('water'), on('river', 'continental')).text).toMatch(/ground water is good/);
-    expect(cardWords(step('water'), on('desert', 'arid')).text).toMatch(/river pump/);
+    // The desert has a well by the highway (`WELL`); a dry map of the player's own has only what they gave it.
+    expect(cardWords(step('water'), on('desert', 'arid')).text).toMatch(/old well by the highway/);
+    expect(cardWords(step('water'), on('river', 'arid', { name: 'Mine' })).text).toMatch(/river pump/);
   });
 });
 

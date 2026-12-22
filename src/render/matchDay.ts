@@ -260,7 +260,7 @@ export class MatchEffects {
     const civic = m ? this.world.civics.get(m.civic) : undefined;
     const soon = !!m && !!civic && f.tick > m.kickOff - OPENS - 40 && f.tick < m.until + EMPTY;
     const key = soon
-      ? `${m.civic}:${m.name}:${m.kickOff}:${this.world.roadsVersion}:${quality.stands}:${this.world.options.cityName}`
+      ? `${m.civic}:${m.name}:${m.kickOff}:${this.world.roadsVersion}:${quality.stands}:${this.world.stats.cityName}`
       : '';
     if (key !== (this.ground?.key ?? '')) this.lay(soon ? m : null, key, quality);
     const g = this.ground;
@@ -349,7 +349,7 @@ export class MatchEffects {
     if (!m || !civic) return;
     const yaw = buildingYaw(civic);
     const street = streetOf(this.world, civic, yaw, 95);
-    const home = clubOf(this.world.options.cityName);
+    const home = clubOf(this.world.stats.cityName);
     const away = clubOf(m.name, home);
     const shirts = {
       home: new Color(home.shirt),

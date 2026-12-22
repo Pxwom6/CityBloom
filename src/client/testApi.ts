@@ -361,6 +361,8 @@ export interface TestApi {
    * says whether its feature is `ready` for players; what each tells is its own file's to change.
    */
   getPeople(): PeopleReport;
+  /** The notices this page has had, the newest first, each with how many times it came. */
+  getNotices(): { text: string; count: number }[];
   getPaper(): PaperReport;
   getStickers(): StickersReport;
   getFestivals(): Promise<FestivalsView>;
@@ -1289,6 +1291,7 @@ export function installTestApi(game: Game): TestApi {
     }),
     getLedger: () => game.client.query<BudgetReport>({ type: 'budget' }),
     getPeople: () => game.life.people.report(),
+    getNotices: () => game.notifications.map((n) => ({ text: n.text, count: n.count })),
     getPaper: () => game.life.paper.report(),
     getStickers: () => game.life.stickers.report(),
     getFestivals: () => festivalsView(game),

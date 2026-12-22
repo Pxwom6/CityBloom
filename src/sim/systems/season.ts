@@ -26,6 +26,7 @@ import { civicOnline } from '../world/civic';
 import { chronicleEvent } from './chronicle';
 import { festivalsOf, tidyFestivals, type Festivals } from './festivals';
 import { openProject } from './projects';
+import { challengeRunning } from './scenario';
 
 /** A team's line in the table; points come from `LEAGUE.points`. */
 export interface TeamRow {
@@ -261,14 +262,15 @@ export function matchDayOf(tick: number): number {
 
 /**
  * As a month closes, after the stadium's match day is called (`projectEvents`): today's match is set. The
- * season starts with the first of them, and a new one each January. A challenge's city plays none: its runs
- * are replayed on other pages, and stay as they were played.
+ * season starts with the first of them, and a new one each January. A weekly challenge's city plays none
+ * while its run is on (it is played again on other pages, and stays as it was played), and nor does a quick
+ * match's, which is over in half an hour.
  */
 export function seasonMonth(sim: Sim): void {
   const s = sim.state;
   const day = s.matchDay;
   if (s.festivals?.season?.match) delete s.festivals.season.match;
-  if (!lifeReady('festivals') || s.options.challenge) return;
+  if (!lifeReady('festivals') || s.options.match || challengeRunning(sim)) return;
   if (!day || day.until !== s.tick + TICKS_PER_MONTH) return;
   const k = matchDayOf(s.tick);
   if (k < 0) return;
@@ -399,7 +401,7 @@ function fullTime(sim: Sim, season: Season, m: Match, f: Festivals): void {
     kind: 'matchResult',
     id: m.civic,
     info: {
-      us: sim.state.options.cityName,
+      us: sim.state.cityName,
       them: m.name,
       home: h,
       away: a,
@@ -456,7 +458,7 @@ function decideLeague(sim: Sim, season: Season): void {
 function win(sim: Sim, season: Season, m: Match | undefined, title: TitleKind): void {
   season.titles[title]++;
   if (m) m.won = title;
-  sim.events.push({ kind: 'titleWon', id: m?.civic ?? 0, info: { title, us: sim.state.options.cityName } });
+  sim.events.push({ kind: 'titleWon', id: m?.civic ?? 0, info: { title, us: sim.state.cityName } });
   // (The history is for a city's whole life: the league and the cup are marked in it, the plate isn't.)
   if (title === 'league' || title === 'cup') chronicleEvent(sim, 'title', title);
   if (sim.state.festivals?.club && LEAGUE.prizes[title]) sim.earn(LEAGUE.prizes[title], 'prizeMoney');
@@ -478,6 +480,8 @@ export function setClub(sim: Sim, size: FestivalSize, dryRun: boolean): CommandR
     }
     return ok(0);
   }
+  if (challengeRunning(sim)) return fail('No matches are played in the weekly challenge');
+  if (sim.state.options.match) return fail('No matches are played in a quick match');
   if (!openProject(sim, 'stadium')) return fail('The city has no team until its stadium is open');
   if (!dryRun) festivalsOf(sim).club = size;
   return ok(0, { info: { cost: LEAGUE.backing[size].cost } });

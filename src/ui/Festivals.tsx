@@ -20,6 +20,7 @@ import {
   type FestivalSize,
   type TitleKind,
 } from '../data/festivals';
+import { LANDS_WEEK } from '../data/challenges';
 import { lifeReady } from '../data/cityLife';
 import { percent } from '../data/percent';
 import { MILESTONES } from '../data/progression';
@@ -127,6 +128,8 @@ export function useFestivals(game: Game, show: () => void): void {
     if (!lifeReady('festivals') || game.inMenu() || game.readOnly || game.lessonTown || game.match.active)
       return;
     if (game.settings.tutorialStep >= 0 || st.festivals || st.peak < FESTIVAL_AT) return;
+    // (Not in a weekly challenge from before them: nothing could be chosen.)
+    if (st.scenario?.status === 'playing' && (st.scenario.challenge?.week ?? LANDS_WEEK) < LANDS_WEEK) return;
     const def = FESTIVALS.find((f) => (f.month === 'founding' ? 2 : f.month) === (d.month + 1) % 12);
     if (!def) return;
     const told = readTold();
@@ -424,15 +427,19 @@ function Card(p: {
         label={`How big is ${def.name}?`}
         testid="festival-size"
         value={c.size}
-        disabled={game.readOnly || p.noPark}
+        disabled={game.readOnly || p.noPark || !!r.closed}
         onPick={p.onSize}
         options={SIZES.map((s) => ({
           ...s,
           note: s.id === 'none' ? 'Free' : formatMoney(c.cost[s.id]),
-          off: s.id === 'none' ? null : c.locked[s.id]?.replace('Unlocks at', 'At'),
+          off: s.id === 'none' || r.closed ? null : c.locked[s.id]?.replace('Unlocks at', 'At'),
         }))}
       />
-      {p.noPark ? (
+      {r.closed ? (
+        <p class="festival-invite" data-testid="festival-closed">
+          {r.closed}.
+        </p>
+      ) : p.noPark ? (
         <p class="festival-invite" data-testid="festival-no-park">
           A festival needs a park or a plaza to be held in. Pocket parks are in the build menu, under Parks.
         </p>
@@ -522,7 +529,7 @@ const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
 /** The match on today: who, the score as it stands, and the way there. */
 function Today({ game, m }: { game: Game; m: MatchSummary }) {
-  const us = clubOf(game.world.options.cityName);
+  const us = clubOf(game.world.stats.cityName);
   const them = clubOf(m.name, us);
   const s = scoreAt(m, game.world.displayTick);
   const when =
@@ -562,7 +569,7 @@ function Today({ game, m }: { game: Game; m: MatchSummary }) {
 
 /** What comes next, and how it looks: the three chances as one bar, said in words too. */
 function Next({ game, s }: { game: Game; s: SeasonReport }) {
-  const us = clubOf(game.world.options.cityName);
+  const us = clubOf(game.world.stats.cityName);
   const them = s.next.name ? clubOf(s.next.name, us) : null;
   const d = dateOf(s.next.at);
   const o = s.next.odds;
@@ -598,7 +605,7 @@ function Next({ game, s }: { game: Game; s: SeasonReport }) {
 }
 
 function Table({ game, s }: { game: Game; s: SeasonReport }) {
-  const us = clubOf(game.world.options.cityName);
+  const us = clubOf(game.world.stats.cityName);
   return (
     <table class="league" data-testid="league-table">
       <caption>
@@ -704,7 +711,7 @@ function Team({
   onBack: (v: FestivalSize) => void;
 }) {
   const s = r.season;
-  const us = clubOf(game.world.options.cityName);
+  const us = clubOf(game.world.stats.cityName);
   const place = s ? s.table.findIndex((t) => t.team === 0) : -1;
   const back = r.club === 'none' ? null : LEAGUE.backing[r.club];
   return (
@@ -761,7 +768,7 @@ export function guestWords(
   const how = walker ? 'Walking' : 'Driving';
   if (game.world.civics.get(trip.to)?.def === 'stadium')
     return [
-      walker ? `${clubOf(game.world.options.cityName).name} supporter` : 'Match-day fan',
+      walker ? `${clubOf(game.world.stats.cityName).name} supporter` : 'Match-day fan',
       home
         ? `${how} home from the match`
         : walker

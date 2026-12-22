@@ -49,7 +49,7 @@ export function LearnScreen() {
       foot={
         next && (
           <button class="mbtn primary" data-testid="learn-next" onClick={() => start(next)}>
-            <span>Start {next.title}</span>
+            <span>{count === 0 ? `Start with ${next.title}` : `Next: ${next.title}`}</span>
           </button>
         )
       }

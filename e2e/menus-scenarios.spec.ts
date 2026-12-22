@@ -152,7 +152,7 @@ test('Learn: the next lesson marked, the done ones ticked, and the button at the
   await expect(page.getByTestId('lesson-money')).toContainText('Next');
   expect(await covered(page, 'learn-screen')).toEqual([]);
   expect(await auditButtons(page, 'learn')).toEqual([]);
-  await expect(page.getByTestId('learn-next')).toHaveText('Start Money and loans');
+  await expect(page.getByTestId('learn-next')).toHaveText('Next: Money and loans');
   await page.getByTestId('learn-next').click();
   await page.waitForFunction(() => window.__game?.getShell().mode === 'play', null, { timeout: 120_000 });
   expect((await page.evaluate(() => window.__game!.getTutorial())).lesson).toBe('money');

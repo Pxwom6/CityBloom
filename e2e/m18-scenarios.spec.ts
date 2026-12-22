@@ -41,6 +41,10 @@ test('M18: pick a scenario from the menu, read the brief, follow the goals, win 
   await expect
     .poll(() => page.getByTestId('scenario-picture').evaluate((i) => (i as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0);
+  // (The picked one fades in: wait for it, for the picture's sake.)
+  await page
+    .getByTestId('scenario-detail')
+    .evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
   await shot(page, 'm18-scenarios');
 
   // --- Play: the starting city opens paused with the brief. ---

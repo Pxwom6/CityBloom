@@ -205,19 +205,21 @@ export function ScenarioScreen() {
     const box = inList ? list.current?.parentElement : list.current;
     if (!card || !box) return;
     const top = () => card.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    if (from.current !== null) {
+    const was = from.current;
+    from.current = null;
+    if (was !== null) {
       if (!inList) return;
-      box.scrollTop += top() - from.current;
-      from.current = null;
+      box.scrollTop += top() - was;
       box.scrollTo({
         top: box.scrollTop + top() - 12,
         behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       });
-    } else if (top() + card.offsetHeight > box.clientHeight || (inList && id !== SCENARIOS[0]!.id)) {
+    } else if (inList ? top() > 80 : top() + card.offsetHeight > box.clientHeight) {
       box.scrollTop += top() - (inList ? 12 : 40);
     }
   }, [id, inList]);
   const pick = (next: string, el: HTMLElement) => {
+    if (next === id) return;
     const box = list.current?.parentElement;
     from.current = box ? el.getBoundingClientRect().top - box.getBoundingClientRect().top : null;
     setId(next);

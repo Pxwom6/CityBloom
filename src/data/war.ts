@@ -1030,7 +1030,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
     requires: 'militaryhq',
     military: { jobs: 60, power: 600, superweapon: 'dome' },
     blurb:
-      'A spire that raises a shield over the whole city: it soaks one battle’s blows, then is down for ten days while it charges.',
+      'A spire that raises a shield over the whole city: it soaks one battle’s blows, then is down for ten months while it charges.',
     unlockPopulation: 20_000,
     model: 'domeshield',
     project: {
@@ -1040,7 +1040,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
         { name: 'Emitter and test', months: 3, cost: 600_000 },
       ],
       requires: [{ kind: 'research', key: 'defence4', label: 'Dome shield' }],
-      perk: 'Charged, the dome rises over the city when a battle comes and soaks its blows until it pops; then it charges again for ten days.',
+      perk: 'Charged, the dome rises over the city when a battle comes and soaks its blows until it pops; then it charges again for ten months.',
     },
   },
   {
@@ -1057,7 +1057,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
     military: { jobs: 50, power: 500, superweapon: 'tower' },
     landValue: { radius: 160, value: -0.05 },
     blurb:
-      'A lattice tower crowned with dishes: aimed at a rival, it cuts its power, radar and maps for half a day, then charges for ten.',
+      'A lattice tower crowned with dishes: aimed at a rival, it cuts its power, radar and maps for twelve hours, then charges for ten months.',
     unlockPopulation: 20_000,
     model: 'blackouttower',
     project: {
@@ -1083,7 +1083,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
     requires: 'militaryhq',
     military: { jobs: 60, power: 800, superweapon: 'gate', noise: { level: 0.5, reach: 120 } },
     blurb:
-      'A great ring on a platform: a force that steps through arrives anywhere in the region within the hour. It charges for five days after.',
+      'A great ring on a platform: a force that steps through arrives anywhere in the region within the hour. It charges for five months after.',
     unlockPopulation: 20_000,
     model: 'expressgate',
     project: {

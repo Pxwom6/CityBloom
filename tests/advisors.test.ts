@@ -48,7 +48,7 @@ describe('advisors', () => {
     sim.advance(TICKS_PER_HOUR * 3);
     const power = find(advise(sim), 'utilities', /without power/i)!;
     expect(power).toBeDefined();
-    expect(power.text).toMatch(/power plant is being repaired \(\d+ h left\)/);
+    expect(power.text).toMatch(/power plant is being repaired \((\d+ hours|a month|\d+ months) left\)/);
     expect(power.text).toMatch(/buy power from a neighbour \(Region panel, Shift\+N\)/);
     // Neighbours never sell sewage: a treatment works under repair is not "buy sewage from a neighbour".
     for (const c of sim.state.civics.values())
@@ -58,7 +58,7 @@ describe('advisors', () => {
       }
     sim.advance(TICKS_PER_HOUR * 3);
     const sewage = find(advise(sim), 'utilities', /without sewage/i)!;
-    expect(sewage.text).toMatch(/is being repaired \(\d+ h left\)\. Until then build septic tanks/);
+    expect(sewage.text).toMatch(/is being repaired \((\d+ hours|a month|\d+ months) left\)\. Until then build septic tanks/);
     expect(sewage.text).not.toMatch(/neighbour/);
     // A city with no neighbours has no one to buy power from either.
     const alone = newSim({ region: false });
@@ -73,7 +73,7 @@ describe('advisors', () => {
     alone.advance(TICKS_PER_HOUR * 3);
     const lonely = find(advise(alone), 'utilities', /without power/i)!;
     expect(lonely.text).toMatch(
-      /power plant is being repaired \(\d+ h left\)\. Until then build a power plant/,
+      /power plant is being repaired \((\d+ hours|a month|\d+ months) left\)\. Until then build a power plant/,
     );
     expect(lonely.text).not.toMatch(/neighbour/);
     // With nothing under repair, the advice is to build one, as before.

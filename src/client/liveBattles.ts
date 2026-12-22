@@ -30,6 +30,7 @@ import type { Query } from '../sim/protocol';
 import type { AwayResult } from '../sim/systems/expeditions';
 import { LIVE_ALLOW_MAX } from '../sim/systems/raids';
 import type { WarSummary } from '../sim/systems/war';
+import { readAway } from '../sim/battle/reading';
 import { decodeBattle, encodeBattle } from '../net/snapshot';
 import { inputOfRecord } from '../net/liveRecord';
 import type { LiveSink } from '../net/regionLink';
@@ -1722,7 +1723,7 @@ export class LiveBattles implements LiveSink {
     const r = await this.env.city.command({
       type: 'helpEnd',
       expedition: h.expedition,
-      ...(end && fought ? { result: { outcome: end.result.outcome, units } } : {}),
+      ...(end && fought ? { result: { outcome: readAway(end.result).outcome, units } } : {}),
     });
     h.lost = lost;
     h.hurt = hurt;

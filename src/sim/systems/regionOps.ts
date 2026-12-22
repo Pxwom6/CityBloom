@@ -393,7 +393,7 @@ export function missionResult(
       intelResult(
         sim,
         m.to,
-        `${agent} sabotaged ${m.name}’s ${TARGET_NAME[m.target ?? 'power']}: it’s closed for a day`,
+        `${agent} sabotaged ${m.name}’s ${TARGET_NAME[m.target ?? 'power']}: it’s closed for a month`,
         'good',
       );
   } else {
@@ -636,7 +636,7 @@ export function opResolve(sim: Sim, o: OpInput, dryRun: boolean): CommandResult 
       intelResult(
         sim,
         n.id,
-        `Saboteurs from ${n.name} closed the ${lowerName(CIVIC.get(c.def)!.name)} for a day`,
+        `Saboteurs from ${n.name} closed the ${lowerName(CIVIC.get(c.def)!.name)} for a month`,
         'bad',
       );
       sim.events.push({ kind: 'sabotaged', id: c.id, info: { from: n.name } });

@@ -218,6 +218,11 @@ export interface MilitaryDetails {
   trains: { kind: UnitKind; cost: number; imports: number; hours: number; why: string | null }[];
   /** Why training is held up here, or null. */
   stalled: string | null;
+  /**
+   * Why it does nothing just now: too few of its posts filled, or too little power; null when it works,
+   * while it is closed for repairs, before its first shift has come, and for a shelter (always open).
+   */
+  idle: string | null;
   hq: boolean;
   /** Residents it shelters; what it defends against; how far its radar sees (M35). */
   shelters: number;

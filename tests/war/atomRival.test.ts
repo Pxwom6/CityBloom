@@ -436,7 +436,7 @@ describe('M40 rivals: spies and forces put the race back', () => {
     expect(n.rival!.bomb!.delay).toBe(ATOM.spy.setBack);
     expect(rivalBombDue(n)).toBe(due + 120);
     expect(
-      w.intel!.results.find((r) => r.text.endsWith('atom bomb works: its race is put back 5 days')),
+      w.intel!.results.find((r) => r.text.endsWith('atom bomb works: its race is put back 5 months')),
     ).toMatchObject({ with: other, tone: 'good' });
   });
 
@@ -488,7 +488,7 @@ describe('M40 rivals: spies and forces put the race back', () => {
     expect(rivalBombDue(n)).toBe(due + ATOM.spy.expedition);
     expect(ATOM.spy.expedition).toBe(240);
     expect(sim.state.war!.intel!.results.at(-1)).toMatchObject({
-      text: `The raid put ${n.name}’s atom bomb race back 10 days`,
+      text: `The raid put ${n.name}’s atom bomb race back 10 months`,
       tone: 'good',
     });
     // Without a race there is nothing to put back, and no line in the log.

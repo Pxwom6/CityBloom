@@ -36,7 +36,7 @@ export class Calm {
 
 /** What the "Soften flashes" setting does, for its line in Settings. */
 export const SOFTEN_FLASHES_HINT =
-  'lightning and the atom bomb glow gently in place of a white flash, and the screen doesn’t shake';
+  'Lightning and the atom bomb glow gently in place of a white flash, and the screen doesn’t shake';
 
 /** A lightning strike's light (s of real time): the flicker's fade, and the soft one's rise, fade and peak. */
 export const LIGHTNING = { fade: 0.11, softPeak: 0.3, softRise: 0.12, softFade: 0.6 };

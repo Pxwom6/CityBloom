@@ -48,7 +48,7 @@ test('an idea and a building sent, one accepted and one declined, and the player
   await page.keyboard.press('Escape');
   await page.getByTestId('pause-submit').click();
   await expect(page.getByTestId('submit-screen')).toBeVisible();
-  await page.getByTestId('submit-about').selectOption('feature');
+  await page.getByTestId('submit-about-feature').click();
   await page.getByTestId('submit-title').fill('Roof gardens on tram depots');
   await page
     .getByTestId('submit-text')
@@ -56,6 +56,13 @@ test('an idea and a building sent, one accepted and one declined, and the player
   await page.getByTestId('submit-shot').check();
   await expect(page.getByTestId('submit-shot-preview')).toBeVisible();
   await page.getByTestId('submit-credit').fill('Ada');
+  // A look at the other tabs keeps what is written.
+  await page.getByTestId('submit-tab-accepted').click();
+  await expect(page.getByTestId('submit-form')).toHaveCount(0);
+  await page.getByTestId('submit-tab-send').click();
+  await expect(page.getByTestId('submit-title')).toHaveValue('Roof gardens on tram depots');
+  await expect(page.getByTestId('submit-about-feature')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('submit-shot-preview')).toBeVisible();
   await page.getByTestId('submit-review').click();
   // Exactly what will be sent, and who sees it.
   await expect(page.getByTestId('submit-preview-title')).toHaveText('Roof gardens on tram depots');
@@ -72,7 +79,7 @@ test('an idea and a building sent, one accepted and one declined, and the player
   // A building, from its row in My buildings.
   await page.evaluate(() => window.__game!.openPanel('buildings'));
   await page.getByTestId(`buildings-send-${added.hash}`).click();
-  await expect(page.getByTestId('submit-model')).toHaveValue(added.hash!);
+  await expect(page.getByTestId(`submit-model-${added.hash}`)).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('submit-line').fill('A little clock tower for a town square');
   await page.getByTestId('submit-credit').fill('Ada');
   await page.getByTestId('submit-review').click();

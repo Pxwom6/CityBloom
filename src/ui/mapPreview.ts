@@ -1,5 +1,5 @@
-import { mapGrid, presetSource, type MapFacts, type MapSource } from '../client/mapModel';
-import { MAP_SIZE, SHORE_HEIGHT, WATER_LEVEL, type MapPreset } from '../data/world';
+import { mapGrid, type MapFacts, type MapSource } from '../client/mapModel';
+import { MAP_SIZE, SHORE_HEIGHT, WATER_LEVEL } from '../data/world';
 
 /** Colours of the flat map: water, beach, meadow to hilltop, forest. */
 const WATER: [number, number, number] = [86, 150, 196];
@@ -59,7 +59,3 @@ export function drawFlatMap(canvas: HTMLCanvasElement, src: MapSource): MapFacts
   if (src.railZ !== null) arrow(src.railZ, '#8a6a45');
   return grid.facts;
 }
-
-/** A seed and preset drawn flat (the map editor's start, until it has the model too). */
-export const drawMapPreview = (canvas: HTMLCanvasElement, seed: string, preset: MapPreset) =>
-  drawFlatMap(canvas, presetSource(seed, preset));

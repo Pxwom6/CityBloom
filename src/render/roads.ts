@@ -176,6 +176,11 @@ ${GRADE_GLSL}`,
     this.flush();
   }
 
+  /** Each road's lengths under the junctions at its two ends (m), as last drawn. */
+  readonly trims = new Map<number, [number, number]>();
+  /** The roundabouts, out to the back of the footway round each. */
+  private rings = new Map<number, { x: number; z: number; r: number }>();
+
   /** Trim distance at a node for each incident segment, or 0 where the road simply continues. */
   private nodeLayout(nodeId: number): {
     trims: Map<number, number>;
@@ -331,11 +336,13 @@ ${GRADE_GLSL}`,
       const seg = st.segments.get(id);
       if (!seg) {
         this.setElement(`s${id}`, v2(0, 0), null);
+        this.trims.delete(id);
         continue;
       }
       const curve = net.curve(id);
       const ta = layoutOf(seg.a)?.trims.get(id) ?? 0;
       const tb = layoutOf(seg.b)?.trims.get(id) ?? 0;
+      this.trims.set(id, [ta, tb]);
       const buf = new GeoBuffer(2048);
       const deck = this.world.deck(id);
       const deckFn = deck ? (s: number) => deckAt(deck, s) : undefined;
@@ -367,10 +374,13 @@ ${GRADE_GLSL}`,
       const node = st.nodes.get(id);
       const layout = node ? layoutOf(id) : null;
       if (this.crossings.delete(id)) this.crossingVersion++;
+      this.rings.delete(id);
       if (node && layout?.ring) {
         const buf = new GeoBuffer(4096);
         const style =
           ROAD_STYLES[layout.approaches.some((a) => a.style === ROAD_STYLES.avenue) ? 'avenue' : 'street'];
+        const r = layout.ring + JUNCTION.ringWidth / 2 + style.totalHalf - style.asphaltHalf;
+        this.rings.set(id, { x: node.x, z: node.z, r });
         buildRoundabout(
           buf,
           v2(node.x, node.z),
@@ -532,8 +542,9 @@ ${GRADE_GLSL}`,
     this.group.add(mesh);
   }
 
-  /** Is (x, z) on a road corridor? Used to keep trees off roads. */
+  /** Is (x, z) on a road corridor, or a roundabout? Used to keep trees off roads. */
   onRoad(x: number, z: number, margin = 1): boolean {
+    for (const g of this.rings.values()) if (Math.hypot(x - g.x, z - g.z) <= g.r + margin) return true;
     const hit = this.world.net.nearestSegment({ x, z }, 16 + margin);
     if (!hit) return false;
     return hit.d <= this.world.net.halfWidth(hit.seg) + margin;

@@ -19,6 +19,8 @@
   width: min(27rem, 100%);
   margin-top: clamp(0px, calc(var(--vh) * 11 - 3.6rem), 5rem);
   color: #fff;
+  /* (A tap flashed a blue square over round buttons on Android.) */
+  -webkit-tap-highlight-color: transparent;
 }
 /* (No weight: a shared piece in the box keeps its own look.) */
 :where(.mm button) {

@@ -72,6 +72,8 @@ async function pickWalker(page: Page, press: (x: number, y: number) => Promise<v
     await press(spots[0]!.x, spots[0]!.y);
     await expect(page.getByTestId('car-trip')).toBeVisible({ timeout: 5_000 });
     await expect(page.getByTestId('person-name')).toBeVisible({ timeout: 5_000 });
+    // (Not one who was on their own doorstep, and has gone in.)
+    await expect(page.getByTestId('people-tags')).toBeAttached({ timeout: 3_000 });
   }).toPass({ timeout: 90_000 });
 }
 

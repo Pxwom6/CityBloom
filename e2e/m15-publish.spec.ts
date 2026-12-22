@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
-import { shot, watchErrors, clickMain, mainButton } from './helpers';
+import { shot, watchErrors, clickMain, keepNotices, mainButton } from './helpers';
 
 const shell = (page: Page) => page.evaluate(() => window.__game!.getShell());
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
@@ -33,6 +33,7 @@ test('M15: first launch picks graphics; the app installs, plays offline after on
   const server = async (path: string) =>
     expect((await request.get(new URL(path, baseURL).href)).ok()).toBe(true);
   const errs = watchErrors(page);
+  await keepNotices(page);
   try {
     // --- A first visit: the main menu, and a quick graphics check for this device. ---
     await page.goto('./');

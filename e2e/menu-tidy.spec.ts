@@ -1,7 +1,15 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import { weekStart } from '../relay/week';
 import { challengeFor } from '../src/data/challenges';
-import { auditButtons, clickMain, mainButton, openGame, skipGraphicsCheck, watchErrors } from './helpers';
+import {
+  auditButtons,
+  clickMain,
+  keepNotices,
+  mainButton,
+  openGame,
+  skipGraphicsCheck,
+  watchErrors,
+} from './helpers';
 
 /**
  * The tidied main menu (Menu tidy): Continue, Play, Multiplayer, Create and Settings; each sub-menu in
@@ -124,18 +132,6 @@ async function contrast(page: Page, testid: string): Promise<number> {
 
 /** The game's name and everything to press on the main menu. */
 const MENU_PRESSES = '[data-testid="main-menu"] :is(button, input, h1 svg)';
-
-/**
- * Keep notices up while a test looks at where they stand. They go after 3.5 to 9 seconds, and a page drawn
- * in software on a busy machine can take longer than that to answer.
- */
-async function keepNotices(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const later = window.setTimeout as (f: TimerHandler, ms?: number, ...a: unknown[]) => number;
-    window.setTimeout = ((f: TimerHandler, ms = 0, ...a: unknown[]) =>
-      later(f, ms >= 3500 && ms <= 9000 ? 600_000 : ms, ...a)) as typeof window.setTimeout;
-  });
-}
 
 /**
  * A first visit with everything it says at once: what crash reports send, then (an invite that can't be
@@ -586,7 +582,8 @@ for (const [name, orient] of [
     });
 
     test(`the menu by touch, every press at least 44 px (${name}, ${orient})`, async ({ page }) => {
-      test.setTimeout(240_000);
+      // (Some thirty taps and pictures at a phone's three pixels to one: long, drawn in software.)
+      test.setTimeout(480_000);
       const errs = watchErrors(page);
       await quietMenu(page);
       for (const sub of ['', 'play', 'multiplayer', 'create']) {

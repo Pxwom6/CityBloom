@@ -6,6 +6,7 @@
  */
 import type { Game } from '../game';
 import type { TutorialStep } from './tutorial';
+import { placeView } from './clearView';
 import { CIVIC } from '../data/civic';
 import { isPlayerRoad } from '../data/roads';
 
@@ -83,7 +84,10 @@ function plaza(g: Game) {
   const [best] = [...g.world.civics.values()]
     .filter((c) => (now ? c.id === now.civic : area(c.def) > 0))
     .sort((a, b) => area(b.def) - area(a.def) || a.id - b.id);
-  return best ? { x: best.x, z: best.z, distance: 200, tilt: 0.12 } : town(g);
+  // (Up its street: from anywhere, it was behind the tenements.)
+  return best
+    ? placeView(g.world, { x: best.x, z: best.z, civic: best.id }, 130, g.renderer.controller.goal.yaw)
+    : town(g);
 }
 
 const finish = (what: string): TutorialStep => ({

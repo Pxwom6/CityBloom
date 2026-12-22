@@ -1085,13 +1085,20 @@ body {
   accent-color: var(--color-accent);
 }
 
+/*
+ * What a panel leaves for the tools below it: the toolbar, and the options of the tool in hand (or an open menu)
+ * when it has any. A panel lay over half of the road tool's roads.
+ */
+#ui {
+  --tools-room: max(var(--toolbar-height), var(--toolbar-stack, 0px) + var(--space-3));
+}
 /* Inspector */
 .inspector {
   position: absolute;
   top: calc(var(--topbar-height) + var(--space-5));
   right: var(--space-3);
   width: 20rem;
-  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 4rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--tools-room) - 4rem);
   overflow: auto;
   padding: var(--space-3) var(--space-4);
   z-index: var(--z-panel);
@@ -1604,7 +1611,7 @@ body {
   top: calc(var(--topbar-height) + var(--space-5));
   left: var(--space-3);
   width: 27rem;
-  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 4rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--tools-room) - 4rem);
   display: flex;
   flex-direction: column;
   z-index: var(--z-panel);
@@ -2116,7 +2123,7 @@ body {
   width: 25rem;
   /* A phone held upright is narrower than the panel (M33). */
   max-width: calc(100vw - 2 * var(--space-3));
-  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 4rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--tools-room) - 4rem);
   display: flex;
   flex-direction: column;
   z-index: var(--z-panel);

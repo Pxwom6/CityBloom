@@ -3,7 +3,9 @@
  * both look at a place from the side with the least in the way. A stadium stands among towers, and the
  * way along its street is as likely as not through the middle of one.
  */
+import { buildingYaw } from '../render/buildings';
 import type { CameraPose } from '../render/camera';
+import { streetOf } from '../render/festivalPlan';
 import type { ClientWorld } from './world';
 
 interface Spot {
@@ -50,6 +52,32 @@ export function clearest(
       if (cost < least) [best, least] = [{ yaw, tilt: o.low + up }, cost];
     });
   return { x: at.x, z: at.z, distance, ...best };
+}
+
+/**
+ * To see what goes on at a city building and in its street: up the street, from whichever end is nearer to how
+ * the player is looking now (`yaw`), or from the first side with nothing in the way (a stadium among towers was a
+ * picture of a tower). `sky`: low and back, with room over the rooftops for rockets.
+ */
+export function placeView(
+  world: ClientWorld,
+  at: Spot & { civic: number },
+  distance: number,
+  yaw: number,
+  sky = false,
+): CameraPose {
+  const c = world.civics.get(at.civic);
+  const st = c && streetOf(world, c, buildingYaw(c), 30);
+  const near = (a: number) => Math.abs(Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)));
+  const nearest = (yaws: number[]) => yaws.sort((a, b) => near(a) - near(b));
+  const yaws = c ? nearest(standsRound(c, 1)) : [yaw];
+  if (st) {
+    const t = st.curve.tangentAt(st.s);
+    // (The camera stands off along (sin yaw, cos yaw); a little to the side, it sees into the park as well.)
+    const along = Math.atan2(t.x, t.z);
+    yaws.unshift(...nearest([along + 0.32 * st.side, along + Math.PI - 0.32 * st.side]));
+  }
+  return clearest(world, at, yaws, distance, { low: sky ? SKY.tilt : 0 });
 }
 
 /** How steeply the camera looks down from this near (`CameraController.pitchFor`), before any tilt. */

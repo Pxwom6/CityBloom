@@ -1332,7 +1332,7 @@ function BuildingInspector({ id }: { id: number | null }) {
             <Supply label="Water" v={d.water} />
             <Supply label="Sewage" v={d.sewage} />
             <dt>Garbage waiting</dt>
-            <dd class={d.garbage >= 20 ? 'neg' : ''}>{d.garbage} units</dd>
+            <dd class={d.garbage >= 20 ? 'neg' : ''}>{plural(d.garbage, 'unit')}</dd>
           </>
         )}
       </dl>

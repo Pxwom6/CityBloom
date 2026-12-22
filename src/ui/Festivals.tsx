@@ -23,7 +23,7 @@ import {
 import { lifeReady } from '../data/cityLife';
 import { percent } from '../data/percent';
 import { MILESTONES } from '../data/progression';
-import { SKY, clearest, standsRound } from '../client/clearView';
+import { SKY, placeView } from '../client/clearView';
 import type { Game } from '../game';
 import { buildingYaw } from '../render/buildings';
 import { streetOf } from '../render/festivalPlan';
@@ -175,26 +175,11 @@ function useReport(game: Game, on = true): [FestivalsReport | null, () => void] 
   return [r, () => again((x) => x + 1)];
 }
 
-/**
- * Go and look: up the street the place is on, from whichever end is nearer to how the player is looking now, or
- * from the first side with nothing in the way (a stadium among towers was a picture of a tower). `sky`: low and
- * back, with room over the rooftops for rockets.
- */
+/** Go and look (`placeView`). */
 function watch(game: Game, at: { x: number; z: number }, civic: number, distance: number, sky = false): void {
   game.flyTo(at);
-  const c = game.world.civics.get(civic);
-  const st = c && streetOf(game.world, c, buildingYaw(c), 30);
   const { yaw } = game.renderer.controller.goal;
-  const near = (a: number) => Math.abs(Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)));
-  const nearest = (yaws: number[]) => yaws.sort((a, b) => near(a) - near(b));
-  const yaws = c ? nearest(standsRound(c, 1)) : [yaw];
-  if (st) {
-    const t = st.curve.tangentAt(st.s);
-    // (The camera stands off along (sin yaw, cos yaw); a little to the side, it sees into the park as well.)
-    const along = Math.atan2(t.x, t.z);
-    yaws.unshift(...nearest([along + 0.32 * st.side, along + Math.PI - 0.32 * st.side]));
-  }
-  game.setCamera(clearest(game.world, at, yaws, distance, { low: sky ? SKY.tilt : 0 }), false);
+  game.setCamera(placeView(game.world, { ...at, civic }, distance, yaw, sky), false);
 }
 
 type Place = FestivalsReport['places'][number];
@@ -389,7 +374,7 @@ function OnNow({ game, now }: { game: Game; now: FestivalNow }) {
  */
 export function waitWords(now: number, opens: number): string {
   const left = (opens - now) / TICKS_PER_HOUR;
-  if (left < 1) return 'about to open';
+  if (left < 1) return 'any minute now';
   if (left < HOURS_PER_DAY) return `in ${calendarSpan(left)}`;
   const months = dateOf(opens).totalMonths - dateOf(now).totalMonths;
   return months <= 1 ? 'next month' : `in ${months} months`;

@@ -98,6 +98,6 @@ describe('how long until a festival', () => {
     expect(waitWords(nov, at(10, 18))).toBe('in 2 months');
     expect(waitWords(nov, at(8, 16))).toBe('in 15 hours');
     expect(waitWords(at(8, 23), at(9, 16))).toBe('in 17 hours');
-    expect(waitWords(at(8, 15) + 30, at(8, 16))).toBe('about to open');
+    expect(waitWords(at(8, 15) + 30, at(8, 16))).toBe('any minute now');
   });
 });

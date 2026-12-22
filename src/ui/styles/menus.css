@@ -640,6 +640,7 @@
 .mempty p {
   max-width: 26rem;
   margin: 0;
+  text-wrap: balance;
   color: var(--color-text-muted);
 }
 .mmore > button {

@@ -5,18 +5,13 @@
  * the water as the month closes. The words are `src/data/paperLifeStories.ts`.
  */
 import { BEACH } from '../data/waterLife';
-import { FESTIVAL, LEAGUE, clubOf, type FestivalId } from '../data/festivals';
+import { FESTIVAL, LEAGUE, clubOf, festivalWords, type FestivalId } from '../data/festivals';
 import type { Facts } from '../data/paper';
 import { GRID_CELL, GRID_RES } from '../data/world';
 import { MONTHS_PER_YEAR, calendarMonth } from '../sim/time';
 import type { Add, Happening, MonthLog, MonthNews } from './paperNews';
 import { capital, inWords, num, nth, some } from './paperWords';
 
-/** A festival in the middle of a sentence: "the Harvest market", "Blossom Day". */
-export const festivalWords = (id: FestivalId): string => {
-  const { name } = FESTIVAL.get(id)!;
-  return / Day$/.test(name) ? name : `the ${name}`;
-};
 /** Lands with no cold season and no autumn leaves: the seasons are told in words of their own. */
 export const isWarm = (climate: string): boolean => climate === 'arid' || climate === 'tropical';
 

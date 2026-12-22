@@ -119,6 +119,14 @@ export const LIFE_STORIES: readonly Told[] = [
       'Winter lights, without the winter',
       'It was {high} in {town}, and the trees were lit up as if somebody had told them the month. The snowman is inflatable, and has been moved into the shade.',
     ],
+    [
+      'Lights go up palm tree; so does somebody',
+      'It took eleven people, two ladders and a good deal of pointing. {visitors} visitors came to see the Winter lights, and to help him down.',
+    ],
+    [
+      'Hot chocolate served cold',
+      'It was {high}, and nobody could face the other sort. {visitors} visitors came to the Winter lights, and fanned each other with the leaflet.',
+    ],
   ],
   [
     'festival',
@@ -505,6 +513,14 @@ export const LIFE_STORIES: readonly Told[] = [
     [
       'Gull has ice cream',
       'It was somebody else’s. The beach was full at {high}, everybody saw, and nobody laughed until the gull had gone, out of respect.',
+    ],
+    [
+      'Hole dug',
+      'It was on the beach, it was very deep, and by lunchtime there were four children and a grandfather in it. They were all out again for tea.',
+    ],
+    [
+      'Deckchair wins again',
+      'A reader took one on at the beach this month, and was folded up twice. He would like it known that it started it.',
     ],
   ],
   [

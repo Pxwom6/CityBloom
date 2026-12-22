@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Vector3 } from 'three';
 import type { Game } from '../game';
 import { FACE, FOLLOW } from '../data/people';
+import { festivalWords } from '../data/festivals';
 import { isResidents, stageOf, type Mind } from '../client/peopleLife';
 import { diaryText, type DiaryEntry, type Followed, type Person, type Sighting } from '../client/people';
 import { fullName, personKey, samePerson } from '../client/peopleWho';
@@ -343,12 +344,18 @@ function PersonCard(p: {
   );
 }
 
-/** A lorry's driver, or somebody from out of town, by why they are here. */
+/** What somebody walked or drove here for: the match, or the festival by its name. */
+function outFor(game: Game, trip: TripSample): string {
+  if (game.world.civics.get(trip.to)?.def === 'stadium') return 'the match';
+  const now = game.world.stats.festivals?.now;
+  return now?.civic === trip.to ? festivalWords(now.id) : 'a day out';
+}
+
+/** A lorry's driver, or somebody from out of town, by why they are here (an `event`: `outFor`). */
 const STRANGERS: Partial<Record<TripSample['purpose'], string>> = {
   freight: 'Lorry driver',
   export: 'Lorry driver',
   import: 'Lorry driver',
-  event: 'Here for the match',
   incommute: 'Works here, lives in the next town',
   regionshop: 'Over from the next town to shop',
   visit: 'On a day out',
@@ -377,15 +384,18 @@ export function TripPerson(p: { kind: 'walker' | 'car'; id: number; trip?: TripS
       ? `On the way home with ${errand}.`
       : `${shop ? `Off to the ${shop}` : 'Off to the shops'} for ${errand}.`;
   }
+  const lives = isResidents(game.world, trip);
+  if (trip.purpose === 'event' && lives && p.trip)
+    bound = `${back ? 'Home from' : 'Off to'} ${outFor(game, trip)}${back ? '.' : ', and walking fast.'}`;
   return (
     <PersonCard
       key={personKey(person.id)}
       game={game}
       person={person}
-      facts={isResidents(trip) ? facts : null}
-      doing={STRANGERS[trip.purpose]}
+      facts={lives ? facts : null}
+      doing={trip.purpose === 'event' ? `Here for ${outFor(game, trip)}` : STRANGERS[trip.purpose]}
       bound={bound}
-      met={isResidents(trip)}
+      met={lives}
     />
   );
 }

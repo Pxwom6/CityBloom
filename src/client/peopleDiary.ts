@@ -177,6 +177,19 @@ const NEWS: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
   'battle',
 ]);
 const NEWS_A_MONTH = 3;
+/** What the whole town was out for: there is still the rest of their life to write about (`quietMonth`). */
+const PARTIES: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
+  ...FESTIVAL_IDS,
+  'festivalOff',
+  'match',
+  'matchWon',
+  'matchLost',
+  'matchDrawn',
+  'finalLost',
+  'bottom',
+  'notBottom',
+  'title',
+]);
 /** Months before the same words are fit to use again. */
 const FRESH = 48;
 
@@ -447,7 +460,8 @@ function tell(
     case 'weather': {
       // (By their place in `WEATHER_KINDS`: 3 a storm, 4 snow, 6 a heatwave.)
       const kind = ({ 3: 'storm', 4: 'snow', 6: 'heat' } as const)[e.id as 3 | 4 | 6];
-      return kind && half(2) ? { kind } : null;
+      if (!kind || !half(2)) return null;
+      return kind === 'heat' && sunny(town, f) ? [{ kind: 'beachDay' }, { kind }] : { kind };
     }
     case 'milestone': {
       const m = MILESTONES[e.id];
@@ -530,7 +544,7 @@ export function newMonth(town: Town, f: Followed, tick: number, others: readonly
 }
 
 /**
- * Two months of nothing: a word on the season, or whatever was on their mind (which is their home's own good
+ * Two months of nothing, or three of nothing but parties and matches: a word on the season, or whatever was on their mind (which is their home's own good
  * and bad points, `mindOf`), if they haven't said it lately, and nobody else has.
  */
 function quietMonth(
@@ -542,7 +556,9 @@ function quietMonth(
 ): void {
   const month = monthOf(tick);
   const last = f.diary.at(-1);
-  if (last && month - monthOf(last.tick) < 2) return;
+  const own = f.diary.findLast((e) => !PARTIES.has(e.kind));
+  const ago = (e?: DiaryEntry) => (e ? month - monthOf(e.tick) : Infinity);
+  if (ago(last) < 2 && (ago(last) < 1 || ago(own) < 3)) return;
   const seed = seedIn(town);
   const p = personOf(seed, f.id, tick);
   const thought = (): boolean => {

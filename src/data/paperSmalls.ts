@@ -55,6 +55,10 @@ export const LETTERS: readonly LetterTemplate[] = [
   },
   {
     about: /^fire station nearby/i,
+    text: 'We live so near the fire station that when the bell goes I am dressed before they are.',
+  },
+  {
+    about: /^fire station nearby/i,
     text: 'I should like to say a word for the fire station round the corner. I have never needed it, and I think of it often.',
   },
   {
@@ -68,6 +72,10 @@ export const LETTERS: readonly LetterTemplate[] = [
   {
     about: /^crime/i,
     text: 'To the person who took my bicycle: it pulls to the left. I did not want you to find out on the big hill.',
+  },
+  {
+    about: /^police nearby/i,
+    text: 'The police station round the corner is a great comfort, and so is its vending machine.',
   },
   {
     about: /^police nearby/i,
@@ -112,6 +120,10 @@ export const LETTERS: readonly LetterTemplate[] = [
   },
   {
     about: /everyone has a job/i,
+    text: 'There are four of us in this house, we all have jobs, and I still do not know whose turn it is with the bins.',
+  },
+  {
+    about: /everyone has a job/i,
     text: 'We are all in work, and have to make an appointment to have an argument.',
   },
   {
@@ -131,8 +143,20 @@ export const LETTERS: readonly LetterTemplate[] = [
     text: 'My journey to work is now so short that I have started doing it twice.',
   },
   {
+    about: /short commute/i,
+    text: 'It takes me two minutes to walk to work, and eleven to say good morning to everybody on {street}.',
+  },
+  {
+    about: /short commute/i,
+    text: 'I could see my own kettle from my desk. I have now asked to be moved, as it was upsetting us both.',
+  },
+  {
     about: /few shops/i,
     text: 'I walked to the shops for milk. By the time I was home it was a different sort of milk.',
+  },
+  {
+    about: /^shops nearby/i,
+    text: 'I went to the shop on {street} for one egg. They sold me one egg. I have lived in cities where this could not be done.',
   },
   {
     about: /^shops nearby/i,
@@ -179,6 +203,14 @@ export const LETTERS: readonly LetterTemplate[] = [
     about: /beach nearby/i,
     by: 'child',
     text: 'I dug a hole on the beach and my dad fell in it. It was a really good hole.',
+  },
+  {
+    about: /park nearby/i,
+    text: 'Somebody has left a kite in the tree in our park. It has been there so long that the tree has started to look proud of it.',
+  },
+  {
+    about: /park nearby/i,
+    text: 'I go to the park to be alone with my thoughts. So does Norman. We have agreed on a bench each.',
   },
   {
     about: /polluted air/i,

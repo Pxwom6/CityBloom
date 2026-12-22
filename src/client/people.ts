@@ -369,9 +369,10 @@ export class People implements LifePart {
   onTrip(
     trip: TripSample,
     driving: boolean,
-    facts: HomeFacts | null = isResidents(trip) ? this.home(trip.from) : null,
+    facts: HomeFacts | null = isResidents(this.game.world, trip) ? this.home(trip.from) : null,
   ): { person: Person; facts: HomeFacts | null } | null {
-    if (!isResidents(trip)) return { person: strangerOn(this.town, trip, this.tick), facts: null };
+    if (!isResidents(this.game.world, trip))
+      return { person: strangerOn(this.town, trip, this.tick), facts: null };
     if (!facts) return null;
     // (Worked out once for each answer of the home's: a busy street is looked over several times a second.)
     let there = this.trips.get(facts);
@@ -383,7 +384,7 @@ export class People implements LifePart {
       there.set(key, (person = whoIs(this.town, trip, facts, this.tick, driving, ours)));
     if (!person) return null;
     // Met on the way to work: that is where they work.
-    if (trip.purpose !== 'shop' && !this.follows(person.id)) {
+    if (trip.purpose !== 'shop' && trip.purpose !== 'event' && !this.follows(person.id)) {
       this.met.set(personKey(person.id), trip.purpose === 'outcommute' ? AWAY : trip.to);
       if (this.met.size > MET_KEPT) this.met.delete(this.met.keys().next().value!);
     }
@@ -428,7 +429,7 @@ export class People implements LifePart {
       for (const o of list) {
         const picked = also?.kind === kind && also.id === o.id;
         if (!picked && !homes.has(o.trip.from)) continue;
-        if (!picked && !isResidents(o.trip)) continue;
+        if (!picked && !isResidents(this.game.world, o.trip)) continue;
         const who = this.onTrip(o.trip, kind === 'car', this.homes.get(o.trip.from)?.facts ?? null);
         if (!who || !(picked || this.follows(who.person.id))) continue;
         // (Somebody can be sampled twice over: they are only ever in one place.)

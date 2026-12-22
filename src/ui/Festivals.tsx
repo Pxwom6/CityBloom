@@ -14,6 +14,7 @@ import {
   LEAGUE,
   TITLE_NAMES,
   clubOf,
+  festivalWords,
   type Club,
   type FestivalId,
   type FestivalSize,
@@ -768,7 +769,7 @@ export function guestWords(
           : 'Driving in from the region for the match at the stadium',
     ];
   const now = st?.now;
-  const name = now?.civic === trip.to ? FESTIVAL.get(now.id)!.name : 'a day out';
+  const name = now?.civic === trip.to ? festivalWords(now.id) : 'a day out';
   return [
     walker ? 'Festival-goer' : 'Visitor',
     home ? `${how} home from ${name}` : walker ? `Walking to ${name}` : `Driving in for ${name}`,

@@ -245,27 +245,25 @@ export function writeIssue(about: About, news: readonly NewsItem[]): Issue | nul
   let led: NewsItem | null = null;
   const stories: Story[] = [];
   const kinds = new Set<StoryKind>();
+  const turnOf = (item: NewsItem) => pick(seed, about.month, ranked.indexOf(item));
   for (const item of ranked) {
-    if (lead && (stories.length >= PAPER.stories || led?.solemn)) break;
-    // A kind once to a page (a new clinic and a new school are two stories, not one told twice).
-    if (kinds.has(item.kind) && item.kind !== 'opening') continue;
-    if (!lead && item.weight < PAPER.lead && item.kind !== 'quiet') continue;
-    const s = writeStory(item, pick(seed, about.month, ranked.indexOf(item)), used, !lead);
-    if (!s || [lead, ...stories].some((x) => x?.template === s.template)) continue;
+    if (item.weight < PAPER.lead && item.kind !== 'quiet') continue;
+    lead = writeStory(item, turnOf(item), used, true);
+    if (!lead) continue;
+    led = item;
     kinds.add(item.kind);
-    if (lead) stories.push(s);
-    else [lead, led] = [s, item];
+    break;
   }
-  if (!lead || !led) return null;
-  // Room left on the page, and a trifle that couldn't lead can still fill it.
   for (const item of ranked) {
-    if (stories.length >= PAPER.stories || led.solemn) break;
-    if (kinds.has(item.kind)) continue;
-    const s = writeStory(item, pick(seed, about.month, 77), used);
-    if (!s) continue;
+    if (!lead || stories.length >= PAPER.stories || led?.solemn) break;
+    // A kind once to a page (a new clinic and a new school are two stories, not one told twice).
+    if (item === led || (kinds.has(item.kind) && item.kind !== 'opening')) continue;
+    const s = writeStory(item, turnOf(item), used);
+    if (!s || [lead, ...stories].some((x) => x.template === s.template)) continue;
     kinds.add(item.kind);
     stories.push(s);
   }
+  if (!lead || !led) return null;
   return {
     no: about.no,
     month: about.month,

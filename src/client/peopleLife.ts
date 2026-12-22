@@ -20,7 +20,7 @@ import {
 } from '../data/people';
 import { ZONED_DEFS } from '../data/buildings';
 import { CIVIC } from '../data/civic';
-import { ZONE_C, ZONE_I } from '../data/zones';
+import { ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
 import type { HomeFacts } from '../sim/systems/homeFacts';
 import type { TripSample } from '../sim/systems/traffic';
 import { BState } from '../sim/world/buildings';
@@ -367,6 +367,8 @@ export function couldBe(
   driving: boolean,
 ): boolean {
   if (trip.purpose === 'shop') return p.age >= (driving ? AGES.adult : ERRAND_AGE);
+  // (A festival or a match is for everybody old enough to walk there.)
+  if (trip.purpose === 'event') return p.age >= AGES.child;
   return stageOf(p.age) === 'adult' && hasWork(town, p, facts);
 }
 
@@ -386,7 +388,7 @@ export function whoIs(
 ): Person | null {
   if (!facts.lived || facts.pop < 1) return null;
   const seed = seedIn(town);
-  const working = trip.purpose !== 'shop';
+  const working = trip.purpose !== 'shop' && trip.purpose !== 'event';
   for (const f of ours) {
     if (f.id.home !== facts.id || f.id.born !== facts.born) continue;
     const p = personOf(seed, f.id, tick);
@@ -414,9 +416,15 @@ export function errandOf(town: Town, trip: TripSample): string {
   return ERRANDS[mix(seedOf(seedIn(town)), trip.from, trip.to, 12) % ERRANDS.length]!;
 }
 
-/** Trips that are one of a home's residents. (The rest come from out of town, or carry goods.) */
-export const isResidents = (trip: TripSample): boolean =>
-  trip.purpose === 'work' || trip.purpose === 'shop' || trip.purpose === 'outcommute';
+/**
+ * Trips that are one of a home's residents, those walking to a festival or a match from it among them. (The rest
+ * come from out of town, or carry goods.)
+ */
+export const isResidents = (world: Pick<ClientWorld, 'buildings'>, trip: TripSample): boolean =>
+  trip.purpose === 'work' ||
+  trip.purpose === 'shop' ||
+  trip.purpose === 'outcommute' ||
+  (trip.purpose === 'event' && world.buildings.get(trip.from)?.zone === ZONE_R);
 
 /** Somebody who lives nowhere in this city: the driver of a lorry, or a visitor. Theirs to be met, not followed. */
 export function strangerOn(town: Town, trip: TripSample, tick: number): Person {

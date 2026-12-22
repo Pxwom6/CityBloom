@@ -18,12 +18,20 @@ import {
   type Line,
 } from '../src/data/people';
 import { cleanFollowed, diaryText, personOf, residentsOf, type Followed } from '../src/client/people';
-import { begin, newMonth, review } from '../src/client/peopleDiary';
+import { begin, hear, monthOf, newMonth, review } from '../src/client/peopleDiary';
 import { linesFor, stageOf } from '../src/client/peopleLife';
-import { fullName, personKey } from '../src/client/peopleWho';
+import { fullName, personKey, samePerson } from '../src/client/peopleWho';
+import { FESTIVAL_IDS } from '../src/data/festivals';
+import type { TripSample } from '../src/sim/systems/traffic';
 import { Sim } from '../src/sim/sim';
 import type { HomeFacts } from '../src/sim/systems/homeFacts';
-import { HOURS_PER_DAY, MONTHS_PER_YEAR, TICKS_PER_MONTH, TICKS_PER_YEAR } from '../src/sim/time';
+import {
+  HOURS_PER_DAY,
+  MONTHS_PER_YEAR,
+  START_TICK_OFFSET,
+  TICKS_PER_MONTH,
+  TICKS_PER_YEAR,
+} from '../src/sim/time';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 import { PeoplePage } from './peoplePage';
 
@@ -498,6 +506,136 @@ describe('the people of a town', () => {
     expect(open.people.followed).toEqual(page.people.followed);
     expect(open.people.unread(open.people.followed[0]!)).toBe(false);
   }, 240_000);
+});
+
+describe('what the town was out for', () => {
+  /** Six people of a town, and events told to them as a frame would. */
+  async function six() {
+    const sim = town();
+    const page = new PeoplePage(sim);
+    for (const id of page.homes(3)) if (!page.people.full) await page.follow(id);
+    const { followed } = page.people;
+    for (const f of followed) f.diary = [];
+    const t = { world: page.world, street: () => 'Mill Lane' };
+    let month = 30;
+    /** Something that happens in a month of its own, at an hour of it: who wrote what. */
+    const tell = (kind: string, info: Record<string, string | number> = {}, { later = 0, id = 1 } = {}) => {
+      month += 3;
+      const tick = month * TICKS_PER_MONTH - START_TICK_OFFSET + 15 * 60 + later;
+      const before = new Set(followed.flatMap((f) => f.diary));
+      hear(t, followed, [{ kind, id, info }], tick);
+      return followed.flatMap((f) =>
+        f.diary.filter((e) => !before.has(e)).map((e) => ({ e, text: diaryText(e)! })),
+      );
+    };
+    return { sim, page, followed, tell, now: () => month };
+  }
+  const kinds = (said: { e: { kind: string } }[]) => [...new Set(said.map((s) => s.e.kind))];
+
+  it('a festival is written of once it is over, by its own name, in the month it was held', async () => {
+    const { tell, now } = await six();
+    expect(tell('festival', { festival: 'harvest', size: 'big', visitors: 900 })).toEqual([]);
+    for (const id of FESTIVAL_IDS) {
+      const said = tell('festivalOver', { festival: id, size: 'big', visitors: 900, cost: 1 });
+      if (said.length) expect(kinds(said), id).toEqual([id]);
+    }
+    // One that ends with the month is announced in the next one's first hour: it was last month's.
+    const late = tell('festivalOver', { festival: 'newyear', size: 'big' }, { later: 9 * 60 + 48 });
+    for (const { e } of late) expect(monthOf(e.tick)).toBe(now());
+    const off = tell('festivalOff', { festival: 'lights', why: 'there isn’t the money for it' });
+    expect(kinds(off).filter((k) => k !== 'festivalOff')).toEqual([]);
+    expect(tell('festivalOff', { festival: 'club', why: 'there isn’t the money for it' })).toEqual([]);
+  });
+
+  it('a match as it went, and finals day by everybody', async () => {
+    const { tell, followed } = await six();
+    const played = (info: Record<string, string | number>) =>
+      tell('matchResult', { us: 'Ashford', them: 'Norton', crowd: 900, ...info });
+    let wrote = 0;
+    for (const [home, away, kind] of [
+      [3, 1, 'matchWon'],
+      [0, 2, 'matchLost'],
+      [1, 1, 'matchDrawn'],
+      [2, 0, 'matchWon'],
+      [1, 2, 'matchLost'],
+    ] as const) {
+      const said = played({ home, away });
+      wrote += said.length;
+      for (const { e, text } of said) {
+        expect([kind, 'match']).toContain(e.kind);
+        // (As it is said: the winners' goals first.)
+        if (/\d–\d/.test(text)) expect(text).toContain(`${Math.max(home, away)}–${Math.min(home, away)}`);
+      }
+    }
+    // Some of them go, and some hardly notice there is a team.
+    expect(wrote).toBeGreaterThan(0);
+    expect(wrote).toBeLessThan(5 * followed.length);
+
+    // A final won is written of as the trophy is, and one lost on penalties was lost.
+    expect(played({ home: 2, away: 1, cup: 'cup' })).toEqual([]);
+    expect(kinds(tell('titleWon', { title: 'cup', us: 'Ashford' }))).toEqual(['title']);
+    const lost = played({ home: 1, away: 1, cup: 'cup', pens: '3–4' });
+    expect(kinds(lost)).toEqual(['finalLost']);
+    expect(lost.some((s) => s.text.includes('1–1, on penalties'))).toBe(true);
+    // Keeping off the bottom is no trophy.
+    expect(tell('titleWon', { title: 'spoon', us: 'Ashford' })).toEqual([]);
+    expect(kinds(played({ home: 1, away: 0, cup: 'spoon' }))).toEqual(['notBottom']);
+    expect(kinds(played({ home: 0, away: 1, cup: 'spoon' }))).toEqual(['bottom']);
+  });
+
+  it('the first ferry, the beach shut and open, and water on its way down a dry river', async () => {
+    const { tell } = await six();
+    expect(kinds(tell('ferryStarted'))).toEqual(['ferry']);
+    for (const [event, kind] of [
+      ['beachDirty', 'beachShut'],
+      ['beachClean', 'beachOpen'],
+      ['flashFlood', 'flashFlood'],
+    ] as const) {
+      const said = [1, 2, 3].flatMap(() => tell(event, { x: 5, z: 6, hours: 6 }));
+      expect(kinds(said), event).toEqual([kind]);
+    }
+  });
+
+  it('quiet months in the desert and on the islands have no daffodils and no frost', async () => {
+    const { page, followed, sim } = await six();
+    const t = { world: page.world, street: () => 'Mill Lane' };
+    const { weather } = page.world.stats;
+    for (const [climate, kind] of [
+      ['arid', 'desert'],
+      ['tropical', 'island'],
+    ] as const) {
+      weather.climate = climate;
+      for (const f of followed) f.diary = [];
+      const f = followed[0]!;
+      const facts = { ...(await page.facts(f.id.home)), factors: [] };
+      for (let m = 1; m < 40; m++) {
+        weather.season = (['spring', 'summer', 'autumn', 'winter'] as const)[Math.floor(m / 3) % 4]!;
+        review(t, f, facts, sim.tick + m * TICKS_PER_MONTH, followed);
+      }
+      const wrote = new Set(f.diary.map((e) => e.kind));
+      expect(wrote.has(kind), climate).toBe(true);
+      for (const s of ['spring', 'summer', 'autumn', 'winter'] as const) expect(wrote.has(s), s).toBe(false);
+    }
+  });
+
+  it('somebody walking to it from home is one of the home, and nobody comes to work there by it', async () => {
+    const sim = town();
+    const page = new PeoplePage(sim);
+    const id = page.homes(3)[0]!;
+    const facts = await page.facts(id);
+    const trip = { from: id, to: 77, purpose: 'event', legs: [], weight: 1 } as unknown as TripSample;
+    const who = page.people.onTrip(trip, false)!;
+    expect(who.facts!.id).toBe(id);
+    expect(page.people.residents(facts).map((p) => personKey(p.id))).toContain(personKey(who.person.id));
+    expect(who.person.age).toBeGreaterThanOrEqual(AGES.child);
+    expect(page.people.doing(who.person, facts).at).not.toBe(77);
+    // Whoever the player follows there goes first; one from out of town is nobody's neighbour.
+    await page.follow(id, (p) => p.age >= AGES.child && !samePerson(p.id, who.person.id));
+    expect(personKey(page.people.onTrip(trip, false)!.person.id)).toBe(
+      personKey(page.people.followed[0]!.id),
+    );
+    expect(page.people.onTrip({ ...trip, from: 0 }, true)!.facts).toBeNull();
+  });
 });
 
 describe('a whole life', () => {

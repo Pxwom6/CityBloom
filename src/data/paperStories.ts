@@ -1852,9 +1852,10 @@ tell('atom', 'rival', [
 ]);
 
 // ——— People the player follows ———
+// (In a small way: `!lead`, the top of the page is for the town.)
 tell(
   'person',
-  '',
+  '!lead',
   ['News of {name}', '{line} Anybody who knows {name} is asked not to make a fuss.'],
   ['Round our way: {name}', '{line} The {paper} had it from three people before breakfast.'],
   ['{name}: an update', '{line} That is all we know, and we stood outside for some time.'],

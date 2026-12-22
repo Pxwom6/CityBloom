@@ -127,6 +127,14 @@ export const FESTIVALS: readonly FestivalDef[] = [
 export const FESTIVAL: ReadonlyMap<FestivalId, FestivalDef> = new Map(FESTIVALS.map((f) => [f.id, f]));
 export const FESTIVAL_IDS: readonly FestivalId[] = FESTIVALS.map((f) => f.id);
 
+/** A festival in the middle of a sentence: "the Harvest market", "Blossom Day". */
+export function festivalWords(id: FestivalId): string {
+  const { name } = FESTIVAL.get(id)!;
+  return name.endsWith(' Day') ? name : `the ${name}`;
+}
+/** Whether its name is of several things: "the Winter lights are over". */
+export const festivalPlural = (id: FestivalId): boolean => FESTIVAL.get(id)!.name.endsWith('s');
+
 /**
  * How a festival's cost, its visitors and its good cheer come out on the day (`openFestival`).
  */

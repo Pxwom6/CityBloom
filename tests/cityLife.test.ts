@@ -5,7 +5,7 @@ import { CIVIC } from '../src/data/civic';
 import { CITY_LIFE, LIFE_FEATURES } from '../src/data/cityLife';
 import { CLIMATES, OFFERED_CLIMATES, PRESET_CLIMATE, SEASONS } from '../src/data/climate';
 import { LEDGER_LABELS } from '../src/data/economy';
-import { FESTIVALS, FESTIVAL_IDS } from '../src/data/festivals';
+import { FESTIVALS, FESTIVAL_IDS, clubOf } from '../src/data/festivals';
 import { MASTHEADS, PAPER, fillTemplate, type StoryKind } from '../src/data/paper';
 import { COMMON_FACTS, FACTS, STORIES } from '../src/data/paperStories';
 import { ADS, CAPTIONS, CORRECTIONS, LETTERS, OUTLOOK, QUOTES, SKIES } from '../src/data/paperSmalls';
@@ -22,6 +22,7 @@ import { cleanIssue, overLimit } from '../src/client/paperStore';
 import { StreetNames } from '../src/client/names';
 import { ClientWorld } from '../src/client/world';
 import { Player } from '../src/sim/ai/mayor';
+import type { WaterReport } from '../src/sim/systems/waterLeisure';
 import { Sim } from '../src/sim/sim';
 import { cleanStickers, newlyWon, stickerProgress } from '../src/client/stickers';
 import { lifeNotice } from '../src/client/lifeNotices';
@@ -232,6 +233,23 @@ describe('the newspaper', () => {
     for (const t of STORIES) kinds.set(t.kind, (kinds.get(t.kind) ?? 0) + 1);
     for (const [kind, n] of kinds) expect(n, kind).toBeGreaterThanOrEqual(3);
     expect(kinds.get('quiet')).toBeGreaterThanOrEqual(PAPER.rest);
+    // What comes round every year has more, and each festival has its own.
+    for (const k of ['festival', 'match'] as const) expect(kinds.get(k), k).toBeGreaterThanOrEqual(24);
+    for (const id of FESTIVAL_IDS)
+      expect(STORIES.filter((t) => t.when?.includes(id)).length, id).toBeGreaterThanOrEqual(3);
+    for (const [kind, tag] of [
+      ['match', 'won'],
+      ['match', 'lost'],
+      ['match', 'cup'],
+      ['ferry', 'running'],
+      ['beach', 'sunny'],
+      ['season', 'tropical'],
+      ['season', 'arid'],
+    ] as const)
+      expect(
+        STORIES.filter((t) => t.kind === kind && t.when?.includes(tag)).length,
+        `${kind} ${tag}`,
+      ).toBeGreaterThanOrEqual(4);
     // One headline to a story: no two begin a page alike.
     expect(new Set(STORIES.map((t) => t.headline)).size).toBe(STORIES.length);
   });
@@ -268,7 +286,7 @@ describe('the newspaper', () => {
       facts: { ...common, rank: 'large town', residents: '5,000' },
       at: { x: 5, z: 6 },
     };
-    // (Nothing can be said of this one yet: no template of its kind.)
+    // (Nothing can be said of this one: it hasn't the facts any of its words want.)
     const wordless = { kind: 'sticker' as const, weight: 99, facts: {} };
     expect(rankNews([quiet, grown, wordless]).map((n) => n.weight)).toEqual([99, 60, 15]);
     const issue = writeIssue(about, [quiet, wordless, grown])!;
@@ -534,6 +552,184 @@ describe('a town’s papers', () => {
     expect(worst).toMatchObject({ solemn: true, stories: [], lead: { kind: 'atom' } });
   });
 
+  /** A month's news, and its front page, from a few events and what the city says of itself. */
+  function month(
+    events: { kind: string; id: number; info?: Record<string, string | number>; tick?: number }[],
+    more: Partial<Parameters<typeof gatherNews>[0]> & {
+      preset?: 'islands' | 'desert' | 'river';
+      goals?: number[][];
+    } = {},
+  ) {
+    const sim = Sim.create({ seed: 'paper', cityName: 'Ashford', preset: more.preset ?? 'river' });
+    const world = new ClientWorld(sim.snapshot());
+    const known = knownOf(world);
+    known.civics.set(77, { def: 'stadium', x: 500, z: 600 });
+    const log = new MonthLog(world.stats, known);
+    if (more.goals)
+      log.goals = { civic: 77, home: more.goals[0], away: more.goals[1] } as unknown as MonthLog['goals'];
+    for (const e of events)
+      log.frame({ tick: e.tick ?? sim.tick + 60, stats: world.stats, events: [e] }, world);
+    const news = gatherNews({
+      log,
+      known,
+      world,
+      names: { street: () => 'Mill Lane', neighbourhood: () => 'Old Town' },
+      month: 24,
+      tick: sim.tick,
+      no: 6,
+      before: { style: 'newsletter', population: 0 },
+      budget: null,
+      people: [],
+      ...more,
+    }).map((n) => ({ ...n, facts: { ...n.facts, street: 'Mill Lane', hood: 'Old Town' } }));
+    const of = (kind: StoryKind) => news.filter((n) => n.kind === kind);
+    const lead = writeIssue({ town: 'Ashford', population: 900, no: 6, month: 24, tick: 0 }, news)!.lead;
+    /** Every way each of them may be told, at the top of the page and below it. */
+    const said = (kind: StoryKind) =>
+      of(kind).flatMap((n) =>
+        [true, false].flatMap((top) =>
+          Array.from({ length: 12 }, (_, turn) => {
+            const w = writeStory(n, turn, undefined, top);
+            return w ? `${w.headline} | ${w.body}` : '';
+          }),
+        ),
+      );
+    return { news, of, lead, said };
+  }
+  const US = { us: 'Ashford', them: 'Norton', crowd: 9_120 };
+
+  it('each festival has its own words, told of what it was: in the rain, cut short, or never held', () => {
+    for (const id of FESTIVAL_IDS) {
+      const { of, said, lead } = month([
+        { kind: 'festival', id: 77, info: { festival: id, size: 'big', visitors: 940 } },
+      ]);
+      expect(of('festival')).toHaveLength(1);
+      expect(lead.kind, id).toBe('festival');
+      for (const t of said('festival')) {
+        expect(t, id).not.toBe('');
+        expect(t, id).not.toMatch(/undefined|[{}]|the the|the Blossom|the Town Day|A New Year/);
+      }
+    }
+    const cut = month([
+      { kind: 'festival', id: 77, info: { festival: 'harvest', size: 'big', visitors: 900 } },
+      { kind: 'festivalOff', id: 77, info: { festival: 'harvest', why: 'its park is under water' } },
+    ]);
+    expect(cut.of('festival')).toHaveLength(1);
+    for (const t of cut.said('festival')) expect(t).toMatch(/its park is under water/);
+    const off = month([
+      { kind: 'festivalOff', id: 0, info: { festival: 'lights', why: 'there isn’t the money for it' } },
+    ]);
+    for (const t of off.said('festival')) expect(t).toMatch(/there isn’t the money for it/);
+    expect(off.said('festival').join()).toMatch(/No Winter lights this year/);
+    // The city's own birthday is told once, by its party.
+    const party = month([
+      { kind: 'festival', id: 77, info: { festival: 'townday', size: 'small', visitors: 150 } },
+    ]);
+    expect(party.of('anniversary')).toEqual([]);
+    expect(party.said('festival').join()).toMatch(/Ashford is two years old/);
+    expect(month([]).of('anniversary')).toHaveLength(1);
+  });
+
+  it('a match is told by its clubs’ names, as it went, and a cup won is the front page', () => {
+    const at = (info: Record<string, string | number>, more = {}) =>
+      month([{ kind: 'matchResult', id: 77, info: { ...US, ...info } }], more);
+    const [us, them] = ['Ashford', 'Norton'].map((t) => clubOf(t).name) as [string, string];
+    const won = at({ home: 3, away: 1 });
+    expect(won.of('match')[0]).toMatchObject({ facts: { us, them, score: '3–1' }, at: { x: 500, z: 600 } });
+    // (Lost: the winners' goals are said first.)
+    expect(at({ home: 0, away: 2 }).of('match')[0]).toMatchObject({
+      tags: ['lost'],
+      facts: { score: '2–0' },
+    });
+    expect(at({ home: 0, away: 0 }).said('match').join()).toMatch(/without a goal|not score/);
+    expect(at({ home: 5, away: 0 }).said('match')[0]).toMatch(new RegExp(`${us} 5, ${them} 0`));
+    // A winner in the 88th minute (the break is in the goals' own clock), and one from behind.
+    const late = at({ home: 2, away: 1 }, { goals: [[20, 103], [30]] });
+    expect(late.said('match')[0]).toMatch(/in the 88th minute/);
+    const behind = at({ home: 3, away: 1 }, { goals: [[20, 40, 70], [5]] });
+    expect(behind.said('match')[0]).toMatch(/were behind, and then they were not/);
+    // Another match's goals say nothing of this one.
+    expect(at({ home: 2, away: 0 }, { goals: [[20, 103], [30]] }).of('match')[0]!.tags).toEqual(['won']);
+
+    const cup = month([
+      { kind: 'milestone', id: 2 },
+      { kind: 'matchResult', id: 77, info: { ...US, home: 1, away: 1, cup: 'cup', pens: '5–4' } },
+      { kind: 'titleWon', id: 77, info: { title: 'cup', us: 'Ashford' } },
+    ]);
+    expect(cup.lead.kind).toBe('match');
+    expect(cup.lead.body).toMatch(/5–4/);
+    for (const [info, words] of [
+      [{ home: 0, away: 1, cup: 'cup' }, /lost the cup|carried past us|Cabinet/],
+      [{ home: 2, away: 1, cup: 'plate' }, /third/],
+      [{ home: 0, away: 1, cup: 'plate' }, /fourth/],
+      [{ home: 2, away: 1, cup: 'spoon' }, /second from bottom/],
+      [{ home: 0, away: 1, cup: 'spoon' }, /last/],
+    ] as const)
+      expect(at(info).said('match').join(), JSON.stringify(info)).toMatch(words);
+    const league = month([
+      { kind: 'matchResult', id: 77, info: { ...US, home: 2, away: 1 } },
+      { kind: 'titleWon', id: 77, info: { title: 'league', us: 'Ashford' } },
+    ]);
+    expect(league.lead.headline + league.lead.body).toMatch(/Champions|champions|win the league/);
+    const broke = month([
+      { kind: 'festivalOff', id: 77, info: { festival: 'club', why: 'there isn’t the money for it' } },
+    ]);
+    expect(broke.of('festival')).toEqual([]);
+    expect(broke.said('match')[0]).toMatch(/bring own oranges.*there isn’t the money for it/);
+  });
+
+  it('the ferry, the beach and the desert’s river have their stories, and the mayor’s stickers', () => {
+    const foul = { beach: 20, open: 0, foul: true, riders: 0 } as WaterReport;
+    const fine = { beach: 20, open: 20, foul: false, riders: 420 } as WaterReport;
+    expect(month([{ kind: 'ferryStarted', id: 77 }]).lead.kind).toBe('ferry');
+    expect(month([], { water: fine }).said('ferry').join()).toMatch(/420/);
+    const spot = { x: 500, z: 600 };
+    expect(month([{ kind: 'beachDirty', id: 0, info: spot }], { water: foul }).of('beach')[0]).toMatchObject({
+      tags: ['dirty'],
+      at: spot,
+    });
+    // Shut and open again by the time the paper comes out: it is open.
+    const both = [
+      { kind: 'beachDirty', id: 0, info: spot },
+      { kind: 'beachClean', id: 0, info: spot },
+    ];
+    expect(month(both, { water: fine }).of('beach')[0]!.tags).toEqual(['clean']);
+
+    const flash = { kind: 'flashFlood', id: 0, info: { hours: 6, ...spot }, tick: 600 };
+    const over = (destroyed: number) => ({
+      kind: 'disasterOver',
+      id: 1,
+      info: { kind: 'flood', destroyed, damaged: 0, roads: 0, ...spot },
+      tick: 1_200,
+    });
+    const soon = month([flash], { preset: 'desert' });
+    expect(soon.of('weather')[0]!.tags).toEqual(['flashsoon']);
+    const came = month([flash, over(0)], { preset: 'desert' });
+    expect(came.of('weather')[0]!.tags).toEqual(['flash']);
+    // Told once: as the river's visit when nothing broke, as a disaster when something did.
+    expect(came.of('disaster')).toEqual([]);
+    const broke = month([flash, over(3)], { preset: 'desert' });
+    expect([broke.of('weather').length, broke.of('disaster').length]).toEqual([0, 1]);
+
+    const one = month([], { stickers: [{ name: 'Payday' }] });
+    expect(one.said('sticker').every((t) => t.includes('“Payday”'))).toBe(true);
+    const many = month([], { stickers: [{ name: 'Payday' }, { name: 'All aboard', shiny: true }] });
+    expect(many.said('sticker').join()).toMatch(/Two (new )?stickers.*“All aboard”/);
+    expect(month([]).of('sticker')).toEqual([]);
+  });
+
+  it('the new lands’ seasons have no frost and no fallen leaves', () => {
+    for (const [preset, tag] of [
+      ['islands', 'tropical'],
+      ['desert', 'arid'],
+    ] as const) {
+      const { of, said } = month([], { preset });
+      expect(of('season')[0]!.tags![0]).toBe(tag);
+      for (const t of said('season')) expect(t).not.toMatch(/snow|frost|glove|leaves|lawnmower/i);
+    }
+    expect(month([], { preset: 'river' }).of('season')[0]!.tags).toEqual(['spring']);
+  });
+
   it('a month’s own log: ruins cleared are nobody’s order, and a building is remembered after it goes', () => {
     const sim = Sim.create({ seed: 'paper', cityName: 'Ashford' });
     const world = new ClientWorld(sim.snapshot());
@@ -608,9 +804,9 @@ describe('City Life’s news', () => {
   it('has words for each event it names, and none for the others', () => {
     const say = (kind: string, info: Record<string, number | string> = {}) =>
       lifeNotice({ kind, info })?.text;
-    expect(say('festival', { festival: 'harvest', size: 'big' })).toBe('Harvest market has begun.');
+    expect(say('festival', { festival: 'harvest', size: 'big' })).toBe('The Harvest market has begun.');
     expect(say('festivalOver', { festival: 'lights', visitors: 1234 })).toBe(
-      'Winter lights is over: 1,234 visitors came.',
+      'The Winter lights are over: 1,234 visitors came.',
     );
     expect(say('festivalOff', { festival: 'townday', why: 'there is no park to hold it in' })).toBe(
       'Town Day was called off: there is no park to hold it in.',

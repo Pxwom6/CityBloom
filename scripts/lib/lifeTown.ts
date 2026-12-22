@@ -1,9 +1,10 @@
 import { CIVIC } from '../../src/data/civic';
 import { FESTIVALS } from '../../src/data/festivals';
+import { GRID_CELL, GRID_RES } from '../../src/data/world';
 import type { Sim } from '../../src/sim/sim';
 import type { Vec2 } from '../../src/sim/geom';
 import { roadsidePose } from '../../src/sim/world/civic';
-import { beachCells } from '../../src/sim/systems/waterLeisure';
+import { beachCells, beachUse } from '../../src/sim/systems/waterLeisure';
 import { placeOnShore } from '../../tests/waterTown';
 
 /** The middle of a town's buildings. */
@@ -73,11 +74,13 @@ export function finishTown(sim: Sim): { said: string[]; sand: Vec2 | null; foul:
   });
   const club = sim.dispatch({ type: 'setClub', size: 'big' });
   if (!club.ok) said.push(`the team’s backing: ${club.reason}`);
-  let sand: Vec2 | null = null;
-  const side = Math.sqrt(sim.state.beach?.length ?? 0);
-  sim.state.beach?.forEach((v, k) => {
-    if (v) sand ??= { x: ((k % side) + 0.5) * 16, z: (Math.floor(k / side) + 0.5) * 16 };
-  });
+  // (The middle of what is open: some of it may have been built over.)
+  const open = beachUse(sim).open;
+  const k = open[open.length >> 1];
+  const sand: Vec2 | null =
+    k === undefined
+      ? null
+      : { x: ((k % GRID_RES) + 0.5) * GRID_CELL, z: (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL };
   said.push(
     `${sim.state.options.cityName}: ${sim.state.totals.population} residents, ${beachCells(sim.state.beach)} cells of beach, ` +
       `${sim.lines().filter((l) => l.mode === 'ferry').length} ferry lines`,

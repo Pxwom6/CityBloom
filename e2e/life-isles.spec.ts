@@ -191,6 +191,8 @@ test('an island by ferry alone, by mouse: homes grow over there, the line is cut
     await page.getByTestId(`zone-${z.zone}`).click();
     if (z.area.kind !== 'brush') throw new Error('a brush, in this plan');
     const [a, b] = z.area.points as [Pt, Pt];
+    const wide = String(Math.floor(z.area.radius / 8) * 8);
+    await page.getByTestId('zone-options').locator('input[type=range]').fill(wide);
     await over(page, [a, b], 620);
     const [p, q] = [await screen(page, a.x, a.z), await screen(page, b.x, b.z)];
     await page.mouse.move(p.x, p.y, { steps: 2 });
@@ -200,6 +202,8 @@ test('an island by ferry alone, by mouse: homes grow over there, the line is cut
   }
   await page.getByTestId('tool-select').click();
   for (const c of places.filter((c) => c.def !== 'ferrypier')) await placeAt(page, c);
+  // (And one more turbine beside the second: a thousand people want it.)
+  await placeAt(page, places.filter((c) => c.def === 'wind').at(-1)!);
   expect(isle.length).toBeGreaterThan(8);
 
   // Five months: people live there and go to work by boat.
@@ -210,7 +214,7 @@ test('an island by ferry alone, by mouse: homes grow over there, the line is cut
   await page.evaluate(() => window.__game!.waitFrames(3));
   const grown = await living(page);
   console.log(`[isles] ${grown} living over the water, ${(await state(page)).population} in all`);
-  expect(grown).toBeGreaterThan(700);
+  expect(grown).toBeGreaterThan(1_000);
   const line = await page.evaluate(() => window.__game!.getTransit());
   expect(JSON.stringify(line)).toContain('ferry');
 
@@ -342,8 +346,11 @@ test.describe('iPhone 13', () => {
     const built = await page.evaluate(
       () => window.__game!.getCivics().filter((c) => c.def === 'ferrypier')[1]!,
     );
-    await f.tap(await screen(page, built.x, built.z));
-    await expect(page.getByTestId('ferry-only')).toBeVisible();
+    // (A notice may be over it: a tap puts that away, and the next is the pier's.)
+    await expect(async () => {
+      await f.tap(await screen(page, built.x, built.z));
+      await expect(page.getByTestId('ferry-only')).toBeVisible({ timeout: 2_500 });
+    }).toPass({ timeout: 40_000 });
     await expect(page.getByTestId('ferry-vans')).toBeVisible();
     expect(await phoneProblems(page, '[data-testid=inspector]')).toEqual([]);
     await drawn(page);

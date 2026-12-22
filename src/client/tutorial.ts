@@ -951,6 +951,18 @@ export const TIPS: Tip[] = [
   },
   // City Life.
   {
+    // A street's worth of people, and nobody followed yet.
+    id: 'people',
+    text:
+      'Everybody here has a name. Click a home, a car or somebody in the street to meet them, and press ' +
+      'Follow: they keep a diary, and you are in it.',
+    touch:
+      'Everybody here has a name. Tap a home, a car or somebody in the street to meet them, and press ' +
+      'Follow: they keep a diary, and you are in it.',
+    when: (g) =>
+      lifeReady('people') && !g.readOnly && g.world.stats.population >= 150 && !g.life.people.followed.length,
+  },
+  {
     // An issue is out and hasn't been opened (whoever has read one needs no telling).
     id: 'paper',
     text:

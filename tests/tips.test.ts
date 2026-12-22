@@ -327,10 +327,14 @@ describe('tips for City Life', () => {
     beach?: boolean;
     issues?: number;
     unread?: boolean;
+    followed?: number;
   }) =>
     ({
       challengeDef: null,
-      life: { paper: { issues: Array(o.issues ?? 0).fill({}), unread: !!o.unread } },
+      life: {
+        people: { followed: Array(o.followed ?? 0).fill({}) },
+        paper: { issues: Array(o.issues ?? 0).fill({}), unread: !!o.unread },
+      },
       world: {
         beach: o.beach ? new Uint8Array(4) : null,
         civics: new Map((o.civics ?? []).map((c, k) => [k, c])),
@@ -346,6 +350,10 @@ describe('tips for City Life', () => {
   const says = (id: string, o: Parameters<typeof city>[0]) => tip(id).when(city(o));
 
   it('the paper’s first issue, a festival to choose, the stadium’s team, a pier, a beach and a river pump', () => {
+    // Once there is a street of them, until one is followed.
+    expect(says('people', { population: 40 })).toBe(false);
+    expect(says('people', { population: 160 })).toBe(true);
+    expect(says('people', { population: 160, followed: 1 })).toBe(false);
     // (Nobody who has opened the paper is told there is one.)
     expect(says('paper', {})).toBe(false);
     expect(says('paper', { issues: 1, unread: true })).toBe(true);
@@ -371,7 +379,7 @@ describe('tips for City Life', () => {
   });
 
   it('are as short as the others, and speak of a finger’s taps on a touch screen', () => {
-    for (const id of ['paper', 'festivals', 'team', 'ferry', 'beach', 'desertWater'])
+    for (const id of ['people', 'paper', 'festivals', 'team', 'ferry', 'beach', 'desertWater'])
       expect(tip(id).text.split(/\s+/).length, id).toBeLessThanOrEqual(56);
   });
 });

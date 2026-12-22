@@ -1,4 +1,3 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { covered } from '../scripts/dev/covered.mjs';
 import { encodeSave } from '../src/client/saves';
@@ -20,8 +19,7 @@ test.skip(
   'City Life is off',
 );
 
-const DIR = 'test-results/life-phones';
-const FILE = `${DIR}/town.citybloom`;
+let town: Buffer;
 let ids: { stadium: number; pier: number; marina: number };
 
 test.beforeAll(() => {
@@ -36,8 +34,7 @@ test.beforeAll(() => {
     pier: piers[0]!,
     marina: shore[0]!,
   };
-  mkdirSync(DIR, { recursive: true });
-  writeFileSync(FILE, encodeSave(sim.save()));
+  town = Buffer.from(encodeSave(sim.save()));
 });
 
 async function open(page: Page, extra: Record<string, unknown> = {}): Promise<void> {
@@ -50,7 +47,12 @@ async function open(page: Page, extra: Record<string, unknown> = {}): Promise<vo
   });
   await page.goto('./');
   await clickMain(page, 'main-load', { timeout: 120_000 });
-  await Promise.all([page.waitForURL(/\?load=/), page.getByTestId('import-file').setInputFiles(FILE)]);
+  await Promise.all([
+    page.waitForURL(/\?load=/),
+    page
+      .getByTestId('import-file')
+      .setInputFiles({ name: 'town.citybloom', mimeType: 'application/octet-stream', buffer: town }),
+  ]);
   await page.waitForFunction(
     () => window.__game?.ready === true && window.__game.getShell().mode === 'play',
     null,

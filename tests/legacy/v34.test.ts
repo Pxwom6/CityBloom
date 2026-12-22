@@ -18,7 +18,9 @@ import { newSim } from '../helpers';
  * The save is a coast town from the end of the polish update, before any of City Life: buses, a seaport, a
  * park, a landmark, a hotel, a district and a deal, which are what City Life's features stand beside. Its
  * golden is what that code played it on to in two months. A moved hash is a bug to find, never a golden to
- * rewrite. (The corpus tests also play it for two years, as they do every save in `Saves/legacy`.)
+ * rewrite; the one exception is the polish update itself changing the sim before City Life is merged with
+ * its last commit, and then the golden is taken again there, on code without City Life
+ * (`scripts/dev/lifegolden.ts`). (The corpus tests also play it for two years, as they do every save in `Saves/legacy`.)
  */
 const V34 = 'Saves/legacy/v34-coast.citybloom';
 const GOLDEN = 'tests/fixtures/life/v34-coast.json';

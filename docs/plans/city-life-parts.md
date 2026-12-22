@@ -13,7 +13,8 @@ tested; what a feature does is mostly an empty function waiting for you. "You" i
   off, nothing of the feature shows or runs, and `npm test` passes; with it on, too. No text ever says "coming soon".
 - **Unchanged to the bit.** A city that never uses your feature plays exactly as before. These must not move, and are
   never rewritten: `tests/fixtures/war/{peace-main,m36-war,battle-v2,v30-war,v31-war}.json`,
-  `tests/fixtures/life/{v34-coast,terrain-presets}.json`. New saved state is optional and absent until first used.
+  `tests/fixtures/life/{v34-coast,terrain-presets}.json`. (Only whoever brings the polish update in takes `v34-coast` again, on
+  polish's own last commit: `scripts/dev/lifegolden.ts`.) New saved state is optional and absent until first used.
 - **The sim** (features 3, 4, 6; `src/sim`, `src/data`) is pure: `DMath`, no `Math.sin`, `**`, `Date`, `toLocaleString`
   or `Math.random` (lint says so); dice from a stream of your own, never another's (`sim.rng.*`); iterate in id order.
 - **Save version stays 35.** It isn't released, so change your own part's shape freely until the join-up; then never

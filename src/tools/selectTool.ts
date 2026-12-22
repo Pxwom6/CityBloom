@@ -6,6 +6,7 @@ export class SelectTool implements Tool {
   readonly id = 'select';
   readonly usesLeftDrag = false;
   private down: { x: number; y: number } | null = null;
+  private pointing = false;
   constructor(private game: Game) {}
   activate(): void {}
   deactivate(): void {
@@ -25,9 +26,9 @@ export class SelectTool implements Tool {
   }
   /** A hand over what can be pressed on the map itself: a resident's name. */
   private point(on: boolean): void {
-    const { style } = this.game.renderer.canvas;
-    const cursor = on ? 'pointer' : '';
-    if (style.cursor !== cursor) style.cursor = cursor;
+    if (on === this.pointing) return;
+    this.pointing = on;
+    this.game.renderer.canvas.style.cursor = on ? 'pointer' : '';
   }
   pointerCancel(): void {
     this.down = null;

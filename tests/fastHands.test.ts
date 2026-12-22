@@ -206,6 +206,8 @@ function stand() {
     selected: null,
     pointerType: 'mouse',
     question: null as ToolQuestion | null,
+    // (Nobody is followed: no names over the streets.)
+    life: { people: { tagAt: () => null } },
     renderer: {
       canvas,
       ghost: quiet,

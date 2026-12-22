@@ -44,4 +44,22 @@ describe('Learn', () => {
       sim.advance(TICKS_PER_HOUR);
     }
   });
+
+  it('opens on towns with water, power and nothing on fire, but where that is the lesson', () => {
+    // (Three of them were dry in most homes, and the Workshop's was burning: too few pumps for the ground.)
+    for (const id of ['traffic', 'money', 'districts', 'friends', 'buildings', 'disasters']) {
+      const l = LESSONS.find((x) => x.id === id)!;
+      const sim = Sim.fromSave(decodeSave(readFileSync(`public/lessons/${l.save}`)));
+      const homes = [...sim.state.buildings.values()];
+      expect(homes.filter((b) => b.fire).length, `${id}: on fire`).toBe(0);
+      sim.advance(6 * TICKS_PER_HOUR);
+      expect(sim.state.options.disasters, id).toBe(id === 'disasters');
+      expect([...sim.state.civics.values()].filter((c) => c.damage > 0).length, `${id}: in ruins`).toBe(0);
+      const { power, water } = sim.stats().utilities;
+      expect(power.unserved, `${id}: without power`).toBe(0);
+      expect(water.unserved, `${id}: without water`).toBe(0);
+      expect(homes.filter((b) => b.noWaterH > 0).length, `${id}: dry`).toBe(0);
+      expect(homes.filter((b) => b.polluted).length, `${id}: drinking dirty water`).toBe(0);
+    }
+  });
 });

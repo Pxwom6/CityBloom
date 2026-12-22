@@ -3496,3 +3496,8 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *A service vehicle may lag a little behind where the sim has it, and catch up*, rather than drive through the queue.
 - *It costs about 0.3 to 0.4 ms more a frame* on the Mac (the demo town and the 20,000 town, in the morning rush), service
   vehicles now counted; worth it for a town that moves.
+- *Learn's towns open well*: three were dry in most homes and the Workshop's was on fire, because three pumps give too
+  little where the ground is poor. They have more pumps, on the clean side of town; whatever burns is put out before the
+  save; and the Disasters town has disasters turned on only once it is ready. `tests/lessons.test.ts` holds all of it.
+  The town of the services lesson stays short on purpose.
+- *Every drop-down in the city's panels is drawn as the menus draw theirs*, by one rule in `main.css`.

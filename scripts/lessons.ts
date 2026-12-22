@@ -5,15 +5,45 @@ import { decodeSave, encodeSave } from '../src/client/saves';
 import { Sim } from '../src/sim/sim';
 import { TICKS_PER_HOUR } from '../src/sim/time';
 import { LESSONS } from '../src/client/lessons';
-import { buildTown, serveTown } from '../tests/helpers';
+import { buildTown, placeAlong, serveTown } from '../tests/helpers';
 import { toMorning } from './lib/scenarioCities';
 
-/** A small grid town, grown for `days` game days; with services or without. */
-function town(seed: string, name: string, services: boolean, days: number, disasters = false): Sim {
-  const sim = Sim.create({ seed, preset: 'river', cityName: name, disasters });
+/**
+ * More pumps: three aren't enough where the ground gives little water. They stand on the homes' side, the
+ * north: by the factories the ground is dirty, and the whole town would drink it.
+ */
+function morePumps(sim: Sim, n: number): void {
+  const mid = (id: number) => sim.net.curve(id).pointAt(sim.net.curve(id).length / 2).z;
+  const streets = [...sim.state.net.segments.values()].filter((s) => s.type === 'street');
+  for (const seg of streets.sort((a, b) => mid(a.id) - mid(b.id) || a.id - b.id)) {
+    while (n > 0) {
+      try {
+        placeAlong(sim, 'pump', seg.id);
+        n--;
+      } catch {
+        break;
+      }
+    }
+  }
+  if (n > 0) throw new Error(`no room for ${n} more pumps`);
+}
+
+/** Let the fire station put out whatever burns: a lesson that isn't about fires opens without any. */
+function fireless(sim: Sim): void {
+  const burning = () => [...sim.state.buildings.values()].some((b) => b.fire);
+  for (let day = 0; burning(); day++) {
+    if (day > 20) throw new Error('something burns every morning');
+    sim.advance(TICKS_PER_HOUR * 24);
+  }
+}
+
+/** A small grid town, grown for `days` game days; with services or without, and any more pumps it needs. */
+function town(seed: string, name: string, services: boolean, days: number, { pumps = 0 } = {}): Sim {
+  const sim = Sim.create({ seed, preset: 'river', cityName: name, disasters: false });
   sim.testMode = true;
   buildTown(sim, { length: 560, streets: 5 });
   serveTown(sim, services);
+  morePumps(sim, pumps);
   sim.advance(TICKS_PER_HOUR * 24 * days);
   sim.testMode = false;
   return sim;
@@ -35,11 +65,11 @@ const RECIPES: Record<string, () => Sim> = {
   // Power and water, and nothing else: homes start to leave.
   services: () => town('lessonservices', 'Bareton', false, 5),
   // A served town, disasters on.
-  disasters: () => town('lessondisasters', 'Steadfield', true, 6, true),
-  districts: () => town('lessondistricts', 'Quarterly', true, 6),
-  friends: () => town('lessonfriends', 'Twinbury', true, 6),
+  disasters: () => town('lessondisasters', 'Steadfield', true, 6, { pumps: 2 }),
+  districts: () => town('lessondistricts', 'Quarterly', true, 6, { pumps: 2 }),
+  friends: () => town('lessonfriends', 'Twinbury', true, 6, { pumps: 2 }),
   // A small served town for the Workshop (M47): somewhere to place what's made.
-  buildings: () => town('lessonbuildings', 'Maker’s Green', true, 5),
+  buildings: () => town('lessonbuildings', 'Maker’s Green', true, 5, { pumps: 2 }),
   // A town with rivals and a garrison (the HQ, barracks, bunkers, squads): Hold the Line's starting town.
   war: () => Sim.fromSave(decodeSave(readFileSync('public/scenarios/holdline.citybloom'))),
 };
@@ -53,6 +83,9 @@ for (const id of wanted) {
   const t0 = performance.now();
   const sim = make();
   toMorning(sim);
+  if (id !== 'services' && id !== 'war') fireless(sim);
+  // (Only now: while the town was made ready one could strike, and once a meteor flattened the landfill.)
+  if (id === 'disasters') sim.state.options.disasters = true;
   const bytes = encodeSave(sim.save());
   writeFileSync(`public/lessons/${lesson.save}`, bytes);
   const st = sim.stats();

@@ -7618,6 +7618,25 @@ body {
   flex-direction: column;
   gap: 2px;
 }
+/* Every drop-down in the city's own panels, as the menus draw theirs (the browser's own looked borrowed). */
+:where(#ui select:not([multiple])) {
+  appearance: none;
+  padding: 5px 1.9rem 5px 0.7rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  background: var(--color-surface-strong)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2366727f' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E")
+    right 0.5rem center / 1.1rem no-repeat;
+}
+.workshop-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
 .buildings-field input,
 .buildings-field select,
 .buildings-field textarea {

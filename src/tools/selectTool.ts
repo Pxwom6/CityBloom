@@ -8,7 +8,9 @@ export class SelectTool implements Tool {
   private down: { x: number; y: number } | null = null;
   constructor(private game: Game) {}
   activate(): void {}
-  deactivate(): void {}
+  deactivate(): void {
+    this.point(false);
+  }
   cancel(): boolean {
     if (this.game.selected === null) return false;
     this.game.select(null);
@@ -17,8 +19,15 @@ export class SelectTool implements Tool {
   pointerDown(p: ToolPointer): void {
     if (p.button === 0) this.down = { x: p.clientX, y: p.clientY };
   }
-  pointerMove(_p: ToolPointer): void {
+  pointerMove(p: ToolPointer): void {
     this.game.setHint(null);
+    this.point(p.type !== 'touch' && !!this.game.life.people.tagAt(p.clientX, p.clientY));
+  }
+  /** A hand over what can be pressed on the map itself: a resident's name. */
+  private point(on: boolean): void {
+    const { style } = this.game.renderer.canvas;
+    const cursor = on ? 'pointer' : '';
+    if (style.cursor !== cursor) style.cursor = cursor;
   }
   pointerCancel(): void {
     this.down = null;
@@ -29,7 +38,10 @@ export class SelectTool implements Tool {
     if (!d || p.button !== 0 || Math.hypot(p.clientX - d.x, p.clientY - d.y) > clickSlop(p.type)) return;
     // A finger's tap just beside something small still means it.
     const r = this.game.renderer;
-    if (p.type === 'touch') this.game.selectByTouch(r.pickNear(p.clientX, p.clientY), p.ground);
+    // A name over somebody's head is theirs, whatever street is behind it.
+    const named = this.game.life.people.tagAt(p.clientX, p.clientY);
+    if (named) this.game.select(named, p.ground);
+    else if (p.type === 'touch') this.game.selectByTouch(r.pickNear(p.clientX, p.clientY), p.ground);
     else this.game.select(r.pick(p.clientX, p.clientY), p.ground);
   }
 }

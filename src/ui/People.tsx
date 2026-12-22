@@ -784,7 +784,20 @@ function NameTags() {
       }
     };
     frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
+    // A name is the first thing anybody clicks, and it isn't the map's: the select tool asks here first.
+    people.tagAt = (x, y) => {
+      const on = seen.find((s) => {
+        const el = tags.current.get(`${s.kind}${s.id}`);
+        if (!el || el.style.visibility === 'hidden') return false;
+        const b = el.getBoundingClientRect();
+        return x >= b.left - 4 && x <= b.right + 4 && y >= b.top - 4 && y <= b.bottom + 4;
+      });
+      return on ? { kind: on.kind, id: on.id } : null;
+    };
+    return () => {
+      cancelAnimationFrame(frame);
+      people.tagAt = () => null;
+    };
   }, [game, people]);
   if (!out.length) return null;
   return (

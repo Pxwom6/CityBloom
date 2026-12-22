@@ -15,6 +15,16 @@
   align-items: center;
   gap: var(--space-2);
 }
+/* (Small white words want a darker button than the game's blue.) */
+.paper-bar .btn.active {
+  border-color: var(--tint-deep);
+  background: var(--tint);
+}
+@media (hover: hover) {
+  .paper-bar .btn.active:hover:not(:disabled) {
+    background: var(--tint-deep);
+  }
+}
 .paper-which {
   min-width: 5.5rem;
   text-align: center;
@@ -39,10 +49,9 @@
   padding: var(--space-3) var(--space-4) var(--space-4);
   border: 1px solid rgba(60, 48, 30, 0.25);
   border-radius: 3px;
-  background:
-    linear-gradient(100deg, rgba(90, 70, 30, 0.07), transparent 12% 88%, rgba(90, 70, 30, 0.07)), var(--paper);
+  background: var(--paper);
   box-shadow:
-    0 1px 0 #fffaf0 inset,
+    0 0 2.2rem rgba(90, 70, 30, 0.13) inset,
     3px 4px 0 -1px #e9e0cb,
     3px 4px 0 0 rgba(60, 48, 30, 0.22),
     var(--shadow-md);

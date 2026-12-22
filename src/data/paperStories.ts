@@ -325,6 +325,10 @@ tell(
     'Curtains go up all over {hood}',
     '{newcomers} are new here since last month. The {paper} is told that they are very nice, and that one of them has a ladder.',
   ],
+  [
+    'Milkman adds {newcomers} to list',
+    'That is one month’s worth. He is asking for a bigger float, a smaller hill, or for somebody else to do {street}.',
+  ],
 );
 tell(
   'homes',
@@ -509,6 +513,10 @@ tell(
     'More electricity for {town}',
     'It comes from the new {building} near {street}. Householders have been trying it out in kettles, and say it is every bit as good as the old kind.',
   ],
+  [
+    'Plug this in',
+    '{town} has a new {building} near {street}. Several people have been seen turning a lamp on and off, just to help.',
+  ],
 );
 tell('opening', 'wind', [
   'Turbines turn up, and round',
@@ -533,6 +541,10 @@ tell(
     'Water arrives by pipe',
     'It is coming from the new {building} near {street}. Baths have been taken across {town}, some of them by people who said they were only resting.',
   ],
+  [
+    'Pressure on, in a good way',
+    'The new {building} near {street} is at work. The upstairs shower no longer needs to be asked twice.',
+  ],
 );
 tell(
   'opening',
@@ -544,6 +556,10 @@ tell(
   [
     'The less said',
     '{town} has {aBuilding} near {street}. It is very good at its job, and the {paper} is glad to leave it to get on with it.',
+  ],
+  [
+    'Everything goes somewhere',
+    'In {town} it now goes to the new {building} near {street}. The {paper} was offered a tour, and had a cold.',
   ],
 );
 tell('opening', 'landfill', [
@@ -978,7 +994,7 @@ tell(
   ],
   [
     'Who has the wheelbarrow?',
-    'It went from {street} one night in {month}, full. Whoever has it now has a wheelbarrow, eleven turnips and no police station to worry about.',
+    'It went from {street} one night in {month}, full. Its owner says that they can keep the wheelbarrow, but that there were eleven turnips in it, and Sunday is coming.',
   ],
   [
     'Shed on {street} lighter than it was',
@@ -1165,6 +1181,10 @@ tell(
   [
     'Card in window gets 200 replies',
     'It said “lost cat”. {jobless} are looking for work in {town}, and will look for a cat meanwhile.',
+  ],
+  [
+    'Interview has 40 people in it',
+    'It was held in the end on {street}, with everyone stood in a line. {jobless} still want work in {town}, and thirty-nine of them were very good.',
   ],
 );
 tell(

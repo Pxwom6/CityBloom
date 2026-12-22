@@ -224,14 +224,15 @@ export function writeIssue(about: About, news: readonly NewsItem[]): Issue | nul
   const used = usedIn(before);
   const seed = about.seed ?? 0;
   const last = before[0];
-  // The same thing two months running is less news the second time, unless it is big.
+  // The same thing two months running is less news the second time, and what led lately leaves the top to
+  // something else, unless it is big.
   const told = new Set(last ? [last.lead, ...last.stories].map((s) => s.kind) : []);
+  const led3 = new Set(before.slice(0, 3).map((i) => i.lead.kind));
   const ranked = rankNews(
-    news.map((n) =>
-      n.weight >= 60 || !told.has(n.kind)
-        ? n
-        : { ...n, weight: n.weight * (n.kind === last!.lead.kind ? 0.55 : 0.75) },
-    ),
+    news.map((n) => {
+      const tired = n.weight >= 60 ? 1 : led3.has(n.kind) ? 0.55 : told.has(n.kind) ? 0.75 : 1;
+      return tired === 1 ? n : { ...n, weight: n.weight * tired };
+    }),
   );
   let lead: Story | null = null;
   let led: NewsItem | null = null;
@@ -378,12 +379,12 @@ function chooseLetters(
   const may = (l: LetterTemplate, w: Writer) =>
     (l.by === 'child') === !!w.child && (l.by === 'trade') === !!w.trade;
   const out: Letter[] = [];
-  const from = new Set<Writer>();
+  const wrote = new Set<Writer>();
   const put = (key: number, w: Writer): boolean => {
     const text = fillText(LETTERS[key]!.text, { street: w.street, hood: w.hood, town });
     if (!text) return false;
     out.push({ key, text, from: signed(w) });
-    from.add(w);
+    wrote.add(w);
     return true;
   };
   for (const w of writers) {
@@ -395,11 +396,13 @@ function chooseLetters(
       const about = LETTERS.map((l, key) => ({ l, key })).filter(
         ({ l, key }) => l.about?.test(f.label) && may(l, w) && !lately.has(key),
       );
-      if (about.length && put(about[roll(20) % about.length]!.key, w)) break;
+      const fresh = about.filter(({ key }) => !used.has(key));
+      const from = fresh.length ? fresh : about;
+      if (from.length && put(from[roll(20) % from.length]!.key, w)) break;
     }
   }
   const idle = LETTERS.map((l, key) => ({ l, key })).filter(({ l, key }) => !l.about && !used.has(key));
-  const order = [...writers].filter((w) => !from.has(w) && !w.trade);
+  const order = [...writers].filter((w) => !wrote.has(w) && !w.trade);
   for (let k = 0; k < order.length && out.length < PAPER.letters; k++) {
     const w = order[(roll(21) + k) % order.length]!;
     const mine = idle.filter(({ l }) => may(l, w));
@@ -574,9 +577,10 @@ export class Paper implements LifePart {
   private city = '';
   private log: MonthLog | null = null;
   private known: Known | null = null;
-  /** Issues written since (a slow one doesn't come out after another city has opened). */
+  /** Which opening of a city this is (a slow issue doesn't come out after another city has opened). */
   private turn = 0;
   private writing = false;
+  private press: Promise<void> = Promise.resolve();
   private ms = 0;
   private pictureMs = 0;
   private error: string | null = null;
@@ -623,8 +627,9 @@ export class Paper implements LifePart {
     // The new month's own page, from this frame on.
     const next = new MonthLog(world.stats, known);
     this.log = next;
-    void this.write(k, log, known).then((taxes) => {
-      next.taxes = taxes;
+    // (One at a time: a picture may still be waiting for its moment as a fast month ends.)
+    this.press = this.press.then(async () => {
+      next.taxes = await this.write(k, log, known);
     });
   }
 

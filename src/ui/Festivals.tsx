@@ -552,7 +552,7 @@ function Today({ game, m }: { game: Game; m: MatchSummary }) {
       </div>
       {at && (
         <button class="btn primary" data-testid="match-watch" onClick={() => watch(game, at, m.civic, 175)}>
-          Watch · {formatNumber(m.crowd)} in the ground
+          Watch · {formatNumber(m.crowd)} {s.phase === 'before' ? 'on their way' : 'in the ground'}
         </button>
       )}
     </div>

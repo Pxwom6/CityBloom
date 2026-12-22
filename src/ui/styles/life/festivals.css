@@ -487,6 +487,10 @@
   background: var(--color-negative);
 }
 
+/* (Its button's picture stands on the words' own line.) */
+.stadium-season .btn svg {
+  vertical-align: -3px;
+}
 .stadium-season {
   display: grid;
   gap: var(--space-2);

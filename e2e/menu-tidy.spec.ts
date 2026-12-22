@@ -301,7 +301,7 @@ test('the main menu: a short top level, sub-menus in place, keys and the back ge
   await expect(menu(page)).toHaveAttribute('data-sub', '');
 
   // The map editor keeps its note; the helpers find buttons on either level.
-  await expect(await mainButton(page, 'main-editor')).toContainText('make and share your own maps');
+  await expect(await mainButton(page, 'main-editor')).toContainText('Make and share your own maps');
   await expect(await mainButton(page, 'main-settings')).toBeVisible();
   errs.check();
 });
@@ -450,7 +450,7 @@ for (const [name, orient] of [
       }
       // A phone keeps the map editor's note.
       await expect(await mainButton(page, 'main-editor', { tap: true })).toContainText(
-        'needs a tablet or a computer',
+        'Needs a tablet or a computer',
       );
       errs.check();
     });

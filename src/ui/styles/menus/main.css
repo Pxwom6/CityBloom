@@ -8,6 +8,19 @@
 }
 .shell.menu:has(> .mm) {
   background: linear-gradient(95deg, rgba(9, 44, 78, 0.3), transparent 48%);
+  /* (One column, never wider than the window whatever is written in it.) */
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Where the menu stands and how big its name is: on #ui, for the notices as well. */
+#ui {
+  --mm-left: clamp(var(--space-5), 7vw, 7rem);
+  --mm-margin: clamp(0px, calc(var(--vh) * 11 - 3.6rem), 5rem);
+  --mm-top: calc(var(--space-4) + var(--mm-margin));
+  --mm-logo: min(25rem, calc(var(--vh) * 58), calc(100vw - var(--mm-left) - var(--space-4)));
+  /* The name's size while a notice stands under it. */
+  --mm-small: 0.6;
+  /* What is left beside the menu. */
+  --mm-beside: calc(100vw - var(--mm-left) - 27rem - 2 * var(--space-4));
 }
 .mm {
   --mm-edge: 5px;
@@ -17,7 +30,7 @@
   flex-direction: column;
   gap: var(--mm-gap);
   width: min(27rem, 100%);
-  margin-top: clamp(0px, calc(var(--vh) * 11 - 3.6rem), 5rem);
+  margin-top: var(--mm-margin);
   color: #fff;
   /* (A tap flashed a blue square over round buttons on Android.) */
   -webkit-tap-highlight-color: transparent;
@@ -53,7 +66,7 @@
   line-height: 0;
 }
 .mm-logo {
-  width: min(100%, 25rem, calc(var(--vh) * 58));
+  width: min(100%, var(--mm-logo));
   aspect-ratio: 526 / 138;
   filter: drop-shadow(0 6px 14px rgba(9, 24, 40, 0.28));
   transform-origin: 0 0;
@@ -69,6 +82,7 @@
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.3;
+  text-wrap: balance;
 }
 
 /* ——— The big buttons ——— */
@@ -182,7 +196,7 @@
   font-weight: 550;
 }
 .mm-continue-say b {
-  margin-right: 0.45rem;
+  margin-right: 0.2rem;
   font-weight: 750;
   color: #ffd766;
 }
@@ -276,9 +290,12 @@
 .mm-place.primary .mm-place-art {
   flex: 0 0 48%;
   height: auto;
+  /* (Its hill runs out under the words, not to a straight edge.) */
+  overflow: visible;
   background: none;
 }
 .mm-place.primary .mm-place-text {
+  position: relative;
   flex: 1;
   justify-content: center;
   padding: 0 0 0 1.25rem;
@@ -290,6 +307,7 @@
 }
 .mm-place.primary small {
   font-size: var(--font-size-md);
+  text-wrap: balance;
 }
 .mm .mm-tutorial {
   display: flex;
@@ -336,15 +354,6 @@
   from {
     opacity: 0;
     transform: translateY(10px);
-  }
-}
-/* (Darker than the lid, not lighter: white words on a lightened orange are too faint.) */
-.mm-box .mscreen-back {
-  background: rgba(20, 16, 40, 0.24);
-}
-@media (hover: hover) {
-  .mm-box .mscreen-back:hover {
-    background: rgba(20, 16, 40, 0.36);
   }
 }
 .mm-box .mscreen-head {
@@ -469,7 +478,7 @@
   letter-spacing: 0.12em;
 }
 .mm-join-row input::placeholder {
-  color: #9a93ad;
+  color: #6d6585;
   font-weight: 500;
 }
 .mm .mm-join .mbtn {
@@ -489,8 +498,11 @@
   color: #4d4366;
   font-size: 0.8125rem;
 }
+/* (A darker red than elsewhere, for the violet under it.) */
 .mm-join .friends-problem {
   margin: 0;
+  color: #a8271b;
+  font-weight: 600;
 }
 
 /* ——— The week's challenge: a poster ——— */
@@ -524,19 +536,20 @@
   height: 1.7rem;
 }
 .mm-week-text {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
+/* (A long name takes a second line.) */
 .mm-week strong {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   font-family: var(--font-display);
   font-size: 1.15rem;
   font-weight: 800;
   letter-spacing: -0.01em;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.15;
+  text-wrap: balance;
 }
 .mm-week small {
   font-size: 0.8125rem;
@@ -574,13 +587,11 @@
 }
 
 /* Where there's room it stands in the corner by the town, like the notices, and the menu stays whole. */
-@media (min-width: 56rem) {
-  #ui:not([data-phone]) .mm-notice {
-    position: fixed;
-    right: var(--space-4);
-    bottom: var(--space-4);
-    width: 26rem;
-  }
+#ui:not([data-beside='none']) .mm-notice {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  width: min(26rem, var(--mm-beside));
 }
 
 /* ——— The quiet bar ——— */
@@ -689,32 +700,26 @@
 #ui:has(.shell.menu) .toast.bad {
   background: #b83528;
 }
-@media (min-width: 56rem) {
-  #ui:not([data-phone]):has(.mm-notice) .toasts {
-    bottom: calc(var(--space-4) + 7rem);
-  }
+#ui:not([data-beside='none']):has(.mm) .toasts {
+  max-width: min(26rem, var(--mm-beside));
+}
+#ui:not([data-beside='none']):has(.mm-notice) .toasts {
+  bottom: calc(var(--space-4) + 7rem);
 }
 /* Over a screen: beside it where the window is wide enough; else on its lid, whose right-hand end is empty
    (or, if something is there, at its foot's left). */
-#ui:not([data-phone]):has(.shell.menu > .mscreen) .toasts {
-  --menu-left: clamp(var(--space-5), 7vw, 7rem);
+#ui[data-beside='screen']:has(.shell.menu > .mscreen:not(.mscreen-l)) .toasts {
+  max-width: min(26rem, calc(var(--mm-beside) - 17rem));
 }
-@media (min-width: 75rem) {
-  #ui:not([data-phone]):has(.shell.menu > .mscreen:not(.mscreen-l)) .toasts {
-    max-width: min(26rem, calc(100vw - var(--menu-left) - 44rem - 2 * var(--space-4)));
-  }
-}
-@media (max-width: 74.99rem) {
-  #ui:not([data-phone]):has(.shell.menu > .mscreen:not(.mscreen-l)) .toasts {
-    top: calc(var(--space-4) + 0.4rem);
-    bottom: auto;
-    max-width: min(24rem, 46vw);
-  }
+#ui:not([data-phone], [data-beside='screen']):has(.shell.menu > .mscreen:not(.mscreen-l)) .toasts {
+  top: calc(var(--space-4) + 0.4rem);
+  bottom: auto;
+  max-width: min(24rem, 46vw);
 }
 #ui:not([data-phone]):has(.shell.menu > .mscreen-l) .toasts {
   top: var(--space-4);
   bottom: auto;
-  right: max(calc(var(--space-4) * 2), calc(100vw - var(--menu-left) - 65rem));
+  right: max(calc(var(--space-4) * 2), calc(100vw - var(--mm-left) - 65rem));
   justify-content: center;
   max-width: min(29rem, 46vw);
   min-height: 4.75rem;
@@ -723,41 +728,82 @@
   top: auto;
   right: auto;
   bottom: calc(var(--space-4) + 0.6rem);
-  left: calc(var(--menu-left) + 1rem);
+  left: calc(var(--mm-left) + 1rem);
   min-height: 0;
 }
 
 /* A short window (a small laptop's): the menu closer together, all of it in sight. */
-@media (max-height: 45rem) {
-  #ui:not([data-phone]) .mm {
-    --mm-gap: 0.65rem;
-    margin-top: 0;
-  }
-  #ui:not([data-phone]) .mm-brand p {
-    display: none;
-  }
-  #ui:not([data-phone]) .mm-logo {
-    width: min(100%, 22rem);
-  }
-  #ui:not([data-phone]) .mm-way {
-    min-height: 3.4rem;
-  }
-  #ui:not([data-phone]) .mm-box .mscreen-head {
-    min-height: 3.8rem;
-  }
+#ui[data-short] {
+  --mm-margin: 0px;
+  --mm-small: 0.5;
+  --mm-logo: min(22rem, calc(var(--vh) * 58), calc(100vw - var(--mm-left) - var(--space-4)));
+}
+#ui[data-short] .mm {
+  --mm-gap: 0.65rem;
+}
+#ui[data-short] .mm-brand p {
+  display: none;
+}
+#ui[data-short] .mm-way {
+  min-height: 3.4rem;
+}
+#ui[data-short] .mm-box .mscreen-head {
+  min-height: 3.8rem;
+}
+
+/* ——— Narrow windows and phones: a notice takes the line under the name, which makes room for it ——— */
+/* No button moves or is covered. (0.2624: the name's height for its width.) */
+#ui[data-beside='none']:has(.mm) .toasts {
+  top: calc(var(--mm-top) + var(--mm-logo) * 0.2624 * var(--mm-small) + 0.1rem);
+  bottom: auto;
+}
+#ui[data-beside='none']:not([data-phone]):has(.mm) .toasts {
+  left: var(--mm-left);
+  right: auto;
+  max-width: min(27rem, calc(100vw - var(--mm-left) - var(--space-4)));
+}
+#ui[data-beside='none']:has(.mm):has(.toast:not(.update-notice)) .mm-brand p {
+  visibility: hidden;
+}
+#ui[data-beside='none']:has(.mm):has(.toast:not(.update-notice)) .mm-logo {
+  transform: scale(var(--mm-small));
+}
+#ui[data-beside='none']:has(.mm) .toast {
+  padding: 0.32rem 0.8rem;
+  /* (At a big interface size no bigger than its place allows.) */
+  font-size: max(13px, min(0.8125rem, 4vw));
+  line-height: 1.3;
+}
+/* A new version's notice stays until it's answered: in one row at the foot, and the menu scrolls clear. */
+#ui[data-beside='none']:has(.mm):has(.update-notice) .toasts {
+  top: auto;
+  bottom: max(var(--space-2), env(safe-area-inset-bottom));
+}
+#ui[data-beside='none']:has(.shell.menu) .update-notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.6rem;
+}
+#ui[data-beside='none']:has(.shell.menu) .update-notice .update-actions {
+  grid-area: 1 / 2 / 3 / 3;
+  align-items: center;
+  margin: 0;
+}
+#ui[data-beside='none']:has(.update-notice) .shell.menu:has(.mm) {
+  padding-bottom: calc(4.8rem + env(safe-area-inset-bottom));
 }
 
 /* ——— Phones ——— */
+#ui[data-phone] {
+  --mm-margin: 0px;
+  --mm-top: max(var(--space-2), env(safe-area-inset-top));
+  --mm-logo: min(19rem, calc(100vw - 2 * var(--space-2)));
+}
 #ui[data-phone] .mm {
   --mm-gap: 0.6rem;
-  width: min(27rem, 100%);
-  margin-top: 0;
-}
-#ui[data-phone] .mm-logo {
-  width: min(19rem, 100%);
 }
 #ui[data-phone] .mm-brand p {
-  font-size: 0.875rem;
+  font-size: min(0.875rem, 4.2vw);
 }
 /* A new player's menu, and what crash reports send while it's said: all of it on the screen at once. */
 #ui[data-phone] .mm:is(.fresh, :has(.mm-notice)) {
@@ -785,9 +831,33 @@
 #ui[data-phone] .mm-place.primary .mm-place-text {
   padding: 0 0 0 1.1rem;
 }
-/* (The narrowest phones: Multiplayer still fits its toy.) */
+/* (The narrowest phones, and a big interface size: Multiplayer still fits its toy.) */
 #ui[data-phone][data-orient='portrait'] .mm-place:not(.primary) strong {
   font-size: min(1.15rem, 4.9vw);
+}
+#ui[data-phone] .mm-place:not(.primary) small {
+  font-size: max(13px, min(0.8125rem, 3.6vw));
+}
+#ui[data-phone] .mm-place.primary small {
+  font-size: max(13px, min(var(--font-size-md), 3.9vw));
+}
+#ui[data-phone] .mm-week strong {
+  font-size: min(1.15rem, 5.4vw);
+}
+#ui[data-phone] .mm-continue-text small {
+  font-size: max(13px, min(0.875rem, 4vw));
+}
+/* (A small phone's first visit, with what crash reports send: the version still in sight.) */
+@media (max-height: 40rem) {
+  #ui[data-phone][data-orient='portrait'] .mm.fresh:has(.mm-notice) {
+    --mm-gap: 0.4rem;
+  }
+  #ui[data-phone][data-orient='portrait'] .mm.fresh:has(.mm-notice) .mm-place.primary {
+    height: 4.8rem;
+  }
+  #ui[data-phone][data-orient='portrait'] .mm.fresh:has(.mm-notice) .mm-place:not(.primary) .mm-place-art {
+    height: 2.6rem;
+  }
 }
 #ui[data-phone] .mm-notice {
   padding: 0.45rem 0.55rem 0.45rem 0.8rem;
@@ -797,8 +867,13 @@
   min-height: 4rem;
 }
 #ui[data-phone] .mm-dock button {
+  /* (As wide as its longest word at least.) */
+  min-width: auto;
   min-height: 3rem;
   padding-inline: 0.2rem;
+}
+#ui[data-phone] .mm-dock span {
+  min-width: 40px;
 }
 #ui[data-phone] :is(.mm-notice button, .mm-tutorial) {
   min-height: 44px;
@@ -822,44 +897,10 @@
     min-height: 44px;
   }
 }
-/* A notice takes the line under the name, which makes room for it: no button moves or is covered. */
 #ui[data-phone]:has(.shell.menu) .toasts {
   right: max(var(--space-2), env(safe-area-inset-right));
   max-width: none;
   align-items: stretch;
-}
-#ui[data-phone]:has(.mm):has(.toast:not(.update-notice)) .mm-brand p {
-  visibility: hidden;
-}
-#ui[data-phone]:has(.mm):has(.toast:not(.update-notice)) .mm-logo {
-  transform: scale(0.62);
-}
-#ui[data-phone]:has(.mm) .toasts {
-  top: calc(max(var(--space-2), env(safe-area-inset-top)) + 3.2rem);
-  bottom: auto;
-}
-#ui[data-phone]:has(.mm) .toast {
-  padding: 0.32rem 0.8rem;
-  font-size: 0.8125rem;
-  line-height: 1.3;
-}
-/* A new version's notice stays until it's answered: in one row at the foot, and the menu scrolls clear. */
-#ui[data-phone]:has(.mm):has(.update-notice) .toasts {
-  top: auto;
-  bottom: max(var(--space-2), env(safe-area-inset-bottom));
-}
-#ui[data-phone]:has(.shell.menu) .update-notice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 0.6rem;
-}
-#ui[data-phone]:has(.shell.menu) .update-notice .update-actions {
-  grid-area: 1 / 2 / 3 / 3;
-  align-items: center;
-  margin: 0;
-}
-#ui[data-phone]:has(.update-notice) .shell.menu:has(.mm) {
-  padding-bottom: calc(4.8rem + env(safe-area-inset-bottom));
 }
 /* A screen: over the end of what scrolls, above the buttons at its foot. */
 #ui[data-phone]:has(.shell.menu > .mscreen) .toasts {
@@ -871,6 +912,9 @@
   width: auto;
 }
 /* Held sideways: the name and the quiet bar on the left, what to press on the right. */
+#ui[data-phone][data-orient='landscape'] {
+  --mm-logo: min(19rem, calc((100vw - 2 * var(--space-2) - 1.2rem) / 2.25));
+}
 #ui[data-phone][data-orient='landscape'] .shell.menu > .mm {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -895,7 +939,18 @@
 }
 #ui[data-phone][data-orient='landscape'] .mm-brand p {
   padding-inline: 0.6rem;
-  font-size: 0.8125rem;
+  font-size: max(13px, min(0.8125rem, 2vw));
+}
+/* (Words that must keep to a narrow place: at a big interface size no bigger than fits.) */
+#ui[data-phone][data-orient='landscape'] :is(.mm:not(.fresh) .mm-place, .mm-week) strong {
+  font-size: min(1.15rem, 2.75vw);
+}
+#ui[data-phone][data-orient='landscape']
+  :is(.mm-place:not(.primary) small, .mm-dock button, .mm-version, .mm-notice, .toast) {
+  font-size: max(13px, min(0.8125rem, 1.9vw));
+}
+#ui[data-phone][data-orient='landscape'] .mm-continue-text small {
+  font-size: max(13px, min(0.875rem, 2.3vw));
 }
 #ui[data-phone][data-orient='landscape'] .mm .mm-place:not(.primary) .mm-place-art {
   height: clamp(2.9rem, calc(var(--vh) * 15), 5rem);
@@ -907,7 +962,7 @@
   height: clamp(5.8rem, calc(var(--vh) * 28), 9rem);
 }
 #ui[data-phone][data-orient='landscape'] .mm-place.primary small {
-  font-size: 0.875rem;
+  font-size: max(13px, min(0.875rem, 2.4vw));
 }
 #ui[data-phone][data-orient='landscape'] .mm-place.primary .mm-place-text {
   flex: 0 0 56%;

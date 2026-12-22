@@ -55,7 +55,7 @@ import {
 import { DEFAULT_FOV, type PhotoView } from './render/renderer';
 import { pickTip, type Tip } from './client/tutorial';
 import { TutorialRunner } from './client/tutorialRunner';
-import { barsClassWith, phoneLayout, widthClass } from './ui/layout';
+import { barsClassWith, besideClass, phoneLayout, SHORT_BELOW_REM, widthClass } from './ui/layout';
 import { Multiplayer, relayUrl, signalling } from './net/multiplayer';
 import {
   RegionLink,
@@ -162,6 +162,9 @@ function layoutUi(): void {
   if (phone) ui.dataset.phone = '';
   else delete ui.dataset.phone;
   ui.dataset.orient = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
+  // The menus: what stands beside them, and whether they close up.
+  ui.dataset.beside = besideClass(rem, phone);
+  ui.toggleAttribute('data-short', !phone && window.innerHeight / (16 * uiScale) < SHORT_BELOW_REM);
 }
 
 /** Whether the phone layout is on (M49), as last laid out. */

@@ -43,15 +43,15 @@ const PLACES: Record<
   MenuSub,
   { title: string; note: string; tint: Tint; art: () => JSX.Element; icon: (p: object) => JSX.Element }
 > = {
-  play: { title: 'Play', note: 'new or saved', tint: 'blue', art: PlayArt, icon: IconCompass },
+  play: { title: 'Play', note: 'New or saved', tint: 'blue', art: PlayArt, icon: IconCompass },
   multiplayer: {
     title: 'Multiplayer',
-    note: 'with friends',
+    note: 'With friends',
     tint: 'violet',
     art: FriendsArt,
     icon: IconFriends,
   },
-  create: { title: 'Create', note: 'buildings, maps', tint: 'orange', art: CreateArt, icon: IconCrane },
+  create: { title: 'Create', note: 'Make your own', tint: 'orange', art: CreateArt, icon: IconCrane },
 };
 
 /** Open one of the main menu's sub-menus in place of its main buttons, with a step in history. */
@@ -243,8 +243,7 @@ function ContinueCard({ s }: { s: SlotInfo }) {
       </span>
       <span class="mm-continue-text">
         <small class="mm-continue-say">
-          <b>Continue</b>
-          {said && <span data-testid={s.challenge && 'slot-challenge'}>{said}, </span>}
+          <b>Continue</b> {said && <span data-testid={s.challenge && 'slot-challenge'}>{said}, </span>}
           {ago(s.savedAt)}
         </small>
         <strong>{s.cityName}</strong>
@@ -386,7 +385,7 @@ export function MainMenu() {
                 <Way
                   icon={IconCompass}
                   title="New city"
-                  note="pick your land, name your town"
+                  note="Pick your land, name your town"
                   testid="main-new"
                   primary={fresh}
                   go={() => game.openScreen('newGame')}
@@ -394,7 +393,7 @@ export function MainMenu() {
                 <Way
                   icon={IconFolder}
                   title="Load city"
-                  note={slots && (slots.length ? `${slots.length} saved` : 'none saved yet')}
+                  note={slots && (slots.length ? `${slots.length} saved` : 'None saved yet')}
                   testid="main-load"
                   go={() => game.openScreen('load')}
                 />
@@ -408,7 +407,7 @@ export function MainMenu() {
                 <Way
                   icon={IconBook}
                   title="Learn"
-                  note="short lessons, a few minutes each"
+                  note="Short lessons, a few minutes each"
                   testid="main-learn"
                   go={() => game.openScreen('learn')}
                 />
@@ -419,7 +418,7 @@ export function MainMenu() {
                 <Way
                   icon={IconFriends}
                   title="Play with friends"
-                  note="one city together, or a region of your cities"
+                  note="One city together, or a region of your cities"
                   testid="main-friends"
                   hint="Build one city together, or each bring your own to a shared region: host, or join with a code"
                   go={() => game.openScreen('friends')}
@@ -427,7 +426,7 @@ export function MainMenu() {
                 <Way
                   icon={IconStopwatch}
                   title="Quick match"
-                  note="race friends in 15 to 30 minutes"
+                  note="Race friends in 15 to 30 minutes"
                   testid="main-match"
                   hint="Two to four of you, each with a small city on the same map, against the clock"
                   go={() => game.openScreen('match')}
@@ -439,7 +438,7 @@ export function MainMenu() {
                 <Way
                   icon={IconCity}
                   title="My buildings"
-                  note="make your own in the Workshop"
+                  note="Make your own in the Workshop"
                   testid="main-buildings"
                   hint="Make a building of your own in the Workshop, then try it in a small town that isn’t saved"
                   go={() => (location.href = `${location.pathname}?workshop=1`)}
@@ -447,7 +446,7 @@ export function MainMenu() {
                 <Way
                   icon={IconTerrain}
                   title="Map editor"
-                  note={isPhone() ? 'needs a tablet or a computer' : 'make and share your own maps'}
+                  note={isPhone() ? 'Needs a tablet or a computer' : 'Make and share your own maps'}
                   testid="main-editor"
                   go={() => game.openScreen('maps')}
                 />

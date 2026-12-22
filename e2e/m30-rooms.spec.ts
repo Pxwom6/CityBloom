@@ -149,8 +149,9 @@ for (const kind of ['online', 'p2p'] as const) {
     await shot(ada, `m30-${kind}-host`);
     await shot(sam, `m30-${kind}-guest`);
 
-    // Kit's game is knocked out of step: the room catches it at the next hourly check.
-    await kit.evaluate(() => window.__game!.netPerturb());
+    // Kit's game is knocked out of step: the room catches it at the next hourly check. (An id skipped,
+    // which it always sees: a spare draw of the growth stream can fall back into step within the hour.)
+    await kit.evaluate(() => window.__game!.netPerturb('id'));
     await ada.getByTestId('speed-3').click();
     await expect(ada.locator('.toast', { hasText: "Kit's game fell out of step; catching up" })).toBeVisible({
       timeout: 60_000,

@@ -21,7 +21,7 @@ import { DistrictView } from './client/districtView';
 import { OverlayController } from './client/overlay';
 import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
-import { FollowHeading } from './client/followHeading';
+import { FollowHeading, behind } from './client/followHeading';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
@@ -3007,7 +3007,7 @@ export class Game {
   }
 
   /** Where something that can be followed is this frame. */
-  private followPose(f: FollowTarget): { x: number; y: number; z: number } | null {
+  private followPose(f: FollowTarget): { x: number; y: number; z: number; heading?: number } | null {
     const r = this.renderer;
     if (f.kind === 'car') return r.traffic.car(f.id) ?? null;
     if (f.kind === 'walker') return r.pedestrians.walker(f.id) ?? null;
@@ -3102,8 +3102,14 @@ export class Game {
           note: `The ${p.follow.kind === 'vehicle' ? 'vehicle' : p.follow.kind} has arrived.`,
         });
       } else {
-        // The camera sits behind it.
-        this.followLast ??= new FollowHeading(pos.x, pos.z, c.goal.yaw);
+        // The camera sits behind it. (In a paused city it has yet to be seen moving: which way it faces will do.
+        // From wherever the view was, the camera was as likely as not inside a shop.)
+        const { heading } = pos;
+        this.followLast ??= new FollowHeading(
+          pos.x,
+          pos.z,
+          heading === undefined ? c.goal.yaw : behind(heading),
+        );
         c.follow = { x: pos.x, y: pos.y, z: pos.z, yaw: this.followLast.move(pos.x, pos.z, dt) };
       }
     }

@@ -475,6 +475,10 @@ describe('a town’s papers', () => {
     expect(new Set(letters).size).toBe(letters.length);
     const ads = issues.flatMap((i) => i.ads);
     expect(new Set(ads).size).toBe(ads.length);
+    // Nor next month's weather in the same words as last month's (three Septembers looked for one glove).
+    issues
+      .slice(1)
+      .forEach((i, k) => expect(i.weather!.next, `no. ${i.no}`).not.toBe(issues[k]!.weather!.next));
   }, 60_000);
 
   it('every event it knows has words, in peace, in war and after the bomb', async () => {

@@ -24,12 +24,13 @@ import { LANDS_WEEK } from '../data/challenges';
 import { lifeReady } from '../data/cityLife';
 import { percent } from '../data/percent';
 import { MILESTONES } from '../data/progression';
+import { SKY, placeView } from '../client/clearView';
 import type { Game } from '../game';
 import { buildingYaw } from '../render/buildings';
 import { streetOf } from '../render/festivalPlan';
 import { scoreAt } from '../render/matchDay';
 import type { FestivalNow, FestivalsReport, MatchSummary, SeasonReport } from '../sim/systems/festivals';
-import { MONTH_NAMES, TICKS_PER_HOUR, calendarSpan, dateOf } from '../sim/time';
+import { HOURS_PER_DAY, MONTH_NAMES, TICKS_PER_HOUR, calendarSpan, dateOf } from '../sim/time';
 import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGame, useGameUpdates } from './hooks';
 import { IconFestival, IconFlag } from './icons';
@@ -177,30 +178,24 @@ function useReport(game: Game, on = true): [FestivalsReport | null, () => void] 
   return [r, () => again((x) => x + 1)];
 }
 
-/**
- * Go and look: up the street the place is on, from whichever end is nearer to how the player is looking now,
- * so the houses across from it aren't in the way. `sky`: low and back, with room over the rooftops for rockets.
- */
+/** Go and look (`placeView`). */
 function watch(game: Game, at: { x: number; z: number }, civic: number, distance: number, sky = false): void {
   game.flyTo(at);
-  const c = game.world.civics.get(civic);
-  const st = c && streetOf(game.world, c, buildingYaw(c), 30);
-  let { yaw } = game.renderer.controller.goal;
-  if (st) {
-    const t = st.curve.tangentAt(st.s);
-    // (The camera stands off along (sin yaw, cos yaw); a little to the side, it sees into the park as well.)
-    const along = Math.atan2(t.x, t.z);
-    const near = (a: number) => Math.abs(Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)));
-    const ends = [along + 0.32 * st.side, along + Math.PI - 0.32 * st.side];
-    yaw = near(ends[0]!) <= near(ends[1]!) ? ends[0]! : ends[1]!;
-  }
-  game.setCamera(
-    { x: at.x, z: at.z, distance: sky ? Math.max(190, distance) : distance, yaw, tilt: sky ? -0.24 : 0 },
-    false,
-  );
+  const { yaw } = game.renderer.controller.goal;
+  game.setCamera(placeView(game.world, { ...at, civic }, distance, yaw, sky), false);
 }
 
 type Place = FestivalsReport['places'][number];
+
+/** Names for a list, no two alike: with the part of town where that tells them apart, or else counted. */
+export function tellApart(list: readonly { name: string; area: string }[]): string[] {
+  const twice = (names: string[]) => names.map((n) => names.indexOf(n) !== names.lastIndexOf(n));
+  const plain = list.map((x) => x.name);
+  const longer = twice(plain).map((dup, k) => (dup ? `${plain[k]}, ${list[k]!.area}` : plain[k]!));
+  return twice(longer).map((dup, k) =>
+    dup ? `${longer[k]} (${longer.slice(0, k + 1).filter((n) => n === longer[k]).length})` : longer[k]!,
+  );
+}
 
 /** "City park, Cooper Way", and the street that would close for it. */
 function placeWords(game: Game, p: Place): { name: string; street: string | null } {
@@ -357,9 +352,12 @@ function Bunting() {
 function OnNow({ game, now }: { game: Game; now: FestivalNow }) {
   const Pic = PICTURE[now.id];
   const end = dateOf(now.until).hour;
+  // (New Year is its fireworks: whoever goes early finds the best place to stand.)
   const sky =
     FESTIVAL.get(now.id)!.looks.includes('fireworks') &&
-    game.world.displayTick > now.until - 5 * TICKS_PER_HOUR;
+    (now.id === 'newyear' || game.world.displayTick > now.until - 5 * TICKS_PER_HOUR);
+  const big = now.size === 'big';
+  const far = sky ? (big ? SKY.big : SKY.small) : big ? 130 : 95;
   return (
     <section class="festival-now" data-fest={now.id} data-testid="festival-now">
       <span class="festival-disc">
@@ -375,12 +373,24 @@ function OnNow({ game, now }: { game: Game; now: FestivalNow }) {
       <button
         class="btn primary"
         data-testid="festival-watch"
-        onClick={() => watch(game, now, now.civic, now.size === 'big' ? 130 : 95, sky)}
+        onClick={() => watch(game, now, now.civic, far, sky)}
       >
         Watch
       </button>
     </section>
   );
+}
+
+/**
+ * How long until a celebration opens: hours on its eve, or else by the months on the calendar. (December's lights,
+ * looked at in November, were "in 2 months": it is a day and sixteen hours, which rounds to two.)
+ */
+export function waitWords(now: number, opens: number): string {
+  const left = (opens - now) / TICKS_PER_HOUR;
+  if (left < 1) return 'any minute now';
+  if (left < HOURS_PER_DAY) return `in ${calendarSpan(left)}`;
+  const months = dateOf(opens).totalMonths - dateOf(now).totalMonths;
+  return months <= 1 ? 'next month' : `in ${months} months`;
 }
 
 function Card(p: {
@@ -396,16 +406,19 @@ function Card(p: {
   const c = r.calendar.find((x) => x.id === p.id)!;
   const chosen = r.places.find((x) => x.id === c.at);
   const place = chosen ?? r.places[0];
-  const names = useMemo(() => new Map(r.places.slice(0, 60).map((x) => [x.id, placeWords(game, x)])), [r]);
+  // (Three "Pocket park, Orchid Parade" in a row, and no telling which was which.)
+  const names = useMemo(() => {
+    const list = r.places.slice(0, 60);
+    const words = list.map((x) => placeWords(game, x));
+    const apart = tellApart(
+      list.map((x, k) => ({ name: words[k]!.name, area: game.names.neighbourhood(x.x, x.z) })),
+    );
+    return new Map(list.map((x, k) => [x.id, { ...words[k]!, name: apart[k]! }]));
+  }, [r]);
   const words = place && (names.get(place.id) ?? placeWords(game, place));
   const size = c.size === 'none' ? null : c.size;
-  const left = c.next - game.world.stats.tick;
   const wait =
-    game.world.stats.festivals?.now?.id === p.id
-      ? 'on now'
-      : left < TICKS_PER_HOUR
-        ? 'about to open'
-        : `in ${calendarSpan(left / TICKS_PER_HOUR)}`;
+    game.world.stats.festivals?.now?.id === p.id ? 'on now' : waitWords(game.world.stats.tick, c.next);
   const people = place && size ? (size === 'big' ? place.wide : place.near) : 0;
   const hour = `${String(def.hour).padStart(2, '0')}:00`;
   return (
@@ -549,7 +562,7 @@ function Today({ game, m }: { game: Game; m: MatchSummary }) {
         <Shirt club={us} size={40} />
         <span>{us.name}</span>
       </div>
-      <div class="match-score">
+      <div class="club-score">
         {m.final && <em>{FINAL_NAMES[m.final]}</em>}
         <strong data-testid="match-score">{s.phase === 'before' ? 'v' : `${s.home}–${s.away}`}</strong>
         <small>{when}</small>
@@ -666,7 +679,7 @@ function Results({ s }: { s: SeasonReport }) {
   const list = s.results.slice(-4).reverse();
   if (!list.length) return null;
   return (
-    <ol class="match-results" data-testid="match-results" aria-label="Latest results">
+    <ol class="club-results" data-testid="match-results" aria-label="Latest results">
       {list.map((m) => {
         const by = m.home - m.away || (m.pens ? m.pens[0] - m.pens[1] : 0);
         const how = by > 0 ? 'win' : by < 0 ? 'loss' : 'draw';

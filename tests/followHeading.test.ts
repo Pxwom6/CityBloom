@@ -3,7 +3,7 @@
  * its heading read as half a turn one frame and minus half a turn the next.
  */
 import { describe, expect, it } from 'vitest';
-import { FollowHeading } from '../src/client/followHeading';
+import { FollowHeading, behind } from '../src/client/followHeading';
 
 const FRAME = 1 / 60;
 
@@ -49,5 +49,18 @@ describe('the follow camera’s heading', () => {
     const yaw = f.yaw;
     for (let i = 0; i < 600; i++) f.move(0.24 * 119, 0, FRAME);
     expect(f.yaw).toBeCloseTo(yaw, 3);
+  });
+
+  it('starts behind what it follows by the way it faces, where a paused city shows no movement', () => {
+    for (const heading of [0, 1, Math.PI / 2, 2.5, -2]) {
+      const still = new FollowHeading(0, 0, behind(heading));
+      expect(still.move(0, 0, 0.016)).toBeCloseTo(behind(heading), 9);
+      // And as it walks on, the view has nowhere to swing to.
+      const f = new FollowHeading(0, 0, behind(heading));
+      let yaw = 0;
+      for (let k = 1; k < 60; k++)
+        yaw = f.move(Math.cos(heading) * k * 0.05, Math.sin(heading) * k * 0.05, 0.016);
+      expect(Math.cos(yaw - behind(heading))).toBeCloseTo(1, 6);
+    }
   });
 });

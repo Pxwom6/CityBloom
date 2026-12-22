@@ -214,6 +214,7 @@
   );
 }
 .sticker-page[data-page='disasters'] {
+  --ink: color-mix(in srgb, var(--page) 7%, transparent);
   background-image:
     linear-gradient(135deg, var(--ink) 25%, transparent 25%),
     linear-gradient(225deg, var(--ink) 25%, transparent 25%);
@@ -261,6 +262,7 @@
     10px 10px;
 }
 .sticker-page[data-page='silly'] {
+  --ink: color-mix(in srgb, var(--page) 6%, transparent);
   background-image: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0);
   background-size: 36px 36px;
 }
@@ -366,6 +368,13 @@
   width: 6.2rem;
   height: 6.2rem;
   margin-bottom: 1px;
+}
+/* (A laptop's window: a page and what is nearly won fit without scrolling.) */
+@media (max-height: 860px) {
+  #ui:not([data-phone]) .sticker-place {
+    width: 5.2rem;
+    height: 5.2rem;
+  }
 }
 .sticker-cell.won .sticker-place {
   transform: rotate(var(--lean));
@@ -555,6 +564,15 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+/* What is nearly won is at hand however long its page: it stays at the panel's foot. */
+#ui:not([data-phone]) .sticker-nearly {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow:
+    0 -6px 10px -4px rgba(40, 30, 10, 0.18),
+    0 0 0 4px var(--color-surface-strong);
 }
 .sticker-mini {
   flex: none;

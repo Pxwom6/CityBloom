@@ -120,6 +120,11 @@ describe('the words', () => {
     expect(linesFor(DIARY.highSchool, 'teen').length).toBeGreaterThan(0);
   });
 
+  it('no factor is given words twice: only the first would ever be said', () => {
+    const on = MIND.map((m) => m.on.source);
+    expect(on.filter((x, k) => on.indexOf(x) !== k)).toEqual([]);
+  });
+
   it('there are words for every factor a home can have, bar the sick, who are left in peace', () => {
     const src = readFileSync('src/sim/systems/happiness.ts', 'utf8');
     const labels = [...src.matchAll(/label:[^'\n]*'([^']+)'(?:[^'\n]*'([^']+)')?/g)]
@@ -289,6 +294,38 @@ describe('the people of a town', () => {
       const { text } = page.people.mind(p, dark);
       if (stageOf(p.age) !== 'tiny')
         expect(MIND.find((m) => m.lines.some((l) => say(l) === text))!.on.test('No power'), text).toBe(true);
+    }
+  });
+
+  it('introductions are to other parts of town, and nobody meets the mayor in another’s words', async () => {
+    const page = new PeoplePage(town());
+    const view = { x: 250, z: 850 };
+    Object.assign(page.game, {
+      flyTo: (at: { x: number; z: number }) => Object.assign(view, at),
+      select: () => {},
+    });
+    const poses: { tilt?: number }[] = [];
+    Object.assign(page.game.renderer, {
+      // (Looking low over the rooftops, as Watch leaves the view after fireworks.)
+      controller: { current: view, goal: { yaw: 0.4, tilt: -0.24 }, setPose: (p: object) => poses.push(p) },
+    });
+    const doors: { x: number; z: number }[] = [];
+    for (let k = 0; k < FOLLOW.most; k++) {
+      const p = await page.people.introduce();
+      expect(p, `introduction ${k}`).toBeTruthy();
+      expect(page.people.follow(p!.id)).toBe(true);
+      const { x, z } = page.sim.state.buildings.get(p!.id.home)!;
+      doors.push({ x, z });
+    }
+    // Each door is looked at from above the ones in front of it.
+    expect(poses.length).toBe(FOLLOW.most);
+    for (const p of poses) expect(p.tilt).toBeGreaterThanOrEqual(0);
+    // The second is not the next door along.
+    expect(Math.hypot(doors[1]!.x - doors[0]!.x, doors[1]!.z - doors[0]!.z)).toBeGreaterThan(200);
+    for (const kind of ['met', 'movedIn'] as const) {
+      const lines = page.people.followed.flatMap((f) => f.diary.filter((e) => e.kind === kind));
+      expect(lines.length).toBeGreaterThan(3);
+      expect(new Set(lines.map((e) => e.line)).size, kind).toBe(lines.length);
     }
   });
 

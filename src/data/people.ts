@@ -175,11 +175,18 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
       kid('The lights are off, so we’re camping in the front room!'),
     ],
   },
-  { on: /power shortage/i, lines: [grown('The lights keep flickering. Very spooky. That will do now.')] },
+  {
+    on: /power shortage/i,
+    lines: [
+      grown('The lights keep flickering. Very spooky. That will do now.'),
+      grown('The toaster and the telly have to take turns.'),
+    ],
+  },
   {
     on: /no water|water shortage/i,
     lines: [
       grown('Nothing comes out of the taps but a sort of cough.'),
+      grown('No water, so no washing up. I’m trying to look upset about it.'),
       kid('I don’t have to have a bath. This is the best day.'),
     ],
   },
@@ -187,6 +194,7 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
     on: /sewage/i,
     lines: [
       grown('Something is up with the drains. We don’t discuss it at dinner.'),
+      grown('We’ve bought a lot of candles. The sort that smell of something else.'),
       kid('Our whole street smells and for once it isn’t me.'),
     ],
   },
@@ -195,6 +203,8 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
     lines: [
       grown('The tap water has gone an interesting colour. I’m having squash.'),
       grown('The tea tastes of pond. A nice pond, but still.'),
+      grown('We’re boiling everything now. Even the squash.'),
+      grown('There are bits in the tap water. I’ve started to recognise them.'),
       kid('Our bath water is a potion now.'),
     ],
   },
@@ -295,8 +305,6 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
       old('There’s a bench in that park with my name on it. Not officially.'),
     ],
   },
-  { on: /festival nearby/i, lines: ['There’s bunting up! I do like bunting.'] },
-  { on: /beach nearby/i, lines: ['There’s still sand in my shoes. Worth it.'] },
   {
     on: /polluted air/i,
     lines: [
@@ -362,6 +370,7 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
   {
     on: /festival nearby/i,
     lines: [
+      'There’s bunting up! I do like bunting.',
       grown('There’s a band outside. We’ve given up on the television.'),
       grown('I only went out for milk, and I’ve come home with a prize.'),
       kid('I can smell sausages and hear a DRUM.'),
@@ -378,6 +387,7 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
   {
     on: /beach nearby/i,
     lines: [
+      'There’s still sand in my shoes. Worth it.',
       grown('There’s sand in the hall. There’s always sand in the hall. I don’t mind.'),
       grown('It’s five minutes to the beach, and forty to find the towel.'),
       kid('I’m nearly all sand.'),
@@ -523,11 +533,23 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     grown('The mayor stopped to talk on {street}. I mentioned the bins. I always mention the bins.'),
     kid('I met the MAYOR on {street}! I showed them my best stick.'),
     kid('The mayor said hello to me on {street}. I told them my fact about sharks.'),
+    grown('Met the mayor on {street}. I had a whole speech ready. I said “nice weather”.'),
+    grown('The mayor waved to me on {street}. I was halfway through a yawn. It’s done now.'),
+    grown(
+      'Shook hands with the mayor on {street}. They have the hands of somebody who draws a lot of roads.',
+    ),
+    grown('Met the mayor on {street}. I told them it wants a bench. I think it went in.'),
   ],
   movedIn: [
     grown('Moved in to {street}. The kettle was unpacked first, as is right.'),
     grown('Moved in to {street}. Nine boxes say KITCHEN. None of them is the kitchen.'),
     kid('We live on {street} now. I’ve bagsied the best bedroom.'),
+    grown('Moved in to {street}. Three neighbours came to say hello, and one cat. The cat has stayed.'),
+    grown(
+      'Moved in to {street}. The sofa wouldn’t go through the door, and then it did. We don’t discuss how.',
+    ),
+    grown('Moved in to {street}. Had chips for tea, off a box, on the floor. Best meal in years.'),
+    grown('Moved in to {street}. I’ve tried every light switch twice. One of them does nothing at all.'),
   ],
   birthday: [
     grown('{age} today. I asked for no fuss and got exactly the right amount of fuss.'),

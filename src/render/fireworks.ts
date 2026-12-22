@@ -184,6 +184,8 @@ export class Fireworks {
   readonly lightColour = new Color();
   /** Sparks in the sky (its stats). */
   alive = 0;
+  /** Shells at their widest just now: what a photographer waits for. */
+  bloom = 0;
   private mat: ShaderMaterial;
   private geo: InstancedBufferGeometry;
   private bursts: (Burst | null)[] = new Array<Burst | null>(BURSTS).fill(null);
@@ -245,6 +247,7 @@ export class Fireworks {
     this.bursts.fill(null);
     this.mesh.visible = false;
     this.alive = 0;
+    this.bloom = 0;
     this.light = 0;
     this.next = 0;
   }
@@ -269,6 +272,7 @@ export class Fireworks {
     }
     this.light = Math.max(0, this.light);
     let alive = 0;
+    this.bloom = 0;
     let light = 0;
     const ages = u.uAge!.value as Vector4[];
     for (const [i, b] of this.bursts.entries()) {
@@ -286,6 +290,7 @@ export class Fireworks {
         continue;
       }
       alive += this.sparks / BURSTS;
+      if (age > 0.3 && age < b.life * 0.6) this.bloom++;
       if (age >= 0 && !soft) {
         const glow = Math.max(0, 1 - age / 0.7) ** 2;
         if (glow > light) {

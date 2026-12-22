@@ -133,6 +133,9 @@ export function festivalWords(id: FestivalId): string {
   return name.endsWith(' Day') ? name : `the ${name}`;
 }
 /** Whether its name is of several things: "the Winter lights are over". */
+/** How long the rockets go up for at the end of a festival that has them (ticks). */
+export const rocketsLast = (id: FestivalId, big: boolean): number =>
+  id === 'newyear' ? (big ? 270 : 150) : big ? 130 : 80;
 export const festivalPlural = (id: FestivalId): boolean => FESTIVAL.get(id)!.name.endsWith('s');
 
 /**

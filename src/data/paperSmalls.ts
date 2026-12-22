@@ -643,9 +643,28 @@ export const SKIES: Readonly<Record<WeatherKind, readonly string[]>> = {
 export const OUTLOOK: Readonly<
   Record<'warmer' | 'same' | 'colder' | 'cooler' | 'nuclear', readonly string[]>
 > = {
-  warmer: ['Next month: warmer.', 'Next month: one jumper fewer.'],
-  same: ['Next month: more of this.', 'Next month: much the same, on a different page.'],
-  colder: ['Next month: colder.', 'Next month: find the other glove.'],
-  cooler: ['Next month: not quite so warm.', 'Next month: cooler, but no need to tell your coat.'],
+  warmer: [
+    'Next month: warmer.',
+    'Next month: one jumper fewer.',
+    'Next month: milder. Coats may be left open.',
+    'Next month: warm enough to complain about.',
+  ],
+  same: [
+    'Next month: more of this.',
+    'Next month: much the same, on a different page.',
+    'Next month: see above.',
+    'Next month: no change, and none given.',
+  ],
+  colder: [
+    'Next month: colder.',
+    'Next month: find the other glove.',
+    'Next month: bring the plants in.',
+    'Next month: like this, but in a scarf.',
+  ],
+  cooler: [
+    'Next month: not quite so warm.',
+    'Next month: cooler, but no need to tell your coat.',
+    'Next month: a shade cooler, and more shade.',
+  ],
   nuclear: ['Next month: cold. Look in on each other.'],
 };

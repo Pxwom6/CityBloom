@@ -1085,13 +1085,20 @@ body {
   accent-color: var(--color-accent);
 }
 
+/*
+ * What a panel leaves for the tools below it: the toolbar, and the options of the tool in hand (or an open menu)
+ * when it has any. A panel lay over half of the road tool's roads.
+ */
+#ui {
+  --tools-room: max(var(--toolbar-height), var(--toolbar-stack, 0px) + var(--space-3));
+}
 /* Inspector */
 .inspector {
   position: absolute;
   top: calc(var(--topbar-height) + var(--space-5));
   right: var(--space-3);
   width: 20rem;
-  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 4rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--tools-room) - 4rem);
   overflow: auto;
   padding: var(--space-3) var(--space-4);
   z-index: var(--z-panel);
@@ -1604,7 +1611,7 @@ body {
   top: calc(var(--topbar-height) + var(--space-5));
   left: var(--space-3);
   width: 27rem;
-  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 4rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--tools-room) - 4rem);
   display: flex;
   flex-direction: column;
   z-index: var(--z-panel);
@@ -2116,7 +2123,7 @@ body {
   width: 25rem;
   /* A phone held upright is narrower than the panel (M33). */
   max-width: calc(100vw - 2 * var(--space-3));
-  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 4rem);
+  max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--tools-room) - 4rem);
   display: flex;
   flex-direction: column;
   z-index: var(--z-panel);
@@ -2352,9 +2359,6 @@ body {
 .city-btn {
   padding: var(--space-1) var(--space-2);
 }
-.city-btn.active {
-  background: var(--color-accent-soft);
-}
 .milestone-card {
   padding: var(--space-3);
   border: 1px solid var(--color-border);
@@ -2382,6 +2386,8 @@ body {
   margin: var(--space-2) 0 0;
   padding-left: 1.2em;
   columns: 2;
+  /* (Room for the second column's bullets, which hang to the left of it.) */
+  column-gap: 1.8em;
   font-size: var(--font-size-xs);
 }
 .city-stats {
@@ -3967,6 +3973,12 @@ body {
   max-width: min(36rem, calc(100vw - 2rem));
   pointer-events: auto;
   font-size: var(--font-size-sm);
+}
+/* (Beside an open panel, as the guide's cards are: the City panel lay over the raiders and the button to see them.) */
+#ui:is([data-width='m'], [data-width='l']):has(aside.panel:is(.advisors, .budget)) .battle-bar {
+  left: calc(28rem + 2 * var(--space-3));
+  transform: none;
+  max-width: min(36rem, calc(100vw - 28rem - 3 * var(--space-3)));
 }
 .battle-sides {
   display: flex;

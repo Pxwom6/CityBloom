@@ -589,7 +589,8 @@
 }
 .learn-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(13.5rem, 100%), 1fr));
+  /* (Five across on a laptop: all nine in sight.) */
+  grid-template-columns: repeat(auto-fill, minmax(min(11.4rem, 100%), 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: 0;

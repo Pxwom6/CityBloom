@@ -960,12 +960,24 @@ export const TIPS: Tip[] = [
   },
   // City Life.
   {
-    // The first issue is out.
+    // A street's worth of people, and nobody followed yet.
+    id: 'people',
+    text:
+      'Everybody here has a name. Click a home, a car or somebody in the street to meet them, and press ' +
+      'Follow: they keep a diary, and you are in it.',
+    touch:
+      'Everybody here has a name. Tap a home, a car or somebody in the street to meet them, and press ' +
+      'Follow: they keep a diary, and you are in it.',
+    when: (g) =>
+      lifeReady('people') && !g.readOnly && g.world.stats.population >= 150 && !g.life.people.followed.length,
+  },
+  {
+    // An issue is out and hasn't been opened (whoever has read one needs no telling).
     id: 'paper',
     text:
       'Your town has a newspaper. It comes out at the end of every month, and prints only what really ' +
       'happened, biscuits aside. The newspaper button in the top bar opens it; Share makes a picture of the page.',
-    when: (g) => lifeReady('paper') && g.life.paper.issues.length > 0,
+    when: (g) => lifeReady('paper') && g.life.paper.unread,
   },
   {
     // Big enough to hold a festival, somewhere to hold it, and none chosen.

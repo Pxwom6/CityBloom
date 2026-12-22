@@ -264,12 +264,16 @@ describe('the desert', () => {
     }
   });
 
-  it('gives a pump by the highway a third of its best and a river pump all of its own', () => {
+  it('gives a pump at the old well by the highway its best, one further on a third, a river pump all its own', () => {
     for (const seed of SEEDS.slice(0, 5)) {
       const sim = Sim.create({ seed, preset: 'desert' });
       const hw = sim.state.net.nodes.get(sim.state.highway.connect)!;
-      const by = pumpWouldGive(sim, CIVIC.get('pump')!, hw.x + 200, hw.z + 20)!;
-      expect(by.water / by.of, seed).toBeLessThan(0.45);
+      const share = (dx: number) => {
+        const by = pumpWouldGive(sim, CIVIC.get('pump')!, hw.x + dx, hw.z + 20)!;
+        return by.water / by.of;
+      };
+      expect(share(100), seed).toBeGreaterThan(0.85);
+      expect(share(300), seed).toBeLessThan(0.45);
       let x = hw.x;
       while (!sim.terrain.isWater(x + 8, hw.z)) x += 8;
       const r = sim.dispatch({

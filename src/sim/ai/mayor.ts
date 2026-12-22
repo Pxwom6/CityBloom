@@ -366,8 +366,8 @@ export class Player {
   }
 
   /**
-   * In the desert a groundwater pump gives a fifth of its best: a street to the river and a river pump
-   * instead. Whether the matter is in hand (built, or being saved for with the taps still running).
+   * In the desert a groundwater pump away from the old well gives a fifth of its best: a street to the river
+   * and a river pump instead. Whether the matter is in hand (built, or being saved for with the taps still running).
    */
   private riverPump(short: boolean): boolean {
     const def = CIVIC.get('riverpump')!;
@@ -409,9 +409,7 @@ export class Player {
     if (this.strategy === 'careful' && this.sim.reached(8_000) && !this.districts.some((d) => d.quarter))
       quarter = true;
     const next = this.nextSlot();
-    // (In the desert the way to the river's water comes before a second district.)
-    const water = this.land === 'desert' && this.districts.length && !this.count('riverpump') ? 14_000 : 0;
-    if (!next || this.sim.state.treasury < this.districtCost() + 2_000 + this.holdBack + water) return false;
+    if (!next || this.sim.state.treasury < this.districtCost() + 2_000 + this.holdBack) return false;
     while (this.order[this.districts.length] !== next) {
       const [si, sj] = this.order[this.districts.length]!;
       this.districts.push({ i: si, j: sj, segs: [], dead: true });

@@ -142,7 +142,10 @@ export function challengeFor(week: number): ChallengeDef {
     week >= LANDS_WEEK &&
     Rng.fromSeed(`citybloom:lands:${week}`).next() < LANDS_SHARE
   ) {
-    const lands = CHALLENGE_LANDS.filter((m) => twist !== 'budget' || m.budget);
+    // (A small map's 650 m of an island is mostly beach: that twist goes to the desert.)
+    const lands = CHALLENGE_LANDS.filter(
+      (m) => (twist !== 'budget' || m.budget) && (twist !== 'smallMap' || m.preset !== 'islands'),
+    );
     if (lands.length) map = pick(lands);
   }
   const preset = map.preset;

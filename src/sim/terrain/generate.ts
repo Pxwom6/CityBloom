@@ -17,6 +17,7 @@ import {
   oasis,
   shoreIn,
   washAt,
+  wellAt,
   type LandLayout,
   type LandNoise,
 } from './lands';
@@ -282,7 +283,7 @@ export class TerrainGen {
   /** Forest density in [0, 1] from noise (before slope/water masking). */
   forestNoise(x: number, z: number): number {
     const p = this.params;
-    if (p.land) return landForest(p.land, this.nLand, this.nForest, x, z, p.river);
+    if (p.land) return landForest(p.land, this.nLand, this.nForest, x, z, p.river, p.highway.connectZ);
     return smoothstep(0.02, 0.42, this.nForest.fbm(x / 380 + 900, z / 380 - 300, 4));
   }
 
@@ -295,7 +296,8 @@ export class TerrainGen {
     if (!l) return null;
     const away =
       dist ?? (l.kind === 'desert' ? bankOut(l, this.nLand, this.params.river!, x, z) : this.shoreIn(x, z));
-    return landWater(l, away, this.resourceNoise('water', x, z));
+    const well = l.kind === 'desert' ? wellAt(this.nLand, this.params.highway.connectZ, x, z).water : 0;
+    return landWater(l, away, this.resourceNoise('water', x, z), well);
   }
 
   /**
@@ -308,7 +310,10 @@ export class TerrainGen {
     const bank = bankOut(l, this.nLand, this.params.river!, x, z);
     const out = DMath.hypot(Math.max(0, -x, x - MAP_SIZE), Math.max(0, -z, z - MAP_SIZE));
     return {
-      green: oasis(this.nLand, bank, x, z),
+      green: Math.max(
+        oasis(this.nLand, bank, x, z),
+        wellAt(this.nLand, this.params.highway.connectZ, x, z).green,
+      ),
       wash: washAt(l, this.nLand, x, z)?.k ?? 0,
       dunes: Math.min(1, dunesAt(l, this.nLand, x, z, out)),
     };

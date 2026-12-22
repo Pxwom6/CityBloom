@@ -12,8 +12,12 @@ import { formatInt } from '../sim/dmath';
  */
 export function unlocksAt(population: number, war = false): string[] {
   const out: string[] = [];
-  if (population > 0 && population === DENSITY_UNLOCK_POPULATION[1]) out.push('Medium-density zones');
-  if (population > 0 && population === DENSITY_UNLOCK_POPULATION[2]) out.push('High-density zones');
+  // Denser buildings grow by themselves on the zones there are, as big as the road allows: there is no
+  // zone of theirs to look for in the zone tool.
+  if (population > 0 && population === DENSITY_UNLOCK_POPULATION[1])
+    out.push('Bigger buildings along streets and avenues');
+  if (population > 0 && population === DENSITY_UNLOCK_POPULATION[2])
+    out.push('Tall buildings along avenues and boulevards');
   for (const r of Object.values(ROAD_TYPES))
     if (r.buildable && r.unlockPopulation === population && population > 0) out.push(r.name);
   for (const d of CIVIC_DEFS)

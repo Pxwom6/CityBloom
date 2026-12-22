@@ -73,6 +73,48 @@ holds the phase's end too. Reasons for every call are in `docs/DECISIONS.md`, "P
 brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 5 is complete and
 merged (its notes stay below and in git).
 
+## City Life (December 2026)
+The next content update, six features the owner picked. Branch `city-life`, on top of the polish update; one pull request
+into `main`, which the owner merges. The brief is `docs/plans/city-life.md`, how the work was split
+`docs/plans/city-life-parts.md`, reasons in `docs/DECISIONS.md`, "City Life". Save version 35, protocol 10.
+
+- [x] 1 Residents with names: meet anyone in the street or at home; follow six, each with a diary
+- [x] 2 The town newspaper: an issue a month of what really happened, with a picture, to share
+- [x] 3 Festivals and match days: six celebrations to choose, a club with a season of its own
+- [x] 4 Life on the water: ferries, a beach to paint, a marina, a fishing pier, boats
+- [x] 5 The sticker book: 69 drawn stickers on 12 pages, and 21 looks they unlock
+- [x] 6 Two new lands: Islands and Desert (a well by the highway, flash floods), a tropical and an arid climate
+- [x] Joined up: the paper, the diaries, the stickers and the tips speak of each other; a Learn lesson, "City life"
+- [x] Friends, the weekly challenge, speed, balance and phones checked as a whole; the code read by somebody new; played
+  by fresh eyes on a phone
+- [ ] Played by fresh eyes on a laptop (fixes coming in)
+- [ ] An island joined only by a ferry grows (it doesn't yet, though the land promises boats)
+
+**Challenges:** runs recorded on the live build replay. Weeks before 56 (1 February 2027) are played without City Life;
+from then the new lands join in. Weeks 56 to 107: the mayor wins 52 of 52, and 52 of 52 replay.
+
+**Performance** (`polish` and `city-life` back to back, the owner's Mac; ms):
+
+| | `polish` | `city-life` |
+| --- | --- | --- |
+| 100,000 sim, month 6, average tick (two runs) | 0.291, 0.259 | 0.281, 0.252 |
+| High: overview / city / street | 8.2 / 13.3 / 11.3 | 8.2 / 12.8 / 11.0 |
+| Phone: overview / city / street | 3.45 / 2.7 / 1.7 | 3.15 / 2.6 / 1.7 |
+| 20,000 town's memory on a phone (budget 700 MB) | 447 MB | 437 MB, 507 with everything in it |
+| First download, gzipped | 1,844 KB | 2,057 KB |
+
+A 100,000 city with everything in it: 0.716 ms a tick (0.681 without), worst 6.34. What a scene adds at High (budget
+0.5) and on Phone: beach 0.24 and 0.08, New Year 0.19 and 0.07, cup final 0.18 and 0.12, street fair 0.18 and 0.08, a
+match 0.13 and 0.19. **Over budget:** a match and a final on Phone cost more than a third of High; finding the ways of 16
+or more piers takes up to 33 ms (15); the download is 12 % bigger.
+
+**Balance** (careful mayor, 20 years): the old lands are as they were, line for line. Islands 19,707 residents, $1.59M,
+81 %; Desert 38,206, $0.46M, 72 %. All six festivals held big cost a 23,000 town about $3,200 a month of its $115,000.
+
+**Known and left:** a town by the highway on Tough in the desert is slow (384 residents at three years, 879 by the
+river). Friends don't see each other's sticker looks. A renamed city's battle reports keep the founding name. Nothing was
+tried on a real iPhone.
+
 ## Fit and finish (the polish update, December 2026)
 The owner asked for "a massive polish update: see what seems odd/glitchy and fix them", with the map picker and every
 menu that needs it done again. Branch `polish` (from `main` at PR #27's merge), one pull request into `main`, which the

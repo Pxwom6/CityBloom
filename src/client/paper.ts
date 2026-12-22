@@ -313,7 +313,9 @@ export function furnish(
   );
   const to = outlook(s, issue.month);
   // (Nobody needs the other glove in a month that will be warm all the same.)
-  const next = OUTLOOK[to === 'colder' && log.low >= 14 ? 'cooler' : to];
+  const next = rested(OUTLOOK[to === 'colder' && log.low >= 14 ? 'cooler' : to], (w) =>
+    before.findIndex((i) => i.weather?.next === w),
+  );
   if (log.high > -Infinity)
     issue.weather = {
       kind,

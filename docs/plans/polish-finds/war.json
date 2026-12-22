@@ -1,0 +1,252 @@
+[
+ {
+  "id": "wiped-out-raid-counts-as-lost",
+  "title": "I knocked out every raider, lost nobody, and the game says they won and my war score went down",
+  "kind": "fairness",
+  "severity": "high",
+  "seen": true,
+  "steps": "From /private/tmp/claude-502/s/809116379109/scratchpad/hunt: `sh bq.sh node w/war/win.mjs 30 0` (1280x800). It loads w/war/armed.citybloom (seed port, coast, rivals on; HQ, barracks, depot, 2 bunkers, anti-air, 4 infantry, 2 tanks, 1 artillery), declares War on Elmcombe, waits 13 h, sets the rival's forces to 30, sends a raid, then opens Reports and Diplomacy. The other way round: w/war/map.mjs (a staged live attack) ends with my force at 0 of 6 and the defenders at 7 of 7, and the banner reads 'the attackers hit their targets'.",
+  "why": "The report lists 'Their force: 2 of 2 knocked out. Our units lost: none' under the headline 'Elmcombe's raiders hit military buildings'. The notice says they 'struck their target and left', though nobody left. The war card then shows 'Score -9 after 1 battle'. A perfect defence reads as a defeat and pushes the city towards capitulation.",
+  "files": [
+   "src/sim/battle/battle.ts:1724",
+   "src/sim/systems/diplomacy.ts:647",
+   "src/sim/systems/diplomacy.ts:592",
+   "src/game.ts:1755",
+   "src/ui/Battle.tsx:238"
+  ],
+  "fix": "One objective down out of six makes the outcome 'raided', even with no attacker left. Leave the battle itself alone, because its version and goldens are pinned. In homeBattleFacts and scoreAwayBattle, count a raid whose whole force was knocked out as beaten off unless at least half its objectives fell. In game.ts battleReport and in ReportCard, say 'Elmcombe's raid was wiped out, but it wrecked a bunker'. Test in tests/war/diplomacy.test.ts: a report with theirLost = theirTotal, no units of ours lost and 1 of 6 objectives down must raise the city's score, and the headline must not say 'and left'. It scores -9.4 today. The M36 golden may need a deliberate rewrite.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/win-30-0.png (score: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/win-30-0d.png; attacker's side: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/m-att2.png)",
+  "verdict": null
+ },
+ {
+  "id": "tanks-inside-each-other",
+  "title": "The enemy tanks are parked inside one another, like one long tank with three turrets",
+  "kind": "visual",
+  "severity": "high",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/stack.mjs`: load w/war/armed.citybloom, advance to 09:00, cheat raidIn hours 1, play at 1x and frame the attackers. Two of the four tanks are at exactly (56.5, 825). In a full raid sampled from the page (w/war/seq.mjs), 144 of 234 samples had two attacking tanks less than 4 m apart, most often on the very same spot with an infantry squad inside them too.",
+  "why": "Players zoom in to watch the fight, and four tanks show as a merged caterpillar on the grass median of the avenue. The bar says 4 of 6 but only three can be counted.",
+  "files": [
+   "src/sim/battle/battle.ts:685",
+   "src/sim/battle/battle.ts:313",
+   "src/render/units.ts:527",
+   "src/render/units.ts:547"
+  ],
+  "fix": "The battle keeps every land unit on the road's centre line with nothing between them (placeOnRoad). Fix it in drawing only, so replays and goldens don't move: in battlePoses give each land unit a steady sideways offset from its id (a lane either side, off the median), and push apart units of a side closer than their length along the heading. Start its tracers from the same offset. Test beside tests/war/units.test.ts: two tanks at one battle position must be drawn at least a tank's width apart. Today the distance is 0.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/st1.png",
+  "verdict": null
+ },
+ {
+  "id": "notices-swallowed-in-a-raid",
+  "title": "Nobody told me the dome had popped, and the bell says the same bunker was damaged six times",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/pop.mjs`: load w/war/big.citybloom, cheat superReady, stageBattle('robot'), play at 1x to the end, then open the bell.",
+  "why": "The one moment that matters with a 2 million dollar dome, its giving way, is never announced. The bell reads 'The dome shield rises over the city! (x2)', the opposite of what happened. It also reads 'The bunker was damaged and is offline for repairs. (x6)' when several different buildings were hit, so a player can't learn that the depot or a power plant is down.",
+  "files": [
+   "src/game.ts:1692",
+   "src/game.ts:1704",
+   "src/game.ts:1843",
+   "src/game.ts:2060",
+   "src/game.ts:2062"
+  ],
+  "fix": "Game.notice folds everything of one kind: no toast within 20 s, and one log line within 60 s that keeps the first text. Domes rising, popping, charging and draining share the kind 'dome', and every damaged building shares 'civicDamaged'. Fold only when the text is the same too, or give each its own kind (domeRaised, domePopped, civicDamaged:<id>). For many buildings hit at once, use one line that names them. Test: notice('dome', 'rises') followed a second later by notice('dome', 'popped') must leave two log entries and two toasts. Today it leaves one of each.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/pop-log.png (log text read from the page: 'The dome shield rises over the city! (\u00d72)'; no 'popped' among the toasts)",
+  "verdict": null
+ },
+ {
+  "id": "phone-battle-bar-hidden",
+  "title": "On a phone I can't see who is winning: the top bar covers the line with both sides",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/meas.mjs phone` and `sh bq.sh node w/war/phone.mjs` (390x844 upright, touch, phone quality): load w/war/armed.citybloom, raidIn 1 h, wait for the battle.",
+  "why": "The battle bar's first line, 'Elmcombe: 4 of 6 against Wartown: 7 of 7', is the only thing that says how the fight is going, and it sits entirely behind the top bar. All that shows is a column of building names with bars.",
+  "files": [
+   "src/ui/styles/main.css:4657",
+   "src/ui/Battle.tsx:78"
+  ],
+  "fix": "The bar's top is a fixed 3.6rem plus a gap, while every other panel uses var(--topbar-height). Use calc(var(--topbar-height) + var(--space-3)), and on a phone make it the full width with the targets in two or three columns. The live-battle bar shares the rule, and its top edge is covered too. The branch has since shortened the chip's words, which may save a row, but the attacker's line at 99-116 px would still be under a two-row bar that ends at 113. Test in e2e/m49-phone or fix-layout: during a raid at 390x844, elementFromPoint at battle-attacker must be the battle bar. Today it is the top bar.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/pp-battle2.png; measured top bar 4-165 px, battle bar from 90 px, attacker line 99-116, defender line 124-142",
+  "verdict": null
+ },
+ {
+  "id": "follow-does-not-follow",
+  "title": "'Follow the fighting' jumps once and then leaves me looking at an empty road",
+  "kind": "bug",
+  "severity": "medium",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/chip.mjs`: raid on w/war/armed.citybloom, press Follow the fighting (battle-follow) as the battle starts, play at 1x for 9 s.",
+  "why": "The button says Follow. The camera flies to the raiders at the map edge and stays there while they drive about 140 m on into town, so within two seconds the fight is off screen. The same single jump is made when watching a replay.",
+  "files": [
+   "src/game.ts:3002",
+   "src/game.ts:3022",
+   "src/game.ts:3284"
+  ],
+  "fix": "followBattle sets one camera pose and also clears `following`. Keep a followingBattle flag that re-aims the camera smoothly about once a second at the same group (keeping the player's yaw, tilt and zoom), until the player pans or the battle ends, and show the button pressed while it is on. Test in e2e/m35-battle: 5 s of play after the click, the camera target is within 60 m of the attackers' centre. Today it is about 139 m away.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/k-f6.png; camera fixed at (-65, 825) while the attackers' centre went from x = -23 to x = 74",
+  "verdict": null
+ },
+ {
+  "id": "empty-bunkers-say-nothing",
+  "title": "My bunkers and radar have nobody in them, and nothing tells me they don't work or why",
+  "kind": "words",
+  "severity": "medium",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/bigtabs.mjs`: load w/war/big.citybloom (3,997 residents, 1,000 military posts, 517 filled) and click the bunker, radar, interceptor, shield generator and airfield.",
+  "why": "The bunker shows 'Staff 0 of 8' and, two lines down, 'Defends against land forces, 120 m round about'. The radar shows 'Staff 0 of 20' and 'sees forces coming 3 km out'. An unmanned defence does nothing in a raid, but the panel reads as if it works, and no advisor mentions it. The real rule, that the forces may take only a quarter of the city's workers, appears only at a base that has a unit in training.",
+  "files": [
+   "src/sim/systems/war.ts:1261",
+   "src/sim/systems/war.ts:1269",
+   "src/ui/Military.tsx:84",
+   "src/ui/Military.tsx:106",
+   "src/ui/Military.tsx:731"
+  ],
+  "fix": "Return the same short-of-staff or short-of-power reason for any military building below WAR.minStaffed, not only while training. Show it as a red line under Staff, such as 'Not manned: it won't fight. The forces may take 350 of the city's workers and the bases want 1,000', and grey out the Defends and Radar rows. Put the quarter rule in the Readiness tab's reason too. Test: militaryDetails for an unstaffed bunker with no training must carry a reason. Today it is null.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/mi.png (bunker and radar at the top left)",
+  "verdict": null
+ },
+ {
+  "id": "city-ignores-the-battle",
+  "title": "Cars drive through the tanks and people say 'Business is booming!' in the middle of a battle",
+  "kind": "feel",
+  "severity": "medium",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/meas.mjs` (1280x800) counts drawn cars within 3 m of a tank, truck or gun during a raid on w/war/armed.citybloom. For the thoughts, `sh bq.sh node w/war/robot.mjs` (the giant robot stomping through town).",
+  "why": "The sirens say residents head for the shelters, yet the street under fire keeps its rush hour: 99 cars and 56 walkers were out, and cars pass straight through the tanks and burnt wrecks. The thoughts card shows 'Business is booming!', 'I can walk to work!' and 'Good to have the fire station close.' It makes the battle look pasted on top of the town.",
+  "files": [
+   "src/render/traffic.ts:360",
+   "src/render/pedestrians.ts:1",
+   "src/sim/systems/thoughts.ts:110",
+   "src/sim/systems/thoughts.ts:120"
+  ],
+  "fix": "Page side only. While world.battle is on, don't start cars or walkers on streets within about 150 m of a standing battle unit, stop cars that reach one, and send walkers indoors. In the thoughts card, swap cheerful lines for a few siren lines while a battle is on. Test: with a battle unit on a segment, traffic.spawn must place no car on that segment and no drawn car may be within 3 m of the unit.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/mqz.png and st1.png beside it; measured: 288 of 510 frames had a car within 3 m of a battle vehicle",
+  "verdict": null
+ },
+ {
+  "id": "units-teleport-when-battle-ends",
+  "title": "When the battle ends my soldiers vanish from the street and are back at the barracks in the same instant",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/end.mjs`: raid on w/war/armed.citybloom, camera on the crossroads, 1x, every unit logged each frame.",
+  "why": "The player is watching this very spot. In one frame the tanks and infantry disappear, every wreck disappears and the units are on their parade ground again. It looks like a glitch, not a victory. The defenders jump the other way when the battle begins.",
+  "files": [
+   "src/render/units.ts:604",
+   "src/render/units.ts:606",
+   "src/render/battle.ts:173"
+  ],
+  "fix": "Drawing only. When world.battle goes from on to off, keep the last battle poses for a few seconds: drive surviving defenders back along the road to their slots (or fade them out and in), and let the wrecks smoulder and fade over about ten seconds. Do the same in reverse at the start. Test: after a battle ends, no unit's drawn position may move more than about 10 m between two frames unless it is faded out.",
+  "evidence": "Measured across one frame (17 ms): infantry 381 from (280, 825) to (421, 699), 189 m; tank 423 from (40, 825) to (173, 848), 135 m; all wrecks gone. Pictures: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/mend.png",
+  "verdict": null
+ },
+ {
+  "id": "battle-bar-colours",
+  "title": "Watching my own raid, both sides have the same blue dot, and my healthy buildings have full red bars",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/watch2.mjs`: from w/war/armed.citybloom send all seven units to Thorncliffe, wait for the report, Reports > Watch. For the red bars, any raid at home (w/war/raid.mjs).",
+  "why": "The bar reads '(blue) Wartown 3 of 7 against (blue) Thorncliffe 4 of 4', while Thorncliffe's tanks on the road are red, so the key doesn't match the units. The building bars are red when untouched and turn grey as they fall, which reads as 'the enemy has these' when it means 'these are fine'.",
+  "files": [
+   "src/ui/Battle.tsx:97",
+   "src/ui/styles/main.css:4681",
+   "src/ui/styles/main.css:4714"
+  ],
+  "fix": "The defender's dot is always class 'ours' (blue). Draw it with sides[1].color, the colour its units wear, when game.viewing is set. Make the target bars green, amber and red by health, as the battle map already does, with a small heading such as 'What they're after'. Test: a component test of BattleBar with a viewed battle, where the two dots must differ, and a target at full health must not use --color-negative.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/v1.png",
+  "verdict": null
+ },
+ {
+  "id": "street-names-over-battle-bar",
+  "title": "Street names are printed right across the battle panel",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/end.mjs` (1280x800): raid on w/war/armed.citybloom with the camera at (150, 825), distance 230, so that Weaver Way runs under the bar.",
+  "why": "'Weaver Way' lies slantwise over 'Vehicle depot' and its bar. The panel is at the top centre, over the town, for the whole battle, so names keep sliding across it.",
+  "files": [
+   "src/ui/styles/main.css:2879",
+   "src/ui/styles/main.css:4655",
+   "src/ui/styles/main.css:4882"
+  ],
+  "fix": ".street-labels has z-index 1, and .battle-bar and .viewer-bar have none, so the labels paint on top. Give both bars z-index var(--z-hud) or var(--z-panel). Test in e2e/m35-battle: the computed z-index of .battle-bar must be above that of .street-labels.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/label.png",
+  "verdict": null
+ },
+ {
+  "id": "raid-chip-wrong-tab",
+  "title": "I click the raid warning and get a list of superweapons, and clicking it again shuts the war room",
+  "kind": "bug",
+  "severity": "medium",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/chip.mjs`: cheat raidIn 1 h on w/war/armed.citybloom, click 'Raid from Elmcombe in 0:57' twice.",
+  "why": "The warning is the only call to action, and at 1x an hour's notice is 7.5 seconds. It opens the war room on whichever tab was last used (Forces, topped by six greyed 'Research it' boxes), with nothing about the raid. If the war room is already open, the click closes it. The bomb's chip already opens its own tab.",
+  "files": [
+   "src/ui/Battle.tsx:69",
+   "src/game.ts:1559",
+   "src/game.ts:1602"
+  ],
+  "fix": "Use game.openWarRoom('map'), which never closes the room, in place of the openPanel toggle. Put one line above the map while a raid is coming: who, how many units, what they are after, and how many of our units and manned defences will meet them. Test in e2e/m35-battle: clicking raid-chip twice leaves the war room open on the Map tab with token-incoming shown.",
+  "evidence": "Measured: first click opens tab 'Forces', second click leaves 0 war rooms open. Chip and map: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/k-map.png",
+  "verdict": null
+ },
+ {
+  "id": "map-and-send-disagree",
+  "title": "The map promises a sea lane of 12 hours to Elmcombe; the Send tab says 9 hours, then says it has no coast",
+  "kind": "words",
+  "severity": "medium",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/sea.mjs`: w/war/big.citybloom, train a patrol boat, look at Map, then Send > By sea > Elmcombe > Send the force, then pick Thorncliffe. By rail: `sh bq.sh node w/war/send.mjs`.",
+  "why": "With one boat, the map draws a dashed sea lane to all three towns, though only a resort can be reached by sea. The Send form offers 'By sea', works out the journey, and refuses only after the press ('Elmcombe has no coast to come from', though our force is the one going). The red line stays when another town is picked. The hours differ as well: rail is 5 h on the map and 7 h in the form, because the map leaves out infantry on foot and Supply lines research.",
+  "files": [
+   "src/ui/Battle.tsx:695",
+   "src/ui/Battle.tsx:700",
+   "src/ui/Battle.tsx:675",
+   "src/ui/Battle.tsx:371",
+   "src/ui/Battle.tsx:304",
+   "src/sim/systems/expeditions.ts:223"
+  ],
+  "fix": "Draw and list the sea lane only for towns hasCoast allows (kind 'resort', or a friend that reports a coast). In the Send form, disable a way that can't work for the chosen town and say why beside it ('By sea: Elmcombe is inland'). Pass research travel into the map's hours and add 'more on foot'. Tie `why` to the form as `breaks` is. Test: with a boat and a suburb neighbour, the map must show no sea hours and the sea option must be disabled.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/sea-map.png; Send form text read from the page: '1 unit, 9 hours to get there', then 'Elmcombe has no coast to come from'",
+  "verdict": null
+ },
+ {
+  "id": "terms-that-can-never-be-sent",
+  "title": "I press Propose, add the suggested 'Peace', send it, and I'm told we're not at war",
+  "kind": "feel",
+  "severity": "medium",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/dip.mjs`: w/war/armed.citybloom, war room > Diplomacy > Propose on Elmcombe (at peace) > Add term > Send to Elmcombe. Repeat with Ceasefire, District returned, Independence and Liberation.",
+  "why": "The builder opens with Peace chosen for a neighbour you are at peace with, so the first thing a new player tries is always refused. Five of the fourteen terms on the list were refused for the same kind of reason ('That district isn't occupied', 'Neither city is the other's vassal'), and only after adding and sending. The few that make sense, such as a non-aggression pact or an alliance, are buried among them.",
+  "files": [
+   "src/ui/Diplomacy.tsx:652",
+   "src/ui/Diplomacy.tsx:810",
+   "src/sim/systems/diplomacy.ts:833",
+   "src/sim/systems/diplomacy.ts:837"
+  ],
+  "fix": "List only terms that can stand with this neighbour now: Peace and Ceasefire in a war, Release with an occupied district, Independence for a vassal, Liberation with a subject town, Trade resumes under an embargo. Start on Non-aggression pact at peace and on Peace in a war. Add a line under the chosen term saying what it does. Test: with no war, the builder's first choice is nonAggression, and 'peace' is not among the options.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/t-propose.png; answers read from the page: 'The city isn\u2019t at war with Elmcombe' for both Peace and Ceasefire",
+  "verdict": null
+ },
+ {
+  "id": "months-days-hours-mixed",
+  "title": "A tank takes '3 months', a trial takes '3 days', and they are the same length of time",
+  "kind": "words",
+  "severity": "medium",
+  "seen": true,
+  "steps": "`sh bq.sh node w/war/bigtabs.mjs`: in w/war/big.citybloom compare the airfield's Fighter plane ('3 months') with the proving ground's Clockwork whale trial ('3 days'); both are 72 war-clock hours. For the pact, `sh bq.sh node w/war/dip.mjs`: a signed treaty reads 'a non-aggression pact for 24 months \u00b7 573 hours left'.",
+  "why": "The calendar runs a month in a day, so the war panels call the same wait months in one place, days in another and hours in a third. A player takes a trial to be thirty times quicker than training, and a two-year pact to run out in 24 days. The dome's 'ten days' and '50 days' are the same trap beside its own stages in months.",
+  "files": [
+   "src/ui/warView.ts:11",
+   "src/ui/atomView.ts:106",
+   "src/ui/Military.tsx:29",
+   "src/ui/Diplomacy.tsx:418"
+  ],
+  "fix": "Make warHours the same function as warTime (hours below 24, then months), use it for the pact's time left, and change the few fixed texts that say 'ten days' or 'five days' (dome, tower and gate). Test: warHours(72) === trainingTime(72), and the pact row for a 24-month pact says '23.9 months left'.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/mi.png (airfield against proving ground) and /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/war/d-2.png (24 months, 573 hours left)",
+  "verdict": null
+ }
+]

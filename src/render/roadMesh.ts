@@ -209,6 +209,13 @@ export function buildSegmentRibbon(
     const left = style.strips.some((st) => st.to === k.at && st.lift === k.high);
     r.kerb(k.at, k.low - 0.03, k.high, style.kerb, left);
   }
+  // A median or barrier is closed off where it stops at a junction (its open end showed the lawn).
+  for (const st of style.strips) {
+    if (st.lift <= style.lift || Math.max(-st.from, st.to) > style.medianHalf) continue;
+    for (const [end, i] of [0, r.n].entries())
+      if (!through[end])
+        r.drape.wall(r.sec(i, st.from), r.sec(i, st.to), style.lift - 0.03, st.lift, style.kerb, end === 0);
+  }
   for (const m of style.markings) {
     const lift = style.lift + PAINT_LIFT + (m.lift ?? 0);
     const from = m.offset - m.width / 2;

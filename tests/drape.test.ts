@@ -4,7 +4,7 @@ import { DrawnGround } from '../src/client/drawnGround';
 import { HEIGHT_RES } from '../src/data/world';
 import { Drape, SURFACE, type Ground } from '../src/render/drape';
 import { GeoBuffer, mergeChunks } from '../src/render/geoBuffer';
-import { mitreLean, Ribbon } from '../src/render/roadMesh';
+import { buildSegmentRibbon, mitreLean, Ribbon } from '../src/render/roadMesh';
 import { ROAD_STYLES } from '../src/render/roadStyle';
 import { TerrainRenderer } from '../src/render/terrain';
 import { Curve, v2 } from '../src/sim/geom';
@@ -138,5 +138,23 @@ describe('two roads meeting at a slight bend', () => {
           }
         }
       }
+  });
+});
+
+describe('a median', () => {
+  it('is closed off where it stops at a junction, and runs on where the road does', () => {
+    const flat: Ground = { h: () => 0, cell: () => 0 };
+    const curve = new Curve(v2(100, 200), v2(150, 200), v2(200, 200));
+    for (const type of ['avenue', 'motorway'] as const) {
+      const out = new GeoBuffer();
+      buildSegmentRibbon(out, curve, ROAD_STYLES[type], 0, curve.length, flat, { through: [false, true] });
+      const { tris } = new Drawn(mergeChunks([out.trimmed()]));
+      const facing = (x: number, sign: number) =>
+        tris.filter((t) => [0, 3, 6].every((k) => Math.abs(t.p[k]! - x) < 1e-3) && t.n[0] * sign > 0.9);
+      const half = ROAD_STYLES[type].medianHalf;
+      const width = facing(100, -1).flatMap((t) => [t.p[2]!, t.p[5]!, t.p[8]!]);
+      expect(Math.max(...width) - Math.min(...width)).toBeCloseTo(2 * half, 3);
+      expect(facing(200, 1)).toEqual([]);
+    }
   });
 });

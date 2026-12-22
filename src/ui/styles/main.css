@@ -1565,12 +1565,15 @@ body {
 /*
  * On a phone the bar wraps into rows and the More button sits at the left of the last one: a menu
  * hung from its right edge ran off the window's left side, with the Region and history buttons out
- * of reach (M39's narrow check). Under the whole bar instead, centred.
+ * of reach (M39's narrow check). Under the whole bar instead, centred; on a tablet too, since City Life's
+ * three buttons made the menu longer than the room to its left.
  */
-#ui[data-bars='compact'] .topbar.rows .topbar-more {
+#ui[data-bars='compact'] .topbar.rows .topbar-more,
+#ui[data-bars='compact']:is([data-width='s'], [data-width='xs']) .topbar-more {
   position: static;
 }
-#ui[data-bars='compact'] .topbar.rows .topbar-panels {
+#ui[data-bars='compact'] .topbar.rows .topbar-panels,
+#ui[data-bars='compact']:is([data-width='s'], [data-width='xs']) .topbar-panels {
   left: var(--space-2);
   right: var(--space-2);
   justify-content: center;

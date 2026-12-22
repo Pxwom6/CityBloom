@@ -108,7 +108,9 @@ async function phones(
         await p.getByTestId('open-more').tap();
         await expect(p.getByTestId('open-city')).toBeVisible();
         matchHasNoPaper = (await p.getByTestId('open-paper').count()) === 0;
-        await p.getByTestId('open-more').tap();
+        // (Not as a double tap, whose second press is let go.)
+        await pressAgain(p, 'open-more', 'tap');
+        await expect(p.getByTestId('open-city')).toBeHidden();
         await p.getByTestId('match-emote-btn').tap();
         await check(p, '[data-testid=match-bar]', `${tag(p)} reactions`);
         await p.getByTestId('match-emote-btn').tap();

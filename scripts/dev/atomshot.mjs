@@ -861,6 +861,8 @@ try {
     await page.keyboard.press('Escape');
     await frames(1);
     await page.getByTestId('pause-settings').click();
+    // (Soften flashes is under Controls.)
+    await page.getByTestId('settings-tab-controls').click();
     await frames(2);
     await pic(page, 'settings');
   }

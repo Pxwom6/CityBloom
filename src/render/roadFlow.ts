@@ -6,17 +6,7 @@ import { hourOfDay } from '../sim/time';
 import type { Curve } from '../sim/geom';
 import type { Leg } from '../sim/systems/graph';
 import { congestedSeconds } from '../sim/systems/traffic';
-import {
-  INNER,
-  OUTER,
-  RoadShape,
-  laneKey,
-  type HeightOn,
-  type Join,
-  type Line,
-  type NodeInfo,
-  type Point,
-} from './roadShape';
+import { RoadShape, type HeightOn, type Join, type Line, type NodeInfo, type Point } from './roadShape';
 
 /**
  * Everything seen on the roads moves by the rules here (M19, the polish round): cars, buses, trams and
@@ -48,6 +38,7 @@ const FADE_TICKS = 5;
 const FADE_METRES = 5;
 /** Ticks before a vehicle turning back in the road makes the others wait for it. */
 const TURN_BACK_WAIT = 12;
+const TWO_PI = Math.PI * 2;
 
 /** A vehicle on the roads: what it is, where along its route it has got to, and where that puts it. */
 export class Mover {
@@ -114,6 +105,8 @@ export class Mover {
   /** Must it have leave to cross the junction ahead, and where on the leg its nose waits for it. @internal */
   asks = false;
   /** @internal */ line_ = Infinity;
+  /** The same line where the junction would have it, on a road too short for it. @internal */
+  far = Infinity;
   /** @internal */ key = -1;
   /** The junction it has leave to cross, and leave to turn back in the road. @internal */
   go = -1;
@@ -270,6 +263,7 @@ export class RoadFlow {
     if (m.info?.kind === 'none') m.info = null;
     m.asks = !!m.info && m.info.kind !== 'merge';
     m.line_ = m.asks ? m.len - (m.info!.stop.get(l.seg) ?? 0) : Infinity;
+    m.far = m.asks ? m.len - (m.info!.reach.get(l.seg) ?? 0) : Infinity;
     m.served = m.spread = m.back = false;
     const sd = this.world.netState.segments.get(l.seg)!;
     m.bay = m.kind === 'bus' ? Math.max(0, Math.min(0.8, ROAD_TYPES[sd.type].width / 2 - 1.6 - m.off)) : 0;
@@ -376,7 +370,7 @@ export class RoadFlow {
 
   /** Is its nose out over the line at the junction ahead (on a road too short to stand clear of it, too)? */
   private over(m: Mover): boolean {
-    return m.t + m.half > m.len - m.info!.reach.get(m.legs[m.leg]!.seg)! + 1;
+    return m.t + m.half > m.far + 1;
   }
 
   /** Metres from the start of a leg, as metres along its lane from the road's end it runs from. */
@@ -537,7 +531,7 @@ export class RoadFlow {
     }
   }
 
-  /** Is there room to put a vehicle down at `s` on a lane, with nothing on it or about to be? */
+  /** Is there room to put a vehicle down `t` metres along a leg, with nothing there or about to be? */
   free(l: Leg, t: number, line: Line, half: number): boolean {
     const u = this.inLane(l, t);
     const lane = this.lane(this.shape.key(l, line));
@@ -692,11 +686,11 @@ export class RoadFlow {
     }
     for (let i = 0; i < box.n; i++) {
       const k = box.way[i]!;
-      if (box.who[i] === m || k.from === j.from) continue;
-      // In the way until its tail is past where the two ways meet.
       const o = box.who[i]!;
+      if (o === m || k.from === j.from) continue;
       // Two that both set out from beyond their lines don't wait for each other.
       if (o.go < 0 && !o.join && o.out === k && this.over(m) && m.waited > o.waited) continue;
+      // In the way until its tail is past where the two ways meet.
       if (this.along(o, k) - o.half < this.shape.meets(j, k))
         return this.wait(m, box, o.waited > 6 ? BLOCKED : CROSSED);
     }
@@ -1128,6 +1122,3 @@ export class RoadFlow {
     list.length = n;
   }
 }
-
-const TWO_PI = Math.PI * 2;
-export { INNER, OUTER, laneKey };

@@ -194,10 +194,12 @@ export class RoadShape {
 
   curvePoint(c: Curve, l: Leg, dir: number, t: number, off: number, out: Point): void {
     const s = l.s0 + dir * t;
-    const q = c.tAt(s);
-    const u = 1 - q;
     const { a, b } = c;
     const m = c.c;
+    // Most roads are straight: no need to look up how far along the curve that is.
+    const straight = Math.abs(2 * m.x - a.x - b.x) + Math.abs(2 * m.z - a.z - b.z) < 1e-6;
+    const q = straight ? Math.max(0, Math.min(1, s / c.length)) : c.tAt(s);
+    const u = 1 - q;
     let x = u * u * a.x + 2 * u * q * m.x + q * q * b.x;
     let z = u * u * a.z + 2 * u * q * m.z + q * q * b.z;
     let dx = u * (m.x - a.x) + q * (b.x - m.x);

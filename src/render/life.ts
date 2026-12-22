@@ -10,6 +10,7 @@ import { lifeReady } from '../data/cityLife';
 import type { Calm } from './calm';
 import { FESTIVAL_QUALITY, FestivalEffects } from './festivals';
 import { WATER_QUALITY, WaterLifeRenderer } from './waterLife';
+import type { WeatherLook } from './weather';
 
 /** What a frame is drawn with. */
 export interface LifeFrame {
@@ -23,6 +24,10 @@ export interface LifeFrame {
   night: number;
   /** Screen pixels a metre covers at one metre's distance (particle sizes). */
   pxPerMetre: number;
+  /** The weather as it is drawn (a test's or photo mode's pick over the city's own). */
+  look: WeatherLook;
+  /** A data map is out: the ground is its to colour. */
+  mapOn: boolean;
 }
 
 export class LifeRenderer {

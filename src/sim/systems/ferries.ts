@@ -4,7 +4,7 @@ import { DMath } from '../dmath';
 import type { Vec2 } from '../geom';
 import type { Sim } from '../sim';
 import { deckAt } from '../world/bridge';
-import { WATERFRONT, awayDir, berth, civicDef, civicOnline, type Civic } from '../world/civic';
+import { WATERFRONT, awayDir, civicDef, civicOnline, type Civic } from '../world/civic';
 import type { BusLine } from './transit';
 
 /**
@@ -32,18 +32,43 @@ export function ferryPiers(sim: Sim): { civic: Civic; landing: Vec2 }[] {
   return out.sort((a, b) => a.civic.id - b.civic.id);
 }
 
-type Site = Pick<Civic, 'x' | 'z' | 'angle' | 'side' | 'def'>;
+export type Site = Pick<Civic, 'x' | 'z' | 'angle' | 'side' | 'def'>;
+type HeightAt = (x: number, z: number) => number;
 
-/** Where a boat meets a pier: water deep enough for it, straight out from the pier's end if there is some. */
-export function pierLanding(sim: Sim, c: Site): Vec2 | null {
+/**
+ * Where a boat meets a pier (`landing`: water deep enough for it, straight out from the pier's end if there
+ * is some), and how much further out its middle lies there (`lie`). The page puts the floating stage by it.
+ */
+export function pierBerth(h: HeightAt, c: Site): { landing: Vec2; lie: number } | null {
+  const def = civicDef(c as Civic);
   const away = awayDir(c.angle, c.side);
-  const back = civicDef(c as Civic).d / 2;
   const { from, to, step, depth } = WATERFRONT.pier;
-  for (let d = from; d <= to; d += step) {
-    const p = { x: c.x + away.x * (back + d), z: c.z + away.z * (back + d) };
-    if (sim.terrain.heightAt(p.x, p.z) <= depth) return p;
-  }
-  return berth(sim, c, WATERFRONT.pier);
+  for (const u of [0, -0.35, 0.35])
+    for (let d = from; d <= to; d += step) {
+      const landing = {
+        x: c.x + away.x * (def.d / 2 + d) + DMath.cos(c.angle) * def.w * u,
+        z: c.z + away.z * (def.d / 2 + d) + DMath.sin(c.angle) * def.w * u,
+      };
+      if (h(landing.x, landing.z) > depth) continue;
+      let lie = FERRY.stand;
+      while (lie > 0 && !deep(h, landing, { x: landing.x + away.x * lie, z: landing.z + away.z * lie }))
+        lie -= 2;
+      return { landing, lie };
+    }
+  return null;
+}
+
+/** Where a boat meets a pier. */
+export function pierLanding(sim: Sim, c: Site): Vec2 | null {
+  return pierBerth((x, z) => sim.terrain.heightAt(x, z), c)?.landing ?? null;
+}
+
+/** Is it deep enough for a boat all the way from a to b? */
+function deep(h: HeightAt, a: Vec2, b: Vec2): boolean {
+  const n = Math.max(1, Math.ceil(DMath.hypot(b.x - a.x, b.z - a.z) / 3));
+  for (let k = 0; k <= n; k++)
+    if (h(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n) > FERRY.depth) return false;
+  return true;
 }
 
 // ---------------------------------------------------------------- the water
@@ -210,14 +235,7 @@ function wetNode(sim: Sim, clear: Uint8Array, p: Vec2): number {
   return best;
 }
 
-/** Is it deep enough for a boat all the way from a to b? */
-function deepBetween(sim: Sim, a: Vec2, b: Vec2): boolean {
-  const n = Math.max(1, Math.ceil(DMath.hypot(b.x - a.x, b.z - a.z) / 3));
-  for (let k = 0; k <= n; k++)
-    if (sim.terrain.heightAt(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n) > FERRY.depth)
-      return false;
-  return true;
-}
+const deepBetween = (sim: Sim, a: Vec2, b: Vec2): boolean => deep((x, z) => sim.terrain.heightAt(x, z), a, b);
 
 /** A pier as boats see it: where they lie, where they turn off for it, and the sample they reach it from. */
 interface Stand {
@@ -232,12 +250,7 @@ interface Stand {
 function standOf(sim: Sim, clear: Uint8Array, civic: Civic, landing: Vec2): Stand | null {
   const away = awayDir(civic.angle, civic.side);
   const out = (d: number): Vec2 => ({ x: landing.x + away.x * d, z: landing.z + away.z * d });
-  let lie = 0;
-  for (let d = FERRY.stand; d > 0; d -= 2)
-    if (deepBetween(sim, landing, out(d))) {
-      lie = d;
-      break;
-    }
+  const lie = pierBerth((x, z) => sim.terrain.heightAt(x, z), civic)?.lie ?? 0;
   // It turns off where it has the most room: well out to sea, or in the middle of a river.
   let best: Stand | null = null;
   let most = -Infinity;

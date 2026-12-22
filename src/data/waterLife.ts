@@ -23,7 +23,7 @@ export const FERRY = {
   /** Metres a boat takes to gather way, and to come to rest. */
   ramp: 40,
   /** Where a boat's middle lies at a pier: this far out from its landing (m), or as near to it as the water lets it. */
-  stand: 14,
+  stand: 18,
   /** It leaves a pier straight out for this far (m), or as far as the water runs, and turns after that. */
   approach: 40,
   /** What it gives a wide berth: a building standing in the water, and a bridge's piers (m). */
@@ -49,7 +49,6 @@ export const BEACH = {
    */
   maxHeight: 5,
   maxSlope: 0.3,
-  reach: 24,
   brush: { min: 8, max: 80 },
   /** Highest population reached before beaches can be painted. */
   unlockPopulation: 800,

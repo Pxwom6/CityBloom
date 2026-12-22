@@ -1,0 +1,226 @@
+/**
+ * How a line's ferries go (City Life, feature 4), without a pixel of it: from pier to pier along the way the
+ * sim found, gathering way and easing into each, a lane each way so two that meet pass abreast, and lying a
+ * while at every pier. Where a boat is follows from the clock alone, so every page of a room sees the same.
+ *
+ * A ferry is the same at both ends: it leaves a pier the way it came, and never has to turn round there.
+ */
+import { VEHICLE_SPEED_SCALE } from '../data/civic';
+import { FERRY } from '../data/waterLife';
+import { Curve, type Vec2 } from '../sim/geom';
+import type { RoadTintPiece } from './roadTint';
+
+/** Metres a tick at full speed, and ticks spent at a pier. */
+export const FERRY_PACE = FERRY.speed * VEHICLE_SPEED_SCALE;
+export const FERRY_LIES = 28;
+/** How far to the side of the way each lane keeps, and the least two boats can pass with. */
+const LANE = 5.4;
+const LEAST = 3.3;
+/** The lanes part and join over this much of the way from the piers at the ends of the line (m). */
+const PART = 55;
+/** A boat's heading is the line between two points of the way this far ahead of and behind its middle (m). */
+const REACH = 7;
+const STEP = 6;
+
+export interface FerryPose {
+  x: number;
+  z: number;
+  /** The way it lies: 0 along +x, towards −z as it grows. */
+  heading: number;
+  /** 0 at a pier to 1 at full speed; the leg it is on, metres along it, and which way it is going. */
+  speed: number;
+  leg: number;
+  d: number;
+  dir: 1 | -1;
+}
+
+/** Ticks from rest to rest `m` metres on. */
+export function hopTicks(m: number): number {
+  return m > 0 ? (m + 2 * Math.min(FERRY.ramp, m / 2)) / FERRY_PACE : 0;
+}
+
+/** Metres covered `t` ticks into such a hop, and the speed then as a share of the full. */
+export function hop(m: number, t: number): { d: number; speed: number } {
+  const v = FERRY_PACE;
+  const ramp = Math.min(FERRY.ramp, m / 2);
+  const up = (2 * ramp) / v;
+  const all = hopTicks(m);
+  if (t <= 0) return { d: 0, speed: 0 };
+  if (t >= all) return { d: m, speed: 0 };
+  if (t < up) return { d: (v * t * t) / (2 * up), speed: t / up };
+  if (t > all - up) return { d: m - (v * (all - t) ** 2) / (2 * up), speed: (all - t) / up };
+  return { d: ramp + (t - up) * v, speed: 1 };
+}
+
+/** The way between two piers: its points, and the lane kept to either side of it. */
+interface Leg {
+  xs: number[];
+  zs: number[];
+  at: number[];
+  length: number;
+  /** The lanes' distance from the middle, every `STEP` metres. */
+  lane: Float32Array;
+}
+
+const smooth = (t: number) => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
+
+export class FerryRun {
+  readonly legs: Leg[] = [];
+  /** Ticks there and back. */
+  readonly period: number;
+  /** Boats drawn: as many as the line runs, but one where two could not pass. */
+  readonly boats: number;
+  private a = { x: 0, z: 0 };
+  private b = { x: 0, z: 0 };
+
+  /** `depth(x, z)` is the ground's height: the lanes keep to water with room for a hull. */
+  constructor(
+    path: readonly Vec2[],
+    stopDist: readonly number[],
+    boats: number,
+    depth: (x: number, z: number) => number,
+  ) {
+    let leg: Leg = { xs: [], zs: [], at: [], length: 0, lane: new Float32Array(0) };
+    let gone = 0;
+    let stop = 1;
+    path.forEach((p, i) => {
+      const q = path[i - 1];
+      if (q) gone += Math.hypot(p.x - q.x, p.z - q.z);
+      const n = leg.xs.length;
+      leg.at.push(n ? leg.at[n - 1]! + Math.hypot(p.x - leg.xs[n - 1]!, p.z - leg.zs[n - 1]!) : 0);
+      leg.xs.push(p.x);
+      leg.zs.push(p.z);
+      if (stop < stopDist.length && gone >= stopDist[stop]! - 0.5 && leg.xs.length > 1) {
+        this.legs.push(leg);
+        leg = { xs: [p.x], zs: [p.z], at: [0], length: 0, lane: new Float32Array(0) };
+        stop++;
+      }
+    });
+    let narrow = false;
+    const ends = this.legs.length - 1;
+    this.legs.forEach((l, k) => {
+      l.length = l.at[l.at.length - 1]!;
+      const n = Math.max(1, Math.ceil(l.length / STEP));
+      const room = new Float32Array(n + 1);
+      for (let i = 0; i <= n; i++) {
+        const d = (l.length * i) / n;
+        this.on(l, d, this.a);
+        this.on(l, d + 1, this.b);
+        const hx = this.b.x - this.a.x;
+        const hz = this.b.z - this.a.z;
+        const h = Math.hypot(hx, hz) || 1;
+        let o = LANE;
+        for (; o > 0; o -= 0.6)
+          if (
+            [o + 3.2, -o - 3.2, o, -o].every(
+              (s) => depth(this.a.x - (hz / h) * s, this.a.z + (hx / h) * s) <= -0.9,
+            )
+          )
+            break;
+        room[i] = Math.max(0, o);
+        // (By the piers there is only ever one boat at a time at an end of the line.)
+        const near = Math.min(k === 0 ? d : Infinity, k === ends ? l.length - d : Infinity);
+        if (room[i]! < LEAST && near > PART / 2) narrow = true;
+      }
+      // Eased along the way, never wider than there is room for.
+      const least = room.map((_, i) => Math.min(...room.slice(Math.max(0, i - 3), i + 4)));
+      l.lane = least.map((_, i) => {
+        const some = least.slice(Math.max(0, i - 3), i + 4);
+        return some.reduce((s, v) => s + v, 0) / some.length;
+      });
+    });
+    this.boats = narrow ? Math.min(1, boats) : boats;
+    this.period = 2 * this.legs.reduce((t, l) => t + FERRY_LIES + hopTicks(l.length), 0);
+  }
+
+  /** The point `d` metres along a leg's middle, straight on past either end. */
+  private on(l: Leg, d: number, out: { x: number; z: number }): void {
+    let lo = 0;
+    let hi = l.xs.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (l.at[mid]! <= d) lo = mid;
+      else hi = mid;
+    }
+    const span = l.at[hi]! - l.at[lo]! || 1;
+    const t = (d - l.at[lo]!) / span;
+    out.x = l.xs[lo]! + (l.xs[hi]! - l.xs[lo]!) * t;
+    out.z = l.zs[lo]! + (l.zs[hi]! - l.zs[lo]!) * t;
+  }
+
+  /**
+   * A point in one of a leg's two lanes. Which side the boats going out keep to changes from leg to leg: they
+   * leave a pier they called at by the side they came to it on, so no two lanes ever cross.
+   */
+  lane(leg: number, d: number, dir: 1 | -1, out: { x: number; z: number }): void {
+    const l = this.legs[leg]!;
+    this.on(l, d, out);
+    const x = out.x;
+    const z = out.z;
+    this.on(l, d + 1, out);
+    const hx = out.x - x;
+    const hz = out.z - z;
+    const h = Math.hypot(hx, hz) || 1;
+    const f = Math.max(0, Math.min(l.lane.length - 1, (d / l.length) * (l.lane.length - 1)));
+    const i = Math.min(l.lane.length - 2, Math.floor(f));
+    let off = l.lane.length > 1 ? l.lane[i]! + (l.lane[i + 1]! - l.lane[i]!) * (f - i) : 0;
+    // The lanes join at the two ends of the line, where the one boat there takes the middle.
+    if (leg === 0) off *= smooth(d / PART);
+    if (leg === this.legs.length - 1) off *= smooth((l.length - d) / PART);
+    const s = off * dir * (leg % 2 ? -1 : 1);
+    out.x = x - (hz / h) * s;
+    out.z = z + (hx / h) * s;
+  }
+
+  /** Where boat `k` is at a tick of the display clock. */
+  at(k: number, tick: number, out: FerryPose): void {
+    const n = this.legs.length;
+    const T = this.period;
+    let t = (((tick + (k * T) / this.boats) % T) + T) % T;
+    out.leg = 0;
+    out.d = 0;
+    out.dir = 1;
+    out.speed = 0;
+    for (let i = 0; i < 2 * n; i++) {
+      const dir = i < n ? 1 : -1;
+      const leg = i < n ? i : 2 * n - 1 - i;
+      const L = this.legs[leg]!.length;
+      out.leg = leg;
+      out.dir = dir;
+      if (t < FERRY_LIES) {
+        out.d = dir > 0 ? 0 : L;
+        out.speed = 0;
+        break;
+      }
+      t -= FERRY_LIES;
+      const all = hopTicks(L);
+      if (t < all) {
+        const h = hop(L, t);
+        out.d = dir > 0 ? h.d : L - h.d;
+        out.speed = h.speed;
+        break;
+      }
+      t -= all;
+    }
+    this.lane(out.leg, out.d + REACH, out.dir, this.a);
+    this.lane(out.leg, out.d - REACH, out.dir, this.b);
+    out.x = (this.a.x + this.b.x) / 2;
+    out.z = (this.a.z + this.b.z) / 2;
+    out.heading = Math.atan2(-(this.a.z - this.b.z), this.a.x - this.b.x);
+  }
+}
+
+/** A line's way over the water in dashes, as maps draw a ferry's, for the route tint of the line picked out. */
+export function ferryDashes(path: readonly Vec2[]): RoadTintPiece[] {
+  const out: RoadTintPiece[] = [];
+  const mid = (a: Vec2, b: Vec2): Vec2 => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+  for (let i = 1; i + 1 < path.length; i++) {
+    if (i % 3 === 0) continue;
+    const curve = new Curve(mid(path[i - 1]!, path[i]!), path[i]!, mid(path[i]!, path[i + 1]!));
+    out.push({ curve, v: [1, 1], half: 1.6, surface: () => 0 });
+  }
+  return out;
+}

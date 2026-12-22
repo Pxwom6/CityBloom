@@ -5,6 +5,7 @@
 import type { Game } from '../game';
 import { lifeReady } from '../data/cityLife';
 import type { FestivalsReport, FestivalsSummary } from '../sim/systems/festivals';
+import { GRID_CELL, GRID_RES } from '../data/world';
 import type { WaterReport } from '../sim/systems/waterLeisure';
 import type { FestivalStats } from '../render/festivals';
 import type { WaterLifeStats } from '../render/waterLife';
@@ -31,13 +32,31 @@ export interface WaterView {
   /** Beach cells in the page's mirror (the sim's are `report.beach`). */
   beach: number;
   drawn: WaterLifeStats;
+  /** Each boat on the ferry lines as drawn last frame, by its line's first pier. */
+  ferries: { line: number; x: number; z: number; heading: number; speed: number }[];
+  /** The middle cell of the beach (m), or null without one. */
+  sand: { x: number; z: number } | null;
 }
 
 export async function waterView(game: Game): Promise<WaterView> {
+  const cells: number[] = [];
+  game.world.beach?.forEach((v, k) => v && cells.push(k));
+  const mid = cells[cells.length >> 1];
   return {
     ready: lifeReady('water'),
     report: await game.client.query<WaterReport>({ type: 'water' }),
-    beach: game.world.beach?.reduce((n, v) => n + v, 0) ?? 0,
+    beach: cells.length,
     drawn: { ...game.renderer.life.water.stats },
+    ferries: game.renderer.life.water.ferries.map(({ line, x, z, heading, speed }) => ({
+      line,
+      x,
+      z,
+      heading,
+      speed,
+    })),
+    sand:
+      mid === undefined
+        ? null
+        : { x: ((mid % GRID_RES) + 0.5) * GRID_CELL, z: (Math.floor(mid / GRID_RES) + 0.5) * GRID_CELL },
   };
 }

@@ -195,6 +195,14 @@ export class ClientWorld {
   beach: Uint8Array | null = null;
   beachVersion = 0;
 
+  /** The beach's cell at a point (City Life), or null where there is no beach. */
+  beachAt(x: number, z: number): number | null {
+    const i = Math.floor(x / GRID_CELL);
+    const j = Math.floor(z / GRID_CELL);
+    if (!this.beach || i < 0 || j < 0 || i >= GRID_RES || j >= GRID_RES) return null;
+    return this.beach[j * GRID_RES + i] ? j * GRID_RES + i : null;
+  }
+
   /** The district at a point (0: none). */
   districtAt(x: number, z: number): number {
     const i = Math.floor(x / GRID_CELL);

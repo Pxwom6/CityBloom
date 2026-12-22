@@ -172,8 +172,8 @@ export const EDITOR_SCOPE: Scope = {
 };
 /** Districts (M21): their records and the painted cells. */
 export const DISTRICT_SCOPE: Scope = { containers: ['districts'], arrays: ['districtCells'] };
-/** The beach (City Life): its painted cells. */
-export const BEACH_SCOPE: Scope = { containers: [], arrays: ['beach'] };
+/** The beach (City Life): its painted cells, and the trees that stood on them. */
+export const BEACH_SCOPE: Scope = { containers: [], arrays: ['beach', 'trees'] };
 
 /**
  * A captured entity: its JSON, or for one holding typed arrays (lots), the JSON of its other fields

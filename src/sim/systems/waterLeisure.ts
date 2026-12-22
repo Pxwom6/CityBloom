@@ -38,15 +38,36 @@ export function beachCells(cells: Uint8Array | undefined): number {
 
 /** Could this raster cell be a beach: low, gentle ground by open water? */
 export function sandyCell(sim: Sim, k: number): boolean {
-  const x = ((k % GRID_RES) + 0.5) * GRID_CELL;
-  const z = (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL;
-  const h = sim.terrain.heightAt(x, z);
-  return (
-    h >= SHORE_HEIGHT &&
-    h <= BEACH.maxHeight &&
-    sim.waterDist()[k]! <= BEACH.reach &&
-    sim.terrain.slopeAt(x, z) <= BEACH.maxSlope
-  );
+  return sandyAt((x, z) => sim.terrain.heightAt(x, z), k);
+}
+
+/** The same of any ground, for the page's brush: the middle dry, low and gentle, and a cell beside it water. */
+export function sandyAt(heightAt: (x: number, z: number) => number, k: number): boolean {
+  const i = k % GRID_RES;
+  const j = Math.floor(k / GRID_RES);
+  const x = (i + 0.5) * GRID_CELL;
+  const z = (j + 0.5) * GRID_CELL;
+  const h = heightAt(x, z);
+  if (h < SHORE_HEIGHT || h > BEACH.maxHeight) return false;
+  const dx = heightAt(x + 4, z) - heightAt(x - 4, z);
+  const dz = heightAt(x, z + 4) - heightAt(x, z - 4);
+  if (DMath.hypot(dx, dz) / 8 > BEACH.maxSlope) return false;
+  for (let b = -1; b <= 1; b++)
+    for (let a = -1; a <= 1; a++) {
+      if ((!a && !b) || i + a < 0 || j + b < 0 || i + a >= GRID_RES || j + b >= GRID_RES) continue;
+      if (heightAt(x + a * GRID_CELL, z + b * GRID_CELL) < SHORE_HEIGHT) return true;
+    }
+  return false;
+}
+
+/** Why the brush finds no sand at a point, in plain words. */
+function notSandy(sim: Sim, at: Vec2): string {
+  const i = Math.max(0, Math.min(GRID_RES - 1, Math.floor(at.x / GRID_CELL)));
+  const j = Math.max(0, Math.min(GRID_RES - 1, Math.floor(at.z / GRID_CELL)));
+  if (sim.terrain.heightAt(at.x, at.z) < SHORE_HEIGHT)
+    return 'That is water: a beach goes on the land beside it';
+  if (sim.waterDist()[j * GRID_RES + i]! > 2.9 * GRID_CELL) return 'Too far from the water for a beach';
+  return 'Too high or too steep for a beach: it needs low ground along the water';
 }
 
 /** Paint a beach along a shore, or take it up (`paintBeach`). */
@@ -77,14 +98,20 @@ export function paintBeach(
     return ok(0, { info: { cells: cells.length } });
   }
   const sandy = near.filter((k) => sandyCell(sim, k));
-  if (!sandy.length) return fail('A beach needs low ground along the water', { at });
+  if (!sandy.length) return fail(notSandy(sim, at), { at });
   const cells = sandy.filter((k) => !s.beach?.[k]);
   if (!cells.length) return fail('Already a beach', { at });
   const cost = cells.length * BEACH.cost;
   if (!s.options.sandbox && s.treasury < cost) return fail('Not enough money', { at });
   if (dryRun) return ok(cost, { info: { cells: cells.length } });
   const beach = (s.beach ??= emptyBeach());
-  for (const k of cells) beach[k] = 1;
+  for (const k of cells) {
+    beach[k] = 1;
+    // Trees don't grow on it.
+    if (!s.trees[k]) continue;
+    s.trees[k] = 0;
+    sim.markTreesDirty(k);
+  }
   sim.spend(cost, 'beaches');
   sim.beachChanged();
   return ok(cost, { info: { cells: cells.length } });
@@ -145,7 +172,7 @@ export function beachCrowd(w: Sky, hour: number): number {
 }
 
 /** What part of its fine-day crowd one of the shore's buildings has now. */
-function shoreCrowd(kind: 'marina' | 'fishingpier', w: Sky, hour: number): number {
+export function shoreCrowd(kind: 'marina' | 'fishingpier', w: Sky, hour: number): number {
   const least = SHORE_VISITORS[kind];
   // (Nobody fishes in a storm.)
   if (kind === 'fishingpier') return w.kind === 'storm' ? 0 : daytime(hour) * Math.max(least, fair(w));

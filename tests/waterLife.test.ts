@@ -75,7 +75,7 @@ describe('the beach', () => {
     const { sim, shore } = shoreTown();
     expect(sim.dispatch(paint([{ x: 300, z: 1000 }]))).toMatchObject({
       ok: false,
-      reason: 'A beach needs low ground along the water',
+      reason: 'Too far from the water for a beach',
     });
     for (const radius of [0, 5, 81, NaN])
       expect(sim.dispatch(paint(shore, true, radius))).toMatchObject({ ok: false, reason: 'Invalid brush' });
@@ -402,8 +402,7 @@ describe('ferries', () => {
     sim.civicStatusChanged(b);
     expect(ferries(sim)).toHaveLength(1);
     expect(advise(sim).some((x) => x.title === 'A pier with no ferry')).toBe(false);
-    sim.dispatch({ type: 'bulldoze', target: 'building', id: b } as Command);
-    if (sim.state.civics.has(b)) sim.removeCivic(b);
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: b } }).ok).toBe(true);
     expect(ferries(sim)).toHaveLength(0);
   });
 

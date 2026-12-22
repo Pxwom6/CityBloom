@@ -241,6 +241,14 @@ export const WATERFRONT = {
   pier: { from: 0, to: 24, step: 4, depth: FERRY.depth },
 };
 
+/** Why a pier's back has no water for a boat (City Life), in plain words. */
+function noBerth(sim: Sim, c: { x: number; z: number; angle: number; side: 1 | -1; def: string }): string {
+  const { to, step } = WATERFRONT.pier;
+  const wet = berth(sim, c, { from: 0, to, step, depth: SHORE_HEIGHT - 0.1 });
+  if (wet) return 'The water behind it is too shallow for a boat';
+  return 'Too far from the water: its back must reach the shore';
+}
+
 /** Nearest road the front edge touches (within its corridor plus a few metres). */
 export function findAccess(
   sim: Sim,
@@ -325,7 +333,15 @@ export function checkPlacement(
       return { ...res, reason: 'Outside the city limits' };
     const h = sim.terrain.heightAt(p.x, p.z);
     if (quay && p.v === quay) continue;
-    if (h < SHORE_HEIGHT) return { ...res, reason: "Can't build on water" };
+    if (h < SHORE_HEIGHT)
+      return {
+        ...res,
+        // (City Life's piers stand half in the water: say which half may.)
+        reason:
+          def.waterfront === 'pier'
+            ? 'Too far out: only its far end may stand in the water'
+            : "Can't build on water",
+      };
     lo = Math.min(lo, h);
     hi = Math.max(hi, h);
   }
@@ -401,7 +417,7 @@ export function checkPlacement(
   if (def.waterfront === 'shore' && !berth(sim, { x, z, angle, side, def: defId }, WATERFRONT.shore))
     return { ...res, reason: 'Must stand on the shore with its back to the water' };
   if (def.waterfront === 'pier' && !berth(sim, { x, z, angle, side, def: defId }, WATERFRONT.pier))
-    return { ...res, reason: 'Must stand on the shore with its back to water deep enough for a boat' };
+    return { ...res, reason: noBerth(sim, { x, z, angle, side, def: defId }) };
   // Zoned buildings in the way are demolished.
   for (const id of sim.bldHash.queryPoint(x, z, rad + 40)) {
     const b = sim.state.buildings.get(id)!;

@@ -10,7 +10,7 @@ import { CIVIC, type CivicDef } from '../data/civic';
 import { CLIMATES, seasonOf, type WeatherKind } from '../data/climate';
 import { MILESTONES } from '../data/progression';
 import { POLICIES } from '../data/policies';
-import { ZONE_R } from '../data/zones';
+import { ZONE_I, ZONE_R } from '../data/zones';
 import { MASTHEADS, type Facts, type StoryKind } from '../data/paper';
 import { BState } from '../sim/world/buildings';
 import { MONTHS_PER_YEAR, calendarMonth, hourOfDay } from '../sim/time';
@@ -19,6 +19,7 @@ import type { BudgetReport, CityStats, FrameDiff } from '../sim/protocol';
 import { nameInSentence } from '../ui/warWords';
 import type { RoadSegment } from '../sim/world/network';
 import type { StreetNames } from './names';
+import { busiestCell } from './timelapseThin';
 import type { ClientWorld } from './world';
 
 export interface Place {
@@ -371,6 +372,14 @@ export function somewhere(world: ClientWorld, turn: number): Place | undefined {
   return { x: b.x, z: b.z };
 }
 
+/** News of the whole town has the whole town in its picture: its middle, from as far as its size asks. */
+function townView(world: ClientWorld): Partial<NewsItem> {
+  const middle = busiestCell([...world.buildings.values()].filter((b) => b.zone !== ZONE_I));
+  const n = world.stats.population;
+  const span = n < 600 ? 170 : n < 5_000 ? 240 : n < 20_000 ? 320 : 400;
+  return { ...(middle ? { at: { x: middle.x, z: middle.z } } : {}), span };
+}
+
 /** The facts every story may use, for a story set `at` a place. */
 export function commonFacts(m: MonthNews, at?: Place): Facts {
   const s = m.world.stats;
@@ -404,24 +413,24 @@ export function gatherNews(m: MonthNews): NewsItem[] {
   if (m.no === 1) {
     const years = Math.floor(m.month / MONTHS_PER_YEAR);
     if (years > 0)
-      add('first', 90, { years: some(years, 'year') }, { tags: ['old'], tone: 'good', span: 240 });
-    else add('first', 90, {}, { tone: 'good', span: 240 });
+      add('first', 90, { years: some(years, 'year') }, { tags: ['old'], tone: 'good', ...townView(world) });
+    else add('first', 90, {}, { tone: 'good', ...townView(world) });
   }
   const mast = [...MASTHEADS].reverse().find((x) => s.population >= x.population) ?? MASTHEADS[0]!;
   if (m.before && m.before.style !== mast.style && mast.style === 'broadsheet')
-    add('paper', 52, {}, { tone: 'good', span: 300 });
+    add('paper', 52, {}, { tone: 'good', ...townView(world) });
 
   // How the town grew.
   const reached = log.of('milestone').at(-1);
   const rank = reached && MILESTONES[reached.id]?.name.toLowerCase();
-  if (rank) add('milestone', 88, { rank }, { tone: 'good', span: 360 });
+  if (rank) add('milestone', 88, { rank }, { tone: 'good', ...townView(world) });
   if (m.month > 0 && m.month % MONTHS_PER_YEAR === 0) {
     const n = m.month / MONTHS_PER_YEAR;
     add(
       'anniversary',
       n % 5 === 0 ? 66 : 44,
       { years: some(n, 'year'), Years: capital(some(n, 'year')), nth: NTH[n] ?? num(n) },
-      { tone: 'good', span: 280 },
+      { tone: 'good', ...townView(world) },
     );
   }
   const grown = s.population - log.start.population;
@@ -769,7 +778,7 @@ function fromEvents(m: MonthNews, add: Add): void {
       'election',
       won ? 82 : 84,
       { share: percent(Number(e.info.share) || 0) },
-      { tags: [won ? 'won' : 'lost'], span: 240, tone: won ? 'good' : 'bad' },
+      { tags: [won ? 'won' : 'lost'], tone: won ? 'good' : 'bad', ...townView(m.world) },
     );
   }
 
@@ -813,7 +822,7 @@ function fromEvents(m: MonthNews, add: Add): void {
     const who = m.world.stats.region.neighbours.find((x) => x.id === e.id)?.name;
     if (what === 'declaredOn' && who) add('war', 78, { neighbour: who }, { tags: ['declared'], tone: 'bad' });
     else if (what === 'signed' && who && /\bpeace\b/i.test(text))
-      add('war', 79, { neighbour: who }, { tags: ['peace'], tone: 'good', span: 240 });
+      add('war', 79, { neighbour: who }, { tags: ['peace'], tone: 'good', ...townView(m.world) });
     // (What a declaration's reason or a friend typed isn't repeated: only the sim's own lines are.)
     else if (text && !text.includes('“') && what !== 'proposal')
       add('war', SMALL_TALK.has(what) ? 13 : 36, { line: text }, { tags: ['talk'] });
@@ -829,7 +838,7 @@ function fromEvents(m: MonthNews, add: Add): void {
       { tags: ['hit'], at: e.at, span: 410, solemn: true, tone: 'bad' },
     );
   for (const e of log.of('bombStopped'))
-    add('atom', 97, { neighbour: from(e) }, { tags: ['stopped'], span: 240, solemn: true });
+    add('atom', 97, { neighbour: from(e) }, { tags: ['stopped'], solemn: true, ...townView(m.world) });
   for (const e of log.of('bombFired'))
     add('atom', 99, { neighbour: from(e) }, { tags: ['fired'], solemn: true });
   if (log.of('bombReady').length) add('atom', 78, {}, { tags: ['ready'], at: log.of('bombReady')[0]!.at });

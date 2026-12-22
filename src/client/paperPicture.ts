@@ -41,7 +41,7 @@ export function poseFor(world: ClientWorld, at: Place, span: number, turn: numbe
   let least = Infinity;
   for (const up of [0, 0.22, 0.47])
     yaws.forEach((yaw, k) => {
-      const cost = inTheWay(world, at, yaw, distance, PITCH + low + up, building?.id) + k * 2 + up * 160;
+      const cost = inTheWay(world, at, yaw, distance, PITCH + low + up, building?.id) + k * 2 + up * 260;
       if (cost < least) [best, least] = [{ yaw, tilt: low + up }, cost];
     });
   return { x: at.x, z: at.z, distance, ...best };
@@ -73,7 +73,8 @@ function inTheWay(
   const far = distance * Math.cos(pitch);
   let blocked = 0;
   const step = 7;
-  for (let s = 14; s < far + 8; s += step) {
+  // (A picture of the whole town isn't spoiled by the houses round its middle, only by one in the lens.)
+  for (let s = distance > 220 ? far * 0.5 : 14; s < far + 8; s += step) {
     const x = at.x + dx * s;
     const z = at.z + dz * s;
     const wide = s > far * 0.6 ? 11 : 6;
@@ -81,7 +82,7 @@ function inTheWay(
     const weight = s > far * 0.6 ? 4 : 1;
     for (const id of world.bldHash.query(box)) {
       const b = id === but ? undefined : world.buildings.get(id);
-      if (b && (TALL[b.density] ?? 11) + 4 > s * rise) blocked += step * weight;
+      if (b && (TALL[b.density] ?? 11) + 2 > s * rise) blocked += step * weight;
     }
     for (const id of world.civHash.query(box)) {
       const c = world.civics.get(id);

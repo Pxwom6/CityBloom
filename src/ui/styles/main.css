@@ -2156,6 +2156,17 @@ body {
   justify-content: center;
   flex-wrap: wrap;
 }
+/* Folded and still too wide for the window: the jobs, the time of day and the longer words go too. */
+.topbar.pinch {
+  gap: var(--space-2);
+}
+.topbar.pinch :is(.stat-jobs, .divider, .date-long, .label-long, .chip-long),
+.topbar:not(.pinch) .chip-short {
+  display: none;
+}
+.topbar.pinch :is(.date-short, .label-short) {
+  display: inline;
+}
 /* A folded button's badge (an urgent advisor, a new notification) still shows, as a dot. */
 :is(#ui[data-bars='compact'], .topbar.fold) .more-toggle:has(~ .topbar-panels .badge)::after {
   content: '';

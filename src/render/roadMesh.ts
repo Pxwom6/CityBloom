@@ -454,7 +454,7 @@ export function buildBridgeStructure(
     if (i % every === 0 || spans(i) !== spans(i - 1))
       for (const side of [-1, 1]) {
         const [x, y, z] = at(i, side, 0) as [number, number, number];
-        post(out, x, z, y, y + HANDRAIL.low, HANDRAIL.half, RAIL);
+        post(out, x, z, y, y + (HANDRAIL.low + HANDRAIL.high) / 2, HANDRAIL.half, RAIL);
       }
     if (!spans(i)) continue;
     for (const side of [-1, 1]) {

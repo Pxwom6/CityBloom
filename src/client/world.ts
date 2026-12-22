@@ -256,7 +256,7 @@ export class ClientWorld {
   }
 
   private landDeck(d: DeckProfile, curve: Curve): void {
-    const step = 0.6;
+    const step = 0.4;
     for (let i = 0; i < d.h.length; i++) {
       const p = curve.pointAt(Math.min(curve.length, i * d.step));
       const gap = d.h[i]! - Math.max(0, this.ground.h(p.x, p.z));

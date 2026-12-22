@@ -54,17 +54,22 @@ function BoatsTo({ seg }: { seg: number }) {
   );
 }
 
+type Crossing = NonNullable<NonNullable<CivicDetails['transit']>['crossing']>;
+/** Is every seat taken by those with no other way over, or the van deck full (as the sim has it: `boatState`)? */
+const ferryFull = (c: Crossing) => c.people >= c.room.people * 0.97;
+const vansFull = (c: Crossing) => c.vans >= c.room.vans * 0.97;
+
 /** What a ferry means to the place across the water that has nothing else, under its pier's name. */
-function CrossingNote({ c }: { c: NonNullable<NonNullable<CivicDetails['transit']>['crossing']> }) {
-  const full = c.people >= c.room.people * 0.97;
-  const vans = c.vans >= c.room.vans * 0.97;
+function CrossingNote({ c }: { c: Crossing }) {
+  const full = ferryFull(c);
+  const vans = vansFull(c);
   return (
     <div class={full || vans ? 'warn' : 'muted by-ferry'} data-testid="ferry-only">
       {full
         ? 'Every seat is taken, so no more homes come over the water. Another pier on either shore means more boats; shops and work over there, fewer trips; a bridge, no limit at all.'
         : vans
           ? 'The van deck is full, so no more shops or works open over the water. Build another pier on either shore, or a bridge.'
-          : 'This ferry is the only way over: homes and shops grow across the water while it has room. Lorries, power, water and fire engines don’t go by boat.'}
+          : 'This ferry is the only way over: homes and shops grow across the water while it has room.'}
     </div>
   );
 }
@@ -975,9 +980,16 @@ function CivicInspector({ id }: { id: number }) {
             <dt>{LINE_WORDS[d.transit.mode].trip}</dt>
             <dd>{d.transit.loopMinutes ? `${d.transit.loopMinutes} min` : '—'}</dd>
             <dt>Riders</dt>
-            <dd data-testid="depot-riders" class={d.transit.full ? 'neg' : ''}>
+            <dd
+              data-testid="depot-riders"
+              class={(d.transit.crossing ? ferryFull(d.transit.crossing) : d.transit.full) ? 'neg' : ''}
+            >
               {d.transit.riders.toLocaleString('en-US')} trips/day
-              {d.transit.full ? ` (${LINE_WORDS[d.transit.mode].fleet.toLowerCase()} full)` : ''}
+              {d.transit.crossing
+                ? `, room for ${formatNumber(d.transit.crossing.room.people)}`
+                : d.transit.full
+                  ? ` (${LINE_WORDS[d.transit.mode].fleet.toLowerCase()} full)`
+                  : ''}
             </dd>
             {d.transit.capacity > 0 && (
               <>
@@ -987,19 +999,8 @@ function CivicInspector({ id }: { id: number }) {
             )}
             {d.transit.crossing && (
               <>
-                <dt>No other way</dt>
-                <dd
-                  data-testid="ferry-people"
-                  class={d.transit.crossing.people >= d.transit.crossing.room.people * 0.97 ? 'neg' : ''}
-                >
-                  {formatNumber(d.transit.crossing.people)} trips/day of{' '}
-                  {formatNumber(d.transit.crossing.room.people)} there is room for
-                </dd>
                 <dt>Vans</dt>
-                <dd
-                  data-testid="ferry-vans"
-                  class={d.transit.crossing.vans >= d.transit.crossing.room.vans * 0.97 ? 'neg' : ''}
-                >
+                <dd data-testid="ferry-vans" class={vansFull(d.transit.crossing) ? 'neg' : ''}>
                   {formatNumber(d.transit.crossing.vans)} a day, room for{' '}
                   {formatNumber(d.transit.crossing.room.vans)}
                 </dd>

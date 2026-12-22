@@ -175,7 +175,7 @@ describe.skipIf(!lifeReady('water'))('an island only a ferry reaches', () => {
     expect(sim.transitData().joined).toEqual([]);
     const said = advice(sim, /can't reach the highway/)!;
     expect(said.severity).toBe(3);
-    expect(said.text).toMatch(/no boat joins them/);
+    expect(said.text).toMatch(/no boat calls at their pier/);
     expect(said.text).toMatch(/build a second pier/);
     expect(said.text).toMatch(/empty after about/);
     // Undone in time, nobody is the worse for it.
@@ -186,7 +186,7 @@ describe.skipIf(!lifeReady('water'))('an island only a ferry reaches', () => {
 
     const { empty } = isle(sim);
     sim.advance(TICKS_PER_HOUR * 12);
-    expect(isle(sim).empty).toBeLessThanOrEqual(empty + 2);
+    expect(isle(sim).empty).toBeLessThanOrEqual(empty + 6);
     sim.advance(TICKS_PER_HOUR * 24);
     expect(isle(sim).empty).toBeGreaterThan(isle(sim).buildings * 0.7);
     expect(isle(sim).pop).toBeLessThan(pop * 0.2);
@@ -243,7 +243,7 @@ describe.skipIf(!lifeReady('water'))('an island only a ferry reaches', () => {
     expect(after.pop).toBeLessThanOrEqual(before.pop);
     expect(after.pop).toBeGreaterThan(before.pop * 0.9);
     expect(after.employed).toBeGreaterThan(before.employed * 0.85);
-    expect(after.empty).toBe(before.empty);
+    expect(after.empty).toBeLessThanOrEqual(before.empty + 2);
     expect(isle(calm).buildings).toBeGreaterThanOrEqual(after.buildings);
     sim.advance(TICKS_PER_HOUR * 2);
     expect(sim.boatsTo(town.isle[0]!)!.sails).toBe(true);

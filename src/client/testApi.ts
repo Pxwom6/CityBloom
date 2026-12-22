@@ -45,7 +45,7 @@ import type { ClientWorld } from './world';
 import type { Command, CommandResult } from '../sim/commands';
 import type { CameraPose, CameraPresetName } from '../render/camera';
 import type { RenderStats } from '../render/renderer';
-import type { BuildingData, CityStats, DisasterData } from '../sim/protocol';
+import type { BuildingData, BuildingDetails, CityStats, DisasterData } from '../sim/protocol';
 import { ZONED_DEFS } from '../data/buildings';
 import { CELL } from '../data/zones';
 import { renderSounds, type SoundCheck } from '../audio/check';
@@ -454,7 +454,13 @@ export interface TestApi {
     at: { x: number; z: number } | null;
   };
   /** Roads cut off from the highway (P1), and those the traffic map paints red for it. */
-  getRoadIslands(): { islands: { segs: number[]; length: number }[]; painted: number[] };
+  getRoadIslands(): {
+    islands: { segs: number[]; length: number }[];
+    painted: number[];
+    /** Roads only a ferry joins to the highway (City Life), and how each stretch stands with its boats. */
+    over: number[];
+    boats: { seg: number; sails: boolean; people: boolean; vans: boolean }[];
+  };
   /** The sim's dry run of a command: what it would cost and do, changing nothing. */
   preview(cmd: Command): Promise<CommandResult>;
   getState(): Promise<
@@ -581,6 +587,8 @@ export interface TestApi {
   heightAt(x: number, z: number): number;
   /** Show a data map (or null to hide). */
   setOverlay(map: string | null): Promise<void>;
+  /** Residents of the homes nearer (x, z) than (to.x, to.z): who lives on one side of a water. */
+  residentsNearer(x: number, z: number, to: { x: number; z: number }): Promise<number>;
   /** Render-side building list (id, position, state). */
   getBuildings(): {
     id: number;
@@ -1436,6 +1444,8 @@ export function installTestApi(game: Game): TestApi {
         .roadIslands()
         .list.map((i) => ({ segs: [...i.segs], length: Math.round(i.length) })),
       painted: game.overlay.active === 'traffic' ? [...game.overlay.islandPainted] : [],
+      over: [...game.world.roadIslands().over.keys()],
+      boats: game.world.joined.map((j) => ({ ...j })),
     }),
     getState: async () => {
       const stats = await game.client.query<CityStats>({ type: 'summary' });
@@ -1713,6 +1723,14 @@ export function installTestApi(game: Game): TestApi {
     setOverlay: async (map) => {
       game.overlay.set(map as never);
       if (map) await game.overlay.refresh();
+    },
+    residentsNearer: async (x, z, to) => {
+      let n = 0;
+      for (const b of game.world.buildings.values()) {
+        if (b.zone !== 1 || Math.hypot(b.x - x, b.z - z) > Math.hypot(b.x - to.x, b.z - to.z)) continue;
+        n += (await game.client.query<BuildingDetails | null>({ type: 'building', id: b.id }))?.pop ?? 0;
+      }
+      return n;
     },
     getBuildings: () =>
       [...game.world.buildings.values()].map((b) => ({

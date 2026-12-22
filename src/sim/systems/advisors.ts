@@ -160,17 +160,20 @@ function garbageAdvice(sim: Sim, dirty: readonly Building[], overWater: boolean)
  * What to do about roads that can't reach the highway: a road to it, or, where they are by the water, a ferry
  * (City Life). With a pier there already, why no boat joins them.
  */
-function cutOffText(sim: Sim, segs: readonly number[], built: boolean): string {
+function cutOffText(sim: Sim, segs: readonly number[]): string {
   const on = new Set(segs);
   const pier = [...sim.state.civics.values()]
     .filter((c) => civicDef(c).ferry && c.access && on.has(c.access.seg))
     .sort((a, b) => a.id - b.id)[0];
-  const empty = built ? ` Homes there empty after about ${calendarSpan(GROWTH.abandonAt / 2)}.` : '';
+  const lived = [...sim.state.buildings.values()].some(
+    (b) => b.pop > 0 && b.zone === ZONE_R && on.has(sim.state.net.blocks.get(b.block)?.seg ?? 0),
+  );
+  const empty = lived ? ` Homes there empty after about ${calendarSpan(GROWTH.abandonAt / 2)}.` : '';
   if (pier) {
-    const why =
-      ferryTrouble(sim, pier) ??
-      'Its boats go nowhere that has a road to the highway: build a pier that has.';
-    return `Nothing grows along them, and no boat joins them to the town. ${why} Or build a bridge.${empty}`;
+    const why = ferryTrouble(sim, pier);
+    return why
+      ? `Nothing grows along them, and no boat calls at their pier. ${why} A bridge would do as well.${empty}`
+      : `Nothing grows along them: the boats from their pier go nowhere that has a road to the highway. Build a pier that has, or a bridge.${empty}`;
   }
   const wd = sim.waterDist();
   const byWater = segs.some((id) => {
@@ -182,12 +185,14 @@ function cutOffText(sim: Sim, segs: readonly number[], built: boolean): string {
 
 /** What to do about patients no ambulance is on its way to. */
 function ambulanceAdvice(sim: Sim, waiting: number, overWater: boolean): string {
-  const stations = [...sim.state.civics.values()].filter(
+  const all = [...sim.state.civics.values()].filter(
     (c) => civicDef(c).service?.vehicle === 'ambulance' && civicOnline(c),
   );
-  if (!stations.length) return 'There is no clinic or hospital to send one from. Build a clinic near homes.';
-  if (overWater)
+  // (Over the water, City Life: only those that stand there too can come.)
+  const stations = overWater ? all.filter((c) => c.access && sim.ferryOnly(c.access.seg)) : all;
+  if (all.length && !stations.length)
     return `Ambulances don’t go by boat. Build a clinic on ${waiting === 1 ? 'the patient’s' : 'their'} side of the water.`;
+  if (!stations.length) return 'There is no clinic or hospital to send one from. Build a clinic near homes.';
   let fleet = 0;
   let out = 0;
   for (const c of stations) {
@@ -671,7 +676,7 @@ export function advise(sim: Sim): Advice[] {
       severity: worst.severity,
       title: `${plural(worst.isl.segs.length, 'road')} can't reach the highway`,
       text:
-        cutOffText(sim, worst.isl.segs, worst.severity === 3) +
+        cutOffText(sim, worst.isl.segs) +
         (more ? ` (${plural(more, 'more stretch', 'more stretches')} cut off elsewhere.)` : ''),
       at: worst.isl.at,
       map: 'traffic',
@@ -1043,7 +1048,15 @@ function regionAdvice(sim: Sim): Advice[] {
   };
   for (const res of ['power', 'water'] as const) {
     const u = s.utilityStats[res];
-    if (u.unserved <= 0) continue;
+    // (What is bought comes in by the highway: it is no help to a place cars can't reach.)
+    const short =
+      u.unserved > 0 &&
+      [...s.buildings.values()].some((b) => {
+        if (b.state !== BState.Active || b[res] >= 0.999) return false;
+        const seg = s.net.blocks.get(b.block)?.seg ?? 0;
+        return sim.isSegmentConnected(seg) && !sim.ferryOnly(seg);
+      });
+    if (!short) continue;
     const offer = offerOf(res);
     if (!offer) continue;
     out.push({

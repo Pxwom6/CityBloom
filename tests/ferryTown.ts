@@ -1,5 +1,6 @@
 import { ROAD_TYPES } from '../src/data/roads';
 import { ZONE_C, ZONE_I, ZONE_R } from '../src/data/zones';
+import type { Command } from '../src/sim/commands';
 import type { Sim } from '../src/sim/sim';
 import {
   buildPier,
@@ -46,6 +47,8 @@ export interface FerryTown {
   figures: () => IsleFigures;
   /** The same in a copy of the city. */
   figuresOf: (sim: Sim) => IsleFigures;
+  /** What was laid, for a page to lay the same: the town by the highway, then everything for the island. */
+  laid: { home: Command[]; isle: Command[] };
   /** A place on the highway's shore for one more pier, a little way from the first. */
   spare: (sim: Sim) => PierSite | undefined;
 }
@@ -54,7 +57,10 @@ export interface FerryTown {
  * An islands city (feature 4, a ferry joins): a serviced first town by the highway and, on another island, streets
  * with homes, shops and utilities of its own, joined to it by a ferry and nothing else.
  */
-export function ferryTown(sim: Sim, opts: { industry?: boolean; piers?: boolean } = {}): FerryTown {
+export function ferryTown(
+  sim: Sim,
+  opts: { industry?: boolean; piers?: boolean; deep?: number } = {},
+): FerryTown {
   sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
   sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 900_000 });
   const c = connectPoint(sim);
@@ -77,6 +83,7 @@ export function ferryTown(sim: Sim, opts: { industry?: boolean; piers?: boolean 
   for (const def of ['landfill', 'septic', 'septic', 'septic', 'wind', 'wind', 'wind', 'wind'])
     placeSomewhere(sim, def, [...streets].reverse());
   const sites = pierSites(sim, pieces);
+  const homeLaid = sim.log.map((l) => l.cmd);
   const near = (s: PierSite) => (s.piece === own ? fromRoads(sim, s, home) : Infinity);
   // The largest other islands first, each by its shortest crossing.
   const isles = pieces.cells
@@ -85,10 +92,11 @@ export function ferryTown(sim: Sim, opts: { industry?: boolean; piers?: boolean 
     .sort((a, b) => b.cells - a.cells);
   for (const { piece } of isles)
     for (const { from, to } of crossings(sites, near, piece).slice(0, 30)) {
+      const from0 = sim.log.length;
       const here = buildPier(sim, from, roadsOn(own));
       if (!here) continue;
       const there = buildPier(sim, to);
-      if (there) firstStreets(sim, to);
+      if (there) firstStreets(sim, to, opts.deep);
       if (!there || roadsOn(piece).length < 9) {
         for (const id of [here.pier, ...(there ? [there.pier] : [])])
           sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
@@ -96,10 +104,11 @@ export function ferryTown(sim: Sim, opts: { industry?: boolean; piers?: boolean 
           sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id } });
         continue;
       }
-      settle(sim, to, roadsOn(piece), opts.industry ?? false);
+      settle(sim, to, roadsOn(piece), opts.industry ?? false, opts.deep ?? 400);
       if (opts.piers === false)
         for (const id of [here.pier, there.pier])
           sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
+      const isleLaid = sim.log.slice(from0).map((l) => l.cmd);
       const way = sim.transitData().lines.find((l) => l.mode === 'ferry');
       return {
         home: roadsOn(own),
@@ -107,6 +116,7 @@ export function ferryTown(sim: Sim, opts: { industry?: boolean; piers?: boolean 
         piers: [here.pier, there.pier],
         sites: [from, to],
         over: way?.stopDist.at(-1) ?? 0,
+        laid: { home: homeLaid, isle: isleLaid },
         figures: () => figures(sim, roadsOn(piece)),
         figuresOf: (other) => figures(other, roadsOn(piece)),
         spare: (other) =>
@@ -132,12 +142,19 @@ function placeSomewhere(sim: Sim, def: string, segs: number[]): void {
 }
 
 /** Homes and shops along the island's streets, and power, water and drains of its own at the far end. */
-function settle(sim: Sim, site: PierSite, isle: number[], industry: boolean): void {
+function settle(sim: Sim, site: PierSite, isle: number[], industry: boolean, deep: number): void {
   const far = [...isle].reverse();
+  // (The pumps where an island keeps its fresh water, under its middle, and not beside what fouls the ground.)
+  const wet = (id: number) => {
+    const m = sim.net.curve(id).pointAt(sim.net.curve(id).length / 2);
+    return sim.terrain.groundwater[Math.floor(m.z / 16) * 128 + Math.floor(m.x / 16)]!;
+  };
+  const best = isle.slice(0, -3).sort((a, b) => wet(b) - wet(a) || a - b);
+  for (let k = 0; k < 2; k++)
+    if (placeOnRoads(sim, 'pump', best) === null) throw new Error('no room for a pump over there');
   for (const def of [
     'wind',
     'wind',
-    'pump',
     'septic',
     'septic',
     'landfill',
@@ -147,7 +164,7 @@ function settle(sim: Sim, site: PierSite, isle: number[], industry: boolean): vo
     'primary',
   ])
     if (placeOnRoads(sim, def, far) === null) throw new Error(`no room for ${def} over there`);
-  const { u } = inland(sim, site);
+  const { u } = inland(sim, site, deep);
   const across = { x: -u.z, z: u.x };
   const p = (d: number, k: number) => ({
     x: site.mid.x + u.x * d + across.x * k,
@@ -155,7 +172,7 @@ function settle(sim: Sim, site: PierSite, isle: number[], industry: boolean): vo
   });
   const zone = (z: 'R' | 'C' | 'I', a: [number, number], b: [number, number], radius: number) =>
     sim.dispatch({ type: 'zone', zone: z, area: { kind: 'brush', points: [p(...a), p(...b)], radius } });
-  for (const k of [-140, -80, 80, 140]) zone('R', [30, k], [420, k], 50);
+  for (const k of [-140, -80, 80, 140]) zone('R', [30, k], [deep + 20, k], 50);
   zone('C', [10, 0], [160, 0], 24);
   if (industry) for (const k of [-120, 120]) zone('I', [300, k], [420, k], 70);
 }

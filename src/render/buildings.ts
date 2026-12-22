@@ -80,7 +80,8 @@ bool lodHidden(vec3 p, vec2 px) {
 
 /** How much of the snow on a roof lies on a parked car. */
 const CAR_SNOW = '0.35';
-const NO_ROOF = { value: new Vector4() };
+/** No look: its strength (w) is 0. (A bare `Vector4` has 1 there, and painted every city building's roof black.) */
+const NO_ROOF = { value: new Vector4(0, 0, 0, 0) };
 
 /**
  * `lod`: 0 for a mesh drawn at every distance; 1 near, 2 far, 3 skyline (see LodChunks). `roofs`: homes and

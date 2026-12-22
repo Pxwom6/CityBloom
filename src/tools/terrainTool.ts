@@ -3,7 +3,7 @@ import { SHORE_HEIGHT } from '../data/world';
 import type { Command, CommandResult } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import type { Game } from '../game';
-import type { Tool, ToolPointer } from './tool';
+import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
 let strokeCounter = 1;
 
@@ -45,6 +45,10 @@ export class TerrainTool implements Tool {
    * and asked about when the finger lifts, so nothing is spent without a yes.
    */
   private path: Vec2[] | null = null;
+  /** The question a finger's stroke put (its price), while it is open. */
+  private asked: ToolQuestion | null = null;
+  /** Counts the strokes and the times the tool is left: a price worked out for an earlier one asks nothing. */
+  private seq = 0;
 
   constructor(private game: Game) {}
 
@@ -52,7 +56,18 @@ export class TerrainTool implements Tool {
     this.note = null;
   }
 
+  /** Take back the question a stroke put: the tool was left, or another stroke begun. */
+  private dropQuestion(): void {
+    this.seq++;
+    if (this.asked && this.game.question === this.asked) {
+      this.game.question = null;
+      this.game.notify();
+    }
+    this.asked = null;
+  }
+
   deactivate(): void {
+    this.dropQuestion();
     this.stop();
     this.game.renderer.ghost.showBrush(null, 1);
     this.game.setHint(null);
@@ -122,6 +137,7 @@ export class TerrainTool implements Tool {
 
   pointerDown(p: ToolPointer): void {
     if (p.button !== 0 || !p.ground) return;
+    this.dropQuestion();
     const at = { x: p.ground.x, z: p.ground.z };
     this.stroke = strokeCounter++;
     this.level = Math.max(SHORE_HEIGHT + 0.1, this.game.world.heightAt(at.x, at.z));
@@ -182,7 +198,9 @@ export class TerrainTool implements Tool {
   /** A finger lifted (M49): price the stroke it drew, and dig it if the player says yes. */
   private async askStroke(path: Vec2[]): Promise<void> {
     const cmd = this.command(path);
+    const seq = this.seq;
     const pre = await this.game.client.preview(cmd);
+    if (seq !== this.seq) return;
     if (!pre.ok) {
       this.game.audio?.play('error');
       this.game.toast(pre.reason, 'bad', 3000);
@@ -190,13 +208,14 @@ export class TerrainTool implements Tool {
     }
     const name = TERRAFORM_MODES.find((m) => m.id === this.mode)!.name;
     const at = this.pointer ?? { clientX: innerWidth / 2, clientY: innerHeight / 2 };
-    this.game.ask({
+    const q: ToolQuestion = {
       x: at.clientX,
       y: at.clientY,
       text: `${name}: this stroke costs ${money(pre.cost)}.`,
       yes: 'Do it',
       no: 'Cancel',
       onYes: () => {
+        this.asked = null;
         void this.game.dispatch(cmd).then((r) => {
           if (r.ok) {
             this.game.audio?.play('earth');
@@ -207,8 +226,12 @@ export class TerrainTool implements Tool {
           }
         });
       },
-      onNo: () => {},
-    });
+      onNo: () => {
+        this.asked = null;
+      },
+    };
+    this.asked = q;
+    this.game.ask(q);
   }
 
   /** What one pass here would cost, or why the ground won't move (asked of the sim, throttled). */

@@ -8,6 +8,7 @@ import {
   clickMain,
   mainButton,
 } from './helpers';
+import { settingsTab } from './ui';
 
 /** Wait for the game on a freshly loaded page to be up, in the given mode. */
 async function booted(page: Page, mode: 'menu' | 'play') {
@@ -46,9 +47,12 @@ test('M11: main menu → new city → save → quit → reload → continue; set
   await page.getByTestId('quality-medium').click();
   await page.getByTestId('set-shadows').uncheck();
   await page.getByTestId('draw-far').click();
+  await settingsTab(page, 'controls');
   await page.getByTestId('ui-scale').fill('110');
   await page.getByTestId('edge-scroll').check();
+  await settingsTab(page, 'game');
   await page.getByTestId('autosave-2').click();
+  await settingsTab(page, 'sound');
   await page.getByTestId('vol-effectsVolume').fill('40');
   let sh = await shell(page);
   expect(sh.applied).toMatchObject({ shadows: false, fogScale: 1.5, uiScale: '1.1', edgeScroll: true });
@@ -161,6 +165,7 @@ test('M11: main menu → new city → save → quit → reload → continue; set
   await page.getByTestId('pause-settings').click();
   await expect(page.getByTestId('quality-medium')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('set-shadows')).not.toBeChecked();
+  await settingsTab(page, 'controls');
   await expect(page.getByTestId('edge-scroll')).toBeChecked();
   await page.getByTestId('shell-back').click();
 

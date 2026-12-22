@@ -55,7 +55,7 @@ test('M13: a street over a ridge is graded with cuttings and embankments; extrem
   await page.mouse.move(b.x, b.y, { steps: 3 });
   // The hint says how steeply it climbs against the street's limit and what the earthworks cost.
   const hint = page.getByTestId('tool-hint');
-  await expect(hint).toContainText(/climbs 1\d\s% \(max 16\s%\)/, { timeout: 20_000 });
+  await expect(hint).toContainText(/climbs 1\d% \(max 16%\)/, { timeout: 20_000 });
   await expect(hint).toContainText(/earthworks \$[\d,]+/);
   // The ghost is drawn at the graded height, coloured by grade, with cut and fill posts (once the
   // preview for the final cursor position is in).
@@ -101,7 +101,7 @@ test('M13: a street over a ridge is graded with cuttings and embankments; extrem
   await page.mouse.move(c.x, c.y);
   await page.mouse.click(c.x, c.y);
   await page.mouse.move(d.x, d.y, { steps: 4 });
-  await expect(hint).toContainText(/Too steep: the ground here rises \d+\s%/, { timeout: 20_000 });
+  await expect(hint).toContainText(/Too steep: the ground here rises \d+%/, { timeout: 20_000 });
   await expect(hint).toContainText(/\d+ m cutting \(14 m at most\)\. Go round the hill, or wind up it/);
   const g2 = await page.evaluate(() => window.__game!.ghostGrade());
   expect(g2.bad).toBeGreaterThan(0);

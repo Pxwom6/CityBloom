@@ -4,8 +4,13 @@
  * player sees exactly what will be sent before sending: the game's version, browser, graphics and
  * whether the city is shared, never names, cities or chat. Only the game's maker reads it.
  */
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useGame } from './hooks';
+import { IconAlert, IconCamera, IconShield } from './icons';
+import { IconBug, IconSend } from './menus/SettingsIcons';
+import { openSettings } from './menus/Settings';
+import { keptWhile } from './menus/keptWhile';
+import { MenuScreen, More, Toggle } from './menus/kit';
 import { REPORT_CAPS, type Report } from '../../relay/reports';
 
 const SHARED = { no: 'No', room: 'Yes, in a room', region: 'Yes, in a shared region' } as const;
@@ -32,16 +37,18 @@ export function reportLines(r: Report): [string, string][] {
   ];
 }
 
+/** What was written, kept while Settings stands over this screen. */
+const draft = keptWhile<{ note: string; withShot: boolean; shot: string | null }>('report');
+
 export function ReportScreen() {
   const game = useGame();
-  const [note, setNote] = useState('');
-  const [withShot, setWithShot] = useState(false);
-  const [shot, setShot] = useState<string | null>(null);
+  const [note, setNote] = useState(draft.get()?.note ?? '');
+  const [withShot, setWithShot] = useState(draft.get()?.withShot ?? false);
+  const [shot, setShot] = useState<string | null>(draft.get()?.shot ?? null);
   const [sending, setSending] = useState(false);
-  const [showSent, setShowSent] = useState(false);
   // The picture is the view as it stands when the screen opens (the menu is drawn over it, not in it).
   useEffect(() => {
-    setShot(game.reportShot());
+    if (!draft.get()) setShot(game.reportShot());
   }, []);
   const report = useMemo(
     () => game.reporter?.preview(note, withShot ? shot : null) ?? null,
@@ -66,84 +73,111 @@ export function ReportScreen() {
     );
     game.closeScreen();
   };
+  const empty = !note.trim() && !withShot;
   return (
-    <div class="shell-card panel report-screen" data-testid="report-screen">
-      <header>
-        <h2>Report a problem</h2>
-        <span class="muted">Only Citybloom’s maker reads it.</span>
-      </header>
-      <div class="report-body">
-        <label class="field report-note">
-          <span>What went wrong? (optional)</span>
-          <textarea
-            data-testid="report-note"
-            maxLength={REPORT_CAPS.note}
-            rows={4}
-            value={note}
-            placeholder="What were you doing, and what happened?"
-            onInput={(e) => setNote((e.target as HTMLTextAreaElement).value)}
-          />
-          <small class="muted">
-            {note.length}/{REPORT_CAPS.note} · please don’t write your name or anything about you
-          </small>
-        </label>
-        <label class="check">
-          <input
-            type="checkbox"
-            checked={withShot}
-            disabled={!shot}
-            data-testid="report-shot"
-            onChange={(e) => setWithShot((e.target as HTMLInputElement).checked)}
-          />
+    <MenuScreen
+      icon={IconBug}
+      tint="red"
+      title="Report a problem"
+      note="Only Citybloom’s maker reads it."
+      testid="report-screen"
+      size="s"
+      class="mreport"
+      back={() => game.closeScreen()}
+      foot={
+        <>
+          {canSend && empty && <span class="grow">Write a message or add a picture first.</span>}
+          <button class="mbtn quiet" data-testid="report-cancel" onClick={() => game.closeScreen()}>
+            Cancel
+          </button>
+          <button
+            class="mbtn primary"
+            data-testid="report-send"
+            disabled={!canSend || sending || !report || empty}
+            title={empty ? 'Write a message or add a picture first' : undefined}
+            onClick={() => void send()}
+          >
+            <IconSend />
+            <span>{sending ? 'Sending…' : 'Send report'}</span>
+          </button>
+        </>
+      }
+    >
+      {!canSend && (
+        <p class="mreport-cant" data-testid="report-cant">
+          <IconAlert />
+          This copy of the game has no online relay, so reports can’t be sent from it.
+        </p>
+      )}
+      <label class="mfield">
+        <span>
+          What went wrong? <small>(optional)</small>
+        </span>
+        <textarea
+          data-testid="report-note"
+          maxLength={REPORT_CAPS.note}
+          rows={4}
+          value={note}
+          placeholder="What were you doing, and what happened?"
+          onInput={(e) => setNote((e.target as HTMLTextAreaElement).value)}
+        />
+        <small class="mreport-count">
+          <span>Please don’t write your name or anything about you.</span>
           <span>
-            Add a picture of the game <small class="muted">the city view only, not your screen</small>
+            {note.length}/{REPORT_CAPS.note}
           </span>
-        </label>
+        </small>
+      </label>
+      <div class={`mreport-shot ${withShot && shot ? 'on' : ''}`}>
+        <Toggle
+          icon={IconCamera}
+          on={withShot}
+          set={setWithShot}
+          disabled={!shot}
+          testid="report-shot"
+          label="Add a picture of the game"
+          hint="The city view only, not your screen"
+        />
         {withShot && shot && (
-          <img
-            class="report-preview"
-            src={shot}
-            alt="The picture that will be sent"
-            data-testid="report-shot-preview"
-          />
-        )}
-        <button class="btn small" data-testid="report-what" onClick={() => setShowSent(!showSent)}>
-          {showSent ? 'Hide what will be sent' : 'See what will be sent'}
-        </button>
-        {showSent && report && (
-          <dl class="report-lines" data-testid="report-lines">
-            {reportLines(report).map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-            <p class="muted">
-              Nothing else: no names, no city names, no chat, no saves. Crash reports sent by themselves are
-              switched on and off in Settings → Game.
-            </p>
-          </dl>
-        )}
-        {!canSend && (
-          <p class="muted" data-testid="report-cant">
-            This copy of the game has no online relay, so reports can’t be sent from it.
-          </p>
+          <img src={shot} alt="The picture that will be sent" data-testid="report-shot-preview" />
         )}
       </div>
-      <footer class="shell-actions">
-        <button class="btn" data-testid="report-cancel" onClick={() => game.closeScreen()}>
-          Cancel
-        </button>
-        <button
-          class="btn active"
-          data-testid="report-send"
-          disabled={!canSend || sending || !report || (!note.trim() && !withShot)}
-          title={!note.trim() && !withShot ? 'Write a message or add a picture first' : undefined}
-          onClick={() => void send()}
-        >
-          {sending ? 'Sending…' : 'Send report'}
-        </button>
-      </footer>
-    </div>
+      <More label="See what will be sent" testid="report-what">
+        {report && <Lines report={report} />}
+        <p class="mreport-only">
+          <IconShield />
+          <span>
+            Nothing else: no names, no city names, no chat, no saves. Crash reports sent by themselves are
+            switched on and off in{' '}
+            <button
+              data-testid="report-settings"
+              onClick={() => {
+                draft.set(game, { note, withShot, shot });
+                openSettings(game, 'game', 'set-crash-reports');
+              }}
+            >
+              Settings → Game
+            </button>
+            .
+          </span>
+        </p>
+      </More>
+    </MenuScreen>
+  );
+}
+
+/** Exactly what will be sent, brought into view as it opens. */
+function Lines({ report }: { report: Report }) {
+  const list = useRef<HTMLDListElement>(null);
+  useEffect(() => list.current?.scrollIntoView({ block: 'nearest' }), []);
+  return (
+    <dl class="mreport-lines" data-testid="report-lines" ref={list}>
+      {reportLines(report).map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

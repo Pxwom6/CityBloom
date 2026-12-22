@@ -23,6 +23,7 @@ import {
   IconWater,
 } from './icons';
 import { MapLegend, ToolButton, ToolHintLabel } from './Toolbar';
+import { percent } from '../data/percent';
 
 /**
  * The map editor's screen (M24): the map's name and climate, whether it's playable, save, export
@@ -250,7 +251,7 @@ function CheckPanel() {
     <aside class="advisors editor-check panel" data-testid="editor-check">
       <header>
         <h2>Playability</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('editorCheck')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('editorCheck')}>
           ×
         </button>
       </header>
@@ -276,9 +277,9 @@ function CheckPanel() {
             {check.startArea} ha (needs {START_NEED})
           </dd>
           <dt>Water</dt>
-          <dd>{Math.round(check.water * 100)} % of the map</dd>
+          <dd>{percent(check.water)} of the map</dd>
           <dt>Forest</dt>
-          <dd>{Math.round(check.forest * 100)} % of the map</dd>
+          <dd>{percent(check.forest)} of the map</dd>
           <dt>Ore and oil</dt>
           <dd>
             {check.ore ? `${(check.ore * 0.0256).toFixed(1)} ha of ore` : 'no ore'},{' '}

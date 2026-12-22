@@ -12,6 +12,11 @@ export interface ToolPointer {
   /** The pointer's id and kind ('mouse', 'touch' or 'pen'). */
   id: number;
   type: string;
+  /**
+   * The second press of a double click (or a later one of a burst) on this spot of the map: for a tool
+   * whose click there would do something else each time (`src/client/presses.ts`).
+   */
+  again?: boolean;
 }
 
 /** How far (px) a mouse may travel between pressing and releasing and still count as a click. */

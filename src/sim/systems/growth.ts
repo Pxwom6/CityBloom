@@ -274,6 +274,15 @@ export function growthPass(sim: Sim): void {
   }
 }
 
+/**
+ * An abandoned building as it would be with people in it again: its mood then decides whether any move
+ * back, and the inspector lists what is in it as why the place stands empty.
+ */
+export function ifLivedIn(b: Building): Building {
+  const half = Math.round(b.cap / 2);
+  return { ...b, pop: b.cap, employed: half, seekers: half };
+}
+
 /** Hourly lifecycle: distress and abandonment, recovery, upgrades. */
 export function lifecycle(sim: Sim): void {
   const s = sim.state;
@@ -283,12 +292,7 @@ export function lifecycle(sim: Sim): void {
     const b = s.buildings.get(id);
     if (!b) continue;
     if (b.state === BState.Abandoned) {
-      const h = computeHappiness(sim, {
-        ...b,
-        pop: b.cap,
-        employed: Math.round(b.cap / 2),
-        seekers: Math.round(b.cap / 2),
-      });
+      const h = computeHappiness(sim, ifLivedIn(b));
       b.good = h >= GROWTH.reoccupyHappiness && sim.isBuildingConnected(b) ? b.good + 1 : 0;
       if (b.good >= GROWTH.reoccupyHours) {
         b.state = BState.Active;

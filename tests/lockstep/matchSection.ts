@@ -3,7 +3,9 @@
  * founded with the fast start (its money, its growth times three, its short unlock path) is laid out
  * by the scripted town's first month of commands and grown for two game days, its hash every half
  * day and its match report each day; then it is kept as an ordinary city (`endMatch`) and grown a day
- * more at the ordinary pace. Every browser must give the hashes Node does.
+ * more at the ordinary pace. Then it stands in a friend's region and pays into the great work: a gift
+ * the region counted half of, and one it never answered for (`settleGift`, `giftsBack`). Every browser
+ * must give the hashes Node does.
  */
 import type { Command, CommandResult } from '../../src/sim/commands';
 import { Sim } from '../../src/sim/sim';
@@ -37,5 +39,17 @@ export function runMatchSection(note: (cmd: Command, r: CommandResult) => Comman
   sim.advance(TICKS_PER_MONTH);
   checkInvariants(sim);
   out.push(sim.hash(), String(sim.state.totals.population));
+  const give = (cmd: Command) => {
+    note(cmd, sim.dispatch(cmd));
+    out.push(`${cmd.type} ${sim.state.treasury} ${JSON.stringify(sim.state.region.gifts ?? null)}`);
+  };
+  const project = { total: 0, goal: 600_000, funded: false, host: false, built: false, power: 0 };
+  give({ type: 'regionUpdate', update: { cities: [], contracts: [], project } });
+  give({ type: 'contributeProject', amount: 10_000, gift: '7KQ2MX.1.a' });
+  give({ type: 'settleGift', gift: '7KQ2MX.1.a', counted: 5_000 });
+  give({ type: 'contributeProject', amount: 10_000, gift: '7KQ2MX.1.b' });
+  give({ type: 'giftsBack' });
+  checkInvariants(sim);
+  out.push(sim.hash());
   return out;
 }

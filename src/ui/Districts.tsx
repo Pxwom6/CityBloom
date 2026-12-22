@@ -3,8 +3,7 @@ import { POLICIES, policyCost } from '../data/policies';
 import type { DistrictReport } from '../sim/protocol';
 import { districtColour } from '../client/districtView';
 import { formatMoney, useGameUpdates } from './hooks';
-
-const pct = (v: number) => `${Math.round(v * 100)} %`;
+import { percent } from '../data/percent';
 
 /**
  * The Districts panel (M21): every district with its people, jobs, happiness and land value, what
@@ -57,7 +56,7 @@ export function DistrictsPanel() {
     <aside class="advisors districts panel" data-testid="districts-panel">
       <header>
         <h2>Districts</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('districts')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('districts')}>
           ×
         </button>
       </header>
@@ -117,13 +116,13 @@ export function DistrictsPanel() {
                 <dt>Jobs</dt>
                 <dd>{rep.jobs.toLocaleString('en-US')}</dd>
                 <dt>Happiness</dt>
-                <dd>{rep.population ? pct(rep.happiness) : '—'}</dd>
+                <dd>{rep.population ? percent(rep.happiness) : '—'}</dd>
                 <dt>Land value</dt>
-                <dd>{pct(rep.landValue)}</dd>
+                <dd>{percent(rep.landValue)}</dd>
                 <dt>Taxes paid</dt>
                 <dd>
                   {formatMoney(rep.taxes)}/mo
-                  {allTaxes > 0 ? ` (${pct(rep.taxes / allTaxes)} of the city's)` : ''}
+                  {allTaxes > 0 ? ` (${percent(rep.taxes / allTaxes)} of the city's)` : ''}
                 </dd>
                 <dt>Civic upkeep here</dt>
                 <dd>{formatMoney(rep.upkeep)}/mo</dd>

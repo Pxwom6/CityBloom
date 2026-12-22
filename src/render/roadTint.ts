@@ -1,5 +1,5 @@
 import { Color, Group, Mesh, MeshBasicMaterial } from 'three';
-import { rampColor } from '../client/overlay';
+import { markOver, rampColor } from '../client/ramps';
 import type { Curve, Vec2 } from '../sim/geom';
 import { GeoBuffer, mergeChunks } from './geoBuffer';
 
@@ -21,8 +21,6 @@ export interface JunctionTint {
   r: number;
   v: number;
 }
-
-const CHEVRON = new Color('#ffffff');
 
 /**
  * Translucent ribbons laid over roads, shaded by a value that varies along each road: the
@@ -92,9 +90,12 @@ export class RoadTint {
       if (dir) {
         // Chevrons every 24 m pointing along the traffic.
         const w = Math.min(half * 0.8, 5);
+        const mark = new Color();
         for (let s = 12; s < curve.length - 6; s += 24) {
           const p = curve.pointAt(s);
           const t0 = curve.tangentAt(s);
+          rampColor(ramp, v[Math.round((s / curve.length) * (v.length - 1))]!, col);
+          mark.set(markOver(col));
           const t = { x: t0.x * dir, z: t0.z * dir };
           const at = (u: number, o: number) => {
             const x = p.x + t.x * u - t.z * o;
@@ -102,7 +103,7 @@ export class RoadTint {
             return [x, y(s, x, z) + 0.05, z];
           };
           for (const side of [-1, 1]) {
-            buf.quad(at(-2, side * w), at(-2 + 1.2, side * w), at(2 + 1.2, 0), at(2, 0), CHEVRON);
+            buf.quad(at(-2, side * w), at(-2 + 1.2, side * w), at(2 + 1.2, 0), at(2, 0), mark);
           }
         }
       }

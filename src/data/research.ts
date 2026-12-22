@@ -231,7 +231,7 @@ export const TIERS: TierDef[] = [
   }),
   tier('defence', 1, {
     name: 'Hardened buildings',
-    blurb: 'In battle, military and city buildings stand 30 % more, homes and businesses 15 % more.',
+    blurb: 'In battle, military and city buildings stand 30% more, homes and businesses 15% more.',
     hardened: { civic: 1.3, other: 1.15 },
     spinoff: 'firesafe',
   }),

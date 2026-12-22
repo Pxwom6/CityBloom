@@ -1,1 +1,1080 @@
 /* Scenarios and Learn (the menu refresh, docs/plans/menu-refresh.md); the shared pieces are ../menus.css. */
+
+/* ——— Stars: fat and gold, or an empty place for one ——— */
+.mstars {
+  display: inline-flex;
+  gap: 1px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.mstars svg {
+  width: 1.15em;
+  height: 1.15em;
+  fill: #efe9da;
+  color: #b9b09a;
+  stroke-width: 1.8;
+}
+.mstars svg.on,
+.scen-total svg {
+  fill: #ffc531;
+  color: #b57a00;
+}
+.mstars.big {
+  gap: 0.35rem;
+  margin: 0;
+}
+
+/* Read out, not shown: a goal's sentence beside its figure. */
+.scen-read {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ——— The shelves: each kind of town in its own colour, its cards under it ——— */
+.scen-shelf,
+.scen-detail,
+.scen-look,
+.scen-citycard {
+  --kind: var(--tint, #2f86c9);
+}
+[data-kind='build'] {
+  --kind: #2c8f5b;
+}
+[data-kind='money'] {
+  --kind: #b87a05;
+}
+[data-kind='traffic'] {
+  --kind: #cf6317;
+}
+[data-kind='rescue'] {
+  --kind: #2f7fb8;
+}
+[data-kind='war'] {
+  --kind: #b8443a;
+}
+.scenario-screen .mscreen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.scen-list,
+.scen-detail {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.scen-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-5) var(--space-5);
+}
+.scen-shelf > h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.55rem;
+}
+.scen-shelf > h3 svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  color: var(--kind);
+  stroke-width: 2.4;
+}
+.scen-shelf > ul,
+.scen-goals,
+.scen-limits,
+.scen-stars,
+.scen-hints,
+.scen-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.scen-shelf > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr));
+  gap: 0.75rem;
+}
+.scen-shelf > ul > li {
+  display: flex;
+  min-width: 0;
+}
+.scen-card {
+  width: 100%;
+}
+.scen-card .mpick-pic {
+  aspect-ratio: 16 / 9.6;
+  background: #58793f;
+}
+.scen-badge {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 10px;
+  background: var(--kind);
+  color: #fff;
+  box-shadow:
+    0 0 0 2.5px #fff,
+    0 3px 6px rgba(20, 30, 40, 0.35);
+}
+.scen-badge svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  stroke-width: 2.2;
+}
+.scen-card .mpick-pic > .scen-badge {
+  position: absolute;
+  left: 0.5rem;
+  top: 0.5rem;
+}
+.scen-card .mpick-text {
+  padding: 0 0.65rem 0.6rem;
+}
+.scen-card .mpick-text strong {
+  font-size: var(--font-size-md);
+  line-height: 1.15;
+}
+/* The stars hang over the picture's edge, on a white tab. */
+.scen-card .mpick-text .mstars {
+  position: relative;
+  align-self: flex-start;
+  margin: -0.75rem 0 0.15rem -0.25rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 99px;
+  background: #fff;
+  font-size: 1rem;
+}
+
+/* The one to play next says so, where the tick would be. */
+.scen-flag {
+  position: absolute;
+  right: 0.45rem;
+  top: 0.45rem;
+  padding: 0.15rem 0.6rem 0.2rem;
+  border-radius: 99px;
+  background: var(--tint-deep);
+  color: #fff;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  box-shadow: 0 0 0 2.5px #fff;
+}
+/* Open in the list: pressing it again folds it away. */
+.scen-fold {
+  position: absolute;
+  right: 0.6rem;
+  top: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: rgba(14, 26, 38, 0.72);
+  color: #fff;
+}
+.scen-fold svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  stroke-width: 2.6;
+  transform: rotate(90deg);
+}
+
+/* ——— The one picked, big ——— */
+.scen-detail {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--color-border);
+  background: #f7f3e9;
+  animation: scen-in var(--duration-med) var(--ease-out);
+}
+.scen-detail:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+@keyframes scen-in {
+  from {
+    opacity: 0.35;
+  }
+}
+.scen-hero {
+  position: relative;
+  flex: none;
+  height: clamp(8.5rem, calc(var(--vh) * 25), 15rem);
+  background: #58793f;
+  overflow: hidden;
+}
+/* Three goals and their stars still fit under the picture at 1280 x 800. */
+.scen-detail[data-goals='3'] .scen-hero {
+  height: clamp(8.5rem, calc(var(--vh) * 17), 13rem);
+}
+.scen-hero img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 38%;
+}
+.scen-hero-text {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.7rem;
+  padding: 2.6rem var(--space-4) 0.8rem;
+  background: linear-gradient(180deg, rgba(14, 26, 38, 0), rgba(14, 26, 38, 0.82));
+  color: #fff;
+  text-align: left;
+}
+.scen-hero-text .scen-badge {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 13px;
+}
+.scen-hero-text .scen-badge svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.scen-hero-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.scen-hero-name strong {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+.scen-hero-name > span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.15rem;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.scen-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.85rem var(--space-4) var(--space-4);
+}
+.scen-facts p {
+  margin: 0;
+}
+.scen-facts h3 {
+  margin-top: 0.25rem;
+}
+.mscreen .scen-lead {
+  font-size: 1rem;
+  line-height: 1.38;
+}
+.mscreen .scen-story {
+  color: #586471;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.scen-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.scen-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.8rem;
+  padding: 0 0.7rem 0 0.45rem;
+  border-radius: 99px;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+.scen-time svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* Goals: a picture, a figure, and what it counts. */
+.scen-goals {
+  display: grid;
+  gap: 0.5rem;
+}
+.scen-goals li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.4rem 0.75rem 0.45rem 0.5rem;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+.scen-goal-pic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--kind) 14%, #fff);
+  color: var(--kind);
+}
+.scen-goal-pic svg {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+.scen-goal-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.45rem;
+  min-width: 0;
+  font-size: var(--font-size-md);
+  line-height: 1.25;
+}
+.scen-goal-text strong {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.scen-goal-text strong.wordy {
+  font-size: 1.02rem;
+  letter-spacing: 0;
+}
+.scen-goal-text em {
+  flex-basis: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-style: normal;
+}
+.scen-limits {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.scen-limits li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #9a2f22;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.scen-limits svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-left: 0.55rem;
+}
+
+/* Stars: what each one takes. */
+.scen-stars {
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+.scen-stars li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.15rem;
+  padding: 0.3rem 0.75rem;
+  font-size: var(--font-size-md);
+  line-height: 1.25;
+}
+.scen-stars li + li {
+  border-top: 1px solid var(--color-border);
+}
+.scen-stars .mstars {
+  flex: none;
+  font-size: 1.2rem;
+}
+/* Still to be won (or nothing known about it): the promise of gold. */
+.scen-stars li:not(.got, .missed) .mstars svg {
+  fill: #fff0bf;
+  color: #c08a1a;
+}
+.scen-stars .scen-star-note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.scen-stars li > span:not(.mstars, .scen-read, .scen-tick) {
+  flex: 1;
+  min-width: 0;
+}
+.scen-stars li.got {
+  font-weight: 650;
+}
+.scen-stars li.missed {
+  color: var(--color-text-muted);
+}
+.scen-look > h3 {
+  margin: 0.2rem 0 -0.15rem;
+  font-size: var(--font-size-md);
+}
+.scen-tick {
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--color-positive);
+  color: #fff;
+}
+.scen-tick svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  stroke-width: 3.5;
+}
+
+/* All the stars there are, on the lid. */
+.scen-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0 0.9rem 0 0.6rem;
+  border-radius: 99px;
+  background: #fffdf8;
+  color: var(--color-text);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16);
+}
+.scen-total svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.scen-total b {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+.scen-total span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+/* ——— Upright, and in a thin window: the picked one opens in the list, where it stands ——— */
+#ui .scenario-screen .mscreen-body {
+  gap: 0;
+  padding: 0;
+}
+.scenario-screen.in-list .mscreen-body {
+  display: block;
+  overflow-y: auto;
+}
+.in-list .scen-list {
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  overflow: visible;
+}
+.in-list .scen-shelf > ul {
+  grid-template-columns: repeat(auto-fill, minmax(9.2rem, 1fr));
+  grid-auto-flow: dense;
+}
+.in-list .scen-shelf > ul > li.open {
+  grid-column: 1 / -1;
+  flex-direction: column;
+  border-radius: 18px;
+  background: #f7f3e9;
+  box-shadow:
+    0 0 0 3px var(--tint),
+    0 5px 0 3px rgba(40, 52, 66, 0.1);
+  overflow: hidden;
+  animation: scen-in var(--duration-med) var(--ease-out);
+}
+.mpick.scen-card.big {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+.scen-card.big .mpick-pic {
+  aspect-ratio: 2.15 / 1;
+  max-height: calc(var(--vh) * 27);
+  border-radius: 0;
+}
+.scen-card.big .scen-hero-text {
+  padding: 2.4rem 0.9rem 0.7rem;
+}
+.in-list .scen-facts {
+  padding: 0.85rem 0.9rem 1rem;
+}
+#ui[data-phone] .scenario-screen .mscreen-foot .mbtn.primary {
+  flex: 1;
+}
+
+/* Sideways: two columns, the picture lower and the goals straight under it. */
+#ui[data-phone][data-orient='landscape'] .scenario-screen .mscreen-body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+#ui[data-phone][data-orient='landscape'] .scen-list {
+  gap: var(--space-4);
+  padding: var(--space-3);
+}
+#ui[data-phone][data-orient='landscape'] .scen-hero {
+  height: 5.6rem;
+}
+#ui[data-phone][data-orient='landscape'] .scen-hero-text {
+  padding: 1.6rem var(--space-3) 0.6rem;
+}
+#ui[data-phone][data-orient='landscape'] .scen-hero-name strong {
+  font-size: 1.25rem;
+}
+#ui[data-phone][data-orient='landscape'] .scen-hero-text .scen-badge {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+#ui[data-phone][data-orient='landscape'] .scen-detail .scen-facts {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+/* What it asks comes first there; the line about the town goes down to its story. */
+#ui[data-phone][data-orient='landscape'] .scen-detail :is(.scen-story-head, .scen-lead, .scen-story) {
+  order: 1;
+}
+#ui[data-phone][data-orient='landscape'] .scen-detail .scen-story-head {
+  order: 0;
+}
+#ui[data-phone][data-orient='landscape'] .scen-detail .scen-row h3 {
+  margin-top: 0;
+}
+#ui[data-phone] .scen-total {
+  min-height: 2.2rem;
+  padding: 0 0.75rem 0 0.5rem;
+}
+#ui[data-phone] .scen-total svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+#ui[data-phone] .scen-total b {
+  font-size: 1.1rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scen-detail,
+  .in-list .scen-shelf > ul > li.open {
+    animation: none;
+  }
+}
+
+/* A long name on the big button wraps rather than running out of the card. */
+:is(.scenario-screen, .learn-lessons, .scen-citycard) .mscreen-foot .mbtn {
+  min-width: 0;
+}
+:is(.scenario-screen, .learn-lessons, .scen-citycard) .mscreen-foot .mbtn > span {
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.2;
+}
+
+/* ——— Learn: a picture for each lesson, how long it takes, and a tick once it's done ——— */
+.learn-lessons .mscreen-body {
+  padding-block: 1.2rem;
+}
+.learn-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13.5rem, 100%), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.learn-cards > li {
+  display: flex;
+  min-width: 0;
+}
+.learn-card {
+  width: 100%;
+}
+.learn-card:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.learn-card.next {
+  box-shadow:
+    0 0 0 3px var(--tint),
+    0 5px 0 rgba(40, 52, 66, 0.12);
+}
+.learn-card .mpick-pic {
+  aspect-ratio: 16 / 9.1;
+}
+.learn-card .mpick-pic > .lesson-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.learn-card .mpick-text {
+  flex: 1;
+  gap: 0.2rem;
+  padding: 0.6rem 0.8rem 0.75rem;
+}
+.learn-card .mpick-text strong {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+.learn-note {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  color: var(--color-text);
+  font-weight: 600;
+}
+.learn-note svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: #b8443a;
+}
+.learn-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.5rem;
+  white-space: nowrap;
+}
+.learn-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+.learn-time svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+.learn-go {
+  padding: 0.25rem 0.85rem;
+  border-radius: 99px;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+.learn-card.next .learn-go {
+  background: var(--tint-deep);
+  color: #fff;
+}
+.learn-flag {
+  position: absolute;
+  left: 0.55rem;
+  top: 0.55rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 99px;
+  background: var(--tint-deep);
+  color: #fff;
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  box-shadow: 0 0 0 2.5px #fff;
+}
+.learn-tick {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: var(--tint);
+  color: #fff;
+}
+.learn-tick svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  stroke-width: 3.5;
+}
+.learn-card .learn-tick {
+  position: absolute;
+  right: 0.55rem;
+  top: 0.55rem;
+  box-shadow: 0 0 0 3px #fff;
+}
+.learn-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0 0.9rem 0 0.45rem;
+  border-radius: 99px;
+  background: #fffdf8;
+  color: var(--color-text);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.16);
+}
+.learn-count b {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+.learn-count > span:last-child {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+/* On a phone each lesson is a row, its picture on the left, two rows side by side when it's held sideways;
+   with little room (large words, a small phone) the picture goes on top, as wide as the card. */
+#ui[data-phone] .learn-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(17.5rem, 100%), 1fr));
+  gap: 0.7rem;
+}
+#ui[data-phone] .learn-card {
+  flex-flow: row wrap;
+  overflow: hidden;
+}
+#ui[data-phone] .learn-card .mpick-pic {
+  flex: 1 1 6.6rem;
+  min-height: 7.2rem;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+#ui[data-phone] .learn-card .mpick-text {
+  flex: 1000 1 9.6rem;
+  padding: 0.5rem 0.7rem 0.6rem;
+}
+#ui[data-phone] .learn-card .mpick-text strong {
+  font-size: 1rem;
+}
+#ui[data-phone] .learn-foot {
+  padding-top: 0.35rem;
+}
+#ui[data-phone] .learn-flag {
+  left: 0.45rem;
+  top: 0.45rem;
+}
+#ui[data-phone] .learn-lessons .mscreen-foot .mbtn.primary {
+  flex: 1;
+}
+#ui[data-phone] .learn-safe {
+  display: none;
+}
+#ui[data-phone] .learn-count {
+  min-height: 2.2rem;
+  padding: 0 0.75rem 0 0.35rem;
+}
+#ui[data-phone] .learn-count .learn-tick {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+#ui[data-phone] .learn-count b {
+  font-size: 1.1rem;
+}
+
+/* ——— Over the city: the brief and the end, a picture for a lid ——— */
+.scen-over {
+  padding: var(--space-4);
+}
+/* The city's notices wait behind the card: they lay over the stars on a phone. */
+#ui:has(.scen-over) .toasts {
+  z-index: calc(var(--z-modal) - 1);
+}
+.scen-citycard.mscreen {
+  width: min(31rem, 100%);
+}
+/* (Room for the next town's name beside the other two buttons.) */
+.scen-citycard.mscreen.won {
+  width: min(35.5rem, 100%);
+}
+.scen-lid {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  height: clamp(5.5rem, calc(var(--vh) * 22), 11rem);
+  color: #fff;
+  background: linear-gradient(180deg, var(--tint), color-mix(in srgb, var(--tint) 82%, var(--tint-deep)));
+  overflow: hidden;
+}
+.scen-lid img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 38%;
+}
+.scen-citycard.lost .scen-lid img {
+  filter: brightness(0.9) saturate(0.35);
+}
+.scen-lid > div {
+  position: relative;
+  flex: 1;
+  padding: 2.6rem var(--space-5) var(--space-3);
+  background: linear-gradient(180deg, rgba(14, 26, 38, 0), rgba(14, 26, 38, 0.84));
+}
+/* The town's name (or "Scenario") on a chip of its own: over a busy picture bare words got lost. */
+.mscreen .scen-kicker {
+  width: fit-content;
+  margin: 0 0 0.3rem -0.1rem;
+  padding: 0.1rem 0.6rem 0.15rem;
+  border-radius: 99px;
+  background: rgba(14, 26, 38, 0.82);
+  color: #fff;
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+  opacity: 1;
+}
+.scen-citycard .mscreen-head {
+  padding-left: var(--space-5);
+}
+.scen-citycard .mscreen-body {
+  padding: 0;
+}
+.scen-citycard .scen-facts {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+.scen-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+.scen-hints li {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem 0.6rem 0.6rem;
+  border-radius: 14px;
+  background: #fff3cf;
+  color: #4d3b12;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.scen-hints svg {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  color: #b57a00;
+}
+
+/* The end: the stars land one after another. */
+.scen-citycard.won .mstars.big {
+  align-self: center;
+  margin: 0.2rem 0 0;
+  font-size: 3rem;
+}
+.scen-citycard.won .mstars.big svg {
+  animation: scen-star 420ms var(--ease-out) backwards;
+}
+.scen-citycard.won .mstars.big svg:nth-child(2) {
+  margin-top: -0.35rem;
+  font-size: 1.18em;
+  animation-delay: 160ms;
+}
+.scen-citycard.won .mstars.big svg:nth-child(3) {
+  animation-delay: 320ms;
+}
+@keyframes scen-star {
+  from {
+    opacity: 0;
+    transform: scale(1.9) rotate(-28deg);
+  }
+}
+.scen-citycard.won .scen-lead {
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* The goals panel in a running city: the same goals with how far along they are. */
+/* (The menus' blue, which this panel is outside of; the cards over the city have it from .mscreen.) */
+.scen-look {
+  --tint: #2577b9;
+  --tint-deep: #1d5f95;
+  --tint-soft: rgba(37, 119, 185, 0.13);
+}
+.goals .scen-look {
+  gap: 0.6rem;
+  padding-top: 2px;
+}
+.scen-clock {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 14px;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+}
+.scen-clock.won {
+  background: #fff3cf;
+  color: #7a5200;
+}
+.scen-clock.lost {
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+}
+.scen-clock > svg {
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+}
+.scen-clock > span:not(.mstars) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.scen-clock strong {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.scen-clock small {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+.scen-clock .mstars {
+  flex: none;
+  font-size: 1.15rem;
+}
+.scen-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.scen-progress li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.6rem 0.75rem 0.6rem 0.6rem;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+.scen-progress li.met .scen-goal-pic {
+  background: var(--color-positive);
+  color: #fff;
+}
+.scen-progress li.met .scen-goal-pic svg {
+  stroke-width: 3;
+}
+.scen-progress-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.scen-progress-text strong {
+  position: relative;
+  font-size: var(--font-size-md);
+  font-weight: 650;
+  line-height: 1.25;
+}
+.scen-progress-text small {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+.scen-progress-text small b {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.scen-bar {
+  height: 0.6rem;
+  border-radius: 99px;
+  background: #e7e2d6;
+  overflow: hidden;
+}
+.scen-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 0.6rem;
+  border-radius: 99px;
+  background: var(--tint);
+  transition: width var(--duration-med) var(--ease-out);
+}
+.scen-progress li.met .scen-bar > span {
+  background: var(--color-positive);
+}
+/* A goal that must hold: a block for each month, filled as they close, striped while one is running. */
+.scen-bar.months {
+  display: flex;
+  gap: 3px;
+  background: none;
+  border-radius: 0;
+}
+.scen-bar.months > span {
+  flex: 1;
+  border-radius: 99px;
+  background: #e7e2d6;
+}
+.scen-bar.months > span.on {
+  background: var(--tint);
+}
+.scen-bar.months > span.now {
+  background: repeating-linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--tint) 45%, #fff) 0 5px,
+    color-mix(in srgb, var(--tint) 22%, #fff) 5px 10px
+  );
+}
+
+#ui[data-phone] .scen-over {
+  padding: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-right))
+    max(var(--space-2), env(safe-area-inset-bottom)) max(var(--space-2), env(safe-area-inset-left));
+}
+#ui[data-phone] .scen-citycard .mscreen-body {
+  padding: 0;
+}
+#ui[data-phone] .scen-citycard .scen-facts {
+  padding: var(--space-3) var(--space-3) var(--space-4);
+}
+#ui[data-phone] .scen-lid > div {
+  padding-inline: var(--space-3);
+}
+#ui[data-phone] .scen-citycard .mscreen-head {
+  padding-left: var(--space-3);
+}
+#ui[data-phone] .scen-citycard .mscreen-foot {
+  gap: var(--space-2);
+}
+#ui[data-phone] .scen-citycard .mscreen-foot .mbtn {
+  flex: 1 1 auto;
+  padding-inline: 0.8rem;
+}
+/* Upright, the next step takes the whole width, under the other two. */
+#ui[data-phone][data-orient='portrait'] .scen-citycard .mscreen-foot .mbtn.primary {
+  flex-basis: 100%;
+  order: 1;
+}
+#ui[data-phone][data-orient='landscape'] .scen-citycard {
+  width: min(38rem, 100%);
+}
+#ui[data-phone][data-orient='landscape'] .scen-lid {
+  height: 4.6rem;
+}
+#ui[data-phone][data-orient='landscape'] .scen-citycard.won .mstars.big {
+  font-size: 2.3rem;
+}
+#ui[data-phone][data-orient='landscape'] .scen-lid > div {
+  padding-top: 1.2rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scen-citycard.won .mstars.big svg {
+    animation: none;
+  }
+}

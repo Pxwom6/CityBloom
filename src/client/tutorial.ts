@@ -28,6 +28,11 @@ export interface TutorialStep {
   touch?: string;
   /** Test id of the button to point at. */
   target?: string;
+  /**
+   * Other words (and another button) while something holds, the first that does: a road drawn that
+   * reaches nothing, time already running where the card says how to start it (see `cardWords`).
+   */
+  instead?: { when: (g: Game) => boolean; text: string; touch?: string; target?: string }[];
   /** The step is done once this holds; steps without it wait for "Next". */
   done?: (g: Game) => boolean;
   /** Hold the game still while this is read; time runs again once the step is passed. */
@@ -49,6 +54,17 @@ function hasZone(g: Game, zone: number): boolean {
 
 function hasCivic(g: Game, test: (def: string, category: string) => boolean): boolean {
   for (const c of g.world.civics.values()) if (test(c.def, CIVIC.get(c.def)?.category ?? '')) return true;
+  return false;
+}
+
+/**
+ * Has the player a road that reaches the highway? One that doesn't is no start: nobody can ever move in
+ * along it (it ticked "Lay a road" off, and the cards went on through a town that stayed empty).
+ */
+function hasLinkedRoad(g: Game): boolean {
+  const cut = g.world.roadIslands().of;
+  for (const s of g.world.netState.segments.values())
+    if (isPlayerRoad(s.type) && ROAD_TYPES[s.type].access && !cut.has(s.id)) return true;
   return false;
 }
 
@@ -99,7 +115,15 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'Pick the road tool. Drag out from the end of the highway. Every road must join the highway.',
     target: 'tool-road',
     camera: highwayEnd,
-    done: (g) => [...g.world.netState.segments.values()].some((s) => isPlayerRoad(s.type)),
+    instead: [
+      {
+        when: (g) => g.world.roadIslands().list.length > 0,
+        text:
+          'That road doesn’t reach the highway yet, so nobody can move in. Draw a road from the highway’s ' +
+          'end to join it.',
+      },
+    ],
+    done: hasLinkedRoad,
   },
   {
     id: 'homes',
@@ -136,9 +160,26 @@ export const TUTORIAL: TutorialStep[] = [
   {
     id: 'time',
     title: 'Let time run',
-    text: 'Press play (or the space bar). Speed up with 2 and 3. Watch the first families move in.',
-    touch: 'Press play. The faster buttons beside it speed time up. Watch the first families move in.',
+    text:
+      'Press play (or the space bar). Speed up with 2 and 3. Watch the first families move in. Each day ' +
+      'and night is a month.',
+    touch:
+      'Press play. The faster buttons beside it speed time up. Watch the first families move in. Each day ' +
+      'and night is a month.',
     target: 'speed-1',
+    // (A press of the space bar would stop it.)
+    instead: [
+      {
+        when: (g) => g.speed > 0,
+        text:
+          'Time is running. Speed it up with 2 and 3. Watch the first families move in. Each day and night ' +
+          'is a month.',
+        touch:
+          'Time is running. The faster buttons speed it up. Watch the first families move in. Each day and ' +
+          'night is a month.',
+        target: 'speed-3',
+      },
+    ],
     done: (g) => pop(g) >= 40,
   },
   {
@@ -171,7 +212,7 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'taxes',
     title: 'Taxes',
     text:
-      'Taxes pay for everything. Each point brings in more, but above 9 % people stay away. Keep income ' +
+      'Taxes pay for everything. Each point brings in more, but above 9% people stay away. Keep income ' +
       'above costs: the net figure under your money.',
     target: 'tax-R0',
     panel: 'budget',
@@ -211,6 +252,8 @@ export const TUTORIAL: TutorialStep[] = [
     title: 'Grow to 500',
     text: 'Keep zoning where demand is high. Add a school once families arrive. Watch the advisors.',
     target: 'tool-zone',
+    // It comes as the advisors open (their card's step done): beside them, not hidden until they close.
+    panel: 'advisors',
     done: (g) => pop(g) >= 500,
   },
   {
@@ -263,7 +306,7 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     title: 'The lights are going out',
     text:
       'Some buildings have no power: the town uses more than your plants make. Build another plant. Homes ' +
-      'without power for about two days start to empty.',
+      'without power for about two months start to empty.',
     target: 'tool-power',
     pause: true,
     when: (g) => {
@@ -295,6 +338,12 @@ export function wordsFor(c: { text: string; touch?: string }, touch: boolean): s
 }
 
 export { touchScreen };
+
+/** What a card says and points at just now: its own words, or those it has for how things stand. */
+export function cardWords(step: TutorialStep, g: Game): { text: string; touch?: string; target?: string } {
+  const now = step.instead?.find((w) => w.when(g));
+  return now ? { target: step.target, ...now } : step;
+}
 
 /** Every tutorial card's id (steps and first-problem lessons). */
 export const TUTORIAL_IDS = [...TUTORIAL, ...TUTORIAL_EVENTS].map((s) => s.id);
@@ -660,8 +709,20 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'noWater',
-    text: 'Some buildings have no water (the drop icon). Place a pump, and a sewage outflow for the waste.',
+    text:
+      'Some buildings have no water (the drop icon). Place a water pump, or one more, beside a connected ' +
+      'road.',
     when: (g) => g.world.stats.utilities.water.unserved > 3 && g.world.stats.utilities.power.unserved === 0,
+  },
+  {
+    id: 'noSewage',
+    text:
+      'Some buildings have nowhere for their sewage to go. Place septic tanks beside a connected road, away ' +
+      'from homes and pumps; a sewage outflow or a treatment plant takes far more, later on.',
+    when: (g) => {
+      const u = g.world.stats.utilities;
+      return u.sewage.unserved > 3 && u.water.unserved === 0 && u.power.unserved === 0;
+    },
   },
   {
     id: 'money',
@@ -806,7 +867,7 @@ export const TIPS: Tip[] = [
   {
     id: 'railway',
     text:
-      'Railways climb no more than 3.5 % and curve no tighter than 100 m, so they need room. Draw one ' +
+      'Railways climb no more than 3.5% and curve no tighter than 100 m, so they need room. Draw one ' +
       'across the middle of a street, avenue or dirt road for a level crossing; over boulevards and ' +
       'highways it goes on a bridge. Stations face the track.',
     when: (g) => g.tools.activeId === 'road' && g.tools.road.type === 'rail',
@@ -815,7 +876,7 @@ export const TIPS: Tip[] = [
     id: 'earthworks',
     text:
       'Roads are laid into hills: the ground is cut and filled so they climb no steeper than their type ' +
-      'allows (streets 16 %, boulevards 8 %). The ghost turns amber near the limit and red where it is ' +
+      'allows (streets 16%, boulevards 8%). The ghost turns amber near the limit and red where it is ' +
       'too steep; a longer, winding route is cheaper to grade.',
     when: (g) => g.tools.road.sawEarthworks,
   },

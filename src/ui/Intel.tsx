@@ -303,7 +303,7 @@ export function Intelligence() {
                   Research:{' '}
                   {BRANCHES.map((b, k) => `${b.name.toLowerCase()} ${d.tiers[k] ?? 0}/4`).join(' · ')}
                   {d.supers.length ? ` · superweapons: ${d.supers.map(superName).join(', ')}` : ''}
-                  {d.dome !== undefined ? ` · dome ${Math.floor(d.dome * 100)} % charged` : ''}
+                  {d.dome !== undefined ? ` · dome ${Math.floor(d.dome * 100)}% charged` : ''}
                 </p>
               </div>
             );

@@ -79,6 +79,17 @@ describe('M43 the page’s match clock', () => {
   });
 });
 
+describe('who won', () => {
+  it('is the results card’s to say: the room’s notice of it isn’t shown over the card', () => {
+    const { c } = client();
+    c.view(region({ settings, phase: 'playing', round: 1, startIn: -1_000, endsIn: 899_000, players: [] }));
+    expect(c.message({ t: 'notice', text: 'Samville won the match' })).toBe(true);
+    expect(c.message({ t: 'notice', text: 'The match is over' })).toBe(true);
+    // Any other notice still goes on to the player.
+    expect(c.message({ t: 'notice', text: 'Samville left the region' })).toBe(false);
+  });
+});
+
 /**
  * A peer-to-peer rematch (the Mac's GPU run, December 2026): the host's page waits a moment before it
  * reloads, so a guest that reloads faster gets into the region the old page still holds, says there that

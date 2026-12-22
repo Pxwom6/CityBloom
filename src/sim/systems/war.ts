@@ -61,6 +61,7 @@ import {
 import { atomHour, atomSummary, type Atom, type AtomSummary } from './atom';
 import { rivalBombHour } from './atomRival';
 import type { FlowAccumulator } from './traffic';
+import { percent } from '../../data/percent';
 
 /**
  * A city's armed forces (M34), DESIGN.md §3.28: its units and the training under way, readiness,
@@ -1266,8 +1267,8 @@ export function militaryDetails(sim: Sim, c: Civic): MilitaryDetails {
         ? down
         : staff < WAR.minStaffed
           ? posts > spare
-            ? `Short of staff (${Math.round(staff * 100)} %): the forces may take a quarter of the city's workers (${formatInt(spare)}) and the bases have ${formatInt(posts)} posts; bases that started training sooner come first`
-            : `Short of staff (${Math.round(staff * 100)} %): not enough residents looking for work nearby`
+            ? `Short of staff (${percent(staff)}): the forces may take a quarter of the city's workers (${formatInt(spare)}) and the bases have ${formatInt(posts)} posts; bases that started training sooner come first`
+            : `Short of staff (${percent(staff)}): not enough residents looking for work nearby`
           : powered < 0.5
             ? 'Short of power'
             : null;

@@ -188,16 +188,20 @@ export function ImportInput({ inputRef }: { inputRef: { current: HTMLInputElemen
       onChange={async (e) => {
         const f = (e.target as HTMLInputElement).files?.[0];
         if (!f) return;
+        let read = false;
         try {
           const s = await importSaveFile(f);
           if (!s?.meta || !s.state) throw new Error('no city in it');
+          read = true;
           const slot = newSlotId();
           await writeSlot(slot, s, `${s.meta.cityName} (imported)`);
           openSlot(slot, s.meta);
         } catch (err) {
           reportProblem('load', err, { message: 'An imported file wouldn’t open' });
           game.toast(
-            `That file isn't a readable save (${err instanceof Error ? err.message : String(err)})`,
+            read
+              ? 'That city couldn’t be kept: this browser may be out of room for saves.'
+              : 'That file isn’t a Citybloom city.',
             'bad',
             6000,
           );

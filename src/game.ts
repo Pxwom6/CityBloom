@@ -21,7 +21,7 @@ import { StreetLabels } from './client/labels';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
-import { writeSlot } from './client/saves';
+import { newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
 import { loadWarModels } from './client/models';
 import { formatNumber } from './ui/hooks';
 import {
@@ -70,7 +70,7 @@ import { P2PHost, p2pConnect, wallClock } from './net/p2p';
 import { webSocketLink, type Link } from './net/link';
 import { RegionRoom, MemoryRegionStore, type RegionMeta } from '../relay/region';
 import { codeKind, formatInvite, inviteProblem, makeCode, makeKey, parseInvite } from '../relay/protocol';
-import type { RegionReport } from './sim/systems/region';
+import type { RegionGift, RegionReport } from './sim/systems/region';
 import { RegionOps, resolveOp } from './client/ops';
 import { AtomRegion } from './client/atomRegion';
 import { AtomUi, type WarTab } from './client/atomUi';
@@ -89,6 +89,9 @@ import { commandShape, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
 import type { PresenceMark } from './render/presence';
 import { loadProfile, storedProfile } from './client/profile';
+import { places } from './client/places';
+import { AUTO, inFriendsRoom, isAutosave, newCity, ownCopy, type PageCity } from './client/autosave';
+import { cutWords } from './client/matchWords';
 import {
   DRAW_DISTANCE_PARAMS,
   QUALITY_PARAMS,
@@ -98,6 +101,8 @@ import {
   prefersReducedMotion,
 } from './client/settings';
 import { typingIn } from './client/keys';
+import { Presses } from './client/presses';
+import type { RoadTypeId } from './data/roads';
 import { atomBeats, blastSounds } from './render/atomFx';
 import { asSentence, nameInSentence, shelterSentence, unitsKnockedOut } from './ui/warWords';
 import { seasonNotice } from './ui/weather';
@@ -221,7 +226,18 @@ export interface Selection {
   /** `stop`: a bus or tram stop (M20). */
   kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop';
   id: number;
+  /**
+   * A road: the spot on it that was clicked, and what road it was, to find it again when a new road's
+   * join (or an undo) cuts it into pieces with other ids.
+   */
+  on?: { x: number; z: number; type: RoadTypeId; name: string | undefined };
 }
+
+/**
+ * A menu that opens over the city from a button and goes when it is done with: the data maps, the
+ * disasters, the weather card, the top bar's More, and a phone's Build and More sheets.
+ */
+export type Popup = 'maps' | 'disasters' | 'weather' | 'more' | 'build' | 'tools';
 
 /** An entry in the notification log. */
 export interface Notice {
@@ -273,10 +289,21 @@ export class Game {
     /** My Buildings (M46): the player's own models. */
     | 'buildings'
     | null = null;
+  /** The panel that was open before the last change, so a double click doesn't bring it back. */
+  private panelBefore: Game['panel'] = null;
+  /**
+   * The pop-up open over the city, one at a time. Kept here, not in the component that draws it, so
+   * that Escape, a phone's Back and a press on the map close it first (`ToolManager`).
+   */
+  popup: Popup | null = null;
+  /** The presses so far, for telling the second click of a double click (`ToolManager` notes them). */
+  readonly presses = new Presses();
+  /** Counts the changes to what is on screen that are drawn at once (`drawNow`). */
+  viewChanges = 0;
   /** A scenario's brief, shown when it begins (M18). */
   scenarioBrief = false;
   /** How the scenario ended, shown until the player carries on. */
-  scenarioEnd: { won: boolean; stars: number; reason: string; months: number } | null = null;
+  scenarioEnd: { won: boolean; stars: number; reason: string; months: number; rules?: string } | null = null;
   /** Milestone being celebrated (index into MILESTONES), if any. */
   celebration: number | null = null;
   private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
@@ -382,6 +409,7 @@ export class Game {
         if (diff.buildings.removed.includes(sel.id)) this.select(null);
         else if (diff.buildings.upserts.some((b) => b.id === sel.id)) this.select(sel);
       }
+      if (sel?.kind === 'road' && diff.net?.removedSegments.includes(sel.id)) this.select(this.sameRoad(sel));
       if (sel?.kind === 'civic' && diff.civics?.removed.includes(sel.id)) this.select(null);
       this.perf = perf;
       // Not `this.speed = speed`: frames queued before a speed change still carry the old one, and
@@ -455,6 +483,16 @@ export class Game {
     this.listeners.forEach((l) => l());
   }
 
+  /**
+   * As `notify`, for a change the player made to what is on screen (a panel, a pop-up, a card, a menu, a
+   * tool): every part of the interface draws it now rather than at its next turn, up to half a second
+   * later. A panel that stayed drawn after its × was pressed was pressed again.
+   */
+  drawNow(): void {
+    this.viewChanges++;
+    this.notify();
+  }
+
   dispatch(cmd: Command): Promise<CommandResult> {
     if (this.readOnly)
       return Promise.resolve({
@@ -512,7 +550,7 @@ export class Game {
    */
   armPing(): void {
     if (!this.net) return;
-    if (this.panel === 'room') this.openPanel('room');
+    this.closePanel('room');
     if (this.tools.activeId !== 'ping') this.tools.ping.back = this.tools.activeId;
     this.tools.use('ping');
     this.toast('Tap the map where you want the others to look.', 'info', 4000);
@@ -808,6 +846,8 @@ export class Game {
     },
     notify: () => this.notify(),
     rematch: (next) => this.toNextRound(next),
+    place: (at) => this.keepMatchPlace(at),
+    figures: () => this.client.query<RegionReport>({ type: 'regionReport' }),
     ...(IS_TEST_BUILD ? { log: (line: string) => console.info(`[match] ${line}`) } : {}),
   });
   /** In the battle viewer, a replay of a live battle: how its run ended against the battle as fought. */
@@ -822,6 +862,14 @@ export class Game {
   timelapseCard = false;
   /** That card is making a video: the city behind it is hardly drawn meanwhile (`frameLimit`). */
   makingVideo = false;
+  /** Its way out was pressed meanwhile: it stays, and says the video is still being made. */
+  timelapseWait = false;
+  /** Leave Make timelapse (its Back, Escape, the browser's Back), unless it is making a video. */
+  closeTimelapse(): void {
+    if (this.makingVideo) this.timelapseWait = true;
+    else this.timelapseCard = false;
+    this.notify();
+  }
   /** The player's own models, and friends' that came with a city or a room (M46). */
   readonly buildings = new MyBuildings();
   /** Models passed between players in a shared city (M46). */
@@ -919,6 +967,7 @@ export class Game {
         return s;
       },
       cityName: () => this.world.stats.cityName,
+      gifts: () => this.client.query<RegionGift[]>({ type: 'regionGifts' }),
       thumb: () => this.thumbnail(),
       battle: (input, meta) => this.takeBattle(input, meta),
       op: (o) => this.takeOp(o),
@@ -1162,7 +1211,10 @@ export class Game {
     this.friends.attach(link);
     this.atomRegion.attach(link);
     this.replays.attach(link);
-    if (this.match.active) this.match.attach(link);
+    if (this.match.active) {
+      this.match.invite ||= formatInvite({ code, key });
+      this.match.attach(link);
+    }
     // The race among friends is in the notification log, and the bomb in hand, a launch, a bomb fired
     // or fallen are red alerts (`raceNotice`); any other line of the room's is a toast.
     link.onNotice = (t) => {
@@ -1196,7 +1248,7 @@ export class Game {
               ? ' The dome shield is switched off.'
               : dome.down > 0
                 ? ` The dome shield is down for ${Math.ceil(dome.down / 24)} more day${Math.ceil(dome.down / 24) === 1 ? '' : 's'} after stopping a bomb: it won’t rise.`
-                : ` The dome shield is only ${Math.floor(dome.charge * 100)} % charged: it won’t rise.`;
+                : ` The dome shield is only ${Math.floor(dome.charge * 100)}% charged: it won’t rise.`;
       this.notice(
         `incoming:${from}`,
         (gate
@@ -1211,8 +1263,10 @@ export class Game {
     // Until it's in, a failure is the caller's to report (one toast, not two).
     let started = false;
     link.onChange = () => {
-      // The city's place in the region travels with the city, in its saves (F6).
-      if (link.slot && link.secret) {
+      // The city's place in the region travels with the city, in its saves (F6). Only while it stands
+      // there: a link says a last word after the player has left, which would tie the city to the region
+      // again. (A match's city stands in no region: its place is the tab's, `MatchSession`.)
+      if (this.region === link && link.state !== 'closed' && link.slot && link.secret && !this.match.active) {
         keepRegionSecret(code, link.slot, link.secret);
         this.boundRegion = {
           invite: formatInvite({ code, key }),
@@ -1227,8 +1281,10 @@ export class Game {
       } else if (link.state !== 'in') welcomed = false;
       if (link.state === 'closed' && this.region === link) {
         // A quick match whose region went (its peer-to-peer host left): it ends here as it stood.
-        if (this.match.active && started) this.match.closed(link.error ?? 'The match’s region closed');
-        if (link.error && started) this.toast(link.error, 'bad', 8000);
+        const inMatch = this.match.active;
+        const told = inMatch && started && this.match.closed(link.error ?? 'The match has closed');
+        if (link.error && started && !told)
+          this.toast(inMatch ? cutWords(link.error, this.match.kind) : link.error, 'bad', 8000);
         // The region shut for good (its host left it): the city's saves no longer name it (F10). One
         // that no longer exists is let go too, if it's the one the city is bound to (M37: its fair
         // clock would otherwise hold the city's war clock for good).
@@ -1237,6 +1293,8 @@ export class Game {
           (link.missing && this.boundRegion && parseInvite(this.boundRegion.invite)?.code === code)
         )
           this.forgetRegion();
+        // A region in its host's browser that can't be found again won't answer for a gift either.
+        else if (codeKind(code) === 'p2p') void this.client.command({ type: 'giftsBack' });
         this.leaveRegion(false);
       }
       this.notify();
@@ -1246,8 +1304,13 @@ export class Game {
     this.notify();
   }
 
-  /** The city no longer stands in its region: drop the binding its saves carry, and its secret (F6). */
-  private forgetRegion(): void {
+  /**
+   * The city no longer stands in its region: drop the binding its saves carry, and its secret (F6). Money
+   * it gave the great work that the region never answered for is its own again, once the link has had its
+   * last word (`left`).
+   */
+  private forgetRegion(left: Promise<void> = Promise.resolve()): void {
+    void left.catch(() => undefined).then(() => this.client.command({ type: 'giftsBack' }));
     const bound = this.boundRegion;
     const code = bound ? parseInvite(bound.invite)?.code : null;
     if (bound && code) forgetRegionSecret(code, bound.slot);
@@ -1266,17 +1329,20 @@ export class Game {
     this.friends.detach();
     this.atomRegion.detach();
     this.replays.detach();
+    const inMatch = this.match.active;
     this.match.detach();
-    link?.leave();
+    const left = link?.leave();
     // A region in this browser closes with it, and its cities are told (F10).
     this.regionHost?.close(
-      `${loadProfile().name}’s region closed: it ran in their browser. Your city keeps its neighbours as they last were.`,
+      inMatch
+        ? `${loadProfile().name} left, and the match ran in their browser: it ends here.`
+        : `${loadProfile().name}’s region closed: it ran in their browser. Your city keeps its neighbours as they last were.`,
     );
     this.regionHost = null;
     this.regionHub = null;
     if (say) {
       // Left for good: the city's saves no longer name the region.
-      this.forgetRegion();
+      this.forgetRegion(left);
       this.toast('Your city left the region: its neighbours stay as they last were.', 'info', 6000);
     }
     this.notify();
@@ -1387,6 +1453,41 @@ export class Game {
     );
   }
 
+  /** Where this page's place in its match is kept for a later tab (`places.ts`). */
+  private matchPlace: { code: string; slot: number } | null = null;
+
+  /**
+   * Keep this page's place in its match, so that a reload (or a phone closing the page) comes back to
+   * it as the same player: in the tab, with the address leading there, and for a later tab. A
+   * peer-to-peer host's region goes with the page: its record is kept in the tab, to open again from.
+   */
+  private keepMatchPlace(at: MatchSession | null): void {
+    const code = at && parseInvite(at.invite)?.code;
+    if (!at || !code) {
+      saveMatchSession(null);
+      if (this.matchPlace) places.forget('match', this.matchPlace.code, this.matchPlace.slot);
+      this.matchPlace = null;
+      history.replaceState(history.state, '', location.pathname);
+      return;
+    }
+    saveMatchSession({ ...at, ...(this.regionHub ? { hub: this.regionHub.record() } : {}) });
+    if (!this.regionHub) {
+      this.matchPlace = { code, slot: at.slot };
+      places.keep('match', code, at.slot, at, this.match.isHost);
+    }
+    history.replaceState(
+      history.state,
+      '',
+      `${location.pathname}?match=${encodeURIComponent(at.invite)}&again=1`,
+    );
+  }
+
+  /** The page is going: a match it runs for the others is kept as it stands now, for the reload. */
+  keepMatchHub(): void {
+    const at = this.regionHub && this.match.session(this.match.info?.round);
+    if (at) saveMatchSession({ ...at, hub: this.regionHub!.record() });
+  }
+
   /**
    * Keep the match city as an ordinary save (M43): its fast start goes (`endMatch`), it's saved to a
    * new slot, and the player may carry on with it (the match's result stays on screen until then).
@@ -1456,7 +1557,14 @@ export class Game {
       return false;
     }
     try {
-      const mp = await Multiplayer.host(kind, this.client, loadProfile(), this.world.stats.cityName);
+      // The room starts at the speed the city was at (before a menu paused it), a paused one paused.
+      const mp = await Multiplayer.host(
+        kind,
+        this.client,
+        loadProfile(),
+        this.world.stats.cityName,
+        this.speedBeforeMenu ?? this.speed,
+      );
       this.attachNet(mp);
       await mp.session.start();
       this.toast(
@@ -1545,11 +1653,21 @@ export class Game {
     this.notify();
   }
 
+  /**
+   * The city on this page, as its saves know it: whose the autosave is (`autosave.ts`). Set where a city
+   * is opened or joined; one founded here is new.
+   */
+  city: PageCity = newCity();
+  /** The slot this page last saved to: where the city is opened again from. */
+  savedIn: string | null = null;
+
   /** Stop sharing (the others carry on, unless this browser was the room). */
   leaveRoom(say = true): void {
     const mp = this.net;
     if (!mp) return;
     this.net = null;
+    // From here on it's a city of its own: going back to the room later mustn't write over it.
+    this.city = ownCopy(this.city, this.world.stats.tick);
     this.roomModels.detach();
     mp.leave();
     this.client.setSpeed(0);
@@ -1559,12 +1677,86 @@ export class Game {
     this.notify();
   }
 
+  /**
+   * Open a panel, or put it away if it is the one open: what its button and its key do. The second
+   * click of a double click undoes neither (the panel stays open, or closed).
+   */
   openPanel(p: Game['panel']): void {
     const was = this.panel;
-    this.panel = was === p ? null : p;
+    if (p && this.presses.again() && (p === was || p === this.panelBefore)) return;
+    this.setPanel(was === p ? null : p);
+  }
+
+  /** Close the open panel, or `p` if that is the one open: a panel's ×. Twice is the same as once. */
+  closePanel(p: Game['panel'] = this.panel): void {
+    if (p && this.panel === p) this.setPanel(null);
+  }
+
+  private setPanel(p: Game['panel']): void {
+    const was = this.panel;
+    this.panel = p;
+    this.panelBefore = was;
     // Watching a friend's battle lasts as long as its map is open.
-    if (was === 'battleMap' && this.panel !== 'battleMap') this.live.unwatch();
-    this.notify();
+    if (was === 'battleMap' && p !== 'battleMap') this.live.unwatch();
+    this.drawNow();
+  }
+
+  /** Open a pop-up over the city in place of any other, or close the one open (null). */
+  openPopup(p: Popup | null): void {
+    if (this.popup === p) return;
+    this.popup = p;
+    // The last tool's hint would float over a phone's sheet.
+    if (p === 'build' || p === 'tools') this.setHint(null);
+    this.drawNow();
+  }
+
+  /** A pop-up's own button: open it, or put it away (but not with the second click of a double click). */
+  togglePopup(p: Popup): void {
+    if (this.popup !== p) this.openPopup(p);
+    else if (!this.presses.again()) this.openPopup(null);
+  }
+
+  /**
+   * The card that covers the city until it is answered, if there is one: a scenario's brief, how it
+   * ended, or the bankruptcy. The shortcuts and the tools' keys wait behind it.
+   */
+  get modal(): 'brief' | 'end' | 'bankrupt' | null {
+    const st = this.world.stats;
+    if (this.scenarioBrief && st.scenario) return 'brief';
+    if (this.scenarioEnd && st.scenario) return 'end';
+    return st.bankrupt ? 'bankrupt' : null;
+  }
+
+  /** Begin the scenario from its brief: the clock starts. */
+  beginScenario(): void {
+    this.scenarioBrief = false;
+    this.setSpeed(1);
+    this.drawNow();
+  }
+
+  /** A key pressed with a card over the city; true if it did something. */
+  modalKey(e: KeyboardEvent): boolean {
+    if (e.code === 'Escape') return this.leaveModal();
+    // A focused button on the card answers Enter and Space itself.
+    if ((e.target as HTMLElement | null)?.closest?.('.modal button')) return false;
+    if (this.modal !== 'brief' || !['Enter', 'NumpadEnter', 'Space'].includes(e.code)) return false;
+    this.beginScenario();
+    return true;
+  }
+
+  /**
+   * Escape or a phone's Back with a card over the city: the brief goes with the clock still stopped, the
+   * end card is "Keep playing", and from a bankrupt city there is only the pause menu to go to. False
+   * when there is no card.
+   */
+  leaveModal(): boolean {
+    const m = this.modal;
+    if (!m) return false;
+    if (m === 'brief') this.scenarioBrief = false;
+    else if (m === 'end') this.scenarioEnd = null;
+    else this.openScreen('pause');
+    this.drawNow();
+    return true;
   }
 
   /**
@@ -1586,7 +1778,7 @@ export class Game {
 
   /** The battle map's key and buttons: open it, or close it if it is open. */
   toggleBattleMap(): void {
-    if (this.panel === 'battleMap') this.openPanel('battleMap');
+    if (this.panel === 'battleMap') this.closePanel();
     else this.openBattleMap();
   }
 
@@ -1610,7 +1802,26 @@ export class Game {
     if (w === 'xs' || w === 's') this.select(null);
   }
 
-  select(sel: Selection | null): void {
+  /** The road a selection was on, now that its segment has gone: the piece at the spot clicked, or null. */
+  private sameRoad(sel: Selection): Selection | null {
+    const at = sel.on;
+    if (!at) return null;
+    const hit = this.world.net.nearestSegment(at, 6, (id) => {
+      const s = this.world.net.segment(id);
+      return s.type === at.type && s.name === at.name;
+    });
+    return hit && { kind: 'road', id: hit.seg, on: at };
+  }
+
+  /** Inspect something, or nothing. `at`: the ground clicked, for a road (else its middle). */
+  select(sel: Selection | null, at?: { x: number; z: number } | null): void {
+    const was = this.selected;
+    if (sel?.kind === 'road' && !sel.on && this.world.netState.segments.has(sel.id)) {
+      const curve = this.world.net.curve(sel.id);
+      const { x, z } = at ? curve.project(at) : curve.pointAt(curve.length / 2);
+      const { type, name } = this.world.net.segment(sel.id);
+      sel = { ...sel, on: { x, z, type, name } };
+    }
     this.selected = sel;
     let rect: { x: number; z: number; hw: number; hd: number; angle: number } | null = null;
     // A selected car shows its whole route; a selected depot shows its bus loop.
@@ -1660,7 +1871,9 @@ export class Game {
       if (c && d) rect = { x: c.x, z: c.z, hw: d.w / 2, hd: d.d / 2, angle: c.angle };
     }
     this.renderer.ghost.showSelection(rect);
-    this.notify();
+    // (A building that grew while it is inspected is selected again: nothing opened or closed.)
+    if (was?.kind === sel?.kind && was?.id === sel?.id) this.notify();
+    else this.drawNow();
   }
 
   toast(text: string, tone: 'info' | 'ok' | 'bad' = 'info', ms = 3500, at?: { x: number; z: number }): void {
@@ -1806,7 +2019,7 @@ export class Game {
       // The city's own bomb: a strike put to the room, a launch held, a bomb gone (`atomNotices.ts`).
       const atomEvent = atomEventNotice(e);
       if (e.kind === 'closed')
-        this.notice('closed', 'A business closed: no power or water for half a day.', 'bad', at);
+        this.notice('closed', 'A business closed: no power or water for 12 hours.', 'bad', at);
       else if (e.kind === 'abandoned')
         this.notice('abandoned', 'A building was abandoned. Click it to see why.', 'bad', at);
       else if (e.kind === 'bankrupt') this.notice('bankrupt', 'The city is bankrupt.', 'bad');
@@ -2174,12 +2387,14 @@ export class Game {
         const sc = this.world.stats.scenario;
         const months = sc ? sc.monthsTaken : 0;
         const won = e.kind === 'scenarioWon';
-        this.scenarioEnd = { won, stars: e.id, reason: String(e.info?.reason ?? ''), months };
+        // Which of the two star rules a win met ('10': the first only).
+        const rules = e.info?.rules === undefined ? undefined : String(e.info.rules);
+        this.scenarioEnd = { won, stars: e.id, reason: String(e.info?.reason ?? ''), months, rules };
         // A weekly challenge (M44) keeps its best score on this device; a scenario its stars.
         const ch = this.challengeDef;
         if (ch) {
           if (sc?.challenge) keepBest(ch.week, sc.challenge.score);
-        } else if (won && sc) recordWin(sc.id, e.id, months);
+        } else if (won && sc) recordWin(sc.id, e.id, months, rules);
         this.setSpeed(0);
         this.notify();
       } else if (e.kind === 'electionWon' || e.kind === 'electionLost') {
@@ -2187,8 +2402,8 @@ export class Game {
         this.notice(
           'election',
           e.kind === 'electionWon'
-            ? `Re-elected with ${share} % of the vote! The region sends a grant, and residents are in a good mood.`
-            : `Lost the election with ${share} % of the vote. For a year the council blocks tax rises and new loans.`,
+            ? `Re-elected with ${share}% of the vote! The region sends a grant, and residents are in a good mood.`
+            : `Lost the election with ${share}% of the vote. For a year the council blocks tax rises and new loans.`,
           e.kind === 'electionWon' ? 'ok' : 'bad',
         );
       }
@@ -2350,7 +2565,7 @@ export class Game {
       closeShadowHz: q.closeShadowHz,
       units: q.units,
     });
-    this.renderer.atom.softFlash = s.reduceFlashes;
+    this.renderer.calm.reduceFlashes = s.reduceFlashes;
     this.renderer.controller.edgeScroll = s.edgeScroll;
     // A flicked map glides on, unless the system asks for less motion.
     this.renderer.controller.glide = !prefersReducedMotion();
@@ -2426,9 +2641,10 @@ export class Game {
       this.tools.use('select');
       this.select(null);
     }
+    this.popup = null;
     this.screens = [...this.screens, s];
     this.renderer.controller.inputEnabled = false;
-    this.notify();
+    this.drawNow();
   }
 
   /** Back out of the top screen (the main menu itself never closes). */
@@ -2439,7 +2655,7 @@ export class Game {
     if (this.screen === 'friends' || this.screen === 'newGame') this.forgetFriendsChoice();
     this.screens = this.screens.slice(0, -1);
     if (this.screens.length === 0) this.resumeFromMenu();
-    this.notify();
+    this.drawNow();
   }
 
   /** Close every menu and carry on playing. */
@@ -2447,7 +2663,7 @@ export class Game {
     if (this.mode !== 'play') return;
     this.screens = [];
     this.resumeFromMenu();
-    this.notify();
+    this.drawNow();
   }
 
   private resumeFromMenu(): void {
@@ -2467,12 +2683,17 @@ export class Game {
     if (this.lessonTown && slot === 'auto') return false;
     // Likewise a quick match's city (M43): kept only when the player chooses to.
     if (this.match.active && !this.match.kept && slot === 'auto') return false;
-    // A weekly challenge city (M44) autosaves to a slot of its own, leaving the player's city alone.
-    const auto = slot === 'auto';
+    // A weekly challenge city (M44) autosaves to a slot of its own, leaving the player's city alone (a
+    // friend's challenge played in their room is the friend's: it goes with the autosaves).
+    const auto = slot === AUTO;
     const challenge = this.challengeDef;
-    if (challenge && auto) {
+    if (challenge && auto && !inFriendsRoom(this.city)) {
       slot = 'challenge';
       label = `Challenge, week ${challenge.week + 1}`;
+    } else if (!auto && isAutosave(slot)) {
+      // An autosave set aside is another city's, never the place for a save by hand.
+      slot = newSlotId();
+      label = undefined;
     }
     if (this.saving) return false;
     this.saving = true;
@@ -2487,7 +2708,14 @@ export class Game {
       // And the players' own models its buildings wear, so it opens anywhere with them (M46).
       const models = this.buildings.forSave(this.looksInCity());
       if (models.length) s.meta.models = models;
-      const info = await writeSlot(slot, s, label);
+      // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
+      s.meta.city = this.city.id;
+      let info: SlotInfo;
+      if (slot === AUTO) {
+        info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
+        this.city = { ...this.city, wrote: info.savedAt };
+      } else info = await writeSlot(slot, s, label);
+      this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
       if (!auto) {
         this.slot = slot;
@@ -2544,11 +2772,12 @@ export class Game {
   backGuard: BackGuard | null = null;
 
   /**
-   * The browser's Back in a city (`backGuard.ts`): close the screen on top, else what Escape does
-   * (leave the tool, close the panel, open the pause menu).
+   * The browser's Back in a city (`backGuard.ts`): close the screen on top or Make timelapse's card,
+   * else what Escape does (leave the tool, close the panel, open the pause menu).
    */
   back(): void {
     if (this.screen) this.closeScreen();
+    else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
   }
 
@@ -2560,6 +2789,7 @@ export class Game {
     if (this.match.active && !this.match.kept) return this.leaveMatch();
     if (
       !this.readOnly &&
+      !this.lessonTown &&
       !this.world.stats.bankrupt &&
       !this.quitUnsaved &&
       !(await this.saveTo('auto', 'Autosave', true))
@@ -2610,6 +2840,7 @@ export class Game {
     this.select(null);
     this.overlay.set(null);
     this.panel = null;
+    this.popup = null;
     this.shortcutsOpen = false;
     this.setHint(null);
     this.photoSpeed = this.speed || 1;
@@ -2825,6 +3056,9 @@ export class Game {
   }
 
   startTutorial(): void {
+    // Started from Settings with a panel left open behind the menu, its first card didn't show: a panel
+    // hides the cards that aren't about it.
+    this.closePanel();
     this.tutorial.start();
   }
   tutorialCard() {
@@ -2890,7 +3124,7 @@ export class Game {
   ask(q: ToolQuestion): void {
     this.answer(false);
     this.question = q;
-    this.notify();
+    this.drawNow();
   }
 
   /** Answer the open question, if there is one. */
@@ -2898,7 +3132,7 @@ export class Game {
     const q = this.question;
     if (!q) return;
     this.question = null;
-    this.notify();
+    this.drawNow();
     (yes ? q.onYes : q.onNo)();
   }
 
@@ -2923,6 +3157,7 @@ export class Game {
     const label = (r.info?.label as string | undefined) ?? '';
     if (r.ok) {
       this.audio?.play(dir === 'undo' ? 'bulldoze' : 'build');
+      if (dir === 'undo') this.tools.road.undone();
       this.toast(`${dir === 'undo' ? 'Undone' : 'Redone'}: ${label}`, 'info', 1800);
     } else {
       this.audio?.play('error');
@@ -2956,12 +3191,12 @@ export class Game {
       this.toast('That battle’s replay isn’t kept in this browser.', 'info');
       return;
     }
-    const slot = this.slot ?? 'auto';
+    const slot = this.slot ?? AUTO;
     if (!this.readOnly && !(await this.saveTo(slot, undefined, true))) {
       this.toast('The city couldn’t be saved first, so the battle can’t be shown now.', 'bad');
       return;
     }
-    location.href = `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(slot)}`;
+    location.href = `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`;
   }
 
   /**
@@ -3276,7 +3511,9 @@ export class Game {
     if (w.forces && now - this.ownerAt > 1000) {
       this.ownerAt = now;
       const host = this.net?.session.players.find((p) => p.host);
-      this.renderer.units.owner = this.net ? (host?.color ?? 0) : (storedProfile()?.color ?? 0);
+      // (In a region, the colour the region has it by, which may not be the one asked for.)
+      const mine = this.region?.view?.cities.find((c) => c.slot === this.region!.slot)?.color;
+      this.renderer.units.owner = this.net ? (host?.color ?? 0) : (mine ?? storedProfile()?.color ?? 0);
     }
     if (this.mode !== 'menu') this.atomFrame(now);
     // A timelapse frame, when one is due, drawn before the player's own (M45).

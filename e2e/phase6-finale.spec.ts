@@ -551,7 +551,8 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   await expect.poll(() => arrow(page, 'taxes'), { timeout: 3_000 }).toBe('tax-R0');
   await snap(page, `${who}-taxes`);
   await press(page, 'tutorial-next');
-  await page.getByTestId('open-budget').click();
+  // The budget goes with the card that taught it.
+  await expect(page.getByTestId('budget')).toHaveCount(0);
 
   // 12. Services: a fire station and a clinic near the homes (money handed over: the tutorial's town
   // can't yet afford both, and the player would wait months for it).
@@ -867,14 +868,6 @@ async function fingerPlace(
     );
   await page.getByTestId('tool-select').tap();
   return ok;
-}
-
-/** The budget sheet put away by its × (a drag on its header closes it too: m49-phone tests that). */
-async function closeBudget(page: Page) {
-  const budget = page.getByTestId('budget');
-  if (!(await budget.isVisible())) return;
-  await budget.getByRole('button', { name: 'Close' }).tap();
-  await expect(budget).toBeHidden();
 }
 
 async function phoneTutorial(page: Page, key: string, orient: Orient) {
@@ -1348,7 +1341,7 @@ async function phoneTutorial(page: Page, key: string, orient: Orient) {
   await snap(page, `${who}-taxes`);
   expect(await phoneProblems(page, '[data-testid=tutorial]'), `${who}: the taxes card`).toEqual([]);
   await press(page, 'tutorial-next', true);
-  await closeBudget(page);
+  await expect(page.getByTestId('budget')).toHaveCount(0);
 
   // 12. Services (money handed over, as on the laptop).
   await card(page, who, 'services', opts);
@@ -2248,7 +2241,7 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
 
   // Sent in: the building from its row in My buildings, then an idea with a picture from the pause menu.
   await ada.getByTestId(`buildings-send-${hash}`).click();
-  await expect(ada.getByTestId('submit-model')).toHaveValue(hash);
+  await expect(ada.getByTestId(`submit-model-${hash}`)).toHaveAttribute('aria-checked', 'true');
   await ada.getByTestId('submit-line').fill('A little clock tower for a town square');
   await ada.getByTestId('submit-credit').fill('Ada');
   await ada.getByTestId('submit-review').click();
@@ -2270,7 +2263,7 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
     .getByTestId('submit-kind-idea')
     .click()
     .catch(() => undefined);
-  await ada.getByTestId('submit-about').selectOption('feature');
+  await ada.getByTestId('submit-about-feature').click();
   await ada.getByTestId('submit-title').fill('A clock that chimes the hour');
   await ada
     .getByTestId('submit-text')

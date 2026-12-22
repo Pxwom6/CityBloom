@@ -1,3 +1,4 @@
+import { percent } from '../../data/percent';
 import { useEffect, useRef } from 'preact/hooks';
 import type { MapFacts, MapSource } from '../../client/mapModel';
 import { prefersReducedMotion } from '../../client/settings';
@@ -93,8 +94,6 @@ export function MapStage(p: {
   );
 }
 
-const pct = (v: number) => `${Math.round(v * 100)} %`;
-
 /** What the land is like, in a row of chips. */
 export function MapFactsRow({ facts, climate }: { facts: MapFacts | null; climate: ClimateId }) {
   if (!facts) return null;
@@ -102,13 +101,13 @@ export function MapFactsRow({ facts, climate }: { facts: MapFacts | null; climat
   return (
     <ul class="mapfacts" data-testid="map-facts">
       <li>
-        <IconLand /> {pct(facts.flat)} easy to build on
+        <IconLand /> {percent(facts.flat)} easy to build on
       </li>
       <li>
-        <IconWaves /> {pct(facts.water)} water
+        <IconWaves /> {percent(facts.water)} water
       </li>
       <li>
-        <IconTree /> {pct(facts.forest)} woods
+        <IconTree /> {percent(facts.forest)} woods
       </li>
       <li>
         <Sky /> {CLIMATES[climate].name}

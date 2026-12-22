@@ -1,9 +1,186 @@
 import { Color } from 'three';
 import type { Curve, Vec2 } from '../sim/geom';
+import { Drape, PAINT, PAINT_LIFT, type Ground, type Pt, type Slack } from './drape';
 import type { GeoBuffer } from './geoBuffer';
 import type { RoadStyle } from './roadStyle';
 
-export type HeightFn = (x: number, z: number) => number;
+/** A straight stretch's ribbon is laid in lengths up to this, and cut only where the ground bends it (m). */
+const STRETCH = 24;
+
+/** How a segment's ribbon is built, beyond its curve and style. */
+export interface RibbonOptions {
+  /** Bridge deck height at arc length s (roads on the ground omit it). */
+  deck?: (s: number) => number;
+  /** One-way roads (M19): arrows in every lane pointing the way traffic runs (1 is a → b). */
+  oneway?: { dir: 1 | -1; lanes: number };
+  /** Lengths kept clear of lane markings at each end, for a junction's crossing (M27). */
+  clear?: [number, number];
+  /** How each end's cross-section leans along the road, m per m across it (`mitreLean`). */
+  lean?: [number, number];
+  /** Ends where the road runs on into another of its kind: solid lines run right up to those. */
+  through?: [boolean, boolean];
+}
+
+/**
+ * Where a road runs on into another of its kind at a slight bend, both ribbons end on the line that
+ * halves the bend, so every kerb, strip and rail of one meets its own in the other. This is how far
+ * along the road that line runs for each metre across it. `tangent` is the road's direction there
+ * (along its curve), `away` the direction it leaves the joint in, `other` the other road's.
+ */
+export function mitreLean(tangent: Vec2, away: Vec2, other: Vec2): number {
+  const ux = away.x - other.x;
+  const uz = away.z - other.z;
+  const across = tangent.z * ux - tangent.x * uz;
+  const on = tangent.x * ux + tangent.z * uz;
+  return Math.abs(on) < 1e-6 ? 0 : -across / on;
+}
+
+/**
+ * A road's cross-sections between arc lengths [s0, s1]: points at a distance along it and an offset
+ * across it (positive to the left of a → b), all laid on the ground or the deck. Everything drawn
+ * along a road is placed by one of these, so it all bends, leans and climbs together.
+ */
+export class Ribbon {
+  readonly n: number;
+  readonly straight: boolean;
+  private px: number[] = [];
+  private pz: number[] = [];
+  /** Metres moved for each metre across, at each cross-section. */
+  private mx: number[] = [];
+  private mz: number[] = [];
+
+  constructor(
+    readonly drape: Drape,
+    curve: Curve,
+    readonly s0: number,
+    readonly s1: number,
+    /** The furthest offset used, so a leaning end never folds the ribbon back on itself. */
+    half: number,
+    lean: [number, number] = [0, 0],
+  ) {
+    const len = s1 - s0;
+    // Steps of 2.5 m round bends; long ones along straight runs, which the drape cuts where it must.
+    const t0 = curve.tangentAt(s0);
+    const t1 = curve.tangentAt(s1);
+    const turn = Math.acos(Math.max(-1, Math.min(1, t0.x * t1.x + t0.z * t1.z)));
+    const fine = Math.ceil(len / 2.5);
+    this.straight = turn < 1e-4;
+    // Bridge decks rise and fall: always the fine steps there.
+    this.n = Math.max(
+      1,
+      drape.deck ? fine : Math.min(fine, Math.max(Math.ceil(len / STRETCH), Math.ceil(turn / 0.05))),
+    );
+    // The lean fades out over the first few metres in from each end.
+    const most = (0.4 * len) / half;
+    const k0 = Math.max(-most, Math.min(most, lean[0]));
+    const k1 = Math.max(-most, Math.min(most, lean[1]));
+    const l0 = Math.min(len / 2, Math.max(2 * Math.abs(k0) * half, 1));
+    const l1 = Math.min(len / 2, Math.max(2 * Math.abs(k1) * half, 1));
+    for (let i = 0; i <= this.n; i++) {
+      const u = (len * i) / this.n;
+      const p = curve.pointAt(s0 + u);
+      const t = curve.tangentAt(s0 + u);
+      const k = k0 * Math.max(0, 1 - u / l0) + k1 * Math.max(0, 1 - (len - u) / l1);
+      this.px.push(p.x);
+      this.pz.push(p.z);
+      this.mx.push(t.z + t.x * k);
+      this.mz.push(-t.x + t.z * k);
+    }
+  }
+
+  /** The arc length of cross-section i. */
+  s(i: number): number {
+    return this.s0 + ((this.s1 - this.s0) * i) / this.n;
+  }
+
+  /** On cross-section i. */
+  sec(i: number, off: number): Pt {
+    return this.drape.pt(this.px[i]! + this.mx[i]! * off, this.pz[i]! + this.mz[i]! * off, this.s(i));
+  }
+
+  /** At arc length s: on the straight line between the cross-sections either side, as the strips are. */
+  at(s: number, off: number): Pt {
+    const f = Math.max(0, Math.min(this.n, ((s - this.s0) / (this.s1 - this.s0)) * this.n));
+    const i = Math.min(this.n - 1, Math.floor(f));
+    const t = f - i;
+    if (t < 1e-9) return this.sec(i, off);
+    const j = i + 1;
+    return this.drape.pt(
+      (this.px[i]! + this.mx[i]! * off) * (1 - t) + (this.px[j]! + this.mx[j]! * off) * t,
+      (this.pz[i]! + this.mz[i]! * off) * (1 - t) + (this.pz[j]! + this.mz[j]! * off) * t,
+      s,
+    );
+  }
+
+  /** Lines along the road by offset, one from each cross-section to the next: neighbours share them. */
+  private sides = new Map<number, { at: Pt[]; line: (readonly Pt[])[] }>();
+
+  private side(off: number): { at: Pt[]; line: (readonly Pt[])[] } {
+    let side = this.sides.get(off);
+    if (!side) {
+      const at = Array.from({ length: this.n + 1 }, (_, i) => this.sec(i, off));
+      side = { at, line: at.slice(1).map((q, i) => this.drape.line(at[i]!, q)) };
+      this.sides.set(off, side);
+    }
+    return side;
+  }
+
+  /** A strip between two offsets along the whole road. */
+  strip(from: number, to: number, lift: number, col: Color): void {
+    const f = this.side(from);
+    const t = this.side(to);
+    let near = this.drape.line(f.at[0]!, t.at[0]!);
+    for (let i = 0; i < this.n; i++) {
+      const [a, b, c, d] = [f.at[i]!, t.at[i]!, t.at[i + 1]!, f.at[i + 1]!];
+      const far = this.drape.line(d, c);
+      if (this.drape.across([a, b, c, d])) this.drape.face([a, b, c, d], lift, col);
+      else {
+        const ring = [a, ...near, b, ...t.line[i]!, c];
+        for (let k = far.length - 1; k >= 0; k--) ring.push(far[k]!);
+        ring.push(d);
+        for (let k = f.line[i]!.length - 1; k >= 0; k--) ring.push(f.line[i]![k]!);
+        this.drape.ring(ring, lift, col);
+      }
+      near = far;
+    }
+  }
+
+  /** Paint between two offsets from sa to sb. */
+  band(
+    sa: number,
+    sb: number,
+    from: number,
+    to: number,
+    lift: number,
+    col: Color,
+    slack: Slack = PAINT,
+  ): void {
+    for (const [a, b] of this.lengths(sa, sb))
+      this.drape.face([this.at(a, from), this.at(a, to), this.at(b, to), this.at(b, from)], lift, col, slack);
+  }
+
+  /** An upright face along the whole road at one offset, seen from the right of it or the left. */
+  kerb(off: number, low: number, high: number, col: Color, left: boolean): void {
+    const { at, line } = this.side(off);
+    for (let i = 0; i < this.n; i++) this.drape.wall(at[i]!, at[i + 1]!, low, high, col, left, line[i]!);
+  }
+
+  /** sa–sb cut at the cross-sections between them, where the road bends. */
+  private lengths(sa: number, sb: number): [number, number][] {
+    if (this.straight) return [[sa, sb]];
+    const out: [number, number][] = [];
+    const step = (this.s1 - this.s0) / this.n;
+    let a = sa;
+    for (let i = Math.floor((sa - this.s0) / step + 1e-6) + 1; i < this.n; i++) {
+      const s = this.s(i);
+      if (s >= sb - 1e-6) break;
+      out.push([a, s]);
+      a = s;
+    }
+    out.push([a, sb]);
+    return out;
+  }
+}
 
 /**
  * Ribbon for one segment between arc lengths [s0, s1], draped on the terrain: strips across the
@@ -15,150 +192,68 @@ export function buildSegmentRibbon(
   style: RoadStyle,
   s0: number,
   s1: number,
-  h: HeightFn,
-  /** Bridge deck height at arc length s (roads on the ground omit it). */
-  deck?: (s: number) => number,
-  /** One-way roads (M19): arrows in every lane pointing the way traffic runs (1 is a → b). */
-  oneway?: { dir: 1 | -1; lanes: number },
-  /** Lengths kept clear of lane markings at each end, for a junction's crossing (M27). */
-  clear: [number, number] = [1, 1],
+  ground: Ground,
+  { deck, oneway, clear = [1, 1], lean, through = [false, false] }: RibbonOptions = {},
 ): void {
   if (s1 - s0 < 0.2) return;
-  // Steps of 2.5 m round bends, up to 6 m along straight runs (M27: the kerb stones and edging
-  // added strips, which the longer straight steps pay for).
-  const t0 = curve.tangentAt(s0);
-  const t1 = curve.tangentAt(s1);
-  const turn = Math.acos(Math.max(-1, Math.min(1, t0.x * t1.x + t0.z * t1.z)));
-  const fine = Math.ceil((s1 - s0) / 2.5);
-  // Bridge decks rise and fall: always the fine steps there.
-  const n = Math.max(
-    1,
-    deck ? fine : Math.min(fine, Math.max(Math.ceil((s1 - s0) / 6), Math.ceil(turn / 0.05))),
-  );
-  const px: number[] = [];
-  const pz: number[] = [];
-  const nx: number[] = [];
-  const nz: number[] = [];
-  const dk: number[] = [];
-  for (let i = 0; i <= n; i++) {
-    const s = s0 + ((s1 - s0) * i) / n;
-    const p = curve.pointAt(s);
-    const t = curve.tangentAt(s);
-    px.push(p.x);
-    pz.push(p.z);
-    nx.push(t.z);
-    nz.push(-t.x);
-    dk.push(deck ? deck(s) : -Infinity);
-  }
-  const at = (i: number, off: number, lift: number): number[] => {
-    const x = px[i]! + nx[i]! * off;
-    const z = pz[i]! + nz[i]! * off;
-    return [x, Math.max(h(x, z), dk[i]!) + lift, z];
-  };
-  const hs: HeightFn = deck ? (x, z) => Math.max(h(x, z), deck(curve.project({ x, z }).s)) : h;
+  const r = new Ribbon(new Drape(out, ground, deck), curve, s0, s1, style.totalHalf, lean);
   for (const st of style.strips) {
-    for (let i = 0; i < n; i++)
-      out.quad(
-        at(i, st.from, st.lift),
-        at(i, st.to, st.lift),
-        at(i + 1, st.to, st.lift),
-        at(i + 1, st.from, st.lift),
-        st.color,
-      );
+    // A deck meets the ground along the road's middle: carriageways without a median are cut there.
+    if (deck && st.from < -0.5 && st.to > 0.5) {
+      r.strip(st.from, 0, st.lift, st.color);
+      r.strip(0, st.to, st.lift, st.color);
+    } else r.strip(st.from, st.to, st.lift, st.color);
   }
   for (const k of style.kerbs) {
-    for (let i = 0; i < n; i++) {
-      out.quad(
-        at(i, k.at, k.low),
-        at(i + 1, k.at, k.low),
-        at(i + 1, k.at, k.high),
-        at(i, k.at, k.high),
-        style.kerb,
-        false,
-      );
-    }
+    // The face looks away from the higher side; its foot runs a little under the lower one.
+    const left = style.strips.some((st) => st.to === k.at && st.lift === k.high);
+    r.kerb(k.at, k.low - 0.03, k.high, style.kerb, left);
+  }
+  // A median or barrier is closed off where it stops at a junction (its open end showed the lawn).
+  for (const st of style.strips) {
+    if (st.lift <= style.lift || Math.max(-st.from, st.to) > style.medianHalf) continue;
+    for (const [end, i] of [0, r.n].entries())
+      if (!through[end])
+        r.drape.wall(r.sec(i, st.from), r.sec(i, st.to), style.lift - 0.03, st.lift, style.kerb, end === 0);
   }
   for (const m of style.markings) {
-    const period = m.dash + m.gap;
-    // A railway's sleepers and rails run right up to the end.
-    const [c0, c1] = style.rail ? [1, 1] : clear;
-    let s = s0 + c0;
-    while (s < s1 - c1) {
-      const e = Math.min(s + m.dash, s1 - c1);
-      const a = curve.pointAt(s);
-      const b = curve.pointAt(e);
-      const ta = curve.tangentAt(s);
-      const tb = curve.tangentAt(e);
-      const pts = [
-        [a.x + ta.z * (m.offset - m.width / 2), a.z - ta.x * (m.offset - m.width / 2)],
-        [a.x + ta.z * (m.offset + m.width / 2), a.z - ta.x * (m.offset + m.width / 2)],
-        [b.x + tb.z * (m.offset + m.width / 2), b.z - tb.x * (m.offset + m.width / 2)],
-        [b.x + tb.z * (m.offset - m.width / 2), b.z - tb.x * (m.offset - m.width / 2)],
-      ].map(([x, z]) => [x!, hs(x!, z!) + style.lift + 0.03 + (m.lift ?? 0), z!]);
-      // Long solid lines: subdivide so they follow the terrain.
-      if (e - s > 6) {
-        const sub = Math.ceil((e - s) / 3);
-        for (let k = 0; k < sub; k++) {
-          const sa = s + ((e - s) * k) / sub;
-          const sb = s + ((e - s) * (k + 1)) / sub;
-          const pa = curve.pointAt(sa);
-          const pb = curve.pointAt(sb);
-          const qa = curve.tangentAt(sa);
-          const qb = curve.tangentAt(sb);
-          const q = [
-            [pa.x + qa.z * (m.offset - m.width / 2), pa.z - qa.x * (m.offset - m.width / 2)],
-            [pa.x + qa.z * (m.offset + m.width / 2), pa.z - qa.x * (m.offset + m.width / 2)],
-            [pb.x + qb.z * (m.offset + m.width / 2), pb.z - qb.x * (m.offset + m.width / 2)],
-            [pb.x + qb.z * (m.offset - m.width / 2), pb.z - qb.x * (m.offset - m.width / 2)],
-          ].map(([x, z]) => [x!, hs(x!, z!) + style.lift + 0.03 + (m.lift ?? 0), z!]);
-          out.quad(q[0]!, q[1]!, q[2]!, q[3]!, m.color);
-        }
-      } else {
-        out.quad(pts[0]!, pts[1]!, pts[2]!, pts[3]!, m.color);
+    const lift = style.lift + PAINT_LIFT + (m.lift ?? 0);
+    const from = m.offset - m.width / 2;
+    const to = m.offset + m.width / 2;
+    if (style.rail && m.gap > 0) {
+      // Sleepers: a whole number of them, with half a gap at each end, so they carry on evenly from
+      // one piece of track to the next.
+      const count = Math.max(1, Math.round((s1 - s0) / (m.dash + m.gap)));
+      const period = (s1 - s0) / count;
+      for (let k = 0; k < count; k++) {
+        const s = s0 + (k + 0.5) * period;
+        r.band(s - m.dash / 2, s + m.dash / 2, from, to, lift, m.color);
       }
-      s += period;
+      continue;
     }
+    // Rails, and solid lines where the road runs on, go right up to the end.
+    const [c0, c1] = clear.map((c, k) => (style.rail || (m.gap === 0 && through[k]) ? 0 : c));
+    const end = s1 - c1!;
+    for (let s = s0 + c0!; s < end; s += m.dash + m.gap)
+      r.band(s, Math.min(s + m.dash, end), from, to, lift, m.color);
   }
-  if (oneway) buildArrows(out, curve, style, s0, s1, hs, oneway.dir, oneway.lanes);
+  if (oneway) buildArrows(r, style, oneway.dir, oneway.lanes);
 }
 
 const ARROW = new Color('#f4f2ea');
 
 /** Painted arrows along a one-way road, one per lane every 36 m (M19). */
-function buildArrows(
-  out: GeoBuffer,
-  curve: Curve,
-  style: RoadStyle,
-  s0: number,
-  s1: number,
-  hs: HeightFn,
-  dir: 1 | -1,
-  lanes: number,
-): void {
+function buildArrows(r: Ribbon, style: RoadStyle, dir: 1 | -1, lanes: number): void {
   const hw = style.asphaltHalf;
   const laneW = (2 * hw) / lanes;
-  const y = style.lift + 0.04;
-  for (let s = s0 + 14; s < s1 - 10; s += 36) {
-    const p = curve.pointAt(s);
-    const t0 = curve.tangentAt(s);
-    const t = { x: t0.x * dir, z: t0.z * dir };
-    const n = { x: -t.z, z: t.x };
+  const lift = style.lift + PAINT_LIFT + 0.01;
+  for (let s = r.s0 + 14; s < r.s1 - 10; s += 36) {
     for (let k = 0; k < lanes; k++) {
       const off = -hw + laneW * (k + 0.5);
-      const cx = p.x + t0.z * off;
-      const cz = p.z - t0.x * off;
-      const pt = (u: number, v: number) => {
-        const x = cx + t.x * u + n.x * v;
-        const z = cz + t.z * u + n.z * v;
-        return [x, hs(x, z) + y, z];
-      };
-      out.quad(pt(-2.2, -0.18), pt(-2.2, 0.18), pt(0.6, 0.18), pt(0.6, -0.18), ARROW);
-      const a = pt(0.6, -0.7);
-      const b = pt(0.6, 0.7);
-      const c = pt(2.2, 0);
-      const start = out.n;
-      out.tri(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, c[0]!, c[1]!, c[2]!, ARROW);
-      out.faceUp(start);
+      const pt = (u: number, v: number) => r.at(s + u * dir, off + v);
+      const [tail, neck] = dir > 0 ? [s - 2.2, s + 0.6] : [s - 0.6, s + 2.2];
+      r.band(tail, neck, off - 0.18, off + 0.18, lift, ARROW);
+      r.drape.face([pt(0.6, -0.7), pt(0.6, 0.7), pt(2.2, 0)], lift, ARROW, PAINT);
     }
   }
 }
@@ -177,19 +272,16 @@ export function buildRoundabout(
   width: number,
   approaches: Approach[],
   style: RoadStyle,
-  h: HeightFn,
+  ground: Ground,
 ): void {
+  const d = new Drape(out, ground);
   const inner = radius - width / 2;
   const outer = radius + width / 2;
   const walk = outer + style.totalHalf - style.asphaltHalf;
   const lift = style.lift + 0.01;
   const walkLift = style.sidewalkLift + 0.01;
   const n = Math.max(24, Math.ceil((Math.PI * 2 * outer) / 3));
-  const at = (ang: number, r: number, l: number) => {
-    const x = centre.x + Math.cos(ang) * r;
-    const z = centre.z + Math.sin(ang) * r;
-    return [x, h(x, z) + l, z];
-  };
+  const at = (ang: number, r: number) => d.pt(centre.x + Math.cos(ang) * r, centre.z + Math.sin(ang) * r);
   // Where each road meets the ring (no footway across it).
   const gaps = approaches.map((a) => ({
     ang: Math.atan2(a.dir.z, a.dir.x),
@@ -197,96 +289,45 @@ export function buildRoundabout(
   }));
   const inGap = (ang: number) =>
     gaps.some((g) => Math.abs(Math.atan2(Math.sin(ang - g.ang), Math.cos(ang - g.ang))) < g.half);
-  const cy = h(centre.x, centre.z) + walkLift + 0.1;
+  const mid = d.pt(centre.x, centre.z);
   for (let i = 0; i < n; i++) {
     const a0 = (Math.PI * 2 * i) / n;
     const a1 = (Math.PI * 2 * (i + 1)) / n;
     // Island, raised a little, with its kerb.
-    const i0 = at(a0, inner, walkLift + 0.1);
-    const i1 = at(a1, inner, walkLift + 0.1);
-    const start = out.n;
-    out.tri(centre.x, cy, centre.z, i0[0]!, i0[1]!, i0[2]!, i1[0]!, i1[1]!, i1[2]!, ISLAND);
-    out.faceUp(start);
-    out.quad(at(a0, inner, lift), at(a1, inner, lift), i1, i0, style.sidewalk, false);
+    const i0 = at(a0, inner);
+    const i1 = at(a1, inner);
+    d.face([mid, i0, i1], walkLift + 0.1, ISLAND);
+    d.wall(i0, i1, lift - 0.03, walkLift + 0.1, style.sidewalk);
     // Carriageway, with a white line along the island.
-    out.quad(
-      at(a0, inner, lift),
-      at(a0, outer, lift),
-      at(a1, outer, lift),
-      at(a1, inner, lift),
-      style.asphalt,
-    );
+    const o0 = at(a0, outer);
+    const o1 = at(a1, outer);
+    d.face([i0, o0, o1, i1], lift, style.asphalt);
     if (i % 2 === 0)
-      out.quad(
-        at(a0, inner + 0.4, lift + 0.03),
-        at(a0, inner + 0.6, lift + 0.03),
-        at(a1, inner + 0.6, lift + 0.03),
-        at(a1, inner + 0.4, lift + 0.03),
+      d.face(
+        [at(a0, inner + 0.4), at(a0, inner + 0.6), at(a1, inner + 0.6), at(a1, inner + 0.4)],
+        lift + PAINT_LIFT,
         RING_EDGE,
+        PAINT,
       );
     // Footway and kerb outside, except across the roads coming in.
-    const mid = (a0 + a1) / 2;
-    if (inGap(mid)) continue;
-    out.quad(
-      at(a0, outer, walkLift),
-      at(a0, walk, walkLift),
-      at(a1, walk, walkLift),
-      at(a1, outer, walkLift),
-      style.sidewalk,
-    );
-    out.quad(
-      at(a1, outer, lift),
-      at(a0, outer, lift),
-      at(a0, outer, walkLift),
-      at(a1, outer, walkLift),
-      style.sidewalk,
-      false,
-    );
+    if (inGap((a0 + a1) / 2)) continue;
+    d.face([o0, at(a0, walk), at(a1, walk), o1], walkLift, style.sidewalk);
+    d.wall(o1, o0, lift - 0.03, walkLift, style.sidewalk);
   }
   // The lens between each road's square end and the curve of the ring.
   for (const a of approaches) {
     const hw = a.style.asphaltHalf;
     const g = Math.atan2(a.dir.z, a.dir.x);
     const half = Math.asin(Math.min(0.99, hw / outer));
-    const left = [a.p.x - a.dir.z * hw, a.p.z + a.dir.x * hw];
-    const right = [a.p.x + a.dir.z * hw, a.p.z - a.dir.x * hw];
+    const left = d.pt(a.p.x - a.dir.z * hw, a.p.z + a.dir.x * hw);
+    const right = d.pt(a.p.x + a.dir.z * hw, a.p.z - a.dir.x * hw);
     const m = 6;
     for (let k = 0; k < m; k++) {
       const u0 = g - half + (2 * half * k) / m;
       const u1 = g - half + (2 * half * (k + 1)) / m;
-      const e = k < m / 2 ? right : left;
-      const p0 = at(u0, outer - 0.2, lift);
-      const p1 = at(u1, outer - 0.2, lift);
-      const start = out.n;
-      out.tri(
-        e[0]!,
-        h(e[0]!, e[1]!) + lift,
-        e[1]!,
-        p0[0]!,
-        p0[1]!,
-        p0[2]!,
-        p1[0]!,
-        p1[1]!,
-        p1[2]!,
-        a.style.asphalt,
-      );
-      out.faceUp(start);
+      d.face([k < m / 2 ? right : left, at(u0, outer - 0.2), at(u1, outer - 0.2)], lift, a.style.asphalt);
     }
-    const start = out.n;
-    const pm = at(g, outer - 0.2, lift);
-    out.tri(
-      right[0]!,
-      h(right[0]!, right[1]!) + lift,
-      right[1]!,
-      pm[0]!,
-      pm[1]!,
-      pm[2]!,
-      left[0]!,
-      h(left[0]!, left[1]!) + lift,
-      left[1]!,
-      a.style.asphalt,
-    );
-    out.faceUp(start);
+    d.face([right, at(g, outer - 0.2), left], lift, a.style.asphalt);
   }
 }
 
@@ -301,29 +342,21 @@ export interface Approach {
 }
 
 /** Intersection polygon: asphalt fan through the approach edges plus sidewalk corner quads. */
-export function buildJunction(out: GeoBuffer, centre: Vec2, approaches: Approach[], h: HeightFn): void {
+export function buildJunction(out: GeoBuffer, centre: Vec2, approaches: Approach[], ground: Ground): void {
+  const d = new Drape(out, ground);
   const list = [...approaches].sort((a, b) => Math.atan2(a.dir.z, a.dir.x) - Math.atan2(b.dir.z, b.dir.x));
   const lift = Math.max(...list.map((a) => a.style.lift));
   const walkLift = Math.max(...list.map((a) => a.style.sidewalkLift));
   // A level crossing (M20) is paved like its road, not ballasted.
   const asphalt = (list.find((a) => !a.style.rail) ?? list[0]!).style.asphalt;
-  const edge = (a: Approach, sign: number, w: number): Vec2 => ({
-    x: a.p.x + -a.dir.z * sign * w,
-    z: a.p.z + a.dir.x * sign * w,
-  });
-  const ring: Vec2[] = [];
+  const edge = (a: Approach, sign: number, w: number): Pt =>
+    d.pt(a.p.x + -a.dir.z * sign * w, a.p.z + a.dir.x * sign * w);
+  const ring: Pt[] = [];
   for (const a of list) {
     ring.push(edge(a, -1, a.style.asphaltHalf), edge(a, 1, a.style.asphaltHalf));
   }
-  const cy = h(centre.x, centre.z) + lift;
-  const v = (p: Vec2, l: number) => [p.x, h(p.x, p.z) + l, p.z];
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]!;
-    const b = ring[(i + 1) % ring.length]!;
-    const start = out.n;
-    out.tri(centre.x, cy, centre.z, a.x, h(a.x, a.z) + lift, a.z, b.x, h(b.x, b.z) + lift, b.z, asphalt);
-    out.faceUp(start);
-  }
+  const mid = d.pt(centre.x, centre.z);
+  for (let i = 0; i < ring.length; i++) d.face([mid, ring[i]!, ring[(i + 1) % ring.length]!], lift, asphalt);
   for (let i = 0; i < list.length; i++) {
     const a = list[i]!;
     const b = list[(i + 1) % list.length]!;
@@ -336,25 +369,22 @@ export function buildJunction(out: GeoBuffer, centre: Vec2, approaches: Approach
       // Kerb stones round the corner and edging along its back, as along the roads (M27).
       const wa = a.style.totalHalf - a.style.asphaltHalf;
       const wb = b.style.totalHalf - b.style.asphaltHalf;
-      const lerp = (p: Vec2, q: Vec2, t: number): Vec2 => ({
-        x: p.x + (q.x - p.x) * t,
-        z: p.z + (q.z - p.z) * t,
-      });
+      const lerp = (p: Pt, q: Pt, t: number): Pt => d.pt(p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t);
       const ak = lerp(ai, ao, 0.3 / wa);
       const bk = lerp(bi, bo, 0.3 / wb);
       const ae = lerp(ao, ai, 0.15 / wa);
       const be = lerp(bo, bi, 0.15 / wb);
-      out.quad(v(ai, walkLift), v(ak, walkLift), v(bk, walkLift), v(bi, walkLift), a.style.kerbTop);
-      out.quad(v(ak, walkLift), v(ae, walkLift), v(be, walkLift), v(bk, walkLift), a.style.sidewalk);
-      out.quad(v(ae, walkLift), v(ao, walkLift), v(bo, walkLift), v(be, walkLift), EDGING);
-    } else out.quad(v(ai, walkLift), v(ao, walkLift), v(bo, walkLift), v(bi, walkLift), a.style.sidewalk);
+      d.face([ai, ak, bk, bi], walkLift, a.style.kerbTop);
+      d.face([ak, ae, be, bk], walkLift, a.style.sidewalk);
+      d.face([ae, ao, bo, be], walkLift, EDGING);
+    } else d.face([ai, ao, bo, bi], walkLift, a.style.sidewalk);
     // Kerb face along the corner.
-    out.quad(v(ai, lift), v(bi, lift), v(bi, walkLift), v(ai, walkLift), a.style.kerb, false);
+    d.wall(ai, bi, lift - 0.03, walkLift, a.style.kerb);
   }
 }
 
 const EDGING = new Color('#b4aea2');
-const PAINT = new Color('#f4f2ea');
+const WHITE = new Color('#f4f2ea');
 
 /** A zebra crossing's depth along the road, and how far off the junction it starts (m). */
 export const ZEBRA = { from: 1, depth: 3, stop: 4.8 };
@@ -367,28 +397,25 @@ export const ZEBRA = { from: 1, depth: 3, stop: 4.8 };
 export function buildJunctionPaint(
   out: GeoBuffer,
   approaches: Approach[],
-  h: HeightFn,
+  ground: Ground,
   zebra: Set<number>,
   giveWay: Set<number>,
 ): void {
+  const drape = new Drape(out, ground);
   for (const a of approaches) {
     if (!a.style.town || a.seg === undefined) continue;
     const z = zebra.has(a.seg);
     if (!z && !giveWay.has(a.seg)) continue;
     const hw = a.style.asphaltHalf;
     const med = a.style.medianHalf;
-    const lift = a.style.lift + 0.03;
+    const lift = a.style.lift + PAINT_LIFT;
     // Offsets o across the road, d along it. Cars keep right, so the lanes coming in are on the
     // positive side (right of a car heading for the junction).
     const nx = a.dir.z;
     const nz = -a.dir.x;
-    const pt = (d: number, o: number) => {
-      const x = a.p.x + a.dir.x * d + nx * o;
-      const zz = a.p.z + a.dir.z * d + nz * o;
-      return [x, h(x, zz) + lift, zz];
-    };
+    const pt = (d: number, o: number) => drape.pt(a.p.x + a.dir.x * d + nx * o, a.p.z + a.dir.z * d + nz * o);
     const put = (d0: number, d1: number, o0: number, o1: number) =>
-      out.quad(pt(d0, o0), pt(d0, o1), pt(d1, o1), pt(d1, o0), PAINT);
+      drape.face([pt(d0, o0), pt(d0, o1), pt(d1, o1), pt(d1, o0)], lift, WHITE, PAINT);
     if (z) {
       const d0 = ZEBRA.from;
       const d1 = ZEBRA.from + ZEBRA.depth;
@@ -409,75 +436,71 @@ const PIER = new Color('#b9b4aa');
 const GIRDER = new Color('#8d8a84');
 const RAIL = new Color('#d9d6cf');
 
+/** The handrail's foot and top above the deck, its posts' spacing and their half width (m). */
+export const HANDRAIL = { low: 0.85, high: 1.05, post: 6, half: 0.06 };
+
 /**
  * Bridge structure under and beside a deck: a girder fascia along both edges, piers down to the
- * ground or riverbed every ~24 m where the deck is well above it, and railings.
+ * ground or riverbed every ~24 m where the deck is well above it, and railings on posts. `lean` is
+ * the road's own at its two ends (`mitreLean`).
  */
 export function buildBridgeStructure(
   out: GeoBuffer,
   curve: Curve,
   style: RoadStyle,
-  h: HeightFn,
+  ground: Ground,
   deck: (s: number) => number,
+  lean?: [number, number],
 ): void {
   const half = style.totalHalf;
   const step = 3;
   const n = Math.max(1, Math.ceil(curve.length / step));
-  const raised = (s: number) => {
+  const r = new Ribbon(new Drape(out, ground, deck), curve, 0, curve.length, half, lean);
+  const raised = (i: number) => {
+    if (i < 0 || i > n) return false;
+    const s = (curve.length * i) / n;
     const p = curve.pointAt(s);
-    return deck(s) - h(p.x, p.z) > 0.8;
+    return deck(s) - Math.max(0, ground.h(p.x, p.z)) > 0.8;
   };
-  for (let i = 0; i < n; i++) {
-    const sa = (curve.length * i) / n;
-    const sb = (curve.length * (i + 1)) / n;
-    if (!raised(sa) && !raised(sb)) continue;
-    const pa = curve.pointAt(sa);
-    const pb = curve.pointAt(sb);
-    const ta = curve.tangentAt(sa);
-    const tb = curve.tangentAt(sb);
-    const ya = deck(sa);
-    const yb = deck(sb);
+  /** Is the stretch from i to i + 1 part of the bridge? */
+  const spans = (i: number) => i >= 0 && i < n && (raised(i) || raised(i + 1));
+  /** A point on the deck's edge at height `y` above it. */
+  const at = (i: number, side: number, y: number) => {
+    const s = (curve.length * i) / n;
+    const p = r.at(s, half * side);
+    return [p.x, deck(s) + y, p.z];
+  };
+  const every = Math.round(HANDRAIL.post / step);
+  for (let i = 0; i <= n; i++) {
+    if (!spans(i) && !spans(i - 1)) continue;
+    // Posts hold the handrail up, one at each end of it and one every other step between.
+    if (i % every === 0 || spans(i) !== spans(i - 1))
+      for (const side of [-1, 1]) {
+        const [x, y, z] = at(i, side, 0) as [number, number, number];
+        post(out, x, z, y, y + (HANDRAIL.low + HANDRAIL.high) / 2, HANDRAIL.half, RAIL);
+      }
+    if (!spans(i)) continue;
     for (const side of [-1, 1]) {
-      const ax = pa.x + ta.z * half * side;
-      const az = pa.z - ta.x * half * side;
-      const bx = pb.x + tb.z * half * side;
-      const bz = pb.z - tb.x * half * side;
-      // Fascia (deck edge, 1.2 m deep), facing outward.
-      const q = [
-        [ax, ya - 1.2, az],
-        [bx, yb - 1.2, bz],
-        [bx, ya === yb ? yb + 0.25 : yb + 0.25, bz],
-        [ax, ya + 0.25, az],
-      ];
-      if (side > 0) out.quad(q[0]!, q[1]!, q[2]!, q[3]!, GIRDER, false);
-      else out.quad(q[1]!, q[0]!, q[3]!, q[2]!, GIRDER, false);
+      // Fascia (deck edge, 1.2 m deep, up to the pavement's edge), facing outward.
+      const top = style.sidewalkLift;
+      const [a, b] = side > 0 ? [i + 1, i] : [i, i + 1];
+      out.quad(at(a, side, -1.2), at(b, side, -1.2), at(b, side, top), at(a, side, top), GIRDER, false);
       // Railing: a slim band 1 m above the deck edge.
-      const r = [
-        [ax, ya + 0.85, az],
-        [bx, yb + 0.85, bz],
-        [bx, yb + 1.05, bz],
-        [ax, ya + 1.05, az],
-      ];
-      out.quad(r[0]!, r[1]!, r[2]!, r[3]!, RAIL, false);
-      out.quad(r[1]!, r[0]!, r[3]!, r[2]!, RAIL, false);
+      const { low, high } = HANDRAIL;
+      out.quad(at(i, side, low), at(i + 1, side, low), at(i + 1, side, high), at(i, side, high), RAIL, false);
+      out.quad(at(i + 1, side, low), at(i, side, low), at(i, side, high), at(i + 1, side, high), RAIL, false);
     }
-    // Underside.
-    out.quad(
-      [pb.x + tb.z * half, yb - 1.2, pb.z - tb.x * half],
-      [pa.x + ta.z * half, ya - 1.2, pa.z - ta.x * half],
-      [pa.x - ta.z * half, ya - 1.2, pa.z + ta.x * half],
-      [pb.x - tb.z * half, yb - 1.2, pb.z + tb.x * half],
-      GIRDER,
-      false,
-    );
+    // Underside, facing down.
+    out.quad(at(i + 1, -1, -1.2), at(i, -1, -1.2), at(i, 1, -1.2), at(i + 1, 1, -1.2), GIRDER, false);
   }
   // Piers.
   for (let s = 12; s < curve.length - 12; s += 24) {
-    if (!raised(s)) continue;
     const p = curve.pointAt(s);
+    const gy = Math.max(0, ground.h(p.x, p.z));
+    if (deck(s) - gy <= 0.8) continue;
     const t = curve.tangentAt(s);
     const top = deck(s) - 1.2;
-    const bottom = Math.min(h(p.x, p.z), 0) - 4;
+    const bottom = Math.min(gy, 0) - 4;
     const w = half * 0.7;
     const d = 1.1;
     const corner = (u: number, v: number, y: number) => [p.x + t.x * u + t.z * v, y, p.z + t.z * u - t.x * v];
@@ -488,10 +511,10 @@ export function buildBridgeStructure(
       [d, -w, -d, -w],
     ] as const) {
       out.quad(
-        corner(u0, v0, bottom),
         corner(u1, v1, bottom),
-        corner(u1, v1, top),
+        corner(u0, v0, bottom),
         corner(u0, v0, top),
+        corner(u1, v1, top),
         PIER,
         false,
       );
@@ -519,6 +542,17 @@ function flatStrip(out: GeoBuffer, a: number[], b: number[], w: number, col: Col
     [b[0]! - nx, b[1]!, b[2]! - nz],
     col,
   );
+}
+
+/** An upright post's four sides, facing out (its foot and top are hidden). */
+function post(out: GeoBuffer, x: number, z: number, y0: number, y1: number, r: number, col: Color): void {
+  for (const [x0, z0, x1, z1] of [
+    [x - r, z + r, x + r, z + r],
+    [x + r, z + r, x + r, z - r],
+    [x + r, z - r, x - r, z - r],
+    [x - r, z - r, x - r, z + r],
+  ] as const)
+    out.quad([x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0], col, false);
 }
 
 /** An upright box (posts, masts), both windings so it shows from every side. */
@@ -571,6 +605,27 @@ function beam(out: GeoBuffer, a: number[], b: number[], thick: number, col: Colo
   flatStrip(out, [a[0]!, a[1]! + thick / 2, a[2]!], [b[0]!, b[1]! + thick / 2, b[2]!], thick, col);
 }
 
+/** Tram track in the road and the panels of a level crossing lie above the road's paint (m)… */
+const TRACK_LIFT = PAINT_LIFT + 0.02;
+/** …and their rails above them; both laid closely enough never to touch. */
+const TRACK_RAIL = 0.02;
+const TRACK: Slack = { up: 0.007, down: 0.007, edge: 0.007 };
+
+/** A flat strip `w` wide from a to b, laid on the ground. */
+function laidStrip(d: Drape, a: Vec2, b: Vec2, w: number, lift: number, col: Color): void {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const nx = (-dz / len) * (w / 2);
+  const nz = (dx / len) * (w / 2);
+  d.face(
+    [d.pt(a.x - nx, a.z - nz), d.pt(a.x + nx, a.z + nz), d.pt(b.x + nx, b.z + nz), d.pt(b.x - nx, b.z - nz)],
+    lift,
+    col,
+    TRACK,
+  );
+}
+
 /**
  * Tram track along a road (M20): a darker band with two rails for each direction's track at
  * `offset` from the centre line, the overhead wire above each and masts with span wires every 36 m.
@@ -581,34 +636,25 @@ export function buildTramTrack(
   style: RoadStyle,
   s0: number,
   s1: number,
-  hs: HeightFn,
+  ground: Ground,
   offset: number,
+  { deck, lean }: Pick<RibbonOptions, 'deck' | 'lean'> = {},
 ): void {
   if (s1 - s0 < 0.5) return;
-  const y = style.lift + 0.035;
+  const r = new Ribbon(new Drape(out, ground, deck), curve, s0, s1, style.totalHalf, lean);
+  const lift = style.lift + TRACK_LIFT;
   const n = Math.max(1, Math.ceil((s1 - s0) / 3));
-  const at = (s: number, off: number, lift: number): number[] => {
-    const p = curve.pointAt(s);
-    const t = curve.tangentAt(s);
-    const x = p.x + t.z * off;
-    const z = p.z - t.x * off;
-    return [x, hs(x, z) + lift, z];
+  const at = (s: number, off: number, up: number): number[] => {
+    const p = r.at(s, off);
+    return [p.x, p.y + up, p.z];
   };
   for (const c of [-offset, offset]) {
+    r.band(s0, s1, c - 1.25, c + 1.25, lift, TRAM_BAND, TRACK);
+    for (const g of [-GAUGE, GAUGE])
+      r.band(s0, s1, c + g - 0.07, c + g + 0.07, lift + TRACK_RAIL, TRAM_RAIL, TRACK);
     for (let i = 0; i < n; i++) {
-      const sa = s0 + ((s1 - s0) * i) / n;
-      const sb = s0 + ((s1 - s0) * (i + 1)) / n;
-      out.quad(at(sa, c - 1.25, y), at(sa, c + 1.25, y), at(sb, c + 1.25, y), at(sb, c - 1.25, y), TRAM_BAND);
-      for (const r of [-GAUGE, GAUGE])
-        out.quad(
-          at(sa, c + r - 0.07, y + 0.01),
-          at(sa, c + r + 0.07, y + 0.01),
-          at(sb, c + r + 0.07, y + 0.01),
-          at(sb, c + r - 0.07, y + 0.01),
-          TRAM_RAIL,
-        );
-      const wa = at(sa, c, 0);
-      const wb = at(sb, c, 0);
+      const wa = at(s0 + ((s1 - s0) * i) / n, c, 0);
+      const wb = at(s0 + ((s1 - s0) * (i + 1)) / n, c, 0);
       wa[1] = Math.max(wa[1]!, wb[1]!) + 5.8;
       wb[1] = wa[1]!;
       beam(out, wa, wb, 0.05, WIRE);
@@ -618,11 +664,11 @@ export function buildTramTrack(
   const edge = style.asphaltHalf + 0.5;
   for (let s = s0 + 8; s < s1 - 4; s += 36) {
     const l = at(s, -edge, 0);
-    const r = at(s, edge, 0);
-    const top = Math.max(l[1]!, r[1]!) + 6.3;
+    const m = at(s, edge, 0);
+    const top = Math.max(l[1]!, m[1]!) + 6.3;
     postBox(out, l[0]!, l[2]!, l[1]!, top, 0.12, MAST);
-    postBox(out, r[0]!, r[2]!, r[1]!, top, 0.12, MAST);
-    beam(out, [l[0]!, top - 0.4, l[2]!], [r[0]!, top - 0.4, r[2]!], 0.05, WIRE);
+    postBox(out, m[0]!, m[2]!, m[1]!, top, 0.12, MAST);
+    beam(out, [l[0]!, top - 0.4, l[2]!], [m[0]!, top - 0.4, m[2]!], 0.05, WIRE);
   }
 }
 
@@ -634,9 +680,10 @@ export function buildTramJunction(
   out: GeoBuffer,
   centre: Vec2,
   pairs: [{ a: Approach; offset: number }, { a: Approach; offset: number }][],
-  h: HeightFn,
+  ground: Ground,
 ): void {
-  const y = Math.max(...pairs.flatMap(([p, q]) => [p.a.style.lift, q.a.style.lift])) + 0.035;
+  const d = new Drape(out, ground);
+  const y = Math.max(...pairs.flatMap(([p, q]) => [p.a.style.lift, q.a.style.lift])) + TRACK_LIFT;
   const side = (a: Approach, sign: number, w: number): Vec2 => ({
     x: a.p.x + -a.dir.z * sign * w,
     z: a.p.z + a.dir.x * sign * w,
@@ -645,8 +692,8 @@ export function buildTramJunction(
     for (const sign of [-1, 1]) {
       for (const [r, w, col, lift] of [
         [0, 2.5, TRAM_BAND, 0],
-        [-GAUGE, 0.14, TRAM_RAIL, 0.01],
-        [GAUGE, 0.14, TRAM_RAIL, 0.01],
+        [-GAUGE, 0.14, TRAM_RAIL, TRACK_RAIL],
+        [GAUGE, 0.14, TRAM_RAIL, TRACK_RAIL],
       ] as const) {
         const a = side(p.a, sign, p.offset + r * sign);
         const b = side(q.a, -sign, q.offset + r * sign);
@@ -654,13 +701,14 @@ export function buildTramJunction(
         const cx = (a.x + b.x) / 2 + (centre.x - (p.a.p.x + q.a.p.x) / 2);
         const cz = (a.z + b.z) / 2 + (centre.z - (p.a.p.z + q.a.p.z) / 2);
         const steps = 6;
-        let prev: number[] | null = null;
-        for (let k = 0; k <= steps; k++) {
+        let prev = a;
+        for (let k = 1; k <= steps; k++) {
           const t = k / steps;
-          const x = (1 - t) * (1 - t) * a.x + 2 * t * (1 - t) * cx + t * t * b.x;
-          const z = (1 - t) * (1 - t) * a.z + 2 * t * (1 - t) * cz + t * t * b.z;
-          const pt = [x, h(x, z) + y + lift, z];
-          if (prev) flatStrip(out, prev, pt, w, col);
+          const pt = {
+            x: (1 - t) * (1 - t) * a.x + 2 * t * (1 - t) * cx + t * t * b.x,
+            z: (1 - t) * (1 - t) * a.z + 2 * t * (1 - t) * cz + t * t * b.z,
+          };
+          laidStrip(d, prev, pt, w, y + lift, col);
           prev = pt;
         }
       }
@@ -696,26 +744,24 @@ export function buildLevelCrossing(
   rail: [Approach, Approach],
   roads: Approach[],
   trackOffset: number,
-  h: HeightFn,
+  ground: Ground,
   arms?: BarrierArm[],
 ): void {
+  const d = new Drape(out, ground);
   const [p, q] = rail;
-  const y = Math.max(...roads.map((r) => r.style.lift), p.style.lift) + 0.04;
+  const y = Math.max(...roads.map((r) => r.style.lift), p.style.lift) + TRACK_LIFT;
   const side = (a: Approach, sign: number, w: number): Vec2 => ({
     x: a.p.x + -a.dir.z * sign * w,
     z: a.p.z + a.dir.x * sign * w,
   });
-  const v = (pt: Vec2, lift: number) => [pt.x, h(pt.x, pt.z) + lift, pt.z];
+  const v = (a: Approach, sign: number, w: number): Pt => {
+    const e = side(a, sign, w);
+    return d.pt(e.x, e.z);
+  };
   for (const c of [-trackOffset, trackOffset]) {
-    out.quad(
-      v(side(p, 1, c - 1.3), y),
-      v(side(p, 1, c + 1.3), y),
-      v(side(q, -1, c + 1.3), y),
-      v(side(q, -1, c - 1.3), y),
-      PANEL,
-    );
+    d.face([v(p, 1, c - 1.3), v(p, 1, c + 1.3), v(q, -1, c + 1.3), v(q, -1, c - 1.3)], y, PANEL, TRACK);
     for (const r of [-GAUGE, GAUGE])
-      flatStrip(out, v(side(p, 1, c + r), y + 0.03), v(side(q, -1, c + r), y + 0.03), 0.14, TRAM_RAIL);
+      laidStrip(d, side(p, 1, c + r), side(q, -1, c + r), 0.14, y + 0.03, TRAM_RAIL);
   }
   for (const a of roads) {
     // On the road's right-hand verge, a little back from the track.
@@ -725,7 +771,7 @@ export function buildLevelCrossing(
     const off = a.style.asphaltHalf + 0.7;
     const px = base.x - n.x * off;
     const pz = base.z - n.z * off;
-    const gy = h(px, pz) + a.style.sidewalkLift;
+    const gy = d.height(px, pz) + a.style.sidewalkLift;
     postBox(out, px, pz, gy, gy + 3.1, 0.07, MAST);
     // Crossbuck: two crossed boards facing the road.
     const u = { x: n.x * 0.62, z: n.z * 0.62 };

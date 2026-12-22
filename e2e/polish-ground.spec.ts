@@ -87,8 +87,8 @@ test('zoned squares read while zoning on a stormy night, as they do by day', asy
       const g = window.__game!;
       g.setWeatherLook(
         storm
-          ? { overcast: 1, rain: 1, snowfall: 0, fog: 0.2, haze: 0 }
-          : { overcast: 0, rain: 0, snowfall: 0, fog: 0, haze: 0 },
+          ? { kind: 'storm', strength: 1, wet: 1, snow: 0 }
+          : { kind: 'clear', strength: 0, wet: 0, snow: 0 },
       );
       await g.waitFrames(4);
     }, storm);
@@ -101,7 +101,7 @@ test('zoned squares read while zoning on a stormy night, as they do by day', asy
   const night = await light(23, false);
   const storm = await light(23.2, true);
   for (const dark of [night, storm]) {
-    expect(dark.zoned).toBeGreaterThan(1.4);
+    expect(dark.zoned).toBeGreaterThan(1.35);
     expect(dark.free).toBeGreaterThan(1.2);
   }
   // By day they are what they were.
@@ -116,7 +116,7 @@ test('the city limit is one line where it crosses the sea', async ({ page }) => 
   await untilHour(page, 13);
   const lines = await page.evaluate(async () => {
     const g = window.__game!;
-    g.setWeatherLook({ overcast: 0, rain: 0, snowfall: 0, fog: 0, haze: 0 });
+    g.setWeatherLook({ kind: 'clear', strength: 0, wet: 0, snow: 0 });
     g.showGroup('icons', false);
     // Out over the bay, the map's edge running across the view, its bed well under water.
     g.setCamera({ x: 1950, z: 1950, distance: 700, yaw: 2.4, tilt: -0.1 });

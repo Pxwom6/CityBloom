@@ -16,7 +16,7 @@ import type {
 import { TICKS_PER_HOUR } from '../sim/time';
 import { Network, type NetworkState, type RoadSegment, type ZoneBlock } from '../sim/world/network';
 import { SpatialHash, type Box } from '../sim/world/spatial';
-import type { ORect } from '../sim/geom';
+import type { Curve, ORect } from '../sim/geom';
 import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
 import { CIVIC } from '../data/civic';
@@ -234,7 +234,12 @@ export class ClientWorld {
 
   private deckCache = new Map<number, DeckProfile | null>();
 
-  /** Bridge deck profile of a segment, or null on dry land (same maths as the sim). */
+  /**
+   * Bridge deck profile of a segment, or null on dry land: the sim's own, but where it is only a step
+   * above the ground (or on it) it is let down out of sight, so the road is drawn on the ground there.
+   * Kept level right across and every 4 m along, it came out up to a hand off the ground, and left a slit
+   * between the road and the junction it runs into, which lies on the ground.
+   */
   deck(segId: number): DeckProfile | null {
     let d = this.deckCache.get(segId);
     if (d === undefined) {
@@ -244,9 +249,20 @@ export class ClientWorld {
         : seg.deck
           ? viaductDeck(seg.deck, this.net.curve(segId), (x, z) => this.heightAt(x, z))
           : deckProfile(this.net.curve(segId), (x, z) => this.heightAt(x, z), ROAD_TYPES[seg.type].maxGrade);
+      if (d) this.landDeck(d, this.net.curve(segId));
       this.deckCache.set(segId, d);
     }
     return d;
+  }
+
+  private landDeck(d: DeckProfile, curve: Curve): void {
+    const step = 0.6;
+    for (let i = 0; i < d.h.length; i++) {
+      const p = curve.pointAt(Math.min(curve.length, i * d.step));
+      const gap = d.h[i]! - Math.max(0, this.ground.h(p.x, p.z));
+      // Level with its own height at a step above the ground, and a step under the ground at it.
+      if (gap < step) d.h[i]! += gap - step;
+    }
   }
 
   /**
@@ -461,6 +477,7 @@ export class ClientWorld {
         net.unindexSegment(old);
         if (old.type !== sgData.type) reindexBlocksOf.add(sgData.id);
       }
+      this.deckCache.delete(sgData.id);
       const sg: RoadSegment = { ...sgData };
       st.segments.set(sg.id, sg);
       net.indexSegment(sg);

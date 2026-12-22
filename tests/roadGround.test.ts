@@ -183,3 +183,52 @@ describe('railways', () => {
     expect(buried).toEqual([]);
   });
 });
+
+describe('where a bridge or flyover comes down', () => {
+  it('its road meets the junction with no slit of grass between them', () => {
+    const sim = newSim();
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 9e6 });
+    const c = connectPoint(sim);
+    const at = (x: number, z: number) => ({ x: c.x + x, z: c.z + z });
+    // A highway over one street and under another, and a ramp off it (as in scripts/dev/roadtoolshot.mjs).
+    road(sim, [at(250, -200), at(250, 420)], 'street');
+    road(sim, [at(100, 300), at(760, 300)], 'motorway');
+    road(sim, [at(560, 0), at(560, 460)], 'street');
+    road(sim, [at(430, 300), at(470, 288), at(490, 200)], 'ramp');
+    const w = worldOf(sim);
+    expect([...w.netState.segments.keys()].some((id) => w.deck(id))).toBe(true);
+    const renderer = new RoadRenderer(w);
+    const drawn = new Drawn(renderer.group, scenery);
+    const slits: string[] = [];
+    let ends = 0;
+    for (const [id, trims] of renderer.trims) {
+      const seg = w.netState.segments.get(id)!;
+      const curve = w.net.curve(id);
+      const style = ROAD_STYLES[seg.type];
+      trims.forEach((t, end) => {
+        if (!t || !w.deck(id)) return;
+        const at = end ? curve.length - t : t;
+        const p = curve.pointAt(at);
+        if (!onMap(p.x, p.z)) return;
+        const dir = curve.tangentAt(at);
+        ends++;
+        for (let o = style.medianHalf + 0.3; o < style.asphaltHalf - 0.3; o += 0.4)
+          for (const side of [-1, 1]) {
+            const y = [-0.01, 0.01].map(
+              (d) =>
+                drawn.over(
+                  p.x + dir.z * o * side + dir.x * d,
+                  p.z - dir.x * o * side + dir.z * d,
+                  surface,
+                )[0] ?? -99,
+            );
+            if (Math.abs(y[0]! - y[1]!) > 0.025)
+              slits.push(`${seg.type} ${o.toFixed(1)}: ${(y[0]! - y[1]!).toFixed(3)}`);
+          }
+      });
+    }
+    expect(ends).toBeGreaterThan(0);
+    expect(slits).toEqual([]);
+  });
+});

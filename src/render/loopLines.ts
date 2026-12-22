@@ -177,7 +177,9 @@ export class LoopLines {
       const lead = loop.joins[(i - 1 + loop.legs.length) % loop.legs.length]!.lead;
       const l = loop.legs[i]!;
       const end = Math.abs(l.s1 - l.s0) - loop.joins[i]!.cut;
-      const t = Math.max(lead, Math.min(end, lead + d - loop.at[i]!));
+      // (Not with its nose out in the junction ahead.)
+      const line = this.flow.beforeLine(l, this.kind.half);
+      const t = Math.max(lead, Math.min(end, line, lead + d - loop.at[i]!));
       if (!this.flow.free(l, t, this.kind.line, this.kind.half)) return;
       if (this.flow.nearCrossing(l, t, this.kind.half + 10)) return;
       const m = this.create(loop);

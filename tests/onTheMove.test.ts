@@ -74,6 +74,26 @@ describe('buses and service vehicles', () => {
       if (!st.tram) expect(stood.get(st.id) ?? 0, `ticks a bus stood at stop ${st.id}`).toBeGreaterThan(8);
   }, 120_000);
 
+  it('and trams wait with their noses behind the line, stops just before a corner included', () => {
+    const s = streets(RAIL);
+    // Stops as near a junction as the player may put them (the tram's nose is 13 m ahead of its middle).
+    let waits = 0;
+    let out = 0;
+    const end = s.tick + 1440;
+    while (s.tick < end) {
+      s.step(FRAME * 2);
+      for (const m of s.flow.movers) {
+        if (m.kind === 'service' || m.kind === 'car' || m.v > 0 || m.join || m.go >= 0) continue;
+        // Beyond the line on the leg it is on, or on the next when this one only runs on into it.
+        if (!Number.isFinite(m.line_)) continue;
+        waits++;
+        if (m.t + m.half > m.line_ + 0.5) out++;
+      }
+    }
+    expect(waits, 'frames one stood waiting or calling').toBeGreaterThan(1000);
+    expect(out, 'frames its nose was out in the junction').toBe(0);
+  }, 60_000);
+
   it('tip with the slope of the road, wheels on it at both ends', () => {
     const s = streets(HILL);
     let steep = 0;

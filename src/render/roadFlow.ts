@@ -107,10 +107,16 @@ export class Mover {
   /** @internal */ end = 0;
   /** @internal */ into: Join | null = null;
   /** @internal */ out: Join | null = null;
+  /**
+   * The way over the next junction, and the junction: the way out of this leg, or of the next one when
+   * this one only runs on into it (a call short of a corner). @internal
+   */
+  via: Join | null = null;
   /** @internal */ info: NodeInfo | null = null;
   /** Must it have leave to cross the junction ahead, and where on the leg its nose waits for it. @internal */
   asks = false;
   /** @internal */ line_ = Infinity;
+  /** @internal */ viaAt = 0;
   /** The same line where the junction would have it, on a road too short for it. @internal */
   far = Infinity;
   /** @internal */ key = -1;
@@ -274,11 +280,24 @@ export class RoadFlow {
     m.tail = (m.into && m.into.node >= 0 && this.clearOf(m.into)) || 0;
     m.start = Math.min(m.len, m.into?.lead ?? 0);
     m.end = Math.max(m.start, m.len - (m.out?.cut ?? 0));
-    m.info = m.out && m.out.node >= 0 ? s.node(m.out.node) : null;
+    m.via = m.out && m.out.node >= 0 ? m.out : null;
+    let on = 0;
+    if (m.out?.kind === 'through') {
+      const next = m.legs[(m.leg + 1) % m.legs.length];
+      const j = next && this.shape.has(next.seg) ? this.joinAfter(m, m.leg + 1) : null;
+      if (j && j.node >= 0) {
+        m.via = j;
+        on = Math.abs(next!.s1 - next!.s0);
+      }
+    }
+    m.info = m.via ? s.node(m.via.node) : null;
     if (m.info?.kind === 'none') m.info = null;
     m.asks = !!m.info && m.info.kind !== 'merge';
-    m.line_ = m.asks ? m.len - (m.info!.stop.get(l.seg) ?? 0) : Infinity;
-    m.far = m.asks ? m.len - (m.info!.reach.get(l.seg) ?? 0) : Infinity;
+    // Metres along this leg to the start of that way, and to the line its nose waits at.
+    m.viaAt = m.len + on - (m.via?.cut ?? 0);
+    const by = m.via?.a.seg ?? l.seg;
+    m.line_ = m.asks ? m.len + on - (m.info!.stop.get(by) ?? 0) : Infinity;
+    m.far = m.asks ? m.len + on - (m.info!.reach.get(by) ?? 0) : Infinity;
     m.served = m.spread = m.back = false;
     const sd = this.world.netState.segments.get(l.seg)!;
     m.bay = m.kind === 'bus' ? Math.max(0, Math.min(0.8, ROAD_TYPES[sd.type].width / 2 - 1.6 - m.off)) : 0;
@@ -429,8 +448,8 @@ export class RoadFlow {
         const u = m.base + m.t;
         this.enter(m.queue, m, u - m.half, u + m.half, true);
         // (One whose nose is over the line without leave set out from there: it is in the way all the same.)
-        const over = m.asks ? !m.parked && this.over(m) : m.info && m.end - m.t < 16;
-        if (m.out && (m.go >= 0 || over)) this.occupy(m.out.node, m, m.out);
+        const over = m.asks ? !m.parked && this.over(m) : m.info && m.viaAt - m.t < 16;
+        if (m.via && (m.go === m.via.node || over)) this.occupy(m.via.node, m, m.via);
         // Its tail is still in the junction behind it.
         const i = m.into;
         if (i && i.node >= 0 && m.t - m.half < m.tail) this.occupy(i.node, m, i);
@@ -619,6 +638,7 @@ export class RoadFlow {
   /** Where a vehicle is along the way `j` across a junction: its middle, from the start of it. */
   private along(m: Mover, j: Join): number {
     if (m.join === j) return m.jt;
+    if (m.via === j) return m.t - m.viaAt;
     if (m.out === j) return m.t - m.end;
     return j.length + (m.t - m.start);
   }
@@ -658,12 +678,12 @@ export class RoadFlow {
     const h = box.held;
     for (let i = 0; i < h.n; i++) {
       const o = h.who[i]!;
-      if (o === m || o.gone || o.go >= 0 || !o.out || o.out.from === j.from) continue;
+      if (o === m || o.gone || o.go >= 0 || !o.via || o.via.from === j.from) continue;
       if (!o.blue && (o.waited < PATIENCE || o.waited <= m.waited)) continue;
       // One waiting for room is only owed it by those who would take it; one that couldn't go anyway,
       // with someone standing in its way, is owed nothing (they may be waiting for this one).
       if (h.by[i] === BLOCKED) continue;
-      if (h.by[i] === FULL ? o.out.to === j.to : this.shape.meets(j, o.out) > -Infinity) return true;
+      if (h.by[i] === FULL ? o.via.to === j.to : this.shape.meets(j, o.via) > -Infinity) return true;
     }
     return false;
   }
@@ -709,7 +729,7 @@ export class RoadFlow {
       const o = box.who[i]!;
       if (o === m || k.from === j.from) continue;
       // Two that both set out from beyond their lines don't wait for each other.
-      if (o.go < 0 && !o.join && o.out === k && this.over(m) && m.waited > o.waited) continue;
+      if (o.go < 0 && !o.join && o.via === k && this.over(m) && m.waited > o.waited) continue;
       // In the way until its tail is past where the two ways meet.
       if (this.along(o, k) - o.half < this.shape.meets(j, k))
         return this.wait(m, box, o.waited > 6 ? BLOCKED : CROSSED);
@@ -795,11 +815,11 @@ export class RoadFlow {
           const gap = k.lead - k.length + o.jt - m.t;
           if (gap > 0) room = Math.min(room, gap - o.half - nose - GAP);
         }
-      if (m.end - m.t > look + nose || !m.out || room < 0) return room;
+      if ((m.via ? m.viaAt : m.end) - m.t > look + nose || !m.out || room < 0) return room;
     }
-    const way = j ?? m.out!;
+    const way = j ?? m.via ?? m.out!;
     // From its middle to the start of the join, or to the end of it.
-    const pos = j ? m.jt : m.t - m.end;
+    const pos = j ? m.jt : m.t - (m.via ? m.viaAt : m.end);
     if (way.node >= 0) {
       const box = this.boxes.get(way.node);
       if (box?.used)
@@ -908,9 +928,9 @@ export class RoadFlow {
       } else if (m.asks && m.go !== m.info!.id) {
         const toLine = m.line_ - (m.t + m.half);
         if (toLine < look && room + 0.3 >= toLine) {
-          if (this.mayEnter(m, m.out!, m.info!)) {
+          if (this.mayEnter(m, m.via!, m.info!)) {
             m.go = m.info!.id;
-            this.occupy(m.go, m, m.out!);
+            this.occupy(m.go, m, m.via!);
           } else if (Math.max(0, toLine) < room) {
             room = Math.max(0, toLine);
             leads = true;
@@ -1010,7 +1030,7 @@ export class RoadFlow {
         if (m.kind === 'car' && m.t >= m.len - 1e-3) m.gone = true;
         return;
       }
-      if ((m.asks && m.go !== m.info!.id) || (m.out.kind === 'back' && !m.back)) {
+      if ((m.out === m.via && m.asks && m.go !== m.info!.id) || (m.out.kind === 'back' && !m.back)) {
         m.t = m.end;
         return;
       }

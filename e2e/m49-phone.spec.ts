@@ -394,6 +394,25 @@ test.describe('the tutorial card sideways', () => {
     expect(arrival).toMatchObject({ came: true, first: 'none', takes: true });
     expect(arrival.after, 'ms until the card takes a press').toBeLessThan(5_000);
     await open();
+    // A long press begun on the map as a card comes, let go once it is there: the click is not the card's.
+    await page.getByTestId('tutorial-skip-step').tap();
+    const skip = await page.evaluate(async () => {
+      const at = () => document.querySelector('[data-testid=tutorial-skip-step]')?.getBoundingClientRect();
+      while (document.querySelector<HTMLElement>('[data-testid=tutorial]')?.dataset.step !== 'homes')
+        await new Promise((r) => requestAnimationFrame(r));
+      const w = window as unknown as { __down?: string };
+      window.addEventListener('pointerdown', (e) => (w.__down = (e.target as Element).tagName), true);
+      const r = at()!;
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    const hand = await fingers(page);
+    await hand.hold(skip, 1_200);
+    // (A skipped step shows a moment later.)
+    await page.waitForTimeout(800);
+    // (A page too slow to be pressed in that moment gives the press to the card, which is then its own.)
+    const onMap = await page.evaluate(() => (window as unknown as { __down?: string }).__down === 'CANVAS');
+    if (onMap) await expect(card).toHaveAttribute('data-step', 'homes');
+    test.info().annotations.push({ type: 'press as the card came', description: onMap ? 'map' : 'card' });
     // Folded by a tool before there was time to read it, it comes back when the tool is put away.
     await page.getByTestId('tool-road').tap();
     await folded();

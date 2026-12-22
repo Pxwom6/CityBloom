@@ -127,6 +127,8 @@ export function TutorialCard() {
     came: number;
     unread: boolean;
   }>({ id: undefined, tool: 'select', sheet: false, folded: false, at: 0, came: 0, unread: false });
+  /** When a press last began on the card (ms). */
+  const pressed = useRef(0);
   const act = () => {
     const f = fold.current;
     if (f.folded) return;
@@ -233,6 +235,14 @@ export function TutorialCard() {
       {step.target && <GuidePointer testid={step.target} />}
       <div
         class={`guide panel ${card.event ? 'guide-event' : ''} ${beside ? 'beside-panel' : ''} ${step.screen && game.screen === step.screen ? 'over-screen' : ''} ${arriving ? 'arriving' : ''}`}
+        onPointerDownCapture={() => (pressed.current = performance.now())}
+        onClickCapture={(e) => {
+          // A press that began on the map before the card stood there: its click lands on what is under
+          // the finger now, and skipped a step. (A key's click has no detail.)
+          if (!phone || !e.detail || pressed.current > fold.current.came) return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
         data-testid="tutorial"
         data-step={step.id}
         role="dialog"

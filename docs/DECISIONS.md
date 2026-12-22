@@ -3378,7 +3378,8 @@ that had leaned on a slow page came out: ten faults in the game and about twenty
   with the zone tool already out), and so does a press on the map once it has been up three seconds.
 - *On a phone a tutorial card lets a finger through for its first 0.8 s, and one folded unread comes back.* The next
   card unfolds as the last step is done, often as the player taps to build again: a tap meant for the map pressed
-  Skip this step on the water lesson. And a card that came while the player was busy folded at their next press,
+  Skip this step on the water lesson. A click whose press began before the card stood there isn't the card's either
+  (a long press let go over it skipped the budget). And a card that came while the player was busy folded at their next press,
   unread; it unfolds again when the tool is put away (three seconds is time enough to count as read).
 - *A finger's spot in the phone specs is clear by a finger's width (12 px)*, as Chrome gives a touch within 10 px of
   a button or card to it; only where a finger lands, not along the stroke.

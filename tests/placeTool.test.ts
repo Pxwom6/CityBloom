@@ -5,7 +5,7 @@ import type { Command } from '../src/sim/commands';
 import type { Sim } from '../src/sim/sim';
 import { civicOutput } from '../src/sim/systems/utilities';
 import type { ToolHint, ToolPointer } from '../src/tools/tool';
-import { PlaceTool } from '../src/tools/placeTool';
+import { PlaceTool, givesHere } from '../src/tools/placeTool';
 import { connectPoint, newSim, road } from './helpers';
 
 /**
@@ -182,5 +182,16 @@ describe('a groundwater pump in hand', () => {
     tool.pointerMove(mouse(c.x + 200, c.z - 30));
     await settle();
     expect(seen.hint!.text).not.toMatch(/water/);
+  });
+});
+
+describe('a ferry pier in hand', () => {
+  it('says where its boats would go, and that homes need a bridge on a road that can’t reach the highway', () => {
+    expect(givesHere({ info: {} })).toBe('');
+    expect(givesHere({ info: { joins: 0 } })).toMatch(/build a second/);
+    expect(givesHere({ info: { joins: 1 } })).toMatch(/same water as another pier/);
+    expect(givesHere({ info: { joins: 1 } }, true)).toMatch(/won’t grow .* bridge/);
+    // Nothing else on such a road speaks of boats.
+    expect(givesHere({ info: {} }, true)).toBe('');
   });
 });

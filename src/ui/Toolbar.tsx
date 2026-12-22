@@ -7,7 +7,7 @@ import type { ZoneLetter } from '../data/zones';
 import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
-import { markMore, tipShift } from './layout';
+import { bringIn, markMore, tipShift } from './layout';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
 import { targetId, targetsFor } from '../models/customCheck';
@@ -368,6 +368,13 @@ export function Toolbar() {
     const offs = [...el.querySelectorAll<HTMLElement>('.subbar')].map(markMore);
     return () => offs.forEach((off) => off());
   }, [phone, optionsKey]);
+  // The one just picked comes clear of the fade at the row's end (a ferry pier picked there was half gone).
+  const picked = tools.place.armed ? tools.place.def : '';
+  useLayoutEffect(() => {
+    const row = phone ? wrap.current?.querySelector<HTMLElement>('.subbar') : null;
+    const el = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && el && picked) bringIn(row, el);
+  }, [phone, optionsKey, picked]);
   // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two
   // sheets stacked took half a phone's screen).
   const sheetOpen = phone && (!!sheet || mapsOpen || disastersOpen);
@@ -1140,7 +1147,11 @@ export function ToolQuestionCard() {
         <button class="btn" data-testid="tool-question-no" onClick={() => game.answer(false)} autoFocus>
           {q.no}
         </button>
-        <button class="btn danger" data-testid="tool-question-yes" onClick={() => game.answer(true)}>
+        <button
+          class={`btn ${q.danger ? 'danger' : 'active'}`}
+          data-testid="tool-question-yes"
+          onClick={() => game.answer(true)}
+        >
           {q.yes}
         </button>
       </div>

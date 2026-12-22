@@ -871,6 +871,8 @@ export const TIPS: Tip[] = [
     when: (g) =>
       g.world.stats.weather.seasons &&
       g.world.stats.weather.season === 'autumn' &&
+      // (The islands stay warm.)
+      g.world.stats.weather.climate !== 'tropical' &&
       g.world.stats.population > 300,
   },
   {

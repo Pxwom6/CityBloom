@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { CITY_LIFE } from '../src/data/cityLife';
 import { auditButtons, auditText, buildTownViaApi, openGame, serveTownViaApi, watchErrors } from './helpers';
-import { nothingCovered, phone, phoneProblems, type Orient } from './phone';
+import { nothingCovered, phone, phoneInHand, phoneProblems, type Orient } from './phone';
 import { frames, settings } from './ui';
 
 /**
@@ -199,3 +199,25 @@ for (const [device, orient] of cases) {
     });
   });
 }
+
+for (const orient of ['portrait', 'landscape'] as Orient[])
+  test.describe(`the smallest iPhone, ${orient}`, () => {
+    test.use(phoneInHand('iPhone SE', orient));
+    test(`the paper’s row of buttons fits, and the line over its name is one line (${orient})`, async ({
+      page,
+    }) => {
+      test.setTimeout(300_000);
+      await town(page);
+      await month(page);
+      await page.getByTestId('open-more').tap();
+      await page.getByTestId('open-paper').tap();
+      const share = page.getByTestId('paper-share');
+      await expect(share).toBeVisible();
+      await settled(page);
+      const box = (await share.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      expect(await phoneProblems(page, '[data-testid="paper-panel"]')).toEqual([]);
+      const ears = (await page.locator('[data-testid="paper-page"] .paper-ears').boundingBox())!;
+      expect(ears.height).toBeLessThan(26);
+    });
+  });

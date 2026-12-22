@@ -4,6 +4,7 @@ import {
   besideClass,
   clearSpot,
   moreOf,
+  scrollFor,
   tipShift,
   topbarFolds,
   topbarRows,
@@ -139,5 +140,17 @@ describe('a spot tapped on a phone comes out from under its sheet', () => {
   it('sideways, moves it left out from under the sheet', () => {
     const side = { left: 118, top: 60, right: 280, bottom: 375 };
     expect(clearSpot({ x: 416, y: 266 }, side, { width: 667, height: 375 })).toEqual({ x: 224, y: 266 });
+  });
+});
+
+describe('a phone’s row of options', () => {
+  it('scrolls just far enough for the one picked to stand clear of its faded ends', () => {
+    // Six buttons in 390 px, the fourth (at 316, 74 wide) half under the fade.
+    expect(scrollFor(0, 390, 560, 316, 74)).toBe(56);
+    // In plain view it stays; near the start it comes back; and never past either end.
+    expect(scrollFor(0, 390, 560, 120, 80)).toBe(0);
+    expect(scrollFor(170, 390, 560, 0, 90)).toBe(0);
+    expect(scrollFor(0, 390, 560, 480, 80)).toBe(170);
+    expect(scrollFor(0, 390, 300, 200, 80)).toBe(0);
   });
 });

@@ -26,6 +26,18 @@ import { percent } from '../data/percent';
 import { BeachInspector, ShoreFigures } from './WaterLife';
 import type { TransitMode } from '../sim/systems/transit';
 
+/** Does a ferry pier (City Life) face a road that can't reach the highway? */
+function pierCutOff(game: Game, id: number): boolean {
+  const c = game.world.civics.get(id);
+  const def = c && CIVIC.get(c.def);
+  if (!c || !def) return false;
+  const road = game.world.net.nearestSegment(c, def.d + 12, (s) => {
+    const t = ROAD_TYPES[game.world.net.segment(s).type];
+    return t.access;
+  });
+  return !!road && game.world.roadIslands().of.has(road.seg);
+}
+
 /** A line's words by what runs on it: the inspector's rows. */
 const LINE_WORDS: Record<TransitMode, { stops: string; fleet: string; trip: string }> = {
   bus: { stops: 'Stops served', fleet: 'Buses', trip: 'Round trip' },
@@ -787,6 +799,12 @@ function CivicInspector({ id }: { id: number }) {
       {d.transit?.why && (
         <div class="warn" data-testid="transit-why">
           {d.transit.why}
+        </div>
+      )}
+      {d.transit?.mode === 'ferry' && !d.transit.why && pierCutOff(game, d.id) && (
+        <div class="warn" data-testid="pier-cut-off">
+          Its road can’t reach the highway, so nothing grows here and there is nobody to carry. Build a bridge
+          across too: the ferry then takes cars off it.
         </div>
       )}
       {d.railFreight && !d.railFreight.linked && (

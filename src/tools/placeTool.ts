@@ -8,10 +8,15 @@ import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
 import { CLICK_SLOP, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 
-/** What a groundwater pump would give where it stands, or where a pier's boats would go, for the hint: "" for a building the site doesn't change. */
-function givesHere(res: CommandResult): string {
+/**
+ * What a groundwater pump would give where it stands, or where a pier's boats would go, for the hint: "" for a
+ * building the site doesn't change. `cutOff`: the road it would face can't reach the highway.
+ */
+export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): string {
   const joins = res.info?.joins as number | undefined;
-  // A ferry pier (City Life): the boats need somewhere to go.
+  // A ferry pier (City Life): the boats need somewhere to go, and somebody to carry. Homes only grow on
+  // roads that reach the highway, which a boat doesn't stand in for.
+  if (joins !== undefined && cutOff) return ' · homes won’t grow here until a bridge reaches this road';
   if (joins !== undefined)
     return joins
       ? ' · on the same water as another pier'
@@ -38,6 +43,8 @@ export class PlaceTool implements Tool {
   /** A player's own model the building wears (M46: a landmark of their own), by its hash. */
   look: string | null = null;
   private pose: { x: number; z: number; angle: number; side: 1 | -1 } | null = null;
+  /** The road it faces. */
+  private road: number | null = null;
   private seq = 0;
   private last: { seq: number; res: CommandResult } | null = null;
   private pointer = { x: 0, y: 0 };
@@ -237,7 +244,7 @@ export class PlaceTool implements Tool {
       const text = !res
         ? `Move the ${def.name.toLowerCase()} · Esc to leave it`
         : res.ok
-          ? `Move the ${def.name.toLowerCase()} here · $${res.cost.toLocaleString('en-US')}${givesHere(res)}`
+          ? `Move the ${def.name.toLowerCase()} here · $${res.cost.toLocaleString('en-US')}${givesHere(res, this.cutOff())}`
           : res.reason;
       this.game.setHint({ ...this.pointer, text, tone: !res ? 'info' : res.ok ? 'ok' : 'bad' });
       return;
@@ -260,14 +267,20 @@ export class PlaceTool implements Tool {
       const demolish = (res.info?.demolish as number) ?? 0;
       this.game.setHint({
         ...this.pointer,
-        text: `${this.nameOf()} · ${price} · ${upkeep}${givesHere(res)}${demolish ? ` · replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}`,
+        text: `${this.nameOf()} · ${price} · ${upkeep}${givesHere(res, this.cutOff())}${demolish ? ` · replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}`,
         tone: 'ok',
       });
     } else this.game.setHint({ ...this.pointer, text: res.reason, tone: 'bad' });
   }
 
+  /** Is the road it faces one that can't reach the highway? */
+  private cutOff(): boolean {
+    return this.road !== null && this.game.world.roadIslands().of.has(this.road);
+  }
+
   private computePose(p: { x: number; z: number }): void {
     const def = CIVIC.get(this.def)!;
+    this.road = null;
     if (def.railLink) {
       this.pose = { x: 14, z: p.z, angle: 0, side: 1 };
       return;
@@ -287,6 +300,7 @@ export class PlaceTool implements Tool {
       this.pose = { x: p.x, z: p.z, angle: 0, side: 1 };
       return;
     }
+    this.road = hit.seg;
     const curve = net.curve(hit.seg);
     const t = curve.tangentAt(hit.s);
     const left = { x: t.z, z: -t.x };
@@ -428,6 +442,7 @@ export class PlaceTool implements Tool {
         text,
         yes: cmd.type === 'moveBuilding' ? 'Move it' : 'Build it',
         no: 'Cancel',
+        danger: demolish > 0,
         onYes: () => {
           this.asked = null;
           this.build(cmd, true);

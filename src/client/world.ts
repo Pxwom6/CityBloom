@@ -26,7 +26,7 @@ import { TRAFFIC, JUNCTION } from '../data/balance';
 import type { TripSample } from '../sim/systems/traffic';
 import type { GameOptions } from '../sim/state';
 import type { BattleFrame } from '../sim/battle/types';
-import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
+import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../data/world';
 import { DrawnGround } from './drawnGround';
 import { drawnFoot, drawnSeat } from './lotGround';
 
@@ -133,7 +133,11 @@ export class ClientWorld {
     this.options = snap.options;
     this.gen = new TerrainGen(snap.terrainParams);
     this.heights = snap.heights;
-    this.ground = new DrawnGround(this.heights, (x, z) => this.heightAt(x, z));
+    this.ground = new DrawnGround(
+      this.heights,
+      (x, z) => this.heightAt(x, z),
+      this.gen.params.land?.kind === 'islands',
+    );
     this.terrainDelta = snap.terrainDelta ?? new Float32Array(snap.heights.length);
     this.trees = snap.trees;
     this.groundwater = snap.groundwater;
@@ -200,7 +204,21 @@ export class ClientWorld {
     const i = Math.floor(x / GRID_CELL);
     const j = Math.floor(z / GRID_CELL);
     if (!this.beach || i < 0 || j < 0 || i >= GRID_RES || j >= GRID_RES) return null;
-    return this.beach[j * GRID_RES + i] ? j * GRID_RES + i : null;
+    if (this.beach[j * GRID_RES + i]) return j * GRID_RES + i;
+    // The sand below the height the sim builds from is no cell of it (`SHORE_HEIGHT`), and on the islands that
+    // is most of a beach to look at: it is part of the nearest stretch.
+    const y = this.ground.h(x, z);
+    if (y <= 0 || y > SHORE_HEIGHT) return null;
+    let best: number | null = null;
+    let near = 80;
+    for (let b = Math.max(0, j - 5); b <= Math.min(GRID_RES - 1, j + 5); b++)
+      for (let a = Math.max(0, i - 5); a <= Math.min(GRID_RES - 1, i + 5); a++) {
+        const d = Math.hypot((a + 0.5) * GRID_CELL - x, (b + 0.5) * GRID_CELL - z);
+        if (d >= near || !this.beach[b * GRID_RES + a]) continue;
+        near = d;
+        best = b * GRID_RES + a;
+      }
+    return best;
   }
 
   /** The district at a point (0: none). */
@@ -544,13 +562,19 @@ export class ClientWorld {
   heightAt(x: number, z: number): number {
     if (x >= 0 && z >= 0 && x <= MAP_SIZE && z <= MAP_SIZE) return sampleHeights(this.heights, x, z);
     const g = this.gen.height(x, z);
-    if (!this.gen.params.custom) return g;
-    // A custom map (M24): its edge carries on outward, blending into the generated scenery.
+    const { custom, land } = this.gen.params;
+    if (!custom && land?.kind !== 'islands') return g;
+    // A custom map (M24): what the player changed at its edge carries on outward, less and less, over the
+    // generated scenery. (The edge itself did, so where nothing was changed an island that ran off the map was
+    // smeared straight out for 400 m.) The islands' neighbours beyond the map stop dead at the city limit on one
+    // map in nine, a beach 12 m high cut with a ruler: the same way they come down to the water there.
     const ex = Math.max(0, Math.min(MAP_SIZE, x));
     const ez = Math.max(0, Math.min(MAP_SIZE, z));
-    const t = Math.min(1, Math.hypot(x - ex, z - ez) / 400);
-    const edge = sampleHeights(this.heights, ex, ez);
-    return edge + (g - edge) * t * t * (3 - 2 * t);
+    const t = Math.hypot(x - ex, z - ez) / (custom ? 400 : 130);
+    if (t >= 1) return g;
+    const past = (v: number, e: number) => e + Math.sign(v - e) * 0.01;
+    const changed = sampleHeights(this.heights, ex, ez) - this.gen.height(past(x, ex), past(z, ez));
+    return g + changed * (1 - t * t * (3 - 2 * t));
   }
 
   /** The regional rail link was laid or taken away (Phase 2 review). */

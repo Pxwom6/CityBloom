@@ -137,6 +137,8 @@ describe('M39 step 6: allies send help into a live battle', () => {
   it('the help is stamped into the log, both combatants take it and agree, and the ally’s losses are booked once', async () => {
     const w = await setup();
     const { clock, ada, sam, kit } = w;
+    // Sam's own units are worn too, so the fight is the ally's to lose whatever the towns are like.
+    for (const u of sam.sim.state.war!.units.values()) u.hp = 0.4;
     const { expedition } = attack(w);
     let over = false;
     void ada.away.fight(expedition).then(() => (over = true));
@@ -302,14 +304,14 @@ describe('M39 step 6: allies send help into a live battle', () => {
     const { expedition } = attack(w);
     let over = false;
     void ada.away.fight(expedition).then(() => (over = true));
-    // Ada holds her force at the way in, then lets it go at step 470: the battle is over shortly after
+    // Ada holds her force at the way in, then lets it go at step 550: the battle is over shortly after
     // Kit's tanks (fresh, whole) have come in at 552, with a fight behind them.
     let held = false;
     let freed = false;
     const hold = () => {
       const st = ada.live.state()?.step ?? 0;
       if (!held && st >= 8) held = ada.live.order({ kind: 'hold' });
-      if (held && !freed && st >= 470) freed = ada.live.order({ kind: 'free' });
+      if (held && !freed && st >= 550) freed = ada.live.order({ kind: 'free' });
     };
     expect(
       await driveUntil([ada, sam, kit], clock, () => (sam.live.state()?.step ?? 0) >= 40, 3_000, hold),

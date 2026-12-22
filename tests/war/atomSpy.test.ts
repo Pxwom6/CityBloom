@@ -146,6 +146,8 @@ describe('M40 spies: what a saboteur does to the race’s works', () => {
     const monthsToStage = (sim: Sim) => {
       for (let k = 1; k <= 30; k++) {
         toMonthStart(sim);
+        // (The neighbours' own saboteurs stay at home: this counts what one strike does.)
+        if (sim.state.war!.intel) sim.state.war!.intel.theirs = [];
         if (civic(sim, PLANT).build?.stage === 1) return k;
       }
       throw new Error('the stage never ended');

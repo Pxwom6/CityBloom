@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { helpUnitId } from '../../relay/protocol';
+import { BATTLE } from '../../src/data/battle';
 import { Battle } from '../../src/sim/battle/battle';
 import { recordInput, type StampedOrder } from '../../src/sim/battle/live';
 import { S, TAG, type BattleInput } from '../../src/sim/battle/types';
@@ -54,6 +55,28 @@ let log: StampedOrder[];
 let wreckAt = 0;
 let frontier = 0;
 let ends = 0;
+/** The step each civic structure was last hit at, in the battle as the room's whole log has it. */
+let hitAt: Map<number, number>;
+/**
+ * The same page lost later, a little after the last civic structure the battle hits, with the log the
+ * room then has: all the damage falls in the hosted part, so the two cities must agree to the hour.
+ */
+let calm: { at: number; log: StampedOrder[]; end: number };
+
+/** A battle with these orders to its end: when each civic structure was last hit, and the first wreck. */
+function fought(orders: StampedOrder[]): { hits: Map<number, number>; wreck: number; end: number } {
+  const civic = civicIds(input);
+  const hits = new Map<number, number>();
+  const b = new Battle(recordInput(input, orders));
+  let wreck = 0;
+  while (!b.outcome && b.step < 5_000)
+    for (const e of b.tick(Infinity)) {
+      if ((e.k !== 'destroyed' && e.k !== 'damaged') || !civic.has(e.s)) continue;
+      hits.set(e.s, b.step);
+      if (e.k === 'destroyed' && !wreck) wreck = b.step;
+    }
+  return { hits, wreck, end: b.step };
+}
 
 beforeAll(() => {
   const { ada, sam } = liveWorld();
@@ -73,17 +96,25 @@ beforeAll(() => {
     order(3, 128, 0, 'free'),
   ];
   // Where the battle, with what was ordered early, first wrecks a civic structure.
-  const civic = civicIds(input);
-  const probe = new Battle(recordInput(input, early));
-  while (!probe.outcome && probe.step < 5_000 && !wreckAt)
-    for (const e of probe.tick(Infinity))
-      if (e.k === 'destroyed' && civic.has(e.s) && !wreckAt) wreckAt = probe.step;
-  while (!probe.outcome && probe.step < 5_000) probe.tick(Infinity);
-  ends = probe.step;
+  const first = fought(early);
+  wreckAt = first.wreck;
   // The page was lost a little after the wreck; the orders it missed are stamped at that frontier and after.
   frontier = wreckAt + 8;
   late = [order(4, frontier, 0, 'hold'), order(5, frontier + 10, 0, 'free')];
   log = [...early, ...late];
+  const whole = fought(log);
+  hitAt = whole.hits;
+  ends = whole.end;
+  // (The late orders change the battle: if they bring more damage, the page is lost after that.)
+  let last = Math.max(...first.hits.values());
+  for (;;) {
+    const at = last + 8;
+    const orders = [...early, order(4, at, 0, 'hold'), order(5, at + 10, 0, 'free')];
+    const run = fought(orders);
+    calm = { at, log: orders, end: run.end };
+    if (Math.max(...run.hits.values()) <= at) break;
+    last = Math.max(...run.hits.values());
+  }
 }, 240_000);
 
 /** The room's frontier moves ahead of the hosted battle by 32 steps, up to `stop`; the orders it has stamped by then arrive. */
@@ -165,6 +196,9 @@ function takeRecord(sim: Sim, all: StampedOrder[], over: Partial<BattleInput> = 
 describe('M39: the record of a live battle the city still hosts', () => {
   it('the world is what the cases below need', () => {
     expect(wreckAt).toBeGreaterThan(40);
+    // Lost later, there is still a battle to finish.
+    expect(calm.at).toBeGreaterThan(wreckAt);
+    expect(calm.end).toBeGreaterThan(calm.at + 20);
     // The battle runs on well past the wreck, and the orders that were lost come after it.
     expect(ends).toBeGreaterThan(frontier + 20);
     // Orders that change the end: the record's hash is not that of the battle without them.
@@ -172,28 +206,29 @@ describe('M39: the record of a live battle the city still hosts', () => {
     expect(Battle.run(recordInput(input, log)).hash()).not.toBe(without);
   });
 
-  // (`null`: the frontier a lost page heard of, which is known only once the world is built.)
+  // (`null`: a frontier after all the damage, which is known only once the world is built.)
   // (A structure damaged only after the record comes is damaged at once in the city that takes it, and
-  // along the ticks in the one that hosts it all: its repair clock may differ by the hours that fall between.)
+  // along the ticks in the one that hosts it all: its repair clock differs by the hours that fall between.)
   for (const [what, stop, restore, exact] of [
     ['a page that was reloaded: the sim that hosted it, a wreck taken in the hosted part', null, false, true],
     ['the same city saved and loaded again after the wreck', null, true, true],
     ['a crash restored from an autosave made before the wreck (the damage had begun)', 200, true, false],
   ] as const) {
     it(`ends as a city that hosted it all would: ${what}`, () => {
-      const stopAt = stop ?? frontier;
-      const control = hosting(stopAt, restore);
-      const lost = hosting(stopAt, restore);
+      const stopAt = stop ?? calm.at;
+      const all = stop === null ? calm.log : log;
+      const control = hosting(stopAt, restore, all);
+      const lost = hosting(stopAt, restore, all);
       // What the hosted part had done by now.
       const civic = civicIds(input);
       const hurt = hb(lost).report.civics.filter((c) => civic.has(c.id));
       expect(hurt.length).toBeGreaterThan(0);
-      if (stopAt === frontier) expect(hurt.some((c) => c.wrecked)).toBe(true);
+      if (exact) expect(hurt.some((c) => c.wrecked)).toBe(true);
       else expect(hurt.every((c) => !c.wrecked)).toBe(true);
       // The repair clocks have been running since the hosted part damaged them.
       for (const c of hurt) expect(lost.state.civics.get(c.id)!.damage).toBeGreaterThan(0);
-      const days = finishLive(control, log);
-      const r = takeRecord(lost, log);
+      const days = finishLive(control, all);
+      const r = takeRecord(lost, all);
       expect(r.ok).toBe(true);
       expect(w(lost).battle).toBeUndefined();
       for (let t = 0; t < days; t++) lost.step();
@@ -201,16 +236,19 @@ describe('M39: the record of a live battle the city still hosts', () => {
       expect(left(lost, exact)).toEqual(left(control, exact));
       if (!exact)
         for (const c of left(control).civics) {
-          const mine = lost.state.civics.get(c.id)!.damage;
-          expect(Math.abs(mine - c.damage)).toBeLessThanOrEqual(1);
+          // Hit so many hours of battle after the record came, its clock started so many hours earlier.
+          const hours = Math.max(0, hitAt.get(c.id)! - stopAt) / BATTLE.stepsPerTick / TICKS_PER_HOUR;
+          const early = c.damage - lost.state.civics.get(c.id)!.damage;
+          expect(early, `${c.id}`).toBeGreaterThanOrEqual(Math.floor(hours));
+          expect(early, `${c.id}`).toBeLessThanOrEqual(Math.ceil(hours));
         }
       expect(r.ok && r.info).toMatchObject({ standIn: 'continued' });
       // The battle ended as the record's plain run does.
       const end = lost.events.filter((e) => e.kind === 'battleEnded').at(-1)!;
-      expect(end.info!.hash).toBe(Battle.run(recordInput(input, log)).hash());
+      expect(end.info!.hash).toBe(Battle.run(recordInput(input, all)).hash());
       expect(w(lost).taken!.filter((k) => k === `1:${input.id}`)).toHaveLength(1);
       // Told again, it is the city’s already.
-      expect(takeRecord(lost, log).ok).toBe(false);
+      expect(takeRecord(lost, all).ok).toBe(false);
     });
   }
 
@@ -235,8 +273,8 @@ describe('M39: the record of a live battle the city still hosts', () => {
   });
 
   it('finishes the hosted battle when the record adds nothing the city lacks', () => {
-    const control = hosting(frontier, true);
-    const lost = hosting(frontier, true);
+    const control = hosting(calm.at, true, early);
+    const lost = hosting(calm.at, true, early);
     // The page had every order the room stamped: the record has nothing it lacks.
     const same = early;
     const days = finishLive(control, same);

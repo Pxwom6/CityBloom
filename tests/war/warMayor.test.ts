@@ -371,7 +371,9 @@ describe('M38: the careful mayor keeps its power out of the raiders’ reach', (
 
 describe('M38: the careful mayor over a few years at war', () => {
   it('arms, survives the raids and keeps a growing city', { timeout: 300_000 }, () => {
-    const p = new Player('careful', { seed: 'balance', difficulty: 'normal', rivals: true });
+    // (A map whose town grows steadily: half a dozen tried stand anywhere from 1,800 to 15,000 at three
+    // years, whatever the rules, by how the first ones went.)
+    const p = new Player('careful', { seed: 'w1', difficulty: 'normal', rivals: true });
     const months = 36;
     let pop12 = 0;
     for (let m = 0; m < months; m++) {

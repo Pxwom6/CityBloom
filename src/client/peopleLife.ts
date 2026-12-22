@@ -327,26 +327,29 @@ export function mindOf(
     const lines = linesFor(MIND_BATTLE, d.stage);
     return { text: lines[draw(2) % lines.length]!.say, mood: 0 };
   }
-  let best: { lines: { say: string }[]; value: number } | null = null;
-  let top = 0;
-  facts.factors.forEach((f, k) => {
+  // The household's own order of what matters (the weightiest the likeliest to come first), and each of them
+  // speaks of the next thing in it, so that a family doesn't say one thing in chorus.
+  const place = p.id.slot - p.household[0]!;
+  const ours = (what: number) => mix(seedOf(seed), p.id.home, p.id.born, p.household[0]!, month, what);
+  const all = facts.factors.flatMap((f, k) => {
     // (Past a point, worse is no likelier: a street with one great trouble has other things to say too.)
     const weight = Math.min(0.1, Math.abs(f.value) * (f.value < 0 ? 1.4 : 1));
-    if (weight < 0.012 || !concerns(f.label, p, d)) return;
+    if (weight < 0.012 || !concerns(f.label, p, d)) return [];
     const words =
       f.label === 'Neighbourhood'
         ? MIND_PLACE[f.value > 0 ? 'good' : 'bad']
         : MIND.find((m) => m.on.test(f.label))?.lines;
     const lines = words ? linesFor(words, d.stage) : [];
-    if (!lines.length) return;
-    const score = weight * (200 + (draw(10 + k) % 1000));
-    if (score > top) [best, top] = [{ lines, value: f.value }, score];
+    return lines.length ? [{ lines, value: f.value, score: weight * (200 + (ours(10 + k) % 1000)) }] : [];
   });
-  const said = best as { lines: { say: string }[]; value: number } | null;
-  // One month in five they have something else on their mind, unless the home has real trouble.
-  if (!said || (said.value > -0.08 && draw(3) % 5 === 0)) return idle;
+  // (Real trouble, no power or a flood, is all anybody talks of.)
+  const trouble = all.filter((f) => f.value <= -0.15);
+  const list = (trouble.length ? trouble : all).sort((a, b) => b.score - a.score);
+  const said = list[place % Math.max(1, Math.min(4, list.length))];
+  // One month in five they have something else on their mind.
+  if (!said || (!trouble.length && draw(3) % 5 === 0)) return idle;
   return {
-    text: said.lines[draw(4) % said.lines.length]!.say,
+    text: said.lines[(ours(4) + place) % said.lines.length]!.say,
     mood: said.value > 0.004 ? 1 : said.value < -0.004 ? -1 : 0,
   };
 }

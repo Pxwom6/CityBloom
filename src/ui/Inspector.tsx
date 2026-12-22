@@ -621,12 +621,13 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
         <header>
           <div>
             <h2>Arrived</h2>
-            <div class="sub">{walker ? 'They reached' : 'This vehicle reached'} its destination.</div>
+            <div class="sub">{walker ? 'They reached their' : 'This vehicle reached its'} destination.</div>
           </div>
           <button class="btn icon" aria-label="Close" onClick={() => game.select(null)}>
             ×
           </button>
         </header>
+        <TripPerson kind={walker ? 'walker' : 'car'} id={id} />
       </aside>
     );
   const byRail = !walker && game.world.civics.get(car.trip.to)?.def === 'railfreight';
@@ -660,7 +661,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
           ×
         </button>
       </header>
-      <TripPerson trip={car.trip} driving={!walker} back={!forward} />
+      <TripPerson kind={walker ? 'walker' : 'car'} id={id} trip={car.trip} back={!forward} />
       <dl data-testid="car-trip">
         <dt>From</dt>
         <dd>{name(from)}</dd>

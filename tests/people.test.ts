@@ -18,9 +18,11 @@ import {
   type Line,
 } from '../src/data/people';
 import { cleanFollowed, diaryText, personOf, residentsOf, type Followed } from '../src/client/people';
+import { begin, newMonth, review } from '../src/client/peopleDiary';
 import { linesFor, stageOf } from '../src/client/peopleLife';
 import { fullName, personKey } from '../src/client/peopleWho';
 import { Sim } from '../src/sim/sim';
+import type { HomeFacts } from '../src/sim/systems/homeFacts';
 import { HOURS_PER_DAY, MONTHS_PER_YEAR, TICKS_PER_MONTH, TICKS_PER_YEAR } from '../src/sim/time';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 import { PeoplePage } from './peoplePage';
@@ -240,6 +242,47 @@ describe('the people of a town', () => {
     expect(Math.abs(atWork - share) / adults).toBeLessThan(0.12);
   });
 
+  it('speak of their home’s real good and bad points, and a family rarely in chorus', async () => {
+    const page = new PeoplePage(town());
+    let [told, chorus, families] = [0, 0, 0];
+    for (const id of page.homes(3)) {
+      const facts = await page.facts(id);
+      const by = new Map<number, string[]>();
+      for (const p of page.people.residents(facts)) {
+        const d = page.people.doing(p, facts);
+        const { text, mood } = page.people.mind(p, facts);
+        expect(text).toBeTruthy();
+        const source = MIND.find((m) => m.lines.some((l) => say(l) === text));
+        if (source) {
+          told++;
+          const f = facts.factors.find((x) => source.on.test(x.label));
+          expect(f, text).toBeTruthy();
+          expect(Math.sign(f!.value), text).toBe(mood);
+        }
+        // Out of work is only said by somebody who is.
+        if (/interview shirt|forty firms/.test(text)) expect(d.kind).toBe('seeking');
+        const [k] = p.household;
+        by.set(k!, [...(by.get(k!) ?? []), text]);
+      }
+      for (const said of by.values()) {
+        if (said.length < 2) continue;
+        families++;
+        if (new Set(said).size === 1) chorus++;
+      }
+    }
+    expect(told).toBeGreaterThan(40);
+    expect(chorus / families).toBeLessThan(0.1);
+    // No power is all anybody talks of.
+    const id = page.homes(4)[0]!;
+    const facts = await page.facts(id);
+    const dark = { ...facts, factors: [...facts.factors, { label: 'No power', value: -0.3 }] };
+    for (const p of page.people.residents(dark)) {
+      const { text } = page.people.mind(p, dark);
+      if (stageOf(p.age) !== 'tiny')
+        expect(MIND.find((m) => m.lines.some((l) => say(l) === text))!.on.test('No power'), text).toBe(true);
+    }
+  });
+
   it('whoever is followed keeps their place as a home empties and fills, and leaves only when it does', async () => {
     const sim = town();
     const page = new PeoplePage(sim);
@@ -262,6 +305,7 @@ describe('the people of a town', () => {
     const gone = page.people.followed[0]!;
     expect(gone.gone).toMatchObject({ tick: sim.tick });
     expect(gone.diary.at(-1)!.kind).toBe('movedAway');
+    expect(page.notices).toEqual([`${fullName(last)} has moved away from ${gone.at!.street}.`]);
     // A neighbour to follow instead, from another home close by.
     const neighbour = await page.people.neighbour(gone);
     expect(neighbour!.facts.id).not.toBe(id);
@@ -454,6 +498,66 @@ describe('the people of a town', () => {
     expect(open.people.followed).toEqual(page.people.followed);
     expect(open.people.unread(open.people.followed[0]!)).toBe(false);
   }, 240_000);
+});
+
+describe('a whole life', () => {
+  it('goes from a small child to the coast, a step at a time, and nothing is out of order', async () => {
+    const sim = town();
+    const page = new PeoplePage(sim);
+    const kinds: Record<string, number[]> = {};
+    let seen = 0;
+    for (const home of page.homes(3)) {
+      const facts: HomeFacts = {
+        ...(await page.facts(home)),
+        workers: 10,
+        employed: 10,
+        seats: [1, 1, 1],
+        factors: [],
+      };
+      const t = { world: page.world, street: () => 'Mill Lane' };
+      const p = residentsOf(sim.state.options.seed, facts, sim.tick, facts.pop).find((x) => x.age < 5);
+      if (!p) continue;
+      seen++;
+      const f = begin(t, p, facts, sim.tick, {}, []);
+      const told: { kind: string; age: number; text: string | null }[] = [];
+      const note = (tick: number, before: number) => {
+        for (const e of f.diary
+          .filter((x) => x.tick === tick)
+          .slice(-Math.max(0, f.diary.length - before) || undefined))
+          told.push({
+            kind: e.kind,
+            age: personOf(sim.state.options.seed, p.id, tick).age,
+            text: diaryText(e),
+          });
+      };
+      for (let m = 1; m <= 95 * MONTHS_PER_YEAR && !f.gone; m++) {
+        const tick = sim.tick + m * TICKS_PER_MONTH;
+        const before = f.diary.length;
+        newMonth(t, f, tick, []);
+        if (!f.gone) review(t, f, facts, tick, []);
+        note(tick, before);
+        expect(f.diary.length).toBeLessThanOrEqual(FOLLOW.entries);
+      }
+      for (const e of told) {
+        expect(e.text, e.kind).toBeTruthy();
+        (kinds[e.kind] ??= []).push(e.age);
+      }
+      expect(f.gone).toMatchObject({ coast: true });
+      const at = (k: string) => told.findIndex((e) => e.kind === k);
+      expect(at('school')).toBeLessThan(at('highSchool'));
+      expect(at('highSchool')).toBeLessThan(at('leftSchool'));
+      expect(at('retired')).toBeGreaterThan(at('leftSchool'));
+      expect(at('movedAway')).toBe(told.length - 1);
+      if (seen > 5) break;
+    }
+    expect(seen, 'small children in town').toBeGreaterThan(1);
+    expect(new Set(kinds.school)).toEqual(new Set([AGES.child]));
+    expect(new Set(kinds.highSchool)).toEqual(new Set([AGES.teen]));
+    expect(new Set(kinds.retired)).toEqual(new Set([AGES.old]));
+    expect(new Set(kinds.movedAway)).toEqual(new Set([AGES.coast]));
+    expect(kinds.job?.length).toBeGreaterThan(0);
+    expect(kinds.university?.length ?? 0).toBeLessThanOrEqual(seen);
+  });
 });
 
 describe('a saved diary', () => {

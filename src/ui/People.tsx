@@ -297,6 +297,8 @@ function PersonCard(p: {
   facts: HomeFacts | null;
   doing?: string;
   bound?: string;
+  /** Met out in the street: where they live is news. */
+  met?: boolean;
 }) {
   const { game, person, facts } = p;
   const people = game.life.people;
@@ -324,7 +326,12 @@ function PersonCard(p: {
         </p>
       )}
       {p.bound && <p class="person-bound">{p.bound}</p>}
-      {household.length > 0 && <p class="person-with">Lives with {names(household)}.</p>}
+      {(household.length > 0 || p.met) && (
+        <p class="person-with">
+          Lives{p.met && facts ? ` on ${people.street(facts)}` : ''}
+          {household.length > 0 ? ` with ${names(household)}` : ''}.
+        </p>
+      )}
       {facts && people.live && <FollowButton game={game} person={person} />}
     </div>
   );
@@ -341,16 +348,23 @@ const STRANGERS: Partial<Record<TripSample['purpose'], string>> = {
   visit: 'On a day out',
 };
 
-/** Who a clicked walker or car is (its inspector's one line of City Life). `back`: on the way home. */
-export function TripPerson({ trip, driving, back }: { trip: TripSample; driving: boolean; back: boolean }) {
+/**
+ * Who a clicked walker or car is (their inspector's one line of City Life). `back`: on the way home. Without a
+ * trip they have arrived: whoever was last looked at, if this was they, so nobody is gone mid-sentence.
+ */
+export function TripPerson(p: { kind: 'walker' | 'car'; id: number; trip?: TripSample; back?: boolean }) {
   const game = useGame();
   if (!lifeReady('people') || game.readOnly) return null;
   const people = game.life.people;
-  const who = people.onTrip(trip, driving);
+  if (p.trip) people.lastTrip = { kind: p.kind, id: p.id, trip: p.trip, back: !!p.back };
+  const seen = people.lastTrip;
+  if (!seen || seen.kind !== p.kind || seen.id !== p.id) return null;
+  const { trip, back } = seen;
+  const who = people.onTrip(trip, p.kind === 'car');
   if (!who) return null;
   const { person, facts } = who;
   let bound: string | undefined;
-  if (trip.purpose === 'shop') {
+  if (trip.purpose === 'shop' && p.trip) {
     const shop = people.place(trip.to);
     const errand = people.errand(trip);
     bound = back
@@ -365,6 +379,7 @@ export function TripPerson({ trip, driving, back }: { trip: TripSample; driving:
       facts={isResidents(trip) ? facts : null}
       doing={STRANGERS[trip.purpose]}
       bound={bound}
+      met={isResidents(trip)}
     />
   );
 }

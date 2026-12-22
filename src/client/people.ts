@@ -105,6 +105,10 @@ export class People implements LifePart {
   showing: string | null = null;
   /** Whoever the player was just introduced to: their home's inspector opens on them. */
   introduced: string | null = null;
+  /** Homes introductions have been to, so that each is to a new door. */
+  private called = new Set<number>();
+  /** The walker or car last looked at, and its trip: they may arrive while the player is reading. */
+  lastTrip: { kind: 'walker' | 'car'; id: number; trip: TripSample; back: boolean } | null = null;
   /** A city of the player's own is open: a lesson's town, or a match's, keeps no diaries. */
   live = false;
   /** The tick each diary was last read up to, this session. */
@@ -147,7 +151,8 @@ export class People implements LifePart {
     this.mem.clear();
     this.monthNow = monthOf(this.tick);
     this.due = new Set(this.followed.map((f) => personKey(f.id)));
-    this.showing = null;
+    this.showing = this.introduced = this.lastTrip = null;
+    this.called.clear();
     this.read = new Map(this.followed.map((f) => [personKey(f.id), this.tick]));
   }
 
@@ -174,18 +179,35 @@ export class People implements LifePart {
     if (!this.followed.length) return;
     const { tick } = diff;
     const count = this.entries();
-    for (const f of this.followed) watch(this.town, f, tick, this.memory(f), this.followed);
+    for (const f of this.followed) {
+      const here = !f.gone;
+      watch(this.town, f, tick, this.memory(f), this.followed);
+      if (here && f.gone) this.sayGone(f);
+    }
     if (diff.events) hear(this.town, this.followed, diff.events, tick);
     const month = monthOf(tick);
     if (month !== this.monthNow) {
       this.monthNow = month;
       for (const f of this.followed) {
+        const here = !f.gone;
         newMonth(this.town, f, tick, this.followed);
+        if (here && f.gone) this.sayGone(f);
         this.due.add(personKey(f.id));
       }
     }
     this.askNext();
     if (this.entries() !== count) this.game.notify();
+  }
+
+  /** One of the followed has left: said once, quietly, since the player chose to know them. */
+  private sayGone(f: Followed): void {
+    const p = this.person(f.id);
+    this.game.notice(
+      `people:${personKey(f.id)}`,
+      `${fullName(p)} has moved away from ${f.gone!.from}.`,
+      'info',
+      f.at,
+    );
   }
 
   private entries(): number {
@@ -211,7 +233,9 @@ export class People implements LifePart {
     void this.ask(f.id.home).then((facts) => {
       // (Let go of, or another city, by the time the answer came.)
       if (!this.followed.includes(f)) return;
+      const here = !f.gone;
       review(this.town, f, facts, this.tick, this.followed);
+      if (here && f.gone) this.sayGone(f);
       this.game.notify();
     });
   }
@@ -474,7 +498,7 @@ export class People implements LifePart {
   /** A lived-in home near a spot, for somebody to say hello to: the nearest that isn't one of the followed's. */
   homeNear(at: { x: number; z: number }): number | null {
     const w = this.game.world;
-    const taken = new Set(this.followed.map((f) => f.id.home));
+    const taken = new Set([...this.called, ...this.followed.map((f) => f.id.home)]);
     for (const reach of [120, 400, 1_500, 12_000]) {
       let best: number | null = null;
       let bd = Infinity;
@@ -503,10 +527,17 @@ export class People implements LifePart {
     return person ? { person, facts } : null;
   }
 
-  /** Be introduced to somebody near the view, which goes to their door. False when nobody lives in town yet. */
+  /** Be introduced to somebody near the view, which goes to their door. Null when nobody lives in town yet. */
   async introduce(): Promise<Person | null> {
-    const who = await this.someoneNear(this.game.renderer.controller.current);
+    const spot = this.game.renderer.controller.current;
+    let who = await this.someoneNear(spot);
+    // (Every door in town has been knocked on: round again.)
+    if (!who && this.called.size) {
+      this.called.clear();
+      who = await this.someoneNear(spot);
+    }
     if (!who) return null;
+    this.called.add(who.facts.id);
     this.goTo(who.facts, 130);
     this.introduced = personKey(who.person.id);
     this.game.select({ kind: 'building', id: who.facts.id });

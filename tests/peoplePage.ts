@@ -13,6 +13,8 @@ export class PeoplePage {
   readonly world: ClientWorld;
   readonly people: People;
   readonly game: Game;
+  /** What the player was told. */
+  readonly notices: string[] = [];
 
   constructor(
     readonly sim: Sim,
@@ -25,6 +27,7 @@ export class PeoplePage {
       names: new StreetNames(world),
       panel: null,
       notify: () => {},
+      notice: (_kind: string, text: string) => this.notices.push(text),
       drawNow: () => {},
       openPanel: () => {},
       renderer: { pedestrians: { walkers: [] }, traffic: { cars: [] } },

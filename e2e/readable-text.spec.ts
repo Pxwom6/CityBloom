@@ -102,6 +102,11 @@ test('Space presses the button the keyboard is on, and pauses for the mouse', as
   await expect.poll(speed).toBe(1);
   await page.keyboard.press('Space');
   await expect.poll(speed).toBe(0);
+  // Even one the keyboard had moved to first.
+  await tabTo(page, 'open-budget');
+  await page.getByTestId('open-budget').click();
+  await page.keyboard.press('Space');
+  await expect.poll(speed).toBe(1);
   errs.check();
 });
 

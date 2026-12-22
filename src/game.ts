@@ -2557,6 +2557,7 @@ export class Game {
     if (this.match.active && !this.match.kept) return this.leaveMatch();
     if (
       !this.readOnly &&
+      !this.lessonTown &&
       !this.world.stats.bankrupt &&
       !this.quitUnsaved &&
       !(await this.saveTo('auto', 'Autosave', true))

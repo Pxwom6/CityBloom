@@ -5,8 +5,11 @@
  */
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
-import { cleanName, PLAYER_COLORS, MAX_NAME } from '../../relay/protocol';
+import { cleanName, MAX_NAME } from '../../relay/protocol';
 import { saveProfile, type Profile } from '../client/profile';
+import { Avatar, ColorPicker } from './Friends';
+import { MenuScreen } from './menus/kit';
+import { IconFriends } from './menus/playIcons';
 
 function JoinPrompt(props: { what: string; start: Profile; done: (p: Profile) => void }) {
   const [p, setP] = useState(props.start);
@@ -18,17 +21,27 @@ function JoinPrompt(props: { what: string; start: Profile; done: (p: Profile) =>
     props.done(out);
   };
   return (
-    <form
-      class="join-prompt panel"
-      data-testid="join-name"
-      onSubmit={(e) => {
-        e.preventDefault();
-        go();
-      }}
+    <MenuScreen
+      icon={IconFriends}
+      tint="violet"
+      title={props.what}
+      testid="join-name"
+      size="s"
+      class="join-prompt"
+      back={() => (location.href = location.pathname)}
+      backLabel="Menu"
+      backTestid="join-name-back"
+      foot={
+        <button class="mbtn primary" disabled={!name} data-testid="join-name-go" onClick={go}>
+          <span>{name ? `Join as ${name}` : 'Join'}</span>
+        </button>
+      }
     >
-      <h2>{props.what}</h2>
-      <p class="muted">Pick the name and colour the others will see. Nothing else about you is shared.</p>
-      <label class="field">
+      <div class="join-you">
+        <Avatar name={p.name} color={p.color} class="big" />
+        <p>Pick the name and colour the others will see. Nothing else about you is shared.</p>
+      </div>
+      <label class="mfield">
         <span>Your name</span>
         <input
           type="text"
@@ -37,31 +50,14 @@ function JoinPrompt(props: { what: string; start: Profile; done: (p: Profile) =>
           autoFocus
           data-testid="join-name-input"
           onInput={(e) => setP({ ...p, name: (e.target as HTMLInputElement).value })}
+          onKeyDown={(e) => e.key === 'Enter' && go()}
         />
       </label>
-      <div class="swatches" role="radiogroup" aria-label="Your colour">
-        {PLAYER_COLORS.map((c, i) => (
-          <button
-            key={c}
-            type="button"
-            class={`swatch ${p.color === i ? 'on' : ''}`}
-            style={{ background: c }}
-            role="radio"
-            aria-checked={p.color === i}
-            aria-label={`Colour ${i + 1}`}
-            onClick={() => setP({ ...p, color: i })}
-          />
-        ))}
+      <div class="mfield">
+        <span>Your colour</span>
+        <ColorPicker color={p.color} onPick={(color) => setP({ ...p, color })} />
       </div>
-      <div class="join-prompt-actions">
-        <a class="btn" href={location.pathname} data-testid="join-name-back">
-          Back to the menu
-        </a>
-        <button class="btn active" type="submit" disabled={!name} data-testid="join-name-go">
-          Join
-        </button>
-      </div>
-    </form>
+    </MenuScreen>
   );
 }
 
@@ -69,12 +65,16 @@ function JoinPrompt(props: { what: string; start: Profile; done: (p: Profile) =>
 export function askName(boot: HTMLElement, what: string, start: Profile): Promise<Profile> {
   return new Promise((resolve) => {
     boot.classList.add('asking');
+    // (Its line goes while the card is up, and comes back for the loading after it.)
+    const line = boot.firstChild?.textContent ?? '';
+    boot.replaceChildren();
     render(
       <JoinPrompt
         what={what}
         start={start}
         done={(p) => {
           render(null, boot);
+          boot.textContent = line;
           boot.classList.remove('asking');
           resolve(p);
         }}

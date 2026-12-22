@@ -3,21 +3,17 @@
  * by its code), and in a match city the lobby, the scoreboard along the top with the timer, the
  * countdowns, emotes (and chat, if the host allows it), a peek at a rival's city, and the results.
  */
+import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { useGame, useGameUpdates, formatMoney } from './hooks';
-import { Segmented } from './Shell';
-import { ProfileFields } from './Friends';
-import { loadProfile, saveProfile, type Profile } from '../client/profile';
+import { Avatar, CodeField, useYou } from './Friends';
+import { Choices, MenuScreen, More, PickCard, Section, Toggle } from './menus/kit';
+import { useCardPictures, type CardKey } from './menus/cardPictures';
+import { IconComputer, IconFriends, IconLink, IconSmile, IconStopwatch } from './menus/playIcons';
+import { IconChat, IconHouse, IconMoney, IconTerrain, IconTrophy } from './icons';
+import { chartWords, firstPlace, headline, howItEnded, places } from './matchView';
 import { relayUrl } from '../net/multiplayer';
-import {
-  INVITE_INPUT_MAX,
-  MAX_CHAT,
-  PLAYER_COLORS,
-  cleanName,
-  formatInvite,
-  inviteProblem,
-  parseInvite,
-} from '../../relay/protocol';
+import { MAX_CHAT, PLAYER_COLORS, formatInvite, inviteProblem, parseInvite } from '../../relay/protocol';
 import {
   MATCH,
   MATCH_MODES,
@@ -34,11 +30,21 @@ import { newMatchQuery } from '../client/matchBoot';
 import { EMOTES, clockText, countdownShown } from '../client/matchClient';
 import { IS_TEST_BUILD } from '../config';
 import { formatInt } from '../sim/dmath';
-import type { MatchResult } from '../../relay/match';
+import type { MatchResult, MatchResultRow } from '../../relay/match';
+
+type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
 
 const presetName = (id: string) => MAP_PRESETS.find((p) => p.id === id)?.name ?? id;
 const colorOf = (i: number) => PLAYER_COLORS[i] ?? PLAYER_COLORS[0];
 const MINUTES = IS_TEST_BUILD ? [MATCH.testMinutes, ...MATCH.minutes] : [...MATCH.minutes];
+const minuteOptions = MINUTES.map((m) => ({ id: m as number, label: `${m} min` }));
+
+const MODE_ICON: Record<MatchMode, Icon> = {
+  race: IconStopwatch,
+  rich: IconMoney,
+  happy: IconSmile,
+  mixed: IconTrophy,
+};
 
 /** "Race to 10,000 · 20 min · River Valley" */
 export function matchTitle(s: MatchSettings): string {
@@ -53,9 +59,35 @@ export function matchLink(invite: string): string {
 
 // ---- The Quick match screen ----------------------------------------------------------------------
 
+/** What wins, in a few words for its card. */
+const modeLine = (m: MatchMode, target: number): string =>
+  ({
+    race: `First to ${formatInt(target)} residents`,
+    rich: 'The richest city',
+    happy: 'The happiest city',
+    mixed: 'People, smiles and money',
+  })[m];
+
+/** The whole rule, for the mode picked. */
+const modeRule = (m: MatchMode, target: number): string =>
+  m === 'race'
+    ? `First to ${formatInt(target)} residents wins (or the biggest when time is up).`
+    : m === 'happy'
+      ? MATCH_MODE_INFO.happy.blurb.replace(
+          'the minimum population',
+          `${formatInt(MATCH.happyMinPop)} residents`,
+        )
+      : MATCH_MODE_INFO[m].blurb;
+
+const PICTURES: readonly CardKey[] = [
+  ...MATCH_MODES.map((m) => `toy:${m}` as const),
+  ...MATCH_PRESETS.map((p) => `card:${p}` as const),
+];
+
 export function QuickMatchScreen() {
   const game = useGame();
-  const [profile, setProfile] = useState(loadProfile);
+  const you = useYou();
+  const picture = useCardPictures(PICTURES);
   const [mode, setMode] = useState<MatchMode>('race');
   const [minutes, setMinutes] = useState<number>(20);
   const [target, setTarget] = useState<number>(MATCH.raceTarget);
@@ -64,156 +96,159 @@ export function QuickMatchScreen() {
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const online = !!relayUrl();
-  const ready = !!cleanName(profile.name);
-  const change = (p: Profile) => {
-    setProfile(p);
-    const name = cleanName(p.name);
-    if (name) saveProfile({ ...p, name });
+  const settings = { mode, minutes, target, preset, chat };
+  const host = (kind: 'online' | 'p2p') => {
+    you.keep();
+    location.href = `${location.pathname}?${newMatchQuery(kind, settings)}`;
   };
-  const host = (kind: 'online' | 'p2p') =>
-    (location.href = `${location.pathname}?${newMatchQuery(kind, { mode, minutes, target, preset, chat })}`);
   const join = () => {
+    if (!you.ready || !code.trim()) return;
     const inv = parseInvite(code);
     const why = inviteProblem(inv);
     if (why) return setProblem(why.replace('a room', 'a match'));
+    you.keep();
     location.href = `${location.pathname}?match=${formatInvite(inv!)}`;
   };
   return (
-    <div class="shell-card panel friends match-screen" data-testid="match-screen">
-      <header>
-        <h2>Quick match</h2>
-        <span class="muted">
-          Two to four of you, each with a small city on the same map, against the clock. No accounts: a match
-          is found by its code.
-        </span>
-      </header>
-      <ProfileFields profile={profile} onChange={change} />
-      <div class="friends-ways">
-        <section>
-          <h3>Host</h3>
-          <div class="field">
-            <span>Mode</span>
-            <Segmented
-              value={mode}
-              options={MATCH_MODES}
-              label={(m) => MATCH_MODE_INFO[m].name}
-              testid="match-mode"
-              onChange={setMode}
-            />
-            <small class="muted" data-testid="match-mode-blurb">
-              {mode === 'race'
-                ? `First to ${formatInt(target)} residents wins (or the biggest when time is up).`
-                : mode === 'happy'
-                  ? `${MATCH_MODE_INFO.happy.blurb.replace('the minimum population', `${formatInt(MATCH.happyMinPop)} residents`)}`
-                  : MATCH_MODE_INFO[mode].blurb}
-            </small>
-          </div>
-          {mode === 'race' && (
-            <div class="field">
-              <span>Target</span>
-              <Segmented
-                value={target}
-                options={MATCH.raceTargets}
-                label={(t) => formatInt(t)}
-                testid="match-target"
-                onChange={setTarget}
-              />
-            </div>
-          )}
-          <div class="field">
-            <span>Timer</span>
-            <Segmented
-              value={minutes}
-              options={MINUTES}
-              label={(m) => `${m} min`}
-              testid="match-minutes"
-              onChange={setMinutes}
-            />
-          </div>
-          <div class="field">
-            <span>Map</span>
-            <Segmented
-              value={preset}
-              options={MATCH_PRESETS}
-              label={presetName}
-              testid="match-preset"
-              onChange={setPreset}
-            />
-          </div>
-          <label class="check">
-            <input
-              type="checkbox"
-              checked={chat}
-              data-testid="match-chat"
-              onChange={(e) => setChat((e.target as HTMLInputElement).checked)}
-            />
-            <span>Let players chat (otherwise just the quick reactions)</span>
-          </label>
+    <MenuScreen
+      icon={IconStopwatch}
+      tint="violet"
+      title="Quick match"
+      note="2 to 4 cities, one clock"
+      testid="match-screen"
+      size="l"
+      class="match-screen"
+      back={() => game.closeScreen()}
+      aside={you.chip}
+      foot={
+        <>
+          <span class="grow">
+            {!you.ready
+              ? 'Type your name first, at the top.'
+              : online
+                ? matchTitle({ ...settings, seed: '', minPop: MATCH.happyMinPop })
+                : 'Online matches aren’t set up yet: host on this computer.'}
+          </span>
           <button
-            class="shell-btn primary"
+            class="mbtn primary"
             data-testid="match-host-online"
-            disabled={!online || !ready}
+            disabled={!online || !you.ready}
+            title="An online match: friends join it by its code"
             onClick={() => host('online')}
           >
             <span>Host online</span>
-            <small>
-              {online ? 'An online match friends join by its code' : 'Online matches aren’t set up yet'}
-            </small>
           </button>
+        </>
+      }
+    >
+      {you.fields}
+      <div class="match-join">
+        <CodeField
+          label="Got a code from a friend?"
+          value={code}
+          testid="match-code"
+          placeholder="7KQ2MX"
+          problem={problem}
+          onInput={(v) => {
+            setCode(v);
+            setProblem(null);
+          }}
+          onEnter={join}
+        >
           <button
-            class="shell-btn"
-            data-testid="match-host-p2p"
-            disabled={!ready}
-            title="Your browser runs the match: friends connect straight to it, so they can see your internet (IP) address. If you leave, the match ends."
-            onClick={() => host('p2p')}
-          >
-            <span>Host on this computer</span>
-            <small>The match runs in this browser (friends see your IP address)</small>
-          </button>
-        </section>
-        <section>
-          <h3>Join</h3>
-          <label class="field">
-            <span>Match code</span>
-            <input
-              type="text"
-              inputMode="text"
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellcheck={false}
-              maxLength={INVITE_INPUT_MAX}
-              placeholder="7KQ2MX"
-              value={code}
-              data-testid="match-code"
-              onInput={(e) => {
-                setCode((e.target as HTMLInputElement).value.toUpperCase());
-                setProblem(null);
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && ready && join()}
-            />
-          </label>
-          <button
-            class="shell-btn primary"
+            class="mbtn"
             data-testid="match-join"
-            disabled={!ready || !code.trim()}
+            title="Or open the invite link a friend sent you"
+            disabled={!you.ready || !code.trim()}
             onClick={join}
           >
             <span>Join</span>
-            <small>Or open the invite link a friend sent you</small>
           </button>
-          {problem && (
-            <p class="friends-problem" role="alert">
-              {problem}
-            </p>
-          )}
-        </section>
+        </CodeField>
       </div>
-      <footer class="shell-actions">
-        <button class="btn" data-testid="shell-back" onClick={() => game.closeScreen()}>
-          Back
-        </button>
-      </footer>
-    </div>
+      <Section title="What wins?" class="match-modes">
+        <div class="mpicks" role="group" aria-label="What wins">
+          {MATCH_MODES.map((m) => (
+            <PickCard
+              key={m}
+              on={mode === m}
+              title={MATCH_MODE_INFO[m].name}
+              note={modeLine(m, target)}
+              icon={MODE_ICON[m]}
+              picture={picture(`toy:${m}`)}
+              testid={`match-mode-${m}`}
+              onPick={() => setMode(m)}
+            />
+          ))}
+        </div>
+        <p class="match-rule" data-testid="match-mode-blurb">
+          {modeRule(mode, target)}
+        </p>
+      </Section>
+      <div class="match-set">
+        {mode === 'race' && (
+          <Section title="First to">
+            <Choices
+              label="Residents to reach"
+              value={target}
+              testid="match-target"
+              onChange={setTarget}
+              options={MATCH.raceTargets.map((t) => ({ id: t as number, label: formatInt(t) }))}
+            />
+          </Section>
+        )}
+        <Section title="How long?">
+          <Choices
+            label="How long"
+            value={minutes}
+            testid="match-minutes"
+            onChange={setMinutes}
+            options={minuteOptions}
+          />
+        </Section>
+        <Section title="Which land?" class="match-lands">
+          <div class="mpicks" role="group" aria-label="Maps">
+            {MATCH_PRESETS.map((p) => (
+              <PickCard
+                key={p}
+                on={preset === p}
+                title={presetName(p)}
+                icon={IconTerrain}
+                picture={picture(`card:${p}`)}
+                testid={`match-preset-${p}`}
+                onPick={() => setPreset(p)}
+              />
+            ))}
+          </div>
+        </Section>
+        <Toggle
+          icon={IconChat}
+          label="Chat"
+          hint="Off, players send only quick reactions"
+          on={chat}
+          set={setChat}
+          testid="match-chat"
+        />
+        <More label="Another way to host" testid="match-more" open={!online}>
+          <div class="friends-other">
+            <button
+              class="mbtn"
+              data-testid="match-host-p2p"
+              disabled={!you.ready}
+              title="Your browser runs the match: friends connect straight to it, so they can see your internet (IP) address. If you leave, the match ends."
+              onClick={() => host('p2p')}
+            >
+              <IconComputer />
+              <span>Host on this computer</span>
+            </button>
+            <p>
+              The match runs in this browser: friends connect straight to it, so they can see your internet
+              (IP) address, and it ends if you leave.
+            </p>
+          </div>
+        </More>
+      </div>
+    </MenuScreen>
   );
 }
 
@@ -235,6 +270,34 @@ export function MatchHud() {
   );
 }
 
+/** A card over the match's city: the menus' lid (without a way back: its buttons are at its foot). */
+function MatchCard(p: {
+  icon: Icon;
+  title: ComponentChildren;
+  note?: ComponentChildren;
+  testid?: string;
+  class: string;
+  foot: ComponentChildren;
+  children: ComponentChildren;
+}) {
+  const Badge = p.icon;
+  return (
+    <div class={`mscreen match-card ${p.class}`} data-tint="violet" data-testid={p.testid}>
+      <header class="mscreen-head">
+        <span class="mscreen-badge" aria-hidden="true">
+          <Badge />
+        </span>
+        <div class="mscreen-title">
+          {p.title}
+          {p.note && <p>{p.note}</p>}
+        </div>
+      </header>
+      <div class="mscreen-body">{p.children}</div>
+      <footer class="mscreen-foot">{p.foot}</footer>
+    </div>
+  );
+}
+
 function MatchLobby() {
   const game = useGame();
   const m = game.match;
@@ -246,26 +309,55 @@ function MatchLobby() {
   const players = m.info?.players ?? [];
   const here = region?.cities ?? [];
   const isHost = m.isHost;
+  const auto = !!m.info?.auto;
   const hostName = here.find((c) => c.slot === region?.host)?.name ?? 'the host';
   const readyCount = here.filter((c) => c.online && players.find((p) => p.slot === c.slot)?.ready).length;
   const change = (patch: Partial<MatchSettings>) => s && m.setSettings({ ...s, ...patch });
+  const hint = auto
+    ? 'A rematch: it starts by itself once everyone’s new city is ready.'
+    : isHost
+      ? readyCount < MATCH.minPlayers
+        ? `Send the code to a friend: a match needs ${MATCH.minPlayers} to ${MATCH.maxPlayers} players.`
+        : `${readyCount} players ready. The timer starts after a ${MATCH.countdownMs / 1000}-second countdown.`
+      : `Waiting for ${hostName} to start the match.`;
   return (
-    <div class="panel match-lobby" data-testid="match-lobby">
-      <header>
-        <h3>Quick match</h3>
-        {s && <span class="muted">{matchTitle(s)}</span>}
-      </header>
+    <MatchCard
+      icon={IconStopwatch}
+      title={<h2>Quick match</h2>}
+      note={s && matchTitle(s)}
+      testid="match-lobby"
+      class="match-lobby"
+      foot={
+        <>
+          <button class="mbtn quiet" data-testid="match-leave" onClick={() => game.leaveMatch()}>
+            Leave
+          </button>
+          <span class="grow" />
+          {isHost && !auto && (
+            <button
+              class="mbtn primary"
+              data-testid="match-start"
+              disabled={readyCount < MATCH.minPlayers}
+              onClick={() => setWhy(m.start() ? null : 'Not connected to the match just now')}
+            >
+              Start the match
+            </button>
+          )}
+        </>
+      }
+    >
       {!region ? (
-        <p class="muted">{invite ? 'Joining the match…' : 'Opening the match…'}</p>
+        <p class="match-opening">{invite ? 'Joining the match…' : 'Opening the match…'}</p>
       ) : (
         <>
           {invite && (
-            <div class="match-invite">
+            <div class={`match-ticket ${invite.length > 8 ? 'long' : ''}`}>
               <span>
-                Code <b data-testid="match-invite">{invite}</b>
+                <small>Match code</small>
+                <b data-testid="match-invite">{invite}</b>
               </span>
               <button
-                class="btn small"
+                class="mbtn"
                 data-testid="match-copy"
                 onClick={() => {
                   void navigator.clipboard?.writeText(matchLink(invite)).then(
@@ -274,56 +366,68 @@ function MatchLobby() {
                   );
                 }}
               >
-                {copied ? 'Link copied' : 'Copy invite link'}
+                <IconLink />
+                <span>{copied ? 'Link copied' : 'Copy invite link'}</span>
               </button>
             </div>
           )}
-          <ul class="match-players">
+          <ul class="match-seats">
             {here.map((c) => {
-              const p = players.find((x) => x.slot === c.slot);
+              const ready = players.find((x) => x.slot === c.slot)?.ready;
               return (
                 <li key={c.slot} data-testid={`match-player-${c.slot}`} class={c.online ? '' : 'away'}>
-                  <i style={{ background: colorOf(c.color) }} />
-                  <b>{c.name || 'A city'}</b>
-                  <span class="muted">
-                    {c.mayor}
-                    {c.slot === region.host ? ' · host' : ''}
-                    {c.slot === m.slot ? ' · you' : ''}
+                  <Avatar name={c.name || c.mayor} color={c.color} />
+                  <span class="who">
+                    <strong>{c.name || 'A city'}</strong>
+                    <small>
+                      {c.mayor}
+                      {c.slot === region.host ? ' · host' : ''}
+                      {c.slot === m.slot ? ' · you' : ''}
+                    </small>
                   </span>
-                  <span class={`match-ready ${p?.ready ? 'yes' : ''}`}>
-                    {!c.online ? 'away' : p?.ready ? 'ready' : 'founding…'}
+                  <span class={`match-ready ${c.online && ready ? 'yes' : ''}`}>
+                    {!c.online ? 'away' : ready ? 'ready' : 'founding…'}
                   </span>
                 </li>
               );
             })}
+            {!auto &&
+              Array.from({ length: Math.max(0, MATCH.maxPlayers - here.length) }, (_, k) => (
+                <li key={`free${k}`} class="free">
+                  <span class="avatar" aria-hidden="true">
+                    <IconFriends />
+                  </span>
+                  <span class="who">
+                    <small>
+                      {here.length + k < MATCH.minPlayers ? 'Waiting for a friend' : 'Room for one more'}
+                    </small>
+                  </span>
+                </li>
+              ))}
           </ul>
           {isHost && s && (
-            <div class="match-settings">
-              <Segmented
+            <div class="match-change">
+              <Choices
+                label="What wins"
                 value={s.mode}
-                options={MATCH_MODES}
-                label={(x) => MATCH_MODE_INFO[x].name}
                 testid="lobby-mode"
                 onChange={(mode) => change({ mode })}
+                options={MATCH_MODES.map((x) => ({
+                  id: x,
+                  label: MATCH_MODE_INFO[x].name,
+                  icon: MODE_ICON[x],
+                }))}
               />
-              <Segmented
+              <Choices
+                label="How long"
                 value={s.minutes}
-                options={MINUTES}
-                label={(x) => `${x} min`}
                 testid="lobby-minutes"
                 onChange={(minutes) => change({ minutes })}
+                options={minuteOptions}
               />
             </div>
           )}
-          <p class="muted match-hint">
-            {m.info?.auto
-              ? 'A rematch: it starts by itself once everyone’s new city is ready.'
-              : isHost
-                ? readyCount < MATCH.minPlayers
-                  ? `Send the code to a friend: a match needs ${MATCH.minPlayers} to ${MATCH.maxPlayers} players.`
-                  : `${readyCount} players ready. The timer starts after a ${MATCH.countdownMs / 1000}-second countdown.`
-                : `Waiting for ${hostName} to start the match.`}
-          </p>
+          <p class="match-hint">{hint}</p>
           {why && (
             <p class="friends-problem" role="alert">
               {why}
@@ -331,22 +435,7 @@ function MatchLobby() {
           )}
         </>
       )}
-      <div class="modal-actions">
-        <button class="btn" data-testid="match-leave" onClick={() => game.leaveMatch()}>
-          Leave
-        </button>
-        {isHost && !m.info?.auto && (
-          <button
-            class="btn active"
-            data-testid="match-start"
-            disabled={readyCount < MATCH.minPlayers}
-            onClick={() => setWhy(m.start() ? null : 'Not connected to the match just now')}
-          >
-            Start the match
-          </button>
-        )}
-      </div>
-    </div>
+    </MatchCard>
   );
 }
 
@@ -394,7 +483,7 @@ function MatchBar() {
                 onClick={() => setPeek(peek === r.slot ? null : r.slot)}
               >
                 <span class="match-rank">{r.out ? '–' : k + 1}</span>
-                <i style={{ background: colorOf(r.color) }} />
+                <Avatar name={r.name} color={r.color} />
                 <span class="match-name">{r.name}</span>
                 <b class="match-score">{r.out ? 'out' : r.fig ? matchScoreShort(s.mode, r.fig, s) : '…'}</b>
                 {said && (
@@ -513,74 +602,202 @@ function MatchCountdown() {
   const c = countdownShown(game.match);
   if (!c || (c.kind === 'end' && c.s > 10)) return null;
   return (
-    <div class={`match-countdown ${c.kind}`} data-testid="match-countdown" aria-live="assertive">
-      {c.s}
+    <div class={`match-countdown ${c.kind}`}>
+      {/* (The number is new each second, so its little jump plays again.) */}
+      <b key={c.s} data-testid="match-countdown" aria-live="assertive">
+        {c.s}
+      </b>
+      {c.kind === 'start' && <span>Get ready!</span>}
     </div>
   );
 }
 
-/** The results: the winner, each city's numbers and a small chart over the match. */
+/** Scraps of coloured paper falling past the winner's lid; a few stay, clear of the words. */
+function Confetti() {
+  return (
+    <span class="confetti" aria-hidden="true">
+      {Array.from({ length: 30 }, (_, i) => {
+        const stays = i % 3 === 0;
+        return (
+          <i
+            key={i}
+            class={stays ? 'stays' : ''}
+            style={{
+              left: `${stays ? 62 + (((i / 3) * 13) % 37) : (i * 37 + 9) % 100}%`,
+              background: PLAYER_COLORS[(i * 3) % 7],
+              '--top': `${stays ? 22 + (((i / 3) * 19) % 46) : (i * 29) % 86}%`,
+              '--turn': `${(i * 67) % 180}deg`,
+              '--wait': `${(i % 9) * 70}ms`,
+            }}
+          />
+        );
+      })}
+    </span>
+  );
+}
+
+/** A city's other figures, the score's own left out. */
+function RowFigures({ row, s }: { row: MatchResultRow; s: MatchSettings }) {
+  const scoredOnResidents = s.mode === 'race' || (s.mode === 'happy' && row.population < s.minPop);
+  return (
+    <span class="match-row-more">
+      {!scoredOnResidents && (
+        <span title="Residents">
+          <IconHouse />
+          <span class="sr-only">Residents: </span>
+          {formatInt(row.population)}
+        </span>
+      )}
+      {s.mode !== 'rich' && (
+        <span title="Money, with what its buildings are worth">
+          <IconMoney />
+          <span class="sr-only">Money: </span>
+          {formatMoney(matchMoney(row))}
+        </span>
+      )}
+      {(s.mode !== 'happy' || scoredOnResidents) && (
+        <span title="Approval">
+          <IconSmile />
+          <span class="sr-only">Approval: </span>
+          {Math.round(row.approval)} %
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The results: who won (or a draw), each city's place and numbers, and a small chart over the match. */
 function MatchResults() {
   const game = useGameUpdates(500);
   const m = game.match;
   const r = m.info?.result;
   const [mode, setMode] = useState<MatchMode | null>(null);
-  const [keeping, setKeeping] = useState(false);
+  const [keeping, setKeeping] = useState<boolean | 'failed'>(false);
   const s = r?.settings ?? m.settings;
-  const winner = r?.rows.find((x) => x.slot === r.winner);
-  const iWon = !!r && r.winner === m.slot;
-  const ended =
-    m.cut ??
-    (r?.endedBy === 'race'
-      ? `${winner?.name ?? 'A city'} reached ${formatInt(r.settings.target)} residents first.`
-      : r?.endedBy === 'alone'
-        ? 'Everyone else left the match.'
-        : 'Time’s up.');
+  const place = r ? places(r) : [];
+  const cheer = !!r && firstPlace(r).some((x) => x.slot === m.slot);
+  const canRematch = !!r && !m.cut && m.isHost;
   return (
-    <div class="modal-backdrop" data-testid="match-results">
-      <div class="modal panel match-results">
-        <div class="milestone-kicker">{s ? matchTitle(s) : 'Quick match'}</div>
-        <h2 data-testid="match-winner">
-          {!r ? 'The match ended early' : iWon ? 'You won!' : winner ? `${winner.name} won` : 'Nobody won'}
-        </h2>
-        <p class="muted">{ended}</p>
+    <div class="modal-backdrop match-over" data-testid="match-results">
+      <MatchCard
+        icon={IconTrophy}
+        class={`match-results ${cheer ? 'won' : ''}`}
+        title={
+          <>
+            <small class="match-kicker">{s ? matchTitle(s) : 'Quick match'}</small>
+            <h2 data-testid="match-winner">{r ? headline(r, m.slot) : 'The match ended early'}</h2>
+            {cheer && <Confetti />}
+          </>
+        }
+        note={m.cut ?? (r ? howItEnded(r) : 'Time’s up.')}
+        foot={
+          <>
+            {m.kept && (
+              <button
+                class="mbtn primary"
+                data-testid="match-play-on"
+                title="Leave the match and carry on with this city at your own speed"
+                onClick={() => game.playOnAfterMatch()}
+              >
+                Play on
+              </button>
+            )}
+            {!m.kept && r && (
+              <button
+                class={`mbtn ${canRematch ? '' : 'primary'}`}
+                data-testid="match-keep"
+                disabled={keeping === true}
+                onClick={() => {
+                  setKeeping(true);
+                  void game
+                    .keepMatchCity()
+                    .catch(() => null)
+                    .then((label) => setKeeping(label ? false : 'failed'));
+                }}
+              >
+                Keep this city
+              </button>
+            )}
+            <button class="mbtn quiet" data-testid="match-menu" onClick={() => game.leaveMatch()}>
+              Back to menu
+            </button>
+            {canRematch && s && (
+              <span class="match-again">
+                <select
+                  data-testid="match-rematch-mode"
+                  aria-label="Mode for the rematch"
+                  value={mode ?? s.mode}
+                  onChange={(e) => setMode((e.target as HTMLSelectElement).value as MatchMode)}
+                >
+                  {MATCH_MODES.map((x) => (
+                    <option key={x} value={x}>
+                      {MATCH_MODE_INFO[x].name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  class={`mbtn ${m.kept ? '' : 'primary'}`}
+                  data-testid="match-rematch"
+                  onClick={() => m.requestRematch(mode && mode !== s.mode ? { ...s, mode } : undefined)}
+                >
+                  Rematch
+                </button>
+              </span>
+            )}
+            {r && !m.cut && !m.isHost && (
+              <span class="grow" data-testid="match-wait-rematch">
+                The host can start a rematch.
+              </span>
+            )}
+          </>
+        }
+      >
+        {m.kept && keeping !== 'failed' && (
+          <p class="match-kept" data-testid="match-kept">
+            Kept as “{m.kept}”: open it from Load city any time.
+          </p>
+        )}
+        {keeping === 'failed' && (
+          <p class="friends-problem" role="alert">
+            {m.kept
+              ? 'This browser couldn’t save the city. Play on, then save it from the menu.'
+              : 'The city couldn’t be kept: try again.'}
+          </p>
+        )}
         {r && s ? (
           <>
-            <table class="match-table">
-              <thead>
-                <tr>
-                  <th />
-                  <th>City</th>
-                  <th>Score</th>
-                  <th>Residents</th>
-                  <th>Money</th>
-                  <th>Approval</th>
-                </tr>
-              </thead>
-              <tbody>
-                {r.rows.map((row, k) => (
-                  <tr
-                    key={row.slot}
-                    data-testid={`match-row-${row.slot}`}
-                    class={row.slot === m.slot ? 'me' : ''}
-                  >
-                    <td>{row.out ? '–' : k + 1}</td>
-                    <td>
-                      <i class="match-dot" style={{ background: colorOf(row.color) }} />
-                      {row.name}
-                      {row.out && <span class="muted"> (out)</span>}
-                    </td>
-                    <td>{matchScoreText(r.settings.mode, row, r.settings)}</td>
-                    <td>{formatInt(row.population)}</td>
-                    <td>{formatMoney(matchMoney(row))}</td>
-                    <td>{Math.round(row.approval)} %</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ol class="match-rows">
+              {r.rows.map((row, k) => (
+                <li
+                  key={row.slot}
+                  data-testid={`match-row-${row.slot}`}
+                  data-place={place[k] ?? undefined}
+                  class={`${row.slot === m.slot ? 'me' : ''} ${row.out ? 'out' : ''}`}
+                >
+                  <b class="match-place">
+                    {place[k] ?? '–'}
+                    {place[k] === place[k - 1] || (place[k] && place[k] === place[k + 1]) ? (
+                      <span class="sr-only"> (shared)</span>
+                    ) : null}
+                  </b>
+                  <Avatar name={row.name} color={row.color} />
+                  <span class="match-row-name">
+                    <strong>{row.name}</strong>
+                    <small>
+                      {row.mayor}
+                      {row.slot === m.slot ? ' · you' : ''}
+                      {row.out ? ' · left the match' : ''}
+                    </small>
+                  </span>
+                  <strong class="match-row-score">{matchScoreText(r.settings.mode, row, r.settings)}</strong>
+                  <RowFigures row={row} s={r.settings} />
+                </li>
+              ))}
+            </ol>
             <MatchChart r={r} />
             <details class="match-hashes">
               <summary>Check</summary>
+              <p>Every player’s results list the same number for each city.</p>
               <ul data-testid="match-hashes">
                 {r.rows.map((row) => (
                   <li key={row.slot}>
@@ -593,69 +810,7 @@ function MatchResults() {
         ) : (
           <MatchStandingsSoFar />
         )}
-        {m.kept && (
-          <p class="match-kept" data-testid="match-kept">
-            Kept as “{m.kept}”: open it from Load city any time.
-          </p>
-        )}
-        <div class="modal-actions match-actions">
-          {m.kept && (
-            <button
-              class="btn"
-              data-testid="match-play-on"
-              title="Leave the match and carry on with this city at your own speed"
-              onClick={() => game.playOnAfterMatch()}
-            >
-              Play on
-            </button>
-          )}
-          {!m.kept && r && (
-            <button
-              class="btn"
-              data-testid="match-keep"
-              disabled={keeping}
-              onClick={() => {
-                setKeeping(true);
-                void game.keepMatchCity().finally(() => setKeeping(false));
-              }}
-            >
-              Keep this city
-            </button>
-          )}
-          <button class="btn" data-testid="match-menu" onClick={() => game.leaveMatch()}>
-            Back to menu
-          </button>
-          {r && !m.cut && m.isHost && s && (
-            <>
-              <select
-                class="match-next-mode"
-                data-testid="match-rematch-mode"
-                aria-label="Mode for the rematch"
-                value={mode ?? s.mode}
-                onChange={(e) => setMode((e.target as HTMLSelectElement).value as MatchMode)}
-              >
-                {MATCH_MODES.map((x) => (
-                  <option key={x} value={x}>
-                    {MATCH_MODE_INFO[x].name}
-                  </option>
-                ))}
-              </select>
-              <button
-                class="btn active"
-                data-testid="match-rematch"
-                onClick={() => m.requestRematch(mode && mode !== s.mode ? { ...s, mode } : undefined)}
-              >
-                Rematch
-              </button>
-            </>
-          )}
-          {r && !m.cut && !m.isHost && (
-            <span class="muted" data-testid="match-wait-rematch">
-              The host can start a rematch.
-            </span>
-          )}
-        </div>
-      </div>
+      </MatchCard>
     </div>
   );
 }
@@ -667,64 +822,72 @@ function MatchStandingsSoFar() {
   const s = m.settings;
   if (!s) return null;
   return (
-    <ol class="match-so-far">
-      {m.standings().map((r) => (
-        <li key={r.slot}>
-          {r.name}: {r.fig ? matchScoreText(s.mode, r.fig, s) : 'no score yet'}
+    <ol class="match-rows">
+      {m.standings().map((r, k) => (
+        <li key={r.slot} class={r.me ? 'me' : ''}>
+          <b class="match-place">{r.out ? '–' : k + 1}</b>
+          <Avatar name={r.name} color={r.color} />
+          <span class="match-row-name">
+            <strong>{r.name}</strong>
+            {r.me && <small>you</small>}
+          </span>
+          <strong class="match-row-score">{r.fig ? matchScoreText(s.mode, r.fig, s) : 'no score yet'}</strong>
         </li>
       ))}
     </ol>
   );
 }
 
-/** The chart: each city's value over the match (the mode's measure). */
+/** The chart: each city's value over the match (the mode's measure), its highest and lowest at the side. */
 function MatchChart(props: { r: MatchResult }) {
   const { r } = props;
   const W = 300;
-  const H = 110;
+  const H = 96;
+  const first = firstPlace(r);
+  const words = chartWords(r, formatMoney);
   const series = r.rows.map((row) => ({ row, v: r.samples[row.slot] ?? [] }));
   const n = Math.max(2, ...series.map((x) => x.v.length));
   // Scaled to the values (money barely moves against a city's whole worth), a little room each side.
   const all = series.flatMap((x) => x.v);
-  const min = Math.min(...all, Infinity);
-  const max = Math.max(...all, -Infinity);
-  const pad = Math.max((max - min) * 0.08, Math.abs(max) * 0.002, 1);
-  const lo = Number.isFinite(min) ? min - pad : 0;
-  const hi = Number.isFinite(max) ? max + pad : 1;
-  const y = (v: number) => H - 4 - ((v - lo) / (hi - lo)) * (H - 12);
-  const label = (v: number) =>
-    r.settings.mode === 'rich'
-      ? formatMoney(v)
-      : r.settings.mode === 'happy'
-        ? `${Math.round(v)} %`
-        : formatInt(v);
-  const unit =
-    r.settings.mode === 'race'
-      ? 'residents'
-      : r.settings.mode === 'rich'
-        ? 'money'
-        : r.settings.mode === 'happy'
-          ? 'approval'
-          : 'points';
+  const min = all.length ? Math.min(...all) : 0;
+  const max = all.length ? Math.max(...all) : 1;
+  const flat = max === min;
+  const y = (v: number) => (flat ? H / 2 : H - 4 - ((v - min) / (max - min)) * (H - 8));
+  // Lines that end together lie over each other: the ones drawn last are first place, a little thicker.
+  const drawn = [...series].reverse();
   return (
     <figure class="match-chart" data-testid="match-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Each city’s ${unit} over the match`}>
-        <line x1="0" y1={H - 4} x2={W} y2={H - 4} class="match-axis" />
-        {series.map(({ row, v }) => (
-          <polyline
-            key={row.slot}
-            fill="none"
-            stroke={colorOf(row.color)}
-            stroke-width={row.slot === r.winner ? 3 : 2}
-            points={v.map((val, k) => `${((k / (n - 1)) * W).toFixed(1)},${y(val).toFixed(1)}`).join(' ')}
-          />
-        ))}
-      </svg>
-      <figcaption class="muted">
-        {unit[0]!.toUpperCase() + unit.slice(1)} over the {r.settings.minutes}{' '}
-        {r.settings.minutes === 1 ? 'minute' : 'minutes'}
-        {Number.isFinite(min) && ` · from ${label(min)} to ${label(max)}`}
-      </figcaption>
+      <figcaption>{words.title}</figcaption>
+      <div class="match-chart-area">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={`${words.title}, a line for each city${words.high ? `; the highest ${words.high}` : ''}${words.low ? `, the lowest ${words.low}` : ''}`}
+        >
+          <line x1="0" y1={H - 1} x2={W} y2={H - 1} class="match-axis" />
+          {drawn.map(({ row, v }) => (
+            <polyline
+              key={row.slot}
+              fill="none"
+              stroke={colorOf(row.color)}
+              stroke-width={first.includes(row) ? 3.5 : 2.25}
+              stroke-linejoin="round"
+              stroke-linecap="round"
+              vector-effect="non-scaling-stroke"
+              points={v.map((val, k) => `${((k / (n - 1)) * W).toFixed(1)},${y(val).toFixed(1)}`).join(' ')}
+            />
+          ))}
+        </svg>
+        <span class="match-chart-y" aria-hidden="true">
+          <span>{words.high}</span>
+          <span>{words.low}</span>
+        </span>
+      </div>
+      <div class="match-chart-x" aria-hidden="true">
+        <span>Start</span>
+        <span>{words.end}</span>
+      </div>
     </figure>
   );
 }

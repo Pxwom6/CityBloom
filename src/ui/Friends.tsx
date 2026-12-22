@@ -516,7 +516,7 @@ export function RoomPanel() {
     <aside class="advisors room-panel panel" data-testid="room-panel">
       <header>
         <h2>Room {mp.code}</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('room')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('room')}>
           ×
         </button>
       </header>

@@ -649,7 +649,7 @@ export function GoalsPanel() {
     <aside class="advisors goals panel" data-testid="goals-panel">
       <header>
         <h2>{def.name}</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('goals')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('goals')}>
           ×
         </button>
       </header>

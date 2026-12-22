@@ -1,3 +1,4 @@
+import { SOFTEN_FLASHES_HINT } from '../../render/calm';
 import { INTENSITY_NAMES, type WeatherIntensity } from '../../data/climate';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -552,7 +553,7 @@ function Controls({ game }: { game: Game }) {
             on={s.reduceFlashes}
             testid="reduce-flashes"
             label="Soften flashes"
-            hint="The atom bomb fades in place of a white flash, and the screen doesn’t shake"
+            hint={SOFTEN_FLASHES_HINT}
             set={(reduceFlashes) => set({ reduceFlashes })}
           />
         </div>

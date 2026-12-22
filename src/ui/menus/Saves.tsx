@@ -1,3 +1,4 @@
+import { saveFromScreen } from '../../client/saveOnce';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { deleteSlot, exportSave, newSlotId, readSlot, type SlotInfo } from '../../client/saves';
@@ -239,10 +240,7 @@ export function SaveScreen() {
   const [label, setLabel] = useState(game.world.stats.cityName);
   const [confirm, setConfirm] = useState<string | null>(null);
   const save = async (slot: string, name: string) => {
-    if (await game.saveTo(slot, name)) {
-      refresh();
-      game.closeScreen();
-    }
+    if (await saveFromScreen(game, slot, name)) refresh();
   };
   const { cityName, population, tick } = game.world.stats;
   const now = { cityName, population, tick };

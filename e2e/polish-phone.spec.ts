@@ -15,6 +15,11 @@ const PHONES: [string, string][] = [
   ['pixel', 'Pixel 7'],
 ];
 const ORIENTS: Orient[] = ['portrait', 'landscape'];
+/**
+ * Drawn in software a test here takes about four minutes, so there only the two tightest screens run; on the
+ * Mac's GPU (playwright.gpu.config.ts), a quarter of a minute each, all six do.
+ */
+const TIGHTEST = ['iphone portrait', 'se landscape'];
 
 const SETTINGS = { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' };
 
@@ -95,11 +100,16 @@ for (const [key, name] of PHONES)
   for (const orient of ORIENTS)
     test.describe(`${key} ${orient}`, () => {
       test.use(phoneInHand(name, orient));
+      test.skip(
+        ({ launchOptions }) =>
+          !TIGHTEST.includes(`${key} ${orient}`) && !launchOptions.args?.includes('--use-angle=metal'),
+        'the other phones run on the GPU',
+      );
 
       test(`a raid, a battle and a bomb leave the menu, the tools and their own cards in reach (${key} ${orient})`, async ({
         page,
       }) => {
-        test.setTimeout(420_000);
+        test.setTimeout(900_000);
         const errs = watchErrors(page);
         await settings(page, SETTINGS);
         const tag = `${key}-${orient}`;
@@ -184,7 +194,7 @@ for (const [key, name] of PHONES)
       });
 
       test(`a grown town: one sheet at a time, and every card whole (${key} ${orient})`, async ({ page }) => {
-        test.setTimeout(420_000);
+        test.setTimeout(900_000);
         const errs = watchErrors(page);
         await settings(page, SETTINGS);
         const tag = `${key}-${orient}`;

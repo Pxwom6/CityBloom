@@ -17,7 +17,8 @@ const COVERED: Record<string, string> = {
   'small button': '.btn.small',
   // A menu screen's (the menu refresh): its small buttons and its switches.
   'menu small button': '.mbtn.small',
-  'menu switch': '.mscreen input[role="switch"]',
+  // (A switch is pressed by its whole row, its label.)
+  'menu switch': '.mscreen label.mtoggle',
   'drop-down': 'select',
   'text field': 'input[type="text"]',
   'number field': 'input[type="number"]',

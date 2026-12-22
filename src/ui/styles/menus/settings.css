@@ -1,7 +1,10 @@
 /* Settings, the pause menu and Report a problem (the menu refresh, docs/plans/menu-refresh.md); the shared pieces are ../menus.css. */
 
-/* A phone's rule for plain tick boxes (main.css) is stronger than the switch's own size: put it back. */
-#ui .mscreen:is(.msettings, .mreport) input[role='switch'] {
+/*
+ * A phone's rule for plain tick boxes (main.css) is stronger than a switch's own size and squashed it to
+ * 20 px: put back, on every menu screen (this belongs with the switches in ../menus.css).
+ */
+#ui .mscreen input[role='switch'] {
   width: 2.9rem;
   height: 1.75rem;
 }
@@ -127,9 +130,12 @@
 .mset-row .mtoggle-text {
   flex: 1 1 9rem;
 }
-.mset-row.off .mtoggle-text,
-.mset-row.off .mtoggle-icon {
-  opacity: 0.55;
+/* A locked setting is dimmed, but not the line that says why. */
+.mset-group .mtoggle.off {
+  opacity: 1;
+}
+.mset-group .off :is(.mtoggle-icon, .mtoggle-text strong, input[role='switch']) {
+  opacity: 0.5;
 }
 .mset-row .segmented {
   flex: none;
@@ -294,10 +300,10 @@
 #ui:is([data-width='s'], [data-width='xs'], [data-phone]) .mset-tabs small {
   display: none;
 }
-#ui:is([data-width='xs'], [data-phone][data-orient='portrait']) .mset-qualities {
+#ui:is([data-width='xs'], [data-phone])[data-orient='portrait'] .mset-qualities {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-#ui:is([data-width='xs'], [data-phone][data-orient='portrait']) .mset-qualities .mpick-pic {
+#ui:is([data-width='xs'], [data-phone])[data-orient='portrait'] .mset-qualities .mpick-pic {
   aspect-ratio: 16 / 8;
 }
 /* The choices under their name, the width of the card, to press with a thumb. */
@@ -358,7 +364,7 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  min-height: 13.5rem;
+  min-height: clamp(9.5rem, calc(var(--vh) * 27), 13.5rem);
   margin: 0.6rem 0.6rem 0;
   border-radius: 16px;
   background: linear-gradient(180deg, #74b5e2 0%, #cfe6f3 62%, #84bd5e 62.5%, #6aa748 100%);

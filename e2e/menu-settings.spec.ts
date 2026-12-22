@@ -49,8 +49,17 @@ async function menuUp(page: Page): Promise<void> {
 
 const settingsNow = (page: Page) => page.evaluate(() => window.__game!.getShell().settings);
 
+/** The screen has finished coming in (it grows a little as it does, so its sizes mean nothing till then). */
+async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const screen = document.querySelector('.mscreen');
+    return !!screen && screen.getAnimations().every((a) => a.playState === 'finished');
+  });
+}
+
 /** What runs off the screen, is under 44 px to press (on a phone) or has its words cut. */
 async function misfits(page: Page): Promise<string[]> {
+  await settled(page);
   return page.evaluate(() => {
     const out: string[] = [];
     const onPhone = document.querySelector<HTMLElement>('#ui')!.dataset.phone !== undefined;
@@ -78,6 +87,7 @@ test('Settings: every setting under its tab, the keys, and the size of the inter
   await menuUp(page);
   await clickMain(page, 'main-settings');
   await expect(page.getByTestId('settings-tab-graphics')).toHaveAttribute('aria-selected', 'true');
+  await settled(page);
   const head = await page.locator('.mscreen-head').boundingBox();
   for (const tab of TABS) {
     await settingsTab(page, tab);
@@ -210,6 +220,9 @@ for (const orient of ['portrait', 'landscape'] as const) {
       await page.getByTestId('pause-report').tap();
       await page.getByTestId('report-shot').check();
       await page.getByTestId('report-what').tap();
+      // A switch keeps its shape: a phone's rule for tick boxes once squashed it to a 20 px square.
+      const knob = (await page.getByTestId('report-shot').boundingBox())!;
+      expect(knob.width / knob.height).toBeGreaterThan(1.5);
       expect(await misfits(page), 'report').toEqual([]);
       await expect(page.getByTestId('report-send')).toBeInViewport({ ratio: 1 });
     });

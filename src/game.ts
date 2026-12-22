@@ -854,6 +854,14 @@ export class Game {
   timelapseCard = false;
   /** That card is making a video: the city behind it is hardly drawn meanwhile (`frameLimit`). */
   makingVideo = false;
+  /** Its way out was pressed meanwhile: it stays, and says the video is still being made. */
+  timelapseWait = false;
+  /** Leave Make timelapse (its Back, Escape, the browser's Back), unless it is making a video. */
+  closeTimelapse(): void {
+    if (this.makingVideo) this.timelapseWait = true;
+    else this.timelapseCard = false;
+    this.notify();
+  }
   /** The player's own models, and friends' that came with a city or a room (M46). */
   readonly buildings = new MyBuildings();
   /** Models passed between players in a shared city (M46). */
@@ -2674,11 +2682,12 @@ export class Game {
   backGuard: BackGuard | null = null;
 
   /**
-   * The browser's Back in a city (`backGuard.ts`): close the screen on top, else what Escape does
-   * (leave the tool, close the panel, open the pause menu).
+   * The browser's Back in a city (`backGuard.ts`): close the screen on top or Make timelapse's card,
+   * else what Escape does (leave the tool, close the panel, open the pause menu).
    */
   back(): void {
     if (this.screen) this.closeScreen();
+    else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
   }
 

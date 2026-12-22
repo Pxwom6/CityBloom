@@ -69,7 +69,7 @@ export interface Followed {
   dark?: number;
   dry?: number;
   bins?: number;
-  /** They have left: the tick, and the street they lived on; `coast`: they were ready to, whatever becomes of the home. */
+  /** They have left: the tick, and the street they lived on; `coast`: for good, whatever becomes of the home. */
   gone?: { tick: number; from: string; coast?: boolean };
 }
 
@@ -166,7 +166,7 @@ const NEWS: ReadonlySet<DiaryKind> = new Set<DiaryKind>([
 ]);
 const NEWS_A_MONTH = 3;
 /** Months before the same words are fit to use again. */
-const FRESH = 30;
+const FRESH = 48;
 
 export const monthOf = (tick: number): number => dateOf(tick).totalMonths;
 
@@ -281,12 +281,14 @@ export function leave(
   write(town, f, 'movedAway', tick, {}, others);
 }
 
+/** Back within this many ticks, they had only been round the block. */
+const UNDONE = 12 * TICKS_PER_HOUR;
+
 /** They are back in the home they left: at once (a demolition undone), as though they had never gone. */
 function comeBack(town: Town, f: Followed, tick: number, others: readonly Followed[]): void {
   const left = f.gone!.tick;
   delete f.gone;
-  if (tick - left < 12 * TICKS_PER_HOUR)
-    f.diary = f.diary.filter((e) => e.kind !== 'movedAway' || e.tick < left);
+  if (tick - left < UNDONE) f.diary = f.diary.filter((e) => e.kind !== 'movedAway' || e.tick < left);
   else {
     delete f.work;
     write(town, f, 'cameBack', tick, {}, others);
@@ -311,8 +313,13 @@ export function watch(
   mem: Remembered,
   others: readonly Followed[],
 ): void {
-  if (f.gone) return;
   const b = town.world.buildings.get(f.id.home);
+  if (f.gone) {
+    // (A demolition undone: they never left.)
+    if (!f.gone.coast && b?.state === BState.Active && tick - f.gone.tick < UNDONE)
+      comeBack(town, f, tick, others);
+    return;
+  }
   if (!b || b.zone !== ZONE_R || b.state === BState.Abandoned || b.state === BState.Rubble)
     return leave(town, f, tick, others);
   // The power and the taps: written of once they are back, with how long it was.
@@ -530,7 +537,8 @@ export function review(
   }
   // Whoever is followed is the last of a home to go: only when there isn't room even for them.
   const before = others.filter((o) => o !== f && !o.gone && o.id.home === home && o.id.slot < slot).length;
-  if (!theirs || facts.pop <= before) return leave(town, f, tick, others);
+  if (!theirs) return leave(town, f, tick, others);
+  if (facts.pop <= before) return leave(town, f, tick, others, true);
   f.at = { x: facts.x, z: facts.z, street: town.street(facts.x, facts.z) };
   stepOn(town, f, facts, tick, others);
   quietMonth(town, f, facts, tick, others);

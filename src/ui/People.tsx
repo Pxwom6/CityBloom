@@ -406,9 +406,10 @@ export function HomePeople({ id }: { id: number }) {
   // Just introduced to one of them: they come to the door. (The last home's inspector is still up for a moment
   // after another is picked, and nobody there has been sent for.)
   useEffect(() => {
-    if (!people.introduced?.startsWith(`${id}.`)) return;
-    setFrom(0);
-    setWho(people.introduced);
+    const here = people.introduced;
+    if (here?.home !== id) return;
+    setFrom(here.slot - (here.slot % ROW));
+    setWho(personKey(here));
     people.introduced = null;
   }, [id, people.introduced]);
   if (!lifeReady('people') || game.readOnly) return null;

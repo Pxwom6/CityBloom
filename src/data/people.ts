@@ -353,7 +353,7 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
     on: /shops nearby/i,
     lines: [
       grown('I popped out for milk and came back with a lamp.'),
-      grown('The shops are two minutes away. My wages are one minute away.'),
+      adult('The shops are two minutes away. My wages are one minute away.'),
       kid('The shop has seven kinds of crisps.'),
     ],
   },
@@ -496,7 +496,10 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     grown('{age} today. I asked for no fuss and got exactly the right amount of fuss.'),
     grown('Turned {age}. There was cake. There is no longer cake.'),
     grown('{age} today, and I still can’t whistle.'),
-    grown('Happy birthday to me: {age}. I got socks. I’m at an age where I was pleased.'),
+    {
+      say: 'Happy birthday to me: {age}. I got socks. I’m at an age where I was pleased.',
+      who: ['adult', 'old'],
+    },
     grown('{age}! I don’t feel a day over yesterday.'),
     grown('My birthday. {age} candles is a lot of candles. The smoke alarm agreed.'),
     grown('Turned {age} on {street}. The neighbours sang, some of them the right song.'),
@@ -692,6 +695,7 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     kid('I planted a seed. I’ve checked it nine times today.'),
     kid('There are ducklings! There are SEVEN! I’ve named them all Gary.'),
     kid('I found a worm on {street} and moved it somewhere nicer.'),
+    teen('Revised in the garden. Mostly I revised the garden.'),
   ],
   summer: [
     grown('Sat outside until ten. {street} smelled of cut grass and somebody’s barbecue.'),
@@ -703,6 +707,7 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     kid('We had a water fight on {street}. I won, because I had the hose.'),
     kid('I learned to ride my bike on {street}! I haven’t learned to stop.'),
     kid('I stayed out until the street lamps came on. ALL of them.'),
+    teen('Did absolutely nothing all month, and I was brilliant at it.'),
   ],
   autumn: [
     grown('Swept the leaves on {street}. The wind put them back, only neater.'),
@@ -714,6 +719,7 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     kid('I found the best conker on {street}. I’m not telling you where I keep it.'),
     kid('I jumped in all the leaves on {street}. There was a puddle under one.'),
     kid('I’ve collected forty-one leaves. This one is the best one.'),
+    teen('New school shoes. I look like a solicitor from the ankles down.'),
   ],
   winter: [
     grown('Dark by teatime. Lit the lamps on {street}, or somebody did. Very cosy.'),
@@ -725,6 +731,7 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
     kid('I can see my breath! I’m a dragon.'),
     kid('I made paper snowflakes for all the windows, and next door’s windows.'),
     kid('I’m a sheep in the play. I’ve got one line. It’s “baa”.'),
+    teen('Dark when I got up, dark when I got in. Very dramatic of it.'),
   ],
   /** What was on their mind (`MIND`), kept as it was said. */
   thought: ['{said}'],

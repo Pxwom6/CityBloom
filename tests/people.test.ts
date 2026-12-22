@@ -323,9 +323,9 @@ describe('the people of a town', () => {
     expect(page.people.followed[0]!.gone).toBeTruthy();
     expect(page.lines()).toHaveLength(before.length + 1);
     expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
-    await page.play(HOURS_PER_DAY + 2);
+    await page.frame();
     expect(page.people.followed[0]!.gone).toBeUndefined();
-    expect(page.lines().slice(0, before.length)).toEqual(before);
+    expect(page.lines()).toEqual(before);
   });
 
   it('write of a power cut once it is over and how long it was, a fire, a school, and new neighbours', async () => {

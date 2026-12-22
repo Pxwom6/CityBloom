@@ -104,7 +104,7 @@ export class People implements LifePart {
   /** Whose diary the panel has open (`personKey`), or null: everybody's cards. */
   showing: string | null = null;
   /** Whoever the player was just introduced to: their home's inspector opens on them. */
-  introduced: string | null = null;
+  introduced: PersonId | null = null;
   /** Homes introductions have been to, so that each is to a new door. */
   private called = new Set<number>();
   /** The walker or car last looked at, and its trip: they may arrive while the player is reading. */
@@ -539,7 +539,7 @@ export class People implements LifePart {
     if (!who) return null;
     this.called.add(who.facts.id);
     this.goTo(who.facts, 130);
-    this.introduced = personKey(who.person.id);
+    this.introduced = who.person.id;
     this.game.select({ kind: 'building', id: who.facts.id });
     return who.person;
   }

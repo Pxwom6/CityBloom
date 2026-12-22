@@ -1,5 +1,8 @@
 import { UNIT, type RegionWarRules, type UnitKind } from './data/war';
 import { touchScreen, touchWords } from './client/touchWords';
+import { BattleFollow } from './client/battleFollow';
+import { DOME_NOTICES, buildingNotices } from './client/buildingNotices';
+import { ourSide, sideColours } from './render/sideColours';
 import { MapEditor } from './client/editor';
 import type { SimClient } from './client/simClient';
 import type { ClientWorld } from './client/world';
@@ -82,9 +85,10 @@ import { replayVerdict, type ReplayVerdict } from './client/regionHistory';
 import { BUILD_ID, IS_TEST_BUILD } from './config';
 import { isIOS } from './client/platform';
 import { markAlive } from './client/alive';
-import { frameCap, frameDue } from './client/frameCap';
+import { frameCap, frameDue, frameTurn } from './client/frameCap';
+import { PageAway } from './client/pageAway';
 import { forgetRegionSecret, keepRegionSecret } from './client/profile';
-import type { RegionBinding } from './sim/save';
+import type { RegionBinding, SaveMeta } from './sim/save';
 import { commandShape, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
 import type { PresenceMark } from './render/presence';
@@ -104,7 +108,8 @@ import { typingIn } from './client/keys';
 import { Presses } from './client/presses';
 import type { RoadTypeId } from './data/roads';
 import { atomBeats, blastSounds } from './render/atomFx';
-import { asSentence, nameInSentence, shelterSentence, unitsKnockedOut } from './ui/warWords';
+import { forceReportNotice, raidOverNotice } from './ui/raidWords';
+import { asSentence, nameInSentence, shelterSentence } from './ui/warWords';
 import { seasonNotice } from './ui/weather';
 import type { OverlayResult } from './sim/systems/overlays';
 import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
@@ -2037,25 +2042,9 @@ export class Game {
   }
 
   /** What a battle in the city left behind (M35). */
-  private battleReport(info: Record<string, number | string>): void {
-    const n = (v: unknown) => Number(v) || 0;
-    const plural = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
-    const head =
-      info.outcome === 'repelled'
-        ? `${String(info.from)}'s raid was beaten off`
-        : info.outcome === 'withdrew'
-          ? `${String(info.from)}'s force pulled back`
-          : `${String(info.from)}'s raiders struck their target and left`;
-    const parts: string[] = [];
-    if (n(info.collapsed)) parts.push(`${plural(n(info.collapsed), 'building')} knocked down`);
-    if (n(info.civics)) parts.push(`${plural(n(info.civics), 'city building')} to repair`);
-    if (n(info.lost)) parts.push(`${plural(n(info.lost), 'of our units', 'of our units')} knocked out`);
-    parts.push(`${n(info.theirLost) ? formatNumber(n(info.theirLost)) : 'none'} of theirs knocked out`);
-    this.notice(
-      'battleEnded',
-      `${head}: ${parts.join(', ')}. Crews are repairing the damage; the war room has the report.`,
-      info.outcome === 'repelled' ? 'ok' : 'info',
-    );
+  private battleReport(id: number, info: Record<string, number | string>): void {
+    const { text, tone } = raidOverNotice(info);
+    this.notice(`battleEnded:${id}`, text, tone);
   }
 
   /** What a disaster left behind, when it's over. */
@@ -2081,13 +2070,17 @@ export class Game {
 
   /** Turn sim events into notifications (DESIGN §5). */
   private onEvents(events: { kind: string; id: number; info?: Record<string, number | string> }[]): void {
+    const nameOf = (id: number) => {
+      const c = this.world.civics.get(id);
+      return nameInSentence((c && CIVIC.get(c.def)?.name) ?? 'building');
+    };
+    // City buildings hit or repaired: each by its own name, those of one moment in one line.
+    for (const n of buildingNotices(events, nameOf))
+      this.notice(n.key, n.text, n.tone, this.placeOf(n.at), n.toast);
     for (const e of events) {
       const at = this.placeOf(e.id);
       // (Said inside a sentence: "The enrichment plant is open!")
-      const civicName = () => {
-        const c = this.world.civics.get(e.id);
-        return nameInSentence((c && CIVIC.get(c.def)?.name) ?? 'building');
-      };
+      const civicName = () => nameOf(e.id);
       // The city's own bomb: a strike put to the room, a launch held, a bomb gone (`atomNotices.ts`).
       const atomEvent = atomEventNotice(e);
       if (e.kind === 'closed')
@@ -2127,8 +2120,6 @@ export class Game {
       } else if (e.kind === 'disaster') this.disasterNotice(e.id);
       else if (e.kind === 'disasterOver' && e.info) this.disasterReport(e.info);
       else if (e.kind === 'collapsed') this.notice('collapsed', 'A building collapsed.', 'bad', at, false);
-      else if (e.kind === 'civicDamaged')
-        this.notice(`civicDamaged`, `The ${civicName()} was damaged and is offline for repairs.`, 'bad', at);
       else if (e.kind === 'civicDestroyed') {
         const name = CIVIC.get(String(e.info?.def))?.name ?? 'building';
         const where = e.info ? { x: Number(e.info.x), z: Number(e.info.z) } : undefined;
@@ -2138,9 +2129,7 @@ export class Game {
           'bad',
           where,
         );
-      } else if (e.kind === 'civicRepaired')
-        this.notice('civicRepaired', `The ${civicName()} is repaired and back in service.`, 'ok', at, false);
-      else if (e.kind === 'season') {
+      } else if (e.kind === 'season') {
         // Seasons and weather (M22); under a nuclear winter (M40) the warm seasons stay cold.
         const text = seasonNotice(e.id, this.world.stats.weather.winter > 0);
         if (text) this.notice('season', text, 'info', undefined, true);
@@ -2257,7 +2246,7 @@ export class Game {
         this.audio?.play('raid');
       } else if (e.kind === 'battleEnded') {
         this.checkReplay(e.info ?? {});
-        this.battleReport(e.info ?? {});
+        this.battleReport(e.id, e.info ?? {});
       } else if (e.kind === 'forceArrived')
         this.notice(
           `force:${e.id}`,
@@ -2267,21 +2256,16 @@ export class Game {
           false,
         );
       else if (e.kind === 'expeditionReport') {
-        const i = e.info ?? {};
-        const lost = Number(i.lost) || 0;
-        const head =
-          i.outcome === 'raided'
-            ? `Our raid on ${String(i.to)} struck home: ${String(i.down)} of their targets knocked out`
-            : i.outcome === 'repelled'
-              ? `Our raid on ${String(i.to)} was beaten off`
-              : `Our force pulled back from ${String(i.to)}`;
-        this.notice(
-          `force:${e.id}`,
-          `${head}${lost ? `, and ${unitsKnockedOut(lost, 'our')}` : ''}. The war room has the report.`,
-          i.outcome === 'raided' ? 'ok' : 'info',
-        );
+        const { text, tone } = forceReportNotice(e.info ?? {});
+        this.notice(`force:${e.id}`, text, tone);
       } else if (e.kind === 'forceHome')
-        this.notice('forceHome', `Our force is home from ${String(e.info?.from)}.`, 'ok', undefined, false);
+        this.notice(
+          `forceHome:${e.id}`,
+          `Our force is home from ${String(e.info?.from)}.`,
+          'ok',
+          undefined,
+          false,
+        );
       // Diplomacy (M36): declarations, treaties, pacts, capitulations and conquests.
       else if (e.kind === 'diplomacy') {
         const what = String(e.info?.what ?? '');
@@ -2339,21 +2323,8 @@ export class Game {
           undefined,
           false,
         );
-      else if (e.kind === 'domeCharged')
-        this.notice(
-          'dome',
-          'The dome shield is charged: it will rise over the next battle in its mode.',
-          'ok',
-        );
-      else if (e.kind === 'domeRaised') this.notice('dome', 'The dome shield rises over the city!', 'ok');
-      else if (e.kind === 'domePopped') {
-        this.notice('dome', 'The dome shield has popped: it took all it could.', 'bad');
-      } else if (e.kind === 'domeFell')
-        this.notice(
-          'dome',
-          'The blackout drained the dome shield: it will charge again once power is back.',
-          'bad',
-        );
+      else if (DOME_NOTICES[e.kind])
+        this.notice(e.kind, DOME_NOTICES[e.kind]!.text, DOME_NOTICES[e.kind]!.tone);
       else if (e.kind === 'blackoutCharging')
         this.notice(
           `blackout:${e.id}`,
@@ -2771,17 +2742,19 @@ export class Game {
     this.saving = true;
     this.notify();
     try {
-      const s = await this.client.save();
+      const add: Partial<SaveMeta> = {};
       // A city in a shared region rejoins it when this save is opened again (M32); the binding is the
       // city's, so another city saved over this slot later doesn't inherit it (F6).
-      if (this.boundRegion) s.meta.region = { ...this.boundRegion };
+      if (this.boundRegion) add.region = { ...this.boundRegion };
       // The key its timelapse is kept under on this device goes with the city (M45).
-      if (this.timelapse.key) s.meta.timelapse = this.timelapse.key;
+      if (this.timelapse.key) add.timelapse = this.timelapse.key;
       // And the players' own models its buildings wear, so it opens anywhere with them (M46).
       const models = this.buildings.forSave(this.looksInCity());
-      if (models.length) s.meta.models = models;
+      if (models.length) add.models = models;
       // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
-      s.meta.city = this.city.id;
+      add.city = this.city.id;
+      // The worker makes the file itself: turning a big city into text and gzipping it here stopped the page.
+      const s = await this.client.savePacked(add);
       let info: SlotInfo;
       if (slot === AUTO) {
         info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
@@ -3238,6 +3211,29 @@ export class Game {
     return r;
   }
 
+  /** The page out of sight: a city played alone waits for it (`pageAway.ts`). */
+  readonly pageAway = new PageAway({
+    speed: () => this.speed,
+    playedAlone: () => this.playedAlone(),
+    run: (speed) => this.client.setSpeed(speed),
+    saveOnHide: () => this.saveOnHide(),
+    autosave: (now) => this.autosave(now),
+    say: (text) => this.toast(text, 'info', 4000),
+  });
+
+  /** Is this player the only one whose time runs with the city, and nothing under way that must go on? */
+  private playedAlone(): boolean {
+    const inMatch = this.match.active && !this.match.kept;
+    return (
+      this.mode === 'play' &&
+      !this.readOnly &&
+      !this.net &&
+      !this.region &&
+      !inMatch &&
+      !(this.makingVideo && this.timelapseCard)
+    );
+  }
+
   setSpeed(speed: Speed): void {
     // A quick match runs at one speed for everyone, and nothing stops its clock (M43).
     if (this.match.active && !this.match.kept) return;
@@ -3247,7 +3243,7 @@ export class Game {
       return;
     }
     this.speed = speed;
-    this.client.setSpeed(speed);
+    if (!this.pageAway.waits) this.client.setSpeed(speed);
     this.notify();
   }
 
@@ -3308,31 +3304,26 @@ export class Game {
     location.href = back ? `${location.pathname}?load=${encodeURIComponent(back)}` : location.pathname;
   }
 
-  /** Look at the battle in the city (M35): the middle of its units, from far enough to see them. */
+  /** The camera staying with the fighting (`followBattle`). */
+  readonly battleFollow = new BattleFollow();
+
+  /** Look at the battle in the city (M35), and stay with it: the raiders still in it, close enough to see. */
   followBattle(): void {
-    const f = this.world.battle;
-    if (!f?.units.length) {
-      this.openPanel('war');
-      return;
-    }
-    // The attackers still in it (where the fighting is), else whoever is left; the toy units are
-    // small, so close in on the middle of the group nearest its centre.
-    const live = f.units.filter((u) => u.state !== 2);
-    const attackers = live.filter((u) => u.side === 0);
-    const list = attackers.length ? attackers : live.length ? live : f.units;
-    let x = list.reduce((a, u) => a + u.x, 0) / list.length;
-    let z = list.reduce((a, u) => a + u.z, 0) / list.length;
-    const near = [...list].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
-    const core = near.slice(0, Math.max(1, Math.ceil(near.length * 0.6)));
-    x = core.reduce((a, u) => a + u.x, 0) / core.length;
-    z = core.reduce((a, u) => a + u.z, 0) / core.length;
-    const spread = Math.max(...core.map((u) => Math.hypot(u.x - x, u.z - z)));
-    const cur = this.renderer.controller.goal;
+    const c = this.renderer.controller;
     this.following = 0;
-    this.renderer.controller.setPose(
-      { x, z, distance: Math.min(420, Math.max(120, spread * 1.8 + 80)), yaw: cur.yaw, tilt: cur.tilt },
-      false,
-    );
+    const view = this.battleFollow.start(this.world.battle, c.goal);
+    if (view) {
+      c.setPose(view, false);
+      this.battleFollow.sent(c.goal);
+    } else this.openWarRoom('reports');
+    this.notify();
+  }
+
+  /** The battle bar's button: follow the fighting, or stop. */
+  toggleBattleFollow(): void {
+    if (!this.battleFollow.on) return this.followBattle();
+    this.battleFollow.stop();
+    this.notify();
   }
 
   /** Fly to a building or city building by id. */
@@ -3512,8 +3503,8 @@ export class Game {
     this.updateSettings({ backupAt: Date.now() });
   }
 
-  /** When the last frame was drawn (ms), for the frame cap (M49). */
-  private drawnAt = -Infinity;
+  /** The last drawn frame's place in the frame cap's schedule (ms, `frameTurn`; M49). */
+  private frameAt = -Infinity;
   /** When the player last pointed, tapped, scrolled or pressed a key (ms; M49's still scenes). */
   lastInputAt = 0;
   /**
@@ -3547,8 +3538,9 @@ export class Game {
 
   /** Is a frame due at `now` (the animation frame's time)? The first-launch check times every frame. */
   frameDue(now: number): boolean {
-    if (!frameDue(now, this.drawnAt, this.graphicsCheck ? 0 : this.frameLimit(now))) return false;
-    this.drawnAt = now;
+    const cap = this.graphicsCheck ? 0 : this.frameLimit(now);
+    if (!frameDue(now, this.frameAt, cap)) return false;
+    this.frameAt = frameTurn(now, this.frameAt, cap);
     return true;
   }
 
@@ -3564,6 +3556,14 @@ export class Game {
       w.displayTick = Math.min(next, w.stats.tick + 8);
     }
     if (this.photo) this.photoFrame(dt);
+    if (this.battleFollow.on) {
+      const c = this.renderer.controller;
+      const view = this.battleFollow.aim(w.battle, c.goal);
+      if (view) {
+        c.setPose(view, false);
+        this.battleFollow.sent(c.goal);
+      } else this.notify();
+    }
     this.presenceFrame(now);
     if (this.net) this.roomModels.frame(now);
     const check = this.graphicsCheck?.frame(now, document.visibilityState === 'visible');
@@ -3585,9 +3585,17 @@ export class Game {
     if (w.forces && now - this.ownerAt > 1000) {
       this.ownerAt = now;
       const host = this.net?.session.players.find((p) => p.host);
+      const units = this.renderer.units;
       // (In a region, the colour the region has it by, which may not be the one asked for.)
       const mine = this.region?.view?.cities.find((c) => c.slot === this.region!.slot)?.color;
-      this.renderer.units.owner = this.net ? (host?.color ?? 0) : (mine ?? storedProfile()?.color ?? 0);
+      units.owner = this.net ? (host?.color ?? 0) : (mine ?? storedProfile()?.color ?? 0);
+      // Watching a battle in another town: that town's units wear its colour, not this player's.
+      const seen = this.viewing?.record;
+      units.ours = ourSide(seen ?? null);
+      units.townColour =
+        seen && units.ours !== 1
+          ? sideColours(units.ours, units.mine, [seen.input.attacker, seen.input.defender])[1]
+          : null;
     }
     if (this.mode !== 'menu') this.atomFrame(now);
     // A timelapse frame, when one is due, drawn before the player's own (M45).

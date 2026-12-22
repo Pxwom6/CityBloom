@@ -18,6 +18,8 @@ const WALK_WORK = 900;
 const MAX = 240;
 /** Walking pace in metres per tick (1.4 m/s on the same time scale as vehicles). */
 const PACE = 1.4 * VEHICLE_SPEED_SCALE;
+/** Ticks a walker takes to be indoors once a battle reaches its street. */
+const GO_IN = 8;
 
 const SHIRTS = ['#c94c4c', '#3f6fb5', '#e8c547', '#4f9a6a', '#e07b39', '#8e5bb5', '#f2f2ef', '#2b2d31'].map(
   (h) => new Color(h),
@@ -36,6 +38,8 @@ export interface Walker {
   y: number;
   z: number;
   heading: number;
+  /** On its way in from a street a battle has emptied: 0 to 1, and gone. */
+  indoors?: number;
 }
 
 function reversed(legs: Leg[]): Leg[] {
@@ -71,6 +75,8 @@ export class PedestrianRenderer {
   /** Share of the full crowd to show (graphics quality). */
   crowd = 1;
   walkers: Walker[] = [];
+  /** Streets a battle has emptied (`BattleStreets`): nobody sets out along one, and who is there goes in. */
+  closedStreets: ReadonlySet<number> = new Set();
   private mesh: InstancedMesh;
   private shirts: InstancedMesh;
   private nextId = 1;
@@ -157,6 +163,7 @@ export class PedestrianRenderer {
     if (trip.purpose === 'work') back = hour >= 13 || hour < 4 ? Math.random() < 0.85 : Math.random() < 0.15;
     else back = Math.random() < 0.5;
     const legs = back ? reversed(trip.legs) : trip.legs;
+    if (this.closedStreets.size && legs.some((l) => this.closedStreets.has(l.seg))) return;
     // Start somewhere along the route inside the view so the street fills straight away.
     const w: Walker = {
       id: this.nextId++,
@@ -234,6 +241,8 @@ export class PedestrianRenderer {
       const l = w.legs[w.leg]!;
       const seg = this.world.netState.segments.get(l.seg);
       if (!seg) continue;
+      if (this.closedStreets.has(l.seg)) w.indoors = (w.indoors ?? 0) + dt / GO_IN;
+      if ((w.indoors ?? 0) >= 1) continue;
       const rt = ROAD_TYPES[seg.type];
       const curve = net.curve(l.seg);
       const dir = l.s1 >= l.s0 ? 1 : -1;
@@ -267,6 +276,7 @@ export class PedestrianRenderer {
       w.y = this.heightOn(l.seg, sArc, w.x, w.z) + (rt.sidewalk > 0 ? 0.34 : 0.2);
       this.p.set(w.x, w.y + bob, w.z);
       this.q.setFromAxisAngle(this.up, -w.heading);
+      this.s.setScalar(1 - (w.indoors ?? 0));
       this.m.compose(this.p, this.q, this.s);
       this.mesh.setMatrixAt(n, this.m);
       this.shirts.setMatrixAt(n, this.m);

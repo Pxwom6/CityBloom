@@ -4507,6 +4507,18 @@ body {
   color: var(--color-negative);
   font-size: var(--font-size-sm);
 }
+/* A raid on its way, above the war room's map. */
+.war-incoming {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-negative) 12%, transparent);
+  font-size: var(--font-size-sm);
+}
+/* What a building would do if it were manned and powered. */
+.war-idle {
+  opacity: 0.6;
+}
 .war-reasons {
   font-size: var(--font-size-sm);
   padding-left: var(--space-4);
@@ -4697,6 +4709,13 @@ body {
   font-size: var(--font-size-sm);
   white-space: nowrap;
 }
+/* (A pointer over it turned it white, its white words with it.) */
+@media (hover: hover) {
+  .raid-chip:hover {
+    background: color-mix(in srgb, var(--color-negative) 88%, #000);
+    border-color: transparent;
+  }
+}
 .raid-chip strong {
   font-variant-numeric: tabular-nums;
 }
@@ -4715,6 +4734,8 @@ body {
 }
 .battle-bar {
   position: absolute;
+  /* (Over the street names, which slid across it for the whole battle.) */
+  z-index: var(--z-hud);
   /* (Below a top bar of two rows too: a tablet in a room.) */
   top: max(calc(var(--space-6) + 3.6rem), calc(var(--topbar-height) + var(--space-5)));
   left: 50%;
@@ -4739,9 +4760,6 @@ body {
   height: 0.7rem;
   border-radius: 50%;
   vertical-align: -0.05rem;
-}
-.battle-side i.ours {
-  background: var(--color-accent);
 }
 .battle-vs {
   color: var(--color-text-muted);
@@ -4773,7 +4791,20 @@ body {
 .battle-target .bar span {
   display: block;
   height: 100%;
+  background: var(--color-positive);
+}
+.battle-target .bar[data-tone='warn'] span {
+  background: var(--color-warning);
+}
+.battle-target .bar[data-tone='bad'] span {
   background: var(--color-negative);
+}
+.battle-after {
+  color: var(--color-text-muted);
+}
+/* (A phone has no room for the line: the bars and their names say it.) */
+#ui[data-phone] .battle-after {
+  display: none;
 }
 .battle-actions {
   display: flex;
@@ -4943,6 +4974,7 @@ body {
 }
 .viewer-bar {
   position: fixed;
+  z-index: var(--z-hud);
   bottom: 1rem;
   left: 50%;
   transform: translateX(-50%);

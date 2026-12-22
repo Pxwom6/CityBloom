@@ -756,7 +756,10 @@ function CivicInspector({ id }: { id: number }) {
         if (c && c.damage > 0)
           return (
             <div class="warn" data-testid="inspector-damage">
-              Damaged: out of action while it's repaired ({c.damage} h left).
+              {d.produces.some((p) => p.utility === 'power')
+                ? 'Hit in a raid: it gives half its power while it’s repaired'
+                : 'Damaged: out of action while it’s repaired'}{' '}
+              ({calendarSpan(c.damage)} left).
             </div>
           );
         return null;

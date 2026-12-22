@@ -101,7 +101,9 @@ describe('M37 superweapons in forces', () => {
     );
     const boat = add('patrolboat');
     s.war!.units.delete(whale);
-    expect(refusal(sim, sendCmd([boat], rival.id, 'sea'))).toBe(`${rival.name} has no coast to come from`);
+    expect(refusal(sim, sendCmd([boat], rival.id, 'sea'))).toBe(
+      `${rival.name} is inland: no ship can reach it`,
+    );
     rival.kind = 'resort';
     expect(refusal(sim, sendCmd([boat], rival.id, 'sea'))).toBeNull();
   });

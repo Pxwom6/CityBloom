@@ -6,6 +6,10 @@ import { isMac } from './platform';
 import { ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
 import { LONG_COMMUTE, TRAM } from '../data/balance';
 import { RAIDS } from '../data/battle';
+import { BEACH } from '../data/waterLife';
+import { FESTIVALS } from '../data/festivals';
+import { lifeReady } from '../data/cityLife';
+import type { MapPreset } from '../data/world';
 import type { CameraPose } from '../render/camera';
 import type { Screen } from '../game';
 
@@ -69,6 +73,9 @@ function hasLinkedRoad(g: Game): boolean {
 }
 
 const pop = (g: Game) => g.world.stats.population;
+/** Has the city ever had this many residents (or may it build everything)? */
+const reached = (g: Game, residents: number): boolean =>
+  g.world.stats.unlockAll || g.world.stats.peak >= residents;
 
 /** The end of the highway, where a town starts. */
 function highwayEnd(g: Game): Partial<CameraPose> | null {
@@ -97,16 +104,31 @@ function burning(g: Game): { x: number; z: number } | null {
 
 const SERVICE_MAPS = new Set(['fire', 'police', 'health', 'education']);
 
+/** The first card's words, by the land there is (`TutorialStep.instead`): "This valley is" by default. */
+const welcome = (land: string) => ({
+  text:
+    `${land} yours to build. Drag to move around, right-drag to turn, scroll to zoom. ` +
+    'Settlers arrive along the highway.',
+  touch:
+    `${land} yours to build. Drag a finger to move around, pinch to zoom, twist two fingers to ` +
+    'turn. Settlers arrive along the highway.',
+});
+/** The land a city stands on: a player's own map is just "this land", whatever it was made from. */
+const onLand = (g: Game, preset: MapPreset | 'own'): boolean =>
+  g.world.stats.map ? preset === 'own' : g.world.options.preset === preset;
+
 export const TUTORIAL: TutorialStep[] = [
   {
     id: 'welcome',
     title: 'Welcome, Mayor',
-    text:
-      'This valley is yours to build. Drag to move around, right-drag to turn, scroll to zoom. ' +
-      'Settlers arrive along the highway.',
-    touch:
-      'This valley is yours to build. Drag a finger to move around, pinch to zoom, twist two fingers to ' +
-      'turn. Settlers arrive along the highway.',
+    ...welcome('This valley is'),
+    instead: [
+      { when: (g) => onLand(g, 'own'), ...welcome('This land is') },
+      { when: (g) => onLand(g, 'islands'), ...welcome('These islands are') },
+      { when: (g) => onLand(g, 'desert'), ...welcome('This desert is') },
+      { when: (g) => onLand(g, 'coast'), ...welcome('This coast is') },
+      { when: (g) => onLand(g, 'lakes'), ...welcome('This lakeland is') },
+    ],
     camera: highwayEnd,
   },
   {
@@ -153,6 +175,14 @@ export const TUTORIAL: TutorialStep[] = [
       'Place a water pump where the ground water is good (the tool shows it). Then septic tanks for ' +
       'the sewage, away from homes.',
     target: 'tool-water',
+    instead: [
+      {
+        when: (g) => g.world.stats.weather.climate === 'arid',
+        text:
+          'There is little water under a desert. Place a river pump on the river’s bank, or two pumps where ' +
+          'the tool shows most. Then septic tanks for the sewage, away from homes.',
+      },
+    ],
     done: (g) =>
       hasCivic(g, (d) => d === 'pump' || d === 'riverpump') &&
       hasCivic(g, (d) => d === 'septic' || d === 'outflow' || d === 'treatment'),
@@ -918,6 +948,66 @@ export const TIPS: Tip[] = [
       'Big projects unlocked (the crane button): a stadium, a solar tower and a convention centre. Each is ' +
       'built in stages over months, paid for as each stage starts, and gives the city a lasting perk.',
     when: (g) => g.world.stats.peak >= 20_000 && !g.world.options.sandbox,
+  },
+  // City Life.
+  {
+    // The first issue is out.
+    id: 'paper',
+    text:
+      'Your town has a newspaper. It comes out at the end of every month, and prints only what really ' +
+      'happened, biscuits aside. The newspaper button in the top bar opens it; Share makes a picture of the page.',
+    when: (g) => lifeReady('paper') && g.life.paper.issues.length > 0,
+  },
+  {
+    // Big enough to hold a festival, somewhere to hold it, and none chosen.
+    id: 'festivals',
+    text:
+      'The town is big enough to celebrate. The City panel’s Festivals tab (P) has the year: choose one, ' +
+      'small or big, and the park to hold it in. It comes round every year after that, and the neighbours ' +
+      'come too.',
+    when: (g) =>
+      lifeReady('festivals') &&
+      reached(g, Math.min(...FESTIVALS.map((f) => f.shows.small.unlockPopulation))) &&
+      hasCivic(g, (d, cat) => cat === 'parks' && !CIVIC.get(d)?.leisure) &&
+      !g.world.stats.festivals?.next,
+  },
+  {
+    id: 'team',
+    text:
+      'Your stadium has a team. It plays six times a year, for the league and then for a cup, and the ' +
+      'results are in the City panel’s Festivals tab (P). Back the team there and it plays better, and ' +
+      'shares its gate money.',
+    when: (g) =>
+      lifeReady('festivals') &&
+      !g.challengeDef &&
+      [...g.world.civics.values()].some((c) => c.def === 'stadium' && c.stage === undefined),
+  },
+  {
+    // One pier, and no line yet.
+    id: 'ferry',
+    text:
+      'A ferry needs somewhere to go: build a second pier on the same water, and the boats start by ' +
+      'themselves. It pays where the way round by road is long, or in place of a bridge that is always full.',
+    when: (g) => hasCivic(g, (d) => !!CIVIC.get(d)?.ferry),
+  },
+  {
+    id: 'beach',
+    text:
+      `Your beach is open. It fills up on dry days over ${BEACH.warm}°C, and people like to live near it. ` +
+      'Keep sewage outflows, factories and landfills away from the sand: dirty water shuts it.',
+    when: (g) => !!g.world.beach,
+  },
+  {
+    // The desert, once there are pumps, or nobody has any water yet.
+    id: 'desertWater',
+    text:
+      'There is little water under a desert, and less after a dry spell. A river pump (Water) on the ' +
+      'river’s bank gives as much as three or four ground pumps and minds no drought. Watch the forecast ' +
+      'too: a storm over the mesas sends a flood down the dry riverbeds.',
+    when: (g) =>
+      g.world.stats.weather.climate === 'arid' &&
+      g.world.stats.population > 60 &&
+      !hasCivic(g, (d) => d === 'riverpump'),
   },
   {
     // Hearing about problems (M41): once a player has been at it a while, where to say something's wrong.

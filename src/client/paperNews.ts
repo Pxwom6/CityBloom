@@ -570,7 +570,7 @@ export function gatherNews(m: MonthNews): NewsItem[] {
   for (const p of [...m.people.slice(turn), ...m.people.slice(0, turn)])
     add(
       'person',
-      p.gone ? 36 : 26,
+      p.gone ? 36 : 20,
       { name: p.name, line: p.line },
       { ...(p.at ? { at: p.at } : {}), span: 90, tags: [p.gone ? 'gone' : 'here'] },
     );
@@ -833,7 +833,9 @@ function fromEvents(m: MonthNews, add: Add): void {
   if (share('storm') >= 0.1) add('weather', 25, degrees, { tags: ['storm'] });
   if (share('snow') >= 0.12 || m.world.stats.weather.snow >= 0.4)
     add('weather', 31, degrees, { tags: ['snow'] });
-  if (share('heat') >= 0.15) add('weather', 29, degrees, { tags: ['heat'] });
+  // (What the sim calls a heatwave may be a mild day in winter: it is news when it was hot.)
+  if (share('heat') >= 0.15 && log.high >= (isWarm(climate) ? 33 : 26))
+    add('weather', 29, degrees, { tags: ['heat'] });
   if (share('fog') >= 0.3) add('weather', 20, degrees, { tags: ['fog'], span: 90 });
   if (climate === 'arid' && share('rain') >= 0.12) add('weather', 27, degrees, { tags: ['downpour'] });
   else if (share('rain') >= 0.4) add('weather', 17, degrees, { tags: ['rain'] });

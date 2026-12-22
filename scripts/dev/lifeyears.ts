@@ -94,7 +94,7 @@ while (k < first + months) {
   );
   for (const s of stickers) book[s.id] = k;
   const people = page.people.followed.flatMap((f) => {
-    const e = f.diary.filter((x) => x.tick >= closed.start.tick && x.kind !== 'met').at(-1);
+    const e = f.diary.filter((x) => dateOf(x.tick).totalMonths === k && x.kind !== 'met').at(-1);
     const line = e && diaryText(e);
     if (!line) return [];
     const p = page.people.person(f.id);

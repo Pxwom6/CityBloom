@@ -52,6 +52,7 @@ export function placeInTown(sim: Sim, def: string, roads: readonly string[]): nu
  */
 export function finishTown(sim: Sim): { said: string[]; sand: Vec2 | null; foul: () => number | null } {
   const said: string[] = [];
+  if (sim.state.cityName === 'careful') sim.state.cityName = sim.state.options.cityName = 'Ashford';
   sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
   sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 9_000_000 });
   const stands = (def: string) => [...sim.state.civics.values()].some((c) => c.def === def);

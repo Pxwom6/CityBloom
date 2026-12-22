@@ -32,7 +32,7 @@ import {
 } from '../data/paperSmalls';
 import { seasonOf, type WeatherKind } from '../data/climate';
 import { FESTIVAL } from '../data/festivals';
-import { calendarMonth } from '../sim/time';
+import { calendarMonth, dateOf } from '../sim/time';
 import type { BudgetReport, BuildingDetails, CityStats, FrameDiff, Query } from '../sim/protocol';
 import type { FestivalsReport } from '../sim/systems/festivals';
 import type { SaveMeta } from '../sim/save';
@@ -308,7 +308,9 @@ export function furnish(
   const s = world.stats;
   const roll = (what: number) => pick(seed, issue.month, what);
   const kind = mainWeather(log);
-  const skies = rested(SKIES[kind], (w) => before.findIndex((i) => i.weather?.words === w));
+  const skies = rested(SKIES[kind === 'heat' && log.high < 26 ? 'clear' : kind], (w) =>
+    before.findIndex((i) => i.weather?.words === w),
+  );
   const to = outlook(s, issue.month);
   // (Nobody needs the other glove in a month that will be warm all the same.)
   const next = OUTLOOK[to === 'colder' && log.low >= 14 ? 'cooler' : to];
@@ -752,7 +754,7 @@ export class Paper implements LifePart {
           tick,
           no: (before[0]?.no ?? 0) + 1,
           before,
-          people: this.followedNews(log),
+          people: this.followedNews(month),
           stickers: this.keeps ? game.life.stickers.wonBetween(log.since, Date.now()) : [],
         },
       );
@@ -783,11 +785,12 @@ export class Paper implements LifePart {
   }
 
   /** What happened this month to the residents the player follows, from their diaries. */
-  private followedNews(log: MonthLog): MonthNews['people'] {
+  private followedNews(month: number): MonthNews['people'] {
     if (!lifeReady('people')) return [];
     const { people } = this.game.life;
     return people.followed.flatMap((f) => {
-      const e = f.diary.filter((x) => x.tick >= log.start.tick && x.kind !== 'met').at(-1);
+      // (The new month's first entries, a birthday say, are there already: they are for the next issue.)
+      const e = f.diary.filter((x) => dateOf(x.tick).totalMonths === month && x.kind !== 'met').at(-1);
       const line = e && diaryText(e);
       if (!line) return [];
       const p = people.person(f.id);

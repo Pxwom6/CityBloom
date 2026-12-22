@@ -94,6 +94,7 @@ describe('the words', () => {
       'leftSchool',
       'job',
       'jobAway',
+      'jobBack',
       'promoted',
       'laidOff',
     ];

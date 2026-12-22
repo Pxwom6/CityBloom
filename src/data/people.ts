@@ -454,6 +454,7 @@ export type DiaryKind =
   | 'leftSchool'
   | 'job'
   | 'jobAway'
+  | 'jobBack'
   | 'promoted'
   | 'laidOff'
   | 'workShut'
@@ -571,6 +572,11 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
   jobAway: [
     grown('Found work in the next town. The sandwiches are better there. I’ve told no one.'),
     grown('Working over in the next town now. I wave at our sign on the way out.'),
+  ],
+  jobBack: [
+    grown('Back at the {place} on {street}. Same mug. Somebody’s adjusted my chair.'),
+    grown('The {place} has asked me back! They’d kept my mug. I’d kept their stapler.'),
+    grown('I’ve got my old job back at the {place}. We all pretended I’d been on holiday.'),
   ],
   promoted: [
     grown('They’re making the {place} bigger, and I’ve been promoted. New badge, same stairs.'),
@@ -943,6 +949,9 @@ export const DIARY: Record<DiaryKind, readonly Line[]> = {
 export const DIARY_FACTS: Partial<Record<DiaryKind, readonly string[]>> = {
   birthday: ['street', 'age'],
   job: ['street', 'place', 'a'],
+  jobBack: ['street', 'place'],
+  /** (Where it was, for when they are asked back.) */
+  laidOff: ['street', 'place', 'at'],
   promoted: ['street', 'place'],
   workShut: ['street', 'place'],
   workFire: ['street', 'place'],

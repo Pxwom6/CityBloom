@@ -1859,6 +1859,13 @@ tell(
   ['News of {name}', '{line} Anybody who knows {name} is asked not to make a fuss.'],
   ['Round our way: {name}', '{line} The {paper} had it from three people before breakfast.'],
   ['{name}: an update', '{line} That is all we know, and we stood outside for some time.'],
+  ['A word from {name}', '{line} We had asked about the drains, but took this down instead.'],
+  ['{name} speaks', '{line} The {paper} asked {name} for more, and was given a biscuit.'],
+  ['Overheard, and written down', '{line} It was {name} who said it, and who thought that we had gone.'],
+  [
+    '{name}, everybody',
+    '{line} Readers who would like to hear more are asked to form a queue. There is no need for one, but {name} would love it.',
+  ],
   [
     'Seen and heard',
     '{line} {name} has been told that this would be in the paper, and has bought four copies.',

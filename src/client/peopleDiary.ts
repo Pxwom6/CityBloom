@@ -460,7 +460,8 @@ function tell(
     case 'weather': {
       // (By their place in `WEATHER_KINDS`: 3 a storm, 4 snow, 6 a heatwave.)
       const kind = ({ 3: 'storm', 4: 'snow', 6: 'heat' } as const)[e.id as 3 | 4 | 6];
-      if (!kind || !half(2)) return null;
+      // (A heatwave in the middle of winter has nobody's feet in the washing-up bowl.)
+      if (!kind || !half(2) || (kind === 'heat' && w.stats.weather.temp < 24)) return null;
       return kind === 'heat' && sunny(town, f) ? [{ kind: 'beachDay' }, { kind }] : { kind };
     }
     case 'milestone': {
@@ -671,21 +672,22 @@ function stepOn(town: Town, f: Followed, facts: HomeFacts, tick: number, others:
       const place = at === null ? null : jobPlace(town, at);
       if (at === null || !place) return;
       f.work = at;
+      const where = { place: placeName(town, at) ?? 'place', street: streetOf(town, at) };
+      const left = f.diary.findLast((e) => e.kind === 'laidOff')?.facts;
+      const back = left?.place === where.place && left.at === where.street;
       write(
         town,
         f,
-        'job',
+        back ? 'jobBack' : 'job',
         tick,
-        {
-          a: withArticle(jobAt(town, p, place)),
-          place: placeName(town, at) ?? 'place',
-          street: streetOf(town, at),
-        },
+        back ? where : { a: withArticle(jobAt(town, p, place)), ...where },
         others,
       );
-    } else if (!hasWork(town, p, facts, 0.1) && since(f, tick, 'job', 'jobAway', 'met') >= 4) {
+    } else if (!hasWork(town, p, facts, 0.1) && since(f, tick, 'job', 'jobAway', 'jobBack', 'met') >= 4) {
+      const place = f.work > 0 ? placeName(town, f.work) : null;
+      const was: DiaryEntry['facts'] = place ? { place, at: streetOf(town, f.work) } : {};
       f.work = NO_WORK;
-      write(town, f, 'laidOff', tick, {}, others);
+      write(town, f, 'laidOff', tick, was, others);
     }
     return;
   }

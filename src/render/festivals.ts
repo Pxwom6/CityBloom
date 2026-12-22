@@ -648,7 +648,8 @@ export class FestivalEffects {
     );
     this.crowd.begin();
     if (near && f.distance < CROWD_FAR && away < CROWD_FAR) this.mingle(fair, f, here, still);
-    this.crowd.end(this.show);
+    // (The parade's flags hang still too.)
+    this.crowd.end(still ? 0 : this.show);
     if (plan.band && this.calm.moving && away < HEARD.band && f.distance < 420 && f.time > this.bandAt) {
       this.bandAt = f.time + 7.2;
       this.onSound?.('fairBand');

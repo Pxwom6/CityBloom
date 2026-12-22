@@ -1,4 +1,4 @@
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FESTIVALS, KITS, LEAGUE, clubOf, type FestivalId } from '../src/data/festivals';
 import type { ClientWorld } from '../src/client/world';
@@ -134,8 +134,8 @@ describe('the fair, laid out', () => {
 });
 
 describe('the fair, drawn', () => {
-  function effects(s: Streets, quality: 'high' | 'phone' = 'high') {
-    const fx = new FestivalEffects(s.world, new Calm(() => false), () => false);
+  function effects(s: Streets, quality: 'high' | 'phone' = 'high', still = false) {
+    const fx = new FestivalEffects(s.world, new Calm(() => still), () => still);
     fx.quality = FESTIVAL_QUALITY[quality];
     fx.flow = s.flow;
     const camera = new PerspectiveCamera(45, 1.6, 1, 5000);
@@ -182,6 +182,41 @@ describe('the fair, drawn', () => {
     expect(fx.guests).toBeNull();
     expect([fx.stats.crowd, fx.stats.stalls, fx.stats.sparks]).toEqual([0, 0, 0]);
   }, 60_000);
+
+  it('its parade goes up the street and back; with less motion asked for it stands there, flags and all', () => {
+    const run = (still: boolean) => {
+      const { s, now } = fair('midsummer', 'big');
+      const { fx, draw } = effects(s, 'high', still);
+      fx.flow = null;
+      const flags = () => {
+        draw(now, 0);
+        const m = fx.group.getObjectByName('festival-flags') as InstancedMesh;
+        return [...(m.instanceMatrix.array as Float32Array)].slice(0, m.count * 16);
+      };
+      for (let i = 0; i < 200; i++) s.step(1);
+      const first = flags();
+      for (let i = 0; i < 25; i++) s.step(1);
+      return { first, then: flags(), street: laid(s.world, now).site.street! };
+    };
+    const moving = run(false);
+    expect(moving.first.length).toBeGreaterThan(16);
+    expect(moving.then).not.toEqual(moving.first);
+    const still = run(true);
+    expect(still.first.length).toBe(moving.first.length);
+    expect(still.then).toEqual(still.first);
+    // In the middle of the street, all of them in it, facing one way.
+    const { street } = still;
+    const along = Array.from({ length: still.first.length / 16 }, (_, k) =>
+      street.curve.project({ x: still.first[k * 16 + 12]!, z: still.first[k * 16 + 14]! }),
+    );
+    for (const p of along) {
+      expect(p.s).toBeGreaterThan(street.from);
+      expect(p.s).toBeLessThan(street.to);
+      expect(p.d).toBeLessThan(street.half);
+    }
+    const mid = along.reduce((n, p) => n + p.s, 0) / along.length;
+    expect(Math.abs(mid - (street.from + street.to) / 2)).toBeLessThan(6);
+  });
 
   it('costs a phone a third of what it costs High, and never more than a quality may have', () => {
     for (const k of ['sparks', 'lights', 'crowd', 'stands'] as const)

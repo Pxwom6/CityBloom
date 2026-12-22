@@ -101,7 +101,7 @@ function watchTick(): boolean {
   if (s.tick >= w.end) {
     w.done = true;
     speed = 0;
-    const hash = s.hash();
+    const hash = s.runHash();
     const score = challengeScoreNow(s);
     post({ type: 'runDone', ok: hash === w.hash && score === w.score, hash, score, tick: s.tick });
     return false;
@@ -115,6 +115,8 @@ let lockstep: Lockstep | null = null;
 let player = 0;
 let applied: Applied[] = [];
 let lastChecksum = 0;
+/** The tick of the last frame the page was sent: it has heard the city's news up to there. */
+let toldTick = 0;
 
 function post(msg: WorkerToMain, transfer: Transferable[] = []): void {
   ctx.postMessage(msg, transfer);
@@ -208,6 +210,7 @@ function flush(): void {
   else delete perf.behind;
   // A quick match's city runs at the match speed between its start and its end (M43), whatever was chosen.
   const shown: Speed = match ? (now >= match.start && sim.tick < match.end ? 3 : 0) : speed;
+  toldTick = Math.max(toldTick, sim.tick);
   post({ type: 'frame', diff: sim.collectFrame(), perf: { ...perf }, speed: shown });
 }
 
@@ -309,6 +312,7 @@ function share(s: Sim, lastSeq: number, eventHash?: number): void {
 function handle(msg: MainToWorker): void {
   switch (msg.type) {
     case 'init': {
+      toldTick = 0;
       lockstep = null;
       match = null;
       player = 0;
@@ -325,6 +329,7 @@ function handle(msg: MainToWorker): void {
       break;
     }
     case 'load':
+      toldTick = 0;
       lockstep = null;
       match = null;
       player = 0;
@@ -362,10 +367,15 @@ function handle(msg: MainToWorker): void {
       sim.setHistoryState(msg.snapshot.history);
       sim.rules = msg.snapshot.rules ?? null;
       // A resync keeps the page's city and brings it up to date in the next frame.
-      if (msg.resync && old) sim.takeOverFrom(old);
+      const again = !!msg.resync && !!old;
+      if (again) sim.takeOverFrom(old);
       player = msg.player;
       origin = null;
       share(sim, msg.snapshot.seq, msg.snapshot.eventHash);
+      // The room's copy is a little old, and is played over to where the others are: news the page has had
+      // (a festival begun, a match won) isn't news a second time.
+      if (again) lockstep!.heardTo = toldTick;
+      else toldTick = 0;
       desyncLog.begin({
         tick: sim.tick,
         seq: msg.snapshot.seq,
@@ -530,7 +540,7 @@ function handle(msg: MainToWorker): void {
             : {
                 entries: run.entries,
                 end: sim.tick,
-                hash: sim.hash(),
+                hash: sim.runHash(),
                 score: challengeScoreNow(sim),
                 final: false,
               },

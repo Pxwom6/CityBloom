@@ -812,6 +812,17 @@ export class Sim {
     return this.linesCache;
   }
 
+  /**
+   * The lines a round of traffic rides (`costs`: its rush-hour seconds per road), always worked out afresh.
+   * Snow falls and melts between two rounds, and the ones kept were worked out when a page last drew them:
+   * a player whose page had drawn and one whose hadn't would run different buses, and fall out of step.
+   */
+  linesForRound(costs: Float64Array): BusLine[] {
+    this.peakCache = costs;
+    this.linesCache = null;
+    return this.lines();
+  }
+
   /** Stops or depots changed: rebuild the lines and tell the client. */
   transitChanged(): void {
     this.linesCache = null;

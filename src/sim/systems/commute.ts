@@ -148,7 +148,7 @@ export class MatchRound {
       car: this.car,
     });
     // Buses: stops near each junction, riders per line this round.
-    this.lines = sim.lines();
+    this.lines = sim.linesForRound(this.costs);
     this.near = this.lines.length ? stopsNearNodes(sim, this.lines) : new Map();
     this.riders = new Float64Array(this.lines.length);
     this.stopUse = this.lines.map((l) => new Float64Array(l.stops.length));

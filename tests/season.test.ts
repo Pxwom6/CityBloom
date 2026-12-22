@@ -214,10 +214,16 @@ describe.skipIf(!lifeReady('festivals'))('a year at the stadium', () => {
     const result = () => events.find((e) => e.kind === 'matchResult');
     until(sim, () => !!result(), events);
     expect(result()!.info!.us).toBe('Newbridge');
-    // (Nor does a battle's record or a page's score board go by the first name: only a save's own options do.)
+    // Nor do the pages go by the first name: only a save's own options do, and a battle's record, which goes
+    // into what every page fights it out from (`tests/fixtures/war/m36-war.json`).
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
     const old = files.filter((f) => readFileSync(`src/${f}`, 'utf8').includes('options.cityName'));
-    expect(old.map((f) => f.replaceAll('\\', '/'))).toEqual(['sim/sim.ts']);
+    expect(old.map((f) => f.replaceAll('\\', '/')).sort()).toEqual([
+      'sim/battle/away.ts',
+      'sim/battle/layout.ts',
+      'sim/sim.ts',
+      'sim/systems/raids.ts',
+    ]);
   });
 
   it('no season in a challenge’s city while its run is on, nor in a quick match’s', () => {

@@ -52,8 +52,8 @@ export interface FestivalQuality {
   stands: number;
 }
 export const FESTIVAL_QUALITY: Record<Quality, FestivalQuality> = {
-  phone: { sparks: 240, lights: 130, crowd: 36, stands: 260 },
-  low: { sparks: 320, lights: 180, crowd: 44, stands: 320 },
+  phone: { sparks: 560, lights: 330, crowd: 110, stands: 700 },
+  low: { sparks: 640, lights: 330, crowd: 130, stands: 800 },
   medium: { sparks: 960, lights: 480, crowd: 180, stands: 1_200 },
   high: { sparks: 1_920, lights: 1_000, crowd: 400, stands: 2_400 },
 };

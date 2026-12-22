@@ -181,16 +181,19 @@ describe('the fair, drawn', () => {
     expect([fx.stats.crowd, fx.stats.stalls, fx.stats.sparks]).toEqual([0, 0, 0]);
   }, 60_000);
 
-  it('costs a phone a fraction of what it costs High', () => {
+  it('costs a phone a third of what it costs High, and never more than a quality may have', () => {
+    for (const k of ['sparks', 'lights', 'crowd', 'stands'] as const)
+      expect(FESTIVAL_QUALITY.phone[k], k).toBeLessThanOrEqual(FESTIVAL_QUALITY.high[k] / 3);
     const { s, now } = fair('lights', 'big');
     for (let i = 0; i < 100; i++) s.step(1);
-    const [high, phone] = (['high', 'phone'] as const).map((q) => {
+    for (const q of ['high', 'phone'] as const) {
       const { fx, draw } = effects(s, q);
       draw(now, 1);
-      return { ...fx.stats };
-    });
-    expect(high!.crowd).toBeGreaterThan(80);
-    for (const k of ['crowd', 'lights'] as const) expect(phone![k], k).toBeLessThan(high![k] / 3);
+      expect(fx.stats.crowd, q).toBeGreaterThan(q === 'high' ? 80 : 30);
+      expect(fx.stats.crowd, q).toBeLessThanOrEqual(FESTIVAL_QUALITY[q].crowd);
+      expect(fx.stats.lights, q).toBeGreaterThan(100);
+      expect(fx.stats.lights, q).toBeLessThanOrEqual(FESTIVAL_QUALITY[q].lights);
+    }
   });
 
   it('rockets go up when it is dark; softened, there are fewer and nothing flashes', () => {

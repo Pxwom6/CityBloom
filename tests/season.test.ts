@@ -190,6 +190,19 @@ describe('a year at the stadium', () => {
     expect(back.hash()).toBe(sim.hash());
   });
 
+  it('a save edited by hand into a league of three starts another', () => {
+    const { sim } = stadiumTown('season-d');
+    until(sim, () => !!sim.state.festivals?.season?.match);
+    const file = JSON.parse(JSON.stringify(sim.save())) as ReturnType<Sim['save']>;
+    (file.state as unknown as { festivals: { season: { table: unknown[] } } }).festivals.season.table.length =
+      3;
+    const odd = Sim.fromSave(file);
+    odd.testMode = true;
+    expect(odd.state.festivals?.season).toBeUndefined();
+    odd.advance(3 * TICKS_PER_MONTH);
+    expect(odd.state.festivals!.season!.table).toHaveLength(LEAGUE.teams);
+  });
+
   it('no season in a challenge’s city: its runs are replayed on other pages', () => {
     const { sim } = stadiumTown('season-e');
     sim.state.options.challenge = {} as never;

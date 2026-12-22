@@ -3,6 +3,7 @@ import {
   FESTIVALS,
   FESTIVAL_DAY,
   FESTIVAL_SIZES,
+  LEAGUE,
   type ClubSize,
   type FestivalDef,
   type FestivalId,
@@ -62,6 +63,8 @@ export interface Festivals {
   now?: FestivalNow;
   /** The opening each was last called off at, so it isn't tried again that day. */
   off?: Partial<Record<FestivalId, number>>;
+  /** The last one's good cheer, still felt round where it was until `until` (it closed at `from`). */
+  glow?: { x: number; z: number; mood: number; reach: number; from: number; until: number };
   /** The mayor's backing for the stadium's team; absent, it plays on its own. */
   club?: ClubSize;
   /** The stadium's season, from its first match day on. */
@@ -201,6 +204,7 @@ export function festivalsHour(sim: Sim): void {
   const f = sim.state.festivals;
   if (!f) return;
   seasonHour(sim, f);
+  if (f.glow && sim.state.tick >= f.glow.until) delete f.glow;
   const now = f.now;
   if (now) {
     const why = placeTrouble(sim, now);
@@ -304,6 +308,10 @@ export function festivalWeather(sim: Sim, id: FestivalId): number {
 
 function closeFestival(sim: Sim, f: Festivals, now: FestivalNow, why: string | null): void {
   delete f.now;
+  const { mood, reach } = showOf(now);
+  const { hours, share } = FESTIVAL_DAY.glow;
+  const t = sim.state.tick;
+  f.glow = { x: now.x, z: now.z, mood: mood * share, reach, from: t, until: t + hours * TICKS_PER_HOUR };
   // (Over anyway by the time its park went: it was held.)
   if (why && sim.state.tick < now.until)
     sim.events.push({ kind: 'festivalOff', id: now.civic, info: { festival: now.id, why } });
@@ -358,12 +366,18 @@ export function festivalCrowd(sim: Sim): { civic: Civic; trips: number } | null 
   return { civic, trips: Math.round((show.trips * now.visitors) / show.visitors) };
 }
 
-/** The lift to a home's mood near where it is held (`happinessFactors`), or 0. */
+/** The lift to a home's mood near where it is held, or was yesterday (`happinessFactors`), or 0. */
 export function festivalMood(sim: Sim, b: Building): number {
   const now = festivalNow(sim);
-  if (!now) return 0;
-  const show = showOf(now);
-  return show.mood * Math.max(0, 1 - DMath.hypot(b.x - now.x, b.z - now.z) / show.reach);
+  if (now) {
+    const show = showOf(now);
+    return show.mood * Math.max(0, 1 - DMath.hypot(b.x - now.x, b.z - now.z) / show.reach);
+  }
+  const g = sim.state.festivals?.glow;
+  const t = sim.state.tick;
+  if (!g || t >= g.until) return 0;
+  const left = Math.min(1, (g.until - t) / (g.until - g.from));
+  return g.mood * left * Math.max(0, 1 - DMath.hypot(b.x - g.x, b.z - g.z) / g.reach);
 }
 
 // ---------------------------------------------------------------- for the page
@@ -485,4 +499,8 @@ export function repairFestivals(f: Festivals): void {
   for (const id of Object.keys(f.last) as FestivalId[]) if (!FESTIVAL.has(id)) delete f.last[id];
   if (f.now && (!FESTIVAL.has(f.now.id) || !['small', 'big'].includes(f.now.size))) delete f.now;
   if (f.club && !['small', 'big'].includes(f.club)) delete f.club;
+  // A league with teams missing is begun again on the next match day.
+  const table = f.season?.table;
+  if (f.season && (!Array.isArray(table) || table.length !== LEAGUE.teams || table[0]?.team !== 0))
+    delete f.season;
 }

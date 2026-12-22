@@ -53,8 +53,8 @@ export const FESTIVALS: readonly FestivalDef[] = [
     hours: 6,
     looks: ['fireworks'],
     shows: {
-      small: { cost: 1_500, visitors: 150, trips: 80, mood: 0.03, reach: 400, unlockPopulation: 800 },
-      big: { cost: 12_000, visitors: 900, trips: 500, mood: 0.06, reach: 800, unlockPopulation: 5_000 },
+      small: { cost: 1_500, visitors: 150, trips: 80, mood: 0.06, reach: 400, unlockPopulation: 800 },
+      big: { cost: 12_000, visitors: 900, trips: 500, mood: 0.12, reach: 800, unlockPopulation: 5_000 },
     },
   },
   {
@@ -66,8 +66,8 @@ export const FESTIVALS: readonly FestivalDef[] = [
     hours: 8,
     looks: ['blossom', 'stalls'],
     shows: {
-      small: { cost: 1_000, visitors: 120, trips: 60, mood: 0.03, reach: 350, unlockPopulation: 800 },
-      big: { cost: 8_000, visitors: 700, trips: 380, mood: 0.05, reach: 700, unlockPopulation: 5_000 },
+      small: { cost: 1_000, visitors: 120, trips: 60, mood: 0.06, reach: 350, unlockPopulation: 800 },
+      big: { cost: 8_000, visitors: 700, trips: 380, mood: 0.1, reach: 700, unlockPopulation: 5_000 },
     },
   },
   {
@@ -79,8 +79,8 @@ export const FESTIVALS: readonly FestivalDef[] = [
     hours: 9,
     looks: ['stalls', 'parade'],
     shows: {
-      small: { cost: 1_200, visitors: 160, trips: 90, mood: 0.03, reach: 400, unlockPopulation: 800 },
-      big: { cost: 10_000, visitors: 950, trips: 520, mood: 0.06, reach: 750, unlockPopulation: 5_000 },
+      small: { cost: 1_200, visitors: 160, trips: 90, mood: 0.06, reach: 400, unlockPopulation: 800 },
+      big: { cost: 10_000, visitors: 950, trips: 520, mood: 0.12, reach: 750, unlockPopulation: 5_000 },
     },
   },
   {
@@ -92,8 +92,8 @@ export const FESTIVALS: readonly FestivalDef[] = [
     hours: 9,
     looks: ['stalls', 'lanterns'],
     shows: {
-      small: { cost: 1_000, visitors: 140, trips: 80, mood: 0.03, reach: 350, unlockPopulation: 800 },
-      big: { cost: 8_000, visitors: 800, trips: 440, mood: 0.05, reach: 700, unlockPopulation: 5_000 },
+      small: { cost: 1_000, visitors: 140, trips: 80, mood: 0.06, reach: 350, unlockPopulation: 800 },
+      big: { cost: 8_000, visitors: 800, trips: 440, mood: 0.1, reach: 700, unlockPopulation: 5_000 },
     },
   },
   {
@@ -105,8 +105,8 @@ export const FESTIVALS: readonly FestivalDef[] = [
     hours: 8,
     looks: ['lights', 'lanterns'],
     shows: {
-      small: { cost: 1_500, visitors: 160, trips: 90, mood: 0.03, reach: 400, unlockPopulation: 800 },
-      big: { cost: 11_000, visitors: 900, trips: 500, mood: 0.06, reach: 800, unlockPopulation: 5_000 },
+      small: { cost: 1_500, visitors: 160, trips: 90, mood: 0.06, reach: 400, unlockPopulation: 800 },
+      big: { cost: 11_000, visitors: 900, trips: 500, mood: 0.12, reach: 800, unlockPopulation: 5_000 },
     },
   },
   {
@@ -118,8 +118,8 @@ export const FESTIVALS: readonly FestivalDef[] = [
     hours: 11,
     looks: ['parade', 'fireworks'],
     shows: {
-      small: { cost: 1_200, visitors: 150, trips: 80, mood: 0.04, reach: 400, unlockPopulation: 800 },
-      big: { cost: 10_000, visitors: 850, trips: 460, mood: 0.07, reach: 800, unlockPopulation: 5_000 },
+      small: { cost: 1_200, visitors: 150, trips: 80, mood: 0.07, reach: 400, unlockPopulation: 800 },
+      big: { cost: 10_000, visitors: 850, trips: 460, mood: 0.14, reach: 800, unlockPopulation: 5_000 },
     },
   },
 ];
@@ -141,6 +141,8 @@ export const FESTIVAL_DAY = {
   snowyLights: 1.1,
   /** The rest is luck: between this and this. */
   luck: [0.9, 1.1] as [number, number],
+  /** It is still talked about for this many hours after, half as warmly at first and then less and less. */
+  glow: { hours: 30, share: 0.6 },
   /** Opened late (chosen on the day itself), as long as this share of its hours is still to come. */
   late: 0.5,
 };
@@ -200,15 +202,15 @@ export const LEAGUE = {
   /** Goals a match: at home and away between equals, and the rating that makes it e times as many. */
   goals: { home: 1.55, away: 1.15, edge: 42 },
   backing: {
-    small: { cost: 3_000, strength: 6, gate: 0.25, cheer: { win: 0.01, draw: 0, loss: -0.005 } },
-    big: { cost: 10_000, strength: 13, gate: 0.6, cheer: { win: 0.02, draw: 0.005, loss: -0.01 } },
+    small: { cost: 5_000, strength: 6, gate: 0.25, cheer: { win: 0.01, draw: 0, loss: -0.005 } },
+    big: { cost: 14_000, strength: 13, gate: 0.6, cheer: { win: 0.02, draw: 0.005, loss: -0.01 } },
   } as Record<ClubSize, ClubBacking>,
   /** How long a result is talked about (hours); a trophy, a good deal longer and by more. */
   cheerHours: 24,
   trophyHours: 72,
   trophyCheer: 0.03,
   /** Paid to a city that backs its team. */
-  prizes: { league: 60_000, cup: 35_000, plate: 10_000, spoon: 0 } as Record<TitleKind, number>,
+  prizes: { league: 30_000, cup: 20_000, plate: 5_000, spoon: 0 } as Record<TitleKind, number>,
   /**
    * Teams that make up the league where the city has fewer neighbours than places (a scenario's city
    * may have none). Towns of the game's own invention.

@@ -32,7 +32,7 @@ import { buildingYaw } from './buildings';
 import type { Calm } from './calm';
 import { ModelBuilder } from './assets/builder';
 import { Crowd, SHIRTS } from './crowd';
-import { Drift } from './festivalLights';
+import { Bulbs, Drift, Pools } from './festivalLights';
 import { DRESS, Merger, stall } from './festivalModels';
 import { onStreet, streetOf, type Street } from './festivalPlan';
 import type { FestivalQuality, Guests } from './festivals';
@@ -52,6 +52,18 @@ const ROWS: readonly [number, number, number][] = [
 ];
 /** The pitch, halved, and how high its grass is; the gates in the front wall. */
 const PITCH = { x: 30, z: 20, y: 0.24 };
+/** The lamps of the four masts, and the pools of light they throw on the pitch (x, z, metres across, halved). */
+const FLOODLIGHTS: readonly [number, number][] = [
+  [-50.6, -39],
+  [-50.6, 39],
+  [50.6, -39],
+  [50.6, 39],
+];
+const FLOODLIT: readonly [number, number, number][] = [
+  [-16, 0, 27],
+  [16, 0, 27],
+  [0, 0, 32],
+];
 const GATES = [-30, -10, 10, 30];
 const FRONT = -47;
 /** The visitors have this much of the ground, round from this corner (radians). */
@@ -211,6 +223,8 @@ export class MatchEffects {
   private seatMood = { value: new Vector3(0, 0, -9) };
   private readonly paper = new Drift(false);
   private readonly fireworks = new Fireworks();
+  private readonly lamps = new Bulbs();
+  private readonly lit = new Pools();
   private readonly fair: { mesh: Mesh | null } = { mesh: null };
   private board: { sprite: Sprite; canvas: HTMLCanvasElement; tex: CanvasTexture; said: string } | null =
     null;
@@ -230,7 +244,14 @@ export class MatchEffects {
     private readonly lessMotion: () => boolean,
   ) {
     this.group.name = 'match-day';
-    this.group.add(this.crowd.group, this.paper.mesh, this.fireworks.mesh, this.signs);
+    this.group.add(
+      this.crowd.group,
+      this.paper.mesh,
+      this.fireworks.mesh,
+      this.lamps.mesh,
+      this.lit.mesh,
+      this.signs,
+    );
     this.fireworks.onBurst = (shell) =>
       this.onSound?.(shell === Shell.Crackle || shell === Shell.Willow ? 'fireworkCrackle' : 'firework');
   }
@@ -269,6 +290,10 @@ export class MatchEffects {
     }
     this.crowd.end(show);
     if (this.fair.mesh) this.fair.mesh.visible = near;
+    // The floodlights come on with the dusk, and go off once the ground has emptied.
+    const on = near ? smooth(0.2, 0.7, f.night) * smooth(m.until + EMPTY, m.until + EMPTY - 20, t) : 0;
+    this.lamps.update(show, on, true, f.pxPerMetre);
+    this.lit.update(on);
     // Whatever was won, it rains paper in the club's colours, and after dark they let some rockets off.
     const won = m.won && m.won !== 'spoon' ? t - m.until : -1;
     const party = won >= 0 && won < 100 ? 1 - smooth(70, 100, won) : 0;
@@ -303,6 +328,8 @@ export class MatchEffects {
     this.crowd.begin();
     this.crowd.end(0);
     this.paper.mesh.visible = false;
+    this.lamps.mesh.visible = false;
+    this.lit.mesh.visible = false;
     this.fireworks.clear();
     if (this.seats) {
       this.group.remove(this.seats);
@@ -369,6 +396,11 @@ export class MatchEffects {
       }
     }
     this.fillStands(this.ground, quality.stands);
+    const g = this.ground;
+    const white = glowing('#fff3d2');
+    this.lamps.hang(FLOODLIGHTS.map(([x, z]) => ({ ...this.onGround(g, x, z, 31.5), c: white, r: 5.5 })));
+    const pool = glowing('#4c5146');
+    this.lit.lay(FLOODLIT.map(([x, z, r]) => ({ ...this.onGround(g, x, z, 0.5), c: pool, r })));
     this.paper.over(
       { x: civic.x, y: civic.y + 1, z: civic.z },
       46,

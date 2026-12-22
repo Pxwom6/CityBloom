@@ -112,6 +112,7 @@ function checkFestivals(sim: Sim): void {
       throw new InvariantError(`festival ${now.id} from ${now.from} to ${now.until}`);
   }
   if (f.club !== undefined) size('club', f.club);
+  if (f.glow && !Object.values(f.glow).every(Number.isFinite)) throw new InvariantError('a festival’s glow');
   const season = f.season;
   if (!season) return;
   for (const r of season.table)

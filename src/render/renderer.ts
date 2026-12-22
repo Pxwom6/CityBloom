@@ -752,6 +752,7 @@ export class GameRenderer {
         this.routeTint.group,
         this.coverageMap.group,
         this.zones.group,
+        this.life.festivals.match.signs,
       ].map((obj) => ({ obj, was: obj.visible }));
       for (const h of this.hidden) h.obj.visible = false;
     } else if (!view && this.photo) {
@@ -818,9 +819,10 @@ export class GameRenderer {
     const goal = { ...c.goal };
     const current = { ...c.current };
     const hide = new Set(['icons', 'ghost', 'routeTint', 'coverageMap', 'zones']);
-    const was = this.scene.children
-      .filter((k) => hide.has(k.name) || k === this.presence.group)
-      .map((k) => [k, k.visible] as const);
+    const was = [
+      ...this.scene.children.filter((k) => hide.has(k.name) || k === this.presence.group),
+      this.life.festivals.match.signs,
+    ].map((k) => [k, k.visible] as const);
     for (const [k] of was) k.visible = false;
     const overlay = this.terrain.uniforms.uOverlayOn.value;
     this.terrain.uniforms.uOverlayOn.value = 0;

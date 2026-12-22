@@ -15,6 +15,7 @@ import { TICKS_PER_HOUR, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/
 import { lifeNotice } from '../src/client/lifeNotices';
 import { FESTIVAL_DAY } from '../src/data/festivals';
 import { Sim as SimClass, type SimEvent } from '../src/sim/sim';
+import { happinessFactors } from '../src/sim/systems/happiness';
 import { festivalCost, festivalRoom, festivalWeather } from '../src/sim/systems/festivals';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 
@@ -149,8 +150,16 @@ describe('what the city reads of a festival', () => {
     expect(sim.tripSamples.some((t) => t.purpose === 'event' && t.from === park)).toBe(true);
     sim.advance(7 * TICKS_PER_HOUR);
     expect(festivalNow(sim)).toBeNull();
-    expect([festivalVisitors(sim), festivalCrowd(sim), festivalMood(sim, near)]).toEqual([0, null, 0]);
+    expect([festivalVisitors(sim), festivalCrowd(sim)]).toEqual([0, null]);
+    // It is still talked about next day, less and less, and then it is over.
+    const after = festivalMood(sim, near);
+    expect(after).toBeGreaterThan(0);
+    expect(after).toBeLessThan(show.mood * FESTIVAL_DAY.glow.share);
+    expect(happinessFactors(sim, near).map((f) => f.label)).toContain('Still talking about the festival');
     expect(sim.state.tourism.visitors).toBe(plain);
+    sim.advance(FESTIVAL_DAY.glow.hours * TICKS_PER_HOUR);
+    expect(festivalMood(sim, near)).toBe(0);
+    expect(sim.state.festivals!.glow).toBeUndefined();
   });
 
   it('a record that can’t be is caught', () => {

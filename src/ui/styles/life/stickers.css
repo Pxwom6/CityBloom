@@ -458,6 +458,10 @@
   }
 }
 
+/* (White on the page's own colour, which is dark enough for it; the usual blue isn't, at this size.) */
+.sticker-close .btn.active {
+  background: var(--tint-deep, var(--color-accent-strong));
+}
 /* One held up to the light. */
 .sticker-close {
   display: flex;

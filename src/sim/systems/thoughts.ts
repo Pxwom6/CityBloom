@@ -123,7 +123,7 @@ const LINES: [RegExp, Line[]][] = [
   [/school nearby/i, [() => 'The kids love their new school.']],
   [/shops nearby/i, [() => 'Everything we need is a short walk away.']],
   [/plenty of customers/i, [() => 'Business is booming!', () => 'Busiest week we’ve ever had.']],
-  [/fully staffed/i, [() => 'Great team this year.']],
+  [/fully staffed/i, [() => 'Every desk taken, and somebody made tea.']],
   [/taxes are low/i, [() => 'Low taxes. Nice.']],
   [/fire station nearby/i, [() => 'Good to have the fire station close.']],
 ];

@@ -26,6 +26,17 @@ const TABS: { id: Tab; name: string }[] = [
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 
+/**
+ * May this player name the city? Their own, or the one they host: never a friend's or a neighbour's, a
+ * match's or a lesson's, nor a weekly challenge's (its run is played back for everybody).
+ */
+const mayRename = (game: Game): boolean =>
+  !game.readOnly &&
+  !game.lessonTown &&
+  !game.challengeDef &&
+  (!game.match.active || !!game.match.kept) &&
+  (!game.net || game.net.session.isHost);
+
 /** The city: milestones reached and next, policies in force, achievements. */
 export function CityPanel() {
   const game = useGameUpdates(400);
@@ -64,6 +75,31 @@ export function CityPanel() {
       <div class="advisors-list">
         {tab === 'progress' && (
           <>
+            {mayRename(game) && (
+              <label class="city-rename">
+                <span>City’s name</span>
+                <input
+                  key={st.cityName}
+                  type="text"
+                  maxLength={40}
+                  defaultValue={st.cityName}
+                  data-testid="city-rename"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                    e.stopPropagation();
+                  }}
+                  onBlur={(e) => {
+                    const box = e.target as HTMLInputElement;
+                    const name = box.value.trim();
+                    if (!name) box.value = st.cityName;
+                    else if (name !== st.cityName)
+                      void game.dispatch({ type: 'renameCity', name }).then((r) => {
+                        if (!r.ok) game.toast(r.reason, 'bad');
+                      });
+                  }}
+                />
+              </label>
+            )}
             <section class="milestone-card">
               <div class="milestone-now">{now.blurb}</div>
               {next ? (

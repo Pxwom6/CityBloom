@@ -324,3 +324,21 @@ test('the new words on the top bar are read, and nothing is under anything', asy
   expect(await auditButtons(page, 'the top bar')).toEqual([]);
   errs.check();
 });
+
+test('a city can be given a new name, and everything that says it follows', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errs = watchErrors(page);
+  await openGame(page, '&seed=named');
+  await page.getByTestId('open-city').click();
+  const box = page.getByTestId('city-rename');
+  await box.fill('Port Biscuit');
+  await box.press('Enter');
+  await expect(page.locator('.topbar .city')).toHaveText('Port Biscuit');
+  // An empty name is no name: the old one comes back.
+  await box.fill('   ');
+  await box.press('Enter');
+  await expect(box).toHaveValue('Port Biscuit');
+  expect((await page.evaluate(() => window.__game!.getState())).cityName).toBe('Port Biscuit');
+  await page.screenshot({ path: `${OUT}/named.png` });
+  errs.check();
+});

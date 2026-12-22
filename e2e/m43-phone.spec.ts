@@ -24,6 +24,42 @@ async function shot(p: Page, name: string): Promise<void> {
   await p.screenshot({ path: `docs/screenshots/m43-${name}.png`, scale: 'css' });
 }
 
+/**
+ * The scoreboard stays out of the way of what opens in a match: every building category in the Build
+ * sheet and every tool in More takes a finger (held sideways, the bar lay over the first row, so no
+ * player there could place a power plant), and a panel's title and its × are in sight.
+ */
+async function clearOfScoreboard(p: Page, where: string): Promise<void> {
+  const under = (scope: string) =>
+    p.evaluate((scope) => {
+      const bar = document.querySelector('[data-testid=match-bar]')!;
+      return [...document.querySelectorAll<HTMLElement>(scope)]
+        .filter((el) => {
+          const [a, b] = [el.getBoundingClientRect(), bar.getBoundingClientRect()];
+          return a.width > 0 && a.top < b.bottom && a.bottom > b.top && a.left < b.right && a.right > b.left;
+        })
+        .map((el) => el.dataset.testid ?? el.textContent);
+    }, scope);
+  for (const button of ['tool-build', 'tool-more']) {
+    await p.getByTestId(button).tap();
+    await expect(p.locator('.phone-sheet')).toBeVisible();
+    await frames(p, 2);
+    expect(await p.locator('.phone-sheet button').count(), `${where} ${button}`).toBeGreaterThan(3);
+    expect(await under('.phone-sheet button'), `${where}: under the scoreboard in ${button}`).toEqual([]);
+    await p.getByTestId(button).tap();
+    await expect(p.locator('.phone-sheet')).toHaveCount(0);
+  }
+  await p.getByTestId('open-budget').tap();
+  await expect(p.getByTestId('budget')).toBeVisible();
+  await frames(p, 2);
+  expect(
+    await under('[data-testid=budget] :is(h2, header button)'),
+    `${where}: the Budget panel's header under the scoreboard`,
+  ).toEqual([]);
+  await p.getByTestId('open-budget').tap();
+  await expect(p.getByTestId('budget')).toHaveCount(0);
+}
+
 async function phones(
   browser: Parameters<typeof matchPlayer>[0],
   host: [string, Orient],
@@ -55,6 +91,7 @@ async function phones(
         await check(p, '[data-testid=match-peek]', `${tag(p)} peek`);
         await shot(p, `${tag(p)}-peek`);
         await p.getByTestId(`match-chip-${rival}`).tap();
+        await clearOfScoreboard(p, tag(p));
       }
     },
   });

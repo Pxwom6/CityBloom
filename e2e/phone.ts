@@ -65,9 +65,17 @@ export async function fingers(page: Page) {
 }
 export type Fingers = Awaited<ReturnType<typeof fingers>>;
 
-/** Is the screen point free of the interface (so a tap there lands on the map)? */
+/**
+ * Is the screen point free of the interface, a finger's width around it too (so a tap there lands on the
+ * map)? Chrome gives a touch to a button or card within 10 px of it, as a finger that close means it.
+ */
 export async function onMap(page: Page, p: Pt): Promise<boolean> {
-  return page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName === 'CANVAS', p);
+  return page.evaluate(({ x, y }) => {
+    for (const dx of [-12, 0, 12])
+      for (const dy of [-12, 0, 12])
+        if (document.elementFromPoint(x + dx, y + dy)?.tagName !== 'CANVAS') return false;
+    return true;
+  }, p);
 }
 
 /**

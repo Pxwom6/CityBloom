@@ -6784,6 +6784,13 @@ body {
   transform: translateX(-50%);
   max-width: min(44rem, calc(100vw - 1rem));
 }
+/* Sideways the Build and More sheets, the maps menu and the panels fill the height: in a match they start
+   under the scoreboard, which lay over a sheet's first row (Power, Water, Garbage and snow, Fire) and a
+   panel's title. */
+#ui[data-phone][data-orient='landscape']:has(.match-bar)
+  :is(.phone-sheet, .maps-menu, aside.panel:not(.match-lobby)) {
+  top: calc(var(--topbar-height) + 44px + 5 * var(--space-1) + 2px + env(safe-area-inset-top));
+}
 #ui[data-phone] .match-chips {
   flex: 1;
   min-width: 0;

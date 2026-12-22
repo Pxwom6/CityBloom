@@ -1,6 +1,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
-import { closeContextsAfterEach, newContext, watchErrors, clickMain, mainButton } from './helpers';
+import {
+  clickMain,
+  closeContextsAfterEach,
+  mainButton,
+  newContext,
+  videoLoaded,
+  watchErrors,
+} from './helpers';
 import { fingers, onMap, phone, phoneProblems, type Fingers, type Orient } from './phone';
 import { getMatch, matchLogs, until, type MatchView } from './match';
 import { testModels, goodModelParts, transformParts, writeGlb } from '../scripts/lib/makeGlb';
@@ -607,9 +614,10 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   await page.getByTestId('timelapse-make').click();
   await expect(page.getByTestId('timelapse-result')).toBeVisible({ timeout: 600_000 });
   log(`${who} a 30 s timelapse made in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  const v = await page.evaluate(async () => {
+  // (On a Mac only real Chrome plays it, `PHASE6_GPU=1`; elsewhere this fails at once and says why.)
+  await videoLoaded(page, 'timelapse-video');
+  const v = await page.evaluate(() => {
     const el = document.querySelector<HTMLVideoElement>('[data-testid=timelapse-video]')!;
-    if (el.readyState < 1) await new Promise((r) => el.addEventListener('loadedmetadata', r, { once: true }));
     return { duration: el.duration, width: el.videoWidth, height: el.videoHeight };
   });
   expect(v.duration).toBeGreaterThan(29.5);
@@ -800,24 +808,28 @@ async function fingerPlace(
     await page.getByTestId('tool-select').tap();
     return false;
   }
-  let at = await screenAt(page, pick[0], pick[1]);
-  if (!at.onMap && (await frameOn(page, [pick], c))) at = await screenAt(page, pick[0], pick[1]);
-  // (Never a tap on something covering the spot.)
-  if (!at.onMap) {
-    log(`${def}: its spot is covered now`);
-    await page.getByTestId('tool-select').tap();
-    return false;
-  }
-  await f.tap(at);
   // By touch a building asks first with its price: yes builds it.
   const yes = page.getByTestId('tool-question-yes');
-  if (
-    await yes
-      .waitFor({ timeout: 15_000 })
+  let asked = false;
+  for (let k = 0; k < 3 && !asked; k++) {
+    let at = await screenAt(page, pick[0], pick[1]);
+    if (!at.onMap && (await frameOn(page, [pick], c))) at = await screenAt(page, pick[0], pick[1]);
+    // (Never a tap on something covering the spot.)
+    if (!at.onMap) {
+      log(`${def}: its spot is covered now`);
+      await page.getByTestId('tool-select').tap();
+      return false;
+    }
+    await f.tap(at);
+    // The tutorial's next card can unfold under the finger just then and take the tap: look, and tap again
+    // (a second tap on the same spot asks the same question).
+    asked = await yes
+      .waitFor({ timeout: k < 2 ? 5_000 : 15_000 })
       .then(() => true)
-      .catch(() => false)
-  )
-    await yes.tap();
+      .catch(() => false);
+    if (!asked && k < 2) log(`${def}: no question after the tap, tapping again`);
+  }
+  if (asked) await yes.tap();
   const ok = await expect
     .poll(() => civicCount(page), { timeout: 15_000 })
     .toBeGreaterThan(n0)

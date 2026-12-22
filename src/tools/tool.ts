@@ -78,6 +78,8 @@ export interface ToolQuestion {
   text: string;
   yes: string;
   no: string;
+  /** Yes takes something away: red, where a yes that only builds is not. */
+  danger?: boolean;
   onYes: () => void;
   onNo: () => void;
 }

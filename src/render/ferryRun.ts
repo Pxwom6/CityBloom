@@ -328,3 +328,18 @@ export function ferryDashes(path: readonly Vec2[]): RoadTintPiece[] {
   }
   return out;
 }
+
+/**
+ * How far a gangway runs level before it slopes from a deck at height `y` down to `to`, `long` metres out
+ * (m): far enough that its planks come out over the bank (`ground`, by metres out) and not through it.
+ */
+export function levelFor(ground: (d: number) => number, y: number, to: number, long: number): number {
+  const steepest = Math.max(0, long - 4);
+  for (let flat = 0; flat < steepest; flat++) {
+    let clear = true;
+    for (let d = flat; d < long && clear; d += 0.5)
+      clear = ground(d) < y + ((to - y) * (d - flat)) / (long - flat) - 0.05;
+    if (clear) return flat;
+  }
+  return steepest;
+}

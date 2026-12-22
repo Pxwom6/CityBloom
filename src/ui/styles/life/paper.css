@@ -38,6 +38,22 @@
 .paper-space {
   flex: 1;
 }
+/* (A small phone: Share ran off the side of the panel.) */
+@media (max-width: 374px), (orientation: landscape) and (max-width: 640px) {
+  #ui[data-phone] .paper-bar {
+    gap: 0.35rem;
+  }
+  #ui[data-phone] .paper-bar .btn:not(.icon) {
+    padding-inline: 0.65rem;
+    white-space: nowrap;
+  }
+  #ui[data-phone] .paper-which {
+    min-width: 0;
+  }
+  #ui[data-phone] .paper-which-more {
+    display: none;
+  }
+}
 
 /* ——— The page ——— */
 .paper-page {
@@ -79,6 +95,12 @@
 .paper-ears .paper-motto {
   font-style: italic;
   text-align: center;
+}
+/* (On a page too narrow for all three they broke into two lines each.) */
+@container (max-width: 19rem) {
+  .paper-ears .paper-motto {
+    display: none;
+  }
 }
 .life.panel .paper-page .paper-name {
   padding: 0.1em 0 0.12em;

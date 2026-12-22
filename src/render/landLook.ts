@@ -34,6 +34,11 @@ export interface LandLook {
   arid: boolean;
   /** Farmland out in the country: fields and hedgerows on the open grass. */
   farms: boolean;
+  /**
+   * Beaches that run out nearly flat: the foam keeps to a few metres of the water's edge, and the sand the sim
+   * counts as water (`SHORE_HEIGHT`) is drawn wet, so it is plain why nothing can be built on it.
+   */
+  flats: boolean;
   water: {
     shallow: Color;
     deep: Color;
@@ -67,6 +72,7 @@ const MILD: LandLook = {
   flora: 'forest',
   arid: false,
   farms: true,
+  flats: false,
   water: { shallow: PAL.water, deep: PAL.waterDeep, alpha: 0.72, bed: 5 },
   light: null,
   seasons: null,
@@ -91,6 +97,7 @@ const TROPICAL: LandLook = {
   flora: 'tropical',
   arid: false,
   farms: false,
+  flats: true,
   water: { shallow: new Color('#33bfcb'), deep: new Color('#1a86b8'), alpha: 0.5, bed: 11 },
   light: {
     zenith: new Color('#2f8fe8'),
@@ -126,6 +133,7 @@ const ARID: LandLook = {
   flora: 'desert',
   arid: true,
   farms: true,
+  flats: false,
   water: { shallow: new Color('#4aa79a'), deep: new Color('#2a7583'), alpha: 0.74, bed: 5 },
   light: {
     zenith: new Color('#3b86dc'),

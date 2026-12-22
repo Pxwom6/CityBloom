@@ -14,7 +14,7 @@ import {
   UnsignedByteType,
 } from 'three';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
-import { SCENERY_RES, SCENERY_START, SCENERY_STEP } from '../client/drawnGround';
+import { FINE_SHORE, SCENERY_RES, SCENERY_START, SCENERY_STEP } from '../client/drawnGround';
 import { Noise2D, clamp, smoothstep } from '../sim/terrain/noise';
 import type { ClientWorld } from '../client/world';
 import type { RoadTypeId } from '../data/roads';
@@ -54,6 +54,8 @@ export interface TerrainUniforms {
   /** The dry land's ground (City Life): 1 in the desert, 0 elsewhere; and whether the country is farmed. */
   uArid: { value: number };
   uFarms: { value: number };
+  /** Beaches that run out nearly flat (`LandLook.flats`). */
+  uFlats: { value: number };
 }
 
 /**
@@ -117,6 +119,7 @@ export class TerrainRenderer {
       uRadOn: { value: 0 },
       uArid: { value: this.land.arid ? 1 : 0 },
       uFarms: { value: this.land.farms ? 1 : 0 },
+      uFlats: { value: this.land.flats ? 1 : 0 },
     };
     this.material = new MeshLambertMaterial({ vertexColors: true });
     this.material.customProgramCacheKey = () => 'terrain-weather';
@@ -171,6 +174,7 @@ uniform vec2 uGrade;
 uniform float uGroundDetail;
 uniform float uArid;
 uniform float uFarms;
+uniform float uFlats;
 varying float vUp;
 ${SNOW_NOISE_GLSL}
 // Value noise and its slope (per unit of p), from the same four corners as wNoise.
@@ -196,7 +200,11 @@ ${LIMIT_GLSL}`,
 {
   vec2 p = vWorldPos.xz;
   // Shoreline foam band that gently pulses.
-  float shore = 1.0 - smoothstep(0.05, 0.45, abs(vWorldPos.y - 0.12 - 0.08 * sin(uTime * 1.3 + p.x * 0.05 + p.y * 0.03)));
+  float reach = abs(vWorldPos.y - 0.12 - 0.08 * sin(uTime * 1.3 + p.x * 0.05 + p.y * 0.03));
+  // (By height that band is a few metres wide on a coast, and thirty on the islands' flats: there it goes by
+  // the ground's own slope, some 5 m of it either way.)
+  reach = mix(reach, max(reach, reach * 0.09 / max(sqrt(1.0 - min(1.0, vUp * vUp)), 0.012)), uFlats);
+  float shore = 1.0 - smoothstep(0.05, 0.45, reach);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.9), shore * 0.55);
   // Outside the buildable area: slightly muted.
   float outside = step(p.x, 0.0) + step(uMapSize, p.x) + step(p.y, 0.0) + step(uMapSize, p.y);
@@ -206,6 +214,10 @@ ${LIMIT_GLSL}`,
   // The city limit (P21), drawn last of all (after the seasons, snow and data maps) a few pixels wide.
   // Not on a sea or river bed: the water over it draws the line, and is clear enough to show two.
   float limit = cityLimit(p, uMapSize, uLimitPx) * step(0.0, vWorldPos.y);
+  // Nor down the upright skirts between the map's ground and the scenery's: all of a skirt is on the limit, and
+  // where a mesa crosses it that was a cream cliff.
+  vec3 face = cross(dFdx(vWorldPos), dFdy(vWorldPos));
+  limit *= step(0.0001, face.y * face.y - 0.0004 * dot(face, face));
   // Grass with variety (M27): warm and cool patches and a fine mottle everywhere; out in the
   // country, fields of their own shades with hedgerows between and worn paths across; by the
   // roads, tidier grass. Before the seasons, so all of it turns with them.
@@ -252,7 +264,8 @@ ${LIMIT_GLSL}`,
         // Worn paths: thin winding lines where a slow noise crosses its middle, in some places.
         vec4 slow = wTex(p * 0.004);
         float some = smoothstep(0.55, 0.75, slow.b) * (1.0 - smoothstep(1.1, 2.2, fp));
-        if (some > 0.0) {
+        // (Over the islands' one green they were scratches.)
+        if (some > 0.0 && uFlats < 0.5) {
           vec2 w = p + wFine(p * 0.004) * 160.0;
           // The same width everywhere: the noise's distance from its middle over its slope (a
           // fixed band of noise values widened into broad loops where the noise was flat).
@@ -313,7 +326,10 @@ ${LIMIT_GLSL}`,
     // Shores: damp sand just above the water.
     float damp = (1.0 - smoothstep(0.3, 1.1, vWorldPos.y)) * step(0.12, vWorldPos.y);
     float sandy = clamp((diffuseColor.r - diffuseColor.b) * 4.0 - 0.6, 0.0, 1.0);
-    diffuseColor.rgb *= 1.0 - 0.18 * damp * sandy;
+    diffuseColor.rgb *= 1.0 - 0.18 * damp * sandy * (1.0 - uFlats);
+    // On flats, wet as far as the tide has been: up to the height the sim builds from.
+    float tide = 1.0 - smoothstep(0.52, 0.68, vWorldPos.y + 0.05 * (wNoise(p * 0.12) - 0.5));
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.76, 0.68), uFlats * tide * sandy * step(-0.05, vWorldPos.y));
   }
   // Seasons (M22): grass takes the season's colour (fresh in spring, gold in autumn, dull in
   // winter); wet ground darkens; snow settles on the flatter ground, patchy as it starts.
@@ -559,8 +575,10 @@ ${LIMIT_GLSL}`,
     const amount = smoothstep(0.15, 1.2, Math.abs(delta));
     if (amount <= 0) return;
     const face = smoothstep(0.08, 0.24, slope);
-    const { arid, ground } = this.land;
-    const face1 = delta < 0 ? (arid ? SCREE : PAL.cutFace) : arid ? ground.sand : PAL.bank;
+    const { arid, flats, ground } = this.land;
+    // (The islands are sand and coral under the grass: brown earth showed as rust stains.)
+    const cut = arid ? SCREE : flats ? ground.wetSand : PAL.cutFace;
+    const face1 = delta < 0 ? cut : arid ? ground.sand : PAL.bank;
     if (face > 0) out.lerp(face1, amount * face * (delta < 0 ? 0.95 : 0.8));
     else out.lerp(arid ? ground.sand : PAL.meadow, amount * 0.25);
   }
@@ -601,8 +619,13 @@ ${LIMIT_GLSL}`,
       }
     }
     const idx: number[] = [];
+    const shores: [number, number][] = [];
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
+        if (this.world.ground.isFine(i, j)) {
+          shores.push([i, j]);
+          continue;
+        }
         const x0 = start + i * SCENERY_STEP;
         const z0 = start + j * SCENERY_STEP;
         if (x0 >= 0 && x0 + SCENERY_STEP <= MAP_SIZE && z0 >= 0 && z0 + SCENERY_STEP <= MAP_SIZE) continue;
@@ -662,6 +685,56 @@ ${LIMIT_GLSL}`,
     mesh.receiveShadow = true;
     mesh.name = 'terrain-scenery';
     this.group.add(mesh);
+    this.buildShores(shores);
+  }
+
+  /** The shores beyond the map that are drawn finer (`FINE_SHORE`): the islands' sandbar and its neighbours. */
+  private buildShores(cells: [number, number][]): void {
+    if (!cells.length) return;
+    const { cut } = FINE_SHORE;
+    const step = SCENERY_STEP / cut;
+    const ground = this.world.ground;
+    const at = new Map<number, number>();
+    const pos: number[] = [];
+    const col: number[] = [];
+    const idx: number[] = [];
+    const c = new Color();
+    const vertex = (i: number, j: number): number => {
+      const key = j * SCENERY_RES * cut + i;
+      let v = at.get(key);
+      if (v === undefined) {
+        v = pos.length / 3;
+        at.set(key, v);
+        const x = SCENERY_START + i * step;
+        const z = SCENERY_START + j * step;
+        const h = ground.fineAt(i, j);
+        const slope =
+          Math.hypot(ground.h(x + 8, z) - ground.h(x - 8, z), ground.h(x, z + 8) - ground.h(x, z - 8)) / 16;
+        pos.push(x, h, z);
+        this.colourAt(x, z, h, slope, this.forestAt(x, z), c);
+        col.push(c.r, c.g, c.b);
+      }
+      return v;
+    };
+    for (const [ci, cj] of cells)
+      for (let j = cj * cut; j < (cj + 1) * cut; j++)
+        for (let i = ci * cut; i < (ci + 1) * cut; i++) {
+          const a = vertex(i, j);
+          const b = vertex(i + 1, j);
+          const d = vertex(i, j + 1);
+          const e = vertex(i + 1, j + 1);
+          idx.push(a, d, b, b, d, e);
+        }
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    const mesh = new Mesh(geo, this.material);
+    mesh.receiveShadow = true;
+    mesh.name = 'terrain-shores';
+    this.group.add(mesh);
   }
 
   update(time: number, photo = false, pixelRatio = 1): void {
@@ -680,9 +753,11 @@ ${LIMIT_GLSL}`,
     this.land = LAND_LOOK[this.world.stats.weather.climate];
     this.uniforms.uArid.value = this.land.arid ? 1 : 0;
     this.uniforms.uFarms.value = this.land.farms ? 1 : 0;
+    this.uniforms.uFlats.value = this.land.flats ? 1 : 0;
     this.refresh({ minX: 0, minZ: 0, maxX: MAP_SIZE, maxZ: MAP_SIZE });
-    const old = this.group.getObjectByName('terrain-scenery') as Mesh | undefined;
-    if (old) {
+    for (const name of ['terrain-scenery', 'terrain-shores']) {
+      const old = this.group.getObjectByName(name) as Mesh | undefined;
+      if (!old) continue;
       this.group.remove(old);
       old.geometry.dispose();
     }

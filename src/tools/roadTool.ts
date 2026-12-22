@@ -696,6 +696,7 @@ export class RoadTool implements Tool {
         : `${what} costs ${price}.`,
       yes: cmd.type === 'upgradeRoad' ? 'Change it' : 'Build it',
       no: n ? (n === 1 ? 'Keep it' : 'Keep them') : 'Cancel',
+      danger: n > 0,
       onYes: go,
       onNo: () => {
         if (drop) this.reset();

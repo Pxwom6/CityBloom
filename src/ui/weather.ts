@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { WINTER, WINTER_YEARS } from '../data/atom';
-import { CLIMATES, WEATHER, type WeatherKind } from '../data/climate';
+import { CLIMATES, WEATHER, type ClimateId, type WeatherKind } from '../data/climate';
 import { weatherUse, type WeatherSummary } from '../sim/systems/weather';
 import { IconCloud, IconFog, IconHeat, IconRain, IconSnow, IconStorm, IconSun } from './icons';
 import { percent } from '../data/percent';
@@ -84,7 +84,8 @@ export function weatherLines(w: WeatherSummary): string[] {
     out.push(`Dry spell: groundwater pumps give ${percent(WEATHER.droughtPump * w.dryness)} less.`);
   if (w.river > 0.3)
     out.push(
-      `The river is ${w.river.toFixed(1)} m above normal${w.river > WEATHER.floodRise ? ': homes by the water may flood' : ''}.`,
+      // (Only some lands have a river.)
+      `The water is ${w.river.toFixed(1)} m above normal${w.river > WEATHER.floodRise ? ': homes beside it may flood' : ''}.`,
     );
   if (w.flash)
     out.push('Flash flood warning: water is on its way down the dry riverbed. The high ground is safe.');
@@ -115,13 +116,36 @@ function winterLine(w: WeatherSummary): string {
  * winter the warm seasons don't come as they would (phase 5 end: "Autumn: winter is three months away"
  * popped up under heavy snow and an ash sky), so they say so.
  */
-export function seasonNotice(season: number, nuclearWinter: boolean): string | null {
+export function seasonNotice(
+  season: number,
+  nuclearWinter: boolean,
+  climate: ClimateId = 'temperate',
+): string | null {
   if (nuclearWinter && season >= 0 && season <= 2)
     return [
       'Spring has come, but not the warmth: the nuclear winter keeps the cold in, and heating keeps power demand up.',
       'Summer under the ash: the sun is dimmed, solar plants give less, and it stays cold.',
       'Autumn under the ash: the cold of the nuclear winter stays, and heating keeps power demand up.',
     ][season]!;
+  // (City Life's lands: no snow falls on either, and the islands need no heating.)
+  if (climate === 'tropical' && !nuclearWinter)
+    return (
+      [
+        'Spring has come, and it is warm already.',
+        'Summer is here: short showers, and heatwaves raise power and water use.',
+        'Autumn: this is when the big storms come.',
+        'Winter has come, and nobody has noticed: it stays warm, and there is no snow.',
+      ][season] ?? null
+    );
+  if (climate === 'arid' && !nuclearWinter)
+    return (
+      [
+        'Spring has come: the days are warming up.',
+        'Summer is here: long, hot and dry. Cooling raises power and water use.',
+        'Autumn: the worst of the heat is over.',
+        'Winter has come: cold nights, so heating raises power demand.',
+      ][season] ?? null
+    );
   return (
     [
       'Spring has come.',

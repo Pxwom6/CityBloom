@@ -1100,6 +1100,19 @@
 #ui[data-phone] .match-lands .mpick-text strong {
   font-size: var(--font-size-sm);
 }
+/* (As the new city's: whole names on a small phone, and most of the picture.) */
+@media (max-width: 374px), (orientation: landscape) and (max-width: 640px) {
+  #ui[data-phone] .match-lands .mpick-text {
+    left: 0.2rem;
+    bottom: 0.2rem;
+    max-width: calc(100% - 0.4rem);
+    padding: 0.12rem 0.35rem 0.16rem;
+  }
+  #ui[data-phone] .match-lands .mpick-text strong {
+    font-size: 0.7rem;
+    line-height: 1.12;
+  }
+}
 #ui[data-phone] .match-lands .mpick-tick {
   top: 0.3rem;
   right: 0.3rem;

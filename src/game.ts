@@ -1988,6 +1988,7 @@ export class Game {
   }
 
   toast(text: string, tone: 'info' | 'ok' | 'bad' = 'info', ms = 3500, at?: { x: number; z: number }): void {
+    if (touchScreen()) text = touchWords(text);
     const id = this.toastId++;
     this.toasts = [...this.toasts, { id, text, tone, at }].slice(-4);
     this.notify();
@@ -2015,6 +2016,7 @@ export class Game {
   ): void {
     // (Every notice ends as a sentence: the sim's diplomacy notes and the room's lines are kept without a stop.)
     text = asSentence(text);
+    if (touchScreen()) text = touchWords(text);
     const now = performance.now();
     const head = this.notifications.find((n) => n.kind === kind && now - n.time < 60_000);
     if (head) {
@@ -2171,12 +2173,16 @@ export class Game {
         );
       } else if (e.kind === 'season') {
         // Seasons and weather (M22); under a nuclear winter (M40) the warm seasons stay cold.
-        const text = seasonNotice(e.id, this.world.stats.weather.winter > 0);
+        const text = seasonNotice(
+          e.id,
+          this.world.stats.weather.winter > 0,
+          this.world.stats.weather.climate,
+        );
         if (text) this.notice('season', text, 'info', undefined, true);
       } else if (e.kind === 'weather') {
         // Kinds by their index in WEATHER_KINDS: 3 storm, 4 snow, 6 heat.
         const text = {
-          3: 'A thunderstorm is rolling in: heavy rain, and the river will rise.',
+          3: 'A thunderstorm is rolling in: heavy rain, and the water will rise.',
           4: 'Heavy snow is falling: it will slow traffic until ploughs clear it or it melts.',
           6: 'A heatwave: homes and shops use more power and water.',
         }[e.id as 3 | 4 | 6];

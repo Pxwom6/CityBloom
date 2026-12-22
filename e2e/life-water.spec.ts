@@ -203,7 +203,12 @@ for (const [orient, distance] of [
       await pickBuilding(page, 'transit', 'ferrypier');
       const spots = [0, -14, 14, -28, 28, 42].map((d) => [pts[1]!.x + 20, pts[1]!.z + d] as [number, number]);
       const p = await holdForSpot(page, f, spots, 'a pier');
+      // The one picked stands clear of the row's faded end, and a yes that only builds isn't red.
+      const box = (await page.getByTestId('place-ferrypier').boundingBox())!;
+      const row = (await page.getByTestId('place-options').boundingBox())!;
+      expect(box.x + box.width).toBeLessThan(row.x + row.width - 30);
       await f.tap(p);
+      await expect(page.getByTestId('tool-question-yes')).toHaveClass(/active/);
       await answerTap(page, 'Ferry pier');
       await expect.poll(async () => (await water(page)).report.piers).toBe(1);
       await page.getByTestId('tool-select').tap();
@@ -231,6 +236,11 @@ for (const [orient, distance] of [
       expect((await state(page)).treasury).toBe(before - cells * 60);
 
       // And its card, for a finger.
+      // Taking it up again is a loss: that yes is red.
+      await page.getByTestId('beach-take').tap();
+      await f.drag(stroke, 10);
+      await expect(page.getByTestId('tool-question-yes')).toHaveClass(/danger/);
+      await answerTap(page, 'Take up ', false);
       await page.getByTestId('tool-select').tap();
       await frames(page, 2);
       const mid = (await water(page)).sand!;

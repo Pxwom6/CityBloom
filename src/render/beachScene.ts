@@ -8,7 +8,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, MeshLambertMaterial } fro
 import type { ClientWorld } from '../client/world';
 import { GRID_CELL, GRID_RES, HEIGHT_STEP } from '../data/world';
 import { PAL } from './palette';
-import { SNOW_COLOUR } from './weather';
+import { GRADE_GLSL, SNOW_COLOUR, type WeatherUniforms } from './weather';
 
 /** What `ClientWorld.beach` holds for a cell (`beachView`). */
 const DIRTY = 2;
@@ -71,6 +71,31 @@ function chance(k: number, n: number): number {
 }
 const pick = <T>(list: readonly T[], c: number): T => list[Math.floor(c * list.length) % list.length]!;
 
+/** The furthest a stretch of beach is looked for down to the water (m). */
+const REACH = 96;
+
+/** The way out to sea from the middle of a cell: straight down the slope. */
+function seaward(h: (x: number, z: number) => number, x: number, z: number): { dx: number; dz: number } {
+  const dx = h(x - 12, z) - h(x + 12, z);
+  const dz = h(x, z - 12) - h(x, z + 12);
+  const slope = Math.hypot(dx, dz) || 1;
+  return { dx: dx / slope, dz: dz / slope };
+}
+
+/**
+ * Metres from the middle of a cell to where the sea begins as it is drawn. A coast's sand is a cell wide; the
+ * islands' runs out nearly flat, and the sim counts its last 20 to 60 m as water though they look dry.
+ */
+export function sandRun(
+  h: (x: number, z: number) => number,
+  x: number,
+  z: number,
+  way = seaward(h, x, z),
+): number {
+  for (let d = 0; d <= REACH; d += 2) if (h(x + way.dx * d, z + way.dz * d) < 0.05) return d;
+  return 0;
+}
+
 /** Work out a beach's things from its cells and the ground under them. */
 export function layBeach(world: ClientWorld): BeachCell[] {
   const beach = world.beach;
@@ -78,6 +103,7 @@ export function layBeach(world: ClientWorld): BeachCell[] {
   const h = (x: number, z: number) => world.ground.h(x, z);
   const cells: BeachCell[] = [];
   let sinceGuard = 99;
+  const huts: { x: number; z: number }[] = [];
   for (let k = 0; k < beach.length; k++) {
     const v = beach[k]!;
     if (!v || v === BUILT) continue;
@@ -86,11 +112,9 @@ export function layBeach(world: ClientWorld): BeachCell[] {
     const x = (i + 0.5) * GRID_CELL;
     const z = (j + 0.5) * GRID_CELL;
     // Down the slope is out to sea.
-    let dx = h(x - 12, z) - h(x + 12, z);
-    let dz = h(x, z - 12) - h(x, z + 12);
-    const slope = Math.hypot(dx, dz) || 1;
-    dx /= slope;
-    dz /= slope;
+    const { dx, dz } = seaward(h, x, z);
+    // Where the sand runs on past the cell people spread out over all of it, and there are more of them.
+    const wide = Math.max(0, sandRun(h, x, z, { dx, dz }) - 14);
     const out = Math.atan2(-dz, dx);
     const things: BeachThing[] = [];
     const cell: BeachCell = { x, z, dirty: v === DIRTY, things };
@@ -118,7 +142,7 @@ export function layBeach(world: ClientWorld): BeachCell[] {
     const dry = (px: number, pz: number) => {
       const y = h(px, pz);
       const c = Math.floor(pz / GRID_CELL) * GRID_RES + Math.floor(px / GRID_CELL);
-      return y > 0.35 && beach[c] !== BUILT;
+      return y > (wide ? 0.16 : 0.35) && beach[c] !== BUILT;
     };
     // Huts in a row along the back, in bright colours, on beaches with a back to put them on.
     const inland = (d: number) => {
@@ -131,24 +155,27 @@ export function layBeach(world: ClientWorld): BeachCell[] {
         const px = x - dx * 6.2 - dz * along;
         const pz = z - dz * 6.2 + dx * along;
         const c = Math.floor(pz / GRID_CELL) * GRID_RES + Math.floor(px / GRID_CELL);
-        if (beach[c] === 0 || !dry(px, pz) || clash(world, px, pz)) continue;
+        if (beach[c] === 0 || !dry(px, pz) || clash(world, px, pz, 2.4)) continue;
+        // (Two cells' rows can meet at a corner: one hut there, not one inside another.)
+        if (huts.some((t) => Math.hypot(t.x - px, t.z - pz) < 3.4)) continue;
+        huts.push({ x: px, z: pz });
         // (Its door faces the sea.)
         add('hut', px, pz, out + Math.PI, 0, pick(HUTS, chance(k * 5 + n, 11)));
       }
     }
     // A lifeguard every so often, near the water.
     if (++sinceGuard > 9 && !cell.dirty) {
-      const px = x + dx * 4.5;
-      const pz = z + dz * 4.5;
-      if (dry(px, pz)) {
+      const px = x + dx * (4.5 + wide);
+      const pz = z + dz * (4.5 + wide);
+      if (dry(px, pz) && !clash(world, px, pz)) {
         add('lifeguard', px, pz, out, 0, WHITE);
         sinceGuard = 0;
       }
     }
     // Parties on the sand: five places to a cell, each with the crowd that brings it out.
-    for (let s = 0; s < 5; s++) {
+    for (let s = 0; s < 5 + Math.min(4, Math.floor(wide / 8)); s++) {
       const u = ((s % 3) - 1) * 5 + (chance(k, s * 7 + 1) - 0.5) * 3.4;
-      const w = (s < 3 ? -2.6 : 3.4) + (chance(k, s * 7 + 2) - 0.5) * 3;
+      const w = (s < 3 ? -2.6 : 3.4) + (chance(k, s * 7 + 2) - 0.5) * 3 + wide * chance(k, s * 7 + 90);
       const px = x + dx * w - dz * u;
       const pz = z + dz * w + dx * u;
       if (!dry(px, pz) || clash(world, px, pz)) continue;
@@ -183,7 +210,7 @@ export function layBeach(world: ClientWorld): BeachCell[] {
     for (let s = 0; s < 3; s++) {
       const u = (chance(k, 40 + s) - 0.5) * 15;
       const want = 0.7 + chance(k, 43 + s) * 1.3;
-      for (let d = 4; d < 60; d += 2) {
+      for (let d = 4; d < 60 + wide; d += 2) {
         const px = x + dx * d - dz * u;
         const pz = z + dz * d + dx * u;
         const y = h(px, pz);
@@ -211,9 +238,12 @@ export function layBeach(world: ClientWorld): BeachCell[] {
   return cells;
 }
 
-/** Is something built here (a building, a road's edge)? */
-function clash(world: ClientWorld, x: number, z: number): boolean {
-  if (world.buildingAt(x, z, 1.5) || world.civicAt(x, z)) return true;
+/** Is something built here, or nearer than `room` metres (a building, a road's edge)? */
+function clash(world: ClientWorld, x: number, z: number, room = 0): boolean {
+  if (world.buildingAt(x, z, 1.5 + room) || world.civicAt(x, z)) return true;
+  if (room)
+    for (let a = 0; a < 4; a++)
+      if (world.civicAt(x + (a < 2 ? 1 : -1) * room, z + (a % 2 ? 1 : -1) * room)) return true;
   const hit = world.net.nearestSegment({ x, z }, 14);
   return !!hit && hit.d < world.net.halfWidth(hit.seg) + 2;
 }
@@ -226,9 +256,8 @@ function clash(world: ClientWorld, x: number, z: number): boolean {
  */
 export class SandMesh {
   readonly mesh: Mesh;
-  private readonly snow = { value: 0 };
 
-  constructor() {
+  constructor(weather: WeatherUniforms) {
     const mat = new MeshLambertMaterial({
       vertexColors: true,
       transparent: true,
@@ -238,7 +267,7 @@ export class SandMesh {
       polygonOffsetUnits: -2,
     });
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uSnow = this.snow;
+      Object.assign(sh.uniforms, { uSnow: weather.uSnow, uWet: weather.uWet, uGrade: weather.uGrade });
       sh.vertexShader = sh.vertexShader
         .replace(
           '#include <common>',
@@ -252,6 +281,9 @@ export class SandMesh {
           varying float vSand;
           varying vec3 vAt;
           uniform float uSnow;
+          uniform float uWet;
+          uniform vec2 uGrade;
+          ${GRADE_GLSL}
           float sHash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
           float sNoise(vec2 q) {
             vec2 i = floor(q), f = fract(q);
@@ -268,12 +300,15 @@ export class SandMesh {
           // A little lighter and darker, as if raked; and darker where the waves reach.
           diffuseColor.rgb *= 0.95 + 0.11 * wide;
           diffuseColor.rgb *= 1.0 - 0.2 * (1.0 - smoothstep(0.12, 0.75, vAt.y + (wide - 0.5) * 0.3));
+          // Rain darkens it, and cloud greys it, as they do the ground round it.
+          diffuseColor.rgb *= 1.0 - 0.12 * uWet;
           // Snow lies on it as on the ground round it (terrain.ts), and never where the waves come.
           if (uSnow > 0.01) {
             float drift = sNoise(vAt.xz * 0.045) * 0.6 + sNoise(vAt.xz * 0.19) * 0.4;
             float cover = smoothstep(0.0, 0.45, uSnow * 1.6 - drift * 0.75 + 0.05) * smoothstep(0.5, 0.8, vAt.y);
             diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOUR} * (0.93 + 0.07 * drift), cover);
           }
+          diffuseColor.rgb = weatherGrade(diffuseColor.rgb);
           // Under the water it is lost in the deep, not cut off.
           diffuseColor.a = edge * smoothstep(-2.2, -0.25, vAt.y + (wide - 0.5) * 0.8);`,
         );
@@ -288,9 +323,8 @@ export class SandMesh {
     this.mesh.matrixAutoUpdate = false;
   }
 
-  /** Shown, but not under a data map, whose ground it would hide; and as snowy as the ground round it. */
-  show(on: boolean, snow: number): void {
-    this.snow.value = snow;
+  /** Shown, but not under a data map, whose ground it would hide. */
+  show(on: boolean): void {
     this.mesh.visible = on && this.mesh.geometry.hasAttribute('position');
   }
 
@@ -310,6 +344,21 @@ export class SandMesh {
       const ci = (k % GRID_RES) * per;
       const cj = Math.floor(k / GRID_RES) * per;
       for (let j = cj; j < cj + per; j++) for (let i = ci; i < ci + per; i++) sands.add(j * n + i);
+    }
+    // Straight down to where the sea is drawn, however far out that is over the flats.
+    const ground = (x: number, z: number) => world.ground.h(x, z);
+    for (let k = 0; k < beach.length; k++) {
+      if (!beach[k] || beach[k] === BUILT) continue;
+      const x = ((k % GRID_RES) + 0.5) * GRID_CELL;
+      const z = (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL;
+      const { dx, dz } = seaward(ground, x, z);
+      const run = sandRun(ground, x, z, { dx, dz });
+      for (let d = 12; d <= run + 8; d += 4)
+        for (const u of [-8, -4, 0, 4, 8]) {
+          const i = Math.floor((x + dx * d - dz * u) / HEIGHT_STEP);
+          const j = Math.floor((z + dz * d + dx * u) / HEIGHT_STEP);
+          if (i >= 0 && j >= 0 && i < n && j < n && cellOf(i, j) !== BUILT) sands.add(j * n + i);
+        }
     }
     // And on down to the water and a little way under it, whatever the cells between are: a beach with a
     // strip of grass along its waterline is no beach.

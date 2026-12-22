@@ -80,14 +80,18 @@ function bench(out: GeoBuffer, f: Frame, wood: Color): void {
   box(out, f, -0.9, 0.9, 0.2, 0.28, 0.5, 0.95, wood);
 }
 
-/** The town's flag on its pole, flying along the street (the sticker book's; about 60 triangles). */
+/**
+ * The town's flag on its pole (the sticker book's; about 60 triangles), flying out over the kerb at a slant,
+ * so it is seen both from along the street and from across it, and well above a bus.
+ */
 function flagpole(out: GeoBuffer, f: Frame, flag: FlagPiece[]): void {
   box(out, f, -0.2, 0.2, -0.2, 0.2, 0, 0.3, STONE);
   box(out, f, -0.06, 0.06, -0.06, 0.06, 0.3, 6.6, POLE);
+  const [dx, dz] = [f.tx * 0.75 - f.nx * 0.66, f.tz * 0.75 - f.nz * 0.66];
   const at = (u: number, y: number) => [
-    f.x + f.tx * (0.06 + u * 2.7),
+    f.x + dx * (0.06 + u * 2.7),
     f.y + 6.4 - y * 1.8,
-    f.z + f.tz * (0.06 + u * 2.7),
+    f.z + dz * (0.06 + u * 2.7),
   ];
   for (const p of flag) {
     const [a, b, c, d] = [at(p.x0, p.y0), at(p.x1, p.y0), at(p.x1, p.y1), at(p.x0, p.y1)];

@@ -183,7 +183,10 @@ export const ROOF_UNIFORM = {
 
 // ---------------------------------------------------------------- the town's flag
 
-/** The flags, as 12 by 8 squares of cloth: toy flags, and small enough to be part of the street. */
+/**
+ * The flags, as 12 by 8 squares of cloth: small enough to be part of the street, and toy flags every one (no
+ * country's: look before adding another).
+ */
 const CLOTH: Record<string, Color> = {
   r: C('#d2362f'),
   w: C('#fbf6ea'),
@@ -196,14 +199,14 @@ const CLOTH: Record<string, Color> = {
 };
 export const FLAGS: Readonly<Record<string, readonly string[]>> = {
   'flag-stripes': [
-    'gggggggggggg',
-    'gggggggggggg',
+    'ssssssssssss',
+    'ssssssssssss',
     'wwwwwwwwwwww',
+    'oooooooooooo',
+    'oooooooooooo',
     'wwwwwwwwwwww',
-    'wwwwwwwwwwww',
-    'wwwwwwwwwwww',
-    'bbbbbbbbbbbb',
-    'bbbbbbbbbbbb',
+    'ssssssssssss',
+    'ssssssssssss',
   ],
   'flag-sun': [
     'ssssssssssss',
@@ -216,14 +219,14 @@ export const FLAGS: Readonly<Record<string, readonly string[]>> = {
     'rrrrrrrrrrrr',
   ],
   'flag-cross': [
-    'bbbwrrwbbbbb',
-    'bbbwrrwbbbbb',
-    'wwwwrrwwwwww',
-    'rrrrrrrrrrrr',
-    'rrrrrrrrrrrr',
-    'wwwwrrwwwwww',
-    'bbbwrrwbbbbb',
-    'bbbwrrwbbbbb',
+    'gggwyywggggg',
+    'gggwyywggggg',
+    'wwwwyywwwwww',
+    'yyyyyyyyyyyy',
+    'yyyyyyyyyyyy',
+    'wwwwyywwwwww',
+    'gggwyywggggg',
+    'gggwyywggggg',
   ],
   'flag-chequers': [
     'kkkwwwkkkwww',

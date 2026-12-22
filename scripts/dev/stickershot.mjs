@@ -2,7 +2,7 @@
 // held up close, the looks, the moment one is won, and each look on the streets.
 // Usage: serve a test build (`npx vite --mode test --port 4275 --strictPort`), then
 //   node scripts/dev/stickershot.mjs <out> [--url http://localhost:4275/] [--devices laptop,phone,side]
-//     [--only pages,close,looks,note,town] [--full] [--save Saves/legacy/v34-coast.citybloom]
+//     [--only pages,close,looks,note,city,town] [--full] [--save Saves/legacy/v34-coast.citybloom]
 import { chromium, devices } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { clickMain } from './menu.mjs';
@@ -103,6 +103,10 @@ for (const d of which) {
     await tap('sticker-back');
   }
   if (want('looks')) await put('looks', 'sticker-looks-tab');
+  if (want('city')) {
+    await page.evaluate(() => window.__game.openPanel('city'));
+    await put('city', 'city-tab-achievements');
+  }
   if (want('town') && d === 'laptop') {
     // Each look on a shopping street, close to and further off, by day and one by night.
     await page.evaluate(() => window.__game.openPanel('stickers'));

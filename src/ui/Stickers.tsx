@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isPhone, type Game } from '../game';
+import { ACHIEVEMENTS } from '../data/achievements';
 import { figureWords, stickerFigure } from '../client/stickers';
 import {
   LOOKS,
@@ -405,6 +406,21 @@ function CloseUp(p: { game: Game; sticker: StickerDef; done: () => void }) {
         Back to the page
       </button>
     </div>
+  );
+}
+
+/** On the City panel's Achievements: where the rest of them are. */
+export function BookLink({ game }: { game: Game }) {
+  return (
+    <button class="sticker-link" data-testid="achievements-book" onClick={() => game.openPanel('stickers')}>
+      <span class="sticker-mini">
+        <StickerArt id="lightsOn" />
+      </span>
+      <span>
+        <strong>Your sticker book</strong>
+        <small>These and {STICKERS.length - ACHIEVEMENTS.length} more, for all your cities</small>
+      </span>
+    </button>
   );
 }
 

@@ -57,6 +57,8 @@ const RIDE_S = 60;
 const CHASE_S = 5;
 const TOGETHER_S = 30;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** A record's own entry, and never what any object has. */
+const own = (o: Record<string, unknown>, k: string): unknown => (Object.hasOwn(o, k) ? o[k] : undefined);
 
 /** A stored record, checked: stickers and looks there aren't any more are dropped. */
 export function cleanStickers(raw: unknown): StickerRecord {
@@ -65,10 +67,10 @@ export function cleanStickers(raw: unknown): StickerRecord {
   const won = isObj(r.won) ? r.won : {};
   const places = isObj(r.places) ? r.places : {};
   for (const s of STICKERS) {
-    const at = won[s.id];
+    const at = own(won, s.id);
     if (typeof at !== 'number' || !Number.isFinite(at) || at < 0) continue;
     out.won[s.id] = at;
-    const place = places[s.id];
+    const place = own(places, s.id);
     if (typeof place === 'string' && place) (out.places ??= {})[s.id] = place.slice(0, 60);
   }
   const counts = isObj(r.counts) ? r.counts : {};

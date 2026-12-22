@@ -532,7 +532,8 @@
 }
 
 /* The one nearest to being won. */
-.sticker-nearly {
+.sticker-nearly,
+.sticker-link {
   appearance: none;
   display: flex;
   align-items: center;
@@ -551,11 +552,13 @@
   width: 2.6rem;
   height: 2.6rem;
 }
+.sticker-link > span:nth-child(2),
 .sticker-nearly > span:nth-child(2) {
   flex: 1;
   display: grid;
   min-width: 0;
 }
+.sticker-link small,
 .sticker-nearly small {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
@@ -827,7 +830,8 @@
   box-shadow: 0 0 0 2px var(--color-surface-strong);
 }
 
-.sticker-book :is(button):focus-visible,
+.sticker-book button:focus-visible,
+.sticker-link:focus-visible,
 .sticker-note:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 1px;
@@ -887,7 +891,7 @@
   width: 8.5rem;
   height: 8.5rem;
 }
-#ui[data-phone] .sticker-book .btn {
+#ui[data-phone] :is(.sticker-book .btn, .sticker-link, .sticker-nearly) {
   min-height: 44px;
 }
 

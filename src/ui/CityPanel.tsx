@@ -13,6 +13,7 @@ import { IconCity, IconTrophy } from './icons';
 import { percent } from '../data/percent';
 import { lifeReady } from '../data/cityLife';
 import { FestivalsTab } from './Festivals';
+import { BookLink } from './Stickers';
 
 type Tab = 'progress' | 'policies' | 'festivals' | 'election' | 'achievements';
 const TABS: { id: Tab; name: string }[] = [
@@ -160,6 +161,7 @@ export function CityPanel() {
           </ul>
         )}
         {tab === 'election' && st.election && <ElectionTab game={game} st={st} e={st.election} />}
+        {tab === 'achievements' && lifeReady('stickers') && <BookLink game={game} />}
         {tab === 'achievements' && (
           <ul class="achievement-list" data-testid="achievements">
             {ACHIEVEMENTS.map((a) => {

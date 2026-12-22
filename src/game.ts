@@ -2145,7 +2145,9 @@ export class Game {
         }
       } else if (e.kind === 'achievement') {
         const a = ACHIEVEMENTS[e.id];
-        if (a) this.notice(`achievement:${a.id}`, `Achievement: ${a.name}. ${a.blurb}`, 'ok');
+        // (With a sticker book, the sticker is the news: the notice is only kept.)
+        const say = !this.life.stickers.playing;
+        if (a) this.notice(`achievement:${a.id}`, `Achievement: ${a.name}. ${a.blurb}`, 'ok', undefined, say);
       } else if (e.kind === 'disaster') this.disasterNotice(e.id);
       else if (e.kind === 'disasterOver' && e.info) this.disasterReport(e.info);
       else if (e.kind === 'collapsed') this.notice('collapsed', 'A building collapsed.', 'bad', at, false);

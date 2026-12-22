@@ -1432,6 +1432,7 @@ export class RegionRoom {
     meta.lastActive = now;
     meta.budget = this.budget.record(now);
     this.store.saveMeta(meta);
+    this.payGaves();
   }
 
   /** A battle arriving in parts (a `battle`'s, or a live battle's input): the whole, once every part is in. */
@@ -1759,6 +1760,24 @@ export class RegionRoom {
     return null;
   }
 
+  /** Answers to gifts whose record isn't written yet. */
+  private gaveOwed: { conn: RegionConn; id: string; counted: number }[] = [];
+
+  /**
+   * How much of a gift was counted. The city holds the money until it hears, so it isn't told before the
+   * record that counts it is written: a room restarted in between (a new relay, a crash) would have lost
+   * the gift with the city none the wiser. Not told, the city asks again, and it's counted then.
+   */
+  private sayGave(conn: RegionConn, id: string, counted: number): void {
+    this.gaveOwed.push({ conn, id, counted });
+    if (!this.dirty || !this.env.later) this.payGaves();
+  }
+
+  private payGaves(): void {
+    for (const g of this.gaveOwed.splice(0))
+      if (this.conns.has(g.conn)) g.conn.send({ t: 'gave', id: g.id, counted: g.counted });
+  }
+
   private broadcast(): void {
     if (!this.meta) return;
     const msg: RegionRoomMsg = { t: 'region', region: this.view(false) };
@@ -1877,10 +1896,11 @@ export class RegionRoom {
         const p = this.meta.project;
         const had = m.id === undefined ? undefined : city.gifts?.find(([id]) => id === m.id);
         const give = had ? had[1] : Math.max(0, Math.min(m.amount, REGION_PROJECT.goal - p.total));
-        // The city holds the money until it hears how much of it was counted.
-        if (m.id !== undefined) conn.send({ t: 'gave', id: m.id, counted: give });
         // (A gift that came too late counts for nothing whenever it's asked about: nothing to keep.)
-        if (had || !give) return;
+        if (had || !give) {
+          if (m.id !== undefined) this.sayGave(conn, m.id, give);
+          return;
+        }
         if (m.id !== undefined)
           city.gifts = [...(city.gifts ?? []), [m.id, give] as [string, number]].slice(-MAX_GIFTS);
         p.by[slot] = (p.by[slot] ?? 0) + give;
@@ -1899,6 +1919,7 @@ export class RegionRoom {
         // The city has paid already: written promptly, never dropped.
         this.broadcast();
         this.changed(slot);
+        if (m.id !== undefined) this.sayGave(conn, m.id, give);
         return;
       }
       case 'rrules': {
@@ -2133,6 +2154,8 @@ export class RegionRoom {
         // Kept at most every so often; parts in between are ignored before they take memory. The
         // save a city sends as its player leaves is kept whatever the pace, once a connection: in a
         // region at war, a raid on an absent friend is fought in the city as it was left (M35).
+        // Its gifts are written down with it, so it hears of them before it goes (once a connection too).
+        if (m.last && !st.lastUsed && st.lastSave === undefined && this.gaveOwed.length) this.save();
         if (m.last && !st.lastUsed && (st.lastSave ?? m.id) === m.id) st.lastSave = m.id;
         else if (
           city.savedAt !== undefined &&

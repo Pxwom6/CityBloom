@@ -7,6 +7,7 @@ import {
   type RegionRoomMsg,
 } from '../region';
 import { PROTOCOL_VERSION } from '../protocol';
+import { FakeClock } from './harness';
 import { RegionLink, type CityPort } from '../../src/net/regionLink';
 import { loopbackPair, type Link } from '../../src/net/link';
 import { decodeSave, encodeSave } from '../../src/client/saves';
@@ -91,6 +92,46 @@ function world() {
 let links: RegionLink[] = [];
 const mine = (sim: Sim): number => sim.state.region.project?.mine ?? 0;
 const flush = () => new Promise((r) => setTimeout(r, 30));
+
+describe('the region’s word on a gift', () => {
+  it('comes once it’s written down: a relay restarted before that has the gift asked about again', () => {
+    const clock = new FakeClock();
+    const store = new MemoryRegionStore();
+    let room = new RegionRoom('7GIFTS', 'online', store, clock);
+    const hello = (extra: object) => {
+      const got: RegionRoomMsg[] = [];
+      const conn: RegionConn = { send: (m) => got.push(m), close: () => undefined };
+      room.open(conn);
+      const say = (m: object) => room.message(conn, JSON.stringify(m));
+      say({ t: 'rhello', v: PROTOCOL_VERSION, mayor: 'Sam', color: 1, city: 'Samford', ...extra });
+      const w = got.find((m) => m.t === 'rwelcome') as Extract<RegionRoomMsg, { t: 'rwelcome' }>;
+      return { say, w, gave: () => got.flatMap((m) => (m.t === 'gave' ? [[m.id, m.counted]] : [])) };
+    };
+    const a = hello({ create: { name: 'Vale' } });
+    const names = Array.from({ length: 8 }, (_, k) => `7GIFTS.1.${k}`);
+    for (const id of names) a.say({ t: 'contribute', amount: 10_000, id });
+    // The first few are written at once; the rest wait their turn (F8), and so does the word on them.
+    const told = a.gave();
+    expect(told.length).toBeGreaterThan(0);
+    expect(told.length).toBeLessThan(8);
+    expect(store.meta!.project.total).toBe(told.length * 10_000);
+    // The relay goes there and then. The city still holds what it wasn't told of, and asks again.
+    room = new RegionRoom('7GIFTS', 'online', store, clock);
+    const b = hello({ rejoin: { slot: a.w.slot, secret: a.w.secret } });
+    expect(b.w.gifts).toBe(true);
+    for (const id of names) b.say({ t: 'contribute', amount: 10_000, id });
+    clock.advance(5 * 60_000);
+    expect(new Map(b.gave() as [string, number][])).toEqual(new Map(names.map((id) => [id, 10_000])));
+    expect(store.meta!.project.total).toBe(80_000);
+    // Leaving with some still to be written: they're written with its last save, and it hears first.
+    const more = Array.from({ length: 8 }, (_, k) => `7GIFTS.1.more${k}`);
+    for (const id of more) b.say({ t: 'contribute', amount: 10_000, id });
+    expect(b.gave().length).toBeLessThan(16);
+    b.say({ t: 'save', id: 's1', part: 0, parts: 1, data: 'x', last: true });
+    expect(b.gave()).toHaveLength(16);
+    expect(store.meta!.project.total).toBe(160_000);
+  });
+});
 
 describe('money given to the region’s great work', () => {
   afterEach(() => {

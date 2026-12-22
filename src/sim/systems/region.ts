@@ -249,10 +249,8 @@ function giftOver(sim: Sim, g: RegionGift, counted: number): number {
   if (!r.gifts.length) delete r.gifts;
   if (back > 0) {
     sim.earn(back, 'regionProject');
-    if (r.project) {
-      r.project.mine = Math.max(0, r.project.mine - back);
-      r.project.total = Math.max(0, r.project.total - back);
-    }
+    // (The region's own word on the total comes with its news.)
+    if (r.project) r.project.mine = Math.max(0, r.project.mine - back);
   }
   return back;
 }

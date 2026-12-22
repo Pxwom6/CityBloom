@@ -3,8 +3,10 @@
 // town either way (enough residents and jobs at month 36), writing them to
 // `src/data/challengeMaps.ts`. The generator picks each week's map from that pool, so no week is on a
 // map the mayor can't grow a town on (a few seeds stall at 600 residents for want of money).
-// Usage: npx tsx scripts/challengeMaps.ts [candidates per preset=24] [--dry]
-import { writeFileSync } from 'node:fs';
+// Usage: npx tsx scripts/challengeMaps.ts [candidates per preset=24] [--dry] [--lands]
+//   --lands: City Life's islands and desert instead, into `CHALLENGE_LANDS`; the first list stays as it is
+//   (weeks already played draw from it).
+import { readFileSync, writeFileSync } from 'node:fs';
 import { Sim } from '../src/sim/sim';
 import { TICKS_PER_HOUR } from '../src/sim/time';
 import type { MapPreset } from '../src/data/world';
@@ -13,7 +15,8 @@ import { Player } from './lib/mayor';
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
 const per = Number(args.find((a) => !a.startsWith('--')) ?? 24);
-const PRESETS: MapPreset[] = ['river', 'coast', 'lakes', 'highlands'];
+const lands = args.includes('--lands');
+const PRESETS: MapPreset[] = lands ? ['islands', 'desert'] : ['river', 'coast', 'lakes', 'highlands'];
 /** At month 36 with Standard money, and with the tight budget's. */
 const NEED = { normal: { pop: 2500, jobs: 1500 }, budget: { pop: 1600, jobs: 1000 } };
 
@@ -55,22 +58,18 @@ console.log(
   `kept ${keep.length} of ${PRESETS.length * per} (${keep.filter((m) => m.budget).length} for a tight budget too)`,
 );
 if (!dry) {
+  // Only its own list is written anew: the text between `${name}`'s brackets.
+  const file = 'src/data/challengeMaps.ts';
+  const name = lands ? 'CHALLENGE_LANDS' : 'CHALLENGE_MAPS';
   const body = keep
     .map((m) => `  { seed: '${m.seed}', preset: '${m.preset}'${m.budget ? ', budget: true' : ''} },`)
     .join('\n');
+  const list = new RegExp(`(export const ${name}[^=]*= \\[)[^]*?(\\];)`);
   writeFileSync(
-    'src/data/challengeMaps.ts',
-    `/**
- * The weekly challenges' maps (M44), made by \`npx tsx scripts/challengeMaps.ts\`: seeds on which the
- * balance mayor grows a real town in three years with Standard money (\`budget\`: and with the tight
- * budget's). The generator picks each week's map from these (a tight budget's from those marked).
- * Regenerate after changes that alter growth, then check with \`npx tsx scripts/challenges.ts\`.
- */
-import type { MapPreset } from './world';
-
-export const CHALLENGE_MAPS: { seed: string; preset: MapPreset; budget?: true }[] = [
-${body}
-];
-`,
+    file,
+    readFileSync(file, 'utf8').replace(
+      list,
+      (_all, open: string, close: string) => `${open}\n${body}\n${close}`,
+    ),
   );
 }

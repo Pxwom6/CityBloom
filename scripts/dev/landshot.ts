@@ -2,7 +2,7 @@
 // from above, from the highway, along a shore or the river, at the volcano or a mesa.
 // Usage (after `npm run build:test`, or DIST=dir):
 //   npx tsx scripts/dev/landshot.ts <outDir> [--land islands,desert] [--seeds a,b] [--views whole,start,low,water,peak,wash]
-//     [--flood] (a flash flood running down each desert's riverbed) [--hours 13] [--season summer] [--quality high] [--size 1280x800] [--save city.citybloom] [--look '{"kind":"storm"}'] [--sheet n]
+//     [--flood] (a flash flood running down each desert's riverbed) [--hours 13] [--season summer] [--quality high] [--size 1280x800] [--save city.citybloom] [--look '{"kind":"storm"}'] [--sheet n] [--stats] (draw calls and triangles of each view)
 import { chromium } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -182,6 +182,23 @@ try {
               },
               pose(view, gen),
             );
+            if (argv.includes('--stats')) {
+              const r = await page.evaluate(
+                async () =>
+                  (
+                    await (
+                      window as never as {
+                        __game: {
+                          getState(): Promise<{ renderStats: { calls: number; triangles: number } }>;
+                        };
+                      }
+                    ).__game.getState()
+                  ).renderStats,
+              );
+              console.log(
+                `${land} ${seed} ${view}: ${r.calls} calls, ${Math.round(r.triangles / 1000)}k triangles`,
+              );
+            }
             const file = `${out}/${land}-${seed}-${view}-${season}-${hour}.png`;
             await page.screenshot({ path: file });
             files.push(file);

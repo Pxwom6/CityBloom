@@ -659,7 +659,7 @@ export function landForest(
   if (l.kind === 'islands') {
     // Jungle inland in patches, and palms along the sand.
     const inland = smoothstep(-0.02, 0.4, forest.fbm(x / 330 + 900, z / 330 - 300, 4));
-    const palms = 0.2 + 0.25 * forest.noise(x / 120, z / 120);
+    const palms = 0.15 + 0.24 * forest.noise(x / 120, z / 120);
     return Math.max(inland, clamp(palms, 0, 1));
   }
   // Palms along the river; a cactus here and there on the desert floor, in loose company.

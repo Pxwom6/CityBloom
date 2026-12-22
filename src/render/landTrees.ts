@@ -19,7 +19,6 @@ const T = {
   barkDark: new Color('#8a6b47'),
   frond: new Color('#72bd55'),
   frondLight: new Color('#9ad665'),
-  nut: new Color('#8a5a32'),
   jungle: new Color('#5cab54'),
   jungleLight: new Color('#86c95c'),
   trunk: new Color('#7a5a3c'),
@@ -74,28 +73,21 @@ function fronds(n: number, x: number, y: number, z: number, long: number, turn: 
 
 export function palmGeometry(): BufferGeometry {
   // A trunk that leans, in two pieces.
-  const low = painted(new CylinderGeometry(0.19, 0.3, 2.7, 5, 1, true), T.barkDark);
+  const low = painted(new CylinderGeometry(0.19, 0.3, 2.7, 4, 1, true), T.barkDark);
   low.rotateZ(-0.09).translate(0.12, 1.3, 0);
-  const high = painted(new CylinderGeometry(0.15, 0.2, 2.9, 5, 1, true), T.bark);
+  const high = painted(new CylinderGeometry(0.15, 0.2, 2.9, 4, 1, true), T.bark);
   high.rotateZ(-0.2).translate(0.52, 4.0, 0);
-  const nuts = painted(new OctahedronGeometry(0.3, 0), T.nut);
-  nuts.translate(0.84, 5.2, 0);
   return mergeGeometries([
     low,
     high,
-    nuts,
     fronds(6, 0.82, 5.42, 0, 2.5, 0.2, T.frond),
-    fronds(4, 0.82, 5.62, 0, 1.7, 0.75, T.frondLight),
+    fronds(3, 0.82, 5.62, 0, 1.8, 0.75, T.frondLight),
   ]);
 }
 
+/** From far off a palm is its crown: the trunk is thinner than a pixel. */
 export function palmLow(): BufferGeometry {
-  const trunk = painted(new CylinderGeometry(0.2, 0.3, 5.4, 3, 1, true).rotateZ(-0.12), T.bark);
-  trunk.translate(0.4, 2.7, 0);
-  return mergeGeometries([
-    trunk,
-    painted(new ConeGeometry(2.3, 1.5, 6, 1, true).translate(0.8, 5.1, 0), T.frond),
-  ]);
+  return mergeGeometries([painted(new ConeGeometry(2.3, 1.7, 5, 1, true).translate(0.8, 5.0, 0), T.frond)]);
 }
 
 export function jungleGeometry(): BufferGeometry {
@@ -146,7 +138,7 @@ export function cactusGeometry(): BufferGeometry {
 
 export function cactusLow(): BufferGeometry {
   return mergeGeometries([
-    painted(new CylinderGeometry(0.4, 0.46, 5, 4, 1, true).translate(0, 2.5, 0), T.cactus),
+    painted(new CylinderGeometry(0.4, 0.46, 5, 3, 1, true).translate(0, 2.5, 0), T.cactus),
     painted(
       new CylinderGeometry(0.5, 0.5, 2.5, 3, 1, true).rotateZ(Math.PI / 2).translate(0, 2.4, 0),
       T.cactus,

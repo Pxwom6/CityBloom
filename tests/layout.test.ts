@@ -114,6 +114,8 @@ describe('a spot tapped on a phone comes out from under its sheet', () => {
 
   it('leaves what is in plain sight, and what is off the screen, alone', () => {
     expect(clearSpot({ x: 200, y: 200 }, free, screen)).toBeNull();
+    // (Near a side of the screen, but nothing over it: the map doesn't jump about at every tap.)
+    expect(clearSpot({ x: 25, y: 140 }, free, screen)).toBeNull();
     expect(clearSpot({ x: 200, y: 900 }, free, screen)).toBeNull();
     expect(clearSpot({ x: -1e6, y: -1e6 }, free, screen)).toBeNull();
   });

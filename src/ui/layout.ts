@@ -133,20 +133,23 @@ export interface Box {
 
 /**
  * Where on a phone's screen a spot of the map should move to, to be seen beside an open sheet: `at` is where
- * it is now and `free` the part of the map nothing covers (px). It moves only as far as `margin` inside
- * that part (less where the part is small), and not at all (null) when it is there already or off the screen.
+ * it is now and `free` the part of the map nothing covers (px). Under something, or as good as (`near` its
+ * edge), it moves to `margin` inside that part, less where the part is small; in plain sight, or off the
+ * screen, not at all (null).
  */
 export function clearSpot(
   at: { x: number; y: number },
   free: Box,
   screen: { width: number; height: number },
   margin = 56,
+  near = 12,
 ): { x: number; y: number } | null {
   if (at.x < 0 || at.y < 0 || at.x > screen.width || at.y > screen.height) return null;
   const within = (v: number, lo: number, hi: number) => {
+    if (v >= lo + near && v <= hi - near) return v;
     const m = Math.min(margin, Math.max(0, (hi - lo) / 2));
     return Math.min(Math.max(v, lo + m), hi - m);
   };
   const to = { x: within(at.x, free.left, free.right), y: within(at.y, free.top, free.bottom) };
-  return Math.hypot(to.x - at.x, to.y - at.y) < 4 ? null : to;
+  return to.x === at.x && to.y === at.y ? null : to;
 }

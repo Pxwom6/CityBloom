@@ -640,16 +640,17 @@ function CountdownCard() {
   const act = useAct(game);
   const w = game.world.stats.war;
   const inbound = w?.atom?.inbound;
+  // On a phone the card stands over half the map for the bomb's whole flight: it can be put away (this bomb's,
+  // known by its landing), and the top bar's chip goes on counting down and opens the war room's Bomb tab,
+  // which says the same.
+  const [hidden, setHidden] = useState<number | null>(null);
   if (!w || !inbound) return null;
-  // On a phone the card stands over half the map for the bomb's whole flight: it can be put away, and the top
-  // bar's chip goes on counting down (and opens the war room's Bomb tab, which says the same).
-  const [hidden, setHidden] = useState(false);
   // On a narrow window the war room's Bomb tab fills the screen and says the same (its first section is this
   // countdown), so the card steps aside for it.
   const width = typeof document === 'undefined' ? undefined : document.getElementById('ui')?.dataset.width;
   const roomOpen = game.panel === 'war' && game.warTab === 'atom';
   if ((width === 'xs' || width === 's') && roomOpen) return null;
-  if (hidden) return null;
+  if (hidden === inbound.arrive) return null;
   return (
     <CountdownView
       c={countdown(inbound, game.world.displayTick, w.supers?.dome ?? null, !!w.supers?.blackout)}
@@ -659,7 +660,7 @@ function CountdownCard() {
       onRaise={() => act({ type: 'setDome', mode: 'super' }, RAISED)}
       onLook={() => game.atomUi.look()}
       onRoom={() => game.openWarRoom('atom')}
-      onHide={isPhone() ? () => setHidden(true) : undefined}
+      onHide={isPhone() ? () => setHidden(inbound.arrive) : undefined}
     />
   );
 }

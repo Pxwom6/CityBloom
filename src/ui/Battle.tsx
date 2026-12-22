@@ -738,7 +738,7 @@ export function RegionMap() {
                   <g class="war-map-race" data-testid={`map-race-${n.id}`}>
                     {race && (
                       <title>
-                        {`${n.name}: ${names}${race.fuel !== null && race.fuel > 0 && race.stage <= atomStageNo('bomb') ? `, ${race.fuel} % fuel` : ''}`}
+                        {`${n.name}: ${names}${race.fuel !== null && race.fuel > 0 && race.stage <= atomStageNo('bomb') ? `, ${race.fuel}% fuel` : ''}`}
                       </title>
                     )}
                     {ready && (

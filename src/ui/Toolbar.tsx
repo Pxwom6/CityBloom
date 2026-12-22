@@ -72,6 +72,7 @@ import { DISASTER_KINDS } from '../sim/systems/disasters';
 import { modKey } from '../client/platform';
 import { DISASTER_INFO } from '../tools/disasterTool';
 import { TERRAFORM, TERRAFORM_MODES, type TerraformMode } from '../data/terraform';
+import { percent } from '../data/percent';
 
 interface TipContent {
   title: string;
@@ -402,7 +403,7 @@ export function Toolbar() {
                         `$${rt.costPerMetre}/m to build · $${(rt.upkeepPerMetre * 100).toFixed(0)}/100 m monthly upkeep`,
                         `Two tracks · trains up to ${rt.speed} km/h · no cars`,
                         'Crosses dirt roads, streets and avenues at level crossings (drawn across the middle of a road); goes over boulevards and highways on a bridge',
-                        `Climbs up to ${(rt.maxGrade * 100).toFixed(1)}\u00a0% and curves no tighter than ${rt.minRadius ?? 0} m radius`,
+                        `Climbs up to ${(rt.maxGrade * 100).toFixed(1)}% and curves no tighter than ${rt.minRadius ?? 0} m radius`,
                         'Stations on connected track run a train line; a rail freight terminal needs track linked to the regional railway',
                         ...(locked
                           ? [`Unlocks at ${rt.unlockPopulation.toLocaleString('en-US')} residents`]
@@ -414,7 +415,7 @@ export function Toolbar() {
                         rt.access
                           ? `Density up to ${['low', 'medium', 'high'][rt.maxDensity]}`
                           : 'No zoning or buildings along it',
-                        `Climbs up to ${Math.round(rt.maxGrade * 100)}\u00a0%: steeper ground is cut and filled (earthworks cost extra)`,
+                        `Climbs up to ${percent(rt.maxGrade)}: steeper ground is cut and filled (earthworks cost extra)`,
                         rt.blurb,
                         ...(locked
                           ? [`Unlocks at ${rt.unlockPopulation.toLocaleString('en-US')} residents`]

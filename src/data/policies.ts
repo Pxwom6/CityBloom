@@ -65,7 +65,7 @@ export const POLICIES: PolicyDef[] = [
   {
     id: 'healthyLiving',
     name: 'Healthy living',
-    effect: 'Sports clubs and check-ups: people fall ill 30 % less often.',
+    effect: 'Sports clubs and check-ups: people fall ill 30% less often.',
     costBase: 180,
     costPerResident: 0.03,
     unlockPopulation: 5_000,
@@ -73,7 +73,7 @@ export const POLICIES: PolicyDef[] = [
   {
     id: 'cleanIndustry',
     name: 'Clean industry grants',
-    effect: 'Filters and cleaner processes: industry pollutes 40 % less.',
+    effect: 'Filters and cleaner processes: industry pollutes 40% less.',
     costBase: 300,
     costPerResident: 0.03,
     unlockPopulation: 5_000,

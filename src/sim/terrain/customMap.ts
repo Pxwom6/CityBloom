@@ -12,6 +12,7 @@ import {
 import { TERRAIN_VERSION, TerrainGen, generateTerrain, sampleHeights, type TerrainParams } from './generate';
 import { clamp, smoothstep } from './noise';
 import { DMath } from '../dmath';
+import { percent } from '../../data/percent';
 
 /**
  * Custom maps (M24): a map made in the editor. The ground inside the map is its own (absolute
@@ -254,7 +255,7 @@ export function checkMap(map: MapData, heights = unpackHeights(map.heights)): Ma
   if (wet) problems.push({ text: 'The highway comes in under water: move it, or raise the land there.', at });
   else if (worst > 0.12)
     problems.push({
-      text: `The ground where the highway comes in is too steep (${Math.round(worst * 100)} %): level it.`,
+      text: `The ground where the highway comes in is too steep (${percent(worst)}): level it.`,
       at,
     });
   // Buildable cells (16 m) within reach of the entry.

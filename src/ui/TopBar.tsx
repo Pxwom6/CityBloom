@@ -16,6 +16,7 @@ import { NotificationsButton } from './Notifications';
 import { RoomChip } from './Friends';
 import { topbarFolds, topbarRows, type TopbarFold } from './layout';
 import { isPhone, uiRem } from '../game';
+import { percent } from '../data/percent';
 
 const SPEEDS: { s: Speed; label: string; Icon: typeof IconPause; key: string }[] = [
   { s: 0, label: 'Pause', Icon: IconPause, key: 'Space' },
@@ -133,7 +134,7 @@ export function TopBar() {
       <div class="stat stat-approval" title="City approval: how happy residents are overall">
         <span class="label">Approval</span>
         <span class="value" data-testid="approval">
-          {st.population > 0 ? `${Math.round(st.approval * 100)}%` : '—'}
+          {st.population > 0 ? percent(st.approval) : '—'}
         </span>
       </div>
       <Rci />

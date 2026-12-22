@@ -796,7 +796,7 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     expect(a).toBeDefined();
     expect(a.advisor).toBe('utilities');
     expect(a.map).toBe('power');
-    expect(a.text).toContain(`Solar is down ${Math.round(WINTER.solar * 100)} %; heating is up`);
+    expect(a.text).toContain(`Solar is down ${Math.round(WINTER.solar * 100)}%; heating is up`);
     // Without a solar plant it still talks of heating.
     for (const c of [...sim.state.civics.values()]) if (c.def === 'solar') sim.state.civics.delete(c.id);
     expect(line()!.text).toMatch(/^Heating is up/);
@@ -819,7 +819,7 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     winterIn(sim, 0.07, HOLD, 'faint');
     sim.advance(H);
     expect(w.mean).toBeGreaterThan(WEATHER.heatBelow);
-    expect(line()!.text).toContain(`Solar is down ${Math.round(WINTER.solar * 0.07 * 100)} %.`);
+    expect(line()!.text).toContain(`Solar is down ${Math.round(WINTER.solar * 0.07 * 100)}%.`);
     expect(line()!.text).not.toMatch(heating);
     // A heatwave in it: homes use more power to cool, which is not heating.
     setSpell(sim, 'heat', 1, 12);
@@ -835,11 +835,11 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     expect(w.mean).toBeLessThan(WEATHER.heatBelow);
     const more = Math.round((weatherUse(w, sim.state.tick).power.R - 1) * 100);
     expect(more).toBeGreaterThan(0);
-    expect(line()!.text).toContain(`Solar is down 55 %; heating is up: homes use ${more} % more power`);
+    expect(line()!.text).toContain(`Solar is down 55%; heating is up: homes use ${more}% more power`);
     // The same without a solar plant: heating alone.
     const plants = [...sim.state.civics.values()].filter((c) => c.def === 'solar');
     for (const c of plants) sim.state.civics.delete(c.id);
-    expect(line()!.text).toMatch(new RegExp(`^Heating is up: homes use ${more} % more power`));
+    expect(line()!.text).toMatch(new RegExp(`^Heating is up: homes use ${more}% more power`));
     // And a faint winter with no solar plant has nothing to tell a city yet.
     w.winters = [];
     winterIn(sim, 0.07, HOLD, 'faint2');

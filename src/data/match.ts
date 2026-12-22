@@ -207,7 +207,7 @@ export function matchScoreText(mode: MatchMode, f: MatchFigures, s: Pick<MatchSe
     }
     case 'happy':
       return f.population >= s.minPop
-        ? `${Math.round(f.approval)} % happy`
+        ? `${Math.round(f.approval)}% happy`
         : `${n(f.population)} of ${n(s.minPop)} residents`;
     case 'mixed':
       return `${n(matchScore('mixed', f, s) / 10)} points`;
@@ -233,7 +233,7 @@ export function matchScoreShort(mode: MatchMode, f: MatchFigures, s: Pick<MatchS
       return `${m < 0 ? '−' : ''}$${v}`;
     }
     case 'happy':
-      return f.population >= s.minPop ? `${Math.round(f.approval)} %` : `${n(f.population)}/${n(s.minPop)}`;
+      return f.population >= s.minPop ? `${Math.round(f.approval)}%` : `${n(f.population)}/${n(s.minPop)}`;
     case 'mixed':
       return `${n(matchScore('mixed', f, s) / 10)} pts`;
   }

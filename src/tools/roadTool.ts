@@ -7,6 +7,7 @@ import { modKey } from '../client/platform';
 import { fitFreeform, snapPoint, type SnapResult } from './snap';
 import { clickSlop, type Tool, type ToolPointer } from './tool';
 import type { GhostProfile } from '../render/ghost';
+import { percent } from '../data/percent';
 
 /** What a road build preview reports (see buildRoad in src/sim/actions/roads.ts). */
 interface PreviewInfo {
@@ -30,6 +31,10 @@ function doomedOf(info: unknown): number[] {
 
 const articled = (name: string) =>
   /^[aeiou]/i.test(name) ? `an ${name.toLowerCase()}` : `a ${name.toLowerCase()}`;
+
+/** The Upgrade mode's hint with no road under the pointer, and the message once a road is changed. */
+export const makeItHint = (type: RoadTypeId) => `Click a road to make it ${articled(ROAD_TYPES[type].name)}`;
+export const changedTo = (type: RoadTypeId) => `Road changed to ${articled(ROAD_TYPES[type].name)}`;
 
 /** P1: a road that joins nothing, or only roads that can't reach the highway, says so. */
 export function linkNotes(info: unknown): string[] {
@@ -57,9 +62,8 @@ function upgradeNotes(info: unknown): string[] {
 export function gradeNotes(info: PreviewInfo | undefined): string[] {
   const g = info?.grade;
   if (!g) return [];
-  const pct = (v: number) => `${Math.round(v * 100)}\u00a0%`;
   const out: string[] = [];
-  if (g.max >= 0.02) out.push(`climbs ${pct(g.max)} (max ${pct(g.limit)})`);
+  if (g.max >= 0.02) out.push(`climbs ${percent(g.max)} (max ${percent(g.limit)})`);
   if (g.earth && g.earth.cost > 0) out.push(`earthworks $${g.earth.cost.toLocaleString('en-US')}`);
   if (g.viaduct > 0) out.push(`${g.viaduct} m on a viaduct`);
   return out;
@@ -384,7 +388,7 @@ export class RoadTool implements Tool {
       g.showMarker(null);
       this.game.setHint({
         ...this.pointer,
-        text: `Click a road to make it ${ROAD_TYPES[this.type].name.toLowerCase()}`,
+        text: makeItHint(this.type),
         tone: 'info',
       });
       return;
@@ -759,7 +763,7 @@ export class RoadTool implements Tool {
     const { res, live } = await this.send(cmd, epoch);
     if (res.ok) {
       this.game.audio?.play('build');
-      this.game.toast(`Road changed to ${ROAD_TYPES[cmd.road].name.toLowerCase()}`, 'ok', 2000);
+      this.game.toast(changedTo(cmd.road), 'ok', 2000);
     } else this.game.audio?.play('error');
     if (!live) return;
     this.lastResult = res.ok ? null : { seq: this.previewSeq, res };

@@ -174,7 +174,7 @@ describe('M40 step 11: the ladder', () => {
     atomSummary(making);
     expect(row(making, 'plant')).toMatchObject({ state: 'done', text: 'Built and working' });
     expect(row(making, 'fuel').state).toBe('now');
-    expect(row(making, 'fuel').text).toMatch(/ % of a full load$/);
+    expect(row(making, 'fuel').text).toMatch(/% of a full load$/);
     expect(row(making, 'silo')).toMatchObject({ state: 'todo', text: 'Not built' });
     // Short of workers: the wait is the sim's.
     civic(making, 'enrichment').staff = 0.1;
@@ -194,7 +194,7 @@ describe('M40 step 11: the ladder', () => {
     const bomb = row(building, 'bomb');
     expect(bomb.state).toBe('now');
     expect(bomb.text).toBe(
-      `${Math.round(s.bomb!.done * 100)} % built, instalment ${s.bomb!.paid} of ${s.bomb!.of}`,
+      `${Math.round(s.bomb!.done * 100)}% built, instalment ${s.bomb!.paid} of ${s.bomb!.of}`,
     );
     expect(bomb.bar).toBe(s.bomb!.done);
     civic(building, 'atomsilo').powered = 0.2;
@@ -224,7 +224,7 @@ describe('M40 step 11: the ladder', () => {
     const preparing = at('preparing');
     const s = atomSummary(preparing)!;
     expect(row(preparing, 'launch').text).toBe(
-      `Preparing for ${s.launch!.name}, ${Math.round(s.launch!.done * 100)} %`,
+      `Preparing for ${s.launch!.name}, ${Math.round(s.launch!.done * 100)}%`,
     );
     expect(row(preparing, 'launch').bar).toBe(s.launch!.done);
 
@@ -249,7 +249,7 @@ describe('M40 step 11: the ladder', () => {
     const racing = at('silo');
     racing.state.war!.atom!.fuel = ATOM.fuel.hours / 2;
     expect(headline(atomSummary(racing)!)).toBe('Fuel: 50 % of a full load');
-    expect(headline(atomSummary(at('bomb'))!)).toMatch(/^The bomb: \d+ % built, instalment \d+ of 12$/);
+    expect(headline(atomSummary(at('bomb'))!)).toMatch(/^The bomb: \d+% built, instalment \d+ of 12$/);
     expect(headline(atomSummary(at('ready'))!)).toBe('Launch: Not aimed yet');
     expect(headline(atomSummary(at('spent'))!)).toBe('The atom bomb has been used');
     expect(headline(atomSummary(at('none'))!)).toBe('Enrichment plant: Not built');
@@ -423,7 +423,7 @@ describe('M40 step 11: the countdown', () => {
       'A blackout has the dome shield dark: it can’t stop this bomb.',
     );
     expect(domeLine(d({ charge: 0.4 }), false, false).text).toBe(
-      'The dome shield is still charging (40 %): it can’t stop this bomb yet.',
+      'The dome shield is still charging (40%): it can’t stop this bomb yet.',
     );
     // Charged but switched off, and the sim says raising it would stop the bomb: it can be raised.
     const off = domeLine(d({ mode: 'off' }), false, false, true);

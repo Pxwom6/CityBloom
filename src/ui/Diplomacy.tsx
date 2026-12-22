@@ -62,7 +62,7 @@ function Weariness({ now }: { now: number }) {
     <>
       <p class="war-row" data-testid="dip-weariness">
         <span>
-          War weariness <strong data-testid="dip-weariness-value">{pts(w.value)} %</strong>
+          War weariness <strong data-testid="dip-weariness-value">{pts(w.value)}%</strong>
         </span>
         <span class={`war-bar ${tone}`} title="How tired of war the city’s people are">
           <span style={{ width: `${Math.min(100, w.value * 100)}%` }} />

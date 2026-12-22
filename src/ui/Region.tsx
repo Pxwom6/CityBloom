@@ -340,7 +340,7 @@ function NeighbourCard({ n }: { n: N }) {
         <span class={growth >= 0.05 ? 'pos' : growth <= -0.05 ? 'neg' : 'muted'}>
           {Math.abs(growth) < 0.05
             ? 'steady'
-            : `${growth > 0 ? 'growing' : 'shrinking'} ${Math.abs(growth).toFixed(1)} % a month`}
+            : `${growth > 0 ? 'growing' : 'shrinking'} ${Math.abs(growth).toFixed(1)}% a month`}
         </span>
         <Trend values={n.history} />
       </div>

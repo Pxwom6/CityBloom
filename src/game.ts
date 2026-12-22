@@ -1193,7 +1193,7 @@ export class Game {
               ? ' The dome shield is switched off.'
               : dome.down > 0
                 ? ` The dome shield is down for ${Math.ceil(dome.down / 24)} more day${Math.ceil(dome.down / 24) === 1 ? '' : 's'} after stopping a bomb: it won’t rise.`
-                : ` The dome shield is only ${Math.floor(dome.charge * 100)} % charged: it won’t rise.`;
+                : ` The dome shield is only ${Math.floor(dome.charge * 100)}% charged: it won’t rise.`;
       this.notice(
         `incoming:${from}`,
         (gate
@@ -2184,8 +2184,8 @@ export class Game {
         this.notice(
           'election',
           e.kind === 'electionWon'
-            ? `Re-elected with ${share} % of the vote! The region sends a grant, and residents are in a good mood.`
-            : `Lost the election with ${share} % of the vote. For a year the council blocks tax rises and new loans.`,
+            ? `Re-elected with ${share}% of the vote! The region sends a grant, and residents are in a good mood.`
+            : `Lost the election with ${share}% of the vote. For a year the council blocks tax rises and new loans.`,
           e.kind === 'electionWon' ? 'ok' : 'bad',
         );
       }

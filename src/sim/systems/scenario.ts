@@ -12,7 +12,7 @@ import { BState } from '../world/buildings';
 import { CHRONICLE_SERIES, monthFigures, type SeriesKey } from './chronicle';
 import { openProject } from './projects';
 import { planRaid } from './raids';
-import { challengeScore, type ChallengeDef } from '../../data/challenges';
+import { challengeScore, challengeWords, type ChallengeDef } from '../../data/challenges';
 import { scriptedDisaster } from './disasters';
 
 /**
@@ -441,7 +441,7 @@ export function scenarioSummary(sim: Sim): ScenarioSummary | null {
       const value = goalValue(sim, g, figures);
       return {
         measure: g.measure,
-        label: g.label,
+        label: challengeWords(g.label),
         value,
         min: g.min,
         max: g.max,

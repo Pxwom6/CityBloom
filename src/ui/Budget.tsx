@@ -202,7 +202,7 @@ export function BudgetPanel() {
       {tab === 'funding' && (
         <div class="tab-body">
           <p class="note">
-            Funding scales each department's cost and effectiveness (0–150 %). Above 100 % has diminishing
+            Funding scales each department's cost and effectiveness (0–150%). Above 100% has diminishing
             returns.
           </p>
           <BigCityNote factor={b.bigCity} />

@@ -160,7 +160,7 @@ export const LESSONS: Lesson[] = [
       {
         id: 'moneyTaxes',
         title: 'Taxes',
-        text: 'Raise the homes’ tax a point or two. Each point brings in more; above 9 % people start to stay away.',
+        text: 'Raise the homes’ tax a point or two. Each point brings in more; above 9% people start to stay away.',
         target: 'tax-R1',
         panel: 'budget',
       },
@@ -178,7 +178,7 @@ export const LESSONS: Lesson[] = [
         id: 'moneyFunding',
         title: 'Cutting costs',
         text:
-          'Funding sliders set how much each service gets. Below 100 % it saves money, but the service works ' +
+          'Funding sliders set how much each service gets. Below 100% it saves money, but the service works ' +
           'less well. Small cuts first.',
         target: 'budget-tab-funding',
         panel: 'budget',

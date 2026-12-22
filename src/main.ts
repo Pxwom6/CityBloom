@@ -173,7 +173,9 @@ async function joinRoom(invite: Invite, client: SimClient): Promise<{ mp: Multip
   };
   const p2p = codeKind(invite.code) === 'p2p';
   bootStatus(p2p ? 'Looking for the host’s computer…' : `Connecting to room ${invite.code}…`);
-  const mp = Multiplayer.join(invite, driver, loadProfile(), () => bootStatus('Connecting to the host…'));
+  const mp = await Multiplayer.join(invite, driver, loadProfile(), () =>
+    bootStatus('Connecting to the host…'),
+  );
   // Once the room has said hello, its city is on its way.
   const prev = mp.session.onChange;
   mp.session.onChange = () => {
@@ -466,7 +468,8 @@ async function boot(): Promise<void> {
     game.toast(`You joined ${world.stats.cityName}.`, 'ok', 5000);
     history.replaceState(null, '', location.pathname);
   } else if (matchPlan) {
-    // A quick match (M43): the city waits on the match's clock; a reload goes back to the main menu.
+    // A quick match (M43): the city waits on the match's clock. Once it's in, the address leads back to
+    // it (`Game.keepMatchPlace`), so a reload is the same player in the same match.
     const plan = matchPlan;
     game.match.begin({ invite: plan.invite ?? '', kind: plan.kind, round: plan.round, city: plan.city });
     game.setCamera('overview', true);
@@ -479,9 +482,21 @@ async function boot(): Promise<void> {
             plan.rejoin && plan.invite ? { invite: plan.invite, ...plan.rejoin, hub: plan.hub } : undefined,
           )
         : await game.joinMatch(plan.invite!, plan.rejoin ?? null);
-      if (ok && !plan.invite) game.match.invite = game.matchInvite();
       if (!ok) setTimeout(() => location.replace(location.pathname), 4000);
+      else if (plan.rejoin && game.match.phase === 'playing' && !game.match.sittingOut)
+        game.toast(
+          'You’re back in the match. A match’s city isn’t saved, so yours starts again from an empty map.',
+          'info',
+          9000,
+        );
     })();
+    // Closing or reloading the page mid-match loses the city: the browser asks first.
+    window.addEventListener('beforeunload', (e) => {
+      if (!game.match.asksBeforeLeaving) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
+    window.addEventListener('pagehide', () => game.keepMatchHub());
   } else if (watched) {
     // Watching a weekly challenge run (M44): the city founded from the challenge takes the run's
     // commands at their ticks; at its end the worker says whether it came to the same city.
@@ -649,7 +664,11 @@ async function boot(): Promise<void> {
     else if (mine) void game.joinRegion(mine.invite, mine.rejoin);
     // A loaded city that won't stand in a region now (M37): the region's fair-clock cap it saved, and
     // what it knew of friends there by their places, no longer apply (quietly nothing without war).
-    else if (loadSlot && save) void game.dispatch({ type: 'warClock', cap: null, left: true });
+    // Money it gave that region's great work and never heard about is its own again.
+    else if (loadSlot && save) {
+      void game.dispatch({ type: 'warClock', cap: null, left: true });
+      void game.dispatch({ type: 'giftsBack' });
+    }
   }
   // A first launch picks graphics to suit the device from its first few seconds: on the main menu, and
   // in a room or a visit an invite link opened straight into (F12).

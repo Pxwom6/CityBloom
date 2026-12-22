@@ -33,6 +33,17 @@ export function places(r: MatchResult): (number | null)[] {
   return out;
 }
 
+/** Whether row `k` shares its place with another (cities that left have none to share). */
+export function sharesPlace(at: readonly (number | null)[], k: number): boolean {
+  return at[k] != null && (at[k] === at[k - 1] || at[k] === at[k + 1]);
+}
+
+/** A score in words as its figure and what it counts: "12,450" and "residents", "71 %" and "happy". */
+export function scoreParts(text: string): [figure: string, unit: string | null] {
+  const m = /^(.*\d.*?) ([a-z]+)$/.exec(text);
+  return m ? [m[1]!, m[2]!] : [text, null];
+}
+
 /** "Adaton, Samville and Kitford" */
 export function listed(names: readonly string[]): string {
   return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;

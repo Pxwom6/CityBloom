@@ -4,9 +4,10 @@
  * link, who's here, the host's controls, leaving).
  */
 import type { ComponentChildren, JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { useGame, useGameUpdates } from './hooks';
 import { loadProfile, saveProfile, storedProfile, type Profile } from '../client/profile';
+import { prefersReducedMotion } from '../client/settings';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import {
   INVITE_INPUT_MAX,
@@ -97,7 +98,8 @@ export function useYou() {
         aria-label={`You are ${name ?? 'nobody yet'}: change your name and colour`}
         title="Your name and colour"
         data-testid="friends-you"
-        onClick={() => setOpen(!open)}
+        // (With no name typed the fields stay: closed, they shut on the first letter of the next one.)
+        onClick={() => setOpen(!open || !name)}
       >
         <Avatar name={profile.name} color={profile.color} />
         <span>{name ?? 'You'}</span>
@@ -195,8 +197,8 @@ const WAYS: { id: Way; title: string; note: string; icon: Icon }[] = [
 ];
 const PICTURES = ['toy:together', 'toy:region', 'toy:join'] as const;
 
-/** The way last picked, kept while the page is open (backing out of the new-city screen comes back to it). */
-let lastWay: Way = 'together';
+/** What was last picked, kept while the page is open: backing out of the new-city screen comes back to it. */
+const last: { way: Way; fresh: boolean } = { way: 'together', fresh: false };
 
 /** Where a hosted city comes from: a new one, or the latest save. */
 function hostCity(game: Game, kind: 'online' | 'p2p', latest: string | null) {
@@ -236,20 +238,29 @@ export function FriendsScreen(props: { latestSlot: string | null; latestName: st
   const game = useGame();
   const you = useYou();
   const picture = useCardPictures(PICTURES);
-  // A region's invite (its link, or its code from the main menu) opens on joining it.
-  const [way, setWay] = useState<Way>(game.pendingRegion ? 'join' : lastWay);
-  const [joining, setJoining] = useState<'room' | 'region'>(game.pendingRegion ? 'region' : 'room');
-  const [fresh, setFresh] = useState(false);
-  const [code, setCode] = useState(game.pendingRegion ?? '');
+  // A region's invite (its link, or its code from the main menu) opens on joining it, this once.
+  const [invited] = useState(() => {
+    const code = game.pendingRegion;
+    game.pendingRegion = null;
+    return code;
+  });
+  const [way, setWay] = useState<Way>(invited ? 'join' : last.way);
+  const [joining, setJoining] = useState<'room' | 'region'>(invited ? 'region' : 'room');
+  const [fresh, setFresh] = useState(last.fresh);
+  const [code, setCode] = useState(invited ?? '');
+  const panel = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const online = !!relayUrl();
   const latest = fresh ? null : props.latestSlot;
   const city = (latest && props.latestName) || 'a new city';
   // (On the button a long name gives way: the city picked is in sight above it.)
-  const it = city.length > 20 ? 'it' : city;
+  const it = city.length > 20 ? 'this city' : city;
   const pick = (w: Way) => {
-    setWay((lastWay = w));
+    setWay((last.way = w));
     setProblem(null);
+    // What it needs comes into sight: on a phone it opens under the fold, the code's box and all.
+    const behavior = prefersReducedMotion() ? 'auto' : 'smooth';
+    requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'nearest', behavior }));
   };
   const go = (f: () => void) => {
     you.keep();
@@ -262,8 +273,11 @@ export function FriendsScreen(props: { latestSlot: string | null; latestName: st
     if (why) return setProblem(joining === 'region' ? why.replace('a room', 'a region') : why);
     const invite = formatInvite(inv!);
     go(() => {
-      if (joining === 'region') bringCity(game, `region=${invite}`, latest);
-      else location.href = `${location.pathname}?join=${invite}`;
+      if (joining === 'region') {
+        // (Backing out of the new-city screen finds the code still here.)
+        if (!latest) game.pendingRegion = invite;
+        bringCity(game, `region=${invite}`, latest);
+      } else location.href = `${location.pathname}?join=${invite}`;
     });
   };
   const which = props.latestSlot && (
@@ -272,7 +286,7 @@ export function FriendsScreen(props: { latestSlot: string | null; latestName: st
         label="Which city"
         value={fresh ? 'new' : 'mine'}
         testid="friends-host"
-        onChange={(v) => setFresh(v === 'new')}
+        onChange={(v) => setFresh((last.fresh = v === 'new'))}
         options={[
           { id: 'mine', label: props.latestName ?? 'Your latest', note: 'Your latest', icon: IconCity },
           { id: 'new', label: 'A new city', note: 'Pick its land next', icon: IconCompass },
@@ -350,7 +364,7 @@ export function FriendsScreen(props: { latestSlot: string | null; latestName: st
         ))}
       </div>
       {way === 'together' && (
-        <div class="friends-panel" key="together">
+        <div class="friends-panel" key="together" ref={panel}>
           {which}
           <Facts
             list={[
@@ -380,7 +394,7 @@ export function FriendsScreen(props: { latestSlot: string | null; latestName: st
         </div>
       )}
       {way === 'region' && (
-        <div class="friends-panel" key="region">
+        <div class="friends-panel" key="region" ref={panel}>
           {which}
           <Facts
             list={[
@@ -392,7 +406,7 @@ export function FriendsScreen(props: { latestSlot: string | null; latestName: st
         </div>
       )}
       {way === 'join' && (
-        <div class="friends-panel" key="join">
+        <div class="friends-panel" key="join" ref={panel}>
           <Section title="What’s the code for?" class="friends-which">
             <Choices
               label="What the code is for"

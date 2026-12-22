@@ -11,7 +11,7 @@ import { Choices, MenuScreen, More, PickCard, Section, Toggle } from './menus/ki
 import { useCardPictures, type CardKey } from './menus/cardPictures';
 import { IconComputer, IconFriends, IconLink, IconSmile, IconStopwatch } from './menus/playIcons';
 import { IconChat, IconHouse, IconMoney, IconTerrain, IconTrophy } from './icons';
-import { chartWords, firstPlace, headline, howItEnded, places } from './matchView';
+import { chartWords, firstPlace, headline, howItEnded, places, scoreParts, sharesPlace } from './matchView';
 import { relayUrl } from '../net/multiplayer';
 import { MAX_CHAT, PLAYER_COLORS, formatInvite, inviteProblem, parseInvite } from '../../relay/protocol';
 import {
@@ -318,7 +318,7 @@ function MatchLobby() {
     : isHost
       ? readyCount < MATCH.minPlayers
         ? `Send the code to a friend: a match needs ${MATCH.minPlayers} to ${MATCH.maxPlayers} players.`
-        : `${readyCount} players ready. The timer starts after a ${MATCH.countdownMs / 1000}-second countdown.`
+        : `${readyCount} players ready, then a countdown from ${MATCH.countdownMs / 1000}.`
       : `Waiting for ${hostName} to start the match.`;
   return (
     <MatchCard
@@ -332,13 +332,20 @@ function MatchLobby() {
           <button class="mbtn quiet" data-testid="match-leave" onClick={() => game.leaveMatch()}>
             Leave
           </button>
-          <span class="grow" />
+          {/* (Why it can't start, or didn't, beside the button and never below the fold.) */}
+          <span class={`grow match-hint ${why ? 'friends-problem' : ''}`} role={why ? 'alert' : undefined}>
+            {why ?? (region && hint)}
+          </span>
           {isHost && !auto && (
             <button
               class="mbtn primary"
               data-testid="match-start"
               disabled={readyCount < MATCH.minPlayers}
-              onClick={() => setWhy(m.start() ? null : 'Not connected to the match just now')}
+              onClick={() => {
+                setWhy(m.start() ? null : 'Not connected just now: try again in a moment.');
+                // (It's back by itself within seconds, so this doesn't stand there after it is.)
+                setTimeout(() => setWhy(null), 5000);
+              }}
             >
               Start the match
             </button>
@@ -392,18 +399,29 @@ function MatchLobby() {
               );
             })}
             {!auto &&
-              Array.from({ length: Math.max(0, MATCH.maxPlayers - here.length) }, (_, k) => (
-                <li key={`free${k}`} class="free">
-                  <span class="avatar" aria-hidden="true">
-                    <IconFriends />
-                  </span>
-                  <span class="who">
-                    <small>
-                      {here.length + k < MATCH.minPlayers ? 'Waiting for a friend' : 'Room for one more'}
-                    </small>
-                  </span>
-                </li>
-              ))}
+              Array.from({ length: Math.max(0, MATCH.maxPlayers - here.length) }, (_, k) => {
+                const left = MATCH.maxPlayers - here.length - k;
+                return (
+                  <li key={`free${k}`} class="free">
+                    <span class="avatar" aria-hidden="true">
+                      <IconFriends />
+                    </span>
+                    <span class="who">
+                      {here.length + k < MATCH.minPlayers ? (
+                        <small>Waiting for a friend</small>
+                      ) : left === 1 ? (
+                        <small>Room for one more</small>
+                      ) : (
+                        <>
+                          {/* (An upright phone shows one empty seat for them all.) */}
+                          <small class="each">Room for one more</small>
+                          <small class="all">Room for {left} more</small>
+                        </>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
           </ul>
           {isHost && s && (
             <div class="match-change">
@@ -426,12 +444,6 @@ function MatchLobby() {
                 options={minuteOptions}
               />
             </div>
-          )}
-          <p class="match-hint">{hint}</p>
-          {why && (
-            <p class="friends-problem" role="alert">
-              {why}
-            </p>
           )}
         </>
       )}
@@ -600,19 +612,24 @@ function MatchPeek(props: { slot: number; onClose: () => void }) {
 function MatchCountdown() {
   const game = useGame();
   const c = countdownShown(game.match);
-  if (!c || (c.kind === 'end' && c.s > 10)) return null;
+  // (What is read out has to be there before its words are, so the live part stands through the match.)
   return (
-    <div class={`match-countdown ${c.kind}`}>
-      {/* (The number is new each second, so its little jump plays again.) */}
-      <b key={c.s} data-testid="match-countdown" aria-live="assertive">
-        {c.s}
-      </b>
-      {c.kind === 'start' && <span>Get ready!</span>}
+    <div class="match-count" aria-live="assertive">
+      {c && (c.kind === 'start' || c.s <= 10) && (
+        <div class={`match-countdown ${c.kind}`}>
+          {/* (The number is new each second, so its little jump plays again.) */}
+          <b key={c.s} data-testid="match-countdown">
+            {c.s}
+          </b>
+          {c.kind === 'start' && <span>Get ready!</span>}
+        </div>
+      )}
     </div>
   );
 }
 
-/** Scraps of coloured paper falling past the winner's lid; a few stay, clear of the words. */
+/** Scraps of coloured paper falling past the winner's lid, beside the words; a few stay. (`--at`: where in
+ * the strip the styles keep for them.) */
 function Confetti() {
   return (
     <span class="confetti" aria-hidden="true">
@@ -623,9 +640,9 @@ function Confetti() {
             key={i}
             class={stays ? 'stays' : ''}
             style={{
-              left: `${stays ? 62 + (((i / 3) * 13) % 37) : (i * 37 + 9) % 100}%`,
+              '--at': stays ? (((i / 3) * 13) % 37) / 37 : ((i * 37 + 9) % 100) / 100,
               background: PLAYER_COLORS[(i * 3) % 7],
-              '--top': `${stays ? 22 + (((i / 3) * 19) % 46) : (i * 29) % 86}%`,
+              '--top': `${stays ? 12 + (((i / 3) * 19) % 62) : (i * 29) % 86}%`,
               '--turn': `${(i * 67) % 180}deg`,
               '--wait': `${(i % 9) * 70}ms`,
             }}
@@ -633,6 +650,17 @@ function Confetti() {
         );
       })}
     </span>
+  );
+}
+
+/** A city's score, its figure large ("12,450" residents). */
+function RowScore({ text }: { text: string }) {
+  const [figure, unit] = scoreParts(text);
+  return (
+    <strong class="match-row-score">
+      {figure}
+      {unit && <small> {unit}</small>}
+    </strong>
   );
 }
 
@@ -776,9 +804,7 @@ function MatchResults() {
                 >
                   <b class="match-place">
                     {place[k] ?? '–'}
-                    {place[k] === place[k - 1] || (place[k] && place[k] === place[k + 1]) ? (
-                      <span class="sr-only"> (shared)</span>
-                    ) : null}
+                    {sharesPlace(place, k) && <span class="sr-only"> (shared)</span>}
                   </b>
                   <Avatar name={row.name} color={row.color} />
                   <span class="match-row-name">
@@ -789,7 +815,7 @@ function MatchResults() {
                       {row.out ? ' · left the match' : ''}
                     </small>
                   </span>
-                  <strong class="match-row-score">{matchScoreText(r.settings.mode, row, r.settings)}</strong>
+                  <RowScore text={matchScoreText(r.settings.mode, row, r.settings)} />
                   <RowFigures row={row} s={r.settings} />
                 </li>
               ))}
@@ -831,7 +857,7 @@ function MatchStandingsSoFar() {
             <strong>{r.name}</strong>
             {r.me && <small>you</small>}
           </span>
-          <strong class="match-row-score">{r.fig ? matchScoreText(s.mode, r.fig, s) : 'no score yet'}</strong>
+          <RowScore text={r.fig ? matchScoreText(s.mode, r.fig, s) : 'no score yet'} />
         </li>
       ))}
     </ol>

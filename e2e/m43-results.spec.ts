@@ -90,6 +90,48 @@ function over(r: RegionView, rows: MatchResultRow[]): void {
   };
 }
 
+/** Words of these parts of `scope` that lie over each other. */
+const overlaps = (p: Page, scope: string, parts: string) =>
+  p.evaluate(
+    ([scope, parts]) => {
+      const bad: string[] = [];
+      for (const root of document.querySelectorAll(scope)) {
+        const els = [...root.querySelectorAll<HTMLElement>(parts)];
+        els.forEach((a, i) => {
+          const r = a.getBoundingClientRect();
+          for (const b of els.slice(i + 1)) {
+            const q = b.getBoundingClientRect();
+            if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom)
+              bad.push(`“${a.textContent}” and “${b.textContent}”`);
+          }
+        });
+      }
+      return bad;
+    },
+    [scope, parts] as const,
+  );
+
+for (const [width, height, uiScale] of [
+  [1366, 625, 1],
+  [1280, 800, 1.4],
+] as const)
+  test(`the lobby keeps Start in sight at ${width} x ${height}, interface size ${uiScale}`, async ({
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const p = await matchPlayer(browser, 0, { viewport: { width, height } });
+    await p.addInitScript((uiScale) => {
+      const key = 'citybloom.settings';
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), uiScale }));
+    }, uiScale);
+    await stagedMatch(p);
+    await expect(p.getByTestId('match-player-4')).toBeAttached();
+    const start = (await p.getByTestId('match-start').boundingBox())!;
+    const tools = (await p.getByTestId('toolbar').boundingBox())!;
+    expect(start.y + start.height, 'Start above the tools').toBeLessThanOrEqual(tools.y);
+    await p.getByTestId('match-start').click({ trial: true });
+  });
+
 for (const orient of ['landscape', 'portrait'] as const)
   test(`four cities on an iPhone held ${orient}: the scoreboard, a draw and its results`, async ({
     browser,
@@ -99,6 +141,14 @@ for (const orient of ['landscape', 'portrait'] as const)
     const match = await stagedMatch(p);
     await expect(p.getByTestId('match-player-4')).toContainText('Louwick');
     expect(await phoneProblems(p, '[data-testid=match-lobby]'), 'the lobby').toEqual([]);
+    // (On smaller phones too: the invite button once lay over the code's last letters.)
+    const screen = p.viewportSize()!;
+    const sizes = orient === 'portrait' ? [screen, { width: 360, height: 640 }] : [screen];
+    for (const size of sizes) {
+      await p.setViewportSize(size);
+      expect(await overlaps(p, '.match-ticket', 'b, button'), `the code at ${size.width}`).toEqual([]);
+    }
+    await p.setViewportSize(screen);
 
     // Playing: every city's score is on the scoreboard, whole.
     match.show((r) => Object.assign(r.match!, { phase: 'playing', startIn: -5_000, endsIn: 45_000 }));
@@ -156,6 +206,24 @@ for (const orient of ['landscape', 'portrait'] as const)
         .map((el) => el.textContent);
     });
     expect(tight, 'against the card’s edge').toEqual([]);
+    // Every mode's score, name and other figures clear of each other, on smaller phones too.
+    for (const mode of ['mixed', 'happy', 'rich', 'race'] as const) {
+      match.show((r) => {
+        r.match!.settings.mode = mode;
+        over(r, [row(1, 12_450), row(2, 11_980), row(4, 1_850), row(3, 900)]);
+      });
+      await expect(p.getByTestId('match-rematch-mode')).toHaveValue(mode);
+      for (const size of sizes) {
+        await p.setViewportSize(size);
+        const over = await overlaps(
+          p,
+          '.match-rows li',
+          '.match-row-name, .match-row-score, .match-row-more > span',
+        );
+        expect(over, `${mode} at ${size.width}`).toEqual([]);
+      }
+      await p.setViewportSize(screen);
+    }
     await p.getByTestId('match-menu').tap();
     await expect(p.getByTestId('main-menu')).toBeVisible({ timeout: 120_000 });
   });

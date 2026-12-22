@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { decideMatch, newMatch, type MatchEnd, type MatchFig, type MatchResult } from '../relay/match';
 import { MATCH, defaultMatch, type MatchMode } from '../src/data/match';
-import { chartWords, firstPlace, headline, howItEnded, listed, places } from '../src/ui/matchView';
+import {
+  chartWords,
+  firstPlace,
+  headline,
+  howItEnded,
+  listed,
+  places,
+  scoreParts,
+  sharesPlace,
+} from '../src/ui/matchView';
 
 /**
  * The results in words (the menu refresh), from the room's own verdict: cities level on everything it goes
@@ -114,6 +123,24 @@ describe('a match’s result in words', () => {
     const gone = result('race', [{ out: true }, { out: true }]);
     expect(headline(gone, 1)).toBe('Nobody won');
     expect(places(gone)).toEqual([null, null]);
+  });
+
+  it('says a place is shared only where two cities stand in it', () => {
+    const shared = (p: (number | null)[]) => p.map((_, k) => sharesPlace(p, k));
+    expect(shared([1, 1, 3])).toEqual([true, true, false]);
+    expect(shared([1, 2, 2, 4])).toEqual([false, true, true, false]);
+    // Cities that left stand in no place, however many there are.
+    expect(shared([1, null, null])).toEqual([false, false, false]);
+    expect(shared([null, null])).toEqual([false, false]);
+  });
+
+  it('takes a score apart into its figure and what it counts', () => {
+    expect(scoreParts('12,450 residents')).toEqual(['12,450', 'residents']);
+    expect(scoreParts('1,850 of 2,000 residents')).toEqual(['1,850 of 2,000', 'residents']);
+    expect(scoreParts('71 % happy')).toEqual(['71 %', 'happy']);
+    expect(scoreParts('111.5 points')).toEqual(['111.5', 'points']);
+    expect(scoreParts('−$12,300')).toEqual(['−$12,300', null]);
+    expect(scoreParts('no score yet')).toEqual(['no score yet', null]);
   });
 
   it('lists names', () => {

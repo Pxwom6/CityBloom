@@ -71,13 +71,21 @@
           sans-serif;
         font-size: 1rem;
         text-align: center;
-        transition: opacity 0.35s;
+      }
+      /* It leaves in two moves: its name, street and words first, then its sky from in front of the game
+         (all at once, two names and two sets of words showed through each other). */
+      #boot :is(.bt-top, .bt-town, .bt-foot, #boot-ask) {
+        transition: opacity 0.14s;
+      }
+      #boot.hidden :is(.bt-top, .bt-town, .bt-foot, #boot-ask) {
+        opacity: 0;
       }
       #boot.hidden {
         visibility: hidden;
+        pointer-events: none;
         transition:
-          opacity 0.35s,
-          visibility 0s 0.35s;
+          opacity 0.3s 0.12s,
+          visibility 0s 0.42s;
       }
       #boot.hidden * {
         animation-play-state: paused !important;
@@ -317,37 +325,84 @@
           opacity: 0;
         }
       }
-      /* An invite link asks for a name before joining (JoinPrompt.tsx): only that, over the sky. */
+      /* An invite link asks for a name before joining (JoinPrompt.tsx): a card in front of the town, under
+         the game's name, in place of the words. */
       #boot-ask {
         display: none;
       }
       #boot.asking {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: safe center;
-        gap: 1rem;
-        padding: 1rem;
-        overflow-y: auto;
-        background: linear-gradient(#58aee3, #a5d8f2 48%, #a9d27e 48.2%, #8dbf67);
-        text-align: left;
+        --ask-logo: min(20rem, 70vw, 60vh);
+        grid-template-rows: minmax(0, 1fr) auto minmax(14%, auto);
       }
-      #boot.asking :is(.bt-town, .bt-foot, .bt-sun, .bt-cloud) {
+      #boot.asking .bt-foot > * {
         display: none;
       }
       #boot.asking .bt-top {
-        flex: none;
-        padding: 0;
+        place-items: start center;
       }
       #boot.asking .bt-logo {
-        width: min(20rem, 70vw, 60vh);
+        width: var(--ask-logo);
       }
       #boot.asking #boot-ask {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: safe center center;
+        /* (Under the name: 0.265 is its height for its width.) */
+        padding: calc(var(--ask-logo) * 0.265 + 1.6rem) max(0.75rem, env(safe-area-inset-right))
+          max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+        overflow-y: auto;
+        text-align: left;
+      }
+      /* The game couldn't start: why, and another go, in place of the tips. */
+      #boot-reload {
+        display: none;
+        min-height: 2.9rem;
+        margin-top: 0.5rem;
+        padding: 0.4rem 1.6rem;
+        border: 0;
+        border-radius: 15px;
+        background: #1f6cab;
+        color: #fff;
+        box-shadow: 0 4px 0 #124a7a;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #boot-reload:focus-visible {
+        outline: 3px solid #17324a;
+        outline-offset: 3px;
+      }
+      #boot.failed #boot-reload {
         display: block;
+      }
+      #boot.failed :is(.boot-size, .bt-tips) {
+        display: none;
+      }
+      #boot.failed #boot-status {
+        max-width: 30rem;
+        text-wrap: balance;
+      }
+      #boot.failed .bt-bus {
+        animation-play-state: paused;
       }
       @media (max-height: 30rem) {
         #boot {
           grid-template-rows: minmax(0, 1fr) auto auto;
+        }
+        /* (No room for the name over the card.) */
+        #boot.asking .bt-logo {
+          display: none;
+        }
+        #boot.asking #boot-ask {
+          padding-top: 0.75rem;
+        }
+        #boot.failed .bt-foot {
+          display: flex;
+          text-align: center;
+        }
+        #boot.failed .bt-logo {
+          width: min(17rem, 60vh);
         }
         .bt-foot {
           display: grid;
@@ -526,6 +581,7 @@
         </div>
         <div class="bt-foot">
           <p id="boot-status" role="status">Growing the landscape…</p>
+          <button id="boot-reload" type="button" onclick="location.reload()">Try again</button>
           <small class="boot-size" data-size="__FIRST_DOWNLOAD__"
             >Citybloom downloads <span>about __FIRST_DOWNLOAD__</span> the first time, then plays
             offline.</small
@@ -549,6 +605,17 @@
       // While the game itself downloads: another tip first each time, and the first houses go up, slower
       // and slower (from then on main.ts moves things along).
       (function () {
+        // The game's own code never came (the connection dropped, say): say so, rather than wait for good.
+        addEventListener(
+          'error',
+          function (e) {
+            if (!e.target || e.target.tagName !== 'SCRIPT') return;
+            document.getElementById('boot').classList.add('failed');
+            document.getElementById('boot-status').textContent =
+              'The game didn’t arrive. Check your connection, then try again.';
+          },
+          true,
+        );
         var tips = document.querySelectorAll('.bt-tips p');
         var first = Math.floor(Math.random() * tips.length);
         tips[first].className = 'on';

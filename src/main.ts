@@ -741,4 +741,21 @@ async function boot(): Promise<void> {
   document.getElementById('boot')?.classList.add('hidden');
 }
 
-void boot();
+/** The game can't start: the loading screen says why, with a button to try again, not "Building the scene…" for good. */
+function bootFailed(err: unknown): void {
+  const boot = document.getElementById('boot');
+  if (!boot || boot.classList.contains('hidden')) return;
+  boot.classList.remove('asking');
+  boot.classList.add('failed');
+  bootStatus(
+    /webgl/i.test(err instanceof Error ? err.message : String(err))
+      ? 'This browser can’t draw 3D, so Citybloom can’t start. Turn on its hardware acceleration, or try another browser.'
+      : 'Something went wrong, and Citybloom couldn’t start.',
+  );
+}
+
+boot().catch((err: unknown) => {
+  bootFailed(err);
+  // On to the crash reports and the console, as before.
+  throw err;
+});

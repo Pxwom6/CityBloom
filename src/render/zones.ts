@@ -1,6 +1,7 @@
 import { BufferAttribute, Color, Group, Mesh, MeshLambertMaterial } from 'three';
 import type { ClientWorld, NetChanges } from '../client/world';
 import { CELL, ROWS, ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
+import { Drape, type Pt, type Slack } from './drape';
 import { GeoBuffer, mergeChunks, type GeoChunk } from './geoBuffer';
 
 const CHUNK = 512;
@@ -15,6 +16,13 @@ const EMPTY = new Color('#f4f1e6');
 
 /** Width of the outline round a zoned area in the subtle look (m). */
 const EDGE = 0.45;
+
+/** How far above the lawn the cells lie, and how far from it they may stray before they are cut (m). */
+const LIFT = 0.12;
+const SLACK: Slack = { up: 0.12, down: 0.07, edge: 0.07 };
+
+/** How much of its own colour a cell gives off in the dark while zoning, to read as it does by day. */
+const NIGHT_GLOW = 0.55;
 
 type Part = 'zoned' | 'grid' | 'fill' | 'edge';
 const PARTS: Part[] = ['zoned', 'grid', 'fill', 'edge'];
@@ -64,6 +72,8 @@ export class ZoneRenderer {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -2,
   });
+  /** What a dark sky takes from the cells, given back while they are being painted (`light`). */
+  private glow = { value: 0 };
   private blockGeo = new Map<number, { chunk: number } & Record<Part, GeoChunk | null>>();
   private chunks = new Map<number, Record<Layer, Mesh | null> & { blocks: Set<number> }>();
   private dirtyBlocks = new Set<number>();
@@ -71,6 +81,16 @@ export class ZoneRenderer {
   private showGrid = false;
 
   constructor(private world: ClientWorld) {
+    for (const m of [this.zonedMat, this.gridMat]) {
+      m.customProgramCacheKey = () => 'zones-zoning';
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.uZoneGlow = this.glow;
+        shader.fragmentShader = `uniform float uZoneGlow;\n${shader.fragmentShader}`.replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uZoneGlow;',
+        );
+      };
+    }
     for (const id of world.netState.blocks.keys()) this.dirtyBlocks.add(id);
     world.onNet((c: NetChanges) => {
       for (const id of c.blocks) this.dirtyBlocks.add(id);
@@ -84,6 +104,14 @@ export class ZoneRenderer {
     for (const c of this.chunks.values())
       for (const layer of ['zoned', 'grid', 'subtle'] as const)
         if (c[layer]) c[layer]!.visible = this.shown(layer);
+  }
+
+  /**
+   * How light it is (1: a clear midday). The cells shown while zoning are read, like a data map, so at
+   * night and in the rain they glow by as much as the light has gone; the everyday tint stays lit by it.
+   */
+  light(level: number): void {
+    this.glow.value = NIGHT_GLOW * Math.max(0, 1 - level);
   }
 
   /** Each layer is shown in one look: cell by cell while zoning, subtle otherwise. */
@@ -127,6 +155,12 @@ export class ZoneRenderer {
       fill: new GeoBuffer(256),
       edge: new GeoBuffer(256),
     };
+    const lay = {} as Record<Part, (corners: Pt[], col: Color) => void>;
+    for (const part of PARTS) {
+      const d = new Drape(buf[part], this.world.ground);
+      lay[part] = (corners, col) => d.face(corners, LIFT, col, SLACK);
+    }
+    const on = new Drape(buf.fill, this.world.ground);
     let cx = 0;
     let cz = 0;
     let count = 0;
@@ -136,19 +170,15 @@ export class ZoneRenderer {
       const r = net.cellRect(b.id, i, 0);
       const c = Math.cos(r.angle);
       const s = Math.sin(r.angle);
-      const at = (u: number, v: number) => {
-        const x = r.x + u * c - v * s;
-        const z = r.z + u * s + v * c;
-        return [x, Math.max(0, this.world.heightAt(x, z)) + 0.12, z];
-      };
+      const at = (u: number, v: number) => on.pt(r.x + u * c - v * s, r.z + u * s + v * c);
       const zone = b.zone[i]!;
       const h = CELL / 2;
       if (zone) {
         const col = ZONE_COLOURS[zone]!;
         const hi = h - INSET;
-        buf.zoned.quad(at(-hi, -hi), at(hi, -hi), at(hi, hi), at(-hi, hi), col);
+        lay.zoned([at(-hi, -hi), at(hi, -hi), at(hi, hi), at(-hi, hi)], col);
         // Subtle: a faint tint over the whole cell…
-        buf.fill.quad(at(-h, -h), at(h, -h), at(h, h), at(-h, h), col);
+        lay.fill([at(-h, -h), at(h, -h), at(h, h), at(-h, h)], col);
         // … and an outline on the sides where the zoned area ends. Columns run along the road
         // (+u); rows step away from it, which is −v on the left side and +v on the right.
         const col0 = Math.floor(i / ROWS);
@@ -166,16 +196,16 @@ export class ZoneRenderer {
           const d = du || -dr * b.side;
           const lo = d > 0 ? h - EDGE : -h;
           const hi = d > 0 ? h : -h + EDGE;
-          if (du) buf.edge.quad(at(lo, -h), at(hi, -h), at(hi, h), at(lo, h), col);
+          if (du) lay.edge([at(lo, -h), at(hi, -h), at(hi, h), at(lo, h)], col);
           else {
             const u0 = open[0] ? -h + EDGE : -h;
             const u1 = open[1] ? h - EDGE : h;
-            buf.edge.quad(at(u0, lo), at(u1, lo), at(u1, hi), at(u0, hi), col);
+            lay.edge([at(u0, lo), at(u1, lo), at(u1, hi), at(u0, hi)], col);
           }
         });
       } else {
         const hi = h - INSET;
-        buf.grid.quad(at(-hi, -hi), at(hi, -hi), at(hi, hi), at(-hi, hi), EMPTY);
+        lay.grid([at(-hi, -hi), at(hi, -hi), at(hi, hi), at(-hi, hi)], EMPTY);
       }
       cx += r.x;
       cz += r.z;

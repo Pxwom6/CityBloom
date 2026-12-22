@@ -1,0 +1,244 @@
+[
+ {
+  "id": "topbar-sideways-loses-menu",
+  "title": "With the phone sideways, a raid warning pushes the fast speeds and the menu button off the screen.",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "iPhone 13 sideways (750x342): open ?scenario=holdline, tap Begin, dispatch {type:'cheat',cheat:'raidIn',hours:3}, then advance until the chip shows. SE sideways (667x375): open tests/fixtures/war/v31-war.citybloom and use raidIn hours:0. Same with bombIn hours:20, or as a guest in a room on the SE. Scripts: w/phone/n.mjs, e.mjs and o.mjs in the hunt folder.",
+  "why": "The menu is where you save and quit, and speed 3 sits beside it. Both are past the glass with no way to scroll to them for as long as the raid, battle or bomb lasts, which is just when a player wants to pause and save.",
+  "files": [
+   "src/ui/TopBar.tsx:79",
+   "src/ui/layout.ts:68",
+   "src/ui/Battle.tsx:30",
+   "src/ui/styles/main.css:6312"
+  ],
+  "fix": "The bar folds only once and then overflows. Add a tighter second step for a phone sideways: a short chip ('Raid 1:00', 'Battle', 'Bomb 19:55'), the room chip as a count, and Population or the demand bars hidden. Test: with a raid, a battle, a bomb and a room at 750x342 and 667x375, every .topbar button's right edge is at most innerWidth.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/ev/01-top-bar-sideways.png. Measured left..right: raid on iPhone 13 (750 wide): speed-3 729..773, menu 777..821. Bomb: speed-2 737..781, menu 831..875. SE battle (667 wide): speed-3 630..674, menu 678..722. SE bomb in an empty rivals city: speed-1 already 632..676, menu 772..816. SE room guest: menu 662..706, but that was a sandbox city showing $999,999,999, so a normal treasury would overflow less.",
+  "verdict": null
+ },
+ {
+  "id": "battle-bar-under-top-bar",
+  "title": "In a battle, the bar that says who is winning is hidden behind the top bar when the phone is upright.",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "iPhone 13 upright (390x664): ?scenario=holdline, Begin, {type:'cheat',cheat:'raidIn',hours:0}, or __game.stageLive('defender'). Also in a plain war city: load tests/fixtures/war/v31-war.citybloom, then raidIn hours:0.",
+  "why": "The line with both sides' strength and the first targets can't be seen or tapped. What is left is a card with its top cut off, starting mid-list.",
+  "files": [
+   "src/ui/styles/main.css:4655"
+  ],
+  "fix": "The bar's top is a fixed calc(var(--space-6) + 3.6rem) = 90 px. On a phone use calc(var(--topbar-height) + var(--space-3) + env(safe-area-inset-top)), as .atom-countdown does. The .battle-target rows are also only 26 px tall and need 44. Test: during a battle upright, .battle-bar's top is at or below .topbar's bottom.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/ev/02-battle-bar.png. Hold the Line: top bar 4..217, battle bar 90..409 (127 px hidden). Plain war city: top bar 4..165, battle bar 90..271 (75 px hidden).",
+  "verdict": null
+ },
+ {
+  "id": "notices-and-bomb-card-over-tools",
+  "title": "Held sideways, notices and the atom bomb's card sit on top of the building tools.",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "iPhone 13 (750x342), SE (667x375) and Pixel 7 (863x360) sideways. Bomb: in a rivals city or ?scenario=holdline, {type:'cheat',cheat:'bombIn',hours:20}. Notices: v31-war.citybloom on the SE, raidIn hours:0; or stageLive('defender') on the iPhone.",
+  "why": "The bomb's card runs the full width over Select, Roads, Zones and Build, and I found no way to put it away, so you can't build by those buttons until it lands. Notices that take taps cover the same buttons, and the siren notice also hides the bomb card's own heading and the battle bar.",
+  "files": [
+   "src/ui/styles/main.css:5270",
+   "src/ui/styles/main.css:5433",
+   "src/ui/styles/main.css:6448",
+   "src/ui/styles/main.css:6471",
+   "src/ui/styles/main.css:6026"
+  ],
+  "fix": "When the tools moved to a left rail, only .guide, .legend, .thoughts and .debug were moved beside it. Give .toasts and .atom-countdown left: calc(var(--rail) + var(--space-2)) sideways, with the card's width to match and notices placed below the card. Test: sideways with a bomb coming and three notices up, elementFromPoint at the centre of each phone-bar button is that button.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/ev/03-over-the-tools.png. iPhone 13: card 8..742 x 68..272, covering tool-select, road, zone, build, bulldoze and maps. SE and Pixel: select, road, zone and build covered. Notices on the SE span x 8..275, y 64..356, over a rail about 118 px wide.",
+  "verdict": null
+ },
+ {
+  "id": "one-sheet-at-a-time",
+  "title": "With a panel open, tapping a building seems to do nothing, and picking a tool leaves almost no map to use it on.",
+  "kind": "feel",
+  "severity": "high",
+  "seen": true,
+  "steps": "iPhone 13 upright (390x664), Saves/Town20k.citybloom. (a) Open Advisors from the top bar's more menu, then tap a building in the strip of map above the sheet. (b) Open the budget, then tap Zones. Scripts: w/phone/t.mjs, k.mjs.",
+  "why": "(a) The building's card opens underneath the Advisors sheet, so nothing visible happens; it appears later when the panel is closed. (b) The budget stays up over the map, so the zone tool is out with nowhere to paint.",
+  "files": [
+   "src/game.ts:1559",
+   "src/game.ts:1610",
+   "src/tools/manager.ts:157"
+  ],
+  "fix": "On a phone keep one sheet: openPanel() clears the selection (openWarRoom and openBattleMap already do on narrow windows), select(something) closes the panel, and ToolManager.use(anything but select) closes both, apart from a tool's own panel (districts). Test: with Advisors open, tap a building and the inspector's close button is the top element at its centre; with the budget open, tap Zones and aside.panel is gone.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/ev/07-sheets.png. Inspector and Advisors overlap by 390x319 px, and the inspector's Close is covered by advisor-finance. Budget plus Zones leaves 5% of the screen as map upright (22% on the SE sideways).",
+  "verdict": null
+ },
+ {
+  "id": "demand-and-weather-cards-cut",
+  "title": "The demand card runs off the right of the screen so its numbers can't be read, and the weather card is cut off or opens behind other things.",
+  "kind": "bug",
+  "severity": "high",
+  "seen": true,
+  "steps": "iPhone 13 upright, Town20k: tap the R C I bars. SE upright (375x667): tap the date. Any phone: open the budget, then tap the date. In a quick match: tap the bars or the date.",
+  "why": "The card exists to show what pushes demand up or down, and every one of those numbers is off the screen; it also covers the speed buttons. On an SE each weather line loses its first letters. With a panel open sideways, tapping the date shows nothing you can read, and in a match the scoreboard covers the card's heading and, upright, its close button.",
+  "files": [
+   "src/ui/styles/main.css:598",
+   "src/ui/styles/main.css:3745",
+   "src/ui/styles/main.css:2109",
+   "src/ui/styles/main.css:2152"
+  ],
+  "fix": "On a phone anchor .rci-pop and .weather-pop to the bar itself (left and right var(--space-2), width auto, below the bar) as the More menu already is, and extend the rule that lifts the top bar to --z-modal when .topbar-panels.open to .rci-pop and .weather-pop. Test: at 390 and 375 wide both cards lie within 0..innerWidth, and with the budget open the weather card's Close is the top element at its centre.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/ev/04-demand-weather.png. Demand card 102..422 on a 390 px screen. Weather card starts at -3 on the iPhone 13, and its text runs off the left on the SE. Sideways: weather card 312..664 x 63..262 behind the budget at 318..750 x 60..342.",
+  "verdict": null
+ },
+ {
+  "id": "back-does-not-close-sheets",
+  "title": "Going Back with the Build sheet open brings up the pause menu instead of closing the sheet.",
+  "kind": "bug",
+  "severity": "medium",
+  "seen": true,
+  "steps": "iPhone 13 upright or SE sideways, Town20k: tap Build (or the top bar's more button, or the date), then go Back (history.back(), standing in for the phone's back swipe). Script: w/phone/k.mjs, the back-* scenes.",
+  "why": "Back is how a phone closes what was just opened, and DECISIONS says it steps out one thing at a time. Here it pauses the game, and the sheet is still open underneath the pause menu.",
+  "files": [
+   "src/tools/manager.ts:363",
+   "src/game.ts:2547",
+   "src/ui/Toolbar.tsx:320",
+   "src/ui/Toolbar.tsx:324",
+   "src/ui/TopBar.tsx:35"
+  ],
+  "fix": "The Build, More, maps and disasters menus, the top bar's menu and the weather card are private component state that escape() can't see. Hold an 'open menu' on the game (or a small list of closers) and have escape() close it first, after a question. Test: tap tool-build, page.goBack(): the build sheet is gone and getShell().screens is empty.",
+  "evidence": "Before Back: {screens:[], build:true}; after: {screens:['pause'], build:true}. The same for the more menu and the weather card, upright and sideways. Picture: /private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/iphone-portrait-k-back-build.png",
+  "verdict": null
+ },
+ {
+  "id": "remove-button-blank",
+  "title": "The button that removes a player from your room is a blank red box.",
+  "kind": "bug",
+  "severity": "medium",
+  "seen": true,
+  "steps": "Host a room (?new=1&host=online), have a second page join with ?join=<invite>, open the room panel, tap Allow... beside the player and scroll to the end of the permissions. Seen on an iPhone 13 upright.",
+  "why": "The host sees 'Mute in chat' and an empty red button beside it, with no idea that it throws the player out and locks the room.",
+  "files": [
+   "src/ui/styles/main.css:4196",
+   "src/ui/styles/main.css:1348",
+   "src/ui/Friends.tsx:526",
+   "src/ui/Districts.tsx:202"
+  ],
+  "fix": ".btn.small.danger sets red text, but .btn.danger already gives a red background. Drop the .btn.small.danger colour rule, or give small danger buttons a pale background. From the code, a district's Dissolve button has the same classes; I didn't see that one running. The rule isn't phone-only. Test: extend the e2e button contrast check (auditButtons, 3:1) to the open permissions and a selected district.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/crop1.png",
+  "verdict": null
+ },
+ {
+  "id": "three-row-top-bar",
+  "title": "In a scenario, a challenge or a room, the upright top bar grows to three rows and takes a quarter of the screen.",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "iPhone 13 upright (390x664): ?scenario=holdline, or ?challenge=<this week>, or host a room. Then add a raid (raidIn hours:3) for a fourth row.",
+  "why": "An ordinary city has two rows. Here the menu button, or the demand bars and the menu button, drop onto a nearly empty row of their own, which looks broken and costs map. With a raid it is a third of the screen, and the battle map's order buttons are pushed below the fold.",
+  "files": [
+   "src/ui/styles/main.css:6282",
+   "src/ui/styles/main.css:6291",
+   "src/ui/styles/main.css:2089",
+   "src/ui/TopBar.tsx:123"
+  ],
+  "fix": "Upright, use the short forms the sideways bar already has (the 'Goals 2/3' label over count, 'Pop.') whenever goals or a room chip are shown, so the first row holds the menu button; put a raid chip in the date's place. Test: at 390 wide, .topbar is at most 113 px tall in a scenario, a challenge and a room.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/ev/08-three-rows.png. Ordinary city 4..113; scenario and challenge 4..165; with a raid, battle or bomb in a scenario 4..217 of 664.",
+  "verdict": null
+ },
+ {
+  "id": "legend-off-screen-with-panel",
+  "title": "Pick a data map while a panel is open and its key is off the side of the screen.",
+  "kind": "bug",
+  "severity": "medium",
+  "seen": true,
+  "steps": "iPhone 13 upright, Town20k: open Budget or Advisors, tap Maps, pick Traffic. Sideways: the same, and also Traffic followed by the Roads tool. Script: w/phone/p.mjs, the legend+* scenes.",
+  "why": "The city changes colour with nothing saying what the colours mean, and the key's close button can't be reached until the panel is closed. Sideways the key is half under the panel, and with the road tool out it covers the population in the top bar.",
+  "files": [
+   "src/ui/Toolbar.tsx:1267",
+   "src/ui/styles/main.css:2614",
+   "src/ui/styles/main.css:2617",
+   "src/ui/styles/main.css:3712"
+  ],
+  "fix": "The desktop classes beside-panel and beside-budget push the key 25 to 27 rem to the right, and no phone rule undoes it. On a phone keep it at the left; upright, place it under the top bar when a sheet is open; sideways, give the traffic key a max-height or hide its note above a tool's options. Test: with each panel open, the key's Hide button is on screen and is the top element at its centre.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/ev/09-legend.png. Upright: key at x 456..696 with the budget and 424..664 with Advisors, on a 390 px screen. Sideways: key 126..366 under a panel starting at 318. With Roads out: key top at 34, top bar bottom at 56.",
+  "verdict": null
+ },
+ {
+  "id": "money-warning-squeezed",
+  "title": "The 'treasury is empty' warning is squashed into a narrow box and lies over the budget you need to fix it.",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "?paused=1&seed=x, dispatch {type:'cheat',cheat:'addMoney',amount:-60000} until the treasury is negative, advance 5 ticks. iPhone 13 upright; then SE sideways with the budget open. Script: w/phone/j.mjs.",
+  "why": "Upright it takes half the width and five lines, splitting the minus sign from the amount, and sits on top of a notice saying the same thing. Sideways it covers the budget's title and the money in it, and stays there for as long as you are in debt.",
+  "files": [
+   "src/ui/styles/main.css:2505",
+   "src/ui/App.tsx:236"
+  ],
+  "fix": "left: 50% with no width lets the banner have only half the screen. Add width: max-content and max-width: min(40rem, 100vw - 2 * var(--space-2)); on a phone hide it while the budget is open, and keep the minus with its number (white-space: nowrap on the amount). Test: at 390 wide the banner is wider than 300 px, and sideways it doesn't overlap [data-testid=budget].",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/ev/10-money.png. SE sideways: banner and budget overlap by 220x69 px.",
+  "verdict": null
+ },
+ {
+  "id": "inspector-hides-what-you-tapped",
+  "title": "Tap a building in the lower half of the screen and its card covers the building.",
+  "kind": "feel",
+  "severity": "medium",
+  "seen": true,
+  "steps": "iPhone 13 upright, Town20k, camera preset 'city': tap a building at about (341, 471). SE sideways: one at about (416, 266). Script: w/phone/k.mjs, low-building.",
+  "why": "The highlight round the building, and the building itself, are under the sheet, so you can't tell which one you are reading about. The map doesn't move to help. The tool question card already keeps clear of its spot; this card doesn't.",
+  "files": [
+   "src/game.ts:1610",
+   "src/ui/styles/main.css:6091"
+  ],
+  "fix": "On a phone, when a selection made by touch ends up under the sheet, ease the camera so it sits in the free part of the map (not for moving cars, and not if the player is dragging). Test: after tapping a building at 70% of the height, worldToScreen of it is above the inspector's top edge.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/iphone-portrait-k-low-building.png. Tapped at (341,471); still at (341,471) afterwards; sheet spans y 286..605. Sideways: (416,266) under a sheet at x 280..667.",
+  "verdict": null
+ },
+ {
+  "id": "tax-lesson-covers-taxes",
+  "title": "Held sideways, the Taxes lesson covers the names of the taxes it is teaching.",
+  "kind": "bug",
+  "severity": "medium",
+  "seen": true,
+  "steps": "SE (667x375) or iPhone 13 (750x342) sideways, Town20k: open the budget's Taxes tab with the tutorial at the taxes step (__game.showTutorialStep('taxes')). Scripts: w/phone/k.mjs, s.mjs.",
+  "why": "Low, Medium and High and the Residential heading are behind the card, so you can't tell which slider is which; on the SE it covers the left end of the sliders too. Upright this was fixed (DECISIONS: 'The Taxes card stood on the sliders it pointed at'), but not sideways.",
+  "files": [
+   "src/ui/styles/main.css:1486",
+   "src/ui/styles/main.css:1554",
+   "src/ui/styles/main.css:6026"
+  ],
+  "fix": "Sideways, limit .guide.beside-panel to the gap between the tools and the panel, or fold it to its one line, since at these widths the gap is only about 160 to 190 px. Test: at 667x375 with the taxes step and tab open, .guide and [data-testid=budget] don't intersect.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/se-landscape-k-tax-lesson.png. SE: card 126..462, budget from 280, sliders 439..496. iPhone 13: card 126..462, budget from 318.",
+  "verdict": null
+ },
+ {
+  "id": "war-room-tabs-eat-panel",
+  "title": "On a phone the war room is mostly tabs, with a thin strip left for what is in them.",
+  "kind": "visual",
+  "severity": "medium",
+  "seen": true,
+  "steps": "?scenario=holdline, Begin, open the war room (__game.openPanel('war')), on an iPhone 13 upright and sideways and an SE sideways. Script: w/phone/s.mjs.",
+  "why": "Ten tabs wrap onto three rows (two on the iPhone sideways). Sideways you see two or three lines at a time of a page eight times as tall, so sending a force or reading research is all scrolling.",
+  "files": [
+   "src/ui/styles/main.css:4361",
+   "src/ui/styles/main.css:4366"
+  ],
+  "fix": "On a phone keep the tabs on one row that scrolls sideways, with the fade the tool options already use (data-more) and the active tab scrolled into view; or let the whole panel scroll, tabs included. Test: at 667x375 .war-room .tabs is at most 48 px tall and .tab-body at least 180 px.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/ev/13-war-room.png. Tabs 136 px tall upright and on the SE sideways, 90 px on the iPhone sideways. Visible body: 209 px, 104 px and 117 px, of 815 to 831 px of content.",
+  "verdict": null
+ },
+ {
+  "id": "photo-mode-sheet-floats",
+  "title": "In photo mode the panel floats above a strip of map, and sideways only its first two controls show.",
+  "kind": "visual",
+  "severity": "low",
+  "seen": true,
+  "steps": "iPhone 13, Town20k: More, then Photo, upright and sideways. Script: w/phone/p.mjs, the photo scene.",
+  "why": "The toolbar and top bar are hidden in photo mode, but the panel still leaves room for both. Upright it hangs in the air with map below it, which looks like a mistake; sideways a third of the height is wasted and the light, season and save controls are far down a short scroll.",
+  "files": [
+   "src/ui/styles/main.css:6071",
+   "src/ui/styles/main.css:6097",
+   "src/ui/styles/main.css:3121"
+  ],
+  "fix": "For aside.photo-panel on a phone set bottom: 0, with the safe-area padding inside, and sideways top: var(--space-2). Test: in photo mode the panel's bottom equals innerHeight both ways up, and sideways it is at least 320 px tall on a 342 px screen.",
+  "evidence": "/private/tmp/claude-502/s/809116379109/scratchpad/hunt/shots/phone/ev/14-photo.png. Upright panel 195..606 of 664 (58 px gap below). Sideways 60..284 of 342, showing 222 px of 1,102 px of content.",
+  "verdict": null
+ }
+]

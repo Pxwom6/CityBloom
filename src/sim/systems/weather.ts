@@ -17,6 +17,7 @@ import type { Sim } from '../sim';
 import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../time';
 import { hourShare, segVC } from './traffic';
 import { DMath } from '../dmath';
+import { flashHour, flashWarning, type FlashFlood } from './flashFlood';
 
 /**
  * Seasons and weather (M22), DESIGN.md §3.23. One spell of weather at a time, drawn from the city's
@@ -60,6 +61,8 @@ export interface WeatherState {
    * has no key. An `id` is applied once, whoever repeats it.
    */
   winters?: { id: string; from: number; depth: number }[];
+  /** A flash flood on its way (City Life: arid climates only; absent with none). */
+  flash?: FlashFlood;
 }
 
 /** Share of heating and cooling a city bears now (below 1 only while seasons are new to it). */
@@ -296,6 +299,7 @@ function nextSpell(sim: Sim): void {
   // Weather worth a notice (M22): storms, heavy snow, heatwaves.
   if (kind === 'storm' || kind === 'heat' || (kind === 'snow' && w.strength >= 0.6))
     sim.events.push({ kind: 'weather', id: WEATHER_KINDS.indexOf(kind), info: { strength: w.strength } });
+  if (kind === 'storm' && w.climate === 'arid') flashWarning(sim, w.strength);
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -344,6 +348,7 @@ export function weatherHour(sim: Sim): void {
   w.snow = Math.round(w.snow * 1000) / 1000;
   w.wet = Math.round(w.wet * 1000) / 1000;
   w.dryness = Math.round(w.dryness * 1000) / 1000;
+  if (w.flash) flashHour(sim);
 }
 
 /**
@@ -415,6 +420,7 @@ export function setSpell(sim: Sim, kind: WeatherKind, strength: number, hours: n
     w.offset = Math.min(w.offset, WEATHER.snowBelow - 4 - monthMean(w, sim.state.tick));
   w.until = sim.state.tick + Math.max(1, Math.round(hours)) * TICKS_PER_HOUR;
   updateTemperature(w, sim.state.tick);
+  if (kind === 'storm' && w.climate === 'arid') flashWarning(sim, w.strength);
 }
 
 /** Months until winter starts (0 in winter). */

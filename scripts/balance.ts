@@ -2,6 +2,7 @@
 // population, treasury, approval and demand (SPEC §8).
 // Usage: npx tsx scripts/balance.ts [years=20] [careful,greedy,neglectful] [--csv dir] [--seed s]
 //   [--weather 0-3] [--seasons off] (this city's weather intensity and seasons, for A/B runs)
+//   [--preset river|coast|lakes|highlands|islands|desert] (the land the cities are founded on)
 //   [--save dir] (keeps each strategy's city as <dir>/<strategy>.citybloom, loadable in the game)
 //   [--demo] (with --save: no random disasters, unused zoning cleared and a mid-afternoon clock, for
 //   the main menu's town)
@@ -14,6 +15,7 @@ import { CIVIC } from '../src/data/civic';
 import { ROAD_TYPES } from '../src/data/roads';
 import { advise } from '../src/sim/systems/advisors';
 import { TAX_BASE } from '../src/data/economy';
+import type { MapPreset } from '../src/data/world';
 import { ZONE_NONE } from '../src/data/zones';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
 import { roadsidePose } from '../src/sim/world/civic';
@@ -43,6 +45,7 @@ const winterLog = process.env.WINTER === '1';
 const invariants = args.includes('--invariants');
 if (invariants) args.splice(args.indexOf('--invariants'), 1);
 const seed = flag('--seed') ?? 'balance';
+const preset = (flag('--preset') ?? 'river') as MapPreset;
 const difficulty = (flag('--difficulty') ?? 'normal') as 'easy' | 'normal' | 'hard';
 // Exploration knobs (in memory only): --scale tax=1.5,upkeep=0.8,road=1
 const scale = Object.fromEntries(
@@ -133,7 +136,7 @@ function warLines(p: Player, samples: Sample[]): void {
 
 for (const id of strategies) {
   const t0 = performance.now();
-  const p = new Player(id, { seed, difficulty, cityName: demo ? 'Bloomfield' : id, rivals });
+  const p = new Player(id, { seed, preset, difficulty, cityName: demo ? 'Bloomfield' : id, rivals });
   if (weatherIntensity !== undefined || seasonsOff)
     p.sim.dispatch({
       type: 'setWeather',

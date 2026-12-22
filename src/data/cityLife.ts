@@ -22,7 +22,7 @@ export const CITY_LIFE: Readonly<Record<LifeFeature, boolean>> = {
   /** 5. The sticker book, and the looks its stickers unlock. */
   stickers: false,
   /** 6. Islands and Desert in the map picker, and the arid climate. */
-  lands: false,
+  lands: true,
 };
 
 export const LIFE_FEATURES = Object.keys(CITY_LIFE) as LifeFeature[];

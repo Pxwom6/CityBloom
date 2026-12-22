@@ -28,7 +28,7 @@ describe('City Life’s flags', () => {
     const old = ['river', 'coast', 'lakes', 'highlands'];
     expect(MAP_PRESETS.map((p) => p.id)).toEqual(CITY_LIFE.lands ? [...old, 'islands', 'desert'] : old);
     expect(ALL_PRESETS.map((p) => p.id)).toEqual([...old, 'islands', 'desert']);
-    expect(OFFERED_CLIMATES.includes('arid')).toBe(CITY_LIFE.lands);
+    for (const c of ['arid', 'tropical'] as const) expect(OFFERED_CLIMATES.includes(c)).toBe(CITY_LIFE.lands);
     for (const d of WATER_DEFS) expect(CIVIC.has(d.id), d.id).toBe(CITY_LIFE.water);
   });
 
@@ -91,6 +91,19 @@ describe('the arid climate', () => {
     expect(temps).toHaveLength(12);
     expect(Math.max(...temps)).toBeGreaterThan(Math.max(...CLIMATES.continental.temps));
     for (const s of SEASONS) expect(weights[s].rain).toBeLessThan(CLIMATES.continental.weights[s].rain / 2);
+  });
+});
+
+describe('the tropical climate', () => {
+  it('is warm in every month, and only the islands’', () => {
+    expect(PRESET_CLIMATE.islands).toBe('tropical');
+    expect(Object.values(PRESET_CLIMATE).filter((c) => c === 'tropical')).toHaveLength(1);
+    const { temps, swing, weights } = CLIMATES.tropical;
+    expect(temps).toHaveLength(12);
+    expect(Math.min(...temps) - swing).toBeGreaterThan(14);
+    // Rain in every season, most in the warm half of the year.
+    for (const s of SEASONS) expect(weights[s].rain).toBeGreaterThan(1);
+    expect(weights.autumn.rain + weights.autumn.storm).toBeGreaterThan(weights.winter.rain * 2);
   });
 });
 

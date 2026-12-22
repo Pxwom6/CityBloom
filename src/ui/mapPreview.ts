@@ -8,6 +8,10 @@ const SAND: [number, number, number] = [222, 208, 164];
 const LOW: [number, number, number] = [132, 178, 102];
 const HIGH: [number, number, number] = [168, 160, 122];
 const FOREST: [number, number, number] = [72, 128, 72];
+/** The desert's (City Life): its floor, its mesas, and the green by its river. */
+const DUST: [number, number, number] = [226, 190, 136];
+const MESA: [number, number, number] = [178, 92, 60];
+const OASIS: [number, number, number] = [146, 184, 92];
 
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i]! - v) * t);
 
@@ -31,7 +35,10 @@ export function drawFlatMap(canvas: HTMLCanvasElement, src: MapSource): MapFacts
       if (y < WATER_LEVEL) c = mix(WATER, DEEP, Math.min(1, (WATER_LEVEL - y) / 6));
       else if (y < SHORE_HEIGHT + 0.8) c = SAND;
       else {
-        c = mix(LOW, HIGH, Math.min(1, y / 90));
+        if (src.climate === 'arid') {
+          const green = src.ground?.(i * step, j * step)?.green ?? (y < 4.2 ? 1 : 0);
+          c = mix(mix(DUST, MESA, Math.min(1, Math.max(0, y - 13) / 16)), OASIS, green);
+        } else c = mix(LOW, HIGH, Math.min(1, y / 90));
         const f = grid.forest[j * n + i]!;
         if (f > 0.25) c = mix(c, FOREST, Math.min(1, (f - 0.25) * 2.5));
         // Light from the north-west.

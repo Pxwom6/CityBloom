@@ -25,6 +25,8 @@ export interface MapSource {
   highwayZ: number;
   railZ: number | null;
   climate: ClimateId;
+  /** On a desert the generator laid out: how green it is there and how much of it is dry riverbed (0 to 1). */
+  ground?(x: number, z: number): { green: number; wash: number } | null;
 }
 
 export function presetSource(seed: string, preset: MapPreset): MapSource {
@@ -36,6 +38,7 @@ export function presetSource(seed: string, preset: MapPreset): MapSource {
     highwayZ: gen.params.highway.connectZ,
     railZ: null,
     climate: PRESET_CLIMATE[preset],
+    ground: (x, z) => gen.desertGround(x, z),
   };
 }
 

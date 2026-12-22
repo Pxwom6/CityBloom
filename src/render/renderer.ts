@@ -25,6 +25,7 @@ import { Calm } from './calm';
 import { fogRange } from './fog';
 import { Lighting } from './lighting';
 import { TerrainRenderer } from './terrain';
+import { LAND_LOOK, landSeason } from './landLook';
 import { TreeRenderer, lotTree, type Placement } from './trees';
 import { WaterRenderer } from './water';
 import { RoadRenderer } from './roads';
@@ -62,7 +63,7 @@ import { PostPipeline, type PostSettings } from './post';
 import { castNearOnly } from './sunShadow';
 import { DisasterRenderer } from './disasters';
 import { frameLook, photoWeather, WeatherRenderer, worldLook, type WeatherLook } from './weather';
-import type { Season, WeatherKind } from '../data/climate';
+import type { ClimateId, Season, WeatherKind } from '../data/climate';
 
 export interface RenderStats {
   calls: number;
@@ -859,6 +860,19 @@ export class GameRenderer {
   /** Photo mode's lens reads the finished frame from here when the post pipeline runs. */
   private lensInput: WebGLRenderTarget | null = null;
 
+  /** The land's own light, water and seasons (City Life), by its climate: the map editor can change that. */
+  private wearLand(look: WeatherLook): void {
+    const climate = this.world.stats.weather.climate;
+    const land = LAND_LOOK[climate];
+    if (climate !== this.landClimate) {
+      this.landClimate = climate;
+      this.lighting.land = land.light;
+      this.water.setLand(land.water);
+    }
+    if (land.seasons) look.season = landSeason(land, look.season, look.winter);
+  }
+  private landClimate: ClimateId | null = null;
+
   frame(dt: number): void {
     this.time += dt;
     const p = this.photo;
@@ -880,6 +894,7 @@ export class GameRenderer {
     const mapOn = this.terrain.uniforms.uOverlayOn.value > 0.5;
     const base = worldLook(this.world);
     const look = frameLook(base, this.weatherOverride, p ? photoWeather(p, base) : null, mapOn);
+    this.wearLand(look);
     this.weather.update(
       dt,
       this.time,

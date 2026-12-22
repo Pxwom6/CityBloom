@@ -1,6 +1,7 @@
 import { Color, Mesh, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector3 } from 'three';
 import { MAP_SIZE, SCENERY_MARGIN, WATER_LEVEL } from '../data/world';
 import { PAL } from './palette';
+import type { LandLook } from './landLook';
 import type { TerrainUniforms } from './terrain';
 import { LIMIT_COLOUR, LIMIT_GLSL } from './cityLimit';
 import { sunThrough } from './lighting';
@@ -30,6 +31,7 @@ export class WaterRenderer {
         uSunColor: { value: new Color('#fff4dc') },
         uLight: { value: 1 },
         uPixelM: { value: 0.001 },
+        uClear: { value: 0.72 },
       },
     ]);
     // (After the merge, which clones: these stay the terrain's own objects.)
@@ -64,6 +66,7 @@ export class WaterRenderer {
         uniform vec3 uSunColor;
         uniform float uLight;
         uniform float uPixelM;
+        uniform float uClear;
         uniform float uMapSize;
         uniform float uLimitPx;
         uniform float uLimitAlpha;
@@ -114,7 +117,7 @@ export class WaterRenderer {
           }
           #endif
           col += uSunColor * min(sheen, 0.55) * uLight;
-          float alpha = 0.72 + fres * 0.25;
+          float alpha = uClear + fres * (0.97 - uClear);
           // The city limit where it crosses water (P21): the plane would hide the ground's own line.
           float limit = cityLimit(p, uMapSize, uLimitPx) * uLimitAlpha;
           col = mix(col, ${LIMIT_COLOUR} * (0.2 + 0.8 * uLight), limit);
@@ -128,6 +131,14 @@ export class WaterRenderer {
     this.mesh = new Mesh(geo, this.material);
     this.mesh.renderOrder = WATER_ORDER;
     this.mesh.name = 'water';
+  }
+
+  /** The land's own water (City Life): a warm sea is clear and turquoise, a desert's river green. */
+  setLand(w: LandLook['water']): void {
+    const u = this.material.uniforms;
+    u.uShallow!.value.copy(w.shallow);
+    u.uDeep!.value.copy(w.deep);
+    u.uClear!.value = w.alpha;
   }
 
   update(time: number): void {

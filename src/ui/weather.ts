@@ -86,6 +86,8 @@ export function weatherLines(w: WeatherSummary): string[] {
     out.push(
       `The river is ${w.river.toFixed(1)} m above normal${w.river > WEATHER.floodRise ? ': homes by the water may flood' : ''}.`,
     );
+  if (w.flash)
+    out.push('Flash flood warning: water is on its way down the dry riverbed. The high ground is safe.');
   if (w.intensity === 0) out.push('Weather is off in Settings.');
   return out;
 }

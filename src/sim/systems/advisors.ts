@@ -942,6 +942,13 @@ function weatherAdvice(sim: Sim): Advice[] {
       text: `The land is drying out: groundwater pumps give ${percent(WEATHER.droughtPump * w.dryness)} less. A river pump doesn't mind the drought.`,
       map: 'water',
     });
+  if (w.flash)
+    out.push({
+      advisor: 'safety',
+      severity: 2,
+      title: 'Flash flood coming',
+      text: `Water will run down the dry riverbed in about ${Math.max(1, Math.ceil((w.flash.at - s.tick) / TICKS_PER_HOUR))} hours, and over the river’s low banks. The desert floor stays dry. It is gone in a few hours.`,
+    });
   if (s.options.disasters && w.river > WEATHER.floodRise * 0.75)
     out.push({
       advisor: 'safety',

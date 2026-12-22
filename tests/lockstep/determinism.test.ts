@@ -70,10 +70,9 @@ describe('the cross-browser determinism script', () => {
       const [loaded, kept] = both!.split(' ');
       expect(loaded).toBe(kept);
     }
-    // Two seeds of each new land. (The two lands are the same plain hills until feature 6 shapes them:
-    // from then on all four differ.)
+    // Two seeds of each new land, all four different ground.
     expect(lands).toHaveLength(4);
-    expect(new Set(lands.map((l) => l.split(' ')[1])).size).toBeGreaterThanOrEqual(2);
+    expect(new Set(lands.map((l) => l.split(' ')[1])).size).toBe(4);
     const refused = run().refused;
     expect(refused).toContain('setFestival: A festival needs an open park or plaza');
     expect(refused).toContain('paintBeach: A beach needs low ground along the water');

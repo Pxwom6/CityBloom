@@ -2,6 +2,24 @@ import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, type MapPreset 
 import { Rng } from '../rng';
 import { Noise2D, clamp, lerp, smoothstep } from './noise';
 import { DMath } from '../dmath';
+import {
+  CAUSEWAY_HEIGHT,
+  bankOut,
+  dunesAt,
+  DESERT_FLOOR,
+  isNewLand,
+  landForest,
+  landHeight,
+  landWater,
+  layDesert,
+  layDesertRiver,
+  layIslands,
+  oasis,
+  shoreIn,
+  washAt,
+  type LandLayout,
+  type LandNoise,
+} from './lands';
 
 /**
  * Terrain generator version for new cities. Saved cities keep the version they were founded with
@@ -33,6 +51,8 @@ export interface TerrainParams {
    * scenery beyond it, which blends from the map's edge into them.
    */
   custom?: boolean;
+  /** The islands' or the desert's own shape (City Life): only those two presets have one. */
+  land?: LandLayout;
 }
 
 export class TerrainGen {
@@ -43,6 +63,7 @@ export class TerrainGen {
   private nForest: Noise2D;
   private nRes: Noise2D;
   private flattenHighway: boolean;
+  private nLand: LandNoise;
 
   constructor(params: TerrainParams, flattenHighway = true) {
     this.params = params;
@@ -52,6 +73,7 @@ export class TerrainGen {
     this.nForest = new Noise2D(`${params.seed}:forest`);
     this.nRes = new Noise2D(`${params.seed}:res`);
     this.flattenHighway = flattenHighway;
+    this.nLand = { base: this.nBase, hills: this.nHills, detail: this.nDetail };
   }
 
   static create(seed: string, preset: MapPreset, version = TERRAIN_VERSION): TerrainGen {
@@ -69,6 +91,17 @@ export class TerrainGen {
     };
     const windAngle = rng.range(-0.6, 0.6); // mostly westerly: pollution drifts east, away from the start
     params.wind = { x: DMath.cos(windAngle), z: DMath.sin(windAngle) };
+    if (isNewLand(preset)) {
+      // Laid out round where the highway comes in, instead of looking for a flat spot afterwards.
+      const connectZ = (params.highway.connectZ = 20 * Math.round(rng.range(41, 62)));
+      params.highway.height = preset === 'islands' ? CAUSEWAY_HEIGHT : DESERT_FLOOR;
+      if (preset === 'islands') params.land = layIslands(rng, connectZ);
+      else {
+        params.river = layDesertRiver(rng, connectZ);
+        params.land = layDesert(rng, params.river.points, connectZ);
+      }
+      return new TerrainGen(params);
+    }
 
     if (preset === 'river' || preset === 'highlands') {
       const x0 = rng.range(1150, 1450);
@@ -169,6 +202,7 @@ export class TerrainGen {
 
   height(x: number, z: number): number {
     const p = this.params;
+    if (p.land) return landHeight(p.land, this.nLand, x, z, p.river, p.highway);
     // Rolling base, a few distinct hill ranges, and fine detail.
     let h = 10 + 5 * this.nBase.fbm(x / 1100, z / 1100, 4);
     const hillMask = smoothstep(0.12, 0.5, this.nHills.fbm(x / 1500 + 7, z / 1500 - 3, 3));
@@ -239,9 +273,45 @@ export class TerrainGen {
     return h;
   }
 
+  /** Metres in from the islands' nearest shore (negative: out to sea); only that land has it. */
+  shoreIn(x: number, z: number): number {
+    const l = this.params.land;
+    return l?.kind === 'islands' ? shoreIn(l, this.nLand, x, z, this.params.highway.connectZ) : Infinity;
+  }
+
   /** Forest density in [0, 1] from noise (before slope/water masking). */
   forestNoise(x: number, z: number): number {
+    const p = this.params;
+    if (p.land) return landForest(p.land, this.nLand, this.nForest, x, z, p.river);
     return smoothstep(0.02, 0.42, this.nForest.fbm(x / 380 + 900, z / 380 - 300, 4));
+  }
+
+  /**
+   * Ground water in [0, 1] on the two new lands, by where their water is (or `dist` m from it, on a map the
+   * player has reshaped); null on the others.
+   */
+  landWater(x: number, z: number, dist?: number): number | null {
+    const l = this.params.land;
+    if (!l) return null;
+    const away =
+      dist ?? (l.kind === 'desert' ? bankOut(l, this.nLand, this.params.river!, x, z) : this.shoreIn(x, z));
+    return landWater(l, away, this.resourceNoise('water', x, z));
+  }
+
+  /**
+   * How green the desert is at a point, how much of it is a dry riverbed and how much dunes, each 0 to 1
+   * (null on every other land).
+   */
+  desertGround(x: number, z: number): { green: number; wash: number; dunes: number } | null {
+    const l = this.params.land;
+    if (l?.kind !== 'desert') return null;
+    const bank = bankOut(l, this.nLand, this.params.river!, x, z);
+    const out = DMath.hypot(Math.max(0, -x, x - MAP_SIZE), Math.max(0, -z, z - MAP_SIZE));
+    return {
+      green: oasis(this.nLand, bank, x, z),
+      wash: washAt(l, this.nLand, x, z)?.k ?? 0,
+      dunes: Math.min(1, dunesAt(l, this.nLand, x, z, out)),
+    };
   }
 
   resourceNoise(kind: 'water' | 'ore' | 'oil', x: number, z: number): number {
@@ -271,7 +341,7 @@ export function generateTerrain(gen: TerrainGen): TerrainData {
   const groundwater = new Uint8Array(n);
   const ore = new Uint8Array(n);
   const oil = new Uint8Array(n);
-  const hw = gen.params.highway;
+  const { highway: hw, land } = gen.params;
   for (let j = 0; j < GRID_RES; j++) {
     for (let i = 0; i < GRID_RES; i++) {
       const x = (i + 0.5) * GRID_CELL;
@@ -281,11 +351,13 @@ export function generateTerrain(gen: TerrainGen): TerrainData {
       const hz = sampleHeights(heights, x, z + 8) - sampleHeights(heights, x, z - 8);
       const slope = DMath.hypot(hx, hz) / 16;
       const k = j * GRID_RES + i;
-      const nearWater = Math.min(
-        gen.riverDistance(x, z),
-        Math.max(0, -gen.coastDistance(x, z)),
-        Math.max(0, gen.lakeDistance(x, z)),
-      );
+      const nearWater = land
+        ? 0
+        : Math.min(
+            gen.riverDistance(x, z),
+            Math.max(0, -gen.coastDistance(x, z)),
+            Math.max(0, gen.lakeDistance(x, z)),
+          );
       // Trees: forests on dry, not-too-steep land, thinned near the highway so the start is open.
       let forest = gen.forestNoise(x, z);
       if (h < 1.6 || slope > 0.7) forest = 0;
@@ -297,10 +369,14 @@ export function generateTerrain(gen: TerrainGen): TerrainData {
         0.35 * gen.resourceNoise('water', x, z) +
         0.35 * (1 - smoothstep(0, 450, nearWater)) -
         Math.max(0, h - 18) / 70;
-      groundwater[k] = h < 0.5 ? 0 : Math.round(clamp(gw, 0, 1) * 255);
+      groundwater[k] = h < 0.5 ? 0 : Math.round(clamp(gen.landWater(x, z) ?? gw, 0, 1) * 255);
       const o = smoothstep(0.3, 0.65, gen.resourceNoise('ore', x, z)) * smoothstep(12, 40, h);
       ore[k] = h < 0.5 ? 0 : Math.round(clamp(o, 0, 1) * 255);
-      const oi = smoothstep(0.42, 0.72, gen.resourceNoise('oil', x, z));
+      // Oil lies under a desert's floor in wide fields.
+      const oi =
+        land?.kind === 'desert'
+          ? smoothstep(0.14, 0.44, gen.resourceNoise('oil', x, z))
+          : smoothstep(0.42, 0.72, gen.resourceNoise('oil', x, z));
       oil[k] = h < 0.5 ? 0 : Math.round(clamp(oi, 0, 1) * 255);
     }
   }

@@ -402,7 +402,7 @@ describe('sampled street placements across every map preset (M13 done criterion)
         }
       }
     }
-    expect(placed).toBe(240);
+    expect(placed).toBe(60 * MAP_PRESETS.length);
     expect(steepRefused / placed).toBeLessThan(0.05);
   });
 });

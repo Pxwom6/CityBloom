@@ -19,6 +19,7 @@ import { Noise2D, clamp, smoothstep } from '../sim/terrain/noise';
 import type { ClientWorld } from '../client/world';
 import type { RoadTypeId } from '../data/roads';
 import { PAL } from './palette';
+import { LAND_LOOK, OASIS, SCREE, WASH, desertGround, type LandLook } from './landLook';
 import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUniforms } from './weather';
 import { LIMIT_COLOUR, LIMIT_GLSL, limitLook } from './cityLimit';
 
@@ -48,6 +49,9 @@ export interface TerrainUniforms {
   /** Fallout on the ground (M40 step 11b): a tint per cell of the sim's 128² raster, and its strength (0: off, the quality's switch). */
   uRad: { value: DataTexture };
   uRadOn: { value: number };
+  /** The dry land's ground (City Life): 1 in the desert, 0 elsewhere; and whether the country is farmed. */
+  uArid: { value: number };
+  uFarms: { value: number };
 }
 
 /**
@@ -69,8 +73,13 @@ export class TerrainRenderer {
   private tmp = new Color();
   /** A road, zoning or building tool is out: the city limit is drawn stronger (P21). */
   limitStrong = false;
+  /** The land's colours, by its climate (City Life); the map editor can change it. */
+  private land: LandLook;
+  private climate: string;
 
   constructor(private world: ClientWorld) {
+    this.climate = world.stats.weather.climate;
+    this.land = LAND_LOOK[world.stats.weather.climate];
     const overlayData = new Uint8Array(GRID_RES * GRID_RES * 4);
     const overlay = new DataTexture(overlayData, GRID_RES, GRID_RES, RGBAFormat, UnsignedByteType);
     overlay.magFilter = LinearFilter;
@@ -104,6 +113,8 @@ export class TerrainRenderer {
       uGroundDetail: { value: 1 },
       uRad: { value: rad },
       uRadOn: { value: 0 },
+      uArid: { value: this.land.arid ? 1 : 0 },
+      uFarms: { value: this.land.farms ? 1 : 0 },
     };
     this.material = new MeshLambertMaterial({ vertexColors: true });
     this.material.customProgramCacheKey = () => 'terrain-weather';
@@ -156,6 +167,8 @@ uniform float uWet;
 uniform vec4 uSeason;
 uniform vec2 uGrade;
 uniform float uGroundDetail;
+uniform float uArid;
+uniform float uFarms;
 varying float vUp;
 ${SNOW_NOISE_GLSL}
 // Value noise and its slope (per unit of p), from the same four corners as wNoise.
@@ -187,7 +200,7 @@ ${LIMIT_GLSL}`,
   float outside = step(p.x, 0.0) + step(uMapSize, p.x) + step(p.y, 0.0) + step(uMapSize, p.y);
   outside = clamp(outside, 0.0, 1.0);
   float grey = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-  diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(grey), 0.22) * 0.96, outside);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(grey), 0.22 - 0.1 * uArid) * 0.96, outside);
   // The city limit (P21), drawn last of all (after the seasons, snow and data maps) a few pixels wide.
   // Not on a sea or river bed: the water over it draws the line, and is clear enough to show two.
   float limit = cityLimit(p, uMapSize, uLimitPx) * step(0.0, vWorldPos.y);
@@ -216,7 +229,7 @@ ${LIMIT_GLSL}`,
         // by a slowly varying angle bent the rows into arcs). Some farms are rough grazing.
         vec2 farm = floor(p / 420.0);
         vec2 ed = min(p - farm * 420.0, (farm + 1.0) * 420.0 - p);
-        float farmed = step(0.3, wHash(farm + 2.0)) * smoothstep(8.0, 30.0, min(ed.x, ed.y)) * country * uGroundDetail;
+        float farmed = step(0.3, wHash(farm + 2.0)) * smoothstep(8.0, 30.0, min(ed.x, ed.y)) * country * uGroundDetail * uFarms;
         if (farmed > 0.0) {
           float ang = (wHash(farm + 11.0) - 0.5) * 1.6;
           vec2 q = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * (p - (farm + 0.5) * 420.0);
@@ -248,6 +261,52 @@ ${LIMIT_GLSL}`,
         }
       }
       diffuseColor.rgb = mix(c0, c, grassy0);
+    }
+    // The desert (City Life): patches of redder and paler sand, ripples the wind left, scrub and stones,
+    // and rock in bands of red, rust and cream round every cliff, the same all over the map.
+    if (uArid > 0.5 && grassy0 < 1.0 && vWorldPos.y > 0.6) {
+      vec3 c = diffuseColor.rgb;
+      float open = 1.0 - (outside > 0.5 ? 0.0 : smoothstep(0.1, 0.6, texture2D(uUrban, p / uMapSize).r));
+      vec4 broad = wTex(p * 0.009 + 5.0);
+      c *= mix(vec3(0.95, 0.9, 0.83), vec3(1.05, 1.04, 1.03), broad.r);
+      c *= 1.0 + 0.09 * (texture2D(uNoiseTex, p * (0.23 / 256.0)).g - 0.5);
+      float level = smoothstep(0.9, 0.975, vUp);
+      if (uGroundDetail > 0.0 && level > 0.0) {
+        // Ripples: thin crests across the wind, wavering, in some places; gone before they'd shimmer.
+        float some = smoothstep(0.45, 0.8, broad.g) * (1.0 - smoothstep(0.35, 0.9, fp));
+        if (some > 0.0) {
+          float r = sin(dot(p, vec2(1.25, 0.42)) + 5.0 * wNoise(p * 0.07));
+          c *= 1.0 + 0.055 * r * some * level * uGroundDetail;
+        }
+        // Scrub: a dusty green tuft or a stone in some cells, thinning out by the streets.
+        float near = 1.0 - smoothstep(0.7, 1.9, fp);
+        if (near > 0.0) {
+          vec2 q = p / 7.0;
+          vec2 cell = floor(q);
+          float pick = wHash(cell + 3.0);
+          vec2 at = 0.25 + 0.5 * vec2(wHash(cell + 11.0), wHash(cell + 29.0));
+          float d = length((fract(q) - at) * 7.0);
+          float size = 0.45 + 0.75 * wHash(cell + 47.0);
+          float tuft = (1.0 - smoothstep(size * 0.55, size, d)) * step(0.62, pick) * near * open * level;
+          vec3 what = pick > 0.93 ? c * 0.72 : mix(vec3(0.46, 0.44, 0.22), vec3(0.62, 0.55, 0.3), wHash(cell + 61.0));
+          c = mix(c, what, tuft * 0.75 * uGroundDetail);
+        }
+      }
+      // Banded rock: each bed its own height and shade, dipping a little across the country.
+      float steep = 1.0 - smoothstep(0.7, 0.9, vUp);
+      if (steep > 0.0) {
+        float y = vWorldPos.y + 2.2 * (wNoise(p * 0.02) - 0.5) + p.x * 0.004;
+        float bed = floor(y / 3.4);
+        float f = fract(y / 3.4);
+        float a = wHash(vec2(bed, 7.0));
+        float b = wHash(vec2(bed + 1.0, 7.0));
+        float tone = mix(a, b, smoothstep(0.78, 1.0, f));
+        vec3 rock = mix(vec3(0.56, 0.24, 0.15), vec3(0.8, 0.45, 0.27), tone);
+        rock = mix(rock, vec3(0.9, 0.68, 0.48), step(0.8, tone) * (0.62 - 0.4 * smoothstep(0.8, 2.6, fp)));
+        rock *= 0.92 + 0.16 * wNoise(vec2(p.x + p.y, y * 0.4) * 0.35);
+        c = mix(c, rock * rock * 1.05, steep);
+      }
+      diffuseColor.rgb = mix(c, diffuseColor.rgb, grassy0);
     }
     // Shores: damp sand just above the water.
     float damp = (1.0 - smoothstep(0.3, 1.1, vWorldPos.y)) * step(0.12, vWorldPos.y);
@@ -306,23 +365,40 @@ ${LIMIT_GLSL}`,
   private colourAt(x: number, z: number, h: number, slope: number, forest: number, out: Color): Color {
     const n1 = this.noise.fbm(x / 160, z / 160, 3) * 0.5 + 0.5;
     const n2 = this.noise.fbm(x / 47 + 30, z / 47, 2) * 0.5 + 0.5;
+    const G = this.land.ground;
     if (h < 0.4) {
       const depth = clamp(-h / 5, 0, 1);
       out
-        .copy(PAL.wetSand)
-        .lerp(PAL.riverbed, smoothstep(0, 0.3, depth))
-        .lerp(PAL.deepBed, smoothstep(0.3, 1, depth));
+        .copy(G.wetSand)
+        .lerp(G.riverbed, smoothstep(0, 0.3, depth))
+        .lerp(G.deepBed, smoothstep(0.3, 1, depth));
       return out;
     }
-    out.copy(PAL.grassLight).lerp(PAL.grassMid, n1);
-    if (n2 > 0.62) out.lerp(PAL.meadow, smoothstep(0.62, 0.85, n2) * 0.6);
-    out.lerp(PAL.forestFloor, clamp(forest * 1.1, 0, 0.7));
-    out.lerp(PAL.grassDark, smoothstep(40, 110, h) * 0.5);
+    out.copy(G.grassLight).lerp(G.grassMid, n1);
+    if (n2 > 0.62) out.lerp(G.meadow, smoothstep(0.62, 0.85, n2) * 0.6);
+    out.lerp(G.forestFloor, clamp(forest * 1.1, 0, 0.7));
+    if (this.land.arid) {
+      // The desert: redder round the mesas' feet and on their tops, pale silt in the dry riverbeds, and
+      // grass where the river is.
+      out.lerp(SCREE, smoothstep(11.5, 19, h + n2 * 3) * 0.75);
+      const d = desertGround(this.world.gen, x, z, h);
+      if (d.wash > 0) out.lerp(WASH, d.wash * 0.85);
+      if (d.green > 0) {
+        const grass = this.tmp.copy(OASIS.light).lerp(OASIS.mid, n1);
+        out.lerp(
+          grass.lerp(OASIS.wood, clamp(forest, 0, 0.7)),
+          smoothstep(0.25, 0.75, d.green + (n2 - 0.5) * 0.3),
+        );
+      }
+    } else out.lerp(G.grassDark, smoothstep(40, 110, h) * 0.5);
     const sandy = 1 - smoothstep(1.2, 2.6, h + n2 * 0.6);
-    out.lerp(PAL.sand, sandy);
+    out.lerp(G.sand, sandy);
     const rocky = smoothstep(0.42, 0.85, slope + (n2 - 0.5) * 0.15);
-    if (rocky > 0) out.lerp(this.tmp.copy(PAL.rock).lerp(PAL.rockDark, n1), rocky);
-    const snowy = smoothstep(175, 230, h + n1 * 25) * (1 - smoothstep(0.9, 1.4, slope));
+    if (rocky > 0) out.lerp(this.tmp.copy(G.rock).lerp(G.rockDark, n1), rocky);
+    // (No snow lies on the peaks where it is always warm.)
+    const snowy = this.land.seasons
+      ? 0
+      : smoothstep(175, 230, h + n1 * 25) * (1 - smoothstep(0.9, 1.4, slope));
     if (snowy > 0) out.lerp(PAL.snow, snowy);
     return out;
   }
@@ -472,8 +548,10 @@ ${LIMIT_GLSL}`,
     const amount = smoothstep(0.15, 1.2, Math.abs(delta));
     if (amount <= 0) return;
     const face = smoothstep(0.08, 0.24, slope);
-    if (face > 0) out.lerp(delta < 0 ? PAL.cutFace : PAL.bank, amount * face * (delta < 0 ? 0.95 : 0.8));
-    else out.lerp(PAL.meadow, amount * 0.25);
+    const { arid, ground } = this.land;
+    const face1 = delta < 0 ? (arid ? SCREE : PAL.cutFace) : arid ? ground.sand : PAL.bank;
+    if (face > 0) out.lerp(face1, amount * face * (delta < 0 ? 0.95 : 0.8));
+    else out.lerp(arid ? ground.sand : PAL.meadow, amount * 0.25);
   }
 
   private buildScenery(): void {
@@ -579,8 +657,24 @@ ${LIMIT_GLSL}`,
     const limit = limitLook(this.limitStrong, photo, pixelRatio);
     this.uniforms.uLimitPx.value = limit.px;
     this.uniforms.uLimitAlpha.value = limit.alpha;
+    if (this.world.stats.weather.climate !== this.climate) this.recolour();
     // The town mask follows the roads, at most once a second while they change.
     if (this.urbanDirty && time - this.urbanAt > 1) this.buildUrban(time);
+  }
+
+  /** Another climate (the map editor's list): the ground takes its colours. */
+  private recolour(): void {
+    this.climate = this.world.stats.weather.climate;
+    this.land = LAND_LOOK[this.world.stats.weather.climate];
+    this.uniforms.uArid.value = this.land.arid ? 1 : 0;
+    this.uniforms.uFarms.value = this.land.farms ? 1 : 0;
+    this.refresh({ minX: 0, minZ: 0, maxX: MAP_SIZE, maxZ: MAP_SIZE });
+    const old = this.group.getObjectByName('terrain-scenery') as Mesh | undefined;
+    if (old) {
+      this.group.remove(old);
+      old.geometry.dispose();
+    }
+    this.buildScenery();
   }
 
   /** Town roads the mask was last built from, by id: their type. */

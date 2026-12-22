@@ -27,8 +27,8 @@ export function seasonOf(month: number): Season {
   return SEASONS[Math.floor(((((month - 2) % 12) + 12) % 12) / 3)]!;
 }
 
-/** `arid` is City Life's desert (docs/plans/city-life.md, feature 6). */
-export type ClimateId = 'temperate' | 'maritime' | 'continental' | 'alpine' | 'arid';
+/** `arid` is City Life's desert and `tropical` its islands (docs/plans/city-life.md, feature 6). */
+export type ClimateId = 'temperate' | 'maritime' | 'continental' | 'alpine' | 'arid' | 'tropical';
 
 /** Relative chance of each kind of spell in a season (snow comes from rain and storms). */
 type Weights = Record<'clear' | 'cloudy' | 'rain' | 'storm' | 'fog' | 'heat', number>;
@@ -127,11 +127,24 @@ export const CLIMATES: Record<ClimateId, Climate> = {
     },
     blurb: 'Long, hot, dry summers and cold nights. It hardly ever rains; when it does, it pours.',
   },
+  tropical: {
+    id: 'tropical',
+    name: 'Tropical',
+    temps: [21, 21, 22, 24, 26, 27, 28, 28, 27, 26, 24, 22],
+    swing: 3,
+    weights: {
+      spring: w(6, 2.5, 1.2, 0.3, 0.2, 0.2),
+      summer: w(5, 2, 2, 0.9, 0, 0.6),
+      autumn: w(4, 2.5, 2.4, 1.4, 0.1, 0.1),
+      winter: w(6, 2.5, 1, 0.2, 0.3, 0),
+    },
+    blurb: 'Warm all year, with no snow. Short showers in summer, and big storms in autumn.',
+  },
 };
 
 /** The climates the map editor offers (a map with any of `CLIMATES` still opens). */
 export const OFFERED_CLIMATES: readonly ClimateId[] = (Object.keys(CLIMATES) as ClimateId[]).filter(
-  (c) => c !== 'arid' || lifeReady('lands'),
+  (c) => (c !== 'arid' && c !== 'tropical') || lifeReady('lands'),
 );
 
 /** Each map preset's climate. */
@@ -140,7 +153,7 @@ export const PRESET_CLIMATE: Record<MapPreset, ClimateId> = {
   coast: 'maritime',
   lakes: 'continental',
   highlands: 'alpine',
-  islands: 'maritime',
+  islands: 'tropical',
   desert: 'arid',
 };
 

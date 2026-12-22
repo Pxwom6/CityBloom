@@ -13,7 +13,9 @@ import {
   layDesert,
   layDesertRiver,
   layIslands,
+  oasis,
   shoreIn,
+  washAt,
   type LandLayout,
   type LandNoise,
 } from './lands';
@@ -289,6 +291,14 @@ export class TerrainGen {
     if (!l) return null;
     const bank = l.kind === 'desert' ? bankOut(l, this.nLand, this.params.river!, x, z) : Infinity;
     return landWater(l, this.shoreIn(x, z), bank, this.resourceNoise('water', x, z));
+  }
+
+  /** How green the desert is at a point and how much of it is a dry riverbed, each 0 to 1 (null elsewhere). */
+  desertGround(x: number, z: number): { green: number; wash: number } | null {
+    const l = this.params.land;
+    if (l?.kind !== 'desert') return null;
+    const bank = bankOut(l, this.nLand, this.params.river!, x, z);
+    return { green: oasis(this.nLand, bank, x, z), wash: washAt(l, this.nLand, x, z)?.k ?? 0 };
   }
 
   resourceNoise(kind: 'water' | 'ore' | 'oil', x: number, z: number): number {

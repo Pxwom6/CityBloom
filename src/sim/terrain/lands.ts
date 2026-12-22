@@ -82,10 +82,16 @@ export type LandLayout = IslandsLayout | DesertLayout;
 
 export const isNewLand = (p: MapPreset): boolean => p === 'islands' || p === 'desert';
 
-/** The regional highway and railway run on this strip (m from the highway's line, eastward positive). */
-const SPINE = { from: -44, to: 78, fall: 40 };
+/**
+ * The regional highway and railway run on this strip (m from the highway's line, eastward positive). Off the
+ * islands it is a long sandbar, and only the ground under them is held level.
+ */
+const SPINE = {
+  islands: { from: -24, to: 66, fall: 26 },
+  desert: { from: -44, to: 78, fall: 40 },
+};
 /** The highway comes in at this height on the islands' causeways, and the desert's floor lies about here. */
-export const CAUSEWAY_HEIGHT = 3.6;
+export const CAUSEWAY_HEIGHT = 4.2;
 export const DESERT_FLOOR = 9;
 
 // ———————————————————————————————————————————— Islands ————————————————————————————————————————————
@@ -227,6 +233,11 @@ export function shoreIn(l: IslandsLayout, n: LandNoise, x: number, z: number, co
   let d = -Infinity;
   for (const i of l.main) d = d === -Infinity ? inIsle(i, x, z) : join(d, inIsle(i, x, z), 140);
   for (const i of l.others) d = Math.max(d, inIsle(i, x, z));
+  // The sandbar the highway runs along, and the two causeways in from it.
+  if (x < 200) {
+    d = Math.max(d, 60 - Math.abs(x + 92));
+    if (x > -92 && x < 160) d = Math.max(d, 27 - Math.abs(z - connectZ), 21 - Math.abs(z - l.railZ));
+  }
   if (x < 0 || z < 0 || x > MAP_SIZE || z > MAP_SIZE) {
     for (const i of l.far) d = Math.max(d, inIsle(i, x, z));
     // Low keys strung along the highway, away from the way in.
@@ -258,7 +269,7 @@ function islandHeight(l: IslandsLayout, n: LandNoise, x: number, z: number, conn
     return lerp(shallow, -13, smoothstep(shelf * 0.9, shelf * 0.9 + 78, -d));
   }
   const beach = lerp(22, 74, sand);
-  let h = 0.6 + 2.1 * smoothstep(0, beach, d) + 4.2 * smoothstep(beach * 0.7, beach + 170, d);
+  let h = 0.6 + 2.1 * smoothstep(0, beach, d) + 5.6 * smoothstep(beach * 0.7, beach + 190, d);
   const start = smoothstep(420, 760, DMath.hypot(x - 100, (z - connectZ) * 0.9));
   const bluff = (1 - smoothstep(-0.6, -0.3, kind)) * start;
   if (bluff > 0) h += bluff * 5 * smoothstep(3, 20, d);
@@ -557,7 +568,7 @@ function desertHeight(
   if (sand > 0) h += sand * 7.5 * duneHeight(n, x, z);
   let rock = 0;
   let rough = 0;
-  const ragged = () => (rough ||= 16 * n.detail.noise(x / 62, z / 62) + 9 * n.hills.noise(x / 26, z / 26));
+  const ragged = () => (rough ||= 17 * n.detail.noise(x / 74, z / 74) + 6 * n.hills.noise(x / 37, z / 37));
   for (const m of l.mesas) {
     const reach = Math.max(m.rx, m.rz) + 90;
     if (Math.abs(x - m.x) > reach || Math.abs(z - m.z) > reach) continue;
@@ -605,13 +616,12 @@ export function landHeight(
   // The strip the regional highway and railway run on, and the way in from it.
   const e = x - highway.lineX;
   if (e < -260 || x > 260) return h;
-  const spine =
-    (1 - smoothstep(-SPINE.from, -SPINE.from + SPINE.fall, -e)) *
-    (1 - smoothstep(SPINE.to, SPINE.to + SPINE.fall, e));
+  const { from, to: end, fall } = SPINE[l.kind];
+  const spine = (1 - smoothstep(-from, fall - from, -e)) * (1 - smoothstep(end, end + fall, e));
   const way = (at: number, half: number, to: number) =>
-    e > 0 ? (1 - smoothstep(half, half + 26, Math.abs(z - at))) * (1 - smoothstep(to, to + 70, x)) : 0;
+    e > 0 ? (1 - smoothstep(half, half + 22, Math.abs(z - at))) * (1 - smoothstep(to, to + 70, x)) : 0;
   let w: number;
-  if (l.kind === 'islands') w = Math.max(spine, way(highway.connectZ, 24, 130), way(l.railZ, 16, 170));
+  if (l.kind === 'islands') w = Math.max(spine, way(highway.connectZ, 18, 130), way(l.railZ, 13, 170));
   else w = Math.max(spine, way(highway.connectZ, 40, 60));
   return w > 0 ? lerp(h, highway.height, w) : h;
 }

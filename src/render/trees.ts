@@ -20,7 +20,9 @@ import { hash2 } from '../sim/rng';
 import { smoothstep } from '../sim/terrain/noise';
 import type { ClientWorld } from '../client/world';
 import { mergeGeometries, painted } from './geom';
+import { LAND_LOOK, type Flora } from './landLook';
 import { PAL } from './palette';
+import { cactusGeometry, cactusLow, jungleGeometry, jungleLow, palmGeometry, palmLow } from './landTrees';
 import { GRADE_GLSL, type WeatherUniforms } from './weather';
 
 const REGION = 512; // in-map regions (for culling and incremental rebuilds)
@@ -136,6 +138,45 @@ ${
   return mat;
 }
 
+/**
+ * The two trees each land has (City Life): their models, near and far, whether the second's crowns turn
+ * with the seasons, and which one stands on a spot `h` m up in woods of density `d` (`roll` 0 to 1).
+ */
+interface Species {
+  near: () => [BufferGeometry, BufferGeometry];
+  far: () => [BufferGeometry, BufferGeometry];
+  turns: boolean;
+  pick(h: number, d: number, roll: number): 0 | 1;
+  /** Which stands in a garden (`roll` 0 to 1). */
+  garden(roll: number): 0 | 1;
+}
+
+const FLORA: Record<Flora, Species> = {
+  forest: {
+    near: () => [coniferGeometry(), broadleafGeometry()],
+    far: () => [coniferLow(), broadleafLow()],
+    turns: true,
+    pick: (_h, d, roll) => (roll < 0.45 + 0.3 * (d - 0.5) ? 0 : 1),
+    garden: (roll) => (roll < 0.22 ? 0 : 1),
+  },
+  // Palms along the sand, and jungle thicker the farther in.
+  tropical: {
+    near: () => [palmGeometry(), jungleGeometry()],
+    far: () => [palmLow(), jungleLow()],
+    turns: false,
+    pick: (h, d, roll) => (roll < (h < 4.6 ? 0.92 : d > 0.5 ? 0.16 : 0.45) ? 0 : 1),
+    garden: (roll) => (roll < 0.55 ? 0 : 1),
+  },
+  // Palms where there is water, cacti where there isn't.
+  desert: {
+    near: () => [palmGeometry(), cactusGeometry()],
+    far: () => [palmLow(), cactusLow()],
+    turns: false,
+    pick: (h, d) => (d > 0.24 && h < 6 ? 0 : 1),
+    garden: (roll) => (roll < 0.6 ? 0 : 1),
+  },
+};
+
 export interface Placement {
   x: number;
   z: number;
@@ -145,6 +186,8 @@ export interface Placement {
   rot: number;
   species: 0 | 1;
   shade: number;
+  /** A garden's tree: which one it is depends on the land (0 to 1). */
+  garden?: number;
 }
 
 /** A garden tree on a building's lot (a hand-made model's tree_spot), in the world. */
@@ -158,7 +201,8 @@ export function lotTree(x: number, y: number, z: number): Placement {
     // Garden trees are smaller than the forest's, and mostly broadleaf.
     s: 0.6 + hash2(i, j, 31) * 0.3,
     rot: hash2(i, j, 41) * Math.PI * 2,
-    species: hash2(i, j, 51) < 0.22 ? 0 : 1,
+    species: 1,
+    garden: hash2(i, j, 51),
     shade: 0.9 + hash2(i, j, 61) * 0.2,
   };
 }
@@ -169,10 +213,13 @@ const REGIONS_A_FRAME = 2;
 
 export class TreeRenderer {
   readonly group = new Group();
-  private geos: BufferGeometry[] = [coniferGeometry(), broadleafGeometry()];
-  private lowGeos: BufferGeometry[] = [coniferLow(), broadleafLow()];
+  /** The land's own two trees (City Life: conifers and broadleaves, palms and jungle, palms and cacti). */
+  private climate: string;
+  private flora: Species;
+  private geos: BufferGeometry[];
+  private lowGeos: BufferGeometry[];
   /** Conifers and broadleaves (M22: broadleaves change with the seasons; both carry snow). */
-  private materials = [treeMaterial(false, () => this.weather), treeMaterial(true, () => this.weather)];
+  private materials: MeshLambertMaterial[];
   /** Season and snow (M22); set by the renderer before the first frame. */
   weather: WeatherUniforms | null = null;
   private regionMeshes: (InstancedMesh | null)[][] = [];
@@ -191,6 +238,14 @@ export class TreeRenderer {
   lodDistance = LOD_DISTANCE;
 
   constructor(private world: ClientWorld) {
+    this.climate = world.stats.weather.climate;
+    this.flora = FLORA[LAND_LOOK[world.stats.weather.climate].flora];
+    this.geos = this.flora.near();
+    this.lowGeos = this.flora.far();
+    this.materials = [
+      treeMaterial(false, () => this.weather),
+      treeMaterial(this.flora.turns, () => this.weather),
+    ];
     for (let r = 0; r < REGIONS * REGIONS; r++) this.regionMeshes.push([null, null]);
     for (let r = 0; r < REGIONS * REGIONS; r++) this.rebuildRegion(r);
     this.buildScenery();
@@ -208,6 +263,7 @@ export class TreeRenderer {
 
   /** Rebuild the regions whose tree cells the sim changed since the last frame. */
   update(): void {
+    if (this.world.stats.weather.climate !== this.climate) this.replant();
     let n = this.regionsAFrame;
     for (const r of this.pending) {
       if (n-- <= 0) break;
@@ -225,6 +281,26 @@ export class TreeRenderer {
     }
     this.world.treeChanges.clear();
     for (const r of set) this.rebuildRegion(r);
+  }
+
+  /** Another climate (the map editor's list): its own trees in the same places. */
+  private replant(): void {
+    this.climate = this.world.stats.weather.climate;
+    const flora = FLORA[LAND_LOOK[this.world.stats.weather.climate].flora];
+    if (flora === this.flora) return;
+    this.flora = flora;
+    for (const g of [...this.geos, ...this.lowGeos]) g.dispose();
+    this.geos = flora.near();
+    this.lowGeos = flora.far();
+    this.materials[1]!.dispose();
+    this.materials[1] = treeMaterial(flora.turns, () => this.weather);
+    for (const o of [...this.group.children]) {
+      this.group.remove(o);
+      (o as InstancedMesh).dispose();
+    }
+    this.regionMeshes = this.regionMeshes.map(() => [null, null]);
+    this.rebuildAll();
+    this.buildScenery();
   }
 
   rebuildAll(): void {
@@ -271,21 +347,25 @@ export class TreeRenderer {
         for (let k = 0; k < count; k++) {
           const x = (i + hash2(i, j, 10 + k)) * GRID_CELL;
           const z = (j + hash2(i, j, 20 + k)) * GRID_CELL;
-          if (this.world.heightAt(x, z) < 1.4) continue;
+          const h = this.world.heightAt(x, z);
+          if (h < 1.4) continue;
           if (this.blocked?.(x, z)) continue;
           out.push({
             x,
             z,
             s: 0.75 + hash2(i, j, 30 + k) * 0.6,
             rot: hash2(i, j, 40 + k) * Math.PI * 2,
-            species: hash2(i, j, 50 + k) < 0.45 + 0.3 * (d - 0.5) ? 0 : 1,
+            species: this.flora.pick(h, d, hash2(i, j, 50 + k)),
             shade: 0.85 + hash2(i, j, 60 + k) * 0.25,
           });
         }
       }
     }
     if (this.lotTrees)
-      out.push(...this.lotTrees(ri * REGION, rj * REGION, (ri + 1) * REGION, (rj + 1) * REGION));
+      for (const t of this.lotTrees(ri * REGION, rj * REGION, (ri + 1) * REGION, (rj + 1) * REGION)) {
+        if (t.garden !== undefined) t.species = this.flora.garden(t.garden);
+        out.push(t);
+      }
     return out;
   }
 
@@ -361,7 +441,8 @@ export class TreeRenderer {
             if (Math.abs(px - gen.params.highway.lineX) < 70) continue;
             const d = gen.forestNoise(px, pz) * (1 - smoothstep(90, 160, h));
             if (hash2(ix, iz, 5) > d * 1.1) continue;
-            const species = h > 60 || hash2(ix, iz, 6) < 0.55 ? 0 : 1;
+            const roll = hash2(ix, iz, 6);
+            const species = this.flora.turns ? (h > 60 || roll < 0.55 ? 0 : 1) : this.flora.pick(h, d, roll);
             lists[species]!.push({
               x: px,
               z: pz,

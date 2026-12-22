@@ -12,6 +12,7 @@ import {
 } from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { smoothstep } from '../sim/terrain/noise';
+import type { LandLook } from './landLook';
 import { CitySunShadow } from './sunShadow';
 import './lightChunks';
 
@@ -195,6 +196,9 @@ const REF_GROUND = new Color('#8c7d5c');
 const SUNRISE = 6.0;
 const SUNSET = 19.2;
 
+/** How near `hour` is to the sun's rising or setting at `at`, 0 to 1. */
+const lowSun = (hour: number, at: number) => smoothstep(0, 1, 1 - Math.abs(hour - at) / 1.4);
+
 /** Sky dome, sun/moon, hemisphere light and fog, all driven by the time of day. */
 export class Lighting {
   /** The sun (or moon): its shadows in two cascades fitted to the ground in view (M26). */
@@ -214,6 +218,8 @@ export class Lighting {
   light = 1;
   /** 0..1 how near the sun is to rising or setting (the golden and blue hours). */
   low = 0;
+  /** The land's own leaning of the sky, the sun and the bounced light (City Life; null: as drawn). */
+  land: LandLook['light'] = null;
   private skyMat: ShaderMaterial;
   private cA = new Color();
   private cB = new Color();
@@ -314,6 +320,15 @@ export class Lighting {
       1 - smoothstep(SUNRISE - 0.4, SUNRISE + 1.2, hour) + smoothstep(SUNSET - 1.0, SUNSET + 0.8, hour);
     this.night = Math.min(1, Math.max(0, this.night));
     this.light = 1 - this.night * 0.75;
+    if (this.land) {
+      // By day only, and less at a low sun: dawn, dusk and the night are the same over every land.
+      const L = this.land;
+      const day = (1 - this.night) * (1 - 0.7 * Math.max(lowSun(hour, 6.2), lowSun(hour, 18.9)));
+      this.zenith.lerp(L.zenith, L.lean * day);
+      this.horizon.lerp(L.horizon, L.lean * day);
+      this.sunColor.lerp(L.sun, L.sunLean * day);
+      this.sun.color.copy(this.sunColor);
+    }
     const u = this.skyMat.uniforms;
     u.uZenith!.value.copy(this.zenith);
     u.uHorizon!.value.copy(this.horizon);
@@ -321,8 +336,7 @@ export class Lighting {
     u.uSunColor!.value.copy(this.sunColor);
     u.uNight!.value = this.night;
     // How low the sun is: the glow round it on the horizon, from the blue hour to the golden.
-    const low = (h: number) => smoothstep(0, 1, 1 - Math.abs(hour - h) / 1.4);
-    this.low = Math.max(low(6.2), low(18.9));
+    this.low = Math.max(lowSun(hour, 6.2), lowSun(hour, 18.9));
     u.uLow!.value = this.low;
     this.setFog();
   }
@@ -378,7 +392,8 @@ export class Lighting {
    */
   groundBounce(season: readonly number[], snow: number): void {
     const c = this.cA.setRGB(0, 0, 0);
-    GROUNDS.forEach((g, i) => c.add(this.cB.copy(g).multiplyScalar(season[i] ?? 0)));
+    if (this.land) c.copy(this.land.bounce);
+    else GROUNDS.forEach((g, i) => c.add(this.cB.copy(g).multiplyScalar(season[i] ?? 0)));
     c.lerp(SNOW_GROUND, Math.min(1, Math.max(0, snow)));
     // Relative to the brown the keyframes were drawn with.
     this.hemi.groundColor.multiply(

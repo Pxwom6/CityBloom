@@ -99,7 +99,9 @@ test('Playthrough fixes: Kestrel Bend through the UI, touching every fixed area 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('tool-select')).toHaveAttribute('aria-pressed', 'true');
   expect((await page.evaluate(() => window.__game!.getRoadIslands())).islands.length).toBe(1);
+  // (Skipped, the tutorial sets its new city going; this tour keeps the clock to itself.)
   await page.getByTestId('tutorial-skip').click();
+  await page.evaluate(() => window.__game!.setSpeed(0));
 
   // A town: the planned town of the other specs, served, and given a few months (through the
   // test API, to be quick: what matters here is what the player then sees and does).

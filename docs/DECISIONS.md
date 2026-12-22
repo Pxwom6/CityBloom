@@ -3337,3 +3337,33 @@ The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and th
   phone's). On a touch screen its hint reads for a finger ("Tap units to choose them, or press All", "tap a
   building on the map"): a finger's drag moves the picture and never draws a box, so the mouse's words sent
   a phone's player looking for something that isn't there.
+
+## The full test run on the Mac (after phase 6, December 2026)
+The whole browser suite run on the owner's Mac, in software as always and, new, on the GPU. A spec runs
+about ten times faster there (m21-districts 114 s in software beside two others, 10 s on the GPU), so everything
+that had leaned on a slow page came out: four faults in the game and over a dozen specs.
+
+- *A guest says it's ready again to a region the host reopens.* In a peer-to-peer quick match the region lives
+  in the host's page, and a rematch reloads both pages. A guest back first told the host's old page it was ready,
+  then never told the reopened one, so the lobby waited for ever. Joining (`rwelcome`) now forgets what was said
+  before; the room answers a repeated "ready" the same way, so saying it twice does no harm.
+- *A toolbar button looks at the tool that is out now, not the one last drawn.* The toolbar draws at most every
+  tenth of a second, and its buttons decided "take out or put away?" from that drawing: Roads pressed right after
+  Escape was read as "put Roads away" and did nothing. The decision is `ToolManager.toggle` and `browsing` now, in
+  one place for the desktop bar, the phone bar and its sheets.
+- *On a phone, alerts go behind an open More menu and the weather.* An alert is a button too (it flies to its
+  place), and it lay over the menu's own buttons for its five seconds. Behind rather than below: the menu is what
+  the player just opened, and the alert is kept in the notifications list, one of the buttons it used to cover.
+- *Offline, the menu doesn't ask for the week's challenge.* The generator's own is shown either way; asking only
+  put a failed request in the console at every offline launch. It asks when the connection is back, which it didn't
+  before. A browser that says it's offline is believed, the local relay included.
+- *A second Playwright config for the GPU (`playwright.gpu.config.ts`), not a change of the first.* The suite has to
+  run in a cloud VM without one, so software stays the judge. On the Mac two or three 3D pages in software hold
+  each other up for half a minute, which made peer-to-peer joins look broken there. The same headless shell is used
+  with ANGLE on Metal: Chromium's new headless mode sees the Mac's mouse and gives phones the mouse's layout.
+  m15-publish is left out, as it checks what a first launch picks on a software renderer.
+- *Specs wait for what they need, not for how long it used to take.* A panel or card on its way out took the next
+  click, a "Saved" notice was looked for by its place among others, a car was followed before any had set out, a
+  crossing was watched for a number of frames. Each now waits for the thing itself. None checks less than before.
+- *The timelapse specs use the installed Chrome on a Mac.* Playwright's Chromium there makes H.264 but can't play
+  it, and the specs play the video they made. A video that can't be played now fails at once and says why.

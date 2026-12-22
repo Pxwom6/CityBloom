@@ -71,7 +71,7 @@ try {
       [kind, strength],
     );
   const civ = await page.evaluate(() => window.__game.getCivics());
-  const [first, second] = civ.filter((c) => c.def === 'ferrypier');
+  const [first] = civ.filter((c) => c.def === 'ferrypier');
   const marina = civ.find((c) => c.def === 'marina');
   const fishing = civ.find((c) => c.def === 'fishingpier');
   const sand = await page.evaluate(async () => (await window.__game.getWaterLife()).sand);

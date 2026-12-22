@@ -876,7 +876,7 @@ function PhoneBar() {
     game.openPopup(null);
     tools.toggle(id);
   };
-  const building = active === 'place' || active === 'stop';
+  const building = active === 'place' || active === 'stop' || active === 'beach';
   const more = active === 'district' || active === 'terrain' || active === 'disaster';
   return (
     <div class="toolbar toolbar-main phone-bar panel" data-testid="toolbar">
@@ -911,8 +911,7 @@ function PhoneBar() {
         id="tool-build"
         active={popup === 'build' || building}
         onClick={() => {
-          if (game.popup !== 'build' && (tools.activeId === 'place' || tools.activeId === 'stop'))
-            tools.use('select');
+          if (game.popup !== 'build' && building) tools.use('select');
           game.togglePopup('build');
         }}
         tip={{ title: 'Build', lines: ['Power, water, services, parks, transport and more.'] }}

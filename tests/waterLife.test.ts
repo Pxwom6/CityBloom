@@ -11,7 +11,7 @@ import { checkInvariants } from '../src/sim/invariants';
 import type { Command } from '../src/sim/commands';
 import { Sim } from '../src/sim/sim';
 import { advise } from '../src/sim/systems/advisors';
-import { ferryLines, ferryPiers, ferryTrouble, ferryWays } from '../src/sim/systems/ferries';
+import { ferryLines, ferryPiers, ferryTrouble, ferryWays, pierLanding } from '../src/sim/systems/ferries';
 import { monthlyRates } from '../src/sim/systems/economy';
 import {
   beachCells,
@@ -26,7 +26,7 @@ import {
 } from '../src/sim/systems/waterLeisure';
 import { TICKS_PER_MONTH, ticksUntilHour } from '../src/sim/time';
 import type { Building } from '../src/sim/world/buildings';
-import type { Civic } from '../src/sim/world/civic';
+import { awayDir, berth, type Civic } from '../src/sim/world/civic';
 import { sandyRun } from './lockstep/waterSection';
 import { newSim, road } from './helpers';
 import { placeOnShore, riverTown, shoreStreet } from './waterTown';
@@ -48,6 +48,37 @@ const paint = (points: { x: number; z: number }[], on = true, radius = 20, strok
   area: { kind: 'brush', points, radius },
   ...(stroke !== undefined ? { stroke } : {}),
 });
+
+/** A seaport on this map's shore, its back to deep water, put straight into the city (no road), or null. */
+function seaportHere(sim: Sim): Civic | null {
+  for (const angle of [Math.PI / 2, 0])
+    for (const side of [1, -1] as const)
+      for (let z = 420; z < 1640; z += 20)
+        for (let x = 420; x < 1640; x += 20) {
+          const c = { id: 0, def: 'seaport', x, z, angle, side };
+          const away = awayDir(angle, side);
+          const dry = [0, -90, 90].every(
+            (d) =>
+              sim.terrain.heightAt(
+                x + Math.cos(angle) * d - away.x * 30,
+                z + Math.sin(angle) * d - away.z * 30,
+              ) > 1,
+          );
+          if (!dry || !berth(sim, c)) continue;
+          const civic = {
+            ...c,
+            id: sim.state.nextId++,
+            y: 1,
+            access: { seg: 0, s: 0 },
+            damage: 0,
+            flooded: false,
+            modules: [],
+          };
+          sim.state.civics.set(civic.id, civic as unknown as Civic);
+          return civic as unknown as Civic;
+        }
+  return null;
+}
 
 describe('the beach', () => {
   it('is painted on the sand the brush covers, paid for by the cell, and shown to the page', () => {
@@ -408,6 +439,42 @@ describe.skipIf(!lifeReady('water'))('ferries', () => {
     expect(advise(sim).some((x) => x.title === 'A pier with no ferry')).toBe(false);
     expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: b } }).ok).toBe(true);
     expect(ferries(sim)).toHaveLength(0);
+  });
+
+  it('goes round the ship at a seaport’s berth, not through it', () => {
+    let lines = 0;
+    for (const preset of ['coast', 'river', 'islands'] as const)
+      for (const seed of ['port', 'f1', 'f4']) {
+        const sim = newSim({ seed, preset, disasters: false });
+        const port = seaportHere(sim);
+        if (!port) continue;
+        const along = { x: Math.cos(port.angle), z: Math.sin(port.angle) };
+        const away = awayDir(port.angle, port.side);
+        // Two piers up and down the shore from it, so the way between them goes past its berth.
+        for (const d of [-230, 230]) {
+          const c = { ...port, id: sim.state.nextId++, def: 'ferrypier' };
+          c.x += along.x * d;
+          c.z += along.z * d;
+          for (let k = 0; k < 80 && !pierLanding(sim, c); k++) {
+            const step = sim.terrain.heightAt(c.x, c.z) < 0.5 ? -4 : 4;
+            c.x += away.x * step;
+            c.z += away.z * step;
+          }
+          if (pierLanding(sim, c)) sim.state.civics.set(c.id, c);
+        }
+        const [way] = ferryWays(sim);
+        if (!way) continue;
+        lines++;
+        const at = berth(sim, port)!;
+        for (const p of way.path) {
+          const [dx, dz] = [p.x - at.x, p.z - at.z];
+          // A ship's middle lies 12 m out from the berth; it is 60 m from there to its bow and 9 to its side.
+          const on = Math.max(0, Math.abs(dx * along.x + dz * along.z) - 60);
+          const out = Math.max(0, Math.abs(dx * away.x + dz * away.z - 12) - 9);
+          expect(Math.hypot(on, out), `${preset} ${seed}`).toBeGreaterThan(4);
+        }
+      }
+    expect(lines).toBeGreaterThan(2);
   });
 
   it('goes under a bridge midway between its piers, square to it', () => {

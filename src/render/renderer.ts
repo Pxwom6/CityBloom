@@ -1039,6 +1039,7 @@ export class GameRenderer {
       this.controller,
       windAngle(this.world.options.seed, this.world.displayTick),
     );
+    this.life.water.ships = this.ports.sailing;
     this.life.update({
       time: this.time,
       tick: this.world.displayTick,

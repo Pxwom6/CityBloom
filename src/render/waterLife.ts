@@ -42,7 +42,7 @@ import {
 import { BrushCells } from './beachBrush';
 import { SandMesh, layBeach, type BeachCell, type BeachThing } from './beachScene';
 import { buildingYaw } from './buildings';
-import { FerryRun, type FerryPose } from './ferryRun';
+import { FerryRun, GiveWay, type FerryPose, type Ship } from './ferryRun';
 import type { LifeFrame } from './life';
 import { Flock, Wakes, propMaterial, swell } from './waterProps';
 
@@ -135,7 +135,10 @@ export class WaterLifeRenderer {
   private readonly sand = new SandMesh();
   private readonly wakes = new Wakes();
 
-  private runs: { run: FerryRun; key: string; line: number }[] = [];
+  private runs: { run: FerryRun; key: string; line: number; way: GiveWay }[] = [];
+  /** Container ships under way (set by the renderer, from the ports'): the ferries keep out of theirs. */
+  ships: readonly Ship[] = [];
+  private ferryTick = 0;
   private transit = -1;
   private beachKey = '';
   private cells: BeachCell[] = [];
@@ -213,8 +216,9 @@ export class WaterLifeRenderer {
       if (l.mode !== 'ferry' || !l.path || l.path.length < 2) continue;
       const mid = l.path[l.path.length >> 1]!;
       const key = `${l.stops.join()}|${l.path.length}|${mid.x},${mid.z}|${l.stopDist.join()}|${l.buses}|${w.terrainVersion}`;
-      const run = had.get(key)?.run ?? new FerryRun(l.path, l.stopDist, l.buses, (x, z) => w.heightAt(x, z));
-      if (run.legs.length) this.runs.push({ run, key, line: l.depot });
+      const was = had.get(key);
+      const run = was?.run ?? new FerryRun(l.path, l.stopDist, l.buses, (x, z) => w.heightAt(x, z));
+      if (run.legs.length) this.runs.push({ run, key, line: l.depot, way: was?.way ?? new GiveWay() });
     }
     if (this.runs.map((r) => r.key).join() !== before) this.changes++;
   }
@@ -570,9 +574,13 @@ export class WaterLifeRenderer {
   private drawFerries(f: LifeFrame): void {
     this.ferries.length = 0;
     const o = WaterLifeRenderer.pose;
-    for (const { run, line } of this.runs)
+    const dt = f.tick - this.ferryTick;
+    this.ferryTick = f.tick;
+    for (const { run, line, way } of this.runs) {
+      way.step(run, f.tick, dt, this.ships);
       for (let k = 0; k < run.boats; k++) {
-        run.at(k, f.tick, o);
+        run.at(k, f.tick - way.lag, o);
+        o.speed *= Math.min(1, way.rate);
         this.ferries.push({ ...o, line });
         const [y, roll, pitch] = swell(o.x, o.z, o.heading, f.time, 0.7);
         this.flocks.ferry.add(o.x, y, o.z, o.heading, 1, WHITE, roll, pitch);
@@ -586,6 +594,7 @@ export class WaterLifeRenderer {
           o.speed * clamp01(((dir > 0 ? d : L - d) - 4) / 30),
         );
       }
+    }
     this.stats.ferries = this.ferries.length;
   }
 

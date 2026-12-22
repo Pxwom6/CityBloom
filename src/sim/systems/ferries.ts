@@ -4,7 +4,7 @@ import { DMath } from '../dmath';
 import type { Vec2 } from '../geom';
 import type { Sim } from '../sim';
 import { deckAt } from '../world/bridge';
-import { WATERFRONT, awayDir, civicDef, civicOnline, type Civic } from '../world/civic';
+import { WATERFRONT, awayDir, berth, civicDef, civicOnline, type Civic } from '../world/civic';
 import type { BusLine } from './transit';
 
 /**
@@ -128,6 +128,11 @@ function bridges(sim: Sim): number[] {
 function reachOf(sim: Sim, c: Civic): number {
   const d = civicDef(c);
   if (d.leisure?.kind === 'marina') return FERRY.marina;
+  // A container ship lies along a seaport's berth half the day: round the far side of it.
+  if (d.seaport) {
+    const b = berth(sim, c);
+    return b ? DMath.hypot(b.x - c.x, b.z - c.z) - d.d / 2 + FERRY.ship : FERRY.berth;
+  }
   const at = d.waterfront === 'pier' ? pierLanding(sim, c) : null;
   return at ? DMath.hypot(at.x - c.x, at.z - c.z) - d.d / 2 + FERRY.berth / 2 : FERRY.berth;
 }

@@ -240,6 +240,83 @@ export class FerryRun {
   }
 }
 
+/** A container ship under way: its middle, the way its bow points (as `FerryPose.heading`) and how it moves, metres a tick. */
+export interface Ship {
+  x: number;
+  z: number;
+  heading: number;
+  vx: number;
+  vz: number;
+}
+
+/** Half a ship's length and beam, half a ferry's length, and how far ahead both look (ticks). */
+const SHIP_LONG = 60;
+const SHIP_WIDE = 9;
+const FERRY_LONG = 14;
+const AHEAD = 36;
+/** Late, a line's boats run this much quicker until they are on time again; easing on and off takes some ticks. */
+const HURRY = 1.35;
+const EASE = 7;
+
+/**
+ * Sail gives way to steam: a line whose boat would meet a container ship waits for it, all its boats together
+ * so that those going out and coming back still pass where there is room, and makes the time up after.
+ */
+export class GiveWay {
+  /** Ticks the line is behind its clock. */
+  lag = 0;
+  /** How fast its clock runs now: 1 as it should, 0 stopped. */
+  rate = 1;
+  private readonly o: FerryPose = { x: 0, z: 0, heading: 0, speed: 0, leg: 0, d: 0, dir: 1 };
+
+  /** On by `dt` ticks to `tick`; the boats are then where `run.at(k, tick - lag)` has them. */
+  step(run: FerryRun, tick: number, dt: number, ships: readonly Ship[]): void {
+    // (A jump in the clock: the city was fast-forwarded, or loaded.)
+    if (dt < 0 || dt > 60) {
+      this.lag = 0;
+      this.rate = 1;
+      return;
+    }
+    const want = this.meets(run, tick - this.lag, ships) ? 0 : this.lag > 0 ? HURRY : 1;
+    this.rate += (want - this.rate) * (1 - Math.exp(-dt / EASE));
+    this.lag = Math.max(0, this.lag + dt * (1 - this.rate));
+  }
+
+  private meets(run: FerryRun, clock: number, ships: readonly Ship[]): boolean {
+    if (!ships.length) return false;
+    const { o } = this;
+    for (const s of ships) {
+      if (Math.hypot(s.vx, s.vz) < 0.05) continue;
+      for (let k = 0; k < run.boats; k++) {
+        run.at(k, clock, o);
+        // In its way already (it was there before the ship turned): on, and out of it.
+        if (!o.speed || inTheWay(s, o.x, o.z)) continue;
+        for (let t = 4; t <= AHEAD; t += 4) {
+          run.at(k, clock + t, o);
+          if (inTheWay(s, o.x, o.z)) return true;
+        }
+      }
+    }
+    return false;
+  }
+}
+
+/** Is a point where a ship is, or will be in the next while? */
+function inTheWay(s: Ship, x: number, z: number): boolean {
+  const v = Math.hypot(s.vx, s.vz);
+  const [ux, uz] = [s.vx / v, s.vz / v];
+  const [dx, dz] = [x - s.x, z - s.z];
+  const on = dx * ux + dz * uz;
+  const off = Math.abs(dx * uz - dz * ux);
+  // (Swinging round to its berth it takes up more room than going straight.)
+  const turn = Math.abs(Math.sin(s.heading - Math.atan2(-uz, ux))) * SHIP_LONG;
+  return (
+    on > -SHIP_LONG - FERRY_LONG &&
+    on < SHIP_LONG + FERRY_LONG + v * AHEAD &&
+    off < SHIP_WIDE + FERRY_LONG + 6 + turn
+  );
+}
+
 /** A line's way over the water in dashes, as maps draw a ferry's, for the route tint of the line picked out. */
 export function ferryDashes(path: readonly Vec2[]): RoadTintPiece[] {
   const out: RoadTintPiece[] = [];

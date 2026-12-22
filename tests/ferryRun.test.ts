@@ -6,10 +6,12 @@ import {
   FERRY_LIES,
   FERRY_PACE,
   FerryRun,
+  GiveWay,
   ferryDashes,
   hop,
   hopTicks,
   type FerryPose,
+  type Ship,
 } from '../src/render/ferryRun';
 import { ferryWays } from '../src/sim/systems/ferries';
 import { newSim } from './helpers';
@@ -110,6 +112,61 @@ describe.skipIf(!lifeReady('water'))('a ferry on its way', () => {
         }
     }
     expect(met).toBeGreaterThan(20);
+  });
+
+  it('gives way to a container ship, both ways along its line, and is on time again after', () => {
+    const run = new FerryRun(
+      [
+        { x: 0, z: 0 },
+        { x: 900, z: 0 },
+      ],
+      [0, 900],
+      2,
+      () => -9,
+    );
+    // Ships cross the line at right angles and on the slant, at every point of the boats' round.
+    for (const vx of [0, 1.2])
+      for (let from = 0; from < run.period; from += run.period / 24) {
+        const way = new GiveWay();
+        const o = pose();
+        const ship: Ship = { x: 0, z: 0, heading: Math.atan2(3.6, vx), vx, vz: -3.6 };
+        let near = Infinity;
+        let step = 0;
+        let latest = 0;
+        const was = [pose(), pose()];
+        for (let t = 0; t < 700; t += 0.5) {
+          ship.x = 450 + vx * (t - 200);
+          ship.z = -3.6 * (t - 200);
+          way.step(run, from + t, 0.5, [ship]);
+          latest = Math.max(latest, way.lag);
+          for (let k = 0; k < 2; k++) {
+            run.at(k, from + t - way.lag, o);
+            // From the ferry's middle to the ship's hull.
+            const v = Math.hypot(vx, 3.6);
+            const [dx, dz] = [o.x - ship.x, o.z - ship.z];
+            const on = Math.max(0, Math.abs((dx * vx - dz * 3.6) / v) - 60);
+            const off = Math.max(0, Math.abs((dx * 3.6 + dz * vx) / v) - 9);
+            near = Math.min(near, Math.hypot(on, off));
+            if (t) step = Math.max(step, Math.hypot(o.x - was[k]!.x, o.z - was[k]!.z));
+            Object.assign(was[k]!, o);
+          }
+        }
+        expect(near, `ship slanting ${vx}, from ${from.toFixed(0)}`).toBeGreaterThan(9);
+        // No boat ever jumps, and none is left behind its clock.
+        expect(step).toBeLessThan(FERRY_PACE * 0.5 * 1.4);
+        expect(latest).toBeLessThan(110);
+        expect(way.lag).toBeLessThan(1);
+      }
+  });
+
+  it('starts afresh when the clock jumps, and keeps to it with no ship about', () => {
+    const [{ run }] = runs(2) as [ReturnType<typeof runs>[number]];
+    const way = new GiveWay();
+    way.lag = 30;
+    way.step(run, 5_000, 1_440, []);
+    expect(way.lag).toBe(0);
+    for (let t = 0; t < 200; t++) way.step(run, 5_000 + t, 1, []);
+    expect(way.lag).toBe(0);
   });
 
   it('is drawn in dashes along its way when its line is picked out', () => {

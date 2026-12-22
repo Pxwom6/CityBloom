@@ -20,6 +20,7 @@ import { CELL } from '../data/zones';
 import { hourOfDay } from '../sim/time';
 import { windAngle } from '../sim/systems/pollution';
 import { CameraController, type CameraPose } from './camera';
+import { insideBulk, modelBulk } from './bulk';
 import { Calm } from './calm';
 import { fogRange } from './fog';
 import { Lighting } from './lighting';
@@ -568,6 +569,27 @@ export class GameRenderer {
       if (b && y <= b.y + (this.buildings.heights.get(b.id) ?? 5) + 0.5) return b.id;
     }
     return null;
+  }
+
+  /**
+   * Is a building in front of the ground at a place on the screen (-1 to 1 across and up)? For the
+   * street names, which are chosen a few times a second: coarser than a pick, and it reads no layout.
+   */
+  buildingOver(nx: number, ny: number): boolean {
+    const cam = this.camera.position;
+    const dir = new Vector3(nx, ny, 0.5).unproject(this.camera).sub(cam).normalize();
+    if (dir.y > -0.01) return false;
+    for (let t = 2; t < 2000; t += 2) {
+      const x = cam.x + dir.x * t;
+      const y = cam.y + dir.y * t;
+      const z = cam.z + dir.z * t;
+      if (y <= this.world.heightAt(x, z)) return false;
+      const c = this.world.civicAt(x, z);
+      if (c && insideBulk(modelBulk(this.civics.model(c)), c, buildingYaw(c), x, y, z)) return true;
+      const b = this.world.buildingAt(x, z);
+      if (b && insideBulk(modelBulk(this.buildings.model(b)), b, buildingYaw(b), x, y, z)) return true;
+    }
+    return false;
   }
 
   /** Is (x, z) inside a building lot? Keeps trees off lots. */

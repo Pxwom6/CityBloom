@@ -269,7 +269,7 @@ export class GameRenderer {
     this.scene.add(this.traffic.group);
     this.pedestrians = new PedestrianRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
     this.scene.add(this.pedestrians.group);
-    this.disasters = new DisasterRenderer(world);
+    this.disasters = new DisasterRenderer(world, this.calm);
     this.scene.add(this.disasters.group);
     this.transit = new TransitRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
     this.scene.add(this.transit.group);
@@ -931,14 +931,16 @@ export class GameRenderer {
     const bufH = this.renderer.getDrawingBufferSize(this.tmpSize).y;
     this.traffic.setScale(bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
     const pxPerMetre = bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    // Smoke, dust and flood water aren't lights: they take the light of the hour (M26).
+    const smokeLight = 0.35 + 0.65 * l.light;
     this.effects.update(
       this.time,
       pxPerMetre,
       windAngle(this.world.options.seed, this.world.displayTick),
-      0.35 + 0.65 * l.light,
+      smokeLight,
     );
-    this.disasters.update(dt, this.world.displayTick, pxPerMetre, 0.35 + 0.65 * l.light);
-    this.battle.update(this.time, pxPerMetre);
+    this.disasters.update(dt, this.world.displayTick, pxPerMetre, smokeLight);
+    this.battle.update(this.time, pxPerMetre, smokeLight);
     this.supers.update(this.time);
     this.atom.update(
       this.time,
@@ -961,11 +963,7 @@ export class GameRenderer {
     this.trees.update();
     this.trees.updateLod(this.camera.position.x, this.camera.position.y, this.camera.position.z);
     this.water.update(this.time);
-    const wu = this.water.material.uniforms;
-    wu.uSky!.value.copy(l.horizon);
-    wu.uSunDir!.value.copy(l.sunDir);
-    wu.uSunColor!.value.copy(l.sunColor);
-    wu.uLight!.value = l.light;
+    this.water.setLight(l, this.weather.overcast, pxPerMetre);
 
     this.renderer.info.reset();
     // Photo mode draws through its lens when it has anything to do.

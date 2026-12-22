@@ -1,1 +1,673 @@
 /* The map editor’s start, saving and loading (the menu refresh, docs/plans/menu-refresh.md); the shared pieces are ../menus.css. */
+
+/* ——— A saved city or a map: its picture, its name, how it was doing, and what to do with it ——— */
+.savecards,
+.mapcards {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.savecards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mapcards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.mscreen .savecard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 3px 0 rgba(40, 52, 66, 0.12);
+  overflow: hidden;
+}
+.savecard-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2.04;
+  background: linear-gradient(180deg, #bfe0f5, #eef6ec);
+  color: var(--tint);
+  overflow: hidden;
+}
+.savecard-pic.press {
+  cursor: pointer;
+}
+.savecard-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 100%;
+  transition: transform var(--duration-med) var(--ease-out);
+}
+.savecard-pic svg {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+@media (hover: hover) {
+  .savecard-pic.press:hover img {
+    transform: scale(1.04);
+  }
+}
+.savecard-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.7rem 0.9rem 0;
+}
+.savecard-text > strong {
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 750;
+  letter-spacing: -0.005em;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.savecard-city,
+.savecard-text > small {
+  max-width: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.savecard-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.8rem;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.savecard-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+.savecard-facts svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--tint-deep);
+}
+.savecard-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.mscreen .slot-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.5rem;
+  padding: 0 0.6rem;
+  border-radius: 99px;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.mscreen .slot-tag.trophy {
+  background: #ffefc4;
+  color: #6b4a00;
+}
+.mscreen .slot-tag svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+/* On a small card its tags lie on the picture. */
+.savecard:not(.big) .savecard-tags {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+}
+.mscreen .savecard:not(.big) {
+  position: relative;
+}
+.savecard:not(.big) .slot-tag {
+  background: #fffdf8;
+  box-shadow: 0 1px 4px rgba(12, 20, 32, 0.25);
+}
+.savecard-act {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.6rem 0.9rem 0.85rem;
+}
+.savecard-act .mbtn {
+  min-height: 2.5rem;
+  padding-block: 0.3rem;
+}
+.savecard-act .mbtn.go {
+  flex: 1;
+  font-size: var(--font-size-md);
+}
+/* The newest has the screen's one loud button; the rest wear its colour quietly. */
+.savecard:not(.big) .savecard-act .mbtn.go {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--tint) 15%, #fff);
+  color: var(--tint-deep);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--tint) 34%, #fff);
+}
+.savecard:not(.big) .savecard-act .mbtn.go:active {
+  box-shadow: 0 0 0 transparent;
+}
+@media (hover: hover) {
+  .savecard:not(.big) .savecard-act .mbtn.go:hover {
+    background: color-mix(in srgb, var(--tint) 24%, #fff);
+  }
+}
+/* Export and Delete are their signs alone on a small card (each says its name when pointed at or held). */
+.savecard:not(.big) .savecard-act .mbtn.quiet {
+  flex: none;
+  width: 2.5rem;
+  padding: 0;
+}
+.savecard:not(.big) .savecard-act .mbtn.quiet span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.savecard-ask {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  min-width: 0;
+}
+.savecard-ask > span {
+  flex: 1 1 100%;
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+  line-height: 1.25;
+}
+.savecard-ask .mbtn {
+  flex: 1;
+  padding-inline: 0.5rem;
+}
+.savecard-ask .mbtn.danger {
+  border-color: transparent;
+  background: #c23c2f;
+  color: #fff;
+  box-shadow: 0 3px 0 #8d2419;
+}
+@media (hover: hover) {
+  .savecard-ask .mbtn.danger:hover:not(:disabled) {
+    background: #d04a3c;
+  }
+}
+
+/* The newest: across the screen, the whole town in view. */
+.mscreen .savecard.big {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+}
+.savecard.big .savecard-pic {
+  grid-row: 1 / -1;
+  aspect-ratio: auto;
+  min-height: 13.4rem;
+}
+.savecard.big .savecard-text {
+  justify-content: center;
+  gap: 0.45rem;
+  padding: var(--space-4) var(--space-5) 0;
+}
+.savecard.big .savecard-text > strong {
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+.savecard.big .savecard-facts {
+  font-size: var(--font-size-md);
+}
+.savecard.big .savecard-facts svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.savecard.big .savecard-act {
+  padding: var(--space-3) var(--space-5) var(--space-4);
+}
+.savecard.big .savecard-act .mbtn {
+  min-height: 2.75rem;
+}
+.savecard.big .savecard-act .mbtn.go {
+  font-size: 1.05rem;
+}
+.savecard.big .savecard-act .mbtn.quiet {
+  padding-inline: 0.7rem;
+  font-size: var(--font-size-sm);
+}
+
+/* Being read: grey cards where the cities will be. */
+.savecards.waiting > span {
+  min-height: 16rem;
+  border-radius: 18px;
+  background: var(--color-surface-sunken);
+  animation: savecards-wait 1.1s ease-in-out infinite alternate;
+}
+.savecards.waiting > .big {
+  grid-column: 1 / -1;
+  min-height: 13.4rem;
+}
+@keyframes savecards-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* No city yet: the meadow where the first will stand, laid out as the newest city is. */
+.saves .mempty {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto 1fr;
+  gap: var(--space-3) var(--space-5);
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 3px 0 rgba(40, 52, 66, 0.12);
+  text-align: left;
+  overflow: hidden;
+}
+.saves .mempty > span {
+  position: relative;
+  grid-row: 1 / -1;
+  align-self: stretch;
+  width: auto;
+  height: auto;
+  min-height: 17rem;
+  border-radius: 0;
+  background: none;
+}
+.saves .mempty > span img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 100%;
+}
+.saves .mempty strong {
+  grid-row: 2;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+.saves .mempty p {
+  grid-row: 3;
+  padding-right: var(--space-5);
+}
+.saves .mempty p .mbtn {
+  display: flex;
+  margin-top: var(--space-4);
+}
+
+/* Somewhere to drop a city's file. */
+.dropin {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0.55rem 0.65rem 0.7rem;
+  border: 2px dashed var(--color-border-strong);
+  border-radius: 18px;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+.dropin.over {
+  border-color: var(--tint);
+  background: var(--tint-soft);
+}
+.dropin-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 13px;
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+}
+.dropin-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.dropin-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dropin-text strong {
+  font-weight: 700;
+}
+.dropin-text small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+}
+
+/* ——— Saving: the city as it stands, and what to call it ——— */
+.savenow {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+}
+.savenow .savecard-pic {
+  aspect-ratio: auto;
+  height: 14rem;
+  border-radius: 20px;
+}
+.savenow-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.savenow .mfield > span:first-child {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+.mscreen .savenow input[type='text'] {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.savenow .savecard-facts {
+  font-size: var(--font-size-md);
+}
+
+/* ——— The map editor's start: the land on its table, the lands to start from, and your own maps ——— */
+.mapsnew .mscreen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+}
+.mapsnew .mapstage canvas {
+  height: clamp(14rem, calc(var(--vh) * 46), 30rem);
+}
+.mapsnew .mrow {
+  min-height: 2.25rem;
+}
+.mapsnew .mpicks {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.mapsnew .mpick-text {
+  padding: 0.4rem 0.35rem 0.55rem 0.5rem;
+}
+.mapsnew .mpick-text strong {
+  font-size: 0.85rem;
+  letter-spacing: -0.01em;
+}
+.mapsnew .mpick-tick {
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.mapsnew-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.mapsnew .mbtn.over {
+  background: var(--tint-soft);
+}
+.mapsnew .savecard-text {
+  padding: 0.55rem 0.75rem 0;
+}
+.mapsnew .savecard-text > strong {
+  font-size: 1rem;
+}
+.mapsnew .savecard-act {
+  gap: 0.15rem;
+  padding: 0.5rem 0.75rem 0.8rem;
+}
+.mapsnew .savecard-facts {
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+.mapsnew .savecard-facts :is(.ready, .draft) {
+  font-weight: 650;
+}
+.mapsnew .savecard-facts .ready,
+.mapsnew .savecard-facts .ready svg {
+  color: #1c6a41;
+}
+.mapsnew .savecard-facts .ready svg {
+  stroke-width: 3.2;
+}
+
+/* ——— Smaller windows and phones ——— */
+#ui:is([data-width='s'], [data-width='xs']) .savecards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .mapsnew .mscreen-body {
+  display: flex;
+}
+#ui:is([data-width='s'], [data-width='xs'], [data-phone]) .mapsnew .mscreen-body > * {
+  flex: none;
+  width: 100%;
+}
+/* A phone's cards: the picture beside the name, so a list of cities is a short scroll. */
+#ui[data-phone] .savecards,
+#ui[data-phone] .mapcards {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+#ui[data-phone] .mscreen .savecard:not(.big) {
+  display: grid;
+  grid-template-columns: 7.6rem minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+}
+#ui[data-phone] .savecard:not(.big) .savecard-pic {
+  grid-row: 1 / -1;
+  aspect-ratio: auto;
+}
+#ui[data-phone] .savecard:not(.big) .savecard-text {
+  gap: 0.1rem;
+  padding: 0.6rem 0.75rem 0;
+}
+#ui[data-phone] .savecard:not(.big) .savecard-facts {
+  gap: 0.05rem 0.7rem;
+}
+#ui[data-phone] .savecard:not(.big) .savecard-tags {
+  position: static;
+}
+#ui[data-phone] .savecard:not(.big) .slot-tag {
+  background: var(--tint-soft);
+  box-shadow: none;
+}
+#ui[data-phone] .savecard:not(.big) .slot-tag.trophy {
+  background: #ffefc4;
+}
+#ui[data-phone] .savecard-act {
+  padding: 0.45rem 0.75rem 0.7rem;
+}
+#ui[data-phone] .savecard:not(.big) .savecard-act .mbtn.quiet {
+  flex: none;
+  width: 44px;
+}
+#ui[data-phone] .mscreen .savecard.big {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+}
+#ui[data-phone] .savecard.big .savecard-pic {
+  grid-row: auto;
+  min-height: 0;
+  aspect-ratio: 16 / 8;
+}
+#ui[data-phone] .savecard.big .savecard-text {
+  gap: 0.25rem;
+  padding: 0.7rem 0.9rem 0;
+}
+#ui[data-phone] .savecard.big .savecard-text > strong {
+  font-size: 1.4rem;
+}
+#ui[data-phone] .savecard.big .savecard-act {
+  padding: 0.6rem 0.9rem 0.9rem;
+}
+#ui[data-phone] .mapsnew .mapstage canvas {
+  height: clamp(11rem, calc(var(--vh) * 30), 17rem);
+}
+#ui[data-phone] .saves .mempty {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+}
+#ui[data-phone] .saves .mempty > :is(span, strong, p) {
+  grid-row: auto;
+}
+#ui[data-phone] .saves .mempty > :is(strong, p) {
+  padding-inline: 0.9rem;
+}
+#ui[data-phone] .saves .mempty strong {
+  font-size: 1.4rem;
+}
+#ui[data-phone] .saves .mempty p {
+  padding-bottom: 1.1rem;
+}
+#ui[data-phone] .saves .mempty > span {
+  min-height: 11rem;
+}
+#ui[data-phone] .savenow {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+#ui[data-phone] .savenow .savecard-pic {
+  height: clamp(8rem, calc(var(--vh) * 24), 12rem);
+}
+/* Nothing is dragged onto a phone: the strip is the note and the button. */
+#ui[data-phone] .dropin {
+  padding: 0;
+  border: 0;
+}
+#ui[data-phone] :is(.dropin-icon, .dropin-text strong) {
+  display: none;
+}
+#ui[data-phone] .saves .mscreen-foot .mbtn.primary,
+#ui[data-phone] .mapsnew .mscreen-foot .mbtn.primary {
+  flex: 1;
+}
+/* The lands in a row that slides, a little of the next one showing. */
+#ui[data-phone] .mapsnew .mpicks {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0 calc(var(--space-3) * -1);
+  padding: 4px var(--space-3) 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+#ui[data-phone] .mapsnew .mpick {
+  flex: 0 0 8.6rem;
+  scroll-snap-align: center;
+}
+#ui[data-phone] .mapsnew .mpick-text strong {
+  font-size: var(--font-size-md);
+}
+/* Upright: the lands straight under the model, then what this one is like. */
+#ui[data-phone][data-orient='portrait'] .mapsnew-land > .mpicks {
+  order: 1;
+}
+#ui[data-phone][data-orient='portrait'] .mapsnew-land > .mapfacts {
+  order: 2;
+}
+#ui[data-phone][data-orient='portrait'] .mapsnew-land > .mrow {
+  order: 3;
+}
+#ui[data-phone][data-orient='portrait'] .mapsnew-land > .mrow.bare,
+#ui[data-phone][data-orient='portrait'] .mapsnew-land > .mrow h3 {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .mapsnew .mscreen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+/* Sideways: two cards abreast, and the newest as wide as both. */
+#ui[data-phone][data-orient='landscape'] .savecards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#ui[data-phone][data-orient='landscape'] .savecards .savecard:not(.big) {
+  grid-template-columns: 6.6rem minmax(0, 1fr);
+}
+#ui[data-phone][data-orient='landscape'] .savecard:not(.big) .slot-tag {
+  gap: 0.25rem;
+  padding-inline: 0.45rem;
+}
+#ui[data-phone][data-orient='landscape'] .mscreen .savecard.big {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+}
+#ui[data-phone][data-orient='landscape'] .savecard.big .savecard-pic {
+  grid-row: 1 / -1;
+  aspect-ratio: auto;
+}
+#ui[data-phone][data-orient='landscape'] .savecard.big .savecard-act .mbtn.quiet {
+  padding-inline: 0.35rem;
+}
+#ui[data-phone][data-orient='landscape'] .mapsnew .mapstage canvas {
+  height: clamp(9rem, calc(var(--vh) * 44), 14rem);
+}
+#ui[data-phone][data-orient='landscape'] .saves .mempty {
+  column-gap: var(--space-2);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto 1fr;
+}
+#ui[data-phone][data-orient='landscape'] .saves .mempty > span {
+  grid-row: 1 / -1;
+}
+#ui[data-phone][data-orient='landscape'] .saves .mempty > strong {
+  grid-row: 2;
+}
+#ui[data-phone][data-orient='landscape'] .saves .mempty > p {
+  grid-row: 3;
+}
+#ui[data-phone][data-orient='landscape'] .savenow {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+@media (prefers-reduced-motion: reduce) {
+  .savecard-pic img {
+    transition: none;
+  }
+  .savecards.waiting > span {
+    animation: none;
+  }
+}

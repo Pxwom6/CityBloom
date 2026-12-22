@@ -4,7 +4,9 @@ import { Sim } from '../../src/sim/sim';
 import { checksum, differingParts, partHashes } from '../../src/sim/sync';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../../src/sim/time';
 import type { Command } from '../../src/sim/commands';
+import type { Query } from '../../src/sim/protocol';
 import { newSim, placeAlong } from '../helpers';
+import { allTheSand, lifeTown } from '../lifeTown';
 import { riverTown } from '../waterTown';
 
 /**
@@ -20,13 +22,61 @@ const copy = (sim: Sim): Sim => {
   return s;
 };
 
-/** Run both on, the one drawn every tick and the other never, with commands given at their hours. */
-function sideBySide(sim: Sim, hours: number, at: Record<number, Command>): { drawn: Sim; blind: Sim } {
+/** Everything a page can ask of a city, each with something of the city's to ask about. */
+function questions(sim: Sim): Query[] {
+  const s = sim.state;
+  const homes = [...s.buildings.values()].filter((b) => b.pop > 0);
+  const maps = [
+    ...['power', 'water', 'sewage', 'garbage', 'groundwater', 'groundPollution', 'landValue', 'resources'],
+    ...['fire', 'police', 'health', 'education', 'park', 'crime', 'happiness', 'wealth', 'traffic'],
+    ...['airPollution', 'eduLevel', 'transit', 'noise', 'region', 'radiation'],
+  ];
+  const c = [...s.civics.values()];
+  const [x, z] = [homes[0]!.x, homes[0]!.z];
+  return [
+    ...(['summary', 'budget', 'supply', 'chronicle', 'advisors', 'districts'] as const).map((type) => ({
+      type,
+    })),
+    ...(['festivals', 'water', 'stickers', 'fallout', 'regionReport'] as const).map((type) => ({ type })),
+    { type: 'thoughts', count: 5 },
+    ...homes
+      .filter((_, i) => i % 97 === 0)
+      .flatMap((b) => [
+        { type: 'home' as const, id: b.id },
+        { type: 'building' as const, id: b.id },
+      ]),
+    ...c
+      .filter((v, i) => i % 9 === 0 || /pier|marina|stadium|bus/.test(v.def))
+      .map((v) => ({ type: 'civic' as const, id: v.id })),
+    ...maps.map((map) => ({ type: 'overlay', map }) as Query),
+    { type: 'coveragePreview', def: 'firestation', x, z, angle: 0, side: 1 },
+    ...(['fire', 'police', 'health', 'education', 'park'] as const).map((kind) => ({
+      type: 'coverageRoads' as const,
+      kind,
+    })),
+  ];
+}
+
+/**
+ * Run both on, the one drawn every tick and the other never, with commands given at their hours; `ask`:
+ * the drawn one's page has every panel and map open, and tries things out before each hour.
+ */
+function sideBySide(
+  sim: Sim,
+  hours: number,
+  at: Record<number, Command | Command[]>,
+  ask = false,
+): { drawn: Sim; blind: Sim } {
   const drawn = copy(sim);
   const blind = copy(sim);
   for (let h = 0; h < hours; h++) {
-    if (at[h])
-      for (const s of [drawn, blind]) expect(s.dispatch(at[h]!), `hour ${h}`).toMatchObject({ ok: true });
+    if (ask) {
+      for (const cmd of Object.values(at).flat()) drawn.preview(cmd);
+      for (const q of questions(drawn)) drawn.query(q);
+    }
+    for (const cmd of [at[h] ?? []].flat())
+      for (const s of [drawn, blind])
+        expect(s.dispatch(cmd), `hour ${h}: ${cmd.type}`).toMatchObject({ ok: true });
     for (let t = 0; t < TICKS_PER_HOUR; t++) {
       drawn.step();
       drawn.collectFrame();
@@ -85,4 +135,33 @@ describe('what a page reads never changes the city', () => {
       19: { type: 'setFunding', dept: 'roads', pct: 120 },
     });
   });
+
+  it.runIf(lifeReady('festivals') && lifeReady('water'))(
+    'a town with everything of City Life in it, every panel and map open, for four months',
+    () => {
+      const { sim, stadium, piers, beach } = lifeTown('public/demo.citybloom');
+      expect([stadium, piers.length, beach > 40]).toEqual([expect.any(Number), 2, true]);
+      const sand = allTheSand(sim);
+      const { drawn } = sideBySide(
+        sim,
+        4 * 24,
+        {
+          2: { type: 'paintBeach', on: false, area: (sand[0] as never as { area: never }).area },
+          5: { type: 'undo' },
+          6: { type: 'cheat', cheat: 'weather', kind: 'snow', strength: 1, hours: 20 },
+          9: { type: 'setFunding', dept: 'transit', pct: 50 },
+          14: { type: 'setFestival', festival: 'blossom', size: 'small' },
+          28: { type: 'cheat', cheat: 'weather', kind: 'heat', strength: 1, hours: 30 },
+          33: { type: 'cheat', cheat: 'festival', festival: 'newyear', size: 'big' },
+          60: { type: 'setClub', size: 'small' },
+          70: { type: 'bulldoze', target: { kind: 'civic', id: piers[1]! } },
+          73: { type: 'undo' },
+        },
+        true,
+      );
+      expect(drawn.state.festivals!.season!.results.length).toBeGreaterThan(1);
+      expect(Object.keys(drawn.state.festivals!.last).length).toBeGreaterThan(1);
+    },
+    300_000,
+  );
 });

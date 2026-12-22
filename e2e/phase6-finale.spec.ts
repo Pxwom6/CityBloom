@@ -563,7 +563,7 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   expect(await arrow(page, 'save')).toBe('menu-button');
   await page.getByTestId('menu-button').click();
   await page.getByTestId('menu-save').click();
-  await expect(page.getByTestId('toast').last()).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   await page.getByTestId('pause-resume').click();
 
   // 17–18. Grow to 1,000; the last card.
@@ -1401,7 +1401,7 @@ async function phoneTutorial(page: Page, key: string, orient: Orient) {
   expect(await arrow(page, 'save')).toBe('menu-button');
   await page.getByTestId('menu-button').tap();
   await page.getByTestId('menu-save').tap();
-  await expect(page.getByTestId('toast').last()).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   await page.getByTestId('pause-resume').tap();
 
   // 17–18. Grow to 1,000; the last card.

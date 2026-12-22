@@ -348,7 +348,7 @@ test('the first-city tutorial from the main menu to 1,000 residents', async ({ b
   await card(page, 'save', 60_000);
   await page.getByTestId('menu-button').click();
   await page.getByTestId('menu-save').click();
-  await expect(page.getByTestId('toast').last()).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   await page.getByTestId('pause-resume').click();
 
   // 17. Grow to 1,000.
@@ -411,7 +411,7 @@ test('leaving the tutorial, skipping a step, and picking it up again after a rel
   // Saved and reloaded: Continue on the main menu opens the city with the tutorial where it was.
   await page.getByTestId('menu-button').click();
   await page.getByTestId('menu-save').click();
-  await expect(page.getByTestId('toast').last()).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 90_000 });
   await clickMain(page, 'main-continue');

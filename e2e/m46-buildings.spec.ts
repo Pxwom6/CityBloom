@@ -208,7 +208,9 @@ test('my own building: refused with reasons, added, placed as a landmark and a l
   await page.getByTestId('pause-save').click();
   await page.getByTestId('save-name').fill('With the pavilion');
   await page.getByTestId('save-new').click();
-  await expect(page.getByTestId('toast').first()).toContainText('Saved “With the pavilion”');
+  await expect(
+    page.getByTestId('toast').filter({ hasText: 'Saved “With the pavilion”' }).last(),
+  ).toBeVisible();
 
   // As on another device: My buildings is empty, and the save brings the model with the city.
   await page.evaluate(() => localStorage.setItem('e2e.wipeBuildings', '1'));

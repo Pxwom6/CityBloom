@@ -438,7 +438,7 @@ test('finale: a map from the editor, a city on it, and the phase-2 tools through
   await page.getByTestId('pause-save').click();
   await page.getByTestId('save-name').fill('Kestrelford');
   await page.getByTestId('save-new').click();
-  await expect(page.getByTestId('toast').first()).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   await page.getByTestId('pause-quit').click();
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'menu', null, {
     timeout: 90_000,

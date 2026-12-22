@@ -382,7 +382,7 @@ test('playthrough: a first city from the main menu to a thriving town @playthrou
   await page.getByTestId('pause-save').click();
   await page.getByTestId('save-name').fill('Maplewood, year 2');
   await page.getByTestId('save-new').click();
-  await expect(page.getByTestId('toast').first()).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   await page.getByTestId('pause-quit').click();
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'menu', null, {
     timeout: 90_000,

@@ -205,7 +205,7 @@ test('every visible button has a readable label or accessible name, across the i
   await check('save screen');
   await page.getByTestId('save-name').fill('Label check');
   await page.getByTestId('save-new').click();
-  await expect(page.getByTestId('toast').first()).toContainText('Saved');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
   await page.getByTestId('pause-load').click();
   await check('load screen');
   await page

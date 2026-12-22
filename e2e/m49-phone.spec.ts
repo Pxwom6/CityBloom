@@ -236,7 +236,7 @@ for (const [key, name, orient] of PROFILES) {
       await page.getByTestId('menu-button').tap();
       await page.getByTestId('pause-save').tap();
       await page.getByTestId('save-new').tap();
-      await expect(page.getByTestId('toast').first()).toContainText('Saved');
+      await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
       await expect(page.getByTestId('pause-load')).toBeVisible();
       await page.getByTestId('pause-load').tap();
       await expect(page.getByTestId('slot-list')).toBeVisible();

@@ -103,6 +103,7 @@ test('M23: Harbour Lights through the UI: a power deal from the Region panel and
   const sum = (await page.evaluate(() => window.__game!.getScenario())).summary!;
   console.log(`[m23] Harbour Lights won in ${sum.monthsTaken.toFixed(1)} months, ${sum.stars} stars`);
   await page.getByTestId('scenario-end').getByRole('button', { name: 'Keep playing' }).click();
+  await expect(page.getByTestId('scenario-end')).toHaveCount(0);
   // A ship in port.
   const port = await page.evaluate(() => window.__game!.getCivics().find((c) => c.def === 'seaport')!);
   let ship = null as null | { x: number; z: number };

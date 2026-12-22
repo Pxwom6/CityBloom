@@ -1,4 +1,3 @@
-import type { LifeFrame } from '../src/render/life';
 import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FESTIVALS, KITS, LEAGUE, clubOf, type FestivalId } from '../src/data/festivals';
@@ -153,7 +152,7 @@ describe('the fair, drawn', () => {
         distance: Math.hypot(80, 80),
         night,
         pxPerMetre: 1000,
-        look: { kind: 'clear', strength: 0, wet: 0, snow: 0 } as LifeFrame['look'],
+        look: { season: [0, 1, 0, 0], kind: 'clear', strength: 0, wet: 0, snow: 0, winter: 0 },
         mapOn: false,
       });
     };

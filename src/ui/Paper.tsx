@@ -250,7 +250,13 @@ export function PaperPanel() {
           ‹
         </button>
         <span class="paper-which" aria-live="polite" data-testid="paper-which">
-          {at === 0 ? 'Latest issue' : `${at} back`}
+          {at === 0 ? (
+            <>
+              Latest<span class="paper-which-more"> issue</span>
+            </>
+          ) : (
+            `${at} back`
+          )}
         </span>
         <button
           class="btn icon"

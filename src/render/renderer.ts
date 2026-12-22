@@ -20,6 +20,7 @@ import { CELL } from '../data/zones';
 import { hourOfDay } from '../sim/time';
 import { windAngle } from '../sim/systems/pollution';
 import { CameraController, type CameraPose } from './camera';
+import { fogRange } from './fog';
 import { Lighting } from './lighting';
 import { TerrainRenderer } from './terrain';
 import { TreeRenderer, lotTree, type Placement } from './trees';
@@ -878,12 +879,10 @@ export class GameRenderer {
         this.nearMarked.add(o);
         castNearOnly(o, l.shadow);
       });
-    l.fog.near = Math.max(900, this.controller.current.distance * 1.1) * this.fogScale;
-    l.fog.far = Math.max(7500, this.controller.current.distance * 3.5) * this.fogScale;
     // Fog, rain and snow close the view in; heat hazes the distance (M22).
-    const wf = this.weather.fog;
-    l.fog.near *= (1 - 0.92 * wf) * (1 - 0.3 * this.weather.haze);
-    l.fog.far *= (1 - 0.8 * wf) * (1 - 0.35 * this.weather.haze);
+    const fog = fogRange(dist, this.fogScale, this.weather.fog, this.weather.haze);
+    l.fog.near = fog.near;
+    l.fog.far = fog.far;
     this.renderer.toneMappingExposure = l.exposure(dist) * (1 - 0.12 * this.weather.overcast);
     const tone = this.toneOverride;
     if (tone) {
@@ -975,6 +974,7 @@ export class GameRenderer {
       aoRadius: Math.min(7, Math.max(1.4, d * 0.012)),
       // Stronger from far off, where a lit window is a pixel and the glow is what makes it twinkle.
       glow: l.night * (1 + 0.8 * Math.min(1, Math.max(0, (d - 500) / 1500))),
+      fog,
     };
     // Through the post pipeline only when an effect is on now; otherwise straight to the screen,
     // which looks the same (both tone-map in the materials) and costs less (M26).

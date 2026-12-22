@@ -120,7 +120,15 @@ export class FerryRun {
             )
           )
             break;
-        room[i] = Math.max(0, o);
+        // In a tight bend the lanes close up: the boat on the outside would have to race round it.
+        this.on(l, d + 8, this.b);
+        const ax = this.b.x - this.a.x;
+        const az = this.b.z - this.a.z;
+        this.on(l, d - 8, this.b);
+        const bx = this.a.x - this.b.x;
+        const bz = this.a.z - this.b.z;
+        const bend = Math.abs(Math.atan2(bx * az - bz * ax, ax * bx + az * bz)) / 8;
+        room[i] = Math.max(0, Math.min(o, 0.3 / Math.max(1e-6, bend)));
         // (By the piers there is only ever one boat at a time at an end of the line.)
         const near = Math.min(k === 0 ? d : Infinity, k === ends ? l.length - d : Infinity);
         if (room[i]! < LEAST && near > PART / 2) narrow = true;
@@ -132,6 +140,18 @@ export class FerryRun {
         return some.reduce((s, v) => s + v, 0) / some.length;
       });
     });
+    // At a pier called at on the way a boat leaves by the lane it came in by: both sides of it are as wide.
+    for (let k = 1; k < this.legs.length; k++) {
+      const came = this.legs[k - 1]!.lane;
+      const goes = this.legs[k]!.lane;
+      const both = Math.min(came[came.length - 1]!, goes[0]!);
+      for (let i = 0; i < came.length; i++) {
+        const w = smooth((i * STEP) / 36);
+        const j = came.length - 1 - i;
+        came[j] = both + (came[j]! - both) * w;
+      }
+      for (let i = 0; i < goes.length; i++) goes[i] = both + (goes[i]! - both) * smooth((i * STEP) / 36);
+    }
     this.boats = narrow ? Math.min(1, boats) : boats;
     this.period = 2 * this.legs.reduce((t, l) => t + FERRY_LIES + hopTicks(l.length), 0);
   }
@@ -157,12 +177,18 @@ export class FerryRun {
    */
   lane(leg: number, d: number, dir: 1 | -1, out: { x: number; z: number }): void {
     const l = this.legs[leg]!;
+    // (Its direction is taken over a boat's length, not from one short piece of the way to the next: the
+    // lane would jump sideways at every joint. By a pier it is the pier's own, whichever leg it is on.)
+    const by = Math.max(1, Math.min(8, d, l.length - d));
+    this.on(l, d + by, out);
+    let hx = out.x;
+    let hz = out.z;
+    this.on(l, d - by, out);
+    hx -= out.x;
+    hz -= out.z;
     this.on(l, d, out);
     const x = out.x;
     const z = out.z;
-    this.on(l, d + 1, out);
-    const hx = out.x - x;
-    const hz = out.z - z;
     const h = Math.hypot(hx, hz) || 1;
     const f = Math.max(0, Math.min(l.lane.length - 1, (d / l.length) * (l.lane.length - 1)));
     const i = Math.min(l.lane.length - 2, Math.floor(f));
@@ -205,8 +231,9 @@ export class FerryRun {
       }
       t -= all;
     }
-    this.lane(out.leg, out.d + REACH, out.dir, this.a);
-    this.lane(out.leg, out.d - REACH, out.dir, this.b);
+    const reach = Math.max(1, Math.min(REACH, out.d, this.legs[out.leg]!.length - out.d));
+    this.lane(out.leg, out.d + reach, out.dir, this.a);
+    this.lane(out.leg, out.d - reach, out.dir, this.b);
     out.x = (this.a.x + this.b.x) / 2;
     out.z = (this.a.z + this.b.z) / 2;
     out.heading = Math.atan2(-(this.a.z - this.b.z), this.a.x - this.b.x);

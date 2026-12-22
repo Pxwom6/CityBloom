@@ -37,6 +37,7 @@ function busy(w: WaterReport): string {
   if (w.foul) return 'Empty: the water is dirty';
   if (!w.open) return 'Built over';
   if (w.crowd <= 0) return 'Empty';
+  if (w.crowd < 0.06) return 'Nearly empty';
   if (w.crowd < 0.25) return 'A few people';
   if (w.crowd < 0.6) return 'Busy';
   return w.crowd < 0.9 ? 'Very busy' : 'Packed';
@@ -123,7 +124,11 @@ export function BeachOptions() {
           ? `${(water.beach * 16).toLocaleString('en-US')} m of beach · ${formatMoney(water.upkeep)}/month`
           : `$${BEACH.cost} for each 16 m`}
       </span>
-      <button class="btn small" data-testid="beach-done" onClick={() => game.tools.place.browse('parks')}>
+      <button
+        class="btn small shore-done"
+        data-testid="beach-done"
+        onClick={() => game.tools.place.browse('parks')}
+      >
         Done
       </button>
     </div>

@@ -189,11 +189,12 @@ export class ToolManager {
     else if (!this.game.presses.again()) this.use('select');
   }
 
-  /** Whether a building category's options are out now (public transport's include the stop tool). */
+  /** Whether a building category's options are out now (public transport's include the stop tool, the parks' the beach brush). */
   browsing(category: CivicCategory): boolean {
     return (
       (this.activeId === 'place' && this.place.category === category) ||
-      (category === 'transit' && this.activeId === 'stop')
+      (category === 'transit' && this.activeId === 'stop') ||
+      (category === 'parks' && this.activeId === 'beach')
     );
   }
 

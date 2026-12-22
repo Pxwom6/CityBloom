@@ -307,6 +307,39 @@ camera at the end of the toolbar) hides the interface and lets the camera come d
 set the time of day, field of view, depth of field, tilt-shift and one of six colour grades, ride
 along with a car, bus or passer-by, and save a PNG at up to twice the screen's resolution.
 
+### City life
+
+**Residents with names.** Click anyone in the street, or a home, and meet them: a face, a name, a job, who they live
+with and what's on their mind. Follow up to six and each keeps a diary of what really happens in your city. The people
+button in the top bar has them all, and **Find** goes to wherever they are.
+
+**The town newspaper** comes out each month with a front page about something that happened, a picture of the place,
+letters from residents with real grievances, and small ads. It starts as a typed newsletter; from 5,000 residents it's a
+broadsheet. **Share** makes a picture of any issue.
+
+![An issue of a town's newspaper](docs/screenshots/life-paper.jpg)
+
+**Festivals and match days.** The City panel's **Festivals** tab has six celebrations, from Town Day to Winter lights:
+choose which to hold, how big and where, and it happens every year, with the street closed, stalls, a crowd and, at New
+Year, fireworks. A city with a stadium has a club in a league of six, with a cup final in November. Back the team and the
+town feels every result.
+
+![A street fair](docs/screenshots/life-festivals-fair.png)
+
+**On the water.** Two **ferry piers** start a line. Homes and shops grow on an island that only the boat reaches, as long
+as the boat has room; lorries, power, water and fire engines don't cross, so an island needs its own, or a bridge. Paint
+a **beach** along the shore (it fills on warm days, and closes if the water is dirty), and add a marina or a fishing pier.
+
+**Two more lands** to found a city on. The **Islands** are warm, green and short of room. The **Desert** has red mesas,
+one river, an old well to start from, hot summers, and flash floods down its dry riverbeds.
+
+![A town on the Islands](docs/screenshots/life-lands-islands-town.png)
+
+**The sticker book** (top bar) has 69 stickers to win on twelve pages, six of them secret. Some unlock paint for your
+town: lantern lamps, a bumblebee bus, a flag.
+
+**Learn** has a lesson, **City life**, that shows the whole lot in a few minutes.
+
 ### Controls
 
 | Action | Mouse | Trackpad | Keys |

@@ -3549,10 +3549,17 @@ version 35; everything new in the state is absent until it is first used, so an 
 
 **Life on the water**
 - *Boats go under bridges between the piers*: as a wall, a new bridge would have ended a line.
-- *A ferry is the same at both ends*, so it never spins at a pier. It takes riders off the roads but doesn't join an
-  island to the highway: nothing grows without a road.
+- *A ferry is the same at both ends*, so it never spins at a pier.
 - *Dirt is judged cell by cell*; half the sand closed empties the beach, and it reopens at a fifth.
 - *Nothing afloat casts a shadow*: it fell on the sea bed and looked like a wreck.
+
+- *A ferry joins an island to the town for people and vans only*, as many as the boats have room for (40 a boat; more
+  piers, more boats). Lorries, power, water, pipes, fire engines, ambulances, police and bins stay on their own side: the
+  advisors say what an island still needs. Heavy industry wants a bridge or a seaport there.
+- *A storm keeps the boats in port*: nobody new moves in, nobody loses a home. The usual rule for a cut road would have
+  emptied a quarter of an island every time.
+- *Challenges recorded before the lands join in still replay*: a run keeps only the commands the city took, so a road that
+  used to be refused and now isn't changes none of them.
 
 **The sticker book**
 - *The fourteen achievements keep their ids and meaning*; new stickers are counted by the page or read from the sim, never

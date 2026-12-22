@@ -87,8 +87,9 @@ into `main`, which the owner merges. The brief is `docs/plans/city-life.md`, how
 - [x] Joined up: the paper, the diaries, the stickers and the tips speak of each other; a Learn lesson, "City life"
 - [x] Friends, the weekly challenge, speed, balance and phones checked as a whole; the code read by somebody new; played
   by fresh eyes on a phone
-- [ ] Played by fresh eyes on a laptop (fixes coming in)
-- [ ] An island joined only by a ferry grows (it doesn't yet, though the land promises boats)
+- [x] Played by fresh eyes on a laptop too (about 30 faults, all fixed but five small ones)
+- [x] An island joined only by a ferry grows: people and vans cross, as many as the boats have room for
+- [x] A city can be renamed (the City panel); there had never been a way
 
 **Challenges:** runs recorded on the live build replay. Weeks before 56 (1 February 2027) are played without City Life;
 from then the new lands join in. Weeks 56 to 107: the mayor wins 52 of 52, and 52 of 52 replay.
@@ -108,8 +109,9 @@ A 100,000 city with everything in it: 0.716 ms a tick (0.681 without), worst 6.3
 match 0.13 and 0.19. **Over budget:** a match and a final on Phone cost more than a third of High; finding the ways of 16
 or more piers takes up to 33 ms (15); the download is 12 % bigger.
 
-**Balance** (careful mayor, 20 years): the old lands are as they were, line for line. Islands 19,707 residents, $1.59M,
-81 %; Desert 38,206, $0.46M, 72 %. All six festivals held big cost a 23,000 town about $3,200 a month of its $115,000.
+**Balance** (careful mayor, 20 years): the Lakes are as they were, line for line; the River ends at 58,812 residents and
+$0.60M (59,592 and $1.14M), because a long road with a bridge that used to be refused now isn't. Islands 23,520 residents
+(19,707 before the mayor could settle by ferry); Desert 38,206, $0.46M, 72 %. All six festivals held big cost a 23,000 town about $3,200 a month of its $115,000.
 
 **Known and left:** a town by the highway on Tough in the desert is slow (384 residents at three years, 879 by the
 river). Friends don't see each other's sticker looks. A renamed city's battle reports keep the founding name. Nothing was

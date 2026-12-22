@@ -22,7 +22,7 @@ const LIFT = 0.12;
 const SLACK: Slack = { up: 0.12, down: 0.07, edge: 0.07 };
 
 /** How much of its own colour a cell gives off in the dark while zoning, to read as it does by day. */
-const NIGHT_GLOW = 0.55;
+const NIGHT_GLOW = 0.42;
 
 type Part = 'zoned' | 'grid' | 'fill' | 'edge';
 const PARTS: Part[] = ['zoned', 'grid', 'fill', 'edge'];

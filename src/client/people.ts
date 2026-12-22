@@ -1,201 +1,166 @@
 /**
- * Residents with names (City Life, feature 1; docs/plans/city-life-parts.md). People are worked out, not
- * stored: a home's residents come from the city's seed, the home's id and the tick it was built, slot by
- * slot up to how many live there, so the same home gives the same people on every page (friends in a room
- * meet the same neighbours) and nobody costs anything until someone looks.
+ * Residents with names (City Life, feature 1; docs/plans/city-life-parts.md): the people of the city on this
+ * page, `game.life.people`. Who lives where is worked out (`peopleWho.ts`), and so is what they do and think
+ * (`peopleLife.ts`); nobody costs anything until someone looks. Only the residents the player follows are
+ * kept, with their diaries (`peopleDiary.ts`), beside the city in its save (`SaveMeta.life.people`).
  *
- * Only the residents the player follows are kept, with their diaries, beside the city in its save
- * (`SaveMeta.life.people`). Nothing here reaches the sim, a room or a region.
- *
- * Whole-number maths only in `personOf` and what it calls: two browsers must agree on who lives where.
+ * Nothing here reaches the sim, a room or a region: all it asks the sim is the read-only `home` query, at
+ * most one a second for all the followed together, and once in a while for a home that is on screen.
  */
 import type { Game } from '../game';
-import { AVOID, DIARY, FACE, FAMILY_NAMES, FIRST_NAMES, FOLLOW, type DiaryKind } from '../data/people';
+import { FOLLOW } from '../data/people';
 import { lifeReady } from '../data/cityLife';
-import { MONTHS_PER_YEAR, dateOf } from '../sim/time';
+import { ZONE_R } from '../data/zones';
+import type { FrameDiff } from '../sim/protocol';
+import type { HomeFacts } from '../sim/systems/homeFacts';
+import type { TripSample } from '../sim/systems/traffic';
+import { hourOfDay } from '../sim/time';
+import { BState } from '../sim/world/buildings';
 import type { SaveMeta } from '../sim/save';
 import type { LifeMeta, LifePart } from './cityLife';
+import {
+  begin as beginDiary,
+  cleanFollowed,
+  diaryText,
+  hear,
+  knownOf,
+  monthOf,
+  newMonth,
+  review,
+  watch,
+  type Followed,
+  type Remembered,
+} from './peopleDiary';
+import {
+  AWAY,
+  doingOf,
+  errandOf,
+  isResidents,
+  mindOf,
+  placeName,
+  placeOf,
+  roleWords,
+  stageOf,
+  streetOf,
+  strangerOn,
+  whereWords,
+  whoIs,
+  type Doing,
+  type Mind,
+  type Town,
+} from './peopleLife';
+import {
+  fullName,
+  personKey,
+  personOf,
+  residentAt,
+  samePerson,
+  type Person,
+  type PersonId,
+} from './peopleWho';
 
-/** Who somebody is: the home they live in, when it was built, and which of its residents they are. */
-export interface PersonId {
-  home: number;
-  born: number;
-  slot: number;
-}
-
-/** Places in `FACE`'s lists. */
-export interface Face {
-  skin: number;
-  hair: number;
-  cut: number;
-  hat: number;
-  glasses: boolean;
-}
-
-export interface Person {
-  id: PersonId;
-  first: string;
-  family: string;
-  /** Whole years, and the calendar month (0 = January) they turn one older in. */
-  age: number;
-  birthday: number;
-  face: Face;
-  /** The slots of everyone in their household, theirs among them (some may be beyond the home's `pop`). */
-  household: number[];
-}
-
-/** Mix whole numbers into one (32 bits), the same on every machine. */
-function mix(...parts: number[]): number {
-  let h = 0x9e3779b9;
-  for (const p of parts) {
-    h = Math.imul(h ^ (p | 0), 0x85ebca6b);
-    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-    h ^= h >>> 16;
-  }
-  return h >>> 0;
-}
-
-function seedOf(city: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < city.length; i++) h = Math.imul(h ^ city.charCodeAt(i), 0x01000193);
-  return h >>> 0;
-}
-
-/** Household sizes come round as often as they are listed. */
-const HOUSEHOLDS = [1, 1, 2, 2, 2, 3, 3, 4, 4, 5];
-
-/** The slots of the household `slot` is in: households fill a home in order, however many live there. */
-function householdOf(seed: number, id: PersonId): { index: number; slots: number[] } {
-  let at = 0;
-  for (let k = 0; ; k++) {
-    const size = HOUSEHOLDS[mix(seed, id.home, id.born, k, 1) % HOUSEHOLDS.length]!;
-    if (id.slot < at + size) return { index: k, slots: Array.from({ length: size }, (_, i) => at + i) };
-    at += size;
-  }
-}
-
-/** Who lives in this slot of this home, as they are at `tick`. */
-export function personOf(city: string, id: PersonId, tick: number): Person {
-  const seed = seedOf(city);
-  const { index, slots } = householdOf(seed, id);
-  const roll = (what: number) => mix(seed, id.home, id.born, id.slot, 100 + what);
-  const family = FAMILY_NAMES[mix(seed, id.home, id.born, index, 2) % FAMILY_NAMES.length]!;
-  let at = roll(0) % FIRST_NAMES.length;
-  while (AVOID.has(`${FIRST_NAMES[at]} ${family}`)) at = (at + 1) % FIRST_NAMES.length;
-  // The first two of a household are its grown-ups, anyone after them a child when the home was built.
-  const place = id.slot - slots[0]!;
-  const start = place < 2 ? 20 + (roll(1) % 50) : roll(1) % 17;
-  const birthday = roll(2) % MONTHS_PER_YEAR;
-  const built = dateOf(id.born).totalMonths;
-  const now = dateOf(tick);
-  // Months from the home being built to their first birthday in it (1 to 12), and the birthdays since.
-  const first = ((birthday - dateOf(id.born).month + 2 * MONTHS_PER_YEAR - 1) % MONTHS_PER_YEAR) + 1;
-  const lived = now.totalMonths - built;
-  const turned = lived < first ? 0 : Math.floor((lived - first) / MONTHS_PER_YEAR) + 1;
-  return {
-    id: { ...id },
-    first: FIRST_NAMES[at]!,
-    family,
-    age: start + turned,
-    birthday,
-    face: {
-      skin: mix(seed, id.home, id.born, index, 3) % FACE.skin.length,
-      hair: roll(3) % FACE.hair.length,
-      cut: roll(4) % FACE.cut.length,
-      hat: roll(5) % FACE.hat.length,
-      glasses: roll(6) % 5 === 0,
-    },
-    household: slots,
-  };
-}
-
-/** The first `most` residents of a home of `pop` people. */
-export function residentsOf(
-  city: string,
-  home: { id: number; born: number; pop: number },
-  tick: number,
-  most = Infinity,
-): Person[] {
-  const n = Math.min(Math.floor(home.pop), most);
-  return Array.from({ length: Math.max(0, n) }, (_, slot) =>
-    personOf(city, { home: home.id, born: home.born, slot }, tick),
-  );
-}
-
-export const samePerson = (a: PersonId, b: PersonId): boolean =>
-  a.home === b.home && a.born === b.born && a.slot === b.slot;
-
-export interface DiaryEntry {
-  tick: number;
-  kind: DiaryKind;
-  /** Which of `DIARY[kind]` it is told in, and what goes in the gaps. */
-  line: number;
-  facts: Record<string, string | number>;
-}
-
-/** Somebody the player follows, as kept in the save. */
-export interface Followed {
-  id: PersonId;
-  /** The tick the player began to follow them. */
-  since: number;
-  diary: DiaryEntry[];
-  /** They have left: the tick, and where they lived (their building may be gone). */
-  gone?: { tick: number; from: string };
-}
-
-const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-const whole = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
-
-/** Followed residents as a save has them, checked (a save may be edited, or older): the bad ones dropped. */
-export function cleanFollowed(raw: unknown): Followed[] {
-  if (!Array.isArray(raw)) return [];
-  const out: Followed[] = [];
-  for (const r of raw) {
-    if (!isObj(r) || !isObj(r.id) || !whole(r.since) || out.length >= FOLLOW.most) continue;
-    const { home, born, slot } = r.id;
-    if (!whole(home) || !whole(born) || !whole(slot) || slot > 10_000) continue;
-    if (out.some((f) => samePerson(f.id, { home, born, slot }))) continue;
-    const diary: DiaryEntry[] = [];
-    for (const e of Array.isArray(r.diary) ? r.diary.slice(-FOLLOW.entries) : []) {
-      if (!isObj(e) || !whole(e.tick) || !whole(e.line) || !DIARY[e.kind as DiaryKind]) continue;
-      const facts: DiaryEntry['facts'] = {};
-      for (const [k, v] of Object.entries(isObj(e.facts) ? e.facts : {}))
-        if (typeof v === 'number' ? Number.isFinite(v) : typeof v === 'string')
-          facts[k] = typeof v === 'string' ? v.slice(0, 80) : (v as number);
-      diary.push({ tick: e.tick, kind: e.kind as DiaryKind, line: e.line, facts });
-    }
-    const gone =
-      isObj(r.gone) && whole(r.gone.tick) && typeof r.gone.from === 'string'
-        ? { tick: r.gone.tick, from: r.gone.from.slice(0, 80) }
-        : undefined;
-    out.push({ id: { home, born, slot }, since: r.since, diary, ...(gone ? { gone } : {}) });
-  }
-  return out;
-}
-
-/** An entry in words, or null if its words are gone. */
-export function diaryText(e: DiaryEntry): string | null {
-  const lines = DIARY[e.kind];
-  if (!lines?.length) return null;
-  return lines[e.line % lines.length]!.replace(/\{(\w+)\}/g, (_, k: string) => String(e.facts[k] ?? ''));
-}
+export { cleanFollowed, diaryText, type DiaryEntry, type Followed } from './peopleDiary';
+export { personOf, residentsOf, samePerson, type Face, type Person, type PersonId } from './peopleWho';
 
 /** What the test API's `getPeople` tells (`report`). */
 export interface PeopleReport {
   ready: boolean;
   open: boolean;
-  followed: (Followed & { name: string; lines: string[] })[];
+  followed: (Followed & { name: string; age: number; role: string; where: string | null; lines: string[] })[];
+  /** Who is out on the streets in view, of those followed: the walker or car each is. */
+  out: { name: string; kind: 'walker' | 'car'; id: number }[];
+  /** `home` queries asked so far. */
+  asked: number;
 }
 
-/** The people of the city on this page: `game.life.people`. */
+/** Somebody out on the street: which walker or car, and who. */
+export interface Sighting {
+  kind: 'walker' | 'car';
+  id: number;
+  person: Person;
+}
+
+interface Home {
+  facts: HomeFacts | null;
+  at: number;
+  asking: boolean;
+}
+
+/** A home on screen is asked again this long after its last answer (ms), one of the followed's in the panel this long. */
+const STALE_MS = 2_000;
+const OLD_MS = 10_000;
+const HOMES_KEPT = 40;
+const MET_KEPT = 400;
+/** Between questions for the followed (ms). */
+const ASK_MS = 1_000;
+/** Hours somebody is at work, and at school. */
+const AT_WORK = [8, 17] as const;
+const AT_SCHOOL = [8, 15] as const;
+
+/** The people of the city on this page. */
 export class People implements LifePart {
   followed: Followed[] = [];
+  asked = 0;
+  /** Whose diary the panel has open (`personKey`), or null: everybody's cards. */
+  showing: string | null = null;
+  /** Whoever the player was just introduced to: their home's inspector opens on them. */
+  introduced: string | null = null;
+  /** A city of the player's own is open: a lesson's town, or a match's, keeps no diaries. */
+  live = false;
+  /** The tick each diary was last read up to, this session. */
+  private read = new Map<string, number>();
 
-  constructor(private readonly game: Game) {}
+  private homes = new Map<number, Home>();
+  /** Where people met on their way to work were going: they work there from then on, as far as this page goes. */
+  private met = new Map<string, number>();
+  private mem = new Map<string, Remembered>();
+  private monthNow = -1;
+  private askedAt = -Infinity;
+  /** The followed whose home is still to be asked this month. */
+  private due = new Set<string>();
+  private doings = new WeakMap<HomeFacts, Map<string, Doing>>();
+  private readonly town: Town;
+
+  constructor(private readonly game: Game) {
+    this.town = {
+      get world() {
+        return game.world;
+      },
+      street: (x, z) => {
+        const hit = game.world.net.nearestSegment({ x, z }, 60);
+        return hit ? game.names.street(hit.seg) : 'the edge of town';
+      },
+    };
+  }
+
+  private get tick(): number {
+    return this.game.world.stats.tick;
+  }
 
   /** A city has opened (or been founded): the residents its save says are followed. */
   begin(meta: SaveMeta | null): void {
+    this.live = true;
     this.followed = cleanFollowed(meta?.life?.people);
+    this.homes.clear();
+    this.met.clear();
+    this.mem.clear();
+    this.monthNow = monthOf(this.tick);
+    this.due = new Set(this.followed.map((f) => personKey(f.id)));
+    this.showing = null;
+    this.read = new Map(this.followed.map((f) => [personKey(f.id), this.tick]));
+  }
+
+  /** Whether somebody has written since their diary was last open. */
+  unread(f: Followed): boolean {
+    return (f.diary.at(-1)?.tick ?? 0) > (this.read.get(personKey(f.id)) ?? 0);
+  }
+
+  /** Open somebody's diary in the panel, or go back to everybody (null). */
+  show(id: PersonId | null): void {
+    this.showing = id && personKey(id);
+    if (id) this.read.set(personKey(id), this.tick);
+    if (id && this.game.panel !== 'people') this.game.openPanel('people');
+    else this.game.drawNow();
   }
 
   /** What goes in the save beside the city. */
@@ -203,34 +168,348 @@ export class People implements LifePart {
     if (this.followed.length) meta.life = { ...meta.life, people: this.followed };
   }
 
+  /** A frame: what it tells of the followed's homes, work and town goes in their diaries. */
+  frame(diff: FrameDiff): void {
+    if (!this.followed.length) return;
+    const { tick } = diff;
+    const count = this.entries();
+    for (const f of this.followed) watch(this.town, f, tick, this.memory(f), this.followed);
+    if (diff.events) hear(this.town, this.followed, diff.events, tick);
+    const month = monthOf(tick);
+    if (month !== this.monthNow) {
+      this.monthNow = month;
+      for (const f of this.followed) {
+        newMonth(this.town, f, tick, this.followed);
+        this.due.add(personKey(f.id));
+      }
+    }
+    this.askNext();
+    if (this.entries() !== count) this.game.notify();
+  }
+
+  private entries(): number {
+    return this.followed.reduce((n, f) => n + f.diary.length + (f.gone ? 1000 : 0), 0);
+  }
+
+  private memory(f: Followed): Remembered {
+    const key = personKey(f.id);
+    let m = this.mem.get(key);
+    if (!m) this.mem.set(key, (m = {}));
+    return m;
+  }
+
+  /** The next of the followed whose home is due a question: one a second between them. */
+  private askNext(): void {
+    if (!this.due.size) return;
+    const now = performance.now();
+    if (now - this.askedAt < ASK_MS) return;
+    const f = this.followed.find((x) => this.due.has(personKey(x.id)));
+    if (!f) return this.due.clear();
+    this.askedAt = now;
+    this.due.delete(personKey(f.id));
+    void this.ask(f.id.home).then((facts) => {
+      // (Let go of, or another city, by the time the answer came.)
+      if (!this.followed.includes(f)) return;
+      review(this.town, f, facts, this.tick, this.followed);
+      this.game.notify();
+    });
+  }
+
+  private async ask(id: number): Promise<HomeFacts | null> {
+    let h = this.homes.get(id);
+    if (!h) this.homes.set(id, (h = { facts: null, at: -Infinity, asking: false }));
+    h.asking = true;
+    this.asked++;
+    try {
+      const facts = await this.game.client.query<HomeFacts | null>({ type: 'home', id });
+      h.facts = facts;
+    } finally {
+      h.asking = false;
+      h.at = performance.now();
+    }
+    if (this.homes.size > HOMES_KEPT) this.homes.delete(this.homes.keys().next().value!);
+    return h.facts;
+  }
+
+  /** What the home of somebody followed said of itself last; asked again in its turn once that is old. */
+  factsOf(f: Followed): HomeFacts | null {
+    const h = this.homes.get(f.id.home);
+    if (!h || performance.now() - h.at > OLD_MS) {
+      this.due.add(personKey(f.id));
+      this.askNext();
+    }
+    return h?.facts ?? null;
+  }
+
+  /** What a home says of itself: its last answer, asked again when that is a little old. Null until it comes. */
+  home(id: number): HomeFacts | null {
+    const h = this.homes.get(id);
+    if (!h || (!h.asking && performance.now() - h.at > STALE_MS))
+      void this.ask(id).then(() => this.game.notify());
+    return h?.facts ?? null;
+  }
+
+  /** The followed of a home, and still in it. */
+  private of(facts: Pick<HomeFacts, 'id' | 'born'>): Followed[] {
+    return this.followed.filter((f) => !f.gone && f.id.home === facts.id && f.id.born === facts.born);
+  }
+
+  /** `most` residents of a home from its `from`th on; whoever the player follows keeps their place there. */
+  residents(facts: HomeFacts, from = 0, most = Infinity): Person[] {
+    if (!facts.lived) return [];
+    const { seed } = this.game.world.options;
+    const slots = Array.from({ length: Math.min(most, Math.max(0, facts.pop - from)) }, (_, k) => from + k);
+    const out = slots.map((slot) => residentAt(seed, facts, slot, this.tick));
+    const ours = this.of(facts);
+    for (const f of ours) {
+      const same = out.findIndex((p) => p.id.slot === f.id.slot);
+      if (same >= 0) out[same] = this.person(f.id);
+      // (Beyond the last who live there now: somebody else of the house has gone instead.)
+      else if (f.id.slot >= facts.pop && from + out.length >= facts.pop) {
+        const last = out.findLastIndex((p) => !ours.some((o) => samePerson(o.id, p.id)));
+        if (last >= 0) out[last] = this.person(f.id);
+      }
+    }
+    return out;
+  }
+
   /** Somebody by who they are, as they are now. */
   person(id: PersonId): Person {
-    return personOf(this.game.world.options.seed, id, this.game.world.stats.tick);
+    return personOf(this.game.world.options.seed, id, this.tick);
+  }
+
+  /** Those of somebody's household who live there now, themselves first. */
+  household(p: Person, facts: HomeFacts): Person[] {
+    const all = this.residents(facts, p.household[0], p.household.length);
+    return [p, ...all.filter((o) => !samePerson(o.id, p.id) && o.family === p.family)];
+  }
+
+  followedAs(id: PersonId): Followed | undefined {
+    return this.followed.find((f) => samePerson(f.id, id));
   }
 
   follows(id: PersonId): boolean {
-    return this.followed.some((f) => samePerson(f.id, id));
+    return !!this.followedAs(id);
   }
 
-  /** Follow somebody. False when they are followed already, or there are `FOLLOW.most`. */
+  get full(): boolean {
+    return this.followed.length >= FOLLOW.most;
+  }
+
+  /** What somebody does. */
+  doing(p: Person, facts: HomeFacts): Doing {
+    let known = this.doings.get(facts);
+    if (!known) this.doings.set(facts, (known = new Map()));
+    const key = personKey(p.id);
+    const f = this.followedAs(p.id);
+    const met = this.met.get(key);
+    const at = `${key}:${f?.work}:${f?.school}:${met}`;
+    let d = known.get(at);
+    if (!d) {
+      const still = met !== undefined && (met === AWAY || !!placeOf(this.town, met));
+      d = doingOf(this.town, p, facts, f ? knownOf(f) : still ? { work: met } : {});
+      known.set(at, d);
+    }
+    return d;
+  }
+
+  mind(p: Person, facts: HomeFacts): Mind {
+    return mindOf(this.town, p, this.doing(p, facts), facts, monthOf(this.tick), !!this.game.world.battle);
+  }
+
+  role(d: Doing): string {
+    return roleWords(d);
+  }
+
+  where(d: Doing): string | null {
+    return whereWords(this.town, d);
+  }
+
+  /** "corner shop on Mill Lane", or null when the building has gone. */
+  place(id: number): string | null {
+    const name = placeName(this.town, id);
+    return name && `${name} on ${streetOf(this.town, id)}`;
+  }
+
+  street(at: { x: number; z: number }): string {
+    return this.town.street(at.x, at.z);
+  }
+
+  /**
+   * Who a walker's or a car's trip is, and whether they live here: null until their home has answered.
+   * `facts`: what is known of the home already, for whoever isn't to ask again.
+   */
+  onTrip(
+    trip: TripSample,
+    driving: boolean,
+    facts: HomeFacts | null = isResidents(trip) ? this.home(trip.from) : null,
+  ): { person: Person; facts: HomeFacts | null } | null {
+    if (!isResidents(trip)) return { person: strangerOn(this.town, trip, this.tick), facts: null };
+    if (!facts) return null;
+    const person = whoIs(this.town, trip, facts, this.tick, driving, this.of(facts));
+    if (!person) return null;
+    // Met on the way to work: that is where they work.
+    if (trip.purpose !== 'shop' && !this.follows(person.id)) {
+      this.met.set(personKey(person.id), trip.purpose === 'outcommute' ? AWAY : trip.to);
+      if (this.met.size > MET_KEPT) this.met.delete(this.met.keys().next().value!);
+    }
+    return { person, facts };
+  }
+
+  /** Follow somebody. False when they are followed already, there are `FOLLOW.most`, or their home hasn't answered. */
   follow(id: PersonId): boolean {
-    if (this.follows(id) || this.followed.length >= FOLLOW.most) return false;
-    const tick = this.game.world.stats.tick;
-    const b = this.game.world.buildings.get(id.home);
-    const met: DiaryEntry = {
-      tick,
-      kind: 'met',
-      line: id.slot % (DIARY.met?.length ?? 1),
-      facts: { name: this.person(id).first, street: b ? this.game.names.address(b.x, b.z) : 'the street' },
-    };
-    this.followed = [...this.followed, { id: { ...id }, since: tick, diary: [met] }];
+    if (!this.live || this.follows(id) || this.full) return false;
+    const facts = this.homes.get(id.home)?.facts;
+    if (!facts?.lived || facts.born !== id.born) return false;
+    const met = this.met.get(personKey(id));
+    this.followed = [
+      ...this.followed,
+      beginDiary(
+        this.town,
+        this.person(id),
+        facts,
+        this.tick,
+        met === undefined ? {} : { work: met },
+        this.followed,
+      ),
+    ];
     this.game.notify();
     return true;
   }
 
   unfollow(id: PersonId): void {
+    if (this.showing === personKey(id)) this.showing = null;
     this.followed = this.followed.filter((f) => !samePerson(f.id, id));
+    this.mem.delete(personKey(id));
     this.game.notify();
+  }
+
+  /** The followed who are out where they can be seen, and who a walker or a car is (`also`) if it was picked. */
+  sightings(also?: { kind: 'walker' | 'car'; id: number } | null): Sighting[] {
+    const homes = new Set(this.followed.filter((f) => !f.gone).map((f) => f.id.home));
+    if (!homes.size && !also) return [];
+    const out: Sighting[] = [];
+    const look = (kind: 'walker' | 'car', list: readonly { id: number; trip: TripSample }[]) => {
+      for (const o of list) {
+        const picked = also?.kind === kind && also.id === o.id;
+        if (!picked && !homes.has(o.trip.from)) continue;
+        if (!picked && !isResidents(o.trip)) continue;
+        const who = this.onTrip(o.trip, kind === 'car', this.homes.get(o.trip.from)?.facts ?? null);
+        if (!who || !(picked || this.follows(who.person.id))) continue;
+        // (Somebody can be sampled twice over: they are only ever in one place.)
+        if (out.some((s) => samePerson(s.person.id, who.person.id))) continue;
+        out.push({ kind, id: o.id, person: who.person });
+      }
+    };
+    const r = this.game.renderer;
+    if (also)
+      look(
+        also.kind,
+        [also.kind === 'car' ? r.traffic.car(also.id) : r.pedestrians.walker(also.id)].filter((o) => !!o),
+      );
+    look('walker', r.pedestrians.walkers);
+    look('car', r.traffic.cars);
+    return out;
+  }
+
+  /**
+   * Go and find somebody: in the street if they are out and about in view, or else where they would be at
+   * this hour. Says where that was, in a few words.
+   */
+  find(f: Followed): string | null {
+    const g = this.game;
+    const seen = this.sightings().find((s) => samePerson(s.person.id, f.id));
+    const { first } = this.person(f.id);
+    const say = (words: string) => {
+      g.toast(words, 'info', 3500);
+      return words;
+    };
+    if (seen) {
+      const o =
+        seen.kind === 'car' ? g.renderer.traffic.car(seen.id) : g.renderer.pedestrians.walker(seen.id);
+      if (o) {
+        this.goTo(o, 70);
+        g.select({ kind: seen.kind, id: seen.id });
+        return say(`There’s ${first}, ${seen.kind === 'car' ? 'behind the wheel' : 'out for a walk'}.`);
+      }
+    }
+    const hour = hourOfDay(g.world.displayTick);
+    const facts = this.homes.get(f.id.home)?.facts ?? null;
+    const d = facts && this.doing(this.person(f.id), facts);
+    const hours = d?.kind === 'pupil' || d?.kind === 'student' ? AT_SCHOOL : AT_WORK;
+    const at = d?.at !== undefined && hour >= hours[0] && hour < hours[1] ? placeOf(this.town, d.at) : null;
+    if (d && at && d.at !== undefined) {
+      this.goTo(at, 150);
+      g.select({ kind: g.world.buildings.has(d.at) ? 'building' : 'civic', id: d.at });
+      return say(`${first} is at the ${this.place(d.at)}.`);
+    }
+    const home = g.world.buildings.get(f.id.home);
+    if (!home) return null;
+    this.goTo(home, 130);
+    g.select({ kind: 'building', id: home.id });
+    return say(
+      hour >= 22 || hour < 6
+        ? `${first} is at home, fast asleep.`
+        : `${first} is at home on ${this.street(home)}.`,
+    );
+  }
+
+  private goTo(at: { x: number; z: number }, distance: number): void {
+    // (`flyTo` clears a phone's sheets out of the way; the view goes closer than it would.)
+    this.game.flyTo({ x: at.x, z: at.z });
+    this.game.renderer.controller.setPose({ distance }, false);
+  }
+
+  /** A lived-in home near a spot, for somebody to say hello to: the nearest that isn't one of the followed's. */
+  homeNear(at: { x: number; z: number }): number | null {
+    const w = this.game.world;
+    const taken = new Set(this.followed.map((f) => f.id.home));
+    for (const reach of [120, 400, 1_500, 12_000]) {
+      let best: number | null = null;
+      let bd = Infinity;
+      for (const id of w.bldHash.queryPoint(at.x, at.z, reach)) {
+        const b = w.buildings.get(id)!;
+        if (b.zone !== ZONE_R || b.state !== BState.Active || taken.has(id)) continue;
+        const d = Math.hypot(b.x - at.x, b.z - at.z);
+        if (d < bd) [best, bd] = [id, d];
+      }
+      if (best !== null) return best;
+    }
+    return null;
+  }
+
+  /** Somebody of the nearest home to a spot (a grown-up, if one is in); null when nobody lives in town yet. */
+  private async someoneNear(at: {
+    x: number;
+    z: number;
+  }): Promise<{ person: Person; facts: HomeFacts } | null> {
+    const id = this.homeNear(at);
+    if (id === null) return null;
+    const facts = this.homes.get(id)?.facts ?? (await this.ask(id));
+    if (!facts?.lived) return null;
+    const list = this.residents(facts, 0, 8);
+    const person = list.find((x) => stageOf(x.age) === 'adult') ?? list[0];
+    return person ? { person, facts } : null;
+  }
+
+  /** Be introduced to somebody near the view, which goes to their door. False when nobody lives in town yet. */
+  async introduce(): Promise<Person | null> {
+    const who = await this.someoneNear(this.game.renderer.controller.current);
+    if (!who) return null;
+    this.goTo(who.facts, 130);
+    this.introduced = personKey(who.person.id);
+    this.game.select({ kind: 'building', id: who.facts.id });
+    return who.person;
+  }
+
+  /** Somebody who lived round the corner from one who has moved away. */
+  async neighbour(f: Followed): Promise<{ person: Person; facts: HomeFacts } | null> {
+    return f.at ? this.someoneNear(f.at) : null;
+  }
+
+  /** What a trip to the shops is for. */
+  errand(trip: TripSample): string {
+    return errandOf(this.town, trip);
   }
 
   report(): PeopleReport {
@@ -239,12 +518,19 @@ export class People implements LifePart {
       open: this.game.panel === 'people',
       followed: this.followed.map((f) => {
         const p = this.person(f.id);
+        const facts = this.homes.get(f.id.home)?.facts;
+        const d = facts && this.doing(p, facts);
         return {
           ...structuredClone(f),
-          name: `${p.first} ${p.family}`,
+          name: fullName(p),
+          age: p.age,
+          role: d ? this.role(d) : '',
+          where: d ? this.where(d) : null,
           lines: f.diary.map(diaryText).filter((t): t is string => !!t),
         };
       }),
+      out: this.sightings().map((s) => ({ name: fullName(s.person), kind: s.kind, id: s.id })),
+      asked: this.asked,
     };
   }
 }

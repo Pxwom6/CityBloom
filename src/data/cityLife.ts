@@ -12,7 +12,7 @@ export type LifeFeature = 'people' | 'paper' | 'festivals' | 'water' | 'stickers
 
 export const CITY_LIFE: Readonly<Record<LifeFeature, boolean>> = {
   /** 1. Residents with names: the People panel, names in the inspector. */
-  people: false,
+  people: true,
   /** 2. The town newspaper: the newsstand, the notice on screen. */
   paper: false,
   /** 3. Festivals and match days: the City panel's Festivals tab. */

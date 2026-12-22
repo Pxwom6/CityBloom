@@ -1,1 +1,467 @@
 /* The People panel (City Life, feature 1): every rule under `[data-testid='people-panel']` or `.people-…`. */
+
+/* A face stands in a rounded frame, like a photo in an album. */
+.person-face {
+  display: block;
+  flex: none;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 28%;
+  box-shadow: inset 0 0 0 1px rgba(40, 52, 66, 0.12);
+}
+/* They blink, now and then and not together. */
+@media (prefers-reduced-motion: no-preference) {
+  .person-eyes {
+    transform-origin: 32px 33px;
+    animation: people-blink 5.3s infinite;
+  }
+  .people-chip:nth-child(2n) .person-eyes,
+  .people-list li:nth-child(2n) .person-eyes {
+    animation-duration: 6.7s;
+    animation-delay: -2.1s;
+  }
+  .people-chip:nth-child(3n) .person-eyes,
+  .people-list li:nth-child(3n) .person-eyes {
+    animation-duration: 7.9s;
+    animation-delay: -4.4s;
+  }
+  @keyframes people-blink {
+    0%,
+    95.5%,
+    100% {
+      transform: scaleY(1);
+    }
+    97.5% {
+      transform: scaleY(0.08);
+    }
+  }
+}
+
+/* ——— Buttons: the menus' chunky ones, in the panel's rose ——— */
+.people-btn {
+  --rose: #b3426a;
+  --rose-deep: #8c2e50;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.4rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(40, 52, 66, 0.16);
+  transition:
+    transform 90ms var(--ease-out),
+    box-shadow 90ms var(--ease-out);
+}
+.people-btn svg {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.people-btn.primary {
+  border-color: transparent;
+  background: var(--rose);
+  color: #fff;
+  box-shadow: 0 3px 0 var(--rose-deep);
+}
+.people-btn.quiet {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--rose-deep);
+}
+.people-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 transparent;
+}
+@media (hover: hover) {
+  .people-btn:hover {
+    background: #f6f3ea;
+  }
+  .people-btn.primary:hover {
+    background: #c04f77;
+  }
+}
+:is(.people-btn, .people-chip, .people-open, .people-find, .people-back):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* ——— Somebody: a face, a name, a few words ——— */
+.person-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border-radius: 14px;
+  background: var(--color-surface-strong);
+  border: 1px solid var(--color-border);
+}
+.person-card .people-btn {
+  align-self: stretch;
+}
+.person-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.person-top > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.person-name {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  line-height: 1.2;
+}
+.person-role {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+.person-where {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.person-card p,
+.people-diary p {
+  margin: 0;
+  font-size: var(--font-size-sm);
+}
+/* What is on their mind, in a bubble whose tail is at their face. */
+.person-says {
+  position: relative;
+  margin-top: 0.3rem !important;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  background: #fbe9ef;
+  color: #5b1f36;
+  font-weight: 550;
+}
+.person-says::before {
+  content: '';
+  position: absolute;
+  top: -0.42rem;
+  left: 1.45rem;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 3px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.person-with {
+  color: var(--color-text-muted);
+}
+
+/* ——— A home's faces, in a row ——— */
+.people-row {
+  display: flex;
+  gap: 0.15rem;
+  margin: 0 calc(-1 * var(--space-1));
+}
+.people-chip {
+  appearance: none;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 4.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.2rem 0.1rem 0.25rem;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+.people-chip > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.people-chip-face {
+  position: relative;
+}
+.people-chip .person-face,
+.people-more .people-chip-face {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+.people-chip.active {
+  background: #fbe9ef;
+  color: #5b1f36;
+  font-weight: 650;
+}
+.people-chip.active .person-face {
+  box-shadow: 0 0 0 2px #b3426a;
+}
+/* A heart on whoever is followed. */
+.people-chip-face > svg:not(.person-face) {
+  position: absolute;
+  right: -0.3rem;
+  bottom: -0.25rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: #b3426a;
+  stroke: #fff;
+}
+.people-more .people-chip-face {
+  display: grid;
+  place-items: center;
+  border-radius: 28%;
+  background: var(--color-surface-sunken);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+@media (hover: hover) {
+  .people-chip:hover:not(.active) {
+    background: var(--color-surface-sunken);
+  }
+}
+
+/* ——— The panel ——— */
+[data-testid='people-panel'] {
+  --tint-soft: #fbe9ef;
+}
+.people-count {
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+}
+.people-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.people-none {
+  margin: 0;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+.people-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.people-card {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-strong);
+  overflow: hidden;
+}
+.people-open {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.people-open .person-face {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+.people-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.people-text strong {
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+.people-text em {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--radius-pill);
+  background: #b3426a;
+  color: #fff;
+  font-family: var(--font-family);
+  font-size: 0.8125rem;
+  font-style: normal;
+}
+.people-last {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 0.15rem;
+  color: var(--color-text-muted);
+}
+.people-find {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  background: none;
+  color: #8c2e50;
+  cursor: pointer;
+}
+.people-find svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+.people-card.gone .person-face,
+.people-diary .gone {
+  filter: saturate(0.55);
+}
+@media (hover: hover) {
+  :is(.people-open, .people-find):hover {
+    background: #fbe9ef;
+  }
+}
+
+/* ——— A diary ——— */
+.people-diary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.people-back {
+  appearance: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  margin: -0.35rem 0 0 -0.4rem;
+  padding: 0 0.6rem 0 0.4rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #8c2e50;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.people-back svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.people-actions,
+.people-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.people-ask {
+  padding: var(--space-3);
+  border-radius: 12px;
+  background: #fbe9ef;
+}
+.people-ask p {
+  flex: 1 1 100%;
+  font-weight: 650;
+}
+.people-diary h3 {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+/* Ruled paper with a margin, as a diary has. */
+.diary {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) 1.6rem;
+  list-style: none;
+  border-radius: 6px 14px 14px 6px;
+  border: 1px solid var(--color-border);
+  background:
+    linear-gradient(90deg, transparent 0.95rem, #e7a9bd 0.95rem, #e7a9bd calc(0.95rem + 1px), transparent 0),
+    #fffdf6;
+}
+.diary li + li {
+  margin-top: var(--space-3);
+}
+.diary h4 {
+  margin: 0 0 0.15rem;
+  font-size: var(--font-size-sm);
+  color: #8c2e50;
+}
+.diary p {
+  font-size: var(--font-size-md);
+  line-height: 1.45;
+}
+.diary p + p {
+  margin-top: var(--space-1);
+}
+.people-next {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border-radius: 14px;
+  background: #fbe9ef;
+}
+.people-next .people-btn {
+  grid-column: 1 / -1;
+}
+
+/* ——— A name over somebody known, out in the street ——— */
+.people-tags {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* On the map, under every panel and bar. */
+  z-index: 0;
+}
+.people-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  padding: 0.1rem 0.55rem 0.15rem;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 253, 248, 0.94);
+  color: #24303c;
+  font-family: var(--font-display);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+}
+.people-tag.known {
+  background: #b3426a;
+  color: #fff;
+}
+
+/* ——— Phones: presses of 44 px ——— */
+#ui[data-phone] :is(.people-btn, .people-back) {
+  min-height: 44px;
+}
+#ui[data-phone] .people-find {
+  width: 48px;
+}
+#ui[data-phone] .people-chip {
+  min-height: 60px;
+}

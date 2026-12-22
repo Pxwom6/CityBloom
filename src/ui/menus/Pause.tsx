@@ -10,6 +10,7 @@ import type { CameraPose } from '../../render/camera';
 import { formatNumber, useGame, useGameUpdates } from '../hooks';
 import { IconBolt, IconBook, IconCity, IconFolder, IconInstall, IconPause, IconSpeed1 } from '../icons';
 import { ImportInput } from './common';
+import { keptWhile } from './keptWhile';
 import {
   IconBug,
   IconBulb,
@@ -49,90 +50,97 @@ export function PauseMenu() {
               : undefined
         }
       />
-      <nav class="mpause-body" aria-label="Menu">
-        <div class="mpause-go">
-          <button class="mbtn primary mpause-resume" data-testid="pause-resume" onClick={() => game.resume()}>
-            <IconSpeed1 />
-            <span>{running ? 'Back to the city' : 'Resume'}</span>
-          </button>
-          {/* The tutorial left for now (M42) carries on from the step it was on. */}
-          {game.settings.tutorialStep >= 0 && game.settings.tutorialAway && (
+      <nav class="mpause-main" aria-label="Menu">
+        <div class="mpause-body">
+          <div class="mpause-go">
             <button
-              class="mbtn"
-              data-testid="pause-tutorial"
-              onClick={() => {
-                game.continueTutorial();
-                game.resume();
-              }}
+              class="mbtn primary mpause-resume"
+              data-testid="pause-resume"
+              onClick={() => game.resume()}
             >
-              <IconBook />
-              <span>
-                Continue the tutorial <small>step {game.settings.tutorialStep + 1}</small>
-              </span>
+              <IconSpeed1 />
+              <span>{running ? 'Back to the city' : 'Resume'}</span>
             </button>
-          )}
-        </div>
-        <div class="mpause-tiles">
-          {keeps && (
-            <>
+            {/* The tutorial left for now (M42) carries on from the step it was on. */}
+            {game.settings.tutorialStep >= 0 && game.settings.tutorialAway && (
+              <button
+                class="mbtn"
+                data-testid="pause-tutorial"
+                onClick={() => {
+                  game.continueTutorial();
+                  game.resume();
+                }}
+              >
+                <IconBook />
+                <span>
+                  Continue the tutorial <small>step {game.settings.tutorialStep + 1}</small>
+                </span>
+              </button>
+            )}
+          </div>
+          <div class="mpause-tiles">
+            {keeps && (
+              <>
+                <Tile
+                  icon={IconSave}
+                  label="Save city…"
+                  testid="pause-save"
+                  go={() => game.openScreen('save')}
+                />
+                <Tile
+                  icon={IconBolt}
+                  label={game.saving ? 'Saving…' : 'Quick save'}
+                  testid="menu-save"
+                  disabled={game.saving}
+                  go={() => void game.saveTo('quick', 'Quick save')}
+                />
+              </>
+            )}
+            {!inMatch && (
               <Tile
-                icon={IconSave}
-                label="Save city…"
-                testid="pause-save"
-                go={() => game.openScreen('save')}
+                icon={IconFolder}
+                label="Load city…"
+                testid="pause-load"
+                go={() => game.openScreen('load')}
               />
-              <Tile
-                icon={IconBolt}
-                label={game.saving ? 'Saving…' : 'Quick save'}
-                testid="menu-save"
-                disabled={game.saving}
-                go={() => void game.saveTo('quick', 'Quick save')}
-              />
-            </>
-          )}
-          {!inMatch && (
+            )}
             <Tile
-              icon={IconFolder}
-              label="Load city…"
-              testid="pause-load"
-              go={() => game.openScreen('load')}
+              icon={IconSliders}
+              label="Settings"
+              testid="pause-settings"
+              go={() => game.openScreen('settings')}
             />
-          )}
-          <Tile
-            icon={IconSliders}
-            label="Settings"
-            testid="pause-settings"
-            go={() => game.openScreen('settings')}
-          />
-        </div>
-        {!game.net && !game.readOnly && !game.region && <InviteButtons />}
-        <div class="mpause-quiet">
-          {keeps && (
+          </div>
+          {!game.net && !game.readOnly && !game.region && <InviteButtons />}
+          <div class="mpause-quiet">
+            {keeps && (
+              <Quiet
+                icon={IconExport}
+                label="Export to file"
+                testid="pause-export"
+                go={async () => {
+                  if ((await exportSave(await game.client.save())) !== 'cancelled') game.backedUp();
+                }}
+              />
+            )}
+            {!inMatch && (
+              <Quiet
+                icon={IconInstall}
+                label="Import file"
+                testid="pause-import"
+                go={() => file.current?.click()}
+              />
+            )}
+            <Quiet icon={IconBulb} label="Send an idea" testid="pause-submit" go={() => game.openSubmit()} />
             <Quiet
-              icon={IconExport}
-              label="Export to file"
-              testid="pause-export"
-              go={async () => {
-                if ((await exportSave(await game.client.save())) !== 'cancelled') game.backedUp();
-              }}
+              icon={IconBug}
+              label="Report a problem"
+              testid="pause-report"
+              go={() => game.openScreen('report')}
             />
-          )}
-          {!inMatch && (
-            <Quiet
-              icon={IconInstall}
-              label="Import file"
-              testid="pause-import"
-              go={() => file.current?.click()}
-            />
-          )}
-          <Quiet icon={IconBulb} label="Send an idea" testid="pause-submit" go={() => game.openSubmit()} />
-          <Quiet
-            icon={IconBug}
-            label="Report a problem"
-            testid="pause-report"
-            go={() => game.openScreen('report')}
-          />
+          </div>
         </div>
+        {/* Under the rest, which scrolls when it must: the way out is always in sight. */}
         <button class="mpause-quit" data-testid="pause-quit" onClick={() => void game.quitToMenu()}>
           <IconDoor />
           <span>
@@ -232,10 +240,12 @@ function InviteButtons() {
 }
 
 /** The postcard's picture, kept while the menu's own screens (Settings, Save) stand over it. */
-let kept: HTMLCanvasElement | null = null;
+const photo = keptWhile<HTMLCanvasElement>('pause');
 const PHOTO = { width: 960, height: 400, hour: 15 };
 /** Below this many frames a second, two more frames for a picture would hold the menu up. */
 const PHOTO_FPS = 6;
+/** How far before the town the camera is aimed, by its distance. */
+const AIM_BEFORE = 0.16;
 
 /** Where the photographer stands: before the busiest part of town, closer in a smaller one. */
 function photoPose(game: Game): CameraPose {
@@ -244,7 +254,9 @@ function photoPose(game: Game): CameraPose {
   const road = w.netState.nodes.get(w.highway.connect);
   const at = busy ?? { x: (road?.x ?? MAP_SIZE / 2) + 200, z: road?.z ?? MAP_SIZE / 2 };
   const distance = Math.min(620, 260 + Math.sqrt(w.buildings.size) * 9);
-  return { x: at.x, z: at.z, distance, yaw: 0.55, tilt: -0.22 };
+  // Aimed at the ground a little before the town, so it stands above the middle, clear of the words.
+  const [yaw, near] = [0.55, distance * AIM_BEFORE];
+  return { x: at.x + Math.sin(yaw) * near, z: at.z + Math.cos(yaw) * near, distance, yaw, tilt: -0.22 };
 }
 
 /** The top of the menu: "Greetings from" the city, over a photograph of it, with a stamp. */
@@ -252,15 +264,16 @@ function Postcard({ game, title, note }: { game: Game; title: string; note?: str
   const st = game.world.stats;
   const date = dateOf(st.tick);
   const view = useRef<HTMLCanvasElement>(null);
-  const [taken, setTaken] = useState(!!kept);
+  const [taken, setTaken] = useState(!!photo.get());
   useEffect(() => {
     const show = () => {
+      const kept = photo.get();
       if (kept) view.current?.getContext('2d')?.drawImage(kept, 0, 0);
     };
     show();
     // Taken once the menu is up, so pausing is as quick as it was; a slow device keeps the drawn one.
     const timer =
-      !kept && game.fps >= PHOTO_FPS
+      !photo.get() && game.fps >= PHOTO_FPS
         ? setTimeout(() => {
             const c = document.createElement('canvas');
             c.width = PHOTO.width;
@@ -274,15 +287,12 @@ function Postcard({ game, title, note }: { game: Game; title: string; note?: str
             } catch {
               return;
             }
-            kept = c;
+            photo.set(game, c);
             show();
             setTaken(true);
           }, 260)
         : undefined;
-    return () => {
-      clearTimeout(timer);
-      if (!game.screens.includes('pause')) kept = null;
-    };
+    return () => clearTimeout(timer);
   }, []);
   return (
     <header class={`postcard ${taken ? 'taken' : ''}`}>

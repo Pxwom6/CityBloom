@@ -56,22 +56,31 @@ const TABS: { id: SettingsTab; label: string; about: string; icon: Icon }[] = [
   { id: 'controls', label: 'Controls', about: 'Mouse, size, comfort', icon: IconMouse },
 ];
 
-/** The tab Settings opens on, when something asked for one. */
-let wanted: SettingsTab | null = null;
+/** The tab Settings opens on, when something asked for one, and the setting (its test id) it's about. */
+let wanted: { tab: SettingsTab; setting: string | undefined } | null = null;
 
-/** Open Settings at a tab: for anything that says "in Settings" and can take the player there. */
-export function openSettings(game: Game, tab: SettingsTab): void {
-  wanted = tab;
+/**
+ * Open Settings at a tab, and at one setting there: for anything that says "in Settings" and can take the
+ * player to it.
+ */
+export function openSettings(game: Game, tab: SettingsTab, setting?: string): void {
+  wanted = { tab, setting };
   game.openScreen('settings');
 }
 
 export function SettingsScreen() {
   const game = useGameUpdates(100);
-  const [tab, setTab] = useState<SettingsTab>(() => wanted ?? 'graphics');
+  const [tab, setTab] = useState<SettingsTab>(() => wanted?.tab ?? 'graphics');
   const tabs = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const control =
+      wanted?.setting && panel.current?.querySelector<HTMLElement>(`[data-testid="${wanted.setting}"]`);
     wanted = null;
+    if (!control) return;
+    // On a phone it may be far down its tab: brought to the middle, ready for a key press.
+    control.scrollIntoView({ block: 'center' });
+    control.focus({ preventScroll: true });
   }, []);
   const open = (t: SettingsTab) => {
     setTab(t);

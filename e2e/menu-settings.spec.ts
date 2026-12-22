@@ -6,7 +6,9 @@ import { settingsTab } from './ui';
 /**
  * Settings, the pause menu and Report a problem (the menu refresh): every setting still there under its
  * tab, the tabs by keyboard, the interface's size taking hold on letting go of its slider, the postcard
- * with the city's own picture, a report kept while Settings stands over it, and phones both ways up.
+ * with the city's own picture and its words easy to read over snow, a report kept while Settings stands
+ * over it and forgotten when the menu closes, a lesson left without a fuss, and phones both ways up with
+ * the interface small, as it comes and large.
  */
 
 const TABS = ['graphics', 'sound', 'game', 'controls'] as const;
@@ -57,7 +59,10 @@ async function settled(page: Page): Promise<void> {
   });
 }
 
-/** What runs off the screen, is under 44 px to press (on a phone) or has its words cut. */
+/**
+ * What runs off the screen, is under 44 px to press (on a phone), has its words cut or running out of
+ * their button or card, or lies over something else's words.
+ */
 async function misfits(page: Page): Promise<string[]> {
   await settled(page);
   return page.evaluate(() => {
@@ -76,6 +81,31 @@ async function misfits(page: Page): Promise<string[]> {
       if (onPhone && r.height < 43.5) out.push(`${who} is ${r.height.toFixed(1)} px tall`);
       if (el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1)
         out.push(`${who} has its words cut`);
+    }
+    // Every line of words, where it really is.
+    const lines: { el: Element; r: DOMRect; words: string }[] = [];
+    const walk = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const el = walk.currentNode.parentElement!;
+      const words = walk.currentNode.textContent!.trim();
+      // (Not the postmark's; nor a phone's Back, whose word is only for screen readers.)
+      if (!words || el.closest('svg') || el.offsetWidth <= 1) continue;
+      const range = document.createRange();
+      range.selectNodeContents(walk.currentNode);
+      for (const r of range.getClientRects()) if (r.width > 1) lines.push({ el, r, words });
+    }
+    const over = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+    for (const { el, r, words } of lines) {
+      const card = (el.closest('button, label, .mset-row, .postcard') ?? screen).getBoundingClientRect();
+      if (r.left < card.left - 0.5 || r.right > card.right + 0.5) out.push(`"${words}" runs out of its box`);
+      for (const slider of screen.querySelectorAll('.mset-slider'))
+        if (!slider.contains(el) && over(slider.getBoundingClientRect(), r))
+          out.push(`a slider lies over "${words}"`);
+      const mark = screen.querySelector('.postcard-stamp > svg');
+      if (mark && el.closest('.postcard-words') && over(mark.getBoundingClientRect(), r))
+        out.push(`the postmark lies over "${words}"`);
     }
     return out;
   });
@@ -140,6 +170,35 @@ test('Settings: every setting under its tab, the keys, and the size of the inter
   errs.check();
 });
 
+/** How white words stand out against what is really behind them (their shadow not counted), at the least. */
+async function whiteOn(page: Page, selector: string): Promise<number> {
+  const box = (await page.locator(selector).boundingBox())!;
+  const bare = await page.addStyleTag({
+    content: '.postcard-words * { color: transparent !important; text-shadow: none !important }',
+  });
+  const png = (await page.screenshot({ clip: box, scale: 'css' })).toString('base64');
+  await bare.evaluate((el) => (el as Element).remove());
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    const f = (v: number) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    let least = 21;
+    for (let i = 0; i < d.length; i += 4)
+      least = Math.min(
+        least,
+        1.05 / (0.2126 * f(d[i]!) + 0.7152 * f(d[i + 1]!) + 0.0722 * f(d[i + 2]!) + 0.05),
+      );
+    return least;
+  }, png);
+}
+
 test('The pause menu: a postcard of the city, and a report kept while Settings is open', async ({ page }) => {
   test.setTimeout(300_000);
   const errs = watchErrors(page);
@@ -195,7 +254,48 @@ test('The pause menu: a postcard of the city, and a report kept while Settings i
   await page.getByTestId('shell-back').click();
   await page.getByTestId('pause-resume').click();
   await expect(menu).toHaveCount(0);
+
+  // The menu closed from a screen over it (Settings starts the tutorial): next time the report is empty
+  // and the photograph is taken afresh.
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('pause-report').click();
+  await page.getByTestId('report-note').fill('Old words from before');
+  await page.getByTestId('report-shot').check();
+  await page.getByTestId('report-what').click();
+  await page.getByTestId('report-settings').click();
+  await page.getByTestId('restart-tutorial').click();
+  await expect(menu).toHaveCount(0);
+  await page.getByTestId('menu-button').click();
+  await expect(menu).toBeVisible();
+  await page.getByTestId('pause-report').click();
+  await expect(page.getByTestId('report-note')).toHaveValue('');
+  await expect(page.getByTestId('report-shot')).not.toBeChecked();
+  await page.getByTestId('shell-back').click();
+
+  // Its words are easy to read whatever the photograph is of: here, nothing but snow.
+  await menu.locator('canvas').evaluate((c) => {
+    const ctx = (c as HTMLCanvasElement).getContext('2d')!;
+    ctx.fillStyle = '#eef1f5';
+    ctx.fillRect(0, 0, 960, 400);
+    document.querySelector('.postcard')!.classList.add('taken');
+  });
+  await expect(menu.locator('canvas')).toHaveCSS('opacity', '1');
+  for (const line of ['.postcard-words > span', '.postcard-words strong', '.postcard-words p'])
+    expect(await whiteOn(page, line), `${line} over snow`).toBeGreaterThanOrEqual(4.5);
   errs.check();
+});
+
+test('Leaving a lesson goes straight to the main menu: a practice town has nothing to save', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await skipGraphicsCheck(page);
+  await page.goto('./?lesson=traffic');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+  await page.getByTestId('menu-button').click();
+  await expect(page.getByTestId('pause-quit')).toContainText('A practice town isn’t autosaved.');
+  await page.getByTestId('pause-quit').click();
+  await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 120_000 });
 });
 
 for (const orient of ['portrait', 'landscape'] as const) {
@@ -215,13 +315,24 @@ for (const orient of ['portrait', 'landscape'] as const) {
       await page.evaluate(() => window.__game!.setSettings({ tutorialStep: 4, tutorialAway: true }));
       await page.getByTestId('menu-button').tap();
       await expect(page.getByTestId('pause-tutorial')).toContainText('step 5');
-      expect(await misfits(page), 'pause menu, a tutorial waiting').toEqual([]);
-      await expect(page.getByTestId('pause-quit')).toBeInViewport({ ratio: 1 });
+      // At every size of the interface the words stay in their buttons and off each other, and the way
+      // out stays in sight (what doesn't fit scrolls above it).
+      const sizes = [0.8, 1.2, 1.4, 1];
+      const size = (uiScale: number) =>
+        page.evaluate((s) => window.__game!.setSettings({ uiScale: s }), uiScale);
+      for (const s of sizes) {
+        await size(s);
+        expect(await misfits(page), `pause menu, a tutorial waiting, at ${s}`).toEqual([]);
+        await expect(page.getByTestId('pause-quit'), `the way out at ${s}`).toBeInViewport({ ratio: 1 });
+      }
       await page.getByTestId('pause-settings').tap();
-      for (const tab of TABS) {
-        await settingsTab(page, tab);
-        for (const id of SETTINGS[tab]) await expect(page.getByTestId(id), `${tab}: ${id}`).toBeVisible();
-        expect(await misfits(page), tab).toEqual([]);
+      for (const s of sizes) {
+        await size(s);
+        for (const tab of TABS) {
+          await settingsTab(page, tab);
+          for (const id of SETTINGS[tab]) await expect(page.getByTestId(id), `${tab}: ${id}`).toBeVisible();
+          expect(await misfits(page), `${tab} at ${s}`).toEqual([]);
+        }
       }
       await page.getByTestId('shell-back').tap();
       await page.getByTestId('pause-report').tap();
@@ -230,8 +341,14 @@ for (const orient of ['portrait', 'landscape'] as const) {
       // A switch keeps its shape: a phone's rule for tick boxes once squashed it to a 20 px square.
       const knob = (await page.getByTestId('report-shot').boundingBox())!;
       expect(knob.width / knob.height).toBeGreaterThan(1.5);
-      expect(await misfits(page), 'report').toEqual([]);
-      await expect(page.getByTestId('report-send')).toBeInViewport({ ratio: 1 });
+      for (const s of sizes) {
+        await size(s);
+        expect(await misfits(page), `report at ${s}`).toEqual([]);
+        await expect(page.getByTestId('report-send'), `Send at ${s}`).toBeInViewport({ ratio: 1 });
+      }
+      // Its link to one switch in Settings brings that switch into sight.
+      await page.getByTestId('report-settings').tap();
+      await expect(page.getByTestId('set-crash-reports')).toBeInViewport({ ratio: 1 });
     });
   });
 }

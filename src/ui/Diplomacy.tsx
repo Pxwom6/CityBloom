@@ -9,7 +9,6 @@ import {
   DIPLOMACY,
   MIN_MONEY,
   QUARTERS,
-  TERM_KINDS,
   TERM_NAMES,
   termProblem,
   type DeclaredScale,
@@ -20,14 +19,18 @@ import { PERSONALITY, type Personality } from '../data/war';
 import { WEARINESS } from '../data/warEconomy';
 import type { Command } from '../sim/commands';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
-import { TICKS_PER_HOUR, dateOf, formatDate } from '../sim/time';
-import { formatMoney, formatNumber, useGameUpdates } from './hooks';
+import { TICKS_PER_HOUR, calendarSpan, dateOf, formatDate } from '../sim/time';
+import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
 import { FriendsDiplomacy } from './DiplomacyFriends';
+import { TERM_HINTS, firstTerm, openTerms } from './termsView';
+import { pactLeft } from './warView';
 import { scaleHint, scaleName, termPayer, warScoreLine } from './warWords';
 
 type Neighbour = DiplomacySummary['neighbours'][number];
 
 const hoursLeft = (until: number, now: number) => Math.max(0, Math.ceil((until - now) / TICKS_PER_HOUR));
+/** The same, as the calendar counts it: hours under a day and night, then months. */
+const span = (until: number, now: number) => calendarSpan(hoursLeft(until, now));
 export const relationWord = (r: number) =>
   r >= 50 ? 'friendly' : r >= 20 ? 'warm' : r > -20 ? 'wary' : r > -50 ? 'cold' : 'hostile';
 
@@ -72,9 +75,9 @@ function Weariness({ now }: { now: number }) {
         {w.cheer < 0 && <>Approval −{points(w.cheer)} points. </>}
         {w.growth < 0 && <>Homes are tired of war and grow less happily. </>}
         {w.perDay > 0
-          ? `Rising about ${(w.perDay * 100).toFixed(1)} a day while a war goes on.`
+          ? `Rising about ${(w.perDay * 100).toFixed(1)} a month while a war goes on.`
           : w.perDay < 0
-            ? `Fading about ${(-w.perDay * 100).toFixed(1)} a day in peace.`
+            ? `Fading about ${(-w.perDay * 100).toFixed(1)} a month in peace.`
             : ''}
         {w.recovery && (
           <span class="dip-good" data-testid="dip-recovery">
@@ -155,6 +158,7 @@ export function Diplomacy() {
   } | null>(null);
   const [declaring, setDeclaring] = useState<number | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
+  const order = useOneOrder();
   if (!d) return null;
   const now = game.world.displayTick;
   /**
@@ -172,7 +176,7 @@ export function Diplomacy() {
         at,
         text: `${r.reason}. Your reputation will suffer, and its allies will turn against the city.`,
         yes,
-        go: () => void run({ ...cmd, breakPact: true } as Command, at, { yes, after }),
+        go: () => put({ ...cmd, breakPact: true } as Command, at, { yes, after }),
       });
       return false;
     }
@@ -180,6 +184,8 @@ export function Diplomacy() {
     if (r.ok) after?.();
     return r.ok;
   };
+  // From a button: one order at a time, so a double click signs, pays or breaks a pact once.
+  const put = (...a: Parameters<typeof run>) => void order.send(() => run(...a));
   const open = (to: number, terms: Term[], mode: BuilderMode, counters?: number) => {
     setAsked(null);
     setBuilder({ to, terms, mode, n: ++openings, ...(counters !== undefined ? { counters } : {}) });
@@ -218,7 +224,7 @@ export function Diplomacy() {
             {d.neutral
               ? 'Neutral: no wars, no raids of the city’s own; friends may not raid it, neighbours seldom do.'
               : d.leaving !== null
-                ? `Leaving neutrality: the city may strike in ${hoursLeft(d.leaving, now)} hours.`
+                ? `Leaving neutrality: the city may strike in ${span(d.leaving, now)}.`
                 : d.allowed
                   ? `Up to ${d.allowed === 'total' ? 'total war' : d.allowed === 'war' ? 'war' : 'skirmishes'} allowed.`
                   : 'War is off.'}
@@ -226,7 +232,7 @@ export function Diplomacy() {
           <button
             class="btn"
             data-testid="dip-neutral"
-            onClick={() => void run({ type: 'setNeutral', on: !d.neutral }, 'standing')}
+            onClick={() => put({ type: 'setNeutral', on: !d.neutral }, 'standing')}
           >
             {d.neutral ? 'Leave neutrality' : 'Stand neutral'}
           </button>
@@ -255,7 +261,7 @@ export function Diplomacy() {
                   {now < w.opens
                     ? `It opens in ${hoursLeft(w.opens, now)} hours.`
                     : warScoreLine(w.score, w.battles)}
-                  {w.ceasefire !== null && ` Ceasefire for ${hoursLeft(w.ceasefire, now)} more hours.`}
+                  {w.ceasefire !== null && ` Ceasefire for ${span(w.ceasefire, now)} more.`}
                   {w.helpers.length > 0 &&
                     ` ${w.helpers.join(' and ')} fight${w.helpers.length === 1 ? 's' : ''} at the city’s side.`}
                 </p>
@@ -268,8 +274,8 @@ export function Diplomacy() {
                 )}
                 {w.capitulated?.by === 'them' && (
                   <p class="dip-good">
-                    {w.name} has capitulated. Set the terms within {hoursLeft(w.capitulated.until, now)}{' '}
-                    hours, or peace with reparations stands.{' '}
+                    {w.name} has capitulated. Set the terms within {span(w.capitulated.until, now)}, or peace
+                    with reparations stands.{' '}
                     <button
                       class="btn primary"
                       data-testid={`dip-impose-${w.with}`}
@@ -308,13 +314,14 @@ export function Diplomacy() {
                   <li key={k}>{t}</li>
                 ))}
               </ul>
-              <p class="muted">Open for {hoursLeft(p.expires, now)} more hours.</p>
+              <p class="muted">Open for {span(p.expires, now)} more.</p>
               <div class="dip-actions">
                 <button
                   class="btn primary"
                   data-testid={`dip-accept-${p.id}`}
+                  disabled={order.busy}
                   onClick={() =>
-                    void run({ type: 'answerProposal', proposal: p.id, accept: true }, `prop-${p.id}`)
+                    put({ type: 'answerProposal', proposal: p.id, accept: true }, `prop-${p.id}`)
                   }
                 >
                   Accept
@@ -337,7 +344,7 @@ export function Diplomacy() {
                   class="btn"
                   data-testid={`dip-refuse-${p.id}`}
                   onClick={() =>
-                    void run({ type: 'answerProposal', proposal: p.id, accept: false }, `prop-${p.id}`)
+                    put({ type: 'answerProposal', proposal: p.id, accept: false }, `prop-${p.id}`)
                   }
                 >
                   Refuse
@@ -360,7 +367,7 @@ export function Diplomacy() {
                 </span>
                 <button
                   class="btn"
-                  onClick={() => void run({ type: 'withdrawProposal', proposal: p.id }, `out-${p.id}`)}
+                  onClick={() => put({ type: 'withdrawProposal', proposal: p.id }, `out-${p.id}`)}
                 >
                   Take back
                 </button>
@@ -415,7 +422,7 @@ export function Diplomacy() {
                   <strong>{p.name}</strong>: {p.text}
                   <small class="muted">
                     {p.left !== null && ` · ${p.left} months to go, ${p.paid ?? 0} paid`}
-                    {p.until !== null && ` · ${hoursLeft(p.until, now)} hours left`}
+                    {p.until !== null && ` · ${pactLeft(hoursLeft(p.until, now))}`}
                     {p.amount !== null && p.term.k === 'occupy' && ` · ${formatMoney(p.amount)} a month`}
                     {p.imposed && ' · imposed'}
                   </small>
@@ -424,7 +431,8 @@ export function Diplomacy() {
                   <button
                     class="btn"
                     data-testid={`dip-buyback-${p.id}`}
-                    onClick={() => void run({ type: 'buyBack', pact: p.id }, `pact-${p.id}`)}
+                    disabled={order.busy}
+                    onClick={() => put({ type: 'buyBack', pact: p.id }, `pact-${p.id}`)}
                   >
                     Buy back · {formatMoney(p.buyBack)}
                   </button>
@@ -433,7 +441,7 @@ export function Diplomacy() {
                     class="btn"
                     data-testid={`dip-end-${p.id}`}
                     title={p.breaks ? 'Ending it breaks the city’s word' : 'End it'}
-                    onClick={() => void run({ type: 'endPact', pact: p.id }, `pact-${p.id}`)}
+                    onClick={() => put({ type: 'endPact', pact: p.id }, `pact-${p.id}`)}
                   >
                     End
                   </button>
@@ -511,6 +519,7 @@ function NeighbourRow({
   const [picked, setScale] = useState<DeclaredScale>('war');
   const scale: DeclaredScale = rising ? 'total' : d.allowed === 'total' ? picked : 'war';
   const [reason, setReason] = useState('');
+  const order = useOneOrder();
   const atWar = d.wars.some((w) => w.with === n.id);
   const canDeclare = !n.declare || n.breaks;
   return (
@@ -580,7 +589,12 @@ function NeighbourRow({
             The war opens {DIPLOMACY.warningHours} hours after it’s declared. {n.name}’s allies may come to
             its side.
           </p>
-          <button class="btn danger" data-testid="dip-declare-go" onClick={() => void send(scale, reason)}>
+          <button
+            class="btn danger"
+            data-testid="dip-declare-go"
+            disabled={order.busy}
+            onClick={() => order.send(() => send(scale, reason))}
+          >
             {rising ? `Rise against ${n.name}` : `Declare war on ${n.name}`}
           </button>
         </div>
@@ -597,6 +611,7 @@ function blankTerm(
   district: number | undefined,
   town?: number,
   payer: 'us' | 'them' = 'them',
+  side: 'us' | 'them' = 'them',
 ): Term {
   const amount = Math.max(500, Math.round((payerTaxes * 0.1) / 100) * 100);
   switch (k) {
@@ -607,10 +622,10 @@ function blankTerm(
     case 'tribute':
       return { k, payer, amount, months: 12 };
     case 'dmz':
-      return { k, side: 'them', months: 12 };
+      return { k, side, months: 12 };
     case 'occupy':
     case 'release':
-      return { k, side: 'them', district: district ?? 1 };
+      return { k, side, district: district ?? 1 };
     case 'nonAggression':
       return { k, months: 24 };
     case 'liberate':
@@ -649,12 +664,16 @@ function TermsBuilder({
   const game = useGameUpdates(500);
   const d = game.world.stats.war?.diplomacy;
   const [terms, setTerms] = useState<Term[]>(initial);
-  const [kind, setKind] = useState<TermKind>('peace');
+  const [picked, setKind] = useState<TermKind | null>(null);
+  const order = useOneOrder();
   const ref = useRef<HTMLElement>(null);
   // Opened from further down the tab: brought into view.
   useEffect(() => ref.current?.scrollIntoView?.({ block: 'nearest' }), []);
   if (!d) return null;
   const theirs = d.neighbours.find((n) => n.id === to);
+  // Only the terms that can stand with this neighbour now, starting on the likeliest.
+  const open = openTerms(d, to, terms);
+  const kind = picked && open.includes(picked) ? picked : firstTerm(open);
   const districts = [...game.world.districts.values()];
   /** The towns this neighbour holds as its subjects (a scenario's): the ones a Liberation term can free. */
   const subjects = d.neighbours.filter((x) => x.subjectOf === to);
@@ -807,7 +826,7 @@ function TermsBuilder({
           value={kind}
           onChange={(e) => setKind((e.target as HTMLSelectElement).value as TermKind)}
         >
-          {TERM_KINDS.map((k) => (
+          {open.map((k) => (
             <option key={k} value={k}>
               {TERM_NAMES[k]}
             </option>
@@ -825,14 +844,22 @@ function TermsBuilder({
           onClick={() => {
             // (A city offering peace in a war it is losing pays, by its own taxes.)
             const payer = termPayer(mode, d.wars.find((w) => w.with === to)?.score);
+            // The side a term can still be about: a district held, a border not yet cleared.
+            const side =
+              (kind === 'release' && !choices(kind, 'them').length) ||
+              (kind === 'dmz' &&
+                d.pacts.some((p) => p.with === to && p.term.k === 'dmz' && p.term.side === 'them'))
+                ? 'us'
+                : 'them';
             setTerms([
               ...terms,
               blankTerm(
                 kind,
                 payer === 'us' ? d.taxes : (theirs?.taxes ?? d.taxes),
-                kind === 'occupy' || kind === 'release' ? choices(kind, 'them')[0]?.id : undefined,
+                kind === 'occupy' || kind === 'release' ? choices(kind, side)[0]?.id : undefined,
                 subjects[0]?.id,
                 payer,
+                side,
               ),
             ]);
           }}
@@ -840,12 +867,15 @@ function TermsBuilder({
           Add term
         </button>
       </div>
+      <p class="muted" data-testid="dip-term-hint">
+        {TERM_HINTS[kind]}
+      </p>
       <div class="dip-actions">
         <button
           class="btn primary"
           data-testid="dip-send"
-          disabled={!terms.length}
-          onClick={() => void onSend(terms)}
+          disabled={!terms.length || order.busy}
+          onClick={() => order.send(() => onSend(terms))}
         >
           {mode === 'impose' ? `Impose on ${name}` : `Send to ${name}`}
         </button>

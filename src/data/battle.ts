@@ -73,6 +73,8 @@ export const WAR_DAMAGE = {
   civicHours: 48,
   wreckHours: 96,
   roadHours: 12,
+  /** What a power plant hit in a raid still gives while it is repaired (one raid used to black out a town). */
+  plantOutput: 0.5,
 } as const;
 
 /** Travel between cities (game hours, before modifiers), by route. */

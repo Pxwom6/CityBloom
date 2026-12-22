@@ -3450,3 +3450,13 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   comes back once. If no word ever comes it goes back too: the other way would lose the player's money.
 - *A place in a room is kept in this browser behind a Web Lock*, so a host who closes the tab comes back as the host and
   two tabs are still two players. A reload in a match returns to its place with an empty map: match cities are not saved.
+- *A raid wiped out with under half its targets down reads as beaten off* (`src/sim/battle/reading.ts`): a player who
+  knocked out every raider was told they had lost. The battle's own outcome stays as it was, because replays and both
+  friends' pages depend on it. In a friends' war the defender's page sends that reading in the message it already sent,
+  and the room alone keeps the score, so pages a version apart still share one. A wiped-out force takes no seat of power.
+- *A power plant hit in a raid keeps half its output while it is repaired* (one raid blacked out a town); sabotage, bombs
+  and floods still close it. It makes the war a little easier: 7 buildings lost in 20 years became 3 for the careful mayor.
+- *A computer neighbour declares only a limited war on a city under 3,000 residents or two years old*, unless that city
+  has fired the bomb. The neighbours' dice are untouched.
+- *A battle's two colours are kept clearly apart*: the player's stays, the enemy's changes when they are too close. Units
+  keep lanes and drive round wrecks in the drawing only.

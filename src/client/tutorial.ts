@@ -563,7 +563,7 @@ export const TIPS: Tip[] = [
     id: 'trial',
     text:
       'A new unit is a prototype until it has been tried: a proving ground runs its trial (half its price, ' +
-      'a day or two). Boats need a naval yard for theirs. Once it passes, train it as any other.',
+      'a few months). Boats need a naval yard for theirs. Once it passes, train it as any other.',
     when: (g) => (g.world.stats.war?.research?.prototypes.length ?? 0) > 0,
   },
   {
@@ -601,7 +601,7 @@ export const TIPS: Tip[] = [
   {
     id: 'dome',
     text:
-      'The dome shield charges for ten days, then rises over the city when a battle comes (or only for one ' +
+      'The dome shield charges for ten months, then rises over the city when a battle comes (or only for one ' +
       'that brings a superweapon: set its mode in its inspector) and soaks the blows until it pops.',
     when: (g) => !!g.world.stats.war?.supers?.dome,
   },
@@ -616,7 +616,7 @@ export const TIPS: Tip[] = [
     id: 'incident',
     text:
       'A spy was caught: an incident. Your own caught abroad costs reputation and the neighbour’s goodwill; ' +
-      'one of theirs caught here lets you declare war on them without losing face for a few days.',
+      'one of theirs caught here lets you declare war on them without losing face for a while.',
     when: (g) => (g.world.stats.war?.intel?.results ?? []).some((r) => /caught/.test(r.text)),
   },
   // Investments and the war economy (M38).
@@ -640,7 +640,7 @@ export const TIPS: Tip[] = [
     text:
       'A long war wears your people down: war weariness costs approval, and past half, homes grow less ' +
       'happily. Losing a war or being raided tires them faster. Peace lets it fade, and a war ended well ' +
-      'brings a few days of good cheer (the Diplomacy tab shows it).',
+      'brings a few months of good cheer (the Diplomacy tab shows it).',
     when: (g) => (g.world.stats.war?.economy?.weariness.value ?? 0) >= 0.25,
   },
   {

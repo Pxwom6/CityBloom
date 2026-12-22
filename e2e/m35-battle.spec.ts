@@ -125,14 +125,42 @@ test('M35: a neighbour’s raid comes with a countdown and the siren, is fought 
   await expect(page.getByTestId('raid-eta')).toHaveText(/0:[0-5]\d/);
   await expect.poll(() => page.evaluate(() => window.__game!.getAudio().played.raid ?? 0)).toBeGreaterThan(0);
   await shot(page, 'm35-countdown');
+  // The warning leads to the raid on the war room's map, and a second click doesn't shut it.
+  await page.getByTestId('raid-chip').click();
+  await expect(page.getByTestId('war-incoming')).toContainText(/is sending \d+ units? against/);
+  await expect(page.getByTestId('token-incoming')).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.getByTestId('raid-chip').click();
+  await expect(page.getByTestId('token-incoming')).toBeVisible();
+  await page.getByTestId('war-room').getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByTestId('war-room')).toHaveCount(0);
   // The raid arrives and is fought here.
   await page.evaluate(() => window.__game!.advance(60));
   await expect(page.getByTestId('battle-bar')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('raid-chip')).toContainText('Battle');
   await page.evaluate(() => window.__game!.advance(60));
+  // The street names go under the bar.
+  const layers = await page.evaluate(() =>
+    ['.battle-bar', '.street-labels'].map((q) => Number(getComputedStyle(document.querySelector(q)!).zIndex)),
+  );
+  expect(layers[0]).toBeGreaterThan(layers[1]!);
   await page.getByTestId('battle-follow').click();
+  await expect(page.getByTestId('battle-follow')).toHaveAttribute('aria-pressed', 'true');
   await frames(page, 4);
   await shot(page, 'm35-raid');
+  // The camera stays with the raiders as they come on (it flew to them once, and they drove off).
+  for (let k = 0; k < 4; k++) {
+    await page.evaluate(() => window.__game!.advance(10));
+    await frames(page, 3);
+    const off = await page.evaluate(() => {
+      const g = window.__game!;
+      const f = g.getUnits().filter((u) => u.doing === 'battle' && u.id < 0);
+      if (!g.getBattle().frame || !f.length) return 0;
+      const c = g.getCamera();
+      return Math.min(...f.map((u) => Math.hypot(u.x - c.x, u.z - c.z)));
+    });
+    expect(off).toBeLessThan(60);
+  }
   for (let k = 0; k < 60; k++) {
     const b = await page.evaluate(async () => {
       await window.__game!.advance(60);

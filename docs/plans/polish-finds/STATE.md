@@ -55,3 +55,21 @@ first-hour (DONE coding, dbecfeba): run m42-tutorial first, then m42-learn, m11-
 All six menu groups handed in (branches menus-*); reviews done: settings, scenarios, start; going: friends, challenge, main; corrections going: start, settings, scenarios. After 22:00: Workflow({scriptPath: <session>/workflows/scripts/menu-refresh-wf_89845eca-731.js, resumeFromRunId: "wf_89845eca-731"}) if it was cut off; check `git log`/status in each worktree first.
 Joined branch polish-next (wt-tests): first-hour + fast-hands; its e2e run is t1/progress.log, second goes after it (t1/again.txt). ui-labels failed there: look at it.
 Then: merge menus into polish, wire multiplayer/fast-hands/words items (see above), resume fixers (order above), new fixer for slow-devices finds, retake scenario pictures, every test, docs, PR.
+t1 result 19:05: 21 of 26 sets pass; second goes running (t1/progress.log). LOOK AT after 22:00 on polish-next: m49-phone 3 failed (the question card after a tap never came, iphone landscape first), fast-hands (double click on Build it built no road), ui-labels (restart-tutorial from Settings: no card; paused new city or fold?), m10 (waits for the map legend's button: the ore map now goes with its tool, so the spec is out of date), m42-tutorial (spec fixed, in second goes).
+
+# 23 Dec run: merged into polish so far: first-hour, fast-hands, ground, weather. Resumed: multiplayer, phones, words-sound, traffic, big-city. Waiting: war, slow-devices (no fixer yet).
+Wire after the menus merge: Saves.tsx saveFromScreen + isAutosave; Settings.tsx SOFTEN_FLASHES_HINT; Match/Friends (multiplayer); percent + challengeWords (words); closePanel tidy.
+- iCloud syncs ~/Documents: it leaves "name 2" copies in .git (refs, indexes), dist-test and the worktrees. Harmless so far (GitHub has everything), but tell the owner: move the project out of Documents, or turn off Desktop & Documents sync. Don't delete the copies without asking. Merged into polish 23:4x: menus start, scenarios, challenge, friends, settings; wired saveFromScreen, SOFTEN_FLASHES_HINT, closePanel. Left: menus-main (correct running).
+
+# 23:55, 22 Dec: STATE (read this first)
+In polish (1d428dc3): first-hour, fast-hands, ground, weather, words-sound, multiplayer (80 finds) and menus start, scenarios, challenge, friends, settings, all wired up (saveFromScreen, isAutosave, SOFTEN_FLASHES_HINT, percent, challengeWords, matchWords, chat, closePanel).
+Still out: menus-main (workflow wf_89845eca-731, correct:main), polish-traffic, polish-war, polish-big-city, polish-phones, polish-slow (agent a93f198ae9413156d).
+Tests: t2 33/35 (both since fixed), t3 running (t3/progress.log): polish-ground "city limit is one line" STILL fails under cloud: look at the picture, water glints or a real second line?
+Then: merge the rest one by one (tsc + near unit tests + DECISIONS each), final pictures of every menu to the owner, retake scenario previews, clear unused CSS in main.css, README/CLAUDE/PROGRESS, full unit suite, whole e2e on the GPU, playthroughs, xbrowser; weekly-challenge question from big-city; PR "Fit and finish" from polish into main (never merge). Tell the owner about iCloud. Then City Life (docs/plans/city-life.md). Alarm at 03:07.
+TRAFFIC HOOK after polish-traffic merges: war-fix/traffic-hook.patch (4 steps in the war report). war MERGED.
+
+# 00:25, 23 Dec
+War MERGED (39979ed7): 94 finds in. t3 23/24, the city limit spec since fixed and passing (e4cb7449). t4 running: war sets + phase 5 finale parts 1 to 3 (t4/progress.log, task biys54q3d).
+City Life's foundation started: agent a5da7af6ab3edc489, branch city-life on polish (save v35, data files, flags off, docs/plans/city-life-parts.md). The six feature agents start only after it reports.
+Still out: menus-main (correct:main), polish-traffic a935129a4234ce97e, polish-big-city a468c50c2765a2f42 (its tip bbcb4d5f rewrites FOUR GOLDENS: read why, and settle the weekly challenge question, before merging), polish-phones a03382ad5c2055f2f (conflict expected in RaidChip: keep its chip-in spans and openWarRoom('map')), polish-slow a93f198ae9413156d.
+Alarms: 03:07 and 08:07.

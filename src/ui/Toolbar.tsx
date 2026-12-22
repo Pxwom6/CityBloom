@@ -18,6 +18,7 @@ import { TRAM, TRANSIT } from '../data/balance';
 import { POLICY, type PolicyId } from '../data/policies';
 import { districtColour } from '../client/districtView';
 import { MAPS } from '../client/overlay';
+import { onBuildMenu } from '../client/buildMenu';
 import {
   IconMilitary,
   IconBolt,
@@ -80,7 +81,11 @@ interface TipContent {
   key?: string;
 }
 
-function Tip({ tip, children }: { tip: TipContent; children: ComponentChildren }) {
+/**
+ * A tooltip over a button. `quiet`: the button's own options are open just above it, where the tooltip
+ * would cover them, so a mouse over it opens none (a long press by touch asks for it, and gets it).
+ */
+function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; children: ComponentChildren }) {
   const [open, setOpen] = useState(false);
   const tipRef = useRef<HTMLSpanElement>(null);
   // By touch (M49) a tooltip opens on a long press, not on a tap (a tap's made-up mouse events
@@ -99,6 +104,10 @@ function Tip({ tip, children }: { tip: TipContent; children: ComponentChildren }
     const r = el.getBoundingClientRect();
     el.style.setProperty('--tip-shift', `${tipShift(r.left, r.right, window.innerWidth)}px`);
   }, [open]);
+  // Options opened by a key while the mouse is over the button.
+  useLayoutEffect(() => {
+    if (quiet) setOpen(false);
+  }, [quiet]);
   const endPress = () => {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
@@ -106,10 +115,11 @@ function Tip({ tip, children }: { tip: TipContent; children: ComponentChildren }
   return (
     <span
       class="tip-anchor"
-      onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(true)}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && !quiet && setOpen(true)}
       onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)}
       onPointerDown={(e) => {
-        if (e.pointerType === 'mouse') return;
+        // Pressed: read by now, and what the press opens is under it. Coming back to the button shows it.
+        if (e.pointerType === 'mouse') return setOpen(false);
         endPress();
         opened.current = false;
         const show = () => {
@@ -181,9 +191,11 @@ export function ToolButton(props: {
   children: ComponentChildren;
   disabled?: boolean;
   class?: string;
+  /** Its options are open above it (see `Tip`). */
+  quiet?: boolean;
 }) {
   return (
-    <Tip tip={props.tip}>
+    <Tip tip={props.tip} quiet={props.quiet}>
       <button
         class={`tool-btn ${props.active ? 'active' : ''} ${props.class ?? ''}`}
         data-testid={props.id}
@@ -318,28 +330,29 @@ export function Toolbar() {
   // Unlocks go by the highest population reached (and the unlock-all cheat / sandbox).
   const pop = game.world.stats.unlockAll ? Infinity : game.world.stats.peak;
   const use = (id: ToolId) => tools.toggle(id);
-  const [mapsOpen, setMapsOpen] = useState(false);
-  const [disastersOpen, setDisastersOpen] = useState(false);
+  // Which menu is open is the game's to know (`Game.popup`), so Escape and a phone's Back close it.
+  const mapsOpen = game.popup === 'maps';
+  const disastersOpen = game.popup === 'disasters';
+  const closePopup = () => game.openPopup(null);
   // Phones (M49): one row along the bottom; Build and More open sheets above it.
   const phone = isPhone();
-  const [sheet, setSheet] = useState<'build' | 'more' | null>(null);
+  const sheet = game.popup === 'build' || game.popup === 'tools' ? game.popup : null;
   // On a phone, panels open as sheets above the bar and whatever options sit on it: they're placed
-  // by its height as it stands (M49).
+  // by its height as it stands (M49). On a bigger screen only the notices are (`--toolbar-stack`): they
+  // came up over the options of the tool in hand.
   const wrap = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = wrap.current;
     const ui = document.getElementById('ui');
-    if (!el || !ui || !phone) {
-      ui?.style.removeProperty('--toolbar-height');
-      return;
-    }
-    const fit = () => ui.style.setProperty('--toolbar-height', `${el.offsetHeight}px`);
+    if (!el || !ui) return;
+    const height = phone ? '--toolbar-height' : '--toolbar-stack';
+    const fit = () => ui.style.setProperty(height, `${el.offsetHeight}px`);
     fit();
     const watch = new ResizeObserver(fit);
     watch.observe(el);
     return () => {
       watch.disconnect();
-      ui.style.removeProperty('--toolbar-height');
+      ui.style.removeProperty(height);
     };
   }, [phone]);
   // A phone's options rows scroll sideways: each says which way there is more (`data-more`, which
@@ -561,7 +574,13 @@ export function Toolbar() {
               onClick={() => tools.zone.setZone(z)}
               tip={{
                 title: name,
-                lines: [effect, 'Zoning is free. Shift-click a road to fill both sides.'],
+                lines: [
+                  effect,
+                  ...(z === 'none'
+                    ? []
+                    : ['Bigger buildings grow here as the city does; the road sets how big.']),
+                  'Zoning is free. Shift-click a road to fill both sides.',
+                ],
                 key,
               }}
             >
@@ -592,10 +611,7 @@ export function Toolbar() {
           {CIVIC_DEFS.filter(
             (d) =>
               d.category === (active === 'stop' ? 'transit' : tools.place.category) &&
-              // The regional rail link only while the city has none (Phase 2 review).
-              (!d.railLink || game.world.stats.railLinkOffered) &&
-              // The atom bomb's buildings only where the rules allow the bomb (M40).
-              (!d.military?.atom || game.world.stats.war?.atom?.allowed),
+              onBuildMenu(d, game.world.stats),
           ).map((d) => {
             if (d.project) return <ProjectButton key={d.id} def={d} />;
             const locked = pop < d.unlockPopulation;
@@ -683,32 +699,11 @@ export function Toolbar() {
           {active === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
         </div>
       )}
-      {mapsOpen && <MapsMenu onClose={() => setMapsOpen(false)} />}
-      {disastersOpen && <DisastersMenu onClose={() => setDisastersOpen(false)} />}
-      {phone && sheet && (
-        <PhoneSheet
-          which={sheet}
-          close={() => setSheet(null)}
-          openDisasters={() => setDisastersOpen(!disastersOpen)}
-          disastersOpen={disastersOpen}
-        />
-      )}
+      {mapsOpen && <MapsMenu onClose={closePopup} />}
+      {disastersOpen && <DisastersMenu onClose={closePopup} />}
+      {phone && sheet && <PhoneSheet which={sheet} close={closePopup} />}
       {phone ? (
-        <PhoneBar
-          sheet={sheet}
-          setSheet={(v) => {
-            setSheet(v);
-            // The last tool's hint would float over the sheet.
-            if (v) game.setHint(null);
-            setMapsOpen(false);
-            setDisastersOpen(false);
-          }}
-          mapsOpen={mapsOpen}
-          toggleMaps={() => {
-            setSheet(null);
-            setMapsOpen(!mapsOpen);
-          }}
-        />
+        <PhoneBar />
       ) : (
         <div class="toolbar toolbar-main panel" data-testid="toolbar">
           <ToolButton
@@ -722,6 +717,7 @@ export function Toolbar() {
           <ToolButton
             id="tool-road"
             active={active === 'road'}
+            quiet={active === 'road'}
             onClick={() => use('road')}
             tip={{
               title: 'Roads',
@@ -734,6 +730,7 @@ export function Toolbar() {
           <ToolButton
             id="tool-zone"
             active={active === 'zone'}
+            quiet={active === 'zone'}
             onClick={() => use('zone')}
             tip={{
               title: 'Zoning',
@@ -746,6 +743,7 @@ export function Toolbar() {
           <ToolButton
             id="tool-district"
             active={active === 'district'}
+            quiet={active === 'district'}
             onClick={() => use('district')}
             tip={{
               title: 'Districts',
@@ -760,6 +758,7 @@ export function Toolbar() {
           <ToolButton
             id="tool-terrain"
             active={active === 'terrain'}
+            quiet={active === 'terrain'}
             onClick={() => use('terrain')}
             tip={{
               title: 'Terrain',
@@ -777,12 +776,8 @@ export function Toolbar() {
               key={cat}
               id={`tool-${cat}`}
               active={tools.browsing(cat)}
-              onClick={() => {
-                if (tools.browsing(cat)) tools.use('select');
-                // Open the category to choose from; nothing is picked, so a stray click on the map builds
-                // nothing (P4).
-                else tools.place.browse(cat);
-              }}
+              quiet={tools.browsing(cat)}
+              onClick={() => tools.toggleCategory(cat)}
               tip={{ title: name, lines: [blurb] }}
             >
               <Icon />
@@ -799,9 +794,10 @@ export function Toolbar() {
           <ToolButton
             id="tool-disasters"
             active={disastersOpen || active === 'disaster'}
+            quiet={disastersOpen}
             onClick={() => {
               if (tools.activeId === 'disaster') tools.use('select');
-              setDisastersOpen(!disastersOpen);
+              game.togglePopup('disasters');
             }}
             tip={{
               title: 'Disasters',
@@ -816,7 +812,8 @@ export function Toolbar() {
           <ToolButton
             id="tool-maps"
             active={mapsOpen || game.overlay.active !== null}
-            onClick={() => setMapsOpen(!mapsOpen)}
+            quiet={mapsOpen}
+            onClick={() => game.togglePopup('maps')}
             tip={{
               title: 'Data maps',
               lines: ['See power, water, garbage, land value, pollution and resources at a glance.'],
@@ -877,17 +874,13 @@ export function Toolbar() {
  * The phone's bottom bar (M49): the tools a thumb wants most in one row with their names, Build and
  * More opening sheets above it, and Undo always there.
  */
-function PhoneBar(props: {
-  sheet: 'build' | 'more' | null;
-  setSheet: (s: 'build' | 'more' | null) => void;
-  mapsOpen: boolean;
-  toggleMaps: () => void;
-}) {
+function PhoneBar() {
   const game = useGameUpdates(100);
   const tools = game.tools;
   const active: ToolId = tools.activeId;
+  const popup = game.popup;
   const use = (id: ToolId) => {
-    props.setSheet(null);
+    game.openPopup(null);
     tools.toggle(id);
   };
   const building = active === 'place' || active === 'stop';
@@ -896,7 +889,7 @@ function PhoneBar(props: {
     <div class="toolbar toolbar-main phone-bar panel" data-testid="toolbar">
       <ToolButton
         id="tool-select"
-        active={active === 'select' && !props.sheet}
+        active={active === 'select' && popup !== 'build' && popup !== 'tools'}
         onClick={() => use('select')}
         tip={{ title: 'Select', lines: ['Tap things to inspect them; hold a finger on one for the same.'] }}
       >
@@ -923,13 +916,11 @@ function PhoneBar(props: {
       </ToolButton>
       <ToolButton
         id="tool-build"
-        active={props.sheet === 'build' || building}
+        active={popup === 'build' || building}
         onClick={() => {
-          if (props.sheet === 'build') props.setSheet(null);
-          else {
-            if (tools.activeId === 'place' || tools.activeId === 'stop') tools.use('select');
-            props.setSheet('build');
-          }
+          if (game.popup !== 'build' && (tools.activeId === 'place' || tools.activeId === 'stop'))
+            tools.use('select');
+          game.togglePopup('build');
         }}
         tip={{ title: 'Build', lines: ['Power, water, services, parks, transport and more.'] }}
       >
@@ -947,8 +938,8 @@ function PhoneBar(props: {
       </ToolButton>
       <ToolButton
         id="tool-maps"
-        active={props.mapsOpen || game.overlay.active !== null}
-        onClick={props.toggleMaps}
+        active={popup === 'maps' || game.overlay.active !== null}
+        onClick={() => game.togglePopup('maps')}
         tip={{ title: 'Data maps', lines: ['Power, water, land value, pollution and more at a glance.'] }}
       >
         <IconLayers />
@@ -956,8 +947,8 @@ function PhoneBar(props: {
       </ToolButton>
       <ToolButton
         id="tool-more"
-        active={props.sheet === 'more' || more}
-        onClick={() => props.setSheet(props.sheet === 'more' ? null : 'more')}
+        active={popup === 'tools' || more}
+        onClick={() => game.togglePopup('tools')}
         tip={{ title: 'More', lines: ['Districts, terrain, disasters, photo mode and redo.'] }}
       >
         <IconMore />
@@ -981,12 +972,7 @@ function PhoneBar(props: {
 }
 
 /** A sheet above the phone's bar (M49): Build's categories, or More's tools. */
-function PhoneSheet(props: {
-  which: 'build' | 'more';
-  close: () => void;
-  openDisasters: () => void;
-  disastersOpen: boolean;
-}) {
+function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
   const game = useGameUpdates(100);
   const tools = game.tools;
   const active: ToolId = tools.activeId;
@@ -1039,11 +1025,10 @@ function PhoneSheet(props: {
       </ToolButton>
       <ToolButton
         id="tool-disasters"
-        active={props.disastersOpen || active === 'disaster'}
+        active={active === 'disaster'}
         onClick={() => {
           if (tools.activeId === 'disaster') tools.use('select');
-          props.close();
-          props.openDisasters();
+          game.openPopup('disasters');
         }}
         tip={{ title: 'Disasters', lines: ['Set one off, or switch random disasters off.'] }}
       >

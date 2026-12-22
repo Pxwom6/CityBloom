@@ -208,7 +208,7 @@ describe('M40 step 11: the ladder', () => {
     silo.state.war!.atom!.fuel = ATOM.fuel.hours / 2;
     // (The fuel is the rung in hand; the bomb's own gate says why it can't start yet.)
     expect(row(silo, 'bomb')).toMatchObject({ state: 'todo', text: 'Not started' });
-    expect(row(silo, 'bomb').reason).toMatch(/full load of fuel \(50 % made\)/);
+    expect(row(silo, 'bomb').reason).toMatch(/full load of fuel \(50% made\)/);
     expect(row(silo, 'fuel').state).toBe('now');
     // A full load and the gates open: the bomb is the rung in hand.
     silo.state.war!.atom!.fuel = ATOM.fuel.hours;
@@ -248,7 +248,7 @@ describe('M40 step 11: the ladder', () => {
     // The silo stands and the fuel is half made: the region says "Silo going up", the city knows better.
     const racing = at('silo');
     racing.state.war!.atom!.fuel = ATOM.fuel.hours / 2;
-    expect(headline(atomSummary(racing)!)).toBe('Fuel: 50 % of a full load');
+    expect(headline(atomSummary(racing)!)).toBe('Fuel: 50% of a full load');
     expect(headline(atomSummary(at('bomb'))!)).toMatch(/^The bomb: \d+% built, instalment \d+ of 12$/);
     expect(headline(atomSummary(at('ready'))!)).toBe('Launch: Not aimed yet');
     expect(headline(atomSummary(at('spent'))!)).toBe('The atom bomb has been used');
@@ -257,7 +257,7 @@ describe('M40 step 11: the ladder', () => {
     expect(headline(flying)).toBe('The atom bomb is on its way');
     // The race list says the same of the city.
     const rows = raceRows('Ashton', atomSummary(racing)!, [], []);
-    expect(rows[0]!.stageName).toBe('Fuel: 50 % of a full load');
+    expect(rows[0]!.stageName).toBe('Fuel: 50% of a full load');
   });
 
   it('says nothing of anyone hurt, at any stage', () => {
@@ -723,7 +723,7 @@ describe('M40 step 11 review: words, guards and the places they stand', () => {
 
   it('tells what stopping the build throws away: all of it, with the money paid staying spent', () => {
     const text = stopTerms({ done: 0.5, paid: 7, of: 12 });
-    expect(text).toContain('50 % built');
+    expect(text).toContain('50% built');
     expect(text).toContain('7 of 12 instalments paid');
     expect(text).toContain(`${moneyWords(7 * ATOM.bomb.instalment.money)} and the materials) stays spent`);
     expect(text).toMatch(/all of that is lost/);

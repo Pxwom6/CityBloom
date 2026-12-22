@@ -35,7 +35,7 @@ export function CityPanel() {
     <aside class="advisors city panel" data-testid="city-panel">
       <header>
         <h2>{now.name}</h2>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('city')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('city')}>
           ×
         </button>
       </header>

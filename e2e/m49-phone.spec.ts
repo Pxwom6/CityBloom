@@ -11,7 +11,7 @@ import {
   type Fingers,
   type Orient,
 } from './phone';
-import { frames, screen, settings, state } from './ui';
+import { frames, pressAgain, screen, settings, state } from './ui';
 
 /**
  * M49: a town built on a phone by touch alone, from the main menu, in an iPhone's and an Android
@@ -496,7 +496,7 @@ test.describe('the tutorial card sideways', () => {
       expect(await covered(sheet), `under something in ${button}`).toEqual([]);
       const r = (await card.boundingBox())!;
       expect(r.x + r.width, 'the card on the screen').toBeLessThanOrEqual(page.viewportSize()!.width);
-      await page.getByTestId(button).tap();
+      await pressAgain(page, button, 'tap');
       await expect(page.locator(sheet)).toHaveCount(0);
     }
     errs.check();
@@ -561,7 +561,7 @@ test.describe('an alert and the top bar', () => {
     const clear = { meets: true, covered: [] };
     await page.getByTestId('open-more').tap();
     expect(await under('.topbar-panels.open'), 'the More menu, an alert behind it').toEqual(clear);
-    await page.getByTestId('open-more').tap();
+    await pressAgain(page, 'open-more', 'tap');
     await page.getByTestId('weather').tap();
     await expect(page.getByTestId('weather-panel')).toBeVisible();
     expect(await under('.weather-pop'), 'the weather, an alert behind it').toEqual(clear);

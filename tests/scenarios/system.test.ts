@@ -54,7 +54,7 @@ describe('scenarios (M18)', () => {
         { kind: 'noCivic', defs: ['landfill'], label: 'Landfills are not allowed' },
         { kind: 'noZone', zone: 'I', label: 'Industry zoning is not allowed' },
         { kind: 'noLoans', label: 'Loans are not allowed' },
-        { kind: 'maxTax', rate: 10, label: 'Taxes above 10 % are not allowed' },
+        { kind: 'maxTax', rate: 10, label: 'Taxes above 10% are not allowed' },
       ],
       goals: [{ measure: 'population', min: 1e9, label: 'never' }],
     });

@@ -879,7 +879,7 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     const deep = tip(1);
     expect(deep.w.winterSnows).toBe(true);
     expect(deep.text).toBe(
-      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 18 °C colder, solar plants give 55 % less and even summer rain falls as snow.',
+      'Nuclear winter, year 1 of 6: ash dims the sky. Every month is 18 °C colder, solar plants give 55% less and even summer rain falls as snow.',
     );
     // In a real winter month the rain is snow anyway: said without "even summer".
     const winterMonth = bare('river', 0);
@@ -925,7 +925,7 @@ describe('M40: the forecast, the advisors and the page agree with the winter', (
     const lines = weatherLines(w).join('\n');
     expect(lines).toContain('Nuclear winter, year 2 of 6');
     expect(lines).toContain(`${WINTER.chill} °C colder`);
-    expect(lines).toContain('solar plants give 55 % less');
+    expect(lines).toContain('solar plants give 55% less');
     // The same sky in July: winter colours and snow whatever the calendar says.
     const summer = { ...w, season: 'summer' as const, seasons: true, snow: 0 };
     const look = (weather: typeof w, month = 6) =>

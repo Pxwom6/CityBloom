@@ -1,0 +1,57 @@
+# Polish notes (seen in pictures, 22 Dec 2026) — for the proposal; nothing sent before the owner's OK
+User: "massive polish update … odd/glitchy and fix them, subagents fine, use opus 5.6, what should we add as next content update … propose everything with reasons, then once i give the ok, send them"; 39 % weekly used, resets Thursday 24 Dec.
+SEEN
+- Tutorial + lesson text: "Green streets are covered; red ones need another" but the map is BLUE for covered (tutorial.ts:195, lessons.ts:234).
+- Night/dusk nearly black at 19:39 in March: tutorial step 8 (What people want) shows an unreadable town; roads navy.
+- Main menu 1280x800 with the crash-report note: footer "Version…" cut off at the bottom.
+- White dots/blobs on tower tops in daylight on the menu's demo town.
+- "Graphics set to High" toast overlaps the New city card.
+- Cards with sticky actions (match lobby, results): the footer is a paler box than the card.
+- Match results: notice "Adawick won the match." covers the table's header; iPhone table touches the card's right edge; "Money over the 1 minute · from $171,452 to $171,819" reads wrong (min–max, not start–end); a dead tie names a winner.
+- Phone: square blue tap flash on rounded chips; date sits high beside the speed buttons; top bar has a blank where the city's name was.
+- Match chips sideways: 4th city cut off ("Louto").
+- Match bar hid Power/Water/Garbage/Fire sideways (FIXED 9f4d66d) → sweep every overlay × every screen for covered buttons.
+- Timelapse video took minutes on slow graphics (FIXED).
+FROM PROGRESS: ideas list 0–9, known issues (cars keep driving closed roads 2 h, walkers cross closed crossings, lane changing, commercial demand low, warm-up of neglect advice, depth-of-field halo, cutting faces soft, odds line in Send tab, young-city war grace, wrecked power plant blackout, softer toy cloud puffs…)
+- Phone sideways: the tutorial's bouncing arrow for Zones covers Select's label above it; the open tutorial card has big empty gaps round its buttons (44 px targets stacked).
+- Tutorial card stayed open over the map once reread (FIXED d3600ca).
+- Tests found 8 game faults in total this round; by-touch and fast-click paths were the richest seam → a "fast hands" sweep (click everything twice quickly, open/close each panel, back-to-back tools).
+- Placing: two neighbouring spots that touch edge to edge are ok/overlap by a centimetre.
+- Tutorial step 11 Taxes: arrow + highlight on the MEDIUM slider ("no one pays") rather than Low, which brings the money.
+- Phone upright: top bar two rows (~17 % of the screen); blank left of Treasury where the city's name was; "Mar, Year 1" sits high (its clock line is hidden).
+- Phone menu: the "Graphics set to Phone" notice covers the title; the crash-report note is cut off below the fold.
+- Coverage map stays on after its lesson (blue town through steps 14–17 on the phone).
+- Advisor words: "our biggest cost is fire".
+- Toasts stack in the middle of a phone's map, right where building happens.
+
+# To do when the branches are brought together
+- menus-scenarios: retake public/scenarios/*.jpg (scripts/dev/scenarioshots.mjs) by day, lower, no problem icons or zone paint; lessons.ts war card "ticked" -> the switch's words; clear unused CSS listed in its report; ChallengeFacts words 11 px.
+- menus-settings: its `#ui .mscreen input[role='switch']` rule moves to menus.css; Quit in a Learn lesson says "could not be saved" (game.ts saveTo with lessonTown); "Autosave … in a slot of its own" words vs the autosave fix; atomshot/weatherui scripts not run.
+- Menu screens still showing notices over them on a phone for a few seconds (postcard).
+- Replay e2e/phase5-finale part 3 (the bomb race at 1,100 px) with the pinched top bar.
+- Results chart starts at -70; land cards loading.
+- menus-start: new-city screen should use mapPictures.ts for a player's own maps (icon there now); diorama grass zigzags on Flat meadow (mapDiorama.ts paint blotch); its .mapsnew Back patch is now redundant (kit fixed); docs/screenshots of old menus to retake; clear old rules in main.css.
+- Agents' false failures at load 160: rerun everything on a quiet Mac before the PR.
+
+# Parked 18:20 on 22 Dec (5-hour limit; resets 22:00; alarm set for 22:04). Resume with SendMessage to the agent ids:
+traffic a935129a4234ce97e (0 of 14 fixed; roadShape.ts + roadFlow.ts drafted, not imported; DON'T merge yet) · multiplayer a996c700764f19c69 (all 14 + second-city autosave coded, tsc passes, tests part-run) · war a12bef566dd1fba07 · phones a03382ad5c2055f2f · weather a65f28f323d63ad86 · ground ae0594510738da677 · fast-hands aa0952c2a5ba9cb81 · words-sound a9c4691b350fb5057 · first-hour aecceacc535b97991 · big-city a468c50c2765a2f42
+Not yet given to a fixer: slow-devices finds (being checked), except the autosave one (multiplayer has it).
+Menu wiring for multiplayer: Match.tsx uses lobbyHint/rematchButton/matchBarNote (src/client/matchWords.ts), Keep this city when m.canKeep; Friends.tsx empties the chat box only when session.chat() is true; menus/Saves.tsx Save list hides isAutosave(slot).
+weather (parked): all its finds coded; flood shader, labels' last change and Medium/Low/Phone not seen; costs not measured; lint + e2e not run. On resume tell it: rain, snow and water keep moving on a paused city (as before). Settings.tsx "Soften flashes" hint = SOFTEN_FLASHES_HINT (src/render/calm.ts).
+war (parked): 1 find + plant/grace coded, 12 finds not started. ground (parked): 6 coded, 9 not started. phones (parked): all coded, none seen; port 4258 may be shared (weather's server used 4257/4258: stopped now).
+Resume order: multiplayer first (owner: "if they finish with usage left, continue on with the rest"), then weather, phones, ground, traffic, war.
+fast-hands (parked, all 14 coded, 5 commits, 01da967): needs tsc/lint on tip, fast-hands + fix-input + m49-phone town by touch + the 16 edited specs. WIRE (needed): menus/Saves.tsx SaveScreen `save` body = `if (await saveFromScreen(game, slot, name)) refresh();` (src/client/saveOnce.ts). Optional: closePanel('goals') / closePanel('room') / beginScenario(). DECISIONS line 861 (sliders) changes. Trade tab lacks the one-order guard.
+words-sound (parked, b936c33b, 4 of 7; DON'T merge yet: tests/war/atomWinter.test.ts 882/928 expect "55 %"): left: traffic-map-colour-blind, faded-text, space-does-not-press. Vote bar fix overlaps big-city's vote-bar-always-full. WIRE: percent/percentPoints (src/data/percent.ts) in Match.tsx, Scenario.tsx, Timelapse.tsx, menus/MapStage.tsx, then drop them from REDRAWN in tests/words.test.ts; Challenge.tsx shows challengeWords(...). Challenge briefs/goal labels are hashed: never reword them.
+big-city (stopped, 6d7ab091, all coded; DON'T merge yet): goldens 6 of 217 failed (saveV31, saveV32 + 4 unnamed), scenario/legacy run left going -> scratchpad/bigcity/golden.{json,log,done}. DECIDE on evidence: with the ambulance rule and cap switched back to the old numbers the goldens must pass, then update them on purpose (saveV32's note "never rewrite" is about unexplained moves). Balance: 5 seeds not enough (treasury up to 37 % apart, single seeds differ far more): more seeds, before/after. Not run: m5, m9, m17, m21, m23, fixes-ui, phones, xbrowser.
+!! SIM CHANGES (ambulances, war plant/grace) and the WEEKLY CHALLENGE: runs already on this week's board replay on the new sim and may fail. Find out how checkBoard treats a run from an older build before merging; if they'd be dropped, merge just after Monday 00:00 or keep old runs' rule.
+slow-devices finds: 11 real, NO FIXER YET (autosave one is with multiplayer).
+first-hour (DONE coding, dbecfeba): run m42-tutorial first, then m42-learn, m11-shell, fixes-tour, fix-layout, m32-region, playthrough, phase6-finale; phones and pictures unchecked (pump map + legend, card beside advisors; fh-look.mjs); corpus-b Legacy-no-rail timed out at load 150. LOOK INTO: homes emptied by a power cut may never refill (abandoned building keeps its old power figure). War screens still count days.
+- menus-friends: README "Another way to host" before "Host on this computer"; CLAUDE/DECISIONS: src/render/toyScenes.ts + useCardPictures (any menu); confetti lies over the draw's words (lid text above it); drop its local fixes for select arrows and switches (kit fixed); m43-match and the finales not run; multiplayer's Match.tsx/Friends.tsx wiring goes on top.
+- menus-challenge: milestone banner lies over the timelapse card (and other cards): behind open cards; one unexplained page error "reading 'indexOf'" on a sideways phone under load; Back can't be disabled while a video is made; phase6-finale part 1 needs real Chrome for the video (PHASE6_GPU=1 / pw.chrome.config); phone's back gesture with the timelapse card open; its local tint/switch/tap fixes now in the kit.
+- menus-main: its .mm-box .mscreen-back rule can go (kit fixed); loading pictures; very small screens scroll a little; README/PROGRESS. White dots = problem icons (icons.ts colour space + hidden behind the menu): being fixed on polish.
+- add an e2e check to menu-tidy after merging: no problem icons drawn behind the menu (drawnPixels('icons') = 0 / groupShown)
+
+# 18:46, limit at 93 %: state
+All six menu groups handed in (branches menus-*); reviews done: settings, scenarios, start; going: friends, challenge, main; corrections going: start, settings, scenarios. After 22:00: Workflow({scriptPath: <session>/workflows/scripts/menu-refresh-wf_89845eca-731.js, resumeFromRunId: "wf_89845eca-731"}) if it was cut off; check `git log`/status in each worktree first.
+Joined branch polish-next (wt-tests): first-hour + fast-hands; its e2e run is t1/progress.log, second goes after it (t1/again.txt). ui-labels failed there: look at it.
+Then: merge menus into polish, wire multiplayer/fast-hands/words items (see above), resume fixers (order above), new fixer for slow-devices finds, retake scenario pictures, every test, docs, PR.

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { pressAgain } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -157,12 +158,13 @@ test('M10: milestones celebrate and unlock, policies and modules work, specialis
   }
   expect(await page.evaluate(() => window.__game!.findCivic('oilwell'))).not.toBeNull();
   await shot(page, 'm10-oilwell');
+  // The ore and oil map came with the well in hand, and goes with it.
   await page.getByTestId('tool-select').click();
-  await page.getByTestId('map-legend').getByRole('button').click();
+  await expect(page.getByTestId('map-legend')).toHaveCount(0);
   await page.evaluate(() => window.__game!.advance(1440));
   await page.getByTestId('open-budget').click();
   await expect(page.getByTestId('budget')).toContainText('Ore and oil sales');
   await expect(page.getByTestId('budget')).toContainText('Tourism');
-  await page.getByTestId('open-budget').click();
+  await pressAgain(page, 'open-budget');
   errs.check();
 });

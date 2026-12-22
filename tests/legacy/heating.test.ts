@@ -68,7 +68,7 @@ describe('seasons for a city from before them (Phase 2 review)', () => {
     const spared = coldTown(true);
     const autumn = spared.state.utilityStats.power.demand;
     const note = advise(spared).find((a) => a.title === 'Seasons are new here');
-    expect(note?.text).toMatch(/counts for 0 % now/);
+    expect(note?.text).toMatch(/counts for 0% now/);
     const funding = spared.state.economy.funding.power;
     const easy = winter(spared);
     const harsh = winter(coldTown(false, funding));

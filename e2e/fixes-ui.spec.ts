@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
-import { frames, state } from './ui';
+import { frames, pressAgain, state } from './ui';
 
 /**
  * Playthrough fixes (PLAYTHROUGH-FIXES.md) a player sees in the panels: budget lines, tax bands,
@@ -96,7 +96,7 @@ test('Playthrough fixes: budget, loans, notifications, toasts and dates through 
   expect(order.filter((h) => h !== 'News')).toEqual(['Problems', 'Good news']);
   if (order.includes('News')) expect(order).toEqual(['Problems', 'News', 'Good news']);
   await shot(page, 'fixes-p26-notifications');
-  await page.getByTestId('open-notifications').click();
+  await pressAgain(page, 'open-notifications');
 
   // P16: the top bar's year turns in January (founded in March: Jan is the 11th month).
   await page.evaluate(async () => {

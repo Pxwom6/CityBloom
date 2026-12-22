@@ -63,7 +63,9 @@ describe('one way of writing', () => {
       // (Shaders are text too, and none of the player's.)
       .filter((t) => !t.file.startsWith(join('src', 'render')))
       // A sentence, not an id ('motorway' is the City highway's id in saves).
-      .filter((t) => /\s/.test(t.text.trim()) && /\b(sidewalks?|medians?|motorways?|freeways?)\b/i.test(t.text))
+      .filter(
+        (t) => /\s/.test(t.text.trim()) && /\b(sidewalks?|medians?|motorways?|freeways?)\b/i.test(t.text),
+      )
       .filter((t) => t.file !== join('src/data', 'challenges.ts'));
     expect(bad.map((t) => `${t.at} ${t.text.trim().slice(0, 80)}`)).toEqual([]);
   });

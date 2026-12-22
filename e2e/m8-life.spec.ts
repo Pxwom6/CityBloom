@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { pressAgain } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -56,7 +57,7 @@ test('M8: advisors name the problem and show where, notifications and thoughts l
   await expect(notices.first()).toBeVisible();
   expect(await notices.count()).toBeGreaterThan(0);
   await shot(page, 'm8-notifications');
-  await page.getByTestId('open-notifications').click();
+  await pressAgain(page, 'open-notifications');
 
   // Resident thoughts come from real buildings; clicking one opens that building.
   const thought = page.getByTestId('thoughts').locator('.thought').first();

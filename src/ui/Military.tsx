@@ -9,7 +9,7 @@ import { CIVIC } from '../data/civic';
 import { PERSONALITY, UNIT, UNIT_CLASSES, WAR, type UnitKind } from '../data/war';
 import type { MilitaryDetails } from '../sim/protocol';
 import type { WarSummary } from '../sim/systems/war';
-import { formatMoney, formatNumber, useGameUpdates } from './hooks';
+import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
 import { IconWarRoom } from './icons';
 import { RegionMap, Reports, SendForce } from './Battle';
 import { Diplomacy } from './Diplomacy';
@@ -410,7 +410,7 @@ export function WarRoomPanel() {
           {formatNumber(w.units)} unit{w.units === 1 ? '' : 's'} · readiness {percent(w.readiness)}
           {(w.economy?.weariness.value ?? 0) >= 0.01 && <> · weary {percent(w.economy!.weariness.value)}</>}
         </span>
-        <button class="btn icon" aria-label="Close" onClick={() => game.openPanel('war')}>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('war')}>
           ×
         </button>
       </header>
@@ -623,8 +623,11 @@ function Forces({ w }: { w: WarSummary }) {
 function Economy({ w }: { w: WarSummary }) {
   const game = useGameUpdates(300);
   const peak = game.world.stats.unlockAll ? Infinity : game.world.stats.peak;
+  const order = useOneOrder();
   const act = (cmd: Parameters<typeof game.dispatch>[0], done: string) =>
-    void game.dispatch(cmd).then((r) => (r.ok ? game.toast(done, 'ok', 3000) : game.toast(r.reason, 'bad')));
+    order.send(() =>
+      game.dispatch(cmd).then((r) => (r.ok ? game.toast(done, 'ok', 3000) : game.toast(r.reason, 'bad'))),
+    );
   return (
     <>
       <dl class="war-dl">
@@ -685,6 +688,7 @@ function Economy({ w }: { w: WarSummary }) {
           </span>
           <button
             class="btn small"
+            disabled={order.busy}
             data-testid={`repay-bond-${b.id}`}
             onClick={() => act({ type: 'repayBond', id: b.id }, 'War bond repaid')}
           >
@@ -699,7 +703,7 @@ function Economy({ w }: { w: WarSummary }) {
             <button
               key={o.amount}
               class="btn"
-              disabled={locked || w.bonds.length >= WAR.maxBonds || game.readOnly}
+              disabled={locked || w.bonds.length >= WAR.maxBonds || game.readOnly || order.busy}
               data-testid={`issue-bond-${o.amount}`}
               title={
                 locked

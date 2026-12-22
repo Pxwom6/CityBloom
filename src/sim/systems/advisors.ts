@@ -1,11 +1,11 @@
 import { ROAD_TYPES, isPlayerRoad, isRail } from '../../data/roads';
 import { WINTER } from '../../data/atom';
 import { WEATHER } from '../../data/climate';
-import { GARBAGE, UTILITIES } from '../../data/civic';
+import { GARBAGE, SERVICES, UTILITIES, type CivicCategory } from '../../data/civic';
 import { ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
 import { GRID_CELL, GRID_RES } from '../../data/world';
-import { EDUCATION, GROWTH, LONG_COMMUTE, TRAM } from '../../data/balance';
-import { TICKS_PER_MONTH } from '../time';
+import { DISASTERS, EDUCATION, GROWTH, LONG_COMMUTE, TRAM } from '../../data/balance';
+import { calendarSpan, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../time';
 import { railTerminals } from './rail';
 import { railLinkOffered } from '../actions/railLink';
 import type { Sim } from '../sim';
@@ -49,6 +49,9 @@ export interface Advice {
   emptying?: { why: 'utility' | 'services'; hours: number };
 }
 
+/** A town this big wants its services: smaller, a missing one is only mentioned. */
+const SERVICES_WANTED = 150;
+
 const money = (n: number) => `$${formatInt(Math.abs(n))}`;
 
 /** Game hours until a building in decline empties (distress climbs by 2 an hour when cut off, else 1). */
@@ -56,12 +59,23 @@ function hoursToEmpty(sim: Sim, b: Building): number {
   return Math.max(0, Math.ceil((GROWTH.abandonAt - b.distress) / (sim.isBuildingConnected(b) ? 1 : 2)));
 }
 
-/** Hours as a player reads them: "in about 20 hours", "in about a day", "in about 2 days". */
+/** Hours as a player reads them, by the date on screen: "in about 20 hours", "in about 2 months". */
 function inHours(h: number): string {
-  if (h <= 1) return 'within the hour';
-  if (h < 20) return `in about ${formatInt(h)} hours`;
-  if (h < 36) return 'in about a day';
-  return `in about ${formatInt(Math.round(h / 24))} days`;
+  return h <= 1 ? 'within the hour' : `in about ${calendarSpan(h)}`;
+}
+
+/** The share of these buildings a service reaches (as the coverage advice counts it). */
+function reached(list: readonly Building[], cover: 'covFire' | 'covPolice'): number {
+  return list.length ? list.filter((b) => b[cover] >= 0.3).length / list.length : 0;
+}
+
+/** A calm day's words on fire and police: only what is so (it said both covered a city with neither). */
+function safeStreets(fire: number, police: number): string {
+  const pct = (v: number) => `${Math.round(v * 100)} %`;
+  if (fire >= 0.9 && police >= 0.9) return 'Fire and police cover the city.';
+  if (fire >= 0.9) return `Fire stations cover the city; the police reach ${pct(police)} of its buildings.`;
+  if (police >= 0.9) return `Police cover the city; fire engines reach ${pct(fire)} of its buildings.`;
+  return `Fire engines reach ${pct(fire)} of the buildings, the police ${pct(police)}.`;
 }
 
 /** "a, b or c". */
@@ -104,6 +118,8 @@ export function advise(sim: Sim): Advice[] {
   const list = active(sim);
   const homes = list.filter((b) => b.zone === ZONE_R && b.pop > 0);
   const pop = s.totals.population;
+  /** Does the city have one of these at all (working or not)? */
+  const stands = (cat: CivicCategory) => [...s.civics.values()].some((c) => civicDef(c).category === cat);
 
   // Finance.
   const e = s.economy;
@@ -220,13 +236,13 @@ export function advise(sim: Sim): Advice[] {
       .sort((a, b) => a.id - b.id)[0];
     // (Neighbours sell power and water, never sewage; a city with none has no one to buy from.)
     const buy = u !== 'sewage' && s.region.neighbours.length > 0;
-    // Homes without power or water empty after about two days (M42: say how long is left, plainly).
+    // Homes without power or water empty after 48 hours (M42: say how long is left, plainly).
     const dark = u !== 'sewage' ? without.filter((b) => b.zone === ZONE_R && b.pop > 0) : [];
     const soonest = dark.length ? Math.min(...dark.map((b) => hoursToEmpty(sim, b))) : null;
     const when =
       soonest === null
-        ? 'They’ll close or empty within a day or two.'
-        : `Homes without ${u} empty after about two days: the first will start to empty ${inHours(soonest)}.`;
+        ? `They’ll close or empty within about ${calendarSpan(GROWTH.abandonAt)}.`
+        : `Homes without ${u} empty after about ${calendarSpan(GROWTH.abandonAt)}: the first will start to empty ${inHours(soonest)}.`;
     out.push({
       advisor: 'utilities',
       severity: share > 0.2 || (soonest !== null && soonest <= 12) ? 3 : 2,
@@ -278,13 +294,13 @@ export function advise(sim: Sim): Advice[] {
     });
 
   // Safety: disasters first.
+  const floodTicks = DISASTERS.flood.riseTicks + DISASTERS.flood.holdTicks + DISASTERS.flood.fallTicks;
   const NAMES = { earthquake: 'Earthquake', tornado: 'Tornado', flood: 'Flood', meteor: 'Meteor strike' };
   const ADVICE = {
     earthquake:
       'Fire engines and ambulances will answer the collapses; damaged roads and services are being repaired.',
     tornado: 'It will blow itself out soon. Keep fire and health services funded so they can respond.',
-    flood:
-      'The water will drain in a day or so. Flooded homes and businesses are closed; roads under water are impassable.',
+    flood: `The water will drain within ${calendarSpan(floodTicks / TICKS_PER_HOUR)}. Flooded homes and businesses are closed; roads under water are impassable.`,
     meteor: 'Brace for impact. Fire engines will be needed around the crater.',
   };
   for (const d of s.disasters)
@@ -303,7 +319,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'safety',
       severity: rubble.length > 20 ? 2 : 1,
       title: `${plural(rubble.length, 'lot')} of rubble`,
-      text: 'Crews clear rubble within a day or two, faster near a fire station. Bulldoze it to clear a lot now.',
+      text: `Crews clear rubble within about ${calendarSpan(SERVICES.rubbleClearHours)}, faster near a fire station. Bulldoze it to clear a lot now.`,
       at: centre(rubble.slice(0, 20)),
     });
   const offline = [...s.civics.values()].filter((c) => c.damage > 0 || c.flooded).sort((a, b) => a.id - b.id);
@@ -367,13 +383,41 @@ export function advise(sim: Sim): Advice[] {
       at: { x: ((worst % GRID_RES) + 0.5) * GRID_CELL, z: (Math.floor(worst / GRID_RES) + 0.5) * GRID_CELL },
       map: 'crime',
     });
-  if (!out.some((a) => a.advisor === 'safety') && list.length)
+  // A town with no police hears so before crime takes hold, and one with no fire station before a fire.
+  const fireCover = reached(list, 'covFire');
+  const quiet = !out.some((a) => a.advisor === 'safety');
+  if (list.length && !stands('police') && worstCrime <= 0.25)
     out.push({
       advisor: 'safety',
-      severity: 0,
-      title: 'Safe streets',
-      text: 'Fire and police cover the city.',
+      severity: pop >= SERVICES_WANTED ? 1 : 0,
+      ...(quiet && !stands('fire')
+        ? {
+            title: 'No fire station or police yet',
+            text: 'Nobody answers a fire or a crime here. Build a fire station first, then a police station.',
+          }
+        : {
+            title: 'No police yet',
+            text: `${quiet && fireCover >= 0.9 ? 'Fire stations cover the city, but nobody' : 'Nobody'} answers a crime. Build a police station before crime takes hold.`,
+          }),
+      map: 'police',
     });
+  else if (quiet && list.length)
+    out.push(
+      stands('fire')
+        ? {
+            advisor: 'safety',
+            severity: 0,
+            title: 'Safe streets',
+            text: safeStreets(fireCover, reached(list, 'covPolice')),
+          }
+        : {
+            advisor: 'safety',
+            severity: 0,
+            title: 'No fire station yet',
+            text: 'With no engines nearby a fire spreads along the street. Build a fire station close to the homes.',
+            map: 'fire',
+          },
+    );
 
   // Health.
   const sick = homes.reduce((a, b) => a + b.sick, 0);
@@ -391,7 +435,7 @@ export function advise(sim: Sim): Advice[] {
       at: centre(worstHomes.slice(0, 8)),
       map: 'health',
     });
-  } else if (sick > 0 && pop > 0)
+  } else if (Math.round(sick) > 0 && pop > 0 && stands('health'))
     out.push({
       advisor: 'health',
       severity: 0,
@@ -409,7 +453,16 @@ export function advise(sim: Sim): Advice[] {
       map: 'health',
     });
   if (!out.some((a) => a.advisor === 'health') && pop > 0)
-    out.push({ advisor: 'health', severity: 0, title: 'A healthy city', text: 'Hardly anyone is sick.' });
+    out.push(
+      stands('health')
+        ? { advisor: 'health', severity: 0, title: 'A healthy city', text: 'Hardly anyone is sick.' }
+        : {
+            advisor: 'health',
+            severity: 0,
+            title: 'No clinic yet',
+            text: 'Hardly anyone is sick so far. Build a clinic as the town grows: it treats the sick nearby.',
+          },
+    );
 
   // Education.
   const pupils = homes.reduce((a, b) => a + b.pop * EDUCATION.pupils[0]!, 0);
@@ -439,12 +492,21 @@ export function advise(sim: Sim): Advice[] {
       map: 'eduLevel',
     });
   if (!out.some((a) => a.advisor === 'education') && pop > 0)
-    out.push({
-      advisor: 'education',
-      severity: 0,
-      title: 'Schools are coping',
-      text: `Workforce: ${percent(e1)} schooled.`,
-    });
+    out.push(
+      stands('education')
+        ? {
+            advisor: 'education',
+            severity: 0,
+            title: 'Schools are coping',
+            text: `Workforce: ${percent(e1)} schooled.`,
+          }
+        : {
+            advisor: 'education',
+            severity: 0,
+            title: 'No school yet',
+            text: 'Build a primary school as families move in. Educated residents earn more and bring cleaner industry.',
+          },
+    );
 
   // Transport. (A new city has the regional highway and railway, which nobody built: P1, P9.) Linked
   // or not is read from the network itself, so a road just built counts at once, paused or not: the
@@ -616,7 +678,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'transport',
       severity: 0,
       title: 'Traffic flows',
-      text: `The average commute is ${Math.max(1, Math.round(commute / 60))} minutes.`,
+      text: `The average commute is ${plural(Math.max(1, Math.round(commute / 60)), 'minute')}.`,
     });
 
   // Environment.
@@ -661,7 +723,7 @@ export function advise(sim: Sim): Advice[] {
   const declining = homes.filter(
     (b) => b.distress > 0 && b.happiness < GROWTH.distressHappiness && b.power >= 0.5 && b.water >= 0.5,
   );
-  if (pop >= 150 && missing.length && declining.length) {
+  if (pop >= SERVICES_WANTED && missing.length && declining.length) {
     const soonest = Math.min(...declining.map((b) => hoursToEmpty(sim, b)));
     const names = missing.map(([, n]) => n);
     out.push({

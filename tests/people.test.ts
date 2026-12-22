@@ -304,7 +304,11 @@ describe('the people of a town', () => {
       flyTo: (at: { x: number; z: number }) => Object.assign(view, at),
       select: () => {},
     });
-    Object.assign(page.game.renderer, { controller: { current: view, setPose: () => {} } });
+    const poses: { tilt?: number }[] = [];
+    Object.assign(page.game.renderer, {
+      // (Looking low over the rooftops, as Watch leaves the view after fireworks.)
+      controller: { current: view, goal: { yaw: 0.4, tilt: -0.24 }, setPose: (p: object) => poses.push(p) },
+    });
     const doors: { x: number; z: number }[] = [];
     for (let k = 0; k < FOLLOW.most; k++) {
       const p = await page.people.introduce();
@@ -313,6 +317,9 @@ describe('the people of a town', () => {
       const { x, z } = page.sim.state.buildings.get(p!.id.home)!;
       doors.push({ x, z });
     }
+    // Each door is looked at from above the ones in front of it.
+    expect(poses.length).toBe(FOLLOW.most);
+    for (const p of poses) expect(p.tilt).toBeGreaterThanOrEqual(0);
     // The second is not the next door along.
     expect(Math.hypot(doors[1]!.x - doors[0]!.x, doors[1]!.z - doors[0]!.z)).toBeGreaterThan(200);
     for (const kind of ['met', 'movedIn'] as const) {

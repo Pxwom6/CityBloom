@@ -18,6 +18,7 @@ import { hourOfDay } from '../sim/time';
 import { BState } from '../sim/world/buildings';
 import type { SaveMeta } from '../sim/save';
 import type { LifeMeta, LifePart } from './cityLife';
+import { clearest } from './clearView';
 import {
   begin as beginDiary,
   cleanFollowed,
@@ -485,7 +486,7 @@ export class People implements LifePart {
     }
     const home = g.world.buildings.get(f.id.home);
     if (!home) return null;
-    this.goTo(home, 130);
+    this.goTo(home, 130, home.id);
     g.select({ kind: 'building', id: home.id });
     return say(
       hour >= 22 || hour < 6
@@ -494,10 +495,16 @@ export class People implements LifePart {
     );
   }
 
-  private goTo(at: { x: number; z: number }, distance: number): void {
+  /** To somebody, or (`home`) to a door: looking as the player was, or from the first side nothing is in front of. */
+  private goTo(at: { x: number; z: number }, distance: number, home?: number): void {
     // (`flyTo` clears a phone's sheets out of the way; the view goes closer than it would.)
     this.game.flyTo({ x: at.x, z: at.z });
-    this.game.renderer.controller.setPose({ distance }, false);
+    const { controller } = this.game.renderer;
+    const { yaw, tilt } = controller.goal;
+    const round = [0, 0.6, -0.6, 1.2, -1.2, 2, -2, Math.PI].map((turn) => yaw + turn);
+    // (Low down, as it is left after watching fireworks, the houses in front hid the one gone to.)
+    const low = Math.max(tilt, 0);
+    controller.setPose(clearest(this.game.world, at, round, distance, { low, but: home }), false);
   }
 
   /**
@@ -557,7 +564,7 @@ export class People implements LifePart {
     }
     if (!who) return null;
     this.called.add(who.facts.id);
-    this.goTo(who.facts, 130);
+    this.goTo(who.facts, 130, who.facts.id);
     this.introduced = who.person.id;
     this.game.select({ kind: 'building', id: who.facts.id });
     return who.person;

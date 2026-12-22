@@ -26,6 +26,7 @@ import type { TripSample } from '../sim/systems/traffic';
 import type { GameOptions } from '../sim/state';
 import type { BattleFrame } from '../sim/battle/types';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
+import { DrawnGround } from './drawnGround';
 
 type Listener = () => void;
 
@@ -46,6 +47,8 @@ export class ClientWorld {
   readonly options: GameOptions;
   readonly gen: TerrainGen;
   readonly heights: Float32Array;
+  /** The ground exactly as it is drawn: what lies or stands on it on screen asks here. */
+  readonly ground: DrawnGround;
   /** Earthworks (M13): each height sample's change from the generated terrain. */
   readonly terrainDelta: Float32Array;
   /** Bumped whenever earthworks change the ground. */
@@ -128,6 +131,7 @@ export class ClientWorld {
     this.options = snap.options;
     this.gen = new TerrainGen(snap.terrainParams);
     this.heights = snap.heights;
+    this.ground = new DrawnGround(this.heights, (x, z) => this.heightAt(x, z));
     this.terrainDelta = snap.terrainDelta ?? new Float32Array(snap.heights.length);
     this.trees = snap.trees;
     this.groundwater = snap.groundwater;
@@ -243,9 +247,12 @@ export class ClientWorld {
     return d;
   }
 
-  /** Height of the road surface at arc length s along a segment (the deck on bridges). */
+  /**
+   * Height of the ground under a road's surface at arc length s along it (the deck on bridges), as
+   * it is drawn, so what stands on the road stands on its asphalt.
+   */
   roadHeight(segId: number, s: number, x: number, z: number): number {
-    const g = Math.max(0, this.heightAt(x, z));
+    const g = Math.max(0, this.ground.h(x, z));
     const d = this.deck(segId);
     return d ? Math.max(g, deckAt(d, s)) : g;
   }

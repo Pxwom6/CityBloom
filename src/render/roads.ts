@@ -2,6 +2,7 @@ import { Group, Mesh, MeshLambertMaterial } from 'three';
 import { releaseAfterUpload } from './release';
 import type { ClientWorld, NetChanges } from '../client/world';
 import { Curve, angleOf, v2, type Vec2 } from '../sim/geom';
+import type { Ground } from './drape';
 import { GeoBuffer, mergeChunks, type GeoChunk } from './geoBuffer';
 import {
   buildBridgeStructure,
@@ -13,6 +14,7 @@ import {
   buildSegmentRibbon,
   buildTramJunction,
   buildTramTrack,
+  mitreLean,
   type Approach,
   ZEBRA,
 } from './roadMesh';
@@ -61,7 +63,7 @@ export class RoadRenderer {
   private dirtyChunks = new Set<number>();
   private dirtySegs = new Set<number>();
   private dirtyNodes = new Set<number>();
-  private h: (x: number, z: number) => number;
+  private ground: Ground;
 
   /**
    * Snow on each road, looked up by the id every vertex carries, and wet asphalt (M22). Called
@@ -134,7 +136,7 @@ ${GRADE_GLSL}`,
   }
 
   constructor(private world: ClientWorld) {
-    this.h = (x, z) => Math.max(world.heightAt(x, z), 0);
+    this.ground = world.ground;
     for (const id of world.netState.segments.keys()) this.dirtySegs.add(id);
     for (const id of world.netState.nodes.keys()) this.dirtyNodes.add(id);
     world.onNet((c) => this.onChanges(c));
@@ -182,6 +184,11 @@ ${GRADE_GLSL}`,
     /** Approaches painted with a zebra crossing, or a give-way line (M27). */
     zebra?: Set<number>;
     giveWay?: Set<number>;
+    /**
+     * Where one road or track runs on into the next: how far each one's end leans along it, so they
+     * meet on the line that halves the bend (`mitreLean`).
+     */
+    joint?: Map<number, number>;
   } | null {
     const net = this.world.net;
     const node = this.world.netState.nodes.get(nodeId);
@@ -215,12 +222,21 @@ ${GRADE_GLSL}`,
       return { trims, approaches: [] };
     }
     if (segs.length < 2) return { trims, approaches: [] };
-    // Railway joints and switches (M20): the tracks simply run on into each other.
-    if (segs.every((sid) => isRail(net.segment(sid).type))) return { trims, approaches: [] };
     const items = segs.map((sid) => {
       const d = net.directionAt(sid, nodeId);
       return { sid, dir: d, ang: angleOf(d), style: ROAD_STYLES[net.segment(sid).type] };
     });
+    const joint = (): Map<number, number> => {
+      const out = new Map<number, number>();
+      if (items.length !== 2) return out;
+      items.forEach((it, i) => {
+        const along = net.segment(it.sid).a === nodeId ? it.dir : v2(-it.dir.x, -it.dir.z);
+        out.set(it.sid, mitreLean(along, it.dir, items[1 - i]!.dir));
+      });
+      return out;
+    };
+    // Railway joints and switches (M20): the tracks simply run on into each other.
+    if (segs.every((sid) => isRail(net.segment(sid).type))) return { trims, approaches: [], joint: joint() };
     items.sort((a, b) => a.ang - b.ang);
     const gaps = items.map((it, i) => {
       const next = items[(i + 1) % items.length]!;
@@ -230,7 +246,7 @@ ${GRADE_GLSL}`,
     });
     const sameType = items.every((it) => it.style === items[0]!.style);
     if (items.length === 2 && sameType && Math.min(gaps[0]!, gaps[1]!) > (150 * Math.PI) / 180)
-      return { trims, approaches: [] };
+      return { trims, approaches: [], joint: joint() };
     const maxHalf = Math.max(...items.map((i) => i.style.totalHalf));
     const approaches: Approach[] = [];
     items.forEach((it, i) => {
@@ -329,17 +345,22 @@ ${GRADE_GLSL}`,
         const l = layoutOf(n);
         return l?.zebra?.has(id) ? ZEBRA.stop + 0.9 : l?.giveWay?.has(id) ? 1.4 : 1;
       };
-      buildSegmentRibbon(buf, curve, ROAD_STYLES[seg.type], ta, curve.length - tb, this.h, deckFn, oneway, [
-        clear(seg.a),
-        clear(seg.b),
-      ]);
-      if (deck && deckFn) buildBridgeStructure(buf, curve, ROAD_STYLES[seg.type], this.h, deckFn);
-      if (seg.tram && ROAD_TYPES[seg.type].tram) {
-        const hs = deckFn
-          ? (x: number, z: number) => Math.max(this.h(x, z), deckFn(curve.project({ x, z }).s))
-          : this.h;
-        buildTramTrack(buf, curve, ROAD_STYLES[seg.type], ta, curve.length - tb, hs, tramOffset(seg.type));
-      }
+      const ends = [layoutOf(seg.a)?.joint?.get(id), layoutOf(seg.b)?.joint?.get(id)];
+      const lean: [number, number] = [ends[0] ?? 0, ends[1] ?? 0];
+      const style = ROAD_STYLES[seg.type];
+      buildSegmentRibbon(buf, curve, style, ta, curve.length - tb, this.ground, {
+        deck: deckFn,
+        oneway,
+        clear: [clear(seg.a), clear(seg.b)],
+        lean,
+        through: [ends[0] !== undefined, ends[1] !== undefined],
+      });
+      if (deckFn) buildBridgeStructure(buf, curve, style, this.ground, deckFn, lean);
+      if (seg.tram && ROAD_TYPES[seg.type].tram)
+        buildTramTrack(buf, curve, style, ta, curve.length - tb, this.ground, tramOffset(seg.type), {
+          deck: deckFn,
+          lean,
+        });
       this.setElement(`s${id}`, curve.pointAt(curve.length / 2), buf);
     }
     for (const id of this.dirtyNodes) {
@@ -357,7 +378,7 @@ ${GRADE_GLSL}`,
           JUNCTION.ringWidth,
           layout.approaches,
           style,
-          this.h,
+          this.ground,
         );
         this.setElement(`n${id}`, v2(node.x, node.z), buf);
         continue;
@@ -369,9 +390,9 @@ ${GRADE_GLSL}`,
       }
       const buf = new GeoBuffer(256);
       const centre = v2(node.x, node.z);
-      buildJunction(buf, centre, layout.approaches, this.h);
+      buildJunction(buf, centre, layout.approaches, this.ground);
       if (layout.zebra && layout.giveWay) {
-        buildJunctionPaint(buf, layout.approaches, this.h, layout.zebra, layout.giveWay);
+        buildJunctionPaint(buf, layout.approaches, this.ground, layout.zebra, layout.giveWay);
         if (layout.zebra.size || layout.giveWay.size)
           this.paint.set(id, { zebra: layout.zebra.size, giveWay: layout.giveWay.size });
         else this.paint.delete(id);
@@ -422,7 +443,7 @@ ${GRADE_GLSL}`,
     const roads = approaches.filter((a) => !a.style.rail);
     if (rail.length === 2 && roads.length) {
       const arms: BarrierArm[] = [];
-      buildLevelCrossing(buf, [rail[0]!, rail[1]!], roads, RAIL_TRACK_OFFSET, this.h, arms);
+      buildLevelCrossing(buf, [rail[0]!, rail[1]!], roads, RAIL_TRACK_OFFSET, this.ground, arms);
       this.crossings.set(node, arms);
       this.crossingVersion++;
     }
@@ -448,7 +469,7 @@ ${GRADE_GLSL}`,
         { a: tram[c.j]!, offset: off(tram[c.j]!) },
       ]);
     }
-    if (pairs.length) buildTramJunction(buf, centre, pairs, this.h);
+    if (pairs.length) buildTramJunction(buf, centre, pairs, this.ground);
   }
 
   /** The ground moved in `box` (earthworks, M13): redrape the roads and junctions there. */
@@ -474,7 +495,7 @@ ${GRADE_GLSL}`,
     const step = 400;
     for (let z = z0; z < z1; z += step) {
       const curve = new Curve(v2(hw.lineX, z), v2(hw.lineX, z + step / 2), v2(hw.lineX, z + step));
-      buildSegmentRibbon(buf, curve, style, 0, curve.length, this.h);
+      buildSegmentRibbon(buf, curve, style, 0, curve.length, this.ground);
     }
     const mesh = new Mesh(mergeChunks([buf.trimmed()]), this.material);
     mesh.receiveShadow = true;
@@ -498,12 +519,12 @@ ${GRADE_GLSL}`,
     const buf = new GeoBuffer(8192);
     const style = ROAD_STYLES.rail;
     const bend = new Curve(v2(x + rad, link.z), v2(x, link.z), v2(x, link.z + away * rad));
-    buildSegmentRibbon(buf, bend, style, 0, bend.length, this.h);
+    buildSegmentRibbon(buf, bend, style, 0, bend.length, this.ground);
     const end = away > 0 ? 2048 + 3000 : -3000;
     const step = 400 * away;
     for (let z = link.z + away * rad; away > 0 ? z < end : z > end; z += step) {
       const curve = new Curve(v2(x, z), v2(x, z + step / 2), v2(x, z + step));
-      buildSegmentRibbon(buf, curve, style, 0, curve.length, this.h);
+      buildSegmentRibbon(buf, curve, style, 0, curve.length, this.ground);
     }
     const mesh = new Mesh(mergeChunks([buf.trimmed()]), this.material);
     mesh.receiveShadow = true;

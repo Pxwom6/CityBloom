@@ -13,7 +13,8 @@ import {
   RGBAFormat,
   UnsignedByteType,
 } from 'three';
-import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SCENERY_MARGIN } from '../data/world';
+import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
+import { SCENERY_RES, SCENERY_START, SCENERY_STEP } from '../client/drawnGround';
 import { Noise2D, clamp, smoothstep } from '../sim/terrain/noise';
 import type { ClientWorld } from '../client/world';
 import type { RoadTypeId } from '../data/roads';
@@ -22,7 +23,6 @@ import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUnif
 import { LIMIT_COLOUR, LIMIT_GLSL, limitLook } from './cityLimit';
 
 const CHUNKS = 4; // buildable terrain split into CHUNKS² meshes for culling
-const SCENERY_STEP = 32;
 
 /** The town mask's cells (m): how near the roads the ground is, for the grass to know (M27). */
 const URBAN_CELL = 8;
@@ -463,10 +463,9 @@ ${LIMIT_GLSL}`,
   }
 
   private buildScenery(): void {
-    const start = -Math.ceil(SCENERY_MARGIN / SCENERY_STEP) * SCENERY_STEP;
-    const end = MAP_SIZE - start;
-    const n = (end - start) / SCENERY_STEP; // quads per side
-    const vx = n + 1;
+    const start = SCENERY_START;
+    const vx = SCENERY_RES;
+    const n = vx - 1; // quads per side
     // Room after the grid's own vertices for the skirt along the buildable square's edge (below).
     const along = MAP_SIZE / SCENERY_STEP + 1;
     const pos = new Float32Array((vx * vx + 4 * along) * 3);
@@ -474,10 +473,9 @@ ${LIMIT_GLSL}`,
     const heights = new Float32Array(vx * vx);
     for (let j = 0; j < vx; j++) {
       for (let i = 0; i < vx; i++) {
-        const x = start + i * SCENERY_STEP;
-        const z = start + j * SCENERY_STEP;
-        // The generator beyond the map (a custom map's edge blends into it, M24).
-        heights[j * vx + i] = this.world.heightAt(x, z);
+        // The generator beyond the map (a custom map's edge blends into it, M24), kept by the world
+        // so that what lies on the scenery lies on the scenery as it is drawn.
+        heights[j * vx + i] = this.world.ground.sceneryAt(i, j);
       }
     }
     const c = new Color();

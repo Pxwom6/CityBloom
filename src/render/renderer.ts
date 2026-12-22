@@ -1011,7 +1011,7 @@ export class GameRenderer {
       distance: dist,
       night: l.night,
       pxPerMetre,
-      look,
+      look: this.weather.look,
       mapOn,
     });
     // The bomb's flash brightens the whole frame for a moment (M40), and its blast shakes the camera.

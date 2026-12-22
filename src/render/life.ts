@@ -24,7 +24,7 @@ export interface LifeFrame {
   night: number;
   /** Screen pixels a metre covers at one metre's distance (particle sizes). */
   pxPerMetre: number;
-  /** The weather as it is drawn (a test's or photo mode's pick over the city's own). */
+  /** The weather as it is drawn: eased, and a test's or photo mode's pick over the city's own. */
   look: WeatherLook;
   /** A data map is out: the ground is its to colour. */
   mapOn: boolean;

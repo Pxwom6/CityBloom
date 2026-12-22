@@ -102,7 +102,8 @@ put('ferrypier', at(0.06));
 put('ferrypier', at(0.94));
 put('marina', at(0.25));
 put('fishingpier', at(0.42));
-for (let i = 0; i + 1 < front.length; i++)
+// (BEACH=0: all but the beach, for pictures of painting one.)
+for (let i = 0; i + 1 < front.length && process.env.BEACH !== '0'; i++)
   go({
     type: 'paintBeach',
     on: true,

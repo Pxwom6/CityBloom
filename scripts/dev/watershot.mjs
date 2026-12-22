@@ -159,7 +159,7 @@ try {
       await page.getByTestId('tool-beach').click();
     }
     const v = page.viewportSize();
-    if (!device) await page.mouse.move(v.width * 0.52, v.height * 0.42);
+    if (!device) await page.mouse.move(v.width * 0.52, v.height * Number(process.env.AT ?? 0.42));
     await shot('brush', null);
     if (!device) {
       await page.mouse.move(v.width * 0.5, v.height * 0.72);

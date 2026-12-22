@@ -65,10 +65,10 @@ describe('City Life, reviewed', () => {
         area: { kind: 'brush', points, radius: 32 },
         stroke: 1,
       } as never);
-    expect(paint(path)).toBeNull();
+    expect(paint(path)).toHaveProperty('cmd');
     const most = Array.from({ length: STROKE_MOST + 1 }, (_, k) => ({ x: 100 + k, z: 100 }));
-    expect(paint(most.slice(1))).toBeNull();
-    expect(paint(most)).not.toBeNull();
+    expect(paint(most.slice(1))).toHaveProperty('cmd');
+    expect(paint(most)).toHaveProperty('problem');
   });
 
   it('a doctored save can’t send the page looking for neighbours without end', () => {

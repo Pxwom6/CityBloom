@@ -31,6 +31,11 @@
 }
 
 /* The player's own, in the lid: small, remembered, a press to change. */
+.you-chip,
+.you-colors button,
+.match-chip {
+  -webkit-tap-highlight-color: transparent;
+}
 .you-chip {
   appearance: none;
   display: inline-flex;
@@ -860,16 +865,41 @@
 }
 
 /* ——— Smaller windows ——— */
-#ui:is([data-width='s'], [data-width='xs']) .match-screen .mscreen-body {
+#ui[data-width='xs'] .match-screen .mscreen-body {
   display: flex;
 }
-#ui:is([data-width='s'], [data-width='xs']) .match-screen .mscreen-body > * {
+#ui[data-width='xs'] .match-screen .mscreen-body > * {
   flex: none;
   width: 100%;
   box-sizing: border-box;
 }
-#ui[data-width='xs'] .friends-panel {
-  grid-template-columns: minmax(0, 1fr);
+@media (min-width: 680px) {
+  #ui[data-width='xs']:not([data-phone]) .match-screen .mpicks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* (main.css puts the old ways to play under each other here: three cards still fit a tablet.) */
+#ui:is([data-width='s'], [data-width='xs']) .mscreen .friends-ways {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* A window narrower than that, on a computer: one under the other, with flatter pictures. */
+@media (max-width: 679px) {
+  /* (Four cities on its scoreboard go by their initials, as on a phone.) */
+  .match-chips:has(li:nth-child(4)) :is(.match-name, .match-rank) {
+    display: none;
+  }
+  #ui:not([data-phone]) .mscreen.friends-screen .friends-ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #ui:not([data-phone]) .friends-ways .mpick-pic {
+    aspect-ratio: 4 / 1;
+  }
+  #ui:not([data-phone]) .friends-ways .mpick-pic img {
+    object-fit: contain;
+  }
+  #ui:not([data-phone]) :is(.friends-panel, .you-fields, .friends-panel > .friends-facts) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ——— Phones ——— */

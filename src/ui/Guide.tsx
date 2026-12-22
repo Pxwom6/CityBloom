@@ -104,12 +104,15 @@ export function TutorialCard() {
   useHighlight(visible ? step.target : undefined);
   // On a phone (phase 6 end) the card covered half the map held upright, and sideways the Build sheet's
   // buttons: it folds to one line once the player acts on it (picks a tool, or opens one of the bar's
-  // sheets) or taps Hide, and stays so until the next card or a tap. A first problem's card folds only
-  // for a sheet (its arrow's button is in one).
-  const fold = useRef<{ id: string | undefined; tool: string; open: boolean | null }>({
+  // sheets) or taps Hide, and stays so until the next card or a tap. Tapped open to read again, it folds
+  // at the next tool or sheet (it stayed, over half a sideways phone's map and the road to zone along).
+  // A first problem's card folds only for a sheet (its arrow's button is in one).
+  // `tool` and `sheet`: what was in hand, and whether a sheet was open, when the card came or was opened.
+  const fold = useRef<{ id: string | undefined; tool: string; sheet: boolean; folded: boolean }>({
     id: undefined,
     tool: 'select',
-    open: null,
+    sheet: false,
+    folded: false,
   });
   const [, redraw] = useState(0);
   // (The bar's sheets are the toolbar's own state: a phone looks for them a few times a second.)
@@ -118,11 +121,8 @@ export function TutorialCard() {
     const timer = setInterval(() => redraw((n) => n + 1), 300);
     return () => clearInterval(timer);
   }, []);
-  if (fold.current.id !== step?.id) fold.current = { id: step?.id, tool: game.tools.activeId, open: null };
-  const setOpen = (open: boolean) => {
-    fold.current.open = open;
-    redraw((n) => n + 1);
-  };
+  if (fold.current.id !== step?.id)
+    fold.current = { id: step?.id, tool: game.tools.activeId, sheet: false, folded: false };
   if (!visible || !card) return null;
   const k = card.index;
   const kicker = card.lesson
@@ -136,12 +136,18 @@ export function TutorialCard() {
   const sheet =
     phone &&
     !!document.querySelector('[data-testid=maps-menu], [data-testid=build-sheet], [data-testid=more-sheet]');
+  if (!sheet) fold.current.sheet = false;
+  if (game.tools.activeId === 'select') fold.current.tool = 'select';
   const tool = game.tools.activeId !== 'select' && game.tools.activeId !== fold.current.tool;
-  const acting = sheet || (tool && !card.event);
+  const acting = (sheet && !fold.current.sheet) || (tool && !card.event);
   // Once folded by acting it stays folded until tapped: closing the Build sheet on a building to place
   // unfolded it over the very spot the finger was going to (and its Skip tutorial).
-  if (phone && acting && fold.current.open === null) fold.current.open = false;
-  const folded = phone && (fold.current.open === null ? acting : !fold.current.open);
+  if (phone && acting) fold.current.folded = true;
+  const folded = phone && fold.current.folded;
+  const setOpen = (open: boolean) => {
+    fold.current = { id: step.id, tool: game.tools.activeId, sheet, folded: !open };
+    redraw((n) => n + 1);
+  };
   // Beside the panel the step teaches, or (a lesson's last card) whatever panel the lesson left open:
   // over it, it covered the panel's tabs (phase 6 end: the Workshop lesson's "Lesson done").
   const beside =

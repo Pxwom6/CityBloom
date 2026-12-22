@@ -3341,7 +3341,7 @@ The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and th
 ## The full test run on the Mac (after phase 6, December 2026)
 The whole browser suite run on the owner's Mac, in software as always and, new, on the GPU. A spec runs
 about ten times faster there (m21-districts 114 s in software beside two others, 10 s on the GPU), so everything
-that had leaned on a slow page came out: six faults in the game and over a dozen specs.
+that had leaned on a slow page came out: eight faults in the game and about twenty specs.
 
 - *A guest says it's ready again to a region the host reopens.* In a peer-to-peer quick match the region lives
   in the host's page, and a rematch reloads both pages. A guest back first told the host's old page it was ready,
@@ -3365,6 +3365,15 @@ that had leaned on a slow page came out: six faults in the game and over a dozen
   at 43 % after five minutes, and it is done in 11 seconds with the city held. A frame now and then, not none,
   because the frame loop also looks after autosaves and the room; the city is dimmed behind the card, so a still
   picture there reads as waiting.
+- *In a match, a sideways phone's sheets and panels start under the scoreboard.* The scoreboard lay over the
+  Build sheet's first row, so nobody holding a phone sideways could place a power plant, a water pump or a fire
+  station in a quick match (the sheets moved beside the tools in "A real phone"; the scoreboard wasn't looked at
+  then). Lower rather than on top: the clock and the scores are what a match is about, and the sheet scrolls.
+- *A tutorial card tapped open folds again at the next tool or sheet.* It folded by itself once per card and then
+  stayed open for good once read again, over half a sideways phone's map and the very road to zone along. Opened
+  with a tool in hand it stays, to be read.
+- *A finger's spot in the phone specs is clear by a finger's width (12 px)*, as Chrome gives a touch within 10 px of
+  a button or card to it; only where a finger lands, not along the stroke.
 - *A second Playwright config for the GPU (`playwright.gpu.config.ts`), not a change of the first.* The suite has to
   run in a cloud VM without one, so software stays the judge. On the Mac two or three 3D pages in software hold
   each other up for half a minute, which made peer-to-peer joins look broken there. The same headless shell is used

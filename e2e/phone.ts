@@ -71,9 +71,13 @@ export type Fingers = Awaited<ReturnType<typeof fingers>>;
  */
 export async function onMap(page: Page, p: Pt): Promise<boolean> {
   return page.evaluate(({ x, y }) => {
+    if (document.elementFromPoint(x, y)?.tagName !== 'CANVAS') return false;
+    // (Past the edge of the screen there is nothing to take the touch.)
     for (const dx of [-12, 0, 12])
-      for (const dy of [-12, 0, 12])
-        if (document.elementFromPoint(x + dx, y + dy)?.tagName !== 'CANVAS') return false;
+      for (const dy of [-12, 0, 12]) {
+        const near = document.elementFromPoint(x + dx, y + dy);
+        if (near && near.tagName !== 'CANVAS') return false;
+      }
     return true;
   }, p);
 }

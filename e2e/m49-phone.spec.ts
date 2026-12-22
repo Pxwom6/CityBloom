@@ -362,6 +362,59 @@ test.describe('a scenario sideways', () => {
   });
 });
 
+test.describe('the tutorial card sideways', () => {
+  test.use(phone('Pixel 7', 'landscape'));
+
+  test('tapped open to read again, the card folds at the next tool or sheet and leaves the map', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const errs = watchErrors(page);
+    await settings(page, { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' });
+    await page.goto('./?new=1&name=Foldton&tutorial=1&seed=m49fold');
+    await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+    const card = page.getByTestId('tutorial');
+    const folded = () => expect(card).toHaveAttribute('data-folded', '');
+    const open = () => expect(page.getByTestId('tutorial-skip-step')).toBeVisible();
+    await page.getByTestId('tutorial-next').tap();
+    await expect(card).toHaveAttribute('data-step', 'road');
+    await open();
+    // Folded by the first tool; tapped open with it in hand it stays, to be read.
+    await page.getByTestId('tool-road').tap();
+    await folded();
+    await card.tap();
+    await open();
+    await frames(page, 20);
+    await open();
+    // Another tool folds it again, and so does the same one picked up afresh, and a sheet.
+    await page.getByTestId('tool-zone').tap();
+    await folded();
+    await page.getByTestId('tool-select').tap();
+    await card.tap();
+    await open();
+    await page.getByTestId('tool-zone').tap();
+    await folded();
+    // What it leaves is map: most of the screen between the bars takes a finger.
+    const free = await page.evaluate(() => {
+      let map = 0;
+      let all = 0;
+      for (let x = 140; x < innerWidth - 10; x += 20)
+        for (let y = 80; y < innerHeight - 80; y += 20) {
+          all++;
+          if (document.elementFromPoint(x, y)?.tagName === 'CANVAS') map++;
+        }
+      return map / all;
+    });
+    expect(free, 'the share of the screen left to draw on').toBeGreaterThan(0.75);
+    await card.tap();
+    await open();
+    await page.getByTestId('tool-build').tap();
+    await expect(page.getByTestId('build-sheet')).toBeVisible();
+    await folded();
+    errs.check();
+  });
+});
+
 test.describe('an alert and the top bar', () => {
   test.use(phone('iPhone 13', 'portrait'));
 

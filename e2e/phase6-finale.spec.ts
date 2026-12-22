@@ -8,7 +8,7 @@ import {
   videoLoaded,
   watchErrors,
 } from './helpers';
-import { fingers, onMap, phone, phoneProblems, type Fingers, type Orient } from './phone';
+import { answerTap, fingers, onMap, phone, phoneProblems, type Fingers, type Orient } from './phone';
 import { getMatch, matchLogs, until, type MatchView } from './match';
 import { testModels, goodModelParts, transformParts, writeGlb } from '../scripts/lib/makeGlb';
 import { frames, settledHint } from './ui';
@@ -130,7 +130,14 @@ const civicCount = (page: Page) => page.evaluate(() => window.__game!.getCivics(
 
 async function screenAt(page: Page, x: number, z: number) {
   const p = await page.evaluate(([x, z]) => window.__game!.worldToScreen(x!, z!), [x, z]);
-  return { ...p, onMap: await onMap(page, p) };
+  const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, p);
+  return { ...p, onMap: hit === 'CANVAS' };
+}
+
+/** The same for where a finger first lands: clear of the interface by a finger's width. */
+async function fingerAt(page: Page, x: number, z: number) {
+  const p = await screenAt(page, x, z);
+  return { ...p, onMap: p.onMap && (await onMap(page, p)) };
 }
 
 /** Findings the playthroughs make along the way, gathered for the log and the notes file. */
@@ -279,7 +286,12 @@ async function dragMouse(page: Page, points: [number, number][]): Promise<boolea
   const ps = [];
   for (const [x, z] of points) {
     const p = await screenAt(page, x, z);
-    if (!p.onMap) return false;
+    if (!p.onMap) {
+      log(
+        `road ${JSON.stringify(points)}: (${x}, ${z}) is at ${Math.round(p.x)},${Math.round(p.y)}, off the map`,
+      );
+      return false;
+    }
     ps.push(p);
   }
   await page.mouse.move(ps[0]!.x, ps[0]!.y);
@@ -291,7 +303,9 @@ async function dragMouse(page: Page, points: [number, number][]): Promise<boolea
     .poll(async () => (await state(page)).segments, { timeout: 5_000 })
     .toBeGreaterThan(before)
     .catch(() => undefined);
-  return (await state(page)).segments > before;
+  const built = (await state(page)).segments > before;
+  if (!built) log(`road ${JSON.stringify(points)}: not built; hint ${(await settledHint(page)).text}`);
+  return built;
 }
 
 /** A building from the toolbar, put at the first spot the hint says is good (as a player hovers). */
@@ -674,8 +688,9 @@ async function frameOn(page: Page, pts: [number, number][], at: { x: number; z: 
         );
         await frames(page, 2);
         let all = true;
-        for (const [x, z] of pts)
-          if (!(await screenAt(page, x, z)).onMap) {
+        // (Only where the finger lands needs its width: the rest of a stroke is the map's once begun.)
+        for (const [i, [x, z]] of pts.entries())
+          if (!(await (i ? screenAt : fingerAt)(page, x, z)).onMap) {
             all = false;
             break;
           }
@@ -785,8 +800,8 @@ async function fingerPlace(
   let fallback: [number, number] | null = null;
   const said: string[] = [];
   for (const [x, z] of spots) {
-    let p = await screenAt(page, x, z);
-    if (!p.onMap && (await frameOn(page, [[x, z]], c))) p = await screenAt(page, x, z);
+    let p = await fingerAt(page, x, z);
+    if (!p.onMap && (await frameOn(page, [[x, z]], c))) p = await fingerAt(page, x, z);
     if (!p.onMap) {
       said.push(`${x - 0},${Math.round(z)}: hidden`);
       continue;
@@ -812,8 +827,8 @@ async function fingerPlace(
   const yes = page.getByTestId('tool-question-yes');
   let asked = false;
   for (let k = 0; k < 3 && !asked; k++) {
-    let at = await screenAt(page, pick[0], pick[1]);
-    if (!at.onMap && (await frameOn(page, [pick], c))) at = await screenAt(page, pick[0], pick[1]);
+    let at = await fingerAt(page, pick[0], pick[1]);
+    if (!at.onMap && (await frameOn(page, [pick], c))) at = await fingerAt(page, pick[0], pick[1]);
     // (Never a tap on something covering the spot.)
     if (!at.onMap) {
       log(`${def}: its spot is covered now`);
@@ -2193,7 +2208,7 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
       [x, scz + 22],
     ])) {
       await frameOn(sam, [[x, z]], c);
-      const q = await screenAt(sam, x, z);
+      const q = await fingerAt(sam, x, z);
       if (!q.onMap) continue;
       await fs.hold(q, 650);
       const h = await settledHint(sam);
@@ -2203,6 +2218,8 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
   })();
   expect(spot, 'somewhere for the pavilion in Sam’s town').not.toBeNull();
   await fs.tap(spot!);
+  // By touch a building asks first, with its price.
+  await answerTap(sam);
   await expect
     .poll(
       async () =>

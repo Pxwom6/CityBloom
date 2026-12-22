@@ -1,8 +1,11 @@
 import { Color, Group, Mesh, MeshLambertMaterial } from 'three';
 import type { ClientWorld, NetChanges } from '../client/world';
+import { CIVIC, type CivicCategory } from '../data/civic';
 import { ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import { CELL, ROWS, ZONE_C, ZONE_R } from '../data/zones';
 import { GeoBuffer, mergeChunks, type GeoChunk } from './geoBuffer';
+import { buildingYaw } from './buildings';
+import { streetOf } from './festivalPlan';
 import { benchPaint, lookVersion, townFlag, type FlagPiece } from './looks';
 import type { RoadRenderer } from './roads';
 import type { Box } from '../sim/world/spatial';
@@ -84,14 +87,14 @@ function bench(out: GeoBuffer, f: Frame, wood: Color): void {
  * The town's flag on its pole (the sticker book's; about 60 triangles), flying out over the kerb at a slant,
  * so it is seen both from along the street and from across it, and well above a bus.
  */
-function flagpole(out: GeoBuffer, f: Frame, flag: FlagPiece[]): void {
-  box(out, f, -0.2, 0.2, -0.2, 0.2, 0, 0.3, STONE);
-  box(out, f, -0.06, 0.06, -0.06, 0.06, 0.3, 6.6, POLE);
+function flagpole(out: GeoBuffer, f: Frame, flag: FlagPiece[], size = 1): void {
+  box(out, f, -0.2 * size, 0.2 * size, -0.2 * size, 0.2 * size, 0, 0.3, STONE);
+  box(out, f, -0.06 * size, 0.06 * size, -0.06 * size, 0.06 * size, 0.3, 6.6 * size, POLE);
   const [dx, dz] = [f.tx * 0.75 - f.nx * 0.66, f.tz * 0.75 - f.nz * 0.66];
   const at = (u: number, y: number) => [
-    f.x + dx * (0.06 + u * 2.7),
-    f.y + 6.4 - y * 1.8,
-    f.z + dz * (0.06 + u * 2.7),
+    f.x + dx * (0.06 + u * 2.7) * size,
+    f.y + (6.4 - y * 1.8) * size,
+    f.z + dz * (0.06 + u * 2.7) * size,
   ];
   for (const p of flag) {
     const [a, b, c, d] = [at(p.x0, p.y0), at(p.x1, p.y0), at(p.x1, p.y1), at(p.x0, p.y1)];
@@ -113,6 +116,27 @@ function planter(out: GeoBuffer, f: Frame): void {
   box(out, f, -0.45, 0.45, -0.22, 0.22, 1.0, 1.22, BUSH_TOP);
 }
 
+/** The city's own buildings that fly the town's flag at their gate: what it is proud of, not its pumps. */
+const FLY: ReadonlySet<CivicCategory> = new Set<CivicCategory>([
+  'education',
+  'fire',
+  'health',
+  'landmark',
+  'parks',
+  'police',
+  'project',
+]);
+/** How much bigger than a street's own flag one is. */
+const GATE_FLAG = 1.5;
+interface Gate {
+  x: number;
+  z: number;
+  /** How far from its middle its road can be (m). */
+  r: number;
+  /** The road it faces, once looked for (null: none a flag can stand in). */
+  on?: { seg: number; s: number; side: number } | null;
+}
+
 /**
  * Street furniture (M27): benches with bins and planters along the pavements of shopping streets,
  * and a bin now and then outside homes. Each road's pieces are merged into its 512 m chunk, one
@@ -129,6 +153,8 @@ export class StreetProps {
   private dirtyChunks = new Set<number>();
   private transitVersion = -1;
   private stopSegs = new Set<number>();
+  /** Where the buildings with a flag at the gate stood when their roads were last looked at. */
+  private gates = new Map<number, Gate>();
   /** What the player wore when these were built (the sticker book's looks, City Life). */
   private worn = 0;
   count = 0;
@@ -141,6 +167,7 @@ export class StreetProps {
     this.group.name = 'street-props';
     for (const id of world.netState.segments.keys()) this.dirty.add(id);
     world.onNet((c: NetChanges) => {
+      if (c.segments.size) for (const g of this.gates.values()) delete g.on;
       for (const id of c.segments) this.dirty.add(id);
       // A road joining at a node moves where the junction ends on the others there.
       for (const n of c.nodes) for (const id of world.net.segmentsAt(n)) this.dirty.add(id);
@@ -149,6 +176,44 @@ export class StreetProps {
         if (b) this.dirty.add(b.seg);
       }
     });
+    for (const id of world.civics.keys()) this.gate(id);
+    world.onCivics((changed, removed) => {
+      for (const id of [...changed, ...removed]) this.gate(id);
+    });
+  }
+
+  /** A city building that flies a flag came, went or moved: the roads round it are looked at again. */
+  private gate(id: number): void {
+    const c = this.world.civics.get(id);
+    const def = c && CIVIC.get(c.def);
+    const now: Gate | null =
+      def && FLY.has(def.category) ? { x: c.x, z: c.z, r: Math.max(def.w, def.d) / 2 + 24 } : null;
+    const was = this.gates.get(id);
+    if (was ? was.x === now?.x && was.z === now.z : !now) return;
+    for (const g of [was, now]) {
+      if (!g) continue;
+      const box = { minX: g.x - g.r, minZ: g.z - g.r, maxX: g.x + g.r, maxZ: g.z + g.r };
+      for (const seg of this.world.net.segHash.query(box)) this.dirty.add(seg);
+    }
+    if (now) this.gates.set(id, now);
+    else this.gates.delete(id);
+  }
+
+  /** Where along this road the flags at the gates of the city's buildings go, and on which side. */
+  private flags(id: number): { d: number; side: number }[] {
+    const curve = this.world.net.curve(id);
+    const [trimA, trimB] = this.roads.trims.get(id) ?? [0, 0];
+    const out: { d: number; side: number }[] = [];
+    for (const [civic, g] of this.gates) {
+      const c = this.world.civics.get(civic);
+      if (!c) continue;
+      if (g.on === undefined) g.on = streetOf(this.world, c, buildingYaw(c), 30);
+      if (g.on?.seg !== id) continue;
+      const aside = g.on.s + CIVIC.get(c.def)!.w * 0.3;
+      const d = Math.max(Math.min(aside, curve.length - trimB - 3), trimA + 3);
+      if (d < curve.length - trimB - 2) out.push({ d, side: g.on.side });
+    }
+    return out;
   }
 
   /** The ground moved in `box`: stand the props of the roads there on it again. */
@@ -195,7 +260,12 @@ export class StreetProps {
       .map((s) => s.s.toFixed(0))
       .join(',');
     const trims = (this.roads.trims.get(id) ?? []).map((t) => t.toFixed(0)).join(',');
-    return `${seg.type}|${trims}|${this.world.net.curve(id).length.toFixed(1)}|${front(seg.left)}|${front(seg.right)}|${stops}`;
+    const flags = townFlag()
+      ? this.flags(id)
+          .map((g) => `${g.d.toFixed(1)}${g.side}`)
+          .join()
+      : '';
+    return `${seg.type}|${trims}|${this.world.net.curve(id).length.toFixed(1)}|${front(seg.left)}|${front(seg.right)}|${stops}|${flags}`;
   }
 
   private flush(): void {
@@ -294,6 +364,17 @@ export class StreetProps {
           count++;
         }
       }
+    }
+    // The town's flag at the gates of what the city has built here.
+    for (const { d, side } of flag ? this.flags(id) : []) {
+      const pt = curve.pointAt(d);
+      const tan = curve.tangentAt(d);
+      const [nx, nz] = [-tan.z * side, tan.x * side];
+      const v = t.width / 2 + t.sidewalk - 0.55;
+      const [x, z] = [pt.x + nx * v, pt.z + nz * v];
+      const f: Frame = { x, y: w.roadHeight(id, d, x, z) + WALK, z, tx: tan.x, tz: tan.z, nx, nz };
+      flagpole(buf, f, flag!, GATE_FLAG);
+      count++;
     }
     if (!buf.n) return null;
     const mid = curve.pointAt(curve.length / 2);

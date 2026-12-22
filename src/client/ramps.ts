@@ -13,8 +13,8 @@ export const RAMP_STOPS: Record<Ramp, readonly string[]> = {
   sequential: ['#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', '#184f95', '#0d366b'],
   /** Bad (red) to good (blue). */
   diverging: ['#e34948', '#f0efec', '#2a78d6'],
-  /** Congestion: flowing (pale green), busy, full, jammed, gridlock (dark red). */
-  traffic: ['#bfe9c8', '#d6b63e', '#d97b28', '#b23a25', '#6e1220'],
+  /** Congestion: flowing (pale blue, clear of the ground's grey-green), busy, full, jammed, gridlock (dark red). */
+  traffic: ['#a6d8f2', '#d2b242', '#d37427', '#ac3524', '#6a1120'],
   /** Fallout (M40): a haze in the air, amber on open ground, red where the ground is closed, dark at the core. */
   hazard: ['#fff0a8', '#ffd24a', '#f08a24', '#d12a1f', '#5a0f2e'],
 };

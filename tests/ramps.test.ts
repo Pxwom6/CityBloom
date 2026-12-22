@@ -107,7 +107,7 @@ describe('data maps without telling red from green', () => {
 describe('words for the traffic map', () => {
   it('name its dark end and its pale end, not red against green', () => {
     const look = LESSONS.find((l) => l.id === 'traffic')!.steps.map((s) => s.text);
-    expect(look.join(' ')).toContain('Dark red roads are full; pale ones have room.');
+    expect(look.join(' ')).toContain('Dark red roads are full; pale blue ones have room.');
     expect(look.join(' ')).not.toMatch(/green/i);
     expect(JSON.stringify(SCENARIOS)).toContain('a dark red one is where cars queue');
   });

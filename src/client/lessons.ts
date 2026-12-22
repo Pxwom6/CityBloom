@@ -96,7 +96,7 @@ export const LESSONS: Lesson[] = [
       {
         id: 'trafficMap',
         title: 'Where are the jams?',
-        text: 'Open the data maps and pick Traffic. Dark red roads are full; pale ones have room.',
+        text: 'Open the data maps and pick Traffic. Dark red roads are full; pale blue ones have room.',
         target: 'tool-maps',
         done: (g) => saw(g, 'map:traffic'),
       },

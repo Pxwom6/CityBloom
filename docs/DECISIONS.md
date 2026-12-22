@@ -3341,7 +3341,7 @@ The owner then asked for the rest of the list (items 2, 3, 6–9, 11–14 and th
 ## The full test run on the Mac (after phase 6, December 2026)
 The whole browser suite run on the owner's Mac, in software as always and, new, on the GPU. A spec runs
 about ten times faster there (m21-districts 114 s in software beside two others, 10 s on the GPU), so everything
-that had leaned on a slow page came out: four faults in the game and over a dozen specs.
+that had leaned on a slow page came out: five faults in the game and over a dozen specs.
 
 - *A guest says it's ready again to a region the host reopens.* In a peer-to-peer quick match the region lives
   in the host's page, and a rematch reloads both pages. A guest back first told the host's old page it was ready,
@@ -3357,6 +3357,9 @@ that had leaned on a slow page came out: four faults in the game and over a doze
 - *Offline, the menu doesn't ask for the week's challenge.* The generator's own is shown either way; asking only
   put a failed request in the console at every offline launch. It asks when the connection is back, which it didn't
   before. A browser that says it's offline is believed, the local relay included.
+- *A board that didn't answer is asked again*, after 10 s, then 20, 40, at most every two minutes. The menu asked
+  once and gave the board 8 s, so a page still busy with its first frames (or a slow connection) was left without
+  the top score, and with the generator's challenge in a week the owner had pinned another.
 - *A second Playwright config for the GPU (`playwright.gpu.config.ts`), not a change of the first.* The suite has to
   run in a cloud VM without one, so software stays the judge. On the Mac two or three 3D pages in software hold
   each other up for half a minute, which made peer-to-peer joins look broken there. The same headless shell is used

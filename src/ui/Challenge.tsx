@@ -43,6 +43,8 @@ function useTimeLeft(now: ChallengeNow | null): number | null {
 }
 
 let refreshedAt = -Infinity;
+/** Answers missed in a row: each makes the wait before asking again longer. */
+let missed = 0;
 
 /**
  * This week's challenge, asked of the board when the screen opens and again once the week is over (the
@@ -52,27 +54,30 @@ function useChallengeNow(): { now: ChallengeNow | null; left: number | null } {
   const game = useGameUpdates(500);
   const now = game.challengeNow;
   const left = useTimeLeft(now);
-  useEffect(() => {
-    if (performance.now() - refreshedAt < 2000) return;
+  const ask = () => {
     refreshedAt = performance.now();
     void game.refreshChallenge();
+  };
+  useEffect(() => {
+    if (performance.now() - refreshedAt >= 2000) ask();
   }, []);
   // Opened offline, it asks once the connection is back.
   useEffect(() => {
-    const back = () => {
-      refreshedAt = performance.now();
-      void game.refreshChallenge();
-    };
-    addEventListener('online', back);
-    return () => removeEventListener('online', back);
-  }, [game]);
+    addEventListener('online', ask);
+    return () => removeEventListener('online', ask);
+  }, []);
+  // No answer (a slow connection, a page busy past the request's time): the generator's challenge is
+  // shown meanwhile, and the board asked again after 10 s, 20 s, 40 s, at most every two minutes.
+  useEffect(() => {
+    if (now?.online) missed = 0;
+    if (!now || now.online || !game.challenges.online || navigator.onLine === false) return;
+    const t = setTimeout(ask, Math.min(120_000, 10_000 * 2 ** missed++));
+    return () => clearTimeout(t);
+  }, [now]);
   // Once the week is over, asked again every few seconds until the board has the new one.
   const over = left !== null && left <= 0;
   useEffect(() => {
-    if (over && performance.now() - refreshedAt > 4000) {
-      refreshedAt = performance.now();
-      void game.refreshChallenge();
-    }
+    if (over && performance.now() - refreshedAt > 4000) ask();
   }, [over ? Math.floor(performance.now() / 5000) : -1]);
   return { now, left };
 }

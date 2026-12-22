@@ -40,6 +40,12 @@ const FADE_METRES = 5;
 const TURN_BACK_WAIT = 12;
 const TWO_PI = Math.PI * 2;
 
+interface Lane {
+  n: number;
+  list: Entry[];
+}
+const NONE: Lane = { n: 0, list: [] };
+
 /** A vehicle on the roads: what it is, where along its route it has got to, and where that puts it. */
 export class Mover {
   /** Metres driven along the current leg; along the join while on one. */
@@ -108,6 +114,13 @@ export class Mover {
   /** The same line where the junction would have it, on a road too short for it. @internal */
   far = Infinity;
   /** @internal */ key = -1;
+  /** Its lane's list, how far along the leg its tail is clear of the junction behind, and its road's speed. @internal */
+  queue: Lane = NONE;
+  /** @internal */ tail = 0;
+  /** @internal */ road = 0;
+  /** @internal */ roadAt = -1;
+  /** It hasn't moved since it was last put in its place. @internal */
+  still = false;
   /** The junction it has leave to cross, and leave to turn back in the road. @internal */
   go = -1;
   /** @internal */ back = false;
@@ -137,10 +150,6 @@ interface Entry {
   /** The vehicle itself, not a tail trailing on another road or a place kept free for it. */
   main: boolean;
 }
-interface Lane {
-  n: number;
-  list: Entry[];
-}
 interface Box {
   used: boolean;
   /** Who is crossing, and by which way: the first `n` of these. */
@@ -162,7 +171,6 @@ const FULL = 1;
 const BLOCKED = 2;
 
 const noOne = (): Held => ({ n: 0, who: [], by: [] });
-const NONE: Lane = { n: 0, list: [] };
 
 export class RoadFlow {
   readonly shape: RoadShape;
@@ -188,8 +196,11 @@ export class RoadFlow {
   private usedBoxes: Box[] = [];
   private speeds = new Map<number, number>();
   private speedKey = '';
+  /** Counts up whenever the speeds change. */
+  private speedsAt = 0;
   private share = 0.5;
   private lastTick = -1;
+  private ground = -1;
   private frameClock = 0;
   private blues = 0;
   private parkedCount = 0;
@@ -215,7 +226,7 @@ export class RoadFlow {
     if (m.gone) return;
     this.movers.push(m);
     // Nothing else is put down on top of it before the next step.
-    this.enter(m.key, m, m.base + t - m.half, m.base + t + m.half, false);
+    this.enter(m.queue, m, m.base + t - m.half, m.base + t + m.half, false);
     this.place(m);
   }
 
@@ -249,6 +260,9 @@ export class RoadFlow {
     m.len = Math.abs(l.s1 - l.s0);
     m.base = m.dir > 0 ? l.s0 : m.curve.length - l.s0;
     m.key = s.key(l, m.line);
+    m.queue = this.laneAt(m.key);
+    m.roadAt = -1;
+    m.still = false;
     m.into = m.leg > 0 || m.loop ? this.joinAfter(m, m.leg - 1) : null;
     m.out = this.joinAfter(m, m.leg);
     if (m.kind === 'car' && m.out && this.closedStreets.has(m.out.b.seg)) {
@@ -257,6 +271,7 @@ export class RoadFlow {
       m.len = Math.max(0, m.len - (n >= 0 ? (s.node(n).stop.get(l.seg) ?? m.out.cut) + m.half : 0));
       m.out = null;
     }
+    m.tail = (m.into && m.into.node >= 0 && this.clearOf(m.into)) || 0;
     m.start = Math.min(m.len, m.into?.lead ?? 0);
     m.end = Math.max(m.start, m.len - (m.out?.cut ?? 0));
     m.info = m.out && m.out.node >= 0 ? s.node(m.out.node) : null;
@@ -288,6 +303,7 @@ export class RoadFlow {
     this.boxes.clear();
     this.usedBoxes.length = 0;
     this.speeds.clear();
+    this.speedsAt++;
     for (const m of this.movers) {
       if (m.loop) {
         // Buses and trams are put back on their line as it now runs (render/loopLines.ts).
@@ -337,9 +353,13 @@ export class RoadFlow {
     return this.lanes.get(key) ?? NONE;
   }
 
-  private enter(key: number, m: Mover, rear: number, front: number, main: boolean): void {
+  private laneAt(key: number): Lane {
     let lane = this.lanes.get(key);
     if (!lane) this.lanes.set(key, (lane = { n: 0, list: [] }));
+    return lane;
+  }
+
+  private enter(lane: Lane, m: Mover, rear: number, front: number, main: boolean): void {
     if (lane.n === 0) this.usedLanes.push(lane);
     let e = lane.list[lane.n];
     if (!e) lane.list.push((e = { m, rear, front, main }));
@@ -402,18 +422,18 @@ export class RoadFlow {
         if (j.node >= 0) this.occupy(j.node, m, j);
         else if (j.kind === 'back') {
           const u = this.inLane(j.a, m.len - j.cut);
-          this.enter(j.from, m, u - m.half, u + m.half, true);
+          this.enter(this.laneAt(j.from), m, u - m.half, u + m.half, true);
           this.sweep(m, j);
         }
       } else {
         const u = m.base + m.t;
-        this.enter(m.key, m, u - m.half, u + m.half, true);
+        this.enter(m.queue, m, u - m.half, u + m.half, true);
         // (One whose nose is over the line without leave set out from there: it is in the way all the same.)
         const over = m.asks ? !m.parked && this.over(m) : m.info && m.end - m.t < 16;
         if (m.out && (m.go >= 0 || over)) this.occupy(m.out.node, m, m.out);
         // Its tail is still in the junction behind it.
         const i = m.into;
-        if (i && i.node >= 0 && m.t - m.half < (this.clearOf(i) ?? 0)) this.occupy(i.node, m, i);
+        if (i && i.node >= 0 && m.t - m.half < m.tail) this.occupy(i.node, m, i);
         if (m.out?.kind === 'back' && (m.back || (m.waited > TURN_BACK_WAIT && m.t > m.end - m.half)))
           this.sweep(m, m.out);
       }
@@ -445,7 +465,7 @@ export class RoadFlow {
     const len = this.world.net.curve(j.b.seg).length;
     for (const key of j.sweeps!) {
       const u = key & 2 ? s : len - s;
-      this.enter(key, m, u - 14, u + m.half + 1, false);
+      this.enter(this.laneAt(key), m, u - 14, u + m.half + 1, false);
     }
   }
 
@@ -465,7 +485,7 @@ export class RoadFlow {
         const room = Math.max(0, end - (before?.lead ?? 0));
         const take = Math.min(left, room);
         const u = this.inLane(l, end);
-        if (take > 0) this.enter(this.shape.key(l, m.line), m, u - take, u, false);
+        if (take > 0) this.enter(this.laneAt(this.shape.key(l, m.line)), m, u - take, u, false);
         left -= room;
         j = before;
         onLeg = false;
@@ -497,7 +517,7 @@ export class RoadFlow {
         // stay pulled aside.
         const between = m.side < 0.7 && this.besides(m, 1);
         m.want = between ? m.side : stands ? 1.4 : 0;
-        const lane = this.lane(m.key);
+        const lane = m.queue;
         for (let i = 0; i < lane.n; i++) {
           const e = lane.list[i]!;
           if (e.m === m || e.m.parked || e.front < u - m.half - 14 || e.rear > u + m.half + 1) continue;
@@ -585,7 +605,7 @@ export class RoadFlow {
 
   /** Is anything alongside a vehicle that is about to pull out from the kerb, or coming up to it? */
   private besides(m: Mover, behind: number): boolean {
-    const lane = this.lane(m.key);
+    const lane = m.queue;
     const u = m.base + m.t;
     for (let i = 0; i < lane.n; i++) {
       const e = lane.list[i]!;
@@ -753,7 +773,7 @@ export class RoadFlow {
     const j = m.join;
     const nose = m.half;
     if (!j) {
-      const lane = this.lane(m.key);
+      const lane = m.queue;
       const u = m.base + m.t;
       for (let i = m.at + 1; i < lane.n; i++) {
         const e = lane.list[i]!;
@@ -865,8 +885,11 @@ export class RoadFlow {
       return;
     }
     m.kerb = false;
-    const seg = m.legs[m.leg]!.seg;
-    const road = this.speed(seg) * m.pace;
+    if (m.roadAt !== this.speedsAt) {
+      m.roadAt = this.speedsAt;
+      m.road = this.speed(m.legs[m.leg]!.seg);
+    }
+    const road = m.road * m.pace;
     let cap = Math.min(m.top, m.join ? Math.min(m.join.speed, Math.max(road, 0.8)) : road);
     const brakes = (m.v * m.v) / (2 * BRAKE);
     const look = brakes + cap * dt + 6;
@@ -943,7 +966,10 @@ export class RoadFlow {
     // Nor does anything else wait for ever: it goes, and is put back where there is room for it.
     if (m.waited > (m.kind === 'service' ? GIVE_UP_TICKS : GIVE_UP_TICKS * 2) && m.kind !== 'car')
       m.leaving = true;
-    this.advanceBy(m, move);
+    if (move > 0) {
+      m.still = false;
+      this.advanceBy(m, move);
+    }
   }
 
   /** Metres of its route left to where the sim has it. */
@@ -1088,8 +1114,14 @@ export class RoadFlow {
     if (key !== this.speedKey) {
       this.speedKey = key;
       this.speeds.clear();
+      this.speedsAt++;
     }
     this.follow();
+    if (this.ground !== this.world.terrainVersion) {
+      // The ground moved under them: even those standing still.
+      this.ground = this.world.terrainVersion;
+      for (const m of this.movers) m.still = false;
+    }
     this.frameClock = 0;
     if (dt > 0) {
       const steps = Math.min(20, Math.ceil(dt / 1.5));
@@ -1103,12 +1135,17 @@ export class RoadFlow {
     } else this.drop();
     const ease = 0.22 * dt;
     for (const m of this.movers) {
-      if (m.side !== m.want) m.side += Math.max(-ease, Math.min(ease, m.want - m.side));
+      if (m.side !== m.want) {
+        m.side += Math.max(-ease, Math.min(ease, m.want - m.side));
+        m.still = false;
+      }
       if (m.kind === 'car' && !m.leaving) {
         const last = m.leg === m.legs.length - 1 && !m.join ? m.len - m.t : Infinity;
         m.size = Math.max(0.02, Math.min(1, m.age / FADE_TICKS, last / FADE_METRES));
       }
+      if (m.still) continue;
       this.place(m);
+      m.still = true;
     }
   }
 

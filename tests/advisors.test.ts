@@ -58,7 +58,9 @@ describe('advisors', () => {
       }
     sim.advance(TICKS_PER_HOUR * 3);
     const sewage = find(advise(sim), 'utilities', /without sewage/i)!;
-    expect(sewage.text).toMatch(/is being repaired \((\d+ hours|a month|\d+ months) left\)\. Until then build septic tanks/);
+    expect(sewage.text).toMatch(
+      /is being repaired \((\d+ hours|a month|\d+ months) left\)\. Until then build septic tanks/,
+    );
     expect(sewage.text).not.toMatch(/neighbour/);
     // A city with no neighbours has no one to buy power from either.
     const alone = newSim({ region: false });

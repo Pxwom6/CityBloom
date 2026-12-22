@@ -61,21 +61,25 @@ export function noticeSpot(w: number, h: number, rem: number, s: ScreenShape): N
   };
 }
 
-/** The spot for the menu screen that's open, or null when there's none (the main menu keeps its own places). */
+/**
+ * The spot for the menu screen that's open, over the main menu's town or a city being played, or null when
+ * there's none (the main menu keeps its own places, and so does a phone's city).
+ */
 function spotOverScreen(): NoticeSpot | null {
-  const screen = document.querySelector<HTMLElement>('.shell.menu > .mscreen');
-  const head = screen?.querySelector('.mscreen-head');
-  if (!screen || !head) return null;
+  const screen = document.querySelector<HTMLElement>('.shell > .mscreen');
+  if (!screen) return null;
   const box = screen.getBoundingClientRect();
-  const lid = head.getBoundingClientRect();
+  const head = screen.querySelector('.mscreen-head');
+  // (The pause menu's postcard is no lid: nothing stands on it.)
+  const lid = head?.getBoundingClientRect() ?? new DOMRect(box.left, box.top, box.width, 0);
   // (The words themselves: the title's own box takes all the lid that's left.)
   const words = document.createRange();
-  let from = lid.left;
-  for (const el of head.querySelectorAll('.mscreen-title > *')) {
+  let from = head ? lid.left : lid.right;
+  for (const el of head?.querySelectorAll('.mscreen-title > *') ?? []) {
     words.selectNodeContents(el);
     from = Math.max(from, words.getBoundingClientRect().right);
   }
-  const aside = head.querySelector('.mscreen-aside')?.getBoundingClientRect();
+  const aside = head?.querySelector('.mscreen-aside')?.getBoundingClientRect();
   return noticeSpot(
     innerWidth,
     innerHeight,

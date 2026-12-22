@@ -523,6 +523,32 @@ test('a notice covers nothing at the 140 % interface size either, on a laptop or
   expect(await covered(page, '[data-testid="toast"]', `[data-testid="new-game"] ${head}`)).toEqual([]);
 });
 
+test('a notice in a city covers nothing on the pause menu or on Settings opened from it', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await keepNotices(page);
+  for (const [width, height] of [
+    [1280, 800],
+    [1100, 720],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('./?paused=1&seed=notices');
+    await booted(page, 'play');
+    await page.getByTestId('menu-button').click();
+    await page.getByTestId('menu-save').click();
+    await expect(page.getByTestId('toast').first()).toBeVisible();
+    await expect.poll(() => covered(page, '[data-testid="toast"]', '.mpause button')).toEqual([]);
+    await page.getByTestId('pause-settings').click();
+    await expect
+      .poll(() =>
+        covered(page, '[data-testid="toast"]', '.mscreen :is(h2, .mscreen-back, .mscreen-foot button)'),
+      )
+      .toEqual([]);
+    await page.screenshot({ path: `test-results/menu-notice-city-${width}.png` });
+  }
+});
+
 for (const [name, orient] of [
   ['iPhone 13', 'portrait'],
   ['iPhone 13', 'landscape'],

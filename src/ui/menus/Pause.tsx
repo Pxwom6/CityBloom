@@ -1,3 +1,4 @@
+import { useNoticesClear } from './notices';
 import { relayUrl } from '../../net/multiplayer';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -33,6 +34,7 @@ export function PauseMenu() {
   const game = useGameUpdates(250);
   const file = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  useNoticesClear();
   // Where the buttons don't all fit (big text on a phone) the last in sight fades, so the rest aren't a secret.
   useLayoutEffect(() => {
     const el = body.current;

@@ -3504,3 +3504,5 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *A trip's car starts behind its line, or not at all where the road is too short*: one was put down on the crossing and
   people walked through it. A vehicle stops for whoever is crossing in front of it, and people wait for one standing on
   the crossing. Each person keeps a little to their own side, so two seldom stand in the same place.
+- *A notice stands clear of a menu opened in a city too* (the pause menu, Settings), by the rule the main menu's screens
+  had: beside the open screen, on its lid's empty end, or just above its foot.

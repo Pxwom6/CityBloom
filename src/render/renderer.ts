@@ -845,9 +845,11 @@ export class GameRenderer {
       this.camera.updateProjectionMatrix();
       // Shadows fitted to this view (and again to the player's on their next frame).
       this.shadowAt = -Infinity;
+      this.atom.capturing = true;
       this.frame(0);
       into.drawImage(this.canvas, 0, 0, this.canvas.width, this.canvas.height, 0, 0, w, h);
     } finally {
+      this.atom.capturing = false;
       Object.assign(c.goal, goal);
       Object.assign(c.current, current);
       this.hourOverride = null;

@@ -709,6 +709,10 @@
   z-index: var(--z-toast);
   pointer-events: none;
 }
+/* An open menu comes first: the card lay over a tablet's More, and its presses. */
+#ui:has(.topbar-panels.open) .sticker-note-place {
+  z-index: calc(var(--z-hud) - 1);
+}
 #ui:has(aside.inspector) .sticker-note-place {
   right: calc(20rem + var(--space-3) * 2);
 }

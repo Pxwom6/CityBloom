@@ -213,6 +213,25 @@ describe('two flights, and a sim put back (step 11b review)', () => {
     }
   });
 
+  it('goes on following while the newspaper or the timelapse takes its picture from somewhere else', () => {
+    const h = harness();
+    h.atom.inbound = inbound('north');
+    h.frame(1000);
+    h.fx.look(h.controller);
+    expect(h.frame(1002).following).toBe(true);
+    // As `captureView` does it: another pose, a frame drawn, and the player's put back.
+    const goal = { ...h.controller.goal };
+    Object.assign(h.controller.goal, { x: goal.x + 400, z: goal.z - 300, yaw: goal.yaw + 1 });
+    h.fx.capturing = true;
+    expect(h.frame(1002).following).toBe(true);
+    h.fx.capturing = false;
+    Object.assign(h.controller.goal, goal);
+    expect(h.frame(1004).following).toBe(true);
+    // The same move by a command does end it.
+    Object.assign(h.controller.goal, { x: goal.x + 400 });
+    expect(h.frame(1006).following).toBe(false);
+  });
+
   it('shows each end once, even when the sim is put back before it and plays it again (a co-op resync)', () => {
     const h = harness();
     h.atom.inbound = inbound();

@@ -11,6 +11,15 @@ let strokeCounter = 1;
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 const plots = (n: number) => `${n} stretch${n === 1 ? '' : 'es'} of sand`;
 
+/** The most points a stroke may have as a command (`commandCheck.ts`): a room refuses a longer one. */
+export const STROKE_MOST = 64;
+
+/** A stroke short enough to send: every other point goes when it is full, and the brush covers what is between. */
+export function thinned(path: Vec2[]): Vec2[] {
+  if (path.length <= STROKE_MOST) return path;
+  return path.filter((_, i) => i % 2 === 0 || i === path.length - 1);
+}
+
 /**
  * The beach brush (City Life, feature 4): sand painted along a shore, or taken up again. While it is out,
  * every cell a beach could go on is marked, and those under the brush light up with their price. By mouse a
@@ -192,7 +201,7 @@ export class BeachTool implements Tool {
     }
     const at = { x: g.x, z: g.z };
     if (this.painting && this.last && Math.hypot(at.x - this.last.x, at.z - this.last.z) >= this.radius / 4) {
-      if (this.path) this.path.push(at);
+      if (this.path) this.path = thinned([...this.path, at]);
       else this.paint([this.last, at]);
       this.last = at;
     }

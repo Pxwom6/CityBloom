@@ -3506,3 +3506,62 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
   the crossing. Each person keeps a little to their own side, so two seldom stand in the same place.
 - *A notice stands clear of a menu opened in a city too* (the pause menu, Settings), by the rule the main menu's screens
   had: beside the open screen, on its lid's empty end, or just above its foot.
+- *An exported file leaves out what would let its reader in*: a friend's room city and its timelapse are named after the
+  room's code, and a region's binding holds its invite. The save in the browser keeps them; coming back needs that
+  browser's own secret anyway.
+
+## City Life (December 2026)
+
+Six features the owner picked from a list (`docs/plans/city-life.md`), built side by side on one foundation. Save
+version 35; everything new in the state is absent until it is first used, so an old city plays on as before.
+
+**The whole**
+- *A weekly challenge's run is known by its town, not by its save version* (`Sim.runHash`): the version is part of the
+  state, so the new one alone made every run on the board come to "another city".
+- *Challenge towns have no season and no festival*, and weeks before 56 (1 February 2027) keep to the four old lands:
+  other pages replay a run by its hash.
+- *Nothing of the page's (people, paper, stickers) reaches the sim, a room or a server.*
+
+**Residents with names**
+- *A home's people are worked out from the city's seed, the home and the household, never stored*; only the followed (at
+  most six) are kept in the save, with their diaries. Friends in a room meet the same people.
+- *Households change over*: families stay until the children are grown, others until the eldest is about 80. Nobody ever
+  does worse than move away, and sends a postcard.
+- *The lists of names can't be extended once released*: a name is picked by its place in a list of that length.
+- *Diaries are in the first person, use street names only* (districts are typed by players), and say at most one small
+  thing a month and three in all. Sickness is never spoken of.
+
+**The town newspaper**
+- *Only what happened, with true numbers; the joke is invented, the grievance isn't.* Letters and quotes are signed by
+  residents whose home really has that complaint.
+- *A notice for the first issue and big news only*: a month is one to three minutes, so one each time would nag.
+- *A template leads at most once in twelve issues, and trifles are dropped rather than repeated.*
+- *No jokes about the atom bomb*: that page has no small ads, no weather and a grey picture.
+- *Later issues go when an earlier save is played on.*
+
+**Festivals and match days**
+- *None is held until the mayor chooses one*, and a choice stands every year. The first is only suggested, once.
+- *Six teams, five rounds, then finals day by place* (cup, plate or wooden spoon): one fair round robin fits a year, and
+  every match has a stake. Rounds missed are played away, so the table is whole.
+- *Money and moods move only if the mayor backs the team*: an old city with a stadium gets results to read, no more.
+- *The street closes on screen only*; the sim's traffic is untouched.
+- *Goals are decided just before kick-off and stored as offsets from it*, so every page sees the same goal at once.
+
+**Life on the water**
+- *Boats go under bridges between the piers*: as a wall, a new bridge would have ended a line.
+- *A ferry is the same at both ends*, so it never spins at a pier. It takes riders off the roads but doesn't join an
+  island to the highway: nothing grows without a road.
+- *Dirt is judged cell by cell*; half the sand closed empties the beach, and it reopens at a fifth.
+- *Nothing afloat casts a shadow*: it fell on the sea bed and looked like a wreck.
+
+**The sticker book**
+- *The fourteen achievements keep their ids and meaning*; new stickers are counted by the page or read from the sim, never
+  as achievements, which would change saved cities.
+- *A town somebody else built gives nothing it already had*, and the sandbox wins nothing.
+- *Looks are only paint, and only yours to see.* The flags are no country's.
+
+**Two new lands**
+- *Each is laid out round where the highway comes in*, which makes a good start instead of searching for one.
+- *Islands may be as little as 38 % land* (the others 55 %): the sea is the point. Causeways stand above most floods.
+- *The look follows the climate, not the land*, so a player's own maps get it too.
+- *Flash floods have dice of their own*, by city and tick, and run down the dry riverbeds only.

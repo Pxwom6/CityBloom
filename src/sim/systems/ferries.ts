@@ -544,7 +544,7 @@ export function ferryWays(sim: Sim): FerryWay[] {
   const quays = inTheWater(sim);
   const spans = bridges(sim);
   const at = (c: Civic) => `${c.id}:${c.x}:${c.z}:${c.angle}:${c.side}`;
-  const key = `${sim.terrainEdits}|${piers.map((p) => p.civic.id).join()}|${quays.map(at).join()}|${spans.join()}`;
+  const key = `${sim.terrainEdits}|${piers.map((p) => p.civic.id).join()}|${quays.map(at).join()}|${spans.map((id) => `${id}:${sim.state.net.segments.get(id)!.type}`).join()}`;
   const had = ways.get(sim);
   if (had?.key === key) return had.ways;
   const found = findWays(sim, piers, survey(sim, quays, spans));

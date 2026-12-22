@@ -206,7 +206,7 @@ export function writeStory(
 export function masthead(town: string, population: number): { name: string; style: Issue['style'] } {
   const m = [...MASTHEADS].reverse().find((x) => population >= x.population) ?? MASTHEADS[0]!;
   // ("The The Rocks Courier" is one The too many.)
-  return { name: m.name.replace('{town}', capital(town.replace(/^the\s+/i, ''))), style: m.style };
+  return { name: m.name.replace('{town}', () => capital(town.replace(/^the\s+/i, ''))), style: m.style };
 }
 
 /** The page's furniture: what stands under the masthead, by the page's style. */

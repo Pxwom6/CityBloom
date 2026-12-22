@@ -158,6 +158,11 @@ export class People implements LifePart {
 
   /** Whether somebody has written since their diary was last open. */
   unread(f: Followed): boolean {
+    // (One that is open is being read as it is written.)
+    if (this.showing === personKey(f.id) && this.game.panel === 'people') {
+      this.read.set(personKey(f.id), this.tick);
+      return false;
+    }
     return (f.diary.at(-1)?.tick ?? 0) > (this.read.get(personKey(f.id)) ?? 0);
   }
 
@@ -186,7 +191,7 @@ export class People implements LifePart {
     }
     if (diff.events) hear(this.town, this.followed, diff.events, tick);
     const month = monthOf(tick);
-    if (month !== this.monthNow) {
+    if (month > this.monthNow) {
       this.monthNow = month;
       for (const f of this.followed) {
         const here = !f.gone;

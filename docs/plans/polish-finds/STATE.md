@@ -113,3 +113,14 @@ t9 = playthroughs (lane4, GPU), t10 = software spread (lane1).
 City Life, each from city-life 028325b4 in its own worktree: 1 people a7a3f2be9e06ccfaa (life-people, ports 4271/8871), 2 paper aa6276003d13e86c9 (life-paper, 4272), 3 festivals ae55236eeaad09052 (life-festivals, 4273), 4 water a2986528db8dda444 (life-water, 4274), 5 stickers aa5651effbd689e17 (life-stickers, 4275), 6 lands a82a6bf03e4c15452 (life-lands, 4276). Join order: 6, 4, 3, 5, 1, 2, then the join-up list at the end of city-life-parts.md.
 Polish tidy a4fd9facc70d38fd6 (polish-tidy, 4277): old menu CSS, badge contrast, screenshots, README, CLAUDE.md. Then PROGRESS (me), quick recheck, PR.
 t9 playthroughs 4 of 4 (phase 6 finale 7 tests with real Chrome, first city, finale, fixes tour). t10 software 17 of 17 so far (of 20).
+
+# 05:0x, 23 Dec: PR #28 OPEN (polish 6699f1d9). Still to do on it: last run of all 104 browser sets when the Mac is quieter (t12 stopped at 3 sets), then edit the PR body's last line. Unit flake explained (region's 30 s news).
+City Life: people DONE (life-people 9fc836ad, flag on, worktree agent-a7a3f2be9e06ccfaa; report in the transcript; pictures life-people/shots). city-life now has runHash (challenge runs hashed at version 34: without it every run on the board failed after the v35 bump) and the latest polish.
+paper DONE (life-paper 2127f221, flag on, worktree agent-aa6276003d13e86c9)
+stickers DONE (life-stickers fc35e6b0, flag on, worktree agent-aa5651effbd689e17). Touches src/game.ts onEvents, Timelapse.tsx, covered.mjs, buildings.ts materials: frame times to be measured on a quiet Mac. Friends don't see each other's looks.
+lands DONE (life-lands 3fcc240d, flag on, worktree agent-a82a6bf03e4c15452). First in the join order. Touches game.ts, sim.ts, disasters, renderer...; m44-phone must be run (port written in). Desert starts slowly (900 residents for 2 years): tune at the join-up.
+lands MERGED into city-life. Next: water, festivals, stickers, people, paper.
+festivals DONE (life-festivals 7ee6f1e2, flag on, worktree agent-ae55236eeaad09052). Join after water. Left: New Year finale frame time on a quiet Mac, two-player test, parade under reduced motion.
+t12 104/104 on b9a30e10. PR #28 READY for the owner.
+06:0x: ALL SIX MERGED into city-life worktree (local, unpushed until tests pass): lands, water, festivals, stickers, people, paper; flags all on. Next: unit suite, then the join-up agent (end of city-life-parts.md + each report's "for the join-up").
+06:15: city-life c4a19fae pushed, all six joined. Two agents: a8918eeddf21a7094 (life-connect, ports 4281/8881: paper, diaries, stickers, tips, lesson, top bar) and a383ff7ef911aa569 (life-check, 4282/8882: friends, challenge, speed, balance, phones). Unit + xbrowser run b529eav1q on the joined tip. Old polish worktrees removed (all merged, clean); branches kept. backup/* branches on GitHub still to delete at the end (mine).

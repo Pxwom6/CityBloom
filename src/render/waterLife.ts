@@ -6,7 +6,7 @@
  *
  * Every kind of thing is one instanced mesh: a draw call each, and none for what isn't there.
  */
-import { Color, Group, type BufferGeometry } from 'three';
+import { Color, Group, type BufferGeometry, type Object3D } from 'three';
 import type { Quality } from '../client/settings';
 import type { ClientWorld } from '../client/world';
 import { CIVIC } from '../data/civic';
@@ -861,6 +861,11 @@ export class WaterLifeRenderer {
   }
 
   // -------------------------------------------------------------- the brush
+
+  /** The brush's squares while it is out: no part of the city, so of no picture of it. */
+  get marks(): Object3D[] {
+    return this.group.children.filter((c) => c.name === 'beach-brush');
+  }
 
   /** Show where a beach could go, and what the brush would take (null: put it away). */
   showBrush(b: { cells: ReadonlySet<number>; on: boolean } | null): void {

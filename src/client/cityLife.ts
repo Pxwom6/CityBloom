@@ -75,7 +75,9 @@ export class CityLife {
     if (!parts.length) return;
     for (const p of parts) p.frame?.(diff);
     const k = dateOf(diff.tick).totalMonths;
-    if (k === this.monthNow) return;
+    // (Nor twice: a room can send a page an older snapshot, and its clock goes back a month or two. The paper
+    // would have printed an old month again, empty, over the real issues.)
+    if (k <= this.monthNow) return;
     // (A jump of several months, in a fast-forward or a slow page, closes only the last of them.)
     this.monthNow = k;
     for (const p of parts) p.month?.(k - 1);

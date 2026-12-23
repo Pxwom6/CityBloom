@@ -31,7 +31,7 @@ export default defineConfig({
     },
     {
       command:
-        'npx tsx relay/local.ts 8787 --owner-key e2e-owner-key-0123456789 --board-every 1 --test-clock --submit-per-address 40',
+        'npx tsx relay/local.ts 8787 --atom-prep 20 --test-matches --owner-key e2e-owner-key-0123456789 --board-every 1 --test-clock --submit-per-address 40',
       url: 'http://127.0.0.1:8787/health',
       reuseExistingServer: true,
       timeout: 60_000,

@@ -632,4 +632,5 @@ export const ALL_STICKERS: readonly StickerDef[] = [
 export const STICKERS: readonly StickerDef[] = ALL_STICKERS.filter((s) => !s.needs || lifeReady(s.needs));
 export const STICKER: ReadonlyMap<string, StickerDef> = new Map(STICKERS.map((s) => [s.id, s]));
 
-export { LOOKS, LOOK_KINDS, type LookDef, type LookKind } from './looks';
+/** The looks the stickers unlock (a list of its own, `looks.ts`: the relay checks what is sent against it). */
+export * from './looks';

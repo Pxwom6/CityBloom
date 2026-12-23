@@ -23,3 +23,9 @@ export function scoreAt(m: MatchSummary, tick: number): Scoreline {
   if (tick < m.until) return { phase: 'second', home, away, minute: Math.min(90, Math.floor(t - rest) + 1) };
   return { phase: 'over', home, away, minute: 90, ...(m.pens ? { pens: m.pens } : {}) };
 }
+
+/**
+ * The minute as a match's clocks show it, the board over the ground and the City panel alike: to the next five (a
+ * minute is an eighth of a second), so that no two of them on a screen, or on two friends', say different ones.
+ */
+export const matchClock = (line: Scoreline): string => `${Math.max(5, Math.ceil(line.minute / 5) * 5)}′`;

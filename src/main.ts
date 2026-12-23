@@ -18,6 +18,7 @@ import { Game } from './game';
 import { App } from './ui/App';
 import { MAP_PRESETS, MAP_SIZE, type MapPreset } from './data/world';
 import { SCENARIO } from './data/scenarios';
+import { cleanLooks } from './data/looks';
 import { decodeSave, readSlot } from './client/saves';
 import { loadBattle, loadTown } from './client/battles';
 import { BATTLE_V4 } from './sim/battle/types';
@@ -49,6 +50,7 @@ import { townPose } from './client/townPose';
 import type { CameraPose, CameraPresetName } from './render/camera';
 import { planMatch, type MatchPlan } from './client/matchBoot';
 import { isAutosave, openedCity, roomCity } from './client/autosave';
+import { onNow } from './client/lifeNotices';
 import { relayUrl, signalling } from './net/multiplayer';
 import { webSocketLink } from './net/link';
 import { p2pConnect } from './net/p2p';
@@ -526,13 +528,10 @@ async function boot(): Promise<void> {
     game.readOnly = true;
     // A friend's city brings the models its buildings wear (M46), checked as any are.
     if (visited.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(visited.meta.models));
+    // And the paint its player has put on it.
+    game.life.stickers.dressAs({ name: world.stats.cityName, looks: cleanLooks(visited.meta.life?.looks) });
     game.setSpeed(0);
     game.setCamera(inTown(), true);
-    game.toast(
-      `Visiting ${world.stats.cityName}: look round as much as you like; nothing here can be changed.`,
-      'info',
-      8000,
-    );
   } else if (joined) {
     game.attachNet(joined.mp);
     // Its autosaves keep out of the player's own slot.
@@ -545,7 +544,15 @@ async function boot(): Promise<void> {
     void readSlot(`auto-${game.city.id}`)
       .catch(() => null)
       .then((own) => game.life.begin(own?.meta ?? null));
-    game.toast(`You joined ${world.stats.cityName}.`, 'ok', 5000);
+    // (With what they have walked in on, and the way there.)
+    const on = onNow(world.stats.festivals, world.stats.tick);
+    const spot = on && world.civics.get(on.civic);
+    game.toast(
+      `You joined ${world.stats.cityName}.${on ? ` ${on.text}` : ''}`,
+      'ok',
+      on ? 9000 : 5000,
+      spot ? { x: spot.x, z: spot.z } : undefined,
+    );
     history.replaceState(null, '', location.pathname);
   } else if (matchPlan) {
     // A quick match (M43): the city waits on the match's clock. Once it's in, the address leads back to

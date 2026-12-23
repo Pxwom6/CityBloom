@@ -1,10 +1,11 @@
 /**
- * The looks the sticker book unlocks (City Life, feature 5): what the player's own screen draws in place of
+ * The looks the sticker book unlocks (City Life, feature 5): what the screen draws in place of
  * the game's lamps, benches, cars, buses and roofs, and a flag for the town. What there is to wear and the
  * sticker each comes with are `LOOKS` in `src/data/looks.ts`; here is what each looks like.
  *
- * Nothing here is known to the sim or to anybody else's screen. The sticker book says what is worn
- * (`wearLooks`), and each renderer asks as it draws, building again only when `lookVersion` has moved. A
+ * Nothing here is known to the sim. A town wears its own player's looks, on a friend's page too when they come by
+ * (`StickerBook.dressAs`). The sticker book says what is worn (`wearLooks`), and each renderer asks as it draws, building
+ * again only when `lookVersion` has moved. A
  * look changes a colour or a shape and never adds a draw call: the lamps swap their geometry, benches and
  * flags are part of the street's merged furniture, and the roofs are one colour in the buildings' shader.
  * With nothing worn, everything is drawn exactly as it was before there were looks.

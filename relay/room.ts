@@ -33,6 +33,7 @@ import {
   MAX_CLOCK_STEP,
 } from './protocol';
 import { may, roomRefusal, setPerms, type SharedRules } from '../src/sim/rules';
+import { MATCH } from '../src/data/match';
 import { checkCommand } from '../src/sim/commandCheck';
 import { DAY_MS, DailyRows, TokenBucket, dailyLimitText, type RowBudget } from './limits';
 
@@ -168,6 +169,10 @@ interface ConnState {
   /** Players' own models (M46): asks for one, and base64 characters of them sent. */
   asks: TokenBucket;
   modelChars: TokenBucket;
+  /** Issues of the town's paper, and asks for them (City Life). */
+  papers: TokenBucket;
+  /** When it last cheered (ms). */
+  cheered: number;
   /** Order of opening, to drop the oldest silent socket when full. */
   n: number;
 }
@@ -354,6 +359,9 @@ export class Room {
       chat: new TokenBucket(1, 3, now),
       asks: new TokenBucket(MODEL_LIMITS.asksPerMinute / 60, 10, now),
       modelChars: new TokenBucket(MODEL_LIMITS.charsPerMinute / 60, MODEL_LIMITS.charsPerMinute / 2, now),
+      // (One a month, which is a minute at the fastest; and a newcomer is sent the last few at once.)
+      papers: new TokenBucket(0.2, 24, now),
+      cheered: -Infinity,
       n: ++this.opened,
     };
   }
@@ -754,6 +762,33 @@ export class Room {
       }
       case 'ping':
         this.broadcast({ t: 'ping', from: p.id, at: m.at }, p.id);
+        return;
+      case 'looks': {
+        // (Written with the room's record, so a change costs what a rule's does.)
+        if (!p.host || !st.ctl.take(now) || this.budget.over(now)) return;
+        if (JSON.stringify(m.looks) === JSON.stringify(this.info.looks ?? [])) return;
+        if (m.looks.length) this.info.looks = m.looks;
+        else delete this.info.looks;
+        this.broadcastRoom();
+        this.saveMeta();
+        return;
+      }
+      case 'cheer':
+        // (Chat or no chat, as in a quick match; one who is muted is muted.)
+        if (this.info.muted.includes(p.id) || now - st.cheered < MATCH.emoteEveryMs) return;
+        st.cheered = now;
+        this.broadcast({ t: 'cheer', from: p.id, e: m.e }, p.id);
+        return;
+      case 'paper': {
+        if (!st.papers.take(now)) return;
+        const out: RoomMsg = { t: 'paper', from: p.id, data: m.data };
+        if (m.to === undefined) this.broadcast(out, p.id);
+        else if (m.to !== p.id) this.players.get(m.to)?.conn?.send(out);
+        return;
+      }
+      case 'pneed':
+        if (m.to !== p.id && st.papers.take(now))
+          this.players.get(m.to)?.conn?.send({ t: 'pneed', from: p.id, since: m.since });
         return;
       case 'mneed':
         return this.needModel(p.id, m.hash, st, now, m.not);

@@ -3,7 +3,8 @@ import { WINTER } from '../../data/atom';
 import { WEATHER } from '../../data/climate';
 import { GARBAGE, SERVICES, UTILITIES, type CivicCategory } from '../../data/civic';
 import { ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
-import { GRID_CELL, GRID_RES } from '../../data/world';
+import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
+import type { Vec2 } from '../geom';
 import { DISASTERS, EDUCATION, GROWTH, LONG_COMMUTE, TRAM } from '../../data/balance';
 import { calendarSpan, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../time';
 import { railTerminals } from './rail';
@@ -157,11 +158,37 @@ function garbageAdvice(sim: Sim, dirty: readonly Building[], overWater: boolean)
 }
 
 /**
+ * Is there water between these roads and the nearest that reaches the highway? (A street a few metres short of
+ * the next one was told to take a ferry, because the sea was near.)
+ */
+function waterBetween(sim: Sim, on: ReadonlySet<number>): boolean {
+  let best: { d: number; from: Vec2; to: Vec2 } | null = null;
+  // (A few of them will do: a cut-off district may have forty.)
+  for (const id of [...on].slice(0, 8)) {
+    const c = sim.net.curve(id);
+    for (const s of [0, c.length / 2, c.length]) {
+      const from = c.pointAt(s);
+      const hit = sim.net.nearestSegment(from, 400, (o) => !on.has(o) && sim.isSegmentConnected(o));
+      if (hit && (!best || hit.d < best.d)) best = { d: hit.d, from, to: { x: hit.x, z: hit.z } };
+    }
+  }
+  if (!best) return true;
+  const n = Math.max(1, Math.ceil(best.d / 8));
+  for (let k = 1; k < n; k++) {
+    const x = best.from.x + ((best.to.x - best.from.x) * k) / n;
+    const z = best.from.z + ((best.to.z - best.from.z) * k) / n;
+    if (sim.terrain.heightAt(x, z) < SHORE_HEIGHT) return true;
+  }
+  return false;
+}
+
+/**
  * What to do about roads that can't reach the highway: a road to it, or, where they are by the water, a ferry
  * (City Life). With a pier there already, why no boat joins them.
  */
 function cutOffText(sim: Sim, segs: readonly number[]): string {
   const on = new Set(segs);
+  const [them, their] = segs.length === 1 ? ['it', 'its'] : ['them', 'their'];
   const pier = [...sim.state.civics.values()]
     .filter((c) => civicDef(c).ferry && c.access && on.has(c.access.seg))
     .sort((a, b) => a.id - b.id)[0];
@@ -172,15 +199,16 @@ function cutOffText(sim: Sim, segs: readonly number[]): string {
   if (pier) {
     const why = ferryTrouble(sim, pier);
     return why
-      ? `Nothing grows along them, and no boat calls at their pier. ${why} A bridge would do as well.${empty}`
-      : `Nothing grows along them: the boats from their pier go nowhere that has a road to the highway. Build a pier that has, or a bridge.${empty}`;
+      ? `Nothing grows along ${them}, and no boat calls at ${their} pier. ${why} A bridge would do as well.${empty}`
+      : `Nothing grows along ${them}: the boats from ${their} pier go nowhere that has a road to the highway. Build a pier that has, or a bridge.${empty}`;
   }
   const wd = sim.waterDist();
-  const byWater = segs.some((id) => {
-    const p = sim.net.curve(id).pointAt(sim.net.curve(id).length / 2);
-    return wd[Math.floor(p.z / GRID_CELL) * GRID_RES + Math.floor(p.x / GRID_CELL)]! < 200;
-  });
-  return `Nothing grows along them, and services there reach nobody. Draw a road from one of their ends to a street that reaches the highway${byWater && CIVIC.get('ferrypier') ? ', or join them by ferry: a pier here, and one on such a street' : ''}.${empty}`;
+  const byWater =
+    segs.some((id) => {
+      const p = sim.net.curve(id).pointAt(sim.net.curve(id).length / 2);
+      return wd[Math.floor(p.z / GRID_CELL) * GRID_RES + Math.floor(p.x / GRID_CELL)]! < 200;
+    }) && waterBetween(sim, on);
+  return `Nothing grows along ${them}, and services there reach nobody. Draw a road from one of ${their} ends to a street that reaches the highway${byWater && CIVIC.get('ferrypier') ? `, or join ${them} by ferry: a pier here, and one on such a street` : ''}.${empty}`;
 }
 
 /** What to do about patients no ambulance is on its way to. */
@@ -388,7 +416,11 @@ export function advise(sim: Sim): Advice[] {
         advisor: 'utilities',
         severity: 2,
         title: 'A pump is drawing polluted water',
-        text: 'The ground under it is polluted. Move it away from outflows, landfills and heavy industry.',
+        // (A desert has two waters, and a first town's works are often on top of the one.)
+        text:
+          sim.land === 'desert' && out0.water && civicDef(c).groundwater
+            ? 'The ground under it is polluted. Move the works off the old well, or run a street to the river and put a river pump on its bank: that water is clean.'
+            : 'The ground under it is polluted. Move it away from outflows, landfills and heavy industry.',
         at: { x: c.x, z: c.z },
         map: 'groundPollution',
       });

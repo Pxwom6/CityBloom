@@ -518,8 +518,10 @@ export class Player {
   /** Place a civic building, trying industrial side streets first (utilities) or anywhere. */
   place(def: string, near: 'industry' | 'homes' | 'clean' | 'edge' = 'homes'): boolean {
     const d = CIVIC.get(def);
-    if (!d || this.avoid.includes(def) || !this.sim.isUnlocked(d.unlockPopulation)) return false;
-    if (this.sim.state.treasury < d.cost + 1_000) return false;
+    if (!d || this.avoid.includes(def)) return false;
+    const here = this.sim.defHere(d);
+    if (!this.sim.isUnlocked(here.unlockPopulation)) return false;
+    if (this.sim.state.treasury < here.cost + 1_000) return false;
     // Only roads joined to the highway: a building on a cut-off piece of road serves nobody.
     // (Nor one a ferry joins, City Life: what stands there serves only its own side, and the island's
     // mayor sees to that.)
@@ -696,7 +698,7 @@ export class Player {
     let plant = !cheap && demand > 60 ? 'coal' : 'wind';
     // A scenario that bans fossil power (M18): solar once it's unlocked, wind until then.
     if (this.avoid.includes(plant) || scenarioForbids(this.sim, { civic: plant }))
-      plant = this.sim.isUnlocked(CIVIC.get('solar')!.unlockPopulation) ? 'solar' : 'wind';
+      plant = this.sim.isUnlocked(this.sim.defHere(CIVIC.get('solar')!).unlockPopulation) ? 'solar' : 'wind';
     if (this.place(plant, 'industry')) return true;
     // Can't afford the big plant (or find room for it): a wind turbine now beats a town going dark
     // while the treasury saves up (seed s1 once stalled at 140 MW for good).
@@ -771,7 +773,7 @@ export class Player {
     ] as const;
     for (const [def, per, seat, pupils] of kinds) {
       if (this.count(def) >= Math.floor(pop / per)) continue;
-      if (!this.sim.isUnlocked(CIVIC.get(def)!.unlockPopulation)) continue;
+      if (!this.sim.isUnlocked(this.sim.defHere(CIVIC.get(def)!).unlockPopulation)) continue;
       if (this.sim.state.treasury < CIVIC.get(def)!.cost + 5_000) continue;
       // Pupils without a seat, by 240 m square.
       const need = new Map<number, { n: number; x: number; z: number }>();

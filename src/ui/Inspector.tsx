@@ -1102,7 +1102,7 @@ function CivicInspector({ id }: { id: number }) {
           key={d.id}
           name={d.name}
           refund={d.refund}
-          moveFee={moveFee(d.def)}
+          moveFee={moveFee(d.def, game.world.land)}
           onMove={() => game.tools.startMove(d.id, d.def)}
           onConfirm={() => {
             void game.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: d.id } });

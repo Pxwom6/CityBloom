@@ -26,7 +26,7 @@ import { Player } from '../src/sim/ai/mayor';
 import type { WaterReport } from '../src/sim/systems/waterLeisure';
 import { Sim } from '../src/sim/sim';
 import { cleanStickers, newlyWon, stickerProgress } from '../src/client/stickers';
-import { lifeNotice } from '../src/client/lifeNotices';
+import { lifeNotice, onNow } from '../src/client/lifeNotices';
 import { HOURS_PER_DAY, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/sim/time';
 
 /** City Life's foundation (docs/plans/city-life-parts.md): the data's own rules, and the page's homes. */
@@ -860,5 +860,31 @@ describe('City Life’s news', () => {
     for (const kind of ['ferryStarted', 'beachDirty', 'beachClean']) expect(say(kind), kind).toBeTruthy();
     for (const kind of ['matchDay', 'fire', 'constructor', 'toString'])
       expect(lifeNotice({ kind })).toBeNull();
+  });
+
+  it('a friend who comes in is told what is on', () => {
+    const match = { name: 'Norwell', civic: 7, kickOff: 1000, until: 1105, crowd: 10, home: [], away: [] };
+    const now = {
+      id: 'midsummer' as const,
+      size: 'big' as const,
+      civic: 9,
+      x: 0,
+      z: 0,
+      from: 900,
+      until: 1400,
+      visitors: 3,
+    };
+    expect(onNow(null, 1000)).toBeNull();
+    expect(onNow({ now, match: { ...match, final: 'cup' } }, 1050)).toEqual({
+      text: 'The cup final is being played!',
+      civic: 7,
+    });
+    expect(onNow({ match }, 1050)?.text).toBe('There’s a match on at the stadium.');
+    // Not before the kick-off, nor after the whistle: then there's the fair, if there is one.
+    expect(onNow({ match }, 999)).toBeNull();
+    expect(onNow({ now, match }, 1105)).toEqual({
+      text: 'The Midsummer street fair is on.',
+      civic: 9,
+    });
   });
 });

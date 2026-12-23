@@ -357,7 +357,7 @@
   color: #ffd25e;
   font-size: var(--font-size-sm);
 }
-.match-today .btn {
+.match-today > :is(.btn, .reactions) {
   grid-column: 1 / -1;
   justify-self: center;
 }

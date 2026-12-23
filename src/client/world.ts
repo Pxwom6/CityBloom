@@ -20,6 +20,7 @@ import type { Curve, ORect } from '../sim/geom';
 import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
 import { CIVIC } from '../data/civic';
+import type { LandKind } from '../data/lands';
 import { deckAt, deckProfile, viaductDeck, type DeckProfile } from '../sim/world/bridge';
 import { ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
 import { TRAFFIC, JUNCTION } from '../data/balance';
@@ -128,6 +129,11 @@ export class ClientWorld {
   /** Fractional tick, advanced smoothly between frames for lighting. */
   displayTick: number;
   private listeners = new Map<string, Set<Listener>>();
+
+  /** Which of City Life's lands the city stands on, if either: their buildings have terms of their own (`defOn`). */
+  get land(): LandKind | undefined {
+    return this.gen.params.land?.kind;
+  }
 
   constructor(snap: Snapshot) {
     this.options = snap.options;

@@ -38,7 +38,7 @@ import { DRESS, Merger, PART, stall } from './festivalModels';
 import { onStreet, streetOf, type Street } from './festivalPlan';
 import type { FestivalQuality, Guests } from './festivals';
 import { walksTo } from './festivalWalks';
-import { scoreAt, type Scoreline } from './scoreline';
+import { matchClock, scoreAt, type Scoreline } from './scoreline';
 import { Fireworks, Shell, glowing } from './fireworks';
 import type { LifeFrame } from './life';
 import type { RoadFlow } from './roadFlow';
@@ -680,7 +680,7 @@ export class MatchEffects {
             ? line.pens
               ? `${line.pens[0]}–${line.pens[1]} on penalties`
               : 'Full time'
-            : `${Math.max(1, Math.ceil(line.minute / 5) * 5)}′`;
+            : matchClock(line);
     const said = `${g.home.name}|${g.away.name}|${line.home}|${line.away}|${when}`;
     if (said === b.said) return;
     b.said = said;

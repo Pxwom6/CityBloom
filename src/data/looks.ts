@@ -1,6 +1,11 @@
-// The looks the sticker book unlocks, apart from the stickers: the main menu's town wears them too.
+/**
+ * The looks the sticker book unlocks (City Life, feature 5): what there is to wear, and the sticker each comes
+ * with. A town wears its own player's: in a friend's room, or on a visit in a region, the page is told which by
+ * their ids and nothing else (`cleanLooks`: from this list, one of a kind, anything else dropped), so there is
+ * nothing in them a player could write.
+ */
 
-/** What a look changes on the player's own screen. */
+/** What a look changes. */
 export type LookKind = 'lamp' | 'bench' | 'car' | 'bus' | 'roof' | 'flag';
 export const LOOK_KINDS: readonly { id: LookKind; name: string; own: string }[] = [
   { id: 'lamp', name: 'Street lamps', own: 'Plain' },
@@ -12,8 +17,7 @@ export const LOOK_KINDS: readonly { id: LookKind; name: string; own: string }[] 
 ];
 
 /**
- * A look a sticker unlocks. Only drawn: the sim never hears of it, and in a shared room nothing but its id
- * is ever sent (an id no page knows is drawn as the game's own). What each looks like is
+ * A look a sticker unlocks. Only drawn: the sim never hears of it. What each looks like is
  * `src/render/looks.ts`.
  */
 export interface LookDef {
@@ -47,3 +51,20 @@ export const LOOKS: readonly LookDef[] = [
   { id: 'flag-chequers', kind: 'flag', name: 'Chequers', sticker: 'onYourMarks' },
   { id: 'flag-smile', kind: 'flag', name: 'Smile', sticker: 'sayCheese' },
 ];
+
+/** What is worn, by kind: an id from `LOOKS`. Nothing for the game's own. */
+export type Looks = Partial<Record<LookKind, string>>;
+
+/** Looks as somebody sent them, checked: ids from the list, the first of each kind. */
+export function cleanLooks(raw: unknown): Looks {
+  const out: Looks = {};
+  if (!Array.isArray(raw)) return out;
+  for (const id of raw.slice(0, LOOK_KINDS.length)) {
+    const l = LOOKS.find((x) => x.id === id);
+    if (l) out[l.kind] ??= l.id;
+  }
+  return out;
+}
+
+/** Looks as they are sent: their ids, in the list's own order of kinds. */
+export const lookIds = (looks: Looks): string[] => LOOK_KINDS.flatMap((k) => looks[k.id] ?? []);

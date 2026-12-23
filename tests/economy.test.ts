@@ -45,6 +45,26 @@ describe('ledger', () => {
       Object.keys(b.projection).length,
     );
   });
+
+  it('what the page shows holds steady while work is matched again, every other hour', () => {
+    const sim = newSim();
+    buildTown(sim);
+    sim.advance(TICKS_PER_MONTH * 2);
+    const shown: number[] = [];
+    const own: number[] = [];
+    const lines: number[] = [];
+    for (let k = 0; k < 240; k++) {
+      sim.advance(1);
+      own.push(sim.stats().netMonthly);
+      shown.push(sim.collectFrame().stats.netMonthly);
+      lines.push(sum(sim.budget().projection));
+    }
+    const jump = (a: number[]) => Math.max(...a.slice(1).map((v, k) => Math.abs(v - a[k]!)));
+    // (The figure from the middle of a round, with most of the work not counted yet: it flashed red.)
+    expect(jump(own)).toBeGreaterThan(150);
+    expect(jump(shown)).toBeLessThan(jump(own) / 3);
+    expect(jump(lines)).toBeLessThan(jump(own) / 3);
+  });
 });
 
 describe('budget line names (P19)', () => {

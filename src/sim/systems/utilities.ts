@@ -354,6 +354,8 @@ export function winterOutlook(sim: Sim): ({ months: number } & ReturnType<typeof
   if (!Number.isFinite(months)) return null;
   const from = sim.state.tick + months * TICKS_PER_MONTH;
   const depth = maxWinterDepth(w, from, from + 3 * TICKS_PER_MONTH);
+  // (City Life: the islands stay warm. Heating is no news there, and a summer's day takes more power.)
+  if (w.climate === 'tropical' && depth <= 0) return null;
   return { months, ...powerOutlook(sim, coldestDay(w, depth), from, depth) };
 }
 

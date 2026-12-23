@@ -132,7 +132,8 @@ const ARID: LandLook = {
   },
   flora: 'desert',
   arid: true,
-  farms: true,
+  // (On the river's narrow green the hedgerows were a few stray lines, like seams in the grass.)
+  farms: false,
   flats: false,
   water: { shallow: new Color('#4aa79a'), deep: new Color('#2a7583'), alpha: 0.74, bed: 5 },
   light: {

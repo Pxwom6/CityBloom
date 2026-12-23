@@ -45,6 +45,17 @@
 .paper-space {
   flex: 1;
 }
+.paper-shared {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: var(--space-2) 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.paper-shared .player-dot {
+  flex: none;
+}
 /* (A small phone: Share ran off the side of the panel.) */
 @media (max-width: 374px), (orientation: landscape) and (max-width: 640px) {
   #ui[data-phone] .paper-bar {

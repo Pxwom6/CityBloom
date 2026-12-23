@@ -226,7 +226,8 @@ import { progressHour } from './systems/progress';
 import { extractionPerDay, specialisationsHour } from './systems/specialisations';
 import { POLICY, type PolicyId } from '../data/policies';
 import { decayCrime, splatField } from './systems/pollution';
-import type { ServiceKind } from '../data/civic';
+import type { CivicDef, ServiceKind } from '../data/civic';
+import { defOn, type LandKind } from '../data/lands';
 import { CIVIC, GARBAGE, takesLook, UTILITIES, VEHICLE_SPEED_SCALE } from '../data/civic';
 import { MODULE } from '../data/modules';
 import { fieldAt, updateAirPollution, updateGroundPollution } from './systems/pollution';
@@ -992,6 +993,16 @@ export class Sim {
   beachChanged(painted = true): void {
     this.beachDirty = true;
     if (painted) this.beachEdits++;
+  }
+
+  /** Which of City Life's lands the city stands on, if either. */
+  get land(): LandKind | undefined {
+    return this.terrain.gen.params.land?.kind;
+  }
+
+  /** A building on the terms of the land the city stands on (`LAND_TERMS`): what it costs, opens at and gives. */
+  defHere(def: CivicDef): CivicDef {
+    return defOn(this.land, def);
   }
 
   /** Is something that unlocks at `population` available? (Unlocks keep once reached.) */
@@ -2240,6 +2251,13 @@ export class Sim {
   /** The commute matching round under way, if one is (it runs over four ticks). */
   private matchRound: MatchRound | null = null;
 
+  /**
+   * Who works at a business, for what the page shows: while a round is under way everybody is being placed again
+   * from none, and for its four ticks the month's money stood a few hundred dollars short, in red.
+   */
+  private readonly staffed = (b: Building): Pick<Building, 'pop' | 'shop'> =>
+    this.matchRound?.before.get(b.id) ?? b;
+
   /** Commute matching, a quarter of the origins per tick over `MATCH_SLICES` ticks. */
   private matchSlice(i: number): void {
     if (i === 0) {
@@ -2469,7 +2487,8 @@ export class Sim {
 
   // ---------------------------------------------------------------- views for the main thread
 
-  stats(): CityStats {
+  /** `shown`: for the page, which wants no figure from the middle of a matching round (`staffed`). */
+  stats(shown = false): CityStats {
     const t = this.state.totals;
     const d = this.state.demand;
     return {
@@ -2491,7 +2510,7 @@ export class Sim {
       buildings: t.buildings,
       abandoned: t.abandoned,
       highwayConnected: t.highwayConnected,
-      netMonthly: this.projectedNet(),
+      netMonthly: this.projectedNet(shown),
       loans: this.state.economy.loans.length,
       bankrupt: this.state.economy.bankrupt,
       negativeHours: this.state.economy.negativeHours,
@@ -2577,14 +2596,14 @@ export class Sim {
   }
 
   /** Projected net income per month at current rates (whole dollars). */
-  projectedNet(): number {
-    const r = monthlyRates(this);
+  projectedNet(shown = false): number {
+    const r = monthlyRates(this, shown ? this.staffed : undefined);
     return Math.round(Object.values(r).reduce((a, b) => a + b, 0));
   }
 
   budget(): BudgetReport {
     const e = this.state.economy;
-    const rates = monthlyRates(this);
+    const rates = monthlyRates(this, this.staffed);
     return {
       treasury: this.state.treasury,
       bigCity: Math.round(this.bigCityScale() * 100) / 100,
@@ -2653,7 +2672,7 @@ export class Sim {
       groundwater: this.terrain.groundwater.slice(),
       ore: this.terrain.ore.slice(),
       oil: this.terrain.oil.slice(),
-      stats: this.stats(),
+      stats: this.stats(true),
       net: this.netData(),
       highway: { ...this.state.highway },
       railway: this.state.railway ? { ...this.state.railway } : null,
@@ -2781,8 +2800,11 @@ export class Sim {
 
   /** Changes since the last call, for the main-thread mirror. */
   /**
-   * This sim replaces `old` on the same map (a shared city resynced from a snapshot, M30): mark
-   * everything that may differ so the next frame brings the page's mirror up to date without a reload.
+   * This sim replaces `old` on the same map (a shared city resynced from a snapshot, M30, or settled): mark
+   * everything that may differ so the next frame brings the page's mirror up to date without a reload. That
+   * is more than how the two differ: the page may not have been shown yet what `old` last changed. A road cut
+   * in two in the same twentieth of a second as a friend came in stayed on the map whole, over its halves, for as
+   * long as the page was open.
    */
   takeOverFrom(old: Sim): void {
     const s = this.state;
@@ -2802,6 +2824,15 @@ export class Sim {
     for (const id of old.state.buildings.keys()) if (!s.buildings.has(id)) this.removedBuildings.add(id);
     for (const id of s.civics.keys()) this.dirtyCivics.add(id);
     for (const id of old.state.civics.keys()) if (!s.civics.has(id)) this.removedCivics.add(id);
+    for (const id of old.net.removed.nodes) if (!n.nodes.has(id)) r.nodes.add(id);
+    for (const id of old.net.removed.segments) if (!n.segments.has(id)) r.segments.add(id);
+    for (const id of old.net.removed.blocks) if (!n.blocks.has(id)) r.blocks.add(id);
+    for (const id of old.removedBuildings) if (!s.buildings.has(id)) this.removedBuildings.add(id);
+    for (const id of old.removedCivics) if (!s.civics.has(id)) this.removedCivics.add(id);
+    for (const i of old.dirtyTrees) this.dirtyTrees.add(i);
+    for (const i of old.dirtyTerrain) this.dirtyTerrain.add(i);
+    // (A battle over in `old` is still on, on the page: it is told once that it has ended.)
+    if (!s.war?.battle) this.battleFrame ??= old.battleFrame;
     for (const id of n.segments.keys()) this.snowDirty.add(id);
     this.vehiclesDirty = this.trafficDirty = this.transitDirty = true;
     this.districtsDirty = this.disastersDirty = true;
@@ -2809,7 +2840,7 @@ export class Sim {
   }
 
   collectFrame(): FrameDiff {
-    const frame: FrameDiff = { tick: this.state.tick, stats: this.stats() };
+    const frame: FrameDiff = { tick: this.state.tick, stats: this.stats(true) };
     if (this.dirtyTrees.size) {
       const idx = [...this.dirtyTrees].sort((a, b) => a - b);
       frame.trees = { idx, val: idx.map((i) => this.state.trees[i]!) };
@@ -2982,7 +3013,7 @@ export class Sim {
       case 'hash':
         return this.hash();
       case 'summary':
-        return this.stats();
+        return this.stats(true);
       case 'building':
         return this.buildingDetails(q.id);
       case 'chronicle':
@@ -3082,7 +3113,7 @@ export class Sim {
         ? {
             kind: 'resource',
             perDay: Math.round(extractionPerDay(this, c)),
-            left: Math.max(0, Math.round((1 - c.stored / d.resource.reserve) * 100)),
+            left: Math.max(0, Math.round((1 - c.stored / this.defHere(d).resource!.reserve) * 100)),
           }
         : d.tourism
           ? { kind: 'tourism', draw: d.tourism.draw ?? 0, rooms: d.tourism.rooms ?? 0 }

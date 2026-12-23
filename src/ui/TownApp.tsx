@@ -340,7 +340,8 @@ function Bankrupt() {
 function MoneyBanner() {
   const game = useGameUpdates(300);
   const st = game.world.stats;
-  if (st.bankrupt) return null;
+  // (Nor on a visit: it is somebody else's money.)
+  if (st.bankrupt || game.readOnly) return null;
   if (st.treasury < 0) {
     const left = Math.max(0, 48 - st.negativeHours);
     return (

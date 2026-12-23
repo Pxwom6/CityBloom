@@ -192,7 +192,7 @@ export const PROJECT_DEFS: ProjectDef[] = [
     cost: 0,
     upkeep: 6_000,
     blurb:
-      'A field of mirrors aimed at a tall receiver tower: clean power for a whole city, day and night from stored heat.',
+      'A field of mirrors aimed at a sun on top of a tall tower: clean power for a whole city, day and night from stored heat.',
     unlockPopulation: 20_000,
     output: { power: 4_000 },
     model: 'helioarray',
@@ -250,7 +250,7 @@ export const PROJECT_DEFS: ProjectDef[] = [
     cost: 0,
     upkeep: 8_000,
     blurb:
-      'Exhibition halls and an auditorium under a long wave roof: trade fairs bring business visitors all year.',
+      'Exhibition halls and an auditorium under a giant seashell: trade fairs bring business visitors all year.',
     unlockPopulation: 20_000,
     tourism: { draw: 1_500 },
     landValue: { radius: 280, value: 0.08 },

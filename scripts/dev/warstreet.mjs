@@ -3,7 +3,7 @@
 // scripts/dev/unitshot.mjs, which plays a coast town.
 // Usage: node scripts/dev/warstreet.mjs outDir [--dist dist-next] [--views street,above,night,…] [--port 4451]
 //        [--size 1600x1000] [--name war] [--look x,z,yaw,pitch,distance,hour] [--atom '{"hatch":1}']
-//        [--quality high|medium|low] [--plain] (no units)
+//        [--quality high|medium|low] [--plain] (no units) [--wait 90] (game minutes on, the units about their day)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -24,10 +24,10 @@ mkdirSync(out, { recursive: true });
 const TOWN = [
   {
     z: 0,
-    from: -146,
+    from: -138,
     north:
-      'R013-2 R003-3 C013 _6 militaryhq _4 barracks _4 vehicledepot _4 spyagency _4 radar _8 bunker C022-3 R002',
-    south: 'R012-2 R001-3 _8 shelter _8 antiair _150 R011-2 R021 R003-2',
+      'R013-2 R003-3 C013 _4 militaryhq _4 barracks _4 vehicledepot _4 spyagency _4 bunker _4 radar _4 C022-3 R002 R012-2',
+    south: 'R012-2 R001-3 R021 _78 antiair _18 shelter _56 R011-2 R021 R003-2',
   },
   {
     z: -80,
@@ -74,16 +74,16 @@ const UNITS = {
 };
 
 const VIEWS = {
-  street: { x: 6, z: -24, yaw: 0.3, pitch: 0.27, distance: 180, top: 0.1, hour: 13 },
+  street: { x: 0, z: -34, yaw: 0.3, pitch: 0.27, distance: 190, top: 0.14, hour: 13 },
   left: { x: -56, z: -18, yaw: 0.3, pitch: 0.24, distance: 95, hour: 13 },
   right: { x: 46, z: -18, yaw: 0.34, pitch: 0.24, distance: 95, hour: 13 },
   second: { x: 0, z: -104, yaw: 0.34, pitch: 0.42, distance: 170, hour: 13 },
   third: { x: 0, z: -196, yaw: 0.34, pitch: 0.42, distance: 180, hour: 13 },
   fourth: { x: -10, z: -308, yaw: 0.34, pitch: 0.5, distance: 200, hour: 13 },
-  above: { x: 0, z: -140, yaw: 0.4, pitch: 0.78, distance: 440, hour: 13 },
+  above: { x: 8, z: -128, yaw: 0.4, pitch: 0.78, distance: 470, hour: 13 },
   far: { x: 0, z: -140, yaw: 0.45, pitch: 0.5, distance: 900, hour: 13 },
-  night: { x: 6, z: -24, yaw: 0.3, pitch: 0.27, distance: 180, top: 0.1, hour: 21.5 },
-  aboveNight: { x: 0, z: -140, yaw: 0.4, pitch: 0.78, distance: 440, hour: 21.5 },
+  night: { x: 0, z: -34, yaw: 0.3, pitch: 0.27, distance: 190, top: 0.14, hour: 21.5 },
+  aboveNight: { x: 8, z: -128, yaw: 0.4, pitch: 0.78, distance: 470, hour: 21.5 },
 };
 const own = flag('look');
 if (own)
@@ -224,6 +224,7 @@ try {
   );
   if (argv.includes('--where'))
     for (const s of mid.stood) console.log(s.def, Math.round(s.x - mid.x), Math.round(s.z - mid.z));
+  if (flag('wait')) await page.evaluate((n) => window.__game.advance(n), Number(flag('wait')));
   const atom = flag('atom');
   if (atom) console.log(await page.evaluate((a) => window.__game.showAtom(JSON.parse(a)), atom));
   for (const v of views.split(',').sort((a, b) => VIEWS[a].hour - VIEWS[b].hour)) {

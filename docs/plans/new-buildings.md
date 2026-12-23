@@ -32,6 +32,7 @@ A building is a **recipe**: a list of pieces with places and settings, 2 to 10 K
 from anybody and brings every value into range, so the building maker can save and share the same thing.
 
 - `npx tsx scripts/kit/build.ts [ids]` writes the models; `npm run models:check -- assets/models/next --strict` checks them.
+  The war buildings' are in `assets/models/next/war`, which plain `npm run models:check` covers too.
 - `kitshot.mjs`, `kitstreet.mjs` and `kitsheet.mjs` in `scripts/dev/` take the pictures, old and new from one camera.
   Keep the two builds they compare outside iCloud: it makes copies of files as they change.
 
@@ -335,6 +336,58 @@ All 24, on their own shelf of 32 pieces (`src/models/kit/shelves/civic.ts`, ids 
 - `scripts/dev/civicstreet.mjs` stands the town centre (`--town file.json` for another, `--look` for another view);
   `scripts/dev/civicshots.ts` shoots each from every side, with its add-ons (`clinic+ward`), close to one of them (`#1`),
   at a stage of building (`convention@1`), or old beside new (`--sheet`).
+
+### Batch 11, the war buildings, as made
+
+All 21, on their own shelf of 58 pieces (`src/models/kit/shelves/war.ts`, ids starting `war_`). The 18 units stay as
+they are. Pictures: `war-sheet.jpg`, `war-street.jpg`, `war-night.jpg`, `war-above.jpg` and `war-harbour.jpg` (the
+naval yard on a shore, with its boats) in `docs/screenshots/new-buildings/`.
+
+| The 21 together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 52,000) | 36,380 | 33,324 |
+| Close up | 34,931 | 33,148 |
+| Far | 25,967 | 30,658 |
+| Skyline | 18,602 | 14,647 |
+
+None is over the skyline rule: the naval yard is right at it (1.30), then the shelter and the proving ground (1.28).
+
+- **A toy box, never grim.** Tin soldiers, a tortoise in a helmet, a pop gun with a cork on a string, fireworks in a
+  crate, a nightcap. The atom silo is a sunflower whose middle is the lid. No hazard signs, no lettering, no real marks.
+- **One uniform:** ivory walls, olive roofs, khaki plinths, brass, red and white striped poles and sentry boxes, and the
+  city's gold star flag. Each building then has one big toy in a colour of its own, which is what tells them apart from
+  above. The units are painted in their owner's colour, so they stand out against olive.
+- **Two colours joined the kit**, `olive` and `drill` (khaki). The game repaints walls and roofs near its own palettes;
+  these two are far enough from all of them to stay. Check any new one the same way: three khakis turned pink first.
+- **A folder of their own.** Recipes in `src/models/recipes/war/`, files in `assets/models/next/war/`, and with
+  `MODELS_NEXT=1` they go in the war models file, ready made, so a peaceful city never fetches them. That file is 860 KB
+  as before (140 KB packed, 126 before). They could go as recipes later, as the city's do, and save most of it.
+- **Checked both ways** (`warfetch.mjs`): the menu and a peaceful city never ask for the war file, a city with rivals
+  asks once. Without `MODELS_NEXT` both model files are the same as before, byte for byte.
+- **Three wait for the packer:** the airfield (200 × 80 m), the naval yard (120 × 64 m) and the proving ground
+  (64 × 48 m) are wider than `RECIPE_LIMITS.side`. Their files are made all the same: `scripts/kit/war.ts` checks them
+  piece by piece until the limit is up.
+- **What the game puts in them still fits**, tested against the places the game itself uses (`tests/kitWar.test.ts`):
+  squads and their march, every tank's place, the test pad, the robot's bay, the aircraft stands, helicopter pads and
+  runway, the sky fortress's mooring, the berths and the dry dock, the proving ground's track, the silo's lid, the
+  gate's ring, the blackout tower's glowing ring and the emitters. Seen working too, in towns played for real with
+  `unitshot.mjs`, `supershot.mjs` and `atomshot.mjs`.
+- **The gate's swirl stood across its ring** instead of in it, with the old model as well. It is turned round now
+  (`src/render/shields.ts`), and that is the one change here a player sees before the new buildings go in.
+- **Below ground:** the kit used to drop every face under the ground as unseen. It now drops only what lies on it or just
+  under, so a dry dock has a floor; no earlier building changed. The spy agency's ramp is there, but on flat land the
+  grass covers it, as it covers the old one's.
+- The shelter and the bunker have no wall to hang things on, so their front door is the picture: a round door in the
+  hill, and the tortoise's face. The bunker's real door is at the back, as its prompt asks.
+- **The words to change when the shell goes in** (`src/data/war.ts`): the bunker ("squat concrete strongpoint"), the
+  anti-air battery ("ring of sandbags"), the shield generator ("humming coil"), the dome shield ("a spire"), the blackout
+  tower ("lattice tower"), the spy agency ("the dullest office in town"), the enrichment plant ("two long halls") and the
+  atom silo ("two sliding halves").
+- **The three weakest:** the airfield, because 200 m of flat ground must stay flat and only the pilot's head is a toy;
+  the naval yard, with plain sheds and an empty quayside, and no triangles left on the skyline for more; and the radar
+  station, whose ear is good but whose hut is only a hut.
+- `scripts/dev/warkit.ts` shoots each from every side or old beside new; `scripts/dev/warstreet.mjs` stands them at a
+  town's edge with units (`--wait 27` lets the units go about their day first).
 
 ## Three ideas for skins
 

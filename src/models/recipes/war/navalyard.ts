@@ -61,11 +61,18 @@ const recipe: Recipe = {
       flip: true,
       o: { h: 34, reach: 20, drop: 17, fish: 'sign' },
     },
+    // The city's star on the quayside, for those who come in by sea.
+    {
+      p: 'civ_badge',
+      at: [-15, 0.1, 5],
+      turn: 4,
+      o: { shape: 'star', s: 15, lies: true, back: 'disc', out: 0.1, skin: 'sign', under: 'accent' },
+    },
     // Three sheds, a gap between them, and what came in by sea.
     ...shed(4, 'trim'),
     ...shed(20, 'door'),
     ...shed(36, 'trim'),
-    { p: 'crates', at: [-12, 0.05, 20], o: { n: 6, size: 2 } },
+    { p: 'crates', at: [-10, 0.05, 21], o: { n: 6, size: 2 } },
     { p: 'crates', at: [32, 0.05, 19], turn: 1, o: { n: 5, size: 2, skin: 'awning' } },
     { p: 'barrels', at: [42, 0.05, 19], o: { n: 5, skin: 'sign' } },
     // The light at the end of the quay.

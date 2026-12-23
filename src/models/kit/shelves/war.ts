@@ -1485,8 +1485,9 @@ export const ear = piece({
       leaned(t, flat, o.lean, o.stand);
     };
     m.part('radar_dish', o.skin, (t) => lay(t, EAR, -thick, thick, false));
+    const bowl = EAR.slice(3, 12).map(([a, b]): P2 => [0.09 + (a - 0.09) * 0.76, 0.14 + (b - 0.14) * 0.78]);
+    afar(m, () => m.part('radar_bowl', o.inner, (t) => lay(t, bowl, thick - 0.02, thick + 0.08, true)));
     near(m, () => {
-      const bowl = EAR.slice(3, 12).map(([a, b]): P2 => [0.09 + (a - 0.09) * 0.76, 0.14 + (b - 0.14) * 0.78]);
       m.part('radar_bowl', o.inner, (t) => lay(t, bowl, thick - 0.02, thick + 0.08, true));
       m.part('radar_curl', o.skin, (t) => {
         const way: P2[] = [
@@ -1764,9 +1765,11 @@ export const bubbles = piece({
     );
     afar(m, () =>
       m.part('shield_emitter', 'glass', (t) =>
-        ball(t, 6, [
+        ball(t, 8, [
           [0, -1],
-          [0.95, 0],
+          [0.72, -0.7],
+          [0.98, 0],
+          [0.72, 0.7],
           [0, 1],
         ]),
       ),
@@ -2528,37 +2531,61 @@ export const sleeper = piece({
         0,
         { open: 'end' },
       );
-    m.stay(() =>
-      m.part('face', o.skin, (t) => {
-        for (const q of [-1, 1]) {
-          draw(t, arc(q * 0.52, 0.5, 0.34, 200, 340, 0.06));
-          for (const a of [225, 270, 315]) {
-            const [c, e] = [cos(a * RAD), sin(a * RAD)];
-            draw(
-              t,
-              ribbonOf(
-                [
-                  [q * 0.52 + c * 0.36, 0.5 + e * 0.36],
-                  [q * 0.52 + c * 0.56, 0.5 + e * 0.56],
-                ],
-                [0.045, 0.03],
-              ),
-            );
+    near(m, () =>
+      m.stay(() =>
+        m.part('face', o.skin, (t) => {
+          for (const q of [-1, 1]) {
+            draw(t, arc(q * 0.52, 0.5, 0.34, 200, 340, 0.06));
+            for (const a of [225, 270, 315]) {
+              const [c, e] = [cos(a * RAD), sin(a * RAD)];
+              draw(
+                t,
+                ribbonOf(
+                  [
+                    [q * 0.52 + c * 0.36, 0.5 + e * 0.36],
+                    [q * 0.52 + c * 0.56, 0.5 + e * 0.56],
+                  ],
+                  [0.045, 0.03],
+                ),
+              );
+            }
           }
-        }
-        draw(t, arc(0, -0.2, 0.36, 210, 330, 0.06));
+          draw(t, arc(0, -0.2, 0.36, 210, 330, 0.06));
+        }),
+      ),
+    );
+    // From far off: the same face in a few strokes.
+    afar(m, () => {
+      const stroke = (t: Tris, cx: number, cy: number, w: number, dip: number) =>
+        cap(
+          t,
+          ribbonOf(
+            [
+              [cx - w, cy],
+              [cx, cy - dip],
+              [cx + w, cy],
+            ],
+            [0.09, 0.13, 0.09],
+          ).map(([x, y]): V3 => [x * s, y * s, -o.out]),
+          [0, 0, -1],
+        );
+      m.part('face', o.skin, (t) => {
+        for (const q of [-1, 1]) stroke(t, q * 0.52, 0.42, 0.36, 0.26);
+        stroke(t, 0, -0.34, 0.32, 0.2);
+      });
+    });
+    near(m, () =>
+      m.part('face_cheek', o.cheek, (t) => {
+        for (const q of [-1, 1])
+          draw(
+            t,
+            Array.from({ length: 8 }, (_, i): P2 => {
+              const a = ((i + 0.5) * TURN) / 8;
+              return [q * 0.78 + cos(a) * 0.17, -0.22 + sin(a) * 0.15];
+            }),
+          );
       }),
     );
-    m.part('face_cheek', o.cheek, (t) => {
-      for (const q of [-1, 1])
-        draw(
-          t,
-          Array.from({ length: 8 }, (_, i): P2 => {
-            const a = ((i + 0.5) * TURN) / 8;
-            return [q * 0.78 + cos(a) * 0.17, -0.22 + sin(a) * 0.15];
-          }),
-        );
-    });
   },
 });
 
@@ -2919,17 +2946,23 @@ export const sunflower = piece({
       });
     });
     afar(m, () =>
-      m.part('petal', o.skin, (t) =>
-        lathe(
-          t,
-          [
-            [far * 0.92, up(far * 0.92) + 0.2],
-            [flat, h + 0.35],
-            [lid, h + 0.35],
-          ],
-          8,
-        ),
-      ),
+      m.part('petal', o.skin, (t) => {
+        // One star of them, over the brow of the hill.
+        const n = o.petals * 2;
+        const at = (i: number): V3 => {
+          const a = (i * TURN) / n;
+          const d = i % 2 ? flat * 1.12 : far * 0.96;
+          return [cos(a) * d, up(d) + 0.35, sin(a) * d];
+        };
+        const brow = (i: number): V3 => {
+          const a = (i * TURN) / n;
+          return [cos(a) * lid, h + 0.35, sin(a) * lid];
+        };
+        for (let i = 0; i < n; i += 2) {
+          tri(t, at(i), at(i - 1), at(i + 1));
+          quad(t, at(i + 1), at(i - 1), brow(i - 1), brow(i + 1));
+        }
+      }),
     );
     m.part('hatch', o.steel, (t) =>
       lathe(

@@ -1,14 +1,14 @@
 // Dev (phase 5): which models files a page fetches. The main menu and a peaceful city must never
 // ask for the war models file; a city with war on (rival neighbours) fetches it once and draws its
 // military buildings with it. Prints each page's model downloads and what the test API says.
-// Usage: npm run build:test && node scripts/dev/warfetch.mjs [--dist dist-test]
+// Usage: npm run build:test && node scripts/dev/warfetch.mjs [--dist dist-test] (env PORT=4188)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 
 const argv = process.argv.slice(2);
 const i = argv.indexOf('--dist');
 const dist = i >= 0 ? argv[i + 1] : 'dist-test';
-const PORT = 4188;
+const PORT = Number(process.env.PORT ?? 4188);
 const server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(PORT), '--strictPort'], {
   stdio: 'ignore',
   detached: true,

@@ -5,17 +5,13 @@
  */
 import {
   Color,
-  Euler,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
-  Matrix4,
   MeshLambertMaterial,
-  Quaternion,
-  Vector3,
   type BufferGeometry,
 } from 'three';
-import { uploadInstances } from './geom';
+import { Sent } from './geom';
 import { flagGeometry, personGeometry } from './festivalModels';
 
 const SKIN = ['#e0b48f', '#c98f66', '#8d5a3a', '#f0cdb0', '#6b4229'];
@@ -78,51 +74,90 @@ transformed.z += 0.16 * sin(uTime * 7.0 + position.x * 4.2 + iWho.x * 9.0) * pos
   return { mat, uniforms };
 }
 
+/** People, or their flags: a mesh, and what is written to it afresh each frame. */
+class Ranks {
+  readonly mesh: InstancedMesh;
+  readonly at: Sent;
+  readonly shirt: Sent;
+  readonly who: Sent;
+  n = 0;
+
+  constructor(
+    geo: BufferGeometry,
+    mat: MeshLambertMaterial,
+    readonly max: number,
+    name: string,
+  ) {
+    const who = new InstancedBufferAttribute(new Float32Array(max * 4), 4);
+    for (let i = 0; i < max; i++) who.setXYZW(i, (i * 0.618034) % 1, 1, 1, 1);
+    geo.setAttribute('iWho', who);
+    this.mesh = new InstancedMesh(geo, mat, max);
+    this.mesh.setColorAt(0, new Color(1, 1, 1));
+    this.mesh.count = 0;
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = true;
+    this.mesh.name = name;
+    this.at = new Sent(this.mesh.instanceMatrix);
+    this.shirt = new Sent(this.mesh.instanceColor!);
+    this.who = new Sent(who);
+  }
+
+  add(
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    lean: number,
+    size: number,
+    main: Color,
+    trim: Color,
+  ): void {
+    if (this.n >= this.max) return;
+    const i = this.n++;
+    this.at.place(i, x, y, z, yaw, lean, 0, size);
+    this.shirt.colour(i * 3, main);
+    this.who.colour(i * 4 + 1, trim);
+  }
+
+  end(): void {
+    this.mesh.count = this.n;
+    this.mesh.visible = this.n > 0;
+    this.at.send();
+    this.shirt.send();
+    this.who.send();
+  }
+}
+
 export class Crowd {
   readonly group = new Group();
-  count = 0;
-  flags = 0;
-  readonly people: InstancedMesh;
-  private readonly cloth: InstancedMesh;
+  private readonly crowd: Ranks;
+  private readonly cloth: Ranks;
   private readonly clothTime: { uTime: { value: number } };
-  private m = new Matrix4();
-  private q = new Quaternion();
-  private e = new Euler(0, 0, 0, 'YXZ');
-  private p = new Vector3();
-  private s = new Vector3();
-  private who: InstancedBufferAttribute;
-  private clothWho: InstancedBufferAttribute;
 
   constructor(
     readonly max: number,
     readonly maxFlags: number,
   ) {
-    const make = (geo: BufferGeometry, mat: MeshLambertMaterial, n: number, name: string) => {
-      const who = new InstancedBufferAttribute(new Float32Array(n * 4), 4);
-      for (let i = 0; i < n; i++) who.setXYZW(i, (i * 0.618034) % 1, 1, 1, 1);
-      geo.setAttribute('iWho', who);
-      const mesh = new InstancedMesh(geo, mat, n);
-      mesh.setColorAt(0, new Color(1, 1, 1));
-      mesh.count = 0;
-      mesh.frustumCulled = false;
-      mesh.castShadow = true;
-      mesh.name = name;
-      this.group.add(mesh);
-      return { mesh, who };
-    };
-    const a = make(personGeometry(), crowdMaterial(false).mat, max, 'festival-crowd');
     const waving = crowdMaterial(true);
-    const b = make(flagGeometry(), waving.mat, maxFlags, 'festival-flags');
-    this.people = a.mesh;
-    this.who = a.who;
-    this.cloth = b.mesh;
-    this.clothWho = b.who;
+    this.crowd = new Ranks(personGeometry(), crowdMaterial(false).mat, max, 'festival-crowd');
+    this.cloth = new Ranks(flagGeometry(), waving.mat, maxFlags, 'festival-flags');
     this.clothTime = waving.uniforms;
+    this.group.add(this.crowd.mesh, this.cloth.mesh);
+  }
+
+  get people(): InstancedMesh {
+    return this.crowd.mesh;
+  }
+  get count(): number {
+    return this.crowd.n;
+  }
+  get flags(): number {
+    return this.cloth.n;
   }
 
   begin(): void {
-    this.count = 0;
-    this.flags = 0;
+    this.crowd.n = 0;
+    this.cloth.n = 0;
   }
 
   /**
@@ -140,47 +175,17 @@ export class Crowd {
     lean = 0,
     scarf: Color | null = null,
   ): void {
-    const i = this.count;
-    if (i >= this.max) return;
-    this.count = i + 1;
-    this.p.set(x, y + up, z);
-    this.q.setFromEuler(this.e.set(0, yaw, lean));
-    this.s.setScalar(size);
-    this.people.setMatrixAt(i, this.m.compose(this.p, this.q, this.s));
-    this.people.setColorAt(i, shirt);
-    const c = scarf ?? shirt;
-    this.who.setY(i, c.r);
-    this.who.setZ(i, c.g);
-    this.who.setW(i, c.b);
+    this.crowd.add(x, y + up, z, yaw, lean, size, shirt, scarf ?? shirt);
   }
 
   /** A flag held up by whoever stands there. */
   flag(x: number, y: number, z: number, yaw: number, main: Color, trim: Color): void {
-    const i = this.flags;
-    if (i >= this.maxFlags) return;
-    this.flags = i + 1;
-    this.p.set(x, y, z);
-    this.q.setFromEuler(this.e.set(0, yaw, 0));
-    this.cloth.setMatrixAt(i, this.m.compose(this.p, this.q, this.s.setScalar(1)));
-    this.cloth.setColorAt(i, main);
-    this.clothWho.setY(i, trim.r);
-    this.clothWho.setZ(i, trim.g);
-    this.clothWho.setW(i, trim.b);
+    this.cloth.add(x, y, z, yaw, 0, 1, main, trim);
   }
 
   end(time: number): void {
     this.clothTime.uTime.value = time;
-    for (const [mesh, who, n] of [
-      [this.people, this.who, this.count],
-      [this.cloth, this.clothWho, this.flags],
-    ] as const) {
-      mesh.count = n;
-      mesh.visible = n > 0;
-      if (!n) continue;
-      uploadInstances(mesh);
-      who.clearUpdateRanges();
-      who.addUpdateRange(0, n * 4);
-      who.needsUpdate = true;
-    }
+    this.crowd.end();
+    this.cloth.end();
   }
 }

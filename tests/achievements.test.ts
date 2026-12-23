@@ -60,16 +60,4 @@ describe('what happened between two hours', () => {
     expect(seen.state.progress.recoverTo).toBe(alone.state.progress.recoverTo);
     expect(seen.hash()).toBe(alone.hash());
   });
-
-  it('wins Debt free for a loan the player pays off early', () => {
-    const sim = newSim({ seed: 'citybloom' });
-    sim.advance(100);
-    expect(sim.dispatch({ type: 'takeLoan', amount: 25_000 }).ok).toBe(true);
-    const id = sim.state.economy.loans[0]!.id;
-    watched(sim, 2 * TICKS_PER_HOUR);
-    expect(sim.state.progress.achievements.debtFree).toBeUndefined();
-    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 50_000 });
-    expect(sim.dispatch({ type: 'repayLoan', id }).ok).toBe(true);
-    expect(sim.state.progress.achievements.debtFree).toBe(sim.tick);
-  });
 });

@@ -24,8 +24,8 @@ const CHECKS: Record<string, (sim: Sim) => boolean> = {
       u.sewage.unserved === 0
     );
   },
-  // Awarded as it happens (`loanPaidOff`): nothing of a loan is left to see an hour later.
-  debtFree: (sim) => sim.state.progress.achievements.debtFree !== undefined,
+  // (The last instalment is paid in this same tick, so the news of it is still here.)
+  debtFree: (sim) => sim.events.some((e) => e.kind === 'loanRepaid'),
   safeStreets: (sim) => {
     if (sim.state.totals.population < 2_000) return false;
     const homes = [...sim.state.buildings.values()].filter(
@@ -76,31 +76,19 @@ export function progressHour(sim: Sim): void {
     sim.events.push({ kind: 'milestone', id: p.milestone });
     chronicleEvent(sim, 'milestone', p.milestone);
   }
-  for (const a of ACHIEVEMENTS)
-    if (p.achievements[a.id] === undefined && CHECKS[a.id]!(sim)) award(sim, a.id);
-}
-
-/** An achievement won: once, and never in sandbox mode. */
-function award(sim: Sim, id: string): void {
-  const s = sim.state;
-  if (s.options.sandbox || s.progress.achievements[id] !== undefined) return;
-  s.progress.achievements[id] = s.tick;
-  sim.events.push({ kind: 'achievement', id: ACHIEVEMENTS.findIndex((a) => a.id === id) });
+  if (s.options.sandbox) return;
+  ACHIEVEMENTS.forEach((a, i) => {
+    if (p.achievements[a.id] !== undefined || !CHECKS[a.id]!(sim)) return;
+    p.achievements[a.id] = s.tick;
+    sim.events.push({ kind: 'achievement', id: i });
+  });
 }
 
 /**
- * A loan is paid off: with its last instalment, or early by the player (`early`; the runs of the first weekly
- * challenges were recorded when that won nothing, and must still come to the same city).
- */
-export function loanPaidOff(sim: Sim, early = false): void {
-  if (!early || !lifeForbids(sim)) award(sim, 'debtFree');
-}
-
-/**
- * A disaster is over: one that flattened ten buildings sets a comeback target, the peak so far. Told to the
- * hour's round by `sim.events` this was lost: a page takes those many times a second, so a player almost never
- * got a target, and in a shared city one machine might have it and another not. (Nor did the runs of the first
- * weekly challenges, played on such pages.)
+ * A disaster is over: one that flattened ten buildings sets a comeback target, the peak so far. The hour's round
+ * once looked for it in `sim.events`, which a page takes many times a second, so a player almost never got a
+ * target, and in a shared city one machine could have it and another not. (Nor did the runs of the first weekly
+ * challenges, played on such pages.)
  */
 export function disasterPassed(sim: Sim, destroyed: number): void {
   const p = sim.state.progress;

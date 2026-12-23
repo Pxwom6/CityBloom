@@ -129,6 +129,13 @@ async function tidy(page: Page): Promise<void> {
   await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 60_000 });
 }
 
+/** Is the middle of this control on the screen, with nothing over it? */
+const inSight = (page: Page, id: string) =>
+  page.getByTestId(id).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+  });
+
 /** Close whatever panel or card is open by its own cross (Escape with nothing open is the pause menu). */
 async function shut(page: Page, touch = false): Promise<void> {
   const cross = page.locator('aside.panel').getByLabel('Close', { exact: true });
@@ -192,6 +199,15 @@ async function passerBy(page: Page, press: (x: number, y: number) => Promise<voi
     await expect(page.getByTestId('people-tags')).toBeAttached({ timeout: 3_000 });
   }).toPass({ timeout: 120_000 });
   return (await page.getByTestId('person-name').innerText()).trim();
+}
+
+/** The city as a file, by the pause menu's own button (the project's pictures are taken in it: `citylifesheet.mjs`). */
+async function exported(page: Page, name: string): Promise<void> {
+  await page.getByTestId('menu-button').click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByTestId('pause-export').click()]);
+  await file.saveAs(`${OUT}/${name}.citybloom`);
+  await page.getByTestId('pause-resume').click();
+  await page.evaluate(() => window.__game!.setSpeed(0));
 }
 
 /** The plan, worked out once: the same sim on the same map. */
@@ -404,7 +420,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
       ...placesOf(laid.later, 'marina'),
       ...placesOf(laid.later, 'fishingpier'),
     ]);
-    await camera(page, { x: stadium!.x, z: stadium!.z, distance: 420, yaw: 0, tilt: 0.1 });
+    await camera(page, { x: stadium!.x, z: stadium!.z, distance: 420, yaw: 0, tilt: 0.5 });
     await frames(page, 3);
     const spot = await screen(page, stadium!.x, stadium!.z);
     await page.mouse.click(spot.x, spot.y);
@@ -451,7 +467,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     // (From over the water, the town behind; then from above, for a clear press on the sand.)
     await camera(page, { x: middle.x, z: middle.z, distance: 130, yaw: 0.35, tilt: -0.05 });
     await snap(page, 'a-hot-day');
-    await camera(page, { tilt: 0.5 });
+    await camera(page, { tilt: 0.8 });
     await frames(page, 3);
     const p = await screen(page, middle.x, middle.z);
     await page.mouse.click(p.x, p.y);
@@ -473,12 +489,15 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     expect(population).toBeGreaterThan(5_000);
     const there = (await civics(page, 'ferrypier'))[1]!;
     await camera(page, { x: there.x, z: there.z + 60, distance: 420, yaw: 0.5, tilt: 0 });
+    await snap(page, 'over-the-water');
+    // (From above, with no shop in the way of a press on the pier.)
+    await camera(page, { x: there.x, z: there.z + 20, distance: 260, yaw: 0, tilt: 0.8 });
     await frames(page, 3);
     const p = await screen(page, there.x, there.z);
     await page.mouse.click(p.x, p.y);
     await expect(page.getByTestId('ferry-only')).toContainText('the only way over');
     await expect(page.getByTestId('depot-riders')).toContainText(/\d+ trips\/day/);
-    await snap(page, 'over-the-water');
+    await snap(page, 'the-pier-card');
     await shut(page);
   });
 
@@ -537,6 +556,8 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await page.getByTestId('sticker-wear-lamp-lantern').click();
     await expect(page.getByTestId('sticker-wear-lamp-lantern')).toHaveText('Take off');
     await snap(page, 'a-look-worn');
+    // Its way back is in sight, under nothing.
+    expect(await inSight(page, 'sticker-back')).toBe(true);
     await page.getByTestId('sticker-back').click();
     await page.getByTestId('sticker-looks-tab').click();
     await page.getByTestId('look-flag-stripes').click();
@@ -545,11 +566,11 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
       .toEqual({ lamp: 'lamp-lantern', flag: 'flag-stripes' });
     await snap(page, 'the-looks');
     await shut(page);
-    await playTo(page, 11, 18);
+    await playTo(page, 11, 20);
     await tidy(page);
     const [plaza] = await civics(page, 'plaza');
     await camera(page, { x: plaza!.x, z: plaza!.z, distance: 95, yaw: 0.6, tilt: 0 });
-    await snap(page, 'lanterns-at-dusk');
+    await snap(page, 'lanterns-at-night');
   });
 
   await test.step('Town Day', async () => {
@@ -569,7 +590,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     // Its fireworks, over the rooftops at the end.
     await playTo(page, 2, 21, 15);
     await tidy(page);
-    await camera(page, { x: plaza!.x, z: plaza!.z, distance: 330, yaw: 0, tilt: -0.24 });
+    await camera(page, { x: plaza!.x, z: plaza!.z, distance: 280, yaw: 0.35, tilt: -0.24 });
     await page.evaluate(() => window.__game!.setSpeed(1));
     await expect
       .poll(async () => (await festivals(page)).drawn.sparks, { timeout: 60_000 })
@@ -600,14 +621,15 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await tidy(page);
     await page.getByTestId('menu-button').click();
     await page.getByTestId('pause-save').click();
-    await page.getByTestId('save-name').fill('Biscuit Bay after a year');
+    await page.getByTestId('save-name').fill('Biscuit Bay, cup winners');
     await snap(page, 'saving');
     await page.getByTestId('save-new').click();
     await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
     slot = (await page.evaluate(() => window.__game!.getShell().slot))!;
     kept = await everything(page);
     log(`saved: ${JSON.stringify({ ...kept, followed: kept.followed.length })}`);
-    await page.getByTestId('menu-button').click();
+    // (Saved, the player is back at the pause menu.)
+    await snap(page, 'the-postcard');
     await page.getByTestId('pause-quit').click();
     await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 120_000 });
   });
@@ -625,7 +647,30 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await inCity(page);
     await buildTownViaApi(page);
     await serveTownViaApi(page);
-    await send(page, [{ type: 'cheat', cheat: 'addMoney', amount: 500_000 }]);
+    // (On to the river, for a pump on its bank: the ground gives a desert town little.)
+    const { highwayZ: cz } = await state(page);
+    await send(page, [
+      { type: 'cheat', cheat: 'addMoney', amount: 500_000 },
+      {
+        type: 'buildRoad',
+        road: 'street',
+        points: [
+          { x: 504, z: cz },
+          { x: 544, z: cz },
+        ],
+      },
+      {
+        type: 'buildRoad',
+        road: 'street',
+        points: [
+          { x: 544, z: cz },
+          { x: 524, z: cz + 90 },
+        ],
+      },
+    ]);
+    expect(
+      await page.evaluate((z) => window.__game!.placeCivic('riverpump', { x: 565, z }), cz),
+    ).not.toBeNull();
     for (let m = 0; m < 8 && (await state(page)).population < 1_550; m++)
       await page.evaluate(() => window.__game!.advance(720));
     await playTo(page, (Math.floor(((await state(page)).tick + 420) / 1440) + 3) % 12, 8);
@@ -649,8 +694,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await page.getByTestId('weather').click();
     await expect(page.getByTestId('weather-panel')).toContainText('Flash flood warning');
     const flash = await page.evaluate(() => window.__game!.getWeather().sim.flash!);
-    const hz = (await state(page)).highwayZ;
-    await camera(page, { x: 560, z: hz - 40, distance: 520, yaw: -0.9, tilt: 0 });
+    await camera(page, { x: 560, z: cz - 40, distance: 520, yaw: -0.9, tilt: 0 });
     await snap(page, 'flood-warning');
     await page.getByTestId('weather').click();
     await page.evaluate(async (at) => {
@@ -664,6 +708,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
       .toBe(true);
     await tidy(page);
     await snap(page, 'flash-flood');
+    await exported(page, 'dustwater');
     await page.getByTestId('menu-button').click();
     await page.getByTestId('pause-quit').click();
   });
@@ -712,7 +757,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
   await test.step('the first town opened again: everyone is still there', async () => {
     await page.goto('./');
     await clickMain(page, 'main-load', { timeout: 120_000 });
-    await expect(page.getByTestId(`slot-${slot}`)).toContainText('Biscuit Bay after a year');
+    await expect(page.getByTestId(`slot-${slot}`)).toContainText('Biscuit Bay, cup winners');
     await snap(page, 'load');
     await page.getByTestId(`load-${slot}`).click();
     await inCity(page);
@@ -722,6 +767,8 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await page.getByTestId('people-find').first().click();
     await expect(page.getByTestId('inspector')).toBeVisible();
     await snap(page, 'home-again');
+    await shut(page);
+    await exported(page, 'biscuit-bay');
   });
   errs.check();
 });
@@ -914,6 +961,7 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await tap(page, 'sticker-wear-lamp-lantern');
       await expect(page.getByTestId('sticker-wear-lamp-lantern')).toHaveText('Take off');
       await pic('a-look-worn');
+      expect(await inSight(page, 'sticker-wear-lamp-lantern')).toBe(true);
       await away(page);
 
       // The diary, with the fair in it once the month is out.
@@ -936,7 +984,6 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await expect(page.getByTestId('toast').filter({ hasText: 'Saved' }).last()).toBeVisible();
       const slot = (await page.evaluate(() => window.__game!.getShell().slot))!;
       const kept = await everything(page);
-      await tap(page, 'menu-button');
       await tap(page, 'pause-quit');
       await clickMain(page, 'main-load', { tap: true, timeout: 120_000 });
       await pic('load');

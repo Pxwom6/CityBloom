@@ -5,7 +5,7 @@
 // triangles, and the sends to the graphics card and their bytes. Builds are measured turn about.
 // Usage: npm run build:test && node scripts/dev/scenecost.mjs --town fest.citybloom --shore water.citybloom
 //          [--dist dist-test,dist-before] [--quality high,phone] [--scenes final,match,fair,newyear,beach]
-//          [--turns 10] [--ms 1200] [--shots dir]
+//          [--turns 10] [--ms 1200] [--shots dir]      (env PORTS=4296,4297: one for each build)
 //   --town: from scripts/dev/festivaltown.ts (a park, a plaza and a stadium); --shore: from watertown.ts
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -22,10 +22,11 @@ const scenes = arg('scenes', 'final,match,fair,newyear,beach').split(',');
 const turns = Number(arg('turns', '10'));
 const ms = Number(arg('ms', '1200'));
 const shots = arg('shots', '');
-const PORT = Number(process.env.PORT ?? 4296);
+/** One for each build. */
+const ports = (process.env.PORTS ?? '4296,4297').split(',').map(Number);
 if (shots) mkdirSync(shots, { recursive: true });
 const servers = dists.map((d, i) =>
-  spawn('npx', ['vite', 'preview', '--outDir', d, '--port', String(PORT + i), '--strictPort'], {
+  spawn('npx', ['vite', 'preview', '--outDir', d, '--port', String(ports[i]), '--strictPort'], {
     stdio: 'ignore',
     detached: true,
   }),
@@ -76,7 +77,7 @@ async function open(dist, quality, file) {
     ...PRESET[quality],
   });
   await page.addInitScript(counter);
-  await page.goto(`http://localhost:${PORT + dists.indexOf(dist)}/`);
+  await page.goto(`http://localhost:${ports[dists.indexOf(dist)]}/`);
   await clickMain(page, 'main-load', { timeout: 180_000 });
   await Promise.all([page.waitForURL(/\?load=/), page.getByTestId('import-file').setInputFiles(file)]);
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {

@@ -6,7 +6,8 @@ import { TICKS_PER_MONTH as TICKS_PER_DAY } from '../src/sim/time';
 import { buildTown, connectPoint, newSim, placeAlong, road, roadsidePose, serveTown } from './helpers';
 import { moveFee } from '../src/sim/world/civic';
 import { CIVIC } from '../src/data/civic';
-import { BState } from '../src/sim/world/buildings';
+import { BState, footprint } from '../src/sim/world/buildings';
+import { seatHeight } from '../src/sim/world/earthworks';
 
 /** A served town a day old: roads, zoned lots with buildings, utilities and services. */
 function grownTown(): { sim: Sim; streets: number[] } {
@@ -292,6 +293,36 @@ describe('an undo and a redo with time in between', () => {
     expect(u.ok, u.ok ? '' : u.reason).toBe(true);
     expect(sim.state.civics.has(landfill)).toBe(false);
     expect(out()).toBe(0);
+  });
+
+  it('houses that grew on made ground stand on what is there when it is undone, and redone', () => {
+    const sim = newSim();
+    buildTown(sim);
+    serveTown(sim);
+    // A low rise over the empty lots, a day for the town to grow on it, and the rise undone.
+    const lots = [...sim.state.net.blocks.values()].flatMap((b) => {
+      const c = sim.net.curve(b.seg);
+      const p = c.pointAt(c.length / 2);
+      return [{ x: p.x, z: p.z }];
+    });
+    const r = sim.dispatch({ type: 'terraform', mode: 'raise', points: lots, radius: 120 });
+    expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    const seats = () =>
+      [...sim.state.buildings.values()].filter((b) => {
+        const seat = seatHeight((x, z) => sim.terrain.heightAt(x, z), footprint(b), false);
+        return Math.abs(seat - b.y) > 1e-9;
+      }).length;
+    const heights = () => [...sim.state.buildings.values()].map((b) => b.y);
+    sim.advance(TICKS_PER_DAY);
+    expect(sim.state.buildings.size).toBeGreaterThan(20);
+    expect(seats()).toBe(0);
+    const raised = heights();
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect(heights()).not.toEqual(raised);
+    expect(seats(), 'houses off the ground after the undo').toBe(0);
+    expect(sim.dispatch({ type: 'redo' }).ok).toBe(true);
+    expect(seats(), 'houses off the ground after the redo').toBe(0);
+    expect(heights()).toEqual(raised);
   });
 
   it('a burning house bulldozed and brought back burns on, and is put out or falls down', () => {

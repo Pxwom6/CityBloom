@@ -65,6 +65,7 @@ import {
   merge,
   type PlayerHistory,
   type Scope,
+  type Edit,
   type Touched,
 } from './history';
 import {
@@ -139,7 +140,7 @@ import {
 } from './systems/region';
 import { railTerminals } from './systems/rail';
 import { SpatialHash } from './world/spatial';
-import { seatHeight } from './world/earthworks';
+import { samplesBox, seatHeight } from './world/earthworks';
 import { computeTotals, emptyTotals } from './systems/totals';
 import { emptyDemand, updateDemand } from './systems/demand';
 import { updateLandValue, waterDistance } from './systems/landValue';
@@ -2176,7 +2177,8 @@ export class Sim {
     const from = dir === 'undo' ? h.undo : h.redo;
     const edit = from[from.length - 1];
     if (!edit) return fail(dir === 'undo' ? 'Nothing to undo' : 'Nothing to redo');
-    const cost = dir === 'undo' ? edit.treasury : -edit.treasury;
+    const back = this.paidSince(edit, dir);
+    const cost = (dir === 'undo' ? edit.treasury : -edit.treasury) - back;
     if (dryRun) return ok(cost, { info: { label: edit.label } });
     // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule).
     const held = atomUndoRefusal(this, edit, dir);
@@ -2186,6 +2188,7 @@ export class Sim {
     if (!r.ok) return fail(`Can't ${dir} the ${edit.label}: ${r.reason}`, { info: { label: edit.label } });
     from.pop();
     (dir === 'undo' ? h.redo : h.undo).push(edit);
+    if (back) this.earn(back, dir === 'undo' ? 'projects' : 'refunds');
     // A building taken away by an undone placement (or a redone bulldozing) leaves as a bulldozed one does: the
     // edit knows nothing of the trucks it has sent out since, or of the units a base has trained.
     if (!lifeForbids(this))
@@ -2196,6 +2199,27 @@ export class Sim {
         }
     this.afterEdit(r.touched);
     return ok(cost, { info: { label: edit.label } });
+  }
+
+  /**
+   * What the city has put into the buildings this undo or redo takes away since the edit was made (a big project's
+   * later stages, M17: the edit knows only of the first), and what of it comes back: all of it when a placement is
+   * undone, as its price does, and the bulldozer's share when a bulldozing is done again.
+   */
+  private paidSince(edit: Edit, dir: 'undo' | 'redo'): number {
+    let back = 0;
+    if (lifeForbids(this)) return back;
+    for (const ch of edit.changes) {
+      const [was, next] = dir === 'undo' ? [ch.a, ch.b] : [ch.b, ch.a];
+      if (ch.c !== 'civics' || ch.f !== undefined || next !== null || typeof was !== 'string') continue;
+      const c = this.state.civics.get(ch.id!);
+      // (The atom bomb's two buildings pay nothing back, M40.)
+      if (!c || civicDef(c).refundShare === 0) continue;
+      const then = (JSON.parse(was) as Civic).cost;
+      if (!(c.cost > then)) continue;
+      back += dir === 'undo' ? c.cost - then : civicRefund(c) - civicRefund({ ...c, cost: then });
+    }
+    return back;
   }
 
   /** Re-index and tell the client about everything an undo or redo changed. */
@@ -2261,10 +2285,14 @@ export class Sim {
     if (t.ids.vehicles || t.ids.incidents) this.vehiclesDirty = true;
     const ground = t.arrays.terrainDelta;
     if (ground?.length) {
+      // What has been built there since stands on the ground as it is now, not in it or above it. (What the edit
+      // knew of has come back as it was, its height with it.)
+      const since = lifeForbids(this) ? [] : this.standingOn(samplesBox(ground), t);
       for (const i of ground) {
         this.terrain.heights[i] = this.terrain.base[i]! + this.state.terrainDelta[i]!;
         this.markTerrainDirty(i);
       }
+      for (const settle of since) settle();
       this.waterDistCache = null;
       this.deckCache.clear();
       if (ferryPiers(this).length) this.transitChanged();
@@ -3001,6 +3029,43 @@ export class Sim {
 
   /** Earthworks this sim has seen, so what's worked out from the ground can be kept until it moves (M37). */
   terrainEdits = 0;
+
+  /**
+   * Buildings on the ground of `box` that an undo or redo (`t`) knows nothing of, each with what sets it on the
+   * ground again once that has moved: one whose own ground stays as it was isn't touched.
+   */
+  private standingOn(box: Parameters<Sim['groundMoved']>[0], t: Touched): (() => void)[] {
+    const h = (x: number, z: number) => this.terrain.heightAt(x, z);
+    const out: (() => void)[] = [];
+    const add = (at: { y: number }, seat: () => number, changed: () => void) => {
+      const was = seat();
+      out.push(() => {
+        const y = seat();
+        if (y === was) return;
+        at.y = y;
+        changed();
+      });
+    };
+    for (const id of this.bldHash.query(box)) {
+      const b = this.state.buildings.get(id);
+      if (!b || t.ids.buildings?.has(id)) continue;
+      add(
+        b,
+        () => seatHeight(h, footprint(b), false),
+        () => this.markBuildingDirty(id),
+      );
+    }
+    for (const id of this.civHash.query(box)) {
+      const c = this.state.civics.get(id);
+      if (!c || t.ids.civics?.has(id)) continue;
+      add(
+        c,
+        () => seatHeight(h, civicRect(c), true),
+        () => this.dirtyCivics.add(id),
+      );
+    }
+    return out;
+  }
 
   /**
    * The ground moved inside `box` (earthworks, M13): buildings and civic buildings settle onto it

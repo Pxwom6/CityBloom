@@ -1,6 +1,7 @@
 import type { RunEntry } from '../sim/runReplay';
 import type { Command, CommandResult } from '../sim/commands';
 import type {
+  BreakDown,
   FrameDiff,
   MainToWorker,
   Query,
@@ -263,6 +264,11 @@ export class SimClient implements SimDriver {
 
   perturb(kind?: 'id'): void {
     this.post({ type: 'perturb', ...(kind ? { kind } : {}) });
+  }
+
+  /** Test builds: something goes wrong in the worker, for good. */
+  breakDown(kind: BreakDown): void {
+    this.post({ type: 'breakDown', kind });
   }
 
   unshare(): void {

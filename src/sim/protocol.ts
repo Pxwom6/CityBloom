@@ -683,12 +683,16 @@ export type MainToWorker =
   | { type: 'unshare' }
   /** Test mode only: knock this machine's city out of step (a desync for the tests to catch). */
   | { type: 'perturb'; kind?: 'id' }
+  /** Test mode only: something goes wrong here (every tick fails, no question is answered, or nothing at all). */
+  | { type: 'breakDown'; kind: BreakDown }
   /** What a desync's replay needs (M41): the run's start, events and hourly sums; null when not shared. */
   | { type: 'desyncLog'; id: number }
   /** The room's events, in order, and how far the sim may now run. */
   | { type: 'stamped'; events: Stamped[]; allow: number }
   /** Join or resync a shared city from a room snapshot (answers with `ready`). */
   | { type: 'loadShared'; snapshot: SharedSnapshot; player: number; testMode?: boolean; resync?: boolean };
+
+export type BreakDown = 'ticks' | 'questions' | 'silence';
 
 export type WorkerToMain =
   | { type: 'ready'; snapshot: Snapshot }

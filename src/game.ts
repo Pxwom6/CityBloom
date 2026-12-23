@@ -499,6 +499,7 @@ export class Game {
       }
       if (sel?.kind === 'road' && diff.net?.removedSegments.includes(sel.id)) this.select(this.sameRoad(sel));
       if (sel?.kind === 'civic' && diff.civics?.removed.includes(sel.id)) this.select(null);
+      this.panelGone();
       this.perf = perf;
       // Not `this.speed = speed`: frames queued before a speed change still carry the old one, and
       // would flip the speed buttons back for a moment. Only setSpeed() changes the speed.
@@ -780,7 +781,14 @@ export class Game {
     // drag, the wheel, a pinch, the keys).
     if (this.following && r.controller.userMoves !== this.followMoves) this.following = 0;
     if (this.following) {
-      const f = s.presence.get(this.following)?.cam;
+      const who = s.players.find((p) => p.id === this.following);
+      const theirs = s.presence.get(this.following);
+      // Whoever was followed has gone (not just a phone that blinked): the view was held where theirs had last been.
+      if (!who || (!who.online && t - (theirs?.heard ?? -Infinity) > 30_000)) {
+        this.following = 0;
+        this.notify();
+      }
+      const f = this.following ? theirs?.cam : null;
       if (f) r.controller.setPose({ x: f[0], z: f[1], distance: f[2], yaw: f[3], tilt: f[4] }, false);
     }
   }
@@ -1750,6 +1758,9 @@ export class Game {
 
   attachNet(mp: Multiplayer): void {
     this.net = mp;
+    // (What was said in the last room stays there.)
+    this.chatLog = [];
+    this.recentOthers = [];
     this.roomModels.attach(mp.session);
     mp.session.onPaper = (from, data) => this.life.paper.posted(from, data);
     mp.session.onPaperNeed = (by, since) => this.life.paper.wanted(by, since);
@@ -1874,6 +1885,8 @@ export class Game {
     const mp = this.net;
     if (!mp) return;
     this.net = null;
+    this.following = 0;
+    this.panelGone();
     this.roomKept = -Infinity;
     // (Left by its button, or shut for good. One that couldn't be reached may be there again in a minute.)
     if (say || mp.session.gone) forgetLastRoom(mp.invite);
@@ -1902,6 +1915,15 @@ export class Game {
   /** Close the open panel, or `p` if that is the one open: a panel's ×. Twice is the same as once. */
   closePanel(p: Game['panel'] = this.panel): void {
     if (p && this.panel === p) this.setPanel(null);
+  }
+
+  /**
+   * A panel whose subject has gone (the room was left, the war is over) is closed with it: it stayed open with
+   * nothing to see, the thoughts and tips waiting for it and the first Escape spent on it.
+   */
+  private panelGone(): void {
+    const st = this.world.stats;
+    if ((this.panel === 'room' && !this.net) || (this.panel === 'war' && !st.war)) this.setPanel(null);
   }
 
   private setPanel(p: Game['panel']): void {
@@ -3013,7 +3035,7 @@ export class Game {
       label = undefined;
     }
     // A city that has stopped never takes the place of its last good save by itself (`saveAndReopen` keeps it).
-    if (auto && this.health?.trouble && this.savedIn) return false;
+    if (auto && this.halted && this.savedIn) return false;
     if (this.saving) return false;
     this.saving = true;
     this.notify();
@@ -3112,6 +3134,7 @@ export class Game {
   /** Whether the city still runs (`cityHealth.ts`). */
   readonly health = new CityHealth({
     messages: () => this.client.messages,
+    blind: () => this.renderer.blind,
     visible: () => document.visibilityState === 'visible',
     giveUp: (why) => {
       reportProblem('worker', why);
@@ -3123,6 +3146,12 @@ export class Game {
       this.drawNow();
     },
   });
+
+  /** The city can't go on, so that what it is now is no good save of it (its picture gone, it is). */
+  get halted(): boolean {
+    const t = this.health?.trouble;
+    return t === 'stopped' || t === 'silent';
+  }
 
   /** Is this a city whose saves are the player's: not a visit's, a lesson's, a friend's room's or a match's? */
   get keepsSaves(): boolean {
@@ -3145,6 +3174,10 @@ export class Game {
    * is still there if it isn't put right.
    */
   async saveAndReopen(): Promise<void> {
+    if (!this.halted) {
+      if (await this.saveTo('auto', 'Autosave', true)) await this.openLastSave();
+      return;
+    }
     const slot = 'stopped';
     if (await this.saveTo(slot, `${this.world.stats.cityName}, as it stopped`, true))
       goTo(`${location.pathname}?load=${slot}`);
@@ -3160,7 +3193,7 @@ export class Game {
       !this.world.stats.bankrupt &&
       !this.quitUnsaved &&
       // (A stopped city's last save is left as it is.)
-      !(this.health.trouble && this.savedIn) &&
+      !(this.halted && this.savedIn) &&
       !(await this.saveTo('auto', 'Autosave', true))
     ) {
       this.quitUnsaved = true;

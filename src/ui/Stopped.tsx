@@ -10,33 +10,45 @@ export function agoWords(ms: number): string {
   return h === 1 ? '1 hour ago' : `${h} hours ago`;
 }
 
+const TROUBLE = {
+  stopped: ['The city has stopped', 'Something went wrong in the game, and time can’t go on here.'],
+  silent: [
+    'The city isn’t answering',
+    'The part of the game that runs it has gone quiet. It may only be busy: this goes away if it answers.',
+  ],
+  blind: [
+    'The picture has gone',
+    'The browser took the game’s graphics away, as it may when it runs short of memory. The city itself is fine.',
+  ],
+} as const;
+
 /**
- * The city can't go on (`CityHealth`): what happened, and the ways out. Kept to what is true: a save of the city
- * as it stands is offered while its worker answers, and the last save where there is one.
+ * The city can't go on, or can't be seen (`CityHealth`): what happened, and the ways out. Kept to what is true: a
+ * save of the city as it stands is offered while its worker answers, and the last save where there is one.
  */
 export function StoppedCard() {
   const game = useGameUpdates(300);
   const [busy, setBusy] = useState(false);
-  const trouble = game.health.trouble;
+  const { trouble } = game.health;
   if (!trouble || game.screen) return null;
+  const [title, what] = TROUBLE[trouble];
   const mine = game.keepsSaves;
-  const back = mine ? game.lastSave : null;
-  const keep = mine && trouble === 'stopped';
+  const back = mine && trouble !== 'blind' ? game.lastSave : null;
+  const keep = mine && trouble !== 'silent';
   const act = (go: () => Promise<unknown>) => () => {
     setBusy(true);
     void go().finally(() => setBusy(false));
   };
   return (
-    <div class="modal-backdrop" data-testid="stopped">
+    <div class="modal-backdrop" data-testid="stopped" data-trouble={trouble}>
       <div class="modal panel" role="alertdialog" aria-labelledby="stopped-title">
-        <h2 id="stopped-title">
-          {trouble === 'stopped' ? 'The city has stopped' : 'The city isn’t answering'}
-        </h2>
+        <h2 id="stopped-title">{title}</h2>
         <p>
-          {trouble === 'stopped'
-            ? 'Something went wrong in the game, and time can’t go on here.'
-            : 'The part of the game that runs it has gone quiet. It may only be busy: this goes away if it answers.'}
-          {keep && ' Opening the city again may put it right, from just where it is now.'}
+          {what}
+          {keep &&
+            (trouble === 'blind'
+              ? ' Opening it again brings the picture back.'
+              : ' Opening the city again may put it right, from just where it is now.')}
           {!keep && back && ' You can go back to its last save.'}
         </p>
         <div class="modal-actions stopped-actions">

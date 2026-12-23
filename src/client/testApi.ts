@@ -426,6 +426,11 @@ export interface TestApi {
   netDrop(): void;
   /** Knock this page's city out of step (the room should catch it and resync). */
   netPerturb(kind?: 'id'): void;
+  /** Something goes wrong in the city's worker, for good: every tick fails, no question is answered, or it goes silent. */
+  breakDown(kind: 'ticks' | 'questions' | 'silence'): void;
+  /** The browser takes the graphics away (it is asked to), and gives them back. */
+  loseGraphics(): void;
+  returnGraphics(): void;
   /** The tutorial (M42): the card showing, and a card shown on demand for pictures. */
   getTutorial(): {
     step: string | null;
@@ -1388,6 +1393,9 @@ export function installTestApi(game: Game): TestApi {
     },
     netDrop: () => game.net?.session.dropForTest(),
     netPerturb: (kind) => game.client.perturb(kind),
+    breakDown: (kind) => game.client.breakDown(kind),
+    loseGraphics: () => game.renderer.renderer.forceContextLoss(),
+    returnGraphics: () => game.renderer.renderer.forceContextRestore(),
     getTutorial: () => {
       const c = game.tutorialCard();
       return {

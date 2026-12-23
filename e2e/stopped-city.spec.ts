@@ -1,0 +1,128 @@
+import { expect, test, type Page } from '@playwright/test';
+import { buildTownViaApi, openGame } from './helpers';
+
+/**
+ * When something goes wrong underneath (December 2026): the player hears of it, and has a way back. A city whose
+ * every tick failed stood still with Play lit; one whose worker the browser had stopped couldn't even be left.
+ */
+const card = (page: Page) => page.getByTestId('stopped');
+const saves = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<{ slot: string; tick: number }[]>((done) => {
+        const open = indexedDB.open('citybloom');
+        open.onsuccess = () => {
+          const all = open.result.transaction('saves').objectStore('saves').getAll();
+          all.onsuccess = () => {
+            open.result.close();
+            done(all.result.map(({ slot, tick }) => ({ slot, tick })));
+          };
+        };
+      }),
+  );
+const tick = (page: Page) => page.evaluate(async () => (await window.__game!.getState()).tick);
+const reopened = (page: Page, slot: string) =>
+  Promise.all([page.waitForURL(new RegExp(`load=${slot}`)), page.waitForEvent('load')]).then(() =>
+    page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 90_000 }),
+  );
+
+test('a city that can’t go on says so, and opens again from where it stands', async ({ page }) => {
+  await openGame(page, '&seed=stops');
+  await buildTownViaApi(page);
+  await page.evaluate(async () => {
+    await window.__game!.advance(1500);
+    await window.__game!.autosaveNow();
+    await window.__game!.advance(300);
+    window.__game!.breakDown('ticks');
+    window.__game!.setSpeed(3);
+  });
+  await expect(card(page)).toHaveAttribute('data-trouble', 'stopped');
+  await expect(card(page)).toContainText('The city has stopped');
+  await page.screenshot({ path: 'test-results/stopped.png' });
+  // Its autosave from before is left alone, whatever would save over it.
+  expect(await page.evaluate(() => window.__game!.autosaveNow())).toBe(false);
+  expect(await saves(page)).toEqual([{ slot: 'auto', tick: 1500 }]);
+  const again = reopened(page, 'stopped');
+  await page.getByTestId('stopped-reopen').click();
+  await again;
+  expect(await tick(page)).toBeGreaterThanOrEqual(1800);
+  await page.evaluate(() => window.__game!.advance(100));
+  expect(await tick(page)).toBeGreaterThanOrEqual(1900);
+  await expect(card(page)).toHaveCount(0);
+  expect((await saves(page)).map((s) => s.slot).sort()).toEqual(['auto', 'stopped']);
+});
+
+test('a city whose worker has gone silent can be left, and gone back to', async ({ page }) => {
+  await openGame(page, '&seed=stops');
+  await page.evaluate(async () => {
+    await window.__game!.advance(200);
+    await window.__game!.autosaveNow();
+    window.__game!.breakDown('silence');
+  });
+  await expect(card(page)).toHaveAttribute('data-trouble', 'silent', { timeout: 60_000 });
+  await page.screenshot({ path: 'test-results/silent.png' });
+  await expect(page.getByTestId('stopped-reopen')).toHaveCount(0);
+  const again = reopened(page, 'auto');
+  await page.getByTestId('stopped-back').click();
+  await again;
+  expect(await tick(page)).toBe(200);
+});
+
+test('a panel the city can’t answer for isn’t left open on nothing', async ({ page }) => {
+  await openGame(page, '&seed=stops');
+  const thrown: string[] = [];
+  page.on('pageerror', (e) => thrown.push(e.message));
+  await page.evaluate(() => window.__game!.breakDown('questions'));
+  await page.evaluate(() => window.__game!.openPanel('budget'));
+  await expect(page.getByTestId('toast').filter({ hasText: 'can’t be shown just now' })).toBeVisible();
+  // Opened again, it is put away again; the map's colours and the rest go without, and nothing is thrown.
+  await page.evaluate(async () => {
+    window.__game!.openPanel('districts');
+    await window.__game!.setOverlay('power').catch(() => undefined);
+  });
+  await page.waitForTimeout(3_000);
+  expect(thrown).toEqual([]);
+});
+
+test('the picture comes back with the graphics, and a page that isn’t given them back says so', async ({
+  page,
+}) => {
+  await openGame(page, '&seed=stops');
+  await buildTownViaApi(page);
+  const look = () =>
+    page.evaluate(async () => {
+      const g = window.__game!;
+      g.setCamera('city');
+      await g.waitFrames(20);
+      return { ...g.frameStats(), triangles: (await g.getState()).renderStats.triangles };
+    });
+  await page.evaluate(() => window.__game!.advance(3000));
+  // (The weather takes some seconds to ease in, and the light with it: until then no two looks are alike.)
+  let before = await look();
+  await expect
+    .poll(
+      async () => {
+        const last = before;
+        before = await look();
+        return Math.abs(before.lum - last.lum);
+      },
+      { timeout: 60_000 },
+    )
+    .toBeLessThan(0.0005);
+  await page.evaluate(async () => {
+    window.__game!.loseGraphics();
+    await window.__game!.waitFrames(5);
+    window.__game!.returnGraphics();
+    await new Promise((r) => setTimeout(r, 500));
+  });
+  const after = await look();
+  expect(Math.abs(after.lum - before.lum)).toBeLessThan(0.005);
+  expect(Math.abs(after.triangles / before.triangles - 1)).toBeLessThan(0.02);
+  await expect(card(page)).toHaveCount(0);
+  await page.evaluate(() => window.__game!.loseGraphics());
+  await expect(card(page)).toHaveAttribute('data-trouble', 'blind', { timeout: 30_000 });
+  const again = reopened(page, 'auto');
+  await page.getByTestId('stopped-reopen').click();
+  await again;
+  expect(await tick(page)).toBeGreaterThanOrEqual(3000);
+});

@@ -504,6 +504,16 @@ function handle(msg: MainToWorker): void {
         else sim.rng.growth.next();
       }
       break;
+    case 'breakDown': {
+      if (!sim?.testMode) break;
+      const fail = () => {
+        throw new Error('Broken for a test');
+      };
+      if (msg.kind === 'ticks') sim.step = fail;
+      else if (msg.kind === 'questions') sim.query = fail;
+      else for (;;);
+      break;
+    }
     case 'unshare':
       // This copy is the player's own now (F9): their undo, no room rules, no other players.
       sim?.leaveShared();

@@ -101,8 +101,8 @@ describe('two names on the picture', () => {
     expect(across(at(0, 0, 0), at(0, 10, 0))).toBe(true);
     expect(across(at(0, 0, 0), at(0, 20, 0))).toBe(false);
     expect(across(at(0, 0, 0), at(0, 0, 90))).toBe(true);
-    expect(across(at(0, 0, 0), at(50, 0, 90))).toBe(false);
-    expect(across(at(0, 0, 0), at(80, 0, 0))).toBe(false);
+    expect(across(at(0, 0, 0), at(56, 0, 90))).toBe(false);
+    expect(across(at(0, 0, 0), at(90, 0, 0))).toBe(false);
   });
 });
 

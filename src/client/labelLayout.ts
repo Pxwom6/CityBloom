@@ -45,8 +45,9 @@ const INSIDE = { x: 0.05, y: 0.075 };
 /** About how wide a letter is, and how much of a name must lie on open ground (from its middle). */
 const LETTER_PX = 6.2;
 const CLEAR_SHARE = 0.7;
-/** Half a name's height with the room it wants above and below, so two are never read as one. */
+/** Half a name's height, and what is left clear at its ends, with the room each wants: two are never read as one. */
 const HALF_HIGH = 8;
+const SPACE = 8;
 
 /** The angle of a line on the screen as text is turned along it: left to right, never upside down. */
 export function uprightAngle(dx: number, dy: number): number {
@@ -61,7 +62,7 @@ export function uprightAngle(dx: number, dy: number): number {
  * their roads: they are apart if they are along any of their four sides' directions.
  */
 export function across(a: Placed, b: Placed): boolean {
-  const half = (p: Placed) => (p.name.length * LETTER_PX) / 2 + 3;
+  const half = (p: Placed) => (p.name.length * LETTER_PX) / 2 + SPACE;
   const [dx, dy] = [b.x - a.x, b.y - a.y];
   const box = [a, b].map((p) => {
     const t = (p.angle * Math.PI) / 180;

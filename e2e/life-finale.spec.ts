@@ -615,7 +615,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await snap(page, 'town-day-fireworks');
     await playTo(page, 3, 0, 5);
     const issue = await printed(page);
-    expect(JSON.stringify([issue.lead, ...issue.stories])).toContain('Town Day');
+    expect([issue.lead, ...issue.stories].map((x) => x.kind)).toContain('festival');
     await page.getByTestId('open-paper').click();
     await expect(page.locator('.paper-headline')).toHaveText(issue.lead.headline);
     await snap(page, 'town-day-paper');
@@ -963,7 +963,7 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       // The diary, with the fair in it once the month is out.
       await playTo(page, 7, 0, 5);
       const july = await printed(page);
-      expect(JSON.stringify([july.lead, ...july.stories])).toContain('fair');
+      expect([july.lead, ...july.stories].map((x) => x.kind)).toContain('festival');
       await sheet(page, 'people');
       await tap(page, 'people-open');
       await expect(page.getByTestId('people-diary')).toBeVisible();

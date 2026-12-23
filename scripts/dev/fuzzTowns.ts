@@ -72,6 +72,29 @@ function armed(sim: Sim): Sim {
   return sim;
 }
 
+/** A city with its neighbours in earnest: at total war with the first, allied with the second, the third a friend. */
+function taken(sim: Sim): Sim {
+  const [foe, ally, friendly] = sim.state.region.neighbours.filter((n) => n.rival && !n.player);
+  for (const n of [ally, friendly]) if (n) Object.assign(n.rival!, { relation: 80, allies: [] });
+  if (foe && ally) foe.rival!.allies = [];
+  if (ally) {
+    sim.dispatch({ type: 'cheat', cheat: 'proposal', neighbour: ally.id, terms: [{ k: 'alliance' }] });
+    const p = sim.state.war?.diplomacy?.proposals.find((x) => x.from === 'them' && x.with === ally.id);
+    if (p) sim.dispatch({ type: 'answerProposal', proposal: p.id, accept: true });
+  }
+  if (foe)
+    sim.dispatch({
+      type: 'declareWar',
+      neighbour: foe.id,
+      scale: 'total',
+      reason: 'Our border',
+      breakPact: true,
+    });
+  // (Half a day till it opens.)
+  sim.advance(800);
+  return sim;
+}
+
 const scenario = (id: string) => (): Sim => {
   const def = SCENARIOS.find((s) => s.id === id)!;
   const sim = Sim.fromSave(decodeSave(readFileSync(`public/scenarios/${def.save}`)));
@@ -197,7 +220,23 @@ Object.assign(TOWNS, {
         /* no room */
       }
     sim.dispatch({ type: 'cheat', cheat: 'atom', stage: 'ready' });
-    return armed(sim);
+    return taken(armed(sim));
+  },
+  supers: () => {
+    const { sim, place } = labTown(0, { length: 800, streets: 7 });
+    place('nuclear');
+    sim.advance(TICKS_PER_MONTH);
+    sim.dispatch({ type: 'cheat', cheat: 'research', tiers: [...TIER_KEYS].slice(0, -6) });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 60_000_000 });
+    for (const def of ['spyagency', 'blackouttower', 'domeshield', 'expressgate', 'provingground'])
+      try {
+        sim.dispatch({ type: 'cheat', cheat: 'finishStages', civic: place(def) });
+      } catch {
+        /* no room */
+      }
+    sim.advance(3 * TICKS_PER_MONTH);
+    sim.dispatch({ type: 'cheat', cheat: 'superReady' });
+    return taken(armed(sim));
   },
   bases: () => armed(rich(unitTown().sim)),
   hard: () => {

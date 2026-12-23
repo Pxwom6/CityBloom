@@ -340,8 +340,17 @@ interface Player {
   shared: boolean;
 }
 
-/** Commands whose price is not all that moves the money: a battle taken whole, and the cheats. */
-const UNPRICED: ReadonlySet<CommandType> = new Set<CommandType>(['cheat', 'battleResolve', 'battleLive']);
+/**
+ * Commands whose price is not all that moves the money (a battle taken whole, the cheats), and those that say
+ * nothing of theirs because the war room does: a spy's mission, a treaty's sums.
+ */
+const UNPRICED: ReadonlySet<CommandType> = new Set<CommandType>([
+  'cheat',
+  'battleResolve',
+  'battleLive',
+  'spyMission',
+  'answerProposal',
+]);
 
 const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([
   'zone',
@@ -1320,7 +1329,7 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
     case 'lendAlly':
       return { type, neighbour: hood(), amount: r.pick(LENDING.amounts) };
     case 'fundAlly':
-      return { type, neighbour: hood(), perMonth: r.pick([0, 1000, 5000, WAR_AID.max]) };
+      return { type, neighbour: hood(), perMonth: r.pick([0, 1000, 10_000, WAR_AID.max]) };
     case 'setArmsDeal':
       return { type, neighbour: hood(), crates: r.pick([0, 1, 10, ARMS.max]) };
     case 'sellUnit':
@@ -1660,6 +1669,8 @@ function nextOp(r: Rng, p: Player): Op {
 
 const said = new Map<string, number>();
 const did = new Map<string, [number, number]>();
+/** Why commands were refused, and how often. */
+const no = new Map<string, number>();
 
 function trial(
   town: string,
@@ -1686,6 +1697,7 @@ function trial(
         const d = did.get(key) ?? [0, 0];
         d[0]++;
         if (res?.ok) d[1]++;
+        else if (res) no.set(`${key}: ${res.reason}`, (no.get(`${key}: ${res.reason}`) ?? 0) + 1);
         did.set(key, d);
       }
     } catch (err) {
@@ -1785,6 +1797,18 @@ function main(): void {
         .map(([k, [a, b]]) => `${k} ${b}/${a}`)
         .join(', '),
     );
+  // The commands never once taken, and why: a command always refused hasn't been tried.
+  if (args.includes('--counts'))
+    for (const [k, [, taken]] of did)
+      if (!taken)
+        console.log(
+          `never taken: ${[...no]
+            .filter(([w]) => w.startsWith(`${k}: `))
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 3)
+            .map(([w, n]) => `${w} (${n})`)
+            .join('; ')}`,
+        );
 }
 
 const optionsOf = new Map<string, object>();

@@ -274,7 +274,11 @@ export class Lighting {
           float side = max(dot(normalize(vec3(d.x, 0.0, d.z)), sd), 0.0);
           col += uSunColor * uLow * pow(side, 3.0) * pow(1.0 - up, 5.0) * 0.35;
           vec3 cell = floor(d * 300.0);
-          float star = step(0.9975, hash(cell)) * uNight * uClear * smoothstep(0.05, 0.3, d.y);
+          // Round, and few of them bright: as whole cells they were white squares, and read as snow.
+          float lot = hash(cell);
+          float off = length(d - normalize(cell + 0.5)) * 300.0;
+          float star = step(0.9975, lot) * (1.0 - smoothstep(0.16, 0.44, off)) * (0.35 + 0.65 * fract(lot * 6400.0));
+          star *= uNight * uClear * smoothstep(0.05, 0.3, d.y);
           col += vec3(star);
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, serveTownViaApi, shot, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
-import { frames, pressAgain, screen, state } from './ui';
+import { choose, frames, pressAgain, screen, state } from './ui';
 
 /**
  * PLAYTHROUGH-FIXES.md, "When everything's done": one short city, Kestrel Bend on the playthrough's
@@ -70,7 +70,7 @@ test('Playthrough fixes: Kestrel Bend through the UI, touching every fixed area 
   );
   await frames(page, 2);
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   await moveTo(page, 300, cz - 120);
   await expect.poll(async () => (await hint(page)).text).toContain('middle-drag');
   // The first street, dragged out from the highway (the tutorial's way).
@@ -164,7 +164,7 @@ test('Playthrough fixes: Kestrel Bend through the UI, touching every fixed area 
     await frames(page, 2);
     await page.getByTestId('tool-road').click();
     await page.getByTestId('mode-upgrade').click();
-    await page.getByTestId('road-boulevard').click();
+    await choose(page, 'road-boulevard');
     await clickAt(page, pick.x, pick.z);
     await expect(page.getByTestId('tool-question')).toContainText(`demolishes ${pick.gone} building`);
     await shot(page, 'fixes-tour-05-upgrade-asks');

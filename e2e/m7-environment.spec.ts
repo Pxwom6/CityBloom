@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -20,7 +21,7 @@ test('M7: smoke drifts downwind, the air and education maps show it, and homes r
     cz,
   );
   await page.getByTestId('tool-education').click();
-  await page.getByTestId('place-highschool').click();
+  await choose(page, 'place-highschool');
   let placed = false;
   for (const [x, dz] of [
     [300, -160],

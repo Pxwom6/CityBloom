@@ -1,6 +1,7 @@
 import { ROAD_TYPES } from '../src/data/roads';
 import { ZONE_C, ZONE_I, ZONE_R } from '../src/data/zones';
 import type { Command } from '../src/sim/commands';
+import type { Vec2 } from '../src/sim/geom';
 import type { Sim } from '../src/sim/sim';
 import {
   buildPier,
@@ -59,12 +60,19 @@ export interface FerryTown {
  */
 export function ferryTown(
   sim: Sim,
-  opts: { industry?: boolean; piers?: boolean; deep?: number } = {},
+  opts: {
+    industry?: boolean;
+    piers?: boolean;
+    deep?: number;
+    first?: (sim: Sim) => void;
+    wide?: number;
+  } = {},
 ): FerryTown {
   sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
   sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 900_000 });
   const c = connectPoint(sim);
-  buildTown(sim);
+  if (opts.first) opts.first(sim);
+  else buildTown(sim);
   const roadsOn = (piece: number) =>
     [...sim.state.net.segments.values()]
       .filter((g) => ROAD_TYPES[g.type].access)
@@ -91,7 +99,9 @@ export function ferryTown(
     .filter((p) => p.piece !== own && p.cells > 400)
     .sort((a, b) => b.cells - a.cells);
   for (const { piece } of isles)
-    for (const { from, to } of crossings(sites, near, piece).slice(0, 30)) {
+    for (const { from, to } of crossings(sites, near, piece)
+      .filter(({ from, to }) => apart(from.landing, to.landing) >= (opts.wide ?? 0))
+      .slice(0, 30)) {
       const from0 = sim.log.length;
       const here = buildPier(sim, from, roadsOn(own));
       if (!here) continue;
@@ -129,6 +139,8 @@ export function ferryTown(
     }
   throw new Error('no island a ferry can reach');
 }
+
+const apart = (a: Vec2, b: Vec2) => DMath.hypot(a.x - b.x, a.z - b.z);
 
 function placeSomewhere(sim: Sim, def: string, segs: number[]): void {
   for (const id of segs)

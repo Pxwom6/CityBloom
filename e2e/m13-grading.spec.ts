@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openGame, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -46,7 +47,7 @@ test('M13: a street over a ridge is graded with cuttings and embankments; extrem
 
   // Draw the street over the ridge with the road tool: click at the junction, move to the far side.
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   const a = await screen(page, 560, 1060);
   const b = await screen(page, 840, 1060);
   await page.mouse.move(a.x, a.y);

@@ -49,7 +49,7 @@ export function ThoughtsFeed() {
   // Side panels and the data-map legend sit where the feed does, and while building the map needs
   // every pixel: the feed steps aside for all of them.
   if (!list.length || game.world.stats.population === 0 || game.panel) return null;
-  if (game.tools.activeId !== 'select' || game.overlay.active) return null;
+  if (game.tools.row !== 'select' || game.overlay.active) return null;
   const items = [list[shown % list.length]!, list[(shown + 1) % list.length]!].filter(
     (x, i, a) => a.findIndex((y) => y.id === x.id) === i,
   );

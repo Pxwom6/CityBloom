@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { closeContextsAfterEach, newContext, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
-import { pressAgain } from './ui';
+import { choose, pressAgain } from './ui';
 
 /**
  * M42, learning to play, through the real interface: the whole first-city tutorial from the main menu
@@ -61,7 +61,7 @@ async function place(page: Page, category: string, def: string, spots: [number, 
   if (!(await page.getByTestId('place-options').isVisible()) || !(await button.isVisible()))
     await page.getByTestId(`tool-${category}`).click();
   if (await button.isDisabled()) return false;
-  await button.click();
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
   for (const [x, z] of spots) {
     const p = await screenAt(page, x, z);
     if (!p.onMap) continue;
@@ -193,7 +193,7 @@ for (const [land, seed] of LANDS)
     await expect(page.getByTestId('tool-road')).toHaveAttribute('data-guide', '');
     await topDown(page, cz);
     await page.getByTestId('tool-road').click();
-    await page.getByTestId('road-avenue').click();
+    await choose(page, 'road-avenue');
     const failed: string[] = [];
     const road = async (pts: [number, number][]) => {
       const why = await drag(page, pts);
@@ -204,7 +204,7 @@ for (const [land, seed] of LANDS)
       [264, cz],
       [504, cz],
     ]);
-    await page.getByTestId('road-street').click();
+    await choose(page, 'road-street');
     for (const x of [120, 216, 312, 408])
       await road([
         [x, cz - 160],

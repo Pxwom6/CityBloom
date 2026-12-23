@@ -640,6 +640,8 @@ export interface PaperReport {
   unread: boolean;
   /** An issue is being written now. */
   writing: boolean;
+  /** This month's festival or final has had its picture taken, for the page that will tell of it. */
+  snapped: boolean;
   /** The last issue's cost on the main thread (ms), beside its picture's; and what went wrong, if anything. */
   ms: number;
   pictureMs: number;
@@ -724,7 +726,10 @@ export class Paper implements LifePart {
     const { game, turn } = this;
     const at = game.world.civics.get(p.civic);
     const shot = at && (await photograph(game, at, { span: p.span, now: true, sky: p.sky }, p.civic));
-    if (!shot || turn !== this.turn) return;
+    if (turn !== this.turn) return;
+    // (No good moment for it yet, the map in hand or the clock stopped: the next frame sends for it again.)
+    if (!shot) this.snapping = '';
+    if (!shot) return;
     // (It waited for the player to let go of the map, and everybody went home.)
     if (partyNow(game.world.stats, game.world.stats.tick)?.key !== p.key) return;
     this.snap = { key: p.key, at: { x: at.x, z: at.z }, blob: shot.blob };
@@ -892,6 +897,7 @@ export class Paper implements LifePart {
       notice: this.notice,
       unread: this.unread,
       writing: this.writing,
+      snapped: !!this.snap,
       ms: this.ms,
       pictureMs: this.pictureMs,
       error: this.error,

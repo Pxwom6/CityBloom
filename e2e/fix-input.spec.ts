@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { findSpot, frames, holdSim, pressAgain, screen, state } from './ui';
+import { choose, findSpot, frames, holdSim, pressAgain, screen, state } from './ui';
 import { buildTownViaApi, openGame, shot, watchErrors } from './helpers';
 
 /**
@@ -33,7 +33,7 @@ test.describe('P11: Escape follows its order', () => {
     await openGame(page);
     const cz = await camera(page);
     await page.getByTestId('tool-road').click();
-    await page.getByTestId('road-street').click();
+    await choose(page, 'road-street');
     const s0 = await segments(page);
 
     // A chain: click the highway end, click again, and the first street is built.
@@ -96,7 +96,7 @@ test.describe('P11: Escape follows its order', () => {
     await openGame(page);
     const cz = await camera(page);
     await page.getByTestId('tool-road').click();
-    await page.getByTestId('road-street').click();
+    await choose(page, 'road-street');
     const a = await screen(page, 24, cz);
     const b = await screen(page, 200, cz);
     await page.mouse.move(a.x, a.y, { steps: 2 });
@@ -200,7 +200,7 @@ test.describe('P3: a drag with a tool out pans, a click acts', () => {
 
     // Place: a wind turbine beside the avenue.
     await page.getByTestId('tool-power').click();
-    await page.getByTestId('place-wind').click();
+    await choose(page, 'place-wind');
     const wind = await findSpot(
       page,
       [
@@ -222,7 +222,7 @@ test.describe('P3: a drag with a tool out pans, a click acts', () => {
 
     // Stop: a bus stop beside the avenue.
     await page.getByTestId('tool-transit').click();
-    await page.getByTestId('place-busstop').click();
+    await choose(page, 'place-busstop');
     const stop = await findSpot(
       page,
       [
@@ -275,7 +275,7 @@ test.describe('P3: a drag with a tool out pans, a click acts', () => {
     await openGame(page);
     const cz = await camera(page);
     await page.getByTestId('tool-road').click();
-    await page.getByTestId('road-street').click();
+    await choose(page, 'road-street');
     const pose = () => page.evaluate(() => window.__game!.getCamera());
     const s0 = (await state(page)).segments;
 
@@ -343,7 +343,7 @@ test.describe('P4: opening a category arms nothing', () => {
 
     // A spot where a building really would go: find it with the first category's first building.
     await page.getByTestId('tool-power').click();
-    await page.getByTestId('place-wind').click();
+    await choose(page, 'place-wind');
     const spot = await findSpot(
       page,
       [
@@ -402,7 +402,7 @@ test.describe('P4: opening a category arms nothing', () => {
 
     // Picking a building still arms it, and a click places it.
     await page.getByTestId('tool-power').click();
-    await page.getByTestId('place-wind').click();
+    await choose(page, 'place-wind');
     await expect(page.getByTestId('place-wind')).toHaveAttribute('aria-pressed', 'true');
     await findSpot(page, [spot], 'the wind turbine');
     const civics0 = (await state(page)).civics;

@@ -297,6 +297,8 @@ export class DisasterRenderer {
       }),
     );
     this.fireball.frustumCulled = false;
+    this.fireball.visible = false;
+    this.fireball.name = 'meteor';
     this.group.add(this.fireball);
     const fg = new BufferGeometry();
     fg.setAttribute('position', new BufferAttribute(new Float32Array(3), 3));
@@ -318,6 +320,8 @@ export class DisasterRenderer {
       }),
     );
     this.flash.frustumCulled = false;
+    this.flash.visible = false;
+    this.flash.name = 'meteor-flash';
     this.group.add(this.flash);
     this.group.add(this.craters);
 
@@ -641,6 +645,10 @@ export class DisasterRenderer {
       }
     }
     this.stats.meteors = meteors;
+    // Not drawn with none about: a point of no size is still drawn a pixel wide, and the last one's trail stood
+    // over the map's corner as a column of red dots in the sky.
+    this.fireball.visible = fu.uOn!.value > 0;
+    this.flash.visible = flu.uOn!.value > 0.004;
   }
 
   private boomed = new Set<number>();

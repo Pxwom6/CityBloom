@@ -6,6 +6,7 @@ import {
   lathe,
   loft,
   offset,
+  tri,
   plan,
   prismX,
   prismY,
@@ -276,7 +277,7 @@ export const flatTeacup = piece({
     doors: yes('Glass doors behind', true),
   },
   build(o, m) {
-    const n = 6;
+    const n = 5;
     // From +x round the front to −x, so that every face looks out.
     const arc = (r: number, y: number): V3[] =>
       Array.from({ length: n + 1 }, (_, i) => {
@@ -290,25 +291,21 @@ export const flatTeacup = piece({
     };
     const { r, h } = o;
     const floor = h * 0.3;
+    // Between its shoulder and its lip a band of the other colour is part of its side.
+    const at = (y: number) => r * (0.88 + (0.12 * (y - h * 0.36)) / (h * 0.64));
+    const [y0, y1] = [h * 0.52, h * 0.8];
     m.part('balcony', o.skin, (t) => {
       const [foot, side, lip] = [arc(r * 0.5, 0), arc(r * 0.88, h * 0.36), arc(r, h)];
       skin(t, foot, side, true);
-      skin(t, side, lip, true);
+      skin(t, side, arc(at(y0), y0), true);
+      skin(t, arc(at(y1), y1), lip, true);
       const [rim, low] = [arc(r - 0.12, h), arc(r * 0.84 - 0.1, floor)];
       skin(t, lip, rim, true);
       skin(t, low, rim, false);
       cap(t, low, [0, 1, 0]);
       cap(t, foot, [0, -1, 0]);
     });
-    m.part('cup_stripe', o.stripe, (t) => {
-      const at = (y: number) => r * (0.88 + (0.12 * (y - h * 0.36)) / (h * 0.64)) + 0.03;
-      const [y0, y1] = [h * 0.56, h * 0.8];
-      const [a, b] = [arc(at(y0), y0), arc(at(y1), y1)];
-      skin(t, a, b, true);
-      const [c, d] = [arc(at(y0) - 0.06, y0), arc(at(y1) - 0.06, y1)];
-      skin(t, c, a, true);
-      skin(t, b, d, true);
-    });
+    m.part('cup_stripe', o.stripe, (t) => skin(t, arc(at(y0), y0), arc(at(y1), y1), true));
     if (o.saucer)
       m.part('saucer', o.skin, (t) => {
         const [a, b, c] = [arc(r * 0.6, -0.2), arc(r * 1.32, -0.02), arc(r * 0.5, -0.02)];
@@ -1057,8 +1054,8 @@ export const flatDrawer = piece({
               const [a, b] = cosSin((-(i + 0.5) * 4) / 6);
               return [c + a * r, y + b * r, z - d];
             });
-          loft(t, [ring(0.12, 0), ring(0.27, 0.22), ring(0.2, 0.4)]);
-          cap(t, ring(0.2, 0.4), [0, 0, -1]);
+          loft(t, [ring(0.18, 0), ring(0.36, 0.25), ring(0.26, 0.5)]);
+          cap(t, ring(0.26, 0.5), [0, 0, -1]);
         });
       }
     };
@@ -1071,8 +1068,8 @@ export const flatDrawer = piece({
           [x - by, y0 + by, d],
           [-x + by, y0 + by, d],
         ];
-        loft(t, [face(0, 0), face(0, z + 0.1), face(0.1, z)]);
-        cap(t, face(0.1, z), [0, 0, -1]);
+        loft(t, [face(0, 0), face(0.12, z)]);
+        cap(t, face(0.12, z), [0, 0, -1]);
       });
       const cell = o.panes ? (2 * x - 0.5) / o.panes : 0;
       const w = Math.min(1.75, cell - 0.35);
@@ -1164,14 +1161,14 @@ export const flatContainer = piece({
               [s * x, c + e],
             ],
             0.3,
-            o.h - 0.3,
+            o.h - 0.5,
             { skip: (a, b) => Math.abs(a[0]) === x && Math.abs(b[0]) === x },
           );
         });
     }
-    // Its frame of steel: a lip round either end.
-    for (const s of [-1, 1])
-      m.part('box_lip', 'trim', (t) => {
+    // Its frame of steel: a lip round the front.
+    if (o.front !== 'shut')
+      m.part('door_frame', 'trim', (t) => {
         const line: P2[] = [
           [-x, 0],
           [x, 0],
@@ -1179,14 +1176,16 @@ export const flatContainer = piece({
           [-x, o.h],
         ];
         const ring = (by: number, d: number): V3[] => {
-          const r = offset(plan(line), by).map(([a, b]): V3 => [a, b, s * d]);
-          return s < 0 ? r : r.reverse();
+          return offset(plan(line), by).map(([a, b]): V3 => [a, b, -d]);
         };
         loft(t, [ring(0, z), ring(0, z + 0.1), ring(-0.18, z + 0.1), ring(-0.18, z)]);
       });
     const glazed = (turn: number) =>
       m.at({ at: [0, 0.22, turn ? z : -z], turn }, () =>
-        windowInto(m, sash(o.w - 0.6, o.h - 0.5, o.w > 2.5 ? 'grid' : 'middle')),
+        windowInto(
+          m,
+          sash(o.w - 0.6, o.h - 0.5, o.w > 2.5 && !turn ? 'grid' : 'middle', turn ? 'thin' : 'splayed'),
+        ),
       );
     if (o.front !== 'shut') glazed(0);
     if (o.back !== 'shut') glazed(4);
@@ -1198,7 +1197,7 @@ export const flatContainer = piece({
       m.part('box_door', o.skin, (t) =>
         box(t, s < 0 ? -x : x - 0.12, s < 0 ? -x + 0.12 : x, 0.16, o.h - 0.06, -z - out, -z - 0.1, ['y-']),
       );
-    m.at({ at: [0, 0, -z] }, () => rail(m, x - 0.12, out - 0.02, 0.16, 'bars', 'trim', false, 0.6));
+    m.at({ at: [0, 0, -z] }, () => rail(m, x - 0.12, out - 0.02, 0.16, 'bars', 'trim', false, 0.75));
   },
   host(o) {
     const t: Tris = [];
@@ -1378,10 +1377,14 @@ export const flatRim = piece({
     if (o.sides !== 'all but the front') part(-x, x, -z, -z + k);
     if (o.sides !== 'all but the back') part(-x, x, z - k, z);
     if (o.sides === 'front and back') return;
+    const long = 2 * (z - k);
+    const n = Math.ceil(long / 7.75 - 1e-6);
     for (const s of [-1, 1])
-      m.part('roof_rim', o.skin, (t) =>
-        box(t, s < 0 ? -x : x - k, s < 0 ? -x + k : x, 0, o.h, -z + k, z - k, ['y-']),
-      );
+      for (let i = 0; i < n; i++)
+        m.part('roof_rim', o.skin, (t) => {
+          const [z0, z1] = [-z + k + (long * i) / n, -z + k + (long * (i + 1)) / n];
+          box(t, s < 0 ? -x : x - k, s < 0 ? -x + k : x, 0, o.h, z0, z1, ['y-']);
+        });
   },
 });
 
@@ -1423,6 +1426,48 @@ export const flatStepGable = piece({
         for (const s of [-1, 1])
           cap(Math.min(s * half(k), s * half(k + 1)), Math.max(s * half(k), s * half(k + 1)));
     }
+  },
+});
+
+/** Green that grows along an edge and hangs down over it, in tails of every length. */
+export const flatTrail = piece({
+  id: 'flat_trail',
+  name: 'Hanging plants',
+  shelf: 'garden',
+  sits: 'wall',
+  params: {
+    w: size('Width', 4, 0.75, 16),
+    drop: size('Longest tail', 1.75, 0.5, 6),
+    n: count('Tails', 4, 1, 16),
+    h: size('Stands up', 0.5, 0.25, 1.5),
+    skin: pick('Colour', ['hedge', 'accent', 'sign', 'awning'], 'hedge'),
+  },
+  build(o, m) {
+    const x = o.w / 2;
+    m.part('plants', o.skin, (t) =>
+      tuft(t, [-x, x, -0.52, 0.3], [-x + 0.18, x - 0.18, -0.36, 0.16], -0.1, o.h, true),
+    );
+    m.part('trail', o.skin, (t) => {
+      const step = o.w / o.n;
+      const LONG = [0.7, 1, 0.45, 0.85, 0.6];
+      for (let k = 0; k < o.n; k++) {
+        const c = -x + (k + 0.5) * step;
+        const e = Math.min(step * 0.42, 0.6);
+        const tip: V3 = [c + (k % 2 ? 0.1 : -0.1) * e, -Math.max(0.3, o.drop * LONG[k % LONG.length]!), 0];
+        const [a, b]: V3[] = [
+          [c - e, -0.05, -0.46],
+          [c + e, -0.05, -0.46],
+        ];
+        const [p, q]: V3[] = [
+          [c - e, -0.05, 0],
+          [c + e, -0.05, 0],
+        ];
+        tri(t, b!, tip, a!);
+        tri(t, a!, tip, p!);
+        tri(t, q!, tip, b!);
+        quad(t, a!, p!, q!, b!);
+      }
+    });
   },
 });
 

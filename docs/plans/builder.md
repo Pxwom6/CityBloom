@@ -54,7 +54,9 @@ It loads only when opened (`src/late/builder.ts`), and offline after that.
   that size take (`src/models/plotRoom.ts`).
 - **It saves at every change** to localStorage (written before the next line runs, so a page closed by the phone loses
   nothing) and to the database a moment later, with its picture.
+- **A showpiece takes the middle of the highest roof**, sized to it, and a flag or a chimney there steps into a corner.
 - **Surprise me is rules, not chance**: eight kinds of building, each put together as a builder would, painted from a set.
+  The kinds take turns, so never the same one twice running (by chance alone it was four castles in twelve).
   One that comes out over its plot, too full or with something hanging on nothing is made again. The same number always
   gives the same building.
 - **The view has its own light and shadow but the game's material**, so a colour in the builder is that colour in the city.

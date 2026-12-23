@@ -7,6 +7,7 @@
  */
 import { MASTHEADS, PAPER } from '../data/paper';
 import { WEATHER_KINDS } from '../data/climate';
+import { KeptDb, answered as req, committed as done } from './idb';
 import type { Issue, PrintedIssue, Story } from './paper';
 
 const DB_NAME = 'citybloom-paper';
@@ -25,25 +26,13 @@ interface CityRecord {
   lastAt: number;
 }
 
-function req<T>(r: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error ?? new Error('IndexedDB request failed'));
-  });
-}
-
-function done(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
-    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
-  });
-}
-
 const range = (city: string) => IDBKeyRange.bound([city, -Infinity], [city, Infinity]);
 
 export class PaperStore {
-  private opening: Promise<IDBDatabase> | null = null;
+  private readonly kept = new KeptDb(DB_NAME, (db) => {
+    db.createObjectStore('issues', { keyPath: ['city', 'month'] });
+    db.createObjectStore('cities', { keyPath: 'id' });
+  });
   /** One change after another, in the order they were asked for. */
   private last: Promise<unknown> = Promise.resolve();
 
@@ -53,23 +42,11 @@ export class PaperStore {
     return next;
   }
 
-  private db(): Promise<IDBDatabase> {
-    this.opening ??= new Promise((resolve, reject) => {
-      const r = indexedDB.open(DB_NAME, 1);
-      r.onupgradeneeded = () => {
-        r.result.createObjectStore('issues', { keyPath: ['city', 'month'] });
-        r.result.createObjectStore('cities', { keyPath: 'id' });
-      };
-      r.onsuccess = () => resolve(r.result);
-      r.onerror = () => reject(r.error ?? new Error('The newspaper store would not open'));
-    });
-    return this.opening;
-  }
-
   /** A city's issues, oldest first, as they are kept (`cleanIssue` checks each). */
   async issues(city: string): Promise<unknown[]> {
-    const db = await this.db();
-    const all: IssueRecord[] = await req(db.transaction('issues').objectStore('issues').getAll(range(city)));
+    const all: IssueRecord[] = await this.kept.use((db) =>
+      req(db.transaction('issues').objectStore('issues').getAll(range(city))),
+    );
     return all.map((r) => ({
       ...r.issue,
       ...(r.picture ? { picture: new Blob([r.picture], { type: 'image/jpeg' }) } : {}),
@@ -85,10 +62,12 @@ export class PaperStore {
   /** Keep an issue as it is. */
   put(city: string, issue: PrintedIssue): Promise<void> {
     return this.inTurn(async () => {
-      const [db, record] = await Promise.all([this.db(), PaperStore.record(city, issue)]);
-      const tx = db.transaction('issues', 'readwrite');
-      tx.objectStore('issues').put(record);
-      await done(tx);
+      const record = await PaperStore.record(city, issue);
+      await this.kept.use((db) => {
+        const tx = db.transaction('issues', 'readwrite');
+        tx.objectStore('issues').put(record);
+        return done(tx);
+      });
     });
   }
 
@@ -99,20 +78,25 @@ export class PaperStore {
    */
   publish(city: string, name: string, issue: PrintedIssue, drop: readonly number[]): Promise<void> {
     return this.inTurn(async () => {
-      const [db, record] = await Promise.all([this.db(), PaperStore.record(city, issue)]);
-      const tx = db.transaction(['issues', 'cities'], 'readwrite');
-      const store = tx.objectStore('issues');
-      for (const month of drop) store.delete([city, month]);
-      store.put(record);
-      tx.objectStore('cities').put({ id: city, name, lastAt: Date.now() } satisfies CityRecord);
-      await done(tx);
+      const record = await PaperStore.record(city, issue);
+      await this.kept.use((db) => {
+        const tx = db.transaction(['issues', 'cities'], 'readwrite');
+        const store = tx.objectStore('issues');
+        for (const month of drop) store.delete([city, month]);
+        store.put(record);
+        tx.objectStore('cities').put({ id: city, name, lastAt: Date.now() } satisfies CityRecord);
+        return done(tx);
+      });
       await this.makeRoom(city);
     });
   }
 
   /** Past the limit for every city together, the cities printed least lately go (never `keep`). */
-  async makeRoom(keep: string, limit: number = PAPER.totalBytes): Promise<string[]> {
-    const db = await this.db();
+  makeRoom(keep: string, limit: number = PAPER.totalBytes): Promise<string[]> {
+    return this.kept.use((db) => PaperStore.trim(db, keep, limit));
+  }
+
+  private static async trim(db: IDBDatabase, keep: string, limit: number): Promise<string[]> {
     const cities: CityRecord[] = await req(db.transaction('cities').objectStore('cities').getAll());
     // (A city's worth at most, times the cities there are: nothing to weigh while that fits.)
     if (cities.length * PAPER.issues * (PAPER.picture.bytes + 10_000) <= limit) return [];

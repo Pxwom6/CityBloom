@@ -25,6 +25,7 @@ import { FollowHeading, behind } from './client/followHeading';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
+import { outOfRoom } from './client/idb';
 import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
 import { loadWarModels } from './client/models';
 import { formatNumber } from './ui/hooks';
@@ -545,6 +546,15 @@ export class Game {
     this.buildings.onChange = () => {
       this.renderer.civics.redrawLooks();
       this.notify();
+    };
+    this.buildings.onUnkept = (m, why) => {
+      if (!m.mine) return;
+      const full = outOfRoom(why) ? ', which has no room left' : '';
+      this.toast(
+        `“${m.name}” couldn’t be kept on this device${full}. It’s here until you close the game: share its file to keep it.`,
+        'bad',
+        9000,
+      );
     };
     renderer.controller.focus = () => {
       const hw = this.world.gen.params.highway;
@@ -2969,9 +2979,14 @@ export class Game {
    * shared region: whoever opens the file isn't to sit in it.
    */
   async exportCity(): Promise<void> {
-    const save = await this.client.save();
-    Object.assign(save.meta, this.saveHead());
-    if ((await exportSave(save)) !== 'cancelled') this.backedUp();
+    try {
+      const save = await this.client.save();
+      Object.assign(save.meta, this.saveHead());
+      if ((await exportSave(save)) !== 'cancelled') this.backedUp();
+    } catch (e) {
+      this.toast('The city couldn’t be exported. Try again in a moment.', 'bad', 6000);
+      reportProblem('save', e, { message: 'An export failed' });
+    }
   }
 
   /** Save the city to a slot (with an optional label for the slot list). */
@@ -3024,7 +3039,13 @@ export class Game {
       if (!quiet) this.toast(`Saved “${info.label}”`, 'ok');
       return true;
     } catch (e) {
-      this.toast(`Save failed: ${e instanceof Error ? e.message : String(e)}`, 'bad');
+      // (By itself it is tried again before long: said now and then, not each time.)
+      const now = performance.now();
+      if (!auto || now - this.unsavedSaid > UNSAVED_SAY_MS) {
+        if (auto) this.unsavedSaid = now;
+        this.toast(`The city couldn’t be saved. ${storageWords(e)}`, 'bad', 9000);
+      }
+      if (auto) this.autosaveFailed = now;
       reportProblem('save', e, { message: auto ? 'An autosave failed' : 'A save failed' });
       return false;
     } finally {
@@ -3049,6 +3070,8 @@ export class Game {
       return Promise.resolve(false);
     if (!this.lastSavedAt) this.lastSavedAt = now;
     if (now - this.lastSavedAt < every && !force) return Promise.resolve(false);
+    // One that failed (a full device) was tried again with every frame, the city stopping for each.
+    if (!force && now - this.autosaveFailed < AUTOSAVE_AGAIN_MS) return Promise.resolve(false);
     return this.saveTo('auto', 'Autosave', true);
   }
 
@@ -3063,6 +3086,10 @@ export class Game {
     this.hideSaves++;
     return this.autosave(now, true);
   }
+
+  /** When an autosave last failed, and when the player was last told of it (page clock). */
+  private autosaveFailed = -Infinity;
+  private unsavedSaid = -Infinity;
 
   /** Saves made because the page was hidden (tests). */
   hideSaves = 0;
@@ -3983,8 +4010,19 @@ function fairClockOff(): boolean {
   }
 }
 
+/** Why something couldn't be kept in the browser, and what can be done about it. */
+function storageWords(e: unknown): string {
+  return outOfRoom(e)
+    ? 'There’s no room left for saves here: delete one you don’t need, or export the city to a file.'
+    : 'Try again, or export the city to a file.';
+}
+
 /** When an iPhone is asked to export a backup (M49): after 20 minutes the first time, then weekly. */
 export const BACKUP = { firstMs: 20 * 60_000, everyMs: 7 * 24 * 3600_000 };
+
+/** An autosave that failed is tried again after this long, and the player told again after that (ms). */
+export const AUTOSAVE_AGAIN_MS = 60_000;
+const UNSAVED_SAY_MS = 10 * 60_000;
 
 /** A page being hidden saves the city unless it was saved (or opened) within this long (ms). */
 export const SAVE_ON_HIDE_AFTER_MS = 15_000;

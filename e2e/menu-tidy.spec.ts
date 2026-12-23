@@ -315,7 +315,7 @@ test('the main menu: a short top level, sub-menus in place, keys and the back ge
   for (const [sub, ids] of [
     ['play', ['main-new', 'main-load', 'main-scenarios', 'main-learn']],
     ['multiplayer', ['main-join-code', 'main-friends', 'main-match']],
-    ['create', ['main-buildings', 'main-editor']],
+    ['create', ['main-builder', 'main-buildings', 'main-editor']],
   ] as const) {
     await page.getByTestId(`main-${sub}`).click();
     await expect(menu(page)).toHaveAttribute('data-sub', sub);
@@ -449,8 +449,8 @@ test('a new player starts the tutorial from under Play; Create opens My building
     .not.toBeNull();
   await expect(page.getByTestId('tutorial').first()).toBeVisible();
 
-  // Back to the menu (the city is saved on the way), then Create → My buildings: the Workshop's town,
-  // never saved.
+  // Back to the menu (the city is saved on the way), then Create → My buildings: a small town to try
+  // them in, never saved. It opens on the builder and the shelf; a 3D file is one tap further.
   await page.getByTestId('menu-button').click();
   await page.getByTestId('pause-quit').click();
   await booted(page, 'menu');
@@ -460,6 +460,8 @@ test('a new player starts the tutorial from under Play; Create opens My building
   await clickMain(page, 'main-buildings');
   await booted(page, 'play');
   await expect(page.getByTestId('buildings-panel')).toBeVisible();
+  await expect(page.getByTestId('buildings-build')).toBeVisible();
+  await page.getByTestId('buildings-tab-workshop').click();
   await expect(page.getByTestId('workshop')).toBeVisible();
   expect((await shell(page)).slot).toBeNull();
   expect(await page.evaluate(() => window.__game!.autosaveNow())).toBe(false);

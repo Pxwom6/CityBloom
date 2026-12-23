@@ -3645,6 +3645,17 @@ version 35; everything new in the state is absent until it is first used, so an 
   pastels read grey in daylight. A test holds that no earlier model takes it.
 - *The fruit shop's fruit is always red*: painted as a sign it came out blue.
 
+## The builder (building your own out of pieces)
+
+All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind later work:
+
+- *What a player builds is a kit recipe, kept as its text*: any building of the game's can be opened and changed, and a
+  city carries a few KB. The usual settings are left out of the text, so a kit piece's own settings never change now.
+- *No save version and no protocol change*: a save's `models` may hold a `recipe` in place of a `glb`, which an older
+  game skips. Rooms and regions don't carry them yet, and show the game's own look.
+- *Names typed for a building never leave the device*, in a save either.
+- *The Workshop is My buildings' second tab, "Bring in a 3D file"*: the builder comes first.
+
 **Three hunts: what stops a city, loses a save or freezes a page**
 - *A city whose every tick fails is told to the player* after ten in a row, with a save, the last save and the menu to choose
   from. It isn't restarted by itself: the same tick would fail again.

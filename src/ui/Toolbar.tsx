@@ -376,7 +376,16 @@ export function Toolbar() {
   useLayoutEffect(() => {
     const row = phone ? wrap.current?.querySelector<HTMLElement>('.subbar') : null;
     const el = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (row && el && picked) bringIn(row, el);
+    if (!row || !el || !picked) return;
+    if (row.clientWidth) return bringIn(row, el);
+    // (Picked in a panel that is only now closing over it: as soon as the row is to be seen.)
+    const seen = new ResizeObserver(() => {
+      if (!row.clientWidth) return;
+      seen.disconnect();
+      bringIn(row, el);
+    });
+    seen.observe(row);
+    return () => seen.disconnect();
   }, [phone, optionsKey, picked]);
   // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two
   // sheets stacked took half a phone's screen).
@@ -1325,6 +1334,17 @@ function OwnLandmarks() {
   });
   return (
     <>
+      <ToolButton
+        id="place-build"
+        active={false}
+        onClick={() => game.openBuilder()}
+        tip={{
+          title: 'Build your own',
+          lines: ['Put a building of your own together from walls, roofs and windows, then place it here.'],
+        }}
+      >
+        <span class="tool-label">Build your own…</span>
+      </ToolButton>
       {own.map(({ m, t }) => {
         const def = CIVIC.get(targetId(t))!;
         return (
@@ -1352,9 +1372,7 @@ function OwnLandmarks() {
         onClick={() => game.openPanel('buildings')}
         tip={{
           title: 'My buildings',
-          lines: [
-            'Add buildings you made yourself (GLB files): landmarks of your own, or new looks for the city’s buildings.',
-          ],
+          lines: ['The buildings you made: landmarks of your own, or new looks for the city’s buildings.'],
         }}
       >
         <span class="tool-label">My buildings…</span>

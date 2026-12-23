@@ -111,7 +111,8 @@ export class RoomModels {
     if (!s || !this.allowed()) return;
     await this.game.buildings.ready;
     const m = this.game.buildings.get(hash);
-    if (!m || m.bytes.length > CUSTOM.maxBytes) return;
+    // (Buildings from the builder don't travel in rooms yet: friends see the game's own look for them.)
+    if (!m || m.kit !== undefined || m.bytes.length > CUSTOM.maxBytes) return;
     const now = performance.now();
     const last = this.answered.get(hash);
     if (last !== undefined && now - last < ANSWER_AGAIN_MS) return;

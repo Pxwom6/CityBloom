@@ -100,7 +100,7 @@ import { replayVerdict, type ReplayVerdict } from './client/regionHistory';
 import { BUILD_ID, IS_TEST_BUILD } from './config';
 import { isIOS } from './client/platform';
 import { markAlive } from './client/alive';
-import { frameCap, frameDue, frameTurn } from './client/frameCap';
+import { BEHIND_FPS, frameCap, frameDue, frameTurn } from './client/frameCap';
 import { ScreenFit, screenSize } from './client/screenSize';
 import { PageAway } from './client/pageAway';
 import { CityHealth, LOOK_MS } from './client/cityHealth';
@@ -143,7 +143,9 @@ import { MyBuildings, REGION_MODEL_CHARS } from './client/myBuildings';
 import { RoomModels } from './client/roomModels';
 import { WorkshopState } from './client/workshopState';
 import { SubmitClient } from './client/submissions';
-import { fitsTarget, targetOfDef } from './models/customCheck';
+import type { Recipe } from './models/kit/recipe';
+import { fitsTarget, targetOfDef, type CustomTarget } from './models/customCheck';
+import { Works } from './client/works';
 import type { BakedModel } from './models/baked';
 import type { PlayerInfo, RoomMsg } from '../relay/protocol';
 import { REPORT_CAPS, type ReportDesync } from '../relay/reports';
@@ -284,8 +286,32 @@ export type Screen =
   | 'match'
   /** This week's challenge (M44). */
   | 'challenge'
+  /** Building one of one's own from pieces. */
+  | 'builder'
   /** Send an idea or a building in, my submissions, accepted ideas (M48). */
   | 'submit';
+
+/** What the builder holds, for the tests: its recipe, the piece in hand, and where each piece is on the screen. */
+export interface BuilderState {
+  recipe: Recipe;
+  hand: number;
+  pieces: { p: string; name: string; x: number; y: number; w: number; h: number }[];
+  meter: { tris: number; most: number; full: number };
+  /** The view's own part of the screen (CSS px). */
+  free: { x: number; y: number; w: number; h: number };
+  view: { frames: number; writeMs: number; drawMs: number; calls: number; tris: number } | null;
+  work: { id: string; name: string; hash: string | null; made?: string } | null;
+}
+
+/** A building the builder opens on: one of the player's, or a recipe to begin another with. */
+export type BuilderOpening =
+  | { work: string; civic?: number }
+  | ({
+      name: string;
+      target: CustomTarget | null;
+      /** The building in the city it came from, which may wear what it becomes. */
+      civic?: number;
+    } & ({ text: string } | { design: { file: Uint8Array; i: number } }));
 
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
@@ -1047,6 +1073,22 @@ export class Game {
   readonly buildings = new MyBuildings();
   /** Models passed between players in a shared city (M46). */
   readonly roomModels = new RoomModels(this);
+  /** Buildings made in the builder, or being made. */
+  readonly works = new Works();
+  /** What the builder opens on: a building of the player's, one to make their own, or (null) its front page. */
+  builderOn: BuilderOpening | null = null;
+
+  /** The open builder, as the tests read it (`getBuilder`). */
+  builderProbe: (() => BuilderState | null) | null = null;
+
+  openBuilder(on: BuilderOpening | null = null): void {
+    this.builderOn = on;
+    void this.works.ready;
+    if (this.panel === 'buildings') this.closePanel('buildings');
+    if (this.screen !== 'builder') this.openScreen('builder');
+    else this.drawNow();
+  }
+
   /** My buildings' tab (M47): the player's models, or the Workshop. */
   buildingsTab: 'mine' | 'workshop' = 'mine';
   /** Where the player is in the Workshop (M47). */
@@ -1135,7 +1177,7 @@ export class Game {
       save: async () => {
         const s = await this.client.save();
         // The models its buildings wear, so a friend visiting sees them (M46), within the region's cap.
-        const models = this.buildings.forSave(this.looksInCity(), REGION_MODEL_CHARS);
+        const models = this.buildings.forSave(this.looksInCity(), REGION_MODEL_CHARS, false);
         if (models.length) s.meta.models = models;
         // And the lamps, buses and flag the player's sticker book has dressed it in.
         const looks = lookIds(this.life.stickers.record.looks);
@@ -3960,6 +4002,8 @@ export class Game {
 
   /** The most frames a second to draw now (0: every one the screen offers), M49. */
   frameLimit(now: number): number {
+    // Behind the builder nothing of the city is seen: the graphics chip is the builder's.
+    if (this.screen === 'builder') return BEHIND_FPS;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,

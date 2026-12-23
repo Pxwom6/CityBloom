@@ -14,6 +14,8 @@ import { useLater } from './Later';
 export const SCREENS = new Later('screens', () => import('../late/screens'));
 /** Panels nobody opens in a city's first moments. */
 export const PANELS = new Later('panels', () => import('../late/panels'));
+/** The builder, and every piece of the kit: only somebody who opens it needs them (kept for offline play from then). */
+export const BUILDER = new Later('builder', () => import('../late/builder'));
 /** The war room, raids, battles and the bomb: only a city with war on has them. */
 export const WAR = new Later('war', () => import('../late/war'));
 

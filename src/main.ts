@@ -64,6 +64,7 @@ import { pageReporter } from './client/reportHost';
 import { relayHttpBase, reportProblem, workerError, REPORTS_NOTICE } from './client/reports';
 import { ChallengeClient, markChecked, takeChallenge, wasChecked, type FetchedRun } from './client/challenge';
 import { challengeOptions } from './data/challenges';
+import { placeOwn } from './ui/ownBuildings';
 import { CHALLENGE_TOWN } from './sim/runReplay';
 
 /** The map behind the main menu, if the demo town can't be opened. */
@@ -638,6 +639,10 @@ async function boot(): Promise<void> {
     if (screen === 'scenarios') game.openScreen('scenarios');
     if (screen === 'learn') game.openScreen('learn');
     if (screen === 'challenge') game.openScreen('challenge');
+    if (screen === 'builder') {
+      game.menuSub ??= 'create';
+      game.openBuilder();
+    }
     // A region's invite link: the friends screen, to choose the city to bring (M32).
     const invited = params.get('region') ? parseInvite(params.get('region')!) : null;
     if (invited && !inviteProblem(invited)) {
@@ -680,13 +685,16 @@ async function boot(): Promise<void> {
       game.startLesson(lesson.id);
     }
     // My buildings from the main menu (Menu tidy): a small town to make and try buildings in, kept out
-    // of the saves like a lesson's; My buildings opens on the player's models, or the Workshop if none.
+    // of the saves like a lesson's; My buildings opens on the builder and the player's shelf, or where a 3D file is brought in.
     if (workshopTown && save) {
       game.slot = null;
       game.lessonTown = true;
-      void game.buildings.ready.then(() => {
-        if (!game.buildings.list().length) return game.openWorkshop();
-        game.buildingsTab = 'mine';
+      // From the builder: the building just made is in hand, to be put down.
+      const place = params.get('place');
+      void Promise.all([game.buildings.ready, game.works.ready]).then(() => {
+        const made = place ? game.buildings.get(place) : undefined;
+        if (made) return placeOwn(game, made);
+        game.buildingsTab = params.get('tab') === 'file' ? 'workshop' : 'mine';
         game.openPanel('buildings');
       });
       game.toast(

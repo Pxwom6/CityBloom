@@ -1475,6 +1475,27 @@ export const flatTrail = piece({
   },
 });
 
+/** A pair of shutters for a window as wide as this, in a colour the game paints anew for each building. */
+export const flatShutters = piece({
+  id: 'flat_shutters',
+  name: 'Painted shutters',
+  shelf: 'windows',
+  sits: 'wall',
+  params: {
+    w: size('Window’s width', 1.25, 0.75, 4),
+    h: size('Height', 2.25, 0.75, 4),
+    leaf: size('Each one’s width', 0.5, 0.25, 1, 0.05),
+    skin: pick('Colour', ['awning', 'roof', 'sign', 'accent', 'door'], 'awning'),
+  },
+  build(o, m) {
+    for (const s of [-1, 1])
+      m.part('shutter', o.skin, (t) => {
+        const x = s * (o.w / 2 + 0.02 + o.leaf / 2);
+        box(t, x - o.leaf / 2, x + o.leaf / 2, 0.02, o.h - 0.02, -0.12, 0, ['z+']);
+      });
+  },
+});
+
 /** A row of pointed stones along the top of a palace. */
 export const flatCrest = piece({
   id: 'flat_crest',

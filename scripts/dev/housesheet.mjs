@@ -58,7 +58,7 @@ try {
         await new Promise((r) => setTimeout(r, 500));
       }
       const page = await browser.newPage({
-        viewport: { width: CELL, height: Math.round(CELL * (1.4 + (TALL - 1) * 1.6)) },
+        viewport: { width: CELL, height: Math.round(CELL * (1.4 + (TALL - 1) * 3)) },
         deviceScaleFactor: 2,
       });
       page.on('pageerror', (e) => console.log(`${label}: ${e}`));

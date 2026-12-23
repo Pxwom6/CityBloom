@@ -36,9 +36,13 @@ const recipe: Recipe = {
       at: [0, 1.1, 4.5],
       turn: 4,
       o: { w: 1, h: 1.5, frame: 'thin' },
-      row: [2, 2.75],
+      row: [2, 3.75],
       up: [6, 3],
     },
+    // The stairs climb the back in a pale strip, with a window at each landing and a door at the foot.
+    { p: 'block', at: [0, 0, 4.5], o: { w: 1.75, d: 1, h: 19.75, skin: 'wall_alt', top: 'accent' } },
+    { p: 'door', at: [0, 0, 5], turn: 4, o: { w: 1, h: 2.25 } },
+    { p: 'window', at: [0, 3.25, 5], turn: 4, o: { w: 0.75, h: 1.25, frame: 'flat' }, up: [6, 2.75] },
     { p: 'window', at: [2.9, 4.1, 3], turn: 6, o: { w: 1, h: 1.5, frame: 'thin' }, up: [5, 3] },
     { p: 'window', at: [-2.9, 4.1, 3], turn: 2, o: { w: 1, h: 1.5, frame: 'thin' }, up: [5, 3] },
     {

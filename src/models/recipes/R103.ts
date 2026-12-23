@@ -28,18 +28,18 @@ const recipe: Recipe = {
     {
       p: 'flat_cornice',
       at: [0, 3.25, -6.5],
-      o: { w: 8, h: 0.35, out: 0.3, style: 'shelf', skin: 'accent' },
+      o: { w: 8, h: 0.35, out: 0.3, style: 'shelf', skin: 'trim' },
     },
-    { p: 'flat_cornice', at: [0, 17.75, -6.5], o: { w: 8, h: 1.25, out: 0.75, blocks: 5, skin: 'accent' } },
+    { p: 'flat_cornice', at: [0, 17.75, -6.5], o: { w: 8, h: 1.25, out: 0.75, blocks: 5, skin: 'trim' } },
     {
       p: 'flat_rim',
       at: [0, 18.5, -2.5],
-      o: { w: 7.5, d: 6, h: 0.75, sides: 'all but the front', skin: 'accent' },
+      o: { w: 7.5, d: 6, h: 0.75, sides: 'all but the front', skin: 'trim' },
     },
     {
       p: 'flat_rim',
       at: [0, 18.5, 2.75],
-      o: { w: 6, d: 4.5, h: 0.5, sides: 'all but the front', skin: 'accent' },
+      o: { w: 6, d: 4.5, h: 0.5, sides: 'all but the front', skin: 'trim' },
     },
 
     // The shop and the flats' own door.

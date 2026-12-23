@@ -46,7 +46,15 @@ const recipe: Recipe = {
     {
       p: 'window',
       at: [0, 3.9, -6],
-      o: { w: 1.25, h: 2.25, frame: 'thin', bars: 'middle', shutters: true },
+      o: { w: 1.25, h: 2.25, frame: 'thin', bars: 'middle' },
+      row: [3, 2.5],
+      up: [3, 3],
+    },
+    // In the paint the game changes from house to house, so a street of them never matches.
+    {
+      p: 'flat_shutters',
+      at: [0, 3.9, -6],
+      o: { w: 1.25, h: 2.25, skin: 'awning' },
       row: [3, 2.5],
       up: [3, 3],
     },

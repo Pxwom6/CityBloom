@@ -1,11 +1,11 @@
 // Dev (new buildings): the houses in real streets, photographed through the game: a grid of roads with houses on
 // both sides of each, mixed as a town mixes them, in the paints the game gives them.
 // Usage: node scripts/dev/housestreet.mjs outDir [--dist dist-next] [--views street,above,…] [--seed 1]
-//        [--mix poor|middling|flats|show] [--further 1.3] [--size 1600x1000] [--port 4335] [--name street] [--from -104]
+//        [--mix poor|middling|flats|show] [--further 1.3] [--aim -12] [--size 1600x1000] [--port 4335] [--name street] [--from -104]
 //        [--rows "R001:0 R003-2:1/-/R012-3"]  each side of the streets by hand, in turn: a house and which of its
 //        paints; `-` leaves a side empty, `_8` leaves 8 m
 //        `--mix flats` is a street of flats, with the houses and corner shops that stand among them; tall streets
-//        want `--further` to fit in the picture
+//        want `--further` to fit in the picture, and `--aim -12` looks that many metres beyond the street
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -311,6 +311,7 @@ try {
   console.log(`${mid.names.length} houses on streets at ${mid.laid.join(', ')}; looks: ${mid.looks}`);
   for (const v of [...views].sort((a, b) => VIEWS[a].hour - VIEWS[b].hour)) {
     const o = { ...VIEWS[v], distance: VIEWS[v].distance * Number(flag('further', '1')) };
+    o.z += Number(flag('aim', '0'));
     await page.evaluate(
       async ({ o, mid, tilt }) => {
         const g = window.__game;

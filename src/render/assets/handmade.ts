@@ -27,6 +27,8 @@ import {
   type ModelData,
 } from './builder';
 import { PALETTES } from './models';
+import type { PaintId } from '../../data/paints';
+import { paintCopy, type Canvas, type Tone, type Use } from '../paints';
 
 /**
  * Hand-made models in the game (phase 3). The build converts each GLB into triangles tagged by
@@ -115,6 +117,8 @@ export interface HandOptions {
    * building's signs and awnings say what it is (a hospital's red cross).
    */
   own?: readonly Role[];
+  /** The paint its city or district wears (`src/render/paints.ts`); none: as built. */
+  paint?: PaintId | null;
 }
 
 const STONE = PALETTES.stone;
@@ -348,6 +352,8 @@ function offset(id: string, role: Role): number {
 interface Wardrobe {
   own: (Color | undefined)[];
   families: [role: Role, family: Color[]][];
+  /** What a paint may colour of it, once it has been asked. */
+  canvas?: Canvas;
 }
 const wardrobes = new WeakMap<BakedModel['colors'], Wardrobe>();
 function wardrobe(model: BakedModel): Wardrobe {
@@ -372,6 +378,36 @@ function hexOf(c: Color): string {
   let h = hexes.get(c);
   if (h === undefined) hexes.set(c, (h = c.getHexString()));
   return h;
+}
+
+/** White as a design's trim is by default, and as good as that. */
+const PLAIN_TRIM = new Color('#fdfaf3');
+const useOf = (def: string): Use =>
+  def[0] === 'R' ? 'homes' : def[0] === 'I' ? 'works' : def[1] === '2' ? 'offices' : 'shops';
+
+/** What a paint may colour of a design: what the game repaints anyway, its doors and its plain white trim. */
+function canvasOf(model: BakedModel): Canvas {
+  const w = wardrobe(model);
+  if (w.canvas) return w.canvas;
+  const of = (role: Role) => w.families.find(([r]) => r === role)?.[1];
+  const tone = (role: Role): Tone | null => {
+    const f = of(role);
+    return !f ? null : f === PALETTES.brick ? 'brick' : f === PALETTES.sunny ? 'sunny' : 'pale';
+  };
+  const trim = w.own[ROLE.trim];
+  const wall = w.own[ROLE.wall] ?? w.own[ROLE.wall_alt];
+  return (w.canvas = {
+    id: model.id,
+    use: useOf(model.def),
+    wall: tone('wall'),
+    wall_alt: tone('wall_alt'),
+    roof: !!of('roof'),
+    awning: !!of('awning'),
+    sign: !!of('sign'),
+    door: !!w.own[ROLE.door],
+    trim: !!trim && distance(trim, PLAIN_TRIM) < 0.04,
+    own: wall ? parseInt(hexOf(wall), 16) : 0xffffff,
+  });
 }
 
 /** Where a model's copies stand on a lot, and how each is painted. */
@@ -430,6 +466,12 @@ function layout(model: BakedModel, o: HandOptions): Copy[] {
       y: 0,
     });
   }
+  // A paint changes the colours and nothing else: which way round each copy stands is as it was.
+  if (o.paint)
+    copies.forEach((c, k) => {
+      const worn = paintCopy(o.paint!, canvasOf(model), rank, k);
+      for (const role in worn) c.paint[ROLE[role as Role]] = worn[role as Role]!.colour;
+    });
   return copies;
 }
 
@@ -439,7 +481,7 @@ function layout(model: BakedModel, o: HandOptions): Copy[] {
  */
 export function appearance(
   model: BakedModel,
-  o: Pick<HandOptions, 'W' | 'D' | 'seed' | 'rank' | 'mirror' | 'own'>,
+  o: Pick<HandOptions, 'W' | 'D' | 'seed' | 'rank' | 'mirror' | 'own' | 'paint'>,
 ): string {
   return layout(model, { ...o, lit: 0, base: null })
     .map((c) => `${model.id}${c.mirror ? '~' : ''}:${c.paint.map((p) => (p ? hexOf(p) : '')).join(',')}`)
@@ -1027,15 +1069,30 @@ function topOf(m: BakedModel): number {
 }
 const tops = new WeakMap<BakedModel['positions'], number>();
 
+/** Take everything but the colours from a look that differs in nothing else, so that it is held once. */
+function share(m: ModelData, like: ModelData): boolean {
+  if (!m.packed || !like.packed || m.pos.length !== like.pos.length) return false;
+  m.pos = like.pos;
+  m.packed.nrm = like.packed.nrm;
+  m.emi = like.emi;
+  m.win = like.win;
+  m.winChance = like.winChance;
+  m.shade = like.shade;
+  if (m.pane) m.pane = like.pane;
+  return true;
+}
+
 /**
  * One look of a hand-made design. Each level of detail is painted the first time it is drawn: a city opens
  * from far enough off that few of its looks are ever seen close up, and those are most of the triangles.
  */
-class HandLook implements ModelData {
+export class HandLook implements ModelData {
   readonly distant = true;
   trees?: Float32Array;
   stacks?: Float32Array;
   waiting?: readonly BakedModel[];
+  /** The same look in other paints: whatever isn't a colour is held once for all of them. */
+  twins: Iterable<HandLook> = [];
   private made = new Map<number, ModelData>();
   private tall: number | null = null;
 
@@ -1049,6 +1106,10 @@ class HandLook implements ModelData {
     if (!m) {
       // (As tall as what is drawn close up, whichever level it is.)
       m = this.paint(level, level === TRI_NEAR ? (this.tall ?? undefined) : this.height);
+      for (const t of this.twins) {
+        const like = t.made.get(level);
+        if (like && share(m, like)) break;
+      }
       this.made.set(level, m);
     }
     return m;

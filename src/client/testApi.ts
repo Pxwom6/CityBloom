@@ -1,3 +1,4 @@
+import type { PaintId } from '../data/paints';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS } from './tutorial';
 import type { PeopleReport } from './people';
 import type { PaperReport } from './paper';
@@ -575,8 +576,20 @@ export interface TestApi {
     shelters: { id: number; x: number; z: number; tram: boolean }[];
   };
   /** Districts on the client mirror (M21): each with its cells painted, and the one selected. */
+  /**
+   * The city's colours (src/data/paints.ts): the whole city's paint, the one being tried on this page, whether
+   * blocks are still waiting for theirs, and how many buildings are drawn in each ('built': as built).
+   */
+  getPaint(): {
+    city: PaintId | null;
+    trial: { paint: PaintId | null; district?: number } | null;
+    busy: boolean;
+    worn: Record<string, number>;
+  };
+  /** Try a paint on this page, as its card does (null: as built; nothing: stop trying). */
+  tryPaint(paint?: PaintId | null, district?: number): void;
   getDistricts(): {
-    list: { id: number; name: string; color: number; policies: string[]; cells: number }[];
+    list: { id: number; name: string; color: number; policies: string[]; paint?: string; cells: number }[];
     selected: number;
   };
   /** Trams and trains as last drawn (M20): the front of each. */
@@ -1781,6 +1794,20 @@ export function installTestApi(game: Game): TestApi {
       counts: { ...game.renderer.ports.counts },
       shown: game.renderer.ports.shown.map((f) => ({ ...f })),
     }),
+    getPaint: () => {
+      const w = game.world;
+      const work = game.renderer.buildings.paintwork;
+      const worn: Record<string, number> = {};
+      for (const b of w.buildings.values()) {
+        const k = work.of(b) ?? 'built';
+        worn[k] = (worn[k] ?? 0) + 1;
+      }
+      return { city: w.paint, trial: work.trial, busy: work.busy, worn };
+    },
+    tryPaint: (paint, district) => {
+      const work = game.renderer.buildings.paintwork;
+      work.trial = paint === undefined ? null : { paint, ...(district === undefined ? {} : { district }) };
+    },
     getDistricts: () => {
       const w = game.world;
       const count = new Map<number, number>();
@@ -2478,17 +2505,15 @@ export function installTestApi(game: Game): TestApi {
       });
     },
     getHandDesigns: () =>
-      handmade
-        .list()
-        .map((m) => ({
-          id: m.id,
-          kind: m.kind,
-          def: m.def,
-          w: m.w,
-          d: m.d,
-          triangles: m.counts.file,
-          show: m.show ?? 0,
-        })),
+      handmade.list().map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        def: m.def,
+        w: m.w,
+        d: m.d,
+        triangles: m.counts.file,
+        show: m.show ?? 0,
+      })),
     civicSize: (def) => ({ w: CIVIC.get(def)?.w ?? 0, d: CIVIC.get(def)?.d ?? 0 }),
     loadWarModels: async () => {
       const got = await loadWarModels();

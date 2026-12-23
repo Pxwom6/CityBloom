@@ -136,6 +136,10 @@ export class LodChunks {
    * busy city's changes cost a slow phone a few builds a second, not one every frame). 0: no limit.
    */
   staleEvery = 0;
+  /** The town is being painted (`Paintwork`): a stale chunk a frame, whatever `GAP` and `staleEvery` say. */
+  hurry = false;
+  /** Stale chunks on show that are waiting for their turn alone, as of the last frame. */
+  behind = 0;
   private staleAt = -Infinity;
   private turn = 0;
 
@@ -279,6 +283,9 @@ export class LodChunks {
     // (A missing chunk nobody sees takes its turn even where changes don't: the city's own buildings.)
     let unseen = all ? Infinity : 1;
     const f = this.force;
+    this.behind = 0;
+    const every = this.hurry ? 0 : this.staleEvery;
+    const rest = (l: number) => (this.hurry ? (l === SKY ? 500 : 0) : GAP[l]! * this.gapScale);
     // The levels take turns at the rebuild budget, so a stream of changes can't keep the far
     // and skyline meshes waiting behind the near ones.
     const first = this.turn++ % 4;
@@ -316,10 +323,7 @@ export class LodChunks {
           else if (
             (need || soon) &&
             budget > 0 &&
-            (all ||
-              (c.mesh
-                ? now - c.at >= GAP[l]! * this.gapScale && now - this.staleAt >= this.staleEvery
-                : seen || unseen > 0))
+            (all || (c.mesh ? now - c.at >= rest(l) && now - this.staleAt >= every : seen || unseen > 0))
           ) {
             const stale = !!c.mesh;
             if (this.rebuild(k, c, l, now)) {
@@ -328,6 +332,7 @@ export class LodChunks {
             }
             if (stale) this.staleAt = now;
           } else if (!need && !soon) this.drop(c);
+          else if (need && c.mesh && now - c.at >= rest(l)) this.behind++;
         } else if (f === null && l === NEAR && c.mesh && dMin > range.nearEnd + EVICT) {
           this.drop(c);
           c.dirty = true;

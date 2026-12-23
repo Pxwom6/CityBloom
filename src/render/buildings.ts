@@ -17,6 +17,7 @@ import { assets } from './assets/registry';
 import { inOrder, Looks, STATE_RUBBLE } from './buildingLooks';
 import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
 import { ROOF_UNIFORM } from './looks';
+import { Paintwork } from './paintwork';
 import { FRAME_INNER, FRAME_OUTER, PANE } from './assets/builder';
 import { Arrays, GLOW, appendModel } from './modelMerge';
 import { releaseAfterUpload } from './release';
@@ -360,6 +361,8 @@ export class BuildingRenderer {
       foot: number;
     }
   >();
+  /** The colours each building wears: its city's or district's paint (src/data/paints.ts). */
+  readonly paintwork: Paintwork;
   /** Scale on the hand-over distances (the graphics quality: coarser pixels hand over sooner). */
   lodScale = 1;
 
@@ -384,8 +387,32 @@ export class BuildingRenderer {
     const mine: LodMaterials = { colour: roofed, depth: this.lodMaterials.depth };
     this.chunks = new LodChunks('buildings', CHUNKS, mine, (id) => this.item(id));
     this.group.add(this.chunks.group);
+    this.paintwork = new Paintwork(world, {
+      ready: (b, paint, away) => {
+        const m = assets.zoned(b.def, b.w, b.d, this.look(b), paint);
+        const r = this.range;
+        // (Each level is painted when it is first asked for: here, not as a whole block's mesh is built.)
+        if (away < r.nearEnd + 200) void m.packed;
+        if (away > r.nearStart - 200 && away < r.skyEnd + 200) void m.far;
+        if (away > r.skyStart - 200) void m.sky;
+      },
+      done: (ids) => {
+        this.chunks.hurry = true;
+        for (const id of ids) {
+          this.place(id);
+          const c = this.siteCells.get(this.sites.get(id) ?? NaN);
+          if (c) c.key = '';
+        }
+      },
+      behind: () => this.chunks.behind,
+      finished: (worn) => assets.keepPaints(worn),
+    });
     world.onBuildings((changed, removed) => {
       const others = this.looks.settle([...removed, ...changed]);
+      for (const id of changed) {
+        const b = world.buildings.get(id);
+        if (b) this.paintwork.came(b);
+      }
       for (const ids of [removed, changed, others]) for (const id of ids) this.place(id);
     });
     // Ground cut away beside a lot: its base goes further down.
@@ -400,6 +427,7 @@ export class BuildingRenderer {
 
   /** Put up everything that stands in the city (its models are here by now: `GameRenderer.raise`). */
   raise(): void {
+    this.paintwork.begin();
     for (const b of inOrder(this.world)) this.place(b.id);
   }
 
@@ -456,6 +484,7 @@ export class BuildingRenderer {
     if (!b) {
       this.heights.delete(id);
       this.drawn.delete(id);
+      this.paintwork.went(id);
       this.chunks.set(id, null);
       return;
     }
@@ -493,7 +522,7 @@ export class BuildingRenderer {
 
   model(b: BuildingData): ModelData {
     if (b.state === STATE_RUBBLE) return assets.rubble(b.w, b.d, b.variant);
-    return assets.zoned(b.def, b.w, b.d, this.look(b));
+    return assets.zoned(b.def, b.w, b.d, this.look(b), this.paintwork.of(b));
   }
 
   /**
@@ -641,7 +670,9 @@ export class BuildingRenderer {
     else if (f === 2) this.uniforms.uLod.value.set(-2, -1, 3e9, 4e9);
     else if (f === 3) this.uniforms.uLod.value.set(-4, -3, -2, -1);
     else this.uniforms.uLod.value.set(r.nearStart, r.nearEnd, r.skyStart, r.skyEnd);
+    this.paintwork.update(this.eye);
     this.chunks.update(this.eye, this.range, false, view);
+    if (this.chunks.hurry && !this.paintwork.busy && !this.chunks.behind) this.chunks.hurry = false;
     this.rebuildConstruction();
   }
 
@@ -649,6 +680,7 @@ export class BuildingRenderer {
 
   /** Finish all pending chunk rebuilds now (tests and screenshots). */
   flushAll(): void {
+    this.paintwork.update(this.eye, true);
     this.chunks.update(this.eye, this.range, true);
     this.rebuildConstruction(Infinity);
   }

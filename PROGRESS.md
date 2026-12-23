@@ -106,6 +106,18 @@ from then the new lands join in.
 - [x] **A freeze, in the live game too:** a street built, split or bulldozed in the four ticks while people are matched to
   work could stop the city for a month or more, unable to save (411 of 1,350 tries made to hit it; now none, and the other
   939 come out as they did, to the hash)
+- [x] **Three hunts for faults of that kind**, nearly all of them in the live game too, each with a test that fails without
+  its fix (24 December):
+  - The simulation: a fuzzer (`scripts/dev/fuzz.ts`) gives fifty towns random commands of every kind at random moments
+    (about 92,000 so far; the last 17,000 clean). A plough whose depot is cut off, and a road taken up in the middle of a
+    round under a heavy-traffic ban, stopped a city. Undo gave a road's old ids out again, paid back only the first
+    stage of a big project, and left a house burning for ever
+  - Saves and rooms: "Saved" is said once the browser has really kept it. Two copies of a city no longer come apart over
+    noise, routes, plough depots and a disaster's comeback. An online room that slept through a pause stamped what
+    everybody did next behind their games, so that nothing happened; a region that slept lost treaty terms and most
+    of its fair clock
+  - Pages: a city that stops says so, with a way back; a frame or a panel that can't be drawn no longer takes the rest with
+    it; dead connections are noticed within 40 seconds; the problem icons no longer fill the graphics chip
 
 **Performance** (the live version and this one back to back, the owner's Mac; ms):
 
@@ -143,7 +155,9 @@ $3,200 a month of its $115,000.
 - If this is merged on or after Monday 11 January 2027, raise `SERVICES.emergencyChallengeWeek` first (see below).
 - The highway town on Tough in the desert is slow to start; building a clinic and a fire station when asked evens it out.
 - A renamed city's battle reports keep the founding name. A crime the police miss is never gone back to.
-- A question to the sim that fails is never answered (`query` in `src/sim/worker.ts`): the panel that asked stays as it was.
+- War models aren't fetched again on a page where their download failed. A shared city's autosave made in the middle of a
+  round of matching can be a few hundred dollars out. Somebody joining at the very moment a room restarts is told to try again.
+- The hunts' fixes to pages haven't been tried in Safari, nor with a page hidden for an hour (tested in Chromium and in Node).
 - By mouse in WebKit the island spec ends at 991 residents, where it wants 1,000: read as the spec's margin.
 - The owner has played it on an iPhone; what came after that was tried only in the simulator. Not tried anywhere: Safari
   with its bars hidden and several tabs open, then turned; a timelapse in a private tab.

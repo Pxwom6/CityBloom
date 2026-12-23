@@ -667,17 +667,26 @@ test.describe('a phone turned', () => {
       window.scrollTo(0, 47);
     });
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-    // (WebKit gives a field no focus that no finger asked for.)
-    const typed = await page.evaluate(() => {
+    // (What the game asks of the page is counted: WebKit moves it about by itself for a field.)
+    await page.evaluate(() => {
+      const w = window as unknown as { __asked: number };
+      w.__asked = 0;
+      const go = window.scrollTo.bind(window) as (x: number, y: number) => void;
+      window.scrollTo = ((x: number, y: number) => {
+        w.__asked++;
+        go(x, y);
+      }) as typeof window.scrollTo;
       const field = document.createElement('input');
       field.id = 'typing';
       document.body.append(field);
       field.focus({ preventScroll: true });
-      window.scrollTo(0, 47);
-      return document.activeElement === field;
+      go(0, 47);
     });
-    await frames(page, 10);
-    if (typed) expect(await page.evaluate(() => window.scrollY), 'the keyboard’s own scroll').toBe(47);
+    await page.waitForTimeout(600);
+    expect(
+      await page.evaluate(() => (window as unknown as { __asked: number }).__asked),
+      'the keyboard’s own scroll is left alone',
+    ).toBe(0);
     await page.evaluate(() => document.getElementById('typing')!.remove());
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     // Nothing is left measuring for ever.

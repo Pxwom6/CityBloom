@@ -46,6 +46,7 @@ function serve(dir) {
     }
     if (!zipped.has(file)) zipped.set(file, gzipSync(readFileSync(file)));
     res.writeHead(200, {
+      'content-length': zipped.get(file).length,
       'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
       'content-encoding': 'gzip',
       'cache-control': 'max-age=600',

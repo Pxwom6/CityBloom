@@ -4,6 +4,7 @@ import { surprise } from '../../builder/surprise';
 import type { Work } from '../../client/works';
 import type { CustomTarget } from '../../models/customCheck';
 import { IconBack, IconDice, IconTrash } from '../icons';
+import { Coach } from './Coach';
 import { PasteCode } from './Code';
 import { IconCopy, IconGift } from './icons';
 import { PLOTS } from './Panels';
@@ -49,6 +50,7 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
         </button>
         <h2>Build your own</h2>
       </header>
+      {studio.lesson && <Coach />}
       <div class="bld-front-body">
         {works.length > 0 && (
           <section>

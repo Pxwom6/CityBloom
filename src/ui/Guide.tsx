@@ -8,7 +8,7 @@ import { arrowAt, type ArrowWay } from './layout';
 import { insets, wordsAround } from './onMap';
 
 /** Pulse the button a tutorial step points at. */
-function useHighlight(testid: string | undefined) {
+export function useHighlight(testid: string | undefined) {
   useEffect(() => {
     if (!testid) return;
     // A data attribute rather than a class: Preact owns the class list and may rewrite it. Followed
@@ -99,7 +99,7 @@ const SIDE: Record<ArrowWay, string> = { up: 'below', down: 'above', left: 'afte
  * window resized); hidden when the button isn't on screen (folded into a menu on a narrow window), and where
  * it could only stand on another button or on words: the ring round the button says it there (`arrowAt`).
  */
-function GuidePointer({ testid }: { testid: string }) {
+export function GuidePointer({ testid }: { testid: string }) {
   const [at, setAt] = useState<ReturnType<typeof arrowAt>>(null);
   useEffect(() => {
     const place = () => {

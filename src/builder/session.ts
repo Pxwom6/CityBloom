@@ -228,8 +228,11 @@ export class BuilderSession {
 
   // ---- paint
 
+  /** The player has chosen a colour of it. */
+  painted = false;
   private paintTo(r: Recipe, tag = ''): void {
     this.landed = -1;
+    this.painted = true;
     this.history.push({ recipe: r, i: this.i }, tag);
     this.tell();
   }

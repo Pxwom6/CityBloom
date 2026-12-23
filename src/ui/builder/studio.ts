@@ -1,5 +1,5 @@
 import { PULL } from '../../builder/drag';
-import { TILES, type ShelfId } from '../../builder/catalogue';
+import { TILES, tileOfPiece, type ShelfId } from '../../builder/catalogue';
 import { inOwnColours } from '../../builder/paint';
 import { useOf } from '../../builder/place';
 import { plainName } from '../../builder/named';
@@ -7,7 +7,7 @@ import { recipeText, fromText } from '../../builder/text';
 import { BuilderSession } from '../../builder/session';
 import { boxOf, shapeOf, type Ray } from '../../builder/shapes';
 import { onNewPlot } from '../../builder/change';
-import { withDependants } from '../../builder/site';
+import { isBase, withDependants } from '../../builder/site';
 import type { SoundName } from '../../audio/sounds';
 import { prefersReducedMotion } from '../../client/settings';
 import type { StoredModel } from '../../client/myBuildings';
@@ -63,6 +63,20 @@ export class Studio {
 
   constructor(readonly game: Game) {
     game.builderProbe = () => this.probe();
+    game.builderNow = () => this.now();
+  }
+
+  /** For Learn's lesson about it: what is on the plot, by the tray's shelves. */
+  private now(): ReturnType<NonNullable<Game['builderNow']>> {
+    const s = this.session;
+    if (!s || this.looking) return null;
+    const shelves: Partial<Record<ShelfId, number>> = {};
+    for (const u of s.kept.pieces) {
+      if (isBase(u, s.kept)) continue;
+      const shelf = tileOfPiece(u.p)?.shelf;
+      if (shelf) shelves[shelf] = (shelves[shelf] ?? 0) + (u.row?.[0] ?? 1) * (u.up?.[0] ?? 1);
+    }
+    return { shelves, painted: s.painted };
   }
 
   private probe(): BuilderState | null {
@@ -87,8 +101,15 @@ export class Studio {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
+  /** Learn's lesson about the builder is being played. (The menu's page has no lessons in it: there is no `tutorial`.) */
+  get lesson(): boolean {
+    const t = this.game.tutorial as Game['tutorial'] | undefined;
+    return t?.lesson?.id === 'buildings';
+  }
   notify(): void {
     for (const fn of this.listeners) fn();
+    // (A lesson's next step comes as this one is done, not at the game's next look round.)
+    if (this.lesson) this.game.tutorial.check();
   }
   play(name: SoundName): void {
     this.game.audio?.play(name);
@@ -177,6 +198,7 @@ export class Studio {
 
   dispose(): void {
     this.game.builderProbe = null;
+    this.game.builderNow = null;
     clearTimeout(this.noteTimer);
     if (this.session && this.work) {
       void this.keepNow();

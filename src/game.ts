@@ -108,6 +108,7 @@ import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
 import { brush, commandShape, doing, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
+import type { ShelfId } from './builder/catalogue';
 import type { PresenceMark } from './render/presence';
 import type { Stands } from './render/assets/handmade';
 import { ferryDashes } from './render/ferryRun';
@@ -1083,6 +1084,9 @@ export class Game {
 
   /** The open builder, as the tests read it (`getBuilder`). */
   builderProbe: (() => BuilderState | null) | null = null;
+
+  /** What stands in the open builder, for the lesson about it: how many pieces off each shelf, and any painted. */
+  builderNow: (() => { shelves: Partial<Record<ShelfId, number>>; painted: boolean } | null) | null = null;
 
   openBuilder(on: BuilderOpening | null = null): void {
     this.builderOn = on;
@@ -3561,13 +3565,7 @@ export class Game {
   /** Play one of Learn's lessons on the town it opened (M42). */
   startLesson(id: string): boolean {
     this.lessonTown = true;
-    const ok = this.tutorial.startLesson(id);
-    // Making buildings (M47) is the Workshop's lesson: it opens on the Workshop's first step.
-    if (ok && id === 'buildings') {
-      this.workshop.go(0);
-      this.openWorkshop();
-    }
-    return ok;
+    return this.tutorial.startLesson(id);
   }
 
   /** Back to the main menu's Learn screen, the lesson's town left as it is (it isn't saved). */

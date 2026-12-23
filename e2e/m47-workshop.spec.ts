@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { closeContextsAfterEach, clickMain } from './helpers';
 import { findSpot, frames, screen } from './ui';
 import { PLAYER_ROLES } from '../src/models/workshop';
@@ -7,11 +7,10 @@ import { mistakeModels, testModels, goodModelParts, transformParts, writeGlb } f
 closeContextsAfterEach();
 
 /**
- * M47, the Workshop through the real UI: from the main menu's Learn page, the Making buildings lesson
- * opens its town on the Workshop; a 2×2 landmark is picked, the prompt written and copied (it names the
+ * M47, the Workshop through the real UI: from the main menu's My buildings, its small town and the tab
+ * for a 3D file (Learn's lesson is the builder's now: e2e/builder-lesson.spec.ts); a 2×2 landmark is picked, the prompt written and copied (it names the
  * site, the budget, the file and every role); each common mistake is checked and gets its own note; the
- * good model passes, is seen in its street, added to My buildings and placed in the town, which ends the
- * lesson.
+ * good model passes, is seen in its street, added to My buildings and placed in the town.
  */
 // (What the page copies is recorded rather than read from the clipboard, so the spec runs in WebKit too,
 // which grants a test no clipboard permissions: `playwright.webkit.config.ts`.)
@@ -22,9 +21,8 @@ const glb = (name: string, bytes: Uint8Array) => ({
   mimeType: 'model/gltf-binary',
   buffer: Buffer.from(bytes),
 });
-const tut = (page: Page) => page.evaluate(() => window.__game!.getTutorial());
 
-test('the Workshop, from Learn to a model placed in the town', async ({ page }) => {
+test('the Workshop, from the main menu to a model placed in the town', async ({ page }) => {
   test.setTimeout(420_000);
   await page.addInitScript(() => {
     const w = window as unknown as { __copied: string };
@@ -42,16 +40,14 @@ test('the Workshop, from Learn to a model placed in the town', async ({ page }) 
   });
   await page.goto('./');
   await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 90_000 });
-  await clickMain(page, 'main-learn');
-  await expect(page.getByTestId('lesson-buildings')).not.toContainText('Coming');
-  await page.getByTestId('lesson-start-buildings').click();
+  await clickMain(page, 'main-buildings');
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
     timeout: 90_000,
   });
-  // The lesson opens on the Workshop's first step.
+  // My buildings opens on the player's shelf; a 3D file is its other tab.
+  await page.getByTestId('buildings-tab-workshop').click();
   await expect(page.getByTestId('workshop')).toBeVisible();
   await expect(page.getByTestId('workshop-step-0')).toHaveAttribute('aria-current', 'step');
-  expect((await tut(page)).lesson).toBe('buildings');
 
   // 1 Pick: a 2×2 landmark, its site, height and budget.
   await page.getByTestId('workshop-pick-landmark2').click();
@@ -121,7 +117,6 @@ test('the Workshop, from Learn to a model placed in the town', async ({ page }) 
   await expect(page.getByTestId('workshop-picture')).toBeVisible();
   await page.getByTestId('workshop-file').setInputFiles(glb('pavilion.glb', testModels().good));
   await expect(page.getByTestId('workshop-ok')).toBeVisible({ timeout: 60_000 });
-  await expect.poll(async () => (await tut(page)).step, { timeout: 20_000 }).toBe('workshopUse');
   await page.getByTestId('workshop-next').click();
 
   // 4 See: on its lot in a street, by night and in winter.
@@ -166,8 +161,6 @@ test('the Workshop, from Learn to a model placed in the town', async ({ page }) 
       },
     )
     .toBe(1);
-  // Placing it ends the lesson.
-  await expect.poll(async () => (await tut(page)).step, { timeout: 20_000 }).toBe('lessonDone');
   await page.getByTestId('tool-select').click();
   await frames(page, 4);
   await page.screenshot({ path: 'docs/screenshots/m47-placed.png' });

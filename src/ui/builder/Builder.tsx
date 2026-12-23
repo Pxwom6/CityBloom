@@ -7,6 +7,7 @@ import { surprise } from '../../builder/surprise';
 import { readDesignFile, unpackRecipes } from '../../models/kit/pack';
 import { useGame } from '../hooks';
 import { IconBack, IconDice, IconMove, IconRedo, IconSun, IconTick, IconTrash, IconUndo } from '../icons';
+import { Coach } from './Coach';
 import { Looking } from './Code';
 import { Fingers } from './fingers';
 import { Finish } from './Finish';
@@ -254,6 +255,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
         )}
       </div>
       <div class="bld-stage" ref={stage}>
+        {studio.lesson && <Coach />}
         {studio.blind && <p class="bld-blind">This device can’t draw the builder.</p>}
         <Room studio={studio} />
         {studio.note && (
@@ -261,7 +263,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
             {studio.note.text}
           </p>
         )}
-        {s.empty && !studio.note && !s.carrying && (
+        {s.empty && !studio.note && !s.carrying && !studio.lesson && (
           <p class="bld-note bld-hello" data-testid="builder-hello">
             Tap a wall block to begin
           </p>

@@ -174,6 +174,48 @@
 .bld-hello {
   font-size: var(--font-size-md);
 }
+/* A lesson's words, while there is one: at the top of the view, or under the front page's heading. */
+.bld-coach {
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  border-radius: 18px;
+  background: #173f63;
+  color: #fff;
+  font-size: var(--font-size-md);
+  text-align: left;
+}
+.bld-coach span {
+  margin-right: 0.5rem;
+  color: #bfe0ff;
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+/* (Upright it stands over the road, at the foot of the view; sideways on a strip of its own, over the view.) */
+.bld-stage > .bld-coach {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: max-content;
+  max-width: min(32rem, calc(100% - 1rem));
+  transform: translateX(-50%);
+}
+.bld-stage > .bld-coach ~ .bld-note {
+  bottom: 5.4rem;
+}
+.bld-desk[data-shape='wide'] .bld-stage:has(> .bld-coach) {
+  margin-top: 3.6rem;
+}
+.bld-desk[data-shape='wide'] .bld-stage > .bld-coach {
+  bottom: calc(100% + 0.2rem);
+}
+.bld-desk[data-shape='wide'] .bld-stage > .bld-coach ~ .bld-note {
+  bottom: 10px;
+}
+.bld-front > .bld-coach {
+  flex: none;
+  align-self: center;
+  max-width: calc(100% - 2rem);
+}
 /* The name of what is in hand: under the buttons, or sideways between them. */
 .bld .bld-chip {
   left: 50%;

@@ -94,28 +94,49 @@ into `main`, which the owner merges. The brief is `docs/plans/city-life.md`, how
 **Challenges:** runs recorded on the live build replay. Weeks before 56 (1 February 2027) are played without City Life;
 from then the new lands join in. Weeks 56 to 107: the mayor wins 52 of 52, and 52 of 52 replay.
 
-**Performance** (`polish` and `city-life` back to back, the owner's Mac; ms):
+**The last round** (23 and 24 December: seven agents, then a second reading by somebody new):
+- [x] The owner's phone: what is built is put down, a lit choice pressed again too; a held button says what a building does;
+  sliders with − and +; smaller cards; nothing under the island; a real picture on the Home Screen
+- [x] Safari itself (a simulated iPhone, WebKit): pages left behind no longer pile up, sound starts, taps land where they
+  are made after the phone is turned
+- [x] With mates: one paper a room, the host's looks for everybody, cheers, a way back to a room the phone threw away
+- [x] The new lands played seven times from nothing; piers go on where a street ends, the ferry and the oil well come early
+- [x] A smaller first download; 13 of the 15 small faults left over; homes emptied in the dark fill again
+- [x] The second reading: seven faults, all real, all fixed (`tests/lifeReviewTwo.test.ts`)
+- [x] **A freeze, in the live game too:** a street built, split or bulldozed in the four ticks while people are matched to
+  work could stop the city for a month or more, unable to save (411 of 1,350 tries made to hit it; now none, and the other
+  939 come out as they did, to the hash)
 
-| | `polish` | `city-life` |
+**Performance** (the live version and this one back to back, the owner's Mac; ms):
+
+| | live | City Life |
 | --- | --- | --- |
-| 100,000 sim, month 6, average tick (two runs) | 0.291, 0.259 | 0.281, 0.252 |
-| High: overview / city / street | 8.2 / 13.3 / 11.3 | 8.2 / 12.8 / 11.0 |
-| Phone: overview / city / street | 3.45 / 2.7 / 1.7 | 3.15 / 2.6 / 1.7 |
+| 100,000 sim, month 6, average tick (two runs) | 0.247, 0.240 | 0.247, 0.269 |
+| Worst tick | 14.5, 15.5 | 15.5, 15.5 |
+| High: overview / city / street (22 December) | 8.2 / 13.3 / 11.3 | 8.2 / 12.8 / 11.0 |
+| Phone: overview / city / street (22 December) | 3.45 / 2.7 / 1.7 | 3.15 / 2.6 / 1.7 |
 | 20,000 town's memory on a phone (budget 700 MB) | 447 MB | 437 MB, 507 with everything in it |
-| First download, gzipped | 1,844 KB | 2,057 KB |
+| Before the main menu, gzipped | 1,844 KB | 1,706 KB, then 142 before a city and 163 behind it |
 
 A 100,000 city with everything in it: 0.716 ms a tick (0.681 without), worst 6.34. What a scene adds at High (budget
 0.5) and on Phone: beach 0.24 and 0.08, New Year 0.19 and 0.07, cup final 0.18 and 0.12, street fair 0.18 and 0.08, a
 match 0.13 and 0.19. **Over budget:** a match and a final on Phone cost more than a third of High; finding the ways of 16
-or more piers takes up to 33 ms (15); the download is 12 % bigger.
+or more piers took up to 33 ms (15 wanted), and the quicker search was not shown to meet it.
 
-**Balance** (careful mayor, 20 years): the Lakes are as they were, line for line; the River ends at 58,812 residents and
-$0.60M (59,592 and $1.14M), because a long road with a bridge that used to be refused now isn't. Islands 23,520 residents
-(19,707 before the mayor could settle by ferry); Desert 38,206, $0.46M, 72 %. All six festivals held big cost a 23,000 town about $3,200 a month of its $115,000.
+**Balance** (careful mayor, 20 years, seed `balance`): River 61,943 residents, $1.58M, 72 % (59,592 and $1.14M on the live
+version); Islands 23,387, $1.52M, 80 %; Desert 38,499, $1.38M, 77 %. All six festivals held big cost a 23,000 town about
+$3,200 a month of its $115,000.
 
-**Known and left:** a town by the highway on Tough in the desert is slow (384 residents at three years, 879 by the
-river). Friends don't see each other's sticker looks. A renamed city's battle reports keep the founding name. Nothing was
-tried on a real iPhone.
+**Tests on the finished code:** @@TESTS@@
+
+**Known and left:**
+- If this is merged on or after Monday 11 January 2027, raise `SERVICES.emergencyChallengeWeek` first (see below).
+- The highway town on Tough in the desert is slow to start; building a clinic and a fire station when asked evens it out.
+- A renamed city's battle reports keep the founding name. A crime the police miss is never gone back to.
+- A question to the sim that fails is never answered (`query` in `src/sim/worker.ts`): the panel that asked stays as it was.
+- By mouse in WebKit the island spec ends at 991 residents, where it wants 1,000: read as the spec's margin.
+- The owner has played it on an iPhone; what came after that was tried only in the simulator. Not tried anywhere: Safari
+  with its bars hidden and several tabs open, then turned; a timelapse in a private tab.
 
 ## Fit and finish (the polish update, December 2026)
 The owner asked for "a massive polish update: see what seems odd/glitchy and fix them", with the map picker and every

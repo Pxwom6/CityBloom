@@ -3629,3 +3629,8 @@ version 35; everything new in the state is absent until it is first used, so an 
 - *A festival needs a road to its park.*
 - *Every brush takes its strokes' numbers from one counter* (`src/tools/strokes.ts`), so one Undo is one stroke. Not told
   apart in the sim: a challenge's recorded undos must go on meaning what they did.
+- *A round of matching keeps to the roads it began with, and forgives what has gone since*: a trip over a vanished street
+  isn't shown, and a round that fails is over. Holding the player's streets back for four ticks would have moved every
+  shared city's order of events.
+- *A milestone's card waits while the battle map is open*, as it does for the battle's bar.
+- *The browser tests' web server answers its own computer alone*: one of its switches serves any folder.

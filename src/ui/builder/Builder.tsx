@@ -126,16 +126,20 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
       return [low, high];
     };
     shape();
-    const watch = new ResizeObserver(shape);
-    watch.observe(el);
-    watch.observe(stage.current!);
+    // (The stage's own size says only where the view is: laying it all out for that would go round and round.)
+    const watches = [new ResizeObserver(shape), new ResizeObserver(fit)] as const;
+    watches[0].observe(el);
+    watches[1].observe(stage.current!);
     studio.notify();
     return () => {
-      watch.disconnect();
+      for (const w of watches) w.disconnect();
       fingers.stop();
       studio.detach();
     };
   }, [studio]);
+
+  // The bar comes with the first change that is the player's to make.
+  useEffect(() => void lay.current(), [studio.looking]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

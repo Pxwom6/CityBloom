@@ -33,6 +33,8 @@ const recipe: Recipe = {
     { p: 'wares', at: [0, 0, -3], o: { of: 'flowers', w: 2.5, d: 1.5 } },
     { p: 'wares', at: [-5.2, 0, -3], o: { of: 'loaves', w: 3, d: 1.25 } },
 
+    { p: 'bunting', at: [0, 2.7, -7.65], o: { w: 10, n: 10, sag: 0.5 } },
+
     // The market house.
     { p: 'block', at: [0, 0, 5], o: { w: 15, d: 5, h: 4 } },
     { p: 'gable', at: [0, 4, 5], turn: 2, o: { w: 5, d: 15, rise: 2 } },

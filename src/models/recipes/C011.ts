@@ -9,11 +9,18 @@ const recipe: Recipe = {
   name: 'Barber',
   w: 8,
   d: 8,
-  paint: { wall: 'mist', awning: 'red', sign: 'yellow', accent: 'tomato', door: 'navy', metal: 'sunflower' },
+  paint: {
+    wall: 'lagoon',
+    awning: 'red',
+    sign: 'yellow',
+    accent: 'tomato',
+    door: 'navy',
+    metal: 'sunflower',
+  },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 8, d: 8, of: 'paving' } },
     { p: 'block', at: [0.25, 0, 1.1], o: { w: 6.5, d: 5.25, h: 3.75, top: 'paving' } },
-    { p: 'roof_kerb', at: [0.25, 3.75, 1.1], o: { w: 6.5, d: 5.25, skin: 'accent' } },
+    { p: 'roof_kerb', at: [0.25, 3.75, 1.1], o: { w: 6.5, d: 5.25 } },
     { p: 'barber_pole', at: [-2.9, 0, -2.45], o: { r: 0.6, h: 7.25, turns: 7 } },
 
     // The front.

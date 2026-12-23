@@ -13,7 +13,7 @@ const recipe: Recipe = {
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 8, d: 8, of: 'paving' } },
     { p: 'turret', at: [0, 0, 0], o: { r: 2.75, h: 3.25, skin: 'wall' } },
-    { p: 'hat_roof', at: [0, 3.25, 0], o: { r: 2.75, brim: 0.9, h: 3.25 } },
+    { p: 'hat_roof', at: [0, 3.25, 0], o: { r: 2.75, brim: 0.9, h: 3.25, skin: 'awning' } },
 
     // A door, and a tall window on each flat.
     { p: 'door', at: [0, 0.1, -2.75], o: { w: 1.75, h: 2.75, top: 'round', glass: 'full', leaves: 2 } },
@@ -22,7 +22,7 @@ const recipe: Recipe = {
     { p: 'window', at: [-2.75, 0.6, 0], turn: 2, o: { w: 1.5, h: 2.25, top: 'round' } },
     { p: 'window', at: [2.75, 0.6, 0], turn: 6, o: { w: 1.5, h: 2.25, top: 'round' } },
     { p: 'door', at: [0, 0.1, 2.75], turn: 4, o: { w: 1.25, h: 2.25 } },
-    { p: 'planter', at: [-3.1, 0, -3.1], o: { w: 1, d: 1, skin: 'accent', tall: 0.75 } },
+    { p: 'planter', at: [-3.1, 0, -3.1], o: { w: 1, d: 1, skin: 'trim', tall: 0.75 } },
   ],
 };
 export default recipe;

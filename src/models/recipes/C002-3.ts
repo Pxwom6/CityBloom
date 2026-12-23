@@ -1,8 +1,8 @@
 import type { Recipe } from '../kit/recipe';
 
 /**
- * The bookshop: a brick shop under an open book, laid face down to keep its place, the ribbon hanging
- * over the front.
+ * The bookshop: a brick shop with a book lying open on top of it for a roof, the ribbon hanging over the
+ * front.
  */
 const recipe: Recipe = {
   v: 1,
@@ -14,7 +14,7 @@ const recipe: Recipe = {
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 8, d: 8, of: 'paving' } },
     { p: 'block', at: [0, 0, 0.9], o: { w: 6.25, d: 5.25, h: 3.25 } },
-    { p: 'book_roof', at: [0, 3.25, 0.9], o: { w: 6.25, d: 5.25, rise: 2.75, pages: 0.85, mark: 'sign' } },
+    { p: 'book_roof', at: [0, 3.25, 0.9], o: { w: 6.25, d: 5.25, rise: 2, pages: 0.7, mark: 'sign' } },
 
     // The front, and the boxes of books outside it.
     {

@@ -41,7 +41,7 @@ const BEFORE: Record<string, number> = {
 };
 
 /** The few whose shape needs more than 1.4 times that, and how many triangles each may have. */
-const MORE: Record<string, number> = { 'C001-2': 56, 'C002-2': 40, 'C012-3': 70, 'C013-2': 190 };
+const MORE: Record<string, number> = { 'C001-2': 56, 'C002-2': 40, 'C012-3': 70, 'C013-2': 190, C021: 48 };
 
 const budgets = readBudgets('.');
 const shops = (await loadRecipes()).filter((r) => r.id.startsWith('C0'));

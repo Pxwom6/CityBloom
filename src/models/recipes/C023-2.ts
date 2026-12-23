@@ -51,10 +51,10 @@ const recipe: Recipe = {
     { p: 'door', at: [0, 0.1, -2.2], o: { w: 1.75, h: 2.5, leaves: 2, glass: 'full' } },
     { p: 'arched_shop', at: [2, 0.1, -2.2], o: { w: 1.5, h: 2.5, skin: 'accent' } },
     { p: 'arched_shop', at: [-2, 0.1, -2.2], o: { w: 1.5, h: 2.5, skin: 'accent' } },
-    { p: 'round_window', at: [0, 5.15, -1.2], o: { r: 0.8 } },
+    { p: 'round_window', at: [0, 5.5, -1.2], o: { r: 0.6 } },
     { p: 'lantern', at: [3.2, 2.05, -2.7], o: { r: 0.6 } },
     { p: 'lantern', at: [-3.2, 2.05, -2.7], o: { r: 0.6 } },
-    { p: 'parasol', at: [2.8, 0, -3], o: { r: 0.9, skin: 'accent' } },
+    { p: 'parasol', at: [2.8, 0, -3], o: { r: 0.9, skin: 'awning' } },
     { p: 'planter', at: [-2.8, 0, -3.2], o: { w: 1.5, d: 0.75, skin: 'wood', tall: 0.75 } },
 
     // The sides and the back.

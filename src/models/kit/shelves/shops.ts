@@ -968,7 +968,7 @@ export const giantGem = piece({
 
 // ---------------------------------------------------------------- roofs that say it
 
-/** A book lying open, face down, for a roof: covers, a rounded spine, pages, and its ribbon down the front. */
+/** A book lying open for a roof: its cover a shallow V over the shop, white pages with lines, a ribbon. */
 export const bookRoof = piece({
   id: 'book_roof',
   name: 'Open-book roof',
@@ -977,48 +977,76 @@ export const bookRoof = piece({
   params: {
     w: size('Width of the walls', 6.5, 2, 14),
     d: size('Depth of the walls', 6, 2, 16),
-    rise: size('Rise', 3, 1, 7),
+    rise: size('Rise', 2, 0.75, 5),
     pages: size('Pages', 0.6, 0.3, 1.25, 0.05),
+    lines: count('Lines a page', 5, 0, 9),
     skin: pick('Cover', ['awning', 'accent', 'roof', 'sign'], 'awning'),
     mark: pick('Ribbon', ['none', 'accent', 'sign', 'awning', 'trim'], 'accent'),
   },
   build(o, m) {
     const x = o.w / 2;
-    const k = o.rise / x;
-    const l = Math.hypot(1, k);
     const z = o.d / 2;
-    const [e, lid] = [0.45, 0.24];
-    // A point over the slope `a` metres from the middle, `up` metres above the wall's own, square to it.
-    const at = (a: number, up: number): P2 => [a, o.rise - k * a + up * l];
-    const flip = (p: P2[]): P2[] => p.map(([a, b]) => [-a, b] as P2).reverse();
-    // An outline from its right side over the top (whose last point is the middle's) and back beneath.
-    const both = (over: P2[], under: P2[]): P2[] => [
-      ...over,
-      ...flip(over).slice(1),
-      ...flip([...under].reverse()),
-      ...[...under].reverse().slice(1),
+    const [W, lid] = [x + 0.5, 0.24];
+    const k = o.rise / W;
+    // The page's end on one side: up from the fold, over its swell, out to the edge.
+    const P = W - 0.25;
+    const [fold, swell] = [lid + 0.14, W * 0.2];
+    const top: P2[] = [
+      [P, k * P + lid + o.pages],
+      [swell, k * swell + lid + o.pages * 1.2],
     ];
-    m.part('gable', 'wall', (t) =>
+    const left = (p: P2): P2 => [-p[0], p[1]];
+    // The walls run up under the cover, a wedge each side.
+    for (const s of [1, -1])
+      m.part('gable', 'wall', (t) => {
+        const wedge: P2[] = [
+          [0, 0],
+          [x, 0],
+          [x, k * x],
+        ];
+        prismZ(t, s > 0 ? wedge : wedge.map(left).reverse(), -z, z);
+      });
+    m.part('roof', o.skin, (t) =>
       prismZ(
         t,
         [
-          [x, 0],
-          [0, o.rise],
-          [-x, 0],
+          [0, 0],
+          [W, k * W],
+          [W, k * W + lid],
+          [0, lid],
+          [-W, k * W + lid],
+          [-W, k * W],
         ],
-        -z,
-        z,
+        -z - 0.5,
+        z + 0.5,
       ),
     );
     m.part('pages', 'trim', (t) =>
       prismZ(
         t,
-        both([at(x + e - 0.2, o.pages), at(0, o.pages)], [at(x + e - 0.2, 0), at(0, 0)]),
-        -z - 0.25,
-        z + 0.25,
+        [[0, lid], [P, k * P + lid], ...top, [0, fold], left(top[1]!), left(top[0]!), [-P, k * P + lid]],
+        -z - 0.28,
+        z + 0.28,
       ),
     );
-    // Two fine lines along the pages' ends (a sill's name: too fine to see from afar).
+    // Lines on each page, a short one last, and a picture at the head of one. Nothing anybody could read.
+    const at = (f: number, s: number, q: number): V3 => {
+      const [a, b] = mix(top[1]!, top[0]!, f);
+      return [a * s, b + 0.05, q];
+    };
+    const patch = (name: string, skin: Role, s: number, f0: number, f1: number, z0: number, z1: number) =>
+      m.part(name, skin, (t) =>
+        cap(t, [at(f0, s, z0), at(f1, s, z0), at(f1, s, z1), at(f0, s, z1)], [-s * k, 1, 0]),
+      );
+    const step = (o.d - 0.3) / (o.lines + 1);
+    for (const s of [1, -1])
+      for (let i = 0; i < o.lines; i++) {
+        const c = z - 0.15 - step * (i + 1);
+        if (s > 0 && c > z * 0.28) continue;
+        patch('sill', 'metal', s, 0.1, i === o.lines - 1 ? 0.55 : 0.88, c - 0.1, c + 0.1);
+      }
+    if (o.lines) patch('page_picture', 'sign', 1, 0.16, 0.82, z * 0.36, z * 0.88);
+    // Fine lines along the pages' ends.
     for (const f of [-1, 1])
       for (const s of [-1, 1])
         m.part('sill', 'wood', (t) => {
@@ -1026,84 +1054,36 @@ export const bookRoof = piece({
             cap(
               t,
               [
-                at(x + e - 0.3, o.pages * q - 0.03),
-                at(0.05, o.pages * q - 0.03),
-                at(0.05, o.pages * q + 0.03),
-                at(x + e - 0.3, o.pages * q + 0.03),
-              ].map(([a, b]) => [a * s, b, f * (z + 0.29)] as V3),
+                [swell, k * swell + lid + o.pages * q * 1.1 - 0.03],
+                [P - 0.08, k * P + lid + o.pages * q - 0.03],
+                [P - 0.08, k * P + lid + o.pages * q + 0.03],
+                [swell, k * swell + lid + o.pages * q * 1.1 + 0.03],
+              ].map(([a, b]) => [a! * s, b!, f * (z + 0.32)] as V3),
               [0, 0, f],
             );
         });
-    const lift = o.pages + lid;
-    m.part('roof', o.skin, (t) =>
-      prismZ(
-        t,
-        both([at(x + e, lift), at(0, lift)], [at(x + e, o.pages), at(0, o.pages)]),
-        -z - 0.5,
-        z + 0.5,
-      ),
-    );
-    // The spine, rounded over the fold in lengths.
-    const spine = Math.max(1, Math.ceil((o.d + 1) / 7));
-    for (let i = 0; i < spine; i++)
-      m.part('book_spine', o.skin, (t) => {
-        const long = (o.d + 1) / spine;
-        const line = [at(0.42, lift - 0.02), at(0.26, lift + 0.2), at(0, lift + 0.1)];
-        const a = -z - 0.5 + i * long;
-        prismZ(t, [...line, ...flip(line).slice(1), at(0, lift - 0.3)], a, a + long);
-      });
-    // The cover's gold: a band near each end and a plate between, on both sides.
-    const up = lift + 0.05;
-    const patch = (a0: number, a1: number, z0: number, z1: number) => {
-      const [p, q] = [at(a0, up), at(a1, up)];
-      for (const s of [-1, 1])
-        m.part('cover_band', 'sign', (t) =>
-          cap(
-            t,
-            [
-              [p[0] * s, p[1], z0],
-              [q[0] * s, q[1], z0],
-              [q[0] * s, q[1], z1],
-              [p[0] * s, p[1], z1],
-            ],
-            [s * k, 1, 0],
-          ),
-        );
-    };
-    patch(0.55, x + e - 0.15, -z - 0.15, -z + 0.25);
-    patch(0.55, x + e - 0.15, z - 0.25, z + 0.15);
-    patch(x * 0.45, x * 0.82, -z * 0.38, z * 0.38);
     if (o.mark === 'none') return;
-    m.part('bookmark', o.mark, (t) => {
-      const [y1, y0, w] = [o.rise + o.pages * l * 0.5, o.rise * 0.18, 0.26];
+    // Down the fold and over the front edge, its end cut in a swallow's tail.
+    const [wide, y, front] = [0.24, fold + 0.12, -z - 0.62];
+    m.part('bookmark', o.mark, (t) => box(t, -wide, wide, fold - 0.1, y, front, z * 0.9));
+    m.part('bookmark', o.mark, (t) =>
       prismZ(
         t,
         [
-          [-w, y0],
-          [0, y0 + 0.28],
-          [w, y0],
-          [w, y1],
-          [-w, y1],
+          [-wide, -0.45],
+          [0, -0.22],
+          [wide, -0.45],
+          [wide, y],
+          [-wide, y],
         ],
-        -z - 0.44,
-        -z - 0.3,
-      );
-    });
-  },
-  host(o) {
-    const t: Tris = [];
-    const [x, z, y] = [(o.w as number) / 2, (o.d as number) / 2, o.rise as number];
-    box(t, -99, 99, -2, 0, -99, 99);
-    prismZ(
-      t,
-      [
-        [x, 0],
-        [0, y],
-        [-x, 0],
-      ],
-      -z,
-      z,
+        front - 0.12,
+        front,
+      ),
     );
+  },
+  host: () => {
+    const t: Tris = [];
+    box(t, -99, 99, -2, 0, -99, 99);
     return t;
   },
 });
@@ -1236,6 +1216,21 @@ export const waveRoof = piece({
         z + 0.16,
       ),
     );
+    // Fingers of it reaching down from the lip, no two alike.
+    const fingers = Math.max(3, Math.round(o.d / 1.3));
+    for (let i = 0; i < fingers; i++)
+      m.part('foam_finger', 'trim', (t) => {
+        const step = (z * 2) / fingers;
+        const [c, w] = [-z + step * (i + 0.5), step * (i % 2 ? 0.36 : 0.44)];
+        const [a, b, tip] = [p(0.29, 0.62), p(0.385, 0.56), p(0.395, i % 2 ? 0.36 : 0.29)];
+        const at = (q: P2, k: number): V3 => [q[0], q[1], c + k * w];
+        const low = [at(tip, -0.5), at(tip, 0.5)] as const;
+        quad(t, at(b, 1), low[1], low[0], at(b, -1));
+        quad(t, at(a, -1), low[0], low[1], at(a, 1));
+        tri(t, at(b, -1), low[0], at(a, -1));
+        tri(t, at(a, 1), low[1], at(b, 1));
+        quad(t, at(a, -1), at(a, 1), at(b, 1), at(b, -1));
+      });
     if (o.light === 'none') return;
     // Lapped rounds of lighter tiles up its back.
     for (let i = 0; i + 1 < back.length; i++) {
@@ -1745,22 +1740,39 @@ export const giftRibbon = piece({
     wide: size('Ribbon', 0.75, 0.25, 1.5),
     off: size('To the side', 0, -4, 4),
     bow: size('Bow', 3.5, 1, 7),
+    foot: size('Down the box under a lid', 0, 0, 8),
+    lip: size('The lid stands out', 0.25, 0, 1, 0.05),
     skin: pick('Colour', ['accent', 'awning', 'sign', 'trim'], 'accent'),
   },
   build(o, m) {
     const [x, z, k, out] = [o.w / 2, o.d / 2, o.wide / 2, 0.1];
     const c = Math.max(-x + k + 0.1, Math.min(x - k - 0.1, o.off));
+    // Its ends stand on the ground, or hang from a lid.
+    const foot = o.foot ? [] : (['y-'] as const);
     // It is tied at the top (its zero): the runs hang down from there.
     m.part('ribbon', o.skin, (t) => {
       box(t, c - k, c + k, 0, out, -z - out, z + out);
-      box(t, c - k, c + k, -o.h, 0, -z - out, -z, ['z+', 'y+', 'y-']);
-      box(t, c - k, c + k, -o.h, 0, z, z + out, ['z-', 'y+', 'y-']);
+      box(t, c - k, c + k, -o.h, 0, -z - out, -z, ['z+', 'y+', ...foot]);
+      box(t, c - k, c + k, -o.h, 0, z, z + out, ['z-', 'y+', ...foot]);
     });
     m.part('ribbon', o.skin, (t) => {
       box(t, -x - out, x + out, 0, out + 0.03, -k, k);
-      box(t, -x - out, -x, -o.h, 0, -k, k, ['x+', 'y+', 'y-']);
-      box(t, x, x + out, -o.h, 0, -k, k, ['x-', 'y+', 'y-']);
+      box(t, -x - out, -x, -o.h, 0, -k, k, ['x+', 'y+', ...foot]);
+      box(t, x, x + out, -o.h, 0, -k, k, ['x-', 'y+', ...foot]);
     });
+    if (o.foot)
+      for (const s of [-1, 1]) {
+        // On down the box itself, set back under the lid.
+        const [y0, y1] = [-o.h - o.foot, -o.h];
+        const [a, b] = [s * (z - o.lip), s * (z - o.lip + out)];
+        m.part('ribbon', o.skin, (t) =>
+          box(t, c - k, c + k, y0, y1, Math.min(a, b), Math.max(a, b), [s < 0 ? 'z+' : 'z-', 'y+', 'y-']),
+        );
+        const [e, f] = [s * (x - o.lip), s * (x - o.lip + out)];
+        m.part('ribbon', o.skin, (t) =>
+          box(t, Math.min(e, f), Math.max(e, f), y0, y1, -k, k, [s < 0 ? 'x+' : 'x-', 'y+', 'y-']),
+        );
+      }
     const L = o.bow / 2;
     for (const s of [-1, 1])
       m.part('bow', o.skin, (t) => {
@@ -1803,9 +1815,11 @@ export const giftRibbon = piece({
   host(o) {
     const t: Tris = [];
     const [x, z, h] = [(o.w as number) / 2, (o.d as number) / 2, o.h as number];
+    const [foot, lip] = [o.foot as number, o.lip as number];
     box(t, -x, x, -h, 0.12, -z, z);
+    if (foot) box(t, lip - x, x - lip, -h - foot, -h, lip - z, z - lip);
     // The ground its ends stand on.
-    box(t, -99, 99, -h - 2, -h, -99, 99);
+    box(t, -99, 99, -h - foot - 2, -h - foot, -99, 99);
     return t;
   },
 });

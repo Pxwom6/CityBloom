@@ -174,6 +174,10 @@ export class Arrays {
    * Every triangle of a hand-made look, where there is room for them: turned (`c`, `s`: its yaw's cosine and sine)
    * and put in its place, its colours as they are. What `appendModel` does with most of a city, corner by corner
    * the same, for a third of the time: a triangle faces one way, and its colours are packed already.
+   *
+   * In two goes on purpose, where each stands and then the rest: all in one loop, Safari 26's engine kept too many
+   * numbers at once, lost some of them after two thousand buildings or so, and every building it put together from
+   * then on was gone from the map (e2e-xb/drawing.spec.ts, in WebKit).
    */
   pushLook(
     m: ModelData & Required<Pick<ModelData, 'packed' | 'shade'>>,
@@ -186,39 +190,74 @@ export class Arrays {
     clipTo: number,
     foot: number,
   ): void {
-    const { pos, emi, win, shade, pane, rim } = m;
+    const [casters, rest] = [this.n, this.rest?.n ?? 0];
+    this.standLook(m, x, y, z, c, s, clipTo, foot);
+    this.n = casters;
+    if (this.rest) this.rest.n = rest;
+    this.dressLook(m, c, s, lit);
+  }
+
+  /** … its corners where they stand, */
+  private standLook(
+    m: ModelData & Required<Pick<ModelData, 'packed' | 'shade'>>,
+    x: number,
+    y: number,
+    z: number,
+    c: number,
+    s: number,
+    clipTo: number,
+    foot: number,
+  ): void {
+    const { pos, shade } = m;
+    const deep = foot < -BASE_DEPTH;
+    for (let t = 0; t < shade.length; t++) {
+      const to = this.rest && !shade[t] ? this.rest : this;
+      const { pos: at, clip } = to.b;
+      for (let k = t * 9; k < t * 9 + 9; k += 3) {
+        const i = to.n++;
+        const lx = pos[k]!;
+        const ly = pos[k + 1]!;
+        const lz = pos[k + 2]!;
+        at[i * 3] = x + lx * c + lz * s;
+        at[i * 3 + 1] = y + (deep && Math.abs(ly + BASE_DEPTH) < 0.01 ? foot : ly);
+        at[i * 3 + 2] = z - lx * s + lz * c;
+        if (clip) clip[i] = clipTo;
+      }
+    }
+  }
+
+  /** … and which way they face, what they glow and their colours. */
+  private dressLook(
+    m: ModelData & Required<Pick<ModelData, 'packed' | 'shade'>>,
+    c: number,
+    s: number,
+    lit: Float32Array | null,
+  ): void {
+    const { emi, win, shade, pane, rim } = m;
     const { nrm, col } = m.packed;
     for (let t = 0; t < shade.length; t++) {
       const to = this.rest && !shade[t] ? this.rest : this;
       const b = to.b;
-      const from = t * 3;
-      const nx = nrm[from * 3]! * (1 / 127);
-      const nz = nrm[from * 3 + 2]! * (1 / 127);
+      const nx = nrm[t * 9]! * (1 / 127);
+      const nz = nrm[t * 9 + 2]! * (1 / 127);
       const fx = byte(nx * c + nz * s);
-      const fy = nrm[from * 3 + 1]!;
+      const fy = nrm[t * 9 + 1]!;
       const fz = byte(-nx * s + nz * c);
-      for (let k = from; k < from + 3; k++) {
+      for (let k = t * 3; k < t * 3 + 3; k++) {
         const i = to.n++;
-        const [i3, i4, k3] = [i * 3, i * 4, k * 3];
-        const lx = pos[k3]!;
-        const ly = pos[k3 + 1]!;
-        const lz = pos[k3 + 2]!;
-        b.pos[i3] = x + lx * c + lz * s;
-        b.pos[i3 + 1] = y + (foot < -BASE_DEPTH && Math.abs(ly + BASE_DEPTH) < 0.01 ? foot : ly);
-        b.pos[i3 + 2] = z - lx * s + lz * c;
-        b.face[i4] = fx;
-        b.face[i4 + 1] = fy;
-        b.face[i4 + 2] = fz;
+        const at = i * 4;
+        b.face[at] = fx;
+        b.face[at + 1] = fy;
+        b.face[at + 2] = fz;
         const w = lit ? win![k]! : 0;
-        b.face[i4 + 3] = byte((w ? lit![w - 1]! : emi[k]!) / GLOW);
-        b.paint[i4] = col[k3]!;
-        b.paint[i4 + 1] = col[k3 + 1]!;
-        b.paint[i4 + 2] = col[k3 + 2]!;
-        if (b.clip) b.clip[i] = clipTo;
+        b.face[at + 3] = byte((w ? lit![w - 1]! : emi[k]!) / GLOW);
+        b.paint[at] = col[k * 3]!;
+        b.paint[at + 1] = col[k * 3 + 1]!;
+        b.paint[at + 2] = col[k * 3 + 2]!;
         if (pane && (pane[k * 2] || pane[k * 2 + 1])) {
           b.pane[i * 2] = pane[k * 2]!;
           b.pane[i * 2 + 1] = pane[k * 2 + 1]!;
-          b.paint[i4 + 3] = rim![k]!;
+          b.paint[at + 3] = rim![k]!;
         }
       }
     }

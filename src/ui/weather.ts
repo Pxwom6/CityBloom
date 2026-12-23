@@ -63,7 +63,7 @@ export function winterBadgeText(w: WeatherSummary): { long: string; short: strin
 /** Why the weather matters right now, for the top bar's tooltip. */
 export function weatherLines(w: WeatherSummary): string[] {
   const out = [
-    `${w.seasons ? cap(w.season) : 'Seasons off'} · ${weatherName(w.kind, w.strength)} · ${Math.round(w.temp)} °C (the day's mean ${Math.round(w.mean)} °C)`,
+    `${w.seasons ? cap(w.season) : 'Seasons off'} · ${weatherName(w.kind, w.strength)} · ${Math.round(w.temp)}\u00a0°C (the day’s mean ${Math.round(w.mean)}\u00a0°C)`,
     `${CLIMATES[w.climate].name} climate: ${CLIMATES[w.climate].blurb}`,
   ];
   const use = weatherUse(w);

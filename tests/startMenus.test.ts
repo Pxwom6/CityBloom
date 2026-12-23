@@ -47,6 +47,20 @@ describe("a saved city's picture (the menu refresh)", () => {
     expect([3, 6, 12, 19, 23].map(lightAt)).toEqual(['night', 'dawn', 'day', 'dusk', 'night']);
   });
 
+  it('stands on its own land: sand and cactuses in the desert, palms on the islands, and snow on neither', () => {
+    const on = (climate: 'arid' | 'tropical' | 'temperate' | undefined, month: number) =>
+      cityDrawing({ ...town(3000, 'Pinewick', at(month, 12)), climate });
+    expect(on(undefined, 4)).toBe(on('temperate', 4));
+    expect(new Set([on('temperate', 4), on('arid', 4), on('tropical', 4)]).size).toBe(3);
+    // January: the meadow is white, and the other two aren't.
+    const white = '#e6edf1';
+    expect(on('temperate', 10)).toContain(white);
+    for (const c of ['arid', 'tropical'] as const) {
+      expect(on(c, 10)).not.toContain(white);
+      expect(on(c, 10)).not.toMatch(/NaN|undefined/);
+    }
+  });
+
   it('draws whatever a listing holds, and puts none of its words in the picture', () => {
     for (const population of [-5, NaN, 1, 9_999_999])
       for (const tick of [0, 1, 99_999_999])

@@ -517,7 +517,7 @@ function tellingParts(
 /** … and at least this much for each (m² times how far apart the colours are). */
 const TELLS = 0.1;
 /** … and on the skyline, where a building's budget settles the rest: a cornice, a band of white. */
-const TELLS_SKY = 0.16;
+const TELLS_SKY = 0.14;
 /** … a slight thing, seen by its broad faces, counting for this much of itself: not every pot and post comes back. */
 const SLIGHT = 0.2;
 /** … and a field of colour that tells this much for each has a place before the rest is weighed. */

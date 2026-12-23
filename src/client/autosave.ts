@@ -6,8 +6,8 @@
  * - `auto` ("Autosave") is the city played last. Continue opens the newest save, which is it.
  * - A city that finds another's there puts it aside first, as `auto-<city>` ("Autosave: Ashford"), in the
  *   one transaction. Opened from there it takes `auto` back, and the one set aside goes. So each city has
- *   one autosave (and a second only when an older save of it is opened to look back: the further on is
- *   the one kept).
+ *   one autosave, and a second (`auto-<city>-2`) only when an older save of it was opened and played on:
+ *   the one further on may be the one its mayor went back from, and the one played since the one they want.
  * - A friend's city, while it's in their room, never takes `auto`: it's `auto-room<CODE>` ("Shared:
  *   Roomsby"), the city as the room last had it, and each visit may write over the last. Played on alone,
  *   after leaving the room or from that save, it's a new city of the player's own like any other.
@@ -26,6 +26,8 @@ import type { SlotInfo } from './saves';
 export const AUTO = 'auto';
 const ASIDE = 'auto-';
 const ROOM = 'room';
+/** After a city's name: where the one not as far on goes, when the same city is set aside already. */
+const SECOND = '-2';
 
 /** How many are kept of the autosaves that hold nothing much, and of looks at friends' rooms. */
 export const SPARE_AUTOSAVES = 5;
@@ -104,9 +106,13 @@ export interface AutosavePlan {
   label: string;
   /** Put the one in `auto` aside, as this. */
   aside: { slot: string; label: string; city: string } | null;
-  /** This city's own that was set aside: it's back in `auto`. */
-  drop: string | null;
+  /** This city's own that were set aside, now back in `auto`. */
+  drop: string[];
 }
+
+/** The names a city's autosaves are set aside under. */
+export const asideNames = (city: string): string[] => [city, `${city}${SECOND}`];
+export const asideSlot = (name: string): string => `${ASIDE}${name}`;
 
 /**
  * `current` is what's in `auto`; `under(name)` what's set aside under a name. Neither is needed for a
@@ -119,20 +125,19 @@ export function planAutosave(
   under: (name: string) => SlotInfo | undefined,
 ): AutosavePlan {
   const to = autosaveSlot(me, cityName);
-  if (to.slot !== AUTO) return { ...to, aside: null, drop: null };
-  const mine = under(me.id);
-  const plan: AutosavePlan = {
-    ...to,
-    aside: null,
-    drop: mine && holds(me, mine) ? `${ASIDE}${me.id}` : null,
-  };
+  if (to.slot !== AUTO) return { ...to, aside: null, drop: [] };
+  const mine = asideNames(me.id).filter((name) => {
+    const rec = under(name);
+    return rec && holds(me, rec);
+  });
+  const plan: AutosavePlan = { ...to, aside: null, drop: mine.map(asideSlot) };
   if (!current || holds(me, current)) return plan;
   const city = nameOf(current);
-  // The same city set aside before: the further on of the two is the one to keep.
-  const before = under(city);
-  if (before && before.tick > current.tick && !(city === me.id && plan.drop)) return plan;
-  plan.aside = { slot: `${ASIDE}${city}`, label: `Autosave: ${current.cityName}`, city };
-  if (plan.drop === plan.aside.slot) plan.drop = null;
+  // The same city set aside before, and further on: it stays, and this one goes beside it.
+  const before = mine.includes(city) ? undefined : under(city);
+  const slot = asideSlot(asideNames(city)[before && before.tick > current.tick ? 1 : 0]!);
+  plan.aside = { slot, label: `Autosave: ${current.cityName}`, city };
+  plan.drop = plan.drop.filter((s) => s !== slot);
   return plan;
 }
 

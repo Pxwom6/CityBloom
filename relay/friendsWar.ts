@@ -230,7 +230,7 @@ export class FriendsWar {
     this.dirty = true;
   }
 
-  /** A change that can wait for the region's slower pace of writing (nothing is lost if it never lands). */
+  /** A change that can wait for the region to go quiet, or for its slower pace of writing. */
   private lazy(): void {
     this.quiet = true;
   }
@@ -497,7 +497,7 @@ export class FriendsWar {
     st.proposals.push(p);
     this.deliver(p);
     // Lost to a restart, it is a proposal its target never sees: its city finds it missing from its own
-    // list when it next joins. So it can wait for the region's slower pace of writing.
+    // list when it next joins. So it can wait until the region goes quiet.
     this.lazy();
   }
 
@@ -614,7 +614,8 @@ export class FriendsWar {
     if (rest.length === q.length) return;
     if (rest.length) this.host.friends!.queue[slot] = rest;
     else delete this.host.friends!.queue[slot];
-    // Lost, the treaty comes again and its city (which keeps the ids it has applied) ignores it.
+    // Lost, the treaty comes again and its city ignores it: for as long as it keeps the id, among the last
+    // of what it has taken. (Left in the queue for good, an old one was applied again, its money too.)
     this.lazy();
   }
 

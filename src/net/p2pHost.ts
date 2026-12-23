@@ -68,11 +68,48 @@ export class P2PHost {
   }
 
   private async listenRelay(url: string): Promise<void> {
-    const sig = await webSocketLink(`${url}/signal/${this.code}`);
-    this.stops.push(() => sig.close());
     const peers = new Map<number, RTCPeerConnection>();
+    let sig: Link | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let over = false;
+    let tries = 0;
+    this.stops.push(() => {
+      over = true;
+      clearTimeout(timer);
+      sig?.close();
+    });
+    // The relay drops a host now and then (its own restart, a phone that slept): those who play here don't notice,
+    // but nobody new could find the room any more. So it goes back, for as long as the room is open.
+    const again = () => {
+      sig = null;
+      if (over) return;
+      timer = setTimeout(() => void open().catch(again), Math.min(15_000, 500 * 2 ** tries++));
+    };
+    const open = async () => {
+      const s = await webSocketLink(`${url}/signal/${this.code}`);
+      if (over) return s.close();
+      sig = s;
+      s.onclose = again;
+      this.answer(s, peers, () => (tries = 0));
+    };
+    await open();
+  }
+
+  /** Be the host on a signalling connection: whoever asks with the whole invite is let in. */
+  private answer(sig: Link, peers: Map<number, RTCPeerConnection>, hosting: () => void): void {
+    const claim = () => sig.send(JSON.stringify({ t: 'host' }));
+    let last = 0;
     sig.onmessage = (text) => {
-      const m = JSON.parse(text) as { t: string; from?: number; data?: string; id?: number };
+      const m = JSON.parse(text) as { t: string; from?: number; data?: string; id?: number; host?: number };
+      if (m.t === 'you') {
+        // (Our own last connection, which the relay hasn't given up yet, is still the host there: ours when it goes.)
+        last = m.host ?? 0;
+        if (!last) hosting();
+      } else if (m.t === 'gone' && last && m.id === last) {
+        last = 0;
+        hosting();
+        claim();
+      }
       // (A guest leaves signalling once its data channel is open: that isn't it leaving the room.)
       if (m.t === 'gone' && m.id) peers.delete(m.id);
       if (m.t !== 'from' || !m.from || !m.data) return;
@@ -83,14 +120,17 @@ export class P2PHost {
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       peers.set(from, pc);
       pc.ondatachannel = (e) => {
-        const link = dataChannelLink(e.channel);
+        const link = dataChannelLink(e.channel, pc);
         if (e.channel.readyState === 'open') attach(this.room as Hub<Conn>, link);
         else e.channel.addEventListener('open', () => attach(this.room as Hub<Conn>, link), { once: true });
         this.guests++;
-        e.channel.addEventListener('close', () => {
-          this.guests--;
-          pc.close();
-        });
+        let here = true;
+        const left = () => {
+          if (here) this.guests--;
+          here = false;
+        };
+        e.channel.addEventListener('close', left);
+        pc.addEventListener('connectionstatechange', () => pc.connectionState === 'failed' && left());
       };
       void (async () => {
         await pc.setRemoteDescription({ type: 'offer', sdp: d.sdp });
@@ -105,7 +145,7 @@ export class P2PHost {
         );
       })();
     };
-    sig.send(JSON.stringify({ t: 'host' }));
+    claim();
   }
 
   private async listenTrystero(signalling: { relays?: string[] }): Promise<void> {

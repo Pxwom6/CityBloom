@@ -1470,6 +1470,51 @@ describe('online and peer-to-peer alike', () => {
   });
 });
 
+describe('an online region, which sleeps ten seconds after the last word', () => {
+  /** Quiet for a quarter of a minute: its memory goes, and its sockets stay. */
+  const sleep = (w: World) => {
+    w.clock.advance(15_000);
+    expect(w.clock.pending).toBe(0);
+    w.room = new RegionRoom('7FRND1', 'local', w.store, { now: w.clock.now, later: w.clock.later }, BUSY);
+    for (const [r, slot] of [
+      [w.ada, 1],
+      [w.sam, 2],
+      [w.kit, 3],
+      [w.lou, 4],
+    ] as const) {
+      w.room.reattach(r.conn, slot, { v: PROTOCOL_VERSION });
+      r.say = (m) => w.room.message(r.conn, JSON.stringify(m));
+    }
+  };
+
+  it('keeps terms while a player thinks them over, and a treaty applied is not offered again', () => {
+    const w = world();
+    w.ada.say({ t: 'tprop', id: 'think', to: SLOT.Sam, terms: [{ k: 'trade' }] });
+    sleep(w);
+    w.sam.say({ t: 'tans', id: 'think', accept: true });
+    expect(refusals(w.sam)).toEqual([]);
+    expect(all(w.ada, 'tsign')).toHaveLength(1);
+    expect(all(w.sam, 'tsign')).toHaveLength(1);
+    for (const r of [w.ada, w.sam]) r.say({ t: 'tseen', id: 'think' });
+    sleep(w);
+    w.room.closed(w.sam.conn);
+    const sam = raw(w.room);
+    sam.say(hello('Sam', { rejoin: { slot: 2, secret: w.secrets.Sam } }));
+    expect(all(sam, 'tsign')).toEqual([]);
+    expect(w.store.meta!.friends!.queue).toEqual({});
+  });
+
+  it('says once that a war has begun', () => {
+    const w = world();
+    w.ada.say({ t: 'wdeclare', to: SLOT.Sam, scale: 'war', reason: 'An old feud' });
+    for (let k = 0; k < 14; k++) {
+      sleep(w);
+      w.ada.say(report('Adaton'));
+    }
+    expect(all(w.kit, 'history').filter((m) => m.event.kind === 'opened')).toHaveLength(1);
+  });
+});
+
 describe('the free plan', () => {
   /**
    * An evening: three hours, four cities reporting every thirty seconds, two wars (Adaton and Samton

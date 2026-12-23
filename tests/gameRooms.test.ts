@@ -169,6 +169,68 @@ describe('sharing a city', () => {
   });
 });
 
+describe('what was open for a friend or a room', () => {
+  /** A game in a room with one friend, whose page draws frames without a picture. */
+  function inRoom() {
+    const { g } = game();
+    const friend = { id: 2, name: 'Ash', color: 1, online: true, host: false };
+    const cam = [100, 200, 300, 0, 0.5];
+    const presence = new Map([[2, { at: null, tool: 'select', cam, heard: performance.now() }]]);
+    const poses: { x: number }[] = [];
+    const session = { state: 'playing', you: 1, isHost: false, players: [friend], presence, gone: true };
+    Object.assign(g, {
+      net: { session, invite: 'A7KQ2M', leave: () => undefined, host: null },
+      following: 2,
+      followMoves: 0,
+      roomKept: performance.now(),
+      here: { at: null, sentAt: Infinity, camAt: 0, last: '' },
+      pending: new Map(),
+      tools: { activeId: 'select', place: { def: '' } },
+      renderer: {
+        canvas: { clientWidth: 800, clientHeight: 600 },
+        presence: { update: () => undefined },
+        controller: { userMoves: 0, setPose: (p: { x: number }) => poses.push(p) },
+      },
+      life: { stickers: null },
+      roomModels: { detach: () => undefined },
+      city: { id: 'c', slot: 'auto' },
+      panel: 'room',
+      panelBefore: null,
+      drawNow: () => undefined,
+    });
+    Object.assign(g.client, { setSpeed: () => undefined });
+    const frame = () =>
+      (g as unknown as { presenceFrame(now: number): void }).presenceFrame(performance.now());
+    return { g, session, friend, presence, poses, frame };
+  }
+
+  it('a friend who has left is no longer followed; one whose phone blinked still is', () => {
+    const r = inRoom();
+    r.frame();
+    expect(r.poses).toHaveLength(1);
+    r.friend.online = false;
+    r.frame();
+    expect(r.g.following).toBe(2);
+    r.presence.get(2)!.heard -= 31_000;
+    r.frame();
+    expect(r.g.following).toBe(0);
+    expect(r.poses).toHaveLength(2);
+    // Off the list altogether.
+    const again = inRoom();
+    again.session.players.length = 0;
+    again.frame();
+    expect(again.g.following).toBe(0);
+    expect(again.poses).toEqual([]);
+  });
+
+  it('the room’s panel closes with the room, and nobody there is followed any more', () => {
+    const { g } = inRoom();
+    g.leaveRoom(false);
+    expect(g.panel).toBeNull();
+    expect(g.following).toBe(0);
+  });
+});
+
 describe('the words for a gift', () => {
   it('thank for what counted, say what came back, and that one is still on its way', () => {
     const p = 'Sunfield Commons';

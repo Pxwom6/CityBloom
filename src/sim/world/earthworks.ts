@@ -7,6 +7,7 @@ import type { Network } from './network';
 import type { Box } from './spatial';
 import { profileAt, type GradeProfile } from './grading';
 import { DMath } from '../dmath';
+import { lifeForbids } from '../systems/scenario';
 
 /**
  * Earthworks (M13): the cut and fill that lays a graded road into the ground. A flat formation
@@ -178,6 +179,8 @@ export function applyHeights(
   to: readonly number[],
   mark: (idx: number) => void,
   asDelta = false,
+  /** A weekly challenge from before week 56 keeps the minus noughts its runs were recorded with. */
+  minusNought = false,
 ): TerrainEdit {
   const before: number[] = [];
   for (let n = 0; n < idx.length; n++) {
@@ -185,7 +188,9 @@ export function applyHeights(
     before.push(delta[i]!);
     // Height is always seed + delta, computed the same way as on load, so saves match exactly.
     // Deltas are whole centimetres, which keeps saves small (they compress well).
-    delta[i] = asDelta ? to[n]! : Math.round((to[n]! - terrain.base[i]!) * 100) / 100;
+    // (Ground a hair under where it was rounds to minus nought, which JSON makes nought: + 0.)
+    const d = asDelta ? to[n]! : Math.round((to[n]! - terrain.base[i]!) * 100) / 100;
+    delta[i] = minusNought ? d : d + 0;
     terrain.heights[i] = terrain.base[i]! + delta[i]!;
     mark(i);
   }
@@ -256,6 +261,7 @@ export function reshapeGround(
     to,
     (i) => sim.markTerrainDirty(i),
     asDelta,
+    !!lifeForbids(sim),
   );
   const trees = sim.state.trees;
   for (const [k, share] of disturbedTreeCells(sim.state.terrainDelta, edit.idx, edit.before)) {

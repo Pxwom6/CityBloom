@@ -13,6 +13,7 @@ import {
   type Vehicle,
 } from './vehicles';
 import { DMath } from '../dmath';
+import { lifeForbids } from './scenario';
 
 /**
  * Snow ploughs (M22), DESIGN.md §3.23. A public works depot sends its ploughs out whenever snow lies
@@ -40,17 +41,20 @@ function clear(sim: Sim, v: Vehicle, segId: number): void {
   sim.roadSnowChanged(segId);
 }
 
+/** (None for a depot whose road has been taken up, its ploughs still out.) */
 function nodeOf(sim: Sim, g: RoadGraph, c: Civic): number | undefined {
-  const seg = sim.state.net.segments.get(c.access!.seg);
+  const seg = c.access && sim.state.net.segments.get(c.access.seg);
   if (!seg) return undefined;
   return g.index.get(c.access!.s < sim.net.curve(seg.id).length / 2 ? seg.a : seg.b);
 }
+
+type Reach = { hour: number; node: number | undefined; reach: Map<number, number> };
 
 /**
  * Each depot's reach, worked out once per game hour and road graph: a plough asks on every arrival,
  * and a Dijkstra each time was most of the ploughs' cost in a big city.
  */
-const reachCache = new WeakMap<RoadGraph, Map<number, { hour: number; reach: Map<number, number> }>>();
+const reachCache = new WeakMap<RoadGraph, Map<number, Reach>>();
 
 /** Road distance (m) from a depot to each node within its reach. */
 function reachOf(sim: Sim, g: RoadGraph, c: Civic): Map<number, number> {
@@ -58,9 +62,11 @@ function reachOf(sim: Sim, g: RoadGraph, c: Civic): Map<number, number> {
   let byDepot = reachCache.get(g);
   if (!byDepot) reachCache.set(g, (byDepot = new Map()));
   const hit = byDepot.get(c.id);
-  if (hit && hit.hour === hour) return hit.reach;
+  const node = nodeOf(sim, g, c);
+  // (A depot moved in this hour reaches from where it stands now; not in a challenge from before City Life.)
+  if (hit && hit.hour === hour && (hit.node === node || lifeForbids(sim))) return hit.reach;
   const reach = computeReach(sim, g, c);
-  byDepot.set(c.id, { hour, reach });
+  byDepot.set(c.id, { hour, node, reach });
   return reach;
 }
 

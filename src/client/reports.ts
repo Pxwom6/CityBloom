@@ -24,6 +24,7 @@ import {
   type ReportKind,
 } from '../../relay/reports';
 import { TokenBucket } from '../../relay/limits';
+import { KeptDb, inStore } from './idb';
 
 /** Where reports wait until they can be sent. */
 export interface ReportQueue {
@@ -45,36 +46,19 @@ export class MemoryQueue implements ReportQueue {
 
 /** The queue in IndexedDB (a database of its own, so the saves' database never changes version). */
 export class IdbQueue implements ReportQueue {
-  private db: Promise<IDBDatabase> | null = null;
-
-  private open(): Promise<IDBDatabase> {
-    if (!this.db)
-      this.db = new Promise((resolve, reject) => {
-        const req = indexedDB.open('citybloom-reports', 1);
-        req.onupgradeneeded = () => req.result.createObjectStore('queue');
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error ?? new Error('IndexedDB unavailable'));
-      });
-    return this.db;
-  }
+  private readonly kept = new KeptDb('citybloom-reports', (db) => void db.createObjectStore('queue'));
 
   async load(): Promise<Report[]> {
-    const db = await this.open();
-    return new Promise((resolve) => {
-      const req = db.transaction('queue', 'readonly').objectStore('queue').get('pending');
-      req.onsuccess = () => resolve(Array.isArray(req.result) ? (req.result as Report[]) : []);
-      req.onerror = () => resolve([]);
-    });
+    const got: unknown = await this.kept
+      .use((db) => inStore<unknown>(db, 'queue', 'readonly', (s) => s.get('pending')))
+      .catch(() => null);
+    return Array.isArray(got) ? (got as Report[]) : [];
   }
 
   async save(list: Report[]): Promise<void> {
-    const db = await this.open();
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction('queue', 'readwrite');
-      tx.objectStore('queue').put(list, 'pending');
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
+    await this.kept
+      .use((db) => inStore(db, 'queue', 'readwrite', (s) => s.put(list, 'pending')))
+      .catch(() => undefined);
   }
 }
 

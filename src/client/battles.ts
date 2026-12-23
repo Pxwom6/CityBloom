@@ -17,6 +17,7 @@ import { IS_TEST_BUILD } from '../config';
 import type { BattleJob, BattleJobReply } from './battleWorker';
 import type { LiveAttack, LiveRunnerHandlers, LiveRunnerPort } from './liveBattles';
 import { decodeSave, encodeSave } from './saves';
+import { inStore, withDb } from './idb';
 import { reportProblem } from './reports';
 
 /**
@@ -41,22 +42,12 @@ function openWarDb(): Promise<IDBDatabase> {
   });
 }
 
-async function tx<T>(
+function tx<T>(
   mode: IDBTransactionMode,
   fn: (s: IDBObjectStore) => IDBRequest<T>,
   store: string,
 ): Promise<T> {
-  const db = await openWarDb();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const t = db.transaction(store, mode);
-      const req = fn(t.objectStore(store));
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('IndexedDB request failed'));
-    });
-  } finally {
-    db.close();
-  }
+  return withDb(openWarDb, (db) => inStore(db, store, mode, fn));
 }
 
 /** A battle kept for watching again. */
@@ -203,6 +194,8 @@ export interface AwayHost {
    */
   fetchSave?(slot: number): Promise<SaveFile>;
   postBattle?(slot: number, input: BattleInput, away: boolean): Promise<BattleSent>;
+  /** Is the region there to ask? A force that arrives while the connection is down waits for it. */
+  reachable?(): boolean;
   /** Why a friend's city can't be raided now (M36: the region's daily limit, its shield), or null. */
   mayStrike?(slot: number): string | null;
   /** Call a force home without a battle, saying why. */
@@ -385,6 +378,12 @@ export class AwayBattles {
         // away, and then the force comes home without one); with no word, it asks again later with
         // the same battle (one of each force's: the region and the friend know it by its id).
         if (!this.host.fetchSave || !this.host.postBattle) throw new Error('Not in the region');
+        // (Asked all the same, three tries were gone in three seconds, and the force stood before the
+        // friend's city till it gave up and came home without a battle or a word.)
+        if (this.host.reachable && !this.host.reachable()) {
+          this.waitUntil.set(expedition, performance.now() + 2_000);
+          return;
+        }
         let rec = await loadBattle(awayBattleId(city.seed, expedition));
         if (rec && (rec.expedition !== expedition || rec.postTo !== n.slot)) rec = null;
         if (!rec) {
@@ -504,6 +503,7 @@ export class AwayBattles {
         this.failed.set(expedition, (this.failed.get(expedition) ?? 0) + 1);
     } catch {
       this.failed.set(expedition, (this.failed.get(expedition) ?? 0) + 1);
+      this.waitUntil.set(expedition, performance.now() + 2_000);
     } finally {
       this.scoutingJobs.delete(id);
       this.busy.delete(expedition);

@@ -255,14 +255,18 @@ export class People implements LifePart {
     if (!f) return this.due.clear();
     this.askedAt = now;
     this.due.delete(personKey(f.id));
-    void this.ask(f.id.home).then((facts) => {
-      // (Let go of, or another city, by the time the answer came.)
-      if (!this.followed.includes(f)) return;
-      const here = !f.gone;
-      review(this.town, f, facts, this.tick, this.followed);
-      if (here && f.gone) this.sayGone(f);
-      this.game.notify();
-    });
+    void this.ask(f.id.home).then(
+      (facts) => {
+        // (Let go of, or another city, by the time the answer came.)
+        if (!this.followed.includes(f)) return;
+        const here = !f.gone;
+        review(this.town, f, facts, this.tick, this.followed);
+        if (here && f.gone) this.sayGone(f);
+        this.game.notify();
+        // (No word from their home: it is asked again in its turn.)
+      },
+      () => undefined,
+    );
   }
 
   private async ask(id: number): Promise<HomeFacts | null> {
@@ -297,7 +301,10 @@ export class People implements LifePart {
     // (The last looked at are the last to be forgotten.)
     if (h && this.homes.delete(id)) this.homes.set(id, h);
     if (!h || (!h.asking && performance.now() - h.at > STALE_MS))
-      void this.ask(id).then(() => this.game.notify());
+      void this.ask(id).then(
+        () => this.game.notify(),
+        () => undefined,
+      );
     return h?.facts ?? null;
   }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import {
   BIG_CITY,
   DEPTS,
@@ -12,7 +12,7 @@ import {
 import type { BudgetReport } from '../sim/protocol';
 import { formatMonth, shortMonthLabel } from '../sim/time';
 import { BarChart, LineChart } from './charts';
-import { formatMoney, useGameUpdates, useOneOrder } from './hooks';
+import { formatMoney, useAsked, useGameUpdates, useOneOrder } from './hooks';
 import { Slider } from './Slider';
 
 type Tab = 'overview' | 'taxes' | 'funding' | 'loans' | 'history';
@@ -80,22 +80,15 @@ function BigCityNote({ factor }: { factor: number }) {
 export function BudgetPanel() {
   const game = useGameUpdates(250);
   const [tab, setTab] = useState<Tab>('overview');
-  const [b, setB] = useState<BudgetReport | null>(null);
   const order = useOneOrder();
   const open = game.panel === 'budget';
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    const load = () => void game.client.query<BudgetReport>({ type: 'budget' }).then((r) => live && setB(r));
-    load();
-    const t = setInterval(load, 700);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [open, game]);
+  const [changes, setChanges] = useState(0);
+  const refresh = () => setChanges((n) => n + 1);
+  const b = useAsked<BudgetReport>(game, open ? { type: 'budget' } : null, 700, {
+    again: changes,
+    failed: () => game.noAnswer('budget'),
+  });
   if (!open || !b) return null;
-  const refresh = () => void game.client.query<BudgetReport>({ type: 'budget' }).then(setB);
   const keys = [...new Set([...Object.keys(b.month), ...Object.keys(b.projection)])].sort();
   const rows = keys.map((k) => [k, b.month[k] ?? 0, b.projection[k]] as [string, number, number | undefined]);
   const income = rows.filter((r) => (r[2] ?? r[1]) > 0 || (r[2] === undefined && r[1] > 0));

@@ -77,6 +77,25 @@ describe('district policies (M21)', () => {
     expect(Math.abs(link(sim) / link(control) - 1)).toBeLessThan(0.05);
   });
 
+  it('a road taken up while people and goods are finding their ways doesn’t stop the city’s traffic', () => {
+    const sim = newSim({ seed: 'goods' });
+    const t = freightTown(sim);
+    const at = (dx: number, dz: number) => ({ x: t.c.x + dx, z: t.c.z + dz });
+    const homes = district(sim, 'Hometown', at(130, 0), at(270, 0), 130);
+    expect(
+      sim.dispatch({ type: 'setDistrictPolicy', district: homes, policy: 'heavyTrafficBan', on: true }).ok,
+    ).toBe(true);
+    road(sim, [at(45, 0), at(45, 120)]);
+    // (A round takes four minutes of every other hour, from half past.)
+    sim.advance(4 * TICKS_PER_MONTH);
+    while (sim.tick % 120 !== 32) sim.step();
+    const seg = sim.net.nearestSegment(at(45, 80), 3)!.seg;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: seg } }).ok).toBe(true);
+    expect(() => sim.advance(10)).not.toThrow();
+    expect(sim.state.traffic.size).toBeGreaterThan(5);
+    expect(sim.state.traffic.has(seg)).toBe(false);
+  });
+
   it('recycling in one district: less garbage there, the same elsewhere, at its share of the cost', () => {
     const sim = newSim({ seed: 'recyc' });
     serveTown(sim);

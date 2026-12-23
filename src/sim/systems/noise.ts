@@ -11,7 +11,8 @@ import { DMath } from '../dmath';
  * Noise (M23), DESIGN.md §3.24: a raster (GRID_RES², 0..1) of the loudest thing heard at each cell.
  * An airport is loud along its runway's line, where planes climb out and come in, and less so to
  * the side; motorways and the regional highway hum in proportion to their traffic; heavy industry
- * clanks next door. Derived, not saved: rebuilt every few game hours (`sim.noise()`).
+ * clanks next door. Derived, not saved: rebuilt every few game hours for the map (`sim.noise()`), and as
+ * its sources change for homes' moods (`sim.loudness()`).
  */
 export const NOISE = {
   /** Noise at the runway, fading along its line to the airport's `noise` reach and to a third of that across it. */
@@ -31,7 +32,8 @@ export const NOISE = {
 
 const LOUD_ROADS = new Set(['motorway', 'highway']);
 
-export function computeNoise(sim: Sim): Float32Array {
+/** `all` false leaves out what no home minds: industry alone never reaches `NOISE.threshold`. */
+export function computeNoise(sim: Sim, all = true): Float32Array {
   const s = sim.state;
   const out = new Float32Array(GRID_RES * GRID_RES);
   const stamp = (x0: number, z0: number, reach: number, value: (x: number, z: number) => number) => {
@@ -107,7 +109,7 @@ export function computeNoise(sim: Sim): Float32Array {
         return d >= n.reach ? 0 : n.level * (1 - d / n.reach);
       });
   }
-  for (const b of s.buildings.values()) {
+  for (const b of all ? s.buildings.values() : []) {
     if (b.zone !== ZONE_I || b.state !== BState.Active || b.wealth !== 0) continue;
     stamp(b.x, b.z, NOISE.industryReach, (x, z) => {
       const d = DMath.hypot(x - b.x, z - b.z);

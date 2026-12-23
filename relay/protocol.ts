@@ -338,16 +338,20 @@ export type ClientMsg =
       create?: CreateRoom;
       /**
        * Coming back after a dropped connection: who, the proof, and the last event received (-2: this
-       * page has no city yet, send a snapshot).
+       * page has no city yet, send a snapshot), and how far the room had let this game run.
        */
-      rejoin?: { id: number; secret: string; seq: number };
+      rejoin?: { id: number; secret: string; seq: number; allow?: number };
     }
   /** A command for the room to order; `ref` comes back with its result. */
   | { t: 'cmd'; ref: number; cmd: { type: string } & Record<string, unknown> }
   /** The pacer moves time on: sims may run to `allow`. */
   | { t: 'clock'; allow: number }
-  /** How far this player's game has got, new hourly checksums, and whether it's in front. */
-  | { t: 'status'; tick: number; visible: boolean; sums?: [number, string][] }
+  /**
+   * How far this player's game has got, new hourly checksums, and whether it's in front. `copy` is the
+   * snapshot its city came from (`SnapshotMeta.seq`; -2: none), so that what it said of the city it had
+   * isn't taken for the fresh one the room has just sent it.
+   */
+  | { t: 'status'; tick: number; visible: boolean; sums?: [number, string][]; copy?: number }
   /** A snapshot part (the city at a settle event, or the first upload). */
   | { t: 'snap'; meta: SnapshotMeta; part: number; data: string }
   | { t: 'speed'; speed: Speed }
@@ -704,7 +708,12 @@ export function parseClientMsg(raw: string): ClientMsg | null {
           !isInt(r.seq, -2, 1e12)
         )
           return null;
-        out.rejoin = { id: r.id, secret: r.secret, seq: r.seq };
+        out.rejoin = {
+          id: r.id,
+          secret: r.secret,
+          seq: r.seq,
+          ...(isInt(r.allow, 0, 1e12) ? { allow: r.allow } : {}),
+        };
       }
       return out;
     }
@@ -726,6 +735,10 @@ export function parseClientMsg(raw: string): ClientMsg | null {
           if (!Array.isArray(s) || !isInt(s[0], 0, 1e12) || typeof s[1] !== 'string' || s[1].length > 40)
             return null;
         out.sums = m.sums as [number, string][];
+      }
+      if (m.copy !== undefined) {
+        if (!isInt(m.copy, -2, 1e12)) return null;
+        out.copy = m.copy as number;
       }
       return out;
     }

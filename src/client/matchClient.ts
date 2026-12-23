@@ -387,7 +387,7 @@ export class MatchClient implements MatchSink {
     if (s.mode === 'race' && this.reached === undefined && population >= s.target && this.clockOn) {
       this.reached = tick;
       // Said at once, not at the next report: the first to the target ends the match.
-      void this.link?.reportNow();
+      void this.link?.reportNow().catch(() => undefined);
     }
     if (this.clockOn && tick >= this.endTick) void this.sendFinal();
   }
@@ -411,6 +411,8 @@ export class MatchClient implements MatchSink {
       );
       await this.link.reportNow(true);
       this.host.log?.('last report sent');
+    } catch {
+      // (The city couldn't answer: asked again with the next frame.)
     } finally {
       this.finalGoing = false;
     }

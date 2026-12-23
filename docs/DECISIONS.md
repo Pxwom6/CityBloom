@@ -3572,3 +3572,12 @@ version 35; everything new in the state is absent until it is first used, so an 
 - *Islands may be as little as 38 % land* (the others 55 %): the sea is the point. Causeways stand above most floods.
 - *The look follows the climate, not the land*, so a player's own maps get it too.
 - *Flash floods have dice of their own*, by city and tick, and run down the dry riverbeds only.
+
+**The new lands, played** (seven towns from nothing through the interface, by somebody who hadn't built them)
+- *A pier goes on where a street ends at the shore.* Piers faced sideways from the road only, and a beginner's street to
+  the beach was refused 34 times over.
+- *Each land's own thing comes in the first session*: the ferry pier at 800 residents for $10,000 (was 2,000 and $14,000),
+  the oil well at 800 for $20,000 (was 10,000 and $36,000), pumping half as much again so that it pays for itself in one
+  to two years. The place tool says what a spot would pay before it is bought.
+- *Tough on the desert keeps its prices.* It looked twice as hard as the river, but over nine seeds the difference was the
+  order of building: a clinic and a fire station when the advisors ask, and the two come out level.

@@ -5,8 +5,10 @@
  * room). Every model is checked in a worker before it is kept, wherever it came from.
  */
 import type { BakedModel } from '../models/baked';
-import { CUSTOM, type CustomProblem, type CustomTarget } from '../models/customCheck';
+import { BUILD_ID } from '../config';
+import { CUSTOM, targetId, type CustomProblem, type CustomTarget } from '../models/customCheck';
 import { CIVIC, LOOK_HASH } from '../data/civic';
+import { makeOwn } from './makeOwn';
 import { checkModelFile, modelHash } from './modelCheck';
 import { cleanCityName } from '../../relay/protocol';
 import { KeptDb, inStore } from './idb';
@@ -19,8 +21,14 @@ export interface StoredModel {
   size: { w: number; d: number };
   /** Triangles it draws: what else it fits within budget (`fitsTarget`). */
   tris: number;
+  /** Its file; for one made in the builder, its recipe's text. */
   bytes: Uint8Array;
   baked: BakedModel;
+  /**
+   * Made in the builder: `bytes` are its recipe, and this the version of the game that made `baked` of it (the
+   * kit may make another's a little differently, so a newer version makes it again).
+   */
+  kit?: string;
   /** Imported by this player (shown in My Buildings); otherwise a friend's. */
   mine: boolean;
   added: number;
@@ -31,8 +39,14 @@ export interface SavedModel {
   hash: string;
   name: string;
   target: CustomTarget;
-  glb: string;
+  /** The file, as base64; */
+  glb?: string;
+  /** or, made in the builder, its recipe's text: a few kilobytes, and no name of the player's with it. */
+  recipe?: string;
 }
+
+/** What a builder's building is called where its maker's own name for it isn't known. */
+export const NAMELESS = 'Built from pieces';
 
 /**
  * Base64 of models a region's copy of a city may carry (M46): visitors see them, and the copy stays
@@ -68,6 +82,12 @@ export function cleanTarget(raw: unknown): CustomTarget | null {
     return { kind: 'look', def: t.def };
   return null;
 }
+
+/** The recipe of a building from the builder. */
+export const textOf = (m: Pick<StoredModel, 'bytes'>): string => new TextDecoder().decode(m.bytes);
+
+/** Longer than any recipe the builder makes (300 pieces are some 40,000 letters). */
+export const WORK_CHARS = 120_000;
 
 export function toBase64(bytes: Uint8Array): string {
   let s = '';
@@ -131,6 +151,55 @@ export class MyBuildings {
     );
     for (const m of all) this.models.set(m.hash, m);
     this.onChange?.();
+    // Buildings from the builder that an older game made: made again, one at a time, behind everything else.
+    for (const m of all) if (m.kit !== undefined && m.kit !== BUILD_ID) await this.again(m);
+  }
+
+  private async again(m: StoredModel): Promise<void> {
+    const r = await makeOwn(textOf(m), m.target);
+    // (One the kit can no longer make keeps what it was made into.)
+    const now = this.models.get(m.hash);
+    if (now) await this.put({ ...now, kit: BUILD_ID, ...('why' in r ? {} : r) });
+  }
+
+  /**
+   * A building from the builder: made of its recipe's text and kept under the text's own hash. `null` when it
+   * can't be made.
+   */
+  async addRecipe(
+    text: string,
+    name: string,
+    target: CustomTarget,
+    mine = true,
+  ): Promise<StoredModel | null> {
+    const bytes = new TextEncoder().encode(text);
+    const hash = await modelHash(bytes);
+    const had = this.models.get(hash);
+    if (had && (had.mine || !mine)) {
+      if (mine && (had.name !== name || targetId(had.target) !== targetId(target)))
+        await this.put({ ...had, name: cleanModelName(name), target });
+      return this.models.get(hash)!;
+    }
+    const r = await makeOwn(text, target);
+    if ('why' in r) {
+      console.warn(`A building of the builder’s wasn’t made: ${r.why}`);
+      return null;
+    }
+    const model: StoredModel = {
+      hash,
+      name: cleanModelName(name),
+      target,
+      size: r.size,
+      tris: r.tris,
+      bytes,
+      baked: r.baked,
+      kit: BUILD_ID,
+      mine: mine || !!had?.mine,
+      added: Date.now(),
+    };
+    await this.put(model);
+    if (!model.mine) await this.trimFriends();
+    return model;
   }
 
   /** A model couldn't be put away (the device is full, say): it is here only until the page closes. */
@@ -145,7 +214,7 @@ export class MyBuildings {
     this.onChange?.();
   }
 
-  /** The player's own models, newest first. */
+  /** The player's own models, newest first: files brought in, and buildings from the builder. */
   list(): StoredModel[] {
     return [...this.models.values()].filter((m) => m.mine).sort((a, b) => b.added - a.added);
   }
@@ -229,9 +298,10 @@ export class MyBuildings {
 
   /**
    * The models a city's buildings wear, as its save carries them; with `maxChars`, only as many as fit
-   * in that much base64 (smallest first: a region's copy of the city must stay within its cap).
+   * in that much base64 (smallest first: a region's copy of the city must stay within its cap), and without
+   * `recipes`, none from the builder (a region's visitors see the game's own look in their place for now).
    */
-  forSave(hashes: Iterable<string>, maxChars = Infinity): SavedModel[] {
+  forSave(hashes: Iterable<string>, maxChars = Infinity, recipes = true): SavedModel[] {
     const out: SavedModel[] = [];
     const list = [...new Set(hashes)]
       .map((h) => this.models.get(h))
@@ -239,6 +309,10 @@ export class MyBuildings {
       .sort((a, b) => a.bytes.length - b.bytes.length);
     let chars = 0;
     for (const m of list) {
+      if (m.kit !== undefined) {
+        if (recipes) out.push({ hash: m.hash, name: '', target: m.target, recipe: textOf(m) });
+        continue;
+      }
       const glb = toBase64(m.bytes);
       if (chars + glb.length > maxChars) break;
       chars += glb.length;
@@ -260,6 +334,12 @@ export class MyBuildings {
       if (Date.now() - start > FRIENDS_KEPT.adoptMs) break;
       if (typeof raw?.hash !== 'string' || !LOOK_HASH.test(raw.hash) || this.models.has(raw.hash)) continue;
       const target = cleanTarget(raw.target);
+      if (target && typeof raw.recipe === 'string') {
+        if (raw.recipe.length > WORK_CHARS) continue;
+        if ((await modelHash(new TextEncoder().encode(raw.recipe))) !== raw.hash) continue;
+        if (await this.addRecipe(raw.recipe, NAMELESS, target, false)) n++;
+        continue;
+      }
       if (!target || typeof raw.glb !== 'string' || raw.glb.length > (CUSTOM.maxBytes * 4) / 3 + 8) continue;
       let bytes: Uint8Array;
       try {

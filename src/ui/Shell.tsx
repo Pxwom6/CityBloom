@@ -2,7 +2,7 @@ import type { ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
 import type { Screen } from '../game';
 import { useGame, useGameUpdates } from './hooks';
-import { IconBook, IconChat, IconTerrain, IconTrophy } from './icons';
+import { IconBook, IconBuild, IconChat, IconTerrain, IconTrophy } from './icons';
 import { OnItsWay, useLater } from './Later';
 import { BigCityCard, useSlots } from './menus/common';
 import { LoadScreen, SaveScreen } from './menus/Saves';
@@ -12,7 +12,7 @@ import { MenuScreen, type Tint } from './menus/kit';
 import { IconFriends, IconStopwatch } from './menus/playIcons';
 import { SettingsScreen } from './menus/Settings';
 import { IconBug } from './menus/SettingsIcons';
-import { SCREENS } from './parts';
+import { BUILDER, SCREENS } from './parts';
 
 export { Segmented, Check } from './menus/common';
 export { menuSubFromHistory } from './menus/MainMenu';
@@ -81,6 +81,24 @@ function LaterScreen({ screen }: { screen: Screen }) {
   );
 }
 
+/** The builder fills the screen: a building needs the room, on a phone above all. */
+function BuilderHere() {
+  const game = useGame();
+  const here = useLater(BUILDER);
+  if (here) return <here.BuilderScreen />;
+  return (
+    <MenuScreen
+      icon={IconBuild}
+      tint="orange"
+      title="Builder"
+      testid="builder-waiting"
+      back={() => game.closeScreen()}
+    >
+      <OnItsWay part={BUILDER} />
+    </MenuScreen>
+  );
+}
+
 /** Main menu, new-game screen, pause menu (a city's: `Pause`), save/load screens and settings. */
 export function Shell({ Pause }: { Pause?: ComponentType }) {
   const game = useGameUpdates(100);
@@ -110,6 +128,7 @@ export function Shell({ Pause }: { Pause?: ComponentType }) {
       {screen === 'load' && <LoadScreen />}
       {screen === 'settings' && <SettingsScreen />}
       {LATER_SCREENS[screen] && <LaterScreen key={screen} screen={screen} />}
+      {screen === 'builder' && <BuilderHere />}
       <BigCityCard />
     </div>
   );

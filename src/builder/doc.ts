@@ -1,4 +1,5 @@
 import { RECIPE_LIMITS, type Recipe, type Use } from '../models/kit/recipe';
+import { plotRoom } from '../models/plotRoom';
 import { shapeOf } from './shapes';
 
 /** The building being made: every step of it, for undo and redo, and how much room is left. */
@@ -63,11 +64,6 @@ export class History {
 export const madeOf = (uses: readonly Use[]): number =>
   uses.reduce((s, u) => s + (u.row?.[0] ?? 1) * (u.up?.[0] ?? 1), 0);
 
-/** A plot's triangles, at most: more than a file brought in may have on the same plot, since the kit's own
- * distant versions keep it cheap from afar. */
-export const roomFor = (w: number, d: number): number =>
-  Math.round(Math.min(6_000, 1_200 + w * d * 3.6) / 100) * 100;
-
 export interface Meter {
   tris: number;
   most: number;
@@ -77,7 +73,7 @@ export interface Meter {
 
 export function meterOf(r: Recipe): Meter {
   const tris = r.pieces.reduce((s, u) => s + shapeOf(u).tris, 0);
-  const most = roomFor(r.w, r.d);
+  const most = plotRoom(r.w, r.d);
   return {
     tris,
     most,

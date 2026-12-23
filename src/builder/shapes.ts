@@ -35,8 +35,10 @@ export interface Shape {
 export interface Wall {
   /** Which way it looks, in eighths, as a piece on it is turned. */
   turn: number;
-  /** How far its plane lies from the middle of the plot, the way it looks. */
+  /** How far its plane lies from the middle of the plot, the way it looks (at the ground, if it leans). */
   c: number;
+  /** How much further in it is for each metre up: a windmill's tower narrows. */
+  lean: number;
   /** Its reach along itself (`along`) and up. */
   u0: number;
   u1: number;
@@ -46,6 +48,10 @@ export interface Wall {
   /** Its triangles in (u, y): what is wall and what is the air beside a gable. */
   tris: number[];
 }
+
+/** Where a wall's plane is at a height. */
+export const planeAt = (w: Pick<Wall, 'c'> & { lean?: number }, y: number): number =>
+  w.c - (w.lean ?? 0) * Math.max(0, y);
 
 /** A level face something can stand on. */
 export interface Top {
@@ -270,14 +276,15 @@ function findFaces(u: Use): Faces {
           g.z1 = Math.max(g.z1, q[k + 2]!);
           g.tris.push(q[k]!, q[k + 2]!);
         }
-      } else if (Math.abs(up) < 0.05) {
+      } else if (up > -0.05 && up < 0.16) {
         const a = Math.atan2(-nx, -nz) / EIGHTH;
         const turn = wrap8(a);
         if (Math.abs(a - Math.round(a)) > 0.09) continue;
         const [fx, fz] = facing(turn);
         const [ax, az] = along(turn);
-        const off = fx * q[0]! + fz * q[2]!;
-        const key = `${turn}:${Math.round(off * 20)}`;
+        const lean = up < 0.02 ? 0 : up / Math.sqrt(1 - up * up);
+        const off = fx * q[0]! + fz * q[2]! + lean * q[1]!;
+        const key = `${turn}:${Math.round(off * 20)}:${Math.round(lean * 20)}`;
         let g = walls.get(key);
         if (!g)
           walls.set(
@@ -285,6 +292,7 @@ function findFaces(u: Use): Faces {
             (g = {
               turn,
               c: off,
+              lean,
               u0: Infinity,
               u1: -Infinity,
               y0: Infinity,

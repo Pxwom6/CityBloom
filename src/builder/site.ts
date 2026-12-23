@@ -1,4 +1,4 @@
-import { SNAP, type Recipe, type Setting, type Use } from '../models/kit/recipe';
+import { readSettings, SNAP, type Recipe, type Setting, type Use } from '../models/kit/recipe';
 import {
   along,
   boxesMeet,
@@ -10,6 +10,7 @@ import {
   inTris,
   onWall,
   pieceOf,
+  planeAt,
   settingsOf,
   type Box,
   type Top,
@@ -52,10 +53,15 @@ export function topsOf(uses: readonly Use[]): OnTop[] {
 }
 
 /** A place on a wall, in the building's space. */
-export function pointOn(w: Pick<Wall, 'turn' | 'c'>, u: number, y: number): [number, number, number] {
+export function pointOn(
+  w: Pick<Wall, 'turn' | 'c'> & { lean?: number },
+  u: number,
+  y: number,
+): [number, number, number] {
   const [nx, nz] = facing(w.turn);
   const [ax, az] = along(w.turn);
-  return [nx * w.c + ax * u, y, nz * w.c + az * u];
+  const c = planeAt(w, y);
+  return [nx * c + ax * u, y, nz * c + az * u];
 }
 
 const hangs = (u: Use) => pieceOf(u).sits === 'wall';
@@ -99,7 +105,7 @@ export function hungOn(uses: readonly Use[], w: Wall, skip?: (i: number) => bool
   uses.forEach((v, i) => {
     if (!hangs(v) || skip?.(i) || (v.turn ?? 0) !== w.turn) return;
     const [nx, nz] = facing(w.turn);
-    if (Math.abs(v.at[0] * nx + v.at[2] * nz - w.c) > 0.12) return;
+    if (Math.abs(v.at[0] * nx + v.at[2] * nz - planeAt(w, v.at[1])) > 0.12) return;
     const r = onWall(v);
     if (r.u1 < w.u0 || r.u0 > w.u1 || r.y1 < w.y0 || r.y0 > w.y1) return;
     out.push({ i, ...r });
@@ -143,12 +149,12 @@ export function hostOf(uses: readonly Use[], i: number): number {
     uses.forEach((v, k) => {
       if (k === i) return;
       for (const w of facesOf(v).walls) {
-        if (w.turn !== (u.turn ?? 0) || Math.abs(w.c - c) > 0.12) continue;
+        if (w.turn !== (u.turn ?? 0) || Math.abs(planeAt(w, u.at[1]) - c) > 0.12) continue;
         // (A sign may stand over the top of its wall, an awning hang off its end.)
         const du = Math.max(w.u0 - mu, mu - w.u1, 0);
         const dy = Math.max(w.y0 - my, my - w.y1, 0);
         if (du > 0.6 || dy > 0.8) continue;
-        const off = du + dy + Math.abs(w.c - c) + w.area * 1e-4;
+        const off = du + dy + Math.abs(planeAt(w, u.at[1]) - c) + w.area * 1e-4;
         if (off < least) [least, best] = [off, k];
       }
     });
@@ -243,7 +249,8 @@ export function inTheWay(uses: readonly Use[], b: Box, gap: number, skip?: (i: n
   return n;
 }
 
+/** (Kept as the kit reads them: a size on its own steps.) */
 export const withSetting = (u: Use, change: Record<string, Setting>): Use => ({
   ...u,
-  o: { ...settingsOf(u), ...change },
+  o: readSettings(pieceOf(u), { ...settingsOf(u), ...change }),
 });

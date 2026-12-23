@@ -40,7 +40,9 @@ import {
 import { CIVIC, type CivicDef } from '../data/civic';
 import { roadsidePose } from '../sim/world/civic';
 import { ROAD_TYPES, isRail } from '../data/roads';
-import type { Game } from '../game';
+import type { BuilderState, Game } from '../game';
+import type { Recipe } from '../models/kit/recipe';
+import { BUILDER } from '../ui/parts';
 import type { ClientWorld } from './world';
 import type { Command, CommandResult } from '../sim/commands';
 import type { CameraPose, CameraPresetName } from '../render/camera';
@@ -208,6 +210,10 @@ export interface TestApi {
     inCity: string[];
     drawn: number;
   }>;
+  /** Pictures of these buildings as the builder draws them. */
+  drawRecipes(recipes: Recipe[], width: number, height: number): Promise<string[]>;
+  /** The builder's building, the piece in hand and where each is on the screen (null: it isn't open on one). */
+  getBuilder(): BuilderState | null;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
   /** Show a contextual tip, as its moment would (false: there is none by that name). */
   showTip(id: string): boolean;
@@ -1093,6 +1099,12 @@ export function installTestApi(game: Game): TestApi {
         stored: { wide: await list('wide'), orbit: await list('orbit') },
       };
     },
+    drawRecipes: async (recipes, width, height) => {
+      const out: string[] = [];
+      await (await BUILDER.load()).picturesOf(recipes, width, height, (i, p) => (out[i] = p));
+      return out;
+    },
+    getBuilder: () => game.builderProbe?.() ?? null,
     getMyBuildings: async () => {
       await game.buildings.ready;
       const inCity = game.looksInCity();

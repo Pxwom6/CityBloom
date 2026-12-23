@@ -66,7 +66,8 @@ export function scaled(u: Use, k: number): Use {
   const params = pieceOf(u).params;
   const out: Record<string, Setting> = {};
   for (const key of SIZES)
-    if (params[key]?.kind === 'size' && typeof o[key] === 'number') out[key] = o[key] * k;
+    if (params[key]?.kind === 'size' && typeof o[key] === 'number')
+      out[key] = Math.round(o[key] * k * 20) / 20;
   return withSetting(u, out);
 }
 
@@ -105,7 +106,7 @@ export function baysOf(w: Pick<OnWall, 'u0' | 'u1'>, wide: number, gap = 0.75): 
 }
 
 /** Set a piece on a wall, the middle of its foot at (u, y). */
-export const hang = (p: Use, w: Pick<OnWall, 'turn' | 'c'>, u: number, y: number): Use =>
+export const hang = (p: Use, w: Pick<OnWall, 'turn' | 'c'> & { lean?: number }, u: number, y: number): Use =>
   at(p, ...pointOn(w, u, y), w.turn);
 
 interface Spot {
@@ -643,13 +644,33 @@ function roofOn(uses: Use[], p: Use, prefer: number): Placed | null {
   const roof = fitOver(p, uses[i]!);
   const had = overBody(uses, i);
   if (had < 0 || isBody(uses[had]!)) return { pieces: [...uses, roof], i: uses.length };
-  // The old one goes, and what stood on it is set down on the new.
+  return newRoof(uses, had, roof);
+}
+
+/** One roof in another's place: what stood on the old one is set down on the new. */
+export function newRoof(uses: readonly Use[], had: number, roof: Use): Placed {
   const on = uses.map((_, k) => (hostOf(uses, k) === had ? k : -1)).filter((k) => k >= 0);
   const kept = uses.map((u, k) => (k === had ? roof : u));
   const out = kept.map((u, k) => (on.includes(k) ? reseat(kept, k) : u));
   const gone = new Set(on.filter((k) => pieceOf(uses[k]!).sits === 'wall'));
   const list = out.filter((_, k) => !gone.has(k));
   return { pieces: list, i: list.indexOf(roof) };
+}
+
+/** The roof this one was put down on top of, if there is one: two roofs on one body are one too many. */
+export function roofUnder(uses: readonly Use[], i: number): number {
+  const u = uses[i]!;
+  const lies = (v: Use) => /cap$/.test(fitOf(v) ?? '');
+  if (!lies(u)) return -1;
+  const b = boxOf(u);
+  return uses.findIndex((v, k) => {
+    if (k === i || !lies(v) || Math.abs(v.at[1] - u.at[1]) > 0.3) return false;
+    const c = boxOf(v);
+    const over =
+      Math.max(0, Math.min(b.x1, c.x1) - Math.max(b.x0, c.x0)) *
+      Math.max(0, Math.min(b.z1, c.z1) - Math.max(b.z0, c.z0));
+    return over > (c.x1 - c.x0) * (c.z1 - c.z0) * 0.55;
+  });
 }
 
 /** Set down again where it stands, on whatever is under it now. */

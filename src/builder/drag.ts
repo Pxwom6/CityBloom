@@ -22,6 +22,7 @@ import {
   facesOf,
   facing,
   pieceOf,
+  planeAt,
   settingsOf,
   shapeOf,
   snap,
@@ -136,7 +137,7 @@ function onAWall(r: Recipe, g: Grip, u: Use, ray: Ray, eye: Eye, pull: number): 
     const c = hit.at[0] * nx + hit.at[2] * nz;
     wall =
       all
-        .filter((w) => w.i === hit.i && w.turn === turn && Math.abs(w.c - c) < 0.4)
+        .filter((w) => w.i === hit.i && w.turn === turn && Math.abs(planeAt(w, hit.at[1]) - c) < 0.4)
         .sort((a, b) => Math.abs(a.c - c) - Math.abs(b.c - c))[0] ?? null;
     if (wall) {
       const [ax, az] = along(turn);
@@ -151,7 +152,7 @@ function onAWall(r: Recipe, g: Grip, u: Use, ray: Ray, eye: Eye, pull: number): 
       if (nx * eye[0] + nz * eye[1] < 0.12) continue;
       const down = nx * ray.dir[0] + nz * ray.dir[2];
       if (Math.abs(down) < 1e-6) continue;
-      const t = (w.c - nx * ray.from[0] - nz * ray.from[2]) / down;
+      const t = (planeAt(w, (w.y0 + w.y1) / 2) - nx * ray.from[0] - nz * ray.from[2]) / down;
       if (t <= 0) continue;
       const [ax, az] = along(w.turn);
       const [x, h, z] = [0, 1, 2].map((k) => ray.from[k]! + ray.dir[k]! * t) as [number, number, number];

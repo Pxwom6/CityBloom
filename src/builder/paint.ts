@@ -124,11 +124,14 @@ export function skinsOf(u: Use): { key: string; name: string; of: readonly strin
   );
 }
 
-/** The pots a piece always uses. */
+/** The pots a piece always uses, its edges last. */
 export function fixedRoles(u: Use): Role[] {
   const chosen = new Set(skinsOf(u).map((s) => s.role));
   const seen = new Set(shapeOf(u).parts.map((p) => p.role));
-  return POTS.map((p) => p.role).filter((r) => seen.has(r) && !chosen.has(r));
+  const edge = (r: Role) => Number(r === 'trim' || r === 'frame');
+  return POTS.map((p) => p.role)
+    .filter((r) => seen.has(r) && !chosen.has(r))
+    .sort((a, b) => edge(a) - edge(b));
 }
 
 /** Every pot the building uses, and by how many pieces. */

@@ -9,6 +9,7 @@ import {
   keepIn,
   overBody,
   reseat,
+  restAt,
   roofOf,
   scaled,
   STOREY,
@@ -31,7 +32,19 @@ import {
   withSetting,
   type OnWall,
 } from './site';
-import { along, boxOf, facesOf, facing, onWall, pieceOf, settingsOf, shapeOf, snap, wrap8 } from './shapes';
+import {
+  along,
+  boxOf,
+  facesOf,
+  facing,
+  onWall,
+  pieceOf,
+  planeAt,
+  settingsOf,
+  shapeOf,
+  snap,
+  wrap8,
+} from './shapes';
 
 /**
  * What the builder's buttons do to a building: each takes the pieces as they are and gives back new ones, with
@@ -62,9 +75,11 @@ export function wallOf(uses: readonly Use[], i: number, host = hostOf(uses, i)):
   const turn = u.turn ?? 0;
   const [nx, nz] = facing(turn);
   const c = u.at[0] * nx + u.at[2] * nz;
+  const y = u.at[1];
   let best: OnWall | null = null;
   for (const w of facesOf(uses[host]!).walls)
-    if (w.turn === turn && (!best || Math.abs(w.c - c) < Math.abs(best.c - c))) best = { ...w, i: host };
+    if (w.turn === turn && (!best || Math.abs(planeAt(w, y) - c) < Math.abs(planeAt(best, y) - c)))
+      best = { ...w, i: host };
   return best;
 }
 
@@ -150,7 +165,9 @@ function onNewWall(u: Use, before: ReturnType<typeof facesOf>['walls'], after: t
   const c = u.at[0] * nx + u.at[2] * nz;
   const at = u.at[0] * ax + u.at[2] * az;
   const near = (list: typeof before, to: number) =>
-    list.filter((w) => w.turn === turn).sort((a, b) => Math.abs(a.c - to) - Math.abs(b.c - to))[0];
+    list
+      .filter((w) => w.turn === turn)
+      .sort((a, b) => Math.abs(planeAt(a, u.at[1]) - to) - Math.abs(planeAt(b, u.at[1]) - to))[0];
   const w0 = near(before, c);
   if (!w0) return u;
   // The wall that was the k-th from outside is still the k-th.
@@ -532,6 +549,70 @@ export function takeApart(uses: readonly Use[], i: number): Changed {
       made.push(moved(one, ax * s, j * storey, az * s));
     }
   return { pieces: [...uses.slice(0, i), ...made, ...uses.slice(i + 1)], i };
+}
+
+/** A step to the side or up, as the player sees it (`eye`: from the building towards them). */
+export function nudge(
+  r: Recipe,
+  i: number,
+  right: number,
+  up: number,
+  eye: readonly [number, number],
+): Changed {
+  const uses = r.pieces;
+  const u = uses[i]!;
+  const step = 0.25;
+  let next: Use;
+  if (pieceOf(u).sits === 'wall') {
+    const w = wallOf(uses, i);
+    if (!w) return { pieces: [...uses], i };
+    const [ax, az] = along(w.turn);
+    const { box } = shapeOf(u);
+    const half = (box.x1 - box.x0) / 2;
+    const s = u.at[0] * ax + u.at[2] * az - right * step;
+    const y = u.at[1] + up * step;
+    const at = half * 2 >= w.u1 - w.u0 ? (w.u0 + w.u1) / 2 : Math.min(w.u1 - half, Math.max(w.u0 + half, s));
+    next = hang(
+      u,
+      w,
+      at,
+      Math.min(Math.max(w.y1 - 0.2, u.at[1]), Math.max(Math.min(w.y0 - box.y0, u.at[1]), y)),
+    );
+  } else {
+    // Along the plot's own sides, whichever is nearest to what the player sees as right and away.
+    const ahead =
+      Math.abs(eye[0]) > Math.abs(eye[1]) ? [-Math.sign(eye[0]), 0] : [0, -Math.sign(eye[1]) || 1];
+    const side = [-ahead[1]!, ahead[0]!];
+    const [dx, dz] = [side[0]! * right + ahead[0]! * up, side[1]! * right + ahead[1]! * up];
+    next = keepIn(r, moved(u, dx * step, 0, dz * step));
+    if (pieceOf(u).sits !== 'ground' || u.at[1] > 0.3) {
+      const alone = withDependants(uses, [i]);
+      if (!isRing(u) && fitOf(u) !== 'cap' && fitOf(u) !== 'roundcap' && !isBody(u))
+        next = { ...next, at: [next.at[0], restAt(uses, next, (k) => alone.has(k)), next.at[2]] };
+    }
+  }
+  return { pieces: tidyIn(r, change(uses, i, next)), i };
+}
+
+/** To the middle of what it is on. */
+export function toMiddle(r: Recipe, i: number): Changed {
+  const uses = r.pieces;
+  const u = uses[i]!;
+  let next: Use;
+  if (pieceOf(u).sits === 'wall') {
+    const w = wallOf(uses, i);
+    if (!w) return { pieces: [...uses], i };
+    next = hang(u, w, (w.u0 + w.u1) / 2, u.at[1]);
+  } else {
+    const h = hostOf(uses, i);
+    const b = h >= 0 ? boxOf(uses[h]!) : { x0: 0, x1: 0, z0: u.at[2], z1: u.at[2] };
+    next = moved(u, (b.x0 + b.x1) / 2 - u.at[0], 0, (b.z0 + b.z1) / 2 - u.at[2]);
+    if (h >= 0 && !isBody(u) && !isRing(u) && !/cap$/.test(fitOf(u) ?? '')) {
+      const alone = withDependants(uses, [i]);
+      next = { ...next, at: [next.at[0], restAt(uses, next, (k) => alone.has(k)), next.at[2]] };
+    }
+  }
+  return { pieces: tidyIn(r, change(uses, i, next)), i };
 }
 
 // ---- floors

@@ -10,6 +10,7 @@ import { bakeModel } from './bake';
 import { CIVIC_BUDGETS } from './budgets';
 import { boxOf, inspectModel, type Box3, type ModelReport } from './check';
 import { parseGlb, type GlbFile, type GlbPart } from './glb';
+import { plotRoom } from './plotRoom';
 
 export const CUSTOM = {
   /** The biggest file the game takes. */
@@ -235,16 +236,18 @@ const isWar = (t: CustomTarget) => t.kind === 'look' && !!CIVIC.get(t.def)?.mili
 /**
  * Whether a model that passed the check for its own target passes for another too: the checks
  * depend on the target only through its site, its triangle budget and whether it's a military
- * building, so the same site, within that budget, and as much a war building as its own.
+ * building, so the same site, within that budget, and as much a war building as its own. (`kit`: it was made
+ * in the builder, whose budget is its plot's.)
  */
 export function fitsTarget(
-  m: { target: CustomTarget; size: { w: number; d: number }; tris: number },
+  m: { target: CustomTarget; size: { w: number; d: number }; tris: number; kit?: string },
   t: CustomTarget,
 ): boolean {
   if (t.kind === 'look' && !canHaveLook(t.def)) return false;
   const site = siteOf(t);
   if (!site || !fits(site.w, m.size.w) || !fits(site.d, m.size.d)) return false;
-  return isWar(t) === isWar(m.target) && m.tris <= budgetOf(t);
+  const most = m.kit === undefined ? budgetOf(t) : plotRoom(site.w, site.d);
+  return isWar(t) === isWar(m.target) && m.tris <= most * (m.kit === undefined ? 1 : 1.02);
 }
 
 /** Every target a model passes for: its own first, then the landmark and buildings of its size. */
@@ -252,6 +255,7 @@ export function targetsFor(m: {
   target: CustomTarget;
   size: { w: number; d: number };
   tris: number;
+  kit?: string;
 }): CustomTarget[] {
   const out: CustomTarget[] = [m.target];
   const same = (a: CustomTarget, b: CustomTarget) => targetId(a) === targetId(b);

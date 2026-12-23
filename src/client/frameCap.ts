@@ -13,6 +13,8 @@ export const SAVER_FPS = 30;
  * (dimmed behind the card) held to a frame every two seconds it takes ten seconds.
  */
 export const VIDEO_FPS = 0.5;
+/** Behind the builder, which covers all of it: enough for the page to go on by itself, and no more. */
+export const BEHIND_FPS = 1;
 /** A frame within this many ms of due is drawn (the screen's frames come a little early or late). */
 export const DUE_SLACK_MS = 4;
 

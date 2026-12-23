@@ -101,7 +101,8 @@ const newDraft = (building: string | null, first: string): Draft => ({
 
 export function SubmitScreen() {
   const game = useGameUpdates(500);
-  const mine = game.buildings.list();
+  // (Files: a building from the builder has none to send yet.)
+  const mine = game.buildings.list().filter((m) => m.kit === undefined);
   const first = mine[0]?.hash ?? '';
   const [tab, setTab] = useState<Tab>(game.submitDraft.tab);
   const [draft, setDraft] = useState(() => newDraft(game.submitDraft.building, first));

@@ -52,7 +52,7 @@ export interface SaveMeta {
    * The players' own models its buildings wear (M46), written by the page beside the city so it opens
    * anywhere with them: each checked again when the city opens. Older saves have none.
    */
-  models?: { hash: string; name: string; target: unknown; glb: string }[];
+  models?: { hash: string; name: string; target: unknown; glb?: string; recipe?: string }[];
   /** A weekly challenge city (M44): its week, and whether the challenge has ended (the load list's mark). */
   challenge?: { week: number; done: boolean };
   /** What its land is like (`ClimateId`), for its picture in the lists; written by the page. Older saves have none. */

@@ -394,11 +394,18 @@ goes on when you come back; shared cities, regions and matches carry on without 
 ### Your own buildings
 
 Make a building of your own and put it in your city: a landmark of 1×1 to 4×4 cells, or a new look for a
-building you place. **My buildings** (Tourism and landmarks → My buildings…, or main menu → **Create**) keeps
-them, and its **Workshop** walks you through it in five steps: pick what to make, make it (the prompt for an
-AI 3D tool written for you, or the basics in Blender), check it (what's wrong, why, and how to fix it), see it
-in a street by day and night, then place or share it. The guide, with a worked example:
-[docs/making-buildings.md](docs/making-buildings.md). Friends in a shared city see your buildings too.
+building you place. **Build your own** (main menu → **Create**, or Tourism and landmarks) is a builder made of toy
+bricks: pick a plot, one of twelve buildings to change, or **Surprise me**, then tap walls, windows, doors, roofs,
+trees and a giant duck on, and they go where they belong. Drag them about, make them bigger, paint them, add a
+floor. It works by touch on a phone and saves itself as you go.
+
+![Six buildings made in the builder on a phone, by touch alone](docs/screenshots/builder/made.jpg)
+
+**My buildings** keeps them. If you'd rather use a 3D program, its **Bring in a 3D file** tab walks you through it in
+five steps: pick what to make, make it (the prompt for an AI 3D tool written for you, or the basics in Blender),
+check it (what's wrong, why, and how to fix it), see it in a street by day and night, then place or share it. The
+guide, with a worked example: [docs/making-buildings.md](docs/making-buildings.md). Friends in a shared city see the
+ones you bring in; the ones from the builder are only yours for now, and show there as the game's own buildings.
 
 **Send it in**: a building from My buildings, or an idea from the main menu's **Send an idea** (a
 building, a feature, a fix, a scenario; a picture of the game if you like). You see exactly what goes

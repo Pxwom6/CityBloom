@@ -818,7 +818,9 @@ function one(seed: number, plot?: { w: number; d: number }): { recipe: Recipe; w
   const [bw, bd] = [Math.min(w, 28), Math.min(d, 26)];
   const kinds = KINDS.filter((k) => Math.min(w, d) >= k.least);
   const b = new Builder(r, bw, bd);
-  r.pick(kinds.length ? kinds : KINDS.slice(0, 1)).make(b);
+  // One kind after another, not by chance: numbers in a row never give the same kind twice running.
+  const from = kinds.length ? kinds : KINDS.slice(0, 1);
+  from[Math.abs(seed) % from.length]!.make(b);
   const set = r.pick(PAINT_SETS);
   const recipe: Recipe = {
     v: 1,

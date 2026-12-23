@@ -3,6 +3,9 @@
 You can make buildings of your own and put them in your city. This guide takes you from nothing to a
 building standing in your town. You don't need to have made a 3D model before.
 
+(The quickest way needs no guide: main menu → **Create** → **Build your own** puts one together from pieces
+inside the game. This guide is for bringing in a 3D file.)
+
 **What you can make**
 
 - **A landmark of your own**, on 1×1 up to 4×4 cells: a bandstand, a statue, a fountain, a folly, anything
@@ -21,7 +24,7 @@ building standing in your town. You don't need to have made a 3D model before.
 ## The Workshop, in five steps
 
 Open **My buildings** (the Tourism and landmarks button on the toolbar, then **My buildings…**) and choose
-the **Workshop** tab. It keeps your place if you close it.
+the **Bring in a 3D file** tab. It keeps your place if you close it.
 
 ### 1. Pick what to make
 

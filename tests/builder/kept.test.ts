@@ -14,13 +14,13 @@ import type { Recipe } from '../../src/models/kit/recipe';
  */
 
 /** The page's worker, made here: the real one's code, asked and answered in turn. */
-let asked: { onmessage: ((e: MessageEvent) => void) | null } | null = null;
+let answer: ((data: unknown) => void) | null = null;
 class WorkerHere {
   onmessage: ((e: MessageEvent) => void) | null = null;
   onerror: ((e: ErrorEvent) => void) | null = null;
   postMessage(m: unknown) {
     void import('../../src/client/designWorker').then(() => {
-      asked = this;
+      answer = (data) => this.onmessage?.({ data } as MessageEvent);
       (globalThis as unknown as { onmessage(e: { data: unknown }): void }).onmessage({ data: m });
     });
   }
@@ -33,7 +33,7 @@ const store = new Map<string, string>();
 beforeEach(() => {
   store.clear();
   vi.stubGlobal('Worker', WorkerHere);
-  vi.stubGlobal('postMessage', (data: unknown) => asked?.onmessage?.({ data } as MessageEvent));
+  vi.stubGlobal('postMessage', (data: unknown) => answer?.(data));
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => void store.set(k, v),

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { closeContextsAfterEach, newContext, openGame, watchErrors } from './helpers';
+import { blackShare, closeContextsAfterEach, newContext, openGame, watchErrors } from './helpers';
 import { findSpot, frames, screen } from './ui';
 
 closeContextsAfterEach();
@@ -86,7 +86,8 @@ test('a friend sees what is built in a shared city as soon as it stands, and nev
     return { x: l.x, z: l.z };
   });
   await frames(sam, 4);
-  await sam.screenshot({ path: 'test-results/builder-friend.png' });
+  const seen = await sam.screenshot({ path: 'test-results/builder-friend.png' });
+  expect(await blackShare(sam, seen)).toBeLessThan(0.02);
   const on = await screen(sam, at.x, at.z);
   await sam.mouse.click(on.x, on.y);
   await expect(sam.getByTestId('inspector-name')).toHaveText('Castle');

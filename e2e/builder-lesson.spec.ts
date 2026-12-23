@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { clickMain, closeContextsAfterEach, watchErrors } from './helpers';
+import { blackShare, clickMain, closeContextsAfterEach, watchErrors } from './helpers';
 import { answerTap, fingers, holdForSpot, insets, phone, phoneProblems, type Orient } from './phone';
 import { frames } from './ui';
 
@@ -98,6 +98,8 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await answerTap(page);
       await step('lessonDone');
       await expect(page.getByTestId('tutorial')).toContainText('3D file');
+      await frames(page, 3);
+      expect(await blackShare(page, await page.screenshot())).toBeLessThan(0.02);
       expect(
         await page.evaluate(
           () => window.__game!.getCivics().filter((c) => c.def === 'landmark2' && c.look).length,

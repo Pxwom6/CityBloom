@@ -1,7 +1,7 @@
 import type { Colour } from '../models/kit/colours';
 import type { Recipe, Setting } from '../models/kit/recipe';
 import type { Role } from '../models/roles';
-import { TILE, tileOfPiece, type Tile } from './catalogue';
+import { TILE, type Tile } from './catalogue';
 import {
   addFloor,
   bigger,
@@ -21,7 +21,7 @@ import {
 } from './change';
 import { hasRoom, History, meterOf, type Meter, type Step } from './doc';
 import { carry, grip, type Grip, type Held } from './drag';
-import { inSet, paintAll, paintOne, pour, type PaintSet } from './paint';
+import { inSet, nameOf, paintAll, paintOne, pour, type PaintSet } from './paint';
 import { autoPlace, isBody, newRoof, roofUnder, type Eye } from './place';
 import { baseOf, isBase, withSetting } from './site';
 import { cast, pieceOf, type Ray } from './shapes';
@@ -289,6 +289,6 @@ export class BuilderSession {
   /** What the piece in hand is called. */
   nameOf(i = this.i): string {
     const u = this.recipe.pieces[i];
-    return u ? (tileOfPiece(u.p)?.name ?? pieceOf(u).name) : '';
+    return u ? nameOf(u) : '';
   }
 }

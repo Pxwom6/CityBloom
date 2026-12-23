@@ -216,11 +216,10 @@
   align-self: center;
   max-width: calc(100% - 2rem);
 }
-/* The name of what is in hand: under the buttons, or sideways between them. */
+/* The name of what is in hand: under the buttons at the left, clear of the roofs, or sideways between them. */
 .bld .bld-chip {
-  left: 50%;
+  left: var(--in-left);
   top: calc(100% + 4px);
-  transform: translateX(-50%);
   min-height: 44px;
   padding: 0 1rem;
   border-radius: 22px;
@@ -239,6 +238,7 @@
 /* A small phone: the buttons stand closer together, with the name under them. */
 .bld .bld-desk[data-shape='wide'][data-tight] .bld-chip {
   position: absolute;
+  left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
 }
@@ -333,13 +333,46 @@
   background: var(--bld-paper);
 }
 .bld-desk[data-shape='tall'] .bld-bar {
-  padding: var(--space-1) var(--space-1) 2px;
+  grid-area: 3 / 1;
+  padding: 12px var(--space-1) 2px;
   border-radius: 22px 22px 0 0;
   border-bottom: 1px solid var(--bld-line);
 }
+.bld-desk[data-shape='tall'] .bld-bar button {
+  min-height: 50px;
+}
+/* (How high it is comes from the screen: src/builder/room.ts.) */
 .bld-desk[data-shape='tall'] .bld-under {
-  height: calc(11.2rem + var(--in-bottom));
+  grid-area: 4 / 1;
+  height: var(--under, 14rem);
   padding-bottom: var(--in-bottom);
+}
+.bld-desk[data-shape='tall'][data-looking='true'] .bld-under {
+  height: auto;
+}
+/* The tray's grip: pulled up, more room for the pieces. */
+.bld .bld-grip {
+  display: none;
+}
+.bld .bld-desk[data-shape='tall'] .bld-grip {
+  position: relative;
+  grid-area: 3 / 1;
+  align-self: start;
+  justify-self: center;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  width: 112px;
+  height: 44px;
+  margin-top: -32px;
+  padding-bottom: 3px;
+  touch-action: none;
+}
+.bld-grip i {
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: #868e95;
 }
 /* A panel runs on under the home bar, so what is cut off there is plainly more to scroll to. */
 .bld-desk[data-shape='tall'] .bld-panel {
@@ -391,13 +424,16 @@
 .bld-tiles::-webkit-scrollbar {
   display: none;
 }
-.bld-shelves[data-more='end'] {
+.bld-shelves[data-more='end'],
+.bld-parts[data-more='end'] {
   mask: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
 }
-.bld-shelves[data-more='start'] {
+.bld-shelves[data-more='start'],
+.bld-parts[data-more='start'] {
   mask: linear-gradient(270deg, #000 calc(100% - 28px), transparent);
 }
-.bld-shelves[data-more='both'] {
+.bld-shelves[data-more='both'],
+.bld-parts[data-more='both'] {
   mask: linear-gradient(90deg, transparent, #000 28px calc(100% - 28px), transparent);
 }
 .bld-shelves button,
@@ -431,7 +467,7 @@
 }
 .bld-desk[data-shape='tall'] .bld-tiles {
   grid-auto-flow: column;
-  grid-auto-columns: 92px;
+  grid-auto-columns: var(--card, 92px);
   overflow: auto hidden;
   touch-action: pan-x;
 }
@@ -440,6 +476,23 @@
   align-content: start;
   overflow: hidden auto;
   touch-action: pan-y;
+}
+/* Upright its rows share what height there is, and a card's picture what its words leave. */
+.bld-desk[data-shape='tall'] .bld-tiles {
+  grid-template-rows: repeat(var(--rows, 2), minmax(0, 1fr));
+  gap: 6px;
+  padding-bottom: 0;
+}
+.bld-desk[data-shape='tall'] .bld-tile {
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  padding: 2px 3px 3px;
+}
+.bld-desk[data-shape='tall'] .bld-tile canvas {
+  width: auto;
+  height: 100%;
+  max-height: 72px;
+  aspect-ratio: 1;
 }
 .bld-tile {
   touch-action: inherit;
@@ -488,6 +541,22 @@
   display: flex;
   align-items: center;
 }
+/* Parts to choose from: under the way back, or upright beside it, where every line counts. */
+.bld-desk[data-shape='wide'] .bld-panel header[data-tabs='true'] {
+  flex-wrap: wrap;
+}
+.bld-desk[data-shape='wide'] .bld-panel header .bld-parts {
+  order: 3;
+  flex: 1 0 100%;
+}
+.bld-desk[data-shape='tall'] .bld-panel header .bld-parts {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+.bld-desk[data-shape='tall'] .bld-panel header[data-tabs='true'] .bld-panel-back span {
+  display: none;
+}
 .bld .bld-panel-back {
   min-width: 0;
   display: flex;
@@ -510,6 +579,17 @@
   margin-left: auto;
   padding: 0 var(--space-3);
   font-weight: var(--font-weight-medium);
+}
+.bld-desk[data-shape='tall'] .bld-all {
+  padding-left: var(--space-2);
+}
+.bld-desk[data-shape='tall'] .bld-all b {
+  max-width: 3.4rem;
+}
+.bld-all b {
+  font-weight: inherit;
+  line-height: 1.1;
+  text-align: left;
 }
 /* A switch: a knob in a slot. */
 .bld-all i {
@@ -641,9 +721,6 @@
 }
 .bld-desk[data-shape='tall'] .bld-pad > :nth-child(4) {
   order: 5;
-}
-.bld-parts {
-  margin: 0 calc(-1 * var(--space-3));
 }
 .bld-parts i {
   display: inline-block;

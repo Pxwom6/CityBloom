@@ -1,7 +1,7 @@
 import { COLOURS, USUAL, type Colour } from '../models/kit/colours';
 import type { Recipe, Setting, Use } from '../models/kit/recipe';
 import { ROLES, type Role } from '../models/roles';
-import { tileOfPiece } from './catalogue';
+import { tileOfPiece, TILES } from './catalogue';
 import { pieceOf, settingsOf, shapeOf } from './shapes';
 
 /**
@@ -186,6 +186,47 @@ const ON: Record<string, Partial<Record<Role, string>>> = {
   fac_giant_pencil: { awning: 'Rubber' },
 };
 
+/** How much of a piece shows each role (m², both sides of a thing): a roof is mostly tiles. */
+function areasOf(u: Use): Map<Role, number> {
+  const s = shapeOf(u);
+  let out = areas.get(s);
+  if (out) return out;
+  areas.set(s, (out = new Map()));
+  for (const { role, tris: t } of s.parts) {
+    let sum = 0;
+    for (let i = 0; i < t.length; i += 9) {
+      const [ax, ay, az] = [t[i + 3]! - t[i]!, t[i + 4]! - t[i + 1]!, t[i + 5]! - t[i + 2]!];
+      const [bx, by, bz] = [t[i + 6]! - t[i]!, t[i + 7]! - t[i + 1]!, t[i + 8]! - t[i + 2]!];
+      sum += Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / 2;
+    }
+    out.set(role, (out.get(role) ?? 0) + sum);
+  }
+  return out;
+}
+const areas = new WeakMap<object, Map<Role, number>>();
+/** Edges and glass count for less than they cover: nobody opens the paint box for them first. */
+const COUNTS: Partial<Record<Role, number>> = { trim: 0.35, frame: 0.35, glass: 0.1, shop_glass: 0.1 };
+
+/** What a piece is called: as the tile it is like (a cog and an apple are one piece, set differently), or as itself. */
+export function nameOf(u: Use): string {
+  const first = tileOfPiece(u.p);
+  const o = settingsOf(u);
+  const { params } = pieceOf(u);
+  let [best, most] = [first, 0];
+  for (const t of TILES) {
+    // ("With shutters" is a window all the same.)
+    if (t.p !== u.p || t.name.startsWith('With ')) continue;
+    const kinds = Object.entries(t.o ?? {}).filter(
+      ([k]) => params[k]?.kind === 'pick' || params[k]?.kind === 'yes',
+    );
+    if (kinds.length > most && kinds.every(([k, v]) => o[k] === v)) [best, most] = [t, kinds.length];
+  }
+  return best?.name ?? pieceOf(u).name;
+}
+
+/** A colour that is the same pot as more of the piece, called what that is: a roof's ridge is of its tiles. */
+const WITH: Record<string, Partial<Record<Role, string>>> = { ridge: { roof: 'Roof' } };
+
 /** What can be painted on a piece, what matters most first. */
 export function partsOf(u: Use): Part[] {
   // (A tree is the game's own, in the season's colours.)
@@ -193,21 +234,28 @@ export function partsOf(u: Use): Part[] {
   const skins = skinsOf(u);
   const chosen = new Set(skins.map((s) => s.role));
   const seen = rolesOf(u);
-  const edge = (r: Role) => Number(r === 'trim' || r === 'frame');
-  const fixed = POTS.map((p) => p.role)
-    .filter((r) => seen.has(r) && !chosen.has(r))
-    .sort((a, b) => edge(a) - edge(b));
+  const fixed = POTS.map((p) => p.role).filter((r) => seen.has(r) && !chosen.has(r));
   const named = (role: Role) => ON[u.p]?.[role] ?? PART_NAMES[role];
-  const own = tileOfPiece(u.p)?.name ?? pieceOf(u).name;
-  return [
+  const own = nameOf(u);
+  const area = areasOf(u);
+  // Its own colour first, a roof's tiles, then by size, in steps: stripes much alike stay in their own order.
+  const counts = (p: Part) => {
+    if (p.name === own) return Infinity;
+    const m2 = p.role ? (area.get(p.role) ?? 0) * (p.key ? 1 : (COUNTS[p.role] ?? 1)) : 0;
+    return m2 ? Math.round(Math.log2(m2) / 1.5) + Number(p.role === 'roof') : -Infinity;
+  };
+  const parts: Part[] = [
     ...skins.map((s) => ({
       id: s.key,
-      name: s.name === 'Colour' ? own : s.name.replace(/[’']s? colour$/, ''),
+      name:
+        WITH[s.key]?.[s.role as Role] ?? (s.name === 'Colour' ? own : s.name.replace(/[’']s? colour$/, '')),
       role: isRole(s.role) ? s.role : null,
       key: s.key,
     })),
     ...fixed.map((role) => ({ id: role, name: named(role), role })),
   ];
+  const size = new Map(parts.map((p) => [p, counts(p)]));
+  return parts.sort((a, b) => (size.get(b) === size.get(a) ? 0 : size.get(b)! - size.get(a)!));
 }
 
 /** Something of its own, not a part of the house: it keeps its colours when the house is painted. */

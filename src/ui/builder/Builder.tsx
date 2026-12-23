@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { asItStands } from '../../builder/stands';
 import { fromCode } from '../../builder/code';
+import { cardWide, rowsIn, trayRoom, type Screen } from '../../builder/room';
 import { fromText } from '../../builder/text';
 import { surprise } from '../../builder/surprise';
 import { readDesignFile, unpackRecipes } from '../../models/kit/pack';
@@ -12,6 +13,7 @@ import { Looking } from './Code';
 import { Fingers } from './fingers';
 import { Finish } from './Finish';
 import { Front, newSeed } from './Front';
+import { Grip } from './Grip';
 import {
   IconCopy,
   IconFloor,
@@ -82,6 +84,9 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const under = useRef<HTMLDivElement>(null);
+  /** Lay it out again: the tray at this height, or where it stands by itself. */
+  const lay = useRef<(tray?: number) => [low: number, high: number]>(() => [0, 0]);
   const s = studio.session!;
 
   useEffect(() => {
@@ -104,7 +109,21 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
       el.dataset.shape = width < height ? 'tall' : 'wide';
       // A small phone: the buttons stand closer together, with no room between them for a name.
       el.toggleAttribute('data-tight', width < (width < height ? 390 : 720));
+      lay.current();
       fit();
+    };
+    lay.current = (tray) => {
+      const { width: w, height: h } = el.getBoundingClientRect();
+      const part = (q: string) => el.querySelector<HTMLElement>(q)?.offsetHeight ?? 0;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const foot = parseFloat(getComputedStyle(under.current!).paddingBottom) || 0;
+      const room: Screen = { w, h, top: part('.bld-top'), bar: part('.bld-bar'), foot, scale: rem / 16 };
+      const { low, high } = trayRoom(room);
+      const px = tray === undefined ? (studio.roomy ? high : low) : Math.min(high, Math.max(low, tray));
+      el.style.setProperty('--under', `${px}px`);
+      el.style.setProperty('--rows', String(rowsIn(px, room)));
+      el.style.setProperty('--card', `${cardWide(w, room.scale)}px`);
+      return [low, high];
     };
     shape();
     const watch = new ResizeObserver(shape);
@@ -172,6 +191,11 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
   }, [studio]);
 
   const { panel } = studio;
+  const pull = (up: boolean) => {
+    studio.roomy = up;
+    lay.current();
+    studio.notify();
+  };
   return (
     <div class="bld-desk" ref={root} data-shape="tall" data-hand={s.i >= 0} data-looking={studio.looking}>
       <canvas
@@ -270,7 +294,15 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
         )}
       </div>
       {!studio.looking && <Bar studio={studio} />}
-      <div class="bld-under">
+      {!studio.looking && (
+        <Grip
+          up={studio.roomy}
+          height={() => under.current!.offsetHeight}
+          lay={(px) => lay.current(px)}
+          pull={pull}
+        />
+      )}
+      <div class="bld-under" ref={under}>
         {studio.looking ? (
           <Looking studio={studio} />
         ) : panel ? (

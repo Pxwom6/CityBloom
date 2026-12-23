@@ -103,6 +103,25 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await expect(page.getByTestId('builder-tray')).toBeVisible();
       await fine('an empty plot');
 
+      // Held upright, the tray's grip gives the pieces more room, and the building keeps a window all the same.
+      const f = await fingers(page);
+      const rows = () =>
+        page.$$eval(
+          '.bld-tile',
+          (t) => new Set(t.map((x) => Math.round(x.getBoundingClientRect().top))).size,
+        );
+      if (orient === 'portrait') {
+        const was = await rows();
+        const g = (await page.getByTestId('builder-grip').boundingBox())!;
+        const at = { x: g.x + g.width / 2, y: g.y + g.height - 6 };
+        await f.drag([at, { x: at.x, y: at.y - 90 }, { x: at.x, y: at.y - 220 }]);
+        await expect.poll(rows).toBeGreaterThan(was);
+        expect((await builder(page))!.free.h).toBeGreaterThan(145);
+        await fine('the tray pulled up');
+        await tap('builder-grip');
+        await expect.poll(rows).toBe(was);
+      } else await expect(page.getByTestId('builder-grip')).toBeHidden();
+
       // Eight taps: a shop with an awning, a sign and a roof on.
       await tap('builder-tile-block');
       await tap('builder-shelf-shops');
@@ -130,7 +149,6 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       const at = async () => (await builder(page))!.recipe.pieces.at(-1)!.at;
       const was = await at();
       const from = (await builder(page))!.pieces.at(-1)!;
-      const f = await fingers(page);
       const mid = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
       await f.drag([mid, { x: mid.x - 50, y: mid.y + 4 }]);
       await frames(page, 3);
@@ -262,10 +280,20 @@ test('a shop with a mouse and keys on a laptop, into the city and back', async (
 
 test('a building goes to a friend as a link or a code, looked at first and kept only when they say so', async ({
   browser,
+  browserName,
 }) => {
   test.setTimeout(300_000);
   const mine = await newContext(browser, { viewport: { width: 1280, height: 800 } });
-  await mine.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // (WebKit lets no test read the clipboard: there, what the page wrote on it, when the page was let.)
+  if (browserName === 'chromium') await mine.grantPermissions(['clipboard-read', 'clipboard-write']);
+  else
+    await mine.addInitScript(() => {
+      const c = navigator.clipboard;
+      const write = c.writeText.bind(c);
+      let on = '';
+      c.writeText = (text) => write(text).then(() => void (on = text));
+      c.readText = () => Promise.resolve(on);
+    });
   const page = await mine.newPage();
   const errs = watchErrors(page);
   await prepare(page);
@@ -291,6 +319,8 @@ test('a building goes to a friend as a link or a code, looked at first and kept 
   await insets(p, { top: 47, bottom: 34 });
   await p.goto(link);
   await expect(p.getByTestId('builder-looking')).toContainText('Shop with a giant cup');
+  await frames(p, 3);
+  expect(await blackShare(p, await p.getByTestId('builder-canvas').screenshot())).toBeLessThan(0.02);
   expect(await p.evaluate(() => [location.search, document.body.innerText.includes('Acacia')])).toEqual([
     '',
     false,

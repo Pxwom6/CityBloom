@@ -22,10 +22,7 @@ function corners(m: ModelData): Set<string> {
   for (let i = 0; i < pos.length; i += 3)
     if (pos[i + 1]! > 0.045)
       out.add(
-        [
-          ...[0, 1, 2].map((k) => n(pos[i + k]!, 50)),
-          ...[0, 1, 2].map((k) => n(col[i + k]!, 100)),
-        ].join(),
+        [...[0, 1, 2].map((k) => n(pos[i + k]!, 50)), ...[0, 1, 2].map((k) => n(col[i + k]!, 100))].join(),
       );
   return out;
 }

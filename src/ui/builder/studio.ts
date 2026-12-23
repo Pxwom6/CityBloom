@@ -57,6 +57,8 @@ export class Studio {
   private keepTimer = 0;
   private listeners = new Set<() => void>();
   private rect: Rect = { x: 0, y: 0, w: 2, h: 2 };
+  /** The tray pulled up by its grip (a screen held upright). */
+  roomy = false;
   private size = { w: 2, h: 2 };
   private framed = false;
   private paintedWith = '';

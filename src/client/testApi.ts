@@ -2478,17 +2478,15 @@ export function installTestApi(game: Game): TestApi {
       });
     },
     getHandDesigns: () =>
-      handmade
-        .list()
-        .map((m) => ({
-          id: m.id,
-          kind: m.kind,
-          def: m.def,
-          w: m.w,
-          d: m.d,
-          triangles: m.counts.file,
-          show: m.show ?? 0,
-        })),
+      handmade.list().map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        def: m.def,
+        w: m.w,
+        d: m.d,
+        triangles: m.counts.file,
+        show: m.show ?? 0,
+      })),
     civicSize: (def) => ({ w: CIVIC.get(def)?.w ?? 0, d: CIVIC.get(def)?.d ?? 0 }),
     loadWarModels: async () => {
       const got = await loadWarModels();

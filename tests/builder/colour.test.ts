@@ -77,6 +77,21 @@ describe('a colour of its own', () => {
     }
   });
 
+  it('opens on what somebody taps a thing to paint: a roof’s tiles, a window’s shutters, the star of a star', () => {
+    const first = (t: string) => partsOf(useOf(TILE.get(t)!))[0]!.name;
+    expect(first('pitched')).toBe('Roof');
+    expect(first('window-shutters')).toBe('Shutters');
+    expect(first('awning')).toBe('Awning');
+    expect(first('star')).toBe('Lit star');
+    // A cog and an apple are one piece of the kit, and each is called what it is.
+    expect(first('cog')).toBe('Giant cog');
+    expect(first('hen')).toBe('Hen');
+    // Painting the tiles paints the ridge along them.
+    const r = tapped(plot(), 'block', 'pitched');
+    const pink = paintOne(r, 2, partsOf(r.pieces[2]!)[0]!.id, 'flamingo').pieces[2]!;
+    expect(pink.paint).toEqual({ roof: 'flamingo' });
+  });
+
   it('for all like it: the house’s pot, or every such thing in the garden', () => {
     const r = tapped(plot(24), 'block', 'window', 'window', 'window', 'duck', 'planter', 'planter');
     const w = at(r, 'window');
@@ -180,11 +195,7 @@ describe('a colour of its own in the city', () => {
       const { col } = m;
       for (let i = 0; i < col.length; i += 3) {
         const k = col[i]! / want.r;
-        if (
-          k > 0.7 &&
-          Math.abs(col[i + 1]! / want.g - k) < 0.01 &&
-          Math.abs(col[i + 2]! / want.b - k) < 0.01
-        )
+        if (k > 0.7 && Math.abs(col[i + 1]! / want.g - k) < 0.01 && Math.abs(col[i + 2]! / want.b - k) < 0.01)
           n++;
       }
       return n;

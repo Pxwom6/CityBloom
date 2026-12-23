@@ -24,6 +24,7 @@ import { autoPlace, isBody, overBody, roofOf, useOf, type Eye } from '../../src/
 import { hostOf, onPlot } from '../../src/builder/site';
 import { boxOf, cast, onWall, pieceOf, settingsOf, shapeOf, type Ray } from '../../src/builder/shapes';
 import { COLOURS } from '../../src/models/kit/colours';
+import { STARTS } from '../../src/builder/starts';
 import { PIECES } from '../../src/models/kit/pieces';
 import { buildRecipe, readRecipe, type Recipe, type Use } from '../../src/models/kit/recipe';
 
@@ -182,6 +183,29 @@ describe('a tapped piece', () => {
   it('a duck sits on the roof', () => {
     const r = tapped(plot(16), 'block', 'flat', 'duck');
     expect(last(r).at[1]).toBeGreaterThanOrEqual(boxOf(r.pieces[1]!).y1);
+  });
+});
+
+describe('a showpiece', () => {
+  it('sends the flag it comes down on to a corner of the roof', () => {
+    const r = tapped(plot(16), 'block', 'flat', 'flag', 'duck');
+    const [flag, duck] = [only(r, 'civ_flag')[0]!, boxOf(last(r))];
+    const [x, , z] = flag.at;
+    expect(x < duck.x0 || x > duck.x1 || z < duck.z0 || z > duck.z1).toBe(true);
+    const roof = boxOf(r.pieces[1]!);
+    expect(x > roof.x0 && x < roof.x1 && z > roof.z0 && z < roof.z1).toBe(true);
+    sound(r);
+    // On the castle that is the keep: the duck in the middle of it, the flag in its corner, neither in the air.
+    const castle = STARTS.find((s) => s.id === 'castle')!.recipe;
+    const { pieces, i } = autoPlace(castle, TILE.get('duck')!, FRONT);
+    const keep = boxOf(castle.pieces[4]!);
+    const pole = pieces.find((u) => u.p === 'civ_flag')!;
+    expect(pieces[i]!.at[0]).toBeCloseTo((keep.x0 + keep.x1) / 2, 0);
+    expect(pieces[i]!.at[2]).toBeCloseTo((keep.z0 + keep.z1) / 2, 0);
+    for (const u of [pole, pieces[i]!]) {
+      expect(u.at[1]).toBeCloseTo(keep.y1, 0);
+      expect(u.at[0] > keep.x0 && u.at[0] < keep.x1 && u.at[2] > keep.z0 && u.at[2] < keep.z1).toBe(true);
+    }
   });
 });
 

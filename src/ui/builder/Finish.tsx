@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { CUSTOM, fitsTarget, targetOfDef, targetsFor, type CustomTarget } from '../../models/customCheck';
+import { goTo } from '../../client/goTo';
 import type { StoredModel } from '../../client/myBuildings';
 import { IconBack, IconCity, IconTick } from '../icons';
 import { customOff, placeOwn } from '../ownBuildings';
@@ -136,7 +137,7 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
                   .keepNow()
                   .then(() => studio.makeModel())
                   .then((made) => {
-                    if (made) location.assign(`${location.pathname}?workshop=1&place=${made.hash}`);
+                    if (made) goTo(`${location.pathname}?workshop=1&place=${made.hash}`);
                   });
               }}
             >

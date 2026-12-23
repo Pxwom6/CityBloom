@@ -12,6 +12,7 @@ import {
   open,
   pastOf,
   pointOn,
+  topsOf,
   wallsOf,
   withSetting,
   type OnTop,
@@ -942,9 +943,22 @@ function highest(uses: readonly Use[], prefer = -1): (OnTop & { flat: boolean })
   return best;
 }
 
+/** The ground something covers (m²). */
+const spread = (b: { x0: number; x1: number; z0: number; z1: number }) => (b.x1 - b.x0) * (b.z1 - b.z0);
+
+/** The flat roof something rests on, standing just there. */
+const roofAt = (uses: readonly Use[], [x, y, z]: Use['at']) =>
+  topsOf(uses)
+    .filter((t) => Math.abs(t.y - y) < 0.3 && x > t.x0 && x < t.x1 && z > t.z0 && z < t.z1)
+    .sort((a, b) => b.area - a.area)[0];
+
 function onRoof(uses: readonly Use[], p: Use, prefer: number, middle: boolean): Use | null {
-  const top = highest(uses, prefer);
+  let top = highest(uses, prefer);
   if (!top) return null;
+  // (The widest roof has a tower standing in the middle of it: that is the top, then.)
+  const mid = [(top.x0 + top.x1) / 2, 0, (top.z0 + top.z1) / 2] as Use['at'];
+  const up = middle ? roofAt(uses, [mid[0], restAt(uses, at(p, mid[0], 0, mid[2])), mid[2]]) : undefined;
+  if (up && up.y > top.y + 1) top = { ...up, flat: true };
   const [w, d] = [top.x1 - top.x0, top.z1 - top.z0];
   const [cx, cz] = [(top.x0 + top.x1) / 2, (top.z0 + top.z1) / 2];
   const b0 = shapeOf(p).box;
@@ -955,9 +969,12 @@ function onRoof(uses: readonly Use[], p: Use, prefer: number, middle: boolean): 
     const q = own > 1.8 ? scaled(p, k) : p;
     const b = shapeOf(q).box;
     const c = at(q, cx - (Math.abs(b.x0 + b.x1) > 0.6 ? (b.x0 + b.x1) / 2 : 0), 0, cz, 0);
+    // (A flag or a chimney there steps aside: `stepAside`.)
     const taken = uses.some(
       (v, i) =>
         i !== top.i &&
+        !/cap$/.test(fitOf(v) ?? '') &&
+        spread(boxOf(v)) > spread(b) * 0.4 &&
         pieceOf(v).sits !== 'wall' &&
         v.at[1] > top.y - 1.5 &&
         !isRing(v) &&
@@ -965,7 +982,11 @@ function onRoof(uses: readonly Use[], p: Use, prefer: number, middle: boolean): 
         boxOf(v).y1 > top.y + 0.6 &&
         !isBody(v),
     );
-    if (!taken) return at(c, c.at[0], restAt(uses, c), c.at[2]);
+    const slim = (i: number) => {
+      const v = uses[i]!;
+      return !isBody(v) && pieceOf(v).shelf !== 'roofs' && spread(boxOf(v)) <= spread(b) * 0.4;
+    };
+    if (!taken) return at(c, c.at[0], restAt(uses, c, slim), c.at[2]);
   }
   const q = own > Math.min(w, d) * 0.8 ? scaled(p, Math.max(0.5, (Math.min(w, d) * 0.7) / own)) : p;
   const b = shapeOf(q).box;
@@ -987,6 +1008,33 @@ function onRoof(uses: readonly Use[], p: Use, prefer: number, middle: boolean): 
       if (cost < least) [least, best] = [cost, c];
     }
   return best;
+}
+
+/** What a showpiece came down on, a flag or a chimney, steps aside to a corner of the roof that is free. */
+function stepAside(uses: readonly Use[], big: Use): Use[] {
+  const top = roofAt(uses, big.at);
+  if (!top) return [...uses];
+  const b = boxOf(big);
+  const inside = (x: number, z: number) =>
+    x > b.x0 - 0.25 && x < b.x1 + 0.25 && z > b.z0 - 0.25 && z < b.z1 + 0.25;
+  const out = [...uses];
+  uses.forEach((v, i) => {
+    if (i === top.i || pieceOf(v).sits === 'wall' || isRing(v) || isBody(v)) return;
+    if (v.at[1] < top.y - 0.5 || v.row || v.up || !inside(v.at[0], v.at[2])) return;
+    if (spread(boxOf(v)) > spread(b) * 0.4) return;
+    const [x0, x1, z0, z1] = [top.x0 + 0.75, top.x1 - 0.75, top.z0 + 0.75, top.z1 - 0.75];
+    const free = [
+      [x0, z1],
+      [x1, z1],
+      [x0, z0],
+      [x1, z0],
+    ].find(
+      ([x, z]) =>
+        !inside(x!, z!) && !out.some((o, k) => k !== i && Math.hypot(o.at[0] - x!, o.at[2] - z!) < 1),
+    );
+    if (free) out[i] = at(v, free[0]!, v.at[1], free[1]!);
+  });
+  return out;
 }
 
 function onDeck(uses: readonly Use[], p: Use, prefer: number): Use | null {
@@ -1142,7 +1190,8 @@ export function autoPlace(r: Recipe, t: Tile, eye: Eye, prefer = -1): Placed {
     t.fit === 'body' || t.fit === 'tower'
       ? newBody(r, uses, p, prefer, t.fit === 'tower')
       : (wall() ?? inGarden(r, uses, bare(p, r)));
-  return { pieces: [...uses, keepIn(r, made)], i: uses.length };
+  const put = keepIn(r, made);
+  return { pieces: [...(t.fit === 'crown' ? stepAside(uses, put) : uses), put], i: uses.length };
 }
 
 /** With nothing to stand on yet, a roof or a sign stands on the grass, no bigger than the plot. */

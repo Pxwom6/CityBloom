@@ -342,7 +342,7 @@ interface Player {
 
 /**
  * Commands whose price is not all that moves the money (a battle taken whole, the cheats), and those that say
- * nothing of theirs because the war room does: a spy's mission, a treaty's sums.
+ * nothing of theirs because the war room does: a spy's mission, the sums in a treaty or an offer.
  */
 const UNPRICED: ReadonlySet<CommandType> = new Set<CommandType>([
   'cheat',
@@ -350,6 +350,7 @@ const UNPRICED: ReadonlySet<CommandType> = new Set<CommandType>([
   'battleLive',
   'spyMission',
   'answerProposal',
+  'answerOffer',
 ]);
 
 const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([

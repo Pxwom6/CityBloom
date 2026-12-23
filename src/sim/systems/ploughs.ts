@@ -41,8 +41,9 @@ function clear(sim: Sim, v: Vehicle, segId: number): void {
   sim.roadSnowChanged(segId);
 }
 
+/** (None for a depot whose road has been taken up, its ploughs still out.) */
 function nodeOf(sim: Sim, g: RoadGraph, c: Civic): number | undefined {
-  const seg = sim.state.net.segments.get(c.access!.seg);
+  const seg = c.access && sim.state.net.segments.get(c.access.seg);
   if (!seg) return undefined;
   return g.index.get(c.access!.s < sim.net.curve(seg.id).length / 2 ? seg.a : seg.b);
 }

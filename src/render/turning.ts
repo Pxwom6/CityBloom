@@ -1,7 +1,7 @@
 import { DataTexture, FloatType, NearestFilter, RGBAFormat, Vector4 } from 'three';
 import type { Turn } from '../models/baked';
 import { putTurn } from '../models/turns';
-import { hourOfDay, SPEED_TICKS_PER_SECOND } from '../sim/time';
+import { hourOfDay, SPEED_TICKS_PER_SECOND, TICKS_PER_HOUR } from '../sim/time';
 import type { WeatherKind } from '../data/climate';
 
 /**
@@ -59,6 +59,7 @@ const BLOWS: Record<WeatherKind, readonly [number, number]> = {
 export class TurnTime {
   readonly now: TurnClocks = { power: 0, wind: 0, hour: 12, way: 0 };
   private tick = NaN;
+  private began = false;
 
   /**
    * Once a frame. `tick` the display clock, `dt` the seconds since the last frame, `wind` how hard it blows; `still`:
@@ -69,12 +70,14 @@ export class TurnTime {
     const on = Math.max(0, tick - this.tick) || 0;
     this.tick = tick;
     const t = this.now;
+    // (Asked to stand still, flags keep to the wind of the first moment.)
+    if (!still || !this.began) t.way = way;
+    this.began = true;
     if (!still) {
       // (Paused, the ticks stand still; hurried along, they are cut short by the seconds that went by.)
       const minutes = Math.min(on / USUAL, dt * QUICKEST) / 60;
       t.power = (t.power + minutes) % ROUND;
       t.wind = (t.wind + minutes * wind) % ROUND;
-      t.way = way;
     }
     const h = hour ?? hourOfDay(tick);
     t.hour = still ? Math.floor(h) : h;
@@ -84,6 +87,7 @@ export class TurnTime {
 // ---- the table
 
 const TAU = Math.PI * 2;
+const TEN_PAST_TEN = 10 + 1 / 6;
 /** What a row is driven by, as the shader knows it. */
 const BY = { power: 0, wind: 1, hour: 2, vane: 3 } as const;
 /** Numbers a row, and rows a line of the texture. */
@@ -128,6 +132,8 @@ export interface Standing {
   y: number;
   z: number;
   yaw: number;
+  /** Mirrored left to right first. */
+  flip?: boolean;
   /** Tells one building from the next, so no two go round in step. */
   seed: number;
 }
@@ -201,7 +207,7 @@ export class TurnTable {
     const rates: number[] = [];
     const made: TurnRow[] = [];
     turns.forEach((turn, i) => {
-      const t = putTurn(turn, { at: [s.x, s.y, s.z], angle: s.yaw, c, s: sin });
+      const t = putTurn(turn, { at: [s.x, s.y, s.z], angle: s.yaw, c, s: sin, flip: s.flip });
       const row: TurnRow = { at: t.at, axis: t.axis, on: t.on ? base + t.on - 1 : 0, by: BY[t.by], rate: 0, phase: 0, swing: t.swing ?? 0, beat: 0 }; // prettier-ignore
       const carrier = t.level && t.on ? made[t.on - 1] : undefined;
       if (carrier) {
@@ -305,6 +311,37 @@ export class TurnTable {
     }
     return { p: at, n: way };
   }
+
+  /** Every row given back at once: whatever was drawn with them is written afresh (the builder). */
+  clear(): void {
+    this.blocks.clear();
+    this.free.clear();
+    this.next = 1;
+  }
+
+  /** Is there anything that turns? */
+  get busy(): boolean {
+    return this.blocks.size > 0;
+  }
+
+  /**
+   * The clocks where there is no city, `dt` seconds on: a good breeze, and a clock that starts at ten past ten. `still`:
+   * everything as it was made.
+   */
+  play(dt: number, still = false): void {
+    this.alone += still ? 0 : dt * USUAL;
+    this.time.frame(
+      this.alone,
+      dt,
+      1,
+      Math.PI + 0.3,
+      still,
+      (TEN_PAST_TEN + this.alone / TICKS_PER_HOUR) % 24,
+    );
+    if (still) this.time.now.hour = TEN_PAST_TEN;
+    this.tell();
+  }
+  private alone = 0;
 
   /** Once a frame, after the clocks: the shader has the time. */
   tell(): void {

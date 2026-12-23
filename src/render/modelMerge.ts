@@ -72,6 +72,11 @@ export function dress(
   d.paint[k + 2] = short(b);
 }
 
+/** It goes round with this row of the table of what turns (`TurnTable`; 0: it stands still). */
+export function dressTurn(d: Dressing, i: number, row: number): void {
+  d.paint[i * 4 + 3] = row;
+}
+
 /** Put it on a geometry; the attributes come back, for one that is written again. */
 export function putOn(g: BufferGeometry, d: Dressing): BufferAttribute[] {
   const made = [

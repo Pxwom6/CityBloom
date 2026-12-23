@@ -1,6 +1,6 @@
 import { hypot } from './maths';
 import type { GlbFile, GlbPart } from './glb';
-import type { PartTurn } from './turns';
+import { turnList } from './turns';
 import {
   boxOf,
   emptyBox,
@@ -672,22 +672,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   /** Per triangle, which of its turns it goes round with (`BakedModel.turns`), and those, each once. */
   const turn: number[] = [];
   const turns: Turn[] = [];
-  const turnOf = new Map<string, number>();
-  const turnNumber = (t: PartTurn | undefined): number => {
-    if (!t) return 0;
-    const { on, ...own } = t;
-    const by = turnNumber(on);
-    // (What is carried by one there was no room for can't turn in its place either.)
-    if (on && !by) return 0;
-    const it: Turn = { ...own, ...(by ? { on: by } : {}) };
-    const key = JSON.stringify(it);
-    const had = turnOf.get(key);
-    if (had !== undefined) return had;
-    // (A byte says which: a player's three-hundredth pinwheel stands still.)
-    const n = turns.length < 255 ? turns.push(it) : 0;
-    turnOf.set(key, n);
-    return n;
-  };
+  const turnNumber = turnList(turns);
   const colors: Record<number, [number, number, number]> = {};
 
   // Each part's surface as seen from one side: a sheet's area, half a closed solid's.

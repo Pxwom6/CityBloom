@@ -1,0 +1,377 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { loadRecipes } from '../scripts/kit/recipes';
+import { bakeModel, TRI_NEAR, type BakedModel } from '../src/models/bake';
+import { inspectModel } from '../src/models/check';
+import { decodeModels, encodeModels } from '../src/models/codec';
+import { makeDesign } from '../src/models/kit/design';
+import { Maker } from '../src/models/kit/piece';
+import { PIECES } from '../src/models/kit/pieces';
+import { readSettings } from '../src/models/kit/recipe';
+import { targetOf } from '../src/models/spec';
+import { DEEPEST, FASTEST, putTurn, readTurn, turned, type PartTurn } from '../src/models/turns';
+import { readBudgets } from '../scripts/lib/modelPipeline';
+import { buildHandModel } from '../src/render/assets/handmade';
+import { PALETTES } from '../src/render/assets/models';
+import { Arrays, appendModel } from '../src/render/modelMerge';
+import { TurnTable, angleOf, breeze, type Standing } from '../src/render/turning';
+import { SPEED_TICKS_PER_SECOND } from '../src/sim/time';
+
+/**
+ * What turns on the buildings: said on the kit's pieces, carried through files, the bake and a building's copies, and
+ * turned by a clock. (`TurnTable.carry` is the shader's own sum: e2e/turning.spec.ts holds the shader to it.)
+ */
+
+const TAU = Math.PI * 2;
+type P3 = [number, number, number];
+const ALL = { power: true, wind: true };
+const here = (o: Partial<Standing> = {}): Standing => ({ x: 0, y: 0, z: 0, yaw: 0, seed: 1, ...o });
+
+/** Every piece's parts that turn, at its usual settings. */
+const moving = [...PIECES.values()].flatMap((p) => {
+  const m = new Maker();
+  p.build(readSettings(p, {}), m);
+  return m.parts.filter((q) => q.turn).map((q) => ({ piece: p.id, part: q }));
+});
+
+const design = async (id: string): Promise<BakedModel> => {
+  const [r] = await loadRecipes([id]);
+  const t = targetOf(id)!;
+  return makeDesign(r!, { kind: t.kind, def: t.def, design: t.design });
+};
+
+describe('the pieces that turn', () => {
+  it('are the wheels, sails, hands and flags of the kit', () => {
+    const ids = new Set(moving.map((m) => m.piece));
+    for (const id of [
+      'util_pinwheel',
+      'sails',
+      'util_bucket_wheel',
+      'civ_wheel',
+      'again_carousel',
+      'clock',
+      'civ_clock',
+      'tech_wind_tunnel',
+      'tech_gyroscope',
+      'move_pump_donkey',
+      'move_headframe',
+      'war_ear',
+      'war_key',
+      'war_top',
+      'again_lava_lamp',
+      'civ_flag',
+      'move_windsock',
+    ])
+      // prettier-ignore
+      expect(ids, id).toContain(id);
+  });
+
+  it('say so in numbers a file can carry: a true axle through or by the part, no faster than a wheel looks right', () => {
+    for (const { piece, part } of moving) {
+      const t = part.turn!;
+      expect(readTurn(JSON.parse(JSON.stringify(t))), piece).toEqual(t);
+      expect(Math.abs(t.rate)).toBeLessThanOrEqual(FASTEST);
+      let deep = 0;
+      for (let k: PartTurn | undefined = t; k; k = k.on) deep++;
+      expect(deep).toBeLessThanOrEqual(DEEPEST);
+      if (t.level) expect(t.on, piece).toBeTruthy();
+      // (What bobs swings from a point far off.)
+      if (t.swing && Math.hypot(...t.at) > 200) continue;
+      let near = Infinity;
+      for (let i = 0; i < part.tris.length; i += 3)
+        near = Math.min(near, Math.hypot(...[0, 1, 2].map((k) => part.tris[i + k]! - t.at[k]!)));
+      expect(near, `${piece} ${part.name}`).toBeLessThan(16);
+    }
+  });
+
+  it('hands go clockwise for whoever stands before them, and tell the time', () => {
+    const table = new TurnTable();
+    for (const { piece, part } of moving.filter((m) => m.part.turn!.by === 'hour')) {
+      const t = part.turn!;
+      for (const flip of [false, true]) {
+        const placed = { x: 3, y: 1, z: -2, yaw: 0.9, flip };
+        const { on: _on, ...alone } = t;
+        const row = table.take([alone], here(placed), ALL);
+        const way = table.row(row).axis;
+        // The tip: the point of the hand furthest from its axle.
+        const at = putTurn(t, { at: [3, 1, -2], angle: 0.9, c: Math.cos(0.9), s: Math.sin(0.9), flip }).at;
+        let tip: P3 = [0, 0, 0];
+        let far = 0;
+        for (let i = 0; i < part.tris.length; i += 3) {
+          const [x, y, z] = [part.tris[i]! * (flip ? -1 : 1), part.tris[i + 1]!, part.tris[i + 2]!];
+          const p: P3 = [x * Math.cos(0.9) + z * Math.sin(0.9) + 3, y + 1, z * Math.cos(0.9) - x * Math.sin(0.9) - 2]; // prettier-ignore
+          const d = Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]);
+          if (d > far) [tip, far] = [p, d];
+        }
+        /** Where it points: turns clockwise from twelve, for one the face looks at. */
+        const says = (hour: number): number => {
+          table.time.now.hour = hour;
+          const p = table.carry(row, tip, [0, 1, 0]).p.map((v, k) => v - at[k]!);
+          // (Right, for one standing before it: up × the way it looks.)
+          const right = [way[2], 0, -way[0]];
+          const l = Math.hypot(right[0]!, right[2]!) || 1;
+          const u = (p[0]! * right[0]! + p[2]! * right[2]!) / l;
+          return (((Math.atan2(u, p[1]!) / TAU) % 1) + 1) % 1;
+        };
+        // A face that lies flat has no twelve to a passer-by.
+        if (Math.abs(way[1]) > 0.7) continue;
+        const each = Math.abs(t.rate) > 0.5 ? 1 : 12;
+        for (const hour of [3, 6.25, 10.5]) {
+          const off = Math.abs(says(hour) - ((hour / each) % 1));
+          expect(Math.min(off, 1 - off), `${piece} ${part.name} at ${hour}`).toBeLessThan(0.035);
+        }
+      }
+    }
+  });
+});
+
+describe('turns from a file', () => {
+  const ok = { at: [1, 2, 3], axis: [0, 1, 0], by: 'power', rate: 3 };
+  it('are read, or not at all', () => {
+    expect(readTurn(ok)).toEqual(ok);
+    for (const bad of [
+      null,
+      7,
+      'x',
+      { ...ok, at: [1, 2] },
+      { ...ok, at: [NaN, 0, 0] },
+      { ...ok, at: [1e9, 0, 0] },
+      { ...ok, axis: [0, 0, 0] },
+      { ...ok, axis: [0, 3, 0] },
+      { ...ok, by: 'steam' },
+      { ...ok, rate: FASTEST * 2 },
+      { ...ok, rate: Infinity },
+      { ...ok, swing: 1e6 },
+      { ...ok, swing: 10, rate: 20 },
+      { ...ok, rest: 'late' },
+      { ...ok, on: { ...ok, rate: null } },
+      { ...ok, on: { ...ok, on: { ...ok, on: ok } } },
+    ])
+      expect(readTurn(bad), JSON.stringify(bad)).toBeUndefined();
+    // Nothing else comes along.
+    expect(readTurn({ ...ok, extra: 'x', level: 'yes' })).toEqual(ok);
+  });
+});
+
+describe('a building that turns', () => {
+  it('is the same from its recipe, from its file and out of the packed one', async () => {
+    for (const id of ['wind', 'wheel', 'I223-3', 'clocktower', 'R003']) {
+      const m = await design(id);
+      expect(m.turns?.length, id).toBeGreaterThan(0);
+      expect([...m.triTurn!].some((t) => t > 0)).toBe(true);
+      expect(Math.max(...m.triTurn!)).toBeLessThanOrEqual(m.turns!.length);
+      m.turns!.forEach((t, i) => t.on && expect(t.on).toBeLessThanOrEqual(i));
+      const path = `assets/models/next/${id}.glb`;
+      const { report, file } = inspectModel(readFileSync(path), `${id}.glb`, readBudgets());
+      const [packed] = decodeModels(encodeModels([bakeModel(file!, report)]));
+      // (Near by: the file has no versions for afar, the recipe makes them.)
+      const near = (b: BakedModel) =>
+        [...b.triTurn!].flatMap((t, k) => (b.triFlags[k]! & TRI_NEAR ? [b.turns![t - 1] ?? null] : []));
+      expect(near(packed!)).toEqual(near(m));
+      const [again] = decodeModels(encodeModels([m]));
+      expect(again!.turns).toEqual(m.turns);
+      expect([...again!.triTurn!]).toEqual([...m.triTurn!]);
+    }
+  });
+
+  it('gives each of its copies rows of its own, near and far; from the skyline too', async () => {
+    const m = await design('R003');
+    const look = buildHandModel(m, { W: m.w, D: m.d, seed: 0, lit: 0.5, mirror: true, base: PALETTES.grass });
+    expect(look.turns!.length).toBe(m.turns!.length);
+    for (const part of [look, look.far!]) {
+      const t = part.turning!;
+      expect(t.length).toBe(part.pos.length / 9);
+      expect([...t].some((v) => v > 0)).toBe(true);
+    }
+    // Into a block: the row where a window's frame would be, and nowhere without rows.
+    const rows = (row0: number) => {
+      const out = new Arrays(false);
+      appendModel(out, look, 0, 0, 0, 0, false, undefined, 1, -9, row0);
+      const seen = new Set<number>();
+      const pane = out.geometry().getAttribute('pane').array;
+      for (let i = 0; i < out.n; i++) if (!pane[i * 2] && !pane[i * 2 + 1]) seen.add(out.row(i));
+      return { seen, turns: out.turns };
+    };
+    expect(rows(0)).toEqual({ seen: new Set([0]), turns: false });
+    const there = rows(40);
+    expect(there.turns).toBe(true);
+    expect(Math.min(...[...there.seen].filter((v) => v > 0))).toBe(40);
+    expect(Math.max(...there.seen)).toBe(39 + look.turns!.length);
+  });
+});
+
+describe('the clocks', () => {
+  const second = SPEED_TICKS_PER_SECOND[1]!;
+  /** Runs a table for some seconds at a speed (ticks a second). */
+  const run = (
+    t: TurnTable,
+    s: number,
+    ticks: number,
+    o: { from?: number; still?: boolean; wind?: number } = {},
+  ) => {
+    let tick = o.from ?? 0;
+    t.time.frame(tick, 0, o.wind ?? 1, 0, o.still);
+    for (let i = 0; i < s * 60; i++) t.time.frame((tick += ticks / 60), 1 / 60, o.wind ?? 1, 0, o.still);
+    return { ...t.time.now };
+  };
+
+  it('stand still while the game is paused, and go little faster in one hurried along', () => {
+    expect(run(new TurnTable(), 10, 0)).toMatchObject({ power: 0, wind: 0 });
+    const usual = run(new TurnTable(), 10, second).power;
+    expect(usual * 60).toBeCloseTo(10, 3);
+    const quick = run(new TurnTable(), 10, SPEED_TICKS_PER_SECOND[3]!).power;
+    expect(quick / usual).toBeGreaterThan(1);
+    expect(quick / usual).toBeLessThan(1.5);
+    // A city that jumps on (a skipped night, a friend's catching up) doesn't spin its wheels.
+    const t = new TurnTable();
+    t.time.frame(0, 0, 1, 0);
+    t.time.frame(100_000, 1 / 60, 1, 0);
+    expect(t.time.now.power * 60).toBeLessThan(0.05);
+  });
+
+  it('stand still for a player who wants less movement, but the time is still told, by the hour', () => {
+    const now = run(new TurnTable(), 20, second, { still: true, from: 500 });
+    expect(now).toMatchObject({ power: 0, wind: 0 });
+    expect(now.hour % 1).toBe(0);
+    expect(now.hour).toBeGreaterThan(0);
+  });
+
+  it('go by the wind: hardest in a storm, not at all in thick fog', () => {
+    for (let tick = 0; tick < 5000; tick += 37) {
+      expect(breeze('storm', 1, tick)).toBeGreaterThan(breeze('clear', 0, tick));
+      expect(breeze('fog', 1, tick)).toBe(0);
+      expect(breeze('storm', 1, tick)).toBeLessThan(2.4);
+    }
+    expect(run(new TurnTable(), 10, second, { wind: 0 }).wind).toBe(0);
+  });
+});
+
+describe('the table of what turns', () => {
+  const wheel = { at: [0, 10, 0] as P3, axis: [0, 0, 1] as P3, by: 'power' as const, rate: 2 };
+  const sails = { ...wheel, by: 'wind' as const, rate: 6 };
+  const tip: P3 = [4, 10, 0];
+  const at = (t: TurnTable, row: number, o: Partial<{ power: number; wind: number; way: number }>) => {
+    Object.assign(t.time.now, o);
+    return t.carry(row, tip, [0, 1, 0]).p;
+  };
+
+  it('turns as `turned` does, whichever way round its building stands', () => {
+    const t = new TurnTable();
+    for (const yaw of [0, Math.PI / 2, 2.1])
+      for (const flip of [false, true]) {
+        const s = here({ x: 40, y: 3, z: -9, yaw, flip });
+        const row = t.take([wheel], s, ALL);
+        const place = ([x, y, z]: P3): P3 => {
+          const f = flip ? -x : x;
+          return [
+            f * Math.cos(yaw) + z * Math.sin(yaw) + 40,
+            y + 3,
+            -f * Math.sin(yaw) + z * Math.cos(yaw) - 9,
+          ];
+        };
+        for (const power of [0, 0.2, 7.77]) {
+          t.time.now.power = power;
+          // As it goes round before it is put anywhere, mirrored and all: what a mirror would show.
+          const r = t.row(row);
+          const angle = angleOf(r, t.time.now) * (flip ? -1 : 1);
+          const want = place(turned(tip, wheel.at, wheel.axis, angle));
+          t.carry(row, place(tip), [0, 1, 0]).p.forEach((v, k) => expect(v).toBeCloseTo(want[k]!, 3));
+        }
+      }
+  });
+
+  it('no two copies go in step, but the parts of one machine do', () => {
+    const t = new TurnTable();
+    const rows = [1, 2, 3, 4].map((seed) =>
+      t.take([wheel, { ...wheel, at: [0, 5, 0] }], here({ seed }), ALL),
+    );
+    const angles = rows.map((r) => angleOf(t.row(r), { ...t.time.now, power: 1.3 }) % TAU);
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < i; j++) expect(Math.abs(angles[i]! - angles[j]!)).toBeGreaterThan(0.02);
+      expect(t.row(rows[i]! + 1).beat).toBe(t.row(rows[i]!).beat);
+      expect(t.row(rows[i]! + 1).rate).toBe(t.row(rows[i]!).rate);
+    }
+  });
+
+  it('a cabin on a wheel is carried round and stays level', () => {
+    const t = new TurnTable();
+    const cabin = { ...wheel, at: [4, 10, 0] as P3, on: 1, level: true as const };
+    for (const swing of [undefined, 0.6]) {
+      const carrier = { ...wheel, ...(swing ? { swing } : {}) };
+      const row = t.take([carrier, { ...cabin, ...(swing ? { swing } : {}) }], here(), ALL);
+      const seen = new Set<string>();
+      for (const power of [0, 0.1, 0.33, 5.5]) {
+        t.time.now.power = power;
+        const top = t.carry(row + 1, [4, 11, 0], [0, 1, 0]);
+        const floor = t.carry(row + 1, [4, 9, 0], [0, 1, 0]);
+        expect(top.n[1]).toBeCloseTo(1, 4);
+        expect(top.p[0]! - floor.p[0]!).toBeCloseTo(0, 4);
+        expect(top.p[1]! - floor.p[1]!).toBeCloseTo(2, 4);
+        expect(Math.hypot(top.p[0]!, top.p[1]! - 11)).toBeCloseTo(4, 3);
+        seen.add(top.p.map((v) => v.toFixed(2)).join());
+      }
+      expect(seen.size).toBeGreaterThan(2);
+    }
+  });
+
+  it('stops where it is, and goes on from there; the clocks start again without a jump', () => {
+    const t = new TurnTable();
+    const row = t.take([wheel, sails], here(), ALL);
+    const before = at(t, row, { power: 12.34, wind: 20 });
+    t.run(row, { power: false, wind: true });
+    at(t, row, {}).forEach((v, k) => expect(v).toBeCloseTo(before[k]!, 2));
+    const spun = at(t, row + 1, { wind: 20.05 });
+    const held = at(t, row, { power: 17 });
+    held.forEach((v, k) => expect(v).toBeCloseTo(before[k]!, 2));
+    expect(spun).not.toEqual(at(t, row + 1, { wind: 20 }));
+    t.run(row, ALL);
+    at(t, row, {}).forEach((v, k) => expect(v).toBeCloseTo(before[k]!, 2));
+    at(t, row, { power: 0 }).forEach((v, k) => expect(v).toBeCloseTo(at(t, row, { power: 60 })[k]!, 2));
+  });
+
+  it('a flag flies down the wind, whatever way its house stands', () => {
+    const t = new TurnTable();
+    // A flag that points to +x when it is made, on a pole at the middle.
+    const flag = {
+      at: [0, 0, 0] as P3,
+      axis: [0, 1, 0] as P3,
+      by: 'vane' as const,
+      rate: 9,
+      swing: 0,
+      rest: 0,
+    };
+    for (const yaw of [0, 1, 4])
+      for (const flip of [false, true])
+        for (const way of [0, 1.2, -2]) {
+          const row = t.take([flag], here({ yaw, flip }), { power: false, wind: false });
+          t.time.now.way = way;
+          const x = flip ? -1 : 1;
+          // (`swing: 0` would be a spin: it stands, so its angle is the wind's alone at the start of the clock.)
+          t.time.now.wind = 0;
+          const r = t.row(row);
+          const { p } = t.carry(row, [x * Math.cos(yaw), 0, -x * Math.sin(yaw)], [0, 1, 0]);
+          const off = Math.atan2(p[2]!, p[0]!) + TAU * r.beat - way;
+          expect(Math.cos(off)).toBeCloseTo(1, 4);
+        }
+  });
+
+  it('keeps a building’s rows until nothing is drawn with them, then gives them to another', () => {
+    const t = new TurnTable();
+    const a = t.take([wheel, sails], here(), ALL);
+    t.hold(a);
+    t.drop(a);
+    expect(t.take([wheel, sails], here(), ALL)).not.toBe(a);
+    t.drop(a);
+    expect(t.take([wheel, sails], here(), ALL)).toBe(a);
+    // A great many: the table grows, and what was in it stays.
+    const was = t.row(a);
+    for (let i = 0; i < 3000; i++) t.take([wheel], here({ x: i }), ALL);
+    expect(t.row(a)).toEqual(was);
+    expect(t.stats().rows).toBe(3004);
+    expect(t.stats().bytes).toBeLessThan(400_000);
+    // Past what sixteen bits can say, the rest stand still.
+    for (let i = 0; i < 70_000; i++) t.take([wheel], here(), ALL);
+    expect(t.take([wheel], here(), ALL)).toBe(0);
+    expect(t.stats().rows).toBeLessThanOrEqual(65535);
+  });
+});

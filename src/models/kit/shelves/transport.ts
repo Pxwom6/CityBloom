@@ -1226,9 +1226,9 @@ export const oreCart = piece({
   },
 });
 
-/** It nods about its middle, four times a minute; the rod under its nose goes up and down with it. */
+/** It nods about its middle, six times a minute; the rod under its nose goes up and down with it. */
 function nods(m: Maker, k: number, make: () => void): void {
-  m.turn({ at: [1 * k, 5.6 * k, 0], axis: [0, 0, 1], by: 'power', rate: 5, swing: 0.11 }, make);
+  m.turn({ at: [1 * k, 5.6 * k, 0], axis: [0, 0, 1], by: 'power', rate: 6, swing: 0.17 }, make);
 }
 
 /** The donkey as it is close up, coat and all. */

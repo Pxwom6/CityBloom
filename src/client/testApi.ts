@@ -62,6 +62,8 @@ import type { SupplyBalance } from '../sim/systems/utilities';
 import type { PhotoState } from '../game';
 import { HEIGHT_RES, HEIGHT_STEP } from '../data/world';
 import type { ModelData } from '../render/assets/builder';
+import type { Turn } from '../models/baked';
+import { probeTurns } from './turnProbe';
 import { handmade } from '../render/assets/handmade';
 import { touching } from '../render/buildingLooks';
 import type { AmbientMix } from '../audio/mix';
@@ -736,6 +738,24 @@ export interface TestApi {
     civics: Record<'plain' | 'near' | 'far' | 'sky', number>;
     rebuilt: number;
   };
+  /**
+   * What turns on the city's buildings (render/turning.ts): the clocks (minutes run, minutes of wind, the hour, the way
+   * it blows), how many buildings and parts turn, the table's size, and the meshes on show that hold any, of all.
+   */
+  getTurning(): {
+    power: number;
+    wind: number;
+    hour: number;
+    way: number;
+    blocks: number;
+    rows: number;
+    bytes: number;
+    meshes: [turning: number, all: number];
+  };
+  /** Is the shader's turning the same sum as the game's own (`probeTurns`)? */
+  probeTurns(): { rows: number; off: number; way: number };
+  /** A hand-made design's turns, and a number that stands for which of its triangles go round with which. */
+  designTurns(id: string): { turns: readonly Turn[]; tris: number } | null;
   getModels(): {
     id: number;
     def: string;
@@ -2458,6 +2478,20 @@ export function installTestApi(game: Game): TestApi {
       civics: game.renderer.civics.chunks.stats(),
       rebuilt: game.renderer.buildings.chunks.rebuilt + game.renderer.civics.chunks.rebuilt,
     }),
+    getTurning: () => {
+      const { buildings, civics } = game.renderer;
+      const [a, b] = [buildings.chunks.turning(), civics.chunks.turning()];
+      return { ...buildings.turns.time.now, ...buildings.turns.stats(), meshes: [a[0] + b[0], a[1] + b[1]] };
+    },
+    probeTurns: () => probeTurns(game.renderer.buildings.turns),
+    designTurns: (id) => {
+      const m = handmade.list().find((d) => d.id === id);
+      if (!m) return null;
+      return {
+        turns: m.turns ?? [],
+        tris: Array.from(m.triTurn ?? []).reduce((h, t) => (h * 31 + t) % 1000003, 7),
+      };
+    },
     getModels: () => {
       const r = game.renderer.buildings;
       const tris = (m: ModelData | undefined) => (m ? m.pos.length / 9 : 0);
@@ -2478,17 +2512,15 @@ export function installTestApi(game: Game): TestApi {
       });
     },
     getHandDesigns: () =>
-      handmade
-        .list()
-        .map((m) => ({
-          id: m.id,
-          kind: m.kind,
-          def: m.def,
-          w: m.w,
-          d: m.d,
-          triangles: m.counts.file,
-          show: m.show ?? 0,
-        })),
+      handmade.list().map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        def: m.def,
+        w: m.w,
+        d: m.d,
+        triangles: m.counts.file,
+        show: m.show ?? 0,
+      })),
     civicSize: (def) => ({ w: CIVIC.get(def)?.w ?? 0, d: CIVIC.get(def)?.d ?? 0 }),
     loadWarModels: async () => {
       const got = await loadWarModels();

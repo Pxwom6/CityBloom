@@ -100,6 +100,28 @@ export function readTurn(v: unknown, deep = 1): PartTurn | undefined {
   };
 }
 
+/**
+ * The turns of many parts in one list, each once, what carries another before it. The function gives a part's number
+ * in it (1 first; 0 for one that stands still, and past `most`: a byte says which, so a player's three-hundredth
+ * pinwheel doesn't go round).
+ */
+export function turnList(turns: Turn[], most = 255): (t: PartTurn | undefined) => number {
+  const had = new Map<string, number>();
+  const number = (t: PartTurn | undefined): number => {
+    if (!t) return 0;
+    const { on, ...own } = t;
+    const by = number(on);
+    // (What is carried by one there was no room for can't turn in its place either.)
+    if (on && !by) return 0;
+    const it: Turn = { ...own, ...(by ? { on: by } : {}) };
+    const key = JSON.stringify(it);
+    let n = had.get(key);
+    if (n === undefined) had.set(key, (n = turns.length < most ? turns.push(it) : 0));
+    return n;
+  };
+  return number;
+}
+
 /** A point turned by an angle about an axle, the right-hand way. */
 export function turned(p: P3, at: P3, axis: P3, angle: number): P3 {
   const [c, s] = [cos(angle), sin(angle)];

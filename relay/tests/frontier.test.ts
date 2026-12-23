@@ -4,6 +4,8 @@ import { PROTOCOL_VERSION, type RoomMsg } from '../protocol';
 import type { SimDriver } from '../../src/net/driver';
 import { loopbackPair } from '../../src/net/link';
 import { RoomSession } from '../../src/net/session';
+import { encodeSnapshot } from '../../src/net/snapshot';
+import { Sim } from '../../src/sim/sim';
 import type { SharedMessage } from '../../src/client/simClient';
 import { FakeClock, makeRoom } from './harness';
 
@@ -132,6 +134,45 @@ describe('the tick a room stamps', () => {
     expect(welcomed(ada3).join).toBe('events');
     ada3.say({ t: 'cmd', ref: 2, cmd: tax });
     expect(events(ada3).at(-1)!.tick).toBe(1240);
+  });
+});
+
+describe('a game given a fresh copy of the city', () => {
+  it('says nothing more of the copy it had: it was told it had fallen out of step, once back in it', async () => {
+    let tell: (m: SharedMessage) => void = () => undefined;
+    const driver: SimDriver = {
+      tick: 600,
+      share: () => undefined,
+      stamped: () => undefined,
+      loadShared: () => {
+        // (The old copy's last hour, on its way as the new one was loaded.)
+        tell({ type: 'checksum', tick: 600, sum: 'old' });
+        return Promise.resolve();
+      },
+      unshare: () => undefined,
+      save: () => Promise.reject(new Error('no city')),
+      onShared: (l) => ((tell = l), () => undefined),
+    };
+    const [mine, theirs] = loopbackPair();
+    const s = new RoomSession(driver, () => Promise.resolve(mine), { name: 'Ada', color: 0, statusEvery: 5 });
+    const say = (m: object) => theirs.send(JSON.stringify(m));
+    const sums: string[] = [];
+    const save = Sim.create({ seed: 'fresh', preset: 'river' }).save('');
+    const { meta, parts } = encodeSnapshot({ save, history: [], seq: 4, eventHash: 0 }, '1-0');
+    theirs.onmessage = (t) => {
+      const m = JSON.parse(t) as { t: string; sums?: [number, string][] };
+      for (const [, sum] of m.sums ?? []) sums.push(sum);
+      if (m.t !== 'hello') return;
+      const room = { speed: 0, pacer: 2, rules: { perms: {}, host: 1, spendLimit: null } };
+      say({ t: 'welcome', you: 1, secret: 'x', room, players: [], join: 'snapshot' });
+      parts.forEach((data, part) => say({ t: 'snap', meta, part, data, reason: 'join' }));
+      say({ t: 'ev', list: [], allow: 600 });
+    };
+    await s.start();
+    tell({ type: 'checksum', tick: 600, sum: 'new' });
+    for (let k = 0; k < 100 && !sums.length; k++) await new Promise((r) => setTimeout(r, 5));
+    expect(sums).toEqual(['new']);
+    s.leave();
   });
 });
 

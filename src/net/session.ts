@@ -402,6 +402,9 @@ export class RoomSession {
         await this.driver.loadShared(snap, this.you, m.reason === 'resync' || this.loadedOnce);
         this.lastSeq = snap.seq;
         this.loadedOnce = true;
+        // Sums not yet sent are of the copy that's gone: held against the others', they said this game had
+        // fallen out of step the moment it was back in it.
+        this.sums = [];
         // What was sent before may be in this copy, and then no event of it will follow.
         for (const w of this.pending.values()) {
           w.ordered = false;

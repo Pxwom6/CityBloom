@@ -10,7 +10,8 @@ export const STATE_RUBBLE = 3;
 
 type Lot = Pick<BuildingData, 'x' | 'z' | 'w' | 'd'>;
 
-const apart = (a: Lot, b: Lot): number => Math.hypot(a.x - b.x, a.z - b.z);
+/** (`Math.hypot` may differ in its last digit from browser to browser; a square root may not.) */
+const apart = (a: Lot, b: Lot): number => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
 
 /** Do two buildings' lots touch (side by side or back to back; generously, a lot's length apart)? */
 export function touching(a: Lot, b: Lot): boolean {

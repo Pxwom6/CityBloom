@@ -461,7 +461,7 @@ export function MainMenu() {
         <nav class="mm-top" data-testid="main-top" aria-label="Main menu">
           {room && (
             <button
-              class="mm-tutorial"
+              class="mm-tutorial mm-room"
               data-testid="main-room"
               onClick={() => (location.href = `${location.pathname}?join=${room.invite}`)}
             >

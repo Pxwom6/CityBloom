@@ -2755,6 +2755,8 @@ export class Game {
     // A new city founded from anywhere but the friends screen is the player's own (F4).
     if (s === 'newGame' && this.screen !== 'friends') this.forgetFriendsChoice();
     if (this.mode === 'play' && this.screens.length === 0) {
+      // (On a phone what was being said lay across the menu's buttons. All of it is in Notifications.)
+      if (isPhone()) this.toasts = [];
       if (!this.net) {
         this.speedBeforeMenu = this.speed;
         this.setSpeed(0);

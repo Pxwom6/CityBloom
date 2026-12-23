@@ -43,6 +43,18 @@ body {
   inset: 0;
   touch-action: pan-x pan-y;
 }
+/* The page is taller than what the phone shows of it (`PagePlace`): the game stands over the part on show, and
+   what is fixed to the screen is fixed to that. What stands at a finger's own spot (measured on the page) is
+   taken back up by as much. */
+#app[data-placed] {
+  top: var(--app-top);
+  bottom: auto;
+  height: var(--app-height);
+  contain: layout;
+}
+#app[data-placed] :is(.tool-hint, .tool-question, .held-tip, .touch-tip, .guide-pointer, .radiation-tip) {
+  translate: 0 calc(-1 * var(--app-top));
+}
 /* On each element as well (no weight, so a rule that takes the fingers itself still wins). */
 :where(#ui *) {
   touch-action: pan-x pan-y;
@@ -5688,6 +5700,18 @@ body {
     :is(.war-room, .region, .history, .buildings-panel, .room-panel, .life)
   ) {
   --side-sheet: calc(min(24rem, 52vw) + var(--safe-right));
+}
+/* (Five tabs in a line.) */
+#ui[data-phone][data-orient='landscape']:has(.city.panel) {
+  --side-sheet: calc(min(22.5rem, 52vw) + var(--safe-right));
+}
+#ui[data-phone][data-orient='landscape'] .city > .tabs {
+  padding: 0;
+  justify-content: space-between;
+}
+#ui[data-phone][data-orient='landscape'] .city .tab {
+  padding-left: 0.3rem;
+  padding-right: 0.3rem;
 }
 #ui[data-phone][data-orient='landscape']:has(aside.panel) {
   --edge-right: calc(var(--side-sheet) + var(--space-2));

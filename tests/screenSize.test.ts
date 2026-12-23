@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ScreenFit, type ScreenSize } from '../src/client/screenSize';
+import { ScreenFit, boxOnShow, type ScreenSize } from '../src/client/screenSize';
 
 /** A page whose size a test sets, and what the game was last fitted to. */
 function page(w: number, h: number) {
@@ -51,5 +51,21 @@ describe('the game fits the screen it is on', () => {
     expect(p.fitted()).toMatchObject({ w: 402, h: 760 });
     p.at.ratio = 2;
     expect(p.fit.check()).toBe(true);
+  });
+});
+
+describe('the game’s box over the part of the page on show', () => {
+  it('fills the page while all of it shows, a fraction of a pixel out or not', () => {
+    expect(boxOnShow(402, { top: 0, height: 402, scale: 1 })).toBeNull();
+    expect(boxOnShow(402, { top: 0.3, height: 401.5, scale: 1 })).toBeNull();
+  });
+
+  it('stands lower and shorter where Safari left the page taller than the screen', () => {
+    expect(boxOnShow(365, { top: 85, height: 280, scale: 1 })).toEqual({ top: 85, height: 280 });
+    expect(boxOnShow(365, { top: 0, height: 280, scale: 1 })).toEqual({ top: 0, height: 280 });
+  });
+
+  it('leaves a page zoomed by hand alone', () => {
+    expect(boxOnShow(402, { top: 90, height: 201, scale: 2 })).toBeNull();
   });
 });

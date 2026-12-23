@@ -318,7 +318,7 @@ try {
   for (const orient of orients) {
     // Sideways a phone's browser keeps bars of its own: Playwright has that window as a profile.
     const { defaultBrowserType: _b, ...profile } = owner
-      ? { ...devices['iPhone 13'], viewport: OWNER[orient].viewport }
+      ? { ...devices['iPhone 13'], viewport: OWNER[orient].viewport, screen: OWNER[orient].viewport }
       : devices[orient === 'landscape' ? `${device} landscape` : device];
     for (const [name, url, mode, act] of SCENES) {
       if (only.length && !only.includes(name)) continue;

@@ -46,11 +46,19 @@ export function ownersPhone(orient: Orient, page: 'whole' | 'bars' = 'whole') {
   const bars = page === 'bars';
   return orient === 'landscape'
     ? {
-        use: { ...rest, viewport: { width: 874, height: bars ? 340 : 402 } },
+        use: {
+          ...rest,
+          viewport: { width: 874, height: bars ? 340 : 402 },
+          screen: { width: 874, height: 402 },
+        },
         insets: { left: 62, right: 62, bottom: 20, top: 0 },
       }
     : {
-        use: { ...rest, viewport: { width: 402, height: bars ? 714 : 874 } },
+        use: {
+          ...rest,
+          viewport: { width: 402, height: bars ? 714 : 874 },
+          screen: { width: 402, height: 874 },
+        },
         insets: bars ? { left: 0, right: 0, bottom: 0, top: 0 } : { left: 0, right: 0, bottom: 34, top: 62 },
       };
 }

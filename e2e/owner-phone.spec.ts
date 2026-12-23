@@ -656,6 +656,26 @@ test.describe('a phone turned', () => {
     await right('turned three times over', 874, 402);
     await page.setViewportSize({ width: 874, height: 340 });
     await right('with the browser’s bars', 874, 340);
+    // Left scrolled by the turn (an iPhone, opened from the Home Screen), the page goes back to its place: a
+    // tap means what is drawn under it. While a name is typed the keyboard may move it.
+    await page.evaluate(() => {
+      const root = document.documentElement;
+      root.style.overflow = 'auto';
+      document.body.style.cssText = 'overflow: visible; height: 2000px';
+      window.scrollTo(0, 47);
+    });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await page.evaluate(() => {
+      const field = document.createElement('input');
+      field.id = 'typing';
+      document.body.append(field);
+      field.focus({ preventScroll: true });
+      window.scrollTo(0, 47);
+    });
+    await frames(page, 10);
+    expect(await page.evaluate(() => window.scrollY), 'the keyboard’s own scroll').toBe(47);
+    await page.evaluate(() => document.getElementById('typing')!.remove());
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     // Nothing is left measuring for ever.
     const fits = () => page.evaluate(() => window.__game!.getFit().fits);
     const n = await fits();

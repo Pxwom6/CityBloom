@@ -2240,6 +2240,13 @@ export class Sim {
   /** The commute matching round under way, if one is (it runs over four ticks). */
   private matchRound: MatchRound | null = null;
 
+  /**
+   * Who works at a business, for what the page shows: while a round is under way everybody is being placed again
+   * from none, and for its four ticks the month's money stood a few hundred dollars short, in red.
+   */
+  private readonly staffed = (b: Building): Pick<Building, 'pop' | 'shop'> =>
+    this.matchRound?.before.get(b.id) ?? b;
+
   /** Commute matching, a quarter of the origins per tick over `MATCH_SLICES` ticks. */
   private matchSlice(i: number): void {
     if (i === 0) {
@@ -2469,7 +2476,8 @@ export class Sim {
 
   // ---------------------------------------------------------------- views for the main thread
 
-  stats(): CityStats {
+  /** `shown`: for the page, which wants no figure from the middle of a matching round (`staffed`). */
+  stats(shown = false): CityStats {
     const t = this.state.totals;
     const d = this.state.demand;
     return {
@@ -2491,7 +2499,7 @@ export class Sim {
       buildings: t.buildings,
       abandoned: t.abandoned,
       highwayConnected: t.highwayConnected,
-      netMonthly: this.projectedNet(),
+      netMonthly: this.projectedNet(shown),
       loans: this.state.economy.loans.length,
       bankrupt: this.state.economy.bankrupt,
       negativeHours: this.state.economy.negativeHours,
@@ -2577,14 +2585,14 @@ export class Sim {
   }
 
   /** Projected net income per month at current rates (whole dollars). */
-  projectedNet(): number {
-    const r = monthlyRates(this);
+  projectedNet(shown = false): number {
+    const r = monthlyRates(this, shown ? this.staffed : undefined);
     return Math.round(Object.values(r).reduce((a, b) => a + b, 0));
   }
 
   budget(): BudgetReport {
     const e = this.state.economy;
-    const rates = monthlyRates(this);
+    const rates = monthlyRates(this, this.staffed);
     return {
       treasury: this.state.treasury,
       bigCity: Math.round(this.bigCityScale() * 100) / 100,
@@ -2653,7 +2661,7 @@ export class Sim {
       groundwater: this.terrain.groundwater.slice(),
       ore: this.terrain.ore.slice(),
       oil: this.terrain.oil.slice(),
-      stats: this.stats(),
+      stats: this.stats(true),
       net: this.netData(),
       highway: { ...this.state.highway },
       railway: this.state.railway ? { ...this.state.railway } : null,
@@ -2809,7 +2817,7 @@ export class Sim {
   }
 
   collectFrame(): FrameDiff {
-    const frame: FrameDiff = { tick: this.state.tick, stats: this.stats() };
+    const frame: FrameDiff = { tick: this.state.tick, stats: this.stats(true) };
     if (this.dirtyTrees.size) {
       const idx = [...this.dirtyTrees].sort((a, b) => a - b);
       frame.trees = { idx, val: idx.map((i) => this.state.trees[i]!) };
@@ -2982,7 +2990,7 @@ export class Sim {
       case 'hash':
         return this.hash();
       case 'summary':
-        return this.stats();
+        return this.stats(true);
       case 'building':
         return this.buildingDetails(q.id);
       case 'chronicle':

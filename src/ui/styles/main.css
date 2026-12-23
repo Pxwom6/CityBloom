@@ -3475,6 +3475,21 @@ body {
 .presence-name.ping {
   margin: -2.2rem 0 0 -2rem;
 }
+.presence-name.cheer {
+  font-size: 1rem;
+}
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.reactions .btn {
+  font-size: var(--font-size-lg);
+}
+#ui[data-phone] .reactions .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
 .room-ping {
   display: flex;
   align-items: center;

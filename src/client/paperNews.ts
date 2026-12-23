@@ -292,6 +292,25 @@ export const MONTHS = [
   'December',
 ];
 
+/**
+ * The words the news makes for itself, beside the templates' and the names of things (`paperCheck.ts` knows an
+ * issue from another page by them): numbers, counts and what was short, broken or won. A fact worded anew here or in
+ * `paperLife.ts` goes in this list (a test plays a year and says which are missing).
+ */
+export const NEWS_WORDS: readonly string[] = [
+  ...MONTHS,
+  ...NTH,
+  ...Object.values(CALLED),
+  'no first second third fourth fifth sixth th million',
+  'a an and more landmark village town city',
+  'building buildings fire fires year years people person minutes min',
+  'earthquake tornado flood meteor electricity water rubbish',
+  'C on penalties a neighbour the city couldn’t back its team',
+  'Residents. Pleased with the mayor. Getting to work. In the treasury.',
+  'The management, aged',
+  'a new place, the old street',
+];
+
 // ——— How much each new building is worth, and what may be said of it ———
 
 const OPENING: Readonly<Record<string, readonly [weight: number, ...tags: string[]]>> = {

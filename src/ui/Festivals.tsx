@@ -32,6 +32,7 @@ import { scoreAt } from '../render/matchDay';
 import type { FestivalNow, FestivalsReport, MatchSummary, SeasonReport } from '../sim/systems/festivals';
 import { HOURS_PER_DAY, MONTH_NAMES, TICKS_PER_HOUR, calendarSpan, dateOf } from '../sim/time';
 import { plural } from '../sim/words';
+import { Reactions } from './Friends';
 import { formatMoney, formatNumber, useGame, useGameUpdates } from './hooks';
 import { IconFestival, IconFlag } from './icons';
 
@@ -576,6 +577,7 @@ function Today({ game, m }: { game: Game; m: MatchSummary }) {
           Watch · {formatNumber(m.crowd)} {s.phase === 'before' ? 'on their way' : 'in the ground'}
         </button>
       )}
+      <Reactions game={game} />
     </div>
   );
 }

@@ -22,6 +22,7 @@ import { useGame, useGameUpdates } from '../hooks';
 import { REPORTS_NOTICE } from '../../client/reports';
 import { slotPicture } from '../../client/cityPicture';
 import type { SlotInfo } from '../../client/saves';
+import { lastRoom } from '../../client/lastRoom';
 import { formatMonth } from '../../sim/time';
 import { MenuScreen, type Tint } from './kit';
 import {
@@ -290,6 +291,8 @@ export function MainMenu() {
   const game = useGameUpdates(500);
   const [slots] = useSlots();
   const latest = slots?.[0];
+  // The friends' city this browser was in, still there: Continue would open a copy of it to play alone.
+  const [room] = useState(() => lastRoom());
   const fresh = slots !== null && slots.length === 0;
   const sub = game.menuSub;
   const [installing, setInstalling] = useState(false);
@@ -456,6 +459,19 @@ export function MainMenu() {
         </MenuScreen>
       ) : (
         <nav class="mm-top" data-testid="main-top" aria-label="Main menu">
+          {room && (
+            <button
+              class="mm-tutorial"
+              data-testid="main-room"
+              onClick={() => (location.href = `${location.pathname}?join=${room.invite}`)}
+            >
+              <IconFriends />
+              <span>
+                {room.host ? `${room.host}’s room: ` : 'Your room: '}
+                <b>Back to {room.city}</b>
+              </span>
+            </button>
+          )}
           {latest && <ContinueCard s={latest} />}
           <Place to="play" wide={fresh} />
           {fresh && (

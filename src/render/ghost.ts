@@ -411,6 +411,12 @@ export class GhostRenderer {
     (this.brush.material as MeshBasicMaterial).color.set(color);
   }
 
+  /** The brush in hand (sand, a zone, a district, the ground): where it is and how wide, or null. */
+  brushAt(): [x: number, z: number, radius: number] | null {
+    const { position, scale, visible } = this.brush;
+    return visible ? [position.x, position.z, scale.x] : null;
+  }
+
   /** The ring where a road end joins one (`scale` keeps it a few pixels across when zoomed out, P1). */
   showSnap(p: Vec2 | null, scale = 1): void {
     this.snap.visible = !!p;

@@ -20,6 +20,7 @@ import { Game } from './game';
 import { App } from './ui/App';
 import { MAP_PRESETS, MAP_SIZE, type MapPreset } from './data/world';
 import { SCENARIO } from './data/scenarios';
+import { cleanLooks } from './data/looks';
 import { LESSON } from './client/lessons';
 import { decodeSave, readSlot } from './client/saves';
 import { loadBattle, loadTown } from './client/battles';
@@ -480,6 +481,8 @@ async function boot(): Promise<void> {
     game.readOnly = true;
     // A friend's city brings the models its buildings wear (M46), checked as any are.
     if (visited.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(visited.meta.models));
+    // And the paint its player has put on it.
+    game.life.stickers.dressAs({ name: world.stats.cityName, looks: cleanLooks(visited.meta.life?.looks) });
     game.setSpeed(0);
     game.setCamera(inTown(), true);
     game.toast(

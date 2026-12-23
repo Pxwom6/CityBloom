@@ -21,6 +21,7 @@ import {
   STICKERS,
   type LookDef,
   type LookKind,
+  type Looks,
   type PageCount,
   type PageSet,
   type StickerDef,
@@ -38,7 +39,7 @@ export interface StickerRecord {
   /** What the page has counted. */
   counts: Partial<Record<PageCount, number>>;
   /** The looks the player wears, by what they change. */
-  looks: Partial<Record<LookKind, string>>;
+  looks: Looks;
   /** What the page has collected one of each of (`PAGE_SETS`). */
   seen?: Partial<Record<PageSet, string[]>>;
   /** The city each was won in, by name (it never leaves the browser). */
@@ -188,7 +189,7 @@ export class StickerBook implements LifePart {
   constructor(private readonly game: Game) {
     this.load();
     if (!lifeReady('stickers') || typeof window === 'undefined') return;
-    wearLooks(this.record.looks);
+    this.dress();
     setInterval(() => this.watch(), 1000);
   }
 
@@ -228,7 +229,7 @@ export class StickerBook implements LifePart {
   /** The player's city has opened: what it has earned already goes in the book, all at once. */
   begin(): void {
     this.load();
-    wearLooks(this.record.looks);
+    this.dress();
     this.opened = true;
     this.facts = null;
     this.given = this.someoneElses() ? null : new Set();
@@ -462,8 +463,24 @@ export class StickerBook implements LifePart {
     if (l) this.record.looks[kind] = l.id;
     else delete this.record.looks[kind];
     this.write();
-    wearLooks(this.record.looks);
+    this.dress();
+    this.game.shareLooks();
     this.game.notify();
+  }
+
+  /** A friend's town on this page (their room, a visit): whose it is, and what it wears. */
+  theirs: { name: string; looks: Looks } | null = null;
+
+  /** The town on this page is a friend's, in the friend's paint; null: the player's own again. */
+  dressAs(theirs: StickerBook['theirs']): void {
+    if (JSON.stringify(theirs) === JSON.stringify(this.theirs)) return;
+    this.theirs = theirs;
+    if (lifeReady('stickers')) this.dress();
+    this.game.notify();
+  }
+
+  private dress(): void {
+    wearLooks(this.theirs?.looks ?? this.record.looks);
   }
 
   report(): StickersReport {

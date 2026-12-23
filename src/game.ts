@@ -91,6 +91,7 @@ import { FriendsWarClient } from './client/friendsWar';
 import { RegionReplays } from './client/regionReplays';
 import { MatchClient, saveMatchSession, type MatchSession } from './client/matchClient';
 import { MATCH, type MatchSettings } from './data/match';
+import { cleanLooks, lookIds } from './data/looks';
 import { replayVerdict, type ReplayVerdict } from './client/regionHistory';
 import { BUILD_ID, IS_TEST_BUILD } from './config';
 import { isIOS } from './client/platform';
@@ -99,12 +100,13 @@ import { frameCap, frameDue, frameTurn } from './client/frameCap';
 import { PageAway } from './client/pageAway';
 import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
-import { commandShape, shapesMeet } from './net/shapes';
+import { brush, commandShape, doing, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
 import type { PresenceMark } from './render/presence';
 import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
+import { forgetLastRoom, keepLastRoom } from './client/lastRoom';
 import { AUTO, inFriendsRoom, isAutosave, newCity, ownCopy, type PageCity } from './client/autosave';
 import { cutWords } from './client/matchWords';
 import {
@@ -135,7 +137,7 @@ import { WorkshopState } from './client/workshopState';
 import { SubmitClient } from './client/submissions';
 import { fitsTarget, targetOfDef } from './models/customCheck';
 import type { BakedModel } from './models/baked';
-import type { RoomMsg } from '../relay/protocol';
+import type { PlayerInfo, RoomMsg } from '../relay/protocol';
 import { REPORT_CAPS, type ReportDesync } from '../relay/reports';
 
 type Listener = () => void;
@@ -557,8 +559,9 @@ export class Game {
     return this.net.session
       .command(cmd)
       .then((r) => {
-        // Two players on the same spot: the room's order decided, so say who got there first.
-        if (r.ok || !shape) return r;
+        // Two players on the same spot: the room's order decided, so say who got there first. (Not of
+        // money that has run out or a thing nobody may build yet: that has nothing to do with the spot.)
+        if (r.ok || !shape || /^(Not enough money|Unlocks at|Spending over)|let you/.test(r.reason)) return r;
         const t = performance.now();
         const rival = this.recentOthers.find((o) => t - o.at < 6000 && shapesMeet(o.shape, shape));
         const who = rival && this.net?.session.players.find((p) => p.id === rival.by)?.name;
@@ -612,6 +615,46 @@ export class Game {
     this.renderer.presence.ping(p, PLAYER_COLORS[me?.color ?? 0], 'You', performance.now());
   }
 
+  /**
+   * What the tool in hand is about to do, for the others: what was last asked of the sim, while it is news or
+   * a card asks about it, or else the brush (which asks the sim nothing, so the others never saw it).
+   */
+  private toolGhost(now: number): Shape | null {
+    const { ghost, ghostAt } = this.here;
+    if (ghost && this.question) return ghost;
+    const at = this.renderer.ghost.brushAt();
+    if (at) return brush([{ x: at[0], z: at[1] }], at[2]);
+    return ghost && now - ghostAt < 1500 ? ghost : null;
+  }
+
+  /** A quick reaction for everybody in the room (a goal, mostly): one of a quick match's. */
+  cheer(e: number): void {
+    const s = this.net?.session;
+    if (s?.me && s.cheer(e)) this.showCheer(s.me, e);
+  }
+
+  /** Over the ground while a match is on there, or else over the one who sent it. */
+  private showCheer(p: PlayerInfo, e: number): void {
+    const s = this.net!.session;
+    const match = this.world.stats.festivals?.match;
+    const ground = match && this.world.civics.get(match.civic);
+    const at: [number, number] | null = ground
+      ? [ground.x, ground.z]
+      : p.id === s.you
+        ? this.here.at
+        : (s.presence.get(p.id)?.at ?? null);
+    if (at)
+      this.renderer.presence.cheer(
+        at,
+        PLAYER_COLORS[p.color]!,
+        `${p.name} ${MATCH.emotes[e]}`,
+        performance.now(),
+      );
+  }
+
+  /** When the way back to the room was last put down for the main menu (`lastRoom.ts`). */
+  private roomKept = -Infinity;
+
   /** Each frame in a shared city: tell the others where this player is, and show where they are. */
   private presenceFrame(now: number): void {
     const mp = this.net;
@@ -623,10 +666,22 @@ export class Game {
       return;
     }
     const s = mp.session;
+    if (now - this.roomKept > 20_000 && s.state === 'playing') {
+      this.roomKept = now;
+      const host = s.players.find((p) => p.host);
+      // (A room in this browser goes with this page: there is no way back to it.)
+      if (!mp.host)
+        keepLastRoom({
+          invite: mp.invite,
+          city: this.world.stats.cityName,
+          host: s.isHost ? null : (host?.name ?? 'a friend'),
+        });
+    }
     const here = this.here;
-    const tool = this.tools.activeId;
+    const active = this.tools.activeId;
+    const tool = active === 'place' ? `place:${this.tools.place.def}` : active;
     if (now - here.sentAt > 250) {
-      const ghost = tool !== 'select' && here.ghost && now - here.ghostAt < 1500 ? here.ghost : undefined;
+      const ghost = active === 'select' ? null : this.toolGhost(now);
       const g = r.controller.goal;
       const camDue = now - here.camAt > 600;
       const msg = { at: here.at, tool, ...(ghost ? { ghost } : {}) };
@@ -656,7 +711,7 @@ export class Game {
         color: PLAYER_COLORS[p.color],
         name: p.name,
         at: pr.at,
-        ...(pr.ghost ? { ghost: pr.ghost } : {}),
+        ...(pr.ghost ? { ghost: pr.ghost, doing: doing(pr.tool) } : {}),
       });
     }
     const mine = PLAYER_COLORS[s.me?.color ?? 0];
@@ -1012,6 +1067,9 @@ export class Game {
         // The models its buildings wear, so a friend visiting sees them (M46), within the region's cap.
         const models = this.buildings.forSave(this.looksInCity(), REGION_MODEL_CHARS);
         if (models.length) s.meta.models = models;
+        // And the lamps, buses and flag the player's sticker book has dressed it in.
+        const looks = lookIds(this.life.stickers.record.looks);
+        if (looks.length) s.meta.life = { ...s.meta.life, looks };
         return s;
       },
       cityName: () => this.world.stats.cityName,
@@ -1633,6 +1691,8 @@ export class Game {
   attachNet(mp: Multiplayer): void {
     this.net = mp;
     this.roomModels.attach(mp.session);
+    mp.session.onPaper = (from, data) => this.life.paper.posted(from, data);
+    mp.session.onPaperNeed = (by, since) => this.life.paper.wanted(by, since);
     // Joining a friend's room for the first time (M42): a short card on how rooms work.
     // (A tip for new players: not for a player who has turned tips off.)
     if (!this.settings.roomIntro && this.settings.tips && !mp.session.isHost) this.roomIntro = true;
@@ -1671,6 +1731,13 @@ export class Game {
       this.audio?.play('alert');
       this.toast(`${p.name}: look here`, 'info', 4000, { x: at[0], z: at[1] });
     };
+    mp.session.onCheer = (from, e) => {
+      const p = mp.session.players.find((x) => x.id === from);
+      if (!p) return;
+      this.showCheer(p, e);
+      this.audio?.play('pop');
+      this.toast(`${p.name}: ${MATCH.emotes[e]}`, 'info', 2500);
+    };
     // A player fell out of step (M41): that page and the pacer's each file a desync report.
     mp.session.onResync = (m) => void this.reportCityDesync(m, mp.session.you);
     // Menus and photo mode don't pause a shared city; it runs at the room's speed.
@@ -1694,13 +1761,37 @@ export class Game {
         this.workerSpeed = room.speed;
         this.client.setSpeed(room.speed);
       }
+      this.shareLooks();
       if (mp.session.state === 'closed' && this.net === mp) {
         if (mp.session.error) this.toast(mp.session.error, 'bad', 8000);
         this.leaveRoom(false);
       }
       this.notify();
     })(mp.session.onChange);
+    this.shareLooks();
     this.notify();
+  }
+
+  /** The looks the host last asked the room for, and when: a room that is slow to answer isn't asked twice. */
+  private looksSent = { ids: '', at: -Infinity };
+
+  /** The town in a shared room wears its host's looks: told by the host's page, put on by the others'. */
+  shareLooks(): void {
+    const s = this.net?.session;
+    const room = s?.room;
+    if (!s || !room || s.state !== 'playing') return;
+    const book = this.life.stickers;
+    if (!s.isHost) {
+      const host = s.players.find((p) => p.host);
+      return book.dressAs(host ? { name: host.name, looks: cleanLooks(room.looks) } : null);
+    }
+    const ids = lookIds(book.record.looks);
+    const key = ids.join();
+    const now = performance.now();
+    if (key === (room.looks ?? []).join() || (key === this.looksSent.ids && now - this.looksSent.at < 3000))
+      return;
+    this.looksSent = { ids: key, at: now };
+    s.setLooks(ids);
   }
 
   /**
@@ -1716,8 +1807,12 @@ export class Game {
     const mp = this.net;
     if (!mp) return;
     this.net = null;
+    this.roomKept = -Infinity;
+    // (Left by its button, or shut for good. One that couldn't be reached may be there again in a minute.)
+    if (say || mp.session.gone) forgetLastRoom(mp.invite);
     // From here on it's a city of its own: going back to the room later mustn't write over it.
     this.city = ownCopy(this.city, this.world.stats.tick);
+    this.life.stickers.dressAs(null);
     this.roomModels.detach();
     mp.leave();
     this.client.setSpeed(0);

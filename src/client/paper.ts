@@ -60,6 +60,7 @@ import { capital } from './paperWords';
 import { diaryText, residentsOf } from './people';
 import { PaperStore, cleanIssue } from './paperStore';
 import { photograph } from './paperPicture';
+import { PaperRoom } from './paperRoom';
 
 export type { NewsItem } from './paperNews';
 
@@ -122,6 +123,8 @@ export interface PrintedIssue extends Issue {
   picture?: Blob;
   /** The player has opened it. */
   opened?: true;
+  /** In a shared city: everybody in the room had this one (`paperRoom.ts`). */
+  shared?: true;
 }
 
 /** The month's news, heaviest first; items of one weight stay in the order they happened. */
@@ -660,7 +663,11 @@ export class Paper implements LifePart {
   private snapping = '';
   private city = '';
   private log: MonthLog | null = null;
+  /** Last month's, while the others' issue of it may still come. */
+  private lastLog: MonthLog | null = null;
   private known: Known | null = null;
+  /** One paper for everybody in a shared city. */
+  private readonly room: PaperRoom;
   /** Which opening of a city this is (a slow issue doesn't come out after another city has opened). */
   private turn = 0;
   private writing = false;
@@ -671,6 +678,27 @@ export class Paper implements LifePart {
 
   constructor(private readonly game: Game) {
     this.store = new PaperStore();
+    this.room = new PaperRoom(game, this);
+  }
+
+  get logs(): MonthLog[] {
+    return [this.log, this.lastLog].filter((l): l is MonthLog => !!l);
+  }
+
+  /** Back issues from another page's stand go on this one's. */
+  shelve(issue: PrintedIssue): void {
+    this.issues = [...this.issues, issue].sort((a, b) => b.month - a.month).slice(0, PAPER.issues);
+    if (this.keeps) void this.store.put(this.city, issue).catch((e: unknown) => this.failed(e));
+    this.unread ||= this.game.panel !== 'paper' && this.issues[0] === issue;
+    this.game.notify();
+  }
+
+  /** Another page in the room sends an issue, or asks for those since a month (`RoomSession`). */
+  posted(from: number, data: string): void {
+    if (this.log) this.room.take(from, data);
+  }
+  wanted(by: number, since: number): void {
+    if (this.log) this.room.answer(by, since);
   }
 
   /** The player's city has opened: its papers so far, but for any from a later time than it is now. */
@@ -688,6 +716,7 @@ export class Paper implements LifePart {
     this.city = city.id;
     this.known = knownOf(world);
     this.log = new MonthLog(world.stats, this.known);
+    this.lastLog = null;
     const turn = this.turn;
     if (practice) return;
     void this.store
@@ -702,7 +731,10 @@ export class Paper implements LifePart {
           .slice(0, PAPER.issues);
         this.game.notify();
       })
-      .catch((e: unknown) => this.failed(e));
+      .catch((e: unknown) => this.failed(e))
+      .then(() => {
+        if (turn === this.turn) this.room.ask();
+      });
   }
 
   frame(diff: FrameDiff): void {
@@ -730,6 +762,8 @@ export class Paper implements LifePart {
     // The new month's own page, from this frame on.
     const next = new MonthLog(world.stats, known);
     this.log = next;
+    this.lastLog = log;
+    this.room.closed(k);
     // (One at a time: a picture may still be waiting for its moment as a fast month ends.)
     this.press = this.press.then(async () => {
       next.taxes = await this.write(k, log, known);
@@ -748,6 +782,12 @@ export class Paper implements LifePart {
     const before = this.issues.filter((i) => i.month < month);
     this.writing = true;
     try {
+      const theirs = await this.room.issue(month);
+      if (turn !== this.turn) return null;
+      if (theirs) {
+        await this.release({ ...theirs.issue, shared: true }, theirs, turn);
+        return null;
+      }
       let ms = 0;
       const made = await composeIssue(
         {
@@ -771,19 +811,9 @@ export class Paper implements LifePart {
       this.ms = ms;
       if (!made || turn !== this.turn) return made?.taxes ?? null;
       const issue: PrintedIssue = made.issue;
-      const { snap } = this;
-      this.snap = null;
-      if (snap && ['festival', 'match'].includes(issue.lead.kind) && samePlace(snap.at, issue.lead.at))
-        issue.picture = snap.blob;
-      else if (issue.lead.at) {
-        const shot = await photograph(game, issue.lead.at, made.lead, pick(seedOf(this.city), month));
-        if (shot) {
-          issue.picture = shot.blob;
-          this.pictureMs = shot.ms;
-        }
-      }
-      if (turn !== this.turn) return made.taxes;
-      this.publish(issue);
+      const { span, night } = made.lead;
+      if (this.room.send(issue, { span, night })) issue.shared = true;
+      await this.release(issue, made.lead, turn);
       return made.taxes;
     } catch (e) {
       this.failed(e);
@@ -792,6 +822,26 @@ export class Paper implements LifePart {
       if (turn === this.turn) this.writing = false;
       game.notify();
     }
+  }
+
+  /** An issue is written, here or on a friend's page: its picture taken, and out it goes. */
+  private async release(
+    issue: PrintedIssue,
+    lead: { span?: number; night?: number },
+    turn: number,
+  ): Promise<void> {
+    const { snap } = this;
+    this.snap = null;
+    if (snap && ['festival', 'match'].includes(issue.lead.kind) && samePlace(snap.at, issue.lead.at))
+      issue.picture = snap.blob;
+    else if (issue.lead.at) {
+      const shot = await photograph(this.game, issue.lead.at, lead, pick(seedOf(this.city), issue.month));
+      if (shot) {
+        issue.picture = shot.blob;
+        this.pictureMs = shot.ms;
+      }
+    }
+    if (turn === this.turn) this.publish(issue);
   }
 
   /** What happened this month to the residents the player follows, from their diaries. */

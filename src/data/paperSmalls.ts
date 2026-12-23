@@ -668,3 +668,14 @@ export const OUTLOOK: Readonly<
   ],
   nuclear: ['Next month: cold. Look in on each other.'],
 };
+
+/** Every text here, for whoever wants to know what the paper could have said (`src/client/paperCheck.ts`). */
+export const paperTexts = (): string[] => [
+  ...LETTERS.map((l) => l.text),
+  ...ADS.map((a) => a.text),
+  ...CORRECTIONS,
+  ...Object.values(QUOTES).flat(),
+  ...Object.values(CAPTIONS).flat(),
+  ...Object.values(SKIES).flat(),
+  ...Object.values(OUTLOOK).flat(),
+];

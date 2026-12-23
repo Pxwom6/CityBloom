@@ -472,7 +472,11 @@ function Looks({ game, go }: { game: Game; go: (s: StickerDef) => void }) {
     <div class="sticker-looks" data-testid="sticker-looks" style={{ '--page': LOOKS_COLOUR }}>
       <header>
         <h3>Looks</h3>
-        <p>New paint for your town. Only you see it.</p>
+        <p data-testid="looks-whose">
+          {book.theirs
+            ? `This is ${book.theirs.name}’s town, in ${book.theirs.name}’s paint. What you pick goes on your own.`
+            : 'New paint for your town. Friends who come by see it too.'}
+        </p>
       </header>
       {LOOK_KINDS.map((k) => {
         const worn = book.look(k.id)?.id ?? null;

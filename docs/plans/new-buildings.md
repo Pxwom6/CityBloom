@@ -261,6 +261,44 @@ starting `off_`). Pictures: `offices-sheet.jpg`, `offices-street.jpg`, `offices-
 - Glass named `shop_lantern` (`LAMP` in the shelf) is lit nearly every night: crowns, signs, the eye of a sign.
 - `scripts/dev/towerstreet.mjs --of offices` stands a downtown of them among the high streets (`--views downtown,above`).
 
+### Batch 7, the small works and farms, as made
+
+All 29 are in `src/models/recipes/` (I001 to I023-4), on their own shelf of 38 pieces (`src/models/kit/shelves/works.ts`,
+ids starting `work_`). Pictures: `works-sheet.jpg`, `works-street.jpg`, `works-night.jpg` and `works-above.jpg` in
+`docs/screenshots/new-buildings/`.
+
+| | What each makes | How a child knows it |
+| --- | --- | --- |
+| Heavy (I00x) | Blacksmith, candles, hops, boats, stoves, coffee, matches, smoked fish, kettles, cider | big black anvil; candle for chimney; two white cowls; hull on blocks; pot-bellied stove; giant coffee mill; giant open matchbox; two hung fish; giant whistling kettle; crate of apples |
+| Light (I01x) | Dairy, bicycles, flowers, guitars, eggs, pumpkins, honey, flour, quilts, strawberries | cow-patched roof; bike on roof; rainbow flower rows; guitar lying down; open egg box; giant pumpkin barn; bee on beehive; big water wheel; patchwork quilt roof; three strawberry tunnels |
+| High-tech (I02x) | Spectacles, microscopes, games, printed houses, watches, submarines, potions, seeds, telescopes | building wears glasses; giant white microscope; giant game controller; house being printed; giant wristwatch; yellow submarine pool; giant bubbling flask; giant potted seedling; telescope on tripod |
+
+| The small works together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 31,000) | 17,176 | 25,626 |
+| Close up | 14,721 | 25,570 |
+| Far | 11,199 | 17,670 |
+| Skyline | 7,114 | 6,926 |
+
+- **Eight designs are nearly all a town ever sees** (I001 to I001-3, I011 to I011-3, I013-2 and I013-3 in 22 saved cities),
+  so those are the farms, the forge, the mill and the workshops. None of the nine on lots 24 m deep, nor any
+  high-tech one but the seed lab, stands more than once: they carry the showpieces.
+- None passes 1.3 times its old skyline. As the saved cities wear them they cost 1.04 times the old ones there, and 2.2
+  times close up.
+- **A thing that means its colour must not take a role the game repaints.** The bee stood on `sign` and came out red in one
+  paint and green in another. Bees, pumpkins, the submarine and the flower farm's rows are `accent`, `wood`,
+  `metal` or `trim`.
+- A big thing made of thin parts (a bicycle, a water wheel, a coffee mill's crank) is dropped whole from the skyline, and
+  leaves a bare shed. `drawn()` in the shelf gives each part its own version close up, from afar and on the skyline, so a
+  stand-in of a few faces stays. A stand-in for a chimney must not be called `smoke_stack`, or the works smokes twice.
+- Lamps that aren't windows (a flame, a dial, a flask) go in `shop_glass` with `shop`, `door` or `lobby` in the part's name:
+  the game lights those nine nights in ten. `tests/kitRecipes.test.ts` counts such panes for these one-storey works, as it
+  does for the small shops.
+- Half of what a player sees from above is backs. Every one has a way in behind, and a barn's back gable wants its own
+  windows, or it is a blank wall across the garden from somebody's house.
+- `housestreet.mjs` takes `--mix young` (the edge of a young town), `small` and `allsmall`; `housesheet.mjs` takes
+  `I002:2=Boat builder` to pick which look is shown.
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

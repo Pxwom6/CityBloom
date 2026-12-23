@@ -8,6 +8,7 @@ import * as highstreet from './shelves/highstreet';
 import * as houses from './shelves/houses';
 import * as offices from './shelves/offices';
 import * as shops from './shelves/shops';
+import * as works from './shelves/works';
 import * as walls from './walls';
 import * as towers from './shelves/towers';
 
@@ -37,4 +38,5 @@ export const PIECES = shelve([
   factories,
   towers,
   offices,
+  works,
 ]);

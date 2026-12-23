@@ -35,9 +35,9 @@ describe('the building recipes', () => {
       expect(report.errors).toEqual([]);
       // A design with no prompt of its own (C021-3) has its type's budget, as the check gives it.
       expect(report.triangles).toBeLessThanOrEqual(budgets.get(r.id) ?? budgets.get(r.id.split('-')[0]!)!);
-      // Something to light up at night: windows, or for a shop of one storey its shopfront's panes too.
+      // Something to light up at night: windows, or for a shop or a workshop of one storey its other panes too.
       const panes = file!.parts.filter((p) => p.material === 'glass' || p.material === 'shop_glass');
-      expect(r.id.startsWith('C0') ? panes.length : report.windows).toBeGreaterThan(5);
+      expect(/^[CI]0/.test(r.id) ? panes.length : report.windows).toBeGreaterThan(5);
       // Small enough to send to a friend.
       expect(JSON.stringify(r).length).toBeLessThan(16_000);
     });

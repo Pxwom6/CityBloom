@@ -68,6 +68,9 @@ export const COLOURS = {
   blue: '#2f86c9',
   green: '#3aa876',
   yellow: '#ffcf3f',
+  // For the factories, kept as they are.
+  copper: '#c9753f',
+  cocoa: '#5c3a2a',
 } as const;
 export type Colour = keyof typeof COLOURS;
 

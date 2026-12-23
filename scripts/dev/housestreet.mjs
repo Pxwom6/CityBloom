@@ -1,8 +1,8 @@
 // Dev (new buildings): the houses in real streets, photographed through the game: a grid of roads with houses on
 // both sides of each, mixed as a town mixes them, in the paints the game gives them.
 // Usage: node scripts/dev/housestreet.mjs outDir [--dist dist-next] [--views street,above,…] [--seed 1]
-//        [--mix poor|middling|flats|show] [--far 1.3] [--aim -12] [--size 1600x1000] [--port 4335] [--name street]
-//        [--from -104]
+//        [--mix poor|middling|flats|works|allworks|show] [--far 1.3] [--aim -12] [--apart 64] (metres between the
+//        streets) [--size 1600x1000] [--port 4335] [--name street] [--from -104]
 //        [--rows "R001:0 R003-2:1/-/R012-3"]  each side of the streets by hand, in turn: a house and which of its
 //        paints; `-` leaves a side empty, `_8` leaves 8 m
 //        `--mix flats` is a street of flats, with the houses and corner shops that stand among them; tall streets
@@ -101,6 +101,31 @@ const TOWNS = {
 };
 /** The narrow blocks of flats share a 16 m lot, two of a kind, as they do in the game. */
 const PAIRED = '^R1.3';
+/** The factories of ordinary cities, as often as 22 saved ones wear them, and every one of them once. */
+const WORKS = [
+  ['I101', 201],
+  ['I101-2', 240],
+  ['I101-3', 200],
+  ['I111', 138],
+  ['I111-2', 146],
+  ['I111-3', 136],
+  ['I113-2', 91],
+  ['I113-3', 123],
+  ['I103-2', 38],
+  ['I103-3', 39],
+  ['I113', 19],
+  ['I113-4', 12],
+  ['I103-5', 11],
+  ['I103-4', 8],
+  ['I113-5', 8],
+  ['I103', 6],
+];
+TOWNS.works = Object.fromEntries(WORKS);
+TOWNS.allworks = Object.fromEntries(
+  ['I101', 'I102', 'I103', 'I111', 'I112', 'I113', 'I121', 'I122', 'I123'].flatMap((d) =>
+    [d, `${d}-2`, `${d}-3`, `${d}-4`, `${d}-5`].map((id) => [id, 1]),
+  ),
+);
 /** Every house once or twice, for the picture of all of them. */
 const SHOW = {
   R001: 1,
@@ -153,6 +178,10 @@ const VIEWS = {
   above: { x: 0, z: 0, yaw: 0.45, pitch: 0.62, distance: 150, top: 0.09, hour: 13 },
   play: { x: 0, z: 10, yaw: 0.5, pitch: 0.7, distance: 260, top: 0.09, hour: 13 },
   far: { x: 0, z: 0, yaw: 0.5, pitch: 0.5, distance: 620, top: 0.09, hour: 13 },
+  // Factories are deeper and taller: their streets are looked at from further off and higher up, three deep.
+  estate: { x: -2, z: 36, yaw: 0.36, pitch: 0.36, distance: 112, top: 0.06, hour: 13 },
+  estateNight: { x: -2, z: 36, yaw: 0.36, pitch: 0.36, distance: 112, top: 0.06, hour: 21.5 },
+  estateAbove: { x: 0, z: 2, yaw: 0.44, pitch: 0.78, distance: 215, top: 0.09, hour: 13 },
   night: { x: 0, z: -8, yaw: 0.42, pitch: 0.17, distance: 92, top: 0, hour: 21.5 },
 };
 const views = flag('views', 'street,above,play,night').split(',');
@@ -206,7 +235,7 @@ try {
   await page.waitForTimeout(2500); // the loading screen's fade
   await page.addStyleTag({ content: '#ui { display: none !important; }' });
   const mid = await page.evaluate(
-    async ({ weights, seed, ROWS, FROM, PAIRED }) => {
+    async ({ weights, seed, ROWS, FROM, APART, PAIRED }) => {
       const g = window.__game;
       const wide = (d) => (d.w === 8 && new RegExp(PAIRED).test(d.def) ? 16 : d.w);
       const z0 = (await g.getState()).highwayZ;
@@ -217,8 +246,8 @@ try {
         return r.ok;
       };
       const c = { x: 260, z: z0 };
-      // Three streets side by side, 64 m apart, joined at one end.
-      const STREETS = [0, -64, 64];
+      // Three streets side by side, joined at one end.
+      const STREETS = [0, -APART, APART];
       await road({ x: 24, z: z0 }, { x: 400, z: z0 });
       const laid = [0];
       for (const dz of STREETS.slice(1))
@@ -233,26 +262,26 @@ try {
       const ids = Object.keys(weights).filter((id) => designs.has(id));
       // Which look of a design's type wears it, by trying them.
       const looks = new Map();
-      let tried = 0;
       for (const id of ids) {
         const d = designs.get(id);
         const found = [];
+        // The same twelve plots for every design. A building keeps its look while its type and lot stay the
+        // same, and never looks like a neighbour it touches, so another type stands there in between.
+        const other = d.def === 'R001' ? 'C001' : 'R001';
+        const plots = Array.from({ length: 12 }, (_, k) => ({ x: 200 + k * 60, z: z0 + 700 }));
         for (let from = 0; from < 96 && found.length < 8; from += 12) {
-          // Each try on ground of its own: touching neighbours of one kind change their looks to differ.
-          const z = z0 + 500 + (tried++ % 12) * 60;
-          const items = Array.from({ length: 12 }, (_, k) => ({
-            def: d.def,
-            w: wide(d) / 8,
-            d: d.d / 8,
-            at: { x: 200 + k * 60, z },
-            variant: from + k,
-          }));
-          const base = 1000 + looks.size * 100 + from;
-          g.standBuildings(items, base);
+          g.standBuildings(
+            plots.map((at) => ({ def: other, w: 1, d: 1, at })),
+            1000,
+          );
+          await g.waitFrames(2);
+          g.standBuildings(
+            plots.map((at, k) => ({ def: d.def, w: wide(d) / 8, d: d.d / 8, at, variant: from + k })),
+            1000,
+          );
           await g.waitFrames(3);
           for (const m of g.getModels())
-            if (m.id >= 9_100_000 + base && m.id < 9_100_000 + base + 12 && m.hand === id)
-              found.push(from + (m.id - 9_100_000 - base));
+            if (m.id >= 9_101_000 && m.id < 9_101_012 && m.hand === id) found.push(from + (m.id - 9_101_000));
         }
         looks.set(
           id,
@@ -309,7 +338,16 @@ try {
         }
       g.standBuildings(items);
       await g.waitFrames(10);
-      return { ...c, names, laid, looks: [...looks].map(([id, l]) => `${id} ${l.length}`).join(', ') };
+      // A design asked for that the game gave another look (it keeps touching neighbours from looking alike).
+      const worn = new Map(g.getModels().map((m) => [m.id, m.hand]));
+      const swapped = names.filter((id, k) => worn.get(9_100_000 + k) !== id);
+      return {
+        ...c,
+        swapped,
+        names,
+        laid,
+        looks: [...looks].map(([id, l]) => `${id} ${l.length}`).join(', '),
+      };
     },
     {
       weights: { ...(TOWNS[mix] ?? SHOW), ...NAMED },
@@ -317,9 +355,11 @@ try {
       ROWS,
       FROM: Number(flag('from', '-104')),
       PAIRED,
+      APART: Number(flag('apart', '64')),
     },
   );
   console.log(`${mid.names.length} houses on streets at ${mid.laid.join(', ')}; looks: ${mid.looks}`);
+  if (mid.swapped.length) console.log(`wearing another design: ${mid.swapped.join(', ')}`);
   for (const v of [...views].sort((a, b) => VIEWS[a].hour - VIEWS[b].hour)) {
     const o = { ...VIEWS[v], distance: VIEWS[v].distance * FAR };
     o.z += Number(flag('aim', '0'));

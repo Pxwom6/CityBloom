@@ -125,6 +125,10 @@ const VIEWS = {
   above: { x: 0, z: 0, yaw: 0.45, pitch: 0.62, distance: 150, top: 0.09, hour: 13 },
   play: { x: 0, z: 10, yaw: 0.5, pitch: 0.7, distance: 260, top: 0.09, hour: 13 },
   far: { x: 0, z: 0, yaw: 0.5, pitch: 0.5, distance: 620, top: 0.09, hour: 13 },
+  // Factories are deeper and taller: their streets are looked at from further off and higher up, three deep.
+  estate: { x: -2, z: 36, yaw: 0.36, pitch: 0.36, distance: 112, top: 0.06, hour: 13 },
+  estateNight: { x: -2, z: 36, yaw: 0.36, pitch: 0.36, distance: 112, top: 0.06, hour: 21.5 },
+  estateAbove: { x: 0, z: 2, yaw: 0.44, pitch: 0.78, distance: 215, top: 0.09, hour: 13 },
   night: { x: 0, z: -8, yaw: 0.42, pitch: 0.17, distance: 92, top: 0, hour: 21.5 },
 };
 const views = flag('views', 'street,above,play,night').split(',');
@@ -207,20 +211,23 @@ try {
       for (const id of ids) {
         const d = designs.get(id);
         const found = [];
+        // The same twelve plots for every design. A building keeps its look while its type and lot stay the
+        // same, and never looks like a neighbour it touches, so another type stands there in between.
+        const other = d.def === 'R001' ? 'C001' : 'R001';
+        const plots = Array.from({ length: 12 }, (_, k) => ({ x: 200 + k * 60, z: z0 + 700 }));
         for (let from = 0; from < 96 && found.length < 8; from += 12) {
-          const items = Array.from({ length: 12 }, (_, k) => ({
-            def: d.def,
-            w: d.w / 8,
-            d: d.d / 8,
-            at: { x: 200 + k * 60, z: z0 + 700 },
-            variant: from + k,
-          }));
-          const base = 1000 + looks.size * 100 + from;
-          g.standBuildings(items, base);
+          g.standBuildings(
+            plots.map((at) => ({ def: other, w: 1, d: 1, at })),
+            1000,
+          );
+          await g.waitFrames(2);
+          g.standBuildings(
+            plots.map((at, k) => ({ def: d.def, w: d.w / 8, d: d.d / 8, at, variant: from + k })),
+            1000,
+          );
           await g.waitFrames(3);
           for (const m of g.getModels())
-            if (m.id >= 9_100_000 + base && m.id < 9_100_000 + base + 12 && m.hand === id)
-              found.push(from + (m.id - 9_100_000 - base));
+            if (m.id >= 9_101_000 && m.id < 9_101_012 && m.hand === id) found.push(from + (m.id - 9_101_000));
         }
         looks.set(
           id,
@@ -277,7 +284,16 @@ try {
         }
       g.standBuildings(items);
       await g.waitFrames(10);
-      return { ...c, names, laid, looks: [...looks].map(([id, l]) => `${id} ${l.length}`).join(', ') };
+      // A design asked for that the game gave another look (it keeps touching neighbours from looking alike).
+      const worn = new Map(g.getModels().map((m) => [m.id, m.hand]));
+      const swapped = names.filter((id, k) => worn.get(9_100_000 + k) !== id);
+      return {
+        ...c,
+        swapped,
+        names,
+        laid,
+        looks: [...looks].map(([id, l]) => `${id} ${l.length}`).join(', '),
+      };
     },
     {
       weights: TOWNS[mix] ?? SHOW,
@@ -288,6 +304,7 @@ try {
     },
   );
   console.log(`${mid.names.length} houses on streets at ${mid.laid.join(', ')}; looks: ${mid.looks}`);
+  if (mid.swapped.length) console.log(`wearing another design: ${mid.swapped.join(', ')}`);
   for (const v of [...views].sort((a, b) => VIEWS[a].hour - VIEWS[b].hour)) {
     const o = VIEWS[v];
     await page.evaluate(

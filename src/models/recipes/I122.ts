@@ -45,7 +45,7 @@ const recipe: Recipe = {
     {
       p: 'fac_robot_head',
       at: [0, 10, -4],
-      o: { w: 6.5, h: 5, d: 5, neck: 0.75, skin: 'trim', ears: 'accent' },
+      o: { w: 6.5, h: 5, d: 5, neck: 1.25, skin: 'trim', ears: 'accent' },
     },
     {
       p: 'fac_robot_arm',

@@ -25,7 +25,7 @@ const recipe: Recipe = {
     // The front room, and the tyre upon it.
     { p: 'block', at: [0, 0, -7], o: { w: 14.5, d: 6, h: 3.75, skin: 'wall_alt', top: 'paving' } },
     { p: 'band', at: [0, 3.45, -7], o: { w: 14.5, d: 6, style: 'line', h: 0.35, out: 0.2, skin: 'metal' } },
-    { p: 'fac_giant_tyre', at: [0, 3.75, -7.5], o: { r: 3.75, w: 2.25, hub: 'sign' } },
+    { p: 'fac_giant_tyre', at: [0, 3.75, -7.5], o: { r: 3.75, w: 2.25, hub: 'metal' } },
     { p: 'roll_door', at: [4.5, 0.05, -10], o: { w: 3.5, h: 3, ribs: 4 } },
     { p: 'roll_door', at: [-4.5, 0.05, -10], o: { w: 3.5, h: 3, ribs: 4 } },
     { p: 'door', at: [0, 0.05, -10], o: { w: 2, h: 2.75, leaves: 2, glass: 'full' } },

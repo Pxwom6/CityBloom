@@ -26,7 +26,7 @@ const recipe: Recipe = {
     {
       p: 'band',
       at: [0, 5.1, -0.5],
-      o: { w: 14.5, d: 18, corner: 'cut', r: 2, style: 'cornice', h: 0.75, out: 0.35 },
+      o: { w: 14.5, d: 18, corner: 'cut', r: 2, style: 'line', h: 0.75, out: 0.35 },
     },
     { p: 'turret_band', at: [0, 5.5, -1.5], o: { r: 6, h: 0.3, out: 0.3, sides: 12, skin: 'accent' } },
     { p: 'turret', at: [0, 5, -1.5], o: { r: 6, h: 0.75, sides: 12, skin: 'wall_alt' } },

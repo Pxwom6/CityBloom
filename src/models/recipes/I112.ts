@@ -18,7 +18,7 @@ const recipe: Recipe = {
     sign: 'yellow',
     awning: 'red',
     door: 'periwinkle',
-    metal: 'gunmetal',
+    metal: 'coal',
     wood: 'oak',
   },
   pieces: [

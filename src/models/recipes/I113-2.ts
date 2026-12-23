@@ -59,13 +59,13 @@ const recipe: Recipe = {
       p: 'fac_paint_vat',
       at: [-5.1, 0, -1.25],
       turn: 2,
-      o: { r: 1.6, h: 4, sides: 8, paint: 'wood', skin: 'trim' },
+      o: { r: 1.6, h: 4, sides: 8, paint: 'wood', skin: 'trim', drips: 2 },
     },
     {
       p: 'fac_paint_vat',
       at: [-5.1, 0, 2.5],
       turn: 2,
-      o: { r: 1.6, h: 4, sides: 8, paint: 'wall_alt', skin: 'trim' },
+      o: { r: 1.6, h: 4, sides: 8, paint: 'wall_alt', skin: 'trim', drips: 2 },
     },
     {
       p: 'fac_paint_vat',

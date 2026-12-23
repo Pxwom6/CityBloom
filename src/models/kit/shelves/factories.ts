@@ -1702,6 +1702,22 @@ export const giantTeddy = piece({
     const s = o.s;
     const egg = (name: string, skin: Role, at: V3, r: V3, n = 6, k = 4) =>
       m.part(name, skin, (t) => ball(t, at.map((v) => v * s) as V3, r.map((v) => v * s) as V3, n, k));
+    // Its eyes and its nose are sewn on: flat buttons, dark whichever way the sun stands.
+    const button = (x: number, y: number, r: number, z: number) =>
+      m.part('teddy_eye', 'metal', (t) =>
+        spun(
+          t,
+          'z',
+          [
+            [0, z * s],
+            [r * s, z * s],
+            [r * s, (z + 0.07) * s],
+            [0, (z + 0.07) * s],
+          ],
+          6,
+          [x * s, y * s, 0],
+        ),
+      );
     egg('teddy', o.skin, [0, 0.29, 0.02], [0.24, 0.29, 0.21], 8, 4);
     egg('teddy', o.skin, [0, 0.72, 0], [0.245, 0.22, 0.2], 8, 4);
     for (const e of [-1, 1]) {
@@ -1710,10 +1726,10 @@ export const giantTeddy = piece({
       egg('teddy_arm', o.skin, [e * 0.27, 0.4, -0.1], [0.085, 0.16, 0.1]);
       egg('teddy_leg', o.skin, [e * 0.17, 0.105, -0.24], [0.105, 0.105, 0.2]);
       egg('teddy_paw', o.pale, [e * 0.17, 0.105, -0.41], [0.07, 0.07, 0.045], 6, 2);
-      egg('teddy_eye', 'metal', [e * 0.085, 0.77, -0.182], [0.027, 0.033, 0.024], 4, 2);
+      button(e * 0.09, 0.79, 0.031, -0.196);
     }
     egg('teddy_paw', o.pale, [0, 0.665, -0.185], [0.11, 0.08, 0.075]);
-    egg('teddy_eye', 'metal', [0, 0.705, -0.25], [0.04, 0.028, 0.024], 4, 2);
+    button(0, 0.7, 0.036, -0.268);
     m.part('teddy_bow', o.bow, (t) => {
       for (const e of [-1, 1]) {
         const p: P2[] = [
@@ -2178,7 +2194,7 @@ export const rollingPin = piece({
       lie('pin_handle', o.grip, way, 8);
     }
     for (const s of [-1, 1])
-      m.part('chock', 'trim', (t) =>
+      m.part(FINE, 'trim', (t) =>
         prismX(
           t,
           [
@@ -2403,17 +2419,33 @@ export const giantBulb = piece({
         [
           [r * 0.7, 0],
           [r * 0.7, r * 0.1],
-          [r * 0.46, r * 0.23],
+          [r * 0.42, r * 0.23],
         ],
         o.sides,
       ),
     );
-    // The screw: three turns.
     m.part('bulb_cap', o.cap, (t) => {
-      const line: P2[] = [];
+      lathe(
+        t,
+        [
+          [r * 0.42, r * 0.2],
+          [r * 0.42, r * 0.84],
+        ],
+        o.sides,
+      );
+    });
+    // The screw's three turns, too fine for the distance.
+    m.part(FINE, o.cap, (t) => {
       for (let k = 0; k < 3; k++)
-        line.push([r * (k ? 0.42 : 0.46), r * (0.2 + k * 0.2)], [r * 0.5, r * (0.3 + k * 0.2)]);
-      lathe(t, [...line, [r * 0.42, r * 0.84]], o.sides);
+        lathe(
+          t,
+          [
+            [r * 0.42, r * (0.21 + k * 0.2)],
+            [r * 0.51, r * (0.31 + k * 0.2)],
+            [r * 0.42, r * (0.41 + k * 0.2)],
+          ],
+          o.sides,
+        );
     });
     m.part('shop_bulb', 'shop_glass', (t) =>
       lathe(
@@ -2877,7 +2909,7 @@ export const giantDrone = piece({
         const b = s * 0.02;
         box(t, c[0] - b, c[0] + b, c[1], c[1] + s * 0.04, c[2] - b, c[2] + b);
       });
-      m.part('drone_foot', 'metal', (t) => {
+      m.part(FINE, 'metal', (t) => {
         const w = s * 0.016;
         const [fx, fz] = [ex * s * 0.1, ez * s * 0.13];
         box(t, fx - w, fx + w, 0, y + s * 0.06, fz - w, fz + w, ['y-']);

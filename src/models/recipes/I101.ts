@@ -54,7 +54,7 @@ const recipe: Recipe = {
       at: [-2.75, 0, -9.7],
       o: { n: 3, rows: 2, s: 1.2, skin: 'accent', second: 'awning' },
     },
-    { p: 'heap', at: [-5, 0, 9.9], o: { w: 4, d: 3, h: 1.5, skin: 'accent' } },
+    { p: 'heap', at: [-5, 0, 10.4], o: { w: 4, d: 2, h: 1.25, skin: 'accent' } },
     { p: 'fac_pot_row', at: [1, 0, 10], o: { n: 3, rows: 2, s: 1, skin: 'awning', second: 'accent' } },
     { p: 'crates', at: [5.5, 0, 9.7], o: { n: 4, size: 1 } },
   ],

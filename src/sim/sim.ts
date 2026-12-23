@@ -226,7 +226,8 @@ import { progressHour } from './systems/progress';
 import { extractionPerDay, specialisationsHour } from './systems/specialisations';
 import { POLICY, type PolicyId } from '../data/policies';
 import { decayCrime, splatField } from './systems/pollution';
-import type { ServiceKind } from '../data/civic';
+import type { CivicDef, ServiceKind } from '../data/civic';
+import { defOn, type LandKind } from '../data/lands';
 import { CIVIC, GARBAGE, takesLook, UTILITIES, VEHICLE_SPEED_SCALE } from '../data/civic';
 import { MODULE } from '../data/modules';
 import { fieldAt, updateAirPollution, updateGroundPollution } from './systems/pollution';
@@ -992,6 +993,16 @@ export class Sim {
   beachChanged(painted = true): void {
     this.beachDirty = true;
     if (painted) this.beachEdits++;
+  }
+
+  /** Which of City Life's lands the city stands on, if either. */
+  get land(): LandKind | undefined {
+    return this.terrain.gen.params.land?.kind;
+  }
+
+  /** A building on the terms of the land the city stands on (`LAND_TERMS`): what it costs, opens at and gives. */
+  defHere(def: CivicDef): CivicDef {
+    return defOn(this.land, def);
   }
 
   /** Is something that unlocks at `population` available? (Unlocks keep once reached.) */
@@ -3090,7 +3101,7 @@ export class Sim {
         ? {
             kind: 'resource',
             perDay: Math.round(extractionPerDay(this, c)),
-            left: Math.max(0, Math.round((1 - c.stored / d.resource.reserve) * 100)),
+            left: Math.max(0, Math.round((1 - c.stored / this.defHere(d).resource!.reserve) * 100)),
           }
         : d.tourism
           ? { kind: 'tourism', draw: d.tourism.draw ?? 0, rooms: d.tourism.rooms ?? 0 }

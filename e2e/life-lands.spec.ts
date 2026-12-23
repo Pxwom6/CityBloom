@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { gzipSync, strToU8 } from 'fflate';
 import { Player } from '../src/sim/ai/mayor';
 import { TICKS_PER_HOUR } from '../src/sim/time';
-import { clickMain, shot, skipGraphicsCheck, watchErrors } from './helpers';
+import { clickMain, openGame, shot, skipGraphicsCheck, watchErrors } from './helpers';
 import { fingers, phoneInHand, phoneProblems, type Orient } from './phone';
-import { frames, screen, settings, state } from './ui';
+import { frames, screen, settings, settledHint, state } from './ui';
 
 /**
  * City Life's two new lands (feature 6): both picked from their cards, on a laptop and on a phone upright
@@ -110,6 +110,72 @@ test('City Life: islands and desert among six lands in sight, and a town begun o
       expect(await gives(330), 'past it').toBeLessThan(0.45);
     }
   }
+  errs.check();
+});
+
+/**
+ * What a player does first with a ferry, and what refused it twenty-five times running (the lands' first real
+ * playthrough): drag a street down to the beach, take up the pier, and point out to sea past the street's end.
+ */
+test('City Life: a ferry pier goes on where a street ends at the shore, for its price on the islands', async ({
+  page,
+}) => {
+  test.setTimeout(400_000);
+  const errs = watchErrors(page);
+  await openGame(page, '&seed=isle2&preset=islands&disasters=0');
+  const { highwayZ: cz } = await state(page);
+  // The first island's shore straight ahead of the highway, as the page's own ground has it.
+  const shore = await page.evaluate(async (cz) => {
+    const g = window.__game!;
+    await g.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 40_000 });
+    let x = 200;
+    while (x < 1_800 && g.heightAt(x, cz) > 0.7) x += 2;
+    return x;
+  }, cz);
+  await page.evaluate(
+    ([x, z]) => window.__game!.setCamera({ x: x! - 60, z: z!, distance: 420, yaw: 0, tilt: 1.1 }),
+    [shore, cz],
+  );
+  await frames(page, 3);
+  const at = async (x: number, z = cz) => screen(page, x, z);
+  await page.getByTestId('tool-road').click();
+  await page.getByTestId('road-street').click();
+  const [from, to] = [await at(shore - 130), await at(shore - 8)];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await frames(page, 2);
+  const before = (await state(page)).segments;
+  await page.mouse.up();
+  await expect.poll(async () => (await state(page)).segments).toBeGreaterThan(before);
+  await page.getByTestId('tool-select').click();
+
+  // Too few people yet; the button and the City panel say when, and it is the islands' own time.
+  await page.getByTestId('tool-transit').click();
+  await expect(page.getByTestId('place-ferrypier')).toBeDisabled();
+  await page.getByTestId('tool-select').click();
+  await page.getByTestId('open-city').click();
+  await expect(page.getByTestId('next-unlocks').locator('li').first()).toHaveText('Ferry pier');
+  await page.getByTestId('open-city').click();
+  await page.evaluate(() => window.__game!.dispatch({ type: 'cheat', cheat: 'unlockAll' }));
+  await page.getByTestId('tool-transit').click();
+  await page.getByTestId('place-ferrypier').click();
+  const out = await at(shore + 14);
+  await page.mouse.move(out.x, out.y, { steps: 3 });
+  const hint = await settledHint(page);
+  expect(hint.text).toContain('Ferry pier · $10,000');
+  expect(hint.tone).toMatch(/\bok\b/);
+  await page.mouse.click(out.x, out.y);
+  const pier = () =>
+    page.evaluate(() => window.__game!.getCivics().find((c) => c.def === 'ferrypier') ?? null);
+  await expect.poll(async () => !!(await pier()), { timeout: 20_000 }).toBe(true);
+  const c = (await pier())!;
+  // Straight on out from the street, in the water.
+  expect(Math.abs(c.z - cz)).toBeLessThan(3);
+  expect(c.x).toBeGreaterThan(shore);
+  await page.getByTestId('tool-select').click();
+  await page.evaluate(() => window.__game!.waitFrames(30));
+  await shot(page, 'life-land-pier');
   errs.check();
 });
 

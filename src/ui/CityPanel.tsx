@@ -3,6 +3,7 @@ import { ACHIEVEMENTS } from '../data/achievements';
 import { ELECTIONS, PROMISES } from '../data/elections';
 import { MILESTONES } from '../data/progression';
 import { POLICIES, policyCost } from '../data/policies';
+import { milestoneBlurb } from '../data/lands';
 import { unlocksAt } from '../data/unlocks';
 import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
@@ -101,7 +102,7 @@ export function CityPanel() {
               </label>
             )}
             <section class="milestone-card">
-              <div class="milestone-now">{now.blurb}</div>
+              <div class="milestone-now">{milestoneBlurb(k, game.world.land)}</div>
               {next ? (
                 <>
                   <div class="milestone-bar" aria-label="Progress to the next milestone">
@@ -111,7 +112,7 @@ export function CityPanel() {
                     Next: <strong>{next.name}</strong> at {next.population.toLocaleString('en-US')} residents
                   </div>
                   <ul class="unlock-list" data-testid="next-unlocks">
-                    {unlocksAt(next.population, !!game.world.stats.war).map((u) => (
+                    {unlocksAt(next.population, !!game.world.stats.war, game.world.land).map((u) => (
                       <li key={u}>{u}</li>
                     ))}
                   </ul>
@@ -366,10 +367,10 @@ export function MilestoneBanner() {
       <div class="milestone-kicker">Milestone reached</div>
       <h2>{m.name}!</h2>
       <p>
-        {m.population.toLocaleString('en-US')} residents. {m.blurb}
+        {m.population.toLocaleString('en-US')} residents. {milestoneBlurb(c, game.world.land)}
       </p>
       <ul class="unlock-list">
-        {unlocksAt(m.population, !!game.world.stats.war).map((u) => (
+        {unlocksAt(m.population, !!game.world.stats.war, game.world.land).map((u) => (
           <li key={u}>{u}</li>
         ))}
       </ul>

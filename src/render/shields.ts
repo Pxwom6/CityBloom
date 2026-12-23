@@ -23,6 +23,7 @@ import {
 } from 'three';
 import type { ClientWorld } from '../client/world';
 import { CIVIC } from '../data/civic';
+import { buildingYaw } from './buildings';
 
 /** 0: a ring on the ground (Low), 1: the rim only (Medium), 2: the rim and a faint fill (High). */
 export type ShieldQuality = 0 | 1 | 2;
@@ -264,7 +265,8 @@ export class SuperEffects {
     const g = this.civic(gate?.civic);
     if (g && gate && gate.since !== null && gate.since < 1) {
       this.swirl.position.set(g.x, g.y + 13, g.z);
-      this.swirl.rotation.set(0, (g.angle ?? 0) + Math.PI / 2, 0);
+      // In the ring, which stands across the site as the building is turned.
+      this.swirl.rotation.set(0, buildingYaw(g), 0);
       this.swirl.scale.setScalar(11);
       const u = (this.swirl.material as ShaderMaterial).uniforms;
       u.uTime!.value = now;

@@ -29,8 +29,9 @@ export function readWarRecipes(files: Record<string, unknown>): { recipes: Recip
   const problems: string[] = [];
   for (const [f, data] of Object.entries(files)) {
     const r = data as Recipe;
+    if (Array.isArray(r?.pieces)) problems.push(...problemsOf(r));
     if (Math.max(r?.w, r?.d) > RECIPE_LIMITS.side) {
-      problems.push(...problemsOf(r), ...(`${r.id}.ts` === f ? [] : [`${f} holds the recipe of ${r.id}`]));
+      if (`${r.id}.ts` !== f) problems.push(`${f} holds the recipe of ${r.id}`);
       wide.push(r);
     } else small[f] = data;
   }

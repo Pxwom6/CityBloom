@@ -30,7 +30,7 @@ const recipe: Recipe = {
       o: { shape: 'arch', w: 6, d: 10, rise: 2.5, eave: 0.3, skin: 'accent', ends: 'wall', seams: 4 },
     },
     { p: 'door', at: [-7, 0.1, -4], o: { w: 1.75, h: 2.5, leaves: 2 } },
-    { p: 'round_window', at: [-7, 3.75, -4], o: { r: 0.6 } },
+    { p: 'round_window', at: [-7, 3.75, -4], o: { r: 0.5 } },
     { p: 'window', at: [-10, 0.9, 1], turn: 2, o: { w: 1.25, h: 1.25, frame: 'flat' }, row: [3, 3] },
     { p: 'window', at: [-7, 1.25, 6], turn: 4, o: { w: 1.5, h: 1.75, frame: 'flat' }, row: [2, 2.75] },
     { p: 'war_bags', at: [3.5, 0.1, -7.5], o: { w: 7, rows: 3 } },

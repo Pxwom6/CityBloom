@@ -26,7 +26,7 @@ const recipe: Recipe = {
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 40, d: 40, of: 'grass' } },
     { p: 'ground', at: [0, 0, -14.5], o: { w: 7, d: 11, of: 'paving', layer: 1 } },
-    { p: 'hs_round_hall', at: [0, 0.05, 0], o: { r: 10.5, h: 7, awnings: false } },
+    { p: 'hs_round_hall', at: [0, 0.05, 0], turn: 1, o: { r: 10.5, h: 7, awnings: false } },
     { p: 'turret_band', at: [0, 7.05, 0], o: { r: 8, h: 1, out: 1, sides: 12, skin: 'accent' } },
     { p: 'turret', at: [0, 7, 0], o: { r: 7, h: 6.5, sides: 12, skin: 'wall' } },
     { p: 'turret_band', at: [0, 12.75, 0], o: { r: 7, h: 0.75, out: 0.4, sides: 12, skin: 'accent' } },

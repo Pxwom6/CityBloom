@@ -2228,15 +2228,16 @@ export const umbrella = piece({
         rim(t);
       });
       m.part('umbrella_panel', o.b, (t) => {
-        const over: Tris = [];
-        for (let i = 1; i < n; i += 2) panel(over, i, 0, steps);
-        for (let i = 0; i < over.length; i += 9)
-          inset(
-            t,
-            [0, 3, 6].map((c): V3 => [over[i + c]!, over[i + c + 1]!, over[i + c + 2]!]),
-            1,
-            0.07,
-          );
+        // (Each panel is lifted whole, not face by face: the other colour must not show through at its creases.)
+        const slope = (rise * 1.56) / r;
+        const [out, up] = [0.07 * (slope / hypot(slope, 1)), 0.07 / hypot(slope, 1)];
+        for (let i = 1; i < n; i += 2) {
+          const a = ((i + 0.5) * TURN) / n;
+          const by = [sin(a) * out, up, -cos(a) * out];
+          const over: Tris = [];
+          panel(over, i, 0, steps);
+          over.forEach((v, k) => t.push(v + by[k % 3]!));
+        }
       });
       m.part('umbrella_tip', o.tips, (t) => {
         for (let i = 0; i < n; i++) {
@@ -4212,5 +4213,58 @@ export const pool = piece({
       ),
     );
     m.part('pool_water', 'water', (t) => cap(t, level(plan(ngon(12, r - f * 1.3)), water), [0, 1, 0]));
+  },
+});
+
+/** The handle on the side of a jack-in-the-box: an arm, and a knob to turn it by. */
+export const crank = piece({
+  id: 'war_crank',
+  name: 'Crank handle',
+  shelf: 'walls',
+  sits: 'wall',
+  params: {
+    s: size('Length of the arm', 4, 1, 12),
+    skin: pick('Arm', COLOUR, 'sign'),
+    knob: pick('Knob', COLOUR, 'awning'),
+  },
+  build(o, m) {
+    const { s } = o;
+    const r = s * 0.11;
+    // Up and a little to one side, as somebody left it.
+    const end: V3 = [s * 0.5, s * 0.86, -s * 0.4];
+    m.part('crank_plate', o.skin, (t) =>
+      spindle(
+        t,
+        [0, 0, 0],
+        [0, 0, -1],
+        [
+          [s * 0.26, 0],
+          [s * 0.22, s * 0.12],
+          [0, s * 0.12],
+        ],
+        8,
+      ),
+    );
+    m.stay(() => {
+      m.part('crank_arm', o.skin, (t) => {
+        rod(t, [0, 0, 0], [0, 0, -s * 0.4 - r], r, 6);
+        m.part('crank_arm', o.skin, (t) => rod(t, [0, 0, -s * 0.4], end, r * 0.9, 6));
+      });
+      m.part('crank_knob', o.knob, (t) =>
+        spindle(
+          t,
+          add(end, [0, 0, 1], r * 1.1),
+          [0, 0, -1],
+          [
+            [0, 0],
+            [s * 0.13, 0],
+            [s * 0.17, s * 0.3],
+            [s * 0.13, s * 0.6],
+            [0, s * 0.6],
+          ],
+          8,
+        ),
+      );
+    });
   },
 });

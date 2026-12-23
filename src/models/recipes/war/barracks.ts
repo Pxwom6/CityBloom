@@ -52,7 +52,7 @@ const wing = (s: 1 | -1): Use[] => [
   {
     p: 'block',
     at: [s * 13.75, 2.75, -13],
-    o: { w: 0.75, d: 1.5, h: 0.75, skin: 'wall_alt' },
+    o: { w: 1, d: 1.5, h: 0.75, skin: 'wall_alt' },
     row: [2, 1.5],
   },
   { p: 'war_soldier', at: [s * 10.25, 0.05, -13.25], o: { h: 12 } },
@@ -79,8 +79,9 @@ const recipe: Recipe = {
     ...wing(1),
     ...wing(-1),
     // The hall across the back, with teeth along its top.
-    { p: 'block', at: [0, 0, 12.75], o: { w: 37, d: 5.5, h: 7.25 } },
-    { p: 'band', at: [0, 6.6, 12.75], o: { w: 37, d: 5.5, h: 0.65, out: 0.25 } },
+    { p: 'block', at: [0, 0, 12.75], o: { w: 13, d: 5.5, h: 7.25 } },
+    { p: 'block', at: [0, 0, 12.75], o: { w: 12, d: 5.5, h: 7.25 }, row: [2, 25] },
+    { p: 'band', at: [0, 6.6, 12.75], o: { w: 18.5, d: 5.5, h: 0.65, out: 0.25 }, row: [2, 18.5] },
     { p: 'block', at: [0, 7.25, 10.5], o: { w: 1.75, d: 1, h: 1 }, row: [10, 3.75] },
     { p: 'block', at: [0, 7.25, 15], o: { w: 1.75, d: 1, h: 1 }, row: [10, 3.75] },
     { p: 'door', at: [0, 0.1, 10], o: { w: 2.5, h: 3, leaves: 2, top: 'arch' } },

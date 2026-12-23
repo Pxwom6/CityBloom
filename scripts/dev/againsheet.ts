@@ -152,7 +152,8 @@ async function shoot(browser: Browser, dir: string, port: number, tall: Map<stri
     await page.waitForFunction(() => window.__game?.ready, null, { timeout: 180000 });
     await page.waitForTimeout(2500); // the loading screen's fade
     await page.addStyleTag({
-      content: 'body > *:not(canvas):not(#app), #ui, .map-labels, .edge-label { display: none !important; }',
+      content:
+        'body > *:not(canvas):not(#app), #ui, .map-labels, .editor-label { display: none !important; }',
     });
     const stood = [];
     for (const [k, s] of shots.entries()) {

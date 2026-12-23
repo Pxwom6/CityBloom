@@ -1,6 +1,6 @@
 import type { Recipe } from '../kit/recipe';
 
-/** A round stair tower: a slim slab, and a pale tube at its corner that climbs past the roof into a red hat. */
+/** A round stair tower: a slim pale slab, and a sunny tube at its corner that climbs past the roof into a red hat. */
 const body = { w: 11.5, d: 15, floors: 21, win: 2, high: 1.75, sill: 0.7 };
 
 const recipe: Recipe = {
@@ -9,7 +9,14 @@ const recipe: Recipe = {
   name: 'Round stair tower',
   w: 16,
   d: 24,
-  paint: { wall: 'pistachio', accent: 'tomato', roof: 'terracotta', awning: 'red', door: 'teal' },
+  paint: {
+    wall: 'mint',
+    wall_alt: 'honey',
+    accent: 'tomato',
+    roof: 'terracotta',
+    awning: 'red',
+    door: 'teal',
+  },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 16, d: 24, of: 'grass' } },
     { p: 'ground', at: [-2, 0, -9], o: { w: 8, d: 6, of: 'paving', layer: 1 } },
@@ -63,7 +70,7 @@ const recipe: Recipe = {
         win: 1.25,
         high: 4,
         sill: 1,
-        skin: 'trim',
+        skin: 'wall_alt',
         frame: 'none',
       },
     },

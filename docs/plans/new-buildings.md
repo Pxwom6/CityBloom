@@ -466,6 +466,119 @@ Close up they come to 36,801 (21,003 before), from afar to 32,964 (17,145). None
   skyline, or the car park empties and the wall turns to a blue slab as a player zooms out.
 - `civicstreet.mjs --look` takes a seventh number, how far down its window the picture starts, to fit a tower in.
 
+### The second go, and an ordinary city, as made
+
+Fifty-five of the 318 made again: those their makers called the weakest, the backs of the commonest houses, and ten
+picked by eye. New pieces are on a shelf of their own (`src/models/kit/shelves/second.ts`, ids starting `again_`), so
+nothing else changed its looks. Pictures: `second-sheet.jpg` (each first try beside its second), `second-city-day.jpg`,
+`second-city-night.jpg` and `second-before-after.jpg` (one town in today's buildings and in these).
+
+| Building | What was wrong | What it is now | First | Second | Budget |
+| --- | --- | --- | --- | --- | --- |
+| R001 | a loaf: a shed with a round roof | storybook cottage, a roof swept to the ground | 539 | 599 | 600 |
+| R011-2 | a small house with a dark lean-to | toadstool | 539 | 507 | 600 |
+| R021-2 | a flat box from above | flying saucer on legs | 334 | 556 | 600 |
+| C001-2 | a cone on a hut | a whole tub of ice cream | 464 | 466 | 500 |
+| C003-2 | a wave nobody read as one | a great fish on the roof | 562 | 520 | 600 |
+| C011-2 | a little cup on a big box | the café is in the cup | 496 | 446 | 500 |
+| C112 | its drum was one more corner tower | telephone exchange, a dial and a receiver | 867 | 630 | 1,500 |
+| C121 | a bare passage between two walls | jukebox | 1,114 | 519 | 1,400 |
+| C113-2 | plain sides, and cities use it most | its arches go round the corners | 1,073 | 1,293 | 1,600 |
+| R102-3 | houses on a plain block | the houses grow in a flower pot | 1,042 | 703 | 1,400 |
+| R122-2 | a dark greenhouse, a lid from afar | birdcage of gold with a garden in it | 1,315 | 1,321 | 1,400 |
+| R112-2 | cup-shaped balconies, lost at a distance | a pile of cups on a saucer | 1,396 | 978 | 1,400 |
+| I111-3 | jars beside a shed | one jar as big as the shed | 1,154 | 1,500 | 1,500 |
+| I123-3 | a white shed behind batteries | the works is a battery on its side | 1,098 | 480 | 2,000 |
+| I121-3 | a black slab with grey combs | a chip on golden legs | 802 | 642 | 1,500 |
+| R203-2 | crossed boxes that read as a stack of flats | letter blocks: A, B, C, a star, a heart | 2,352 | 1,882 | 2,500 |
+| R223-4 | plain stem, petals the game had made green | red petals of its own, long leaves | 1,718 | 1,750 | 2,800 |
+| C221 | handsome, and passed over | abacus | 752 | 1,756 | 2,000 |
+| C213-5 | a white crown on a white sky | the crown is gold | 1,883 | 1,883 | 2,800 |
+| C223-2 | a bishop that read as a control tower | a knight | 1,407 | 1,167 | 2,500 |
+| I022-3 | a dial only a bird could read | the watch stands on its strap, its face to the road | 700 | 432 | 900 |
+| I011-3 | a plain shed among flowers | the rows run on over the roof | 644 | 746 | 800 |
+| I021-2 | mirrored, its hall hid the microscope | the microscope stands on the hall | 602 | 594 | 800 |
+| Small park | only the duck stood out | petals round the pond, a striped bandstand, ducklings | 768 | 766 | 800 |
+| Convention centre | plain glass under the back's lip | doors, lamps and starfish all along it | 2,197 | 2,947 | 5,000 |
+| New ward | a hut | a bed, made, with a pillow | 154 | 322 | 400 |
+| Sewage outflow | all pipe from the road | a bath run over | 592 | 598 | 600 |
+| Nuclear plant | a plain cap from above | heaped, rounder clouds | 3,270 | 3,898 | 4,000 |
+| Solar tower | grey backs to the road | golden backs | 3,274 | 3,274 | 6,000 |
+| I203-3 | a second claw machine | a scrap-eater with teeth | 2,085 | 1,335 | 3,000 |
+| I202 | fish only a bird could see | their tails stand out of the tin | 2,238 | 2,406 | 3,000 |
+| I223 | the prism hid its rainbow | the rainbow is an arch over the lawn | 786 | 1,146 | 3,500 |
+| I211-2 | plain white from behind | an address and a stamp there | 961 | 985 | 2,500 |
+| Seaport | stubby crane arms | longer booms, one lifted | 5,616 | 5,680 | 6,000 |
+| Launch complex | a plain white hall | the next rocket's nose comes out of its roof | 3,382 | 3,550 | 6,000 |
+| Oil well | a bare yard | barrels about it | 988 | 980 | 1,000 |
+| I011 | a cow's hide on every roof (see below) | the hide is on the walls | 751 | 792 | 800 |
+| Eight houses' backs | blank walls over the garden | porches, doors, windows, a line of washing | 5,464 | 6,265 | 6,800 |
+| *By eye:* C023-2 | one more tea house | treasure chest | 648 | 602 | 800 |
+| C122 | pencils, as at the pencil mill | typewriter | 812 | 952 | 1,500 |
+| R102-2 | a chest of drawers, as C102 | bird box, somebody looking out | 1,228 | 788 | 1,400 |
+| C202-4 | a wheel too thin to see | carousel | 1,739 | 1,391 | 2,500 |
+| C113 | terraces, as in four other blocks | a box of popcorn | 1,734 | 1,066 | 2,000 |
+| I113-4 | a rolling pin that read as a gun | a pile of biscuits and a glass of milk | 1,684 | 1,361 | 2,200 |
+| I121-2 | a glasshouse like three others | a television with a face | 624 | 832 | 1,500 |
+| C212-2 | a dark slab with a frilled edge | domino | 1,516 | 1,660 | 2,200 |
+| C203-4 | a blue slab with a knob on | lava lamp | 1,264 | 1,894 | 2,800 |
+| R222 | a ship only from one side | pineapple | 1,778 | 1,106 | 2,500 |
+| Together | | | 68,406 | 67,966 | |
+
+Their skylines come to 20,861, from 22,443.
+
+- **Most of the weak ones were a plain building with a toy stuck to it.** The toy was too small from the road, and hidden
+  in half the copies, which are mirrored. What worked nearly every time was to let the toy *be* the building.
+- The outflow was a dripping tap for an hour, until it stood beside the water pump, which is a giant tap.
+- The petals round the pond are paving: a festival needs that ground free above 0.4 m (`festivalPlan.ts`).
+- A piece may now say what a plainer make of it is from afar (`src/models/kit/drawing.ts`, moved out of the works' shelf
+  for all to use), so the older batches' tests count a design with an `again_` piece as the build makes it
+  (`tests/kitCounts.ts`); their limits are as they were. Pieces that no design uses any more are gone: a wristwatch,
+  a claw machine, a jam jar, a great wheel, a prism, a bishop, a stamp's teeth, a jigsaw knob, steam, an outfall, a
+  valve wheel, a quay crane and a cow's roof.
+
+**An ordinary city.** With every design as likely as the next, a city of showpieces was no city: 28 towers of letter
+blocks in the menu's town, cows on every third roof by the farms. So:
+
+- **Each design may be a *character* or a *showpiece*** (`src/data/showpieces.ts`, beside the recipes because the recipes'
+  file is packed; 77 and 45 of the 264 zoned ones). The rest say nothing, and streets are made of them. Of a lot's twelve
+  looks a character has two and a showpiece two; the everyday designs that fit share the others in turn. Where nothing
+  that fits is an everyday building (38 of the 174 kinds of lot, mostly small shops and rich
+  works), the quietest do.
+- **No two of one character stand within 80 m of each other, no two of one showpiece within 150 m**, while there is
+  anything else to be. The younger building gives way (`Looks`, `src/render/buildingLooks.ts`).
+- **A look hangs only on which buildings stand where**: its own number and older buildings near it. Before, it hung on the
+  order a page had met them in, so two players could see two different streets. When a building comes, goes or grows,
+  `Looks.settle` says which younger ones that changes; a town grown building by building, with some knocked down and
+  some rebuilt, looks as it does to someone who has just come in (`tests/showpieces.test.ts`, three towns). The price:
+  now and then a house is repainted when an older neighbour goes. Nothing in the simulation or in saves changed, and
+  today's models, which make no show, take turns as they always have.
+- **From where people play, a building is its roof.** Works that stand by the dozen had a roof of one fixed colour, so a
+  street of them was one colour: the paint works' blue, the button works' yellow. Everyday roofs now take the game's
+  roof colours: button, paint and brick works, pottery, brewery, tea-cosy cottage. The envelopes come in the pastels of
+  writing paper, and the dairy keeps its cow on the walls.
+- **Tall and sunny is loud.** The round stair tower and the bell-bottomed tower were painted in full rose, honey or
+  pistachio, eighty metres of it. They are pale now, the stair in a colour of its own; the tall old roof, which stood in
+  dark brick by the dozen, is cream.
+
+| City (buildings) | Everyday, before | now | Characters, before | now | Showpieces, before | now |
+| --- | --- | --- | --- | --- | --- | --- |
+| Menu's town (1,001) | 84.7 % | 93.2 % | 11.2 % | 5.7 % | 4.1 % | 1.1 % |
+| Ashton (192) | 94.8 % | 98.4 % | 4.2 % | 1.6 % | 1.0 % | 0 |
+| Town of 20,000 (764) | 88.4 % | 94.2 % | 8.4 % | 4.8 % | 3.3 % | 0.9 % |
+| Bench city (2,158) | 81.7 % | 91.0 % | 14.7 % | 7.8 % | 3.6 % | 1.2 % |
+
+A building in them comes to 1,036 to 1,582 triangles close up (953 to 1,515 before: the houses' backs), and its skyline
+to 97 to 326 (96 to 334).
+
+- **To look again:** `npx tsx scripts/dev/againsheet.ts` stands designs up from every side, one build or two beside each
+  other, and `node scripts/dev/againcity.mjs` looks at saved cities from chosen places at chosen hours; both say how at
+  the top. `modelcensus.mjs` counts everyday buildings, characters and showpieces.
+- **Still the weakest.** The lots of the 16 m towers of flats (R203) fit only the round stair tower and the letter
+  blocks, so a long row of them is one shape in many colours: another everyday design there would do more than any
+  paint. The flower farm's stripes and the envelopes are still a lot where the bench city has seventy of each. The chess
+  knight is thin from the side, and the convention centre's new back needs a camera that comes close.
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

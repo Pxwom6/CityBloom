@@ -1,6 +1,6 @@
 import type { Recipe } from '../kit/recipe';
 
-/** A tall old roof: a calm brick tower with narrower shoulders, and a steep roof with a window in each slope. */
+/** A tall old roof: a calm pale tower with narrower shoulders, and a steep roof with a window in each slope. */
 const body = { high: 1.75, sill: 0.7, win: 2.25, bars: 'middle' };
 
 const recipe: Recipe = {

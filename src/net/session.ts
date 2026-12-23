@@ -148,6 +148,8 @@ export class RoomSession {
   /** Lines of chat, as the room takes them (one a second, three at once), a shade slower. */
   private lines: TokenBucket;
   private sums: [number, string][] = [];
+  /** The snapshot this game's city came from (`SnapshotMeta.seq`; -2: none, it made the room). */
+  private copy = -2;
   private lastStatus = { tick: -1, at: 0, visible: true };
   private clockAcc = 0;
   private lastClock = 0;
@@ -401,6 +403,7 @@ export class RoomSession {
         const snap = decodeSnapshot(parts);
         await this.driver.loadShared(snap, this.you, m.reason === 'resync' || this.loadedOnce);
         this.lastSeq = snap.seq;
+        this.copy = snap.seq;
         this.loadedOnce = true;
         // Sums not yet sent are of the copy that's gone: held against the others', they said this game had
         // fallen out of step the moment it was back in it.
@@ -583,7 +586,7 @@ export class RoomSession {
     const catching = this.players.some((p) => p.id === this.you && p.joining);
     if (quiet && (this.state === 'joining' || catching) && now - this.lastStatus.at > 2000) {
       this.lastStatus.at = now;
-      this.send({ t: 'status', tick, visible });
+      this.send({ t: 'status', tick, visible, copy: this.copy });
       return;
     }
     if (quiet) {
@@ -595,7 +598,7 @@ export class RoomSession {
     }
     this.lastStatus = { tick, at: now, visible };
     const sums = this.sums.splice(0);
-    this.send({ t: 'status', tick, visible, ...(sums.length ? { sums } : {}) });
+    this.send({ t: 'status', tick, visible, copy: this.copy, ...(sums.length ? { sums } : {}) });
   }
 
   /** The pacer moves time on, at the room's speed, never more than a lead ahead of the slowest player. */

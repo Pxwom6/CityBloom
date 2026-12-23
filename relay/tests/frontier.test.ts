@@ -176,6 +176,45 @@ describe('a game given a fresh copy of the city', () => {
   });
 });
 
+describe('a player the room has just sent a fresh copy', () => {
+  it('isn’t judged by the copy they had: what they said of it was on its way, or somebody slower says it', () => {
+    const { ada, room } = running();
+    const join = (name: string) => {
+      const r = raw(room);
+      r.say(hello(name));
+      const settle = events(ada).findLast((e) => e.ev.kind === 'settle')!;
+      ada.say(snap(settle.tick, settle.seq, `1-${settle.seq}`));
+      const seq = r.got.findLast((m) => m.t === 'snap')!.meta.seq;
+      r.say({ t: 'status', tick: 1000, visible: true, copy: seq });
+      return { r, seq };
+    };
+    const { r: ben, seq } = join('Ben');
+    const { r: cat, seq: hers } = join('Cat');
+    const resyncs = () => ada.got.filter((m) => m.t === 'resync').length;
+    const say = (r: Raw, tick: number, sum: string, copy: number) =>
+      r.say({ t: 'status', tick: 1100, visible: true, sums: [[tick, sum]], copy });
+    ada.say({ t: 'clock', allow: 1100 });
+    say(ada, 1020, 'right', -2);
+    say(ben, 1020, 'wrong', seq);
+    expect(resyncs()).toBe(1);
+    // The fresh copy goes to him, and the next hour of the old one is still on its way.
+    const settle = events(ada).findLast((e) => e.ev.kind === 'settle')!;
+    ada.say(snap(settle.tick, settle.seq, `1-${settle.seq}`));
+    const fresh = ben.got.findLast((m) => m.t === 'snap')!.meta.seq;
+    expect(fresh).toBeGreaterThan(seq);
+    say(ada, 1080, 'right', -2);
+    say(ben, 1080, 'wrong', seq);
+    ben.say({ t: 'status', tick: 1100, visible: true, copy: fresh });
+    // Cat is slower: her sum for the hour he had wrong comes last.
+    say(cat, 1020, 'right', hers);
+    say(cat, 1080, 'right', hers);
+    expect(resyncs()).toBe(1);
+    // The copy he has now is judged like any other.
+    say(ben, 1080, 'wrong', fresh);
+    expect(resyncs()).toBe(2);
+  });
+});
+
 describe('a command the room stamped behind this game', () => {
   it('is answered all the same: its button doesn’t wait for ever', async () => {
     let tell: (m: SharedMessage) => void = () => undefined;

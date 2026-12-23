@@ -156,6 +156,8 @@ interface Player {
    * not waited for), M49: a slow phone joining a busy city fell behind for good.
    */
   holdUntil: number;
+  /** The last snapshot sent on this connection (its `seq`): what they say of an older copy isn't news. */
+  copy?: number;
   conn: Conn | null;
 }
 
@@ -615,6 +617,7 @@ export class Room {
           old.close(4001, 'replaced');
         }
         p.conn = conn;
+        delete p.copy;
         p.name = m.name;
         p.color = this.colourFor(m.color, p);
         st.player = p.id;
@@ -748,7 +751,9 @@ export class Room {
         const moved = p.tick !== m.tick;
         p.tick = m.tick;
         if (moved) this.broadcast({ t: 'ticks', ticks: [[p.id, p.tick]] }, p.id);
-        if (p.joining && !this.waiting.has(p.id) && m.tick >= this.allowed - CAUGHT_UP) {
+        // (Said before the fresh copy reached them, or while it was loading.)
+        const old = p.copy !== undefined && m.copy !== undefined && m.copy !== p.copy;
+        if (p.joining && !old && !this.waiting.has(p.id) && m.tick >= this.allowed - CAUGHT_UP) {
           p.joining = false;
           p.holdUntil = 0;
           this.choosePacer();
@@ -759,7 +764,7 @@ export class Room {
           this.choosePacer();
           this.broadcastPlayers();
         }
-        if (m.sums) for (const [tick, sum] of m.sums) this.checkSum(p, tick, sum);
+        if (m.sums && !old) for (const [tick, sum] of m.sums) this.checkSum(p, tick, sum);
         return;
       }
       case 'snap':
@@ -1107,6 +1112,10 @@ export class Room {
     if (!p.conn) return;
     s.parts.forEach((data, part) => p.conn!.send({ t: 'snap', meta: s.meta, part, data, reason }));
     p.conn.send({ t: 'ev', list: this.events.filter((e) => e.seq > s.meta.seq), allow: this.allowed });
+    p.copy = s.meta.seq;
+    // The hours of the copy it had go with that copy (a slower player's sum for one of them would find
+    // it out of step again).
+    for (const at of this.sums.values()) at.delete(p.id);
     p.joining = true;
     // The city waits a while for them to catch up (M49); everyone hears so (the pacer counts them).
     p.holdUntil = this.env.now() + JOIN_HOLD;

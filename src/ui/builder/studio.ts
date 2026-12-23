@@ -112,7 +112,9 @@ export class Studio {
   resume(w: Work, civic: number | null = null): boolean {
     const r = fromText(w.text);
     if (!r) return false;
-    this.work = { ...w };
+    // (One kept before every setting was written out is, now.)
+    const text = recipeText(r);
+    this.work = { ...w, text, hash: text === w.text ? w.hash : null };
     this.civic = civic;
     this.set(r);
     return true;

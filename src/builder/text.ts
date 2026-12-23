@@ -8,22 +8,20 @@ import { pieceOf, settingsOf } from './shapes';
 const tidy = (v: number): number => Math.round(v * 20) / 20 || 0;
 
 /**
- * A building as the text it is kept, saved and named by: its recipe with nothing in it that goes without saying
- * (settings at their usual, colours at theirs) and always in the same order, so the same building is always the
- * same text, and its hash its name in a city (`Civic.look`). The player's own name for it isn't in it.
+ * A building as the text it is kept, saved and named by. Every setting and every colour is written out, though it
+ * be the usual one: what is usual may change with the game, and a building somebody made may not (the kit's side of
+ * that is in `src/models/kit/piece.ts`). Always in the same order, so the same building is always the same text, and
+ * its hash its name in a city (`Civic.look`). The player's own name for it isn't in it.
  */
 export function recipeText(r: Recipe): string {
   const paint: Partial<Record<Role, string>> = {};
-  for (const role of ROLES) {
-    const c = r.paint?.[role];
-    if (c && c !== USUAL[role]) paint[role] = c;
-  }
+  for (const role of ROLES) paint[role] = r.paint?.[role] ?? USUAL[role];
   const pieces = r.pieces.map((u) => {
     const now = settingsOf(u);
     const o: Record<string, Setting> = {};
-    for (const [key, p] of Object.entries(pieceOf(u).params)) {
+    for (const key of Object.keys(pieceOf(u).params).sort()) {
       const v = now[key]!;
-      if (v !== p.def) o[key] = typeof v === 'number' ? tidy(v) : v;
+      o[key] = typeof v === 'number' ? tidy(v) : v;
     }
     const out: Use = { p: u.p, at: [tidy(u.at[0]), tidy(u.at[1]), tidy(u.at[2])] };
     if (u.turn) out.turn = u.turn;

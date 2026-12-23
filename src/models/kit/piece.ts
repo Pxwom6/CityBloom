@@ -4,6 +4,21 @@ import type { Colour } from './colours';
 import { box, moved, type Place, type Tris, type V3 } from './geometry';
 
 /**
+ * WHAT MAY AND MAY NOT CHANGE. Players build with these pieces, and what somebody has built may never change by
+ * itself: it is kept as its recipe, every setting and colour written out (`src/builder/text.ts`), and made again from
+ * it by whatever version of the game opens it next. So, once a version with a piece in it has gone out to players:
+ *
+ *   - What a piece makes of the same settings stays as it is, to the millimetre: its triangles, their roles, the
+ *     names of its parts. No piece, setting, choice or colour is renamed or taken away, no range made narrower, and
+ *     no step coarser.
+ *   - To make one better, add: a piece; a setting that, left as its default, changes nothing (a recipe kept before
+ *     it doesn't have it, and gets the default); a choice at the end of a list; a wider range; a finer step.
+ *   - A default may move: what players built has the old one written out. (The game's own recipes don't, and move
+ *     with it.) The default of a setting added later may not, for the same reason as above.
+ *
+ * tests/builder/golden.test.ts holds every piece, and a few whole buildings, to the triangles they had, and
+ * tests/builder/code.test.ts the lists. `npx tsx scripts/builder/golden.ts` adds what is new to them.
+ *
  * What a piece of the kit is: an id, a plain name, where it sits, the sizes it comes in, and a function
  * that makes its parts. Sizes step in quarter metres (so pieces always meet), and every value a piece can
  * take is listed here: a recipe is checked against it, and the in-game builder can draw its sliders from it.

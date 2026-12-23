@@ -257,6 +257,10 @@ export class GameRenderer {
     atom: { ...NO_BOMB },
   };
 
+  /**
+   * The land, the roads and all that is on them: more than half of the work of a scene. The city's buildings
+   * come last, with `raise`, so that the kit's are made by the workers underneath it.
+   */
   constructor(
     readonly canvas: HTMLCanvasElement,
     readonly world: ClientWorld,
@@ -395,7 +399,6 @@ export class GameRenderer {
       }
       return out;
     };
-    this.trees.rebuildAll();
     this.scene.add(this.trees.group);
     // Small things cast in the near shadow cascade only (M26). Meshes added later (more cars)
     // are marked as they come, below.
@@ -521,6 +524,13 @@ export class GameRenderer {
     // A phone may take the GPU's context away under memory pressure (M49). three.js brings back what
     // it still holds; the meshes whose arrays were let go after upload (release.ts) are built again.
     canvas.addEventListener('webglcontextrestored', () => this.redrawReleased());
+  }
+
+  /** Put up the city's buildings, and plant the trees among them: their models are here. */
+  raise(): void {
+    this.buildings.raise();
+    this.civics.raise();
+    this.trees.rebuildAll();
   }
 
   /** Times the GPU's context came back (M49; tests). */

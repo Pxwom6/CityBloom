@@ -21,9 +21,9 @@ import { DesignStore, type Kept } from './designStore';
  * building looks like is decided once and nothing turns into something else as its triangles arrive.
  */
 
-/** Workers making designs while a city waits to be shown, and behind it. */
-const HANDS = { waiting: 2, after: 1 };
-/** Jobs a worker holds, so it never waits for the page. */
+/** Workers making designs while a city waits to be shown (a third where there are cores to spare), and behind it. */
+const HANDS = { waiting: (navigator.hardwareConcurrency || 4) >= 6 ? 3 : 2, after: 1 };
+/** Jobs a worker holds behind a city, so it never waits for the page and what is asked for is soon next. */
 const AHEAD = 2;
 /** The longest the page waits to hear what the device has kept (ms) before it starts making them. */
 const STORE_WAIT = 1_500;
@@ -67,7 +67,6 @@ export interface DesignsState {
   /** Made on this visit, and found on the device. */
   made: number;
   found: number;
-  /** How long the designs last brought took to come (ms): a city's own, as it opens. */
   waited: number;
   /** Asked for, and not here yet. */
   asked: number;
@@ -89,9 +88,15 @@ export class Designs {
   private telling = 0;
   private keepTimer = 0;
   private watch = 0;
-  private counts = { made: 0, found: 0, waited: 0 };
+  /** When the workers were last looked in on. */
+  private checked = 0;
+  private counts = { made: 0, found: 0 };
+  /** How long a page with nothing else to do waited for a city's own designs, as it opened (ms). */
+  waited = 0;
   /** What the device has kept is known (or won't be). */
   private known: Promise<unknown> = Promise.resolve();
+  /** A city is being opened: the workers take all there is at once, as the page is too busy to hand it out. */
+  private opening = true;
   /** Finished bytes are only written once a city is on show. */
   private keeping = false;
   /** Designs came that something on show was waiting for. `gone`: some never will. */
@@ -174,7 +179,6 @@ export class Designs {
     const want = [...models].flatMap((m) => this.of.get(m) ?? []);
     if (!want.length) return;
     for (const d of want) d.asked = true;
-    const t0 = performance.now();
     await this.known;
     this.fetch(want);
     await new Promise<void>((done) => {
@@ -187,7 +191,6 @@ export class Designs {
       this.waiters.add(look);
       look();
     });
-    this.counts.waited = performance.now() - t0;
   }
 
   /** Nothing on show is waiting for a design any more (pictures and tests). */
@@ -223,6 +226,7 @@ export class Designs {
   async rest(): Promise<void> {
     await this.known;
     this.keeping = true;
+    this.opening = false;
     this.allowed = HANDS.after;
     this.keepSoon();
     for (const d of this.list) {
@@ -242,6 +246,7 @@ export class Designs {
       ready: n((d) => d.state === 'made' || d.kept),
       worn: n((d) => !d.model.waiting),
       ...this.counts,
+      waited: this.waited,
       asked: n((d) => d.asked && !ready(d)),
       whole: n((d) => d.state !== 'made' && !d.kept) === 0,
       keeps: this.store.open,
@@ -286,7 +291,7 @@ export class Designs {
     for (let more = true; more;) {
       more = false;
       for (const h of this.hands.slice(0, this.allowed)) {
-        if (h.jobs.size >= AHEAD || !this.queue.length) continue;
+        if ((h.jobs.size >= AHEAD && !this.opening) || !this.queue.length) continue;
         const d = this.queue.shift()!;
         d.state = 'making';
         h.jobs.add(d);
@@ -300,8 +305,11 @@ export class Designs {
     for (const h of [...this.hands])
       if (this.keeping && !h.jobs.size && (!this.queue.length || this.hands.indexOf(h) >= this.allowed))
         this.dismiss(h);
-    if (this.hands.length) this.watch ||= window.setInterval(() => this.check(), 1_000);
-    else {
+    if (this.hands.length && !this.watch) {
+      this.checked = performance.now();
+      this.watch = window.setInterval(() => this.check(), 1_000);
+    }
+    if (!this.hands.length) {
       clearInterval(this.watch);
       this.watch = 0;
       if (this.deaths >= DEATHS && this.queue.length) this.lose(this.queue.splice(0));
@@ -355,11 +363,16 @@ export class Designs {
     setTimeout(() => this.work(), AGAIN * this.deaths);
   }
 
-  /** (A page out of sight is slowed by the browser, its workers with it: that isn't silence.) */
+  /**
+   * (A page out of sight is slowed by the browser, its workers with it; and a page that was too busy to look has
+   * their answers still waiting: neither is silence.)
+   */
   private check(): void {
     const now = performance.now();
+    const away = document.hidden || now - this.checked > SILENT / 3;
+    this.checked = now;
     for (const h of [...this.hands]) {
-      if (document.hidden || !h.jobs.size) h.heard = now;
+      if (away || !h.jobs.size) h.heard = now;
       else if (now - h.heard > SILENT) this.died(h, 'the worker went silent');
     }
   }

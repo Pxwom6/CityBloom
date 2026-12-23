@@ -25,6 +25,8 @@ export interface ModelData {
   /** Distant versions: fewer triangles, the same shape and colours. */
   far?: ModelData;
   sky?: ModelData;
+  /** It has distant versions, painted when they are first asked for (so don't ask `far` just to know). */
+  distant?: boolean;
   /** Where the game plants its own trees (x, y, z each) and where smoke rises from (stack tops). */
   trees?: Float32Array;
   stacks?: Float32Array;

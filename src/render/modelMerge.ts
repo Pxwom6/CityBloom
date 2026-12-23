@@ -204,7 +204,8 @@ export function appendModel(
   const char = typeof abandoned === 'number' ? abandoned : 0;
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
-  const n = m.pos.length / 3;
+  const { pos, nrm, col, emi } = m;
+  const n = pos.length / 3;
   if (out.rest) {
     const cv = casterVertices(m);
     out.reserve(cv);
@@ -217,22 +218,22 @@ export function appendModel(
   for (let i = 0; i < n; i++) {
     // Each triangle into the casters or the rest.
     if (i % 3 === 0) dst = out.rest && !casts(m, i / 3) ? out.rest : out;
-    const lx = m.pos[i * 3]!;
-    let ly = m.pos[i * 3 + 1]!;
+    const lx = pos[i * 3]!;
+    let ly = pos[i * 3 + 1]!;
     if (foot < -BASE_DEPTH && Math.abs(ly + BASE_DEPTH) < 0.01) ly = foot;
-    const lz = m.pos[i * 3 + 2]!;
-    const nx = m.nrm[i * 3]!;
-    const nz = m.nrm[i * 3 + 2]!;
+    const lz = pos[i * 3 + 2]!;
+    const nx = nrm[i * 3]!;
+    const nz = nrm[i * 3 + 2]!;
     const o = dst.n * 3;
     dst.pos[o] = x + lx * c + lz * s;
     dst.pos[o + 1] = y + ly;
     dst.pos[o + 2] = z - lx * s + lz * c;
     dst.nrm[o] = nx * c + nz * s;
-    dst.nrm[o + 1] = m.nrm[i * 3 + 1]!;
+    dst.nrm[o + 1] = nrm[i * 3 + 1]!;
     dst.nrm[o + 2] = -nx * s + nz * c;
-    let r = m.col[i * 3]!;
-    let g = m.col[i * 3 + 1]!;
-    let bl = m.col[i * 3 + 2]!;
+    let r = col[i * 3]!;
+    let g = col[i * 3 + 1]!;
+    let bl = col[i * 3 + 2]!;
     if (char > 0) {
       const k = 1 - 0.75 * char;
       r *= k;
@@ -248,7 +249,7 @@ export function appendModel(
     dst.col[o + 1] = g;
     dst.col[o + 2] = bl;
     // Season tags (negative) stay; windows go dark in an abandoned or burnt building.
-    const e = lit && win![i] ? lit[win![i]! - 1]! : m.emi[i]!;
+    const e = lit && win![i] ? lit[win![i]! - 1]! : emi[i]!;
     dst.emi[dst.n] = e > 0 && dark ? 0 : e;
     if (dst.clip) dst.clip[dst.n] = clipTo ?? 1e6;
     dst.n++;

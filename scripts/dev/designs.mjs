@@ -5,6 +5,7 @@
 //     storage refused (made again, nothing lost); and builds some before their designs are made.
 //   node scripts/dev/designs.mjs weigh old=<dist>,new=<dist>
 //     What a player downloads before the menu, and then before a new city.
+//     (`--trace`: what happened when on the last visit of each kind.)
 //   node scripts/dev/designs.mjs time old=<dist>,new=<dist> [--saves menu,file.citybloom,…] [--cpu 1,4,6]
 //        [--runs 3] [--json out.json] [--size 1440x900] [--quality high]
 //     Times a city from the address to its first drawn frame, on a first visit (nothing kept) and a second,
@@ -191,6 +192,34 @@ async function check() {
   process.exitCode = bad ? 1 : 0;
 }
 
+/** (In the page.) What happens while a city opens: the loading screen's steps, the workers', and the page's long tasks. */
+function trace() {
+  const say = (what, at = performance.now()) => (window.__trace ??= []).push([at, what]);
+  let hands = 0;
+  window.Worker = class extends window.Worker {
+    constructor(url, o) {
+      super(url, o);
+      if (o?.name !== 'designs') return;
+      const me = ++hands;
+      let [jobs, answers] = [0, 0];
+      say(`worker ${me} started`);
+      this.addEventListener('message', () => ++answers % 10 === 1 && say(`worker ${me}: answer ${answers}`));
+      const post = this.postMessage.bind(this);
+      this.postMessage = (m, t) => {
+        if ('i' in m && ++jobs === 1) say(`worker ${me}: first job`);
+        post(m, t);
+      };
+    }
+  };
+  new MutationObserver((all) => {
+    for (const m of all) if (m.target.id === 'boot') say(`loading screen, step ${m.target.dataset.step}`);
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-step'] });
+  new PerformanceObserver((l) => {
+    for (const e of l.getEntries())
+      if (e.duration > 100) say(`page busy for ${Math.round(e.duration)} ms`, e.startTime);
+  }).observe({ entryTypes: ['longtask'] });
+}
+
 /**
  * Between visits: every design made and kept (or, `forget`, none), and the page put away, so that only the city
  * being timed is drawing.
@@ -269,6 +298,7 @@ async function time() {
           },
           [settings(flag('quality', 'high')), cpu],
         );
+        if (process.argv.includes('--trace')) await context.addInitScript(trace);
         const page = await context.newPage();
         page.on('pageerror', (e) => console.log('ERROR', d.label, String(e)));
         let url = `${d.url}/`;
@@ -298,7 +328,7 @@ async function time() {
         const got = await page.evaluate(async () => {
           const before = window.__game.getDesigns();
           await window.__game.waitFrames(1);
-          return { ms: performance.now(), ...before };
+          return { ms: performance.now(), ...before, trace: window.__trace };
         });
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
         await rest(at, second);
@@ -325,6 +355,9 @@ async function time() {
             waited: Math.round(list.map((x) => x.waited).sort((a, b) => a - b)[list.length >> 1]),
           };
           rows.push(row);
+          if (list.at(-1).trace)
+            for (const [at, what] of list.at(-1).trace.sort((a, b) => a[0] - b[0]))
+              if (at <= list.at(-1).ms) console.log(`    ${String(Math.round(at)).padStart(6)} ms  ${what}`);
           console.log(
             `${row.save.padEnd(20)} cpu/${cpu} ${d.label.padEnd(8)} ${when.padEnd(6)} ${row.median} ms (${row.least} to ${row.most}); ${row.worn} designs worn, ${row.made} made by then, ${row.waited} ms waited for`,
           );

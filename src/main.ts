@@ -483,10 +483,14 @@ async function boot(): Promise<void> {
   const came = await Promise.all(now.map((part) => part.within(editing ? TOWN_DEADLINE : PART_DEADLINE)));
   if (editing && !came.at(-1)) throw new NotDownloaded('The map editor');
   bootStep(4);
-  await wearing;
   await bootDrawn();
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const renderer = new GameRenderer(canvas, world, looks);
+  // (The workers made what the city wears while the page was at its land and its roads.)
+  const free = performance.now();
+  await wearing;
+  designs.waited = performance.now() - free;
+  renderer.raise();
   whenModelsCome((all) => renderer.modelsCame(all));
   const game = new Game(client, world, renderer, install);
   if (town) game.bringTown(town);

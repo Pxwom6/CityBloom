@@ -40,7 +40,6 @@ export class CivicRenderer {
     this.chunks = new LodChunks('civics', CHUNKS, materials, (id) => this.item(id), Infinity);
     this.chunks.gapScale = 0;
     this.group.add(this.chunks.group);
-    for (const c of world.civics.values()) this.place(c.id);
     world.onCivics((changed, removed) => {
       for (const id of removed) this.place(id);
       for (const id of changed) this.place(id);
@@ -49,6 +48,11 @@ export class CivicRenderer {
     world.onTerrain((box) => {
       for (const id of world.civHash.query(box)) this.place(id);
     });
+  }
+
+  /** Put up everything that stands in the city (`GameRenderer.raise`). */
+  raise(): void {
+    for (const c of this.world.civics.values()) this.place(c.id);
   }
 
   private look(c: CivicData): string {

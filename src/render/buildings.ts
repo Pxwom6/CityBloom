@@ -292,7 +292,6 @@ export class BuildingRenderer {
     const mine: LodMaterials = { colour: roofed, depth: this.lodMaterials.depth };
     this.chunks = new LodChunks('buildings', CHUNKS, mine, (id) => this.item(id));
     this.group.add(this.chunks.group);
-    for (const b of inOrder(world)) this.place(b.id);
     world.onBuildings((changed, removed) => {
       for (const id of removed) this.place(id);
       for (const id of changed) this.place(id);
@@ -305,6 +304,11 @@ export class BuildingRenderer {
         if (b && was !== undefined && Math.abs(world.buildingFoot(b) - was) >= 0.1) this.place(id);
       }
     });
+  }
+
+  /** Put up everything that stands in the city (its models are here by now: `GameRenderer.raise`). */
+  raise(): void {
+    for (const b of inOrder(this.world)) this.place(b.id);
   }
 
   /** The hand-over distances in force. */

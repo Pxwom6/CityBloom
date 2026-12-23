@@ -171,6 +171,16 @@ describe('a hand-made model on a lot', () => {
     expect(mirrored).toBeLessThan(VARIANTS - 1);
   });
 
+  it('is as tall before it is painted as it turns out to be', () => {
+    for (const m of Object.values(M))
+      for (const deep of [m.d, m.d + 8]) {
+        const look = buildHandModel(m, opts(m.w, deep, 1));
+        const told = look.height;
+        expect(told).toBeCloseTo(box(look).max[1]!, 4);
+        expect(look.far!.height).toBe(told);
+      }
+  });
+
   it('has a far and a skyline version in the same paint', () => {
     const m = buildHandModel(M.R201!, opts(16, 24, 3));
     expect(m.far && m.sky).toBeTruthy();

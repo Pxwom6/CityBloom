@@ -80,9 +80,10 @@ const EVICT = 700;
 const GAP = [250, 250, 600, 1500];
 
 function versionOf(model: ModelData, level: number): ModelData | null {
-  if (level === PLAIN) return model.far ? null : model;
-  if (!model.far) return null;
-  return level === NEAR ? model : level === FAR ? model.far : (model.sky ?? model.far);
+  const distant = model.distant ?? !!model.far;
+  if (level === PLAIN) return distant ? null : model;
+  if (!distant) return null;
+  return level === NEAR ? model : level === FAR ? model.far! : (model.sky ?? model.far!);
 }
 
 export class LodChunks {

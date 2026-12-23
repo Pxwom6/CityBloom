@@ -42,8 +42,9 @@ const stale = (m: ModelData | undefined): boolean => !!m?.waiting?.every((d) => 
  */
 function bareLot(model: BakedModel, o: Parameters<typeof buildHandModel>[1]): ModelData {
   const m = buildHandModel(model, o);
-  for (const level of [m, m.far!, m.sky!]) level.height = model.h;
-  return { ...m, waiting: [model] };
+  m.height = model.h;
+  m.waiting = [model];
+  return m;
 }
 
 /**
@@ -252,7 +253,10 @@ function civicModel(
       turn: p.turn,
     });
   });
-  const drawn = (m: ModelData): ModelData => (waiting.length ? { ...m, waiting } : m);
+  const drawn = (m: ModelData): ModelData => {
+    if (waiting.length) m.waiting = waiting;
+    return m;
+  };
   if (stage === undefined || !def.project) return drawn(buildHandModel(hand, o, insets, extra));
   // A big project being built: the finished model raised stage by stage, inside the generator's
   // hoarding and under its cranes.

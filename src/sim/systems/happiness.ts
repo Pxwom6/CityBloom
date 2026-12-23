@@ -133,7 +133,7 @@ export function happinessFactors(sim: Sim, b: Building): Factor[] {
     });
   // Noise (M23): an airport's flight path, a busy motorway or heavy industry next door.
   if (b.zone === ZONE_R) {
-    const loud = noiseMood(fieldAt(sim.noise(), b.x, b.z));
+    const loud = noiseMood(fieldAt(sim.loudness(), b.x, b.z));
     if (loud < 0) f.push({ label: 'Noise', value: loud });
     // Fallout (M40): people near it want out (move-outs follow happiness).
     const radiation = falloutMood(sim, b);

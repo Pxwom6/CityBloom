@@ -3644,3 +3644,18 @@ version 35; everything new in the state is absent until it is first used, so an 
 - *A sixth family of wall colours, the sunny ones*: a strong colour of a model's own would make every copy alike, and the
   pastels read grey in daylight. A test holds that no earlier model takes it.
 - *The fruit shop's fruit is always red*: painted as a sign it came out blue.
+
+**Three hunts: what stops a city, loses a save or freezes a page**
+- *A city whose every tick fails is told to the player* after ten in a row, with a save, the last save and the menu to choose
+  from. It isn't restarted by itself: the same tick would fail again.
+- *A save counts once the browser has committed it*, not once it has taken it: a full disk takes a save and throws it away.
+- *Going back to an earlier save and playing on keeps both*: the autosave set aside is no longer the further one only.
+- *What homes hear, what a route costs and how far a plough depot reaches are worked out from the city as it stands*, never
+  from when somebody last asked, so a city and its copy agree. Challenges before week 56 count a comeback as they did.
+- *Fire engines, ambulances and bin lorries go by the roads as they are now*, not as they were at the turn of the hour. The
+  first four cities came out smaller for it (1 to 14 %), so twelve were played each way: level, -1.1 % give or take 2.3.
+- *Undo pays back every stage of a big project that was paid for.* It gave back the first alone.
+- *A road crossing one broken by an earthquake doesn't mend it.*
+- *An online room writes down where time stopped*, three seconds after a pause, and a region what it was told, eight seconds
+  after the last word: both are put to sleep at ten. A few rows more an evening, well inside the free plan.
+- *Paying a loan off early still doesn't win Debt free*: the peace golden holds that, and a new rule there would move old cities.

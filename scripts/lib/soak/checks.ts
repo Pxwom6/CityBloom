@@ -999,6 +999,9 @@ export class Checks {
           this.w.note(
             `${p.name}'s city takes the cloud from city ${from} (${total}) into its air again: it came back from a save older than the first time`,
           );
+          // Its mark is what that save had: the cloud may come up to where it was in steps (an online region
+          // that slept tells of it as last written down first), and each is taken once.
+          c.top = total;
         } else
           this.w.fail(
             'fallout-twice',

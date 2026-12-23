@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
 import { HISTORY_LIMIT } from '../src/sim/history';
-import { SAVE_VERSION } from '../src/sim/save';
+import { SAVE_VERSION, type SaveFile } from '../src/sim/save';
 import { TICKS_PER_MONTH as TICKS_PER_DAY } from '../src/sim/time';
 import { buildTown, connectPoint, newSim, placeAlong, road, roadsidePose, serveTown } from './helpers';
 import { moveFee } from '../src/sim/world/civic';
 import { CIVIC } from '../src/data/civic';
+import { BState, footprint } from '../src/sim/world/buildings';
+import { reshapeGround, seatHeight } from '../src/sim/world/earthworks';
+import { HEIGHT_RES, HEIGHT_STEP } from '../src/data/world';
 
 /** A served town a day old: roads, zoned lots with buildings, utilities and services. */
 function grownTown(): { sim: Sim; streets: number[] } {
@@ -222,6 +225,176 @@ describe('undo and redo (M14)', () => {
     fromOld.state.chronicle = structuredClone(sim.state.chronicle);
     expect(fromOld.hash()).toBe(sim.hash());
     fromOld.advance(60);
+  });
+});
+
+describe('an undo and a redo with time in between', () => {
+  /** Every id in the city, of whatever kind, and the most of them. */
+  const lastId = (sim: Sim) => {
+    const s = sim.state;
+    const all = [s.net.nodes, s.net.segments, s.net.blocks, s.buildings, s.civics, s.vehicles, s.incidents];
+    return Math.max(...all.flatMap((m) => [...m.keys()]));
+  };
+  /** Each road's own record and its lots', as they stand. */
+  const roads = (sim: Sim) => {
+    const { segments, blocks } = sim.state.net;
+    return new Map(
+      [...segments.values()].map((g) => [
+        g.id,
+        JSON.stringify([g.a, g.b, g.cx, g.cz, blocks.get(g.left)?.seg, blocks.get(g.right)?.seg]),
+      ]),
+    );
+  };
+
+  it('roads redone after the city has grown keep their ids to themselves: the next road takes new ones', () => {
+    const { sim } = grownTown();
+    const c = connectPoint(sim);
+    const out = (x: number) =>
+      road(sim, [
+        { x: c.x + x, z: c.z - 100 },
+        { x: c.x + x, z: c.z + 200 },
+      ]);
+    const free = sim.state.nextId;
+    for (const x of [600, 700, 800]) out(x);
+    const built = sim.state.nextId;
+    for (let k = 0; k < 3; k++) expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    // The ids they had are given back, and what comes along in the meantime takes the first of them.
+    expect(sim.state.nextId).toBe(free);
+    for (let k = 0; k < 2_000 && sim.state.nextId === free; k++) sim.step();
+    expect(sim.state.nextId).toBeGreaterThan(free);
+    expect(sim.state.nextId).toBeLessThan(built);
+    for (let k = 0; k < 3; k++) {
+      const r = sim.dispatch({ type: 'redo' });
+      expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+      expect(sim.state.nextId).toBeGreaterThan(lastId(sim));
+    }
+    const before = roads(sim);
+    out(900);
+    const after = roads(sim);
+    for (const [id, was] of before) expect(after.get(id), `road ${id}`).toBe(was);
+    expect(after.size).toBe(before.size + 1);
+    // And back through them both, as far as the undo goes, no id comes round again.
+    for (let k = 0; k < 6 && sim.dispatch({ type: 'undo' }).ok; k++) {
+      expect(sim.state.nextId).toBeGreaterThan(lastId(sim));
+      sim.advance(60);
+    }
+  });
+
+  it('a landfill undone takes the trucks it has sent out with it, as a bulldozed one does', () => {
+    const { sim, streets } = grownTown();
+    // The town's own goes first, so there is something to collect.
+    const old = [...sim.state.civics.values()].find((c) => c.def === 'landfill')!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: old.id } }).ok).toBe(true);
+    sim.advance(2 * TICKS_PER_DAY);
+    const landfill = placeAlong(sim, 'landfill', streets.at(-1)!);
+    const out = () => [...sim.state.vehicles.values()].filter((v) => v.home === landfill).length;
+    for (let k = 0; k < 600 && !out(); k++) sim.step();
+    expect(out()).toBeGreaterThan(0);
+    const u = sim.dispatch({ type: 'undo' });
+    expect(u.ok, u.ok ? '' : u.reason).toBe(true);
+    expect(sim.state.civics.has(landfill)).toBe(false);
+    expect(out()).toBe(0);
+  });
+
+  it('houses that grew on made ground stand on what is there when it is undone, and redone', () => {
+    const sim = newSim();
+    buildTown(sim);
+    serveTown(sim);
+    // A low rise over the empty lots, a day for the town to grow on it, and the rise undone.
+    const lots = [...sim.state.net.blocks.values()].flatMap((b) => {
+      const c = sim.net.curve(b.seg);
+      const p = c.pointAt(c.length / 2);
+      return [{ x: p.x, z: p.z }];
+    });
+    const r = sim.dispatch({ type: 'terraform', mode: 'raise', points: lots, radius: 120 });
+    expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    const seats = () =>
+      [...sim.state.buildings.values()].filter((b) => {
+        const seat = seatHeight((x, z) => sim.terrain.heightAt(x, z), footprint(b), false);
+        return Math.abs(seat - b.y) > 1e-9;
+      }).length;
+    const heights = () => [...sim.state.buildings.values()].map((b) => b.y);
+    sim.advance(TICKS_PER_DAY);
+    expect(sim.state.buildings.size).toBeGreaterThan(20);
+    expect(seats()).toBe(0);
+    const raised = heights();
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect(heights()).not.toEqual(raised);
+    expect(seats(), 'houses off the ground after the undo').toBe(0);
+    expect(sim.dispatch({ type: 'redo' }).ok).toBe(true);
+    expect(seats(), 'houses off the ground after the redo').toBe(0);
+    expect(heights()).toEqual(raised);
+  });
+
+  it('ground undone and redone is the same to the bit for a player who came into the city since', () => {
+    const sim = newSim();
+    buildTown(sim);
+    const c = connectPoint(sim);
+    const at = { x: c.x + 260, z: c.z - 330 };
+    // Ground a hair lower than it was: a tenth of a centimetre rounds to nought, never to minus nought.
+    const i = Math.round(at.z / HEIGHT_STEP) * HEIGHT_RES + Math.round(at.x / HEIGHT_STEP);
+    reshapeGround(sim, [i], [sim.terrain.base[i]! - 0.001]);
+    expect(Object.is(sim.state.terrainDelta[i], 0)).toBe(true);
+    // (A city saved before has some.)
+    sim.state.terrainDelta[i] = -0;
+    const r = sim.dispatch({ type: 'terraform', mode: 'raise', points: [at], radius: 60 });
+    expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    expect(sim.state.terrainDelta[i]).toBeGreaterThan(0);
+    // The room sends a newcomer the save and everyone's history, as JSON.
+    const { save, history } = JSON.parse(
+      JSON.stringify({ save: sim.save(), history: sim.historyState() }),
+    ) as { save: SaveFile; history: ReturnType<Sim['historyState']> };
+    const joined = Sim.fromSave(save);
+    joined.setHistoryState(history);
+    for (const type of ['undo', 'redo', 'undo'] as const) {
+      expect(sim.dispatch({ type }).ok).toBe(true);
+      expect(joined.dispatch({ type }).ok).toBe(true);
+      expect(joined.hash(), type).toBe(sim.hash());
+    }
+  });
+
+  it('a burning house bulldozed and brought back burns on, and is put out or falls down', () => {
+    const { sim } = grownTown();
+    const home = [...sim.state.buildings.values()].find((b) => b.state === BState.Active)!;
+    expect(sim.dispatch({ type: 'cheat', cheat: 'ignite', id: home.id }).ok).toBe(true);
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: home.id } }).ok).toBe(true);
+    sim.step();
+    expect(sim.state.burning).toEqual([]);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    const back = sim.state.buildings.get(home.id)!;
+    expect(back.fire).toBeGreaterThan(0);
+    expect(sim.state.burning).toEqual([home.id]);
+    // On no list of fires it burned for ever: it never grew, no engine came, and it never fell down.
+    sim.advance(2 * TICKS_PER_DAY);
+    expect(back.fire > 0 && back.state === BState.Active).toBe(false);
+  });
+
+  it('in a shared city, who built it is forgotten with an undo and known again with a redo', () => {
+    const { sim } = grownTown();
+    sim.shared = true;
+    const c = connectPoint(sim);
+    const r = sim.dispatch(
+      {
+        type: 'buildRoad',
+        road: 'street',
+        points: [
+          { x: c.x + 700, z: c.z - 100 },
+          { x: c.x + 700, z: c.z + 200 },
+        ],
+      },
+      2,
+    );
+    expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    const mine = () => [...sim.state.builtBy].filter(([, by]) => by === 2).map(([id]) => id);
+    const built = mine();
+    expect(built.length).toBeGreaterThan(0);
+    const known = sim.hash();
+    expect(sim.dispatch({ type: 'undo' }, 2).ok).toBe(true);
+    // Its ids go to whatever comes next, which player 2 didn't build.
+    expect(mine()).toEqual([]);
+    expect(sim.dispatch({ type: 'redo' }, 2).ok).toBe(true);
+    expect(mine()).toEqual(built);
+    expect(sim.hash()).toBe(known);
   });
 });
 

@@ -336,6 +336,136 @@ All 24, on their own shelf of 32 pieces (`src/models/kit/shelves/civic.ts`, ids 
   `scripts/dev/civicshots.ts` shoots each from every side, with its add-ons (`clinic+ward`), close to one of them (`#1`),
   at a stage of building (`convention@1`), or old beside new (`--sheet`).
 
+### Batch 10b, power, water and waste, as made
+
+All 14 and the extra truck's garage, on their own shelf of 32 pieces (`src/models/kit/shelves/utility.ts`, ids starting
+`util_`). Pictures: `utility-sheet.jpg`, `utility-street.jpg`, `utility-night.jpg` and `utility-above.jpg` in
+`docs/screenshots/new-buildings/`.
+
+| The 15 together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 31,100) | 17,904 | 25,641 |
+| Far | 13,789 | 22,353 |
+| Skyline | 11,223 | 7,196 |
+
+- **Each is one toy, blown up.** Coal, a sooty giant with a fire in its mouth; gas, a cooker with its ring alight; nuclear,
+  two towers with clouds on top; wind, a pinwheel; solar, daisies; the solar tower, a smiling sun; the pump, a garden tap;
+  the river pump, a bucket wheel on a pier; the outflow, a slimy pipe; sewage treatment, a bubble bath with its tap and
+  ducks; the septic tanks, a privy with a moon in its door; the landfill, a mountain of things thrown away; recycling,
+  three bins with their lids up; the incinerator, a claw machine; the garage, a shed with a bin's lid for a roof.
+- **Clean or dirty shows.** The clean ones are white stone and copper green with the city's flag; coal, the outflow, the
+  septic tanks, the landfill and the incinerator are brick, rust and soot and fly none. The wind turbine and the groundwater
+  pump are clean but have no flag: one has no room for it, the other no triangles.
+- **Two wait for the packer**, as three of batch 10a do: nuclear (56 × 64 m) and the solar tower (128 × 128 m), in
+  `src/models/recipes/wide/`.
+- **What the game drives, and what proves it** (`tests/kitUtility.test.ts`, and pictures looked at): smoke starts at the top
+  of each `smoke_stack` (coal 2, gas 2, incinerator 1); the landfill's heap is the `mound` group, tried at 0, ¼, ½ and
+  full; the sun is the `receiver`, which arrives last as the tower is built; panels and mirrors never light.
+- **The wind turbine's blades still don't turn.** The old ones didn't either: the game has nothing that turns them. The
+  pinwheel is a group named `rotor`, so it can be found; whoever turns it must do so round the hub, not the group's origin.
+- **What lights up is one pane at every distance.** The game rolls for each pane, once, by the building's number. The sun
+  first had a simpler pane for afar, with a roll of its own: dark close up, lit from the hill. A test holds this now.
+- **One sun in ten is dark for good**, by that same roll (the night picture shows one of the nine). The old tower never lit
+  at all. A lamp that always burns is the `light` colour, which the checker allows on war buildings only: opening it to
+  the city's own buildings would settle it, for the gas ring too.
+- Names matter from afar: parts called `bin…`, `bench…`, `tile` or `valve` are left out of the distant versions, so the
+  giant bins' own parts are `tub_…`.
+- The river pump's wheel and the outflow's mouth are at the back, over the water, as the old ones were. From the road the
+  outflow is mostly pipe.
+- `civicstreet.mjs --town` takes `{ land, streets }` now: the map editor's brushes shape a river or a hill first, and the
+  town is founded on that map. `scripts/dev/utility-edge.json` is this batch's town; `landfill%0.9` is how full it is (in
+  `civicshots.ts` too), and `--look` takes how far down the picture its middle sits as a seventh number.
+
+### Batch 9, the big works and high-tech, as made
+
+All 27 are in `src/models/recipes/` (I201 to I223-4), on their own shelf of 39 pieces (`src/models/kit/shelves/tech.ts`,
+ids starting `tech_`). Pictures: `tech-sheet.jpg`, `tech-street.jpg`, `tech-night.jpg` and `tech-above.jpg` in
+`docs/screenshots/new-buildings/`.
+
+| | What each makes | How a child knows it |
+| --- | --- | --- |
+| Heavy (I20x) | Paper, barrels, sardines, tiles, cement, ships, tubas, scrap cars, diggers | paper roll roof; half-sunk giant barrel; opened sardine tin; giant lapped tiles; tipped cement mixer; half-built ship; smoking giant tuba; arcade claw machine; giant yellow digger |
+| Light (I21x) | Dice, envelopes, bubble gum, toothpaste, soap, balloons, suitcases, accordions, xylophones | windows as pips; sealed envelope roof; giant gumball machine; squeezed toothpaste tube; overflowing bubble bath; balloons lift roof; strapped standing suitcase; folded bellows middle; graded rainbow bars |
+| High-tech (I22x) | Computers, wind, food, dinosaurs, genes, light, weather, gyroscopes, a moon base | open laptop building; giant fan mouth; spiralling round gardens; hatching baby dinosaur; twisting DNA ladder; prism splits rainbow; cloud-topped tower; nested spinning rings; domes joined by tubes |
+
+| The big works and labs together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 77,600) | 34,518 | 48,452 |
+| Close up | 29,152 | 48,527 |
+| Far | 22,131 | 33,759 |
+| Skyline | 14,507 | 9,787 |
+
+- **What cities wear decided who is calm.** In 24 saved cities the light works stand on nearly every big lot (I211 99
+  times, I213 96), then the paper mill and barrel works (I201, 46). Those are single shapes in one paint: a die, an
+  envelope, a suitcase, an accordion, a barrel, a roll of paper. I203, I212 and I223 stand three to nine times, and I202, I221
+  and I222 never do: they carry the showpieces (shipyard, claw machine, dinosaur, moon base).
+- None passes 1.3 times its old skyline. As those cities wear them they cost 0.6 times the old ones there, and 1.8 times
+  close up.
+- **What a street of them taught.** A white roof with a blue flap was the loudest thing in town once four stood in view, so
+  the envelope's flap now takes its own walls' colour. The accordion lost its yellow rims. The xylophone's sheds became
+  four workshops that step back with the bars.
+- **Signs that mean something else.** The seal and the laptop's badge were hearts, which here mean health; they are stars,
+  and never a red one on its own. Nothing in the batch is a weapon, has letters or shows a brand.
+- An open shape (a horn, a tray, half an eggshell) must be closed or have its inside made as well, or the check reads it as
+  inside out. The tuba's bell, the sky farm's trays and the shell all failed first.
+- `turret`'s radius is to its flats, so windows sit exactly at it. A `row` follows its piece's turn. A `window_band` can't
+  stand inside a `window` group.
+- **One window group for each lit pane** of a dome, and the skyline's panes in groups of their own: a group is measured
+  whole, and longer than 4.5 m it is cut into runs, differently in the file and in the game.
+- Keep one or two marks of the thing on the skyline: without its hoops the barrel was a brown hill.
+- `housestreet.mjs` takes `--mix edge` (a grown city's edge: these among factories, small works, flats and houses, as often
+  as they stand) and `allbig` (one of each); both want `--apart 84`.
+- **The three weakest.** The sardine tin: its fish show only from above, and from the street it is a rounded box. The light
+  lab: from half the corners the prism hides its rainbow. The envelope: from behind it is a plain white roof.
+
+### Batch 10c, transport, digging and the big projects, as made
+
+All 15, on their own shelf of 43 pieces (`src/models/kit/shelves/transport.ts`, ids starting `move_`). Pictures:
+`transport-sheet.jpg`, `transport-street.jpg`, `transport-night.jpg`, `transport-above.jpg` and, by its railway, its
+sea, its planes and its crowd, `transport-in-the-game.jpg`, in `docs/screenshots/new-buildings/`.
+
+| Building | How a child knows it | Old file | New file | Budget | Old skyline | New |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bus depot | the depot is a giant bus | 912 | 902 | 2,000 | 244 | 312 |
+| Its extra bay | a little bus beside it | 144 | 378 | 400 | 76 | 44 |
+| Railway station | great glass arch, clock | 1,136 | 2,452 | 2,500 | 376 | 487 |
+| Tram depot | roundhouse with a turntable | 1,052 | 1,840 | 2,500 | 418 | 536 |
+| Rail freight terminal | yellow crane, giant magnet | 1,008 | 1,686 | 3,500 | 483 | 558 |
+| Freight hub | a pile of parcels | 1,092 | 2,032 | 2,500 | 450 | 566 |
+| Airport | gull's wings, candy tower | 3,004 | 4,776 | 8,000 | 1,768 | 2,286 |
+| Seaport | cranes, lighthouse, giant fish | 2,304 | 5,616 | 6,000 | 1,531 | 1,930 |
+| Public works depot | workshop under a hard hat | 1,108 | 1,943 | 2,000 | 608 | 738 |
+| Ore mine | red winding tower, crystals | 876 | 2,173 | 2,500 | 378 | 487 |
+| Oil well | a nodding donkey, really | 580 | 988 | 1,000 | 374 | 252 |
+| Research park | bubbles and a bubble wand | 1,620 | 2,075 | 3,500 | 811 | 1,054 |
+| City stadium | a gold crown | 5,112 | 4,012 | 6,000 | 3,722 | 3,268 |
+| Launch complex | toy rocket, red tower | 2,716 | 3,382 | 6,000 | 1,943 | 2,039 |
+| Sky needle | saucer on a light beam | 1,512 | 2,500 | 4,000 | 1,234 | 1,532 |
+| Together | | 24,176 | 36,755 | 52,400 | 14,416 | 16,089 |
+
+Close up they come to 36,801 (21,003 before), from afar to 32,964 (17,145). None passes 1.3 times its old skyline.
+
+- **Eight wait for the packer**, wider than 48 m a side: research park 56 × 40, freight hub 56 × 48, station 64 × 20,
+  rail freight 72 × 36, launch complex 112 × 112, stadium 120 × 96, seaport 200 × 90, airport 300 × 130. The last two
+  are past 144 m too. They are in `src/models/recipes/wide/`; the longest is under 5 KB.
+- **What drives through them** is held by `tests/kitTransport.test.ts`, against the game's own numbers: every plane from
+  the runway to its gate and out (its real shape, every second tick), the crowd's feet on the stadium's steps, the four
+  lamps, the four gates, the pitch, the rocket's way up. The game moves people and planes by those numbers, not by
+  the model, so a change to either has to look at the other.
+- The railway runs along the station's front and the terminal's back, outside both sites, so nothing there can stand
+  in a train's way. Trams never enter their depot: its turntable and trams are the model's own.
+- **By name:** `rocket` (held back until the last stage), `pumpjack_beam` (the donkey's body and head: nothing nods it
+  yet, but it is ready), `smoke_stack`, and `quay`, the one part that may go below the ground, down to the sea bed.
+- **The bus bay needs its corner empty and no door looking at it:** a door keeps 9 m before it clear, and one in the
+  bus's tail made the game shrink the bay.
+- Three buildings are their own sign (a bus, a hat, a donkey) and have few walls to put windows in: they light up by
+  bands, shop panes and lamps, which `tests/kitRecipes.test.ts` counts for them. `move_yard_lamp` is lit every night.
+- A tower striped round reads as a sock, and glass throws no shadow, so its shadow was a ladder. The needle is a solid
+  stem with glass laid on it in strips: a beam of light by night, and one plain shadow.
+- Whatever is small but shows as a colour (cars in a car park, bars on a glass wall) needs its own plain version for the
+  skyline, or the car park empties and the wall turns to a blue slab as a player zooms out.
+- `civicstreet.mjs --look` takes a seventh number, how far down its window the picture starts, to fit a tower in.
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

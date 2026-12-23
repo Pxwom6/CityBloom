@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS } from '../src/data/achievements';
+import type { Sim } from '../src/sim/sim';
+import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+import { BState } from '../src/sim/world/buildings';
+import { buildTown, newSim } from './helpers';
 
 describe('achievements', () => {
   it('has unique ids', () => {
@@ -21,5 +25,39 @@ describe('achievements', () => {
     for (const a of ACHIEVEMENTS) {
       expect(source, a.id).toMatch(new RegExp(`^\\s*${a.id}: \\(sim\\) =>`, 'm'));
     }
+  });
+});
+
+/** Time passes as it does with a page looking on: it takes the city's events with every tick. */
+function watched(sim: Sim, ticks: number): void {
+  for (let i = 0; i < ticks; i++) {
+    sim.step();
+    sim.collectFrame();
+  }
+}
+
+describe('what happened between two hours', () => {
+  function flattened(look: (sim: Sim, ticks: number) => void): Sim {
+    const sim = newSim({ seed: 'citybloom' });
+    buildTown(sim);
+    look(sim, 3 * TICKS_PER_MONTH);
+    const homes = [...sim.state.buildings.values()];
+    const at = {
+      x: homes.reduce((n, b) => n + b.x, 0) / homes.length,
+      z: homes.reduce((n, b) => n + b.z, 0) / homes.length,
+    };
+    const r = sim.dispatch({ type: 'disaster', kind: 'earthquake', at, size: 7.5 });
+    expect(r.ok).toBe(true);
+    look(sim, 2 * TICKS_PER_HOUR);
+    expect(homes.filter((b) => b.state === BState.Rubble).length).toBeGreaterThanOrEqual(10);
+    return sim;
+  }
+
+  it('sets a comeback to make after a disaster, whether or not a page is watching', () => {
+    const alone = flattened((sim, ticks) => sim.advance(ticks));
+    const seen = flattened(watched);
+    expect(alone.state.progress.recoverTo).toBeGreaterThan(0);
+    expect(seen.state.progress.recoverTo).toBe(alone.state.progress.recoverTo);
+    expect(seen.hash()).toBe(alone.hash());
   });
 });

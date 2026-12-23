@@ -76,6 +76,10 @@ export const COLOURS = {
   lemon: '#ffd52e',
   poppy: '#e8432e',
   flamingo: '#ff9cc0',
+  // For the works that bring power and water and take rubbish away, kept as they are.
+  slime: '#a9d534',
+  soot: '#3a3338',
+  rust: '#b5583a',
 } as const;
 export type Colour = keyof typeof COLOURS;
 

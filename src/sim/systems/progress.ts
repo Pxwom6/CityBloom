@@ -6,6 +6,7 @@ import { isPlayerRoad } from '../../data/roads';
 import type { Sim } from '../sim';
 import { BState } from '../world/buildings';
 import { civicDef } from '../world/civic';
+import { lifeForbids } from './scenario';
 
 /** Is each achievement's goal met right now? (Sim state only; checked hourly.) */
 const CHECKS: Record<string, (sim: Sim) => boolean> = {
@@ -23,6 +24,7 @@ const CHECKS: Record<string, (sim: Sim) => boolean> = {
       u.sewage.unserved === 0
     );
   },
+  // (The last instalment is paid in this same tick, so the news of it is still here.)
   debtFree: (sim) => sim.events.some((e) => e.kind === 'loanRepaid'),
   safeStreets: (sim) => {
     if (sim.state.totals.population < 2_000) return false;
@@ -60,6 +62,26 @@ const CHECKS: Record<string, (sim: Sim) => boolean> = {
   firstBomb: (sim) => sim.state.war?.atom?.first === true,
 };
 
+/** Buildings a disaster must flatten to make growing back an achievement. */
+const COMEBACK = 10;
+
+/**
+ * A disaster is over: one that flattened ten buildings sets a comeback target, the peak so far. (Here and not
+ * from the notice an hour's check may find: a page takes the notices away with every frame it draws, so the
+ * target was hardly ever set, and two copies of a city, or a challenge's run and its replay, came apart.)
+ */
+export function comebackFrom(sim: Sim, destroyed: number): void {
+  if (destroyed < COMEBACK) return;
+  // A challenge from before City Life counts it as its replays always have, by the hour (`progressHour`).
+  if (lifeForbids(sim)) sim.flattened = true;
+  else aimPast(sim);
+}
+
+function aimPast(sim: Sim): void {
+  const p = sim.state.progress;
+  p.recoverTo = Math.max(p.recoverTo, p.peak);
+}
+
 /**
  * Hourly: remember the highest population reached (unlocks keep once earned), announce each
  * milestone the first time the city gets there, and award achievements (not in sandbox mode).
@@ -74,10 +96,8 @@ export function progressHour(sim: Sim): void {
     sim.events.push({ kind: 'milestone', id: p.milestone });
     chronicleEvent(sim, 'milestone', p.milestone);
   }
-  // A disaster that flattened ten buildings sets a comeback target: the peak so far.
-  for (const e of sim.events)
-    if (e.kind === 'disasterOver' && Number(e.info?.destroyed ?? 0) >= 10)
-      p.recoverTo = Math.max(p.recoverTo, p.peak);
+  // (In those challenges the target went on rising with the city, and does: their runs are played again.)
+  if ((sim.flattened || p.recoverTo > 0) && lifeForbids(sim)) aimPast(sim);
   if (s.options.sandbox) return;
   ACHIEVEMENTS.forEach((a, i) => {
     if (p.achievements[a.id] !== undefined || !CHECKS[a.id]!(sim)) return;

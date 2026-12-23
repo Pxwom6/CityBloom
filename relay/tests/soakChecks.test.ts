@@ -1020,6 +1020,19 @@ describe('M40 step 13: the atom bomb between friends', () => {
       expect(g.covered.filter((k) => k === 'falloutIn')).toHaveLength(4);
     });
 
+    it('lets a city back from an older save take it again up to where it was, each step once', () => {
+      const g = atomWorld();
+      g.play();
+      g.checks.applied(g.kit as never, 1, ...cloud(2, 40, 1.5));
+      g.checks.applied(g.kit as never, 1, ...cloud(2, 60, 0.9));
+      g.kit.restores.push({ n: g.ticket(), fromN: 0 });
+      g.checks.applied(g.kit as never, 2, ...cloud(2, 40, 1.5));
+      g.checks.applied(g.kit as never, 2, ...cloud(2, 60, 0.9));
+      expect(g.fails).toEqual([]);
+      g.checks.applied(g.kit as never, 2, ...cloud(2, 60, 0.4));
+      expect(kinds(g.fails)).toEqual(['fallout-twice']);
+    });
+
     it('is content with a total heard again that adds nothing, and with a first sight that is only a baseline', () => {
       const g = atomWorld();
       g.play();

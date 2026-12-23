@@ -73,6 +73,8 @@ interface Waiting {
   resolve(r: CommandResult): void;
   /** The room has ordered it: this game's sim will say how it went. */
   ordered: boolean;
+  /** Its number, once the room has ordered it. */
+  seq?: number;
   /** The connection it was sent on has gone. */
   dropped?: true;
   /**
@@ -146,6 +148,8 @@ export class RoomSession {
   /** Lines of chat, as the room takes them (one a second, three at once), a shade slower. */
   private lines: TokenBucket;
   private sums: [number, string][] = [];
+  /** The snapshot this game's city came from (`SnapshotMeta.seq`; -2: none, it made the room). */
+  private copy = -2;
   private lastStatus = { tick: -1, at: 0, visible: true };
   private clockAcc = 0;
   private lastClock = 0;
@@ -263,7 +267,13 @@ export class RoomSession {
         color: this.opts.color,
         ...(this.opts.create && !rejoin ? { create: this.opts.create } : {}),
         ...(rejoin
-          ? { rejoin: { id: this.you, secret: this.secret, seq: this.loadedOnce ? this.lastSeq : -2 } }
+          ? {
+              rejoin: {
+                id: this.you,
+                secret: this.secret,
+                ...(this.loadedOnce ? { seq: this.lastSeq, allow: this.allowed } : { seq: -2 }),
+              },
+            }
           : {}),
       });
     } catch (err) {
@@ -346,6 +356,10 @@ export class RoomSession {
   // ---------------------------------------------------------------- from the room
 
   private async receive(m: RoomMsg): Promise<void> {
+    // Left while messages waited behind a copy being opened: a welcome among them had this player back in the
+    // room with nobody at the page (the city stood still for the others, waiting for them), and a copy took
+    // the place of the city they had just been left with, waiting for a room that would never move it on.
+    if (this.state === 'closed') return;
     switch (m.t) {
       case 'welcome':
         this.you = m.you;
@@ -371,7 +385,10 @@ export class RoomSession {
           if (e.seq > this.lastSeq) this.lastSeq = e.seq;
           const w =
             e.ev.kind === 'cmd' && e.ev.by === this.you ? this.pending.get(e.ev.ref ?? -1) : undefined;
-          if (w) w.ordered = true;
+          if (w) {
+            w.ordered = true;
+            w.seq = e.seq;
+          }
         }
         if (this.missed) {
           // Everything ordered while the line was down is in this message: the rest never arrived.
@@ -389,8 +406,14 @@ export class RoomSession {
         if (!parts) return;
         const snap = decodeSnapshot(parts);
         await this.driver.loadShared(snap, this.you, m.reason === 'resync' || this.loadedOnce);
+        // (`state` may have changed meanwhile, whatever the compiler makes of it.)
+        if ((this.state as string) === 'closed') return this.driver.unshare();
         this.lastSeq = snap.seq;
+        this.copy = snap.seq;
         this.loadedOnce = true;
+        // Sums not yet sent are of the copy that's gone: held against the others', they said this game had
+        // fallen out of step the moment it was back in it.
+        this.sums = [];
         // What was sent before may be in this copy, and then no event of it will follow.
         for (const w of this.pending.values()) {
           w.ordered = false;
@@ -537,7 +560,8 @@ export class RoomSession {
       }
       case 'late':
         // An event for a tick already passed: this game can't agree any more. The hourly checksum
-        // will show it within the hour and the room will resync it.
+        // will show it within the hour and the room will resync it. Nothing here will say how it went.
+        this.settle((w) => (w.seq === m.seq ? `Your game fell out of step ${NO_ANSWER}` : null));
         return;
       case 'monthHashes':
         return;
@@ -568,7 +592,7 @@ export class RoomSession {
     const catching = this.players.some((p) => p.id === this.you && p.joining);
     if (quiet && (this.state === 'joining' || catching) && now - this.lastStatus.at > 2000) {
       this.lastStatus.at = now;
-      this.send({ t: 'status', tick, visible });
+      this.send({ t: 'status', tick, visible, copy: this.copy });
       return;
     }
     if (quiet) {
@@ -580,7 +604,7 @@ export class RoomSession {
     }
     this.lastStatus = { tick, at: now, visible };
     const sums = this.sums.splice(0);
-    this.send({ t: 'status', tick, visible, ...(sums.length ? { sums } : {}) });
+    this.send({ t: 'status', tick, visible, copy: this.copy, ...(sums.length ? { sums } : {}) });
   }
 
   /** The pacer moves time on, at the room's speed, never more than a lead ahead of the slowest player. */

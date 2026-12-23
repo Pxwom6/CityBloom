@@ -78,11 +78,13 @@ export function HelpPicker({
   const send = async () => {
     if (busy || !chosen.length) return;
     setBusy(true);
-    const bad = await game.live.sendHelp(
-      battle,
-      ally.id,
-      chosen.map((u) => ({ id: u.id, kind: u.kind })),
-    );
+    const bad = await game.live
+      .sendHelp(
+        battle,
+        ally.id,
+        chosen.map((u) => ({ id: u.id, kind: u.kind })),
+      )
+      .catch(() => 'The force could not be sent');
     setBusy(false);
     setWhy(bad);
     if (bad === null) {

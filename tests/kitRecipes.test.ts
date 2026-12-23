@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { Color } from 'three';
@@ -28,6 +28,27 @@ const OPEN_AIR: Record<string, number> = {
   grandarch: 1,
   convention: 20,
   gardenexpo: 20,
+  // The works that are a machine and a keeper's lodge, or no lodge at all.
+  wind: 4,
+  solar: 6,
+  pump: 6,
+  riverpump: 6,
+  outflow: 0,
+  treatment: 6,
+  septic: 0,
+  landfill: 6,
+  recycling: 6,
+  'annex-garbageTruck': 2,
+  // And those lit by panes of other names: a bus's bands, a hard hat's shopfront, a saucer's ring, a yard's lamp, a
+  // signal cabin's, a stand's boxes.
+  'annex-busBay': 6,
+  busdepot: 12,
+  railfreight: 18,
+  techpark: 12,
+  stadium: 5,
+  works: 10,
+  skyneedle: 5,
+  oilwell: 1,
 };
 
 describe('the building recipes', () => {
@@ -189,16 +210,17 @@ describe('the models waiting for a word', () => {
   it('stand in only when asked, and only for their own', () => {
     const dir = mkdtempSync(join(tmpdir(), 'kit-'));
     try {
-      // One with a new model waiting, and one nobody has made again yet.
-      const same = readdirSync(MODELS_DIR).find(
-        (f) => f.endsWith('.glb') && !existsSync(join(NEXT_MODELS_DIR, f)),
-      );
-      expect(same, 'a model without a new one').toBeTruthy();
-      const other = same!.replace('.glb', '');
-      for (const f of ['R013-2.glb', same!]) writeFileSync(join(dir, f), readFileSync(join(MODELS_DIR, f)));
+      // One with a new model waiting, and one without: every design has its new one now, so the folder of the
+      // new ones is a copy that holds the first alone.
+      const other = 'R001';
+      for (const f of ['R013-2.glb', `${other}.glb`])
+        writeFileSync(join(dir, f), readFileSync(join(MODELS_DIR, f)));
+      const waiting = join(dir, 'next');
+      mkdirSync(waiting);
+      writeFileSync(join(waiting, 'R013-2.glb'), readFileSync(join(NEXT_MODELS_DIR, 'R013-2.glb')));
       const model = (b: ReturnType<typeof buildModels>, id: string) => b.models.find((m) => m.id === id)!;
       const from = relative('.', dir);
-      const [now, next] = [buildModels('.', from), buildModels('.', from, NEXT_MODELS_DIR)];
+      const [now, next] = [buildModels('.', from), buildModels('.', from, relative('.', waiting))];
       expect(model(next, other).counts).toEqual(model(now, other).counts);
       expect(model(now, 'R013-2').counts.file).toBe(550);
       expect(model(next, 'R013-2').counts.file).toBe(

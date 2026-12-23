@@ -38,7 +38,8 @@ async function town(page: Page, query = ''): Promise<void> {
 test('three months of papers: the notice, the stand, an old issue, one to share, and all there after a reload', async ({
   page,
 }) => {
-  test.setTimeout(300_000);
+  // (Seven months and six openings of the city.)
+  test.setTimeout(600_000);
   const errs = watchErrors(page);
   // (Only what this test saves: a page left for another saves the city by itself.)
   await settings(page, { autosaveMinutes: 0 });

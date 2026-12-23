@@ -4,7 +4,8 @@
 //          [--dist dist-next] [--fresh dist-old] [--views street,above,back,night,sky] [--cell 380] [--cols 1]
 //          [--variant 0] [--port 4410] [--quality 82]     (`convention@1`: a big project at its second stage;
 //          `clinic+ambulanceBay+ward#1`: close to its second add-on, wherever the game puts it;
-//          `#1/side`: seen from that view whatever the others are)
+//          `#1/side`: seen from that view whatever the others are; `landfill%0.25`: that full, three quarters
+//          if it doesn't say)
 //        npx tsx scripts/dev/civicshots.ts out.jpg --sheet "police=Police station,…" --old dist-old --dist dist-next
 //          [--cols 3] [--title …]
 //   --fresh dist-old   first puts the models of that build into `--dist`, with a design made from every recipe in
@@ -139,16 +140,23 @@ async function shoot(browser: Browser, dir: string, port: number, tall: Map<stri
       for (const id of ids) {
         const [all, nearer] = id.split('#');
         const [close, from] = (nearer ?? '').split('/');
-        const [what, stage] = all!.split('@');
+        const [built, fill] = all!.split('%');
+        const [what, stage] = built!.split('@');
         const [def, ...modules] = what!.split('+');
         const at = await page.evaluate(
-          async ({ def, modules, variant, stage }) => {
+          async ({ def, modules, variant, stage, fill }) => {
             const g = window.__game!;
-            const [c] = g.showCivics([{ def, modules, variant, stage }], { x: 900, z: 900 }, 400);
+            const [c] = g.showCivics([{ def, modules, variant, stage, fill }], { x: 900, z: 900 }, 400);
             await g.waitFrames(6);
             return { ...c!, ...g.civicSize(def) };
           },
-          { def: def!, modules, variant: VARIANT, stage: stage === undefined ? undefined : Number(stage) },
+          {
+            def: def!,
+            modules,
+            variant: VARIANT,
+            stage: stage === undefined ? undefined : Number(stage),
+            fill: Number(fill ?? (def === 'landfill' ? 0.75 : 0)),
+          },
         );
         if (close) {
           const p = addOn(dir, def!, Number(close));

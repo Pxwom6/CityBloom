@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import {
   DEAL_RESOURCES,
   NEIGHBOUR_KIND,
@@ -22,7 +22,7 @@ import { HelpButton } from './Help';
 import { Segmented } from './Shell';
 import type { SupplyBalance, UtilityBalance } from '../sim/systems/utilities';
 import { plural } from '../sim/words';
-import { formatMoney, formatNumber, useGameUpdates } from './hooks';
+import { formatMoney, formatNumber, useAsked, useGameUpdates } from './hooks';
 import { Slider } from './Slider';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
@@ -111,17 +111,7 @@ function SupplyRow(props: { id: string; label: string; children: ComponentChildr
  */
 function Supply() {
   const game = useGameUpdates(500);
-  const [s, setS] = useState<SupplyBalance | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = () => void game.client.query<SupplyBalance>({ type: 'supply' }).then((r) => live && setS(r));
-    load();
-    const t = setInterval(load, 700);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [game]);
+  const s = useAsked<SupplyBalance>(game, { type: 'supply' }, 700);
   if (!s) return null;
   const g = s.garbage;
   // (Flag 16: garbage piling up at a building.)

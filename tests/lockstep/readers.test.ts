@@ -1,10 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { CIVIC } from '../../src/data/civic';
 import { lifeReady } from '../../src/data/cityLife';
+import { ZONE_R } from '../../src/data/zones';
+import { decodeSave } from '../../src/sim/saveBytes';
 import { Sim } from '../../src/sim/sim';
 import { checksum, differingParts, partHashes } from '../../src/sim/sync';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../../src/sim/time';
 import type { Command } from '../../src/sim/commands';
 import type { Query } from '../../src/sim/protocol';
+import { roadsidePose } from '../../src/sim/world/civic';
 import { newSim, placeAlong } from '../helpers';
 import { allTheSand, lifeTown } from '../lifeTown';
 import { riverTown } from '../waterTown';
@@ -134,6 +139,37 @@ describe('what a page reads never changes the city', () => {
       7: { type: 'setFunding', dept: 'roads', pct: 50 },
       19: { type: 'setFunding', dept: 'roads', pct: 120 },
     });
+  });
+
+  it('an airport moved is heard where it stands on both, whoever asked about the noise before', () => {
+    const sim = Sim.fromSave(decodeSave(readFileSync('public/demo.citybloom')));
+    sim.testMode = true;
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
+    // The places for it with the most homes in earshot.
+    const homes = [...sim.state.buildings.values()].filter((b) => b.zone === ZONE_R);
+    const spots = [...sim.state.net.segments.values()]
+      .flatMap((g) =>
+        ([1, -1] as const).map((side) =>
+          roadsidePose(sim.net, g.id, sim.net.curve(g.id).length / 2, side, CIVIC.get('airport')!.d),
+        ),
+      )
+      .filter((at) => sim.preview({ type: 'placeBuilding', def: 'airport', ...at }).ok)
+      .map((at) => ({ at, near: homes.filter((b) => Math.hypot(b.x - at.x, b.z - at.z) < 600).length }))
+      .sort((a, b) => b.near - a.near);
+    const placed = sim.dispatch({ type: 'placeBuilding', def: 'airport', ...spots[0]!.at });
+    const id = placed.ok ? placed.created![0]! : 0;
+    sim.advance(TICKS_PER_HOUR * 6 - (sim.tick % (TICKS_PER_HOUR * 3)));
+    const to = spots.find(({ at }) => sim.preview({ type: 'moveBuilding', id, ...at }).ok)!.at;
+    const move: Command = { type: 'moveBuilding', id, ...to };
+    const back: Command = { type: 'moveBuilding', id, ...spots[0]!.at };
+    const { drawn } = sideBySide(sim, 7, { 0: move, 3: back }, true);
+    // And a city saved and opened again hears what the one that was saved does.
+    expect(drawn.dispatch(move).ok).toBe(true);
+    const opened = copy(drawn);
+    drawn.advance(TICKS_PER_HOUR * 3);
+    opened.advance(TICKS_PER_HOUR * 3);
+    expect(differingParts(partHashes(drawn), partHashes(opened))).toEqual([]);
   });
 
   it.runIf(lifeReady('festivals') && lifeReady('water'))(

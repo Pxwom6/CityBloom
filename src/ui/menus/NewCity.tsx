@@ -205,7 +205,9 @@ export function NewGame() {
           hidden
           data-testid="newmap-input"
           onChange={(e) => {
-            const f = (e.target as HTMLInputElement).files?.[0];
+            const input = e.target as HTMLInputElement;
+            const f = input.files?.[0];
+            input.value = '';
             if (f) void importMap(f);
           }}
         />

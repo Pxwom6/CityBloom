@@ -166,7 +166,8 @@ test('life on the water: two piers and a ferry, a beach, and what won’t do say
     window.__game!.dispatch({ type: 'cheat', cheat: 'weather', kind: 'storm', strength: 1, hours: 12 }),
   );
   await expect(page.getByTestId('beach-crowd')).toContainText('Empty');
-  await expect.poll(async () => (await water(page)).drawn.bathers, { timeout: 20_000 }).toBe(0);
+  // (They leave as frames are drawn, and a software-drawn page may manage two a second.)
+  await expect.poll(async () => (await water(page)).drawn.bathers, { timeout: 120_000 }).toBe(0);
   errs.check();
 });
 
@@ -207,8 +208,11 @@ for (const [orient, distance] of [
       const box = (await page.getByTestId('place-ferrypier').boundingBox())!;
       const row = (await page.getByTestId('place-options').boundingBox())!;
       expect(box.x + box.width).toBeLessThan(row.x + row.width - 30);
-      await f.tap(p);
-      await expect(page.getByTestId('tool-question-yes')).toHaveClass(/active/);
+      // (On a page slow enough a tap lasts as long as a press, which shows the pier and asks nothing: tap again.)
+      await expect(async () => {
+        await f.tap(p);
+        await expect(page.getByTestId('tool-question-yes')).toHaveClass(/active/, { timeout: 5_000 });
+      }).toPass({ timeout: 60_000 });
       await answerTap(page, 'Ferry pier');
       await expect.poll(async () => (await water(page)).report.piers).toBe(1);
       await page.getByTestId('tool-select').tap();

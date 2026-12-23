@@ -123,8 +123,8 @@ function onItsWall(part: Tris, all: Tris): boolean {
   return true;
 }
 
-/** Pieces with panes that look across their own middle. */
-const INWARD = new Set(['saw_roof', 'flat_folds', 'flat_shape_row']);
+/** Pieces with panes that look across their own middle, and the stadium, whose seats all look at the pitch. */
+const INWARD = new Set(['saw_roof', 'flat_folds', 'flat_shape_row', 'move_crown_bowl']);
 
 describe('the kit’s pieces', () => {
   it('has every shelf filled, each piece with a plain name', () => {

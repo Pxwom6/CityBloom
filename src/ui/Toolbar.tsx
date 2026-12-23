@@ -538,7 +538,7 @@ export function Toolbar() {
           )}
         </div>
       )}
-      {row === 'district' && <DistrictOptions />}
+      {active === 'district' && <DistrictOptions />}
       {row === 'terrain' && <TerrainOptions />}
       {row === 'beach' && <BeachOptions />}
       {row === 'zone' && (
@@ -1366,14 +1366,14 @@ function OwnLandmarks() {
 function DistrictOptions() {
   const game = useGameUpdates(200);
   const t = game.tools.district;
-  const inHand = game.tools.activeId === 'district';
-  const pick = (d: number | 'new') => game.tools.choose('district', t.district === d, () => t.pick(d));
+  // (The lit one pressed again stays in hand: the Districts panel, with its policies, comes and goes with it.)
+  const pick = (d: number | 'new') => t.pick(d);
   const list = [...game.world.districts.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
   return (
     <div class="subbar panel" data-testid="district-options">
       <ToolButton
         id="district-new"
-        active={inHand && t.district === 'new'}
+        active={t.district === 'new'}
         onClick={() => pick('new')}
         tip={{
           title: 'New district',
@@ -1386,7 +1386,7 @@ function DistrictOptions() {
         <ToolButton
           key={d.id}
           id={`district-pick-${d.id}`}
-          active={inHand && t.district === d.id}
+          active={t.district === d.id}
           onClick={() => pick(d.id)}
           tip={{
             title: d.name,
@@ -1403,7 +1403,7 @@ function DistrictOptions() {
       ))}
       <ToolButton
         id="district-erase"
-        active={inHand && t.district === 0}
+        active={t.district === 0}
         onClick={() => pick(0)}
         tip={{ title: 'Erase', lines: ['Take cells out of any district.'] }}
       >

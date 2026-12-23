@@ -183,7 +183,7 @@ test('playthrough: a first city from the main menu to a thriving town @playthrou
   await expect(page.getByTestId('tutorial')).toContainText('Zone homes');
   await page.getByTestId('tool-zone').click();
   const fill = async (zone: string, spots: [number, number][]) => {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     for (const [x, z] of spots) {
       const p = await at(page, x, z);
       await page.mouse.move(p.x, p.y, { steps: 2 });

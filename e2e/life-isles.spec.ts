@@ -188,7 +188,7 @@ test('an island by ferry alone, by mouse: homes grow over there, the line is cut
   // Homes and shops, and power, water, drains and the rest of its own.
   await page.getByTestId('tool-zone').click();
   for (const z of zones) {
-    await page.getByTestId(`zone-${z.zone}`).click();
+    await choose(page, `zone-${z.zone}`);
     if (z.area.kind !== 'brush') throw new Error('a brush, in this plan');
     const [a, b] = z.area.points as [Pt, Pt];
     const wide = String(Math.floor(z.area.radius / 8) * 8);
@@ -346,8 +346,13 @@ test.describe('iPhone 13', () => {
     const built = await page.evaluate(
       () => window.__game!.getCivics().filter((c) => c.def === 'ferrypier')[1]!,
     );
-    // (A notice may be over it: a tap puts that away, and the next is the pier's.)
+    // (A notice may be over it, and a tap on one about a fire flies there: looked at again before each tap.)
     await expect(async () => {
+      await page.evaluate(
+        ([x, z]) => window.__game!.setCamera({ x: x!, z: z! + 20, distance: 300, yaw: 0, tilt: 0.3 }),
+        [pier.x, pier.z],
+      );
+      await frames(page, 2);
       await f.tap(await screen(page, built.x, built.z));
       await expect(page.getByTestId('ferry-only')).toBeVisible({ timeout: 2_500 });
     }).toPass({ timeout: 40_000 });

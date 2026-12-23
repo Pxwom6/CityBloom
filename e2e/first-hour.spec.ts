@@ -39,6 +39,8 @@ const looking = (page: Page) =>
 test('a tool’s tooltip gets out of the way of the options its click opens', async ({ page }) => {
   const errs = watchErrors(page);
   await openGame(page);
+  // (The mouse has been somewhere first: a button that comes up under one lying still says nothing yet.)
+  await page.mouse.move(640, 300);
   const tips = page.locator('.tip');
   for (const [tool, options] of [
     ['tool-power', 'place-options'],

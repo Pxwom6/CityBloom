@@ -1859,7 +1859,7 @@ export class Game {
     if (say || mp.session.gone) forgetLastRoom(mp.invite);
     // From here on it's a city of its own: going back to the room later mustn't write over it.
     this.city = ownCopy(this.city, this.world.stats.tick);
-    this.life.stickers.dressAs(null);
+    this.life.stickers?.dressAs(null);
     this.roomModels.detach();
     mp.leave();
     this.client.setSpeed(0);

@@ -161,7 +161,7 @@ async function playChallenge(page: Page, group: { make: true } | { join: string 
     ['C', 25],
     ['I', 90],
   ] as const) {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     await drag(page, [
       [hx + 30, hz + dz],
       [hx + 200, hz + dz],

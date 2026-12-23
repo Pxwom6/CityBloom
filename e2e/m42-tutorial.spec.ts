@@ -227,7 +227,7 @@ for (const [land, seed] of LANDS)
     await card(page, 'homes');
     await page.getByTestId('tool-zone').click();
     const fill = async (zone: string, spots: [number, number][]) => {
-      await page.getByTestId(`zone-${zone}`).click();
+      await choose(page, `zone-${zone}`);
       for (const [x, z] of spots) {
         const p = await at(page, x, z);
         await page.mouse.move(p.x, p.y, { steps: 2 });

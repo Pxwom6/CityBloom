@@ -50,7 +50,7 @@ async function drag(page: Page, points: [number, number][]): Promise<void> {
 
 async function fill(page: Page, zone: string, spots: [number, number][]): Promise<void> {
   await page.getByTestId('tool-zone').click();
-  await page.getByTestId(`zone-${zone}`).click();
+  await choose(page, `zone-${zone}`);
   for (const [x, z] of spots) {
     const p = await at(page, x, z);
     await page.mouse.move(p.x, p.y, { steps: 2 });

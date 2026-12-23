@@ -172,6 +172,8 @@ test('M23: an airport from the toolbar: planes, the noise map and the region tra
     tilt: 0.8,
   });
   await frames(page);
+  // (The mouse has been somewhere first: a tooltip waits for one lying still.)
+  await page.mouse.move(640, 300);
   await page.getByTestId('tool-special').hover();
   await expect(page.getByRole('tooltip')).toContainText('airport');
   await placeFromToolbar(page, 'special', 'airport', [

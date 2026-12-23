@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'preact/hooks';
 import { upkeepHere } from '../client/upkeep';
 import { BEACH } from '../data/waterLife';
 import type { Game } from '../game';
 import type { CivicDetails } from '../sim/protocol';
 import type { WaterReport } from '../sim/systems/waterLeisure';
-import { formatMoney, useGameUpdates } from './hooks';
+import { formatMoney, useAsked, useGameUpdates } from './hooks';
 import { IconBeach, IconEraser, IconLock } from './icons';
 import { ToolButton } from './Toolbar';
 import { Brush } from './Slider';
@@ -15,23 +14,7 @@ import { Brush } from './Slider';
  */
 
 /** What the city has on its water, asked of the sim once a second while something shows it. */
-function useWater(game: Game): WaterReport | null {
-  const [water, set] = useState<WaterReport | null>(null);
-  useEffect(() => {
-    let gone = false;
-    const ask = () =>
-      void game.client.query<WaterReport>({ type: 'water' }).then((r) => {
-        if (!gone) set(r);
-      });
-    ask();
-    const every = setInterval(ask, 1000);
-    return () => {
-      gone = true;
-      clearInterval(every);
-    };
-  }, [game]);
-  return water;
-}
+const useWater = (game: Game): WaterReport | null => useAsked<WaterReport>(game, { type: 'water' }, 1000);
 
 /** How the beach is now, in a few words. */
 function busy(w: WaterReport): string {

@@ -376,7 +376,10 @@ export class RegionLink {
   start(): Promise<void> {
     const p = new Promise<void>((resolve, reject) => (this.started = { resolve, reject }));
     void this.open();
-    this.timers.push(setInterval(() => void this.reportNow(), this.opts.reportEvery ?? 30_000));
+    // (A report the city couldn't make is left out: the next one is due soon enough.)
+    this.timers.push(
+      setInterval(() => void this.reportNow().catch(() => undefined), this.opts.reportEvery ?? 30_000),
+    );
     return p;
   }
 
@@ -518,7 +521,8 @@ export class RegionLink {
           try {
             await this.take(m.region);
             await this.sendGifts();
-            await this.reportNow(true);
+            // (The city's figures may come later; it is in the region now.)
+            await this.reportNow(true).catch(() => undefined);
             this.started?.resolve();
             this.started = null;
             this.live?.welcome();

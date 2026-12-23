@@ -36,7 +36,7 @@ import {
   type LadderRow,
   type RaceRow,
 } from './atomView';
-import { useGameUpdates, useOneOrder } from './hooks';
+import { useAsked, useGameUpdates, useOneOrder } from './hooks';
 
 /** Run a command and say how it went: a sound and a line on success, the sim's words on a refusal. */
 function useAct(game: Game) {
@@ -365,20 +365,7 @@ function RaceLine({ r }: { r: RaceRow }) {
 
 /** The fallout in the city and what to do about it: the closed ground, the crews, and the clean-up tool. */
 function FalloutBlock({ game }: { game: Game }) {
-  const [f, setF] = useState<FalloutQuery['summary']>(null);
-  useEffect(() => {
-    let alive = true;
-    const ask = () =>
-      void game.client.query<FalloutQuery>({ type: 'fallout' }).then((r) => {
-        if (alive) setF(r.summary);
-      });
-    ask();
-    const timer = setInterval(ask, 2000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [game]);
+  const f = useAsked<FalloutQuery>(game, { type: 'fallout' }, 2000)?.summary;
   if (!f) return null;
   const lines = falloutLines(f, falloutYears(f.peak));
   const full = f.jobs.length >= 3;
@@ -788,18 +775,8 @@ export function AtomAftermath() {
 /** While the clean-up tool is out: what it does, the price, and the way to put it down (a finger has no Escape). */
 export function CleanupBar() {
   const game = useGameUpdates(300);
-  const [price, setPrice] = useState<{ price: number; relief: boolean } | null>(null);
   const on = game.tools.activeId === 'cleanup';
-  useEffect(() => {
-    if (!on) return;
-    let alive = true;
-    void game.client.query<FalloutQuery>({ type: 'fallout' }).then((r) => {
-      if (alive && r.summary) setPrice({ price: r.summary.price, relief: r.summary.relief });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [game, on]);
+  const price = useAsked<FalloutQuery>(game, on ? { type: 'fallout' } : null, null)?.summary;
   if (!on) return null;
   return (
     <div class="cleanup-bar panel" data-testid="cleanup-bar" role="status">

@@ -650,7 +650,7 @@ async function boot(): Promise<void> {
     // A loaded city opens paused, so the player can get their bearings; a new one starts running.
     game.setSpeed(params.get('paused') === '1' || save ? 0 : 1);
     game.setCamera(save ? inTown() : newTown(), true);
-    if (save && loadSlot) game.slot = loadSlot === 'import' ? null : loadSlot;
+    if (save && loadSlot) game.openedFrom(loadSlot);
     if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);
     // An autosave set aside goes back to being the autosave as it's played.
     if (loadSlot && isAutosave(loadSlot)) game.slot = null;

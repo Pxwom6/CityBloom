@@ -27,11 +27,20 @@ export type SharedMessage = Extract<
 >;
 type SharedListener = (msg: SharedMessage) => void;
 
+/** What a command or a preview comes to when the worker is not there to try it. */
+const NOBODY_THERE: CommandResult = { ok: false, reason: 'The city isn’t answering' };
+
 /** Typed wrapper around the sim worker: request/reply by id, frames to listeners. */
 export class SimClient implements SimDriver {
   private worker: Worker;
   private nextId = 1;
   private pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  /** Messages from the worker so far (`CityHealth` watches that they go on coming). */
+  messages = 0;
+  /** The worker has been silent too long and is not waited for (`giveUp`), until it is heard again. */
+  private lost: Error | null = null;
+  /** The city can't go on, and why; or (null) it goes on again. */
+  onStuck: ((why: string | null) => void) | null = null;
   private frameListeners: FrameListener[] = [];
   private sharedListeners: SharedListener[] = [];
   private readyResolve: ((s: Snapshot) => void) | null = null;
@@ -64,8 +73,25 @@ export class SimClient implements SimDriver {
       this.dead = err;
       this.readyReject?.(err);
       this.readyResolve = this.readyReject = null;
+      this.failPending(err);
       for (const l of this.deadListeners) l(err);
     };
+  }
+
+  /**
+   * The worker has gone silent (the browser stopped it, or it is going round in circles): whatever is waiting for
+   * it fails now, and so does what is asked from here on, until it speaks again. Leaving the city, saving first,
+   * waited for an answer that never came.
+   */
+  giveUp(why: Error): void {
+    this.lost = why;
+    this.failPending(why);
+  }
+
+  private failPending(why: Error): void {
+    const all = [...this.pending.values()];
+    this.pending.clear();
+    for (const r of all) r.reject(why);
   }
 
   /** Hear if the worker turns out never to answer (at once, if that's known already). */
@@ -85,6 +111,8 @@ export class SimClient implements SimDriver {
   }
 
   private receive(msg: WorkerToMain): void {
+    this.messages++;
+    this.lost = null;
     switch (msg.type) {
       case 'ready':
         this.readyResolve?.(msg.snapshot);
@@ -109,6 +137,9 @@ export class SimClient implements SimDriver {
       case 'error':
         this.onError(msg.message);
         break;
+      case 'stuck':
+        this.onStuck?.(msg.message);
+        break;
       case 'runDone':
         this.onRunDone?.(msg);
         break;
@@ -127,6 +158,8 @@ export class SimClient implements SimDriver {
   }
 
   private request<T>(make: (id: number) => MainToWorker): Promise<T> {
+    const gone = this.dead ?? this.lost;
+    if (gone) return Promise.reject(gone);
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
@@ -150,8 +183,9 @@ export class SimClient implements SimDriver {
     };
   }
 
+  /** Always answers, if only that it couldn't be done (as `preview`): a refusal the player can read. */
   command(cmd: Command): Promise<CommandResult> {
-    return this.request((id) => ({ type: 'command', id, cmd }));
+    return this.request<CommandResult>((id) => ({ type: 'command', id, cmd })).catch(() => NOBODY_THERE);
   }
 
   /** Every preview the tools ask for (a shared city shows it to the others as this player's ghost). */
@@ -159,9 +193,10 @@ export class SimClient implements SimDriver {
 
   preview(cmd: Command): Promise<CommandResult> {
     this.onPreview?.(cmd);
-    return this.request((id) => ({ type: 'preview', id, cmd }));
+    return this.request<CommandResult>((id) => ({ type: 'preview', id, cmd })).catch(() => NOBODY_THERE);
   }
 
+  /** Ask the sim. It may fail (a fault in the sim, or no worker to ask): whoever asks says what then. */
   query<T>(q: Query): Promise<T> {
     return this.request((id) => ({ type: 'query', id, q }));
   }

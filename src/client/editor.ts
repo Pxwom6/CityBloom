@@ -31,14 +31,14 @@ export class MapEditor {
     this.labels.className = 'district-labels editor-labels';
     this.labels.setAttribute('aria-hidden', 'true');
     game.renderer.canvas.parentElement!.appendChild(this.labels);
-    void this.runCheck();
+    void this.runCheck().catch(() => undefined);
   }
 
   /** The map was edited: check it again shortly, and keep a draft. */
   changed(): void {
     this.dirty = true;
     if (this.checkTimer) clearTimeout(this.checkTimer);
-    this.checkTimer = setTimeout(() => void this.runCheck(), 700);
+    this.checkTimer = setTimeout(() => void this.runCheck().catch(() => undefined), 700);
     if (this.draftTimer) clearTimeout(this.draftTimer);
     this.draftTimer = setTimeout(() => void this.save(true), 5000);
     this.game.notify();
@@ -59,8 +59,10 @@ export class MapEditor {
   async save(quiet = false): Promise<boolean> {
     if (this.draftTimer) clearTimeout(this.draftTimer);
     this.draftTimer = null;
-    const { map, check } = await this.exported();
+    let map: MapData;
+    let check: MapCheck;
     try {
+      ({ map, check } = await this.exported());
       const info = await writeMap(this.id, map, check.ok);
       this.savedAt = info.savedAt;
       this.dirty = false;
@@ -81,14 +83,43 @@ export class MapEditor {
   }
 
   async exportFile(): Promise<void> {
-    const { map } = await this.exported();
-    downloadMap(map);
+    try {
+      downloadMap((await this.exported()).map);
+    } catch {
+      this.game.toast('The map couldn’t be exported. Try again in a moment.', 'bad', 5000);
+    }
+  }
+
+  /** Leaving was refused once because the map wouldn't save: the second time it goes without. */
+  private leaveUnsaved = false;
+
+  /** To the main menu, the map saved first (as leaving a city does, `Game.quitToMenu`). */
+  async leave(): Promise<void> {
+    await this.save(true);
+    if (this.dirty && !this.leaveUnsaved) {
+      this.leaveUnsaved = true;
+      this.game.toast(
+        'The map could not be saved in this browser. Export it to a file, or choose Main menu again to leave without it.',
+        'bad',
+        9000,
+      );
+      return;
+    }
+    goTo(location.pathname);
   }
 
   /** Found a city on the map (saved first); an unplayable map says why instead. */
   async play(): Promise<void> {
     const ok = await this.save(true);
     const name = this.game.world.stats.map?.name ?? 'New Town';
+    if (this.dirty) {
+      this.game.toast(
+        'The map could not be saved in this browser, so no city can be built on it yet.',
+        'bad',
+        6000,
+      );
+      return;
+    }
     if (!ok) {
       this.game.toast(`Not playable yet: ${this.check?.problems[0]?.text ?? 'check the map'}`, 'bad', 6000);
       this.game.audio?.play('error');

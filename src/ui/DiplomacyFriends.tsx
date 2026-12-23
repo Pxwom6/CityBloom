@@ -94,6 +94,7 @@ export function FriendsDiplomacy({ d }: { d: DiplomacySummary }) {
                 onClick={() =>
                   void game.friends
                     .answer(p.id, true)
+                    .catch(() => 'That can’t be answered just now: try again in a moment')
                     .then((why) => setAsked(why ? { at: `fprop-${p.id}`, text: why } : null))
                 }
               >

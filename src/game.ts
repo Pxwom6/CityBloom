@@ -102,6 +102,7 @@ import { markAlive } from './client/alive';
 import { frameCap, frameDue, frameTurn } from './client/frameCap';
 import { ScreenFit, screenSize } from './client/screenSize';
 import { PageAway } from './client/pageAway';
+import { CityHealth, LOOK_MS } from './client/cityHealth';
 import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
 import { brush, commandShape, doing, shapesMeet } from './net/shapes';
@@ -555,6 +556,8 @@ export class Game {
       void this.refreshAdvice();
       this.checkGuidance();
     }, 2000);
+    client.onStuck = (why) => this.health.stuck(why);
+    setInterval(() => this.health.look(performance.now()), LOOK_MS);
     // (Frames carry the live battle's reports while the page is in front; this keeps them coming in
     // a page whose frames the browser slows.)
     setInterval(() => this.live.pump(), 250);
@@ -1849,6 +1852,13 @@ export class Game {
   /** The slot this page last saved to: where the city is opened again from. */
   savedIn: string | null = null;
 
+  /** The city on this page was opened from a slot: where a save by hand goes, and where it can go back to. */
+  openedFrom(slot: string): void {
+    this.slot = slot === 'import' ? null : slot;
+    this.savedIn = slot;
+    this.lastSavedAt = performance.now();
+  }
+
   /** Stop sharing (the others carry on, unless this browser was the room). */
   leaveRoom(say = true): void {
     const mp = this.net;
@@ -1913,11 +1923,12 @@ export class Game {
   }
 
   /**
-   * The card that covers the city until it is answered, if there is one: a scenario's brief, how it
-   * ended, or the bankruptcy. The shortcuts and the tools' keys wait behind it.
+   * The card that covers the city until it is answered, if there is one: that it has stopped, a scenario's
+   * brief, how it ended, or the bankruptcy. The shortcuts and the tools' keys wait behind it.
    */
-  get modal(): 'brief' | 'end' | 'bankrupt' | null {
+  get modal(): 'stopped' | 'brief' | 'end' | 'bankrupt' | null {
     const st = this.world.stats;
+    if (this.health.trouble && this.mode === 'play') return 'stopped';
     if (this.scenarioBrief && st.scenario) return 'brief';
     if (this.scenarioEnd && st.scenario) return 'end';
     return st.bankrupt ? 'bankrupt' : null;
@@ -1942,8 +1953,8 @@ export class Game {
 
   /**
    * Escape or a phone's Back with a card over the city: the brief goes with the clock still stopped, the
-   * end card is "Keep playing", and from a bankrupt city there is only the pause menu to go to. False
-   * when there is no card.
+   * end card is "Keep playing", and from a bankrupt or a stopped city there is only the pause menu to go to.
+   * False when there is no card.
    */
   leaveModal(): boolean {
     const m = this.modal;
@@ -2148,6 +2159,20 @@ export class Game {
     this.notify();
     setTimeout(() => this.dropToast(id), ms);
     return id;
+  }
+
+  /**
+   * A panel opened, or something was clicked on, and the sim couldn't answer for it: it isn't left open on
+   * nothing (its button lit and nothing there), and the player hears that it isn't their doing.
+   */
+  noAnswer(what: 'budget' | 'history' | 'selected'): void {
+    if (what === 'selected') this.select(null);
+    else if (this.panel === what) this.closePanel(what);
+    this.toast(
+      'That can’t be shown just now: something went wrong in the city. Try again in a moment.',
+      'bad',
+      5000,
+    );
   }
 
   /** Take a notice away before its time: what it asked for has been done. */
@@ -2972,6 +2997,8 @@ export class Game {
       slot = newSlotId();
       label = undefined;
     }
+    // A city that has stopped never takes the place of its last good save by itself (`saveAndReopen` keeps it).
+    if (auto && this.health?.trouble && this.savedIn) return false;
     if (this.saving) return false;
     this.saving = true;
     this.notify();
@@ -3055,6 +3082,47 @@ export class Game {
 
   private quitUnsaved = false;
 
+  /** Whether the city still runs (`cityHealth.ts`). */
+  readonly health = new CityHealth({
+    messages: () => this.client.messages,
+    visible: () => document.visibilityState === 'visible',
+    giveUp: (why) => {
+      reportProblem('worker', why);
+      this.client.giveUp(why);
+    },
+    changed: () => {
+      // Its clock stands still, and says so.
+      if (this.health.trouble === 'stopped' && !this.net && !this.match.active) this.speed = 0;
+      this.drawNow();
+    },
+  });
+
+  /** Is this a city whose saves are the player's: not a visit's, a lesson's, a friend's room's or a match's? */
+  get keepsSaves(): boolean {
+    return this.savesFirst && !this.net;
+  }
+
+  /** The save this city was opened from or last written to, and when that was (page clock). */
+  get lastSave(): { slot: string; at: number } | null {
+    return this.savedIn ? { slot: this.savedIn, at: this.lastSavedAt } : null;
+  }
+
+  /** Back to the city's last save (it has stopped). */
+  async openLastSave(): Promise<void> {
+    if (this.savedIn) goTo(`${location.pathname}?load=${encodeURIComponent(this.savedIn)}`);
+  }
+
+  /**
+   * A city that has stopped, saved as it stands and opened again: what the sim works out beside its saved state
+   * is worked out afresh then, which is most of what can go wrong. In a slot of its own, so the last good save
+   * is still there if it isn't put right.
+   */
+  async saveAndReopen(): Promise<void> {
+    const slot = 'stopped';
+    if (await this.saveTo(slot, `${this.world.stats.cityName}, as it stopped`, true))
+      goTo(`${location.pathname}?load=${slot}`);
+  }
+
   /** Autosave, then go back to the main menu (if saving fails, a second try leaves without it). */
   async quitToMenu(): Promise<void> {
     // A quick match's city (M43) isn't autosaved: its player leaves the match (out; it goes on).
@@ -3064,6 +3132,8 @@ export class Game {
       !this.lessonTown &&
       !this.world.stats.bankrupt &&
       !this.quitUnsaved &&
+      // (A stopped city's last save is left as it is.)
+      !(this.health.trouble && this.savedIn) &&
       !(await this.saveTo('auto', 'Autosave', true))
     ) {
       this.quitUnsaved = true;
@@ -3076,7 +3146,8 @@ export class Game {
     const link = this.region;
     if (link) {
       this.region = null;
-      await Promise.race([link.leave(), new Promise((r) => setTimeout(r, 6000))]);
+      // (A last report that couldn't be made is no reason to stay: leaving did nothing.)
+      await Promise.race([link.leave().catch(() => undefined), new Promise((r) => setTimeout(r, 6000))]);
     }
     goTo(location.pathname);
   }
@@ -3488,6 +3559,7 @@ export class Game {
   setSpeed(speed: Speed): void {
     // A quick match runs at one speed for everyone, and nothing stops its clock (M43).
     if (this.match.active && !this.match.kept) return;
+    if (speed > 0) this.health.again();
     if (this.net) {
       // The room's speed: everyone's city changes together (the room says so back).
       this.net.session.setSpeed(speed);
@@ -3619,12 +3691,20 @@ export class Game {
     this.notify();
   }
 
+  /** The advisors have been asked and haven't answered yet. */
+  private advising = false;
+
   async refreshAdvice(): Promise<void> {
     // The main menu's backdrop map has nothing to advise on.
-    if (this.inMenu()) return;
-    const advice = await this.client.query<Advice[]>({ type: 'advisors' });
+    if (this.inMenu() || this.advising) return;
+    this.advising = true;
+    const advice = await this.client
+      .query<Advice[]>({ type: 'advisors' })
+      // (Nothing new to say, then.)
+      .catch(() => null)
+      .finally(() => (this.advising = false));
     // (The mode is set just after construction, possibly while the first query is out.)
-    if (this.inMenu()) return;
+    if (!advice || this.inMenu()) return;
     this.advice = advice;
     this.adviceNotices();
     this.notify();

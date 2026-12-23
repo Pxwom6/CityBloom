@@ -413,6 +413,10 @@ export class PlaceTool implements Tool {
         g.showCoverage(list);
         // The cursor may have moved on while we waited.
         if (this.pose !== pose) this.previewCoverage();
+      })
+      // (No shading this time; the next spot asks again. It was never asked again.)
+      .catch(() => {
+        this.covBusy = false;
       });
   }
 

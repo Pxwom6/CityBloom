@@ -15,6 +15,7 @@ import { NotificationsPanel } from './Notifications';
 import { ThoughtsFeed } from './Thoughts';
 import { CityPanel, MilestoneBanner } from './CityPanel';
 import { PauseMenu } from './menus/Pause';
+import { StoppedCard } from './Stopped';
 import { Shell } from './Shell';
 import { TipCard, TutorialCard } from './Guide';
 import { RoomIntroCard } from './RoomIntro';
@@ -119,6 +120,7 @@ export function TownApp({ game }: { game: Game }) {
     return (
       <GameContext.Provider value={game}>
         {isPhone() ? <PhoneEditorNotice /> : <EditorApp />}
+        <StoppedCard />
         <ToastLayer />
       </GameContext.Provider>
     );
@@ -127,6 +129,7 @@ export function TownApp({ game }: { game: Game }) {
     return (
       <GameContext.Provider value={game}>
         <PhotoMode />
+        <StoppedCard />
       </GameContext.Provider>
     );
   return (
@@ -182,6 +185,7 @@ export function TownApp({ game }: { game: Game }) {
       {!isPhone() && <MilestoneBanner />}
       <ThoughtsFeed />
       <Bankrupt />
+      <StoppedCard />
       <ShortcutSheet />
       <ScenarioBrief />
       <ScenarioEnd />

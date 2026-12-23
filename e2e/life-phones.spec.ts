@@ -298,6 +298,8 @@ test('by the keyboard alone, at a desk', async ({ page }) => {
   // With less motion asked for, nothing in the panels moves as they open or lie open.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const id of ['people', 'paper', 'stickers']) {
+    // (A rich town's figures and a long name fill the top bar: then these are in More, by the keyboard too.)
+    if (!(await page.getByTestId(`open-${id}`).first().isVisible())) await press('open-more');
     await press(`open-${id}`);
     await expect(page.getByTestId(`${id}-panel`)).toBeVisible();
     const moving = await page.evaluate(

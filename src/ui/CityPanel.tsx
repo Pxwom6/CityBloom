@@ -354,9 +354,12 @@ export function CityButton() {
 const CELEBRATE_MS = 10_000;
 /** The most it lists of what is new. */
 const MOST_NEW = 8;
-/** What has the place first: a warning about money, a battle, a bomb on its way, and on a phone whatever is open. */
+/**
+ * What has the place first: a warning about money, a battle (its bar, or its map, which stands in for the bar
+ * and is where the orders are given), a bomb on its way, and on a phone whatever is open.
+ */
 const BEFORE_IT =
-  '.banner, .battle-bar, .atom-countdown, .cleanup-bar, .modal-backdrop, .fallen, .atom-after';
+  '.banner, .battle-bar, .battle-map, .atom-countdown, .cleanup-bar, .modal-backdrop, .fallen, .atom-after';
 
 /**
  * A small card when the city reaches a milestone: its name, a line about it, what it unlocked, and a × to put it

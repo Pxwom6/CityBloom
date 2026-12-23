@@ -247,6 +247,8 @@ test('M24: the map editor from the main menu: brushes, entries, the check, save 
   await frames(page);
 
   // Brushes: a bay, a river, a hill, a wood, ore in the hill.
+  // (The mouse has been somewhere first: a button that comes up under one lying still says nothing yet.)
+  await page.mouse.move(640, 300);
   await page.getByTestId('brush-sea').hover();
   await expect(page.getByRole('tooltip')).toContainText('Deep water');
   await page.getByTestId('brush-sea').click();

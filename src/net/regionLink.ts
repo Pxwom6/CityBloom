@@ -832,7 +832,8 @@ export class RegionLink {
   private newer(view: RegionView): RegionView {
     // (A match's figures are its own: `MatchSink`.)
     if (this.match) return view;
-    const now = performance.now();
+    // (The clock on the wall: a laptop's other one stands still while its lid is shut.)
+    const now = Date.now();
     return {
       ...view,
       cities: view.cities.map((c) => {

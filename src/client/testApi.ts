@@ -774,6 +774,8 @@ export interface TestApi {
   showGroup(name: string, visible: boolean): void;
   /** Dev (M26): try a tone mapping and exposure on the running game. */
   setTone(mapping: 'aces' | 'neutral' | 'agx' | 'none', exposure?: number): void;
+  /** Dev (new buildings): light the scene at an hour whatever the clock says; null for the clock again. */
+  setHour(hour: number | null): void;
   /**
    * How many sampled pixels of the current view a top-level scene object changes when it's shown.
    * Shadows are frozen for both renders, so this counts only the object's own drawing.
@@ -1892,6 +1894,9 @@ export function installTestApi(game: Game): TestApi {
     },
     setTone: (mapping, exposure) => {
       game.renderer.toneOverride = { mapping, exposure: exposure ?? 1 };
+    },
+    setHour: (hour) => {
+      game.renderer.studioHour = hour;
     },
     passBreakdown: () => {
       const r = game.renderer;

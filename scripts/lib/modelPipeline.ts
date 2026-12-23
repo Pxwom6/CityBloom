@@ -14,6 +14,11 @@ import { encodeWarModels } from '../../src/models/warCodec';
 export const MODELS_DIR = 'assets/models';
 /** The war models (phase 5): their own file, fetched only in a city with war on. */
 export const WAR_MODELS_DIR = 'assets/models/war';
+/**
+ * Models waiting for the owner's word (the remodelled buildings, made by scripts/kit/build.ts). The game
+ * never ships them: a build made with `MODELS_NEXT=1` draws each in place of the model of the same name.
+ */
+export const NEXT_MODELS_DIR = 'assets/models/next';
 export const PROMPTS_DIR = 'docs/models';
 /** A batch of prompts: `PROMPTS.md` (the first), `PROMPTS-2.md`, `PROMPTS-3.md` …, and `PROMPTS-WAR.md`. */
 export const PROMPTS_NAME = /^PROMPTS(?:-(\d+|WAR))?\.md$/;
@@ -104,9 +109,26 @@ function convertBuildings(
   return { reports, models };
 }
 
-/** Check and convert every model in a folder. A model that fails, or can't be converted, is left out. */
-export function buildModels(root = '.', dir = MODELS_DIR): ModelBuild {
-  const { reports, models } = convertBuildings(root, dir, modelFiles(join(root, dir)), readBudgets(root));
+/**
+ * Check and convert every model in a folder. A model that fails, or can't be converted, is left out. `next`
+ * is a folder whose models stand in for the ones of the same name, to look at them in the game.
+ */
+export function buildModels(root = '.', dir = MODELS_DIR, next?: string): ModelBuild {
+  const budgets = readBudgets(root);
+  const { reports, models } = convertBuildings(root, dir, modelFiles(join(root, dir)), budgets);
+  if (next) {
+    const over = convertBuildings(root, next, modelFiles(join(root, next)), budgets);
+    for (const r of over.reports) {
+      const i = reports.findIndex((q) => q.file === r.file);
+      if (i >= 0) reports[i] = r;
+      else reports.push(r);
+    }
+    for (const m of over.models) {
+      const i = models.findIndex((q) => q.id === m.id);
+      if (i >= 0) models[i] = m;
+      else models.push(m);
+    }
+  }
   return { reports, models, bytes: encodeModels(models) };
 }
 

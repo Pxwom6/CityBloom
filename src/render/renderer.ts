@@ -873,6 +873,8 @@ export class GameRenderer {
   private captureRatio: number | null = null;
   /** An hour to light the frame at instead of the city's (the timelapse's frames are all by day). */
   private hourOverride: number | null = null;
+  /** Dev pictures: the hour to light the scene at, whatever the clock says (the map editor's stands still). */
+  studioHour: number | null = null;
   /** When the shadow maps were last drawn (s of frame time). */
   private shadowAt = -1;
   /** Seconds between shadow map redraws close up (0: every frame; the graphics quality's). */
@@ -920,7 +922,7 @@ export class GameRenderer {
     const hour =
       this.terrain.uniforms.uOverlayOn.value > 0.5
         ? 13
-        : (p?.hour ?? this.hourOverride ?? hourOfDay(this.world.displayTick));
+        : (p?.hour ?? this.hourOverride ?? this.studioHour ?? hourOfDay(this.world.displayTick));
     const l = this.lighting;
     const bufH0 = this.renderer.getDrawingBufferSize(this.tmpSize).y;
     const pxm = bufH0 / (2 * Math.tan((this.camera.fov * Math.PI) / 360));

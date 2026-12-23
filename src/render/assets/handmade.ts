@@ -38,6 +38,7 @@ const WALL_FAMILIES = [
   PALETTES.wallsI,
   PALETTES.brick,
   PALETTES.modern,
+  PALETTES.sunny,
 ];
 const FAMILIES: Partial<Record<Role, Color[][]>> = {
   wall: WALL_FAMILIES,

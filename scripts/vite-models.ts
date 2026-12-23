@@ -9,6 +9,7 @@ import { basename, dirname, resolve, sep } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 import {
   MODELS_DIR,
+  NEXT_MODELS_DIR,
   PROMPTS_DIR,
   PROMPTS_NAME,
   WAR_MODELS_DIR,
@@ -34,7 +35,9 @@ export function models(): Plugin {
 
   const build = () => {
     const t0 = performance.now();
-    const b = buildModels(config.root);
+    // `MODELS_NEXT=1`: the models waiting in assets/models/next stand in for the ones they would replace.
+    const next = process.env.MODELS_NEXT === '1' ? NEXT_MODELS_DIR : undefined;
+    const b = buildModels(config.root, MODELS_DIR, next);
     for (const r of b.reports)
       if (!r.ok) config.logger.warn(`models: ${r.file} skipped (${r.errors.join('; ')})`);
     config.logger.info(

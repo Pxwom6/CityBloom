@@ -1990,7 +1990,9 @@ export class Game {
   toast(text: string, tone: 'info' | 'ok' | 'bad' = 'info', ms = 3500, at?: { x: number; z: number }): void {
     if (touchScreen()) text = touchWords(text);
     const id = this.toastId++;
-    this.toasts = [...this.toasts, { id, text, tone, at }].slice(-4);
+    // (The same words again take the place of the first: two of them side by side say nothing more.)
+    const others = this.toasts.filter((t) => t.text !== text || t.tone !== tone);
+    this.toasts = [...others, { id, text, tone, at }].slice(-4);
     this.notify();
     setTimeout(() => {
       this.toasts = this.toasts.filter((t) => t.id !== id);

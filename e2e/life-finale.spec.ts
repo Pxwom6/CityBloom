@@ -66,7 +66,8 @@ async function arrived(page: Page): Promise<void> {
 /** A picture of this step, once the camera and whatever was sliding or fading in have arrived. */
 async function snap(page: Page, name: string): Promise<void> {
   await settled(page);
-  await arrived(page);
+  // (Behind the menus the view never stands still.)
+  if (await page.evaluate(() => window.__game!.getShell().mode === 'play')) await arrived(page);
   await page.waitForFunction(() =>
     document
       .getAnimations()

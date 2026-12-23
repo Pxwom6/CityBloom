@@ -1,24 +1,38 @@
 // Dev: the share preview image (public/social.jpg, 1200×630): a saved town imported through the load
 // screen, in late-afternoon light with the interface hidden, and the game's name over it.
-// Usage: npm run build:test && node scripts/dev/socialshot.mjs town.citybloom public/social.jpg [hour] [yaw] [distance] [tilt] [--gpu]
-// The town: npx tsx scripts/balance.ts 12 careful --seed citybloom --save <dir>
-// `--gpu` draws in a headed Chrome window on the real GPU (phase 3: true colours, in summer, clear).
+// Usage: npm run build:test && node scripts/dev/socialshot.mjs town.citybloom public/social.jpg [hour] [yaw] [distance] [tilt]
+//          [--at x,z] [--hot] [--gpu] [--dist dist-test]
+// Now: the town City Life's playthrough grew (e2e/life-finale.spec.ts), its beach on a July day:
+//   node scripts/dev/socialshot.mjs test-results/life-finale/biscuit-bay.citybloom public/social.jpg 13.5 0.9 250 -0.13 --at 480,1430 --hot --gpu
+// `--at` looks there and not at the middle of the town; `--hot` plays on to July and a heatwave, for a full beach;
+// `--gpu` draws on the Mac's GPU, with no window opened.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { clickMain } from './menu.mjs';
 
-const gpu = process.argv.includes('--gpu');
-const [file, out, hourArg, yawArg, distArg, tiltArg] = process.argv.slice(2).filter((a) => a !== '--gpu');
+const argv = process.argv.slice(2);
+const gpu = argv.includes('--gpu');
+const hot = argv.includes('--hot');
+const flag = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : null);
+const spot = flag('--at')?.split(',').map(Number) ?? null;
+// (A tilt may be below nought: only words after two dashes are switches.)
+const [file, out, hourArg, yawArg, distArg, tiltArg] = argv.filter(
+  (a, i) => !a.startsWith('--') && !['--at', '--dist'].includes(argv[i - 1]),
+);
 if (!file || !out)
   throw new Error('usage: node scripts/dev/socialshot.mjs town.citybloom out.png [hour] [yaw]');
-const server = spawn('npx', ['vite', 'preview', '--outDir', 'dist-test', '--port', '4197', '--strictPort'], {
-  stdio: 'ignore',
-  detached: true,
-});
+const server = spawn(
+  'npx',
+  ['vite', 'preview', '--outDir', flag('--dist') ?? 'dist-test', '--port', '4197', '--strictPort'],
+  {
+    stdio: 'ignore',
+    detached: true,
+  },
+);
 await new Promise((r) => setTimeout(r, 1500));
 const browser = await chromium.launch(
   gpu
-    ? { channel: 'chrome', headless: false, args: ['--window-size=1200,700'] }
+    ? { args: ['--use-angle=metal'] }
     : { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] },
 );
 try {
@@ -42,6 +56,15 @@ try {
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
     timeout: 180_000,
   });
+  if (hot)
+    await page.evaluate(async () => {
+      const g = window.__game;
+      g.setSpeed(0);
+      const t = (await g.getState()).tick + 420;
+      // (Founded in March at 7:00; a month is a day.)
+      await g.advance(((6 - (Math.floor(t / 1440) + 2) + 24) % 12) * 1440 + 9 * 60 - (t % 1440));
+      await g.dispatch({ type: 'cheat', cheat: 'weather', kind: 'heat', strength: 1, hours: 30 });
+    });
   const hour = Number(hourArg ?? 17.5);
   await page.evaluate(async (h) => {
     const g = window.__game;
@@ -65,6 +88,7 @@ try {
     }
     return { x: x / w, z: z / w, n: bs.length };
   });
+  if (spot) [centre.x, centre.z] = spot;
   console.log('buildings', centre.n, 'centre', Math.round(centre.x), Math.round(centre.z));
   await page.evaluate(
     ({ c, yaw, distance, tilt }) => window.__game.setCamera({ x: c.x, z: c.z, distance, yaw, tilt }),
@@ -102,6 +126,14 @@ try {
     });
     document.getElementById('app').append(shade, title);
   });
+  if (hot) {
+    // The boats out and the bathers in.
+    await page.evaluate(() => window.__game.setSpeed(1));
+    await page.waitForFunction(() => window.__game.getWaterLife().then((w) => w.drawn.bathers > 20), null, {
+      timeout: 60_000,
+    });
+    await page.evaluate(() => window.__game.setSpeed(0));
+  }
   await page.evaluate((n) => window.__game.waitFrames(n), gpu ? 30 : 4);
   await page.screenshot(out.endsWith('.jpg') ? { path: out, type: 'jpeg', quality: 88 } : { path: out });
   console.log('wrote', out);

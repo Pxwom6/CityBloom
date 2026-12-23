@@ -40,6 +40,50 @@ const FIELDS = ['pos', 'face', 'paint', 'pane', 'clip'] as const;
 const byte = (v: number) => Math.round(v * 127);
 const short = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 65535);
 
+/**
+ * What the buildings' material reads (`makeMaterial`), for a mesh made outside a city's blocks: `n` vertices to
+ * fill with `dress`. A material's fields are named in one place, so a view of its own can't fall behind them.
+ */
+export function dressing(n: number): { face: Int8Array; paint: Uint16Array; pane: Int16Array } {
+  return { face: new Int8Array(4 * n), paint: new Uint16Array(4 * n), pane: new Int16Array(2 * n) };
+}
+export type Dressing = ReturnType<typeof dressing>;
+
+/** One vertex's normal, colour (linear, 0 to 1) and glow (`ModelData.emi`). */
+export function dress(
+  d: Dressing,
+  i: number,
+  nx: number,
+  ny: number,
+  nz: number,
+  r: number,
+  g: number,
+  b: number,
+  glow: number,
+): void {
+  const k = i * 4;
+  d.face[k] = byte(nx);
+  d.face[k + 1] = byte(ny);
+  d.face[k + 2] = byte(nz);
+  d.face[k + 3] = byte(glow / GLOW);
+  d.paint[k] = short(r);
+  d.paint[k + 1] = short(g);
+  d.paint[k + 2] = short(b);
+}
+
+/** Put it on a geometry; the attributes come back, for one that is written again. */
+export function putOn(g: BufferGeometry, d: Dressing): BufferAttribute[] {
+  const made = [
+    ['face', new BufferAttribute(d.face, 4, true)],
+    ['paint', new BufferAttribute(d.paint, 4, true)],
+    ['pane', new BufferAttribute(d.pane, 2, true)],
+  ] as const;
+  return made.map(([name, a]) => {
+    g.setAttribute(name, a);
+    return a;
+  });
+}
+
 export class Arrays {
   private b: Buffers;
   /** Room, in vertices, and how many there are. */

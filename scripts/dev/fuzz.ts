@@ -336,30 +336,8 @@ interface Player {
   shared: boolean;
 }
 
-/** Commands whose price is what leaves the treasury. */
-const PRICED: ReadonlySet<CommandType> = new Set<CommandType>([
-  'buildRoad',
-  'bulldoze',
-  'placeStop',
-  'upgradeRoad',
-  'setOneWay',
-  'setTram',
-  'roundabout',
-  'removeRoundabout',
-  'zone',
-  'placeBuilding',
-  'moveBuilding',
-  'addModule',
-  'terraform',
-  'buildRailLink',
-  'paintBeach',
-  'cleanFallout',
-  'setLook',
-  'createDistrict',
-  'paintDistrict',
-  'removeDistrict',
-  'trainUnit',
-]);
+/** Commands whose price is not all that moves the money: a battle taken whole, and the cheats. */
+const UNPRICED: ReadonlySet<CommandType> = new Set<CommandType>(['cheat', 'battleResolve', 'battleLive']);
 
 const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([
   'zone',
@@ -418,7 +396,7 @@ function dispatch(p: Player, cmd: Command, by: number): CommandResult {
     );
   if (r.ok && dry.ok) {
     const moved = money - sim.state.treasury;
-    if (PRICED.has(cmd.type) || undoing) {
+    if (!UNPRICED.has(cmd.type)) {
       if (Math.abs(moved - r.cost) > 0.5 || Math.abs(dry.cost - r.cost) > 0.5)
         throw new Fault('price', `${cmd.type}: preview ${dry.cost}, said ${r.cost}, moved ${moved}`);
     }
@@ -477,16 +455,16 @@ function step(p: Player, op: Op): CommandResult | null {
   const { sim } = p;
   switch (op.k) {
     case 'wait': {
-      const battle = sim.state.war?.battle;
       for (let i = 0; i < op.n; i++) {
         const had = sim.state.war?.battle;
         sim.step();
         p.quiet?.step();
-        if (had && !sim.state.war?.battle && !sim.events.some((e) => e.kind === 'battleEnded'))
+        // (A bomb that has waited half a day for a battle ends it: `ATOM.impact.battleWait`.)
+        const over = sim.events.some((e) => e.kind === 'battleEnded' || e.kind === 'bombLanded');
+        if (had && !sim.state.war?.battle && !over)
           throw new Fault('battle', 'a battle was given up: it threw');
         if (i % 7 === 0) p.mirror.take(sim);
       }
-      void battle;
       settled(p);
       return null;
     }

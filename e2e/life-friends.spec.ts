@@ -68,11 +68,14 @@ async function inStep(host: Page, pages: Page[], when: string): Promise<void> {
 }
 
 async function festivalsTab(page: Page, id: string): Promise<void> {
-  if (!(await page.getByTestId('city-panel').count())) {
+  // (The top bar may be folding as a friend comes in: a press then lands on what has moved there.)
+  await expect(async () => {
+    if (await page.getByTestId('city-panel').count()) return;
     // (A narrow window folds the button away.)
     if (!(await page.getByTestId('open-city').isVisible())) await page.getByTestId('open-more').click();
-    await page.getByTestId('open-city').click();
-  }
+    await page.getByTestId('open-city').click({ timeout: 3_000 });
+    await expect(page.getByTestId('city-panel')).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
   await page.getByTestId('city-tab-festivals').click();
   await page.getByTestId(`festival-${id}`).click();
 }

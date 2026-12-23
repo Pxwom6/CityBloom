@@ -254,10 +254,14 @@ for (const [key, name, orient] of PROFILES) {
       await expect(page.getByTestId('pause-load')).toBeVisible();
       await page.getByTestId('pause-load').tap();
       await expect(page.getByTestId('slot-list')).toBeVisible();
-      // (The page opens again on it: the game still here is ready and playing too.)
-      await Promise.all([page.waitForURL(/\?load=/), page.locator('[data-testid^="load-s"]').first().tap()]);
+      // (The page opens again on it: the game still here is ready and playing too, so it is marked as the old one.)
+      await page.evaluate(() => ((window as unknown as { old: boolean }).old = true));
+      await page.getByTestId('slot-list').locator('[data-testid^="load-s"]').first().tap();
       await page.waitForFunction(
-        () => window.__game?.ready && window.__game.getShell().mode === 'play',
+        () =>
+          !(window as unknown as { old?: boolean }).old &&
+          window.__game?.ready &&
+          window.__game.getShell().mode === 'play',
         null,
         { timeout: 120_000 },
       );

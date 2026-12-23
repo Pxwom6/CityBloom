@@ -159,6 +159,10 @@ export function checkLinks(sim: Sim): void {
     if (!s.civics.has(v.home)) bad(`vehicle ${v.id} has no home ${v.home}`);
     outs.set(v.home, (outs.get(v.home) ?? 0) + 1);
   }
+  // (More out than there are: a truck, an engine or an ambulance the building never has again.)
+  for (const c of s.civics.values())
+    if (c.out !== (outs.get(c.id) ?? 0))
+      bad(`civic ${c.id} (${c.def}) counts ${c.out} out, and ${outs.get(c.id) ?? 0} are`);
   for (const t of s.transit.stops.values()) if (!segments.has(t.seg)) bad(`stop ${t.id} on a road gone`);
   // Ids are given out from `nextId` on: one still to come that is there already would be given twice.
   const kept: [string, ReadonlyMap<number, unknown>][] = [

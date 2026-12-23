@@ -1,6 +1,6 @@
 import type { Recipe } from '../kit/recipe';
 
-/** The doctor's bag: a clinic in a great leather bag, its gold clasps shut, a red cross on its side. */
+/** The doctor's bag: a clinic in a great leather bag, its gold clasps shut, a heart with a cross on its side. */
 const recipe: Recipe = {
   v: 1,
   id: 'clinic',
@@ -26,17 +26,17 @@ const recipe: Recipe = {
     { p: 'block', at: [0, 0, -2.5], o: { w: 14, d: 9.5, h: 0.5, skin: 'wall', top: 'paving' } },
     { p: 'civ_bag', at: [0, 0.5, -2.5], o: { w: 13, d: 8.5, h: 9 } },
 
-    // The cross on both its sides.
+    // The heart on both its sides.
     {
       p: 'civ_badge',
-      at: [0, 4.5, -6.75],
-      o: { shape: 'cross', s: 2.5, back: 'disc', out: 0.5, skin: 'awning', under: 'trim' },
+      at: [0, 4.85, -6.75],
+      o: { shape: 'cross', s: 2.25, back: 'heart', out: 0.5, skin: 'trim', under: 'awning' },
     },
     {
       p: 'civ_badge',
-      at: [0, 4.5, 1.75],
+      at: [0, 4.85, 1.75],
       turn: 4,
-      o: { shape: 'cross', s: 2.5, back: 'disc', out: 0.2, skin: 'awning', under: 'trim' },
+      o: { shape: 'cross', s: 2.25, back: 'heart', out: 0.2, skin: 'trim', under: 'awning' },
     },
 
     // The way in, and the windows in the leather.

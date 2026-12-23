@@ -403,7 +403,7 @@ export const ball = piece({
 });
 
 const BADGES = ['cross', 'star', 'flame', 'heart', 'leaf'] as const;
-const BACKS = ['none', 'disc', 'shield'] as const;
+const BACKS = ['none', 'disc', 'shield', 'heart'] as const;
 
 function badgeLine(shape: (typeof BADGES)[number], s: number): P2[] {
   const h = s / 2;
@@ -465,7 +465,10 @@ function badgeLine(shape: (typeof BADGES)[number], s: number): P2[] {
   return pts[shape].map(([x, y]) => [x * h, y * h]);
 }
 
-/** What a building is, as a picture: no lettering. On a wall, or lying on a roof to be read from above. */
+/**
+ * What a building is, as a picture: no lettering. On a wall, or lying on a roof to be read from above. (The city's
+ * health sign is a white cross on a red heart: a red cross on white is the Red Cross's own, and not a game's to use.)
+ */
 export const badge = piece({
   id: 'civ_badge',
   name: 'Badge',
@@ -485,14 +488,16 @@ export const badge = piece({
     const behind: P2[] =
       o.back === 'disc'
         ? around(o.s > 8 ? 20 : 12, r, Math.PI / 12)
-        : [
-            [0, -r * 1.2],
-            [r * 0.78, -r * 0.5],
-            [r * 0.94, r * 0.86],
-            [0, r * 1.06],
-            [-r * 0.94, r * 0.86],
-            [-r * 0.78, -r * 0.5],
-          ];
+        : o.back === 'heart'
+          ? badgeLine('heart', o.s * 1.62)
+          : [
+              [0, -r * 1.2],
+              [r * 0.78, -r * 0.5],
+              [r * 0.94, r * 0.86],
+              [0, r * 1.06],
+              [-r * 0.94, r * 0.86],
+              [-r * 0.78, -r * 0.5],
+            ];
     const from = o.back === 'none' ? 0 : o.out * 0.55;
     const line = badgeLine(o.shape, o.s);
     near(m, () => {
@@ -1091,138 +1096,148 @@ export const vehicle = piece({
     light: pick('Light on top', COLOUR, 'awning'),
   },
   build(o, m) {
-    const car = o.kind === 'patrol car';
-    const long = o.kind === 'bus';
-    const s = o.l;
-    const [x, z] = [s * (car ? 0.21 : long ? 0.15 : 0.19), s / 2];
-    const [low, top] = [s * 0.06, s * (car ? 0.41 : long ? 0.36 : 0.44)];
-    const waist = car ? s * 0.26 : top * 0.56;
-    /** A pane or a stripe on both sides of it, from one end to the other. */
-    const sides = (t: Tris, z0: number, z1: number, y0: number, y1: number, by: number, slope = 0) => {
-      for (const e of [-1, 1]) {
-        const p: V3[] = [
-          [e * (x + by), y0, z0],
-          [e * (x + by), y0, z1],
-          [e * (x + by), y1, z1],
-          [e * (x + by), y1, z0 + slope],
-        ];
-        if (e < 0) quad(t, p[0]!, p[1]!, p[2]!, p[3]!);
-        else quad(t, p[3]!, p[2]!, p[1]!, p[0]!);
-      }
-    };
-    if (car) {
-      m.part('car_body', o.skin, (t) =>
-        prismX(
-          t,
-          [
-            [-z, low],
-            [z, low],
-            [z, waist],
-            [-z * 0.45, waist],
-            [-z, s * 0.19],
-          ],
-          -x,
-          x,
-        ),
-      );
-      m.part('car_glass', 'glass', (t) => {
-        const ring = (k: number, z0: number, z1: number, y: number): V3[] => [
-          [-x * k, y, z1],
-          [x * k, y, z1],
-          [x * k, y, z0],
-          [-x * k, y, z0],
-        ];
-        loft(t, [ring(0.94, -z * 0.42, z * 0.8, s * 0.255), ring(0.76, -z * 0.12, z * 0.6, top)]);
-      });
-      m.part('car_roof', o.skin, (t) =>
-        box(t, -x * 0.78, x * 0.78, top, top + s * 0.03, -z * 0.14, z * 0.62),
-      );
-      m.part('car_band', o.band, (t) => sides(t, -z * 0.98, z * 0.98, low + s * 0.04, low + s * 0.11, 0.02));
-      m.part('car_light', o.light, (t) =>
-        box(t, -x * 0.6, x * 0.6, top + s * 0.03, top + s * 0.075, s * 0.05, s * 0.13, ['y-']),
-      );
-    } else {
-      const nose = long ? z * 0.9 : z * 0.62;
-      m.part('car_body', o.skin, (t) =>
-        prismX(
-          t,
-          [
-            [-z, low],
-            [z, low],
-            [z, top],
-            [-nose, top],
-            [-z, long ? top * 0.72 : waist],
-          ],
-          -x,
-          x,
-        ),
-      );
-      m.part('car_glass', 'glass', (t) => {
-        // The windscreen lies on its slope, the panes on its sides.
-        const [y0, y1] = [long ? top * 0.72 : waist, top];
-        const at = (k: number, e: number): V3 => [
-          e * x * 0.88,
-          y0 + (y1 - y0) * k + 0.02,
-          -z + (z - nose) * k - 0.03,
-        ];
-        quad(t, at(0.92, -1), at(0.92, 1), at(0.08, 1), at(0.08, -1));
-        if (long)
-          for (let i = 0; i < 4; i++) {
-            const z0 = -z * 0.82 + i * z * 0.43;
-            sides(t, z0, z0 + z * 0.35, top * 0.58, top * 0.88, 0.02);
-          }
-        else sides(t, -z * 0.78, -z * 0.36, waist * 1.02, top * 0.92, 0.02, z * 0.16);
-      });
-      m.part('car_band', o.band, (t) =>
-        sides(
-          t,
-          long ? -z * 0.98 : -z * 0.3,
-          z * 0.98,
-          long ? low + s * 0.06 : waist * 0.62,
-          long ? low + s * 0.09 : waist * 0.95,
-          0.02,
-        ),
-      );
-      if (o.kind === 'ambulance')
-        m.part('badge', o.band, (t) => {
-          // A cross on each side, and one on its roof.
-          const [c, r] = [z * 0.34, (top - waist) * 0.4];
-          const [q, y] = [r * 0.36, (top + waist) / 2 + r * 0.12];
-          sides(t, c - r, c + r, y - q, y + q, 0.03);
-          sides(t, c - q, c + q, y - r, y + r, 0.03);
-          const flat = (a: number, b: number) =>
-            quad(
-              t,
-              [-a, top + 0.04, c + b],
-              [a, top + 0.04, c + b],
-              [a, top + 0.04, c - b],
-              [-a, top + 0.04, c - b],
-            );
-          flat(r, q);
-          flat(q, r);
-        });
-      if (o.kind === 'fire engine')
-        m.part('car_ladder', 'trim', (t) => {
-          const [y, e] = [top + s * 0.05, s * 0.012];
-          for (const f of [-1, 1]) rod(t, [f * x * 0.5, y, -z * 0.5], [f * x * 0.5, y, z * 1.02], e);
-          for (let i = 0; i < 5; i++) {
-            const c = -z * 0.36 + i * z * 0.32;
-            box(t, -x * 0.5, x * 0.5, y - e * 0.7, y + e * 0.7, c - e, c + e);
-          }
-        });
-      if (!long)
-        m.part('car_light', o.light, (t) =>
-          box(t, -x * 0.62, x * 0.62, top, top + s * 0.05, -nose + s * 0.02, -nose + s * 0.09, ['y-']),
-        );
-    }
-    m.part('car_wheel', 'metal', (t) => {
-      const w = s * 0.025;
-      const r = s * (long ? 0.06 : 0.08);
-      for (const e of [-1, 1])
-        for (const f of [-0.6, 0.6]) box(t, e * x - w, e * x + w, 0, r * 2, z * f - r, z * f + r, ['y-']);
-    });
+    near(m, () => vehicleParts(o, m));
+    if (o.l < 4) return;
+    // Across the city a parked van is a box of its colour.
+    const x = o.l * 0.19;
+    const top = o.l * (o.kind === 'patrol car' ? 0.3 : 0.42);
+    afar(m, () => m.part('car_body', o.skin, (t) => box(t, -x, x, 0, top, -o.l / 2, o.l / 2, ['y-'])));
   },
 });
+
+function vehicleParts(
+  o: { kind: (typeof VEHICLES)[number]; l: number; skin: Role; band: Role; light: Role },
+  m: Maker,
+): void {
+  const car = o.kind === 'patrol car';
+  const long = o.kind === 'bus';
+  const s = o.l;
+  const [x, z] = [s * (car ? 0.21 : long ? 0.15 : 0.19), s / 2];
+  const [low, top] = [s * 0.06, s * (car ? 0.41 : long ? 0.36 : 0.44)];
+  const waist = car ? s * 0.26 : top * 0.56;
+  /** A pane or a stripe on both sides of it, from one end to the other. */
+  const sides = (t: Tris, z0: number, z1: number, y0: number, y1: number, by: number, slope = 0) => {
+    for (const e of [-1, 1]) {
+      const p: V3[] = [
+        [e * (x + by), y0, z0],
+        [e * (x + by), y0, z1],
+        [e * (x + by), y1, z1],
+        [e * (x + by), y1, z0 + slope],
+      ];
+      if (e < 0) quad(t, p[0]!, p[1]!, p[2]!, p[3]!);
+      else quad(t, p[3]!, p[2]!, p[1]!, p[0]!);
+    }
+  };
+  if (car) {
+    m.part('car_body', o.skin, (t) =>
+      prismX(
+        t,
+        [
+          [-z, low],
+          [z, low],
+          [z, waist],
+          [-z * 0.45, waist],
+          [-z, s * 0.19],
+        ],
+        -x,
+        x,
+      ),
+    );
+    m.part('car_glass', 'glass', (t) => {
+      const ring = (k: number, z0: number, z1: number, y: number): V3[] => [
+        [-x * k, y, z1],
+        [x * k, y, z1],
+        [x * k, y, z0],
+        [-x * k, y, z0],
+      ];
+      loft(t, [ring(0.94, -z * 0.42, z * 0.8, s * 0.255), ring(0.76, -z * 0.12, z * 0.6, top)]);
+    });
+    m.part('car_roof', o.skin, (t) => box(t, -x * 0.78, x * 0.78, top, top + s * 0.03, -z * 0.14, z * 0.62));
+    m.part('car_band', o.band, (t) => sides(t, -z * 0.98, z * 0.98, low + s * 0.04, low + s * 0.11, 0.02));
+    m.part('car_light', o.light, (t) =>
+      box(t, -x * 0.6, x * 0.6, top + s * 0.03, top + s * 0.075, s * 0.05, s * 0.13, ['y-']),
+    );
+  } else {
+    const nose = long ? z * 0.9 : z * 0.62;
+    m.part('car_body', o.skin, (t) =>
+      prismX(
+        t,
+        [
+          [-z, low],
+          [z, low],
+          [z, top],
+          [-nose, top],
+          [-z, long ? top * 0.72 : waist],
+        ],
+        -x,
+        x,
+      ),
+    );
+    m.part('car_glass', 'glass', (t) => {
+      // The windscreen lies on its slope, the panes on its sides.
+      const [y0, y1] = [long ? top * 0.72 : waist, top];
+      const at = (k: number, e: number): V3 => [
+        e * x * 0.88,
+        y0 + (y1 - y0) * k + 0.02,
+        -z + (z - nose) * k - 0.03,
+      ];
+      quad(t, at(0.92, -1), at(0.92, 1), at(0.08, 1), at(0.08, -1));
+      if (long)
+        for (let i = 0; i < 4; i++) {
+          const z0 = -z * 0.82 + i * z * 0.43;
+          sides(t, z0, z0 + z * 0.35, top * 0.58, top * 0.88, 0.02);
+        }
+      else sides(t, -z * 0.78, -z * 0.36, waist * 1.02, top * 0.92, 0.02, z * 0.16);
+    });
+    m.part('car_band', o.band, (t) =>
+      sides(
+        t,
+        long ? -z * 0.98 : -z * 0.3,
+        z * 0.98,
+        long ? low + s * 0.06 : waist * 0.62,
+        long ? low + s * 0.09 : waist * 0.95,
+        0.02,
+      ),
+    );
+    if (o.kind === 'ambulance')
+      m.part('badge', o.band, (t) => {
+        // A heart on each side, and one on its roof.
+        const c = z * 0.36;
+        const y = (top + waist) / 2 + (top - waist) * 0.04;
+        const heart = badgeLine('heart', (top - waist) * 0.84);
+        for (const e of [-1, 1])
+          cap(
+            t,
+            heart.map(([u, v]): V3 => [e * (x + 0.03), y + v, c + u]),
+            [e, 0, 0],
+          );
+        cap(
+          t,
+          badgeLine('heart', x * 1.5).map(([u, v]): V3 => [u, top + 0.04, c - v]),
+          [0, 1, 0],
+        );
+      });
+    if (o.kind === 'fire engine')
+      m.part('car_ladder', 'trim', (t) => {
+        const [y, e] = [top + s * 0.05, s * 0.012];
+        for (const f of [-1, 1]) rod(t, [f * x * 0.5, y, -z * 0.5], [f * x * 0.5, y, z * 1.02], e);
+        for (let i = 0; i < 5; i++) {
+          const c = -z * 0.36 + i * z * 0.32;
+          box(t, -x * 0.5, x * 0.5, y - e * 0.7, y + e * 0.7, c - e, c + e);
+        }
+      });
+    if (!long)
+      m.part('car_light', o.light, (t) =>
+        box(t, -x * 0.62, x * 0.62, top, top + s * 0.05, -nose + s * 0.02, -nose + s * 0.09, ['y-']),
+      );
+  }
+  m.part('car_wheel', 'metal', (t) => {
+    const w = s * 0.025;
+    const r = s * (long ? 0.06 : 0.08);
+    for (const e of [-1, 1])
+      for (const f of [-0.6, 0.6]) box(t, e * x - w, e * x + w, 0, r * 2, z * f - r, z * f + r, ['y-']);
+  });
+}
 
 // ---------------------------------------------------------------- the parks
 

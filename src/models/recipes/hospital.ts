@@ -1,6 +1,6 @@
 import type { Recipe, Use } from '../kit/recipe';
 
-/** The great cross: a hospital built as a red cross to the sky, a helipad at its heart. */
+/** The great cross: a hospital built as a green cross to the sky, a red helipad at its heart, and a heart on every front. */
 const row = (x: number, z: number, turn: 0 | 2 | 4 | 6, n: number, apart = 3): Use => ({
   p: 'window',
   at: [x, 4.4, z],
@@ -13,7 +13,7 @@ const row = (x: number, z: number, turn: 0 | 2 | 4 | 6, n: number, apart = 3): U
 const recipe: Recipe = {
   v: 1,
   id: 'hospital',
-  name: 'Great red cross',
+  name: 'Great cross',
   w: 40,
   d: 40,
   paint: {
@@ -23,7 +23,8 @@ const recipe: Recipe = {
     awning: 'red',
     sign: 'sunflower',
     door: 'tomato',
-    metal: 'tomato',
+    wood: 'verdigris',
+    metal: 'gunmetal',
   },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 40, d: 40, of: 'grass' } },
@@ -31,12 +32,12 @@ const recipe: Recipe = {
     { p: 'ground', at: [13.5, 0, -2], o: { w: 13, d: 36, of: 'asphalt', layer: 1 } },
     { p: 'ground', at: [-13.75, 0, 13], o: { w: 12, d: 13, of: 'asphalt', layer: 1 } },
 
-    // The cross: one long wing from side to side, one from front to back, and a red roof on them both.
+    // The cross: one long wing from side to side, one from front to back, and a green roof on them both.
     { p: 'block', at: [0, 0, 1], o: { w: 29, d: 10, h: 17.25 } },
     { p: 'block', at: [0, 0, 1], o: { w: 10, d: 29, h: 17.25 } },
-    { p: 'parapet', at: [0, 17.25, 1], o: { w: 29, d: 10, h: 0.75, floor: 'metal', skin: 'trim' } },
-    { p: 'parapet', at: [0, 17.25, 1], o: { w: 10, d: 29, h: 0.75, floor: 'metal', skin: 'trim' } },
-    { p: 'civ_helipad', at: [0, 17.25, 1], o: { r: 6.5, h: 2.25, deck: 'accent', ring: 'sign', sides: 14 } },
+    { p: 'parapet', at: [0, 17.25, 1], o: { w: 29, d: 10, h: 0.75, floor: 'wood', skin: 'trim' } },
+    { p: 'parapet', at: [0, 17.25, 1], o: { w: 10, d: 29, h: 0.75, floor: 'wood', skin: 'trim' } },
+    { p: 'civ_helipad', at: [0, 17.25, 1], o: { r: 6.5, h: 2.25, deck: 'door', ring: 'sign', sides: 14 } },
 
     // Bands of teal between the storeys.
     { p: 'band', at: [0, 3.4, 1], o: { w: 29, d: 10, h: 0.5, out: 0.15, skin: 'accent' } },
@@ -51,7 +52,7 @@ const recipe: Recipe = {
     {
       p: 'civ_badge',
       at: [0, 14.9, -13.5],
-      o: { shape: 'cross', s: 3, back: 'disc', out: 0.6, skin: 'awning', under: 'trim' },
+      o: { shape: 'cross', s: 2.5, back: 'heart', out: 0.6, skin: 'trim', under: 'awning' },
     },
     { p: 'shopfront', at: [0, 0.1, -13.5], o: { w: 8, h: 3, panes: 4, door: 'middle' } },
     {
@@ -63,13 +64,13 @@ const recipe: Recipe = {
       p: 'civ_badge',
       at: [14.5, 14.75, 1],
       turn: 6,
-      o: { shape: 'cross', s: 3, back: 'disc', out: 0.6, skin: 'awning', under: 'trim' },
+      o: { shape: 'cross', s: 2.5, back: 'heart', out: 0.6, skin: 'trim', under: 'awning' },
     },
     {
       p: 'civ_badge',
       at: [-14.5, 14.75, 1],
       turn: 2,
-      o: { shape: 'cross', s: 3, back: 'disc', out: 0.6, skin: 'awning', under: 'trim' },
+      o: { shape: 'cross', s: 2.5, back: 'heart', out: 0.6, skin: 'trim', under: 'awning' },
     },
 
     // Its wards, wing by wing.

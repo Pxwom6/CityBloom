@@ -233,6 +233,43 @@ pieces (`src/models/kit/shelves/towers.ts`, ids starting `tow_`). Pictures: `tow
 - `scripts/dev/towerstreet.mjs` stands a district: towers mixed as cities mix them (`--mix city`, `poor`, `rich`, `show`)
   with the houses and small shops. `scripts/dev/towersheet.mjs --tall 1.5` frames towers.
 
+### Batch 10a, services, learning, parks and sights, as made
+
+All 24, on their own shelf of 32 pieces (`src/models/kit/shelves/civic.ts`, ids starting `civ_`). Pictures:
+`civic-sheet.jpg`, `civic-street.jpg`, `civic-night.jpg` and `civic-above.jpg` in `docs/screenshots/new-buildings/`.
+
+| The 24 together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 54,500) | 32,268 | 38,048 |
+| Close up | 28,219 | 38,024 |
+| Far | 18,491 | 33,299 |
+| Skyline | 12,807 | 15,764 |
+
+- **Three wait for the packer.** The university (64 × 48 m), the garden expo (144 × 112 m) and the convention centre
+  (120 × 80 m) are wider than the 48 m a recipe may be (`RECIPE_LIMITS.side`). Their recipes are in
+  `src/models/recipes/wide/` and `npx tsx scripts/kit/wide.ts` makes their files. With the limit at 144 all three read,
+  pack and come back whole (tried in memory); then move them up a folder. A stranger's recipe could then be 144 m wide
+  too, so check what that allows first.
+- **What makes them one city's:** white stone, copper-green roofs, gold on top, and the city's flag (gold, a white star)
+  on all but the duck pond. Colour tells them apart: blue police, red fire, tan clinic, yellow and red primary, brick
+  high school, pink hotel, coral shell.
+- **The health sign is a white cross on a red heart.** A red cross on white belongs to the Red Cross, and games are asked
+  not to use it. From above the hospital is a green cross with a red helipad.
+- Three colours joined the kit because the game repaints the usual ones: `lemon`, `poppy` and `flamingo`.
+- **Add-ons:** every one now stands in its own back corner at full size (`tests/kitCivic.test.ts`); most of the old
+  buildings had no room there, and the game shrank theirs or moved them. Keep x and z clear there from 0.25 m outside it.
+- **Festivals** are set out on the parks by hand (`FREE` in `src/render/festivalPlan.ts`): the same test keeps that ground
+  free, and the large park's bandstand under its band.
+- What the game drives by name: `wheel_rotor` turns the wheel (its gondolas hang in groups of their own), and
+  `clock_hand` is a hand.
+- A recipe's skyline is judged by its shadow in half metres: things under 25 cm (a pond, a kerb) never count, so a low park
+  needs its few tall things kept.
+- The convention centre's words in the game still speak of a long wave roof (`src/data/projects.ts`): change them when
+  the shell goes in.
+- `scripts/dev/civicstreet.mjs` stands the town centre (`--town file.json` for another, `--look` for another view);
+  `scripts/dev/civicshots.ts` shoots each from every side, with its add-ons (`clinic+ward`), close to one of them (`#1`),
+  at a stage of building (`convention@1`), or old beside new (`--sheet`).
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

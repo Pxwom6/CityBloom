@@ -2,7 +2,9 @@
 // pictures each to go over them with, or a sheet of old beside new.
 // Usage: npx tsx scripts/dev/civicshots.ts out.jpg --ids police,police+patrolWing,hospital+ambulanceBay+ward
 //          [--dist dist-next] [--fresh dist-old] [--views street,above,back,night,sky] [--cell 380] [--cols 1]
-//          [--variant 0] [--port 4410] [--quality 82]
+//          [--variant 0] [--port 4410] [--quality 82]     (`convention@1`: a big project at its second stage;
+//          `clinic+ambulanceBay+ward#1`: close to its second add-on, wherever the game puts it;
+//          `#1/side`: seen from that view whatever the others are)
 //        npx tsx scripts/dev/civicshots.ts out.jpg --sheet "police=Police station,…" --old dist-old --dist dist-next
 //          [--cols 3] [--title …]
 //   --fresh dist-old   first puts the models of that build into `--dist`, with a design made from every recipe in
@@ -14,6 +16,8 @@ import { join } from 'node:path';
 import { decodeModels, encodeModels } from '../../src/models/codec';
 import { makeDesign } from '../../src/models/kit/design';
 import { targetOf } from '../../src/models/spec';
+import { clearPlace } from '../../src/render/assets/handmade';
+import { annexPlace } from '../../src/render/assets/registry';
 import { loadRecipes } from '../kit/recipes';
 import { loadWide } from '../kit/wide';
 import { readSkylines, skylineOf } from '../lib/designPipeline';
@@ -41,8 +45,9 @@ const binOf = (dir: string): string => {
   if (packed.length !== 1) throw new Error(`${dir} has ${packed.length} models files`);
   return join(dir, 'assets', packed[0]!);
 };
+const modelsOf = (dir: string) => decodeModels(new Uint8Array(readFileSync(binOf(dir))));
 if (argv.includes('--fresh')) {
-  const models = decodeModels(new Uint8Array(readFileSync(binOf(flag('fresh', 'dist-old')))));
+  const models = modelsOf(flag('fresh', 'dist-old'));
   const was = readSkylines();
   for (const r of [...(await loadRecipes()), ...(await loadWide())]) {
     const t = targetOf(r.id)!;
@@ -57,6 +62,19 @@ if (argv.includes('--fresh')) {
   writeFileSync(binOf(dist), encodeModels(models));
 }
 
+/** Where the game puts the `k`th add-on of a building, from its middle, as the building stands here. */
+function addOn(dir: string, id: string, k: number): { x: number; z: number } {
+  const site = modelsOf(dir).find((m) => m.id === id)!;
+  const taken: { x: number; z: number; w: number; d: number }[] = [];
+  let p = { x: 0, z: 0 };
+  for (let i = 0; i <= k; i++) {
+    const c = clearPlace(site, annexPlace(site.w, site.d, i), taken);
+    taken.push({ x: c.x, z: c.z, w: 9 * c.scale, d: 8 * c.scale });
+    p = c;
+  }
+  return { x: -p.x, z: -p.z };
+}
+
 interface View {
   yaw: number;
   pitch: number;
@@ -66,13 +84,16 @@ interface View {
 const VIEWS: Record<string, View> = {
   street: { yaw: 0.62, pitch: 0.3, hour: 13, lod: 'near' },
   other: { yaw: -0.62, pitch: 0.3, hour: 13, lod: 'near' },
+  side: { yaw: -1.35, pitch: 0.5, hour: 13, lod: 'near' },
   above: { yaw: 0.45, pitch: 0.85, hour: 13, lod: 'near' },
   back: { yaw: Math.PI - 0.6, pitch: 0.42, hour: 13, lod: 'near' },
   far: { yaw: 0.62, pitch: 0.4, hour: 13, lod: 'far' },
   sky: { yaw: 0.62, pitch: 0.4, hour: 13, lod: 'sky' },
   night: { yaw: 0.62, pitch: 0.3, hour: 21.5, lod: 'near' },
 };
-const views = sheet.length ? ['street'] : flag('views', 'street,above,back,night,sky').split(',');
+const views = sheet.length
+  ? [flag('view', 'other')]
+  : flag('views', 'street,above,back,night,sky').split(',');
 /** The camera's own lean at a distance (src/render/camera.ts), which `tilt` is added to. */
 const lean = (d: number): number => {
   const t = Math.min(1, Math.max(0, (d - 25) / 2575));
@@ -117,19 +138,26 @@ async function shoot(browser: Browser, dir: string, port: number, tall: Map<stri
     for (const hour of [...new Set(views.map((v) => VIEWS[v]!.hour))].sort((a, b) => a - b)) {
       await page.evaluate((h) => window.__game!.setHour(h), hour);
       for (const id of ids) {
-        const [def, ...modules] = id.split('+');
+        const [all, nearer] = id.split('#');
+        const [close, from] = (nearer ?? '').split('/');
+        const [what, stage] = all!.split('@');
+        const [def, ...modules] = what!.split('+');
         const at = await page.evaluate(
-          async ({ def, modules, variant }) => {
+          async ({ def, modules, variant, stage }) => {
             const g = window.__game!;
-            const [c] = g.showCivics([{ def, modules, variant }], { x: 900, z: 900 }, 400);
+            const [c] = g.showCivics([{ def, modules, variant, stage }], { x: 900, z: 900 }, 400);
             await g.waitFrames(6);
             return { ...c!, ...g.civicSize(def) };
           },
-          { def: def!, modules, variant: VARIANT },
+          { def: def!, modules, variant: VARIANT, stage: stage === undefined ? undefined : Number(stage) },
         );
-        const h = tall.get(def!) ?? 8;
+        if (close) {
+          const p = addOn(dir, def!, Number(close));
+          Object.assign(at, { x: at.x! + p.x, z: at.z! + p.z, w: 10, d: 10 });
+        }
+        const h = close ? 6 : (tall.get(def!) ?? 8);
         for (const v of views.filter((x) => VIEWS[x]!.hour === hour)) {
-          const o = VIEWS[v]!;
+          const o = VIEWS[from ?? v]!;
           const wide =
             Math.hypot(at.w, at.d) * (Math.min(at.w, at.d) / Math.max(at.w, at.d) > 0.8 ? 0.98 : 0.92);
           const high = h * Math.cos(o.pitch) + Math.hypot(at.w, at.d) * 0.85 * Math.sin(o.pitch);
@@ -162,8 +190,7 @@ async function shoot(browser: Browser, dir: string, port: number, tall: Map<stri
   return shots;
 }
 
-const heights = (dir: string) =>
-  new Map(decodeModels(new Uint8Array(readFileSync(binOf(dir)))).map((m) => [m.id, m.h]));
+const heights = (dir: string) => new Map(modelsOf(dir).map((m) => [m.id, m.h]));
 const browser = await chromium.launch({
   args:
     process.env.METAL === '0'
@@ -192,11 +219,11 @@ try {
       div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
       img { display: block; width: 100%; border-radius: 14px; }
     </style><h1>${flag('title', 'Old and new')}</h1>
-    <p>The old one on the left, the new one on the right: same place, same light, same camera.</p>
+    <p>The old one on the left, the new one on the right: same site, same light, same angle.</p>
     <main>${sheet
       .map(
         ([id, name]) =>
-          `<section><h2>${name}</h2><div><img src="${was.get(`${id}-street`)}"><img src="${now.get(`${id}-street`)}"></div></section>`,
+          `<section><h2>${name}</h2><div><img src="${was.get(`${id}-${views[0]}`)}"><img src="${now.get(`${id}-${views[0]}`)}"></div></section>`,
       )
       .join('')}</main>`);
     await page.waitForTimeout(500);

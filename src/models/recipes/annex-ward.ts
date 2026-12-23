@@ -20,7 +20,7 @@ const recipe: Recipe = {
     { p: 'window', at: [-2.6, 1.25, -2.85], o: { w: 1.75, h: 2, frame: 'flat' } },
     { p: 'flower_box', at: [0, 1, -2.85], o: { w: 1.75, skin: 'trim', flowers: 'awning' }, row: [2, 5.2] },
     { p: 'door', at: [0, 0.1, -2.85], o: { w: 1.5, h: 2.5, glass: 'full' } },
-    { p: 'civ_badge', at: [0, 3.4, -2.85], o: { shape: 'cross', s: 1, out: 0.2, skin: 'awning' } },
+    { p: 'civ_badge', at: [0, 3.4, -2.85], o: { shape: 'heart', s: 1.25, out: 0.2, skin: 'awning' } },
     { p: 'window', at: [4, 1.25, 0.25], turn: 6, o: { w: 1.75, h: 2, frame: 'flat' }, row: [2, 2.75] },
     { p: 'window', at: [-4, 1.25, 0.25], turn: 2, o: { w: 1.75, h: 2, frame: 'flat' }, row: [2, 2.75] },
     { p: 'window', at: [0, 1.25, 3.4], turn: 4, o: { w: 1.75, h: 2, frame: 'flat' }, row: [3, 2.5] },

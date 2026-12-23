@@ -27,9 +27,9 @@ const TOWN = [
     z: 0,
     from: -136,
     north:
-      'C123-4 C022-3 firestation+engineBay C111-2 library C013 police+patrolWing C101 plaza clocktower C112-3 hotel C113-2 C011-2',
+      'C123-4 C022-3 firestation+engineBay C111-2 library C013 police+patrolWing C101 plaza clocktower hotel C112-3 C113-2 C011-2',
     south:
-      'R013-2 R003-3 R001-3 R012-2 _16 park_small _120 R023-2 R002-3 R013-3 R011-2 _16 R022-3 R012-3 R001-2',
+      'R013-2 R003-3 R001-3 R012-2 _8 park_small _8 R023-2 R002-3 R013-3 R011-2 R021 R001 _24 R012 R003-2 R002-2 _24 park_small _8 R022-3 R012-3 R001-2 R013-4 R003-3 R011 R002',
   },
   {
     z: -64,
@@ -56,18 +56,21 @@ const TOWN = [
 ];
 const streets = flag('town') ? JSON.parse(readFileSync(flag('town'), 'utf8')) : TOWN;
 
-/** Where the camera looks (from the first street's middle), from which side, how steeply, how far off, and when. */
+/**
+ * Where the camera looks (from the first street's middle), from which side, how steeply, how far off, and when.
+ * The window is half as tall again as the picture, which starts `top` of its own height down (a quarter: its middle).
+ */
 const VIEWS = {
-  street: { x: 0, z: -22, yaw: 0.34, pitch: 0.24, distance: 150, hour: 13 },
+  street: { x: 8, z: -22, yaw: 0.3, pitch: 0.27, distance: 186, top: 0.1, hour: 13 },
   left: { x: -56, z: -16, yaw: 0.3, pitch: 0.2, distance: 82, hour: 13 },
   right: { x: 50, z: -16, yaw: 0.34, pitch: 0.2, distance: 82, hour: 13 },
   second: { x: 0, z: -88, yaw: 0.34, pitch: 0.42, distance: 150, hour: 13 },
   third: { x: 0, z: -170, yaw: 0.34, pitch: 0.4, distance: 170, hour: 13 },
   fourth: { x: 0, z: -290, yaw: 0.34, pitch: 0.5, distance: 230, hour: 13 },
-  above: { x: 0, z: -100, yaw: 0.4, pitch: 0.75, distance: 330, hour: 13 },
+  above: { x: 0, z: -128, yaw: 0.4, pitch: 0.75, distance: 470, hour: 13 },
   far: { x: 0, z: -130, yaw: 0.45, pitch: 0.5, distance: 900, hour: 13 },
-  night: { x: 0, z: -22, yaw: 0.34, pitch: 0.24, distance: 150, hour: 21.5 },
-  aboveNight: { x: 0, z: -100, yaw: 0.4, pitch: 0.75, distance: 330, hour: 21.5 },
+  night: { x: 8, z: -22, yaw: 0.3, pitch: 0.27, distance: 186, top: 0.1, hour: 21.5 },
+  aboveNight: { x: 0, z: -128, yaw: 0.4, pitch: 0.75, distance: 470, hour: 21.5 },
 };
 const own = flag('look');
 if (own) {
@@ -110,7 +113,10 @@ try {
     if (up) break;
     await new Promise((r) => setTimeout(r, 500));
   }
-  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1.5 });
+  const page = await browser.newPage({
+    viewport: { width: W, height: Math.round(H * 1.5) },
+    deviceScaleFactor: 1.5,
+  });
   page.on('pageerror', (e) => console.log(`page: ${e}`));
   await page.addInitScript(() =>
     localStorage.setItem('citybloom.settings', JSON.stringify({ tips: false, graphicsChecked: true })),
@@ -201,7 +207,10 @@ try {
       },
       { o, mid, tilt: o.pitch - lean(o.distance) },
     );
-    await page.screenshot({ path: `${out}/${name}-${v}.png` });
+    await page.screenshot({
+      path: `${out}/${name}-${v}.png`,
+      clip: { x: 0, y: Math.round(H * (o.top ?? 0.25)), width: W, height: H },
+    });
   }
 } finally {
   await browser.close();

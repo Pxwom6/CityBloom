@@ -90,4 +90,36 @@ describe('visible traffic', () => {
     }
     expect(came, 'cars that drove into it').toBe(0);
   });
+
+  // In real time (8 ticks a second), at three times that, and as a city is fast-forwarded, a jump a frame.
+  for (const [speed, dt] of [
+    ['real time', 0.13],
+    ['3×', 0.4],
+    ['a fast-forward', 60],
+  ] as const)
+    it(`clears a street that is closed with cars on it in a few seconds, in ${speed}`, () => {
+      const s = streets(ASHTON);
+      for (let i = 0; i < 1500; i++) s.step(0.4);
+      const busy = new Map<number, number>();
+      for (const c of s.traffic.cars) busy.set(c.legs[c.leg]!.seg, (busy.get(c.legs[c.leg]!.seg) ?? 0) + 1);
+      const [street, many] = [...busy].sort((a, b) => b[1] - a[1])[0]!;
+      expect(many).toBeGreaterThan(8);
+      const on = () => s.traffic.cars.filter((c) => c.legs[c.leg]!.seg === street && !c.join).length;
+      s.flow.closeStreets(new Set([street]));
+      s.step(dt);
+      if (dt < 1) expect(on(), 'gone at a blow').toBeGreaterThan(many / 2);
+      const until = s.tick + 80;
+      while (s.tick < until) s.step(dt);
+      expect(on(), 'cars still on it').toBe(0);
+      for (let i = 0; i < 200; i++) s.step(0.4);
+      expect(on(), 'cars on it later').toBe(0);
+      // Open again, it fills again.
+      s.flow.closeStreets(new Set());
+      let back = 0;
+      for (let i = 0; i < 1500; i++) {
+        s.step(0.4);
+        back = Math.max(back, on());
+      }
+      expect(back).toBeGreaterThan(2);
+    });
 });

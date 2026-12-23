@@ -491,6 +491,7 @@ export class RailVehicleRenderer {
   ) {
     this.flow = flow ?? new RoadFlow(world, heightOn);
     this.lights = lights ?? new VehicleLights();
+    this.flow.shape.tramHalf = TRAM_LENGTH / 2;
     this.trams = new LoopLines(world, this.flow, {
       mode: 'tram',
       line: TRACK,

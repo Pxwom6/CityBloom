@@ -1,0 +1,376 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { isPhone, type Game } from '../game';
+import { DebugPanel } from './DebugPanel';
+import { GameContext } from './hooks';
+import { TopBar } from './TopBar';
+import { MapLegend, RadiationTip, ToolHintLabel, ToolQuestionCard, Toolbar } from './Toolbar';
+import { Inspector } from './Inspector';
+import { ToastLayer } from './App';
+import { formatMoney, useGameUpdates } from './hooks';
+import { BudgetPanel } from './Budget';
+import { AdvisorsPanel } from './Advisors';
+import { NotificationsPanel } from './Notifications';
+import { ThoughtsFeed } from './Thoughts';
+import { CityPanel, MilestoneBanner } from './CityPanel';
+import { PauseMenu } from './menus/Pause';
+import { Shell } from './Shell';
+import { TipCard, TutorialCard } from './Guide';
+import { RoomIntroCard } from './RoomIntro';
+import { ShortcutSheet } from './ShortcutSheet';
+import { PhotoMode } from './PhotoMode';
+import { LifePanels } from './Life';
+import { PaperNotice } from './Paper';
+import { typingIn } from '../client/keys';
+import { plural } from '../sim/words';
+import { lifeReady } from '../data/cityLife';
+import { OnItsWay, useLater } from './Later';
+import { PANELS, SCREENS, WAR, atWar, piece } from './parts';
+
+const RoomPanel = piece(
+  SCREENS,
+  (s) => s.RoomPanel,
+  (g) => !!g.net,
+);
+const MatchHud = piece(
+  SCREENS,
+  (s) => s.MatchHud,
+  (g) => g.match.active,
+);
+const RunViewerBar = piece(
+  SCREENS,
+  (s) => s.RunViewerBar,
+  (g) => !!g.watchingRun,
+);
+const inScenario = (g: Game) => !!g.world.stats.scenario || !!g.challengeDef;
+const GoalsPanel = piece(SCREENS, (s) => s.GoalsPanel, inScenario);
+const ScenarioBrief = piece(SCREENS, (s) => s.ScenarioBrief, inScenario);
+const ScenarioEnd = piece(SCREENS, (s) => s.ScenarioEnd, inScenario);
+const WarRoomPanel = piece(WAR, (w) => w.WarRoomPanel, atWar);
+const FallenCard = piece(WAR, (w) => w.FallenCard, atWar);
+const BattleMapPanel = piece(WAR, (w) => w.BattleMapPanel, atWar);
+const BattleBar = piece(WAR, (w) => w.BattleBar, atWar);
+const LiveBar = piece(WAR, (w) => w.LiveBar, atWar);
+const ViewerBar = piece(WAR, (w) => w.ViewerBar, atWar);
+const AtomCountdown = piece(WAR, (w) => w.AtomCountdown, atWar);
+const AtomAftermath = piece(WAR, (w) => w.AtomAftermath, atWar);
+const CleanupBar = piece(
+  WAR,
+  (w) => w.CleanupBar,
+  (g) => g.tools.activeId === 'cleanup',
+);
+const EditorApp = piece(PANELS, (p) => p.EditorApp);
+
+function Shortcuts({ game }: { game: Game }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (typingIn(e)) return;
+      // A menu, or a card over the city (a scenario's brief), has the keys to itself.
+      if (game.screen || game.modal) return;
+      // The active tool has first claim on a key (its listener runs first and marks what it
+      // handled): with the road tool open, G toggles grid snap, not the scenario's goals.
+      if (e.defaultPrevented) return;
+      if (e.code === 'Backquote') game.toggleDebug();
+      else if (e.code === 'Space') {
+        e.preventDefault();
+        game.setSpeed(game.speed === 0 ? 1 : 0);
+      } else if (e.code === 'Digit1') game.setSpeed(1);
+      else if (e.code === 'Digit2') game.setSpeed(2);
+      else if (e.code === 'Digit3') game.setSpeed(3);
+      // The war room (M34): Shift+M, before M's budget (which ignores Shift).
+      else if (e.code === 'KeyM' && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        if (game.world.stats.war?.hq != null) game.openPanel('war');
+        else if (game.world.stats.war) game.toast('Build a military HQ to open the war room', 'info', 3000);
+      } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey) game.openPanel('budget');
+      else if (e.code === 'KeyJ' && !e.ctrlKey && !e.metaKey) game.openPanel('advisors');
+      else if (e.code === 'KeyN' && e.shiftKey && !e.ctrlKey && !e.metaKey) game.openPanel('region');
+      // The battle map (M39), with a live battle to command or watch; O is also the road tool's one-way
+      // toggle, which has first claim on it.
+      else if (e.code === 'KeyO' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey)
+        game.toggleBattleMap();
+      else if (e.code === 'KeyN' && !e.ctrlKey && !e.metaKey) game.openPanel('notifications');
+      else if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey) game.openPanel('city');
+      else if (e.code === 'KeyY' && !e.ctrlKey && !e.metaKey) game.openPanel('history');
+      else if (e.code === 'KeyG' && !e.ctrlKey && !e.metaKey && !e.shiftKey && game.world.stats.scenario)
+        game.openPanel('goals');
+      else if (e.code === 'KeyL' && !e.ctrlKey && !e.metaKey)
+        game.overlay.set(game.overlay.active ? null : 'power');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [game]);
+  return null;
+}
+
+/** Whether photo mode is on, re-rendering only when that changes (the rest of the app updates itself). */
+function usePhotoMode(game: Game): boolean {
+  const [on, setOn] = useState(!!game.photo);
+  useEffect(() => game.subscribe(() => setOn(!!game.photo)), [game]);
+  return on;
+}
+
+/** Everything on a city's page (and the map editor's): `src/late/town.ts`, which the menu doesn't wait for. */
+export function TownApp({ game }: { game: Game }) {
+  const photo = usePhotoMode(game);
+  // The map editor (M24) has its own bars; on a phone it says plainly it needs a bigger screen (M49).
+  if (game.mode === 'editor')
+    return (
+      <GameContext.Provider value={game}>
+        {isPhone() ? <PhoneEditorNotice /> : <EditorApp />}
+        <ToastLayer />
+      </GameContext.Provider>
+    );
+  // Photo mode shows only its own panel (M16).
+  if (photo)
+    return (
+      <GameContext.Provider value={game}>
+        <PhotoMode />
+      </GameContext.Provider>
+    );
+  return (
+    <GameContext.Provider value={game}>
+      <Shortcuts game={game} />
+      <TopBar />
+      <DebugPanel />
+      {/* Watching a battle (M35), the viewer bar takes the visit banner's place. */}
+      {game.readOnly ? !game.viewing && !game.watchingRun && <VisitBanner /> : <Toolbar />}
+      <RunViewerBar />
+      <ToolHintLabel />
+      <ToolQuestionCard />
+      <Inspector />
+      <MapLegend />
+      <RadiationTip />
+      <BudgetPanel />
+      <AdvisorsPanel />
+      <NotificationsPanel />
+      <CityPanel />
+      <GoalsPanel />
+      <LaterPanels />
+      <LifePanels />
+      <WarRoomPanel />
+      <FallenCard />
+      <BattleMapPanel />
+      <UnderBar
+        cards={
+          <>
+            <BattleBar />
+            <LiveBar />
+            <AtomCountdown />
+            <CleanupBar />
+            <MoneyBanner />
+            <BackupCard />
+          </>
+        }
+        lesson={
+          <>
+            <TutorialCard />
+            <TipCard />
+            <RoomIntroCard />
+            <PaperNotice />
+          </>
+        }
+        notices={<ToastLayer />}
+      />
+      <AtomAftermath />
+      <ViewerBar />
+      <RoomPanel />
+      <MatchHud />
+      <MilestoneBanner />
+      <ThoughtsFeed />
+      <Bankrupt />
+      <ShortcutSheet />
+      <ScenarioBrief />
+      <ScenarioEnd />
+      <Shell Pause={PauseMenu} />
+    </GameContext.Provider>
+  );
+}
+
+/** The panels that come after the city is open, and what each is called while it is on its way. */
+const LATER_PANELS: Record<string, string> = {
+  districts: 'Districts',
+  history: 'City history',
+  buildings: 'My buildings',
+  region: 'Region',
+  stickers: 'Sticker book',
+};
+
+function LaterPanels() {
+  const game = useGameUpdates(300);
+  const wanted = LATER_PANELS[game.panel ?? ''];
+  // (`main.ts` brings them once the city is on show; a panel opened before that asks for them now.)
+  const p = useLater(PANELS, !!wanted);
+  if (p)
+    return (
+      <>
+        <p.TimelapseCard />
+        <p.HistoryPanel />
+        <p.DistrictsPanel />
+        <p.MyBuildingsPanel />
+        {lifeReady('stickers') && <p.StickersPanel />}
+        <p.RegionPanel />
+      </>
+    );
+  if (!wanted) return null;
+  return (
+    <aside class="advisors panel" data-testid="panel-waiting">
+      <header>
+        <h2>{wanted}</h2>
+        <button class="btn icon" aria-label="Close" onClick={() => game.closePanel(game.panel!)}>
+          ×
+        </button>
+      </header>
+      <div class="advisors-list">
+        <OnItsWay part={PANELS} />
+      </div>
+    </aside>
+  );
+}
+
+/**
+ * What comes up over the map by itself: the cards (a battle, a bomb on its way, money, a backup), what
+ * teaches, and the notices. On a phone they are one column under the top bar, so none lands on another or on
+ * the tools (`.under-bar` in main.css says where things may stand); elsewhere each has its own spot.
+ */
+function UnderBar(p: { cards: ComponentChildren; lesson: ComponentChildren; notices: ComponentChildren }) {
+  useGameUpdates(500);
+  if (!isPhone())
+    return (
+      <>
+        {p.cards}
+        {p.lesson}
+        {p.notices}
+      </>
+    );
+  return (
+    <div class="under-bar">
+      <div class="cards">{p.cards}</div>
+      <div class="lesson">{p.lesson}</div>
+      {p.notices}
+    </div>
+  );
+}
+
+/**
+ * The map editor on a phone (M49): painting ground, water and forest by hand at map scale needs a
+ * bigger screen, so it says so rather than showing its bars squeezed.
+ */
+function PhoneEditorNotice() {
+  return (
+    <div class="modal-backdrop" data-testid="editor-phone">
+      <div class="modal panel">
+        <h2>The map editor needs a bigger screen</h2>
+        <p>
+          Painting land, water and forest across a whole map takes a tablet or a computer. Make your map
+          there, and your cities on it play on a phone too.
+        </p>
+        <div class="modal-actions">
+          <button
+            class="btn active"
+            data-testid="editor-phone-back"
+            onClick={() => (location.href = location.pathname)}
+          >
+            Back to the main menu
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * An iPhone's suggestion to export a backup (M49): Safari may clear a site's saved cities after a
+ * few weeks unused, and a file in Files is safe from that.
+ */
+function BackupCard() {
+  const game = useGameUpdates(1000);
+  if (!game.backupNudge || game.screen) return null;
+  return (
+    <div class="backup-card panel" data-testid="backup-card" role="status">
+      <p>
+        Safari may clear saved cities if Citybloom isn’t opened for a few weeks. Keep a copy of{' '}
+        <strong>{game.world.stats.cityName}</strong> in Files?
+      </p>
+      <div class="actions">
+        <button class="btn" data-testid="backup-later" onClick={() => game.backedUp()}>
+          Not now
+        </button>
+        <button class="btn active" data-testid="backup-export" onClick={() => void game.exportCity()}>
+          Export a copy
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The end of a city that ran out of money. */
+function Bankrupt() {
+  const game = useGameUpdates(300);
+  const st = game.world.stats;
+  if (!st.bankrupt) return null;
+  return (
+    <div class="modal-backdrop" data-testid="bankrupt">
+      <div class="modal panel">
+        <h2>The city is bankrupt</h2>
+        <p>
+          {st.cityName} ran out of money and couldn't recover in time. The regional authority has taken over
+          its finances.
+        </p>
+        <div class="modal-actions">
+          <button class="btn" data-testid="bankrupt-load" onClick={() => game.openScreen('load')}>
+            Load a saved city
+          </button>
+          <button
+            class="btn active"
+            data-testid="bankrupt-menu"
+            onClick={() => (location.href = location.pathname)}
+          >
+            Main menu
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Escalating money warnings. */
+function MoneyBanner() {
+  const game = useGameUpdates(300);
+  const st = game.world.stats;
+  if (st.bankrupt) return null;
+  if (st.treasury < 0) {
+    const left = Math.max(0, 48 - st.negativeHours);
+    return (
+      <div class="banner bad" data-testid="money-warning" role="alert">
+        The treasury is empty <span class="amount">({formatMoney(st.treasury)})</span>. Raise taxes, cut
+        funding or take a loan: bankruptcy in about {plural(left, 'hour')}.
+      </div>
+    );
+  }
+  if (st.netMonthly < 0 && st.treasury < -st.netMonthly * 3) {
+    const months = Math.floor(st.treasury / -st.netMonthly);
+    return (
+      <div class="banner warn" data-testid="money-warning" role="status">
+        Money is running low: at <span class="amount">{formatMoney(st.netMonthly)}</span> a month, the
+        treasury lasts {months < 1 ? 'less than a month' : `about ${plural(months, 'month')}`}.
+      </div>
+    );
+  }
+  return null;
+}
+
+/** Looking round a neighbour's city (M32): read-only, with the way back. */
+function VisitBanner() {
+  const game = useGameUpdates(1000);
+  return (
+    <div class="visit-banner panel" data-testid="visit-banner">
+      <span>
+        Visiting <strong>{game.world.stats.cityName}</strong> as it was last saved: look round, nothing can be
+        changed.
+      </span>
+      <button class="btn" onClick={() => (history.length > 1 ? history.back() : window.close())}>
+        Back to my city
+      </button>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import { isPhone, type Game, type MenuSub } from '../../game';
 import type { ComponentChildren, JSX } from 'preact';
-import { ChallengeMenuCard, weekName } from '../Challenge';
+import { ChallengeMenuCard, weekName } from './ChallengeCard';
 import { formatInvite, INVITE_INPUT_MAX, inviteProblem, parseInvite } from '../../../relay/protocol';
 import {
   IconAlert,

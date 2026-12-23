@@ -1,9 +1,8 @@
-import { MilitarySection } from './Military';
 import { HomePeople, TripPerson } from './People';
 import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
-import { LookChooser } from './MyBuildings';
+import { PANELS, WAR, piece } from './parts';
 import { GROWTH, TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
 import type { Command } from '../sim/commands';
@@ -26,6 +25,9 @@ import { percent } from '../data/percent';
 import { FERRY } from '../data/waterLife';
 import { BeachInspector, ShoreFigures } from './WaterLife';
 import type { TransitMode } from '../sim/systems/transit';
+
+const MilitarySection = piece(WAR, (w) => w.MilitarySection);
+const LookChooser = piece(PANELS, (p) => p.LookChooser);
 
 /** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
 function pierCutOff(game: Game, id: number): boolean {

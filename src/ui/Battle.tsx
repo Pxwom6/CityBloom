@@ -96,8 +96,10 @@ export function BattleBar() {
   const live = game.live.view();
   const [them, us] = f.sides;
   // The dots are what each side's units wear.
-  const [attackers, defenders] = game.renderer.units.battleColours(f.sides);
-  const ours = game.renderer.units.ours;
+  const units = game.renderer.war?.units;
+  if (!units) return null;
+  const [attackers, defenders] = units.battleColours(f.sides);
+  const { ours } = units;
   const colour = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
   return (
     <div class="battle-bar panel" data-testid="battle-bar" role="status" aria-live="polite">

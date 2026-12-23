@@ -72,6 +72,7 @@ import { buildCivicModel } from '../render/assets/civicModels';
 import { UNIT, type UnitKind } from '../data/war';
 import type { HelpView, LiveRunning, LiveState, OrderLogEntry } from './liveBattles';
 import type { OrderRequest } from '../sim/battle/live';
+import { WAR_PICTURE } from '../render/warScene';
 import { stageLive, stageNow, type StageRole } from './liveStage';
 import {
   fitView,
@@ -1189,8 +1190,8 @@ export function installTestApi(game: Game): TestApi {
               outcome: f.outcome,
             }
           : null,
-        effects: { ...game.renderer.battle.counts },
-        drawn: game.renderer.units.shown.filter((u) => u.doing === 'battle').length,
+        effects: { ...(game.renderer.war?.battle.counts ?? { tracers: 0, puffs: 0 }) },
+        drawn: (game.renderer.war?.units.shown ?? []).filter((u) => u.doing === 'battle').length,
         incoming: w?.incoming ? { from: w.incoming.from, arrive: w.incoming.arrive } : null,
         reports: (w?.reports ?? []).map((r) => ({
           id: r.id,
@@ -1292,16 +1293,18 @@ export function installTestApi(game: Game): TestApi {
     getIntel: () => game.world.stats.war?.intel ?? null,
     getSupers: () => ({
       buildings: game.world.stats.war?.supers ?? null,
-      shown: { ...game.renderer.supers.shown },
+      shown: {
+        ...(game.renderer.war?.supers.shown ?? { dome: false, bubbles: 0, swirl: false, tower: false }),
+      },
       units: (game.world.forces?.units ?? [])
         .filter((u) => UNIT.get(u.kind)?.super)
         .map((u) => ({ id: u.id, kind: u.kind, away: !!u.away, ready: u.ready ?? null, hp: u.hp })),
     }),
     getLedger: () => game.client.query<BudgetReport>({ type: 'budget' }),
-    getPeople: () => game.life.people.report(),
+    getPeople: () => game.life.people?.report(),
     getNotices: () => game.notifications.map((n) => ({ text: n.text, count: n.count })),
-    getPaper: () => game.life.paper.report(),
-    getStickers: () => game.life.stickers.report(),
+    getPaper: () => game.life.paper?.report(),
+    getStickers: () => game.life.stickers?.report(),
     getFestivals: () => festivalsView(game),
     getWaterLife: () => waterView(game),
     getAtom: () => {
@@ -1615,7 +1618,7 @@ export function installTestApi(game: Game): TestApi {
       })),
     }),
     getRailVehicles: () => game.renderer.railVehicles.fronts.map((f) => ({ ...f })),
-    getUnits: () => game.renderer.units.shown.map((u) => ({ ...u })),
+    getUnits: () => (game.renderer.war?.units.shown ?? []).map((u) => ({ ...u })),
     showWarModels: (ids, at, width) => {
       const scene = game.renderer.scene;
       const old = scene.getObjectByName('war-gallery');
@@ -1661,7 +1664,8 @@ export function installTestApi(game: Game): TestApi {
       return out;
     },
     showAtom: async (stage) => {
-      game.renderer.atom.stage = stage ? { ...stage } : null;
+      game.renderer.bringWar((await WAR_PICTURE.load()).WarPicture);
+      game.renderer.war!.atom.stage = stage ? { ...stage } : null;
       await new Promise<void>((resolve) => {
         let k = 0;
         const step = () => (++k >= 3 ? resolve() : requestAnimationFrame(step));

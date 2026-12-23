@@ -52,11 +52,17 @@ describe('phones (M49): the layout, memory, data and the closed-page marker', ()
       'assets/main-abc12345.js',
       'scenarios/holdline.citybloom',
       'lessons/traffic.citybloom',
+      'assets/battleWorker-Ab_c1234.js',
+      'assets/runCheckWorker-Ab-c1234.js',
     ];
     expect(files.filter((f) => EXTRAS.some((re) => re.test(f)))).toEqual([
       'scenarios/holdline.citybloom',
       'lessons/traffic.citybloom',
+      'assets/battleWorker-Ab_c1234.js',
+      'assets/runCheckWorker-Ab-c1234.js',
     ]);
+    // (The city's own worker is everybody's.)
+    expect(EXTRAS.some((re) => re.test('assets/worker-abc12345.js'))).toBe(false);
     const dir = mkdtempSync(join(tmpdir(), 'pwa-'));
     mkdirSync(join(dir, 'assets'));
     mkdirSync(join(dir, 'scenarios'));

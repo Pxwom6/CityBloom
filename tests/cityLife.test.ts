@@ -15,7 +15,8 @@ import { LOOKS, STICKERS, STICKER_FACTS, STICKER_PAGES } from '../src/data/stick
 import { BEACH, WATER_DEFS } from '../src/data/waterLife';
 import { ALL_PRESETS, MAP_PRESETS } from '../src/data/world';
 import { cleanFollowed, diaryText, personOf, residentsOf } from '../src/client/people';
-import { composeIssue, masthead, rankNews, writeIssue, writeStory, type Issue } from '../src/client/paper';
+import { masthead, type Issue } from '../src/client/paper';
+import { composeIssue, rankNews, writeIssue, writeStory } from '../src/client/paperDesk';
 import { MonthLog, gatherNews, knownOf } from '../src/client/paperNews';
 import { evenLines, fitText, wrapText } from '../src/client/paperShare';
 import { cleanIssue, overLimit } from '../src/client/paperStore';

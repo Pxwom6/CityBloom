@@ -1,7 +1,4 @@
-import { WarRoomButton } from './Military';
-import { RaidChip } from './Battle';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { GoalsButton } from './Scenario';
 import { dateOf, formatDate, formatMonth, type Speed } from '../sim/time';
 import { formatMoney, formatMoneyShort, formatNumber, useGameUpdates } from './hooks';
 import { WEATHER_ICON, weatherBrief, weatherLines, weatherName, winterBadgeText } from './weather';
@@ -10,14 +7,26 @@ import { Rci } from './Rci';
 import { SystemMenu } from './SystemMenu';
 import { AdvisorsButton } from './Advisors';
 import { CityButton } from './CityPanel';
-import { HistoryButton } from './History';
-import { RegionButton } from './Region';
+import { HistoryButton, RegionButton } from './barButtons';
 import { LifeButtons, panelsIn } from './Life';
 import { NotificationsButton } from './Notifications';
-import { RoomChip } from './Friends';
 import { topbarFolds, topbarRows, type TopbarFold } from './layout';
 import { isPhone, uiRem, type Game } from '../game';
 import { percent } from '../data/percent';
+import { SCREENS, WAR, atWar, piece } from './parts';
+
+const WarRoomButton = piece(WAR, (w) => w.WarRoomButton, atWar);
+const RaidChip = piece(WAR, (w) => w.RaidChip, atWar);
+const GoalsButton = piece(
+  SCREENS,
+  (s) => s.GoalsButton,
+  (g) => !!g.world.stats.scenario,
+);
+const RoomChip = piece(
+  SCREENS,
+  (s) => s.RoomChip,
+  (g) => !!g.net,
+);
 
 const SPEEDS: { s: Speed; label: string; Icon: typeof IconPause; key: string }[] = [
   { s: 0, label: 'Pause', Icon: IconPause, key: 'Space' },

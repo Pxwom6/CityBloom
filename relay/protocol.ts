@@ -1125,3 +1125,16 @@ export function cleanModelPart(m: Record<string, unknown>): ModelPartMsg | null 
   }
   return out;
 }
+
+/** How far the pacer may move time in one message (30 game minutes). */
+export const MAX_CLOCK_STEP = 30 * 60;
+
+/** The region project: what it costs all told, and the power it gives its contributors (MW). */
+export const REGION_PROJECT = { name: 'Sunfield Commons', goal: 600_000, power: 1_600 };
+
+/**
+ * The fair clock (M37, design call 15): a city's war clock may run at most this far ahead of the
+ * hours the region has seen it play at 1× (a game hour is 7.5 s), and a report adds at most two
+ * minutes' worth however long since the last.
+ */
+export const FAIR = { msPerHour: 7_500, gapMax: 120_000, bank: 48 };

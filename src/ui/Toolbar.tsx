@@ -12,7 +12,7 @@ import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
 import { targetId, targetsFor } from '../models/customCheck';
 import { NO_CUSTOM } from '../sim/rules';
-import { customOff, placeOwn } from './MyBuildings';
+import { customOff, placeOwn } from './ownBuildings';
 import { lifeReady } from '../data/cityLife';
 import { BeachButton, BeachOptions } from './WaterLife';
 import { UNIT } from '../data/war';

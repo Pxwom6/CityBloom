@@ -8,8 +8,8 @@
 import type { Command, CommandResult } from '../sim/commands';
 import type { Applied } from '../sim/lockstep';
 import { SPEED_TICKS_PER_SECOND } from '../sim/time';
-import { MAX_CLOCK_STEP } from '../../relay/room';
 import {
+  MAX_CLOCK_STEP,
   PROTOCOL_VERSION,
   type AdminAction,
   type ClientMsg,

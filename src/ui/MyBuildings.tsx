@@ -21,8 +21,8 @@ import { buildingFile, cleanModelName, readBuildingFile, type StoredModel } from
 import { probeModelFile } from '../client/modelCheck';
 import { shareOrDownload } from '../client/shareFile';
 import { NO_CUSTOM } from '../sim/rules';
-import type { Game } from '../game';
 import { useGameUpdates } from './hooks';
+import { customOff, placeOwn } from './ownBuildings';
 import { WorkshopTab } from './Workshop';
 
 const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
@@ -47,27 +47,6 @@ function targetOf(key: string): CustomTarget | null {
 function shortTarget(t: CustomTarget): string {
   if (t.kind === 'landmark') return `Landmark ${t.size}×${t.size}`;
   return `${CIVIC.get(t.def)?.name ?? 'Building'} look`;
-}
-
-/** Whether the room's host has turned players' own buildings off (M46). */
-export function customOff(game: Game): boolean {
-  return game.net?.session.room?.rules.customBuildings === false;
-}
-
-/**
- * Arm the place tool with one of the player's models: a landmark, or a new building wearing it (as
- * its own target, or `as` another it fits).
- */
-export function placeOwn(game: Game, m: StoredModel, as: CustomTarget = m.target): void {
-  if (customOff(game)) {
-    game.toast(NO_CUSTOM, 'bad');
-    return;
-  }
-  const def = CIVIC.get(targetId(as));
-  if (!def) return;
-  game.closePanel('buildings');
-  game.tools.place.setOwn(def.id, m.hash);
-  game.tools.use('place');
 }
 
 interface Importing {

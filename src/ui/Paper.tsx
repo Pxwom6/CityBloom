@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { paperStyle, type PrintedIssue, type Story } from '../client/paper';
 import { FROM_MEMORY, makePaperPicture } from '../client/paperShare';
-import { MONTHS } from '../client/paperNews';
+import { MONTHS } from '../client/monthLog';
 import { fileName, shareOrDownload } from '../client/shareFile';
 import { lifeReady } from '../data/cityLife';
 import { calendarMonth, calendarYear, monthLabel } from '../sim/time';
@@ -186,6 +186,9 @@ function Cover(p: { game: Game; issue: PrintedIssue; on: boolean }) {
   );
 }
 
+const HELD =
+  'The month’s issue is written, but the type to set it in didn’t download. It comes out once you’re back online.';
+
 /** The newsstand: the latest issue and the ones before. */
 export function PaperPanel() {
   const game = useGameUpdates(500);
@@ -213,9 +216,11 @@ export function PaperPanel() {
     return (
       <LifePanel game={game} id="paper">
         <Empty icon={IconPaper} title="The first issue is at the printer’s">
-          {game.world.stats.population > 0
-            ? 'It comes out as the month ends, with whatever you get up to before then.'
-            : 'It comes out at the end of the first month that anybody lives here to read it.'}
+          {paper.held
+            ? HELD
+            : game.world.stats.population > 0
+              ? 'It comes out as the month ends, with whatever you get up to before then.'
+              : 'It comes out at the end of the first month that anybody lives here to read it.'}
         </Empty>
       </LifePanel>
     );
@@ -290,6 +295,11 @@ export function PaperPanel() {
         </button>
       </div>
       <FrontPage issue={issue} />
+      {paper.held && (
+        <p class="paper-held" role="status" data-testid="paper-held">
+          {HELD}
+        </p>
+      )}
       {paper.issues.length > 1 && (
         <section class="paper-stand" data-testid="paper-stand">
           <h3>On the stand</h3>

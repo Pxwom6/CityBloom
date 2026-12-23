@@ -10,9 +10,9 @@ import type { SaveMeta } from '../sim/save';
 import type { FrameDiff } from '../sim/protocol';
 import { lifeReady } from '../data/cityLife';
 import { dateOf } from '../sim/time';
-import { People } from './people';
-import { Paper } from './paper';
-import { StickerBook } from './stickers';
+import type { People } from './people';
+import type { Paper } from './paper';
+import type { StickerBook } from './stickers';
 
 /** The part of a save's head that is City Life's. */
 export type LifeMeta = Pick<SaveMeta, 'life'>;
@@ -29,18 +29,28 @@ export interface LifePart {
   save?(meta: LifeMeta): void;
 }
 
+/** What the three are made of: they come with a city's page (`src/late/town.ts`), and the menu has none. */
+export interface LifeKinds {
+  People: typeof People;
+  Paper: typeof Paper;
+  StickerBook: typeof StickerBook;
+}
+
 export class CityLife {
-  readonly people: People;
-  readonly paper: Paper;
-  readonly stickers: StickerBook;
+  people!: People;
+  paper!: Paper;
+  stickers!: StickerBook;
   private monthNow = -1;
   /** A lesson's town: its people and its paper are there to try, and nothing is kept or won. */
   private practice = false;
 
-  constructor(private readonly game: Game) {
-    this.people = new People(game);
-    this.paper = new Paper(game);
-    this.stickers = new StickerBook(game);
+  constructor(private readonly game: Game) {}
+
+  /** A city's page: before its first frame. */
+  bring({ People, Paper, StickerBook }: LifeKinds): void {
+    this.people = new People(this.game);
+    this.paper = new Paper(this.game);
+    this.stickers = new StickerBook(this.game);
   }
 
   /**

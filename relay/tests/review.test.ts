@@ -5,7 +5,8 @@ import { makeRoom, loopTo, player, stopAll, until, type TestPlayer } from './har
 import { MemoryStore } from '../room';
 import { startRelay } from '../local';
 import { loopbackPair, webSocketLink, type Link } from '../../src/net/link';
-import { P2PHost, TRYSTERO_APP, p2pFailed } from '../../src/net/p2p';
+import { TRYSTERO_APP, p2pFailed } from '../../src/net/p2p';
+import { P2PHost } from '../../src/net/p2pHost';
 import { RegionLink, type CityPort } from '../../src/net/regionLink';
 import { RegionRoom, MemoryRegionStore, type RegionConn } from '../region';
 import { regionReport } from '../../src/sim/systems/region';

@@ -10,7 +10,14 @@
  * the timer's last tick), so a slow phone catches up rather than falling behind, and the room counts a
  * report only if its tick is within that allowance (M37's fair clock, generalised).
  */
-import { MATCH, matchScore, matchValue, type MatchFigures, type MatchSettings } from '../src/data/match';
+import {
+  MATCH,
+  matchEndTick,
+  matchScore,
+  matchValue,
+  type MatchFigures,
+  type MatchSettings,
+} from '../src/data/match';
 import type { MatchReport } from '../src/sim/systems/region';
 import { SPEED_TICKS_PER_SECOND } from '../src/sim/time';
 
@@ -115,10 +122,7 @@ export function newMatch(settings: MatchSettings): MatchState {
   return { settings, phase: 'lobby', round: 1, players: [] };
 }
 
-/** The tick a match city stops at: the timer's real minutes at the match speed. */
-export function matchEndTick(s: Pick<MatchSettings, 'minutes'>): number {
-  return s.minutes * 60 * SPEED_TICKS_PER_SECOND[MATCH.speed];
-}
+export { matchEndTick };
 
 /** The tick a city may have reached `elapsed` ms into the match (never past the timer's end). */
 export function matchTickAt(s: Pick<MatchSettings, 'minutes'>, elapsed: number): number {

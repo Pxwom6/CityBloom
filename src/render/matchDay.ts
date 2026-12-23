@@ -37,6 +37,7 @@ import { DRESS, Merger, stall } from './festivalModels';
 import { onStreet, streetOf, type Street } from './festivalPlan';
 import type { FestivalQuality, Guests } from './festivals';
 import { walksTo } from './festivalWalks';
+import { scoreAt, type Scoreline } from './scoreline';
 import { Fireworks, Shell, glowing } from './fireworks';
 import type { LifeFrame } from './life';
 import type { RoadFlow } from './roadFlow';
@@ -106,29 +107,6 @@ function seatGeometry() {
   return g;
 }
 
-/** What the match has come to at a tick: the score, the minute, and which half. */
-export interface Scoreline {
-  phase: 'before' | 'first' | 'break' | 'second' | 'over';
-  home: number;
-  away: number;
-  /** 0 to 90. */
-  minute: number;
-  pens?: [number, number];
-}
-
-export function scoreAt(m: MatchSummary, tick: number): Scoreline {
-  const t = tick - m.kickOff;
-  const { half } = LEAGUE;
-  const rest = LEAGUE.break;
-  const home = m.home.filter((g) => g <= t).length;
-  const away = m.away.filter((g) => g <= t).length;
-  if (t < 0) return { phase: 'before', home: 0, away: 0, minute: 0 };
-  if (t < half) return { phase: 'first', home, away, minute: Math.floor(t) + 1 };
-  if (t < half + rest) return { phase: 'break', home, away, minute: 45 };
-  if (tick < m.until) return { phase: 'second', home, away, minute: Math.min(90, Math.floor(t - rest) + 1) };
-  return { phase: 'over', home, away, minute: 90, ...(m.pens ? { pens: m.pens } : {}) };
-}
-
 /** Ticks a pass takes, and how many of them the ball lies in the net. */
 const PASS = 4;
 
@@ -196,6 +174,28 @@ interface Ground {
   away: Club;
   shirts: { home: Color; trim: Color; away: Color; awayTrim: Color };
   guests: Guests;
+  /** The street's supporters (`fans`), once there have been any, and the ground they were stood on. */
+  fans?: Fan[];
+  fansOn?: number;
+}
+
+/** A supporter in the street: where they stand about, the gate they use, and how they go. */
+interface Fan {
+  shirt: Color;
+  scarf: Color;
+  /** Along the street and across it, and that spot. */
+  s: number;
+  v: number;
+  at: { x: number; y: number; z: number };
+  door: { x: number; y: number; z: number };
+  pace: number;
+  /** How long they hang about, and where in their round they begin (0 to 1). */
+  stay: number;
+  when: number;
+  yaw: number;
+  size: number;
+  /** How high they jump (m). */
+  hop: number;
 }
 
 export class MatchEffects {
@@ -568,10 +568,38 @@ transformed.y += jump;`,
     this.crowd.add(b.x, b.y, b.z, show * 6, SHIRTS[6]!, 0, 0.62, 0, SHIRTS[6]!);
   }
 
+  /** Everybody who might be in the street, and what is always so of each: worked out once a match. */
+  private fans(g: Ground, st: Street, most: number): Fan[] {
+    const { m, shirts } = g;
+    const out: Fan[] = [];
+    for (let i = 0; i < most; i++) {
+      const r = (k: number) => hash2(i, k, m.kickOff);
+      const theirs = r(1) < 0.2;
+      const s = st.from + (st.to - st.from) * r(3);
+      const v = (r(4) * 2 - 1) * (st.half - 2);
+      const gate = GATES[Math.floor(r(5) * 4)]!;
+      out.push({
+        shirt: theirs ? shirts.away : r(2) < 0.72 ? shirts.home : shirts.trim,
+        scarf: theirs ? shirts.awayTrim : shirts.trim,
+        s,
+        v,
+        at: onStreet(this.world, st, s, v),
+        door: this.onGround(g, gate + (r(6) - 0.5) * 4, FRONT - 1, 0.1),
+        pace: PACE * (0.6 + 0.5 * r(7)),
+        stay: 20 + 60 * r(8),
+        when: r(9),
+        yaw: r(10) * 6.28,
+        size: 0.95 + r(11) * 0.12,
+        hop: r(12) < 0.4 ? 0.14 : 0.03,
+      });
+    }
+    return out;
+  }
+
   /** Down the street with their flags, in at the gates before it and out of them after. */
   private supporters(g: Ground, t: number, still: boolean, quality: FestivalQuality): void {
     const st = g.street;
-    const { m, shirts } = g;
+    const { m } = g;
     if (!st) return;
     const out = t > m.until;
     const most = Math.min(200, Math.round(quality.crowd * 0.55));
@@ -582,6 +610,11 @@ transformed.y += jump;`,
           (1 - 0.85 * smooth(m.kickOff - 14, m.kickOff + 4, t))
         : 0.14;
     const n = Math.round(most * busy);
+    const ground = this.world.terrainVersion;
+    if (g.fans?.length !== most || g.fansOn !== ground) {
+      g.fans = this.fans(g, st, most);
+      g.fansOn = ground;
+    }
     // Whatever was on the street when it closed, or may still use it, is let through.
     const through: number[] = [];
     for (const v of this.flow?.movers ?? []) {
@@ -589,30 +622,23 @@ transformed.y += jump;`,
       if (l?.seg === st.seg) through.push(l.s0 + Math.sign(l.s1 - l.s0) * v.t);
     }
     for (let i = 0; i < n; i++) {
-      const r = (k: number) => hash2(i, k, m.kickOff);
-      const theirs = r(1) < 0.2;
-      const shirt = theirs ? shirts.away : r(2) < 0.72 ? shirts.home : shirts.trim;
-      const scarf = theirs ? shirts.awayTrim : shirts.trim;
-      const s0 = st.from + (st.to - st.from) * r(3);
-      let v0 = (r(4) * 2 - 1) * (st.half - 2);
+      const fan = g.fans[i]!;
+      const { door, pace, stay, shirt, scarf } = fan;
+      let v0 = fan.v;
       for (const s of through) {
-        const near = Math.abs(s - s0);
+        const near = Math.abs(s - fan.s);
         if (near < 15) v0 += (Math.sign(v0 || 1) * (st.half + 0.9) - v0) * smooth(15, 8, near);
       }
-      const gate = GATES[Math.floor(r(5) * 4)]!;
-      const far = onStreet(this.world, st, s0, v0);
-      const door = this.onGround(g, gate + (r(6) - 0.5) * 4, FRONT - 1, 0.1);
+      const far = v0 === fan.v ? fan.at : onStreet(this.world, st, fan.s, v0);
       const d = Math.hypot(door.x - far.x, door.z - far.z);
-      const pace = PACE * (0.6 + 0.5 * r(7));
-      const stay = 20 + 60 * r(8);
       const round = stay + d / pace;
-      const at = ((t + r(9) * round) % round) - stay;
+      const at = ((t + fan.when * round) % round) - stay;
       let x = far.x;
       let z = far.z;
       let { y } = far;
-      let yaw = r(10) * 6.28 + (still ? 0 : Math.sin(t * 0.06 + i) * 0.5);
-      let size = 0.95 + r(11) * 0.12;
-      let up = still ? 0 : Math.abs(Math.sin(t * 0.9 + i * 1.7)) * (r(12) < 0.4 ? 0.14 : 0.03);
+      let yaw = fan.yaw + (still ? 0 : Math.sin(t * 0.06 + i) * 0.5);
+      let { size } = fan;
+      let up = still ? 0 : Math.abs(Math.sin(t * 0.9 + i * 1.7)) * fan.hop;
       if (at > 0) {
         const k = Math.min(1, (at * pace) / d);
         const u = out ? 1 - k : k;

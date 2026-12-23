@@ -10,7 +10,7 @@ const VERSION = '__VERSION__';
 const FILES = __FILES__;
 /**
  * Files kept only once the game first asks for them (M49: a phone's data): the scenarios' and the
- * lessons' towns. Each is kept from its first download, and carried over to the next version.
+ * lessons' towns, and the workers few games need. Each is kept from its first download, and carried over to the next version.
  */
 const EXTRAS = new Set(__EXTRAS__.map((f) => new URL(f, self.location).href));
 const CACHE = `citybloom-${VERSION}`;
@@ -69,7 +69,16 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data === 'skipWaiting') void self.skipWaiting();
   else if (event.data === 'version') event.source?.postMessage({ version: VERSION });
+  else if (typeof event.data?.keep === 'string') event.waitUntil(keepNow(event.data.keep));
 });
+
+/** An extra wanted offline before it is first used (`AppUpdates.keep`): one of the build's files, by its name. */
+async function keepNow(name) {
+  const cache = await caches.open(CACHE);
+  for (const url of EXTRAS)
+    if (url.includes(`/assets/${name}-`) && !(await cache.match(url)))
+      await cache.add(url).catch(() => undefined);
+}
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;

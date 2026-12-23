@@ -7,7 +7,8 @@ import { prefersReducedMotion } from '../client/settings';
 import { touchScreen, touchWords } from '../client/touchWords';
 import type { ScenarioSummary } from '../sim/systems/scenario';
 import { formatMoney, useGame, useGameUpdates } from './hooks';
-import { ChallengeEnd, ChallengeFacts, weekName } from './Challenge';
+import { ChallengeEnd, ChallengeFacts } from './Challenge';
+import { weekName } from './menus/ChallengeCard';
 import { IconBack, IconTick, IconTrophy } from './icons';
 import { MenuScreen } from './menus/kit';
 import {

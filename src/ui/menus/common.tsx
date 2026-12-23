@@ -2,7 +2,7 @@ import { isIOS } from '../../client/platform';
 import { deviceMemory, tooBigFor } from '../../client/memoryBudget';
 import { currentDevice } from '../../client/graphicsCheck';
 import { type Game } from '../../game';
-import { weekName } from '../Challenge';
+import { weekName } from './ChallengeCard';
 import { useEffect, useState } from 'preact/hooks';
 import { dateOf, formatDate } from '../../sim/time';
 import {

@@ -31,6 +31,7 @@ import type { FrameDiff } from '../sim/protocol';
 import type { StickerFacts } from '../sim/systems/stickerFacts';
 import { dateOf, hourOfDay } from '../sim/time';
 import type { LifePart } from './cityLife';
+import { STICKERS_KEY } from './looksWorn';
 
 export interface StickerRecord {
   /** Won: the sticker's id → when (ms since 1970). */
@@ -49,7 +50,6 @@ export interface StickerRecord {
   untold?: string[];
 }
 
-const KEY = 'citybloom.stickers';
 /** The `stickers` query is asked no oftener than this (ms). */
 const ASK_MS = 10_000;
 /** What counts as a while: riding along, in a storm, and in a room together (s). */
@@ -195,7 +195,7 @@ export class StickerBook implements LifePart {
   /** The book as this browser has it now (another tab may have stuck one in). */
   private load(): void {
     try {
-      this.record = cleanStickers(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+      this.record = cleanStickers(JSON.parse(localStorage.getItem(STICKERS_KEY) ?? 'null'));
     } catch {
       // No storage (private browsing, a test in Node), or a record that isn't JSON: an empty book.
     }
@@ -204,7 +204,7 @@ export class StickerBook implements LifePart {
   /** Keep it, with whatever another tab has stuck in meanwhile. */
   private write(): void {
     try {
-      const there = cleanStickers(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+      const there = cleanStickers(JSON.parse(localStorage.getItem(STICKERS_KEY) ?? 'null'));
       const mine = this.record;
       for (const [id, at] of Object.entries(there.won))
         if (mine.won[id] === undefined || at < mine.won[id]) {
@@ -219,7 +219,7 @@ export class StickerBook implements LifePart {
         const both = PAGE_SETS[k].filter((x) => mine.seen?.[k]?.includes(x) || there.seen?.[k]?.includes(x));
         if (both.length) (mine.seen ??= {})[k] = both;
       }
-      localStorage.setItem(KEY, JSON.stringify(mine));
+      localStorage.setItem(STICKERS_KEY, JSON.stringify(mine));
     } catch {
       // The book lasts as long as the page.
     }

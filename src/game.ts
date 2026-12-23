@@ -58,8 +58,8 @@ import {
   type CheckResult,
 } from './client/graphicsCheck';
 import { DEFAULT_FOV, type PhotoView } from './render/renderer';
-import { pickTip, type Tip } from './client/tutorial';
-import { TutorialRunner } from './client/tutorialRunner';
+import type { Tip } from './client/tutorial';
+import type { TutorialRunner } from './client/tutorialRunner';
 import {
   barsClassWith,
   besideClass,
@@ -79,9 +79,12 @@ import {
   type CityPort,
   type RegionLinkOptions,
 } from './net/regionLink';
-import { P2PHost, p2pConnect, wallClock } from './net/p2p';
+import { WAR_PICTURE } from './render/warScene';
+import { hostingKit } from './net/hub';
+import { p2pConnect, wallClock } from './net/p2p';
+import type { P2PHost } from './net/p2pHost';
 import { webSocketLink, type Link } from './net/link';
-import { RegionRoom, MemoryRegionStore, type RegionMeta } from '../relay/region';
+import type { RegionMeta, RegionRoom } from '../relay/region';
 import { codeKind, formatInvite, inviteProblem, makeCode, makeKey, parseInvite } from '../relay/protocol';
 import type { RegionGift, RegionReport } from './sim/systems/region';
 import { RegionOps, resolveOp } from './client/ops';
@@ -234,6 +237,9 @@ export function applyUiScale(scale: number): void {
 /** Full-screen menus: the main menu and new-game screen, the pause menu and the screens inside it. */
 /** The main menu's sub-menus (Menu tidy). */
 export type MenuSub = 'play' | 'multiplayer' | 'create';
+
+/** A city's page beyond the menu's (`src/late/town.ts`). */
+type Town = typeof import('./late/town');
 
 export type Screen =
   | 'main'
@@ -465,7 +471,7 @@ export class Game {
     renderer.disasters.onImpact = () => this.audio?.play('boom');
     // The atom bomb's end, as the page shows it (M40 step 11b): a landing's boom and the wind after it,
     // or the dome taking it, each once, with the flash.
-    renderer.atom.onBlast = (stopped) => {
+    renderer.onBlast = (stopped) => {
       for (const s of blastSounds(stopped))
         if (s.delay) setTimeout(() => this.audio?.play(s.name), s.delay);
         else this.audio?.play(s.name);
@@ -476,11 +482,11 @@ export class Game {
     };
     // The atom bomb in the sky (M40 step 11b): the countdown card's "Look at the missile".
     this.atomUi.missile = {
-      available: () => renderer.atom.canLook,
+      available: () => !!renderer.war?.atom.canLook,
       look: () => {
         // (Following a friend's camera in a shared city would take the view straight back.)
         this.following = 0;
-        renderer.atom.look(renderer.controller);
+        renderer.war?.atom.look(renderer.controller);
         this.notify();
       },
     };
@@ -524,7 +530,7 @@ export class Game {
 
   notify(): void {
     // What the tutorial waits for is noted as it opens, not at the next two-second check (phase 6 end).
-    // (Absent while the constructor runs.)
+    // (Absent while the constructor runs, and on the main menu.)
     this.tutorial?.noteSeen();
     this.listeners.forEach((l) => l());
   }
@@ -1170,6 +1176,7 @@ export class Game {
         if (!url) throw new Error("Online regions aren't set up yet: start one on this computer instead");
         connect = () => webSocketLink(`${url}/region/${code}?create=1`);
       } else {
+        const { MemoryRegionStore, P2PHost, RegionRoom } = await hostingKit();
         const hub = new RegionRoom(code, 'p2p', new MemoryRegionStore(), { now: wallClock });
         this.regionHost = new P2PHost(code, key!, signalling(), null, hub);
         await this.regionHost.listen();
@@ -1417,6 +1424,7 @@ export class Game {
         if (!url) throw new Error("Online matches aren't set up yet: start one in this browser instead");
         connect = () => webSocketLink(`${url}/region/${code}${again ? '' : '?create=1'}`);
       } else {
+        const { MemoryRegionStore, P2PHost, RegionRoom } = await hostingKit();
         const store = new MemoryRegionStore();
         if (again?.hub) store.meta = again.hub as RegionMeta;
         const hub = new RegionRoom(
@@ -2157,7 +2165,7 @@ export class Game {
       } else if (e.kind === 'achievement') {
         const a = ACHIEVEMENTS[e.id];
         // (A sticker the book hasn't got is the news: this notice is only kept.)
-        const say = !(a && this.life.stickers.willStick(a.id));
+        const say = !(a && this.life.stickers?.willStick(a.id));
         if (a) this.notice(`achievement:${a.id}`, `Achievement: ${a.name}. ${a.blurb}`, 'ok', undefined, say);
       } else if (e.kind === 'disaster') this.disasterNotice(e.id);
       else if (e.kind === 'disasterOver' && e.info) this.disasterReport(e.info);
@@ -2240,7 +2248,7 @@ export class Game {
         // (An old card from the last bomb makes way for the countdown.)
         this.atomUi.dismissAfter();
       } else if (e.kind === 'bombLanded') {
-        // (Its sounds come with its flash, when the display clock reaches the landing: `renderer.atom.onBlast`.)
+        // (Its sounds come with its flash, when the display clock reaches the landing: `renderer.onBlast`.)
       } else if (e.kind === 'bombStopped') {
         this.notice(
           `bomb:${e.id}`,
@@ -3142,7 +3150,17 @@ export class Game {
   }
 
   /** The first-city tutorial (M42): its cards, pauses, camera moves and first-problem lessons. */
-  readonly tutorial: TutorialRunner = new TutorialRunner(this);
+  tutorial!: TutorialRunner;
+  /** Which tip's moment has come (`tutorial.ts`). */
+  private pickTip!: Town['pickTip'];
+
+  /** What a city's page has and the menu hasn't: the people, the paper and the stickers, and who teaches. */
+  bringTown(town: Pick<Town, 'People' | 'Paper' | 'StickerBook' | 'TutorialRunner' | 'pickTip'>): void {
+    this.life.bring(town);
+    this.tutorial = new town.TutorialRunner(this);
+    this.pickTip = town.pickTip;
+  }
+
   /** What the tutorial has seen the player open: the budget, the advisors, a coverage map. */
   get tutorialSaw(): Set<string> {
     return this.tutorial.saw;
@@ -3169,7 +3187,7 @@ export class Game {
     this.tutorial.start();
   }
   tutorialCard() {
-    return this.tutorial.card();
+    return this.tutorial?.card() ?? null;
   }
   tutorialNext(): void {
     this.tutorial.next();
@@ -3209,11 +3227,11 @@ export class Game {
 
   /** Advance past tutorial steps the player has already done; show a tip whose moment has come. */
   private checkGuidance(): void {
-    if (this.mode !== 'play') return;
+    if (this.mode !== 'play' || !this.tutorial) return;
     this.tutorial.check();
     // Tips wait for the tutorial, and come one at a time.
     if (!this.settings.tips || this.settings.tutorialStep >= 0 || this.tutorial.card()) return;
-    const tip = pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
+    const tip = this.pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
     if (tip === this.tip) return;
     this.tip = tip;
     if (tip && !this.settings.seenTips.includes(tip.id))
@@ -3454,12 +3472,21 @@ export class Game {
   private warModels(): void {
     if (this.warAsked || !this.world.stats?.war) return;
     this.warAsked = true;
+    // What fights its battles away from home, for playing it offline (M15).
+    this.updates.keep('battleWorker');
     void loadWarModels().then(({ models }) => {
       if (models) this.renderer.civics.redraw((def) => CIVIC.get(def)?.category === 'military');
     });
   }
 
-  /** Called every animation frame. */
+  /** What draws a war (`WAR_PICTURE`): brought as it opens or comes on, or a battle is watched. */
+  warPicture(): void {
+    if (this.renderer.war || !(this.world.stats?.war || this.viewing || this.world.battle)) return;
+    const { here } = WAR_PICTURE;
+    if (here) this.renderer.bringWar(here.WarPicture);
+    else void WAR_PICTURE.load();
+  }
+
   /** The display tick the atom bomb's beats were last read at (M40 step 11b), and when the fallout's tint was last asked for. */
   private atomBeatAt = -1;
   /** The bomb in the air the siren is sounding for (its warning tick), and when it last sounded (real ms). */
@@ -3504,7 +3531,7 @@ export class Game {
     if (!a?.fallout || !tint) {
       if (this.atomTintAt > -Infinity) {
         this.atomTintAt = -Infinity;
-        this.renderer.atom.setRadiation(null);
+        this.renderer.war?.atom.setRadiation(null);
       }
       return;
     }
@@ -3514,7 +3541,7 @@ export class Game {
     void this.client
       .query<OverlayResult>({ type: 'overlay', map: 'radiation' })
       .then((r) => {
-        if (this.world.stats.war?.atom?.fallout) this.renderer.atom.setRadiation(r.values);
+        if (this.world.stats.war?.atom?.fallout) this.renderer.war?.atom.setRadiation(r.values);
       })
       .catch(() => {})
       .finally(() => {
@@ -3613,6 +3640,7 @@ export class Game {
     this.fps = this.fps * 0.9 + (1 / Math.max(dt, 1e-4)) * 0.1;
     const t0 = performance.now();
     const w = this.world;
+    this.warPicture();
     if (this.speed > 0) {
       const next = w.displayTick + dt * SPEED_TICKS_PER_SECOND[this.speed];
       w.displayTick = Math.min(next, w.stats.tick + 8);
@@ -3644,10 +3672,10 @@ export class Game {
     this.editor?.update();
     // The city's forces wear its player's colour; a shared city's wear the host's, so every player
     // sees the same (M34). Looked up once a second.
-    if (w.forces && now - this.ownerAt > 1000) {
+    const units = this.renderer.war?.units;
+    if (units && w.forces && now - this.ownerAt > 1000) {
       this.ownerAt = now;
       const host = this.net?.session.players.find((p) => p.host);
-      const units = this.renderer.units;
       // (In a region, the colour the region has it by, which may not be the one asked for.)
       const mine = this.region?.view?.cities.find((c) => c.slot === this.region!.slot)?.color;
       units.owner = this.net ? (host?.color ?? 0) : (mine ?? storedProfile()?.color ?? 0);

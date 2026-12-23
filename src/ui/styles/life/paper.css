@@ -417,6 +417,15 @@
 }
 
 /* ——— The stand ——— */
+/* An issue that waits for its words to download. */
+.paper-held {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  font-size: var(--font-size-sm);
+}
+
 .paper-stand {
   flex: none;
   padding-top: var(--space-2);

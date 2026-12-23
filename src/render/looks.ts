@@ -1,7 +1,7 @@
 /**
  * The looks the sticker book unlocks (City Life, feature 5): what the player's own screen draws in place of
  * the game's lamps, benches, cars, buses and roofs, and a flag for the town. What there is to wear and the
- * sticker each comes with are `LOOKS` in `src/data/stickers.ts`; here is what each looks like.
+ * sticker each comes with are `LOOKS` in `src/data/looks.ts`; here is what each looks like.
  *
  * Nothing here is known to the sim or to anybody else's screen. The sticker book says what is worn
  * (`wearLooks`), and each renderer asks as it draws, building again only when `lookVersion` has moved. A
@@ -10,7 +10,7 @@
  * With nothing worn, everything is drawn exactly as it was before there were looks.
  */
 import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry, Vector4 } from 'three';
-import type { LookKind } from '../data/stickers';
+import type { LookKind } from '../data/looks';
 import { ModelBuilder, type ModelData } from './assets/builder';
 
 let worn: Readonly<Partial<Record<LookKind, string>>> = {};

@@ -30,6 +30,7 @@ import {
   type AdminAction,
   type Speed,
   playerColor,
+  MAX_CLOCK_STEP,
 } from './protocol';
 import { may, roomRefusal, setPerms, type SharedRules } from '../src/sim/rules';
 import { checkCommand } from '../src/sim/commandCheck';
@@ -179,8 +180,7 @@ interface Incoming {
   from: number;
 }
 
-/** How far the pacer may move time in one message (30 game minutes). */
-export const MAX_CLOCK_STEP = 30 * 60;
+export { MAX_CLOCK_STEP };
 /** A joining player is in step once within this many ticks of the frontier (the city keeps moving). */
 const CAUGHT_UP = 120;
 /**

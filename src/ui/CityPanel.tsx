@@ -13,7 +13,9 @@ import { IconCity, IconTrophy } from './icons';
 import { percent } from '../data/percent';
 import { lifeReady } from '../data/cityLife';
 import { FestivalsTab, useFestivals } from './Festivals';
-import { BookLink } from './Stickers';
+import { PANELS, piece } from './parts';
+
+const BookLink = piece(PANELS, (p) => p.BookLink);
 
 type Tab = 'progress' | 'policies' | 'festivals' | 'election' | 'achievements';
 const TABS: { id: Tab; name: string }[] = [

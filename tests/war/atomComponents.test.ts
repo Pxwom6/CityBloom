@@ -320,7 +320,7 @@ describe('M40 step 11 review: the stylesheet', () => {
     expect(tip).toMatch(/top:\s*auto/);
     expect(tip).toMatch(/bottom:\s*calc\(var\(--toolbar-height\)/);
     // The card comes before the tip in the page, which is what the sibling selector reads.
-    const app = readFileSync('src/ui/App.tsx', 'utf8');
+    const app = readFileSync('src/ui/TownApp.tsx', 'utf8');
     expect(app.indexOf('<AtomCountdown />')).toBeGreaterThan(-1);
     expect(app.indexOf('<AtomCountdown />')).toBeLessThan(app.indexOf('<TipCard />'));
   });

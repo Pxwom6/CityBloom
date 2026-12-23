@@ -26,9 +26,16 @@ const SKIP = [
 
 /**
  * Files the offline copy keeps only once they're first used (M49: a phone's data): the scenarios'
- * starting cities, the lessons' towns and the Workshop's style sheet (M47), most of the download otherwise and most never opened.
+ * starting cities, the lessons' towns and the Workshop's style sheet (M47), most of the download otherwise and most never opened;
+ * and the two workers that are the whole city's rules once more, for those who need them: battles away from
+ * home (a page at war keeps that one at once, `AppUpdates.keep`), and checking the weekly board's best runs.
  */
-export const EXTRAS = [/^scenarios\//, /^lessons\//, /^workshop\//];
+export const EXTRAS = [
+  /^scenarios\//,
+  /^lessons\//,
+  /^workshop\//,
+  /^assets\/(battleWorker|runCheckWorker)-[\w-]+\.js$/,
+];
 
 /** What a first visit downloads, gzipped as Pages sends it (bytes): every file but the extras. */
 export function firstDownload(out: string, files: string[]): number {

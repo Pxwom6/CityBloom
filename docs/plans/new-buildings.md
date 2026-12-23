@@ -336,6 +336,54 @@ All 24, on their own shelf of 32 pieces (`src/models/kit/shelves/civic.ts`, ids 
   `scripts/dev/civicshots.ts` shoots each from every side, with its add-ons (`clinic+ward`), close to one of them (`#1`),
   at a stage of building (`convention@1`), or old beside new (`--sheet`).
 
+### Batch 10c, transport, digging and the big projects, as made
+
+All 15, on their own shelf of 43 pieces (`src/models/kit/shelves/transport.ts`, ids starting `move_`). Pictures:
+`transport-sheet.jpg`, `transport-street.jpg`, `transport-night.jpg`, `transport-above.jpg` and, by its railway, its
+sea, its planes and its crowd, `transport-in-the-game.jpg`, in `docs/screenshots/new-buildings/`.
+
+| Building | How a child knows it | Old file | New file | Budget | Old skyline | New |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bus depot | the depot is a giant bus | 912 | 902 | 2,000 | 244 | 312 |
+| Its extra bay | a little bus beside it | 144 | 378 | 400 | 76 | 44 |
+| Railway station | great glass arch, clock | 1,136 | 2,452 | 2,500 | 376 | 487 |
+| Tram depot | roundhouse with a turntable | 1,052 | 1,840 | 2,500 | 418 | 536 |
+| Rail freight terminal | yellow crane, giant magnet | 1,008 | 1,686 | 3,500 | 483 | 558 |
+| Freight hub | a pile of parcels | 1,092 | 2,032 | 2,500 | 450 | 566 |
+| Airport | gull's wings, candy tower | 3,004 | 4,776 | 8,000 | 1,768 | 2,286 |
+| Seaport | cranes, lighthouse, giant fish | 2,304 | 5,616 | 6,000 | 1,531 | 1,930 |
+| Public works depot | workshop under a hard hat | 1,108 | 1,943 | 2,000 | 608 | 738 |
+| Ore mine | red winding tower, crystals | 876 | 2,173 | 2,500 | 378 | 487 |
+| Oil well | a nodding donkey, really | 580 | 988 | 1,000 | 374 | 252 |
+| Research park | bubbles and a bubble wand | 1,620 | 2,075 | 3,500 | 811 | 1,054 |
+| City stadium | a gold crown | 5,112 | 4,012 | 6,000 | 3,722 | 3,268 |
+| Launch complex | toy rocket, red tower | 2,716 | 3,382 | 6,000 | 1,943 | 2,039 |
+| Sky needle | saucer on a light beam | 1,512 | 2,500 | 4,000 | 1,234 | 1,532 |
+| Together | | 24,176 | 36,755 | 52,400 | 14,416 | 16,089 |
+
+Close up they come to 36,801 (21,003 before), from afar to 32,964 (17,145). None passes 1.3 times its old skyline.
+
+- **Eight wait for the packer**, wider than 48 m a side: research park 56 × 40, freight hub 56 × 48, station 64 × 20,
+  rail freight 72 × 36, launch complex 112 × 112, stadium 120 × 96, seaport 200 × 90, airport 300 × 130. The last two
+  are past 144 m too. They are in `src/models/recipes/wide/`; the longest is under 5 KB.
+- **What drives through them** is held by `tests/kitTransport.test.ts`, against the game's own numbers: every plane from
+  the runway to its gate and out (its real shape, every second tick), the crowd's feet on the stadium's steps, the four
+  lamps, the four gates, the pitch, the rocket's way up. The game moves people and planes by those numbers, not by
+  the model, so a change to either has to look at the other.
+- The railway runs along the station's front and the terminal's back, outside both sites, so nothing there can stand
+  in a train's way. Trams never enter their depot: its turntable and trams are the model's own.
+- **By name:** `rocket` (held back until the last stage), `pumpjack_beam` (the donkey's body and head: nothing nods it
+  yet, but it is ready), `smoke_stack`, and `quay`, the one part that may go below the ground, down to the sea bed.
+- **The bus bay needs its corner empty and no door looking at it:** a door keeps 9 m before it clear, and one in the
+  bus's tail made the game shrink the bay.
+- Three buildings are their own sign (a bus, a hat, a donkey) and have few walls to put windows in: they light up by
+  bands, shop panes and lamps, which `tests/kitRecipes.test.ts` counts for them. `move_yard_lamp` is lit every night.
+- A tower striped round reads as a sock, and glass throws no shadow, so its shadow was a ladder. The needle is a solid
+  stem with glass laid on it in strips: a beam of light by night, and one plain shadow.
+- Whatever is small but shows as a colour (cars in a car park, bars on a glass wall) needs its own plain version for the
+  skyline, or the car park empties and the wall turns to a blue slab as a player zooms out.
+- `civicstreet.mjs --look` takes a seventh number, how far down its window the picture starts, to fit a tower in.
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

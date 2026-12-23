@@ -1,7 +1,7 @@
 // Dev (new buildings): a town centre with the city's own buildings in it (services, schools, parks and sights, with
 // their add-ons), among homes and shops on real streets, photographed through the game.
 // Usage: node scripts/dev/civicstreet.mjs outDir [--dist dist-next] [--views street,above,night,…] [--port 4411]
-//        [--size 1600x1000] [--name civic] [--town town.json] [--look x,z,yaw,pitch,distance,hour]
+//        [--size 1600x1000] [--name civic] [--town town.json] [--look x,z,yaw,pitch,distance,hour,top]
 //        `--town` reads other streets: [{ z, north, south, from }], each side a row of buildings with a space between:
 //        a home or shop and which of its paints ("C111:1"), a civic building with its add-ons ("police+patrolWing"),
 //        or `_8` for 8 m left free
@@ -74,8 +74,8 @@ const VIEWS = {
 };
 const own = flag('look');
 if (own) {
-  const [x, z, yaw, pitch, distance, hour = 13] = own.split(',').map(Number);
-  VIEWS.look = { x, z, yaw, pitch, distance, hour };
+  const [x, z, yaw, pitch, distance, hour = 13, top] = own.split(',').map(Number);
+  VIEWS.look = { x, z, yaw, pitch, distance, hour, top };
 }
 const views = flag('views', own ? 'look' : 'street,above,night').split(',');
 const lean = (d) => {

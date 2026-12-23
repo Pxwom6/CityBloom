@@ -961,6 +961,7 @@ export const smallCar = piece({
             box(t, e * x - w, e * x + w, 0, s * 0.17, z * f - s * 0.085, z * f + s * 0.085, ['y-']);
       });
     });
+    afar(m, () => m.part('car_body', o.skin, (t) => box(t, -x, x, 0, s * 0.33, -z, z, ['y-'])));
   },
 });
 
@@ -2224,6 +2225,21 @@ export const gull = piece({
       quad(t, v(a, 0), v(b, 0), v(b, b[2]! - dip), v(a, a[2]! + dip));
       quad(t, v(e, 0), v(c, 0), v(c, c[2]! + dip), v(e, e[2]! - dip));
     });
+    const bandRound = (t: Tris) => {
+      const [y0, y1] = [h * 0.26, h * 0.31];
+      for (let i = 0; i + 1 < way.length; i++) {
+        // (Its two ends stop a hand short of the corners.)
+        const cut = (p: number[], q: number[], end: boolean) =>
+          end ? p.map((u, k) => u + (q[k]! - u) * 0.04) : p;
+        const last = i + 2 === way.length;
+        const a = cut(front[i]!, front[i + 1]!, i === 0);
+        const b = cut(front[i + 1]!, front[i]!, last);
+        const c = cut(back[i]!, back[i + 1]!, i === 0);
+        const g = cut(back[i + 1]!, back[i]!, last);
+        quad(t, v(b, y0, -0.12), v(a, y0, -0.12), v(a, y1, -0.12), v(b, y1, -0.12));
+        quad(t, v(c, y0, 0.12), v(g, y0, 0.12), v(g, y1, 0.12), v(c, y1, 0.12));
+      }
+    };
     near(m, () => {
       const e = h * 0.022;
       stays(m, 'hall_post', o.post, (t) => {
@@ -2242,21 +2258,26 @@ export const gull = piece({
               ['y-'],
             );
       });
-      stays(m, 'hall_band', o.post, (t) => {
-        const [y0, y1] = [h * 0.26, h * 0.31];
-        for (let i = 0; i + 1 < way.length; i++) {
-          // (Its two ends stop a hand short of the corners.)
-          const cut = (p: number[], q: number[], end: boolean) =>
-            end ? p.map((u, k) => u + (q[k]! - u) * 0.04) : p;
-          const last = i + 2 === way.length;
-          const a = cut(front[i]!, front[i + 1]!, i === 0);
-          const b = cut(front[i + 1]!, front[i]!, last);
-          const c = cut(back[i]!, back[i + 1]!, i === 0);
-          const g = cut(back[i + 1]!, back[i]!, last);
-          quad(t, v(b, y0, -0.12), v(a, y0, -0.12), v(a, y1, -0.12), v(b, y1, -0.12));
-          quad(t, v(c, y0, 0.12), v(g, y0, 0.12), v(g, y1, 0.12), v(c, y1, 0.12));
-        }
+      stays(m, 'hall_band', o.post, bandRound);
+    });
+    // Across the city the same lines, painted on the glass.
+    afar(m, () => {
+      m.part('hall_post', o.post, (t) => {
+        const e = h * 0.03;
+        for (const [line, s] of [
+          [front, -1],
+          [back, 1],
+        ] as const)
+          for (const p of line.slice(1, -1)) {
+            const [a, b] = [
+              [p[0]! + s * e, p[1]!],
+              [p[0]! - s * e, p[1]!],
+            ];
+            const top = p[2]! - dip * 2;
+            quad(t, v(b, 0, s * 0.12), v(a, 0, s * 0.12), v(a, top, s * 0.12), v(b, top, s * 0.12));
+          }
       });
+      m.part('hall_band', o.post, bandRound);
     });
     // The bird itself: its back, its neck and head over the road, and its tail.
     const y = h * 0.56;

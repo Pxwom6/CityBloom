@@ -19,6 +19,8 @@ export const WAR_MODELS_DIR = 'assets/models/war';
  * never ships them: a build made with `MODELS_NEXT=1` draws each in place of the model of the same name.
  */
 export const NEXT_MODELS_DIR = 'assets/models/next';
+/** The war buildings among them (src/models/recipes/war): apart, as only a city with war on loads those. */
+export const NEXT_WAR_MODELS_DIR = 'assets/models/next/war';
 export const PROMPTS_DIR = 'docs/models';
 /** A batch of prompts: `PROMPTS.md` (the first), `PROMPTS-2.md`, `PROMPTS-3.md` …, and `PROMPTS-WAR.md`. */
 export const PROMPTS_NAME = /^PROMPTS(?:-(\d+|WAR))?\.md$/;
@@ -148,9 +150,14 @@ export interface WarModelBuild {
 /**
  * Check and convert the war models (phase 5, assets/models/war): the buildings on the building spec
  * with the war allowances (their sites from the game's data, or from PROMPTS-WAR.md for the ones it
- * doesn't have yet), the units on the unit spec. A model that fails is left out.
+ * doesn't have yet), the units on the unit spec. A model that fails is left out. `next` are the kit's war
+ * buildings (scripts/kit/war.ts), each in place of the model of its name.
  */
-export function buildWarModels(root = '.', dir = WAR_MODELS_DIR): WarModelBuild {
+export function buildWarModels(
+  root = '.',
+  dir = WAR_MODELS_DIR,
+  next: { reports: ModelReport[]; models: BakedModel[] } = { reports: [], models: [] },
+): WarModelBuild {
   const budgets = readBudgets(root);
   const files = modelFiles(join(root, dir));
   const { reports, models } = convertBuildings(
@@ -160,6 +167,14 @@ export function buildWarModels(root = '.', dir = WAR_MODELS_DIR): WarModelBuild 
     budgets,
     readWarSites(root),
   );
+  const over = <T>(list: T[], more: T[], key: (v: T) => string) => {
+    for (const v of more) {
+      const i = list.findIndex((w) => key(w) === key(v));
+      list[i < 0 ? list.length : i] = v;
+    }
+  };
+  over(reports, next.reports, (r) => r.file);
+  over(models, next.models, (m) => m.id);
   const unitReports: UnitReport[] = [];
   const units: BakedUnit[] = [];
   for (const f of files.filter(isUnitFile)) {

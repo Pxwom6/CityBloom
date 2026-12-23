@@ -80,6 +80,9 @@ export const COLOURS = {
   slime: '#a9d534',
   soot: '#3a3338',
   rust: '#b5583a',
+  // For the war buildings, kept as they are.
+  olive: '#7b8a2b',
+  drill: '#ccad4a',
 } as const;
 export type Colour = keyof typeof COLOURS;
 

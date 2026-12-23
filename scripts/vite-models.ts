@@ -6,7 +6,8 @@
 // The kit's buildings (src/models/recipes) go out as their recipes, in a third small file behind
 // `virtual:citybloom-designs`: the player's device makes the models itself (src/client/designs.ts), and the
 // models file holds only what has no recipe. Until they all go in, that is with `MODELS_NEXT=1`:
-//   MODELS_NEXT=1         the buildings with a recipe take the place of the models of their name
+//   MODELS_NEXT=1         the buildings with a recipe take the place of the models of their name; so do the
+//                         war buildings with one (src/models/recipes/war), ready made, in the war models file
 //   MODELS_NEXT=standins  every building does: those without a recipe get a stand-in, to measure with
 //   MODELS_MESHES=1       and either's buildings go in the models file ready made, to compare
 // In dev the files are built on request and the page reloads when a model is added or changed.
@@ -16,6 +17,7 @@ import { runnerImport, type Plugin, type ResolvedConfig } from 'vite';
 import { encodeModels } from '../src/models/codec';
 import { RECIPES_DIR, readRecipes } from './kit/recipes';
 import { standIns } from './kit/standins';
+import { WAR_RECIPES_DIR, buildWarDesigns, readWarRecipes } from './kit/war';
 import { buildDesigns, readSkylines } from './lib/designPipeline';
 import {
   MODELS_DIR,
@@ -48,10 +50,19 @@ interface Shipped {
 export function models(): Plugin {
   let config: ResolvedConfig;
   let cache: Promise<Shipped> | null = null;
-  let warCache: Built | null = null;
+  let warCache: Promise<Built> | null = null;
   const hashOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex').slice(0, 10);
 
   const built = (bytes: Uint8Array): Built => ({ bytes, hash: hashOf(bytes) });
+
+  /** The recipes one of scripts/kit's lists gathers, by file name. */
+  const recipeFiles = async (list: string): Promise<Record<string, unknown>> => {
+    const files = await runnerImport<{ default: Record<string, unknown> }>(
+      resolve(config.root, 'scripts/kit', list),
+      { root: config.root, logLevel: 'error' },
+    );
+    return Object.fromEntries(Object.entries(files.module.default).map(([f, r]) => [basename(f), r]));
+  };
 
   const build = async (): Promise<Shipped> => {
     const t0 = performance.now();
@@ -70,13 +81,7 @@ export function models(): Plugin {
       say('models', models.length, reports.length, bytes.length);
       return { models: built(bytes), designs: built(new Uint8Array(0)) };
     }
-    const files = await runnerImport<{ default: Record<string, unknown> }>(
-      resolve(config.root, 'scripts/kit/allRecipes.ts'),
-      { root: config.root, logLevel: 'error' },
-    );
-    const { recipes, problems } = readRecipes(
-      Object.fromEntries(Object.entries(files.module.default).map(([f, r]) => [basename(f), r])),
-    );
+    const { recipes, problems } = readRecipes(await recipeFiles('allRecipes.ts'));
     for (const p of problems) config.logger.warn(`models: ${p}`);
     const all = next === 'standins';
     const kit = buildDesigns(
@@ -108,16 +113,20 @@ export function models(): Plugin {
     return { models: built(old), designs: built(kit.bytes) };
   };
 
-  const buildWar = () => {
+  const buildWar = async (): Promise<Built> => {
     const t0 = performance.now();
-    const b = buildWarModels(config.root);
+    const next = process.env.MODELS_NEXT;
+    const kit =
+      next === '1' || next === 'standins' ? readWarRecipes(await recipeFiles('allWarRecipes.ts')) : null;
+    for (const p of kit?.problems ?? []) config.logger.warn(`war models: ${p}`);
+    const made = kit ? buildWarDesigns(kit.recipes, config.root) : undefined;
+    const b = buildWarModels(config.root, WAR_MODELS_DIR, made);
     for (const r of [...b.reports, ...b.unitReports])
       if (!r.ok) config.logger.warn(`war models: ${r.file} skipped (${r.errors.join('; ')})`);
     config.logger.info(
       `war models: ${b.models.length} of ${b.reports.length} buildings and ${b.units.length} of ${b.unitReports.length} units, ${(b.bytes.length / 1024).toFixed(0)} KB, ${(performance.now() - t0).toFixed(0)} ms`,
     );
-    warCache = { bytes: b.bytes, hash: hashOf(b.bytes) };
-    return warCache;
+    return built(b.bytes);
   };
 
   return {
@@ -132,7 +141,7 @@ export function models(): Plugin {
       if (id !== RESOLVED && id !== KIT_RESOLVED && id !== WAR_RESOLVED) return undefined;
       const b =
         id === WAR_RESOLVED
-          ? buildWar()
+          ? await (warCache ??= buildWar())
           : (await (cache ??= build()))[id === RESOLVED ? 'models' : 'designs'];
       if (!b.bytes.length) return `export default '';`;
       const name = id === WAR_RESOLVED ? 'war-models' : id === RESOLVED ? 'models' : 'designs';
@@ -147,6 +156,7 @@ export function models(): Plugin {
       const warDir = resolve(config.root, WAR_MODELS_DIR);
       server.watcher.add(dir);
       server.watcher.add(RECIPES_DIR);
+      server.watcher.add(WAR_RECIPES_DIR);
       server.middlewares.use((req, res, next) => {
         const what = /\/__(war-models|models|designs)\.bin/.exec(req.url ?? '')?.[1];
         if (!what) return next();
@@ -155,7 +165,7 @@ export function models(): Plugin {
           res.setHeader('Cache-Control', 'no-store');
           res.end(Buffer.from(b.bytes));
         };
-        if (what === 'war-models') return send(warCache ?? buildWar());
+        if (what === 'war-models') return void (warCache ??= buildWar()).then(send, next);
         (cache ??= build()).then((s) => send(what === 'models' ? s.models : s.designs), next);
       });
       // What the check reads besides the models: the budgets (every batch of prompts), and the
@@ -175,13 +185,14 @@ export function models(): Plugin {
         const model = (glb && !warModel && dirname(file) === dir) || dirname(file) === RECIPES_DIR;
         const prompt = dirname(file) === prompts && PROMPTS_NAME.test(basename(file));
         const both = prompt || file.startsWith(data + sep);
-        if (!model && !warModel && !both) return;
+        const war = warModel || dirname(file) === WAR_RECIPES_DIR;
+        if (!model && !war && !both) return;
         if (model || both) {
           cache = null;
           reload(RESOLVED);
           reload(KIT_RESOLVED);
         }
-        if (warModel || both) {
+        if (war || both) {
           warCache = null;
           reload(WAR_RESOLVED);
         }

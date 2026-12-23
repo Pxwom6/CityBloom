@@ -1,0 +1,23 @@
+{
+  "airfield": 1762,
+  "antiair": 604,
+  "armsfactory": 792,
+  "atomsilo": 1440,
+  "barracks": 434,
+  "blackouttower": 2010,
+  "bunker": 154,
+  "coastalgun": 283,
+  "domeshield": 1624,
+  "enrichment": 956,
+  "expressgate": 1454,
+  "interceptor": 490,
+  "militaryhq": 878,
+  "militarylab": 1292,
+  "navalyard": 974,
+  "provingground": 747,
+  "radar": 736,
+  "shelter": 222,
+  "shieldgen": 544,
+  "spyagency": 714,
+  "vehicledepot": 492
+}

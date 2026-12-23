@@ -5,6 +5,7 @@
 // Usage: node scripts/dev/unitshot.mjs outDir   (after npm run build:test)
 // Env: ONLY=overview,barracks,drill,depot,pad,patrol,airfield,flying,heli,naval,sailing,night,gallery,dots
 //      QUALITY=medium (low|medium|high), PORT=4391, SEED=port, GPU=1 (a real Chrome window on the GPU)
+//      METAL=1 (a Mac's GPU without a window), CLEAN=1 (no interface over the pictures), SIZE=960x600
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -39,12 +40,15 @@ const browser = await chromium.launch(
           '--window-position=0,0',
         ],
       }
-    : { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] },
+    : process.env.METAL
+      ? { args: ['--use-angle=metal'] }
+      : { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] },
 );
 const t0 = Date.now();
 const log = (...a) => console.log(`[warshot ${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a);
 try {
-  const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+  const [width, height] = (process.env.SIZE ?? '960x600').split('x').map(Number);
+  const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -270,6 +274,7 @@ try {
   await page.evaluate(() => window.__game.setSettings({ tips: false }));
   const gotIt = page.getByText('Got it');
   if (await gotIt.isVisible()) await gotIt.click();
+  if (process.env.CLEAN) await page.addStyleTag({ content: '#ui { display: none !important; }' });
   await daylight();
   const hq = civ('militaryhq');
   if (want('overview') && hq)
@@ -367,6 +372,8 @@ try {
     if (want('naval')) {
       await until('parked', (u) => u.kind === 'patrolboat');
       await snap('naval', { x: nav.x, z: nav.z, distance: 150, yaw: Math.PI - nav.angle, tilt: 0.05 });
+      if (process.env.CLEAN)
+        await snap('harbour', { x: nav.x, z: nav.z, distance: 175, yaw: Math.PI - nav.angle - 0.5, tilt: 0 });
     }
     if (want('sailing')) {
       const list = await until('sailing', () => true, 30, 120);

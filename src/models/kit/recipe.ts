@@ -237,8 +237,9 @@ function unseen(parts: KitPart[]): KitPart[] {
     const kept: Tris = [];
     const t = p.tris;
     for (let k = 0; k < t.length; k += 9) {
-      const down = t[k + 1]! < 0.02 && t[k + 4]! < 0.02 && t[k + 7]! < 0.02;
-      if (down) continue;
+      // (What lies well below the ground, a dry dock's floor or a ramp, is seen from above.)
+      const lies = [1, 4, 7].every((c) => t[k + c]! < 0.02 && t[k + c]! > -0.25);
+      if (lies) continue;
       // The space just in front of the face, at each corner.
       const ux = t[k + 3]! - t[k]!;
       const uy = t[k + 4]! - t[k + 1]!;

@@ -39,14 +39,14 @@ const SKINS = ['accent', 'awning', 'sign', 'metal', 'trim', 'wood', 'roof', 'wal
  * versions leave out a `tile` whatever its size, where they would keep any other part that a roof seems to
  * rest on (src/models/bake.ts).
  */
-const FINE = 'tile';
+export const FINE = 'tile';
 
 // ---------------------------------------------------------------- shapes
 
-type Axis = 'x' | 'y' | 'z';
+export type Axis = 'x' | 'y' | 'z';
 
 /** Triangles turned so that what stood up along y lies along an axis (a turn, so nothing is turned inside out). */
-function laid(t: Tris, from: Tris, axis: Axis, at: V3 = [0, 0, 0]): void {
+export function laid(t: Tris, from: Tris, axis: Axis, at: V3 = [0, 0, 0]): void {
   for (let i = 0; i < from.length; i += 3) {
     const [x, y, z] = [from[i]!, from[i + 1]!, from[i + 2]!];
     if (axis === 'y') t.push(x + at[0], y + at[1], z + at[2]);
@@ -56,14 +56,21 @@ function laid(t: Tris, from: Tris, axis: Axis, at: V3 = [0, 0, 0]): void {
 }
 
 /** A round shape about an axis through a point: [radius, how far along] points, going up, back or left. */
-function spun(t: Tris, axis: Axis, line: readonly P2[], n: number, at: V3 = [0, 0, 0], twist = 0.5): void {
+export function spun(
+  t: Tris,
+  axis: Axis,
+  line: readonly P2[],
+  n: number,
+  at: V3 = [0, 0, 0],
+  twist = 0.5,
+): void {
   const one: Tris = [];
   lathe(one, line, n, 0, 0, twist);
   laid(t, one, axis, at);
 }
 
 /** A ball, or an egg, in flat facets: `n` round and `k` from foot to top. */
-function ball(t: Tris, at: V3, r: V3, n: number, k: number): void {
+export function ball(t: Tris, at: V3, r: V3, n: number, k: number): void {
   const one: Tris = [];
   lathe(
     one,
@@ -78,7 +85,7 @@ function ball(t: Tris, at: V3, r: V3, n: number, k: number): void {
 }
 
 /** Triangles leant over about a line along x (its top goes back, +z) or along z (its top goes right, −x). */
-function leant(t: Tris, from: Tris, about: 'x' | 'z', quarters: number, at: V3 = [0, 0, 0]): void {
+export function leant(t: Tris, from: Tris, about: 'x' | 'z', quarters: number, at: V3 = [0, 0, 0]): void {
   const [c, s] = cosSin(quarters);
   for (let i = 0; i < from.length; i += 3) {
     const [x, y, z] = [from[i]! - at[0], from[i + 1]! - at[1], from[i + 2]! - at[2]];
@@ -112,7 +119,7 @@ function gored(
 }
 
 /** A thin three-sided rod between two points. */
-function rod(t: Tris, a: V3, b: V3, w: number): void {
+export function rod(t: Tris, a: V3, b: V3, w: number): void {
   const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const l = hypot(...d) || 1;
   // Two ways square to it and to each other.
@@ -143,7 +150,7 @@ function rod(t: Tris, a: V3, b: V3, w: number): void {
 }
 
 /** Points of a circle in the upright plane, from one angle to another (quarter turns, 1 is straight up). */
-const arc = (r: number, from: number, to: number, n: number, cx = 0, cy = 0): P2[] =>
+export const arc = (r: number, from: number, to: number, n: number, cx = 0, cy = 0): P2[] =>
   Array.from({ length: n + 1 }, (_, i) => {
     const [c, s] = cosSin(from + ((to - from) * i) / n);
     return [cx + c * r, cy + s * r];
@@ -499,7 +506,7 @@ export const bottleKiln = piece({
 });
 
 /** A brick hood round an arched mouth that glows. Its back runs `into` what it stands against. */
-function fireInto(m: Maker, w: number, h: number, out: number, skin: Role, into = 0): void {
+export function fireInto(m: Maker, w: number, h: number, out: number, skin: Role, into = 0): void {
   const line = (by: number): P2[] => {
     const x = w / 2 + by;
     const y = h - w / 2;

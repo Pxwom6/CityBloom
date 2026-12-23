@@ -34,6 +34,7 @@ import { diplomacyRates } from './diplomacy';
 import { warEconomyRates } from './warEconomy';
 import { radiationWork } from './fallout';
 import { beachUpkeep, moorings } from './waterLeisure';
+import { loanPaidOff } from './progress';
 
 export interface Loan {
   id: number;
@@ -307,6 +308,7 @@ export function economyHour(sim: Sim): void {
       accrue(sim, 'loanPrincipal', -loan.balance);
       e.loans = e.loans.filter((l) => l !== loan);
       sim.events.push({ kind: 'loanRepaid', id: loan.id });
+      loanPaidOff(sim);
     }
   }
   if (!s.options.sandbox) {
@@ -394,6 +396,7 @@ export function repayLoan(sim: Sim, id: number, dryRun: boolean): CommandResult 
   if (!dryRun) {
     accrue(sim, 'loanPrincipal', -loan.balance);
     e.loans = e.loans.filter((l) => l !== loan);
+    loanPaidOff(sim, true);
   }
   return ok(due);
 }

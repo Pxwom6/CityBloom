@@ -9,6 +9,7 @@ import { TICKS_PER_HOUR } from '../time';
 import { BState, type Building } from '../world/buildings';
 import { civicDef, civicRect, type Civic } from '../world/civic';
 import { book } from './economy';
+import { disasterPassed } from './progress';
 import { callAmbulance, ignite, toRubble, type Incident } from './incidents';
 import { SERVICES } from '../../data/civic';
 import { DMath } from '../dmath';
@@ -446,6 +447,7 @@ export function disastersTick(sim: Sim): void {
     if (s.tick >= d.end) {
       s.disasters = s.disasters.filter((x) => x !== d);
       sim.disastersChanged();
+      disasterPassed(sim, d.destroyed);
       sim.events.push({
         kind: 'disasterOver',
         id: d.id,

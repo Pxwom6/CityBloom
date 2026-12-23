@@ -6,14 +6,29 @@
  *
  *   npx tsx scripts/dev/islecity.ts [months=30] [--seed s] [--pairs 2] [--save out.gz]
  *   npx tsx scripts/dev/islecity.ts --load out.gz [months=3]      (only the timing)
+ *   npx tsx scripts/dev/islecity.ts --cut bench-results/city.gz [months=3] [--pairs 4]
+ *
+ * The Islands hold some 45,000 people however they are built on. For a city of 100,000 `--cut` takes the bench
+ * city on its lakes, puts piers on both sides of the water and takes up every road that joins one side of town
+ * to the other: what lies away from the highway is then reached by ferry and nothing else.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
+import { CIVIC } from '../../src/data/civic';
 import { GRID_RES, MAP_SIZE } from '../../src/data/world';
-import { buildPier, crossings, fromRoads, landPieces, pierSites, placeOnRoads } from '../../src/sim/ai/isles';
+import {
+  buildPier,
+  crossings,
+  fromRoads,
+  landPieces,
+  pierSites,
+  placeOnRoads,
+  type PierSite,
+} from '../../src/sim/ai/isles';
 import { Sim } from '../../src/sim/sim';
 import { ferryPiers, ferryWays } from '../../src/sim/systems/ferries';
 import { TICKS_PER_MONTH } from '../../src/sim/time';
+import { roadsidePose } from '../../src/sim/world/civic';
 
 const args = process.argv.slice(2);
 const opt = (n: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : undefined);
@@ -138,40 +153,59 @@ function overTheWater(sim: Sim): number {
   return n;
 }
 
-function time(sim: Sim, m: number): void {
-  const by = new Map<string, { all: number; worst: number }>();
-  sim.timer = (name, fn) => {
-    const a = performance.now();
-    fn();
-    const d = performance.now() - a;
-    const p = by.get(name) ?? { all: 0, worst: 0 };
-    p.all += d;
-    p.worst = Math.max(p.worst, d);
-    by.set(name, p);
-  };
+/**
+ * `m` months tick by tick, each month played `REPLAYS` times over from the same save: the sim does the same work
+ * at the same tick every time, so the quickest of a tick's runs is what it takes, whatever else the machine is at.
+ */
+const REPLAYS = 4;
+function time(sim: Sim, m: number, name = ''): Sim {
   for (let k = 1; k <= m; k++) {
-    const ms: number[] = [];
-    by.clear();
-    for (let t = 0; t < TICKS_PER_MONTH; t++) {
-      const a = performance.now();
-      sim.step();
-      ms.push(performance.now() - a);
+    const save = structuredClone(sim.save());
+    const ticks = new Float64Array(TICKS_PER_MONTH).fill(Infinity);
+    const systems = new Map<string, Float64Array>();
+    for (let r = 0; r < REPLAYS; r++) {
+      sim = Sim.fromSave(structuredClone(save));
+      // (The first hour after a load finds again what a running city has at hand: it isn't counted.)
+      let at = 0;
+      const now = new Map<string, number>();
+      sim.timer = (system, fn) => {
+        const a = performance.now();
+        fn();
+        now.set(system, (now.get(system) ?? 0) + performance.now() - a);
+      };
+      for (; at < TICKS_PER_MONTH; at++) {
+        now.clear();
+        const a = performance.now();
+        sim.step();
+        const d = performance.now() - a;
+        if (at < 60) continue;
+        ticks[at] = Math.min(ticks[at]!, d);
+        for (const [n, v] of now) {
+          let list = systems.get(n);
+          if (!list) systems.set(n, (list = new Float64Array(TICKS_PER_MONTH).fill(Infinity)));
+          list[at] = Math.min(list[at]!, v);
+        }
+      }
+      sim.timer = null;
     }
-    ms.sort((a, b) => a - b);
-    const avg = ms.reduce((a, b) => a + b, 0) / ms.length;
-    const top = (key: 'all' | 'worst') =>
-      [...by]
-        .sort((a, b) => b[1][key] - a[1][key])
+    const list = [...ticks].filter((v) => v < Infinity).sort((a, b) => a - b);
+    const sum = (l: ArrayLike<number>) => Array.from(l).reduce((a, v) => a + (v < Infinity ? v : 0), 0);
+    const most = (l: ArrayLike<number>) =>
+      Array.from(l).reduce((a, v) => (v < Infinity ? Math.max(a, v) : a), 0);
+    const top = (f: (l: ArrayLike<number>) => number, digits: number) =>
+      [...systems]
+        .map(([n, l]) => [n, f(l)] as const)
+        .sort((a, b) => b[1] - a[1])
         .slice(0, 5)
-        .map(([n, p]) => `${n} ${p[key].toFixed(key === 'all' ? 0 : 1)}`)
+        .map(([n, v]) => `${n} ${v.toFixed(digits)}`)
         .join(', ');
     console.log(
-      `timed month ${k}: ${sim.state.totals.population} residents, ${overTheWater(sim)} of them by ferry only | tick avg ${avg.toFixed(3)} ms, p99 ${ms[Math.floor(ms.length * 0.99)]!.toFixed(2)}, worst ${ms.at(-1)!.toFixed(1)} | worst: ${top('worst')} | total: ${top('all')}`,
+      `${name}month ${k}: ${sim.state.totals.population} residents, ${overTheWater(sim)} of them by ferry only | a tick ${(sum(list) / list.length).toFixed(3)} ms on average, p99 ${list[Math.floor(list.length * 0.99)]!.toFixed(2)}, worst ${list.at(-1)!.toFixed(1)} | worst: ${top(most, 1)} | total: ${top(sum, 0)}`,
     );
   }
-  sim.timer = null;
+  if (ferryPiers(sim).length < 2) return sim;
   const ways: number[] = [];
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < 8; k++) {
     sim.terrainEdits++;
     const a = performance.now();
     ferryWays(sim);
@@ -180,10 +214,133 @@ function time(sim: Sim, m: number): void {
   console.log(
     `the ways of ${ferryPiers(sim).length} piers, found afresh: ${ways.map((w) => w.toFixed(1)).join(', ')} ms`,
   );
+  return sim;
+}
+
+/** Put `n` of a building down along these roads, where buildings stand if need be: they make way. */
+function makeRoom(sim: Sim, def: string, n: number, roads: readonly number[]): number {
+  const d = CIVIC.get(def)!;
+  let made = 0;
+  for (let k = 0; k < roads.length && made < n; k++) {
+    // (Spread about, not one on top of the other.)
+    const id = roads[(k * 7) % roads.length]!;
+    if (!sim.state.net.segments.has(id)) continue;
+    const len = sim.net.curve(id).length;
+    if (len < d.w + 16) continue;
+    for (const side of [1, -1] as const) {
+      const pose = roadsidePose(sim.net, id, len / 2, side, d.d);
+      const near = Math.hypot(d.w, d.d) / 2 + 12;
+      if ([...sim.state.civics.values()].some((c) => Math.hypot(c.x - pose.x, c.z - pose.z) < near + 12))
+        continue;
+      for (const b of [...sim.state.buildings.values()])
+        if (Math.hypot(b.x - pose.x, b.z - pose.z) < near)
+          sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: b.id } });
+      if (sim.dispatch({ type: 'placeBuilding', def, ...pose }).ok) {
+        made++;
+        break;
+      }
+    }
+  }
+  return made;
+}
+
+/**
+ * The bench city with a good part of it left to its boats: the side of a line across the map that is away from
+ * the highway, each side given power, drains, water and furnaces enough of its own (some blocks make way).
+ */
+function cutOff(file: string): Sim {
+  const fresh = () => {
+    const city = Sim.fromSave(JSON.parse(strFromU8(gunzipSync(readFileSync(file)))) as never);
+    city.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    return city;
+  };
+  let sim = fresh();
+  const mid = (id: number) => {
+    const c = sim.net.curve(id);
+    return c.pointAt(c.length / 2);
+  };
+  const streets = () =>
+    [...sim.state.net.segments.values()].filter((g) => g.type === 'avenue' || g.type === 'street');
+  const hw = sim.state.net.nodes.get(sim.state.highway.connect)!;
+  /** The share of the town that lives past a line. */
+  const homesOver = (far: (p: { x: number; z: number }) => number) => {
+    let [over, all] = [0, 1];
+    for (const h of sim.state.buildings.values())
+      if (h.zone === 1) {
+        all += h.pop;
+        if (far(h) > 0) over += h.pop;
+      }
+    return over / all;
+  };
+  const all = pierSites(sim);
+  const lines: { far: (p: { x: number; z: number }) => number; name: string; homes: number }[] = [];
+  for (const axis of ['z', 'x'] as const)
+    for (let at = MAP_SIZE * 0.25; at < MAP_SIZE * 0.8; at += 40) {
+      // How far past the line, on the side away from the highway (m).
+      const way = hw[axis] < at ? 1 : -1;
+      const far = (p: { x: number; z: number }) => (p[axis] - at) * way;
+      let homes = 0;
+      for (const h of sim.state.buildings.values()) if (h.zone === 1 && far(h) > 0) homes += h.pop;
+      lines.push({ far, name: `${axis} = ${Math.round(at)} m`, homes });
+    }
+  // The one that leaves nearest to a third of the town over there.
+  const third = sim.state.totals.population / 3;
+  lines.sort((a, b) => Math.abs(a.homes - third) - Math.abs(b.homes - third));
+  for (const { far, name } of lines) {
+    // (Whole again after a line that wouldn't do.)
+    sim = fresh();
+    const sites = all.map((s) => ({ ...s, piece: far(s.mid) < -30 ? 0 : far(s.mid) > 30 ? 1 : 2 }));
+    const roadsOf = (side: number) =>
+      streets()
+        .map((g) => g.id)
+        .filter((id) => (far(mid(id)) > 0 ? 1 : 0) === side);
+    const near = (s: PierSite) => (s.piece === 0 ? fromRoads(sim, s, roadsOf(0)) : Infinity);
+    const sides = crossings(sites, near, 1).filter((c) => fromRoads(sim, c.to, roadsOf(1)) < Infinity);
+    let made = 0;
+    for (const { from, to } of sides.slice(0, 200)) {
+      if (made >= pairs) break;
+      const here = buildPier(sim, from, roadsOf(0));
+      if (here && buildPier(sim, to, roadsOf(1))) made++;
+    }
+    if (!made) continue;
+    const { nodes, segments } = sim.state.net;
+    const across = [...segments.values()].filter(
+      (g) => far(nodes.get(g.a)!) > 0 !== far(nodes.get(g.b)!) > 0 && g.type !== 'highway',
+    );
+    for (const g of across) sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: g.id } });
+    for (const side of [0, 1]) {
+      const share = side ? homesOver(far) : 1 - homesOver(far);
+      for (const [def, whole] of [
+        ['nuclear', 5],
+        ['treatment', 20],
+        ['incinerator', 8],
+        ['pump', 90],
+      ] as const) {
+        const there = [...sim.state.civics.values()].filter((c) => c.def === def && far(c) > 0 === !!side);
+        const want = Math.ceil(whole * share) + 1 - there.length;
+        const got = want > 0 ? makeRoom(sim, def, want, roadsOf(side)) : 0;
+        if (want > 0) console.log(`  ${side ? 'over there' : 'at home'}: ${got} of ${want} more ${def}`);
+      }
+    }
+    const only = streets().filter((g) => sim.ferryOnly(g.id)).length;
+    console.log(
+      `cut at ${name}: ${across.length} roads taken up, ${made} pairs of piers, ${only} of ${streets().length} streets by ferry only; ${overTheWater(sim)} of ${sim.state.totals.population} residents live there`,
+    );
+    if (overTheWater(sim) > 10_000) return sim;
+  }
+  throw new Error('nowhere to cut it with water between');
 }
 
 const load = opt('load');
-if (load) time(Sim.fromSave(JSON.parse(strFromU8(gunzipSync(readFileSync(load)))) as never), months);
+const cut = opt('cut');
+if (cut) {
+  const m = months === 30 ? 2 : months;
+  // As it is first, for comparison.
+  time(Sim.fromSave(JSON.parse(strFromU8(gunzipSync(readFileSync(cut)))) as never), 1, 'whole, ');
+  const sim = cutOff(cut);
+  sim.advance(TICKS_PER_MONTH);
+  time(sim, m, 'by ferry, ');
+} else if (load) time(Sim.fromSave(JSON.parse(strFromU8(gunzipSync(readFileSync(load)))) as never), months);
 else {
   const sim = found(opt('seed') ?? roomiest());
   for (let m = 1; m <= months; m++) {

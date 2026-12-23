@@ -1,9 +1,8 @@
 import { touchScreen } from '../client/touchWords';
-import { useEffect, useState } from 'preact/hooks';
 import { POLICIES, policyCost } from '../data/policies';
 import type { DistrictReport } from '../sim/protocol';
 import { districtColour } from '../client/districtView';
-import { formatMoney, useGameUpdates } from './hooks';
+import { formatMoney, useAsked, useGameUpdates } from './hooks';
 import { percent } from '../data/percent';
 
 /**
@@ -13,21 +12,10 @@ import { percent } from '../data/percent';
  */
 export function DistrictsPanel() {
   const game = useGameUpdates(300);
-  const [reports, setReports] = useState<DistrictReport[]>([]);
   const open = game.panel === 'districts';
   const version = game.world.districtsVersion;
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    const load = () =>
-      void game.client.query<DistrictReport[]>({ type: 'districts' }).then((r) => live && setReports(r));
-    load();
-    const t = setInterval(load, 1000);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [open, game, version]);
+  const reports =
+    useAsked<DistrictReport[]>(game, open ? { type: 'districts' } : null, 1000, { again: version }) ?? [];
   if (!open) return null;
   const w = game.world;
   const st = w.stats;

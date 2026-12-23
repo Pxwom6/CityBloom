@@ -14,7 +14,7 @@ import {
   type MapCheck,
   type MapData,
 } from '../terrain/customMap';
-import { applyHeights } from '../world/earthworks';
+import { applyHeights, samplesBox } from '../world/earthworks';
 import { DMath } from '../dmath';
 
 /**
@@ -142,6 +142,8 @@ export function editMap(
       }
     if (idx.length) {
       applyHeights(sim.terrain, sim.state.terrainDelta, idx, to, (i) => sim.markTerrainDirty(i));
+      // (How far the water is, among other things: it stayed as it was before the first river.)
+      sim.groundMoved(samplesBox(idx));
       changed += idx.length;
     }
   }

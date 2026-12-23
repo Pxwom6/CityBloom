@@ -34,7 +34,7 @@ import type { FestivalNow, FestivalsReport, MatchSummary, SeasonReport } from '.
 import { HOURS_PER_DAY, MONTH_NAMES, TICKS_PER_HOUR, calendarSpan, dateOf } from '../sim/time';
 import { plural } from '../sim/words';
 import { Reactions } from './Friends';
-import { formatMoney, formatNumber, useGame, useGameUpdates } from './hooks';
+import { formatMoney, formatNumber, useAsked, useGame, useGameUpdates } from './hooks';
 import { IconFestival, IconFlag } from './icons';
 
 type Svg = JSX.SVGAttributes<SVGSVGElement>;
@@ -150,20 +150,8 @@ const FESTIVAL_AT = Math.min(...FESTIVALS.map((f) => f.shows.small.unlockPopulat
 
 /** The sim's answer, asked again every couple of seconds and as soon as something is chosen. */
 function useReport(game: Game, on = true): [FestivalsReport | null, () => void] {
-  const [r, setR] = useState<FestivalsReport | null>(null);
   const [n, again] = useState(0);
-  useEffect(() => {
-    if (!on) return;
-    let live = true;
-    const load = () =>
-      void game.client.query<FestivalsReport>({ type: 'festivals' }).then((x) => live && setR(x));
-    load();
-    const t = setInterval(load, 2000);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [game, on, n]);
+  const r = useAsked<FestivalsReport>(game, on ? { type: 'festivals' } : null, 2000, { again: n });
   return [r, () => again((x) => x + 1)];
 }
 

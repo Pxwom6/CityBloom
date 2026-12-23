@@ -12,7 +12,7 @@ import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
 import type { BuildingDetails, CivicDetails } from '../sim/protocol';
 import { StadiumSeason, guestWords } from './Festivals';
-import { formatNumber, useGame, useGameUpdates, useOneOrder } from './hooks';
+import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
 import { modKey } from '../client/platform';
@@ -179,7 +179,7 @@ export function Inspector() {
   if (game.selected?.kind === 'road') return <RoadInspector id={game.selected.id} />;
   if (game.selected?.kind === 'stop') return <StopInspector id={game.selected.id} />;
   if (game.selected?.kind === 'beach') return <BeachInspector />;
-  return <BuildingInspector id={game.selected?.id ?? null} />;
+  return game.selected && <BuildingInspector id={game.selected.id} />;
 }
 
 /** A bus or tram stop (M20): the line that calls there, how often, and how many use it. */
@@ -746,16 +746,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
 /** In a shared city: who built it (M31). */
 function BuiltBy({ id }: { id: number }) {
   const game = useGame();
-  const [by, setBy] = useState<number | null>(null);
-  const shared = !!game.net;
-  useEffect(() => {
-    if (!shared) return;
-    let live = true;
-    void game.client.query<number | null>({ type: 'builtBy', id }).then((r) => live && setBy(r));
-    return () => {
-      live = false;
-    };
-  }, [id, game, shared]);
+  const by = useAsked<number | null>(game, game.net ? { type: 'builtBy', id } : null, null);
   const p = by ? game.net?.session.players.find((x) => x.id === by) : null;
   if (!p) return null;
   return (
@@ -773,18 +764,9 @@ function ownName(game: Game, id: number): string | null {
 
 function CivicInspector({ id }: { id: number }) {
   const game = useGameUpdates(200);
-  const [d, setD] = useState<CivicDetails | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      void game.client.query<CivicDetails | null>({ type: 'civic', id }).then((r) => live && setD(r));
-    load();
-    const t = setInterval(load, 700);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [id, game]);
+  const d = useAsked<CivicDetails | null>(game, { type: 'civic', id }, 700, {
+    failed: () => game.noAnswer('selected'),
+  });
   if (!d) return null;
   const UNIT: Record<string, string> = { power: 'Power', water: 'Water', sewage: 'Sewage handled' };
   return (
@@ -1277,25 +1259,12 @@ function EmptyBuilding({ d }: { d: BuildingDetails }) {
   );
 }
 
-function BuildingInspector({ id }: { id: number | null }) {
+function BuildingInspector({ id }: { id: number }) {
   const game = useGameUpdates(200);
-  const [d, setD] = useState<BuildingDetails | null>(null);
-  useEffect(() => {
-    if (id === null) {
-      setD(null);
-      return;
-    }
-    let live = true;
-    const load = () =>
-      void game.client.query<BuildingDetails | null>({ type: 'building', id }).then((r) => live && setD(r));
-    load();
-    const t = setInterval(load, 600);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [id, game]);
-  if (id === null || !d) return null;
+  const d = useAsked<BuildingDetails | null>(game, { type: 'building', id }, 600, {
+    failed: () => game.noAnswer('selected'),
+  });
+  if (!d) return null;
   const kind =
     d.zone === 3
       ? `${DENSITY_NAMES[d.density]} industry · ${INDUSTRY_TIER_NAMES[d.wealth]}`

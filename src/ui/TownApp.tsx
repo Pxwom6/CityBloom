@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { isPhone, type Game } from '../game';
+import { Apart } from './Apart';
 import { DebugPanel } from './DebugPanel';
 import { GameContext } from './hooks';
 import { TopBar } from './TopBar';
@@ -15,6 +16,7 @@ import { NotificationsPanel } from './Notifications';
 import { ThoughtsFeed } from './Thoughts';
 import { CityPanel, MilestoneBanner } from './CityPanel';
 import { PauseMenu } from './menus/Pause';
+import { StoppedCard } from './Stopped';
 import { Shell } from './Shell';
 import { TipCard, TutorialCard } from './Guide';
 import { RoomIntroCard } from './RoomIntro';
@@ -118,74 +120,83 @@ export function TownApp({ game }: { game: Game }) {
   if (game.mode === 'editor')
     return (
       <GameContext.Provider value={game}>
-        {isPhone() ? <PhoneEditorNotice /> : <EditorApp />}
-        <ToastLayer />
+        <Apart>
+          {isPhone() ? <PhoneEditorNotice /> : <EditorApp />}
+          <StoppedCard />
+          <ToastLayer />
+        </Apart>
       </GameContext.Provider>
     );
   // Photo mode shows only its own panel (M16).
   if (photo)
     return (
       <GameContext.Provider value={game}>
-        <PhotoMode />
+        <Apart>
+          <PhotoMode />
+          <StoppedCard />
+        </Apart>
       </GameContext.Provider>
     );
   return (
     <GameContext.Provider value={game}>
-      <Shortcuts game={game} />
-      <TopBar />
-      <DebugPanel />
-      {/* Watching a battle (M35), the viewer bar takes the visit banner's place. */}
-      {game.readOnly ? !game.viewing && !game.watchingRun && <VisitBanner /> : <Toolbar />}
-      <RunViewerBar />
-      <ToolHintLabel />
-      <ToolQuestionCard />
-      <HeldTip />
-      <Inspector />
-      <MapLegend />
-      <RadiationTip />
-      <BudgetPanel />
-      <AdvisorsPanel />
-      <NotificationsPanel />
-      <CityPanel />
-      <GoalsPanel />
-      <LaterPanels />
-      <LifePanels />
-      <WarRoomPanel />
-      <FallenCard />
-      <BattleMapPanel />
-      <UnderBar
-        cards={
-          <>
-            <BattleBar />
-            <LiveBar />
-            <AtomCountdown />
-            <CleanupBar />
-            <MoneyBanner />
-            <BackupCard />
-            {isPhone() && <MilestoneBanner />}
-          </>
-        }
-        lesson={
-          <>
-            <TutorialCard />
-            <TipCard />
-            <RoomIntroCard />
-            <PaperNotice />
-          </>
-        }
-        notices={<ToastLayer />}
-      />
-      <AtomAftermath />
-      <ViewerBar />
-      <RoomPanel />
-      <MatchHud />
-      {!isPhone() && <MilestoneBanner />}
-      <ThoughtsFeed />
-      <Bankrupt />
-      <ShortcutSheet />
-      <ScenarioBrief />
-      <ScenarioEnd />
-      <Shell Pause={PauseMenu} />
+      <Apart>
+        <Shortcuts game={game} />
+        <TopBar />
+        <DebugPanel />
+        {/* Watching a battle (M35), the viewer bar takes the visit banner's place. */}
+        {game.readOnly ? !game.viewing && !game.watchingRun && <VisitBanner /> : <Toolbar />}
+        <RunViewerBar />
+        <ToolHintLabel />
+        <ToolQuestionCard />
+        <HeldTip />
+        <Inspector />
+        <MapLegend />
+        <RadiationTip />
+        <BudgetPanel />
+        <AdvisorsPanel />
+        <NotificationsPanel />
+        <CityPanel />
+        <GoalsPanel />
+        <LaterPanels />
+        <LifePanels />
+        <WarRoomPanel />
+        <FallenCard />
+        <BattleMapPanel />
+        <UnderBar
+          cards={
+            <Apart>
+              <BattleBar />
+              <LiveBar />
+              <AtomCountdown />
+              <CleanupBar />
+              <MoneyBanner />
+              <BackupCard />
+              {isPhone() && <MilestoneBanner />}
+            </Apart>
+          }
+          lesson={
+            <Apart>
+              <TutorialCard />
+              <TipCard />
+              <RoomIntroCard />
+              <PaperNotice />
+            </Apart>
+          }
+          notices={<ToastLayer />}
+        />
+        <AtomAftermath />
+        <ViewerBar />
+        <RoomPanel />
+        <MatchHud />
+        {!isPhone() && <MilestoneBanner />}
+        <ThoughtsFeed />
+        <Bankrupt />
+        <StoppedCard />
+        <ShortcutSheet />
+        <ScenarioBrief />
+        <ScenarioEnd />
+        <Shell Pause={PauseMenu} />
+      </Apart>
     </GameContext.Provider>
   );
 }
@@ -206,14 +217,14 @@ function LaterPanels() {
   const p = useLater(PANELS, !!wanted);
   if (p)
     return (
-      <>
+      <Apart>
         <p.TimelapseCard />
         <p.HistoryPanel />
         <p.DistrictsPanel />
         <p.MyBuildingsPanel />
         {lifeReady('stickers') && <p.StickersPanel />}
         <p.RegionPanel />
-      </>
+      </Apart>
     );
   if (!wanted) return null;
   return (

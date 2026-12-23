@@ -23,6 +23,7 @@ import { matchDayNow } from './projects';
 import { festivalCrowd } from './festivals';
 import { railTerminals } from './rail';
 import { regionRound } from './regionFlows';
+import { scenarioShipped } from './scenario';
 import { militaryStaffing, type MilitaryStaff } from './war';
 import { REGION } from '../../data/region';
 import { radiationWork } from './fallout';
@@ -410,6 +411,7 @@ export class MatchRound {
     const { boats } = this;
     const lorries = truckCosts(sim, this.g, boats?.open ?? this.costs);
     runFreight(sim, this.g, lorries, flows, this.trips, this.jobsAt, boats, this.stopUse);
+    scenarioShipped(sim);
     // Buses add a little traffic along their loops; full buses turn riders away next round.
     busTraffic(lines, (seg, pcu) => flows.addSegment(seg, pcu));
     s.transit.riders = new Map();
@@ -467,9 +469,13 @@ export function truckCosts(sim: Sim, g: RoadGraph, costs: Float64Array): Float64
     if (sid < 0) continue; // a ferry crossing (City Life)
     let b = inside.get(sid);
     if (b === undefined) {
-      const c = sim.net.curve(sid);
-      const p = c.pointAt(c.length / 2);
-      b = banned.has(districtAt(cells, p.x, p.z));
+      b = false;
+      // (A road taken up, split or upgraded while the round was under way is in its graph still, and nowhere else.)
+      if (sim.state.net.segments.has(sid)) {
+        const c = sim.net.curve(sid);
+        const p = c.pointAt(c.length / 2);
+        b = banned.has(districtAt(cells, p.x, p.z));
+      }
       inside.set(sid, b);
     }
     if (b) out[k] = costs[k]! * DISTRICT.truckBan;

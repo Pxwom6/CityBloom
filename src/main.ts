@@ -53,11 +53,13 @@ import { planMatch, type MatchPlan } from './client/matchBoot';
 import { isAutosave, openedCity, roomCity } from './client/autosave';
 import { onNow } from './client/lifeNotices';
 import { relayUrl, signalling } from './net/multiplayer';
+import { runFrames } from './client/frameLoop';
 import { webSocketLink } from './net/link';
 import { p2pConnect } from './net/p2p';
 import { fetchCitySave } from './net/regionLink';
 import { codeKind, formatInvite, inviteProblem, parseInvite, type Invite } from '../relay/protocol';
 import { WAR_SCALES, foundingRules, type WarScale } from './data/war';
+import { fetchWhole } from './client/fetchWhole';
 import { pageReporter } from './client/reportHost';
 import { relayHttpBase, reportProblem, workerError, REPORTS_NOTICE } from './client/reports';
 import { ChallengeClient, markChecked, takeChallenge, wasChecked, type FetchedRun } from './client/challenge';
@@ -103,8 +105,7 @@ const reports = pageReporter();
  */
 async function shippedSave(path: string): Promise<SaveFile | null> {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}${path}`);
-    return res.ok ? decodeSave(new Uint8Array(await res.arrayBuffer())) : null;
+    return decodeSave(await fetchWhole(`${import.meta.env.BASE_URL}${path}`));
   } catch {
     return null;
   }
@@ -660,7 +661,7 @@ async function boot(): Promise<void> {
     // A loaded city opens paused, so the player can get their bearings; a new one starts running.
     game.setSpeed(params.get('paused') === '1' || save ? 0 : 1);
     game.setCamera(save ? inTown() : newTown(), true);
-    if (save && loadSlot) game.slot = loadSlot === 'import' ? null : loadSlot;
+    if (save && loadSlot) game.openedFrom(loadSlot);
     if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);
     // An autosave set aside goes back to being the autosave as it's played.
     if (loadSlot && isAutosave(loadSlot)) game.slot = null;
@@ -835,14 +836,18 @@ async function boot(): Promise<void> {
     window.addEventListener(type, touched, { passive: true, capture: true });
   // A hidden page draws nothing: the browser stops animation frames (and the audio engine suspends).
   game.screenFit.watch();
-  const loop = (now: number) => {
-    // (An iPhone turned on its side may never say so, or say so too soon.)
-    game.screenFit.check();
-    // The frame cap, the battery saver and still scenes skip frames (M49).
-    if (game.frameDue(now)) game.frame(now);
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
+  runFrames({
+    next: (f) => void requestAnimationFrame(f),
+    draw: (now) => {
+      // (An iPhone turned on its side may never say so, or say so too soon.)
+      game.screenFit.check();
+      // The frame cap, the battery saver and still scenes skip frames (M49).
+      if (!game.frameDue(now)) return false;
+      game.frame(now);
+      return true;
+    },
+    failed: (yes) => (game.undrawn = yes),
+  });
   document.getElementById('boot')?.classList.add('hidden');
   if (!atMenu) void bringTheRest();
   // The kit's buildings this city doesn't wear are made behind it, but not while a first launch times its frames.

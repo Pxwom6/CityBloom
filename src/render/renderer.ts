@@ -520,8 +520,15 @@ export class GameRenderer {
     window.addEventListener('resize', () => this.resize());
     // A phone may take the GPU's context away under memory pressure (M49). three.js brings back what
     // it still holds; the meshes whose arrays were let go after upload (release.ts) are built again.
-    canvas.addEventListener('webglcontextrestored', () => this.redrawReleased());
+    canvas.addEventListener('webglcontextlost', () => (this.blind = true));
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.blind = false;
+      this.redrawReleased();
+    });
   }
+
+  /** The GPU's context has been taken away, and nothing can be drawn until it is given back. */
+  blind = false;
 
   /** Times the GPU's context came back (M49; tests). */
   contextRestores = 0;

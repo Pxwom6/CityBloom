@@ -226,7 +226,7 @@ export class AtomRegion implements AtomSink {
     if (now - this.asked < ASK_GAP) return;
     this.asked = now;
     this.waiting = false;
-    void this.link.reportNow();
+    void this.link.reportNow().catch(() => undefined);
   }
 
   /** One thing after the one before it; a failure of one does not stop the rest. */

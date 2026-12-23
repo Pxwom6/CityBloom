@@ -11,7 +11,7 @@ import {
 import { PROTOCOL_VERSION } from '../protocol';
 import { loopbackPair, type Link } from '../../src/net/link';
 import { RegionLink, fairCap, type CityPort } from '../../src/net/regionLink';
-import { regionReport, type RegionReport } from '../../src/sim/systems/region';
+import { regionReport, type RegionReport, type RegionUpdate } from '../../src/sim/systems/region';
 import type { Sim } from '../../src/sim/sim';
 import { TICKS_PER_HOUR } from '../../src/sim/time';
 import { labTown } from '../../tests/war/researchTown';
@@ -96,6 +96,59 @@ describe('M37 the region’s fair clock', () => {
     clock.advance(10 * 60_000);
     ada.say(report(10_000));
     expect(fair(ada)).toBe(180 + FAIR.gapMax / FAIR.msPerHour);
+  });
+
+  it('goes on at 1× in an online region, which sleeps between one report and the next', () => {
+    const { clock, store, room, ada, secret } = region();
+    let now = room;
+    const ben = raw(room);
+    ben.say({ t: 'rhello', v: PROTOCOL_VERSION, mayor: 'Ben', color: 1, city: 'Benton' });
+    ada.say(report(100));
+    ben.say(report(100));
+    const before = store.rowsWritten;
+    // Put to sleep ten seconds after the last word; its sockets stay, and its memory goes.
+    const sleep = () => {
+      expect(clock.pending).toBe(0);
+      now = new RegionRoom('7FAIRC', 'local', store, clock);
+      now.reattach(ada.conn, 1, { v: PROTOCOL_VERSION });
+      now.reattach(ben.conn, 2, { v: PROTOCOL_VERSION });
+    };
+    const own = [0, 0];
+    for (let k = 1; k <= 60; k++) {
+      clock.advance(15_000);
+      sleep();
+      now.message(ada.conn, JSON.stringify(report(100 + 4 * k)));
+      own[0] = fair(ada, 1)!;
+      clock.advance(15_000);
+      sleep();
+      now.message(ben.conn, JSON.stringify(report(100 + 4 * k)));
+      own[1] = fair(ben, 2)!;
+    }
+    // Half an hour of play is 240 game hours, to both, for a row each every five minutes.
+    for (const f of own) {
+      expect(f).toBeGreaterThan(330);
+      expect(f).toBeLessThanOrEqual(340);
+    }
+    expect(store.rowsWritten - before).toBeLessThanOrEqual(2 * (1_800_000 / REGION_LIMITS.keepEvery) + 1);
+    // What Ben is told of Ada is never older than that, and says how old it is.
+    const seen = view(ben).cities.find((c) => c.slot === 1)!;
+    expect(seen.toldFor).toBeLessThanOrEqual(REGION_LIMITS.keepEvery + 30_000);
+    // Ada leaves while it sleeps: the minutes since the record was written are hers.
+    clock.advance(30_000);
+    sleep();
+    now.closed(ada.conn);
+    clock.advance(3600_000);
+    const back = raw(now);
+    back.say({
+      t: 'rhello',
+      v: PROTOCOL_VERSION,
+      mayor: 'Ada',
+      color: 0,
+      city: 'Adaton',
+      rejoin: { slot: 1, secret },
+    });
+    expect(fair(back, 1)).toBeGreaterThan(338);
+    expect(fair(back, 1)).toBeLessThan(350);
   });
 
   it('doesn’t count the time a city is away, and is kept in the region’s record without rows of its own', () => {
@@ -236,4 +289,53 @@ describe('M37 the fair clock on a city’s page', () => {
     sim.advance(5 * TICKS_PER_HOUR);
     expect(w.clock).toBeGreaterThan(before);
   }, 120_000);
+});
+
+describe('a region that wakes with its last record', () => {
+  it('tells a page nothing older of a city than the page has heard', async () => {
+    const [mine, theirs] = loopbackPair();
+    const news: RegionUpdate[] = [];
+    const city: CityPort = {
+      command: (cmd) => {
+        if (cmd.type === 'regionUpdate') news.push(cmd.update);
+        return Promise.resolve({ ok: true, cost: 0 });
+      },
+      report: () => Promise.resolve(report(100).report as unknown as RegionReport),
+      save: () => new Promise(() => undefined),
+      cityName: () => 'Adaton',
+    };
+    const store = new MemoryRegionStore();
+    const { ada, room } = region(store);
+    const ben = raw(room);
+    ben.say({ t: 'rhello', v: PROTOCOL_VERSION, mayor: 'Ben', color: 1, city: 'Benton' });
+    ada.say(report(100));
+    ben.say(report(100));
+    /** Ben's city as the region tells of it, with this much power to sell, said this long ago. */
+    const told = (power: number, toldFor: number) => {
+      const v = JSON.parse(JSON.stringify(view(ada))) as RegionView;
+      const c = v.cities.find((x) => x.slot === 2)!;
+      c.report!.offers.sell.power = power;
+      return { ...v, cities: v.cities.map((x) => (x.slot === 2 ? { ...c, toldFor } : x)) };
+    };
+    const link = new RegionLink(city, () => Promise.resolve(mine), { mayor: 'Ada', color: 0 });
+    const say = (m: object) => theirs.send(JSON.stringify(m));
+    theirs.onmessage = (t) => {
+      if ((JSON.parse(t) as { t: string }).t === 'rhello')
+        say({ t: 'rwelcome', slot: 1, secret: 'x', region: told(40, 0) });
+    };
+    void link.start().catch(() => undefined);
+    const heard = async (n: number) => {
+      for (let k = 0; k < 200 && news.length < n; k++) await new Promise((r) => setTimeout(r, 5));
+      return news.at(-1)!.cities.find((c) => c.slot === 2)!.offers.sell.power;
+    };
+    expect(await heard(1)).toBe(40);
+    // It slept, and woke at somebody else's word knowing Ben's city as it stood four minutes ago.
+    say({ t: 'region', region: told(0, 240_000) });
+    expect(await heard(2)).toBe(40);
+    expect(link.view!.cities.find((c) => c.slot === 2)!.report!.offers.sell.power).toBe(40);
+    // What he says next is news.
+    say({ t: 'region', region: told(10, 0) });
+    expect(await heard(3)).toBe(10);
+    link.forget();
+  });
 });

@@ -1,6 +1,7 @@
 import { decodeModels } from '../models/codec';
 import { handmade } from '../render/assets/handmade';
 import { Designs } from './designs';
+import { fetchWhole } from './fetchWhole';
 import { reportProblem } from './reports';
 
 /** The kit's buildings, made on this device from their recipes. */
@@ -70,9 +71,7 @@ export function loadWarModels(): Promise<{ models: number; units: number }> {
         import('virtual:citybloom-war-models'),
         import('../models/warCodec'),
       ]);
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const { models, units } = decodeWarModels(new Uint8Array(await res.arrayBuffer()));
+      const { models, units } = decodeWarModels(await fetchWhole(url));
       handmade.setWar(models, units);
       return { models: models.length, units: units.length };
     } catch (e) {

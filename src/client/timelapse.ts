@@ -10,7 +10,7 @@ import { MAP_SIZE } from '../data/world';
 import type { CameraPose } from '../render/camera';
 import { TICKS_PER_MONTH } from '../sim/time';
 import { TimelapseStore, type CityRecord } from './timelapseStore';
-import { TIMELAPSE, busiestCell, orbitCentre, thinFrames, type TimelapseView } from './timelapseThin';
+import { TIMELAPSE, busiestCell, orbitCentre, type TimelapseView } from './timelapseThin';
 
 /** The hour every frame is lit at (early afternoon: long enough shadows to read the town). */
 const FRAME_HOUR = 13.5;
@@ -120,6 +120,8 @@ export class TimelapseRecorder {
       !g.viewing &&
       !g.watchingRun &&
       !g.lessonTown &&
+      // (With the graphics taken away every frame is black.)
+      !g.renderer.blind &&
       document.visibilityState === 'visible'
     );
   }
@@ -172,17 +174,8 @@ export class TimelapseRecorder {
     void encode(c)
       .then(async (blob) => {
         if (this.key !== key) return;
-        await this.store.putFrame({ city: key, view, tick, population, bytes: blob.size, blob }, rec);
-        // Within the view's limits: its older frames thinned evenly.
-        const frames = await this.store.frames(key, view);
-        const drop = new Set(thinFrames(frames, this.limits.perView, this.limits.cityBytes / 2));
-        if (drop.size)
-          await this.store.dropFrames(
-            key,
-            view,
-            frames.filter((f) => drop.has(f.tick)),
-            rec,
-          );
+        const frame = { city: key, view, tick, population, bytes: blob.size, blob };
+        await this.store.keep(frame, rec, this.limits.perView, this.limits.cityBytes / 2);
         await this.store.makeRoom(key);
         this.error = null;
       })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { atomEventText } from '../data/atom';
 import { CIVIC } from '../data/civic';
 import { FESTIVAL, type FestivalId } from '../data/festivals';
@@ -8,7 +8,7 @@ import { dateOf, monthLabel } from '../sim/time';
 import { DISASTER_INFO } from '../tools/disasterTool';
 import type { AxisKind } from './chartAxis';
 import { TimeChart, compactMoney, type TimeMarker } from './charts';
-import { formatNumber, useGameUpdates } from './hooks';
+import { formatNumber, useAsked, useGameUpdates } from './hooks';
 import { offersRegionHistory } from '../client/regionHistory';
 import { RegionAtWar } from './RegionHistory';
 import { TimelapseSection } from './Timelapse';
@@ -136,19 +136,10 @@ export function HistoryPanel() {
   const [range, setRange] = useState<Range>('all');
   // The city's own story, or what the region has seen its cities do in a war (M39 step 7).
   const [view, setView] = useState<'city' | 'region'>('city');
-  const [c, setC] = useState<Chronicle | null>(null);
   const open = game.panel === 'history';
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    const load = () => void game.client.query<Chronicle>({ type: 'chronicle' }).then((r) => live && setC(r));
-    load();
-    const t = setInterval(load, 2000);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [open, game]);
+  const c = useAsked<Chronicle>(game, open ? { type: 'chronicle' } : null, 2000, {
+    failed: () => game.noAnswer('history'),
+  });
   if (!open || !c) return null;
   const startMonth = dateOf(c.start).totalMonths;
   const now = dateOf(game.world.stats.tick).totalMonths + dateOf(game.world.stats.tick).dayFraction;

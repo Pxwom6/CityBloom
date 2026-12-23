@@ -30,7 +30,11 @@ interface Colours {
   /** For trim that is plain white in the design; left white if not given. */
   trim?: string[];
 }
-type SetOf = Colours & { for?: Partial<Record<Use, Partial<Colours>>> };
+type SetOf = Colours & {
+  for?: Partial<Record<Use, Partial<Colours>>>;
+  /** Parts that shine in their own colour once it is dark, and how brightly (a lit window: 0.6 to 1). */
+  glow?: Partial<Record<Role, number>>;
+};
 
 export const PAINT_SETS: Record<PaintId, SetOf> = {
   seaside: {
@@ -107,7 +111,7 @@ export const PAINT_SETS: Record<PaintId, SetOf> = {
   oldtown: {
     pale: ['#f3e4c0', '#e6d4ab', '#f8f0dc', '#dbd0ba', '#eed9ac'],
     sunny: ['#e9c98c', '#f0d9a6', '#dcb87c', '#e8cfa0', '#d9c39a'],
-    brick: ['#cfa877', '#c39a6c', '#d8b68a'],
+    brick: ['#dfb380', '#d5a672', '#e6c194'],
     roofs: ['#c05a34', '#a94a2e', '#d0744a', '#b5512f', '#c9683e', '#98452c', '#7b6a5c'],
     awnings: ['#7f2c36', '#2c5c48', '#2b4a72', '#a5792a'],
     signs: ['#e0b04a', '#7f2c36', '#2c5c48', '#c9593f'],
@@ -145,6 +149,8 @@ export const PAINT_SETS: Record<PaintId, SetOf> = {
     awnings: ['#ff3f9c', '#1fd0e6', '#c9f23f', '#ffae2e'],
     signs: ['#fff04a', '#ff5fb4', '#3fe6ff', '#9dff6a'],
     doors: ['#ff4aa2', '#2fe0ee', '#ffd23f', '#a5f24a'],
+    trim: ['#ff6fb8', '#5fe6f2', '#ffd65a', '#b892ff', '#7ff0a8'],
+    glow: { trim: 0.5, awning: 0.6, sign: 0.8, door: 0.45 },
     for: {
       works: {
         pale: ['#56618f', '#665a90', '#4a6a8c', '#5f5f86', '#6f6a9c'],
@@ -153,6 +159,9 @@ export const PAINT_SETS: Record<PaintId, SetOf> = {
     },
   },
 };
+
+/** What shines in a set after dark, and how brightly; null where nothing does. */
+export const glowOf = (id: PaintId): Partial<Record<Role, number>> | null => PAINT_SETS[id].glow ?? null;
 
 /** A colour of a set: its code as a whole number, and as the renderer wants it. */
 export interface Swatch {

@@ -21,6 +21,7 @@ import {
   SURF_CAR,
   SURF_GRASS,
   SURF_HEDGE,
+  OWN_GLOW,
   modelRng,
   rimCode,
   rimShape,
@@ -28,7 +29,7 @@ import {
 } from './builder';
 import { PALETTES } from './models';
 import type { PaintId } from '../../data/paints';
-import { paintCopy, type Canvas, type Tone, type Use } from '../paints';
+import { glowOf, paintCopy, type Canvas, type Tone, type Use } from '../paints';
 
 /**
  * Hand-made models in the game (phase 3). The build converts each GLB into triangles tagged by
@@ -495,6 +496,8 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
   const moundScale = o.fill === undefined ? 1 : (1 + 12 * Math.max(0, Math.min(1, o.fill))) / 13;
   const building = o.reveal !== undefined;
   const cut = building ? model.h * o.reveal! : Infinity;
+  const glow = o.paint ? glowOf(o.paint) : null;
+  const shine = glow && ROLES.map((r) => (glow[r] ? OWN_GLOW + glow[r] : 0));
   const v = new Float64Array(9);
   for (const c of copies) {
     const sx = (c.mirror ? -c.scale : c.scale) * (c.turn ? -1 : 1);
@@ -536,6 +539,8 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       else if (role === ROLE.hedge) emi = SURF_HEDGE;
       // A war building's lamps (the atom silo's searchlights) are lit all night, as bright as a lit window.
       else if (role === ROLE.light) emi = LAMP;
+      // A paint's neon, in its own colour.
+      else if (shine) emi = shine[role]!;
       // A building site: bare earth until the last stage, and nothing lit until it opens.
       if (o.bare && (role === ROLE.grass || role === ROLE.hedge || role === ROLE.water)) {
         col = EARTH;
@@ -1070,11 +1075,12 @@ function topOf(m: BakedModel): number {
 const tops = new WeakMap<BakedModel['positions'], number>();
 
 /** Take everything but the colours from a look that differs in nothing else, so that it is held once. */
-function share(m: ModelData, like: ModelData): boolean {
+function share(m: ModelData, like: ModelData, glows: boolean): boolean {
   if (!m.packed || !like.packed || m.pos.length !== like.pos.length) return false;
   m.pos = like.pos;
   m.packed.nrm = like.packed.nrm;
-  m.emi = like.emi;
+  // (Neon is a colour too.)
+  if (!glows) m.emi = like.emi;
   m.win = like.win;
   m.winChance = like.winChance;
   m.shade = like.shade;
@@ -1093,6 +1099,8 @@ export class HandLook implements ModelData {
   waiting?: readonly BakedModel[];
   /** The same look in other paints: whatever isn't a colour is held once for all of them. */
   twins: Iterable<HandLook> = [];
+  /** Its paint shines after dark (`glowOf`). */
+  glows = false;
   private made = new Map<number, ModelData>();
   private tall: number | null = null;
 
@@ -1108,7 +1116,7 @@ export class HandLook implements ModelData {
       m = this.paint(level, level === TRI_NEAR ? (this.tall ?? undefined) : this.height);
       for (const t of this.twins) {
         const like = t.made.get(level);
-        if (like && share(m, like)) break;
+        if (like && share(m, like, this.glows || t.glows)) break;
       }
       this.made.set(level, m);
     }
@@ -1202,6 +1210,7 @@ export function buildHandModel(
     return s.build(height ?? Math.max(0, s.maxY), lit);
   };
   const near = new HandLook(model.id, level);
+  near.glows = !!o.paint && !!glowOf(o.paint);
   // Its height without drawing it, where that is the design's own (all but a site being built, or filled).
   if (o.fill === undefined && o.reveal === undefined && !insets.length && !extra.length)
     near.height = Math.max(o.base ? BASE_TOP : 0, topOf(model));

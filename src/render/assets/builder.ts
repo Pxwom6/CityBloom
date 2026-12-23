@@ -75,6 +75,9 @@ const unfour = (v: number) => ((v & 15) / 15) ** 2;
 const nearest = (of: readonly number[], v: number) =>
   of.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(of[best]! - v) ? i : best), 0);
 
+/** Added to an `emi` that shines in its surface's own colour, not a lit window's (a paint's neon). */
+export const OWN_GLOW = 2;
+
 /** `emi` tags for surfaces that change with the seasons. */
 export const SURF_GRASS = -1;
 export const SURF_HEDGE = -2;

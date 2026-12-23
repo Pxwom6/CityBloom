@@ -18,7 +18,7 @@ import { inOrder, Looks, STATE_RUBBLE } from './buildingLooks';
 import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
 import { ROOF_UNIFORM } from './looks';
 import { Paintwork } from './paintwork';
-import { FRAME_INNER, FRAME_OUTER, PANE } from './assets/builder';
+import { FRAME_INNER, FRAME_OUTER, OWN_GLOW, PANE } from './assets/builder';
 import { Arrays, GLOW, appendModel } from './modelMerge';
 import { releaseAfterUpload } from './release';
 import type { ModelData } from './assets/builder';
@@ -94,6 +94,8 @@ varying vec2 vRelief;
 const float FRAME_WIDE = 0.17;
 const float FRAME_GLASS = 0.06;
 const float FRAME_CARD = 0.03;
+/** A glow past this is a surface's own, in its own colour (OWN_GLOW). */
+const float OWN = ${OWN_GLOW.toFixed(1)};
 /** Four places in a pixel, where the geometry round a window is sampled too (so its edges are as smooth). */
 const vec2 FRAME_AT[4] = vec2[4](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(-0.375, 0.125), vec2(0.125, 0.375));
 /** The share of the pixel its frame fills, and which way the frame and the glass face there, each by its share. */
@@ -280,7 +282,7 @@ if (frame > 0.0) normal = (viewMatrix * vec4(frameFacing, 0.0)).xyz;`,
       .replace(
         '#include <emissivemap_fragment>',
         // A lit window from far off is a pixel: brighter there, so the city twinkles (M26).
-        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += uWindow * max(vEmi, 0.0) * (1.0 - frame) * uNight * 1.6 * (1.0 + 1.2 * smoothstep(350.0, 2200.0, length(vViewPosition)));`,
+        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += (vEmi > OWN ? vTint * (vEmi - OWN) : uWindow * max(vEmi, 0.0)) * (1.0 - frame) * uNight * 1.6 * (1.0 + 1.2 * smoothstep(350.0, 2200.0, length(vViewPosition)));`,
       );
   };
   return mat;

@@ -5677,7 +5677,7 @@ body {
   --rail: calc(var(--rail-left) + 6.9rem);
   --foot: max(var(--space-2), env(safe-area-inset-bottom));
   /* As wide as its figures need, so that the town keeps half of the screen; a few are wider (below). */
-  --side-sheet: calc(min(19.5rem, 42vw) + var(--safe-right));
+  --side-sheet: calc(min(19.5rem, 48vw) + var(--safe-right));
   --edge-left: calc(var(--rail) + var(--space-2));
 }
 /* (Tables, maps, charts and pages.) */

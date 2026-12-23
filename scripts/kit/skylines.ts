@@ -1,5 +1,5 @@
 // Writes scripts/kit/skylines.json: how many triangles each model in assets/models has on the skyline. A kit
-// building that takes a model's place may have 1.3 times as many (scripts/lib/designPipeline.ts). Run it again
+// building that takes a model's place may have some more (SKYLINE_SHARE in scripts/lib/designPipeline.ts). Run it again
 // before a model leaves assets/models for good, never after.
 // Usage: npx tsx scripts/kit/skylines.ts
 import { writeFileSync } from 'node:fs';

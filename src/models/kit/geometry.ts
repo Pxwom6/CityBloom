@@ -265,6 +265,9 @@ export function sweep(out: Tris, way: readonly P2[], outline: readonly P2[], o: 
 
 /** How far a round shape may be from what it is meant to be (m): 0, but for what is seen from far off. */
 let rough = 0;
+/** Round shapes made so far: whether a piece has any to make plainer. */
+let rounds = 0;
+export const roundsMade = (): number => rounds;
 
 /** Makes something with its round shapes no finer than `by` metres shows: as few sides and rings as that takes. */
 export function roughly<T>(by: number, make: () => T): T {
@@ -294,6 +297,7 @@ function plainer(line: readonly P2[], by: number): P2[] {
 
 /** A round shape turned about an upright axis: [radius, y] points going up, `n` sides, flats to the axes. */
 export function lathe(out: Tris, outline: readonly P2[], n: number, cx = 0, cz = 0, twist = 0.5): void {
+  rounds++;
   if (rough) {
     outline = plainer(outline, rough);
     const r = Math.max(...outline.map((p) => p[0]));

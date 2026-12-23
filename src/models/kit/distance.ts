@@ -12,6 +12,7 @@ import {
   prismZ,
   quad,
   roughly,
+  roundsMade,
   sweep,
   type P2,
   type Tris,
@@ -404,14 +405,14 @@ const without = (p: KitPart, level: number) => (p.on ?? TRI_NEAR | TRI_FAR | TRI
 const ROUND = 0.25;
 
 /** On the skyline a piece's round things (a reel, a silo, a great cup) have the few sides that show there. */
-function plainRounds(parts: KitPart[], from: number, make: () => KitPart[]): void {
-  const plain = make();
-  const mine = parts.slice(from);
-  if (plain.length !== mine.length) return;
-  mine.forEach((p, i) => {
-    const q = plain[i]!;
-    if (isGlass(p) || !((p.on ?? TRI_SKY) & TRI_SKY) || q.tris.length >= p.tris.length) return;
-    parts.push({ ...p, tris: q.tris, on: TRI_SKY });
+function plainRounds(m: Maker, own: readonly KitPart[], make: (m: Maker) => void): void {
+  const plain = new Maker(true);
+  roughly(ROUND, () => make(plain));
+  if (plain.parts.length !== own.length) return;
+  own.forEach((p, i) => {
+    const { tris } = plain.parts[i]!;
+    if (isGlass(p) || !((p.on ?? TRI_SKY) & TRI_SKY) || tris.length >= p.tris.length) return;
+    m.parts.push({ ...p, tris, on: TRI_SKY });
     p.on = without(p, TRI_SKY);
   });
 }
@@ -424,7 +425,11 @@ export function levelParts(r: Recipe): KitPart[] {
     if (!piece) continue;
     const o = readSettings(piece, u.o);
     const from = m.parts.length;
-    makeUse(m, u, () => piece.build(o, m));
+    const make = (into: Maker) => makeUse(into, u, () => piece.build(o, into));
+    const rounds = roundsMade();
+    make(m);
+    const round = roundsMade() > rounds;
+    const own = m.parts.slice(from);
     const plain = FAR[u.p];
     if (plain && m.parts.slice(from).some((p) => p.name === plain.parts)) {
       for (const p of m.parts.slice(from)) if (p.name === plain.parts) p.on = without(p, TRI_FAR);
@@ -432,11 +437,7 @@ export function levelParts(r: Recipe): KitPart[] {
     }
     const standIn = SKYLINE[u.p]?.(o, u, r) ?? 'itself';
     if (standIn === 'itself') {
-      plainRounds(m.parts, from, () => {
-        const plainer = new Maker(true);
-        roughly(ROUND, () => makeUse(plainer, u, () => piece.build(o, plainer)));
-        return plainer.parts;
-      });
+      if (round) plainRounds(m, own, make);
       continue;
     }
     const mine = m.parts.length;

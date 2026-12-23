@@ -121,6 +121,91 @@ a glasshouse, a framed window wall, pillars and garden bits). Pictures: `houses-
 - `scripts/dev/housestreet.mjs` stands streets mixed as real towns mix them (`--mix poor`, `middling`, or by hand), and
   `scripts/dev/housesheet.mjs` makes a sheet of old beside new for any list of designs.
 
+### Batch 5, the high streets, as made
+
+All 27 are in `src/models/recipes/` (C101 to C123-4), on a shelf of their own (`src/models/kit/shelves/highstreet.ts`, 25
+pieces, each with an id starting `hs_`). Pictures: `highstreet-sheet.jpg`, `highstreet-street.jpg`, `highstreet-night.jpg`
+and `highstreet-above.jpg` in `docs/screenshots/new-buildings/`.
+
+| The high streets together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 43,300) | 24,645 | 30,464 |
+| Close up | 22,903 | 30,404 |
+| Far | 16,825 | 20,706 |
+| Skyline | 10,243 | 11,268 |
+
+- **Quiet ones where they stand most.** Of the 27, only those on 16 by 16 m lots stand in ordinary cities, and two stores
+  (C113-2 and C113-3) are most of what a city of 100,000 has. They are the three-arch emporium and the mansard-roofed store:
+  handsome, and happy to be repeated. The strongbox, the theatre, the bottle, the dome and the music hall have the names that
+  only a rich town, or a big lot, ever sees.
+- **A street has shared lines**: shop windows end and awnings start at 4 m in every one of them, terraces stop at about
+  11 m, offices at 14.5 m and stores at 19 to 21 m, and fronts stand 1.75 m back from the pavement's edge. The terraces fill
+  their 16 m and keep plain side walls, so that they join up.
+- Ten of them use more than 1.3 times the old one's triangles on the skyline (1.32 to 2.3 times: `HEAVIER` in
+  `tests/kitHighStreets.test.ts`). The old ones there were boxes of 150 to 270 triangles. All 27 together use 1.1 times.
+- A part that reaches to within 0.4 m under one the skyline keeps is taken for what holds it up, and is kept too: an awning
+  just under a bay window brought all its stripes along. Leave a gap, or start the upper one higher.
+- Two flat faces in one plane flicker. Places snap to 5 cm, so a wall meant to end at 6.225 m ends at 6.25 and swallows the
+  window frames on it: keep a block's middle and half its depth on whole steps, and stand a tower 10 cm proud of its corner.
+- `housestreet.mjs` now takes any building in `--rows`, and both it and `housesheet.mjs` take `--far` for tall ones.
+
+### Batch 2, the terraces and flats, as made
+
+All 27 are in `src/models/recipes/`, with a shelf of 27 pieces (`src/models/kit/shelves/flats.ts`: balconies with a
+floor, a front and a door behind, tea cups, drawers, a paper-fan front, curved fronts, a zigzag stair, stoops, an archway,
+a bridge, a hoist, shipping boxes, pointed lace windows, cornices, rims, a stepped gable, a mansard for a row, chimney
+stacks, shutters and hanging plants). Pictures: `flats-sheet.jpg`, `flats-street.jpg`, `flats-above.jpg` and
+`flats-night.jpg` in `docs/screenshots/new-buildings/`.
+
+| The terraces and flats together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 40,600) | 26,342 | 37,284 |
+| Close up | 22,729 | 37,176 |
+| Far | 12,849 | 19,616 |
+| Skyline | 5,383 | 5,704 |
+
+- **Three designs fill the towns**: R113-2, R113-3 and R113-4 stand on some 460 lots in the five cities counted, always two
+  abreast, then R103, R103-3 and R103-4, then the three R101s. They are the quiet, handsome ones. The rich ones (R12x) never
+  stood once.
+- Eight need more than 1.3 times the old skyline (`HEAVIER` in `tests/kitFlats.test.ts`): R102-2 and R123-3 by a good way,
+  for their drawers and their balconies, and neither is common; the other six by at most a tenth.
+- Narrow flats stand wall to wall, so the walls between are plain, 8 m wide only in a slab 1 m deep at the front, and the
+  body behind is 7.5 m, which leaves room for side windows. The back steps down to a lower wing: from above, half of every
+  street is backs.
+- A colour the game never repaints (`accent`, `door`) is the same on every copy. Keep it to doors and small things on a
+  common design: teal shutters and teal cornices ran through the whole town until they took the awnings' colour and white.
+- `scripts/dev/housestreet.mjs --mix flats` mixes them with houses and corner shops; `--far` and `--aim` fit tall ones
+  in the picture. `housesheet.mjs --tall 1.2` makes taller pictures.
+
+### Batch 8, the factories, as made
+
+All 36 are in `src/models/recipes/`, on their own shelf of 51 pieces (`src/models/kit/shelves/factories.ts`: sheet roofs
+in three shapes, bottle ovens, a fire mouth, vats, coppers, bells, a gantry, a race track, a robot, an airship and a
+giant one of most things a factory makes). Pictures: `factories-sheet.jpg`, `factories-street.jpg`,
+`factories-above.jpg` and `factories-night.jpg` in `docs/screenshots/new-buildings/`.
+
+| The factories together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 69,000) | 31,837 | 44,856 |
+| Close up | 27,297 | 44,778 |
+| Far | 21,452 | 28,656 |
+| Skyline | 12,862 | 13,863 |
+
+- **Every works makes one thing, and shows it from above**: a reel on the thread mill, pencils along the pencil mill, a
+  race track round the car works' roof. Heavy works smoke, light works are bright and sheeted, high-tech ones are white
+  with glass, lawns and solar panels.
+- **Eight designs are nine in ten of the factories in ordinary cities** (I101 to I101-3, I111 to I111-3, I113-2 and I113-3), so
+  those are the calm ones. No high-tech design but two copies turned up in 22 saved cities: they carry the showpieces.
+- **On the skyline the saved cities' factories cost 1.4 times what they do now**, most of it the old brickworks, the
+  sample (685 against 236), which is also the one worn most. It is the first to simplify if skylines need the room.
+- A part too fine for the distance is called `tile` (`FINE` in the shelf): the far and skyline versions leave it out
+  whatever its size. Seams, drips and rims are.
+- The game repaints walls, roofs, awnings and signs from palettes. A colour that means something (copper, chocolate, a
+  red magnet) goes in `accent`, `wood` or `metal`, which stay as given, or in a colour no palette is near.
+- `scripts/dev/kitreview.ts` photographs any designs from the front, above, behind, at night and on the skyline, in any of
+  their paints. `housestreet.mjs` takes `--mix works` and `--mix allworks`, and says when the game gave a building
+  another look than the one asked for.
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

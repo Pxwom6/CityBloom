@@ -43,6 +43,8 @@ export const COLOURS = {
   oak: '#b98352',
   walnut: '#7d5638',
   larch: '#e0a968',
+  crust: '#d8954a',
+  waffle: '#edbb6c',
   steel: '#a9b1b8',
   gunmetal: '#6f7a85',
   glass: '#46708f',
@@ -67,6 +69,9 @@ export const COLOURS = {
   blue: '#2f86c9',
   green: '#3aa876',
   yellow: '#ffcf3f',
+  // For the factories, kept as they are.
+  copper: '#c9753f',
+  cocoa: '#5c3a2a',
 } as const;
 export type Colour = keyof typeof COLOURS;
 

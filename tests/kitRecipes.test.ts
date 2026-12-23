@@ -31,10 +31,13 @@ describe('the building recipes', () => {
     });
 
     it(`${r.id} passes the game's check, within its budget`, () => {
-      const { report } = inspectModel(recipeGlb(r), `${r.id}.glb`, budgets);
+      const { report, file } = inspectModel(recipeGlb(r), `${r.id}.glb`, budgets);
       expect(report.errors).toEqual([]);
-      expect(report.triangles).toBeLessThanOrEqual(budgets.get(r.id)!);
-      expect(report.windows).toBeGreaterThan(5);
+      // A design with no prompt of its own (C021-3) has its type's budget, as the check gives it.
+      expect(report.triangles).toBeLessThanOrEqual(budgets.get(r.id) ?? budgets.get(r.id.split('-')[0]!)!);
+      // Something to light up at night: windows, or for a shop of one storey its shopfront's panes too.
+      const panes = file!.parts.filter((p) => p.material === 'glass' || p.material === 'shop_glass');
+      expect(r.id.startsWith('C0') ? panes.length : report.windows).toBeGreaterThan(5);
       // Small enough to send to a friend.
       expect(JSON.stringify(r).length).toBeLessThan(16_000);
     });

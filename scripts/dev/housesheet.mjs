@@ -2,6 +2,9 @@
 // place from the same camera, with plain labels.
 // Usage: node scripts/dev/housesheet.mjs out.jpg --old dist-test --new dist-next --list "R001=Loaf cottage,…"
 //        [--title "The houses"] [--note "…"] [--cols 3] [--cell 300] [--quality 80] [--port 4337] [--hour 13]
+//        [--far 1.45] (how far off the camera stands; for one tall building alone, "C113=Garden hotel@2.6")
+//        [--tall 1.25]  how much taller than wide each picture is; `id=Name=1.5` stands the camera half as far
+//        again from a tall one
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 
@@ -14,13 +17,18 @@ const out = argv[0];
 const list = (flag('list', '') || '')
   .split(',')
   .filter(Boolean)
-  .map((s) => s.split('='));
+  .map((s) => {
+    const [what, far] = s.split('@');
+    const [id, name, further] = what.split('=');
+    return [id, name, further, far];
+  });
 if (!out || out.startsWith('--') || !list.length)
   throw new Error('usage: node scripts/dev/housesheet.mjs out.jpg --list "id=Name,…"');
 const CELL = Number(flag('cell', '300'));
+const TALL = Number(flag('tall', '1'));
 const HOUR = Number(flag('hour', '13'));
 const PORT = Number(flag('port', '4337'));
-const VIEW = { yaw: 0.62, pitch: 0.3, far: 1.45 };
+const VIEW = { yaw: 0.62, pitch: 0.3, far: Number(flag('far', '1.45')) };
 const lean = (d) => {
   const t = Math.min(1, Math.max(0, (d - 25) / 2575));
   return 0.32 + 0.68 * t * t * (3 - 2 * t);
@@ -55,7 +63,7 @@ try {
         await new Promise((r) => setTimeout(r, 500));
       }
       const page = await browser.newPage({
-        viewport: { width: CELL, height: Math.round(CELL * 1.4) },
+        viewport: { width: CELL, height: Math.round(CELL * (1.4 + (TALL - 1) * 3)) },
         deviceScaleFactor: 2,
       });
       page.on('pageerror', (e) => console.log(`${label}: ${e}`));
@@ -69,7 +77,7 @@ try {
       await page.waitForTimeout(3000);
       await page.addStyleTag({ content: '#ui { display: none !important; }' });
       await page.evaluate((h) => window.__game.setHour(h), HOUR);
-      for (const [k, [id]] of list.entries()) {
+      for (const [k, [id, , further = '1', far]] of list.entries()) {
         // The same look of the design in both builds, another for each, so the sheet shows the paints.
         const at = await page.evaluate(
           async ({ id, look }) => {
@@ -91,7 +99,8 @@ try {
           },
           { id, look: k % 5 },
         );
-        const distance = ((Math.hypot(at.w, at.d) * 0.75 + 9.5) * VIEW.far + 8) / 1.27;
+        const distance =
+          (((Math.hypot(at.w, at.d) * 0.75 + 9.5) * Number(far ?? VIEW.far) + 8) / 1.27) * Number(further);
         await page.evaluate(
           async ({ at, distance, yaw, tilt }) => {
             const g = window.__game;
@@ -103,7 +112,7 @@ try {
         const shot = await page.screenshot({
           type: 'jpeg',
           quality: 92,
-          clip: { x: 0, y: 0, width: CELL, height: CELL },
+          clip: { x: 0, y: 0, width: CELL, height: Math.round(CELL * TALL) },
         });
         shots[`${id}-${label}`] = `data:image/jpeg;base64,${shot.toString('base64')}`;
       }

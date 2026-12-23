@@ -187,8 +187,11 @@ export function ImportInput({ inputRef }: { inputRef: { current: HTMLInputElemen
       style={{ display: 'none' }}
       data-testid="import-file"
       onChange={async (e) => {
-        const f = (e.target as HTMLInputElement).files?.[0];
+        const input = e.target as HTMLInputElement;
+        const f = input.files?.[0];
         if (!f) return;
+        // (The same file chosen again, once there is room for it, say, is a choice too.)
+        input.value = '';
         let read = false;
         try {
           const s = await importSaveFile(f);

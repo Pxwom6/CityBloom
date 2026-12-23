@@ -319,20 +319,23 @@ describe('a save that can’t be kept, and one asked for in the middle of anothe
     const a = await page('Ashford', { pop: 21_134 });
     const said: string[] = [];
     a.g.toast = (text: string) => said.push(text);
+    Object.assign(a.g, { unsavedSaid: -Infinity });
     await a.away();
     expect(await a.g.saveTo('s1', 'Ashford, early')).toBe(true);
-    idb.full = true;
+    idb.refuses = 'QuotaExceededError';
     // (The browser answers the save, and throws it away as its transaction ends.)
     expect(await a.g.saveTo('s1', 'Ashford, later')).toBe(false);
     expect(await a.g.saveTo('s2', 'Ashford, copy')).toBe(false);
     expect(await a.g.saveTo('auto', undefined, true)).toBe(false);
     expect(said).toEqual([
       'Saved “Ashford, early”',
-      ...Array<string>(3).fill('Save failed: there’s no room left for it on this device'),
+      ...Array<string>(3).fill(
+        'The city couldn’t be saved. There’s no room left for saves here: delete one you don’t need, or export the city to a file.',
+      ),
     ]);
     expect((await list()).sort()).toEqual(['Ashford, early | Ashford | 21134', 'Autosave | Ashford | 21134']);
     // Room made: the next one lands.
-    idb.full = false;
+    idb.refuses = null;
     expect(await a.g.saveTo('s2', 'Ashford, copy', true)).toBe(true);
   });
 
@@ -363,5 +366,56 @@ describe('a save as a file, to give away', () => {
   it('keeps what is the city’s own', () => {
     const own = { ...base, meta: { ...base.meta, city: auto.newCity().id, timelapse: 'k3f9' } };
     expect(saves.forFile(own).meta).toEqual(own.meta);
+  });
+});
+
+describe('a save the browser won’t keep', () => {
+  it('isn’t said to be saved: a full device is only noticed as the change is committed', async () => {
+    const { g } = await page('Fullbridge');
+    const said: string[] = [];
+    g.toast = (text) => said.push(text);
+    idb.refuses = 'QuotaExceededError';
+    expect(await g.saveTo('s1', 'My town')).toBe(false);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/couldn’t be saved.*no room left/);
+    expect(await list()).toEqual([]);
+    idb.refuses = null;
+    expect(await g.saveTo('s1', 'My town')).toBe(true);
+    expect(said[1]).toBe('Saved “My town”');
+  });
+
+  it('is tried again in a minute, not with every frame, and said once in a while', async () => {
+    const { g } = await page('Fullbridge');
+    const said: string[] = [];
+    g.toast = (text) => said.push(text);
+    Object.assign(g, { autosaveFailed: -Infinity, unsavedSaid: -Infinity, lastSavedAt: 1 });
+    const asked = vi.spyOn(g.client, 'savePacked');
+    let now = 400_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    idb.refuses = 'QuotaExceededError';
+    // Five minutes of frames, as `Game.frame` offers it an autosave with each.
+    for (const end = now + 300_000; now < end; now += 1000) await g.autosave(now);
+    expect(asked).toHaveBeenCalledTimes(5);
+    expect(said).toHaveLength(1);
+    // Room again: the next one keeps it.
+    idb.refuses = null;
+    now += 60_000;
+    expect(await g.autosave(now)).toBe(true);
+    expect(await list()).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
+  it('goes in on a new connection when the browser has dropped the last', async () => {
+    const { g } = await page('Lostford');
+    const open = idb.open.bind(idb);
+    // A phone's page back from an hour away: the first connection is dead as it opens.
+    idb.open = () => {
+      const r = open();
+      if (idb.opened === 1) idb.lost = 1;
+      return r;
+    };
+    expect(await g.saveTo('s1', 'My town', true)).toBe(true);
+    expect(idb.opened).toBe(2);
+    expect(await list()).toHaveLength(1);
   });
 });

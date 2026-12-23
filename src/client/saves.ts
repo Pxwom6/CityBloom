@@ -1,6 +1,7 @@
 import { CLIMATES, type ClimateId } from '../data/climate';
 import type { PackedSave, SaveFile } from '../sim/save';
 import { decodeSave, encodeSave } from '../sim/saveBytes';
+import { committed, inStore, withDb } from './idb';
 import { asideNames, asideSlot, AUTO, planAutosave, tooMany, type PageCity } from './autosave';
 
 export { decodeSave, encodeSave };
@@ -58,39 +59,14 @@ function openDb(version: number | undefined = 2): Promise<IDBDatabase> {
   });
 }
 
-export async function tx<T>(
+/** One request of a store; a change is answered once it is kept. */
+export function tx<T>(
   mode: IDBTransactionMode,
   fn: (s: IDBObjectStore) => IDBRequest<T>,
   store = STORE,
 ): Promise<T> {
-  const db = await openDb();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const t = db.transaction(store, mode);
-      const req = fn(t.objectStore(store));
-      whenDone(t, () => resolve(req.result), reject);
-    });
-  } finally {
-    db.close();
-  }
+  return withDb(openDb, (db) => inStore(db, store, mode, fn));
 }
-
-/**
- * A change is made once its transaction is over, not when it has been answered: on a full disk the browser
- * takes the change, says so, and only then throws it away, and "Saved" was said of a save that wasn't
- * there. (Whatever goes wrong in a transaction ends in its abort.)
- */
-export function whenDone(t: IDBTransaction, done: () => void, failed: (e: Error) => void): void {
-  t.oncomplete = done;
-  t.onabort = () =>
-    failed(
-      t.error?.name === 'QuotaExceededError'
-        ? new Error(NO_ROOM)
-        : (t.error ?? new Error('IndexedDB request failed')),
-    );
-}
-
-export const NO_ROOM = 'there’s no room left for it on this device';
 
 /** A fixed label for the special slots, else the player's own. */
 export function defaultLabel(slot: string, cityName: string): string {
@@ -148,55 +124,46 @@ export async function writeAutosave(
   scenario?: string,
 ): Promise<SlotInfo> {
   const rec: SlotRecord = { ...slotRecord(AUTO, save), ...(scenario ? { scenario } : {}) };
-  const db = await openDb();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const t = db.transaction(STORE, 'readwrite');
-      whenDone(t, resolve, reject);
-      const s = t.objectStore(STORE);
-      const get = (slot: string, then: (r: SlotRecord | undefined) => void) => {
-        const req = s.get(slot) as IDBRequest<SlotRecord | undefined>;
-        req.onsuccess = () => then(req.result);
+  await withDb(openDb, async (db) => {
+    const t = db.transaction(STORE, 'readwrite');
+    const done = committed(t);
+    const s = t.objectStore(STORE);
+    const get = (slot: string, then: (r: SlotRecord | undefined) => void) => {
+      const req = s.get(slot) as IDBRequest<SlotRecord | undefined>;
+      req.onsuccess = () => then(req.result);
+    };
+    /** The ones set aside under these names, by name. */
+    const aside = (names: string[], then: (found: Map<string, SlotRecord>) => void) => {
+      const found = new Map<string, SlotRecord>();
+      const next = (k: number): void => {
+        if (k === names.length) return then(found);
+        get(asideSlot(names[k]!), (r) => {
+          if (r) found.set(names[k]!, r);
+          next(k + 1);
+        });
       };
-      /** The ones set aside under these names, by name. */
-      const aside = (names: string[], then: (found: Map<string, SlotRecord>) => void) => {
-        const found = new Map<string, SlotRecord>();
-        const next = (k: number): void => {
-          if (k === names.length) return then(found);
-          get(asideSlot(names[k]!), (r) => {
-            if (r) found.set(names[k]!, r);
-            next(k + 1);
-          });
+      next(0);
+    };
+    get(AUTO, (current) =>
+      aside(asideNames(me.id), (mine) => {
+        const write = (theirs: Map<string, SlotRecord>) => {
+          const plan = planAutosave(me, rec.cityName, current, (name) => mine.get(name) ?? theirs.get(name));
+          Object.assign(rec, { slot: plan.slot, label: plan.label });
+          for (const slot of plan.drop) s.delete(slot);
+          if (plan.aside && current) s.put({ ...current, ...plan.aside });
+          s.put(rec);
+          // Another one in the list: the ones past keeping go. (A friend's room's own is always new or its own.)
+          if (!plan.aside && (plan.slot === AUTO || mine.size)) return;
+          const all = s.getAll() as IDBRequest<SlotRecord[]>;
+          all.onsuccess = () => tooMany(all.result.map(infoOf)).forEach((slot) => s.delete(slot));
         };
-        next(0);
-      };
-      get(AUTO, (current) =>
-        aside(asideNames(me.id), (mine) => {
-          const write = (theirs: Map<string, SlotRecord>) => {
-            const plan = planAutosave(
-              me,
-              rec.cityName,
-              current,
-              (name) => mine.get(name) ?? theirs.get(name),
-            );
-            Object.assign(rec, { slot: plan.slot, label: plan.label });
-            for (const slot of plan.drop) s.delete(slot);
-            if (plan.aside && current) s.put({ ...current, ...plan.aside });
-            s.put(rec);
-            // Another one in the list: the ones past keeping go. (A friend's room's own is always new or its own.)
-            if (!plan.aside && (plan.slot === AUTO || mine.size)) return;
-            const all = s.getAll() as IDBRequest<SlotRecord[]>;
-            all.onsuccess = () => tooMany(all.result.map(infoOf)).forEach((slot) => s.delete(slot));
-          };
-          const first = planAutosave(me, rec.cityName, current, (name) => mine.get(name));
-          if (first.aside && first.aside.city !== me.id) aside(asideNames(first.aside.city), write);
-          else write(new Map());
-        }),
-      );
-    });
-  } finally {
-    db.close();
-  }
+        const first = planAutosave(me, rec.cityName, current, (name) => mine.get(name));
+        if (first.aside && first.aside.city !== me.id) aside(asideNames(first.aside.city), write);
+        else write(new Map());
+      }),
+    );
+    await done;
+  });
   return infoOf(rec);
 }
 

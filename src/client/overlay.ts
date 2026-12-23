@@ -86,9 +86,24 @@ export class OverlayController {
       this.game.notify();
       return;
     }
-    void this.refresh();
-    this.timer = setInterval(() => void this.refresh(), 1000);
+    this.ask();
+    this.timer = setInterval(() => this.ask(), 1000);
     this.game.notify();
+  }
+
+  /** The map a refresh is under way for: the next waits for it (a busy worker had one put to it every second). */
+  private drawing: OverlayMap | null = null;
+
+  /** Bring the map up to date, unless that is being done. One that can't be answered stays as it was last. */
+  private ask(): void {
+    const map = this.active;
+    if (!map || this.drawing === map) return;
+    this.drawing = map;
+    void this.refresh()
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.drawing === map) this.drawing = null;
+      });
   }
 
   /**
@@ -162,6 +177,9 @@ export class OverlayController {
         this.game.notify();
         if (this.pointer === p) break;
       }
+    } catch {
+      // (No reading this time: the next move asks again.)
+      this.reading = null;
     } finally {
       this.asking = false;
     }
@@ -171,7 +189,7 @@ export class OverlayController {
   setDistrict(id: number | null): void {
     this.district = id;
     this.roadsKey = '';
-    void this.refresh();
+    void this.refresh().catch(() => undefined);
     this.game.notify();
   }
 

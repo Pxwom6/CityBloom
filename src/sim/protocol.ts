@@ -683,6 +683,8 @@ export type MainToWorker =
   | { type: 'unshare' }
   /** Test mode only: knock this machine's city out of step (a desync for the tests to catch). */
   | { type: 'perturb'; kind?: 'id' }
+  /** Test mode only: something goes wrong here (every tick fails, no question is answered, or nothing at all). */
+  | { type: 'breakDown'; kind: BreakDown }
   /** What a desync's replay needs (M41): the run's start, events and hourly sums; null when not shared. */
   | { type: 'desyncLog'; id: number }
   /** The room's events, in order, and how far the sim may now run. */
@@ -690,10 +692,12 @@ export type MainToWorker =
   /** Join or resync a shared city from a room snapshot (answers with `ready`). */
   | { type: 'loadShared'; snapshot: SharedSnapshot; player: number; testMode?: boolean; resync?: boolean };
 
+export type BreakDown = 'ticks' | 'questions' | 'silence';
+
 export type WorkerToMain =
   | { type: 'ready'; snapshot: Snapshot }
   | { type: 'frame'; diff: FrameDiff; perf: WorkerPerf; speed: Speed }
-  /** `failed`: it couldn't be done, and why (a save). */
+  /** `failed`: it couldn't be done, and why (a save, a question). */
   | { type: 'reply'; id: number; result: unknown; failed?: string }
   | { type: 'loadFailed'; message: string }
   /** Shared city (M29): what the room's events did, in order (commands with their results). */
@@ -708,6 +712,8 @@ export type WorkerToMain =
   | { type: 'late'; tick: number; seq: number }
   /** A watched run reached its end (M44): whether the city came to the hash and score it claimed. */
   | { type: 'runDone'; ok: boolean; hash: string; score: number; tick: number }
+  /** The city can't go on: every tick fails, for this reason (said again each second); null: it goes on again. */
+  | { type: 'stuck'; message: string | null }
   | { type: 'error'; message: string };
 
 /** A run to watch (M44): the entries at their ticks, where it ends, and the hash and score it claims. */

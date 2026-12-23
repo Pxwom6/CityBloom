@@ -73,8 +73,37 @@ function rig(
   });
   /** Let the sim's answers arrive. */
   const settle = () => new Promise((r) => setTimeout(r, 0));
-  return { sim, c, tool, overlay, seen, mouse, settle };
+  return { sim, c, tool, overlay, seen, mouse, settle, world: game.world };
 }
+
+describe('moving a building', () => {
+  it('ends when the building goes: burnt down in the meantime, or cleared by a friend', async () => {
+    const { sim, c, tool, seen, mouse, settle, world } = rig();
+    tool.setDef('wind');
+    tool.pointerMove(mouse(c.x + 200, c.z - 30));
+    await settle();
+    tool.pointerDown(mouse(c.x + 200, c.z - 30));
+    await settle();
+    await settle();
+    const id = [...sim.state.civics.keys()].at(-1)!;
+    expect(sim.state.civics.get(id)?.def).toBe('wind');
+    seen.toasts.length = 0;
+    world.applyFrame(structuredClone(sim.collectFrame()));
+    tool.startMove(id, 'wind');
+    tool.pointerMove(mouse(c.x + 300, c.z - 30));
+    await settle();
+    // Something else goes: it is still in hand.
+    tool.gone();
+    expect(tool.moving).toBe(id);
+    sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
+    world.applyFrame(structuredClone(sim.collectFrame()));
+    tool.gone();
+    expect(tool.moving).toBeNull();
+    expect(seen.hint).toBeNull();
+    expect(seen.foot).toBeNull();
+    expect(seen.toasts).toHaveLength(1);
+  });
+});
 
 describe('placing a building with the mouse', () => {
   it('leaves nothing red on the building just built, until the mouse moves on', async () => {

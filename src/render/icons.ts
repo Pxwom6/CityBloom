@@ -1,6 +1,5 @@
 import {
   AdditiveBlending,
-  BufferAttribute,
   BufferGeometry,
   CanvasTexture,
   NormalBlending,
@@ -8,6 +7,7 @@ import {
   ShaderMaterial,
   SRGBColorSpace,
 } from 'three';
+import { PointList } from './pointList';
 import type { ClientWorld } from '../client/world';
 
 /** Icon atlas order (index = cell). */
@@ -228,6 +228,7 @@ export function iconFor(flags: number): number {
 export class IconRenderer {
   readonly points: Points;
   private geo = new BufferGeometry();
+  private list = new PointList(this.geo, { position: 3, icon: 1 });
   private mat: ShaderMaterial;
   private dirty = true;
 
@@ -325,10 +326,7 @@ export class IconRenderer {
       pos.push(c.x, c.y + (civicHeights.get(c.id) ?? 12) + 8, c.z);
       icon.push(c.flooded ? 10 : 11);
     }
-    this.geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-    this.geo.setAttribute('icon', new BufferAttribute(new Float32Array(icon), 1));
-    this.geo.setDrawRange(0, icon.length);
-    this.geo.computeBoundingSphere();
+    this.list.fill(icon.length, { position: pos, icon });
   }
 
   update(time: number, heights: Map<number, number>, civicHeights: Map<number, number>): void {

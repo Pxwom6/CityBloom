@@ -4,6 +4,28 @@
  * are copied in and out, as the real one does.
  */
 type Row = Record<string, unknown>;
+interface Store {
+  keyPath: string | string[];
+  rows: Map<string, Row>;
+}
+
+/** What `IDBKeyRange.bound` makes, for keys of several parts. */
+export interface Range {
+  lower: (string | number)[];
+  upper: (string | number)[];
+}
+export const FakeKeyRange = {
+  bound: (lower: Range['lower'], upper: Range['upper']): Range => ({ lower, upper }),
+};
+
+function within(r: Row, path: string | string[], { lower, upper }: Range): boolean {
+  const key = [path].flat().map((p) => r[p] as string | number);
+  const cmp = (a: (string | number)[], b: (string | number)[]) => {
+    const i = a.findIndex((x, k) => x !== b[k]);
+    return i < 0 ? 0 : a[i]! < b[i]! ? -1 : 1;
+  };
+  return cmp(key, lower) >= 0 && cmp(key, upper) <= 0;
+}
 
 class FakeRequest<T> {
   result!: T;
@@ -14,15 +36,20 @@ class FakeRequest<T> {
 }
 
 export class FakeIdb {
-  readonly stores = new Map<string, { keyPath: string; rows: Map<string, Row> }>();
+  readonly stores = new Map<string, Store>();
   /** Transactions committed: a change that must be all or nothing is one. */
   commits = 0;
-  /** The disk is full: what is put is taken and answered, and thrown away as its transaction ends. */
-  full = false;
+  /** What a change comes to when it is committed ('QuotaExceededError': the disk is full), its request answered. */
+  refuses: string | null = null;
+  /** Records handed out by the dozen (`getAll`). */
+  read = 0;
+  /** Connections opened, and how many of the first of them the browser has dropped since. */
+  opened = 0;
+  lost = 0;
 
   open(): FakeRequest<unknown> {
     const req = new FakeRequest<unknown>();
-    req.result = this.database();
+    req.result = this.database(++this.opened);
     queueMicrotask(() => {
       if (!this.stores.size) req.onupgradeneeded?.();
       req.onsuccess?.();
@@ -30,16 +57,17 @@ export class FakeIdb {
     return req;
   }
 
-  private database() {
+  private database(connection: number) {
     return {
       objectStoreNames: { contains: (n: string) => this.stores.has(n) },
-      createObjectStore: (n: string, o: { keyPath: string }) =>
+      createObjectStore: (n: string, o: { keyPath: string | string[] }) =>
         void this.stores.set(n, { keyPath: o.keyPath, rows: new Map() }),
       close: () => undefined,
-      transaction: (name: string) => {
-        const store = this.stores.get(name)!;
-        const before = new Map(store.rows);
-        let refused = false;
+      transaction: (names: string | string[], mode = 'readonly') => {
+        if (connection <= this.lost)
+          throw new DOMException('The database connection is closing.', 'InvalidStateError');
+        const stores = [names].flat().map((n) => this.stores.get(n)!);
+        const before = stores.map((s) => new Map(s.rows));
         let waiting = 0;
         let over = false;
         const t = {
@@ -47,18 +75,18 @@ export class FakeIdb {
           onerror: null as (() => void) | null,
           onabort: null as (() => void) | null,
           error: null as DOMException | null,
-          objectStore: () => os,
+          objectStore: (name: string) => storeOf(this.stores.get(name)!),
         };
         // Complete once a request has been answered and nothing more was asked in answer to it.
         const idle = () =>
           setTimeout(() => {
             if (waiting || over) return;
             over = true;
-            if (refused) {
-              store.rows.clear();
-              for (const [k, r] of before) store.rows.set(k, r);
-              t.error = new DOMException('Encountered full disk.', 'QuotaExceededError');
-              return t.onabort?.();
+            if (mode === 'readwrite' && this.refuses) {
+              stores.forEach((s, n) => (s.rows = before[n]!));
+              t.error = new DOMException('Full.', this.refuses);
+              t.onabort?.();
+              return;
             }
             this.commits++;
             t.oncomplete?.();
@@ -75,16 +103,25 @@ export class FakeIdb {
           });
           return req;
         };
-        const os = {
+        const keyOf = (r: Row, path: string | string[]) =>
+          typeof path === 'string' ? (r[path] as string) : JSON.stringify(path.map((p) => r[p]));
+        const storeOf = (store: Store) => ({
           get: (k: string) => ask(() => structuredClone(store.rows.get(k))),
-          getAll: () => ask(() => [...store.rows.values()].map((r) => structuredClone(r))),
+          getAll: (range?: Range) =>
+            ask(() => {
+              const rows = [...store.rows.values()]
+                .filter((r) => !range || within(r, store.keyPath, range))
+                .map((r) => structuredClone(r));
+              this.read += rows.length;
+              return rows;
+            }),
           put: (r: Row) => {
             const copy = structuredClone(r);
-            if (this.full) refused = true;
-            return ask(() => void store.rows.set(copy[store.keyPath] as string, copy));
+            return ask(() => void store.rows.set(keyOf(copy, store.keyPath), copy));
           },
-          delete: (k: string) => ask(() => void store.rows.delete(k)),
-        };
+          delete: (k: string | unknown[]) =>
+            ask(() => void store.rows.delete(typeof k === 'string' ? k : JSON.stringify(k))),
+        });
         return t;
       },
     };

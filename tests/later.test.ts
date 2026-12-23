@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanStickers } from '../src/client/stickers';
+import { STALLED_MS, fetchWhole } from '../src/client/fetchWhole';
 import { Later } from '../src/client/later';
 import { looksWorn } from '../src/client/looksWorn';
 import { LOOKS } from '../src/data/looks';
@@ -94,6 +95,62 @@ describe('a part that comes later', () => {
       'assets/shared-1.css',
       'assets/shared-1.js',
     ]);
+  });
+});
+
+describe('one of the game’s files', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** A download that brings its bytes as the test says, and a window that can say the connection is back. */
+  const download = () => {
+    let more!: ReadableStreamDefaultController<Uint8Array>;
+    const heard = new Set<() => void>();
+    vi.stubGlobal('addEventListener', (_: string, fn: () => void) => heard.add(fn));
+    vi.stubGlobal('removeEventListener', (_: string, fn: () => void) => heard.delete(fn));
+    vi.stubGlobal('fetch', async (_: string, o: { signal: AbortSignal }) => {
+      const body = new ReadableStream<Uint8Array>({ start: (c) => void (more = c) });
+      o.signal.addEventListener('abort', () => more.error(o.signal.reason));
+      return new Response(body);
+    });
+    const file = fetchWhole('/part.js').then(
+      (b) => [...b].join(),
+      (e: Error) => e.message,
+    );
+    return {
+      file,
+      heard,
+      bring: (...b: number[]) => more.enqueue(new Uint8Array(b)),
+      end: () => more.close(),
+    };
+  };
+
+  it('is waited for as long as it keeps coming, however slowly', async () => {
+    const d = download();
+    for (let k = 0; k < 10; k++) {
+      await vi.advanceTimersByTimeAsync(STALLED_MS - 1000);
+      d.bring(k);
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    d.end();
+    expect(await d.file).toBe('0,1,2,3,4,5,6,7,8,9');
+    expect(d.heard.size + vi.getTimerCount()).toBe(0);
+  });
+
+  it('that has gone quiet, or was under way when the connection came back, fails, to be asked for again', async () => {
+    const quiet = download();
+    await vi.advanceTimersByTimeAsync(0);
+    quiet.bring(1);
+    await vi.advanceTimersByTimeAsync(STALLED_MS + 1000);
+    expect(await quiet.file).toBe('/part.js stopped coming');
+    const moved = download();
+    await vi.advanceTimersByTimeAsync(0);
+    [...moved.heard].forEach((fn) => fn());
+    expect(await moved.file).toBe('/part.js stopped coming');
+    expect(moved.heard.size).toBe(0);
   });
 });
 

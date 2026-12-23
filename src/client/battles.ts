@@ -16,7 +16,8 @@ import type { SaveFile } from '../sim/save';
 import { IS_TEST_BUILD } from '../config';
 import type { BattleJob, BattleJobReply } from './battleWorker';
 import type { LiveAttack, LiveRunnerHandlers, LiveRunnerPort } from './liveBattles';
-import { decodeSave, encodeSave, whenDone } from './saves';
+import { decodeSave, encodeSave } from './saves';
+import { inStore, withDb } from './idb';
 import { reportProblem } from './reports';
 
 /**
@@ -41,21 +42,12 @@ function openWarDb(): Promise<IDBDatabase> {
   });
 }
 
-async function tx<T>(
+function tx<T>(
   mode: IDBTransactionMode,
   fn: (s: IDBObjectStore) => IDBRequest<T>,
   store: string,
 ): Promise<T> {
-  const db = await openWarDb();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const t = db.transaction(store, mode);
-      const req = fn(t.objectStore(store));
-      whenDone(t, () => resolve(req.result), reject);
-    });
-  } finally {
-    db.close();
-  }
+  return withDb(openWarDb, (db) => inStore(db, store, mode, fn));
 }
 
 /** A battle kept for watching again. */

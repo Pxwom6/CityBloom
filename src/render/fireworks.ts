@@ -12,6 +12,7 @@ import {
   Color,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  type Matrix4,
   Mesh,
   PlaneGeometry,
   ShaderMaterial,
@@ -53,6 +54,8 @@ uniform vec4 uFrom[N];  // where it was lit, and its kind
 uniform vec4 uAge[N];   // seconds since the burst (below 0: climbing), life, turn, seed
 uniform vec3 uColA[N];
 uniform vec3 uColB[N];
+uniform vec3 uAcross[N]; // a flat shell's own two directions (facing)
+uniform vec3 uUp[N];
 uniform float uSoft;
 uniform float uPx;      // pixels a metre covers at one metre
 attribute vec4 iSpark;  // burst, u, v, w: which one it belongs to, and three throws
@@ -60,32 +63,35 @@ varying vec3 vCol;
 varying vec2 vUv;
 varying float vShow;
 
-vec3 outward(float kind, float turn, vec3 k) {
-  if (kind < 0.5 || kind > 3.5 && kind < 4.5 || kind > 1.5 && kind < 2.5) {
+vec3 outward(int b, float kind, float turn, vec3 k) {
+  // (A ring has a small ball of sparks at its heart.)
+  bool ball = kind > 0.5 && kind < 1.5 && k.z > 0.6;
+  if (ball || kind < 0.5 || kind > 3.5 && kind < 4.5 || kind > 1.5 && kind < 2.5) {
     float z = k.x * 2.0 - 1.0;
     float a = k.y * 6.2832;
     float r = sqrt(1.0 - z * z);
-    return vec3(r * cos(a), z, r * sin(a)) * (0.9 + 0.1 * k.z);
+    return vec3(r * cos(a), z, r * sin(a)) * (0.9 + 0.1 * k.z) * (ball ? 0.4 : 1.0);
   }
   float a = k.x * 6.2832;
-  if (kind < 1.5) {
-    vec3 p = vec3(cos(a), sin(a) * 0.42, sin(a));
-    return vec3(p.x * cos(turn) - p.z * sin(turn), p.y + p.x * 0.25, p.x * sin(turn) + p.z * cos(turn)) * (0.97 + 0.03 * k.y);
-  }
+  if (kind < 1.5) return (uAcross[b] * cos(a) + uUp[b] * sin(a)) * (0.94 + 0.06 * k.y);
   if (kind < 3.5) {
-    float arm = floor(k.x * 9.0) / 9.0 * 6.2832 + turn;
-    float up = 0.25 + 0.55 * fract(floor(k.x * 9.0) * 0.38);
-    return normalize(vec3(cos(arm), up, sin(arm))) * (0.35 + 0.65 * k.y);
+    // A palm: arms that droop as they reach out, the sparks loose along each. (In a line they were striped sticks.)
+    float n = floor(k.x * 11.0);
+    float arm = n / 11.0 * 6.2832 + turn;
+    float up = -0.05 + 0.95 * fract(n * 0.382);
+    float along = 0.25 + 0.75 * sqrt(k.y);
+    vec3 loose = fract(vec3(7.3, 3.7, 5.1) * (k.x * 11.0 - n) + vec3(1.0, 5.0, 3.0) * k.z) - 0.5;
+    return (normalize(vec3(cos(arm), up, sin(arm))) + loose * 0.16) * along - vec3(0.0, 0.32 * along * along, 0.0);
   }
-  // A heart, standing up and turned a little for each shell.
+  // A heart.
   float x = 0.82 * sin(a) * sin(a) * sin(a);
   float y = 0.68 * cos(a) - 0.26 * cos(2.0 * a) - 0.1 * cos(3.0 * a) - 0.05 * cos(4.0 * a);
-  return vec3(x * cos(turn), y, x * sin(turn)) * (0.98 + 0.02 * k.y);
+  return (uAcross[b] * x + uUp[b] * y) * (0.98 + 0.02 * k.y);
 }
 
 vec3 placeAt(int b, float age, vec3 k) {
   float kind = uFrom[b].w;
-  vec3 dir = outward(kind, uAge[b].z, k);
+  vec3 dir = outward(b, kind, uAge[b].z, k);
   float drag = kind > 1.5 && kind < 2.5 ? 1.9 : 3.1;
   float open = 1.0 - exp(-drag * age);
   float fall = kind > 1.5 && kind < 2.5 ? 7.5 : 4.0;
@@ -123,7 +129,7 @@ void main() {
     float share = age / (life * (0.72 + 0.28 * k.z));
     p = placeAt(b, age, k);
     q = placeAt(b, max(0.0, age - (kind > 1.5 && kind < 3.5 ? 0.26 : 0.1)), k);
-    size = kind > 2.5 && kind < 3.5 ? 0.95 : 0.62;
+    size = 0.62;
     vShow = 1.0 - share * share;
     if (kind > 3.5 && kind < 4.5 && share > 0.45) {
       // Crackling out: each spark blinks on its own, or with flashes softened only fades.
@@ -167,6 +173,41 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
+/**
+ * The two directions a flat shell opens in (a ring, a heart) for an eye at `eye`: always well towards it, leaned or
+ * turned a little by `turn` (radians) and `roll` (0 to 1). A ring that lay one way in the sky was a striped stick
+ * across it for whoever looked along its edge. `upright`: for a heart, which turns but never leans.
+ */
+export function facing(
+  at: { x: number; y: number; z: number },
+  eye: { x: number; y: number; z: number },
+  turn: number,
+  roll: number,
+  upright: boolean,
+  across: Vector3,
+  up: Vector3,
+): void {
+  const v = new Vector3(eye.x - at.x, eye.y - at.y, eye.z - at.z);
+  if (v.lengthSq() < 1e-6) v.set(0, 0, 1);
+  v.normalize();
+  // Level and square to the line of sight, and what is up from there. (Straight overhead, any way will do.)
+  const level = new Vector3(v.z, 0, -v.x);
+  if (level.lengthSq() < 1e-6) level.set(1, 0, 0);
+  level.normalize();
+  const above = new Vector3().crossVectors(v, level);
+  if (upright) {
+    const yaw = (roll - 0.5) * 1.1;
+    across.copy(level).multiplyScalar(Math.cos(yaw)).addScaledVector(v, Math.sin(yaw));
+    up.copy(above);
+    return;
+  }
+  // From nearly round to not quite half as deep as it is wide, whichever way it leans.
+  const lean = 0.35 + 0.65 * roll;
+  across.copy(level).multiplyScalar(Math.cos(turn)).addScaledVector(above, Math.sin(turn));
+  up.copy(level).multiplyScalar(-Math.sin(turn)).addScaledVector(above, Math.cos(turn));
+  up.multiplyScalar(Math.cos(lean)).addScaledVector(v, Math.sin(lean));
+}
+
 /** One shell: when it bursts by the show's clock, where from and to, and what it is. */
 interface Burst {
   at: number;
@@ -208,6 +249,8 @@ export class Fireworks {
         uAge: { value: vec4s() },
         uColA: { value: vec3s() },
         uColB: { value: vec3s() },
+        uAcross: { value: vec3s() },
+        uUp: { value: vec3s() },
         uSoft: { value: 0 },
         uPx: { value: 1000 },
       },
@@ -222,6 +265,8 @@ export class Fireworks {
     this.mesh.visible = false;
     this.mesh.renderOrder = 6;
     this.mesh.name = 'fireworks';
+    // For each picture's own camera: the paper's photographer stands somewhere else.
+    this.mesh.onBeforeRender = (_renderer, _scene, camera) => this.face(camera.matrixWorld);
   }
 
   /** How many sparks in all (quality): shared out among the bursts. */
@@ -240,6 +285,26 @@ export class Fireworks {
     }
     this.geo.setAttribute('iSpark', new InstancedBufferAttribute(a, 4));
     this.geo.instanceCount = this.sparks;
+  }
+
+  /** Turn the flat shells to a camera, by where it stands. */
+  private face(camera: Matrix4): void {
+    const eye = new Vector3().setFromMatrixPosition(camera);
+    const u = this.mat.uniforms;
+    for (const [i, b] of this.bursts.entries()) {
+      if (b?.shell !== Shell.Ring && b?.shell !== Shell.Heart) continue;
+      const { z: turn, w: roll } = (u.uAge!.value as Vector4[])[i]!;
+      facing(
+        (u.uAt!.value as Vector4[])[i]!,
+        eye,
+        turn,
+        roll,
+        b.shell === Shell.Heart,
+        (u.uAcross!.value as Vector3[])[i]!,
+        (u.uUp!.value as Vector3[])[i]!,
+      );
+    }
+    this.mat.uniformsNeedUpdate = true;
   }
 
   /** Stop at once and forget the show. */

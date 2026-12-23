@@ -192,7 +192,7 @@ async function laptop() {
   await t.weather(...FINE);
   await t.playTo(0, 21.5);
   await t.ui(false);
-  await t.look({ x: at.x, z: at.z + 20, distance: 190, yaw: 0.35, tilt: -0.25 });
+  await t.look({ x: at.x, z: at.z + 20, distance: 245, yaw: 0.35, tilt: -0.25 });
   // The brightest of a dozen moments, a third of a second or so apart.
   let best = -1;
   for (let k = 0; k < 12; k++) {

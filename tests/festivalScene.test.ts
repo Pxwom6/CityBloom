@@ -1,4 +1,4 @@
-import { Matrix4, PerspectiveCamera, type InstancedMesh } from 'three';
+import { Matrix4, PerspectiveCamera, Vector3, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FESTIVALS, KITS, LEAGUE, clubOf, type FestivalId } from '../src/data/festivals';
 import type { ClientWorld } from '../src/client/world';
@@ -17,7 +17,7 @@ import {
   type Site,
 } from '../src/render/festivalPlan';
 import { walksTo } from '../src/render/festivalWalks';
-import { Fireworks } from '../src/render/fireworks';
+import { Fireworks, facing } from '../src/render/fireworks';
 import { ballAt, scoreAt } from '../src/render/matchDay';
 import type { FestivalNow } from '../src/sim/systems/festivals';
 import type { MatchSummary } from '../src/sim/systems/season';
@@ -379,5 +379,39 @@ describe('a match, drawn', () => {
     for (const [shirt, trim] of KITS)
       for (const town of [...LEAGUE.others, 'Ashford', 'Norton', 'Ivy Spa'])
         expect(far(clubOf(town, { name: 'x', shirt, trim }).shirt, shirt)).toBeGreaterThan(150);
+  });
+});
+
+describe('a ring or a heart in the sky', () => {
+  // New Year on the Islands had a striped stick across it: a ring of sparks, seen along its edge.
+  it('is open to whoever looks, from any side, height and distance', () => {
+    const at = { x: 400, y: 60, z: 1390 };
+    const [across, up] = [new Vector3(), new Vector3()];
+    let least = 1;
+    for (const far of [40, 250, 2_500])
+      for (let side = 0; side < 6.28; side += 0.35)
+        for (const height of [-1.5, -0.4, 0, 0.3, 1, 1.5, Math.PI / 2])
+          for (const turn of [0, 0.8, 2.1, 3.9, 5.5])
+            for (const roll of [0, 0.5, 1])
+              for (const upright of [false, true]) {
+                const v = new Vector3(
+                  Math.cos(side) * Math.cos(height),
+                  Math.sin(height),
+                  Math.sin(side) * Math.cos(height),
+                );
+                const eye = v
+                  .clone()
+                  .multiplyScalar(far)
+                  .add(new Vector3(at.x, at.y, at.z));
+                facing(at, eye, turn, roll, upright, across, up);
+                expect(across.length()).toBeCloseTo(1, 5);
+                expect(up.length()).toBeCloseTo(1, 5);
+                expect(across.dot(up)).toBeCloseTo(0, 5);
+                // How deep it is on the picture for its width: how squarely its face is turned to the eye.
+                least = Math.min(least, Math.abs(new Vector3().crossVectors(across, up).dot(v)));
+                // And a heart is the right way up.
+                if (upright) expect(up.y).toBeGreaterThanOrEqual(-1e-6);
+              }
+    expect(least).toBeGreaterThan(0.5);
   });
 });

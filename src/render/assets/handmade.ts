@@ -383,6 +383,7 @@ function hexOf(c: Color): string {
 
 /** White as a design's trim is by default, and as good as that. */
 const PLAIN_TRIM = new Color('#fdfaf3');
+const GLASS = [ROLE.glass, ROLE.shop_glass];
 const useOf = (def: string): Use =>
   def[0] === 'R' ? 'homes' : def[0] === 'I' ? 'works' : def[1] === '2' ? 'offices' : 'shops';
 
@@ -408,6 +409,7 @@ function canvasOf(model: BakedModel): Canvas {
     door: !!w.own[ROLE.door],
     trim: !!trim && distance(trim, PLAIN_TRIM) < 0.04,
     own: wall ? parseInt(hexOf(wall), 16) : 0xffffff,
+    glass: GLASS.flatMap((r) => (w.own[r] ? [parseInt(hexOf(w.own[r]!), 16)] : [])),
   });
 }
 

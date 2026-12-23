@@ -11,7 +11,7 @@ import type { Role } from '../models/roles';
  * Its walls come in the three tones the buildings are designed in, so a tall tower that was made pale stays pale:
  * *pale* (creams, whites, greys), *sunny* (one strong colour) and *brick*. Lists are wheels: a street goes round
  * them in turn, so how often a colour shows is how many of its shades are in the list, and whatever is too near
- * the wall it would be seen against is passed over (`clear`).
+ * the wall it would be seen against is passed over (`CLEAR`).
  *
  * All of it is worked out in whole numbers from hex codes, so a building is the same colour in every browser.
  */
@@ -72,7 +72,7 @@ export const PAINT_SETS: Record<PaintId, SetOf> = {
   rainbow: {
     pale: ['#ffb3ab', '#ffd0a1', '#ffeaa0', '#bfe9b0', '#b3dcfa', '#d6c4f7'],
     sunny: ['#f4675c', '#ff9f3f', '#ffd036', '#62c667', '#43a4ec', '#9a74e4'],
-    brick: ['#c8463f', '#d9772b', '#2f8f63', '#2f78c0', '#7551b8'],
+    brick: ['#c8463f', '#d9772b', '#2f8f63', '#2b6fd6', '#7551b8'],
     roofs: ['#3f86d6', '#e2514a', '#8a5fd0', '#f28f2c', '#3fa864', '#f3c02c', '#e0609f'],
     awnings: ['#e5423b', '#ff9a26', '#ffcf2e', '#3fae55', '#2f8fe0', '#8455d6'],
     signs: ['#ffd92e', '#ff6157', '#5ad1ff', '#8fe86a', '#ff8fd8'],
@@ -142,7 +142,7 @@ export const PAINT_SETS: Record<PaintId, SetOf> = {
     },
   },
   neon: {
-    pale: ['#5b5aa6', '#3f6aa8', '#7352ab', '#4a7fb3', '#8a5fb8', '#4f4f94'],
+    pale: ['#5b5aa6', '#3a5cc0', '#7352ab', '#4a7fb3', '#8a5fb8', '#4f4f94'],
     sunny: ['#ff5fae', '#23c4d9', '#9a66f2', '#ffa24a', '#4fd99a'],
     brick: ['#4a3f86', '#3a4c8a', '#5f3f85'],
     roofs: ['#ff4aa2', '#322f6e', '#22b9d6', '#53349a', '#8a52ea', '#27406f', '#3fd0a0'],
@@ -153,7 +153,7 @@ export const PAINT_SETS: Record<PaintId, SetOf> = {
     glow: { trim: 0.5, awning: 0.6, sign: 0.8, door: 0.45 },
     for: {
       works: {
-        pale: ['#56618f', '#665a90', '#4a6a8c', '#5f5f86', '#6f6a9c'],
+        pale: ['#5a4f96', '#665a90', '#4a5fae', '#6a5590', '#6f6a9c'],
         roofs: ['#36336a', '#2f9fb8', '#4d3a86', '#d94a90', '#2f4a74', '#6b52b8'],
       },
     },
@@ -178,13 +178,14 @@ export function apart(a: number, b: number): number {
   return (((512 + mid) * r * r) >> 8) + 4 * g * g + (((767 - mid) * u * u) >> 8);
 }
 
-/** How far a colour stands from the wall behind it at the least (squared, as `apart` counts). */
-const CLEAR = {
+/** How far a colour stands from the wall behind it at the least, and a wall from its windows (squared, by `apart`). */
+export const CLEAR = {
   roof: 70 * 70,
   door: 130 * 130,
   awning: 110 * 110,
   sign: 110 * 110,
   wall_alt: 24 * 24,
+  glass: 60 * 60,
 } as const;
 
 type Wear = Record<keyof Colours, Swatch[]>;
@@ -232,35 +233,69 @@ export interface Canvas {
   trim: boolean;
   /** The wall's own colour, where it keeps it: what the rest must stand clear of. */
   own: number;
+  /** Its windows' glass, which no paint changes: its walls stand clear of that. */
+  glass: number[];
 }
+
+/** How far each look of a design had to go round the wheels to look like none before it, by set and design. */
+const turns = new Map<string, { looks: string[]; turn: number[] }>();
 
 /**
  * The colours a set gives one copy of a design: `rank` is which of its design's looks it is, `copy` which copy
  * along a row. The same for the same building everywhere, and two looks of a design never come out alike.
  */
 export function paintCopy(set: PaintId, c: Canvas, rank: number, copy: number): Painted {
+  const k = `${set}|${c.id}`;
+  let t = turns.get(k);
+  if (!t) turns.set(k, (t = { looks: [], turn: [] }));
+  for (let r = t.turn.length; r <= rank; r++) {
+    let turn = 0;
+    let look = '';
+    do look = lookOf(dress(set, c, r, 0, turn));
+    while (t.looks.includes(look) && ++turn < 64);
+    t.looks.push(look);
+    t.turn.push(turn);
+  }
+  return dress(set, c, rank, copy, t.turn[rank]!);
+}
+
+const lookOf = (p: Painted): string =>
+  Object.entries(p)
+    .map(([role, s]) => `${role}${s.code}`)
+    .join();
+
+function dress(set: PaintId, c: Canvas, rank: number, copy: number, turn: number): Painted {
   const w = wearOf(set, c.use);
   const out: Painted = {};
-  /** The colour a wheel has come round to, or the next that stands clear of the wall. */
-  const pick = (part: string, wheel: Swatch[], clear: number, of: number): Swatch => {
+  /** The colour a wheel has come round to, or the next that stands clear of what it is seen against. */
+  const pick = (part: string, wheel: Swatch[], clear: number, of: number[], on = 0): Swatch => {
     const n = wheel.length;
-    const at = start(c.id, part) + rank + copy * (n >> 1);
+    const at = start(c.id, part) + rank + copy * (n >> 1) + on;
+    const gap = (s: Swatch) => of.reduce((least, o) => Math.min(least, apart(s.code, o)), Infinity);
     let best = wheel[at % n]!;
     for (let k = 0; k < n; k++) {
       const s = wheel[(at + k) % n]!;
-      if (apart(s.code, of) >= clear) return s;
-      if (apart(s.code, of) > apart(best.code, of)) best = s;
+      if (gap(s) >= clear) return s;
+      if (gap(s) > gap(best)) best = s;
     }
     return best;
   };
-  const wall = c.wall ? pick('wall', w[c.wall], 0, 0) : null;
+  // `turn` counts on round the wheels, one after another: another roof first, then another wall with it, and so on.
+  const on = [w.roofs, c.wall ? w[c.wall] : [], c.wall_alt ? w[c.wall_alt] : [], w.doors, w.awnings];
+  const further = [c.roof, c.wall, c.wall_alt, c.door, c.awning].map((has, i) => {
+    if (!has) return 0;
+    const by = turn % on[i]!.length;
+    turn = Math.floor(turn / on[i]!.length);
+    return by;
+  });
+  const wall = c.wall ? pick('wall', w[c.wall], CLEAR.glass, c.glass, further[1]) : null;
   if (wall) out.wall = wall;
-  const against = wall?.code ?? c.own;
-  if (c.wall_alt) out.wall_alt = pick('wall_alt', w[c.wall_alt], CLEAR.wall_alt, against);
-  if (c.roof) out.roof = pick('roof', w.roofs, CLEAR.roof, against);
-  if (c.awning) out.awning = pick('awning', w.awnings, CLEAR.awning, against);
+  const against = [wall?.code ?? c.own];
+  if (c.wall_alt) out.wall_alt = pick('wall_alt', w[c.wall_alt], CLEAR.wall_alt, against, further[2]);
+  if (c.roof) out.roof = pick('roof', w.roofs, CLEAR.roof, against, further[0]);
+  if (c.door) out.door = pick('door', w.doors, CLEAR.door, against, further[3]);
+  if (c.awning) out.awning = pick('awning', w.awnings, CLEAR.awning, against, further[4]);
   if (c.sign) out.sign = pick('sign', w.signs, CLEAR.sign, against);
-  if (c.door) out.door = pick('door', w.doors, CLEAR.door, against);
   if (c.trim && w.trim.length) out.trim = pick('trim', w.trim, 0, against);
   return out;
 }

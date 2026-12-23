@@ -316,7 +316,7 @@ export function lifecycle(sim: Sim): void {
     if (b.state === BState.Abandoned) {
       const now =
         b.good > 0 || b.distress < GROWTH.abandonAt + GROWTH.darkHours ? supply?.get(b.id) : undefined;
-      const h = computeHappiness(sim, ifLivedIn(b, now));
+      const h = computeHappiness(sim, ifLivedIn(b, now), true);
       b.good = h >= GROWTH.reoccupyHappiness && sim.isBuildingConnected(b) ? b.good + 1 : 0;
       if (b.good >= GROWTH.reoccupyHours) {
         b.state = BState.Active;

@@ -42,9 +42,10 @@ function schoolLack(b: Building): string | undefined {
 
 /**
  * Named happiness contributions for one building (DESIGN §3.9). Later milestones add utilities,
- * services, pollution, crime and sickness. The sum plus the base is the building's mood.
+ * services, pollution, crime and sickness. The sum plus the base is the building's mood. `heard`: for the
+ * city's own rounds, with the noise its residents mind (`Sim.noiseHeard`); a page only reads.
  */
-export function happinessFactors(sim: Sim, b: Building): Factor[] {
+export function happinessFactors(sim: Sim, b: Building, heard = false): Factor[] {
   const f: Factor[] = [];
   const connected = sim.isBuildingConnected(b);
   if (!connected)
@@ -133,7 +134,7 @@ export function happinessFactors(sim: Sim, b: Building): Factor[] {
     });
   // Noise (M23): an airport's flight path, a busy motorway or heavy industry next door.
   if (b.zone === ZONE_R) {
-    const loud = noiseMood(fieldAt(sim.noise(), b.x, b.z));
+    const loud = noiseMood(fieldAt(heard ? sim.noiseHeard() : sim.noise(), b.x, b.z));
     if (loud < 0) f.push({ label: 'Noise', value: loud });
     // Fallout (M40): people near it want out (move-outs follow happiness).
     const radiation = falloutMood(sim, b);
@@ -203,14 +204,14 @@ export function happinessFactors(sim: Sim, b: Building): Factor[] {
   return f.map((x) => ({ label: x.label, value: Math.round(x.value * 1000) / 1000 }));
 }
 
-export function computeHappiness(sim: Sim, b: Building): number {
-  const sum = happinessFactors(sim, b).reduce((s, x) => s + x.value, 0);
+export function computeHappiness(sim: Sim, b: Building, heard = false): number {
+  const sum = happinessFactors(sim, b, heard).reduce((s, x) => s + x.value, 0);
   return Math.round(Math.max(0, Math.min(1, HAPPINESS.base + sum)) * 1000) / 1000;
 }
 
 export function updateHappiness(sim: Sim): void {
   for (const b of sim.state.buildings.values()) {
     if (b.state === BState.Active || (b.state === BState.Construction && b.pop > 0))
-      b.happiness = computeHappiness(sim, b);
+      b.happiness = computeHappiness(sim, b, true);
   }
 }

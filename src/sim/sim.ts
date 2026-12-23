@@ -2488,9 +2488,15 @@ export class Sim {
    * The city as a save file. Finishes the commute round under way first, so a loaded city carries
    * on the same; in a shared city that would change this machine's future alone, so a copy saved
    * there (`settle: false`) leaves the round be (room snapshots settle every machine at once, M29).
+   * For the same reason what is worked out once and kept for an hour or three (the noise, how busy the roads
+   * are) is let go: the city that is loaded works it out anew. (Not in a challenge whose runs were recorded
+   * with it kept.)
    */
   save(savedAt = '', settle = true): SaveFile {
-    if (settle) this.finishMatching();
+    if (settle) {
+      this.finishMatching();
+      if (!lifeForbids(this)) this.noiseCache = this.congestedCache = null;
+    }
     this.syncRng();
     return makeSaveFile(this.state, this.state.totals.population, savedAt);
   }
@@ -3223,13 +3229,32 @@ export class Sim {
 
   private noiseCache: { key: string; field: Float32Array } | null = null;
 
-  /** The noise raster (M23), rebuilt every three game hours or when civic buildings change. */
-  noise(): Float32Array {
+  /** Three game hours of the clock and which civic buildings stand: the noise raster is good for as long. */
+  private noiseKey(): string {
     let ids = 0;
     for (const id of this.state.civics.keys()) ids += id;
-    const key = `${Math.floor(this.state.tick / 180)}:${ids}`;
+    return `${Math.floor(this.state.tick / 180)}:${ids}`;
+  }
+
+  /**
+   * The noise the residents mind (M23), rebuilt by the first round of moods in three game hours, or when civic
+   * buildings come or go. Only theirs: a page that asked first (its advisors do, every few seconds) once had
+   * it kept from that moment, and an airport moved between the two was heard in one player's city where it had
+   * been and in another's where it now stood.
+   */
+  noiseHeard(): Float32Array {
+    const key = this.noiseKey();
     if (this.noiseCache?.key !== key) this.noiseCache = { key, field: computeNoise(this) };
     return this.noiseCache.field;
+  }
+
+  private noiseShown: { key: string; field: Float32Array } | null = null;
+
+  /** The noise raster for a page (its map, the advisors): as things stand, whatever the player has just done. */
+  noise(): Float32Array {
+    const key = `${this.noiseKey()}:${this.log.length}`;
+    if (this.noiseShown?.key !== key) this.noiseShown = { key, field: computeNoise(this) };
+    return this.noiseShown.field;
   }
 
   /** Riders a day getting on or off at each stop or station at the last assignment round (M20; not saved). */

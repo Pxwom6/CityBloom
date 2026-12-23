@@ -7,7 +7,8 @@ import { screen } from './ui';
 /**
  * What friends in one city see of each other's City Life, online and peer to peer: the host's looks on the town, the
  * same issue of the paper on every page (and for one who comes in a month later), a brush over the sand with its
- * name, a goal cheered; and the way back into the room from the main menu, where a page thrown away opens again.
+ * name, a goal cheered; a player whose line went shown the city as it is on coming back; and the way back into the room
+ * from the main menu, where a page thrown away opens again.
  */
 closeContextsAfterEach();
 test.skip(!lifeReady('paper') || !lifeReady('stickers') || !lifeReady('water'), 'City Life is off');
@@ -34,7 +35,10 @@ async function player(browser: Browser, name: string, color: number, device: Bro
     [name, color, LOOKS] as const,
   );
   const page = await ctx.newPage();
-  return { page, check: watchErrors(page).check };
+  // (With the line down the browser says so itself, each time the page tries it.)
+  const { errors } = watchErrors(page);
+  const check = () => expect(errors.filter((e) => !e.includes('ERR_INTERNET_DISCONNECTED'))).toEqual([]);
+  return { page, check };
 }
 
 const net = (page: Page) => page.evaluate(() => window.__game!.getNet());
@@ -161,11 +165,46 @@ for (const kind of ['online', 'p2p'] as const)
     );
     if (kind === 'online') await shot(sam, 'life-mates-paper');
 
+    // Sam's line goes, and the city goes on without him: a street, and then Kit coming in, for whom the room takes a
+    // new copy of the city.
+    if (kind === 'online') {
+      await sam.context().setOffline(true);
+      await sam.evaluate(() => window.__game!.netDrop());
+      const built = await ada.evaluate(async () => {
+        const g = window.__game!;
+        const z = (await g.getState()).highwayZ;
+        const r = await g.dispatch({
+          type: 'buildRoad',
+          road: 'street',
+          points: [
+            { x: 60, z: z - 160 },
+            { x: 60, z: z + 60 },
+          ],
+        });
+        return r.ok ? '' : r.reason;
+      });
+      expect(built).toBe('');
+    }
+
     // Kit comes in on a phone, after the paper: it is on Kit's stand all the same.
     const k = await player(browser, 'Kit', 2, phone('iPhone 13', 'portrait'));
     const kit = k.page;
     await join(kit, invite);
     await expect.poll(async () => words(await papers(kit)), { timeout: 60_000 }).toEqual(words(mine));
+
+    // Sam is back, and his page shows the city as it is now, not as it was when he left it.
+    if (kind === 'online') {
+      await sam.context().setOffline(false);
+      const map = (p: Page) =>
+        p.evaluate(async () => {
+          const g = window.__game!;
+          const { segments, nodes } = await g.getState();
+          return { segments, nodes, street: g.segmentAt(60, (await g.getState()).highwayZ - 100)?.id ?? 0 };
+        });
+      await expect.poll(async () => (await net(sam))!.state, { timeout: 60_000 }).toBe('playing');
+      await expect.poll(() => map(sam), { timeout: 30_000 }).toEqual(await map(ada));
+      expect((await map(sam)).street).toBeGreaterThan(0);
+    }
 
     // Kit's phone threw the page away: it opens at the main menu, which leads back into the room.
     const { you } = (await net(kit))!;

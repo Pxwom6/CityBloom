@@ -15,7 +15,7 @@ const out = args[1] ?? 'docs/screenshots';
 const raw = process.env.RAW ?? 'test-results/life-sheet';
 const PORT = Number(process.env.PORT ?? 4188);
 const ANGLE = process.env.ANGLE ?? (process.platform === 'darwin' ? 'metal' : 'swiftshader');
-const MOST = 400 * 1024;
+const MOST = 400_000;
 mkdirSync(raw, { recursive: true });
 
 const base = `http://localhost:${PORT}/CityBloom/`;
@@ -292,7 +292,7 @@ async function jpeg(take, file) {
     const data = await take(q);
     if (data.length > MOST) continue;
     writeFileSync(file, data);
-    console.log(`${file}: ${Math.round(data.length / 1024)} KB at ${q}`);
+    console.log(`${file}: ${Math.round(data.length / 1000)} KB at ${q}`);
     return;
   }
   throw new Error(`${file} won't fit`);

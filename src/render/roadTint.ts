@@ -7,6 +7,8 @@ import { Ribbon } from './roadMesh';
 
 /** Above the pavement, which is the highest there is of a road (m), and how closely it follows the ground. */
 const LIFT = 0.45;
+/** Values nearer than this look alike. */
+const SHADE = 0.035;
 export const TINT_SLACK: Slack = { up: 0.08, down: 0.04, edge: 0.03 };
 
 export interface RoadTintPiece {
@@ -72,15 +74,21 @@ export class RoadTint {
     const col = new Color();
     for (const { curve, v, half, deck, dir } of list) {
       const r = new Ribbon(new Drape(buf, this.ground, deck), curve, 0, curve.length, half);
-      // (A road of one colour is laid in one go: the ground alone says where it bends.)
       const n = v.every((x) => x === v[0]) ? 1 : Math.max(1, Math.ceil(curve.length / 4));
-      for (let i = 0; i < n; i++) {
-        const s0 = (curve.length * i) / n;
-        const s1 = (curve.length * (i + 1)) / n;
-        const f = ((s0 + s1) / 2 / curve.length) * (v.length - 1);
+      const at = (i: number) => {
+        const f = ((i + 0.5) / n) * (v.length - 1);
         const k = Math.min(v.length - 2, Math.floor(f));
-        const val = v[k]! + (v[k + 1]! - v[k]!) * (f - k);
-        if (val <= this.skipBelow) continue;
+        return v[k]! + (v[k + 1]! - v[k]!) * (f - k);
+      };
+      // (As far as the shade stays the same to the eye it is laid in one go: the ground says where it bends.)
+      for (let i = 0, j = 0; i < n; i = j) {
+        const from = at(i);
+        const shown = from > this.skipBelow;
+        while (++j < n && Math.abs(at(j) - from) < SHADE && at(j) > this.skipBelow === shown);
+        if (!shown) continue;
+        const s0 = (curve.length * i) / n;
+        const s1 = (curve.length * j) / n;
+        const val = (from + at(j - 1)) / 2;
         if (ramp === 'sequential') rampColor('sequential', 0.25 + val * 0.75, col);
         else rampColor(ramp, val, col);
         r.band(s0, s1, -half, half, LIFT, col, TINT_SLACK);
@@ -95,11 +103,11 @@ export class RoadTint {
           rampColor(ramp, v[Math.round((s / curve.length) * (v.length - 1))]!, col);
           mark.set(markOver(col));
           const t = { x: t0.x * dir, z: t0.z * dir };
-          const at = (u: number, o: number) =>
+          const spot = (u: number, o: number) =>
             r.drape.pt(p.x + t.x * u - t.z * o, p.z + t.z * u + t.x * o, s + dir * u);
           for (const side of [-1, 1])
             r.drape.face(
-              [at(-2, side * w), at(-0.8, side * w), at(3.2, 0), at(2, 0)],
+              [spot(-2, side * w), spot(-0.8, side * w), spot(3.2, 0), spot(2, 0)],
               LIFT + 0.12,
               mark,
               TINT_SLACK,

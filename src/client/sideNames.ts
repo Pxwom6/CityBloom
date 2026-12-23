@@ -10,6 +10,12 @@ export interface OwnName {
   now: string;
 }
 
+/** The one place on the page that asks what a city was founded as: to know its battles by it. */
+export const ownName = (world: { options: { cityName: string }; stats: { cityName: string } }): OwnName => ({
+  was: world.options.cityName,
+  now: world.stats.cityName,
+});
+
 /**
  * A side's name now. `slot`: the city's place in the region, where the battle is one with friends (`cities`: the
  * region's list, whose names are their own cities' as they last told it).

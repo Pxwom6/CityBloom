@@ -62,7 +62,6 @@ describe('a line that turns back', () => {
         const metres = (list: readonly Leg[]) => list.reduce((d, x) => d + long(x), 0);
         expect(metres(legs)).toBeLessThan(metres(l.legs) + 900 * (inTheRoad(s, l.legs) + 0.01));
       }
-      console.log(name, { lines, was, now });
       expect(lines).toBeGreaterThan(0);
       expect(now).toBeLessThan(Math.max(1, was));
     });
@@ -79,7 +78,7 @@ describe('a line that turns back', () => {
       s.step(0.4);
       for (const m of s.flow.movers)
         if (m.kind === 'tram' && m.out?.flip && !m.join) stood = Math.max(stood, m.waited);
-      if (k % 5 === 0) hit += collisions(drawn(s)).length;
+      if (k % 5 === 0) hit += collisions(drawn(s)).filter((c) => c.includes('tram')).length;
       s.rail.tramBodies.forEach((t, i) => {
         seen++;
         shortest = Math.min(shortest, Math.hypot(t.fx - t.rx, t.fz - t.rz));
@@ -92,9 +91,9 @@ describe('a line that turns back', () => {
         facing.set(i, at);
       });
     }
-    console.log({ shortest, ends, seen, hit, hop, stood });
     expect(seen).toBeGreaterThan(1_000);
     expect(ends, 'times one changed ends').toBeGreaterThan(1);
+    expect(hit, 'times something was in one place with a tram').toBe(0);
     expect(stood, 'ticks one stood waiting to').toBeLessThan(60);
     expect(hop, 'metres it moved as it did').toBeLessThan(1.5);
     // (Round a corner its ends are nearer together than it is long, but never by much.)

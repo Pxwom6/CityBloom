@@ -717,16 +717,34 @@
 #ui[data-phone] .mapsnew .mscreen-foot .mbtn.primary {
   flex: 1;
 }
-/* All seven in sight, in two rows: no land hides off the side of the screen. A name that is wider than its
+/* Sideways: the lands in a row that slides, a little of the next one showing. */
+#ui[data-phone][data-orient='landscape'] .mapsnew .mpicks {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0 calc(var(--space-3) * -1);
+  padding: 4px var(--space-3) 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+#ui[data-phone][data-orient='landscape'] .mapsnew .mpick {
+  flex: 0 0 8.6rem;
+  scroll-snap-align: center;
+}
+#ui[data-phone][data-orient='landscape'] .mapsnew .mpick-text strong {
+  font-size: var(--font-size-md);
+}
+/* Upright: all seven in sight, in two rows, so that no land hides off the side of the screen. A name that is wider than its
    card takes two lines. */
-#ui[data-phone] .mapsnew .mpicks {
+#ui[data-phone][data-orient='portrait'] .mapsnew .mpicks {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.45rem;
 }
-#ui[data-phone] .mapsnew .mpick-pic {
+#ui[data-phone][data-orient='portrait'] .mapsnew .mpick-pic {
   aspect-ratio: 1;
 }
-#ui[data-phone] .mapsnew .mpick-text {
+#ui[data-phone][data-orient='portrait'] .mapsnew .mpick-text {
   left: 0.2rem;
   right: 0.2rem;
   bottom: 0.2rem;
@@ -734,7 +752,7 @@
   padding: 0.12rem 0.2rem 0.16rem;
   text-align: center;
 }
-#ui[data-phone] .mapsnew .mpick-text strong {
+#ui[data-phone][data-orient='portrait'] .mapsnew .mpick-text strong {
   font-size: var(--font-size-sm);
   line-height: 1.1;
   white-space: normal;
@@ -756,6 +774,10 @@
 #ui[data-phone][data-orient='landscape'] .mapsnew .mscreen-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+#ui[data-phone][data-orient='landscape'] .mapsnew .mpicks {
+  margin-right: 0;
+  padding-right: 4px;
 }
 /* Sideways: two cards abreast where they fit, and the newest as wide as both. */
 #ui[data-phone][data-orient='landscape'] .savecards {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { ELECTIONS, PROMISES } from '../data/elections';
 import { MILESTONES } from '../data/progression';
@@ -7,13 +7,12 @@ import { unlocksAt } from '../data/unlocks';
 import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
 import { plural } from '../sim/words';
+import type { Game } from '../game';
 import { useGameUpdates } from './hooks';
 import { IconCity, IconTrophy } from './icons';
 import { percent } from '../data/percent';
 import { lifeReady } from '../data/cityLife';
-import { isPhone, type Game } from '../game';
 import { FestivalsTab, useFestivals } from './Festivals';
-import { bannerSpot } from './layout';
 import { BookLink } from './Stickers';
 
 type Tab = 'progress' | 'policies' | 'festivals' | 'election' | 'achievements';
@@ -347,71 +346,16 @@ export function CityButton() {
   );
 }
 
-/** How long it stays up (ms), and how long is long enough to have been read, if something covers it. */
-const BANNER_MS = 9_000;
-const BANNER_READ_MS = 4_000;
-/** What may stand at either side of the banner, and what in its place under the top bar. */
-const BESIDE = '#ui :is(aside.panel, .guide, .sticker-note)';
-const ABOVE = '#ui :is(.banner, .cleanup-bar, .backup-card, .visit-banner, .viewer-bar)';
-
-const boxes = (what: string, above: number): DOMRect[] =>
-  [...document.querySelectorAll(what)]
-    .map((e) => e.getBoundingClientRect())
-    .filter((b) => b.width > 0 && b.top < above);
-
-/**
- * A celebratory banner when the city reaches a milestone, listing what it unlocked. It keeps clear of the
- * panels, and waits while a menu, a card or a battle has the screen: it is no use under a postcard.
- */
+/** A celebratory banner when the city reaches a milestone, listing what it unlocked. */
 export function MilestoneBanner() {
   const game = useGameUpdates(250);
   const c = game.celebration;
-  const phone = isPhone();
-  let on =
-    c !== null &&
-    game.mode === 'play' &&
-    !game.screen &&
-    !game.modal &&
-    !game.timelapseCard &&
-    !game.photo &&
-    !game.shortcutsOpen &&
-    !game.world.battle &&
-    !(phone && (game.panel || game.selected || game.popup)) &&
-    !document.querySelector('#ui :is(.modal-backdrop, .atom-countdown, .atom-after, .fallen)');
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  // (A phone's cards are in one column, `.under-bar`.)
-  let spot: ReturnType<typeof bannerSpot> = null;
-  if (on && !phone) {
-    const bar = document.querySelector('#ui .topbar')?.getBoundingClientRect();
-    const top = (bar?.bottom ?? 3.5 * rem) + rem;
-    const low = top + 20 * rem;
-    spot = bannerSpot(
-      window.innerWidth,
-      top,
-      30 * rem,
-      17 * rem,
-      boxes(BESIDE, low),
-      boxes(ABOVE, top + 4 * rem),
-    );
-    on = !!spot;
-  }
-  useEffect(() => {
-    if (!on) return;
-    game.audio?.play('fanfare');
-    const from = performance.now();
-    const t = setTimeout(() => game.dismissCelebration(), BANNER_MS);
-    return () => {
-      clearTimeout(t);
-      if (performance.now() - from > BANNER_READ_MS && game.celebration === c) game.dismissCelebration();
-    };
-  }, [on, c]);
-  if (!on || c === null) return null;
+  if (!c) return null;
   const m = MILESTONES[c]!;
   return (
     <div
       class="milestone-banner panel"
       data-testid="milestone-banner"
-      style={spot ? { left: `${spot.left}px`, top: `${spot.top}px`, width: `${spot.width}px` } : undefined}
       onClick={() => game.dismissCelebration()}
     >
       <div class="confetti" aria-hidden="true">

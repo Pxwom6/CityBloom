@@ -2506,8 +2506,10 @@ body {
 /* Milestone banner */
 .milestone-banner {
   position: absolute;
-  /* Where it stands is measured (`bannerSpot`): clear of the panels and cards that are open. */
-  width: 30rem;
+  top: calc(var(--topbar-height) + var(--space-5));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(30rem, calc(100vw - 2rem));
   padding: var(--space-4) var(--space-5);
   text-align: center;
   z-index: var(--z-toast);
@@ -2557,7 +2559,7 @@ body {
 }
 @keyframes banner-in {
   from {
-    transform: translateY(-20px) scale(0.92);
+    transform: translate(-50%, -20px) scale(0.92);
     opacity: 0;
   }
 }
@@ -5244,16 +5246,12 @@ body {
 }
 #ui[data-phone]
   .under-bar
-  :is(.battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .milestone-banner, .guide, .toasts) {
+  :is(.battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .guide, .toasts) {
   position: relative;
   inset: auto;
   transform: none;
   width: auto;
   max-width: none;
-}
-/* (With a lesson's card up there is no room for the list of what it opened: the City panel has it.) */
-#ui[data-phone] .under-bar:has(.guide) .milestone-banner .unlock-list {
-  display: none;
 }
 /* (The Hide button is in that corner.) */
 #ui[data-phone] .under-bar .guide:not(.guide-folded) > .guide-kicker {
@@ -5346,6 +5344,9 @@ body {
 }
 #ui[data-phone][data-orient='portrait']:has(.guide.beside-panel) {
   --keep: 12.5rem;
+}
+#ui[data-phone] .milestone-banner {
+  top: var(--under-bar);
 }
 #ui[data-phone] .topbar {
   top: max(var(--space-1), env(safe-area-inset-top));
@@ -5591,7 +5592,7 @@ body {
   justify-self: start;
 }
 /* What stands in the middle stands in the middle of the map, not over the tools. */
-#ui[data-phone][data-orient='landscape'] :is(.atom-after, .fallen) {
+#ui[data-phone][data-orient='landscape'] :is(.milestone-banner, .atom-after, .fallen) {
   left: calc(50% + var(--rail) / 2);
   max-width: calc(100vw - var(--rail) - 2 * var(--space-2));
 }

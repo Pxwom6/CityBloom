@@ -187,35 +187,6 @@ export interface Box {
 }
 
 /**
- * Where a banner under the top bar stands: in the middle of what is free between the panels and cards at either
- * side of a window `width` px wide (`beside`), below whatever stands in the middle already (`above`). `want` px
- * wide, or as much of that as there is; null where there isn't room for `least`: it waits.
- */
-export function bannerSpot(
-  width: number,
-  top: number,
-  want: number,
-  least: number,
-  beside: readonly Box[],
-  above: readonly Box[],
-  gap = 12,
-): { left: number; top: number; width: number } | null {
-  let [from, to] = [gap, width - gap];
-  for (const b of beside) {
-    if (b.right <= b.left) continue;
-    if ((b.left + b.right) / 2 < width / 2) from = Math.max(from, b.right + gap);
-    else to = Math.min(to, b.left - gap);
-  }
-  if (to - from < least) return null;
-  const w = Math.min(want, to - from);
-  return {
-    left: Math.round(Math.max(from, Math.min(to - w, (width - w) / 2))),
-    top: Math.round(Math.max(top, ...above.map((b) => b.bottom + gap))),
-    width: Math.round(w),
-  };
-}
-
-/**
  * Where on a phone's screen a spot of the map should move to, to be seen beside an open sheet: `at` is where
  * it is now and `free` the part of the map nothing covers (px). Under something, or as good as (`near` its
  * edge), it moves to `margin` inside that part, less where the part is small; in plain sight, or off the

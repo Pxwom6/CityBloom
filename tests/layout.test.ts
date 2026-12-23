@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bannerSpot,
   nameCut,
   barsClass,
   besideClass,
@@ -85,25 +84,6 @@ describe('the top bar folding when what it shows doesn’t fit (phase 5 checks)'
     // The bomb stopped: back to folded, then to the full bar where that fits.
     expect(topbarFolds(2, 740, 1076, 310)).toBe(1);
     expect(topbarFolds(1, 1050, 1076, 0)).toBe(0);
-  });
-});
-
-describe('a milestone’s banner', () => {
-  const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
-  const panel = box(12, 76, 412, 700);
-  const inspector = box(948, 76, 1268, 600);
-  it('stands in the middle of the window, or of what the panels leave of it', () => {
-    expect(bannerSpot(1280, 72, 480, 272, [], [])).toEqual({ left: 400, top: 72, width: 480 });
-    // A panel as wide as this reaches the banner's place: it moves over by as much as it must.
-    expect(bannerSpot(1280, 72, 480, 272, [panel], [])).toEqual({ left: 424, top: 72, width: 480 });
-    // The inspector too: narrower, and clear of both.
-    const at = bannerSpot(1100, 72, 480, 272, [panel, box(768, 76, 1088, 600)], [])!;
-    expect(at).toEqual({ left: 424, top: 72, width: 332 });
-    expect(bannerSpot(1280, 72, 480, 272, [inspector], [])).toEqual({ left: 400, top: 72, width: 480 });
-  });
-  it('goes under a warning that has the middle, and waits where there is no room for it', () => {
-    expect(bannerSpot(1280, 72, 480, 272, [], [box(300, 72, 980, 108)])!.top).toBe(120);
-    expect(bannerSpot(900, 72, 480, 272, [panel, box(568, 76, 888, 600)], [])).toBeNull();
   });
 });
 

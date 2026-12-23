@@ -127,7 +127,7 @@ import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
 import { ChallengeClient, keepBest, loadGroups, type ChallengeNow, type PostReply } from './client/challenge';
 import type { ChallengeDef } from './data/challenges';
 import { TimelapseRecorder } from './client/timelapse';
-import { keepOwnName, keptOwnName, sideName } from './client/sideNames';
+import { keepOwnName, keptOwnName, ownName, sideName } from './client/sideNames';
 import { lifeReady } from './data/cityLife';
 import { CityLife } from './client/cityLife';
 import { lifeNotice } from './client/lifeNotices';
@@ -349,6 +349,7 @@ export class Game {
   scenarioEnd: { won: boolean; stars: number; reason: string; months: number; rules?: string } | null = null;
   /** Milestone being celebrated (index into MILESTONES), if any. */
   celebration: number | null = null;
+  private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
   /** Street and neighbourhood names, and their labels on the map. */
   readonly names: StreetNames;
   readonly labels: StreetLabels;
@@ -2541,9 +2542,12 @@ export class Game {
     this.lastAdviceKeys = keys;
   }
 
-  /** A milestone to celebrate: its banner (`MilestoneBanner`) comes up as soon as nothing is in its place. */
+  /** Show the milestone banner for a while. */
   celebrate(index: number): void {
     this.celebration = index;
+    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
+    this.celebrationTimer = setTimeout(() => this.dismissCelebration(), 9000);
+    this.audio?.play('fanfare');
     this.notify();
   }
 
@@ -3337,7 +3341,7 @@ export class Game {
       this.toast('The city couldn’t be saved first, so the battle can’t be shown now.', 'bad');
       return;
     }
-    if (!this.readOnly) keepOwnName({ was: this.world.options.cityName, now: this.world.stats.cityName });
+    if (!this.readOnly) keepOwnName(ownName(this.world));
     location.href = `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`;
   }
 
@@ -3374,8 +3378,7 @@ export class Game {
 
   /** What a battle's side is called now (`sideNames.ts`); `slot`: its place in the region, if it has one. */
   sideName(name: string, slot?: number): string {
-    const { options, stats } = this.world;
-    const own = this.viewing ? keptOwnName() : { was: options.cityName, now: stats.cityName };
+    const own = this.viewing ? keptOwnName() : ownName(this.world);
     return sideName(name, own, slot, this.region?.view?.cities);
   }
 

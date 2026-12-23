@@ -1,4 +1,4 @@
-import type { Role } from '../spec';
+import type { Role } from '../roles';
 
 /**
  * The kit's colours by plain name, from the style reference sheet and the game's own palettes. A recipe
@@ -90,6 +90,10 @@ export const USUAL: Record<Role, Colour> = {
   hedge: 'leaf',
   light: 'yellow',
 };
+
+/** The colour a recipe gives a role. */
+export const colourOf = (r: { paint?: Partial<Record<Role, Colour>> }, role: Role): Colour =>
+  r.paint?.[role] ?? USUAL[role];
 
 /** A colour as glTF wants it: linear red, green and blue, 0–1, to four places (the same everywhere). */
 export function linear(c: Colour): [number, number, number] {

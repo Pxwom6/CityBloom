@@ -1,4 +1,5 @@
-import type { Role } from '../spec';
+import { FAR_KEEP, TRI_FAR } from '../baked';
+import type { Role } from '../roles';
 import { box, cap, loft, offset, plan, prismX, prismY, quad, type P2, type Tris, type V3 } from './geometry';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from './piece';
 
@@ -63,7 +64,33 @@ export function frame(
     else if (o.style === 'thin') loft(t, [ring(p, 0, 0), ring(p, -o.wide, -GLASS)]);
     else cap(t, ring(p, 0, -GLASS + 0.03), [0, 0, -1]);
   });
+  if (o.name === 'window_frame') card(m, p, o.wide, o.role);
   return offset(p, -o.wide);
+}
+
+/**
+ * From a few hundred metres a window's frame is a pixel or two, but all of them together are what makes a wall
+ * read as bright: a flat card behind the glass, two triangles for a square window, stands in for it there.
+ */
+function card(m: Maker, line: P2[], wide: number, role: Role): void {
+  const xs = line.map((q) => q[0]);
+  const ys = line.map((q) => q[1]);
+  // Its glass is left out of the far version when it is smaller than this, so the card is too.
+  const glass = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) - 2 * wide;
+  if (glass < FAR_KEEP.pane + 0.01) return;
+  const plain = line.length > 4 ? coarse(line) : line;
+  m.only(
+    TRI_FAR,
+    () => m.part('window_card', role, (t) => cap(t, ring(plain, 0, -GLASS + 0.03), [0, 0, -1])),
+    true,
+  );
+}
+
+/** A round-headed outline with every other point of its curve. */
+function coarse(line: P2[]): P2[] {
+  const foot = Math.min(...line.map((q) => q[1]));
+  let curve = 0;
+  return line.filter(([, y]) => y === foot || curve++ % 2 === 0);
 }
 
 /** A flat pane over an outline, `z` in front of the wall. */

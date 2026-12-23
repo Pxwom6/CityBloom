@@ -1,0 +1,221 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { loadRecipes } from '../scripts/kit/recipes';
+import { buildDesigns, keyOf, readSkylines, skylineOf } from '../scripts/lib/designPipeline';
+import { MODELS_DIR, readBudgets } from '../scripts/lib/modelPipeline';
+import { bakeModel } from '../src/models/bake';
+import { TRI_FAR, TRI_NEAR, TRI_SKY } from '../src/models/baked';
+import { inspectModel } from '../src/models/check';
+import { decodeModels } from '../src/models/codec';
+import { parseGlb, type GlbPart } from '../src/models/glb';
+import { kitFile, makeDesign } from '../src/models/kit/design';
+import { levelParts, STAND_INS } from '../src/models/kit/distance';
+import { recipeGlb } from '../src/models/kit/glb';
+import { designBytes, readDesignFile, unpackRecipes } from '../src/models/kit/pack';
+import { PIECES } from '../src/models/kit/pieces';
+import { buildRecipe, readRecipe, type Recipe } from '../src/models/kit/recipe';
+import { stubOf } from '../src/models/kit/stubs';
+import { ROLE_INDEX } from '../src/models/roles';
+import { appearance, buildHandModel } from '../src/render/assets/handmade';
+
+const recipes = await loadRecipes();
+const skylines = readSkylines();
+const built = buildDesigns(recipes, readBudgets('.'), skylines);
+const file = readDesignFile(built.bytes);
+const back = unpackRecipes(file);
+
+describe('the kit’s buildings, as the game gets them', () => {
+  it('are every recipe, all fit for the game', () => {
+    expect(built.reports.flatMap((r) => r.errors)).toEqual([]);
+    expect(file.id).toEqual(recipes.map((r) => r.id));
+  });
+
+  for (const [i, r] of recipes.entries()) {
+    const { target, skyline, key, made } = built.designs[i]!;
+    const info = { ...target, skyline: skyline || undefined };
+
+    it(`${r.id} comes out of the file as it went in`, () => {
+      expect(back[i]).toEqual({ ...r, name: r.id });
+    });
+
+    it(`${r.id} is made on the player’s device into the very bytes the build makes`, () => {
+      const bytes = designBytes(back[i]!, info);
+      expect(keyOf(bytes)).toBe(key);
+      expect(decodeModels(bytes)[0]).toEqual(made);
+      // And again: nothing is left over from one design to the next.
+      expect(keyOf(designBytes(back[i]!, info))).toBe(key);
+    });
+
+    it(`${r.id} is close up what its model file is`, () => {
+      const glb = recipeGlb(r);
+      const plain = (p: GlbPart) => ({ ...p, node: 0, tris: [...p.tris] });
+      expect(kitFile(r, buildRecipe(r)).parts.map(plain)).toEqual(parseGlb(glb).parts.map(plain));
+      const { report, file: read } = inspectModel(glb, `${r.id}.glb`, new Map());
+      const near = (m: ReturnType<typeof bakeModel>) => {
+        const out: string[] = [];
+        m.triFlags.forEach((f, t) => {
+          if (!(f & TRI_NEAR)) return;
+          const at = [0, 1, 2].flatMap((k) => [...m.positions.slice(m.index[t * 3 + k]! * 3).slice(0, 3)]);
+          out.push(
+            `${m.triRole[t]} ${m.units[m.triUnit[t]! - 1] ?? '-'} ${at.map((v) => v.toFixed(3)).join()}`,
+          );
+        });
+        return out;
+      };
+      const [device, shop] = [makeDesign(r, info), bakeModel(read!, report)];
+      expect(near(device)).toEqual(near(shop));
+      expect({ ...device.counts, far: 0, sky: 0 }).toEqual({ ...shop.counts, far: 0, sky: 0 });
+      expect([device.trees, device.stacks, device.over, device.h]).toEqual([
+        shop.trees,
+        shop.stacks,
+        shop.over,
+        shop.h,
+      ]);
+    });
+
+    it(`${r.id} is known before it is made: its lot, its size and its paint`, () => {
+      const stub = stubOf(file, i, target);
+      const { waiting, positions, counts, ...known } = stub;
+      expect([waiting, positions.length, counts.near]).toEqual([true, 0, 0]);
+      for (const k of ['id', 'kind', 'def', 'design', 'w', 'd', 'h', 'over', 'party', 'colors'] as const)
+        expect(known[k], k).toEqual(made[k]);
+      for (let look = 0; look < 12; look++)
+        for (const across of [1, 2]) {
+          const o = { W: made.w * across, D: made.d, seed: look, rank: look, mirror: true };
+          expect(appearance(stub, o)).toBe(appearance(made, o));
+        }
+      // Drawn as it is, it is its bare lot.
+      const bare = buildHandModel(stub, { W: r.w, D: r.d, seed: 0, lit: 0.5, mirror: true, base: null });
+      expect(bare.pos).toHaveLength(0);
+    });
+
+    it(`${r.id} keeps to 1.3 times the skyline of the building it takes the place of`, () => {
+      const limit = skylineOf(r.id, skylines);
+      expect(limit).toBeGreaterThan(0);
+      expect(made.counts.sky).toBeLessThanOrEqual(limit);
+    });
+
+    it(`${r.id} keeps its outline and its colours on the skyline`, () => {
+      const reach = (level: number) => {
+        const b = [Infinity, -Infinity, -Infinity, Infinity, -Infinity];
+        const roles = new Map<number, number>();
+        made.triFlags.forEach((f, t) => {
+          if (!(f & level)) return;
+          const v = [0, 1, 2].map((k) => made.positions.slice(made.index[t * 3 + k]! * 3).slice(0, 3));
+          for (const [x, y, z] of v as unknown as [number, number, number][]) {
+            b[0] = Math.min(b[0]!, x);
+            b[1] = Math.max(b[1]!, x);
+            b[2] = Math.max(b[2]!, y);
+            b[3] = Math.min(b[3]!, z);
+            b[4] = Math.max(b[4]!, z);
+          }
+          const [p, q, s] = v as unknown as [Float32Array, Float32Array, Float32Array];
+          const u = [q[0]! - p[0]!, q[1]! - p[1]!, q[2]! - p[2]!];
+          const w = [s[0]! - p[0]!, s[1]! - p[1]!, s[2]! - p[2]!];
+          const a = Math.hypot(
+            u[1]! * w[2]! - u[2]! * w[1]!,
+            u[2]! * w[0]! - u[0]! * w[2]!,
+            u[0]! * w[1]! - u[1]! * w[0]!,
+          );
+          roles.set(made.triRole[t]!, (roles.get(made.triRole[t]!) ?? 0) + a / 2);
+        });
+        return { b, roles };
+      };
+      const [near, sky] = [reach(TRI_NEAR), reach(TRI_SKY)];
+      // (A tower's finial and an apple's stalk may go: a metre and a bit, a pixel or two from there.)
+      expect(near.b[2]! - sky.b[2]!).toBeLessThan(Math.max(1.3, near.b[2]! * 0.06));
+      for (const k of [0, 1, 3, 4]) expect(Math.abs(near.b[k]! - sky.b[k]!)).toBeLessThan(0.6);
+      // The two colours there is most of close up are there from afar.
+      const flat = new Set(['grass', 'paving', 'asphalt', 'water'].map((g) => ROLE_INDEX.get(g)!));
+      const most = [...near.roles].filter(([k]) => !flat.has(k)).sort((a, c) => c[1] - a[1]);
+      for (const [k] of most.slice(0, 2)) expect(sky.roles.has(k), `role ${k}`).toBe(true);
+    });
+  }
+
+  it('pack small', () => {
+    // Four alone; the more there are, the less each adds.
+    expect(gzipSync(built.bytes, { level: 9 }).length / recipes.length).toBeLessThan(800);
+  });
+
+  it('knows the skyline of every model there is', () => {
+    for (const r of recipes)
+      if (existsSync(join(MODELS_DIR, `${r.id}.glb`))) expect(skylines[r.id]).toBeGreaterThan(0);
+    expect(Object.keys(skylines).length).toBeGreaterThanOrEqual(318);
+  });
+});
+
+/** A building of one piece on a block, or on the ground. */
+const alone = (p: string, o?: Recipe['pieces'][number]['o']): Recipe =>
+  readRecipe({ v: 1, id: 'X1', w: 32, d: 32, pieces: [{ p, at: [0, 0, 0], o }] }).recipe!;
+
+describe('a piece from far off', () => {
+  it('stands in only for pieces there are', () => {
+    for (const id of STAND_INS) expect(PIECES.has(id), id).toBe(true);
+  });
+
+  for (const piece of PIECES.values())
+    it(`${piece.id} costs no more on the skyline, and stays where it stands`, () => {
+      // Its usual settings, and the largest of every size.
+      const big = Object.fromEntries(
+        Object.entries(piece.params).map(([k, p]) => [
+          k,
+          p.kind === 'size' || p.kind === 'count' ? p.max : p.def,
+        ]),
+      );
+      for (const o of [undefined, big]) {
+        const parts = levelParts(alone(piece.id, o));
+        const count = (level: number) =>
+          parts.reduce((s, p) => (p.on === undefined || p.on & level ? s + p.tris.length / 9 : s), 0);
+        expect(count(TRI_SKY)).toBeLessThanOrEqual(count(TRI_NEAR));
+        // A card behind each window, no more, is what the far version may have over the near one.
+        expect(count(TRI_FAR) - count(TRI_NEAR)).toBeLessThanOrEqual(
+          5 * parts.filter((p) => p.name === 'window_card').length,
+        );
+        const wide = (level: number) =>
+          Math.max(
+            0,
+            ...parts
+              .filter((p) => p.on === undefined || p.on & level)
+              .flatMap((p) => p.tris.map((v) => Math.abs(v))),
+          );
+        expect(wide(TRI_SKY)).toBeLessThanOrEqual(wide(TRI_NEAR) + 0.3);
+        // Its file is what it is close up, stand-ins or not.
+        const file = levelParts(alone(piece.id, o)).filter((p) => p.on === undefined || p.on & TRI_NEAR);
+        expect(file.map((p) => p.tris)).toEqual(buildRecipe(alone(piece.id, o)).map((p) => p.tris));
+      }
+    });
+});
+
+describe('the skyline’s budget', () => {
+  const tower: Recipe = readRecipe({
+    v: 1,
+    id: 'X2',
+    w: 24,
+    d: 24,
+    pieces: [
+      { p: 'block', at: [0, 0, 0], o: { w: 16, d: 16, h: 20 } },
+      { p: 'gable_roof', at: [0, 20, 0], o: { w: 16, d: 16, rise: 4 } },
+      { p: 'window', at: [0, 4, -8], o: { w: 2, h: 2 }, row: [4, 3.5], up: [4, 4] },
+      { p: 'duct', at: [8, 6, 0], turn: 6, o: { size: 3, out: 3, up: 3 } },
+      { p: 'heap', at: [0, 0, 10], o: { w: 6, d: 3, h: 3 } },
+      { p: 'turret', at: [-9, 0, 0], o: { r: 1.5, h: 5, skin: 'trim' } },
+    ],
+  }).recipe!;
+  const target = { kind: 'zoned' as const, def: 'X', design: 1 };
+  const roles = (m: ReturnType<typeof makeDesign>) =>
+    new Set([...m.triRole].filter((_, t) => m.triFlags[t]! & TRI_SKY));
+
+  it('leaves out what shows least for its cost, never walls, roofs or windows', () => {
+    const free = makeDesign(tower, target);
+    const tight = makeDesign(tower, { ...target, skyline: free.counts.sky - 10 });
+    expect(tight.counts.sky).toBeLessThanOrEqual(free.counts.sky - 10);
+    const least = makeDesign(tower, { ...target, skyline: 1 });
+    expect(least.counts.sky).toBeGreaterThan(1);
+    for (const r of ['wall', 'roof', 'glass']) expect(roles(least).has(ROLE_INDEX.get(r)!), r).toBe(true);
+    for (const r of ['metal', 'accent']) expect(roles(least).has(ROLE_INDEX.get(r)!), r).toBe(false);
+    // Close up and from the next street nothing changes.
+    expect([tight.counts.near, tight.counts.far]).toEqual([free.counts.near, free.counts.far]);
+  });
+});

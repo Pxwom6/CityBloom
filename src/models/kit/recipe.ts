@@ -1,8 +1,10 @@
-import { ROLES, type Role } from '../spec';
-import { COLOURS, USUAL, type Colour } from './colours';
+import { ROLES, type Role } from '../roles';
+import { COLOURS, type Colour } from './colours';
 import type { Tris } from './geometry';
 import { PIECES } from './pieces';
 import { Maker, type KitPart, type Piece } from './piece';
+
+export { colourOf } from './colours';
 
 /**
  * A building as a short list of pieces: plain data, a few kilobytes, that can be saved, sent to a friend or
@@ -144,8 +146,19 @@ export function readRecipe(data: unknown): ReadRecipe {
   return { recipe: { v: 1, id: r.id, name, w: r.w, d: r.d, paint, pieces }, notes };
 }
 
-/** The colour a recipe gives a role. */
-export const colourOf = (r: Pick<Recipe, 'paint'>, role: Role): Colour => r.paint?.[role] ?? USUAL[role];
+/** Makes every copy of a piece where the recipe puts it. */
+export function makeUse(m: Maker, u: Use, make: (m: Maker) => void): void {
+  const [across, apart] = u.row ?? [1, 0];
+  const [levels, storey] = u.up ?? [1, 0];
+  m.at({ at: u.at, turn: u.turn ?? 0, flip: u.flip ?? false }, () => {
+    for (let j = 0; j < levels; j++)
+      for (let i = 0; i < across; i++)
+        m.at({ at: [(i - (across - 1) / 2) * apart, j * storey, 0] }, () => make(m));
+  });
+}
+
+/** Parts to the millimetre, less the triangles nobody can ever see. */
+export const finish = (m: Maker): KitPart[] => unseen(m.parts.map((p) => ({ ...p, tris: p.tris.map(tidy) })));
 
 /** A recipe's named meshes, each triangle where it stands, less those nobody can ever see. */
 export function buildRecipe(r: Recipe): KitPart[] {
@@ -154,15 +167,9 @@ export function buildRecipe(r: Recipe): KitPart[] {
     const piece = PIECES.get(u.p);
     if (!piece) continue;
     const o = readSettings(piece, u.o);
-    const [across, apart] = u.row ?? [1, 0];
-    const [levels, storey] = u.up ?? [1, 0];
-    m.at({ at: u.at, turn: u.turn ?? 0, flip: u.flip ?? false }, () => {
-      for (let j = 0; j < levels; j++)
-        for (let i = 0; i < across; i++)
-          m.at({ at: [(i - (across - 1) / 2) * apart, j * storey, 0] }, () => piece.build(o, m));
-    });
+    makeUse(m, u, () => piece.build(o, m));
   }
-  return unseen(m.parts.map((p) => ({ ...p, tris: p.tris.map(tidy) })));
+  return finish(m);
 }
 
 /** To the millimetre, as the game keeps a model, so every engine makes the same one. */
@@ -210,7 +217,10 @@ const isBox = (tris: Tris, b: Bounds): boolean => {
  */
 function unseen(parts: KitPart[]): KitPart[] {
   const all = parts.map((p) => bounds(p.tris));
-  const blocks = parts.flatMap((p, i) => (isBox(p.tris, all[i]!) ? [{ i, b: all[i]! }] : []));
+  // (Not a stand-in for a piece seen from far off: it isn't there in the other versions.)
+  const blocks = parts.flatMap((p, i) =>
+    p.on === undefined && isBox(p.tris, all[i]!) ? [{ i, b: all[i]! }] : [],
+  );
   const out: KitPart[] = [];
   parts.forEach((p, i) => {
     if (blocks.some((b) => b.i === i)) return void out.push(p);

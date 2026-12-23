@@ -1,4 +1,4 @@
-import type { Role } from '../spec';
+import type { Role } from '../roles';
 import { box, moved, type Place, type Tris, type V3 } from './geometry';
 
 /**
@@ -15,6 +15,10 @@ export interface KitPart {
   group?: string;
   unit?: number;
   tris: Tris;
+  /** The versions it is drawn in (`distance.ts`): every one when left out. */
+  on?: number;
+  /** It stays in those however small it is. */
+  sure?: true;
 }
 
 export type Param =
@@ -90,12 +94,29 @@ export class Maker {
   private stack: Place[] = [];
   private group: { name: string; unit: number } | null = null;
   private units = 0;
+  /** The versions the parts being made are drawn in, and whether they stay however small. */
+  private on: number | undefined;
+  private sure = false;
+
+  /** `levels`: make what a building looks like from far off too (the game's model), not only close up (its file). */
+  constructor(readonly levels = false) {}
 
   /** Parts made inside are moved to a place (within the place around it). */
   at(place: { at?: V3; turn?: number; flip?: boolean }, make: () => void): void {
     this.stack.push({ at: place.at ?? [0, 0, 0], turn: place.turn ?? 0, flip: place.flip ?? false });
     make();
     this.stack.pop();
+  }
+
+  /** Parts made inside are drawn in some versions only (`TRI_NEAR`, `TRI_FAR`, `TRI_SKY`), `sure` however small. */
+  only(on: number, make: () => void, sure = false): void {
+    // (Inside another `only`: the versions both name.)
+    const both = this.on === undefined ? on : this.on & on;
+    if (!this.levels || !both) return;
+    const before = [this.on, this.sure] as const;
+    [this.on, this.sure] = [both, this.sure || sure];
+    make();
+    [this.on, this.sure] = before;
   }
 
   /** Parts made inside belong to one named thing: a `window` with its glass and its frame. */
@@ -116,6 +137,8 @@ export class Maker {
       name,
       role,
       ...(this.group ? { group: this.group.name, unit: this.group.unit } : {}),
+      ...(this.on === undefined ? {} : { on: this.on }),
+      ...(this.sure ? { sure: true as const } : {}),
       tris,
     });
   }

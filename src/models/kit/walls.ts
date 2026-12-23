@@ -1,4 +1,4 @@
-import type { Role } from '../spec';
+import type { Role } from '../roles';
 import {
   box,
   cap,

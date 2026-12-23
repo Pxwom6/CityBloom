@@ -2,8 +2,8 @@
 // Usage: npx vite build --mode test --outDir dist-turn && node scripts/dev/turnshot.mjs outDir what … [--dist dist-turn]
 //        [--frames 4] [--every 1.1] [--speed 1] [--far 1] [--yaw 0.45] [--tilt 0.3] [--size 460x400] [--hour 11]
 //        [--lod far|sky] [--weather storm] [--port 4490] [--still] [--swift] [--sheet name.jpg]
-//   what: civic ids (wind, oremine), war ones too (radar), and designs (I223-3), each with `:0.6` for its own distance
-//   and `:0.6:0.9` for its yaw. `--still`: less movement asked for. `--swift`: the software renderer.
+//   what: civic ids (wind, oremine), war ones too (radar), and designs (I223-3), each with `:0.6` for its own distance,
+//   `:0.6:0.9` for its yaw and `:0.6:0.9:-0.1` for its tilt (below 0: from lower down). `--still`: less movement asked for. `--swift`: the software renderer.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -66,10 +66,10 @@ try {
       const placed = civics.length ? g.showCivics(civics, { x: 300, z: 900 }, 420) : [];
       const list = [];
       let row = 0;
-      for (const [id, far, yaw] of parts) {
+      for (const [id, far, yaw, tilt] of parts) {
         if (!isDesign(id)) {
           const c = placed.find((p) => p.def === id);
-          if (c) list.push({ id, x: c.x, z: c.z, ...g.civicSize(id), far, yaw });
+          if (c) list.push({ id, x: c.x, z: c.z, ...g.civicSize(id), far, yaw, tilt });
           continue;
         }
         // Twelve lots of its kind far enough apart: one of them wears it.
@@ -111,7 +111,7 @@ try {
         g.setSpeed(0);
         if (s.again) g.showGallery([s.again.def], { x: 300, z: s.again.z }, 12);
         const d = (Math.max(s.w, s.d) * 1.1 + 18) * Number(s.far ?? far);
-        g.setCamera({ x: s.x, z: s.z, distance: d, yaw: Number(s.yaw ?? yaw), tilt });
+        g.setCamera({ x: s.x, z: s.z, distance: d, yaw: Number(s.yaw ?? yaw), tilt: Number(s.tilt ?? tilt) });
         if (lod) g.setLod(lod);
         await g.waitFrames(12);
       },

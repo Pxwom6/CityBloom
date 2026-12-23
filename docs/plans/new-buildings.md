@@ -620,10 +620,73 @@ to 97 to 326 (96 to 334).
 - **To look again:** `npx tsx scripts/dev/againsheet.ts` stands designs up from every side, one build or two beside each
   other, and `node scripts/dev/againcity.mjs` looks at saved cities from chosen places at chosen hours; both say how at
   the top. `modelcensus.mjs` counts everyday buildings, characters and showpieces.
-- **Still the weakest.** The lots of the 16 m towers of flats (R203) fit only the round stair tower and the letter
-  blocks, so a long row of them is one shape in many colours: another everyday design there would do more than any
-  paint. The flower farm's stripes and the envelopes are still a lot where the bench city has seventy of each. The chess
-  knight is thin from the side, and the convention centre's new back needs a camera that comes close.
+- **Still the weakest.** (The narrow towers' long rows, the flower farms and the envelopes have company since: "Four more
+  everyday buildings" below.) The chess knight is thin from the side, and the convention centre's new back needs a camera that comes close.
+
+### What turns, as made
+
+Sixty-two of the city's buildings, and the war ones with a flag, now have something that moves, and so do the pieces in the
+builder. Pictures, each row a building at moments a little apart: `turning-sights.jpg`, `turning-town.jpg` and
+`turning-war.jpg`.
+
+| How | What |
+| --- | --- |
+| Goes round, by its own machine | big wheel (its cabins stay level), bucket wheel, ore mine's winding wheels (one way, then the other), carousel, wind tunnel's fan, gyroscope (ring in ring in ring, and its wheel), cement drum, saw, water wheel, barber's pole, washing pool's arm, wind-up key, spinning tops |
+| Swings or nods | the oil well's donkey with its rod, the great clock's pendulum, the radar's ear, the sky dish, the lava lamp's drops |
+| By the wind | the pinwheel, the windmill's sails; flags, pennants, windsocks and the oast house's cowls point down it |
+| Tells the time | both hands of every clock, the tunnel's watch included |
+
+**Said on the piece, as plain data.** `m.turn({ at, axis, by, rate }, () => …)` in a piece's `build` marks what is made inside
+it: the axle, what drives it (`power`, `wind`, `hour`, `vane`), and how fast (turns a minute). `m.level(at, …)` inside that is a cabin
+carried round and kept upright; a turn inside a turn is carried (three deep). `m.bob` rises and falls. Placing, turning, mirroring and
+rows of pieces move the axle with the triangles: mirrored, a wheel goes the other way and a clock's hands still go clockwise. A model
+file carries it too (`extras.turn`), and a stranger's file is read number by number, with a top speed (`src/models/turns.ts`).
+
+**Turned in the vertex shader** (`src/render/turning.ts`). A vertex is 28 bytes as before: the fourth number of its
+colour packs a window's frame, and stood empty everywhere else, so there it says which row of a table the vertex goes
+by. A row is an axle, a speed and a start (48 bytes, one for each thing that turns in the city); four clocks are all
+that is sent each frame. Shadows turn with what casts them. Near, far and skyline all turn.
+
+- **No draw call more.** Blocks of buildings where nothing turns wear the material they always did.
+- **By the display clock.** Paused, it stands, and a still scene goes on at 10 (or 5) frames a second. At 3× wheels go 1.4 times as fast,
+  not three times: hands tell the city's time, whatever the speed. "Reduce motion" stops wheels, sails and flags, and hands
+  then move once an hour.
+- **By the weather on show.** The simulation's wind has a direction but no strength, so how hard it blows is taken
+  from the weather everyone sees (`breeze`): hardest in a storm, none in thick fog, with a slow swell.
+- **Each at its own pace**, up to an eighth quicker or slower, from its number: no two in step, but the parts of one
+  machine keep together.
+- **Stopped where it is, and on from there**, when a building is empty, burning, flooded, closed or without power (a windmill needs none);
+  a city building while damaged, flooded, being built or without a road. A flag flies whatever becomes of its house.
+- The builder turns its pieces at 24 pictures a second for half a minute after the last touch, then rests.
+
+**What it costs** is still to be measured on a quiet machine.
+
+**What stands still, and why.** The giant record (cut flat by the shop's roof), the jukebox's and turntable's records (round and plain:
+nobody could tell), the giant drone and the airship (parked), the bell, the claws, dials and gauges. The page
+isn't told that a city building has no staff or no power, only that it is damaged, flooded or cut off, so a turbine nobody
+minds goes on turning; saying so needs a number more in what the simulation sends, which this left alone. Buildings on the
+menu's cards and in the tray stand as they are made: ten past ten.
+
+**To look again:** `node scripts/dev/turnshot.mjs <out> wind:2.4 C011 …` takes strips of anything that turns. Tests:
+`tests/turning.test.ts` (the data on the pieces, files, copies, clocks and the table) and `e2e/turning.spec.ts` (the shader's own
+numbers against the game's, a pinwheel running, paused and asked to be still).
+
+### Four more everyday buildings
+
+The lots of the 16 m towers of flats (R203) fitted one everyday design and a showpiece, the lots of the flower farm (I011) and the envelope works
+(I211) one each beside a character. `added-towers.jpg`, `added-works.jpg`.
+
+| New | What it is | Triangles | Budget |
+| --- | --- | --- | --- |
+| R203-6 | a house drawn out to eighty metres: a tiled gable, two chimneys, one bay from the door to the roof | 2,188 | 3,000 |
+| R203-7 | rounded corners, two hedged terraces, the upper one in a colour of its own, a water tank | 2,330 | 3,000 |
+| I211-3 | a woollen mill: four floors of windows, a stair tower with a flag, a low dye house | 1,852 | 2,500 |
+| I011-4 | a joiner's shop: a tiled roof, barn doors, planks under a lean-to, a flag on the ridge | 754 | 800 |
+
+They are new numbers, not old ones given another meaning. What a lot offers decides who wears what, so some buildings in cities
+already begun have another look now: 132 of the bench city's 2,158, 24 of 764 in the town of 20,000, 22 of the
+menu's 1,001, none of Ashton's 192, and only on those three kinds of lot. Nothing in a save or the simulation changes, and
+two players with the same game see the same street. A few houses repainted once is cheap for rows that no longer repeat.
 
 ## Three ideas for skins
 

@@ -11,7 +11,7 @@ const recipe: Recipe = {
   w: 16,
   d: 16,
   paint: {
-    wall: 'mint',
+    wall: 'pistachio',
     wall_alt: 'oat',
     roof: 'terracotta',
     accent: 'marigold',

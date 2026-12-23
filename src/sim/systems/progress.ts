@@ -24,6 +24,7 @@ const CHECKS: Record<string, (sim: Sim) => boolean> = {
       u.sewage.unserved === 0
     );
   },
+  // (The last instalment is paid in this same tick, so the news of it is still here.)
   debtFree: (sim) => sim.events.some((e) => e.kind === 'loanRepaid'),
   safeStreets: (sim) => {
     if (sim.state.totals.population < 2_000) return false;

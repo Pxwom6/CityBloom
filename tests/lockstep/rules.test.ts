@@ -105,6 +105,34 @@ describe('who built what, and who may do what (M31)', () => {
   });
 });
 
+describe('whose a road is, once another crosses it', () => {
+  it('both halves of a player’s road are that player’s still', () => {
+    const sim = Sim.create({ seed: 'citybloom', preset: 'river' });
+    sim.testMode = true;
+    sim.shared = true;
+    const n = sim.state.net.nodes.get(sim.state.highway.connect)!;
+    const lay = (by: number, ...points: { x: number; z: number }[]) => {
+      const r = sim.dispatch({ type: 'buildRoad', road: 'street', points }, by);
+      expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    };
+    lay(1, { x: n.x, z: n.z }, { x: n.x + 300, z: n.z });
+    sim.rules = { host: 1, perms: { 2: ['money'] }, spendLimit: null };
+    lay(2, { x: n.x + 150, z: n.z - 80 }, { x: n.x + 150, z: n.z + 80 });
+    const halves = [...sim.state.net.segments.values()].filter(
+      (g) => g.type === 'street' && Math.abs(sim.net.curve(g.id).pointAt(1).z - n.z) < 0.5 && g.cz === n.z,
+    );
+    expect(halves).toHaveLength(2);
+    for (const { id } of halves)
+      expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id } }, 2)).toMatchObject({
+        ok: false,
+        reason: "The host hasn't let you bulldoze what others built",
+      });
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: halves[0]!.id } }, 1).ok).toBe(
+      true,
+    );
+  });
+});
+
 describe('the roles of war in a shared city (M39)', () => {
   const military = [...CIVIC.values()].find((d) => d.category === 'military')!;
   const cmds = {

@@ -313,6 +313,50 @@ describe('armed forces (M34)', () => {
     expect(sim.state.war!.orders.size).toBe(1);
   });
 
+  it('training called off is paid back once, however often its base is bulldozed and brought back', () => {
+    const { sim } = warTown();
+    const segs = allSegments(sim);
+    place(sim, 'militaryhq', segs);
+    const barracks = place(sim, 'barracks', segs);
+    sim.advance(TICKS_PER_HOUR * 4);
+    const start = sim.state.treasury;
+    const r = sim.dispatch({ type: 'trainUnit', base: barracks, kind: 'infantry' });
+    const order = r.ok ? r.created![0]! : 0;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: barracks } }).ok).toBe(true);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect(sim.dispatch({ type: 'cancelTraining', order }).ok).toBe(true);
+    expect(sim.state.treasury).toBe(start);
+    const no = sim.dispatch({ type: 'redo' });
+    expect(no.ok ? '' : no.reason).toMatch(/training there has ended since/);
+    expect(sim.state.war!.orders.size).toBe(0);
+    expect(sim.state.treasury).toBe(start);
+  });
+
+  it('a base undone away stands down what it has trained since, and is kept while it keeps a superweapon', () => {
+    const { sim } = warTown();
+    const segs = allSegments(sim);
+    place(sim, 'militaryhq', segs);
+    const barracks = place(sim, 'barracks', segs);
+    sim.advance(TICKS_PER_HOUR * 4);
+    sim.dispatch({ type: 'trainUnit', base: barracks, kind: 'infantry' });
+    sim.advance(36 * TICKS_PER_HOUR);
+    sim.dispatch({ type: 'trainUnit', base: barracks, kind: 'infantry' });
+    const { units, orders } = sim.state.war!;
+    expect([units.size, orders.size]).toEqual([1, 1]);
+    // A superweapon is never lost with its base: as the bulldozer refuses it, so does the undo.
+    const unit = [...units.values()][0]!;
+    unit.kind = 'windupbot';
+    const no = sim.dispatch({ type: 'undo' });
+    expect(no.ok ? '' : no.reason).toMatch(/keeps the .*stand it down first/);
+    expect(sim.state.civics.has(barracks)).toBe(true);
+    unit.kind = 'infantry';
+    const yes = sim.dispatch({ type: 'undo' });
+    expect(yes.ok, yes.ok ? '' : yes.reason).toBe(true);
+    expect(sim.state.civics.has(barracks)).toBe(false);
+    expect([units.size, orders.size]).toEqual([0, 0]);
+    sim.advance(TICKS_PER_MONTH);
+  });
+
   it('a war city saves and loads with its forces', () => {
     const { sim } = warTown();
     const segs = allSegments(sim);

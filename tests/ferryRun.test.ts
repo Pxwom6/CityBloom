@@ -220,11 +220,13 @@ describe.skipIf(!lifeReady('water'))('a ferry on its way', () => {
         const o = pose();
         const was: { x: number; z: number }[] = [];
         let step = 0;
+        let now = 0;
         const play = (at: number, ticks: number, stay: boolean) => {
           for (let t = 0; t < ticks; t += 0.5) {
-            way.step(run, at + t, 0.5, [], stay);
+            now = at + t;
+            way.step(run, now, 0.5, [], stay);
             for (let k = 0; k < boats; k++) {
-              way.at(run, k, at + t, o);
+              way.at(run, k, now, o);
               if (was[k]) step = Math.max(step, Math.hypot(o.x - was[k]!.x, o.z - was[k]!.z));
               was[k] = { x: o.x, z: o.z };
             }
@@ -250,7 +252,7 @@ describe.skipIf(!lifeReady('water'))('a ferry on its way', () => {
         expect(step).toBeLessThan(FERRY_PACE * 0.5 * 1.36 + 0.3);
         expect(way.lag).toBe(0);
         was.forEach((p, k) => {
-          run.at(k, from + 2_470 + 4 * run.period - 0.5, o);
+          run.at(k, now, o);
           expect(p.x).toBeCloseTo(o.x, 1);
         });
         // A city opened or fast-forwarded into the storm has them lying there at once.

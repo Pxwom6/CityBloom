@@ -142,17 +142,10 @@ export function updateUtilities(sim: Sim): void {
   const stats = emptyUtilityStats();
   const use = weatherUse(s.weather, s.tick);
   const consumers: { b: Building; node: number; offset: number }[] = [];
-  // Homes and businesses that a power cut or a dry pipe emptied.
-  const emptied: typeof consumers = [];
   for (const b of s.buildings.values()) {
-    const empty = b.state === BState.Abandoned && !!b.dark;
-    if (b.state !== BState.Active && !empty) continue;
+    if (b.state !== BState.Active) continue;
     const att = attachmentOf(sim, g, b);
-    (empty ? emptied : consumers).push({
-      b,
-      node: att ? att.node : -1,
-      offset: att ? att.offset * 10 : 0,
-    });
+    consumers.push({ b, node: att ? att.node : -1, offset: att ? att.offset * 10 : 0 });
   }
   for (const u of UTIL_LIST) {
     const producers: { node: number; cap: number; polluted: boolean }[] = [];
@@ -192,15 +185,13 @@ export function updateUtilities(sim: Sim): void {
         (k) => g.length[k]!,
       );
     }
-    const inOrder = (list: typeof consumers) =>
-      list
-        .map((c) => ({
-          ...c,
-          d: c.node >= 0 ? dist[c.node]! + c.offset : Infinity,
-          comp: c.node >= 0 ? g.component[c.node]! : -1,
-        }))
-        .sort((a, b) => a.comp - b.comp || a.d - b.d || a.b.id - b.b.id);
-    const order = inOrder(consumers);
+    const order = consumers
+      .map((c) => ({
+        ...c,
+        d: c.node >= 0 ? dist[c.node]! + c.offset : Infinity,
+        comp: c.node >= 0 ? g.component[c.node]! : -1,
+      }))
+      .sort((a, b) => a.comp - b.comp || a.d - b.d || a.b.id - b.b.id);
     const left = new Map(compCap);
     // Military buildings (M34) draw power too, served in the same order of distance as the rest.
     const mil = u === 'power' && s.war ? militaryConsumers(sim, g, dist) : [];
@@ -228,15 +219,6 @@ export function updateUtilities(sim: Sim): void {
       }
     }
     while (k < mil.length) serveMilitary(mil[k++]!, left, stats[u]);
-    // What the empty ones would get of what is left, nearest first: it says whether anybody can move back in.
-    // (They stood at the nothing they had been left with, and so stayed empty with the lights on all round.)
-    const rest = new Map(left);
-    for (const e of inOrder(emptied)) {
-      const need = buildingUse(e.b, u, use);
-      const take = Number.isFinite(e.d) ? Math.min(rest.get(e.comp) ?? 0, need) : 0;
-      rest.set(e.comp, (rest.get(e.comp) ?? 0) - take);
-      e.b[u] = need > 0 ? Math.round((take / need) * 1000) / 1000 : 1;
-    }
     // What's sold is the city's own surplus at the highway's end of the network: what's left once its
     // buildings are served, less what was bought in (bought power and water are never resold).
     const spare = hwNode !== undefined ? Math.max(0, (left.get(g.component[hwNode]!) ?? 0) - bought) : 0;
@@ -246,14 +228,63 @@ export function updateUtilities(sim: Sim): void {
     stats[u].demand = Math.round(stats[u].demand);
   }
   s.utilityStats = stats;
-  // A business that shut for want of them can open again for whoever takes it on.
-  for (const { b } of emptied) {
-    if (b.power < 0.5 || b.water < 0.5) continue;
-    b.noPowerH = b.noWaterH = 0;
-    if (!b.closed || b.flooded > 0) continue;
-    b.closed = false;
-    sim.markBuildingDirty(b.id);
+}
+
+/** Was a building emptied in the dark (or dry)? It keeps what it was getting as the last of them left. */
+export const emptiedDark = (b: Building): boolean =>
+  b.state === BState.Abandoned && (b.power < 0.5 || b.water < 0.5);
+
+/**
+ * What the homes and businesses emptied by a power cut or a dry pipe would get now, if somebody moved in: of what
+ * is left once everybody else is served, the first emptied first. (Nobody serves an empty building, so each stood
+ * at the nothing it had been left with, and stayed empty with the lights on all round it.) Worked out from the
+ * city as it is and kept nowhere; empty, and no work, where there are none.
+ */
+export function supplyForEmptied(sim: Sim): Map<number, Record<Utility, number>> {
+  const out = new Map<number, Record<Utility, number>>();
+  const s = sim.state;
+  const dark = [...s.buildings.values()].filter(emptiedDark).sort((a, b) => a.id - b.id);
+  if (!dark.length) return out;
+  const g = sim.graph();
+  const partOf = (b: Building): number => {
+    const att = attachmentOf(sim, g, b);
+    return att ? g.component[att.node]! : -1;
+  };
+  const use = weatherUse(s.weather, s.tick);
+  const lived = [...s.buildings.values()]
+    .filter((b) => b.state === BState.Active)
+    .map((b) => ({ b, part: partOf(b) }));
+  const homes = dark.map((b) => ({ b, part: partOf(b) }));
+  for (const { b } of homes) out.set(b.id, { power: 0, water: 0, sewage: 0 });
+  for (const u of UTIL_LIST) {
+    const left = new Map<number, number>();
+    const add = (part: number | undefined, n: number) => {
+      if (part !== undefined && part >= 0) left.set(part, (left.get(part) ?? 0) + n);
+    };
+    const partAt = (at: Civic['access']): number | undefined => {
+      const seg = at && s.net.segments.get(at.seg);
+      const node = seg ? g.index.get(at.s < sim.net.curve(seg.id).length / 2 ? seg.a : seg.b) : undefined;
+      return node === undefined ? undefined : g.component[node];
+    };
+    for (const c of s.civics.values()) add(partAt(c.access), civicOutput(sim, c, u));
+    // (What the neighbours sent this hour comes in at the highway's end.)
+    const hw = g.index.get(s.highway.connect);
+    if (hw !== undefined && u !== 'sewage') {
+      let bought = u === 'power' && s.region.project?.built ? s.region.project.power : 0;
+      for (const d of s.region.deals) if (d.resource === u && d.direction === 'buy') bought += d.delivered;
+      add(g.component[hw], bought);
+    }
+    for (const { b, part } of lived) add(part, -buildingUse(b, u, use));
+    if (u === 'power' && s.war)
+      for (const c of militaryCivics(sim)) add(partAt(c.access), -militaryPowerNeed(sim, c));
+    for (const { b, part } of homes) {
+      const need = buildingUse(b, u, use);
+      const got = Math.max(0, Math.min(left.get(part) ?? 0, need));
+      add(part, -got);
+      out.get(b.id)![u] = need > 0 ? Math.round((got / need) * 1000) / 1000 : 1;
+    }
   }
+  return out;
 }
 
 /** A military building waiting for power (M34), where it stands on the network. */

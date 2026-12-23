@@ -1,4 +1,3 @@
-import { lifeForbids } from './scenario';
 import { spinoff } from './research';
 import { EDUCATION, GROWTH } from '../../data/balance';
 import {
@@ -12,6 +11,7 @@ import {
 } from '../../data/buildings';
 import { ROAD_TYPES } from '../../data/roads';
 import { CELL, ROWS, ZONE_I, ZONE_R, type ZoneCode } from '../../data/zones';
+import type { Utility } from '../../data/civic';
 import { angleDiff } from '../geom';
 import type { Sim } from '../sim';
 import { coverageOnSegment } from './services';
@@ -28,6 +28,8 @@ import type { ZoneBlock } from '../world/network';
 import { computeHappiness } from './happiness';
 import { toRubble } from './incidents';
 import { landValueAt } from './landValue';
+import { lifeForbids } from './scenario';
+import { supplyForEmptied } from './utilities';
 import { educationCap, welcome } from './health';
 import { falloutBanned } from './fallout';
 import { boatsWillDo } from './crossings';
@@ -291,28 +293,39 @@ export function growthPass(sim: Sim): void {
  * An abandoned building as it would be with people in it again: its mood then decides whether any move
  * back, and the inspector lists what is in it as why the place stands empty.
  */
-export function ifLivedIn(b: Building): Building {
+export function ifLivedIn(b: Building, supply?: Record<Utility, number>): Building {
   const half = Math.round(b.cap / 2);
-  return { ...b, pop: b.cap, employed: half, seekers: half };
+  const as = { ...b, pop: b.cap, employed: half, seekers: half };
+  // (A shop that shut in the dark would open again with the lights on.)
+  if (supply) Object.assign(as, supply, supplied(supply) && !b.flooded ? { closed: false } : {});
+  return as;
 }
+const supplied = (s: Record<Utility, number>): boolean => s.power >= 0.5 && s.water >= 0.5;
 
 /** Hourly lifecycle: distress and abandonment, recovery, upgrades. */
 export function lifecycle(sim: Sim): void {
   const s = sim.state;
   const dens = unlockedDensity(sim);
   const room = sim.boatGate();
+  // (In a weekly challenge from before this the dark ones stay empty: its runs replay to the town they came to.)
+  const supply = lifeForbids(sim) ? null : supplyForEmptied(sim);
   const ids = [...s.buildings.keys()];
   for (const id of ids) {
     const b = s.buildings.get(id);
     if (!b) continue;
     if (b.state === BState.Abandoned) {
-      const h = computeHappiness(sim, ifLivedIn(b));
+      const now =
+        b.good > 0 || b.distress < GROWTH.abandonAt + GROWTH.darkHours ? supply?.get(b.id) : undefined;
+      const h = computeHappiness(sim, ifLivedIn(b, now));
       b.good = h >= GROWTH.reoccupyHappiness && sim.isBuildingConnected(b) ? b.good + 1 : 0;
       if (b.good >= GROWTH.reoccupyHours) {
         b.state = BState.Active;
         b.distress = 0;
         b.good = 0;
-        delete b.dark;
+        if (now && supplied(now)) {
+          Object.assign(b, now, { noPowerH: 0, noWaterH: 0 });
+          if (!b.flooded) b.closed = false;
+        }
         sim.markBuildingDirty(b.id);
         continue;
       }
@@ -337,8 +350,6 @@ export function lifecycle(sim: Sim): void {
       b.employed = 0;
       b.seekers = 0;
       b.good = 0;
-      // (Not in a weekly challenge from before this was kept: its runs replay to the town they came to.)
-      if (dark && !lifeForbids(sim)) b.dark = true;
       sim.markBuildingDirty(b.id);
       sim.events.push({ kind: 'abandoned', id: b.id });
       continue;

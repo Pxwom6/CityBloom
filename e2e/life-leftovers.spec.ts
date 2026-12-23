@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { shot, watchErrors } from './helpers';
-import { nothingCovered, phone, phoneInHand, phoneShot } from './phone';
+import { settled, watchErrors } from './helpers';
+import { nothingCovered, phone, phoneInHand } from './phone';
 import { frames, openScenario, pauseMenu, settings, state } from './ui';
 
 /**
@@ -16,6 +16,13 @@ const box = async (p: Page, testId: string) => (await p.getByTestId(testId).boun
 type Box = { x: number; y: number; width: number; height: number };
 const apart = (a: Box, b: Box) =>
   a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+
+/** A picture to look at, beside the test's results. */
+async function keep(p: Page, name: string): Promise<void> {
+  await settled(p);
+  await frames(p, 2);
+  await p.screenshot({ path: test.info().outputPath(`${name}.png`), animations: 'disabled' });
+}
 
 async function open(p: Page, url: string): Promise<void> {
   await settings(p);
@@ -42,7 +49,7 @@ test('a milestone’s banner stands clear of the panels, and waits behind a menu
     .toBe(true);
   b = await box(page, 'milestone-banner');
   expect(b.x + b.width).toBeLessThan(1280);
-  await shot(page, 'leftovers-milestone');
+  await keep(page, 'milestone');
   // The pause menu's postcard has the screen to itself.
   await page.evaluate(() => window.__game!.openPanel('advisors'));
   await pauseMenu(page);
@@ -69,7 +76,7 @@ test('a war city’s bar folds its buttons away before it cuts the city’s name
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect.poll(cut).toBeLessThan(2);
-  await shot(page, 'leftovers-warbar');
+  await keep(page, 'warbar');
 });
 
 test('a scenario’s clock starts at the months it gives', async ({ page }) => {
@@ -132,7 +139,7 @@ for (const orient of ['portrait', 'landscape'] as const)
       }
       expect(new Set(at.map((c) => c.top)).size, 'rows').toBe(2);
       await cards.last().scrollIntoViewIfNeeded();
-      await phoneShot(page, `leftovers-maps-${orient}`);
+      await keep(page, `maps-${orient}`);
     });
 
     test('a milestone’s banner has a place of its own among the cards', async ({ page }) => {
@@ -140,7 +147,7 @@ for (const orient of ['portrait', 'landscape'] as const)
       await celebrate(page);
       await expect(banner(page)).toBeVisible();
       await nothingCovered(page, 'with a milestone’s banner up');
-      await phoneShot(page, `leftovers-milestone-${orient}`);
+      await keep(page, `milestone-${orient}`);
       // A sheet over the city: the banner waits for it to go.
       await page.evaluate(() => window.__game!.openPanel('budget'));
       await expect(banner(page)).toHaveCount(0);

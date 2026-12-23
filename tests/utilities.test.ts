@@ -138,8 +138,9 @@ describe('utilities', () => {
     // The wires are live again, and the inspector no longer says otherwise.
     expect(served(sim, 'power')).toBeGreaterThan(0.9);
     const lit = empty().filter((b) => left.has(b.id));
-    expect(lit.filter((b) => b.power > 0.9).length).toBeGreaterThan(lit.length * 0.9);
-    expect(lit.some((b) => b.closed)).toBe(false);
+    expect(lit.length).toBeGreaterThan(20);
+    for (const b of lit)
+      expect(sim.buildingDetails(b.id)!.factors.map((f) => f.label)).not.toContain('No power');
     sim.advance(TICKS_PER_MONTH * 2);
     // Most are lived in or open again rather than fallen to ruin.
     const now = [...left].map((id) => sim.state.buildings.get(id));

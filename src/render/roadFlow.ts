@@ -583,7 +583,9 @@ export class RoadFlow {
       // that from when it draws up, or neither could ever move.)
       if (!j.flip) this.enter(this.laneAt(key), m, u - 14, u + m.half + 1, false);
       else if ((key & 2) === (j.from & 2)) this.enter(this.laneAt(key), m, u - j.lead, u, false);
-      else if (m.back || m.join || m.into === j) this.enter(this.laneAt(key), m, u, u + j.lead, false);
+      else if (m.back || m.join || m.into === j || m.waited > TURN_BACK_WAIT)
+        // (Those coming the other way let it over once it has stood a while, as they do a bus turning.)
+        this.enter(this.laneAt(key), m, u, u + j.lead, false);
     }
   }
 

@@ -172,6 +172,7 @@ import {
   civicOutput,
   emptyUtilityStats,
   supplyBalance,
+  supplyForEmptied,
   updateUtilities,
   utilityConsequences,
 } from './systems/utilities';
@@ -3252,7 +3253,7 @@ export class Sim {
     // An abandoned building has no mood of its own: what it would be like to move back in says why nobody
     // does (it said nothing at all, and three texts send the player here to see why).
     const empty = b.state === BState.Abandoned;
-    const as = empty ? ifLivedIn(b) : b;
+    const as = empty ? ifLivedIn(b, supplyForEmptied(this).get(b.id)) : b;
     const factors = b.state === BState.Active || b.pop > 0 || empty ? happinessFactors(this, as) : [];
     return {
       id: b.id,

@@ -124,6 +124,9 @@ export class PedestrianRenderer {
   private nextId = 1;
   private lastTick = -1;
   private candidates: TripSample[] = [];
+  /** Trips nobody is left at home for: not asked again till somebody may be back. */
+  private readonly spent = new Set<TripSample>();
+  private spentFor = 0;
   private candKey = '';
   private m = new Matrix4();
   private q = new Quaternion();
@@ -191,6 +194,7 @@ export class PedestrianRenderer {
     const key = `${Math.round(cx / 60)}:${Math.round(cz / 60)}:${this.world.trafficVersion}:${this.world.netVersion}`;
     if (key === this.candKey) return;
     this.candKey = key;
+    this.spent.clear();
     const r2 = r * r;
     const near = (id: number) => {
       const b = this.world.buildings.get(id);
@@ -207,8 +211,12 @@ export class PedestrianRenderer {
 
   private spawn(hour: number, cx: number, cz: number, r: number, guest = false): void {
     const list = guest ? this.guests!.trips : this.candidates;
-    if (!list.length) return;
-    const trip = list[Math.floor(Math.random() * list.length)]!;
+    // (Any of them but those there is nobody for: the street fills at once, or not at all, and never a
+    // few at a time while the game is paused.)
+    let at = Math.floor(Math.random() * list.length);
+    for (let k = 0; k < list.length && this.spent.has(list[at]!); k++) at = (at + 1) % list.length;
+    const trip = list[at];
+    if (!trip || this.spent.has(trip)) return;
     let back = false;
     if (guest) back = this.guests!.home;
     else if (trip.purpose === 'work')
@@ -271,7 +279,10 @@ export class PedestrianRenderer {
     // Nor under a bus turning round.
     if (this.flow.swingsAt(Infinity, Infinity, w.px + w.ox, w.pz + w.oz)) return;
     const who = this.who?.(trip, false);
-    if (who === null) return;
+    if (who === null) {
+      this.spent.add(trip);
+      return;
+    }
     w.who = who;
     this.walkers.push(w);
   }
@@ -454,6 +465,11 @@ export class PedestrianRenderer {
     this.refreshCandidates(cam.x, cam.z, r);
     const hour = hourOfDay(displayTick);
     const share = TRAFFIC.profile[Math.floor(hour)] ?? 0.5;
+    // People get home, on foot and by car.
+    if (this.spent.size && (this.spentFor += dt) > 30) {
+      this.spentFor = 0;
+      this.spent.clear();
+    }
     const target = Math.min(MAX, Math.round(this.candidates.length * 3 * Math.max(0.15, share) * this.crowd));
     let spawns = 0;
     while (this.walkers.length < target && spawns++ < 6) this.spawn(hour, cam.x, cam.z, r);

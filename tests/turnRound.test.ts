@@ -74,8 +74,11 @@ describe('a line that turns back', () => {
     const facing = new Map<number, { x: number; z: number; hx: number; hz: number }>();
     let hit = 0;
     let hop = 0;
+    let stood = 0;
     for (let k = 0; k < 9_000; k++) {
       s.step(0.4);
+      for (const m of s.flow.movers)
+        if (m.kind === 'tram' && m.out?.flip && !m.join) stood = Math.max(stood, m.waited);
       if (k % 5 === 0) hit += collisions(drawn(s)).length;
       s.rail.tramBodies.forEach((t, i) => {
         seen++;
@@ -89,9 +92,10 @@ describe('a line that turns back', () => {
         facing.set(i, at);
       });
     }
-    console.log({ shortest, ends, seen, hit, hop });
+    console.log({ shortest, ends, seen, hit, hop, stood });
     expect(seen).toBeGreaterThan(1_000);
     expect(ends, 'times one changed ends').toBeGreaterThan(1);
+    expect(stood, 'ticks one stood waiting to').toBeLessThan(60);
     expect(hop, 'metres it moved as it did').toBeLessThan(1.5);
     // (Round a corner its ends are nearer together than it is long, but never by much.)
     expect(shortest, 'metres from end to end').toBeGreaterThan(17);
@@ -115,6 +119,16 @@ describe('a line that turns back', () => {
         }
     }
     expect(there).toBeGreaterThan(1000);
-    expect([...turned]).toEqual([]);
+    // (The first stop here is on the avenue the highway runs into: that way there is no street to go on to.)
+    const nowhere = [...turned].filter((k) => {
+      const seg = s.world.netState.segments.get(Number(k.split(':')[0]))!;
+      return [seg.a, seg.b].some((n) =>
+        s.world.net
+          .segmentsAt(n)
+          .every((id) => id === seg.id || s.world.netState.segments.get(id)!.type === 'highway'),
+      );
+    });
+    expect([...turned]).toEqual(nowhere);
+    expect(turned.size).toBeLessThan(2);
   }, 60_000);
 });

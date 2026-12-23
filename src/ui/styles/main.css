@@ -5251,6 +5251,10 @@ body {
   width: auto;
   max-width: none;
 }
+/* (With a lesson's card up there is no room for the list of what it opened: the City panel has it.) */
+#ui[data-phone] .under-bar:has(.guide) .milestone-banner .unlock-list {
+  display: none;
+}
 /* (The Hide button is in that corner.) */
 #ui[data-phone] .under-bar .guide:not(.guide-folded) > .guide-kicker {
   margin-right: 28px;
@@ -5587,7 +5591,7 @@ body {
   justify-self: start;
 }
 /* What stands in the middle stands in the middle of the map, not over the tools. */
-#ui[data-phone][data-orient='landscape'] :is(.milestone-banner, .atom-after, .fallen) {
+#ui[data-phone][data-orient='landscape'] :is(.atom-after, .fallen) {
   left: calc(50% + var(--rail) / 2);
   max-width: calc(100vw - var(--rail) - 2 * var(--space-2));
 }

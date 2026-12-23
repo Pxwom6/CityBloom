@@ -245,4 +245,30 @@ describe('people on foot', () => {
     expect(vanished, 'people gone from where they waited').toBe(0);
     expect(hop, 'the farthest anyone moved in a step, m').toBeLessThan(0.7);
   }, 60_000);
+
+  it('with nobody left at home for a trip the street is as full as it will be, and paused nobody turns up', () => {
+    const s = morning(RAIL, 7);
+    // (A city opened from a save has its trips worked out over its first hours.)
+    while (!s.world.trips.length) s.step(0.8);
+    s.view.cam = { x: 344, z: 1000, distance: 200 };
+    // One of each home is out at a time, as `People.setsOut` has it for the smallest.
+    let asked = 0;
+    s.people.who = (trip) => {
+      asked++;
+      return s.people.walkers.some((w) => w.trip.from === trip.from)
+        ? null
+        : { home: trip.from, born: 0, slot: 0 };
+    };
+    for (let k = 0; k < 60; k++) s.step(0.13);
+    expect(s.people.count).toBeGreaterThan(10);
+    for (let k = 0; k < 40; k++) s.step(0);
+    const there = s.people.walkers.map((w) => w.id);
+    asked = 0;
+    for (let k = 0; k < 200; k++) s.step(0);
+    expect(s.people.walkers.map((w) => w.id)).toEqual(there);
+    expect(asked, 'asked again while nothing moves').toBe(0);
+    // And the homes are asked again as people get back.
+    for (let k = 0; k < 600; k++) s.step(0.5);
+    expect(asked).toBeGreaterThan(5);
+  }, 60_000);
 });

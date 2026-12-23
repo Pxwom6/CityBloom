@@ -284,7 +284,6 @@ export function toRubble(
   b.seekers = 0;
   b.rubbleH = 0;
   b.progress = 0;
-  delete b.dark;
   sim.state.burning = sim.state.burning.filter((x) => x !== b.id);
   sim.markBuildingDirty(b.id);
   sim.events.push({ kind: why, id: b.id });

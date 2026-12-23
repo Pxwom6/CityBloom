@@ -94,13 +94,28 @@ describe('the islands’ shore beyond the map', () => {
   });
 
   it('is as it was on every other land', () => {
-    for (const preset of ['coast', 'desert'] as const) {
+    for (const preset of ['coast', 'river'] as const) {
       const o = worldOf(newSim({ seed: 'sandy1', preset })).ground;
       let fine = 0;
       for (let j = 0; j < SCENERY_RES; j += 3)
         for (let i = 0; i < SCENERY_RES; i += 3) if (o.isFine(i, j)) fine++;
       expect(fine).toBe(0);
     }
+  });
+
+  it('but for the desert: along the banks of its river, and nowhere else', () => {
+    const world = worldOf(newSim({ seed: 'sandy1', preset: 'desert' }));
+    let [fine, dry] = [0, 0];
+    for (let j = 0; j < SCENERY_RES; j++)
+      for (let i = 0; i < SCENERY_RES; i++) {
+        if (!world.ground.isFine(i, j)) continue;
+        fine++;
+        const at = [0, 1].flatMap((di) => [0, 1].map((dj) => world.ground.sceneryAt(i + di, j + dj)));
+        if (Math.min(...at) >= FINE_SHORE.high) dry++;
+      }
+    expect(fine).toBeGreaterThan(40);
+    expect(fine).toBeLessThan(700);
+    expect(dry).toBe(0);
   });
 });
 

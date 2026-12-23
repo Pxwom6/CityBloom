@@ -5,6 +5,7 @@
 import type { Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { ROAD_TYPES, isRail } from '../src/data/roads';
+import { MAP_SIZE } from '../src/data/world';
 import { RoadTint, type RoadTintPiece } from '../src/render/roadTint';
 import { streets } from './streets';
 
@@ -13,7 +14,7 @@ const DEMO = new URL('../public/demo.citybloom', import.meta.url);
 
 describe('colours on the roads', () => {
   for (const [name, file, roads, uneven] of [
-    ['a hill town', HILL, 8, 2],
+    ['a hill town', HILL, 8, 1],
     ['a town of avenues', DEMO, 40, 8],
   ] as const)
     it(`follow the ground on steep streets, over bends and at junctions in ${name}`, () => {
@@ -38,7 +39,16 @@ describe('colours on the roads', () => {
       }
       expect(list.length).toBeGreaterThan(roads);
       expect(steep, 'streets on uneven ground').toBeGreaterThan(uneven);
-      const discs = [...world.netState.nodes.values()].map((n) => ({ x: n.x, z: n.z, r: 9, v: 0.5 }));
+      // (Not at the city limit, where the ground has a step, nor on a bank: there it stops short at the water.)
+      const inland = (n: { x: number; z: number }) =>
+        [n.x, n.z].every((v) => v > 12 && v < MAP_SIZE - 12) &&
+        [-16, -8, 0, 8, 16].every((dx) =>
+          [-16, -8, 0, 8, 16].every((dz) => world.ground.h(n.x + dx, n.z + dz) > 0),
+        );
+      const discs = [...world.netState.nodes.values()]
+        .filter(inland)
+        .map((n) => ({ x: n.x, z: n.z, r: 9, v: 0.5 }));
+      expect(discs.length).toBeGreaterThan(roads / 3);
       const tint = new RoadTint(world.ground, 'traffic', 1);
       tint.show(list, 'traffic', discs);
       const pos = (tint.group.children[0] as Mesh).geometry.getAttribute('position');

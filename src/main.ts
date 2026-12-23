@@ -486,11 +486,6 @@ async function boot(): Promise<void> {
     game.life.stickers.dressAs({ name: world.stats.cityName, looks: cleanLooks(visited.meta.life?.looks) });
     game.setSpeed(0);
     game.setCamera(inTown(), true);
-    game.toast(
-      `Visiting ${world.stats.cityName}: look round as much as you like; nothing here can be changed.`,
-      'info',
-      8000,
-    );
   } else if (joined) {
     game.attachNet(joined.mp);
     // Its autosaves keep out of the player's own slot.

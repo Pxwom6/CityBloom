@@ -530,6 +530,10 @@ function Looks({ game, go }: { game: Game; go: (s: StickerDef) => void }) {
 /** Is the city itself on show, with nothing a player is in the middle of that a note would lie on? */
 function calm(game: Game): boolean {
   if (game.mode !== 'play' || game.screen || game.modal || game.photo || game.timelapseCard) return false;
+  // (On a visit it waits for home: it was won there, and here it lay over the banner that leads back.)
+  if (game.readOnly) return false;
+  // (Nor over a quick match's results, which are what everybody is looking at.)
+  if (game.match.resultsOpen) return false;
   // A milestone's banner and a battle have the top of the screen to themselves.
   if (game.celebration || game.world.battle) return false;
   if (!isPhone()) return true;

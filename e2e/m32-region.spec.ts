@@ -132,6 +132,8 @@ test('two players run their own cities in one region: trade, a great work, a vis
   // Another mayor's residents are theirs to follow, and their newspaper is on their own device (City Life).
   for (const id of ['people', 'paper', 'stickers'])
     await expect(visit.getByTestId(`open-${id}`)).toHaveCount(0);
+  // (Said once, by the banner; and nobody asks a visitor to build a clinic.)
+  await expect(visit.getByTestId('toast')).toHaveCount(0);
   // It wears Ada's looks, though Sam has none of those stickers.
   expect((await visit.evaluate(() => window.__game!.getStickers())).town).toEqual({
     looks: { bus: 'bus-bee', flag: 'flag-smile' },

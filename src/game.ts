@@ -2611,6 +2611,8 @@ export class Game {
    * up as a toast; the rest go straight to the log, so a bad moment isn't a wall of red.
    */
   private adviceNotices(): void {
+    // (In somebody else's town it is somebody else's business: a visitor can build no clinic.)
+    if (this.readOnly) return;
     const keys = new Set<string>();
     let toasted = false;
     for (const a of this.advice) {

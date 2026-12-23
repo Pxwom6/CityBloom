@@ -1,14 +1,17 @@
 /**
  * Hand-written openings: how a new city's first years go on each land when it is laid out as a person would,
  * by a plan of its own and not the balance mayor's. Streets in blocks of 240 by 320 m off one avenue, zoned
- * homes, shops and work; power, water and drains when they run short; a landfill, fire engine, clinic and
- * school as the town grows; another block when homes or work are wanted and there is money for it.
+ * homes, shops and work; power, water and drains when they run short; a clinic, a fire engine, a landfill and a
+ * school as the town grows, in the order the advisors ask for them; another block when homes or work are wanted
+ * and there is money for it. `--late` builds the landfill first and the clinic and fire station whenever, as
+ * somebody would who never opens the advisors: on Tough that town empties, then burns, on any land.
  *
- *   npx tsx scripts/dev/openings.ts [river,desert,…] [easy,normal,hard] [seeds=5] [months=36] [--plan highway|river|both] [--each]
+ *   npx tsx scripts/dev/openings.ts [river,desert,islands,…] [easy,normal,hard] [seeds=5] [months=36] [--plan highway|river|both] [--each] [--late]
  *
  * `highway`: the town begins where the highway comes in, on ground water. `river`: a street runs to the river
  * first (or 700 m in, where there is none) and the town begins there, on a river pump. Prints the residents at
- * months 6, 12, 24 and 36, the least money on hand, and how many went broke (medians over the seeds).
+ * months 6, 12, 24 and 36, the least money on hand, and how many went broke (medians over the seeds: nine or
+ * more on Tough, where one fire makes a town's fortune or ruin).
  */
 import { CIVIC } from '../../src/data/civic';
 import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT, type MapPreset } from '../../src/data/world';
@@ -29,6 +32,8 @@ const opt = (n: string, d: string) => {
 const plans = opt('--plan', 'both');
 const each = args.includes('--each');
 if (each) args.splice(args.indexOf('--each'), 1);
+const late = args.includes('--late');
+if (late) args.splice(args.indexOf('--late'), 1);
 const presets = (args[0] ?? 'river,desert').split(',') as MapPreset[];
 const levels = (args[1] ?? 'easy,normal,hard').split(',') as Difficulty[];
 const seeds = Number(args[2] ?? 5);
@@ -76,6 +81,7 @@ class Opening {
     const hw = this.sim.state.net.nodes.get(this.sim.state.highway.connect)!;
     this.c = { x: hw.x, z: hw.z };
     if (byRiver) this.toTheRiver();
+    else if (preset === 'islands') this.inland();
     this.block();
     if (this.sim.state.treasury > 40_000) this.block();
     this.put('wind');
@@ -94,6 +100,21 @@ class Opening {
   private road(road: 'street' | 'avenue', a: Vec2, b: Vec2): number[] {
     const r = this.go({ type: 'buildRoad', road, points: [a, b] });
     return r.ok ? r.created! : [];
+  }
+
+  /** The islands' highway comes ashore on a causeway: a street in to where the first block is dry all over. */
+  private inland(): void {
+    const dry = (x0: number) => {
+      for (let dx = 0; dx <= BLOCK; dx += 40)
+        for (let dz = -HALF; dz <= HALF; dz += 40)
+          if (this.wet(this.c.x + x0 + dx, this.c.z + dz)) return false;
+      return true;
+    };
+    let x0 = 0;
+    while (x0 < 500 && !dry(x0)) x0 += 20;
+    if (!x0 || x0 >= 500) return;
+    this.x0 = x0;
+    this.road('street', this.c, { x: this.c.x + x0, z: this.c.z });
   }
 
   private toTheRiver(): void {
@@ -257,10 +278,19 @@ class Opening {
     const has = (def: string) => [...sim.state.civics.values()].filter((c) => c.def === def).length;
     const pop = st.population;
     const due: [string, number][] = [
-      ['landfill', 120],
-      ['park_small', 200],
-      ['clinic', 350],
-      ['firestation', 500],
+      ...((late
+        ? [
+            ['landfill', 120],
+            ['park_small', 200],
+            ['clinic', 350],
+            ['firestation', 500],
+          ]
+        : [
+            ['clinic', 150],
+            ['firestation', 250],
+            ['landfill', 260],
+            ['park_small', 300],
+          ]) as [string, number][]),
       ['primary', 800],
       ['park_small', 1_000],
       ['police', 1_400],

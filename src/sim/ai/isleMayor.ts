@@ -59,7 +59,8 @@ export class IsleMayor {
   private settle(): boolean {
     const { p } = this;
     const { sim } = p;
-    const def = CIVIC.get('ferrypier');
+    const pier = CIVIC.get('ferrypier');
+    const def = pier && sim.defHere(pier);
     if (!def || !sim.isUnlocked(def.unlockPopulation)) return false;
     if (sim.state.totals.population < FROM + EACH * this.settled.length) return false;
     // Two piers, the first streets, and power, water, drains and a fire station.
@@ -175,7 +176,7 @@ export class IsleMayor {
       const count = (test: (def: ReturnType<typeof civicDef>) => boolean) =>
         own.filter((c) => civicOnline(c) && test(civicDef(c))).length;
       const place = (def: string) => {
-        const d = CIVIC.get(def)!;
+        const d = sim.defHere(CIVIC.get(def)!);
         if (!sim.isUnlocked(d.unlockPopulation) || sim.state.treasury < d.cost + 1_000) return;
         if (placeOnRoads(sim, def, far) !== null)
           this.p.log.push(`m${this.p.month()}: ${def} (over the water)`);

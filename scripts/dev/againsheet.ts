@@ -57,7 +57,13 @@ const modelsOf = (dir: string) => decodeModels(new Uint8Array(readFileSync(binOf
 if (argv.includes('--fresh')) {
   const models = modelsOf(argv.includes('--only') ? dist : flag('fresh', 'dist-live'));
   const was = readSkylines();
-  const asked = new Set(shots.map((s) => s.what.split(/[+:#]/)[0]));
+  // (`clinic+ward#0` asks for the clinic and for its add-on, annex-ward.)
+  const asked = new Set(
+    shots.flatMap((s) => {
+      const [site, more] = s.what.split(/[:#]/)[0]!.split('+');
+      return more ? [site!, `annex-${more}`] : [site!];
+    }),
+  );
   for (const r of [...(await loadRecipes()), ...(await loadWide())]) {
     if (argv.includes('--only') && !asked.has(r.id)) continue;
     const t = targetOf(r.id)!;

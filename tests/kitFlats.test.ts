@@ -67,7 +67,10 @@ describe('the terraces and flats made again', () => {
       if (r.w === 8) expect(now.party, `${r.id} fills its width`).toBe(true);
       expect(now.windows, r.id).toBeGreaterThan(10);
       const back = r.pieces.filter((p) => p.turn === 4 && /^(window|door)$/.test(p.p));
-      const round = r.pieces.some((p) => p.p === 'flat_container' && p.o?.back !== 'shut');
+      // (A container's own back, and a cup, have their windows all the way round.)
+      const round = r.pieces.some(
+        (p) => (p.p === 'flat_container' && p.o?.back !== 'shut') || p.p === 'again_latte_cup',
+      );
       expect(back.length > 0 || round, `${r.id} has a back worth walking round to`).toBe(true);
     }
   });

@@ -24,19 +24,19 @@ const recipe: Recipe = {
 
     // The cranes.
     {
-      p: 'move_quay_crane',
-      at: [-60, 0.2, 31],
-      o: { h: 40, w: 15, d: 12, out: 13.75, back: 18, skin: 'awning', load: 'sign' },
+      p: 'again_quay_crane',
+      at: [-60, 0.2, 22.5],
+      o: { h: 42, w: 15, d: 12, out: 19, back: 17, skin: 'awning', load: 'sign' },
     },
     {
-      p: 'move_quay_crane',
-      at: [-5, 0.2, 31],
-      o: { h: 40, w: 15, d: 12, out: 13.75, back: 18, skin: 'sign', load: 'accent' },
+      p: 'again_quay_crane',
+      at: [-5, 0.2, 22.5],
+      o: { h: 42, w: 15, d: 12, out: 34, back: 17, lift: 0.7, skin: 'sign', load: 'accent' },
     },
     {
-      p: 'move_quay_crane',
-      at: [50, 0.2, 31],
-      o: { h: 40, w: 15, d: 12, out: 13.75, back: 18, skin: 'accent', load: 'awning' },
+      p: 'again_quay_crane',
+      at: [50, 0.2, 22.5],
+      o: { h: 42, w: 15, d: 12, out: 19, back: 17, skin: 'accent', load: 'awning' },
     },
 
     // The lighthouse.

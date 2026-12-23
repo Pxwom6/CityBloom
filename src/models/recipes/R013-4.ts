@@ -41,7 +41,17 @@ const recipe: Recipe = {
 
     { p: 'window', at: [2.75, 0.95, -0.25], turn: 6, o: { w: 1.25, h: 1.75 }, row: [2, 3.5], up: [2, 2.95] },
     { p: 'window', at: [-2.75, 0.95, -0.25], turn: 2, o: { w: 1.25, h: 1.75 }, row: [2, 3.5], up: [2, 2.95] },
-    { p: 'door', at: [1.25, 0.1, 3.75], turn: 4, o: { w: 1.25, h: 2.25 } },
+    { p: 'porch', at: [1.25, 0, 3.75], turn: 4, o: { w: 2, out: 1.25, h: 2.5 } },
+    { p: 'door', at: [1.25, 0.25, 3.75], turn: 4, o: { w: 1.25, h: 2.25, glass: 'full' } },
+    { p: 'window', at: [-1.25, 0.95, 3.75], turn: 4, o: { w: 1.25, h: 2, bars: 'grid' } },
+    {
+      p: 'flower_box',
+      at: [0, 3.55, 3.75],
+      turn: 4,
+      o: { w: 1.5, flowers: 'awning', skin: 'trim' },
+      row: [2, 2.25],
+    },
+    { p: 'round_window', at: [0, 7.1, 3.75], turn: 4, o: { r: 0.6 } },
     { p: 'window', at: [0, 3.9, 3.75], turn: 4, o: { w: 1.25, h: 1.75 }, row: [2, 2.25] },
     { p: 'hedge', at: [3.6, 0, 6], turn: 2, o: { w: 3.75, d: 0.5, h: 0.75 } },
     { p: 'tree_spot', at: [-2, 0, 6.5] },

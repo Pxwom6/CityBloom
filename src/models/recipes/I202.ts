@@ -29,6 +29,10 @@ const recipe: Recipe = {
       o: { w: 19, d: 22, h: 8.25, fish: 5, r: 3.5, tail: 'accent' },
     },
 
+    // Three that went in head first: their tails show from the street.
+    { p: 'again_diving_fish', at: [5.5, 7, -9], o: { h: 7, w: 6, belly: 'accent' } },
+    { p: 'again_diving_fish', at: [-4.25, 7, -9.5], o: { h: 5.5, w: 5, belly: 'accent' } },
+    { p: 'again_diving_fish', at: [1, 7, -3], turn: 1, o: { h: 6.5, w: 5.5, belly: 'accent' } },
     // Glass and doors in its label.
     { p: 'window', at: [0.75, 3.75, -13.6], o: { w: 2.5, h: 2, frame: 'deep' }, row: [4, 3] },
     { p: 'door', at: [0.75, 0.05, -13.6], o: { w: 2.25, h: 3, leaves: 2 } },

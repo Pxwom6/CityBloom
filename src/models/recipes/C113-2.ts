@@ -1,6 +1,6 @@
 import type { Recipe } from '../kit/recipe';
 
-/** The three-arch emporium: three great arched windows, each three storeys tall, between white piers, over a row of shops. */
+/** The three-arch emporium: great arched windows, each three storeys tall, between white piers, on three of its sides, over a row of shops. */
 const recipe: Recipe = {
   v: 1,
   id: 'C113-2',
@@ -38,35 +38,49 @@ const recipe: Recipe = {
     { p: 'block', at: [-3.5, 19.25, 2.5], o: { w: 3.5, d: 3.5, h: 2, skin: 'wall_alt', top: 'metal' } },
     { p: 'air_unit', at: [3.5, 19.3, 3.5], o: { w: 2, d: 1.5 } },
 
-    // The sides and the back.
+    // The sides and the back, dressed as the front is.
     {
-      p: 'window',
-      at: [7.5, 5.25, 0],
+      p: 'pier',
+      at: [7.5, 4.25, 0],
       turn: 6,
-      o: { w: 1.25, h: 2, frame: 'flat' },
-      row: [3, 3.75],
-      up: [4, 3.25],
+      o: { w: 0.5, h: 14.25, out: 0.3, top: 'flat', skin: 'trim' },
+      row: [3, 5.75],
     },
     {
-      p: 'window',
-      at: [-7.5, 5.25, 0],
+      p: 'pier',
+      at: [-7.5, 4.25, 0],
       turn: 2,
-      o: { w: 1.25, h: 2, frame: 'flat' },
-      row: [3, 3.75],
-      up: [4, 3.25],
+      o: { w: 0.5, h: 14.25, out: 0.3, top: 'flat', skin: 'trim' },
+      row: [3, 5.75],
     },
-    { p: 'window', at: [7.5, 0.75, 0], turn: 6, o: { w: 2.5, h: 2.5, frame: 'flat' }, row: [2, 5] },
-    { p: 'window', at: [-7.5, 0.75, 0], turn: 2, o: { w: 2.5, h: 2.5, frame: 'flat' }, row: [2, 5] },
+    {
+      p: 'again_arch_window',
+      at: [7.5, 5, 0],
+      turn: 6,
+      o: { w: 3.5, h: 11.5, storeys: 3 },
+      row: [2, 5.75],
+    },
+    {
+      p: 'again_arch_window',
+      at: [-7.5, 5, 0],
+      turn: 2,
+      o: { w: 3.5, h: 11.5, storeys: 3 },
+      row: [2, 5.75],
+    },
+    { p: 'window', at: [7.5, 0.75, 0], turn: 6, o: { w: 3, h: 2.75, frame: 'flat' }, row: [2, 5.75] },
+    { p: 'window', at: [-7.5, 0.75, 0], turn: 2, o: { w: 3, h: 2.75, frame: 'flat' }, row: [2, 5.75] },
+    { p: 'window', at: [0, 17.05, 6.25], turn: 4, o: { w: 1, h: 1, frame: 'flat' }, row: [6, 2.4] },
     {
       p: 'window',
       at: [0, 5.25, 6.25],
       turn: 4,
-      o: { w: 1.25, h: 2, frame: 'flat' },
-      row: [4, 3.25],
-      up: [4, 3.25],
+      o: { w: 2, h: 2.25, frame: 'flat' },
+      row: [4, 3.4],
+      up: [3, 3.6],
     },
-    { p: 'roll_door', at: [3.5, 0.05, 6.25], turn: 4, o: { w: 3, h: 2.75, ribs: 3 } },
-    { p: 'door', at: [-3, 0.1, 6.25], turn: 4, o: { w: 1.25, h: 2.25 } },
+    { p: 'awning', at: [-1.5, 3.5, 6.35], turn: 4, o: { w: 9.5, out: 1, stripes: 7, edge: 0.3 } },
+    { p: 'roll_door', at: [1.25, 0.05, 6.25], turn: 4, o: { w: 3, h: 2.75, ribs: 3 } },
+    { p: 'door', at: [-4.25, 0.1, 6.25], turn: 4, o: { w: 1.25, h: 2.5 } },
   ],
 };
 export default recipe;

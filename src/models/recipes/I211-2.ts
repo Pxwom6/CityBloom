@@ -56,6 +56,8 @@ const recipe: Recipe = {
     { p: 'roll_door', at: [3.5, 1, 8], turn: 4, o: { w: 2.75, h: 3, ribs: 4 }, row: [3, 3.75] },
     { p: 'window', at: [-6.5, 1.5, 8], turn: 4, o: { w: 2.75, h: 2.5, frame: 'deep' } },
 
+    // The other side of the envelope: a stamp, its postmark, and who it is for.
+    { p: 'again_address', at: [0, 7.35, -0.75], turn: 4, o: { w: 22, d: 18.5, rise: 3.75 } },
     // Letters by the sack.
     { p: 'crates', at: [-8.5, 0, 10], o: { n: 4, size: 1 } },
     { p: 'hedge', at: [5.5, 0, -11.2], o: { w: 7, d: 0.9, h: 0.75 } },

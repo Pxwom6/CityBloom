@@ -29,6 +29,9 @@ const recipe: Recipe = {
       o: { w: 98, d: 54, h: 25, lip: 17, ribs: 11, skin: 'awning', second: 'accent', rings: true },
     },
 
+    // Under its lip: posts with lights, doors, and starfish that have climbed the glass.
+    { p: 'again_shell_front', at: [0, 0, 11.5], turn: 4, o: { w: 98, d: 54, lip: 17, ribs: 11 } },
+
     // Its hinge: the way in, between the shell's two ears.
     { p: 'block', at: [0, 0, -13.5], o: { w: 28, d: 7, h: 6 } },
     { p: 'band', at: [0, 5.5, -13.5], o: { w: 28, d: 7, style: 'cornice', h: 0.75, out: 0.5 } },

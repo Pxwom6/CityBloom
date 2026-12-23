@@ -92,7 +92,7 @@ into `main`, which the owner merges. The brief is `docs/plans/city-life.md`, how
 - [x] A city can be renamed (the City panel); there had never been a way
 
 **Challenges:** runs recorded on the live build replay. Weeks before 56 (1 February 2027) are played without City Life;
-from then the new lands join in. Weeks 56 to 107: the mayor wins 52 of 52, and 52 of 52 replay.
+from then the new lands join in.
 
 **The last round** (23 and 24 December: seven agents, then a second reading by somebody new):
 - [x] The owner's phone: what is built is put down, a lit choice pressed again too; a held button says what a building does;
@@ -127,7 +127,17 @@ or more piers took up to 33 ms (15 wanted), and the quicker search was not shown
 version); Islands 23,387, $1.52M, 80 %; Desert 38,499, $1.38M, 77 %. All six festivals held big cost a 23,000 town about
 $3,200 a month of its $115,000.
 
-**Tests on the finished code:** @@TESTS@@
+**Tests on the finished code:** the owner's Mac, 24 December 2026.
+- Unit: 3,058 tests in 322 files, all pass.
+- Browser, on the GPU: 120 of 120 sets (371 tests) on the finished code. The round before it found three small faults
+  (the milestone's card over the battle map, the sliders' figure outside its card at the largest words, notes of a new
+  sticker over that map) and three tests behind the game; all put right. In software, a spread of 21 sets
+  (the Mac was busy with seven other jobs): 18 pass at once. Festivals passes run again as it was. The seaside's test
+  now waits for the bathers to be gone from the picture and taps again if a slow page took a tap for a press; the
+  newspaper's longest test has ten minutes instead of five. Both then pass whole.
+- City Life's playthrough (`life-finale`), all three parts: a laptop and a phone both ways up.
+- Cross-browser: Chromium and WebKit give Node's hash on the Mac, and Firefox on GitHub.
+- The weekly challenge's weeks 56 to 107: 52 of 52 won, 52 of 52 replayed to the same hash.
 
 **Known and left:**
 - If this is merged on or after Monday 11 January 2027, raise `SERVICES.emergencyChallengeWeek` first (see below).

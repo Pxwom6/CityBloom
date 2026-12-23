@@ -299,6 +299,13 @@
   height: calc(11.2rem + var(--in-bottom));
   padding-bottom: var(--in-bottom);
 }
+/* A panel runs on under the home bar, so what is cut off there is plainly more to scroll to. */
+.bld-desk[data-shape='tall'] .bld-panel {
+  margin-bottom: calc(-1 * var(--in-bottom));
+}
+.bld-desk[data-shape='tall'] .bld-panel-body {
+  padding-bottom: var(--in-bottom);
+}
 /* Sideways a phone is too low for the bar over the tray: it floats at the foot of the view. */
 .bld-desk[data-shape='wide'] .bld-bar {
   grid-area: 3 / 1;

@@ -783,24 +783,31 @@ const lookout: Kind = (b) => {
   b.garden([{ x: 0, z, w: round * 2, d: round * 2, y: 0, h: 9 }], 0, true);
 };
 
-const KINDS: readonly { make: Kind; least: number }[] = [
-  { make: house, least: 7 },
-  { make: shop, least: 7 },
-  { make: tower, least: 8 },
-  { make: works, least: 14 },
-  { make: castle, least: 8 },
-  { make: stack, least: 8 },
-  { make: hall, least: 8 },
-  { make: lookout, least: 7 },
+/** Each with its name for the shelf, and the smallest plot it fits on (m). */
+const KINDS: readonly { make: Kind; name: string; least: number }[] = [
+  { make: house, name: 'House', least: 7 },
+  { make: shop, name: 'Shop', least: 7 },
+  { make: tower, name: 'Tower', least: 8 },
+  { make: works, name: 'Works', least: 14 },
+  { make: castle, name: 'Castle', least: 8 },
+  { make: stack, name: 'Villa', least: 8 },
+  { make: hall, name: 'Hall', least: 8 },
+  { make: lookout, name: 'Round tower', least: 7 },
 ];
 
-/** Another building every time (`seed`): on a plot as big as this one, or as big as it likes. */
+/**
+ * Another building every time (`seed`): on a plot as big as this one, or as big as it likes. The kinds take turns,
+ * so numbers in a row never give the same kind twice running (by chance alone it was four castles in twelve).
+ */
 export function surprise(seed: number, plot?: { w: number; d: number }): Recipe {
+  const fit = plot ? KINDS.filter((k) => Math.min(plot.w, plot.d) >= k.least) : KINDS;
+  const from = fit.length ? fit : KINDS.slice(0, 1);
+  const kind = from[Math.abs(seed) % from.length]!;
   let best: Recipe | null = null;
   // (The odd one comes out too full, over its edge, or with something that hangs on nothing: the next number's
   // is taken for it.)
   for (let k = 0; k < 8; k++) {
-    const { recipe, whole } = one(seed + k * 7919, plot);
+    const { recipe, whole } = one(seed + k * 7919, kind, plot);
     best ??= recipe;
     if (whole && meterOf(recipe).full <= 0.92 && !loose(recipe)) return recipe;
   }
@@ -809,23 +816,24 @@ export function surprise(seed: number, plot?: { w: number; d: number }): Recipe 
 
 const loose = (r: Recipe) => r.pieces.some((u, i) => pieceOf(u).sits === 'wall' && hostOf(r.pieces, i) < 0);
 
-function one(seed: number, plot?: { w: number; d: number }): { recipe: Recipe; whole: boolean } {
+function one(
+  seed: number,
+  kind: (typeof KINDS)[number],
+  plot?: { w: number; d: number },
+): { recipe: Recipe; whole: boolean } {
   const r = dice(seed);
-  const side = r.pick([8, 16, 16, 24]);
+  const side = r.pick([8, 16, 16, 24].filter((s) => s >= kind.least));
   const w = plot?.w ?? side;
   const d = plot?.d ?? side;
   // (On a very big plot the building stands on the front of it, and the garden behind.)
   const [bw, bd] = [Math.min(w, 28), Math.min(d, 26)];
-  const kinds = KINDS.filter((k) => Math.min(w, d) >= k.least);
   const b = new Builder(r, bw, bd);
-  // One kind after another, not by chance: numbers in a row never give the same kind twice running.
-  const from = kinds.length ? kinds : KINDS.slice(0, 1);
-  from[Math.abs(seed) % from.length]!.make(b);
+  kind.make(b);
   const set = r.pick(PAINT_SETS);
   const recipe: Recipe = {
     v: 1,
     id: 'mine',
-    name: 'Surprise',
+    name: kind.name,
     w,
     d,
     paint: { ...set.paint },

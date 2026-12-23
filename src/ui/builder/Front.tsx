@@ -115,7 +115,8 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
               class="bld-card bld-surprise"
               data-testid="builder-surprise-new"
               onClick={() => {
-                studio.begin(surprise(newSeed()), 'Surprise', null);
+                const it = surprise(newSeed());
+                studio.begin(it, it.name, null);
                 studio.keepAsIs();
               }}
             >

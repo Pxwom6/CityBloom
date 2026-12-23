@@ -77,6 +77,16 @@ describe('Surprise me', () => {
   });
 });
 
+describe('surprises one after another', () => {
+  it('are never the same kind twice running, and each kind has its turn', () => {
+    for (const plot of [undefined, { w: 8, d: 8 }, { w: 24, d: 24 }]) {
+      const names = Array.from({ length: 48 }, (_, i) => surprise(i, plot).name);
+      for (let i = 1; i < names.length; i++) expect(names[i], `${i}`).not.toBe(names[i - 1]);
+      expect(new Set(names).size).toBeGreaterThanOrEqual(7);
+    }
+  });
+});
+
 describe('a building as text', () => {
   it('comes back as it was, and is the same text again', () => {
     for (const s of STARTS) {

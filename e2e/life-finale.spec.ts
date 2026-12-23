@@ -2,15 +2,8 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { CITY_LIFE, LIFE_FEATURES } from '../src/data/cityLife';
 import type { Command } from '../src/sim/commands';
-import { SEASIDE, seasideTown, type SeasideTown } from '../tests/seasideTown';
-import {
-  buildTownViaApi,
-  clickMain,
-  closeContextsAfterEach,
-  serveTownViaApi,
-  settled,
-  watchErrors,
-} from './helpers';
+import { DUSTWATER, SEASIDE, desertTown, seasideTown, type SeasideTown } from '../tests/seasideTown';
+import { clickMain, closeContextsAfterEach, settled, watchErrors } from './helpers';
 import {
   answerTap,
   fingers,
@@ -56,10 +49,24 @@ mkdirSync(OUT, { recursive: true });
 let shots = 0;
 const log = (msg: string) => console.log(`[life] ${msg}`);
 
-/** A picture of this step, once whatever was sliding or fading in has arrived. */
+/** Wait for the camera to get where it is going (a button that finds something flies there). */
+async function arrived(page: Page): Promise<void> {
+  // (Where two spots of the map are on the screen: `getCamera` tells where it is going.)
+  const at = async () => {
+    const [p, q] = [await screen(page, 400, 1400), await screen(page, 700, 1000)];
+    return [p.x, p.y, q.x, q.y].map((v) => v.toFixed(1)).join(' ');
+  };
+  await expect(async () => {
+    const was = await at();
+    await frames(page, 4);
+    expect(await at()).toBe(was);
+  }).toPass({ intervals: [0], timeout: 30_000 });
+}
+
+/** A picture of this step, once the camera and whatever was sliding or fading in have arrived. */
 async function snap(page: Page, name: string): Promise<void> {
   await settled(page);
-  await frames(page, 3);
+  await arrived(page);
   await page.waitForFunction(() =>
     document
       .getAnimations()
@@ -112,6 +119,13 @@ async function playTo(page: Page, month: number, hour: number, minute = 0): Prom
     await frames(page, 1);
     left -= step;
   }
+}
+
+/** Run the clock until something has happened, and stop it again. */
+async function running(page: Page, until: () => Promise<unknown>): Promise<void> {
+  await page.evaluate(() => window.__game!.setSpeed(1));
+  await until();
+  await page.evaluate(() => window.__game!.setSpeed(0));
 }
 
 /** The paper of the month just closed (the clock stands past its midnight): wait for it to be printed. */
@@ -523,6 +537,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await camera(page, { x: stadium!.x, z: stadium!.z, distance: 230, yaw: 0.5, tilt: 0.1 });
     await frames(page, 10);
     await snap(page, 'cup-final');
+    await expect.poll(async () => (await paper(page)).snapped).toBe(true);
     await playTo(page, 11, 0, 5);
     const issue = await printed(page);
     log(`the cup final: ${issue.lead.headline}`);
@@ -581,21 +596,22 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await page.getByTestId('festival-watch').click();
     await shut(page);
     await tidy(page);
-    await page.evaluate(() => window.__game!.setSpeed(1));
-    await expect.poll(async () => (await festivals(page)).drawn.crowd).toBeGreaterThan(30);
-    await page.evaluate(() => window.__game!.setSpeed(0));
+    await running(page, () =>
+      expect.poll(async () => (await festivals(page)).drawn.crowd).toBeGreaterThan(30),
+    );
     const [plaza] = await civics(page, 'plaza');
     await camera(page, { x: plaza!.x, z: plaza!.z, distance: 100, yaw: 0.4, tilt: 0.1 });
     await snap(page, 'town-day');
-    // Its fireworks, over the rooftops at the end.
-    await playTo(page, 2, 21, 15);
+    // Its fireworks, over the rooftops at the end; and the paper's photographer is there for them.
+    await playTo(page, 2, 21, 45);
     await tidy(page);
     await camera(page, { x: plaza!.x, z: plaza!.z, distance: 280, yaw: 0.35, tilt: -0.24 });
-    await page.evaluate(() => window.__game!.setSpeed(1));
-    await expect
-      .poll(async () => (await festivals(page)).drawn.sparks, { timeout: 60_000 })
-      .toBeGreaterThan(150);
-    await page.evaluate(() => window.__game!.setSpeed(0));
+    await running(page, async () => {
+      await expect.poll(async () => (await paper(page)).snapped, { timeout: 60_000 }).toBe(true);
+      await expect
+        .poll(async () => (await festivals(page)).drawn.sparks, { timeout: 60_000 })
+        .toBeGreaterThan(700);
+    });
     await snap(page, 'town-day-fireworks');
     await playTo(page, 3, 0, 5);
     const issue = await printed(page);
@@ -637,7 +653,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
   await test.step('a second town, in the Desert, and a flash flood', async () => {
     await clickMain(page, 'main-new', { timeout: 120_000 });
     await page.getByTestId('preset-desert').click();
-    await page.getByTestId('new-seed').fill('dust115');
+    await page.getByTestId('new-seed').fill(DUSTWATER.seed);
     await page.getByTestId('new-name').fill('Dustwater');
     await expect(page.getByTestId('map-facts')).toContainText('Arid');
     if (!(await page.getByTestId('new-disasters').isChecked()))
@@ -645,32 +661,9 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await snap(page, 'new-city-desert');
     await page.getByTestId('new-start').click();
     await inCity(page);
-    await buildTownViaApi(page);
-    await serveTownViaApi(page);
-    // (On to the river, for a pump on its bank: the ground gives a desert town little.)
-    const { highwayZ: cz } = await state(page);
-    await send(page, [
-      { type: 'cheat', cheat: 'addMoney', amount: 500_000 },
-      {
-        type: 'buildRoad',
-        road: 'street',
-        points: [
-          { x: 504, z: cz },
-          { x: 544, z: cz },
-        ],
-      },
-      {
-        type: 'buildRoad',
-        road: 'street',
-        points: [
-          { x: 544, z: cz },
-          { x: 524, z: cz + 90 },
-        ],
-      },
-    ]);
-    expect(
-      await page.evaluate((z) => window.__game!.placeCivic('riverpump', { x: 565, z }), cz),
-    ).not.toBeNull();
+    // (A grid, what it needs, and a pump on the river's bank: the ground gives a desert town little.)
+    const { laid: streets, end } = desertTown();
+    await send(page, streets);
     for (let m = 0; m < 8 && (await state(page)).population < 1_550; m++)
       await page.evaluate(() => window.__game!.advance(720));
     await playTo(page, (Math.floor(((await state(page)).tick + 420) / 1440) + 3) % 12, 8);
@@ -694,7 +687,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await page.getByTestId('weather').click();
     await expect(page.getByTestId('weather-panel')).toContainText('Flash flood warning');
     const flash = await page.evaluate(() => window.__game!.getWeather().sim.flash!);
-    await camera(page, { x: 560, z: cz - 40, distance: 520, yaw: -0.9, tilt: 0 });
+    await camera(page, { x: 560, z: end.z - 40, distance: 520, yaw: -0.9, tilt: 0 });
     await snap(page, 'flood-warning');
     await page.getByTestId('weather').click();
     await page.evaluate(async (at) => {
@@ -945,11 +938,14 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await tap(page, 'city-tab-festivals');
       await tap(page, 'festival-watch');
       await expect.poll(async () => (await festivals(page)).drawn.stalls).toBeGreaterThan(2);
-      await page.evaluate(() => window.__game!.setSpeed(1));
-      await expect.poll(async () => (await festivals(page)).drawn.crowd).toBeGreaterThan(3);
-      await page.evaluate(() => window.__game!.setSpeed(0));
+      await running(page, () =>
+        expect.poll(async () => (await festivals(page)).drawn.crowd).toBeGreaterThan(3),
+      );
       await tidy(page);
       await pic('street-fair');
+      // (By evening the paper's photographer has been.)
+      await playTo(page, 6, 19);
+      await running(page, () => expect.poll(async () => (await paper(page)).snapped).toBe(true));
 
       // The book: a page turned to, a sticker looked at, its lanterns worn.
       await expect.poll(async () => (await stickers(page)).record.won.lightsOn ?? 0).toBeGreaterThan(0);

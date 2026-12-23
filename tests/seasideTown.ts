@@ -3,7 +3,7 @@ import type { Vec2 } from '../src/sim/geom';
 import { Sim } from '../src/sim/sim';
 import { placeOnRoads } from '../src/sim/ai/isles';
 import { ferryTown, type FerryTown } from './ferryTown';
-import { connectPoint, road } from './helpers';
+import { buildTown, connectPoint, road, serveTown } from './helpers';
 import { placeInTown } from './lifeTown';
 import { placeOnShore } from './waterTown';
 
@@ -127,4 +127,24 @@ export function seasideTown(): SeasideTown {
     avenue: [c, { x: AVENUE, z: c.z }],
     sand: FRONT.map(([x, dz]) => ({ x: x - 18, z: c.z + dz + 40 })),
   };
+}
+
+/**
+ * The playthrough's second town, in the Desert: a first grid on the way from the highway to the river, served, with
+ * a pump on the river's bank. The dry riverbeds a flash flood comes down join the river across from it.
+ */
+export const DUSTWATER = { seed: 'dust137', preset: 'desert' as const };
+
+export function desertTown(): { sim: Sim; laid: Command[]; end: Vec2 } {
+  const sim = Sim.create(DUSTWATER);
+  sim.testMode = true;
+  buildTown(sim);
+  serveTown(sim);
+  sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 500_000 });
+  const c = connectPoint(sim);
+  const end = { x: 544, z: c.z };
+  road(sim, [{ x: 504, z: c.z }, end]);
+  road(sim, [end, { x: 524, z: c.z + 90 }]);
+  placeOnShore(sim, 'riverpump', { x: 590, z: c.z }, 200);
+  return { sim, laid: sim.log.map((l) => l.cmd), end };
 }

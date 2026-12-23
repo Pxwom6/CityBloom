@@ -255,11 +255,13 @@ export class PlaceTool implements Tool {
     const upkeep = `$${upkeepHere(this.game.world, def.upkeep).toLocaleString('en-US')}/mo upkeep`;
     // Big projects (M17): the first stage is paid now, the rest as each stage starts.
     const p = def.project;
+    // (Once it is known what it costs here, that: with the ground levelled for it, as the bill will say.)
+    const cost = res?.ok ? res.cost : def.cost;
     const price = p
       ? `$${p.stages[0]!.cost.toLocaleString('en-US')} now for the ${p.stages[0]!.name.toLowerCase()}, $${p.stages
           .reduce((a, s) => a + s.cost, 0)
           .toLocaleString('en-US')} in all over ${p.stages.reduce((a, s) => a + s.months, 0)} months`
-      : `$${def.cost.toLocaleString('en-US')}`;
+      : `$${cost.toLocaleString('en-US')}`;
     if (!res)
       this.game.setHint({
         ...this.pointer,

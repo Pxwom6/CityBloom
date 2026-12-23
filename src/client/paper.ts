@@ -633,6 +633,8 @@ export interface PaperReport {
   unread: boolean;
   /** An issue is being written now. */
   writing: boolean;
+  /** This month's festival or final has had its picture taken, for the page that will tell of it. */
+  snapped: boolean;
   /** The last issue's cost on the main thread (ms), beside its picture's; and what went wrong, if anything. */
   ms: number;
   pictureMs: number;
@@ -885,6 +887,7 @@ export class Paper implements LifePart {
       notice: this.notice,
       unread: this.unread,
       writing: this.writing,
+      snapped: !!this.snap,
       ms: this.ms,
       pictureMs: this.pictureMs,
       error: this.error,

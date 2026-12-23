@@ -113,7 +113,10 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
             <button
               class="bld-card bld-surprise"
               data-testid="builder-surprise-new"
-              onClick={() => studio.begin(surprise(newSeed()), 'Surprise', null)}
+              onClick={() => {
+                studio.begin(surprise(newSeed()), 'Surprise', null);
+                studio.keepAsIs();
+              }}
             >
               <span>
                 <IconDice />

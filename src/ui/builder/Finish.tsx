@@ -28,7 +28,8 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
   const full = studio.session!.meter.full > 1;
   const off = customOff(game);
   const looks = m ? targetsFor(m).filter((t) => t.kind === 'look') : [];
-  const place = (as: CustomTarget) => {
+  const place = async (as: CustomTarget) => {
+    const m = await studio.makeModel();
     if (!m) return;
     leave();
     game.resume();
@@ -97,7 +98,7 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
                 class={fitsCivic ? 'bld-other' : 'bld-go'}
                 data-testid="builder-place"
                 disabled={!m || off}
-                onClick={() => place(w.target)}
+                onClick={() => void place(w.target)}
               >
                 <IconCity />
                 {model === 'making' ? 'Getting it ready…' : 'Place it'}
@@ -110,7 +111,7 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
                     value=""
                     onChange={(e) => {
                       const def = e.currentTarget.value;
-                      if (def) place({ kind: 'look', def });
+                      if (def) void place({ kind: 'look', def });
                     }}
                   >
                     <option value="">pick a building…</option>
@@ -129,9 +130,12 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
               data-testid="builder-try"
               disabled={!m}
               onClick={() => {
-                void studio.keepNow().then(() => {
-                  location.assign(`${location.pathname}?workshop=1&place=${m!.hash}`);
-                });
+                void studio
+                  .keepNow()
+                  .then(() => studio.makeModel())
+                  .then((made) => {
+                    if (made) location.assign(`${location.pathname}?workshop=1&place=${made.hash}`);
+                  });
               }}
             >
               <IconCity />

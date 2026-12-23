@@ -22,7 +22,8 @@ import { whyEmpty } from '../client/whyEmpty';
 import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
 import { plural } from '../sim/words';
-import { IconBulldozer, IconMove } from './icons';
+import { mineOf } from '../client/ownWork';
+import { IconBuild, IconBulldozer, IconMove } from './icons';
 import { percent } from '../data/percent';
 import { FERRY } from '../data/waterLife';
 import { BeachInspector, ShoreFigures } from './WaterLife';
@@ -762,6 +763,28 @@ function ownName(game: Game, id: number): string | null {
   return c?.look && game.customModel(c.look, c.def) ? (game.buildings.get(c.look)?.name ?? null) : null;
 }
 
+/** Open a building of the city's in the builder: a copy of the player's own, to change as they like. */
+function MakeItMine({ what }: { what: { building: number } | { civic: number } }) {
+  const game = useGame();
+  const it = mineOf(game, what);
+  if (!it) return null;
+  return (
+    <div class="inspector-mine">
+      <button
+        class="btn"
+        data-testid="inspector-mine"
+        title={
+          'work' in it ? 'Change it in the builder' : 'Open a copy in the builder, to change as you like'
+        }
+        onClick={() => game.openBuilder(it)}
+      >
+        <IconBuild />
+        <span>{'work' in it ? 'Change it' : 'Make it mine'}</span>
+      </button>
+    </div>
+  );
+}
+
 function CivicInspector({ id }: { id: number }) {
   const game = useGameUpdates(200);
   const d = useAsked<CivicDetails | null>(game, { type: 'civic', id }, 700, {
@@ -1077,6 +1100,7 @@ function CivicInspector({ id }: { id: number }) {
       </dl>
       {d.military && <MilitarySection civicId={d.id} m={d.military} />}
       <LookChooser civicId={d.id} def={d.def} />
+      <MakeItMine what={{ civic: d.id }} />
       <ModuleList civicId={d.id} def={d.def} />
       {/* The regional rail link stays put: it belongs to the regional railway (Phase 2 review). */}
       {!d.railLink && (
@@ -1415,6 +1439,7 @@ function BuildingInspector({ id }: { id: number }) {
           <div class="sub">Crime nearby: {d.crime < 0.05 ? 'low' : d.crime < 0.3 ? 'some' : 'high'}</div>
         </section>
       )}
+      <MakeItMine what={{ building: d.id }} />
       <BulldozeButton
         key={d.id}
         name={d.name}

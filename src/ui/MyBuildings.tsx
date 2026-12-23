@@ -23,6 +23,9 @@ import { shareOrDownload } from '../client/shareFile';
 import { NO_CUSTOM } from '../sim/rules';
 import { useGameUpdates } from './hooks';
 import { customOff, placeOwn } from './ownBuildings';
+import { modelOfWork } from '../client/ownWork';
+import type { Work } from '../client/works';
+import { IconBuild } from './icons';
 import { WorkshopTab } from './Workshop';
 
 const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
@@ -62,7 +65,8 @@ interface Importing {
 }
 
 /**
- * My Buildings (M46): the player's own models. Add one (a GLB, or a building file a friend sent),
+ * My buildings: the ones from the builder on a shelf, by their pictures, with the way into it; then the player's
+ * own models (M46). Add one (a GLB, or a building file a friend sent),
  * checked in a worker and refused with plain words and a picture when it isn't right; see each on a
  * turntable by day and night in every season; place it, rename it, share it, delete it.
  */
@@ -84,7 +88,8 @@ export function MyBuildingsPanel() {
     };
   }, [importing?.picture]);
   if (!open) return null;
-  const list = game.buildings.list();
+  // (The ones from the builder are on the shelf, each with the building it is made of.)
+  const list = game.buildings.list().filter((m) => m.kit === undefined);
   const shown = list.find((m) => m.hash === picked) ?? list[0] ?? null;
   const off = customOff(game);
 
@@ -164,6 +169,7 @@ export function MyBuildingsPanel() {
     }
     setImporting(null);
     setPicked(r.model.hash);
+    game.buildingsTab = 'mine';
     game.toast(
       r.existed ? `${r.model.name} is already in My buildings` : `${r.model.name} added to My buildings`,
       'ok',
@@ -199,6 +205,19 @@ export function MyBuildingsPanel() {
       }}
       onDrop={onDrop}
     >
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".glb,.citybloom-building,model/gltf-binary"
+        hidden
+        data-testid="buildings-file"
+        onChange={(e) => {
+          const input = e.currentTarget;
+          const f = input.files?.[0];
+          if (f) void readFile(f);
+          input.value = '';
+        }}
+      />
       <header>
         <h2>My buildings</h2>
         <button class="btn icon" aria-label="Close" onClick={() => game.closePanel('buildings')}>
@@ -209,7 +228,7 @@ export function MyBuildingsPanel() {
         {(
           [
             ['mine', 'My buildings'],
-            ['workshop', 'Workshop'],
+            ['workshop', 'Bring in a 3D file'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -229,7 +248,24 @@ export function MyBuildingsPanel() {
       </div>
       {game.buildingsTab === 'workshop' ? (
         <div class="advisors-list">
-          <WorkshopTab />
+          <div class="buildings-add">
+            <button class="btn" data-testid="buildings-pick" onClick={() => fileInput.current?.click()}>
+              I have a file…
+            </button>
+            <span class="muted">
+              A GLB file up to 1 MB, or a building a friend sent. You can drop it here too.
+            </span>
+          </div>
+          {importing ? (
+            <ImportCard
+              importing={importing}
+              set={setImporting}
+              onAdd={() => void add()}
+              onCancel={() => setImporting(null)}
+            />
+          ) : (
+            <WorkshopTab />
+          )}
         </div>
       ) : (
         <div class="advisors-list">
@@ -238,31 +274,15 @@ export function MyBuildingsPanel() {
               {NO_CUSTOM}: buildings of your own show as the game's while you play here.
             </div>
           )}
-          <div class="buildings-add">
-            <button
-              class="btn primary"
-              data-testid="buildings-pick"
-              onClick={() => fileInput.current?.click()}
-            >
-              Add a model…
-            </button>
-            <span class="muted">
-              A GLB file up to 1 MB, or a building a friend sent. You can drop it here too.
-            </span>
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".glb,.citybloom-building,model/gltf-binary"
-              hidden
-              data-testid="buildings-file"
-              onChange={(e) => {
-                const input = e.currentTarget;
-                const f = input.files?.[0];
-                if (f) void readFile(f);
-                input.value = '';
-              }}
-            />
-          </div>
+          <button
+            class="btn primary buildings-build"
+            data-testid="buildings-build"
+            onClick={() => game.openBuilder()}
+          >
+            <IconBuild />
+            <span>Build your own</span>
+          </button>
+          <WorksShelf off={off} />
           {importing && (
             <ImportCard
               importing={importing}
@@ -271,23 +291,13 @@ export function MyBuildingsPanel() {
               onCancel={() => setImporting(null)}
             />
           )}
-          {!importing && !list.length && (
+          {!importing && !list.length && !game.works.list().length && (
             <p class="muted" data-testid="buildings-empty">
-              Make a building in any 3D program that saves GLB files (Blender is free), following the game's
-              model guide: plain colours, the front facing the road, sized to its site. Add it here to see it
-              on a turntable, then place it as a landmark of your own, or as a new look for one of the city's
-              buildings.
+              Put a building together from walls, roofs and windows. It is yours in every city: a landmark, or
+              a new look for a building there is.
             </p>
           )}
-          {!importing && !list.length && (
-            <button
-              class="btn primary"
-              data-testid="buildings-open-workshop"
-              onClick={() => game.openWorkshop()}
-            >
-              New to this? Open the Workshop
-            </button>
-          )}
+          {list.length > 0 && <h3 class="buildings-from">From 3D files</h3>}
           {shown && !importing && <PreviewBox model={shown} look={look} setLook={setLook} />}
           {list.length > 0 && (
             <ul class="buildings-list" data-testid="buildings-list">
@@ -428,6 +438,48 @@ export function MyBuildingsPanel() {
         </div>
       )}
     </aside>
+  );
+}
+
+/** The buildings from the builder: each by its picture, to be placed, or opened and changed. */
+function WorksShelf({ off }: { off: boolean }) {
+  const game = useGameUpdates(300);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => void game.works.ready.then(() => game.notify()), []);
+  const works = game.works.list();
+  if (!works.length) return null;
+  const place = async (w: Work) => {
+    setBusy(w.id);
+    const m = await modelOfWork(game, w);
+    setBusy(null);
+    if (m) placeOwn(game, m, w.target);
+    else game.toast(`${w.name || 'It'} can’t be placed yet: open it, and see what it says`, 'bad');
+  };
+  return (
+    <div class="works-shelf" data-testid="buildings-works">
+      {works.map((w) => (
+        <div class="works-card" key={w.id}>
+          <button
+            class="works-picture"
+            title="Change it"
+            aria-label={`Change ${w.name || 'this building'}`}
+            data-testid={`works-open-${w.id}`}
+            onClick={() => game.openBuilder({ work: w.id })}
+          >
+            {w.picture ? <img src={w.picture} alt="" /> : null}
+          </button>
+          <b>{w.name}</b>
+          <button
+            class="btn primary"
+            data-testid={`works-place-${w.id}`}
+            disabled={off || busy === w.id}
+            onClick={() => void place(w)}
+          >
+            Place
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }
 

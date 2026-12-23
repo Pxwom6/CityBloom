@@ -306,13 +306,12 @@ export interface BuilderState {
 /** A building the builder opens on: one of the player's, or a recipe to begin another with. */
 export type BuilderOpening =
   | { work: string }
-  | {
-      text: string;
+  | ({
       name: string;
       target: CustomTarget | null;
       /** The building in the city it came from, which may wear what it becomes. */
       civic?: number;
-    };
+    } & ({ text: string } | { design: { file: Uint8Array; i: number } }));
 
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {

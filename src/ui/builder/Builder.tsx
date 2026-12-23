@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { fromText } from '../../builder/text';
 import { surprise } from '../../builder/surprise';
+import { readDesignFile, unpackRecipes } from '../../models/kit/pack';
 import { useGame } from '../hooks';
 import { IconBack, IconDice, IconMove, IconRedo, IconSun, IconTick, IconTrash, IconUndo } from '../icons';
 import { Fingers } from './fingers';
@@ -35,9 +36,12 @@ export function BuilderScreen() {
   useEffect(() => {
     const on = game.builderOn;
     game.builderOn = null;
-    if (on && 'text' in on) {
-      const r = fromText(on.text);
-      if (r) studio.begin(r, on.name, on.target, on.civic ?? null);
+    if (on && 'target' in on) {
+      const r =
+        'text' in on
+          ? fromText(on.text)
+          : (unpackRecipes(readDesignFile(on.design.file))[on.design.i] ?? null);
+      if (r) studio.begin(r, on.name || r.name, on.target, on.civic ?? null);
     } else if (on)
       void game.works.ready.then(() => {
         const w = game.works.get(on.work);
@@ -59,7 +63,7 @@ export function BuilderScreen() {
   }, [studio]);
   const leave = () => game.closeScreen();
   return (
-    <div class="bld" data-testid="builder" data-night={studio.night}>
+    <div class="bld" data-testid="builder" data-night={!!studio.session && studio.night}>
       {studio.session ? <Desk studio={studio} leave={leave} /> : <Front studio={studio} leave={leave} />}
     </div>
   );
@@ -227,11 +231,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
           class="bld-done"
           data-testid="builder-done"
           disabled={s.empty}
-          onClick={() => {
-            studio.finishing = true;
-            s.select(-1);
-            studio.notify();
-          }}
+          onClick={() => studio.finish()}
         >
           <IconTick />
           Done

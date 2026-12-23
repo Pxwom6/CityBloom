@@ -187,6 +187,102 @@ function atFoot(uses: readonly Use[], given: Use, eye: Eye, prefer: number): Use
   return w ? hang(toWall(given, w), w, (w.u0 + w.u1) / 2, Math.max(0.1, w.y0)) : null;
 }
 
+/** What windows are, and what is put on them: they make way for a door. */
+const MAKES_WAY = new Set<Fit>(['bay', 'sill', 'shutter']);
+
+/** A row or a stack without those of its copies that are in the way: what is left of it, in as few pieces. */
+function rowWithout(v: Use, inWay: (across: number, level: number) => boolean): Use[] {
+  const [across, apart] = v.row ?? [1, 0];
+  const [levels, storey] = v.up ?? [1, 0];
+  const { row: _r, up: _u, ...one } = v;
+  const [ax, az] = along(v.turn ?? 0);
+  const f = v.flip ? -1 : 1;
+  const out: Use[] = [];
+  const add = (k0: number, k: number, j0: number, j: number) => {
+    if (k < 1 || j < 1) return;
+    const s = (k0 + (k - 1) / 2 - (across - 1) / 2) * apart * f;
+    const [x, y, z] = v.at;
+    out.push({
+      ...one,
+      at: [snap(x + ax * s, 0.05), snap(y + j0 * storey, 0.05), snap(z + az * s, 0.05)],
+      ...(k > 1 ? { row: [k, apart] } : {}),
+      ...(j > 1 ? { up: [j, storey] } : {}),
+    });
+  };
+  for (let j = 0; j < levels; j++) {
+    const hit = Array.from({ length: across }, (_, k) => inWay(k, j));
+    if (!hit.includes(true)) {
+      // Every level from here to the next one that is hit, in one piece.
+      let to = j + 1;
+      while (to < levels && !Array.from({ length: across }, (_, k) => inWay(k, to)).includes(true)) to++;
+      add(0, across, j, to - j);
+      j = to - 1;
+      continue;
+    }
+    for (let k = 0; k < across; k++) {
+      if (hit[k]) continue;
+      let to = k + 1;
+      while (to < across && !hit[to]) to++;
+      add(k, to - k, j, 1);
+      k = to;
+    }
+  }
+  return out;
+}
+
+/**
+ * A way in for a front that has none, and windows from end to end: the door takes the place of the one nearest
+ * its middle (nobody wants the front door round the side). Null when there is room as it is.
+ */
+function doorInstead(uses: readonly Use[], given: Use, eye: Eye, prefer: number): Placed | null {
+  const w = low(wallsFacing(uses, eye, prefer))[0];
+  if (!w || opensAt(uses, w).length) return null;
+  const p = toWall(given, w);
+  const { box } = shapeOf(p);
+  const y = Math.max(0.1, w.y0) - box.y0;
+  const bays = baysOf(w, box.x1 - box.x0, 0.5);
+  if (
+    firstFree(
+      uses,
+      p,
+      bays.map((u) => ({ w, u, y })),
+    )
+  )
+    return null;
+  const mid = (w.u0 + w.u1) / 2;
+  const top = y + box.y1;
+  // Each window at the foot of the wall, by the middle of every copy.
+  const spots: number[] = [];
+  const copyAt = (v: Use, k: number, j: number) => {
+    const { row: _r, up: _u, ...one } = v;
+    const [ax, az] = along(v.turn ?? 0);
+    const s = (k - ((v.row?.[0] ?? 1) - 1) / 2) * (v.row?.[1] ?? 0) * (v.flip ? -1 : 1);
+    return onWall({ ...one, at: [v.at[0] + ax * s, v.at[1] + j * (v.up?.[1] ?? 0), v.at[2] + az * s] });
+  };
+  const hung = new Set(hungOn(uses, w).map((v) => v.i));
+  for (const i of hung) {
+    const v = uses[i]!;
+    if (fitOf(v) !== 'bay') continue;
+    for (let k = 0; k < (v.row?.[0] ?? 1); k++) {
+      const c = copyAt(v, k, 0);
+      if (c.y0 < top) spots.push((c.u0 + c.u1) / 2);
+    }
+  }
+  const u = spots.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b)[0];
+  if (u === undefined) return null;
+  const pieces = uses.flatMap((v, i) => {
+    if (!hung.has(i) || !MAKES_WAY.has(fitOf(v)!)) return [v];
+    const inWay = (k: number, j: number) => {
+      const c = copyAt(v, k, j);
+      return (
+        c.u0 < u + box.x1 + 0.1 && c.u1 > u + box.x0 - 0.1 && c.y0 < top + 0.1 && c.y1 > y + box.y0 - 0.1
+      );
+    };
+    return rowWithout(v, inWay);
+  });
+  return { pieces: [...pieces, hang(p, w, u, y)], i: pieces.length };
+}
+
 /** As wide as the wall: a shop window. One is there already: the next wall round. */
 function acrossFront(uses: readonly Use[], p: Use, eye: Eye, prefer: number): Use | null {
   const walls = low(wallsFacing(uses, eye, prefer));
@@ -1014,6 +1110,10 @@ export function autoPlace(r: Recipe, t: Tile, eye: Eye, prefer = -1): Placed {
   };
   if (t.fit === 'cap' || t.fit === 'roundcap') {
     const on = roofOn(uses, p, prefer);
+    if (on) return { ...on, pieces: on.pieces.map((u, i) => (i === on.i ? keepIn(r, u) : u)) };
+  }
+  if (t.fit === 'foot') {
+    const on = doorInstead(uses, p, eye, prefer);
     if (on) return { ...on, pieces: on.pieces.map((u, i) => (i === on.i ? keepIn(r, u) : u)) };
   }
   const made =

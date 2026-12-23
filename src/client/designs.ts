@@ -145,6 +145,12 @@ export class Designs {
     return this.list.map((d) => d.model);
   }
 
+  /** Where a design's recipe is, for the builder ("Make it mine"): the file and its place in it. */
+  recipeAt(m: BakedModel): { file: Uint8Array; i: number } | null {
+    const d = this.of.get(m);
+    return d && this.file ? { file: this.file, i: d.i } : null;
+  }
+
   /** Make these first, or read them off the device: a city is about to be opened that wears them. */
   expect(models: Iterable<BakedModel>): void {
     const some = [...models].flatMap((m) => this.of.get(m) ?? []);

@@ -8,7 +8,8 @@ import { onNewPlot } from '../../builder/change';
 import { withDependants } from '../../builder/site';
 import type { SoundName } from '../../audio/sounds';
 import { prefersReducedMotion } from '../../client/settings';
-import { NAMELESS, type StoredModel } from '../../client/myBuildings';
+import type { StoredModel } from '../../client/myBuildings';
+import { modelOfWork } from '../../client/ownWork';
 import type { Work } from '../../client/works';
 import type { BuilderState, Game } from '../../game';
 import { siteOf, suggestTargets, type CustomTarget } from '../../models/customCheck';
@@ -366,6 +367,22 @@ export class Studio {
 
   // ---- keeping it
 
+  /** Done: it is on the shelf from here on, though nothing was changed since it was opened. */
+  finish(): void {
+    const { session: s, work: w } = this;
+    if (!s || !w) return;
+    s.select(-1);
+    if (!w.text) this.work = { ...w, text: recipeText(s.kept), at: Date.now() };
+    this.panel = null;
+    this.finishing = true;
+    this.notify();
+  }
+
+  /** On the shelf at once: a surprise can't be asked for again. */
+  keepAsIs(): void {
+    this.keepSoon();
+  }
+
   /** Written down at once; its picture and the database a moment after the last change. */
   private keepSoon(): void {
     const { session: s, work: w } = this;
@@ -417,8 +434,8 @@ export class Studio {
     const w = this.work;
     const s = this.session;
     if (!w?.text || !s || s.empty) return null;
-    const had = w.hash ? this.game.buildings.get(w.hash) : undefined;
-    if (had) return had;
+    // (There already: only its name may be new.)
+    if (w.hash && this.game.buildings.get(w.hash)) return modelOfWork(this.game, w);
     await this.making;
     const work = modelOfWork(this.game, w);
     this.making = work;
@@ -429,22 +446,4 @@ export class Studio {
     this.notify();
     return m;
   }
-}
-
-/**
- * The model of a building of the player's, made if there is none of it as it is now; the one of an earlier version
- * goes, unless something in the open city still wears it.
- */
-export async function modelOfWork(game: Game, w: Work): Promise<StoredModel | null> {
-  const had = w.hash ? game.buildings.get(w.hash) : undefined;
-  if (had) return had;
-  const before = game.works.get(w.id)?.made;
-  const m = await game.buildings.addRecipe(w.text, w.name || NAMELESS, w.target);
-  if (!m) return null;
-  const now = game.works.get(w.id) ?? w;
-  await game.works.keep({ ...now, made: m.hash, ...(now.text === w.text ? { hash: m.hash } : {}) });
-  const others = game.works.list().some((o) => o.id !== w.id && o.made === before);
-  if (before && before !== m.hash && !others)
-    await game.buildings.remove(before, game.looksInCity().includes(before));
-  return m;
 }

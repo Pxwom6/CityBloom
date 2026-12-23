@@ -362,6 +362,7 @@ export const MAIN_MENU_HOME: Record<string, 'play' | 'multiplayer' | 'create'> =
   'main-match': 'multiplayer',
   'main-join-code': 'multiplayer',
   'main-join': 'multiplayer',
+  'main-builder': 'create',
   'main-buildings': 'create',
   'main-editor': 'create',
 };

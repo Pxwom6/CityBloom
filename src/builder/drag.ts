@@ -293,9 +293,9 @@ function stood(r: Recipe, g: Grip, u: Use, ray: Ray, pull: number): Use | null {
   });
 
   if (fit === 'cap' || fit === 'roundcap') {
-    // A roof goes over a whole body: the one under the finger, or the nearest.
+    // A roof goes over a whole body: the one under the finger, or the nearest. It never lies on the grass.
     let best = -1;
-    let least = 2.5;
+    let least = Infinity;
     uses.forEach((v, k) => {
       const top = !gone(k) && isBody(v) ? roofOf(v) : null;
       if (!top) return;
@@ -319,7 +319,14 @@ function stood(r: Recipe, g: Grip, u: Use, ray: Ray, pull: number): Use | null {
         const p = onLevel(ray, top.y);
         const [cx, cz] = [(top.x0 + top.x1) / 2, (top.z0 + top.z1) / 2];
         // Still over its own walls: it slides, and is pulled back to their middle.
-        return p ? at(pulled(p[0], [cx], pull * 2.5), top.y, pulled(p[1], [cz], pull * 2.5)) : null;
+        const over = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+        return p
+          ? at(
+              pulled(over(p[0], top.x0, top.x1), [cx], pull * 2.5),
+              top.y,
+              pulled(over(p[1], top.z0, top.z1), [cz], pull * 2.5),
+            )
+          : null;
       }
       return fitOver(u, uses[best]!);
     }

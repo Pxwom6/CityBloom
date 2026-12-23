@@ -685,7 +685,7 @@ async function boot(): Promise<void> {
       game.startLesson(lesson.id);
     }
     // My buildings from the main menu (Menu tidy): a small town to make and try buildings in, kept out
-    // of the saves like a lesson's; My buildings opens on the player's models, or the Workshop if none.
+    // of the saves like a lesson's; My buildings opens on the builder and the player's shelf, or where a 3D file is brought in.
     if (workshopTown && save) {
       game.slot = null;
       game.lessonTown = true;
@@ -694,7 +694,7 @@ async function boot(): Promise<void> {
       void Promise.all([game.buildings.ready, game.works.ready]).then(() => {
         const made = place ? game.buildings.get(place) : undefined;
         if (made) return placeOwn(game, made);
-        game.buildingsTab = 'mine';
+        game.buildingsTab = params.get('tab') === 'file' ? 'workshop' : 'mine';
         game.openPanel('buildings');
       });
       game.toast(

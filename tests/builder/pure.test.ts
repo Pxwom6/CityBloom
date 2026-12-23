@@ -8,11 +8,13 @@ import {
   dropFloor,
   fillWall,
   mirror,
+  nudge,
   onNewPlot,
   remove,
   repeat,
   setOne,
   takeApart,
+  toMiddle,
   turnPiece,
 } from '../../src/builder/change';
 import { hasRoom, History, madeOf, meterOf } from '../../src/builder/doc';
@@ -144,6 +146,29 @@ describe('a tapped piece', () => {
     }
   });
 
+  it('a door takes the place of the middle window when the front is full of them', () => {
+    let r = tapped(plot(16), 'block', 'window-shutters');
+    r = { ...r, pieces: fillWall(r, 2).pieces };
+    const copies = (x: Recipe) =>
+      only(x, last(r).p).reduce((s, u) => s + (u.row?.[0] ?? 1) * (u.up?.[0] ?? 1), 0);
+    const had = copies(r);
+    expect(had).toBeGreaterThan(2);
+    const one = tapped(r, 'door');
+    expect(last(one).p).toBe('door');
+    expect(last(one).turn ?? 0).toBe(0);
+    expect(copies(one)).toBe(had - 1);
+    sound(one);
+    // With floors on it, only the window at the foot goes; the rest of the wall is as it was.
+    const high = { ...r, pieces: addFloor({ ...r, pieces: addFloor(r).pieces }).pieces };
+    const door = tapped(high, 'door-double');
+    expect(last(door).turn ?? 0).toBe(0);
+    expect(copies(high) - copies(door)).toBeGreaterThanOrEqual(1);
+    expect(copies(high) - copies(door)).toBeLessThanOrEqual(2);
+    sound(door);
+    // Where there is a door already, the next one goes where there is room for it.
+    expect(copies(tapped(one, 'door'))).toBe(copies(one));
+  });
+
   it('a duck sits on the roof', () => {
     const r = tapped(plot(16), 'block', 'flat', 'duck');
     expect(last(r).at[1]).toBeGreaterThanOrEqual(boxOf(r.pieces[1]!).y1);
@@ -173,6 +198,19 @@ describe('a carried piece', () => {
         const held = carry(house, grip(placed.pieces, placed.i, true), ray, FRONT);
         sound({ ...house, pieces: held.pieces });
       }
+  });
+
+  it('a roof stays on a house, however far the finger goes', () => {
+    for (const t of ['pitched', 'hipped', 'flat', 'dome']) {
+      const r = tapped(plot(24), 'block', t);
+      const wall = boxOf(r.pieces[1]!);
+      for (const to of [at(10, 0, -10), at(-11, 0, 9), at(0, 0, 11), at(40, 0, 40)]) {
+        const held = carry(r, grip(r.pieces, 2), to, FRONT);
+        expect(held.pieces[2]!.at[1], t).toBeCloseTo(wall.y1, 1);
+        const b = boxOf(held.pieces[2]!);
+        expect(b.x0 < wall.x1 && b.x1 > wall.x0 && b.z0 < wall.z1 && b.z1 > wall.z0, t).toBe(true);
+      }
+    }
   });
 
   it('takes its roof, windows and chimney along with a wall block', () => {
@@ -294,6 +332,32 @@ describe('changing', () => {
     for (const s of [8, 16, 32]) sound(onNewPlot(r, s, s));
     const big = onNewPlot(r, 32, 32);
     expect(boxOf(big.pieces[1]!).z0 + 16).toBeCloseTo(boxOf(r.pieces[1]!).z0 + 12, 5);
+  });
+});
+
+describe('small steps', () => {
+  const r = tapped(plot(16), 'block', 'window', 'tree');
+
+  it('a window goes right and up as the player sees it, and no further than its wall', () => {
+    const [x, y] = r.pieces[2]!.at;
+    // (From the road, right is towards -x.)
+    expect(nudge(r, 2, 1, 0, FRONT).pieces[2]!.at[0]).toBeCloseTo(x - 0.25, 5);
+    expect(nudge(r, 2, 0, 1, FRONT).pieces[2]!.at[1]).toBeCloseTo(y + 0.25, 5);
+    let far: Recipe = r;
+    for (let k = 0; k < 60; k++) far = { ...far, pieces: nudge(far, 2, 1, 0, FRONT).pieces };
+    const wall = boxOf(r.pieces[1]!);
+    expect(boxOf(far.pieces[2]!).x0).toBeGreaterThanOrEqual(wall.x0 - 0.01);
+    sound(far);
+    const back = toMiddle(far, 2).pieces[2]!;
+    expect(back.at[0]).toBeCloseTo((wall.x0 + wall.x1) / 2, 5);
+  });
+
+  it('a tree goes away from the player and stays on the plot', () => {
+    const z = r.pieces[3]!.at[2];
+    expect(nudge(r, 3, 0, 1, FRONT).pieces[3]!.at[2]).toBeCloseTo(z + 0.25, 5);
+    let far: Recipe = r;
+    for (let k = 0; k < 90; k++) far = { ...far, pieces: nudge(far, 3, -1, -1, FRONT).pieces };
+    sound(far);
   });
 });
 

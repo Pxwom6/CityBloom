@@ -1325,6 +1325,17 @@ function OwnLandmarks() {
   });
   return (
     <>
+      <ToolButton
+        id="place-build"
+        active={false}
+        onClick={() => game.openBuilder()}
+        tip={{
+          title: 'Build your own',
+          lines: ['Put a building of your own together from walls, roofs and windows, then place it here.'],
+        }}
+      >
+        <span class="tool-label">Build your own…</span>
+      </ToolButton>
       {own.map(({ m, t }) => {
         const def = CIVIC.get(targetId(t))!;
         return (
@@ -1352,9 +1363,7 @@ function OwnLandmarks() {
         onClick={() => game.openPanel('buildings')}
         tip={{
           title: 'My buildings',
-          lines: [
-            'Add buildings you made yourself (GLB files): landmarks of your own, or new looks for the city’s buildings.',
-          ],
+          lines: ['The buildings you made: landmarks of your own, or new looks for the city’s buildings.'],
         }}
       >
         <span class="tool-label">My buildings…</span>

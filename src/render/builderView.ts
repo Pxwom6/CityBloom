@@ -105,8 +105,8 @@ function pointsOf(s: Shape): Points {
   parts.forEach((q, k) => {
     const t = q.tris;
     const role = ROLE_INDEX.get(q.role) ?? 0;
-    // Some windows are lit at night and some aren't, always the same ones.
-    const lit = LIT.has(q.role) && (Math.imul(k + (q.unit ?? 0) * 7 + 3, 2654435761) >>> 0) % 5 > 0 ? 1 : 0;
+    // (Which window of the piece it is: some are lit at night and some aren't.)
+    const lit = LIT.has(q.role) ? 1 + ((k + (q.unit ?? 0) * 7) % 64) : 0;
     p!.pos.set(t, at * 3);
     for (let i = 0; i < t.length; i += 9) {
       const ux = t[i + 3]! - t[i]!;
@@ -171,6 +171,7 @@ class Layer {
       const a = ((u.turn ?? 0) * Math.PI) / 4;
       const [c, s, f] = [Math.cos(a), Math.sin(a), u.flip ? -1 : 1];
       const [px, py, pz] = u.at;
+      const place = Math.round(px * 20) * 73 + Math.round(py * 20) * 179 + Math.round(pz * 20) * 283;
       for (let i = 0; i < p.n; i++) {
         // (Mirrored, each triangle is walked the other way round, to keep facing out.)
         const from = f < 0 ? i - (i % 3) + (2 - (i % 3)) : i;
@@ -188,7 +189,8 @@ class Layer {
         col[k] = rgb[0]! * ao;
         col[k + 1] = rgb[1]! * ao;
         col[k + 2] = rgb[2]! * ao;
-        emi[at] = p.lit[from]!;
+        const lit = p.lit[from]!;
+        emi[at] = lit && Math.imul(place + lit * 97, 2654435761) >>> 0 > 1.2e9 ? 1 : 0;
         at++;
       }
     }
@@ -310,7 +312,7 @@ export class BuilderView {
   private ground = fadingGround();
   private uniforms: BuildingUniforms = {
     uNight: { value: 0 },
-    uWindow: { value: new Color(1, 0.8, 0.5) },
+    uWindow: { value: new Color(0.62, 0.42, 0.17) },
     uLod: { value: new Vector4(1e6, 1e6 + 1, 1e6 + 2, 1e6 + 3) },
     uLodEye: { value: new Vector3() },
   };
@@ -634,7 +636,7 @@ export class BuilderView {
   /** A flick goes on a little by itself. */
   glide(vx: number): void {
     if (this.calm || Math.abs(vx) < 0.15) return;
-    this.spin = Math.max(-2.5, Math.min(2.5, vx)) * 7.5;
+    this.spin = Math.max(-1.2, Math.min(1.2, vx)) * 3.2;
     this.redraw();
   }
   stop(): void {

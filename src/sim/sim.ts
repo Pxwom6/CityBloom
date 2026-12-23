@@ -2266,21 +2266,23 @@ export class Sim {
   /** Commute matching, a quarter of the origins per tick over `MATCH_SLICES` ticks. */
   private matchSlice(i: number): void {
     if (i === 0) {
-      this.matchRound?.finish();
+      this.finishMatching();
       this.matchRound = new MatchRound(this);
     }
     const r = this.matchRound;
     if (!r) return;
-    if (i >= MATCH_SLICES - 1) {
-      r.finish();
-      this.matchRound = null;
-    } else r.step(Math.ceil(r.size / MATCH_SLICES));
+    if (i >= MATCH_SLICES - 1) this.finishMatching();
+    else r.step(Math.ceil(r.size / MATCH_SLICES));
   }
 
   /** Complete any matching round under way (before a save, so a loaded city carries on the same). */
   finishMatching(): void {
-    this.matchRound?.finish();
-    this.matchRound = null;
+    // (Over even if it fails: a round kept would fail again at every one after it, and at every save.)
+    try {
+      this.matchRound?.finish();
+    } finally {
+      this.matchRound = null;
+    }
   }
 
   /** Optional hook around each system (benchmarks time them); the sim itself never reads a clock. */

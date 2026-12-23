@@ -76,6 +76,17 @@ describe('a save made in the worker', () => {
     save.mockRestore();
   });
 
+  it('says when a test’s time failed: the page waited for ever, and nothing said why', () => {
+    const step = vi.spyOn(Sim.prototype, 'step').mockImplementationOnce(() => {
+      throw new Error('No such street');
+    });
+    send({ type: 'advance', id: 5, ticks: 10 });
+    expect(reply(5).failed).toMatch(/No such street/);
+    step.mockRestore();
+    send({ type: 'advance', id: 6, ticks: 1 });
+    expect(reply(6).result).toBeGreaterThan(0);
+  });
+
   it('says when a city couldn’t be founded, so the loading screen isn’t left waiting', () => {
     const create = vi.spyOn(Sim, 'create').mockImplementationOnce(() => {
       throw new Error('No room for a highway');

@@ -7,12 +7,11 @@ import { accessOf, type Building } from '../world/buildings';
 import { civicOnline } from '../world/civic';
 import type { Origin, Slot } from './commute';
 import type { Crossings, Via } from './crossings';
-import { Dijkstra, routeBetween, type Leg, type RoadGraph } from './graph';
+import { Dijkstra, type Leg, type RoadGraph } from './graph';
 import { linkedToRegion } from './rail';
 import type { FlowAccumulator, TripPurpose, TripReservoir, TripSample } from './traffic';
-import { legsThroughTree } from './traffic';
+import { legsThroughTree, shownRoute } from './traffic';
 import { DMath } from '../dmath';
-import { segSpeed } from './vehicles';
 import { seasonAt } from './weather';
 
 /**
@@ -527,5 +526,5 @@ function outboundLegs(sim: Sim, g: RoadGraph, from: { seg: number; s: number }):
   const len = sim.net.curve(hw.segment).length;
   const hwSeg = sim.state.net.segments.get(hw.segment)!;
   const outside = { seg: hw.segment, s: hwSeg.a === hw.connect ? len : 0 };
-  return routeBetween(g, sim.net, from, outside, (sg) => segSpeed(sim, sg));
+  return shownRoute(sim, g, from, outside);
 }

@@ -579,8 +579,8 @@ ctx.onmessage = (e: MessageEvent<MainToWorker>) => {
     // A city that can't be founded or opened says so (the loading screen would wait for good).
     if (msg.type === 'init' || msg.type === 'load' || msg.type === 'loadShared')
       post({ type: 'loadFailed', message: err instanceof Error ? err.message : String(err) });
-    // So does a save (the page would never save again).
-    if (msg.type === 'save')
+    // So do a save (the page would never save again) and a test's own time (it waited for ever, and nothing said why).
+    if (msg.type === 'save' || msg.type === 'advance')
       post({
         type: 'reply',
         id: msg.id,

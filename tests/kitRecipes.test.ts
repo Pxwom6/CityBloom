@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { Color } from 'three';
@@ -123,12 +123,17 @@ describe('the models waiting for a word', () => {
   it('stand in only when asked, and only for their own', () => {
     const dir = mkdtempSync(join(tmpdir(), 'kit-'));
     try {
-      for (const f of ['R013-2.glb', 'R013.glb'])
-        writeFileSync(join(dir, f), readFileSync(join(MODELS_DIR, f)));
+      // One with a new model waiting, and one nobody has made again yet.
+      const same = readdirSync(MODELS_DIR).find(
+        (f) => f.endsWith('.glb') && !existsSync(join(NEXT_MODELS_DIR, f)),
+      );
+      expect(same, 'a model without a new one').toBeTruthy();
+      const other = same!.replace('.glb', '');
+      for (const f of ['R013-2.glb', same!]) writeFileSync(join(dir, f), readFileSync(join(MODELS_DIR, f)));
       const model = (b: ReturnType<typeof buildModels>, id: string) => b.models.find((m) => m.id === id)!;
       const from = relative('.', dir);
       const [now, next] = [buildModels('.', from), buildModels('.', from, NEXT_MODELS_DIR)];
-      expect(model(next, 'R013').counts).toEqual(model(now, 'R013').counts);
+      expect(model(next, other).counts).toEqual(model(now, other).counts);
       expect(model(now, 'R013-2').counts.file).toBe(550);
       expect(model(next, 'R013-2').counts.file).toBe(
         triangles(buildRecipe(recipes.find((r) => r.id === 'R013-2')!)),

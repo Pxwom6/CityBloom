@@ -2,7 +2,9 @@
 //   node scripts/dev/designs.mjs check <dist> [--browsers chromium,webkit]
 //     Opens the menu, waits until every design is made and kept, and holds each to the hash the build gave it
 //     (so every browser makes the build's own bytes); then opens it again (nothing is made), and once more with
-//     storage refused (made again, nothing lost).
+//     storage refused (made again, nothing lost); and builds some before their designs are made.
+//   node scripts/dev/designs.mjs weigh old=<dist>,new=<dist>
+//     What a player downloads before the menu, and then before a new city.
 //   node scripts/dev/designs.mjs time old=<dist>,new=<dist> [--saves menu,file.citybloom,…] [--cpu 1,4,6]
 //        [--runs 3] [--json out.json] [--size 1440x900] [--quality high]
 //     Times a city from the address to its first drawn frame, on a first visit (nothing kept) and a second,
@@ -150,10 +152,101 @@ async function check() {
     const third = await open(closed);
     const c = await third.evaluate(() => window.__game.getDesigns());
     say(c.made === c.all && !c.keeps, `${name}: storage refused, ${c.made} of ${c.all} made`);
+    await closed.close();
+    // Built before its design is made (by workers a hundred times slower): a bare lot, and then the building.
+    const slow = await browser.newContext({ viewport: { width: 900, height: 600 } });
+    await slow.addInitScript((s) => {
+      localStorage.setItem('citybloom.settings', s);
+      localStorage.setItem('citybloom.designSlow', '100');
+    }, settings('low'));
+    const page = await slow.newPage();
+    await page.goto(`${url}/?paused=1&seed=models&preset=lakes`);
+    await up(page, 'play');
+    const [bare, built] = await page.evaluate(async () => {
+      const g = window.__game;
+      const mine = new Set(g.getHandDesigns().map((d) => d.id));
+      const rows = [
+        ...new Set(
+          g
+            .getHandDesigns()
+            .filter((d) => d.kind === 'zoned')
+            .map((d) => `${d.def}@${d.w / 8}x${d.d / 8}`),
+        ),
+      ];
+      g.showGallery(rows.slice(0, 6), { x: 300, z: 300 }, 3);
+      const look = () =>
+        g
+          .getModels()
+          .filter((m) => m.id >= 9_000_000 && mine.has(m.hand))
+          .map((m) => m.triangles);
+      const first = look();
+      await g.waitFrames(2);
+      return [first, look()];
+    });
+    const grew = built.filter((n, i) => n > bare[i]).length;
+    say(
+      grew > 0 && built.every((n, i) => n >= bare[i] && n > 60),
+      `${name}: ${grew} of ${built.length} stood as bare lots (${Math.min(...bare)} triangles), then as buildings (${Math.min(...built)} at least)`,
+    );
     await browser.close();
   }
   server.close();
   process.exitCode = bad ? 1 : 0;
+}
+
+/**
+ * Between visits: every design made and kept (or, `forget`, none), and the page put away, so that only the city
+ * being timed is drawing.
+ */
+async function rest({ page }, forget) {
+  await whole(page);
+  await page.waitForTimeout(600);
+  if (forget)
+    await page.evaluate(
+      () =>
+        new Promise((done) => {
+          const r = indexedDB.deleteDatabase('citybloom-designs');
+          r.onsuccess = r.onerror = r.onblocked = () => done(null);
+        }),
+    );
+  await page.goto('about:blank');
+}
+
+/** What a player downloads, gzipped, before the menu is there and then before a city is. */
+async function weigh() {
+  const browser = await chromium.launch({ args: ['--use-angle=metal'] });
+  for (const [label, dir] of builds.split(',').map((d) => d.split('='))) {
+    const { url, server } = serve(dir);
+    const context = await browser.newContext({ viewport: { width: 900, height: 600 } });
+    await context.addInitScript((s) => localStorage.setItem('citybloom.settings', s), settings('low'));
+    const page = await context.newPage();
+    const got = [];
+    page.on('response', (r) => got.push(r));
+    // (The service worker fetches the whole game again behind the page: only what the page asks for counts.)
+    const kilobytes = async () => {
+      const sizes = await Promise.all(
+        got
+          .splice(0)
+          .filter((r) => !r.fromServiceWorker() && !r.request().serviceWorker())
+          .map(async (r) => [
+            new URL(r.url()).pathname,
+            Number((await r.allHeaders())['content-length'] ?? 0),
+          ]),
+      );
+      const all = sizes.reduce((s, [, n]) => s + n, 0) / 1e3;
+      const models = sizes.filter(([f]) => /\/(models|designs|designWorker)-/.test(f));
+      return `${all.toFixed(0)} KB, ${models.map(([f, n]) => `${f.split('/').pop()} ${(n / 1e3).toFixed(0)}`).join(', ')}`;
+    };
+    await page.goto(url);
+    await up(page, 'menu');
+    console.log(`${label.padEnd(8)} before the menu: ${await kilobytes()}`);
+    await page.goto(`${url}/?new=1&name=Probe&difficulty=normal&sandbox=0&disasters=0`);
+    await up(page, 'play');
+    console.log(`${label.padEnd(8)} then before a city: ${await kilobytes()}`);
+    await context.close();
+    server.close();
+  }
+  await browser.close();
 }
 
 async function time() {
@@ -173,6 +266,7 @@ async function time() {
         const context = await browser.newContext({ viewport: { width, height } });
         await context.addInitScript(
           ([s, slow]) => {
+            if (location.protocol === 'about:') return;
             localStorage.setItem('citybloom.settings', s);
             localStorage.setItem('citybloom.designSlow', String(slow));
           },
@@ -193,31 +287,25 @@ async function time() {
           await up(page, 'play');
           // (The address is put back to `/` once the city is open.)
         }
-        pages.set(d, { context, page, url, cdp: await context.newCDPSession(page) });
+        const at = { context, page, url, cdp: await context.newCDPSession(page) };
+        pages.set(d, at);
+        await rest(at, true);
       }
       const visit = async (d, second) => {
-        const { page, url, cdp } = pages.get(d);
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-        await whole(page);
-        await page.waitForTimeout(600);
-        if (!second)
-          await page.evaluate(
-            () =>
-              new Promise((done) => {
-                const r = indexedDB.deleteDatabase('citybloom-designs');
-                r.onsuccess = r.onerror = r.onblocked = () => done(null);
-              }),
-          );
-        await page.goto('about:blank');
+        const at = pages.get(d);
+        const { page, url, cdp } = at;
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
         await page.goto(url, { waitUntil: 'commit' });
         const mode = save === 'menu' ? 'menu' : 'play';
         await up(page, mode);
-        return page.evaluate(async () => {
+        const got = await page.evaluate(async () => {
           const before = window.__game.getDesigns();
           await window.__game.waitFrames(1);
           return { ms: performance.now(), ...before };
         });
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+        await rest(at, second);
+        return got;
       };
       for (let r = 0; r < runs; r++)
         for (const d of r % 2 ? [...dists].reverse() : dists) {
@@ -237,10 +325,11 @@ async function time() {
             most: Math.round(ms.at(-1)),
             worn: list[0].worn,
             made: list[0].made,
+            waited: Math.round(list.map((x) => x.waited).sort((a, b) => a - b)[list.length >> 1]),
           };
           rows.push(row);
           console.log(
-            `${row.save.padEnd(20)} cpu/${cpu} ${d.label.padEnd(8)} ${when.padEnd(6)} ${row.median} ms (${row.least} to ${row.most}); ${row.worn} designs worn, ${row.made} made by then`,
+            `${row.save.padEnd(20)} cpu/${cpu} ${d.label.padEnd(8)} ${when.padEnd(6)} ${row.median} ms (${row.least} to ${row.most}); ${row.worn} designs worn, ${row.made} made by then, ${row.waited} ms waited for`,
           );
         }
         await pages.get(d).context.close();
@@ -253,4 +342,5 @@ async function time() {
 
 if (what === 'check') await check();
 else if (what === 'time') await time();
-else throw new Error('usage: node scripts/dev/designs.mjs check|time …');
+else if (what === 'weigh') await weigh();
+else throw new Error('usage: node scripts/dev/designs.mjs check|time|weigh …');

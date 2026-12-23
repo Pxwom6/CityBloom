@@ -67,6 +67,8 @@ export interface DesignsState {
   /** Made on this visit, and found on the device. */
   made: number;
   found: number;
+  /** How long the designs last brought took to come (ms): a city's own, as it opens. */
+  waited: number;
   /** Asked for, and not here yet. */
   asked: number;
   /** All of them are made (and kept, if the device lets us). */
@@ -87,7 +89,7 @@ export class Designs {
   private telling = 0;
   private keepTimer = 0;
   private watch = 0;
-  private counts = { made: 0, found: 0 };
+  private counts = { made: 0, found: 0, waited: 0 };
   /** What the device has kept is known (or won't be). */
   private known: Promise<unknown> = Promise.resolve();
   /** Finished bytes are only written once a city is on show. */
@@ -172,6 +174,7 @@ export class Designs {
     const want = [...models].flatMap((m) => this.of.get(m) ?? []);
     if (!want.length) return;
     for (const d of want) d.asked = true;
+    const t0 = performance.now();
     await this.known;
     this.fetch(want);
     await new Promise<void>((done) => {
@@ -184,6 +187,7 @@ export class Designs {
       this.waiters.add(look);
       look();
     });
+    this.counts.waited = performance.now() - t0;
   }
 
   /** Nothing on show is waiting for a design any more (pictures and tests). */

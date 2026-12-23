@@ -108,20 +108,21 @@ test('M49: a throttled phone joins a busy shared city, is waited for, and catche
 
   const pip = await phonePage(browser);
   const t0 = Date.now();
-  await pip.goto(`./?join=${invite}`);
-  await pip.waitForFunction(() => window.__game?.ready === true, null, { timeout: 180_000 });
-  // While the phone catches up, the room holds the city, and the host says who it's waiting for.
-  const sawHold = await expect
+  // While the phone catches up, the room holds the city, and the host says who it's waiting for. (Watched from
+  // the moment the phone sets out: a page this slow is in step two seconds later, before its game says it's ready.)
+  const sawHold = expect
     .poll(
       async () => {
         const n = (await net(ada))!;
         return n.players.some((p) => p.name === 'Pip' && p.joining);
       },
-      { timeout: 60_000 },
+      { timeout: 60_000, intervals: [100] },
     )
     .toBe(true)
     .then(() => true);
-  expect(sawHold).toBe(true);
+  const [saw] = await Promise.all([sawHold, pip.goto(`./?join=${invite}`)]);
+  await pip.waitForFunction(() => window.__game?.ready === true, null, { timeout: 180_000 });
+  expect(saw).toBe(true);
   // In step: the room no longer counts it as joining, and its game is within reach of the host's.
   await expect
     .poll(

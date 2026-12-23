@@ -2810,7 +2810,8 @@ export class RegionRoom {
    * the city's own landing elsewhere only if it fired at a computer neighbour (`rival`), never for a strike
    * on a friend (that one falls in the friend's city and is the friend's to report); the cloud it names
    * (`plume`) only where a bomb is on record and no thicker than those bombs could make. Returns whether
-   * something kept for good changed (the room then writes at once).
+   * what the room remembers of the race changed: it writes at once then (an online region is asleep before
+   * its next slow write, and said a step again for every report it woke for).
    */
   private raceReport(city: City, firstReport: boolean, now: number): boolean {
     const r = city.report?.atom;
@@ -2819,7 +2820,6 @@ export class RegionRoom {
     // (The first report's counts are taken like any other, within the same bounds, but are no news.)
     const quiet = firstReport;
     let changed = false;
-    let kept = false;
     const stage = r?.stage ?? 0;
     // Forward only: each step is announced once; a stage that falls (a silo lost) re-arms it. A report can
     // jump (the room saw no step between), and each step it crossed is announced; a city's first report
@@ -2858,12 +2858,12 @@ export class RegionRoom {
         if (first)
           for (const c of this.atomConns((x) => x === city.slot)) c.send({ t: 'atomFirst', at: now });
       }
-      kept = changed = true;
+      changed = true;
     }
     // The bomb has left (a launch at a computer neighbour, or a friend's strike the region kept first).
     if ((stage >= 7 || r?.fired) && !a.used) {
       this.fired(city, undefined, now);
-      kept = changed = true;
+      changed = true;
     }
     // Bombs that fell here, and bombs the dome stopped: only a rise is news, and only as far as the room
     // can account for the bombs.
@@ -2874,7 +2874,6 @@ export class RegionRoom {
       if (!quiet) {
         this.addMark(city, 'boom', now);
         this.announce(city, 'bomb', bombLine('boom', city.name));
-        kept = true;
       }
     }
     const stopped = Math.min(r?.stopped ?? 0, a.stopped + Math.max(0, this.incomingRoom(city)));
@@ -2884,7 +2883,6 @@ export class RegionRoom {
       if (!quiet) {
         this.addMark(city, 'stopped', now);
         this.announce(city, 'bomb', bombLine('stopped', city.name));
-        kept = true;
       }
     }
     // Bombs of this city's that landed anywhere begin a winter for the others. Those that fell here are
@@ -2893,7 +2891,6 @@ export class RegionRoom {
     if (boom > a.boom) {
       if (!quiet) {
         this.startWinters(city, a.boom, boom, now);
-        kept = true;
       }
       a.boom = boom;
       changed = true;
@@ -2910,9 +2907,8 @@ export class RegionRoom {
       if (plume.length) r.plume = plume;
       else delete r.plume;
     }
-    if (changed) this.dirty = true;
     this.flushMarks();
-    return kept;
+    return changed;
   }
 
   // ---- Wars and treaties between friends (M39, design calls 9 and 10) --------------------------

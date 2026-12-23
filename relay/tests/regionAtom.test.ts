@@ -236,6 +236,44 @@ describe('M40: protocol 7', () => {
   });
 });
 
+describe('M40: the race in an online region, which sleeps between reports', () => {
+  it('says each step once, and the wait before a launch goes on', () => {
+    const w = world({ who: ['Ada', 'Sam'], limits: { atomPrep: 120_000 } });
+    // Ten seconds after the last word its memory goes, and its sockets stay.
+    const sleep = () => {
+      w.clock.advance(12_000);
+      expect(w.clock.pending).toBe(0);
+      w.room = new RegionRoom(
+        '7ATOM9',
+        'local',
+        w.store,
+        { now: w.clock.now, later: w.clock.later, roll: () => 0 },
+        { ...BUSY, atomPrep: 120_000 },
+      );
+      for (const who of ['Ada', 'Sam'] as const)
+        w.room.reattach(w.page[who].conn, SLOT[who], { v: PROTOCOL_VERSION });
+    };
+    const says = (who: Who, atom: object) =>
+      w.room.message(w.page[who].conn, JSON.stringify(report(`${who}ton`, { atom })));
+    for (let k = 0; k < 6; k++) {
+      sleep();
+      says('Ada', { stage: 2 });
+    }
+    const told = () => notices(w.sam).filter((x) => x.includes('Adaton'));
+    const steps = told().length;
+    expect(new Set(told()).size).toBe(steps);
+    sleep();
+    says('Ada', { stage: 6 });
+    const at = w.clock.now();
+    for (let k = 0; k < 12; k++) {
+      sleep();
+      says('Ada', { stage: 6 });
+    }
+    expect(new Set(told()).size).toBe(told().length);
+    expect(w.store.meta!.cities[0]!.atom!.prep).toBe(at);
+  });
+});
+
 describe('M40: the race in the report', () => {
   it('is read field by field: a good one is kept, with the plume cut to what the room allows', () => {
     const good = {

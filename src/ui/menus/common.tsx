@@ -15,6 +15,7 @@ import {
 } from '../../client/saves';
 import { useGame } from '../hooks';
 import { reportProblem } from '../../client/reports';
+import { goTo } from '../../client/goTo';
 
 const NAME_A = ['Ash', 'Bram', 'Clover', 'Elm', 'Fern', 'Glen', 'Hazel', 'Juniper', 'Kestrel', 'Linden'];
 
@@ -42,7 +43,7 @@ export function ago(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-const goToSlot = (slot: string) => (location.href = `${location.pathname}?load=${encodeURIComponent(slot)}`);
+const goToSlot = (slot: string) => goTo(`${location.pathname}?load=${encodeURIComponent(slot)}`);
 
 /**
  * A city too big for this phone (M49), waiting for the player to say whether to open it anyway (the
@@ -171,7 +172,7 @@ export function startTutorialCity(game: Game): void {
     elections: game.settings.elections ? '1' : '0',
     tutorial: '1',
   });
-  location.href = `${location.pathname}?${q.toString()}`;
+  goTo(`${location.pathname}?${q.toString()}`);
 }
 
 /** Hidden file input: imports a save into its own slot and opens it. */

@@ -29,6 +29,7 @@ import {
   scenarioBadge,
 } from './menus/scenarioIcons';
 import { uiRem, type Game } from '../game';
+import { goTo } from '../client/goTo';
 
 /** The scenario this city plays: a weekly challenge's own definition (M44), or one of the scenarios. */
 function playedDef(game: Game, id: string): ScenarioDef | undefined {
@@ -293,7 +294,7 @@ export function ScenarioScreen() {
           class="mbtn primary"
           data-testid="scenario-play"
           onClick={() => {
-            location.href = `${location.pathname}?scenario=${encodeURIComponent(def.id)}`;
+            goTo(`${location.pathname}?scenario=${encodeURIComponent(def.id)}`);
           }}
         >
           <span>Play {def.name}</span>
@@ -725,7 +726,7 @@ export function ScenarioEnd() {
       class={`mbtn ${end.won ? '' : 'primary'}`}
       data-testid="scenario-retry"
       onClick={() => {
-        location.href = `${location.pathname}?scenario=${encodeURIComponent(def.id)}`;
+        goTo(`${location.pathname}?scenario=${encodeURIComponent(def.id)}`);
       }}
     >
       Try again
@@ -736,7 +737,7 @@ export function ScenarioEnd() {
       class={`mbtn ${end.won ? 'primary' : ''}`}
       data-testid="scenario-more"
       onClick={() => {
-        location.href = `${location.pathname}?screen=scenarios&pick=${encodeURIComponent(end.won ? next.id : def.id)}`;
+        goTo(`${location.pathname}?screen=scenarios&pick=${encodeURIComponent(end.won ? next.id : def.id)}`);
       }}
     >
       <span>{end.won ? `Next: ${next.name}` : 'Scenarios'}</span>

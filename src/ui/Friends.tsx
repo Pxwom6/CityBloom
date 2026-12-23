@@ -35,6 +35,7 @@ import {
   IconSwords,
 } from './icons';
 import { IconComputer, IconFriends, IconPencil, IconTicket } from './menus/playIcons';
+import { goTo } from '../client/goTo';
 
 type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
 
@@ -202,7 +203,7 @@ const last: { way: Way; fresh: boolean } = { way: 'together', fresh: false };
 
 /** Where a hosted city comes from: a new one, or the latest save. */
 function hostCity(game: Game, kind: 'online' | 'p2p', latest: string | null) {
-  if (latest) location.href = `${location.pathname}?load=${encodeURIComponent(latest)}&host=${kind}`;
+  if (latest) goTo(`${location.pathname}?load=${encodeURIComponent(latest)}&host=${kind}`);
   else {
     // Shared or brought to a region, never both (F4).
     game.forgetFriendsChoice();
@@ -213,7 +214,7 @@ function hostCity(game: Game, kind: 'online' | 'p2p', latest: string | null) {
 
 /** A city brought to a region (M32): `q` is `newregion=…` or `region=CODE`. */
 function bringCity(game: Game, q: string, latest: string | null) {
-  if (latest) location.href = `${location.pathname}?load=${encodeURIComponent(latest)}&${q}`;
+  if (latest) goTo(`${location.pathname}?load=${encodeURIComponent(latest)}&${q}`);
   else {
     game.forgetFriendsChoice();
     game.regionParam = q;
@@ -277,7 +278,7 @@ export function FriendsScreen(props: { latestSlot: string | null; latestName: st
         // (Backing out of the new-city screen finds the code still here.)
         if (!latest) game.pendingRegion = invite;
         bringCity(game, `region=${invite}`, latest);
-      } else location.href = `${location.pathname}?join=${invite}`;
+      } else goTo(`${location.pathname}?join=${invite}`);
     });
   };
   const which = props.latestSlot && (

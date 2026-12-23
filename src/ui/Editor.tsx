@@ -24,6 +24,7 @@ import {
 } from './icons';
 import { MapLegend, ToolButton, ToolHintLabel } from './Toolbar';
 import { percent } from '../data/percent';
+import { goTo } from '../client/goTo';
 
 /**
  * The map editor's screen (M24): the map's name and climate, whether it's playable, save, export
@@ -121,7 +122,7 @@ function EditorBar() {
       <button
         class="btn"
         data-testid="editor-exit"
-        onClick={() => void ed.save(true).finally(() => (location.href = location.pathname))}
+        onClick={() => void ed.save(true).finally(() => goTo(location.pathname))}
       >
         Main menu
       </button>

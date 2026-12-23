@@ -58,6 +58,7 @@ import {
 } from './menus/challengeIcons';
 import { Empty, Field, MenuScreen, More, Tabs } from './menus/kit';
 import { MapStage } from './menus/MapStage';
+import { goTo } from '../client/goTo';
 
 /**
  * The weekly challenge (M44): its entry on the main menu, its screen (the challenge, Play, the board:
@@ -369,7 +370,7 @@ function BoardPlace(p: { r: BoardRow; ok: boolean; you: boolean }) {
           class="mbtn small"
           data-testid={`board-watch-${r.id}`}
           aria-label={`Watch ${r.name}’s run`}
-          onClick={() => (location.href = `${location.pathname}?challengeRun=${r.id}`)}
+          onClick={() => goTo(`${location.pathname}?challengeRun=${r.id}`)}
         >
           <IconPlay />
           <span>Watch</span>
@@ -683,7 +684,7 @@ export function ChallengeScreen() {
             <button
               class="mbtn"
               data-testid="challenge-continue"
-              onClick={() => (location.href = `${location.pathname}?load=challenge`)}
+              onClick={() => goTo(`${location.pathname}?load=challenge`)}
             >
               <span>Continue your try</span>
             </button>
@@ -695,7 +696,7 @@ export function ChallengeScreen() {
             onClick={() => {
               if (!def || !now) return;
               handChallenge(def);
-              location.href = `${location.pathname}?challenge=${now.week}`;
+              goTo(`${location.pathname}?challenge=${now.week}`);
             }}
           >
             <IconPlay />
@@ -815,7 +816,7 @@ export function ChallengeEnd() {
           <button
             class={`mbtn ${reply?.ok ? 'primary' : ''}`}
             data-testid="challenge-see-board"
-            onClick={() => (location.href = `${location.pathname}?screen=challenge`)}
+            onClick={() => goTo(`${location.pathname}?screen=challenge`)}
           >
             <span>See the board</span>
           </button>
@@ -824,7 +825,7 @@ export function ChallengeEnd() {
             data-testid="challenge-retry"
             onClick={() => {
               handChallenge(def);
-              location.href = `${location.pathname}?challenge=${def.week}`;
+              goTo(`${location.pathname}?challenge=${def.week}`);
             }}
           >
             <span>Try again</span>
@@ -887,7 +888,7 @@ export function RunViewerBar() {
         <button
           class="mbtn small"
           data-testid="run-back"
-          onClick={() => (location.href = `${location.pathname}?screen=challenge`)}
+          onClick={() => goTo(`${location.pathname}?screen=challenge`)}
         >
           <span>Back to the board</span>
         </button>

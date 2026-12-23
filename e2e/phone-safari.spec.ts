@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { watchErrors } from './helpers';
+import { clickMain, watchErrors } from './helpers';
 import { fingers, phone, touches } from './phone';
 import { frames, settings } from './ui';
 
@@ -14,6 +14,7 @@ import { frames, settings } from './ui';
  *   with a white label.
  * - Sound may start as a finger lifts, never as it comes down, and stops for good when a call or another
  *   app takes it, until the next tap: the game was silent on every iPhone (seen in the iOS simulator).
+ * - The last pages left are kept whole, to go Back to: a town opened four times over held 1 GB.
  */
 test.use(phone('iPhone 13', 'portrait'));
 
@@ -316,5 +317,41 @@ test('iPhone: a tap starts the sound, and the next one brings it back after a ca
   await expect.poll(running).toBe(false);
   await page.getByTestId('tool-select').tap();
   await expect.poll(running, { message: 'a tap after a call' }).toBe(true);
+  errs.check();
+});
+
+test('iPhone: from the menu to a city and back leaves no page behind to be kept', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errs = watchErrors(page);
+  await settings(page, LIGHT);
+  // (Each page notes as it goes whether the browser means to keep it.)
+  await page.addInitScript(() => {
+    addEventListener('pagehide', (e) => {
+      const kept = JSON.parse(sessionStorage.getItem('kept') ?? '[]') as boolean[];
+      sessionStorage.setItem('kept', JSON.stringify([...kept, e.persisted]));
+    });
+  });
+  const mode = (want: string) =>
+    page.waitForFunction(
+      (want) => window.__game?.ready === true && window.__game.getShell().mode === want,
+      want,
+      { timeout: 120_000 },
+    );
+  await page.goto('./');
+  await mode('menu');
+  const steps = () => page.evaluate(() => history.length);
+  await clickMain(page, 'main-new', { tap: true });
+  if (await page.getByTestId('new-tutorial').isChecked()) await page.getByTestId('new-tutorial').tap();
+  const first = await steps();
+  await page.getByTestId('new-start').tap();
+  await mode('play');
+  expect(await steps(), 'the city stands where the menu stood').toBe(first);
+  await page.evaluate(() => window.__game!.autosaveNow());
+  await page.getByTestId('menu-button').tap();
+  await page.getByTestId('pause-quit').tap();
+  await mode('menu');
+  // (One step more: the city's own, which keeps Back from leaving it.)
+  expect(await steps(), 'and the menu where the city stood').toBe(first + 1);
+  expect(await page.evaluate(() => sessionStorage.getItem('kept'))).toBe('[false,false]');
   errs.check();
 });

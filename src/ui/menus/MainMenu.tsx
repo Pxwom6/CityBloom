@@ -34,6 +34,7 @@ import {
   TownPicture,
 } from './MainMenuArt';
 import { Segmented, ago, openSlot, startTutorialCity, useSlots } from './common';
+import { goTo } from '../../client/goTo';
 
 /** Where each sub-menu sits in the browser's history, so a phone's back gesture closes it. */
 const MENU_STATE = 'citybloomMenu';
@@ -122,8 +123,8 @@ function JoinWithCode() {
     const why = inviteProblem(inv);
     if (why) return setProblem(kind === 'city' ? why : why.replace('a room', `a ${kind}`));
     const invite = formatInvite(inv!);
-    if (kind === 'city') location.href = `${location.pathname}?join=${invite}`;
-    else if (kind === 'match') location.href = `${location.pathname}?match=${invite}`;
+    if (kind === 'city') goTo(`${location.pathname}?join=${invite}`);
+    else if (kind === 'match') goTo(`${location.pathname}?match=${invite}`);
     else {
       game.pendingRegion = invite;
       game.openScreen('friends');
@@ -441,7 +442,7 @@ export function MainMenu() {
                   note="Make your own in the Workshop"
                   testid="main-buildings"
                   hint="Make a building of your own in the Workshop, then try it in a small town that isn’t saved"
-                  go={() => (location.href = `${location.pathname}?workshop=1`)}
+                  go={() => goTo(`${location.pathname}?workshop=1`)}
                 />
                 <Way
                   icon={IconTerrain}

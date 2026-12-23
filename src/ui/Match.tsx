@@ -33,6 +33,7 @@ import { EMOTES, clockText, countdownShown } from '../client/matchClient';
 import { IS_TEST_BUILD } from '../config';
 import { formatInt } from '../sim/dmath';
 import type { MatchResult, MatchResultRow } from '../../relay/match';
+import { goTo } from '../client/goTo';
 
 type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
 
@@ -101,7 +102,7 @@ export function QuickMatchScreen() {
   const settings = { mode, minutes, target, preset, chat };
   const host = (kind: 'online' | 'p2p') => {
     you.keep();
-    location.href = `${location.pathname}?${newMatchQuery(kind, settings)}`;
+    goTo(`${location.pathname}?${newMatchQuery(kind, settings)}`);
   };
   const join = () => {
     if (!you.ready || !code.trim()) return;
@@ -109,7 +110,7 @@ export function QuickMatchScreen() {
     const why = inviteProblem(inv);
     if (why) return setProblem(why.replace('a room', 'a match'));
     you.keep();
-    location.href = `${location.pathname}?match=${formatInvite(inv!)}`;
+    goTo(`${location.pathname}?match=${formatInvite(inv!)}`);
   };
   return (
     <MenuScreen

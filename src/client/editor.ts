@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import type { Game } from '../game';
 import type { MapCheck, MapData } from '../sim/terrain/customMap';
 import { downloadMap, writeMap } from './maps';
+import { goTo } from './goTo';
 
 /**
  * The map editor (M24) on the page: keeps the map being edited in the player's maps (a draft saved
@@ -94,7 +95,7 @@ export class MapEditor {
       return;
     }
     const q = new URLSearchParams({ new: '1', map: this.id, name, difficulty: 'normal' });
-    location.href = `${location.pathname}?${q.toString()}`;
+    goTo(`${location.pathname}?${q.toString()}`);
   }
 
   /** Each frame: the entry labels and the check's complaints, where they are on the map. */

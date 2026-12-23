@@ -137,6 +137,7 @@ import { fitsTarget, targetOfDef } from './models/customCheck';
 import type { BakedModel } from './models/baked';
 import type { RoomMsg } from '../relay/protocol';
 import { REPORT_CAPS, type ReportDesync } from '../relay/reports';
+import { goTo } from './client/goTo';
 
 type Listener = () => void;
 
@@ -2916,7 +2917,7 @@ export class Game {
       this.region = null;
       await Promise.race([link.leave(), new Promise((r) => setTimeout(r, 6000))]);
     }
-    location.href = location.pathname;
+    goTo(location.pathname);
   }
 
   /** Switch to a downloaded new version: save the city first (to the autosave), then reload. */
@@ -3201,7 +3202,7 @@ export class Game {
   /** Back to the main menu's Learn screen, the lesson's town left as it is (it isn't saved). */
   backToLearn(): void {
     this.tutorial.next();
-    location.href = `${location.pathname}?screen=learn`;
+    goTo(`${location.pathname}?screen=learn`);
   }
   endLesson(): void {
     this.tutorial.endLesson();
@@ -3326,7 +3327,9 @@ export class Game {
       this.toast('The city couldn’t be saved first, so the battle can’t be shown now.', 'bad');
       return;
     }
-    location.href = `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`;
+    goTo(
+      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`,
+    );
   }
 
   /**
@@ -3363,7 +3366,7 @@ export class Game {
   /** Leave a battle being watched for the city it came from. */
   backToCity(): void {
     const back = this.viewing?.back;
-    location.href = back ? `${location.pathname}?load=${encodeURIComponent(back)}` : location.pathname;
+    goTo(back ? `${location.pathname}?load=${encodeURIComponent(back)}` : location.pathname);
   }
 
   /** The camera staying with the fighting (`followBattle`). */

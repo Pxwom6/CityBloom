@@ -21,6 +21,7 @@ import { decodeMapFile, listMaps, newMapId, readMap, writeMap, type MapInfo } fr
 import { checkMap, type MapData } from '../../sim/terrain/customMap';
 import { WAR_SCALES, WAR_SCALE_NAMES, type WarScale } from '../../data/war';
 import { Segmented, randomName, randomSeed, useSlots } from './common';
+import { goTo } from '../../client/goTo';
 
 /** The land the four maps' cards show (the one picked is shown with the player's own code). */
 const CARD_SEED = 'postcard';
@@ -109,7 +110,7 @@ export function NewGame() {
       q.set('rscale', regionScale);
     }
     game.updateSettings({ disasters, elections });
-    location.href = `${location.pathname}?${q.toString()}`;
+    goTo(`${location.pathname}?${q.toString()}`);
   };
   const region = game.regionParam ? new URLSearchParams(game.regionParam) : null;
   const sharing = game.hostKind

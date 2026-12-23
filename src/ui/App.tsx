@@ -37,6 +37,7 @@ import { AtomAftermath, AtomCountdown, CleanupBar } from './Atom';
 import { EditorApp } from './Editor';
 import { typingIn } from '../client/keys';
 import { plural } from '../sim/words';
+import { goTo } from '../client/goTo';
 
 function Shortcuts({ game }: { game: Game }) {
   useEffect(() => {
@@ -212,11 +213,7 @@ function PhoneEditorNotice() {
           there, and your cities on it play on a phone too.
         </p>
         <div class="modal-actions">
-          <button
-            class="btn active"
-            data-testid="editor-phone-back"
-            onClick={() => (location.href = location.pathname)}
-          >
+          <button class="btn active" data-testid="editor-phone-back" onClick={() => goTo(location.pathname)}>
             Back to the main menu
           </button>
         </div>
@@ -272,11 +269,7 @@ function Bankrupt() {
           <button class="btn" data-testid="bankrupt-load" onClick={() => game.openScreen('load')}>
             Load a saved city
           </button>
-          <button
-            class="btn active"
-            data-testid="bankrupt-menu"
-            onClick={() => (location.href = location.pathname)}
-          >
+          <button class="btn active" data-testid="bankrupt-menu" onClick={() => goTo(location.pathname)}>
             Main menu
           </button>
         </div>

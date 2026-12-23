@@ -129,14 +129,16 @@ describe.runIf(lifeReady('festivals') && lifeReady('water'))('City Life in a roo
     agree(host.driver.sim, kit.driver.sim, 'after the festival, Kit');
 
     // To May's match (April has none), and Lee joins with the ball on the pitch.
-    host.session.setSpeed(1);
     const playing = (s: Sim) => {
       const m = s.state.festivals?.season?.match;
       return !!m && !m.over && s.tick > m.kickOff && s.tick < m.until;
     };
-    await until(() => playing(host.driver.sim), 120_000, 'a match');
-    host.session.setSpeed(0);
-    await settle(host, players);
+    // (On a busy machine the whistle may go before the pause lands: the next month's match will do.)
+    for (let missed = 0; missed < 4 && !playing(host.driver.sim); missed++) {
+      host.session.setSpeed(1);
+      await until(() => playing(host.driver.sim), 120_000, 'a match');
+      await settle(host, players);
+    }
     expect(playing(host.driver.sim)).toBe(true);
     const lee = player('Lee', connect, null);
     players.push(lee);

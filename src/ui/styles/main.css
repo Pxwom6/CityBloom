@@ -5611,7 +5611,9 @@ body {
   grid-template-columns: 1fr 1fr;
   gap: 2px;
   overflow: visible;
-  padding: var(--space-1) var(--space-1) max(var(--space-1), env(safe-area-inset-bottom))
+  /* (Safari with its tabs on show leaves a page 280 px, where the full room for the home bar, which is in the
+     middle, put the first row over the top bar.) */
+  padding: var(--space-1) var(--space-1) max(var(--space-1), calc(env(safe-area-inset-bottom) - 0.75rem))
     max(var(--space-1), env(safe-area-inset-left));
   border-radius: 0 var(--radius-lg) 0 0;
   border-left: none;
@@ -5677,6 +5679,14 @@ body {
 }
 #ui[data-phone][data-orient='landscape'] aside.panel > header {
   padding-left: 0.9rem;
+}
+/* A list that scrolls in a panel runs to the edge of the screen, under the phone's home bar, and its end stops
+   clear of it: a blank strip there took a tenth of what Safari leaves of a phone held sideways. */
+#ui[data-phone][data-orient='landscape'] aside.panel:has(> .advisors-list:last-child) {
+  padding-bottom: 0;
+}
+#ui[data-phone][data-orient='landscape'] aside.panel > .advisors-list:last-child {
+  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
 }
 /* A data map's or a disaster's menu: a sheet above the bar. */
 #ui[data-phone] .maps-menu {

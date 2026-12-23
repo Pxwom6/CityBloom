@@ -29,6 +29,24 @@ export function phoneInHand(name: string, orient: Orient) {
 }
 
 /**
+ * What a real phone's browser says of the notch and the home bar (`env(safe-area-inset-…)`), which no emulation
+ * does: the styles are read with these in their place. Before the page is opened, with `serviceWorkers: 'block'`.
+ */
+export async function insets(
+  page: Page,
+  at: { top?: number; right?: number; bottom?: number; left?: number },
+): Promise<void> {
+  await page.route(/\.css(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /env\(\s*safe-area-inset-(top|right|bottom|left)[^)]*\)/g,
+      (_, side: keyof typeof at) => `${at[side] ?? 0}px`,
+    );
+    await route.fulfill({ response, body });
+  });
+}
+
+/**
  * Nothing on show is covered, off the screen or lying on something else (`scripts/dev/covered.mjs`).
  * Looked at once, as it stands: a notice that covers a button is gone a few seconds later.
  */
@@ -42,17 +60,105 @@ export async function nothingCovered(page: Page, what: string): Promise<void> {
 
 type Pt = { x: number; y: number };
 
-/** Fingers on the screen, as CDP touch events (they arrive as pointer events of type 'touch'). */
+type TouchKind = 'touchStart' | 'touchMove' | 'touchEnd';
+type Finger = Pt & { id: number };
+
+/**
+ * Touches as the page gets them, `points` the fingers on the screen after each: through Chrome's input
+ * pipeline (CDP), or, in WebKit, which has no such door, as the same pointer and touch events made in the
+ * page (nothing scrolls by those; a plain tap is `page.touchscreen`'s in either).
+ */
+export async function touches(page: Page): Promise<(type: TouchKind, points: Finger[]) => Promise<unknown>> {
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    return (type, points) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: points.map((p) => ({ x: p.x, y: p.y, id: p.id, radiusX: 3, radiusY: 3, force: 1 })),
+      });
+  }
+  return (type, points) =>
+    page.evaluate(
+      ([type, points]) => {
+        type Down = { id: number; x: number; y: number; on: Element; first: boolean };
+        const w = window as unknown as { fakeFingers?: Map<number, Down> };
+        if (!w.fakeFingers) {
+          // (A made-up pointer can't be captured: a finger's events go to where it came down anyway.)
+          const down = (w.fakeFingers = new Map<number, Down>());
+          const real = Element.prototype.setPointerCapture;
+          Element.prototype.setPointerCapture = function (id: number) {
+            const f = down.get(id - 100);
+            if (f) f.on = this;
+            else real.call(this, id);
+          };
+        }
+        const down = w.fakeFingers;
+        const send = (f: Down, pointer: string, touch: string) => {
+          const at = { bubbles: true, cancelable: true, composed: true, clientX: f.x, clientY: f.y };
+          f.on.dispatchEvent(
+            new PointerEvent(pointer, {
+              ...at,
+              pointerId: f.id + 100,
+              pointerType: 'touch',
+              isPrimary: f.first,
+              button: pointer === 'pointermove' ? -1 : 0,
+              buttons: pointer === 'pointerup' ? 0 : 1,
+              width: 6,
+              height: 6,
+            }),
+          );
+          // (Where the engine lets a page make a touch at all.)
+          try {
+            const as = (d: Down) =>
+              new Touch({
+                identifier: d.id,
+                target: d.on,
+                clientX: d.x,
+                clientY: d.y,
+                radiusX: 3,
+                radiusY: 3,
+              });
+            const still = [...down.values()].filter((d) => touch !== 'touchend' || d !== f).map(as);
+            f.on.dispatchEvent(
+              new TouchEvent(touch, { ...at, touches: still, targetTouches: still, changedTouches: [as(f)] }),
+            );
+          } catch {
+            // No touch events here: the pointer's are what the game reads.
+          }
+        };
+        if (type === 'touchEnd') {
+          for (const f of [...down.values()]) {
+            if (points.length && !points.some((p) => p.id === f.id)) continue;
+            send(f, 'pointerup', 'touchend');
+            down.delete(f.id);
+          }
+          return;
+        }
+        for (const p of points) {
+          const f = down.get(p.id);
+          if (!f) {
+            const on = document.elementFromPoint(p.x, p.y) ?? document.body;
+            const n = { ...p, on, first: down.size === 0 };
+            down.set(p.id, n);
+            send(n, 'pointerdown', 'touchstart');
+          } else if (f.x !== p.x || f.y !== p.y) {
+            Object.assign(f, { x: p.x, y: p.y });
+            send(f, 'pointermove', 'touchmove');
+          }
+        }
+      },
+      [type, points] as const,
+    );
+}
+
+/** Fingers on the screen (`touches`: they arrive as pointer events of type 'touch'). */
 export async function fingers(page: Page) {
-  const cdp = await page.context().newCDPSession(page);
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: (Pt & { id: number })[]) =>
-    cdp.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: points.map((p) => ({ x: p.x, y: p.y, id: p.id, radiusX: 3, radiusY: 3, force: 1 })),
-    });
+  const send = await touches(page);
+  const chromium = page.context().browser()?.browserType().name() === 'chromium';
   const lerp = (a: Pt, b: Pt, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   return {
     async tap(p: Pt) {
+      if (!chromium) return page.touchscreen.tap(p.x, p.y);
       await send('touchStart', [{ ...p, id: 1 }]);
       await send('touchEnd', []);
     },

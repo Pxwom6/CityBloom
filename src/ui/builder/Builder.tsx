@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
 import type { JSX } from 'preact';
+import { asItStands } from '../../builder/stands';
 import { fromText } from '../../builder/text';
 import { surprise } from '../../builder/surprise';
 import { readDesignFile, unpackRecipes } from '../../models/kit/pack';
@@ -37,10 +38,8 @@ export function BuilderScreen() {
     const on = game.builderOn;
     game.builderOn = null;
     if (on && 'target' in on) {
-      const r =
-        'text' in on
-          ? fromText(on.text)
-          : (unpackRecipes(readDesignFile(on.design.file))[on.design.i] ?? null);
+      const design = 'design' in on && unpackRecipes(readDesignFile(on.design.file))[on.design.i];
+      const r = 'text' in on ? fromText(on.text) : design ? asItStands(design, on.design.copies) : null;
       if (r) studio.begin(r, on.name || r.name, on.target, on.civic ?? null);
     } else if (on)
       void game.works.ready.then(() => {

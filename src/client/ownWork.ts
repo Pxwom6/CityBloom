@@ -42,8 +42,10 @@ export function mineOf(game: Game, what: { building: number } | { civic: number 
   if ('building' in what) {
     const b = game.world.buildings.get(what.building);
     if (!b) return null;
-    const m = assets.zonedDesign(b.def, b.w, b.d, game.renderer.buildings.look(b));
-    const design = m && designs.recipeAt(m);
+    const look = game.renderer.buildings.look(b);
+    const m = assets.zonedDesign(b.def, b.w, b.d, look);
+    const at = m && designs.recipeAt(m);
+    const design = at && { ...at, copies: assets.zonedStanding(b.def, b.w, b.d, look) };
     return design ? { design, name: ZONED_DEFS.get(b.def)?.name ?? '', target: null } : null;
   }
   const c = game.world.civics.get(what.civic);
@@ -60,6 +62,7 @@ export function mineOf(game: Game, what: { building: number } | { civic: number 
     return { text: textOf(m), name: m.mine ? m.name : def.name, target: m.target, ...back };
   }
   const m = handmade.civic(def.id, c.variant % 4);
-  const design = m && designs.recipeAt(m);
+  const at = m && designs.recipeAt(m);
+  const design = at && { ...at, copies: assets.civicStanding(def.id, c.variant) };
   return design ? { design, name: def.name, target: takes ? targetOfDef(def.id) : null, ...back } : null;
 }

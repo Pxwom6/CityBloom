@@ -109,6 +109,7 @@ import type { RegionBinding, SaveMeta } from './sim/save';
 import { brush, commandShape, doing, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
 import type { PresenceMark } from './render/presence';
+import type { Stands } from './render/assets/handmade';
 import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
@@ -311,7 +312,7 @@ export type BuilderOpening =
       target: CustomTarget | null;
       /** The building in the city it came from, which may wear what it becomes. */
       civic?: number;
-    } & ({ text: string } | { design: { file: Uint8Array; i: number } }));
+    } & ({ text: string } | { design: { file: Uint8Array; i: number; copies: Stands[] } }));
 
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {

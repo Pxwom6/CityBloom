@@ -302,6 +302,27 @@ export function appearance(
     .join('|');
 }
 
+/** A copy of a design as it stands in the city: mirrored or not, and its colour for each role (`#rrggbb`). */
+export interface Stands {
+  mirror: boolean;
+  paint: Partial<Record<Role, string>>;
+}
+
+/** How each copy of a design on a lot stands, from the left as seen from behind (−x first). */
+export const standing = (
+  model: BakedModel,
+  o: Pick<HandOptions, 'W' | 'D' | 'seed' | 'rank' | 'mirror' | 'own'>,
+): Stands[] =>
+  layout(model, { ...o, lit: 0, base: null }).map((c) => ({
+    mirror: c.mirror,
+    paint: Object.fromEntries(
+      ROLES.flatMap((role, k) => (c.paint[k] ? [[role, `#${c.paint[k].getHexString()}`]] : [])),
+    ),
+  }));
+
+/** The colours a repainted role may come in (the tests: each has a name in the kit). */
+export const REPAINTS: readonly Color[] = Object.values(FAMILIES).flat(2);
+
 /** Emit one level of detail of a model's copies into a soup. */
 function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, out: Soup): void {
   const P = model.positions;

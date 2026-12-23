@@ -6,7 +6,16 @@ import { ModelBuilder, type ModelData } from './builder';
 import { PALETTES, buildZonedModel } from './models';
 import { buildAnnexModel, buildCivicModel, buildRubbleModel } from './civicModels';
 import { siteWorks } from './projectModels';
-import { appearance, buildHandModel, clearPlace, handmade, nearestClear, type Inset } from './handmade';
+import {
+  appearance,
+  buildHandModel,
+  clearPlace,
+  handmade,
+  nearestClear,
+  standing,
+  type Inset,
+  type Stands,
+} from './handmade';
 import type { BakedModel } from '../../models/baked';
 import { REPAINTED } from '../../models/spec';
 
@@ -18,6 +27,8 @@ export const VARIANTS = 12;
 // after M28: at three in four, glass towers whose windows run a floor wide glowed as cream slabs).
 const LIT = { [ZONE_R]: 0.58, [ZONE_C]: 0.45, [ZONE_I]: 0.5 } as Record<number, number>;
 const CIVIC_LIT = 0.6;
+/** A civic building's signs and awnings say what it is: they keep their colours. */
+const CIVIC_KEEPS = ['sign', 'awning'] as const;
 
 /** The lot surface under a zoned building: what shows where a hand-made model leaves a yard. */
 function lotSurface(def: ZonedDef): Color {
@@ -122,6 +133,20 @@ export class AssetRegistry {
     return hand ? appearance(hand, handLook(def, w, d, look)) : `${this.key(def, w, d, variant)}`;
   }
 
+  /** How each copy of the design a zoned building wears stands there: its colours, and mirrored or not. */
+  zonedStanding(def: string, w: number, d: number, variant: number): Stands[] {
+    const look = variant % VARIANTS;
+    const hand = this.zonedDesign(def, w, d, look);
+    return hand ? standing(hand, handLook(def, w, d, look)) : [];
+  }
+
+  /** The same for a civic building's own design. */
+  civicStanding(def: string, variant: number): Stands[] {
+    const hand = handmade.civic(def, variant % 4);
+    const d = CIVIC.get(def)!;
+    return hand ? standing(hand, { W: d.w, D: d.d, seed: variant % 4, mirror: false, own: CIVIC_KEEPS }) : [];
+  }
+
   /**
    * A civic building's model: `modules` are its add-ons (each an annex in a back corner), `fill`
    * how full a landfill is, `stage` the stage a big project is at while it's built.
@@ -219,8 +244,7 @@ function civicModel(
     mirror: false,
     base: PALETTES.pave,
     fill: def.garbage?.storage ? fill : undefined,
-    // A civic building's signs and awnings say what it is: they keep their colours.
-    own: ['sign', 'awning'] as const,
+    own: CIVIC_KEEPS,
   };
   if (!handmade.here(hand)) return bareLot(hand, o);
   const insets: Inset[] = [];

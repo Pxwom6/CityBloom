@@ -2,6 +2,7 @@ import { PULL } from '../../builder/drag';
 import { TILES, type ShelfId } from '../../builder/catalogue';
 import { inOwnColours } from '../../builder/paint';
 import { useOf } from '../../builder/place';
+import { plainName } from '../../builder/named';
 import { recipeText, fromText } from '../../builder/text';
 import { BuilderSession } from '../../builder/session';
 import { boxOf, shapeOf, type Ray } from '../../builder/shapes';
@@ -14,7 +15,7 @@ import { modelOfWork } from '../../client/ownWork';
 import type { Work } from '../../client/works';
 import type { BuilderState, Game } from '../../game';
 import { siteOf, suggestTargets, type CustomTarget } from '../../models/customCheck';
-import type { Recipe } from '../../models/kit/recipe';
+import { buildRecipe, type Recipe } from '../../models/kit/recipe';
 import { BuilderView, type Rect, type TilePicture } from '../../render/builderView';
 
 /** What the tray shows in place of its shelves. */
@@ -40,6 +41,10 @@ export class Studio {
   panel: PanelId | null = null;
   /** A colour is for all pieces like the one in hand, not for it alone. */
   allLike = false;
+  /** A friend's, only looked at: nothing of it is kept, and no piece of it can be taken, until the player says so. */
+  looking = false;
+  /** The front page's box for a friend's code is open, or (words) what was wrong with one a link brought. */
+  code: boolean | string = false;
   /** The last sheet: name it, place it. */
   finishing = false;
   night = false;
@@ -108,6 +113,21 @@ export class Studio {
     this.set(onNewPlot(r, site.w, site.d));
   }
 
+  /** A building somebody sent: on its plot to be looked at, called what it is. */
+  look(r: Recipe): void {
+    this.begin(r, plainName(r, buildRecipe(r)), null);
+    this.looking = true;
+    this.code = false;
+    this.notify();
+  }
+  /** The player's own from here on, to change. */
+  keepIt(): void {
+    this.looking = false;
+    this.keepAsIs();
+    this.play('place');
+    this.tell('It’s yours now. Change what you like');
+  }
+
   /** One of the player's own again. */
   resume(w: Work, civic: number | null = null): boolean {
     const r = fromText(w.text);
@@ -149,6 +169,7 @@ export class Studio {
     void this.makeModel();
     this.session = null;
     this.work = null;
+    this.looking = false;
     this.panel = null;
     this.finishing = false;
     this.notify();
@@ -252,7 +273,7 @@ export class Studio {
   onHand(x: number, y: number, near: number): boolean {
     const s = this.session;
     const v = this.view;
-    if (!s || !v || s.i < 0) return false;
+    if (!s || !v || s.i < 0 || this.looking) return false;
     const u = s.recipe.pieces[s.i];
     if (!u) return false;
     if (s.pick(v.ray(x, y), this.round(x, y, near)) === s.i) return true;
@@ -270,7 +291,7 @@ export class Studio {
   }
   /** What is under a finger (or the mouse, `near` 0). */
   pickAt(x: number, y: number, near: number): number {
-    if (!this.session || !this.view) return -1;
+    if (!this.session || !this.view || this.looking) return -1;
     return this.session.pick(this.view.ray(x, y), this.round(x, y, near));
   }
 

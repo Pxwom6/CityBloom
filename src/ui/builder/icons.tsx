@@ -29,6 +29,11 @@ export const IconRepeat = make('M3 8h5v8H3zM10 8h5v8h-5zM17 8h4v8h-4z');
 export const IconMirror = make('M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z');
 export const IconFloor = make('M4 20h16M4 14h16M6 14v6M18 14v6M12 11V3M8.5 6.5L12 3l3.5 3.5');
 export const IconPlot = make('M12 4l9 5-9 5-9-5zM3 14l9 5 9-5');
+/** Something to give: a parcel with a bow. */
+export const IconGift = make(
+  'M5 11v9h14v-9M12 7v13M12 7c-2-4-6-3-5 0M12 7c2-4 6-3 5 0',
+  <rect x="3" y="7" width="18" height="4" rx="1" />,
+);
 export const IconMoon = make('M20 14.5A8.5 8.5 0 119.5 4a7 7 0 0010.5 10.5z');
 export const IconWhole = make('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 12h6M12 9v6');
 export const IconMiddle = make('M12 3v4M12 17v4M3 12h4M17 12h4', <circle cx="12" cy="12" r="2.4" />);

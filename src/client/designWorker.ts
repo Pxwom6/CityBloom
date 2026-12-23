@@ -6,7 +6,8 @@
  */
 import { designBytes, readDesignFile, unpackRecipes } from '../models/kit/pack';
 import { plainName } from '../builder/named';
-import { bounds, buildRecipe, carriesMore, readRecipe, triangles, type Recipe } from '../models/kit/recipe';
+import { buildRecipe, carriesMore, readRecipe, triangles, type Recipe } from '../models/kit/recipe';
+import { tooMuch } from '../models/kit/theirs';
 import type { DesignFile, Target } from '../models/kit/stubs';
 import { plotRoom } from '../models/plotRoom';
 
@@ -50,9 +51,6 @@ let slow = 1;
 const post = (m: DesignMade | OwnMade, transfer: Transferable[] = []) =>
   (globalThis as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(m, transfer);
 
-/** How far a building of somebody else's may reach past its plot (a sign hangs over the pavement), and how high (m). */
-const REACH = { past: 1, high: 160 };
-
 /** A recipe nobody has checked: read as any stranger's is, and no bigger than its plot allows. */
 function makeOwn(text: string, target: Target, theirs = false): OwnMade {
   const given = JSON.parse(text) as unknown;
@@ -60,18 +58,15 @@ function makeOwn(text: string, target: Target, theirs = false): OwnMade {
   if (!recipe) return { own: true, failed: notes.join('; ') };
   if (theirs && (notes.length || carriesMore(given)))
     return { own: true, failed: notes[0] ?? 'there is something in it that isn’t a building' };
-  const parts = buildRecipe(recipe).filter((p) => p.name !== 'tree_spot');
+  const parts = buildRecipe(recipe);
   const tris = triangles(parts);
   const most = plotRoom(recipe.w, recipe.d);
-  if (tris > most * 1.02) return { own: true, failed: `${tris} triangles, and its plot takes ${most}` };
-  if (theirs) {
-    const [hw, hd] = [recipe.w / 2 + REACH.past, recipe.d / 2 + REACH.past];
-    const off = parts.some((p) => {
-      const b = bounds(p.tris);
-      return b.x0 < -hw || b.x1 > hw || b.z0 < -hd || b.z1 > hd || b.y1 > REACH.high;
-    });
-    if (off) return { own: true, failed: 'it reaches past its plot' };
-  }
+  const no = theirs
+    ? tooMuch(recipe, parts)
+    : tris > most * 1.02
+      ? `${tris} triangles, and its plot takes ${most}`
+      : null;
+  if (no) return { own: true, failed: no };
   const made = designBytes(recipe, { ...target, skyline: Math.round(most / 8) });
   const bytes = made.slice().buffer as ArrayBuffer;
   return { own: true, bytes, size: { w: recipe.w, d: recipe.d }, tris, name: plainName(recipe, parts) };

@@ -304,9 +304,11 @@ export interface BuilderState {
   work: { id: string; name: string; hash: string | null; made?: string } | null;
 }
 
-/** A building the builder opens on: one of the player's, or a recipe to begin another with. */
+/** A building the builder opens on: one of the player's, a friend's to look at, or a recipe to begin another with. */
 export type BuilderOpening =
   | { work: string; civic?: number }
+  /** Out of a link: a friend's building's code, not read yet. */
+  | { code: string }
   | ({
       name: string;
       target: CustomTarget | null;

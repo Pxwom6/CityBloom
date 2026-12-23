@@ -4,6 +4,7 @@ import { goTo } from '../../client/goTo';
 import type { StoredModel } from '../../client/myBuildings';
 import { IconBack, IconCity, IconTick } from '../icons';
 import { customOff, placeOwn } from '../ownBuildings';
+import { SendCode } from './Code';
 import { targetWords } from './Panels';
 import type { Studio } from './studio';
 
@@ -145,6 +146,7 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
               {model === 'making' ? 'Getting it ready…' : 'Try it in a small town'}
             </button>
           )}
+          <SendCode studio={studio} ready={!!m} />
           <button class="bld-other" data-testid="builder-another" onClick={() => void studio.leave()}>
             Build another
           </button>

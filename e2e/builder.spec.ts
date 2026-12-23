@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeContextsAfterEach, settled, watchErrors } from './helpers';
+import { closeContextsAfterEach, newContext, settled, watchErrors } from './helpers';
 import { answerTap, fingers, holdForSpot, insets, phone, phoneProblems, type Orient } from './phone';
 import { findSpot, frames, screen } from './ui';
 
@@ -252,4 +252,64 @@ test('a shop with a mouse and keys on a laptop, into the city and back', async (
   await expect.poll(async () => (await landmarks(page))[0]!.look).not.toBe(hash);
   await expect.poll(async () => (await owned(page)).drawn).toBe(1);
   errs.check();
+});
+
+test('a building goes to a friend as a link or a code, looked at first and kept only when they say so', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const mine = await newContext(browser, { viewport: { width: 1280, height: 800 } });
+  await mine.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const page = await mine.newPage();
+  const errs = watchErrors(page);
+  await prepare(page);
+  await page.goto('./?screen=builder');
+  await page.getByTestId('builder-start-cafe').click();
+  await page.getByTestId('builder-done').click();
+  await page.getByTestId('builder-name').fill('Mum’s café, 12 Acacia Avenue');
+  await expect(page.getByTestId('builder-send')).toBeEnabled({ timeout: 30_000 });
+  await page.getByTestId('builder-send').click();
+  await expect(page.getByTestId('builder-sent')).toContainText('The link is copied');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const code = await page.getByTestId('builder-code-out').inputValue();
+  expect(link).toBe(`${new URL('./', page.url()).href}?build=${code}`);
+  expect(code).toMatch(/^CB1[0-9A-Za-z]{60,240}$/);
+  const sent = (await builder(page))!.recipe;
+  errs.check();
+
+  // The friend's phone, by the link: it stands there, and there is nothing of it anywhere until they keep it.
+  const theirs = await newContext(browser, phone('iPhone 13', 'portrait'));
+  const p = await theirs.newPage();
+  const theirErrs = watchErrors(p);
+  await prepare(p, { quality: 'phone', shadows: false });
+  await insets(p, { top: 47, bottom: 34 });
+  await p.goto(link);
+  await expect(p.getByTestId('builder-looking')).toContainText('Shop with a giant cup');
+  expect(await p.evaluate(() => [location.search, document.body.innerText.includes('Acacia')])).toEqual([
+    '',
+    false,
+  ]);
+  const where = (r: typeof sent) => r.pieces.map((u) => [u.p, u.at]);
+  expect(where((await builder(p))!.recipe)).toEqual(where(sent));
+  await frames(p, 3);
+  expect(await phoneProblems(p, '[data-testid=builder]'), 'a friend’s building').toEqual([]);
+  await p.getByTestId('builder-not-now').tap();
+  await expect(p.getByTestId('builder-front')).toBeVisible();
+  await expect(p.getByTestId('builder-works')).toHaveCount(0);
+
+  // By the code, with a letter lost on the way, then all of it in a message.
+  await p.getByTestId('builder-code').tap();
+  const box = p.getByTestId('builder-code-in');
+  await box.fill(code.slice(0, 40) + code.slice(41));
+  await p.getByTestId('builder-code-look').tap();
+  await expect(p.getByTestId('builder-code-why')).toContainText(/end of that code is missing|mistake in it/);
+  expect(await phoneProblems(p, '[data-testid=builder]'), 'the box for a code').toEqual([]);
+  await box.fill(`Look what I made: ${code} do you like it?`);
+  await p.getByTestId('builder-keep').tap();
+  await p.getByTestId('builder-shelf-fun').tap();
+  await p.getByTestId('builder-tile-duck').tap();
+  expect((await pieces(p)).slice(0, sent.pieces.length)).toEqual(sent.pieces.map((u) => u.p));
+  await p.getByTestId('builder-back').tap();
+  await expect(p.getByTestId('builder-works')).toContainText('Shop with a giant cup');
+  theirErrs.check();
 });

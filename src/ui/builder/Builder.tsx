@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { asItStands } from '../../builder/stands';
+import { fromCode } from '../../builder/code';
 import { fromText } from '../../builder/text';
 import { surprise } from '../../builder/surprise';
 import { readDesignFile, unpackRecipes } from '../../models/kit/pack';
 import { useGame } from '../hooks';
 import { IconBack, IconDice, IconMove, IconRedo, IconSun, IconTick, IconTrash, IconUndo } from '../icons';
+import { Looking } from './Code';
 import { Fingers } from './fingers';
 import { Finish } from './Finish';
 import { Front, newSeed } from './Front';
@@ -37,7 +39,14 @@ export function BuilderScreen() {
   useEffect(() => {
     const on = game.builderOn;
     game.builderOn = null;
-    if (on && 'target' in on) {
+    if (on && 'code' in on) {
+      const got = fromCode(on.code);
+      if ('recipe' in got) studio.look(got.recipe);
+      else {
+        studio.code = got.why;
+        studio.notify();
+      }
+    } else if (on && 'target' in on) {
       const design = 'design' in on && unpackRecipes(readDesignFile(on.design.file))[on.design.i];
       const r = 'text' in on ? fromText(on.text) : design ? asItStands(design, on.design.copies) : null;
       if (r) studio.begin(r, on.name || r.name, on.target, on.civic ?? null);
@@ -129,7 +138,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
         studio.notify();
         return done();
       }
-      if (studio.finishing) return;
+      if (studio.finishing || (studio.looking && !/^Arrow/.test(e.code))) return;
       const cmd = e.metaKey || e.ctrlKey;
       if (cmd && e.code === 'KeyZ') {
         if (e.shiftKey) z.redo();
@@ -163,7 +172,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
 
   const { panel } = studio;
   return (
-    <div class="bld-desk" ref={root} data-shape="tall" data-hand={s.i >= 0}>
+    <div class="bld-desk" ref={root} data-shape="tall" data-hand={s.i >= 0} data-looking={studio.looking}>
       <canvas
         ref={canvas}
         class="bld-canvas"
@@ -179,24 +188,28 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
         >
           <IconBack />
         </button>
-        <button
-          class="bld-round"
-          aria-label="Undo"
-          data-testid="builder-undo"
-          disabled={!s.canUndo}
-          onClick={s.undo}
-        >
-          <IconUndo />
-        </button>
-        <button
-          class="bld-round"
-          aria-label="Redo"
-          data-testid="builder-redo"
-          disabled={!s.canRedo}
-          onClick={s.redo}
-        >
-          <IconRedo />
-        </button>
+        {!studio.looking && (
+          <>
+            <button
+              class="bld-round"
+              aria-label="Undo"
+              data-testid="builder-undo"
+              disabled={!s.canUndo}
+              onClick={s.undo}
+            >
+              <IconUndo />
+            </button>
+            <button
+              class="bld-round"
+              aria-label="Redo"
+              data-testid="builder-redo"
+              disabled={!s.canRedo}
+              onClick={s.redo}
+            >
+              <IconRedo />
+            </button>
+          </>
+        )}
         <span class="bld-gap">
           {s.i >= 0 && !s.carrying && (
             <button
@@ -228,15 +241,17 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
         >
           {studio.night ? <IconSun /> : <IconMoon />}
         </button>
-        <button
-          class="bld-done"
-          data-testid="builder-done"
-          disabled={s.empty}
-          onClick={() => studio.finish()}
-        >
-          <IconTick />
-          Done
-        </button>
+        {!studio.looking && (
+          <button
+            class="bld-done"
+            data-testid="builder-done"
+            disabled={s.empty}
+            onClick={() => studio.finish()}
+          >
+            <IconTick />
+            Done
+          </button>
+        )}
       </div>
       <div class="bld-stage" ref={stage}>
         {studio.blind && <p class="bld-blind">This device can’t draw the builder.</p>}
@@ -252,8 +267,16 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
           </p>
         )}
       </div>
-      <Bar studio={studio} />
-      <div class="bld-under">{panel ? <Panel key={panel} studio={studio} /> : <Tray studio={studio} />}</div>
+      {!studio.looking && <Bar studio={studio} />}
+      <div class="bld-under">
+        {studio.looking ? (
+          <Looking studio={studio} />
+        ) : panel ? (
+          <Panel key={panel} studio={studio} />
+        ) : (
+          <Tray studio={studio} />
+        )}
+      </div>
       {studio.finishing && <Finish studio={studio} leave={leave} />}
     </div>
   );

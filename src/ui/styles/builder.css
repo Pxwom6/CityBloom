@@ -835,6 +835,10 @@
   background: #ffdc8a;
   color: #7a4300;
 }
+.bld-friend > span {
+  background: #ffd3dc;
+  color: #8a1f3d;
+}
 .bld .bld-work > button {
   display: grid;
 }
@@ -944,9 +948,64 @@
 .bld .bld-other {
   background: var(--bld-card);
 }
-.bld-go svg {
+.bld-go svg,
+.bld-other svg {
   width: 22px;
   height: 22px;
+}
+/* ——— A code: to a friend, or from one ——— */
+.bld .bld-finish-card textarea {
+  display: block;
+  width: 100%;
+  resize: none;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  background: #fff;
+  color: inherit;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  /* (Under 16 px, Safari zooms the page into a field.) */
+  font-size: 16px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.bld-sent {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: 16px;
+  background: #e8f3e2;
+}
+.bld-sent p {
+  margin: 0;
+}
+.bld .bld-sent .bld-other {
+  min-height: 44px;
+  background: #fff;
+}
+.bld-looking {
+  display: grid;
+  align-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--in-right) calc(var(--in-bottom) + var(--space-3)) var(--in-left);
+}
+.bld-looking h2 {
+  font-size: var(--font-size-xl);
+}
+.bld-looking p {
+  margin: 0;
+}
+.bld-looking > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.bld-looking > div button {
+  flex: 1 1 9rem;
 }
 @media (max-height: 520px) {
   .bld-finish-card {
@@ -959,5 +1018,14 @@
   }
   .bld-finish-card > img {
     grid-row: 2 / 6;
+  }
+}
+.bld-desk[data-shape='wide'] .bld-looking {
+  padding-left: var(--space-4);
+}
+@media (max-height: 520px) {
+  .bld-finish-card.bld-code {
+    width: min(30rem, 100%);
+    grid-template-columns: minmax(0, 1fr);
   }
 }

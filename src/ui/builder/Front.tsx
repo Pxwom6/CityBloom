@@ -9,7 +9,6 @@ import { PLOTS } from './Panels';
 import type { Studio } from './studio';
 import { startPictures } from './startPictures';
 
-/** A number nobody can guess: which surprise comes (`src/builder/surprise.ts` makes the same of the same one). */
 let lastSeed = Math.floor(Math.random() * 1e9);
 /** The next surprise's number: one after another, so its kind is another each time (`surprise`). */
 export const newSeed = () => (lastSeed = (lastSeed + 1) % 1e9);

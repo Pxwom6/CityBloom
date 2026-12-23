@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recipeText } from '../../src/builder/text';
 import { STARTS } from '../../src/builder/starts';
 import { surprise } from '../../src/builder/surprise';
+import type { Game } from '../../src/game';
+import { modelOfWork } from '../../src/client/ownWork';
 import { MyBuildings, NAMELESS, textOf } from '../../src/client/myBuildings';
 import { modelHash } from '../../src/client/modelCheck';
 import { readWork, Works } from '../../src/client/works';
@@ -125,6 +127,45 @@ describe('the shelf', () => {
     const next = new Works();
     await next.ready;
     expect(next.list()).toMatchObject([{ id: 'b1', text: w.text }]);
+  });
+
+  it('makes a building’s model once, a new one when it is changed, and none of one deleted meanwhile', async () => {
+    const game = {
+      works: new Works(),
+      buildings: new MyBuildings(),
+      looksInCity: () => [] as string[],
+    };
+    const it = game as unknown as Game;
+    const w = readWork({
+      id: 'b2',
+      name: 'Shop',
+      target: on(shop),
+      text: recipeText(shop),
+      picture: '',
+      at: 1,
+    })!;
+    await game.works.keep(w);
+    const first = (await modelOfWork(it, w))!;
+    expect(game.works.get('b2')).toMatchObject({ hash: first.hash, made: first.hash });
+    expect(await modelOfWork(it, game.works.get('b2')!)).toBe(first);
+
+    // Renamed: the same model under its new name.
+    await game.works.keep({ ...game.works.get('b2')!, name: 'Corner shop' });
+    expect((await modelOfWork(it, game.works.get('b2')!))!.name).toBe('Corner shop');
+
+    // Changed: another model, and the last version's goes.
+    const bigger = { ...shop, pieces: shop.pieces.slice(0, -1) };
+    await game.works.keep({ ...game.works.get('b2')!, text: recipeText(bigger), hash: null });
+    const second = (await modelOfWork(it, game.works.get('b2')!))!;
+    expect(game.buildings.all().map((m) => m.hash)).toEqual([second.hash]);
+
+    const third = { ...game.works.get('b2')!, text: recipeText(shop), hash: null };
+    await game.works.keep(third);
+    const coming = modelOfWork(it, third);
+    await game.works.remove('b2');
+    expect(await coming).toBeNull();
+    expect(game.works.list()).toEqual([]);
+    expect(game.buildings.get(first.hash)).toBeUndefined();
   });
 
   it('nothing on the device that isn’t a building is read as one', () => {

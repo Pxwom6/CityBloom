@@ -24,7 +24,12 @@ export async function modelOfWork(game: Game, w: Work): Promise<StoredModel | nu
   const before = game.works.get(w.id)?.made;
   const m = await game.buildings.addRecipe(w.text, w.name || NAMELESS, w.target);
   if (!m) return null;
-  const now = game.works.get(w.id) ?? w;
+  const now = game.works.get(w.id);
+  if (!now) {
+    // Deleted while it was being made: it doesn't come back.
+    if (!game.works.list().some((o) => o.made === m.hash)) await game.buildings.remove(m.hash);
+    return null;
+  }
   await game.works.keep({ ...now, made: m.hash, ...(now.text === w.text ? { hash: m.hash } : {}) });
   const others = game.works.list().some((o) => o.id !== w.id && o.made === before);
   if (before && before !== m.hash && !others)

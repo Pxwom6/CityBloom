@@ -14,7 +14,18 @@ import { PALETTES } from '../src/render/assets/models';
 const recipes = await loadRecipes();
 const budgets = readBudgets('.');
 /** Places in the open air, with no rooms to light: the least panes each has all the same (a café's, an arch's lamps). */
-const OPEN_AIR: Record<string, number> = { park_small: 0, park_large: 0, plaza: 1, grandarch: 1 };
+const OPEN_AIR: Record<string, number> = {
+  park_small: 0,
+  park_large: 0,
+  plaza: 1,
+  grandarch: 1,
+  // And those lit by panes of other names: a bus's bands, a hard hat's shopfront, a saucer's ring, a yard's lamp.
+  'annex-busBay': 6,
+  busdepot: 12,
+  works: 10,
+  skyneedle: 5,
+  oilwell: 1,
+};
 
 describe('the building recipes', () => {
   it('has the four samples', () => {

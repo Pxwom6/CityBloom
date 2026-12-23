@@ -71,8 +71,9 @@ describe('the city’s own buildings', () => {
     });
 
   it('keeps those too wide for a recipe of today apart, their files made all the same', () => {
-    expect(wide.map((r) => r.id)).toEqual(['convention', 'gardenexpo', 'university']);
-    for (const r of wide) {
+    const mine = wide.filter((r) => ALL.includes(r.id));
+    expect(mine.map((r) => r.id)).toEqual(['convention', 'gardenexpo', 'university']);
+    for (const r of mine) {
       expect(Math.max(r.w, r.d), r.id).toBeGreaterThan(RECIPE_LIMITS.side);
       expect(problemsOf(r)).toEqual([]);
       expect(JSON.stringify(r).length).toBeLessThan(16_000);

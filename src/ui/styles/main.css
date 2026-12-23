@@ -478,6 +478,38 @@ body {
 .tip strong {
   font-size: var(--font-size-sm);
 }
+.tip-price {
+  font-weight: 600;
+}
+.tip-figure {
+  color: #cfe6fa;
+}
+.tip-unlock {
+  color: #ffd479;
+}
+/* A finger's (`HeldTip`): the same words over the held button, by themselves on the page. */
+.held-tip {
+  position: fixed;
+  bottom: auto;
+  left: 0;
+  top: 0;
+  transform: none;
+  max-width: min(17.5rem, calc(100vw - 16px));
+  z-index: calc(var(--z-shell) + 2);
+  font-size: max(0.8125rem, var(--font-size-sm));
+}
+.held-tip strong {
+  font-size: var(--font-size-md);
+}
+/* (A locked choice hears the finger too: the button itself is dead to it.) */
+#ui[data-touch] .tip-anchor > :disabled {
+  pointer-events: none;
+}
+.tip-anchor {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 .tip kbd {
   position: absolute;
   top: var(--space-2);
@@ -963,7 +995,7 @@ body {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: auto;
+  width: fit-content;
   max-width: calc(100% - 2 * var(--space-3));
   min-height: 44px;
   padding: 0 var(--space-1) 0 var(--space-3);
@@ -1034,7 +1066,7 @@ body {
   margin: 0 auto 0 0;
 }
 .guide.guide-small .guide-actions > .btn.quiet {
-  margin-right: calc(-1 * var(--space-2));
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) auto;
 }
 /*
  * Beside a sheet on a phone (phase 6 end: the Taxes card stood on the tax sliders it pointed at), the card
@@ -1163,8 +1195,12 @@ body {
   outline-offset: -2px;
   animation: guide-pulse 1.4s var(--ease-out) infinite;
 }
+:is(input, .rci)[data-guide] {
+  border-radius: var(--radius-md);
+}
 @media (prefers-reduced-motion: reduce) {
-  .guide-pointer {
+  .guide-pointer,
+  .guide-pointer:is(.above, .below, .after, .before) {
     animation: none;
   }
   .guide-pointer.above {
@@ -2622,31 +2658,50 @@ body {
   top: calc(var(--topbar-height) + var(--space-5));
   left: 50%;
   transform: translateX(-50%);
-  width: min(30rem, calc(100vw - 2rem));
-  padding: var(--space-4) var(--space-5);
-  text-align: center;
+  width: min(21rem, calc(100vw - 2rem));
+  padding: var(--space-3) var(--space-4);
   z-index: var(--z-toast);
   overflow: hidden;
   cursor: pointer;
   animation: banner-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 .milestone-banner h2 {
-  margin: var(--space-1) 0;
-  font-size: 1.6rem;
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.25;
 }
 .milestone-banner p {
   margin: 0 0 var(--space-2);
   font-size: var(--font-size-sm);
 }
-.milestone-banner .unlock-list {
-  text-align: left;
-  display: inline-block;
+.milestone-close.btn.icon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+}
+/* What it unlocked: names side by side, as many to a line as fit. */
+.milestone-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.milestone-new li {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-size: max(0.75rem, var(--font-size-xs));
+  line-height: 1.45;
 }
 .milestone-kicker {
-  font-size: var(--font-size-xs);
+  font-size: max(0.75rem, var(--font-size-xs));
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--color-accent-strong);
 }
 .confetti span {
@@ -5371,7 +5426,7 @@ body {
 }
 #ui[data-phone]
   .under-bar
-  :is(.battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .guide, .toasts) {
+  :is(.battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .milestone-banner, .guide, .toasts) {
   position: relative;
   inset: auto;
   transform: none;
@@ -5384,6 +5439,7 @@ body {
 }
 #ui[data-phone] .under-bar .guide.guide-folded {
   align-self: flex-start;
+  width: fit-content;
   max-width: 100%;
 }
 /* Two notices at once, the newest (all of them are in Notifications); one beside an open sheet, and there it
@@ -5475,9 +5531,6 @@ body {
 }
 #ui[data-phone][data-orient='portrait']:has(.guide.guide-folded) {
   --keep: 4.6rem;
-}
-#ui[data-phone] .milestone-banner {
-  top: var(--under-bar);
 }
 #ui[data-phone] .topbar {
   top: max(var(--space-1), env(safe-area-inset-top));
@@ -5600,7 +5653,7 @@ body {
 #ui[data-phone]:has(aside.panel:not(.districts)) .toolbar-wrap :is(.subbar, .road-done-row) {
   display: none;
 }
-/* Done, while a road is being drawn: above the options row's end, always in reach. */
+/* Cancel, while a road is being drawn: above the options row's end, always in reach. */
 .road-done-row {
   display: flex;
   justify-content: flex-end;
@@ -5611,9 +5664,6 @@ body {
   pointer-events: auto;
   min-width: 5.5rem;
   font-weight: 600;
-  color: #fff;
-  background: var(--color-accent);
-  border-color: var(--color-accent-strong);
   box-shadow: var(--shadow-md);
 }
 /*
@@ -5675,7 +5725,7 @@ body {
 #ui[data-phone][data-orient='landscape'] .under-bar > .toasts {
   grid-column: 2;
   grid-row: 2;
-  align-items: stretch;
+  align-items: flex-end;
 }
 #ui[data-phone][data-orient='landscape'] .under-bar > :is(.cards, .toasts) {
   justify-self: end;
@@ -5733,7 +5783,17 @@ body {
   justify-self: start;
 }
 /* What stands in the middle stands in the middle of the map, not over the tools. */
-#ui[data-phone][data-orient='landscape'] :is(.milestone-banner, .atom-after, .fallen) {
+#ui[data-phone] .under-bar .milestone-banner {
+  align-self: flex-end;
+  width: min(17rem, 100%);
+  padding: var(--space-2) var(--space-3);
+  animation-name: shell-in;
+}
+#ui[data-phone][data-orient='portrait'] .under-bar .milestone-banner {
+  align-self: stretch;
+  width: auto;
+}
+#ui[data-phone][data-orient='landscape'] :is(.atom-after, .fallen) {
   left: calc(50% + var(--rail) / 2);
   max-width: calc(100vw - var(--rail) - 2 * var(--space-2));
 }
@@ -5777,6 +5837,21 @@ body {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
+/* (The zones' names go under their pictures, as the tools' do: sideways that leaves the brush its room, and
+   upright the four of them one row.) */
+#ui[data-phone][data-orient='portrait'] .subbar[data-testid='zone-options'] {
+  row-gap: 0;
+}
+#ui[data-phone][data-orient='portrait'] .subbar[data-testid='zone-options'] > .sep {
+  display: none;
+}
+#ui[data-phone] .subbar[data-testid='zone-options'] > .tip-anchor > .tool-btn {
+  flex-direction: column;
+  gap: 0;
+  height: 2.9rem;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+}
 /* The sheets stand beside the tools, as tall as what is in them. */
 #ui[data-phone][data-orient='landscape'] :is(.phone-sheet, .maps-menu) {
   position: fixed;
@@ -5792,6 +5867,9 @@ body {
   border-radius: var(--radius-lg);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+#ui[data-phone][data-orient='landscape'] .phone-sheet {
+  grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr));
 }
 #ui[data-phone] .debug {
   left: var(--edge-left);
@@ -5859,7 +5937,8 @@ body {
   max-height: min(
     calc(var(--vh) * 62),
     calc(
-      calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep)
+      calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep) -
+        env(safe-area-inset-top)
     )
   );
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
@@ -5874,7 +5953,8 @@ body {
   max-height: min(
     calc(var(--vh) * 48),
     calc(
-      calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep)
+      calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep) -
+        env(safe-area-inset-top)
     )
   );
 }
@@ -6005,6 +6085,15 @@ body {
 #ui[data-phone][data-orient='portrait'] .budget > .tabs {
   padding: 0 var(--space-2);
 }
+/* (And beside the town, sideways, the sheet is no wider than they need.) */
+#ui[data-phone][data-orient='landscape'] .budget > .tabs {
+  padding: 0;
+  justify-content: space-between;
+}
+#ui[data-phone][data-orient='landscape'] .budget .tab {
+  padding-left: 0.3rem;
+  padding-right: 0.3rem;
+}
 #ui[data-phone][data-orient='portrait'] .budget .tab {
   padding-left: var(--space-2);
   padding-right: var(--space-2);
@@ -6127,7 +6216,10 @@ body {
   text-align: left;
 }
 #ui[data-touch] .brush > .slider > input[type='range'] {
-  flex-basis: 6rem;
+  flex-basis: 5.5rem;
+}
+#ui[data-phone][data-orient='portrait'] .brush {
+  flex: 1 1 100%;
 }
 #ui[data-phone] .brush {
   gap: var(--space-1);

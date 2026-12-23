@@ -214,7 +214,7 @@ export class RoadTool implements Tool {
    * its row open for the next road.
    */
   private putDown(): void {
-    if (this.game.tools.active === this) this.game.tools.putDown('road');
+    if (this.game.tools.active === this) this.game.tools.putDown();
   }
 
   /** What a command would build or change, as spots on the ground, for a question to stand beside. */
@@ -670,7 +670,9 @@ export class RoadTool implements Tool {
         : this.mode === 'free'
           ? 'Press and draw'
           : this.start
-            ? 'Click or release to place'
+            ? touchScreen()
+              ? 'Tap where it ends'
+              : 'Click or release to place'
             : 'Click or drag to draw';
     const way = this.oneWay && !rt.oneWay ? ' · one-way (O)' : rt.oneWay ? ' · one-way, as drawn' : '';
     // A left-drag draws with this tool out, so say how to move the map instead (P3).
@@ -1136,6 +1138,11 @@ export class RoadTool implements Tool {
       this.dragging = false;
       const moved = this.downAt ? Math.hypot(p.clientX - this.downAt.x, p.clientY - this.downAt.y) : 0;
       if (moved > Math.max(8, clickSlop(p.type))) void this.commit(false);
+      else if (p.type === 'touch') {
+        // A start tapped: marked where it is, and what to do next (a mouse shows both as it moves).
+        this.cursor = this.start;
+        this.refresh();
+      }
     }
   }
 

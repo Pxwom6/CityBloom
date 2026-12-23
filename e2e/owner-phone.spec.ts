@@ -146,12 +146,29 @@ async function overStart(page: Page, orient: Orient): Promise<number> {
       window.__game!.setCamera(
         wide
           ? { x: 170, z: (z as number) - 10, distance: 430, yaw: 0, tilt: 0.35 }
-          : { x: 150, z: (z as number) + 30, distance: 560, yaw: 0, tilt: 0.35 },
+          : { x: 150, z: (z as number) + 30, distance: 900, yaw: 0, tilt: 0.35 },
       ),
     [z, orient === 'landscape'] as const,
   );
   return z;
 }
+
+/** A street from the highway's end, laid without the tools. */
+const street = (page: Page, cz: number) =>
+  page.evaluate(
+    (cz) =>
+      window
+        .__game!.dispatch({
+          type: 'buildRoad',
+          road: 'street',
+          points: [
+            { x: 0, z: cz },
+            { x: 260, z: cz },
+          ],
+        })
+        .then((r) => r.ok),
+    cz,
+  );
 
 const SIZES: [string, Orient, 'whole' | 'bars'][] = [
   ['sideways', 'landscape', 'whole'],
@@ -227,7 +244,7 @@ for (const [name, orient, size] of SIZES) {
       expect(await onMap(page, b), 'the road’s end is on the map').toBe(true);
       await f.drag([a, b], 8);
       const ask = page.getByTestId('tool-question');
-      await expect(ask).toContainText('costs $');
+      await expect(ask).toContainText(/costs? \$/);
       await page.waitForTimeout(400);
       const q = await boxOf(page, '[data-testid="tool-question"]');
       expect(q.right - q.left, 'as wide as its words').toBeLessThan(250);
@@ -357,7 +374,7 @@ for (const [name, orient, size] of SIZES) {
       for (const bar of ['.phone-bar', '.topbar', '.subbar'])
         expect(apart(hint, await boxOf(page, bar)), `the hint is clear of ${bar}`).toBe(true);
       await f.tap(spot);
-      await expect(ask).toContainText('costs $');
+      await expect(ask).toContainText(/costs? \$/);
       await page.waitForTimeout(400);
       const c = await boxOf(page, '[data-testid="tool-question"]');
       expect(spot.x > c.left && spot.x < c.right && spot.y > c.top && spot.y < c.bottom).toBe(false);
@@ -378,6 +395,80 @@ for (const [name, orient, size] of SIZES) {
       await page.getByTestId('place-wind').tap();
       expect(await tools(page)).toMatchObject({ active: 'place', place: { armed: true, def: 'wind' } });
 
+      // Picked, and its button pressed again: put down, its row still open; pressed once more it is back.
+      // (A quick double tap is one press; half a second later it is two.)
+      const wind = page.getByTestId('place-wind');
+      await page.waitForTimeout(600);
+      await wind.tap();
+      await putDown('a building put down by its own button', 'tool-build');
+      await expect(page.getByTestId('place-options')).toBeVisible();
+      await page.waitForTimeout(600);
+      await wind.tap();
+      await wind.tap();
+      expect(await chosen(page), 'a double tap picks it up').toEqual(['place-wind']);
+      await page.waitForTimeout(600);
+      await wind.tap();
+      await expect.poll(() => chosen(page)).toEqual([]);
+      // Held, a choice says what it is, what it does and what it costs, over itself, and is not picked up.
+      const card = page.getByTestId('held-tip');
+      const told = async (id: string, says: (string | RegExp)[]) => {
+        const button = page.getByTestId(id);
+        const b = (await button.boundingBox())!;
+        await f.hold({ x: b.x + b.width / 2, y: b.y + b.height / 2 }, 800);
+        await expect(card, id).toBeVisible();
+        for (const w of says) await expect(card, id).toContainText(w);
+        const c = (await card.boundingBox())!;
+        const me = { left: c.x, top: c.y, right: c.x + c.width, bottom: c.y + c.height };
+        const vp = page.viewportSize()!;
+        expect(
+          me.left >= 0 && me.top >= 0 && me.right <= vp.width && me.bottom <= vp.height,
+          `${id}: whole`,
+        ).toBe(true);
+        expect(apart(me, { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height }), id).toBe(
+          true,
+        );
+        expect(apart(me, await boxOf(page, '.phone-bar')), `${id}: clear of the tools`).toBe(true);
+        const small = await card.evaluate((el) =>
+          Math.min(...[...el.querySelectorAll('*')].map((x) => parseFloat(getComputedStyle(x).fontSize))),
+        );
+        expect(small, `${id}: its smallest words (px)`).toBeGreaterThanOrEqual(13);
+        expect(await chosen(page), `${id}: held, not picked`).toEqual([]);
+        // It stays to be read once the finger has gone, and goes at the next touch.
+        await page.waitForTimeout(1_500);
+        await expect(card, id).toBeVisible();
+      };
+      await told('place-coal', [
+        'Coal power plant',
+        /\$[\d,]+ to build · \$[\d,]+ a month/,
+        '900 MW of power',
+      ]);
+      await told('place-gas', ['Gas power plant', /Unlocks at [\d,]+ residents/, 'a month']);
+      await page.getByTestId('tool-road').tap();
+      await expect(card).toHaveCount(0);
+      await page.getByTestId('road-street').tap();
+      await page.waitForTimeout(600);
+      await page.getByTestId('road-street').tap();
+      await expect.poll(() => chosen(page)).toEqual([]);
+      await told('road-street', ['Street', '$10 a metre', '2 lanes', 'km/h']);
+      await told('road-boulevard', ['Boulevard', /Unlocks at [\d,]+ residents/]);
+      // The same for a road half drawn, which goes with it, and for a zone once it has been used.
+      await page.getByTestId('road-avenue').tap();
+      await f.tap(from);
+      await expect(page.getByTestId('road-done')).toBeVisible();
+      await page.getByTestId('road-avenue').tap();
+      await expect(page.getByTestId('road-done')).toHaveCount(0);
+      await putDown('a road type', 'tool-road');
+      await page.getByTestId('tool-zone').tap();
+      // (Residential comes lit with Zones: pressing it first is choosing it, not putting it down.)
+      await page.getByTestId('zone-R').tap();
+      expect(await chosen(page)).toEqual(['zone-R']);
+      await page.waitForTimeout(600);
+      await page.getByTestId('zone-R').tap();
+      await putDown('a zone', 'tool-zone');
+      await expect(page.getByTestId('zone-options')).toBeVisible();
+      await page.getByTestId('zone-I').tap();
+      expect(await tools(page)).toMatchObject({ active: 'zone' });
+
       // Clear stays in hand.
       await page.getByTestId('tool-bulldoze').tap();
       await f.tap(await screen(page, 140, cz - 50));
@@ -395,26 +486,13 @@ for (const [name, orient, size] of SIZES) {
       await open(page, './?paused=1&seed=phone', phone.insets);
       const f = await fingers(page);
       const cz = await overStart(page, orient);
-      await page.evaluate(
-        (cz) =>
-          window.__game!.dispatch({
-            type: 'buildRoad',
-            road: 'street',
-            points: [
-              { x: 0, z: cz },
-              { x: 260, z: cz },
-            ],
-          }),
-        cz,
-      );
+      await street(page, cz);
       await frames(page, 3);
-      // The zone tool's hint, up as the budget opens, goes.
+      // The zone tool's hint lay across the budget's title.
       await page.getByTestId('tool-zone').tap();
       await f.drag([await screen(page, 60, cz + 30), await screen(page, 180, cz + 30)], 6);
-      await expect(page.getByTestId('tool-hint')).toBeVisible();
-      const hint = await boxOf(page, '[data-testid="tool-hint"]');
-      for (const bar of ['.phone-bar', '.topbar', '.subbar'])
-        expect(apart(hint, await boxOf(page, bar)), `the hint is clear of ${bar}`).toBe(true);
+      // Painted, and the finger lifted: its brush and its hint go with it, whatever opens next.
+      await expect(page.getByTestId('tool-hint')).toHaveCount(0);
       await page.getByTestId('open-budget').tap();
       const budget = page.getByTestId('budget');
       await expect(budget).toBeVisible();
@@ -500,3 +578,205 @@ for (const [name, orient, size] of SIZES) {
     });
   });
 }
+
+/** The size on show against what is drawn and laid out. */
+const fit = (page: Page) =>
+  page.evaluate(() => {
+    const c = document.getElementById('scene') as HTMLCanvasElement;
+    const ui = document.getElementById('ui')!;
+    const bar = document.querySelector('.phone-bar')!.getBoundingClientRect();
+    return {
+      w: innerWidth,
+      h: innerHeight,
+      drawn: Math.round((100 * c.width) / c.height) / 100,
+      shown: Math.round((100 * c.clientWidth) / c.clientHeight) / 100,
+      camera: Math.round(100 * window.__game!.getFit().aspect) / 100,
+      orient: ui.dataset.orient,
+      // Sideways the tools stand in a column at the left; upright they lie along the foot.
+      tools: bar.height > bar.width ? 'side' : 'foot',
+    };
+  });
+
+test.describe('a phone turned', () => {
+  test.use(ownersPhone('portrait').use);
+
+  test('the city and the interface take the new shape, whatever the browser says of it', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errs = watchErrors(page);
+    // An iPhone may send its one event before the size is in, or none at all: here none gets through, but
+    // for those the test sends itself, before anything has changed.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __tell?: boolean };
+      const hush = (e: Event) => !w.__tell && e.stopImmediatePropagation();
+      for (const type of ['resize', 'orientationchange', 'pageshow'])
+        window.addEventListener(type, hush, true);
+      window.visualViewport?.addEventListener('resize', hush, true);
+      window.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    });
+    await settings(page, QUICK);
+    await page.goto('./?paused=1&seed=phone');
+    await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+    const right = async (what: string, w: number, h: number) => {
+      await expect.poll(async () => (await fit(page)).camera, { message: what }).toBeCloseTo(w / h, 1);
+      const f = await fit(page);
+      expect(f, what).toMatchObject({
+        w,
+        h,
+        orient: w > h ? 'landscape' : 'portrait',
+        tools: w > h ? 'side' : 'foot',
+      });
+      expect(f.drawn, `${what}: drawn as it is shown`).toBeCloseTo(f.shown, 1);
+      expect(f.camera, `${what}: the camera’s shape`).toBeCloseTo(f.shown, 1);
+    };
+    const [up, side] = [
+      { width: 402, height: 874 },
+      { width: 874, height: 402 },
+    ];
+    await right('as it opened', 402, 874);
+    await page.setViewportSize(side);
+    await right('turned, with no word of it', 874, 402);
+    // The event first, the size after it.
+    await page.evaluate(() => {
+      const w = window as unknown as { __tell?: boolean };
+      w.__tell = true;
+      window.dispatchEvent(new Event('orientationchange'));
+      window.dispatchEvent(new Event('resize'));
+      w.__tell = false;
+    });
+    await page.setViewportSize(up);
+    await right('told too soon', 402, 874);
+    // There and back and there again, and Safari's bars sliding in.
+    await page.setViewportSize(side);
+    await page.setViewportSize(up);
+    await page.setViewportSize(side);
+    await right('turned three times over', 874, 402);
+    await page.setViewportSize({ width: 874, height: 340 });
+    await right('with the browser’s bars', 874, 340);
+    // Nothing is left measuring for ever.
+    const fits = () => page.evaluate(() => window.__game!.getFit().fits);
+    const n = await fits();
+    await frames(page, 20);
+    expect(await fits()).toBe(n);
+    errs.check();
+  });
+});
+
+for (const [name, orient] of [
+  ['sideways', 'landscape'],
+  ['upright', 'portrait'],
+] as [string, Orient][]) {
+  const phone = ownersPhone(orient);
+  test.describe(`a milestone, ${name}`, () => {
+    test.use(phone.use);
+    test(`its card is small, closes, and covers nothing (${name})`, async ({ page }) => {
+      test.setTimeout(300_000);
+      const errs = watchErrors(page);
+      await open(page, './?new=1&name=Cardton&tutorial=1&seed=phone', phone.insets);
+      await page.evaluate(() => window.__game!.showTutorialStep('grow1000'));
+      const card = page.getByTestId('milestone-banner');
+      // The longest list there is, and the village's.
+      for (const m of [1, 4]) {
+        await page.evaluate((m) => window.__game!.celebrate(m), m);
+        await expect(card).toBeVisible();
+        await page.waitForTimeout(700);
+        const b = (await card.boundingBox())!;
+        expect(b.width, 'no wider than it need be').toBeLessThanOrEqual(orient === 'landscape' ? 290 : 392);
+        expect(b.height, 'nor higher').toBeLessThan(orient === 'landscape' ? 320 : 330);
+        // As tall as its words: no empty foot.
+        const foot = await card.evaluate((el) => {
+          const last = Math.max(
+            ...[...el.querySelectorAll('li')].map((l) => l.getBoundingClientRect().bottom),
+          );
+          return el.getBoundingClientRect().bottom - last;
+        });
+        expect(foot, 'empty under its list (px)').toBeLessThan(20);
+        await nothingCovered(page, `milestone ${m}`);
+        const x = (await page.getByTestId('milestone-close').boundingBox())!;
+        expect(Math.min(x.width, x.height)).toBeGreaterThanOrEqual(43.5);
+        await page.getByTestId('milestone-close').tap();
+        await expect(card).toHaveCount(0);
+      }
+      // It waits for a panel to close, and goes by itself in the end.
+      await page.getByTestId('open-budget').tap();
+      await page.evaluate(() => window.__game!.celebrate(1));
+      await page.waitForTimeout(600);
+      await expect(card).toHaveCount(0);
+      await page.getByTestId('budget').getByLabel('Close').tap();
+      await expect(card).toBeVisible();
+      await expect(card).toHaveCount(0, { timeout: 20_000 });
+      errs.check();
+    });
+  });
+}
+
+test.describe('with a mouse', () => {
+  test('the lit choice clicked again is put down, with its row open; a building placed stays in hand', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const errs = watchErrors(page);
+    await settings(page, QUICK);
+    await page.goto('./?paused=1&seed=phone');
+    await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+    const cz = (await state(page)).highwayZ;
+    await street(page, cz);
+    await page.evaluate(
+      (cz) => window.__game!.setCamera({ x: 150, z: cz, distance: 480, yaw: 0, tilt: 0.4 }),
+      cz,
+    );
+    await frames(page, 3);
+    const put = async (button: string, row: string) => {
+      await page.waitForTimeout(600);
+      await page.getByTestId(button).click();
+      await expect.poll(async () => (await tools(page)).active, { message: button }).toBe('select');
+      await expect(page.getByTestId(row)).toBeVisible();
+      await expect(page.locator(`[data-testid="${row}"] .tool-btn.active`)).toHaveCount(0);
+      await expect(page.getByTestId('tool-hint')).toHaveCount(0);
+    };
+    // A building, held over the street, then put down by its own button.
+    await page.getByTestId('tool-parks').click();
+    await page.getByTestId('place-park_small').click();
+    const spot = await screen(page, 120, cz - 24);
+    await page.mouse.move(spot.x, spot.y);
+    await expect(page.getByTestId('tool-hint')).toBeVisible();
+    await put('place-park_small', 'place-options');
+    // A drag of the map is the map's again.
+    const was = await cam(page);
+    await page.mouse.move(spot.x, spot.y);
+    await page.mouse.down();
+    await page.mouse.move(spot.x + 120, spot.y + 20, { steps: 6 });
+    await page.mouse.up();
+    await frames(page, 3);
+    const now = await cam(page);
+    expect(Math.hypot(now.x - was.x, now.z - was.z)).toBeGreaterThan(20);
+    // Picked up again and placed, it stays in hand: with a mouse the next goes in at once.
+    await page.getByTestId('place-park_small').click();
+    const civics = () => page.evaluate(() => window.__game!.getCivics().length);
+    const before = await civics();
+    const at = await screen(page, 120, cz - 24);
+    await page.mouse.move(at.x, at.y);
+    await page.waitForTimeout(300);
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(civics).toBe(before + 1);
+    expect(await tools(page)).toMatchObject({ active: 'place', place: { armed: true } });
+    await put('place-park_small', 'place-options');
+    // Roads and zones, once chosen; Escape closes the row left open.
+    await page.getByTestId('tool-road').click();
+    await page.getByTestId('road-street').click();
+    expect((await tools(page)).active, 'Street came lit with the tool: that was choosing it').toBe('road');
+    await put('road-street', 'road-options');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('road-options')).toHaveCount(0);
+    expect(await page.evaluate(() => window.__game!.getShell().screens)).toEqual([]);
+    await page.getByTestId('tool-zone').click();
+    await page.getByTestId('zone-C').click();
+    await put('zone-C', 'zone-options');
+    await page.getByTestId('tool-select').click();
+    await expect(page.getByTestId('zone-options')).toHaveCount(0);
+    errs.check();
+  });
+});

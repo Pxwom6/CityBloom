@@ -189,7 +189,10 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'power',
     title: 'Power',
     text: 'Every building needs power. Place a power plant beside a road. Wind is cheap and clean.',
-    short: 'Tap Build, then Power. Put wind turbines beside a road.',
+    touch:
+      'Every building needs power. Tap Build, then Power, and place a power plant beside a road. Wind is cheap ' +
+      'and clean. Hold any button to read what it does and what it costs.',
+    short: 'Build, Power, then wind turbines by a road. Hold a button to read about it.',
     target: 'tool-power',
     pick: () => 'place-wind',
     done: (g) => hasCivic(g, (_d, cat) => cat === 'power'),

@@ -206,6 +206,11 @@ export class PlaceTool implements Tool {
     overlay.set(map);
   }
 
+  /** Is this the building that is picked (wearing this model of the player's own, or the game's look)? */
+  holds(def: string, look: string | null = null): boolean {
+    return this.armed && this.def === def && this.look === look;
+  }
+
   /** Is the data map on show the one the building in hand put there? */
   get lending(): boolean {
     return !!this.lent && this.game.overlay.active === this.lent.map;
@@ -440,12 +445,13 @@ export class PlaceTool implements Tool {
       const money = (n: number) => '$' + n.toLocaleString('en-US');
       const demolish = (r.info?.demolish as number) ?? 0;
       const stages = def.project?.stages;
+      const cost = /[^s]s$/.test(this.nameOf()) ? 'cost' : 'costs';
       const text =
         cmd.type === 'moveBuilding'
           ? `Moving the ${def.name.toLowerCase()} here costs ${money(r.cost)}.`
           : stages
-            ? `${this.nameOf()} here costs ${money(stages[0]!.cost)} now, ${money(stages.reduce((a, s) => a + s.cost, 0))} in all.`
-            : `${this.nameOf()} here costs ${money(r.cost)}${demolish ? ` and replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}.`;
+            ? `${this.nameOf()} here ${cost} ${money(stages[0]!.cost)} now, ${money(stages.reduce((a, s) => a + s.cost, 0))} in all.`
+            : `${this.nameOf()} here ${cost} ${money(r.cost)}${demolish ? ` and replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}.`;
       const q: ToolQuestion = {
         ...this.pointer,
         text,
@@ -498,7 +504,7 @@ export class PlaceTool implements Tool {
         // (Still in hand it read "Overlaps another building" over the building just built.) Unless the
         // player has something else in hand by now.
         if (touch) {
-          if (this.game.tools.active === this) this.game.tools.putDown('place');
+          if (this.game.tools.active === this) this.game.tools.putDown();
           return;
         }
         // Nor is there anything to say with the mouse still on it.

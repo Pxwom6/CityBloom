@@ -85,7 +85,8 @@ export class BeachTool implements Tool {
     this.dropQuestion();
     this.mode = m;
     this.game.notify();
-    if (this.pointer?.type !== 'touch' && this.pointer) this.pointerMove(this.pointer);
+    if (this.pointer && this.pointer.type !== 'touch' && this.game.tools.active === this)
+      this.pointerMove(this.pointer);
     else this.show([]);
   }
 

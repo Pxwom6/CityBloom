@@ -230,7 +230,7 @@ export async function holdForSpot(page: Page, f: Fingers, spots: [number, number
  * Answer the card a finger's tap puts with a tool that builds or clears (a real phone: the tap shows
  * what would happen and asks first). `says` is part of what the card must say.
  */
-export async function answerTap(page: Page, says: string | RegExp = 'costs $', yes = true): Promise<void> {
+export async function answerTap(page: Page, says: string | RegExp = /costs? \$/, yes = true): Promise<void> {
   const card = page.getByTestId('tool-question');
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card).toContainText(says);

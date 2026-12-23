@@ -199,22 +199,50 @@ export class ToolManager {
   }
 
   /**
-   * The row of choices left open with nothing in hand (the roads', or a building category's). On a touch
-   * screen what was just built is put down, so that one finger moves the map again, and its row stays for
-   * the next: "once I finish with a building, I don't want to build more without moving my camera".
+   * The row of choices left open with nothing in hand (the roads', a building category's, the zones'). On a
+   * touch screen what was just built is put down, so that one finger moves the map again, and its row stays
+   * for the next: "once I finish with a building, I don't want to build more without moving my camera". And
+   * the lit choice pressed again is put down the same way, by a finger or a mouse (`choose`).
    */
-  shelf: 'road' | 'place' | null = null;
+  shelf: ToolId | null = null;
+  /**
+   * The lit choice is the player's own: they pressed it, or have used it on the map. The one that comes lit
+   * with the tool (Street with Roads, Residential with Zones) isn't yet, so pressing it then is choosing it.
+   */
+  private chosen = false;
 
   /** Whose options the toolbar shows: the tool in hand's, or the row left open. */
   get row(): ToolId {
     return this.shelf ?? this.activeId;
   }
 
-  /** Put the tool down after something was built by touch, and leave its row of choices open. */
-  putDown(row: 'road' | 'place'): void {
+  /**
+   * Put down what is in hand, with whatever it had begun (a half-drawn road, a question about the price), and
+   * leave its row of choices open.
+   */
+  putDown(): void {
+    const id = this.activeId;
+    if (id === 'select') return;
+    // (The stops are among public transport's buildings.)
+    if (id === 'stop') this.place.category = 'transit';
     this.use('select');
-    this.shelf = row;
+    this.shelf = id === 'stop' ? 'place' : id;
     this.game.drawNow();
+  }
+
+  /**
+   * A choice in a tool's row was pressed: take it up, or, if it is the very one in hand (`lit`), put it down
+   * ("if I have selected a building to build, and tap the button again, I want to deselect the placement").
+   * The second press of a double click does neither.
+   */
+  choose(id: ToolId, lit: boolean, take: () => void): void {
+    if (lit && this.activeId === id && this.chosen) {
+      if (!this.game.presses.again()) this.putDown();
+      return;
+    }
+    take();
+    this.use(id);
+    this.chosen = true;
   }
 
   /** Pick up a civic building to move it (M14): the place tool carries it until it's put down. */
@@ -232,6 +260,7 @@ export class ToolManager {
       if (shelf) this.game.drawNow();
       return;
     }
+    this.chosen = false;
     // On a phone the sheet that was open makes room for the map (the Districts panel comes with its tool).
     if (id !== 'select') this.game.oneSheet('tool', panelOf(id));
     this.active.deactivate();
@@ -298,7 +327,10 @@ export class ToolManager {
       this.rightDown = { x: e.clientX, y: e.clientY };
       return;
     }
-    if (e.button === 0) this.leftDown = e.pointerId;
+    if (e.button === 0) {
+      this.leftDown = e.pointerId;
+      this.chosen = true;
+    }
     const again = this.game.presses.again();
     // A finger or a pen held still is a long press (M49), for the select tool and the tools that act
     // on a tap (a drawing tool's press starts its stroke).

@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { ELECTIONS, PROMISES } from '../data/elections';
 import { MILESTONES } from '../data/progression';
@@ -7,7 +7,7 @@ import { unlocksAt } from '../data/unlocks';
 import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
 import { plural } from '../sim/words';
-import type { Game } from '../game';
+import { isPhone, type Game } from '../game';
 import { useGameUpdates } from './hooks';
 import { IconCity, IconTrophy } from './icons';
 import { percent } from '../data/percent';
@@ -346,16 +346,37 @@ export function CityButton() {
   );
 }
 
-/** A celebratory banner when the city reaches a milestone, listing what it unlocked. */
+/** How long a milestone's card stays once it is in sight (ms). */
+const CELEBRATE_MS = 10_000;
+/** What has the place first: a warning about money, a battle, a bomb on its way, and on a phone whatever is open. */
+const BEFORE_IT =
+  '.banner, .battle-bar, .atom-countdown, .cleanup-bar, .modal-backdrop, .fallen, .atom-after';
+
+/**
+ * A small card when the city reaches a milestone: its name, a line about it, what it unlocked, and a × to put it
+ * away. It goes by itself, and waits its turn: never over a warning, the tutorial's card or the tools (on a
+ * phone it stands in the column under the top bar with them, `UnderBar`).
+ */
 export function MilestoneBanner() {
   const game = useGameUpdates(250);
   const c = game.celebration;
-  if (!c) return null;
+  const busy =
+    c !== null &&
+    (!!document.querySelector(`#ui :is(${BEFORE_IT})`) ||
+      !!game.screen ||
+      (isPhone() && !!(game.panel || game.selected || game.popup || game.question)));
+  useEffect(() => {
+    if (c === null || busy) return;
+    const timer = setTimeout(() => game.dismissCelebration(), CELEBRATE_MS);
+    return () => clearTimeout(timer);
+  }, [c, busy]);
+  if (c === null || busy) return null;
   const m = MILESTONES[c]!;
   return (
     <div
       class="milestone-banner panel"
       data-testid="milestone-banner"
+      role="status"
       onClick={() => game.dismissCelebration()}
     >
       <div class="confetti" aria-hidden="true">
@@ -363,12 +384,13 @@ export function MilestoneBanner() {
           <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.15}s` }} />
         ))}
       </div>
-      <div class="milestone-kicker">Milestone reached</div>
+      <button class="btn icon milestone-close" aria-label="Close" data-testid="milestone-close">
+        ×
+      </button>
+      <div class="milestone-kicker">{m.population.toLocaleString('en-US')} residents</div>
       <h2>{m.name}!</h2>
-      <p>
-        {m.population.toLocaleString('en-US')} residents. {m.blurb}
-      </p>
-      <ul class="unlock-list">
+      <p>{m.blurb}</p>
+      <ul class="milestone-new" aria-label="Unlocked">
         {unlocksAt(m.population, !!game.world.stats.war).map((u) => (
           <li key={u}>{u}</li>
         ))}

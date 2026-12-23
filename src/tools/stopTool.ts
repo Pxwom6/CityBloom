@@ -159,11 +159,7 @@ export class StopTool implements Tool {
         this.game.audio?.play('build');
         this.game.toast(tram ? 'Tram stop placed' : 'Bus stop placed', 'ok', 1500);
         // By touch it is put down, as a building is, with public transport's row left open.
-        const tools = this.game.tools;
-        if (touch && tools.active === this) {
-          tools.place.category = 'transit';
-          tools.putDown('place');
-        }
+        if (touch && this.game.tools.active === this) this.game.tools.putDown();
       } else {
         this.game.audio?.play('error');
         this.game.setHint({ ...this.pointer, text: r.reason, tone: 'bad' });

@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { ScreenFit, type ScreenSize } from '../src/client/screenSize';
+
+/** A page whose size a test sets, and what the game was last fitted to. */
+function page(w: number, h: number) {
+  const at: ScreenSize = { w, h, ratio: 3 };
+  let fitted: ScreenSize | null = null;
+  const fit = new ScreenFit(
+    (s) => (fitted = { ...s }),
+    () => ({ ...at }),
+  );
+  return { at, fit, fitted: () => fitted };
+}
+
+describe('the game fits the screen it is on', () => {
+  it('notices a turn nobody told it of at the next look, and does nothing while the size stays', () => {
+    const p = page(402, 874);
+    expect(p.fit.check()).toBe(true);
+    expect(p.fit.check()).toBe(false);
+    Object.assign(p.at, { w: 874, h: 402 });
+    expect(p.fit.check()).toBe(true);
+    expect(p.fitted()).toEqual({ w: 874, h: 402, ratio: 3 });
+    expect(p.fit.fits).toBe(2);
+    expect(p.fit.check()).toBe(false);
+  });
+
+  it('isn’t fooled by an event that comes before the size does', () => {
+    const p = page(402, 874);
+    p.fit.check();
+    const told: (() => void)[] = [];
+    const listener = (_: string, f: () => void) => told.push(f);
+    p.fit.watch(
+      { addEventListener: listener, visualViewport: { addEventListener: listener } } as unknown as Window,
+      { addEventListener: listener, getElementById: () => null } as unknown as Document,
+    );
+    // Turned: the events come first, with the old size still there, and then nothing more is said.
+    for (const f of told) f();
+    expect(p.fitted()).toMatchObject({ w: 402, h: 874 });
+    Object.assign(p.at, { w: 874, h: 402 });
+    expect(p.fit.check(), 'the next frame’s look').toBe(true);
+    expect(p.fitted()).toMatchObject({ w: 874, h: 402 });
+  });
+
+  it('follows two changes one after the other, and a change of the screen’s pixels alone', () => {
+    const p = page(402, 874);
+    p.fit.check();
+    Object.assign(p.at, { w: 874, h: 402 });
+    p.fit.check();
+    Object.assign(p.at, { w: 402, h: 760 });
+    p.fit.check();
+    expect(p.fitted()).toMatchObject({ w: 402, h: 760 });
+    p.at.ratio = 2;
+    expect(p.fit.check()).toBe(true);
+  });
+});

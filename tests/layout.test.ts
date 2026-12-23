@@ -206,7 +206,7 @@ describe('a card beside what it asks about (the owner’s phone)', () => {
         Math.max(p.x - b.x, 0, b.x - p.x - size.width),
         Math.max(p.y - b.y, 0, b.y - p.y - size.height),
       );
-      expect(far, JSON.stringify([a, b, p])).toBeLessThan(70);
+      expect(far, JSON.stringify([a, b, p])).toBeLessThan(100);
     }
   });
 

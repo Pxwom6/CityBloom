@@ -96,6 +96,7 @@ import { BUILD_ID, IS_TEST_BUILD } from './config';
 import { isIOS } from './client/platform';
 import { markAlive } from './client/alive';
 import { frameCap, frameDue, frameTurn } from './client/frameCap';
+import { ScreenFit, screenSize } from './client/screenSize';
 import { PageAway } from './client/pageAway';
 import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
@@ -169,7 +170,7 @@ let uiScale = 1;
 
 /** The window's width in scaled rem (pixels over 16 times the interface scale). */
 export function uiRem(): number {
-  return typeof window === 'undefined' ? 120 : window.innerWidth / (16 * uiScale);
+  return typeof window === 'undefined' ? 120 : screenSize().w / (16 * uiScale);
 }
 
 /**
@@ -179,15 +180,16 @@ export function uiRem(): number {
 function layoutUi(): void {
   const ui = document.getElementById('ui');
   if (!ui) return;
-  const rem = window.innerWidth / (16 * uiScale);
+  const { w, h } = screenSize();
+  const rem = w / (16 * uiScale);
   ui.dataset.width = widthClass(rem);
   ui.dataset.bars = barsClassWith(rem, extraTools);
   // Phones (M49): the bars and panels change shape, upright and sideways.
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  phone = phoneLayout(window.innerWidth, window.innerHeight, coarse);
+  phone = phoneLayout(w, h, coarse);
   if (phone) ui.dataset.phone = '';
   else delete ui.dataset.phone;
-  ui.dataset.orient = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
+  ui.dataset.orient = w > h ? 'landscape' : 'portrait';
   // A finger's sizes for sliders, on tablets too.
   ui.toggleAttribute('data-touch', coarse);
   // Held sideways an iPhone keeps both sides clear for its camera, which is only on one: the top of the
@@ -198,7 +200,7 @@ function layoutUi(): void {
   else delete ui.dataset.island;
   // The menus: what stands beside them, and whether they close up.
   ui.dataset.beside = besideClass(rem, phone);
-  ui.toggleAttribute('data-short', !phone && window.innerHeight / (16 * uiScale) < SHORT_BELOW_REM);
+  ui.toggleAttribute('data-short', !phone && h / (16 * uiScale) < SHORT_BELOW_REM);
 }
 
 /** Whether the phone layout is on (M49), as last laid out. */
@@ -215,13 +217,14 @@ export function isPhone(): boolean {
 function freeMap(sheet: HTMLElement): Box {
   const box = (s: string) => document.querySelector(`#ui ${s}`)?.getBoundingClientRect();
   const r = sheet.getBoundingClientRect();
-  const upright = window.innerWidth < window.innerHeight;
+  const { w, h } = screenSize();
+  const upright = w < h;
   const over = ['.topbar', '.match-bar', ...(upright ? ['.legend'] : [])];
   const top = Math.max(0, ...over.map((s) => box(s)?.bottom ?? 0));
   const tallest = parseFloat(getComputedStyle(sheet).maxHeight) || r.height;
   return upright
-    ? { left: 0, right: window.innerWidth, top, bottom: Math.min(r.top, r.bottom - tallest) }
-    : { left: box('.phone-bar')?.right ?? 0, right: r.left, top, bottom: window.innerHeight };
+    ? { left: 0, right: w, top, bottom: Math.min(r.top, r.bottom - tallest) }
+    : { left: box('.phone-bar')?.right ?? 0, right: r.left, top, bottom: h };
 }
 
 /** Toolbar buttons beyond a peaceful city's (M34: the Military category with war on). */
@@ -361,9 +364,18 @@ export class Game {
   scenarioBrief = false;
   /** How the scenario ended, shown until the player carries on. */
   scenarioEnd: { won: boolean; stars: number; reason: string; months: number; rules?: string } | null = null;
+  /**
+   * Keeps what is drawn and laid out to the size on show, whatever the browser said and when: checked before
+   * every frame (`main.ts`). Anything else that goes by the window's size hears of it as a `resize`.
+   */
+  readonly screenFit: ScreenFit = new ScreenFit(() => {
+    layoutUi();
+    this.renderer.resize();
+    window.dispatchEvent(new Event('resize'));
+    this.notify();
+  });
   /** Milestone being celebrated (index into MILESTONES), if any. */
   celebration: number | null = null;
-  private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
   /** Street and neighbourhood names, and their labels on the map. */
   readonly names: StreetNames;
   readonly labels: StreetLabels;
@@ -2557,11 +2569,9 @@ export class Game {
     this.lastAdviceKeys = keys;
   }
 
-  /** Show the milestone banner for a while. */
+  /** A milestone to show: its card waits for room, then stays a while (`MilestoneBanner`). */
   celebrate(index: number): void {
     this.celebration = index;
-    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
-    this.celebrationTimer = setTimeout(() => this.dismissCelebration(), 9000);
     this.audio?.play('fanfare');
     this.notify();
   }

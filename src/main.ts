@@ -771,7 +771,10 @@ async function boot(): Promise<void> {
   for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
     window.addEventListener(type, touched, { passive: true, capture: true });
   // A hidden page draws nothing: the browser stops animation frames (and the audio engine suspends).
+  game.screenFit.watch();
   const loop = (now: number) => {
+    // (An iPhone turned on its side may never say so, or say so too soon.)
+    game.screenFit.check();
     // The frame cap, the battery saver and still scenes skip frames (M49).
     if (game.frameDue(now)) game.frame(now);
     requestAnimationFrame(loop);

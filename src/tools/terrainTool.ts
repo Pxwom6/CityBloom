@@ -90,7 +90,7 @@ export class TerrainTool implements Tool {
     this.mode = m;
     this.preview = null;
     this.game.notify();
-    if (this.pointer) this.pointerMove(this.pointer);
+    if (this.pointer && this.game.tools.active === this) this.pointerMove(this.pointer);
   }
 
   private stop(): void {

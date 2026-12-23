@@ -289,3 +289,26 @@ export function arrowAt(
   }
   return null;
 }
+
+/**
+ * Where the card of a held button stands: over the middle of the button, slid in from the edges of `free`; under
+ * it where there is no room over it, and beside it where there is room for neither (the tools, held sideways).
+ */
+export function heldTipAt(
+  size: { width: number; height: number },
+  button: Box,
+  free: Box,
+  gap = 8,
+): { x: number; y: number } {
+  const { width: w, height: h } = size;
+  const slide = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  const x = slide((button.left + button.right - w) / 2, free.left, free.right - w);
+  const beside = button.right <= free.left;
+  if (!beside) {
+    if (button.top - gap - h >= free.top) return { x, y: button.top - gap - h };
+    if (button.bottom + gap + h <= free.bottom) return { x, y: button.bottom + gap };
+  }
+  const right = Math.max(button.right + gap, free.left);
+  const y = slide((button.top + button.bottom - h) / 2, free.top, free.bottom - h);
+  return { x: right + w <= free.right ? right : slide(button.left - gap - w, free.left, free.right - w), y };
+}

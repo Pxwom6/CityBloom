@@ -76,8 +76,11 @@ export function aimOf(game: Game, step: TutorialStep, target: string | undefined
   const pick = step.pick?.(game);
   if (target === 'tool-road')
     return tools.activeId === 'road' ? undefined : tools.row === 'road' ? 'road-street' : target;
-  if (target === 'tool-zone' && tools.activeId === 'zone')
+  if (target === 'tool-zone' && tools.row === 'zone') {
+    // (Put down again, with its row open: what it asks for is pointed at afresh.)
+    if (tools.activeId !== 'zone') return pick ?? `zone-${tools.zone.zone}`;
     return pick && pick !== `zone-${tools.zone.zone}` ? pick : undefined;
+  }
   if (target === 'tool-maps' && game.popup === 'maps') return pick;
   const category = target.replace(/^tool-/, '');
   if (category !== target && CATEGORIES.has(category) && tools.browsing(category as never))
@@ -108,7 +111,7 @@ function GuidePointer({ testid }: { testid: string }) {
         left: own.left,
         top: 0,
         right: window.innerWidth - own.right,
-        bottom: window.innerHeight,
+        bottom: window.innerHeight - own.bottom,
       };
       const next = arrowAt(r, wordsAround(el), free);
       setAt((was) =>

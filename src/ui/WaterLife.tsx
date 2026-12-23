@@ -57,11 +57,11 @@ export function BeachButton() {
       onClick={() => game.tools.use('beach')}
       tip={{
         title: 'Beach',
-        lines: [
-          `$${BEACH.cost} for each 16 m of sand · $${upkeepHere(game.world, BEACH.upkeep)}/month to keep clean`,
-          'Paint it along a shore. It fills on warm days and empties in the rain, brings visitors, and lifts the homes and land near it. Dirty water closes it.',
-          ...(locked ? [`Unlocks at ${BEACH.unlockPopulation.toLocaleString('en-US')} residents`] : []),
-        ],
+        price: `$${BEACH.cost} for each 16 m · $${upkeepHere(game.world, BEACH.upkeep)} a month`,
+        does: 'Sand along a shore: brings visitors and lifts the homes near it. Dirty water closes it.',
+        ...(locked
+          ? { unlock: `Unlocks at ${BEACH.unlockPopulation.toLocaleString('en-US')} residents` }
+          : {}),
       }}
     >
       {locked ? <IconLock /> : <IconBeach class="shore-icon" />}
@@ -79,8 +79,8 @@ export function BeachOptions() {
     <div class="subbar panel" data-testid="beach-options">
       <ToolButton
         id="beach-paint"
-        active={t.mode === 'paint'}
-        onClick={() => t.setMode('paint')}
+        active={game.tools.activeId === 'beach' && t.mode === 'paint'}
+        onClick={() => game.tools.choose('beach', t.mode === 'paint', () => t.setMode('paint'))}
         tip={{
           title: 'Lay sand',
           lines: [
@@ -95,8 +95,8 @@ export function BeachOptions() {
       </ToolButton>
       <ToolButton
         id="beach-take"
-        active={t.mode === 'take'}
-        onClick={() => t.setMode('take')}
+        active={game.tools.activeId === 'beach' && t.mode === 'take'}
+        onClick={() => game.tools.choose('beach', t.mode === 'take', () => t.setMode('take'))}
         tip={{
           title: 'Take it up',
           lines: ['Drag over a beach to give the shore back. Nothing is paid back.'],

@@ -44,7 +44,8 @@ export function openMap(but?: Element | null): { free: Box; stands: Box[] } {
     const bar = el.matches('.phone-bar, .toolbar, .subbar');
     if (bar && b.right - b.left > innerWidth * 0.6) free.bottom = Math.min(free.bottom, b.top - edge);
     else if (el.matches('.phone-bar')) free.left = Math.max(free.left, b.right + edge);
-    else stands.push(b);
+    // (With a little room round it.)
+    else stands.push({ left: b.left - 6, top: b.top - 6, right: b.right + 6, bottom: b.bottom + 6 });
   }
   return { free, stands };
 }

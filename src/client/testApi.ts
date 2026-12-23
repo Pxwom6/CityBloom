@@ -207,6 +207,10 @@ export interface TestApi {
     drawn: number;
   }>;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
+  /** Show a milestone's card (`MILESTONES`), as the city reaching it would. */
+  celebrate(index: number): void;
+  /** Times the game was fitted to a new size of the page, and the camera's shape (width over height). */
+  getFit(): { fits: number; aspect: number };
   getTools(): {
     active: string;
     /** Whose options are out: the active tool's, or a row left open with nothing in hand (touch). */
@@ -1065,6 +1069,8 @@ export function installTestApi(game: Game): TestApi {
         drawn,
       };
     },
+    celebrate: (index) => game.celebrate(index),
+    getFit: () => ({ fits: game.screenFit.fits, aspect: game.renderer.camera.aspect }),
     getTools: () => {
       const p = game.tools.place;
       return {

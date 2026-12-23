@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { signOver } from '../src/render/matchDay';
-import { LabelLayout, uprightAngle, type LabelView, type Spot } from '../src/client/labelLayout';
+import { LabelLayout, across, uprightAngle, type LabelView, type Spot } from '../src/client/labelLayout';
 
 /** The street names move with their roads and keep off the towers (they lagged a few frames behind). */
 
@@ -80,6 +80,29 @@ describe('street names on the map', () => {
       const r = (a * Math.PI) / 180;
       expect(Math.abs(uprightAngle(Math.cos(r), Math.sin(r)))).toBeLessThanOrEqual(90);
     }
+  });
+});
+
+describe('two names on the picture', () => {
+  it('are never written across each other: the nearer street has the place', () => {
+    const l = new LabelLayout();
+    // (Two streets 8 px apart, as they lie when seen from low down.)
+    const streets = [spot(1, 'Sycamore Way', 0, 0), spot(2, 'Cypress Road', 10, 4)];
+    l.choose(streets, above(0, 0));
+    expect(l.place(above(0, 0)).map((p) => p.name)).toEqual(['Sycamore Way']);
+    // With another good spot along it, the second street is named there.
+    l.clear();
+    l.choose([...streets, spot(3, 'Cypress Road', 90, 4)], above(0, 0));
+    expect(l.place(above(0, 0)).map((p) => p.id)).toEqual([1, 3]);
+  });
+
+  it('may stand side by side, and cross only where neither has its letters', () => {
+    const at = (x: number, y: number, angle: number) => ({ id: 0, name: 'Badger Road', x, y, angle });
+    expect(across(at(0, 0, 0), at(0, 10, 0))).toBe(true);
+    expect(across(at(0, 0, 0), at(0, 20, 0))).toBe(false);
+    expect(across(at(0, 0, 0), at(0, 0, 90))).toBe(true);
+    expect(across(at(0, 0, 0), at(50, 0, 90))).toBe(false);
+    expect(across(at(0, 0, 0), at(80, 0, 0))).toBe(false);
   });
 });
 

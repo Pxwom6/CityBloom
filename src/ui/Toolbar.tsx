@@ -8,6 +8,7 @@ import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
 import { bringIn, markMore, tipShift } from './layout';
+import { stillMouse, type At } from './stillMouse';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
 import { targetId, targetsFor } from '../models/customCheck';
@@ -98,6 +99,8 @@ function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; child
     null,
   );
   const opened = useRef(false);
+  /** The button came up under a mouse lying still: its tooltip waits for the mouse to move from here. */
+  const still = useRef<At | null>(null);
   const closeLater = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A tooltip is centred on its button: over a button at the edge of the window it would run off the
   // screen, so measure it where it opens (before it is drawn) and slide it back inside.
@@ -119,9 +122,19 @@ function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; child
   return (
     <span
       class="tip-anchor"
-      onPointerEnter={(e) => e.pointerType === 'mouse' && !quiet && setOpen(true)}
-      onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'mouse') return;
+        const at = { x: e.clientX, y: e.clientY };
+        still.current = stillMouse.came(at) ? null : at;
+        if (!quiet && !still.current) setOpen(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== 'mouse') return;
+        still.current = null;
+        setOpen(false);
+      }}
       onPointerDown={(e) => {
+        still.current = null;
         // Pressed: read by now, and what the press opens is under it. Coming back to the button shows it.
         if (e.pointerType === 'mouse') return setOpen(false);
         endPress();
@@ -141,6 +154,11 @@ function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; child
         };
       }}
       onPointerMove={(e) => {
+        const s = still.current;
+        if (s && (s.x !== e.clientX || s.y !== e.clientY)) {
+          still.current = null;
+          if (!quiet) setOpen(true);
+        }
         const p = press.current;
         if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) endPress();
       }}

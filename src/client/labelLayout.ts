@@ -45,6 +45,8 @@ const INSIDE = { x: 0.05, y: 0.075 };
 /** About how wide a letter is, and how much of a name must lie on open ground (from its middle). */
 const LETTER_PX = 6.2;
 const CLEAR_SHARE = 0.7;
+/** Half a name's height with the room it wants above and below, so two are never read as one. */
+const HALF_HIGH = 8;
 
 /** The angle of a line on the screen as text is turned along it: left to right, never upside down. */
 export function uprightAngle(dx: number, dy: number): number {
@@ -52,6 +54,31 @@ export function uprightAngle(dx: number, dy: number): number {
   if (a > 90) a -= 180;
   if (a < -90) a += 180;
   return a;
+}
+
+/**
+ * Do two names lie across each other? (Two streets behind one another, seen from low down.) Boxes turned along
+ * their roads: they are apart if they are along any of their four sides' directions.
+ */
+export function across(a: Placed, b: Placed): boolean {
+  const half = (p: Placed) => (p.name.length * LETTER_PX) / 2 + 3;
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const box = [a, b].map((p) => {
+    const t = (p.angle * Math.PI) / 180;
+    return { ux: Math.cos(t), uy: Math.sin(t), w: half(p) };
+  });
+  return box.every(({ ux, uy }) =>
+    [
+      [ux, uy],
+      [-uy, ux],
+    ].every(([x, y]) => {
+      const reach = box.reduce(
+        (n, o) => n + o.w * Math.abs(o.ux * x! + o.uy * y!) + HALF_HIGH * Math.abs(-o.uy * x! + o.ux * y!),
+        0,
+      );
+      return Math.abs(dx * x! + dy * y!) < reach;
+    }),
+  );
 }
 
 export class LabelLayout {
@@ -73,17 +100,23 @@ export class LabelLayout {
     const byId = new Map(spots.map((s) => [s.id, s]));
     const next: Spot[] = [];
     const named = new Set<string>();
+    const written: Placed[] = [];
     const add = (s: Spot) => {
       next.push(s);
       named.add(s.name);
+      written.push(this.at(s, view)!);
+    };
+    const clear = (s: Spot) => {
+      const p = this.at(s, view);
+      return !!p && !written.some((q) => across(p, q));
     };
     for (const c of this.chosen) {
       const s = byId.get(c.id);
-      if (s && !named.has(s.name) && this.readable(s, view, 0)) add(s);
+      if (s && !named.has(s.name) && clear(s) && this.readable(s, view, 0)) add(s);
     }
     for (const s of spots) {
       if (next.length >= MAX_LABELS || this.looks <= 0) break;
-      if (!named.has(s.name) && this.readable(s, view, 1)) add(s);
+      if (!named.has(s.name) && clear(s) && this.readable(s, view, 1)) add(s);
     }
     this.chosen = next;
   }

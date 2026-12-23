@@ -279,6 +279,10 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await page.getByTestId('new-start').click();
     await inCity(page);
     await snap(page, 'the-islands');
+    // (The mouse lies where the button was, over the tool bar: it asks for no tooltip until it moves.)
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await page.getByTestId('tool-maps').hover();
+    await expect(page.getByRole('tooltip')).toContainText('Data maps');
   });
 
   await test.step('the first avenue, homes and a square by mouse; the rest of the streets', async () => {
@@ -444,8 +448,11 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await expect.poll(async () => (await water(page)).drawn.bathers).toBeGreaterThan(5);
     await tidy(page);
     const middle = (await water(page)).sand!;
-    await camera(page, { x: middle.x, z: middle.z, distance: 140, yaw: 2.6, tilt: 0 });
+    // (From over the water, the town behind; then from above, for a clear press on the sand.)
+    await camera(page, { x: middle.x, z: middle.z, distance: 130, yaw: 0.35, tilt: -0.05 });
     await snap(page, 'a-hot-day');
+    await camera(page, { tilt: 0.5 });
+    await frames(page, 3);
     const p = await screen(page, middle.x, middle.z);
     await page.mouse.click(p.x, p.y);
     await expect(page.getByTestId('beach-crowd')).toContainText(/busy|Packed/i);
@@ -884,7 +891,7 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await tidy(page);
       await expect.poll(async () => (await water(page)).report.crowd).toBeGreaterThan(0.8);
       const middle = (await water(page)).sand!;
-      await camera(page, { x: middle.x, z: middle.z, distance: upright ? 150 : 120, yaw: 2.6, tilt: 0 });
+      await camera(page, { x: middle.x, z: middle.z, distance: upright ? 150 : 120, yaw: 0.35, tilt: 0 });
       await expect.poll(async () => (await water(page)).drawn.bathers).toBeGreaterThan(3);
       await pic('a-hot-day');
       await sheet(page, 'city');

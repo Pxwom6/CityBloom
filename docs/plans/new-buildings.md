@@ -88,7 +88,7 @@ One file a building, named as its model, so nobody shares a file: `src/models/re
 | --- | --- | --- | --- | --- |
 | 1 Houses | 26 | | 6 Shopping and office towers | 33 |
 | 2 Terraces and flats | 27 | | 7 Small works and farms | 29 |
-| 3 Towers of flats | 32 | | 8 Factories | 35 |
+| 3 Towers of flats | 33 | | 8 Factories | 35 |
 | 4 Small shops | 24 | | 9 High-tech | 27 |
 | 5 High streets | 27 | | 10 City buildings and add-ons | 54 |
 
@@ -205,6 +205,33 @@ giant one of most things a factory makes). Pictures: `factories-sheet.jpg`, `fac
 - `scripts/dev/kitreview.ts` photographs any designs from the front, above, behind, at night and on the skyline, in any of
   their paints. `housestreet.mjs` takes `--mix works` and `--mix allworks`, and says when the game gave a building
   another look than the one asked for.
+
+### Batch 3, the towers of flats, as made
+
+All 33 (the sample tower among them, its balconies now built in) are in `src/models/recipes/`, on their own shelf of
+pieces (`src/models/kit/shelves/towers.ts`, ids starting `tow_`). Pictures: `towers-sheet.jpg`, `towers-street.jpg`,
+`towers-night.jpg`, `towers-above.jpg` and `towers-above-night.jpg` in `docs/screenshots/new-buildings/`.
+
+| The towers together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 81,000) | 70,176 | 68,097 |
+| Close up | 67,178 | 68,131 |
+| Far | 52,988 | 54,893 |
+| Skyline | 28,751 | 30,243 |
+
+- **Five designs fill big cities** (R213 to R213-5: a garden staircase, a slanting glass top, a tall old roof, two slipped
+  slabs, a lantern). They are the quiet ones, and together weigh less on the skyline than the five before (4,618 against
+  5,476). The showpieces (bookshelf, green hill, twist, planet, tulip, moon gate, pool, trays) wear the names that hardly
+  ever stand.
+- Twelve pass 1.3 times their old skyline, up to twice for the simplest: the old ones had few windows at the back. They
+  are listed with their limits in `tests/kitTowers.test.ts`.
+- `tow_floors` is walls and all their windows in one piece: any plan, a window every so far, and frames, bars, piers or
+  strips. A window 1.75 m high leaves its frame off the skyline; at 2 m it keeps it and costs twice as much.
+- Glass named `sky_lobby` lights as one lamp nearly every night, which suits a crown.
+- What should vary from copy to copy (a tulip, a planet, a tall roof) takes a colour the game repaints (`wall_alt`, `sign`,
+  `roof`); an `accent` is the same on every copy, and a street of them shows it.
+- `scripts/dev/towerstreet.mjs` stands a district: towers mixed as cities mix them (`--mix city`, `poor`, `rich`, `show`)
+  with the houses and small shops. `scripts/dev/towersheet.mjs --tall 1.5` frames towers.
 
 ## Three ideas for skins
 

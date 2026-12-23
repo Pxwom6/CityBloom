@@ -1,4 +1,5 @@
-import type { Role } from '../../spec';
+import { cos, hypot, tan } from '../../maths';
+import type { Role } from '../../roles';
 import {
   box,
   cap,
@@ -113,12 +114,12 @@ function gored(
 /** A thin three-sided rod between two points. */
 function rod(t: Tris, a: V3, b: V3, w: number): void {
   const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const l = Math.hypot(...d) || 1;
+  const l = hypot(...d) || 1;
   // Two ways square to it and to each other.
-  const u: V3 = Math.hypot(d[0], d[2]) > l * 0.05 ? [-d[2], 0, d[0]] : [1, 0, 0];
-  const ul = Math.hypot(...u);
+  const u: V3 = hypot(d[0], d[2]) > l * 0.05 ? [-d[2], 0, d[0]] : [1, 0, 0];
+  const ul = hypot(...u);
   const v: V3 = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
-  const vl = Math.hypot(...v);
+  const vl = hypot(...v);
   const ring = (p: V3): V3[] =>
     [0, 1, 2].map((i) => {
       const [c, s] = cosSin((i * 4) / 3);
@@ -267,7 +268,7 @@ export const shedRoof = piece({
       for (let k = 0; k < o.n; k++) {
         const c = -z + 0.3 + step * (k + 0.5);
         const flat = (t: Tris, line: P2[], by: number) => {
-          const long = Math.hypot(line[i + 1]![0] - line[i]![0], line[i + 1]![1] - line[i]![1]);
+          const long = hypot(line[i + 1]![0] - line[i]![0], line[i + 1]![1] - line[i]![1]);
           const a = mid(line[i]!, line[i + 1]!, from + by / long);
           const b = mid(line[i]!, line[i + 1]!, to - by / long);
           const w = half - by;
@@ -387,7 +388,7 @@ export const fanWindow = piece({
       pane(m, glass, 'window_glass', 'glass');
       if (!o.bars) return;
       m.part('window_frame', 'frame', (t) => {
-        const R = r * Math.cos(Math.PI / 14) - wide - 0.03;
+        const R = r * cos(Math.PI / 14) - wide - 0.03;
         for (let k = 1; k <= o.bars; k++) {
           const [c, s] = cosSin((2 * k) / (o.bars + 1));
           const z = -0.1;
@@ -1223,7 +1224,7 @@ export const logPile = piece({
     ends: pick('Ends', ['trim', 'wall_alt', 'sign', 'wall'], 'wall_alt'),
   },
   build(o, m) {
-    const R = o.r / Math.cos(Math.PI / 6);
+    const R = o.r / cos(Math.PI / 6);
     for (let j = 0; j < Math.min(o.tiers, o.n); j++)
       for (let i = 0; i < o.n - j; i++) {
         const at: V3 = [(i - (o.n - j - 1) / 2) * o.r * 2.04, R + j * R * 1.52, 0];
@@ -1668,7 +1669,7 @@ export const paintVat = piece({
         [0, 1, 0],
       ),
     );
-    const flat = 2 * r * Math.tan(Math.PI / n);
+    const flat = 2 * r * tan(Math.PI / n);
     if (!o.drips) return;
     m.part('paint_drip', o.paint, (t) => {
       const step = (flat * 0.92) / o.drips;
@@ -1852,7 +1853,7 @@ export const giantDrum = piece({
         [0, 1, 0],
       ),
     );
-    const w = r * Math.tan(Math.PI / n);
+    const w = r * tan(Math.PI / n);
     m.part('drum_rim', o.rim, (t) =>
       lathe(
         t,
@@ -2247,7 +2248,7 @@ export const roofClock = piece({
     );
     const y = h * 0.5 + 0.06;
     const bar = (t: Tris, a: P2, b: P2, w: number) => {
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const l = hypot(b[0] - a[0], b[1] - a[1]);
       const [nx, nz] = [(-(b[1] - a[1]) / l) * w, ((b[0] - a[0]) / l) * w];
       cap(
         t,
@@ -2355,7 +2356,7 @@ export const giantBiscuit = piece({
         );
     };
     const n = 9;
-    const wide = r / Math.cos((0.5 * Math.PI) / n);
+    const wide = r / cos((0.5 * Math.PI) / n);
     const line: P2[] = [];
     for (let k = 0; k < n; k++)
       for (const [f, d] of [
@@ -2511,7 +2512,7 @@ export const chipTop = piece({
           ];
           for (let i = 0; i < 3; i++) {
             const [p, q] = [way[i]!, way[i + 1]!];
-            const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+            const l = hypot(q[0] - p[0], q[1] - p[1]);
             if (l < 0.02) continue;
             const [nx, nz] = [(-(q[1] - p[1]) / l) * b, ((q[0] - p[0]) / l) * b];
             cap(
@@ -2711,7 +2712,7 @@ export const robotArm = piece({
     );
     const limb = (a: P2, b: P2, k: number) =>
       m.part('robot_arm', o.skin, (t) => {
-        const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const long = hypot(b[0] - a[0], b[1] - a[1]) || 1;
         const [nx, ny] = [(-(b[1] - a[1]) / long) * r * k, ((b[0] - a[0]) / long) * r * k];
         const p: P2[] = [
           [a[0] + nx, a[1] + ny],
@@ -3307,7 +3308,7 @@ export const giantMagnet = piece({
     };
     m.part('magnet', o.skin, (t) => {
       const one: Tris = [];
-      const y = R * Math.cos(Math.PI / 14);
+      const y = R * cos(Math.PI / 14);
       const bow = (q: number) => arc(q, 2, 4, 7, 0, y);
       const line: P2[] = [
         [-R, up - tip],

@@ -1,4 +1,5 @@
-import type { Role } from '../../spec';
+import { asin, atan2, cos, hypot, sin, tan } from '../../maths';
+import type { Role } from '../../roles';
 import {
   box,
   cap,
@@ -36,7 +37,7 @@ const BRIGHT = ['accent', 'awning', 'sign', 'wood', 'metal', 'trim', 'door', 'wa
 
 /** Triangles leaned about a point: `x` tips their top back (+) or forward, `z` to −x (+), in radians. */
 function leaned(tris: Tris, at: V3, x: number, z: number): Tris {
-  const [cx, sx, cz, sz] = [Math.cos(x), Math.sin(x), Math.cos(z), Math.sin(z)];
+  const [cx, sx, cz, sz] = [cos(x), sin(x), cos(z), sin(z)];
   const out: Tris = [];
   for (let i = 0; i < tris.length; i += 3) {
     const [a, b, c] = [tris[i]! - at[0], tris[i + 1]! - at[1], tris[i + 2]! - at[2]];
@@ -104,7 +105,7 @@ function slices(m: Maker, name: string, skin: Role, n: number, tris: Tris, core?
     }
     const x = tris[i]! + tris[i + 3]! + tris[i + 6]!;
     const z = tris[i + 2]! + tris[i + 5]! + tris[i + 8]!;
-    const at = Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 1) * n + 1e-6) % n;
+    const at = Math.floor((atan2(z, x) / (2 * Math.PI) + 1) * n + 1e-6) % n;
     for (let k = 0; k < 9; k++) cut[at]!.push(tris[i + k]!);
   }
   for (const part of cut) m.part(name, skin, (t) => t.push(...part));
@@ -1235,7 +1236,7 @@ export const waveRoof = piece({
     // Lapped rounds of lighter tiles up its back.
     for (let i = 0; i + 1 < back.length; i++) {
       const [a, b] = [back[i]!, back[i + 1]!];
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const l = hypot(b[0] - a[0], b[1] - a[1]);
       const n: P2 = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
       const on = (f: number, up: number): P2 => {
         const q = mix(a, b, f);
@@ -1363,7 +1364,7 @@ export const catTail = piece({
     const edge = (s: number): P2[] =>
       line.map(([x, y], i) => {
         const [a, b] = [line[Math.max(0, i - 1)]!, line[Math.min(line.length - 1, i + 1)]!];
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const l = hypot(b[0] - a[0], b[1] - a[1]);
         const k = (s * w * thick[i]!) / o.h;
         return [
           (x + ((b[1] - a[1]) / l) * k) * o.h,
@@ -1429,7 +1430,7 @@ export const washingLine = piece({
       m.part('clothes', SKIN[(i + o.first) % 7]!, (t) => {
         const c = -x + 0.25 + step * (i + 0.5);
         const blow = i % 2 ? 0.34 : 0.2;
-        const lift = 0.045 / Math.hypot(1, blow);
+        const lift = 0.045 / hypot(1, blow);
         for (const f of [-1, 1])
           cap(
             t,
@@ -1563,7 +1564,7 @@ export const chocolateRoof = piece({
   },
   build(o, m) {
     const x = o.w / 2 + 0.2;
-    const l = Math.hypot(o.d, o.rise);
+    const l = hypot(o.d, o.rise);
     const [e, thick] = [0.45, 0.42];
     // A place on the bar: `s` metres up the slope from the walls' front, `up` metres above it.
     const at = (s: number, up: number): P2 => [
@@ -2009,7 +2010,7 @@ export const giantBoot = piece({
     m.part('laces', o.lace, (t) => {
       const [p, q] = [FRONT[2]!, FRONT[3]!];
       const [dx, dy] = [(q[0] - p[0]) * x, (q[1] - p[1]) * H];
-      const l = Math.hypot(dx, dy);
+      const l = hypot(dx, dy);
       const [ux, uy] = [dx / l, dy / l];
       const half = z - cut * 0.5;
       for (const f of [0.12, 0.5, 0.88]) {
@@ -2095,7 +2096,7 @@ export const pianoCase = piece({
     // The lid: the same curve from the music stand back, hinged on the long side.
     const from = -o.d * 0.28;
     const lid: P2[] = [[x, from], [-x, from], ...line.filter(([, z]) => z > from)];
-    const angle = Math.asin(Math.min(0.9, o.open / o.w));
+    const angle = asin(Math.min(0.9, o.open / o.w));
     m.part('lid', o.skin, (t) => {
       const flat: Tris = [];
       prismY(flat, lid, o.h + 0.12, o.h + 0.34);
@@ -2103,7 +2104,7 @@ export const pianoCase = piece({
     });
     m.part('lid_prop', 'trim', (t) => {
       const a = -x * 0.62;
-      const y = o.h + 0.12 + (x - a) * Math.tan(angle);
+      const y = o.h + 0.12 + (x - a) * tan(angle);
       box(t, a - 0.09, a + 0.09, o.h, y, from + 0.5, from + 0.68);
     });
     const z = -o.d * 0.34;
@@ -2470,7 +2471,7 @@ export const glassVault = piece({
       m.part('fan_bar', o.skin, (t) => {
         for (let i = 1; i < n; i++) {
           const [x, y] = line[i]!;
-          const l = Math.hypot(x, y);
+          const l = hypot(x, y);
           const [u, v] = [(-y / l) * 0.08, (x / l) * 0.08];
           flat(
             t,
@@ -2682,7 +2683,7 @@ export const bunting = piece({
   },
   build(o, m) {
     const SKIN: Role[] = ['awning', 'trim', 'sign'];
-    const y = (f: number) => -o.sag * (1 - (2 * f - 1) ** 2);
+    const y = (f: number) => -o.sag * (1 - (2 * f - 1) * (2 * f - 1));
     const x = (f: number) => (f - 0.5) * o.w;
     for (let c = 0; c < 3; c++)
       m.part('bunting', SKIN[c]!, (t) => {

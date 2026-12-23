@@ -7,7 +7,8 @@ import { DMath } from '../sim/dmath';
  * used in the kit or the conversion (ESLint keeps it so).
  */
 
-export const { sin, cos } = DMath;
+export const { sin, cos, atan2 } = DMath;
+export const tan = (x: number): number => sin(x) / cos(x);
 export const asin = (x: number): number => DMath.atan2(x, Math.sqrt(1 - x * x));
 
 /** The length of (x, y) or (x, y, z), reckoned as V8's `Math.hypot` does: the models of before keep every bit. */

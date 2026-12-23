@@ -14,7 +14,7 @@ import { DESIGNS_VERSION, paintOf, readDesignFile, type DesignFile, type Target 
  */
 
 /** A setting left as the piece has it. */
-const USUAL = -1;
+const USUAL = -99;
 
 /** The columns of the pieces, one value a piece: which piece, where, and every setting of every kind of piece. */
 interface Columns {
@@ -43,6 +43,7 @@ function writeSetting(p: Param, v: Setting | undefined): number {
   if (v === undefined || v === p.def) return USUAL;
   if (p.kind === 'pick') return p.of.indexOf(v as string);
   if (p.kind === 'yes') return v ? 1 : 0;
+  if (v === USUAL) throw new Error(`a setting of ${v} can't be packed`);
   return v as number;
 }
 

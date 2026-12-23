@@ -1,5 +1,5 @@
-import { asin, cos, sin } from '../maths';
 import { TRI_FAR } from '../baked';
+import { asin, cos, sin } from '../maths';
 import type { Role } from '../roles';
 import { box, cap, loft, offset, plan, prismX, prismY, quad, type P2, type Tris, type V3 } from './geometry';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from './piece';
@@ -49,17 +49,13 @@ export type FrameStyle = (typeof FRAMES)[number];
 /**
  * A frame on a wall round an outline: `splayed` stands out square and slopes in to the glass, like a deep
  * opening; `moulded` slopes up from the wall to the glass's edge; `deep` is a square surround; `thin` a low
- * sash; `flat` a painted line, for towers with a hundred windows.
+ * sash; `flat` a painted line, for towers with a hundred windows. Returns the outline of the glass.
  */
 export function frame(
   m: Maker,
   line: readonly P2[],
   o: { style: FrameStyle; wide: number; out: number; name: string; role: Role },
-  /** What it holds: the glass (given its outline), its bars, a door's leaf. */
-  holds: (glass: P2[]) => void,
-  /** It is big enough to be drawn from afar as it is. */
-  stays = false,
-): void {
+): P2[] {
   const p = plan(line);
   m.part(o.name, o.role, (t) => {
     if (o.style === 'moulded') loft(t, [ring(p, 0, 0), ring(p, -o.wide, -o.out), ring(p, -o.wide, -GLASS)]);
@@ -71,15 +67,18 @@ export function frame(
   });
   const glass = offset(p, -o.wide);
   const across = (k: 0 | 1) => Math.max(...glass.map((q) => q[k])) - Math.min(...glass.map((q) => q[k]));
-  if (!m.levels || stays || Math.min(across(0), across(1)) < SEEN) return holds(glass);
+  if (Math.min(across(0), across(1)) < SEEN) return glass;
   // From afar a flat card behind the glass stands in for the frame, two triangles for a square window, and all it
-  // holds stays. (Flat on the wall it matches the frame better than brought forward to its edge.)
-  m.only(
-    TRI_FAR,
-    () => m.part('window_card', o.role, (t) => cap(t, ring(p, 0, -GLASS + 0.03), [0, 0, -1])),
-    true,
-  );
-  m.stay(() => holds(glass));
+  // holds stays with it. (Flat on the wall it matches the frame better than brought forward to its edge; a shop's
+  // surround is big enough to be drawn from afar as it is.)
+  if (o.name.endsWith('_frame'))
+    m.only(
+      TRI_FAR,
+      () => m.part('window_card', o.role, (t) => cap(t, ring(p, 0, -GLASS + 0.03), [0, 0, -1])),
+      true,
+    );
+  m.holds(glass);
+  return glass;
 }
 
 /** Glass (or a door's leaf) smaller than this (m) is nothing from afar, and its frame with it. */
@@ -156,16 +155,15 @@ export interface WindowLook {
 export function windowInto(m: Maker, o: WindowLook): void {
   m.in('window', () => {
     const wide = o.frame === 'thin' || o.frame === 'flat' ? 0.12 : Math.min(0.18, o.w * 0.16);
-    const style = o.frame as FrameStyle;
-    frame(
-      m,
-      opening(o.w, o.h, o.top),
-      { style, wide, out: style === 'deep' ? 0.24 : 0.2, name: 'window_frame', role: 'frame' },
-      (glass) => {
-        pane(m, glass, 'window_glass', 'glass');
-        bars(m, glass, o.bars);
-      },
-    );
+    const glass = frame(m, opening(o.w, o.h, o.top), {
+      style: o.frame as FrameStyle,
+      wide,
+      out: o.frame === 'deep' ? 0.24 : 0.2,
+      name: 'window_frame',
+      role: 'frame',
+    });
+    pane(m, glass, 'window_glass', 'glass');
+    bars(m, glass, o.bars);
     if (o.sill) sill(m, o.w + 0.3, 0, 'trim');
     if (o.shutters)
       for (const s of [-1, 1])
@@ -211,16 +209,20 @@ export const roundWindow = piece({
       line.push([cos(a) * o.r, sin(a) * o.r]);
     }
     m.in('window', () => {
-      const wide = Math.min(0.25, o.r * 0.3);
-      frame(m, line, { style: 'moulded', wide, out: 0.2, name: 'window_frame', role: 'frame' }, (glass) => {
-        pane(m, glass, 'window_glass', 'glass');
-        const r = o.r * 0.68;
-        if (o.bars !== 'none')
-          m.part('window_frame', 'frame', (t) => {
-            strip(t, -0.055, 0.055, -r, r);
-            strip(t, -r, r, -0.055, 0.055, GLASS + 0.045);
-          });
+      const glass = frame(m, line, {
+        style: 'moulded',
+        wide: Math.min(0.25, o.r * 0.3),
+        out: 0.2,
+        name: 'window_frame',
+        role: 'frame',
       });
+      pane(m, glass, 'window_glass', 'glass');
+      const r = o.r * 0.68;
+      if (o.bars !== 'none')
+        m.part('window_frame', 'frame', (t) => {
+          strip(t, -0.055, 0.055, -r, r);
+          strip(t, -r, r, -0.055, 0.055, GLASS + 0.045);
+        });
     });
   },
 });
@@ -242,29 +244,31 @@ export const ribbon = piece({
   build(o, m) {
     const p = opening(o.w, o.h, 'square');
     const wide = 0.16;
-    const style = o.frame as FrameStyle;
-    const x0 = -o.w / 2 + wide;
-    const bar = 0.22;
-    const run = (o.w - 2 * wide - bar * (o.runs - 1)) / o.runs;
-    frame(m, p, { style, wide, out: 0.2, name: 'window_frame', role: 'frame' }, () => {
-      for (let k = 0; k < o.runs; k++) {
-        const a = x0 + k * (run + bar);
-        const line: P2[] = [
-          [a, wide],
-          [a + run, wide],
-          [a + run, o.h - wide],
-          [a, o.h - wide],
-        ];
-        pane(m, line, 'window_band', o.role);
-        bars(m, line, o.bars);
-      }
+    const inner = frame(m, p, {
+      style: o.frame as FrameStyle,
+      wide,
+      out: 0.2,
+      name: 'window_frame',
+      role: 'frame',
     });
-    // (From afar the card shows between the panes.)
-    for (let k = 1; k < o.runs; k++) {
+    const xs = inner.map((q) => q[0]);
+    const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+    const bar = 0.22;
+    const run = (x1 - x0 - bar * (o.runs - 1)) / o.runs;
+    for (let k = 0; k < o.runs; k++) {
       const a = x0 + k * (run + bar);
-      m.part('band_bar', 'frame', (t) =>
-        box(t, a - bar, a, wide, o.h - wide, -0.16, -GLASS, ['z+', 'y+', 'y-']),
-      );
+      const line: P2[] = [
+        [a, wide],
+        [a + run, wide],
+        [a + run, o.h - wide],
+        [a, o.h - wide],
+      ];
+      pane(m, line, 'window_band', o.role);
+      bars(m, line, o.bars);
+      if (k)
+        m.part('band_bar', 'frame', (t) =>
+          box(t, a - bar, a, wide, o.h - wide, -0.16, -GLASS, ['z+', 'y+', 'y-']),
+        );
     }
   },
 });
@@ -353,25 +357,25 @@ export const door = piece({
   },
   build(o, m) {
     const wide = 0.2;
+    const inner = frame(m, opening(o.w, o.h, o.top), {
+      style: 'splayed',
+      wide,
+      out: 0.24,
+      name: 'door_frame',
+      role: 'frame',
+    });
     const x = o.w / 2 - wide;
     const top = o.h - wide;
+    pane(m, inner, 'door', 'door');
     const lit = (x0: number, x1: number, y0: number, y1: number) =>
       m.part('door_light', 'shop_glass', (t) => strip(t, x0, x1, y0, y1));
-    frame(
-      m,
-      opening(o.w, o.h, o.top),
-      { style: 'splayed', wide, out: 0.24, name: 'door_frame', role: 'frame' },
-      (inner) => {
-        pane(m, inner, 'door', 'door');
-        if (o.glass === 'light' && o.leaves === 1) lit(-x * 0.5, x * 0.5, top * 0.58, top * 0.85);
-        if (o.glass === 'light' && o.leaves === 2)
-          for (const s of [-1, 1]) lit(s * x * 0.5 - x * 0.28, s * x * 0.5 + x * 0.28, top * 0.5, top * 0.85);
-        if (o.glass === 'over') lit(-x, x, top - 0.45, top - (o.top === 'square' ? 0 : 0.1));
-        if (o.glass === 'full') lit(-x + 0.12, x - 0.12, 0.5, top - 0.15);
-        if (o.leaves === 2)
-          m.part('door_frame', 'frame', (t) => strip(t, -0.05, 0.05, wide, top - 0.02, GLASS + 0.05));
-      },
-    );
+    if (o.glass === 'light' && o.leaves === 1) lit(-x * 0.5, x * 0.5, top * 0.58, top * 0.85);
+    if (o.glass === 'light' && o.leaves === 2)
+      for (const s of [-1, 1]) lit(s * x * 0.5 - x * 0.28, s * x * 0.5 + x * 0.28, top * 0.5, top * 0.85);
+    if (o.glass === 'over') lit(-x, x, top - 0.45, top - (o.top === 'square' ? 0 : 0.1));
+    if (o.glass === 'full') lit(-x + 0.12, x - 0.12, 0.5, top - 0.15);
+    if (o.leaves === 2)
+      m.part('door_frame', 'frame', (t) => strip(t, -0.05, 0.05, wide, top - 0.02, GLASS + 0.05));
   },
 });
 
@@ -389,12 +393,13 @@ export const rollDoor = piece({
   },
   build(o, m) {
     const wide = 0.2;
-    frame(
-      m,
-      opening(o.w, o.h, 'square'),
-      { style: 'moulded', wide, out: 0.24, name: 'garage_door_frame', role: 'frame' },
-      () => undefined,
-    );
+    frame(m, opening(o.w, o.h, 'square'), {
+      style: 'moulded',
+      wide,
+      out: 0.24,
+      name: 'garage_door_frame',
+      role: 'frame',
+    });
     const x = o.w / 2 - wide;
     const rib = (o.h - wide * 2) / o.ribs;
     m.part('garage_door', o.role, (t) => {
@@ -423,13 +428,13 @@ export const shopfront = piece({
   },
   build(o, m) {
     const wide = 0.22;
-    frame(
-      m,
-      opening(o.w, o.h, 'square'),
-      { style: 'deep', wide, out: 0.3, name: 'storefront_surround', role: o.skin },
-      () => undefined,
-      true,
-    );
+    frame(m, opening(o.w, o.h, 'square'), {
+      style: 'deep',
+      wide,
+      out: 0.3,
+      name: 'storefront_surround',
+      role: o.skin,
+    });
     const x0 = -o.w / 2 + wide;
     const x1 = o.w / 2 - wide;
     const post = 0.2;

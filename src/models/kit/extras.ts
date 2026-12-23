@@ -943,13 +943,17 @@ export const clock = piece({
   params: { r: size('Radius', 1, 0.5, 4), rim: pick('Rim', ['accent', 'metal', 'trim', 'wood'], 'accent') },
   build(o, m) {
     const line = ngon(10, o.r).map(([x, z]) => [x, z] as P2);
-    const rim = { style: 'deep', wide: o.r * 0.18, out: 0.26, name: 'clock_rim', role: o.rim } as const;
-    frame(m, line, rim, (inner) => {
-      pane(m, inner, 'clock_face', 'trim');
-      m.part('clock_hand', 'door', (t) => {
-        strip(t, -o.r * 0.05, o.r * 0.05, 0, o.r * 0.66);
-        strip(t, -o.r * 0.45, 0, -o.r * 0.05, o.r * 0.05);
-      });
+    const inner = frame(m, line, {
+      style: 'deep',
+      wide: o.r * 0.18,
+      out: 0.26,
+      name: 'clock_rim',
+      role: o.rim,
+    });
+    pane(m, inner, 'clock_face', 'trim');
+    m.part('clock_hand', 'door', (t) => {
+      strip(t, -o.r * 0.05, o.r * 0.05, 0, o.r * 0.66);
+      strip(t, -o.r * 0.45, 0, -o.r * 0.05, o.r * 0.05);
     });
   },
 });

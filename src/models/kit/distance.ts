@@ -176,6 +176,17 @@ const SKYLINE: Record<string, StandIn> = {
       box(t, -r, r, 0, n(o, 'h'), -r, r, ['y-']);
     }),
   clock: nothing,
+  // A shaft in its first stripe's colour: a little shop is told by it, and its stripes are a pixel each.
+  barber_pole: (o) => (m) =>
+    m.only(
+      TRI_SKY,
+      () =>
+        m.part('pole', role(o, 'a'), (t) => {
+          const r = n(o, 'r');
+          box(t, -r, r, 0, n(o, 'h'), -r, r, ['y-']);
+        }),
+      true,
+    ),
 
   // ---- openings: the glass stays, its frame goes
   window: nothing,

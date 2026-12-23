@@ -17,6 +17,8 @@ import { targetOf } from '../../src/models/spec';
 export const SKYLINES = 'scripts/kit/skylines.json';
 /** A kit building's skyline may have this many times the triangles of the one it takes the place of. */
 export const SKYLINE_SHARE = 1.3;
+/** … and never fewer than this: a few old corner shops have twenty, too few for a shop with an idea of its own. */
+export const SKYLINE_LEAST = 40;
 
 export function readSkylines(root = '.'): Record<string, number> {
   return JSON.parse(readFileSync(join(root, SKYLINES), 'utf8')) as Record<string, number>;
@@ -24,7 +26,7 @@ export function readSkylines(root = '.'): Record<string, number> {
 
 /** The most triangles a design may have on the skyline; 0 for one that takes no model's place. */
 export const skylineOf = (id: string, was: Record<string, number>): number =>
-  Math.floor((was[id] ?? 0) * SKYLINE_SHARE);
+  was[id] ? Math.max(SKYLINE_LEAST, Math.floor(was[id] * SKYLINE_SHARE)) : 0;
 
 export const keyOf = (bytes: Uint8Array): string =>
   createHash('sha256').update(bytes).digest('base64url').slice(0, 7);

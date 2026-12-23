@@ -1307,18 +1307,23 @@ export const gableWindow = piece({
     ];
     m.in('window', () => {
       const wide = Math.min(0.16, o.w * 0.07);
-      frame(m, line, { style: 'splayed', wide, out: 0.22, name: 'window_frame', role: 'frame' }, (glass) => {
-        pane(m, glass, 'window_glass', 'glass');
-        if (!o.bars) return;
-        const w = x - 0.2;
-        /** How high the glass is, `u` across. */
-        const top = (u: number) => o.foot + o.h * (1 - Math.abs(u) / x) - 0.3;
-        m.part('window_frame', 'frame', (t) => {
-          for (let k = 0; k < o.bars; k++) {
-            const u = w * (((k + 1) * 2) / (o.bars + 1) - 1);
-            if (top(Math.abs(u) + 0.07) > 0.4) strip(t, u - 0.06, u + 0.06, 0.14, top(Math.abs(u) + 0.07));
-          }
-        });
+      const glass = frame(m, line, {
+        style: 'splayed',
+        wide,
+        out: 0.22,
+        name: 'window_frame',
+        role: 'frame',
+      });
+      pane(m, glass, 'window_glass', 'glass');
+      if (!o.bars) return;
+      const w = x - 0.2;
+      /** How high the glass is, `u` across. */
+      const top = (u: number) => o.foot + o.h * (1 - Math.abs(u) / x) - 0.3;
+      m.part('window_frame', 'frame', (t) => {
+        for (let k = 0; k < o.bars; k++) {
+          const u = w * (((k + 1) * 2) / (o.bars + 1) - 1);
+          if (top(Math.abs(u) + 0.07) > 0.4) strip(t, u - 0.06, u + 0.06, 0.14, top(Math.abs(u) + 0.07));
+        }
       });
     });
   },

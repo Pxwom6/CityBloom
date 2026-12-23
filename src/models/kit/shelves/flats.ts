@@ -1,4 +1,5 @@
-import type { Role } from '../../spec';
+import { atan2, hypot } from '../../maths';
+import type { Role } from '../../roles';
 import {
   box,
   cap,
@@ -32,13 +33,13 @@ const SKINS = ['trim', 'accent', 'wall', 'wall_alt', 'metal', 'wood', 'awning', 
 
 /** How far round (in eighths) a thing must be turned to look out of a wall that runs from `a` to `b` in a plan. */
 function facing(a: P2, b: P2): number {
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const l = hypot(b[0] - a[0], b[1] - a[1]) || 1;
   const n: P2 = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-  return Math.round(((Math.atan2(-n[0], -n[1]) * 4) / Math.PI) * 1e5) / 1e5;
+  return Math.round(((atan2(-n[0], -n[1]) * 4) / Math.PI) * 1e5) / 1e5;
 }
 
 const along = (a: P2, b: P2, k: number): P2 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-const apart = (a: P2, b: P2): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
+const apart = (a: P2, b: P2): number => hypot(b[0] - a[0], b[1] - a[1]);
 
 /** Things hung on the wall from `a` to `b`, `k` of the way along it and `y` up. */
 function onWall(m: Maker, a: P2, b: P2, k: number, y: number, make: () => void): void {

@@ -349,6 +349,52 @@ export interface BakeOptions {
   skyline?: number;
 }
 
+/**
+ * The parts to give back to a skyline with `spare` triangles left, for what they fill of the building's outline seen
+ * from in front and from beside it (in half metres). `cost`: 0 for a part that is there already, −1 for one that
+ * can't be given back.
+ */
+function outlineParts(
+  boxes: readonly ReturnType<typeof emptyBox>[],
+  cost: readonly number[],
+  ground: readonly boolean[],
+  spare: number,
+): number[] {
+  const seen = [new Set<number>(), new Set<number>()] as const;
+  const cells = (pi: number, view: 0 | 1): number[] => {
+    const [b, k] = [boxes[pi]!, view * 2];
+    const out: number[] = [];
+    for (let y = Math.max(1, Math.round(b.min[1]! * 2)); y < Math.round(b.max[1]! * 2); y++)
+      for (let x = Math.round(b.min[k]! * 2); x < Math.round(b.max[k]! * 2); x++)
+        out.push(y * 4096 + x + 2048);
+    return out;
+  };
+  const views = [0, 1] as const;
+  const left: number[] = [];
+  boxes.forEach((_, pi) => {
+    if (ground[pi] || cost[pi]! < 0) return;
+    if (cost[pi]) left.push(pi);
+    else for (const v of views) for (const c of cells(pi, v)) seen[v].add(c);
+  });
+  const fills = (pi: number) =>
+    Math.max(...views.map((v) => cells(pi, v).reduce((n, c) => (seen[v].has(c) ? n : n + 1), 0)));
+  const back: number[] = [];
+  for (;;) {
+    // (At least a square metre of it, and a quarter of that for each triangle.)
+    let best = -1;
+    let most = 0.999;
+    for (const pi of left) {
+      const n = cost[pi]! <= spare ? fills(pi) : 0;
+      if (n >= 4 && n / cost[pi]! > most) [best, most] = [pi, n / cost[pi]!];
+    }
+    if (best < 0) return back;
+    back.push(best);
+    left.splice(left.indexOf(best), 1);
+    spare -= cost[best]!;
+    for (const v of views) for (const c of cells(best, v)) seen[v].add(c);
+  }
+}
+
 export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOptions = {}): BakedModel {
   const t = report.target;
   const fp = report.footprint;
@@ -725,9 +771,17 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   };
   src.forEach(emit);
   const skyline = () => skyOf.reduce((s, n) => s + n, 0);
+  // (Made again after each change: a part gone may uncover a face of another, or leave what it carried behind.)
+  const again = () => {
+    for (const list of [pos, role, group, flags, unit]) list.length = 0;
+    skyOf.fill(0);
+    src.forEach(emit);
+  };
   if (options.skyline !== undefined && skyline() > options.skyline) {
     // Over its budget: the parts that show least for what they cost go first. Fittings before what gives it its
-    // shape, that before its lights; never the largest of its walls, the largest of its roofs, or what is tallest.
+    // shape, that before its lights; never the largest of its walls, the largest of its roofs, or what is tallest,
+    // nor any part that is a sixth of all there is to see (a wing, a drum, a shop's giant fish) or that makes its
+    // outline from above: a building all of such parts stays over.
     const shape = (p: GlbPart, pi: number) =>
       p.material === 'wall' ||
       p.material === 'wall_alt' ||
@@ -751,15 +805,23 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
         (pi) => boxes[pi]!.max[1],
       ),
     ];
+    const all = src.reduce((s, _, pi) => (skyOf[pi] && !info[pi]!.ground ? s + areas[pi]! : s), 0);
+    src.forEach((_, pi) => {
+      if (skyOf[pi] && !info[pi]!.ground && areas[pi]! > all / 6) kept.push(pi);
+    });
+    for (const [end, k] of [
+      ['min', 0],
+      ['min', 2],
+      ['max', 0],
+      ['max', 2],
+    ] as const) {
+      const out = (pi: number) => (end === 'min' ? -boxes[pi]!.min[k]! : boxes[pi]!.max[k]!);
+      const far = most((p) => !info[src.indexOf(p)]!.ground, out);
+      if (far >= 0 && out(far) > Math.max(...kept.filter((pi) => pi >= 0).map(out)) + 0.5) kept.push(far);
+    }
     const turn = (pi: number) => (info[pi]!.u > 0 ? 2 : shape(src[pi]!, pi) ? 1 : 0);
     const least = src.flatMap((_, pi) => (skyOf[pi] && !kept.includes(pi) ? [pi] : []));
     least.sort((a, b) => turn(a) - turn(b) || areas[a]! / skyOf[a]! - areas[b]! / skyOf[b]! || a - b);
-    // (Made again after each change: a part gone may uncover a face of another, or leave what it carried behind.)
-    const again = () => {
-      for (const list of [pos, role, group, flags, unit]) list.length = 0;
-      skyOf.fill(0);
-      src.forEach(emit);
-    };
     const gone: [part: number, cost: number][] = [];
     while (least.length && skyline() > options.skyline) {
       for (let over = skyline() - options.skyline; over > 0 && least.length;) {
@@ -779,6 +841,24 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       info[pi]!.keep[1] = false;
       again();
     }
+  }
+
+  if (options.skyline !== undefined && skyline() < options.skyline) {
+    // Under it: what is left goes to its outline, the parts that fill most of it for what they cost.
+    const back = outlineParts(
+      boxes,
+      src.map((p, pi) =>
+        skyOf[pi]
+          ? 0
+          : drawnIn(p, TRI_SKY) && info[pi]!.u === 0 && !info[pi]!.fitting
+            ? p.tris.length / 9
+            : -1,
+      ),
+      src.map((_, pi) => info[pi]!.ground),
+      options.skyline - skyline(),
+    );
+    for (const pi of back) info[pi]!.keep[1] = true;
+    if (back.length) again();
   }
 
   // Weld equal corners so the shipped data is small; normals are rebuilt from the winding.

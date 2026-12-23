@@ -89,6 +89,9 @@ export const pick = <const T extends readonly string[]>(name: string, of: T, def
   ({ kind: 'pick', name, of, def }) as const;
 export const yes = (name: string, def: boolean) => ({ kind: 'yes', name, def }) as const;
 
+/** What says what a thing is, small as it may be, is drawn from afar: a clock without hands is a blank disc. */
+const TELLS = /(^|_)hands?$/;
+
 /** Gathers a building's parts, each piece where it is put. */
 export class Maker {
   readonly parts: KitPart[] = [];
@@ -98,15 +101,20 @@ export class Maker {
   /** The versions the parts being made are drawn in, and those they stay in however small. */
   private on: number | undefined;
   private sure = 0;
+  /** What lies between these, flat against the wall, is in a frame (`holds`). */
+  private held: { x: [number, number]; y: [number, number] } | null = null;
 
   /** `levels`: make what a building looks like from far off too (the game's model), not only close up (its file). */
   constructor(readonly levels = false) {}
 
   /** Parts made inside are moved to a place (within the place around it). */
   at(place: { at?: V3; turn?: number; flip?: boolean }, make: () => void): void {
+    const before = this.held;
+    this.held = null;
     this.stack.push({ at: place.at ?? [0, 0, 0], turn: place.turn ?? 0, flip: place.flip ?? false });
     make();
     this.stack.pop();
+    this.held = before;
   }
 
   /** Parts made inside are drawn in some versions only (`TRI_NEAR`, `TRI_FAR`, `TRI_SKY`), `sure` however small. */
@@ -132,6 +140,34 @@ export class Maker {
     this.sure = before;
   }
 
+  /**
+   * From here on, what is made within this outline (at the same place) is held in a frame that is drawn from afar:
+   * its glass and bars, a door's leaf and its light. They stay there with it, however small.
+   */
+  holds(line: readonly (readonly [number, number])[]): void {
+    const across = (k: 0 | 1): [number, number] => [
+      Math.min(...line.map((q) => q[k])) - 0.02,
+      Math.max(...line.map((q) => q[k])) + 0.02,
+    ];
+    this.held = { x: across(0), y: across(1) };
+  }
+
+  /** Does a part lie in the frame last made? (Not what parts one pane from the next: the frame's card shows there.) */
+  private inFrame(name: string, tris: Tris): boolean {
+    const h = this.held;
+    if (!h || name === 'band_bar') return false;
+    for (let i = 0; i < tris.length; i += 3)
+      if (
+        tris[i]! < h.x[0] ||
+        tris[i]! > h.x[1] ||
+        tris[i + 1]! < h.y[0] ||
+        tris[i + 1]! > h.y[1] ||
+        Math.abs(tris[i + 2]!) > 0.25
+      )
+        return false;
+    return true;
+  }
+
   /** Parts made inside belong to one named thing: a `window` with its glass and its frame. */
   in(name: string, make: () => void): void {
     const before = this.group;
@@ -145,13 +181,14 @@ export class Maker {
     let tris: Tris = [];
     make(tris);
     if (!tris.length) return;
+    const sure = this.levels ? this.sure | (this.inFrame(name, tris) || TELLS.test(name) ? TRI_FAR : 0) : 0;
     for (let i = this.stack.length - 1; i >= 0; i--) tris = moved(tris, this.stack[i]!);
     this.parts.push({
       name,
       role,
       ...(this.group ? { group: this.group.name, unit: this.group.unit } : {}),
       ...(this.on === undefined ? {} : { on: this.on }),
-      ...(this.levels && this.sure ? { sure: this.sure } : {}),
+      ...(sure ? { sure } : {}),
       tris,
     });
   }

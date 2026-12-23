@@ -5,6 +5,7 @@ import type { Stamped } from '../../src/sim/lockstep';
 import { Lockstep } from '../../src/sim/lockstep';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../../src/sim/time';
 import { Sim } from '../../src/sim/sim';
+import { ClientWorld } from '../../src/client/world';
 import type { Command } from '../../src/sim/commands';
 import { CHALLENGE_TOWN, type ChallengeRun } from '../../src/sim/runReplay';
 import { challengeOptions } from '../../src/data/challenges';
@@ -181,6 +182,66 @@ describe('the worker in a shared city (M29)', () => {
     send({ type: 'stamped', events, allow: 400 });
     vi.advanceTimersByTime(2000);
     expect(built()).toBe(2);
+  });
+
+  it('a page brought back from a copy sees the city as it is, not as it left it', () => {
+    send({ type: 'init', options: OPTIONS });
+    const frames = () => out.filter((m) => m.type === 'frame').map((m) => m.diff);
+    const first = out.filter((m) => m.type === 'ready').at(-1)!;
+    const world = new ClientWorld(structuredClone(first.snapshot));
+    send({ type: 'share', player: 2, lastSeq: -1 });
+    const { x, z } = world.netState.nodes.get(world.highway.connect)!;
+    const road = (ax: number, az: number, bx: number, bz: number): Command => ({
+      type: 'buildRoad',
+      road: 'street',
+      points: [
+        { x: x + ax, z: z + az },
+        { x: x + bx, z: z + bz },
+      ],
+    });
+    // One street that both have; then the page's line goes, and the others build on: a crossing that cuts the
+    // street in two, and homes along it.
+    const both = [road(0, 0, 320, 0)];
+    const others: Command[] = [
+      road(160, -140, 160, 140),
+      {
+        type: 'zone',
+        zone: 'R',
+        area: { kind: 'brush', points: [{ x: x + 160, z: z - 100 }], radius: 90 },
+      },
+    ];
+    const theirs = new Lockstep(Sim.create(OPTIONS));
+    const events = (list: Command[], from: number): Stamped[] =>
+      list.map((cmd, k) => ({ tick: 5, seq: from + k, ev: { kind: 'cmd', by: 1, cmd } }));
+    const shared = events(both, 0);
+    send({ type: 'stamped', events: shared, allow: 5 });
+    vi.advanceTimersByTime(400);
+    out.splice(0).forEach((m) => m.type === 'frame' && world.applyFrame(structuredClone(m.diff)));
+    for (const e of [...shared, ...events(others, 1)]) theirs.push(structuredClone(e));
+    theirs.allow(20);
+    theirs.run();
+    const save = theirs.rebirth();
+
+    send({
+      type: 'loadShared',
+      snapshot: { save, history: [], seq: 2, eventHash: theirs.eventHash },
+      player: 2,
+      resync: true,
+    });
+    // On for a day with nothing said but the time: every frame can be drawn, homes going up and all.
+    send({ type: 'stamped', events: [], allow: 1_500 });
+    vi.advanceTimersByTime(20_000);
+    for (const diff of frames()) world.applyFrame(structuredClone(diff));
+    theirs.allow(1_500);
+    theirs.run();
+    const { state } = theirs.sim;
+    const ids = (m: ReadonlyMap<number, unknown>) => [...m.keys()].sort((a, b) => a - b);
+    expect(world.stats.tick).toBe(1_500);
+    expect(state.buildings.size).toBeGreaterThan(0);
+    expect(ids(world.netState.segments)).toEqual(ids(state.net.segments));
+    expect(ids(world.netState.blocks)).toEqual(ids(state.net.blocks));
+    expect(ids(world.buildings)).toEqual(ids(state.buildings));
+    expect([...world.trees]).toEqual([...state.trees]);
   });
 
   it('a challenge run watched to its end comes to the town and score it claims', () => {

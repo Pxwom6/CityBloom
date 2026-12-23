@@ -44,6 +44,7 @@ function page(
     client: { query: vi.fn(() => Promise.resolve({ ...facts })) },
     notice: vi.fn(),
     notify: vi.fn(),
+    shareLooks: vi.fn(),
     world: {
       displayTick: 600,
       civics: new Map<number, { look?: string }>(),

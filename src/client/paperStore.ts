@@ -219,6 +219,7 @@ export function cleanIssue(raw: unknown): PrintedIssue | null {
     }),
     ...(words(raw.caption, 200) ? { caption: words(raw.caption, 200)! } : {}),
     ...(raw.opened === true ? { opened: true as const } : {}),
+    ...(raw.shared === true ? { shared: true as const } : {}),
     ...(raw.picture instanceof Blob ? { picture: raw.picture } : {}),
   };
 }

@@ -188,6 +188,7 @@ function waterBetween(sim: Sim, on: ReadonlySet<number>): boolean {
  */
 function cutOffText(sim: Sim, segs: readonly number[]): string {
   const on = new Set(segs);
+  const [them, their] = segs.length === 1 ? ['it', 'its'] : ['them', 'their'];
   const pier = [...sim.state.civics.values()]
     .filter((c) => civicDef(c).ferry && c.access && on.has(c.access.seg))
     .sort((a, b) => a.id - b.id)[0];
@@ -198,8 +199,8 @@ function cutOffText(sim: Sim, segs: readonly number[]): string {
   if (pier) {
     const why = ferryTrouble(sim, pier);
     return why
-      ? `Nothing grows along them, and no boat calls at their pier. ${why} A bridge would do as well.${empty}`
-      : `Nothing grows along them: the boats from their pier go nowhere that has a road to the highway. Build a pier that has, or a bridge.${empty}`;
+      ? `Nothing grows along ${them}, and no boat calls at ${their} pier. ${why} A bridge would do as well.${empty}`
+      : `Nothing grows along ${them}: the boats from ${their} pier go nowhere that has a road to the highway. Build a pier that has, or a bridge.${empty}`;
   }
   const wd = sim.waterDist();
   const byWater =
@@ -207,7 +208,7 @@ function cutOffText(sim: Sim, segs: readonly number[]): string {
       const p = sim.net.curve(id).pointAt(sim.net.curve(id).length / 2);
       return wd[Math.floor(p.z / GRID_CELL) * GRID_RES + Math.floor(p.x / GRID_CELL)]! < 200;
     }) && waterBetween(sim, on);
-  return `Nothing grows along them, and services there reach nobody. Draw a road from one of their ends to a street that reaches the highway${byWater && CIVIC.get('ferrypier') ? ', or join them by ferry: a pier here, and one on such a street' : ''}.${empty}`;
+  return `Nothing grows along ${them}, and services there reach nobody. Draw a road from one of ${their} ends to a street that reaches the highway${byWater && CIVIC.get('ferrypier') ? `, or join ${them} by ferry: a pier here, and one on such a street` : ''}.${empty}`;
 }
 
 /** What to do about patients no ambulance is on its way to. */

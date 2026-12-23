@@ -366,8 +366,11 @@ function handle(msg: MainToWorker): void {
       sim.testMode = !!msg.testMode;
       sim.setHistoryState(msg.snapshot.history);
       sim.rules = msg.snapshot.rules ?? null;
-      // A resync keeps the page's city and brings it up to date in the next frame.
+      // A resync keeps the page's city and brings it up to date in the next frame. (Marked after the snapshot is
+      // taken, which wipes the marks: a page caught up went on showing the city as it was before, with what had
+      // been built since missing, and stopped at the first house to grow on a street it had never heard of.)
       const again = !!msg.resync && !!old;
+      const snapshot = sim.snapshot();
       if (again) sim.takeOverFrom(old);
       player = msg.player;
       origin = null;
@@ -384,7 +387,7 @@ function handle(msg: MainToWorker): void {
         rules: sim.rules,
       });
       applied = [];
-      post({ type: 'ready', snapshot: sim.snapshot() });
+      post({ type: 'ready', snapshot });
       break;
     }
     case 'share':

@@ -10,6 +10,7 @@ import type { Applied } from '../sim/lockstep';
 import { SPEED_TICKS_PER_SECOND } from '../sim/time';
 import { MAX_CLOCK_STEP } from '../../relay/room';
 import {
+  MAX_PAPER,
   PROTOCOL_VERSION,
   type AdminAction,
   type ClientMsg,
@@ -25,6 +26,7 @@ import type { SharedMessage } from '../client/simClient';
 import type { SimDriver } from './driver';
 import { TokenBucket } from '../../relay/limits';
 import { permsOf, setPerms, type Permission } from '../sim/rules';
+import { MATCH } from '../data/match';
 import type { Link } from './link';
 import { decodeSnapshot, encodeSnapshot, SnapshotAssembler } from './snapshot';
 
@@ -162,6 +164,8 @@ export class RoomSession {
   /** Where the others are and what they're doing (M31), with when it was heard (ms). */
   readonly presence = new Map<number, Presence & { heard: number }>();
   onPing: ((from: number, at: [number, number]) => void) | null = null;
+  /** A quick reaction from another player, by its place in `MATCH.emotes`. */
+  onCheer: ((from: number, e: number) => void) | null = null;
   /** The room says a player fell out of step (M41: the page files a desync report). */
   onResync: ((m: Extract<RoomMsg, { t: 'resync' }>) => void) | null = null;
   onChange: (() => void) | null = null;
@@ -171,6 +175,9 @@ export class RoomSession {
   /** Players' own models (M46): another page lacks one; a part of one this page asked for. */
   onModelNeed: ((from: number, hash: string) => void) | null = null;
   onModelPart: ((m: ModelPartMsg & { from: number }) => void) | null = null;
+  /** The town's paper (City Life): an issue another page printed, and a page asking for those since a month. */
+  onPaper: ((from: number, data: string) => void) | null = null;
+  onPaperNeed: ((from: number, since: number) => void) | null = null;
 
   constructor(
     private readonly driver: SimDriver,
@@ -425,11 +432,20 @@ export class RoomSession {
       case 'ping':
         this.onPing?.(m.from, m.at);
         return;
+      case 'cheer':
+        this.onCheer?.(m.from, m.e);
+        return;
       case 'mneed':
         this.onModelNeed?.(m.from, m.hash);
         return;
       case 'mpart':
         this.onModelPart?.(m);
+        return;
+      case 'paper':
+        this.onPaper?.(m.from, m.data);
+        return;
+      case 'pneed':
+        this.onPaperNeed?.(m.from, m.since);
         return;
       case 'ticks':
         for (const [id, tick] of m.ticks) {
@@ -655,6 +671,16 @@ export class RoomSession {
     this.send({ t: 'speed', speed });
   }
 
+  private cheeredAt = -Infinity;
+  /** A quick reaction for the others. False while the room wouldn't take another so soon. */
+  cheer(e: number): boolean {
+    const now = this.now();
+    if (!this.link || this.state !== 'playing' || now - this.cheeredAt < MATCH.emoteEveryMs) return false;
+    this.cheeredAt = now;
+    this.send({ t: 'cheer', e });
+    return true;
+  }
+
   /**
    * Say something. False when it didn't go (the line is down, or it's faster than the room takes lines):
    * the box keeps what was typed.
@@ -722,6 +748,21 @@ export class RoomSession {
   /** The host: players' own buildings on or off in the room (M46). */
   setCustomBuildings(on: boolean): void {
     this.send({ t: 'rules', customBuildings: on });
+  }
+
+  /** The host: the looks the town wears for everyone in the room (City Life), by their ids. */
+  setLooks(looks: string[]): void {
+    this.send({ t: 'looks', looks });
+  }
+
+  /** An issue of the town's paper for the others, or for the one who asked (City Life). */
+  sendPaper(data: string, to?: number): void {
+    if (data.length <= MAX_PAPER) this.send({ t: 'paper', data, ...(to ? { to } : {}) });
+  }
+
+  /** Ask a player's page for the issues since a month (−1: any). */
+  askPaper(to: number, since: number): void {
+    this.send({ t: 'pneed', to, since });
   }
 
   /** Ask the others for a model the city's buildings wear (M46). */

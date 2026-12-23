@@ -17,7 +17,11 @@ export type Permission =
 export const ROLES: readonly Permission[] = ['war', 'treaties', 'defence'];
 
 export const PERMISSIONS: readonly { id: Permission; label: string; blurb: string }[] = [
-  { id: 'bulldoze', label: 'Bulldoze others’ work', blurb: 'roads, buildings and stops someone else built' },
+  {
+    id: 'bulldoze',
+    label: 'Bulldoze others’ work',
+    blurb: 'roads, buildings, stops and beaches someone else laid',
+  },
   { id: 'money', label: 'Taxes, budget and loans', blurb: 'tax rates, department funding, loans' },
   { id: 'policies', label: 'Policies', blurb: 'city and district policies, election promises, festivals' },
   { id: 'projects', label: 'Big projects', blurb: 'start a stadium, an expo and the like' },
@@ -195,6 +199,10 @@ export function roomRefusal(rules: SharedRules | null, player: number, cmd: Comm
   const need = needOf(cmd);
   if (need && !may(rules, player, need))
     return `The host hasn't let you ${OWN_WORDS[cmd.type] ?? WORDS[need]}`;
+  // Sand doesn't remember who laid it (City Life): who may not bulldoze the others' work leaves it all, and
+  // takes their own up with undo.
+  if (cmd.type === 'paintBeach' && !cmd.on && !may(rules, player, 'bulldoze'))
+    return `The host hasn't let you take up the beach. Undo takes back your own`;
   if (cmd.type === 'placeBuilding' && CIVIC.get(cmd.def)?.project && !may(rules, player, 'projects'))
     return `The host hasn't let you ${WORDS.projects}`;
   return null;

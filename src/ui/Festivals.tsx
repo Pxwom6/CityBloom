@@ -28,10 +28,11 @@ import { SKY, placeView } from '../client/clearView';
 import type { Game } from '../game';
 import { buildingYaw } from '../render/buildings';
 import { streetOf } from '../render/festivalPlan';
-import { scoreAt } from '../render/matchDay';
+import { matchClock, scoreAt } from '../render/matchDay';
 import type { FestivalNow, FestivalsReport, MatchSummary, SeasonReport } from '../sim/systems/festivals';
 import { HOURS_PER_DAY, MONTH_NAMES, TICKS_PER_HOUR, calendarSpan, dateOf } from '../sim/time';
 import { plural } from '../sim/words';
+import { Reactions } from './Friends';
 import { formatMoney, formatNumber, useGame, useGameUpdates } from './hooks';
 import { IconFestival, IconFlag } from './icons';
 
@@ -554,7 +555,7 @@ function Today({ game, m }: { game: Game; m: MatchSummary }) {
           ? s.pens
             ? `${s.pens[0]}–${s.pens[1]} on penalties`
             : 'Full time'
-          : `${s.minute}′`;
+          : matchClock(s);
   const at = game.world.civics.get(m.civic);
   return (
     <div class="match-today" data-testid="match-today" data-phase={s.phase}>
@@ -576,6 +577,7 @@ function Today({ game, m }: { game: Game; m: MatchSummary }) {
           Watch · {formatNumber(m.crowd)} {s.phase === 'before' ? 'on their way' : 'in the ground'}
         </button>
       )}
+      <Reactions game={game} />
     </div>
   );
 }

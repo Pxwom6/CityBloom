@@ -130,6 +130,12 @@ export function scoreAt(m: MatchSummary, tick: number): Scoreline {
   return { phase: 'over', home, away, minute: 90, ...(m.pens ? { pens: m.pens } : {}) };
 }
 
+/**
+ * The minute as a match's clocks show it, the board over the ground and the City panel alike: to the next five (a
+ * minute is an eighth of a second), so that no two of them on a screen, or on two friends', say different ones.
+ */
+export const matchClock = (line: Scoreline): string => `${Math.max(5, Math.ceil(line.minute / 5) * 5)}′`;
+
 /** Ticks a pass takes, and how many of them the ball lies in the net. */
 const PASS = 4;
 
@@ -684,7 +690,7 @@ transformed.y += jump;`,
             ? line.pens
               ? `${line.pens[0]}–${line.pens[1]} on penalties`
               : 'Full time'
-            : `${Math.max(1, Math.ceil(line.minute / 5) * 5)}′`;
+            : matchClock(line);
     const said = `${g.home.name}|${g.away.name}|${line.home}|${line.away}|${when}`;
     if (said === b.said) return;
     b.said = said;

@@ -26,6 +26,8 @@ export interface PresenceMark {
   name: string | null;
   at: [number, number] | null;
   ghost?: Shape;
+  /** What the ghost is of, in a word or two ("ferry pier"): beside the name. */
+  doing?: string | null;
   /** Pending (this player's own command waiting for the room): drawn fainter. */
   pending?: boolean;
 }
@@ -43,7 +45,7 @@ const v = new Vector3();
 export class PresenceLayer {
   readonly group = new Group();
   private slots = new Map<number, Slot>();
-  private pings: { mesh: Mesh; label: HTMLDivElement; until: number; at: [number, number] }[] = [];
+  private pings: { mesh: Mesh | null; label: HTMLDivElement; until: number; at: [number, number] }[] = [];
   private readonly layer: HTMLDivElement;
 
   constructor(
@@ -142,7 +144,11 @@ export class PresenceLayer {
         s.lines.geometry.dispose();
         s.lines.geometry = this.ghostGeometry(m.ghost);
       }
-      if (s.label) this.place(s.label, m.at, camera, width, height);
+      if (s.label) {
+        const says = m.doing ? `${m.name}: ${m.doing}` : m.name!;
+        if (s.label.textContent !== says) s.label.textContent = says;
+        this.place(s.label, m.at, camera, width, height);
+      }
     }
     for (const [k, s] of this.slots)
       if (!seen.has(k)) {
@@ -155,13 +161,15 @@ export class PresenceLayer {
     this.pings = this.pings.filter((p) => {
       const left = p.until - now;
       if (left <= 0) {
-        this.group.remove(p.mesh);
+        if (p.mesh) this.group.remove(p.mesh);
         p.label.remove();
         return false;
       }
-      const t = 1 - left / 3000;
-      p.mesh.scale.setScalar(1 + 4 * ((t * 2) % 1));
-      (p.mesh.material as MeshBasicMaterial).opacity = 0.9 * (1 - ((t * 2) % 1));
+      if (p.mesh) {
+        const t = 1 - left / 3000;
+        p.mesh.scale.setScalar(1 + 4 * ((t * 2) % 1));
+        (p.mesh.material as MeshBasicMaterial).opacity = 0.9 * (1 - ((t * 2) % 1));
+      }
       this.place(p.label, p.at, camera, width, height);
       return true;
     });
@@ -188,6 +196,16 @@ export class PresenceLayer {
     label.textContent = `${name}: look here`;
     this.layer.appendChild(label);
     this.pings.push({ mesh, label, until: now + 3000, at });
+  }
+
+  /** A quick reaction, over the place it is about for three seconds: who, and which. */
+  cheer(at: [number, number], color: string, text: string, now: number): void {
+    const label = document.createElement('div');
+    label.className = 'presence-name ping cheer';
+    label.style.setProperty('--player', color);
+    label.textContent = text;
+    this.layer.appendChild(label);
+    this.pings.push({ mesh: null, label, until: now + 3000, at });
   }
 
   private place(

@@ -5,6 +5,7 @@ import { FROM_MEMORY, makePaperPicture } from '../client/paperShare';
 import { MONTHS } from '../client/paperNews';
 import { fileName, shareOrDownload } from '../client/shareFile';
 import { lifeReady } from '../data/cityLife';
+import { PLAYER_COLORS } from '../../relay/protocol';
 import { calendarMonth, calendarYear, monthLabel } from '../sim/time';
 import { isPhone, type Game } from '../game';
 import { useGameUpdates } from './hooks';
@@ -290,6 +291,7 @@ export function PaperPanel() {
           Share
         </button>
       </div>
+      {issue.shared && <Shared game={game} />}
       <FrontPage issue={issue} />
       {paper.issues.length > 1 && (
         <section class="paper-stand" data-testid="paper-stand">
@@ -302,6 +304,19 @@ export function PaperPanel() {
         </section>
       )}
     </LifePanel>
+  );
+}
+
+/** In a shared city: whose town's paper it is, and that everybody has the same one. */
+function Shared({ game }: { game: Game }) {
+  const s = game.net?.session;
+  const host = s?.players.find((p) => p.host);
+  if (!s || !host) return null;
+  return (
+    <p class="paper-shared" data-testid="paper-shared">
+      <span class="player-dot" style={{ background: PLAYER_COLORS[host.color] }} aria-hidden="true" />
+      {s.isHost ? 'Your town’s paper.' : `${host.name}’s town paper.`} Everybody here has this issue.
+    </p>
   );
 }
 

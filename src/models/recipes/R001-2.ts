@@ -4,7 +4,7 @@ import type { Recipe } from '../kit/recipe';
 const recipe: Recipe = {
   v: 1,
   id: 'R001-2',
-  name: 'Broad-brimmed cottage',
+  name: 'Sun-hat cottage',
   w: 8,
   d: 16,
   paint: {

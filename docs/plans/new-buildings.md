@@ -98,6 +98,29 @@ The kit stays still while batches run. Whoever needs a new piece adds it to thei
 beforehand; the pieces worth keeping move into the kit between rounds. Each batch ends with a sheet like the first, and
 one person looks at all of them side by side so that no two buildings share an idea.
 
+### Batch 1, the houses, as made
+
+All 27 are in `src/models/recipes/`, on their own shelf of pieces (`src/models/kit/shelves/houses.ts`: whole roofs, an
+upturned boat, windmill sails, a lantern, an observatory dome, battlements, arches, a curly gable, timber beams, verandas,
+a glasshouse, a framed window wall, pillars and garden bits). Pictures: `houses-sheet.jpg`, `houses-street.jpg`,
+`houses-above.jpg` and `houses-night.jpg` in `docs/screenshots/new-buildings/`.
+
+| The houses together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 22,800) | 12,356 | 19,187 |
+| Close up | 10,722 | 19,109 |
+| Far | 6,406 | 10,127 |
+| Skyline | 3,138 | 3,478 |
+
+- **Six designs fill the towns** (R001 to R001-3, R003-2 to R003-4 in poor ones, R013-2 to R013-4 in middling ones), and
+  the 16 m wide and rich ones hardly ever stand. So the plain houses have the common names and the showpieces the rare
+  ones. Count a batch's designs in real cities (`modelcensus.mjs`) before giving out the ideas.
+- On the skyline a part is kept whole or left out whole. Split what may go (a pillar's foot and head, a gable's rim, each
+  tooth of a battlement) from what must stay, and give a dormer or attic gable at least 3.25 m by 2.25 m, or its roof is
+  left standing over a hole.
+- `scripts/dev/housestreet.mjs` stands streets mixed as real towns mix them (`--mix poor`, `middling`, or by hand), and
+  `scripts/dev/housesheet.mjs` makes a sheet of old beside new for any list of designs.
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

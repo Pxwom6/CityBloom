@@ -1,7 +1,9 @@
 // Dev (new buildings): the houses in real streets, photographed through the game: a grid of roads with houses on
 // both sides of each, mixed as a town mixes them, in the paints the game gives them.
 // Usage: node scripts/dev/housestreet.mjs outDir [--dist dist-next] [--views street,above,…] [--seed 1]
-//        [--mix poor|middling|show] [--size 1600x1000] [--port 4335] [--name street]
+//        [--mix poor|middling|show] [--size 1600x1000] [--port 4335] [--name street] [--from -104]
+//        [--rows "R001:0 R003-2:1/-/R012-3"]  each side of the streets by hand, in turn: a house and which of its
+//        paints; `-` leaves a side empty, `_8` leaves 8 m
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -91,6 +93,8 @@ const ROWS = (flag('rows', '') || '').split('/').filter(Boolean);
 /** Where the camera looks (from the street's middle), from which side, how steeply and how far off. */
 const VIEWS = {
   street: { x: 0, z: -8, yaw: 0.42, pitch: 0.17, distance: 92, top: 0, hour: 13 },
+  picture: { x: 0, z: -16, yaw: 0.36, pitch: 0.28, distance: 92, top: 0.1, hour: 13 },
+  pictureNight: { x: 0, z: -16, yaw: 0.36, pitch: 0.28, distance: 92, top: 0.1, hour: 21.5 },
   low: { x: -20, z: -6, yaw: 0.95, pitch: 0.12, distance: 60, top: 0, hour: 13 },
   above: { x: 0, z: 0, yaw: 0.45, pitch: 0.62, distance: 150, top: 0.09, hour: 13 },
   play: { x: 0, z: 10, yaw: 0.5, pitch: 0.7, distance: 260, top: 0.09, hour: 13 },
@@ -148,7 +152,7 @@ try {
   await page.waitForTimeout(2500); // the loading screen's fade
   await page.addStyleTag({ content: '#ui { display: none !important; }' });
   const mid = await page.evaluate(
-    async ({ weights, seed, ROWS }) => {
+    async ({ weights, seed, ROWS, FROM }) => {
       const g = window.__game;
       const z0 = (await g.getState()).highwayZ;
       await g.dispatch({ type: 'cheat', cheat: 'unlockAll' });
@@ -218,11 +222,15 @@ try {
       for (const dz of laid)
         for (const north of [true, false]) {
           const list = ROWS[row++]?.split(' ');
-          let x = c.x - 104;
+          let x = c.x + FROM;
           let last = '';
           while (x < c.x + 104) {
             const [id, k] = list ? (list.shift() ?? '').split(':') : [pick(last)];
-            if (!id) break;
+            if (!id || id === '-') break;
+            if (id.startsWith('_')) {
+              x += Number(id.slice(1));
+              continue;
+            }
             const d = designs.get(id);
             if (!d) break;
             const set = looks.get(id);
@@ -245,7 +253,12 @@ try {
       await g.waitFrames(10);
       return { ...c, names, laid, looks: [...looks].map(([id, l]) => `${id} ${l.length}`).join(', ') };
     },
-    { weights: TOWNS[mix] ?? SHOW, seed: Number(flag('seed', '1')), ROWS },
+    {
+      weights: TOWNS[mix] ?? SHOW,
+      seed: Number(flag('seed', '1')),
+      ROWS,
+      FROM: Number(flag('from', '-104')),
+    },
   );
   console.log(`${mid.names.length} houses on streets at ${mid.laid.join(', ')}; looks: ${mid.looks}`);
   for (const v of [...views].sort((a, b) => VIEWS[a].hour - VIEWS[b].hour)) {

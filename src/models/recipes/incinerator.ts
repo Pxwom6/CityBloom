@@ -30,7 +30,7 @@ const recipe: Recipe = {
     { p: 'fac_fire_mouth', at: [-8.5, 0, -8.5], o: { w: 6, h: 6, out: 1, skin: 'metal' } },
     { p: 'window', at: [-14.5, 3, -2], turn: 2, o: { w: 2, h: 3.5, top: 'arch' }, row: [3, 3.75] },
     { p: 'window', at: [-8.5, 3, 4.5], turn: 4, o: { w: 2, h: 3.5, top: 'arch' }, row: [3, 3.5] },
-    { p: 'util_striped_stack', at: [-8.5, 0, 6.5], o: { r: 2.5, h: 40, stripes: 3 } },
+    { p: 'util_striped_stack', at: [-8.5, 0, 6.5], o: { r: 2.5, h: 40, stripes: 3, stripe: 'sign' } },
     { p: 'util_bin_lorry', at: [6, 0.1, -15.5], turn: 6, o: { l: 7.5, skin: 'door' } },
   ],
 };

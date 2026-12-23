@@ -30,6 +30,12 @@ const recipe: Recipe = {
       o: { r: 8.25, h: 2.5, holds: 'suds', arm: false, suds: 16, hoops: 1 },
     },
     { p: 'util_wash_pool', at: [-7, 0, -8.5], o: { r: 6.75, h: 1.25 } },
+    {
+      p: 'util_giant_tap',
+      at: [1, 0, 12.25],
+      turn: 2,
+      o: { h: 9, basin: 0, skin: 'metal', handle: 'awning' },
+    },
     { p: 'civ_duck', at: [-10, 0.9, -10.5], turn: 1, o: { s: 3.5 } },
     { p: 'civ_duck', at: [-3.75, 0.9, -7.25], turn: 7, o: { s: 2 } },
     { p: 'util_gull', at: [12.5, 2.35, 9.75], turn: 3, o: { s: 2.25 } },

@@ -10,6 +10,7 @@ import { bakeModel } from '../src/models/bake';
 import { DRIVEN_GROUPS, TRI_NEAR, TRI_SKY } from '../src/models/baked';
 import { inspectModel } from '../src/models/check';
 import { makeDesign } from '../src/models/kit/design';
+import { levelParts } from '../src/models/kit/distance';
 import { recipeGlb } from '../src/models/kit/glb';
 import { PIECES } from '../src/models/kit/pieces';
 import { buildRecipe, RECIPE_LIMITS, type Recipe } from '../src/models/kit/recipe';
@@ -196,6 +197,11 @@ describe('the works that bring light and water and take rubbish away', () => {
     expect(lit('incinerator', /lobby/).length).toBeGreaterThan(1);
     for (const id of ['coal', 'incinerator'])
       expect(lit(id, /lobby|door|storefront/).length, id).toBeGreaterThan(0);
+    // What is lit close up is lit from afar: one pane at every distance, never a stand-in lit or dark on its own.
+    for (const r of recipes)
+      for (const p of levelParts(r))
+        if ((p.role === 'glass' || p.role === 'shop_glass') && p.name !== 'solar_panel')
+          expect(p.on === undefined || p.on & TRI_NEAR, `${r.id}: ${p.name}`).toBeTruthy();
     // Panels never do.
     expect(lit('solar', /solar_panel/).length).toBe(10);
     // A window, or the lamp in a lodge, in all but the pipe and the privy.

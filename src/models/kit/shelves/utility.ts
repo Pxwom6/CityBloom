@@ -29,7 +29,8 @@ import { FINE, ball, leant, spun } from './factories';
  * as houses and an arcade's grabber.
  *
  * What must be known from across the city says itself what stands in for it there (`drawn`); what the skyline may
- * leave out is a part of its own.
+ * leave out is a part of its own. Glass that lights is one part at every distance: each part is lit or dark on its
+ * own, so a stand-in for it could be dark while it is lit.
  */
 
 const COLOUR = ['awning', 'sign', 'accent', 'trim', 'door', 'metal', 'wood'] as const;
@@ -512,17 +513,13 @@ export const gasRing = piece({
       cap(t, foot, [0, -1, 0]);
     };
     const wide = Math.min((r * 0.68 * TURN) / n, h * 1.2) * 0.44;
-    drawn(
-      m,
-      'flame_lobby',
-      'shop_glass',
-      (t) => {
-        for (let i = 0; i < n; i++) flame(t, i, r * 0.68, h * (i % 2 ? 0.78 : 1), wide, 4);
-      },
-      (t) => {
-        for (let i = 0; i < n; i += 2) flame(t, i, r * 0.68, h, wide * 1.6, 3);
-      },
-    );
+    // Every other flame a pane of its own, the same from any distance: if one half is out the other is not.
+    m.part('flame_lobby', 'shop_glass', (t) => {
+      for (let i = 0; i < n; i += 2) flame(t, i, r * 0.68, h, wide, 4);
+    });
+    nearer(m, 'flame_lobby', 'shop_glass', (t) => {
+      for (let i = 1; i < n; i += 2) flame(t, i, r * 0.68, h * 0.78, wide, 4);
+    });
     if (!o.prongs) return;
     nearer(m, 'pan_stand', o.skin, (t) => {
       const w = Math.max(0.12, r * 0.05);
@@ -740,7 +737,13 @@ export const coolingTower = piece({
         (t) => stripe(t, line, h * 0.86, h * 0.89, n, 0.12),
         (t) => stripe(t, line, h * 0.85, h * 0.9, 9, r * 0.04),
       );
-      drawn(m, 'tower_line', o.b, (t) => stripe(t, line, h * 0.3, h * 0.34, n, 0.1), null);
+      drawn(
+        m,
+        'tower_line',
+        o.b,
+        (t) => stripe(t, line, h * 0.3, h * 0.34, n, 0.1),
+        (t) => stripe(t, line, h * 0.29, h * 0.35, 9, r * 0.05),
+      );
     }
   },
 });
@@ -1219,13 +1222,8 @@ export const sunTower = piece({
     // The rest arrives when the building of it is done.
     m.in('receiver', () => {
       const c: V3 = [0, h + sun * 0.92, 0];
-      drawn(
-        m,
-        'sun_lobby',
-        'shop_glass',
-        (t) => ball(t, c, [sun, sun, sun], 14, 7),
-        (t) => ball(t, c, [sun, sun, sun], 8, 4),
-      );
+      // (One pane at every distance: a stand-in of its own might be dark when this is lit.)
+      m.part('sun_lobby', 'shop_glass', (t) => ball(t, c, [sun, sun, sun], 14, 7));
       const smiles = o.face !== 'none';
       const spikes = (t: Tris, n: number, lift: number, long: number, wide: number, turn: number) => {
         for (let i = 0; i < n; i++) {
@@ -1498,18 +1496,17 @@ export const giantTap = piece({
         ),
       );
     if (!o.runs) return;
-    m.part('stream', 'water', (t) =>
-      drum(
-        t,
-        [
-          [0.075 * s, deep * 0.7],
-          [0.055 * s, deep * 0.7 + 0.12 * s],
-          [0.065 * s, 0.44 * s],
-        ],
-        6,
-        0,
-        -0.3 * s,
-      ),
+    const falls: P2[] = [
+      [0.075 * s, deep * 0.7],
+      [0.055 * s, deep * 0.7 + 0.12 * s],
+      [0.065 * s, 0.44 * s],
+    ];
+    drawn(
+      m,
+      'stream',
+      'water',
+      (t) => drum(t, falls, 6, 0, -0.3 * s),
+      (t) => lathe(t, [falls[0]!, falls[2]!], 4, 0, -0.3 * s),
     );
     if (R)
       nearer(m, 'splash', 'trim', (t) => {
@@ -2076,8 +2073,14 @@ export const washPool = piece({
           second
             ? null
             : (t) => {
-                const s = r * 0.5;
-                ball(t, [0, top + s * 0.25, 0], [r * 0.8, s, r * 0.8], 6, 3);
+                // Four great ones, the biggest in the middle.
+                for (const [x, z, s] of [
+                  [0, 0, 0.46],
+                  [0.5, 0.12, 0.3],
+                  [-0.36, 0.42, 0.28],
+                  [-0.2, -0.5, 0.31],
+                ] as V3[])
+                  ball(t, [x * r, top + s * r * 0.3, z * r], [s * r, s * r, s * r], 6, 3);
               },
         );
     }
@@ -3061,7 +3064,7 @@ export const giantBin = piece({
     w: size('Width', 8, 2, 18),
     d: size('Depth', 8, 2, 18),
     h: size('Height', 10, 2, 24),
-    open: size('Lid open', 0.35, 0, 1, 0.05),
+    open: size('Lid open', 0.45, 0, 1, 0.05),
     of: pick('What is in it', ['nothing', 'bottles', 'paper', 'tins'], 'bottles'),
     skin: pick('Colour', [...SKINS, 'hedge'], 'accent'),
     dark: pick('Wheels and handle', COLOUR, 'metal'),
@@ -3204,13 +3207,14 @@ export const giantBin = piece({
       box(one, -a * 0.86, a * 0.86, 0, tall * 0.93, a * 0.12, a * 0.3);
     };
     type Thing = [x: number, z: number, lean: number, turn: number, big: number];
+    // (All in the front half: further back the lid comes down on them.)
     const first: Thing[] = [
-      [0.2, -0.2, -0.16, 0.2, 1],
-      [-0.24, 0.02, 0.18, 2.1, 0.85],
+      [0.21, -0.2, -0.16, 0.2, 1],
+      [-0.27, -0.12, 0.2, 2.1, 0.7],
     ];
     const second: Thing[] = [
-      [-0.12, -0.26, 0.12, 0.5, 0.92],
-      [0.26, 0.14, 0.1, 1.2, 0.8],
+      [-0.1, -0.28, 0.12, 0.5, 0.9],
+      [0.02, -0.02, -0.08, 1.2, 0.6],
     ];
     for (const [skin, list] of [
       [o.a, first],
@@ -3383,7 +3387,7 @@ export const clawMachine = piece({
       cap(t, ring(-w * 0.06, h), [0, 1, 0]);
     });
     // Bulbs round the crown, lit every night.
-    nearer(m, 'crown_lobby', 'shop_glass', (t) => {
+    m.part('crown_lobby', 'shop_glass', (t) => {
       const q = Math.min(0.42, o.crown * 0.14);
       const y = (y1 + h) / 2 - 0.1;
       const lamp = (at: V3, u: V3, n: V3) => {

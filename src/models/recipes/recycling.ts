@@ -41,6 +41,7 @@ const recipe: Recipe = {
     { p: 'window', at: [-2.9, 1.25, -6.75], o: { w: 1.25, h: 2 }, row: [3, 10.25] },
     { p: 'util_arrows', at: [0, 0.15, -11.75], o: { s: 7, lies: true, out: 0.05 } },
     { p: 'util_arrows', at: [0, 7.25, -6.75], o: { s: 2.75, out: 0.15 }, row: [3, 10.25] },
+    { p: 'util_lodge', at: [-13, 0, -12.75], o: { w: 4, d: 3.5, h: 3, rise: 1.5, windows: 1 } },
   ],
 };
 export default recipe;

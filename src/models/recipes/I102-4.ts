@@ -39,6 +39,8 @@ const recipe: Recipe = {
     { p: 'window', at: [11, 2, 5], turn: 6, o: { w: 2.25, h: 2.75, bars: 'grid' }, row: [2, 4.5] },
     { p: 'window', at: [-11, 2, 5], turn: 2, o: { w: 2.25, h: 2.75, bars: 'grid' }, row: [2, 4.5] },
     { p: 'roll_door', at: [4, 0.05, 10.5], turn: 4, o: { w: 4, h: 4, ribs: 5, role: 'metal' } },
+    { p: 'window', at: [-3.5, 1.75, 10.5], turn: 4, o: { w: 2, h: 2.75, bars: 'grid' }, row: [3, 3] },
+    { p: 'crates', at: [8.5, 0, 11.2], o: { n: 2, size: 1.2 } },
     { p: 'fac_flue', at: [-9, 0, 11.1], o: { r: 0.8, h: 16, skin: 'trim', band: 'awning' } },
 
     // The crane and what it carries.

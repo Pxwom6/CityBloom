@@ -41,7 +41,7 @@ const recipe: Recipe = {
     { p: 'window', at: [0.25, 1.5, 9.5], turn: 4, o: { w: 2.25, h: 2 } },
 
     // The batteries, turned a little toward the road.
-    { p: 'fac_giant_battery', at: [-5, 0, -8], turn: 1, o: { r: 1.9, h: 9.5, charge: 5 } },
+    { p: 'fac_giant_battery', at: [-5, 0, -8], turn: 0, o: { r: 1.9, h: 9.5, charge: 5 } },
     { p: 'fac_giant_battery', at: [-5, 0, -3], turn: 1, o: { r: 1.9, h: 9.5, charge: 4 } },
     { p: 'fac_giant_battery', at: [-5, 0, 2], turn: 1, o: { r: 1.9, h: 9.5, charge: 3 } },
     { p: 'fac_giant_battery', at: [-5, 0, 7], turn: 1, o: { r: 1.9, h: 9.5, charge: 2 } },

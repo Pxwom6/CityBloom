@@ -121,6 +121,35 @@ a glasshouse, a framed window wall, pillars and garden bits). Pictures: `houses-
 - `scripts/dev/housestreet.mjs` stands streets mixed as real towns mix them (`--mix poor`, `middling`, or by hand), and
   `scripts/dev/housesheet.mjs` makes a sheet of old beside new for any list of designs.
 
+### Batch 8, the factories, as made
+
+All 36 are in `src/models/recipes/`, on their own shelf of 51 pieces (`src/models/kit/shelves/factories.ts`: sheet roofs
+in three shapes, bottle ovens, a fire mouth, vats, coppers, bells, a gantry, a race track, a robot, an airship and a
+giant one of most things a factory makes). Pictures: `factories-sheet.jpg`, `factories-street.jpg`,
+`factories-above.jpg` and `factories-night.jpg` in `docs/screenshots/new-buildings/`.
+
+| The factories together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 69,000) | 31,837 | 44,856 |
+| Close up | 27,297 | 44,778 |
+| Far | 21,452 | 28,656 |
+| Skyline | 12,862 | 13,863 |
+
+- **Every works makes one thing, and shows it from above**: a reel on the thread mill, pencils along the pencil mill, a
+  race track round the car works' roof. Heavy works smoke, light works are bright and sheeted, high-tech ones are white
+  with glass, lawns and solar panels.
+- **Eight designs are nine in ten of the factories in ordinary cities** (I101 to I101-3, I111 to I111-3, I113-2 and I113-3), so
+  those are the calm ones. No high-tech design but two copies turned up in 22 saved cities: they carry the showpieces.
+- **On the skyline the saved cities' factories cost 1.4 times what they do now**, most of it the old brickworks, the
+  sample (685 against 236), which is also the one worn most. It is the first to simplify if skylines need the room.
+- A part too fine for the distance is called `tile` (`FINE` in the shelf): the far and skyline versions leave it out
+  whatever its size. Seams, drips and rims are.
+- The game repaints walls, roofs, awnings and signs from palettes. A colour that means something (copper, chocolate, a
+  red magnet) goes in `accent`, `wood` or `metal`, which stay as given, or in a colour no palette is near.
+- `scripts/dev/kitreview.ts` photographs any designs from the front, above, behind, at night and on the skyline, in any of
+  their paints. `housestreet.mjs` takes `--mix works` and `--mix allworks`, and says when the game gave a building
+  another look than the one asked for.
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

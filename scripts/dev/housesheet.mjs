@@ -2,6 +2,7 @@
 // place from the same camera, with plain labels.
 // Usage: node scripts/dev/housesheet.mjs out.jpg --old dist-test --new dist-next --list "R001=Loaf cottage,…"
 //        [--title "The houses"] [--note "…"] [--cols 3] [--cell 300] [--quality 80] [--port 4337] [--hour 13]
+//        [--far 1.45] (how far off the camera stands: more for tall ones)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 
@@ -20,7 +21,7 @@ if (!out || out.startsWith('--') || !list.length)
 const CELL = Number(flag('cell', '300'));
 const HOUR = Number(flag('hour', '13'));
 const PORT = Number(flag('port', '4337'));
-const VIEW = { yaw: 0.62, pitch: 0.3, far: 1.45 };
+const VIEW = { yaw: 0.62, pitch: 0.3, far: Number(flag('far', '1.45')) };
 const lean = (d) => {
   const t = Math.min(1, Math.max(0, (d - 25) / 2575));
   return 0.32 + 0.68 * t * t * (3 - 2 * t);

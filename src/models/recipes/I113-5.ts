@@ -42,7 +42,7 @@ const recipe: Recipe = {
     { p: 'roll_door', at: [0, 1, 5], turn: 4, o: { w: 3.5, h: 3.5, ribs: 4 } },
 
     // The dairy yard: milk on one side, whole cheeses on the other.
-    { p: 'tank', at: [9.75, 0, -9.25], o: { r: 1.5, h: 6.5, lid: 'dome', skin: 'trim', hoop: 'awning' } },
+    { p: 'tank', at: [6.5, 0, 9.75], o: { r: 1.5, h: 6.5, lid: 'dome', skin: 'trim', hoop: 'awning' } },
     { p: 'tank', at: [10, 0, 9.75], o: { r: 1.5, h: 5, lid: 'dome', skin: 'trim', hoop: 'awning' } },
     {
       p: 'fac_tin_stack',
@@ -54,7 +54,7 @@ const recipe: Recipe = {
       at: [-8, 0, 9.75],
       o: { n: 3, tiers: 2, r: 1, h: 1, skin: 'sign', band: 'accent' },
     },
-    { p: 'crates', at: [5.75, 0, 10], o: { n: 5, size: 1.1 } },
+    { p: 'crates', at: [9, 0, -9.5], o: { n: 5, size: 1.1 } },
   ],
 };
 export default recipe;

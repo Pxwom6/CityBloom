@@ -130,12 +130,21 @@ function report(name, { models, designs }) {
       id: d.id,
       w: d.w,
       d: d.d,
+      show: d.show ?? 0,
       worn: worn.get(d.id) ?? 0,
       type: ofType.length,
       onFit,
       lots: [...lots],
     };
   });
+  // How much of a show the city makes (src/data/showpieces.ts), and what most of it wears.
+  const shows = [0, 0, 0];
+  for (const d of designs) shows[d.show ?? 0] += worn.get(d.id) ?? 0;
+  console.log(
+    `everyday ${shows[0]} (${((100 * shows[0]) / models.length).toFixed(1)} %), characters ${shows[1]} (${((100 * shows[1]) / models.length).toFixed(1)} %), showpieces ${shows[2]} (${((100 * shows[2]) / models.length).toFixed(1)} %)`,
+  );
+  const most = [...worn].sort((a, b) => b[1] - a[1]).slice(0, 30);
+  console.log(`most worn: ${most.map(([id, n]) => `${id} ${n}`).join(', ')}`);
   const rare = per.filter((p) => p.worn <= RARE).sort((a, b) => a.id.localeCompare(b.id));
   const absent = rare.filter((p) => !p.type);
   const unfit = rare.filter((p) => p.type && !p.onFit);

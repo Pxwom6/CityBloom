@@ -21,7 +21,7 @@ const old = readdirSync(MODELS_DIR)
 const all = await loadRecipes();
 const works = all.filter((r) => r.id.startsWith('I0'));
 /** What a recipe's own shelf gave it: the one thing it is known by from above. */
-const known = (r: Recipe) => [...new Set(r.pieces.map((p) => p.p).filter((p) => p.startsWith('work_')))];
+const known = (r: Recipe) => [...new Set(r.pieces.map((p) => p.p).filter((p) => /^(work|again)_/.test(p)))];
 
 describe('the small works and farms made again', () => {
   it('are all there, each with a name no other building has', () => {

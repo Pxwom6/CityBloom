@@ -12,7 +12,7 @@ const recipe: Recipe = {
   d: 24,
   paint: {
     wall: 'honey',
-    wall_alt: 'slate',
+    wall_alt: 'cream',
     roof: 'slate',
     accent: 'poppy',
     awning: 'periwinkle',
@@ -38,7 +38,7 @@ const recipe: Recipe = {
       p: 'tech_envelope_roof',
       at: [0, 7, -0.75],
       turn: 4,
-      o: { w: 21, d: 17.5, rise: 3.5, eave: 0.5, seal: 2.25, flap: 'wall' },
+      o: { w: 21, d: 17.5, rise: 3.5, eave: 0.5, seal: 2.25, skin: 'wall_alt', flap: 'wall' },
     },
 
     // The front: an address of three lines, and its stamp.
@@ -56,6 +56,8 @@ const recipe: Recipe = {
     { p: 'roll_door', at: [3.5, 1, 8], turn: 4, o: { w: 2.75, h: 3, ribs: 4 }, row: [3, 3.75] },
     { p: 'window', at: [-6.5, 1.5, 8], turn: 4, o: { w: 2.75, h: 2.5, frame: 'deep' } },
 
+    // The other side of the envelope: a stamp, its postmark, and who it is for.
+    { p: 'again_address', at: [0, 7.35, -0.75], turn: 4, o: { w: 22, d: 18.5, rise: 3.75, ink: 'metal' } },
     // Letters by the sack.
     { p: 'crates', at: [-8.5, 0, 10], o: { n: 4, size: 1 } },
     { p: 'hedge', at: [5.5, 0, -11.2], o: { w: 7, d: 0.9, h: 0.75 } },

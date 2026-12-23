@@ -9,7 +9,7 @@
 //        npx tsx scripts/dev/civicshots.ts out.jpg --sheet "police=Police station,…" --old dist-old --dist dist-next
 //          [--cols 3] [--title …]
 //   --fresh dist-old   first puts the models of that build into `--dist`, with a design made from every recipe in
-//                      place of the one it takes the place of (both are builds with `--mode test`, without MODELS_NEXT)
+//                      place of the one it takes the place of (both are builds with `--mode test`, with MODELS_NEXT=0)
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';

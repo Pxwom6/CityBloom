@@ -35,6 +35,8 @@ const recipe: Recipe = {
       turn: 2,
       o: { l: 7, r: 1.5, h: 3.25, hoops: 3, hoop: 'trim' },
     },
+    // … and up over the lawn as it should be, so nobody can miss it …
+    { p: 'again_rainbow', at: [-1.5, 0, -2.5], o: { w: 24, h: 19, band: 0.9, thick: 1.5 } },
     // … through the glass …
     { p: 'tech_prism', at: [5, 0, -3], o: { s: 13.5, h: 15, rows: 4, cols: 3, foot: 0.5 } },
     { p: 'door', at: [5, 0.05, -6.9], o: { w: 3, h: 3.25, leaves: 2, glass: 'full' } },

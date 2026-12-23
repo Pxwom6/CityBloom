@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readBudgets } from '../scripts/lib/modelPipeline';
 import { loadRecipes } from '../scripts/kit/recipes';
-import { bakeModel } from '../src/models/bake';
 import { inspectModel } from '../src/models/check';
 import { normalOf } from '../src/models/kit/geometry';
 import { recipeGlb } from '../src/models/kit/glb';
+import { countsOf } from './kitCounts';
 
 /**
  * The small shops: twenty-five of them, no two alike, each with something to look at from behind, a lit
@@ -65,7 +65,7 @@ describe('the small shops', () => {
     const now = new Map(
       shops.map((r) => {
         const { file, report } = made.get(r.id)!;
-        return [r.id, bakeModel(file!, report).counts.sky];
+        return [r.id, countsOf(r, file!, report).sky];
       }),
     );
     for (const [id, sky] of now) expect(sky, id).toBeLessThanOrEqual(MORE[id] ?? BEFORE[id]! * 1.4);

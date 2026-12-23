@@ -5,11 +5,11 @@
 // `virtual:citybloom-war-models`, fetched only in a city with war on: a peaceful city never loads it.
 // The kit's buildings (src/models/recipes) go out as their recipes, in a third small file behind
 // `virtual:citybloom-designs`: the player's device makes the models itself (src/client/designs.ts), and the
-// models file holds only what has no recipe. Until they all go in, that is with `MODELS_NEXT=1`:
-//   MODELS_NEXT=1         the buildings with a recipe take the place of the models of their name; so do the
-//                         war buildings with one (src/models/recipes/war), ready made, in the war models file
-//   MODELS_NEXT=standins  every building does: those without a recipe get a stand-in, to measure with
-//   MODELS_MESHES=1       and either's buildings go in the models file ready made, to compare
+// models file holds only what has no recipe. The war buildings with one (src/models/recipes/war) go out ready
+// made, in the war models file. To compare with:
+//   MODELS_NEXT=0         the models of before the kit, in assets/models and assets/models/war
+//   MODELS_NEXT=standins  every building comes from a recipe: one without gets a stand-in, to measure with
+//   MODELS_MESHES=1       the kit's buildings go in the models file ready made
 // In dev the files are built on request and the page reloads when a model is added or changed.
 import { createHash } from 'node:crypto';
 import { basename, dirname, resolve, sep } from 'node:path';
@@ -76,7 +76,7 @@ export function models(): Plugin {
       for (const r of list)
         if (!r.ok) config.logger.warn(`models: ${r.file} skipped (${r.errors.join('; ')})`);
     };
-    if (next !== '1' && next !== 'standins') {
+    if (next === '0') {
       failed(reports);
       say('models', models.length, reports.length, bytes.length);
       return { models: built(bytes), designs: built(new Uint8Array(0)) };
@@ -116,8 +116,7 @@ export function models(): Plugin {
   const buildWar = async (): Promise<Built> => {
     const t0 = performance.now();
     const next = process.env.MODELS_NEXT;
-    const kit =
-      next === '1' || next === 'standins' ? readWarRecipes(await recipeFiles('allWarRecipes.ts')) : null;
+    const kit = next === '0' ? null : readWarRecipes(await recipeFiles('allWarRecipes.ts'));
     for (const p of kit?.problems ?? []) config.logger.warn(`war models: ${p}`);
     const made = kit ? buildWarDesigns(kit.recipes, config.root) : undefined;
     const b = buildWarModels(config.root, WAR_MODELS_DIR, made);

@@ -100,6 +100,8 @@ export interface BakedModel {
    * is, but for its markers and its site's bitmaps, so whoever wears it already knows in what paint.
    */
   waiting?: true;
+  /** How much of a show it makes among everyday buildings (src/data/showpieces.ts); none when left out. */
+  show?: 1 | 2;
 }
 
 /** Groups whose parts the game moves, scales or holds back as one. */

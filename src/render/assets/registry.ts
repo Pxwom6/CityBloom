@@ -6,12 +6,20 @@ import { ModelBuilder, type ModelData } from './builder';
 import { PALETTES, buildZonedModel } from './models';
 import { buildAnnexModel, buildCivicModel, buildRubbleModel } from './civicModels';
 import { siteWorks } from './projectModels';
-import { appearance, buildHandModel, clearPlace, handmade, nearestClear, type Inset } from './handmade';
+import {
+  appearance,
+  buildHandModel,
+  clearPlace,
+  handmade,
+  nearestClear,
+  VARIANTS,
+  type Inset,
+  type Wheel,
+} from './handmade';
 import type { BakedModel } from '../../models/baked';
 import { REPAINTED } from '../../models/spec';
 
-/** Number of visual variants per archetype and lot size. */
-export const VARIANTS = 12;
+export { VARIANTS };
 
 /** The chance a hand-made building's window is lit at night, as the generator's. */
 // The chance a window is lit at night, by zone: offices and shops fewer than half (walk-through
@@ -102,6 +110,11 @@ export class AssetRegistry {
   /** The hand-made design a zoned building of this look wears, or null for a generated one. */
   zonedDesign(def: string, w: number, d: number, variant: number): BakedModel | null {
     return this.overrides.has(def) ? null : handmade.zoned(def, w * CELL, d * CELL, variant % VARIANTS);
+  }
+
+  /** The looks a zoned type has on a lot of this size (`HandmadeModels.wheel`). */
+  zonedWheel(def: string, w: number, d: number): Wheel {
+    return handmade.wheel(def, w * CELL, d * CELL);
   }
 
   /** The hand-made designs a civic building wears: its own and its add-ons'. */

@@ -10,7 +10,7 @@ const recipe: Recipe = {
   paint: {
     wall: 'ivory',
     wall_alt: 'cream',
-    roof: 'honey',
+    roof: 'terracotta',
     accent: 'brick',
     door: 'plum',
     wood: 'oak',

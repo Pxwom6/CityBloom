@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { SHOW, type Show } from '../../data/showpieces';
 import {
   DRIVEN_GROUPS,
   TRI_FAR,
@@ -1166,6 +1167,36 @@ export function buildHandModel(
   return near;
 }
 
+/** Number of visual variants per archetype and lot size. */
+export const VARIANTS = 12;
+
+/** The looks a zoned type has on a lot of one size (`HandmadeModels.wheel`). */
+export interface Wheel {
+  looks: { design: BakedModel | null; rank: number; show: 0 | Show }[];
+  /** How many of them, from the first, are everyday ones. */
+  calm: number;
+}
+
+function wheelOf(fit: readonly BakedModel[]): Wheel {
+  // The quietest that fit are the everyday ones there, whatever they are.
+  const least = Math.min(...fit.map((m) => m.show ?? 0)) as 0 | Show;
+  const calm = fit.filter((m) => (m.show ?? 0) === least);
+  const loud = fit
+    .filter((m) => (m.show ?? 0) > least)
+    .sort((a, b) => a.show! - b.show!)
+    .flatMap((m) =>
+      Array.from({ length: SHOW.looks[m.show!] }, (_, rank) => ({ design: m, rank, show: m.show! })),
+    );
+  const n = VARIANTS - loud.length;
+  // (One design on its own shares its looks with the generator.)
+  const of = Math.max(fit.length === 1 ? 2 : 1, calm.length);
+  const looks: Wheel['looks'] = Array.from({ length: n }, (_, look) => {
+    const design = calm[look % of] ?? null;
+    return { design, rank: Math.floor(look / of), show: design ? least : 0 };
+  });
+  return { looks: [...looks, ...loud], calm: n };
+}
+
 /** Hand-made designs by what they stand for. */
 export class HandmadeModels {
   private designs = new Map<string, BakedModel[]>();
@@ -1177,6 +1208,8 @@ export class HandmadeModels {
   private units = new Map<string, BakedUnit>();
   /** Goes up whenever the set of models changes: caches built from it are stale. */
   version = 0;
+  /** Each zoned type and lot's looks (`wheel`), as this set of models has them. */
+  private wheels = { version: -1, of: new Map<string, Wheel>() };
   /**
    * Has a kit building's shape ready if it can be had at once, or asks for it (src/client/designs.ts). Every
    * such building is in the set from the start with its lot, size and colours, so looks are chosen once.
@@ -1264,23 +1297,31 @@ export class HandmadeModels {
   }
 
   /**
-   * The design a zoned building of this look takes on its lot, or null for a generated one.
-   * With two designs or more every look is hand-made, the designs in turn (repainted and
-   * mirrored look by look); a single design shares the looks with the generator's variants
-   * (every other look), so a street of them isn't one house over and over.
+   * The looks a zoned type has on a lot: which design each is, and which of that design's looks. With two
+   * designs or more every look is hand-made, the designs in turn (repainted and mirrored look by look); a
+   * single design shares the looks with the generator's variants (every other look), so a street of them isn't
+   * one house over and over. Where some of the designs make a show (`BakedModel.show`), the last of the looks
+   * are theirs, a few for each, and the rest, the `calm` ones, are the everyday designs' in turn.
    */
+  wheel(def: string, W: number, D: number): Wheel {
+    if (this.wheels.version !== this.version) this.wheels = { version: this.version, of: new Map() };
+    const k = `${def}|${W}x${D}`;
+    let wheel = this.wheels.of.get(k);
+    if (!wheel) {
+      wheel = wheelOf(this.all('zoned', def).filter((m) => HandmadeModels.fits(m, W, D)));
+      this.wheels.of.set(k, wheel);
+    }
+    return wheel;
+  }
+
+  /** The design a zoned building of this look takes on its lot, or null for a generated one. */
   zoned(def: string, W: number, D: number, look: number): BakedModel | null {
-    const fit = this.all('zoned', def).filter((m) => HandmadeModels.fits(m, W, D));
-    const n = fit.length;
-    if (!n) return null;
-    if (n >= 2) return fit[look % n]!;
-    return look % 2 === 0 ? fit[0]! : null;
+    return this.wheel(def, W, D).looks[look % VARIANTS]!.design;
   }
 
   /** Which of its design's looks a zoned look is (for `HandOptions.rank`). */
   rank(def: string, W: number, D: number, look: number): number {
-    const n = this.all('zoned', def).filter((m) => HandmadeModels.fits(m, W, D)).length;
-    return Math.floor(look / Math.max(2, n));
+    return this.wheel(def, W, D).looks[look % VARIANTS]!.rank;
   }
 
   civic(def: string, variant: number): BakedModel | null {

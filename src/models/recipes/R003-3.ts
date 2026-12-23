@@ -48,7 +48,10 @@ const recipe: Recipe = {
 
     { p: 'window', at: [3, 0.8, 0.75], turn: 6, o: { w: 1.25, h: 1.5 }, row: [2, 3], up: [2, 2.85] },
     { p: 'window', at: [-3, 0.8, 0.75], turn: 2, o: { w: 1.25, h: 1.5 }, row: [2, 3], up: [2, 2.85] },
-    { p: 'door', at: [1.25, 0.1, 4.375], turn: 4, o: { w: 1.25, h: 2.25, glass: 'none' } },
+    { p: 'porch', at: [1.25, 0, 4.375], turn: 4, o: { w: 2.25, out: 1.25, h: 2.5 } },
+    { p: 'door', at: [1.25, 0.25, 4.375], turn: 4, o: { w: 1.25, h: 2.25, glass: 'full' } },
+    { p: 'round_window', at: [0, 6.85, 4.375], turn: 4, o: { r: 0.6 } },
+    { p: 'flower_box', at: [0, 3.3, 4.375], turn: 4, o: { w: 1.5, flowers: 'awning' }, row: [2, 2.5] },
     { p: 'window', at: [-1.25, 0.8, 4.375], turn: 4, o: { w: 1.25, h: 1.5 } },
     { p: 'window', at: [0, 3.65, 4.375], turn: 4, o: { w: 1.25, h: 1.5 }, row: [2, 2.5] },
     { p: 'tree_spot', at: [2, 0, 6.75] },

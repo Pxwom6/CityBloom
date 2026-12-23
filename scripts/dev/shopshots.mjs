@@ -1,5 +1,5 @@
 // Dev (new buildings): the small shops' pictures, from two builds of the game: `dist-test` (the models as they
-// are) and `dist-next` (`MODELS_NEXT=1`, the remodelled ones standing in, see kitshot.mjs).
+// are) and `dist-next` (today, the remodelled ones standing in, see kitshot.mjs).
 //   shops-sheet.jpg         every shop, today's beside the new one, with a plain label
 //   shops-street.jpg        a street of them among houses, by day
 //   shops-street-night.jpg  another, after dark

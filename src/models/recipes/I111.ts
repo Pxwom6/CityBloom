@@ -13,7 +13,7 @@ const recipe: Recipe = {
   paint: {
     wall: 'lagoon',
     wall_alt: 'white',
-    roof: 'sunflower',
+    roof: 'terracotta',
     accent: 'tomato',
     sign: 'coral',
     awning: 'navy',

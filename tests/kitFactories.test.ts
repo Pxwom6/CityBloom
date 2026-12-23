@@ -6,7 +6,9 @@ import { loadRecipes } from '../scripts/kit/recipes';
 import { bakeModel } from '../src/models/bake';
 import { inspectModel } from '../src/models/check';
 import { recipeGlb } from '../src/models/kit/glb';
+import type { Recipe } from '../src/models/kit/recipe';
 import { buildRecipe } from '../src/models/kit/recipe';
+import { countsOf } from './kitCounts';
 
 /** How much more a new building may cost on the skyline than the one it replaces, where hundreds stand. */
 const MORE = 1.3;
@@ -30,10 +32,11 @@ const HEAVIER: Record<string, number> = {
 };
 
 const budgets = readBudgets('.');
-const look = (bytes: Uint8Array, name: string) => {
+const look = (bytes: Uint8Array, name: string, recipe?: Recipe) => {
   const { file, report } = inspectModel(bytes, name, budgets);
   expect(report.errors, name).toEqual([]);
-  return { ...bakeModel(file!, report).counts, lot: report.footprint! };
+  const own = recipe ? countsOf(recipe, file!, report) : bakeModel(file!, report).counts;
+  return { ...own, lot: report.footprint! };
 };
 const old = readdirSync(MODELS_DIR)
   .filter((f) => /^I1\d\d(-\d)?\.glb$/.test(f))
@@ -51,7 +54,7 @@ describe('the factories made again', () => {
     const total = { old: 0, new: 0 };
     for (const r of works) {
       const was = look(readFileSync(join(MODELS_DIR, `${r.id}.glb`)), `${r.id}.glb`);
-      const now = look(recipeGlb(r), `${r.id}.glb`);
+      const now = look(recipeGlb(r), `${r.id}.glb`, r);
       expect({ w: now.lot.w, d: now.lot.d }, r.id).toEqual({ w: was.lot.w, d: was.lot.d });
       expect(now.sky, `${r.id} on the skyline`).toBeLessThanOrEqual(HEAVIER[r.id] ?? was.sky * MORE);
       total.old += was.sky;

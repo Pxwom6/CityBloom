@@ -1,6 +1,6 @@
 // The war buildings of the kit: their recipes are in src/models/recipes/war, apart from the city's (a peaceful city
 // never downloads them), and their model files in assets/models/next/war. Built with everything else by
-// `npx tsx scripts/kit/build.ts`; `MODELS_NEXT=1` shows them in a city with war on.
+// `npx tsx scripts/kit/build.ts`; a city with war on shows them.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

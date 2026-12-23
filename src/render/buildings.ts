@@ -385,8 +385,8 @@ export class BuildingRenderer {
     this.chunks = new LodChunks('buildings', CHUNKS, mine, (id) => this.item(id));
     this.group.add(this.chunks.group);
     world.onBuildings((changed, removed) => {
-      for (const id of removed) this.place(id);
-      for (const id of changed) this.place(id);
+      const others = this.looks.settle([...removed, ...changed]);
+      for (const ids of [removed, changed, others]) for (const id of ids) this.place(id);
     });
     // Ground cut away beside a lot: its base goes further down.
     world.onTerrain((box) => {
@@ -455,7 +455,6 @@ export class BuildingRenderer {
     this.placeSite(id, b);
     if (!b) {
       this.heights.delete(id);
-      this.looks.forget(id);
       this.drawn.delete(id);
       this.chunks.set(id, null);
       return;

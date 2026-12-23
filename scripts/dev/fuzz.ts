@@ -401,7 +401,9 @@ function dispatch(p: Player, cmd: Command, by: number): CommandResult {
   if (r.ok && dry.ok) {
     const moved = money - sim.state.treasury;
     if (!UNPRICED.has(cmd.type)) {
-      if (Math.abs(moved - r.cost) > 0.5 || Math.abs(dry.cost - r.cost) > 0.5)
+      // (A loan's balance has cents, and its price is said in whole dollars.)
+      const slack = cmd.type === 'repayLoan' || cmd.type === 'repayBond' ? 1 : 0.5;
+      if (Math.abs(moved - r.cost) > slack || Math.abs(dry.cost - r.cost) > 0.5)
         throw new Fault('price', `${cmd.type}: preview ${dry.cost}, said ${r.cost}, moved ${moved}`);
     }
   }

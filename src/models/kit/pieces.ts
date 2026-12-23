@@ -2,11 +2,14 @@ import type { Piece } from './piece';
 import * as extras from './extras';
 import * as openings from './openings';
 import * as roofs from './roofs';
+import * as factories from './shelves/factories';
+import * as flats from './shelves/flats';
 import * as highstreet from './shelves/highstreet';
 import * as houses from './shelves/houses';
 import * as offices from './shelves/offices';
 import * as shops from './shelves/shops';
 import * as walls from './walls';
+import * as towers from './shelves/towers';
 
 /** Every piece on these shelves, by id, in the order the files give them. Two with one name would be one lost. */
 export function shelve(shelves: readonly object[]): ReadonlyMap<string, Piece> {
@@ -22,4 +25,16 @@ export function shelve(shelves: readonly object[]): ReadonlyMap<string, Piece> {
 }
 
 /** Every piece in the kit. */
-export const PIECES = shelve([walls, openings, roofs, extras, houses, shops, highstreet, offices]);
+export const PIECES = shelve([
+  walls,
+  openings,
+  roofs,
+  extras,
+  houses,
+  shops,
+  highstreet,
+  flats,
+  factories,
+  towers,
+  offices,
+]);

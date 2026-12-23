@@ -88,7 +88,7 @@ One file a building, named as its model, so nobody shares a file: `src/models/re
 | --- | --- | --- | --- | --- |
 | 1 Houses | 26 | | 6 Shopping and office towers | 33 |
 | 2 Terraces and flats | 27 | | 7 Small works and farms | 29 |
-| 3 Towers of flats | 32 | | 8 Factories | 35 |
+| 3 Towers of flats | 33 | | 8 Factories | 35 |
 | 4 Small shops | 24 | | 9 High-tech | 27 |
 | 5 High streets | 27 | | 10 City buildings and add-ons | 54 |
 
@@ -148,6 +148,90 @@ and `highstreet-above.jpg` in `docs/screenshots/new-buildings/`.
 - Two flat faces in one plane flicker. Places snap to 5 cm, so a wall meant to end at 6.225 m ends at 6.25 and swallows the
   window frames on it: keep a block's middle and half its depth on whole steps, and stand a tower 10 cm proud of its corner.
 - `housestreet.mjs` now takes any building in `--rows`, and both it and `housesheet.mjs` take `--far` for tall ones.
+
+### Batch 2, the terraces and flats, as made
+
+All 27 are in `src/models/recipes/`, with a shelf of 27 pieces (`src/models/kit/shelves/flats.ts`: balconies with a
+floor, a front and a door behind, tea cups, drawers, a paper-fan front, curved fronts, a zigzag stair, stoops, an archway,
+a bridge, a hoist, shipping boxes, pointed lace windows, cornices, rims, a stepped gable, a mansard for a row, chimney
+stacks, shutters and hanging plants). Pictures: `flats-sheet.jpg`, `flats-street.jpg`, `flats-above.jpg` and
+`flats-night.jpg` in `docs/screenshots/new-buildings/`.
+
+| The terraces and flats together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 40,600) | 26,342 | 37,284 |
+| Close up | 22,729 | 37,176 |
+| Far | 12,849 | 19,616 |
+| Skyline | 5,383 | 5,704 |
+
+- **Three designs fill the towns**: R113-2, R113-3 and R113-4 stand on some 460 lots in the five cities counted, always two
+  abreast, then R103, R103-3 and R103-4, then the three R101s. They are the quiet, handsome ones. The rich ones (R12x) never
+  stood once.
+- Eight need more than 1.3 times the old skyline (`HEAVIER` in `tests/kitFlats.test.ts`): R102-2 and R123-3 by a good way,
+  for their drawers and their balconies, and neither is common; the other six by at most a tenth.
+- Narrow flats stand wall to wall, so the walls between are plain, 8 m wide only in a slab 1 m deep at the front, and the
+  body behind is 7.5 m, which leaves room for side windows. The back steps down to a lower wing: from above, half of every
+  street is backs.
+- A colour the game never repaints (`accent`, `door`) is the same on every copy. Keep it to doors and small things on a
+  common design: teal shutters and teal cornices ran through the whole town until they took the awnings' colour and white.
+- `scripts/dev/housestreet.mjs --mix flats` mixes them with houses and corner shops; `--far` and `--aim` fit tall ones
+  in the picture. `housesheet.mjs --tall 1.2` makes taller pictures.
+
+### Batch 8, the factories, as made
+
+All 36 are in `src/models/recipes/`, on their own shelf of 51 pieces (`src/models/kit/shelves/factories.ts`: sheet roofs
+in three shapes, bottle ovens, a fire mouth, vats, coppers, bells, a gantry, a race track, a robot, an airship and a
+giant one of most things a factory makes). Pictures: `factories-sheet.jpg`, `factories-street.jpg`,
+`factories-above.jpg` and `factories-night.jpg` in `docs/screenshots/new-buildings/`.
+
+| The factories together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 69,000) | 31,837 | 44,856 |
+| Close up | 27,297 | 44,778 |
+| Far | 21,452 | 28,656 |
+| Skyline | 12,862 | 13,863 |
+
+- **Every works makes one thing, and shows it from above**: a reel on the thread mill, pencils along the pencil mill, a
+  race track round the car works' roof. Heavy works smoke, light works are bright and sheeted, high-tech ones are white
+  with glass, lawns and solar panels.
+- **Eight designs are nine in ten of the factories in ordinary cities** (I101 to I101-3, I111 to I111-3, I113-2 and I113-3), so
+  those are the calm ones. No high-tech design but two copies turned up in 22 saved cities: they carry the showpieces.
+- **On the skyline the saved cities' factories cost 1.4 times what they do now**, most of it the old brickworks, the
+  sample (685 against 236), which is also the one worn most. It is the first to simplify if skylines need the room.
+- A part too fine for the distance is called `tile` (`FINE` in the shelf): the far and skyline versions leave it out
+  whatever its size. Seams, drips and rims are.
+- The game repaints walls, roofs, awnings and signs from palettes. A colour that means something (copper, chocolate, a
+  red magnet) goes in `accent`, `wood` or `metal`, which stay as given, or in a colour no palette is near.
+- `scripts/dev/kitreview.ts` photographs any designs from the front, above, behind, at night and on the skyline, in any of
+  their paints. `housestreet.mjs` takes `--mix works` and `--mix allworks`, and says when the game gave a building
+  another look than the one asked for.
+
+### Batch 3, the towers of flats, as made
+
+All 33 (the sample tower among them, its balconies now built in) are in `src/models/recipes/`, on their own shelf of
+pieces (`src/models/kit/shelves/towers.ts`, ids starting `tow_`). Pictures: `towers-sheet.jpg`, `towers-street.jpg`,
+`towers-night.jpg`, `towers-above.jpg` and `towers-above-night.jpg` in `docs/screenshots/new-buildings/`.
+
+| The towers together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 81,000) | 70,176 | 68,097 |
+| Close up | 67,178 | 68,131 |
+| Far | 52,988 | 54,893 |
+| Skyline | 28,751 | 30,243 |
+
+- **Five designs fill big cities** (R213 to R213-5: a garden staircase, a slanting glass top, a tall old roof, two slipped
+  slabs, a lantern). They are the quiet ones, and together weigh less on the skyline than the five before (4,618 against
+  5,476). The showpieces (bookshelf, green hill, twist, planet, tulip, moon gate, pool, trays) wear the names that hardly
+  ever stand.
+- Twelve pass 1.3 times their old skyline, up to twice for the simplest: the old ones had few windows at the back. They
+  are listed with their limits in `tests/kitTowers.test.ts`.
+- `tow_floors` is walls and all their windows in one piece: any plan, a window every so far, and frames, bars, piers or
+  strips. A window 1.75 m high leaves its frame off the skyline; at 2 m it keeps it and costs twice as much.
+- Glass named `sky_lobby` lights as one lamp nearly every night, which suits a crown.
+- What should vary from copy to copy (a tulip, a planet, a tall roof) takes a colour the game repaints (`wall_alt`, `sign`,
+  `roof`); an `accent` is the same on every copy, and a street of them shows it.
+- `scripts/dev/towerstreet.mjs` stands a district: towers mixed as cities mix them (`--mix city`, `poor`, `rich`, `show`)
+  with the houses and small shops. `scripts/dev/towersheet.mjs --tall 1.5` frames towers.
 
 ## Three ideas for skins
 

@@ -1,0 +1,85 @@
+// Node side of the kit's buildings: their recipes (src/models/recipes) checked as model files, made into designs
+// with the very code the player's device makes them with, and packed as recipes into the small file the game
+// fetches (src/models/kit/pack.ts). A recipe that fails is left out: its building keeps the look it has.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { decodeModels, encodeModels } from '../../src/models/codec';
+import { inspectModel, type ModelReport } from '../../src/models/check';
+import { makeDesign } from '../../src/models/kit/design';
+import { recipeGlb } from '../../src/models/kit/glb';
+import { packDesigns, type PackedDesign } from '../../src/models/kit/pack';
+import type { Recipe } from '../../src/models/kit/recipe';
+import { readDesignFile, stubOf } from '../../src/models/kit/stubs';
+import { targetOf } from '../../src/models/spec';
+
+/** Triangles each earlier model has on the skyline (scripts/kit/skylines.ts writes it). */
+export const SKYLINES = 'scripts/kit/skylines.json';
+/** A kit building's skyline may have this many times the triangles of the one it takes the place of. */
+export const SKYLINE_SHARE = 1.3;
+/** … and never fewer than this: a few old corner shops have twenty, too few for a shop with an idea of its own. */
+export const SKYLINE_LEAST = 40;
+
+export function readSkylines(root = '.'): Record<string, number> {
+  return JSON.parse(readFileSync(join(root, SKYLINES), 'utf8')) as Record<string, number>;
+}
+
+/** The most triangles a design may have on the skyline; 0 for one that takes no model's place. */
+export const skylineOf = (id: string, was: Record<string, number>): number =>
+  was[id] ? Math.max(SKYLINE_LEAST, Math.floor(was[id] * SKYLINE_SHARE)) : 0;
+
+export const keyOf = (bytes: Uint8Array): string =>
+  createHash('sha256').update(bytes).digest('base64url').slice(0, 7);
+
+export interface DesignBuild {
+  reports: ModelReport[];
+  designs: PackedDesign[];
+  /** The file the game fetches; empty when there is nothing to put in it. */
+  bytes: Uint8Array;
+}
+
+/** `check` false takes every recipe as it comes (the stand-ins of scripts/kit/standins.ts). */
+export function buildDesigns(
+  recipes: readonly Recipe[],
+  budgets: Map<string, number>,
+  skylines: Record<string, number>,
+  check = true,
+): DesignBuild {
+  const reports: ModelReport[] = [];
+  const designs: PackedDesign[] = [];
+  for (const recipe of recipes) {
+    const { report } = inspectModel(recipeGlb(recipe), `${recipe.id}.glb`, budgets);
+    const target = targetOf(recipe.id);
+    if (check) {
+      const fp = report.footprint;
+      if (fp && (fp.w !== recipe.w || fp.d !== recipe.d))
+        report.errors.push(`stands on ${fp.w} × ${fp.d} m, but its recipe says ${recipe.w} × ${recipe.d} m`);
+      report.ok = !report.errors.length;
+      reports.push(report);
+      if (!report.ok) continue;
+    }
+    if (!target || (target.kind === 'civic' && target.war))
+      throw new Error(`${recipe.id} is no building of ours`);
+    const skyline = skylineOf(recipe.id, skylines);
+    const info = { kind: target.kind, def: target.def, design: target.design, skyline: skyline || undefined };
+    const bytes = encodeModels([makeDesign(recipe, info)]);
+    const made = decodeModels(bytes)[0]!;
+    if (skyline && made.counts.sky > skyline)
+      report.warnings.push(`${made.counts.sky} triangles on the skyline, over the ${skyline} it may have`);
+    designs.push({ recipe, target, skyline, made, key: keyOf(bytes) });
+  }
+  const bytes = designs.length ? packDesigns(designs) : new Uint8Array(0);
+  // What the page knows of a design before it is made has to be what it turns out to be, to the last bit.
+  if (designs.length) {
+    const file = readDesignFile(bytes);
+    designs.forEach(({ made, target }, i) => {
+      const stub = stubOf(file, i, target);
+      for (const k of ['id', 'kind', 'def', 'design', 'w', 'd', 'h', 'over', 'party', 'colors'] as const)
+        if (JSON.stringify(stub[k]) !== JSON.stringify(made[k]))
+          throw new Error(
+            `${made.id}: known as ${k} ${JSON.stringify(stub[k])}, made as ${JSON.stringify(made[k])}`,
+          );
+    });
+  }
+  return { reports, designs, bytes };
+}

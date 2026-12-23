@@ -1,3 +1,5 @@
+import { cos, hypot, sin } from '../maths';
+
 /**
  * The shapes the building kit is made of: plain triangles, nine numbers each (three corners, metres,
  * y up), wound anticlockwise seen from outside, as the game draws them. Pure: no DOM, no Three.js, so a
@@ -69,9 +71,9 @@ export function triangulate(p: readonly P2[]): number[] {
       });
       if (inside) continue;
       const side = Math.max(
-        Math.hypot(a[0] - b[0], a[1] - b[1]),
-        Math.hypot(b[0] - c[0], b[1] - c[1]),
-        Math.hypot(c[0] - a[0], c[1] - a[1]),
+        hypot(a[0] - b[0], a[1] - b[1]),
+        hypot(b[0] - c[0], b[1] - c[1]),
+        hypot(c[0] - a[0], c[1] - a[1]),
       );
       const score = turn / (side * side);
       if (score > widest) [widest, cut] = [score, i];
@@ -205,7 +207,7 @@ export function offset(p: readonly P2[], by: number, closed = true): P2[] {
   const out: P2[] = [];
   // Outward from an edge of a plan that runs anticlockwise seen from above.
   const normal = (a: P2, b: P2): P2 => {
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const l = hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
   };
   for (let i = 0; i < n; i++) {
@@ -309,7 +311,7 @@ export function softRect(w: number, d: number, r: number, steps: number, corners
       const [c, s] = cosSin(from + i / steps);
       const p: P2 = [cx + c * k, cz + s * k];
       const q = out[out.length - 1];
-      if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-4) out.push(p);
+      if (!q || hypot(q[0] - p[0], q[1] - p[1]) > 1e-4) out.push(p);
     }
   };
   // Quarter turns: 0 = +x, 1 = +z, 2 = −x, 3 = −z.
@@ -319,7 +321,7 @@ export function softRect(w: number, d: number, r: number, steps: number, corners
   corner('fl', w / 2, -d / 2, 3);
   const first = out[0]!;
   const last = out[out.length - 1]!;
-  if (Math.hypot(first[0] - last[0], first[1] - last[1]) < 1e-4) out.pop();
+  if (hypot(first[0] - last[0], first[1] - last[1]) < 1e-4) out.pop();
   return plan(out);
 }
 
@@ -330,12 +332,12 @@ export function cosSin(quarters: number): [number, number] {
   if (q === 1) return [0, 1];
   if (q === 2) return [-1, 0];
   if (q === 3) return [0, -1];
-  return [Math.cos((q * Math.PI) / 2), Math.sin((q * Math.PI) / 2)];
+  return [cos((q * Math.PI) / 2), sin((q * Math.PI) / 2)];
 }
 
 /** An `n`-sided shape `r` metres from its middle to its flats; `twist` 0.5 sets a flat to the front. */
 export function ngon(n: number, r: number, twist = 0.5): P2[] {
-  const R = r / Math.cos(Math.PI / n);
+  const R = r / cos(Math.PI / n);
   const out: P2[] = [];
   for (let i = 0; i < n; i++) {
     const [c, s] = cosSin(((i + twist) * 4) / n);
@@ -391,7 +393,7 @@ export function normalOf(t: Tris | Float32Array, i: number): V3 {
   const vy = t[i + 7]! - t[i + 1]!;
   const vz = t[i + 8]! - t[i + 2]!;
   const n: V3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-  const l = Math.hypot(...n) || 1;
+  const l = hypot(n[0], n[1], n[2]) || 1;
   return [n[0] / l, n[1] / l, n[2] / l];
 }
 

@@ -5,7 +5,9 @@
 // Builds are measured in turn, run by run, so they share the machine's state.
 // Usage: npm run build:test && node scripts/dev/startup.mjs [--dist dist-test,dist-before]
 //          [--nets local,50,20,10,5,2.5] [--runs 3] [--pages menu,new] [--json out.json] [--headless]
+//          [--cpu 4] [--port 4230]
 // --headless: without a window, on this Mac's own graphics (Metal), when its owner is at it.
+// --cpu: the page and the workers that make buildings are this many times slower (a phone's stand-in; the sim's isn't).
 // A net is a download speed in Mbit/s (with a round trip to match); `local` is unthrottled.
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -23,6 +25,8 @@ const nets = flag('nets', 'local,50,20,10,5,2.5').split(',');
 const runs = Number(flag('runs', '3'));
 const pages = flag('pages', 'menu,new').split(',');
 const jsonOut = flag('json', null);
+const cpu = Number(flag('cpu', '1'));
+const port0 = Number(flag('port', '4230'));
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -76,7 +80,7 @@ function serve(dir, port) {
   return server;
 }
 
-const servers = dists.map((d, i) => ({ dist: d, port: 4230 + i, server: serve(d, 4230 + i) }));
+const servers = dists.map((d, i) => ({ dist: d, port: port0 + i, server: serve(d, port0 + i) }));
 /** Download speed (bytes/s) and round trip (ms) for a net. */
 const netOf = (n) => {
   if (n === 'local') return null;
@@ -99,18 +103,20 @@ async function once(port, net, kind) {
     argv.includes('--headless') ? { viewport: { width: 1440, height: 900 } } : { viewport: null },
   );
   const page = await context.newPage();
-  await page.addInitScript(() =>
+  await page.addInitScript((cpu) => {
     localStorage.setItem(
       'citybloom.settings',
       JSON.stringify({ tips: false, graphicsChecked: true, sound: false, music: false }),
-    ),
-  );
+    );
+    localStorage.setItem('citybloom.designSlow', String(cpu));
+  }, cpu);
   let dropped = false;
   page.on('console', (m) => {
     if (/Hand-made models could not be loaded/.test(m.text())) dropped = true;
   });
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
+  if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: false });
   const n = netOf(net);
   if (n)

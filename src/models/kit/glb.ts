@@ -1,4 +1,4 @@
-import type { Role } from '../spec';
+import type { Role } from '../roles';
 import { linear } from './colours';
 import type { KitPart } from './piece';
 import { buildRecipe, colourOf, type Recipe } from './recipe';

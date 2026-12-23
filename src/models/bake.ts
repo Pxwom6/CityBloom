@@ -1,3 +1,4 @@
+import { hypot } from './maths';
 import type { GlbFile, GlbPart } from './glb';
 import {
   boxOf,
@@ -11,9 +12,8 @@ import {
   PIT,
   under,
   type Box3,
-  type ModelReport,
-} from './check';
-import { PART, ROLE_INDEX } from './spec';
+} from './parts';
+import { PART, ROLE_INDEX } from './roles';
 import {
   DRIVEN_GROUPS,
   FAR_KEEP,
@@ -48,6 +48,8 @@ const FAR_DROP =
   /^(window_frame|sill|door_frame|garage_door_frame|storefront_frame|bumper|bench.*|bin.*|bike_rack|lounger|valve|clock_hand|bay_line|tile|flower_bed_edge)$/;
 /** Hidden-face test: how far a face may stand out of a box and still count as inside it (m). */
 const EPS = 1e-3;
+/** … and how far from a box a part can lie and still have a face it hides: looked at 2 cm out from it (m). */
+const REACH = 0.02 + 2 * EPS;
 /** A glass box no deeper than this is a pane set in a wall (m); deeper, a glazed room. */
 const PANE_DEPTH = 0.6;
 /** Ground on a civic site that nothing is put on: the roads in. */
@@ -108,7 +110,7 @@ function runDirection(parts: GlbPart[]): { facing: [number, number, number]; tx:
       const vy = tr[i + 7]! - tr[i + 1]!;
       const vz = tr[i + 8]! - tr[i + 2]!;
       let n: [number, number, number] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-      const l = Math.hypot(...n);
+      const l = hypot(n[0], n[1], n[2]);
       if (l < 1e-9) continue;
       n = n.map((c) => c / l) as [number, number, number];
       // A face and the one behind it count as one way.
@@ -125,7 +127,7 @@ function runDirection(parts: GlbPart[]): { facing: [number, number, number]; tx:
   for (const e of area.values()) if (e.a > most) [most, facing] = [e.a, e.n];
   let tx: number;
   let tz: number;
-  const h = Math.hypot(facing[0], facing[2]);
+  const h = hypot(facing[0], facing[2]);
   if (h < 0.05) [tx, tz] = b.max[0] - b.min[0] >= b.max[2] - b.min[2] ? [1, 0] : [0, 1];
   else [tx, tz] = [-facing[2] / h, facing[0] / h];
   // Exactly along x or z when it nearly is, so the cuts fall where the model's own lines do.
@@ -176,7 +178,7 @@ function mergePieces(pieces: number[][], nx: number, ny: number, nz: number): nu
   let e1x = p0[3]! - p0[0]!;
   let e1y = p0[4]! - p0[1]!;
   let e1z = p0[5]! - p0[2]!;
-  const l = Math.hypot(e1x, e1y, e1z);
+  const l = hypot(e1x, e1y, e1z);
   if (l < 1e-9) return pieces;
   e1x /= l;
   e1y /= l;
@@ -252,22 +254,6 @@ function isBox(tris: Float32Array, b: Box3): boolean {
   return faces.every((n) => n === 2);
 }
 
-/** Is a triangle mesh a closed surface: does every edge belong to exactly two triangles? */
-function closed(tris: Float32Array): boolean {
-  const edges = new Map<string, number>();
-  const key = (i: number) => `${tris[i]!.toFixed(3)},${tris[i + 1]!.toFixed(3)},${tris[i + 2]!.toFixed(3)}`;
-  for (let t = 0; t < tris.length; t += 9) {
-    const v = [key(t), key(t + 3), key(t + 6)];
-    for (let k = 0; k < 3; k++) {
-      const [a, b] = [v[k]!, v[(k + 1) % 3]!];
-      const e = a < b ? `${a}|${b}` : `${b}|${a}`;
-      edges.set(e, (edges.get(e) ?? 0) + 1);
-    }
-  }
-  for (const n of edges.values()) if (n !== 2) return false;
-  return edges.size > 0;
-}
-
 /** Each triangle, and the same triangle turned round. */
 function bothSides(tris: Float32Array): Float32Array {
   const out = new Float32Array(tris.length * 2);
@@ -305,8 +291,111 @@ export function pitsOf(parts: GlbPart[]): number[] {
   return out;
 }
 
-/** `runs: false` leaves long windows whole (to compare with in tests and dev tools). */
-export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: boolean } = {}): BakedModel {
+/** Corners that agree to the millimetre made one, in the order they first come. */
+function weld(pos: number[]): { index: Uint32Array; unique: number[] } {
+  const n = pos.length / 3;
+  const index = new Uint32Array(n);
+  const unique: number[] = [];
+  let size = 16;
+  while (size < n * 2) size *= 2;
+  const at = new Int32Array(size).fill(-1);
+  for (let i = 0; i < n; i++) {
+    const x = Math.round(pos[i * 3]! * 1000) / 1000;
+    const y = Math.round(pos[i * 3 + 1]! * 1000) / 1000;
+    const z = Math.round(pos[i * 3 + 2]! * 1000) / 1000;
+    let h = Math.imul(
+      Math.imul(Math.round(x * 1000), 73856093) ^
+        Math.imul(Math.round(y * 1000), 19349663) ^
+        Math.imul(Math.round(z * 1000), 83492791),
+      0x9e3779b1,
+    );
+    h = (h ^ (h >>> 15)) & (size - 1);
+    for (;;) {
+      const v = at[h]!;
+      if (v < 0) {
+        at[h] = index[i] = unique.length / 3;
+        unique.push(x, y, z);
+        break;
+      }
+      if (unique[v * 3] === x && unique[v * 3 + 1] === y && unique[v * 3 + 2] === z) {
+        index[i] = v;
+        break;
+      }
+      h = (h + 1) & (size - 1);
+    }
+  }
+  return { index, unique };
+}
+
+/** What the conversion needs to know of a model that passed its check (`ModelReport`). */
+export interface BakeReport {
+  id: string;
+  target: Pick<BakedModel, 'kind' | 'def' | 'design'> | null;
+  footprint: { w: number; d: number } | null;
+  war: boolean;
+  triangles: number;
+}
+
+/** Is a part drawn in a version (`TRI_NEAR`, `TRI_FAR`, `TRI_SKY`)? */
+const drawnIn = (p: GlbPart, level: number) => p.on === undefined || (p.on & level) !== 0;
+
+export interface BakeOptions {
+  /** Leaves long windows whole when false (to compare with in tests and dev tools). */
+  runs?: boolean;
+  /**
+   * The most triangles its skyline may have (a kit building: 1.3 times the one it takes the place of). Over it,
+   * the parts that show least for what they cost are left out, its fittings before what gives it its shape.
+   */
+  skyline?: number;
+}
+
+/**
+ * The parts to give back to a skyline with `spare` triangles left, for what they fill of the building's outline seen
+ * from in front and from beside it (in half metres). `cost`: 0 for a part that is there already, −1 for one that
+ * can't be given back.
+ */
+function outlineParts(
+  boxes: readonly ReturnType<typeof emptyBox>[],
+  cost: readonly number[],
+  ground: readonly boolean[],
+  spare: number,
+): number[] {
+  const seen = [new Set<number>(), new Set<number>()] as const;
+  const cells = (pi: number, view: 0 | 1): number[] => {
+    const [b, k] = [boxes[pi]!, view * 2];
+    const out: number[] = [];
+    for (let y = Math.max(1, Math.round(b.min[1]! * 2)); y < Math.round(b.max[1]! * 2); y++)
+      for (let x = Math.round(b.min[k]! * 2); x < Math.round(b.max[k]! * 2); x++)
+        out.push(y * 4096 + x + 2048);
+    return out;
+  };
+  const views = [0, 1] as const;
+  const left: number[] = [];
+  boxes.forEach((_, pi) => {
+    if (ground[pi] || cost[pi]! < 0) return;
+    if (cost[pi]) left.push(pi);
+    else for (const v of views) for (const c of cells(pi, v)) seen[v].add(c);
+  });
+  const fills = (pi: number) =>
+    Math.max(...views.map((v) => cells(pi, v).reduce((n, c) => (seen[v].has(c) ? n : n + 1), 0)));
+  const back: number[] = [];
+  for (;;) {
+    // (At least a square metre of it, and a quarter of that for each triangle.)
+    let best = -1;
+    let most = 0.999;
+    for (const pi of left) {
+      const n = cost[pi]! <= spare ? fills(pi) : 0;
+      if (n >= 4 && n / cost[pi]! > most) [best, most] = [pi, n / cost[pi]!];
+    }
+    if (best < 0) return back;
+    back.push(best);
+    left.splice(left.indexOf(best), 1);
+    spare -= cost[best]!;
+    for (const v of views) for (const c of cells(best, v)) seen[v].add(c);
+  }
+}
+
+export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOptions = {}): BakedModel {
   const t = report.target;
   const fp = report.footprint;
   if (!t || !fp) throw new Error(`${report.id}: can't bake a model that failed its check`);
@@ -328,13 +417,14 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
   // A closed part with faces wound inside out has them turned round (`orientFaces`).
   const kept = file.parts.filter((p) => !treeParts.has(p));
   const doubled = new Set<GlbPart>();
-  const src = kept.map((p) => {
-    if (p.doubleSided && !closed(p.tris)) {
+  const oriented = kept.map((p) => orientFaces(p.tris));
+  const src = kept.map((p, i) => {
+    const o = oriented[i]!;
+    if (p.doubleSided && !o.closed) {
       const sheet = { ...p, tris: bothSides(p.tris) };
       doubled.add(sheet);
       return sheet;
     }
-    const o = orientFaces(p.tris);
     if (o.turned) return { ...p, tris: o.tris };
     // War models (phase 5): an open part's odd faces too (a tyre stack's side, a drum's face).
     const q = report.war ? orientOpen(p.tris) : o;
@@ -425,14 +515,16 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
     runs.set(u, { tx, tz, facing, near, sky });
   }
 
-  const walls = src.filter((p) => p.material === 'wall' || p.material === 'wall_alt');
+  // Its size is what stands there close up.
+  const whole = src.filter((p) => drawnIn(p, TRI_NEAR));
+  const walls = whole.filter((p) => p.material === 'wall' || p.material === 'wall_alt');
   const wb = walls.length ? boxOf(walls) : null;
   const party =
     t.kind === 'zoned' &&
     !!wb &&
     Math.abs(wb.max[0] - fp.w / 2) < 0.05 &&
     Math.abs(wb.min[0] + fp.w / 2) < 0.05;
-  const all = boxOf(src);
+  const all = boxOf(whole);
 
   const pos: number[] = [];
   const role: number[] = [];
@@ -442,7 +534,7 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
   const colors: Record<number, [number, number, number]> = {};
 
   // Each part's surface as seen from one side: a sheet's area, half a closed solid's.
-  const areas = kept.map((p) => {
+  const areas = kept.map((p, pi) => {
     let a = 0;
     const tr = p.tris;
     for (let i = 0; i < tr.length; i += 9) {
@@ -452,9 +544,9 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
       const vx = tr[i + 6]! - tr[i]!;
       const vy = tr[i + 7]! - tr[i + 1]!;
       const vz = tr[i + 8]! - tr[i + 2]!;
-      a += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+      a += hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
     }
-    return closed(tr) ? a / 2 : a;
+    return oriented[pi]!.closed ? a / 2 : a;
   });
   // What each part is, and whether the far and the skyline versions keep it.
   const info = src.map((p, pi) => {
@@ -470,23 +562,26 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
     // A window's frame stays in the distant versions as its outward face, or the wall would
     // read darker (a brick tenement's white frames are a quarter of its brightness).
     const frame = p.name === 'window_frame' && solid[pi]!;
-    const keeps = (k: typeof FAR_KEEP) =>
-      u > 0 || frame
-        ? second >= k.pane
-        : ground
-          ? // Flat on the ground: big patches, and long lines (a pitch's touchlines, a runway's).
-            second >= k.ground || (!fitting && largest >= k.line && second >= k.thin)
-          : !fitting &&
-            (second >= k.part ||
-              (largest >= k.long && second >= k.thin) ||
-              (largest * second >= k.sheet && second >= k.thin));
-    return { ext, ground, u, frame, fitting, keep: [keeps(FAR_KEEP), keeps(SKY_KEEP)] };
+    const keeps = (level: number, k: typeof FAR_KEEP) =>
+      drawnIn(p, level) &&
+      (((p.sure ?? 0) & level) !== 0 ||
+        (u > 0 || frame
+          ? second >= k.pane
+          : ground
+            ? // Flat on the ground: big patches, and long lines (a pitch's touchlines, a runway's).
+              second >= k.ground || (!fitting && largest >= k.line && second >= k.thin)
+            : !fitting &&
+              (second >= k.part ||
+                (largest >= k.long && second >= k.thin) ||
+                (largest * second >= k.sheet && second >= k.thin))));
+    return { ext, ground, u, frame, fitting, keep: [keeps(TRI_FAR, FAR_KEEP), keeps(TRI_SKY, SKY_KEEP)] };
   });
   // Whatever holds up a part that stays, stays: legs under a water tank, posts under a canopy.
   for (const level of [0, 1])
     for (let pass = 0; pass < 2; pass++)
-      src.forEach((_, pi) => {
+      src.forEach((p, pi) => {
         const me = info[pi]!;
+        if (!drawnIn(p, level ? TRI_SKY : TRI_FAR)) return;
         if (me.keep[level] || me.u > 0 || me.ground || me.fitting || me.ext[1] < 1) return;
         const b = boxes[pi]!;
         const cx = (b.min[0] + b.max[0]) / 2;
@@ -510,7 +605,9 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
 
   // The model's own ground, clear of the lot base the game draws under it (GROUND_FLOOR).
   const lift = groundLift(kept);
-  src.forEach((p, pi) => {
+  /** Triangles each part has on the skyline. */
+  const skyOf = src.map(() => 0);
+  const emit = (p: GlbPart, pi: number) => {
     const r = ROLE_INDEX.get(p.material) ?? 0;
     colors[r] ??= p.color;
     const { ext, ground, u, frame } = info[pi]!;
@@ -524,7 +621,20 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
       group.push(driven);
       flags.push(f);
       unit.push(un);
+      if (f & TRI_SKY) skyOf[pi]!++;
     };
+    const near = drawnIn(p, TRI_NEAR);
+    // The solid boxes that could hide any of its faces: those it touches.
+    const mine = boxes[pi]!;
+    const over: number[] = [];
+    for (let o = 0; o < src.length; o++) {
+      if (o === pi || !solid[o]) continue;
+      const ob = boxes[o]!;
+      let meets = true;
+      for (let k = 0; k < 3 && meets; k++)
+        meets = mine.min[k]! <= ob.max[k]! + REACH && mine.max[k]! >= ob.min[k]! - REACH;
+      if (meets) over.push(o);
+    }
     // A long window's faces, kept to cut into its runs once the part is done.
     const cut = runs.get(u);
     const pending: { v: number[]; f: number; n: [number, number, number] }[] = [];
@@ -543,7 +653,7 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
       let nx = uy * vz - uz * vy;
       let ny = uz * vx - ux * vz;
       let nz = ux * vy - uy * vx;
-      const l = Math.hypot(nx, ny, nz) || 1;
+      const l = hypot(nx, ny, nz) || 1;
       nx /= l;
       ny /= l;
       nz /= l;
@@ -552,8 +662,7 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
       // version that leaves that box out shows the face again.
       const cy = (ay + tr[i + 4]! + tr[i + 7]!) / 3;
       const covered = [false, false, false];
-      for (let o = 0; o < src.length; o++) {
-        if (o === pi || !solid[o]) continue;
+      for (const o of over) {
         const keep = info[o]!.keep;
         if (covered[0] && (covered[1] || !keep[0]) && (covered[2] || !keep[1])) continue;
         const ob = boxes[o]!;
@@ -571,13 +680,13 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
             qz <= ob.max[2] + EPS;
         }
         if (!inside) continue;
-        covered[0] = true;
+        if (drawnIn(src[o]!, TRI_NEAR)) covered[0] = true;
         if (keep[0]) covered[1] = true;
         if (keep[1]) covered[2] = true;
       }
       // Faces on the ground looking down are never seen either.
       if (ny < -0.99 && cy < 0.02) continue;
-      let f = covered[0] ? 0 : TRI_NEAR;
+      let f = covered[0] || !near ? 0 : TRI_NEAR;
       // Faces looking down stay in the distant versions: they show from a low camera (a deck
       // on a tower, the back of a solar panel), and they are what casts a part's shadow (the
       // shadow pass draws the faces turned away from the sun). Only those at the ground go.
@@ -656,28 +765,104 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
           const vx = t[6]! - t[0]!;
           const vy = t[7]! - t[1]!;
           const vz = t[8]! - t[2]!;
-          if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 2e-6) continue;
+          if (hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 2e-6) continue;
           put(t, 0, e.f, e.unit);
         }
-  });
+  };
+  src.forEach(emit);
+  const skyline = () => skyOf.reduce((s, n) => s + n, 0);
+  // (Made again after each change: a part gone may uncover a face of another, or leave what it carried behind.)
+  const again = () => {
+    for (const list of [pos, role, group, flags, unit]) list.length = 0;
+    skyOf.fill(0);
+    src.forEach(emit);
+  };
+  if (options.skyline !== undefined && skyline() > options.skyline) {
+    // Over its budget: the parts that show least for what they cost go first. Fittings before what gives it its
+    // shape, that before its lights; never the largest of its walls, the largest of its roofs, or what is tallest,
+    // nor any part that is a sixth of all there is to see (a wing, a drum, a shop's giant fish) or that makes its
+    // outline from above: a building all of such parts stays over.
+    const shape = (p: GlbPart, pi: number) =>
+      p.material === 'wall' ||
+      p.material === 'wall_alt' ||
+      p.material === 'roof' ||
+      ((p.sure ?? 0) & TRI_SKY) !== 0 ||
+      info[pi]!.ground ||
+      (solid[pi]! && info[pi]!.ext[1] >= SKY_KEEP.part);
+    const most = (what: (p: GlbPart) => boolean, of: (pi: number) => number) =>
+      src.reduce((m, p, pi) => (skyOf[pi] && what(p) && (m < 0 || of(pi) > of(m)) ? pi : m), -1);
+    const kept = [
+      most(
+        (p) => p.material === 'wall' || p.material === 'wall_alt',
+        (pi) => areas[pi]!,
+      ),
+      most(
+        (p) => p.material === 'roof',
+        (pi) => areas[pi]!,
+      ),
+      most(
+        () => true,
+        (pi) => boxes[pi]!.max[1],
+      ),
+    ];
+    const all = src.reduce((s, _, pi) => (skyOf[pi] && !info[pi]!.ground ? s + areas[pi]! : s), 0);
+    src.forEach((_, pi) => {
+      if (skyOf[pi] && !info[pi]!.ground && areas[pi]! > all / 6) kept.push(pi);
+    });
+    for (const [end, k] of [
+      ['min', 0],
+      ['min', 2],
+      ['max', 0],
+      ['max', 2],
+    ] as const) {
+      const out = (pi: number) => (end === 'min' ? -boxes[pi]!.min[k]! : boxes[pi]!.max[k]!);
+      const far = most((p) => !info[src.indexOf(p)]!.ground, out);
+      if (far >= 0 && out(far) > Math.max(...kept.filter((pi) => pi >= 0).map(out)) + 0.5) kept.push(far);
+    }
+    const turn = (pi: number) => (info[pi]!.u > 0 ? 2 : shape(src[pi]!, pi) ? 1 : 0);
+    const least = src.flatMap((_, pi) => (skyOf[pi] && !kept.includes(pi) ? [pi] : []));
+    least.sort((a, b) => turn(a) - turn(b) || areas[a]! / skyOf[a]! - areas[b]! / skyOf[b]! || a - b);
+    const gone: [part: number, cost: number][] = [];
+    while (least.length && skyline() > options.skyline) {
+      for (let over = skyline() - options.skyline; over > 0 && least.length;) {
+        const pi = least.shift()!;
+        info[pi]!.keep[1] = false;
+        gone.push([pi, skyOf[pi]!]);
+        over -= skyOf[pi]!;
+      }
+      again();
+    }
+    // The last to go may have been far dearer than what was wanted: whatever still fits comes back.
+    for (const [pi, cost] of gone.reverse()) {
+      if (skyline() + cost > options.skyline) continue;
+      info[pi]!.keep[1] = true;
+      again();
+      if (skyline() <= options.skyline) continue;
+      info[pi]!.keep[1] = false;
+      again();
+    }
+  }
+
+  if (options.skyline !== undefined && skyline() < options.skyline) {
+    // Under it: what is left goes to its outline, the parts that fill most of it for what they cost.
+    const back = outlineParts(
+      boxes,
+      src.map((p, pi) =>
+        skyOf[pi]
+          ? 0
+          : drawnIn(p, TRI_SKY) && info[pi]!.u === 0 && !info[pi]!.fitting
+            ? p.tris.length / 9
+            : -1,
+      ),
+      src.map((_, pi) => info[pi]!.ground),
+      options.skyline - skyline(),
+    );
+    for (const pi of back) info[pi]!.keep[1] = true;
+    if (back.length) again();
+  }
 
   // Weld equal corners so the shipped data is small; normals are rebuilt from the winding.
-  const index = new Uint32Array(pos.length / 3);
-  const unique: number[] = [];
-  const seen = new Map<string, number>();
-  for (let i = 0; i < pos.length; i += 3) {
-    const x = Math.round(pos[i]! * 1000) / 1000;
-    const y = Math.round(pos[i + 1]! * 1000) / 1000;
-    const z = Math.round(pos[i + 2]! * 1000) / 1000;
-    const key = `${x},${y},${z}`;
-    let v = seen.get(key);
-    if (v === undefined) {
-      v = unique.length / 3;
-      seen.set(key, v);
-      unique.push(x, y, z);
-    }
-    index[i / 3] = v;
-  }
+  const { index, unique } = weld(pos);
 
   // Civic sites: what is built on, a bit per square metre (a part's whole bounding box counts),
   // and what is kept clear.
@@ -694,8 +879,9 @@ export function bakeModel(file: GlbFile, report: ModelReport, options: { runs?: 
       for (let r = r0; r <= r1; r++)
         for (let c = c0; c <= c1; c++) into[(r * cols + c) >> 3]! |= 1 << ((r * cols + c) & 7);
     };
-    src.forEach((_, pi) => {
+    src.forEach((p, pi) => {
       const b = boxes[pi]!;
+      if (!drawnIn(p, TRI_NEAR)) return;
       // Buildings and machinery; an annex may stand on a hedge, a kerb or a low wall.
       if (b.max[1] > 2.2 && !info[pi]!.ground) mark(b.min[0], b.min[2], b.max[0], b.max[2]);
     });

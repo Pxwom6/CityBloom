@@ -1,4 +1,7 @@
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
+import { normaliseName } from './parts';
+
+export { normaliseName };
 
 /**
  * A small GLB (binary glTF 2.0) reader for hand-made building models (phase 3). It runs at build
@@ -22,6 +25,13 @@ export interface GlbPart {
   doubleSided: boolean;
   /** Triangles in model space, nine floats each, wound counter-clockwise seen from outside. */
   tris: Float32Array;
+  /**
+   * The versions it may be drawn in (`TRI_NEAR`, `TRI_FAR`, `TRI_SKY`): the kit's stand-ins for a piece seen
+   * from far off, and the piece they stand in for. Every one when left out, as in any file.
+   */
+  on?: number;
+  /** It stays in those however small it is (a shop's giant fruit). */
+  sure?: number;
 }
 
 export interface GlbFile {
@@ -54,15 +64,6 @@ export class GlbError extends Error {}
 const MAGIC = 0x46546c67;
 const JSON_CHUNK = 0x4e4f534a;
 const BIN_CHUNK = 0x004e4942;
-
-/** Lower case, trimmed, without the numeric suffixes exporters add to repeated names. */
-export function normaliseName(s: string | undefined): string {
-  return (s ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s.:_-]*\d+$/, '')
-    .replace(/\s+/g, '_');
-}
 
 interface Accessor {
   bufferView?: number;

@@ -10,7 +10,8 @@
 // speed; `heavy` is the whole city at night at 3× with a tornado on screen (SPEC-3's frame budget).
 // `battle` (M37, a war city such as `battlebench.ts city.gz --guards --dome --save war.gz` keeps)
 // stages the heaviest raid the test API can (`--battle robot|max`: the giant robot and 23 units, or
-// 24 of the heaviest) and follows it, under the dome when the city has one. `--vm` runs headless in
+// 24 of the heaviest) and follows it, under the dome when the city has one. `--headless` draws on this Mac's graphics
+// without a window, when its owner is at it, and `--port` serves it elsewhere. `--vm` runs headless in
 // Playwright's Chromium on SwiftShader (the cloud VM): frame times mean nothing there, but draw
 // calls, triangles and the game's own work per frame do.
 // `battle+map` stages the same force as a live battle (the test builds' one-page stand-in for the room,
@@ -46,6 +47,7 @@ const dist = flag('dist', 'dist-test');
 const init = flag('init', null);
 const battleKind = flag('battle', 'robot');
 const vm = argv.includes('--vm');
+const headless = argv.includes('--headless');
 if (shots) mkdirSync(shots, { recursive: true });
 mkdirSync(dirname(out), { recursive: true });
 
@@ -56,7 +58,7 @@ const PRESETS = {
   medium: { quality: 'medium', shadows: true, drawDistance: 'medium' },
   high: { quality: 'high', shadows: true, drawDistance: 'medium' },
 };
-const PORT = 4196;
+const PORT = Number(flag('port', '4196'));
 const server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', String(PORT), '--strictPort'], {
   stdio: 'ignore',
   detached: true,
@@ -120,19 +122,27 @@ try {
     const browser = await chromium.launch(
       vm
         ? { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] }
-        : {
-            channel: 'chrome',
-            headless: false,
-            args: [
-              '--disable-gpu-vsync',
-              '--disable-frame-rate-limit',
-              '--window-size=1512,945',
-              '--window-position=0,0',
-            ],
-          },
+        : headless
+          ? { args: ['--use-angle=metal', '--disable-gpu-vsync', '--disable-frame-rate-limit'] }
+          : {
+              channel: 'chrome',
+              headless: false,
+              args: [
+                '--disable-gpu-vsync',
+                '--disable-frame-rate-limit',
+                '--window-size=1512,945',
+                '--window-position=0,0',
+              ],
+            },
     );
     try {
-      const page = await browser.newPage({ viewport: vm ? { width: 1280, height: 800 } : null });
+      const page = await browser.newPage(
+        vm
+          ? { viewport: { width: 1280, height: 800 } }
+          : headless
+            ? { viewport: { width: 1512, height: 858 }, deviceScaleFactor: 2 }
+            : { viewport: null },
+      );
       page.on('console', (m) => m.type() === 'error' && console.log('console error:', m.text()));
       // The whole preset, as the settings screen and the first-launch check apply it.
       await page.addInitScript(

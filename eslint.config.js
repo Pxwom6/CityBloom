@@ -36,7 +36,7 @@ const DETERMINISM = {
     ...DMATH_ONLY.map((property) => ({
       object: 'Math',
       property,
-      message: `Math.${property} may differ between browsers: use DMath from src/sim/dmath.ts`,
+      message: `Math.${property} may differ between browsers: use DMath from src/sim/dmath.ts (or src/models/maths.ts)`,
     })),
     {
       property: 'toLocaleString',
@@ -134,8 +134,14 @@ export default tseslint.config(
     },
   },
   {
-    // Balancing data feeds the sim too: the same deterministic maths (phase 4).
-    files: ['src/data/**/*.ts'],
+    // Balancing data feeds the sim too: the same deterministic maths (phase 4). And a kit building made on a
+    // player's device must be the build's own, to the bit (src/models/maths.ts).
+    files: [
+      'src/data/**/*.ts',
+      'src/models/kit/**/*.ts',
+      'src/models/recipes/**/*.ts',
+      'src/models/{bake,codec,maths,parts}.ts',
+    ],
     rules: {
       'no-restricted-properties': ['error', ...DETERMINISM.properties],
       'no-restricted-syntax': ['error', ...DETERMINISM.syntax],

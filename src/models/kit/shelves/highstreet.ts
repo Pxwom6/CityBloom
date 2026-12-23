@@ -1,3 +1,4 @@
+import { asin, cos, hypot, sin, tan } from '../../maths';
 import {
   box,
   cap,
@@ -42,7 +43,7 @@ const SHINY = ['metal', 'sign', 'trim', 'awning', 'accent', 'wood', 'roof'] as c
 const once = (p: P2[]): P2[] =>
   p.filter((a, i) => {
     const b = p[(i + p.length - 1) % p.length]!;
-    return p.length < 2 || Math.hypot(a[0] - b[0], a[1] - b[1]) > 1e-6;
+    return p.length < 2 || hypot(a[0] - b[0], a[1] - b[1]) > 1e-6;
   });
 
 /** The part of a convex outline between two lines square to an axis (0 across, 1 up). */
@@ -638,10 +639,10 @@ function bow(w: number, out: number, n: number): P2[] {
   const x = w / 2;
   const o = Math.min(out, x);
   const R = (x * x + o * o) / (2 * o);
-  const half = Math.asin(Math.min(1, x / R));
+  const half = asin(Math.min(1, x / R));
   return Array.from({ length: n + 1 }, (_, i): P2 => {
     const a = half - (2 * half * i) / n;
-    return [R * Math.sin(a), i === 0 || i === n ? 0 : R - o - R * Math.cos(a)];
+    return [R * sin(a), i === 0 || i === n ? 0 : R - o - R * cos(a)];
   });
 }
 
@@ -678,7 +679,7 @@ export const bowFront = piece({
     const storey = o.h / storeys;
     for (let i = 0; i < o.flats; i++) {
       const [a, b] = [way[i]!, way[i + 1]!];
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const l = hypot(b[0] - a[0], b[1] - a[1]);
       const out: P2 = [(a[1] - b[1]) / l, (b[0] - a[0]) / l];
       const w = Math.min(o.ww, l - 0.3);
       if (w < 0.4) continue;
@@ -847,7 +848,7 @@ export const passageRoof = piece({
         for (const q of [0.5, 1, 1.5]) {
           const [c, u] = cosSin(q);
           const tip: P2 = [c * o.w * 0.44, u * o.rise * 0.9];
-          const l = Math.hypot(...tip);
+          const l = hypot(...tip);
           const [ax, ay] = [(-tip[1] / l) * 0.09, (tip[0] / l) * 0.09];
           const bar: P2[] = [
             [ax, Math.max(0, ay)],
@@ -906,7 +907,7 @@ export const grandDome = piece({
       return [i === K ? 0 : c * R * 0.96, y0 + s * o.h];
     });
     m.part('dome', o.skin, (t) => lathe(t, ring, n));
-    const flat2 = R * Math.tan(Math.PI / n);
+    const flat2 = R * tan(Math.PI / n);
     const over = offset(ring, -0.08, false).map(([r, y]) => [Math.max(0, r), y] as P2);
     for (let k = 0; k < n; k++) {
       // The drum's flats look at the axes, the ribs run up the corners between them.
@@ -927,7 +928,7 @@ export const grandDome = piece({
         );
       if (!o.ribs) continue;
       const [cx, cz] = cosSin(((k + 0.5) * 4) / n);
-      const corner = 1 / Math.cos(Math.PI / n);
+      const corner = 1 / cos(Math.PI / n);
       m.part('dome_rib', o.rib, (t) => {
         const w = Math.min(0.17, R * 0.06);
         const at = ([r, y]: P2, s: number): V3 => [cx * r * corner - cz * s, y, cz * r * corner + cx * s];
@@ -1345,7 +1346,7 @@ export const roundHall = piece({
         n,
       ),
     );
-    const side = 2 * o.r * Math.tan(Math.PI / n);
+    const side = 2 * o.r * tan(Math.PI / n);
     const [w, h] = [side * 0.74, o.h * 0.86];
     for (let k = 0; k < n; k++) {
       const [fx, fz] = cosSin((k * 4) / n);
@@ -1428,7 +1429,7 @@ export const roundRoof = piece({
         n,
       ),
     );
-    const half = k * Math.tan(Math.PI / n);
+    const half = k * tan(Math.PI / n);
     for (let i = 0; i < n; i++) {
       const [fx, fz] = cosSin((i * 4) / n);
       facing(m, [fx * k, fz * k], [fx, fz], (flat) =>
@@ -1443,7 +1444,7 @@ export const roundRoof = piece({
     if (o.ribs !== 'none')
       for (let i = 0; i < n; i++) {
         const [cx, cz] = cosSin(((i + 0.5) * 4) / n);
-        const corner = 1 / Math.cos(Math.PI / n);
+        const corner = 1 / cos(Math.PI / n);
         for (const line of [lower, upper]) {
           const over = offset(line, -0.1, false).map(([r, h]) => [Math.max(0, r), h] as P2);
           // Its ends lie on the roof itself.
@@ -1737,7 +1738,7 @@ export const sweepBlock = piece({
     );
     // Run on past the walls at the slope it has there.
     const run = (a: P2, b: P2): P2 => {
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const l = hypot(b[0] - a[0], b[1] - a[1]) || 1;
       return [b[0] + ((b[0] - a[0]) * o.eave) / l, b[1] + ((b[1] - a[1]) * o.eave) / l];
     };
     const under = o.eave ? [run(line[1]!, line[0]!), ...line, run(line[5]!, line[6]!)] : line;

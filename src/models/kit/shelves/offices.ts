@@ -1,3 +1,4 @@
+import { cos, hypot, sin, tan } from '../../maths';
 import type { Role } from '../../spec';
 import {
   box,
@@ -62,7 +63,7 @@ const along = (a: V3, b: V3, k: number): V3 => [
   a[1] + (b[1] - a[1]) * k,
   a[2] + (b[2] - a[2]) * k,
 ];
-const far = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+const far = (a: V3, b: V3) => hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 
 /** Which way a face looks. */
 function looks(f: Face): V3 {
@@ -352,7 +353,7 @@ function ledge(m: Maker, ring: readonly P2[], y: number, h: number, out: number,
     m.part('cornice', skin, (t) =>
       quad(t, [d[0], foot, d[1]], [c[0], foot, c[1]], [c[0], y + h, c[1]], [d[0], y + h, d[1]]),
     );
-    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7);
+    const n = Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 7);
     const at = (p: P2, q: P2, f: number, up: number): V3 => [
       p[0] + (q[0] - p[0]) * f,
       up,
@@ -480,7 +481,7 @@ export const officeFloors = piece({
       const n = looks(f);
       if (!looksOn(n, o.on)) continue;
       const flat = Math.max(Math.abs(n[0]), Math.abs(n[2]));
-      const slope = Math.hypot(n[0], n[2]) || 1;
+      const slope = hypot(n[0], n[2]) || 1;
       const corner = o.corner !== 'tube' && flat / slope < 0.99;
       if (corner) {
         if (!o.corners) continue;
@@ -787,7 +788,7 @@ export const brokenTop = piece({
 
 /** A round lid lying on a slope, its middle at `at`, looking along `n`. */
 function lid(t: Tris, at: V3, n: V3, r: number, thick: number, sides: number): void {
-  const l = Math.hypot(n[0], n[1], n[2]) || 1;
+  const l = hypot(n[0], n[1], n[2]) || 1;
   const w: V3 = [n[0] / l, n[1] / l, n[2] / l];
   const h: V3 = Math.abs(w[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
   const cross = (p: V3, q: V3): V3 => [
@@ -796,7 +797,7 @@ function lid(t: Tris, at: V3, n: V3, r: number, thick: number, sides: number): v
     p[0] * q[1] - p[1] * q[0],
   ];
   const a = cross(h, w);
-  const la = Math.hypot(...a);
+  const la = hypot(...a);
   const u: V3 = [a[0] / la, a[1] / la, a[2] / la];
   const v = cross(w, u);
   const ring = (R: number, o: number): V3[] =>
@@ -947,7 +948,7 @@ export const filling = piece({
     const edge: { p: P2; y: number }[] = [];
     line.forEach((a, i) => {
       const b = line[(i + 1) % 4]!;
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const l = hypot(b[0] - a[0], b[1] - a[1]);
       const n = Math.max(2, Math.round(l / 2.6));
       const out: P2 = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
       for (let k = 0; k < n; k++) {
@@ -1117,8 +1118,8 @@ export const greatWheel = piece({
       // A strip of light to each flat of the rim.
       for (let i = 0; i < n; i++) {
         const [c, q] = cosSin((i * 4) / n);
-        const R = o.r * Math.cos(Math.PI / n) - thick * 0.5;
-        const [e, l] = [thick * 0.28, R * Math.tan(Math.PI / n) * 0.62];
+        const R = o.r * cos(Math.PI / n) - thick * 0.5;
+        const [e, l] = [thick * 0.28, R * tan(Math.PI / n) * 0.62];
         const at = (a: number, b: number): V3 => [
           c * (R + a * e) - q * b * l,
           hub + q * (R + a * e) + c * b * l,
@@ -1248,7 +1249,7 @@ export const dish = piece({
   },
   build(o, m) {
     const n: V3 = [0, o.up, -1];
-    const l = Math.hypot(...n);
+    const l = hypot(...n);
     const w: V3 = [0, n[1] / l, n[2] / l];
     const u: V3 = [-1, 0, 0];
     const v: V3 = [0, -w[2], w[1]];
@@ -1590,7 +1591,7 @@ export const paperRoll = piece({
     const from = -1 - 0.62;
     for (let i = 0; i <= n; i++) {
       const [c, s] = cosSin(from + (i * 4) / n);
-      const R = (o.r + o.layer * (1 - i / n)) / Math.cos(Math.PI / n);
+      const R = (o.r + o.layer * (1 - i / n)) / cos(Math.PI / n);
       ring.push([c * R, s * R]);
     }
     const line = plan(ring);
@@ -2144,7 +2145,7 @@ export const crownPoints = piece({
     ring.forEach((_, i) => {
       const k = (i + 1) % ring.length;
       const [a, b, c, d] = [out[i]!, out[k]!, top[k]!, top[i]!];
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const l = hypot(b[0] - a[0], b[1] - a[1]);
       const side = l > Math.min(o.cut, o.w * 0.4, o.d * 0.4) * 1.45;
       const n = side ? o.n : 1;
       const at = (p: P2, q: P2, f: number, y: number): V3 => [p[0] + (q[0] - p[0]) * f, y, p[1] + (q[1] - p[1]) * f]; // prettier-ignore
@@ -2155,7 +2156,7 @@ export const crownPoints = piece({
         const deep = 0.6;
         // Its foot has thickness, its tip none.
         const inn = (v: V3): V3 => {
-          const r = Math.hypot(v[0], v[2]) || 1;
+          const r = hypot(v[0], v[2]) || 1;
           return [v[0] * (1 - deep / r), v[1], v[2] * (1 - deep / r)];
         };
         m.part('crown_point', o.skin, (t) => {
@@ -2478,8 +2479,8 @@ export const egg = piece({
     // An egg's outline: fuller below the middle, cut off where it sits.
     const at = (k: number): P2 => {
       const a = (o.sunk + (1 - o.sunk) * k) * Math.PI;
-      const w = Math.sin(a) * (1 + 0.16 * Math.cos(a));
-      return [w, (1 - Math.cos(a)) / 2];
+      const w = sin(a) * (1 + 0.16 * cos(a));
+      return [w, (1 - cos(a)) / 2];
     };
     const y0 = at(0)[1];
     const pts = Array.from({ length: o.rings + 1 }, (_, i) => at(i / o.rings));

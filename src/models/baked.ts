@@ -87,6 +87,11 @@ export interface BakedModel {
   pits?: number[];
   /** Triangles in the file, drawn near, and drawn far. */
   counts: { file: number; near: number; far: number; sky: number };
+  /**
+   * A kit building whose triangles aren't here yet (its recipe is: src/client/designs.ts). All the rest of it
+   * is, but for its markers and its site's bitmaps, so whoever wears it already knows in what paint.
+   */
+  waiting?: true;
 }
 
 /** Groups whose parts the game moves, scales or holds back as one. */

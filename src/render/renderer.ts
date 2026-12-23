@@ -33,6 +33,7 @@ import { RoadRenderer } from './roads';
 import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
 import { BuildingRenderer, buildingYaw } from './buildings';
+import type { Looks } from './buildingLooks';
 import type { ModelData } from './assets/builder';
 import { CivicRenderer } from './civics';
 import { VehicleRenderer } from './vehicles';
@@ -144,6 +145,22 @@ const NO_BOMB: AtomStats = {
 };
 const NO_FIGHTERS: readonly Fighter[] = [];
 
+/** Where a lot or site is, and how far it reaches. */
+interface Ground {
+  x: number;
+  z: number;
+  r: number;
+}
+const siteOf = (c: { x: number; z: number; def: string }): Ground => {
+  const d = CIVIC.get(c.def);
+  return { x: c.x, z: c.z, r: d ? Math.hypot(d.w, d.d) / 2 : 0 };
+};
+const lotOf = (b: { x: number; z: number; w: number; d: number }): Ground => ({
+  x: b.x,
+  z: b.z,
+  r: (Math.hypot(b.w, b.d) * CELL) / 2,
+});
+
 export class GameRenderer {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -243,6 +260,8 @@ export class GameRenderer {
   constructor(
     readonly canvas: HTMLCanvasElement,
     readonly world: ClientWorld,
+    /** The looks its buildings wear, when they are chosen already (the page brings their models first). */
+    looks?: Looks,
   ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -269,7 +288,7 @@ export class GameRenderer {
     this.scene.add(this.roads.group);
     this.zones = new ZoneRenderer(world);
     this.scene.add(this.zones.group);
-    this.buildings = new BuildingRenderer(world, this.terrain.uniforms, this.weather.uniforms);
+    this.buildings = new BuildingRenderer(world, this.terrain.uniforms, this.weather.uniforms, looks);
     this.scene.add(this.buildings.group);
     this.civics = new CivicRenderer(world, this.buildings.lodMaterials);
     this.scene.add(this.civics.group);
@@ -427,20 +446,7 @@ export class GameRenderer {
     for (const [o, name] of named) o.name = name;
     // Trees by buildings (the forest's under them, a hand-made model's garden trees): every
     // tree region the lot or site touches is rebuilt when it changes, moves or goes.
-    const touch = (at: { x: number; z: number; r: number }) => {
-      for (const [dx, dz] of [
-        [0, 0],
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1],
-      ] as const)
-        this.treePoints.push({ x: at.x + dx * at.r, z: at.z + dz * at.r });
-    };
-    const siteOf = (c: { x: number; z: number; def: string }) => {
-      const d = CIVIC.get(c.def);
-      return { x: c.x, z: c.z, r: d ? Math.hypot(d.w, d.d) / 2 : 0 };
-    };
+    const touch = (at: Ground) => this.touchTrees(at);
     const sites = new Map<number, { x: number; z: number; r: number }>();
     for (const c of world.civics.values()) sites.set(c.id, siteOf(c));
     world.onCivics((changed, removed) => {
@@ -459,11 +465,6 @@ export class GameRenderer {
         if (was) touch(was);
         sites.delete(id);
       }
-    });
-    const lotOf = (b: { x: number; z: number; w: number; d: number }) => ({
-      x: b.x,
-      z: b.z,
-      r: (Math.hypot(b.w, b.d) * CELL) / 2,
     });
     const lots = new Map<number, { x: number; z: number; r: number }>();
     for (const b of world.buildings.values()) lots.set(b.id, lotOf(b));
@@ -664,6 +665,27 @@ export class GameRenderer {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** The trees on and round a lot or site are planted again. */
+  private touchTrees(at: Ground): void {
+    for (const [dx, dz] of [
+      [0, 0],
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ] as const)
+      this.treePoints.push({ x: at.x + dx * at.r, z: at.z + dz * at.r });
+  }
+
+  /**
+   * Kit buildings were made that something here stood waiting for: it is drawn again, garden trees and all.
+   * `all`: some can't be made at all, so every building chooses its look again.
+   */
+  modelsCame(all = false): void {
+    for (const b of this.buildings.modelsCame(all)) this.touchTrees(lotOf(b));
+    for (const c of this.civics.modelsCame(all)) this.touchTrees(siteOf(c));
   }
 
   /** Build every building mesh the view needs now, rather than a chunk a frame (tests, screenshots). */

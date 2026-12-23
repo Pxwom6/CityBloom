@@ -27,7 +27,8 @@ import { MapEditor } from './client/editor';
 import { mapFromGenerator, type MapData } from './sim/terrain/customMap';
 import { AudioEngine } from './audio/engine';
 import { loadSettings } from './client/settings';
-import { loadModels } from './client/models';
+import { designs, loadModels, whenModelsCome } from './client/models';
+import { likelyWorn, Looks, worn } from './render/buildingLooks';
 import { justUpdated } from './client/pwa';
 import { AppInstall } from './client/install';
 import type { Difficulty, GameOptions } from './sim/state';
@@ -242,6 +243,8 @@ async function boot(): Promise<void> {
   bootStep(1);
   const params = new URLSearchParams(location.search);
   // The hand-made building models download while the city is made, opened or fetched from a room.
+  // (Test builds may have the kit's buildings made as slowly as a phone would.)
+  if (IS_TEST_BUILD) designs.slow = Number(localStorage.getItem('citybloom.designSlow')) || 1;
   const models = loadModels();
   // Without a city to open, show the main menu over a backdrop map. An invite carries a room's code
   // and, for a room in a player's browser, its key (F2).
@@ -402,6 +405,8 @@ async function boot(): Promise<void> {
                 ? await shippedSave('demo.citybloom')
                 : null;
   bootStep(2);
+  // The kit's buildings this city is likely to wear are made while the sim opens it.
+  if (found) void models.then(() => designs.expect(likelyWorn(found.state)));
   const opened =
     found &&
     (await client.load(found, IS_TEST_BUILD).catch((err: unknown) => {
@@ -458,6 +463,9 @@ async function boot(): Promise<void> {
   bootStep(3);
   const world = new ClientWorld(snap);
   await models;
+  // Every building's look is chosen now, and what it wears is here before any of it is on show.
+  const looks = new Looks(world);
+  const wearing = designs.bring(worn(world, looks));
   const atMenu = menu || !!joinError;
   const town = atMenu ? null : await TOWN.within(TOWN_DEADLINE);
   if (!atMenu && !town) throw new NotDownloaded('The city’s page');
@@ -475,9 +483,11 @@ async function boot(): Promise<void> {
   const came = await Promise.all(now.map((part) => part.within(editing ? TOWN_DEADLINE : PART_DEADLINE)));
   if (editing && !came.at(-1)) throw new NotDownloaded('The map editor');
   bootStep(4);
+  await wearing;
   await bootDrawn();
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
-  const renderer = new GameRenderer(canvas, world);
+  const renderer = new GameRenderer(canvas, world, looks);
+  whenModelsCome((all) => renderer.modelsCame(all));
   const game = new Game(client, world, renderer, install);
   if (town) game.bringTown(town);
   else wearKeptLooks();
@@ -835,6 +845,9 @@ async function boot(): Promise<void> {
   requestAnimationFrame(loop);
   document.getElementById('boot')?.classList.add('hidden');
   if (!atMenu) void bringTheRest();
+  // The kit's buildings this city doesn't wear are made behind it, but not while a first launch times its frames.
+  const behind = () => void (game.graphicsCheck ? setTimeout(behind, 500) : designs.rest());
+  setTimeout(behind, REST_AFTER);
 }
 
 /** The game can't start: the loading screen says why, with a button to try again (both in index.html). */

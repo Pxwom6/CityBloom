@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import type { BakedModel } from '../../models/baked';
 
 /**
  * Procedural model builder. Local space: x along the road (width), z away from the road (the front
@@ -29,6 +30,8 @@ export interface ModelData {
   stacks?: Float32Array;
   /** The hand-made design this was built from (its file name without .glb). */
   hand?: string;
+  /** Designs it was drawn without, for they weren't made yet: once they are, it is stale (`assets`). */
+  waiting?: readonly BakedModel[];
   /**
    * Per triangle: 1 if it casts a shadow worth drawing (M26). Without it, every triangle does
    * but lit panes and what lies flat on the ground.

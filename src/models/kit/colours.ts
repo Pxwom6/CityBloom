@@ -1,4 +1,5 @@
-import type { Role } from '../spec';
+import { DMath } from '../../sim/dmath';
+import type { Role } from '../roles';
 
 /**
  * The kit's colours by plain name, from the style reference sheet and the game's own palettes. A recipe
@@ -68,6 +69,9 @@ export const COLOURS = {
   blue: '#2f86c9',
   green: '#3aa876',
   yellow: '#ffcf3f',
+  // For the factories, kept as they are.
+  copper: '#c9753f',
+  cocoa: '#5c3a2a',
 } as const;
 export type Colour = keyof typeof COLOURS;
 
@@ -94,12 +98,16 @@ export const USUAL: Record<Role, Colour> = {
   light: 'yellow',
 };
 
+/** The colour a recipe gives a role. */
+export const colourOf = (r: { paint?: Partial<Record<Role, Colour>> }, role: Role): Colour =>
+  r.paint?.[role] ?? USUAL[role];
+
 /** A colour as glTF wants it: linear red, green and blue, 0–1, to four places (the same everywhere). */
 export function linear(c: Colour): [number, number, number] {
   const n = parseInt(COLOURS[c].slice(1), 16);
   return [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
     const s = v / 255;
-    const l = s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    const l = s <= 0.04045 ? s / 12.92 : DMath.pow((s + 0.055) / 1.055, 2.4);
     return Math.round(l * 1e4) / 1e4;
   }) as [number, number, number];
 }

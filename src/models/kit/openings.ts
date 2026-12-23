@@ -1,4 +1,6 @@
-import type { Role } from '../spec';
+import { TRI_FAR } from '../baked';
+import { asin, cos, sin } from '../maths';
+import type { Role } from '../roles';
 import { box, cap, loft, offset, plan, prismX, prismY, quad, type P2, type Tris, type V3 } from './geometry';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from './piece';
 
@@ -31,10 +33,10 @@ export function opening(w: number, h: number, top: string): P2[] {
   ];
   // The arch is the part of a circle through both springings and its crown.
   const R = (x * x + rise * rise) / (2 * rise);
-  const half = Math.asin(Math.min(1, x / R));
+  const half = asin(Math.min(1, x / R));
   for (let i = 0; i <= n; i++) {
     const a = half - (2 * half * i) / n;
-    out.push([R * Math.sin(a), h - R + R * Math.cos(a)]);
+    out.push([R * sin(a), h - R + R * cos(a)]);
   }
   return out;
 }
@@ -63,8 +65,24 @@ export function frame(
     else if (o.style === 'thin') loft(t, [ring(p, 0, 0), ring(p, -o.wide, -GLASS)]);
     else cap(t, ring(p, 0, -GLASS + 0.03), [0, 0, -1]);
   });
-  return offset(p, -o.wide);
+  const glass = offset(p, -o.wide);
+  const across = (k: 0 | 1) => Math.max(...glass.map((q) => q[k])) - Math.min(...glass.map((q) => q[k]));
+  if (Math.min(across(0), across(1)) < SEEN) return glass;
+  // From afar a flat card behind the glass stands in for the frame, two triangles for a square window, and all it
+  // holds stays with it. (Flat on the wall it matches the frame better than brought forward to its edge; a shop's
+  // surround is big enough to be drawn from afar as it is.)
+  if (o.name.endsWith('_frame'))
+    m.only(
+      TRI_FAR,
+      () => m.part('window_card', o.role, (t) => cap(t, ring(p, 0, -GLASS + 0.03), [0, 0, -1])),
+      true,
+    );
+  m.holds(glass);
+  return glass;
 }
+
+/** Glass (or a door's leaf) smaller than this (m) is nothing from afar, and its frame with it. */
+const SEEN = 0.3;
 
 /** A flat pane over an outline, `z` in front of the wall. */
 export function pane(m: Maker, line: readonly P2[], name: string, role: Role, z = GLASS): void {
@@ -188,7 +206,7 @@ export const roundWindow = piece({
     const n = o.r > 1 ? 10 : 8;
     for (let i = 0; i < n; i++) {
       const a = ((i + 0.5) * 2 * Math.PI) / n;
-      line.push([Math.cos(a) * o.r, Math.sin(a) * o.r]);
+      line.push([cos(a) * o.r, sin(a) * o.r]);
     }
     m.in('window', () => {
       const glass = frame(m, line, {
@@ -596,13 +614,15 @@ export const porch = piece({
         m.part('step', o.floor, (t) => box(t, -x * 0.55, x * 0.55, 0, h, z - 0.35, z, ['z+', 'y-']));
       }
     }
-    for (const s of [-1, 1])
-      m.part('porch_post', 'trim', (t) =>
-        box(t, s * (x - 0.16) - 0.13, s * (x - 0.16) + 0.13, o.step, o.h, -o.out + 0.05, -o.out + 0.31, [
-          'y+',
-          'y-',
-        ]),
-      );
+    m.stay(() => {
+      for (const s of [-1, 1])
+        m.part('porch_post', 'trim', (t) =>
+          box(t, s * (x - 0.16) - 0.13, s * (x - 0.16) + 0.13, o.step, o.h, -o.out + 0.05, -o.out + 0.31, [
+            'y+',
+            'y-',
+          ]),
+        );
+    });
     m.part('porch_beam', 'trim', (t) =>
       box(t, -x - 0.05, x + 0.05, o.h, o.h + 0.25, -o.out - 0.05, 0, ['z+']),
     );

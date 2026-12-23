@@ -469,9 +469,13 @@ export function truckCosts(sim: Sim, g: RoadGraph, costs: Float64Array): Float64
     if (sid < 0) continue; // a ferry crossing (City Life)
     let b = inside.get(sid);
     if (b === undefined) {
-      const c = sim.net.curve(sid);
-      const p = c.pointAt(c.length / 2);
-      b = banned.has(districtAt(cells, p.x, p.z));
+      b = false;
+      // (A road taken up, split or upgraded while the round was under way is in its graph still, and nowhere else.)
+      if (sim.state.net.segments.has(sid)) {
+        const c = sim.net.curve(sid);
+        const p = c.pointAt(c.length / 2);
+        b = banned.has(districtAt(cells, p.x, p.z));
+      }
       inside.set(sid, b);
     }
     if (b) out[k] = costs[k]! * DISTRICT.truckBan;

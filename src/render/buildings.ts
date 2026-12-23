@@ -226,9 +226,10 @@ ${clip ? 'if (vWorldPos.y > vClip) discard;' : ''}
 if (lodHidden(vWorldPos, gl_FragCoord.xy)) discard;
 #endif
 diffuseColor.rgb *= vTint;
-// A window from afar: its glass, and its frame round it.
+// A window from afar: its glass, and its frame round it. (The near version has frames of its own.)
 float frame = 0.0;
 vec3 frameFacing = vec3(0.0);
+#if LOD_LEVEL != 1
 {
   vec3 px = dFdx(vWorldPos);
   vec3 py = dFdy(vWorldPos);
@@ -245,6 +246,7 @@ vec3 frameFacing = vec3(0.0);
     diffuseColor.rgb = mixed * mixed;
   }
 }
+#endif
 // Lawns and hedges in their season (a negative emissive tags them: see ModelData).
 if (vEmi < -0.5 && vEmi > -2.5) diffuseColor.rgb = vEmi < -1.5 ? seasonHedge(diffuseColor.rgb) : seasonGrass(diffuseColor.rgb);
 // Pitched roofs in the player's own colour (the sticker book's looks): not yards' trees, nor parked cars.

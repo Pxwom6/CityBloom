@@ -471,7 +471,8 @@ export const barrel = piece({
         o.skin,
         pose(whole(spans, n)),
         undefined,
-        pose((t) => drum(t, line(2), 6)),
+        // (One as big as a person is a pixel there.)
+        r < 1.5 ? null : pose((t) => drum(t, line(2), 6)),
       );
       nearer(
         m,
@@ -540,19 +541,34 @@ export const barrel = piece({
         cap(t, c, [0, 0, s]);
       };
     for (const s of [-1, 1]) drawn(m, 'barrel_end', o.skin, end(s, n, false), undefined, end(s, 6, true));
-    nearer(m, 'barrel_hoop', o.hoop, (t) => {
-      for (const y of hoops) {
-        const [z0, z1] = [y - l / 2 - hw / 2, y - l / 2 + hw / 2];
-        const q = at(y) + 0.12;
-        const [a, b, c, d] = [ring(q - 0.2, z0), ring(q, z0), ring(q, z1), ring(q - 0.2, z1)];
-        for (const [p, e] of [
-          [a, b],
-          [b, c],
-          [c, d],
-        ] as const)
-          for (let i = 0; i < n; i++) quad(t, p[i]!, p[i + 1]!, e[i + 1]!, e[i]!);
-      }
-    });
+    drawn(
+      m,
+      'barrel_hoop',
+      o.hoop,
+      (t) => {
+        for (const y of hoops) {
+          const [z0, z1] = [y - l / 2 - hw / 2, y - l / 2 + hw / 2];
+          const q = at(y) + 0.12;
+          const [a, b, c, d] = [ring(q - 0.2, z0), ring(q, z0), ring(q, z1), ring(q - 0.2, z1)];
+          for (const [p, e] of [
+            [a, b],
+            [b, c],
+            [c, d],
+          ] as const)
+            for (let i = 0; i < n; i++) quad(t, p[i]!, p[i + 1]!, e[i + 1]!, e[i]!);
+        }
+      },
+      undefined,
+      (t) => {
+        // (Two, over the plainer barrel: its hoops are what tell it from a hill.)
+        for (const s of o.hoops ? [-1, 1] : []) {
+          const z = s * l * 0.27;
+          const q = r - bulge * 0.54 + 0.12;
+          const [b, c] = [ring(q, z - hw * 0.8, 6), ring(q, z + hw * 0.8, 6)];
+          for (let i = 0; i < 6; i++) quad(t, b[i]!, b[i + 1]!, c[i + 1]!, c[i]!);
+        }
+      },
+    );
     if (o.cork)
       drawn(
         m,

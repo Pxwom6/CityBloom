@@ -30,12 +30,12 @@ const recipe: Recipe = {
     {
       p: 'parapet',
       at: [8, 10, -3],
-      o: { w: 6, d: 14.5, corner: 'cut', which: 'left', r: 1.25, h: 0.5, coping: 'accent' },
+      o: { w: 6, d: 14.5, corner: 'cut', which: 'left', r: 1.25, h: 0.5 },
     },
     {
       p: 'parapet',
       at: [-8, 10, -3],
-      o: { w: 6, d: 14.5, corner: 'cut', which: 'right', r: 1.25, h: 0.5, coping: 'accent' },
+      o: { w: 6, d: 14.5, corner: 'cut', which: 'right', r: 1.25, h: 0.5 },
     },
 
     // Keys for the right hand, buttons for the left.

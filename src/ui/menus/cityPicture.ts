@@ -1,11 +1,11 @@
-import { seasonOf, type Season } from '../../data/climate';
+import { seasonOf, type ClimateId, type Season } from '../../data/climate';
 import { dateOf } from '../../sim/time';
 
 /**
  * A saved city's picture for its card (the menu refresh): a toy town on a tray, drawn from what the
  * save's listing already knows. The name lays its streets out and picks its roofs, so every save of a
  * town is plainly the same town; its residents say how much of it is built and how tall; its date gives
- * the season and the light. A drawing, not a photograph: nothing is read from the save itself.
+ * the season and the light, and its climate what grows there. A drawing, not a photograph: nothing is read from the save itself.
  *
  * An SVG as text (no page, no canvas), so a list of fifty saves costs fifty small images.
  */
@@ -13,6 +13,7 @@ export interface CityLook {
   cityName: string;
   population: number;
   tick: number;
+  climate?: ClimateId;
 }
 
 type RGB = readonly [number, number, number];
@@ -85,6 +86,27 @@ const GROUND: Record<Season, { grass: string; lawn: string; leaves: string[]; pi
   autumn: { grass: '#a9b257', lawn: '#b7bd66', leaves: ['#d98a35', '#c8652f', '#e0ab3f'], pine: '#4b7a49' },
   winter: { grass: '#e6edf1', lawn: '#f1f5f7', leaves: ['#a8a59d', '#b8b3a8', '#9d9c97'], pine: '#5b8a72' },
 };
+/** The two lands without a winter (City Life): the same ground all year, and trees of their own. */
+const WARM: Partial<Record<ClimateId, { ground: (typeof GROUND)[Season]; tree: 'cactus' | 'palm' }>> = {
+  arid: {
+    ground: {
+      grass: '#e6c48e',
+      lawn: '#c3c178',
+      leaves: ['#8f9c52', '#a5a75e', '#7e9049'],
+      pine: '#5c9150',
+    },
+    tree: 'cactus',
+  },
+  tropical: {
+    ground: {
+      grass: '#7cc257',
+      lawn: '#8ecd64',
+      leaves: ['#3f9d4a', '#55b052', '#2f8a45'],
+      pine: '#38994c',
+    },
+    tree: 'palm',
+  },
+};
 const ROOFS = ['#d1603d', '#c9493f', '#4c7fa8', '#3f8f88', '#d99a35', '#8a6bb0', '#7a5a48', '#5f7d4f'];
 const WALLS = ['#fbf3e4', '#f6e6cf', '#eef0ec', '#f3dcc9', '#dfe9ee'];
 const BLOCKS = ['#e3c9a4', '#d99f7c', '#c7d3da', '#e9dcc3', '#b9c7a8', '#d7b8b0'];
@@ -110,8 +132,9 @@ function draw(s: CityLook, shape: Shape = 'card'): string {
   const season = seasonOf(date.month);
   const lightName = lightAt(date.hour);
   const light = LIGHT[lightName];
-  const land = GROUND[season];
-  const winter = season === 'winter';
+  const warm = s.climate && WARM[s.climate];
+  const land = warm ? warm.ground : GROUND[season];
+  const winter = season === 'winter' && !warm;
   const { built, tall } = townSize(s.population);
 
   const col = (c: string | RGB, k = 1): string => {
@@ -201,7 +224,7 @@ function draw(s: CityLook, shape: Shape = 'card'): string {
   };
   cut(0, -foot, '#8c8279');
   cut(0, -8, '#a9794d');
-  cut(0, -4.2, '#6d4f36');
+  cut(0, -4.2, warm ? '#cf9c63' : '#6d4f36');
   fill(path(at(0, 0), at(N, 0), at(N, N), at(0, N)), col(land.grass));
 
   // ——— The ground of each lot, then the streets ———
@@ -350,7 +373,38 @@ function draw(s: CityLook, shape: Shape = 'card'): string {
     parts.push({
       deep: x + y,
       make: () => {
-        if (r < 0.42) {
+        /** A line as thick as a stalk, round at its ends. */
+        const stalk = (d: string, c: string, wide: number) =>
+          out.push(
+            `<path d="${d}" fill="none" stroke="${c}" stroke-width="${num(wide)}" stroke-linecap="round"/>`,
+          );
+        if (warm?.tree === 'cactus' && r < 0.7) {
+          const h = 11 * k;
+          stalk(
+            `M${num(px)} ${num(py - 1)}v${num(-h)}M${num(px)} ${num(py - h * 0.4)}h${num(-3 * k)}v${num(-h * 0.3)}M${num(px)} ${num(py - h * 0.55)}h${num(3 * k)}v${num(-h * 0.26)}`,
+            col(land.pine),
+            2.3 * k,
+          );
+        } else if (warm?.tree === 'palm' && r < 0.8) {
+          const [tx, ty] = [px + 1.4 * k, py - 11 * k];
+          stalk(
+            `M${num(px)} ${num(py)}Q${num(px - 0.6 * k)} ${num(py - 6 * k)} ${num(tx)} ${num(ty)}`,
+            col('#8a6542'),
+            1.5 * k,
+          );
+          for (const [i, [a, b]] of [
+            [-6.4, 2.6],
+            [6.4, 2.6],
+            [-4.6, -2],
+            [4.6, -2],
+            [0.4, 4.4],
+          ].entries())
+            stalk(
+              `M${num(tx)} ${num(ty)}Q${num(tx + a! * 0.6 * k)} ${num(ty + (b! - 3.4) * k)} ${num(tx + a! * k)} ${num(ty + b! * k)}`,
+              col(land.pine, i % 2 ? 0.88 : 1.08),
+              1.9 * k,
+            );
+        } else if (r < 0.42) {
           const w = 4.2 * k;
           const h = 13 * k;
           const cone = (z: number, ww: number, hh: number, c: string) => {
@@ -620,7 +674,7 @@ const made = new Map<string, string>();
 
 /** The picture as an image's address, made once for each look. */
 export function cityPicture(s: CityLook, shape: Shape = 'card'): string {
-  const key = `${shape}|${s.cityName}|${s.population}|${s.tick}`;
+  const key = `${shape}|${s.cityName}|${s.population}|${s.tick}|${s.climate ?? ''}`;
   let url = made.get(key);
   if (!url) {
     url = `data:image/svg+xml,${encodeURIComponent(draw(s, shape))}`;

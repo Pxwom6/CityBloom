@@ -159,7 +159,8 @@ function Book({ game }: { game: Game }) {
             >
               {looked && <CloseUp game={game} sticker={looked} done={() => setClose(null)} />}
             </Page>
-            <Nearly game={game} go={go} />
+            {/* (A sticker held up has the page to itself: this lay over its way back.) */}
+            {!looked && <Nearly game={game} go={go} />}
           </>
         )}
       </div>

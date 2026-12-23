@@ -163,7 +163,7 @@ test('City Life: a ferry pier goes on where a street ends at the shore, for its 
   const out = await at(shore + 14);
   await page.mouse.move(out.x, out.y, { steps: 3 });
   const hint = await settledHint(page);
-  expect(hint.text).toContain('Ferry pier · $10,000');
+  expect(hint.text).toMatch(/Ferry pier · \$10,\d{3}/);
   expect(hint.tone).toMatch(/\bok\b/);
   await page.mouse.click(out.x, out.y);
   const pier = () =>

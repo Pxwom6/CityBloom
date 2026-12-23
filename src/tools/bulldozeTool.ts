@@ -1,6 +1,7 @@
 import type { BulldozeTarget } from '../sim/commands';
 import type { Game } from '../game';
-import type { Tool, ToolPointer, ToolQuestion } from './tool';
+import type { Vec2 } from '../sim/geom';
+import { along, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 import { CIVIC } from '../data/civic';
 
 /** Click a building, civic building or road to demolish it. Hovering shows what would go. */
@@ -156,6 +157,23 @@ export class BulldozeTool implements Tool {
     });
   }
 
+  /** Where the thing is, for its question to stand beside. */
+  private spots(t: BulldozeTarget): Vec2[] {
+    const w = this.game.world;
+    if (t.kind === 'segment') return along(w.net.curve(t.id));
+    if (t.kind === 'building') {
+      const b = w.buildings.get(t.id);
+      return b ? footprint({ x: b.x, z: b.z, hw: b.w * 4, hd: b.d * 4, angle: b.angle }) : [];
+    }
+    if (t.kind === 'civic') {
+      const c = w.civics.get(t.id);
+      const d = c && CIVIC.get(c.def);
+      return c && d ? footprint({ x: c.x, z: c.z, hw: d.w / 2, hd: d.d / 2, angle: c.angle }) : [];
+    }
+    const st = w.stops.get(t.id);
+    return st ? [{ x: st.x, z: st.z }] : [];
+  }
+
   /** What a question calls the thing a tap is on. */
   private nameOf(t: BulldozeTarget): string {
     if (t.kind === 'segment') return 'this road';
@@ -203,6 +221,7 @@ export class BulldozeTool implements Tool {
         yes: 'Clear it',
         no: 'Keep it',
         danger: true,
+        about: this.spots(t),
         onYes: () => {
           this.asked = null;
           this.clear(t);

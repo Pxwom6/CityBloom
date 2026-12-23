@@ -4,6 +4,7 @@
  * continued, skipped a step at a time and ended. A stand-in game holds just what the runner reads.
  */
 import { describe, expect, it } from 'vitest';
+import { TIP_WORDS } from '../src/client/tipWords';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS, TUTORIAL_IDS, cardWords, wordsFor } from '../src/client/tutorial';
 import { LESSONS } from '../src/client/lessons';
 import { TutorialRunner } from '../src/client/tutorialRunner';
@@ -538,6 +539,27 @@ describe('the words on a touch screen (phase 6 end)', () => {
       expect(sentences.length, c.where).toBeLessThanOrEqual(4);
       for (const x of sentences) expect(x.split(/\s+/).length, `${c.where}: ${x}`).toBeLessThanOrEqual(25);
     }
+  });
+
+  it('every card has a short line for a phone, and none of them speaks of a mouse', () => {
+    for (const step of [...TUTORIAL, ...TUTORIAL_EVENTS])
+      for (const w of [step, ...(step.instead ?? [])]) {
+        expect(w.short, step.id).toBeTruthy();
+        expect(w.short, step.id).not.toMatch(MOUSE);
+        expect(w.short!.length, `${step.id}: ${w.short}`).toBeLessThanOrEqual(85);
+      }
+  });
+
+  it('every tip has a heading of a few words and a short line for a phone', () => {
+    for (const t of TIPS) {
+      const w = TIP_WORDS[t.id];
+      expect(w, t.id).toBeTruthy();
+      expect(w!.title.length, `${t.id}: ${w!.title}`).toBeLessThanOrEqual(24);
+      expect(w!.short.length, `${t.id}: ${w!.short}`).toBeLessThanOrEqual(90);
+      if (t.id !== 'trackpad') expect(`${w!.title} ${w!.short}`, t.id).not.toMatch(MOUSE);
+    }
+    const ids = new Set(TIPS.map((t) => t.id));
+    expect(Object.keys(TIP_WORDS).filter((id) => !ids.has(id))).toEqual([]);
   });
 
   it('a card shows its touch words on a touch screen and its own words otherwise', () => {

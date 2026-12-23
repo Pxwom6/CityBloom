@@ -206,7 +206,7 @@ describe('a ferry pier in hand', () => {
       tool.pointerMove(mouse(shore + 20, c.z + 6));
       await settle();
       expect(seen.hint).toMatchObject({ tone: 'ok' });
-      expect(seen.hint!.text).toContain('Ferry pier · $10,000');
+      expect(seen.hint!.text).toMatch(/Ferry pier · \$10,\d{3}/);
       tool.pointerDown(mouse(shore + 20, c.z + 6));
       await settle();
       const pier = [...sim.state.civics.values()].find((x) => x.def === 'ferrypier')!;

@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame } from './helpers';
-import { placeFromToolbar } from './ui';
+import { choose, placeFromToolbar } from './ui';
 
 closeContextsAfterEach();
 
@@ -90,7 +90,7 @@ test('two players grow a town together through the interface, and the room keeps
 
   // Ada lays the avenue; Sam lays two side streets.
   await ada.getByTestId('tool-road').click();
-  await ada.getByTestId('road-avenue').click();
+  await choose(ada, 'road-avenue');
   await drag(ada, [
     [24, cz],
     [264, cz],
@@ -101,7 +101,7 @@ test('two players grow a town together through the interface, and the room keeps
     .poll(async () => (await sam.evaluate(() => window.__game!.getState())).segments, { timeout: 20_000 })
     .toBeGreaterThan(1);
   await sam.getByTestId('tool-road').click();
-  await sam.getByTestId('road-street').click();
+  await choose(sam, 'road-street');
   for (const x of [168, 360])
     await drag(sam, [
       [x, cz - 150],

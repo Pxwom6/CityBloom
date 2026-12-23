@@ -41,6 +41,26 @@ export function installPageGestures(canvas: HTMLElement, doc: Document = documen
   );
 }
 
+/**
+ * What the player last used, on the page itself (`data-input`: touch, mouse or keys). The ring round what has
+ * the focus is for the keyboard: Safari draws it after a finger too, wherever the game moves the focus
+ * itself (Cancel wore it on the owner's phone, as if it were the one to press).
+ */
+export function installInputKind(doc: Document = document): void {
+  const page = doc.documentElement;
+  const set = (kind: string) => page.dataset.input !== kind && (page.dataset.input = kind);
+  if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) set('touch');
+  doc.addEventListener('pointerdown', (e) => set(e.pointerType === 'mouse' ? 'mouse' : 'touch'), true);
+  // (A letter typed on a phone's own keyboard is no way of moving about.)
+  doc.addEventListener(
+    'keydown',
+    (e) => {
+      if (/^(Tab|Arrow|Enter|Escape| $)/.test(e.key) && !e.isComposing) set('keys');
+    },
+    true,
+  );
+}
+
 export function installTouch(root: HTMLElement): void {
   let press: { timer: ReturnType<typeof setTimeout>; x: number; y: number; id: number } | null = null;
   let swallowClick = 0;
@@ -83,8 +103,8 @@ export function installTouch(root: HTMLElement): void {
       hideBubble();
       if (e.pointerType === 'mouse') return;
       const target = e.target as HTMLElement | null;
-      // The toolbar's own tooltips open themselves (Toolbar's Tip).
-      if (!target || target.closest('.tip-anchor')) return;
+      // The toolbar's own tooltips open themselves (Toolbar's Tip); a − or + is held to step on.
+      if (!target || target.closest('.tip-anchor, [data-hold]')) return;
       const el = target.closest<HTMLElement>('[title]');
       const text = el?.getAttribute('title');
       if (!el || !text) return;

@@ -7,6 +7,7 @@ import { isPhone, type Game } from '../game';
 import { DebugPanel } from './DebugPanel';
 import { GameContext } from './hooks';
 import { TopBar } from './TopBar';
+import { HeldTip } from './choice';
 import { MapLegend, RadiationTip, ToolHintLabel, ToolQuestionCard, Toolbar } from './Toolbar';
 import { Inspector } from './Inspector';
 import { Toasts } from './SystemMenu';
@@ -122,6 +123,7 @@ export function App({ game }: { game: Game }) {
       <TimelapseCard />
       <ToolHintLabel />
       <ToolQuestionCard />
+      <HeldTip />
       <Inspector />
       <MapLegend />
       <RadiationTip />
@@ -147,6 +149,7 @@ export function App({ game }: { game: Game }) {
             <CleanupBar />
             <MoneyBanner />
             <BackupCard />
+            {isPhone() && <MilestoneBanner />}
           </>
         }
         lesson={
@@ -163,7 +166,7 @@ export function App({ game }: { game: Game }) {
       <ViewerBar />
       <RoomPanel />
       <MatchHud />
-      <MilestoneBanner />
+      {!isPhone() && <MilestoneBanner />}
       <ThoughtsFeed />
       <Bankrupt />
       <ShortcutSheet />

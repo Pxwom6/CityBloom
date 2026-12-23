@@ -11,7 +11,7 @@ import {
   type Orient,
 } from './phone';
 import { lifeReady } from '../src/data/cityLife';
-import { findSpot, frames, screen, settledHint, state } from './ui';
+import { choose, findSpot, frames, screen, settledHint, state } from './ui';
 
 /**
  * Life on the water (City Life, feature 4), through the interface: two ferry piers placed from the toolbar
@@ -65,7 +65,7 @@ test('life on the water: two piers and a ferry, a beach, and what won’t do say
   // A pier: refused away from the water in plain words, and told what it needs on the first of its water.
   await look(page, pts[1]!.x, pts[1]!.z);
   await page.getByTestId('tool-transit').click();
-  await page.getByTestId('place-ferrypier').click();
+  await choose(page, 'place-ferrypier');
   const inland = await screen(page, pts[1]!.x - 24, pts[1]!.z);
   await page.mouse.move(inland.x, inland.y, { steps: 3 });
   expect((await settledHint(page)).text).toMatch(/Too far from the water/);

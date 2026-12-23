@@ -157,8 +157,12 @@ export class ZoneTool implements Tool {
     this.last = next;
   }
 
-  pointerUp(): void {
+  pointerUp(p?: ToolPointer): void {
     this.painting = false;
+    // A finger that has lifted is nowhere: its brush and what it said go with it.
+    if (p?.type !== 'touch') return;
+    this.game.renderer.ghost.showBrush(null, 1);
+    this.game.setHint(null);
   }
 
   key(e: KeyboardEvent): boolean {

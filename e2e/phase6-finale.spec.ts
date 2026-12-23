@@ -8,10 +8,19 @@ import {
   videoLoaded,
   watchErrors,
 } from './helpers';
-import { answerTap, fingers, onMap, phone, phoneProblems, type Fingers, type Orient } from './phone';
+import {
+  answerTap,
+  fingers,
+  onMap,
+  phone,
+  phoneProblems,
+  takeRoad,
+  type Fingers,
+  type Orient,
+} from './phone';
 import { getMatch, matchLogs, until, type MatchView } from './match';
 import { testModels, goodModelParts, transformParts, writeGlb } from '../scripts/lib/makeGlb';
-import { frames, settledHint } from './ui';
+import { choose, frames, settledHint } from './ui';
 
 /**
  * The end of phase 6 (SPEC-6.md, "When every milestone is done"): the phase played as players would,
@@ -161,14 +170,9 @@ function note(what: string): void {
 async function arrow(page: Page, step: string): Promise<string | null> {
   // (The pulse and the arrow follow the card within a few hundred milliseconds.)
   await page
-    .waitForFunction(
-      () =>
-        !!document.querySelector('[data-guide]') && !!document.querySelector('[data-testid=guide-pointer]'),
-      null,
-      {
-        timeout: 2_000,
-      },
-    )
+    .waitForFunction(() => !!document.querySelector('[data-guide]'), null, {
+      timeout: 2_000,
+    })
     .catch(() => undefined);
   // (Its effects run after the card's own render: the old card's pulse can linger a frame or two.)
   await page.waitForTimeout(700);
@@ -196,6 +200,7 @@ async function arrow(page: Page, step: string): Promise<string | null> {
       covered: !inside,
       by: hit ? ((hit.closest('[data-testid]') as HTMLElement | null)?.dataset.testid ?? hit.className) : '',
       pointer: !!pointer,
+      ring: getComputedStyle(el).outlineStyle === 'solid',
       others,
     };
   });
@@ -204,7 +209,8 @@ async function arrow(page: Page, step: string): Promise<string | null> {
     note(`tutorial ${step}: ${a.others.join(', ')} still pulses beside the arrow's ${a.id}`);
   if (!a.shown) note(`tutorial ${step}: the arrow's button (${a.id}) is not on screen`);
   else if (a.covered) note(`tutorial ${step}: the arrow's button (${a.id}) is under ${a.by}`);
-  if (!a.pointer) note(`tutorial ${step}: no arrow drawn beside ${a.id}`);
+  // (No arrow where it could only stand on another button: the ring round its own says it.)
+  if (!a.pointer && !a.ring) note(`tutorial ${step}: neither arrow nor ring at ${a.id}`);
   return a.id;
 }
 
@@ -333,7 +339,7 @@ async function placeMouse(
   if (!(await page.getByTestId('place-options').isVisible()) || !(await button.isVisible()))
     await page.getByTestId(`tool-${category}`).click();
   if (await button.isDisabled()) return false;
-  await button.click();
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
   for (const [x, z] of spots) {
     const p = await screenAt(page, x, z);
     if (!p.onMap) continue;
@@ -400,7 +406,7 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   await snap(page, `${who}-arrow-road`);
   await topDown(page, cz);
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-avenue').click();
+  await choose(page, 'road-avenue');
   const missed: string[] = [];
   const road = async (pts: [number, number][]) => {
     if (!(await dragMouse(page, pts))) missed.push(JSON.stringify(pts));
@@ -410,7 +416,7 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
     [264, cz],
     [504, cz],
   ]);
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   for (const x of [120, 216, 312, 408])
     await road([
       [x, cz - 160],
@@ -725,6 +731,8 @@ async function fingerRoad(
   // (A lesson or a notice arriving mid-drag can take it: the player draws it again.)
   for (let attempt = 0; attempt < 2 && !asked; attempt++) {
     if ((await tut(page)).event) await gotIt(page);
+    // (The road built last put the tool down: another is a tap on Street.)
+    await takeRoad(page);
     if (!(await frameOn(page, pts, c))) {
       log(`phone: nowhere to see the whole of road ${JSON.stringify(pts)} beside the card`);
       return false;
@@ -768,7 +776,8 @@ async function fingerZone(
       () => false,
     );
     if (!shown) await page.getByTestId('tool-zone').tap();
-    await z.tap();
+    // (Lit from the last stroke, it is in hand: another press would put it down.)
+    if ((await z.getAttribute('aria-pressed')) !== 'true') await z.tap();
     // (Framed once the tool's bar is up: it takes room at the foot.)
     await page.waitForTimeout(300);
     if (!(await frameOn(page, pts, c)))
@@ -1519,7 +1528,7 @@ async function mouseTown(page: Page, streets: number[]) {
   );
   await frames(page, 2);
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   const roads: [number, number][][] = [
     [
       [24, cz],
@@ -1847,7 +1856,7 @@ async function challengeCity(page: Page): Promise<number> {
   ];
   await frameOn(page, roads.flat(), { x: hx + 200 * dir, z: hz, d: 700 });
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   for (const r of roads)
     if (!(await dragMouse(page, r))) log(`challenge road ${JSON.stringify(r)} not built`);
   await page.getByTestId('tool-select').click();

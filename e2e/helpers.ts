@@ -348,6 +348,10 @@ async function audit(page: Page, where: string, within: string | null): Promise<
   return problems.map((p) => `${where}: ${p}`);
 }
 
+/** The key that goes from button to button: Safari's Tab stops at text fields only, and Option takes it to the rest. */
+export const tabKey = (page: Page): string =>
+  page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab';
+
 /** The sub-menu each main-menu button sits in since the menu was tidied (Menu tidy); others are on the main level. */
 export const MAIN_MENU_HOME: Record<string, 'play' | 'multiplayer' | 'create'> = {
   'main-new': 'play',

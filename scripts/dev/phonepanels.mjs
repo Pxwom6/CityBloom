@@ -4,7 +4,8 @@
 // can't use (under 44 px, or off the screen), and for buttons and cards lying under something else
 // (`covered.mjs`): those are printed. The `+` scenes are what can be up at once: a raid, a battle or a bomb
 // with a sheet, a data map, a tool's options or a lesson.
-// Usage: npm run build:test && node scripts/dev/phonepanels.mjs <outDir> [--device iphone|se|pixel]
+// `--device owner` is an iPhone with a Dynamic Island and its safe areas (402 by 874, the whole screen).
+// Usage: npm run build:test && node scripts/dev/phonepanels.mjs <outDir> [--device iphone|se|pixel|owner]
 //   [--orient portrait,landscape] [--only name,…] [--gpu]
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -20,6 +21,12 @@ const arg = (name, d) => {
 const device =
   { iphone: 'iPhone 13', se: 'iPhone SE (3rd gen)', pixel: 'Pixel 7' }[arg('device', 'iphone')] ??
   arg('device', 'iphone');
+const owner = device === 'owner';
+/** The owner's phone (December 2026), as in e2e/phone.ts. */
+const OWNER = {
+  portrait: { viewport: { width: 402, height: 874 }, insets: { left: 0, right: 0, bottom: 34, top: 62 } },
+  landscape: { viewport: { width: 874, height: 402 }, insets: { left: 62, right: 62, bottom: 20, top: 0 } },
+};
 const orients = arg('orient', 'portrait,landscape').split(',');
 const only = arg('only', '').split(',').filter(Boolean);
 const PORT = Number(process.env.PORT || 4196);
@@ -310,12 +317,17 @@ const problems = [];
 try {
   for (const orient of orients) {
     // Sideways a phone's browser keeps bars of its own: Playwright has that window as a profile.
-    const { defaultBrowserType: _b, ...profile } =
-      devices[orient === 'landscape' ? `${device} landscape` : device];
+    const { defaultBrowserType: _b, ...profile } = owner
+      ? { ...devices['iPhone 13'], viewport: OWNER[orient].viewport, screen: OWNER[orient].viewport }
+      : devices[orient === 'landscape' ? `${device} landscape` : device];
     for (const [name, url, mode, act] of SCENES) {
       if (only.length && !only.includes(name)) continue;
       const ctx = await browser.newContext(profile);
       const page = await ctx.newPage();
+      if (owner) {
+        const cdp = await ctx.newCDPSession(page);
+        await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: OWNER[orient].insets });
+      }
       page.on('pageerror', (e) => console.log(`${name} ${orient}: page error: ${e.message}`));
       await page.addInitScript(
         (s) => localStorage.setItem('citybloom.settings', JSON.stringify(s)),

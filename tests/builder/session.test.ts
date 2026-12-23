@@ -64,6 +64,10 @@ describe('Surprise me', () => {
       if (p) expect([r.w, r.d]).toEqual([...p]);
       sound(r, `surprise ${seed} on ${p?.join('×') ?? 'its own plot'}`);
       expect(r.pieces.length, `surprise ${seed}`).toBeGreaterThanOrEqual(5);
+      // Nothing hangs on nothing.
+      for (const [i, u] of r.pieces.entries())
+        if (pieceOf(u).sits === 'wall')
+          expect(hostOf(r.pieces, i), `surprise ${seed}: ${u.p}`).toBeGreaterThanOrEqual(0);
     }
   });
   it('makes the same of the same number, and seldom the same twice', () => {

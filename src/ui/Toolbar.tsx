@@ -376,7 +376,16 @@ export function Toolbar() {
   useLayoutEffect(() => {
     const row = phone ? wrap.current?.querySelector<HTMLElement>('.subbar') : null;
     const el = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (row && el && picked) bringIn(row, el);
+    if (!row || !el || !picked) return;
+    if (row.clientWidth) return bringIn(row, el);
+    // (Picked in a panel that is only now closing over it: as soon as the row is to be seen.)
+    const seen = new ResizeObserver(() => {
+      if (!row.clientWidth) return;
+      seen.disconnect();
+      bringIn(row, el);
+    });
+    seen.observe(row);
+    return () => seen.disconnect();
   }, [phone, optionsKey, picked]);
   // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two
   // sheets stacked took half a phone's screen).

@@ -3,7 +3,8 @@ import type { Param } from '../models/kit/piece';
 import type { Recipe, Setting, Use } from '../models/kit/recipe';
 import { PAINT_SETS } from './paint';
 import { meterOf } from './doc';
-import { onPlot } from './site';
+import { hostOf, onPlot } from './site';
+import { pieceOf } from './shapes';
 
 /**
  * "Surprise me": a whole building nobody asked for, by rules a builder would keep: one body or two, windows in
@@ -796,14 +797,17 @@ const KINDS: readonly { make: Kind; least: number }[] = [
 /** Another building every time (`seed`): on a plot as big as this one, or as big as it likes. */
 export function surprise(seed: number, plot?: { w: number; d: number }): Recipe {
   let best: Recipe | null = null;
-  // (The odd one comes out too full, or over its edge: the next number's is taken for it.)
+  // (The odd one comes out too full, over its edge, or with something that hangs on nothing: the next number's
+  // is taken for it.)
   for (let k = 0; k < 8; k++) {
     const { recipe, whole } = one(seed + k * 7919, plot);
     best ??= recipe;
-    if (whole && meterOf(recipe).full <= 0.92) return recipe;
+    if (whole && meterOf(recipe).full <= 0.92 && !loose(recipe)) return recipe;
   }
   return best!;
 }
+
+const loose = (r: Recipe) => r.pieces.some((u, i) => pieceOf(u).sits === 'wall' && hostOf(r.pieces, i) < 0);
 
 function one(seed: number, plot?: { w: number; d: number }): { recipe: Recipe; whole: boolean } {
   const r = dice(seed);

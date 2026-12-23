@@ -2,14 +2,14 @@
 // camera in the same light: `dist-test` (the models as they are) and `dist-next` (the remodelled ones from
 // assets/models/next standing in: MODELS_NEXT=1 npx vite build --mode test --outDir dist-next).
 // Usage: node scripts/dev/kitshot.mjs outDir R013-2 [id …] [--views street,above,night,back,low,far,sky]
-//        [--dists old=dist-test,new=dist-next] (any folders) [--size 760] [--look 0]
+//        [--dists old=dist-test,new=dist-next] (any folders) [--size 760] [--look 0] [--port 4191]
 // `--look n` takes the design's nth paint. Draws on the Mac's graphics chip, without a window (METAL=0: in software).
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 
 const argv = process.argv.slice(2);
-const flags = ['views', 'dists', 'size', 'look'];
+const flags = ['views', 'dists', 'size', 'look', 'port'];
 const flag = (name, d) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : d;
@@ -34,6 +34,11 @@ const VIEWS = {
   night: { yaw: 0.62, pitch: 0.24, far: 1.45, hour: 21.5 },
   far: { yaw: 0.62, pitch: 0.24, far: 1.45, hour: 13, lod: 'far' },
   sky: { yaw: 0.62, pitch: 0.24, far: 1.45, hour: 13, lod: 'sky' },
+  // From where one takes over from the next (m), a small building a few pixels tall.
+  'far-there': { yaw: 0.62, pitch: 0.4, at: 230, hour: 13, lod: 'far' },
+  'near-there': { yaw: 0.62, pitch: 0.4, at: 230, hour: 13, lod: 'near' },
+  'sky-there': { yaw: 0.62, pitch: 0.5, at: 620, hour: 13, lod: 'sky' },
+  'far-beyond': { yaw: 0.62, pitch: 0.5, at: 620, hour: 13, lod: 'far' },
 };
 /** The camera's own lean at a distance (src/render/camera.ts), which `tilt` is added to. */
 const lean = (d) => {
@@ -47,7 +52,7 @@ const browser = await chromium.launch({
       ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist']
       : ['--use-angle=metal'],
 });
-let port = 4190;
+let port = Number(flag('port', '4191')) - 1;
 try {
   for (const [label, dist] of dists) {
     port++;
@@ -119,7 +124,7 @@ try {
           const reach = Math.hypot(at.w, at.d) * 0.75 + tall * 0.95;
           for (const v of views.filter((x) => VIEWS[x].hour === hour)) {
             const o = VIEWS[v];
-            const distance = reach * o.far + 8;
+            const distance = o.at ?? reach * o.far + 8;
             await page.evaluate(
               async ({ at, o, distance, tilt }) => {
                 const g = window.__game;

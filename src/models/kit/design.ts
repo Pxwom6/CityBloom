@@ -1,4 +1,5 @@
 import { bakeModel, type BakedModel, type BakeReport } from '../bake';
+import { TRI_NEAR } from '../baked';
 import type { GlbFile, GlbPart } from '../glb';
 import { normaliseName } from '../parts';
 import { linear } from './colours';
@@ -30,7 +31,8 @@ export function makeDesign(r: Recipe, info: DesignInfo): BakedModel {
     footprint: { w: r.w, d: r.d },
     war: false,
     triangles: file.parts.reduce(
-      (s, p) => ((p.on === undefined || p.on & 2) && p.name !== 'tree_spot' ? s + p.tris.length / 9 : s),
+      (s, p) =>
+        (p.on === undefined || p.on & TRI_NEAR) && p.name !== 'tree_spot' ? s + p.tris.length / 9 : s,
       0,
     ),
   };

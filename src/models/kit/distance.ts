@@ -8,7 +8,6 @@ import {
   lathe,
   offset,
   plan,
-  prismX,
   prismZ,
   quad,
   sweep,
@@ -83,6 +82,8 @@ const about = (o: Settings): P2[] =>
 
 /** Trim lower than this (m) is less than a pixel there. */
 const THIN = 0.5;
+/** A stripe this tall (m) still shows. */
+const TALL = 5;
 
 const SKYLINE: Record<string, StandIn> = {
   // ---- walls
@@ -101,7 +102,16 @@ const SKYLINE: Record<string, StandIn> = {
               );
           })
       : 'itself',
-  pier: (o) => (n(o, 'out') < 0.75 ? 'nothing' : 'itself'),
+  // A tall one is a stripe down a tower, and half of the colour of its front.
+  pier: (o) => {
+    if (n(o, 'out') >= 0.75) return 'itself';
+    if (n(o, 'h') < TALL) return 'nothing';
+    return (m) =>
+      m.part('pier', role(o), (t) => {
+        const [x, z, h] = [n(o, 'w') / 2, -n(o, 'out'), n(o, 'h')];
+        quad(t, [x, 0, z], [-x, 0, z], [-x, h, z], [x, h, z]);
+      });
+  },
   icing: nothing,
   panel: (o) => (m) =>
     m.part('panel', role(o), (t) => {
@@ -176,20 +186,17 @@ const SKYLINE: Record<string, StandIn> = {
       const [x, h] = [n(o, 'w') / 2, n(o, 'h')];
       quad(t, [x, 0, -0.1], [-x, 0, -0.1], [-x, h, -0.1], [x, h, -0.1]);
     }),
+  // One slope from the wall to the hem, there however small it is: a street's shops are told by them.
   awning: (o) => (m) =>
-    m.part('awning', 'awning', (t) => {
-      const [x, z, y] = [n(o, 'w') / 2, -n(o, 'out'), -n(o, 'drop')];
-      prismX(
-        t,
-        [
-          [0, 0],
-          [z, y],
-          [z, y - n(o, 'edge')],
-        ],
-        -x,
-        x,
-      );
-    }),
+    m.only(
+      TRI_SKY,
+      () =>
+        m.part('awning', 'awning', (t) => {
+          const [x, z, y] = [n(o, 'w') / 2, -n(o, 'out'), -n(o, 'drop') - n(o, 'edge')];
+          quad(t, [x, y, z], [-x, y, z], [-x, 0, 0], [x, 0, 0]);
+        }),
+      true,
+    ),
   sign: (o) => (m) =>
     m.part('sign', 'sign', (t) => {
       const [x, h] = [n(o, 'w') / 2, n(o, 'h')];
@@ -237,7 +244,7 @@ const SKYLINE: Record<string, StandIn> = {
     m.part('roof_hedge', 'hedge', (t) =>
       sweep(t, about(o), [
         [-from, 0],
-        [-from - wide, n(o, 'h')],
+        [-from - wide * 0.4, n(o, 'h')],
       ]),
     );
   },
@@ -332,7 +339,7 @@ const EMBLEM: Record<(typeof EMBLEMS)[number], (t: Tris, s: number) => void> = {
         [s * 0.5, s * 0.42],
         [0, s * 0.84],
       ],
-      5,
+      4,
     ),
   cup: (t, s) =>
     lathe(

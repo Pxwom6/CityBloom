@@ -79,7 +79,8 @@ function firstTown(sim: Sim): void {
     ['pump', 400, -170],
     ['pump', 500, -170],
     ['pump', 460, 330],
-    ['pump', 560, 330],
+    ['pump', 168, 130],
+    ['pump', 264, 250],
     ['pump', 360, 260],
     ['landfill', 850, 90],
     ['landfill', 860, 60],
@@ -92,6 +93,7 @@ function firstTown(sim: Sim): void {
     ['primary', 460, 290],
     ['police', 560, -100],
     ['treatment', 850, 90],
+    ['treatment', 890, -100],
   ] as const)
     if (placeInTown(sim, def, at(x, dz)) === null) throw new Error(`no room for ${def}`);
 }
@@ -103,7 +105,7 @@ export function seasideTown(): SeasideTown {
   const c = connectPoint(sim);
   // (Over the water nothing comes by wire or pipe: enough of its own for two thousand.)
   const own = sim.log.length;
-  for (const def of ['wind', 'wind', 'wind', 'wind', 'pump', 'septic', 'septic', 'landfill'])
+  for (const def of ['pump', 'pump', 'pump', ...Array<string>(14).fill('wind'), 'treatment', 'clinic'])
     if (placeOnRoads(sim, def, [...town.isle].reverse()) === null) throw new Error(`no room for ${def}`);
   const isle = [...town.laid.isle, ...sim.log.slice(own).map((l) => l.cmd)];
   const from = sim.log.length;

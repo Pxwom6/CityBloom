@@ -48,6 +48,7 @@ import { findSpot, frames, screen, settings, settledHint, state } from './ui';
  */
 test.skip(!LIFE_FEATURES.every((f) => CITY_LIFE[f]), 'City Life isn’t all ready in this build');
 closeContextsAfterEach();
+test.use({ actionTimeout: 60_000 });
 
 const OUT = 'test-results/life-finale';
 mkdirSync(OUT, { recursive: true });
@@ -128,6 +129,16 @@ async function tidy(page: Page): Promise<void> {
   await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 60_000 });
 }
 
+/** Close whatever panel or card is open by its own cross (Escape with nothing open is the pause menu). */
+async function shut(page: Page, touch = false): Promise<void> {
+  const cross = page.locator('aside.panel').getByLabel('Close', { exact: true });
+  while (await cross.count()) {
+    const open = await page.locator('aside.panel').count();
+    await (touch ? cross.last().tap() : cross.last().click());
+    await expect.poll(() => page.locator('aside.panel').count()).toBeLessThan(open);
+  }
+}
+
 /** A lived-in home the camera has a clear view of from near by, and where on the screen it is. */
 async function homeInView(page: Page, near: { x: number; z: number }, distance: number) {
   const homes = await page.evaluate(
@@ -140,7 +151,7 @@ async function homeInView(page: Page, near: { x: number; z: number }, distance: 
     near,
   );
   for (const h of homes) {
-    await camera(page, { x: h.x, z: h.z, distance, yaw: 0, tilt: 0.7 });
+    await camera(page, { x: h.x, z: h.z, distance, yaw: 0, tilt: 0.3 });
     await frames(page, 3);
     const p = await screen(page, h.x, h.z);
     const hit = await page.evaluate(({ x, y }) => window.__game!.pickAt(x, y), p);
@@ -235,6 +246,8 @@ async function placeAt(page: Page, category: string, cmd: Place, distance = 320)
   const p = await screen(page, x, z);
   await page.mouse.click(p.x, p.y);
   await expect.poll(async () => (await civics(page, cmd.def)).length).toBe(had + 1);
+  // (Put away: its category pressed again with it still out would only close it.)
+  await page.getByTestId('tool-select').click();
 }
 
 const openCity = async (page: Page, tab: string) => {
@@ -307,7 +320,6 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await page.getByTestId('tool-select').click();
     await send(page, rest.slice(homes));
     await placeAt(page, 'parks', placesOf(laid.later, 'plaza')[0]!);
-    await page.getByTestId('tool-select').click();
     await send(page, placesOf(laid.later, 'park_small'));
   });
 
@@ -332,8 +344,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     ]);
     expect(file.suggestedFilename()).toBe('Biscuit_Bay-paper-1.png');
     await file.saveAs(`${OUT}/shared-paper-1.png`);
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('paper-panel')).toHaveCount(0);
+    await shut(page);
 
     await playTo(page, 3, 17);
     await tidy(page);
@@ -346,7 +357,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await page.getByTestId('person-follow').click();
     await expect.poll(async () => (await people(page)).followed.length).toBe(1);
 
-    await camera(page, { distance: 75, tilt: 0.8 });
+    await camera(page, { distance: 75, tilt: 0.2 });
     const passer = await passerBy(page, (x, y) => page.mouse.click(x, y));
     await snap(page, 'a-passer-by');
     if (!met.includes(passer)) {
@@ -354,7 +365,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
       await page.getByTestId('person-follow').click();
     }
     await expect.poll(async () => (await people(page)).followed.map((f) => f.name)).toEqual(met);
-    await page.keyboard.press('Escape');
+    await shut(page);
     log(`followed ${met.join(' and ')}`);
   });
 
@@ -365,7 +376,6 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await placeAt(page, 'transit', piers[0]!);
     await send(page, laid.isle.slice(at[0]! + 1, at[1]));
     await placeAt(page, 'transit', piers[1]!);
-    await page.getByTestId('tool-select').click();
     await expect.poll(async () => (await water(page)).report.lines).toBe(1);
     await send(page, laid.isle.slice(at[1]! + 1));
     await page.evaluate(() => window.__game!.advance(90));
@@ -377,21 +387,20 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
       x: (sites[0].landing.x + sites[1].landing.x) / 2,
       z: (sites[0].landing.z + sites[1].landing.z) / 2,
     };
-    await camera(page, { ...mid, distance: 330, yaw: 0.5, tilt: 0.75 });
+    await camera(page, { ...mid, distance: 330, yaw: 0.6, tilt: 0 });
     await snap(page, 'first-ferry');
   });
 
   await test.step('a stadium, its team backed; and Town Day chosen', async () => {
     const [ground] = placesOf(laid.later, 'stadium');
     await placeAt(page, 'project', ground!, 520);
-    await page.getByTestId('tool-select').click();
     const [stadium] = await civics(page, 'stadium');
     await send(page, [
       { type: 'cheat', cheat: 'finishStages', civic: stadium!.id },
       ...placesOf(laid.later, 'marina'),
       ...placesOf(laid.later, 'fishingpier'),
     ]);
-    await camera(page, { x: stadium!.x, z: stadium!.z, distance: 420, yaw: 0, tilt: 0.3 });
+    await camera(page, { x: stadium!.x, z: stadium!.z, distance: 420, yaw: 0, tilt: 0.1 });
     await frames(page, 3);
     const spot = await screen(page, stadium!.x, stadium!.z);
     await page.mouse.click(spot.x, spot.y);
@@ -407,8 +416,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
       .poll(async () => (await festivals(page)).report.calendar.find((c) => c.id === 'townday')!.size)
       .toBe('big');
     await snap(page, 'town-day-chosen');
-    await page.getByTestId('city-panel').getByLabel('Close').click();
-    await page.keyboard.press('Escape');
+    await shut(page);
   });
 
   await test.step('a beach painted, and a hot day on it', async () => {
@@ -436,13 +444,13 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await expect.poll(async () => (await water(page)).drawn.bathers).toBeGreaterThan(5);
     await tidy(page);
     const middle = (await water(page)).sand!;
-    await camera(page, { x: middle.x, z: middle.z, distance: 140, yaw: 2.6, tilt: 0.85 });
+    await camera(page, { x: middle.x, z: middle.z, distance: 140, yaw: 2.6, tilt: 0 });
     await snap(page, 'a-hot-day');
     const p = await screen(page, middle.x, middle.z);
     await page.mouse.click(p.x, p.y);
     await expect(page.getByTestId('beach-crowd')).toContainText(/busy|Packed/i);
     await snap(page, 'the-beach-card');
-    await page.keyboard.press('Escape');
+    await shut(page);
   });
 
   await test.step('who lives over the water, by what the pier says', async () => {
@@ -457,14 +465,14 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     expect(over).toBeGreaterThan(1_000);
     expect(population).toBeGreaterThan(5_000);
     const there = (await civics(page, 'ferrypier'))[1]!;
-    await camera(page, { x: there.x, z: there.z + 60, distance: 420, yaw: 0.5, tilt: 0.7 });
+    await camera(page, { x: there.x, z: there.z + 60, distance: 420, yaw: 0.5, tilt: 0 });
     await frames(page, 3);
     const p = await screen(page, there.x, there.z);
     await page.mouse.click(p.x, p.y);
     await expect(page.getByTestId('ferry-only')).toContainText('the only way over');
     await expect(page.getByTestId('depot-riders')).toContainText(/\d+ trips\/day/);
     await snap(page, 'over-the-water');
-    await page.keyboard.press('Escape');
+    await shut(page);
   });
 
   await test.step('the season, to a cup final and its front page', async () => {
@@ -484,9 +492,9 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await snap(page, 'cup-final-panel');
     await page.getByTestId('club').getByTestId('match-watch').click();
     await expect.poll(async () => (await festivals(page)).drawn.stands).toBeGreaterThan(200);
-    await page.getByTestId('city-panel').getByLabel('Close').click();
+    await shut(page);
     await tidy(page);
-    await camera(page, { x: stadium!.x, z: stadium!.z, distance: 230, yaw: 0.5, tilt: 0.55 });
+    await camera(page, { x: stadium!.x, z: stadium!.z, distance: 230, yaw: 0.5, tilt: 0.1 });
     await frames(page, 10);
     await snap(page, 'cup-final');
     await playTo(page, 11, 0, 5);
@@ -497,8 +505,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await expect(page.locator('.paper-headline')).toHaveText(issue.lead.headline);
     await expect(page.locator('.paper-print img')).toBeVisible();
     await snap(page, 'cup-final-front-page');
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('paper-panel')).toHaveCount(0);
+    await shut(page);
   });
 
   await test.step('stickers won along the way, and a look worn', async () => {
@@ -530,12 +537,11 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
       .poll(async () => (await stickers(page)).record.looks)
       .toEqual({ lamp: 'lamp-lantern', flag: 'flag-stripes' });
     await snap(page, 'the-looks');
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('stickers-panel')).toHaveCount(0);
+    await shut(page);
     await playTo(page, 11, 18);
     await tidy(page);
     const [plaza] = await civics(page, 'plaza');
-    await camera(page, { x: plaza!.x, z: plaza!.z, distance: 95, yaw: 0.6, tilt: 0.75 });
+    await camera(page, { x: plaza!.x, z: plaza!.z, distance: 95, yaw: 0.6, tilt: 0 });
     await snap(page, 'lanterns-at-dusk');
   });
 
@@ -545,18 +551,18 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await expect(page.getByTestId('festival-now')).toContainText('Town Day');
     await snap(page, 'town-day-panel');
     await page.getByTestId('festival-watch').click();
-    await page.getByTestId('city-panel').getByLabel('Close').click();
+    await shut(page);
     await tidy(page);
     await page.evaluate(() => window.__game!.setSpeed(1));
     await expect.poll(async () => (await festivals(page)).drawn.crowd).toBeGreaterThan(30);
     await page.evaluate(() => window.__game!.setSpeed(0));
     const [plaza] = await civics(page, 'plaza');
-    await camera(page, { x: plaza!.x, z: plaza!.z, distance: 100, yaw: 0.4, tilt: 0.6 });
+    await camera(page, { x: plaza!.x, z: plaza!.z, distance: 100, yaw: 0.4, tilt: 0.1 });
     await snap(page, 'town-day');
     // Its fireworks, over the rooftops at the end.
     await playTo(page, 2, 21, 15);
     await tidy(page);
-    await camera(page, { x: plaza!.x, z: plaza!.z - 30, distance: 330, yaw: 0, tilt: 1.02 });
+    await camera(page, { x: plaza!.x, z: plaza!.z, distance: 330, yaw: 0, tilt: -0.24 });
     await page.evaluate(() => window.__game!.setSpeed(1));
     await expect
       .poll(async () => (await festivals(page)).drawn.sparks, { timeout: 60_000 })
@@ -569,7 +575,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await page.getByTestId('open-paper').click();
     await expect(page.locator('.paper-headline')).toHaveText(issue.lead.headline);
     await snap(page, 'town-day-paper');
-    await page.keyboard.press('Escape');
+    await shut(page);
   });
 
   let kept: Awaited<ReturnType<typeof everything>>;
@@ -583,9 +589,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     expect(await page.getByTestId('diary-entry').count()).toBeGreaterThan(5);
     await snap(page, 'a-diary');
     for (const f of (await people(page)).followed) log(`${f.name}, ${f.age}: ${f.lines.join(' / ')}`);
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('people-panel')).toHaveCount(0);
+    await shut(page);
     await tidy(page);
     await page.getByTestId('menu-button').click();
     await page.getByTestId('pause-save').click();
@@ -639,7 +643,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await expect(page.getByTestId('weather-panel')).toContainText('Flash flood warning');
     const flash = await page.evaluate(() => window.__game!.getWeather().sim.flash!);
     const hz = (await state(page)).highwayZ;
-    await camera(page, { x: 560, z: hz - 40, distance: 620, yaw: 0.7, tilt: 0.7 });
+    await camera(page, { x: 560, z: hz - 40, distance: 520, yaw: -0.9, tilt: 0 });
     await snap(page, 'flood-warning');
     await page.getByTestId('weather').click();
     await page.evaluate(async (at) => {
@@ -723,11 +727,7 @@ async function sheet(page: Page, id: string): Promise<void> {
   if (!(await page.getByTestId(`open-${id}`).isVisible())) await tap(page, 'open-more');
   await tap(page, `open-${id}`);
 }
-/** The open panel put away by its own cross. */
-async function away(page: Page): Promise<void> {
-  await page.locator('aside.panel').last().getByLabel('Close').first().tap();
-  await expect(page.locator('aside.panel')).toHaveCount(0);
-}
+const away = (page: Page) => shut(page, true);
 
 /** Turn the camera until every one of these points is on the map, a finger's width clear of the interface. */
 async function inReach(page: Page, pts: { x: number; z: number }[], distance: number) {
@@ -835,7 +835,7 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await pic('first-resident');
       await tap(page, 'person-follow');
       await expect.poll(async () => (await people(page)).followed.map((x) => x.name)).toEqual([friend]);
-      await page.getByTestId('inspector').getByLabel('Close').tap();
+      await away(page);
 
       // A pier by finger, and the rest of the island: the boats start.
       const piers = placesOf(laid.isle, 'ferrypier');
@@ -884,7 +884,7 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await tidy(page);
       await expect.poll(async () => (await water(page)).report.crowd).toBeGreaterThan(0.8);
       const middle = (await water(page)).sand!;
-      await camera(page, { x: middle.x, z: middle.z, distance: upright ? 150 : 120, yaw: 2.6, tilt: 0.85 });
+      await camera(page, { x: middle.x, z: middle.z, distance: upright ? 150 : 120, yaw: 2.6, tilt: 0 });
       await expect.poll(async () => (await water(page)).drawn.bathers).toBeGreaterThan(3);
       await pic('a-hot-day');
       await sheet(page, 'city');

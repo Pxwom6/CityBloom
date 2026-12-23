@@ -330,15 +330,19 @@ function pierOn(
   m.part('pier', skin, (t) =>
     quad(t, at(lo - w / 2, 0, out), at(lo + w / 2, 0, out), at(hi + w / 2, H, out), at(hi - w / 2, H, out)),
   );
-  m.part('pier_edge', skin, (t) => {
-    const p = (o: number): V3[] => [
-      at(lo - w / 2, 0, o),
-      at(lo + w / 2, 0, o),
-      at(hi + w / 2, H, o),
-      at(hi - w / 2, H, o),
-    ];
-    const [front, wall] = [p(out), p(0)];
-    for (let i = 0; i < 4; i++) quad(t, wall[i]!, wall[(i + 1) % 4]!, front[(i + 1) % 4]!, front[i]!);
+  const p = (o: number): V3[] => [
+    at(lo - w / 2, 0, o),
+    at(lo + w / 2, 0, o),
+    at(hi + w / 2, H, o),
+    at(hi - w / 2, H, o),
+  ];
+  const [front, wall] = [p(out), p(0)];
+  // Its two sides, each too thin for the skyline, and its two ends, small but seen where a tower has a ledge.
+  const edge = (i: number) => (t: Tris) =>
+    quad(t, wall[i]!, wall[(i + 1) % 4]!, front[(i + 1) % 4]!, front[i]!);
+  for (const i of [1, 3]) m.part('pier_edge', skin, edge(i));
+  m.stay(() => {
+    for (const i of [0, 2]) m.part('pier_end', skin, edge(i));
   });
 }
 
@@ -1125,7 +1129,9 @@ export const greatWheel = piece({
           hub + q * (R + a * e) + c * b * l,
           s * (w + PANE),
         ];
-        m.part(LAMP, 'shop_glass', (t) => cap(t, [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], [0, 0, s]));
+        m.stay(() =>
+          m.part(LAMP, 'shop_glass', (t) => cap(t, [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], [0, 0, s])),
+        );
       }
     }
     // The cars hang from the rim, always level.
@@ -2116,7 +2122,7 @@ const pageLook = (o: { rows: number; pane: number; foot: number; back: string })
 /** A crown: a band, points that lean out, a ball on each tip, and a round cushion inside. */
 export const crownPoints = piece({
   id: 'off_crown',
-  name: 'Golden crown',
+  name: 'Crown',
   shelf: 'roofs',
   sits: 'top',
   params: {
@@ -2130,6 +2136,7 @@ export const crownPoints = piece({
     ball: size('Balls', 0.75, 0, 2),
     cushion: size('Cushion', 5, 0, 12),
     skin: pick('Crown’s colour', SKINS, 'accent'),
+    tips: pick('Balls’ colour', SKINS, 'accent'),
     inside: pick('Cushion’s colour', SKINS, 'awning'),
     jewel: yes('Lamps in the band', true),
   },
@@ -2167,7 +2174,7 @@ export const crownPoints = piece({
           quad(t, inn(p), inn(q), q, p);
         });
         if (o.ball > 0.2)
-          m.part('crown_ball', o.skin, (t) =>
+          m.part('crown_ball', o.tips, (t) =>
             lathe(
               t,
               [
@@ -2860,7 +2867,8 @@ export const needle = piece({
     lit: yes('Lit at its foot', true),
   },
   build(o, m) {
-    const y = (k: number) => o.h * (1 - (1 - k / o.steps) ** 1.5);
+    const left = (k: number) => 1 - k / o.steps;
+    const y = (k: number) => o.h * (1 - left(k) * Math.sqrt(left(k)));
     const r = (k: number) => Math.max(0.3, o.r * (1 - k / (o.steps + 0.4)));
     const way: P2[] = [];
     const base = o.lit ? Math.min(o.h * 0.22, o.r * 1.4) : 0;
@@ -2881,10 +2889,9 @@ export const needle = piece({
         lathe(
           t,
           [
-            [r(k), Y - 0.25],
-            [r(k) + 0.45, Y],
-            [r(k) + 0.45, Y + 0.35],
-            [r(k), Y + 0.6],
+            [r(k), Y - 0.3],
+            [r(k) + 0.5, Y + 0.1],
+            [r(k), Y + 0.5],
           ],
           o.sides,
         ),

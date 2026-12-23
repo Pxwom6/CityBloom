@@ -7,7 +7,7 @@ const recipe: Recipe = {
   name: 'Dog-eared tower',
   w: 16,
   d: 24,
-  paint: { wall: 'white', wall_alt: 'rose', glass: 'teal', accent: 'tomato', door: 'teal', awning: 'red' },
+  paint: { wall: 'white', wall_alt: 'rose', glass: 'blue', accent: 'tomato', door: 'navy', awning: 'red' },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 16, d: 24, of: 'paving' } },
     {

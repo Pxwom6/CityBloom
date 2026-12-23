@@ -1,6 +1,6 @@
 import type { Recipe } from '../kit/recipe';
 
-/** The crowned tower: cream stone with cut corners, wearing a golden crown over a red cushion. */
+/** The crowned tower: cream stone with cut corners, wearing a white crown with golden balls over a coloured cushion. */
 const recipe: Recipe = {
   v: 1,
   id: 'C213-5',
@@ -10,7 +10,7 @@ const recipe: Recipe = {
   paint: {
     wall: 'cream',
     wall_alt: 'oat',
-    glass: 'gunmetal',
+    glass: 'plum',
     accent: 'sunflower',
     awning: 'red',
     door: 'plum',
@@ -96,7 +96,7 @@ const recipe: Recipe = {
     {
       p: 'off_crown',
       at: [0, 80, 2],
-      o: { w: 16, d: 14.5, cut: 3, band: 3, h: 8, lean: 1, n: 1, ball: 1, cushion: 6.5 },
+      o: { w: 16, d: 14.5, cut: 3, band: 3, h: 8, lean: 1, n: 1, ball: 1, cushion: 6.5, skin: 'trim' },
     },
     { p: 'tree_spot', at: [8.5, 0, -10.5] },
     { p: 'tree_spot', at: [-8.5, 0, -10.5] },

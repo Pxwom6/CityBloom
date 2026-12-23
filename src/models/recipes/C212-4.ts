@@ -80,6 +80,8 @@ const recipe: Recipe = {
       at: [0, 6.5, -3.5],
       o: { w: 18, h: 47, open: 24, vee: 10, out: 1.5, collar: 4, rows: 11, pane: 2.5 },
     },
+    { p: 'air_unit', at: [4, 53.5, 6.5], o: { w: 2, d: 2, h: 1.25 } },
+    { p: 'solar_panel', at: [-3.5, 53.5, 5.5] },
     { p: 'tree_spot', at: [8.5, 0, -10] },
     { p: 'tree_spot', at: [-8.5, 0, -10] },
     { p: 'planter', at: [0, 0, -10.5], o: { w: 5, d: 1, of: 'accent', skin: 'trim' } },

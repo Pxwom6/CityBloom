@@ -119,6 +119,8 @@ const recipe: Recipe = {
     { p: 'off_jigsaw_knob', at: [0, 46, 9.5], turn: 4, o: { r: 2.75, way: 'flat', skin: 'wall_alt' } },
     { p: 'off_jigsaw_knob', at: [0, 66, 9.5], turn: 4, o: { r: 2.75, way: 'flat', skin: 'wall' } },
     { p: 'off_jigsaw_knob', at: [0, 86, 2.5], o: { r: 3.5, d: 14, way: 'up', skin: 'wall_alt' } },
+    { p: 'air_unit', at: [5.75, 86, 6], o: { w: 2, d: 2, h: 1.25 } },
+    { p: 'solar_panel', at: [-5.75, 86, 0] },
     { p: 'tree_spot', at: [8.5, 0, -10] },
     { p: 'tree_spot', at: [-8.5, 0, -10] },
     { p: 'planter', at: [0, 0, -10.5], o: { w: 5, d: 1, of: 'awning', skin: 'trim' } },

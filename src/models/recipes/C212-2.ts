@@ -95,6 +95,8 @@ const recipe: Recipe = {
         backSkin: 'wall_alt',
       },
     },
+    { p: 'air_unit', at: [3, 56, 0], o: { w: 2, d: 2, h: 1.25 } },
+    { p: 'solar_panel', at: [-2.5, 56, 4] },
     { p: 'tree_spot', at: [5.5, 0, -10] },
     { p: 'tree_spot', at: [-5.5, 0, -10] },
   ],

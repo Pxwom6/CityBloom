@@ -149,6 +149,13 @@ describe('the kit’s pieces', () => {
           expect(q.tris.length % 9).toBe(0);
           if (INWARD.has(p.id) && openEdges(q.tris).length) continue;
           if (onItsWall(q.tris, all)) continue;
+          // One side of a pier left of the middle looks back past it, and its foot lies in the plane measured
+          // from: the two sides of the piers are weighed together, and so are their two ends.
+          if (q.name === 'pier_edge' || q.name === 'pier_end') {
+            const sides = parts.filter((x) => x.name === q.name).flatMap((x) => x.tris);
+            expect(volume6(sides), `${q.name}s ${JSON.stringify(o)}`).toBeGreaterThan(0);
+            continue;
+          }
           expect(volume6(q.tris), `${q.name} ${JSON.stringify(o)}`).toBeGreaterThan(0);
         }
         expect(holes(all, hostOf(p, o)).slice(0, 3).join('; '), JSON.stringify(o)).toBe('');

@@ -10,7 +10,7 @@ const recipe: Recipe = {
   paint: {
     wall: 'periwinkle',
     wall_alt: 'oat',
-    glass: 'navy',
+    glass: 'shopglass',
     shop_glass: 'shopglass',
     accent: 'teal',
     door: 'teal',

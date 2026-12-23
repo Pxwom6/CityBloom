@@ -9,11 +9,11 @@ const recipe: Recipe = {
   d: 24,
   paint: {
     wall: 'oat',
-    wall_alt: 'mint',
-    glass: 'steel',
+    wall_alt: 'peach',
+    glass: 'periwinkle',
     shop_glass: 'shopglass',
-    accent: 'teal',
-    door: 'teal',
+    accent: 'coral',
+    door: 'navy',
     awning: 'green',
   },
   pieces: [

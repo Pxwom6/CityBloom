@@ -228,6 +228,8 @@ export class ToolManager {
     this.use('select');
     this.shelf = id === 'stop' ? 'place' : id;
     this.game.drawNow();
+    // (A step of the tutorial that waited for this ticks itself off now, not at its next look round.)
+    setTimeout(() => this.game.tutorial.check(), 200);
   }
 
   /**

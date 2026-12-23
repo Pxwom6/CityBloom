@@ -570,6 +570,9 @@
   align-self: stretch;
   width: auto;
 }
+#ui[data-phone][data-orient='landscape'] .under-bar .guide.paper-notice {
+  max-width: 17rem;
+}
 #ui[data-phone] .paper-notice-close {
   min-width: 44px;
   min-height: 44px;

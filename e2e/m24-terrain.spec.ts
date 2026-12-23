@@ -20,7 +20,7 @@ async function settledHash(page: Page): Promise<string> {
 async function terrainTool(page: Page, mode: string): Promise<void> {
   if (!(await page.getByTestId('terrain-options').isVisible()))
     await page.getByTestId('tool-terrain').click();
-  await page.getByTestId(`terrain-${mode}`).click();
+  await choose(page, `terrain-${mode}`);
 }
 
 /** Drag the mouse through world points (a brush stroke), holding a moment at the end. */

@@ -5,16 +5,30 @@ import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildModels, MODELS_DIR, NEXT_MODELS_DIR, readBudgets } from '../scripts/lib/modelPipeline';
 import { loadRecipes } from '../scripts/kit/recipes';
+import { CIVIC } from '../src/data/civic';
 import { inspectModel } from '../src/models/check';
+import { decodeModels, encodeModels } from '../src/models/codec';
+import { makeDesign } from '../src/models/kit/design';
 import { recipeGlb } from '../src/models/kit/glb';
 import { buildRecipe, readRecipe, RECIPE_LIMITS, triangles, type Recipe } from '../src/models/kit/recipe';
+import { targetOf } from '../src/models/spec';
 import { nearestPalette } from '../src/render/assets/handmade';
 import { PALETTES } from '../src/render/assets/models';
 
 const recipes = await loadRecipes();
 const budgets = readBudgets('.');
-/** Places in the open air, with no rooms to light: the least panes each has all the same (a café's, an arch's lamps). */
-const OPEN_AIR: Record<string, number> = { park_small: 0, park_large: 0, plaza: 1, grandarch: 1 };
+/**
+ * Places in the open air, and halls of glass, with no rooms to light: the least panes each has all the same (a
+ * café's, an arch's lamps, a glasshouse's walls).
+ */
+const OPEN_AIR: Record<string, number> = {
+  park_small: 0,
+  park_large: 0,
+  plaza: 1,
+  grandarch: 1,
+  convention: 20,
+  gardenexpo: 20,
+};
 
 describe('the building recipes', () => {
   it('has the four samples', () => {
@@ -68,6 +82,7 @@ describe('a recipe from a stranger', () => {
       { ...good, id: '../../etc' },
       { ...good, w: Infinity },
       { ...good, d: 4000 },
+      { ...good, w: RECIPE_LIMITS.side + 1 },
       { ...good, pieces: [] },
       { ...good, pieces: 'block' },
       { ...good, pieces: [{ p: 'constructor', at: [0, 0, 0] }] },
@@ -106,6 +121,51 @@ describe('a recipe from a stranger', () => {
     expect(recipe!.pieces[0]!.turn).toBe(3);
     expect(recipe!.pieces[1]!.row).toEqual([3, RECIPE_LIMITS.side]);
     expect(buildRecipe(recipe!).every((p) => p.tris.every(Number.isFinite))).toBe(true);
+  });
+
+  it('is refused where it is too big for the lot it is meant for', () => {
+    // A recipe may be as wide as the widest site there is; a friend's house may not.
+    const wide = { ...good, id: 'R001', w: 144, d: 112 };
+    expect(readRecipe(wide).recipe).not.toBeNull();
+    const t = targetOf('R001')!;
+    const sent = readRecipe(wide, t);
+    expect(sent.recipe).toBeNull();
+    expect(sent.notes.join()).toContain(`too big for one of ${t.w} × ${t.d} m`);
+    expect(readRecipe({ ...good, w: t.w, d: t.d }, t).recipe).not.toBeNull();
+    // Nor may what stands on a lot of the right size reach out of it: the check of its model says so.
+    const reaches = readRecipe({
+      ...good,
+      id: 'R001',
+      w: t.w,
+      d: t.d,
+      pieces: [{ p: 'block', at: [0, 0, 0], o: { w: 32, d: 8, h: 6 } }],
+    }).recipe!;
+    expect(inspectModel(recipeGlb(reaches), 'R001.glb', new Map()).report.errors.join()).toMatch(
+      /lot|outside|wide/,
+    );
+  });
+
+  it('may be as wide as the widest site in the game, and comes through to the centimetre', () => {
+    const widest = Math.max(...[...CIVIC.values()].map((c) => Math.max(c.w, c.d)));
+    expect(RECIPE_LIMITS.side).toBe(widest);
+    const airport = readRecipe({
+      v: 1,
+      id: 'airport',
+      w: 300,
+      d: 130,
+      pieces: [
+        ...[-1, 1].map((x) => ({ p: 'block', at: [x * 144, 0, 59], o: { w: 12, d: 12, h: 20 } })),
+        ...[-1, 1].map((x) => ({ p: 'window', at: [x * 144, 3, 53], row: [3, 3], up: [4, 4] })),
+        { p: 'ground', at: [0, 0, 0], o: { w: 32, d: 32, of: 'paving' }, row: [9, 32] },
+      ],
+    }).recipe!;
+    const made = makeDesign(airport, { kind: 'civic', def: 'airport', design: 1 });
+    const back = decodeModels(encodeModels([made]))[0]!;
+    let off = 0;
+    made.positions.forEach((v, i) => (off = Math.max(off, Math.abs(v - back.positions[i]!))));
+    expect(off).toBeLessThan(0.005);
+    const xs = [...back.positions].filter((_, i) => i % 3 === 0);
+    expect([Math.min(...xs), Math.max(...xs)].map((v) => Math.round(v * 100) / 100)).toEqual([-150, 150]);
   });
 
   it('cannot hold the game up: the largest allowed is made in good time', () => {

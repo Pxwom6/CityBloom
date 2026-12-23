@@ -1,4 +1,4 @@
-import type { Recipe, Use } from '../../kit/recipe';
+import type { Recipe, Use } from '../kit/recipe';
 
 /** The domed library and its quad: a green dome over a round reading room, two long halls either side of the lawn, and a gold-tipped gate. */
 const rows = (at: [number, number, number], n: number, turn: 0 | 2 | 4 | 6, apart = 3, up = 3): Use => ({

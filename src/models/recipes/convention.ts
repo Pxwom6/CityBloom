@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The scallop shell: a hall under one great ribbed shell, raised from its hinge, its other half laid flat before it with a pearl in the middle. */
 const recipe: Recipe = {

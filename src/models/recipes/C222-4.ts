@@ -1,0 +1,73 @@
+import type { Recipe } from '../kit/recipe';
+
+/** The shopping bag: a department store with creased sides, tissue paper puffing out of the top and two looped handles. */
+const recipe: Recipe = {
+  v: 1,
+  id: 'C222-4',
+  name: 'Shopping-bag store',
+  w: 24,
+  d: 24,
+  paint: {
+    wall: 'rose',
+    wall_alt: 'white',
+    glass: 'steel',
+    shop_glass: 'shopglass',
+    accent: 'navy',
+    door: 'navy',
+    awning: 'red',
+    sign: 'yellow',
+    metal: 'gunmetal',
+    trim: 'snow',
+  },
+  pieces: [
+    { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'paving' } },
+
+    {
+      p: 'off_floors',
+      at: [0, 0, 2.5],
+      o: {
+        w: 19,
+        d: 15,
+        h: 6.5,
+        rows: 1,
+        pane: 4,
+        foot: 0.5,
+        head: 1.2,
+        band: 0.1,
+        on: 'not_front',
+        glass: 'shop_glass',
+        skin: 'accent',
+        lip: 0,
+        top: 'none',
+      },
+    },
+    { p: 'off_portal', at: [0, 0, -5], o: { w: 5.5, h: 6, out: 1.25, top: 'round' } },
+    { p: 'shopfront', at: [6, 0.1, -5], o: { w: 6, h: 4.25, panes: 2, door: 'none' } },
+    { p: 'shopfront', at: [-6, 0.1, -5], o: { w: 6, h: 4.25, panes: 2, door: 'none' } },
+    { p: 'awning', at: [6, 5.1, -5], o: { w: 6.25, out: 1.5, stripes: 7 } },
+    { p: 'awning', at: [-6, 5.1, -5], o: { w: 6.25, out: 1.5, stripes: 7 } },
+    {
+      p: 'off_carrier_bag',
+      at: [0, 6.5, 2.5],
+      o: {
+        w: 20,
+        d: 15.5,
+        h: 34,
+        crease: 1.5,
+        flare: 0.5,
+        handle: 13,
+        paper: 5,
+        fold: 3,
+        rows: 6,
+        cols: 4,
+        gap: 8,
+      },
+    },
+    { p: 'off_wall_shape', at: [0, 23, -5.55], o: { r: 4, shape: 'heart', out: 0.5 } },
+    { p: 'off_wall_shape', at: [0, 23, 10.55], turn: 4, o: { r: 4, shape: 'heart', out: 0.5 } },
+    { p: 'tree_spot', at: [9, 0, -10] },
+    { p: 'tree_spot', at: [-9, 0, -10] },
+    { p: 'planter', at: [0, 0, -10.5], o: { w: 5, d: 1, of: 'awning', skin: 'trim' } },
+  ],
+};
+export default recipe;

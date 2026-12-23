@@ -1,0 +1,86 @@
+import type { Recipe } from '../kit/recipe';
+
+/** The hourglass: two bulbs of windows between golden plates, the sand still running. */
+const recipe: Recipe = {
+  v: 1,
+  id: 'C223-4',
+  name: 'Hourglass tower',
+  w: 24,
+  d: 24,
+  paint: {
+    wall: 'ivory',
+    wall_alt: 'white',
+    glass: 'lagoon',
+    shop_glass: 'waffle',
+    accent: 'sunflower',
+    door: 'teal',
+    awning: 'yellow',
+    metal: 'gunmetal',
+    trim: 'snow',
+  },
+  pieces: [
+    { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'paving' } },
+
+    {
+      p: 'off_floors',
+      at: [0, 0, 2],
+      o: {
+        w: 20,
+        d: 18,
+        h: 6,
+        corner: 'cut',
+        r: 4,
+        rows: 1,
+        pane: 3.5,
+        side: 0.4,
+        foot: 0.6,
+        head: 1.1,
+        band: 0.1,
+        on: 'not_front',
+        skin: 'wall_alt',
+        lip: 1,
+        lipOut: 0.8,
+        lipSkin: 'accent',
+      },
+    },
+    { p: 'off_portal', at: [0, 0, -7], o: { w: 5.5, h: 5.5, out: 1.25, top: 'round', skin: 'accent' } },
+    {
+      p: 'off_hourglass',
+      at: [0, 6, 2],
+      o: { r: 8, h: 80, neck: 2.25, sides: 12, rows: 9, sand: 4, left: 3 },
+    },
+    {
+      p: 'off_floors',
+      at: [0, 86, 2],
+      o: { w: 18, d: 18, h: 2, corner: 'tube', sides: 12, rows: 0, skin: 'accent', top: 'wall', under: true },
+    },
+    {
+      p: 'off_floors',
+      at: [0, 88, 2],
+      o: {
+        w: 11,
+        d: 11,
+        h: 3,
+        corner: 'tube',
+        sides: 12,
+        rows: 1,
+        side: 0.2,
+        foot: 0.3,
+        head: 0.5,
+        band: 0.1,
+        lit: true,
+        skin: 'accent',
+        top: 'accent',
+      },
+    },
+    // Its four posts.
+    { p: 'column', at: [6.1, 6, -4.1], o: { h: 20, r: 0.5, skin: 'accent' }, up: [4, 20] },
+    { p: 'column', at: [-6.1, 6, -4.1], o: { h: 20, r: 0.5, skin: 'accent' }, up: [4, 20] },
+    { p: 'column', at: [6.1, 6, 8.1], o: { h: 20, r: 0.5, skin: 'accent' }, up: [4, 20] },
+    { p: 'column', at: [-6.1, 6, 8.1], o: { h: 20, r: 0.5, skin: 'accent' }, up: [4, 20] },
+    { p: 'tree_spot', at: [9, 0, -10] },
+    { p: 'tree_spot', at: [-9, 0, -10] },
+    { p: 'planter', at: [0, 0, -10.5], o: { w: 5, d: 1, of: 'accent', skin: 'trim' } },
+  ],
+};
+export default recipe;

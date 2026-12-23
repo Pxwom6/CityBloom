@@ -1,0 +1,62 @@
+import type { Recipe } from '../kit/recipe';
+
+/** The bank of coins: gold pieces piled a little unevenly over a marble hall, one more standing on edge at the top. */
+const recipe: Recipe = {
+  v: 1,
+  id: 'C221-2',
+  name: 'Coin-stack bank',
+  w: 16,
+  d: 24,
+  paint: {
+    wall: 'white',
+    wall_alt: 'ivory',
+    glass: 'navy',
+    shop_glass: 'shopglass',
+    accent: 'sunflower',
+    door: 'navy',
+    awning: 'blue',
+    metal: 'gunmetal',
+    trim: 'snow',
+  },
+  pieces: [
+    { p: 'ground', at: [0, 0, 0], o: { w: 16, d: 24, of: 'paving' } },
+
+    {
+      p: 'off_floors',
+      at: [0, 0, 2.5],
+      o: {
+        w: 14.5,
+        d: 15.5,
+        h: 8,
+        rows: 1,
+        cols: 3,
+        colsSide: 3,
+        side: 1.2,
+        post: 1.4,
+        foot: 0.8,
+        head: 1.8,
+        band: 0.1,
+        on: 'not_front',
+        back: 'none',
+        piers: 'trim',
+        pierOut: 0.45,
+        lip: 1.25,
+        lipOut: 0.6,
+        top: 'paving',
+      },
+    },
+    { p: 'off_portal', at: [0, 0, -5.25], o: { w: 5, h: 6.5, out: 1.25, top: 'square', skin: 'accent' } },
+    { p: 'column', at: [5.4, 0, -6.1], o: { h: 6.75, r: 0.6 } },
+    { p: 'column', at: [-5.4, 0, -6.1], o: { h: 6.75, r: 0.6 } },
+    { p: 'off_coin', at: [0, 8, 2.5], o: { r: 6.75, h: 4.25, sides: 10 } },
+    { p: 'off_coin', at: [0.4, 12.25, 2.25], o: { r: 6.5, h: 4.25, sides: 10 } },
+    { p: 'off_coin', at: [-0.35, 16.5, 2.7], o: { r: 6.5, h: 4.25, sides: 10 } },
+    { p: 'off_coin', at: [0.3, 20.75, 2.4], o: { r: 6.5, h: 4.25, sides: 10 } },
+    { p: 'off_coin', at: [-0.3, 25, 2.5], o: { r: 6.25, h: 4.25, sides: 10 } },
+    { p: 'off_standing_coin', at: [-0.3, 29.25, 2.5], o: { r: 4, thick: 1.5 } },
+    { p: 'tree_spot', at: [5.5, 0, -10] },
+    { p: 'tree_spot', at: [-5.5, 0, -10] },
+    { p: 'planter', at: [0, 0, -10.5], o: { w: 3.5, d: 1, of: 'accent', skin: 'trim' } },
+  ],
+};
+export default recipe;

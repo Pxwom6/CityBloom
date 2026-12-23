@@ -102,6 +102,27 @@ export function holes(all: Tris, host: Tris): string[] {
   return out;
 }
 
+/**
+ * A pane under an overhang (an hourglass, a bishop's head) or in the gap of a tuning fork looks back past the
+ * middle of its piece, so it can't be measured from there. It is the right way round if it lies just in front
+ * of a wall of its own that looks the same way.
+ */
+function onItsWall(part: Tris, all: Tris): boolean {
+  for (let i = 0; i < part.length; i += 9) {
+    const n = normalOf(part, i);
+    const c = [0, 1, 2].map((k) => (part[i + k]! + part[i + 3 + k]! + part[i + 6 + k]!) / 3) as V3;
+    let held = false;
+    for (let j = 0; j < all.length && !held; j += 9) {
+      const w = normalOf(all, j);
+      if (n[0] * w[0] + n[1] * w[1] + n[2] * w[2] < 0.98) continue;
+      const d = over(c, all, j);
+      held = d !== null && d > 0.02 && d < 0.17;
+    }
+    if (!held) return false;
+  }
+  return true;
+}
+
 describe('the kit’s pieces', () => {
   it('has every shelf filled, each piece with a plain name', () => {
     const shelves = new Set([...PIECES.values()].map((p) => p.shelf));
@@ -123,6 +144,7 @@ describe('the kit’s pieces', () => {
         for (const q of parts) {
           expect(q.tris.length % 9).toBe(0);
           if (p.id === 'saw_roof' && openEdges(q.tris).length) continue;
+          if (onItsWall(q.tris, all)) continue;
           expect(volume6(q.tris), `${q.name} ${JSON.stringify(o)}`).toBeGreaterThan(0);
         }
         expect(holes(all, hostOf(p, o)).slice(0, 3).join('; '), JSON.stringify(o)).toBe('');

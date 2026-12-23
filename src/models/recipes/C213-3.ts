@@ -1,0 +1,115 @@
+import type { Recipe } from '../kit/recipe';
+
+/** The comb: white blades up every side that run on past the roof, tallest in the middle, light between them. */
+const recipe: Recipe = {
+  v: 1,
+  id: 'C213-3',
+  name: 'Comb-topped tower',
+  w: 24,
+  d: 24,
+  paint: {
+    wall: 'periwinkle',
+    wall_alt: 'oat',
+    glass: 'navy',
+    shop_glass: 'shopglass',
+    accent: 'teal',
+    door: 'teal',
+    awning: 'green',
+  },
+  pieces: [
+    { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'paving' } },
+    // The shops at its foot.
+    {
+      p: 'off_floors',
+      at: [0, 0, 2.25],
+      o: {
+        w: 22,
+        d: 17.5,
+        h: 7.5,
+        corner: 'round',
+        r: 3,
+        rows: 1,
+        pane: 3.5,
+        foot: 0.6,
+        head: 2,
+        band: 0.1,
+        on: 'not_front',
+        glass: 'shop_glass',
+        skin: 'wall_alt',
+        lip: 0.9,
+        lipOut: 0.5,
+      },
+    },
+    { p: 'off_portal', at: [0, 0, -6.5], o: { w: 6, h: 6.25, out: 1, top: 'round' } },
+    { p: 'shopfront', at: [5.4, 0.1, -6.5], o: { w: 4.5, h: 4, panes: 2, door: 'none' } },
+    { p: 'shopfront', at: [-5.4, 0.1, -6.5], o: { w: 4.5, h: 4, panes: 2, door: 'none' } },
+    { p: 'awning', at: [5.4, 5.2, -6.5], o: { w: 4.75, out: 1.5, stripes: 5 } },
+    { p: 'awning', at: [-5.4, 5.2, -6.5], o: { w: 4.75, out: 1.5, stripes: 5 } },
+    // The tower between its blades.
+    {
+      p: 'off_floors',
+      at: [0, 7.5, 2.25],
+      o: {
+        w: 16,
+        d: 13.5,
+        h: 75,
+        rows: 18,
+        cols: 5,
+        colsSide: 4,
+        side: 0.8,
+        post: 0.95,
+        band: 1.2,
+        back: 'none',
+        top: 'paving',
+      },
+    },
+    // A glowing storey behind the comb.
+    {
+      p: 'off_floors',
+      at: [0, 82.5, 2.25],
+      o: {
+        w: 13.5,
+        d: 11,
+        h: 5,
+        rows: 1,
+        cols: 4,
+        colsSide: 3,
+        foot: 0.2,
+        head: 0.4,
+        lit: true,
+        glass: 'shop_glass',
+        skin: 'accent',
+        top: 'paving',
+      },
+    },
+    {
+      p: 'off_fins',
+      at: [0, 7.5, -4.5],
+      o: { w: 16, n: 6, h: 82, wide: 0.6, out: 0.9, deep: 0.6, arch: 5, slant: 1.5 },
+    },
+    {
+      p: 'off_fins',
+      at: [0, 7.5, 9],
+      turn: 4,
+      o: { w: 16, n: 6, h: 82, wide: 0.6, out: 0.9, deep: 0.6, arch: 5, slant: 1.5 },
+    },
+    {
+      p: 'off_fins',
+      at: [-8, 7.5, 2.25],
+      turn: 2,
+      o: { w: 13.5, n: 5, h: 82, wide: 0.6, out: 0.9, deep: 0.6, arch: 5, slant: 1.5 },
+    },
+    {
+      p: 'off_fins',
+      at: [8, 7.5, 2.25],
+      turn: 6,
+      o: { w: 13.5, n: 5, h: 82, wide: 0.6, out: 0.9, deep: 0.6, arch: 5, slant: 1.5 },
+    },
+    // The pavement.
+    { p: 'tree_spot', at: [8.5, 0, -10.5] },
+    { p: 'tree_spot', at: [-8.5, 0, -10.5] },
+    { p: 'planter', at: [4.5, 0, -10.25], o: { w: 3.5, d: 1, of: 'sign' } },
+    { p: 'planter', at: [-4.5, 0, -10.25], o: { w: 3.5, d: 1, of: 'sign' } },
+  ],
+};
+export default recipe;

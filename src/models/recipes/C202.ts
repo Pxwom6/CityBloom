@@ -1,0 +1,70 @@
+import type { Recipe } from '../kit/recipe';
+
+/** The chequerboard: squares of glass and squares of wall all the way up, the top coming apart into loose blocks. */
+const recipe: Recipe = {
+  v: 1,
+  id: 'C202',
+  name: 'Chequerboard tower',
+  w: 24,
+  d: 24,
+  paint: {
+    wall: 'cream',
+    wall_alt: 'peach',
+    glass: 'navy',
+    shop_glass: 'shopglass',
+    accent: 'navy',
+    door: 'tomato',
+    awning: 'red',
+  },
+  pieces: [
+    { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'paving' } },
+
+    {
+      p: 'off_floors',
+      at: [0, 0, 2.5],
+      o: {
+        w: 21,
+        d: 17.5,
+        h: 6,
+        rows: 1,
+        pane: 4,
+        foot: 0.6,
+        head: 1.2,
+        band: 0.1,
+        on: 'not_front',
+        glass: 'shop_glass',
+        skin: 'wall_alt',
+        lip: 0.6,
+        lipOut: 0.4,
+      },
+    },
+    { p: 'shopfront', at: [5.25, 0.1, -6.25], o: { w: 9.5, h: 4.25, panes: 4, door: 'left' } },
+    { p: 'shopfront', at: [-5.25, 0.1, -6.25], o: { w: 9.5, h: 4.25, panes: 4, door: 'right' } },
+    { p: 'awning', at: [5.25, 5.1, -6.25], o: { w: 9.75, out: 1.75, stripes: 9 } },
+    { p: 'awning', at: [-5.25, 5.1, -6.25], o: { w: 9.75, out: 1.75, stripes: 9 } },
+    {
+      p: 'off_floors',
+      at: [0, 6, 2.5],
+      o: {
+        w: 16,
+        d: 16,
+        h: 40,
+        rows: 10,
+        cols: 4,
+        colsSide: 4,
+        side: 0.05,
+        foot: 0.05,
+        head: 0.05,
+        post: 0.1,
+        band: 0.1,
+        back: 'none',
+        pattern: 'half',
+      },
+    },
+    { p: 'off_broken_top', at: [0, 46, 2.5], o: { w: 16, d: 16, n: 4, h: 4, a: 'accent' } },
+    { p: 'tree_spot', at: [8.5, 0, -10] },
+    { p: 'tree_spot', at: [-8.5, 0, -10] },
+    { p: 'planter', at: [0, 0, -10.5], o: { w: 5, d: 1, of: 'awning', skin: 'trim' } },
+  ],
+};
+export default recipe;

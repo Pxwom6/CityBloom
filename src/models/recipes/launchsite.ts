@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The toy-rocket launch site: a round white rocket with red fins by its red tower, fuel in tanks painted as planets. */
 const recipe: Recipe = {
@@ -28,18 +28,10 @@ const recipe: Recipe = {
     { p: 'move_toy_rocket', at: [25, 0.9, 14], o: { h: 54, r: 7 } },
     { p: 'move_launch_tower', at: [41, 0.6, 14], o: { h: 48, w: 7, reach: 5.5, arms: 2 } },
 
-    // The hall it was built in.
-    { p: 'block', at: [-32, 0, 16], o: { w: 32, d: 32, h: 32 } },
-    { p: 'hip_roof', at: [-32, 32, 16], o: { w: 32, d: 32, rise: 7, eave: 1, courses: 1 } },
-    { p: 'civ_badge', at: [-32, 23, 0], o: { shape: 'star', s: 11, out: 0.6, skin: 'sign' } },
-    { p: 'civ_badge', at: [-16, 23, 16], turn: 6, o: { shape: 'star', s: 11, out: 0.6, skin: 'sign' } },
-    { p: 'civ_badge', at: [-32, 23, 32], turn: 4, o: { shape: 'star', s: 11, out: 0.6, skin: 'sign' } },
-    { p: 'civ_badge', at: [-48, 23, 16], turn: 2, o: { shape: 'star', s: 11, out: 0.6, skin: 'sign' } },
-    { p: 'band', at: [-32, 15, 16], o: { w: 32, d: 32, style: 'line', h: 1, out: 0.2, skin: 'accent' } },
-    { p: 'move_arch_door', at: [-16, 0.1, 16], turn: 6, o: { w: 9, h: 13, skin: 'accent' } },
-    { p: 'window', at: [-32, 6, 32], turn: 4, o: { w: 4, h: 5, frame: 'flat', bars: 'cross' }, row: [4, 7] },
-    { p: 'window', at: [-48, 6, 16], turn: 2, o: { w: 4, h: 5, frame: 'flat', bars: 'cross' }, row: [4, 7] },
-    { p: 'move_arch_door', at: [-32, 0.1, 0], o: { w: 12, h: 14, skin: 'accent' } },
+    // The hall it was built in, and the next one's nose already out of its roof.
+    { p: 'again_rocket_hall', at: [-32, 0, 16], o: { w: 30, d: 30, h: 30, nose: 16 } },
+    { p: 'door', at: [-42.25, 0.1, 1], o: { w: 2.75, h: 3.5, leaves: 2, glass: 'full' } },
+    { p: 'canopy', at: [-42.25, 4, 1], o: { w: 5, out: 2, h: 0.6, skin: 'awning' } },
 
     // Mission control, and the tanks.
     { p: 'block', at: [18, 0, -38], o: { w: 26, d: 13, h: 7, corner: 'round', r: 4 } },

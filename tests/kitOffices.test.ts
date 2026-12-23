@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { readSkylines, skylineOf } from '../scripts/lib/designPipeline';
 import { MODELS_DIR, readBudgets } from '../scripts/lib/modelPipeline';
+import { tileOfPiece } from '../src/builder/catalogue';
 import { inspectModel } from '../src/models/check';
 import { makeDesign } from '../src/models/kit/design';
 import { recipeGlb } from '../src/models/kit/glb';
@@ -83,9 +84,9 @@ describe('the shopping and office towers', () => {
 describe('the offices’ shelf of the kit', () => {
   const mine = [...PIECES.values()].filter((p) => p.id.startsWith('off_'));
 
-  it('has no piece that no tower uses', () => {
+  it('has no piece that neither a tower nor the builder’s tray uses', () => {
     const used = new Set(offices.flatMap((r) => r.pieces.map((u) => u.p)));
-    expect(mine.filter((p) => !used.has(p.id)).map((p) => p.id)).toEqual([]);
+    expect(mine.filter((p) => !used.has(p.id) && !tileOfPiece(p.id)).map((p) => p.id)).toEqual([]);
     expect(mine.length).toBeGreaterThan(0);
   });
 

@@ -1,6 +1,7 @@
 import { TRI_FAR, TRI_NEAR, TRI_SKY } from '../baked';
 import type { Role } from '../roles';
 import { EMBLEMS } from './extras';
+import { framedPanes } from './frames';
 import {
   box,
   cap,
@@ -10,6 +11,8 @@ import {
   plan,
   prismZ,
   quad,
+  roughly,
+  roundsMade,
   sweep,
   type P2,
   type Tris,
@@ -112,7 +115,15 @@ const SKYLINE: Record<string, StandIn> = {
         quad(t, [x, 0, z], [-x, 0, z], [-x, h, z], [x, h, z]);
       });
   },
-  icing: nothing,
+  // Half the drop, all along: as much white as its points.
+  icing: (o) => {
+    if (n(o, 'drop') < THIN) return 'nothing';
+    return (m) =>
+      m.part('icing', role(o), (t) => {
+        const [x, z, h] = [n(o, 'w') / 2, -n(o, 'out'), -n(o, 'drop') / 2];
+        quad(t, [x, h, z / 2], [-x, h, z / 2], [-x, 0, z], [x, 0, z]);
+      });
+  },
   panel: (o) => (m) =>
     m.part('panel', role(o), (t) => {
       const [x, z, h] = [n(o, 'w') / 2, -n(o, 'out'), n(o, 'h')];
@@ -376,11 +387,73 @@ const flat = (sides: number, from: number, r: number, y: number): P2[] =>
     return [c * r, s * r + y];
   });
 
+/** What stands in for some of a piece's parts from a few hundred metres off, where most of a building stays as it is. */
+const FAR: Record<string, { parts: string; make: (o: Settings) => Make }> = {
+  // A row of pots as one low block of their colour: a terrace is told by them.
+  flat_stack: {
+    parts: 'chimney_pot',
+    make: (o) => (m) =>
+      m.part('pots', role(o, 'pot'), (t) => {
+        const [x, y] = [n(o, 'w') / 2 - n(o, 'w') / (4 * n(o, 'pots')), n(o, 'h')];
+        box(t, -x, x, y, y + 0.42, -0.13, 0.13, ['y-']);
+      }),
+  },
+};
+
 /** The pieces with a stand-in on the skyline (the tests: every one of them is in the kit). */
 export const STAND_INS: readonly string[] = Object.keys(SKYLINE);
 
 /** Lit glass is the same pane at every distance, so a window that is lit stays lit as the camera goes. */
 const isGlass = (p: KitPart) => p.role === 'glass' || p.role === 'shop_glass';
+
+/** The versions a part is drawn in, less one. */
+const without = (p: KitPart, level: number) => (p.on ?? TRI_NEAR | TRI_FAR | TRI_SKY) & ~level;
+
+/** How far a round thing's outline may be from its own on the skyline (m): half a pixel there. */
+const ROUND = 0.25;
+
+/** On the skyline a piece's round things (a reel, a silo, a great cup) have the few sides that show there. */
+function plainRounds(m: Maker, own: readonly KitPart[], make: (m: Maker) => void): void {
+  const plain = new Maker(true);
+  roughly(ROUND, () => make(plain));
+  if (plain.parts.length !== own.length) return;
+  own.forEach((p, i) => {
+    const { tris } = plain.parts[i]!;
+    if (isGlass(p) || !((p.on ?? TRI_SKY) & TRI_SKY || p.room) || tris.length >= p.tris.length) return;
+    m.parts.push({ ...p, tris, on: TRI_SKY });
+    p.on = without(p, TRI_SKY);
+    delete p.room;
+  });
+}
+
+/**
+ * What a piece leaves off the skyline is drawn there after all if the building has room for it (`KitPart.room`):
+ * a landfill's tyres, the arms over a pool. Not what the piece has something plainer in the place of: of the same
+ * name, or all round it (each pile of a port's boxes is one great box there).
+ */
+function ifRoom(own: readonly KitPart[]): void {
+  const plainer = own.filter((p) => p.on === TRI_SKY);
+  const round = extent(plainer.flatMap((p) => p.tris));
+  for (const p of own) {
+    if (p.on !== (TRI_NEAR | TRI_FAR) || isGlass(p)) continue;
+    const { lo, hi } = extent(p.tris);
+    if (plainer.some((q) => q.name === p.name)) continue;
+    if ([0, 1, 2].every((k) => lo[k]! > round.lo[k]! - 0.25 && hi[k]! < round.hi[k]! + 0.25)) continue;
+    p.room = true;
+  }
+}
+/** The box round some triangles. */
+function extent(t: Tris): { lo: number[]; hi: number[] } {
+  const [lo, hi] = [
+    [Infinity, Infinity, Infinity],
+    [-Infinity, -Infinity, -Infinity],
+  ];
+  for (let i = 0; i < t.length; i++) {
+    lo[i % 3] = Math.min(lo[i % 3]!, t[i]!);
+    hi[i % 3] = Math.max(hi[i % 3]!, t[i]!);
+  }
+  return { lo, hi };
+}
 
 /** A recipe's parts for every distance: those of its file, and what stands in for some of them far off. */
 export function levelParts(r: Recipe): KitPart[] {
@@ -390,16 +463,32 @@ export function levelParts(r: Recipe): KitPart[] {
     if (!piece) continue;
     const o = readSettings(piece, u.o);
     const from = m.parts.length;
-    makeUse(m, u, () => piece.build(o, m));
+    const make = (into: Maker) => makeUse(into, u, () => piece.build(o, into));
+    const rounds = roundsMade();
+    make(m);
+    const round = roundsMade() > rounds;
+    const own = m.parts.slice(from);
+    const plain = FAR[u.p];
+    if (plain && m.parts.slice(from).some((p) => p.name === plain.parts)) {
+      for (const p of m.parts.slice(from)) if (p.name === plain.parts) p.on = without(p, TRI_FAR);
+      m.only(TRI_FAR, () => makeUse(m, u, plain.make(o)), true);
+    }
     const standIn = SKYLINE[u.p]?.(o, u, r) ?? 'itself';
-    if (standIn === 'itself') continue;
+    if (standIn === 'itself') {
+      ifRoom(own);
+      if (round) plainRounds(m, own, make);
+      continue;
+    }
     const mine = m.parts.length;
-    for (const p of m.parts.slice(from))
-      if (!isGlass(p)) p.on = (p.on ?? TRI_NEAR | TRI_FAR | TRI_SKY) & ~TRI_SKY;
-    if (standIn === 'nothing') continue;
+    for (const p of m.parts.slice(from)) if (!isGlass(p)) p.on = without(p, TRI_SKY);
+    if (standIn === 'nothing') {
+      for (const p of m.parts.slice(from)) if (!isGlass(p)) p.room = true;
+      continue;
+    }
     m.only(TRI_SKY, () => makeUse(m, u, standIn));
     const made = m.parts.splice(mine).filter((p) => !isGlass(p));
     m.parts.push(...made);
   }
+  m.parts.splice(0, m.parts.length, ...framedPanes(m.parts));
   return finish(m);
 }

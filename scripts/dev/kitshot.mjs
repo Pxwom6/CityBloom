@@ -1,6 +1,6 @@
 // Dev (new buildings): photographs designs one at a time, in two builds of the game, from the very same
 // camera in the same light: `dist-test` (the models as they are) and `dist-next` (the remodelled ones from
-// assets/models/next standing in: MODELS_NEXT=1 npx vite build --mode test --outDir dist-next).
+// assets/models/next standing in: npx vite build --mode test --outDir dist-next).
 // Usage: node scripts/dev/kitshot.mjs outDir R013-2 [id …] [--views street,above,night,back,low,far,sky]
 //        [--dists old=dist-test,new=dist-next] (any folders) [--size 760] [--look 0] [--port 4191]
 // `--look n` takes the design's nth paint. Draws on the Mac's graphics chip, without a window (METAL=0: in software).

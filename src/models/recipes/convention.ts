@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The scallop shell: a hall under one great ribbed shell, raised from its hinge, its other half laid flat before it with a pearl in the middle. */
 const recipe: Recipe = {
@@ -28,6 +28,9 @@ const recipe: Recipe = {
       turn: 4,
       o: { w: 98, d: 54, h: 25, lip: 17, ribs: 11, skin: 'awning', second: 'accent', rings: true },
     },
+
+    // Under its lip: posts with lights, doors, and starfish that have climbed the glass.
+    { p: 'again_shell_front', at: [0, 0, 11.5], turn: 4, o: { w: 98, d: 54, lip: 17, ribs: 11 } },
 
     // Its hinge: the way in, between the shell's two ears.
     { p: 'block', at: [0, 0, -13.5], o: { w: 28, d: 7, h: 6 } },

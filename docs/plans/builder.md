@@ -62,8 +62,7 @@ It loads only when opened (`src/late/builder.ts`), and offline after that.
 - **The view has its own light and shadow but the game's material**, so a colour in the builder is that colour in the city.
   Neighbours are faint boxes, for scale.
 - **"Make it mine" opens the design, not that copy's paint**: the city repaints each copy by its palette, and a palette is
-  not a recipe's. It needs the kit's own designs, so on ordinary buildings it shows when they are in the build
-  (`MODELS_NEXT=1` for now).
+  not a recipe's. It needs the kit's own designs, which are in every build now.
 - **The Workshop is "Bring in a 3D file"**, the second tab of My buildings, whole as it was.
 
 ## Step 2

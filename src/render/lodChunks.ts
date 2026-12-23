@@ -1,4 +1,4 @@
-import { Group, Mesh, Sphere, Vector3, type Material } from 'three';
+import { Group, Mesh, Sphere, Vector3, type Material, type PerspectiveCamera } from 'three';
 import type { ModelData } from './assets/builder';
 import { Arrays, appendModel, casterVertices, drawCastersOnly } from './modelMerge';
 import { releaseAfterUpload } from './release';
@@ -12,7 +12,8 @@ import { releaseAfterUpload } from './release';
  * Each level has chunks of its own size: near ones small, so only the few round the camera are
  * drawn; skyline ones large, so the whole city is a handful of draw calls. A chunk's mesh is only
  * built when the camera is near enough to need it: the whole-city view builds skyline meshes
- * alone, and a change to a building far away rebuilds little.
+ * alone, and a change to a building far away rebuilds little. Those on the screen come first: what lies
+ * beside or behind the camera is built a chunk a frame, so a city shows itself sooner.
  */
 
 export const LEVELS = ['plain', 'near', 'far', 'sky'] as const;
@@ -69,6 +70,8 @@ interface Chunk {
 
 /** Build a level's mesh this far before it is needed, so it is there when the fade begins. */
 const PREFETCH = 140;
+/** What is this far out of the picture (m) counts as in it: its shadow may reach in. */
+const BESIDE = 40;
 /** Drop a near mesh this far past where it is last drawn. */
 const EVICT = 700;
 /**
@@ -80,9 +83,41 @@ const EVICT = 700;
 const GAP = [250, 250, 600, 1500];
 
 function versionOf(model: ModelData, level: number): ModelData | null {
-  if (level === PLAIN) return model.far ? null : model;
-  if (!model.far) return null;
-  return level === NEAR ? model : level === FAR ? model.far : (model.sky ?? model.far);
+  const distant = model.distant ?? !!model.far;
+  if (level === PLAIN) return distant ? null : model;
+  if (!distant) return null;
+  return level === NEAR ? model : level === FAR ? model.far! : (model.sky ?? model.far!);
+}
+
+/** What a camera sees: is a sphere in the picture, or as good as? */
+export class View {
+  private e = new Float64Array(12);
+  private across = [1, 0];
+  private up = [1, 0];
+
+  /** Look through a camera as it stands now. */
+  from(camera: PerspectiveCamera): this {
+    camera.updateMatrixWorld();
+    const m = camera.matrixWorld.elements;
+    [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14].forEach((k, i) => (this.e[i] = m[k]!));
+    const tall = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
+    const half = [Math.atan(tall * camera.aspect), Math.atan(tall)];
+    [this.across, this.up] = half.map((a) => [Math.cos(a), Math.sin(a)]) as [number[], number[]];
+    return this;
+  }
+
+  sees(x: number, y: number, z: number, r: number): boolean {
+    const e = this.e;
+    const [dx, dy, dz] = [x - e[9]!, y - e[10]!, z - e[11]!];
+    const along = (i: number) => Math.abs(dx * e[i]! + dy * e[i + 1]! + dz * e[i + 2]!);
+    const ahead = -(dx * e[6]! + dy * e[7]! + dz * e[8]!);
+    const reach = r + BESIDE;
+    return (
+      ahead > -reach &&
+      along(0) * this.across[0]! - ahead * this.across[1]! < reach &&
+      along(3) * this.up[0]! - ahead * this.up[1]! < reach
+    );
+  }
 }
 
 export class LodChunks {
@@ -188,7 +223,8 @@ export class LodChunks {
     c.bounds = true;
   }
 
-  private rebuild(k: number, c: Chunk, level: number, now: number): void {
+  /** Build a chunk's mesh. False: it has nothing at this level, and took no time. */
+  private rebuild(k: number, c: Chunk, level: number, now: number): boolean {
     this.drop(c);
     c.dirty = false;
     c.at = now;
@@ -206,11 +242,11 @@ export class LodChunks {
       casters += cv;
       rest += m.pos.length / 3 - cv;
     }
-    if (!list.length) return;
+    if (!list.length) return false;
     const arr = new Arrays(false, true, { casters, rest });
     for (const [it, m] of list)
       appendModel(arr, m, it.x, it.y, it.z, it.yaw, it.look, undefined, it.seed, it.foot);
-    if (!arr.total) return;
+    if (!arr.total) return false;
     // The chunk's own sphere (every building's lot and height) bounds its mesh: no pass over it.
     if (!c.bounds) this.measure(c);
     const geometry = arr.geometry(new Sphere(new Vector3(c.cx, c.cy, c.cz), c.r + 1));
@@ -224,14 +260,24 @@ export class LodChunks {
     c.mesh = mesh;
     this.group.add(mesh);
     this.rebuilt++;
+    return true;
   }
 
   /**
    * Once a frame: show each level's chunks that the camera's distance calls for, building the
-   * ones that are missing. `all` builds everything wanted now (tests and screenshots).
+   * ones that are missing: those `view` sees at once, the others in turn. `all` builds everything wanted now
+   * (tests and screenshots).
    */
-  update(eye: Vector3, range: LodRange, all = false, now = performance.now()): void {
+  update(
+    eye: Vector3,
+    range: LodRange,
+    all = false,
+    view: View | null = null,
+    now = performance.now(),
+  ): void {
     let budget = all ? Infinity : this.budget;
+    // (A missing chunk nobody sees takes its turn even where changes don't: the city's own buildings.)
+    let unseen = all ? Infinity : 1;
     const f = this.force;
     // The levels take turns at the rebuild budget, so a stream of changes can't keep the far
     // and skyline meshes waiting behind the near ones.
@@ -264,18 +310,23 @@ export class LodChunks {
         if (f !== null && l !== PLAIN) need = soon = f === l;
         if (c.dirty) {
           // Wanted and not there at all: build it now, or there would be a hole. Wanted and
-          // stale (a building in it changed), or wanted soon: in turn, a chunk a frame.
-          if (need && !c.mesh && l !== PLAIN) this.rebuild(k, c, l, now);
+          // stale (a building in it changed), wanted soon, or out of the picture: in turn, a chunk a frame.
+          const seen = need && (!view || view.sees(c.cx, c.cy, c.cz, c.r));
+          if (seen && !c.mesh && l !== PLAIN) this.rebuild(k, c, l, now);
           else if (
             (need || soon) &&
             budget > 0 &&
             (all ||
-              !c.mesh ||
-              (now - c.at >= GAP[l]! * this.gapScale && now - this.staleAt >= this.staleEvery))
+              (c.mesh
+                ? now - c.at >= GAP[l]! * this.gapScale && now - this.staleAt >= this.staleEvery
+                : seen || unseen > 0))
           ) {
-            budget--;
-            if (c.mesh) this.staleAt = now;
-            this.rebuild(k, c, l, now);
+            const stale = !!c.mesh;
+            if (this.rebuild(k, c, l, now)) {
+              budget--;
+              if (!stale && !seen) unseen--;
+            }
+            if (stale) this.staleAt = now;
           } else if (!need && !soon) this.drop(c);
         } else if (f === null && l === NEAR && c.mesh && dMin > range.nearEnd + EVICT) {
           this.drop(c);

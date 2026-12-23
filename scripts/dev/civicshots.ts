@@ -9,7 +9,7 @@
 //        npx tsx scripts/dev/civicshots.ts out.jpg --sheet "police=Police station,…" --old dist-old --dist dist-next
 //          [--cols 3] [--title …]
 //   --fresh dist-old   first puts the models of that build into `--dist`, with a design made from every recipe in
-//                      place of the one it takes the place of (both are builds with `--mode test`, without MODELS_NEXT)
+//                      place of the one it takes the place of (both are builds with `--mode test`, with MODELS_NEXT=0)
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,7 +20,6 @@ import { targetOf } from '../../src/models/spec';
 import { clearPlace } from '../../src/render/assets/handmade';
 import { annexPlace } from '../../src/render/assets/registry';
 import { loadRecipes } from '../kit/recipes';
-import { loadWide } from '../kit/wide';
 import { readSkylines, skylineOf } from '../lib/designPipeline';
 
 const argv = process.argv.slice(2);
@@ -50,7 +49,7 @@ const modelsOf = (dir: string) => decodeModels(new Uint8Array(readFileSync(binOf
 if (argv.includes('--fresh')) {
   const models = modelsOf(flag('fresh', 'dist-old'));
   const was = readSkylines();
-  for (const r of [...(await loadRecipes()), ...(await loadWide())]) {
+  for (const r of await loadRecipes()) {
     const t = targetOf(r.id)!;
     const at = models.findIndex((m) => m.id === r.id);
     models[at < 0 ? models.length : at] = makeDesign(r, {

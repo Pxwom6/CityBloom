@@ -23,6 +23,7 @@ import { makeDesign } from '../../src/models/kit/design';
 import { readRecipe, type Recipe, type Use } from '../../src/models/kit/recipe';
 import { ROLES } from '../../src/models/roles';
 import { buildHandModel } from '../../src/render/assets/handmade';
+import { rimCode } from '../../src/render/assets/builder';
 
 /** A piece's own colour (docs/plans/builder.md): tap the awning, make it pink, and only that awning turns pink. */
 
@@ -176,12 +177,13 @@ describe('a colour of its own in the city', () => {
     // (Darker near the ground, as all of a building is: its hue is what tells.)
     const has = (m: { col: Float32Array }) => {
       let n = 0;
-      for (let i = 0; i < m.col.length; i += 3) {
-        const k = m.col[i]! / want.r;
+      const { col } = m;
+      for (let i = 0; i < col.length; i += 3) {
+        const k = col[i]! / want.r;
         if (
           k > 0.7 &&
-          Math.abs(m.col[i + 1]! / want.g - k) < 0.01 &&
-          Math.abs(m.col[i + 2]! / want.b - k) < 0.01
+          Math.abs(col[i + 1]! / want.g - k) < 0.01 &&
+          Math.abs(col[i + 2]! / want.b - k) < 0.01
         )
           n++;
       }
@@ -195,5 +197,22 @@ describe('a colour of its own in the city', () => {
       // Its windows light as they did.
       expect(y.win, level).toEqual(x.win);
     }
+  });
+
+  it('is on a window’s frame from afar too, where frame and glass are one face', () => {
+    const win = at(r, 'window');
+    const navy = paintOne(r, win, 'frame', 'flamingo');
+    const own = ['wall', 'wall_alt', 'roof', 'awning', 'sign'] as const;
+    const code = rimCode(...linear('flamingo'));
+    const framed = (b: Recipe) => {
+      const [m] = decodeModels(encodeModels([makeDesign(b, info)]));
+      const o = { W: 16, D: 16, seed: 1, lit: 0.6, mirror: false, base: null, own };
+      const { rim, pane } = buildHandModel(m!, o).far!;
+      // (Which face it is, from what of the code is colour.)
+      return [...rim!].filter((c, k) => (pane![k * 2] || pane![k * 2 + 1]) && (c & 4095) === code).length;
+    };
+    expect(framed(r)).toBe(0);
+    // One window: two triangles.
+    expect(framed(navy)).toBe(6);
   });
 });

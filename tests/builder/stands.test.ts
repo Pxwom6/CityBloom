@@ -17,12 +17,14 @@ function corners(m: ModelData): Set<string> {
   const out = new Set<string>();
   const n = (v: number, by: number) => Math.round(v * by) || 0;
   // (Its lot's own base, under the ground, is the game's.)
-  for (let i = 0; i < m.pos.length; i += 3)
-    if (m.pos[i + 1]! > 0.045)
+  // (Its colours are unpacked each time they are asked for.)
+  const { pos, col } = m;
+  for (let i = 0; i < pos.length; i += 3)
+    if (pos[i + 1]! > 0.045)
       out.add(
         [
-          ...[0, 1, 2].map((k) => n(m.pos[i + k]!, 50)),
-          ...[0, 1, 2].map((k) => n(m.col[i + k]!, 100)),
+          ...[0, 1, 2].map((k) => n(pos[i + k]!, 50)),
+          ...[0, 1, 2].map((k) => n(col[i + k]!, 100)),
         ].join(),
       );
   return out;

@@ -36,9 +36,9 @@ const recipe: Recipe = {
 
     { p: 'window', at: [2.5, 0.9, 0], turn: 6, o: { w: 1.25, h: 1.25, shutters: true }, row: [2, 2.75] },
     { p: 'window', at: [-2.5, 0.9, 0], turn: 2, o: { w: 1.25, h: 1.25, shutters: true }, row: [2, 2.75] },
-    { p: 'door', at: [1.25, 0.1, 2.875], turn: 4, o: { w: 1.25, h: 2.25, glass: 'none' } },
-    { p: 'window', at: [-1.25, 0.9, 2.875], turn: 4, o: { w: 1.25, h: 1.25 } },
-    { p: 'planter', at: [1.9, 0, 6.6], o: { w: 3, d: 1, h: 0.25, of: 'hedge', tall: 0.25 } },
+    { p: 'door', at: [1.1, 0.1, 2.875], turn: 4, o: { w: 1.5, h: 2.25, glass: 'full' } },
+    { p: 'ground', at: [0.4, 0, 4.4], o: { w: 4.5, d: 2.5, of: 'paving', layer: 1 } },
+    { p: 'window', at: [-1.2, 0.9, 2.875], turn: 4, o: { w: 1.25, h: 1.25, shutters: true } },
     { p: 'tree_spot', at: [-2.4, 0, 6.5] },
   ],
 };

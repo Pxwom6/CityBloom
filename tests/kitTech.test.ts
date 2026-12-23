@@ -21,9 +21,9 @@ const old = readdirSync(MODELS_DIR)
 const all = await loadRecipes();
 const works = all.filter((r) => r.id.startsWith('I2'));
 /** What a recipe's own shelf gave it: the thing it is known by from above. */
-const known = (r: Recipe) => [...new Set(r.pieces.map((p) => p.p).filter((p) => p.startsWith('tech_')))];
-/** Belts and passages: any works may have one. */
-const SHARED = /^tech_(conveyor|tube_walk)$/;
+const known = (r: Recipe) => [...new Set(r.pieces.map((p) => p.p).filter((p) => /^(tech|again)_/.test(p)))];
+/** Belts and passages: any works may have one. (A cup is a café's, or one of a pile of flats.) */
+const SHARED = /^(tech_(conveyor|tube_walk)|again_latte_cup)$/;
 
 describe('the big works and the high-tech made again', () => {
   it('are all there, each with a name no other building has', () => {

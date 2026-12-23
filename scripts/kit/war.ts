@@ -1,6 +1,6 @@
 // The war buildings of the kit: their recipes are in src/models/recipes/war, apart from the city's (a peaceful city
 // never downloads them), and their model files in assets/models/next/war. Built with everything else by
-// `npx tsx scripts/kit/build.ts`; `MODELS_NEXT=1` shows them in a city with war on.
+// `npx tsx scripts/kit/build.ts`; a city with war on shows them.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,39 +8,18 @@ import type { BakedModel } from '../../src/models/baked';
 import { inspectModel, type ModelReport } from '../../src/models/check';
 import { makeDesign } from '../../src/models/kit/design';
 import { recipeGlb } from '../../src/models/kit/glb';
-import { RECIPE_LIMITS, type Recipe } from '../../src/models/kit/recipe';
+import type { Recipe } from '../../src/models/kit/recipe';
 import { targetOf } from '../../src/models/spec';
 import { skylineOf } from '../lib/designPipeline';
 import { readBudgets, readWarSites } from '../lib/modelPipeline';
 import { RECIPES_DIR, readRecipes } from './recipes';
-import { problemsOf } from './wide';
 
 export const WAR_RECIPES_DIR = join(RECIPES_DIR, 'war');
 /** Triangles each earlier war model has on the skyline (scripts/kit/skylines.ts writes it). */
 export const WAR_SKYLINES = 'scripts/kit/skylines-war.json';
 
-/**
- * War recipes as their files hold them, by file name. One on a site wider than a recipe may be (`RECIPE_LIMITS.side`:
- * the airfield, the naval yard, the proving ground) is checked piece by piece instead of read, until the limit is up.
- */
-export function readWarRecipes(files: Record<string, unknown>): { recipes: Recipe[]; problems: string[] } {
-  const small: Record<string, unknown> = {};
-  const wide: Recipe[] = [];
-  const problems: string[] = [];
-  for (const [f, data] of Object.entries(files)) {
-    const r = data as Recipe;
-    if (Array.isArray(r?.pieces)) problems.push(...problemsOf(r));
-    if (Math.max(r?.w, r?.d) > RECIPE_LIMITS.side) {
-      if (`${r.id}.ts` !== f) problems.push(`${f} holds the recipe of ${r.id}`);
-      wide.push(r);
-    } else small[f] = data;
-  }
-  const read = readRecipes(small);
-  return {
-    recipes: [...read.recipes, ...wide].sort((a, b) => (a.id < b.id ? -1 : 1)),
-    problems: [...read.problems, ...problems],
-  };
-}
+/** War recipes as their files hold them, by file name, read through the kit's check like any other. */
+export const readWarRecipes = readRecipes;
 
 export const warRecipeIds = (): string[] =>
   existsSync(WAR_RECIPES_DIR)

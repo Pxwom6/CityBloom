@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { closeContextsAfterEach, newContext, settled, watchErrors } from './helpers';
+import { blackShare, closeContextsAfterEach, newContext, settled, watchErrors } from './helpers';
 import { answerTap, fingers, holdForSpot, insets, phone, phoneProblems, type Orient } from './phone';
 import { findSpot, frames, screen } from './ui';
 
@@ -94,6 +94,11 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await tap('place-build');
       await expect(page.getByTestId('builder-front')).toBeVisible();
       await fine('the first page');
+      // Every start has its picture, in its own colours.
+      const starts = page.locator('[data-testid^="builder-start-"]');
+      await expect(starts.locator('img')).toHaveCount(await starts.count());
+      for (const img of await starts.locator('img').all())
+        expect(await blackShare(page, (await img.getAttribute('src'))!)).toBeLessThan(0.02);
       await tap('builder-empty-2');
       await expect(page.getByTestId('builder-tray')).toBeVisible();
       await fine('an empty plot');
@@ -198,6 +203,7 @@ test('a shop with a mouse and keys on a laptop, into the city and back', async (
   await click('builder-tile-pitched');
   const five = ['ground', 'block', 'shopfront', 'awning', 'house_roof'];
   expect(await pieces(page)).toEqual(five);
+  expect(await blackShare(page, await page.getByTestId('builder-canvas').screenshot())).toBeLessThan(0.02);
 
   // Keys: take away, undo, copy; Escape puts a piece down before it leaves.
   await page.keyboard.press('Delete');

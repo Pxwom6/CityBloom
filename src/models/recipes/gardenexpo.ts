@@ -1,4 +1,4 @@
-import type { Recipe, Use } from '../../kit/recipe';
+import type { Recipe, Use } from '../kit/recipe';
 
 /** The giant flower show: flowers as tall as towers round a lake, fields of tulips in stripes, and a glasshouse shaped as a bud. */
 const flower = (at: [number, number, number], o: NonNullable<Use['o']>): Use => ({ p: 'civ_flower', at, o });

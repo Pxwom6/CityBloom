@@ -9,7 +9,7 @@ import {
   makeWarDesign,
   readWarSkylines,
 } from '../scripts/kit/war';
-import { problemsOf } from '../scripts/kit/wide';
+import { SKYLINE_LEAST, SKYLINE_SHARE } from '../scripts/lib/designPipeline';
 import {
   NEXT_WAR_MODELS_DIR,
   WAR_MODELS_DIR,
@@ -26,7 +26,7 @@ import { inspectModel } from '../src/models/check';
 import { colourOf } from '../src/models/kit/colours';
 import { recipeGlb } from '../src/models/kit/glb';
 import { PIECES } from '../src/models/kit/pieces';
-import { buildRecipe, RECIPE_LIMITS, type Recipe } from '../src/models/kit/recipe';
+import { buildRecipe, readRecipe, type Recipe } from '../src/models/kit/recipe';
 import { ROLES } from '../src/models/spec';
 import { buildHandModel } from '../src/render/assets/handmade';
 import { PALETTES } from '../src/render/assets/models';
@@ -44,7 +44,6 @@ const ALL = [
   ...['spyagency', 'domeshield', 'blackouttower', 'expressgate', 'enrichment', 'atomsilo'],
 ];
 /** Wider than a recipe may be for now. */
-const WIDE = ['airfield', 'navalyard', 'provingground'];
 
 const budgets = readBudgets('.');
 const sites = readWarSites('.');
@@ -124,11 +123,19 @@ describe('the war buildings', () => {
       const { sky } = bakeModel(old.file!, old.report).counts;
       expect(was[r.id]).toBe(sky);
       const { counts } = designs.get(r.id)!;
-      expect(counts.sky).toBeLessThanOrEqual(sky * 1.3);
+      expect(counts.sky).toBeLessThanOrEqual(Math.max(SKYLINE_LEAST, sky * SKYLINE_SHARE));
       expect(counts.far).toBeLessThanOrEqual(counts.near);
       // No long window is cut up into runs: nothing here is that long.
       expect(counts.near).toBeLessThanOrEqual(report.triangles);
     });
+
+  it('cost a skyline no more than they did, all of them together', () => {
+    const [before, now] = [
+      recipes.map((r) => was[r.id]!),
+      recipes.map((r) => designs.get(r.id)!.counts.sky),
+    ].map((all) => all.reduce((s, n) => s + n, 0));
+    expect(now!).toBeLessThanOrEqual(before!);
+  });
 
   for (const r of recipes)
     it(`${r.id}’s model file is what its recipe makes`, () => {
@@ -136,10 +143,13 @@ describe('the war buildings', () => {
       expect(Buffer.from(recipeGlb(r)).equals(file)).toBe(true);
     });
 
-  it('are whole recipes, three of them wider than a recipe may be for now', () => {
-    expect(recipes.filter((r) => Math.max(r.w, r.d) > RECIPE_LIMITS.side).map((r) => r.id)).toEqual(WIDE);
+  it('are whole recipes that read as they are written, the widest of them too', () => {
+    const wide = recipes.filter((r) => Math.max(r.w, r.d) > 48).map((r) => r.id);
+    expect(wide).toEqual(['airfield', 'navalyard', 'provingground']);
     for (const r of recipes) {
-      expect(problemsOf(r), r.id).toEqual([]);
+      const { recipe, notes } = readRecipe(JSON.parse(JSON.stringify(r)));
+      expect(notes, r.id).toEqual([]);
+      expect(recipe, r.id).toEqual(r);
       expect(JSON.stringify(r).length, r.id).toBeLessThan(16_000);
     }
   });

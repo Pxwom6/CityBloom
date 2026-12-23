@@ -13,14 +13,15 @@ import {
   handmade,
   nearestClear,
   standing,
+  VARIANTS,
   type Inset,
   type Stands,
+  type Wheel,
 } from './handmade';
 import type { BakedModel } from '../../models/baked';
 import { REPAINTED } from '../../models/spec';
 
-/** Number of visual variants per archetype and lot size. */
-export const VARIANTS = 12;
+export { VARIANTS };
 
 /** The chance a hand-made building's window is lit at night, as the generator's. */
 // The chance a window is lit at night, by zone: offices and shops fewer than half (walk-through
@@ -53,8 +54,9 @@ const stale = (m: ModelData | undefined): boolean => !!m?.waiting?.every((d) => 
  */
 function bareLot(model: BakedModel, o: Parameters<typeof buildHandModel>[1]): ModelData {
   const m = buildHandModel(model, o);
-  for (const level of [m, m.far!, m.sky!]) level.height = model.h;
-  return { ...m, waiting: [model] };
+  m.height = model.h;
+  m.waiting = [model];
+  return m;
 }
 
 /**
@@ -112,6 +114,11 @@ export class AssetRegistry {
   /** The hand-made design a zoned building of this look wears, or null for a generated one. */
   zonedDesign(def: string, w: number, d: number, variant: number): BakedModel | null {
     return this.overrides.has(def) ? null : handmade.zoned(def, w * CELL, d * CELL, variant % VARIANTS);
+  }
+
+  /** The looks a zoned type has on a lot of this size (`HandmadeModels.wheel`). */
+  zonedWheel(def: string, w: number, d: number): Wheel {
+    return handmade.wheel(def, w * CELL, d * CELL);
   }
 
   /** The hand-made designs a civic building wears: its own and its add-ons'. */
@@ -276,7 +283,10 @@ function civicModel(
       turn: p.turn,
     });
   });
-  const drawn = (m: ModelData): ModelData => (waiting.length ? { ...m, waiting } : m);
+  const drawn = (m: ModelData): ModelData => {
+    if (waiting.length) m.waiting = waiting;
+    return m;
+  };
   if (stage === undefined || !def.project) return drawn(buildHandModel(hand, o, insets, extra));
   // A big project being built: the finished model raised stage by stage, inside the generator's
   // hoarding and under its cranes.

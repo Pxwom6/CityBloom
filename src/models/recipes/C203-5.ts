@@ -8,7 +8,7 @@ const recipe: Recipe = {
   w: 24,
   d: 24,
   paint: {
-    wall: 'periwinkle',
+    wall: 'sky',
     wall_alt: 'cream',
     glass: 'navy',
     shop_glass: 'shopglass',

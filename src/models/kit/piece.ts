@@ -1,4 +1,4 @@
-import { TRI_FAR } from '../baked';
+import { TRI_FAR, TRI_NEAR, TRI_SKY } from '../baked';
 import type { Role } from '../roles';
 import type { Colour } from './colours';
 import { box, moved, type Place, type Tris, type V3 } from './geometry';
@@ -38,6 +38,31 @@ export interface KitPart {
   on?: number;
   /** The versions it stays in however small it is (`TRI_FAR`, `TRI_SKY`). */
   sure?: number;
+  /** Not on the skyline, unless there is room for it (`BakeOptions.skyline`). */
+  room?: boolean;
+  /** A window with its frame, as one face (`frames.ts`): the frame's colour, and where in it the glass is. */
+  rim?: Rim;
+}
+
+/**
+ * Where a window's glass lies in the face drawn for it and its frame: the way along the wall (x, z), the middle of
+ * the glass along that and up, half its width and height, and how far the frame stands out of the wall at its
+ * outer edge and round the glass.
+ */
+export interface Rim {
+  role: Role;
+  /** The frame's own colour, where the piece has one. */
+  own?: KitPart['own'];
+  at: [
+    x: number,
+    z: number,
+    along: number,
+    up: number,
+    half: number,
+    tall: number,
+    outer: number,
+    inner: number,
+  ];
 }
 
 export type Param =
@@ -154,6 +179,14 @@ export class Maker {
     [this.on, this.sure] = [both, sure ? this.sure | both : this.sure];
     make();
     [this.on, this.sure] = before;
+  }
+
+  /** Parts made inside are left out of a version: something plainer stands in for them there. */
+  but(level: number, make: () => void): void {
+    const before = this.on;
+    if (this.levels) this.on = (this.on ?? TRI_NEAR | TRI_FAR | TRI_SKY) & ~level;
+    make();
+    this.on = before;
   }
 
   /**

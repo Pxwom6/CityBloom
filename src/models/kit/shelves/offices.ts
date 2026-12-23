@@ -1049,7 +1049,7 @@ export const filling = piece({
   host: (o) => between(o.h as number),
 });
 
-/** A great wheel on two legs, its cars hanging level, bulbs round its rim. */
+/** A great wheel on two legs, its cars hanging level, bulbs round its rim. (No design wears it now: it is for the builder.) */
 export const greatWheel = piece({
   id: 'off_great_wheel',
   name: 'Great wheel',
@@ -1366,56 +1366,6 @@ export const tape = piece({
   },
 });
 
-/** The outline of a jigsaw's knob: a neck, then a round head. Its foot is at 0, its middle `r` × 1.3 up. */
-function knobLine(r: number): P2[] {
-  const c = r * 1.25;
-  const out: P2[] = [[r * 0.55, 0]];
-  const N = 9;
-  for (let i = 0; i <= N; i++) {
-    // From low on the right, over the top, to low on the left.
-    const [a, b] = cosSin(-0.62 + (3.24 * i) / N);
-    out.push([a * r, c + b * r]);
-  }
-  out.push([-r * 0.55, 0]);
-  return out;
-}
-
-/** A jigsaw piece's knob: standing on a roof, out of a side, or laid flat on a front. */
-export const jigsawKnob = piece({
-  id: 'off_jigsaw_knob',
-  name: 'Jigsaw knob',
-  shelf: 'walls',
-  sits: 'wall',
-  params: {
-    r: size('Radius', 2.5, 0.5, 6),
-    d: size('Thickness', 12, 0.25, 24),
-    way: pick('Which way', ['up', 'out', 'flat'], 'flat'),
-    skin: pick('Colour', SKINS, 'wall_alt'),
-  },
-  build(o, m) {
-    const line = knobLine(o.r);
-    const name = o.way === 'flat' ? 'jigsaw_panel' : wallName(o.skin);
-    m.part(name, o.skin, (t) => {
-      if (o.way === 'flat')
-        return prismZ(t, line, -0.2, 0, { open: 'end', skip: (a, b) => a[1] === 0 && b[1] === 0 });
-      if (o.way === 'up')
-        return prismZ(t, line, -o.d / 2, o.d / 2, { skip: (a, b) => a[1] === 0 && b[1] === 0 });
-      // Out of a wall: the knob lies on its side.
-      const ring = (x: number): V3[] => line.map(([a, b]) => [x, a, -b] as V3);
-      const [p, q] = [ring(-o.d / 2), ring(o.d / 2)];
-      for (let i = 0; i + 1 < line.length; i++) quad(t, q[i]!, q[i + 1]!, p[i + 1]!, p[i]!);
-      cap(t, p, [-1, 0, 0]);
-      cap(t, q, [1, 0, 0]);
-    });
-  },
-  host(o) {
-    const t: Tris = [];
-    box(t, -99, 99, -99, o.way === 'up' ? 0 : 199, o.way === 'up' ? -99 : 0, 99);
-    if (o.way === 'flat') box(t, -99, 99, -99, 0, -99, 99);
-    return t;
-  },
-});
-
 /** The points of a round-headed outline, from the right springing over the top to the left. */
 function archOver(w: number, y: number, rise: number, n: number): P2[] {
   return Array.from({ length: n + 1 }, (_, i): P2 => {
@@ -1517,59 +1467,6 @@ export const dial = piece({
       const b = o.r * 0.07;
       cap(t, [at(-o.r * 0.15, b), at(-o.r * 0.15, -b), at(o.r * 0.66, -b * 0.4), at(o.r * 0.66, b * 0.4)], [0, 0, -1]); // prettier-ignore
     });
-  },
-});
-
-/** The little teeth round a postage stamp, up both sides of a front and along its top. */
-export const stampTeeth = piece({
-  id: 'off_stamp_teeth',
-  name: 'Stamp’s teeth',
-  shelf: 'walls',
-  sits: 'wall',
-  params: {
-    w: size('Width', 14, 3, 24),
-    h: size('Height', 50, 3, 100),
-    d: size('Thickness', 1.5, 0.25, 6),
-    tooth: size('Size of a tooth', 1.5, 0.5, 4),
-    skin: pick('Colour', SKINS, 'trim'),
-  },
-  build(o, m) {
-    const x = o.w / 2;
-    const out = o.tooth * 0.45;
-    const pitch = (l: number) => l / Math.max(1, Math.round(l / (o.tooth * 1.8)));
-    const [py, px] = [pitch(o.h), pitch(o.w)];
-    for (let y = py / 2; y < o.h; y += py)
-      for (const s of [-1, 1])
-        m.part('stamp_tooth', o.skin, (t) => {
-          const line: P2[] = [
-            [s * x, y - o.tooth / 2],
-            [s * (x + out), y - o.tooth * 0.34],
-            [s * (x + out), y + o.tooth * 0.34],
-            [s * x, y + o.tooth / 2],
-          ];
-          prismZ(t, line, 0, o.d, { skip: (a, b) => a[0] === s * x && b[0] === s * x });
-        });
-    for (let c = -x + px / 2; c < x; c += px)
-      m.part('stamp_tooth', o.skin, (t) =>
-        prismZ(
-          t,
-          [
-            [c - o.tooth / 2, o.h],
-            [c + o.tooth / 2, o.h],
-            [c + o.tooth * 0.34, o.h + out],
-            [c - o.tooth * 0.34, o.h + out],
-          ],
-          0,
-          o.d,
-          { skip: (a, b) => a[1] === o.h && b[1] === o.h },
-        ),
-      );
-  },
-  host(o) {
-    // The stamp they are the edge of.
-    const t: Tris = [];
-    box(t, -(o.w as number) / 2, (o.w as number) / 2, 0, o.h as number, 0, o.d as number);
-    return t;
   },
 });
 
@@ -2217,78 +2114,6 @@ export const crownPoints = piece({
       shell(t, rings);
       cap(t, rings[2]!, [0, 1, 0]);
     });
-  },
-});
-
-/** A tower of glass with a slanting top, for the corner of a building. */
-export const glassPrism = piece({
-  id: 'off_glass_prism',
-  name: 'Glass corner',
-  shelf: 'walls',
-  sits: 'ground',
-  params: {
-    w: size('Width', 6, 1.5, 20),
-    d: size('Depth', 6, 1.5, 20),
-    h: size('Height', 36, 3, 100),
-    risex: size('Top rises to the left', 3, 0, 12),
-    risez: size('Top rises to the front', 3, 0, 12),
-    rows: count('Rows', 9, 1, 30),
-    frame: pick('Frame', SKINS, 'trim'),
-    glass: pick('Glass', PANES, 'shop_glass'),
-    pattern: pick('Pattern', PATTERNS, 'some'),
-    on: pick('Glass on', ['corner', 'all'], 'corner'),
-  },
-  build(o, m) {
-    const [x, z] = [o.w / 2, o.d / 2];
-    const at = (a: number, b: number): V3 => [
-      a * x,
-      o.h + o.risex * (a > 0 ? 1 : 0) + o.risez * (b < 0 ? 1 : 0),
-      b * z,
-    ];
-    const foot = up3(rect(o.w, o.d), 0);
-    const head = foot.map(([a, , b]) => at(Math.sign(a), Math.sign(b)));
-    m.part('glass_frame', o.frame, (t) => {
-      shell(t, [foot, head]);
-      cap(t, head, [0, 1, 0]);
-    });
-    const all: Look = {
-      rows: o.rows,
-      cols: 0,
-      pane: 2.75,
-      side: 0.35,
-      foot: 0.2,
-      head: 0.3,
-      post: 0.3,
-      band: 0.5,
-      gap: 0,
-      back: 'none',
-      backSkin: 'trim',
-      out: 0.1,
-      rim: 0.15,
-      glass: o.glass,
-      second: o.glass === 'glass' ? 'shop_glass' : 'glass',
-      pattern: o.pattern,
-      piers: 'none',
-      pierOut: 0.2,
-    };
-    for (const f of facesOf(foot, head)) {
-      // On a corner the other two sides stand inside the building, but for the part above its roof.
-      const w = looks(f);
-      const inside = o.on === 'corner' && (w[2] > 0.5 || w[0] < -0.5);
-      glaze(m, f, all, (_a, _b, y0) => !inside || y0 > o.h * (1 - 1 / o.rows) - 0.2);
-    }
-    // The slanting roof shines at night.
-    const c = [0, 1, 2].map((k) => head.reduce((s, p) => s + p[k]!, 0) / 4) as V3;
-    m.part(LAMP, 'shop_glass', (t) =>
-      cap(
-        t,
-        head.map((p) => {
-          const q = along(p, c, 0.12);
-          return [q[0], q[1] + SHEET, q[2]] as V3;
-        }),
-        [0, 1, 0],
-      ),
-    );
   },
 });
 
@@ -2974,103 +2799,6 @@ export const wallShape = piece({
         [0, 0, -1],
       ),
     );
-  },
-});
-
-/** A bishop's outline from its foot to its crown, with so many rows of windows to its foot and to its shaft. */
-const bishopLine = (R: number, h: number, near: number, shaft: number): Turn[] => [
-  { r: R, y: 0, rows: 1 },
-  { r: R * 0.95, y: h * 0.05 },
-  { r: R * 0.86, y: h * 0.055, rows: near },
-  { r: R * 0.66, y: h * 0.145, rows: Math.ceil(shaft / 2) },
-  { r: R * 0.5, y: h * 0.34, rows: Math.ceil(shaft / 2) },
-  { r: R * 0.45, y: h * 0.57 },
-  { r: R * 0.55, y: h * 0.62, rows: 2 },
-  { r: R * 0.92, y: h * 0.72, rows: 2 },
-  { r: R * 0.82, y: h * 0.81, rows: 2 },
-  { r: R * 0.5, y: h * 0.895, rows: 1 },
-  { r: R * 0.22, y: h * 0.95 },
-  { r: 0, y: h * 0.965 },
-];
-
-/** A chess bishop: a broad foot, a waist, a collar, a head like a drop with a slot cut across it. */
-export const bishop = piece({
-  id: 'off_bishop',
-  name: 'Chess bishop',
-  shelf: 'walls',
-  sits: 'ground',
-  params: {
-    r: size('Radius', 7, 2, 12),
-    h: size('Height', 90, 30, 100),
-    sides: count('Sides', 12, 8, 16),
-    rows: count('Rows of windows', 13, 1, 24),
-    skin: pick('Colour', SKINS, 'wall'),
-    ring: pick('Rings', SKINS, 'accent'),
-  },
-  build(o, m) {
-    const [R, h] = [o.r, o.h];
-    const n = o.sides;
-    const way = bishopLine(R, h, Math.max(1, Math.round(o.rows / 3)), o.rows);
-    const SLOT = 7;
-    turned(m, n, way, o.skin, {
-      band: 1.2,
-      every: (f, j) => (j === SLOT && looks(f)[2] < -0.35 ? null : {}),
-    });
-    // The cut across the front of its head: a line of light that climbs as it goes round.
-    const [p, q] = [way[SLOT]!, way[SLOT + 1]!];
-    for (const f of facesOf(up3(ngon(n, p.r), p.y), up3(ngon(n, q.r), q.y))) {
-      const w = looks(f);
-      if (w[2] > -0.35) continue;
-      const H = tall(f);
-      const y = (x: number) => H * (0.5 - (x / p.r) * 0.24);
-      const strip = (e: number, out: number): V3[] => {
-        const at = (s: number, x: number, k: number) => {
-          const up = y(x) + k * e;
-          return spot(f, H, w, s * wideAt(f, up, H), up, out);
-        };
-        return [at(0, f.a[0], -1), at(1, f.b[0], -1), at(1, f.b[0], 1), at(0, f.a[0], 1)];
-      };
-      const k = Math.min(1.1, H * 0.14);
-      const [a, b] = [strip(k, 0.08), strip(k * 0.6, 0.15)];
-      m.part('slot_edge', o.ring, (t) => quad(t, a[0]!, a[1]!, a[2]!, a[3]!));
-      m.part(LAMP, 'shop_glass', (t) => quad(t, b[0]!, b[1]!, b[2]!, b[3]!));
-    }
-    const collar = (y: number, r: number, k: number) =>
-      m.part('collar', o.ring, (t) =>
-        lathe(
-          t,
-          [
-            [r * 0.9, y],
-            [r + k, y + k * 0.45],
-            [r + k, y + k * 0.9],
-            [r * 0.9, y + k * 1.35],
-          ],
-          n,
-        ),
-      );
-    collar(h * 0.05 - R * 0.05, R * 0.95, R * 0.08);
-    collar(h * 0.145 - R * 0.05, R * 0.66, R * 0.12);
-    collar(h * 0.565, R * 0.48, R * 0.42);
-    collar(h * 0.6, R * 0.5, R * 0.22);
-    m.part('ball', o.ring, (t) =>
-      lathe(
-        t,
-        [-1, -0.5, 0.5, 1].map((k): P2 => [
-          Math.sqrt(1 - k * k) * R * 0.24,
-          h * 0.96 + R * 0.19 + k * R * 0.24,
-        ]),
-        8,
-      ),
-    );
-  },
-  host(o) {
-    const t: Tris = [];
-    const [R, h] = [o.r as number, o.h as number];
-    box(t, -99, 99, -2, 0, -99, 99);
-    // The shaft its collars go round.
-    const line = bishopLine(R, h, 1, 1).map((p): P2 => [p.r * 0.985, p.y]);
-    lathe(t, [[0, 0], ...line], o.sides as number);
-    return t;
   },
 });
 

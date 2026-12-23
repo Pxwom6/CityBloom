@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The bubble labs: glass bubbles blown from a giant wand, settled among terraces with gardens on their roofs. */
 const recipe: Recipe = {

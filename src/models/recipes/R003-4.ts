@@ -51,7 +51,12 @@ const recipe: Recipe = {
     { p: 'house_roof', at: [0, 2.5, 5], o: { w: 3.5, d: 3.5, rise: 2, eave: 0.3, courses: 2 } },
     { p: 'window', at: [1.75, 0.9, 5], turn: 6, o: { w: 1.25, h: 1.25 } },
     { p: 'window', at: [-1.75, 0.9, 5], turn: 2, o: { w: 1.25, h: 1.25 } },
-    { p: 'door', at: [0, 0.1, 6.75], turn: 4, o: { w: 1.25, h: 2.25 } },
+    { p: 'door', at: [0, 0.1, 6.75], turn: 4, o: { w: 1.25, h: 2.25, glass: 'full' } },
+    { p: 'awning', at: [0, 2.55, 6.75], turn: 4, o: { w: 2.5, out: 1, drop: 0.35, stripes: 3, edge: 0.2 } },
+    { p: 'round_window', at: [0, 5, 3.25], turn: 4, o: { r: 0.5, bars: 'none' } },
+    { p: 'round_window', at: [0, 7, -1.25], turn: 4, o: { r: 0.6, bars: 'none' } },
+    { p: 'flower_bed', at: [2.2, 0, 5], turn: 2, o: { w: 3, d: 0.75 } },
+    { p: 'flower_bed', at: [-2.2, 0, 5], turn: 2, o: { w: 3, d: 0.75 } },
 
     { p: 'washing', at: [0.5, 0, 9], o: { w: 5, n: 5 } },
     { p: 'planter', at: [2.75, 0, 11], o: { w: 2, d: 0.75, h: 0.25, tall: 0.25 } },

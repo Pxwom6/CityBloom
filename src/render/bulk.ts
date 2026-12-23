@@ -27,11 +27,11 @@ export function modelBulk(model: ModelData): Bulk {
 }
 
 function measure(m: ModelData): Bulk {
-  const p = m.pos;
+  const { pos: p, nrm } = m;
   const roofs: { y: number; area: number }[] = [];
   let total = 0;
   for (let i = 0; i + 8 < p.length; i += 9) {
-    if (m.nrm[i + 1]! < 0.4) continue;
+    if (nrm[i + 1]! < 0.4) continue;
     const y = Math.max(p[i + 1]!, p[i + 4]!, p[i + 7]!);
     if (y < LOT) continue;
     const area =

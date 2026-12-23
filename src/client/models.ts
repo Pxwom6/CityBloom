@@ -1,3 +1,4 @@
+import { SHOWS } from '../data/showpieces';
 import { decodeModels } from '../models/codec';
 import { handmade } from '../render/assets/handmade';
 import { Designs } from './designs';
@@ -45,7 +46,9 @@ export async function loadModels(deadlineMs = 6000): Promise<number> {
     whenModelsCome(() => undefined);
     designs.onFault = (why) =>
       reportProblem('model', new Error(why), { message: 'A building couldn’t be made from its recipe' });
-    handmade.set([...decodeModels(bytes), ...(recipes ? designs.open(recipes) : [])]);
+    const made = recipes ? designs.open(recipes) : [];
+    for (const m of made) m.show = SHOWS.get(m.id);
+    handmade.set([...decodeModels(bytes), ...made]);
   } catch (e) {
     console.warn('Hand-made models could not be loaded; buildings keep their generated look.', e);
     // A file that's missing or won't decode is a fault to hear about (M41); a slow connection isn't.

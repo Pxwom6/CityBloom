@@ -1,18 +1,18 @@
 import type { Recipe } from '../kit/recipe';
 
-/** The great-wheel mall: three floors of shops with a turning wheel on the roof, seen from the whole town. */
+/** The carousel mall: three floors of shops with a roundabout on the roof, horses, striped tent, lamps and all. */
 const recipe: Recipe = {
   v: 1,
   id: 'C202-4',
-  name: 'Great-wheel mall',
+  name: 'Carousel mall',
   w: 24,
   d: 24,
   paint: {
     wall: 'oat',
-    wall_alt: 'rose',
+    wall_alt: 'lagoon',
     glass: 'steel',
     shop_glass: 'shopglass',
-    accent: 'marigold',
+    accent: 'sunflower',
     door: 'navy',
     awning: 'red',
     sign: 'yellow',
@@ -76,11 +76,7 @@ const recipe: Recipe = {
     },
     { p: 'off_wall_shape', at: [0, 13.75, -6.25], o: { r: 3, out: 0.6, skin: 'accent' } },
     { p: 'off_wall_shape', at: [0, 12.5, 11.25], turn: 4, o: { r: 3, out: 0.6, skin: 'accent' } },
-    { p: 'off_great_wheel', at: [0, 19, 2.5], o: { r: 10.5, gap: 1.5, wide: 1.5, cars: 10 } },
-    { p: 'parasol', at: [7.5, 19, -3], o: { r: 1.75 } },
-    { p: 'parasol', at: [-7.5, 19, -3], o: { r: 1.75, skin: 'sign' } },
-    { p: 'parasol', at: [7.5, 19, 8], o: { r: 1.75, skin: 'sign' } },
-    { p: 'parasol', at: [-7.5, 19, 8], o: { r: 1.75 } },
+    { p: 'again_carousel', at: [0, 19, 2.5], o: { r: 7.5, h: 6.5, rise: 5.5, n: 7 } },
     { p: 'tree_spot', at: [8.5, 0, -10] },
     { p: 'tree_spot', at: [-8.5, 0, -10] },
     { p: 'planter', at: [0, 0, -10.5], o: { w: 5, d: 1, of: 'sign', skin: 'trim' } },

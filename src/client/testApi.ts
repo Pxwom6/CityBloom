@@ -749,8 +749,17 @@ export interface TestApi {
     sky: number;
     trees: number;
   }[];
-  /** Dev (phase 3): every hand-made design loaded, with the footprint it was accepted at (m). */
-  getHandDesigns(): { id: string; kind: 'zoned' | 'civic' | 'annex'; def: string; w: number; d: number }[];
+  /** Dev (phase 3): every hand-made design loaded, with the footprint it was accepted at (m) and its triangles. */
+  getHandDesigns(): {
+    id: string;
+    kind: 'zoned' | 'civic' | 'annex';
+    def: string;
+    w: number;
+    d: number;
+    triangles: number;
+    /** How much of a show it makes (src/data/showpieces.ts): 0 none, 1 a character, 2 a showpiece. */
+    show: 0 | 1 | 2;
+  }[];
   /** A civic building's site, in metres. */
   civicSize(def: string): { w: number; d: number };
   /**
@@ -2469,7 +2478,17 @@ export function installTestApi(game: Game): TestApi {
       });
     },
     getHandDesigns: () =>
-      handmade.list().map((m) => ({ id: m.id, kind: m.kind, def: m.def, w: m.w, d: m.d })),
+      handmade
+        .list()
+        .map((m) => ({
+          id: m.id,
+          kind: m.kind,
+          def: m.def,
+          w: m.w,
+          d: m.d,
+          triangles: m.counts.file,
+          show: m.show ?? 0,
+        })),
     civicSize: (def) => ({ w: CIVIC.get(def)?.w ?? 0, d: CIVIC.get(def)?.d ?? 0 }),
     loadWarModels: async () => {
       const got = await loadWarModels();

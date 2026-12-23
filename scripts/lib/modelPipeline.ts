@@ -15,8 +15,9 @@ export const MODELS_DIR = 'assets/models';
 /** The war models (phase 5): their own file, fetched only in a city with war on. */
 export const WAR_MODELS_DIR = 'assets/models/war';
 /**
- * Models waiting for the owner's word (the remodelled buildings, made by scripts/kit/build.ts). The game
- * never ships them: a build made with `MODELS_NEXT=1` draws each in place of the model of the same name.
+ * The kit's buildings as model files, made from their recipes by scripts/kit/build.ts: to check, look at and
+ * compare. The game makes them from the recipes itself (scripts/vite-models.ts); the files in `MODELS_DIR`
+ * they took the place of are kept, for `MODELS_NEXT=0` and for the budgets the new ones keep to.
  */
 export const NEXT_MODELS_DIR = 'assets/models/next';
 /** The war buildings among them (src/models/recipes/war): apart, as only a city with war on loads those. */

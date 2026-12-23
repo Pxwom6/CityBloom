@@ -1,4 +1,4 @@
-import type { Recipe, Use } from '../../kit/recipe';
+import type { Recipe, Use } from '../kit/recipe';
 
 /** The crown stadium: a gold crown of points and jewels round a bowl of seats like spilt confetti. */
 const gate = (x: number): Use[] => [

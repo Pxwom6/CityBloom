@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The cloud-topped cooling towers: two white giants hung with bunting, clean cloud sitting in their mouths. */
 const recipe: Recipe = {
@@ -23,9 +23,9 @@ const recipe: Recipe = {
     { p: 'ground', at: [0, 0, 8], o: { w: 28, d: 48, of: 'grass' }, row: [2, 28] },
     { p: 'ground', at: [0, 0, -24], o: { w: 28, d: 16, of: 'grass' }, row: [2, 28] },
     { p: 'util_cooling_tower', at: [-14, 0, 17], o: { r: 12.5, h: 42 } },
-    { p: 'util_steam_cloud', at: [-14, 38.5, 17], o: { r: 9.5, drift: 0.3 } },
+    { p: 'again_cloud', at: [-14, 38, 17], o: { r: 9.75, drift: 0.25 } },
     { p: 'util_cooling_tower', at: [13.5, 0, 17], o: { r: 12.5, h: 36, a: 'sign', b: 'awning' } },
-    { p: 'util_steam_cloud', at: [13.5, 32.5, 17], turn: 4, o: { r: 9.5, drift: 0.2 } },
+    { p: 'again_cloud', at: [13.25, 32, 17], turn: 1, o: { r: 9.75, drift: 0.2 } },
     // The hall of glass where the work is done, and the turbines'.
     { p: 'block', at: [-15.5, 0, -9], o: { w: 18, d: 18, corner: 'cut', r: 5, h: 5 } },
     { p: 'tow_glass_dome', at: [-15.5, 5, -9], o: { r: 8.25, h: 8.5, drum: 1.5, sides: 14 } },

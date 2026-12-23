@@ -290,6 +290,9 @@ export const stripedStack = piece({
       [r * 0.62, h * 0.97],
     ];
     const lip = r * 0.74;
+    // (A great one is as round on the skyline: it is what is seen of the works from across the city.)
+    const great = r >= 2.5;
+    const few = great ? n : 6;
     drawn(
       m,
       'smoke_stack',
@@ -308,7 +311,7 @@ export const stripedStack = piece({
           ],
           n,
         ),
-      (t) => lathe(t, [line[0]!, line[1]!, [lip * 0.9, h], [0, h]], 6),
+      (t) => lathe(t, great ? [...line, [0, h * 0.97]] : [line[0]!, line[1]!, [lip * 0.9, h], [0, h]], few),
     );
     const at = (k: number) => h * (o.from + (0.93 - o.from) * k);
     for (let k = 0; k < o.stripes; k++) {
@@ -321,7 +324,7 @@ export const stripedStack = piece({
         'stack_stripe',
         o.stripe,
         (t) => stripe(t, line, y0, y1, n),
-        (t) => stripe(t, line, y0, y1, 6, r * 0.05 + 0.1),
+        great ? undefined : (t) => stripe(t, line, y0, y1, few, r * 0.05 + 0.1),
       );
     }
     if (o.top !== 'none')
@@ -345,12 +348,19 @@ export const stripedStack = piece({
         (t) =>
           lathe(
             t,
-            [
-              [lip * 0.98, h * 0.93],
-              [lip * 0.98, h + 0.1],
-              [0, h + 0.1],
-            ],
-            6,
+            great
+              ? [
+                  [along(line)(h * 0.93) + 0.05, h * 0.93],
+                  [lip + 0.1, h * 0.985],
+                  [lip + 0.1, h + 0.05],
+                  [0, h + 0.05],
+                ]
+              : [
+                  [lip * 0.98, h * 0.93],
+                  [lip * 0.98, h + 0.1],
+                  [0, h + 0.1],
+                ],
+            few,
           ),
       );
     if (o.foot !== 'none')
@@ -743,46 +753,6 @@ export const coolingTower = piece({
         o.b,
         (t) => stripe(t, line, h * 0.3, h * 0.34, n, 0.1),
         (t) => stripe(t, line, h * 0.29, h * 0.35, 9, r * 0.05),
-      );
-    }
-  },
-});
-
-/** A cloud of clean steam, fat and white, to sit in the mouth of a cooling tower. */
-export const steamCloud = piece({
-  id: 'util_steam_cloud',
-  name: 'Cloud of steam',
-  shelf: 'rooftop',
-  sits: 'top',
-  params: {
-    r: size('Radius', 7, 1, 16),
-    puffs: count('Puffs round it', 5, 3, 8),
-    drift: size('Drifts', 0.25, -1, 1, 0.05),
-    skin: pick('Colour', COLOUR, 'trim'),
-  },
-  build(o, m) {
-    const { r } = o;
-    const k = o.drift * r;
-    // Its foot sunk in what it rises from, so it never hangs in the air, and its puffs out over the rim.
-    drawn(
-      m,
-      'cloud',
-      o.skin,
-      (t) => ball(t, [k * 0.2, r * 0.55, 0], [r * 0.85, r * 0.72, r * 0.82], 9, 5),
-      (t) => ball(t, [k * 0.3, r * 0.6, 0], [r * 1.15, r * 0.7, r * 1.1], 7, 4),
-    );
-    m.part('cloud_top', o.skin, (t) => ball(t, [k, r * 1.2, r * 0.08], [r * 0.56, r * 0.52, r * 0.54], 7, 5));
-    for (let i = 0; i < o.puffs; i++) {
-      const a = (i * TURN) / o.puffs + 0.4;
-      const q = r * (0.46 + 0.16 * dice(i * 2 + 1));
-      nearer(m, 'cloud_puff', o.skin, (t) =>
-        ball(
-          t,
-          [cos(a) * r * 0.74 + k * 0.3, r * (0.62 + 0.3 * dice(i + 5)), sin(a) * r * 0.72],
-          [q, q * 0.88, q],
-          7,
-          4,
-        ),
       );
     }
   },
@@ -1724,243 +1694,6 @@ export const pier = piece({
   },
 });
 
-/** A wheel to turn a great valve with, lying on its stem. */
-export const valveWheel = piece({
-  id: 'util_valve_wheel',
-  name: 'Valve wheel',
-  shelf: 'industry',
-  sits: 'top',
-  params: {
-    r: size('Radius', 1.25, 0.5, 5),
-    h: size('Stem', 0.75, 0.25, 5),
-    skin: pick('Wheel', COLOUR, 'awning'),
-    stem: pick('Stem’s colour', COLOUR, 'metal'),
-  },
-  build(o, m) {
-    const { r, h } = o;
-    const e = r * 0.09 + 0.03;
-    m.part('valve_stem', o.stem, (t) =>
-      lathe(
-        t,
-        [
-          [e * 1.5, 0],
-          [e * 1.5, h + e],
-          [0, h + e],
-        ],
-        6,
-      ),
-    );
-    drawn(
-      m,
-      'valve_wheel',
-      o.skin,
-      (t) => {
-        lathe(
-          t,
-          [
-            [r, h - e],
-            [r, h + e],
-            [r - e * 2, h + e],
-            [r - e * 2, h - e],
-            [r, h - e],
-          ],
-          8,
-        );
-        for (let k = 0; k < 2; k++) {
-          const a = ((k + 0.25) * Math.PI) / 2;
-          const at = (q: number): V3 => [cos(a) * q, h, sin(a) * q];
-          bar(t, at(-r + e), at(r - e), e * 0.7);
-        }
-      },
-      r < 1.5
-        ? null
-        : (t) =>
-            lathe(
-              t,
-              [
-                [r, h],
-                [0, h + e],
-              ],
-              6,
-            ),
-    );
-  },
-});
-
-/**
- * A great rusty pipe that comes up out of the ground, bends over, leaks at its joint, and lets slime go into the
- * water through the grate over its mouth.
- */
-export const outfall = piece({
-  id: 'util_outfall',
-  name: 'Slimy pipe',
-  shelf: 'industry',
-  sits: 'ground',
-  params: {
-    r: size('Radius', 2, 0.75, 6),
-    l: size('Length', 10, 4, 30),
-    up: size('Height of its middle', 3.5, 1, 14),
-    slime: size('Slime runs out', 2.25, 0.75, 8),
-    skin: pick('Pipe', SKINS, 'accent'),
-    ring: pick('Joints’ colour', COLOUR, 'metal'),
-    ooze: pick('Slime’s colour', [...COLOUR, 'hedge'], 'awning'),
-    dark: pick('Inside', COLOUR, 'metal'),
-    stand: pick('Stands on', ['wall_alt', 'wall', 'trim', 'metal'], 'wall_alt'),
-    leak: yes('Leaks', true),
-  },
-  build(o, m) {
-    const { r } = o;
-    const l = Math.max(o.l, r * 4);
-    const y = Math.max(o.up, r * 1.2);
-    const at: V3 = [0, y, 0];
-    const lip = r * 1.18;
-    // Up, round a bend, and level to its flared mouth.
-    const way: V3[] = [
-      [0, 0, r],
-      [0, y - r * 0.95, r],
-      [0, y - r * 0.2, r * 1.3],
-      [0, y, r * 2],
-    ];
-    drawn(
-      m,
-      'pipe',
-      o.skin,
-      (t) => pipe(t, [...way, [0, y, l - r * 0.3]], [r, r, r * 1.02, r, r], 9, [1, 0, 0]),
-      (t) => {
-        pipe(t, [way[0]!, way[2]!, [0, y, l]], [r, r * 1.05, r * 1.05], 6, [1, 0, 0]);
-      },
-    );
-    nearer(m, 'pipe_lip', o.skin, (t) =>
-      spun(
-        t,
-        'z',
-        [
-          [0, l - r * 0.5],
-          [lip, l - r * 0.45],
-          [lip, l],
-          [r * 0.86, l],
-          [r * 0.86, l - r * 0.4],
-          [0, l - r * 0.4],
-        ],
-        9,
-        at,
-      ),
-    );
-    nearer(m, 'pipe_mouth', o.dark, (t) =>
-      cap(
-        t,
-        about([0, y, l - r * 0.4 + 0.05], [0, 0, 1], [1, 0, 0], (r * 0.86) / cos(Math.PI / 9), 9),
-        [0, 0, 1],
-      ),
-    );
-    const joint = l * 0.46;
-    nearer(m, 'pipe_joint', o.ring, (t) =>
-      spun(
-        t,
-        'z',
-        [
-          [r - 0.05, joint - r * 0.12],
-          [r * 1.14, joint - r * 0.12],
-          [r * 1.14, joint + r * 0.12],
-          [r - 0.05, joint + r * 0.12],
-          [r - 0.05, joint - r * 0.12],
-        ],
-        9,
-        at,
-      ),
-    );
-    // Its foot, and what it lies on.
-    m.part('pipe_stand', o.stand, (t) => {
-      lathe(
-        t,
-        [
-          [r * 1.35, 0],
-          [r * 1.35, r * 0.25],
-          [0, r * 0.25],
-        ],
-        8,
-        0,
-        r,
-      );
-      const z = l * 0.74;
-      if (y > r * 0.9) box(t, -r * 0.7, r * 0.7, 0, y - r * 0.6, z - r * 0.3, z + r * 0.3, ['y-']);
-    });
-    nearer(m, 'grate', o.ring, (t) => {
-      const w = r * 0.07 + 0.02;
-      for (const k of [-0.48, 0, 0.48]) {
-        const x = k * r;
-        const half = Math.sqrt(1 - k * k) * r * 0.86;
-        box(t, x - w, x + w, y - half, y + half, l - r * 0.18, l - r * 0.18 + w * 2);
-      }
-    });
-    // The slime: a fat tongue over the lip, all the way down, and the pool it makes.
-    const [w, out] = [r * 0.6, o.slime];
-    drawn(
-      m,
-      'slime',
-      o.ooze,
-      (t) =>
-        prismX(
-          t,
-          [
-            [l - r * 0.38, y - r * 0.6],
-            [l - r * 0.38, y - r * 0.2],
-            [l + r * 0.14, y - r * 0.3],
-            [l + r * 0.4, y - r * 0.75],
-            [l + r * 0.5, 0.1],
-            [l + r * 0.5, 0],
-            [l + 0.05, 0],
-            [l + 0.05, y - r * 0.85],
-          ],
-          -w,
-          w,
-        ),
-      (t) => {
-        const line: P2[] = [
-          [l, y - r * 0.1],
-          [l + r * 0.4, y - r * 0.7],
-          [l + r * 0.5, 0],
-        ];
-        for (const [p, q] of [
-          [line[0]!, line[1]!],
-          [line[1]!, line[2]!],
-        ] as [P2, P2][])
-          quad(t, [-w, q[1], q[0]], [w, q[1], q[0]], [w, p[1], p[0]], [-w, p[1], p[0]]);
-      },
-    );
-    const blob = (t: Tris, cx: number, cz: number, rx: number, rz: number, h: number, seed: number) =>
-      prismY(
-        t,
-        Array.from({ length: 9 }, (_, i): P2 => {
-          const a = (i * TURN) / 9;
-          const q = 0.8 + 0.2 * dice(i * 3 + seed);
-          return [cx + cos(a) * rx * q, cz + sin(a) * rz * q];
-        }),
-        0,
-        h,
-        { open: 'start' },
-      );
-    drawn(m, 'slime_pool', o.ooze, (t) => blob(t, 0, l + out / 2, r * 1.5, out / 2 + r * 0.1, 0.2, 2), null);
-    if (!o.leak) return;
-    // Its joint has had enough: it drips down the side.
-    nearer(m, 'slime_leak', o.ooze, (t) => {
-      const z = joint;
-      const from = y + r * 0.3;
-      for (const [k, [dz, to]] of (
-        [
-          [-0.3, 0.3],
-          [0.02, 0],
-          [0.32, 0.5],
-        ] as P2[]
-      ).entries()) {
-        const q = r * (0.15 - 0.015 * k);
-        box(t, r * 0.88, r * 1.2, from * to, from, z + dz * r - q, z + dz * r + q);
-      }
-      blob(t, r * 1.15, z, r * 0.7, r * 0.75, 0.16, 7);
-    });
-  },
-});
-
 /** A round pool with a wall about it and an arm that sweeps it: brown and thick, up to its rim in suds, or clear. */
 export const washPool = piece({
   id: 'util_wash_pool',
@@ -1983,6 +1716,8 @@ export const washPool = piece({
   build(o, m) {
     const { r, h } = o;
     const n = r > 8 ? 18 : 14;
+    // (On the skyline.)
+    const few = r > 4 ? 12 : 8;
     const inner = r - Math.min(0.5, r * 0.12);
     const top = h * 0.72;
     drawn(
@@ -2008,7 +1743,7 @@ export const washPool = piece({
             [r, h],
             [inner, h],
           ],
-          8,
+          few,
         ),
     );
     drawn(
@@ -2024,7 +1759,7 @@ export const washPool = piece({
       (t) =>
         cap(
           t,
-          ngon(8, inner + 0.02).map(([x, z]): V3 => [x, h, z]),
+          ngon(few, inner + 0.02).map(([x, z]): V3 => [x, h, z]),
           [0, 1, 0],
         ),
     );
@@ -2058,30 +1793,35 @@ export const washPool = piece({
         const q = (inner - s * 0.85) * f;
         return [[cos(a) * q, top + s * 0.35, sin(a) * q], s];
       };
+      const foam =
+        (second: boolean, sides: number, rings: number): Make =>
+        (t) => {
+          for (let k = 0; k < many; k++) {
+            if ((k % 3 === 1) !== second) continue;
+            const [at, s] = bubble(k);
+            ball(t, at, [s, s, s], sides, rings);
+          }
+        };
       for (const second of [false, true])
         drawn(
           m,
           'suds',
           second ? o.second : o.foam,
-          (t) => {
-            for (let k = 0; k < many; k++) {
-              if ((k % 3 === 1) !== second) continue;
-              const [at, s] = bubble(k);
-              ball(t, at, [s, s, s], 7, 4);
-            }
-          },
-          second
-            ? null
-            : (t) => {
-                // Four great ones, the biggest in the middle.
-                for (const [x, z, s] of [
-                  [0, 0, 0.46],
-                  [0.5, 0.12, 0.3],
-                  [-0.36, 0.42, 0.28],
-                  [-0.2, -0.5, 0.31],
-                ] as V3[])
-                  ball(t, [x * r, top + s * r * 0.3, z * r], [s * r, s * r, s * r], 6, 3);
-              },
+          foam(second, 7, 4),
+          r > 4
+            ? foam(second, 5, 3)
+            : second
+              ? null
+              : (t) => {
+                  // Four great ones, the biggest in the middle.
+                  for (const [x, z, s] of [
+                    [0, 0, 0.46],
+                    [0.5, 0.12, 0.3],
+                    [-0.36, 0.42, 0.28],
+                    [-0.2, -0.5, 0.31],
+                  ] as V3[])
+                    ball(t, [x * r, top + s * r * 0.3, z * r], [s * r, s * r, s * r], 6, 3);
+                },
         );
     }
     for (let k = 0; k < o.hoops; k++) {
@@ -2102,8 +1842,8 @@ export const washPool = piece({
     }
     if (!o.arm) return;
     const y = h + (o.holds === 'suds' ? r * 0.5 : 0.35);
-    nearer(m, 'pool_arm', o.bridge, (t) => {
-      const w = Math.max(0.25, r * 0.075);
+    const w = Math.max(0.25, r * 0.075);
+    const arm: Make = (t) => {
       const one: Tris = [];
       box(one, -r, r, y, y + 0.22, -w, w);
       for (const s of [-1, 1]) {
@@ -2111,7 +1851,13 @@ export const washPool = piece({
         box(one, -r, r, y + 0.2, y + 0.8, s * w - 0.06, s * w + 0.06, ['y-']);
       }
       put(t, one, 0.5);
-    });
+    };
+    const plainArm: Make = (t) => {
+      const one: Tris = [];
+      box(one, -r, r, y, y + 0.8, -w, w, ['x-', 'x+']);
+      put(t, one, 0.5);
+    };
+    drawn(m, 'pool_arm', o.bridge, arm, r > 4 ? plainArm : null);
     nearer(m, 'arm_motor', o.bridge, (t) => {
       const q = r * 0.13;
       drum(
@@ -2744,9 +2490,20 @@ export const rubbishHeap = piece({
           ],
           9,
         );
-      item('tyre', o.dark, 0.3, 0.8, down(spot(-1.75, 0.12), -0.01), tyre, null);
-      item('tyre', o.dark, 0.62, 3.1, down(spot(0.35, 0.5), -0.05), tyre, null);
-      item('tyre', o.dark, 0.2, 1.7, down(spot(2, 0.3), -0.01), tyre, null);
+      // (On the skyline a ring: its tread, its wall and the hole.)
+      const plainTyre: Make = (t) =>
+        lathe(
+          t,
+          [
+            [0.12 * S, 0],
+            [0.115 * S, 0.065 * S],
+            [0.055 * S, 0.065 * S],
+          ],
+          8,
+        );
+      item('tyre', o.dark, 0.3, 0.8, down(spot(-1.75, 0.12), -0.01), tyre, plainTyre);
+      item('tyre', o.dark, 0.62, 3.1, down(spot(0.35, 0.5), -0.05), tyre, plainTyre);
+      item('tyre', o.dark, 0.2, 1.7, down(spot(2, 0.3), -0.01), tyre, plainTyre);
       // A tin with its lid bent up.
       const tin = (t: Tris) => {
         drum(
@@ -2775,7 +2532,7 @@ export const rubbishHeap = piece({
         );
         for (let i = 0; i < up.length; i += 3) t.push(up[i]! + 0.075 * S, up[i + 1]! + 0.203 * S, up[i + 2]!);
       };
-      item('tin', o.b, -0.22, 0.2, down(spot(-1.85, 0.62), 0.05), tin, (t) =>
+      const plainTin: Make = (t) =>
         drum(
           t,
           [
@@ -2783,9 +2540,9 @@ export const rubbishHeap = piece({
             [0.075 * S, 0.22 * S],
           ],
           5,
-        ),
-      );
-      item('tin', o.a, 0.35, 2.2, down(spot(1.1, 0.4), 0.05), tin, null);
+        );
+      item('tin', o.b, -0.22, 0.2, down(spot(-1.85, 0.62), 0.05), tin, plainTin);
+      item('tin', o.a, 0.35, 2.2, down(spot(1.1, 0.4), 0.05), tin, plainTin);
       item('boot', o.a, 0.2, 2.4, down(spot(1.9, 0.72), 0.05), (t) => boot(t, S * 0.2), null);
       // An umbrella nobody could mend, stuck in the very top.
       const [ux, uz] = [w * 0.06, 0];

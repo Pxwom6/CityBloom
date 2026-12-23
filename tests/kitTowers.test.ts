@@ -6,8 +6,10 @@ import { loadRecipes } from '../scripts/kit/recipes';
 import { bakeModel } from '../src/models/bake';
 import { inspectModel } from '../src/models/check';
 import { recipeGlb } from '../src/models/kit/glb';
+import type { Recipe } from '../src/models/kit/recipe';
 import { PIECES } from '../src/models/kit/pieces';
 import { buildRecipe } from '../src/models/kit/recipe';
+import { countsOf } from './kitCounts';
 
 /**
  * The towers of flats: thirty-three of them, no two alike, no side of any left blank, on the lots of the
@@ -41,10 +43,11 @@ const old = readdirSync(MODELS_DIR)
   .filter((f) => /^R2\d\d(-\d)?\.glb$/.test(f))
   .map((f) => f.replace('.glb', ''))
   .sort();
-const counts = (bytes: Uint8Array, name: string) => {
+const counts = (bytes: Uint8Array, name: string, recipe?: Recipe) => {
   const { file, report } = inspectModel(bytes, name, budgets);
   expect(report.errors, name).toEqual([]);
-  return { ...bakeModel(file!, report).counts, lot: report.footprint! };
+  const own = recipe ? countsOf(recipe, file!, report) : bakeModel(file!, report).counts;
+  return { ...own, lot: report.footprint! };
 };
 
 /** Which way the face at `i` looks, as a unit normal's x and z, and how high its middle is. */
@@ -67,7 +70,7 @@ describe('the towers of flats', () => {
     const common = { old: 0, new: 0 };
     for (const r of towers) {
       const was = counts(readFileSync(join(MODELS_DIR, `${r.id}.glb`)), `${r.id}.glb`);
-      const now = counts(recipeGlb(r), `${r.id}.glb`);
+      const now = counts(recipeGlb(r), `${r.id}.glb`, r);
       expect({ w: now.lot.w, d: now.lot.d }, r.id).toEqual({ w: was.lot.w, d: was.lot.d });
       expect(now.sky, `${r.id} on the skyline`).toBeLessThanOrEqual(HEAVIER[r.id] ?? was.sky * MORE);
       for (const sum of r.id.startsWith('R213') ? [total, common] : [total]) {

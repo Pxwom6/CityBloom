@@ -34,7 +34,7 @@ const recipe: Recipe = {
     {
       p: 'gable_roof',
       at: [0.7, 5.75, 0],
-      o: { w: 5, d: 7, rise: 3, eave: 0.25, verge: 0.4, courses: 4, flared: true },
+      o: { w: 5, d: 7, rise: 3, eave: 0.25, verge: 0.4, courses: 3, flared: true },
     },
     { p: 'chimney', at: [-0.5, 6, 1.75], o: { w: 0.75, d: 1, h: 3.5, pots: 1 } },
 
@@ -56,6 +56,12 @@ const recipe: Recipe = {
     { p: 'window', at: [3.2, 0.95, 0.75], turn: 6, o: { w: 1.25, h: 1.5 }, row: [2, 2.5], up: [2, 3] },
     { p: 'window', at: [-1.8, 4, 0], turn: 2, o: { w: 1.25, h: 1.5 }, row: [2, 3.5] },
     { p: 'door', at: [1.75, 0.1, 3.5], turn: 4, o: { w: 2, h: 2.4, glass: 'full', leaves: 2 } },
+    {
+      p: 'awning',
+      at: [1.75, 2.9, 3.5],
+      turn: 4,
+      o: { w: 2.75, out: 1.25, drop: 0.4, stripes: 3, edge: 0.2 },
+    },
     { p: 'window', at: [0.7, 3.95, 3.5], turn: 4, o: { w: 1.25, h: 1.5 }, row: [2, 2.5] },
 
     // The garage.
@@ -66,7 +72,7 @@ const recipe: Recipe = {
       turn: 2,
       o: { w: 4, d: 2.5, rise: 1, eave: 0.15, courses: 2 },
     },
-    { p: 'roll_door', at: [-2.6, 0, -1], o: { w: 2, h: 2.25, ribs: 4 } },
+    { p: 'roll_door', at: [-2.6, 0, -1], o: { w: 2, h: 2.25, ribs: 2 } },
   ],
 };
 export default recipe;

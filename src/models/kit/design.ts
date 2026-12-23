@@ -1,4 +1,4 @@
-import { bakeModel, type BakedModel, type BakeReport } from '../bake';
+import { bakeModel, type BakedModel, type BakeOptions, type BakeReport } from '../bake';
 import { TRI_NEAR } from '../baked';
 import type { GlbFile, GlbPart } from '../glb';
 import { normaliseName } from '../parts';
@@ -23,6 +23,8 @@ export interface DesignInfo {
   skyline?: number;
   /** A war building (src/models/recipes/war): what it digs below ground is noted for the lot base (`pits`). */
   war?: boolean;
+  /** As `BakeOptions.tally`. */
+  tally?: BakeOptions['tally'];
 }
 
 export function makeDesign(r: Recipe, info: DesignInfo): BakedModel {
@@ -38,7 +40,7 @@ export function makeDesign(r: Recipe, info: DesignInfo): BakedModel {
       0,
     ),
   };
-  return bakeModel(file, report, { skyline: info.skyline });
+  return bakeModel(file, report, { skyline: info.skyline, plain: true, tally: info.tally });
 }
 
 /** A recipe's parts as the reader of model files gives them (`parseGlb(recipeGlb(r))`). */
@@ -71,6 +73,8 @@ export function kitFile(r: Recipe, made: readonly KitPart[]): GlbFile {
       ...(p.on === undefined ? {} : { on: p.on }),
       ...(p.sure ? { sure: p.sure } : {}),
       ...(p.own ? { own: linear(p.own) } : {}),
+      ...(p.room ? { room: true } : {}),
+      ...(p.rim ? { rim: { ...p.rim, own: p.rim.own && linear(p.rim.own) } } : {}),
     });
   }
   return {

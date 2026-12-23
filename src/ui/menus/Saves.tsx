@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { deleteSlot, exportSave, newSlotId, readSlot, type SlotInfo } from '../../client/saves';
 import { seasonOf, type Season } from '../../data/climate';
 import { dateOf, formatDate, formatMonth } from '../../sim/time';
-import { weekName } from '../Challenge';
+import { weekName } from './ChallengeCard';
 import { useGame } from '../hooks';
 import {
   IconFolder,

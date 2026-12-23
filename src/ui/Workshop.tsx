@@ -19,7 +19,7 @@ import { buildingFile } from '../client/myBuildings';
 import { shareOrDownload } from '../client/shareFile';
 import { WORKSHOP_STEPS, type WorkshopStep } from '../client/workshopState';
 import type { Game } from '../game';
-import { placeOwn } from './MyBuildings';
+import { placeOwn } from './ownBuildings';
 import { useGameUpdates } from './hooks';
 
 /** The written guide (the repository is public: GitHub shows the Markdown with its pictures). */

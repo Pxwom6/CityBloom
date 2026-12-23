@@ -188,26 +188,25 @@ function survey(sim: Sim, quays: Civic[], spans: number[]): Sea {
     }
   }
   // How far each sample is from the edge, there and back over the grid.
-  const near = (n: number, m: number) => {
-    if (clear[n]! > clear[m]! + 1) clear[n] = clear[m]! + 1;
-  };
   for (let j = 1; j < N - 1; j++)
     for (let i = 1; i < N - 1; i++) {
       const n = j * N + i;
-      if (!clear[n]) continue;
-      near(n, n - 1);
-      near(n, n - N - 1);
-      near(n, n - N);
-      near(n, n - N + 1);
+      const c = clear[n]!;
+      if (c)
+        clear[n] = Math.min(
+          c,
+          1 + Math.min(clear[n - 1]!, clear[n - N - 1]!, clear[n - N]!, clear[n - N + 1]!),
+        );
     }
   for (let j = N - 2; j > 0; j--)
     for (let i = N - 2; i > 0; i--) {
       const n = j * N + i;
-      if (!clear[n]) continue;
-      near(n, n + 1);
-      near(n, n + N + 1);
-      near(n, n + N);
-      near(n, n + N - 1);
+      const c = clear[n]!;
+      if (c)
+        clear[n] = Math.min(
+          c,
+          1 + Math.min(clear[n + 1]!, clear[n + N + 1]!, clear[n + N]!, clear[n + N - 1]!),
+        );
     }
   const sea = { clear, gates: [] as Gate[] };
   for (const g of gates) {
@@ -274,92 +273,238 @@ function standOf(sim: Sim, clear: Uint8Array, civic: Civic, landing: Vec2): Stan
 
 // ---------------------------------------------------------------- the way
 
-const cost = new Int32Array(SIZE);
-const from = new Int32Array(SIZE);
-const isEnd = new Uint8Array(SIZE);
-const ring: number[][] = Array.from({ length: BUCKETS }, () => []);
+/** What it costs to get to each sample from the pier last spread from; `FAR` where nothing got to. */
+const cost = new Int16Array(SIZE);
+const FAR = 0x7fff;
+/** The step each sample was come to by: 1 + its place in `STEPS`, `ANY` from a bridge's span or at the start, or `RUN`. */
+const by = new Uint8Array(SIZE);
+const ANY = 0;
+/** Come to in a straight run over open water: gone on from already, so never put down to be looked at. */
+const RUN = 9;
+/** One step, in the order they are looked at: west, east, north, south, then the corners between them. */
+const STEPS = [-1, 1, -N, N, -N - 1, -N + 1, N - 1, N + 1] as const;
+/** The samples waiting at each cost: a chain through `next` and `prev` from its `head`. */
+const head = new Int32Array(Math.round((FERRY.maxLeg / HEIGHT_STEP) * OPEN) + BUCKETS + 1).fill(-1);
+const next = new Int32Array(SIZE);
+const prev = new Int32Array(SIZE);
+/** Samples a straight run goes at most: its cost stays inside `BUCKETS` of where it set off. */
+const FURTHEST = 32;
 
-/**
- * The cheapest way from sample `start` to every sample of `ends` (Dijkstra over whole numbers, in buckets):
- * fills `cost` and `from`, and stops once they are all reached. Ties go the way they were first found, in
- * the order the neighbours are looked at, so it is the same way in every browser.
- */
-function spread(sea: Sea, start: number, ends: readonly number[], limit: number): void {
+/** The water as a search looks at it: how clear each sample is (`Sea.clear`, 0 to 7), and these. */
+const chart = new Uint8Array(SIZE);
+const ROOM = 7;
+/** Out in the open: a step to any sample round it costs the same. */
+const WIDE = 8;
+/** A bridge's span begins here, or a pier looked for is here: a run stops at either. */
+const SPAN = 16;
+const END = 32;
+
+/** Samples joined by a bridge's span, and what passing it costs: both ways, in the order they are looked at. */
+interface Span {
+  from: number;
+  to: number;
+  cost: number;
+}
+
+/** Put a sea and its piers on the chart. */
+function draw(sea: Sea, stands: readonly Stand[]): Span[] {
   const { clear } = sea;
-  for (const e of ends) isEnd[e] = 1;
-  const gateAt = new Map<number, { to: number; cost: number }[]>();
-  for (const g of sea.gates) {
+  for (let n = 0; n < SIZE; n++) chart[n] = clear[n] === CLEAR + 1 ? clear[n]! | WIDE : clear[n]!;
+  for (const s of stands) chart[s.node] = clear[s.node]!;
+  return sea.gates.flatMap((g) => {
     const c = Math.min(
       BUCKETS - 1,
       Math.round((DMath.hypot(g.b.x - g.a.x, g.b.z - g.a.z) / HEIGHT_STEP) * OPEN * 1.5),
     );
-    for (const [a, b] of [
-      [g.na, g.nb],
-      [g.nb, g.na],
-    ] as const) {
-      const list = gateAt.get(a) ?? [];
-      list.push({ to: b, cost: c });
-      gateAt.set(a, list);
-    }
-  }
-  cost.fill(0x3fffffff);
-  from.fill(-1);
-  for (const b of ring) b.length = 0;
-  const left = new Set(ends);
-  cost[start] = 0;
-  ring[0]!.push(start);
-  let queued = 1;
-  // (Where the sample being looked at is, and what it cost to get there.)
-  let n = start;
-  let at = 0;
-  const go = (m: number, c: number) => {
-    const t = at + c;
-    if (t >= cost[m]!) return;
-    cost[m] = t;
-    from[m] = n;
-    ring[t % BUCKETS]!.push(m);
-    queued++;
-  };
-  for (; queued > 0 && at <= limit && left.size; at++) {
-    const bucket = ring[at % BUCKETS]!;
-    for (let k = 0; k < bucket.length; k++) {
-      n = bucket[k]!;
-      queued--;
-      if (cost[n] !== at) continue;
-      if (isEnd[n] && left.delete(n) && !left.size) break;
-      const w = clear[n - 1]!;
-      const e = clear[n + 1]!;
-      const u = clear[n - N]!;
-      const d = clear[n + N]!;
-      if (w) go(n - 1, STEP[w]!);
-      if (e) go(n + 1, STEP[e]!);
-      if (u) go(n - N, STEP[u]!);
-      if (d) go(n + N, STEP[d]!);
-      // (A corner is cut only where both sides of it are water too.)
-      if (u) {
-        const uw = w && clear[n - N - 1]!;
-        const ue = e && clear[n - N + 1]!;
-        if (uw) go(n - N - 1, SLANT[uw]!);
-        if (ue) go(n - N + 1, SLANT[ue]!);
-      }
-      if (d) {
-        const dw = w && clear[n + N - 1]!;
-        const de = e && clear[n + N + 1]!;
-        if (dw) go(n + N - 1, SLANT[dw]!);
-        if (de) go(n + N + 1, SLANT[de]!);
-      }
-      if (gateAt.size) for (const g of gateAt.get(n) ?? []) go(g.to, g.cost);
-    }
-    bucket.length = 0;
-  }
-  for (const e of ends) isEnd[e] = 0;
+    for (const n of [g.na, g.nb]) chart[n] = clear[n]! | SPAN;
+    return [
+      { from: g.na, to: g.nb, cost: c },
+      { from: g.nb, to: g.na, cost: c },
+    ];
+  });
 }
 
-/** The way last spread, as samples from its start to `end`, or null. */
-function trace(end: number): number[] | null {
-  if (cost[end]! >= 0x3fffffff) return null;
-  const out: number[] = [];
-  for (let n = end; n >= 0; n = from[n]!) out.push(n);
+/** Take a sample out of the chain it waits in. */
+function unchain(m: number): void {
+  const p = prev[m]!;
+  const x = next[m]!;
+  if (p >= 0) next[p] = x;
+  else head[cost[m]!] = x;
+  if (x >= 0) prev[x] = p;
+}
+
+/** Sample `m` can be had for `t`: put it down to be looked at when the search gets to that cost. */
+function reach(m: number, t: number, step: number): void {
+  const was = cost[m]!;
+  if (t >= was) return;
+  if (was !== FAR && by[m] !== RUN) unchain(m);
+  cost[m] = t;
+  by[m] = step;
+  const h = head[t]!;
+  next[m] = h;
+  prev[m] = -1;
+  if (h >= 0) prev[h] = m;
+  head[t] = m;
+}
+
+/** Straight on from `n`, which was had for `t`: step `k` + 1 of `STEPS`, `d` samples on, as far as the water is open. */
+function run(n: number, t: number, d: number, k: number): void {
+  let m = n + d;
+  let c = t + OPEN;
+  let w = chart[m]!;
+  for (let i = 0; w & WIDE && i < FURTHEST; i++) {
+    const was = cost[m]!;
+    if (c >= was) return;
+    if (was !== FAR && by[m] !== RUN) unchain(m);
+    cost[m] = c;
+    by[m] = RUN;
+    m += d;
+    c += OPEN;
+    w = chart[m]!;
+  }
+  if (w) reach(m, c - OPEN + STEP[w & ROOM]!, k);
+}
+
+/** Beside a straight step `d` to `n`: the sample `s` to one side of it (step `side`), and the corner between (`k`). */
+function beside(n: number, t: number, d: number, s: number, side: number, k: number): void {
+  const x = chart[n + s]! & ROOM;
+  if (!x) return;
+  const m = chart[n + d]! && chart[n + s + d]! & ROOM;
+  if (!chart[n + s - d]) reach(n + s, t + STEP[x]!, side);
+  else if (SLANT[x]! + STEP[m]! <= STEP[chart[n]! & ROOM]! + SLANT[m]!) return;
+  if (m) reach(n + s + d, t + SLANT[m]!, k);
+}
+
+/** What step `k` of `STEPS` costs from sample `n`, or 0 where it can't be taken. */
+function stepFrom(n: number, k: number): number {
+  const into = chart[n + STEPS[k]!]! & ROOM;
+  if (!chart[n] || !into) return 0;
+  if (k < 4) return STEP[into]!;
+  // (A corner is cut only where both sides of it are water too.)
+  return chart[n + (k < 6 ? -N : N)]! && chart[n + (k % 2 ? 1 : -1)]! ? SLANT[into]! : 0;
+}
+
+/**
+ * What the cheapest way from sample `start` costs to every sample nearer than the last of `ends`, or than
+ * `limit` (Dijkstra over whole numbers, with a chain of samples for each cost).
+ *
+ * Only the steps that can matter are looked at. Come to from the west, a sample's neighbours to the north are
+ * had for less straight from that one in the west, by the corner (while there is water at the corner); come to
+ * by a corner, it is no use turning back on itself. What is left is one to three steps of the eight, and out
+ * in the open a straight run that needs no looking at until it ends. That holds because a step costs what the
+ * sample it goes to costs, and those side by side are never more than one apart in `clear`; the costs come out
+ * the same as if every step were looked at (`tests/ferryWays.test.ts` does).
+ */
+function spread(spans: readonly Span[], start: number, ends: readonly number[], limit: number): void {
+  let left = 0;
+  for (const e of ends)
+    if (!(chart[e]! & END)) {
+      chart[e]! |= END;
+      left++;
+    }
+  cost.fill(FAR);
+  reach(start, 0, ANY);
+  for (let at = 0; at <= limit && left; at++)
+    for (let n = head[at]!; n >= 0; n = head[at]!) {
+      const x = next[n]!;
+      head[at] = x;
+      if (x >= 0) prev[x] = -1;
+      const w = chart[n]!;
+      if (w & (END | SPAN)) {
+        if (w & END) {
+          chart[n] = w & ~END;
+          if (!--left) break;
+        }
+        if (w & SPAN) for (const s of spans) if (s.from === n) reach(s.to, at + s.cost, ANY);
+      }
+      const how = by[n]!;
+      if (how > 4) {
+        // Come to by a corner: straight on to either side of it, and on by the next.
+        const di = how & 1 ? -1 : 1;
+        const dj = how < 7 ? -N : N;
+        run(n, at, di, di < 0 ? 1 : 2);
+        run(n, at, dj, dj < 0 ? 3 : 4);
+        const m = chart[n + di + dj]! & ROOM;
+        if (m && chart[n + di] && chart[n + dj]) reach(n + di + dj, at + SLANT[m]!, how);
+      } else if (how === ANY) {
+        for (let k = 0; k < STEPS.length; k++) {
+          const c = stepFrom(n, k);
+          if (c) reach(n + STEPS[k]!, at + c, k + 1);
+        }
+      } else {
+        // Straight on, and by the corners ahead where they aren't had for less.
+        const d = STEPS[how - 1]!;
+        run(n, at, d, how);
+        if (w & WIDE) continue;
+        if (how < 3) {
+          beside(n, at, d, -N, 3, how + 4);
+          beside(n, at, d, N, 4, how + 6);
+        } else {
+          beside(n, at, d, -1, 1, how * 2 - 1);
+          beside(n, at, d, 1, 2, how * 2);
+        }
+      }
+    }
+  // Those still waiting are left there: their chains are taken down for the next search.
+  head.fill(-1);
+  if (!left) return;
+  // A pier just past the limit counts, as it was seen from within it.
+  for (const e of ends) {
+    chart[e]! &= ~END;
+    if (cost[e]! <= limit) continue;
+    let c = FAR;
+    for (let k = 0; k < STEPS.length; k++) {
+      const s = stepFrom(e - STEPS[k]!, k);
+      if (s && cost[e - STEPS[k]!]! <= limit) c = Math.min(c, cost[e - STEPS[k]!]! + s);
+    }
+    for (const s of spans) if (s.to === e && cost[s.from]! <= limit) c = Math.min(c, cost[s.from]! + s.cost);
+    cost[e] = c;
+  }
+}
+
+/** Where each sample of the way last traced was come to from (-1: not worked out yet), and by which step. */
+const from = new Int32Array(SIZE);
+const step = new Uint16Array(SIZE);
+
+/**
+ * The way last spread, as samples from its start to `end`, or null. Of ways that cost the same it is the one
+ * found first by a search that looks at every step in order and at each cost's samples in the order they were
+ * come to: so it is the same way in every browser, and the way boats have always gone.
+ */
+function trace(spans: readonly Span[], start: number, end: number, limit: number): number[] | null {
+  if (cost[end] === FAR) return null;
+  from.fill(-1);
+  /** Was `a` looked at before `b`? By what they cost, then by who came to them first. */
+  const sooner = (a: number, b: number): boolean => {
+    while (cost[a] === cost[b]) {
+      const pa = cameFrom(a);
+      const pb = cameFrom(b);
+      if (pa === pb) return step[a]! < step[b]!;
+      a = pa;
+      b = pb;
+    }
+    return cost[a]! < cost[b]!;
+  };
+  const cameFrom = (m: number): number => {
+    if (from[m]! >= 0) return from[m]!;
+    let best = -1;
+    let how = 0;
+    const offer = (n: number, c: number, k: number) => {
+      if (!c || cost[n]! > limit || cost[n]! + c !== cost[m]!) return;
+      if (best >= 0 && (n === best || !sooner(n, best))) return;
+      best = n;
+      how = k;
+    };
+    for (let k = 0; k < STEPS.length; k++) offer(m - STEPS[k]!, stepFrom(m - STEPS[k]!, k), k);
+    if (chart[m]! & SPAN)
+      for (let k = 0; k < spans.length; k++)
+        if (spans[k]!.to === m) offer(spans[k]!.from, spans[k]!.cost, STEPS.length + k);
+    from[m] = best;
+    step[m] = how;
+    return best;
+  };
+  const out: number[] = [end];
+  for (let n = end; n !== start;) out.push((n = cameFrom(n)));
   return out.reverse();
 }
 
@@ -374,9 +519,10 @@ function open(sim: Sim, sea: Sea, a: Vec2, b: Vec2, least: number, homes: readon
   for (let k = 1; k < n; k++) {
     const x = a.x + ((b.x - a.x) * k) / n;
     const z = a.z + ((b.z - a.z) * k) / n;
-    if (sim.terrain.heightAt(x, z) > FERRY.depth) return false;
-    if (clearAt(sea, x, z) < least && !homes.some((h) => DMath.hypot(x - h.x, z - h.z) < FERRY.approach))
-      return false;
+    const room = clearAt(sea, x, z);
+    if (room < least && !homes.some((h) => DMath.hypot(x - h.x, z - h.z) < FERRY.approach)) return false;
+    // (Two samples from the edge, all the ground round here is deep.)
+    if (room < 2 && sim.terrain.heightAt(x, z) > FERRY.depth) return false;
   }
   return true;
 }
@@ -475,10 +621,11 @@ function wayBetween(sim: Sim, sea: Sea, a: Stand, b: Stand, nodes: number[]): Ve
   let start = 0;
   let last = a.off;
   for (let k = 0; k + 1 < nodes.length; k++) {
+    if (isNeighbour(nodes[k]!, nodes[k + 1]!)) continue;
     const g = sea.gates.find(
       (x) => (x.na === nodes[k] && x.nb === nodes[k + 1]) || (x.nb === nodes[k] && x.na === nodes[k + 1]),
     );
-    if (!g || isNeighbour(nodes[k]!, nodes[k + 1]!)) continue;
+    if (!g) continue;
     const [p, q] = g.na === nodes[k] ? [g.a, g.b] : [g.b, g.a];
     pts.push(...pull(sim, sea, last, nodes.slice(start, k + 1), p), p, q);
     keep.add(p).add(q);
@@ -564,23 +711,28 @@ function findWays(sim: Sim, piers: { civic: Civic; landing: Vec2 }[], sea: Sea):
   }
   const n = stands.length;
   const limit = Math.round((FERRY.maxLeg / HEIGHT_STEP) * OPEN);
-  // From each pier to every later one: how far, and the samples passed.
+  // From each pier to every later one: how far.
   const far = new Float64Array(n * n).fill(Infinity);
-  const nodes = new Map<number, number[]>();
+  const spans = draw(sea, stands);
   for (let a = 0; a + 1 < n; a++) {
     spread(
-      sea,
+      spans,
       stands[a]!.node,
       stands.slice(a + 1).map((s) => s.node),
       limit,
     );
     for (let b = a + 1; b < n; b++) {
-      const w = trace(stands[b]!.node);
-      if (!w) continue;
-      far[a * n + b] = far[b * n + a] = cost[stands[b]!.node]!;
-      nodes.set(a * n + b, w);
+      const c = cost[stands[b]!.node]!;
+      if (c < FAR) far[a * n + b] = far[b * n + a] = c;
     }
   }
+  /** The samples passed from one pier to another: found for the pairs a line goes between, from the first of the two. */
+  const passed = (a: number, b: number): number[] | null => {
+    const [p, q] = [stands[Math.min(a, b)]!.node, stands[Math.max(a, b)]!.node];
+    spread(spans, p, [q], limit);
+    const w = trace(spans, p, q, limit);
+    return w && a > b ? w.reverse() : w;
+  };
   const out: FerryWay[] = [];
   const done = new Set<number>();
   for (let first = 0; first < n; first++) {
@@ -602,9 +754,9 @@ function findWays(sim: Sim, piers: { civic: Civic; landing: Vec2 }[], sea: Sea):
         dist.push(gone);
         break;
       }
-      const w = nodes.get(Math.min(a, b) * n + Math.max(a, b));
+      const w = passed(a, b);
       if (!w) break;
-      const way = wayBetween(sim, sea, stands[a]!, stands[b]!, a < b ? w : [...w].reverse());
+      const way = wayBetween(sim, sea, stands[a]!, stands[b]!, w);
       dist.push(gone);
       for (let i = 1; i < way.length; i++)
         gone += DMath.hypot(way[i]!.x - way[i - 1]!.x, way[i]!.z - way[i - 1]!.z);
@@ -620,33 +772,54 @@ function findWays(sim: Sim, piers: { civic: Civic; landing: Vec2 }[], sea: Sea):
  * with its crossings undone. The end with the lower number comes first.
  */
 function inOrder(group: number[], far: (a: number, b: number) => number): number[] {
-  const total = (o: number[]) => o.reduce((t, x, i) => (i ? t + far(o[i - 1]!, x) : 0), 0);
+  const total = (o: number[]) => {
+    let t = 0;
+    for (let i = 1; i < o.length; i++) t += far(o[i - 1]!, o[i]!);
+    return t;
+  };
   let best = group;
   let least = Infinity;
   for (const start of group) {
     const left = group.filter((x) => x !== start);
     const o = [start];
+    let t = 0;
     while (left.length) {
       const here = o[o.length - 1]!;
       let k = 0;
-      for (let i = 1; i < left.length; i++) if (far(here, left[i]!) < far(here, left[k]!)) k = i;
+      let d = far(here, left[0]!);
+      for (let i = 1; i < left.length; i++) {
+        const e = far(here, left[i]!);
+        if (e < d) {
+          k = i;
+          d = e;
+        }
+      }
+      t += d;
       o.push(left.splice(k, 1)[0]!);
     }
-    const t = total(o);
     if (t < least) {
       least = t;
       best = o;
     }
   }
+  /** What the way costs with the piers from `i` to `j` the other way round: only what is either side of them changes. */
+  const turned = (i: number, j: number): number => {
+    // (Two that can't get to each other straight: added up anew.)
+    if (least === Infinity)
+      return total([...best.slice(0, i), ...best.slice(i, j + 1).reverse(), ...best.slice(j + 1)]);
+    let t = least;
+    if (i > 0) t += far(best[i - 1]!, best[j]!) - far(best[i - 1]!, best[i]!);
+    if (j + 1 < best.length) t += far(best[i]!, best[j + 1]!) - far(best[j]!, best[j + 1]!);
+    return t;
+  };
   for (let again = true; again;) {
     again = false;
     for (let i = 0; i < best.length - 1; i++)
       for (let j = i + 1; j < best.length; j++) {
-        const o = [...best.slice(0, i), ...best.slice(i, j + 1).reverse(), ...best.slice(j + 1)];
-        const t = total(o);
+        const t = turned(i, j);
         if (t < least) {
+          best = [...best.slice(0, i), ...best.slice(i, j + 1).reverse(), ...best.slice(j + 1)];
           least = t;
-          best = o;
           again = true;
         }
       }

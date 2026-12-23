@@ -11,8 +11,8 @@
  * moment the page is in the match, so a reload (or a phone closing the page) comes back to it, and the
  * host's part with it; a tab opened later takes it up from local storage (`places.ts`).
  */
-import { MATCH, matchScore, type MatchFigures, type MatchSettings } from '../data/match';
-import { matchEndTick, type MatchPhase, type MatchRow, type MatchView } from '../../relay/match';
+import { MATCH, matchEndTick, matchScore, type MatchFigures, type MatchSettings } from '../data/match';
+import type { MatchPhase, MatchRow, MatchView } from '../../relay/match';
 import type { RegionRoomMsg, RegionView } from '../../relay/region';
 import type { MatchSink, RegionLink } from '../net/regionLink';
 import type { RegionReport } from '../sim/systems/region';

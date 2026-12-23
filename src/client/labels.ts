@@ -48,7 +48,7 @@ export class StreetLabels {
         const [nx, ny] = [(x / this.rect.width) * 2 - 1, 1 - (y / this.rect.height) * 2];
         const r = game.renderer;
         // (The names are written over everything drawn: a match's scoreboard had one across it.)
-        return r.life.festivals.match.boardOver(nx, ny, r.camera) || r.buildingOver(nx, ny);
+        return r.life.festivals.boardOver(nx, ny, r.camera) || r.buildingOver(nx, ny);
       },
     };
   }

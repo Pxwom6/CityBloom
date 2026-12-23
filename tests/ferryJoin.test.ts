@@ -10,7 +10,9 @@ import { ferryLines } from '../src/sim/systems/ferries';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { BState } from '../src/sim/world/buildings';
 import { buildPier, placeOnRoads } from '../src/sim/ai/isles';
+import { militaryDetails } from '../src/sim/systems/war';
 import { ferryTown, type FerryTown } from './ferryTown';
+import { placeAlong } from './helpers';
 
 /**
  * A ferry joins (City Life, feature 4): an island with a pier and no bridge is a place people live. The town is
@@ -45,6 +47,34 @@ describe.skipIf(!lifeReady('water'))('an island only a ferry reaches', () => {
     calmly(grown);
     grown.finishMatching();
   }, 120_000);
+
+  it('a base there is manned from its own side of the water, and says so', () => {
+    const sim = Sim.create({ seed: SEED, preset: 'islands', disasters: false, rivals: true });
+    sim.testMode = true;
+    const { home, isle } = ferryTown(sim);
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
+    const build = (def: string, segs: number[]) => {
+      for (const seg of segs)
+        try {
+          return sim.state.civics.get(placeAlong(sim, def, seg))!;
+        } catch {
+          /* the next street */
+        }
+      throw new Error(`no room for ${def}`);
+    };
+    const hq = build('militaryhq', [...home].reverse());
+    const bunker = build('bunker', isle);
+    for (const c of [hq, bunker]) c.staff = 0;
+    expect(militaryDetails(sim, hq)).toMatchObject({ ownSide: false });
+    expect(militaryDetails(sim, hq).idle).not.toMatch(/water/);
+    expect(militaryDetails(sim, bunker)).toMatchObject({ ownSide: true });
+    expect(militaryDetails(sim, bunker).idle).toMatch(
+      /nobody goes to a base by ferry.*this side of the water/,
+    );
+    bunker.staff = 1;
+    bunker.powered = 1;
+    expect(militaryDetails(sim, bunker)).toMatchObject({ ownSide: true, idle: null });
+  });
 
   it('is joined to the highway, and people come to live, shop and work there', () => {
     const none = Sim.create({ seed: SEED, preset: 'islands', disasters: false });

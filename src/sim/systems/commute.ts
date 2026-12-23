@@ -82,6 +82,8 @@ export class MatchRound {
   private readonly jobsAt = new Map<number, Slot[]>();
   private readonly shopsAt = new Map<number, Slot[]>();
   private readonly origins = new Map<number, Origin>();
+  /** What each business had when the round began, before its places were cleared (for the page: `Sim.staffed`). */
+  readonly before = new Map<number, Pick<Building, 'pop' | 'shop'>>();
   private readonly order: number[];
   private readonly startAt: number;
   private readonly customers = new Map<number, number>();
@@ -130,6 +132,7 @@ export class MatchRound {
         o.workers += workers;
         o.shoppers += shoppers;
       } else if (b.zone === ZONE_C || b.zone === ZONE_I) {
+        if (b.pop > 0) this.before.set(b.id, { pop: b.pop, shop: b.shop });
         b.pop = 0;
         b.fromRegion = 0;
         if (b.zone === ZONE_C) b.shop = 0;
@@ -435,6 +438,13 @@ export class MatchRound {
     });
     applyVolumes(sim, flows.next);
     sim.tripSamples = this.trips.samples;
+    sim.tripHomes = [];
+    for (const id of new Set(sim.tripSamples.map((t) => t.from))) {
+      const b = sim.state.buildings.get(id);
+      if (b?.zone !== ZONE_R || b.pop < 1) continue;
+      const { born, pop, seekers: workers, employed, toRegion = 0 } = b;
+      sim.tripHomes.push({ id, born, pop, workers, employed, toRegion });
+    }
     sim.trafficChanged();
   }
 }

@@ -22,7 +22,7 @@ export class SelectTool implements Tool {
   }
   pointerMove(p: ToolPointer): void {
     this.game.setHint(null);
-    this.point(p.type !== 'touch' && !!this.game.life.people.tagAt(p.clientX, p.clientY));
+    this.point(p.type !== 'touch' && !!this.game.life.people?.tagAt(p.clientX, p.clientY));
   }
   /** A hand over what can be pressed on the map itself: a resident's name. */
   private point(on: boolean): void {
@@ -40,7 +40,7 @@ export class SelectTool implements Tool {
     // A finger's tap just beside something small still means it.
     const r = this.game.renderer;
     // A name over somebody's head is theirs, whatever street is behind it.
-    const named = this.game.life.people.tagAt(p.clientX, p.clientY);
+    const named = this.game.life.people?.tagAt(p.clientX, p.clientY);
     if (named) this.game.select(named, p.ground);
     else if (p.type === 'touch') this.game.selectByTouch(r.pickNear(p.clientX, p.clientY), p.ground);
     else this.game.select(r.pick(p.clientX, p.clientY), p.ground);

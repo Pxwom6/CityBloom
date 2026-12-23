@@ -60,6 +60,12 @@ export class AppUpdates {
     await this.reg?.update().catch(() => undefined);
   }
 
+  /** Have one of the files kept only on use (`EXTRAS` in scripts/vite-pwa.ts) ready for offline play now. */
+  keep(name: string): void {
+    const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    void sw?.ready.then((reg) => reg.active?.postMessage({ keep: name })).catch(() => undefined);
+  }
+
   /** Reload into the waiting version. */
   apply(): void {
     this.applying = true;

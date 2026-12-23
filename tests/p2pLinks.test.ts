@@ -80,7 +80,8 @@ vi.mock('trystero', () => ({
   joinRoom: (_config: unknown, name: string) => new FakeRoom(name),
 }));
 
-const { P2PHost, p2pConnect } = await import('../src/net/p2p');
+const { p2pConnect } = await import('../src/net/p2p');
+const { P2PHost } = await import('../src/net/p2pHost');
 
 const settle = () => new Promise((r) => setTimeout(r, 5));
 async function settled(times = 6): Promise<void> {

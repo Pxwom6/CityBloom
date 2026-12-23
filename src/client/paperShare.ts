@@ -4,7 +4,7 @@
  * holds what reads at a phone's width: the name, the headline, the picture, the story, two small ones, the
  * weather and an ad.
  */
-import { MONTHS } from './paperNews';
+import { MONTHS } from './monthLog';
 import { paperStyle, type PrintedIssue } from './paper';
 import { calendarMonth, calendarYear } from '../sim/time';
 

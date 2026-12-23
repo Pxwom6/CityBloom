@@ -7,16 +7,12 @@ import {
   BufferGeometry,
   Color,
   DynamicDrawUsage,
-  Euler,
   InstancedMesh,
-  Matrix4,
   Mesh,
   MeshLambertMaterial,
-  Quaternion,
   ShaderMaterial,
-  Vector3,
 } from 'three';
-import { uploadInstances } from './geom';
+import { Sent } from './geom';
 import { WATER_ORDER } from './water';
 
 const WHITE = new Color('#ffffff');
@@ -59,11 +55,8 @@ export function propMaterial(glow: { value: number }): MeshLambertMaterial {
 /** One kind of thing, drawn all together. */
 export class Flock {
   readonly mesh: InstancedMesh;
-  private static m = new Matrix4();
-  private static q = new Quaternion();
-  private static e = new Euler(0, 0, 0, 'YZX');
-  private static p = new Vector3();
-  private static s = new Vector3();
+  private readonly at: Sent;
+  private readonly colour: Sent;
   n = 0;
 
   constructor(
@@ -83,6 +76,8 @@ export class Flock {
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     this.mesh.visible = false;
+    this.at = new Sent(this.mesh.instanceMatrix);
+    this.colour = new Sent(this.mesh.instanceColor!);
   }
 
   begin(): void {
@@ -101,13 +96,10 @@ export class Flock {
     pitch = 0,
   ): boolean {
     if (this.n >= this.max) return false;
-    Flock.e.set(roll, yaw, pitch);
-    Flock.q.setFromEuler(Flock.e);
-    Flock.p.set(x, y, z);
-    if (typeof size === 'number') Flock.s.setScalar(Math.max(0.001, size));
-    else Flock.s.set(size[0], size[1], size[2]);
-    this.mesh.setMatrixAt(this.n, Flock.m.compose(Flock.p, Flock.q, Flock.s));
-    this.mesh.setColorAt(this.n++, color);
+    const i = this.n++;
+    if (typeof size === 'number') this.at.place(i, x, y, z, yaw, pitch, roll, Math.max(0.001, size));
+    else this.at.place(i, x, y, z, yaw, pitch, roll, size[0], size[1], size[2]);
+    this.colour.colour(i * 3, color);
     return true;
   }
 
@@ -120,7 +112,8 @@ export class Flock {
   end(): void {
     this.mesh.count = this.n;
     this.mesh.visible = this.n > 0;
-    uploadInstances(this.mesh);
+    this.at.send();
+    this.colour.send();
   }
 }
 

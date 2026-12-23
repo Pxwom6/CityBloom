@@ -1,11 +1,12 @@
 /*
  * City Life's panels (docs/plans/city-life.md): the frame People, the Newspaper and the Sticker book share
  * (src/ui/Life.tsx), and their colours. Each panel's own insides go in a file of its own beside this one
- * (life/people.css, life/paper.css, life/stickers.css, life/festivals.css, life/water.css), imported below.
+ * (life/people.css, life/paper.css, life/festivals.css, life/water.css), imported below. They come with a
+ * city's page (src/late/town.ts), after every other style; life/stickers.css with the book itself
+ * (src/late/panels.ts).
  */
 @import './life/people.css';
 @import './life/paper.css';
-@import './life/stickers.css';
 @import './life/festivals.css';
 @import './life/water.css';
 

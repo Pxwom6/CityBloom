@@ -64,6 +64,11 @@ export interface Join {
   /** Turning back in the road: every lane it sweeps, and where along them. */
   sweeps: number[] | null;
   /**
+   * A tram changing ends (it is the same at both): its driver walks through, and what was its tail leads back over
+   * a crossover. Half its length, which is how far along this its middle is then; 0 for anything that turns round.
+   */
+  flip: number;
+  /**
    * All of the way over the junction, from the line it waits at till it is clear (x, z and metres from
    * the start of the join); and for each other way over, how far along that one it still meets this.
    */
@@ -238,6 +243,10 @@ export class RoadShape {
     const z = j.pts[i * 2 + 1]! + (j.pts[i * 2 + 3]! - j.pts[i * 2 + 1]!) * k;
     out.x = x;
     out.z = z;
+    if (j.flip) {
+      out.y = this.heightOn(j.b.seg, j.b.s0 + Math.sign(j.b.s1 - j.b.s0) * Math.min(u, j.lead), x, z);
+      return;
+    }
     // The first half lies by the road it came from, the rest by the one it goes to (their bridges).
     const w = u / j.length;
     if (w < 0.5) {
@@ -373,9 +382,11 @@ export class RoadShape {
     const shared = node >= 0 && node === this.startNode(b);
     const fa = a.s1 >= a.s0;
     const fb = b.s1 >= b.s0;
+    const n = shared ? this.world.netState.nodes.get(node) : undefined;
     const j: Join = {
       id: this.nextId++,
-      node: shared && a.seg !== b.seg ? node : -1,
+      // (Back along the same road is a turn in the road, but round a roundabout it is a way like any other.)
+      node: shared && (a.seg !== b.seg || n?.roundabout) ? node : -1,
       kind: 'through',
       cut: 0,
       lead: 0,
@@ -396,17 +407,18 @@ export class RoadShape {
       enter: 0,
       leave: 0,
       sweeps: null,
+      flip: 0,
       over: null,
       meets: new Map(),
     };
     const { offA, offB } = j;
-    if (a.seg === b.seg && Math.abs(a.s1 - b.s0) < 0.5) {
+    if (a.seg === b.seg && Math.abs(a.s1 - b.s0) < 0.5 && j.node < 0) {
       if (fa === fb) return j;
-      this.back(j, a, b, offA, offB, shared ? Math.min(limA, limB) : 0);
+      if (la !== TRACK || !this.changeEnds(j, a, b, offA, offB))
+        this.back(j, a, b, offA, offB, shared ? Math.min(limA, limB) : 0);
       return j;
     }
     if (!shared) return j;
-    const n = this.world.netState.nodes.get(node);
     if (n?.roundabout) this.round(j, a, b, offA, offB, limA, limB, n.x, n.z, n.roundabout);
     else this.turn(j, a, b, offA, offB, limA, limB, la);
     return j;
@@ -420,6 +432,32 @@ export class RoadShape {
     const tan = c.tangentAt(s);
     this.curvePoint(c, l, dir, t, off, this.p);
     return { x: this.p.x, z: this.p.z, hx: tan.x * dir, hz: tan.z * dir };
+  }
+
+  /** Half a tram's length (set by whoever draws them), and what its crossover takes of the road. */
+  tramHalf = 0;
+  static readonly CROSSOVER = 15;
+
+  /** A tram's way back from the end of a leg with room for it: over to the other track behind it. */
+  private changeEnds(j: Join, a: Leg, b: Leg, offA: number, offB: number): boolean {
+    const H = this.tramHalf;
+    const lenA = Math.abs(a.s1 - a.s0);
+    const lead = 2 * H + RoadShape.CROSSOVER;
+    if (!H || lenA < 2 * H || Math.abs(b.s1 - b.s0) < lead + 1) return false;
+    j.kind = 'back';
+    j.flip = j.cut = H;
+    j.lead = lead;
+    const xs: number[] = [];
+    for (let k = 0; k < 6; k++) {
+      const p = this.at(a, lenA - (2 * H * k) / 6, offA);
+      xs.push(p.x, p.z);
+    }
+    const p = this.at(a, lenA - 2 * H, offA);
+    curveBetween(xs, { x: p.x, z: p.z, hx: -p.hx, hz: -p.hz }, this.at(b, lead, offB), 14);
+    j.speed = 1;
+    j.sweeps = this.lanes(a.seg);
+    this.lay(j, xs);
+    return true;
   }
 
   /** Back the way it came: a half circle from one side of the road to the other. */

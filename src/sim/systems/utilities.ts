@@ -230,6 +230,63 @@ export function updateUtilities(sim: Sim): void {
   s.utilityStats = stats;
 }
 
+/** Was a building emptied in the dark (or dry)? It keeps what it was getting as the last of them left. */
+export const emptiedDark = (b: Building): boolean =>
+  b.state === BState.Abandoned && (b.power < 0.5 || b.water < 0.5);
+
+/**
+ * What the homes and businesses emptied by a power cut or a dry pipe would get now, if somebody moved in: of what
+ * is left once everybody else is served, the first emptied first. (Nobody serves an empty building, so each stood
+ * at the nothing it had been left with, and stayed empty with the lights on all round it.) Worked out from the
+ * city as it is and kept nowhere; empty, and no work, where there are none.
+ */
+export function supplyForEmptied(sim: Sim): Map<number, Record<Utility, number>> {
+  const out = new Map<number, Record<Utility, number>>();
+  const s = sim.state;
+  const dark = [...s.buildings.values()].filter(emptiedDark).sort((a, b) => a.id - b.id);
+  if (!dark.length) return out;
+  const g = sim.graph();
+  const partOf = (b: Building): number => {
+    const att = attachmentOf(sim, g, b);
+    return att ? g.component[att.node]! : -1;
+  };
+  const use = weatherUse(s.weather, s.tick);
+  const lived = [...s.buildings.values()]
+    .filter((b) => b.state === BState.Active)
+    .map((b) => ({ b, part: partOf(b) }));
+  const homes = dark.map((b) => ({ b, part: partOf(b) }));
+  for (const { b } of homes) out.set(b.id, { power: 0, water: 0, sewage: 0 });
+  for (const u of UTIL_LIST) {
+    const left = new Map<number, number>();
+    const add = (part: number | undefined, n: number) => {
+      if (part !== undefined && part >= 0) left.set(part, (left.get(part) ?? 0) + n);
+    };
+    const partAt = (at: Civic['access']): number | undefined => {
+      const seg = at && s.net.segments.get(at.seg);
+      const node = seg ? g.index.get(at.s < sim.net.curve(seg.id).length / 2 ? seg.a : seg.b) : undefined;
+      return node === undefined ? undefined : g.component[node];
+    };
+    for (const c of s.civics.values()) add(partAt(c.access), civicOutput(sim, c, u));
+    // (What the neighbours sent this hour comes in at the highway's end.)
+    const hw = g.index.get(s.highway.connect);
+    if (hw !== undefined && u !== 'sewage') {
+      let bought = u === 'power' && s.region.project?.built ? s.region.project.power : 0;
+      for (const d of s.region.deals) if (d.resource === u && d.direction === 'buy') bought += d.delivered;
+      add(g.component[hw], bought);
+    }
+    for (const { b, part } of lived) add(part, -buildingUse(b, u, use));
+    if (u === 'power' && s.war)
+      for (const c of militaryCivics(sim)) add(partAt(c.access), -militaryPowerNeed(sim, c));
+    for (const { b, part } of homes) {
+      const need = buildingUse(b, u, use);
+      const got = Math.max(0, Math.min(left.get(part) ?? 0, need));
+      add(part, -got);
+      out.get(b.id)![u] = need > 0 ? Math.round((got / need) * 1000) / 1000 : 1;
+    }
+  }
+  return out;
+}
+
 /** A military building waiting for power (M34), where it stands on the network. */
 interface MilitaryConsumer {
   c: Civic;
@@ -354,6 +411,8 @@ export function winterOutlook(sim: Sim): ({ months: number } & ReturnType<typeof
   if (!Number.isFinite(months)) return null;
   const from = sim.state.tick + months * TICKS_PER_MONTH;
   const depth = maxWinterDepth(w, from, from + 3 * TICKS_PER_MONTH);
+  // (City Life: the islands stay warm. Heating is no news there, and a summer's day takes more power.)
+  if (w.climate === 'tropical' && depth <= 0) return null;
   return { months, ...powerOutlook(sim, coldestDay(w, depth), from, depth) };
 }
 

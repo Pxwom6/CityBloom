@@ -1273,11 +1273,15 @@ export function militaryDetails(sim: Sim, c: Civic): MilitaryDetails {
   let posts = 0;
   for (const o of militaryCivics(sim)) if (civicOnline(o)) posts += militaryOf(o)!.jobs;
   const spare = Math.floor(sim.state.totals.workers * WAR.enlistShare);
+  // (The forces go to their posts by road: nobody reports for duty by ferry.)
+  const ownSide = m.jobs > 0 && !!c.access && !!sim.ferryOnly(c.access.seg);
   const short =
     m.jobs > 0 && staff < WAR.minStaffed
-      ? posts > spare
-        ? `Short of staff (${percent(staff)}): the forces may take a quarter of the city's workers (${formatInt(spare)}) and the bases have ${formatInt(posts)} posts; bases that ${training.length ? 'started training sooner' : 'are training'} come first`
-        : `Short of staff (${percent(staff)}): not enough residents looking for work nearby`
+      ? ownSide
+        ? `Short of staff (${percent(staff)}): nobody goes to a base by ferry, so its staff must live on this side of the water. More homes here, or a bridge, would fill it`
+        : posts > spare
+          ? `Short of staff (${percent(staff)}): the forces may take a quarter of the city's workers (${formatInt(spare)}) and the bases have ${formatInt(posts)} posts; bases that ${training.length ? 'started training sooner' : 'are training'} come first`
+          : `Short of staff (${percent(staff)}): not enough residents looking for work nearby`
       : militaryPowerNeed(sim, c) > 0 && powered < 0.5
         ? 'Short of power'
         : null;
@@ -1295,6 +1299,7 @@ export function militaryDetails(sim: Sim, c: Civic): MilitaryDetails {
     trains,
     stalled,
     idle,
+    ownSide,
     hq: !!m.hq,
     shelters: m.shelters ?? 0,
     defends: m.defends ? { ...m.defends, against: [...m.defends.against] } : null,

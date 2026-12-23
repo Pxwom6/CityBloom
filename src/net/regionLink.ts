@@ -8,22 +8,22 @@ import type { Command, CommandResult } from '../sim/commands';
 import type { RaidVerdict, RegionGift, RegionReport, RegionUpdate } from '../sim/systems/region';
 import type { SaveFile } from '../sim/save';
 import {
+  FAIR,
   PROTOCOL_VERSION,
+  REGION_PROJECT,
   makeSecret,
   type FriendsClientMsg,
   type FriendsWelcome,
 } from '../../relay/protocol';
-import {
-  FAIR,
-  REGION_PROJECT,
-  type LiveRecord,
-  type OpOutcome,
-  type RegionAtomMark,
-  type RegionClientMsg,
-  type RegionOp,
-  type RegionRoomMsg,
-  type RegionView,
-  type RegionWinter,
+import type {
+  LiveRecord,
+  OpOutcome,
+  RegionAtomMark,
+  RegionClientMsg,
+  RegionOp,
+  RegionRoomMsg,
+  RegionView,
+  RegionWinter,
 } from '../../relay/region';
 import type { Link } from './link';
 import type { RegionWarRules, UnitKind } from '../data/war';

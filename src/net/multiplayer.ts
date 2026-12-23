@@ -7,7 +7,9 @@ import { codeKind, formatInvite, makeCode, makeKey, type Invite } from '../../re
 import { IS_TEST_BUILD } from '../config';
 import type { SimDriver } from './driver';
 import { webSocketLink, type Link } from './link';
-import { P2PHost, p2pConnect, type Signalling } from './p2p';
+import { hostingKit } from './hub';
+import { p2pConnect, type Signalling } from './p2p';
+import type { P2PHost } from './p2pHost';
 import { RoomSession, type SessionOptions } from './session';
 import { writeSlot } from '../client/saves';
 import { decodeSnapshot } from './snapshot';
@@ -116,6 +118,7 @@ export class Multiplayer {
       connect = () => webSocketLink(`${url}/room/${code}?create=1`);
     } else {
       // The city lives in this browser: each snapshot the room keeps is saved here too.
+      const { P2PHost } = await hostingKit();
       host = new P2PHost(code, key!, signalling(), (s) => {
         try {
           const snap = decodeSnapshot(s.parts);

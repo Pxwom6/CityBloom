@@ -24,7 +24,6 @@ import type { SupplyBalance, UtilityBalance } from '../sim/systems/utilities';
 import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGameUpdates } from './hooks';
 import { Slider } from './Slider';
-import { IconRegion } from './icons';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import { regionRejoin } from '../client/profile';
@@ -457,21 +456,6 @@ export function RegionPanel() {
         )}
       </div>
     </aside>
-  );
-}
-
-export function RegionButton() {
-  const game = useGameUpdates(500);
-  return (
-    <button
-      class={`btn icon ${game.panel === 'region' ? 'active' : ''}`}
-      data-testid="open-region"
-      title="Region: the neighbouring towns, deals for power, water and garbage, and who comes and goes (Shift+N)"
-      aria-label="Region"
-      onClick={() => game.openPanel('region')}
-    >
-      <IconRegion />
-    </button>
   );
 }
 

@@ -82,6 +82,7 @@ export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDe
         <dt>Staff</dt>
         <dd data-testid="military-staff">
           {formatNumber(m.staffed)} of {formatNumber(m.jobs)}
+          {m.ownSide && !m.idle && !m.stalled ? ', all from this side of the water' : ''}
         </dd>
         <dt>Power</dt>
         <dd data-testid="military-power">

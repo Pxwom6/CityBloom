@@ -103,6 +103,8 @@ describe('scenarios (M18)', () => {
     register({ id: 'test-lose', months: 2, goals: [{ measure: 'population', min: 1e9, label: 'never' }] });
     const sim = town('sc3');
     sim.dispatch({ type: 'startScenario', id: 'test-lose' });
+    // (The clock starts at the months there are, not one more.)
+    expect(scenarioSummary(sim)!.monthsLeft).toBe(2);
     // Two months from the start, time runs out at the next month close.
     nextMonth(sim);
     nextMonth(sim);

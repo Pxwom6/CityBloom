@@ -1,4 +1,4 @@
-import { CIVIC } from '../../data/civic';
+import { CIVIC, type CivicDef } from '../../data/civic';
 import { ROAD_TYPES, type RoadTypeId } from '../../data/roads';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
 import { DMath } from '../dmath';
@@ -139,17 +139,29 @@ export function placeOnRoads(sim: Sim, def: string, segs: readonly number[]): nu
     const len = sim.net.curve(id).length;
     for (let s = d.w / 2 + 4; s <= len - d.w / 2 - 4; s += 6)
       for (const side of [1, -1] as const) {
-        const cmd = {
-          type: 'placeBuilding' as const,
-          def,
-          ...roadsidePose(sim.net, id, s, side, d.d),
-        };
+        const pose = roadsidePose(sim.net, id, s, side, d.d);
+        // (A player's pier may stand on piles all the way out; the mayor's keep to the shore, on the sites
+        // picked for it.)
+        if (d.waterfront === 'pier' && !ashore(sim, pose, d)) continue;
+        const cmd = { type: 'placeBuilding' as const, def, ...pose };
         if (!sim.preview(cmd).ok) continue;
         const r = sim.dispatch(cmd);
         if (r.ok) return r.created![0]!;
       }
   }
   return null;
+}
+
+/** Is a pier's half by the road on dry land? */
+function ashore(sim: Sim, at: ReturnType<typeof roadsidePose>, d: CivicDef): boolean {
+  const [c, s] = [DMath.cos(at.angle), DMath.sin(at.angle)];
+  // (Its front is the edge at `side` along v; `awayDir` points out from the road.)
+  for (const v of [0, at.side])
+    for (const u of [-1, 0, 1]) {
+      const [dx, dz] = [(u * d.w) / 2, (v * d.d) / 2];
+      if (sim.terrain.heightAt(at.x + dx * c - dz * s, at.z + dx * s + dz * c) < SHORE_HEIGHT) return false;
+    }
+  return true;
 }
 
 /** Take up roads and a pier that came to nothing. */

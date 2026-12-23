@@ -5,7 +5,7 @@ import { ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import { CELL, ROWS, ZONE_C, ZONE_R } from '../data/zones';
 import { GeoBuffer, mergeChunks, type GeoChunk } from './geoBuffer';
 import { buildingYaw } from './buildings';
-import { streetOf } from './festivalPlan';
+import { streetOf } from './streetOf';
 import { benchPaint, lookVersion, townFlag, type FlagPiece } from './looks';
 import type { RoadRenderer } from './roads';
 import type { Box } from '../sim/world/spatial';

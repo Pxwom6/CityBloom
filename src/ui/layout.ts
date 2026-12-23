@@ -107,6 +107,16 @@ export function topbarFolds(
 }
 
 /**
+ * How much of the city's name the top bar has cut off (px): the name gives way before anything else does, so the
+ * bar counts what is missing as content, and folds its lesser buttons away first. A name longer than most (about
+ * 24 letters, by its own type's size) is cut short all the same.
+ */
+export function nameCut(shown: number, whole: number, type: number): number {
+  const want = Math.min(whole, 12.5 * type);
+  return want - shown > 1 ? Math.ceil(want - shown) : 0;
+}
+
+/**
  * The phone layout (M49, `#ui[data-phone]`): a touch screen whose short side is under 600 px, held
  * either way. The bottom bar becomes one row with groups that open as sheets, and panels open as
  * sheets from the bottom (upright) or the side (sideways).

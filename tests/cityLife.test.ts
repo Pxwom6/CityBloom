@@ -15,7 +15,8 @@ import { LOOKS, STICKERS, STICKER_FACTS, STICKER_PAGES } from '../src/data/stick
 import { BEACH, WATER_DEFS } from '../src/data/waterLife';
 import { ALL_PRESETS, MAP_PRESETS } from '../src/data/world';
 import { cleanFollowed, diaryText, personOf, residentsOf } from '../src/client/people';
-import { composeIssue, masthead, rankNews, writeIssue, writeStory, type Issue } from '../src/client/paper';
+import { masthead, type Issue } from '../src/client/paper';
+import { composeIssue, rankNews, writeIssue, writeStory } from '../src/client/paperDesk';
 import { MonthLog, gatherNews, knownOf } from '../src/client/paperNews';
 import { drawPicture, evenLines, fitText, wrapText } from '../src/client/paperShare';
 import { cleanIssue, overLimit } from '../src/client/paperStore';
@@ -25,7 +26,7 @@ import { Player } from '../src/sim/ai/mayor';
 import type { WaterReport } from '../src/sim/systems/waterLeisure';
 import { Sim } from '../src/sim/sim';
 import { cleanStickers, newlyWon, stickerProgress } from '../src/client/stickers';
-import { lifeNotice } from '../src/client/lifeNotices';
+import { lifeNotice, onNow } from '../src/client/lifeNotices';
 import { HOURS_PER_DAY, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/sim/time';
 
 /** City Life's foundation (docs/plans/city-life-parts.md): the data's own rules, and the page's homes. */
@@ -638,6 +639,34 @@ describe('a town’s papers', () => {
   }
   const US = { us: 'Ashford', them: 'Norton', crowd: 9_120 };
 
+  it('the crab comes back only after it has moved out, and once', () => {
+    const id = (headline: string) => STORIES.find((t) => t.headline === headline)!.id;
+    const [out, back] = [id('Crab moves out'), id('Crab back')];
+    const item = (tag: string) =>
+      ({
+        kind: 'beach',
+        weight: 40,
+        tags: [tag],
+        facts: { street: 'Mill Lane', hood: 'Old Town', high: 24 },
+      }) as never;
+    /** The stories a clean beach may get, after issues that had these (newest first). */
+    const clean = (...before: string[]) => {
+      const used = { any: new Map(before.map((t, k) => [t, k + 1])), led: new Map<string, number>() };
+      return new Set(
+        Array.from({ length: 24 }, (_, turn) => writeStory(item('clean'), turn, used)?.template),
+      );
+    };
+    expect(clean()).not.toContain(back);
+    expect(clean('beach-1')).not.toContain(back);
+    // It has gone: then it is the story there is to tell.
+    expect(clean(out)).toEqual(new Set([back]));
+    expect(clean('beach-1', out)).toEqual(new Set([back]));
+    // Home already, and out again since.
+    expect(clean(back, out)).not.toContain(back);
+    const moves = Array.from({ length: 24 }, (_, turn) => writeStory(item('dirty'), turn)?.template);
+    expect(moves).toContain(out);
+  });
+
   it('each festival has its own words, told of what it was: in the rain, cut short, or never held', () => {
     for (const id of FESTIVAL_IDS) {
       const { of, said, lead } = month([
@@ -859,5 +888,31 @@ describe('City Life’s news', () => {
     for (const kind of ['ferryStarted', 'beachDirty', 'beachClean']) expect(say(kind), kind).toBeTruthy();
     for (const kind of ['matchDay', 'fire', 'constructor', 'toString'])
       expect(lifeNotice({ kind })).toBeNull();
+  });
+
+  it('a friend who comes in is told what is on', () => {
+    const match = { name: 'Norwell', civic: 7, kickOff: 1000, until: 1105, crowd: 10, home: [], away: [] };
+    const now = {
+      id: 'midsummer' as const,
+      size: 'big' as const,
+      civic: 9,
+      x: 0,
+      z: 0,
+      from: 900,
+      until: 1400,
+      visitors: 3,
+    };
+    expect(onNow(null, 1000)).toBeNull();
+    expect(onNow({ now, match: { ...match, final: 'cup' } }, 1050)).toEqual({
+      text: 'The cup final is being played!',
+      civic: 7,
+    });
+    expect(onNow({ match }, 1050)?.text).toBe('There’s a match on at the stadium.');
+    // Not before the kick-off, nor after the whistle: then there's the fair, if there is one.
+    expect(onNow({ match }, 999)).toBeNull();
+    expect(onNow({ now, match }, 1105)).toEqual({
+      text: 'The Midsummer street fair is on.',
+      civic: 9,
+    });
   });
 });

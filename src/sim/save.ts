@@ -61,9 +61,9 @@ export interface SaveMeta {
    * City Life's page part, written by the page beside the city and never by the sim: the residents the
    * player follows, with their diaries. (The newspaper's issues stay on the device, under `city` above, and
    * the sticker book is the player's, not a city's.) Cleaned on opening (`cleanFollowed`); older saves have
-   * none.
+   * none. The copy a region keeps for visitors has the looks its town wears, by their ids (`cleanLooks`).
    */
-  life?: { people?: unknown };
+  life?: { people?: unknown; looks?: unknown };
 }
 
 /**

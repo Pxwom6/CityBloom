@@ -21,6 +21,7 @@ import {
   STICKERS,
   type LookDef,
   type LookKind,
+  type Looks,
   type PageCount,
   type PageSet,
   type StickerDef,
@@ -31,6 +32,7 @@ import type { FrameDiff } from '../sim/protocol';
 import type { StickerFacts } from '../sim/systems/stickerFacts';
 import { dateOf, hourOfDay } from '../sim/time';
 import type { LifePart } from './cityLife';
+import { STICKERS_KEY } from './looksWorn';
 
 export interface StickerRecord {
   /** Won: the sticker's id → when (ms since 1970). */
@@ -38,7 +40,7 @@ export interface StickerRecord {
   /** What the page has counted. */
   counts: Partial<Record<PageCount, number>>;
   /** The looks the player wears, by what they change. */
-  looks: Partial<Record<LookKind, string>>;
+  looks: Looks;
   /** What the page has collected one of each of (`PAGE_SETS`). */
   seen?: Partial<Record<PageSet, string[]>>;
   /** The city each was won in, by name (it never leaves the browser). */
@@ -49,7 +51,6 @@ export interface StickerRecord {
   untold?: string[];
 }
 
-const KEY = 'citybloom.stickers';
 /** The `stickers` query is asked no oftener than this (ms). */
 const ASK_MS = 10_000;
 /** What counts as a while: riding along, in a storm, and in a room together (s). */
@@ -159,6 +160,8 @@ export interface StickersReport {
   facts: StickerFacts | null;
   /** Met before the player got to this city, so not won in it. */
   given: string[];
+  /** What the town on this page wears, and whose paint that is when it is a friend's. */
+  town: { looks: Looks; whose: string | null };
 }
 
 /** The player's sticker book: `game.life.stickers`. */
@@ -188,14 +191,14 @@ export class StickerBook implements LifePart {
   constructor(private readonly game: Game) {
     this.load();
     if (!lifeReady('stickers') || typeof window === 'undefined') return;
-    wearLooks(this.record.looks);
+    this.dress();
     setInterval(() => this.watch(), 1000);
   }
 
   /** The book as this browser has it now (another tab may have stuck one in). */
   private load(): void {
     try {
-      this.record = cleanStickers(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+      this.record = cleanStickers(JSON.parse(localStorage.getItem(STICKERS_KEY) ?? 'null'));
     } catch {
       // No storage (private browsing, a test in Node), or a record that isn't JSON: an empty book.
     }
@@ -204,7 +207,7 @@ export class StickerBook implements LifePart {
   /** Keep it, with whatever another tab has stuck in meanwhile. */
   private write(): void {
     try {
-      const there = cleanStickers(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+      const there = cleanStickers(JSON.parse(localStorage.getItem(STICKERS_KEY) ?? 'null'));
       const mine = this.record;
       for (const [id, at] of Object.entries(there.won))
         if (mine.won[id] === undefined || at < mine.won[id]) {
@@ -219,7 +222,7 @@ export class StickerBook implements LifePart {
         const both = PAGE_SETS[k].filter((x) => mine.seen?.[k]?.includes(x) || there.seen?.[k]?.includes(x));
         if (both.length) (mine.seen ??= {})[k] = both;
       }
-      localStorage.setItem(KEY, JSON.stringify(mine));
+      localStorage.setItem(STICKERS_KEY, JSON.stringify(mine));
     } catch {
       // The book lasts as long as the page.
     }
@@ -228,7 +231,7 @@ export class StickerBook implements LifePart {
   /** The player's city has opened: what it has earned already goes in the book, all at once. */
   begin(): void {
     this.load();
-    wearLooks(this.record.looks);
+    this.dress();
     this.opened = true;
     this.facts = null;
     this.given = this.someoneElses() ? null : new Set();
@@ -462,8 +465,24 @@ export class StickerBook implements LifePart {
     if (l) this.record.looks[kind] = l.id;
     else delete this.record.looks[kind];
     this.write();
-    wearLooks(this.record.looks);
+    this.dress();
+    this.game.shareLooks();
     this.game.notify();
+  }
+
+  /** A friend's town on this page (their room, a visit): whose it is, and what it wears. */
+  theirs: { name: string; looks: Looks } | null = null;
+
+  /** The town on this page is a friend's, in the friend's paint; null: the player's own again. */
+  dressAs(theirs: StickerBook['theirs']): void {
+    if (JSON.stringify(theirs) === JSON.stringify(this.theirs)) return;
+    this.theirs = theirs;
+    if (lifeReady('stickers')) this.dress();
+    this.game.notify();
+  }
+
+  private dress(): void {
+    wearLooks(this.theirs?.looks ?? this.record.looks);
   }
 
   report(): StickersReport {
@@ -474,6 +493,7 @@ export class StickerBook implements LifePart {
       total: STICKERS.length,
       facts: this.facts,
       given: [...(this.given ?? [])],
+      town: { looks: { ...(this.theirs?.looks ?? this.record.looks) }, whose: this.theirs?.name ?? null },
     };
   }
 }

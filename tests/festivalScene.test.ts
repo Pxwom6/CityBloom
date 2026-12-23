@@ -18,7 +18,8 @@ import {
 } from '../src/render/festivalPlan';
 import { walksTo } from '../src/render/festivalWalks';
 import { Fireworks, facing } from '../src/render/fireworks';
-import { ballAt, scoreAt } from '../src/render/matchDay';
+import { ballAt } from '../src/render/matchDay';
+import { scoreAt } from '../src/render/scoreline';
 import type { FestivalNow } from '../src/sim/systems/festivals';
 import type { MatchSummary } from '../src/sim/systems/season';
 import { placeAlong } from './helpers';

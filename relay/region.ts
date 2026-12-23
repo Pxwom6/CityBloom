@@ -71,6 +71,8 @@ import {
   type FriendsRoomMsg,
   type FriendsWelcome,
   type WarEvent,
+  FAIR,
+  REGION_PROJECT,
 } from './protocol';
 import { FriendsWar, timeWords, type FriendsState, type FwContext, type FwOut } from './friendsWar';
 import { DAY_MS, DailyRows, TokenBucket, dailyLimitText, type RowBudget } from './limits';
@@ -136,12 +138,7 @@ export const ATOM_MARKS = 16;
 export const ATOM_WINTERS_PER_CITY = 8;
 /** Winters one report may begin (a second bomb landing between two reports is a second winter; a third is a report gone wrong). */
 const WINTERS_PER_REPORT = 3;
-/**
- * The fair clock (M37, design call 15): a city's war clock may run at most this far ahead of the
- * hours the region has seen it play at 1× (a game hour is 7.5 s), and a report adds at most two
- * minutes' worth however long since the last.
- */
-export const FAIR = { msPerHour: 7_500, gapMax: 120_000, bank: 48 };
+export { FAIR };
 
 /**
  * What a friend's spy or the blackout tower does in another city of the region (M37), and (M40, protocol
@@ -151,8 +148,7 @@ export type RegionOp = SpyOp | 'blackout' | 'atom';
 export const REGION_OPS: readonly RegionOp[] = [...SPY_OPS, 'blackout', 'atom'];
 export type OpOutcome = 'success' | 'failed' | 'caught';
 
-/** The region project: what it costs all told, and the power it gives its contributors (MW). */
-export const REGION_PROJECT = { name: 'Sunfield Commons', goal: 600_000, power: 1_600 };
+export { REGION_PROJECT };
 /** The biggest small picture of a city we keep (characters of a data URL). */
 const MAX_THUMB = 40_000;
 

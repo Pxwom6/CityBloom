@@ -1,9 +1,10 @@
 import { CIVIC, type CivicCategory } from '../data/civic';
+import { civicOn } from '../data/lands';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
 import { pointInRect, type ORect, type Vec2 } from '../sim/geom';
 import type { OverlayMap } from '../sim/systems/overlays';
-import { roadsidePose } from '../sim/world/civic';
+import { roadEndPose, roadsidePose } from '../sim/world/civic';
 import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
 import { CLICK_SLOP, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
@@ -24,8 +25,13 @@ export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): str
       ? ' · on the same water as another pier'
       : ' · the first on this water: build a second to sail to';
   }
+  // An oil well on the desert (City Life): the middle of a field pays, its edge doesn't.
+  const sells = res.info?.sells as number | undefined;
+  if (sells !== undefined) return ` · pays about $${sells.toLocaleString('en-US')} a month here`;
   const g = res.info?.gives as { water: number; of: number } | undefined;
-  return g ? ` · about ${g.water.toLocaleString('en-US')} of ${g.of.toLocaleString('en-US')} water here` : '';
+  if (!g) return '';
+  const foul = res.info?.foul ? ', but the ground here is polluted' : '';
+  return ` · about ${g.water.toLocaleString('en-US')} of ${g.of.toLocaleString('en-US')} water here${foul}`;
 }
 
 /**
@@ -252,7 +258,7 @@ export class PlaceTool implements Tool {
 
   /** The hint for the current preview: what it costs, or why it can't go here. */
   private hintFor(res: CommandResult | undefined): void {
-    const def = CIVIC.get(this.def)!;
+    const def = civicOn(this.game.world.land, this.def)!;
     if (this.moving !== null) {
       const text = !res
         ? `Move the ${def.name.toLowerCase()} · Esc to leave it`
@@ -317,6 +323,19 @@ export class PlaceTool implements Tool {
     }
     this.road = hit.seg;
     const curve = net.curve(hit.seg);
+    // A pier goes on where a road ends at the shore (City Life), with the pointer out beyond its end.
+    if (def.waterfront === 'pier' && (hit.s < 1 || hit.s > curve.length - 1)) {
+      const end = hit.s < 1 ? 0 : 1;
+      const seg = net.segment(hit.seg);
+      const at = end ? seg.b : seg.a;
+      const node = net.node(at);
+      const t = curve.tangentAt(end ? curve.length : 0);
+      const beyond = ((p.x - node.x) * t.x + (p.z - node.z) * t.z) * (end ? 1 : -1);
+      if (net.segmentsAt(at).length === 1 && beyond > net.halfWidth(hit.seg)) {
+        this.pose = roadEndPose(net, hit.seg, end, def.d);
+        return;
+      }
+    }
     const t = curve.tangentAt(hit.s);
     const left = { x: t.z, z: -t.x };
     const side: 1 | -1 = (p.x - hit.x) * left.x + (p.z - hit.z) * left.z >= 0 ? 1 : -1;
@@ -388,7 +407,8 @@ export class PlaceTool implements Tool {
           .filter((r) => net.st.segments.has(r.seg))
           .map((r) => {
             const seg = net.segment(r.seg);
-            return { curve: net.curve(r.seg), v: r.v, half: ROAD_TYPES[seg.type].width / 2 + 1 };
+            const half = ROAD_TYPES[seg.type].width / 2 + 1;
+            return { curve: net.curve(r.seg), v: r.v, half, deck: this.game.world.deckOf(r.seg) };
           });
         g.showCoverage(list);
         // The cursor may have moved on while we waited.

@@ -8,7 +8,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { decodeSave, encodeSave } from '../../src/client/saves';
 import { MonthLog, knownOf } from '../../src/client/paperNews';
-import { composeIssue, seedOf, type Issue } from '../../src/client/paper';
+import { seedOf, type Issue } from '../../src/client/paper';
+import { composeIssue } from '../../src/client/paperDesk';
 import { diaryText } from '../../src/client/people';
 import { STICKERS } from '../../src/data/stickers';
 import { Sim } from '../../src/sim/sim';

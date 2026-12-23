@@ -9,7 +9,6 @@ import { DISASTER_INFO } from '../tools/disasterTool';
 import type { AxisKind } from './chartAxis';
 import { TimeChart, compactMoney, type TimeMarker } from './charts';
 import { formatNumber, useGameUpdates } from './hooks';
-import { IconHistory } from './icons';
 import { offersRegionHistory } from '../client/regionHistory';
 import { RegionAtWar } from './RegionHistory';
 import { TimelapseSection } from './Timelapse';
@@ -271,20 +270,5 @@ export function HistoryPanel() {
         </>
       )}
     </aside>
-  );
-}
-
-export function HistoryButton() {
-  const game = useGameUpdates(500);
-  return (
-    <button
-      class={`btn icon ${game.panel === 'history' ? 'active' : ''}`}
-      data-testid="open-history"
-      title="City history: population, money, jobs, pollution and more over the city's life (Y)"
-      aria-label="City history"
-      onClick={() => game.openPanel('history')}
-    >
-      <IconHistory />
-    </button>
   );
 }

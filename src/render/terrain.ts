@@ -688,7 +688,7 @@ ${LIMIT_GLSL}`,
     this.buildShores(shores);
   }
 
-  /** The shores beyond the map that are drawn finer (`FINE_SHORE`): the islands' sandbar and its neighbours. */
+  /** The shores beyond the map that are drawn finer (`FINE_SHORE`): the islands', and the banks of the desert's river. */
   private buildShores(cells: [number, number][]): void {
     if (!cells.length) return;
     const { cut } = FINE_SHORE;

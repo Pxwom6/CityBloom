@@ -1,10 +1,9 @@
 import { touchScreen } from '../client/touchWords';
-import { MilitarySection } from './Military';
 import { HomePeople, TripPerson } from './People';
 import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
-import { LookChooser } from './MyBuildings';
+import { PANELS, WAR, piece } from './parts';
 import { GROWTH, TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
 import type { Command } from '../sim/commands';
@@ -28,6 +27,9 @@ import { percent } from '../data/percent';
 import { FERRY } from '../data/waterLife';
 import { BeachInspector, ShoreFigures } from './WaterLife';
 import type { TransitMode } from '../sim/systems/transit';
+
+const MilitarySection = piece(WAR, (w) => w.MilitarySection);
+const LookChooser = piece(PANELS, (p) => p.LookChooser);
 
 /** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
 function pierCutOff(game: Game, id: number): boolean {
@@ -674,7 +676,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
       </aside>
     );
   const end = walker ? undefined : game.world.civics.get(car.trip.to)?.def;
-  const forward = car.legs[0] === car.trip.legs[0];
+  const forward = 'homeward' in car ? !car.homeward : car.legs[0] === car.trip.legs[0];
   const [title, what] =
     car.trip.purpose === 'event'
       ? guestWords(game, car.trip, walker, !forward)
@@ -713,7 +715,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
           ×
         </button>
       </header>
-      <TripPerson kind={walker ? 'walker' : 'car'} id={id} trip={car.trip} back={!forward} />
+      <TripPerson kind={walker ? 'walker' : 'car'} id={id} trip={car.trip} back={!forward} who={car.who} />
       <dl data-testid="car-trip">
         <dt>From</dt>
         <dd>{name(from)}</dd>
@@ -1100,7 +1102,7 @@ function CivicInspector({ id }: { id: number }) {
           key={d.id}
           name={d.name}
           refund={d.refund}
-          moveFee={moveFee(d.def)}
+          moveFee={moveFee(d.def, game.world.land)}
           onMove={() => game.tools.startMove(d.id, d.def)}
           onConfirm={() => {
             void game.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: d.id } });

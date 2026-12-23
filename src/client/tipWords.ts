@@ -206,7 +206,11 @@ export const TIP_WORDS: Readonly<Record<string, { title: string; short: string }
   },
   nextIsland: {
     title: 'The next island',
-    short: 'A bridge carries everything there; a ferry, people and vans.',
+    short: 'Run a road down to each shore for a ferry pier, or build a bridge.',
+  },
+  desertOil: {
+    title: 'Oil under the sand',
+    short: 'Take an oil well to the darkest blue: it says what it would pay a month.',
   },
   ferry: {
     title: 'A second pier',

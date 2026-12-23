@@ -10,17 +10,15 @@ import './ui/styles/menus/friends.css';
 import './ui/styles/menus/settings.css';
 import './ui/styles/menus/challenge.css';
 import './ui/styles/menus/main.css';
-import './ui/styles/life.css';
 import { BUILD_ID, GAME_TITLE, IS_TEST_BUILD } from './config';
 import { SimClient } from './client/simClient';
 import { ClientWorld } from './client/world';
-import { installTestApi } from './client/testApi';
 import { GameRenderer } from './render/renderer';
 import { Game } from './game';
 import { App } from './ui/App';
 import { MAP_PRESETS, MAP_SIZE, type MapPreset } from './data/world';
 import { SCENARIO } from './data/scenarios';
-import { LESSON } from './client/lessons';
+import { cleanLooks } from './data/looks';
 import { decodeSave, readSlot } from './client/saves';
 import { loadBattle, loadTown } from './client/battles';
 import { BATTLE_V4 } from './sim/battle/types';
@@ -39,13 +37,20 @@ import { Multiplayer } from './net/multiplayer';
 import type { SimDriver } from './net/driver';
 import { loadProfile, regionRejoin, storedProfile } from './client/profile';
 import { askName } from './ui/JoinPrompt';
+import { PANELS, SCREENS, WAR } from './ui/parts';
+import { FESTIVALS, FestivalShow } from './render/festivalShow';
+import { WAR_PICTURE } from './render/warScene';
+import { WORDS } from './client/paperType';
 import { menuSubFromHistory } from './ui/Shell';
-import { bootProblem } from './client/bootProblem';
+import { NotDownloaded, bootProblem } from './client/bootProblem';
+import { Later } from './client/later';
+import { wearKeptLooks } from './client/looksWorn';
 import { notOpened } from './client/notOpened';
 import { townPose } from './client/townPose';
 import type { CameraPose, CameraPresetName } from './render/camera';
 import { planMatch, type MatchPlan } from './client/matchBoot';
 import { isAutosave, openedCity, roomCity } from './client/autosave';
+import { onNow } from './client/lifeNotices';
 import { relayUrl, signalling } from './net/multiplayer';
 import { webSocketLink } from './net/link';
 import { p2pConnect } from './net/p2p';
@@ -60,6 +65,21 @@ import { CHALLENGE_TOWN } from './sim/runReplay';
 
 /** The map behind the main menu, if the demo town can't be opened. */
 const BACKDROP: Partial<GameOptions> = { seed: 'citybloom', preset: 'river' };
+
+/** A city's page beyond the menu's: its interface and City Life's three (`src/late/town.ts`). */
+const TOWN = new Later('town', () => import('./late/town'));
+/** How long a city's page waits for it before the loading screen says that it didn't come (ms). */
+const TOWN_DEADLINE = 60_000;
+/** And for the parts a city can be opened without, if it must be (ms). */
+const PART_DEADLINE = 10_000;
+/** The rest is fetched this long after a city is on show (ms), one part after another. */
+const REST_AFTER = 1_200;
+
+/** Everything a city may want later, in the order it is likely to: nobody should ever wait for any of it. */
+async function bringTheRest(): Promise<void> {
+  await new Promise((done) => setTimeout(done, REST_AFTER));
+  for (const part of [PANELS, SCREENS, FESTIVALS, WORDS]) await part.load();
+}
 
 /**
  * Listening from the start: Chrome and Edge offer to install the game (beforeinstallprompt) once the
@@ -309,6 +329,8 @@ async function boot(): Promise<void> {
     'challenge',
     'challengeRun',
   ].some((k) => params.has(k));
+  // The rest of a city's page comes while its city is made or fetched.
+  if (!menu) void TOWN.load();
   const client = new SimClient();
   client.testMode = IS_TEST_BUILD;
   // Errors in the sim worker (M41): its message and stack, as one text.
@@ -353,9 +375,14 @@ async function boot(): Promise<void> {
   // A scenario (M18) opens its starting city, shipped as a save beside the game.
   const scenario = SCENARIO.get(params.get('scenario') ?? '');
   // One of Learn's lessons (M42): its prepared town, shipped beside the game too.
-  const lesson = LESSON.get(params.get('lesson') ?? '');
+  // (The lessons come with a city's page.)
+  const lessons =
+    params.has('lesson') || params.get('workshop') === '1'
+      ? (await TOWN.within(TOWN_DEADLINE))?.LESSON
+      : undefined;
+  const lesson = lessons?.get(params.get('lesson') ?? '');
   // Create → My buildings (Menu tidy): the Workshop lesson's small town, without the lesson, never saved.
-  const workshopTown = params.get('workshop') === '1' ? LESSON.get('buildings') : undefined;
+  const workshopTown = params.get('workshop') === '1' ? lessons?.get('buildings') : undefined;
   const found = visited
     ? visited
     : battleTown
@@ -431,11 +458,30 @@ async function boot(): Promise<void> {
   bootStep(3);
   const world = new ClientWorld(snap);
   await models;
+  const atMenu = menu || !!joinError;
+  const town = atMenu ? null : await TOWN.within(TOWN_DEADLINE);
+  if (!atMenu && !town) throw new NotDownloaded('The city’s page');
+  // What this one shows from its first moment comes with it: a war's room, a scenario's goals, a match's
+  // lobby. (Anything still on its way after that is drawn as it arrives; the editor is nothing without its bars.)
+  const now = [
+    ...(!atMenu && (world.stats.war || battleRecord) ? [WAR, WAR_PICTURE] : []),
+    ...(!atMenu && (joined || matchPlan || watched || challengePlay || world.stats.scenario || scenario)
+      ? [SCREENS]
+      : []),
+    ...(!atMenu && FestivalShow.on(world) ? [FESTIVALS] : []),
+    ...(editing ? [PANELS] : []),
+  ];
+  for (const part of now) void part.load();
+  const came = await Promise.all(now.map((part) => part.within(editing ? TOWN_DEADLINE : PART_DEADLINE)));
+  if (editing && !came.at(-1)) throw new NotDownloaded('The map editor');
   bootStep(4);
   await bootDrawn();
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
   const renderer = new GameRenderer(canvas, world);
   const game = new Game(client, world, renderer, install);
+  if (town) game.bringTown(town);
+  else wearKeptLooks();
+  game.warPicture();
   reports.attach(game);
   game.reporter = reports.reporter;
   game.audio = new AudioEngine(game.settings);
@@ -482,13 +528,10 @@ async function boot(): Promise<void> {
     game.readOnly = true;
     // A friend's city brings the models its buildings wear (M46), checked as any are.
     if (visited.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(visited.meta.models));
+    // And the paint its player has put on it.
+    game.life.stickers.dressAs({ name: world.stats.cityName, looks: cleanLooks(visited.meta.life?.looks) });
     game.setSpeed(0);
     game.setCamera(inTown(), true);
-    game.toast(
-      `Visiting ${world.stats.cityName}: look round as much as you like; nothing here can be changed.`,
-      'info',
-      8000,
-    );
   } else if (joined) {
     game.attachNet(joined.mp);
     // Its autosaves keep out of the player's own slot.
@@ -501,7 +544,15 @@ async function boot(): Promise<void> {
     void readSlot(`auto-${game.city.id}`)
       .catch(() => null)
       .then((own) => game.life.begin(own?.meta ?? null));
-    game.toast(`You joined ${world.stats.cityName}.`, 'ok', 5000);
+    // (With what they have walked in on, and the way there.)
+    const on = onNow(world.stats.festivals, world.stats.tick);
+    const spot = on && world.civics.get(on.civic);
+    game.toast(
+      `You joined ${world.stats.cityName}.${on ? ` ${on.text}` : ''}`,
+      'ok',
+      on ? 9000 : 5000,
+      spot ? { x: spot.x, z: spot.z } : undefined,
+    );
     history.replaceState(null, '', location.pathname);
   } else if (matchPlan) {
     // A quick match (M43): the city waits on the match's clock. Once it's in, the address leads back to
@@ -565,7 +616,7 @@ async function boot(): Promise<void> {
     game.setCamera(hw ? { x: hw.x + 300, z: hw.z, distance: 1100, yaw: 0.28, tilt: 0 } : 'overview', true);
     game.setSpeed(1);
     history.replaceState(null, '', location.pathname);
-  } else if (menu || joinError) {
+  } else if (atMenu) {
     game.mode = 'menu';
     game.openScreen('main');
     // Where the player was on the main menu (Menu tidy): the sub-menu this step of history was in
@@ -721,7 +772,7 @@ async function boot(): Promise<void> {
     game.toast(REPORTS_NOTICE, 'info', 12_000);
     game.updateSettings({ reportsNotice: true });
   }
-  render(h(App, { game }), document.getElementById('ui')!);
+  render(h(App, { game, Town: town?.TownApp ?? null }), document.getElementById('ui')!);
   // Long presses show titles, and phone sheets close by dragging (M49).
   installTouch(document.getElementById('ui')!);
   // The browser's pinch, double tap and edge swipes stay off the game (phones).
@@ -731,7 +782,9 @@ async function boot(): Promise<void> {
     () => game.mode === 'play' && !game.readOnly,
     () => game.back(),
   );
-  if (IS_TEST_BUILD) installTestApi(game);
+  // The tests' way in. (`IS_TEST_BUILD`, in the words the build can read: a player's has none of it.)
+  if (import.meta.env.DEV || import.meta.env.MODE === 'test')
+    (await import('./client/testApi')).installTestApi(game);
   // Built pages keep a copy of the game for offline play and offer new versions (not the dev server).
   if (import.meta.env.PROD) game.updates.start(`${import.meta.env.BASE_URL}sw.js`, import.meta.env.BASE_URL);
   if (justUpdated())
@@ -781,6 +834,7 @@ async function boot(): Promise<void> {
   };
   requestAnimationFrame(loop);
   document.getElementById('boot')?.classList.add('hidden');
+  if (!atMenu) void bringTheRest();
 }
 
 /** The game can't start: the loading screen says why, with a button to try again (both in index.html). */

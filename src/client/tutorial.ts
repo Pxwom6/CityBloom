@@ -2,12 +2,14 @@ import { ROAD_TYPES, isPlayerRoad } from '../data/roads';
 import { touchScreen, touchWords } from './touchWords';
 import type { Game } from '../game';
 import { CIVIC } from '../data/civic';
+import { LAND_TERMS } from '../data/lands';
 import { isMac } from './platform';
 import { ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
 import { LONG_COMMUTE, TRAM } from '../data/balance';
 import { RAIDS } from '../data/battle';
 import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
+import { festivalsTold } from './festivalsTold';
 import { lifeReady } from '../data/cityLife';
 import type { MapPreset } from '../data/world';
 import type { CameraPose } from '../render/camera';
@@ -132,6 +134,9 @@ const welcome = (land: string) => ({
 const onLand = (g: Game, preset: MapPreset | 'own'): boolean =>
   g.world.stats.map ? preset === 'own' : g.world.options.preset === preset;
 
+/** A desert as it was made, with the old well by its highway (`WELL`): the player's own map of one too. */
+const hasOldWell = (g: Game): boolean => g.world.gen.params.land?.kind === 'desert';
+
 export const TUTORIAL: TutorialStep[] = [
   {
     id: 'welcome',
@@ -182,6 +187,16 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'People need work. Zone shops (blue) near the homes, and industry (yellow) a little way off: it’s noisy.',
     short: 'Zone shops (blue) near the homes, and industry (yellow) a little way off.',
     target: 'tool-zone',
+    instead: [
+      {
+        // (Its smoke is no trouble to a river; what it does to the ground is to a well.)
+        when: hasOldWell,
+        text:
+          'People need work. Zone shops (blue) near the homes, and industry (yellow) a little way off. Keep it ' +
+          'away from the patch of grass by the highway: that’s the old well, and industry fouls the ground.',
+        short: 'Shops (blue) near the homes; industry (yellow) well away from the patch of grass.',
+      },
+    ],
     pick: (g) => (hasZone(g, ZONE_C) ? 'zone-I' : 'zone-C'),
     done: (g) => hasZone(g, ZONE_C) && hasZone(g, ZONE_I),
   },
@@ -213,7 +228,7 @@ export const TUTORIAL: TutorialStep[] = [
           : 'place-pump',
     instead: [
       {
-        when: (g) => g.world.gen.params.land?.kind === 'desert',
+        when: hasOldWell,
         text:
           'A desert keeps its water in two places: the old well by the highway, where the grass is, and the ' +
           'river. Place a pump on the grass (the tool shows what it gives). Then septic tanks for the ' +
@@ -371,6 +386,22 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'Well done, Mayor. From here: bigger buildings unlock as you grow. Try Scenarios, or Learn (both under ' +
       'Play on the main menu) for short lessons on traffic, money and more.',
+    instead: [
+      {
+        when: (g) => onLand(g, 'islands'),
+        text:
+          'Well done, Mayor. Now for the next island. Save up for a ferry pier (Transit) on each shore, or a ' +
+          'bridge where the water is narrow. This one could do with a beach too (Parks).',
+        short: 'Well done, Mayor. Next, the next island: a ferry pier on each shore, or a bridge.',
+      },
+      {
+        when: (g) => onLand(g, 'desert'),
+        text:
+          'Well done, Mayor. Now for the oil. The data maps’ Ore and oil shows where it lies. Put an oil well ' +
+          '(Trade, research and ports) on the darkest blue and it pays over $1,000 a month, for years.',
+        short: 'Well done, Mayor. Next, the oil: put a well on the darkest blue of the oil map.',
+      },
+    ],
     short: 'Well done, Mayor. Bigger buildings unlock as you grow.',
     pause: true,
   },
@@ -896,6 +927,45 @@ export const TIPS: Tip[] = [
       (g.world.stats.unlockAll ? Infinity : g.world.stats.peak) >= TRAM.unlockPopulation &&
       g.world.stats.population > 0,
   },
+  // (City Life's lands: what each is known for comes before the general advice.)
+  {
+    // The desert, once there are pumps, or nobody has any water yet.
+    id: 'desertWater',
+    text:
+      'There is little water under a desert, and less after a dry spell. A river pump on the ' +
+      'river’s bank gives as much as several ground pumps, and minds no drought. Watch the forecast ' +
+      'too: a storm over the mesas sends a flood down the dry riverbeds.',
+    when: (g) =>
+      g.world.stats.weather.climate === 'arid' &&
+      g.world.stats.population > 60 &&
+      !hasCivic(g, (d) => d === 'riverpump'),
+  },
+  {
+    // On the islands, once there is a town to spread out from.
+    id: 'nextIsland',
+    text:
+      'The next island is yours to settle. A bridge carries everything to it. A ferry carries people and vans: ' +
+      'run a road down to each shore, and a pier (Transit) goes on at its end. Homes and shops grow over there ' +
+      'while the boats have room, on power, water and services of the island’s own.',
+    when: (g) =>
+      onLand(g, 'islands') &&
+      reached(g, LAND_TERMS.islands.ferrypier!.unlockPopulation!) &&
+      !hasCivic(g, (d) => !!CIVIC.get(d)?.ferry) &&
+      !g.challengeDef,
+  },
+  {
+    // The desert's own trade, as soon as it opens there.
+    id: 'desertOil',
+    text:
+      'There is oil under this desert, and the town is big enough to pump it. The data maps’ Ore and oil shows ' +
+      'where: take an oil well (Trade, research and ports) to the darkest blue, by a road and away from pumps ' +
+      'and homes. It says what it would pay, every month for years.',
+    when: (g) =>
+      onLand(g, 'desert') &&
+      reached(g, LAND_TERMS.desert.oilwell!.unlockPopulation!) &&
+      !hasCivic(g, (d) => !!CIVIC.get(d)?.resource) &&
+      !g.challengeDef,
+  },
   {
     id: 'region',
     text:
@@ -1054,7 +1124,9 @@ export const TIPS: Tip[] = [
       lifeReady('festivals') &&
       reached(g, Math.min(...FESTIVALS.map((f) => f.shows.small.unlockPopulation))) &&
       hasCivic(g, (d, cat) => cat === 'parks' && !CIVIC.get(d)?.leisure) &&
-      !g.world.stats.festivals?.next,
+      !g.world.stats.festivals?.next &&
+      // (The notice in the month before one says it too: once is enough.)
+      (g.tip?.id === 'festivals' || !festivalsTold(g.city.id)),
   },
   {
     id: 'team',
@@ -1066,19 +1138,6 @@ export const TIPS: Tip[] = [
       lifeReady('festivals') &&
       !g.challengeDef &&
       [...g.world.civics.values()].some((c) => c.def === 'stadium' && c.stage === undefined),
-  },
-  {
-    // On the islands, once there is a town to spread out from.
-    id: 'nextIsland',
-    text:
-      'The next island is yours to settle. A bridge carries everything to it. A ferry, with a pier (Transit) ' +
-      'on each shore, carries people and vans: homes and shops grow over there while it has room, on power, ' +
-      'water and services of the island’s own.',
-    when: (g) =>
-      onLand(g, 'islands') &&
-      reached(g, 2_000) &&
-      !hasCivic(g, (d) => !!CIVIC.get(d)?.ferry) &&
-      !g.challengeDef,
   },
   {
     // One pier, and no line yet.
@@ -1095,18 +1154,6 @@ export const TIPS: Tip[] = [
       `Your beach is open. It fills up on dry days over ${BEACH.warm}°C, and people like to live near it. ` +
       'Keep sewage outflows, factories and landfills away from the sand: dirty water shuts it.',
     when: (g) => !!g.world.beach,
-  },
-  {
-    // The desert, once there are pumps, or nobody has any water yet.
-    id: 'desertWater',
-    text:
-      'There is little water under a desert, and less after a dry spell. A river pump on the ' +
-      'river’s bank gives as much as several ground pumps, and minds no drought. Watch the forecast ' +
-      'too: a storm over the mesas sends a flood down the dry riverbeds.',
-    when: (g) =>
-      g.world.stats.weather.climate === 'arid' &&
-      g.world.stats.population > 60 &&
-      !hasCivic(g, (d) => d === 'riverpump'),
   },
   {
     // Hearing about problems (M41): once a player has been at it a while, where to say something's wrong.

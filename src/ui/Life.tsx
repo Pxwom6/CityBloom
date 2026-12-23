@@ -5,7 +5,6 @@ import { useGameUpdates } from './hooks';
 import { IconPaper, IconPeople, IconSticker } from './icons';
 import { PaperPanel } from './Paper';
 import { PeoplePanel } from './People';
-import { StickersPanel } from './Stickers';
 
 /**
  * City Life's panels and the way in to each (docs/plans/city-life.md). A panel whose feature isn't ready
@@ -98,7 +97,6 @@ export function LifePanels() {
     <>
       {lifeReady('people') && <PeoplePanel />}
       {lifeReady('paper') && <PaperPanel />}
-      {lifeReady('stickers') && <StickersPanel />}
     </>
   );
 }

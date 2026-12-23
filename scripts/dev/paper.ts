@@ -11,7 +11,8 @@ import { decodeSave } from '../../src/sim/saveBytes';
 import { ClientWorld } from '../../src/client/world';
 import { StreetNames } from '../../src/client/names';
 import { MonthLog, knownOf } from '../../src/client/paperNews';
-import { composeIssue, seedOf, type Issue } from '../../src/client/paper';
+import { seedOf, type Issue } from '../../src/client/paper';
+import { composeIssue } from '../../src/client/paperDesk';
 import { dateOf } from '../../src/sim/time';
 import type { DisasterKind } from '../../src/sim/systems/disasters';
 

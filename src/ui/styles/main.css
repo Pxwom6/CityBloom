@@ -3660,6 +3660,21 @@ body {
 .presence-name.ping {
   margin: -2.2rem 0 0 -2rem;
 }
+.presence-name.cheer {
+  font-size: 1rem;
+}
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.reactions .btn {
+  font-size: var(--font-size-lg);
+}
+#ui[data-phone] .reactions .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
 .room-ping {
   display: flex;
   align-items: center;
@@ -7247,4 +7262,18 @@ body {
 /* City history's "Since …" stays on one line beside the title. */
 .history .budget-summary span {
   white-space: nowrap;
+}
+
+/* A part of the game that is still coming (src/ui/Later.tsx): blank for a moment, for it nearly always is here. */
+.on-its-way {
+  margin: 0;
+  padding: var(--space-4) var(--space-3);
+  color: var(--color-text-muted);
+  text-align: center;
+  animation: on-its-way 0.25s 0.25s backwards;
+}
+@keyframes on-its-way {
+  from {
+    opacity: 0;
+  }
 }

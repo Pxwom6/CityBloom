@@ -5,7 +5,7 @@
  */
 import { buildingYaw } from '../render/buildings';
 import type { CameraPose } from '../render/camera';
-import { streetOf } from '../render/festivalPlan';
+import { streetOf } from '../render/streetOf';
 import type { ClientWorld } from './world';
 
 interface Spot {

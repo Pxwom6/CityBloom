@@ -60,10 +60,14 @@ export const FACTS: Partial<Record<StoryKind, readonly string[]>> = {
 
 export const STORIES: StoryTemplate[] = [];
 
-/** The words for a kind of news (told only with the tags in `when`): each a headline and a story. */
-function tell(kind: StoryKind, when: string, ...words: [string, string][]): void {
+/**
+ * The words for a kind of news (told only with the tags in `when`): each a headline and a story, and the
+ * headline of the story before it that it carries on, if it does.
+ */
+function tell(kind: StoryKind, when: string, ...words: [string, string, string?][]): void {
   const tags = when.split(' ').filter(Boolean);
-  for (const [headline, body] of words) {
+  for (const [headline, body, after] of words) {
+    const follows = after && STORIES.find((t) => t.kind === kind && t.headline === after)!.id;
     const n = STORIES.filter((t) => t.kind === kind).length + 1;
     STORIES.push({
       id: `${kind}-${n}`,
@@ -72,6 +76,7 @@ function tell(kind: StoryKind, when: string, ...words: [string, string][]): void
       body,
       needs: gapsIn(`${headline} ${body}`),
       ...(tags.length ? { when: tags } : {}),
+      ...(follows ? { follows } : {}),
     });
   }
 }

@@ -7,7 +7,7 @@ import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import { cleanName, MAX_NAME } from '../../relay/protocol';
 import { saveProfile, type Profile } from '../client/profile';
-import { Avatar, ColorPicker } from './Friends';
+import { Avatar, ColorPicker } from './Avatar';
 import { MenuScreen } from './menus/kit';
 import { IconFriends } from './menus/playIcons';
 import { goTo } from '../client/goTo';

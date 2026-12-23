@@ -40,7 +40,7 @@ function working(sim: Sim, has: (c: Civic) => boolean): Civic[] {
 
 /** Units a mine or well extracts a day now: richer deposits give more, and they run down. */
 export function extractionPerDay(sim: Sim, c: Civic): number {
-  const r = civicDef(c).resource;
+  const r = sim.defHere(civicDef(c)).resource;
   if (!r || !civicOnline(c) || !c.access) return 0;
   const rich = resourceRichness(sim, r.kind, civicRect(c));
   const left = Math.max(SPECIALISATION.depletedFloor, 1 - c.stored / r.reserve);

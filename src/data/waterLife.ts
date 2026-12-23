@@ -129,7 +129,7 @@ export const WATER_DEFS: readonly CivicDef[] = [
     ferry: { boats: 2, capacity: 40 },
     waterfront: 'pier',
     blurb:
-      'Boats carry people and vans between piers, so homes and shops can grow on an island with no bridge. Lorries, power, water and fire engines don’t go by boat. Needs two or more piers on the same water. Stands on the shore, its back to the water.',
+      'Boats carry people and vans between piers, so homes and shops can grow on an island with no bridge. Lorries, power, water and fire engines don’t go by boat. Needs two or more piers on the same water. Run a road down to the shore: the pier goes on at its end.',
     unlockPopulation: 2_000,
     model: 'ferrypier',
   },
@@ -146,7 +146,7 @@ export const WATER_DEFS: readonly CivicDef[] = [
     waterfront: 'pier',
     landValue: { radius: 180, value: 0.1 },
     blurb:
-      'Berths for little boats: their owners pay for the moorings, and visitors come to look at them. Stands on the shore, its back to the water.',
+      'Berths for little boats: their owners pay for the moorings, and visitors come to look at them. Goes on where a road ends at the shore, or beside a road along it.',
     unlockPopulation: 5_000,
     model: 'marina',
   },
@@ -163,7 +163,7 @@ export const WATER_DEFS: readonly CivicDef[] = [
     waterfront: 'pier',
     landValue: { radius: 120, value: 0.05 },
     blurb:
-      'A long wooden pier, a bait hut and a row of hopeful anglers. Nobody has ever seen one of them catch anything. Stands on the shore, its back to the water.',
+      'A long wooden pier, a bait hut and a row of hopeful anglers. Nobody has ever seen one of them catch anything. Goes on where a road ends at the shore, or beside a road along it.',
     unlockPopulation: 800,
     model: 'fishingpier',
   },

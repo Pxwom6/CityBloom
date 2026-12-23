@@ -215,10 +215,12 @@ describe.skipIf(!lifeReady('festivals'))('a year at the stadium', () => {
     until(sim, () => !!result(), events);
     expect(result()!.info!.us).toBe('Newbridge');
     // Nor do the pages go by the first name: only a save's own options do, and a battle's record, which goes
-    // into what every page fights it out from (`tests/fixtures/war/m36-war.json`).
+    // into what every page fights it out from (`tests/fixtures/war/m36-war.json`), and what turns that into the
+    // name it has now for whoever reads of the battle (`tests/sideNames.test.ts`).
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
     const old = files.filter((f) => readFileSync(`src/${f}`, 'utf8').includes('options.cityName'));
     expect(old.map((f) => f.replaceAll('\\', '/')).sort()).toEqual([
+      'client/sideNames.ts',
       'sim/battle/away.ts',
       'sim/battle/layout.ts',
       'sim/sim.ts',

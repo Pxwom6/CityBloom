@@ -85,7 +85,11 @@ function BattleMap({ game }: { game: Game }) {
           ? 'The battle is over'
           : null;
   const log = game.live.orderLog().slice(-3);
-  const them = view ? (view.role === 'attacker' ? view.input.defender.name : view.input.attacker.name) : '';
+  const names = view && {
+    attacker: game.sideName(view.input.attacker.name, view.attacker),
+    defender: game.sideName(view.input.defender.name, view.defender),
+  };
+  const them = names ? (view.role === 'attacker' ? names.defender : names.attacker) : '';
   // How it ended: the last picture says so; for the city that hosted it, so does its report of the battle.
   const reported = view
     ? game.world.stats.war?.reports.find(
@@ -123,8 +127,8 @@ function BattleMap({ game }: { game: Game }) {
           {!view
             ? 'Battle map'
             : view.role === 'attacker'
-              ? `Your force in ${view.input.defender.name}`
-              : `${view.input.attacker.name} against ${view.input.defender.name}`}
+              ? `Your force in ${names!.defender}`
+              : `${names!.attacker} against ${names!.defender}`}
         </h2>
         {view && (
           <span class="battle-map-clock muted" data-testid="map-clock">
@@ -323,7 +327,7 @@ function Status(p: {
         {sides.map((s, i) => (
           <span key={i} class={`battle-map-side ${i === 0 ? 'att' : 'def'}`} data-testid={`map-side-${i}`}>
             <i aria-hidden="true" />
-            <strong>{s.name}</strong>
+            <strong>{p.game.sideName(s.name, i === 0 ? view.attacker : view.defender)}</strong>
             {side === i ? ' (you)' : ''}: {s.alive} of {s.total}
           </span>
         ))}

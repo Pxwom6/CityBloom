@@ -5,6 +5,7 @@
  * in DECISIONS "M43"; the fast start's are tuned by balance mayors playing matches against each other.
  */
 import { formatInt } from '../sim/dmath';
+import { SPEED_TICKS_PER_SECOND } from '../sim/time';
 import { lifeReady } from './cityLife';
 import type { MapPreset } from './world';
 
@@ -244,4 +245,9 @@ export function matchScoreShort(mode: MatchMode, f: MatchFigures, s: Pick<MatchS
     case 'mixed':
       return `${n(matchScore('mixed', f, s) / 10)} pts`;
   }
+}
+
+/** The tick a match city stops at: the timer's real minutes at the match speed. */
+export function matchEndTick(s: Pick<MatchSettings, 'minutes'>): number {
+  return s.minutes * 60 * SPEED_TICKS_PER_SECOND[MATCH.speed];
 }

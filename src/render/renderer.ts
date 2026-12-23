@@ -1,13 +1,14 @@
 import {
   ACESFilmicToneMapping,
   AgXToneMapping,
+  Group,
   NeutralToneMapping,
   NoToneMapping,
-  PCFShadowMap,
   type Object3D,
+  PCFShadowMap,
   PerspectiveCamera,
-  SRGBColorSpace,
   Scene,
+  SRGBColorSpace,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -44,12 +45,11 @@ import { RoadFlow } from './roadFlow';
 import { VehicleLights } from './vehicleLights';
 import { TransitRenderer } from './transit';
 import { PortRenderer } from './ports';
-import { UnitRenderer, type UnitQuality } from './units';
+import type { UnitQuality } from './units';
 import type { Quality } from '../client/settings';
-import { BattleEffects } from './battle';
-import { BattleStreets } from './battleStreets';
-import { SuperEffects } from './shields';
-import { AtomEffects, type AtomStats } from './atom';
+import { BattleStreets, type Fighter } from './battleStreets';
+import type { AtomStats } from './atom';
+import type { WarPicture, WarPlaces } from './warPicture';
 import { LifeRenderer } from './life';
 import { CrossingRenderer } from './crossings';
 import { RailVehicleRenderer } from './railVehicles';
@@ -128,6 +128,22 @@ const SHADOW_TOP = 140;
  */
 export const FINGER_REACH = 24;
 
+/** What war adds to the figures while there is none of it. */
+const NO_UNITS = { near: 0, far: 0, dots: 0 };
+const NO_BOMB: AtomStats = {
+  calls: 0,
+  triangles: 0,
+  puffs: 0,
+  missile: false,
+  hatch: 0,
+  flash: 0,
+  tint: false,
+  inbound: false,
+  outbound: false,
+  following: false,
+};
+const NO_FIGHTERS: readonly Fighter[] = [];
+
 export class GameRenderer {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -158,16 +174,19 @@ export class GameRenderer {
   readonly railVehicles: RailVehicleRenderer;
   readonly crossings: CrossingRenderer;
   readonly ports: PortRenderer;
-  /** The city's forces (M34): nothing is made or drawn with war off. */
-  readonly units: UnitRenderer;
-  /** A battle's tracers, shells and smoke (M35). */
-  readonly battle: BattleEffects;
+  /** The forces, battles, superweapons and the bomb (M34 on): null until there is war (`bringWar`). */
+  war: WarPicture | null = null;
+  private readonly warPlaces: WarPlaces = {
+    units: new Group(),
+    battle: new Group(),
+    supers: new Group(),
+    atom: new Group(),
+  };
+  private unitQuality: UnitQuality | null = null;
+  /** A bomb has landed, or the dome has stopped one: its sounds are the page's to play (set by the game). */
+  onBlast: ((stopped: boolean) => void) | null = null;
   /** Streets the town has cleared for a battle, and how near a car comes to one of its units. */
   readonly battleStreets: BattleStreets;
-  /** The superweapon buildings' effects (M37): the dome, shield bubbles, the gate's swirl, the tower's ring. */
-  readonly supers: SuperEffects;
-  /** The atom bomb (M40): the missile, the silo's hatch, the flash, the mushroom cloud, the fallout's tint. */
-  readonly atom: AtomEffects;
   /** City Life: festivals and life on the water. */
   readonly life: LifeRenderer;
   readonly streetLights: StreetLightRenderer;
@@ -216,20 +235,9 @@ export class GameRenderer {
     buses: 0,
     rail: { tram: 0, train: 0, freight: 0 },
     ports: { planes: 0, ships: 0 },
-    units: { near: 0, far: 0, dots: 0 },
+    units: { ...NO_UNITS },
     smoke: 0,
-    atom: {
-      calls: 0,
-      triangles: 0,
-      puffs: 0,
-      missile: false,
-      hatch: 0,
-      flash: 0,
-      tint: false,
-      inbound: false,
-      outbound: false,
-      following: false,
-    },
+    atom: { ...NO_BOMB },
   };
 
   constructor(
@@ -279,7 +287,7 @@ export class GameRenderer {
       building: (b) => this.buildings.model(b),
     };
     this.scene.add(this.effects.group);
-    this.coverageMap = new RoadTint((x, z) => world.heightAt(x, z), 'diverging', 0.85);
+    this.coverageMap = new RoadTint(world.ground, 'diverging', 0.85);
     this.scene.add(this.coverageMap.group);
     this.traffic = new TrafficRenderer(world, flow.shape.heightOn, flow, this.vehicleLights);
     this.traffic.group.add(this.vehicleLights.points);
@@ -300,20 +308,14 @@ export class GameRenderer {
     flow.trainEta = this.railVehicles.eta;
     this.ports = new PortRenderer(world);
     this.scene.add(this.ports.group);
-    this.units = new UnitRenderer(world);
-    this.scene.add(this.units.group);
-    this.battle = new BattleEffects(world);
-    this.battle.units = this.units;
+    const { units, battle, supers, atom } = this.warPlaces;
+    this.scene.add(units);
     this.battleStreets = new BattleStreets(function* (x, z, r) {
       for (const id of world.net.segHash.queryPoint(x, z, r))
         if (world.net.curve(id).project({ x, z }).d <= r) yield id;
     });
     this.traffic.clearance = this.battleStreets.carShare;
-    this.scene.add(this.battle.group);
-    this.supers = new SuperEffects(world);
-    this.scene.add(this.supers.group);
-    this.atom = new AtomEffects(world, this.terrain, this.calm);
-    this.scene.add(this.atom.group);
+    this.scene.add(battle, supers, atom);
     this.life = new LifeRenderer(world, this.calm, this.weather.uniforms);
     this.scene.add(this.life.group);
     this.life.festivals.flow = flow;
@@ -333,9 +335,9 @@ export class GameRenderer {
     this.scene.add(this.streetLights.group);
     this.streetProps = new StreetProps(world, this.roads);
     this.scene.add(this.streetProps.group);
-    this.routeTint = new RoadTint((x, z) => world.heightAt(x, z), 'sequential', 0.7);
+    this.routeTint = new RoadTint(world.ground, 'sequential', 0.7);
     this.scene.add(this.routeTint.group);
-    this.ghost = new GhostRenderer((x, z) => world.heightAt(x, z));
+    this.ghost = new GhostRenderer((x, z) => world.heightAt(x, z), world.ground);
     this.scene.add(this.ghost.group);
     this.presence = new PresenceLayer((x, z) => world.heightAt(x, z), canvas);
     this.scene.add(this.presence.group);
@@ -385,7 +387,7 @@ export class GameRenderer {
       this.transit.group,
       this.railVehicles.group,
       this.ports.group,
-      this.units.group,
+      units,
       this.life.water.group,
       this.streetLights.group,
       this.streetProps.group,
@@ -411,10 +413,10 @@ export class GameRenderer {
       [this.transit.group, 'transit'],
       [this.railVehicles.group, 'railVehicles'],
       [this.ports.group, 'ports'],
-      [this.units.group, 'units'],
-      [this.battle.group, 'battle'],
-      [this.supers.group, 'supers'],
-      [this.atom.group, 'atom'],
+      [units, 'units'],
+      [battle, 'battle'],
+      [supers, 'supers'],
+      [atom, 'atom'],
       [this.life.group, 'life'],
       [this.streetLights.group, 'streetLights'],
       [this.streetProps.group, 'streetProps'],
@@ -740,10 +742,8 @@ export class GameRenderer {
     this.pedestrians.crowd = g.crowd;
     this.weather.drops = Math.round(9000 * g.crowd);
     this.traffic.maxCars = Math.round(360 * g.crowd);
-    this.units.quality = { ...g.units };
-    this.supers.quality = g.units.shields;
-    this.battle.dust = g.units.dust;
-    this.atom.quality = g.units;
+    this.unitQuality = g.units;
+    if (this.war) this.war.quality = g.units;
     this.life.setQuality(g.quality);
   }
 
@@ -759,7 +759,7 @@ export class GameRenderer {
         this.routeTint.group,
         this.coverageMap.group,
         this.zones.group,
-        this.life.festivals.match.signs,
+        ...this.life.festivals.signs,
         ...this.life.water.marks,
       ].map((obj) => ({ obj, was: obj.visible }));
       for (const h of this.hidden) h.obj.visible = false;
@@ -829,7 +829,7 @@ export class GameRenderer {
     const hide = new Set(['icons', 'ghost', 'routeTint', 'coverageMap', 'zones']);
     const was = [
       ...this.scene.children.filter((k) => hide.has(k.name) || k === this.presence.group),
-      this.life.festivals.match.signs,
+      ...this.life.festivals.signs,
       ...this.life.water.marks,
     ].map((k) => [k, k.visible] as const);
     for (const [k] of was) k.visible = false;
@@ -845,11 +845,11 @@ export class GameRenderer {
       this.camera.updateProjectionMatrix();
       // Shadows fitted to this view (and again to the player's on their next frame).
       this.shadowAt = -Infinity;
-      this.atom.capturing = true;
+      if (this.war) this.war.atom.capturing = true;
       this.frame(0);
       into.drawImage(this.canvas, 0, 0, this.canvas.width, this.canvas.height, 0, 0, w, h);
     } finally {
-      this.atom.capturing = false;
+      if (this.war) this.war.atom.capturing = false;
       Object.assign(c.goal, goal);
       Object.assign(c.current, current);
       this.hourOverride = null;
@@ -859,6 +859,14 @@ export class GameRenderer {
       for (const [k, v] of was) k.visible = v;
       this.terrain.uniforms.uOverlayOn.value = overlay;
     }
+  }
+
+  /** War has come to this city, and what draws it is here. */
+  bringWar(Picture: typeof WarPicture): void {
+    if (this.war) return;
+    this.war = new Picture(this.world, this.terrain, this.calm, this.warPlaces);
+    if (this.unitQuality) this.war.quality = this.unitQuality;
+    this.war.atom.onBlast = (stopped) => this.onBlast?.(stopped);
   }
 
   /** A photo's pixel ratio while it is drawn (M16), over the screen's capped one. */
@@ -1004,9 +1012,9 @@ export class GameRenderer {
     this.vehicleLights.end();
     this.crossings.update(this.world.displayTick, this.railVehicles.closed);
     this.ports.update(this.world.displayTick);
-    this.units.update(this.world.displayTick, this.camera.position, l.night);
+    this.war?.units.update(this.world.displayTick, this.camera.position, l.night);
     // The town clears the streets where a battle is being fought.
-    const cleared = this.battleStreets.update(this.units.field, this.world.displayTick);
+    const cleared = this.battleStreets.update(this.war?.units.field ?? NO_FIGHTERS, this.world.displayTick);
     if (cleared) this.pedestrians.closedStreets = this.battleStreets.streets;
     // City Life: a street is closed for a festival or a match too, and people walk there from home.
     const { festivals } = this.life;
@@ -1036,9 +1044,9 @@ export class GameRenderer {
       smokeLight,
     );
     this.disasters.update(dt, this.world.displayTick, pxPerMetre, smokeLight);
-    this.battle.update(this.time, pxPerMetre, smokeLight);
-    this.supers.update(this.time);
-    this.atom.update(
+    this.war?.battle.update(this.time, pxPerMetre, smokeLight);
+    this.war?.supers.update(this.time);
+    this.war?.atom.update(
       this.time,
       this.world.displayTick,
       this.camera,
@@ -1058,9 +1066,9 @@ export class GameRenderer {
       mapOn,
     });
     // The bomb's flash brightens the whole frame for a moment (M40), and its blast shakes the camera.
-    this.renderer.toneMappingExposure *= 1 + 2.4 * this.atom.flash;
+    if (this.war) this.renderer.toneMappingExposure *= 1 + 2.4 * this.war.atom.flash;
     this.camera.position.add(this.disasters.shake);
-    this.camera.position.add(this.atom.shake);
+    if (this.war) this.camera.position.add(this.war.atom.shake);
     // Trees under new buildings: rebuilt at most twice a second.
     if (this.treePoints.length && this.time - this.treeRebuildAt > 0.5) {
       this.treeRebuildAt = this.time;
@@ -1128,9 +1136,9 @@ export class GameRenderer {
       buses: this.transit.busCount,
       rail: { ...this.railVehicles.counts },
       ports: { ...this.ports.counts },
-      units: { ...this.units.counts },
+      units: { ...(this.war?.units.counts ?? NO_UNITS) },
       smoke: this.effects.smokeParticles,
-      atom: { ...this.atom.stats },
+      atom: { ...(this.war?.atom.stats ?? NO_BOMB) },
     };
   }
 }

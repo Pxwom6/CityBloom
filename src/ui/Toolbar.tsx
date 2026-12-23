@@ -14,9 +14,10 @@ import { openMap } from './onMap';
 import { Brush } from './Slider';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
+import { defOn } from '../data/lands';
 import { targetId, targetsFor } from '../models/customCheck';
 import { NO_CUSTOM } from '../sim/rules';
-import { customOff, placeOwn } from './MyBuildings';
+import { customOff, placeOwn } from './ownBuildings';
 import { lifeReady } from '../data/cityLife';
 import { BeachButton, BeachOptions } from './WaterLife';
 import { UNIT } from '../data/war';
@@ -584,8 +585,10 @@ export function Toolbar() {
             (d) =>
               d.category === (row === 'stop' ? 'transit' : tools.place.category) &&
               onBuildMenu(d, game.world.stats),
-          ).map((d) => {
-            if (d.project) return <ProjectButton key={d.id} def={d} />;
+          ).map((def) => {
+            if (def.project) return <ProjectButton key={def.id} def={def} />;
+            // (On the islands and in the desert a building or two opens early, at a price of its own.)
+            const d = defOn(game.world.land, def);
             const locked = pop < d.unlockPopulation;
             return (
               <ToolButton

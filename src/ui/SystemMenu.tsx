@@ -59,13 +59,18 @@ export function Toasts() {
 function UpdateNotice() {
   const game = useGame();
   const u = game.updates;
-  if (!u.waiting || u.dismissed) return null;
-  // A visit to a neighbour's city is never saved (F5).
-  const inCity = game.mode === 'play' && !game.readOnly;
+  // (It can wait for the end of a quick match: whoever reloads is out of it.)
+  if (!u.waiting || u.dismissed || (game.match.active && !game.match.kept)) return null;
   return (
     <div class="toast update-notice" role="status" data-testid="update-notice">
       <strong>New version of Citybloom</strong>
-      <span>{inCity ? 'Reload to switch: your city is saved first.' : 'Reload to switch to it.'}</span>
+      <span>
+        {game.savesFirst
+          ? 'Reload to switch: your city is saved first.'
+          : game.lessonTown
+            ? 'Reload to switch: the lesson starts again from Learn.'
+            : 'Reload to switch to it.'}
+      </span>
       <div class="update-actions">
         <button class="btn" data-testid="update-later" onClick={() => u.dismiss()}>
           Later

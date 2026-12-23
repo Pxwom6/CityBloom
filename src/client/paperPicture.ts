@@ -8,7 +8,7 @@ import type { Game } from '../game';
 import type { CameraPose } from '../render/camera';
 import { CIVIC } from '../data/civic';
 import { PAPER } from '../data/paper';
-import type { NewsItem, Place } from './paperNews';
+import type { NewsItem, Place } from './monthLog';
 import { SKY, clearest, standsRound } from './clearView';
 import type { ClientWorld } from './world';
 

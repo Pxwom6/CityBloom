@@ -9,6 +9,7 @@ import {
   MeshLambertMaterial,
 } from 'three';
 import type { ClientWorld } from '../client/world';
+import type { PersonId } from '../client/peopleWho';
 import { TRAFFIC } from '../data/balance';
 import { hourOfDay } from '../sim/time';
 import type { TripSample } from '../sim/systems/traffic';
@@ -91,6 +92,9 @@ const SIZE: Record<ModelName, { half: number; axle: number }> = {
 
 /** A visible car, van or lorry on one of the trips the sim sampled. */
 export class Car extends Mover {
+  /** Which resident is at the wheel, if one is (`TrafficRenderer.who`). */
+  who?: PersonId | number;
+
   constructor(
     id: number,
     readonly trip: TripSample,
@@ -136,6 +140,9 @@ export class TrafficRenderer {
   readonly flow: RoadFlow;
   /** How clear of a battle's units (x, z) is: 1, falling to 0 (`BattleStreets.carShare`). */
   clearance: (x: number, z: number) => number = () => 1;
+
+  /** Who sets out on a trip (`People.setsOut`): nobody is out twice at once. Null: nobody is left to. */
+  who: ((trip: TripSample, driving: boolean) => PersonId | number | null | undefined) | null = null;
 
   /** Everyone's lights after dark (render/vehicleLights.ts). */
   readonly lights: VehicleLights;
@@ -266,6 +273,9 @@ export class TrafficRenderer {
     const t = this.flow.setOut(legs[0]!, c.half);
     if (t === null) return;
     if (!this.flow.free(legs[0]!, t, c.line, c.half) || this.flow.nearCrossing(legs[0]!, t, 12)) return;
+    const who = this.who?.(trip, true);
+    if (who === null) return;
+    c.who = who;
     this.cars.push(c);
     this.flow.add(c, 0, t);
   }

@@ -8,7 +8,8 @@ import { percentPoints } from '../data/percent';
 import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { useGame, useGameUpdates, formatMoney } from './hooks';
-import { Avatar, CodeField, useYou } from './Friends';
+import { Avatar } from './Avatar';
+import { CodeField, useYou } from './Friends';
 import { Choices, MenuScreen, More, PickCard, Section, Toggle } from './menus/kit';
 import { useCardPictures, type CardKey } from './menus/cardPictures';
 import { IconComputer, IconFriends, IconLink, IconSmile, IconStopwatch } from './menus/playIcons';
@@ -634,7 +635,7 @@ function MatchCountdown() {
  * the strip the styles keep for them.) */
 function Confetti() {
   return (
-    <span class="confetti" aria-hidden="true">
+    <span class="match-confetti" aria-hidden="true">
       {Array.from({ length: 30 }, (_, i) => {
         const stays = i % 3 === 0;
         return (

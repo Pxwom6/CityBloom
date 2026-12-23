@@ -8,6 +8,7 @@ import type {
   Snapshot,
   TrafficData,
   TransitData,
+  TripHome,
   VehicleData,
   DisasterData,
   DistrictData,
@@ -20,6 +21,7 @@ import type { Curve, ORect } from '../sim/geom';
 import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
 import { CIVIC } from '../data/civic';
+import type { LandKind } from '../data/lands';
 import { deckAt, deckProfile, viaductDeck, type DeckProfile } from '../sim/world/bridge';
 import { ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
 import { TRAFFIC, JUNCTION } from '../data/balance';
@@ -27,7 +29,7 @@ import type { TripSample } from '../sim/systems/traffic';
 import type { GameOptions } from '../sim/state';
 import type { BattleFrame } from '../sim/battle/types';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../data/world';
-import { DrawnGround } from './drawnGround';
+import { DrawnGround, FINE_SHORE } from './drawnGround';
 import { drawnFoot, drawnSeat } from './lotGround';
 
 type Listener = () => void;
@@ -95,6 +97,8 @@ export class ClientWorld {
   /** Daily traffic per segment and sampled trips (updated every assignment round). */
   traffic = new Map<number, number>();
   trips: TripSample[] = [];
+  /** The homes they set out from, as that round found them. */
+  tripHomes = new Map<number, TripHome>();
   /** Bumped whenever traffic data arrives. */
   trafficVersion = 0;
   /** Bus stops and lines. */
@@ -129,14 +133,20 @@ export class ClientWorld {
   displayTick: number;
   private listeners = new Map<string, Set<Listener>>();
 
+  /** Which of City Life's lands the city stands on, if either: their buildings have terms of their own (`defOn`). */
+  get land(): LandKind | undefined {
+    return this.gen.params.land?.kind;
+  }
+
   constructor(snap: Snapshot) {
     this.options = snap.options;
     this.gen = new TerrainGen(snap.terrainParams);
     this.heights = snap.heights;
+    const land = this.gen.params.land?.kind;
     this.ground = new DrawnGround(
       this.heights,
       (x, z) => this.heightAt(x, z),
-      this.gen.params.land?.kind === 'islands',
+      land ? FINE_SHORE.reach[land] : 0,
     );
     this.terrainDelta = snap.terrainDelta ?? new Float32Array(snap.heights.length);
     this.trees = snap.trees;
@@ -262,6 +272,7 @@ export class ClientWorld {
   private setTraffic(t: TrafficData): void {
     this.traffic = new Map(t.vol);
     this.trips = t.trips;
+    this.tripHomes = new Map(t.homes.map((h) => [h.id, h]));
     this.capScale = t.capScale;
     this.trafficVersion++;
   }
@@ -307,6 +318,12 @@ export class ClientWorld {
     const g = Math.max(0, this.ground.h(x, z));
     const d = this.deck(segId);
     return d ? Math.max(g, deckAt(d, s)) : g;
+  }
+
+  /** Its deck's height at arc length s, for what is laid along a road; undefined for one on the ground. */
+  deckOf(segId: number): ((s: number) => number) | undefined {
+    const d = this.deck(segId);
+    return d ? (s) => deckAt(d, s) : undefined;
   }
 
   /** Volume over capacity on a segment at `share` of the rush-hour peak (mirrors the sim). */

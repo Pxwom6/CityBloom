@@ -30,6 +30,8 @@ export interface Use {
   row?: [number, number];
   /** Copies one above another: how many, and how far apart. */
   up?: [number, number];
+  /** Colours of its own, by role, in place of the building's: this awning is pink, whatever the others are. */
+  paint?: Partial<Record<Role, Colour>>;
 }
 
 export interface Recipe {
@@ -76,6 +78,23 @@ export function readSettings(piece: Piece, given: unknown): Record<string, Setti
   return out;
 }
 
+/** Colours by role from anything: only roles and colours the kit has. `no`: told of each that isn't one. */
+export function readPaint(given: unknown, no: (what: string) => void): Partial<Record<Role, Colour>> {
+  const out: Partial<Record<Role, Colour>> = {};
+  if (!given || typeof given !== 'object') return out;
+  const from = given as Record<string, unknown>;
+  // (In the kit's own order, so the same colours are always the same text.)
+  for (const role of ROLES) {
+    const c = Object.hasOwn(from, role) ? from[role] : undefined;
+    if (c === undefined) continue;
+    if (typeof c === 'string' && Object.hasOwn(COLOURS, c)) out[role] = c as Colour;
+    else no(`no colour ${String(c).slice(0, 20)} for ${role}`);
+  }
+  for (const role of Object.keys(from).slice(0, ROLES.length + 1))
+    if (!(ROLES as readonly string[]).includes(role)) no(`no colour for ${role.slice(0, 20)}`);
+  return out;
+}
+
 export type ReadRecipe = { recipe: Recipe; notes: string[] } | { recipe: null; notes: string[] };
 
 /**
@@ -94,13 +113,7 @@ export function readRecipe(data: unknown): ReadRecipe {
   if (!Array.isArray(r.pieces) || !r.pieces.length) return no('has no pieces');
   if (r.pieces.length > RECIPE_LIMITS.uses) return no(`has more than ${RECIPE_LIMITS.uses} pieces`);
 
-  const paint: Partial<Record<Role, Colour>> = {};
-  if (r.paint && typeof r.paint === 'object')
-    for (const [role, c] of Object.entries(r.paint as Record<string, unknown>)) {
-      if ((ROLES as readonly string[]).includes(role) && typeof c === 'string' && Object.hasOwn(COLOURS, c))
-        paint[role as Role] = c as Colour;
-      else notes.push(`no colour ${String(c).slice(0, 20)} for ${role.slice(0, 20)}`);
-    }
+  const paint = readPaint(r.paint, (why) => notes.push(why));
 
   const pieces: Use[] = [];
   let made = 0;
@@ -131,6 +144,7 @@ export function readRecipe(data: unknown): ReadRecipe {
     const [row, up] = [run(u.row), run(u.up)];
     made += (row?.[0] ?? 1) * (up?.[0] ?? 1);
     if (made > RECIPE_LIMITS.made) return no(`makes more than ${RECIPE_LIMITS.made} pieces`);
+    const own = readPaint(u.paint, (why) => notes.push(`${what} (${piece.id}): ${why}`));
     const turn = num(u.turn) ? ((Math.round(u.turn) % 8) + 8) % 8 : 0;
     pieces.push({
       p: piece.id,
@@ -140,6 +154,7 @@ export function readRecipe(data: unknown): ReadRecipe {
       o: readSettings(piece, u.o),
       ...(row ? { row } : {}),
       ...(up ? { up } : {}),
+      ...(Object.keys(own).length ? { paint: own } : {}),
     });
   }
   if (!pieces.length) return no('has no pieces the kit knows');
@@ -151,11 +166,13 @@ export function readRecipe(data: unknown): ReadRecipe {
 export function makeUse(m: Maker, u: Use, make: (m: Maker) => void): void {
   const [across, apart] = u.row ?? [1, 0];
   const [levels, storey] = u.up ?? [1, 0];
-  m.at({ at: u.at, turn: u.turn ?? 0, flip: u.flip ?? false }, () => {
-    for (let j = 0; j < levels; j++)
-      for (let i = 0; i < across; i++)
-        m.at({ at: [(i - (across - 1) / 2) * apart, j * storey, 0] }, () => make(m));
-  });
+  m.wearing(u.paint, () =>
+    m.at({ at: u.at, turn: u.turn ?? 0, flip: u.flip ?? false }, () => {
+      for (let j = 0; j < levels; j++)
+        for (let i = 0; i < across; i++)
+          m.at({ at: [(i - (across - 1) / 2) * apart, j * storey, 0] }, () => make(m));
+    }),
+  );
 }
 
 /** Parts to the millimetre, less the triangles nobody can ever see. */

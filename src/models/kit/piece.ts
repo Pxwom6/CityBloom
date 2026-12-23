@@ -1,5 +1,6 @@
 import { TRI_FAR } from '../baked';
 import type { Role } from '../roles';
+import type { Colour } from './colours';
 import { box, moved, type Place, type Tris, type V3 } from './geometry';
 
 /**
@@ -16,6 +17,8 @@ export interface KitPart {
   group?: string;
   unit?: number;
   tris: Tris;
+  /** The piece's own colour for this part, in place of the building's for its role (`Use.paint`). */
+  own?: Colour;
   /** The versions it is drawn in (`distance.ts`): every one when left out. */
   on?: number;
   /** The versions it stays in however small it is (`TRI_FAR`, `TRI_SKY`). */
@@ -101,6 +104,8 @@ export class Maker {
   /** The versions the parts being made are drawn in, and those they stay in however small. */
   private on: number | undefined;
   private sure = 0;
+  /** The colours of its own that the piece being made has. */
+  private wears: Partial<Record<Role, Colour>> | undefined;
   /** What lies between these, flat against the wall, is in a frame (`holds`). */
   private held: { x: [number, number]; y: [number, number] } | null = null;
 
@@ -115,6 +120,14 @@ export class Maker {
     make();
     this.stack.pop();
     this.held = before;
+  }
+
+  /** Parts made inside wear these colours in place of the building's. */
+  wearing(paint: Partial<Record<Role, Colour>> | undefined, make: () => void): void {
+    const before = this.wears;
+    this.wears = paint;
+    make();
+    this.wears = before;
   }
 
   /** Parts made inside are drawn in some versions only (`TRI_NEAR`, `TRI_FAR`, `TRI_SKY`), `sure` however small. */
@@ -183,12 +196,14 @@ export class Maker {
     if (!tris.length) return;
     const sure = this.levels ? this.sure | (this.inFrame(name, tris) || TELLS.test(name) ? TRI_FAR : 0) : 0;
     for (let i = this.stack.length - 1; i >= 0; i--) tris = moved(tris, this.stack[i]!);
+    const own = this.wears?.[role];
     this.parts.push({
       name,
       role,
       ...(this.group ? { group: this.group.name, unit: this.group.unit } : {}),
       ...(this.on === undefined ? {} : { on: this.on }),
       ...(sure ? { sure } : {}),
+      ...(own ? { own } : {}),
       tris,
     });
   }

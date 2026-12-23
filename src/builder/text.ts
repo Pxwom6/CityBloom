@@ -1,6 +1,7 @@
 import { USUAL } from '../models/kit/colours';
 import { readRecipe, type Recipe, type Setting, type Use } from '../models/kit/recipe';
 import { ROLES, type Role } from '../models/roles';
+import { rolesOf } from './paint';
 import { pieceOf, settingsOf } from './shapes';
 
 /** A length on the kit's own grid of 5 cm, without the arithmetic's crumbs. */
@@ -30,6 +31,10 @@ export function recipeText(r: Recipe): string {
     if (Object.keys(o).length) out.o = o;
     if (u.row && u.row[0] > 1) out.row = [u.row[0], tidy(u.row[1])];
     if (u.up && u.up[0] > 1) out.up = [u.up[0], tidy(u.up[1])];
+    const has = u.paint && rolesOf(u);
+    const own: Use['paint'] = {};
+    for (const role of ROLES) if (has && has.has(role) && u.paint![role]) own[role] = u.paint![role];
+    if (Object.keys(own).length) out.paint = own;
     return out;
   });
   return JSON.stringify({ v: 1, id: 'mine', name: 'Mine', w: r.w, d: r.d, paint, pieces });

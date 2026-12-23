@@ -1,5 +1,6 @@
 import { PULL } from '../../builder/drag';
 import { TILES, type ShelfId } from '../../builder/catalogue';
+import { inOwnColours } from '../../builder/paint';
 import { useOf } from '../../builder/place';
 import { recipeText, fromText } from '../../builder/text';
 import { BuilderSession } from '../../builder/session';
@@ -37,6 +38,8 @@ export class Studio {
   civic: number | null = null;
   shelf: ShelfId = 'walls';
   panel: PanelId | null = null;
+  /** A colour is for all pieces like the one in hand, not for it alone. */
+  allLike = false;
   /** The last sheet: name it, place it. */
   finishing = false;
   night = false;
@@ -325,6 +328,10 @@ export class Studio {
     this.panel = this.panel === panel ? null : panel;
     this.notify();
   }
+  setAllLike(on: boolean): void {
+    this.allLike = on;
+    this.notify();
+  }
   setNight(on: boolean): void {
     this.night = on;
     this.view?.setNight(on);
@@ -356,7 +363,7 @@ export class Studio {
       const into = canvases.get(t.id);
       if (!into || into.dataset.drawn === key) continue;
       into.dataset.drawn = key;
-      list.push({ use: useOf(t), into });
+      list.push({ use: inOwnColours(useOf(t), s.recipe.paint), into });
     }
     this.view.tiles(list, s.recipe.paint, px);
     this.paintedWith = key;

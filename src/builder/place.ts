@@ -1,5 +1,6 @@
 import type { Recipe, Setting, Use } from '../models/kit/recipe';
 import { tileOfPiece, type Fit, type Tile } from './catalogue';
+import { inOwnColours, keepColours } from './paint';
 import {
   backInside,
   floorAt,
@@ -759,11 +760,13 @@ function roofOn(uses: Use[], p: Use, prefer: number): Placed | null {
 /** One roof in another's place: what stood on the old one is set down on the new. */
 export function newRoof(uses: readonly Use[], had: number, roof: Use): Placed {
   const on = uses.map((_, k) => (hostOf(uses, k) === had ? k : -1)).filter((k) => k >= 0);
-  const kept = uses.map((u, k) => (k === had ? roof : u));
+  // (In the old one's colours, if it had its own.)
+  const top = keepColours(roof, uses[had]!);
+  const kept = uses.map((u, k) => (k === had ? top : u));
   const out = kept.map((u, k) => (on.includes(k) ? reseat(kept, k) : u));
   const gone = new Set(on.filter((k) => pieceOf(uses[k]!).sits === 'wall'));
   const list = out.filter((_, k) => !gone.has(k));
-  return { pieces: list, i: list.indexOf(roof) };
+  return { pieces: list, i: list.indexOf(top) };
 }
 
 /** The roof this one was put down on top of, if there is one: two roofs on one body are one too many. */
@@ -1131,7 +1134,7 @@ const opensOut = (u: Use) => OPENING.has(fitOf(u)!) && (u.turn ?? 0) === 0;
 /** A piece put where it makes sense: the pieces as they are with it, and which it is. */
 export function autoPlace(r: Recipe, t: Tile, eye: Eye, prefer = -1): Placed {
   const uses = r.pieces;
-  const p = useOf(t);
+  const p = inOwnColours(useOf(t), r.paint);
   const wall = (): Use | null => {
     switch (t.fit) {
       case 'bay':

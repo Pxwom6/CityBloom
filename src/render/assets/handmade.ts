@@ -310,6 +310,8 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
   const building = o.reveal !== undefined;
   const cut = building ? model.h * o.reveal! : Infinity;
   const v = new Float64Array(9);
+  // What pieces have in a colour of their own is never repainted.
+  const owns = model.own?.map((c) => new Color(c[0], c[1], c[2]));
   for (const c of copies) {
     const sx = (c.mirror ? -c.scale : c.scale) * (c.turn ? -1 : 1);
     const sz = c.turn ? -c.scale : c.scale;
@@ -337,7 +339,8 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
           v[3 + k] = v[6 + k]!;
           v[6 + k] = s;
         }
-      let col = c.paint[role] ?? WHITE;
+      const own = model.triOwn?.[t];
+      let col = (own ? owns![own - 1] : c.paint[role]) ?? WHITE;
       let emi = 0;
       let win = 0;
       const u = model.triUnit[t]!;

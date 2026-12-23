@@ -19,7 +19,7 @@ import {
 } from '../../src/builder/change';
 import { hasRoom, History, madeOf, meterOf } from '../../src/builder/doc';
 import { carry, grip } from '../../src/builder/drag';
-import { dip, inSet, PAINT_SETS, PAINTS, skinsOf } from '../../src/builder/paint';
+import { inSet, PAINT_SETS, PAINTS } from '../../src/builder/paint';
 import { autoPlace, isBody, overBody, roofOf, useOf, type Eye } from '../../src/builder/place';
 import { hostOf, onPlot } from '../../src/builder/site';
 import { boxOf, cast, onWall, pieceOf, settingsOf, shapeOf, type Ray } from '../../src/builder/shapes';
@@ -445,27 +445,8 @@ describe('paint', () => {
     for (const s of PAINT_SETS) for (const c of Object.values(s.paint)) expect(COLOURS[c]).toBeDefined();
   });
 
-  it('gives one block a colour and leaves the other as it was, while there are pots left', () => {
-    let r = tapped(plot(24), 'block', 'block', 'block');
-    const colour = (k: number) => {
-      const role = settingsOf(r.pieces[k]!).skin as 'wall';
-      return r.paint?.[role] ?? (role === 'wall' ? 'cream' : role);
-    };
-    const a = dip(r, 1, 'skin', 'honey');
-    r = a.recipe;
-    expect(a.others).toBe(0);
-    const b = dip(r, 2, 'skin', 'lagoon');
-    r = b.recipe;
-    expect(b.others).toBe(0);
-    expect([colour(1), colour(2)]).toEqual(['honey', 'lagoon']);
-    // The same colour again shares its pot.
-    r = dip(r, 3, 'skin', 'honey').recipe;
-    expect(settingsOf(r.pieces[3]!).skin).toBe(settingsOf(r.pieces[1]!).skin);
-  });
-
-  it('knows a tile’s colour choice', () => {
-    expect(skinsOf(useOf(TILE.get('block')!)).map((s) => s.key)).toEqual(['skin']);
-    sound(inSet(tapped(plot(16), 'block', 'pitched'), PAINT_SETS[3]!));
+  it('paints a building it can still read back', () => {
+    sound(inSet(tapped(plot(16), 'block', 'pitched', 'awning', 'duck'), PAINT_SETS[3]!));
   });
 });
 

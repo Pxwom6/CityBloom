@@ -70,6 +70,7 @@ export function kitFile(r: Recipe, made: readonly KitPart[]): GlbFile {
       tris,
       ...(p.on === undefined ? {} : { on: p.on }),
       ...(p.sure ? { sure: p.sure } : {}),
+      ...(p.own ? { own: linear(p.own) } : {}),
     });
   }
   return {

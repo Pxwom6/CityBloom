@@ -32,6 +32,8 @@ export interface GlbPart {
   on?: number;
   /** It stays in those however small it is (a shop's giant fruit). */
   sure?: number;
+  /** A kit piece's own colour, in place of its role's (`BakedModel.own`): linear RGB. */
+  own?: [number, number, number];
 }
 
 export interface GlbFile {

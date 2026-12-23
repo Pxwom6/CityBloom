@@ -61,6 +61,12 @@ export interface BakedModel {
   triGroup: Uint8Array;
   /** The file's colour for each role it uses, linear RGB (role index → colour). */
   colors: Record<number, [number, number, number]>;
+  /**
+   * Colours some pieces of a kit building have of their own (`Use.paint`), linear RGB, and per triangle which it
+   * wears in place of its role's (0 = none, else an index + 1). Absent when none has any, as in every model file.
+   */
+  own?: [number, number, number][];
+  triOwn?: Uint8Array;
   /** Kind of each window unit. */
   units: Uint8Array;
   /**

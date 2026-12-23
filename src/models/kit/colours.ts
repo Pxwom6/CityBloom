@@ -76,6 +76,9 @@ export const COLOURS = {
   lemon: '#ffd52e',
   poppy: '#e8432e',
   flamingo: '#ff9cc0',
+  // For the war buildings, kept as they are.
+  olive: '#7b8a2b',
+  drill: '#ccad4a',
 } as const;
 export type Colour = keyof typeof COLOURS;
 

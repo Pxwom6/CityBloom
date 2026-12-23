@@ -1,4 +1,5 @@
-// Writes the model files of the building kit's recipes (src/models/recipes): the same bytes every time.
+// Writes the model files of the building kit's recipes (src/models/recipes): the same bytes every time. The war
+// buildings' (src/models/recipes/war) go in a folder of their own beside the rest, `war` in the same place.
 // Usage: npx tsx scripts/kit/build.ts [id …] [--out assets/models/next] [--check]
 //   --check   write nothing; fail if a file there isn't what its recipe makes
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -7,6 +8,7 @@ import { recipeGlb } from '../../src/models/kit/glb';
 import { buildRecipe, triangles } from '../../src/models/kit/recipe';
 import { NEXT_MODELS_DIR } from '../lib/modelPipeline';
 import { loadRecipes } from './recipes';
+import { loadWar, warRecipeIds } from './war';
 
 const argv = process.argv.slice(2);
 const check = argv.includes('--check');
@@ -14,11 +16,17 @@ const at = argv.indexOf('--out');
 const out = at >= 0 ? argv[at + 1]! : NEXT_MODELS_DIR;
 const ids = argv.filter((a, i) => !a.startsWith('--') && (at < 0 || i !== at + 1));
 
+const forWar = warRecipeIds();
+const cityIds = ids.filter((id) => !forWar.includes(id));
+const war = ids.length > cityIds.length || !ids.length ? await loadWar(ids) : [];
+const city = cityIds.length || !ids.length ? await loadRecipes(cityIds) : [];
+
 let stale = 0;
-if (!check) mkdirSync(out, { recursive: true });
-for (const r of await loadRecipes(ids)) {
+for (const r of [...city, ...war]) {
   const bytes = recipeGlb(r);
-  const file = join(out, `${r.id}.glb`);
+  const dir = war.includes(r) ? join(out, 'war') : out;
+  if (!check) mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${r.id}.glb`);
   if (check) {
     if (!existsSync(file) || !Buffer.from(bytes).equals(readFileSync(file))) {
       console.log(`${file} isn't what its recipe makes: run npx tsx scripts/kit/build.ts ${r.id}`);

@@ -21,6 +21,8 @@ export interface DesignInfo {
   design: number;
   /** The most triangles its skyline may have; as many as it likes when left out. */
   skyline?: number;
+  /** A war building (src/models/recipes/war): what it digs below ground is noted for the lot base (`pits`). */
+  war?: boolean;
 }
 
 export function makeDesign(r: Recipe, info: DesignInfo): BakedModel {
@@ -29,7 +31,7 @@ export function makeDesign(r: Recipe, info: DesignInfo): BakedModel {
     id: r.id,
     target: { kind: info.kind, def: info.def, design: info.design },
     footprint: { w: r.w, d: r.d },
-    war: false,
+    war: info.war ?? false,
     triangles: file.parts.reduce(
       (s, p) =>
         (p.on === undefined || p.on & TRI_NEAR) && p.name !== 'tree_spot' ? s + p.tris.length / 9 : s,

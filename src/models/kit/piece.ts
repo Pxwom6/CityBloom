@@ -1,3 +1,4 @@
+import { TRI_FAR } from '../baked';
 import type { Role } from '../roles';
 import { box, moved, type Place, type Tris, type V3 } from './geometry';
 
@@ -17,8 +18,8 @@ export interface KitPart {
   tris: Tris;
   /** The versions it is drawn in (`distance.ts`): every one when left out. */
   on?: number;
-  /** It stays in those however small it is. */
-  sure?: true;
+  /** The versions it stays in however small it is (`TRI_FAR`, `TRI_SKY`). */
+  sure?: number;
 }
 
 export type Param =
@@ -94,9 +95,9 @@ export class Maker {
   private stack: Place[] = [];
   private group: { name: string; unit: number } | null = null;
   private units = 0;
-  /** The versions the parts being made are drawn in, and whether they stay however small. */
+  /** The versions the parts being made are drawn in, and those they stay in however small. */
   private on: number | undefined;
-  private sure = false;
+  private sure = 0;
 
   /** `levels`: make what a building looks like from far off too (the game's model), not only close up (its file). */
   constructor(readonly levels = false) {}
@@ -114,9 +115,21 @@ export class Maker {
     const both = this.on === undefined ? on : this.on & on;
     if (!this.levels || !both) return;
     const before = [this.on, this.sure] as const;
-    [this.on, this.sure] = [both, this.sure || sure];
+    [this.on, this.sure] = [both, sure ? this.sure | both : this.sure];
     make();
     [this.on, this.sure] = before;
+  }
+
+  /**
+   * Parts made inside stay in the far version however small. From a few hundred metres a white frame, post or rail
+   * is a pixel or two, but where the near version fades into the far one (170 to 230 m) whatever is missing from
+   * either is speckled with dots.
+   */
+  stay(make: () => void): void {
+    const before = this.sure;
+    this.sure |= TRI_FAR;
+    make();
+    this.sure = before;
   }
 
   /** Parts made inside belong to one named thing: a `window` with its glass and its frame. */
@@ -138,7 +151,7 @@ export class Maker {
       role,
       ...(this.group ? { group: this.group.name, unit: this.group.unit } : {}),
       ...(this.on === undefined ? {} : { on: this.on }),
-      ...(this.sure ? { sure: true as const } : {}),
+      ...(this.levels && this.sure ? { sure: this.sure } : {}),
       tris,
     });
   }

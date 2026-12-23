@@ -31,7 +31,7 @@ export interface GlbPart {
    */
   on?: number;
   /** It stays in those however small it is (a shop's giant fruit). */
-  sure?: true;
+  sure?: number;
 }
 
 export interface GlbFile {

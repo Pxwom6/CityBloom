@@ -539,21 +539,23 @@ export const chimney = piece({
       ]);
       box(t, -x - 0.14, x + 0.14, 0, o.h, -z - 0.14, z + 0.14, ['x-', 'x+', 'z-', 'z+', 'y-']);
     });
-    for (let k = 0; k < o.pots; k++) {
-      const at = ((k + 0.5) / o.pots - 0.5) * o.w;
-      m.part('chimney_pot', 'metal', (t) =>
-        lathe(
-          t,
-          [
-            [0.19, o.h],
-            [0.15, o.h + 0.45],
-            [0, o.h + 0.45],
-          ],
-          4,
-          at,
-          0,
-        ),
-      );
-    }
+    m.stay(() => {
+      for (let k = 0; k < o.pots; k++) {
+        const at = ((k + 0.5) / o.pots - 0.5) * o.w;
+        m.part('chimney_pot', 'metal', (t) =>
+          lathe(
+            t,
+            [
+              [0.19, o.h],
+              [0.15, o.h + 0.45],
+              [0, o.h + 0.45],
+            ],
+            4,
+            at,
+            0,
+          ),
+        );
+      }
+    });
   },
 });

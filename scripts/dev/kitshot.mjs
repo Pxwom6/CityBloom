@@ -34,6 +34,10 @@ const VIEWS = {
   night: { yaw: 0.62, pitch: 0.24, far: 1.45, hour: 21.5 },
   far: { yaw: 0.62, pitch: 0.24, far: 1.45, hour: 13, lod: 'far' },
   sky: { yaw: 0.62, pitch: 0.24, far: 1.45, hour: 13, lod: 'sky' },
+  // The middle of the fade from near to far, as the game draws it: a frame missing from either is speckled.
+  fade: { yaw: 0.5, pitch: 0.4, at: 200, hour: 13 },
+  'fade-near': { yaw: 0.5, pitch: 0.4, at: 200, hour: 13, lod: 'near' },
+  'fade-far': { yaw: 0.5, pitch: 0.4, at: 200, hour: 13, lod: 'far' },
   // From where one takes over from the next (m), a small building a few pixels tall.
   'far-there': { yaw: 0.62, pitch: 0.4, at: 230, hour: 13, lod: 'far' },
   'near-there': { yaw: 0.62, pitch: 0.4, at: 230, hour: 13, lod: 'near' },

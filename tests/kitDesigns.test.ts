@@ -114,18 +114,20 @@ describe('the kit’s buildings, as the game gets them', () => {
           const [p, q, s] = v as unknown as [Float32Array, Float32Array, Float32Array];
           const u = [q[0]! - p[0]!, q[1]! - p[1]!, q[2]! - p[2]!];
           const w = [s[0]! - p[0]!, s[1]! - p[1]!, s[2]! - p[2]!];
+          // (What looks at the ground is never seen.)
+          const down = u[2]! * w[0]! - u[0]! * w[2]! < 0 && u[1]! === 0 && w[1]! === 0;
           const a = Math.hypot(
             u[1]! * w[2]! - u[2]! * w[1]!,
             u[2]! * w[0]! - u[0]! * w[2]!,
             u[0]! * w[1]! - u[1]! * w[0]!,
           );
-          roles.set(made.triRole[t]!, (roles.get(made.triRole[t]!) ?? 0) + a / 2);
+          roles.set(made.triRole[t]!, (roles.get(made.triRole[t]!) ?? 0) + (down ? 0 : a / 2));
         });
         return { b, roles };
       };
       const [near, sky] = [reach(TRI_NEAR), reach(TRI_SKY)];
-      // (A tower's finial and an apple's stalk may go: a metre and a bit, a pixel or two from there.)
-      expect(near.b[2]! - sky.b[2]!).toBeLessThan(Math.max(1.3, near.b[2]! * 0.06));
+      // (A finial, a flag, a parasol or a house's chimney may go, as the old houses' do: a few pixels from there.)
+      expect(near.b[2]! - sky.b[2]!).toBeLessThan(2.4);
       for (const k of [0, 1, 3, 4]) expect(Math.abs(near.b[k]! - sky.b[k]!)).toBeLessThan(0.6);
       // The two colours there is most of close up are there from afar.
       const flat = new Set(['grass', 'paving', 'asphalt', 'water'].map((g) => ROLE_INDEX.get(g)!));
@@ -147,8 +149,8 @@ describe('the kit’s buildings, as the game gets them', () => {
 });
 
 /** A building of one piece on a block, or on the ground. */
-const alone = (p: string, o?: Recipe['pieces'][number]['o']): Recipe =>
-  readRecipe({ v: 1, id: 'X1', w: 32, d: 32, pieces: [{ p, at: [0, 0, 0], o }] }).recipe!;
+const alone = (p: string, o?: Recipe['pieces'][number]['o'], y = 0): Recipe =>
+  readRecipe({ v: 1, id: 'X1', w: 32, d: 32, pieces: [{ p, at: [0, y, 0], o }] }).recipe!;
 
 describe('a piece from far off', () => {
   it('stands in only for pieces there are', () => {
@@ -170,9 +172,9 @@ describe('a piece from far off', () => {
           parts.reduce((s, p) => (p.on === undefined || p.on & level ? s + p.tris.length / 9 : s), 0);
         expect(count(TRI_SKY)).toBeLessThanOrEqual(count(TRI_NEAR));
         // A card behind each window, no more, is what the far version may have over the near one.
-        expect(count(TRI_FAR) - count(TRI_NEAR)).toBeLessThanOrEqual(
-          5 * parts.filter((p) => p.name === 'window_card').length,
-        );
+        const cards = parts.filter((p) => p.name === 'window_card').map((p) => p.tris.length / 9);
+        expect(count(TRI_FAR) - count(TRI_NEAR)).toBeLessThanOrEqual(cards.reduce((a, b) => a + b, 0));
+        expect(Math.max(0, ...cards)).toBeLessThanOrEqual(8);
         const wide = (level: number) =>
           Math.max(
             0,
@@ -184,6 +186,52 @@ describe('a piece from far off', () => {
         // Its file is what it is close up, stand-ins or not.
         const file = levelParts(alone(piece.id, o)).filter((p) => p.on === undefined || p.on & TRI_NEAR);
         expect(file.map((p) => p.tris)).toEqual(buildRecipe(alone(piece.id, o)).map((p) => p.tris));
+      }
+    });
+});
+
+describe('the fade from near to far', () => {
+  // Whatever one of the two lacks is speckled with dots there, and bright trim on a wall shows it most.
+  const trim: [piece: string, roles: string[], o?: Recipe['pieces'][number]['o']][] = [
+    ['window', ['frame', 'glass'], { bars: 'cross' }],
+    ['window', ['frame', 'glass'], { top: 'round', w: 0.75, bars: 'grid' }],
+    ['round_window', ['frame', 'glass']],
+    ['ribbon', ['frame', 'glass'], { runs: 3 }],
+    ['bay', ['frame', 'glass']],
+    ['taper_window', ['frame', 'glass'], { bars: 'cross' }],
+    ['gable_window', ['frame', 'glass']],
+    ['door', ['frame', 'door', 'shop_glass']],
+    ['door', ['frame', 'door', 'shop_glass'], { top: 'round', leaves: 2, w: 2 }],
+    ['roll_door', ['frame', 'door']],
+    ['clock', ['accent', 'trim', 'door']],
+    ['porch', ['trim']],
+    ['veranda', ['trim'], { rail: 'open' }],
+    ['chimney', ['metal'], { pots: 2 }],
+  ];
+  for (const [id, roles, o] of trim)
+    it(`leaves nothing of a ${id}’s ${roles.join(', ')} behind ${o ? JSON.stringify(o) : ''}`, () => {
+      // (Clear of the ground: a clock reaches as far below its middle as above.)
+      const recipe = alone(id, o, PIECES.get(id)!.sits === 'wall' ? 2 : 0);
+      const made = makeDesign(recipe, { kind: 'zoned', def: 'X', design: 1 });
+      for (const role of roles) {
+        /** How far left, right, down and up what is drawn in this colour reaches. */
+        const reach = (level: number) => {
+          const at = [Infinity, -Infinity, Infinity, -Infinity];
+          made.triFlags.forEach((f, t) => {
+            if (!(f & level) || made.triRole[t] !== ROLE_INDEX.get(role as never)) return;
+            for (let k = 0; k < 3; k++) {
+              const [x, y] = made.positions.slice(made.index[t * 3 + k]! * 3) as unknown as [number, number];
+              at[0] = Math.min(at[0]!, x);
+              at[1] = Math.max(at[1]!, x);
+              at[2] = Math.min(at[2]!, y);
+              at[3] = Math.max(at[3]!, y);
+            }
+          });
+          return at;
+        };
+        const [near, far] = [reach(TRI_NEAR), reach(TRI_FAR)];
+        // (A frame reaches out of a slanting wall by as much as it stands out of it.)
+        near.forEach((v, k) => expect(Math.abs(far[k]! - v), `${role}, side ${k}`).toBeLessThan(0.15));
       }
     });
 });

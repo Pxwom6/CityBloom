@@ -1,4 +1,5 @@
-import type { Role } from '../../spec';
+import { hypot } from '../../maths';
+import type { Role } from '../../roles';
 import {
   box,
   cap,
@@ -42,7 +43,7 @@ const mix = (a: V3, b: V3, k: number): V3 => [
   a[1] + (b[1] - a[1]) * k,
   a[2] + (b[2] - a[2]) * k,
 ];
-const far = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const far = (a: V3, b: V3) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /** A triangle turned, if need be, to look along `n`. */
 function toward(t: Tris, a: V3, b: V3, c: V3, n: V3): void {
@@ -201,15 +202,13 @@ export const houseRoof = piece({
         if (tall) quad(t, [h, 0, o.d / 2], [h, 0, -o.d / 2], [h, tall, -o.d / 2], [h, tall, o.d / 2]);
       });
     if (o.courses) {
-      const long = over
-        .slice(1)
-        .reduce((s, p, i) => s + Math.hypot(p[0] - over[i]![0], p[1] - over[i]![1]), 0);
+      const long = over.slice(1).reduce((s, p, i) => s + hypot(p[0] - over[i]![0], p[1] - over[i]![1]), 0);
       for (let i = 0; i < n; i++) {
         const [a, b] = [over[i]!, over[i + 1]!];
         // From the eave up, on either side of the ridge.
         const up = a[1] <= b[1];
         const [lo, hi] = up ? [a, b] : [b, a];
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const l = hypot(b[0] - a[0], b[1] - a[1]);
         const k = Math.max(1, Math.round((o.courses * 2 * l) / long));
         const slope: Slope = up
           ? [
@@ -233,7 +232,7 @@ export const houseRoof = piece({
       const at = over.indexOf(top);
       const wing = 0.32;
       const down = (q: P2): P2 => {
-        const l = Math.hypot(q[0] - top[0], q[1] - top[1]);
+        const l = hypot(q[0] - top[0], q[1] - top[1]);
         return [top[0] + ((q[0] - top[0]) * wing) / l, top[1] + ((q[1] - top[1]) * wing) / l + 0.06];
       };
       const line = [down(over[at - 1]!), [top[0], top[1] + 0.2] as P2, down(over[at + 1]!)];
@@ -522,14 +521,20 @@ export const taperWindow = piece({
   },
   build(o, m) {
     // Made upright on its own, then leant: each point goes in as far as the wall does at its height.
-    const flat = new Maker();
+    const flat = new Maker(m.levels);
     windowInto(flat, { ...o, frame: 'splayed', shutters: false });
     m.in('window', () => {
-      for (const p of flat.parts)
-        m.part(p.name, p.role, (t) => {
-          for (let i = 0; i < p.tris.length; i += 3)
-            t.push(p.tris[i]!, p.tris[i + 1]!, p.tris[i + 2]! + p.tris[i + 1]! * o.lean);
-        });
+      for (const p of flat.parts) {
+        const leant = () =>
+          m.part(p.name, p.role, (t) => {
+            for (let i = 0; i < p.tris.length; i += 3)
+              t.push(p.tris[i]!, p.tris[i + 1]!, p.tris[i + 2]! + p.tris[i + 1]! * o.lean);
+          });
+        // (What stands in for it from afar leans too.)
+        if (p.on !== undefined) m.only(p.on, leant, true);
+        else if (p.sure) m.stay(leant);
+        else leant();
+      }
     });
   },
   host(o) {
@@ -719,7 +724,7 @@ export const battlements = piece({
     const at = (u: P2, v: P2, k: number): P2 => [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k];
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
-      const l = Math.hypot(outer[j]![0] - outer[i]![0], outer[j]![1] - outer[i]![1]);
+      const l = hypot(outer[j]![0] - outer[i]![0], outer[j]![1] - outer[i]![1]);
       // One tooth in the middle of each stretch, so none has to turn a corner.
       const k = Math.max(1, Math.round(l / o.apart));
       const half = 0.27 / k;
@@ -976,10 +981,12 @@ export const veranda = piece({
     const top = step * o.storeys;
     const bay = (o.w - 0.5) / (o.posts - 1);
     const at = (k: number) => -x + 0.25 + k * bay;
-    for (let k = 0; k < o.posts; k++)
-      m.part('veranda_post', o.skin, (t) =>
-        box(t, at(k) - p, at(k) + p, o.floor, top - 0.25, z - p, z + p, ['y+', 'y-']),
-      );
+    m.stay(() => {
+      for (let k = 0; k < o.posts; k++)
+        m.part('veranda_post', o.skin, (t) =>
+          box(t, at(k) - p, at(k) + p, o.floor, top - 0.25, z - p, z + p, ['y+', 'y-']),
+        );
+    });
     const bays = o.posts - 1;
     for (let s = 0; s < o.storeys; s++) {
       const y = s * step;
@@ -990,17 +997,19 @@ export const veranda = piece({
       const open = s ? -1 : { none: -1, right: 0, left: bays - 1, middle: Math.floor(bays / 2) }[o.gap];
       const low = y + o.floor + (o.rail === 'solid' ? 0.12 : 0.6);
       const high = y + o.floor + 0.9;
-      for (let k = 0; k < bays; k++)
-        if (k !== open)
-          m.part('veranda_rail', o.skin, (t) =>
-            box(t, at(k) + p, at(k + 1) - p, low, high, z - 0.07, z + 0.07, ['x-', 'x+']),
-          );
-      // Back to the wall at either end.
-      for (const e of [-1, 1])
-        m.part('veranda_rail', o.skin, (t) => {
-          const c = e * (x - 0.25);
-          box(t, c - 0.07, c + 0.07, low, high, z + p, 0, ['z-', 'z+']);
-        });
+      m.stay(() => {
+        for (let k = 0; k < bays; k++)
+          if (k !== open)
+            m.part('veranda_rail', o.skin, (t) =>
+              box(t, at(k) + p, at(k + 1) - p, low, high, z - 0.07, z + 0.07, ['x-', 'x+']),
+            );
+        // Back to the wall at either end.
+        for (const e of [-1, 1])
+          m.part('veranda_rail', o.skin, (t) => {
+            const c = e * (x - 0.25);
+            box(t, c - 0.07, c + 0.07, low, high, z + p, 0, ['z-', 'z+']);
+          });
+      });
     }
     if (o.roof === 'none') return;
     const y = top;
@@ -1067,7 +1076,7 @@ export const glasshouse = piece({
     const r = 0.08;
     const f = 0.05;
     m.part('glasshouse_rib', o.ribs, (t) => {
-      const l = Math.hypot(a, o.rise);
+      const l = hypot(a, o.rise);
       const n: P2 = [o.rise / l, a / l];
       const face = (ring: V3[], to: V3) => cap(t, ring, to);
       for (let k = 0; k <= o.panes; k++) {
@@ -1297,23 +1306,19 @@ export const gableWindow = piece({
       ...(o.foot ? [[-x, o.foot] as P2] : []),
     ];
     m.in('window', () => {
-      const glass = frame(m, line, {
-        style: 'splayed',
-        wide: Math.min(0.16, o.w * 0.07),
-        out: 0.22,
-        name: 'window_frame',
-        role: 'frame',
-      });
-      pane(m, glass, 'window_glass', 'glass');
-      if (!o.bars) return;
-      const w = x - 0.2;
-      /** How high the glass is, `u` across. */
-      const top = (u: number) => o.foot + o.h * (1 - Math.abs(u) / x) - 0.3;
-      m.part('window_frame', 'frame', (t) => {
-        for (let k = 0; k < o.bars; k++) {
-          const u = w * (((k + 1) * 2) / (o.bars + 1) - 1);
-          if (top(Math.abs(u) + 0.07) > 0.4) strip(t, u - 0.06, u + 0.06, 0.14, top(Math.abs(u) + 0.07));
-        }
+      const wide = Math.min(0.16, o.w * 0.07);
+      frame(m, line, { style: 'splayed', wide, out: 0.22, name: 'window_frame', role: 'frame' }, (glass) => {
+        pane(m, glass, 'window_glass', 'glass');
+        if (!o.bars) return;
+        const w = x - 0.2;
+        /** How high the glass is, `u` across. */
+        const top = (u: number) => o.foot + o.h * (1 - Math.abs(u) / x) - 0.3;
+        m.part('window_frame', 'frame', (t) => {
+          for (let k = 0; k < o.bars; k++) {
+            const u = w * (((k + 1) * 2) / (o.bars + 1) - 1);
+            if (top(Math.abs(u) + 0.07) > 0.4) strip(t, u - 0.06, u + 0.06, 0.14, top(Math.abs(u) + 0.07));
+          }
+        });
       });
     });
   },

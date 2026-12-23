@@ -67,7 +67,7 @@ export function kitFile(r: Recipe, made: readonly KitPart[]): GlbFile {
       doubleSided: false,
       tris,
       ...(p.on === undefined ? {} : { on: p.on }),
-      ...(p.sure ? { sure: true as const } : {}),
+      ...(p.sure ? { sure: p.sure } : {}),
     });
   }
   return {

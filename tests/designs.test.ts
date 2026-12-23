@@ -137,7 +137,8 @@ describe('the kit’s buildings on a device', () => {
     const shop = workshop();
     const d = new Designs(shelf, shop.start);
     await d.bring(d.open(FILE));
-    expect(shop.order.sort()).toEqual([1, 2, 3]);
+    // (Every one but the first, which was kept as it is now.)
+    expect(shop.order.sort((a, b) => a - b)).toEqual(MADE.map((_, i) => i).slice(1));
     expect([...shelf.kept.keys()]).toEqual([named(0)]);
   });
 

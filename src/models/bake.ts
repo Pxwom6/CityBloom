@@ -518,7 +518,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     const frame = p.name === 'window_frame' && solid[pi]!;
     const keeps = (level: number, k: typeof FAR_KEEP) =>
       drawnIn(p, level) &&
-      (p.sure ||
+      (((p.sure ?? 0) & level) !== 0 ||
         (u > 0 || frame
           ? second >= k.pane
           : ground
@@ -732,7 +732,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       p.material === 'wall' ||
       p.material === 'wall_alt' ||
       p.material === 'roof' ||
-      p.sure ||
+      ((p.sure ?? 0) & TRI_SKY) !== 0 ||
       info[pi]!.ground ||
       (solid[pi]! && info[pi]!.ext[1] >= SKY_KEEP.part);
     const most = (what: (p: GlbPart) => boolean, of: (pi: number) => number) =>
@@ -754,16 +754,30 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     const turn = (pi: number) => (info[pi]!.u > 0 ? 2 : shape(src[pi]!, pi) ? 1 : 0);
     const least = src.flatMap((_, pi) => (skyOf[pi] && !kept.includes(pi) ? [pi] : []));
     least.sort((a, b) => turn(a) - turn(b) || areas[a]! / skyOf[a]! - areas[b]! / skyOf[b]! || a - b);
+    // (Made again after each change: a part gone may uncover a face of another, or leave what it carried behind.)
+    const again = () => {
+      for (const list of [pos, role, group, flags, unit]) list.length = 0;
+      skyOf.fill(0);
+      src.forEach(emit);
+    };
+    const gone: [part: number, cost: number][] = [];
     while (least.length && skyline() > options.skyline) {
       for (let over = skyline() - options.skyline; over > 0 && least.length;) {
         const pi = least.shift()!;
         info[pi]!.keep[1] = false;
+        gone.push([pi, skyOf[pi]!]);
         over -= skyOf[pi]!;
       }
-      // (Made again: a part gone may uncover a face of another.)
-      for (const list of [pos, role, group, flags, unit]) list.length = 0;
-      skyOf.fill(0);
-      src.forEach(emit);
+      again();
+    }
+    // The last to go may have been far dearer than what was wanted: whatever still fits comes back.
+    for (const [pi, cost] of gone.reverse()) {
+      if (skyline() + cost > options.skyline) continue;
+      info[pi]!.keep[1] = true;
+      again();
+      if (skyline() <= options.skyline) continue;
+      info[pi]!.keep[1] = false;
+      again();
     }
   }
 

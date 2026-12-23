@@ -14,8 +14,10 @@ import {
   UNIT_SHOP,
   type BakedModel,
   type BakedUnit,
+  type Turn,
 } from '../../models/baked';
 import { ROLES, type Role } from '../../models/spec';
+import { putTurn } from '../../models/turns';
 import {
   PANE,
   SURF_CAR,
@@ -148,6 +150,9 @@ class Soup {
   private rim: Uint16Array | null = null;
   /** The window the next triangles are, if they are one of those. */
   framing: Framing | null = null;
+  /** Per triangle: what it goes round with (`ModelData.turning`), and what the next ones do. */
+  private turn: Uint16Array | null = null;
+  turning = 0;
   /** The colour last painted with, and as it is written down. */
   private dye = [NaN, NaN, NaN];
   private dyed = [0, 0, 0];
@@ -174,6 +179,7 @@ class Soup {
     this.shade = grown(new Uint8Array(cap), this.shade);
     if (this.pane) this.pane = grown(new Int16Array(6 * cap), this.pane);
     if (this.rim) this.rim = grown(new Uint16Array(3 * cap), this.rim);
+    if (this.turn) this.turn = grown(new Uint16Array(cap), this.turn);
   }
 
   /** A triangle, its corners counter-clockwise from outside; colour darkened near the ground. */
@@ -223,6 +229,7 @@ class Soup {
     this.corner(t * 3, ay, col, emi, win);
     this.corner(t * 3 + 1, by, col, emi, win);
     this.corner(t * 3 + 2, cy, col, emi, win);
+    if (this.turning) (this.turn ??= new Uint16Array(this.shade.length))[t] = this.turning;
     if (!this.framing) return;
     this.pane ??= new Int16Array(2 * this.win.length);
     this.rim ??= new Uint16Array(this.win.length);
@@ -297,11 +304,13 @@ class Soup {
       winChance,
       shade: this.shade.slice(0, n),
       ...(this.pane && this.rim ? { pane: this.pane.slice(0, n * 6), rim: this.rim.slice(0, n * 3) } : {}),
+      ...(this.turn ? { turning: this.turn.slice(0, n) } : {}),
     };
     this.n = 0;
     this.maxY = -Infinity;
     this.casting = false;
-    this.framing = this.pane = this.rim = null;
+    this.framing = this.pane = this.rim = this.turn = null;
+    this.turning = 0;
     Soup.spare = this;
     return made;
   }
@@ -324,8 +333,9 @@ interface Copy {
   mirror: boolean;
   /** Colour by role for this copy. */
   paint: (Color | undefined)[];
-  /** The first window of this copy among the whole model's. */
+  /** The first window of this copy among the whole model's, and what turns before its own does. */
   unit0: number;
+  turn0: number;
   /** A neighbour in the row hides this copy's side: at +x, at −x. */
   joinPos: boolean;
   joinNeg: boolean;
@@ -424,6 +434,7 @@ function layout(model: BakedModel, o: HandOptions): Copy[] {
       mirror: o.mirror && flip,
       paint,
       unit0: k * model.units.length,
+      turn0: k * (model.turns?.length ?? 0),
       joinPos: model.party && k < n - 1,
       joinNeg: model.party && k > 0,
       scale: 1,
@@ -506,6 +517,9 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       // Its shadow: not a pane's, nothing's on the ground, and close up not the small fittings
       // (the distant versions leave them out; their shadows are a few pixels).
       out.casting = u === 0 && !(f & TRI_GROUND) && (level !== TRI_NEAR || (f & TRI_FAR) !== 0);
+      // (Nothing turns on a building site.)
+      const turning = building ? 0 : (model.triTurn?.[t] ?? 0);
+      out.turning = turning && c.turn0 + turning;
       const rim = model.triRim?.[t];
       if (rim) {
         const [of, tx, tz, along, up, half, tall, outer, inner] = model.rims![rim - 1] as [
@@ -549,6 +563,24 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
     }
   }
   out.framing = null;
+  out.turning = 0;
+}
+
+/** What turns in a model's copies, each where it stands on the lot (`ModelData.turns`), after `before` others. */
+function turnsOf(model: BakedModel, copies: Copy[]): Turn[] {
+  return copies.flatMap((c) =>
+    (model.turns ?? []).map((t) => ({
+      ...putTurn(t, {
+        at: [c.x, c.y, c.z],
+        angle: c.turn ? Math.PI : 0,
+        c: c.turn ? -1 : 1,
+        s: 0,
+        flip: c.mirror,
+        scale: c.scale,
+      }),
+      ...(t.on ? { on: t.on + c.turn0 } : {}),
+    })),
+  );
 }
 
 const WHITE = new Color(1, 1, 1);
@@ -1036,6 +1068,7 @@ class HandLook implements ModelData {
   trees?: Float32Array;
   stacks?: Float32Array;
   waiting?: readonly BakedModel[];
+  turns?: readonly Turn[];
   private made = new Map<number, ModelData>();
   private tall: number | null = null;
 
@@ -1091,6 +1124,9 @@ class HandLook implements ModelData {
   get shade(): Uint8Array | undefined {
     return this.at(TRI_NEAR).shade;
   }
+  get turning(): Uint16Array | undefined {
+    return this.at(TRI_NEAR).turning;
+  }
 }
 
 export function buildHandModel(
@@ -1119,9 +1155,14 @@ export function buildHandModel(
       chances.push(kind === UNIT_SHOP ? 0.9 : kind === UNIT_GLOW || kind === UNIT_DARK ? 0 : o.lit);
   };
   for (let k = 0; k < copies.length; k++) chance(model);
+  const turns = o.reveal === undefined ? turnsOf(model, copies) : [];
   for (const a of inset) {
-    for (const c of a.copies) c.unit0 = chances.length;
+    for (const c of a.copies) {
+      c.unit0 = chances.length;
+      c.turn0 = turns.length;
+    }
     chance(a.model);
+    if (o.reveal === undefined) turns.push(...turnsOf(a.model, a.copies));
   }
   // The yard a shallow model leaves at the back of its lot (M27).
   const yardFrom = copies.length ? copies[0]!.z + model.d / 2 : o.D / 2;
@@ -1164,6 +1205,7 @@ export function buildHandModel(
   };
   near.trees = place(model.trees, !!o.bare);
   near.stacks = place(model.stacks, o.reveal !== undefined);
+  if (turns.length) near.turns = turns;
   return near;
 }
 

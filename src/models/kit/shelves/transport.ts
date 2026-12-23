@@ -1029,6 +1029,9 @@ export const headframe = piece({
     const R = o.wheel;
     const y = h + e + R * 0.92;
     const z = twin(1, 0)[2] / 2;
+    // One winds up what the other lets down, a few times round, and back.
+    const goes = (s: number, make: () => void) =>
+      m.turn({ at: [0, y, z], axis: [1, 0, 0], by: 'power', rate: 1.6, swing: s * 7 }, make);
     for (const s of [-1, 1]) {
       const c = s * Math.min(x * 0.4, R * 0.5);
       const f = Math.max(0.1, R * 0.075);
@@ -1043,21 +1046,23 @@ export const headframe = piece({
           quad(t, v(a[i]!, -1), v(b[i]!, -1), v(b[j]!, -1), v(a[j]!, -1));
         }
       };
-      near(m, () => m.part('winding_wheel', o.rim, (t) => rim(t, 12)));
-      if (s > 0) afar(m, () => m.part('winding_wheel', o.rim, (t) => rim(t, 8)));
-      near(m, () =>
-        m.part('wheel_spoke', o.rim, (t) => {
-          for (const q of [0, 1 / 1.5, 2 / 1.5]) {
-            const [k, u] = cosSin(q);
-            rod(
-              t,
-              [c, y - u * R * 0.86, z - k * R * 0.86],
-              [c, y + u * R * 0.86, z + k * R * 0.86],
-              f * 0.6,
-              3,
-            );
-          }
-        }),
+      goes(s, () => near(m, () => m.part('winding_wheel', o.rim, (t) => rim(t, 12))));
+      if (s > 0) goes(s, () => afar(m, () => m.part('winding_wheel', o.rim, (t) => rim(t, 8))));
+      goes(s, () =>
+        near(m, () =>
+          m.part('wheel_spoke', o.rim, (t) => {
+            for (const q of [0, 1 / 1.5, 2 / 1.5]) {
+              const [k, u] = cosSin(q);
+              rod(
+                t,
+                [c, y - u * R * 0.86, z - k * R * 0.86],
+                [c, y + u * R * 0.86, z + k * R * 0.86],
+                f * 0.6,
+                3,
+              );
+            }
+          }),
+        ),
       );
     }
     if (o.rope > 0)
@@ -1221,6 +1226,11 @@ export const oreCart = piece({
   },
 });
 
+/** It nods about its middle, four times a minute; the rod under its nose goes up and down with it. */
+function nods(m: Maker, k: number, make: () => void): void {
+  m.turn({ at: [1 * k, 5.6 * k, 0], axis: [0, 0, 1], by: 'power', rate: 5, swing: 0.11 }, make);
+}
+
 /** The donkey as it is close up, coat and all. */
 function donkeyParts(o: { s: number; skin: Role; pale: Role; cloth: Role; trim: Role }, m: Maker): void {
   const k = o.s / 10;
@@ -1236,65 +1246,71 @@ function donkeyParts(o: { s: number; skin: Role; pale: Role; cloth: Role; trim: 
     for (const z of [-1, 1])
       for (const x of [-1.75, 3.4]) limb(t, [v(x, 0, z * 1.4), v(x, 1, z * 1.36)], [0.55 * k, 0.42 * k], 5);
   });
-  m.in('pumpjack_beam', () => {
-    m.part('pumpjack_beam', o.skin, (t) => {
-      // Its body, its neck and its head.
-      limb(
-        t,
-        [v(3.9, 6.1), v(3.3, 6.05), v(1, 5.85), v(-1.3, 6.05), v(-2.2, 6.4)],
-        [0.7 * k, 1.35 * k, 1.6 * k, 1.4 * k, 0.8 * k],
-        7,
+  m.in('pumpjack_beam', () =>
+    nods(m, k, () => {
+      m.part('pumpjack_beam', o.skin, (t) => {
+        // Its body, its neck and its head.
+        limb(
+          t,
+          [v(3.9, 6.1), v(3.3, 6.05), v(1, 5.85), v(-1.3, 6.05), v(-2.2, 6.4)],
+          [0.7 * k, 1.35 * k, 1.6 * k, 1.4 * k, 0.8 * k],
+          7,
+        );
+        limb(t, [v(-1.2, 6.3), v(-2.6, 7.6), v(-3.5, 8.7)], [1.05 * k, 0.8 * k, 0.72 * k], 7);
+        limb(t, [v(-3.1, 9), v(-4.1, 8.7), v(-5.6, 7.75)], [0.75 * k, 0.95 * k, 0.66 * k], 8);
+      });
+      m.part('pump_nose', o.pale, (t) => {
+        limb(t, [v(-5.35, 7.9), v(-6.1, 7.45), v(-6.75, 7.05)], [0.7 * k, 0.86 * k, 0.55 * k], 8);
+        for (const z of [-1, 1]) ball(t, v(-4.35, 9.2, z * 0.72), [0.42 * k, 0.48 * k, 0.3 * k], 6, 3);
+      });
+      m.part('pump_ear', o.skin, (t) => {
+        for (const z of [-1, 1]) {
+          const ring = [
+            v(-3.65, 10.6, z * 0.95),
+            v(-3.1, 10.6, z * 0.35),
+            v(-2.6, 10.6, z * 0.95),
+            v(-3.1, 10.6, z * 1.45),
+          ];
+          loft(t, [[v(-3.2, 9.3, z * 0.4)], z > 0 ? ring.reverse() : ring, [v(-2.75, 12, z * 1.25)]]);
+        }
+      });
+      m.part('pump_mane', dark, (t) => {
+        prismZ(
+          t,
+          [
+            [-1.2 * k, 7 * k],
+            [-0.5 * k, 7.6 * k],
+            [-2.4 * k, 9.6 * k],
+            [-3.6 * k, 10.3 * k],
+            [-3.5 * k, 9.2 * k],
+          ],
+          -0.22 * k,
+          0.22 * k,
+        );
+        for (const z of [-1, 1]) {
+          ball(t, v(-4.55, 9.24, z * 0.9), [0.2 * k, 0.26 * k, 0.2 * k], 5, 3);
+          ball(t, v(-6.6, 7.5, z * 0.42), [0.16 * k, 0.16 * k, 0.16 * k], 4, 2);
+        }
+        // Its tail, the arm that moves it all.
+        rod(t, v(4.2, 6.3), v(5, 5.2), 0.14 * k, 4);
+        ball(t, v(5.1, 4.8), [0.36 * k, 0.7 * k, 0.36 * k], 6, 3);
+      });
+      m.part('pump_blanket', o.cloth, (t) =>
+        limb(t, [v(2.3, 5.95), v(1, 5.88), v(-0.3, 5.97)], [1.6 * k, 1.72 * k, 1.63 * k], 7),
       );
-      limb(t, [v(-1.2, 6.3), v(-2.6, 7.6), v(-3.5, 8.7)], [1.05 * k, 0.8 * k, 0.72 * k], 7);
-      limb(t, [v(-3.1, 9), v(-4.1, 8.7), v(-5.6, 7.75)], [0.75 * k, 0.95 * k, 0.66 * k], 8);
-    });
-    m.part('pump_nose', o.pale, (t) => {
-      limb(t, [v(-5.35, 7.9), v(-6.1, 7.45), v(-6.75, 7.05)], [0.7 * k, 0.86 * k, 0.55 * k], 8);
-      for (const z of [-1, 1]) ball(t, v(-4.35, 9.2, z * 0.72), [0.42 * k, 0.48 * k, 0.3 * k], 6, 3);
-    });
-    m.part('pump_ear', o.skin, (t) => {
-      for (const z of [-1, 1]) {
-        const ring = [
-          v(-3.65, 10.6, z * 0.95),
-          v(-3.1, 10.6, z * 0.35),
-          v(-2.6, 10.6, z * 0.95),
-          v(-3.1, 10.6, z * 1.45),
-        ];
-        loft(t, [[v(-3.2, 9.3, z * 0.4)], z > 0 ? ring.reverse() : ring, [v(-2.75, 12, z * 1.25)]]);
-      }
-    });
-    m.part('pump_mane', dark, (t) => {
-      prismZ(
-        t,
-        [
-          [-1.2 * k, 7 * k],
-          [-0.5 * k, 7.6 * k],
-          [-2.4 * k, 9.6 * k],
-          [-3.6 * k, 10.3 * k],
-          [-3.5 * k, 9.2 * k],
-        ],
-        -0.22 * k,
-        0.22 * k,
-      );
-      for (const z of [-1, 1]) {
-        ball(t, v(-4.55, 9.24, z * 0.9), [0.2 * k, 0.26 * k, 0.2 * k], 5, 3);
-        ball(t, v(-6.6, 7.5, z * 0.42), [0.16 * k, 0.16 * k, 0.16 * k], 4, 2);
-      }
-      // Its tail, the arm that moves it all.
-      rod(t, v(4.2, 6.3), v(5, 5.2), 0.14 * k, 4);
-      ball(t, v(5.1, 4.8), [0.36 * k, 0.7 * k, 0.36 * k], 6, 3);
-    });
-    m.part('pump_blanket', o.cloth, (t) =>
-      limb(t, [v(2.3, 5.95), v(1, 5.88), v(-0.3, 5.97)], [1.6 * k, 1.72 * k, 1.63 * k], 7),
-    );
-    m.part('pump_bridle', o.trim, (t) => {
-      limb(t, [v(2.55, 5.97), v(2.25, 5.95)], [1.58 * k, 1.66 * k], 7);
-      limb(t, [v(-0.25, 5.97), v(-0.55, 6)], [1.7 * k, 1.62 * k], 7);
-      limb(t, [v(-5.1, 8.08), v(-5.45, 7.85)], [0.88 * k, 0.84 * k], 7);
-    });
-  });
+      m.part('pump_bridle', o.trim, (t) => {
+        limb(t, [v(2.55, 5.97), v(2.25, 5.95)], [1.58 * k, 1.66 * k], 7);
+        limb(t, [v(-0.25, 5.97), v(-0.55, 6)], [1.7 * k, 1.62 * k], 7);
+        limb(t, [v(-5.1, 8.08), v(-5.45, 7.85)], [0.88 * k, 0.84 * k], 7);
+      });
+    }),
+  );
   // The rod it draws up and down, into a well with a gold collar.
-  m.part('pump_rod', dark, (t) => rod(t, v(-6.2, 0.4), v(-6.2, 6.9), 0.12 * k, 4));
+  nods(m, k, () =>
+    m.level(v(-6.2, 6.9), () =>
+      m.part('pump_rod', dark, (t) => rod(t, v(-6.2, 0.4), v(-6.2, 6.9), 0.12 * k, 4)),
+    ),
+  );
   m.part('well_head', o.trim, (t) =>
     drum(
       t,
@@ -1340,17 +1356,30 @@ export const pumpDonkey = piece({
             box(t, (x - 0.4) * k, (x + 0.4) * k, 0, 5.6 * k, a * k, b * k, ['y-', 'y+']);
           }
       });
-      m.in('pumpjack_beam', () => {
-        m.part('pumpjack_beam', o.skin, (t) => {
-          limb(t, [v(3.8, 6), v(1, 5.85), v(-2, 6.3)], [0.9 * k, 1.75 * k, 1.1 * k], 5);
-          limb(t, [v(-1.4, 6.3), v(-3.6, 9)], [1.15 * k, 0.85 * k], 4);
-          limb(t, [v(-3, 9.1), v(-5.6, 7.75)], [1 * k, 0.75 * k], 4);
-          for (const z of [-1, 1]) rod(t, v(-3.1, 9.3, z * 0.45), v(-2.8, 12, z * 1.2), 0.4 * k, 3, 0.1 * k);
-        });
-        m.part('pump_nose', o.pale, (t) => limb(t, [v(-5.3, 7.95), v(-6.75, 7.05)], [0.9 * k, 0.65 * k], 4));
-        m.part('pump_blanket', o.cloth, (t) => limb(t, [v(2.3, 5.95), v(-0.3, 5.97)], [1.9 * k, 1.9 * k], 5));
-      });
-      m.part('pump_rod', 'metal', (t) => box(t, -6.4 * k, -6 * k, 0, 7 * k, -0.2 * k, 0.2 * k, ['y-', 'y+']));
+      m.in('pumpjack_beam', () =>
+        nods(m, k, () => {
+          m.part('pumpjack_beam', o.skin, (t) => {
+            limb(t, [v(3.8, 6), v(1, 5.85), v(-2, 6.3)], [0.9 * k, 1.75 * k, 1.1 * k], 5);
+            limb(t, [v(-1.4, 6.3), v(-3.6, 9)], [1.15 * k, 0.85 * k], 4);
+            limb(t, [v(-3, 9.1), v(-5.6, 7.75)], [1 * k, 0.75 * k], 4);
+            for (const z of [-1, 1])
+              rod(t, v(-3.1, 9.3, z * 0.45), v(-2.8, 12, z * 1.2), 0.4 * k, 3, 0.1 * k);
+          });
+          m.part('pump_nose', o.pale, (t) =>
+            limb(t, [v(-5.3, 7.95), v(-6.75, 7.05)], [0.9 * k, 0.65 * k], 4),
+          );
+          m.part('pump_blanket', o.cloth, (t) =>
+            limb(t, [v(2.3, 5.95), v(-0.3, 5.97)], [1.9 * k, 1.9 * k], 5),
+          );
+        }),
+      );
+      nods(m, k, () =>
+        m.level(v(-6.2, 6.9), () =>
+          m.part('pump_rod', 'metal', (t) =>
+            box(t, -6.4 * k, -6 * k, 0, 7 * k, -0.2 * k, 0.2 * k, ['y-', 'y+']),
+          ),
+        ),
+      );
     });
   },
 });
@@ -2576,14 +2605,17 @@ export const windsock = piece({
     const { h, l } = o;
     const r = 0.06 + h * 0.01;
     m.part('windsock_pole', 'metal', (t) => box(t, -r, r, 0, h, -r, r, ['y-']));
-    [o.skin, o.second].forEach((skin, odd) =>
-      m.part('windsock', skin, (t) => {
-        for (let i = odd; i < 5; i += 2) {
-          const at = (q: number): V3 => [r + (l * q) / 5, h - 0.1 - l * 0.012 * q * q * 0.4, 0];
-          const wide = (q: number) => l * (0.15 - 0.018 * q);
-          limb(t, [at(i), at(i + 1)], [wide(i), wide(i + 1)], 7);
-        }
-      }),
+    // It streams away from the wind.
+    m.turn({ at: [0, h, 0], axis: [0, 1, 0], by: 'vane', rate: 5, swing: 0.14, rest: 0 }, () =>
+      [o.skin, o.second].forEach((skin, odd) =>
+        m.part('windsock', skin, (t) => {
+          for (let i = odd; i < 5; i += 2) {
+            const at = (q: number): V3 => [r + (l * q) / 5, h - 0.1 - l * 0.012 * q * q * 0.4, 0];
+            const wide = (q: number) => l * (0.15 - 0.018 * q);
+            limb(t, [at(i), at(i + 1)], [wide(i), wide(i + 1)], 7);
+          }
+        }),
+      ),
     );
   },
 });

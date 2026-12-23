@@ -1,6 +1,6 @@
 import { cos, hypot, sin } from '../../maths';
 import type { Role } from '../../roles';
-import { drawn, drum, nearer, pipe } from '../drawing';
+import { drawn, drum, hand, nearer, pipe, turnsFor } from '../drawing';
 import {
   box,
   cap,
@@ -2167,105 +2167,108 @@ export const carousel = piece({
     const { r, h } = o;
     const n = 12;
     const deck = Math.max(0.3, h * 0.08);
-    drawn(m, 'carousel_deck', o.saddle, (t) => drum(t, [[r, 0], [r, deck]], n), undefined, (t) => lathe(t, [[r, 0], [r, deck], [0, deck]], 8)); // prettier-ignore
-    drawn(m, 'carousel_drum', o.two, (t) => drum(t, [[r * 0.3, deck - 0.05], [r * 0.3, h + 0.1]], 8), undefined, (t) => box(t, -r * 0.26, r * 0.26, deck, h, -r * 0.26, r * 0.26, ['y-', 'y+'])); // prettier-ignore
-    // The roof: twelve stripes, a deep edge with its points, a ball on top.
-    const over: P2[] = [
-      [r * 1.12, h + o.rise * 0.16],
-      [r * 0.5, h + o.rise * 0.52],
-      [0, h + o.rise],
-    ];
-    const gore = (parity: number, k: number, line: readonly P2[]) => (t: Tris) => {
-      const at = ([q, y]: P2, i: number): V3 => {
-        const [c, s] = cosSin(((i + 0.5) * 4) / k);
-        return [c * q, y, s * q];
+    // All of it goes round, the way the horses look.
+    m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'power', rate: turnsFor(r, 1.8, 6) }, () => {
+      drawn(m, 'carousel_deck', o.saddle, (t) => drum(t, [[r, 0], [r, deck]], n), undefined, (t) => lathe(t, [[r, 0], [r, deck], [0, deck]], 8)); // prettier-ignore
+      drawn(m, 'carousel_drum', o.two, (t) => drum(t, [[r * 0.3, deck - 0.05], [r * 0.3, h + 0.1]], 8), undefined, (t) => box(t, -r * 0.26, r * 0.26, deck, h, -r * 0.26, r * 0.26, ['y-', 'y+'])); // prettier-ignore
+      // The roof: twelve stripes, a deep edge with its points, a ball on top.
+      const over: P2[] = [
+        [r * 1.12, h + o.rise * 0.16],
+        [r * 0.5, h + o.rise * 0.52],
+        [0, h + o.rise],
+      ];
+      const gore = (parity: number, k: number, line: readonly P2[]) => (t: Tris) => {
+        const at = ([q, y]: P2, i: number): V3 => {
+          const [c, s] = cosSin(((i + 0.5) * 4) / k);
+          return [c * q, y, s * q];
+        };
+        for (let i = parity; i < k; i += 2)
+          for (let j = 0; j + 1 < line.length; j++) {
+            const [a, b] = [line[j]!, line[j + 1]!];
+            if (b[0]) quad(t, at(a, i + 1), at(a, i), at(b, i), at(b, i + 1));
+            else tri(t, at(a, i + 1), at(a, i), at(b, i));
+          }
       };
-      for (let i = parity; i < k; i += 2)
-        for (let j = 0; j + 1 < line.length; j++) {
-          const [a, b] = [line[j]!, line[j + 1]!];
-          if (b[0]) quad(t, at(a, i + 1), at(a, i), at(b, i), at(b, i + 1));
-          else tri(t, at(a, i + 1), at(a, i), at(b, i));
-        }
-    };
-    const few = [over[0]!, over[2]!];
-    drawn(m, 'carousel_roof', o.one, gore(0, n, over), undefined, gore(0, 8, few));
-    drawn(m, 'carousel_roof', o.two, gore(1, n, over), undefined, gore(1, 8, few));
-    drawn(
-      m,
-      'carousel_edge',
-      o.saddle,
-      (t) =>
-        drum(
-          t,
-          [
-            [r * 1.14, h],
-            [r * 1.12, h + o.rise * 0.16],
-          ],
-          n,
-        ),
-      undefined,
-      (t) =>
-        lathe(
-          t,
-          [
-            [r * 1.12, h],
-            [r * 1.12, h + o.rise * 0.16],
-          ],
-          8,
-        ),
-    );
-    m.part('carousel_ball', o.saddle, (t) =>
-      ball(t, [0, h + o.rise + r * 0.05, 0], [r * 0.09, r * 0.09, r * 0.09], 6, 4),
-    );
-    m.part(LAMP, 'shop_glass', (t) => {
-      for (const f of sides(n, r * 1.13, h, r * 1.12, h + o.rise * 0.16))
-        patch(t, f, 0.5, 0.55, disc(6, Math.min(0.5, o.rise * 0.07)), 0.1);
-    });
-    // The horses, nose to tail, up and down by turns.
-    const k = Math.min(h * 0.3, r * 0.3);
-    const body: P2[] = [
-      [-0.82, 0.3],
-      [-0.72, -0.62],
-      [-0.5, -0.62],
-      [-0.42, -0.08],
-      [0.26, -0.1],
-      [0.46, -0.56],
-      [0.66, -0.46],
-      [0.52, 0.02],
-      [0.62, 0.42],
-      [1, 0.42],
-      [1.04, 0.62],
-      [0.72, 0.98],
-      [0.5, 0.86],
-      [0.3, 0.34],
-    ];
-    for (let i = 0; i < o.n; i++) {
-      const turn = (i * 4) / o.n + 0.36;
-      const [c, s] = cosSin(turn);
-      const y = deck + h * (i % 2 ? 0.46 : 0.34);
-      const place = (from: Tris) => (t: Tris) => {
-        for (let j = 0; j < from.length; j += 3) {
-          const [a, b, q] = [from[j]!, from[j + 1]!, from[j + 2]!];
-          t.push(c * (r * 0.72 - q) - s * a, y + b, s * (r * 0.72 - q) + c * a);
-        }
-      };
-      const one: Tris = [];
-      prismZ(one, scaled(body, k), -k * 0.17, k * 0.17);
-      const small: Tris = [];
-      box(small, -k * 0.8, k * 0.8, -k * 0.4, k * 0.5, -k * 0.17, k * 0.17);
-      drawn(m, 'horse', o.horse, place(one), undefined, i % 2 ? null : place(small));
-      const seat: Tris = [];
-      box(seat, -k * 0.3, k * 0.14, k * 0.1, k * 0.42, -k * 0.21, k * 0.21);
-      nearer(m, 'saddle', i % 2 ? o.saddle : o.one, place(seat));
-      nearer(m, 'horse_pole', o.saddle, (t) =>
-        rod(
-          t,
-          [c * r * 0.72, deck - 0.05, s * r * 0.72],
-          [c * r * 0.72, h + o.rise * 0.2, s * r * 0.72],
-          0.1,
-        ),
+      const few = [over[0]!, over[2]!];
+      drawn(m, 'carousel_roof', o.one, gore(0, n, over), undefined, gore(0, 8, few));
+      drawn(m, 'carousel_roof', o.two, gore(1, n, over), undefined, gore(1, 8, few));
+      drawn(
+        m,
+        'carousel_edge',
+        o.saddle,
+        (t) =>
+          drum(
+            t,
+            [
+              [r * 1.14, h],
+              [r * 1.12, h + o.rise * 0.16],
+            ],
+            n,
+          ),
+        undefined,
+        (t) =>
+          lathe(
+            t,
+            [
+              [r * 1.12, h],
+              [r * 1.12, h + o.rise * 0.16],
+            ],
+            8,
+          ),
       );
-    }
+      m.part('carousel_ball', o.saddle, (t) =>
+        ball(t, [0, h + o.rise + r * 0.05, 0], [r * 0.09, r * 0.09, r * 0.09], 6, 4),
+      );
+      m.part(LAMP, 'shop_glass', (t) => {
+        for (const f of sides(n, r * 1.13, h, r * 1.12, h + o.rise * 0.16))
+          patch(t, f, 0.5, 0.55, disc(6, Math.min(0.5, o.rise * 0.07)), 0.1);
+      });
+      // The horses, nose to tail, up and down by turns.
+      const k = Math.min(h * 0.3, r * 0.3);
+      const body: P2[] = [
+        [-0.82, 0.3],
+        [-0.72, -0.62],
+        [-0.5, -0.62],
+        [-0.42, -0.08],
+        [0.26, -0.1],
+        [0.46, -0.56],
+        [0.66, -0.46],
+        [0.52, 0.02],
+        [0.62, 0.42],
+        [1, 0.42],
+        [1.04, 0.62],
+        [0.72, 0.98],
+        [0.5, 0.86],
+        [0.3, 0.34],
+      ];
+      for (let i = 0; i < o.n; i++) {
+        const turn = (i * 4) / o.n + 0.36;
+        const [c, s] = cosSin(turn);
+        const y = deck + h * (i % 2 ? 0.46 : 0.34);
+        const place = (from: Tris) => (t: Tris) => {
+          for (let j = 0; j < from.length; j += 3) {
+            const [a, b, q] = [from[j]!, from[j + 1]!, from[j + 2]!];
+            t.push(c * (r * 0.72 - q) - s * a, y + b, s * (r * 0.72 - q) + c * a);
+          }
+        };
+        const one: Tris = [];
+        prismZ(one, scaled(body, k), -k * 0.17, k * 0.17);
+        const small: Tris = [];
+        box(small, -k * 0.8, k * 0.8, -k * 0.4, k * 0.5, -k * 0.17, k * 0.17);
+        drawn(m, 'horse', o.horse, place(one), undefined, i % 2 ? null : place(small));
+        const seat: Tris = [];
+        box(seat, -k * 0.3, k * 0.14, k * 0.1, k * 0.42, -k * 0.21, k * 0.21);
+        nearer(m, 'saddle', i % 2 ? o.saddle : o.one, place(seat));
+        nearer(m, 'horse_pole', o.saddle, (t) =>
+          rod(
+            t,
+            [c * r * 0.72, deck - 0.05, s * r * 0.72],
+            [c * r * 0.72, h + o.rise * 0.2, s * r * 0.72],
+            0.1,
+          ),
+        );
+      }
+    });
   },
 });
 
@@ -2949,17 +2952,18 @@ export const watch = piece({
         patch(t, f, 0.5, 0.5, [[c * a - s * e, s * a + c * e], [c * a + s * e, s * a - c * e], [c * b + s * e, s * b - c * e], [c * b - s * e, s * b + c * e]], r * 0.1 + 0.13); // prettier-ignore
       }
     });
-    m.stay(() =>
-      m.part('watch_hand', o.hand, (t) => {
-        for (const [q, long, e] of [
-          [1.64, 0.4, 0.06],
-          [0.36, 0.62, 0.045],
-        ] as const) {
-          const [c, s] = cosSin(q);
-          patch(t, f, 0.5, 0.5, [[-c * r * 0.1 - s * r * e, -s * r * 0.1 + c * r * e], [-c * r * 0.1 + s * r * e, -s * r * 0.1 - c * r * e], [c * r * long, s * r * long]], r * 0.1 + 0.16); // prettier-ignore
-        }
-      }),
-    );
+    m.stay(() => {
+      for (const [which, q, long, e] of [
+        ['hours', 1.64, 0.4, 0.06],
+        ['minutes', 0.36, 0.62, 0.045],
+      ] as const)
+        hand(m, which, (1 - q) / 4, [0, cy, -d / 2 - 0.25], [0, lean, -1], () =>
+          m.part('watch_hand', o.hand, (t) => {
+            const [c, s] = cosSin(q);
+            patch(t, f, 0.5, 0.5, [[-c * r * 0.1 - s * r * e, -s * r * 0.1 + c * r * e], [-c * r * 0.1 + s * r * e, -s * r * 0.1 - c * r * e], [c * r * long, s * r * long]], r * 0.1 + 0.16); // prettier-ignore
+          }),
+        );
+    });
     // Rooms along the loop's two flat sides.
     const [, left, , right] = boxSides(w, d * 0.72, h * 0.14, h * 0.82, d * 0.04);
     for (const g of [left, right]) windows(m, g, [3, 2], [0, 1], [0, 1], { w: 0.56, h: 0.52 });
@@ -3588,14 +3592,17 @@ export const lavaLamp = piece({
       const q = at(y * h) * 0.86;
       return { at: [c * q, y * h, s * q] as V3, r: [k * r * 0.86, k * r * 1.25, k * r * 0.86] as V3 };
     });
+    // Each rises and sinks a little, no two together and none out of the gap its windows leave it.
     for (const [i, b] of blobs.entries())
-      drawn(
-        m,
-        LAMP,
-        'shop_glass',
-        (t) => ball(t, b.at, b.r, 8, 6),
-        undefined,
-        i < 6 ? (t) => ball(t, b.at, b.r, 5, 3) : null,
+      m.bob(b.r[1] * 0.1, 1.1 + ((i * 7) % 5) * 0.17, 'power', () =>
+        drawn(
+          m,
+          LAMP,
+          'shop_glass',
+          (t) => ball(t, b.at, b.r, 8, 6),
+          undefined,
+          i < 6 ? (t) => ball(t, b.at, b.r, 5, 3) : null,
+        ),
       );
     const clear = (p: V3) =>
       blobs.every((b) => {

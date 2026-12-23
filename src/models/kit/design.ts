@@ -74,6 +74,7 @@ export function kitFile(r: Recipe, made: readonly KitPart[]): GlbFile {
       ...(p.sure ? { sure: p.sure } : {}),
       ...(p.room ? { room: true } : {}),
       ...(p.rim ? { rim: p.rim } : {}),
+      ...(p.turn ? { turn: p.turn } : {}),
     });
   }
   return {

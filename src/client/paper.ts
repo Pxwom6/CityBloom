@@ -688,7 +688,8 @@ export class Paper implements LifePart {
   /** Back issues from another page's stand go on this one's. */
   shelve(issue: PrintedIssue): void {
     this.issues = [...this.issues, issue].sort((a, b) => b.month - a.month).slice(0, PAPER.issues);
-    if (this.keeps) void this.store.put(this.city, issue).catch((e: unknown) => this.failed(e));
+    if (this.keeps && this.issues.includes(issue))
+      void this.store.put(this.city, issue).catch((e: unknown) => this.failed(e));
     this.unread ||= this.game.panel !== 'paper' && this.issues[0] === issue;
     this.game.notify();
   }

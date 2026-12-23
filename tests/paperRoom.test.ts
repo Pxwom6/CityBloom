@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lifeReady } from '../src/data/cityLife';
 import { StreetNames } from '../src/client/names';
-import { composeIssue, type Issue } from '../src/client/paper';
+import { composeIssue, writeIssue, type Issue } from '../src/client/paper';
 import { PaperCheck, cityWords } from '../src/client/paperCheck';
 import { MonthLog, knownOf } from '../src/client/paperNews';
 import { PaperRoom, post, unpost, type Stand } from '../src/client/paperRoom';
@@ -205,5 +205,63 @@ describe('who prints, and what comes to whom', () => {
     sent.length = 0;
     room.answer(3, 9);
     expect(sent).toEqual([]);
+  });
+
+  it('an issue is kept for the month it is of, however early or late it comes, and only from who prints', async () => {
+    const { room, session, stand, world } = pages();
+    const names = new StreetNames(world);
+    const real = (month: number) =>
+      writeIssue(
+        { town: 'Mill', population: 100, no: month + 1, month, tick: (month + 1) * 1440, seed: month },
+        [
+          {
+            kind: 'quiet',
+            weight: 15,
+            facts: {
+              town: 'Mill',
+              kind: 'village',
+              residents: '100',
+              people: 'people',
+              month: 'March',
+              paper: 'Newsletter',
+              street: 'Mill Lane',
+              hood: names.generatedNeighbourhood(100, 100),
+            },
+          },
+        ],
+      )!;
+    const send = (month: number, from = 1) => room.take(from, post(real(month))!);
+    // The page is in month 6. Sam (3) doesn't print, and nobody asked him.
+    world.stats.tick = 6 * 1440 + 30;
+    send(4, 3);
+    expect(stand.issues).toEqual([]);
+    // An old one goes on the stand; the same month twice doesn't.
+    send(4);
+    send(4);
+    expect(stand.issues.map((i) => [i.month, (i as { shared?: true }).shared])).toEqual([[4, true]]);
+    // This month's, before this page's month has closed: it waits for that.
+    send(6);
+    send(60);
+    expect(stand.issues).toHaveLength(1);
+    world.stats.tick = 7 * 1440;
+    room.closed(6);
+    expect((await room.issue(6))?.issue).toEqual(real(6));
+    // The next one is slow: the page waits for it, and there is no second copy on the stand.
+    world.stats.tick = 8 * 1440;
+    room.closed(7);
+    const wait = room.issue(7);
+    send(7);
+    expect((await wait)?.issue).toEqual(real(7));
+    expect(stand.issues).toHaveLength(1);
+    // One that comes while the last month's picture is still being taken is no back issue either.
+    world.stats.tick = 9 * 1440;
+    room.closed(8);
+    send(8);
+    expect(stand.issues).toHaveLength(1);
+    expect((await room.issue(8))?.issue).toEqual(real(8));
+    // With this page the printer, it writes its own.
+    session.isPacer = true;
+    room.closed(9);
+    expect(await room.issue(9)).toBeNull();
   });
 });

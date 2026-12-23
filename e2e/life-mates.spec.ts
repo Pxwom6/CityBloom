@@ -48,9 +48,11 @@ const papers = (page: Page) =>
   );
 const playing = (page: Page) =>
   expect
-    .poll(async () => (await page.evaluate(() => window.__game?.getNet?.()?.state)) ?? '', {
-      timeout: 120_000,
-    })
+    .poll(
+      // (A page on its way from the menu into the room answers nothing for a moment.)
+      () => page.evaluate(() => window.__game?.getNet?.()?.state ?? '').catch(() => ''),
+      { timeout: 120_000 },
+    )
     .toBe('playing');
 
 async function join(page: Page, invite: string): Promise<void> {
@@ -80,7 +82,7 @@ for (const kind of ['online', 'p2p'] as const)
       const t = (await g.getState()).tick + 420;
       await g.advance(1440 - (t % 1440) - 5 * 60);
     });
-    await expect.poll(async () => (await papers(ada)).length, { timeout: 60_000 }).toBeGreaterThan(0);
+    await expect.poll(async () => (await papers(ada)).length, { timeout: 60_000 }).toBe(2);
     const alone = await papers(ada);
     await ada.keyboard.press('Escape');
     await ada.getByTestId(kind === 'online' ? 'pause-invite' : 'pause-invite-p2p').click();
@@ -132,7 +134,7 @@ for (const kind of ['online', 'p2p'] as const)
     await sam.mouse.move(at.x, at.y, { steps: 4 });
     const tag = ada.locator('.presence-name', { hasText: 'Sam: beach' });
     await expect(tag).toBeVisible();
-    await shot(ada, `life-mates-brush-${kind}`);
+    if (kind === 'online') await shot(ada, 'life-mates-brush');
     await sam.getByTestId('tool-select').click();
     await expect(tag).toHaveCount(0);
 
@@ -157,20 +159,19 @@ for (const kind of ['online', 'p2p'] as const)
     await expect(sam.getByTestId('paper-shared')).toHaveText(
       'Ada’s town paper. Everybody here has this issue.',
     );
-    await shot(sam, `life-mates-paper-${kind}`);
+    if (kind === 'online') await shot(sam, 'life-mates-paper');
 
     // Kit comes in on a phone, after the paper: it is on Kit's stand all the same.
     const k = await player(browser, 'Kit', 2, phone('iPhone 13', 'portrait'));
     const kit = k.page;
     await join(kit, invite);
     await expect.poll(async () => words(await papers(kit)), { timeout: 60_000 }).toEqual(words(mine));
-    await phoneShot(kit, `life-mates-phone-${kind}`);
 
     // Kit's phone threw the page away: it opens at the main menu, which leads back into the room.
     const { you } = (await net(kit))!;
     await kit.goto('./');
     await expect(kit.getByTestId('main-room')).toHaveText(/Ada’s room: Back to Bayford/);
-    await phoneShot(kit, `life-mates-way-back-${kind}`);
+    if (kind === 'online') await phoneShot(kit, 'life-mates-way-back');
     await kit.getByTestId('main-room').tap();
     await playing(kit);
     expect((await net(kit))!.you).toBe(you);

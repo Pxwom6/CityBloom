@@ -126,7 +126,7 @@ export function lifeNotice(e: { kind: string; info?: Info }): LifeNotice | null 
  * played, or a festival. `civic` is where. Null when nothing is.
  */
 export function onNow(
-  f: FestivalsSummary | null | undefined,
+  f: Partial<Pick<FestivalsSummary, 'now' | 'match'>> | null | undefined,
   tick: number,
 ): { text: string; civic: number } | null {
   const { match, now } = f ?? {};

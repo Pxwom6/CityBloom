@@ -159,8 +159,10 @@ export class PaperRoom {
     if (!p) return;
     const { month, no } = p.issue;
     if (this.waiting?.month === month) return this.waiting.take(p);
-    if (this.due.has(month) || month >= dateOf(world.stats.tick).totalMonths) {
-      this.early.set(month, p);
+    const now = dateOf(world.stats.tick).totalMonths;
+    // (This page may be a month or two behind the printer's: one put away for a while. No more than that.)
+    if (this.due.has(month) || month >= now) {
+      if (month <= now + 3) this.early.set(month, p);
       return;
     }
     if (!this.stand.issues.some((i) => i.month === month || i.no === no))

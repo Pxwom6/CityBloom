@@ -2154,29 +2154,18 @@ export const envelopeRoof = piece({
             6,
           ),
       );
-      fine(m, o.skin, (t) => prismY(t, heart(o.seal * 0.52), y + 0.8, y + 0.98));
+      fine(m, o.skin, (t) => prismY(t, star(o.seal * 0.62), y + 0.8, y + 0.98));
     }
   },
 });
 
-/** A heart lying flat, its point to the front. */
-function heart(s: number): P2[] {
-  const half: P2[] = [
-    [0, 0.62],
-    [0.32, 0.95],
-    [0.75, 0.95],
-    [1, 0.62],
-    [0.95, 0.2],
-    [0, -0.95],
-  ];
-  return [
-    ...half,
-    ...half
-      .slice(1, -1)
-      .reverse()
-      .map(([a, b]): P2 => [-a, b]),
-  ].map(([a, b]): P2 => [a * s, b * s]);
-}
+/** A star lying flat, one point to the front (a heart means health in this city). */
+const star = (s: number): P2[] =>
+  Array.from({ length: 10 }, (_, i): P2 => {
+    const [c, q] = cosSin(3 - i * 0.4);
+    const r = i % 2 ? s * 0.45 : s;
+    return [c * r, q * r];
+  });
 
 /** The edge of an airmail envelope: slanting stripes of two colours along a white band. */
 export const airmailBand = piece({
@@ -3189,12 +3178,12 @@ export const laptopLid = piece({
         x,
       );
     });
-    // A badge on its back.
+    // A badge on its back (never red: a red star means something else).
     const back = way(times(w.n, -1), v);
-    nearer(m, 'laptop_badge', o.a, (t) => {
+    nearer(m, 'laptop_badge', o.c, (t) => {
       const R = o.h * 0.16;
       const from = along(at, [v, long * 0.52], [back.n, o.thick - 0.1]);
-      plate(t, back, from, heart(R), 0, 0.25);
+      plate(t, back, from, star(-R), 0, 0.25);
     });
     const edge = Math.min(0.8, o.h * 0.08);
     m.part('laptop_screen', o.screen, (t) =>

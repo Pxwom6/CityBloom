@@ -38,7 +38,7 @@ const recipe: Recipe = {
       p: 'tech_envelope_roof',
       at: [0, 7, -0.75],
       turn: 4,
-      o: { w: 21, d: 17.5, rise: 3.5, eave: 0.5, seal: 2.25, flap: 'awning' },
+      o: { w: 21, d: 17.5, rise: 3.5, eave: 0.5, seal: 2.25, flap: 'wall' },
     },
 
     // The front: an address of three lines, and its stamp.

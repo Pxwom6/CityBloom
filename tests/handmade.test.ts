@@ -216,9 +216,9 @@ describe('a hand-made model on a lot', () => {
     const near = colours(m);
     for (const c of colours(m.far!)) expect(near.has(c)).toBe(true);
     for (const c of colours(m.sky!)) expect(near.has(c)).toBe(true);
-    // The skyline version needs no plinth sides: far away nothing is seen under a lot.
+    // Each has the plinth's sides: without them a lot on a slope showed its edge going as the skyline took over.
     expect(box(m.far!).min[1]).toBe(-5);
-    expect(box(m.sky!).min[1]).toBeGreaterThanOrEqual(0);
+    expect(box(m.sky!).min[1]).toBe(-5);
     // Every window that lights is in every version, under the same number (the unlit strips
     // between a long band's runs are left out of the skyline).
     const lights = (x: ModelData) => new Set([...x.win!].filter((w) => w && m.winChance![w - 1]! > 0));

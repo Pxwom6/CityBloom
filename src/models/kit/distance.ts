@@ -115,7 +115,15 @@ const SKYLINE: Record<string, StandIn> = {
         quad(t, [x, 0, z], [-x, 0, z], [-x, h, z], [x, h, z]);
       });
   },
-  icing: nothing,
+  // Half the drop, all along: as much white as its points.
+  icing: (o) => {
+    if (n(o, 'drop') < THIN) return 'nothing';
+    return (m) =>
+      m.part('icing', role(o), (t) => {
+        const [x, z, h] = [n(o, 'w') / 2, -n(o, 'out'), -n(o, 'drop') / 2];
+        quad(t, [x, h, z / 2], [-x, h, z / 2], [-x, 0, z], [x, 0, z]);
+      });
+  },
   panel: (o) => (m) =>
     m.part('panel', role(o), (t) => {
       const [x, z, h] = [n(o, 'w') / 2, -n(o, 'out'), n(o, 'h')];
@@ -411,10 +419,41 @@ function plainRounds(m: Maker, own: readonly KitPart[], make: (m: Maker) => void
   if (plain.parts.length !== own.length) return;
   own.forEach((p, i) => {
     const { tris } = plain.parts[i]!;
-    if (isGlass(p) || !((p.on ?? TRI_SKY) & TRI_SKY) || tris.length >= p.tris.length) return;
+    if (isGlass(p) || !((p.on ?? TRI_SKY) & TRI_SKY || p.room) || tris.length >= p.tris.length) return;
     m.parts.push({ ...p, tris, on: TRI_SKY });
     p.on = without(p, TRI_SKY);
+    delete p.room;
   });
+}
+
+/**
+ * What a piece leaves off the skyline is drawn there after all if the building has room for it (`KitPart.room`):
+ * a landfill's tyres, the arms over a pool. Not what the piece has something plainer in the place of.
+ */
+function ifRoom(own: readonly KitPart[]): void {
+  const plainer = own.filter((p) => p.on === TRI_SKY).map((p) => ({ ...p, ...extent(p.tris) }));
+  for (const p of own) {
+    if (p.on !== (TRI_NEAR | TRI_FAR) || isGlass(p)) continue;
+    const { lo, hi } = extent(p.tris);
+    const covered = plainer.some(
+      (q) =>
+        q.name === p.name ||
+        (q.role === p.role && [0, 1, 2].every((k) => lo[k]! > q.lo[k]! - 0.25 && hi[k]! < q.hi[k]! + 0.25)),
+    );
+    if (!covered) p.room = true;
+  }
+}
+/** The box round some triangles. */
+function extent(t: Tris): { lo: number[]; hi: number[] } {
+  const [lo, hi] = [
+    [Infinity, Infinity, Infinity],
+    [-Infinity, -Infinity, -Infinity],
+  ];
+  for (let i = 0; i < t.length; i++) {
+    lo[i % 3] = Math.min(lo[i % 3]!, t[i]!);
+    hi[i % 3] = Math.max(hi[i % 3]!, t[i]!);
+  }
+  return { lo, hi };
 }
 
 /** A recipe's parts for every distance: those of its file, and what stands in for some of them far off. */
@@ -437,6 +476,7 @@ export function levelParts(r: Recipe): KitPart[] {
     }
     const standIn = SKYLINE[u.p]?.(o, u, r) ?? 'itself';
     if (standIn === 'itself') {
+      ifRoom(own);
       if (round) plainRounds(m, own, make);
       continue;
     }

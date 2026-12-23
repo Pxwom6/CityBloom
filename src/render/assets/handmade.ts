@@ -597,7 +597,7 @@ function clipBelow(v: Float64Array, cut: number, out: Soup, col: Color, emi: num
  * hand-made model brings its own ground, so the base's top is at the model's zero and shows only
  * where the model leaves the lot bare (a yard behind a shallow model).
  */
-function base(out: Soup, W: number, D: number, top: Color, sides: boolean, pits: number[] = []): void {
+function base(out: Soup, W: number, D: number, top: Color, pits: number[] = []): void {
   out.casting = false;
   const x0 = -W / 2;
   const x1 = W / 2;
@@ -628,7 +628,6 @@ function base(out: Soup, W: number, D: number, top: Color, sides: boolean, pits:
         out.tri(ax, y1, az, bx, y1, bz, bx, y1, az, top, tag, 0);
       }
   }
-  if (!sides) return;
   const y0 = -5;
   const wall = (ax: number, az: number, bx: number, bz: number, y = y1) => {
     out.tri(ax, y0, az, ax, y, az, bx, y, bz, STONE, 0, 0);
@@ -740,7 +739,7 @@ function patch(
  * The yard behind a shallow hand-made model, from `z0` to the back of the lot (M27): a car park
  * with marked bays and a few cars behind shops and offices, a marked loading yard with crates (or
  * a container) behind industry, a lawn with a path and a shed behind homes. Close up only: the
- * markings, cars and clutter; from further off the surfaces and the shed, on the skyline the surfaces alone.
+ * markings, cars and clutter; from further off the surfaces and the shed.
  */
 function yard(
   out: Soup,
@@ -826,7 +825,6 @@ function yard(
     if (top !== PALETTES.grass && top !== PALETTES.grassRich)
       patch(out, x0, x1, za, z1, y, grass, SURF_GRASS);
     const px = (r() - 0.5) * Math.max(0, W - 6);
-    if (level === TRI_SKY) return;
     patch(out, px - 0.55, px + 0.55, z0, z1 - 1.2, y + 0.01, PALETTES.pave);
     if (z1 - za >= 5 && W >= 7) {
       const sx = px > 0 ? x0 + 0.4 : x1 - 2.6;
@@ -1130,7 +1128,7 @@ export function buildHandModel(
   const lit = Float32Array.from(chances);
   const level = (flag: number, height?: number): ModelData => {
     const s = Soup.take();
-    if (o.base) base(s, o.W, o.D, o.base, flag !== TRI_SKY, pits);
+    if (o.base) base(s, o.W, o.D, o.base, pits);
     if (o.base && o.yard) yard(s, o.W, o.D, yardFrom, o.yard, o.base, flag, o.seed);
     emit(model, copies, flag, o, s);
     for (const a of inset) emit(a.model, a.copies, flag, { ...o, fill: undefined, reveal: undefined }, s);

@@ -342,6 +342,8 @@ const LEVELS = [
   [2, TRI_SKY],
 ] as const;
 
+/** A plainer shape for the skyline alone, of something that is only there if there is room. */
+const spareOnly = (p: GlbPart) => !!p.room && p.on === TRI_SKY;
 /** Is a part drawn in a version (`TRI_NEAR`, `TRI_FAR`, `TRI_SKY`)? */
 const drawnIn = (p: GlbPart, level: number) => p.on === undefined || (p.on & level) !== 0;
 
@@ -416,7 +418,11 @@ const WORTH_SKY = 1;
 const WORTH_WHOLE = 0.5;
 const STAYS = new Set(['glass', 'shop_glass', 'wall', 'wall_alt', 'roof']);
 
-/** Per triangle of a part: the versions (`TRI_FAR`, `TRI_SKY`) it is left out of, for its face shows too little. */
+/**
+ * Per triangle of a part: the versions (`TRI_FAR`, `TRI_SKY`) it is left out of, for its face shows too little. And
+ * where all of a part shows too little for the skyline, `TRI_NEAR`: not one of its broadest faces, which are what is
+ * drawn of it if it has a place there all the same (a shutter's front).
+ */
 function littleFaces(tris: ArrayLike<number>, stays: boolean): Uint8Array | null {
   const n = tris.length / 9;
   const faces = new Map<string, { area: number; of: number[] }>();
@@ -449,6 +455,10 @@ function littleFaces(tris: ArrayLike<number>, stays: boolean): Uint8Array | null
   const slab = sum(all.filter((f) => shows(f) >= WORTH_SKY)) > sum(all) * 0.8;
   if (slab || sum(all) / n < WORTH_WHOLE)
     for (const f of all) if (!slab || shows(f) < WORTH_SKY) leave(f, TRI_SKY);
+  if (!slab && out) {
+    const most = Math.max(...all.map((f) => f.area));
+    for (const f of all) if (f.area < most / 2) leave(f, TRI_NEAR);
+  }
   return out;
 }
 type V = [number, number, number];
@@ -507,7 +517,9 @@ function tellingParts(
 /** … and at least this much for each (m² times how far apart the colours are). */
 const TELLS = 0.1;
 /** … and on the skyline, where a building's budget settles the rest: a cornice, a band of white. */
-const TELLS_SKY = 0.12;
+const TELLS_SKY = 0.16;
+/** … a slight thing, seen by its broad faces, counting for this much of itself: not every pot and post comes back. */
+const SLIGHT = 0.2;
 /** … and a field of colour that tells this much for each has a place before the rest is weighed. */
 const TELLS_MOST = 0.3;
 const FIELDS = new Set(['grass', 'paving', 'asphalt', 'water']);
@@ -698,6 +710,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     const frame = p.name === 'window_frame' && solid[pi]!;
     const keeps = (level: number, k: typeof FAR_KEEP) =>
       drawnIn(p, level) &&
+      !spareOnly(p) &&
       (((p.sure ?? 0) & level) !== 0 ||
         (level === TRI_FAR && !ground && tells(p, pi) >= TELLS) ||
         (u > 0 || frame
@@ -711,6 +724,9 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
                 (largest * second >= k.sheet && second >= k.thin))));
     return { ext, ground, u, frame, fitting, keep: [keeps(TRI_FAR, FAR_KEEP), keeps(TRI_SKY, SKY_KEEP)] };
   });
+  /** Parts too small in all their faces for the skyline, and those of them drawn there all the same, by the broadest. */
+  const slight = edges.map((e) => !!e && e.every((b) => b & TRI_SKY));
+  const broad = new Set<number>();
   /** Parts drawn on the skyline with all their little faces: its largest, what holds one up, and what fills its outline. */
   const outlined = new Set<number>();
   // Whatever holds up a part that stays, stays: legs under a water tank, posts under a canopy.
@@ -718,7 +734,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     for (let pass = 0; pass < 2; pass++)
       src.forEach((p, pi) => {
         const me = info[pi]!;
-        if (!drawnIn(p, level ? TRI_SKY : TRI_FAR)) return;
+        if (!drawnIn(p, level ? TRI_SKY : TRI_FAR) || spareOnly(p)) return;
         if (me.keep[level] || me.u > 0 || me.ground || me.fitting || me.ext[1] < 1) return;
         const b = boxes[pi]!;
         const cx = (b.min[0] + b.max[0]) / 2;
@@ -753,6 +769,8 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     if (areas[pi]! > standing / 6) outlined.add(pi);
   });
   const farOf = src.map(() => 0);
+  /** … and would have there if it were kept: without the little faces at its edges, which are only drawn nearer. */
+  const wouldOf = src.map(() => 0);
   const emit = (p: GlbPart, pi: number) => {
     const r = ROLE_INDEX.get(p.material) ?? 0;
     colors[r] ??= p.color;
@@ -856,7 +874,13 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
           frame || (u > 0 && solid[pi] && unitKinds[u - 1] !== UNIT_GLOW && ext[thin]! <= PANE_DEPTH);
         if ((!pane || Math.abs(nThin) > 0.7) && (!ground || ny > 0.5)) {
           if (farPart && !covered[1] && !(edge && edge[i / 9]! & TRI_FAR)) f |= TRI_FAR;
-          if (skyPart && !covered[2] && !(edge && !outlined.has(pi) && edge[i / 9]! & TRI_SKY)) f |= TRI_SKY;
+          if (!covered[1] && !(edge && edge[i / 9]! & (slight[pi] ? TRI_NEAR : TRI_SKY))) wouldOf[pi]!++;
+          if (
+            skyPart &&
+            !covered[2] &&
+            !(edge && !outlined.has(pi) && edge[i / 9]! & (broad.has(pi) ? TRI_NEAR : TRI_SKY))
+          )
+            f |= TRI_SKY;
         }
       }
       if (!f) continue;
@@ -934,6 +958,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     options.tally?.clear();
     skyOf.fill(0);
     farOf.fill(0);
+    wouldOf.fill(0);
     src.forEach(emit);
   };
   /** Windows of a kind on one side of the building come and go together. */
@@ -1096,21 +1121,24 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
           const card = p.name === 'window_card';
           const may =
             !skyOf[pi] &&
-            keep[0] === true &&
+            (keep[0] === true || spareOnly(p)) &&
             (glass ? u > 0 && drawnIn(p, TRI_SKY) : u === 0 && (drawnIn(p, TRI_SKY) || !!p.room)) &&
             (!card || homes.has(home));
           return {
             kind: u || card ? kindOf(pi) : `${p.name}|${p.material}`,
             colour: p.color,
-            area: areas[pi]! * (card ? 0.4 : 1),
-            cost: may ? farOf[pi]! : 0,
+            area: areas[pi]! * (card ? 0.4 : slight[pi] ? SLIGHT : 1),
+            cost: may ? (!slight[pi] && farOf[pi]) || wouldOf[pi]! : 0,
           };
         }),
         // (Glass is set in a wall, whatever the colour of the roof.)
         glass ? around.slice(0, 1) : around,
         Math.floor(options.skyline) - skyline(),
       );
-      for (const pi of back) info[pi]!.keep[1] = true;
+      for (const pi of back) {
+        info[pi]!.keep[1] = true;
+        if (slight[pi]) broad.add(pi);
+      }
       added.push(...back);
       if (back.length) again();
       src.forEach((p, pi) => {
@@ -1118,6 +1146,62 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       });
       homes.delete(-1);
     }
+  }
+
+  if (options.skyline !== undefined && options.plain) {
+    // What still found no room but tells twice as much as something that has a place (a terrace's coloured shutters,
+    // against the rim of its roof) takes it, a kind at a time.
+    const kinds = new Map<string, { of: number[]; cost: number; tells: number }>();
+    src.forEach((p, pi) => {
+      const { keep, u } = info[pi]!;
+      if (skyOf[pi] || !wouldOf[pi] || u > 0 || p.name === 'window_card') return;
+      if (!(keep[0] || spareOnly(p)) || !(drawnIn(p, TRI_SKY) || p.room)) return;
+      const key = `${p.name}|${p.material}`;
+      const k = kinds.get(key) ?? { of: [], cost: 0, tells: 0 };
+      kinds.set(key, k);
+      k.of.push(pi);
+      k.cost += wouldOf[pi]!;
+      k.tells += areas[pi]! * tellsApart(p.color, around);
+    });
+    const worth = (pi: number) =>
+      (areas[pi]! / skyOf[pi]!) * Math.max(info[pi]!.u > 0 ? 0.3 : 0.15, tellsApart(src[pi]!.color, around));
+    // (Never for a wall, a roof, or what stands tall: those are its shape.)
+    const least = src.flatMap((p, pi) =>
+      skyOf[pi] &&
+      !fixed.has(pi) &&
+      !info[pi]!.u &&
+      !STAYS.has(p.material) &&
+      !(((p.sure ?? 0) & TRI_SKY) !== 0 || (solid[pi]! && info[pi]!.ext[1] >= SKY_KEEP.part))
+        ? [pi]
+        : [],
+    );
+    least.sort((a, b) => worth(a) - worth(b) || a - b);
+    let spare = options.skyline - skyline();
+    let moved = false;
+    for (const k of [...kinds.values()].sort(
+      (a, b) => b.tells / b.cost - a.tells / a.cost || a.of[0]! - b.of[0]!,
+    )) {
+      const rate = k.tells / k.cost;
+      if (rate < TELLS_SKY * 2) break;
+      const out: number[] = [];
+      let room = spare;
+      for (const o of least) {
+        if (room >= k.cost || worth(o) * 2 > rate) break;
+        out.push(o);
+        room += skyOf[o]!;
+      }
+      if (room < k.cost) continue;
+      least.splice(0, out.length);
+      for (const o of out) info[o]!.keep[1] = false;
+      for (const pi of k.of) {
+        info[pi]!.keep[1] = true;
+        if (slight[pi]) broad.add(pi);
+      }
+      added.push(...k.of);
+      spare = room - k.cost;
+      moved = true;
+    }
+    if (moved) again();
   }
 
   if (options.skyline !== undefined) {

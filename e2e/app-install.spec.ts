@@ -182,7 +182,8 @@ test.describe('Safari', () => {
 });
 
 test.describe('on an iPhone', () => {
-  test.use(phone('iPhone 13', 'portrait'));
+  // (Its whole screen, which the launch picture is for: the runner passes on only the browser's window.)
+  test.use({ ...phone('iPhone 13', 'portrait'), contextOptions: { screen: { width: 390, height: 844 } } });
 
   test('Install: the page carries its Home Screen picture, and the launch picture of this very phone', async ({
     page,

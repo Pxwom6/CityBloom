@@ -538,6 +538,26 @@
 .bld-pad > :last-child {
   grid-column: 2;
 }
+/* Upright the panel is low: the five of them side by side. */
+.bld-desk[data-shape='tall'] .bld-pad {
+  grid-template-columns: repeat(5, 50px);
+}
+.bld-desk[data-shape='tall'] .bld-pad > * {
+  grid-column: auto;
+  order: 3;
+}
+.bld-desk[data-shape='tall'] .bld-pad > :nth-child(2) {
+  order: 1;
+}
+.bld-desk[data-shape='tall'] .bld-pad > :first-child {
+  order: 2;
+}
+.bld-desk[data-shape='tall'] .bld-pad > :last-child {
+  order: 4;
+}
+.bld-desk[data-shape='tall'] .bld-pad > :nth-child(4) {
+  order: 5;
+}
 .bld-parts {
   margin: 0 calc(-1 * var(--space-3));
 }

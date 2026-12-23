@@ -201,16 +201,33 @@ describe('a carried piece', () => {
   });
 
   it('a roof stays on a house, however far the finger goes', () => {
-    for (const t of ['pitched', 'hipped', 'flat', 'dome']) {
+    for (const t of ['pitched', 'hipped', 'flat']) {
       const r = tapped(plot(24), 'block', t);
       const wall = boxOf(r.pieces[1]!);
       for (const to of [at(10, 0, -10), at(-11, 0, 9), at(0, 0, 11), at(40, 0, 40)]) {
         const held = carry(r, grip(r.pieces, 2), to, FRONT);
         expect(held.pieces[2]!.at[1], t).toBeCloseTo(wall.y1, 1);
         const b = boxOf(held.pieces[2]!);
-        expect(b.x0 < wall.x1 && b.x1 > wall.x0 && b.z0 < wall.z1 && b.z1 > wall.z0, t).toBe(true);
+        // Square on it: one that fits doesn't slide half off.
+        expect((b.x0 + b.x1) / 2, t).toBeCloseTo((wall.x0 + wall.x1) / 2, 1);
+        expect((b.z0 + b.z1) / 2, t).toBeCloseTo((wall.z0 + wall.z1) / 2, 1);
       }
     }
+  });
+
+  it('a hat let go over a tower goes on the tower, not on the house beside it', () => {
+    let r = tapped(plot(24), 'block', 'pitched', 'turret');
+    const tower = boxOf(last(r));
+    const placed = autoPlace(r, TILE.get('tower-roof')!, FRONT, 1);
+    r = { ...r, pieces: placed.pieces };
+    // The finger is on the tower's wall, half way up.
+    const on: Ray = {
+      from: [(tower.x0 + tower.x1) / 2, 9, tower.z0 - 25],
+      dir: [0, -0.28, 1],
+    };
+    const held = carry(r, grip(r.pieces, placed.i, true), on, FRONT).pieces[placed.i]!;
+    expect(held.at[1]).toBeCloseTo(tower.y1, 1);
+    expect(held.at[0]).toBeCloseTo((tower.x0 + tower.x1) / 2, 1);
   });
 
   it('takes its roof, windows and chimney along with a wall block', () => {

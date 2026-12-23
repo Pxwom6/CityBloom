@@ -296,6 +296,8 @@ function stood(r: Recipe, g: Grip, u: Use, ray: Ray, pull: number): Use | null {
     // A roof goes over a whole body: the one under the finger, or the nearest. It never lies on the grass.
     let best = -1;
     let least = Infinity;
+    let held = under;
+    for (let k = 0; k < 9 && held >= 0 && !isBody(uses[held]!); k++) held = hostOf(uses, held);
     uses.forEach((v, k) => {
       const top = !gone(k) && isBody(v) ? roofOf(v) : null;
       if (!top) return;
@@ -309,7 +311,7 @@ function stood(r: Recipe, g: Grip, u: Use, ray: Ray, pull: number): Use | null {
           Math.hypot(c.at[0] - v.at[0], c.at[2] - v.at[2]) < 0.6 &&
           boxOf(c).x1 - boxOf(c).x0 > (top.x1 - top.x0) * 0.7,
       );
-      const cost = off + (other ? 1.2 : 0) - top.y * 0.01;
+      const cost = (k === held ? 0 : off + 1) + (other ? 1.2 : 0) - top.y * 0.01;
       if (cost < least) [least, best] = [cost, k];
     });
     if (best >= 0) {
@@ -318,13 +320,18 @@ function stood(r: Recipe, g: Grip, u: Use, ray: Ray, pull: number): Use | null {
         const top = roofOf(uses[best]!)!;
         const p = onLevel(ray, top.y);
         const [cx, cz] = [(top.x0 + top.x1) / 2, (top.z0 + top.z1) / 2];
-        // Still over its own walls: it slides, and is pulled back to their middle.
-        const over = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+        // Still over its own walls: one that covers them sits square on them, a smaller one slides about on
+        // them, and is pulled to their middle.
+        const own = boxOf(u);
+        const over = (v: number, mid: number, wall: number, roof: number) => {
+          const room = Math.max(0, (wall - roof) / 2);
+          return pulled(Math.min(mid + room, Math.max(mid - room, v)), [mid], pull * 2.5);
+        };
         return p
           ? at(
-              pulled(over(p[0], top.x0, top.x1), [cx], pull * 2.5),
+              over(p[0], cx, top.x1 - top.x0, own.x1 - own.x0),
               top.y,
-              pulled(over(p[1], top.z0, top.z1), [cz], pull * 2.5),
+              over(p[1], cz, top.z1 - top.z0, own.z1 - own.z0),
             )
           : null;
       }

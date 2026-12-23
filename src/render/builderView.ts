@@ -627,8 +627,8 @@ export class BuilderView {
   /** One finger: round the building, and higher or lower. */
   orbit(dx: number, dy: number): void {
     this.goal = null;
-    this.pose.yaw += dx * 0.0075;
-    this.pose.tilt += dy * 0.0055;
+    this.pose.yaw += dx * 0.0065;
+    this.pose.tilt += dy * 0.005;
     this.keep();
     this.aim();
     this.redraw();

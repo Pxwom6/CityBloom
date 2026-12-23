@@ -147,6 +147,33 @@ describe('what is worked out and kept', () => {
     expect(route(sim, ends[0]!, ends[1]!)).toEqual(route(copy, ends[0]!, ends[1]!));
   });
 
+  it('a city that was saved and the one opened from it hear the same and drive the same, at any minute', () => {
+    const sim = openSave('Saves/Ashton.citybloom');
+    // On its edge, a stretch of motorway: loud with traffic, and cracked and mended on the way.
+    const streets = [...sim.state.net.segments.values()].filter((s) => s.type === 'street');
+    const loud = streets[Math.floor(streets.length / 2)]!;
+    loud.type = 'motorway';
+    sim.markNetworkChanged();
+    for (const [k, minute] of [2, 17, 29, 31, 32, 34, 45, 59].entries()) {
+      until(sim, minute);
+      // Both have been asked for in this hour before the city is saved, and something changes in between.
+      sim.loudness();
+      sim.congestedCosts();
+      if (k % 3 === 0) sim.state.traffic.set(loud.id, 20_000 + k * 5_000);
+      if (k % 3 === 0) sim.trafficChanged();
+      if (k % 3 === 1) sim.state.roadDamage.set(streets[k]!.id, 1 + k);
+      if (k % 3 === 1) sim.roadsBlockedChanged();
+      const copy = copyOf(sim);
+      for (let i = 0; i < 20; i++) {
+        expect(sim.loudness()).toEqual(copy.loudness());
+        expect(sim.congestedCosts()).toEqual(copy.congestedCosts());
+        sim.step();
+        copy.step();
+      }
+      expect(simDesync(sim, copy).text).toBe('The cities agree');
+    }
+  });
+
   it('what went by sea still counts in a city opened just before the month closes', () => {
     const goal = SCENARIO.get('harbour')!.goals.find((g) => g.measure === 'shipped')!;
     const sim = openScenario('harbour');

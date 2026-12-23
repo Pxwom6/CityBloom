@@ -50,7 +50,7 @@ export function mineOf(game: Game, what: { building: number } | { civic: number 
     if (!m?.kit) return null;
     // One of the player's own that is still on the shelf is opened itself.
     const work = game.works.list().find((w) => w.made === m.hash || w.hash === m.hash);
-    if (work) return { work: work.id };
+    if (work) return { work: work.id, ...back };
     return { text: textOf(m), name: m.mine ? m.name : def.name, target: m.target, ...back };
   }
   const m = handmade.civic(def.id, c.variant % 4);

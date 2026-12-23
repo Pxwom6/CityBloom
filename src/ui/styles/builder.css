@@ -65,7 +65,7 @@
   grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
 }
 .bld-desk[data-shape='wide'] {
-  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(17rem, 30vw, 23rem);
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(15rem, 32vw, 23rem);
 }
 .bld-canvas {
   position: absolute;
@@ -90,6 +90,7 @@
 }
 .bld-gap {
   flex: 1;
+  min-width: 0;
   display: grid;
   place-items: center;
 }
@@ -188,6 +189,31 @@
 .bld .bld-desk[data-shape='wide'] .bld-chip {
   position: static;
   transform: none;
+  padding: 0 0.8rem;
+  line-height: 1.1;
+  white-space: normal;
+  text-wrap: balance;
+}
+/* A small phone: the buttons stand closer together, with the name under them. */
+.bld .bld-desk[data-shape='wide'][data-tight] .bld-chip {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.bld-desk[data-tight] .bld-top {
+  gap: 4px;
+  padding-right: var(--space-1);
+}
+.bld-desk[data-tight] .bld-top .bld-round {
+  width: 44px;
+  height: 44px;
+}
+.bld .bld-desk[data-tight] .bld-done {
+  height: 44px;
+  padding: 0 0.8rem;
+}
+.bld-desk[data-tight] .bld-done svg {
+  display: none;
 }
 .bld-chip span {
   margin-left: 0.35rem;
@@ -276,7 +302,7 @@
 /* Sideways a phone is too low for the bar over the tray: it floats at the foot of the view. */
 .bld-desk[data-shape='wide'] .bld-bar {
   grid-area: 3 / 1;
-  grid-auto-columns: 3.7rem;
+  grid-auto-columns: minmax(44px, 3.7rem);
   justify-self: center;
   margin: 0 var(--space-2) var(--in-bottom) var(--in-left);
   padding: 3px;

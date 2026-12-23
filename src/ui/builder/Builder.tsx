@@ -45,7 +45,7 @@ export function BuilderScreen() {
     } else if (on)
       void game.works.ready.then(() => {
         const w = game.works.get(on.work);
-        if (w) studio.resume(w);
+        if (w) studio.resume(w, on.civic ?? null);
       });
     return () => studio.dispose();
   }, [studio]);
@@ -93,6 +93,8 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
     const shape = () => {
       const { width, height } = el.getBoundingClientRect();
       el.dataset.shape = width < height ? 'tall' : 'wide';
+      // A small phone: the buttons stand closer together, with no room between them for a name.
+      el.toggleAttribute('data-tight', width < (width < height ? 390 : 720));
       fit();
     };
     shape();

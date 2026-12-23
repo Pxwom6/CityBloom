@@ -305,7 +305,7 @@ export interface BuilderState {
 
 /** A building the builder opens on: one of the player's, or a recipe to begin another with. */
 export type BuilderOpening =
-  | { work: string }
+  | { work: string; civic?: number }
   | ({
       name: string;
       target: CustomTarget | null;

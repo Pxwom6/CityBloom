@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { CUSTOM, targetsFor, type CustomTarget } from '../../models/customCheck';
+import { CUSTOM, fitsTarget, targetOfDef, targetsFor, type CustomTarget } from '../../models/customCheck';
 import type { StoredModel } from '../../client/myBuildings';
 import { IconBack, IconCity, IconTick } from '../icons';
 import { customOff, placeOwn } from '../ownBuildings';
@@ -37,12 +37,14 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
   };
   const civic = studio.civic === null ? undefined : game.world.civics.get(studio.civic);
   const wear = async () => {
+    const m = await studio.makeModel();
     if (!m || !civic) return;
     leave();
     game.resume();
-    await game.dispatch({ type: 'setLook', civic: civic.id, look: m.hash });
+    const r = await game.dispatch({ type: 'setLook', civic: civic.id, look: m.hash });
+    if (!r.ok) game.toast(r.reason, 'bad');
   };
-  const fitsCivic = m && civic && targetsFor(m).some((t) => t.kind === 'look' && t.def === civic.def);
+  const fitsCivic = m && civic && fitsTarget(m, targetOfDef(civic.def));
   return (
     <div class="bld-finish" data-testid="builder-finish" role="dialog" aria-label="Your building">
       <div class="bld-finish-card">

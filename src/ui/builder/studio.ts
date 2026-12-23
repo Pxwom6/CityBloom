@@ -106,11 +106,11 @@ export class Studio {
   }
 
   /** One of the player's own again. */
-  resume(w: Work): boolean {
+  resume(w: Work, civic: number | null = null): boolean {
     const r = fromText(w.text);
     if (!r) return false;
     this.work = { ...w };
-    this.civic = null;
+    this.civic = civic;
     this.set(r);
     return true;
   }

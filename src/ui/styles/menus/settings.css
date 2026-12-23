@@ -183,6 +183,8 @@
 /* A slider like a toy's: a fat groove, a round knob. */
 .mset-slider {
   flex: 0 1 19rem;
+  /* (With − and + beside it, its least width was more than a phone has at the largest words.) */
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-3);

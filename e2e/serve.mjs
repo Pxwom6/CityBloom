@@ -2,6 +2,7 @@
 // does (/CityBloom/), with two switches the tests use to act out a deploy and a lost connection:
 //   GET /__e2e/deploy?dir=<build dir>   serve another build from now on (a new version)
 //   GET /__e2e/offline?on=1|0           drop every other request, as if the network were gone
+// It answers this computer alone: the first switch serves any folder, so nobody else on the network may reach it.
 // Usage: node e2e/serve.mjs <build dir> <port> <base path>
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -65,4 +66,6 @@ createServer((req, res) => {
   });
   if (req.method === 'HEAD') return res.end();
   createReadStream(file).pipe(res);
-}).listen(Number(portArg), () => console.log(`serving ${root} at http://localhost:${portArg}${base}`));
+}).listen(Number(portArg), '127.0.0.1', () =>
+  console.log(`serving ${root} at http://localhost:${portArg}${base}`),
+);

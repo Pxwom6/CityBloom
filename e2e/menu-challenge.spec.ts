@@ -124,6 +124,8 @@ test('Send it in: its tabs stay where they are', async ({ page }) => {
     if (tab !== 'send') await expect(page.locator('.scall')).toBeVisible();
     return Math.round((await page.getByTestId(`submit-tab-${tab}`).boundingBox())!.y);
   };
+  // (The screen has come to rest: it rises a little as it opens.)
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   const send = await top('send');
   expect([await top('mine'), await top('accepted'), await top('send')]).toEqual([send, send, send]);
 });

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { BattleMapPoints } from '../src/client/testApi';
 import { openGame, watchErrors } from './helpers';
-import { settings } from './ui';
+import { frames, settings } from './ui';
 import { armTown, servedTown } from './war';
 
 /**
@@ -187,6 +187,10 @@ test('M39: commanding a live battle on the map: choose, focus, hold and free, th
   await page.mouse.click(alone[1]!.x, alone[1]!.y);
   await page.keyboard.up('Shift');
   expect((await map(page)).selected.sort()).toEqual([alone[0]!.id, alone[1]!.id].sort());
+  // A milestone's card waits until the map is put away: it lay over the units being chosen.
+  await page.evaluate(() => window.__game!.celebrate(1));
+  await frames(page, 3);
+  await expect(page.getByTestId('milestone-banner')).toHaveCount(0);
   // A box nearly from corner to corner of the picture (inside its rounded corners) chooses every unit in it.
   const c = pts.canvas;
   const edge = 8;

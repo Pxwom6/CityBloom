@@ -536,7 +536,7 @@ function calm(game: Game): boolean {
   // (Nor over a quick match's results, which are what everybody is looking at.)
   if (game.match.resultsOpen) return false;
   // A milestone's banner and a battle have the top of the screen to themselves.
-  if (game.celebration || game.world.battle) return false;
+  if (game.celebration || game.world.battle || game.panel === 'battleMap') return false;
   if (!isPhone()) return true;
   // A phone has one free spot, above the bar, and only while nothing else has a use for it.
   return (

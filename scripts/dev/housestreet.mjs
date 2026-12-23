@@ -1,0 +1,270 @@
+// Dev (new buildings): the houses in real streets, photographed through the game: a grid of roads with houses on
+// both sides of each, mixed as a town mixes them, in the paints the game gives them.
+// Usage: node scripts/dev/housestreet.mjs outDir [--dist dist-next] [--views street,above,…] [--seed 1]
+//        [--mix poor|middling|show] [--size 1600x1000] [--port 4335] [--name street]
+import { chromium } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+
+const argv = process.argv.slice(2);
+const flag = (name, d) => {
+  const i = argv.indexOf(`--${name}`);
+  return i >= 0 ? argv[i + 1] : d;
+};
+const out = argv[0];
+if (!out || out.startsWith('--')) throw new Error('usage: node scripts/dev/housestreet.mjs outDir');
+const [W, H] = flag('size', '1600x1000').split('x').map(Number);
+const PORT = Number(flag('port', '4335'));
+const mix = flag('mix', 'poor');
+const name = flag('name', mix);
+mkdirSync(out, { recursive: true });
+
+/**
+ * How often each house stands in grown cities: a poor town (the demo town), a town of 20,000 and a city of
+ * 100,000 of middling means. A few designs carry whole streets there, so they are looked at together.
+ */
+const TOWNS = {
+  poor: {
+    R001: 68,
+    'R001-2': 69,
+    'R001-3': 65,
+    'R002-2': 5,
+    'R002-3': 5,
+    'R003-2': 60,
+    'R003-3': 60,
+    'R003-4': 60,
+    'R013-2': 15,
+    'R013-3': 15,
+    'R013-4': 10,
+  },
+  middling: {
+    'R001-2': 4,
+    'R001-3': 3,
+    'R002-2': 3,
+    'R002-3': 3,
+    'R003-2': 25,
+    'R003-3': 25,
+    'R003-4': 22,
+    R011: 6,
+    'R011-2': 10,
+    'R012-2': 12,
+    'R012-3': 15,
+    'R013-2': 95,
+    'R013-3': 91,
+    'R013-4': 104,
+    'R023-3': 1,
+  },
+};
+/** Every house once or twice, for the picture of all of them. */
+const SHOW = {
+  R001: 1,
+  'R001-2': 1,
+  'R001-3': 1,
+  R002: 1,
+  'R002-2': 1,
+  'R002-3': 1,
+  R003: 1,
+  'R003-2': 1,
+  'R003-3': 1,
+  'R003-4': 1,
+  R011: 1,
+  'R011-2': 1,
+  R012: 1,
+  'R012-2': 1,
+  'R012-3': 1,
+  R013: 1,
+  'R013-2': 1,
+  'R013-3': 1,
+  'R013-4': 1,
+  R021: 1,
+  'R021-2': 1,
+  R022: 1,
+  'R022-2': 1,
+  'R022-3': 1,
+  R023: 1,
+  'R023-2': 1,
+  'R023-3': 1,
+};
+/** Each side of the first streets by hand, for the picture: a house, and which of its paints. */
+const ROWS = (flag('rows', '') || '').split('/').filter(Boolean);
+
+/** Where the camera looks (from the street's middle), from which side, how steeply and how far off. */
+const VIEWS = {
+  street: { x: 0, z: -8, yaw: 0.42, pitch: 0.17, distance: 92, top: 0, hour: 13 },
+  low: { x: -20, z: -6, yaw: 0.95, pitch: 0.12, distance: 60, top: 0, hour: 13 },
+  above: { x: 0, z: 0, yaw: 0.45, pitch: 0.62, distance: 150, top: 0.09, hour: 13 },
+  play: { x: 0, z: 10, yaw: 0.5, pitch: 0.7, distance: 260, top: 0.09, hour: 13 },
+  far: { x: 0, z: 0, yaw: 0.5, pitch: 0.5, distance: 620, top: 0.09, hour: 13 },
+  night: { x: 0, z: -8, yaw: 0.42, pitch: 0.17, distance: 92, top: 0, hour: 21.5 },
+};
+const views = flag('views', 'street,above,play,night').split(',');
+const lean = (d) => {
+  const t = Math.min(1, Math.max(0, (d - 25) / (2600 - 25)));
+  return 0.32 + (1 - 0.32) * t * t * (3 - 2 * t);
+};
+
+const server = spawn(
+  'npx',
+  [
+    'vite',
+    'preview',
+    '--outDir',
+    flag('dist', 'dist-next'),
+    '--port',
+    String(PORT),
+    '--strictPort',
+    '--host',
+    '127.0.0.1',
+  ],
+  { stdio: 'ignore', detached: true },
+);
+const browser = await chromium.launch({
+  args:
+    process.env.METAL === '0'
+      ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist']
+      : ['--use-angle=metal'],
+});
+try {
+  for (let k = 0; k < 60; k++) {
+    if (
+      await fetch(`http://127.0.0.1:${PORT}/`).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  const page = await browser.newPage({
+    viewport: { width: W, height: Math.round(H * 1.5) },
+    deviceScaleFactor: 1.5,
+  });
+  page.on('pageerror', (e) => console.log(`page: ${e}`));
+  await page.addInitScript(() =>
+    localStorage.setItem('citybloom.settings', JSON.stringify({ tips: false, graphicsChecked: true })),
+  );
+  await page.goto(`http://127.0.0.1:${PORT}/?paused=1&seed=models&preset=lakes`);
+  await page.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
+  await page.waitForTimeout(2500); // the loading screen's fade
+  await page.addStyleTag({ content: '#ui { display: none !important; }' });
+  const mid = await page.evaluate(
+    async ({ weights, seed, ROWS }) => {
+      const g = window.__game;
+      const z0 = (await g.getState()).highwayZ;
+      await g.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+      await g.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 900000 });
+      const road = async (a, b) => {
+        const r = await g.dispatch({ type: 'buildRoad', road: 'street', points: [a, b] });
+        return r.ok;
+      };
+      const c = { x: 260, z: z0 };
+      // Three streets side by side, 64 m apart, joined at one end.
+      const STREETS = [0, -64, 64];
+      await road({ x: 24, z: z0 }, { x: 400, z: z0 });
+      const laid = [0];
+      for (const dz of STREETS.slice(1))
+        if (
+          (await road({ x: 120, z: z0 }, { x: 120, z: z0 + dz })) &&
+          (await road({ x: 120, z: z0 + dz }, { x: 400, z: z0 + dz }))
+        )
+          laid.push(dz);
+      await g.waitFrames(10);
+      const width = 8.4;
+      const designs = new Map(g.getHandDesigns().map((d) => [d.id, d]));
+      const ids = Object.keys(weights).filter((id) => designs.has(id));
+      // Which look of a design's type wears it, by trying them.
+      const looks = new Map();
+      for (const id of ids) {
+        const d = designs.get(id);
+        const found = [];
+        for (let from = 0; from < 96 && found.length < 8; from += 12) {
+          const items = Array.from({ length: 12 }, (_, k) => ({
+            def: d.def,
+            w: d.w / 8,
+            d: d.d / 8,
+            at: { x: 200 + k * 60, z: z0 + 700 },
+            variant: from + k,
+          }));
+          const base = 1000 + looks.size * 100 + from;
+          g.standBuildings(items, base);
+          await g.waitFrames(3);
+          for (const m of g.getModels())
+            if (m.id >= 9_100_000 + base && m.id < 9_100_000 + base + 12 && m.hand === id)
+              found.push(from + (m.id - 9_100_000 - base));
+        }
+        looks.set(
+          id,
+          found.sort((a, b) => a - b),
+        );
+      }
+      // A small generator of its own, so a seed always gives the same streets.
+      let r = seed * 2654435761;
+      const roll = () => {
+        r = (Math.imul(r ^ (r >>> 15), 2246822519) + 0x9e3779b9) | 0;
+        return ((r ^ (r >>> 13)) >>> 0) / 4294967296;
+      };
+      const total = ids.reduce((s, id) => s + weights[id], 0);
+      const pick = (last) => {
+        for (;;) {
+          let at = roll() * total;
+          const id = ids.find((x) => (at -= weights[x]) < 0) ?? ids[0];
+          if (id !== last) return id;
+        }
+      };
+      const items = [];
+      const names = [];
+      const used = new Map();
+      let row = 0;
+      for (const dz of laid)
+        for (const north of [true, false]) {
+          const list = ROWS[row++]?.split(' ');
+          let x = c.x - 104;
+          let last = '';
+          while (x < c.x + 104) {
+            const [id, k] = list ? (list.shift() ?? '').split(':') : [pick(last)];
+            if (!id) break;
+            const d = designs.get(id);
+            if (!d) break;
+            const set = looks.get(id);
+            const n = used.get(id) ?? 0;
+            used.set(id, n + 1);
+            items.push({
+              def: d.def,
+              w: d.w / 8,
+              d: d.d / 8,
+              at: { x: x + d.w / 2, z: c.z + dz + (north ? -1 : 1) * (width + d.d / 2) },
+              angle: north ? 0 : Math.PI,
+              variant: set[(k === undefined ? n + Math.floor(roll() * 3) : Number(k)) % set.length],
+            });
+            names.push(id);
+            last = id;
+            x += d.w;
+          }
+        }
+      g.standBuildings(items);
+      await g.waitFrames(10);
+      return { ...c, names, laid, looks: [...looks].map(([id, l]) => `${id} ${l.length}`).join(', ') };
+    },
+    { weights: TOWNS[mix] ?? SHOW, seed: Number(flag('seed', '1')), ROWS },
+  );
+  console.log(`${mid.names.length} houses on streets at ${mid.laid.join(', ')}; looks: ${mid.looks}`);
+  for (const v of [...views].sort((a, b) => VIEWS[a].hour - VIEWS[b].hour)) {
+    const o = VIEWS[v];
+    await page.evaluate(
+      async ({ o, mid, tilt }) => {
+        const g = window.__game;
+        g.setHour(o.hour);
+        g.setCamera({ x: mid.x + o.x, z: mid.z + o.z, distance: o.distance, yaw: o.yaw, tilt });
+        await g.waitFrames(20);
+      },
+      { o, mid, tilt: o.pitch - lean(o.distance) },
+    );
+    await page.screenshot({
+      path: `${out}/${name}-${v}.png`,
+      clip: { x: 0, y: Math.round(H * o.top), width: W, height: H },
+    });
+  }
+} finally {
+  await browser.close();
+  process.kill(-server.pid);
+}

@@ -41,6 +41,7 @@ export const COLOURS = {
   paper: '#ffffff',
   oak: '#b98352',
   walnut: '#7d5638',
+  larch: '#e0a968',
   steel: '#a9b1b8',
   gunmetal: '#6f7a85',
   glass: '#46708f',

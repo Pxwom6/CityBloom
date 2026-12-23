@@ -27,7 +27,7 @@ const recipe: Recipe = {
     // The house, its roof and the porch’s roof all round it.
     { p: 'block', at: [0.5, 0, 0.75], o: { w: 7, d: 6, h: 6 } },
     { p: 'house_roof', at: [0.5, 6, 0.75], turn: 2, o: { w: 6, d: 7, rise: 2.75, eave: 0.4, courses: 3 } },
-    { p: 'house_roof', at: [0.5, 6, -1.1], o: { w: 3, d: 2.75, rise: 2, eave: 0.3, courses: 2 } },
+    { p: 'house_roof', at: [0.5, 6, -1.1], o: { w: 3.25, d: 2.75, rise: 2.25, eave: 0.3, courses: 2 } },
     { p: 'hat_roof', at: [0.5, 2.75, 0.75], o: { w: 7, d: 6, rise: 2.25, eave: 1.75, courses: 2 } },
     { p: 'chimney', at: [2.5, 7.25, 1.75], o: { w: 0.75, d: 1, h: 3 } },
 

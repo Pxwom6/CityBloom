@@ -35,12 +35,7 @@ const recipe: Recipe = {
     {
       p: 'veranda',
       at: [0, 0, -2.875],
-      o: { w: 6, out: 1.5, h: 2.75, posts: 4, roof: 'none', rail: 'open' },
-    },
-    {
-      p: 'veranda',
-      at: [0, 3, -2.875],
-      o: { w: 6, out: 1.5, h: 2.5, posts: 4, roof: 'none', rail: 'open', gap: 'none', floor: 0.2 },
+      o: { w: 6, out: 1.5, h: 2.75, storeys: 2, floor: 0.2, posts: 4, roof: 'none' },
     },
     { p: 'stairs', at: [0, 0, -4.375], o: { w: 1.75, n: 1, rise: 0.25, skin: 'wood' } },
     { p: 'round_window', at: [0, 6.85, -4.375], o: { r: 0.6 } },

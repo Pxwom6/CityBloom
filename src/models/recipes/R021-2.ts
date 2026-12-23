@@ -30,8 +30,8 @@ const recipe: Recipe = {
     { p: 'block', at: [2.6, 0, 1.75], o: { w: 0.75, d: 2.75, h: 5.25, skin: 'accent' } },
     {
       p: 'planter',
-      at: [-0.6, 3.45, 2.6],
-      o: { w: 5.25, d: 3.25, h: 0.25, skin: 'trim', of: 'grass', tall: 0.25 },
+      at: [-0.6, 3.45, 2.35],
+      o: { w: 5.25, d: 2.1, h: 0.25, skin: 'trim', of: 'grass', tall: 0.25 },
     },
     {
       p: 'planter',

@@ -13,7 +13,7 @@ const recipe: Recipe = {
     roof: 'slate',
     accent: 'pine',
     door: 'tomato',
-    wood: 'oak',
+    wood: 'larch',
     awning: 'red',
     sign: 'yellow',
   },

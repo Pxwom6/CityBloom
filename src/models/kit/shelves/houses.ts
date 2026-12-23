@@ -871,11 +871,18 @@ export const curlyGable = piece({
         [0, 0, -1],
       ),
     );
-    m.part('coping', o.coping, (t) => {
-      // The same shape a hand larger, standing behind: its rim shows all round.
-      const big = offset(line, -0.2, false).map(([x, y]) => [x, Math.max(0, y)] as P2);
-      prismZ(t, big, -z, z, { skip: (a, b) => a[1] === 0 && b[1] === 0 });
-    });
+    // The same shape a hand larger, standing behind: its rim shows all round. The rim is two parts of its
+    // own, left and right, which the skyline does without.
+    const big = offset(line, -0.2, false).map(([x, y]) => [x, Math.max(0, y)] as P2);
+    m.part('coping', o.coping, (t) => prismZ(t, big, -z, z, { skip: () => true }));
+    for (const e of [-1, 1])
+      m.part('coping_edge', o.coping, (t) => {
+        for (let i = 0; i + 1 < big.length; i++) {
+          const [a, b] = [big[i]!, big[i + 1]!];
+          if (Math.sign(a[0] + b[0]) === e)
+            quad(t, [a[0], a[1], z], [a[0], a[1], -z], [b[0], b[1], -z], [b[0], b[1], z]);
+        }
+      });
   },
 });
 
@@ -941,7 +948,7 @@ export const timbers = piece({
   },
 });
 
-/** A deck along a wall under a roof on posts, railed: one storey of it, so they stack. */
+/** A deck along a wall under a roof on posts, railed, in as many storeys as asked, its posts running the whole height. */
 export const veranda = piece({
   id: 'veranda',
   name: 'Veranda',
@@ -951,6 +958,7 @@ export const veranda = piece({
     w: size('Width', 6, 1.5, 16),
     out: size('Stands out', 1.75, 0.75, 4),
     h: size('Height', 2.75, 2, 5),
+    storeys: count('Storeys', 1, 1, 4),
     floor: size('Floor', 0.25, 0.1, 1, 0.05),
     posts: count('Posts', 4, 2, 9),
     rail: pick('Rail', ['none', 'open', 'solid'], 'open'),
@@ -964,33 +972,38 @@ export const veranda = piece({
     const x = o.w / 2;
     const p = 0.13;
     const z = -o.out + 0.2;
-    m.part('deck_floor', o.deck, (t) => box(t, -x, x, 0, o.floor, -o.out, 0, ['z+']));
+    const step = o.h + 0.25;
+    const top = step * o.storeys;
     const bay = (o.w - 0.5) / (o.posts - 1);
     const at = (k: number) => -x + 0.25 + k * bay;
     for (let k = 0; k < o.posts; k++)
       m.part('veranda_post', o.skin, (t) =>
-        box(t, at(k) - p, at(k) + p, o.floor, o.h, z - p, z + p, ['y+', 'y-']),
+        box(t, at(k) - p, at(k) + p, o.floor, top - 0.25, z - p, z + p, ['y+', 'y-']),
       );
-    if (o.rail !== 'none') {
-      const bays = o.posts - 1;
-      const open = { none: -1, right: 0, left: bays - 1, middle: Math.floor(bays / 2) }[o.gap];
-      const low = o.rail === 'solid' ? o.floor + 0.12 : o.floor + 0.6;
-      const y = o.floor + 0.9;
+    const bays = o.posts - 1;
+    for (let s = 0; s < o.storeys; s++) {
+      const y = s * step;
+      m.part('deck_floor', o.deck, (t) => box(t, -x, x, y, y + o.floor, -o.out, 0, ['z+']));
+      m.part('veranda_beam', o.skin, (t) => box(t, -x, x, y + o.h, y + step, -o.out, 0, ['z+']));
+      if (o.rail === 'none') continue;
+      // The way in is on the ground floor only.
+      const open = s ? -1 : { none: -1, right: 0, left: bays - 1, middle: Math.floor(bays / 2) }[o.gap];
+      const low = y + o.floor + (o.rail === 'solid' ? 0.12 : 0.6);
+      const high = y + o.floor + 0.9;
       for (let k = 0; k < bays; k++)
         if (k !== open)
           m.part('veranda_rail', o.skin, (t) =>
-            box(t, at(k) + p, at(k + 1) - p, low, y, z - 0.07, z + 0.07, ['x-', 'x+']),
+            box(t, at(k) + p, at(k + 1) - p, low, high, z - 0.07, z + 0.07, ['x-', 'x+']),
           );
       // Back to the wall at either end.
-      for (const s of [-1, 1])
+      for (const e of [-1, 1])
         m.part('veranda_rail', o.skin, (t) => {
-          const c = s * (x - 0.25);
-          box(t, c - 0.07, c + 0.07, low, y, z + p, 0, ['z-', 'z+']);
+          const c = e * (x - 0.25);
+          box(t, c - 0.07, c + 0.07, low, high, z + p, 0, ['z-', 'z+']);
         });
     }
-    m.part('veranda_beam', o.skin, (t) => box(t, -x, x, o.h, o.h + 0.25, -o.out, 0, ['z+']));
     if (o.roof === 'none') return;
-    const y = o.h + 0.25;
+    const y = top;
     const up = o.roof === 'flat' ? 0.12 : o.rise;
     m.part('veranda_roof', 'roof', (t) =>
       prismX(

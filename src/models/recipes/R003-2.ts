@@ -13,7 +13,7 @@ const recipe: Recipe = {
     roof: 'slate',
     accent: 'brick',
     door: 'teal',
-    wood: 'oak',
+    wood: 'larch',
     awning: 'red',
     sign: 'yellow',
   },
@@ -27,11 +27,11 @@ const recipe: Recipe = {
     { p: 'band', at: [0, 2.8, 0.25], o: { w: 6.25, d: 7.75, style: 'cornice', h: 0.35, out: 0.2 } },
     { p: 'block', at: [-0.65, 3, -0.4], o: { w: 5, d: 5.75, h: 2.75, top: 'paving' } },
     { p: 'band', at: [-0.65, 5.55, -0.4], o: { w: 5, d: 5.75, style: 'cornice', h: 0.35, out: 0.2 } },
-    { p: 'block', at: [0.25, 5.75, 0], o: { w: 3.25, d: 3.75, h: 1.75, skin: 'wood' } },
+    { p: 'block', at: [-0.15, 5.75, 0], o: { w: 3.75, d: 3.75, h: 1.75, skin: 'wood' } },
     {
       p: 'house_roof',
-      at: [0.25, 7.5, 0],
-      o: { w: 3.25, d: 3.75, rise: 1.5, eave: 0.35, courses: 2, ends: 'wood' },
+      at: [-0.15, 7.5, 0],
+      o: { w: 3.75, d: 3.75, rise: 2.25, eave: 0.35, courses: 2, ends: 'wood' },
     },
 
     // The front.
@@ -40,7 +40,7 @@ const recipe: Recipe = {
     { p: 'window', at: [1.25, 0.95, -3.625], o: { w: 2, h: 1.25, bars: 'grid' } },
     { p: 'window', at: [-0.65, 3.65, -3.275], o: { w: 1.25, h: 1.5 }, row: [2, 2.25] },
     { p: 'flower_box', at: [-0.65, 3.3, -3.275], o: { w: 1.5, flowers: 'awning' }, row: [2, 2.25] },
-    { p: 'window', at: [0.25, 6.15, -1.875], o: { w: 1.25, h: 1.25, bars: 'cross' } },
+    { p: 'window', at: [-0.15, 6.4, -1.875], o: { w: 1.25, h: 1.25, bars: 'cross' } },
 
     // The sides and the back; the washing dries on the roof.
     { p: 'window', at: [3.125, 0.8, 0.25], turn: 6, o: { w: 1.25, h: 1.5 }, row: [2, 3.5] },

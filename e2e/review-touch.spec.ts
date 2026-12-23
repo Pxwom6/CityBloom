@@ -111,6 +111,9 @@ test('PR #14 review R5: a tap allows a finger 10 px, a mouse click still 5', asy
   await page.getByTestId('tool-question-yes').click();
   await expect.poll(parks, { message: 'a tap that wanders 8 px, then yes' }).toBe(n + 1);
   await shot(page, 'review-r5-tap');
+  // (Built by a finger it is put down; its row stays open, and another is one press away.)
+  await expect.poll(() => page.evaluate(() => window.__game!.getTools().active)).toBe('select');
+  await choose(page, 'place-park_small');
 
   // A finger that wanders 30 px is a pan: no park.
   p = await nextSpot();

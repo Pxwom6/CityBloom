@@ -15,7 +15,7 @@ import { RegionButton } from './Region';
 import { LifeButtons, panelsIn } from './Life';
 import { NotificationsButton } from './Notifications';
 import { RoomChip } from './Friends';
-import { topbarFolds, topbarRows, type TopbarFold } from './layout';
+import { nameCut, topbarFolds, topbarRows, type TopbarFold } from './layout';
 import { isPhone, uiRem, type Game } from '../game';
 import { percent } from '../data/percent';
 
@@ -98,7 +98,12 @@ export function TopBar() {
     const spill = isPhone()
       ? last.offsetLeft + last.offsetWidth + parseFloat(getComputedStyle(el).paddingRight)
       : 0;
-    const content = Math.max(el.scrollWidth, Math.ceil(spill));
+    // (Nor is what the city's name has given up: "Stone…", in a war city's bar full of buttons.)
+    const city = isPhone() ? null : el.querySelector<HTMLElement>('.city');
+    const cut = city
+      ? nameCut(city.clientWidth, city.scrollWidth, parseFloat(getComputedStyle(city).fontSize))
+      : 0;
+    const content = Math.max(el.scrollWidth, Math.ceil(spill)) + cut;
     // Just folded a step: what it gave back is the width before less the width now.
     if (fold && before.current) saved.current[fold] = Math.max(0, before.current - content);
     before.current = 0;

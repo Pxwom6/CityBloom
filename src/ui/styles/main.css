@@ -2506,10 +2506,8 @@ body {
 /* Milestone banner */
 .milestone-banner {
   position: absolute;
-  top: calc(var(--topbar-height) + var(--space-5));
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(30rem, calc(100vw - 2rem));
+  /* Where it stands is measured (`bannerSpot`): clear of the panels and cards that are open. */
+  width: 30rem;
   padding: var(--space-4) var(--space-5);
   text-align: center;
   z-index: var(--z-toast);
@@ -2559,7 +2557,7 @@ body {
 }
 @keyframes banner-in {
   from {
-    transform: translate(-50%, -20px) scale(0.92);
+    transform: translateY(-20px) scale(0.92);
     opacity: 0;
   }
 }
@@ -5246,7 +5244,7 @@ body {
 }
 #ui[data-phone]
   .under-bar
-  :is(.battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .guide, .toasts) {
+  :is(.battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .milestone-banner, .guide, .toasts) {
   position: relative;
   inset: auto;
   transform: none;
@@ -5344,9 +5342,6 @@ body {
 }
 #ui[data-phone][data-orient='portrait']:has(.guide.beside-panel) {
   --keep: 12.5rem;
-}
-#ui[data-phone] .milestone-banner {
-  top: var(--under-bar);
 }
 #ui[data-phone] .topbar {
   top: max(var(--space-1), env(safe-area-inset-top));

@@ -1,15 +1,21 @@
 import { Color, Group, Mesh, MeshBasicMaterial } from 'three';
 import { markOver, rampColor } from '../client/ramps';
-import type { Curve, Vec2 } from '../sim/geom';
+import type { Curve } from '../sim/geom';
+import { Drape, type Ground, type Slack } from './drape';
 import { GeoBuffer, mergeChunks } from './geoBuffer';
+import { Ribbon } from './roadMesh';
+
+/** Above the pavement, which is the highest there is of a road (m), and how closely it follows the ground. */
+const LIFT = 0.45;
+export const TINT_SLACK: Slack = { up: 0.08, down: 0.04, edge: 0.03 };
 
 export interface RoadTintPiece {
   curve: Curve;
   /** Values 0..1 at evenly spaced points from the curve's start to its end. */
   v: number[];
   half: number;
-  /** The road surface's height at arc length s (a flyover's deck); the ground if absent. */
-  surface?: (s: number, x: number, z: number) => number;
+  /** A bridge's or a flyover's deck, its height at arc length s (`ClientWorld.deckOf`); on the ground if absent. */
+  deck?: (s: number) => number;
   /** One-way roads and ramps (M19): chevrons pointing the way traffic runs (1 is start → end). */
   dir?: 1 | -1;
 }
@@ -37,7 +43,8 @@ export class RoadTint {
   pieces = 0;
 
   constructor(
-    private heightAt: (x: number, z: number) => number,
+    /** The ground as it is drawn: the colour lies along it as the road does, on a hillside too. */
+    private ground: Ground,
     private ramp: 'sequential' | 'diverging' | 'traffic',
     opacity: number,
     private skipBelow = -1,
@@ -63,10 +70,10 @@ export class RoadTint {
     if (!list?.length) return;
     const buf = new GeoBuffer(4096);
     const col = new Color();
-    for (const { curve, v, half, surface, dir } of list) {
-      const y = (s: number, x: number, z: number) =>
-        (surface ? surface(s, x, z) : Math.max(0, this.heightAt(x, z))) + 0.45;
-      const n = Math.max(1, Math.ceil(curve.length / 4));
+    for (const { curve, v, half, deck, dir } of list) {
+      const r = new Ribbon(new Drape(buf, this.ground, deck), curve, 0, curve.length, half);
+      // (A road of one colour is laid in one go: the ground alone says where it bends.)
+      const n = v.every((x) => x === v[0]) ? 1 : Math.max(1, Math.ceil(curve.length / 4));
       for (let i = 0; i < n; i++) {
         const s0 = (curve.length * i) / n;
         const s1 = (curve.length * (i + 1)) / n;
@@ -76,16 +83,7 @@ export class RoadTint {
         if (val <= this.skipBelow) continue;
         if (ramp === 'sequential') rampColor('sequential', 0.25 + val * 0.75, col);
         else rampColor(ramp, val, col);
-        const a = curve.pointAt(s0);
-        const b = curve.pointAt(s1);
-        const ta = curve.tangentAt(s0);
-        const tb = curve.tangentAt(s1);
-        const pt = (p: Vec2, t: Vec2, o: number, s: number) => {
-          const x = p.x + t.z * o;
-          const z = p.z - t.x * o;
-          return [x, y(s, x, z), z];
-        };
-        buf.quad(pt(a, ta, -half, s0), pt(a, ta, half, s0), pt(b, tb, half, s1), pt(b, tb, -half, s1), col);
+        r.band(s0, s1, -half, half, LIFT, col, TINT_SLACK);
       }
       if (dir) {
         // Chevrons every 24 m pointing along the traffic.
@@ -97,43 +95,27 @@ export class RoadTint {
           rampColor(ramp, v[Math.round((s / curve.length) * (v.length - 1))]!, col);
           mark.set(markOver(col));
           const t = { x: t0.x * dir, z: t0.z * dir };
-          const at = (u: number, o: number) => {
-            const x = p.x + t.x * u - t.z * o;
-            const z = p.z + t.z * u + t.x * o;
-            return [x, y(s, x, z) + 0.05, z];
-          };
-          for (const side of [-1, 1]) {
-            buf.quad(at(-2, side * w), at(-2 + 1.2, side * w), at(2 + 1.2, 0), at(2, 0), mark);
-          }
+          const at = (u: number, o: number) =>
+            r.drape.pt(p.x + t.x * u - t.z * o, p.z + t.z * u + t.x * o, s + dir * u);
+          for (const side of [-1, 1])
+            r.drape.face(
+              [at(-2, side * w), at(-0.8, side * w), at(3.2, 0), at(2, 0)],
+              LIFT + 0.12,
+              mark,
+              TINT_SLACK,
+            );
         }
       }
     }
+    const flat = new Drape(buf, this.ground);
     for (const j of junctions) {
       rampColor(ramp === 'sequential' ? 'sequential' : ramp, j.v, col);
       const m = 20;
-      for (let k = 0; k < m; k++) {
-        const a0 = (Math.PI * 2 * k) / m;
-        const a1 = (Math.PI * 2 * (k + 1)) / m;
-        const x0 = j.x + Math.cos(a0) * j.r;
-        const z0 = j.z + Math.sin(a0) * j.r;
-        const x1 = j.x + Math.cos(a1) * j.r;
-        const z1 = j.z + Math.sin(a1) * j.r;
-        const lift = 0.55;
-        const start = buf.n;
-        buf.tri(
-          j.x,
-          Math.max(0, this.heightAt(j.x, j.z)) + lift,
-          j.z,
-          x0,
-          Math.max(0, this.heightAt(x0, z0)) + lift,
-          z0,
-          x1,
-          Math.max(0, this.heightAt(x1, z1)) + lift,
-          z1,
-          col,
-        );
-        buf.faceUp(start);
-      }
+      const ring = Array.from({ length: m }, (_, k) => {
+        const a = (Math.PI * 2 * k) / m;
+        return flat.pt(j.x + Math.cos(a) * j.r, j.z + Math.sin(a) * j.r);
+      });
+      flat.face(ring, LIFT + 0.1, col, TINT_SLACK);
     }
     if (!buf.n) return;
     this.mesh = new Mesh(mergeChunks([buf.trimmed()]), this.mat);

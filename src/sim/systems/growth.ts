@@ -1,3 +1,4 @@
+import { lifeForbids } from './scenario';
 import { spinoff } from './research';
 import { EDUCATION, GROWTH } from '../../data/balance';
 import {
@@ -311,6 +312,7 @@ export function lifecycle(sim: Sim): void {
         b.state = BState.Active;
         b.distress = 0;
         b.good = 0;
+        delete b.dark;
         sim.markBuildingDirty(b.id);
         continue;
       }
@@ -335,6 +337,8 @@ export function lifecycle(sim: Sim): void {
       b.employed = 0;
       b.seekers = 0;
       b.good = 0;
+      // (Not in a weekly challenge from before this was kept: its runs replay to the town they came to.)
+      if (dark && !lifeForbids(sim)) b.dark = true;
       sim.markBuildingDirty(b.id);
       sim.events.push({ kind: 'abandoned', id: b.id });
       continue;

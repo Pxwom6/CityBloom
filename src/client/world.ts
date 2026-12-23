@@ -28,7 +28,7 @@ import type { TripSample } from '../sim/systems/traffic';
 import type { GameOptions } from '../sim/state';
 import type { BattleFrame } from '../sim/battle/types';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../data/world';
-import { DrawnGround } from './drawnGround';
+import { DrawnGround, FINE_SHORE } from './drawnGround';
 import { drawnFoot, drawnSeat } from './lotGround';
 
 type Listener = () => void;
@@ -136,10 +136,11 @@ export class ClientWorld {
     this.options = snap.options;
     this.gen = new TerrainGen(snap.terrainParams);
     this.heights = snap.heights;
+    const land = this.gen.params.land?.kind;
     this.ground = new DrawnGround(
       this.heights,
       (x, z) => this.heightAt(x, z),
-      this.gen.params.land?.kind === 'islands',
+      land ? FINE_SHORE.reach[land] : 0,
     );
     this.terrainDelta = snap.terrainDelta ?? new Float32Array(snap.heights.length);
     this.trees = snap.trees;
@@ -311,6 +312,12 @@ export class ClientWorld {
     const g = Math.max(0, this.ground.h(x, z));
     const d = this.deck(segId);
     return d ? Math.max(g, deckAt(d, s)) : g;
+  }
+
+  /** Its deck's height at arc length s, for what is laid along a road; undefined for one on the ground. */
+  deckOf(segId: number): ((s: number) => number) | undefined {
+    const d = this.deck(segId);
+    return d ? (s) => deckAt(d, s) : undefined;
   }
 
   /** Volume over capacity on a segment at `share` of the rush-hour peak (mirrors the sim). */

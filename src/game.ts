@@ -349,7 +349,6 @@ export class Game {
   scenarioEnd: { won: boolean; stars: number; reason: string; months: number; rules?: string } | null = null;
   /** Milestone being celebrated (index into MILESTONES), if any. */
   celebration: number | null = null;
-  private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
   /** Street and neighbourhood names, and their labels on the map. */
   readonly names: StreetNames;
   readonly labels: StreetLabels;
@@ -1966,7 +1965,7 @@ export class Game {
                 curve: net.curve(id),
                 v: [1, 1],
                 half: 2.5,
-                surface: (s: number, x: number, z: number) => this.world.roadHeight(id, s, x, z),
+                deck: this.world.deckOf(id),
               }))
           : road
             ? [
@@ -1974,7 +1973,7 @@ export class Game {
                   curve: net.curve(road.id),
                   v: [1, 1],
                   half: net.halfWidth(road.id),
-                  surface: (s: number, x: number, z: number) => this.world.roadHeight(road.id, s, x, z),
+                  deck: this.world.deckOf(road.id),
                 },
               ]
             : null,
@@ -2542,12 +2541,9 @@ export class Game {
     this.lastAdviceKeys = keys;
   }
 
-  /** Show the milestone banner for a while. */
+  /** A milestone to celebrate: its banner (`MilestoneBanner`) comes up as soon as nothing is in its place. */
   celebrate(index: number): void {
     this.celebration = index;
-    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
-    this.celebrationTimer = setTimeout(() => this.dismissCelebration(), 9000);
-    this.audio?.play('fanfare');
     this.notify();
   }
 
@@ -2925,17 +2921,26 @@ export class Game {
     location.href = location.pathname;
   }
 
+  /**
+   * Is there a city here to save before the page goes? Not a visit's, a lesson's (practice: it starts afresh
+   * from Learn), a quick match's or a bankrupt one.
+   */
+  get savesFirst(): boolean {
+    return (
+      this.mode === 'play' &&
+      !this.readOnly &&
+      !this.lessonTown &&
+      !(this.match.active && !this.match.kept) &&
+      !this.world.stats.bankrupt
+    );
+  }
+
   /** Switch to a downloaded new version: save the city first (to the autosave), then reload. */
   async applyUpdate(): Promise<void> {
     if (this.updating) return;
     this.updating = true;
     this.notify();
-    if (
-      this.mode === 'play' &&
-      !this.readOnly &&
-      !this.world.stats.bankrupt &&
-      !(await this.saveTo('auto', 'Autosave', true))
-    ) {
+    if (this.savesFirst && !(await this.saveTo('auto', 'Autosave', true))) {
       this.updating = false;
       this.toast(
         'The city could not be saved, so the new version waits. Try again after saving.',
@@ -3332,6 +3337,7 @@ export class Game {
       this.toast('The city couldn’t be saved first, so the battle can’t be shown now.', 'bad');
       return;
     }
+    if (!this.readOnly) keepOwnName({ was: this.world.options.cityName, now: this.world.stats.cityName });
     location.href = `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`;
   }
 
@@ -3364,6 +3370,21 @@ export class Game {
       want: want.step,
     };
     this.notify();
+  }
+
+  /** What a battle's side is called now (`sideNames.ts`); `slot`: its place in the region, if it has one. */
+  sideName(name: string, slot?: number): string {
+    const { options, stats } = this.world;
+    const own = this.viewing ? keptOwnName() : { was: options.cityName, now: stats.cityName };
+    return sideName(name, own, slot, this.region?.view?.cities);
+  }
+
+  /** The two sides of the battle in this town, as they are called now: attacker, defender. */
+  battleSides(): [string, string] {
+    const live = this.live.view();
+    const f = this.world.battle;
+    const of = (k: 0 | 1, slot?: number) => this.sideName(f?.sides[k]?.name ?? '', slot);
+    return [of(0, live?.attacker), of(1, live?.defender)];
   }
 
   /** Leave a battle being watched for the city it came from. */
@@ -3659,7 +3680,7 @@ export class Game {
       units.owner = this.net ? (host?.color ?? 0) : (mine ?? storedProfile()?.color ?? 0);
       // Watching a battle in another town: that town's units wear its colour, not this player's.
       const seen = this.viewing?.record;
-      units.ours = ourSide(seen ?? null);
+      units.ours = ourSide(seen ?? null, keptOwnName()?.was);
       units.townColour =
         seen && units.ours !== 1
           ? sideColours(units.ours, units.mine, [seen.input.attacker, seen.input.defender])[1]

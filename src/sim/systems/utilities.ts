@@ -142,10 +142,17 @@ export function updateUtilities(sim: Sim): void {
   const stats = emptyUtilityStats();
   const use = weatherUse(s.weather, s.tick);
   const consumers: { b: Building; node: number; offset: number }[] = [];
+  // Homes and businesses that a power cut or a dry pipe emptied.
+  const emptied: typeof consumers = [];
   for (const b of s.buildings.values()) {
-    if (b.state !== BState.Active) continue;
+    const empty = b.state === BState.Abandoned && !!b.dark;
+    if (b.state !== BState.Active && !empty) continue;
     const att = attachmentOf(sim, g, b);
-    consumers.push({ b, node: att ? att.node : -1, offset: att ? att.offset * 10 : 0 });
+    (empty ? emptied : consumers).push({
+      b,
+      node: att ? att.node : -1,
+      offset: att ? att.offset * 10 : 0,
+    });
   }
   for (const u of UTIL_LIST) {
     const producers: { node: number; cap: number; polluted: boolean }[] = [];
@@ -185,13 +192,15 @@ export function updateUtilities(sim: Sim): void {
         (k) => g.length[k]!,
       );
     }
-    const order = consumers
-      .map((c) => ({
-        ...c,
-        d: c.node >= 0 ? dist[c.node]! + c.offset : Infinity,
-        comp: c.node >= 0 ? g.component[c.node]! : -1,
-      }))
-      .sort((a, b) => a.comp - b.comp || a.d - b.d || a.b.id - b.b.id);
+    const inOrder = (list: typeof consumers) =>
+      list
+        .map((c) => ({
+          ...c,
+          d: c.node >= 0 ? dist[c.node]! + c.offset : Infinity,
+          comp: c.node >= 0 ? g.component[c.node]! : -1,
+        }))
+        .sort((a, b) => a.comp - b.comp || a.d - b.d || a.b.id - b.b.id);
+    const order = inOrder(consumers);
     const left = new Map(compCap);
     // Military buildings (M34) draw power too, served in the same order of distance as the rest.
     const mil = u === 'power' && s.war ? militaryConsumers(sim, g, dist) : [];
@@ -219,6 +228,15 @@ export function updateUtilities(sim: Sim): void {
       }
     }
     while (k < mil.length) serveMilitary(mil[k++]!, left, stats[u]);
+    // What the empty ones would get of what is left, nearest first: it says whether anybody can move back in.
+    // (They stood at the nothing they had been left with, and so stayed empty with the lights on all round.)
+    const rest = new Map(left);
+    for (const e of inOrder(emptied)) {
+      const need = buildingUse(e.b, u, use);
+      const take = Number.isFinite(e.d) ? Math.min(rest.get(e.comp) ?? 0, need) : 0;
+      rest.set(e.comp, (rest.get(e.comp) ?? 0) - take);
+      e.b[u] = need > 0 ? Math.round((take / need) * 1000) / 1000 : 1;
+    }
     // What's sold is the city's own surplus at the highway's end of the network: what's left once its
     // buildings are served, less what was bought in (bought power and water are never resold).
     const spare = hwNode !== undefined ? Math.max(0, (left.get(g.component[hwNode]!) ?? 0) - bought) : 0;
@@ -228,6 +246,14 @@ export function updateUtilities(sim: Sim): void {
     stats[u].demand = Math.round(stats[u].demand);
   }
   s.utilityStats = stats;
+  // A business that shut for want of them can open again for whoever takes it on.
+  for (const { b } of emptied) {
+    if (b.power < 0.5 || b.water < 0.5) continue;
+    b.noPowerH = b.noWaterH = 0;
+    if (!b.closed || b.flooded > 0) continue;
+    b.closed = false;
+    sim.markBuildingDirty(b.id);
+  }
 }
 
 /** A military building waiting for power (M34), where it stands on the network. */

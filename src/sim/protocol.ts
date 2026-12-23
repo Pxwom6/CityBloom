@@ -233,6 +233,8 @@ export interface MilitaryDetails {
    * while it is closed for repairs, before its first shift has come, and for a shelter (always open).
    */
   idle: string | null;
+  /** On an island only a ferry reaches (City Life): its staff all live on its own side of the water. */
+  ownSide: boolean;
   hq: boolean;
   /** Residents it shelters; what it defends against; how far its radar sees (M35). */
   shelters: number;

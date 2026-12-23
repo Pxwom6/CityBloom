@@ -95,6 +95,7 @@ export function BattleBar() {
   if (!f || game.inMenu() || game.panel === 'battleMap') return null;
   const live = game.live.view();
   const [them, us] = f.sides;
+  const [theirName, ourName] = game.battleSides();
   // The dots are what each side's units wear.
   const [attackers, defenders] = game.renderer.units.battleColours(f.sides);
   const ours = game.renderer.units.ours;
@@ -103,11 +104,11 @@ export function BattleBar() {
     <div class="battle-bar panel" data-testid="battle-bar" role="status" aria-live="polite">
       <div class="battle-sides">
         <span class="battle-side" data-testid="battle-attacker">
-          <i style={{ background: colour(attackers) }} /> {them?.name}: {them?.alive} of {them?.total}
+          <i style={{ background: colour(attackers) }} /> {theirName}: {them?.alive} of {them?.total}
         </span>
         <span class="battle-vs">against</span>
         <span class="battle-side" data-testid="battle-defender">
-          <i style={{ background: colour(defenders) }} /> {us?.name}: {us?.alive} of {us?.total}
+          <i style={{ background: colour(defenders) }} /> {ourName}: {us?.alive} of {us?.total}
         </span>
       </div>
       {f.targets.length > 0 && (
@@ -178,7 +179,8 @@ export function LiveBar() {
       <div class="battle-bar live-bar panel" data-testid="live-bar" role="status" aria-live="polite">
         <div class="battle-sides">
           <span>
-            Your force is fighting in <strong>{v.input.defender.name}</strong>: a live battle.
+            Your force is fighting in <strong>{game.sideName(v.input.defender.name, v.defender)}</strong>: a
+            live battle.
           </span>
         </div>
         <div class="battle-actions">
@@ -1067,13 +1069,14 @@ export function ViewerBar() {
   const v = game.viewing;
   if (!v) return null;
   const f = game.world.battle;
+  const { attacker, defender } = v.record.input;
   return (
     <div class="viewer-bar panel" data-testid="viewer-bar" role="status">
       <div class="viewer-text">
         <span>
           {f
-            ? `Watching ${v.record.input.attacker.name}'s raid on ${v.record.input.defender.name}.`
-            : `${v.record.input.defender.name} after the raid: crews are clearing up and repairing.`}{' '}
+            ? `Watching ${game.sideName(attacker.name)}'s raid on ${game.sideName(defender.name)}.`
+            : `${game.sideName(defender.name)} after the raid: crews are clearing up and repairing.`}{' '}
           Nothing here can be changed.
         </span>
         {v.record.region && <ReplayNote />}

@@ -37,14 +37,15 @@ export function sideColours(
   return out;
 }
 
-/** Whose side the city on this page is on: the defender's at home; watching a record, the side of its name. */
+/**
+ * Whose side the city on this page is on: the defender's at home; watching a record, the side of its name.
+ * `was`: the name it was founded with, which a battle goes by even when the city has been renamed since.
+ */
 export function ourSide(
   record: { city: string; input: { attacker: { name: string }; defender: { name: string } } } | null,
+  was?: string,
 ): 0 | 1 | null {
   if (!record) return 1;
-  return record.input.attacker.name === record.city
-    ? 0
-    : record.input.defender.name === record.city
-      ? 1
-      : null;
+  const ours = (name: string) => name === record.city || name === was;
+  return ours(record.input.attacker.name) ? 0 : ours(record.input.defender.name) ? 1 : null;
 }

@@ -567,17 +567,16 @@
 /* (The words keep to the left, the scraps to the strip beside them: small white words over coloured
    scraps were hard to read.) */
 .match-results.won .mscreen-title {
-  --strip: 36%;
-  padding-right: var(--strip);
+  padding-right: 40%;
 }
-.confetti {
+.match-confetti {
   position: absolute;
   inset: 0 0 0 auto;
   width: 38%;
   z-index: -1;
   overflow: hidden;
 }
-.confetti i {
+.match-confetti i {
   position: absolute;
   top: var(--top);
   left: calc(0.35rem + var(--at) * (100% - 1.2rem));
@@ -586,12 +585,12 @@
   border-radius: 2px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
   transform: rotate(var(--turn));
-  animation: confetti-fall 1.9s ease-in var(--wait) both;
+  animation: match-scrap-falls 1.9s ease-in var(--wait) both;
 }
-.confetti .stays {
-  animation: confetti-land 1.1s var(--ease-out) var(--wait) backwards;
+.match-confetti .stays {
+  animation: match-scrap-lands 1.1s var(--ease-out) var(--wait) backwards;
 }
-@keyframes confetti-fall {
+@keyframes match-scrap-falls {
   from {
     transform: translateY(-7rem) rotate(calc(var(--turn) + 400deg));
   }
@@ -603,7 +602,7 @@
     transform: translateY(6rem) rotate(var(--turn));
   }
 }
-@keyframes confetti-land {
+@keyframes match-scrap-lands {
   from {
     opacity: 0;
     transform: translateY(-7rem) rotate(calc(var(--turn) + 300deg));
@@ -1244,12 +1243,12 @@
   font-size: 1.5rem;
 }
 #ui[data-phone][data-orient='portrait'] .match-results.won .mscreen-title {
-  padding-right: 3.2rem;
+  padding-right: 4.4rem;
 }
-#ui[data-phone][data-orient='portrait'] .confetti {
+#ui[data-phone][data-orient='portrait'] .match-confetti {
   width: 4.2rem;
 }
-#ui[data-phone][data-orient='portrait'] .confetti i:nth-child(3n) {
+#ui[data-phone][data-orient='portrait'] .match-confetti i:nth-child(3n) {
   display: none;
 }
 #ui[data-phone][data-orient='portrait'] .match-results .mscreen-foot {
@@ -1350,11 +1349,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .friends-panel,
-  .confetti .stays,
+  .match-confetti .stays,
   .match-countdown b {
     animation: none;
   }
-  .confetti i:not(.stays) {
+  .match-confetti i:not(.stays) {
     display: none;
   }
 }

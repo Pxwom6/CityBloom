@@ -225,8 +225,8 @@ export class FerryRun {
     return best;
   }
 
-  /** Where boat `k` is at a tick of the display clock. */
-  at(k: number, tick: number, out: FerryPose): void {
+  /** Where boat `k` is at a tick of the display clock, `ahead` metres further on towards the next pier. */
+  at(k: number, tick: number, out: FerryPose, ahead = 0): void {
     const n = this.legs.length;
     const T = this.period;
     let t = (((tick + (k * T) / this.boats) % T) + T) % T;
@@ -255,6 +255,7 @@ export class FerryRun {
       }
       t -= all;
     }
+    if (ahead) out.d = Math.max(0, Math.min(this.legs[out.leg]!.length, out.d + out.dir * ahead));
     const reach = Math.max(1, Math.min(REACH, out.d, this.legs[out.leg]!.length - out.d));
     this.lane(out.leg, out.d + reach, out.dir, this.a);
     this.lane(out.leg, out.d - reach, out.dir, this.b);
@@ -281,6 +282,9 @@ const AHEAD = 36;
 /** Late, a line's boats run this much quicker until they are on time again; easing on and off takes some ticks. */
 const HURRY = 1.35;
 const EASE = 7;
+/** In a storm a boat with no pier to lie at drops anchor this far off one, the next behind it this much further (m). */
+const ANCHOR = 85;
+const ASTERN = 42;
 
 /**
  * Sail gives way to steam: a line whose boat would meet a container ship waits for it, all its boats together
@@ -295,8 +299,53 @@ export class GiveWay {
 
   /** A storm (City Life): when they are all in, by their own clock. */
   private port: number | null = null;
+  /**
+   * With more boats than piers some are out on the water then: they go on to lie off the pier they were bound
+   * for, so many metres further than the line's clock has them (each as it should be, and as it is).
+   */
+  private off: number[] | null = null;
+  private readonly ahead: number[] = [];
 
-  /** Are the boats lying in port until a storm has passed? Those with nowhere to lie are out of sight. */
+  /** Where boat `k` is, and how fast it goes as a share of the full. */
+  at(run: FerryRun, k: number, tick: number, out: FerryPose): void {
+    run.at(k, tick - this.lag, out, this.ahead[k] ?? 0);
+    out.speed *= Math.max(0, Math.min(1, this.rate + (this.going[k] ?? 0)));
+  }
+  private readonly going: number[] = [];
+
+  /** Where each boat still out when the others are in is to lie: metres on from there. */
+  private anchorages(run: FerryRun, port: number): number[] {
+    const out: { k: number; lane: string; left: number }[] = [];
+    for (let k = 0; k < run.boats; k++) {
+      run.at(k, port, this.o);
+      const { speed, leg, d, dir } = this.o;
+      if (speed) out.push({ k, lane: `${leg}:${dir}`, left: dir > 0 ? run.legs[leg]!.length - d : d });
+    }
+    const on = new Array<number>(run.boats).fill(0);
+    const queue = new Map<string, number>();
+    for (const b of out.sort((p, q) => p.left - q.left)) {
+      const lies = Math.min(b.left, queue.get(b.lane) ?? ANCHOR);
+      on[b.k] = b.left - lies;
+      queue.set(b.lane, lies + ASTERN);
+    }
+    return on;
+  }
+
+  /** The boats that lie off a pier go in to it, and when it is over wait there for the line's clock to come by. */
+  private swing(run: FerryRun, dt: number, held: boolean): void {
+    for (let k = 0; k < run.boats; k++) {
+      const was = this.ahead[k] ?? 0;
+      const want = held ? (this.off?.[k] ?? 0) : 0;
+      const far = Math.abs(want - was);
+      // (Waiting for the clock it goes back from it as fast as the clock comes on: it lies still.)
+      const pace = FERRY_PACE * (want > was ? Math.max(0, 1 - this.rate) : this.rate);
+      const by = Math.min(far, dt * Math.min(pace, far / 14 + 0.02));
+      this.ahead[k] = far < 0.05 ? want : was + Math.sign(want - was) * by;
+      if (dt > 0) this.going[k] = (this.ahead[k]! - was) / dt / FERRY_PACE;
+    }
+  }
+
+  /** Are the boats lying in port until a storm has passed? */
   get lying(): boolean {
     return this.port !== null && this.rate < 0.5;
   }
@@ -310,11 +359,14 @@ export class GiveWay {
     if (dt < 0 || dt > 60) {
       this.lag = 0;
       this.rate = stay ? 0 : 1;
-      this.port = null;
+      this.port = this.off = null;
+      this.ahead.length = this.going.length = 0;
       // (Fast-forwarded into a storm: they are in already.)
       if (stay) {
         this.port = run.inPort(tick) - run.period;
         this.lag = tick - this.port;
+        this.off = this.anchorages(run, this.port);
+        this.ahead.push(...this.off);
       }
       return;
     }
@@ -322,11 +374,16 @@ export class GiveWay {
       // Off again, no later than one time round behind.
       this.port = null;
       this.lag %= run.period;
-    } else if (stay) this.port ??= run.inPort(tick - this.lag);
+    } else if (stay && this.port === null) {
+      this.port = run.inPort(tick - this.lag);
+      this.off = this.anchorages(run, this.port);
+    }
     const held = this.port !== null && tick - this.lag >= this.port;
     const want = held || this.meets(run, tick - this.lag, ships) ? 0 : this.lag > 0 && !stay ? HURRY : 1;
     this.rate += (want - this.rate) * (1 - Math.exp(-dt / EASE));
     this.lag = Math.max(0, this.lag + dt * (1 - this.rate));
+    if (held || this.off) this.swing(run, dt, held);
+    if (!stay && this.off && !this.ahead.some((m) => m)) this.off = null;
   }
 
   private meets(run: FerryRun, clock: number, ships: readonly Ship[]): boolean {
@@ -371,7 +428,7 @@ export function ferryDashes(path: readonly Vec2[]): RoadTintPiece[] {
   for (let i = 1; i + 1 < path.length; i++) {
     if (i % 3 === 0) continue;
     const curve = new Curve(mid(path[i - 1]!, path[i]!), path[i]!, mid(path[i]!, path[i + 1]!));
-    out.push({ curve, v: [1, 1], half: 1.6, surface: () => 0 });
+    out.push({ curve, v: [1, 1], half: 1.6, deck: () => 0 });
   }
   return out;
 }

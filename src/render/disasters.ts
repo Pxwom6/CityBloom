@@ -322,7 +322,7 @@ export class DisasterRenderer {
     this.group.add(this.craters);
 
     // Closed roads: a red ribbon and striped barriers at each end.
-    this.closures = new RoadTint((x, z) => world.heightAt(x, z), 'traffic', 0.55);
+    this.closures = new RoadTint(world.ground, 'traffic', 0.55);
     this.group.add(this.closures.group);
     this.barriers = new InstancedMesh(
       new BoxGeometry(3.2, 1.0, 0.35).translate(0, 0.9, 0),
@@ -451,7 +451,7 @@ export class DisasterRenderer {
     // Closed roads.
     const damaged = d.damaged.filter((id) => w.netState.segments.has(id));
     this.closures.show(
-      damaged.map((id) => ({ curve: w.net.curve(id), v: [0.75, 0.75], half: 3.2 })),
+      damaged.map((id) => ({ curve: w.net.curve(id), v: [0.75, 0.75], half: 3.2, deck: w.deckOf(id) })),
       'traffic',
     );
     const m = new Matrix4();

@@ -8,7 +8,7 @@
  */
 import type { StoryKind } from './paper';
 
-type Told = [kind: StoryKind, when: string, ...words: [headline: string, body: string][]];
+type Told = [kind: StoryKind, when: string, ...words: [headline: string, body: string, after?: string][]];
 
 export const LIFE_STORIES: readonly Told[] = [
   // ——— Festivals, each by its name, once it is over ———
@@ -578,6 +578,7 @@ export const LIFE_STORIES: readonly Told[] = [
     [
       'Crab back',
       'It has its old spot, and says that the place has been kept nicely. The water is clean, the beach is open, and everybody else may come too.',
+      'Crab moves out',
     ],
     [
       'You may now paddle',

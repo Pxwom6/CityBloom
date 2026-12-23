@@ -107,6 +107,16 @@ export function topbarFolds(
 }
 
 /**
+ * How much of the city's name the top bar has cut off (px): the name gives way before anything else does, so the
+ * bar counts what is missing as content, and folds its lesser buttons away first. A name longer than most (about
+ * 24 letters, by its own type's size) is cut short all the same.
+ */
+export function nameCut(shown: number, whole: number, type: number): number {
+  const want = Math.min(whole, 12.5 * type);
+  return want - shown > 1 ? Math.ceil(want - shown) : 0;
+}
+
+/**
  * The phone layout (M49, `#ui[data-phone]`): a touch screen whose short side is under 600 px, held
  * either way. The bottom bar becomes one row with groups that open as sheets, and panels open as
  * sheets from the bottom (upright) or the side (sideways).
@@ -174,6 +184,35 @@ export interface Box {
   top: number;
   right: number;
   bottom: number;
+}
+
+/**
+ * Where a banner under the top bar stands: in the middle of what is free between the panels and cards at either
+ * side of a window `width` px wide (`beside`), below whatever stands in the middle already (`above`). `want` px
+ * wide, or as much of that as there is; null where there isn't room for `least`: it waits.
+ */
+export function bannerSpot(
+  width: number,
+  top: number,
+  want: number,
+  least: number,
+  beside: readonly Box[],
+  above: readonly Box[],
+  gap = 12,
+): { left: number; top: number; width: number } | null {
+  let [from, to] = [gap, width - gap];
+  for (const b of beside) {
+    if (b.right <= b.left) continue;
+    if ((b.left + b.right) / 2 < width / 2) from = Math.max(from, b.right + gap);
+    else to = Math.min(to, b.left - gap);
+  }
+  if (to - from < least) return null;
+  const w = Math.min(want, to - from);
+  return {
+    left: Math.round(Math.max(from, Math.min(to - w, (width - w) / 2))),
+    top: Math.round(Math.max(top, ...above.map((b) => b.bottom + gap))),
+    width: Math.round(w),
+  };
 }
 
 /**

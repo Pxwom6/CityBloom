@@ -66,7 +66,8 @@ export function noticeSpot(w: number, h: number, rem: number, s: ScreenShape): N
  * there's none (the main menu keeps its own places, and so does a phone's city).
  */
 function spotOverScreen(): NoticeSpot | null {
-  const screen = document.querySelector<HTMLElement>('.shell > .mscreen');
+  // (Make a timelapse is a screen of the same kind, opened from a panel.)
+  const screen = document.querySelector<HTMLElement>('.tlback > .mscreen, .shell > .mscreen');
   if (!screen) return null;
   const box = screen.getBoundingClientRect();
   const head = screen.querySelector('.mscreen-head');

@@ -147,6 +147,7 @@ export function App({ game }: { game: Game }) {
             <CleanupBar />
             <MoneyBanner />
             <BackupCard />
+            <MilestoneBanner />
           </>
         }
         lesson={
@@ -163,7 +164,6 @@ export function App({ game }: { game: Game }) {
       <ViewerBar />
       <RoomPanel />
       <MatchHud />
-      <MilestoneBanner />
       <ThoughtsFeed />
       <Bankrupt />
       <ShortcutSheet />

@@ -202,6 +202,9 @@ describe('a battle’s two colours', () => {
     expect(ourSide(record('Wartown', 'Thorncliffe'))).toBe(0);
     expect(ourSide(record('Elmcombe', 'Wartown'))).toBe(1);
     expect(ourSide(record('Samford', 'Adaville'))).toBeNull();
+    // Renamed since it was founded as Oldwick: the battle has that name, its record the one it has now.
+    expect(ourSide(record('Elmcombe', 'Oldwick'), 'Oldwick')).toBe(1);
+    expect(ourSide(record('Samford', 'Adaville'), 'Oldwick')).toBeNull();
     const mine = num(PLAYER_COLORS[0]);
     const [us, them] = sideColours(0, mine, sides(0x3a78c8, 0xd8493f));
     expect(us).toBe(mine);

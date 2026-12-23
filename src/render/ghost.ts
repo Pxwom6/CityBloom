@@ -11,9 +11,11 @@ import {
 import { GRADING, type RoadTypeId } from '../data/roads';
 import { Curve, v2, type Vec2 } from '../sim/geom';
 import { profileAt } from '../sim/world/grading';
+import { Drape, type Ground } from './drape';
 import { GeoBuffer, mergeChunks } from './geoBuffer';
 import { ROAD_STYLES } from './roadStyle';
-import { RoadTint, type RoadTintPiece } from './roadTint';
+import { Ribbon } from './roadMesh';
+import { RoadTint, TINT_SLACK, type RoadTintPiece } from './roadTint';
 
 const OK = new Color('#3fa7ff');
 const BAD = new Color('#ff4d4d');
@@ -64,8 +66,11 @@ export class GhostRenderer {
   private snap: Mesh;
   private marker: Mesh;
 
-  constructor(private heightAt: (x: number, z: number) => number) {
-    this.coverage = new RoadTint(heightAt, 'sequential', 0.8, 0.01);
+  constructor(
+    private heightAt: (x: number, z: number) => number,
+    private ground: Ground,
+  ) {
+    this.coverage = new RoadTint(ground, 'sequential', 0.8, 0.01);
     this.group.add(this.coverage.group);
     const ringMat = (c: Color, o: number): Material =>
       new MeshBasicMaterial({
@@ -96,26 +101,21 @@ export class GhostRenderer {
     return Math.max(0, this.heightAt(x, z));
   }
 
+  /** A road's shape on the ground as it is drawn, from verge to verge: on a hillside it bends as the hill does. */
   private ribbon(pieces: { a: Vec2; c: Vec2; b: Vec2 }[], half: number): BufferGeometry | null {
     const buf = new GeoBuffer(512);
     const col = new Color('#ffffff');
     for (const p of pieces) {
       const curve = new Curve(p.a, p.c, p.b);
-      const n = Math.max(1, Math.ceil(curve.length / 3));
-      for (let i = 0; i < n; i++) {
-        const s0 = (curve.length * i) / n;
-        const s1 = (curve.length * (i + 1)) / n;
-        const a = curve.pointAt(s0);
-        const b = curve.pointAt(s1);
-        const ta = curve.tangentAt(s0);
-        const tb = curve.tangentAt(s1);
-        const pt = (p: Vec2, t: Vec2, o: number) => {
-          const x = p.x + t.z * o;
-          const z = p.z - t.x * o;
-          return [x, this.y(x, z) + 0.5, z];
-        };
-        buf.quad(pt(a, ta, -half), pt(a, ta, half), pt(b, tb, half), pt(b, tb, -half), col);
-      }
+      new Ribbon(new Drape(buf, this.ground), curve, 0, curve.length, half).band(
+        0,
+        curve.length,
+        -half,
+        half,
+        0.5,
+        col,
+        TINT_SLACK,
+      );
     }
     return buf.n ? mergeChunks([buf.trimmed()]) : null;
   }

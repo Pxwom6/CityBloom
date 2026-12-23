@@ -58,6 +58,8 @@ export interface Building {
   /** Consecutive hours without power / water; businesses close after a while. */
   noPowerH: number;
   noWaterH: number;
+  /** Emptied for want of power or water: what it would get now is looked at, so people can move back in. */
+  dark?: true;
   closed: boolean;
   /** Service coverage 0..1 from the last update (education = share of students seated). */
   covFire: number;

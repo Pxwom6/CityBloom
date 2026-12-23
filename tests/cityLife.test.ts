@@ -602,6 +602,34 @@ describe('a town’s papers', () => {
   }
   const US = { us: 'Ashford', them: 'Norton', crowd: 9_120 };
 
+  it('the crab comes back only after it has moved out, and once', () => {
+    const id = (headline: string) => STORIES.find((t) => t.headline === headline)!.id;
+    const [out, back] = [id('Crab moves out'), id('Crab back')];
+    const item = (tag: string) =>
+      ({
+        kind: 'beach',
+        weight: 40,
+        tags: [tag],
+        facts: { street: 'Mill Lane', hood: 'Old Town', high: 24 },
+      }) as never;
+    /** The stories a clean beach may get, after issues that had these (newest first). */
+    const clean = (...before: string[]) => {
+      const used = { any: new Map(before.map((t, k) => [t, k + 1])), led: new Map<string, number>() };
+      return new Set(
+        Array.from({ length: 24 }, (_, turn) => writeStory(item('clean'), turn, used)?.template),
+      );
+    };
+    expect(clean()).not.toContain(back);
+    expect(clean('beach-1')).not.toContain(back);
+    // It has gone: then it is the story there is to tell.
+    expect(clean(out)).toEqual(new Set([back]));
+    expect(clean('beach-1', out)).toEqual(new Set([back]));
+    // Home already, and out again since.
+    expect(clean(back, out)).not.toContain(back);
+    const moves = Array.from({ length: 24 }, (_, turn) => writeStory(item('dirty'), turn)?.template);
+    expect(moves).toContain(out);
+  });
+
   it('each festival has its own words, told of what it was: in the rain, cut short, or never held', () => {
     for (const id of FESTIVAL_IDS) {
       const { of, said, lead } = month([

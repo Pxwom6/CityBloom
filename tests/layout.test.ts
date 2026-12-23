@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bannerSpot,
+  nameCut,
   barsClass,
   besideClass,
   clearSpot,
@@ -83,6 +85,38 @@ describe('the top bar folding when what it shows doesn’t fit (phase 5 checks)'
     // The bomb stopped: back to folded, then to the full bar where that fits.
     expect(topbarFolds(2, 740, 1076, 310)).toBe(1);
     expect(topbarFolds(1, 1050, 1076, 0)).toBe(0);
+  });
+});
+
+describe('a milestone’s banner', () => {
+  const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+  const panel = box(12, 76, 412, 700);
+  const inspector = box(948, 76, 1268, 600);
+  it('stands in the middle of the window, or of what the panels leave of it', () => {
+    expect(bannerSpot(1280, 72, 480, 272, [], [])).toEqual({ left: 400, top: 72, width: 480 });
+    // A panel as wide as this reaches the banner's place: it moves over by as much as it must.
+    expect(bannerSpot(1280, 72, 480, 272, [panel], [])).toEqual({ left: 424, top: 72, width: 480 });
+    // The inspector too: narrower, and clear of both.
+    const at = bannerSpot(1100, 72, 480, 272, [panel, box(768, 76, 1088, 600)], [])!;
+    expect(at).toEqual({ left: 424, top: 72, width: 332 });
+    expect(bannerSpot(1280, 72, 480, 272, [inspector], [])).toEqual({ left: 400, top: 72, width: 480 });
+  });
+  it('goes under a warning that has the middle, and waits where there is no room for it', () => {
+    expect(bannerSpot(1280, 72, 480, 272, [], [box(300, 72, 980, 108)])!.top).toBe(120);
+    expect(bannerSpot(900, 72, 480, 272, [panel, box(568, 76, 888, 600)], [])).toBeNull();
+  });
+});
+
+describe('the city’s name in the top bar', () => {
+  it('counts as cut until all of it shows, but for one longer than most', () => {
+    expect(nameCut(180, 180, 16)).toBe(0);
+    expect(nameCut(62, 104, 16)).toBe(42);
+    expect(nameCut(179.5, 180, 16)).toBe(0);
+    // Forty letters are cut at any width: no buttons go for them.
+    expect(nameCut(200, 330, 16)).toBe(0);
+    expect(nameCut(100, 330, 16)).toBe(100);
+    // A war city at 1280 px: its bar is as wide as it may be with the name cut, so it folds a step.
+    expect(topbarFolds(0, 1256 + nameCut(62, 104, 16), 1256, 0)).toBe(1);
   });
 });
 

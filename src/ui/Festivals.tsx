@@ -25,6 +25,7 @@ import { lifeReady } from '../data/cityLife';
 import { percent } from '../data/percent';
 import { MILESTONES } from '../data/progression';
 import { SKY, placeView } from '../client/clearView';
+import { tellFestivals } from '../client/festivalsTold';
 import type { Game } from '../game';
 import { buildingYaw } from '../render/buildings';
 import { streetOf } from '../render/festivalPlan';
@@ -109,12 +110,10 @@ export function openFestivals(game: Game): void {
   game.notify();
 }
 
-/** Cities already told that there is a celebration to choose, by their own ids (this browser). */
-const TOLD = 'citybloom.festivalsTold';
-
 /**
  * For the City panel: `show` when somebody asked for this tab (`openFestivals`); and, once in a city's life
- * and only in the month before a celebration nobody has chosen, a quiet notice that there is one.
+ * and only in the month before a celebration nobody has chosen, a quiet notice that there is one, unless the
+ * tip about them has said so.
  */
 export function useFestivals(game: Game, show: () => void): void {
   const [seen, setSeen] = useState(asked);
@@ -133,31 +132,20 @@ export function useFestivals(game: Game, show: () => void): void {
     if (st.scenario?.status === 'playing' && (st.scenario.challenge?.week ?? LANDS_WEEK) < LANDS_WEEK) return;
     const def = FESTIVALS.find((f) => (f.month === 'founding' ? 2 : f.month) === (d.month + 1) % 12);
     if (!def) return;
-    const told = readTold();
-    if (told.includes(game.city.id)) return;
-    try {
-      localStorage.setItem(TOLD, JSON.stringify([...told, game.city.id].slice(-60)));
-    } catch {
-      // Told once a visit, then.
-    }
+    if (!tellFestivals(game.city.id)) return;
     game.notice(
       'festivals',
       `${def.name} would be next month, if the city held it. The City panel has a year of celebrations to choose from`,
       'info',
     );
   }, [d.totalMonths, st.peak >= FESTIVAL_AT]);
+  const tip = game.tip?.id === 'festivals';
+  useEffect(() => {
+    if (tip) tellFestivals(game.city.id);
+  }, [tip]);
 }
 /** The smallest city that can hold one. */
 const FESTIVAL_AT = Math.min(...FESTIVALS.map((f) => f.shows.small.unlockPopulation));
-
-function readTold(): string[] {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(TOLD) ?? '[]');
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 /** The sim's answer, asked again every couple of seconds and as soon as something is chosen. */
 function useReport(game: Game, on = true): [FestivalsReport | null, () => void] {

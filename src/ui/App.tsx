@@ -1,5 +1,6 @@
 import type { ComponentType } from 'preact';
 import type { Game } from '../game';
+import { Apart } from './Apart';
 import { GameContext, useGameUpdates } from './hooks';
 import { Shell } from './Shell';
 import { Toasts } from './SystemMenu';
@@ -12,8 +13,10 @@ export function App({ game, Town }: { game: Game; Town: ComponentType<{ game: Ga
   if (Town) return <Town game={game} />;
   return (
     <GameContext.Provider value={game}>
-      <Shell />
-      <ToastLayer />
+      <Apart>
+        <Shell />
+        <ToastLayer />
+      </Apart>
     </GameContext.Provider>
   );
 }

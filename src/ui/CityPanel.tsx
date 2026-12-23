@@ -348,6 +348,8 @@ export function CityButton() {
 
 /** How long a milestone's card stays once it is in sight (ms). */
 const CELEBRATE_MS = 10_000;
+/** The most it lists of what is new. */
+const MOST_NEW = 8;
 /** What has the place first: a warning about money, a battle, a bomb on its way, and on a phone whatever is open. */
 const BEFORE_IT =
   '.banner, .battle-bar, .atom-countdown, .cleanup-bar, .modal-backdrop, .fallen, .atom-after';
@@ -372,6 +374,9 @@ export function MilestoneBanner() {
   }, [c, busy]);
   if (c === null || busy) return null;
   const m = MILESTONES[c]!;
+  // (The City panel has the whole list; a town's twelve made a column as high as a phone held sideways.)
+  const all = unlocksAt(m.population, !!game.world.stats.war);
+  const some = all.length > MOST_NEW ? all.slice(0, MOST_NEW - 1) : all;
   return (
     <div
       class="milestone-banner panel"
@@ -391,9 +396,10 @@ export function MilestoneBanner() {
       <h2>{m.name}!</h2>
       <p>{m.blurb}</p>
       <ul class="milestone-new" aria-label="Unlocked">
-        {unlocksAt(m.population, !!game.world.stats.war).map((u) => (
+        {some.map((u) => (
           <li key={u}>{u}</li>
         ))}
+        {some.length < all.length && <li>and {all.length - some.length} more</li>}
       </ul>
     </div>
   );

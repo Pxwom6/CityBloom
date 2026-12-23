@@ -502,7 +502,7 @@ body {
   font-size: var(--font-size-md);
 }
 /* (A locked choice hears the finger too: the button itself is dead to it.) */
-#ui[data-touch] .tip-anchor > :disabled {
+#ui[data-touch] .subbar .tip-anchor > :disabled {
   pointer-events: none;
 }
 .tip-anchor {
@@ -6093,6 +6093,14 @@ body {
 #ui[data-phone][data-orient='landscape'] .budget .tab {
   padding-left: 0.3rem;
   padding-right: 0.3rem;
+}
+#ui[data-phone] .budget > header {
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+/* (Sideways there is little height: the sliders come first, three of them in sight at once.) */
+#ui[data-phone][data-orient='landscape'] .budget .tab-body:has(.slider-row) > .note:first-child {
+  display: none;
 }
 #ui[data-phone][data-orient='portrait'] .budget .tab {
   padding-left: var(--space-2);

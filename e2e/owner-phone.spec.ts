@@ -14,7 +14,7 @@ import {
   type Insets,
   type Orient,
 } from './phone';
-import { frames, screen, settings, state } from './ui';
+import { findSpot, frames, screen, settings, state } from './ui';
 
 /**
  * The owner's list (23 December 2026): the live game played on an iPhone with a Dynamic Island, held sideways, to
@@ -154,21 +154,21 @@ async function overStart(page: Page, orient: Orient): Promise<number> {
 }
 
 /** A street from the highway's end, laid without the tools. */
-const street = (page: Page, cz: number) =>
-  page.evaluate(
+async function street(page: Page, cz: number): Promise<void> {
+  const r = await page.evaluate(
     (cz) =>
-      window
-        .__game!.dispatch({
-          type: 'buildRoad',
-          road: 'street',
-          points: [
-            { x: 0, z: cz },
-            { x: 260, z: cz },
-          ],
-        })
-        .then((r) => r.ok),
+      window.__game!.dispatch({
+        type: 'buildRoad',
+        road: 'street',
+        points: [
+          { x: 24, z: cz },
+          { x: 260, z: cz },
+        ],
+      }),
     cz,
   );
+  expect(r).toMatchObject({ ok: true });
+}
 
 const SIZES: [string, Orient, 'whole' | 'bars'][] = [
   ['sideways', 'landscape', 'whole'],
@@ -757,9 +757,15 @@ test.describe('with a mouse', () => {
     await page.getByTestId('place-park_small').click();
     const civics = () => page.evaluate(() => window.__game!.getCivics().length);
     const before = await civics();
-    const at = await screen(page, 120, cz - 24);
-    await page.mouse.move(at.x, at.y);
-    await page.waitForTimeout(300);
+    const [x, z] = await findSpot(
+      page,
+      [100, 140, 180, 220].flatMap((x): [number, number][] => [
+        [x, cz - 18],
+        [x, cz + 18],
+      ]),
+      'a park',
+    );
+    const at = await screen(page, x, z);
     await page.mouse.click(at.x, at.y);
     await expect.poll(civics).toBe(before + 1);
     expect(await tools(page)).toMatchObject({ active: 'place', place: { armed: true } });

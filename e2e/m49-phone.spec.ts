@@ -140,6 +140,8 @@ async function buildTown(page: Page, f: Fingers, orient: Orient, tag: string): P
   await page.getByTestId('budget-tab-taxes').tap();
   const slider = page.getByTestId('tax-R1');
   const was = Number(await slider.inputValue());
+  // (Pushed up into sight, as a finger would.)
+  await slider.scrollIntoViewIfNeeded();
   const box = (await slider.boundingBox())!;
   await f.tap({ x: box.x + box.width * 0.95, y: box.y + box.height / 2 });
   await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(was);

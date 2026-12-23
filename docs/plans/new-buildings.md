@@ -149,6 +149,34 @@ and `highstreet-above.jpg` in `docs/screenshots/new-buildings/`.
   window frames on it: keep a block's middle and half its depth on whole steps, and stand a tower 10 cm proud of its corner.
 - `housestreet.mjs` now takes any building in `--rows`, and both it and `housesheet.mjs` take `--far` for tall ones.
 
+### Batch 2, the terraces and flats, as made
+
+All 27 are in `src/models/recipes/`, with a shelf of 27 pieces (`src/models/kit/shelves/flats.ts`: balconies with a
+floor, a front and a door behind, tea cups, drawers, a paper-fan front, curved fronts, a zigzag stair, stoops, an archway,
+a bridge, a hoist, shipping boxes, pointed lace windows, cornices, rims, a stepped gable, a mansard for a row, chimney
+stacks, shutters and hanging plants). Pictures: `flats-sheet.jpg`, `flats-street.jpg`, `flats-above.jpg` and
+`flats-night.jpg` in `docs/screenshots/new-buildings/`.
+
+| The terraces and flats together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 40,600) | 26,342 | 37,284 |
+| Close up | 22,729 | 37,176 |
+| Far | 12,849 | 19,616 |
+| Skyline | 5,383 | 5,704 |
+
+- **Three designs fill the towns**: R113-2, R113-3 and R113-4 stand on some 460 lots in the five cities counted, always two
+  abreast, then R103, R103-3 and R103-4, then the three R101s. They are the quiet, handsome ones. The rich ones (R12x) never
+  stood once.
+- Eight need more than 1.3 times the old skyline (`HEAVIER` in `tests/kitFlats.test.ts`): R102-2 and R123-3 by a good way,
+  for their drawers and their balconies, and neither is common; the other six by at most a tenth.
+- Narrow flats stand wall to wall, so the walls between are plain, 8 m wide only in a slab 1 m deep at the front, and the
+  body behind is 7.5 m, which leaves room for side windows. The back steps down to a lower wing: from above, half of every
+  street is backs.
+- A colour the game never repaints (`accent`, `door`) is the same on every copy. Keep it to doors and small things on a
+  common design: teal shutters and teal cornices ran through the whole town until they took the awnings' colour and white.
+- `scripts/dev/housestreet.mjs --mix flats` mixes them with houses and corner shops; `--far` and `--aim` fit tall ones
+  in the picture. `housesheet.mjs --tall 1.2` makes taller pictures.
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

@@ -209,21 +209,22 @@ export class PedestrianRenderer {
     });
   }
 
-  private spawn(hour: number, cx: number, cz: number, r: number, guest = false): void {
+  /** Somebody sets out on one of the trips about; false if nobody did. */
+  private spawn(hour: number, cx: number, cz: number, r: number, guest = false): boolean {
     const list = guest ? this.guests!.trips : this.candidates;
     // (Any of them but those there is nobody for: the street fills at once, or not at all, and never a
     // few at a time while the game is paused.)
     let at = Math.floor(Math.random() * list.length);
     for (let k = 0; k < list.length && this.spent.has(list[at]!); k++) at = (at + 1) % list.length;
     const trip = list[at];
-    if (!trip || this.spent.has(trip)) return;
+    if (!trip || this.spent.has(trip)) return false;
     let back = false;
     if (guest) back = this.guests!.home;
     else if (trip.purpose === 'work')
       back = hour >= 13 || hour < 4 ? Math.random() < 0.85 : Math.random() < 0.15;
     else back = Math.random() < 0.5;
     const legs = back ? reversed(trip.legs) : trip.legs;
-    if (this.closedStreets.size && legs.some((l) => this.closedStreets.has(l.seg))) return;
+    if (this.closedStreets.size && legs.some((l) => this.closedStreets.has(l.seg))) return false;
     // Start somewhere along the route inside the view so the street fills straight away.
     const w: Walker = {
       id: this.nextId++,
@@ -277,14 +278,15 @@ export class PedestrianRenderer {
       if (shirts) w.shirt = shirts[Math.floor(Math.random() * shirts.length)];
     }
     // Nor under a bus turning round.
-    if (this.flow.swingsAt(Infinity, Infinity, w.px + w.ox, w.pz + w.oz)) return;
+    if (this.flow.swingsAt(Infinity, Infinity, w.px + w.ox, w.pz + w.oz)) return false;
     const who = this.who?.(trip, false);
     if (who === null) {
       this.spent.add(trip);
-      return;
+      return false;
     }
     w.who = who;
     this.walkers.push(w);
+    return true;
   }
 
   /** On to a street: how far along it they go, and which way round the corner at its end. */
@@ -471,8 +473,10 @@ export class PedestrianRenderer {
       this.spent.clear();
     }
     const target = Math.min(MAX, Math.round(this.candidates.length * 3 * Math.max(0.15, share) * this.crowd));
-    let spawns = 0;
-    while (this.walkers.length < target && spawns++ < 6) this.spawn(hour, cam.x, cam.z, r);
+    // A few a frame, or paused all of them at once: nobody turns up under a pointer in a street that stands still.
+    const most = dt > 0 ? 6 : MAX;
+    for (let came = 0, tries = 0; this.walkers.length < target && came < most && tries < most * 3; tries++)
+      if (this.spawn(hour, cam.x, cam.z, r)) came++;
     const many = this.guests?.trips.length ? Math.round(this.guests.many * this.crowd) : 0;
     if (many) {
       let out = 0;

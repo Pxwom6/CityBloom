@@ -174,11 +174,16 @@ export function festivalRoom(def: { w: number; d: number }): number {
   return Math.max(min, Math.min(max, base + Math.sqrt(def.w * def.d) * perMetre));
 }
 
+/** Is there a road from the highway to its gate? */
+const reached = (sim: Sim, c: Civic): boolean => !!c.access && sim.isSegmentConnected(c.access.seg);
+
 /** Parks and plazas a festival can be held in, the best first: the largest, then the oldest. */
 export function festivalPlaces(sim: Sim): Civic[] {
   const area = (c: Civic) => civicDef(c).w * civicDef(c).d;
   return [...sim.state.civics.values()]
-    .filter((c) => civicDef(c).category === 'parks' && !civicDef(c).leisure && civicOnline(c))
+    .filter(
+      (c) => civicDef(c).category === 'parks' && !civicDef(c).leisure && civicOnline(c) && reached(sim, c),
+    )
     .sort((a, b) => area(b) - area(a) || a.id - b.id);
 }
 
@@ -236,7 +241,8 @@ function placeTrouble(sim: Sim, at: { civic: number }): string | null {
   const c = sim.state.civics.get(at.civic);
   if (!c) return 'its park has gone';
   if (c.flooded) return 'its park is under water';
-  return civicOnline(c) ? null : 'its park is closed for repairs';
+  if (!civicOnline(c)) return 'its park is closed for repairs';
+  return reached(sim, c) ? null : 'no road reaches its park';
 }
 
 function raiders(sim: Sim): string | null {
@@ -511,9 +517,13 @@ function residentsNear(sim: Sim, places: readonly Civic[]): { near: number; wide
  * choices are dropped, as a look that isn't a hash is.
  */
 export function repairFestivals(f: Festivals): void {
+  const record = (v: unknown): boolean => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!record(f.choice)) f.choice = {};
+  if (!record(f.last)) f.last = {};
   for (const id of Object.keys(f.choice) as FestivalId[])
-    if (!FESTIVAL.has(id) || !['small', 'big'].includes(f.choice[id]!.size)) delete f.choice[id];
-  for (const id of Object.keys(f.last) as FestivalId[]) if (!FESTIVAL.has(id)) delete f.last[id];
+    if (!FESTIVAL.has(id) || !['small', 'big'].includes(f.choice[id]?.size ?? '')) delete f.choice[id];
+  for (const id of Object.keys(f.last) as FestivalId[])
+    if (!FESTIVAL.has(id) || !record(f.last[id])) delete f.last[id];
   if (f.now && (!FESTIVAL.has(f.now.id) || !['small', 'big'].includes(f.now.size))) delete f.now;
   if (f.club && !['small', 'big'].includes(f.club)) delete f.club;
   // A league with teams missing is begun again on the next match day.

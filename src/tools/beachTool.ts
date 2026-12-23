@@ -5,9 +5,9 @@ import type { Command } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import { cellsNearPath } from '../sim/systems/districts';
 import { sandyAt } from '../sim/systems/waterLeisure';
+import { nextStroke } from './strokes';
 import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
-let strokeCounter = 1;
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 const plots = (n: number) => `${n} stretch${n === 1 ? '' : 'es'} of sand`;
 
@@ -179,7 +179,7 @@ export class BeachTool implements Tool {
     this.dropQuestion();
     this.pointer = p;
     const at = { x: p.ground.x, z: p.ground.z };
-    this.stroke = strokeCounter++;
+    this.stroke = nextStroke();
     this.spent = this.laid = 0;
     this.painting = true;
     this.last = at;

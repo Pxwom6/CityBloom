@@ -1,9 +1,8 @@
 import type { Vec2 } from '../sim/geom';
 import type { Game } from '../game';
 import { districtColour } from '../client/districtView';
+import { nextStroke } from './strokes';
 import type { Tool, ToolPointer } from './tool';
-
-let strokeCounter = 1;
 
 /**
  * District painting (M21): a round brush along the drag, one undo step per drag. `district` is the
@@ -75,7 +74,7 @@ export class DistrictTool implements Tool {
   pointerDown(p: ToolPointer): void {
     if (p.button !== 0 || !p.ground || this.busy) return;
     const at = { x: p.ground.x, z: p.ground.z };
-    this.stroke = strokeCounter++;
+    this.stroke = nextStroke();
     this.last = at;
     this.painting = true;
     if (this.district === 'new') {

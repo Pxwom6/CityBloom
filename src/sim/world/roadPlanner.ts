@@ -192,7 +192,8 @@ const CUT_GAP = 40;
 
 /**
  * Plan a road along a drawn path. One that is refused as it is usually cut, with a cut in the water or on a
- * bridge's ramps, is tried again with its cuts on land: what was allowed already stays as it was.
+ * bridge's ramps, is tried again with its cuts on land: what was allowed already stays as it was. (Not with
+ * `asItWas`: a weekly challenge from before this is replayed by pages that would refuse the road.)
  */
 export function planRoad(
   net: Network,
@@ -203,13 +204,14 @@ export function planRoad(
   sandbox: boolean,
   /** Given the validated pieces, the ground the earthworks must leave alone (under buildings). */
   keep?: (pieces: PlanPiece[]) => (x: number, z: number) => boolean,
+  asItWas = false,
 ): RoadPlan {
   const long: Curve[] = [];
   const plan = planCut(net, terrain, type, points, treasury, sandbox, keep, (c) => {
     if (c.length > ROAD_RULES.maxSegmentLength) long.push(c);
     return evenCuts(c.length);
   });
-  if (plan.ok || !long.length) return plan;
+  if (plan.ok || !long.length || asItWas) return plan;
   const ramps = rampLengthAt(ROAD_TYPES[type].maxGrade);
   const dry = long.map((c) => dryCuts(c, terrain, ramps));
   if (dry.every((cuts) => !cuts)) return plan;

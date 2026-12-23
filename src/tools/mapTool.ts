@@ -2,9 +2,8 @@ import { MAP_BRUSHES, MAP_EDIT, type MapBrush } from '../data/mapEditor';
 import type { Command } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import type { Game } from '../game';
+import { nextStroke } from './strokes';
 import type { Tool, ToolPointer } from './tool';
-
-let strokeCounter = 1;
 
 /** What the map editor's tool does: paint with a brush, or put the highway or railway entry down. */
 export type MapToolMode = MapBrush | 'highway' | 'rail';
@@ -113,7 +112,7 @@ export class MapTool implements Tool {
       });
       return;
     }
-    this.stroke = strokeCounter++;
+    this.stroke = nextStroke();
     this.level = this.game.world.heightAt(at.x, at.z);
     this.painting = true;
     this.at = at;

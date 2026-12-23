@@ -29,6 +29,16 @@ export interface SliderProps {
   onChange?: (v: number) => void;
 }
 
+/** Where a press of − or + takes a slider, or null: it is at its end, or switched off (its buttons too). */
+export function pressed(
+  p: { min: number; max: number; step: number; disabled?: boolean },
+  value: number,
+  dir: 1 | -1,
+): number | null {
+  const v = p.disabled ? value : stepped(value, dir, p.min, p.max, p.step);
+  return v === value ? null : v;
+}
+
 /**
  * Every slider that sets a number. With a mouse it is the browser's own; on a touch screen it is as wide as
  * its row, its thumb is a finger's size, and − and + beside it move it by exactly one step, over and over
@@ -77,8 +87,8 @@ export function Slider(p: SliderProps) {
   );
   if (!touch) return range;
   const by = (dir: 1 | -1) => () => {
-    const v = stepped(live.current, dir, p.min, p.max, p.step);
-    if (v === live.current) return false;
+    const v = pressed(p, live.current, dir);
+    if (v === null) return false;
     set(v);
     p.onChange?.(v);
     return true;

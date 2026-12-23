@@ -293,14 +293,16 @@ export class Paper implements LifePart {
     const { log, known } = this;
     if (!log || !known) return;
     const { world } = this.game;
-    // The new month's own page, from this frame on.
+    // The new month's own page, from this frame on. (It counts the buildings there are now; the closed month's
+    // news wants those there were when that one began, or a town's first clinic would be told as its second.)
+    const then: Known = { ...known };
     const next = new MonthLog(world.stats, known);
     this.log = next;
     this.lastLog = log;
     this.room.closed(k);
     // (One at a time: a picture may still be waiting for its moment as a fast month ends.)
     this.press = this.press.then(async () => {
-      next.taxes = await this.write(k, log, known);
+      next.taxes = await this.write(k, log, then);
     });
   }
 

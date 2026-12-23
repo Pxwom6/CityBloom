@@ -1,3 +1,4 @@
+import { nextStroke } from './strokes';
 import { JUNCTION, TRAM } from '../data/balance';
 import { ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
@@ -143,7 +144,6 @@ export class RoadTool implements Tool {
    * as the first (laying or taking up track), as one undo step.
    */
   private tramPaint: { on: boolean; stroke: number; done: Set<number> } | null = null;
-  private tramStrokes = 0;
   /**
    * The roads built click by click in the chain being drawn, oldest first: where each was drawn from,
    * the segments it made and a spot in the middle of them, so that undoing one takes the pen back too.
@@ -926,7 +926,7 @@ export class RoadTool implements Tool {
       const seg = this.hoverSeg !== null ? this.game.world.netState.segments.get(this.hoverSeg) : undefined;
       // (The second click of a double click would take up the track the first one laid.)
       if (!seg || p.again) return;
-      this.tramPaint = { on: !seg.tram, stroke: ++this.tramStrokes, done: new Set() };
+      this.tramPaint = { on: !seg.tram, stroke: nextStroke(), done: new Set() };
       void this.commitTram();
       return;
     }

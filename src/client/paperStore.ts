@@ -93,8 +93,9 @@ export class PaperStore {
   }
 
   /**
-   * A new issue is out: keep it, let the months in `drop` go, and mark the city as printed now. Any issue of
-   * a later month goes too: the city was played again from an earlier save, and what it told never was.
+   * A new issue is out: keep it, let the months in `drop` go, and mark the city as printed now. Issues of later
+   * months stay: the city was played on from an earlier save, and the later save they belong to may be opened
+   * again. (This one doesn't show them, `Paper.begin`, and prints over them as its own months close.)
    */
   publish(city: string, name: string, issue: PrintedIssue, drop: readonly number[]): Promise<void> {
     return this.inTurn(async () => {
@@ -102,7 +103,6 @@ export class PaperStore {
       const tx = db.transaction(['issues', 'cities'], 'readwrite');
       const store = tx.objectStore('issues');
       for (const month of drop) store.delete([city, month]);
-      store.delete(IDBKeyRange.bound([city, issue.month], [city, Infinity], true));
       store.put(record);
       tx.objectStore('cities').put({ id: city, name, lastAt: Date.now() } satisfies CityRecord);
       await done(tx);

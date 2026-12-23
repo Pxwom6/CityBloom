@@ -2,6 +2,7 @@
 // in the middle and houses and small shops round the edge, mixed as a city mixes them, in the game's own paints.
 // Usage: node scripts/dev/towerstreet.mjs outDir [--dist dist-next] [--views street,above,…] [--seed 1]
 //        [--mix show|city|poor|rich] [--size 1600x1000] [--port 4380] [--name show] [--low 0.25]
+//        [--day 13]  another hour for the views by day
 //        `--low`: the share of houses and shops among the towers (the outer streets are all houses and shops)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
@@ -59,6 +60,10 @@ const LOW = {
 const VIEWS = {
   street: { x: -40, z: 1, yaw: 1.5, pitch: 0.1, distance: 60, top: 0.02, hour: 13 },
   streetNight: { x: -40, z: 1, yaw: 1.5, pitch: 0.1, distance: 60, top: 0.02, hour: 21.5 },
+  avenue: { x: 60, z: 1, yaw: 1.57, pitch: 0.12, distance: 285, top: 0, hour: 13 },
+  avenueNight: { x: 60, z: 1, yaw: 1.57, pitch: 0.12, distance: 285, top: 0, hour: 21.5 },
+  edge: { x: 0, z: 60, yaw: 0.42, pitch: 0.2, distance: 420, top: 0.1, hour: 13 },
+  edgeNight: { x: 0, z: 60, yaw: 0.42, pitch: 0.2, distance: 420, top: 0.1, hour: 21.5 },
   corner: { x: 0, z: 0, yaw: 0.75, pitch: 0.2, distance: 110, top: 0.05, hour: 13 },
   picture: { x: 0, z: -70, yaw: 0.5, pitch: 0.2, distance: 330, top: 0.05, hour: 13 },
   pictureNight: { x: 0, z: -70, yaw: 0.5, pitch: 0.2, distance: 330, top: 0.05, hour: 21.5 },
@@ -68,6 +73,9 @@ const VIEWS = {
   skyline: { x: 0, z: -100, yaw: 0.35, pitch: 0.1, distance: 900, top: 0, hour: 13 },
   far: { x: 0, z: 0, yaw: 0.5, pitch: 0.45, distance: 1100, top: 0.09, hour: 13 },
 };
+/** Another hour for the views by day, to try the light. */
+const DAY = Number(flag('day', '0'));
+if (DAY) for (const v of Object.values(VIEWS)) if (v.hour === 13) v.hour = DAY;
 const views = flag('views', 'picture,above,pictureNight,skyline').split(',');
 const lean = (d) => {
   const t = Math.min(1, Math.max(0, (d - 25) / (2600 - 25)));

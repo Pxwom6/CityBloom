@@ -18,12 +18,12 @@ const corner = (x: number, z: number): Use[] => {
     {
       p: 'tow_floors',
       at: [x, 2, z],
-      o: { ...slits, on: z < 0 ? 'front' : 'back', frameSkin: 'accent', cornice: 1, out: 0.5 },
+      o: { ...slits, on: z < 0 ? 'front' : 'back', frameSkin: 'trim', cornice: 1, out: 0.5 },
     },
     {
       p: 'tow_floors',
       at: [x + Math.sign(x) * 2, 2, z],
-      o: { ...slits, w: 2, on: 'sides', frameSkin: 'accent' },
+      o: { ...slits, w: 2, on: 'sides', frameSkin: 'trim' },
     },
     { p: 'block', at: [x, 0, z], o: { w: 6.5, d: 6.5, h: 2, skin: 'trim' } },
     {
@@ -52,7 +52,25 @@ const recipe: Recipe = {
     ...corner(-8, 7.5),
 
     // The hall between them: homes behind balconies in front, windows on the other sides, a garden on top.
-    { p: 'block', at: [0, 0, 1], o: { w: 20, d: 17, h: 4.5, skin: 'trim' } },
+    {
+      p: 'tow_floors',
+      at: [0, 0, 1],
+      o: {
+        w: 20,
+        d: 17,
+        floors: 1,
+        storey: 4.5,
+        win: 2.25,
+        high: 2.25,
+        sill: 0.85,
+        apart: 3.1,
+        on: 'not_front',
+        gap: 0,
+        frame: 'none',
+        bars: 'middle',
+        skin: 'trim',
+      },
+    },
     {
       p: 'shopfront',
       at: [0, 0.1, -7.5],

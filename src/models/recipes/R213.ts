@@ -29,7 +29,17 @@ const slice = (k: number): Use[] => {
     {
       p: 'tow_floors',
       at: [0, 4.5, z],
-      o: { ...body, floors, win: 2.25, apart: 5, join: 2, frame: 'none', on: 'sides', top: 'wall' },
+      o: {
+        ...body,
+        floors,
+        win: 2.25,
+        apart: 5,
+        join: 2,
+        frame: 'strip',
+        bars: 'middle',
+        on: 'sides',
+        top: 'wall',
+      },
     },
   ];
   if (k < 4)
@@ -89,7 +99,8 @@ const recipe: Recipe = {
         win: 2.5,
         apart: 3.6,
         join: 2,
-        frame: 'none',
+        frame: 'strip',
+        bars: 'middle',
         on: 'back',
         gap: 6,
         gapOn: 'back',

@@ -1505,6 +1505,20 @@ export class Sim {
     return result;
   }
 
+  /** Who made what is gone again needn't be known: in a shared city the list only ever grew. */
+  private forgetBuilders(): void {
+    const s = this.state;
+    for (const id of s.builtBy.keys())
+      if (
+        !s.net.segments.has(id) &&
+        !s.net.nodes.has(id) &&
+        !s.civics.has(id) &&
+        !s.transit.stops.has(id) &&
+        !s.districts.has(id)
+      )
+        s.builtBy.delete(id);
+  }
+
   /** Dry run: validity and cost without changing any state. */
   preview(cmd: Command, by = 0): CommandResult {
     this.actor = by;
@@ -2348,6 +2362,7 @@ export class Sim {
           rivalBombMonth(this);
         }
         scenarioMonth(this);
+        this.forgetBuilders();
         for (const c of s.civics.values()) {
           c.lastDay = c.processedToday;
           c.processedToday = 0;

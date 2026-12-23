@@ -80,6 +80,29 @@ describe('who built what, and who may do what (M31)', () => {
     expect(roomRefusal(sim.rules, 2, { type: 'takeLoan', amount: 1000 })).toBeNull();
     expect(roomRefusal(sim.rules, 2, { type: 'promise', promise: 'jobs', on: true })).toMatch(/policies/);
   });
+
+  it('forgets who made what is gone again, as the month closes', () => {
+    const sim = newTown();
+    sim.shared = true;
+    const n = sim.state.net.nodes.get(sim.state.highway.connect)!;
+    const at = (z: number) => [
+      { x: n.x, z: n.z + z },
+      { x: n.x + 200, z: n.z + z },
+    ];
+    for (const z of [0, 120]) {
+      const r = sim.dispatch({ type: 'buildRoad', road: 'street', points: at(z) }, 2);
+      expect(r.ok).toBe(true);
+    }
+    const mine = [...sim.state.builtBy.keys()];
+    const gone = mine.at(-1)!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: gone } }, 1).ok).toBe(true);
+    // Taken back within the month, it's still theirs.
+    expect(sim.dispatch({ type: 'undo' }, 1).ok).toBe(true);
+    expect(sim.state.builtBy.get(gone)).toBe(2);
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: gone } }, 1).ok).toBe(true);
+    sim.advance(1440);
+    expect([...sim.state.builtBy.keys()]).toEqual(mine.filter((id) => id !== gone));
+  });
 });
 
 describe('the roles of war in a shared city (M39)', () => {

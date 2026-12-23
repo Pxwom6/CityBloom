@@ -93,8 +93,14 @@ test('the picture comes back with the graphics, and a page that isn’t given th
     page.evaluate(async () => {
       const g = window.__game!;
       g.setCamera('city');
-      await g.waitFrames(20);
-      return { ...g.frameStats(), triangles: (await g.getState()).renderStats.triangles };
+      await g.waitFrames(10);
+      // (Some frames draw the shadows again too, at twice the triangles: the fewest are the picture's own.)
+      let triangles = Infinity;
+      for (let i = 0; i < 15; i++) {
+        await g.waitFrames(1);
+        triangles = Math.min(triangles, (await g.getState()).renderStats.triangles);
+      }
+      return { ...g.frameStats(), triangles };
     });
   await page.evaluate(() => window.__game!.advance(3000));
   // (The weather takes some seconds to ease in, and the light with it: until then no two looks are alike.)

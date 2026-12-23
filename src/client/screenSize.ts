@@ -1,3 +1,5 @@
+import { touchScreen } from './touchWords';
+
 /**
  * The size of the page as it is on show, and what keeps the game to it.
  *
@@ -56,7 +58,7 @@ class PagePlace {
   settle(): void {
     const app = document.getElementById('app');
     const view = window.visualViewport;
-    if (!app || !view || !(navigator.maxTouchPoints > 0)) return;
+    if (!app || !view || !(touchScreen() || navigator.maxTouchPoints > 0)) return;
     if (document.activeElement?.matches(TYPED)) return;
     if (window.scrollX || window.scrollY) {
       // (Where asking doesn't help, not sixty times a second.)

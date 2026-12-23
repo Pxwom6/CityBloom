@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeIdb } from './fakeIdb';
+import { FakeIdb, FakeKeyRange } from './fakeIdb';
 import { KeptDb, inStore } from '../src/client/idb';
 import { MyBuildings, type StoredModel } from '../src/client/myBuildings';
 import { TimelapseStore, type CityRecord } from '../src/client/timelapseStore';
@@ -9,6 +9,7 @@ let idb: FakeIdb;
 beforeEach(() => {
   idb = new FakeIdb();
   vi.stubGlobal('indexedDB', idb);
+  vi.stubGlobal('IDBKeyRange', FakeKeyRange);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -89,5 +90,58 @@ describe('what the device has no room for', () => {
     const frame = { city: 'c', view: 'wide' as const, tick: 9, population: 1, bytes: 50, blob: new Blob() };
     await expect(store.putFrame(frame, rec)).rejects.toMatchObject({ name: 'QuotaExceededError' });
     expect(rec).toMatchObject({ bytes: 100, frames: { wide: 1, orbit: 0 } });
+  });
+});
+
+describe('an old city’s timelapse', () => {
+  const rec = (): CityRecord => ({
+    id: 'c',
+    name: 'C',
+    startTick: 0,
+    late: false,
+    lastAt: 0,
+    bytes: 0,
+    frames: { wide: 0, orbit: 0 },
+  });
+  const frame = (tick: number, view: 'wide' | 'orbit' = 'wide') => ({
+    city: 'c',
+    view,
+    tick,
+    population: 1,
+    bytes: 10,
+    blob: new Blob(),
+  });
+  const ticks = () => idb.rows('frames').map((r) => r.tick);
+
+  it('isn’t read all over again for each new frame, and stays within its limits', async () => {
+    const store = new TimelapseStore();
+    const r = rec();
+    for (let i = 0; i < 100; i++) await store.keep(frame(i), r, 40, 10_000);
+    expect(idb.read, 'every frame it had was read for every one it took').toBeLessThan(10);
+    expect(ticks().length).toBeLessThanOrEqual(40);
+    // The whole life of it: the first and the newest are there, and its record says what is.
+    expect(ticks()[0]).toBe(0);
+    expect(ticks().slice(-3)).toEqual([97, 98, 99]);
+    expect(r).toMatchObject({ frames: { wide: ticks().length }, bytes: ticks().length * 10 });
+    // Opened again another day, what was kept counts.
+    const next = new TimelapseStore();
+    for (let i = 100; i < 130; i++) await next.keep(frame(i), r, 40, 10_000);
+    expect(ticks().length).toBeLessThanOrEqual(40);
+    expect(ticks()[0]).toBe(0);
+    expect(r.frames.wide).toBe(ticks().length);
+  });
+
+  it('knows what it keeps after a frame it couldn’t', async () => {
+    const store = new TimelapseStore();
+    const r = rec();
+    await store.keep(frame(1), r, 3, 10_000);
+    idb.refuses = 'QuotaExceededError';
+    await expect(store.keep(frame(2), r, 3, 10_000)).rejects.toMatchObject({ name: 'QuotaExceededError' });
+    idb.refuses = null;
+    for (let i = 3; i < 12; i++) await store.keep(frame(i), r, 3, 10_000);
+    expect(ticks()).not.toContain(2);
+    expect(ticks()).toContain(1);
+    expect(ticks().length).toBeLessThanOrEqual(4);
+    expect(r.frames.wide).toBe(ticks().length);
   });
 });

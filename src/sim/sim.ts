@@ -2781,8 +2781,11 @@ export class Sim {
 
   /** Changes since the last call, for the main-thread mirror. */
   /**
-   * This sim replaces `old` on the same map (a shared city resynced from a snapshot, M30): mark
-   * everything that may differ so the next frame brings the page's mirror up to date without a reload.
+   * This sim replaces `old` on the same map (a shared city resynced from a snapshot, M30, or settled): mark
+   * everything that may differ so the next frame brings the page's mirror up to date without a reload. That
+   * is more than how the two differ: the page may not have been shown yet what `old` last changed. A road cut
+   * in two in the same twentieth of a second as a friend came in stayed on the map whole, beside its halves,
+   * and the next thing built there could stop the page's picture of the city.
    */
   takeOverFrom(old: Sim): void {
     const s = this.state;
@@ -2802,6 +2805,15 @@ export class Sim {
     for (const id of old.state.buildings.keys()) if (!s.buildings.has(id)) this.removedBuildings.add(id);
     for (const id of s.civics.keys()) this.dirtyCivics.add(id);
     for (const id of old.state.civics.keys()) if (!s.civics.has(id)) this.removedCivics.add(id);
+    for (const id of old.net.removed.nodes) if (!n.nodes.has(id)) r.nodes.add(id);
+    for (const id of old.net.removed.segments) if (!n.segments.has(id)) r.segments.add(id);
+    for (const id of old.net.removed.blocks) if (!n.blocks.has(id)) r.blocks.add(id);
+    for (const id of old.removedBuildings) if (!s.buildings.has(id)) this.removedBuildings.add(id);
+    for (const id of old.removedCivics) if (!s.civics.has(id)) this.removedCivics.add(id);
+    for (const i of old.dirtyTrees) this.dirtyTrees.add(i);
+    for (const i of old.dirtyTerrain) this.dirtyTerrain.add(i);
+    // (A battle over in `old` is still on, on the page: it is told once that it has ended.)
+    if (!s.war?.battle) this.battleFrame ??= old.battleFrame;
     for (const id of n.segments.keys()) this.snowDirty.add(id);
     this.vehiclesDirty = this.trafficDirty = this.transitDirty = true;
     this.districtsDirty = this.disastersDirty = true;

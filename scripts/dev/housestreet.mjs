@@ -1,7 +1,7 @@
 // Dev (new buildings): the houses in real streets, photographed through the game: a grid of roads with houses on
 // both sides of each, mixed as a town mixes them, in the paints the game gives them.
 // Usage: node scripts/dev/housestreet.mjs outDir [--dist dist-next] [--views street,above,…] [--seed 1]
-//        [--mix poor|middling|show] [--size 1600x1000] [--port 4335] [--name street] [--from -104]
+//        [--mix poor|middling|show] [--size 1600x1000] [--port 4335] [--name street] [--from -104] [--far 1.3]
 //        [--rows "R001:0 R003-2:1/-/R012-3"]  each side of the streets by hand, in turn: a house and which of its
 //        paints; `-` leaves a side empty, `_8` leaves 8 m
 import { chromium } from '@playwright/test';
@@ -89,6 +89,16 @@ const SHOW = {
 };
 /** Each side of the first streets by hand, for the picture: a house, and which of its paints. */
 const ROWS = (flag('rows', '') || '').split('/').filter(Boolean);
+
+/** Designs of any kind named there stand too, shops among houses. */
+const NAMED = Object.fromEntries(
+  ROWS.flatMap((r) => r.split(' '))
+    .map((x) => x.split(':')[0])
+    .filter((id) => /^[A-Z]/.test(id))
+    .map((id) => [id, 0]),
+);
+/** How much further off than usual the camera stands, for taller buildings. */
+const FAR = Number(flag('far', '1'));
 
 /** Where the camera looks (from the street's middle), from which side, how steeply and how far off. */
 const VIEWS = {
@@ -254,7 +264,7 @@ try {
       return { ...c, names, laid, looks: [...looks].map(([id, l]) => `${id} ${l.length}`).join(', ') };
     },
     {
-      weights: TOWNS[mix] ?? SHOW,
+      weights: { ...(TOWNS[mix] ?? SHOW), ...NAMED },
       seed: Number(flag('seed', '1')),
       ROWS,
       FROM: Number(flag('from', '-104')),
@@ -262,7 +272,7 @@ try {
   );
   console.log(`${mid.names.length} houses on streets at ${mid.laid.join(', ')}; looks: ${mid.looks}`);
   for (const v of [...views].sort((a, b) => VIEWS[a].hour - VIEWS[b].hour)) {
-    const o = VIEWS[v];
+    const o = { ...VIEWS[v], distance: VIEWS[v].distance * FAR };
     await page.evaluate(
       async ({ o, mid, tilt }) => {
         const g = window.__game;

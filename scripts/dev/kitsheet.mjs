@@ -22,7 +22,7 @@ const zoom = { street: [1.35, 50, 40], above: [1.5, 47, 64], night: [1.35, 50, 4
 const cell = (id, view, label) => {
   const [k, x, y] =
     id === 'R201-2'
-      ? { street: [1.4, 49, 32], above: [1.7, 49, 62], night: [1.4, 49, 32] }[view]
+      ? { street: [1.25, 49, 24], above: [1.7, 49, 62], night: [1.25, 49, 24] }[view]
       : zoom[view];
   return `<div class="cell"><img src="${src(`${id}-${view}-${label}`)}" style="transform:scale(${k});transform-origin:${x}% ${y}%"></div>`;
 };

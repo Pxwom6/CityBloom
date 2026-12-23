@@ -34,7 +34,7 @@ const recipe: Recipe = {
     {
       p: 'gable_roof',
       at: [0.7, 5.75, 0],
-      o: { w: 5, d: 7, rise: 3, eave: 0.35, verge: 0.45, courses: 4, flared: true },
+      o: { w: 5, d: 7, rise: 3, eave: 0.25, verge: 0.4, courses: 4, flared: true },
     },
     { p: 'chimney', at: [-0.5, 6, 1.75], o: { w: 0.75, d: 1, h: 3.5, pots: 1 } },
 

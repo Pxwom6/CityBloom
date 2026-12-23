@@ -41,6 +41,7 @@ import { COLOURS } from '../models/kit/colours';
 import type { Recipe, Use } from '../models/kit/recipe';
 import { ROLES, ROLE_INDEX, type Role } from '../models/roles';
 import { makeMaterial, type BuildingUniforms } from './buildings';
+import { dress, dressing, putOn, type Dressing } from './modelMerge';
 import { PAL } from './palette';
 import type { TerrainUniforms } from './terrain';
 import type { WeatherUniforms } from './weather';
@@ -135,25 +136,20 @@ class Layer {
   readonly geometry = new BufferGeometry();
   private room = 0;
   private pos!: Float32Array;
-  private nrm!: Float32Array;
-  private col!: Float32Array;
-  private emi!: Float32Array;
+  private worn!: Dressing;
+  private sent: BufferAttribute[] = [];
   count = 0;
 
   private grow(n: number): void {
     if (n <= this.room) return;
     this.room = Math.ceil(n * 1.4) + 300;
     this.geometry.dispose();
-    const add = (name: string, size: number) => {
-      const a = new BufferAttribute(new Float32Array(this.room * size), size);
-      a.setUsage(DynamicDrawUsage);
-      this.geometry.setAttribute(name, a);
-      return a.array as Float32Array;
-    };
-    this.pos = add('position', 3);
-    this.nrm = add('normal', 3);
-    this.col = add('color', 3);
-    this.emi = add('emissive', 1);
+    this.pos = new Float32Array(this.room * 3);
+    this.worn = dressing(this.room);
+    const pos = new BufferAttribute(this.pos, 3);
+    this.geometry.setAttribute('position', pos);
+    this.sent = [pos, ...putOn(this.geometry, this.worn)];
+    for (const a of this.sent) a.setUsage(DynamicDrawUsage);
   }
 
   /** Write these pieces, where they stand and in their paint. `shade`: darker near the ground, as in the city. */
@@ -165,7 +161,7 @@ class Layer {
       const c = new Color(COLOURS[colourIn(paint, r)]);
       return [c.r, c.g, c.b];
     });
-    const { pos, nrm, col, emi } = this;
+    const { pos, worn } = this;
     let at = 0;
     for (const [u, p] of list) {
       const a = ((u.turn ?? 0) * Math.PI) / 4;
@@ -181,16 +177,12 @@ class Layer {
         pos[k] = x * c + z * s + px;
         pos[k + 1] = y + py;
         pos[k + 2] = -x * s + z * c + pz;
-        nrm[k] = nx * c + nz * s;
-        nrm[k + 1] = ny;
-        nrm[k + 2] = -nx * s + nz * c;
         const rgb = colours[p.role[from]!]!;
         const ao = shade ? 0.78 + 0.22 * Math.min(1, Math.max(0, (y + py) / 3)) : 1;
-        col[k] = rgb[0]! * ao;
-        col[k + 1] = rgb[1]! * ao;
-        col[k + 2] = rgb[2]! * ao;
         const lit = p.lit[from]!;
-        emi[at] = lit && Math.imul(place + lit * 97, 2654435761) >>> 0 > 1.2e9 ? 1 : 0;
+        const glow = lit && Math.imul(place + lit * 97, 2654435761) >>> 0 > 1.2e9 ? 1 : 0;
+        const [ax, az] = [nx * c + nz * s, -nx * s + nz * c];
+        dress(worn, at, ax, ny, az, rgb[0]! * ao, rgb[1]! * ao, rgb[2]! * ao, glow);
         at++;
       }
     }
@@ -198,8 +190,7 @@ class Layer {
     this.geometry.setDrawRange(0, n);
     // (Nothing in it yet: there is nothing to send.)
     if (!this.room) return;
-    for (const name of ['position', 'normal', 'color', 'emissive']) {
-      const a = this.geometry.getAttribute(name) as BufferAttribute;
+    for (const a of this.sent) {
       a.clearUpdateRanges();
       a.addUpdateRange(0, n * a.itemSize);
       a.needsUpdate = true;
@@ -241,10 +232,10 @@ const paintedGeometry = (g: BufferGeometry, hex: Color | number): BufferGeometry
   flat.computeVertexNormals();
   const n = flat.getAttribute('position').count;
   const c = new Color(hex);
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-  flat.setAttribute('color', new BufferAttribute(col, 3));
-  flat.setAttribute('emissive', new BufferAttribute(new Float32Array(n), 1));
+  const nrm = flat.getAttribute('normal');
+  const d = dressing(n);
+  for (let i = 0; i < n; i++) dress(d, i, nrm.getX(i), nrm.getY(i), nrm.getZ(i), c.r, c.g, c.b, 0);
+  putOn(flat, d);
   return flat;
 };
 

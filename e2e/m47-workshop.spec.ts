@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { closeContextsAfterEach, clickMain } from './helpers';
+import { blackShare, closeContextsAfterEach, clickMain } from './helpers';
 import { findSpot, frames, screen } from './ui';
 import { PLAYER_ROLES } from '../src/models/workshop';
 import { mistakeModels, testModels, goodModelParts, transformParts, writeGlb } from '../scripts/lib/makeGlb';
@@ -126,6 +126,9 @@ test('the Workshop, from Learn to a model placed in the town', async ({ page }) 
 
   // 4 See: on its lot in a street, by night and in winter.
   await expect(page.getByTestId('workshop-canvas')).toBeVisible();
+  await expect
+    .poll(async () => blackShare(page, await page.getByTestId('workshop-canvas').screenshot()))
+    .toBeLessThan(0.02);
   await page.getByTestId('workshop-night').click();
   await expect(page.getByTestId('workshop-night')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('workshop-season-winter').click();

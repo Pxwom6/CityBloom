@@ -28,6 +28,7 @@ import {
 import type { Season } from '../data/climate';
 import type { ModelData } from './assets/builder';
 import { makeMaterial, type BuildingUniforms } from './buildings';
+import { dress, dressing, putOn } from './modelMerge';
 import type { TerrainUniforms } from './terrain';
 import { pureSeason, type WeatherUniforms } from './weather';
 
@@ -63,15 +64,16 @@ function lit(n: number, chance: number): boolean {
 function geometryOf(m: ModelData): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(m.pos, 3));
-  g.setAttribute('normal', new BufferAttribute(m.nrm, 3));
-  g.setAttribute('color', new BufferAttribute(m.col, 3));
-  const emi = m.emi.slice();
-  if (m.win && m.winChance)
-    for (let i = 0; i < emi.length; i++) {
-      const w = m.win[i]!;
-      if (w > 0) emi[i] = lit(w, m.winChance[w - 1] ?? 0) ? 1 : 0;
-    }
-  g.setAttribute('emissive', new BufferAttribute(emi, 1));
+  // (A packed look unpacks these each time they are asked for.)
+  const { nrm, col, emi } = m;
+  const d = dressing(emi.length);
+  for (let i = 0; i < emi.length; i++) {
+    const k = i * 3;
+    const w = m.winChance ? (m.win?.[i] ?? 0) : 0;
+    const glow = w > 0 ? (lit(w, m.winChance![w - 1] ?? 0) ? 1 : 0) : emi[i]!;
+    dress(d, i, nrm[k]!, nrm[k + 1]!, nrm[k + 2]!, col[k]!, col[k + 1]!, col[k + 2]!, glow);
+  }
+  putOn(g, d);
   g.computeBoundingSphere();
   return g;
 }

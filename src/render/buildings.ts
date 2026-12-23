@@ -15,7 +15,7 @@ import type { BuildingData } from '../sim/protocol';
 import { CELL } from '../data/zones';
 import { assets } from './assets/registry';
 import { inOrder, Looks, STATE_RUBBLE } from './buildingLooks';
-import { LodChunks, type ChunkItem, type LodMaterials, type LodRange } from './lodChunks';
+import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
 import { ROOF_UNIFORM } from './looks';
 import { FRAME_INNER, FRAME_OUTER, PANE } from './assets/builder';
 import { Arrays, GLOW, appendModel } from './modelMerge';
@@ -629,7 +629,7 @@ export class BuildingRenderer {
   }
 
   /** Once a frame: the night glow, the levels of detail for where the camera is, and rebuilds. */
-  update(night: number, eye?: Vector3): void {
+  update(night: number, eye?: Vector3, view: View | null = null): void {
     this.uniforms.uNight.value = night;
     if (eye) {
       this.uniforms.uLodEye.value.copy(eye);
@@ -642,7 +642,7 @@ export class BuildingRenderer {
     else if (f === 2) this.uniforms.uLod.value.set(-2, -1, 3e9, 4e9);
     else if (f === 3) this.uniforms.uLod.value.set(-4, -3, -2, -1);
     else this.uniforms.uLod.value.set(r.nearStart, r.nearEnd, r.skyStart, r.skyEnd);
-    this.chunks.update(this.eye, this.range);
+    this.chunks.update(this.eye, this.range, false, view);
     this.rebuildConstruction();
   }
 

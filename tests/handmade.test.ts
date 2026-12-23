@@ -4,8 +4,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { bakeModel, TRI_GROUND, TRI_NEAR, UNIT_BAND, UNIT_DARK, type BakedModel } from '../src/models/bake';
 import { groundLift, inspectModel } from '../src/models/check';
 import { decodeModels, encodeModels } from '../src/models/codec';
+import { loadRecipes } from '../scripts/kit/recipes';
 import { readBudgets } from '../scripts/lib/modelPipeline';
-import { GROUND_FLOOR } from '../src/models/spec';
+import { makeDesign } from '../src/models/kit/design';
+import { GROUND_FLOOR, targetOf } from '../src/models/spec';
 import {
   SURF_CAR,
   SURF_GRASS,
@@ -45,6 +47,12 @@ const M = Object.fromEntries(
     ),
   ).map((m) => [m.id, m]),
 ) as Record<string, BakedModel>;
+
+const kit = async (id: string): Promise<BakedModel> => {
+  const [r] = await loadRecipes([id]);
+  const t = targetOf(id)!;
+  return makeDesign(r!, { kind: t.kind, def: t.def, design: t.design });
+};
 
 const tris = (m: ModelData) => m.pos.length / 9;
 const opts = (W: number, D: number, seed = 0) => ({
@@ -237,6 +245,35 @@ describe('a hand-made model on a lot', () => {
     // Every run lights at a chance of 1.
     const runs = [...M.convention!.units].filter((k) => k === UNIT_BAND).length;
     expect([...m.winChance!].filter((c) => c === 1).length).toBeGreaterThanOrEqual(runs);
+  });
+
+  it('go into a block straight from their packed numbers as they do corner by corner', async () => {
+    const [w, d] = [24, 24];
+    const near = buildHandModel(M.R103!, opts(w, d));
+    // (A kit building from afar has windows drawn with their frames.)
+    const framed = buildHandModel(await kit('R103-2'), opts(24, 24, 3)).far!;
+    expect(framed.pane).toBeTruthy();
+    for (const m of [near, near.far!, near.sky!, framed]) {
+      const { pos, nrm, col, emi, win, winChance, shade, pane, rim, height } = m;
+      const loose: ModelData = { pos, nrm, col, emi, win, winChance, shade, pane, rim, height };
+      expect(m.packed).toBeTruthy();
+      const [quick, slow] = [m, loose].map((x) => {
+        const out = new Arrays(true, true);
+        appendModel(out, m, 1, 2, 3, 0, false, undefined, 5);
+        appendModel(out, x, 310.5, 21, -77, 0.7, false, 40, 12, -9);
+        return out.geometry();
+      });
+      expect(quick!.userData.casters).toBe(slow!.userData.casters);
+      for (const name of ['position', 'face', 'paint', 'pane', 'clipY']) {
+        const [a, b] = [quick, slow].map((g) => g!.getAttribute(name).array);
+        expect(a!.length, name).toBe(b!.length);
+        // (A normal unpacked and packed again may round the other way.)
+        const slack = name === 'face' ? 1 : 0;
+        let off = 0;
+        for (let i = 0; i < a!.length; i++) off = Math.max(off, Math.abs(a![i]! - b![i]!));
+        expect(off, name).toBeLessThanOrEqual(slack);
+      }
+    }
   });
 
   it('each copy of a building lights its own windows, the same ones every time', () => {

@@ -126,6 +126,14 @@ const short = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 65535);
 
 /** Triangles being gathered for one level of detail. */
 class Soup {
+  /** The last one's arrays, for the next: a city's looks are painted by the hundred as it opens. */
+  private static spare: Soup | null = null;
+  static take(): Soup {
+    const s = Soup.spare ?? new Soup();
+    Soup.spare = null;
+    return s;
+  }
+
   /** Per corner: where it is, the way its triangle faces, its colour, its glow and its window. */
   private pos = new Float32Array(9 * 1024);
   private nrm = new Int8Array(9 * 1024);
@@ -139,6 +147,9 @@ class Soup {
   private rim: Uint16Array | null = null;
   /** The window the next triangles are, if they are one of those. */
   framing: Framing | null = null;
+  /** The colour last painted with, and as it is written down. */
+  private dye = [NaN, NaN, NaN];
+  private dyed = [0, 0, 0];
   /** Triangles so far. */
   private n = 0;
   /** The highest point drawn. */
@@ -202,6 +213,12 @@ class Soup {
     nrm[v + 2] = nrm[v + 5] = nrm[v + 8] = byte(nz / l);
     this.maxY = Math.max(this.maxY, ay, by, cy);
     this.shade[t] = this.casting ? 1 : 0;
+    const { dye, dyed } = this;
+    if (col.r !== dye[0] || col.g !== dye[1] || col.b !== dye[2]) {
+      dyed[0] = short((dye[0] = col.r));
+      dyed[1] = short((dye[1] = col.g));
+      dyed[2] = short((dye[2] = col.b));
+    }
     this.corner(t * 3, ay, col, emi, win);
     this.corner(t * 3 + 1, by, col, emi, win);
     this.corner(t * 3 + 2, cy, col, emi, win);
@@ -223,10 +240,16 @@ class Soup {
 
   private corner(i: number, y: number, col: Color, emi: number, win: number): void {
     // The generator's baked darkening at the foot of walls (panes that light are left clear).
-    const ao = emi > 0 || win > 0 ? 1 : 0.78 + 0.22 * Math.min(1, y / 3);
-    this.col[i * 3] = short(col.r * ao);
-    this.col[i * 3 + 1] = short(col.g * ao);
-    this.col[i * 3 + 2] = short(col.b * ao);
+    if (y >= 3 || emi > 0 || win > 0) {
+      this.col[i * 3] = this.dyed[0]!;
+      this.col[i * 3 + 1] = this.dyed[1]!;
+      this.col[i * 3 + 2] = this.dyed[2]!;
+    } else {
+      const ao = 0.78 + 0.22 * (y / 3);
+      this.col[i * 3] = short(col.r * ao);
+      this.col[i * 3 + 1] = short(col.g * ao);
+      this.col[i * 3 + 2] = short(col.b * ao);
+    }
     this.emi[i] = emi;
     this.win[i] = win;
   }
@@ -254,10 +277,11 @@ class Soup {
     this.n += more;
   }
 
+  /** The finished model. This one is empty again, and the next to paint may take it. */
   build(height: number, winChance: Float32Array): ModelData {
     const n = this.n;
     const packed = { nrm: this.nrm.slice(0, n * 9), col: this.col.slice(0, n * 9) };
-    return {
+    const made: ModelData = {
       pos: this.pos.slice(0, n * 9),
       packed,
       get nrm() {
@@ -273,6 +297,12 @@ class Soup {
       shade: this.shade.slice(0, n),
       ...(this.pane && this.rim ? { pane: this.pane.slice(0, n * 6), rim: this.rim.slice(0, n * 3) } : {}),
     };
+    this.n = 0;
+    this.maxY = -Infinity;
+    this.casting = false;
+    this.framing = this.pane = this.rim = null;
+    Soup.spare = this;
+    return made;
   }
 }
 
@@ -313,6 +343,36 @@ function offset(id: string, role: Role): number {
   return h % 97;
 }
 
+/** A design's own colours by role, and the palettes they would be repainted from: the same for all its looks. */
+interface Wardrobe {
+  own: (Color | undefined)[];
+  families: [role: Role, family: Color[]][];
+}
+const wardrobes = new WeakMap<BakedModel['colors'], Wardrobe>();
+function wardrobe(model: BakedModel): Wardrobe {
+  let w = wardrobes.get(model.colors);
+  if (!w) {
+    const own = ROLES.map((_, i) => {
+      const c = model.colors[i];
+      return c ? new Color(c[0], c[1], c[2]) : undefined;
+    });
+    const families = (Object.keys(FAMILIES) as Role[]).flatMap((role): Wardrobe['families'] => {
+      const base = own[ROLE[role]];
+      const family = base && nearestPalette(role, base);
+      return family ? [[role, family]] : [];
+    });
+    wardrobes.set(model.colors, (w = { own, families }));
+  }
+  return w;
+}
+const hexes = new WeakMap<Color, string>();
+/** A colour's code, kept: palettes and designs keep their colours. */
+function hexOf(c: Color): string {
+  let h = hexes.get(c);
+  if (h === undefined) hexes.set(c, (h = c.getHexString()));
+  return h;
+}
+
 /** Where a model's copies stand on a lot, and how each is painted. */
 function layout(model: BakedModel, o: HandOptions): Copy[] {
   const n = Math.max(1, Math.round(o.W / model.w));
@@ -321,21 +381,15 @@ function layout(model: BakedModel, o: HandOptions): Copy[] {
   const spare = o.D - model.d;
   const back = spare > 0.01 ? Math.min(spare, model.over.front > 0.05 ? model.over.front + 0.3 : 0) : 0;
   const z = -o.D / 2 + model.d / 2 + back;
-  const own = (role: number) => {
-    const c = model.colors[role];
-    return c ? new Color(c[0], c[1], c[2]) : undefined;
-  };
+  const { own, families } = wardrobe(model);
   const rank = o.rank ?? o.seed;
   const copies: Copy[] = [];
   for (let k = 0; k < n; k++) {
-    const paint: (Color | undefined)[] = ROLES.map((_, i) => own(i));
+    const paint = [...own];
     // How many colours the first repainted role (the walls) could take.
     let turns = 0;
-    for (const role of Object.keys(FAMILIES) as Role[]) {
-      const base = paint[ROLE[role]];
-      if (!base || o.own?.includes(role)) continue;
-      const family = nearestPalette(role, base);
-      if (!family) continue;
+    for (const [role, family] of families) {
+      if (o.own?.includes(role)) continue;
       let pick: Color;
       if (!turns) {
         // The walls in turn: look by look, and copy by copy along a row.
@@ -387,7 +441,7 @@ export function appearance(
   o: Pick<HandOptions, 'W' | 'D' | 'seed' | 'rank' | 'mirror' | 'own'>,
 ): string {
   return layout(model, { ...o, lit: 0, base: null })
-    .map((c) => `${model.id}${c.mirror ? '~' : ''}:${c.paint.map((p) => p?.getHexString() ?? '').join(',')}`)
+    .map((c) => `${model.id}${c.mirror ? '~' : ''}:${c.paint.map((p) => (p ? hexOf(p) : '')).join(',')}`)
     .join('|');
 }
 
@@ -1075,7 +1129,7 @@ export function buildHandModel(
   const pits = pitsOn(model, copies);
   const lit = Float32Array.from(chances);
   const level = (flag: number, height?: number): ModelData => {
-    const s = new Soup();
+    const s = Soup.take();
     if (o.base) base(s, o.W, o.D, o.base, flag !== TRI_SKY, pits);
     if (o.base && o.yard) yard(s, o.W, o.D, yardFrom, o.yard, o.base, flag, o.seed);
     emit(model, copies, flag, o, s);

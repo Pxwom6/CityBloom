@@ -6,7 +6,7 @@ import { assets } from './assets/registry';
 import type { ModelData } from './assets/builder';
 import type { BakedModel } from '../models/baked';
 import { buildingYaw } from './buildings';
-import { LodChunks, type ChunkItem, type LodMaterials, type LodRange } from './lodChunks';
+import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
 
 /** Civic buildings are merged per chunk of this many metres: drawn at every distance, near, far, skyline. */
 const CHUNKS: [number, number, number, number] = [512, 128, 128, 512];
@@ -138,8 +138,8 @@ export class CivicRenderer {
   }
 
   /** Once a frame: the levels of detail for where the camera is, and any rebuilds. */
-  update(eye: Vector3, range: LodRange, all = false): void {
-    this.chunks.update(eye, range, all);
+  update(eye: Vector3, range: LodRange, all = false, view: View | null = null): void {
+    this.chunks.update(eye, range, all, view);
   }
 
   data(id: number): CivicData | undefined {

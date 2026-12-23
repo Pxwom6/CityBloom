@@ -323,7 +323,8 @@ async function time() {
         await up(page, mode);
         const got = await page.evaluate(async () => {
           const before = window.__game.getDesigns();
-          await window.__game.waitFrames(1);
+          // (The page's own next frame, not `waitFrames`, which first builds what nobody sees yet.)
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
           return { ms: performance.now(), ...before, trace: window.__trace };
         });
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });

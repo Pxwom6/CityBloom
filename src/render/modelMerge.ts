@@ -126,6 +126,60 @@ export class Arrays {
     if (clip) clip[i] = clipTo;
   }
 
+  /**
+   * Every triangle of a hand-made look, where there is room for them: turned (`c`, `s`: its yaw's cosine and sine)
+   * and put in its place, its colours as they are. What `appendModel` does with most of a city, corner by corner
+   * the same, for a third of the time: a triangle faces one way, and its colours are packed already.
+   */
+  pushLook(
+    m: ModelData & Required<Pick<ModelData, 'packed' | 'shade'>>,
+    x: number,
+    y: number,
+    z: number,
+    c: number,
+    s: number,
+    lit: Float32Array | null,
+    clipTo: number,
+    foot: number,
+  ): void {
+    const { pos, emi, win, shade, pane, rim } = m;
+    const { nrm, col } = m.packed;
+    for (let t = 0; t < shade.length; t++) {
+      const to = this.rest && !shade[t] ? this.rest : this;
+      const b = to.b;
+      const from = t * 3;
+      const nx = nrm[from * 3]! * (1 / 127);
+      const nz = nrm[from * 3 + 2]! * (1 / 127);
+      const fx = byte(nx * c + nz * s);
+      const fy = nrm[from * 3 + 1]!;
+      const fz = byte(-nx * s + nz * c);
+      for (let k = from; k < from + 3; k++) {
+        const i = to.n++;
+        const [i3, i4, k3] = [i * 3, i * 4, k * 3];
+        const lx = pos[k3]!;
+        const ly = pos[k3 + 1]!;
+        const lz = pos[k3 + 2]!;
+        b.pos[i3] = x + lx * c + lz * s;
+        b.pos[i3 + 1] = y + (foot < -BASE_DEPTH && Math.abs(ly + BASE_DEPTH) < 0.01 ? foot : ly);
+        b.pos[i3 + 2] = z - lx * s + lz * c;
+        b.face[i4] = fx;
+        b.face[i4 + 1] = fy;
+        b.face[i4 + 2] = fz;
+        const w = lit ? win![k]! : 0;
+        b.face[i4 + 3] = byte((w ? lit![w - 1]! : emi[k]!) / GLOW);
+        b.paint[i4] = col[k3]!;
+        b.paint[i4 + 1] = col[k3 + 1]!;
+        b.paint[i4 + 2] = col[k3 + 2]!;
+        if (b.clip) b.clip[i] = clipTo;
+        if (pane && (pane[k * 2] || pane[k * 2 + 1])) {
+          b.pane[i * 2] = pane[k * 2]!;
+          b.pane[i * 2 + 1] = pane[k * 2 + 1]!;
+          b.paint[i4 + 3] = rim![k]!;
+        }
+      }
+    }
+  }
+
   /** The last vertex lies in a window drawn with its frame: where, and the frame's colour. */
   frame(across: number, up: number, code: number): void {
     const i = this.n - 1;
@@ -271,6 +325,8 @@ export function appendModel(
   } else out.reserve(n);
   const win = m.win;
   const lit = win && m.winChance ? litWindows(m.winChance, seed) : null;
+  if (packed && m.shade && !abandoned)
+    return out.pushLook(m as Required<ModelData>, x, y, z, c, s, lit, clipTo ?? 1e6, foot);
   const dark = abandoned === true || char > 0.3;
   const pane = m.pane;
   /** A colour as this copy wears it, into `TINTED`. */

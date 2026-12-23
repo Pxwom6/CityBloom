@@ -14,8 +14,8 @@ type Terms = Partial<Pick<CivicDef, 'cost' | 'unlockPopulation' | 'resource'>>;
 export const LAND_TERMS: Readonly<Record<LandKind, Readonly<Record<string, Terms>>>> = {
   // The next island is in plain sight from the first day, and so are its boats: a pier for a village.
   islands: { ferrypier: { unlockPopulation: 800, cost: 10_000 } },
-  // The oil lies shallow under a desert: a well is cheaper to sink and gives half as much again. And the sun
-  // is there from the start.
+  // The oil lies shallow under a desert: a well is cheaper to sink and gives half as much again (a well in the
+  // middle of a field is paid off in under two years, homes in half of one). Solar farms follow for a town.
   desert: {
     oilwell: {
       unlockPopulation: 800,

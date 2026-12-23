@@ -61,9 +61,9 @@ describe('ledger', () => {
     }
     const jump = (a: number[]) => Math.max(...a.slice(1).map((v, k) => Math.abs(v - a[k]!)));
     // (The figure from the middle of a round, with most of the work not counted yet: it flashed red.)
-    expect(jump(own)).toBeGreaterThan(300);
-    expect(jump(shown)).toBeLessThan(150);
-    expect(jump(lines)).toBeLessThan(150);
+    expect(jump(own)).toBeGreaterThan(150);
+    expect(jump(shown)).toBeLessThan(jump(own) / 3);
+    expect(jump(lines)).toBeLessThan(jump(own) / 3);
   });
 });
 

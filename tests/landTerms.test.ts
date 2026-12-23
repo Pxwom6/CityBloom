@@ -7,6 +7,7 @@ import { unlocksAt } from '../src/data/unlocks';
 import { GRID_CELL, MAP_PRESETS, SHORE_HEIGHT, type MapPreset } from '../src/data/world';
 import { TIPS, TUTORIAL, cardWords } from '../src/client/tutorial';
 import type { Game } from '../src/game';
+import { givesHere } from '../src/tools/placeTool';
 import { DMath } from '../src/sim/dmath';
 import { Sim } from '../src/sim/sim';
 import { advise } from '../src/sim/systems/advisors';
@@ -87,6 +88,9 @@ describe.skipIf(!lifeReady('lands') || !lifeReady('water'))('a land’s own buil
     const cmd = { type: 'placeBuilding' as const, def: 'oilwell', ...pose };
     expect(sim.preview(cmd)).toMatchObject({ ok: false, reason: 'Unlocks at 800 residents' });
     sim.state.progress.peak = 800;
+    const said = sim.preview(cmd);
+    const told = said.ok ? (said.info!.sells as number) : 0;
+    expect(givesHere(said)).toBe(` · pays about $${told.toLocaleString('en-US')} a month here`);
     const before = sim.state.treasury;
     const r = sim.dispatch(cmd);
     expect(r.ok ? 'ok' : r.reason).toBe('ok');
@@ -95,6 +99,8 @@ describe.skipIf(!lifeReady('lands') || !lifeReady('water'))('a land’s own buil
     expect(paid).toBeLessThan(here.cost + 1_500);
     const well = sim.state.civics.get(r.ok ? r.created![0]! : 0)!;
     const day = extractionPerDay(sim, well);
+    // (The place tool said so first.)
+    expect(told).toBeCloseTo(day * here.resource!.price, -1);
     expect(day).toBeGreaterThan(CIVIC.get('oilwell')!.resource!.perDay);
     // (A game day is a month.)
     const net = day * here.resource!.price - def.upkeep;

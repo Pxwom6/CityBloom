@@ -890,8 +890,8 @@ export const TIPS: Tip[] = [
     id: 'desertOil',
     text:
       'There is oil under this desert, and the town is big enough to pump it. The data maps’ Ore and oil shows ' +
-      'where: put an oil well (Trade, research and ports) on the dark blue, beside a road, and away from pumps ' +
-      'and homes. It pays every month, for years.',
+      'where: take an oil well (Trade, research and ports) to the darkest blue, by a road and away from pumps ' +
+      'and homes. It says what it would pay, every month for years.',
     when: (g) =>
       onLand(g, 'desert') &&
       reached(g, LAND_TERMS.desert.oilwell!.unlockPopulation!) &&

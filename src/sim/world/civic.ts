@@ -478,8 +478,8 @@ export function checkPlacement(
 }
 
 /**
- * A preview's facts, with what a pump would give there (its output follows the ground water) and how many
- * piers a ferry pier's boats would reach (City Life).
+ * A preview's facts, with what a pump would give there (its output follows the ground water), how many piers a
+ * ferry pier's boats would reach, and what an oil well would earn (City Life).
  */
 function withOutput<T extends object>(
   sim: Sim,
@@ -490,6 +490,20 @@ function withOutput<T extends object>(
 ): T {
   const gives = pumpWouldGive(sim, def, site.x, site.z);
   if (def.ferry) return { ...info, ...pierWouldJoin(sim, site, access?.seg ?? null) };
+  // What a well or a mine would bring in a month: on the edge of a field it is hardly worth its upkeep, and the
+  // first one a player of the desert built went there.
+  const r = sim.land && sim.defHere(def).resource;
+  if (r) {
+    const eff = Math.min(1.25, sim.fundingEff('trade'));
+    const rich = resourceRichness(sim, r.kind, {
+      x: site.x,
+      z: site.z,
+      hw: def.w / 2,
+      hd: def.d / 2,
+      angle: site.angle,
+    });
+    return { ...info, sells: Math.round(r.perDay * rich * eff * r.price) };
+  }
   if (!gives) return info;
   // (In the desert the old well is a small patch, and a first town's works go up beside it.)
   const foul =

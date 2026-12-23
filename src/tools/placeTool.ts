@@ -25,6 +25,9 @@ export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): str
       ? ' · on the same water as another pier'
       : ' · the first on this water: build a second to sail to';
   }
+  // An oil well on the desert (City Life): the middle of a field pays, its edge doesn't.
+  const sells = res.info?.sells as number | undefined;
+  if (sells !== undefined) return ` · pays about $${sells.toLocaleString('en-US')} a month here`;
   const g = res.info?.gives as { water: number; of: number } | undefined;
   if (!g) return '';
   const foul = res.info?.foul ? ', but the ground here is polluted' : '';

@@ -43,7 +43,9 @@ import { MATCH } from '../src/data/match';
  * ground islands or desert: a page on 9 can play none of it, so a room keeps to 10. A region still takes 5
  * to 10 (its cities share no sim, and a battle carries its town by facts, never by a building's name), but
  * a quick match on one of the new lands is for pages that know them (`LIFE_PROTOCOL`): an older one would
- * found its city on another map and be scored against the rest.
+ * found its city on another map and be scored against the rest. In a room, too: the host's looks for the town
+ * (`looks`, kept with the room), one page's paper for everybody (`paper`, `pneed`) and a quick reaction (`cheer`),
+ * both only passed on; and `here` names what is being built.
  */
 export const PROTOCOL_VERSION = 10;
 /** The oldest page a region still serves (no live battles for it). */

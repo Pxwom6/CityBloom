@@ -24,7 +24,7 @@ const recipe: Recipe = {
     { p: 'ground', at: [0, 0, 0], o: { w: 16, d: 16, of: 'paving' } },
     { p: 'block', at: [0, 0, 1], o: { w: 14.5, d: 12, h: 4.75 } },
     { p: 'parapet', at: [0, 4.75, 1], o: { w: 14.5, d: 12, h: 0.6 } },
-    { p: 'work_bicycle', at: [0, 4.8, -1.25], o: { l: 12.5 } },
+    { p: 'work_bicycle', at: [-1.5, 4.8, -1.75], o: { l: 10 } },
     { p: 'shopfront', at: [2.5, 0, -5], o: { w: 7.5, h: 3.25, panes: 3, door: 'left', base: 0.5 } },
     { p: 'awning', at: [2.5, 3.75, -5], o: { w: 8, out: 1.5, stripes: 7, points: false } },
     { p: 'roll_door', at: [-4.5, 0.05, -5], o: { w: 3.75, h: 3.5, ribs: 4 } },

@@ -34,6 +34,8 @@ const recipe: Recipe = {
     { p: 'window', at: [-1.25, 1.25, -3.75], o: { w: 1.5, h: 1.5, bars: 'cross' } },
     { p: 'window', at: [7.25, 1.25, 1.5], turn: 6, o: { w: 1.75, h: 1.5 }, row: [3, 3.2] },
     { p: 'barn_door', at: [2.25, 0.05, 6.75], turn: 4, o: { w: 3, h: 3 } },
+    { p: 'window', at: [2.25, 4.75, 6.75], turn: 4, o: { w: 1.5, h: 1.5 } },
+    { p: 'window', at: [2.25, 1.25, 6.75], turn: 4, o: { w: 1.5, h: 1.5 }, row: [2, 7] },
     // The churn, and who fills it.
     { p: 'work_churn', at: [-5.1, 0, 0.75], o: { r: 1.75, h: 6, skin: 'trim' } },
     { p: 'work_beast', at: [-5, 0, -4.6], turn: 7, o: { of: 'cow', s: 2.5 } },

@@ -2559,14 +2559,21 @@ export const bicycle = piece({
     }
     const at = (x: number, y: number, z = 0): V3 => [x * l, y * l, z * l];
     const [crank, seat, head, fork] = [at(0.05, 0.19), at(0.115, 0.46), at(-0.2, 0.46), at(-0.225, 0.4)];
+    const bars: Make = (t) => {
+      rod(t, crank, seat, w);
+      rod(t, at(0.1, 0.42), head, w);
+      rod(t, crank, fork, w * 1.15);
+      rod(t, crank, [back[0], back[1], 0], w * 0.8);
+      rod(t, at(0.1, 0.42), [back[0], back[1], 0], w * 0.8);
+      rod(t, at(-0.185, 0.51), [front[0], front[1], 0], w * 1.1);
+    };
+    // (The frame is what makes two wheels a bicycle, so the skyline has its three main bars.)
     m.stay(() =>
-      m.part('cycle_frame', o.skin, (t) => {
-        rod(t, crank, seat, w);
-        rod(t, at(0.1, 0.42), head, w);
-        rod(t, crank, fork, w * 1.15);
-        rod(t, crank, [back[0], back[1], 0], w * 0.8);
-        rod(t, at(0.1, 0.42), [back[0], back[1], 0], w * 0.8);
-        rod(t, at(-0.185, 0.51), [front[0], front[1], 0], w * 1.1);
+      drawn(m, 'cycle_frame', o.skin, bars, undefined, (t) => {
+        rod(t, crank, seat, w * 1.2);
+        rod(t, at(0.1, 0.42), head, w * 1.2);
+        rod(t, crank, fork, w * 1.3);
+        rod(t, at(-0.185, 0.51), [front[0], front[1], 0], w * 1.2);
       }),
     );
     m.part('cycle_saddle', o.seat, (t) =>

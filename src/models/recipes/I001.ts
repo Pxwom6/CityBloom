@@ -38,6 +38,8 @@ const recipe: Recipe = {
     { p: 'window', at: [7.25, 1.4, 1.25], turn: 6, o: { w: 1.5, h: 1.75, bars: 'cross' }, row: [3, 3.2] },
     { p: 'window', at: [-2.25, 1.4, 4], turn: 2, o: { w: 1.5, h: 1.75, bars: 'cross' } },
     { p: 'roll_door', at: [2.5, 0.05, 6.75], turn: 4, o: { w: 3.25, h: 3, ribs: 4 } },
+    { p: 'window', at: [2.5, 1.4, 6.75], turn: 4, o: { w: 1.25, h: 1.75, bars: 'cross' }, row: [2, 6.25] },
+    { p: 'window', at: [2.5, 4.7, 6.75], turn: 4, o: { w: 1.25, h: 1.25 } },
     // The fire and the anvil.
     { p: 'work_forge_stack', at: [-3.9, 0, -0.75], o: { w: 4, d: 3, h: 11 } },
     { p: 'work_anvil', at: [-4.75, 0, -5.4], o: { s: 4.75 } },

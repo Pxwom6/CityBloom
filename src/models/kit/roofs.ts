@@ -1,3 +1,4 @@
+import { cos, hypot, sin } from '../maths';
 import type { Role } from '../roles';
 import {
   box,
@@ -126,7 +127,7 @@ export const gableRoof = piece({
 /** Adds a point unless it repeats the one before. */
 const join = (list: P2[], p: P2): P2[] => {
   const q = list[list.length - 1];
-  if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-6) list.push(p);
+  if (!q || hypot(q[0] - p[0], q[1] - p[1]) > 1e-6) list.push(p);
   return list;
 };
 
@@ -327,7 +328,7 @@ export const dome = piece({
       const n = o.r > 3 ? 4 : 3;
       for (let i = 0; i <= n; i++) {
         const a = (i / n) * (Math.PI / 2);
-        prof.push([i === n ? 0 : o.r * Math.cos(a), o.h * Math.sin(a)]);
+        prof.push([i === n ? 0 : o.r * cos(a), o.h * sin(a)]);
       }
       lathe(t, prof, o.sides);
     });

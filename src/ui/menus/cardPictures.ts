@@ -42,7 +42,9 @@ export function useCardPictures(keys: readonly CardKey[]): (k: CardKey) => strin
         const id = k.slice(k.indexOf(':') + 1);
         if (k.startsWith('toy:')) {
           toys ??= new ToyBox();
-          kept.set(k, toys.picture(id as ToySceneId, W, H));
+          const drawn = toys.picture(id as ToySceneId, W, H);
+          if (!drawn) return void (timer = window.setTimeout(next, 120));
+          kept.set(k, drawn);
         } else {
           maps ??= new MapDiorama(document.createElement('canvas'), { detail: 112, still: true });
           kept.set(k, maps.picture(presetSource(CARD_SEED, id as MapPreset), 352, 220));

@@ -1,3 +1,4 @@
+import { hypot } from './maths';
 import type { GlbFile, GlbPart } from './glb';
 import {
   boxOf,
@@ -109,7 +110,7 @@ function runDirection(parts: GlbPart[]): { facing: [number, number, number]; tx:
       const vy = tr[i + 7]! - tr[i + 1]!;
       const vz = tr[i + 8]! - tr[i + 2]!;
       let n: [number, number, number] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-      const l = Math.hypot(...n);
+      const l = hypot(n[0], n[1], n[2]);
       if (l < 1e-9) continue;
       n = n.map((c) => c / l) as [number, number, number];
       // A face and the one behind it count as one way.
@@ -126,7 +127,7 @@ function runDirection(parts: GlbPart[]): { facing: [number, number, number]; tx:
   for (const e of area.values()) if (e.a > most) [most, facing] = [e.a, e.n];
   let tx: number;
   let tz: number;
-  const h = Math.hypot(facing[0], facing[2]);
+  const h = hypot(facing[0], facing[2]);
   if (h < 0.05) [tx, tz] = b.max[0] - b.min[0] >= b.max[2] - b.min[2] ? [1, 0] : [0, 1];
   else [tx, tz] = [-facing[2] / h, facing[0] / h];
   // Exactly along x or z when it nearly is, so the cuts fall where the model's own lines do.
@@ -177,7 +178,7 @@ function mergePieces(pieces: number[][], nx: number, ny: number, nz: number): nu
   let e1x = p0[3]! - p0[0]!;
   let e1y = p0[4]! - p0[1]!;
   let e1z = p0[5]! - p0[2]!;
-  const l = Math.hypot(e1x, e1y, e1z);
+  const l = hypot(e1x, e1y, e1z);
   if (l < 1e-9) return pieces;
   e1x /= l;
   e1y /= l;
@@ -498,7 +499,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       const vx = tr[i + 6]! - tr[i]!;
       const vy = tr[i + 7]! - tr[i + 1]!;
       const vz = tr[i + 8]! - tr[i + 2]!;
-      a += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+      a += hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
     }
     return oriented[pi]!.closed ? a / 2 : a;
   });
@@ -607,7 +608,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       let nx = uy * vz - uz * vy;
       let ny = uz * vx - ux * vz;
       let nz = ux * vy - uy * vx;
-      const l = Math.hypot(nx, ny, nz) || 1;
+      const l = hypot(nx, ny, nz) || 1;
       nx /= l;
       ny /= l;
       nz /= l;
@@ -719,7 +720,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
           const vx = t[6]! - t[0]!;
           const vy = t[7]! - t[1]!;
           const vz = t[8]! - t[2]!;
-          if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 2e-6) continue;
+          if (hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 2e-6) continue;
           put(t, 0, e.f, e.unit);
         }
   };

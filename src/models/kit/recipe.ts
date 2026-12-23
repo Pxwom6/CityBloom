@@ -1,3 +1,4 @@
+import { hypot } from '../maths';
 import { ROLES, type Role } from '../roles';
 import { COLOURS, type Colour } from './colours';
 import type { Tris } from './geometry';
@@ -246,7 +247,7 @@ function unseen(parts: KitPart[]): KitPart[] {
       const vy = t[k + 7]! - t[k + 1]!;
       const vz = t[k + 8]! - t[k + 2]!;
       const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-      const l = Math.hypot(n[0]!, n[1]!, n[2]!);
+      const l = hypot(n[0]!, n[1]!, n[2]!);
       if (l < 1e-7) continue;
       const hidden = near.some(({ b }) =>
         [0, 3, 6].every((c) => {

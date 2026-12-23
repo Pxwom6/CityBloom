@@ -23,6 +23,8 @@ export class CivicRenderer {
   readonly chunks: LodChunks;
   /** What each civic's model depends on; unchanged means no rebuild. */
   private looks = new Map<number, string>();
+  /** Those whose model isn't whole yet (`ModelData.waiting`). */
+  private waiting = new Set<number>();
   /**
    * A player's own model by its hash (M46), or null: not on this device yet, or a friend's with
    * friends' buildings hidden. Set by the game.
@@ -93,13 +95,17 @@ export class CivicRenderer {
     if (!c) {
       this.heights.delete(id);
       this.looks.delete(id);
+      this.waiting.delete(id);
       this.chunks.set(id, null);
       return;
     }
     const look = this.look(c);
     if (this.looks.get(id) === look) return;
     this.looks.set(id, look);
-    this.heights.set(id, this.model(c).height);
+    const model = this.model(c);
+    this.heights.set(id, model.height);
+    if (model.waiting) this.waiting.add(id);
+    else this.waiting.delete(id);
     this.chunks.set(id, c);
   }
 
@@ -113,6 +119,18 @@ export class CivicRenderer {
       this.looks.delete(c.id);
       this.place(c.id);
     }
+  }
+
+  /** As `BuildingRenderer.modelsCame`: the sites that stood waiting for a kit building are drawn again. */
+  modelsCame(all = false): CivicData[] {
+    const again: CivicData[] = [];
+    for (const c of this.world.civics.values()) {
+      if (!all && !this.waiting.has(c.id)) continue;
+      this.looks.delete(c.id);
+      this.place(c.id);
+      again.push(c);
+    }
+    return again;
   }
 
   /** Once a frame: the levels of detail for where the camera is, and any rebuilds. */

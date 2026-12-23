@@ -33,6 +33,19 @@ function lotSurface(def: ZonedDef): Color {
   return PALETTES.pave;
 }
 
+/** A model drawn without a design that wasn't made yet, and now is: it is built again. */
+const stale = (m: ModelData | undefined): boolean => !!m?.waiting?.every((d) => handmade.here(d));
+
+/**
+ * A lot or site whose building isn't made yet (a kit building the page has only just asked for): its ground, as
+ * tall as what will stand there, for the moment it takes.
+ */
+function bareLot(model: BakedModel, o: Parameters<typeof buildHandModel>[1]): ModelData {
+  const m = buildHandModel(model, o);
+  for (const level of [m, m.far!, m.sky!]) level.height = model.h;
+  return { ...m, waiting: [model] };
+}
+
 /**
  * Asset registry: every building model comes through here, keyed by archetype, lot size and
  * variant. A hand-made model (assets/models, converted at build time, phase 3) stands in wherever
@@ -65,15 +78,15 @@ export class AssetRegistry {
     this.fresh();
     const k = this.key(def, w, d, variant);
     let m = this.cache.get(k);
-    if (!m) {
+    if (!m || stale(m)) {
       const o = this.overrides.get(def);
       const zd = ZONED_DEFS.get(def)!;
       const look = variant % VARIANTS;
-      const hand = o ? null : handmade.zoned(def, w * CELL, d * CELL, look);
+      const hand = this.zonedDesign(def, w, d, look);
       m = o
         ? o()
         : hand
-          ? buildHandModel(hand, {
+          ? (handmade.here(hand) ? buildHandModel : bareLot)(hand, {
               ...handLook(def, w, d, look),
               lit: LIT[zd.zone] ?? 0.6,
               base: lotSurface(zd),
@@ -85,6 +98,19 @@ export class AssetRegistry {
     return m;
   }
 
+  /** The hand-made design a zoned building of this look wears, or null for a generated one. */
+  zonedDesign(def: string, w: number, d: number, variant: number): BakedModel | null {
+    return this.overrides.has(def) ? null : handmade.zoned(def, w * CELL, d * CELL, variant % VARIANTS);
+  }
+
+  /** The hand-made designs a civic building wears: its own and its add-ons'. */
+  civicDesigns(def: string, variant: number, modules: readonly string[] = []): BakedModel[] {
+    const own = this.overrides.has(def) ? null : handmade.civic(def, variant % 4);
+    // (A generated building's add-ons are generated too.)
+    if (!own) return [];
+    return [own, ...modules.flatMap((id, k) => handmade.annex(id, (variant % 4) + k) ?? [])];
+  }
+
   /**
    * How a zoned building of this look appears, as a string, without building it: equal strings
    * look the same. A hand-made design's copies, paint and mirroring (the same on a deeper lot); a
@@ -92,7 +118,7 @@ export class AssetRegistry {
    */
   zonedAppearance(def: string, w: number, d: number, variant: number): string {
     const look = variant % VARIANTS;
-    const hand = this.overrides.has(def) ? null : handmade.zoned(def, w * CELL, d * CELL, look);
+    const hand = this.zonedDesign(def, w, d, look);
     return hand ? appearance(hand, handLook(def, w, d, look)) : `${this.key(def, w, d, variant)}`;
   }
 
@@ -105,7 +131,7 @@ export class AssetRegistry {
     const q = Math.round(fill * 4);
     const k = `civic:${def}|${variant % 4}|${q}|${modules.join('+')}|${stage ?? '-'}`;
     let m = this.cache.get(k);
-    if (!m) {
+    if (!m || stale(m)) {
       const o = this.overrides.get(def);
       m = o ? o() : civicModel(CIVIC.get(def)!, variant % 4, q / 4, modules, stage);
       this.cache.set(k, m);
@@ -185,11 +211,26 @@ function civicModel(
   if (!hand) return buildCivicModel(def, variant, fill, modules.length, stage);
   const W = def.w;
   const D = def.d;
+  const o = {
+    W,
+    D,
+    seed: variant,
+    lit: CIVIC_LIT,
+    mirror: false,
+    base: PALETTES.pave,
+    fill: def.garbage?.storage ? fill : undefined,
+    // A civic building's signs and awnings say what it is: they keep their colours.
+    own: ['sign', 'awning'] as const,
+  };
+  if (!handmade.here(hand)) return bareLot(hand, o);
   const insets: Inset[] = [];
   const extra: ModelData[] = [];
+  /** Add-ons that aren't made yet: built on a moment later. */
+  const waiting: BakedModel[] = [];
   const taken: { x: number; z: number; w: number; d: number }[] = [];
   modules.forEach((id, k) => {
     const annex = handmade.annex(id, variant + k);
+    if (annex && !handmade.here(annex)) return void waiting.push(annex);
     // The clear spot nearest its back corner, just clear of the ground it is set on.
     const corner = annexPlace(W, D, k);
     const p = clearPlace(hand, corner, taken);
@@ -211,18 +252,8 @@ function civicModel(
       turn: p.turn,
     });
   });
-  const o = {
-    W,
-    D,
-    seed: variant,
-    lit: CIVIC_LIT,
-    mirror: false,
-    base: PALETTES.pave,
-    fill: def.garbage?.storage ? fill : undefined,
-    // A civic building's signs and awnings say what it is: they keep their colours.
-    own: ['sign', 'awning'] as const,
-  };
-  if (stage === undefined || !def.project) return buildHandModel(hand, o, insets, extra);
+  const drawn = (m: ModelData): ModelData => (waiting.length ? { ...m, waiting } : m);
+  if (stage === undefined || !def.project) return drawn(buildHandModel(hand, o, insets, extra));
   // A big project being built: the finished model raised stage by stage, inside the generator's
   // hoarding and under its cranes.
   const n = def.project.stages.length;
@@ -230,7 +261,7 @@ function civicModel(
   const works = new ModelBuilder();
   siteWorks(works, W, D, stage, hand.h * reveal, (x, z, w, d) => nearestClear(hand, x, z, w, d));
   extra.push(works.build());
-  return buildHandModel(hand, { ...o, reveal, bare: stage < n - 1 }, insets, extra);
+  return drawn(buildHandModel(hand, { ...o, reveal, bare: stage < n - 1 }, insets, extra));
 }
 
 /**

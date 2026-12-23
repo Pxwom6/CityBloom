@@ -61,11 +61,12 @@ import type { PhotoState } from '../game';
 import { HEIGHT_RES, HEIGHT_STEP } from '../data/world';
 import type { ModelData } from '../render/assets/builder';
 import { handmade } from '../render/assets/handmade';
-import { touching } from '../render/buildings';
+import { touching } from '../render/buildingLooks';
 import type { AmbientMix } from '../audio/mix';
 import type { Stamped } from '../sim/lockstep';
 import { listSlots, readSlot, type SlotInfo } from './saves';
-import { loadWarModels, warModelsAsked } from './models';
+import type { DesignsState } from './designs';
+import { designs, loadWarModels, warModelsAsked } from './models';
 import type { UnitShown } from '../render/units';
 import { MILITARY_SITES } from '../render/assets/militaryModels';
 import { buildCivicModel } from '../render/assets/civicModels';
@@ -643,6 +644,8 @@ export interface TestApi {
   };
   /** Resolves after n rendered frames (lets screenshots settle). */
   waitFrames(n: number): Promise<void>;
+  /** The kit's buildings: how many are made, kept on the device, drawn with, and waited for. */
+  getDesigns(): DesignsState;
   errors: string[];
   /**
    * Dev gallery: show client-side copies of zoned buildings (no sim state) in rows from `at`, one
@@ -1814,13 +1817,17 @@ export function installTestApi(game: Game): TestApi {
           resolve({ interval: s.filter((_, i) => i % 2 === 0), work: s.filter((_, i) => i % 2 === 1) });
         }, ms);
       }),
-    waitFrames: (n) =>
-      new Promise((resolve) => {
+    waitFrames: async (n) => {
+      // (A picture waits for the kit's buildings in it to be made: src/client/designs.ts.)
+      await designs.settled();
+      await new Promise<void>((resolve) => {
         game.renderer.flushBuildings();
         let k = 0;
         const step = () => (++k >= n ? resolve() : requestAnimationFrame(step));
         requestAnimationFrame(step);
-      }),
+      });
+    },
+    getDesigns: () => designs.state(),
     errors: [],
     renderSounds,
     pickAt: (x, y) => game.renderer.pick(x, y),

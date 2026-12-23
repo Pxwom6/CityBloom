@@ -75,6 +75,8 @@ function hash(n: number): number {
 /** What a scene is put together from; everything stands on y = 0, metres. */
 class Builder {
   readonly group = new Group();
+  /** Kit buildings it stands without: they have been asked for (src/client/designs.ts). */
+  waiting = false;
   private building = new MeshLambertMaterial({ vertexColors: true });
 
   add(m: Mesh | Group, x = 0, y = 0, z = 0): Mesh | Group {
@@ -92,6 +94,7 @@ class Builder {
 
   /** A building, and how tall it is. */
   private model(m: ModelData, x: number, z: number, turn: number): number {
+    if (m.waiting) this.waiting = true;
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(m.pos, 3));
     g.setAttribute('normal', new BufferAttribute(m.nrm, 3));
@@ -489,10 +492,11 @@ export class ToyBox {
     this.scene.add(sun, new HemisphereLight(0xe4f1ff, 0xa39c7a, 1.5), floor);
   }
 
-  /** A scene as a picture, filling it but for a margin. */
-  picture(id: ToySceneId, width: number, height: number): string {
+  /** A scene as a picture, filling it but for a margin. Null while a building in it is still being made. */
+  picture(id: ToySceneId, width: number, height: number): string | null {
     const b = new Builder();
     SCENES[id](b);
+    if (b.waiting) return null;
     b.group.traverse((o) => {
       o.castShadow = o.receiveShadow = true;
     });

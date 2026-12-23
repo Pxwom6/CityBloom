@@ -1,3 +1,4 @@
+import { DMath } from '../../sim/dmath';
 import type { Role } from '../roles';
 
 /**
@@ -100,7 +101,7 @@ export function linear(c: Colour): [number, number, number] {
   const n = parseInt(COLOURS[c].slice(1), 16);
   return [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
     const s = v / 255;
-    const l = s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    const l = s <= 0.04045 ? s / 12.92 : DMath.pow((s + 0.055) / 1.055, 2.4);
     return Math.round(l * 1e4) / 1e4;
   }) as [number, number, number];
 }

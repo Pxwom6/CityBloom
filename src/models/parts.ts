@@ -1,3 +1,4 @@
+import { hypot } from './maths';
 import type { GlbFile, GlbPart } from './glb';
 import { GROUND_FLOOR, GROUND_ROLES, type Role } from './roles';
 
@@ -243,7 +244,7 @@ export function orientOpen(tris: Float32Array): { tris: Float32Array; turned: nu
     const vx = tris[i + 6]! - tris[i]!;
     const vy = tris[i + 7]! - tris[i + 1]!;
     const vz = tris[i + 8]! - tris[i + 2]!;
-    return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+    return hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
   };
   const flip = new Int8Array(n).fill(-1);
   for (let s = 0; s < n; s++) {

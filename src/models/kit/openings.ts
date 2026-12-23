@@ -1,3 +1,4 @@
+import { asin, cos, sin } from '../maths';
 import { FAR_KEEP, TRI_FAR } from '../baked';
 import type { Role } from '../roles';
 import { box, cap, loft, offset, plan, prismX, prismY, quad, type P2, type Tris, type V3 } from './geometry';
@@ -32,10 +33,10 @@ export function opening(w: number, h: number, top: string): P2[] {
   ];
   // The arch is the part of a circle through both springings and its crown.
   const R = (x * x + rise * rise) / (2 * rise);
-  const half = Math.asin(Math.min(1, x / R));
+  const half = asin(Math.min(1, x / R));
   for (let i = 0; i <= n; i++) {
     const a = half - (2 * half * i) / n;
-    out.push([R * Math.sin(a), h - R + R * Math.cos(a)]);
+    out.push([R * sin(a), h - R + R * cos(a)]);
   }
   return out;
 }
@@ -215,7 +216,7 @@ export const roundWindow = piece({
     const n = o.r > 1 ? 10 : 8;
     for (let i = 0; i < n; i++) {
       const a = ((i + 0.5) * 2 * Math.PI) / n;
-      line.push([Math.cos(a) * o.r, Math.sin(a) * o.r]);
+      line.push([cos(a) * o.r, sin(a) * o.r]);
     }
     m.in('window', () => {
       const glass = frame(m, line, {

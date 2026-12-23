@@ -13,7 +13,8 @@ import {
 import type { ClientWorld } from '../client/world';
 import type { BuildingData } from '../sim/protocol';
 import { CELL } from '../data/zones';
-import { VARIANTS, assets } from './assets/registry';
+import { assets } from './assets/registry';
+import { inOrder, Looks, STATE_RUBBLE } from './buildingLooks';
 import { LodChunks, type ChunkItem, type LodMaterials, type LodRange } from './lodChunks';
 import { ROOF_UNIFORM } from './looks';
 import { Arrays, appendModel } from './modelMerge';
@@ -26,7 +27,6 @@ import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUnif
 const CHUNKS: [number, number, number, number] = [256, 128, 128, 512];
 const STATE_CONSTRUCTION = 0;
 const STATE_ABANDONED = 2;
-const STATE_RUBBLE = 3;
 const SCAFFOLD = new Color('#c98b4a');
 /** Construction sites are drawn in cells this size (m), and this many stale cells redrawn a frame (M49). */
 const SITE_CELL = 256;
@@ -254,11 +254,6 @@ export class BuildingRenderer {
   private siteAt = -Infinity;
   /** Model heights by building, for picking. */
   readonly heights = new Map<number, number>();
-  /**
-   * Which of its type's looks each building wears: its own variant, moved on where a neighbour
-   * already looks like that (no two alike side by side), and how that look appears.
-   */
-  private looks = new Map<number, { look: number; key: string; seen: string }>();
   /** What each building's chunks were last built with (updates that change nothing are skipped). */
   private drawn = new Map<
     number,
@@ -280,6 +275,8 @@ export class BuildingRenderer {
     private world: ClientWorld,
     terrain: TerrainUniforms,
     weather: WeatherUniforms | null = null,
+    /** Which look each building wears: chosen already, or as they are placed. */
+    private looks = new Looks(world),
   ) {
     this.material = makeMaterial(this.uniforms, terrain, false, weather);
     this.clipMaterial = makeMaterial(this.uniforms, terrain, true, weather);
@@ -295,8 +292,7 @@ export class BuildingRenderer {
     const mine: LodMaterials = { colour: roofed, depth: this.lodMaterials.depth };
     this.chunks = new LodChunks('buildings', CHUNKS, mine, (id) => this.item(id));
     this.group.add(this.chunks.group);
-    // In id order, so which of two alike neighbours moves on is the same every time.
-    for (const b of [...world.buildings.values()].sort((a, c) => a.id - c.id)) this.place(b.id);
+    for (const b of inOrder(world)) this.place(b.id);
     world.onBuildings((changed, removed) => {
       for (const id of removed) this.place(id);
       for (const id of changed) this.place(id);
@@ -363,7 +359,7 @@ export class BuildingRenderer {
     this.placeSite(id, b);
     if (!b) {
       this.heights.delete(id);
-      this.looks.delete(id);
+      this.looks.forget(id);
       this.drawn.delete(id);
       this.chunks.set(id, null);
       return;
@@ -390,54 +386,36 @@ export class BuildingRenderer {
     this.chunks.set(id, b.state === STATE_CONSTRUCTION ? null : b);
   }
 
-  /**
-   * The look a building wears: its variant, unless a neighbour already looks like that (the same
-   * type and size in that look, or the same hand-made design painted and turned the same way on
-   * a lot of another depth).
-   */
+  /** The look a building wears (`Looks`). */
   look(b: BuildingData): number {
-    const key = `${b.def}|${b.w}x${b.d}`;
-    const had = this.looks.get(b.id);
-    if (had && had.key === key) return had.look;
-    const taken = new Set<string>();
-    // Lots are at most four cells a side.
-    const reach = 4 * CELL + 2;
-    const near = this.world.bldHash.query({
-      minX: b.x - reach,
-      minZ: b.z - reach,
-      maxX: b.x + reach,
-      maxZ: b.z + reach,
-    });
-    for (const id of near) {
-      if (id === b.id) continue;
-      const o = this.world.buildings.get(id);
-      const l = this.looks.get(id);
-      if (!o || !l) continue;
-      // Side by side or back to back: their lots touch.
-      if (touching(b, o)) taken.add(l.seen);
-    }
-    let look = b.variant % VARIANTS;
-    let seen = assets.zonedAppearance(b.def, b.w, b.d, look);
-    for (let k = 1; k < VARIANTS && taken.has(seen); k++) {
-      const next = (b.variant + k) % VARIANTS;
-      const s = assets.zonedAppearance(b.def, b.w, b.d, next);
-      if (taken.has(s)) continue;
-      look = next;
-      seen = s;
-    }
-    this.looks.set(b.id, { look, key, seen });
-    return look;
+    return this.looks.look(b);
   }
 
   /** How a building appears (for telling alike neighbours): equal strings look the same. */
   appearance(b: BuildingData): string {
-    const look = this.look(b);
-    return this.looks.get(b.id)?.seen ?? assets.zonedAppearance(b.def, b.w, b.d, look);
+    return this.looks.appearance(b);
   }
 
   model(b: BuildingData): ModelData {
     if (b.state === STATE_RUBBLE) return assets.rubble(b.w, b.d, b.variant);
     return assets.zoned(b.def, b.w, b.d, this.look(b));
+  }
+
+  /**
+   * Kit buildings were made that some buildings stood waiting for (`ModelData.waiting`): those are drawn again,
+   * and returned. With `all`, the set of models changed: every building chooses its look again.
+   */
+  modelsCame(all = false): BuildingData[] {
+    if (all) this.looks.clear();
+    const again: BuildingData[] = [];
+    for (const b of inOrder(this.world)) {
+      if (!all && !this.drawn.get(b.id)?.model.waiting) continue;
+      this.place(b.id);
+      const c = this.siteCells.get(this.sites.get(b.id) ?? NaN);
+      if (c) c.key = '';
+      again.push(b);
+    }
+    return again;
   }
 
   /** Append a building's model, transformed into world space, to the arrays. */
@@ -609,8 +587,3 @@ function boxesModel(bars: number[][], col: Color): ModelData {
 }
 
 export { Arrays, appendModel } from './modelMerge';
-
-/** Do two buildings' lots touch (side by side or back to back; generously, a lot's length apart)? */
-export function touching(a: BuildingData, b: BuildingData): boolean {
-  return Math.hypot(a.x - b.x, a.z - b.z) <= Math.max(a.w, a.d, b.w, b.d) * CELL + 1.5;
-}

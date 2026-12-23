@@ -926,6 +926,16 @@ export class HandmadeModels {
   private units = new Map<string, BakedUnit>();
   /** Goes up whenever the set of models changes: caches built from it are stale. */
   version = 0;
+  /**
+   * Has a kit building's shape ready if it can be had at once, or asks for it (src/client/designs.ts). Every
+   * such building is in the set from the start with its lot, size and colours, so looks are chosen once.
+   */
+  maker: ((m: BakedModel) => boolean) | null = null;
+
+  /** Is a design's shape here to be drawn? If not, it has been asked for. */
+  here(m: BakedModel): boolean {
+    return !m.waiting || (this.maker?.(m) ?? false);
+  }
 
   /** Add the war models file's buildings and units (M34). */
   setWar(models: BakedModel[], units: BakedUnit[]): void {
@@ -966,6 +976,16 @@ export class HandmadeModels {
       list.push(m);
     }
     for (const list of this.designs.values()) list.sort((a, b) => a.design - b.design);
+    this.version++;
+  }
+
+  /** Designs that can't be made after all: what would wear them takes another look, or a generated one. */
+  drop(gone: ReadonlySet<BakedModel>): void {
+    for (const [k, list] of this.designs)
+      this.designs.set(
+        k,
+        list.filter((m) => !gone.has(m)),
+      );
     this.version++;
   }
 

@@ -21,6 +21,20 @@ describe('who built what, and who may do what (M31)', () => {
     expect(back.state.builtBy.size).toBe(0);
   });
 
+  it('a beach is work like any other: laid by anybody, taken up by whoever may bulldoze', () => {
+    const sand = (on: boolean): Command => ({
+      type: 'paintBeach',
+      on,
+      area: { kind: 'brush', points: [{ x: 100, z: 100 }], radius: 32 },
+    });
+    const rules: SharedRules = { perms: { 2: ['money'] }, host: 1, spendLimit: null, roles: true };
+    expect(roomRefusal(rules, 2, sand(true))).toBeNull();
+    expect(roomRefusal(rules, 2, sand(false))).toMatch(/hasn't let you take up the beach/);
+    expect(roomRefusal(rules, 3, sand(false))).toBeNull();
+    expect(roomRefusal(rules, 1, sand(false))).toBeNull();
+    expect(roomRefusal(null, 2, sand(false))).toBeNull();
+  });
+
   it('records the builder in a shared city and holds players to the host’s rules', () => {
     const sim = newTown(true);
     const n = sim.state.net.nodes.get(sim.state.highway.connect)!;

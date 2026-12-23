@@ -2784,8 +2784,8 @@ export class Sim {
    * This sim replaces `old` on the same map (a shared city resynced from a snapshot, M30, or settled): mark
    * everything that may differ so the next frame brings the page's mirror up to date without a reload. That
    * is more than how the two differ: the page may not have been shown yet what `old` last changed. A road cut
-   * in two in the same twentieth of a second as a friend came in stayed on the map whole, beside its halves,
-   * and the next thing built there could stop the page's picture of the city.
+   * in two in the same twentieth of a second as a friend came in stayed on the map whole, over its halves, for as
+   * long as the page was open.
    */
   takeOverFrom(old: Sim): void {
     const s = this.state;

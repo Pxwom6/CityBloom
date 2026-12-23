@@ -602,14 +602,17 @@ export class Game {
     this.closePanel('room');
     if (this.tools.activeId !== 'ping') this.tools.ping.back = this.tools.activeId;
     this.tools.use('ping');
-    this.toast('Tap the map where you want the others to look.', 'info', 4000);
+    this.pingPrompt = this.toast('Tap the map where you want the others to look.', 'info', 4000);
   }
+  /** That line, which on a phone lay over the very spot once it had been tapped. */
+  private pingPrompt = -1;
 
   /** Point the others at a spot ("look here"). */
   pingAt(at: { x: number; z: number }): void {
     const mp = this.net;
     if (!mp) return;
     const p: [number, number] = [Math.round(at.x), Math.round(at.z)];
+    this.dropToast(this.pingPrompt);
     mp.session.ping(p);
     const me = mp.session.me;
     this.renderer.presence.ping(p, PLAYER_COLORS[me?.color ?? 0], 'You', performance.now());
@@ -2082,15 +2085,24 @@ export class Game {
     else this.drawNow();
   }
 
-  toast(text: string, tone: 'info' | 'ok' | 'bad' = 'info', ms = 3500, at?: { x: number; z: number }): void {
+  toast(
+    text: string,
+    tone: 'info' | 'ok' | 'bad' = 'info',
+    ms = 3500,
+    at?: { x: number; z: number },
+  ): number {
     if (touchScreen()) text = touchWords(text);
     const id = this.toastId++;
     this.toasts = [...this.toasts, { id, text, tone, at }].slice(-4);
     this.notify();
-    setTimeout(() => {
-      this.toasts = this.toasts.filter((t) => t.id !== id);
-      this.notify();
-    }, ms);
+    setTimeout(() => this.dropToast(id), ms);
+    return id;
+  }
+
+  /** Take a notice away before its time: what it asked for has been done. */
+  private dropToast(id: number): void {
+    this.toasts = this.toasts.filter((t) => t.id !== id);
+    this.notify();
   }
 
   private lastAlert = new Map<string, number>();

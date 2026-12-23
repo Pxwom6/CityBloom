@@ -605,6 +605,7 @@
   box-shadow: var(--shadow-sm);
 }
 .sticker-looks > header {
+  gap: 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
   border-radius: 6px 12px 0 0;
   background: var(--page);

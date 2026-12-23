@@ -474,7 +474,7 @@ function Looks({ game, go }: { game: Game; go: (s: StickerDef) => void }) {
         <h3>Looks</h3>
         <p data-testid="looks-whose">
           {book.theirs
-            ? `This is ${book.theirs.name}’s town, in ${book.theirs.name}’s paint. What you pick goes on your own.`
+            ? `${book.theirs.name}’s paint is on here. Yours is for your own towns.`
             : 'New paint for your town. Friends who come by see it too.'}
         </p>
       </header>

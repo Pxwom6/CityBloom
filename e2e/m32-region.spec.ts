@@ -19,6 +19,16 @@ async function player(browser: Browser, name: string, color: number): Promise<Pa
       const key = 'citybloom.settings';
       const s = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
       localStorage.setItem(key, JSON.stringify({ ...s, graphicsChecked: true }));
+      // (Ada has a few stickers, and her town wears what came with them.)
+      if (n === 'Ada')
+        localStorage.setItem(
+          'citybloom.stickers',
+          JSON.stringify({
+            won: { roomForOneMore: 1, dizzy: 1, sayCheese: 1 },
+            counts: {},
+            looks: { bus: 'bus-bee', flag: 'flag-smile' },
+          }),
+        );
     },
     [name, color] as const,
   );
@@ -122,6 +132,11 @@ test('two players run their own cities in one region: trade, a great work, a vis
   // Another mayor's residents are theirs to follow, and their newspaper is on their own device (City Life).
   for (const id of ['people', 'paper', 'stickers'])
     await expect(visit.getByTestId(`open-${id}`)).toHaveCount(0);
+  // It wears Ada's looks, though Sam has none of those stickers.
+  expect((await visit.evaluate(() => window.__game!.getStickers())).town).toEqual({
+    looks: { bus: 'bus-bee', flag: 'flag-smile' },
+    whose: 'Adaville',
+  });
   expect(
     (
       await visit.evaluate(() =>

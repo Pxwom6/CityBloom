@@ -5,9 +5,10 @@
  *
  * - every story, letter, small ad, quote, caption and correction is one of the paper's own templates, word for
  *   word, but for what fills its gaps;
- * - every word in a gap is one the game knows: from its own lists (`WORDS`), or a name from the city as this
+ * - every word in a gap is one the game knows: from its own lists (`ownWords`), or a name from the city as this
  *   page has it (its streets, districts and neighbours), or from the month's events as this page heard them;
- * - numbers are short, as the town's are: nothing as long as a telephone number gets through.
+ * - numbers are short, as the town's are, and there are no marks but a newspaper's: nothing as long as a telephone
+ *   number gets through, no link, and no picture made of brackets.
  *
  * What doesn't pass is left out, and without a lead there is no issue: the page then prints its own.
  */
@@ -101,8 +102,11 @@ export function cityWords(
 const GAP = 220;
 /** Seven digits in a row, spaced or not (the town's own thousands have commas). */
 const LONG_NUMBER = /(?:\d[ .-]?){7,}/;
+/** The marks the paper uses beside letters and figures, and never a heap of them (nor a picture made of any). */
+const MARKS = /^[\p{L}\d\s.,;:!?’‘“”'()–—−+$%°&…-]*$/u;
+const HEAP = /[^\p{L}\d]{4,}/u;
 /** Nothing in a gap leads anywhere. */
-const LINK = /[@<>\\/]|\w\.\w/;
+const LINK = /\p{L}\.\p{L}/u;
 
 const patterns = new Map<string, RegExp>();
 /** What fills a template's gaps in this text, or null if the text isn't made from it. */
@@ -123,6 +127,8 @@ export class PaperCheck {
   private plain(text: string): boolean {
     const own = ownWords();
     return (
+      MARKS.test(text) &&
+      !HEAP.test(text.replace(/\s+/g, '')) &&
       !LONG_NUMBER.test(text) &&
       !LINK.test(text) &&
       splitWords(text).every((w) => own.has(w) || this.city.has(w))

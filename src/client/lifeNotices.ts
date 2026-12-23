@@ -12,6 +12,8 @@ import {
   type FestivalId,
   type FinalKind,
 } from '../data/festivals';
+import type { FestivalsSummary } from '../sim/systems/festivals';
+import { nameInSentence } from '../ui/warWords';
 
 export interface LifeNotice {
   /** What `Game.notice` folds repeats by. */
@@ -117,4 +119,24 @@ export function lifeNotice(e: { kind: string; info?: Info }): LifeNotice | null 
   if (!say) return null;
   const i = e.info ?? {};
   return { key: `life:${e.kind}:${i.festival ?? i.title ?? ''}`, ...say(i) };
+}
+
+/**
+ * What is on in the city at this moment, for a friend who has just come in and heard none of it begin: a match being
+ * played, or a festival. `civic` is where. Null when nothing is.
+ */
+export function onNow(
+  f: FestivalsSummary | null | undefined,
+  tick: number,
+): { text: string; civic: number } | null {
+  const { match, now } = f ?? {};
+  if (match && tick >= match.kickOff && tick < match.until)
+    return {
+      text: match.final
+        ? `The ${nameInSentence(FINAL_NAMES[match.final])} is being played!`
+        : 'There’s a match on at the stadium.',
+      civic: match.civic,
+    };
+  if (now) return { text: `${festival({ festival: now.id }, 'is', 'are')} on.`, civic: now.civic };
+  return null;
 }

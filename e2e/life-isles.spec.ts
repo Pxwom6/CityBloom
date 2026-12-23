@@ -174,7 +174,7 @@ test('an island by ferry alone, by mouse: homes grow over there, the line is cut
   await draw([shore!]);
   expect((await boats(page)).islands).toHaveLength(1);
   await page.getByTestId('open-advisors').click();
-  await expect(page.getByTestId('advisors')).toContainText(/join them by ferry: a pier here/);
+  await expect(page.getByTestId('advisors')).toContainText(/join (?:it|them) by ferry: a pier here/);
   await page.keyboard.press('Escape');
 
   // A pier there too: it would join the road to the highway, and does.

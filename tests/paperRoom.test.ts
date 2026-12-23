@@ -118,7 +118,8 @@ describe.runIf(!!made)('an issue from a friend’s page', () => {
     expect(swap((i) => (i.ads = ['Selling my account', ...i.ads]))!.ads).toEqual(good.ads);
     expect(swap((i) => (i.quote = '“Xyzzy,” said Plugh.'))).not.toHaveProperty('quote');
     expect(swap((i) => (i.caption = 'xyzzy.example'))).not.toHaveProperty('caption');
-    expect(swap((i) => (i.figures = [{ label: 'Residents', value: '0412 345 678' }]))!.figures).toEqual([]);
+    for (const value of ['0412 345 678', '04-12-34-56', '8===D', '( . )( . )', '😀', 'a.b', '<b>'])
+      expect(swap((i) => (i.figures = [{ label: 'Residents', value }]))!.figures, value).toEqual([]);
     expect(swap((i) => (i.name = 'The Rude Times'))!.name).toBe(good.name);
     // And what is no issue at all.
     for (const data of ['', 'null', '[]', '{"issue":{}}', '{', '"hello"'])

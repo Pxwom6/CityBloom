@@ -47,6 +47,7 @@ import { townPose } from './client/townPose';
 import type { CameraPose, CameraPresetName } from './render/camera';
 import { planMatch, type MatchPlan } from './client/matchBoot';
 import { isAutosave, openedCity, roomCity } from './client/autosave';
+import { onNow } from './client/lifeNotices';
 import { relayUrl, signalling } from './net/multiplayer';
 import { webSocketLink } from './net/link';
 import { p2pConnect } from './net/p2p';
@@ -502,7 +503,15 @@ async function boot(): Promise<void> {
     void readSlot(`auto-${game.city.id}`)
       .catch(() => null)
       .then((own) => game.life.begin(own?.meta ?? null));
-    game.toast(`You joined ${world.stats.cityName}.`, 'ok', 5000);
+    // (With what they have walked in on, and the way there.)
+    const on = onNow(world.stats.festivals, world.stats.tick);
+    const spot = on && world.civics.get(on.civic);
+    game.toast(
+      `You joined ${world.stats.cityName}.${on ? ` ${on.text}` : ''}`,
+      'ok',
+      on ? 9000 : 5000,
+      spot ? { x: spot.x, z: spot.z } : undefined,
+    );
     history.replaceState(null, '', location.pathname);
   } else if (matchPlan) {
     // A quick match (M43): the city waits on the match's clock. Once it's in, the address leads back to

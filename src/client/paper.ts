@@ -628,7 +628,7 @@ const samePlace = (a: Place, b?: Place): boolean => !!b && Math.hypot(a.x - b.x,
 export interface PaperReport {
   ready: boolean;
   open: boolean;
-  issues: Issue[];
+  issues: Omit<PrintedIssue, 'picture'>[];
   /** Whether each issue has its picture, newest first, and its size (bytes). */
   pictures: number[];
   /** The issue whose notice is on screen, and whether one waits unread. */

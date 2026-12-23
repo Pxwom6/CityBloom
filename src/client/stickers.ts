@@ -160,6 +160,8 @@ export interface StickersReport {
   facts: StickerFacts | null;
   /** Met before the player got to this city, so not won in it. */
   given: string[];
+  /** What the town on this page wears, and whose paint that is when it is a friend's. */
+  town: { looks: Looks; whose: string | null };
 }
 
 /** The player's sticker book: `game.life.stickers`. */
@@ -491,6 +493,7 @@ export class StickerBook implements LifePart {
       total: STICKERS.length,
       facts: this.facts,
       given: [...(this.given ?? [])],
+      town: { looks: { ...(this.theirs?.looks ?? this.record.looks) }, whose: this.theirs?.name ?? null },
     };
   }
 }

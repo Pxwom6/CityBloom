@@ -335,6 +335,31 @@ describe('changing', () => {
   });
 });
 
+describe('floors on a shop', () => {
+  it('leave the awning, the sign and the canopy where people come in', () => {
+    const shop = tapped(plot(16), 'block', 'shopfront', 'awning', 'sign', 'clock', 'flat');
+    const high = { ...shop, pieces: addFloor({ ...shop, pieces: addFloor(shop).pieces }).pieces };
+    for (const p of ['awning', 'sign']) expect(only(high, p)[0]!.at[1], p).toBe(only(shop, p)[0]!.at[1]);
+    expect(only(high, 'parapet')[0]!.at[1]).toBeGreaterThan(only(shop, 'parapet')[0]!.at[1] + 5);
+    sound(high);
+    const flats = tapped(plot(16), 'block', 'door-double', 'window', 'window', 'canopy');
+    const door = onWall(only(flats, last(tapped(plot(16), 'block', 'door-double')).p)[0]!);
+    const canopy = onWall(last(flats));
+    expect((canopy.u0 + canopy.u1) / 2).toBeCloseTo((door.u0 + door.u1) / 2, 1);
+    expect(addFloor(flats).pieces[flats.pieces.length - 1]!.at[1]).toBe(last(flats).at[1]);
+  });
+});
+
+describe('a row of pillars', () => {
+  it('leaves the way in free, and goes up to the roof', () => {
+    const r = tapped(plot(24), 'block', 'pillars');
+    const o = settingsOf(last(r));
+    expect((o.n as number) % 2).toBe(0);
+    expect(o.h).toBeCloseTo(boxOf(r.pieces[1]!).y1, 1);
+    sound(r);
+  });
+});
+
 describe('small steps', () => {
   const r = tapped(plot(16), 'block', 'window', 'tree');
 

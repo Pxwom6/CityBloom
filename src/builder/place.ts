@@ -306,7 +306,9 @@ function overOpening(uses: readonly Use[], p: Use, eye: Eye, prefer: number): Us
       ...opensAt(uses, w),
       ...hungOn(uses, w).filter((v) => fitOf(uses[v.i]!) === 'bay' && v.y0 < w.y0 + 2),
     ].filter((v) => !over.some((c) => c.u0 < v.u1 - 0.1 && c.u1 > v.u0 + 0.1));
-    const o = spots.sort((a, b) => b.u1 - b.u0 - (a.u1 - a.u0))[0];
+    // A way in before a window, then the widest.
+    const way = (v: { i: number }) => (OPENING.has(fitOf(uses[v.i]!)!) ? 1 : 0);
+    const o = spots.sort((a, b) => way(b) - way(a) || b.u1 - b.u0 - (a.u1 - a.u0))[0];
     if (!o) continue;
     const mid = (o.u0 + o.u1) / 2;
     const wide = Math.min(16, w.u1 - w.u0, snap(o.u1 - o.u0 + 0.5, 0.25));
@@ -323,17 +325,18 @@ function overOpening(uses: readonly Use[], p: Use, eye: Eye, prefer: number): Us
 }
 
 /** How many of what runs along a piece suit its width. */
-const EVERY: Record<string, [key: string, metres: number, odd?: boolean]> = {
-  awning: ['stripes', 1, true],
+const EVERY: Record<string, [key: string, metres: number, must?: 'odd' | 'even']> = {
+  awning: ['stripes', 1, 'odd'],
   film_canopy: ['lamps', 1],
   icing: ['n', 1.1],
   bulbs: ['n', 0.9],
   bunting: ['n', 0.75],
   flat_trail: ['n', 1],
   timbers: ['bays', 1.4],
-  flat_stripes: ['n', 0.6, true],
-  arcade: ['n', 2.2],
-  pillars: ['n', 1.6],
+  flat_stripes: ['n', 0.6, 'odd'],
+  // (An arch in the middle, and a gap between two pillars: that is where the door is.)
+  arcade: ['n', 2.2, 'odd'],
+  pillars: ['n', 2, 'even'],
   veranda: ['posts', 1.8],
   hs_street_verandah: ['posts', 2.5],
   fence: ['n', 1],
@@ -343,7 +346,7 @@ const EVERY: Record<string, [key: string, metres: number, odd?: boolean]> = {
 export function fitWidth(p: Use, w: number): Use {
   const e = EVERY[p.p];
   let count = e ? Math.max(1, Math.round(w / e[1])) : 0;
-  if (e?.[2] && count % 2 === 0) count++;
+  if (e?.[2] && count % 2 === (e[2] === 'odd' ? 0 : 1)) count++;
   return setIn(p, { w, ...(e ? { [e[0]]: count } : {}) });
 }
 
@@ -460,7 +463,9 @@ function fromStorey(uses: readonly Use[], given: Use, eye: Eye, prefer: number):
     const { box } = shapeOf(p);
     // Balconies may have windows and doors behind them: only another balcony is in the way.
     const hung = hungOn(uses, w).filter((v) => fitOf(uses[v.i]!) === 'storey');
-    const from = floors.length > 1 ? floors.slice(1) : [Math.min(w.y1 - 1.2, w.y0 + 2.4)];
+    // (With one floor only, as high as the wall lets it be: its doors don't reach over the roof.)
+    const high = Math.min(w.y1 - Math.max(1.2, box.y1 + 0.1), w.y0 + 2.4);
+    const from = floors.length > 1 ? floors.slice(1) : [Math.max(w.y0 + 0.25, high)];
     for (const y of from)
       for (const u of baysOf(w, box.x1 - box.x0)) {
         const r = { u0: u + box.x0, u1: u + box.x1, y0: y, y1: y + 1 };
@@ -488,7 +493,8 @@ function atStep(uses: readonly Use[], given: Use, eye: Eye, prefer: number): Use
     let p = given;
     if (wide)
       p = setIn(fitWidth(p, Math.min(16, w.u1 - w.u0 - 0.25)), {
-        h: Math.min(n(settingsOf(p), 'h'), w.y1 - w.y0 - 0.25),
+        // (Pillars go up to the roof.)
+        h: p.p === 'pillars' ? Math.min(6, w.y1 - w.y0) : Math.min(n(settingsOf(p), 'h'), w.y1 - w.y0 - 0.25),
       });
     if (p.p === 'flat_bow') p = setIn(p, { storeys: Math.max(1, storeysOf(w).length), h: STOREY });
     const door = opensAt(uses, w).find((v) => ['door', 'roll_door', 'barn_door'].includes(uses[v.i]!.p));
@@ -1002,6 +1008,15 @@ export function inGarden(r: Recipe, uses: readonly Use[], given: Use): Use {
   const thin = (b: { x0: number; x1: number; z0: number; z1: number }) =>
     Math.min(b.x1 - b.x0, b.z1 - b.z0) < 1.2;
   const step = Math.max(0.5, Math.min(r.w, r.d) / 24);
+  // What is tall doesn't stand before the building's face, if there is somewhere else.
+  const faces = shapeOf(p).box.y1 > 2.2 ? uses.filter(isBody).map(boxOf) : [];
+  const hides = (b: { x0: number; x1: number; z0: number }) =>
+    Math.max(
+      0,
+      ...faces
+        .filter((f) => b.z0 < f.z0)
+        .map((f) => (Math.min(b.x1, f.x1) - Math.max(b.x0, f.x0)) / (b.x1 - b.x0)),
+    );
   for (const turn of thin(shapeOf(p).box) ? [0, 2] : [0]) {
     const b = boxOf(at(p, 0, 0, 0, turn));
     const [x0, x1] = [-r.w / 2 - b.x0 + 0.1, r.w / 2 - b.x1 - 0.1];
@@ -1018,6 +1033,7 @@ export function inGarden(r: Recipe, uses: readonly Use[], given: Use): Use {
           (z - z0) * 0.12 +
           (Math.abs(x) < 1.4 && z < 0 ? 6 : 0) +
           (turn ? 0.5 : 0) +
+          hides(boxOf(q)) * 3 +
           (x > 0 ? 0.05 : 0);
         if (cost < least) [least, best] = [cost, q];
       }

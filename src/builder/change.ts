@@ -191,7 +191,9 @@ function onNewWall(u: Use, before: ReturnType<typeof facesOf>['walls'], after: t
       ...(has(q, 'storeys') ? { storeys: Math.max(1, Math.round(h1 / STOREY)) } : {}),
     });
   // Things at the wall's top edge stay there, the rest keep their height, and nothing is left past the edge.
-  const high = !tall && own.y1 > w0.y1 - 0.45 && own.y0 > w0.y0 + 1.5;
+  // (What is over a door or a shop window stays with it, though a low wall ends there.)
+  const over = (fit === 'over' || fit === 'board') && own.y0 < w0.y0 + 4.5;
+  const high = !tall && !over && own.y1 > w0.y1 - 0.45 && own.y0 > w0.y0 + 1.5;
   const box = shapeOf(q).box;
   let y = u.at[1] + (high ? w1.y1 - w0.y1 : 0) + (w1.y0 - w0.y0);
   if (!high && y + box.y1 > w1.y1 && y + box.y0 > w1.y0 + 0.2)

@@ -3537,7 +3537,8 @@ version 35; everything new in the state is absent until it is first used, so an 
 - *A notice for the first issue and big news only*: a month is one to three minutes, so one each time would nag.
 - *A template leads at most once in twelve issues, and trifles are dropped rather than repeated.*
 - *No jokes about the atom bomb*: that page has no small ads, no weather and a grey picture.
-- *Later issues go when an earlier save is played on.*
+- *An earlier save played on prints over the later issues as its own months close, and deletes none*: the later save they
+  belong to may be opened again. (At first they went at once, and that save had lost its papers for good.)
 
 **Festivals and match days**
 - *None is held until the mayor chooses one*, and a choice stands every year. The first is only suggested, once.
@@ -3558,8 +3559,8 @@ version 35; everything new in the state is absent until it is first used, so an 
   advisors say what an island still needs. Heavy industry wants a bridge or a seaport there.
 - *A storm keeps the boats in port*: nobody new moves in, nobody loses a home. The usual rule for a cut road would have
   emptied a quarter of an island every time.
-- *Challenges recorded before the lands join in still replay*: a run keeps only the commands the city took, so a road that
-  used to be refused and now isn't changes none of them.
+- *Challenges before week 56 refuse the long bridges they always refused* (`planRoad`'s `asItWas`). A run already on the
+  board replays either way, but one recorded now with such a bridge in it would be thrown out by a page on the old build.
 
 **The sticker book**
 - *The fourteen achievements keep their ids and meaning*; new stickers are counted by the page or read from the sim, never
@@ -3591,3 +3592,40 @@ version 35; everything new in the state is absent until it is first used, so an 
   to two years. The place tool says what a spot would pay before it is bought.
 - *Tough on the desert keeps its prices.* It looked twice as hard as the river, but over nine seeds the difference was the
   order of building: a clinic and a fire station when the advisors ask, and the two come out level.
+
+**The owner's phone** (an iPhone held sideways, played from the Home Screen)
+- *By touch, what is built is put down* and one finger moves the map again, its row still open; Upgrade and One-way stay in
+  hand, because people do several in a row.
+- *Pressing the lit choice puts it down*, but the choice that comes lit with a tool counts as chosen at its first press: a
+  new player told to tap Zones, who then taps Residential, would have put it away. Districts are left out: their panel goes
+  with the tool.
+- *Holding a building's button shows a card* (what it does, its price and upkeep, one figure, what unlocks it), and doesn't
+  pick it.
+- *The page is put back at its top before each frame's measure.* Opened from the Home Screen, iOS keeps the upright status
+  bar's height as a scroll when the phone is turned, and every press landed that far off.
+- *An iPhone claims room for its island on both sides*; only the side it is on gets it.
+
+**Safari**
+- *The Home Screen picture is built into the page* (a `data:` address): Safari's sheet fetches it as it opens, past the page's
+  service worker, and showed a letter C until it came.
+- *One page to the next by `location.replace`* (`goTo`): Safari keeps every page left behind whole, and a town opened four
+  times held a gigabyte.
+- *Sound starts as a finger lifts*, the only moment Safari allows.
+
+**The smaller download**
+- *What no first look needs is a file of its own* (`src/late/`), fetched as a city opens or behind it. A city waits for what
+  it shows at once (a war, a scenario, a festival that is on), so nobody sees a hole.
+- *The files are fetched first and imported after*, because a browser never asks again on that page for a module that didn't
+  come.
+- *What checks a friend's newspaper comes with the paper's words*: it needs every one of them. An issue that is here first
+  waits.
+
+**The leftovers**
+- *Homes emptied in the dark are lived in again if the power is back within 48 hours of it*; later they fall to ruin as
+  before. None ever filled again. Challenges before week 56 keep the old rule.
+- *A crime the police miss is still never gone back to*: trying again hourly caught 3 more of 163, and moved old cities.
+
+**Read again by somebody new** (seven faults, all real)
+- *A festival needs a road to its park.*
+- *Every brush takes its strokes' numbers from one counter* (`src/tools/strokes.ts`), so one Undo is one stroke. Not told
+  apart in the sim: a challenge's recorded undos must go on meaning what they did.

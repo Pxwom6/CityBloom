@@ -459,10 +459,11 @@ export class Game {
   ) {
     install.onChange = () => this.notify();
     this.wireLive();
-    // Each walker and car is one resident (City Life), and nobody is out twice at once.
+    // Each walker and car is one resident (City Life), and nobody is out twice at once. (The town behind the main
+    // menu has no residents to ask: they come with a city's page.)
     if (lifeReady('people'))
       renderer.traffic.who = renderer.pedestrians.who = (trip, driving) =>
-        this.life.people.setsOut(trip, driving);
+        this.life.people?.setsOut(trip, driving);
     client.onFrame((diff, perf, speed) => {
       this.world.applyFrame(diff);
       // A city with war on (M34) has the Military category in its toolbar, and the war models.

@@ -1,0 +1,88 @@
+import type { Recipe } from '../kit/recipe';
+
+/** The milk carton: a square tower with a folded top, its flat seam and its round lid. */
+const recipe: Recipe = {
+  v: 1,
+  id: 'C202-2',
+  name: 'Milk-carton tower',
+  w: 16,
+  d: 24,
+  paint: {
+    wall: 'white',
+    wall_alt: 'lagoon',
+    glass: 'steel',
+    shop_glass: 'shopglass',
+    accent: 'tomato',
+    door: 'navy',
+    awning: 'blue',
+  },
+  pieces: [
+    { p: 'ground', at: [0, 0, 0], o: { w: 16, d: 24, of: 'paving' } },
+
+    {
+      p: 'off_floors',
+      at: [0, 0, 2.5],
+      o: {
+        w: 14,
+        d: 15,
+        h: 6,
+        rows: 1,
+        pane: 3.5,
+        foot: 0.6,
+        head: 1.2,
+        band: 0.1,
+        on: 'not_front',
+        glass: 'shop_glass',
+        skin: 'accent',
+        lip: 0.6,
+        lipOut: 0.4,
+      },
+    },
+    { p: 'shopfront', at: [0, 0.1, -5], o: { w: 12.5, h: 4.25, panes: 4, door: 'middle' } },
+    { p: 'awning', at: [0, 5.1, -5], o: { w: 13, out: 1.75, stripes: 9 } },
+    {
+      p: 'off_floors',
+      at: [0, 6, 2.5],
+      o: {
+        w: 12.5,
+        d: 12.5,
+        h: 15,
+        rows: 3,
+        cols: 3,
+        colsSide: 3,
+        side: 1,
+        post: 0.6,
+        band: 1.9,
+        back: 'cards',
+        skin: 'awning',
+        top: 'none',
+      },
+    },
+    {
+      p: 'off_floors',
+      at: [0, 21, 2.5],
+      o: {
+        w: 12.5,
+        d: 12.5,
+        h: 25,
+        rows: 5,
+        cols: 3,
+        colsSide: 3,
+        side: 1,
+        post: 0.6,
+        band: 1.9,
+        back: 'none',
+        top: 'none',
+      },
+    },
+    {
+      p: 'off_carton_top',
+      at: [0, 46, 2.5],
+      o: { w: 12.5, d: 12.5, rise: 9, seam: 2.5, lid: 1.75, top: 'accent' },
+    },
+    { p: 'tree_spot', at: [5.5, 0, -10] },
+    { p: 'tree_spot', at: [-5.5, 0, -10] },
+    { p: 'planter', at: [0, 0, -10.5], o: { w: 3.5, d: 1, of: 'awning', skin: 'trim' } },
+  ],
+};
+export default recipe;

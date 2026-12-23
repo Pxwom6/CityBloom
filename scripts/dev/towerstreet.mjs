@@ -56,6 +56,17 @@ const LOW = {
   'C013-3': 4,
 };
 
+/** The same of the shopping and office towers. */
+const OFFICES = {
+  city: { C213: 8, 'C213-2': 8, 'C213-3': 7, 'C213-4': 8, 'C213-5': 7, ...all('C212', 4, 5), ...all('C211', 2, 5), ...all('C201', 2, 2), ...all('C202', 4), ...all('C203', 5) }, // prettier-ignore
+  poor: { ...all('C201', 2, 6), ...all('C202', 4, 3), ...all('C203', 5) },
+  rich: { ...all('C221', 2), ...all('C222', 4), ...all('C223', 5) },
+};
+OFFICES.show = Object.fromEntries(Object.values(OFFICES).flatMap((m) => Object.keys(m).map((id) => [id, 1])));
+/** The high streets round a downtown. */
+const HIGH_STREETS = { ...all('C101', 2), ...all('C102', 3), ...all('C103', 3), ...all('C111', 2, 2), ...all('C112', 3, 2), ...all('C113', 4, 3), ...all('C121', 2), ...all('C122', 3), ...all('C123', 3) }; // prettier-ignore
+const offices = flag('of', 'flats') === 'offices';
+
 /** Where the camera looks (from the middle of the district), from which side, how steeply and how far off. */
 const VIEWS = {
   street: { x: -40, z: 1, yaw: 1.5, pitch: 0.1, distance: 60, top: 0.02, hour: 13 },
@@ -64,6 +75,8 @@ const VIEWS = {
   avenueNight: { x: 60, z: 1, yaw: 1.57, pitch: 0.12, distance: 285, top: 0, hour: 21.5 },
   edge: { x: 0, z: 60, yaw: 0.42, pitch: 0.2, distance: 420, top: 0.1, hour: 13 },
   edgeNight: { x: 0, z: 60, yaw: 0.42, pitch: 0.2, distance: 420, top: 0.1, hour: 21.5 },
+  downtown: { x: -10, z: 20, yaw: 0.36, pitch: 0.24, distance: 430, top: 0.12, hour: 13 },
+  downtownNight: { x: -10, z: 20, yaw: 0.36, pitch: 0.24, distance: 430, top: 0.12, hour: 21.5 },
   corner: { x: 0, z: 0, yaw: 0.75, pitch: 0.2, distance: 110, top: 0.05, hour: 13 },
   picture: { x: 0, z: -70, yaw: 0.5, pitch: 0.2, distance: 330, top: 0.05, hour: 13 },
   pictureNight: { x: 0, z: -70, yaw: 0.5, pitch: 0.2, distance: 330, top: 0.05, hour: 21.5 },
@@ -161,6 +174,11 @@ try {
         const id = ids[Math.floor(k / LOOKS)];
         if (k >= 0 && k < tried.length && m.hand === id) looks.get(id).push(k % LOOKS);
       }
+      // Out of the pictures with them: all to the far corner of the map, behind the camera.
+      g.standBuildings(
+        tried.map((it) => ({ ...it, at: { x: 20, z: 2020 } })),
+        1000,
+      );
       // A small generator of its own, so a seed always gives the same streets.
       let r = Math.imul(seed, 0x9e3779b9);
       const roll = () => {
@@ -232,8 +250,8 @@ try {
       };
     },
     {
-      towers: MIXES[mix] ?? MIXES.show,
-      low: LOW,
+      towers: (offices ? OFFICES : MIXES)[mix] ?? (offices ? OFFICES : MIXES).show,
+      low: offices ? HIGH_STREETS : LOW,
       share: Number(flag('low', '0.25')),
       seed: Number(flag('seed', '1')),
     },

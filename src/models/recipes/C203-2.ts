@@ -1,0 +1,91 @@
+import type { Recipe } from '../kit/recipe';
+
+/** The ruler: a tall slab of one colour, its edge marked off from the pavement to the sky, a hole to hang it by. */
+const recipe: Recipe = {
+  v: 1,
+  id: 'C203-2',
+  name: 'Ruler tower',
+  w: 16,
+  d: 24,
+  paint: {
+    wall: 'honey',
+    wall_alt: 'cream',
+    glass: 'steel',
+    shop_glass: 'shopglass',
+    accent: 'coal',
+    door: 'navy',
+    awning: 'blue',
+    metal: 'gunmetal',
+  },
+  pieces: [
+    { p: 'ground', at: [0, 0, 0], o: { w: 16, d: 24, of: 'paving' } },
+
+    {
+      p: 'off_floors',
+      at: [0, 0, 2.5],
+      o: {
+        w: 14.5,
+        d: 16,
+        h: 6,
+        rows: 1,
+        pane: 3.5,
+        foot: 0.6,
+        head: 1.2,
+        band: 0.1,
+        on: 'not_front',
+        glass: 'shop_glass',
+        skin: 'wall_alt',
+        lip: 0.6,
+        lipOut: 0.4,
+      },
+    },
+    { p: 'shopfront', at: [0, 0.1, -5.5], o: { w: 13, h: 4.25, panes: 4, door: 'middle' } },
+    { p: 'awning', at: [0, 5.1, -5.5], o: { w: 13.5, out: 1.75, stripes: 9 } },
+    {
+      p: 'off_floors',
+      at: [0, 6, 2.5],
+      o: {
+        w: 13.5,
+        d: 10,
+        h: 86,
+        rows: 20,
+        colsSide: 2,
+        side: 1.2,
+        post: 0.6,
+        band: 1.5,
+        on: 'sides',
+        back: 'none',
+        top: 'trim',
+      },
+    },
+    {
+      p: 'off_ticks',
+      at: [6.75, 7, -2.5],
+      o: { h: 84, n: 30, short: 2.25, long: 4.75, every: 5, wide: 0.65 },
+    },
+    {
+      p: 'off_ticks',
+      at: [-6.75, 7, 7.5],
+      turn: 4,
+      o: { h: 84, n: 30, short: 2.25, long: 4.75, every: 5, wide: 0.65 },
+    },
+    {
+      p: 'off_front',
+      at: [-2.5, 6, -2.5],
+      o: { w: 8, h: 77, rows: 18, cols: 2, side: 0.8, back: 'cards', band: 1.5 },
+    },
+    {
+      p: 'off_front',
+      at: [2.5, 6, 7.5],
+      turn: 4,
+      o: { w: 8, h: 77, rows: 18, cols: 2, side: 0.8, back: 'cards', band: 1.5 },
+    },
+    { p: 'round_window', at: [-2.5, 87.5, -2.5], o: { r: 2, bars: 'none' } },
+    { p: 'round_window', at: [2.5, 87.5, 7.5], turn: 4, o: { r: 2, bars: 'none' } },
+    { p: 'air_unit', at: [-3, 92, 2.5], o: { w: 3, d: 2.5, h: 1.5 } },
+    { p: 'tree_spot', at: [5.5, 0, -10] },
+    { p: 'tree_spot', at: [-5.5, 0, -10] },
+    { p: 'planter', at: [0, 0, -10.5], o: { w: 3.5, d: 1, of: 'awning', skin: 'trim' } },
+  ],
+};
+export default recipe;

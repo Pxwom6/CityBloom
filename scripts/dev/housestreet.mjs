@@ -1,10 +1,12 @@
 // Dev (new buildings): the houses in real streets, photographed through the game: a grid of roads with houses on
 // both sides of each, mixed as a town mixes them, in the paints the game gives them.
 // Usage: node scripts/dev/housestreet.mjs outDir [--dist dist-next] [--views street,above,…] [--seed 1]
-//        [--mix poor|middling|flats|works|allworks|show] [--far 1.3] [--aim -12] [--apart 64] (metres between the
+//        [--mix poor|middling|flats|works|allworks|young|small|allsmall|show] [--far 1.3] [--aim -12] [--apart 64] (metres between the
 //        streets) [--size 1600x1000] [--port 4335] [--name street] [--from -104]
 //        [--rows "R001:0 R003-2:1/-/R012-3"]  each side of the streets by hand, in turn: a house and which of its
 //        paints; `-` leaves a side empty, `_8` leaves 8 m
+//        `--mix young` is the edge of a young town, its houses, shops and small works together; `small` and
+//        `allsmall` are the small works and farms alone, as often as they stand and one of each
 //        `--mix flats` is a street of flats, with the houses and corner shops that stand among them; tall streets
 //        want `--far` to fit in the picture, and `--aim -12` looks that many metres beyond the street
 import { chromium } from '@playwright/test';
@@ -126,6 +128,38 @@ TOWNS.allworks = Object.fromEntries(
     [d, `${d}-2`, `${d}-3`, `${d}-4`, `${d}-5`].map((id) => [id, 1]),
   ),
 );
+/** The small works and farms, as often as 22 saved cities wear them (those that none wears, once). */
+const SMALL = [
+  ['I001', 132],
+  ['I001-2', 123],
+  ['I001-3', 119],
+  ['I011', 101],
+  ['I011-2', 85],
+  ['I011-3', 110],
+  ['I013-2', 43],
+  ['I013-3', 42],
+  ['I003-2', 8],
+  ['I003-3', 7],
+  ['I012-2', 4],
+  ['I012-3', 4],
+  ['I023-3', 4],
+];
+TOWNS.small = Object.fromEntries(SMALL);
+TOWNS.allsmall = Object.fromEntries(
+  ['I001', 'I002', 'I003', 'I011', 'I012', 'I013', 'I021', 'I022', 'I023'].flatMap((d) =>
+    [d, `${d}-2`, `${d}-3`, `${d}-4`].map((id) => [id, 1]),
+  ),
+);
+/** A young town: a small works to three houses or so, and a corner shop now and then. */
+TOWNS.young = {
+  ...Object.fromEntries(Object.entries(TOWNS.poor).map(([id, n]) => [id, n * 2.2])),
+  ...TOWNS.small,
+  C001: 20,
+  'C001-2': 20,
+  'C001-3': 20,
+  C011: 12,
+  'C011-2': 12,
+};
 /** Every house once or twice, for the picture of all of them. */
 const SHOW = {
   R001: 1,

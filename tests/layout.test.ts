@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ARROW,
+  arrowAt,
   barsClass,
   besideClass,
   clearSpot,
   moreOf,
+  placeNear,
   scrollFor,
   tipShift,
   topbarFolds,
@@ -152,5 +155,98 @@ describe('a phone’s row of options', () => {
     expect(scrollFor(170, 390, 560, 0, 90)).toBe(0);
     expect(scrollFor(0, 390, 560, 480, 80)).toBe(170);
     expect(scrollFor(0, 390, 300, 200, 80)).toBe(0);
+  });
+});
+
+describe('a card beside what it asks about (the owner’s phone)', () => {
+  // An iPhone held sideways: right of the tools, under the top bar.
+  const free = { left: 176, top: 60, right: 854, bottom: 382 };
+  const size = { width: 190, height: 84 };
+  const inside = (p: { x: number; y: number }) =>
+    p.x >= free.left && p.y >= free.top && p.x + size.width <= free.right && p.y + size.height <= free.bottom;
+  const over = (p: { x: number; y: number }, s: { x: number; y: number }) =>
+    s.x > p.x && s.x < p.x + size.width && s.y > p.y && s.y < p.y + size.height;
+  const road = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Array.from({ length: 17 }, (_, k) => ({
+      x: a.x + ((b.x - a.x) * k) / 16,
+      y: a.y + ((b.y - a.y) * k) / 16,
+    }));
+
+  it('stands near the end of a road, off all of it, wherever the road runs', () => {
+    for (const [a, b] of [
+      [
+        { x: 340, y: 200 },
+        { x: 730, y: 255 },
+      ],
+      [
+        { x: 730, y: 255 },
+        { x: 340, y: 200 },
+      ],
+      [
+        { x: 500, y: 90 },
+        { x: 510, y: 370 },
+      ],
+      [
+        { x: 200, y: 370 },
+        { x: 840, y: 80 },
+      ],
+      [
+        { x: 184, y: 70 },
+        { x: 190, y: 64 },
+      ],
+    ] as const) {
+      const spots = road(a, b);
+      const p = placeNear(size, b, spots, free, []);
+      expect(inside(p)).toBe(true);
+      expect(
+        spots.filter((s) => over(p, s)),
+        JSON.stringify([a, b, p]),
+      ).toEqual([]);
+      const far = Math.hypot(
+        Math.max(p.x - b.x, 0, b.x - p.x - size.width),
+        Math.max(p.y - b.y, 0, b.y - p.y - size.height),
+      );
+      expect(far, JSON.stringify([a, b, p])).toBeLessThan(100);
+    }
+  });
+
+  it('keeps off what else stands on the map, and inside the map even where there is too little of it', () => {
+    const at = { x: 300, y: 150 };
+    const card = { left: 184, top: 64, right: 430, bottom: 200 };
+    const p = placeNear(size, at, [at], free, [card]);
+    expect(p.x >= card.right || p.y >= card.bottom || p.x + size.width <= card.left).toBe(true);
+    const tight = { left: 176, top: 60, right: 300, bottom: 120 };
+    expect(placeNear(size, at, [at], tight, [])).toEqual({ x: 176, y: 60 });
+  });
+});
+
+describe('the guide’s arrow', () => {
+  const screen = { left: 62, top: 0, right: 812, bottom: 402 };
+  /** A phone’s tools held sideways: two columns of buttons, 50 by 46. */
+  const tools = Array.from({ length: 8 }, (_, k) => ({
+    left: 66 + (k % 2) * 52,
+    right: 116 + (k % 2) * 52,
+    top: 190 + Math.floor(k / 2) * 48,
+    bottom: 236 + Math.floor(k / 2) * 48,
+  }));
+
+  it('covers no other button: above the top row, beside the outer column, and not at all in the inner one', () => {
+    for (const [k, b] of tools.entries()) {
+      const others = tools.filter((o) => o !== b);
+      const at = arrowAt(b, others, screen);
+      if (k < 2) expect(at).toMatchObject({ way: 'down', y: b.top });
+      else if (k % 2) expect(at).toMatchObject({ way: 'left', x: b.right });
+      else expect(at).toBeNull();
+    }
+  });
+
+  it('hangs under a button of the top bar, unless a card stands there', () => {
+    const b = { left: 640, right: 684, top: 8, bottom: 52 };
+    expect(arrowAt(b, [], screen)).toEqual({ x: 662, y: 52, way: 'up' });
+    const card = { left: 500, right: 800, top: 56, bottom: 200 };
+    const beside = { left: 590, right: 636, top: 8, bottom: 52 };
+    const after = { left: 688, right: 734, top: 8, bottom: 52 };
+    expect(arrowAt(b, [card, beside, after], screen)).toBeNull();
+    expect(ARROW.along).toBeGreaterThan(20);
   });
 });

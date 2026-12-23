@@ -7,6 +7,7 @@ import type { WaterReport } from '../sim/systems/waterLeisure';
 import { formatMoney, useGameUpdates } from './hooks';
 import { IconBeach, IconEraser, IconLock } from './icons';
 import { ToolButton } from './Toolbar';
+import { Brush } from './Slider';
 
 /**
  * Life on the water's own pieces of the interface (City Life, feature 4): the beach brush's button and
@@ -56,11 +57,11 @@ export function BeachButton() {
       onClick={() => game.tools.use('beach')}
       tip={{
         title: 'Beach',
-        lines: [
-          `$${BEACH.cost} for each 16 m of sand · $${upkeepHere(game.world, BEACH.upkeep)}/month to keep clean`,
-          'Paint it along a shore. It fills on warm days and empties in the rain, brings visitors, and lifts the homes and land near it. Dirty water closes it.',
-          ...(locked ? [`Unlocks at ${BEACH.unlockPopulation.toLocaleString('en-US')} residents`] : []),
-        ],
+        price: `$${BEACH.cost} for each 16 m · $${upkeepHere(game.world, BEACH.upkeep)} a month`,
+        does: 'Sand along a shore: brings visitors and lifts the homes near it. Dirty water closes it.',
+        ...(locked
+          ? { unlock: `Unlocks at ${BEACH.unlockPopulation.toLocaleString('en-US')} residents` }
+          : {}),
       }}
     >
       {locked ? <IconLock /> : <IconBeach class="shore-icon" />}
@@ -78,8 +79,8 @@ export function BeachOptions() {
     <div class="subbar panel" data-testid="beach-options">
       <ToolButton
         id="beach-paint"
-        active={t.mode === 'paint'}
-        onClick={() => t.setMode('paint')}
+        active={game.tools.activeId === 'beach' && t.mode === 'paint'}
+        onClick={() => game.tools.choose('beach', t.mode === 'paint', () => t.setMode('paint'))}
         tip={{
           title: 'Lay sand',
           lines: [
@@ -94,8 +95,8 @@ export function BeachOptions() {
       </ToolButton>
       <ToolButton
         id="beach-take"
-        active={t.mode === 'take'}
-        onClick={() => t.setMode('take')}
+        active={game.tools.activeId === 'beach' && t.mode === 'take'}
+        onClick={() => game.tools.choose('beach', t.mode === 'take', () => t.setMode('take'))}
         tip={{
           title: 'Take it up',
           lines: ['Drag over a beach to give the shore back. Nothing is paid back.'],
@@ -106,19 +107,14 @@ export function BeachOptions() {
         <span class="tool-label">Take up</span>
       </ToolButton>
       <span class="sep" />
-      <label class="brush">
-        Brush
-        <input
-          type="range"
-          data-testid="beach-brush"
-          min={BEACH.brush.min}
-          max={BEACH.brush.max}
-          step={8}
-          value={t.radius}
-          onInput={(e) => t.setRadius(Number((e.target as HTMLInputElement).value))}
-        />
-        <span>{t.radius} m</span>
-      </label>
+      <Brush
+        testid="beach-brush"
+        min={BEACH.brush.min}
+        max={BEACH.brush.max}
+        step={8}
+        value={t.radius}
+        onInput={(m) => t.setRadius(m)}
+      />
       <span class="subbar-note" data-testid="beach-note">
         {water?.beach
           ? `${(water.beach * 16).toLocaleString('en-US')} m of beach · ${formatMoney(water.upkeep)}/month`

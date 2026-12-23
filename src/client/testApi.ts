@@ -1,4 +1,4 @@
-import { TUTORIAL, TUTORIAL_EVENTS } from './tutorial';
+import { TIPS, TUTORIAL, TUTORIAL_EVENTS } from './tutorial';
 import type { PeopleReport } from './people';
 import type { PaperReport } from './paper';
 import type { StickersReport } from './stickers';
@@ -208,8 +208,16 @@ export interface TestApi {
     drawn: number;
   }>;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
+  /** Show a contextual tip, as its moment would (false: there is none by that name). */
+  showTip(id: string): boolean;
+  /** Show a milestone's card (`MILESTONES`), as the city reaching it would. */
+  celebrate(index: number): void;
+  /** Times the game was fitted to a new size of the page, and the camera's shape (width over height). */
+  getFit(): { fits: number; aspect: number };
   getTools(): {
     active: string;
+    /** Whose options are out: the active tool's, or a row left open with nothing in hand (touch). */
+    row: string;
     place: { armed: boolean; def: string; look: string | null; category: string };
   };
   /** Add a model as an import would (a base64 GLB, checked in the worker): its hash, or the problems. */
@@ -1064,10 +1072,19 @@ export function installTestApi(game: Game): TestApi {
         drawn,
       };
     },
+    showTip: (id) => {
+      const tip = TIPS.find((t) => t.id === id);
+      if (tip) game.tip = tip;
+      game.notify();
+      return !!tip;
+    },
+    celebrate: (index) => game.celebrate(index),
+    getFit: () => ({ fits: game.screenFit.fits, aspect: game.renderer.camera.aspect }),
     getTools: () => {
       const p = game.tools.place;
       return {
         active: game.tools.activeId,
+        row: game.tools.row,
         place: { armed: p.armed, def: p.def, look: p.look, category: p.category },
       };
     },

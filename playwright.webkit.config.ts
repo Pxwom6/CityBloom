@@ -20,7 +20,7 @@ export default defineConfig({
   use: {
     ...devices['Desktop Safari'],
     baseURL: `http://localhost:${PORT}${BASE}`,
-    viewport: { width: 1280, height: 860 },
+    viewport: { width: 1280, height: 800 },
   },
   webServer: [
     {

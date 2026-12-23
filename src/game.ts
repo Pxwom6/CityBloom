@@ -99,6 +99,7 @@ import { BUILD_ID, IS_TEST_BUILD } from './config';
 import { isIOS } from './client/platform';
 import { markAlive } from './client/alive';
 import { frameCap, frameDue, frameTurn } from './client/frameCap';
+import { ScreenFit, screenSize } from './client/screenSize';
 import { PageAway } from './client/pageAway';
 import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
@@ -143,6 +144,9 @@ import { REPORT_CAPS, type ReportDesync } from '../relay/reports';
 
 type Listener = () => void;
 
+/** How long a tool's hint stays after a finger's last touch (ms). */
+const TOUCH_HINT_MS = 6000;
+
 /** What photo mode's camera can ride with (M16). */
 export interface FollowTarget {
   kind: 'car' | 'walker' | 'bus' | 'vehicle';
@@ -169,7 +173,7 @@ let uiScale = 1;
 
 /** The window's width in scaled rem (pixels over 16 times the interface scale). */
 export function uiRem(): number {
-  return typeof window === 'undefined' ? 120 : window.innerWidth / (16 * uiScale);
+  return typeof window === 'undefined' ? 120 : screenSize().w / (16 * uiScale);
 }
 
 /**
@@ -179,18 +183,27 @@ export function uiRem(): number {
 function layoutUi(): void {
   const ui = document.getElementById('ui');
   if (!ui) return;
-  const rem = window.innerWidth / (16 * uiScale);
+  const { w, h } = screenSize();
+  const rem = w / (16 * uiScale);
   ui.dataset.width = widthClass(rem);
   ui.dataset.bars = barsClassWith(rem, extraTools);
   // Phones (M49): the bars and panels change shape, upright and sideways.
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  phone = phoneLayout(window.innerWidth, window.innerHeight, coarse);
+  phone = phoneLayout(w, h, coarse);
   if (phone) ui.dataset.phone = '';
   else delete ui.dataset.phone;
-  ui.dataset.orient = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
+  ui.dataset.orient = w > h ? 'landscape' : 'portrait';
+  // A finger's sizes for sliders, on tablets too.
+  ui.toggleAttribute('data-touch', coarse);
+  // Held sideways an iPhone keeps both sides clear for its camera, which is only on one: the top of the
+  // phone is at the left when it has been turned left (90). The other side is the game's to use.
+  const turned = /iPhone/.test(navigator.userAgent) ? window.orientation : undefined;
+  if (turned === 90) ui.dataset.island = 'left';
+  else if (turned === -90) ui.dataset.island = 'right';
+  else delete ui.dataset.island;
   // The menus: what stands beside them, and whether they close up.
   ui.dataset.beside = besideClass(rem, phone);
-  ui.toggleAttribute('data-short', !phone && window.innerHeight / (16 * uiScale) < SHORT_BELOW_REM);
+  ui.toggleAttribute('data-short', !phone && h / (16 * uiScale) < SHORT_BELOW_REM);
 }
 
 /** Whether the phone layout is on (M49), as last laid out. */
@@ -207,13 +220,14 @@ export function isPhone(): boolean {
 function freeMap(sheet: HTMLElement): Box {
   const box = (s: string) => document.querySelector(`#ui ${s}`)?.getBoundingClientRect();
   const r = sheet.getBoundingClientRect();
-  const upright = window.innerWidth < window.innerHeight;
+  const { w, h } = screenSize();
+  const upright = w < h;
   const over = ['.topbar', '.match-bar', ...(upright ? ['.legend'] : [])];
   const top = Math.max(0, ...over.map((s) => box(s)?.bottom ?? 0));
   const tallest = parseFloat(getComputedStyle(sheet).maxHeight) || r.height;
   return upright
-    ? { left: 0, right: window.innerWidth, top, bottom: Math.min(r.top, r.bottom - tallest) }
-    : { left: box('.phone-bar')?.right ?? 0, right: r.left, top, bottom: window.innerHeight };
+    ? { left: 0, right: w, top, bottom: Math.min(r.top, r.bottom - tallest) }
+    : { left: box('.phone-bar')?.right ?? 0, right: r.left, top, bottom: h };
 }
 
 /** Toolbar buttons beyond a peaceful city's (M34: the Military category with war on). */
@@ -225,7 +239,11 @@ export function setExtraTools(n: number): void {
   extraTools = n;
   layoutUi();
 }
-if (typeof window !== 'undefined') window.addEventListener('resize', layoutUi);
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', layoutUi);
+  // (Turned from one side straight over to the other, the window keeps its size.)
+  window.addEventListener('orientationchange', layoutUi);
+}
 
 /** Interface size: the UI root scales with a CSS variable (see main.css). */
 export function applyUiScale(scale: number): void {
@@ -305,6 +323,7 @@ export class Game {
   frameSamples: number[] | null = null;
   debugOpen = false;
   hint: ToolHint | null = null;
+  private hintTimer: ReturnType<typeof setTimeout> | null = null;
   /** A tool's question before it acts (P2), shown at the pointer with its two buttons. */
   question: ToolQuestion | null = null;
   /** The kind of pointer last pressed on the map: 'mouse', 'touch' or 'pen' (M49: touch confirms costs). */
@@ -351,9 +370,18 @@ export class Game {
   scenarioBrief = false;
   /** How the scenario ended, shown until the player carries on. */
   scenarioEnd: { won: boolean; stars: number; reason: string; months: number; rules?: string } | null = null;
+  /**
+   * Keeps what is drawn and laid out to the size on show, whatever the browser said and when: checked before
+   * every frame (`main.ts`). Anything else that goes by the window's size hears of it as a `resize`.
+   */
+  readonly screenFit: ScreenFit = new ScreenFit(() => {
+    layoutUi();
+    this.renderer.resize();
+    window.dispatchEvent(new Event('resize'));
+    this.notify();
+  });
   /** Milestone being celebrated (index into MILESTONES), if any. */
   celebration: number | null = null;
-  private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
   /** Street and neighbourhood names, and their labels on the map. */
   readonly names: StreetNames;
   readonly labels: StreetLabels;
@@ -1754,6 +1782,8 @@ export class Game {
     const was = this.panel;
     this.panel = p;
     this.panelBefore = was;
+    // (The zone tool's hint lay across the budget's title.)
+    if (p) this.setHint(null);
     // Watching a friend's battle lasts as long as its map is open.
     if (was === 'battleMap' && p !== 'battleMap') this.live.unwatch();
     if (p) this.oneSheet('panel');
@@ -1764,8 +1794,8 @@ export class Game {
   openPopup(p: Popup | null): void {
     if (this.popup === p) return;
     this.popup = p;
-    // The last tool's hint would float over a phone's sheet.
-    if (p === 'build' || p === 'tools') this.setHint(null);
+    // The last tool's hint would float over what opened.
+    if (p) this.setHint(null);
     if (p && BAR_SHEETS.has(p)) this.oneSheet('bar');
     this.drawNow();
   }
@@ -1936,7 +1966,10 @@ export class Game {
       sel = { ...sel, on: { x, z, type, name } };
     }
     this.selected = sel;
-    if (sel) this.oneSheet('card');
+    if (sel) {
+      this.setHint(null);
+      this.oneSheet('card');
+    }
     let rect: { x: number; z: number; hw: number; hd: number; angle: number } | null = null;
     // A selected car shows its whole route; a selected depot shows its bus loop.
     const car =
@@ -1998,7 +2031,9 @@ export class Game {
   toast(text: string, tone: 'info' | 'ok' | 'bad' = 'info', ms = 3500, at?: { x: number; z: number }): void {
     if (touchScreen()) text = touchWords(text);
     const id = this.toastId++;
-    this.toasts = [...this.toasts, { id, text, tone, at }].slice(-4);
+    // (The same words again take the place of the first: two of them side by side say nothing more.)
+    const others = this.toasts.filter((t) => t.text !== text || t.tone !== tone);
+    this.toasts = [...others, { id, text, tone, at }].slice(-4);
     this.notify();
     setTimeout(() => {
       this.toasts = this.toasts.filter((t) => t.id !== id);
@@ -2544,11 +2579,9 @@ export class Game {
     this.lastAdviceKeys = keys;
   }
 
-  /** Show the milestone banner for a while. */
+  /** A milestone to show: its card waits for room, then stays a while (`MilestoneBanner`). */
   celebrate(index: number): void {
     this.celebration = index;
-    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
-    this.celebrationTimer = setTimeout(() => this.dismissCelebration(), 9000);
     this.audio?.play('fanfare');
     this.notify();
   }
@@ -2732,6 +2765,8 @@ export class Game {
     // A new city founded from anywhere but the friends screen is the player's own (F4).
     if (s === 'newGame' && this.screen !== 'friends') this.forgetFriendsChoice();
     if (this.mode === 'play' && this.screens.length === 0) {
+      // (On a phone what was being said lay across the menu's buttons. All of it is in Notifications.)
+      if (isPhone()) this.toasts = [];
       if (!this.net) {
         this.speedBeforeMenu = this.speed;
         this.setSpeed(0);
@@ -2782,6 +2817,8 @@ export class Game {
     this.life.save(add);
     // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
     add.city = this.city.id;
+    // For its picture in the lists: a desert town isn't drawn in a meadow.
+    add.climate = this.world.stats.weather.climate;
     return add;
   }
 
@@ -3264,7 +3301,15 @@ export class Game {
   setHint(h: ToolHint | null): void {
     if (!h && !this.hint) return;
     // The tools' words are a mouse's: a finger reads them as taps (phase 6 end).
-    this.hint = h && touchScreen() ? { ...h, text: touchWords(h.text) } : h;
+    const shown = h && touchScreen() ? { ...h, text: touchWords(h.text) } : h;
+    this.hint = shown;
+    // A finger has no pointer to take off the map: what it left to read goes by itself.
+    if (this.hintTimer) clearTimeout(this.hintTimer);
+    this.hintTimer = null;
+    if (shown && this.pointerType === 'touch')
+      this.hintTimer = setTimeout(() => {
+        if (this.hint === shown) this.setHint(null);
+      }, TOUCH_HINT_MS);
     this.notify();
   }
 

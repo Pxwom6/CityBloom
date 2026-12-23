@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import type { ClientWorld } from '../src/client/world';
-import type { Disaster } from '../src/sim/systems/disasters';
+import { impactTick, type Disaster } from '../src/sim/systems/disasters';
 import { Calm, LIGHTNING, strikeFlash } from '../src/render/calm';
 import { DisasterRenderer } from '../src/render/disasters';
 import { WeatherRenderer, type WeatherLook } from '../src/render/weather';
@@ -29,6 +29,24 @@ function city(active: Disaster[] = []) {
     netState: { segments: new Map(), nodes: new Map() },
   } as unknown as ClientWorld;
 }
+
+describe('a meteor’s fire in the sky', () => {
+  // With none about, its trail stood over the map's corner: a column of red dots, a pixel each.
+  const lit = (active: Disaster[], tick: number) => {
+    const fx = new DisasterRenderer(city(active), new Calm(() => false));
+    fx.update(1 / 60, tick, 800);
+    return fx.group.children.filter((c) => c.name.startsWith('meteor') && c.visible).map((c) => c.name);
+  };
+  it('is drawn while one falls, and flashes as it lands, and otherwise not at all', () => {
+    const meteor = { ...quake, kind: 'meteor', start: 0, end: 200 } as Disaster;
+    const hit = impactTick(meteor);
+    expect(lit([], 10)).toEqual([]);
+    expect(lit([quake], 10)).toEqual([]);
+    expect(lit([meteor], hit - 5)).toEqual(['meteor']);
+    expect(lit([meteor], hit + 1)).toEqual(['meteor-flash']);
+    expect(lit([meteor], hit + 20)).toEqual([]);
+  });
+});
 
 describe('how much the picture may shake', () => {
   /** An earthquake's shake over a second of frames, the city's clock at `tick(frame)`. */

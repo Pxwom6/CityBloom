@@ -1,5 +1,5 @@
 import { isPhone, type Game, type MenuSub } from '../../game';
-import type { ComponentChildren, JSX } from 'preact';
+import type { ComponentChild, ComponentChildren, JSX } from 'preact';
 import { ChallengeMenuCard, weekName } from './ChallengeCard';
 import { formatInvite, INVITE_INPUT_MAX, inviteProblem, parseInvite } from '../../../relay/protocol';
 import {
@@ -470,7 +470,7 @@ export function MainMenu() {
           <Place to="create" />
         </nav>
       )}
-      <ReportsNotice />
+      <ReportsNotice then={fresh && !sub && game.install.apart ? <ApartNotice /> : null} />
       {!sub && <ChallengeMenuCard />}
       <footer class="mm-foot" data-testid="shell-foot">
         <InstallSteps open={installing} />
@@ -502,20 +502,41 @@ export function MainMenu() {
 
 /**
  * The one sentence about crash reports (M41), shown the first time the main menu opens after the
- * update that brought them (and to every new player once): what is sent, and where the switch is.
+ * update that brought them (and to every new player once): what is sent, and where the switch is. `then` has
+ * its place once it is read.
  */
-function ReportsNotice() {
+function ReportsNotice(p: { then: ComponentChild }) {
   const game = useGame();
   const [shown] = useState(() => !game.settings.reportsNotice);
   const [open, setOpen] = useState(shown);
   useEffect(() => {
     if (shown) game.updateSettings({ reportsNotice: true });
   }, []);
-  if (!open) return null;
+  if (!open) return <>{p.then}</>;
   return (
     <div class="mm-notice" data-testid="reports-notice">
       <p>{REPORTS_NOTICE}</p>
       <button data-testid="reports-notice-ok" onClick={() => setOpen(false)}>
+        OK
+      </button>
+    </div>
+  );
+}
+
+/**
+ * In Safari's installed app with nothing saved: a player who made a city before installing sees a menu without
+ * it, and thinks it gone. It goes for good with the first city here.
+ */
+function ApartNotice() {
+  const [open, setOpen] = useState(true);
+  if (!open) return null;
+  return (
+    <div class="mm-notice" data-testid="apart-notice">
+      <p>
+        <b>Made a city in Safari?</b> It’s safe, and still there: apps keep their own. Export it from Safari’s
+        Load city, then Import it from this one.
+      </p>
+      <button data-testid="apart-notice-ok" onClick={() => setOpen(false)}>
         OK
       </button>
     </div>

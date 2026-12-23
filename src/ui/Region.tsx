@@ -23,6 +23,7 @@ import { Segmented } from './Shell';
 import type { SupplyBalance, UtilityBalance } from '../sim/systems/utilities';
 import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGameUpdates } from './hooks';
+import { Slider } from './Slider';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import { regionRejoin } from '../client/profile';
@@ -232,15 +233,14 @@ function DealRow(props: { n: N; res: DealResource; dir: DealDirection }) {
         </div>
       )}
       <div class="region-deal-set">
-        <input
-          type="range"
+        <Slider
           min={0}
           max={cap}
           step={1}
           value={value}
-          aria-label={`${dir === 'buy' ? 'Buy' : 'Sell'} how much ${WHAT[res]}`}
-          data-testid={`${id}-amount`}
-          onInput={(e) => setWant(Number((e.target as HTMLInputElement).value))}
+          label={`${dir === 'buy' ? 'Buy' : 'Sell'} how much ${WHAT[res]}`}
+          testid={`${id}-amount`}
+          onInput={setWant}
         />
         <span class="region-deal-value">{amount(res, value)}</span>
         <button class="btn small" data-testid={`${id}-sign`} disabled={value <= 0} onClick={() => act(value)}>

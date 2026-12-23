@@ -1,4 +1,4 @@
-import { Group, type Object3D } from 'three';
+import { Group, type Camera, type Object3D } from 'three';
 import { Later } from '../client/later';
 import type { Quality } from '../client/settings';
 import type { ClientWorld } from '../client/world';
@@ -52,6 +52,11 @@ export class FestivalShow {
   /** The stadium's boards, drawn over the picture. */
   get signs(): Object3D[] {
     return this.effects ? [this.effects.match.signs] : [];
+  }
+
+  /** Does the match's scoreboard cover this spot of the picture? */
+  boardOver(nx: number, ny: number, camera: Camera): boolean {
+    return this.effects?.match.boardOver(nx, ny, camera) ?? false;
   }
 
   /** Did the closed streets change since this was last asked? */

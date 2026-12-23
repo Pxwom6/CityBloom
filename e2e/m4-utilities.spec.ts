@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -26,7 +27,7 @@ test('M4: utilities placed through the UI supply the town; cutting power visibly
   // Place a coal plant beside the avenue by clicking through the real toolbar.
   await page.getByTestId('tool-power').click();
   await expect(page.getByTestId('place-options')).toBeVisible();
-  await page.getByTestId('place-coal').click();
+  await choose(page, 'place-coal');
   const civicsBefore = (await state(page)).civics;
   let placed = false;
   for (const [x, dz] of [

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openGame, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 const screen = (page: Page, x: number, z: number) =>
   page.evaluate(([x, z]) => window.__game!.worldToScreen(x!, z!), [x, z]);
@@ -54,7 +55,7 @@ test('P10: a street keeps its name when another street cuts it, through undo, re
 
   // A street from the highway, dragged out; click it for its name.
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   const s0 = await state(page);
   await drag(page, [24, cz], [300, cz]);
   await expect.poll(async () => (await state(page)).segments).toBe(s0.segments + 1);
@@ -65,7 +66,7 @@ test('P10: a street keeps its name when another street cuts it, through undo, re
 
   // A second street drawn across its middle cuts it into two.
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   const s1 = await state(page);
   await drag(page, [170, cz - 160], [170, cz + 170]);
   await expect.poll(async () => (await state(page)).segments).toBe(s1.segments + 3);

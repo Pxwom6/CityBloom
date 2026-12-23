@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openGame, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -30,7 +31,7 @@ test('M1: build straight, curved and crossing roads off the highway and zone the
   // Straight street by dragging from the highway connection.
   await page.getByTestId('tool-road').click();
   await expect(page.getByTestId('road-options')).toBeVisible();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   let a = await screen(page, 24, cz);
   let b = await screen(page, 300, cz);
   await page.mouse.move(a.x, a.y);
@@ -59,7 +60,7 @@ test('M1: build straight, curved and crossing roads off the highway and zone the
 
   // Crossing avenue: splits the first street into a 4-way junction.
   await page.getByTestId('mode-straight').click();
-  await page.getByTestId('road-avenue').click();
+  await choose(page, 'road-avenue');
   a = await screen(page, 170, cz - 160);
   b = await screen(page, 170, cz + 170);
   await page.mouse.move(a.x, a.y);
@@ -70,7 +71,7 @@ test('M1: build straight, curved and crossing roads off the highway and zone the
   await waitFor(page, (s) => s.segments === s2.segments + 3, 'crossing avenue built and split');
 
   // Free-form dirt road.
-  await page.getByTestId('road-dirt').click();
+  await choose(page, 'road-dirt');
   await page.getByTestId('mode-free').click();
   const path: [number, number][] = [
     [240, cz + 40],
@@ -91,21 +92,21 @@ test('M1: build straight, curved and crossing roads off the highway and zone the
 
   // Zone with the brush along both sides of the first street.
   await page.getByTestId('tool-zone').click();
-  await page.getByTestId('zone-R').click();
+  await choose(page, 'zone-R');
   a = await screen(page, 40, cz + 30);
   b = await screen(page, 150, cz + 30);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 6 });
   await page.mouse.up();
-  await page.getByTestId('zone-C').click();
+  await choose(page, 'zone-C');
   a = await screen(page, 190, cz - 30);
   b = await screen(page, 290, cz - 30);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 6 });
   await page.mouse.up();
-  await page.getByTestId('zone-I').click();
+  await choose(page, 'zone-I');
   const shiftAt = await screen(page, 400, cz + 30);
   await page.keyboard.down('Shift');
   await page.mouse.click(shiftAt.x, shiftAt.y);

@@ -90,7 +90,7 @@ export class TerrainTool implements Tool {
     this.mode = m;
     this.preview = null;
     this.game.notify();
-    if (this.pointer) this.pointerMove(this.pointer);
+    if (this.pointer && this.game.tools.active === this) this.pointerMove(this.pointer);
   }
 
   private stop(): void {
@@ -214,6 +214,7 @@ export class TerrainTool implements Tool {
       text: `${name}: this stroke costs ${money(pre.cost)}.`,
       yes: 'Do it',
       no: 'Cancel',
+      about: path,
       onYes: () => {
         this.asked = null;
         void this.game.dispatch(cmd).then((r) => {

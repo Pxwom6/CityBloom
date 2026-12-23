@@ -244,7 +244,7 @@ export function SaveScreen() {
     if (await saveFromScreen(game, slot, name)) refresh();
   };
   const { cityName, population, tick } = game.world.stats;
-  const now = { cityName, population, tick };
+  const now = { cityName, population, tick, climate: game.world.stats.weather.climate };
   const others = slots?.filter((s) => !isAutosave(s.slot)) ?? null;
   return (
     <MenuScreen
@@ -385,7 +385,9 @@ export function LoadScreen() {
           </Empty>
         ) : (
           <Empty icon={FirstCity} title="Your first city starts here">
-            It saves itself as you play, and waits for you here.
+            {game.install.apart
+              ? 'Cities made in Safari stay in Safari: Export one there, then Import it here.'
+              : 'It saves itself as you play, and waits for you here.'}
             <button class="mbtn primary" data-testid="load-first" onClick={() => game.openScreen('newGame')}>
               Start a city
             </button>

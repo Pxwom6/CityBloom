@@ -15,7 +15,7 @@ import type { ClientWorld } from './world';
 /** How long it waits for the player to let go of the map (ms), looking this often. */
 const PATIENCE_MS = 20_000;
 const LOOK_MS = 250;
-/** How long it waits for two shells to be open at once over a festival (ms). */
+/** How long it waits for two shells to be open at once over a festival (ms the rockets are going up). */
 const SHELLS_MS = 4000;
 /** Daylight it likes: morning, early afternoon, late afternoon. */
 const HOURS = [9.5, 13.5, 16];
@@ -54,6 +54,14 @@ const steady = (game: Game): boolean => {
   );
 };
 
+/**
+ * Is there enough in the sky for a picture of fireworks: `bloom` shells open, after waiting `ran` ms with the clock
+ * running? (Paused, the rockets hang where they are: a player who stopped to look at them got a front page of an
+ * empty sky.)
+ */
+export const skyReady = (bloom: number, ran: number): boolean =>
+  ran > SHELLS_MS || bloom >= (ran > SHELLS_MS / 3 ? 1 : 2);
+
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -70,15 +78,18 @@ export async function photograph(
   turn: number,
 ): Promise<{ blob: Blob; ms: number } | null> {
   const from = performance.now();
+  let last = from;
+  let ran = 0;
   // (Looked at again once the frame has come: the player may have taken hold of the map meanwhile.)
   for (;;) {
     if (steady(game)) await nextFrame();
-    const waited = performance.now() - from;
-    const { bloom } = game.renderer.life.festivals;
-    const shells = !item.sky || waited > SHELLS_MS || bloom >= (waited > SHELLS_MS / 3 ? 1 : 2);
-    if (steady(game) && shells) break;
-    if (waited > PATIENCE_MS) return null;
-    await wait(item.sky ? 60 : LOOK_MS);
+    const now = performance.now();
+    const { moving } = game.renderer.calm;
+    if (moving) ran += now - last;
+    last = now;
+    if (steady(game) && (!item.sky || skyReady(game.renderer.life.festivals.bloom, ran))) break;
+    if (now - from > PATIENCE_MS) return null;
+    await wait(item.sky && moving ? 60 : LOOK_MS);
   }
   const { width, height } = PAPER.picture;
   const c = (canvas ??= makeCanvas(width, height));

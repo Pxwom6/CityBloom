@@ -1,3 +1,4 @@
+import { touchScreen } from '../client/touchWords';
 import { HomePeople, TripPerson } from './People';
 import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
@@ -15,6 +16,7 @@ import { formatNumber, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
 import { modKey } from '../client/platform';
+import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
 import { whyEmpty } from '../client/whyEmpty';
 import { calendarSpan } from '../sim/time';
@@ -143,7 +145,12 @@ function BulldozeButton(props: {
         {modKey('Z')}) brings it back.
       </p>
       <div class="actions">
-        <button class="btn" data-testid="bulldoze-cancel" onClick={() => setAsking(false)} autoFocus>
+        <button
+          class="btn"
+          data-testid="bulldoze-cancel"
+          onClick={() => setAsking(false)}
+          autoFocus={!touchScreen()}
+        >
           Keep it
         </button>
         <button class="btn danger" data-testid="bulldoze-yes" onClick={props.onConfirm}>
@@ -640,23 +647,6 @@ function needsOf(factors: BuildingDetails['factors']): string[] {
   return out;
 }
 
-const PURPOSE: Record<string, [string, string]> = {
-  work: ['Commuter', 'Driving to work'],
-  shop: ['Shopper', 'Off to the shops'],
-  freight: ['Delivery truck', 'Taking goods from industry to a shop'],
-  export: ['Export truck', 'Taking goods out to the region'],
-  import: ['Import truck', 'Bringing goods in from the region'],
-  incommute: ['Commuter from out of town', 'Driving in from a neighbouring town to work'],
-  outcommute: ['Commuter', 'Driving out to work in a neighbouring town'],
-  regionshop: ['Shopper from out of town', 'Driving in from a neighbouring town to the shops'],
-  visit: ['Visitor', 'Off to see the sights'],
-};
-
-const WALKING: Record<string, [string, string]> = {
-  work: ['Pedestrian', 'Walking to work'],
-  shop: ['Pedestrian', 'Walking to the shops'],
-};
-
 /** A clicked car or walker: where it's going and why (a real trip from the sim's assignment). */
 function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) {
   const game = useGameUpdates(300);
@@ -685,30 +675,28 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
         <TripPerson kind={walker ? 'walker' : 'car'} id={id} />
       </aside>
     );
-  const byRail = !walker && game.world.civics.get(car.trip.to)?.def === 'railfreight';
-  const bySea = !walker && game.world.civics.get(car.trip.to)?.def === 'seaport';
-  // Goods cross on the ferry in vans (City Life).
-  const van = !walker && car.trip.ferry;
-  const [title, what] =
-    van && ['freight', 'export', 'import'].includes(car.trip.purpose)
-      ? ['Delivery van', 'Taking goods between the town and its shops']
-      : bySea
-        ? car.trip.purpose === 'export'
-          ? ['Export truck', 'Taking goods to the seaport, to go on by ship']
-          : ['Import truck', 'Bringing goods off a ship at the seaport']
-        : byRail
-          ? car.trip.purpose === 'export'
-            ? ['Export truck', 'Taking goods to the rail freight terminal, to go on by train']
-            : ['Import truck', 'Bringing goods off the train at the rail freight terminal']
-          : car.trip.purpose === 'event'
-            ? guestWords(game, car.trip, walker, car.legs[0] !== car.trip.legs[0])
-            : ((walker ? WALKING : PURPOSE)[car.trip.purpose] ?? ['Vehicle', '']);
+  const end = walker ? undefined : game.world.civics.get(car.trip.to)?.def;
   const forward = car.legs[0] === car.trip.legs[0];
+  const [title, what] =
+    car.trip.purpose === 'event'
+      ? guestWords(game, car.trip, walker, !forward)
+      : tripWords(car.trip.purpose, {
+          walker,
+          back: !forward,
+          // (Goods cross on the ferry in vans, City Life.)
+          by:
+            !walker && car.trip.ferry
+              ? 'van'
+              : end === 'seaport'
+                ? 'sea'
+                : end === 'railfreight'
+                  ? 'rail'
+                  : null,
+        });
   // (Over the water by ferry, City Life: this is the drive or the walk at one end of it.)
   const pier = car.trip.ferry && (forward === (car.trip.ferry === 'to') ? 'to' : 'off');
   const afloat = pier === 'to' ? ', and catching the ferry' : pier === 'off' ? ', off the ferry' : '';
   const [from, to] = forward ? [car.trip.from, car.trip.to] : [car.trip.to, car.trip.from];
-  const home = (car.trip.purpose === 'work' || car.trip.purpose === 'outcommute') && !forward;
   const leg = car.legs[car.leg];
   const seg = leg ? game.world.netState.segments.get(leg.seg) : undefined;
   const vc = leg ? game.world.segVC(leg.seg, 1) : 0;
@@ -719,7 +707,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
         <div>
           <h2>{title}</h2>
           <div class="sub">
-            {home ? (walker ? 'Walking home from work' : 'Heading home from work') : what}
+            {what}
             {afloat}
           </div>
         </div>

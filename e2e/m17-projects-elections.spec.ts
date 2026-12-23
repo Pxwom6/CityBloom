@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 const screen = (page: Page, x: number, z: number) =>
@@ -76,7 +77,7 @@ test('M17: a big project is placed from the toolbar and built stage by stage; an
   await page.getByTestId('place-launchsite').hover();
   await expect(page.getByRole('tooltip')).toContainText('✗');
   await shot(page, 'm17-projects-toolbar');
-  await page.getByTestId('place-stadium').click();
+  await choose(page, 'place-stadium');
   // The placement hint names the first stage's price and the total.
   for (const [x, z] of [
     [420, az - 70],

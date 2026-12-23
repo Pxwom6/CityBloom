@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -157,7 +158,7 @@ test('M6: upgrade a road, run buses, click a car and cross the river', async ({ 
 
   // Upgrade a side street to an avenue through the road tool.
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-avenue').click();
+  await choose(page, 'road-avenue');
   await page.getByTestId('mode-upgrade').click();
   const target = await page.evaluate((cz) => window.__game!.segmentAt(216, cz - 120), cz);
   expect(target!.type).toBe('street');
@@ -172,7 +173,7 @@ test('M6: upgrade a road, run buses, click a car and cross the river', async ({ 
   // A bus depot and stops, placed through the Transit category.
   await page.getByTestId('tool-transit').click();
   await expect(page.getByTestId('place-options')).toBeVisible();
-  await page.getByTestId('place-busdepot').click();
+  await choose(page, 'place-busdepot');
   let placed = false;
   for (const [x, dz] of [
     [330, 45],
@@ -191,7 +192,7 @@ test('M6: upgrade a road, run buses, click a car and cross the river', async ({ 
     }
   }
   expect(placed).toBe(true);
-  await page.getByTestId('place-busstop').click();
+  await choose(page, 'place-busstop');
   for (const [x, dz] of [
     [120, -80],
     [216, -60],

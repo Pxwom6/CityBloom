@@ -323,7 +323,8 @@ function drawPage(
   write(['Printed in Citybloom'], W - M, strip + 14, 24, 30, 'right');
 }
 
-function drawPicture(
+/** The front page's picture in its place, or a drawing where there is none; a solemn page's is grey. */
+export function drawPicture(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | null,
   x: number,
@@ -332,7 +333,7 @@ function drawPicture(
   h: number,
   stuck: boolean,
   solemn: boolean,
-  c: Clothes,
+  c: Pick<Clothes, 'soft' | 'body'>,
 ): void {
   ctx.save();
   if (stuck) {
@@ -355,11 +356,19 @@ function drawPicture(
     // The middle of the picture, cut to the shape there is.
     const scale = Math.max(pw / img.width, ph / img.height);
     const [sw, sh] = [pw / scale, ph / scale];
-    // (Safari's canvas has no filters: there the picture keeps its own colours, but for the warm wash.)
+    // (Safari's canvas has no filters: there an everyday picture keeps its own colours, but for the warm
+    // wash, and a solemn one has its colour taken out by a grey laid over it.)
+    const filters = typeof (ctx as { filter?: string }).filter === 'string';
     ctx.filter = solemn ? 'grayscale(1) sepia(0.12)' : 'saturate(0.92) contrast(1.03) brightness(1.06)';
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, px, py, pw, ph);
     ctx.filter = 'none';
+    if (solemn && !filters) {
+      ctx.globalCompositeOperation = 'saturation';
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(px, py, pw, ph);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     ctx.fillStyle = 'rgba(150,110,50,0.07)';
     ctx.fillRect(px, py, pw, ph);
   } else {

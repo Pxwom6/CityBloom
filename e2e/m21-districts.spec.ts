@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { shot, watchErrors } from './helpers';
-import { yesIfAsked } from './ui';
+import { choose, yesIfAsked } from './ui';
 
 const screen = (page: Page, x: number, z: number) =>
   page.evaluate(([x, z]) => window.__game!.worldToScreen(x!, z!), [x, z]);
@@ -165,7 +165,7 @@ test('M21: Market Town: paint and name districts, a heavy-traffic ban on Old Mar
   await page.getByTestId('tool-road').click();
   // (The districts panel closes with its tool: the back road starts where it was.)
   await expect(page.getByTestId('districts-panel')).toHaveCount(0);
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   await page.evaluate((p) => window.__game!.setCamera(p), {
     x: X(280),
     z: Z(110),

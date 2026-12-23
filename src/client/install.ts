@@ -72,6 +72,17 @@ export class AppInstall {
     });
   }
 
+  /**
+   * The installed app of a browser that keeps an app's saves apart from its own tabs' (Safari: a Home Screen
+   * app, and one in a Mac's Dock): a city made before installing isn't here, and nothing is wrong.
+   */
+  get apart(): boolean {
+    const { navigator } = this.host;
+    const way = safariWay(navigator);
+    // (On an iPhone every browser's is.)
+    return runningInstalled(this.host) && (way === 'ios' || way === 'mac-safari');
+  }
+
   /** How the menu's Install button works here, or null to leave it out. */
   get way(): InstallWay {
     if (this.installed) return null;

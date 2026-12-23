@@ -74,6 +74,19 @@ describe('installing as an app', () => {
     expect(runningInstalled(new FakeHost(UA.winChrome))).toBe(false);
   });
 
+  it('knows an installed app whose cities are apart from the browser’s: Safari’s, on a phone or in a Dock', () => {
+    const apart = (ua: string, modes: string[], extra = {}) =>
+      new AppInstall(new FakeHost(ua, modes, extra)).apart;
+    expect(apart(UA.iphoneSafari, [], { standalone: true })).toBe(true);
+    expect(apart(UA.iphoneSafari, ['standalone'])).toBe(true);
+    expect(apart(UA.macSafari17, ['standalone'])).toBe(true);
+    // In a tab they are the tab's own; Chrome's and Edge's apps share the browser's.
+    expect(apart(UA.iphoneSafari, [])).toBe(false);
+    expect(apart(UA.macSafari17, [])).toBe(false);
+    expect(apart(UA.winChrome, ['standalone'])).toBe(false);
+    expect(apart(UA.macEdge, ['standalone'])).toBe(false);
+  });
+
   it("keeps Chrome's offer for the menu, shows the browser's dialog once, and hides when installed", async () => {
     const host = new FakeHost(UA.winChrome);
     const install = new AppInstall(host);

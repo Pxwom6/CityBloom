@@ -2,8 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadRecipes } from '../scripts/kit/recipes';
-import { loadWide, problemsOf } from '../scripts/kit/wide';
-import { readSkylines, skylineOf } from '../scripts/lib/designPipeline';
+import { readSkylines, SKYLINE_LEAST, SKYLINE_SHARE, skylineOf } from '../scripts/lib/designPipeline';
 import { MODELS_DIR, NEXT_MODELS_DIR, readBudgets } from '../scripts/lib/modelPipeline';
 import { CIVIC } from '../src/data/civic';
 import { bakeModel } from '../src/models/bake';
@@ -13,7 +12,7 @@ import { makeDesign } from '../src/models/kit/design';
 import { levelParts } from '../src/models/kit/distance';
 import { recipeGlb } from '../src/models/kit/glb';
 import { PIECES } from '../src/models/kit/pieces';
-import { buildRecipe, RECIPE_LIMITS, type Recipe } from '../src/models/kit/recipe';
+import { buildRecipe, type Recipe } from '../src/models/kit/recipe';
 import { targetOf } from '../src/models/spec';
 import { clearPlace } from '../src/render/assets/handmade';
 import { annexPlace } from '../src/render/assets/registry';
@@ -28,12 +27,10 @@ const WATER = ['pump', 'riverpump', 'outflow', 'treatment', 'septic'];
 const WASTE = ['landfill', 'recycling', 'incinerator'];
 const PLACED = [...POWER, ...WATER, ...WASTE];
 const ALL = [...PLACED, 'annex-garbageTruck'];
-const WIDE = ['helioarray', 'nuclear'];
 
 const budgets = readBudgets('.');
 const was = readSkylines('.');
-const wide = (await loadWide()).filter((r) => ALL.includes(r.id));
-const recipes = [...(await loadRecipes()), ...wide].filter((r) => ALL.includes(r.id));
+const recipes = (await loadRecipes()).filter((r) => ALL.includes(r.id));
 const byId = new Map(recipes.map((r) => [r.id, r]));
 const designOf = (r: Recipe) => {
   const t = targetOf(r.id)!;
@@ -85,14 +82,13 @@ describe('the works that bring light and water and take rubbish away', () => {
       }
       expect(report.triangles).toBeLessThanOrEqual(budgets.get(r.id)!);
       const { sky } = bakeModel(old.file!, old.report).counts;
-      expect(designOf(r).counts.sky).toBeLessThanOrEqual(Math.max(40, sky * 1.3));
+      expect(designOf(r).counts.sky).toBeLessThanOrEqual(Math.max(SKYLINE_LEAST, sky * SKYLINE_SHARE));
     });
 
-  it('keep the two too wide for a recipe of today apart, their files made all the same', () => {
-    expect(wide.map((r) => r.id)).toEqual(WIDE);
-    for (const r of wide) {
-      expect(Math.max(r.w, r.d), r.id).toBeGreaterThan(RECIPE_LIMITS.side);
-      expect(problemsOf(r)).toEqual([]);
+  it('fill the widest of their sites with a few kilobytes, their files the recipes’ own', () => {
+    for (const id of ['helioarray', 'nuclear']) {
+      const r = byId.get(id)!;
+      expect(Math.max(r.w, r.d), r.id).toBeGreaterThan(48);
       expect(JSON.stringify(r).length).toBeLessThan(16_000);
       const file = readFileSync(join(NEXT_MODELS_DIR, `${r.id}.glb`));
       expect(Buffer.from(recipeGlb(r)).equals(file), r.id).toBe(true);
@@ -197,11 +193,16 @@ describe('the works that bring light and water and take rubbish away', () => {
     expect(lit('incinerator', /lobby/).length).toBeGreaterThan(1);
     for (const id of ['coal', 'incinerator'])
       expect(lit(id, /lobby|door|storefront/).length, id).toBeGreaterThan(0);
-    // What is lit close up is lit from afar: one pane at every distance, never a stand-in lit or dark on its own.
-    for (const r of recipes)
-      for (const p of levelParts(r))
-        if ((p.role === 'glass' || p.role === 'shop_glass') && p.name !== 'solar_panel')
-          expect(p.on === undefined || p.on & TRI_NEAR, `${r.id}: ${p.name}`).toBeTruthy();
+    // What is lit close up is lit from afar: one pane at every distance, or a face from afar that is the same
+    // window (and so has the same light: `unit`), never a stand-in lit or dark on its own.
+    for (const r of recipes) {
+      const panes = levelParts(r).filter((p) => p.role === 'glass' || p.role === 'shop_glass');
+      const near = panes.filter((p) => p.on === undefined || p.on & TRI_NEAR);
+      const windows = new Set(near.flatMap((p) => p.unit ?? []));
+      for (const p of panes)
+        if (p.name !== 'solar_panel' && !near.includes(p))
+          expect(p.rim && windows.has(p.unit!), `${r.id}: ${p.name}`).toBe(true);
+    }
     // Panels never do.
     expect(lit('solar', /solar_panel/).length).toBe(10);
     // A window, or the lamp in a lodge, in all but the pipe and the privy.

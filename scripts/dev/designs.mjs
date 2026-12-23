@@ -5,6 +5,7 @@
 //     storage refused (made again, nothing lost); and builds some before their designs are made.
 //   node scripts/dev/designs.mjs weigh old=<dist>,new=<dist>
 //     What a player downloads before the menu, and then before a new city.
+//     (`--trace`: what happened when on the last visit of each kind.)
 //   node scripts/dev/designs.mjs time old=<dist>,new=<dist> [--saves menu,file.citybloom,…] [--cpu 1,4,6]
 //        [--runs 3] [--json out.json] [--size 1440x900] [--quality high]
 //     Times a city from the address to its first drawn frame, on a first visit (nothing kept) and a second,
@@ -36,6 +37,8 @@ let port = 4320;
 function serve(dir) {
   const root = resolve(dir);
   const zipped = new Map();
+  /** What the page was really sent: three workers ask for one script, and the browser fetches it once. */
+  const sent = [];
   const server = createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname.slice(1)) || 'index.html';
     const file = normalize(join(root, rel));
@@ -45,6 +48,7 @@ function serve(dir) {
       return res.writeHead(404).end();
     }
     if (!zipped.has(file)) zipped.set(file, gzipSync(readFileSync(file)));
+    sent.push([rel, zipped.get(file).length]);
     res.writeHead(200, {
       'content-length': zipped.get(file).length,
       'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
@@ -54,7 +58,7 @@ function serve(dir) {
     res.end(zipped.get(file));
   });
   server.listen(port, '127.0.0.1');
-  return { url: `http://localhost:${port++}`, server };
+  return { url: `http://localhost:${port++}`, server, sent };
 }
 
 const settings = (quality) =>
@@ -191,6 +195,34 @@ async function check() {
   process.exitCode = bad ? 1 : 0;
 }
 
+/** (In the page.) What happens while a city opens: the loading screen's steps, the workers', and the page's long tasks. */
+function trace() {
+  const say = (what, at = performance.now()) => (window.__trace ??= []).push([at, what]);
+  let hands = 0;
+  window.Worker = class extends window.Worker {
+    constructor(url, o) {
+      super(url, o);
+      if (o?.name !== 'designs') return;
+      const me = ++hands;
+      let [jobs, answers] = [0, 0];
+      say(`worker ${me} started`);
+      this.addEventListener('message', () => ++answers % 10 === 1 && say(`worker ${me}: answer ${answers}`));
+      const post = this.postMessage.bind(this);
+      this.postMessage = (m, t) => {
+        if ('i' in m && ++jobs === 1) say(`worker ${me}: first job`);
+        post(m, t);
+      };
+    }
+  };
+  new MutationObserver((all) => {
+    for (const m of all) if (m.target.id === 'boot') say(`loading screen, step ${m.target.dataset.step}`);
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-step'] });
+  new PerformanceObserver((l) => {
+    for (const e of l.getEntries())
+      if (e.duration > 100) say(`page busy for ${Math.round(e.duration)} ms`, e.startTime);
+  }).observe({ entryTypes: ['longtask'] });
+}
+
 /**
  * Between visits: every design made and kept (or, `forget`, none), and the page put away, so that only the city
  * being timed is drawing.
@@ -213,33 +245,26 @@ async function rest({ page }, forget) {
 async function weigh() {
   const browser = await chromium.launch({ args: ['--use-angle=metal'] });
   for (const [label, dir] of builds.split(',').map((d) => d.split('='))) {
-    const { url, server } = serve(dir);
-    const context = await browser.newContext({ viewport: { width: 900, height: 600 } });
+    const { url, server, sent } = serve(dir);
+    // (The service worker fetches the whole game again behind the page: only what the page asks for counts.)
+    const context = await browser.newContext({
+      viewport: { width: 900, height: 600 },
+      serviceWorkers: 'block',
+    });
     await context.addInitScript((s) => localStorage.setItem('citybloom.settings', s), settings('low'));
     const page = await context.newPage();
-    const got = [];
-    page.on('response', (r) => got.push(r));
-    // (The service worker fetches the whole game again behind the page: only what the page asks for counts.)
-    const kilobytes = async () => {
-      const sizes = await Promise.all(
-        got
-          .splice(0)
-          .filter((r) => !r.fromServiceWorker() && !r.request().serviceWorker())
-          .map(async (r) => [
-            new URL(r.url()).pathname,
-            Number((await r.allHeaders())['content-length'] ?? 0),
-          ]),
-      );
-      const all = sizes.reduce((s, [, n]) => s + n, 0) / 1e3;
-      const models = sizes.filter(([f]) => /\/(models|designs|designWorker)-/.test(f));
+    const kilobytes = () => {
+      const files = sent.splice(0);
+      const all = files.reduce((s, [, n]) => s + n, 0) / 1e3;
+      const models = files.filter(([f]) => /\/(models|designs|designWorker)-/.test(f));
       return `${all.toFixed(0)} KB, ${models.map(([f, n]) => `${f.split('/').pop()} ${(n / 1e3).toFixed(0)}`).join(', ')}`;
     };
     await page.goto(url);
     await up(page, 'menu');
-    console.log(`${label.padEnd(8)} before the menu: ${await kilobytes()}`);
+    console.log(`${label.padEnd(8)} before the menu: ${kilobytes()}`);
     await page.goto(`${url}/?new=1&name=Probe&difficulty=normal&sandbox=0&disasters=0`);
     await up(page, 'play');
-    console.log(`${label.padEnd(8)} then before a city: ${await kilobytes()}`);
+    console.log(`${label.padEnd(8)} then before a city: ${kilobytes()}`);
     await context.close();
     server.close();
   }
@@ -269,6 +294,7 @@ async function time() {
           },
           [settings(flag('quality', 'high')), cpu],
         );
+        if (process.argv.includes('--trace')) await context.addInitScript(trace);
         const page = await context.newPage();
         page.on('pageerror', (e) => console.log('ERROR', d.label, String(e)));
         let url = `${d.url}/`;
@@ -297,8 +323,9 @@ async function time() {
         await up(page, mode);
         const got = await page.evaluate(async () => {
           const before = window.__game.getDesigns();
-          await window.__game.waitFrames(1);
-          return { ms: performance.now(), ...before };
+          // (The page's own next frame, not `waitFrames`, which first builds what nobody sees yet.)
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          return { ms: performance.now(), ...before, trace: window.__trace };
         });
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
         await rest(at, second);
@@ -325,6 +352,9 @@ async function time() {
             waited: Math.round(list.map((x) => x.waited).sort((a, b) => a - b)[list.length >> 1]),
           };
           rows.push(row);
+          if (list.at(-1).trace)
+            for (const [at, what] of list.at(-1).trace.sort((a, b) => a[0] - b[0]))
+              if (at <= list.at(-1).ms) console.log(`    ${String(Math.round(at)).padStart(6)} ms  ${what}`);
           console.log(
             `${row.save.padEnd(20)} cpu/${cpu} ${d.label.padEnd(8)} ${when.padEnd(6)} ${row.median} ms (${row.least} to ${row.most}); ${row.worn} designs worn, ${row.made} made by then, ${row.waited} ms waited for`,
           );

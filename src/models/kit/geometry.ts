@@ -263,8 +263,50 @@ export function sweep(out: Tris, way: readonly P2[], outline: readonly P2[], o: 
   }
 }
 
+/** How far a round shape may be from what it is meant to be (m): 0, but for what is seen from far off. */
+let rough = 0;
+/** Round shapes made so far: whether a piece has any to make plainer. */
+let rounds = 0;
+export const roundsMade = (): number => rounds;
+
+/** Makes something with its round shapes no finer than `by` metres shows: as few sides and rings as that takes. */
+export function roughly<T>(by: number, make: () => T): T {
+  const before = rough;
+  rough = by;
+  try {
+    return make();
+  } finally {
+    rough = before;
+  }
+}
+
+/** A line of points without those that lie within `by` of the way between their neighbours. */
+function plainer(line: readonly P2[], by: number): P2[] {
+  const [a, b] = [line[0]!, line[line.length - 1]!];
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const l = hypot(dx, dy);
+  let [most, at] = [by, 0];
+  for (let i = 1; i < line.length - 1; i++) {
+    const [x, y] = [line[i]![0] - a[0], line[i]![1] - a[1]];
+    const off = l < EPS ? hypot(x, y) : Math.abs(x * dy - y * dx) / l;
+    if (off > most) [most, at] = [off, i];
+  }
+  if (!at) return line.length > 2 ? [a, b] : [...line];
+  return [...plainer(line.slice(0, at + 1), by).slice(0, -1), ...plainer(line.slice(at), by)];
+}
+
 /** A round shape turned about an upright axis: [radius, y] points going up, `n` sides, flats to the axes. */
 export function lathe(out: Tris, outline: readonly P2[], n: number, cx = 0, cz = 0, twist = 0.5): void {
+  rounds++;
+  if (rough) {
+    outline = plainer(outline, rough);
+    const r = Math.max(...outline.map((p) => p[0]));
+    for (const few of [4, 6, 8, 10, 12, 16])
+      if (few < n && r / cos(Math.PI / few) - r <= rough) {
+        n = few;
+        break;
+      }
+  }
   const rings = outline.map(([r, y]) =>
     r < EPS ? [[cx, y, cz] as V3] : ngon(n, r, twist).map(([x, z]) => [x + cx, y, z + cz] as V3),
   );

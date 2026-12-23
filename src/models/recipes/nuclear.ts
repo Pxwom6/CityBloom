@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The cloud-topped cooling towers: two white giants hung with bunting, clean cloud sitting in their mouths. */
 const recipe: Recipe = {

@@ -1,3 +1,4 @@
+import { hypot } from '../maths';
 import { TRI_FAR } from '../baked';
 import { asin, cos, sin } from '../maths';
 import type { Role } from '../roles';
@@ -57,28 +58,49 @@ export function frame(
   o: { style: FrameStyle; wide: number; out: number; name: string; role: Role },
 ): P2[] {
   const p = plan(line);
-  m.part(o.name, o.role, (t) => {
+  const glass = offset(p, -o.wide);
+  const across = (k: 0 | 1) => Math.max(...glass.map((q) => q[k])) - Math.min(...glass.map((q) => q[k]));
+  const seen = Math.min(across(0), across(1)) >= SEEN;
+  // From afar a flat card behind the glass stands in for the frame, two triangles for a square window, and all it
+  // holds stays with it. (Flat on the wall it matches the frame better than brought forward to its edge; a shop's
+  // surround is big enough to be drawn from afar as it is.)
+  const card = seen && /_(frame|rim)$/.test(o.name);
+  const make = (t: Tris) => {
     if (o.style === 'moulded') loft(t, [ring(p, 0, 0), ring(p, -o.wide, -o.out), ring(p, -o.wide, -GLASS)]);
     else if (o.style === 'splayed') loft(t, [ring(p, 0, 0), ring(p, 0, -o.out), ring(p, -o.wide, -GLASS)]);
     else if (o.style === 'deep')
       loft(t, [ring(p, 0, 0), ring(p, 0, -o.out * 0.7), ring(p, -o.wide, -o.out), ring(p, -o.wide, -GLASS)]);
     else if (o.style === 'thin') loft(t, [ring(p, 0, 0), ring(p, -o.wide, -GLASS)]);
     else cap(t, ring(p, 0, -GLASS + 0.03), [0, 0, -1]);
-  });
-  const glass = offset(p, -o.wide);
-  const across = (k: 0 | 1) => Math.max(...glass.map((q) => q[k])) - Math.min(...glass.map((q) => q[k]));
-  if (Math.min(across(0), across(1)) < SEEN) return glass;
-  // From afar a flat card behind the glass stands in for the frame, two triangles for a square window, and all it
-  // holds stays with it. (Flat on the wall it matches the frame better than brought forward to its edge; a shop's
-  // surround is big enough to be drawn from afar as it is.)
-  if (o.name.endsWith('_frame'))
+  };
+  m.but(card ? TRI_FAR : 0, () => m.part(o.name, o.role, make));
+  if (card)
     m.only(
       TRI_FAR,
-      () => m.part('window_card', o.role, (t) => cap(t, ring(p, 0, -GLASS + 0.03), [0, 0, -1])),
+      () => {
+        m.part('window_card', o.role, (t) => cap(t, ring(p, 0, -GLASS + 0.03), [0, 0, -1]));
+        m.part('window_lip', o.role, (t) => {
+          const all: Tris = [];
+          make(all);
+          t.push(...lit(all));
+        });
+      },
       true,
     );
-  m.holds(glass);
+  if (seen) m.holds(glass);
   return glass;
+}
+
+/** The faces that look up at the sky: the bright edge along the top of a frame. */
+function lit(t: Tris): Tris {
+  const out: Tris = [];
+  for (let i = 0; i < t.length; i += 9) {
+    const [ux, uy, uz] = [t[i + 3]! - t[i]!, t[i + 4]! - t[i + 1]!, t[i + 5]! - t[i + 2]!];
+    const [vx, vy, vz] = [t[i + 6]! - t[i]!, t[i + 7]! - t[i + 1]!, t[i + 8]! - t[i + 2]!];
+    const up = uz * vx - ux * vz;
+    if (up > 0.5 * hypot(uy * vz - uz * vy, up, ux * vy - uy * vx)) out.push(...t.slice(i, i + 9));
+  }
+  return out;
 }
 
 /** Glass (or a door's leaf) smaller than this (m) is nothing from afar, and its frame with it. */

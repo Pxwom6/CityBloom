@@ -100,6 +100,18 @@ describe('the kit’s buildings on a device', () => {
     expect(d.ask(models[1]!)).toBe(false);
   });
 
+  it('are all in the workers’ hands while a city opens, for the page is too busy to hand them out', async () => {
+    const asked: number[] = [];
+    const shop = workshop((_, i) => (asked.push(i), 'silence'));
+    const d = new Designs(new Shelf(), shop.start);
+    const models = d.open(FILE);
+    void d.bring(models.slice(0, 20));
+    await vi.waitFor(() => expect(asked).toHaveLength(20));
+    // In the order they were asked for: the middle of the town first (`worn`).
+    expect(asked).toEqual(Array.from({ length: 20 }, (_, i) => i));
+    expect(shop.seen.started).toBeGreaterThan(1);
+  });
+
   it('are all made behind the city and kept, and nothing is made on the next visit', async () => {
     const shelf = new Shelf();
     const first = workshop();

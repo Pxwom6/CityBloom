@@ -49,7 +49,8 @@ export const RECIPE_LIMITS = {
   copies: 40,
   /** Pieces made in all, copies counted. */
   made: 1200,
-  side: 48,
+  /** The widest site the game has: the airport's 300 m. (A lot of its own is for `readRecipe`'s `lot`.) */
+  side: 300,
   height: 140,
   name: 60,
 };
@@ -80,9 +81,10 @@ export type ReadRecipe = { recipe: Recipe; notes: string[] } | { recipe: null; n
 
 /**
  * A recipe from anything. Nothing it holds is trusted: unknown pieces and colours, too many copies, places
- * outside the lot and broken numbers are refused or left out, each with a note in plain words.
+ * outside the lot and broken numbers are refused or left out, each with a note in plain words. `lot`: where it is
+ * to stand, for one that doesn't come with the game: a house as wide as an airport is no house.
  */
-export function readRecipe(data: unknown): ReadRecipe {
+export function readRecipe(data: unknown, lot?: { w: number; d: number }): ReadRecipe {
   const notes: string[] = [];
   const no = (why: string): ReadRecipe => ({ recipe: null, notes: [...notes, why] });
   if (!data || typeof data !== 'object') return no('not a recipe');
@@ -91,6 +93,8 @@ export function readRecipe(data: unknown): ReadRecipe {
   if (typeof r.id !== 'string' || !/^[\w-]{1,40}$/.test(r.id)) return no('has no proper id');
   if (!num(r.w) || !num(r.d) || r.w < 4 || r.d < 4 || r.w > RECIPE_LIMITS.side || r.d > RECIPE_LIMITS.side)
     return no('its lot is not a size the game has');
+  if (lot && (r.w > lot.w || r.d > lot.d))
+    return no(`its lot is ${r.w} × ${r.d} m, too big for one of ${lot.w} × ${lot.d} m`);
   if (!Array.isArray(r.pieces) || !r.pieces.length) return no('has no pieces');
   if (r.pieces.length > RECIPE_LIMITS.uses) return no(`has more than ${RECIPE_LIMITS.uses} pieces`);
 

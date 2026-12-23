@@ -6,7 +6,7 @@ import { assets } from './assets/registry';
 import type { ModelData } from './assets/builder';
 import type { BakedModel } from '../models/baked';
 import { buildingYaw } from './buildings';
-import { LodChunks, type ChunkItem, type LodMaterials, type LodRange } from './lodChunks';
+import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
 
 /** Civic buildings are merged per chunk of this many metres: drawn at every distance, near, far, skyline. */
 const CHUNKS: [number, number, number, number] = [512, 128, 128, 512];
@@ -40,7 +40,6 @@ export class CivicRenderer {
     this.chunks = new LodChunks('civics', CHUNKS, materials, (id) => this.item(id), Infinity);
     this.chunks.gapScale = 0;
     this.group.add(this.chunks.group);
-    for (const c of world.civics.values()) this.place(c.id);
     world.onCivics((changed, removed) => {
       for (const id of removed) this.place(id);
       for (const id of changed) this.place(id);
@@ -49,6 +48,11 @@ export class CivicRenderer {
     world.onTerrain((box) => {
       for (const id of world.civHash.query(box)) this.place(id);
     });
+  }
+
+  /** Put up everything that stands in the city (`GameRenderer.raise`). */
+  raise(): void {
+    for (const c of this.world.civics.values()) this.place(c.id);
   }
 
   private look(c: CivicData): string {
@@ -134,8 +138,8 @@ export class CivicRenderer {
   }
 
   /** Once a frame: the levels of detail for where the camera is, and any rebuilds. */
-  update(eye: Vector3, range: LodRange, all = false): void {
-    this.chunks.update(eye, range, all);
+  update(eye: Vector3, range: LodRange, all = false, view: View | null = null): void {
+    this.chunks.update(eye, range, all, view);
   }
 
   data(id: number): CivicData | undefined {

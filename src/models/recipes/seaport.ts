@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The fish-market port: three bright cranes on the quay, a striped lighthouse at its corner, and a market under a giant fish. */
 const recipe: Recipe = {

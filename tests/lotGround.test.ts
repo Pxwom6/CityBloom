@@ -92,8 +92,8 @@ describe('lots on the drawn ground', () => {
     expect(deep.n).toBe(as.n);
     let moved = 0;
     for (let k = 0; k < as.n; k++) {
-      expect(deep.pos[k * 3]).toBe(as.pos[k * 3]);
-      const [y0, y1] = [as.pos[k * 3 + 1]!, deep.pos[k * 3 + 1]!];
+      expect(deep.at(k)[0]).toBe(as.at(k)[0]);
+      const [y0, y1] = [as.at(k)[1], deep.at(k)[1]];
       if (y0 === y1) continue;
       expect(y0).toBeCloseTo(15, 3);
       expect(y1).toBeCloseTo(10.3, 3);

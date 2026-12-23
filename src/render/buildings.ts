@@ -15,9 +15,10 @@ import type { BuildingData } from '../sim/protocol';
 import { CELL } from '../data/zones';
 import { assets } from './assets/registry';
 import { inOrder, Looks, STATE_RUBBLE } from './buildingLooks';
-import { LodChunks, type ChunkItem, type LodMaterials, type LodRange } from './lodChunks';
+import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
 import { ROOF_UNIFORM } from './looks';
-import { Arrays, appendModel } from './modelMerge';
+import { FRAME_INNER, FRAME_OUTER, PANE } from './assets/builder';
+import { Arrays, GLOW, appendModel } from './modelMerge';
 import { releaseAfterUpload } from './release';
 import type { ModelData } from './assets/builder';
 import type { TerrainUniforms } from './terrain';
@@ -78,6 +79,54 @@ bool lodHidden(vec3 p, vec2 px) {
 }
 #endif`;
 
+/**
+ * A window drawn from afar is one flat face for its glass and its frame (`frames.ts`). What the frame would show of
+ * itself from here is worked out on it: the eye's ray meets the frame's outer side, its face (a slope from its outer
+ * edge to the glass's), its side round the glass, or the glass. So its top is bright and its foot dark, as they are
+ * close up, and the hand-over between the two doesn't show.
+ */
+const FRAME_GLSL = /* glsl */ `
+varying vec3 vRim;
+varying vec2 vPane;
+varying vec2 vRelief;
+/** How wide a frame is, how far out its glass is, and this face (m). */
+const float FRAME_WIDE = 0.17;
+const float FRAME_GLASS = 0.06;
+const float FRAME_CARD = 0.03;
+/** Four places in a pixel, where the geometry round a window is sampled too (so its edges are as smooth). */
+const vec2 FRAME_AT[4] = vec2[4](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(-0.375, 0.125), vec2(0.125, 0.375));
+/** The share of the pixel its frame fills, and which way the frame and the glass face there, each by its share. */
+float windowFrame(vec3 p, vec3 px, vec3 py, vec2 qx, vec2 qy, out vec3 facing, out vec3 wall) {
+  wall = normalize(cross(px, py));
+  vec3 eye = cameraPosition - p;
+  if (dot(wall, eye) < 0.0) wall = -wall;
+  vec3 across = vec3(-wall.z, 0.0, wall.x);
+  // Half the glass, in metres.
+  vec2 pixel = vec2(length(vec2(dot(px, across), dot(py, across))), length(vec2(px.y, py.y)));
+  vec2 glass = pixel / max(vec2(length(vec2(qx.x, qy.x)), length(vec2(qx.y, qy.y))), 1e-6);
+  // How far along the wall the eye's ray goes for each metre out of it.
+  vec2 slant = vec2(dot(eye, across), eye.y) / max(dot(eye, wall), 0.2 * length(eye));
+  float share = 0.0;
+  facing = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec2 q = vPane + qx * FRAME_AT[i].x + qy * FRAME_AT[i].y;
+    // Which side of the window, and how far past the edge of its glass (m).
+    vec2 past = (abs(q) - 1.0) * glass;
+    vec2 out1 = slant * sign(q);
+    vec2 inner = past + (vRelief.y - FRAME_CARD) * out1;
+    vec2 on = max(inner, past + (FRAME_GLASS - FRAME_CARD) * out1);
+    if (max(on.x, on.y) <= 0.0) continue;
+    share += 0.25;
+    bool up = on.y > on.x;
+    vec3 way = up ? vec3(0.0, sign(q.y), 0.0) : across * sign(q.x);
+    vec2 one = up ? vec2(past.y, out1.y) : vec2(past.x, out1.x);
+    if (one.x + (vRelief.x - FRAME_CARD) * one.y > FRAME_WIDE) facing += way;
+    else if (vRelief.y > 0.1 && (up ? inner.y : inner.x) < 0.0) facing -= way;
+    else facing += normalize(wall + way * (vRelief.y - vRelief.x) / FRAME_WIDE);
+  }
+  facing *= 0.25;
+  return share;
+}`;
 /** How much of the snow on a roof lies on a parked car. */
 const CAR_SNOW = '0.35';
 /** No look: its strength (w) is 0. (A bare `Vector4` has 1 there, and painted every city building's roof black.) */
@@ -95,7 +144,7 @@ export function makeMaterial(
   lod = 0,
   roofs = false,
 ): Material {
-  const mat = new MeshLambertMaterial({ vertexColors: true });
+  const mat = new MeshLambertMaterial();
   // three.js caches programs by the onBeforeCompile source, which is the same text for every
   // variant: without distinct keys, whichever compiled first (in a new city, the clipped
   // construction one) was reused for the other, and finished buildings drew nothing.
@@ -116,16 +165,30 @@ export function makeMaterial(
       .replace(
         '#include <common>',
         `#include <common>
-attribute float emissive;
+attribute vec4 face;
+attribute vec4 paint;
+attribute vec2 pane;
+varying vec3 vTint;
+varying vec3 vRim;
+varying vec2 vPane;
+varying vec2 vRelief;
 varying float vEmi;
 varying vec3 vWorldPos;
 varying float vUp;
 ${clip ? 'attribute float clipY;\nvarying float vClip;' : ''}`,
       )
+      // (What a vertex holds: `Arrays` in modelMerge.ts.)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = face.xyz;')
       .replace(
         '#include <worldpos_vertex>',
         `#include <worldpos_vertex>
-vEmi = emissive;
+vEmi = face.w * ${GLOW.toFixed(1)};
+vTint = paint.rgb;
+vPane = pane * ${PANE.toFixed(1)};
+int code = int(paint.a * 65535.0 + 0.5);
+vec3 rim4 = vec3((code >> 8) & 15, (code >> 4) & 15, code & 15) / 15.0;
+vRim = rim4 * rim4;
+vRelief = vec2(vec4(${FRAME_OUTER.join(', ')})[(code >> 12) & 3], (code >> 14) > 0 ? ${FRAME_INNER[1]} : ${FRAME_INNER[0]});
 vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vUp = normalize(mat3(modelMatrix) * objectNormal).y;
 ${clip ? 'vClip = clipY;' : ''}`,
@@ -144,9 +207,11 @@ uniform float uWet;
 uniform vec2 uGrade;
 uniform vec4 uRoof;
 uniform vec4 uSeason;
+varying vec3 vTint;
 varying float vEmi;
 varying vec3 vWorldPos;
 varying float vUp;
+${FRAME_GLSL}
 ${SNOW_NOISE_GLSL}
 ${SEASON_GLSL}
 ${GRADE_GLSL}
@@ -159,6 +224,28 @@ ${clip ? 'varying float vClip;' : ''}`,
 ${clip ? 'if (vWorldPos.y > vClip) discard;' : ''}
 #if LOD_LEVEL != 0
 if (lodHidden(vWorldPos, gl_FragCoord.xy)) discard;
+#endif
+diffuseColor.rgb *= vTint;
+// A window from afar: its glass, and its frame round it. (The near version has frames of its own.)
+float frame = 0.0;
+vec3 frameFacing = vec3(0.0);
+#if LOD_LEVEL != 1
+{
+  vec3 px = dFdx(vWorldPos);
+  vec3 py = dFdy(vWorldPos);
+  vec2 qx = dFdx(vPane);
+  vec2 qy = dFdy(vPane);
+  if (abs(vPane.x) + abs(vPane.y) > 1e-3) {
+    vec3 wall;
+    frame = windowFrame(vWorldPos, px, py, qx, qy, frameFacing, wall);
+    // (Lit as the two would be apart: the brighter one counts for more.)
+    vec2 light = vec2(dot(diffuseColor.rgb, vec3(1.0)) * (1.0 - frame), dot(vRim, vec3(1.0)));
+    frameFacing = (wall * light.x + frameFacing * light.y) / max(light.x + frame * light.y, 1e-4);
+    // (Mixed as the eye sees them, as a smoothed edge between two faces is: that is mixed after the light.)
+    vec3 mixed = mix(sqrt(diffuseColor.rgb), sqrt(vRim), frame);
+    diffuseColor.rgb = mixed * mixed;
+  }
+}
 #endif
 // Lawns and hedges in their season (a negative emissive tags them: see ModelData).
 if (vEmi < -0.5 && vEmi > -2.5) diffuseColor.rgb = vEmi < -1.5 ? seasonHedge(diffuseColor.rgb) : seasonGrass(diffuseColor.rgb);
@@ -185,9 +272,14 @@ if (uOverlayOn > 0.5) {
 }`,
       )
       .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+if (frame > 0.0) normal = (viewMatrix * vec4(frameFacing, 0.0)).xyz;`,
+      )
+      .replace(
         '#include <emissivemap_fragment>',
         // A lit window from far off is a pixel: brighter there, so the city twinkles (M26).
-        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += uWindow * max(vEmi, 0.0) * uNight * 1.6 * (1.0 + 1.2 * smoothstep(350.0, 2200.0, length(vViewPosition)));`,
+        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += uWindow * max(vEmi, 0.0) * (1.0 - frame) * uNight * 1.6 * (1.0 + 1.2 * smoothstep(350.0, 2200.0, length(vViewPosition)));`,
       );
   };
   return mat;
@@ -292,7 +384,6 @@ export class BuildingRenderer {
     const mine: LodMaterials = { colour: roofed, depth: this.lodMaterials.depth };
     this.chunks = new LodChunks('buildings', CHUNKS, mine, (id) => this.item(id));
     this.group.add(this.chunks.group);
-    for (const b of inOrder(world)) this.place(b.id);
     world.onBuildings((changed, removed) => {
       for (const id of removed) this.place(id);
       for (const id of changed) this.place(id);
@@ -305,6 +396,11 @@ export class BuildingRenderer {
         if (b && was !== undefined && Math.abs(world.buildingFoot(b) - was) >= 0.1) this.place(id);
       }
     });
+  }
+
+  /** Put up everything that stands in the city (its models are here by now: `GameRenderer.raise`). */
+  raise(): void {
+    for (const b of inOrder(this.world)) this.place(b.id);
   }
 
   /** The hand-over distances in force. */
@@ -533,7 +629,7 @@ export class BuildingRenderer {
   }
 
   /** Once a frame: the night glow, the levels of detail for where the camera is, and rebuilds. */
-  update(night: number, eye?: Vector3): void {
+  update(night: number, eye?: Vector3, view: View | null = null): void {
     this.uniforms.uNight.value = night;
     if (eye) {
       this.uniforms.uLodEye.value.copy(eye);
@@ -546,7 +642,7 @@ export class BuildingRenderer {
     else if (f === 2) this.uniforms.uLod.value.set(-2, -1, 3e9, 4e9);
     else if (f === 3) this.uniforms.uLod.value.set(-4, -3, -2, -1);
     else this.uniforms.uLod.value.set(r.nearStart, r.nearEnd, r.skyStart, r.skyEnd);
-    this.chunks.update(this.eye, this.range);
+    this.chunks.update(this.eye, this.range, false, view);
     this.rebuildConstruction();
   }
 

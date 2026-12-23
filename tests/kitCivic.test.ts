@@ -2,8 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadRecipes } from '../scripts/kit/recipes';
-import { loadWide, problemsOf } from '../scripts/kit/wide';
-import { readSkylines, skylineOf } from '../scripts/lib/designPipeline';
+import { readSkylines, SKYLINE_LEAST, SKYLINE_SHARE, skylineOf } from '../scripts/lib/designPipeline';
 import { MODELS_DIR, NEXT_MODELS_DIR, readBudgets } from '../scripts/lib/modelPipeline';
 import { CIVIC } from '../src/data/civic';
 import { MODULES } from '../src/data/modules';
@@ -13,7 +12,7 @@ import { inspectModel } from '../src/models/check';
 import { makeDesign } from '../src/models/kit/design';
 import { recipeGlb } from '../src/models/kit/glb';
 import { PIECES } from '../src/models/kit/pieces';
-import { buildRecipe, RECIPE_LIMITS, type Recipe } from '../src/models/kit/recipe';
+import { buildRecipe, type Recipe } from '../src/models/kit/recipe';
 import { targetOf } from '../src/models/spec';
 import { clearPlace } from '../src/render/assets/handmade';
 import { annexPlace } from '../src/render/assets/registry';
@@ -34,8 +33,7 @@ const ALL = [...PLACED, ...ADDONS.map((id) => `annex-${id}`)];
 
 const budgets = readBudgets('.');
 const was = readSkylines('.');
-const wide = (await loadWide()).filter((r) => ALL.includes(r.id));
-const recipes = [...(await loadRecipes()), ...wide].filter((r) => ALL.includes(r.id));
+const recipes = (await loadRecipes()).filter((r) => ALL.includes(r.id));
 const byId = new Map(recipes.map((r) => [r.id, r]));
 const designOf = (r: Recipe) => {
   const t = targetOf(r.id)!;
@@ -67,18 +65,19 @@ describe('the city’s own buildings', () => {
       expect(report.triangles).toBeLessThanOrEqual(budgets.get(r.id)!);
       // As the game makes it, and against the old model's own skyline, not only the list of them.
       const { sky } = bakeModel(old.file!, old.report).counts;
-      expect(designOf(r).counts.sky).toBeLessThanOrEqual(Math.max(40, sky * 1.3));
+      expect(designOf(r).counts.sky).toBeLessThanOrEqual(Math.max(SKYLINE_LEAST, sky * SKYLINE_SHARE));
     });
 
-  it('keeps those too wide for a recipe of today apart, their files made all the same', () => {
-    const mine = wide.filter((r) => ALL.includes(r.id));
-    expect(mine.map((r) => r.id)).toEqual(['convention', 'gardenexpo', 'university']);
-    for (const r of mine) {
-      expect(Math.max(r.w, r.d), r.id).toBeGreaterThan(RECIPE_LIMITS.side);
-      expect(problemsOf(r)).toEqual([]);
-      expect(JSON.stringify(r).length).toBeLessThan(16_000);
-      const file = readFileSync(join(NEXT_MODELS_DIR, `${r.id}.glb`));
-      expect(Buffer.from(recipeGlb(r)).equals(file), r.id).toBe(true);
+  it('are as wide as their sites ask, up to the garden expo’s 144 m', () => {
+    for (const [id, w, d] of [
+      ['university', 64, 48],
+      ['convention', 120, 80],
+      ['gardenexpo', 144, 112],
+    ] as const) {
+      const r = byId.get(id)!;
+      expect({ w: r.w, d: r.d }, id).toEqual({ w, d });
+      const file = readFileSync(join(NEXT_MODELS_DIR, `${id}.glb`));
+      expect(Buffer.from(recipeGlb(r)).equals(file), id).toBe(true);
     }
   });
 

@@ -104,8 +104,11 @@ test('M25: the tenement grows through normal zoning: three abreast, lit at night
   expect(three, 'an R103 tenement on a 3×3 lot').toBeTruthy();
   // Three copies less the windows their party walls hide; a far and a skyline version, each lighter
   // (the far version keeps the frames' faces and the undersides that cast shadows: about 60 %).
-  expect(three!.triangles).toBeGreaterThan(2500);
-  expect(three!.triangles).toBeLessThan(3 * 1474);
+  const own = await page.evaluate(
+    () => window.__game!.getHandDesigns().find((m) => m.id === 'R103')!.triangles,
+  );
+  expect(three!.triangles).toBeGreaterThan(1.7 * own);
+  expect(three!.triangles).toBeLessThan(3 * own);
   expect(three!.far).toBeLessThan(three!.triangles * 0.7);
   expect(three!.sky).toBeLessThan(three!.far);
   // On a 16 m lot there are two.
@@ -179,8 +182,8 @@ test('M25: the tenement grows through normal zoning: three abreast, lit at night
     `[m25] the tenement's pixels, day / night: warm ${dayHere.warm.toFixed(4)} / ${night.warm.toFixed(4)}, brightness ${dayHere.lum.toFixed(2)} / ${night.lum.toFixed(2)}`,
   );
   expect(night.lum).toBeLessThan(dayHere.lum * 0.6);
-  expect(night.warm).toBeGreaterThan(0.004);
-  expect(night.warm).toBeGreaterThan(dayHere.warm * 3);
+  // More of it is warm than by day by that much: what is painted cream or gold is dark at night, a lit window isn't.
+  expect(night.warm - dayHere.warm).toBeGreaterThan(0.004);
   await clear();
   await shot(page, 'm25-tenement-night');
 

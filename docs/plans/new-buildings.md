@@ -312,11 +312,8 @@ All 24, on their own shelf of 32 pieces (`src/models/kit/shelves/civic.ts`, ids 
 | Far | 18,491 | 33,299 |
 | Skyline | 12,807 | 15,764 |
 
-- **Three wait for the packer.** The university (64 × 48 m), the garden expo (144 × 112 m) and the convention centre
-  (120 × 80 m) are wider than the 48 m a recipe may be (`RECIPE_LIMITS.side`). Their recipes are in
-  `src/models/recipes/wide/` and `npx tsx scripts/kit/wide.ts` makes their files. With the limit at 144 all three read,
-  pack and come back whole (tried in memory); then move them up a folder. A stranger's recipe could then be 144 m wide
-  too, so check what that allows first.
+- **Three wide sites:** the university (64 × 48 m), the garden expo (144 × 112 m) and the convention centre (120 × 80 m).
+  The game's own recipes may be 300 m a side; a friend's may be no bigger than its lot (`readRecipe(data, lot)`).
 - **What makes them one city's:** white stone, copper-green roofs, gold on top, and the city's flag (gold, a white star)
   on all but the duck pond. Colour tells them apart: blue police, red fire, tan clinic, yellow and red primary, brick
   high school, pink hotel, coral shell.
@@ -357,8 +354,7 @@ All 14 and the extra truck's garage, on their own shelf of 32 pieces (`src/model
 - **Clean or dirty shows.** The clean ones are white stone and copper green with the city's flag; coal, the outflow, the
   septic tanks, the landfill and the incinerator are brick, rust and soot and fly none. The wind turbine and the groundwater
   pump are clean but have no flag: one has no room for it, the other no triangles.
-- **Two wait for the packer**, as three of batch 10a do: nuclear (56 × 64 m) and the solar tower (128 × 128 m), in
-  `src/models/recipes/wide/`.
+- **Two wide sites:** nuclear (56 × 64 m) and the solar tower (128 × 128 m).
 - **What the game drives, and what proves it** (`tests/kitUtility.test.ts`, and pictures looked at): smoke starts at the top
   of each `smoke_stack` (coal 2, gas 2, incinerator 1); the landfill's heap is the `mound` group, tried at 0, ¼, ½ and
   full; the sun is the `receiver`, which arrives last as the tower is built; panels and mirrors never light.
@@ -446,9 +442,8 @@ sea, its planes and its crowd, `transport-in-the-game.jpg`, in `docs/screenshots
 
 Close up they come to 36,801 (21,003 before), from afar to 32,964 (17,145). None passes 1.3 times its old skyline.
 
-- **Eight wait for the packer**, wider than 48 m a side: research park 56 × 40, freight hub 56 × 48, station 64 × 20,
-  rail freight 72 × 36, launch complex 112 × 112, stadium 120 × 96, seaport 200 × 90, airport 300 × 130. The last two
-  are past 144 m too. They are in `src/models/recipes/wide/`; the longest is under 5 KB.
+- **Eight wide sites:** research park 56 × 40, freight hub 56 × 48, station 64 × 20, rail freight 72 × 36, launch complex
+  112 × 112, stadium 120 × 96, seaport 200 × 90, airport 300 × 130; the longest recipe is under 5 KB.
 - **What drives through them** is held by `tests/kitTransport.test.ts`, against the game's own numbers: every plane from
   the runway to its gate and out (its real shape, every second tick), the crowd's feet on the stadium's steps, the four
   lamps, the four gates, the pitch, the rocket's way up. The game moves people and planes by those numbers, not by
@@ -494,9 +489,7 @@ None is over the skyline rule: the naval yard is right at it (1.30), then the sh
   as before (140 KB packed, 126 before). They could go as recipes later, as the city's do, and save most of it.
 - **Checked both ways** (`warfetch.mjs`): the menu and a peaceful city never ask for the war file, a city with rivals
   asks once. Without `MODELS_NEXT` both model files are the same as before, byte for byte.
-- **Three wait for the packer:** the airfield (200 × 80 m), the naval yard (120 × 64 m) and the proving ground
-  (64 × 48 m) are wider than `RECIPE_LIMITS.side`. Their files are made all the same: `scripts/kit/war.ts` checks them
-  piece by piece until the limit is up.
+- **Three wide sites:** the airfield, the naval yard and the proving ground (64 × 48 m) are read like any other recipe now.
 - **What the game puts in them still fits**, tested against the places the game itself uses (`tests/kitWar.test.ts`):
   squads and their march, every tank's place, the test pad, the robot's bay, the aircraft stands, helicopter pads and
   runway, the sky fortress's mooring, the berths and the dry dock, the proving ground's track, the silo's lid, the

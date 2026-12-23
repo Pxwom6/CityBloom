@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The toy-rocket launch site: a round white rocket with red fins by its red tower, fuel in tanks painted as planets. */
 const recipe: Recipe = {

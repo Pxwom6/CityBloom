@@ -33,6 +33,7 @@ import { RoadRenderer } from './roads';
 import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
 import { BuildingRenderer, buildingYaw } from './buildings';
+import { View } from './lodChunks';
 import type { Looks } from './buildingLooks';
 import type { ModelData } from './assets/builder';
 import { CivicRenderer } from './civics';
@@ -257,6 +258,10 @@ export class GameRenderer {
     atom: { ...NO_BOMB },
   };
 
+  /**
+   * The land, the roads and all that is on them: more than half of the work of a scene. The city's buildings
+   * come last, with `raise`, so that the kit's are made by the workers underneath it.
+   */
   constructor(
     readonly canvas: HTMLCanvasElement,
     readonly world: ClientWorld,
@@ -395,7 +400,6 @@ export class GameRenderer {
       }
       return out;
     };
-    this.trees.rebuildAll();
     this.scene.add(this.trees.group);
     // Small things cast in the near shadow cascade only (M26). Meshes added later (more cars)
     // are marked as they come, below.
@@ -525,6 +529,13 @@ export class GameRenderer {
       this.blind = false;
       this.redrawReleased();
     });
+  }
+
+  /** Put up the city's buildings, and plant the trees among them: their models are here. */
+  raise(): void {
+    this.buildings.raise();
+    this.civics.raise();
+    this.trees.rebuildAll();
   }
 
   /** The GPU's context has been taken away, and nothing can be drawn until it is given back. */
@@ -904,6 +915,8 @@ export class GameRenderer {
   private hourOverride: number | null = null;
   /** Dev pictures: the hour to light the scene at, whatever the clock says (the map editor's stands still). */
   studioHour: number | null = null;
+  /** What the frame's camera sees: buildings in the picture are built first. */
+  private view = new View();
   /** When the shadow maps were last drawn (s of frame time). */
   private shadowAt = -1;
   /** Seconds between shadow map redraws close up (0: every frame; the graphics quality's). */
@@ -1026,8 +1039,9 @@ export class GameRenderer {
     this.zones.light(l.light);
     // Blacked out by a friend's tower (M37): the city's windows go dark, but for a few candles.
     const dark = this.world.stats.war?.supers?.blackout ? 0.15 : 1;
-    this.buildings.update(l.night * dark, this.camera.position);
-    this.civics.update(this.camera.position, this.buildings.range);
+    const view = this.view.from(this.camera);
+    this.buildings.update(l.night * dark, this.camera.position, view);
+    this.civics.update(this.camera.position, this.buildings.range, false, view);
     this.vehicleLights.night = l.night;
     this.vehicleLights.begin();
     const t0 = performance.now();

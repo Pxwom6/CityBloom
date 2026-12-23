@@ -1,4 +1,4 @@
-import type { Recipe, Use } from '../../kit/recipe';
+import type { Recipe, Use } from '../kit/recipe';
 
 /** The glass-arch station: a great arch of glass over the platform with a clock at each end of it, and glass wings either side. */
 const wing = (s: 1 | -1): Use[] => [

@@ -1,4 +1,4 @@
-import type { Recipe, Use } from '../../kit/recipe';
+import type { Recipe, Use } from '../kit/recipe';
 
 /** The gull-winged airport: a terminal under a great white gull flying toward the road, and a control tower like a stick of rock. */
 const gate = (x: number): Use[] => [

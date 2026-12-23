@@ -81,10 +81,20 @@ export class Looks {
 export const inOrder = (world: ClientWorld): BuildingData[] =>
   [...world.buildings.values()].sort((a, c) => a.id - c.id);
 
-/** Every hand-made design a city wears, as `looks` has it. */
+/** The nearest to the middle of the town first: that is what a city opens on (`client/townPose.ts`). */
+function fromTheMiddle<T extends { x: number; z: number }>(all: readonly T[]): T[] {
+  const middle = (of: number[]) => of.sort((a, b) => a - b)[of.length >> 1] ?? 0;
+  const [x, z] = [middle(all.map((b) => b.x)), middle(all.map((b) => b.z))];
+  const off = (b: T) => (b.x - x) ** 2 + (b.z - z) ** 2;
+  return [...all].sort((a, b) => off(a) - off(b));
+}
+
+/** Every hand-made design a city wears, as `looks` has it: the middle of the town's first. */
 export function worn(world: ClientWorld, looks: Looks): Set<BakedModel> {
   const out = new Set<BakedModel>();
-  for (const b of inOrder(world)) {
+  // (Looks are chosen in id order, whatever order they are asked for in here.)
+  for (const b of inOrder(world)) if (b.state !== STATE_RUBBLE) looks.look(b);
+  for (const b of fromTheMiddle([...world.buildings.values()])) {
     const m = b.state === STATE_RUBBLE ? null : assets.zonedDesign(b.def, b.w, b.d, looks.look(b));
     if (m) out.add(m);
   }
@@ -109,8 +119,13 @@ export function likelyWorn(state: unknown): Set<BakedModel> {
       : [];
   };
   const s = (state ?? {}) as { buildings?: unknown; civics?: unknown };
-  for (const b of list(s.buildings)) {
-    const { def, w, d, variant } = b as { def: string; w: number; d: number; variant: number };
+  const placed = list(s.buildings).flatMap((b) =>
+    typeof b.x === 'number' && typeof b.z === 'number'
+      ? [b as Record<string, unknown> & { x: number; z: number }]
+      : [],
+  );
+  for (const b of fromTheMiddle(placed)) {
+    const { def, w, d, variant } = b as unknown as { def: string; w: number; d: number; variant: number };
     const m = typeof def === 'string' && variant >= 0 ? assets.zonedDesign(def, w, d, variant) : null;
     if (m) out.add(m);
   }

@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The parcel hub: great brown parcels taped in red and blue, one on another and one thrown open, lorries backed up to them. */
 const recipe: Recipe = {

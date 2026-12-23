@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The magnet yard: a great yellow crane over boxes in every colour, a red horseshoe magnet on its rope, and a signal box. */
 const recipe: Recipe = {

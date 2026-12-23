@@ -1,4 +1,4 @@
-import type { Recipe } from '../../kit/recipe';
+import type { Recipe } from '../kit/recipe';
 
 /** The sun on a tower: rings of mirrors, every one turned to a golden sun that shines over the whole city. */
 const recipe: Recipe = {

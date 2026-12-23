@@ -20,7 +20,6 @@ import { targetOf } from '../../src/models/spec';
 import { clearPlace } from '../../src/render/assets/handmade';
 import { annexPlace } from '../../src/render/assets/registry';
 import { loadRecipes } from '../kit/recipes';
-import { loadWide } from '../kit/wide';
 import { readSkylines, skylineOf } from '../lib/designPipeline';
 
 const argv = process.argv.slice(2);
@@ -50,7 +49,7 @@ const modelsOf = (dir: string) => decodeModels(new Uint8Array(readFileSync(binOf
 if (argv.includes('--fresh')) {
   const models = modelsOf(flag('fresh', 'dist-old'));
   const was = readSkylines();
-  for (const r of [...(await loadRecipes()), ...(await loadWide())]) {
+  for (const r of await loadRecipes()) {
     const t = targetOf(r.id)!;
     const at = models.findIndex((m) => m.id === r.id);
     models[at < 0 ? models.length : at] = makeDesign(r, {

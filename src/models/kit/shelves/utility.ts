@@ -290,6 +290,9 @@ export const stripedStack = piece({
       [r * 0.62, h * 0.97],
     ];
     const lip = r * 0.74;
+    // (A great one is as round on the skyline: it is what is seen of the works from across the city.)
+    const great = r >= 2.5;
+    const few = great ? n : 6;
     drawn(
       m,
       'smoke_stack',
@@ -308,7 +311,7 @@ export const stripedStack = piece({
           ],
           n,
         ),
-      (t) => lathe(t, [line[0]!, line[1]!, [lip * 0.9, h], [0, h]], 6),
+      (t) => lathe(t, great ? [...line, [0, h * 0.97]] : [line[0]!, line[1]!, [lip * 0.9, h], [0, h]], few),
     );
     const at = (k: number) => h * (o.from + (0.93 - o.from) * k);
     for (let k = 0; k < o.stripes; k++) {
@@ -321,7 +324,7 @@ export const stripedStack = piece({
         'stack_stripe',
         o.stripe,
         (t) => stripe(t, line, y0, y1, n),
-        (t) => stripe(t, line, y0, y1, 6, r * 0.05 + 0.1),
+        great ? undefined : (t) => stripe(t, line, y0, y1, few, r * 0.05 + 0.1),
       );
     }
     if (o.top !== 'none')
@@ -345,12 +348,19 @@ export const stripedStack = piece({
         (t) =>
           lathe(
             t,
-            [
-              [lip * 0.98, h * 0.93],
-              [lip * 0.98, h + 0.1],
-              [0, h + 0.1],
-            ],
-            6,
+            great
+              ? [
+                  [along(line)(h * 0.93) + 0.05, h * 0.93],
+                  [lip + 0.1, h * 0.985],
+                  [lip + 0.1, h + 0.05],
+                  [0, h + 0.05],
+                ]
+              : [
+                  [lip * 0.98, h * 0.93],
+                  [lip * 0.98, h + 0.1],
+                  [0, h + 0.1],
+                ],
+            few,
           ),
       );
     if (o.foot !== 'none')
@@ -1983,6 +1993,8 @@ export const washPool = piece({
   build(o, m) {
     const { r, h } = o;
     const n = r > 8 ? 18 : 14;
+    // (On the skyline.)
+    const few = r > 4 ? 12 : 8;
     const inner = r - Math.min(0.5, r * 0.12);
     const top = h * 0.72;
     drawn(
@@ -2008,7 +2020,7 @@ export const washPool = piece({
             [r, h],
             [inner, h],
           ],
-          8,
+          few,
         ),
     );
     drawn(
@@ -2024,7 +2036,7 @@ export const washPool = piece({
       (t) =>
         cap(
           t,
-          ngon(8, inner + 0.02).map(([x, z]): V3 => [x, h, z]),
+          ngon(few, inner + 0.02).map(([x, z]): V3 => [x, h, z]),
           [0, 1, 0],
         ),
     );
@@ -2058,30 +2070,35 @@ export const washPool = piece({
         const q = (inner - s * 0.85) * f;
         return [[cos(a) * q, top + s * 0.35, sin(a) * q], s];
       };
+      const foam =
+        (second: boolean, sides: number, rings: number): Make =>
+        (t) => {
+          for (let k = 0; k < many; k++) {
+            if ((k % 3 === 1) !== second) continue;
+            const [at, s] = bubble(k);
+            ball(t, at, [s, s, s], sides, rings);
+          }
+        };
       for (const second of [false, true])
         drawn(
           m,
           'suds',
           second ? o.second : o.foam,
-          (t) => {
-            for (let k = 0; k < many; k++) {
-              if ((k % 3 === 1) !== second) continue;
-              const [at, s] = bubble(k);
-              ball(t, at, [s, s, s], 7, 4);
-            }
-          },
-          second
-            ? null
-            : (t) => {
-                // Four great ones, the biggest in the middle.
-                for (const [x, z, s] of [
-                  [0, 0, 0.46],
-                  [0.5, 0.12, 0.3],
-                  [-0.36, 0.42, 0.28],
-                  [-0.2, -0.5, 0.31],
-                ] as V3[])
-                  ball(t, [x * r, top + s * r * 0.3, z * r], [s * r, s * r, s * r], 6, 3);
-              },
+          foam(second, 7, 4),
+          r > 4
+            ? foam(second, 5, 3)
+            : second
+              ? null
+              : (t) => {
+                  // Four great ones, the biggest in the middle.
+                  for (const [x, z, s] of [
+                    [0, 0, 0.46],
+                    [0.5, 0.12, 0.3],
+                    [-0.36, 0.42, 0.28],
+                    [-0.2, -0.5, 0.31],
+                  ] as V3[])
+                    ball(t, [x * r, top + s * r * 0.3, z * r], [s * r, s * r, s * r], 6, 3);
+                },
         );
     }
     for (let k = 0; k < o.hoops; k++) {
@@ -2102,8 +2119,8 @@ export const washPool = piece({
     }
     if (!o.arm) return;
     const y = h + (o.holds === 'suds' ? r * 0.5 : 0.35);
-    nearer(m, 'pool_arm', o.bridge, (t) => {
-      const w = Math.max(0.25, r * 0.075);
+    const w = Math.max(0.25, r * 0.075);
+    const arm: Make = (t) => {
       const one: Tris = [];
       box(one, -r, r, y, y + 0.22, -w, w);
       for (const s of [-1, 1]) {
@@ -2111,7 +2128,13 @@ export const washPool = piece({
         box(one, -r, r, y + 0.2, y + 0.8, s * w - 0.06, s * w + 0.06, ['y-']);
       }
       put(t, one, 0.5);
-    });
+    };
+    const plainArm: Make = (t) => {
+      const one: Tris = [];
+      box(one, -r, r, y, y + 0.8, -w, w, ['x-', 'x+']);
+      put(t, one, 0.5);
+    };
+    drawn(m, 'pool_arm', o.bridge, arm, r > 4 ? plainArm : null);
     nearer(m, 'arm_motor', o.bridge, (t) => {
       const q = r * 0.13;
       drum(
@@ -2744,9 +2767,20 @@ export const rubbishHeap = piece({
           ],
           9,
         );
-      item('tyre', o.dark, 0.3, 0.8, down(spot(-1.75, 0.12), -0.01), tyre, null);
-      item('tyre', o.dark, 0.62, 3.1, down(spot(0.35, 0.5), -0.05), tyre, null);
-      item('tyre', o.dark, 0.2, 1.7, down(spot(2, 0.3), -0.01), tyre, null);
+      // (On the skyline a ring: its tread, its wall and the hole.)
+      const plainTyre: Make = (t) =>
+        lathe(
+          t,
+          [
+            [0.12 * S, 0],
+            [0.115 * S, 0.065 * S],
+            [0.055 * S, 0.065 * S],
+          ],
+          8,
+        );
+      item('tyre', o.dark, 0.3, 0.8, down(spot(-1.75, 0.12), -0.01), tyre, plainTyre);
+      item('tyre', o.dark, 0.62, 3.1, down(spot(0.35, 0.5), -0.05), tyre, plainTyre);
+      item('tyre', o.dark, 0.2, 1.7, down(spot(2, 0.3), -0.01), tyre, plainTyre);
       // A tin with its lid bent up.
       const tin = (t: Tris) => {
         drum(
@@ -2775,7 +2809,7 @@ export const rubbishHeap = piece({
         );
         for (let i = 0; i < up.length; i += 3) t.push(up[i]! + 0.075 * S, up[i + 1]! + 0.203 * S, up[i + 2]!);
       };
-      item('tin', o.b, -0.22, 0.2, down(spot(-1.85, 0.62), 0.05), tin, (t) =>
+      const plainTin: Make = (t) =>
         drum(
           t,
           [
@@ -2783,9 +2817,9 @@ export const rubbishHeap = piece({
             [0.075 * S, 0.22 * S],
           ],
           5,
-        ),
-      );
-      item('tin', o.a, 0.35, 2.2, down(spot(1.1, 0.4), 0.05), tin, null);
+        );
+      item('tin', o.b, -0.22, 0.2, down(spot(-1.85, 0.62), 0.05), tin, plainTin);
+      item('tin', o.a, 0.35, 2.2, down(spot(1.1, 0.4), 0.05), tin, plainTin);
       item('boot', o.a, 0.2, 2.4, down(spot(1.9, 0.72), 0.05), (t) => boot(t, S * 0.2), null);
       // An umbrella nobody could mend, stuck in the very top.
       const [ux, uz] = [w * 0.06, 0];

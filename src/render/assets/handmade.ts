@@ -15,7 +15,16 @@ import {
   type BakedUnit,
 } from '../../models/baked';
 import { ROLES, type Role } from '../../models/spec';
-import { SURF_CAR, SURF_GRASS, SURF_HEDGE, modelRng, type ModelData } from './builder';
+import {
+  PANE,
+  SURF_CAR,
+  SURF_GRASS,
+  SURF_HEDGE,
+  modelRng,
+  rimCode,
+  rimShape,
+  type ModelData,
+} from './builder';
 import { PALETTES } from './models';
 
 /**
@@ -112,18 +121,59 @@ const STONE = PALETTES.stone;
 export const BASE_TOP = 0.04;
 const EARTH = new Color('#8b7355');
 
+const byte = (v: number) => Math.round(v * 127);
+const short = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 65535);
+
 /** Triangles being gathered for one level of detail. */
 class Soup {
-  pos: number[] = [];
-  col: number[] = [];
-  emi: number[] = [];
-  win: number[] = [];
-  nrm: number[] = [];
+  /** The last one's arrays, for the next: a city's looks are painted by the hundred as it opens. */
+  private static spare: Soup | null = null;
+  static take(): Soup {
+    const s = Soup.spare ?? new Soup();
+    Soup.spare = null;
+    return s;
+  }
+
+  /** Per corner: where it is, the way its triangle faces, its colour, its glow and its window. */
+  private pos = new Float32Array(9 * 1024);
+  private nrm = new Int8Array(9 * 1024);
+  private col = new Uint16Array(9 * 1024);
+  private emi = new Float32Array(3 * 1024);
+  private win = new Uint16Array(3 * 1024);
+  /** Per triangle: does it cast a shadow worth drawing (M26); `casting` for the next ones. */
+  private shade = new Uint8Array(1024);
+  /** Per corner of a window drawn with its frame: where in it, and the frame's colour (`ModelData.pane`, `rim`). */
+  private pane: Int16Array | null = null;
+  private rim: Uint16Array | null = null;
+  /** The window the next triangles are, if they are one of those. */
+  framing: Framing | null = null;
+  /** The colour last painted with, and as it is written down. */
+  private dye = [NaN, NaN, NaN];
+  private dyed = [0, 0, 0];
+  /** Triangles so far. */
+  private n = 0;
   /** The highest point drawn. */
   maxY = -Infinity;
-  /** Per triangle: does it cast a shadow worth drawing (M26); `casting` for the next ones. */
-  shade: number[] = [];
   casting = false;
+
+  /** Room for this many more triangles. */
+  private room(more: number): void {
+    const need = this.n + more;
+    if (need <= this.shade.length) return;
+    const cap = Math.max(need, this.shade.length * 2);
+    const grown = <A extends Float32Array | Int16Array | Int8Array | Uint16Array | Uint8Array>(
+      to: A,
+      from: A,
+    ): A => (to.set(from), to);
+    this.pos = grown(new Float32Array(9 * cap), this.pos);
+    this.nrm = grown(new Int8Array(9 * cap), this.nrm);
+    this.col = grown(new Uint16Array(9 * cap), this.col);
+    this.emi = grown(new Float32Array(3 * cap), this.emi);
+    this.win = grown(new Uint16Array(3 * cap), this.win);
+    this.shade = grown(new Uint8Array(cap), this.shade);
+    if (this.pane) this.pane = grown(new Int16Array(6 * cap), this.pane);
+    if (this.rim) this.rim = grown(new Uint16Array(3 * cap), this.rim);
+  }
 
   /** A triangle, its corners counter-clockwise from outside; colour darkened near the ground. */
   tri(
@@ -140,62 +190,131 @@ class Soup {
     emi: number,
     win: number,
   ): void {
-    let nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
-    let ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
-    let nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-    const l = Math.hypot(nx, ny, nz);
+    const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+    const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    const nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    const l = Math.sqrt(nx * nx + ny * ny + nz * nz);
     if (l < 1e-9) return;
-    nx /= l;
-    ny /= l;
-    nz /= l;
-    this.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-    this.nrm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    this.room(1);
+    const { pos, nrm } = this;
+    const t = this.n++;
+    const v = t * 9;
+    pos[v] = ax;
+    pos[v + 1] = ay;
+    pos[v + 2] = az;
+    pos[v + 3] = bx;
+    pos[v + 4] = by;
+    pos[v + 5] = bz;
+    pos[v + 6] = cx;
+    pos[v + 7] = cy;
+    pos[v + 8] = cz;
+    nrm[v] = nrm[v + 3] = nrm[v + 6] = byte(nx / l);
+    nrm[v + 1] = nrm[v + 4] = nrm[v + 7] = byte(ny / l);
+    nrm[v + 2] = nrm[v + 5] = nrm[v + 8] = byte(nz / l);
     this.maxY = Math.max(this.maxY, ay, by, cy);
-    this.shade.push(this.casting ? 1 : 0);
-    for (const y of [ay, by, cy]) {
-      // The generator's baked darkening at the foot of walls (panes that light are left clear).
-      const ao = emi > 0 || win > 0 ? 1 : 0.78 + 0.22 * Math.min(1, y / 3);
-      this.col.push(col.r * ao, col.g * ao, col.b * ao);
-      this.emi.push(emi);
-      this.win.push(win);
+    this.shade[t] = this.casting ? 1 : 0;
+    const { dye, dyed } = this;
+    if (col.r !== dye[0] || col.g !== dye[1] || col.b !== dye[2]) {
+      dyed[0] = short((dye[0] = col.r));
+      dyed[1] = short((dye[1] = col.g));
+      dyed[2] = short((dye[2] = col.b));
     }
+    this.corner(t * 3, ay, col, emi, win);
+    this.corner(t * 3 + 1, by, col, emi, win);
+    this.corner(t * 3 + 2, cy, col, emi, win);
+    if (!this.framing) return;
+    this.pane ??= new Int16Array(2 * this.win.length);
+    this.rim ??= new Uint16Array(this.win.length);
+    for (let k = 0; k < 3; k++) this.frame(t * 3 + k, this.framing);
+  }
+
+  /** Where in its window a corner lies, and the frame's colour there (darkened near the ground as a wall is). */
+  private frame(i: number, f: Framing): void {
+    const [x, y, z] = [this.pos[i * 3]!, this.pos[i * 3 + 1]!, this.pos[i * 3 + 2]!];
+    const code = (v: number) => Math.max(-32767, Math.min(32767, Math.round((v / PANE) * 32767)));
+    this.pane![i * 2] = code(x * f.x + z * f.z + f.along);
+    this.pane![i * 2 + 1] = code(y * f.y + f.up);
+    const ao = 0.78 + 0.22 * Math.min(1, y / 3);
+    this.rim![i] = rimCode(f.col.r * ao, f.col.g * ao, f.col.b * ao, f.shape);
+  }
+
+  private corner(i: number, y: number, col: Color, emi: number, win: number): void {
+    // The generator's baked darkening at the foot of walls (panes that light are left clear).
+    if (y >= 3 || emi > 0 || win > 0) {
+      this.col[i * 3] = this.dyed[0]!;
+      this.col[i * 3 + 1] = this.dyed[1]!;
+      this.col[i * 3 + 2] = this.dyed[2]!;
+    } else {
+      const ao = 0.78 + 0.22 * (y / 3);
+      this.col[i * 3] = short(col.r * ao);
+      this.col[i * 3 + 1] = short(col.g * ao);
+      this.col[i * 3 + 2] = short(col.b * ao);
+    }
+    this.emi[i] = emi;
+    this.win[i] = win;
   }
 
   /** Add a generated model (an annex, a building site's cranes) as it is. */
   add(m: ModelData): void {
-    for (let i = 1; i < m.pos.length; i += 3) this.maxY = Math.max(this.maxY, m.pos[i]!);
-    for (let i = 0; i < m.pos.length; i++) {
-      this.pos.push(m.pos[i]!);
-      this.nrm.push(m.nrm[i]!);
-      this.col.push(m.col[i]!);
+    const { pos, nrm, col, emi } = m;
+    const more = emi.length / 3;
+    this.room(more);
+    for (let i = 1; i < pos.length; i += 3) this.maxY = Math.max(this.maxY, pos[i]!);
+    this.pos.set(pos, this.n * 9);
+    for (let i = 0, at = this.n * 9; i < more * 9; i++, at++) {
+      this.nrm[at] = byte(nrm[i]!);
+      this.col[at] = short(col[i]!);
     }
-    for (let i = 0; i < m.emi.length; i++) {
-      this.emi.push(m.emi[i]!);
-      this.win.push(0);
-    }
+    this.emi.set(emi, this.n * 3);
+    this.win.fill(0, this.n * 3, (this.n + more) * 3);
     // A generated piece casts but for its lit panes and what lies on the ground.
-    for (let v = 0; v < m.emi.length; v += 3)
-      this.shade.push(
-        m.shade
-          ? m.shade[v / 3]!
-          : m.emi[v]! <= 0 && Math.max(m.pos[v * 3 + 1]!, m.pos[v * 3 + 4]!, m.pos[v * 3 + 7]!) > 0.3
-            ? 1
-            : 0,
-      );
+    for (let t = 0; t < more; t++)
+      this.shade[this.n + t] = m.shade
+        ? m.shade[t]!
+        : emi[t * 3]! <= 0 && Math.max(pos[t * 9 + 1]!, pos[t * 9 + 4]!, pos[t * 9 + 7]!) > 0.3
+          ? 1
+          : 0;
+    this.n += more;
   }
 
-  build(height: number, chances: number[]): ModelData {
-    return {
-      pos: new Float32Array(this.pos),
-      nrm: new Float32Array(this.nrm),
-      col: new Float32Array(this.col),
-      emi: new Float32Array(this.emi),
+  /** The finished model. This one is empty again, and the next to paint may take it. */
+  build(height: number, winChance: Float32Array): ModelData {
+    const n = this.n;
+    const packed = { nrm: this.nrm.slice(0, n * 9), col: this.col.slice(0, n * 9) };
+    const made: ModelData = {
+      pos: this.pos.slice(0, n * 9),
+      packed,
+      get nrm() {
+        return Float32Array.from(packed.nrm, (v) => v / 127);
+      },
+      get col() {
+        return Float32Array.from(packed.col, (v) => v / 65535);
+      },
+      emi: this.emi.slice(0, n * 3),
       height,
-      win: Uint16Array.from(this.win),
-      winChance: Float32Array.from(chances),
-      shade: Uint8Array.from(this.shade),
+      win: this.win.slice(0, n * 3),
+      winChance,
+      shade: this.shade.slice(0, n),
+      ...(this.pane && this.rim ? { pane: this.pane.slice(0, n * 6), rim: this.rim.slice(0, n * 3) } : {}),
     };
+    this.n = 0;
+    this.maxY = -Infinity;
+    this.casting = false;
+    this.framing = this.pane = this.rim = null;
+    Soup.spare = this;
+    return made;
   }
+}
+
+/** Where a point lies in a window: `x·x + z·z + along` across it and `y·y + up` up it, ±1 at its glass's edge. */
+interface Framing {
+  x: number;
+  z: number;
+  along: number;
+  y: number;
+  up: number;
+  col: Color;
+  shape: number;
 }
 
 interface Copy {
@@ -224,6 +343,36 @@ function offset(id: string, role: Role): number {
   return h % 97;
 }
 
+/** A design's own colours by role, and the palettes they would be repainted from: the same for all its looks. */
+interface Wardrobe {
+  own: (Color | undefined)[];
+  families: [role: Role, family: Color[]][];
+}
+const wardrobes = new WeakMap<BakedModel['colors'], Wardrobe>();
+function wardrobe(model: BakedModel): Wardrobe {
+  let w = wardrobes.get(model.colors);
+  if (!w) {
+    const own = ROLES.map((_, i) => {
+      const c = model.colors[i];
+      return c ? new Color(c[0], c[1], c[2]) : undefined;
+    });
+    const families = (Object.keys(FAMILIES) as Role[]).flatMap((role): Wardrobe['families'] => {
+      const base = own[ROLE[role]];
+      const family = base && nearestPalette(role, base);
+      return family ? [[role, family]] : [];
+    });
+    wardrobes.set(model.colors, (w = { own, families }));
+  }
+  return w;
+}
+const hexes = new WeakMap<Color, string>();
+/** A colour's code, kept: palettes and designs keep their colours. */
+function hexOf(c: Color): string {
+  let h = hexes.get(c);
+  if (h === undefined) hexes.set(c, (h = c.getHexString()));
+  return h;
+}
+
 /** Where a model's copies stand on a lot, and how each is painted. */
 function layout(model: BakedModel, o: HandOptions): Copy[] {
   const n = Math.max(1, Math.round(o.W / model.w));
@@ -232,21 +381,15 @@ function layout(model: BakedModel, o: HandOptions): Copy[] {
   const spare = o.D - model.d;
   const back = spare > 0.01 ? Math.min(spare, model.over.front > 0.05 ? model.over.front + 0.3 : 0) : 0;
   const z = -o.D / 2 + model.d / 2 + back;
-  const own = (role: number) => {
-    const c = model.colors[role];
-    return c ? new Color(c[0], c[1], c[2]) : undefined;
-  };
+  const { own, families } = wardrobe(model);
   const rank = o.rank ?? o.seed;
   const copies: Copy[] = [];
   for (let k = 0; k < n; k++) {
-    const paint: (Color | undefined)[] = ROLES.map((_, i) => own(i));
+    const paint = [...own];
     // How many colours the first repainted role (the walls) could take.
     let turns = 0;
-    for (const role of Object.keys(FAMILIES) as Role[]) {
-      const base = paint[ROLE[role]];
-      if (!base || o.own?.includes(role)) continue;
-      const family = nearestPalette(role, base);
-      if (!family) continue;
+    for (const [role, family] of families) {
+      if (o.own?.includes(role)) continue;
       let pick: Color;
       if (!turns) {
         // The walls in turn: look by look, and copy by copy along a row.
@@ -298,7 +441,7 @@ export function appearance(
   o: Pick<HandOptions, 'W' | 'D' | 'seed' | 'rank' | 'mirror' | 'own'>,
 ): string {
   return layout(model, { ...o, lit: 0, base: null })
-    .map((c) => `${model.id}${c.mirror ? '~' : ''}:${c.paint.map((p) => p?.getHexString() ?? '').join(',')}`)
+    .map((c) => `${model.id}${c.mirror ? '~' : ''}:${c.paint.map((p) => (p ? hexOf(p) : '')).join(',')}`)
     .join('|');
 }
 
@@ -362,6 +505,31 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       // Its shadow: not a pane's, nothing's on the ground, and close up not the small fittings
       // (the distant versions leave them out; their shadows are a few pixels).
       out.casting = u === 0 && !(f & TRI_GROUND) && (level !== TRI_NEAR || (f & TRI_FAR) !== 0);
+      const rim = model.triRim?.[t];
+      if (rim) {
+        const [of, tx, tz, along, up, half, tall, outer, inner] = model.rims![rim - 1] as [
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+        ];
+        const flip = c.mirror ? -1 : 1;
+        out.framing = {
+          // (Mirrored, across still runs the same way of the wall as it faces.)
+          x: (flip * tx) / (sx * half),
+          z: (flip * tz) / (sz * half),
+          along: (-flip * ((c.x * tx) / sx + (c.z * tz) / sz + along)) / half,
+          y: 1 / (c.scale * tall),
+          up: -(c.y / c.scale + up) / tall,
+          col: c.paint[of] ?? WHITE,
+          shape: rimShape(outer, inner),
+        };
+      } else out.framing = null;
       if (cut === Infinity) {
         out.tri(v[0]!, v[1]!, v[2]!, v[3]!, v[4]!, v[5]!, v[6]!, v[7]!, v[8]!, col, emi, win);
       } else {
@@ -379,6 +547,7 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       }
     }
   }
+  out.framing = null;
 }
 
 const WHITE = new Color(1, 1, 1);
@@ -428,7 +597,7 @@ function clipBelow(v: Float64Array, cut: number, out: Soup, col: Color, emi: num
  * hand-made model brings its own ground, so the base's top is at the model's zero and shows only
  * where the model leaves the lot bare (a yard behind a shallow model).
  */
-function base(out: Soup, W: number, D: number, top: Color, sides: boolean, pits: number[] = []): void {
+function base(out: Soup, W: number, D: number, top: Color, pits: number[] = []): void {
   out.casting = false;
   const x0 = -W / 2;
   const x1 = W / 2;
@@ -459,7 +628,6 @@ function base(out: Soup, W: number, D: number, top: Color, sides: boolean, pits:
         out.tri(ax, y1, az, bx, y1, bz, bx, y1, az, top, tag, 0);
       }
   }
-  if (!sides) return;
   const y0 = -5;
   const wall = (ax: number, az: number, bx: number, bz: number, y = y1) => {
     out.tri(ax, y0, az, ax, y, az, bx, y, bz, STONE, 0, 0);
@@ -539,12 +707,13 @@ function soupBox(
   z1: number,
   col: Color,
   tag = 0,
+  top = true,
 ): void {
   const q = (a: number[], b: number[], c: number[], d: number[]) => {
     out.tri(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, c[0]!, c[1]!, c[2]!, col, tag, 0);
     out.tri(a[0]!, a[1]!, a[2]!, c[0]!, c[1]!, c[2]!, d[0]!, d[1]!, d[2]!, col, tag, 0);
   };
-  q([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]);
+  if (top) q([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]);
   q([x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]);
   q([x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]);
   q([x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]);
@@ -570,7 +739,7 @@ function patch(
  * The yard behind a shallow hand-made model, from `z0` to the back of the lot (M27): a car park
  * with marked bays and a few cars behind shops and offices, a marked loading yard with crates (or
  * a container) behind industry, a lawn with a path and a shed behind homes. Close up only: the
- * markings, cars and clutter; from further off the surfaces alone.
+ * markings, cars and clutter; from further off the surfaces and the shed.
  */
 function yard(
   out: Soup,
@@ -579,9 +748,10 @@ function yard(
   z0: number,
   kind: 'R' | 'C' | 'I',
   top: Color,
-  near: boolean,
+  level: number,
   seed: number,
 ): void {
+  const near = level === TRI_NEAR;
   const z1 = D / 2 - 0.5;
   const za = z0 + 0.6;
   if (z1 - za < 3.5) return;
@@ -656,11 +826,11 @@ function yard(
       patch(out, x0, x1, za, z1, y, grass, SURF_GRASS);
     const px = (r() - 0.5) * Math.max(0, W - 6);
     patch(out, px - 0.55, px + 0.55, z0, z1 - 1.2, y + 0.01, PALETTES.pave);
-    if (!near) return;
     if (z1 - za >= 5 && W >= 7) {
       const sx = px > 0 ? x0 + 0.4 : x1 - 2.6;
-      soupBox(out, sx, sx + 2.2, y, y + 2.1, z1 - 2.2, z1 - 0.2, PALETTES.wood);
-      soupBox(out, sx - 0.1, sx + 2.3, y + 2.1, y + 2.3, z1 - 2.3, z1 - 0.1, PALETTES.roofs[3]!);
+      soupBox(out, sx, sx + 2.2, y, y + 2.1, z1 - 2.2, z1 - 0.2, PALETTES.wood, 0, near);
+      if (near) soupBox(out, sx - 0.1, sx + 2.3, y + 2.1, y + 2.3, z1 - 2.3, z1 - 0.1, PALETTES.roofs[3]!);
+      else patch(out, sx - 0.1, sx + 2.3, z1 - 2.3, z1 - 0.1, y + 2.3, PALETTES.roofs[3]!);
     }
   }
 }
@@ -841,6 +1011,87 @@ export function nearestClear(
  * A drawable model of a design on a lot or site, with its far and skyline versions. `extra`
  * (generated pieces: a generated annex, a building site's cranes) is added to every level.
  */
+/** The highest point of a design close up (m). */
+function topOf(m: BakedModel): number {
+  // (By its corners: a kit building's are another set once it has been made.)
+  let top = tops.get(m.positions);
+  if (top === undefined) {
+    top = 0;
+    for (let t = 0; t < m.triFlags.length; t++)
+      if (m.triFlags[t]! & TRI_NEAR)
+        for (let k = 0; k < 3; k++) top = Math.max(top, m.positions[m.index[t * 3 + k]! * 3 + 1]!);
+    tops.set(m.positions, top);
+  }
+  return top;
+}
+const tops = new WeakMap<BakedModel['positions'], number>();
+
+/**
+ * One look of a hand-made design. Each level of detail is painted the first time it is drawn: a city opens
+ * from far enough off that few of its looks are ever seen close up, and those are most of the triangles.
+ */
+class HandLook implements ModelData {
+  readonly distant = true;
+  trees?: Float32Array;
+  stacks?: Float32Array;
+  waiting?: readonly BakedModel[];
+  private made = new Map<number, ModelData>();
+  private tall: number | null = null;
+
+  constructor(
+    readonly hand: string,
+    private paint: (level: number, height?: number) => ModelData,
+  ) {}
+
+  private at(level: number): ModelData {
+    let m = this.made.get(level);
+    if (!m) {
+      // (As tall as what is drawn close up, whichever level it is.)
+      m = this.paint(level, level === TRI_NEAR ? (this.tall ?? undefined) : this.height);
+      this.made.set(level, m);
+    }
+    return m;
+  }
+
+  get height(): number {
+    return (this.tall ??= this.at(TRI_NEAR).height);
+  }
+  set height(to: number) {
+    this.tall = to;
+    for (const m of this.made.values()) m.height = to;
+  }
+  get far(): ModelData {
+    return this.at(TRI_FAR);
+  }
+  get sky(): ModelData {
+    return this.at(TRI_SKY);
+  }
+  get pos(): Float32Array {
+    return this.at(TRI_NEAR).pos;
+  }
+  get packed() {
+    return this.at(TRI_NEAR).packed;
+  }
+  get nrm(): Float32Array {
+    return this.at(TRI_NEAR).nrm;
+  }
+  get col(): Float32Array {
+    return this.at(TRI_NEAR).col;
+  }
+  get emi(): Float32Array {
+    return this.at(TRI_NEAR).emi;
+  }
+  get win(): Uint16Array | undefined {
+    return this.at(TRI_NEAR).win;
+  }
+  get winChance(): Float32Array | undefined {
+    return this.at(TRI_NEAR).winChance;
+  }
+  get shade(): Uint8Array | undefined {
+    return this.at(TRI_NEAR).shade;
+  }
+}
+
 export function buildHandModel(
   model: BakedModel,
   o: HandOptions,
@@ -874,11 +1125,11 @@ export function buildHandModel(
   // The yard a shallow model leaves at the back of its lot (M27).
   const yardFrom = copies.length ? copies[0]!.z + model.d / 2 : o.D / 2;
   const pits = pitsOn(model, copies);
-  const level = (flag: number, sides: boolean, height?: number): ModelData => {
-    const s = new Soup();
-    if (o.base) base(s, o.W, o.D, o.base, sides, pits);
-    if (o.base && o.yard && flag !== TRI_SKY)
-      yard(s, o.W, o.D, yardFrom, o.yard, o.base, flag === TRI_NEAR, o.seed);
+  const lit = Float32Array.from(chances);
+  const level = (flag: number, height?: number): ModelData => {
+    const s = Soup.take();
+    if (o.base) base(s, o.W, o.D, o.base, pits);
+    if (o.base && o.yard) yard(s, o.W, o.D, yardFrom, o.yard, o.base, flag, o.seed);
     emit(model, copies, flag, o, s);
     for (const a of inset) emit(a.model, a.copies, flag, { ...o, fill: undefined, reveal: undefined }, s);
     // A generated piece's own distant version at each level (M28).
@@ -886,12 +1137,12 @@ export function buildHandModel(
       s.add(flag === TRI_NEAR ? e : flag === TRI_FAR ? (e.far ?? e) : (e.sky ?? e.far ?? e));
     // As tall as what is drawn: a landfill's mound as full as it is, a project as far as it has
     // risen, with its cranes (picking and icons go by it).
-    return s.build(height ?? Math.max(0, s.maxY), chances);
+    return s.build(height ?? Math.max(0, s.maxY), lit);
   };
-  const near = level(TRI_NEAR, true);
-  near.far = level(TRI_FAR, true, near.height);
-  near.sky = level(TRI_SKY, false, near.height);
-  near.hand = model.id;
+  const near = new HandLook(model.id, level);
+  // Its height without drawing it, where that is the design's own (all but a site being built, or filled).
+  if (o.fill === undefined && o.reveal === undefined && !insets.length && !extra.length)
+    near.height = Math.max(o.base ? BASE_TOP : 0, topOf(model));
   // Markers, carried to where each copy stands.
   const place = (list: number[], bare: boolean): Float32Array => {
     const out: number[] = [];

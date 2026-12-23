@@ -178,8 +178,14 @@ function atFoot(uses: readonly Use[], given: Use, eye: Eye, prefer: number): Use
   const walls = low(wallsFacing(uses, eye, prefer));
   function* spots(p: Use): Generator<Spot> {
     const { box } = shapeOf(p);
-    for (const w of walls)
-      for (const u of baysOf(w, box.x1 - box.x0, 0.5)) yield { w, u, y: Math.max(0.1, w.y0) - box.y0 };
+    const y = (w: OnWall) => Math.max(0.1, w.y0) - box.y0;
+    for (const w of walls) {
+      // The way in is in the middle; the next ones close beside it, on one side and the other.
+      const [mid, step] = [(w.u0 + w.u1) / 2, snap(box.x1 - box.x0 + 0.75, 0.25)];
+      for (let k = 0; k * step < (w.u1 - w.u0) / 2; k++)
+        for (const s of k ? [-k, k] : [0]) yield { w, u: mid + s * step, y: y(w) };
+      for (const u of baysOf(w, box.x1 - box.x0, 0.5)) yield { w, u, y: y(w) };
+    }
   }
   const s = firstFree(uses, given, spots(given));
   if (s) return hang(given, s.w, s.u, s.y);
@@ -336,7 +342,7 @@ const EVERY: Record<string, [key: string, metres: number, must?: 'odd' | 'even']
   flat_stripes: ['n', 0.6, 'odd'],
   // (An arch in the middle, and a gap between two pillars: that is where the door is.)
   arcade: ['n', 2.2, 'odd'],
-  pillars: ['n', 2, 'even'],
+  pillars: ['n', 2.75, 'even'],
   veranda: ['posts', 1.8],
   hs_street_verandah: ['posts', 2.5],
   fence: ['n', 1],

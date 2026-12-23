@@ -387,6 +387,11 @@ function RepeatPanel({ studio }: { studio: Studio }) {
   const [across, up] = [u.row?.[0] ?? 1, u.up?.[0] ?? 1];
   return (
     <Frame studio={studio} title={`${s.nameOf()}: more of it`}>
+      {s.sits(s.i) === 'wall' && across * up === 1 && (
+        <button class="bld-wide" data-testid="builder-fill" onClick={() => s.fill()}>
+          Fill the wall with them
+        </button>
+      )}
       <Stepper
         name="In a row"
         value={String(across)}
@@ -404,11 +409,6 @@ function RepeatPanel({ studio }: { studio: Studio }) {
           less={() => s.repeat('up', -1)}
           more={() => s.repeat('up', 1)}
         />
-      )}
-      {s.sits(s.i) === 'wall' && across * up === 1 && (
-        <button class="bld-wide" data-testid="builder-fill" onClick={() => s.fill()}>
-          Fill the wall with them
-        </button>
       )}
       {across * up > 1 && (
         <button class="bld-wide" data-testid="builder-apart" onClick={() => s.apart()}>

@@ -146,6 +146,16 @@ describe('a tapped piece', () => {
     }
   });
 
+  it('the first door is in the middle of the front, the next ones at its sides', () => {
+    for (const w of [8, 16, 24, 32])
+      for (const t of ['door', 'door-double', 'garage']) {
+        const r = tapped(plot(w), 'block', t);
+        const b = boxOf(r.pieces[1]!);
+        expect(last(r).at[0], `${t} on ${w} m`).toBeCloseTo((b.x0 + b.x1) / 2, 1);
+        sound(tapped(r, t, t));
+      }
+  });
+
   it('a door takes the place of the middle window when the front is full of them', () => {
     let r = tapped(plot(16), 'block', 'window-shutters');
     r = { ...r, pieces: fillWall(r, 2).pieces };

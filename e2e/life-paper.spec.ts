@@ -113,8 +113,8 @@ test('three months of papers: the notice, the stand, an old issue, one to share,
   // Kept on this device: all there after a reload, and which of them have been read.
   r = await paper(page);
   expect(r.issues.map((i) => (i as { opened?: boolean }).opened ?? false)).toEqual([true, true, true]);
-  const open = async () => {
-    await page.goto('./?load=auto');
+  const open = async (slot = 'auto') => {
+    await page.goto(`./?load=${slot}`);
     await page.waitForFunction(
       () => window.__game?.ready === true && window.__game.getShell().mode === 'play',
       null,
@@ -134,10 +134,21 @@ test('three months of papers: the notice, the stand, an old issue, one to share,
   await month(page);
   await month(page);
   expect((await paper(page)).issues.map((i) => i.no)).toEqual([5, 4, 3, 2, 1]);
+  const fifth = (await paper(page)).issues[0];
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('menu-save').click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Quick save' }).first()).toBeVisible();
   await open();
   await expect.poll(async () => (await paper(page)).issues.map((i) => i.no)).toEqual([3, 2, 1]);
   await month(page);
   expect((await paper(page)).issues.map((i) => i.no)).toEqual([4, 3, 2, 1]);
+  // The save from two months on is still there to go back to, and so is its last paper.
+  await open('quick');
+  await expect.poll(async () => (await paper(page)).issues.map((i) => i.no)).toEqual([5, 4, 3, 2, 1]);
+  expect((await paper(page)).issues[0]).toEqual(fifth);
+  await open();
+  await expect.poll(async () => (await paper(page)).issues.map((i) => i.no)).toEqual([3, 2, 1]);
+  await month(page);
   await month(page);
   await page.evaluate(() => window.__game!.autosaveNow());
   await open();

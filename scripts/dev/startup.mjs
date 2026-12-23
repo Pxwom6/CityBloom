@@ -4,7 +4,8 @@
 // city, `?new=1`), the models file's download, and whether it arrived before `loadModels`' deadline.
 // Builds are measured in turn, run by run, so they share the machine's state.
 // Usage: npm run build:test && node scripts/dev/startup.mjs [--dist dist-test,dist-before]
-//          [--nets local,50,20,10,5,2.5] [--runs 3] [--pages menu,new] [--json out.json]
+//          [--nets local,50,20,10,5,2.5] [--runs 3] [--pages menu,new] [--json out.json] [--headless]
+// --headless: without a window, on this Mac's own graphics (Metal), when its owner is at it.
 // A net is a download speed in Mbit/s (with a round trip to match); `local` is unthrottled.
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -87,14 +88,16 @@ const netOf = (n) => {
   };
 };
 
-const browser = await chromium.launch({
-  channel: 'chrome',
-  headless: false,
-  args: ['--window-size=1512,945', '--window-position=0,0'],
-});
+const browser = await chromium.launch(
+  argv.includes('--headless')
+    ? { args: ['--use-angle=metal'] }
+    : { channel: 'chrome', headless: false, args: ['--window-size=1512,945', '--window-position=0,0'] },
+);
 
 async function once(port, net, kind) {
-  const context = await browser.newContext({ viewport: null });
+  const context = await browser.newContext(
+    argv.includes('--headless') ? { viewport: { width: 1440, height: 900 } } : { viewport: null },
+  );
   const page = await context.newPage();
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -148,7 +151,7 @@ async function once(port, net, kind) {
     return {
       models: pick(/\/assets\/models-[0-9a-f]+\.bin/),
       demo: pick(/demo\.citybloom/),
-      script: pick(/\/assets\/index-[\w-]+\.js$/),
+      script: pick(/\/assets\/main-[\w-]+\.js$/),
       worker: pick(/\/assets\/worker-[\w-]+\.js$/),
       html: nav ? nav.responseEnd : 0,
       bytes: res.reduce((t, r) => t + (r.responseEnd <= performance.now() ? r.transferSize : 0), 0),

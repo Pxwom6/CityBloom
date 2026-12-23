@@ -598,7 +598,7 @@ export class Merger {
 }
 
 /** Parts of a person that take a colour of their own (`aPart`): the shirt, the hair, the skin, the scarf. */
-export const PART = { own: 0, shirt: 1, hair: 2, skin: 3, scarf: 4 } as const;
+export const PART = { own: 0, shirt: 1, hair: 2, skin: 3, scarf: 4, seat: 5, face: 6, waves: 10 } as const;
 
 /** A person 1.75 m tall facing +x, as the ones on the pavements but with arms, hair and a scarf. */
 export function personGeometry(): BufferGeometry {
@@ -643,7 +643,7 @@ export function flagGeometry(): BufferGeometry {
   pos.push(...s.pos);
   nrm.push(...s.nrm);
   col.push(...s.col);
-  for (let i = 0; i < s.pos.length / 3; i++) parts.push(PART.own);
+  for (let i = 0; i < s.pos.length / 3; i++) parts.push(PART.waves + PART.own);
   const n = 5;
   for (let i = 0; i < n; i++) {
     const x0 = (i / n) * 1.3;
@@ -663,7 +663,7 @@ export function flagGeometry(): BufferGeometry {
         nrm.push(0, 0.35, side);
         const w = i === 2 ? 0.98 : 1;
         col.push(w, w, w);
-        parts.push(i === 2 ? PART.scarf : PART.shirt);
+        parts.push(PART.waves + (i === 2 ? PART.scarf : PART.shirt));
       }
   }
   const g = new BufferGeometry();

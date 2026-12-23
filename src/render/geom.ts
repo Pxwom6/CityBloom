@@ -54,9 +54,9 @@ export function sendRange(a: BufferAttribute, from: number, to: number): void {
 }
 
 /**
- * The numbers of an attribute written afresh every frame, of which only those that came out different are sent
- * to the graphics card: the shirts of a crowd hardly ever change, nor does anything while the city is paused,
- * and on a phone the sending is most of what a small crowd costs.
+ * An attribute written afresh every frame. Places are sent as they are written, since whoever moves is
+ * somewhere else each time; colours only where they came out different, which is hardly ever: on a phone the
+ * sending is most of what a small crowd costs.
  */
 export class Sent {
   private from = Infinity;
@@ -64,14 +64,6 @@ export class Sent {
   private readonly a: Float32Array;
   constructor(readonly attribute: BufferAttribute) {
     this.a = attribute.array as Float32Array;
-  }
-  /** Number `k`, as a 32-bit one. */
-  put(k: number, v: number): void {
-    const f = Math.fround(v);
-    if (this.a[k] === f) return;
-    this.a[k] = f;
-    if (k < this.from) this.from = k;
-    if (k >= this.to) this.to = k + 1;
   }
   /** Matrix `i`: something at a place, turned `yaw` about the upright, its nose lifted by `pitch` and leaning by `roll`. */
   place(
@@ -86,6 +78,7 @@ export class Sent {
     tall = long,
     wide = long,
   ): void {
+    const { a } = this;
     const k = i * 16;
     const cy = Math.cos(yaw);
     const sy = Math.sin(yaw);
@@ -93,23 +86,35 @@ export class Sent {
     const sp = pitch ? Math.sin(pitch) : 0;
     const cr = roll ? Math.cos(roll) : 1;
     const sr = roll ? Math.sin(roll) : 0;
-    this.put(k, cy * cp * long);
-    this.put(k + 1, sp * long);
-    this.put(k + 2, -sy * cp * long);
-    this.put(k + 4, (sy * sr - cy * sp * cr) * tall);
-    this.put(k + 5, cp * cr * tall);
-    this.put(k + 6, (cy * sr + sy * sp * cr) * tall);
-    this.put(k + 8, (sy * cr + cy * sp * sr) * wide);
-    this.put(k + 9, -cp * sr * wide);
-    this.put(k + 10, (cy * cr - sy * sp * sr) * wide);
-    this.put(k + 12, x);
-    this.put(k + 13, y);
-    this.put(k + 14, z);
+    a[k] = cy * cp * long;
+    a[k + 1] = sp * long;
+    a[k + 2] = -sy * cp * long;
+    a[k + 4] = (sy * sr - cy * sp * cr) * tall;
+    a[k + 5] = cp * cr * tall;
+    a[k + 6] = (cy * sr + sy * sp * cr) * tall;
+    a[k + 8] = (sy * cr + cy * sp * sr) * wide;
+    a[k + 9] = -cp * sr * wide;
+    a[k + 10] = (cy * cr - sy * sp * sr) * wide;
+    a[k + 12] = x;
+    a[k + 13] = y;
+    a[k + 14] = z;
+    this.wrote(k, k + 15);
   }
+  /** A colour, from number `k` on. */
   colour(k: number, c: Color): void {
-    this.put(k, c.r);
-    this.put(k + 1, c.g);
-    this.put(k + 2, c.b);
+    const { a } = this;
+    const r = Math.fround(c.r);
+    const g = Math.fround(c.g);
+    const b = Math.fround(c.b);
+    if (a[k] === r && a[k + 1] === g && a[k + 2] === b) return;
+    a[k] = r;
+    a[k + 1] = g;
+    a[k + 2] = b;
+    this.wrote(k, k + 3);
+  }
+  private wrote(from: number, to: number): void {
+    if (from < this.from) this.from = from;
+    if (to > this.to) this.to = to;
   }
   send(): void {
     sendRange(this.attribute, this.from, this.to);

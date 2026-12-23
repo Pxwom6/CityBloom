@@ -1,8 +1,8 @@
-import { Euler, InstancedBufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
+import { Color, Euler, InstancedBufferAttribute, Matrix4, Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Sent, sendRange } from '../src/render/geom';
 
-/** What is written afresh every frame and only sent to the graphics card where it changed (`src/render/geom.ts`). */
+/** Crowds and boats written afresh every frame, and sent to the graphics card (`src/render/geom.ts`). */
 describe('sending only what changed', () => {
   const make = (n: number, size: number) => new InstancedBufferAttribute(new Float32Array(n * size), size);
   const ranges = (a: InstancedBufferAttribute) => a.updateRanges.map((r) => [r.start, r.start + r.count]);
@@ -31,24 +31,25 @@ describe('sending only what changed', () => {
     }
   });
 
-  it('sends nothing when nothing changed, and one stretch round what did', () => {
+  it('sends a colour only when it came out different, in one stretch round those that did', () => {
     const a = make(8, 3);
     const sent = new Sent(a);
-    const write = (list: number[]) => list.forEach((v, k) => sent.put(k, v));
-    write([1, 2, 3, 4, 5, 6]);
+    const write = (...list: string[]) => list.forEach((c, k) => sent.colour(k * 3, new Color(c)));
+    write('red', 'white', 'blue', 'green');
     sent.send();
-    expect(ranges(a)).toEqual([[0, 6]]);
+    expect(ranges(a)).toEqual([[0, 12]]);
     // (As three.js does once the numbers have gone.)
     a.clearUpdateRanges();
     const { version } = a;
-    write([1, 2, 3, 4, 5, 6]);
+    write('red', 'white', 'blue', 'green');
     sent.send();
     expect(a.version).toBe(version);
     expect(ranges(a)).toEqual([]);
-    write([1, 2, 9, 4, 8, 6]);
+    write('red', 'gold', 'pink', 'green');
     sent.send();
     expect(a.version).toBe(version + 1);
-    expect(ranges(a)).toEqual([[2, 5]]);
+    expect(ranges(a)).toEqual([[3, 9]]);
+    expect(new Color().fromArray(a.array, 3).getHexString()).toBe(new Color('gold').getHexString());
   });
 
   it('keeps what a mesh out of sight hasn’t sent yet, in one stretch however long it is hidden', () => {

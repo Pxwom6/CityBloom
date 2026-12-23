@@ -132,9 +132,13 @@ async function stage(page, scene) {
     await toHour(hour);
     g.setCamera({ x: c.x, z: c.z, distance: 110, yaw: 0.7, tilt: 0.85 });
   }, scene);
+  // (Held there but while it is measured: another build's page may take minutes to get to the same moment.)
   await page.evaluate(async () => {
-    window.__game.setSpeed(1);
-    await window.__game.waitFrames(40);
+    const g = window.__game;
+    g.setSpeed(1);
+    await g.waitFrames(40);
+    g.setSpeed(0);
+    await g.waitFrames(4);
   });
 }
 
@@ -153,10 +157,7 @@ for (const scene of scenes) {
       Object.assign(o, { shown: [], hidden: [], work: { shown: [], hidden: [] }, drawn: {} });
       if (shots) {
         const name = `${scene}-${quality}-${dists.indexOf(o.d)}`;
-        await o.page.evaluate(() => window.__game.setSpeed(0));
-        await o.page.evaluate(() => window.__game.waitFrames(4));
         await o.page.screenshot({ path: `${shots}/${name}.png` });
-        await o.page.evaluate(() => window.__game.setSpeed(1));
       }
     }
     for (let k = 0; k < turns; k++)
@@ -166,10 +167,12 @@ for (const scene of scenes) {
             async ({ v, ms }) => {
               const g = window.__game;
               g.showGroup('life', v);
+              g.setSpeed(1);
               await g.waitFrames(10);
               window.__sent = { calls: 0, bytes: 0 };
               const s = await g.recordFrames(ms);
               const sent = { ...window.__sent };
+              g.setSpeed(0);
               const st = (await g.getState()).renderStats;
               return { ...s, sent, calls: st.calls, triangles: st.triangles };
             },

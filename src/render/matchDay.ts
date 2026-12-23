@@ -33,7 +33,7 @@ import type { Calm } from './calm';
 import { ModelBuilder } from './assets/builder';
 import { Crowd, SHIRTS } from './crowd';
 import { Bulbs, Drift, Pools } from './festivalLights';
-import { DRESS, Merger, stall } from './festivalModels';
+import { DRESS, Merger, PART, stall } from './festivalModels';
 import { onStreet, streetOf, type Street } from './festivalPlan';
 import type { FestivalQuality, Guests } from './festivals';
 import { walksTo } from './festivalWalks';
@@ -100,10 +100,11 @@ function seatGeometry() {
   merged.add({ model: body, lamps: [] }, { x: 0, y: 0, z: 0 }, 0);
   merged.add({ model: head, lamps: [] }, { x: 0, y: 0, z: 0 }, 0);
   const g = merged.build();
-  // `aSway` marks the head here: it keeps its own colour.
   const n = body.pos.length / 3;
   const a = g.getAttribute('aSway');
-  for (let i = 0; i < a.count; i++) a.setX(i, i < n ? 0 : 1);
+  for (let i = 0; i < a.count; i++) a.setX(i, i < n ? PART.seat : PART.face);
+  g.setAttribute('aPart', a);
+  g.deleteAttribute('aSway');
   return g;
 }
 
@@ -218,9 +219,6 @@ export class MatchEffects {
   private ground: Ground | null = null;
   private readonly crowd = new Crowd(280, 26);
   private seats: InstancedMesh | null = null;
-  private seatTime = { value: 0 };
-  /** How each side's supporters feel: 0 sitting, 1 on their feet; and where a wave has got to round the ground. */
-  private seatMood = { value: new Vector3(0, 0, -9) };
   private readonly paper = new Drift(false);
   private readonly fireworks = new Fireworks();
   private readonly lamps = new Bulbs();
@@ -334,7 +332,6 @@ export class MatchEffects {
     if (this.seats) {
       this.group.remove(this.seats);
       this.seats.geometry.dispose();
-      (this.seats.material as MeshLambertMaterial).dispose();
       this.seats.dispose();
       this.seats = null;
     }
@@ -432,35 +429,7 @@ export class MatchEffects {
     }
     const geo = seatGeometry();
     const who = new Float32Array(places.length * 4);
-    const uniforms = { uTime: this.seatTime, uMood: this.seatMood };
-    const mat = new MeshLambertMaterial({ vertexColors: true });
-    mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, uniforms);
-      s.vertexShader = s.vertexShader
-        .replace(
-          '#include <common>',
-          `#include <common>
-attribute float aSway;
-attribute vec4 iWho; // a throw, the visitors' (1) or the city's (0), where round the ground
-uniform float uTime;
-uniform vec3 uMood;`,
-        )
-        .replace(
-          '#include <color_vertex>',
-          'vColor = vec4(color, 1.0);\nif (aSway < 0.5) vColor.rgb *= instanceColor.rgb;\nelse vColor.rgb *= 0.55 + 0.6 * fract(iWho.x * 5.3);',
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-float mood = mix(uMood.x, uMood.y, iWho.y);
-float jump = mood * abs(sin(uTime * 7.5 + iWho.x * 6.28)) * 0.75;
-float wave = uMood.z < -4.0 ? 9.0 : abs(atan(sin(iWho.z - uMood.z), cos(iWho.z - uMood.z)));
-jump = max(jump, 0.95 * smoothstep(0.34, 0.0, wave));
-transformed.y += jump;`,
-        );
-    };
-    mat.customProgramCacheKey = () => 'match-stands';
-    const mesh = new InstancedMesh(geo, mat, places.length);
+    const mesh = new InstancedMesh(geo, this.crowd.material, places.length);
     const { home, trim, away, awayTrim } = g.shirts;
     for (const [i, p] of places.entries()) {
       const at = this.onGround(g, p.x, p.z, p.y);
@@ -498,7 +467,8 @@ transformed.y += jump;`,
     const { m } = g;
     this.stands = mesh.count = seen ? Math.round(mesh.instanceMatrix.count * Math.min(1, share)) : 0;
     mesh.visible = mesh.count > 0;
-    this.seatTime.value = show;
+    this.crowd.uniforms.uTime.value = show;
+    const mood = this.crowd.uniforms.uMood.value;
     const joy = (goals: readonly number[]) => {
       let best = 0;
       const since = t - m.kickOff;
@@ -517,8 +487,8 @@ transformed.y += jump;`,
     const lap = (minute - 22) / 9;
     const lap2 = (minute - 84) / 9;
     const wave = [lap, lap2].find((x) => x >= 0 && x < 2);
-    if (still) this.seatMood.value.set(0, 0, -9);
-    else this.seatMood.value.set(ours, theirs, wave === undefined ? -9 : wave * Math.PI * 2);
+    if (still) mood.set(0, 0, -9);
+    else mood.set(ours, theirs, wave === undefined ? -9 : wave * Math.PI * 2);
   }
 
   /** Two elevens and somebody with a whistle, all after the same ball. */

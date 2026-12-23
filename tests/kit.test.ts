@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { box, normalOf, openEdges, volume6, type Tris, type V3 } from '../src/models/kit/geometry';
 import { Maker, type Param, type Piece } from '../src/models/kit/piece';
-import { PIECES } from '../src/models/kit/pieces';
+import { PIECES, shelve } from '../src/models/kit/pieces';
 import { readSettings, type Setting } from '../src/models/kit/recipe';
 
 /**
@@ -128,4 +128,10 @@ describe('the kit’s pieces', () => {
         expect(holes(all, hostOf(p, o)).slice(0, 3).join('; '), JSON.stringify(o)).toBe('');
       }
     });
+});
+
+it('has one piece to a name: two shelves made a lantern each, and the houses wore the shops’', () => {
+  expect(PIECES.size).toBeGreaterThan(100);
+  const [first] = PIECES.values();
+  expect(() => shelve([{ a: first }, { b: { ...first } }])).toThrow(first!.id);
 });

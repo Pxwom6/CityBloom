@@ -75,6 +75,8 @@ const VIEWS = {
   avenueNight: { x: 60, z: 1, yaw: 1.57, pitch: 0.12, distance: 285, top: 0, hour: 21.5 },
   edge: { x: 0, z: 60, yaw: 0.42, pitch: 0.2, distance: 420, top: 0.1, hour: 13 },
   edgeNight: { x: 0, z: 60, yaw: 0.42, pitch: 0.2, distance: 420, top: 0.1, hour: 21.5 },
+  downtown: { x: -10, z: 20, yaw: 0.36, pitch: 0.24, distance: 430, top: 0.12, hour: 13 },
+  downtownNight: { x: -10, z: 20, yaw: 0.36, pitch: 0.24, distance: 430, top: 0.12, hour: 21.5 },
   corner: { x: 0, z: 0, yaw: 0.75, pitch: 0.2, distance: 110, top: 0.05, hour: 13 },
   picture: { x: 0, z: -70, yaw: 0.5, pitch: 0.2, distance: 330, top: 0.05, hour: 13 },
   pictureNight: { x: 0, z: -70, yaw: 0.5, pitch: 0.2, distance: 330, top: 0.05, hour: 21.5 },
@@ -172,6 +174,11 @@ try {
         const id = ids[Math.floor(k / LOOKS)];
         if (k >= 0 && k < tried.length && m.hand === id) looks.get(id).push(k % LOOKS);
       }
+      // Out of the pictures with them: all to the far corner of the map, behind the camera.
+      g.standBuildings(
+        tried.map((it) => ({ ...it, at: { x: 20, z: 2020 } })),
+        1000,
+      );
       // A small generator of its own, so a seed always gives the same streets.
       let r = Math.imul(seed, 0x9e3779b9);
       const roll = () => {

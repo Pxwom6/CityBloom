@@ -233,6 +233,34 @@ pieces (`src/models/kit/shelves/towers.ts`, ids starting `tow_`). Pictures: `tow
 - `scripts/dev/towerstreet.mjs` stands a district: towers mixed as cities mix them (`--mix city`, `poor`, `rich`, `show`)
   with the houses and small shops. `scripts/dev/towersheet.mjs --tall 1.5` frames towers.
 
+### Batch 6, the shopping and office towers, as made
+
+All 33 are in `src/models/recipes/`, on their own shelf of pieces (`src/models/kit/shelves/offices.ts`, 41 of them, ids
+starting `off_`). Pictures: `offices-sheet.jpg`, `offices-street.jpg`, `offices-night.jpg` and `offices-above.jpg` in
+`docs/screenshots/new-buildings/`.
+
+| The towers together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 80,400) | 57,238 | 37,136 |
+| Close up | 57,178 | 37,896 |
+| Far | 39,949 | 37,190 |
+| Skyline | 31,251 | 24,040 |
+
+- **Five designs fill ordinary cities** (C213 to C213-5: a tuning fork, a butterfly roof, a comb of white blades, a page
+  with its corner turned down, a crown). Together they weigh 4,924 on the skyline against 6,686. The rich towers (egg,
+  lipstick, sail, shopping bag, needle, bishop, crystal, hourglass, pyramid) hardly ever stand: the showpieces are there.
+- Every one keeps to 1.3 times its old skyline before the conversion has to leave anything out (`tests/kitOffices.test.ts`),
+  because a tower's floors are one box with panes hung on it, and no window has a frame of its own.
+- **Look at a city's mix, not only at one of each.** The crown was gold over plum glass, and lovely; with seven in one view
+  it was all anyone saw. It is white now, with gold only on its balls. And three of the five had green glass: glass keeps
+  the recipe's colour on every copy, so the towers that stand together most need one each.
+- About three heights (38, 58 and 94 m) for nearly all of them hold a district together, whatever stands on top.
+- `off_floors` hangs panes on any plan: square, cut, round or tube, leaning or tapering, in a pattern (a chequerboard, a
+  few blind bays), with piers. A pier stands out 0.45 m at most: at 0.5 m the skyline keeps its sides, and it costs three
+  times as much.
+- Glass named `shop_lantern` (`LAMP` in the shelf) is lit nearly every night: crowns, signs, the eye of a sign.
+- `scripts/dev/towerstreet.mjs --of offices` stands a downtown of them among the high streets (`--views downtown,above`).
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

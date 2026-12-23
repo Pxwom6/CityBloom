@@ -1,3 +1,4 @@
+import { ZONED_DEFS } from '../data/buildings';
 import { CIVIC } from '../data/civic';
 import type { BuilderOpening, Game } from '../game';
 import { canHaveLook, targetOfDef } from '../models/customCheck';
@@ -38,7 +39,7 @@ export function mineOf(game: Game, what: { building: number } | { civic: number 
     if (!b) return null;
     const m = assets.zonedDesign(b.def, b.w, b.d, game.renderer.buildings.look(b));
     const design = m && designs.recipeAt(m);
-    return design ? { design, name: '', target: null } : null;
+    return design ? { design, name: ZONED_DEFS.get(b.def)?.name ?? '', target: null } : null;
   }
   const c = game.world.civics.get(what.civic);
   const def = c && CIVIC.get(c.def);

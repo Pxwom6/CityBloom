@@ -5865,6 +5865,15 @@ body {
   padding-left: var(--space-2);
   padding-right: var(--space-2);
 }
+/* (The City panel's are longer words: the edge cut Achievements short.) */
+#ui[data-phone][data-orient='portrait'] .city > .tabs {
+  padding: 0;
+  justify-content: space-between;
+}
+#ui[data-phone][data-orient='portrait'] .city .tab {
+  padding-left: 0.28rem;
+  padding-right: 0.28rem;
+}
 /* The war room's tabs: one row that scrolls (eleven of them took three rows of a short screen). The end with
    more fades out, as the tool options' does (`markMore`), and the open one is brought into view. */
 #ui[data-phone] .war-room .tabs {

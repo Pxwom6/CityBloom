@@ -122,3 +122,55 @@ for (const { what, width, height, side, foot } of SIDEWAYS)
       errs.check();
     });
   });
+
+test.describe('iPhone SE, upright', () => {
+  test.use(phoneInHand('iPhone SE (3rd gen)', 'portrait'));
+
+  test('no panel of City Life is wider than the phone', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errs = watchErrors(page);
+    await open(page);
+    for (let k = 0; k < 4; k++) await page.evaluate(() => window.__game!.advance(360));
+    await expect
+      .poll(() => page.evaluate(() => window.__game!.getPaper().issues.length), { timeout: 30_000 })
+      .toBeGreaterThan(0);
+    const wide: string[] = [];
+    for (const [id, panel] of [
+      ['people', 'people-panel'],
+      ['paper', 'paper-panel'],
+      ['stickers', 'stickers-panel'],
+      ['city', 'city-panel'],
+    ] as const) {
+      if (!(await page.getByTestId(`open-${id}`).isVisible())) await page.getByTestId('open-more').tap();
+      await page.getByTestId(`open-${id}`).tap();
+      const box = page.getByTestId(panel);
+      await expect(box).toBeVisible();
+      if (id === 'city') await page.getByTestId('city-tab-festivals').tap();
+      await frames(page, 3);
+      // (A sheet scrolls up and down, and would quietly scroll sideways too: the last of the City panel's
+      // five tabs was cut off by the edge of the screen.)
+      const over = await box.evaluate((el) => {
+        const px = el.scrollWidth - el.clientWidth;
+        if (px <= 0) return null;
+        const right = (e: Element) => e.getBoundingClientRect().right;
+        const last = [...el.querySelectorAll('*')].sort((a, b) => right(b) - right(a))[0]!;
+        return `${px} px too wide: ${last.getAttribute('data-testid') ?? last.className}`;
+      });
+      if (over) wide.push(`${id}, ${over}`);
+      // The newspaper's own buttons say what they say on one line.
+      if (id === 'paper')
+        for (const button of ['paper-where', 'paper-share']) {
+          const lines = await page.getByTestId(button).evaluate((el) => {
+            const words = document.createRange();
+            words.selectNodeContents(el);
+            return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+          });
+          if (lines !== 1) wide.push(`${button}: ${lines} lines`);
+        }
+      await box.getByLabel('Close').first().tap();
+      await expect(box).toHaveCount(0);
+    }
+    expect(wide).toEqual([]);
+    errs.check();
+  });
+});

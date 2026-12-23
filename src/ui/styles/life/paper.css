@@ -42,14 +42,16 @@
 .paper-space {
   flex: 1;
 }
-/* (A small phone: Share ran off the side of the panel.) */
-@media (max-width: 374px), (orientation: landscape) and (max-width: 640px) {
+.paper-bar .btn {
+  white-space: nowrap;
+}
+/* (A small phone: Share ran off the side of the panel, and on an iPhone SE "Show me" took two lines.) */
+@media (max-width: 389px), (orientation: landscape) and (max-width: 640px) {
   #ui[data-phone] .paper-bar {
     gap: 0.35rem;
   }
   #ui[data-phone] .paper-bar .btn:not(.icon) {
     padding-inline: 0.65rem;
-    white-space: nowrap;
   }
   #ui[data-phone] .paper-which {
     min-width: 0;

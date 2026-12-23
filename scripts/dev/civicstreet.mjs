@@ -1,10 +1,11 @@
 // Dev (new buildings): a town centre with the city's own buildings in it (services, schools, parks and sights, with
 // their add-ons), among homes and shops on real streets, photographed through the game.
 // Usage: node scripts/dev/civicstreet.mjs outDir [--dist dist-next] [--views street,above,night,…] [--port 4411]
-//        [--size 1600x1000] [--name civic] [--town town.json] [--look x,z,yaw,pitch,distance,hour]
+//        [--size 1600x1000] [--name civic] [--town town.json] [--look x,z,yaw,pitch,distance,hour,top]
 //        `--town` reads other streets: [{ z, north, south, from }], each side a row of buildings with a space between:
-//        a home or shop and which of its paints ("C111:1"), a civic building with its add-ons ("police+patrolWing"),
-//        or `_8` for 8 m left free
+//        a home or shop and which of its paints ("C111:1"), a civic building with its add-ons ("police+patrolWing")
+//        and how full it is ("landfill%0.75+garbageTruck"), or `_8` for 8 m left free. `{ land, streets }` shapes the ground first, on a map of its own: `land` is the map
+//        editor's brushes, [{ brush, points: [[x, z], …], radius, strength, times }], from the first street's middle
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -54,7 +55,9 @@ const TOWN = [
       'R013-2 R012 R011-2 R013-3 R021 R022-2 R013-4 R003-2 R003-3 R023-2 R001 R012-3 R022 R013-2 R002-2 R011 R023-3 R012-2 R013-4 R003-2 R021-2 R022-3 R013-3 R001-2 R002 R012-3 R003-3',
   },
 ];
-const streets = flag('town') ? JSON.parse(readFileSync(flag('town'), 'utf8')) : TOWN;
+const given = flag('town') ? JSON.parse(readFileSync(flag('town'), 'utf8')) : TOWN;
+const streets = given.streets ?? given;
+const land = given.land ?? [];
 
 /**
  * Where the camera looks (from the first street's middle), from which side, how steeply, how far off, and when.
@@ -74,8 +77,8 @@ const VIEWS = {
 };
 const own = flag('look');
 if (own) {
-  const [x, z, yaw, pitch, distance, hour = 13] = own.split(',').map(Number);
-  VIEWS.look = { x, z, yaw, pitch, distance, hour };
+  const [x, z, yaw, pitch, distance, hour = 13, top = 0.25] = own.split(',').map(Number);
+  VIEWS.look = { x, z, yaw, pitch, distance, hour, top };
 }
 const views = flag('views', own ? 'look' : 'street,above,night').split(',');
 const lean = (d) => {
@@ -121,8 +124,48 @@ try {
   await page.addInitScript(() =>
     localStorage.setItem('citybloom.settings', JSON.stringify({ tips: false, graphicsChecked: true })),
   );
-  await page.goto(`http://127.0.0.1:${PORT}/?paused=1&seed=models&preset=lakes`);
-  await page.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
+  const ready = () => page.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
+  if (land.length) {
+    // A river and a hill: drawn in the map editor, and a city founded on that map.
+    await page.goto(`http://127.0.0.1:${PORT}/?editor=new&flat=1&seed=models&preset=lakes&name=Edge`);
+    await ready();
+    const refused = await page.evaluate(async (land) => {
+      const g = window.__game;
+      const z0 = (await g.getState()).highwayZ;
+      const no = [];
+      for (const b of land)
+        for (let k = 0; k < (b.times ?? 1); k++) {
+          const points = b.points.map(([x, z]) => ({ x: 260 + x, z: z0 + z }));
+          const done = await g.dispatch({
+            type: 'editMap',
+            brush: b.brush,
+            points,
+            radius: b.radius,
+            strength: b.strength ?? 1,
+          });
+          if (!done.ok) no.push(`${b.brush}: ${done.reason}`);
+        }
+      return no;
+    }, land);
+    if (refused.length) console.log(refused.join('; '));
+    await page.getByTestId('editor-save').click();
+    await page.waitForTimeout(1500);
+    const id = await page.evaluate(
+      () =>
+        new Promise((done, fail) => {
+          const open = indexedDB.open('citybloom');
+          open.onerror = () => fail(open.error);
+          open.onsuccess = () => {
+            const all = open.result.transaction('maps').objectStore('maps').getAllKeys();
+            all.onsuccess = () => done(all.result[0]);
+            all.onerror = () => fail(all.error);
+          };
+        }),
+    );
+    await page.goto(`http://127.0.0.1:${PORT}/?new=1&map=${id}&name=Edge&sandbox=1&disasters=0`);
+  } else await page.goto(`http://127.0.0.1:${PORT}/?paused=1&seed=models&preset=lakes`);
+  await ready();
+  await page.evaluate(() => window.__game.setSpeed(0));
   await page.waitForTimeout(2500); // the loading screen's fade
   await page.addStyleTag({ content: '#ui { display: none !important; }' });
   const mid = await page.evaluate(async (streets) => {
@@ -159,7 +202,8 @@ try {
           continue;
         }
         const [id, k] = token.split(':');
-        const [def, ...modules] = id.split('+');
+        const [what, ...modules] = id.split('+');
+        const [def, fill] = what.split('%');
         const d = designs.get(def);
         if (!d) {
           missing.push(def);
@@ -171,7 +215,14 @@ try {
         if (/^[A-Z]/.test(def)) {
           homes.push({ def: d.def, w: d.w / 8, d: d.d / 8, at, angle, variant: Number(k ?? homes.length) });
           names.push(def);
-        } else civics.push({ def, modules, variant: Number(k ?? 0), on: { ...at, angle } });
+        } else
+          civics.push({
+            def,
+            modules,
+            fill: Number(fill ?? 0),
+            variant: Number(k ?? 0),
+            on: { ...at, angle },
+          });
       }
     };
     for (const s of streets) {

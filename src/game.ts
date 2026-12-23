@@ -425,6 +425,8 @@ export class Game {
   slot: string | null = null;
   lastSavedAt = 0;
   saving = false;
+  /** When the save being written is done, one way or the other. */
+  private saveDone: Promise<void> = Promise.resolve();
   /** Contextual tip on screen, if any. */
   tip: Tip | null = null;
   readonly tools: ToolManager;
@@ -2972,8 +2974,15 @@ export class Game {
       slot = newSlotId();
       label = undefined;
     }
-    if (this.saving) return false;
+    // One at a time: asked for while another is being written (leaving for the menu in the middle of an
+    // autosave), it's written after that one. It was said the city couldn't be saved.
+    for (let k = 0; this.saving; k++) {
+      if (k >= SAVE_TURNS) return false;
+      await Promise.race([this.saveDone, new Promise((r) => setTimeout(r, SAVE_WAIT_MS))]);
+    }
     this.saving = true;
+    let done = (): void => undefined;
+    this.saveDone = new Promise((r) => (done = r));
     this.notify();
     try {
       const add = this.saveHead();
@@ -3002,6 +3011,7 @@ export class Game {
       return false;
     } finally {
       this.saving = false;
+      done();
       this.notify();
     }
   }
@@ -3908,6 +3918,9 @@ export const BACKUP = { firstMs: 20 * 60_000, everyMs: 7 * 24 * 3600_000 };
 
 /** A page being hidden saves the city unless it was saved (or opened) within this long (ms). */
 export const SAVE_ON_HIDE_AFTER_MS = 15_000;
+/** How long a save waits for the one being written before it (ms), and how many it lets go first. */
+const SAVE_WAIT_MS = 10_000;
+const SAVE_TURNS = 3;
 
 /** A value kept in localStorage by a spec or a player's browser (null where storage is shut). */
 function localFlag(key: string): string | null {

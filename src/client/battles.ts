@@ -16,7 +16,7 @@ import type { SaveFile } from '../sim/save';
 import { IS_TEST_BUILD } from '../config';
 import type { BattleJob, BattleJobReply } from './battleWorker';
 import type { LiveAttack, LiveRunnerHandlers, LiveRunnerPort } from './liveBattles';
-import { decodeSave, encodeSave } from './saves';
+import { decodeSave, encodeSave, whenDone } from './saves';
 import { reportProblem } from './reports';
 
 /**
@@ -51,8 +51,7 @@ async function tx<T>(
     return await new Promise<T>((resolve, reject) => {
       const t = db.transaction(store, mode);
       const req = fn(t.objectStore(store));
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('IndexedDB request failed'));
+      whenDone(t, () => resolve(req.result), reject);
     });
   } finally {
     db.close();

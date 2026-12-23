@@ -68,13 +68,29 @@ export async function tx<T>(
     return await new Promise<T>((resolve, reject) => {
       const t = db.transaction(store, mode);
       const req = fn(t.objectStore(store));
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('IndexedDB request failed'));
+      whenDone(t, () => resolve(req.result), reject);
     });
   } finally {
     db.close();
   }
 }
+
+/**
+ * A change is made once its transaction is over, not when it has been answered: on a full disk the browser
+ * takes the change, says so, and only then throws it away, and "Saved" was said of a save that wasn't
+ * there. (Whatever goes wrong in a transaction ends in its abort.)
+ */
+export function whenDone(t: IDBTransaction, done: () => void, failed: (e: Error) => void): void {
+  t.oncomplete = done;
+  t.onabort = () =>
+    failed(
+      t.error?.name === 'QuotaExceededError'
+        ? new Error(NO_ROOM)
+        : (t.error ?? new Error('IndexedDB request failed')),
+    );
+}
+
+export const NO_ROOM = 'there’s no room left for it on this device';
 
 /** A fixed label for the special slots, else the player's own. */
 export function defaultLabel(slot: string, cityName: string): string {
@@ -136,8 +152,7 @@ export async function writeAutosave(
   try {
     await new Promise<void>((resolve, reject) => {
       const t = db.transaction(STORE, 'readwrite');
-      t.oncomplete = () => resolve();
-      t.onerror = t.onabort = () => reject(t.error ?? new Error('IndexedDB request failed'));
+      whenDone(t, resolve, reject);
       const s = t.objectStore(STORE);
       const get = (slot: string, then: (r: SlotRecord | undefined) => void) => {
         const req = s.get(slot) as IDBRequest<SlotRecord | undefined>;

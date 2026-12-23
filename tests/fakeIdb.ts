@@ -17,6 +17,8 @@ export class FakeIdb {
   readonly stores = new Map<string, { keyPath: string; rows: Map<string, Row> }>();
   /** Transactions committed: a change that must be all or nothing is one. */
   commits = 0;
+  /** The disk is full: what is put is taken and answered, and thrown away as its transaction ends. */
+  full = false;
 
   open(): FakeRequest<unknown> {
     const req = new FakeRequest<unknown>();
@@ -36,13 +38,15 @@ export class FakeIdb {
       close: () => undefined,
       transaction: (name: string) => {
         const store = this.stores.get(name)!;
+        const before = new Map(store.rows);
+        let refused = false;
         let waiting = 0;
         let over = false;
         const t = {
           oncomplete: null as (() => void) | null,
           onerror: null as (() => void) | null,
           onabort: null as (() => void) | null,
-          error: null,
+          error: null as DOMException | null,
           objectStore: () => os,
         };
         // Complete once a request has been answered and nothing more was asked in answer to it.
@@ -50,6 +54,12 @@ export class FakeIdb {
           setTimeout(() => {
             if (waiting || over) return;
             over = true;
+            if (refused) {
+              store.rows.clear();
+              for (const [k, r] of before) store.rows.set(k, r);
+              t.error = new DOMException('Encountered full disk.', 'QuotaExceededError');
+              return t.onabort?.();
+            }
             this.commits++;
             t.oncomplete?.();
           });
@@ -70,6 +80,7 @@ export class FakeIdb {
           getAll: () => ask(() => [...store.rows.values()].map((r) => structuredClone(r))),
           put: (r: Row) => {
             const copy = structuredClone(r);
+            if (this.full) refused = true;
             return ask(() => void store.rows.set(copy[store.keyPath] as string, copy));
           },
           delete: (k: string) => ask(() => void store.rows.delete(k)),

@@ -9,6 +9,7 @@ import { CUSTOM, type CustomProblem, type CustomTarget } from '../models/customC
 import { CIVIC, LOOK_HASH } from '../data/civic';
 import { checkModelFile, modelHash } from './modelCheck';
 import { cleanCityName } from '../../relay/protocol';
+import { whenDone } from './saves';
 
 export interface StoredModel {
   hash: string;
@@ -116,6 +117,9 @@ function req<T>(r: IDBRequest<T>): Promise<T> {
   });
 }
 
+const notKept = (err: unknown): string =>
+  `It couldn’t be kept: ${err instanceof Error ? err.message : String(err)}`;
+
 export class MyBuildings {
   private models = new Map<string, StoredModel>();
   private opening: Promise<IDBDatabase> | null = null;
@@ -150,9 +154,13 @@ export class MyBuildings {
   }
 
   private async put(m: StoredModel): Promise<void> {
-    this.models.set(m.hash, m);
     const db = await this.db();
-    await req(db.transaction('models', 'readwrite').objectStore('models').put(m));
+    await new Promise<void>((resolve, reject) => {
+      const t = db.transaction('models', 'readwrite');
+      t.objectStore('models').put(m);
+      whenDone(t, resolve, reject);
+    });
+    this.models.set(m.hash, m);
     this.onChange?.();
   }
 
@@ -195,7 +203,15 @@ export class MyBuildings {
       mine: mine || !!had?.mine,
       added: Date.now(),
     };
-    await this.put(model);
+    try {
+      await this.put(model);
+    } catch (err) {
+      // It can't be kept (the disk is full): nothing the player made is said to be. A friend's is only
+      // drawn while the page is open, as the city that wears it brings it along again.
+      if (model.mine) return { ok: false, problems: [{ words: notKept(err), parts: [] }], picture };
+      this.models.set(hash, model);
+      this.onChange?.();
+    }
     if (!model.mine) await this.trimFriends();
     return { ok: true, model, existed: false };
   }

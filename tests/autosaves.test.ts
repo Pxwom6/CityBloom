@@ -291,6 +291,40 @@ describe('a friend’s room and the player’s own autosave', () => {
   });
 });
 
+describe('a save that can’t be kept, and one asked for in the middle of another', () => {
+  it('a full disk: nothing is said to be saved that isn’t, and what was there stays', async () => {
+    const a = await page('Ashford', { pop: 21_134 });
+    const said: string[] = [];
+    a.g.toast = (text: string) => said.push(text);
+    await a.away();
+    expect(await a.g.saveTo('s1', 'Ashford, early')).toBe(true);
+    idb.full = true;
+    // (The browser answers the save, and throws it away as its transaction ends.)
+    expect(await a.g.saveTo('s1', 'Ashford, later')).toBe(false);
+    expect(await a.g.saveTo('s2', 'Ashford, copy')).toBe(false);
+    expect(await a.g.saveTo('auto', undefined, true)).toBe(false);
+    expect(said).toEqual([
+      'Saved “Ashford, early”',
+      ...Array<string>(3).fill('Save failed: there’s no room left for it on this device'),
+    ]);
+    expect((await list()).sort()).toEqual(['Ashford, early | Ashford | 21134', 'Autosave | Ashford | 21134']);
+    // Room made: the next one lands.
+    idb.full = false;
+    expect(await a.g.saveTo('s2', 'Ashford, copy', true)).toBe(true);
+  });
+
+  it('leaving for the menu during an autosave saves the city as it is now, and says nothing is wrong', async () => {
+    const a = await page('Ashford', { pop: 100 });
+    const autosave = a.g.saveTo('auto', 'Autosave', true);
+    expect(a.g.saving).toBe(true);
+    const leaving = a.g.saveTo('auto', 'Autosave', true);
+    expect(await Promise.all([autosave, leaving])).toEqual([true, true]);
+    expect(a.g.saving).toBe(false);
+    // Its own is written over, not put aside as another city's.
+    expect(await list()).toEqual(['Autosave | Ashford | 100']);
+  });
+});
+
 describe('a save as a file, to give away', () => {
   it('says nothing that would let whoever opens it into a friend’s room or a region', () => {
     const invite = 'A7KQ2M-BCDF-GHJK-MNPQ';

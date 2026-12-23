@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { challengeFor, challengeOptions } from '../src/data/challenges';
+import { SCENARIO } from '../src/data/scenarios';
+import { Sim } from '../src/sim/sim';
+import { simDesync } from '../src/sim/sync';
+import { fieldAt } from '../src/sim/systems/pollution';
+import { goalValue } from '../src/sim/systems/scenario';
+import { route } from '../src/sim/systems/vehicles';
+import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+import { openScenario } from './scenarios/harness';
+import { openSave } from './lifeTown';
+import { buildTown, connectPoint, newSim, placeAlong, road } from './helpers';
+
+/**
+ * Two copies of a city that must stay the same: one opened from a save beside the one it was made of, and one
+ * whose page draws it and asks it questions beside one that nobody looks at. (Found by saving at random ticks.)
+ */
+const copyOf = (sim: Sim): Sim => {
+  const copy = Sim.fromSave(JSON.parse(JSON.stringify(sim.save())) as ReturnType<Sim['save']>);
+  copy.testMode = sim.testMode;
+  return copy;
+};
+const until = (sim: Sim, minute: number) => {
+  while (sim.tick % TICKS_PER_HOUR !== minute) sim.step();
+};
+
+describe('growing back after a disaster', () => {
+  /** A town whose tornado has flattened `gone` buildings and blows out half way through an hour. */
+  const struck = (sim: Sim, gone: number) => {
+    until(sim, 5);
+    const r = sim.dispatch({ type: 'disaster', kind: 'tornado', at: { x: 1900, z: 1900 } });
+    expect(r.ok).toBe(true);
+    const d = sim.state.disasters[0]!;
+    d.end = sim.tick + 12;
+    d.destroyed = gone;
+  };
+
+  it('counts from the peak there was, whether a page took the notices away or not', () => {
+    const seen = openSave('Saves/Ashton.citybloom');
+    struck(seen, 12);
+    const unseen = copyOf(seen);
+    const few = copyOf(seen);
+    few.state.disasters[0]!.destroyed = 9;
+    for (let i = 0; i < 2 * TICKS_PER_HOUR; i++) {
+      seen.step();
+      seen.collectFrame();
+      unseen.step();
+      few.step();
+    }
+    expect(seen.state.disasters).toHaveLength(0);
+    expect(seen.state.progress.recoverTo).toBe(seen.state.progress.peak);
+    expect(simDesync(seen, unseen).text).toBe('The cities agree');
+    expect(few.state.progress.recoverTo).toBe(0);
+    // And it stays where it was as the city grows past it, which is the achievement.
+    const target = seen.state.progress.recoverTo;
+    expect(seen.state.progress.achievements.comeback).toBeUndefined();
+    for (const sim of [seen, unseen]) {
+      const homes = [...sim.state.buildings.values()].filter((b) => b.pop > 0 && b.zone === 1);
+      for (const b of homes) b.pop = b.cap = b.cap + 10;
+      sim.advance(TICKS_PER_HOUR);
+      expect(sim.state.totals.population).toBeGreaterThan(target);
+      expect(sim.state.progress.recoverTo).toBe(target);
+      expect(sim.state.progress.achievements.comeback).toBeDefined();
+    }
+    expect(simDesync(seen, unseen).text).toBe('The cities agree');
+  });
+
+  it('in a challenge from before City Life is counted as its replays always have, drawn or not', () => {
+    const def = challengeFor(54);
+    expect(def.disaster).toBeDefined();
+    const make = () => {
+      const sim = Sim.create(challengeOptions(def, 'Challenge town'));
+      sim.state.progress.peak = 900;
+      struck(sim, 12);
+      return sim;
+    };
+    const seen = make();
+    const unseen = make();
+    for (const peak of [900, 1000, 1100]) {
+      for (const sim of [seen, unseen]) sim.state.progress.peak = peak;
+      for (let i = 0; i < TICKS_PER_HOUR; i++) {
+        seen.step();
+        seen.collectFrame();
+        unseen.step();
+      }
+      expect(unseen.state.progress.recoverTo).toBe(peak);
+    }
+    expect(seen.runHash()).toBe(unseen.runHash());
+  });
+});
+
+describe('what is worked out and kept', () => {
+  it('homes hear what an airport makes now, with the noise map open or shut', () => {
+    const sim = newSim({ seed: 'region', disasters: false });
+    buildTown(sim);
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 3_000_000 });
+    const c = connectPoint(sim);
+    let airport = -1;
+    for (const dz of [-420, -480, -540, -360]) {
+      const points = [
+        { x: c.x + 40, z: c.z + dz },
+        { x: c.x + 800, z: c.z + dz },
+      ];
+      if (!sim.preview({ type: 'buildRoad', road: 'avenue', points }).ok) continue;
+      airport = placeAlong(sim, 'airport', road(sim, points, 'avenue').created![0]!);
+      break;
+    }
+    sim.advance(TICKS_PER_MONTH);
+    // Early in the three hours the noise map is kept for, once homes have been asked.
+    while (sim.tick % (3 * TICKS_PER_HOUR) !== 45) sim.step();
+    const at = sim.state.civics.get(airport)!;
+    expect(fieldAt(sim.loudness(), at.x, at.z)).toBeGreaterThan(0.5);
+    // (The page has the noise map open in this one.)
+    sim.query({ type: 'overlay', map: 'noise' });
+    // A disaster shuts it for a day.
+    at.damage = 24;
+    sim.civicStatusChanged(airport);
+    const copy = copyOf(sim);
+    expect(fieldAt(sim.loudness(), at.x, at.z)).toBe(0);
+    sim.advance(3 * TICKS_PER_HOUR);
+    copy.advance(3 * TICKS_PER_HOUR);
+    expect(simDesync(sim, copy).text).toBe('The cities agree');
+  });
+
+  it('a fire engine’s way takes a road as it is now, not as it was when the hour began', () => {
+    const sim = openSave('Saves/Ashton.citybloom');
+    until(sim, 40);
+    const before = sim.congestedCosts();
+    expect(sim.congestedCosts()).toBe(before);
+    // Snow ploughed off one road, a jam moved to another, a road closed: each is new to it.
+    const segs = [...sim.state.net.segments.values()].filter((s) => s.type === 'street');
+    segs[0]!.snow = 1;
+    sim.roadSnowChanged(segs[0]!.id);
+    const snowed = sim.congestedCosts();
+    expect([...snowed]).not.toEqual([...before]);
+    sim.state.traffic.set(segs[1]!.id, 60_000);
+    sim.trafficChanged();
+    expect([...sim.congestedCosts()]).not.toEqual([...snowed]);
+    expect([...sim.congestedCosts()]).toEqual([...copyOf(sim).congestedCosts()]);
+    // The same number of roads and junctions, one of them quicker.
+    const wider = segs.find((s) => sim.preview({ type: 'upgradeRoad', seg: s.id, road: 'dirt' }).ok)!;
+    expect(sim.dispatch({ type: 'upgradeRoad', seg: wider.id, road: 'dirt' }).ok).toBe(true);
+    const copy = copyOf(sim);
+    expect([...sim.congestedCosts()]).toEqual([...copy.congestedCosts()]);
+    const ends = [segs[2]!, segs[segs.length - 1]!].map((s) => ({ seg: s.id, s: 5 }));
+    expect(route(sim, ends[0]!, ends[1]!)).toEqual(route(copy, ends[0]!, ends[1]!));
+  });
+
+  it('what went by sea still counts in a city opened just before the month closes', () => {
+    const goal = SCENARIO.get('harbour')!.goals.find((g) => g.measure === 'shipped')!;
+    const sim = openScenario('harbour');
+    const shore = [...sim.state.net.segments.values()]
+      .filter((s) => s.type === 'street')
+      .sort((a, b) => sim.net.curve(b.id).pointAt(0).x - sim.net.curve(a.id).pointAt(0).x);
+    const port = shore.slice(0, 6).reduce<number | null>((had, s) => {
+      if (had !== null) return had;
+      try {
+        return placeAlong(sim, 'seaport', s.id);
+      } catch {
+        return null;
+      }
+    }, null);
+    expect(port).not.toBeNull();
+    sim.advance(TICKS_PER_MONTH);
+    const held = () => sim.state.scenario!.held[1]!;
+    const was = held();
+    while (held() === was) sim.advance(TICKS_PER_MONTH);
+    // On to half an hour before the next close: no round of traffic comes between.
+    const close = sim.tick + TICKS_PER_MONTH - (sim.tick % TICKS_PER_MONTH);
+    sim.advance(close - 30 - sim.tick);
+    const copy = copyOf(sim);
+    expect(goalValue(sim, goal)).toBeGreaterThanOrEqual(goal.min!);
+    expect(goalValue(copy, goal)).toBe(goalValue(sim, goal));
+    sim.advance(TICKS_PER_MONTH);
+    copy.advance(TICKS_PER_MONTH);
+    expect(simDesync(sim, copy).text).toBe('The cities agree');
+  });
+});

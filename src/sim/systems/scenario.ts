@@ -40,6 +40,8 @@ export interface ScenarioState {
   waves?: number[];
   /** Things that happened since it began (M39): wars won, districts lost, towns freed. */
   facts?: Partial<Record<ScenarioFact, number>>;
+  /** Truckloads a day onto ships at the last round of traffic, for a `shipped` goal. */
+  shipped?: number;
   /**
    * A weekly challenge (M44): where the highway comes in (the small map's middle), whether its
    * disaster has struck, and its score once it's over.
@@ -274,6 +276,21 @@ function fireScript(sim: Sim, sc: ScenarioState, def: ScenarioDef): void {
   (sc.waves ??= []).push(raid.id);
 }
 
+const seaports = (sim: Sim) => [...sim.state.civics.values()].filter((c) => CIVIC.get(c.def)?.seaport);
+
+const shippedNow = (sim: Sim): number =>
+  Math.round(seaports(sim).reduce((n, c) => n + (sim.railFreight.get(c.id) ?? 0), 0));
+
+/**
+ * A round of traffic is over: what went by sea is kept with the scenario that asks for it. (The round's own
+ * figures aren't saved, so a city opened between the month's last round and its close had shipped nothing.)
+ */
+export function scenarioShipped(sim: Sim): void {
+  const sc = sim.state.scenario;
+  if (sc?.status === 'playing' && scenarioDef(sim)?.goals.some((g) => g.measure === 'shipped'))
+    sc.shipped = shippedNow(sim);
+}
+
 /** A goal's current value (`figures` are the city history's figures, if already worked out). */
 export function goalValue(sim: Sim, g: ScenarioGoal, figures?: number[]): number {
   const s = sim.state;
@@ -314,11 +331,8 @@ export function goalValue(sim: Sim, g: ScenarioGoal, figures?: number[]): number
       }
       return Math.round(most);
     }
-    case 'shipped': {
-      let n = 0;
-      for (const c of s.civics.values()) if (CIVIC.get(c.def)?.seaport) n += sim.railFreight.get(c.id) ?? 0;
-      return Math.round(n);
-    }
+    case 'shipped':
+      return seaports(sim).length ? (s.scenario?.shipped ?? shippedNow(sim)) : 0;
     case 'powered': {
       const u = s.utilityStats.power;
       const n = u.served + u.unserved;

@@ -17,6 +17,7 @@ import {
   startTrial,
   stopTrial,
   unqueueResearch,
+  spinoff,
 } from './systems/research';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { fnv1a } from './hash';
@@ -770,10 +771,20 @@ export class Sim {
     return t0 / congestedSeconds(t0, segVC(this, segId, hourShare(this.state.tick)));
   }
 
-  /** Congested seconds per graph edge at the current hour (cached per hour and assignment). */
+  /** Times the roads, their traffic or the snow on them changed, so routes know when their costs are old. */
+  private costEdits = 0;
+
+  /**
+   * Congested seconds per graph edge at the current hour, kept until the hour turns or something they are made
+   * of changes. (They were kept the hour out through a new road, a new round of traffic or a snow plough: a city
+   * opened in the middle of one worked them out again, and sent its fire engines another way.)
+   */
   congestedCosts(): Float64Array {
     const g = this.graph();
-    const key = `${Math.floor(this.state.tick / TICKS_PER_HOUR)}:${this.state.cursors.matchRound}:${g.size}:${g.cost.length}`;
+    const hour = Math.floor(this.state.tick / TICKS_PER_HOUR);
+    const key = lifeForbids(this)
+      ? `${hour}:${this.state.cursors.matchRound}:${g.size}:${g.cost.length}`
+      : `${hour}:${this.costEdits}`;
     if (this.congestedCache?.key !== key)
       this.congestedCache = { key, costs: congestedEdgeCosts(this, g, hourShare(this.state.tick)) };
     return this.congestedCache.costs;
@@ -803,6 +814,8 @@ export class Sim {
   /** New volumes and trip samples are ready for the client. */
   trafficChanged(): void {
     this.trafficDirty = true;
+    this.costEdits++;
+    this.loudEdits++;
     this.linesCache = null;
     this.peakCache = null;
     // Riders per line and stop come with each round (M20: the ridership map, line inspectors).
@@ -837,6 +850,9 @@ export class Sim {
     this.linesCache = null;
     return this.lines();
   }
+
+  /** A disaster flattened ten buildings, in a challenge from before City Life (`comebackFrom`). Not saved. */
+  flattened = false;
 
   /** Stops or depots changed: rebuild the lines and tell the client. */
   transitChanged(): void {
@@ -923,6 +939,12 @@ export class Sim {
   }
 
   private coverageCache: Coverage | null = null;
+
+  /** Roads, services or funding changed: what is worked out from them is worked out again. */
+  private servicesChanged(): void {
+    this.coverageCache = null;
+    this.loudEdits++;
+  }
 
   /** Per-node service coverage; cached, and dropped whenever roads, services or funding change. */
   get coverage(): Coverage {
@@ -1074,11 +1096,12 @@ export class Sim {
 
   /** Roads were damaged, repaired, flooded or drained: routing and everything built on it changes. */
   roadsBlockedChanged(): void {
+    this.costEdits++;
     this.blockedCache = null;
     this.graphCache = null;
     this.railGraphCache = null;
     this.tramGraphCache = null;
-    this.coverageCache = null;
+    this.servicesChanged();
     this.peakCache = null;
     this.transitChanged();
     this.disastersDirty = true;
@@ -1100,7 +1123,7 @@ export class Sim {
 
   /** A civic building went offline or came back (disaster damage, floods, repairs). */
   civicStatusChanged(id: number): void {
-    this.coverageCache = null;
+    this.servicesChanged();
     this.transitChanged();
     this.dirtyCivics.add(id);
   }
@@ -1279,6 +1302,7 @@ export class Sim {
 
   markNetworkChanged(): void {
     this.roadEdits++;
+    this.costEdits++;
     this.graphCache = null;
     this.fullGraphCache = null;
     this.islandCache = null;
@@ -1289,7 +1313,7 @@ export class Sim {
     // A damaged road that was bulldozed or rebuilt is no longer damaged.
     for (const id of [...this.state.roadDamage.keys()])
       if (!this.state.net.segments.has(id)) this.state.roadDamage.delete(id);
-    this.coverageCache = null;
+    this.servicesChanged();
     this.peakCache = null;
     this.transitChanged();
     relocateStops(this);
@@ -1321,7 +1345,7 @@ export class Sim {
 
   addCivic(c: Civic): void {
     this.state.civics.set(c.id, c);
-    this.coverageCache = null;
+    this.servicesChanged();
     this.transitChanged();
     this.indexCivic(c);
     this.dirtyCivics.add(c.id);
@@ -1344,7 +1368,7 @@ export class Sim {
     const from = box(c);
     Object.assign(c, to);
     this.indexCivic(c);
-    this.coverageCache = null;
+    this.servicesChanged();
     this.transitChanged();
     this.dirtyCivics.add(c.id);
     this.net.revalidate(from);
@@ -1361,7 +1385,7 @@ export class Sim {
     // The atom bomb's plant halves its fuel, its silo loses the bomb (M40).
     atomCivicRemoved(this, c);
     this.state.civics.delete(id);
-    this.coverageCache = null;
+    this.servicesChanged();
     this.transitChanged();
     this.civHash.remove(id);
     this.dirtyCivics.delete(id);
@@ -1378,6 +1402,7 @@ export class Sim {
 
   roadSnowChanged(id: number): void {
     this.snowDirty.add(id);
+    this.costEdits++;
   }
 
   markVehiclesDirty(): void {
@@ -2230,7 +2255,7 @@ export class Sim {
       }
     }
     if (t.ids.civics || t.ids.stops || t.ids.segments) {
-      this.coverageCache = null;
+      this.servicesChanged();
       this.transitChanged();
     }
     if (t.ids.vehicles || t.ids.incidents) this.vehiclesDirty = true;
@@ -3206,7 +3231,27 @@ export class Sim {
 
   private noiseCache: { key: string; field: Float32Array } | null = null;
 
-  /** The noise raster (M23), rebuilt every three game hours or when civic buildings change. */
+  private loudCache: { key: string; field: Float32Array } | null = null;
+  /** Times the roads, their traffic or the civic buildings changed (what homes hear). */
+  private loudEdits = 0;
+
+  /**
+   * The noise homes mind: the same whenever it is asked for, whoever asks. (Moods read the map below, which is
+   * up to three game hours old: with that map open, or in a city just opened, homes heard another hour's
+   * traffic, and two copies of a city came apart. A challenge from before City Life still counts by those hours.)
+   */
+  loudness(): Float32Array {
+    let key = `${this.loudEdits}:${spinoff(this, 'quietjets')}`;
+    if (lifeForbids(this)) {
+      let ids = 0;
+      for (const id of this.state.civics.keys()) ids += id;
+      key = `${Math.floor(this.state.tick / 180)}:${ids}`;
+    }
+    if (this.loudCache?.key !== key) this.loudCache = { key, field: computeNoise(this, false) };
+    return this.loudCache.field;
+  }
+
+  /** The noise raster (M23) for the page, rebuilt every three game hours or when civic buildings change. */
   noise(): Float32Array {
     let ids = 0;
     for (const id of this.state.civics.keys()) ids += id;

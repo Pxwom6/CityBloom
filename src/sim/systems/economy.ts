@@ -353,8 +353,10 @@ export function setFunding(sim: Sim, dept: Dept, pct: number, dryRun: boolean): 
   if (!DEPTS.some((d) => d.id === dept)) return fail('Unknown department');
   if (!Number.isFinite(pct)) return fail('Invalid funding');
   const v = Math.max(FUNDING_MIN, Math.min(FUNDING_MAX, Math.round(pct)));
-  if (!dryRun) sim.state.economy.funding[dept] = v;
-  sim.markNetworkChanged();
+  if (!dryRun) {
+    sim.state.economy.funding[dept] = v;
+    sim.markNetworkChanged();
+  }
   return ok(0, { info: { funding: v } });
 }
 

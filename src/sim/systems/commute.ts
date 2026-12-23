@@ -23,6 +23,7 @@ import { matchDayNow } from './projects';
 import { festivalCrowd } from './festivals';
 import { railTerminals } from './rail';
 import { regionRound } from './regionFlows';
+import { scenarioShipped } from './scenario';
 import { militaryStaffing, type MilitaryStaff } from './war';
 import { REGION } from '../../data/region';
 import { radiationWork } from './fallout';
@@ -410,6 +411,7 @@ export class MatchRound {
     const { boats } = this;
     const lorries = truckCosts(sim, this.g, boats?.open ?? this.costs);
     runFreight(sim, this.g, lorries, flows, this.trips, this.jobsAt, boats, this.stopUse);
+    scenarioShipped(sim);
     // Buses add a little traffic along their loops; full buses turn riders away next round.
     busTraffic(lines, (seg, pcu) => flows.addSegment(seg, pcu));
     s.transit.riders = new Map();

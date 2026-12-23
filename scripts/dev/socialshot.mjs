@@ -104,6 +104,10 @@ try {
     window.__game.showGroup('icons', false);
     window.__game.showGroup('zones', false);
     document.getElementById('ui').style.display = 'none';
+    document.head.insertAdjacentHTML(
+      'beforeend',
+      '<style>.street-labels, .people-tags { display: none !important }</style>',
+    );
     const title = document.createElement('div');
     title.innerHTML =
       '<div style="font:800 76px/1 Inter,system-ui,sans-serif;letter-spacing:-1.5px">Citybloom</div>' +

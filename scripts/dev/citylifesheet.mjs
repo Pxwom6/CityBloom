@@ -83,8 +83,13 @@ async function open(town, options, settings) {
     ui: (on) =>
       g((on) => {
         document.getElementById('ui').style.visibility = on ? '' : 'hidden';
-        for (const el of document.querySelectorAll('.street-labels, .people-tags'))
-          el.style.display = on ? '' : 'none';
+        // (Their own code shows and hides them every frame.)
+        document.getElementById('no-names')?.remove();
+        if (!on)
+          document.head.insertAdjacentHTML(
+            'beforeend',
+            '<style id="no-names">.street-labels, .people-tags { display: none !important }</style>',
+          );
         for (const k of ['icons', 'zones']) window.__game.showGroup(k, on);
       }, on),
     shot: async (name, o = {}) => {
@@ -114,7 +119,7 @@ async function laptop() {
     { viewport: { width: 1600, height: 1000 } },
     { quality: 'high', shadows: true, drawDistance: 'far' },
   );
-  const { page } = t;
+  const { page, g } = t;
   const at = await t.civic('plaza');
   const ground = await t.civic('stadium');
   const close = async () => {
@@ -129,11 +134,9 @@ async function laptop() {
   await t.weather(...HOT);
   await t.playTo(6, 13.5);
   await t.ui(false);
-  await t.look({ x: 480, z: 1430, distance: 260, yaw: 0.9, tilt: -0.12 });
+  await t.look({ x: 480, z: 1430, distance: 260, yaw: 0.9, tilt: -0.15 });
   await t.live(() => window.__game.getWaterLife().then((w) => w.drawn.bathers > 20));
   await t.shot('bay');
-  await t.look({ x: 430, z: 1380, distance: 430, yaw: 0.35, tilt: -0.05 });
-  await t.shot('town');
   await t.look({ x: 350, z: 1405, distance: 110, yaw: 0.2, tilt: -0.1 });
   await t.shot('beach');
   await t.playTo(6, 16.5);
@@ -189,9 +192,17 @@ async function laptop() {
   await t.weather(...FINE);
   await t.playTo(0, 21.5);
   await t.ui(false);
-  await t.look({ x: at.x, z: at.z + 40, distance: 230, yaw: 0.35, tilt: -0.25 });
-  await t.live(() => window.__game.getFestivals().then((f) => f.drawn.sparks > 1_100));
-  await t.shot('night');
+  await t.look({ x: at.x, z: at.z + 20, distance: 190, yaw: 0.35, tilt: -0.25 });
+  // The brightest of a dozen moments, a third of a second or so apart.
+  let best = -1;
+  for (let k = 0; k < 12; k++) {
+    await t.live((k) => window.__game.getFestivals().then((f) => f.drawn.sparks > 300 + k), k);
+    await page.waitForTimeout(350);
+    const { white, warm, lum } = await g(() => window.__game.frameStats());
+    if (white + warm + lum <= best) continue;
+    best = white + warm + lum;
+    await t.shot('night', { clip: { x: 0, y: 0, width: 1600, height: 800 } });
+  }
   await page.context().close();
 }
 
@@ -250,10 +261,10 @@ async function sheet() {
     figcaption { padding: 14px 20px 17px; }
     figcaption b { display: block; font-size: 27px; font-weight: 800; letter-spacing: -.3px; }
     figcaption span { color: #55606c; }
-    .third { grid-column: span 2; height: 640px; } .half { grid-column: span 3; height: 440px; }
+    .third { grid-column: span 2; height: 556px; } .half { grid-column: span 3; height: 440px; }
     .page img { object-position: top; }
     .paper img { object-fit: contain; background: #f6eedc; }
-    .most { grid-column: span 4; height: 660px; } .hand { grid-column: span 2; height: 660px; }
+    .most { grid-column: span 4; height: 600px; } .hand { grid-column: span 2; height: 600px; }
     footer { padding: 4px 0 34px; text-align: center; font-weight: 700; font-size: 25px; }
   </style>
   <header><img src="${pic('bay')}" alt=""><div><h1>City Life</h1><p>New in Citybloom</p></div></header>
@@ -291,7 +302,7 @@ async function jpeg(take, file) {
 async function readme() {
   const page = await browser.newPage();
   for (const [name, file, width] of [
-    ['town', 'life-town', 1280],
+    ['bay', 'life-town', 1280],
     ['paper', 'life-paper', 1080],
     ['fair', 'life-fair', 1280],
     ['night', 'life-night', 1280],

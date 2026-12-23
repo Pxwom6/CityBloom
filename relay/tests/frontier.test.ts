@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MemoryStore, type Conn, type Room } from '../room';
 import { PROTOCOL_VERSION, type RoomMsg } from '../protocol';
 import type { SimDriver } from '../../src/net/driver';
@@ -173,6 +173,52 @@ describe('a game given a fresh copy of the city', () => {
     for (let k = 0; k < 100 && !sums.length; k++) await new Promise((r) => setTimeout(r, 5));
     expect(sums).toEqual(['new']);
     s.leave();
+  });
+});
+
+describe('a player who leaves while a copy of the city is being opened', () => {
+  it('is gone: nothing that was on its way brings them back, or takes the city they are left with', async () => {
+    const done: string[] = [];
+    let opened: () => void = () => undefined;
+    const driver: SimDriver = {
+      tick: 600,
+      share: () => undefined,
+      stamped: () => void done.push('stamped'),
+      loadShared: () => (done.push('load'), new Promise<void>((r) => (opened = r))),
+      unshare: () => void done.push('unshare'),
+      save: () => Promise.reject(new Error('no city')),
+      onShared: () => () => undefined,
+    };
+    const [mine, theirs] = loopbackPair();
+    const connect = vi.fn(() => Promise.resolve(mine));
+    const s = new RoomSession(driver, connect, { name: 'Ada', color: 0 });
+    const say = (m: object) => theirs.send(JSON.stringify(m));
+    const save = Sim.create({ seed: 'fresh', preset: 'river' }).save('');
+    const { meta, parts } = encodeSnapshot({ save, history: [], seq: 4, eventHash: 0 }, '1-0');
+    const room = { speed: 1, pacer: 2, rules: { perms: {}, host: 1, spendLimit: null } };
+    const welcome = { t: 'welcome', you: 1, secret: 'x', room, players: [], join: 'snapshot' };
+    const copy = (reason: string) =>
+      parts.forEach((data, part) => say({ t: 'snap', meta, part, data, reason }));
+    theirs.onmessage = (t) => {
+      if ((JSON.parse(t) as { t: string }).t !== 'hello') return;
+      say(welcome);
+      copy('join');
+      // All of this waits behind the first copy.
+      say(welcome);
+      copy('resync');
+      say({ t: 'ev', list: [], allow: 700 });
+    };
+    void s.start().catch(() => undefined);
+    await vi.waitFor(() => expect(done).toEqual(['load']));
+    s.leave();
+    opened();
+    await new Promise((r) => setTimeout(r, 40));
+    opened();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(s.state).toBe('closed');
+    expect(done.filter((x) => x !== 'unshare')).toEqual(['load']);
+    expect(done.at(-1)).toBe('unshare');
+    expect(connect).toHaveBeenCalledTimes(1);
   });
 });
 

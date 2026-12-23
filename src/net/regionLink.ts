@@ -482,6 +482,8 @@ export class RegionLink {
   }
 
   private async receive(m: RegionRoomMsg): Promise<void> {
+    // (Left: what was still on its way is nobody's.)
+    if (this.state === 'closed') return;
     if (this.replays?.message(m)) return;
     if (this.match?.message(m)) return;
     switch (m.t) {

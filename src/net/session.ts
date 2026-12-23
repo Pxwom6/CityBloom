@@ -356,6 +356,10 @@ export class RoomSession {
   // ---------------------------------------------------------------- from the room
 
   private async receive(m: RoomMsg): Promise<void> {
+    // Left while messages waited behind a copy being opened: a welcome among them had this player back in the
+    // room with nobody at the page (the city stood still for the others, waiting for them), and a copy took
+    // the place of the city they had just been left with, waiting for a room that would never move it on.
+    if (this.state === 'closed') return;
     switch (m.t) {
       case 'welcome':
         this.you = m.you;
@@ -402,6 +406,8 @@ export class RoomSession {
         if (!parts) return;
         const snap = decodeSnapshot(parts);
         await this.driver.loadShared(snap, this.you, m.reason === 'resync' || this.loadedOnce);
+        // (`state` may have changed meanwhile, whatever the compiler makes of it.)
+        if ((this.state as string) === 'closed') return this.driver.unshare();
         this.lastSeq = snap.seq;
         this.copy = snap.seq;
         this.loadedOnce = true;

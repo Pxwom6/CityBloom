@@ -413,6 +413,7 @@ function outlineParts(
 const WORTH = 0.1;
 /** … and on the skyline, where a pixel is a good part of that; not of what lights at night or makes its outline. */
 const WORTH_SKY = 1;
+const WORTH_WHOLE = 0.5;
 const STAYS = new Set(['glass', 'shop_glass', 'wall', 'wall_alt', 'roof']);
 
 /** Per triangle of a part: the versions (`TRI_FAR`, `TRI_SKY`) it is left out of, for its face shows too little. */
@@ -434,15 +435,20 @@ function littleFaces(tris: ArrayLike<number>, stays: boolean): Uint8Array | null
     f.of.push(t);
   }
   let out: Uint8Array | null = null;
-  for (const [level, least] of [
-    [TRI_FAR, WORTH],
-    [TRI_SKY, stays ? WORTH : WORTH_SKY],
-  ] as const)
-    for (const f of faces.values()) {
-      if (f.area / f.of.length >= least) continue;
-      out ??= new Uint8Array(n);
-      for (const t of f.of) out[t]! |= level;
-    }
+  const leave = (f: { of: number[] }, level: number) => {
+    out ??= new Uint8Array(n);
+    for (const t of f.of) out[t]! |= level;
+  };
+  const all = [...faces.values()];
+  const shows = (f: { area: number; of: number[] }) => f.area / f.of.length;
+  for (const f of all) if (shows(f) < WORTH) leave(f, TRI_FAR | (stays ? TRI_SKY : 0));
+  if (stays) return out;
+  // On the skyline a slab does without its edges; what is much of it small faces (a duck, a claw) is there whole,
+  // or, where they are very small, only if its outline asks for it: never with holes in it.
+  const sum = (of: typeof all) => of.reduce((a, f) => a + f.area, 0);
+  const slab = sum(all.filter((f) => shows(f) >= WORTH_SKY)) > sum(all) * 0.8;
+  if (slab || sum(all) / n < WORTH_WHOLE)
+    for (const f of all) if (!slab || shows(f) < WORTH_SKY) leave(f, TRI_SKY);
   return out;
 }
 type V = [number, number, number];
@@ -698,6 +704,8 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
                 (largest * second >= k.sheet && second >= k.thin))));
     return { ext, ground, u, frame, fitting, keep: [keeps(TRI_FAR, FAR_KEEP), keeps(TRI_SKY, SKY_KEEP)] };
   });
+  /** Parts drawn on the skyline with all their little faces: its largest, what holds one up, and what fills its outline. */
+  const outlined = new Set<number>();
   // Whatever holds up a part that stays, stays: legs under a water tank, posts under a canopy.
   for (const level of [0, 1])
     for (let pass = 0; pass < 2; pass++)
@@ -723,14 +731,13 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
             cz < k.max[2] + 0.2
           );
         });
+        if (level && me.keep[1]) outlined.add(pi);
       });
 
   // The model's own ground, clear of the lot base the game draws under it (GROUND_FLOOR).
   const lift = groundLift(kept);
   /** Triangles each part has on the skyline. */
   const skyOf = src.map(() => 0);
-  /** Parts drawn there with all their little faces: they fill its outline. */
-  const outlined = new Set<number>();
   const standing = src.reduce(
     (sum, _, pi) => (info[pi]!.keep[1] && !info[pi]!.ground ? sum + areas[pi]! : sum),
     0,
@@ -916,7 +923,8 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     farOf.fill(0);
     src.forEach(emit);
   };
-  /** What it can't do without there. */
+  /** What was put back to fill its budget, and what it can't do without there. */
+  const added: number[] = [];
   const fixed = new Set<number>();
   if (options.skyline !== undefined && skyline() > options.skyline) {
     // Over its budget: the parts that show least for what they cost go first. Fittings before what gives it its
@@ -1005,6 +1013,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       info[pi]!.keep[1] = true;
       outlined.add(pi);
       fixed.add(pi);
+      added.push(pi);
     }
     if (back.length) again();
   }
@@ -1015,7 +1024,13 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       (areas[pi]! / Math.max(1, skyOf[pi]!)) *
       Math.max(info[pi]!.u > 0 ? 0 : 0.3, tellsApart(src[pi]!.color, around));
     const most = src.flatMap((p, pi) =>
-      !skyOf[pi] && FIELDS.has(p.material) && drawnIn(p, TRI_SKY) && tells(p, pi) >= TELLS_MOST ? [pi] : [],
+      !skyOf[pi] &&
+      FIELDS.has(p.material) &&
+      p.tris.length <= 6 * 9 &&
+      drawnIn(p, TRI_SKY) &&
+      tells(p, pi) >= TELLS_MOST
+        ? [pi]
+        : [],
     );
     most.sort((a, b) => tells(src[b]!, b) - tells(src[a]!, a) || a - b);
     const least = src.flatMap((_, pi) => (skyOf[pi] && !fixed.has(pi) ? [pi] : []));
@@ -1034,6 +1049,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       least.splice(0, out.length);
       for (const o of out) info[o]!.keep[1] = false;
       info[pi]!.keep[1] = true;
+      added.push(pi);
       spare = room - cost;
     }
     if (most.length) again();
@@ -1075,6 +1091,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
         Math.floor(options.skyline) - skyline(),
       );
       for (const pi of back) info[pi]!.keep[1] = true;
+      added.push(...back);
       if (back.length) again();
       src.forEach((p, pi) => {
         if (info[pi]!.u > 0 && skyOf[pi]) homes.add(file.nodes[p.node]?.parent ?? -1);
@@ -1090,6 +1107,12 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       [0, 1, 2].every(
         (k) => boxes[a]!.min[k]! < boxes[b]!.max[k]! + d && boxes[a]!.max[k]! > boxes[b]!.min[k]! - d,
       );
+    // (A part that goes may uncover more of another than it saved.)
+    while (skyline() > options.skyline && added.length) {
+      const pi = added.pop()!;
+      info[pi]!.keep[1] = false;
+      again();
+    }
     for (let pass = 0; pass < 3; pass++) {
       let changed = false;
       let spare = options.skyline - skyline();
@@ -1107,8 +1130,11 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
               : [],
           )
           .sort((a, b) => areas[b]! - areas[a]!)[0];
-        if (under !== undefined && !info[under]!.keep[1] && farOf[under]! <= spare) {
+        // (A roof whose posts are too thin to see stays.)
+        if (under === undefined || areas[under]! <= areas[pi]!) return;
+        if (!info[under]!.keep[1] && farOf[under]! <= spare) {
           info[under]!.keep[1] = true;
+          added.push(under);
           spare -= farOf[under]!;
         } else info[pi]!.keep[1] = false;
         changed = true;

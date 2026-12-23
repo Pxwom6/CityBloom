@@ -13,6 +13,8 @@ import { PALETTES } from '../src/render/assets/models';
 
 const recipes = await loadRecipes();
 const budgets = readBudgets('.');
+/** Places in the open air, with no rooms to light: the least panes each has all the same (a café's, an arch's lamps). */
+const OPEN_AIR: Record<string, number> = { park_small: 0, park_large: 0, plaza: 1, grandarch: 1 };
 
 describe('the building recipes', () => {
   it('has the four samples', () => {
@@ -37,7 +39,8 @@ describe('the building recipes', () => {
       expect(report.triangles).toBeLessThanOrEqual(budgets.get(r.id) ?? budgets.get(r.id.split('-')[0]!)!);
       // Something to light up at night: windows, or for a shop or a workshop of one storey its other panes too.
       const panes = file!.parts.filter((p) => p.material === 'glass' || p.material === 'shop_glass');
-      expect(/^[CI]0/.test(r.id) ? panes.length : report.windows).toBeGreaterThan(5);
+      if (r.id in OPEN_AIR) expect(panes.length).toBeGreaterThanOrEqual(OPEN_AIR[r.id]!);
+      else expect(/^[CI]0/.test(r.id) ? panes.length : report.windows).toBeGreaterThan(5);
       // Small enough to send to a friend.
       expect(JSON.stringify(r).length).toBeLessThan(16_000);
     });

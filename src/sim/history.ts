@@ -88,7 +88,9 @@ const STRUCTURAL: Record<Container, true | false | readonly string[]> = {
   // A unit's coming and going is checked (one lost in battle isn't brought back by a redo and an
   // undo); its health and whereabouts change freely.
   units: ['kind', 'base'],
-  orders: false,
+  // So is training's: called off (or done) after an undo brought it back, a redo and an undo would bring it
+  // back again, to be called off again for its money.
+  orders: ['kind', 'base'],
   builtBy: false,
 };
 
@@ -380,6 +382,7 @@ const REASONS: Partial<Record<string, string>> = {
   stops: 'the bus stops there have changed since',
   terrainDelta: 'the ground there has been reshaped since',
   units: 'a unit there has been lost or moved since',
+  orders: 'the training there has ended since',
 };
 
 function structural(c: string, f?: string): boolean {

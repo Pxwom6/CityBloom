@@ -6,6 +6,7 @@ import { TICKS_PER_MONTH as TICKS_PER_DAY } from '../src/sim/time';
 import { buildTown, connectPoint, newSim, placeAlong, road, roadsidePose, serveTown } from './helpers';
 import { moveFee } from '../src/sim/world/civic';
 import { CIVIC } from '../src/data/civic';
+import { BState } from '../src/sim/world/buildings';
 
 /** A served town a day old: roads, zoned lots with buildings, utilities and services. */
 function grownTown(): { sim: Sim; streets: number[] } {
@@ -291,6 +292,22 @@ describe('an undo and a redo with time in between', () => {
     expect(u.ok, u.ok ? '' : u.reason).toBe(true);
     expect(sim.state.civics.has(landfill)).toBe(false);
     expect(out()).toBe(0);
+  });
+
+  it('a burning house bulldozed and brought back burns on, and is put out or falls down', () => {
+    const { sim } = grownTown();
+    const home = [...sim.state.buildings.values()].find((b) => b.state === BState.Active)!;
+    expect(sim.dispatch({ type: 'cheat', cheat: 'ignite', id: home.id }).ok).toBe(true);
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: home.id } }).ok).toBe(true);
+    sim.step();
+    expect(sim.state.burning).toEqual([]);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    const back = sim.state.buildings.get(home.id)!;
+    expect(back.fire).toBeGreaterThan(0);
+    expect(sim.state.burning).toEqual([home.id]);
+    // On no list of fires it burned for ever: it never grew, no engine came, and it never fell down.
+    sim.advance(2 * TICKS_PER_DAY);
+    expect(back.fire > 0 && back.state === BState.Active).toBe(false);
   });
 
   it('in a shared city, who built it is forgotten with an undo and known again with a redo', () => {

@@ -2224,6 +2224,14 @@ export class Sim {
     }
     // Units and training (M34) came back or went with their base.
     if (t.ids.units || t.ids.orders) this.warChanged();
+    // One brought back alight is among the burning again: it left the list a tick after it was bulldozed, and on
+    // no list it would burn for ever, with no engine sent to it.
+    const burning = this.state.burning;
+    const alight = [...(t.ids.buildings ?? [])].filter(
+      (id) => (this.state.buildings.get(id)?.fire ?? 0) > 0 && !burning.includes(id),
+    );
+    if (alight.length && !lifeForbids(this))
+      this.state.burning = [...burning, ...alight].sort((a, b) => a - b);
     for (const id of t.ids.buildings ?? []) {
       if (this.state.buildings.has(id)) {
         this.removedBuildings.delete(id);

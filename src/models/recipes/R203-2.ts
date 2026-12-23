@@ -36,7 +36,24 @@ const recipe: Recipe = {
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 16, d: 24, of: 'grass' } },
     { p: 'ground', at: [0, 0, -9.5], o: { w: 6, d: 5, of: 'paving', layer: 1 } },
-    { p: 'block', at: [0, 0, 0], o: { w: 11.5, d: 15, h: 4, skin: 'trim' } },
+    {
+      p: 'tow_floors',
+      at: [0, 0, 0],
+      o: {
+        w: 11.5,
+        d: 15,
+        floors: 1,
+        storey: 4,
+        win: 2.25,
+        high: 2.25,
+        sill: 0.85,
+        apart: 4.25,
+        on: 'sides',
+        frame: 'none',
+        bars: 'middle',
+        skin: 'trim',
+      },
+    },
     {
       p: 'shopfront',
       at: [0, 0.1, -7.5],

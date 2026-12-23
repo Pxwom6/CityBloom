@@ -1171,22 +1171,38 @@ export const towerPetals = piece({
         for (const i of [0, 1] as const) quad(t, a[i]!, a[i + 1]!, p[i + 1]!, p[i]!);
       });
     }
-    // The heart: a lit room, and its cap.
+    // The heart: a lit room under a glass cap, so that the bloom glows from above at night.
     const heart = o.r * 0.62;
-    const tall = o.h * 0.4;
-    m.part('petal_heart', 'trim', (t) => lathe(t, [[heart, 0], [heart, tall], ...cone(heart, tall, 0.8)], 8));
+    const tall = o.h * 0.42;
+    const [rim, top] = [heart + 0.25, tall + 0.2];
+    m.part('petal_heart', 'trim', (t) =>
+      lathe(
+        t,
+        [
+          [heart, 0],
+          [heart, tall],
+          [rim, tall],
+          [rim, top],
+          [0, top],
+        ],
+        8,
+      ),
+    );
     m.part(LAMP, 'glass', (t) => {
       for (const f of sidesOf(ngon(8, heart))) face(t, f, 0.15, f.l - 0.15, 0.5, tall - 0.3, GLASS);
+      lathe(
+        t,
+        [
+          [0, top + 0.02],
+          [rim, top + 0.02],
+          [rim * 0.7, top + heart * 0.6],
+          [0, top + heart * 0.9],
+        ],
+        8,
+      );
     });
   },
 });
-
-/** A cone's profile from the top of a drum: a lip, then the point. */
-const cone = (r: number, y: number, slope: number): P2[] => [
-  [r + 0.25, y],
-  [r + 0.25, y + 0.2],
-  [0, y + 0.2 + r * slope],
-];
 
 /** Tier `k` of a sunburst: half its arches' width, how high its foot is, and how far out its faces are. */
 function burst(o: { w: number; h: number; tiers: number }, k: number) {

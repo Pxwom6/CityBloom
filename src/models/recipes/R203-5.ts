@@ -2,7 +2,18 @@ import type { Recipe, Use } from '../kit/recipe';
 
 /** Four white chimneys: an old brick power house turned into homes, tall windows in its corners and a chimney on each. */
 const corner = (x: number, z: number): Use[] => {
-  const slits = { w: 6, d: 6, floors: 8, storey: 5.5, join: 2, win: 1.25, high: 4, sill: 0.75, apart: 2.5 };
+  const slits = {
+    w: 6,
+    d: 6,
+    floors: 8,
+    storey: 5.5,
+    join: 2,
+    win: 1.25,
+    high: 4,
+    sill: 0.75,
+    apart: 2.5,
+    frame: 'strip',
+  };
   return [
     {
       p: 'tow_floors',

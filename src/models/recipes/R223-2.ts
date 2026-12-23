@@ -58,7 +58,7 @@ const recipe: Recipe = {
     {
       p: 'tow_planet',
       at: [0, 56, 0.5],
-      o: { r: 5.75, ring: 7.9, wide: 1.5, neck: 3.5, tilt: 24, ringSkin: 'metal', skin: 'accent' },
+      o: { r: 5.75, ring: 7.9, wide: 1.5, neck: 3.5, tilt: 24, ringSkin: 'metal', skin: 'sign' },
     },
 
     { p: 'hedge', at: [5.5, 0, -11.25], o: { w: 4.5, h: 0.75 } },

@@ -76,7 +76,7 @@ const recipe: Recipe = {
     { p: 'awning', at: [0, 3.8, -12.1], o: { w: 6.5, out: 2, drop: 0.75, stripes: 5, edge: 0.4 } },
 
     ...STEPS.flatMap((_, k) => slice(k)),
-    // The back, the tallest wall of all.
+    // The back, the tallest wall of all: balconies up the middle of it.
     {
       p: 'tow_floors',
       at: [0, 4.5, 11.25],
@@ -86,13 +86,21 @@ const recipe: Recipe = {
         floors: 23,
         high: 1.75,
         sill: 0.7,
-        win: 2.75,
-        apart: 4.4,
+        win: 2.5,
+        apart: 3.6,
         join: 2,
         frame: 'none',
         on: 'back',
+        gap: 6,
+        gapOn: 'back',
         top: 'wall',
       },
+    },
+    {
+      p: 'tow_balconies',
+      at: [0, 4.5, 13.75],
+      turn: 4,
+      o: { w: 4.5, floors: 22, out: 0.75, skin: 'accent', walls: 'trim', door: 3.25 },
     },
     { p: 'block', at: [0, 73.5, 11.75], o: { w: 8, d: 3, h: 3, skin: 'trim' } },
 

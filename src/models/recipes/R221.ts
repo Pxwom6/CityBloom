@@ -24,7 +24,24 @@ const recipe: Recipe = {
     { p: 'ground', at: [0, 0, -10], o: { w: 6, d: 4, of: 'paving', layer: 1 } },
 
     // The foot, and a pillared way in that says what is on the roof.
-    { p: 'block', at: [0, 0, 0.5], o: { w: 14, d: 18, h: 4.5, skin: 'trim' } },
+    {
+      p: 'tow_floors',
+      at: [0, 0, 0.5],
+      o: {
+        w: 14,
+        d: 18,
+        floors: 1,
+        storey: 4.5,
+        win: 2.25,
+        high: 2.25,
+        sill: 0.85,
+        apart: 4.25,
+        on: 'sides',
+        frame: 'none',
+        bars: 'middle',
+        skin: 'trim',
+      },
+    },
     { p: 'porch', at: [0, 0, -8.5], o: { w: 5, out: 2, h: 3.25, roof: 'gable', step: 0.25 } },
     { p: 'door', at: [0, 0.25, -8.5], o: { w: 2.5, h: 3, leaves: 2, glass: 'full' } },
     { p: 'window', at: [5, 0.75, -8.5], o: { w: 2.25, h: 2.75, bars: 'cross' } },

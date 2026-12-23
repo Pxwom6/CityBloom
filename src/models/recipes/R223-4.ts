@@ -7,7 +7,7 @@ const recipe: Recipe = {
   name: 'Tulip in bloom',
   w: 24,
   d: 24,
-  paint: { wall: 'white', accent: 'coral', awning: 'red', door: 'teal', sign: 'yellow' },
+  paint: { wall: 'white', wall_alt: 'rose', accent: 'teal', awning: 'red', door: 'teal', sign: 'yellow' },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'grass' } },
     { p: 'ground', at: [0, 0, -10.25], o: { w: 8, d: 3.5, of: 'paving', layer: 1 } },
@@ -57,7 +57,11 @@ const recipe: Recipe = {
         out: 0.35,
       },
     },
-    { p: 'tow_petals', at: [0, 59, 0.5], o: { r: 6.25, open: 10.5, h: 16, n: 6 } },
+    {
+      p: 'tow_petals',
+      at: [0, 59, 0.5],
+      o: { r: 6.25, open: 10.5, h: 16, n: 6, skin: 'wall_alt', second: 'wall_alt' },
+    },
 
     // Two leaves at the foot of the stem.
     { p: 'topiary', at: [7.25, 5, -1.5], o: { shape: 'ball', r: 1, h: 2.75, box: false } },

@@ -32,7 +32,24 @@ const recipe: Recipe = {
     { p: 'ground', at: [0, 0, -10], o: { w: 16, d: 4, of: 'paving', layer: 1 } },
 
     // A pale stone foot with arched windows, and the way in under a striped awning.
-    { p: 'block', at: [0, 0, 1], o: { w: 14.5, d: 17.5, h: 4.25, skin: 'trim' } },
+    {
+      p: 'tow_floors',
+      at: [0, 0, 1],
+      o: {
+        w: 14.5,
+        d: 17.5,
+        floors: 1,
+        storey: 4.25,
+        win: 2.25,
+        high: 2.25,
+        sill: 0.85,
+        apart: 4.25,
+        on: 'sides',
+        frame: 'none',
+        bars: 'middle',
+        skin: 'trim',
+      },
+    },
     { p: 'door', at: [0, 0.1, -7.75], o: { w: 2.25, h: 3, leaves: 2, glass: 'full', top: 'arch' } },
     { p: 'awning', at: [0, 3.8, -7.85], o: { w: 3.75, out: 2, drop: 0.75, stripes: 5, edge: 0.4 } },
     { p: 'window', at: [4.6, 0.75, -7.75], o: arch, row: [2, 2.6] },

@@ -24,7 +24,7 @@ const recipe: Recipe = {
   name: 'Seaside front with a fin',
   w: 24,
   d: 24,
-  paint: { wall: 'white', accent: 'lagoon', sign: 'yellow', awning: 'blue', door: 'plum' },
+  paint: { wall: 'white', accent: 'periwinkle', sign: 'yellow', awning: 'blue', door: 'plum' },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'grass' } },
     { p: 'ground', at: [0, 0, -9.5], o: { w: 9, d: 5, of: 'paving', layer: 1 } },

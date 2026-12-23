@@ -1,15 +1,15 @@
 import type { Recipe } from '../kit/recipe';
 
-/** A green copper roof: a calm brick tower with narrower shoulders, and a tall old roof with windows in its slopes. */
+/** A tall old roof: a calm brick tower with narrower shoulders, and a steep roof with a window in each slope. */
 const body = { high: 1.75, sill: 0.7, win: 2.25, bars: 'middle' };
 
 const recipe: Recipe = {
   v: 1,
   id: 'R213-3',
-  name: 'Green copper roof',
+  name: 'Tall old roof',
   w: 24,
   d: 24,
-  paint: { wall: 'brick', accent: 'verdigris', awning: 'green', door: 'teal', sign: 'yellow' },
+  paint: { roof: 'slate', wall: 'brick', accent: 'verdigris', awning: 'green', door: 'teal', sign: 'yellow' },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'grass' } },
     { p: 'ground', at: [0, 0, -10], o: { w: 9, d: 4, of: 'paving', layer: 1 } },
@@ -65,7 +65,7 @@ const recipe: Recipe = {
     {
       p: 'cone_roof',
       at: [0, 62, 0.5],
-      o: { r: 7.25, rise: 12, eave: 0.4, courses: 4, sides: 4, flared: true, skin: 'accent', finial: 'sign' },
+      o: { r: 7.25, rise: 12, eave: 0.4, courses: 4, sides: 4, flared: true, skin: 'roof', finial: 'sign' },
     },
     { p: 'dormer', at: [0, 62.75, -5.75], o: { w: 2.5, h: 1.75, d: 2.5, skin: 'trim' } },
     { p: 'dormer', at: [0, 62.75, 6.75], turn: 4, o: { w: 2.5, h: 1.75, d: 2.5, skin: 'trim' } },

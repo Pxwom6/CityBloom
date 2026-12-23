@@ -1,6 +1,6 @@
 import type { Recipe, Use } from '../kit/recipe';
 
-/** The clock crown: a square tower that tells the whole quarter the time, under a steep green roof. */
+/** The clock crown: a square tower that tells the whole quarter the time, under a steep copper roof. */
 const clock = (x: number, z: number, turn: number): Use => ({
   p: 'clock',
   at: [x, 68.5, z],
@@ -21,15 +21,7 @@ const recipe: Recipe = {
   name: 'Clock crown',
   w: 24,
   d: 24,
-  paint: {
-    wall: 'apricot',
-    wall_alt: 'white',
-    accent: 'verdigris',
-    sign: 'yellow',
-    awning: 'green',
-    door: 'navy',
-    metal: 'verdigris',
-  },
+  paint: { wall: 'apricot', accent: 'verdigris', sign: 'yellow', awning: 'red', door: 'navy' },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'grass' } },
     { p: 'ground', at: [0, 0, -9.5], o: { w: 10, d: 5, of: 'paving', layer: 1 } },

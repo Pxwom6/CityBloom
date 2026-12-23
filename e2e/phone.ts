@@ -28,19 +28,58 @@ export function phoneInHand(name: string, orient: Orient) {
   return rest;
 }
 
+/** How far a phone's own parts reach in from each side of the screen (px). */
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 /**
- * What a real phone's browser says of the notch and the home bar (`env(safe-area-inset-…)`), which no emulation
- * does: the styles are read with these in their place. Before the page is opened, with `serviceWorkers: 'block'`.
+ * The owner's phone (December 2026): an iPhone with a Dynamic Island, whose screen is 402 by 874, played with the
+ * whole of it (`page`) or with Safari's bars taking their share. Held sideways both sides are kept clear for the
+ * island, which is at the left.
  */
-export async function insets(
-  page: Page,
-  at: { top?: number; right?: number; bottom?: number; left?: number },
-): Promise<void> {
+export function ownersPhone(orient: Orient, page: 'whole' | 'bars' = 'whole') {
+  const { defaultBrowserType: _browser, viewport: _viewport, ...rest } = devices['iPhone 13']!;
+  const bars = page === 'bars';
+  return orient === 'landscape'
+    ? {
+        use: {
+          ...rest,
+          viewport: { width: 874, height: bars ? 340 : 402 },
+          screen: { width: 874, height: 402 },
+        },
+        insets: { left: 62, right: 62, bottom: 20, top: 0 },
+      }
+    : {
+        use: {
+          ...rest,
+          viewport: { width: 402, height: bars ? 714 : 874 },
+          screen: { width: 402, height: 874 },
+        },
+        insets: bars ? { left: 0, right: 0, bottom: 0, top: 0 } : { left: 0, right: 0, bottom: 34, top: 62 },
+      };
+}
+
+/**
+ * What a real phone's browser says of the notch and the home bar (`env(safe-area-inset-…)`), which its emulation
+ * leaves at nothing: Chrome is told them; WebKit has no such door, so there the styles are read with these in their
+ * place (open that page with `serviceWorkers: 'block'`). Before the page is opened.
+ */
+export async function insets(page: Page, at: Partial<Insets>): Promise<void> {
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    const all = { top: 0, right: 0, bottom: 0, left: 0, ...at };
+    await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: all } as never);
+    return;
+  }
   await page.route(/\.css(\?.*)?$/, async (route) => {
     const response = await route.fetch();
     const body = (await response.text()).replace(
       /env\(\s*safe-area-inset-(top|right|bottom|left)[^)]*\)/g,
-      (_, side: keyof typeof at) => `${at[side] ?? 0}px`,
+      (_, side: keyof Insets) => `${at[side] ?? 0}px`,
     );
     await route.fulfill({ response, body });
   });
@@ -238,7 +277,7 @@ export async function holdForSpot(page: Page, f: Fingers, spots: [number, number
  * Answer the card a finger's tap puts with a tool that builds or clears (a real phone: the tap shows
  * what would happen and asks first). `says` is part of what the card must say.
  */
-export async function answerTap(page: Page, says: string | RegExp = 'costs $', yes = true): Promise<void> {
+export async function answerTap(page: Page, says: string | RegExp = /costs? \$/, yes = true): Promise<void> {
   const card = page.getByTestId('tool-question');
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card).toContainText(says);
@@ -253,6 +292,19 @@ export async function pickBuilding(page: Page, category: string, def: string): P
   await page.getByTestId(`tool-${category}`).tap();
   await expect(page.getByTestId('place-options')).toBeVisible();
   await page.getByTestId(`place-${def}`).tap();
+  await frames(page);
+}
+
+/**
+ * Take the road tool up again. By touch a road that is built puts it down, so that one finger moves the map,
+ * and leaves its row open: another road is one tap on its kind away (else the bar's Roads).
+ */
+export async function takeRoad(page: Page, kind = 'street'): Promise<void> {
+  if ((await page.evaluate(() => window.__game!.getTools().active)) === 'road') return;
+  const row = page.getByTestId(`road-${kind}`);
+  if (!(await row.isVisible())) await page.getByTestId('tool-road').tap();
+  else await row.tap();
+  await expect.poll(() => page.evaluate(() => window.__game!.getTools().active)).toBe('road');
   await frames(page);
 }
 

@@ -30,13 +30,27 @@ export interface TutorialStep {
    * city was told to right-drag, scroll and press Esc). Shown by `wordsFor`.
    */
   touch?: string;
+  /** The words on a phone's small card: a line or two (a tap on the card has the rest). */
+  short?: string;
   /** Test id of the button to point at. */
   target?: string;
+  /** The same where it depends on what is done already (a clinic once the fire station stands). */
+  aim?: (g: Game) => string;
+  /** On a phone, with the tool or its row out: which of the choices to point at (`aimOf` in Guide.tsx). */
+  pick?: (g: Game) => string;
+  /** It comes as its `panel` opens but isn't about it: a phone folds it to a line beside the panel. */
+  aside?: true;
   /**
    * Other words (and another button) while something holds, the first that does: a road drawn that
    * reaches nothing, time already running where the card says how to start it (see `cardWords`).
    */
-  instead?: { when: (g: Game) => boolean; text: string; touch?: string; target?: string }[];
+  instead?: {
+    when: (g: Game) => boolean;
+    text: string;
+    touch?: string;
+    short?: string;
+    target?: string;
+  }[];
   /** The step is done once this holds; steps without it wait for "Next". */
   done?: (g: Game) => boolean;
   /** Hold the game still while this is read; time runs again once the step is passed. */
@@ -112,6 +126,7 @@ const welcome = (land: string) => ({
   touch:
     `${land} yours to build. Drag a finger to move around, pinch to zoom, twist two fingers to ` +
     'turn. Settlers arrive along the highway.',
+  short: `${land} yours to build. Drag to move around, pinch to zoom, twist to turn.`,
 });
 /** The land a city stands on: a player's own map is just "this land", whatever it was made from. */
 const onLand = (g: Game, preset: MapPreset | 'own'): boolean =>
@@ -135,6 +150,10 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'road',
     title: 'Lay a road',
     text: 'Pick the road tool. Drag out from the end of the highway. Every road must join the highway.',
+    touch:
+      'Tap Roads and drag out from the end of the highway, then tap Build it. Every road must join the ' +
+      'highway. Once built it is put down, so a finger moves the map: tap Street to draw another.',
+    short: 'Tap Roads, then drag out from the end of the highway.',
     target: 'tool-road',
     camera: highwayEnd,
     instead: [
@@ -143,6 +162,7 @@ export const TUTORIAL: TutorialStep[] = [
         text:
           'That road doesn’t reach the highway yet, so nobody can move in. Draw a road from the highway’s ' +
           'end to join it.',
+        short: 'That road misses the highway. Draw one from the highway’s end to join it.',
       },
     ],
     done: hasLinkedRoad,
@@ -151,21 +171,30 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'homes',
     title: 'Zone homes',
     text: 'Open the zone tool and paint homes (green) along your road. Houses grow where people want to live.',
+    short: 'Tap Zones and paint homes (green) along your road.',
     target: 'tool-zone',
+    pick: () => 'zone-R',
     done: (g) => hasZone(g, ZONE_R),
   },
   {
     id: 'jobs',
     title: 'Jobs and shops',
     text: 'People need work. Zone shops (blue) near the homes, and industry (yellow) a little way off: it’s noisy.',
+    short: 'Zone shops (blue) near the homes, and industry (yellow) a little way off.',
     target: 'tool-zone',
+    pick: (g) => (hasZone(g, ZONE_C) ? 'zone-I' : 'zone-C'),
     done: (g) => hasZone(g, ZONE_C) && hasZone(g, ZONE_I),
   },
   {
     id: 'power',
     title: 'Power',
     text: 'Every building needs power. Place a power plant beside a road. Wind is cheap and clean.',
+    touch:
+      'Every building needs power. Tap Build, then Power, and place a power plant beside a road. Wind is cheap ' +
+      'and clean. Hold any button to read what it does and what it costs.',
+    short: 'Build, Power, then wind turbines by a road. Hold a button to read about it.',
     target: 'tool-power',
+    pick: () => 'place-wind',
     done: (g) => hasCivic(g, (_d, cat) => cat === 'power'),
   },
   {
@@ -174,7 +203,14 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'Place a water pump where the ground water is good (the tool shows it). Then septic tanks for ' +
       'the sewage, away from homes.',
+    short: 'Build a water pump. Then septic tanks, away from the homes.',
     target: 'tool-water',
+    pick: (g) =>
+      hasCivic(g, (d) => d === 'pump' || d === 'riverpump')
+        ? 'place-septic'
+        : g.world.stats.weather.climate === 'arid' && g.world.gen.params.land?.kind !== 'desert'
+          ? 'place-riverpump'
+          : 'place-pump',
     instead: [
       {
         when: (g) => g.world.gen.params.land?.kind === 'desert',
@@ -182,12 +218,14 @@ export const TUTORIAL: TutorialStep[] = [
           'A desert keeps its water in two places: the old well by the highway, where the grass is, and the ' +
           'river. Place a pump on the grass (the tool shows what it gives). Then septic tanks for the ' +
           'sewage, away from homes.',
+        short: 'Put a pump on the grass by the old well. Then septic tanks, away from the homes.',
       },
       {
         when: (g) => g.world.stats.weather.climate === 'arid',
         text:
           'There is little water under dry land. Place a river pump on a river’s bank, or two pumps where ' +
           'the tool shows most. Then septic tanks for the sewage, away from homes.',
+        short: 'Put a river pump on a river’s bank. Then septic tanks, away from the homes.',
       },
     ],
     done: (g) =>
@@ -203,6 +241,7 @@ export const TUTORIAL: TutorialStep[] = [
     touch:
       'Press play. The faster buttons beside it speed time up. Watch the first families move in. Each day ' +
       'and night is a month.',
+    short: 'Press play and watch the first families move in.',
     target: 'speed-1',
     // (A press of the space bar would stop it.)
     instead: [
@@ -214,6 +253,7 @@ export const TUTORIAL: TutorialStep[] = [
         touch:
           'Time is running. The faster buttons speed it up. Watch the first families move in. Each day and ' +
           'night is a month.',
+        short: 'Time is running. The faster buttons speed it up.',
         target: 'speed-3',
       },
     ],
@@ -225,6 +265,7 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'The bars show what people want: green R homes, blue C shops, yellow I factories. ' +
       'Zone more of the tall ones. Click them to see why.',
+    short: 'Tall bars are what people want: green homes, blue shops, yellow industry.',
     target: 'rci',
     pause: true,
   },
@@ -232,6 +273,7 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'grow150',
     title: 'Grow to 150',
     text: 'Zone more where the bars ask, along new roads. Keep homes near shops and away from industry.',
+    short: 'Zone more where the bars ask, along new roads.',
     target: 'tool-zone',
     camera: townMiddle,
     done: (g) => pop(g) >= 150,
@@ -241,6 +283,7 @@ export const TUTORIAL: TutorialStep[] = [
     title: 'Your budget',
     text: 'Money matters now. Click your money in the top bar to open the budget.',
     touch: 'Money matters now. Tap your money in the top bar to open the budget.',
+    short: 'Tap your money in the top bar.',
     target: 'open-budget',
     pause: true,
     done: (g) => g.tutorialSaw.has('budget'),
@@ -251,6 +294,7 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'Taxes pay for everything. Each point brings in more, but above 9% people stay away. Keep income ' +
       'above costs: the net figure under your money.',
+    short: 'Each point brings in more, but above 9% people stay away.',
     target: 'tax-R0',
     panel: 'budget',
     pause: true,
@@ -261,7 +305,10 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'A growing town needs services. Build a fire station, then a clinic or a police station, near ' +
       'the homes.',
+    short: 'Build a fire station, then a clinic or a police station, near the homes.',
     target: 'tool-fire',
+    aim: (g) => (hasCivic(g, (_d, cat) => cat === 'fire') ? 'tool-health' : 'tool-fire'),
+    pick: (g) => (hasCivic(g, (_d, cat) => cat === 'fire') ? 'place-clinic' : 'place-firestation'),
     camera: townMiddle,
     done: (g) =>
       hasCivic(g, (_d, cat) => cat === 'fire') &&
@@ -271,7 +318,9 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'coverage',
     title: 'Who is covered',
     text: 'Open the data maps and pick Fire. Blue streets are covered; red ones need another station.',
+    short: 'Tap Maps, then Fire. Blue streets are covered; red ones aren’t.',
     target: 'tool-maps',
+    pick: () => 'map-fire',
     done: (g) => g.tutorialSaw.has('coverage'),
   },
   {
@@ -280,6 +329,7 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'Your advisors say what’s wrong and what to do. Open them now; they’re the first place to look ' +
       'when something goes wrong.',
+    short: 'Open your advisors: they say what’s wrong and what to do.',
     target: 'open-advisors',
     pause: true,
     done: (g) => g.tutorialSaw.has('advisors'),
@@ -288,9 +338,11 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'grow500',
     title: 'Grow to 500',
     text: 'Keep zoning where demand is high. Add a school once families arrive. Watch the advisors.',
+    short: 'Keep zoning where demand is high, and add a school.',
     target: 'tool-zone',
     // It comes as the advisors open (their card's step done): beside them, not hidden until they close.
     panel: 'advisors',
+    aside: true,
     done: (g) => pop(g) >= 500,
   },
   {
@@ -300,6 +352,7 @@ export const TUTORIAL: TutorialStep[] = [
     touch:
       'Open the menu (the ☰ button) and choose Save city or Quick save. The game also saves by itself every ' +
       'few minutes.',
+    short: 'Open the menu (☰) and choose Save city.',
     target: 'menu-button',
     pause: true,
     done: (g) => g.manualSaves > 0,
@@ -308,6 +361,7 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'grow1000',
     title: 'Grow to 1,000',
     text: 'Almost a real town. Keep power and water ahead of demand, and keep the books balanced.',
+    short: 'Keep power and water ahead of demand.',
     camera: townMiddle,
     done: (g) => pop(g) >= 1000,
   },
@@ -317,6 +371,7 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'Well done, Mayor. From here: bigger buildings unlock as you grow. Try Scenarios, or Learn (both under ' +
       'Play on the main menu) for short lessons on traffic, money and more.',
+    short: 'Well done, Mayor. Bigger buildings unlock as you grow.',
     pause: true,
   },
 ];
@@ -329,7 +384,9 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     text:
       'A building is on fire. Fire stations send engines to put fires out; without one nearby, fire ' +
       'spreads along the street. Build one close to the homes.',
+    short: 'A building is burning. Put a fire station close to the homes.',
     target: 'tool-fire',
+    pick: () => 'place-firestation',
     pause: true,
     camera: (g) => {
       const b = burning(g);
@@ -344,7 +401,9 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     text:
       'Some buildings have no power: the town uses more than your plants make. Build another plant. Homes ' +
       'without power for about two months start to empty.',
+    short: 'The town uses more power than your plants make. Build another.',
     target: 'tool-power',
+    pick: () => 'place-wind',
     pause: true,
     when: (g) => {
       const p = g.world.stats.utilities.power;
@@ -358,6 +417,7 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     text:
       'Cars are queueing. Give the town a second road out, upgrade busy streets to avenues, or open the ' +
       'data maps’ Traffic map to see where.',
+    short: 'Cars are queueing. Give the town a second road out.',
     target: 'tool-road',
     pause: true,
     when: (g) => g.advice.some((a) => a.advisor === 'transport' && a.severity >= 2),
@@ -377,9 +437,13 @@ export function wordsFor(c: { text: string; touch?: string }, touch: boolean): s
 export { touchScreen };
 
 /** What a card says and points at just now: its own words, or those it has for how things stand. */
-export function cardWords(step: TutorialStep, g: Game): { text: string; touch?: string; target?: string } {
+export function cardWords(
+  step: TutorialStep,
+  g: Game,
+): { text: string; touch?: string; short?: string; target?: string } {
   const now = step.instead?.find((w) => w.when(g));
-  return now ? { target: step.target, ...now } : step;
+  const target = step.aim?.(g) ?? step.target;
+  return now ? { target, ...now } : { ...step, target };
 }
 
 /** Every tutorial card's id (steps and first-problem lessons). */

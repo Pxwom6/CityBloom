@@ -43,6 +43,18 @@ body {
   inset: 0;
   touch-action: pan-x pan-y;
 }
+/* The page is taller than what the phone shows of it (`PagePlace`): the game stands over the part on show, and
+   what is fixed to the screen is fixed to that. What stands at a finger's own spot (measured on the page) is
+   taken back up by as much. */
+#app[data-placed] {
+  top: var(--app-top);
+  bottom: auto;
+  height: var(--app-height);
+  contain: layout;
+}
+#app[data-placed] :is(.tool-hint, .tool-question, .held-tip, .touch-tip, .guide-pointer, .radiation-tip) {
+  translate: 0 calc(-1 * var(--app-top));
+}
 /* On each element as well (no weight, so a rule that takes the fingers itself still wins). */
 :where(#ui *) {
   touch-action: pan-x pan-y;
@@ -62,6 +74,8 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* (Inherited: a tap on a face, or on any other button, flashed a square of the browser's own over it.) */
+  -webkit-tap-highlight-color: transparent;
 }
 #ui * {
   box-sizing: border-box;
@@ -147,6 +161,10 @@ body {
 .btn:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
+}
+/* The ring is the keyboard's: after a finger's press there is none, wherever the focus went (`installInputKind`). */
+:root[data-input='touch'] :focus-visible:not([data-guide]) {
+  outline: none !important;
 }
 .btn.active {
   background: var(--color-accent);
@@ -433,7 +451,7 @@ body {
   width: 7rem;
   accent-color: var(--color-accent);
 }
-.brush span {
+.brush .brush-figure {
   min-width: 2.6rem;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
@@ -474,6 +492,38 @@ body {
 .tip strong {
   font-size: var(--font-size-sm);
 }
+.tip-price {
+  font-weight: 600;
+}
+.tip-figure {
+  color: #cfe6fa;
+}
+.tip-unlock {
+  color: #ffd479;
+}
+/* A finger's (`HeldTip`): the same words over the held button, by themselves on the page. */
+.held-tip {
+  position: fixed;
+  bottom: auto;
+  left: 0;
+  top: 0;
+  transform: none;
+  max-width: min(17.5rem, calc(100vw - 16px));
+  z-index: calc(var(--z-shell) + 2);
+  font-size: max(0.8125rem, var(--font-size-sm));
+}
+.held-tip strong {
+  font-size: var(--font-size-md);
+}
+/* (A locked choice hears the finger too: the button itself is dead to it.) */
+#ui[data-touch] .subbar .tip-anchor > :disabled {
+  pointer-events: none;
+}
+.tip-anchor {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
 .tip kbd {
   position: absolute;
   top: var(--space-2);
@@ -502,6 +552,7 @@ body {
   max-width: min(26rem, calc(100vw - 16px));
   width: max-content;
   line-height: 1.35;
+  text-wrap: pretty;
   z-index: var(--z-toast);
   box-shadow: var(--shadow-sm);
 }
@@ -529,6 +580,23 @@ body {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+/* By touch it is a small card beside what it asks about (`placeNear`), as wide as its words. */
+.tool-question.by-touch {
+  gap: var(--space-1);
+  width: max-content;
+  max-width: min(16rem, calc(100vw - 16px));
+  padding: var(--space-2);
+  border-color: var(--color-border);
+}
+.tool-question.by-touch p {
+  padding: 0 var(--space-1);
+  line-height: 1.3;
+}
+.tool-question.by-touch .btn {
+  min-height: 44px;
+  min-width: 4.5rem;
+  padding: 0 var(--space-3);
 }
 .tool-hint.bad {
   background: var(--color-negative);
@@ -941,19 +1009,16 @@ body {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: auto;
+  width: fit-content;
   max-width: calc(100% - 2 * var(--space-3));
   min-height: 44px;
-  padding: var(--space-1) var(--space-3);
-  border: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
+  padding: 0 var(--space-1) 0 var(--space-3);
 }
 .guide.guide-folded .guide-kicker {
   margin: 0;
   white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
 }
 .guide.guide-folded strong {
   font-size: var(--font-size-sm);
@@ -963,6 +1028,62 @@ body {
 }
 .guide-unfold {
   color: var(--color-text-muted);
+  padding-right: var(--space-2);
+}
+/* The line a phone's card folds to: a press that opens it, and the card's own button where it has one. */
+.guide-open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.guide.guide-folded .btn {
+  flex: none;
+}
+/* A phone's card as it comes: a heading, a short line or two, its button. */
+#ui[data-phone] .under-bar .guide.guide-small {
+  align-self: flex-start;
+  width: min(15.5rem, 100%);
+  padding: var(--space-2) var(--space-3);
+}
+#ui[data-phone][data-orient='portrait'] .under-bar .guide.guide-small {
+  width: min(20rem, 100%);
+}
+.guide.guide-small h3 {
+  font-size: var(--font-size-md);
+  margin: 0;
+}
+.guide.guide-small p {
+  line-height: 1.35;
+}
+.guide.guide-small .guide-kicker {
+  margin-bottom: 0;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.guide.guide-small .guide-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  margin-top: var(--space-1);
+}
+.guide.guide-small .guide-leave {
+  order: 0;
+  flex-basis: auto;
+  margin: 0 auto 0 0;
+}
+.guide.guide-small.tip-card .guide-actions > .btn.quiet {
+  margin: 0 auto 0 calc(-1 * var(--space-3));
+}
+.guide.guide-small:not(.tip-card) .guide-actions > .btn.quiet {
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) auto;
 }
 /*
  * Beside a sheet on a phone (phase 6 end: the Taxes card stood on the tax sliders it pointed at), the card
@@ -1051,14 +1172,59 @@ body {
     margin-top: 3px;
   }
 }
+.guide-pointer:is(.after, .before) {
+  border: 11px solid transparent;
+  border-inline-width: 0;
+}
+.guide-pointer.after {
+  border-right: 16px solid rgb(255, 176, 0);
+  transform: translate(0, -50%);
+  animation: guide-bob-left 1s var(--ease-out) infinite;
+}
+.guide-pointer.before {
+  border-left: 16px solid rgb(255, 176, 0);
+  transform: translate(-100%, -50%);
+  animation: guide-bob-right 1s var(--ease-out) infinite;
+}
+@keyframes guide-bob-left {
+  0%,
+  100% {
+    margin-left: 10px;
+  }
+  50% {
+    margin-left: 3px;
+  }
+}
+@keyframes guide-bob-right {
+  0%,
+  100% {
+    margin-left: -10px;
+  }
+  50% {
+    margin-left: -3px;
+  }
+}
+/* The button to press wears a ring that never goes out, with a pulse round it: where there is no room for an
+   arrow that would cover nothing, it is all that points. */
 [data-guide] {
   position: relative;
+  outline: 3px solid rgb(255, 176, 0) !important;
+  outline-offset: -2px;
   animation: guide-pulse 1.4s var(--ease-out) infinite;
 }
+:is(input, .rci)[data-guide] {
+  border-radius: var(--radius-md);
+}
 @media (prefers-reduced-motion: reduce) {
-  .guide-pointer.above,
-  .guide-pointer.below {
+  .guide-pointer,
+  .guide-pointer:is(.above, .below, .after, .before) {
     animation: none;
+  }
+  .guide-pointer.above {
+    margin-top: -4px;
+  }
+  .guide-pointer.below {
+    margin-top: 4px;
   }
   /* The ring stands still round the button instead of pulsing. */
   [data-guide] {
@@ -2509,31 +2675,50 @@ body {
   top: calc(var(--topbar-height) + var(--space-5));
   left: 50%;
   transform: translateX(-50%);
-  width: min(30rem, calc(100vw - 2rem));
-  padding: var(--space-4) var(--space-5);
-  text-align: center;
+  width: min(21rem, calc(100vw - 2rem));
+  padding: var(--space-3) var(--space-4);
   z-index: var(--z-toast);
   overflow: hidden;
   cursor: pointer;
   animation: banner-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 .milestone-banner h2 {
-  margin: var(--space-1) 0;
-  font-size: 1.6rem;
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.25;
 }
 .milestone-banner p {
   margin: 0 0 var(--space-2);
   font-size: var(--font-size-sm);
 }
-.milestone-banner .unlock-list {
-  text-align: left;
-  display: inline-block;
+.milestone-close.btn.icon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+}
+/* What it unlocked: names side by side, as many to a line as fit. */
+.milestone-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.milestone-new li {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  font-size: max(0.75rem, var(--font-size-xs));
+  line-height: 1.45;
 }
 .milestone-kicker {
-  font-size: var(--font-size-xs);
+  font-size: max(0.75rem, var(--font-size-xs));
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--color-accent-strong);
 }
 .confetti span {
@@ -2645,7 +2830,7 @@ body {
   gap: 2px;
   margin-bottom: var(--space-2);
 }
-.photo-slider span {
+.photo-slider > span:first-child {
   display: flex;
   justify-content: space-between;
 }
@@ -5192,15 +5377,27 @@ body {
  */
 #ui[data-phone] {
   --font-size-xs: 0.75rem;
+  /* The sides a phone keeps for its camera's island and its round corners. An iPhone held sideways says both
+     are as wide as the island: the one without it (`data-island`, layoutUi) needs only the corners' room. */
+  --safe-left: env(safe-area-inset-left);
+  --safe-right: env(safe-area-inset-right);
+  /* (The same in px for the page's own sums: `insets()` in onMap.ts. Nothing here scrolls.) */
+  scroll-padding: env(safe-area-inset-top) var(--safe-right) env(safe-area-inset-bottom) var(--safe-left);
   --phone-bar-height: 3.6rem;
   --toolbar-height: calc(var(--phone-bar-height) + env(safe-area-inset-bottom));
-  --edge-left: max(var(--space-2), env(safe-area-inset-left));
-  --edge-right: max(var(--space-2), env(safe-area-inset-right));
+  --edge-left: max(var(--space-2), var(--safe-left));
+  --edge-right: max(var(--space-2), var(--safe-right));
   /* A quick match's scoreboard hangs under the top bar: everything else starts below it. */
   --scoreboard: 0px;
   --under-bar: calc(var(--topbar-height) + var(--scoreboard) + var(--space-3) + env(safe-area-inset-top));
   /* What a sheet leaves free under the top bar, held upright. */
   --keep: 1.5rem;
+}
+#ui[data-phone][data-island='left'] {
+  --safe-right: min(env(safe-area-inset-right), 1.25rem);
+}
+#ui[data-phone][data-island='right'] {
+  --safe-left: min(env(safe-area-inset-left), 1.25rem);
 }
 #ui[data-phone]:has(.match-bar) {
   --scoreboard: calc(44px + 2px + 3 * var(--space-1));
@@ -5246,7 +5443,7 @@ body {
 }
 #ui[data-phone]
   .under-bar
-  :is(.battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .guide, .toasts) {
+  :is(.battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .milestone-banner, .guide, .toasts) {
   position: relative;
   inset: auto;
   transform: none;
@@ -5259,6 +5456,7 @@ body {
 }
 #ui[data-phone] .under-bar .guide.guide-folded {
   align-self: flex-start;
+  width: fit-content;
   max-width: 100%;
 }
 /* Two notices at once, the newest (all of them are in Notifications); one beside an open sheet, and there it
@@ -5280,6 +5478,10 @@ body {
   top: 0;
   left: 0;
   right: 0;
+}
+/* (But for a card that teaches the sheet, which has that place: the notice is in Notifications.) */
+#ui[data-phone][data-orient='portrait']:has(aside.panel):has(.under-bar .guide) .under-bar > .toasts {
+  display: none;
 }
 /* "Show where" is words in a line, with a full press round them. */
 #ui[data-phone] .atom-countdown .link {
@@ -5345,12 +5547,15 @@ body {
 #ui[data-phone][data-orient='portrait']:has(.guide.beside-panel) {
   --keep: 12.5rem;
 }
-#ui[data-phone] .milestone-banner {
-  top: var(--under-bar);
+#ui[data-phone][data-orient='portrait']:has(.guide.beside-panel.guide-small) {
+  --keep: 10.5rem;
+}
+#ui[data-phone][data-orient='portrait']:has(.guide.guide-folded) {
+  --keep: 4.6rem;
 }
 #ui[data-phone] .topbar {
   top: max(var(--space-1), env(safe-area-inset-top));
-  max-width: calc(100vw - 2 * var(--space-2) - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-width: calc(100vw - 2 * var(--space-2) - var(--safe-left) - var(--safe-right));
 }
 #ui[data-phone][data-orient='landscape'] .topbar .city {
   display: none;
@@ -5370,8 +5575,8 @@ body {
   flex-wrap: nowrap;
   overflow-x: auto;
   gap: 0;
-  padding: var(--space-1) max(var(--space-1), env(safe-area-inset-right))
-    max(var(--space-1), env(safe-area-inset-bottom)) max(var(--space-1), env(safe-area-inset-left));
+  padding: var(--space-1) max(var(--space-1), var(--safe-right))
+    max(var(--space-1), env(safe-area-inset-bottom)) max(var(--space-1), var(--safe-left));
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   border-bottom: none;
   max-width: none;
@@ -5411,8 +5616,8 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr));
   gap: var(--space-1);
-  padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) var(--space-2)
-    max(var(--space-2), env(safe-area-inset-left));
+  padding: var(--space-2) max(var(--space-2), var(--safe-right)) var(--space-2)
+    max(var(--space-2), var(--safe-left));
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   max-height: calc(var(--vh) * 45);
   overflow-y: auto;
@@ -5438,8 +5643,8 @@ body {
   justify-content: flex-start;
   flex-wrap: nowrap;
   overflow-x: auto;
-  padding: var(--space-2) max(var(--space-2), env(safe-area-inset-right)) var(--space-2)
-    max(var(--space-2), env(safe-area-inset-left));
+  padding: var(--space-2) max(var(--space-2), var(--safe-right)) var(--space-2)
+    max(var(--space-2), var(--safe-left));
   scrollbar-width: none;
 }
 #ui[data-phone] .subbar .tip-anchor,
@@ -5463,25 +5668,23 @@ body {
   mask-image: linear-gradient(to right, transparent, #000 3rem, #000 calc(100% - 3rem), transparent);
 }
 /* With Build, More or a maps menu open, or a sheet of figures, the last tool's options step aside (but
-   for the Districts sheet, which comes with its tool). */
-#ui[data-phone] .toolbar-wrap.sheet-open :is(.subbar, .road-done-row),
+   for the Districts sheet, which comes with its tool); and while a tool asks (build it? for this much?)
+   only the question's own buttons show. */
+#ui[data-phone] .toolbar-wrap:is(.sheet-open, .asking) :is(.subbar, .road-done-row),
 #ui[data-phone]:has(aside.panel:not(.districts)) .toolbar-wrap :is(.subbar, .road-done-row) {
   display: none;
 }
-/* Done, while a road is being drawn: above the options row's end, always in reach. */
+/* Cancel, while a road is being drawn: above the options row's end, always in reach. */
 .road-done-row {
   display: flex;
   justify-content: flex-end;
-  padding: 0 max(var(--space-2), env(safe-area-inset-right)) var(--space-2) var(--space-2);
+  padding: 0 max(var(--space-2), var(--safe-right)) var(--space-2) var(--space-2);
   pointer-events: none;
 }
 .road-done-row .btn {
   pointer-events: auto;
   min-width: 5.5rem;
   font-weight: 600;
-  color: #fff;
-  background: var(--color-accent);
-  border-color: var(--color-accent-strong);
   box-shadow: var(--shadow-md);
 }
 /*
@@ -5490,26 +5693,47 @@ body {
  * and the maps open beside them as a column, and only a tool's options run along the bottom.
  */
 #ui[data-phone][data-orient='landscape'] {
-  --rail: calc(7.4rem + env(safe-area-inset-left));
-  --side-sheet: min(27rem, 58vw);
+  /* The tools are a card of their own, clear of the island, not a slab from the edge of the screen under it. */
+  --rail-left: max(var(--space-1), var(--safe-left));
+  --rail: calc(var(--rail-left) + 6.9rem);
+  --foot: max(var(--space-2), env(safe-area-inset-bottom));
+  /* As wide as its figures need, so that the town keeps half of the screen; a few are wider (below). */
+  --side-sheet: calc(min(19.5rem, 48vw) + var(--safe-right));
   --edge-left: calc(var(--rail) + var(--space-2));
+}
+/* (Tables, maps, charts and pages.) */
+#ui[data-phone][data-orient='landscape']:has(
+    :is(.war-room, .region, .history, .buildings-panel, .room-panel, .life)
+  ) {
+  --side-sheet: calc(min(24rem, 52vw) + var(--safe-right));
+}
+/* (Five tabs in a line.) */
+#ui[data-phone][data-orient='landscape']:has(.city.panel) {
+  --side-sheet: calc(min(22.5rem, 52vw) + var(--safe-right));
+}
+#ui[data-phone][data-orient='landscape'] .city > .tabs {
+  padding: 0;
+  justify-content: space-between;
+}
+#ui[data-phone][data-orient='landscape'] .city .tab {
+  padding-left: 0.3rem;
+  padding-right: 0.3rem;
 }
 #ui[data-phone][data-orient='landscape']:has(aside.panel) {
   --edge-right: calc(var(--side-sheet) + var(--space-2));
 }
 /* (The battle map runs from the tools to the edge: a notice stands over it.) */
 #ui[data-phone][data-orient='landscape']:has(aside.battle-map) {
-  --edge-right: max(var(--space-2), env(safe-area-inset-right));
+  --edge-right: max(var(--space-2), var(--safe-right));
 }
 #ui[data-phone][data-orient='landscape']:has(.toolbar-wrap.sheet-open) {
-  --edge-left: calc(var(--rail) + min(21rem, 46vw) + var(--space-2));
+  --edge-left: calc(var(--rail) + min(20rem, 46vw) + 2 * var(--space-2));
 }
 /* Under the top bar, sideways: what teaches on the left, as wide as it needs up to 21 rem; the cards and
    the notices under them on the right. */
 #ui[data-phone][data-orient='landscape'] .under-bar {
   --room: calc(
-    calc(var(--vh) * 100) - var(--under-bar) - var(--toolbar-height) - var(--space-2) -
-      env(safe-area-inset-bottom)
+    calc(var(--vh) * 100) - var(--under-bar) - max(var(--toolbar-height), var(--foot)) - var(--space-2)
   );
   display: grid;
   grid-template-columns: fit-content(21rem) minmax(0, 1fr);
@@ -5534,7 +5758,7 @@ body {
 #ui[data-phone][data-orient='landscape'] .under-bar > .toasts {
   grid-column: 2;
   grid-row: 2;
-  align-items: stretch;
+  align-items: flex-end;
 }
 #ui[data-phone][data-orient='landscape'] .under-bar > :is(.cards, .toasts) {
   justify-self: end;
@@ -5574,7 +5798,7 @@ body {
 }
 /* The key stands at the bottom left; a card that teaches has that side, so there it takes the right. */
 #ui[data-phone][data-orient='landscape'] .legend {
-  bottom: calc(var(--toolbar-height) + max(var(--space-2), env(safe-area-inset-bottom)));
+  bottom: max(calc(var(--toolbar-height) + var(--space-2)), var(--foot));
 }
 #ui[data-phone][data-orient='landscape']:not(:has(aside.panel)):has(.guide) .legend {
   left: auto;
@@ -5592,7 +5816,17 @@ body {
   justify-self: start;
 }
 /* What stands in the middle stands in the middle of the map, not over the tools. */
-#ui[data-phone][data-orient='landscape'] :is(.milestone-banner, .atom-after, .fallen) {
+#ui[data-phone] .under-bar .milestone-banner {
+  align-self: flex-end;
+  width: min(17rem, 100%);
+  padding: var(--space-2) var(--space-3);
+  animation-name: shell-in;
+}
+#ui[data-phone][data-orient='portrait'] .under-bar .milestone-banner {
+  align-self: stretch;
+  width: auto;
+}
+#ui[data-phone][data-orient='landscape'] :is(.atom-after, .fallen) {
   left: calc(50% + var(--rail) / 2);
   max-width: calc(100vw - var(--rail) - 2 * var(--space-2));
 }
@@ -5600,42 +5834,82 @@ body {
   top: calc(var(--under-bar) + var(--space-2));
 }
 #ui[data-phone][data-orient='landscape'] .toolbar-wrap {
-  left: var(--rail);
+  left: calc(var(--rail) + var(--space-2));
+  right: max(var(--space-2), var(--safe-right));
+  align-items: flex-start;
+  pointer-events: none;
+}
+#ui[data-phone][data-orient='landscape'] .toolbar-wrap > :not(.road-done-row) {
+  pointer-events: auto;
+}
+#ui[data-phone][data-orient='landscape'] .toolbar-wrap > .road-done-row {
+  align-self: stretch;
+  padding-right: 0;
 }
 #ui[data-phone][data-orient='landscape'] .phone-bar {
   position: fixed;
-  left: 0;
-  bottom: 0;
-  width: var(--rail);
+  left: var(--rail-left);
+  bottom: var(--foot);
+  width: calc(var(--rail) - var(--rail-left));
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px;
   overflow: visible;
-  /* (Safari with its tabs on show leaves a page 280 px, where the full room for the home bar, which is in the
-     middle, put the first row over the top bar.) */
-  padding: var(--space-1) var(--space-1) max(var(--space-1), calc(env(safe-area-inset-bottom) - 0.75rem))
-    max(var(--space-1), env(safe-area-inset-left));
-  border-radius: 0 var(--radius-lg) 0 0;
-  border-left: none;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
+#ui[data-phone][data-orient='landscape'] .phone-bar .tool-btn {
+  height: 2.9rem;
+}
+/* (Safari with its tabs on show leaves a page 280 px high, where the full room for the home bar, which is in the
+   middle, put the tools' first row over the top bar.) */
+@media (max-height: 300px) {
+  #ui[data-phone][data-orient='landscape'] {
+    --foot: max(var(--space-1), calc(env(safe-area-inset-bottom) - 0.75rem));
+  }
+}
+/* A tool's options: a card at the foot, as long as they are, not a slab to the edge. */
 #ui[data-phone][data-orient='landscape'] .subbar {
-  padding-left: var(--space-2);
-  padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
-  border-radius: var(--radius-lg) 0 0 0;
+  max-width: 100%;
+  margin-bottom: var(--foot);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
+/* (The zones' names go under their pictures, as the tools' do: sideways that leaves the brush its room, and
+   upright the four of them one row.) */
+#ui[data-phone][data-orient='portrait'] .subbar[data-testid='zone-options'] {
+  row-gap: 0;
+}
+#ui[data-phone][data-orient='portrait'] .subbar[data-testid='zone-options'] > .sep {
+  display: none;
+}
+#ui[data-phone] .subbar[data-testid='zone-options'] > .tip-anchor > .tool-btn {
+  flex-direction: column;
+  gap: 0;
+  height: 2.9rem;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+}
+/* The sheets stand beside the tools, as tall as what is in them. */
 #ui[data-phone][data-orient='landscape'] :is(.phone-sheet, .maps-menu) {
   position: fixed;
-  left: var(--rail);
+  left: calc(var(--rail) + var(--space-2));
   right: auto;
-  top: calc(var(--topbar-height) + var(--scoreboard) + var(--space-2) + env(safe-area-inset-top));
-  bottom: 0;
-  width: min(21rem, 46vw);
-  max-height: none;
+  top: auto;
+  bottom: var(--foot);
+  width: min(20rem, 46vw);
+  max-height: calc(calc(var(--vh) * 100) - var(--under-bar) + var(--space-1) - var(--foot));
   align-content: start;
-  padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom));
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+#ui[data-phone][data-orient='landscape'] .phone-sheet {
+  grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr));
 }
 #ui[data-phone] .debug {
   left: var(--edge-left);
@@ -5668,17 +5942,13 @@ body {
 #ui[data-phone]:is(:has(.toolbar-wrap.sheet-open), :has(.modal-backdrop)) .toasts {
   z-index: calc(var(--z-hud) - 1);
 }
-#ui[data-phone][data-orient='landscape'] .tool-question {
-  left: var(--edge-left) !important;
-  bottom: calc(var(--toolbar-height) + max(var(--space-2), env(safe-area-inset-bottom)));
-}
 /* A panel is at the right: its left side needs no room for the notch, its header some for the handle. */
 #ui[data-phone][data-orient='landscape'] aside.panel {
   padding-left: var(--space-3);
   padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
 }
 #ui[data-phone][data-orient='landscape'] aside.panel > header {
-  padding-left: 0.9rem;
+  padding-left: 1rem;
 }
 /* A list that scrolls in a panel runs to the edge of the screen, under the phone's home bar, and its end stops
    clear of it: a blank strip there took a tenth of what Safari leaves of a phone held sideways. */
@@ -5715,12 +5985,13 @@ body {
   max-height: min(
     calc(var(--vh) * 62),
     calc(
-      calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep)
+      calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep) -
+        env(safe-area-inset-top)
     )
   );
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  padding-left: max(var(--space-3), env(safe-area-inset-left));
-  padding-right: max(var(--space-3), env(safe-area-inset-right));
+  padding-left: max(var(--space-3), var(--safe-left));
+  padding-right: max(var(--space-3), var(--safe-right));
   overflow-y: auto;
   overscroll-behavior: contain;
   transition: transform var(--duration-fast) var(--ease-out);
@@ -5730,7 +6001,8 @@ body {
   max-height: min(
     calc(var(--vh) * 48),
     calc(
-      calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep)
+      calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep) -
+        env(safe-area-inset-top)
     )
   );
 }
@@ -5740,7 +6012,7 @@ body {
   width: var(--side-sheet);
   max-height: none;
   border-radius: var(--radius-lg) 0 0 var(--radius-lg);
-  padding-right: max(var(--space-3), env(safe-area-inset-right));
+  padding-right: max(var(--space-3), var(--safe-right));
 }
 #ui[data-phone] aside.panel > header {
   position: relative;
@@ -5861,6 +6133,23 @@ body {
 #ui[data-phone][data-orient='portrait'] .budget > .tabs {
   padding: 0 var(--space-2);
 }
+/* (And beside the town, sideways, the sheet is no wider than they need.) */
+#ui[data-phone][data-orient='landscape'] .budget > .tabs {
+  padding: 0;
+  justify-content: space-between;
+}
+#ui[data-phone][data-orient='landscape'] .budget .tab {
+  padding-left: 0.3rem;
+  padding-right: 0.3rem;
+}
+#ui[data-phone] .budget > header {
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+/* (Sideways there is little height: the sliders come first, three of them in sight at once.) */
+#ui[data-phone][data-orient='landscape'] .budget .tab-body:has(.slider-row) > .note:first-child {
+  display: none;
+}
 #ui[data-phone][data-orient='portrait'] .budget .tab {
   padding-left: var(--space-2);
   padding-right: var(--space-2);
@@ -5899,8 +6188,111 @@ body {
 #ui[data-phone] :is(aside.panel, .atom-countdown) > header .btn.icon {
   flex: none;
 }
-#ui[data-phone] input[type='range'] {
+/* Sliders by touch: − and + beside a track as wide as there is room for, and a thumb a finger can hold. */
+.slider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.slider > input[type='range'] {
+  flex: 1 1 4rem;
+  width: auto;
+  min-width: 4rem;
+}
+.step-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
   min-height: 44px;
+  padding: 0;
+  font-size: 1.35rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.step-btn[aria-disabled='true'] {
+  opacity: 0.4;
+}
+#ui[data-touch] .slider > input[type='range'] {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 44px;
+  margin: 0;
+  background: none;
+  touch-action: pan-y;
+}
+#ui[data-touch] .slider > input[type='range']::-webkit-slider-runnable-track {
+  height: 0.6rem;
+  border-radius: var(--radius-pill);
+  /* The filled part ends under the thumb's middle. */
+  --end: calc(0.95rem + var(--at) * (100% - 1.9rem));
+  background: linear-gradient(
+    90deg,
+    var(--tint, var(--color-accent)) var(--end),
+    var(--color-border-strong) var(--end)
+  );
+}
+#ui[data-touch] .slider > input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1.9rem;
+  height: 1.9rem;
+  margin-top: -0.65rem;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 0.32rem var(--tint, var(--color-accent)),
+    0 2px 5px rgba(20, 30, 40, 0.35);
+}
+/* Its row: the name and the figures on one line, the slider with its buttons under them. */
+#ui[data-touch] .slider-row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  row-gap: 0;
+  padding: var(--space-1) 0;
+}
+#ui[data-touch] .slider-row > .name {
+  grid-area: 1 / 1;
+}
+#ui[data-touch] .slider-row > .val {
+  grid-area: 1 / 2;
+  font-weight: 600;
+}
+#ui[data-touch] .slider-row > .rev {
+  grid-area: 1 / 3;
+  min-width: 5.2rem;
+}
+#ui[data-touch] .slider-row > .slider {
+  grid-area: 2 / 1 / auto / -1;
+}
+#ui[data-touch] .region-deal-set {
+  flex-wrap: wrap;
+}
+#ui[data-touch] .region-deal-set > .slider {
+  flex: 1 1 100%;
+}
+#ui[data-touch] .region-deal-value {
+  margin-right: auto;
+  text-align: left;
+}
+#ui[data-touch] .brush > .slider > input[type='range'] {
+  flex-basis: 5.5rem;
+}
+#ui[data-phone][data-orient='portrait'] .brush {
+  flex: 1 1 100%;
+}
+#ui[data-phone] .brush {
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+}
+#ui[data-touch] .war-dl .slider {
+  display: inline-flex;
+  width: min(100%, 16rem);
 }
 #ui[data-phone] :is(input[type='checkbox'], input[type='radio']) {
   width: 1.25rem;
@@ -5911,25 +6303,9 @@ body {
   min-height: 44px;
   align-items: center;
 }
-/* A tool's question waits above the bar, where the thumb is, not under the finger. */
-#ui[data-phone] .tool-question {
-  position: fixed;
-  left: max(var(--space-2), env(safe-area-inset-left)) !important;
-  right: max(var(--space-2), env(safe-area-inset-right));
-  top: auto !important;
-  bottom: calc(var(--toolbar-height) + var(--space-2));
-  max-width: none;
-}
-#ui[data-phone] .tool-question .actions .btn {
-  flex: 1 1 0;
-}
-/*
- * The question is about a spot on the map: when that spot is in the lower half of the screen the
- * card waits under the top bar instead, so it doesn't cover what it asks about.
- */
-#ui[data-phone] .tool-question[data-at='top'] {
-  top: var(--under-bar) !important;
-  bottom: auto;
+#ui[data-phone] .tool-hint {
+  max-width: min(17rem, 60vw);
+  padding: var(--space-1) var(--space-2);
 }
 /* The residents' thoughts take room a phone hasn't got. */
 #ui[data-phone] .thoughts {
@@ -6153,8 +6529,8 @@ body {
 /* Notices on a phone: under the top bar, out of the way of the sheets (M49); in a city their place is in
    `.under-bar`, on the menus sideways they are on the left. */
 #ui[data-phone] .toasts {
-  left: max(var(--space-2), env(safe-area-inset-left));
-  right: max(var(--space-2), env(safe-area-inset-right));
+  left: max(var(--space-2), var(--safe-left));
+  right: max(var(--space-2), var(--safe-right));
   top: calc(var(--topbar-height) + var(--space-3) + env(safe-area-inset-top));
   bottom: auto;
   align-items: center;
@@ -6435,8 +6811,8 @@ body {
    timer and the reactions; the last minute's banner and the notices sit below it. */
 #ui[data-phone] .match-bar {
   top: calc(var(--topbar-height) + var(--space-1) + env(safe-area-inset-top));
-  left: max(var(--space-2), env(safe-area-inset-left));
-  right: max(var(--space-2), env(safe-area-inset-right));
+  left: max(var(--space-2), var(--safe-left));
+  right: max(var(--space-2), var(--safe-right));
   transform: none;
   max-width: none;
   flex-wrap: nowrap;

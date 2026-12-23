@@ -6,7 +6,7 @@ import type { OverlayMap } from '../sim/systems/overlays';
 import { roadsidePose } from '../sim/world/civic';
 import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
-import { CLICK_SLOP, type Tool, type ToolPointer, type ToolQuestion } from './tool';
+import { CLICK_SLOP, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 
 /**
  * What a groundwater pump would give where it stands, or where a pier's boats would go, for the hint: "" for a
@@ -206,6 +206,16 @@ export class PlaceTool implements Tool {
     overlay.set(map);
   }
 
+  /** Is this the building that is picked (wearing this model of the player's own, or the game's look)? */
+  holds(def: string, look: string | null = null): boolean {
+    return this.armed && this.def === def && this.look === look;
+  }
+
+  /** Is the data map on show the one the building in hand put there? */
+  get lending(): boolean {
+    return !!this.lent && this.game.overlay.active === this.lent.map;
+  }
+
   private putMapAway(): void {
     const lent = this.lent;
     this.lent = null;
@@ -255,11 +265,13 @@ export class PlaceTool implements Tool {
     const upkeep = `$${upkeepHere(this.game.world, def.upkeep).toLocaleString('en-US')}/mo upkeep`;
     // Big projects (M17): the first stage is paid now, the rest as each stage starts.
     const p = def.project;
+    // (Once it is known what it costs here, that: with the ground levelled for it, as the bill will say.)
+    const cost = res?.ok ? res.cost : def.cost;
     const price = p
       ? `$${p.stages[0]!.cost.toLocaleString('en-US')} now for the ${p.stages[0]!.name.toLowerCase()}, $${p.stages
           .reduce((a, s) => a + s.cost, 0)
           .toLocaleString('en-US')} in all over ${p.stages.reduce((a, s) => a + s.months, 0)} months`
-      : `$${def.cost.toLocaleString('en-US')}`;
+      : `$${cost.toLocaleString('en-US')}`;
     if (!res)
       this.game.setHint({
         ...this.pointer,
@@ -421,9 +433,10 @@ export class PlaceTool implements Tool {
       this.game.setHint({ ...this.pointer, text: 'Pick a building from the bar below', tone: 'info' });
       return;
     }
-    if (!p.ground) return;
+    const ground = p.ground;
+    if (!ground) return;
     this.dropQuestion();
-    this.computePose(p.ground);
+    this.computePose(ground);
     const cmd = this.command();
     if (!cmd) return;
     this.last = null;
@@ -434,18 +447,23 @@ export class PlaceTool implements Tool {
       const money = (n: number) => '$' + n.toLocaleString('en-US');
       const demolish = (r.info?.demolish as number) ?? 0;
       const stages = def.project?.stages;
+      const cost = /[^s]s$/.test(this.nameOf()) ? 'cost' : 'costs';
       const text =
         cmd.type === 'moveBuilding'
           ? `Moving the ${def.name.toLowerCase()} here costs ${money(r.cost)}.`
           : stages
-            ? `${this.nameOf()} here costs ${money(stages[0]!.cost)} now, ${money(stages.reduce((a, s) => a + s.cost, 0))} in all.`
-            : `${this.nameOf()} here costs ${money(r.cost)}${demolish ? ` and replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}.`;
+            ? `${this.nameOf()} here ${cost} ${money(stages[0]!.cost)} now, ${money(stages.reduce((a, s) => a + s.cost, 0))} in all.`
+            : `${this.nameOf()} here ${cost} ${money(r.cost)}${demolish ? ` and replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}.`;
       const q: ToolQuestion = {
         ...this.pointer,
         text,
         yes: cmd.type === 'moveBuilding' ? 'Move it' : 'Build it',
         no: 'Cancel',
         danger: demolish > 0,
+        about:
+          cmd.type === 'placeBuilding' || cmd.type === 'moveBuilding'
+            ? footprint({ x: cmd.x, z: cmd.z, angle: cmd.angle, hw: def.w / 2, hd: def.d / 2 })
+            : [ground],
         onYes: () => {
           this.asked = null;
           this.build(cmd, true);
@@ -461,8 +479,8 @@ export class PlaceTool implements Tool {
   }
 
   /**
-   * Build (or move) as previewed. The footprint is put away after: by touch the next tap sets it again,
-   * by mouse moving off the new building does.
+   * Build (or move) as previewed. The footprint is put away after: by touch with the tool, by mouse until
+   * it moves off the new building.
    */
   private build(cmd: Command, touch: boolean): void {
     const moving = this.moving;
@@ -484,10 +502,11 @@ export class PlaceTool implements Tool {
           this.stopMove();
           return;
         }
-        // A finger isn't over the spot any more: no footprint left on the building just built
-        // (it read "Overlaps another building").
+        // By touch it is put down: one finger moves the map again, and the row stays open for the next.
+        // (Still in hand it read "Overlaps another building" over the building just built.) Unless the
+        // player has something else in hand by now.
         if (touch) {
-          this.clearGhost();
+          if (this.game.tools.active === this) this.game.tools.putDown();
           return;
         }
         // Nor is there anything to say with the mouse still on it.

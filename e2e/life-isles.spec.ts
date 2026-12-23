@@ -13,7 +13,7 @@ import {
   watchErrors,
 } from './helpers';
 import { answerTap, fingers, holdForSpot, phone, phoneProblems, pickBuilding } from './phone';
-import { findSpot, frames, screen, settledHint, state } from './ui';
+import { choose, findSpot, frames, screen, settledHint, state } from './ui';
 
 /**
  * An island only a ferry reaches (City Life, "A ferry joins"), through the interface: a town by the highway,
@@ -161,7 +161,7 @@ test('an island by ferry alone, by mouse: homes grow over there, the line is cut
   let drawnBy = 0;
   const draw = async (list: Road[]) => {
     await page.getByTestId('tool-road').click();
-    await page.getByTestId('road-street').click();
+    await choose(page, 'road-street');
     for (const r of list) {
       if (await drawRoad(page, r)) drawnBy++;
       else await api(page, [r]);

@@ -244,7 +244,7 @@ export function SaveScreen() {
     if (await saveFromScreen(game, slot, name)) refresh();
   };
   const { cityName, population, tick } = game.world.stats;
-  const now = { cityName, population, tick };
+  const now = { cityName, population, tick, climate: game.world.stats.weather.climate };
   const others = slots?.filter((s) => !isAutosave(s.slot)) ?? null;
   return (
     <MenuScreen

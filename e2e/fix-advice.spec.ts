@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
 import { MAP_SIZE } from '../src/data/world';
-import { untilHour } from './ui';
+import { choose, untilHour } from './ui';
 
 /**
  * Playthrough fixes round: advice and labels that said something the numbers did not (P15, P25), and
@@ -251,7 +251,7 @@ test('P21: the city limit is a line a few pixels wide from the whole-city view t
   const back = await look(2750, 1024);
   expect(back.width).toBeLessThanOrEqual(calm.width);
   await page.getByTestId('tool-education').click();
-  await page.getByTestId('place-highschool').click();
+  await choose(page, 'place-highschool');
   const place = await look(2750, 1024);
   console.log(`[p21] place tool: width ${place.width.toFixed(1)} px, contrast ${place.contrast.toFixed(1)}`);
   expect(place.width).toBeGreaterThan(calm.width);

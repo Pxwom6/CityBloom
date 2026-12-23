@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, shot, watchErrors } from './helpers';
-import { untilHour } from './ui';
+import { choose, untilHour } from './ui';
 
 /**
  * M27: ground, lots and streets in a real town. Empty zoned land is a faint tint with an outline
@@ -55,7 +55,7 @@ test('M27: subtle zones until zoning, crossings at busy junctions, street furnit
 
   // The zoning tool shows every cell in full, and the zoning grid; leaving it, the subtle look.
   await page.getByTestId('tool-zone').click();
-  await page.getByTestId('zone-R').click();
+  await choose(page, 'zone-R');
   await page.evaluate(() => window.__game!.waitFrames(2));
   z = await zones(page);
   expect(z.zoned.shown && z.grid.shown).toBe(true);

@@ -46,11 +46,12 @@ async function open(page: Page): Promise<void> {
 
 const SIDEWAYS = [
   // An iPhone 13 with two tabs open, and a phone with a Dynamic Island whose owner likes larger pages.
-  { what: 'two tabs open', width: 844, height: 280, side: 47, foot: 20 },
-  { what: 'a larger page', width: 612, height: 281, side: 43, foot: 15 },
+  // (Turned either way: the notch is at the left or at the right, and both sides are said to be as wide.)
+  { what: 'two tabs open', width: 844, height: 280, side: 47, foot: 20, turned: 90 },
+  { what: 'a larger page', width: 612, height: 281, side: 43, foot: 15, turned: -90 },
 ] as const;
 
-for (const { what, width, height, side, foot } of SIDEWAYS)
+for (const { what, width, height, side, foot, turned } of SIDEWAYS)
   test.describe(`iPhone sideways, ${what}`, () => {
     // (A service worker's copy of the styles would be the ones without the insets.)
     test.use({
@@ -65,6 +66,11 @@ for (const { what, width, height, side, foot } of SIDEWAYS)
       test.setTimeout(300_000);
       const errs = watchErrors(page);
       await insets(page, { left: side, right: side, bottom: foot });
+      await page.addInitScript((turned) => {
+        Object.defineProperty(window, 'orientation', { configurable: true, get: () => turned });
+      }, turned);
+      // The side without the notch has only the screen's round corners to keep clear of.
+      const right = turned === 90 ? 20 : side;
       await open(page);
       // Two issues of the paper, and somebody followed.
       for (let n = 1; n <= 2; n++) {
@@ -109,7 +115,7 @@ for (const { what, width, height, side, foot } of SIDEWAYS)
             ),
           };
         }, panel);
-        if (at.close > width - side) wrong.push(`${id}: its × ends at ${at.close}, in the notch`);
+        if (at.close > width - right) wrong.push(`${id}: its × ends at ${at.close}, in the notch`);
         if (at.list < height - 1) wrong.push(`${id}: ${height - at.list} px of nothing under its list`);
         if (at.last > height - foot + 1) wrong.push(`${id}: its last line ends at ${at.last}`);
         if (at.words > 30) wrong.push(`${id}: ${at.words} px of nothing at its left`);

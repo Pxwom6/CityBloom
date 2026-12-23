@@ -23,6 +23,7 @@ import {
   IconWater,
 } from './icons';
 import { MapLegend, ToolButton, ToolHintLabel } from './Toolbar';
+import { Brush } from './Slider';
 import { percent } from '../data/percent';
 import { goTo } from '../client/goTo';
 
@@ -141,38 +142,30 @@ function EditorTools() {
     <div class="toolbar-wrap">
       {!t.entry && (
         <div class="subbar panel" data-testid="editor-brush">
-          <label class="brush">
-            Brush
-            <input
-              type="range"
-              data-testid="editor-radius"
-              min={MAP_EDIT.radius.min}
-              max={MAP_EDIT.radius.max}
-              step={16}
-              value={t.radius}
-              onInput={(e) => {
-                t.radius = Number((e.target as HTMLInputElement).value);
-                game.notify();
-              }}
-            />
-            <span>{t.radius} m</span>
-          </label>
-          <label class="brush">
-            Strength
-            <input
-              type="range"
-              data-testid="editor-strength"
-              min={MAP_EDIT.strength.min}
-              max={MAP_EDIT.strength.max}
-              step={0.25}
-              value={t.strength}
-              onInput={(e) => {
-                t.strength = Number((e.target as HTMLInputElement).value);
-                game.notify();
-              }}
-            />
-            <span>{t.strength}×</span>
-          </label>
+          <Brush
+            testid="editor-radius"
+            min={MAP_EDIT.radius.min}
+            max={MAP_EDIT.radius.max}
+            step={16}
+            value={t.radius}
+            onInput={(m) => {
+              t.radius = m;
+              game.notify();
+            }}
+          />
+          <Brush
+            name="Strength"
+            testid="editor-strength"
+            min={MAP_EDIT.strength.min}
+            max={MAP_EDIT.strength.max}
+            step={0.25}
+            value={t.strength}
+            figure={`${t.strength}×`}
+            onInput={(v) => {
+              t.strength = v;
+              game.notify();
+            }}
+          />
           <span class="subbar-note">[ ] brush · , . strength · hold to keep going</span>
         </div>
       )}

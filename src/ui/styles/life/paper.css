@@ -4,8 +4,11 @@
 .life.panel[data-testid='paper-panel'] {
   width: 35rem;
 }
-#ui[data-phone] .life.panel[data-testid='paper-panel'] {
+#ui[data-phone][data-orient='portrait'] .life.panel[data-testid='paper-panel'] {
   width: auto;
+}
+#ui[data-phone][data-orient='landscape'] .life.panel[data-testid='paper-panel'] {
+  width: var(--side-sheet);
 }
 /* (A lesson's card beside it: it is wider than the panels the card usually stands by.) */
 #ui:is([data-width='m'], [data-width='l']):has([data-testid='paper-panel']) .guide.beside-panel {
@@ -16,7 +19,7 @@
   max-width: min(36rem, calc(100vw - 35rem - 3 * var(--space-3)));
 }
 #ui[data-phone][data-orient='landscape']:has([data-testid='paper-panel']) {
-  --side-sheet: min(30rem, 62vw);
+  --side-sheet: min(calc(30rem + var(--safe-right)), 62vw);
 }
 .paper-bar {
   display: flex;
@@ -568,6 +571,9 @@
 #ui[data-phone] .under-bar .guide.paper-notice {
   align-self: stretch;
   width: auto;
+}
+#ui[data-phone][data-orient='landscape'] .under-bar .guide.paper-notice {
+  max-width: 17rem;
 }
 #ui[data-phone] .paper-notice-close {
   min-width: 44px;

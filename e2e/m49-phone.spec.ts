@@ -10,6 +10,7 @@ import {
   pickBuilding,
   type Fingers,
   type Orient,
+  takeRoad,
 } from './phone';
 import { frames, pressAgain, screen, settings, state } from './ui';
 
@@ -64,6 +65,15 @@ async function buildTown(page: Page, f: Fingers, orient: Orient, tag: string): P
   await expect
     .poll(async () => (await counts(page)).segments, { timeout: 15_000 })
     .toBeGreaterThan(before.segments);
+  // Built, the road is put down: nothing in its row is lit, and another is one tap away.
+  await expect
+    .poll(() => page.evaluate(() => window.__game!.getTools()))
+    .toMatchObject({
+      active: 'select',
+      row: 'road',
+    });
+  await expect(page.locator('[data-testid="road-options"] .tool-btn.active')).toHaveCount(0);
+  await takeRoad(page);
   // A cross street, cancelled the first time (nothing built), then built.
   const cross = [
     await screen(page, 150, cz - 110),

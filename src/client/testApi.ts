@@ -209,6 +209,8 @@ export interface TestApi {
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
   getTools(): {
     active: string;
+    /** Whose options are out: the active tool's, or a row left open with nothing in hand (touch). */
+    row: string;
     place: { armed: boolean; def: string; look: string | null; category: string };
   };
   /** Add a model as an import would (a base64 GLB, checked in the worker): its hash, or the problems. */
@@ -1067,6 +1069,7 @@ export function installTestApi(game: Game): TestApi {
       const p = game.tools.place;
       return {
         active: game.tools.activeId,
+        row: game.tools.row,
         place: { armed: p.armed, def: p.def, look: p.look, category: p.category },
       };
     },

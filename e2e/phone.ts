@@ -28,6 +28,54 @@ export function phoneInHand(name: string, orient: Orient) {
   return rest;
 }
 
+/** How far a phone's own parts reach in from each side of the screen (px). */
+export interface Insets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * The owner's phone (December 2026): an iPhone with a Dynamic Island, whose screen is 402 by 874, played with the
+ * whole of it (`page`) or with Safari's bars taking their share. Held sideways both sides are kept clear for the
+ * island, which is at the left.
+ */
+export function ownersPhone(orient: Orient, page: 'whole' | 'bars' = 'whole') {
+  const { defaultBrowserType: _browser, viewport: _viewport, ...rest } = devices['iPhone 13']!;
+  const bars = page === 'bars';
+  return orient === 'landscape'
+    ? {
+        use: { ...rest, viewport: { width: 874, height: bars ? 340 : 402 } },
+        insets: { left: 62, right: 62, bottom: 20, top: 0 },
+      }
+    : {
+        use: { ...rest, viewport: { width: 402, height: bars ? 714 : 874 } },
+        insets: bars ? { left: 0, right: 0, bottom: 0, top: 0 } : { left: 0, right: 0, bottom: 34, top: 62 },
+      };
+}
+
+const inWebKit = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
+
+/**
+ * Give the page a phone's safe areas (`env(safe-area-inset-*)`), before it opens. WebKit has no way to say
+ * them, so there the game's own names for the sides are set instead.
+ */
+export async function safeAreas(page: Page, insets: Insets): Promise<void> {
+  if (inWebKit(page)) {
+    await page.addInitScript((i) => {
+      addEventListener('DOMContentLoaded', () => {
+        const css = document.createElement('style');
+        css.textContent = `#ui#ui[data-phone] { --safe-left: ${i.left}px; --safe-right: ${Math.min(i.right, 20)}px; }`;
+        document.head.append(css);
+      });
+    }, insets);
+    return;
+  }
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets } as never);
+}
+
 /**
  * Nothing on show is covered, off the screen or lying on something else (`scripts/dev/covered.mjs`).
  * Looked at once, as it stands: a notice that covers a button is gone a few seconds later.
@@ -43,7 +91,10 @@ export async function nothingCovered(page: Page, what: string): Promise<void> {
 type Pt = { x: number; y: number };
 
 /** Fingers on the screen, as CDP touch events (they arrive as pointer events of type 'touch'). */
-export async function fingers(page: Page) {
+export async function fingers(page: Page): Promise<Fingers> {
+  return inWebKit(page) ? webkitFingers(page) : chromiumFingers(page);
+}
+async function chromiumFingers(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: (Pt & { id: number })[]) =>
     cdp.send('Input.dispatchTouchEvent', {
@@ -87,7 +138,54 @@ export async function fingers(page: Page) {
     },
   };
 }
-export type Fingers = Awaited<ReturnType<typeof fingers>>;
+export type Fingers = Awaited<ReturnType<typeof chromiumFingers>>;
+
+/** WebKit takes taps from Playwright and nothing else: a held or moving finger is made of pointer events. */
+function webkitFingers(page: Page): Fingers {
+  const send = (type: string, p: Pt, over = true) =>
+    page.evaluate(
+      ({ type, p, over }) => {
+        const w = window as unknown as { __under?: Element | null };
+        if (type === 'pointerdown') w.__under = document.elementFromPoint(p.x, p.y);
+        const e = { bubbles: true, cancelable: true, composed: true, clientX: p.x, clientY: p.y };
+        const el = w.__under ?? document.body;
+        el.dispatchEvent(
+          new PointerEvent(type, {
+            ...e,
+            pointerId: 7,
+            pointerType: 'touch',
+            isPrimary: true,
+            button: type === 'pointermove' ? -1 : 0,
+            buttons: type === 'pointerup' ? 0 : 1,
+          }),
+        );
+        if (type === 'pointerup' && over && el.tagName !== 'CANVAS')
+          el.dispatchEvent(new MouseEvent('click', { ...e, detail: 1 }));
+      },
+      { type, p, over },
+    );
+  return {
+    tap: (p) => page.touchscreen.tap(p.x, p.y),
+    async hold(p, ms = 800) {
+      await send('pointerdown', p);
+      await page.waitForTimeout(ms);
+      await send('pointerup', p);
+    },
+    async drag(points, steps = 6) {
+      await send('pointerdown', points[0]!);
+      for (let i = 1; i < points.length; i++)
+        for (let k = 1; k <= steps; k++) {
+          const [a, b] = [points[i - 1]!, points[i]!];
+          await send('pointermove', {
+            x: a.x + ((b.x - a.x) * k) / steps,
+            y: a.y + ((b.y - a.y) * k) / steps,
+          });
+        }
+      await send('pointerup', points.at(-1)!, false);
+    },
+    two: () => Promise.reject(new Error('two fingers only in Chromium')),
+  };
+}
 
 /**
  * Is the screen point free of the interface, a finger's width around it too (so a tap there lands on the
@@ -147,6 +245,19 @@ export async function pickBuilding(page: Page, category: string, def: string): P
   await page.getByTestId(`tool-${category}`).tap();
   await expect(page.getByTestId('place-options')).toBeVisible();
   await page.getByTestId(`place-${def}`).tap();
+  await frames(page);
+}
+
+/**
+ * Take the road tool up again. By touch a road that is built puts it down, so that one finger moves the map,
+ * and leaves its row open: another road is one tap on its kind away (else the bar's Roads).
+ */
+export async function takeRoad(page: Page, kind = 'street'): Promise<void> {
+  if ((await page.evaluate(() => window.__game!.getTools().active)) === 'road') return;
+  const row = page.getByTestId(`road-${kind}`);
+  if (!(await row.isVisible())) await page.getByTestId('tool-road').tap();
+  else await row.tap();
+  await expect.poll(() => page.evaluate(() => window.__game!.getTools().active)).toBe('road');
   await frames(page);
 }
 

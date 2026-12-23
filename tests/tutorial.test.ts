@@ -540,6 +540,15 @@ describe('the words on a touch screen (phase 6 end)', () => {
     }
   });
 
+  it('every card has a short line for a phone, and none of them speaks of a mouse', () => {
+    for (const step of [...TUTORIAL, ...TUTORIAL_EVENTS])
+      for (const w of [step, ...(step.instead ?? [])]) {
+        expect(w.short, step.id).toBeTruthy();
+        expect(w.short, step.id).not.toMatch(MOUSE);
+        expect(w.short!.length, `${step.id}: ${w.short}`).toBeLessThanOrEqual(85);
+      }
+  });
+
   it('a card shows its touch words on a touch screen and its own words otherwise', () => {
     const welcome = TUTORIAL.find((t) => t.id === 'welcome')!;
     expect(wordsFor(welcome, false)).toContain('right-drag');

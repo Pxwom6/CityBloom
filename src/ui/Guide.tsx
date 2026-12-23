@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useGameUpdates } from './hooks';
-import { cardWords, touchScreen, wordsFor } from '../client/tutorial';
-import { isPhone } from '../game';
+import { cardWords, touchScreen, wordsFor, type TutorialStep } from '../client/tutorial';
+import { CIVIC_DEFS } from '../data/civic';
+import { isPhone, type Game } from '../game';
+import { arrowAt, type ArrowWay } from './layout';
+import { insets, wordsAround } from './onMap';
 
 /** Pulse the button a tutorial step points at. */
 function useHighlight(testid: string | undefined) {
@@ -58,20 +61,59 @@ export function shownTarget(testid: string): Element | null {
   return via ? document.querySelector(`[data-testid="${via}"]`) : el;
 }
 
+const CATEGORIES = new Set<string>(CIVIC_DEFS.map((d) => d.category));
+
+/**
+ * What to point at now, for a card that points at `target`: on a phone the way there is several presses
+ * (Build, Power, then the wind turbines), so each is pointed at in its turn, and nothing once the tool is in
+ * hand, for the map is next. (The arrow went on pointing at Build with the coal plant in hand.)
+ */
+export function aimOf(game: Game, step: TutorialStep, target: string | undefined): string | undefined {
+  if (!target || !isPhone()) return target;
+  // A question has the screen to itself.
+  if (game.question) return undefined;
+  const { tools } = game;
+  const pick = step.pick?.(game);
+  if (target === 'tool-road')
+    return tools.activeId === 'road' ? undefined : tools.row === 'road' ? 'road-street' : target;
+  if (target === 'tool-zone' && tools.activeId === 'zone')
+    return pick && pick !== `zone-${tools.zone.zone}` ? pick : undefined;
+  if (target === 'tool-maps' && game.popup === 'maps') return pick;
+  const category = target.replace(/^tool-/, '');
+  if (category !== target && CATEGORIES.has(category) && tools.browsing(category as never))
+    return tools.activeId === 'select' || (tools.activeId === 'place' && !tools.place.armed)
+      ? pick
+      : undefined;
+  return target;
+}
+
+/** The arrow's classes: which side of the button it stands on. */
+const SIDE: Record<ArrowWay, string> = { up: 'below', down: 'above', left: 'after', right: 'before' };
+
 /**
  * An arrow at the button to press (M42), kept beside it as the layout moves (a panel opening, the
- * window resized); hidden when the button isn't on screen (folded into a menu on a narrow window).
+ * window resized); hidden when the button isn't on screen (folded into a menu on a narrow window), and where
+ * it could only stand on another button or on words: the ring round the button says it there (`arrowAt`).
  */
 function GuidePointer({ testid }: { testid: string }) {
-  const [at, setAt] = useState<{ x: number; y: number; below: boolean } | null>(null);
+  const [at, setAt] = useState<ReturnType<typeof arrowAt>>(null);
   useEffect(() => {
     const place = () => {
       const el = shownTarget(testid);
       const r = el?.getBoundingClientRect();
-      if (!r || !r.width || !r.height || r.bottom < 0 || r.top > window.innerHeight) return setAt(null);
-      // Above the button when it sits low on the screen (the toolbar), below it when high (the top bar).
-      const below = r.top < window.innerHeight / 2;
-      setAt({ x: r.left + r.width / 2, y: below ? r.bottom : r.top, below });
+      if (!el || !r || !r.width || !r.height || r.bottom < 0 || r.top > window.innerHeight)
+        return setAt(null);
+      const own = insets();
+      const free = {
+        left: own.left,
+        top: 0,
+        right: window.innerWidth - own.right,
+        bottom: window.innerHeight,
+      };
+      const next = arrowAt(r, wordsAround(el), free);
+      setAt((was) =>
+        was && next && was.x === next.x && was.y === next.y && was.way === next.way ? was : next,
+      );
     };
     place();
     const timer = setInterval(place, 250);
@@ -80,7 +122,7 @@ function GuidePointer({ testid }: { testid: string }) {
   if (!at) return null;
   return (
     <div
-      class={`guide-pointer ${at.below ? 'below' : 'above'}`}
+      class={`guide-pointer ${SIDE[at.way]}`}
       style={{ left: `${at.x}px`, top: `${at.y}px` }}
       data-testid="guide-pointer"
       aria-hidden="true"
@@ -90,11 +132,16 @@ function GuidePointer({ testid }: { testid: string }) {
 
 /** On a phone, a press on the map folds a card that has been up this long (ms): time to read it first. */
 const READ_MS = 3_000;
+/** How long a card that waits for the player to do something stays open on a phone, by its words (ms). */
+const readingTime = (words: string) => 4_000 + words.split(/\s+/).length * 350;
 /**
  * On a phone a card that comes by itself lets a finger through to the map this long (ms): it can unfold
  * just as the player taps to build, and the tap skipped a step nobody had read.
  */
 const ARRIVE_MS = 800;
+
+/** A phone's small card: the step's short line, else its own words. */
+const phoneWords = (w: { text: string; touch?: string; short?: string }) => w.short ?? wordsFor(w, true);
 
 /** The first-city tutorial: one step at a time, each ticking itself off when done (M42). */
 export function TutorialCard() {
@@ -111,13 +158,15 @@ export function TutorialCard() {
       // A lesson's last card shows whatever panel the lesson left open.
       (!!card?.lesson && card.index === card.total - 1));
   // (Press play, and the arrow has nothing more to say.)
-  const target = words?.target === 'speed-1' && game.speed > 0 ? undefined : words?.target;
+  const target =
+    !step || (words?.target === 'speed-1' && game.speed > 0) ? undefined : aimOf(game, step, words?.target);
   useHighlight(visible ? target : undefined);
   // On a phone (phase 6 end) the card covered half the map held upright, and sideways the Build sheet's
   // buttons: it folds to one line once the player acts on it (picks a tool, or opens one of the bar's
   // sheets) or taps Hide, and stays so until the next card or a tap. Tapped open to read again, it folds
   // at the next tool or sheet (it stayed, over half a sideways phone's map and the road to zone along).
-  // A first problem's card folds only for a sheet (its arrow's button is in one).
+  // It also folds by itself once it has been up long enough to read, when all it does is wait for the
+  // player, and at a press on the map (the owner's phone: card, panel and tools hid most of the town).
   // `tool` and `sheet`: what was in hand, and whether a sheet was open, when the card came or was opened
   // (`at`, ms; `came`, 0 once the player opened or hid it). `unread`: folded before there was time to read
   // it (it came while the player was busy building); it unfolds once the tool is put away.
@@ -144,12 +193,13 @@ export function TutorialCard() {
     if (!isPhone()) return;
     const timer = setInterval(() => redraw((n) => n + 1), 300);
     // A card that comes with the right tool already in hand (Jobs and shops, after the homes): choosing
-    // from the tool's options is acting on it, and so is drawing once there was time to read it.
+    // from the tool's options is acting on it, and so is a press on the map, or in the panel it stands
+    // beside, once there was time to read it.
     const press = (e: PointerEvent) => {
       const el = e.target as Element | null;
-      if (game.tools.activeId === 'select' || game.tutorialCard()?.event) return;
-      const drawing = el?.tagName === 'CANVAS' && performance.now() - fold.current.at > READ_MS;
-      if (!drawing && !el?.closest('.subbar')) return;
+      const read = performance.now() - fold.current.at > READ_MS;
+      const using = el?.tagName === 'CANVAS' || !!el?.closest('aside.panel');
+      if (!(using && read) && !el?.closest('.subbar')) return;
       act();
       redraw((n) => n + 1);
     };
@@ -171,24 +221,31 @@ export function TutorialCard() {
     };
   if (!visible || !card || !words) return null;
   const k = card.index;
+  const phone = isPhone();
+  // A phone's card is a small one (a heading, a short line, its button) until the player opens it.
+  const small = phone && !!fold.current.came;
   const kicker = card.lesson
     ? `Lesson · ${card.lesson.title} · ${k + 1} of ${card.total}`
     : card.event
-      ? 'Tutorial · something to know'
-      : `Tutorial · step ${k + 1} of ${card.total}`;
-  const phone = isPhone();
-  // Acting on the card: one of the bar's sheets open (Build, More, Maps: the Coverage card covered the
-  // Fire map's button), or a tool picked since it came.
-  const sheet =
-    phone &&
-    !!document.querySelector('[data-testid=maps-menu], [data-testid=build-sheet], [data-testid=more-sheet]');
+      ? phone
+        ? 'Something to know'
+        : 'Tutorial · something to know'
+      : `${phone ? 'Step' : 'Tutorial · step'} ${k + 1} of ${card.total}`;
+  // Acting on the card: a sheet open (Build, More, Maps: the Coverage card covered the Fire map's button), a
+  // pop-up of the top bar's or something's own card, or a tool picked since it came.
+  const sheet = phone && (!!game.popup || !!game.selected || (!!step.aside && !!game.panel));
   if (!sheet) fold.current.sheet = false;
   if (game.tools.activeId === 'select') fold.current.tool = 'select';
   const tool = game.tools.activeId !== 'select' && game.tools.activeId !== fold.current.tool;
-  const acting = (sheet && !fold.current.sheet) || (tool && !card.event);
+  const acting = (sheet && !fold.current.sheet) || tool;
   // Once folded by acting it stays folded until tapped: closing the Build sheet on a building to place
   // unfolded it over the very spot the finger was going to (and its Skip tutorial).
   if (phone && acting) act();
+  // Read by now, and all it does is wait: out of the way of the town.
+  if (small && !fold.current.folded && !!step.done && !card.event && !game.panel) {
+    const up = performance.now() - fold.current.came;
+    if (up > readingTime(phoneWords(words))) fold.current.folded = true;
+  }
   if (fold.current.unread && !sheet && game.tools.activeId === 'select') {
     const now = performance.now();
     fold.current = { ...fold.current, folded: false, unread: false, at: now, came: now };
@@ -213,31 +270,39 @@ export function TutorialCard() {
   const beside =
     (!!step.panel && game.panel === step.panel) ||
     (!!card.lesson && card.index === card.total - 1 && !!game.panel);
+  // What passes a card that isn't waiting for something to be done: on the folded line too, so that a card
+  // folded by a press on the map never has to be opened again only to be put away.
+  const last = !!card.lesson && k === card.total - 1;
+  const pass = !last && (card.event || !step.done) && (
+    <button class="btn active" data-testid="tutorial-next" onClick={() => game.tutorialNext()}>
+      {card.event ? 'Got it' : k === card.total - 1 ? 'Finish' : 'Next'}
+    </button>
+  );
   if (folded)
     return (
       <>
         {target && <GuidePointer testid={target} />}
-        <button
-          class="guide guide-folded panel"
-          data-testid="tutorial"
-          data-step={step.id}
-          data-folded=""
-          aria-label={`${kicker}: ${step.title}. Show the card`}
-          onClick={() => setOpen(true)}
-        >
-          <span class="guide-kicker">{kicker}</span>
-          <strong>{step.title}</strong>
-          <span class="guide-unfold" aria-hidden="true">
-            ▾
-          </span>
-        </button>
+        <div class="guide guide-folded panel" data-testid="tutorial" data-step={step.id} data-folded="">
+          <button
+            class="guide-open"
+            aria-label={`${kicker}: ${step.title}. Show the card`}
+            onClick={() => setOpen(true)}
+          >
+            {!card.event && <span class="guide-kicker">{`${k + 1} of ${card.total}`}</span>}
+            <strong>{step.title}</strong>
+            <span class="guide-unfold" aria-hidden="true">
+              ▾
+            </span>
+          </button>
+          {pass}
+        </div>
       </>
     );
   return (
     <>
       {target && <GuidePointer testid={target} />}
       <div
-        class={`guide panel ${card.event ? 'guide-event' : ''} ${beside ? 'beside-panel' : ''} ${step.screen && game.screen === step.screen ? 'over-screen' : ''} ${arriving ? 'arriving' : ''}`}
+        class={`guide panel ${card.event ? 'guide-event' : ''} ${beside ? 'beside-panel' : ''} ${step.screen && game.screen === step.screen ? 'over-screen' : ''} ${arriving ? 'arriving' : ''} ${small ? 'guide-small' : ''}`}
         onPointerDownCapture={() => (pressed.current = performance.now())}
         onClickCapture={(e) => {
           // A press that began on the map before the card stood there: its click lands on what is under
@@ -263,8 +328,8 @@ export function TutorialCard() {
         )}
         <div class="guide-kicker">{kicker}</div>
         <h3>{step.title}</h3>
-        <p>{wordsFor(words, touchScreen())}</p>
-        {!card.event && (
+        <p>{small ? phoneWords(words) : wordsFor(words, touchScreen())}</p>
+        {!card.event && !small && (
           <div class="guide-progress" aria-hidden="true">
             {Array.from({ length: card.total }, (_, i) => (
               <span key={i} class={i < k ? 'done' : i === k ? 'now' : ''} />
@@ -297,37 +362,44 @@ export function TutorialCard() {
                     </button>
                   </>
                 ) : (
-                  <button class="btn active" data-testid="tutorial-next" onClick={() => game.tutorialNext()}>
-                    Next
-                  </button>
+                  pass
                 )}
               </>
             )
           ) : card.event ? (
-            <button class="btn active" data-testid="tutorial-next" onClick={() => game.tutorialNext()}>
-              Got it
-            </button>
+            pass
           ) : (
             <>
-              <span class="guide-leave">
-                <button class="btn quiet" data-testid="tutorial-leave" onClick={() => game.leaveTutorial()}>
-                  Leave for now
-                </button>
-                <button class="btn quiet" data-testid="tutorial-skip" onClick={() => game.endTutorial()}>
-                  Skip tutorial
-                </button>
-              </span>
+              {/* (The small card leaves these to the whole one, but for the first: who knows the way can say so.) */}
+              {(!small || k === 0) && (
+                <span class="guide-leave">
+                  {!small && (
+                    <button
+                      class="btn quiet"
+                      data-testid="tutorial-leave"
+                      onClick={() => game.leaveTutorial()}
+                    >
+                      Leave for now
+                    </button>
+                  )}
+                  <button class="btn quiet" data-testid="tutorial-skip" onClick={() => game.endTutorial()}>
+                    Skip tutorial
+                  </button>
+                </span>
+              )}
               {step.done ? (
                 <>
-                  <span class="guide-waiting">Waiting for you…</span>
-                  <button class="btn" data-testid="tutorial-skip-step" onClick={() => game.tutorialNext()}>
+                  {!small && <span class="guide-waiting">Waiting for you…</span>}
+                  <button
+                    class={`btn ${small ? 'quiet' : ''}`}
+                    data-testid="tutorial-skip-step"
+                    onClick={() => game.tutorialNext()}
+                  >
                     Skip this step
                   </button>
                 </>
               ) : (
-                <button class="btn active" data-testid="tutorial-next" onClick={() => game.tutorialNext()}>
-                  {k === card.total - 1 ? 'Finish' : 'Next'}
-                </button>
+                pass
               )}
             </>
           )}

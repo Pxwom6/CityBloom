@@ -140,6 +140,9 @@ import { REPORT_CAPS, type ReportDesync } from '../relay/reports';
 
 type Listener = () => void;
 
+/** How long a tool's hint stays after a finger's last touch (ms). */
+const TOUCH_HINT_MS = 6000;
+
 /** What photo mode's camera can ride with (M16). */
 export interface FollowTarget {
   kind: 'car' | 'walker' | 'bus' | 'vehicle';
@@ -185,6 +188,14 @@ function layoutUi(): void {
   if (phone) ui.dataset.phone = '';
   else delete ui.dataset.phone;
   ui.dataset.orient = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
+  // A finger's sizes for sliders, on tablets too.
+  ui.toggleAttribute('data-touch', coarse);
+  // Held sideways an iPhone keeps both sides clear for its camera, which is only on one: the top of the
+  // phone is at the left when it has been turned left (90). The other side is the game's to use.
+  const turned = /iPhone/.test(navigator.userAgent) ? window.orientation : undefined;
+  if (turned === 90) ui.dataset.island = 'left';
+  else if (turned === -90) ui.dataset.island = 'right';
+  else delete ui.dataset.island;
   // The menus: what stands beside them, and whether they close up.
   ui.dataset.beside = besideClass(rem, phone);
   ui.toggleAttribute('data-short', !phone && window.innerHeight / (16 * uiScale) < SHORT_BELOW_REM);
@@ -222,7 +233,11 @@ export function setExtraTools(n: number): void {
   extraTools = n;
   layoutUi();
 }
-if (typeof window !== 'undefined') window.addEventListener('resize', layoutUi);
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', layoutUi);
+  // (Turned from one side straight over to the other, the window keeps its size.)
+  window.addEventListener('orientationchange', layoutUi);
+}
 
 /** Interface size: the UI root scales with a CSS variable (see main.css). */
 export function applyUiScale(scale: number): void {
@@ -299,6 +314,7 @@ export class Game {
   frameSamples: number[] | null = null;
   debugOpen = false;
   hint: ToolHint | null = null;
+  private hintTimer: ReturnType<typeof setTimeout> | null = null;
   /** A tool's question before it acts (P2), shown at the pointer with its two buttons. */
   question: ToolQuestion | null = null;
   /** The kind of pointer last pressed on the map: 'mouse', 'touch' or 'pen' (M49: touch confirms costs). */
@@ -1746,6 +1762,8 @@ export class Game {
     const was = this.panel;
     this.panel = p;
     this.panelBefore = was;
+    // (The zone tool's hint lay across the budget's title.)
+    if (p) this.setHint(null);
     // Watching a friend's battle lasts as long as its map is open.
     if (was === 'battleMap' && p !== 'battleMap') this.live.unwatch();
     if (p) this.oneSheet('panel');
@@ -1756,8 +1774,8 @@ export class Game {
   openPopup(p: Popup | null): void {
     if (this.popup === p) return;
     this.popup = p;
-    // The last tool's hint would float over a phone's sheet.
-    if (p === 'build' || p === 'tools') this.setHint(null);
+    // The last tool's hint would float over what opened.
+    if (p) this.setHint(null);
     if (p && BAR_SHEETS.has(p)) this.oneSheet('bar');
     this.drawNow();
   }
@@ -1928,7 +1946,10 @@ export class Game {
       sel = { ...sel, on: { x, z, type, name } };
     }
     this.selected = sel;
-    if (sel) this.oneSheet('card');
+    if (sel) {
+      this.setHint(null);
+      this.oneSheet('card');
+    }
     let rect: { x: number; z: number; hw: number; hd: number; angle: number } | null = null;
     // A selected car shows its whole route; a selected depot shows its bus loop.
     const car =
@@ -3246,7 +3267,15 @@ export class Game {
   setHint(h: ToolHint | null): void {
     if (!h && !this.hint) return;
     // The tools' words are a mouse's: a finger reads them as taps (phase 6 end).
-    this.hint = h && touchScreen() ? { ...h, text: touchWords(h.text) } : h;
+    const shown = h && touchScreen() ? { ...h, text: touchWords(h.text) } : h;
+    this.hint = shown;
+    // A finger has no pointer to take off the map: what it left to read goes by itself.
+    if (this.hintTimer) clearTimeout(this.hintTimer);
+    this.hintTimer = null;
+    if (shown && this.pointerType === 'touch')
+      this.hintTimer = setTimeout(() => {
+        if (this.hint === shown) this.setHint(null);
+      }, TOUCH_HINT_MS);
     this.notify();
   }
 

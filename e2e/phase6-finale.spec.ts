@@ -8,7 +8,16 @@ import {
   videoLoaded,
   watchErrors,
 } from './helpers';
-import { answerTap, fingers, onMap, phone, phoneProblems, type Fingers, type Orient } from './phone';
+import {
+  answerTap,
+  fingers,
+  onMap,
+  phone,
+  phoneProblems,
+  takeRoad,
+  type Fingers,
+  type Orient,
+} from './phone';
 import { getMatch, matchLogs, until, type MatchView } from './match';
 import { testModels, goodModelParts, transformParts, writeGlb } from '../scripts/lib/makeGlb';
 import { frames, settledHint } from './ui';
@@ -161,14 +170,9 @@ function note(what: string): void {
 async function arrow(page: Page, step: string): Promise<string | null> {
   // (The pulse and the arrow follow the card within a few hundred milliseconds.)
   await page
-    .waitForFunction(
-      () =>
-        !!document.querySelector('[data-guide]') && !!document.querySelector('[data-testid=guide-pointer]'),
-      null,
-      {
-        timeout: 2_000,
-      },
-    )
+    .waitForFunction(() => !!document.querySelector('[data-guide]'), null, {
+      timeout: 2_000,
+    })
     .catch(() => undefined);
   // (Its effects run after the card's own render: the old card's pulse can linger a frame or two.)
   await page.waitForTimeout(700);
@@ -196,6 +200,7 @@ async function arrow(page: Page, step: string): Promise<string | null> {
       covered: !inside,
       by: hit ? ((hit.closest('[data-testid]') as HTMLElement | null)?.dataset.testid ?? hit.className) : '',
       pointer: !!pointer,
+      ring: getComputedStyle(el).outlineStyle === 'solid',
       others,
     };
   });
@@ -204,7 +209,8 @@ async function arrow(page: Page, step: string): Promise<string | null> {
     note(`tutorial ${step}: ${a.others.join(', ')} still pulses beside the arrow's ${a.id}`);
   if (!a.shown) note(`tutorial ${step}: the arrow's button (${a.id}) is not on screen`);
   else if (a.covered) note(`tutorial ${step}: the arrow's button (${a.id}) is under ${a.by}`);
-  if (!a.pointer) note(`tutorial ${step}: no arrow drawn beside ${a.id}`);
+  // (No arrow where it could only stand on another button: the ring round its own says it.)
+  if (!a.pointer && !a.ring) note(`tutorial ${step}: neither arrow nor ring at ${a.id}`);
   return a.id;
 }
 
@@ -725,6 +731,8 @@ async function fingerRoad(
   // (A lesson or a notice arriving mid-drag can take it: the player draws it again.)
   for (let attempt = 0; attempt < 2 && !asked; attempt++) {
     if ((await tut(page)).event) await gotIt(page);
+    // (The road built last put the tool down: another is a tap on Street.)
+    await takeRoad(page);
     if (!(await frameOn(page, pts, c))) {
       log(`phone: nowhere to see the whole of road ${JSON.stringify(pts)} beside the card`);
       return false;

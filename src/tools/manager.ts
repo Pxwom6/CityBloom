@@ -192,10 +192,29 @@ export class ToolManager {
   /** Whether a building category's options are out now (public transport's include the stop tool, the parks' the beach brush). */
   browsing(category: CivicCategory): boolean {
     return (
-      (this.activeId === 'place' && this.place.category === category) ||
+      (this.row === 'place' && this.place.category === category) ||
       (category === 'transit' && this.activeId === 'stop') ||
       (category === 'parks' && this.activeId === 'beach')
     );
+  }
+
+  /**
+   * The row of choices left open with nothing in hand (the roads', or a building category's). On a touch
+   * screen what was just built is put down, so that one finger moves the map again, and its row stays for
+   * the next: "once I finish with a building, I don't want to build more without moving my camera".
+   */
+  shelf: 'road' | 'place' | null = null;
+
+  /** Whose options the toolbar shows: the tool in hand's, or the row left open. */
+  get row(): ToolId {
+    return this.shelf ?? this.activeId;
+  }
+
+  /** Put the tool down after something was built by touch, and leave its row of choices open. */
+  putDown(row: 'road' | 'place'): void {
+    this.use('select');
+    this.shelf = row;
+    this.game.drawNow();
   }
 
   /** Pick up a civic building to move it (M14): the place tool carries it until it's put down. */
@@ -207,16 +226,26 @@ export class ToolManager {
 
   use(id: ToolId): void {
     const next = this[id];
-    if (next === this.active) return;
+    const shelf = this.shelf;
+    this.shelf = null;
+    if (next === this.active) {
+      if (shelf) this.game.drawNow();
+      return;
+    }
     // On a phone the sheet that was open makes room for the map (the Districts panel comes with its tool).
     if (id !== 'select') this.game.oneSheet('tool', panelOf(id));
     this.active.deactivate();
     this.active = next;
     this.active.activate();
-    this.game.renderer.controller.leftDragPans = !next.usesLeftDrag;
+    this.dragging();
     this.game.renderer.terrain.uniforms.uGridOn.value = id === 'road' ? 1 : 0;
     this.game.renderer.terrain.limitStrong = LIMIT_TOOLS.has(id);
     this.game.drawNow();
+  }
+
+  /** Whose a finger's (or the left button's) drag is: the tool's, or the map's. */
+  dragging(): void {
+    this.game.renderer.controller.leftDragPans = !this.active.usesLeftDrag;
   }
 
   private pointer(e: PointerEvent): ToolPointer {
@@ -466,6 +495,7 @@ export class ToolManager {
     if (this.game.mode === 'editor') return;
     if (this.active !== this.select) this.use('select');
     else if (this.game.panel) this.game.closePanel();
+    else if (this.shelf) this.use('select');
     else this.game.openScreen('pause');
   }
 

@@ -300,6 +300,7 @@ export class BeachTool implements Tool {
       yes: paint ? 'Lay it' : 'Take it up',
       no: 'Cancel',
       danger: !paint,
+      about: path,
       onYes: () => {
         this.asked = null;
         void this.game.dispatch(cmd).then((r) => {

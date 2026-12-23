@@ -7,6 +7,7 @@ import type { WaterReport } from '../sim/systems/waterLeisure';
 import { formatMoney, useGameUpdates } from './hooks';
 import { IconBeach, IconEraser, IconLock } from './icons';
 import { ToolButton } from './Toolbar';
+import { Brush } from './Slider';
 
 /**
  * Life on the water's own pieces of the interface (City Life, feature 4): the beach brush's button and
@@ -106,19 +107,14 @@ export function BeachOptions() {
         <span class="tool-label">Take up</span>
       </ToolButton>
       <span class="sep" />
-      <label class="brush">
-        Brush
-        <input
-          type="range"
-          data-testid="beach-brush"
-          min={BEACH.brush.min}
-          max={BEACH.brush.max}
-          step={8}
-          value={t.radius}
-          onInput={(e) => t.setRadius(Number((e.target as HTMLInputElement).value))}
-        />
-        <span>{t.radius} m</span>
-      </label>
+      <Brush
+        testid="beach-brush"
+        min={BEACH.brush.min}
+        max={BEACH.brush.max}
+        step={8}
+        value={t.radius}
+        onInput={(m) => t.setRadius(m)}
+      />
       <span class="subbar-note" data-testid="beach-note">
         {water?.beach
           ? `${(water.beach * 16).toLocaleString('en-US')} m of beach · ${formatMoney(water.upkeep)}/month`

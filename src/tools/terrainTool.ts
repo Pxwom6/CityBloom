@@ -214,6 +214,7 @@ export class TerrainTool implements Tool {
       text: `${name}: this stroke costs ${money(pre.cost)}.`,
       yes: 'Do it',
       no: 'Cancel',
+      about: path,
       onYes: () => {
         this.asked = null;
         void this.game.dispatch(cmd).then((r) => {

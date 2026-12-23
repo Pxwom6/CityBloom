@@ -1,3 +1,4 @@
+import { touchScreen } from '../client/touchWords';
 import { MilitarySection } from './Military';
 import { HomePeople, TripPerson } from './People';
 import { snowFactor } from '../data/climate';
@@ -141,7 +142,12 @@ function BulldozeButton(props: {
         {modKey('Z')}) brings it back.
       </p>
       <div class="actions">
-        <button class="btn" data-testid="bulldoze-cancel" onClick={() => setAsking(false)} autoFocus>
+        <button
+          class="btn"
+          data-testid="bulldoze-cancel"
+          onClick={() => setAsking(false)}
+          autoFocus={!touchScreen()}
+        >
           Keep it
         </button>
         <button class="btn danger" data-testid="bulldoze-yes" onClick={props.onConfirm}>

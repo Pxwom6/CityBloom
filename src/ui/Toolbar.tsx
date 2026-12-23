@@ -7,7 +7,9 @@ import type { ZoneLetter } from '../data/zones';
 import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
-import { bringIn, markMore, tipShift } from './layout';
+import { bringIn, markMore, placeNear, tipShift } from './layout';
+import { openMap } from './onMap';
+import { Brush } from './Slider';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
 import { targetId, targetsFor } from '../models/customCheck';
@@ -331,6 +333,8 @@ export function Toolbar() {
   const game = useGameUpdates(100);
   const tools = game.tools;
   const active: ToolId = tools.activeId;
+  // Whose options are out: the tool in hand's, or a row left open with nothing in hand (`ToolManager.shelf`).
+  const row: ToolId = tools.row;
   // Unlocks go by the highest population reached (and the unlock-all cheat / sandbox).
   const pop = game.world.stats.unlockAll ? Infinity : game.world.stats.peak;
   const use = (id: ToolId) => tools.toggle(id);
@@ -361,7 +365,7 @@ export function Toolbar() {
   }, [phone]);
   // A phone's options rows scroll sideways: each says which way there is more (`data-more`, which
   // fades that end of the row), so the buttons past the edge aren't a secret.
-  const optionsKey = `${active}:${tools.place.category}:${tools.road.mode}`;
+  const optionsKey = `${row}:${tools.place.category}:${tools.road.mode}`;
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el || !phone) return;
@@ -378,24 +382,25 @@ export function Toolbar() {
   // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two
   // sheets stacked took half a phone's screen).
   const sheetOpen = phone && (!!sheet || mapsOpen || disastersOpen);
-  // By touch there's no Escape (M49): Done ends the road being drawn, or the chain. On a phone it
-  // stands above the options row, always in reach (at the row's end it was off the screen).
-  const roadDone = active === 'road' && (phone || game.pointerType === 'touch') && tools.road.drawing && (
-    <button
-      class="btn"
-      data-testid="road-done"
-      onClick={() => {
-        tools.road.cancel();
-        game.notify();
-      }}
-    >
-      Done
-    </button>
-  );
+  // By touch there's no Escape (M49): Cancel gives up the road being drawn and puts the tool down. On a phone
+  // it stands above the options row, always in reach (at the row's end it was off the screen); while a
+  // question is open, only the question's own buttons show.
+  const asking = !!game.question;
+  const roadDone = active === 'road' &&
+    (phone || game.pointerType === 'touch') &&
+    tools.road.drawing &&
+    !asking && (
+      <button class="btn" data-testid="road-done" onClick={() => tools.putDown('road')}>
+        Cancel
+      </button>
+    );
   return (
-    <div class={`toolbar-wrap${phone ? ' phone' : ''}${sheetOpen ? ' sheet-open' : ''}`} ref={wrap}>
+    <div
+      class={`toolbar-wrap${phone ? ' phone' : ''}${sheetOpen ? ' sheet-open' : ''}${phone && asking ? ' asking' : ''}`}
+      ref={wrap}
+    >
       {phone && roadDone && <div class="road-done-row">{roadDone}</div>}
-      {active === 'road' && (
+      {row === 'road' && (
         <div class="subbar panel" data-testid="road-options">
           {BUILDABLE_ROADS.map((id) => {
             const rt = ROAD_TYPES[id];
@@ -404,7 +409,7 @@ export function Toolbar() {
               <ToolButton
                 key={id}
                 id={`road-${id}`}
-                active={tools.road.type === id}
+                active={active === 'road' && tools.road.type === id}
                 disabled={locked}
                 onClick={() => tools.road.setType(id)}
                 tip={{
@@ -485,7 +490,7 @@ export function Toolbar() {
             <ToolButton
               key={m}
               id={`mode-${m}`}
-              active={tools.road.mode === m}
+              active={active === 'road' && tools.road.mode === m}
               disabled={m === 'tram' && pop < TRAM.unlockPopulation}
               onClick={() => tools.road.setMode(m)}
               tip={{ title: name, lines: [how], key: 'Tab' }}
@@ -588,28 +593,23 @@ export function Toolbar() {
             </ToolButton>
           ))}
           <span class="sep" />
-          <label class="brush">
-            Brush
-            <input
-              type="range"
-              min={8}
-              max={96}
-              step={8}
-              value={tools.zone.radius}
-              onInput={(e) => {
-                tools.zone.radius = Number((e.target as HTMLInputElement).value);
-                game.notify();
-              }}
-            />
-            <span>{tools.zone.radius} m</span>
-          </label>
+          <Brush
+            min={8}
+            max={96}
+            step={8}
+            value={tools.zone.radius}
+            onInput={(m) => {
+              tools.zone.radius = m;
+              game.notify();
+            }}
+          />
         </div>
       )}
-      {(active === 'place' || active === 'stop') && (
+      {(row === 'place' || row === 'stop') && (
         <div class="subbar panel" data-testid="place-options">
           {CIVIC_DEFS.filter(
             (d) =>
-              d.category === (active === 'stop' ? 'transit' : tools.place.category) &&
+              d.category === (row === 'stop' ? 'transit' : tools.place.category) &&
               onBuildMenu(d, game.world.stats),
           ).map((d) => {
             if (d.project) return <ProjectButton key={d.id} def={d} />;
@@ -708,7 +708,7 @@ export function Toolbar() {
         <div class="toolbar toolbar-main panel" data-testid="toolbar">
           <ToolButton
             id="tool-select"
-            active={active === 'select'}
+            active={row === 'select'}
             onClick={() => use('select')}
             tip={{ title: 'Select', lines: ['Drag to pan. Click things to inspect them.'], key: 'H / Esc' }}
           >
@@ -716,7 +716,7 @@ export function Toolbar() {
           </ToolButton>
           <ToolButton
             id="tool-road"
-            active={active === 'road'}
+            active={row === 'road'}
             quiet={active === 'road'}
             onClick={() => use('road')}
             tip={{
@@ -877,8 +877,18 @@ export function Toolbar() {
 function PhoneBar() {
   const game = useGameUpdates(100);
   const tools = game.tools;
-  const active: ToolId = tools.activeId;
+  // Only what is really open, or in hand, is lit: a sheet's own button while the sheet is open, else the
+  // button of the tool in hand (or of the row left open). Zones and Build were lit side by side.
   const popup = game.popup;
+  const open =
+    popup === 'build'
+      ? 'build'
+      : popup === 'maps'
+        ? 'maps'
+        : popup === 'tools' || popup === 'disasters'
+          ? 'more'
+          : null;
+  const active: ToolId | null = open ? null : tools.row;
   const use = (id: ToolId) => {
     game.openPopup(null);
     tools.toggle(id);
@@ -889,7 +899,7 @@ function PhoneBar() {
     <div class="toolbar toolbar-main phone-bar panel" data-testid="toolbar">
       <ToolButton
         id="tool-select"
-        active={active === 'select' && popup !== 'build' && popup !== 'tools'}
+        active={active === 'select'}
         onClick={() => use('select')}
         tip={{ title: 'Select', lines: ['Tap things to inspect them; hold a finger on one for the same.'] }}
       >
@@ -900,7 +910,10 @@ function PhoneBar() {
         id="tool-road"
         active={active === 'road'}
         onClick={() => use('road')}
-        tip={{ title: 'Roads', lines: ['Tap twice, or drag, to draw a road. Two fingers move the map.'] }}
+        tip={{
+          title: 'Roads',
+          lines: ['Tap twice, or drag, to draw a road. Once it is built, one finger moves the map again.'],
+        }}
       >
         <IconRoad />
         <span class="phone-label">Roads</span>
@@ -916,9 +929,10 @@ function PhoneBar() {
       </ToolButton>
       <ToolButton
         id="tool-build"
-        active={popup === 'build' || building}
+        active={open === 'build' || building}
         onClick={() => {
-          if (game.popup !== 'build' && building) tools.use('select');
+          // Choosing something to build puts down whatever is in hand.
+          if (game.popup !== 'build') tools.use('select');
           game.togglePopup('build');
         }}
         tip={{ title: 'Build', lines: ['Power, water, services, parks, transport and more.'] }}
@@ -937,7 +951,7 @@ function PhoneBar() {
       </ToolButton>
       <ToolButton
         id="tool-maps"
-        active={popup === 'maps' || game.overlay.active !== null}
+        active={open === 'maps' || (!open && game.overlay.active !== null && !tools.place.lending)}
         onClick={() => game.togglePopup('maps')}
         tip={{ title: 'Data maps', lines: ['Power, water, land value, pollution and more at a glance.'] }}
       >
@@ -946,7 +960,7 @@ function PhoneBar() {
       </ToolButton>
       <ToolButton
         id="tool-more"
-        active={popup === 'tools' || more}
+        active={open === 'more' || more}
         onClick={() => game.togglePopup('tools')}
         tip={{ title: 'More', lines: ['Districts, terrain, disasters, photo mode and redo.'] }}
       >
@@ -1079,6 +1093,9 @@ export function ToolHintLabel() {
   const game = useGameUpdates(30);
   const h = game.hint;
   const ref = useRef<HTMLDivElement>(null);
+  // On a phone a hint is about the map: with a sheet, a card or a question open there is nothing for it to say.
+  const touch = game.pointerType === 'touch';
+  const away = isPhone() && !!(game.panel || game.selected || game.popup || game.question);
   // Keep it on screen: long explanations wrap, and near the right or bottom edge the hint moves to
   // the other side of the cursor.
   useLayoutEffect(() => {
@@ -1088,18 +1105,19 @@ export function ToolHintLabel() {
     const ht = el.offsetHeight;
     let x = h.x + 18;
     let y = h.y + 18;
-    // By touch (M49) the hint goes above the finger, where it isn't hidden by the hand.
-    if (game.pointerType === 'touch') {
-      x = Math.min(Math.max(8, h.x - w / 2), window.innerWidth - w - 8);
-      y = h.y - 64 - ht;
-      if (y < 8) y = h.y + 48;
+    // By touch (M49) the hint goes above the finger, where it isn't hidden by the hand, and on the map
+    // alone: it lay across the tools, the top bar and the budget's title (the owner's phone).
+    if (touch) {
+      const { free, stands } = openMap();
+      ({ x, y } = placeNear({ width: w, height: ht }, h, [h], free, stands, 44));
+    } else {
+      if (x + w > window.innerWidth - 8) x = Math.max(8, h.x - 18 - w);
+      if (y + ht > window.innerHeight - 8) y = Math.max(8, h.y - 18 - ht);
     }
-    if (x + w > window.innerWidth - 8) x = Math.max(8, h.x - 18 - w);
-    if (y + ht > window.innerHeight - 8) y = Math.max(8, h.y - 18 - ht);
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
   });
-  if (!h) return null;
+  if (!h || away) return null;
   return (
     <div
       ref={ref}
@@ -1114,15 +1132,18 @@ export function ToolHintLabel() {
 
 /**
  * A tool's question at the pointer (P2: a road that would demolish buildings), in the style of the
- * inspector's bulldoze confirmation: the safe answer first and focused, so Enter keeps them.
+ * inspector's bulldoze confirmation: the safe answer first and focused, so Enter keeps them. By touch it
+ * is a small card beside what it asks about (`ToolQuestion.about`), never over it, and stays beside it as
+ * the map moves; nothing in it is focused, for there is no Enter to press.
  */
 export function ToolQuestionCard() {
   const game = useGameUpdates(100);
   const q = game.question;
   const ref = useRef<HTMLDivElement>(null);
+  const touch = game.pointerType === 'touch';
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || !q) return;
+    if (!el || !q || touch) return;
     let x = q.x + 18;
     let y = q.y + 18;
     if (x + el.offsetWidth > window.innerWidth - 8) x = Math.max(8, q.x - 18 - el.offsetWidth);
@@ -1130,21 +1151,53 @@ export function ToolQuestionCard() {
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
   });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !q || !touch) return;
+    const c = game.renderer.controller;
+    // Where the finger came up, held to its spot of the ground.
+    const ground = c.screenToGround(q.x, q.y);
+    const at = ground && { x: ground.x, z: ground.z };
+    const spots = q.about?.length ? q.about : at ? [at] : [];
+    const on = (p: { x: number; z: number }) => c.groundToScreen(p.x, p.z);
+    let placed: { x: number; y: number } | null = null;
+    let was: { x: number; y: number } | null = null;
+    let raf = 0;
+    const follow = () => {
+      raf = requestAnimationFrame(follow);
+      const now = at ? on(at) : { x: q.x, y: q.y };
+      const moving = !!was && Math.hypot(now.x - was.x, now.y - was.y) > 0.5;
+      was = now;
+      // It stays put through a small move of the map, and goes back beside its spot once the map rests.
+      if (placed && (moving || Math.hypot(now.x - placed.x, now.y - placed.y) < 2)) return;
+      placed = now;
+      const { free, stands } = openMap(el);
+      const size = { width: el.offsetWidth, height: el.offsetHeight };
+      const { x, y } = placeNear(size, now, spots.map(on), free, stands);
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+    };
+    follow();
+    return () => cancelAnimationFrame(raf);
+  }, [q, touch]);
   if (!q) return null;
   return (
     <div
       ref={ref}
-      class="tool-question panel"
-      // A phone's card waits by the bar, or under the top bar when the spot it asks about is low.
-      data-at={q.y > window.innerHeight * 0.5 ? 'top' : 'bottom'}
-      style={{ left: `${q.x + 18}px`, top: `${q.y + 18}px` }}
+      class={`tool-question panel ${touch ? 'by-touch' : ''}`}
+      style={touch ? undefined : { left: `${q.x + 18}px`, top: `${q.y + 18}px` }}
       role="alertdialog"
       aria-label="Confirm"
       data-testid="tool-question"
     >
       <p>{q.text}</p>
       <div class="actions">
-        <button class="btn" data-testid="tool-question-no" onClick={() => game.answer(false)} autoFocus>
+        <button
+          class="btn"
+          data-testid="tool-question-no"
+          onClick={() => game.answer(false)}
+          autoFocus={!touch}
+        >
           {q.no}
         </button>
         <button
@@ -1246,7 +1299,7 @@ export function MapLegend() {
   return (
     <div
       class={`legend panel ${game.panel === 'budget' ? 'beside-budget' : game.panel ? 'beside-panel' : ''} ${
-        ['road', 'zone', 'place', 'stop', 'district', 'terrain'].includes(game.tools.activeId)
+        ['road', 'zone', 'place', 'stop', 'district', 'terrain'].includes(game.tools.row)
           ? 'above-subbar'
           : ''
       }`}
@@ -1430,21 +1483,16 @@ function DistrictOptions() {
         <IconEraser />
       </ToolButton>
       <span class="sep" />
-      <label class="brush">
-        Brush
-        <input
-          type="range"
-          min={16}
-          max={192}
-          step={16}
-          value={t.radius}
-          onInput={(e) => {
-            t.radius = Number((e.target as HTMLInputElement).value);
-            game.notify();
-          }}
-        />
-        <span>{t.radius} m</span>
-      </label>
+      <Brush
+        min={16}
+        max={192}
+        step={16}
+        value={t.radius}
+        onInput={(m) => {
+          t.radius = m;
+          game.notify();
+        }}
+      />
       <ToolButton
         id="district-panel"
         active={game.panel === 'districts'}
@@ -1485,22 +1533,17 @@ function TerrainOptions() {
         );
       })}
       <span class="sep" />
-      <label class="brush">
-        Brush
-        <input
-          type="range"
-          data-testid="terrain-brush"
-          min={TERRAFORM.radius.min}
-          max={TERRAFORM.radius.max}
-          step={16}
-          value={t.radius}
-          onInput={(e) => {
-            t.radius = Number((e.target as HTMLInputElement).value);
-            game.notify();
-          }}
-        />
-        <span>{t.radius} m</span>
-      </label>
+      <Brush
+        testid="terrain-brush"
+        min={TERRAFORM.radius.min}
+        max={TERRAFORM.radius.max}
+        step={16}
+        value={t.radius}
+        onInput={(m) => {
+          t.radius = m;
+          game.notify();
+        }}
+      />
       <span class="subbar-note">${TERRAFORM.costPerCubicMetre.toFixed(2)} per m³ moved</span>
     </div>
   );

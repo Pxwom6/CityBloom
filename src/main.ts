@@ -1,5 +1,5 @@
 import { clearAlive, takeAlive } from './client/alive';
-import { installPageGestures, installTouch } from './ui/touch';
+import { installInputKind, installPageGestures, installTouch } from './ui/touch';
 import { installBackGuard } from './client/backGuard';
 import { render, h } from 'preact';
 import './ui/styles/main.css';
@@ -65,6 +65,8 @@ const BACKDROP: Partial<GameOptions> = { seed: 'citybloom', preset: 'river' };
  * Listening from the start: Chrome and Edge offer to install the game (beforeinstallprompt) once the
  * page has loaded, which can be before the game has finished booting.
  */
+installInputKind();
+
 const install = new AppInstall(window);
 
 /**

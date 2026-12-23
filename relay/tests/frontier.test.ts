@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import { MemoryStore, type Conn, type Room } from '../room';
+import { PROTOCOL_VERSION, type RoomMsg } from '../protocol';
+import type { SimDriver } from '../../src/net/driver';
+import { loopbackPair } from '../../src/net/link';
+import { RoomSession } from '../../src/net/session';
+import type { SharedMessage } from '../../src/client/simClient';
+import { FakeClock, makeRoom } from './harness';
+
+/**
+ * A room never stamps what a player does at a tick a game has passed: that game can't take it. An online
+ * room is put to sleep ten seconds after the last word, and replaced when a new version of it goes up; it
+ * comes back with what its record says, and the record is written now and then.
+ */
+interface Raw {
+  conn: Conn;
+  got: RoomMsg[];
+  say(m: object): void;
+}
+
+function raw(room: () => Room): Raw {
+  const r: Raw = {
+    got: [],
+    conn: null as unknown as Conn,
+    say: (m) => room().message(r.conn, JSON.stringify(m)),
+  };
+  r.conn = { send: (m) => r.got.push(m), close: () => undefined };
+  room().open(r.conn);
+  return r;
+}
+
+const hello = (name: string, extra: object = {}) => ({
+  t: 'hello',
+  v: PROTOCOL_VERSION,
+  name,
+  color: 0,
+  ...extra,
+});
+const tax = { type: 'setTax', zone: 'R', wealth: 'all', rate: 0.1 };
+const welcomed = (r: Raw) => r.got.findLast((m) => m.t === 'welcome')!;
+const events = (r: Raw) => r.got.flatMap((m) => (m.t === 'ev' ? m.list : []));
+const allowed = (r: Raw) => r.got.findLast((m) => m.t === 'ev')!.allow;
+const snap = (tick: number, seq: number, id = 'up') => ({
+  t: 'snap',
+  meta: { id, tick, seq, eventHash: 0, parts: 1, cityName: 'Stillwater', population: 0 },
+  part: 0,
+  data: 'AAAA',
+});
+
+/** A room whose city stands at tick 1000, with Ada in it keeping time. */
+function running() {
+  const clock = new FakeClock();
+  const store = new MemoryStore();
+  let room = makeRoom('STILL2', store, clock, {});
+  const ada = raw(() => room);
+  ada.say(hello('Ada', { create: { cityName: 'Stillwater', speed: 1 } }));
+  ada.say(snap(1000, -1));
+  const me = { id: welcomed(ada).you, secret: welcomed(ada).secret };
+  /** The room as it is after a sleep, or with a new version of the relay: only what it wrote is left. */
+  const back = () => (room = makeRoom('STILL2', store, clock, {}));
+  return { clock, store, ada, me, back, room: () => room };
+}
+
+describe('the tick a room stamps', () => {
+  it('is where the city was paused, though the room has slept since', () => {
+    const { clock, ada, me, back, room } = running();
+    ada.say({ t: 'clock', allow: 1004 });
+    ada.say({ t: 'speed', speed: 0 });
+    // The next clock was on its way before Ada's game heard that the city is paused, as it often is.
+    clock.advance(120);
+    ada.say({ t: 'clock', allow: 1012 });
+    expect(allowed(ada)).toBe(1012);
+    clock.advance(1000);
+    ada.say({ t: 'status', tick: 1012, visible: true });
+    // Nothing more is said, and there's nothing to keep the room awake; its sockets stay open.
+    clock.advance(10_000);
+    expect(clock.pending).toBe(0);
+    back().reattach(ada.conn, me.id);
+    // Everybody's game waits at 1012: a road stamped before it was built in nobody's.
+    ada.say({ t: 'cmd', ref: 7, cmd: tax });
+    expect(events(ada).at(-1)!.tick).toBe(1012);
+    expect(room().allowed).toBe(1012);
+  });
+
+  it('is written once when the time stops, however long it then stands still', () => {
+    const { clock, store, ada } = running();
+    const before = store.rowsWritten;
+    for (let i = 1; i <= 20; i++) {
+      ada.say({ t: 'clock', allow: 1000 + i * 4 });
+      clock.advance(500);
+    }
+    // (While it runs, once a minute as ever.)
+    expect(store.rowsWritten).toBe(before);
+    clock.advance(60 * 60_000);
+    expect(store.rowsWritten).toBe(before + 1);
+    expect(store.meta!.allowed).toBe(1080);
+    expect(clock.pending).toBe(0);
+  });
+
+  it('is never behind a player back in a room that forgot its last minute', () => {
+    const { clock, ada, me, back, room } = running();
+    const ben = raw(room);
+    ben.say(hello('Ben'));
+    const settle = events(ada).at(-1)!;
+    ada.say(snap(settle.tick, settle.seq, 'join'));
+    ben.say({ t: 'status', tick: 1000, visible: true });
+    const his = { id: welcomed(ben).you, secret: welcomed(ben).secret };
+    // Half a minute of play; the record is written once a minute.
+    for (let i = 1; i <= 60; i++) {
+      ada.say({ t: 'clock', allow: 1000 + i * 4 });
+      clock.advance(500);
+    }
+    back();
+    // Ada's laptop slept: she comes back first, from further behind, and builds.
+    const ada2 = raw(room);
+    ada2.say(hello('Ada', { rejoin: { ...me, seq: settle.seq, allow: 1200 } }));
+    expect(welcomed(ada2).join).toBe('events');
+    ada2.say({ t: 'cmd', ref: 1, cmd: tax });
+    expect(events(ada2).at(-1)!.tick).toBe(1200);
+    // Ben's game has passed that: he is given the city, not an event he can't take.
+    const ben2 = raw(room);
+    ben2.say(hello('Ben', { rejoin: { ...his, seq: settle.seq, allow: 1240 } }));
+    expect(welcomed(ben2).join).toBe('snapshot');
+
+    // Back the other way round, time goes on from where the one furthest on had got to.
+    back();
+    const ben3 = raw(room);
+    ben3.say(hello('Ben', { rejoin: { ...his, seq: settle.seq, allow: 1240 } }));
+    expect(welcomed(ben3).join).toBe('events');
+    const ada3 = raw(room);
+    ada3.say(hello('Ada', { rejoin: { ...me, seq: settle.seq, allow: 1200 } }));
+    expect(welcomed(ada3).join).toBe('events');
+    ada3.say({ t: 'cmd', ref: 2, cmd: tax });
+    expect(events(ada3).at(-1)!.tick).toBe(1240);
+  });
+});
+
+describe('a command the room stamped behind this game', () => {
+  it('is answered all the same: its button doesn’t wait for ever', async () => {
+    let tell: (m: SharedMessage) => void = () => undefined;
+    const driver: SimDriver = {
+      tick: 1010,
+      share: () => undefined,
+      stamped: (list) => list.forEach((e) => tell({ type: 'late', tick: e.tick, seq: e.seq })),
+      loadShared: () => Promise.resolve(),
+      unshare: () => undefined,
+      save: () => Promise.reject(new Error('no city')),
+      onShared: (l) => ((tell = l), () => undefined),
+    };
+    const [mine, theirs] = loopbackPair();
+    const s = new RoomSession(driver, () => Promise.resolve(mine), { name: 'Ada', color: 0 });
+    const say = (m: object) => theirs.send(JSON.stringify(m));
+    theirs.onmessage = (t) => {
+      const m = JSON.parse(t) as { t: string; ref: number; cmd: object };
+      if (m.t === 'hello')
+        say({
+          t: 'welcome',
+          you: 1,
+          secret: 'x',
+          room: { speed: 0, pacer: 1, rules: { perms: {}, host: 1, spendLimit: null } },
+          players: [],
+          join: 'events',
+        });
+      if (m.t === 'cmd')
+        say({
+          t: 'ev',
+          list: [{ tick: 1004, seq: 3, ev: { kind: 'cmd', cmd: m.cmd, by: 1, ref: m.ref } }],
+          allow: 1004,
+        });
+    };
+    await s.start();
+    const r = await s.command({ type: 'undo' });
+    expect(r.ok).toBe(false);
+    s.leave();
+  });
+});

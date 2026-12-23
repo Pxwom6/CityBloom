@@ -5477,6 +5477,10 @@ body {
   left: 0;
   right: 0;
 }
+/* (But for a card that teaches the sheet, which has that place: the notice is in Notifications.) */
+#ui[data-phone][data-orient='portrait']:has(aside.panel):has(.under-bar .guide) .under-bar > .toasts {
+  display: none;
+}
 /* "Show where" is words in a line, with a full press round them. */
 #ui[data-phone] .atom-countdown .link {
   min-height: 44px;

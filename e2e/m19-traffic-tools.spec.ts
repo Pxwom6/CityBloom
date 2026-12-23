@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openGame, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 const screen = (page: Page, x: number, z: number) =>
   page.evaluate(([x, z]) => window.__game!.worldToScreen(x!, z!), [x, z]);
@@ -80,7 +81,7 @@ test('M19: roundabouts, one-way roads, a city highway over a street with a ramp,
     tilt: 0.3,
   });
   await page.getByTestId('mode-straight').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   await page.keyboard.press('o');
   await expect(page.getByTestId('draw-oneway')).toHaveClass(/active/);
   await draw(page, [X(450), Z(-200)], [X(450), Z(0)]);
@@ -132,7 +133,7 @@ test('M19: roundabouts, one-way roads, a city highway over a street with a ramp,
   });
   const segs = (await page.evaluate(() => window.__game!.getState())).segments;
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-motorway').click();
+  await choose(page, 'road-motorway');
   await draw(page, [X(100), Z(300)], [X(760), Z(300)]);
   await expect
     .poll(async () => (await page.evaluate(() => window.__game!.getState())).segments, { timeout: 20_000 })
@@ -146,7 +147,7 @@ test('M19: roundabouts, one-way roads, a city highway over a street with a ramp,
   expect(under).toMatchObject({ type: 'street' });
   expect(await page.evaluate(([x, z]) => window.__game!.junctionAt(x!, z!), [X(250), Z(300)])).toBeNull();
   // A ramp off it onto the street beside it, one-way as drawn.
-  await page.getByTestId('road-ramp').click();
+  await choose(page, 'road-ramp');
   await draw(page, [X(430), Z(300)], [X(490), Z(200)]);
   await expect
     .poll(() => page.evaluate(([x, z]) => window.__game!.segmentAt(x!, z!)?.type, [X(460), Z(250)]), {

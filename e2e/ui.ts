@@ -9,6 +9,16 @@ export const frames = (page: Page, n = 2) => page.evaluate((n) => window.__game!
 export const state = (page: Page) => page.evaluate(() => window.__game!.getState());
 
 /**
+ * Press a choice in the row that is open, unless it is lit already: pressed again, the one in hand is put
+ * down (December 2026).
+ */
+export async function choose(page: Page, testId: string, how: 'click' | 'tap' = 'click'): Promise<void> {
+  const button = page.getByTestId(testId);
+  await expect(button).toBeVisible();
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button[how]();
+}
+
+/**
  * Press the button that opened something again, to put it away. Sooner than a double click's time it
  * would be the second click of one, which leaves what the first brought out where it is.
  */

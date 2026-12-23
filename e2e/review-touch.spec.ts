@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openGame, shot, watchErrors } from './helpers';
-import { findSpot, frames, screen, state } from './ui';
+import { choose, findSpot, frames, screen, state } from './ui';
 
 /**
  * PR #14 review R5: a finger or a pen wobbles more than a mouse, so a tap may travel 10 px (a mouse
@@ -77,7 +77,7 @@ async function parkStreet(page: Page) {
   );
   await frames(page, 2);
   await page.getByTestId('tool-parks').click();
-  await page.getByTestId('place-park_small').click();
+  await choose(page, 'place-park_small');
   // Spots along the street, each well clear of the last one used.
   const spots: [number, number][] = [];
   for (let x = 60; x <= 400; x += 34) spots.push([x, cz + 22]);

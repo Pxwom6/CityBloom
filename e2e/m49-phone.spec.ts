@@ -12,7 +12,7 @@ import {
   type Orient,
   takeRoad,
 } from './phone';
-import { frames, pressAgain, screen, settings, state } from './ui';
+import { choose, frames, pressAgain, screen, settings, state } from './ui';
 
 /**
  * M49: a town built on a phone by touch alone, from the main menu, in an iPhone's and an Android
@@ -97,10 +97,10 @@ async function buildTown(page: Page, f: Fingers, orient: Orient, tag: string): P
 
   // Homes and shops painted with a finger along the streets.
   await page.getByTestId('tool-zone').tap();
-  await page.getByTestId('zone-R').tap();
+  await choose(page, 'zone-R', 'tap');
   await f.drag([await screen(page, 40, cz - 30), await screen(page, 240, cz - 30)], 10);
   await f.drag([await screen(page, 170, cz - 100), await screen(page, 170, cz + 100)], 10);
-  await page.getByTestId('zone-C').tap();
+  await choose(page, 'zone-C', 'tap');
   await f.drag([await screen(page, 40, cz + 30), await screen(page, 130, cz + 30)], 8);
   await expect.poll(async () => (await state(page)).zoned.R, { timeout: 15_000 }).toBeGreaterThan(0);
 
@@ -467,7 +467,7 @@ test.describe('the tutorial card sideways', () => {
     // map, but not straight away (there is time to read it).
     await card.tap();
     await open();
-    await page.getByTestId('zone-C').tap();
+    await choose(page, 'zone-C', 'tap');
     await folded();
     await card.tap();
     await open();

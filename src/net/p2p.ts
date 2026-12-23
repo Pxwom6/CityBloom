@@ -118,7 +118,7 @@ async function viaRelay(
   const sig = await webSocketLink(`${url}/signal/${code}`);
   const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
   const dc = pc.createDataChannel('room', { ordered: true });
-  const link = dataChannelLink(dc);
+  const link = dataChannelLink(dc, pc);
   return new Promise<Link>((resolve, reject) => {
     let host = 0;
     let done = false;

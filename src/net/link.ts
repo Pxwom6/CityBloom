@@ -11,6 +11,59 @@ export interface Link {
   onclose: ((why: string) => void) | null;
 }
 
+/** Nothing heard on a socket for this long (ms), and the other end is asked whether it is still there. */
+export const QUIET_MS = 25_000;
+/** Asked, and still nothing for this long (ms): the socket is dead, whatever the browser says. */
+export const ANSWER_MS = 15_000;
+const LOOK_MS = 5_000;
+
+/**
+ * A socket can be dead without closing: a phone that slept, or that went from Wi-Fi to the mobile network, often
+ * keeps it "open" with nothing coming down it, and the city stood still in its room without a word. So a quiet one
+ * is asked (every relay answers `ping`), and one that doesn't answer is given up, which its room or region takes as
+ * any dropped connection: it says so and connects again. Returns what to call when something is heard, and to stop.
+ */
+function watchQuiet(ws: WebSocket, dead: () => void): { heard: () => void; stop: () => void } {
+  let quiet = 0;
+  let asked: number | null = null;
+  let unsent = 0;
+  let looked = performance.now();
+  const heard = () => {
+    quiet = 0;
+    asked = null;
+  };
+  const timer = setInterval(() => {
+    const now = performance.now();
+    // (A page held up or asleep looks late: whatever came meanwhile is still waiting for its turn.)
+    quiet += Math.min(now - looked, LOOK_MS * 1.5);
+    looked = now;
+    // A big city on its way up a slow line: the question waits behind it, and so does its answer.
+    if (ws.bufferedAmount < unsent - 16_000) heard();
+    unsent = ws.bufferedAmount;
+    if (asked !== null) {
+      if (quiet - asked >= ANSWER_MS) dead();
+    } else if (quiet >= QUIET_MS) {
+      asked = quiet;
+      if (ws.readyState === 1) ws.send('ping');
+    }
+  }, LOOK_MS);
+  // Back on the page, or on the network: the likeliest time for it, so it is asked at once.
+  const back = () => {
+    if (typeof document === 'undefined' || !document.hidden) quiet = Math.max(quiet, QUIET_MS);
+  };
+  const w = typeof window === 'undefined' ? null : window;
+  w?.addEventListener?.('online', back);
+  w?.document?.addEventListener?.('visibilitychange', back);
+  return {
+    heard,
+    stop: () => {
+      clearInterval(timer);
+      w?.removeEventListener?.('online', back);
+      w?.document?.removeEventListener?.('visibilitychange', back);
+    },
+  };
+}
+
 /** Open a WebSocket; resolves once it's open, rejects if it can't connect within `timeoutMs`. */
 export function webSocketLink(url: string, timeoutMs = 8000): Promise<Link> {
   return new Promise((resolve, reject) => {
@@ -41,6 +94,7 @@ export function webSocketLink(url: string, timeoutMs = 8000): Promise<Link> {
         timer = setTimeout(check, timeoutMs);
         return;
       }
+      watch.stop();
       ws.close();
       reject(new Error('timeout'));
     };
@@ -51,17 +105,30 @@ export function webSocketLink(url: string, timeoutMs = 8000): Promise<Link> {
       },
       close: () => {
         closedHere = true;
+        watch.stop();
         ws.close(1000);
       },
       onmessage: null,
       onclose: null,
     };
+    const watch = watchQuiet(ws, () => {
+      // (Still opening: that has a wait of its own.)
+      if (!open) return watch.heard();
+      watch.stop();
+      closedHere = true;
+      ws.close();
+      link.onclose?.('nothing came down it any more');
+    });
     ws.onopen = () => {
       open = true;
       clearTimeout(timer);
+      watch.heard();
       resolve(link);
     };
-    ws.onmessage = (e) => link.onmessage?.(typeof e.data === 'string' ? e.data : '');
+    ws.onmessage = (e) => {
+      watch.heard();
+      if (e.data !== 'pong') link.onmessage?.(typeof e.data === 'string' ? e.data : '');
+    };
     ws.onerror = () => {
       if (!open) {
         clearTimeout(timer);
@@ -70,6 +137,7 @@ export function webSocketLink(url: string, timeoutMs = 8000): Promise<Link> {
     };
     ws.onclose = (e) => {
       clearTimeout(timer);
+      watch.stop();
       if (!open) return reject(new Error('could not connect'));
       if (!closedHere) link.onclose?.(e.reason || `closed (${e.code})`);
     };
@@ -108,8 +176,11 @@ export function loopbackPair(): [Link, Link] {
   return [a, b];
 }
 
-/** A WebRTC data channel as a link (it must be open, or opening). */
-export function dataChannelLink(dc: RTCDataChannel): Link {
+/**
+ * A WebRTC data channel as a link (it must be open, or opening), over its connection. The channel doesn't close when
+ * the way to the other browser is lost for good (its connection has then `failed`), so the link ends with either.
+ */
+export function dataChannelLink(dc: RTCDataChannel, pc: RTCPeerConnection): Link {
   let closedHere = false;
   const queue: string[] = [];
   const link: Link = {
@@ -128,8 +199,15 @@ export function dataChannelLink(dc: RTCDataChannel): Link {
     for (const t of queue.splice(0)) dc.send(t);
   };
   dc.onmessage = (e) => link.onmessage?.(typeof e.data === 'string' ? e.data : '');
-  dc.onclose = () => {
-    if (!closedHere) link.onclose?.('the connection closed');
+  const ended = () => {
+    pc.close();
+    if (closedHere) return;
+    closedHere = true;
+    link.onclose?.('the connection closed');
   };
+  dc.onclose = ended;
+  pc.addEventListener('connectionstatechange', () => {
+    if (pc.connectionState === 'failed') ended();
+  });
   return link;
 }

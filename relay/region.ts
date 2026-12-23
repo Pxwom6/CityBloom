@@ -149,6 +149,8 @@ export const REGION_OPS: readonly RegionOp[] = [...SPY_OPS, 'blackout', 'atom'];
 export type OpOutcome = 'success' | 'failed' | 'caught';
 
 export { REGION_PROJECT };
+/** A region with something still to write down does it after this long with nobody speaking (ms). */
+const REST = 8_000;
 /** The biggest small picture of a city we keep (characters of a data URL). */
 const MAX_THUMB = 40_000;
 
@@ -1307,6 +1309,8 @@ export class RegionRoom {
   /** Changes not yet written, and the timer that will write them. */
   private dirty = false;
   private saveTimer: (() => void) | null = null;
+  /** Writes down, once nobody has spoken for `REST`, what could otherwise wait for the slower pace. */
+  private restTimer: (() => void) | null = null;
   private saveDue = 0;
   private lastSaved: number;
   private readonly budget: DailyRows;
@@ -1457,6 +1461,8 @@ export class RegionRoom {
     }
     this.saveTimer?.();
     this.saveTimer = null;
+    this.restTimer?.();
+    this.restTimer = null;
     this.dirty = false;
     this.lastSaved = now;
     meta.lastActive = now;
@@ -1534,6 +1540,22 @@ export class RegionRoom {
     this.saveTimer = later(wait, () => {
       this.saveTimer = null;
       if (this.dirty) this.changed(slot);
+    });
+  }
+
+  /**
+   * A change that may wait for the region's slower pace of writing, but not be forgotten: an online region
+   * is asleep ten seconds after the last word, and what it hadn't written down never happened (terms put to
+   * a city were gone if it thought them over for a quarter minute, and a war that had begun began again at
+   * every report). So it is written just before, when it goes quiet, and with whatever else came meanwhile.
+   */
+  private beforeSleep(): void {
+    const later = this.env.later;
+    if (!later) return;
+    this.restTimer?.();
+    this.restTimer = later(REST, () => {
+      this.restTimer = null;
+      if (this.dirty) this.save();
     });
   }
 
@@ -1834,6 +1856,7 @@ export class RegionRoom {
     }
     const st = this.conns.get(conn);
     if (!st) return;
+    if (this.restTimer) this.beforeSleep();
     // A burst is fine, a flood is dropped, a torrent closes the connection.
     const now = this.env.now();
     this.sweep(now, st.slot);
@@ -2973,11 +2996,12 @@ export class RegionRoom {
     for (const o of fw.out) this.fwSend(o);
     if (fw.dirty && save) this.changed(slot);
     else if (fw.dirty || fw.quiet) {
-      // What must be kept is written at the city's pace; what could be worked out again waits for the
-      // region's slower one (or for a city to leave), as the numbers in a report do.
+      // What must be kept is written at the city's pace; the rest waits for the region's slower one, or
+      // for a city to leave, or until nobody has anything more to say.
       this.dirty = true;
       if (!save) return;
       if (this.env.now() - this.lastSaved >= this.limits.keepEvery) this.save();
+      else this.beforeSleep();
     }
   }
 

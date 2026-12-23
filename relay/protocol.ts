@@ -46,8 +46,11 @@ import { MATCH } from '../src/data/match';
  * found its city on another map and be scored against the rest. In a room, too: the host's looks for the town
  * (`looks`, kept with the room), one page's paper for everybody (`paper`, `pneed`) and a quick reaction (`cheer`),
  * both only passed on; and `here` names what is being built.
+ * 11: paints. A shared city's commands may be `setPaint`, for the city or a district: a page on 10 can't play it, so
+ * a room keeps to 11. A region takes 5 to 11: an older page visiting a painted city sees it as it was built.
+ * (The builder, a branch of its own, took 11 for its recipes too: the two ship together, as one version.)
  */
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */

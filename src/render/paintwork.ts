@@ -41,6 +41,8 @@ export class Paintwork {
   private seen = -1;
   private seenTrial: Trial | null = null;
   trial: Trial | null = null;
+  /** The trial has been chosen: it stays on show until the city itself says so, and then there is none. */
+  keeping = false;
   /** The longest a frame may go on painting (ms). */
   frameMs = 4;
 
@@ -93,8 +95,18 @@ export class Paintwork {
     return this.queue.length > 0;
   }
 
+  /** Does the city wear a trial's paint by now? */
+  private agreed({ paint, district }: Trial): boolean {
+    const own = district === undefined ? undefined : this.world.districts.get(district)?.paint;
+    return (own === 'built' ? null : (own ?? this.world.paint)) === paint;
+  }
+
   /** Once a frame. */
   update(eye: Vector3, all = false): void {
+    if (this.keeping && (!this.trial || this.agreed(this.trial))) {
+      this.trial = null;
+      this.keeping = false;
+    }
     if (this.seen !== this.world.districtsVersion || this.seenTrial !== this.trial) this.plan(eye);
     if (!this.queue.length || (!all && this.painter.behind() > 1)) return;
     const from = performance.now();

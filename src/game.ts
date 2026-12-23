@@ -226,7 +226,7 @@ export function isPhone(): boolean {
  * data map's key), above the sheet upright, between the tools and the sheet sideways. The sheet counts as
  * tall as it may grow: its figures arrive a moment after it opens.
  */
-function freeMap(sheet: HTMLElement): Box {
+export function freeMap(sheet: HTMLElement): Box {
   const box = (s: string) => document.querySelector(`#ui ${s}`)?.getBoundingClientRect();
   const r = sheet.getBoundingClientRect();
   const { w, h } = screenSize();

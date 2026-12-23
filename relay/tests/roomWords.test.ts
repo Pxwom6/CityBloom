@@ -156,14 +156,15 @@ describe('a quick match’s words', () => {
   });
 });
 
-describe('a page of another version (City Life took the protocol to 10)', () => {
+describe('a page of another version (City Life took the protocol to 10, paints to 11)', () => {
   const OLD = LIFE_PROTOCOL - 1;
   const why = (r: Raw<RoomMsg> | Raw<RegionRoomMsg>) =>
     (r.got as { t: string; text?: string }[]).find((m) => m.t === 'error')?.text;
 
   it('a shared city takes only its own version, and says which of the two is to reload', () => {
     const { join } = shared();
-    expect(PROTOCOL_VERSION).toBe(LIFE_PROTOCOL);
+    expect([LIFE_PROTOCOL, PROTOCOL_VERSION]).toEqual([10, 11]);
+    expect(why(join('Old', 1, { v: PROTOCOL_VERSION - 1 }))).toMatch(/reload to update/);
     expect(why(join('Old', 1, { v: OLD }))).toMatch(/newer version of Citybloom: reload to update/);
     expect(why(join('New', 1, { v: PROTOCOL_VERSION + 1 }))).toMatch(/newer .* than the server: try again/);
     // A friend's own page keeps a peer-to-peer room: it is theirs that must be reloaded.

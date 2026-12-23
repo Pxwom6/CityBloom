@@ -57,6 +57,7 @@ import { p2pConnect } from './net/p2p';
 import { fetchCitySave } from './net/regionLink';
 import { codeKind, formatInvite, inviteProblem, parseInvite, type Invite } from '../relay/protocol';
 import { WAR_SCALES, foundingRules, type WarScale } from './data/war';
+import { fetchWhole } from './client/fetchWhole';
 import { pageReporter } from './client/reportHost';
 import { relayHttpBase, reportProblem, workerError, REPORTS_NOTICE } from './client/reports';
 import { ChallengeClient, markChecked, takeChallenge, wasChecked, type FetchedRun } from './client/challenge';
@@ -102,8 +103,7 @@ const reports = pageReporter();
  */
 async function shippedSave(path: string): Promise<SaveFile | null> {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}${path}`);
-    return res.ok ? decodeSave(new Uint8Array(await res.arrayBuffer())) : null;
+    return decodeSave(await fetchWhole(`${import.meta.env.BASE_URL}${path}`));
   } catch {
     return null;
   }

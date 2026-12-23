@@ -8,6 +8,8 @@
  * fetched first, as often as it takes, and only then imported (from the browser's own copy).
  */
 
+import { fetchWhole } from './fetchWhole';
+
 /** The files a part is made of, from the page's address. */
 function filesOf(name: string): string[] {
   // (The dev server and the tests have no built files: importing is all there is to do.)
@@ -83,8 +85,7 @@ export class Later<T> {
   }
 }
 
+/** Into the browser's own copy: what is in it is the import's to read. */
 async function fetchFile(file: string): Promise<void> {
-  const res = await fetch(`${import.meta.env.BASE_URL}${file}`);
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${file}`);
-  await res.arrayBuffer();
+  await fetchWhole(`${import.meta.env.BASE_URL}${file}`);
 }

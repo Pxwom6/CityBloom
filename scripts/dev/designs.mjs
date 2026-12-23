@@ -14,7 +14,7 @@
 //     buildings hide behind it better.
 // Headless, on the Mac's graphics (Metal) or in WebKit; serves the builds itself, on 4320 and up.
 import { chromium, webkit } from '@playwright/test';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { basename, extname, join, normalize, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -162,17 +162,13 @@ async function check() {
     const page = await slow.newPage();
     await page.goto(`${url}/?paused=1&seed=models&preset=lakes`);
     await up(page, 'play');
-    const [bare, built] = await page.evaluate(async () => {
+    // (Some of those there are recipes for; the rest come from the models file.)
+    const ours = readdirSync('src/models/recipes').map((f) => f.replace('.ts', ''));
+    const [bare, built] = await page.evaluate(async (ours) => {
       const g = window.__game;
-      const mine = new Set(g.getHandDesigns().map((d) => d.id));
-      const rows = [
-        ...new Set(
-          g
-            .getHandDesigns()
-            .filter((d) => d.kind === 'zoned')
-            .map((d) => `${d.def}@${d.w / 8}x${d.d / 8}`),
-        ),
-      ];
+      const mine = new Set(ours);
+      const designs = g.getHandDesigns().filter((d) => d.kind === 'zoned' && mine.has(d.id));
+      const rows = [...new Set(designs.map((d) => `${d.def}@${d.w / 8}x${d.d / 8}`))];
       g.showGallery(rows.slice(0, 6), { x: 300, z: 300 }, 3);
       const look = () =>
         g
@@ -182,7 +178,7 @@ async function check() {
       const first = look();
       await g.waitFrames(2);
       return [first, look()];
-    });
+    }, ours);
     const grew = built.filter((n, i) => n > bare[i]).length;
     say(
       grew > 0 && built.every((n, i) => n >= bare[i] && n > 60),

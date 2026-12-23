@@ -39,6 +39,10 @@ const TURN = Math.PI * 2;
 const near = (m: Maker, make: () => void): void => (m.levels ? m.only(TRI_NEAR | TRI_FAR, make) : make());
 const afar = (m: Maker, make: () => void): void => m.only(TRI_SKY, make, true);
 
+/** A part drawn from as far as the building is, however small, so it fades with it and not in a speckle of dots. */
+const stays = (m: Maker, name: string, role: Role, make: (t: Tris) => void): void =>
+  m.stay(() => m.part(name, role, make));
+
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a: V3, b: V3): V3 => [
   a[1] * b[2] - a[2] * b[1],
@@ -193,11 +197,11 @@ export const bigBus = piece({
         const [x0, x1] = [-L + slope + o.l * 0.03, L - o.l * 0.03];
         const step = (x1 - x0) / o.panes;
         const gap = Math.min(0.45, step * 0.14);
-        m.part('stripe', o.band, (t) =>
+        stays(m, 'stripe', o.band, (t) =>
           onWall(t, pane(...x(-L + 0.05, L), waist - h * 0.09, waist - h * 0.03), 0.06),
         );
         for (let k = 0; k < o.panes; k++)
-          m.part('window_band', 'glass', (t) =>
+          stays(m, 'window_band', 'glass', (t) =>
             onWall(
               t,
               pane(
@@ -228,7 +232,7 @@ export const bigBus = piece({
       waist + (brow - waist) * k + by * 0.3,
     ];
     for (const s of [-1, 1])
-      m.part('window_band', 'glass', (t) => {
+      stays(m, 'window_band', 'glass', (t) => {
         const [a, b] = [lie(0.1, 0.08), lie(0.9, 0.08)];
         const [u, v] = [s * z * 0.03, s * z * 0.92];
         cap(
@@ -243,7 +247,7 @@ export const bigBus = piece({
         );
       });
     m.at({ at: [-L, 0, 0], turn: 2 }, () => {
-      m.part('stripe', o.band, (t) => onWall(t, pane(-z, z, waist - h * 0.09, waist - h * 0.03), 0.06));
+      stays(m, 'stripe', o.band, (t) => onWall(t, pane(-z, z, waist - h * 0.09, waist - h * 0.03), 0.06));
       for (const s of [-1, 1])
         m.part('head_lamp', o.lamp, (t) =>
           prismZ(t, round(8, Math.min(h * 0.085, z * 0.25), s * z * 0.7, h * 0.3), -0.35, 0, { open: 'end' }),
@@ -252,8 +256,8 @@ export const bigBus = piece({
     });
     // And its tail.
     m.at({ at: [L, 0, 0], turn: 6 }, () => {
-      m.part('stripe', o.band, (t) => onWall(t, pane(-z, z, waist - h * 0.09, waist - h * 0.03), 0.06));
-      m.part('window_band', 'glass', (t) =>
+      stays(m, 'stripe', o.band, (t) => onWall(t, pane(-z, z, waist - h * 0.09, waist - h * 0.03), 0.06));
+      stays(m, 'window_band', 'glass', (t) =>
         onWall(t, pane(-z * 0.8, z * 0.8, waist + h * 0.04, brow - h * 0.05), 0.08),
       );
       m.part('bumper', 'metal', (t) => box(t, -z, z, h * 0.05, h * 0.13, -0.4, 0, ['z+']));
@@ -301,7 +305,7 @@ export const tram = piece({
       const step = (l - 2 * nose) / n;
       for (const turn of [0, 4])
         m.at({ at: [0, 0, turn ? w / 2 : -w / 2], turn }, () =>
-          m.part('window_band', 'glass', (t) => {
+          stays(m, 'window_band', 'glass', (t) => {
             for (let k = 0; k < n; k++) {
               const x = -l / 2 + nose + k * step;
               onWall(t, pane(x + step * 0.08, x + step * 0.92, y0, y1), 0.04);
@@ -310,7 +314,7 @@ export const tram = piece({
         );
       for (const turn of [2, 6])
         m.at({ at: [turn === 2 ? -l / 2 : l / 2, 0, 0], turn }, () => {
-          m.part('window_band', 'glass', (t) => onWall(t, pane(-w * 0.25, w * 0.25, y0, y1), 0.04));
+          stays(m, 'window_band', 'glass', (t) => onWall(t, pane(-w * 0.25, w * 0.25, y0, y1), 0.04));
           m.part('head_lamp', 'sign', (t) =>
             prismZ(t, round(6, h * 0.06, 0, h * 0.3), -0.12, 0, { open: 'end' }),
           );
@@ -400,11 +404,11 @@ export const roundhouse = piece({
             const [y0, y1] = [h * 0.28 + by, h * 0.76 - by];
             cap(t, [p(-1, y0), p(1, y0), p(1, y1 - w * 0.6), p(0, y1), p(-1, y1 - w * 0.6)], [-uz, 0, ux]);
           };
-          m.part('window_frame', 'frame', card(0, 0.05));
-          m.part('window_glass', 'glass', card(0.2, 0.09));
+          stays(m, 'window_frame', 'frame', card(0, 0.05));
+          stays(m, 'window_glass', 'glass', card(0.2, 0.09));
         });
       // And a door between them, for people.
-      m.part('door', o.door, (t) => {
+      stays(m, 'door', o.door, (t) => {
         const p = (s: number, y: number): V3 => {
           const q = l * 0.5 + s * Math.min(0.9, l * 0.09);
           return [a[0] + ux * q - uz * 0.06, y, a[1] + uz * q + ux * 0.06];
@@ -432,7 +436,7 @@ export const roundhouse = piece({
         quad(t, lo[j]!, li[j]!, li[j + 1]!, lo[j + 1]!);
       }
     });
-    m.part('barge_board', o.edge, (t) => {
+    stays(m, 'barge_board', o.edge, (t) => {
       for (let j = 0; j + 1 < lo.length; j++) {
         quad(t, lo[j]!, lo[j + 1]!, ho[j + 1]!, ho[j]!);
         quad(t, li[j + 1]!, li[j]!, hi[j]!, hi[j + 1]!);
@@ -904,6 +908,58 @@ export const cone = piece({
           5,
         ),
       );
+    });
+  },
+});
+
+/** A little round-backed car, its nose to the road: a body, a dome of glass and four wheels, whole from as far as its car park is. */
+export const smallCar = piece({
+  id: 'move_small_car',
+  name: 'Small car',
+  shelf: 'garden',
+  sits: 'ground',
+  params: {
+    l: size('Length', 4, 2, 8),
+    skin: pick('Colour', COLOUR, 'awning'),
+    top: pick('Roof', COLOUR, 'trim'),
+  },
+  build(o, m) {
+    const s = o.l;
+    const [x, z] = [s * 0.22, s / 2];
+    near(m, () => {
+      stays(m, 'car_body', o.skin, (t) =>
+        prismX(
+          t,
+          [
+            [-z, s * 0.08],
+            [z, s * 0.08],
+            [z, s * 0.22],
+            [z * 0.7, s * 0.29],
+            [-z * 0.6, s * 0.28],
+            [-z, s * 0.18],
+          ],
+          -x,
+          x,
+        ),
+      );
+      const ring = (k: number, z0: number, z1: number, y: number): V3[] => [
+        [-x * k, y, z1],
+        [x * k, y, z1],
+        [x * k, y, z0],
+        [-x * k, y, z0],
+      ];
+      stays(m, 'car_glass', 'glass', (t) =>
+        loft(t, [ring(0.94, -z * 0.45, z * 0.75, s * 0.26), ring(0.72, -z * 0.12, z * 0.5, s * 0.41)]),
+      );
+      stays(m, 'car_roof', o.top, (t) =>
+        box(t, -x * 0.74, x * 0.74, s * 0.4, s * 0.43, -z * 0.14, z * 0.52, ['y-']),
+      );
+      m.part('car_wheel', 'metal', (t) => {
+        const w = s * 0.03;
+        for (const e of [-1, 1])
+          for (const f of [-0.6, 0.6])
+            box(t, e * x - w, e * x + w, 0, s * 0.17, z * f - s * 0.085, z * f + s * 0.085, ['y-']);
+      });
     });
   },
 });
@@ -2170,7 +2226,7 @@ export const gull = piece({
     });
     near(m, () => {
       const e = h * 0.022;
-      m.part('hall_post', o.post, (t) => {
+      stays(m, 'hall_post', o.post, (t) => {
         for (const [line, s] of [
           [front, -1],
           [back, 1],
@@ -2186,7 +2242,7 @@ export const gull = piece({
               ['y-'],
             );
       });
-      m.part('hall_band', o.post, (t) => {
+      stays(m, 'hall_band', o.post, (t) => {
         const [y0, y1] = [h * 0.26, h * 0.31];
         for (let i = 0; i + 1 < way.length; i++) {
           // (Its two ends stop a hand short of the corners.)
@@ -3267,7 +3323,7 @@ export const crownBowl = piece({
       }
     });
     [o.a, o.b].forEach((skin, odd) =>
-      m.part('crown_ball', skin, (t) => {
+      stays(m, 'crown_ball', skin, (t) => {
         for (let i = 0; i < o.points; i++) {
           if (((i >> 1) % 2 === 0) !== (odd === 0)) continue;
           const { tip } = point(i, height(i));
@@ -3304,7 +3360,7 @@ export const crownBowl = piece({
       m.part('window_surround', 'trim', (t) => {
         for (let i = 0; i < n; i += 2) onSide(t, i, arch(0.42, 6.4), 0.06);
       });
-      m.part('jewel_mount', o.band, (t) => {
+      stays(m, 'jewel_mount', o.band, (t) => {
         for (let i = 1; i < n; i += 2)
           onSide(
             t,
@@ -3323,7 +3379,7 @@ export const crownBowl = piece({
       for (let i = 0; i < n; i += 2) onSide(t, i, arch(0.32, 5.7), 0.12);
     });
     ([o.a, o.b, 'door'] as const).forEach((skin, c) =>
-      m.part('jewel', skin, (t) => {
+      stays(m, 'jewel', skin, (t) => {
         for (let i = 1; i < n; i += 2)
           if ((i >> 1) % 3 === c)
             onSide(

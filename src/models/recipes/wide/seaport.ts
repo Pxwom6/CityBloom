@@ -103,6 +103,12 @@ const recipe: Recipe = {
       row: [3, 19],
     },
     { p: 'move_arch_door', at: [0, 0.1, -37], o: { w: 7, h: 7, skin: 'awning' }, row: [3, 19] },
+    // Windows on the sides the sea sees.
+    { p: 'window', at: [60, 3, -14], turn: 4, o: { w: 3.5, h: 2.5, frame: 'flat' }, row: [4, 7] },
+    { p: 'window', at: [44, 3, -24], turn: 2, o: { w: 3.5, h: 2.5, frame: 'flat' }, row: [2, 9] },
+    { p: 'window', at: [76, 3, -24], turn: 6, o: { w: 3.5, h: 2.5, frame: 'flat' }, row: [2, 9] },
+    { p: 'window', at: [0, 3, -15], turn: 4, o: { w: 3.5, h: 2.5, frame: 'flat' }, row: [6, 9.5] },
+    { p: 'window', at: [-28, 3, -26], turn: 2, o: { w: 3.5, h: 2.5, frame: 'flat' }, row: [2, 9] },
     { p: 'civ_flag', at: [0, 0.1, -42], o: { h: 12, w: 4 }, row: [2, 60] },
   ],
 };

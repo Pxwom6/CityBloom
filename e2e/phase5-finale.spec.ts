@@ -387,7 +387,7 @@ test('phase 5 end, 1: a war with a computer neighbour, from the main menu @playt
   await page.getByTestId('tool-select').click();
   await page.getByTestId('tool-zone').click();
   const fill = async (zone: string, spots: [number, number][]) => {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     for (const [x, z] of spots) {
       const p = await screenAt(page, x, z);
       await page.mouse.move(p.x, p.y, { steps: 2 });

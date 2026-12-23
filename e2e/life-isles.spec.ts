@@ -188,7 +188,7 @@ test('an island by ferry alone, by mouse: homes grow over there, the line is cut
   // Homes and shops, and power, water, drains and the rest of its own.
   await page.getByTestId('tool-zone').click();
   for (const z of zones) {
-    await page.getByTestId(`zone-${z.zone}`).click();
+    await choose(page, `zone-${z.zone}`);
     if (z.area.kind !== 'brush') throw new Error('a brush, in this plan');
     const [a, b] = z.area.points as [Pt, Pt];
     const wide = String(Math.floor(z.area.radius / 8) * 8);

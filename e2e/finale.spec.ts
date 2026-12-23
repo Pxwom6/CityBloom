@@ -244,7 +244,7 @@ test('finale: a map from the editor, a city on it, and the phase-2 tools through
   // Zones, with Shift-click filling each block.
   await page.getByTestId('tool-zone').click();
   const fill = async (zone: string, spots: [number, number][]) => {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     for (const [x, z] of spots) {
       const p = await at(page, x, z);
       await page.mouse.move(p.x, p.y, { steps: 2 });

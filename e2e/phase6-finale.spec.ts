@@ -440,7 +440,7 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   expect(await arrow(page, 'homes')).toBe('tool-zone');
   await page.getByTestId('tool-zone').click();
   const fill = async (zone: string, spots: [number, number][]) => {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     for (const [x, z] of spots) {
       const p = await screenAt(page, x, z);
       expect(p.onMap, `(${x}, ${z}) under the interface`).toBe(true);
@@ -1553,7 +1553,7 @@ async function mouseTown(page: Page, streets: number[]) {
   await page.getByTestId('tool-select').click();
   await page.getByTestId('tool-zone').click();
   const fill = async (zone: string, spots: [number, number][]) => {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     for (const [x, z] of spots) {
       const p = await screenAt(page, x, z);
       if (!p.onMap) continue;
@@ -1862,7 +1862,7 @@ async function challengeCity(page: Page): Promise<number> {
   await page.getByTestId('tool-select').click();
   await page.getByTestId('tool-zone').click();
   const fill = async (zone: string, spots: [number, number][]) => {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     for (const [x, z] of spots) {
       const p = await screenAt(page, x, z);
       if (!p.onMap) continue;

@@ -55,6 +55,7 @@ const recipe: Recipe = {
 
     // The yard.
     { p: 'heap', at: [-5.75, 0, -6], o: { w: 3.5, d: 4, h: 1.75 } },
+    { p: 'crates', at: [-6.6, 0, -10.6], o: { n: 3, size: 1 } },
     { p: 'tank', at: [-5.75, 0, 9.75], o: { r: 1.5, h: 4, hoops: 1, hoop: 'awning' } },
     { p: 'crates', at: [1, 0, 9.5], o: { n: 5, size: 1 } },
     { p: 'barrels', at: [6, 0, 9.5], o: { n: 2, skin: 'awning' } },

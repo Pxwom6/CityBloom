@@ -49,7 +49,6 @@ export const RECIPE_LIMITS = {
   side: 48,
   height: 140,
   name: 60,
-  triangles: 6000,
 };
 
 /** Places snap to 5 cm: fine enough to set a window in its bay, coarse enough that pieces meet. */
@@ -123,7 +122,8 @@ export function readRecipe(data: unknown): ReadRecipe {
     const run = (v: unknown): [number, number] | undefined => {
       if (!Array.isArray(v) || v.length !== 2 || !v.every(num)) return undefined;
       const n = Math.min(RECIPE_LIMITS.copies, Math.max(1, Math.round(v[0] as number)));
-      return [n, snap(v[1] as number, SNAP)];
+      const apart = Math.min(RECIPE_LIMITS.side, Math.max(-RECIPE_LIMITS.side, v[1] as number));
+      return [n, snap(apart, SNAP)];
     };
     const [row, up] = [run(u.row), run(u.up)];
     made += (row?.[0] ?? 1) * (up?.[0] ?? 1);

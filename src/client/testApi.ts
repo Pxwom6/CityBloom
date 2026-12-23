@@ -655,6 +655,21 @@ export interface TestApi {
     /** Column by column (repeating): under construction, abandoned, on fire, rubble… */
     states?: { state?: number; progress?: number; fire?: number; variant?: number }[],
   ): void;
+  /**
+   * Dev (new buildings): stand copies of zoned buildings where you like, `at` the middle of each lot
+   * (cells `w`×`d`), fronts turned by `angle` (0 faces +z). `from` keeps several calls' copies apart.
+   */
+  standBuildings(
+    items: {
+      def: string;
+      w: number;
+      d: number;
+      at: { x: number; z: number };
+      angle?: number;
+      variant?: number;
+    }[],
+    from?: number,
+  ): void;
   /** Say that a new version is waiting, as the service worker does; it reloads the page as it is. */
   updateWaiting(): void;
   /** Every big project at every construction stage and finished, in rows from `at` (dev, M17). */
@@ -2216,6 +2231,37 @@ export function installTestApi(game: Game): TestApi {
         }
         z += D + 6;
       }
+      w.applyFrame({ tick: w.stats.tick, stats: w.stats, buildings: { upserts, removed: [] } });
+    },
+    standBuildings: (items, from = 0) => {
+      const w = game.world;
+      const upserts = items.flatMap((it, k): BuildingData[] => {
+        const def = ZONED_DEFS.get(it.def);
+        if (!def) return [];
+        const [W, D] = [it.w * CELL, it.d * CELL];
+        return [
+          {
+            id: 9_100_000 + from + k,
+            def: it.def,
+            zone: def.zone,
+            density: def.density,
+            wealth: def.wealth,
+            level: def.level,
+            x: it.at.x,
+            z: it.at.z,
+            y: seat(it.at.x - W / 2, it.at.z - D / 2, W, D),
+            angle: it.angle ?? 0,
+            side: 1,
+            w: it.w,
+            d: it.d,
+            state: 1,
+            progress: 1,
+            variant: it.variant ?? 0,
+            flags: 0,
+            fire: 0,
+          },
+        ];
+      });
       w.applyFrame({ tick: w.stats.tick, stats: w.stats, buildings: { upserts, removed: [] } });
     },
     showCivics: (items, at, width) => {

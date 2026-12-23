@@ -136,7 +136,7 @@ export const airUnit = piece({
       loft4(t, [-x, x, -z, z], [-x + 0.1, x - 0.1, -z + 0.1, z - 0.1], 0, o.h),
     );
     if (o.fan)
-      m.part('fan', 'glass', (t) =>
+      m.part('fan_grille', 'glass', (t) =>
         cap(
           t,
           ngon(8, Math.min(x, z) * 0.62).map(([a, b]) => [a, o.h + 0.05, b] as V3),

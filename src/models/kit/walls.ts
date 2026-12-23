@@ -1,6 +1,7 @@
 import type { Role } from '../spec';
 import {
   box,
+  cap,
   offset,
   plan,
   prismY,
@@ -55,12 +56,23 @@ export const block = piece({
     ...shape,
     h: size('Height', 3, 0.25, 90),
     skin: pick('Colour', WALL_SKINS, 'wall'),
+    top: pick('On top', ['wall', 'paving', 'metal', 'grass', 'wood'], 'wall'),
   },
   build(o, m) {
+    const bare = o.top === 'wall';
     m.part(o.skin === 'wall_alt' ? 'wall_alt' : 'wall', o.skin, (t) => {
-      if (o.corner === 'square') box(t, -o.w / 2, o.w / 2, 0, o.h, -o.d / 2, o.d / 2);
-      else prismY(t, outline(o), 0, o.h);
+      if (o.corner === 'square') box(t, -o.w / 2, o.w / 2, 0, o.h, -o.d / 2, o.d / 2, bare ? [] : ['y+']);
+      else prismY(t, outline(o), 0, o.h, bare ? {} : { open: 'end' });
     });
+    // A flat roof or a terrace: the same face, in a colour of its own.
+    if (!bare)
+      m.part(o.top === 'grass' ? 'roof_garden' : 'roof_deck', o.top as Role, (t) =>
+        cap(
+          t,
+          outline(o).map(([x, z]): V3 => [x, o.h, z]),
+          [0, 1, 0],
+        ),
+      );
   },
 });
 
@@ -125,24 +137,17 @@ export const stepGable = piece({
   build(o, m) {
     const step = o.h / o.steps;
     const top = o.w * 0.28;
-    for (let k = 0; k < o.steps; k++) {
-      const w = o.w - ((o.w - top) * k) / (o.steps - 1);
-      const lid = 0.18;
-      m.part('gable', o.skin, (t) =>
-        box(t, -w / 2, w / 2, k * step, (k + 1) * step - lid, -o.d / 2, o.d / 2, ['y-', 'y+']),
-      );
-      m.part('coping', o.coping, (t) =>
-        box(
-          t,
-          -w / 2 - 0.12,
-          w / 2 + 0.12,
-          (k + 1) * step - lid,
-          (k + 1) * step,
-          -o.d / 2 - 0.12,
-          o.d / 2 + 0.12,
-        ),
-      );
-    }
+    const lid = 0.18;
+    const half = (k: number) => (o.w - ((o.w - top) * k) / (o.steps - 1)) / 2;
+    // All the steps in one part: whole, they are tall enough to stay on the skyline.
+    m.part('gable', o.skin, (t) => {
+      for (let k = 0; k < o.steps; k++)
+        box(t, -half(k), half(k), k * step, (k + 1) * step - lid, -o.d / 2, o.d / 2, ['y-', 'y+']);
+    });
+    m.part('coping', o.coping, (t) => {
+      const [y, z] = [(k: number) => (k + 1) * step, o.d / 2 + 0.12];
+      for (let k = 0; k < o.steps; k++) box(t, -half(k) - 0.12, half(k) + 0.12, y(k) - lid, y(k), -z, z);
+    });
   },
 });
 

@@ -53,7 +53,7 @@ try {
     port++;
     const server = spawn(
       'npx',
-      ['vite', 'preview', '--outDir', dist, '--port', String(port), '--strictPort'],
+      ['vite', 'preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', '127.0.0.1'],
       {
         stdio: 'ignore',
         detached: true,
@@ -61,7 +61,7 @@ try {
     );
     try {
       for (let k = 0; k < 60; k++) {
-        const up = await fetch(`http://localhost:${port}/`).then(
+        const up = await fetch(`http://127.0.0.1:${port}/`).then(
           (r) => r.ok,
           () => false,
         );
@@ -77,7 +77,7 @@ try {
         localStorage.setItem('citybloom.settings', JSON.stringify({ tips: false, graphicsChecked: true })),
       );
       // The map editor's flat, empty land: nothing in front of the building.
-      await page.goto(`http://localhost:${port}/?editor=new&flat=1&seed=models&preset=lakes&name=Studio`);
+      await page.goto(`http://127.0.0.1:${port}/?editor=new&flat=1&seed=models&preset=lakes&name=Studio`);
       await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
       await page.waitForTimeout(2500); // the loading screen's fade
       await page.addStyleTag({ content: '#ui { display: none !important; }' });
@@ -115,7 +115,7 @@ try {
             console.log(`${label}: no design ${id}`);
             continue;
           }
-          const tall = { R2: 46, C2: 62, I1: 19, I2: 24 }[id.slice(0, 2)] ?? 10;
+          const tall = { R2: 56, C2: 62, I1: 19, I2: 24 }[id.slice(0, 2)] ?? 10;
           const reach = Math.hypot(at.w, at.d) * 0.75 + tall * 0.95;
           for (const v of views.filter((x) => VIEWS[x].hour === hour)) {
             const o = VIEWS[v];

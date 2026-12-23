@@ -7,14 +7,14 @@ import { ZONE_C, ZONE_I, ZONE_R } from '../../data/zones';
 import type { Sim } from '../sim';
 import { BState, accessOf, type Building } from '../world/buildings';
 import { civicOnline } from '../world/civic';
-import { Dijkstra, routeBetween, type Leg, type RoadGraph } from './graph';
-import { segSpeed } from './vehicles';
+import { Dijkstra, type Leg, type RoadGraph } from './graph';
 import {
   FlowAccumulator,
   TripReservoir,
   applyVolumes,
   congestedEdgeCosts,
   legsThroughTree,
+  shownRoute,
   type TripSample,
 } from './traffic';
 import { busShare, busTime, busTraffic, stopsNearNodes } from './transit';
@@ -197,9 +197,12 @@ export class MatchRound {
         };
     if (!o.list.length) return;
     // Free buses where people live (the city, or their district: M21) make the bus feel quicker.
-    const at = sim.state.net.nodes.get(g.ids[node]!)!;
+    // (Their junction may have gone since the round began, with the last street at it.)
+    const at = sim.state.net.nodes.get(g.ids[node]!);
     const freeRide =
-      this.freeAnywhere && sim.policyAt('freeTransit', at.x, at.z) ? POLICY_EFFECTS.freeTransitSeconds : 0;
+      at && this.freeAnywhere && sim.policyAt('freeTransit', at.x, at.z)
+        ? POLICY_EFFECTS.freeTransitSeconds
+        : 0;
     // Workers the military took (M34) aren't looking.
     const mil = this.military.taken;
     const enlisted = (e: Origin['list'][number]) => mil.get(e.b.id) ?? 0;
@@ -703,7 +706,7 @@ function runFreight(
       flows.addSegment(l.acc?.seg ?? -1, units);
       const acc = l.acc;
       trips.offer(units, () => {
-        const legs = acc ? routeBetween(g, sim.net, acc, outside, (sg) => segSpeed(sim, sg)) : null;
+        const legs = acc ? shownRoute(sim, g, acc, outside) : null;
         return legs?.length ? { from: l.id, to: 0, purpose: 'export', legs, weight: units } : null;
       });
     }
@@ -861,7 +864,7 @@ function crossTrip(
     ferry: last ? 'off' : 'to',
   };
   if (g.hasOneWay && from && to && way.some((l) => sim.state.net.segments.get(l.seg)?.oneway)) {
-    const home = routeBetween(g, sim.net, to, from, (seg) => segSpeed(sim, seg));
+    const home = shownRoute(sim, g, to, from);
     if (home?.length) sample.back = home;
   }
   return sample;
@@ -883,7 +886,7 @@ function trip(
   const from = accessOf(sim, b);
   const to = accessOf(sim, a);
   if (g.hasOneWay && from && to && legs.some((l) => sim.state.net.segments.get(l.seg)?.oneway)) {
-    const home = routeBetween(g, sim.net, from, to, (seg) => segSpeed(sim, seg));
+    const home = shownRoute(sim, g, from, to);
     if (home?.length) sample.back = home;
   }
   return sample;

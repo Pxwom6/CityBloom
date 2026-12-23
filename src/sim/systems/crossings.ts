@@ -330,8 +330,10 @@ export class Crossings {
   /** Near enough to a pier to walk to it, or from it? */
   walkable(a: number, b: number): number | null {
     const { nodes } = this.sim.state.net;
-    const p = nodes.get(this.g.ids[a]!)!;
-    const q = nodes.get(this.g.ids[b]!)!;
+    const p = nodes.get(this.g.ids[a]!);
+    const q = nodes.get(this.g.ids[b]!);
+    // (A junction gone since the round began, with the last street at it.)
+    if (!p || !q) return null;
     const d = DMath.hypot(p.x - q.x, p.z - q.z);
     return d <= TRANSIT.walkRadius * FERRY.walkFactor ? (d * 1.3) / TRANSIT.walkSpeed : null;
   }

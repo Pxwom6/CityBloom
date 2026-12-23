@@ -3,7 +3,8 @@ import { snowFactor } from '../../data/climate';
 import { ROAD_TYPES, isRail } from '../../data/roads';
 import type { Sim } from '../sim';
 import { hourOfDay } from '../time';
-import type { Dijkstra, Leg, RoadGraph } from './graph';
+import { routeBetween, type Dijkstra, type Leg, type RoadGraph } from './graph';
+import { segSpeed } from './vehicles';
 import { DMath } from '../dmath';
 
 /**
@@ -239,9 +240,46 @@ export function applyVolumes(sim: Sim, next: Map<number, number>): void {
 }
 
 /**
+ * Whether edge k of a graph is still the street it was. A matching round keeps the graph it began with for its
+ * four ticks, and a street built, split or bulldozed between two of them is one that graph knows nothing of.
+ */
+function stands(sim: Sim, g: RoadGraph, k: number): boolean {
+  const s = sim.state.net.segments.get(g.seg[k]!);
+  if (!s) return false;
+  const u = g.ids[g.from[k]!];
+  const v = g.ids[g.to[k]!];
+  return (s.a === u && s.b === v) || (s.a === v && s.b === u);
+}
+
+/**
+ * The quickest way between two places on a round's graph, for a trip that is shown: null where either end is on
+ * a street newer than the graph, and never along one that has gone since.
+ */
+export function shownRoute(
+  sim: Sim,
+  g: RoadGraph,
+  from: { seg: number; s: number },
+  to: { seg: number; s: number },
+): Leg[] | null {
+  for (const { seg } of [from, to]) {
+    const s = sim.state.net.segments.get(seg);
+    if (!s || !g.index.has(s.a) || !g.index.has(s.b)) return null;
+  }
+  return routeBetween(
+    g,
+    sim.net,
+    from,
+    to,
+    (seg) => segSpeed(sim, seg),
+    (k) => (stands(sim, g, k) ? g.cost[k]! : Infinity),
+  );
+}
+
+/**
  * Road legs from a building on (accSeg, s) through the Dijkstra tree to node `dest`, then onto
  * (toSeg, toS). The tree must have been grown from the node the building attaches to. Where the way there
- * crosses water by ferry (City Life) they are the last stretch's alone, from the pier it lands at.
+ * crosses water by ferry (City Life) they are the last stretch's alone, from the pier it lands at. None where a
+ * street on the way has gone since the round began.
  */
 export function legsThroughTree(
   sim: Sim,
@@ -255,6 +293,7 @@ export function legsThroughTree(
   let k = d.pred[dest]!;
   let guard = 0;
   while (k >= 0 && g.seg[k]! >= 0 && guard++ < g.size) {
+    if (!stands(sim, g, k)) return [];
     edges.push(k);
     k = d.pred[g.from[k]!]!;
   }

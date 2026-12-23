@@ -54,3 +54,12 @@ export function cardWide(w: number, scale: number): number {
   const n = Math.max(2, Math.floor(row / least - 0.4));
   return Math.floor(row / (n + 0.4) - GAP);
 }
+
+/** What a card's two lines of words and its edges take of it. */
+const WORDS = 33;
+/** The size of the pictures on cards in so many rows: Safari doesn't work out what is left of a row by itself. */
+export function pictureIn(px: number, s: Pick<Screen, 'foot' | 'scale'>): number {
+  const rows = rowsIn(px, s);
+  const card = (px - s.foot - (TABS + PAD) * s.scale - (rows - 1) * GAP) / rows;
+  return Math.floor(Math.max(40, Math.min(72, card - WORDS * s.scale)));
+}

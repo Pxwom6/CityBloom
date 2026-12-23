@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardWide, rowsIn, trayRoom, type Screen } from '../../src/builder/room';
+import { cardWide, pictureIn, rowsIn, trayRoom, type Screen } from '../../src/builder/room';
 
 /** Phones held upright: with Safari's bars, and from the home screen (its island and home bar). */
 const PHONES: Record<string, Screen> = {
@@ -21,7 +21,13 @@ describe('the tray under the building', () => {
     // As it stands the building has at least half of what there is; pulled up, still a window of its own.
     expect(free - low).toBeGreaterThanOrEqual(free * 0.5 - 1);
     expect(free - high).toBeGreaterThanOrEqual(149);
-    expect(rowsIn(low, s)).toBeGreaterThanOrEqual(1);
+    for (const px of [low, high]) {
+      const rows = rowsIn(px, s);
+      expect(rows).toBeGreaterThanOrEqual(1);
+      // Its pictures and their words fit in the rows: 44 for the tabs, 8 over them, 6 between.
+      const all = 52 * s.scale + rows * (pictureIn(px, s) + 33 * s.scale) + (rows - 1) * 6 + s.foot;
+      expect(all).toBeLessThanOrEqual(px + 1);
+    }
   });
 
   it('cuts the last card on the screen, so there are plainly more', () => {

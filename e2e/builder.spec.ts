@@ -110,6 +110,16 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
           '.bld-tile',
           (t) => new Set(t.map((x) => Math.round(x.getBoundingClientRect().top))).size,
         );
+      // (Its picture inside each card, over its words: WebKit works out heights another way.)
+      const out = await page.$$eval('.bld-tile', (all) =>
+        all.flatMap((t) => {
+          const [card, picture, words] = [t, t.children[0]!, t.children[1]!].map((e) =>
+            e.getBoundingClientRect(),
+          );
+          return picture!.top < card!.top || picture!.bottom > words!.top + 1 ? [t.textContent] : [];
+        }),
+      );
+      expect(out).toEqual([]);
       if (orient === 'portrait') {
         const was = await rows();
         const g = (await page.getByTestId('builder-grip').boundingBox())!;

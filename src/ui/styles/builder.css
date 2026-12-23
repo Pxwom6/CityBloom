@@ -489,10 +489,8 @@
   padding: 2px 3px 3px;
 }
 .bld-desk[data-shape='tall'] .bld-tile canvas {
-  width: auto;
-  height: 100%;
-  max-height: 72px;
-  aspect-ratio: 1;
+  width: var(--picture, 72px);
+  height: var(--picture, 72px);
 }
 .bld-tile {
   touch-action: inherit;

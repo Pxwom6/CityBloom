@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { asItStands } from '../../builder/stands';
 import { fromCode } from '../../builder/code';
-import { cardWide, rowsIn, trayRoom, type Screen } from '../../builder/room';
+import { cardWide, pictureIn, rowsIn, trayRoom, type Screen } from '../../builder/room';
 import { fromText } from '../../builder/text';
 import { surprise } from '../../builder/surprise';
 import { readDesignFile, unpackRecipes } from '../../models/kit/pack';
@@ -122,6 +122,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
       const px = tray === undefined ? (studio.roomy ? high : low) : Math.min(high, Math.max(low, tray));
       el.style.setProperty('--under', `${px}px`);
       el.style.setProperty('--rows', String(rowsIn(px, room)));
+      el.style.setProperty('--picture', `${pictureIn(px, room)}px`);
       el.style.setProperty('--card', `${cardWide(w, room.scale)}px`);
       return [low, high];
     };

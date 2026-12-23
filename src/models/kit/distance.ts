@@ -376,11 +376,27 @@ const flat = (sides: number, from: number, r: number, y: number): P2[] =>
     return [c * r, s * r + y];
   });
 
+/** What stands in for some of a piece's parts from a few hundred metres off, where most of a building stays as it is. */
+const FAR: Record<string, { parts: string; make: (o: Settings) => Make }> = {
+  // A row of pots as one low block of their colour: a terrace is told by them.
+  flat_stack: {
+    parts: 'chimney_pot',
+    make: (o) => (m) =>
+      m.part('pots', role(o, 'pot'), (t) => {
+        const [x, y] = [n(o, 'w') / 2 - n(o, 'w') / (4 * n(o, 'pots')), n(o, 'h')];
+        box(t, -x, x, y, y + 0.42, -0.13, 0.13, ['y-']);
+      }),
+  },
+};
+
 /** The pieces with a stand-in on the skyline (the tests: every one of them is in the kit). */
 export const STAND_INS: readonly string[] = Object.keys(SKYLINE);
 
 /** Lit glass is the same pane at every distance, so a window that is lit stays lit as the camera goes. */
 const isGlass = (p: KitPart) => p.role === 'glass' || p.role === 'shop_glass';
+
+/** The versions a part is drawn in, less one. */
+const without = (p: KitPart, level: number) => (p.on ?? TRI_NEAR | TRI_FAR | TRI_SKY) & ~level;
 
 /** A recipe's parts for every distance: those of its file, and what stands in for some of them far off. */
 export function levelParts(r: Recipe): KitPart[] {
@@ -391,12 +407,19 @@ export function levelParts(r: Recipe): KitPart[] {
     const o = readSettings(piece, u.o);
     const from = m.parts.length;
     makeUse(m, u, () => piece.build(o, m));
+    const plain = FAR[u.p];
+    if (plain && m.parts.slice(from).some((p) => p.name === plain.parts)) {
+      for (const p of m.parts.slice(from)) if (p.name === plain.parts) p.on = without(p, TRI_FAR);
+      m.only(TRI_FAR, () => makeUse(m, u, plain.make(o)), true);
+    }
     const standIn = SKYLINE[u.p]?.(o, u, r) ?? 'itself';
     if (standIn === 'itself') continue;
     const mine = m.parts.length;
-    for (const p of m.parts.slice(from))
-      if (!isGlass(p)) p.on = (p.on ?? TRI_NEAR | TRI_FAR | TRI_SKY) & ~TRI_SKY;
-    if (standIn === 'nothing') continue;
+    for (const p of m.parts.slice(from)) if (!isGlass(p)) p.on = without(p, TRI_SKY);
+    if (standIn === 'nothing') {
+      for (const p of m.parts.slice(from)) if (!isGlass(p)) p.room = true;
+      continue;
+    }
     m.only(TRI_SKY, () => makeUse(m, u, standIn));
     const made = m.parts.splice(mine).filter((p) => !isGlass(p));
     m.parts.push(...made);

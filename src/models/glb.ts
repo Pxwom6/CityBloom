@@ -32,6 +32,8 @@ export interface GlbPart {
   on?: number;
   /** It stays in those however small it is (a shop's giant fruit). */
   sure?: number;
+  /** Not on the skyline, but there may be room for it (`BakeOptions.skyline`). */
+  room?: boolean;
 }
 
 export interface GlbFile {

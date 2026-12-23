@@ -336,6 +336,12 @@ export interface BakeReport {
   triangles: number;
 }
 
+const LEVELS = [
+  [0, TRI_NEAR],
+  [1, TRI_FAR],
+  [2, TRI_SKY],
+] as const;
+
 /** Is a part drawn in a version (`TRI_NEAR`, `TRI_FAR`, `TRI_SKY`)? */
 const drawnIn = (p: GlbPart, level: number) => p.on === undefined || (p.on & level) !== 0;
 
@@ -347,6 +353,10 @@ export interface BakeOptions {
    * the parts that show least for what they cost are left out, its fittings before what gives it its shape.
    */
   skyline?: number;
+  /** Leave the thin edges of a part's boards and steps out of its distant versions (a kit building). */
+  plain?: boolean;
+  /** Filled with each part's triangles near, far and on the skyline, and its surface (dev tools). */
+  tally?: Map<GlbPart, [near: number, far: number, sky: number, area: number]>;
 }
 
 /**
@@ -394,6 +404,107 @@ function outlineParts(
     for (const v of views) for (const c of cells(best, v)) seen[v].add(c);
   }
 }
+
+/**
+ * What a triangle of a kit building must show for itself in the distant versions (m² of the flat face it is part
+ * of). The edge of a shutter, the riser of a course of tiles or the top of a post takes as many as a window does,
+ * for less than a pixel.
+ */
+const WORTH = 0.1;
+/** … and on the skyline, where a pixel is a good part of that; not of what lights at night or makes its outline. */
+const WORTH_SKY = 1;
+const STAYS = new Set(['glass', 'shop_glass', 'wall', 'wall_alt', 'roof']);
+
+/** Per triangle of a part: the versions (`TRI_FAR`, `TRI_SKY`) it is left out of, for its face shows too little. */
+function littleFaces(tris: ArrayLike<number>, stays: boolean): Uint8Array | null {
+  const n = tris.length / 9;
+  const faces = new Map<string, { area: number; of: number[] }>();
+  for (let t = 0; t < n; t++) {
+    const a = t * 9;
+    const u = [0, 1, 2].map((k) => tris[a + 3 + k]! - tris[a + k]!) as V;
+    const v = [0, 1, 2].map((k) => tris[a + 6 + k]! - tris[a + k]!) as V;
+    const c: V = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const l = hypot(...c);
+    if (l < 1e-9) continue;
+    const d = (c[0] * tris[a]! + c[1] * tris[a + 1]! + c[2] * tris[a + 2]!) / l;
+    const key = `${c.map((x) => Math.round((x / l) * 200)).join(',')}|${Math.round(d * 200)}`;
+    let f = faces.get(key);
+    if (!f) faces.set(key, (f = { area: 0, of: [] }));
+    f.area += l / 2;
+    f.of.push(t);
+  }
+  let out: Uint8Array | null = null;
+  for (const [level, least] of [
+    [TRI_FAR, WORTH],
+    [TRI_SKY, stays ? WORTH : WORTH_SKY],
+  ] as const)
+    for (const f of faces.values()) {
+      if (f.area / f.of.length >= least) continue;
+      out ??= new Uint8Array(n);
+      for (const t of f.of) out[t]! |= level;
+    }
+  return out;
+}
+type V = [number, number, number];
+
+/** A lawn's green, as a part's colour is given. */
+const GRASS = [0.1, 0.25, 0.03] as const;
+
+type Colour = readonly [number, number, number];
+/** How differently two colours look (0 to about 1.7). */
+const apart = (a: Colour, b: Colour) =>
+  hypot(
+    Math.sqrt(a[0]) - Math.sqrt(b[0]),
+    Math.sqrt(a[1]) - Math.sqrt(b[1]),
+    Math.sqrt(a[2]) - Math.sqrt(b[2]),
+  );
+
+/** … and one from the nearest of those around it. */
+const tellsApart = (c: Colour, around: readonly Colour[]) => Math.min(...around.map((a) => apart(a, c)));
+
+/** The colours of the largest of a building's walls and roofs. */
+function mainColours(src: readonly GlbPart[], areas: readonly number[]): Colour[] {
+  return (['wall', 'roof'] as const).flatMap((m) => {
+    let most = -1;
+    src.forEach((p, pi) => {
+      if (p.material === m && (most < 0 || areas[pi]! > areas[most]!)) most = pi;
+    });
+    return most < 0 ? [] : [src[most]!.color];
+  });
+}
+
+/** The parts that tell most from the colours around them for each triangle (`cost`; 0: not one of them), kind by kind. */
+function tellingParts(
+  parts: readonly { kind: string; colour: Colour; area: number; cost: number }[],
+  around: readonly Colour[],
+  spare: number,
+): number[] {
+  const kinds = new Map<string, { of: number[]; cost: number; tells: number }>();
+  parts.forEach((p, pi) => {
+    if (!p.cost) return;
+    let k = kinds.get(p.kind);
+    if (!k) kinds.set(p.kind, (k = { of: [], cost: 0, tells: 0 }));
+    k.of.push(pi);
+    k.cost += p.cost;
+    k.tells += p.area * tellsApart(p.colour, around);
+  });
+  const out: number[] = [];
+  for (const [, k] of [...kinds].sort(
+    ([a, x], [b, y]) => y.tells / y.cost - x.tells / x.cost || (a < b ? -1 : 1),
+  )) {
+    if (k.cost > spare || k.tells / k.cost < TELLS_SKY) continue;
+    out.push(...k.of);
+    spare -= k.cost;
+  }
+  return out;
+}
+/** … and at least this much for each (m² times how far apart the colours are). */
+const TELLS = 0.1;
+/** … and on the skyline, where a building's budget settles the rest: a cornice, a band of white. */
+const TELLS_SKY = 0.05;
+/** … and a field of colour that tells this much for each has a place before the rest is weighed. */
+const TELLS_MOST = 0.3;
+const FIELDS = new Set(['grass', 'paving', 'asphalt', 'water']);
 
 export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOptions = {}): BakedModel {
   const t = report.target;
@@ -549,6 +660,13 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     return oriented[pi]!.closed ? a / 2 : a;
   });
   // What each part is, and whether the far and the skyline versions keep it.
+  // How much a kit building's small parts tell for each triangle: a red flower box as much as a window does.
+  const around = options.plain ? [...mainColours(src, areas), GRASS] : [];
+  const tells = (p: GlbPart, pi: number) =>
+    options.plain ? (areas[pi]! * tellsApart(p.color, around)) / (p.tris.length / 9) : 0;
+  const edges = src.map((p) =>
+    options.plain && !p.sure ? littleFaces(p.tris, STAYS.has(p.material)) : null,
+  );
   const info = src.map((p, pi) => {
     const b = boxes[pi]!;
     const ext = [b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]] as const;
@@ -558,13 +676,17 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     const second = Math.min(boxSecond, areas[pi]! / Math.max(largest, 1e-6));
     const ground = onGround(p, b);
     const u = unitOf.get(original.get(p)!) ?? 0;
-    const fitting = FAR_DROP.test(p.name) || p.path.some((n) => FAR_DROP.test(n));
+    // (A kit building's courses of tiles are a third of what tells its roof.)
+    const fitting =
+      (FAR_DROP.test(p.name) && !(options.plain && p.name === 'tile')) ||
+      p.path.some((n) => FAR_DROP.test(n));
     // A window's frame stays in the distant versions as its outward face, or the wall would
     // read darker (a brick tenement's white frames are a quarter of its brightness).
     const frame = p.name === 'window_frame' && solid[pi]!;
     const keeps = (level: number, k: typeof FAR_KEEP) =>
       drawnIn(p, level) &&
       (((p.sure ?? 0) & level) !== 0 ||
+        (level === TRI_FAR && !ground && tells(p, pi) >= TELLS) ||
         (u > 0 || frame
           ? second >= k.pane
           : ground
@@ -607,6 +729,16 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   const lift = groundLift(kept);
   /** Triangles each part has on the skyline. */
   const skyOf = src.map(() => 0);
+  /** Parts drawn there with all their little faces: they fill its outline. */
+  const outlined = new Set<number>();
+  const standing = src.reduce(
+    (sum, _, pi) => (info[pi]!.keep[1] && !info[pi]!.ground ? sum + areas[pi]! : sum),
+    0,
+  );
+  src.forEach((_, pi) => {
+    if (areas[pi]! > standing / 6) outlined.add(pi);
+  });
+  const farOf = src.map(() => 0);
   const emit = (p: GlbPart, pi: number) => {
     const r = ROLE_INDEX.get(p.material) ?? 0;
     colors[r] ??= p.color;
@@ -615,6 +747,8 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     // Which way a pane faces: its thinnest direction.
     const thin = ext[0] <= ext[1] && ext[0] <= ext[2] ? 0 : ext[2] <= ext[1] ? 2 : 1;
     const driven = DRIVEN_GROUPS.findIndex((g) => under(p, g)) + 1;
+    const tally = options.tally && (options.tally.get(p) ?? [0, 0, 0, areas[pi]!]);
+    if (tally) options.tally!.set(p, tally);
     const put = (v: ArrayLike<number>, at: number, f: number, un: number) => {
       for (let k = 0; k < 9; k++) pos.push(v[at + k]! + (k % 3 === 1 && ground ? lift : 0));
       role.push(r);
@@ -622,8 +756,11 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       flags.push(f);
       unit.push(un);
       if (f & TRI_SKY) skyOf[pi]!++;
+      if (f & TRI_FAR) farOf[pi]!++;
+      if (tally) for (const [k, l] of LEVELS) if (f & l) tally[k]++;
     };
     const near = drawnIn(p, TRI_NEAR);
+    const edge = edges[pi];
     // The solid boxes that could hide any of its faces: those it touches.
     const mine = boxes[pi]!;
     const over: number[] = [];
@@ -698,8 +835,8 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
         const pane =
           frame || (u > 0 && solid[pi] && unitKinds[u - 1] !== UNIT_GLOW && ext[thin]! <= PANE_DEPTH);
         if ((!pane || Math.abs(nThin) > 0.7) && (!ground || ny > 0.5)) {
-          if (farPart && !covered[1]) f |= TRI_FAR;
-          if (skyPart && !covered[2]) f |= TRI_SKY;
+          if (farPart && !covered[1] && !(edge && edge[i / 9]! & TRI_FAR)) f |= TRI_FAR;
+          if (skyPart && !covered[2] && !(edge && !outlined.has(pi) && edge[i / 9]! & TRI_SKY)) f |= TRI_SKY;
         }
       }
       if (!f) continue;
@@ -774,9 +911,13 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   // (Made again after each change: a part gone may uncover a face of another, or leave what it carried behind.)
   const again = () => {
     for (const list of [pos, role, group, flags, unit]) list.length = 0;
+    options.tally?.clear();
     skyOf.fill(0);
+    farOf.fill(0);
     src.forEach(emit);
   };
+  /** What it can't do without there. */
+  const fixed = new Set<number>();
   if (options.skyline !== undefined && skyline() > options.skyline) {
     // Over its budget: the parts that show least for what they cost go first. Fittings before what gives it its
     // shape, that before its lights; never the largest of its walls, the largest of its roofs, or what is tallest,
@@ -820,6 +961,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       if (far >= 0 && out(far) > Math.max(...kept.filter((pi) => pi >= 0).map(out)) + 0.5) kept.push(far);
     }
     const turn = (pi: number) => (info[pi]!.u > 0 ? 2 : shape(src[pi]!, pi) ? 1 : 0);
+    for (const pi of kept) fixed.add(pi);
     const least = src.flatMap((_, pi) => (skyOf[pi] && !kept.includes(pi) ? [pi] : []));
     least.sort((a, b) => turn(a) - turn(b) || areas[a]! / skyOf[a]! - areas[b]! / skyOf[b]! || a - b);
     const gone: [part: number, cost: number][] = [];
@@ -848,17 +990,132 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     const back = outlineParts(
       boxes,
       src.map((p, pi) =>
-        skyOf[pi]
+        skyOf[pi] === p.tris.length / 9
           ? 0
           : drawnIn(p, TRI_SKY) && info[pi]!.u === 0 && !info[pi]!.fitting
-            ? p.tris.length / 9
-            : -1,
+            ? p.tris.length / 9 - skyOf[pi]!
+            : skyOf[pi]
+              ? 0
+              : -1,
       ),
       src.map((_, pi) => info[pi]!.ground),
       options.skyline - skyline(),
     );
-    for (const pi of back) info[pi]!.keep[1] = true;
+    for (const pi of back) {
+      info[pi]!.keep[1] = true;
+      outlined.add(pi);
+      fixed.add(pi);
+    }
     if (back.length) again();
+  }
+
+  if (options.skyline !== undefined && options.plain) {
+    // What costs next to nothing for all it tells (a path, a roof's deck) has a place, whatever has to make room.
+    const worth = (pi: number) =>
+      (areas[pi]! / Math.max(1, skyOf[pi]!)) *
+      Math.max(info[pi]!.u > 0 ? 0 : 0.3, tellsApart(src[pi]!.color, around));
+    const most = src.flatMap((p, pi) =>
+      !skyOf[pi] && FIELDS.has(p.material) && drawnIn(p, TRI_SKY) && tells(p, pi) >= TELLS_MOST ? [pi] : [],
+    );
+    most.sort((a, b) => tells(src[b]!, b) - tells(src[a]!, a) || a - b);
+    const least = src.flatMap((_, pi) => (skyOf[pi] && !fixed.has(pi) ? [pi] : []));
+    least.sort((a, b) => worth(a) - worth(b) || a - b);
+    let spare = options.skyline - skyline();
+    for (const pi of most) {
+      const cost = src[pi]!.tris.length / 9;
+      const out: number[] = [];
+      let room = spare;
+      for (const o of least) {
+        if (room >= cost || worth(o) * 2 > tells(src[pi]!, pi)) break;
+        out.push(o);
+        room += skyOf[o]!;
+      }
+      if (room < cost) continue;
+      least.splice(0, out.length);
+      for (const o of out) info[o]!.keep[1] = false;
+      info[pi]!.keep[1] = true;
+      spare = room - cost;
+    }
+    if (most.length) again();
+  }
+
+  if (options.skyline !== undefined && skyline() < options.skyline) {
+    // And then to what tells it at a glance from its wall and its roof, all of a kind together or none: its small
+    // windows, the white round them, a cornice, a coloured door.
+    // (Its windows first: they light at night. The white round a window only where its glass is there.)
+    const homes = new Set<number>();
+    for (const glass of [true, false]) {
+      const back = tellingParts(
+        src.map((p, pi) => {
+          const { keep, u, ext } = info[pi]!;
+          const home = file.nodes[p.node]?.parent ?? -1;
+          const card = p.name === 'window_card';
+          const may =
+            !skyOf[pi] &&
+            keep[0] === true &&
+            (glass ? u > 0 && drawnIn(p, TRI_SKY) : u === 0 && (drawnIn(p, TRI_SKY) || !!p.room)) &&
+            (!card || homes.has(home));
+          const faces =
+            ext[0] < ext[2]
+              ? boxes[pi]!.min[0] > 0
+                ? 'right'
+                : 'left'
+              : boxes[pi]!.min[2] > 0
+                ? 'back'
+                : 'front';
+          return {
+            kind: `${p.name}|${p.material}|${u || card ? faces : ''}`,
+            colour: p.color,
+            area: areas[pi]! * (card ? 0.4 : 1),
+            cost: may ? farOf[pi]! : 0,
+          };
+        }),
+        // (Glass is set in a wall, whatever the colour of the roof.)
+        glass ? around.slice(0, 1) : around,
+        Math.floor(options.skyline) - skyline(),
+      );
+      for (const pi of back) info[pi]!.keep[1] = true;
+      if (back.length) again();
+      src.forEach((p, pi) => {
+        if (info[pi]!.u > 0 && skyOf[pi]) homes.add(file.nodes[p.node]?.parent ?? -1);
+      });
+      homes.delete(-1);
+    }
+  }
+
+  if (options.skyline !== undefined) {
+    // What is left with nothing within a metre of it gets what it stood on back, or goes with it: no hat of a water
+    // tank over a tank that went.
+    const within = (a: number, b: number, d: number) =>
+      [0, 1, 2].every(
+        (k) => boxes[a]!.min[k]! < boxes[b]!.max[k]! + d && boxes[a]!.max[k]! > boxes[b]!.min[k]! - d,
+      );
+    for (let pass = 0; pass < 3; pass++) {
+      let changed = false;
+      let spare = options.skyline - skyline();
+      src.forEach((_, pi) => {
+        if (!skyOf[pi] || boxes[pi]!.min[1] < 1) return;
+        if (src.some((__, o) => o !== pi && skyOf[o]! > 0 && within(pi, o, 1))) return;
+        const under = src
+          .flatMap((p, o) =>
+            o !== pi &&
+            farOf[o]! > 0 &&
+            drawnIn(p, TRI_SKY) &&
+            boxes[o]!.min[1] < boxes[pi]!.min[1] &&
+            within(pi, o, 0.2)
+              ? [o]
+              : [],
+          )
+          .sort((a, b) => areas[b]! - areas[a]!)[0];
+        if (under !== undefined && !info[under]!.keep[1] && farOf[under]! <= spare) {
+          info[under]!.keep[1] = true;
+          spare -= farOf[under]!;
+        } else info[pi]!.keep[1] = false;
+        changed = true;
+      });
+      if (!changed) break;
+      again();
+    }
   }
 
   // Weld equal corners so the shipped data is small; normals are rebuilt from the winding.

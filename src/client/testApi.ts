@@ -736,8 +736,15 @@ export interface TestApi {
     sky: number;
     trees: number;
   }[];
-  /** Dev (phase 3): every hand-made design loaded, with the footprint it was accepted at (m). */
-  getHandDesigns(): { id: string; kind: 'zoned' | 'civic' | 'annex'; def: string; w: number; d: number }[];
+  /** Dev (phase 3): every hand-made design loaded, with the footprint it was accepted at (m) and its triangles. */
+  getHandDesigns(): {
+    id: string;
+    kind: 'zoned' | 'civic' | 'annex';
+    def: string;
+    w: number;
+    d: number;
+    triangles: number;
+  }[];
   /** A civic building's site, in metres. */
   civicSize(def: string): { w: number; d: number };
   /**
@@ -2427,7 +2434,9 @@ export function installTestApi(game: Game): TestApi {
       });
     },
     getHandDesigns: () =>
-      handmade.list().map((m) => ({ id: m.id, kind: m.kind, def: m.def, w: m.w, d: m.d })),
+      handmade
+        .list()
+        .map((m) => ({ id: m.id, kind: m.kind, def: m.def, w: m.w, d: m.d, triangles: m.counts.file })),
     civicSize: (def) => ({ w: CIVIC.get(def)?.w ?? 0, d: CIVIC.get(def)?.d ?? 0 }),
     loadWarModels: async () => {
       const got = await loadWarModels();

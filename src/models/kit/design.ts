@@ -1,4 +1,4 @@
-import { bakeModel, type BakedModel, type BakeReport } from '../bake';
+import { bakeModel, type BakedModel, type BakeOptions, type BakeReport } from '../bake';
 import { TRI_NEAR } from '../baked';
 import type { GlbFile, GlbPart } from '../glb';
 import { normaliseName } from '../parts';
@@ -21,6 +21,8 @@ export interface DesignInfo {
   design: number;
   /** The most triangles its skyline may have; as many as it likes when left out. */
   skyline?: number;
+  /** As `BakeOptions.tally`. */
+  tally?: BakeOptions['tally'];
 }
 
 export function makeDesign(r: Recipe, info: DesignInfo): BakedModel {
@@ -36,7 +38,7 @@ export function makeDesign(r: Recipe, info: DesignInfo): BakedModel {
       0,
     ),
   };
-  return bakeModel(file, report, { skyline: info.skyline });
+  return bakeModel(file, report, { skyline: info.skyline, plain: true, tally: info.tally });
 }
 
 /** A recipe's parts as the reader of model files gives them (`parseGlb(recipeGlb(r))`). */
@@ -68,6 +70,7 @@ export function kitFile(r: Recipe, made: readonly KitPart[]): GlbFile {
       tris,
       ...(p.on === undefined ? {} : { on: p.on }),
       ...(p.sure ? { sure: p.sure } : {}),
+      ...(p.room ? { room: true } : {}),
     });
   }
   return {

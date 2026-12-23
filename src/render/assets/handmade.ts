@@ -575,12 +575,13 @@ function soupBox(
   z1: number,
   col: Color,
   tag = 0,
+  top = true,
 ): void {
   const q = (a: number[], b: number[], c: number[], d: number[]) => {
     out.tri(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, c[0]!, c[1]!, c[2]!, col, tag, 0);
     out.tri(a[0]!, a[1]!, a[2]!, c[0]!, c[1]!, c[2]!, d[0]!, d[1]!, d[2]!, col, tag, 0);
   };
-  q([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]);
+  if (top) q([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]);
   q([x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]);
   q([x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]);
   q([x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]);
@@ -606,7 +607,7 @@ function patch(
  * The yard behind a shallow hand-made model, from `z0` to the back of the lot (M27): a car park
  * with marked bays and a few cars behind shops and offices, a marked loading yard with crates (or
  * a container) behind industry, a lawn with a path and a shed behind homes. Close up only: the
- * markings, cars and clutter; from further off the surfaces alone.
+ * markings, cars and clutter; from further off the surfaces and the shed, on the skyline the surfaces alone.
  */
 function yard(
   out: Soup,
@@ -615,9 +616,10 @@ function yard(
   z0: number,
   kind: 'R' | 'C' | 'I',
   top: Color,
-  near: boolean,
+  level: number,
   seed: number,
 ): void {
+  const near = level === TRI_NEAR;
   const z1 = D / 2 - 0.5;
   const za = z0 + 0.6;
   if (z1 - za < 3.5) return;
@@ -691,12 +693,13 @@ function yard(
     if (top !== PALETTES.grass && top !== PALETTES.grassRich)
       patch(out, x0, x1, za, z1, y, grass, SURF_GRASS);
     const px = (r() - 0.5) * Math.max(0, W - 6);
+    if (level === TRI_SKY) return;
     patch(out, px - 0.55, px + 0.55, z0, z1 - 1.2, y + 0.01, PALETTES.pave);
-    if (!near) return;
     if (z1 - za >= 5 && W >= 7) {
       const sx = px > 0 ? x0 + 0.4 : x1 - 2.6;
-      soupBox(out, sx, sx + 2.2, y, y + 2.1, z1 - 2.2, z1 - 0.2, PALETTES.wood);
-      soupBox(out, sx - 0.1, sx + 2.3, y + 2.1, y + 2.3, z1 - 2.3, z1 - 0.1, PALETTES.roofs[3]!);
+      soupBox(out, sx, sx + 2.2, y, y + 2.1, z1 - 2.2, z1 - 0.2, PALETTES.wood, 0, near);
+      if (near) soupBox(out, sx - 0.1, sx + 2.3, y + 2.1, y + 2.3, z1 - 2.3, z1 - 0.1, PALETTES.roofs[3]!);
+      else patch(out, sx - 0.1, sx + 2.3, z1 - 2.3, z1 - 0.1, y + 2.3, PALETTES.roofs[3]!);
     }
   }
 }
@@ -992,8 +995,7 @@ export function buildHandModel(
   const level = (flag: number, height?: number): ModelData => {
     const s = new Soup();
     if (o.base) base(s, o.W, o.D, o.base, flag !== TRI_SKY, pits);
-    if (o.base && o.yard && flag !== TRI_SKY)
-      yard(s, o.W, o.D, yardFrom, o.yard, o.base, flag === TRI_NEAR, o.seed);
+    if (o.base && o.yard) yard(s, o.W, o.D, yardFrom, o.yard, o.base, flag, o.seed);
     emit(model, copies, flag, o, s);
     for (const a of inset) emit(a.model, a.copies, flag, { ...o, fill: undefined, reveal: undefined }, s);
     // A generated piece's own distant version at each level (M28).

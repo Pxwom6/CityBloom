@@ -1,9 +1,6 @@
 import type { Recipe } from '../kit/recipe';
 
-/**
- * The ice-cream kiosk: somebody dropped their cone on it. A little hut under a splat of ice cream, the
- * cone upside down on top.
- */
+/** The ice-cream kiosk: a waffle tub with a great swirl of soft ice cream on it, another flavour on every copy. */
 const recipe: Recipe = {
   v: 1,
   id: 'C001-2',
@@ -11,37 +8,30 @@ const recipe: Recipe = {
   w: 8,
   d: 8,
   paint: {
-    wall: 'white',
+    wall: 'blush',
     wall_alt: 'blush',
-    awning: 'blue',
-    sign: 'red',
-    accent: 'tomato',
+    awning: 'red',
+    sign: 'yellow',
+    accent: 'crust',
     door: 'teal',
     wood: 'waffle',
+    metal: 'cocoa',
   },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 8, d: 8, of: 'paving' } },
-    { p: 'block', at: [0, 0, 0.5], o: { w: 5, d: 5, h: 3.25, skin: 'wall' } },
-    { p: 'dropped_cone', at: [0, 3.25, 0.5], o: { r: 3.25, h: 3.25, drip: 0.65 } },
+    { p: 'again_soft_serve', at: [0, 0, 0.75], o: { r: 2.75, h: 3, swirl: 4 } },
 
-    // Hatches at the front and one side, a counter under each.
+    // The hatch in front, its counter and its awning; the way in behind.
+    { p: 'block', at: [0, 0, -1.6], o: { w: 3.75, d: 1.5, h: 2.9, skin: 'trim' } },
     {
       p: 'top_light_front',
-      at: [0, 0.6, -2],
-      o: { w: 4, h: 2.25, panes: 2, door: 'none', skin: 'trim', base: 0 },
+      at: [0, 0.7, -2.35],
+      o: { w: 3.25, h: 1.9, panes: 2, door: 'none', skin: 'trim', base: 0 },
     },
-    {
-      p: 'top_light_front',
-      at: [-2.5, 0.6, 0.5],
-      turn: 2,
-      o: { w: 3.25, h: 2.25, panes: 1, door: 'none', skin: 'trim', base: 0 },
-    },
-    { p: 'panel', at: [0, 0.1, -2], o: { w: 4.5, h: 0.75, out: 0.45, skin: 'accent' } },
-    { p: 'panel', at: [-2.5, 0.1, 0.5], turn: 2, o: { w: 3.5, h: 0.75, out: 0.35, skin: 'accent' } },
-    { p: 'window', at: [2.5, 1, 0.5], turn: 6, o: { w: 1.5, h: 1.25 } },
-    { p: 'door', at: [-1.1, 0.1, 3], turn: 4, o: { w: 1.25, h: 2.25 } },
-    { p: 'window', at: [1, 1, 3], turn: 4, o: { w: 1.25, h: 1.25 } },
-    { p: 'parasol', at: [2.9, 0, -2.9], o: { r: 1, skin: 'awning' } },
+    { p: 'panel', at: [0, 0.05, -2.35], o: { w: 3.75, h: 0.75, out: 0.35, skin: 'accent' } },
+    { p: 'awning', at: [0, 3, -2.35], o: { w: 4, out: 1.25, drop: 0.5, stripes: 5, edge: 0.25 } },
+    { p: 'block', at: [0, 0, 3], o: { w: 2, d: 1, h: 2.6, skin: 'trim' } },
+    { p: 'door', at: [0, 0.05, 3.5], turn: 4, o: { w: 1.25, h: 2.25 } },
   ],
 };
 export default recipe;

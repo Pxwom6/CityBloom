@@ -3634,3 +3634,13 @@ version 35; everything new in the state is absent until it is first used, so an 
   shared city's order of events.
 - *A milestone's card waits while the battle map is open*, as it does for the battle's bar.
 - *The browser tests' web server answers its own computer alone*: one of its switches serves any folder.
+
+## New buildings (the kit and the first four)
+
+- *Buildings are recipes of kit pieces* (`src/models/kit`, `src/models/recipes`): the same parts serve the game's own
+  models, other hands making more, and the building maker to come.
+- *The first four wait in `assets/models/next/`*, drawn only by a build made with `MODELS_NEXT=1`: the owner decides from
+  pictures before anything is replaced.
+- *A sixth family of wall colours, the sunny ones*: a strong colour of a model's own would make every copy alike, and the
+  pastels read grey in daylight. A test holds that no earlier model takes it.
+- *The fruit shop's fruit is always red*: painted as a sign it came out blue.

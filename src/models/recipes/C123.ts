@@ -72,7 +72,7 @@ const recipe: Recipe = {
     { p: 'panel', at: [0, 15.5, -2.75], o: { w: 2, h: 4, out: 0.2, skin: 'accent' }, row: [3, 4.25] },
 
     // The back of the house, the sides and the stage door.
-    { p: 'block', at: [0, 0, 8], o: { w: 22, d: 4.5, h: 8, skin: 'wall_alt', top: 'metal' } },
+    { p: 'block', at: [0, 0, 8], o: { w: 21.75, d: 4.5, h: 8, skin: 'wall_alt', top: 'metal' } },
     {
       p: 'window',
       at: [11, 1.5, 0],

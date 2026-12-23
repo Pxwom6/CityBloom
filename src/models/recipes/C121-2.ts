@@ -19,7 +19,7 @@ const recipe: Recipe = {
   },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 16, d: 16, of: 'paving' } },
-    { p: 'block', at: [0, 0, 0.625], o: { w: 16, d: 11.25, h: 11, top: 'paving' } },
+    { p: 'block', at: [0, 0, 0.6], o: { w: 16, d: 11.25, h: 11, top: 'paving' } },
 
     // Shops round the foot of the bow, two storeys of tall windows over them.
     {
@@ -39,6 +39,7 @@ const recipe: Recipe = {
         skin: 'accent',
       },
     },
+    { p: 'door', at: [0, 0.1, -7.05], o: { w: 1.5, h: 2.5, glass: 'full' } },
     { p: 'hs_bow_ledge', at: [0, 3.75, -5], o: { w: 16, bow: 2, flats: 5, h: 0.45, out: 0.35 } },
     {
       p: 'hs_bow_front',

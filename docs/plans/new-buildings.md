@@ -121,6 +121,34 @@ a glasshouse, a framed window wall, pillars and garden bits). Pictures: `houses-
 - `scripts/dev/housestreet.mjs` stands streets mixed as real towns mix them (`--mix poor`, `middling`, or by hand), and
   `scripts/dev/housesheet.mjs` makes a sheet of old beside new for any list of designs.
 
+### Batch 5, the high streets, as made
+
+All 27 are in `src/models/recipes/` (C101 to C123-4), on a shelf of their own (`src/models/kit/shelves/highstreet.ts`, 25
+pieces, each with an id starting `hs_`). Pictures: `highstreet-sheet.jpg`, `highstreet-street.jpg`, `highstreet-night.jpg`
+and `highstreet-above.jpg` in `docs/screenshots/new-buildings/`.
+
+| The high streets together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 43,300) | 24,645 | 30,464 |
+| Close up | 22,903 | 30,404 |
+| Far | 16,825 | 20,706 |
+| Skyline | 10,243 | 11,268 |
+
+- **Quiet ones where they stand most.** Of the 27, only those on 16 by 16 m lots stand in ordinary cities, and two stores
+  (C113-2 and C113-3) are most of what a city of 100,000 has. They are the three-arch emporium and the mansard-roofed store:
+  handsome, and happy to be repeated. The strongbox, the theatre, the bottle, the dome and the music hall have the names that
+  only a rich town, or a big lot, ever sees.
+- **A street has shared lines**: shop windows end and awnings start at 4 m in every one of them, terraces stop at about
+  11 m, offices at 14.5 m and stores at 19 to 21 m, and fronts stand 1.75 m back from the pavement's edge. The terraces fill
+  their 16 m and keep plain side walls, so that they join up.
+- Ten of them use more than 1.3 times the old one's triangles on the skyline (1.32 to 2.3 times: `HEAVIER` in
+  `tests/kitHighStreets.test.ts`). The old ones there were boxes of 150 to 270 triangles. All 27 together use 1.1 times.
+- A part that reaches to within 0.4 m under one the skyline keeps is taken for what holds it up, and is kept too: an awning
+  just under a bay window brought all its stripes along. Leave a gap, or start the upper one higher.
+- Two flat faces in one plane flicker. Places snap to 5 cm, so a wall meant to end at 6.225 m ends at 6.25 and swallows the
+  window frames on it: keep a block's middle and half its depth on whole steps, and stand a tower 10 cm proud of its corner.
+- `housestreet.mjs` now takes any building in `--rows`, and both it and `housesheet.mjs` take `--far` for tall ones.
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

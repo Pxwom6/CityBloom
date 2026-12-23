@@ -3,8 +3,8 @@ import type { Recipe, Use } from '../kit/recipe';
 /** The domed grand store: the finest shop in town, a great green dome over it and a little one on each front corner. */
 const corner = (x: number): Use[] => [
   { p: 'block', at: [x, 0, -8.5], o: { w: 4.75, d: 4.75, h: 18, skin: 'wall_alt', top: 'paving' } },
-  { p: 'window', at: [x, 5, -10.875], o: { w: 2, h: 2.5, top: 'arch', frame: 'moulded' }, up: [3, 3.6] },
-  { p: 'window', at: [x, 0.75, -10.875], o: { w: 2.5, h: 2.75, top: 'arch', frame: 'moulded' } },
+  { p: 'window', at: [x, 5, -10.9], o: { w: 2, h: 2.5, top: 'arch', frame: 'moulded' }, up: [3, 3.6] },
+  { p: 'window', at: [x, 0.75, -10.9], o: { w: 2.5, h: 2.75, top: 'arch', frame: 'moulded' } },
   { p: 'hs_rim', at: [x, 17.25, -8.5], o: { w: 4.75, d: 4.75, h: 1.25, out: 0.4, sunk: 0.4 } },
   { p: 'dome', at: [x, 18, -8.5], o: { r: 1.75, h: 2.25, sides: 8, skin: 'metal' } },
   { p: 'hs_finials', at: [x, 20, -8.5], o: { n: 1, w: 0, size: 1, style: 'spike', skin: 'sign' } },
@@ -72,8 +72,8 @@ const recipe: Recipe = {
       row: [4, 4],
       up: [3, 3.6],
     },
-    { p: 'window', at: [11.125, 5, -8.5], turn: 6, o: { w: 2, h: 2.5, frame: 'flat' }, up: [3, 3.6] },
-    { p: 'window', at: [-11.125, 5, -8.5], turn: 2, o: { w: 2, h: 2.5, frame: 'flat' }, up: [3, 3.6] },
+    { p: 'window', at: [11.15, 5, -8.5], turn: 6, o: { w: 2, h: 2.5, frame: 'flat' }, up: [3, 3.6] },
+    { p: 'window', at: [-11.15, 5, -8.5], turn: 2, o: { w: 2, h: 2.5, frame: 'flat' }, up: [3, 3.6] },
     { p: 'window', at: [10.75, 0.75, 2.25], turn: 6, o: { w: 4, h: 2.75, frame: 'flat' }, row: [3, 5.25] },
     { p: 'window', at: [-10.75, 0.75, 2.25], turn: 2, o: { w: 4, h: 2.75, frame: 'flat' }, row: [3, 5.25] },
     { p: 'window', at: [0, 5, 10.5], turn: 4, o: { w: 2, h: 2.5, frame: 'flat' }, row: [5, 4], up: [3, 3.6] },

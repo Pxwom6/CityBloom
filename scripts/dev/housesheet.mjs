@@ -2,7 +2,7 @@
 // place from the same camera, with plain labels.
 // Usage: node scripts/dev/housesheet.mjs out.jpg --old dist-test --new dist-next --list "R001=Loaf cottage,…"
 //        [--title "The houses"] [--note "…"] [--cols 3] [--cell 300] [--quality 80] [--port 4337] [--hour 13]
-//        [--far 1.45] (how far off the camera stands; more for tall buildings)
+//        [--far 1.45] (how far off the camera stands; for one tall building alone, "C113=Garden hotel@2.6")
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 
@@ -15,7 +15,7 @@ const out = argv[0];
 const list = (flag('list', '') || '')
   .split(',')
   .filter(Boolean)
-  .map((s) => s.split('='));
+  .map((s) => s.split(/[=@]/));
 if (!out || out.startsWith('--') || !list.length)
   throw new Error('usage: node scripts/dev/housesheet.mjs out.jpg --list "id=Name,…"');
 const CELL = Number(flag('cell', '300'));
@@ -70,7 +70,7 @@ try {
       await page.waitForTimeout(3000);
       await page.addStyleTag({ content: '#ui { display: none !important; }' });
       await page.evaluate((h) => window.__game.setHour(h), HOUR);
-      for (const [k, [id]] of list.entries()) {
+      for (const [k, [id, , far]] of list.entries()) {
         // The same look of the design in both builds, another for each, so the sheet shows the paints.
         const at = await page.evaluate(
           async ({ id, look }) => {
@@ -92,7 +92,7 @@ try {
           },
           { id, look: k % 5 },
         );
-        const distance = ((Math.hypot(at.w, at.d) * 0.75 + 9.5) * VIEW.far + 8) / 1.27;
+        const distance = ((Math.hypot(at.w, at.d) * 0.75 + 9.5) * Number(far ?? VIEW.far) + 8) / 1.27;
         await page.evaluate(
           async ({ at, distance, yaw, tilt }) => {
             const g = window.__game;

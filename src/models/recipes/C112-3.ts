@@ -50,14 +50,14 @@ const recipe: Recipe = {
     { p: 'flower_box', at: [0, 4.75, -6.25], o: { w: 1.75, skin: 'trim', flowers: 'awning' }, row: [5, 2.8] },
 
     // The loggia, its arches flush with the wall below.
-    { p: 'block', at: [0, 11.25, 0.625], o: { w: 14.5, d: 11.25, h: 3.25 } },
+    { p: 'block', at: [0, 11.25, 0.6], o: { w: 14.5, d: 11.25, h: 3.25 } },
     {
       p: 'arcade',
       at: [0, 11.25, -5],
       o: { w: 14.5, h: 3.25, out: 1.25, n: 5, pier: 0.75, skin: 'wall', top: 'trim' },
     },
     { p: 'hs_front_ledge', at: [0, 11.05, -6.25], o: { w: 15, h: 0.4, out: 0.3 } },
-    { p: 'window', at: [0, 11.6, -5], o: { w: 1.75, h: 2.25, frame: 'flat' }, row: [5, 2.85] },
+    { p: 'window', at: [0, 11.6, -5.05], o: { w: 1.75, h: 2.25, frame: 'flat' }, row: [5, 2.85] },
     { p: 'hip_roof', at: [0, 14.5, 0], o: { w: 14.5, d: 12.5, rise: 2.5, eave: 0.75, courses: 3 } },
     { p: 'chimney', at: [4.5, 15, 1.5], o: { w: 1, d: 1, h: 2.75, skin: 'wall_alt' } },
     { p: 'chimney', at: [-4.5, 15, 1.5], o: { w: 1, d: 1, h: 2.75, skin: 'wall_alt' } },

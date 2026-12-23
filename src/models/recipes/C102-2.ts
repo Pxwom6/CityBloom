@@ -41,6 +41,8 @@ const recipe: Recipe = {
     { p: 'hs_fire_escape', at: [-4.7, 4.6, -6.25], o: { w: 4, out: 1.25, storey: 3.25, n: 3 } },
     { p: 'hs_rim', at: [0, 14.25, 0], o: { w: 15, d: 12.5, h: 1.25, out: 0.5 } },
     { p: 'water_tank', at: [3.75, 15, -1.5], o: { r: 2, h: 2.75, legs: 1.75, skin: 'wood', hat: 'accent' } },
+    { p: 'washing', at: [-3, 15, 0.5], o: { w: 5, n: 5 } },
+    { p: 'planter', at: [-3, 15, 4.75], o: { w: 5, d: 1, of: 'sign' } },
     { p: 'air_unit', at: [3.5, 15.05, 3.5], o: { w: 2, d: 1.5 } },
 
     // The sides and the back.

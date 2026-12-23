@@ -23,12 +23,14 @@ import { WALL_SKINS } from '../walls';
 
 /**
  * What the high streets needed that the kit had not: ledges for the front alone (a building in a row has
- * nothing on its party walls), a posted verandah over the pavement, shaped parapets, windows several storeys
- * tall, bowed fronts, a glass vault, a great dome, and the showpieces' own parts: organ pipes, a stage's
- * curtain, a rising sun, giant books, a strongbox's lid and keyhole, a scent bottle's shoulders and stopper.
+ * nothing on its party walls), a cornice with its own rim, a posted verandah over the pavement, shaped
+ * parapets, windows several storeys tall, bowed fronts, a glass vault, a great dome, a round market; and the
+ * showpieces' own parts: organ pipes, a stage's curtain, a rising sun, a filing cabinet's drawers, giant
+ * pencils, a strongbox's lid and keyhole, a scent bottle's shoulders and stopper, a swept roof and its blades.
  *
  * The skyline keeps a part whole or leaves it out whole (`SKY_KEEP` in models/baked.ts), so what may go is
- * made in parts of its own.
+ * made in parts of its own. And whatever reaches up to within 0.4 m of a part that stays is taken for what
+ * holds it up, and stays too: an awning just under a bay window costs the skyline all its stripes.
  */
 
 /** How far in front of a wall a pane lies, as in the kit's own windows (m). */

@@ -59,6 +59,8 @@ const recipe: Recipe = {
     // The gable over the arch, and a window to the passage on every floor.
     { p: 'hs_crest', at: [0, 14.5, -6], o: { w: 5.5, h: 2, base: 0.75, shape: 'peak' } },
     { p: 'round_window', at: [0, 15.75, -6.25], o: { r: 0.5, bars: 'none' } },
+    { p: 'planter', at: [0, 14.5, 4.9], o: { w: 7, d: 0.75, skin: 'trim' } },
+    { p: 'parasol', at: [0, 14.5, 2.5], o: { r: 1 } },
     { p: 'air_unit', at: [4, 14.55, 2.5], o: { w: 2, d: 1.5 } },
     { p: 'skylight', at: [-4, 14.55, 1], o: { w: 3, d: 2, h: 1 } },
 

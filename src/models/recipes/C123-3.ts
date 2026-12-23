@@ -29,23 +29,23 @@ const recipe: Recipe = {
     { p: 'hs_rim', at: [0, 13.75, 0.25], o: { w: 14.5, d: 12, h: 1.25, out: 0.5, sunk: 0.5 } },
 
     // The tower on the corner.
-    { p: 'block', at: [4.75, 0, -4.4], o: { w: 5, d: 5, h: 18.75, skin: 'wall_alt' } },
-    { p: 'door', at: [4.75, 0.1, -6.9], o: { w: 2.5, h: 3.5, top: 'round', glass: 'full', leaves: 2 } },
-    { p: 'window', at: [4.75, 5, -6.9], o: { w: 2, h: 2.25, top: 'arch', frame: 'moulded' }, up: [3, 3.15] },
+    { p: 'block', at: [4.85, 0, -4.4], o: { w: 5, d: 5, h: 18.75, skin: 'wall_alt' } },
+    { p: 'door', at: [4.85, 0.1, -6.9], o: { w: 2.5, h: 3.5, top: 'round', glass: 'full', leaves: 2 } },
+    { p: 'window', at: [4.85, 5, -6.9], o: { w: 2, h: 2.25, top: 'arch', frame: 'moulded' }, up: [3, 3.15] },
     {
       p: 'window',
-      at: [7.25, 5, -4.4],
+      at: [7.35, 5, -4.4],
       turn: 6,
       o: { w: 2, h: 2.25, top: 'arch', frame: 'moulded' },
       up: [3, 3.15],
     },
-    { p: 'window', at: [7.25, 0.75, -4.4], turn: 6, o: { w: 2.5, h: 2.75, frame: 'flat' } },
-    { p: 'clock', at: [4.75, 16.6, -6.9], o: { r: 1.5, rim: 'metal' } },
-    { p: 'clock', at: [7.25, 16.6, -4.4], turn: 6, o: { r: 1.5, rim: 'metal' } },
-    { p: 'clock', at: [2.25, 16.6, -4.4], turn: 2, o: { r: 1.5, rim: 'metal' } },
+    { p: 'window', at: [7.35, 0.75, -4.4], turn: 6, o: { w: 2.5, h: 2.75, frame: 'flat' } },
+    { p: 'clock', at: [4.85, 16.6, -6.9], o: { r: 1.5, rim: 'metal' } },
+    { p: 'clock', at: [7.35, 16.6, -4.4], turn: 6, o: { r: 1.5, rim: 'metal' } },
+    { p: 'clock', at: [2.35, 16.6, -4.4], turn: 2, o: { r: 1.5, rim: 'metal' } },
     {
       p: 'hat_roof',
-      at: [4.75, 18.75, -4.4],
+      at: [4.85, 18.75, -4.4],
       o: {
         style: 'bell',
         w: 5,
@@ -58,9 +58,14 @@ const recipe: Recipe = {
         edge: 'trim',
       },
     },
-    { p: 'hs_finials', at: [4.75, 24, -4.4], o: { n: 1, w: 0, size: 1.25, style: 'spike', skin: 'sign' } },
+    { p: 'hs_finials', at: [4.85, 24, -4.4], o: { n: 1, w: 0, size: 1.25, style: 'spike', skin: 'sign' } },
 
-    { p: 'skylight', at: [-3, 14.5, 0], o: { w: 3, d: 2, h: 1 } },
+    // A tea garden on the roof.
+    { p: 'ground', at: [-3, 14.5, 3], o: { w: 7, d: 4, of: 'grass' } },
+    { p: 'parasol', at: [-4.5, 14.55, 3], o: { r: 1 } },
+    { p: 'parasol', at: [-1.5, 14.55, 3], o: { r: 1 } },
+    { p: 'hedge', at: [-3, 14.5, 5.3], o: { w: 7, d: 0.5, h: 0.75 } },
+    { p: 'skylight', at: [-3, 14.5, -2], o: { w: 3, d: 2, h: 1 } },
     { p: 'air_unit', at: [3, 14.5, 3.5], o: { w: 2, d: 1.5 } },
 
     // The sides and the back.

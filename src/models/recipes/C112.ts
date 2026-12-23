@@ -35,11 +35,11 @@ const recipe: Recipe = {
     // The drum.
     { p: 'turret', at: [3.9, 0, -7.1], o: { r: 3.5, h: 17.25, skin: 'wall_alt' } },
     { p: 'door', at: [3.9, 0.1, -10.6], o: { w: 2, h: 3, top: 'arch', glass: 'full', leaves: 2 } },
-    { p: 'window', at: [6.375, 0.75, -9.575], turn: 7, o: { w: 2, h: 2.5, frame: 'thin' } },
+    { p: 'window', at: [6.4, 0.75, -9.6], turn: 7, o: { w: 2, h: 2.5, frame: 'thin' } },
     { p: 'window', at: [7.4, 0.75, -7.1], turn: 6, o: { w: 2, h: 2.5, frame: 'thin' } },
     { p: 'window', at: [3.9, 5.25, -10.6], o: { w: 2, h: 2, frame: 'thin' }, up: [4, 3.05] },
-    { p: 'window', at: [6.375, 5.25, -9.575], turn: 7, o: { w: 2, h: 2, frame: 'thin' }, up: [4, 3.05] },
-    { p: 'window', at: [1.425, 5.25, -9.575], turn: 1, o: { w: 2, h: 2, frame: 'thin' }, up: [4, 3.05] },
+    { p: 'window', at: [6.4, 5.25, -9.6], turn: 7, o: { w: 2, h: 2, frame: 'thin' }, up: [4, 3.05] },
+    { p: 'window', at: [1.4, 5.25, -9.6], turn: 1, o: { w: 2, h: 2, frame: 'thin' }, up: [4, 3.05] },
     { p: 'window', at: [7.4, 5.25, -7.1], turn: 6, o: { w: 2, h: 2, frame: 'thin' }, up: [4, 3.05] },
     { p: 'lantern', at: [3.9, 17.25, -7.1], o: { r: 2.75, h: 1.75, out: 0.75, rise: 2, hat: 'metal' } },
 

@@ -330,6 +330,8 @@ test.describe('P13: tooltips stay inside the window', () => {
       const errs = watchErrors(page);
       await page.setViewportSize({ width: w, height: h });
       await openGame(page);
+      // (The mouse has been somewhere first: a button that comes up under one lying still says nothing yet.)
+      await page.mouse.move(w / 2, h / 2);
       // Nothing locked: a locked tool's tooltip is as long as an unlocked one's, plus the unlock line.
       await page.evaluate(() => window.__game!.dispatch({ type: 'cheat', cheat: 'unlockAll' }));
       await frames(page);
@@ -379,6 +381,7 @@ test('P13: a tooltip over an end button slides in, one over a middle button stay
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openGame(page);
+  await page.mouse.move(640, 400);
   const tipAt = async (id: string) => {
     await page.getByTestId(id).hover();
     await expect(page.locator('.tip')).toHaveCount(1);

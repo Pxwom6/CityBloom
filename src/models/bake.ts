@@ -344,8 +344,7 @@ export interface BakeOptions {
   runs?: boolean;
   /**
    * The most triangles its skyline may have (a kit building: 1.3 times the one it takes the place of). Over it,
-   * the parts that show least for what they cost are left out, one after another; never its walls, its roofs,
-   * its ground or anything that lights up.
+   * the parts that show least for what they cost are left out, its fittings before what gives it its shape.
    */
   skyline?: number;
 }
@@ -725,21 +724,43 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
         }
   };
   src.forEach(emit);
-  if (options.skyline !== undefined) {
-    // Over its budget: leave out the part that shows least for what it costs, and see again (a part gone may
-    // uncover a face of another).
-    const body = (p: GlbPart, pi: number) =>
+  const skyline = () => skyOf.reduce((s, n) => s + n, 0);
+  if (options.skyline !== undefined && skyline() > options.skyline) {
+    // Over its budget: the parts that show least for what they cost go first. Fittings before what gives it its
+    // shape, that before its lights; never the largest of its walls, the largest of its roofs, or what is tallest.
+    const shape = (p: GlbPart, pi: number) =>
       p.material === 'wall' ||
       p.material === 'wall_alt' ||
       p.material === 'roof' ||
-      info[pi]!.ground ||
-      info[pi]!.u > 0 ||
       p.sure ||
+      info[pi]!.ground ||
       (solid[pi]! && info[pi]!.ext[1] >= SKY_KEEP.part);
-    const least = src.flatMap((p, pi) => (skyOf[pi] && !body(p, pi) ? [pi] : []));
-    least.sort((a, b) => areas[a]! / skyOf[a]! - areas[b]! / skyOf[b]! || a - b);
-    while (least.length && skyOf.reduce((s, n) => s + n, 0) > options.skyline) {
-      info[least.shift()!]!.keep[1] = false;
+    const most = (what: (p: GlbPart) => boolean, of: (pi: number) => number) =>
+      src.reduce((m, p, pi) => (skyOf[pi] && what(p) && (m < 0 || of(pi) > of(m)) ? pi : m), -1);
+    const kept = [
+      most(
+        (p) => p.material === 'wall' || p.material === 'wall_alt',
+        (pi) => areas[pi]!,
+      ),
+      most(
+        (p) => p.material === 'roof',
+        (pi) => areas[pi]!,
+      ),
+      most(
+        () => true,
+        (pi) => boxes[pi]!.max[1],
+      ),
+    ];
+    const turn = (pi: number) => (info[pi]!.u > 0 ? 2 : shape(src[pi]!, pi) ? 1 : 0);
+    const least = src.flatMap((_, pi) => (skyOf[pi] && !kept.includes(pi) ? [pi] : []));
+    least.sort((a, b) => turn(a) - turn(b) || areas[a]! / skyOf[a]! - areas[b]! / skyOf[b]! || a - b);
+    while (least.length && skyline() > options.skyline) {
+      for (let over = skyline() - options.skyline; over > 0 && least.length;) {
+        const pi = least.shift()!;
+        info[pi]!.keep[1] = false;
+        over -= skyOf[pi]!;
+      }
+      // (Made again: a part gone may uncover a face of another.)
       for (const list of [pos, role, group, flags, unit]) list.length = 0;
       skyOf.fill(0);
       src.forEach(emit);

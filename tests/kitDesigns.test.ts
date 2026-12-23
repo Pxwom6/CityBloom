@@ -207,14 +207,27 @@ describe('the skyline’s budget', () => {
   const roles = (m: ReturnType<typeof makeDesign>) =>
     new Set([...m.triRole].filter((_, t) => m.triFlags[t]! & TRI_SKY));
 
-  it('leaves out what shows least for its cost, never walls, roofs or windows', () => {
+  it('leaves out fittings first and windows last, and never its walls and roof', () => {
+    const has = (m: ReturnType<typeof makeDesign>, r: string) => roles(m).has(ROLE_INDEX.get(r)!);
     const free = makeDesign(tower, target);
+    for (const r of ['wall', 'roof', 'glass', 'metal', 'accent']) expect(has(free, r), r).toBe(true);
+    // As it loses ever more of it, triangle by triangle, down to those two.
+    let glass = true;
+    let fittings = true;
+    const bare = makeDesign(tower, { ...target, skyline: 1 }).counts.sky;
+    for (let skyline = free.counts.sky; skyline >= bare; skyline -= 1) {
+      const m = makeDesign(tower, { ...target, skyline });
+      expect(m.counts.sky).toBeLessThanOrEqual(skyline);
+      expect([has(m, 'wall'), has(m, 'roof')], `at ${skyline}`).toEqual([true, true]);
+      // What is gone stays gone, and no window goes while a fitting is left.
+      if (!fittings) expect(has(m, 'metal') || has(m, 'accent')).toBe(false);
+      fittings = has(m, 'metal') || has(m, 'accent');
+      if (!glass) expect(has(m, 'glass')).toBe(false);
+      glass = has(m, 'glass');
+      if (!glass) expect(fittings).toBe(false);
+    }
+    expect([glass, fittings]).toEqual([false, false]);
     const tight = makeDesign(tower, { ...target, skyline: free.counts.sky - 10 });
-    expect(tight.counts.sky).toBeLessThanOrEqual(free.counts.sky - 10);
-    const least = makeDesign(tower, { ...target, skyline: 1 });
-    expect(least.counts.sky).toBeGreaterThan(1);
-    for (const r of ['wall', 'roof', 'glass']) expect(roles(least).has(ROLE_INDEX.get(r)!), r).toBe(true);
-    for (const r of ['metal', 'accent']) expect(roles(least).has(ROLE_INDEX.get(r)!), r).toBe(false);
     // Close up and from the next street nothing changes.
     expect([tight.counts.near, tight.counts.far]).toEqual([free.counts.near, free.counts.far]);
   });

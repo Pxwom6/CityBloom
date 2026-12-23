@@ -149,23 +149,25 @@ const SKYLINE: Record<string, StandIn> = {
       });
     m.only(TRI_SKY, tops, true);
   },
-  // Its outer face, its coping seen from above, and the floor brought up to it.
+  // Its outer face and the floor brought up to it; on a big roof, the rim of its coping between them.
   parapet: (o) => (m) => {
     const line = about(o);
-    const [h, wide] = [n(o, 'h'), 0.42];
+    const h = n(o, 'h');
     m.part('parapet', role(o), (t) =>
       sweep(t, line, [
         [0, 0],
         [0, h],
       ]),
     );
-    m.part('coping', role(o, 'coping'), (t) =>
-      sweep(t, line, [
-        [0, h],
-        [-wide, h],
-      ]),
-    );
-    const floor = offset(plan(line), -wide).map(([x, z]): V3 => [x, h, z]);
+    const wide = Math.max(n(o, 'w'), n(o, 'd')) > 14 ? 0.42 : 0;
+    if (wide)
+      m.part('coping', role(o, 'coping'), (t) =>
+        sweep(t, line, [
+          [0, h],
+          [-wide, h],
+        ]),
+      );
+    const floor = (wide ? offset(plan(line), -wide) : plan(line)).map(([x, z]): V3 => [x, h, z]);
     m.part('roof_deck', o.floor === 'none' ? 'paving' : role(o, 'floor'), (t) => cap(t, floor, [0, 1, 0]));
   },
   column: (o) => (m) =>

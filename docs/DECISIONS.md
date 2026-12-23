@@ -3565,10 +3565,20 @@ version 35; everything new in the state is absent until it is first used, so an 
 - *The fourteen achievements keep their ids and meaning*; new stickers are counted by the page or read from the sim, never
   as achievements, which would change saved cities.
 - *A town somebody else built gives nothing it already had*, and the sandbox wins nothing.
-- *Looks are only paint, and only yours to see.* The flags are no country's.
+- *Looks are only paint.* Guests in a room and visitors in a region see the host's, because it is the host's town. The flags
+  are no country's.
 
 **Two new lands**
 - *Each is laid out round where the highway comes in*, which makes a good start instead of searching for one.
 - *Islands may be as little as 38 % land* (the others 55 %): the sea is the point. Causeways stand above most floods.
 - *The look follows the climate, not the land*, so a player's own maps get it too.
 - *Flash floods have dice of their own*, by city and tick, and run down the dry riverbeds only.
+
+**With mates**
+- *A room has one newspaper*: the page that keeps the room's time prints it and the others get the same issue. Its text is
+  sent but checked on arrival: only the paper's own templates and words the game or the city knows get through, so nothing a
+  player types can.
+- *Looks travel as ids from a fixed list*, and only the host's page may set them.
+- *A guest who may not bulldoze may not take up sand either.*
+- *The menu offers the way back to a friend's room* for 14 days online and 2 hours peer to peer, unless the player pressed
+  Leave: a page the phone threw away used to lead to a private copy.

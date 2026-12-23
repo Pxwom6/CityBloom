@@ -14,7 +14,23 @@ import { PALETTES } from '../src/render/assets/models';
 const recipes = await loadRecipes();
 const budgets = readBudgets('.');
 /** Places in the open air, with no rooms to light: the least panes each has all the same (a café's, an arch's lamps). */
-const OPEN_AIR: Record<string, number> = { park_small: 0, park_large: 0, plaza: 1, grandarch: 1 };
+const OPEN_AIR: Record<string, number> = {
+  park_small: 0,
+  park_large: 0,
+  plaza: 1,
+  grandarch: 1,
+  // The works that are a machine and a keeper's lodge, or no lodge at all.
+  wind: 4,
+  solar: 6,
+  pump: 6,
+  riverpump: 6,
+  outflow: 0,
+  treatment: 6,
+  septic: 0,
+  landfill: 6,
+  recycling: 6,
+  'annex-garbageTruck': 2,
+};
 
 describe('the building recipes', () => {
   it('has the four samples', () => {

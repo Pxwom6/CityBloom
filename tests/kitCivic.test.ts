@@ -34,7 +34,7 @@ const ALL = [...PLACED, ...ADDONS.map((id) => `annex-${id}`)];
 
 const budgets = readBudgets('.');
 const was = readSkylines('.');
-const wide = await loadWide();
+const wide = (await loadWide()).filter((r) => ALL.includes(r.id));
 const recipes = [...(await loadRecipes()), ...wide].filter((r) => ALL.includes(r.id));
 const byId = new Map(recipes.map((r) => [r.id, r]));
 const designOf = (r: Recipe) => {

@@ -112,7 +112,7 @@ export function seasideTown(): SeasideTown {
   const want = (id: number | null, what: string) => {
     if (id === null) throw new Error(`no room for the ${what}`);
   };
-  want(placeInTown(sim, 'plaza', { x: 312, z: c.z + 90 }), 'plaza');
+  want(placeInTown(sim, 'plaza', { x: 395, z: c.z + 400 }), 'plaza');
   want(placeInTown(sim, 'park_small', { x: 210, z: c.z - 100 }), 'park');
   want(placeInTown(sim, 'stadium', { x: 720, z: c.z + 240 }), 'stadium');
   placeOnShore(sim, 'marina', { x: 600, z: c.z + 450 }, 260);

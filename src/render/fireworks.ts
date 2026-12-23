@@ -75,9 +75,13 @@ vec3 outward(int b, float kind, float turn, vec3 k) {
   float a = k.x * 6.2832;
   if (kind < 1.5) return (uAcross[b] * cos(a) + uUp[b] * sin(a)) * (0.94 + 0.06 * k.y);
   if (kind < 3.5) {
-    float arm = floor(k.x * 9.0) / 9.0 * 6.2832 + turn;
-    float up = 0.25 + 0.55 * fract(floor(k.x * 9.0) * 0.38);
-    return normalize(vec3(cos(arm), up, sin(arm))) * (0.35 + 0.65 * k.y);
+    // A palm: arms that droop as they reach out, the sparks loose along each. (In a line they were striped sticks.)
+    float n = floor(k.x * 11.0);
+    float arm = n / 11.0 * 6.2832 + turn;
+    float up = -0.05 + 0.95 * fract(n * 0.382);
+    float along = 0.25 + 0.75 * sqrt(k.y);
+    vec3 loose = fract(vec3(7.3, 3.7, 5.1) * (k.x * 11.0 - n) + vec3(1.0, 5.0, 3.0) * k.z) - 0.5;
+    return (normalize(vec3(cos(arm), up, sin(arm))) + loose * 0.16) * along - vec3(0.0, 0.32 * along * along, 0.0);
   }
   // A heart.
   float x = 0.82 * sin(a) * sin(a) * sin(a);
@@ -125,7 +129,7 @@ void main() {
     float share = age / (life * (0.72 + 0.28 * k.z));
     p = placeAt(b, age, k);
     q = placeAt(b, max(0.0, age - (kind > 1.5 && kind < 3.5 ? 0.26 : 0.1)), k);
-    size = kind > 2.5 && kind < 3.5 ? 0.95 : 0.62;
+    size = 0.62;
     vShow = 1.0 - share * share;
     if (kind > 3.5 && kind < 4.5 && share > 0.45) {
       // Crackling out: each spark blinks on its own, or with flashes softened only fades.

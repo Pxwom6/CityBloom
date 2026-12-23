@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
 import { HISTORY_LIMIT } from '../src/sim/history';
-import { SAVE_VERSION } from '../src/sim/save';
+import { SAVE_VERSION, type SaveFile } from '../src/sim/save';
 import { TICKS_PER_MONTH as TICKS_PER_DAY } from '../src/sim/time';
 import { buildTown, connectPoint, newSim, placeAlong, road, roadsidePose, serveTown } from './helpers';
 import { moveFee } from '../src/sim/world/civic';
 import { CIVIC } from '../src/data/civic';
 import { BState, footprint } from '../src/sim/world/buildings';
-import { seatHeight } from '../src/sim/world/earthworks';
+import { reshapeGround, seatHeight } from '../src/sim/world/earthworks';
+import { HEIGHT_RES, HEIGHT_STEP } from '../src/data/world';
 
 /** A served town a day old: roads, zoned lots with buildings, utilities and services. */
 function grownTown(): { sim: Sim; streets: number[] } {
@@ -323,6 +324,33 @@ describe('an undo and a redo with time in between', () => {
     expect(sim.dispatch({ type: 'redo' }).ok).toBe(true);
     expect(seats(), 'houses off the ground after the redo').toBe(0);
     expect(heights()).toEqual(raised);
+  });
+
+  it('ground undone and redone is the same to the bit for a player who came into the city since', () => {
+    const sim = newSim();
+    buildTown(sim);
+    const c = connectPoint(sim);
+    const at = { x: c.x + 260, z: c.z - 330 };
+    // Ground a hair lower than it was: a tenth of a centimetre rounds to nought, never to minus nought.
+    const i = Math.round(at.z / HEIGHT_STEP) * HEIGHT_RES + Math.round(at.x / HEIGHT_STEP);
+    reshapeGround(sim, [i], [sim.terrain.base[i]! - 0.001]);
+    expect(Object.is(sim.state.terrainDelta[i], 0)).toBe(true);
+    // (A city saved before has some.)
+    sim.state.terrainDelta[i] = -0;
+    const r = sim.dispatch({ type: 'terraform', mode: 'raise', points: [at], radius: 60 });
+    expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    expect(sim.state.terrainDelta[i]).toBeGreaterThan(0);
+    // The room sends a newcomer the save and everyone's history, as JSON.
+    const { save, history } = JSON.parse(
+      JSON.stringify({ save: sim.save(), history: sim.historyState() }),
+    ) as { save: SaveFile; history: ReturnType<Sim['historyState']> };
+    const joined = Sim.fromSave(save);
+    joined.setHistoryState(history);
+    for (const type of ['undo', 'redo', 'undo'] as const) {
+      expect(sim.dispatch({ type }).ok).toBe(true);
+      expect(joined.dispatch({ type }).ok).toBe(true);
+      expect(joined.hash(), type).toBe(sim.hash());
+    }
   });
 
   it('a burning house bulldozed and brought back burns on, and is put out or falls down', () => {

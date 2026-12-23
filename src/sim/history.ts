@@ -410,14 +410,14 @@ function sameStructure(c: Container, cur: unknown, recorded: string): boolean {
  * of them given to something else (a house that grew in between). What comes back keeps its own ids, and the
  * count goes on past them all, with one id left out: no older edit then finds the count as it left it, and none
  * can take it back below what is standing. Without that the next road built got the ids of the one redone, and
- * the two were one road, its lots and its buildings mixed up. (`oldIds`: the weekly challenges whose runs were
- * recorded with the count left where it was.)
+ * the two were one road, its lots and its buildings mixed up. (`asRecorded`: the weekly challenges whose runs
+ * were recorded with the count left where it was, and minus noughts in the ground.)
  */
 export function applyEdit(
   s: SimState,
   edit: Edit,
   dir: 'undo' | 'redo',
-  oldIds = false,
+  asRecorded = false,
 ): { ok: true; touched: Touched } | { ok: false; reason: string } {
   const from = (ch: Change) => (dir === 'undo' ? ch.a : ch.b);
   const to = (ch: Change) => (dir === 'undo' ? ch.b : ch.a);
@@ -458,14 +458,16 @@ export function applyEdit(
       if (ch.c === 'beach') s.beach ??= new Uint8Array(NO_BEACH);
       const arr = arrayOf(s, ch.c as ArrayKey);
       if (arr[ch.i!] !== want) continue; // trees regrown or cleared since: leave them
-      arr[ch.i!] = next as number;
+      // (Never a minus nought: a player who came into the city since was sent this edit as JSON, which has none,
+      // and the ground is compared bit by bit.)
+      arr[ch.i!] = asRecorded ? (next as number) : (next as number) + 0;
       (touched.arrays[ch.c as ArrayKey] ??= []).push(ch.i!);
       continue;
     }
     if (ch.c.startsWith('v:')) {
       const k = ch.c.slice(2) as ValueKey;
       if (enc(valueOf(s, k)) !== want) {
-        if (k === 'nextId' && dir === 'redo' && !oldIds)
+        if (k === 'nextId' && dir === 'redo' && !asRecorded)
           s.nextId = Math.max(s.nextId, dec(next as string) as number) + 1;
         continue;
       }

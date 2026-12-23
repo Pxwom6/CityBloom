@@ -542,10 +542,17 @@ export class Sim {
       footprintBlocked: (rect) => this.civicBlocks(rect),
       buildingMoved: (id, block, col) => this.buildingMoved(id, block, col),
       buildingLost: (id) => this.removeBuilding(id),
-      // Both halves of a road are whoever's the whole was (M31).
-      segmentSplit: (id, first, second) => {
-        const by = state.builtBy.get(id);
-        if (by !== undefined) state.builtBy.set(first, by).set(second, by);
+      // Both halves of a road are whoever's the whole was (M31), and as damaged and as snowed in: a road crossed
+      // isn't a road mended (a dirt track over a cracked avenue opened it at once, its repairs never paid for).
+      segmentSplit: (was, ...halves) => {
+        const by = state.builtBy.get(was.id);
+        const hours = state.roadDamage.get(was.id);
+        for (const half of halves) {
+          if (by !== undefined) state.builtBy.set(half.id, by);
+          if (lifeForbids(this)) continue;
+          if (hours !== undefined) state.roadDamage.set(half.id, hours);
+          if (was.snow !== undefined) half.snow = was.snow;
+        }
       },
     });
     for (const b of state.buildings.values()) this.indexBuilding(b);

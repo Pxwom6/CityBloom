@@ -2,13 +2,16 @@ import { requirementStatus, type RequirementContext } from '../data/projects';
 import { treeProgress, type TierKey } from '../data/research';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { BUILDABLE_ROADS, ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
+import { BUILDABLE_ROADS, ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import type { ZoneLetter } from '../data/zones';
 import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
-import { bringIn, markMore, tipShift } from './layout';
 import { stillMouse, type At } from './stillMouse';
+import { TipBody, civicTip, holdTip, roadTip, stopTip, type TipContent } from './choice';
+import { bringIn, markMore, placeNear, tipShift } from './layout';
+import { openMap } from './onMap';
+import { Brush } from './Slider';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
 import { targetId, targetsFor } from '../models/customCheck';
@@ -17,7 +20,7 @@ import { customOff, placeOwn } from './MyBuildings';
 import { lifeReady } from '../data/cityLife';
 import { BeachButton, BeachOptions } from './WaterLife';
 import { UNIT } from '../data/war';
-import { TRAM, TRANSIT } from '../data/balance';
+import { TRAM } from '../data/balance';
 import { POLICY, type PolicyId } from '../data/policies';
 import { districtColour } from '../client/districtView';
 import { MAPS } from '../client/overlay';
@@ -75,16 +78,8 @@ import {
 } from './icons';
 import { DISASTER_KINDS } from '../sim/systems/disasters';
 import { modKey } from '../client/platform';
-import { upkeepHere } from '../client/upkeep';
 import { DISASTER_INFO } from '../tools/disasterTool';
 import { TERRAFORM, TERRAFORM_MODES, type TerraformMode } from '../data/terraform';
-import { percent } from '../data/percent';
-
-interface TipContent {
-  title: string;
-  lines?: string[];
-  key?: string;
-}
 
 /**
  * A tooltip over a button. `quiet`: the button's own options are open just above it, where the tooltip
@@ -93,15 +88,15 @@ interface TipContent {
 function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; children: ComponentChildren }) {
   const [open, setOpen] = useState(false);
   const tipRef = useRef<HTMLSpanElement>(null);
-  // By touch (M49) a tooltip opens on a long press, not on a tap (a tap's made-up mouse events
-  // opened it and nothing closed it), and the press that opened it doesn't also press the button.
+  // By touch (M49) it opens on a long press, not on a tap (a tap's made-up mouse events opened it and nothing
+  // closed it), as a card of its own (`HeldTip`: inside a phone's scrolling row it was cut off), and the press
+  // that opened it doesn't also press the button.
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number; at: number } | null>(
     null,
   );
   const opened = useRef(false);
   /** The button came up under a mouse lying still: its tooltip waits for the mouse to move from here. */
   const still = useRef<At | null>(null);
-  const closeLater = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A tooltip is centred on its button: over a button at the edge of the window it would run off the
   // screen, so measure it where it opens (before it is drawn) and slide it back inside.
   useLayoutEffect(() => {
@@ -139,12 +134,12 @@ function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; child
         if (e.pointerType === 'mouse') return setOpen(false);
         endPress();
         opened.current = false;
+        const el = e.currentTarget;
         const show = () => {
           press.current = null;
           opened.current = true;
-          setOpen(true);
-          if (closeLater.current) clearTimeout(closeLater.current);
-          closeLater.current = setTimeout(() => setOpen(false), TOUCH_TIP_MS);
+          navigator.vibrate?.(10);
+          holdTip(el, tip);
         };
         press.current = {
           x: e.clientX,
@@ -166,12 +161,8 @@ function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; child
         // Held long enough, but a busy page ran the timer late: a long press all the same.
         const p = press.current;
         if (p && e.timeStamp - p.at >= LONG_PRESS_MS) {
-          endPress();
           opened.current = true;
-          setOpen(true);
-          if (closeLater.current) clearTimeout(closeLater.current);
-          closeLater.current = setTimeout(() => setOpen(false), TOUCH_TIP_MS);
-          return;
+          holdTip(e.currentTarget, tip);
         }
         endPress();
       }}
@@ -189,21 +180,12 @@ function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; child
       {children}
       {open && (
         <span class="tip" role="tooltip" ref={tipRef}>
-          <strong>{tip.title}</strong>
-          {tip.key && <kbd>{tip.key}</kbd>}
-          {tip.lines?.map((l) => (
-            <span class="tip-line" key={l}>
-              {l}
-            </span>
-          ))}
+          <TipBody tip={tip} />
         </span>
       )}
     </span>
   );
 }
-
-/** How long a tooltip opened by a long press stays (M49). */
-const TOUCH_TIP_MS = 4000;
 
 export function ToolButton(props: {
   id: string;
@@ -349,6 +331,8 @@ export function Toolbar() {
   const game = useGameUpdates(100);
   const tools = game.tools;
   const active: ToolId = tools.activeId;
+  // Whose options are out: the tool in hand's, or a row left open with nothing in hand (`ToolManager.shelf`).
+  const row: ToolId = tools.row;
   // Unlocks go by the highest population reached (and the unlock-all cheat / sandbox).
   const pop = game.world.stats.unlockAll ? Infinity : game.world.stats.peak;
   const use = (id: ToolId) => tools.toggle(id);
@@ -379,7 +363,7 @@ export function Toolbar() {
   }, [phone]);
   // A phone's options rows scroll sideways: each says which way there is more (`data-more`, which
   // fades that end of the row), so the buttons past the edge aren't a secret.
-  const optionsKey = `${active}:${tools.place.category}:${tools.road.mode}`;
+  const optionsKey = `${row}:${tools.place.category}:${tools.road.mode}`;
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el || !phone) return;
@@ -396,24 +380,25 @@ export function Toolbar() {
   // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two
   // sheets stacked took half a phone's screen).
   const sheetOpen = phone && (!!sheet || mapsOpen || disastersOpen);
-  // By touch there's no Escape (M49): Done ends the road being drawn, or the chain. On a phone it
-  // stands above the options row, always in reach (at the row's end it was off the screen).
-  const roadDone = active === 'road' && (phone || game.pointerType === 'touch') && tools.road.drawing && (
-    <button
-      class="btn"
-      data-testid="road-done"
-      onClick={() => {
-        tools.road.cancel();
-        game.notify();
-      }}
-    >
-      Done
-    </button>
-  );
+  // By touch there's no Escape (M49): Cancel gives up the road being drawn and puts the tool down. On a phone
+  // it stands above the options row, always in reach (at the row's end it was off the screen); while a
+  // question is open, only the question's own buttons show.
+  const asking = !!game.question;
+  const roadDone = active === 'road' &&
+    (phone || game.pointerType === 'touch') &&
+    tools.road.drawing &&
+    !asking && (
+      <button class="btn" data-testid="road-done" onClick={() => tools.putDown()}>
+        Cancel
+      </button>
+    );
   return (
-    <div class={`toolbar-wrap${phone ? ' phone' : ''}${sheetOpen ? ' sheet-open' : ''}`} ref={wrap}>
+    <div
+      class={`toolbar-wrap${phone ? ' phone' : ''}${sheetOpen ? ' sheet-open' : ''}${phone && asking ? ' asking' : ''}`}
+      ref={wrap}
+    >
       {phone && roadDone && <div class="road-done-row">{roadDone}</div>}
-      {active === 'road' && (
+      {row === 'road' && (
         <div class="subbar panel" data-testid="road-options">
           {BUILDABLE_ROADS.map((id) => {
             const rt = ROAD_TYPES[id];
@@ -422,35 +407,10 @@ export function Toolbar() {
               <ToolButton
                 key={id}
                 id={`road-${id}`}
-                active={tools.road.type === id}
+                active={active === 'road' && tools.road.type === id}
                 disabled={locked}
-                onClick={() => tools.road.setType(id)}
-                tip={{
-                  title: rt.name,
-                  lines: isRail(id)
-                    ? [
-                        `$${rt.costPerMetre}/m to build · $${upkeepHere(game.world, rt.upkeepPerMetre * 100).toLocaleString('en-US')}/100 m monthly upkeep`,
-                        `Two tracks · trains up to ${rt.speed} km/h · no cars`,
-                        'Crosses dirt roads, streets and avenues at level crossings (drawn across the middle of a road); goes over boulevards and highways on a bridge',
-                        `Climbs up to ${(rt.maxGrade * 100).toFixed(1)}% and curves no tighter than ${rt.minRadius ?? 0} m radius`,
-                        'Stations on connected track run a train line; a rail freight terminal needs track linked to the regional railway',
-                        ...(locked
-                          ? [`Unlocks at ${rt.unlockPopulation.toLocaleString('en-US')} residents`]
-                          : []),
-                      ]
-                    : [
-                        `$${rt.costPerMetre}/m to build · $${upkeepHere(game.world, rt.upkeepPerMetre * 100).toLocaleString('en-US')}/100 m monthly upkeep`,
-                        `${rt.lanes} lane${rt.lanes === 1 ? '' : 's'} · ${rt.speed} km/h · ${rt.capacity.toLocaleString('en-US')} vehicles/h`,
-                        rt.access
-                          ? `Density up to ${['low', 'medium', 'high'][rt.maxDensity]}`
-                          : 'No zoning or buildings along it',
-                        `Climbs up to ${percent(rt.maxGrade)}: steeper ground is cut and filled (earthworks cost extra)`,
-                        rt.blurb,
-                        ...(locked
-                          ? [`Unlocks at ${rt.unlockPopulation.toLocaleString('en-US')} residents`]
-                          : []),
-                      ],
-                }}
+                onClick={() => tools.choose('road', tools.road.type === id, () => tools.road.setType(id))}
+                tip={roadTip(game.world, id, locked)}
               >
                 {locked ? (
                   <IconLock />
@@ -503,7 +463,7 @@ export function Toolbar() {
             <ToolButton
               key={m}
               id={`mode-${m}`}
-              active={tools.road.mode === m}
+              active={active === 'road' && tools.road.mode === m}
               disabled={m === 'tram' && pop < TRAM.unlockPopulation}
               onClick={() => tools.road.setMode(m)}
               tip={{ title: name, lines: [how], key: 'Tab' }}
@@ -577,18 +537,18 @@ export function Toolbar() {
           )}
         </div>
       )}
-      {active === 'district' && <DistrictOptions />}
-      {active === 'terrain' && <TerrainOptions />}
-      {active === 'beach' && <BeachOptions />}
-      {active === 'zone' && (
+      {row === 'district' && <DistrictOptions />}
+      {row === 'terrain' && <TerrainOptions />}
+      {row === 'beach' && <BeachOptions />}
+      {row === 'zone' && (
         <div class="subbar panel" data-testid="zone-options">
           {ZONES.map(({ z, name, Icon, key, cls, effect }) => (
             <ToolButton
               key={z}
               id={`zone-${z}`}
               class={cls}
-              active={tools.zone.zone === z}
-              onClick={() => tools.zone.setZone(z)}
+              active={active === 'zone' && tools.zone.zone === z}
+              onClick={() => tools.choose('zone', tools.zone.zone === z, () => tools.zone.setZone(z))}
               tip={{
                 title: name,
                 lines: [
@@ -606,115 +566,72 @@ export function Toolbar() {
             </ToolButton>
           ))}
           <span class="sep" />
-          <label class="brush">
-            Brush
-            <input
-              type="range"
-              min={8}
-              max={96}
-              step={8}
-              value={tools.zone.radius}
-              onInput={(e) => {
-                tools.zone.radius = Number((e.target as HTMLInputElement).value);
-                game.notify();
-              }}
-            />
-            <span>{tools.zone.radius} m</span>
-          </label>
+          <Brush
+            min={8}
+            max={96}
+            step={8}
+            value={tools.zone.radius}
+            onInput={(m) => {
+              tools.zone.radius = m;
+              game.notify();
+            }}
+          />
         </div>
       )}
-      {(active === 'place' || active === 'stop') && (
+      {(row === 'place' || row === 'stop') && (
         <div class="subbar panel" data-testid="place-options">
           {CIVIC_DEFS.filter(
             (d) =>
-              d.category === (active === 'stop' ? 'transit' : tools.place.category) &&
+              d.category === (row === 'stop' ? 'transit' : tools.place.category) &&
               onBuildMenu(d, game.world.stats),
           ).map((d) => {
             if (d.project) return <ProjectButton key={d.id} def={d} />;
             const locked = pop < d.unlockPopulation;
-            const out = d.output ? Object.entries(d.output).map(([k, v]) => `${v} ${k} units`) : [];
             return (
               <ToolButton
                 key={d.id}
                 id={`place-${d.id}`}
                 active={active === 'place' && tools.place.armed && tools.place.def === d.id}
                 disabled={locked}
-                onClick={() => {
-                  tools.place.setDef(d.id);
-                  tools.use('place');
-                }}
-                tip={{
-                  title: d.name,
-                  lines: [
-                    `$${d.cost.toLocaleString('en-US')} to build · $${upkeepHere(game.world, d.upkeep).toLocaleString('en-US')}/month upkeep`,
-                    ...out,
-                    ...(d.garbage ? [`${d.garbage.trucks} trucks`] : []),
-                    ...(d.service ? [serviceLine(d.service)] : []),
-                    ...(d.military ? militaryLines(d) : []),
-                    d.blurb,
-                    ...(d.railLink
-                      ? [
-                          'This city has no link to the regional railway yet (its west edge was built up when rail arrived). Click on the west edge to lay one.',
-                        ]
-                      : []),
-                    ...(locked ? [`Unlocks at ${d.unlockPopulation.toLocaleString('en-US')} residents`] : []),
-                  ],
-                }}
+                onClick={() => tools.choose('place', tools.place.holds(d.id), () => tools.place.setDef(d.id))}
+                tip={civicTip(game.world, d, locked, [
+                  ...(d.military ? militaryLines(d) : []),
+                  ...(d.railLink
+                    ? [
+                        'This city has no link to the regional railway yet (its west edge was built up when rail arrived). Click on the west edge to lay one.',
+                      ]
+                    : []),
+                ])}
               >
                 {locked ? <IconLock /> : null}
                 <span class="tool-label">{d.name}</span>
               </ToolButton>
             );
           })}
-          {(active === 'stop' || tools.place.category === 'transit') && (
+          {(row === 'stop' || tools.place.category === 'transit') && (
             <ToolButton
               id="place-busstop"
               active={active === 'stop' && !tools.stop.tram}
-              onClick={() => {
-                tools.stop.tram = false;
-                tools.use('stop');
-                game.notify();
-              }}
-              tip={{
-                title: 'Bus stop',
-                lines: [
-                  `$${TRANSIT.stopCost} each · $${upkeepHere(game.world, TRANSIT.stopUpkeep)}/month`,
-                  'Click beside a road. Homes and jobs within a few minutes’ walk can use it.',
-                  'Stops need a bus depot; its buses loop through every stop they can reach.',
-                ],
-              }}
+              onClick={() => tools.choose('stop', !tools.stop.tram, () => (tools.stop.tram = false))}
+              tip={stopTip(game.world, false, false)}
             >
               <span class="tool-label">Bus stop</span>
             </ToolButton>
           )}
-          {(active === 'stop' || tools.place.category === 'transit') && (
+          {(row === 'stop' || tools.place.category === 'transit') && (
             <ToolButton
               id="place-tramstop"
               active={active === 'stop' && tools.stop.tram}
               disabled={pop < TRAM.unlockPopulation}
-              onClick={() => {
-                tools.stop.tram = true;
-                tools.use('stop');
-                game.notify();
-              }}
-              tip={{
-                title: 'Tram stop',
-                lines: [
-                  `$${TRANSIT.stopCost} each · $${upkeepHere(game.world, TRANSIT.stopUpkeep)}/month`,
-                  'Click a road with tram track (lay it with the road tool’s Tram track mode).',
-                  `People walk a little further to a tram (up to ${Math.round(TRANSIT.walkRadius * TRAM.walkFactor)} m) and like the smoother ride; a tram depot on the track runs its trams through every stop they reach.`,
-                  ...(pop < TRAM.unlockPopulation
-                    ? [`Unlocks at ${TRAM.unlockPopulation.toLocaleString('en-US')} residents`]
-                    : []),
-                ],
-              }}
+              onClick={() => tools.choose('stop', tools.stop.tram, () => (tools.stop.tram = true))}
+              tip={stopTip(game.world, true, pop < TRAM.unlockPopulation)}
             >
               {pop < TRAM.unlockPopulation ? <IconLock /> : null}
               <span class="tool-label">Tram stop</span>
             </ToolButton>
           )}
-          {active === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
-          {active === 'place' && tools.place.category === 'parks' && lifeReady('water') && <BeachButton />}
+          {row === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
+          {row === 'place' && tools.place.category === 'parks' && lifeReady('water') && <BeachButton />}
         </div>
       )}
       {mapsOpen && <MapsMenu onClose={closePopup} />}
@@ -726,7 +643,7 @@ export function Toolbar() {
         <div class="toolbar toolbar-main panel" data-testid="toolbar">
           <ToolButton
             id="tool-select"
-            active={active === 'select'}
+            active={row === 'select'}
             onClick={() => use('select')}
             tip={{ title: 'Select', lines: ['Drag to pan. Click things to inspect them.'], key: 'H / Esc' }}
           >
@@ -734,7 +651,7 @@ export function Toolbar() {
           </ToolButton>
           <ToolButton
             id="tool-road"
-            active={active === 'road'}
+            active={row === 'road'}
             quiet={active === 'road'}
             onClick={() => use('road')}
             tip={{
@@ -895,8 +812,18 @@ export function Toolbar() {
 function PhoneBar() {
   const game = useGameUpdates(100);
   const tools = game.tools;
-  const active: ToolId = tools.activeId;
+  // Only what is really open, or in hand, is lit: a sheet's own button while the sheet is open, else the
+  // button of the tool in hand (or of the row left open). Zones and Build were lit side by side.
   const popup = game.popup;
+  const open =
+    popup === 'build'
+      ? 'build'
+      : popup === 'maps'
+        ? 'maps'
+        : popup === 'tools' || popup === 'disasters'
+          ? 'more'
+          : null;
+  const active: ToolId | null = open ? null : tools.row;
   const use = (id: ToolId) => {
     game.openPopup(null);
     tools.toggle(id);
@@ -907,7 +834,7 @@ function PhoneBar() {
     <div class="toolbar toolbar-main phone-bar panel" data-testid="toolbar">
       <ToolButton
         id="tool-select"
-        active={active === 'select' && popup !== 'build' && popup !== 'tools'}
+        active={active === 'select'}
         onClick={() => use('select')}
         tip={{ title: 'Select', lines: ['Tap things to inspect them; hold a finger on one for the same.'] }}
       >
@@ -918,7 +845,10 @@ function PhoneBar() {
         id="tool-road"
         active={active === 'road'}
         onClick={() => use('road')}
-        tip={{ title: 'Roads', lines: ['Tap twice, or drag, to draw a road. Two fingers move the map.'] }}
+        tip={{
+          title: 'Roads',
+          lines: ['Tap twice, or drag, to draw a road. Once it is built, one finger moves the map again.'],
+        }}
       >
         <IconRoad />
         <span class="phone-label">Roads</span>
@@ -934,9 +864,10 @@ function PhoneBar() {
       </ToolButton>
       <ToolButton
         id="tool-build"
-        active={popup === 'build' || building}
+        active={open === 'build' || building}
         onClick={() => {
-          if (game.popup !== 'build' && building) tools.use('select');
+          // Choosing something to build puts down whatever is in hand.
+          if (game.popup !== 'build') tools.use('select');
           game.togglePopup('build');
         }}
         tip={{ title: 'Build', lines: ['Power, water, services, parks, transport and more.'] }}
@@ -955,7 +886,7 @@ function PhoneBar() {
       </ToolButton>
       <ToolButton
         id="tool-maps"
-        active={popup === 'maps' || game.overlay.active !== null}
+        active={open === 'maps' || (!open && game.overlay.active !== null && !tools.place.lending)}
         onClick={() => game.togglePopup('maps')}
         tip={{ title: 'Data maps', lines: ['Power, water, land value, pollution and more at a glance.'] }}
       >
@@ -964,7 +895,7 @@ function PhoneBar() {
       </ToolButton>
       <ToolButton
         id="tool-more"
-        active={popup === 'tools' || more}
+        active={open === 'more' || more}
         onClick={() => game.togglePopup('tools')}
         tip={{ title: 'More', lines: ['Districts, terrain, disasters, photo mode and redo.'] }}
       >
@@ -1081,22 +1012,13 @@ function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
   );
 }
 
-function serviceLine(svc: NonNullable<CivicDef['service']>): string {
-  const reach = `Reaches about ${Math.round((svc.range * 40) / 3.6 / 10) * 10} m of street`;
-  const parts = [reach];
-  if (svc.vehicles)
-    parts.push(
-      `${svc.vehicles} ${svc.vehicle === 'ambulance' ? 'ambulances' : svc.vehicle === 'police' ? 'patrol cars' : 'engines'}`,
-    );
-  if (svc.capacity)
-    parts.push(`${svc.capacity.toLocaleString('en-US')} ${svc.kind === 'health' ? 'beds' : 'seats'}`);
-  return parts.join(' · ');
-}
-
 export function ToolHintLabel() {
   const game = useGameUpdates(30);
   const h = game.hint;
   const ref = useRef<HTMLDivElement>(null);
+  // On a phone a hint is about the map: with a sheet, a card or a question open there is nothing for it to say.
+  const touch = game.pointerType === 'touch';
+  const away = isPhone() && !!(game.panel || game.selected || game.popup || game.question);
   // Keep it on screen: long explanations wrap, and near the right or bottom edge the hint moves to
   // the other side of the cursor.
   useLayoutEffect(() => {
@@ -1106,18 +1028,19 @@ export function ToolHintLabel() {
     const ht = el.offsetHeight;
     let x = h.x + 18;
     let y = h.y + 18;
-    // By touch (M49) the hint goes above the finger, where it isn't hidden by the hand.
-    if (game.pointerType === 'touch') {
-      x = Math.min(Math.max(8, h.x - w / 2), window.innerWidth - w - 8);
-      y = h.y - 64 - ht;
-      if (y < 8) y = h.y + 48;
+    // By touch (M49) the hint goes above the finger, where it isn't hidden by the hand, and on the map
+    // alone: it lay across the tools, the top bar and the budget's title (the owner's phone).
+    if (touch) {
+      const { free, stands } = openMap();
+      ({ x, y } = placeNear({ width: w, height: ht }, h, [h], free, stands, 44));
+    } else {
+      if (x + w > window.innerWidth - 8) x = Math.max(8, h.x - 18 - w);
+      if (y + ht > window.innerHeight - 8) y = Math.max(8, h.y - 18 - ht);
     }
-    if (x + w > window.innerWidth - 8) x = Math.max(8, h.x - 18 - w);
-    if (y + ht > window.innerHeight - 8) y = Math.max(8, h.y - 18 - ht);
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
   });
-  if (!h) return null;
+  if (!h || away) return null;
   return (
     <div
       ref={ref}
@@ -1132,15 +1055,18 @@ export function ToolHintLabel() {
 
 /**
  * A tool's question at the pointer (P2: a road that would demolish buildings), in the style of the
- * inspector's bulldoze confirmation: the safe answer first and focused, so Enter keeps them.
+ * inspector's bulldoze confirmation: the safe answer first and focused, so Enter keeps them. By touch it
+ * is a small card beside what it asks about (`ToolQuestion.about`), never over it, and stays beside it as
+ * the map moves; nothing in it is focused, for there is no Enter to press.
  */
 export function ToolQuestionCard() {
   const game = useGameUpdates(100);
   const q = game.question;
   const ref = useRef<HTMLDivElement>(null);
+  const touch = game.pointerType === 'touch';
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || !q) return;
+    if (!el || !q || touch) return;
     let x = q.x + 18;
     let y = q.y + 18;
     if (x + el.offsetWidth > window.innerWidth - 8) x = Math.max(8, q.x - 18 - el.offsetWidth);
@@ -1148,21 +1074,53 @@ export function ToolQuestionCard() {
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
   });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !q || !touch) return;
+    const c = game.renderer.controller;
+    // Where the finger came up, held to its spot of the ground.
+    const ground = c.screenToGround(q.x, q.y);
+    const at = ground && { x: ground.x, z: ground.z };
+    const spots = q.about?.length ? q.about : at ? [at] : [];
+    const on = (p: { x: number; z: number }) => c.groundToScreen(p.x, p.z);
+    let placed: { x: number; y: number } | null = null;
+    let was: { x: number; y: number } | null = null;
+    let raf = 0;
+    const follow = () => {
+      raf = requestAnimationFrame(follow);
+      const now = at ? on(at) : { x: q.x, y: q.y };
+      const moving = !!was && Math.hypot(now.x - was.x, now.y - was.y) > 0.5;
+      was = now;
+      // It stays put through a small move of the map, and goes back beside its spot once the map rests.
+      if (placed && (moving || Math.hypot(now.x - placed.x, now.y - placed.y) < 2)) return;
+      placed = now;
+      const { free, stands } = openMap(el);
+      const size = { width: el.offsetWidth, height: el.offsetHeight };
+      const { x, y } = placeNear(size, now, spots.map(on), free, stands);
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+    };
+    follow();
+    return () => cancelAnimationFrame(raf);
+  }, [q, touch]);
   if (!q) return null;
   return (
     <div
       ref={ref}
-      class="tool-question panel"
-      // A phone's card waits by the bar, or under the top bar when the spot it asks about is low.
-      data-at={q.y > window.innerHeight * 0.5 ? 'top' : 'bottom'}
-      style={{ left: `${q.x + 18}px`, top: `${q.y + 18}px` }}
+      class={`tool-question panel ${touch ? 'by-touch' : ''}`}
+      style={touch ? undefined : { left: `${q.x + 18}px`, top: `${q.y + 18}px` }}
       role="alertdialog"
       aria-label="Confirm"
       data-testid="tool-question"
     >
       <p>{q.text}</p>
       <div class="actions">
-        <button class="btn" data-testid="tool-question-no" onClick={() => game.answer(false)} autoFocus>
+        <button
+          class="btn"
+          data-testid="tool-question-no"
+          onClick={() => game.answer(false)}
+          autoFocus={!touch}
+        >
           {q.no}
         </button>
         <button
@@ -1264,7 +1222,7 @@ export function MapLegend() {
   return (
     <div
       class={`legend panel ${game.panel === 'budget' ? 'beside-budget' : game.panel ? 'beside-panel' : ''} ${
-        ['road', 'zone', 'place', 'stop', 'district', 'terrain'].includes(game.tools.activeId)
+        ['road', 'zone', 'place', 'stop', 'district', 'terrain'].includes(game.tools.row)
           ? 'above-subbar'
           : ''
       }`}
@@ -1370,16 +1328,15 @@ function OwnLandmarks() {
           <ToolButton
             key={m.hash}
             id={`place-own-${m.hash}`}
-            active={tools.place.armed && tools.place.look === m.hash}
+            active={tools.activeId === 'place' && tools.place.holds(tools.place.def, m.hash)}
             disabled={off}
-            onClick={() => placeOwn(game, m, t)}
+            onClick={() =>
+              tools.choose('place', tools.place.holds(tools.place.def, m.hash), () => placeOwn(game, m, t))
+            }
             tip={{
+              ...civicTip(game.world, def, false, off ? [NO_CUSTOM] : []),
               title: m.name,
-              lines: [
-                `$${def.cost.toLocaleString('en-US')} to build · $${upkeepHere(game.world, def.upkeep).toLocaleString('en-US')}/month upkeep`,
-                `Your own landmark, ${m.size.w} × ${m.size.d} m: it works like a park of its size.`,
-                ...(off ? [NO_CUSTOM] : []),
-              ],
+              does: `Your own landmark, ${m.size.w} × ${m.size.d} m: it works like a park of its size.`,
             }}
           >
             <span class="tool-label">{m.name}</span>
@@ -1406,13 +1363,15 @@ function OwnLandmarks() {
 function DistrictOptions() {
   const game = useGameUpdates(200);
   const t = game.tools.district;
+  const inHand = game.tools.activeId === 'district';
+  const pick = (d: number | 'new') => game.tools.choose('district', t.district === d, () => t.pick(d));
   const list = [...game.world.districts.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
   return (
     <div class="subbar panel" data-testid="district-options">
       <ToolButton
         id="district-new"
-        active={t.district === 'new'}
-        onClick={() => t.pick('new')}
+        active={inHand && t.district === 'new'}
+        onClick={() => pick('new')}
         tip={{
           title: 'New district',
           lines: ['Your next stroke starts a district, named after the neighbourhood you start it in.'],
@@ -1424,8 +1383,8 @@ function DistrictOptions() {
         <ToolButton
           key={d.id}
           id={`district-pick-${d.id}`}
-          active={t.district === d.id}
-          onClick={() => t.pick(d.id)}
+          active={inHand && t.district === d.id}
+          onClick={() => pick(d.id)}
           tip={{
             title: d.name,
             lines: [
@@ -1441,28 +1400,23 @@ function DistrictOptions() {
       ))}
       <ToolButton
         id="district-erase"
-        active={t.district === 0}
-        onClick={() => t.pick(0)}
+        active={inHand && t.district === 0}
+        onClick={() => pick(0)}
         tip={{ title: 'Erase', lines: ['Take cells out of any district.'] }}
       >
         <IconEraser />
       </ToolButton>
       <span class="sep" />
-      <label class="brush">
-        Brush
-        <input
-          type="range"
-          min={16}
-          max={192}
-          step={16}
-          value={t.radius}
-          onInput={(e) => {
-            t.radius = Number((e.target as HTMLInputElement).value);
-            game.notify();
-          }}
-        />
-        <span>{t.radius} m</span>
-      </label>
+      <Brush
+        min={16}
+        max={192}
+        step={16}
+        value={t.radius}
+        onInput={(m) => {
+          t.radius = m;
+          game.notify();
+        }}
+      />
       <ToolButton
         id="district-panel"
         active={game.panel === 'districts'}
@@ -1494,8 +1448,8 @@ function TerrainOptions() {
           <ToolButton
             key={m.id}
             id={`terrain-${m.id}`}
-            active={t.mode === m.id}
-            onClick={() => t.setMode(m.id)}
+            active={game.tools.activeId === 'terrain' && t.mode === m.id}
+            onClick={() => game.tools.choose('terrain', t.mode === m.id, () => t.setMode(m.id))}
             tip={{ title: m.name, lines: [m.blurb, 'Tab picks the next one.'] }}
           >
             <Icon />
@@ -1503,22 +1457,17 @@ function TerrainOptions() {
         );
       })}
       <span class="sep" />
-      <label class="brush">
-        Brush
-        <input
-          type="range"
-          data-testid="terrain-brush"
-          min={TERRAFORM.radius.min}
-          max={TERRAFORM.radius.max}
-          step={16}
-          value={t.radius}
-          onInput={(e) => {
-            t.radius = Number((e.target as HTMLInputElement).value);
-            game.notify();
-          }}
-        />
-        <span>{t.radius} m</span>
-      </label>
+      <Brush
+        testid="terrain-brush"
+        min={TERRAFORM.radius.min}
+        max={TERRAFORM.radius.max}
+        step={16}
+        value={t.radius}
+        onInput={(m) => {
+          t.radius = m;
+          game.notify();
+        }}
+      />
       <span class="subbar-note">${TERRAFORM.costPerCubicMetre.toFixed(2)} per m³ moved</span>
     </div>
   );
@@ -1552,27 +1501,18 @@ function ProjectButton({ def }: { def: CivicDef }) {
   const built = civics.find((c) => c.def === def.id);
   // Sandbox lifts a project's requirements, but not the atom bomb's (M40): the sim refuses those anyway.
   const blocked = (!sandbox || !!def.military?.atom) && reqs.some((r) => !r.met);
-  const total = p.stages.reduce((a, s) => a + s.cost, 0);
-  const months = p.stages.reduce((a, s) => a + s.months, 0);
   return (
     <ToolButton
       id={`place-${def.id}`}
       active={game.tools.activeId === 'place' && tools.place.armed && tools.place.def === def.id}
       disabled={blocked || !!built}
-      onClick={() => {
-        tools.place.setDef(def.id);
-        tools.use('place');
-      }}
-      tip={{
-        title: def.name,
-        lines: [
-          `$${total.toLocaleString('en-US')} over ${months} months, in ${p.stages.length} stages (${p.stages.map((s) => s.name.toLowerCase()).join(', ')}); $${upkeepHere(game.world, def.upkeep).toLocaleString('en-US')}/month once open`,
-          def.blurb,
-          `Perk: ${p.perk}`,
-          ...reqs.map((r) => `${r.met ? '✓' : '✗'} ${r.label}${r.met ? '' : ` (${r.now})`}`),
-          ...(built ? [built.stage === undefined ? 'Already built' : 'Under construction'] : []),
-        ],
-      }}
+      onClick={() => tools.choose('place', tools.place.holds(def.id), () => tools.place.setDef(def.id))}
+      tip={civicTip(game.world, def, false, [
+        `Perk: ${p.perk}`,
+        // (What is still wanted; what is met says nothing a player can act on.)
+        ...reqs.filter((r) => !r.met).map((r) => `✗ ${r.label} (${r.now})`),
+        ...(built ? [built.stage === undefined ? 'Already built' : 'Under construction'] : []),
+      ])}
     >
       {blocked ? <IconLock /> : null}
       <span class="tool-label">{def.name}</span>
@@ -1580,21 +1520,15 @@ function ProjectButton({ def }: { def: CivicDef }) {
   );
 }
 
-/** A military building's tooltip lines (M34): staff and power, what it trains, what it does. */
+/** A military building's tooltip lines (M34): what it trains and what it needs; the rest is in its line. */
 function militaryLines(d: CivicDef): string[] {
   const m = d.military!;
-  const out = [`${m.jobs} staff · ${m.power} MW of power`];
+  const out: string[] = [];
   const trains = (m.trains ?? []).map((k) => UNIT.get(k)).filter((u) => u && !u.research);
   if (trains.length)
     out.push(`Trains ${trains.map((u) => u!.plural.toLowerCase()).join(', ')}; keeps ${m.holds ?? 0}`);
   if (m.shelters) out.push(`Shelters ${m.shelters} residents in a raid`);
-  if (m.defends) out.push(`Defends against ${m.defends.against.join(' and ')} forces on its own`);
   if (m.radar) out.push(`Sees forces coming ${(m.radar / 1000).toFixed(0)} km out`);
-  if (m.safety) out.push('Homes nearby feel safer');
-  if (m.noise || m.runway) out.push('Loud: nearby homes mind the noise');
   if (d.requires) out.push(`Needs a ${CIVIC.get(d.requires)?.name ?? d.requires} first`);
-  if (d.waterfront === 'deep') out.push('Its back must stand in deep water');
-  if (d.waterfront === 'shore') out.push('Stands on the shore, its back to the water');
-  if (d.waterfront === 'pier') out.push('Its far end must stand in the water');
   return out;
 }

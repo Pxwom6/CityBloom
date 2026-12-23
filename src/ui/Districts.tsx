@@ -1,3 +1,4 @@
+import { touchScreen } from '../client/touchWords';
 import { useEffect, useState } from 'preact/hooks';
 import { POLICIES, policyCost } from '../data/policies';
 import type { DistrictReport } from '../sim/protocol';
@@ -63,8 +64,9 @@ export function DistrictsPanel() {
       <div class="advisors-list">
         {!list.length && (
           <p class="muted" data-testid="districts-empty">
-            Paint a district with the district tool (I): it takes the neighbourhood's name, which you can
-            change here. A district can have its own policies, and data maps can show it alone.
+            Paint a district with the district tool{touchScreen() ? '' : ' (I)'}: it takes the neighbourhood's
+            name, which you can change here. A district can have its own policies, and data maps can show it
+            alone.
           </p>
         )}
         {list.length > 0 && (

@@ -52,9 +52,15 @@ const cutOff = (page: Page) =>
     return cut;
   });
 
-/** Saves put straight into the browser's store: a list to look at, not cities to open. */
-const listOf = (page: Page, saves: [slot: string, label: string, week?: number][]) =>
-  page.evaluate(async (saves) => {
+/**
+ * Saves put straight into the browser's store: a list to look at, not cities to open. (The game makes the
+ * store: asked for before it has, it would be made here, and empty.)
+ */
+const listOf = async (page: Page, saves: [slot: string, label: string, week?: number][]) => {
+  await expect
+    .poll(() => page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)))
+    .toContain('citybloom');
+  await page.evaluate(async (saves) => {
     const db = await new Promise<IDBDatabase>((ok, no) => {
       const r = indexedDB.open('citybloom');
       r.onsuccess = () => ok(r.result);
@@ -81,6 +87,7 @@ const listOf = (page: Page, saves: [slot: string, label: string, week?: number][
     });
     db.close();
   }, saves);
+};
 const SAVES: [string, string, number?][] = [
   ['auto', 'Autosave'],
   ['s1', 'Pinewick before the big flood of year four'],

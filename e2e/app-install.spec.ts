@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { auditButtons, shot, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
+import { auditButtons, auditText, shot, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
+import { phone } from './phone';
 
 const shell = (page: Page) => page.evaluate(() => window.__game!.getShell());
 
@@ -23,7 +24,8 @@ async function stubStorage(page: Page, standalone = false): Promise<void> {
     const w = window as unknown as Counters;
     w.__persistAsked = 0;
     let kept = false;
-    const s = navigator.storage;
+    // (On its prototype: WebKit hands out another object each time it is asked for one.)
+    const s = StorageManager.prototype;
     s.persisted = () => Promise.resolve(kept);
     s.persist = () => {
       w.__persistAsked++;
@@ -60,7 +62,9 @@ function offerInstall(page: Page, outcome: 'accepted' | 'dismissed'): Promise<bo
 
 test('Install: Chrome and Edge install from the main menu; opening a city asks the browser to keep the saves', async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName === 'webkit', 'Safari makes no offer: it shows the steps (below)');
   test.setTimeout(360_000);
   const errs = watchErrors(page);
   await skipGraphicsCheck(page);
@@ -159,6 +163,49 @@ test.describe('Safari', () => {
     await expect(page.getByTestId('main-install')).toHaveCount(0);
     await expect.poll(() => asked(page)).toBe(1);
     expect((await shell(page)).app).toMatchObject({ installed: true, install: null, saves: 'kept' });
+    // Safari keeps its own cities apart from its app's: with none here yet, the menu says so (once the word
+    // about crash reports is read), and so does the screen they would be on.
+    const apart = page.getByTestId('apart-notice');
+    await expect(apart).toHaveCount(0);
+    await page.getByTestId('reports-notice-ok').click();
+    await expect(apart).toContainText('Made a city in Safari?');
+    expect(await auditText(page, 'the word about Safari', '[data-testid="apart-notice"]')).toEqual([]);
+    await clickMain(page, 'main-load');
+    await expect(page.getByTestId('load-screen')).toContainText('Export one there, then Import it here');
+    await page.getByTestId('shell-back').click();
+    await page.getByTestId('main-back').click();
+    await expect(apart).toBeVisible();
+    await page.getByTestId('apart-notice-ok').click();
+    await expect(apart).toHaveCount(0);
     errs.check();
+  });
+});
+
+test.describe('on an iPhone', () => {
+  // (Its whole screen, which the launch picture is for: the runner passes on only the browser's window.)
+  test.use({ ...phone('iPhone 13', 'portrait'), contextOptions: { screen: { width: 390, height: 844 } } });
+
+  test('Install: the page carries its Home Screen picture, and the launch picture of this very phone', async ({
+    page,
+  }) => {
+    await page.goto('./');
+    const found = await page.evaluate(async () => {
+      const size = (src: string) =>
+        new Promise<string>((ok) => {
+          const img = new Image();
+          img.onload = () => ok(`${img.naturalWidth}x${img.naturalHeight}`);
+          img.onerror = () => ok('broken');
+          img.src = src;
+        });
+      const icon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')!;
+      const launch = [...document.querySelectorAll<HTMLLinkElement>('link[rel="apple-touch-startup-image"]')];
+      return {
+        // (In the page, so Safari's sheet needn't fetch it: until it had, the sheet offered a letter C.)
+        inPage: icon.href.startsWith('data:image/png;base64,'),
+        icon: await size(icon.href),
+        launch: await Promise.all(launch.filter((l) => matchMedia(l.media).matches).map((l) => size(l.href))),
+      };
+    });
+    expect(found).toEqual({ inPage: true, icon: '180x180', launch: ['1170x2532'] });
   });
 });

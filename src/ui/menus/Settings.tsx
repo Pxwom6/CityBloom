@@ -14,6 +14,7 @@ import {
 } from '../../client/settings';
 import { isPhone, type Game } from '../../game';
 import { useGameUpdates } from '../hooks';
+import { Slider } from '../Slider';
 import {
   IconBolt,
   IconBook,
@@ -651,26 +652,24 @@ function SliderRow(p: {
   /** On letting go (or each press of an arrow key). */
   onChange?: (v: number) => void;
 }) {
-  const at = (e: Event) => Number((e.target as HTMLInputElement).value);
   return (
-    <label class={`mset-row mset-slide ${p.disabled ? 'off' : ''}`}>
+    <div class={`mset-row mset-slide ${p.disabled ? 'off' : ''}`}>
       <RowText icon={p.icon} label={p.label} hint={p.hint} />
       <span class="mset-slider">
-        <input
-          type="range"
+        <Slider
+          label={p.label}
           min={p.min}
           max={p.max}
           step={p.step}
           value={p.value}
-          disabled={p.disabled}
-          aria-valuetext={`${p.value}%`}
-          data-testid={p.testid}
-          style={{ '--at': (p.value - p.min) / (p.max - p.min) }}
-          onInput={(e) => p.onInput(at(e))}
-          onChange={p.onChange && ((e) => p.onChange!(at(e)))}
+          disabled={!!p.disabled}
+          valueText={`${p.value}%`}
+          testid={p.testid}
+          onInput={p.onInput}
+          {...(p.onChange ? { onChange: p.onChange } : {})}
         />
         <output>{p.value}%</output>
       </span>
-    </label>
+    </div>
   );
 }

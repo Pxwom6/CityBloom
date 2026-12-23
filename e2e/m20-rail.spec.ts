@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openGame, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 const screen = (page: Page, x: number, z: number) =>
   page.evaluate(([x, z]) => window.__game!.worldToScreen(x!, z!), [x, z]);
@@ -80,7 +81,7 @@ test('M20: a railway with a level crossing and stations, trams on the avenue, ra
   // --- A railway from the regional link along the town's north side, from the road tool. ---
   await camera(page, { x: X(330), z: RZ, distance: 800, yaw: 0, tilt: 0.7 });
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-rail').click();
+  await choose(page, 'road-rail');
   await expect(page.getByTestId('road-rail')).toHaveClass(/active/);
   await draw(page, [t.rail.x, RZ], [X(760), RZ]);
   await expect
@@ -90,7 +91,7 @@ test('M20: a railway with a level crossing and stations, trams on the avenue, ra
     .toBe('rail');
   await page.keyboard.press('Escape');
   // A street drawn across it makes a level crossing.
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   await draw(page, [X(320), Z(-170)], [X(320), RZ - 110]);
   await expect
     .poll(() => page.evaluate(([x, z]) => window.__game!.junctionAt(x!, z!)?.kind, [X(320), RZ]), {
@@ -101,7 +102,7 @@ test('M20: a railway with a level crossing and stations, trams on the avenue, ra
 
   // --- Two stations beside the track, from the transit bar. ---
   await page.getByTestId('tool-transit').click();
-  await page.getByTestId('place-station').click();
+  await choose(page, 'place-station');
   for (const x of [150, 560]) {
     const n = await civicCount(page, 'station');
     await camera(page, { x: X(x), z: RZ, distance: 260, yaw: 0, tilt: 0.7 });
@@ -137,11 +138,11 @@ test('M20: a railway with a level crossing and stations, trams on the avenue, ra
   // The whole drag is one undo step.
   await expect(page.getByTestId('tool-undo')).toHaveAttribute('aria-label', /tram track/i);
   await page.getByTestId('tool-transit').click();
-  await page.getByTestId('place-tramdepot').click();
+  await choose(page, 'place-tramdepot');
   await camera(page, { x: X(80), z: Z(0), distance: 260, yaw: 0, tilt: 0.7 });
   await clickAt(page, X(80), Z(-28));
   await expect.poll(() => civicCount(page, 'tramdepot'), { timeout: 20_000 }).toBe(1);
-  await page.getByTestId('place-tramstop').click();
+  await choose(page, 'place-tramstop');
   for (const x of [130, 270, 370, 470, 600]) {
     await camera(page, { x: X(x), z: Z(0), distance: 220, yaw: 0, tilt: 0.7 });
     await clickAt(page, X(x), Z(9));
@@ -180,7 +181,7 @@ test('M20: a railway with a level crossing and stations, trams on the avenue, ra
     [X(420), Z(-170), RZ + 56],
   );
   await page.getByTestId('tool-special').click();
-  await page.getByTestId('place-railfreight').click();
+  await choose(page, 'place-railfreight');
   // East of the station at 560, which stands on the town side of the track.
   await camera(page, { x: X(650), z: RZ + 40, distance: 260, yaw: 0, tilt: 0.7 });
   await clickAt(page, X(650), RZ + 30);

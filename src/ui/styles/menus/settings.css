@@ -365,7 +365,7 @@
   flex: 1 1 8.5rem;
 }
 #ui[data-phone][data-orient='landscape'] .mset-slide .mset-slider {
-  flex: 1 1 11.5rem;
+  flex: 1 1 17rem;
 }
 #ui[data-phone][data-orient='landscape'] .mset-qualities {
   --gap: var(--space-2);

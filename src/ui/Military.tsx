@@ -11,6 +11,7 @@ import type { MilitaryDetails } from '../sim/protocol';
 import type { WarSummary } from '../sim/systems/war';
 import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
+import { Slider } from './Slider';
 import { markMore } from './layout';
 import { IconWarRoom } from './icons';
 import { RegionMap, Reports, SendForce } from './Battle';
@@ -689,21 +690,15 @@ function Economy({ w }: { w: WarSummary }) {
         <dd data-testid="war-upkeep-buildings">{formatMoney(w.upkeep.buildings)}/month</dd>
         <dt>Defence funding</dt>
         <dd>
-          <input
-            type="range"
+          <Slider
             min={0}
             max={150}
             step={5}
             value={w.funding}
-            data-testid="war-funding"
+            label="Defence funding"
+            testid="war-funding"
             title="Scales the defence budget: readiness and how fast units train"
-            onInput={(e) =>
-              void game.dispatch({
-                type: 'setFunding',
-                dept: 'defence',
-                pct: Number((e.target as HTMLInputElement).value),
-              })
-            }
+            onInput={(pct) => void game.dispatch({ type: 'setFunding', dept: 'defence', pct })}
           />{' '}
           {w.funding}%
         </dd>

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
-import { pressAgain, settingsTab } from './ui';
+import { choose, pressAgain, settingsTab } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -90,7 +90,7 @@ test('M8: night city, pedestrians, audio and tilt-shift', async ({ page }) => {
 
   // Audio starts on the first gesture; building through the UI plays its sounds.
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   const a = await screen(page, 560, cz);
   const b = await screen(page, 700, cz);
   await page.mouse.move(a.x, a.y);

@@ -5,7 +5,8 @@ import { compass, mid, type Vec2 } from '../sim/geom';
 import type { Game } from '../game';
 import { modKey } from '../client/platform';
 import { fitFreeform, snapPoint, type SnapResult } from './snap';
-import { clickSlop, type Tool, type ToolPointer } from './tool';
+import { touchScreen } from '../client/touchWords';
+import { along, clickSlop, footprint, type Tool, type ToolPointer } from './tool';
 import type { GhostProfile } from '../render/ghost';
 import { percent } from '../data/percent';
 
@@ -101,7 +102,6 @@ function ringPieces(c: Vec2, r: number): { a: Vec2; c: Vec2; b: Vec2 }[] {
  */
 export class RoadTool implements Tool {
   readonly id = 'road';
-  readonly usesLeftDrag = true;
   type: RoadTypeId = 'street';
   mode: RoadMode = 'straight';
   grid = false;
@@ -154,6 +154,14 @@ export class RoadTool implements Tool {
 
   constructor(private game: Game) {}
 
+  /**
+   * A drag draws, but for the two modes that only ever take a tap on a road already built: there one finger
+   * moves the map, as with nothing in hand. (A mouse keeps its left button for the tool in every mode.)
+   */
+  get usesLeftDrag(): boolean {
+    return !(touchScreen() && (this.mode === 'upgrade' || this.mode === 'oneway'));
+  }
+
   activate(): void {
     this.abandon();
   }
@@ -199,6 +207,41 @@ export class RoadTool implements Tool {
     this.game.renderer.ghost.showRoad(null, this.type, 'ok');
     this.game.renderer.ghost.showMarker(null);
     this.game.renderer.ghost.showClear(null);
+  }
+
+  /**
+   * Something was built by touch: put the road tool down, so that one finger moves the map again, and leave
+   * its row open for the next road.
+   */
+  private putDown(): void {
+    if (this.game.tools.active === this) this.game.tools.putDown();
+  }
+
+  /** What a command would build or change, as spots on the ground, for a question to stand beside. */
+  private spots(cmd: Command): Vec2[] {
+    const { net, netState } = this.game.world;
+    if (cmd.type === 'upgradeRoad') return netState.segments.has(cmd.seg) ? along(net.curve(cmd.seg)) : [];
+    if (cmd.type === 'roundabout') {
+      const c = this.ring?.centre;
+      const r = this.ring?.radius ?? this.ringSize ?? JUNCTION.minRadius + 2;
+      return c ? footprint({ ...c, hw: r, hd: r, angle: 0 }) : [];
+    }
+    if (cmd.type !== 'buildRoad') return [];
+    const pts =
+      cmd.points.length === 2
+        ? [cmd.points[0]!, mid(cmd.points[0]!, cmd.points[1]!), cmd.points[1]!]
+        : cmd.points;
+    const out: Vec2[] = [];
+    // (Points come as a start, then a bend and an end for each piece.)
+    for (let i = 0; i + 2 < pts.length; i += 2) {
+      const [a, c, b] = [pts[i]!, pts[i + 1]!, pts[i + 2]!];
+      for (let t = 0; t <= 1; t += 1 / 16)
+        out.push({
+          x: (1 - t) * (1 - t) * a.x + 2 * t * (1 - t) * c.x + t * t * b.x,
+          z: (1 - t) * (1 - t) * a.z + 2 * t * (1 - t) * c.z + t * t * b.z,
+        });
+    }
+    return out;
   }
 
   /** A road is being drawn: a start tapped, or a chain carrying on from the last road's end (M49). */
@@ -627,7 +670,9 @@ export class RoadTool implements Tool {
         : this.mode === 'free'
           ? 'Press and draw'
           : this.start
-            ? 'Click or release to place'
+            ? touchScreen()
+              ? 'Tap where it ends'
+              : 'Click or release to place'
             : 'Click or drag to draw';
     const way = this.oneWay && !rt.oneWay ? ' · one-way (O)' : rt.oneWay ? ' · one-way, as drawn' : '';
     // A left-drag draws with this tool out, so say how to move the map instead (P3).
@@ -697,6 +742,7 @@ export class RoadTool implements Tool {
       yes: cmd.type === 'upgradeRoad' ? 'Change it' : 'Build it',
       no: n ? (n === 1 ? 'Keep it' : 'Keep them') : 'Cancel',
       danger: n > 0,
+      about: this.spots(cmd),
       onYes: go,
       onNo: () => {
         if (drop) this.reset();
@@ -731,6 +777,7 @@ export class RoadTool implements Tool {
     if (!cmd || (cmd.type !== 'setOneWay' && cmd.type !== 'roundabout')) return;
     // Replies count from the click, not from after the question (P11).
     const epoch = this.epoch;
+    const touch = this.game.pointerType === 'touch';
     if (
       !confirmed &&
       cmd.type === 'roundabout' &&
@@ -754,6 +801,7 @@ export class RoadTool implements Tool {
     }
     if (!live) return;
     if (res.ok) {
+      if (cmd.type === 'roundabout' && touch) return this.putDown();
       if (cmd.type === 'roundabout') this.ring = null;
       this.lastResult = null;
     } else this.lastResult = { seq: this.previewSeq, res };
@@ -779,7 +827,8 @@ export class RoadTool implements Tool {
 
   /**
    * Build the road being drawn. Click–click drawing keeps going from where the road ended (`chain`);
-   * a drag draws one road, so the next drag starts wherever the player presses. A drag that can't be
+   * a drag draws one road, so the next drag starts wherever the player presses. By touch either way the
+   * tool is put down once the road is built (`putDown`). A drag that can't be
    * built starts over too, with the reason in a toast (the ghost showed it red while dragging).
    */
   private async commit(chain = true, confirmed?: Command): Promise<boolean> {
@@ -787,6 +836,7 @@ export class RoadTool implements Tool {
     if (!cmd || cmd.type !== 'buildRoad') return false;
     // Replies count from the click (P11): an Escape while it was counted still ends the chain.
     const epoch = this.epoch;
+    const touch = this.game.pointerType === 'touch';
     const from = this.start;
     if (!confirmed && (await this.askFirst(cmd, () => void this.commit(chain, cmd), !chain))) return false;
     const { res, live } = await this.send(cmd, epoch);
@@ -802,6 +852,10 @@ export class RoadTool implements Tool {
     // Escape, a mode change or leaving the tool came first: the road is built (or refused) as sent,
     // but the chain does not come back and nothing is redrawn (P11).
     if (!live) return res.ok;
+    if (res.ok && touch) {
+      this.putDown();
+      return true;
+    }
     if (res.ok) {
       const end = cmd.points[cmd.points.length - 1]!;
       const links = this.links;
@@ -857,6 +911,9 @@ export class RoadTool implements Tool {
     this.pointer = { x: p.clientX, y: p.clientY };
     this.downAt = { x: p.clientX, y: p.clientY };
     this.click = null;
+    // (A finger comes down without having hovered: find the road under it first.)
+    if (p.type === 'touch' && (this.mode === 'upgrade' || this.mode === 'oneway' || this.mode === 'tram'))
+      this.hoverAt(p.ground);
     if (this.mode === 'upgrade') {
       this.onClick(p, () => void this.commitUpgrade());
       return;
@@ -968,15 +1025,9 @@ export class RoadTool implements Tool {
       return;
     }
     if (this.mode === 'upgrade' || this.mode === 'oneway' || this.mode === 'tram') {
-      const net = this.game.world.net;
       const tram = this.mode === 'tram';
-      const hit = net.nearestSegment(p.ground, 14, (id) =>
-        tram ? !!ROAD_TYPES[net.segment(id).type].tram : ROAD_TYPES[net.segment(id).type].buildable,
-      );
-      const id = hit ? hit.seg : null;
-      if (id !== this.hoverSeg) {
-        this.hoverSeg = id;
-        this.lastResult = null;
+      if (this.hoverAt(p.ground)) {
+        const id = this.hoverSeg;
         const seg = id !== null ? this.game.world.netState.segments.get(id) : undefined;
         // Dragging lays (or takes up) track on every road passed that still needs it.
         if (
@@ -1008,6 +1059,20 @@ export class RoadTool implements Tool {
       this.mode === 'curve' && this.control ? this.control : this.start,
     );
     this.refresh();
+  }
+
+  /** Upgrade, one-way and tram modes: the road under the pointer; true when that has changed. */
+  private hoverAt(ground: Vec2): boolean {
+    const net = this.game.world.net;
+    const tram = this.mode === 'tram';
+    const hit = net.nearestSegment(ground, 14, (id) =>
+      tram ? !!ROAD_TYPES[net.segment(id).type].tram : ROAD_TYPES[net.segment(id).type].buildable,
+    );
+    const id = hit ? hit.seg : null;
+    if (id === this.hoverSeg) return false;
+    this.hoverSeg = id;
+    this.lastResult = null;
+    return true;
   }
 
   /**
@@ -1073,6 +1138,11 @@ export class RoadTool implements Tool {
       this.dragging = false;
       const moved = this.downAt ? Math.hypot(p.clientX - this.downAt.x, p.clientY - this.downAt.y) : 0;
       if (moved > Math.max(8, clickSlop(p.type))) void this.commit(false);
+      else if (p.type === 'touch') {
+        // A start tapped: marked where it is, and what to do next (a mouse shows both as it moves).
+        this.cursor = this.start;
+        this.refresh();
+      }
     }
   }
 
@@ -1088,6 +1158,7 @@ export class RoadTool implements Tool {
     }
     if (e.code === 'Tab') {
       this.mode = MODES[(MODES.indexOf(this.mode) + 1) % MODES.length]!;
+      this.game.tools.dragging();
       this.abandon();
       this.game.notify();
       return true;
@@ -1105,12 +1176,17 @@ export class RoadTool implements Tool {
     // The question was about the road as it was (P2).
     if (this.game.question) this.game.answer(false);
     this.type = t;
+    // Picked from the row left open after a road was built by touch: the tool is in hand again.
+    if (this.game.tools.active !== this) this.game.tools.use('road');
     this.refresh();
     this.game.notify();
   }
 
   setMode(m: RoadMode): void {
     this.mode = m;
+    // Which of the two has the drag (`usesLeftDrag`); and a mode picked from the row left open takes the tool up.
+    if (this.game.tools.active !== this) this.game.tools.use('road');
+    else this.game.tools.dragging();
     this.abandon();
     this.refresh();
     this.game.notify();

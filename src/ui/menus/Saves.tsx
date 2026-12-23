@@ -385,7 +385,9 @@ export function LoadScreen() {
           </Empty>
         ) : (
           <Empty icon={FirstCity} title="Your first city starts here">
-            It saves itself as you play, and waits for you here.
+            {game.install.apart
+              ? 'Cities made in Safari stay in Safari: Export one there, then Import it here.'
+              : 'It saves itself as you play, and waits for you here.'}
             <button class="mbtn primary" data-testid="load-first" onClick={() => game.openScreen('newGame')}>
               Start a city
             </button>

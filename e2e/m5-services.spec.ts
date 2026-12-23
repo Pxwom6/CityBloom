@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -23,7 +24,7 @@ test('M5: a fire station placed through the UI covers the roads it can reach and
   // Pick the fire station from the toolbar; hovering beside a road previews its coverage.
   await page.getByTestId('tool-fire').click();
   await expect(page.getByTestId('place-options')).toBeVisible();
-  await page.getByTestId('place-firestation').click();
+  await choose(page, 'place-firestation');
   const before = (await state(page)).civics;
   let placed = false;
   for (const [x, dz] of [

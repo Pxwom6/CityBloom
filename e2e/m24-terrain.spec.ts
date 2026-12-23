@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, serveTownViaApi, shot, watchErrors, clickMain } from './helpers';
-import { frames, openScenario, screen, settings, settledHint, state } from './ui';
+import { choose, frames, openScenario, screen, settings, settledHint, state } from './ui';
 
 const hash = (page: Page) => page.evaluate(() => window.__game!.hash());
 
@@ -51,7 +51,7 @@ test('M24: Over the Ridge through the UI: the terrain tool cuts a pass (a drag u
   // A street straight over the saddle: the road tool says it's too steep.
   const tryRoad = async (): Promise<boolean> => {
     await page.getByTestId('tool-road').click();
-    await page.getByTestId('road-street').click();
+    await choose(page, 'road-street');
     const a = await screen(page, 530, hz);
     const b = await screen(page, 1100, hz);
     await page.mouse.move(a.x, a.y);

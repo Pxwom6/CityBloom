@@ -362,7 +362,7 @@ All 14 and the extra truck's garage, on their own shelf of 32 pieces (`src/model
   of each `smoke_stack` (coal 2, gas 2, incinerator 1); the landfill's heap is the `mound` group, tried at 0, ¼, ½ and
   full; the sun is the `receiver`, which arrives last as the tower is built; panels and mirrors never light.
 - **The wind turbine's blades still don't turn.** The old ones didn't either: the game has nothing that turns them. The
-  pinwheel is a group named `rotor`, round its own middle, ready for the day it does.
+  pinwheel is a group named `rotor`, so it can be found; whoever turns it must do so round the hub, not the group's origin.
 - **What lights up is one pane at every distance.** The game rolls for each pane, once, by the building's number. The sun
   first had a simpler pane for afar, with a roll of its own: dark close up, lit from the hill. A test holds this now.
 - **One sun in ten is dark for good**, by that same roll (the night picture shows one of the nine). The old tower never lit

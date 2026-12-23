@@ -72,6 +72,9 @@ export const COLOURS = {
   // For the factories, kept as they are.
   copper: '#c9753f',
   cocoa: '#5c3a2a',
+  // For the city's own buildings, kept as they are.
+  lemon: '#ffd52e',
+  poppy: '#e8432e',
 } as const;
 export type Colour = keyof typeof COLOURS;
 

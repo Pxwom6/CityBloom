@@ -148,7 +148,7 @@ interface Free {
   poles: [number, number][];
   mast: [number, number] | null;
 }
-const FREE: Record<string, Free> = {
+export const FREE: Record<string, Free> = {
   park_small: {
     band: [-2.6, -4.6],
     big: null,

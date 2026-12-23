@@ -259,7 +259,10 @@ export function appendModel(
   const char = typeof abandoned === 'number' ? abandoned : 0;
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
-  const { pos, nrm, col, emi } = m;
+  const { pos, emi, packed } = m;
+  const { nrm, col } = packed ?? m;
+  // (What a whole number of a packed one stands for.)
+  const [turn, shade] = packed ? [1 / 127, 1 / 65535] : [1, 1];
   const n = pos.length / 3;
   if (out.rest) {
     const cv = casterVertices(m);
@@ -295,9 +298,9 @@ export function appendModel(
     let ly = pos[i * 3 + 1]!;
     if (foot < -BASE_DEPTH && Math.abs(ly + BASE_DEPTH) < 0.01) ly = foot;
     const lz = pos[i * 3 + 2]!;
-    const nx = nrm[i * 3]!;
-    const nz = nrm[i * 3 + 2]!;
-    tint(col[i * 3]!, col[i * 3 + 1]!, col[i * 3 + 2]!);
+    const nx = nrm[i * 3]! * turn;
+    const nz = nrm[i * 3 + 2]! * turn;
+    tint(col[i * 3]! * shade, col[i * 3 + 1]! * shade, col[i * 3 + 2]! * shade);
     // Season tags (negative) stay; windows go dark in an abandoned or burnt building.
     const e = lit && win![i] ? lit[win![i]! - 1]! : emi[i]!;
     dst.push(
@@ -305,7 +308,7 @@ export function appendModel(
       y + ly,
       z - lx * s + lz * c,
       nx * c + nz * s,
-      nrm[i * 3 + 1]!,
+      nrm[i * 3 + 1]! * turn,
       -nx * s + nz * c,
       TINTED[0]!,
       TINTED[1]!,

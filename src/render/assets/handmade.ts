@@ -121,12 +121,15 @@ const STONE = PALETTES.stone;
 export const BASE_TOP = 0.04;
 const EARTH = new Color('#8b7355');
 
+const byte = (v: number) => Math.round(v * 127);
+const short = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 65535);
+
 /** Triangles being gathered for one level of detail. */
 class Soup {
   /** Per corner: where it is, the way its triangle faces, its colour, its glow and its window. */
   private pos = new Float32Array(9 * 1024);
-  private nrm = new Float32Array(9 * 1024);
-  private col = new Float32Array(9 * 1024);
+  private nrm = new Int8Array(9 * 1024);
+  private col = new Uint16Array(9 * 1024);
   private emi = new Float32Array(3 * 1024);
   private win = new Uint16Array(3 * 1024);
   /** Per triangle: does it cast a shadow worth drawing (M26); `casting` for the next ones. */
@@ -147,13 +150,13 @@ class Soup {
     const need = this.n + more;
     if (need <= this.shade.length) return;
     const cap = Math.max(need, this.shade.length * 2);
-    const grown = <A extends Float32Array | Int16Array | Uint16Array | Uint8Array>(to: A, from: A): A => (
-      to.set(from),
-      to
-    );
+    const grown = <A extends Float32Array | Int16Array | Int8Array | Uint16Array | Uint8Array>(
+      to: A,
+      from: A,
+    ): A => (to.set(from), to);
     this.pos = grown(new Float32Array(9 * cap), this.pos);
-    this.nrm = grown(new Float32Array(9 * cap), this.nrm);
-    this.col = grown(new Float32Array(9 * cap), this.col);
+    this.nrm = grown(new Int8Array(9 * cap), this.nrm);
+    this.col = grown(new Uint16Array(9 * cap), this.col);
     this.emi = grown(new Float32Array(3 * cap), this.emi);
     this.win = grown(new Uint16Array(3 * cap), this.win);
     this.shade = grown(new Uint8Array(cap), this.shade);
@@ -194,9 +197,9 @@ class Soup {
     pos[v + 6] = cx;
     pos[v + 7] = cy;
     pos[v + 8] = cz;
-    nrm[v] = nrm[v + 3] = nrm[v + 6] = nx / l;
-    nrm[v + 1] = nrm[v + 4] = nrm[v + 7] = ny / l;
-    nrm[v + 2] = nrm[v + 5] = nrm[v + 8] = nz / l;
+    nrm[v] = nrm[v + 3] = nrm[v + 6] = byte(nx / l);
+    nrm[v + 1] = nrm[v + 4] = nrm[v + 7] = byte(ny / l);
+    nrm[v + 2] = nrm[v + 5] = nrm[v + 8] = byte(nz / l);
     this.maxY = Math.max(this.maxY, ay, by, cy);
     this.shade[t] = this.casting ? 1 : 0;
     this.corner(t * 3, ay, col, emi, win);
@@ -221,9 +224,9 @@ class Soup {
   private corner(i: number, y: number, col: Color, emi: number, win: number): void {
     // The generator's baked darkening at the foot of walls (panes that light are left clear).
     const ao = emi > 0 || win > 0 ? 1 : 0.78 + 0.22 * Math.min(1, y / 3);
-    this.col[i * 3] = col.r * ao;
-    this.col[i * 3 + 1] = col.g * ao;
-    this.col[i * 3 + 2] = col.b * ao;
+    this.col[i * 3] = short(col.r * ao);
+    this.col[i * 3 + 1] = short(col.g * ao);
+    this.col[i * 3 + 2] = short(col.b * ao);
     this.emi[i] = emi;
     this.win[i] = win;
   }
@@ -235,8 +238,10 @@ class Soup {
     this.room(more);
     for (let i = 1; i < pos.length; i += 3) this.maxY = Math.max(this.maxY, pos[i]!);
     this.pos.set(pos, this.n * 9);
-    this.nrm.set(nrm, this.n * 9);
-    this.col.set(col, this.n * 9);
+    for (let i = 0, at = this.n * 9; i < more * 9; i++, at++) {
+      this.nrm[at] = byte(nrm[i]!);
+      this.col[at] = short(col[i]!);
+    }
     this.emi.set(emi, this.n * 3);
     this.win.fill(0, this.n * 3, (this.n + more) * 3);
     // A generated piece casts but for its lit panes and what lies on the ground.
@@ -251,10 +256,16 @@ class Soup {
 
   build(height: number, winChance: Float32Array): ModelData {
     const n = this.n;
+    const packed = { nrm: this.nrm.slice(0, n * 9), col: this.col.slice(0, n * 9) };
     return {
       pos: this.pos.slice(0, n * 9),
-      nrm: this.nrm.slice(0, n * 9),
-      col: this.col.slice(0, n * 9),
+      packed,
+      get nrm() {
+        return Float32Array.from(packed.nrm, (v) => v / 127);
+      },
+      get col() {
+        return Float32Array.from(packed.col, (v) => v / 65535);
+      },
       emi: this.emi.slice(0, n * 3),
       height,
       win: this.win.slice(0, n * 3),
@@ -1005,6 +1016,9 @@ class HandLook implements ModelData {
   }
   get pos(): Float32Array {
     return this.at(TRI_NEAR).pos;
+  }
+  get packed() {
+    return this.at(TRI_NEAR).packed;
   }
   get nrm(): Float32Array {
     return this.at(TRI_NEAR).nrm;

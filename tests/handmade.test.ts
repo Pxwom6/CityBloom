@@ -69,12 +69,14 @@ function box(m: ModelData, above = false) {
 }
 /** The colour a copy's front wall is painted: that of the biggest face looking at the road, by x range. */
 function wallColour(m: ModelData, x0: number, x1: number): string {
+  // (Unpacked each time they are asked for: once is enough.)
+  const { nrm, col } = m;
   let best = '';
   let bestArea = 0;
   for (let t = 0; t < m.pos.length; t += 9) {
     const x = (m.pos[t]! + m.pos[t + 3]! + m.pos[t + 6]!) / 3;
     const y = Math.min(m.pos[t + 1]!, m.pos[t + 4]!, m.pos[t + 7]!);
-    if (x < x0 || x > x1 || y < 3.5 || m.nrm[t + 2]! > -0.9) continue;
+    if (x < x0 || x > x1 || y < 3.5 || nrm[t + 2]! > -0.9) continue;
     const ux = m.pos[t + 3]! - m.pos[t]!;
     const uy = m.pos[t + 4]! - m.pos[t + 1]!;
     const vx = m.pos[t + 6]! - m.pos[t]!;
@@ -84,7 +86,7 @@ function wallColour(m: ModelData, x0: number, x1: number): string {
     bestArea = area;
     // The upper corner's colour (the foot of a wall is darkened).
     const top = [0, 3, 6].reduce((a, k) => (m.pos[t + k + 1]! > m.pos[t + a + 1]! ? k : a), 0);
-    best = [0, 1, 2].map((c) => m.col[t + top + c]!.toFixed(3)).join(',');
+    best = [0, 1, 2].map((c) => col[t + top + c]!.toFixed(3)).join(',');
   }
   return best;
 }
@@ -157,21 +159,22 @@ describe('a hand-made model on a lot', () => {
     let mirrored = 0;
     for (let seed = 0; seed < VARIANTS; seed++) {
       const m = buildHandModel(M.R103!, opts(8, 16, seed));
+      const { nrm, col } = m;
       // The door is left of centre as drawn; mirrored, right of it.
       let doorX = 0;
       let n = 0;
       const door = new Color(...M.R103!.colors[7]!);
       for (let t = 0; t < m.pos.length; t += 9)
-        if (Math.abs(m.col[t]! / 0.78 - door.r) < 0.12 && m.pos[t + 1]! < 3.2 && m.nrm[t + 2]! < -0.9) {
+        if (Math.abs(col[t]! / 0.78 - door.r) < 0.12 && m.pos[t + 1]! < 3.2 && nrm[t + 2]! < -0.9) {
           doorX += m.pos[t]!;
           n++;
         }
       if (n && doorX / n > 0) mirrored++;
       // Roof tops still look up, and the front wall still looks at the road.
       for (let t = 0; t < m.pos.length; t += 9) {
-        const flat = Math.abs(m.nrm[t + 1]!) > 0.99;
+        const flat = Math.abs(nrm[t + 1]!) > 0.99;
         if (flat && m.pos[t + 1]! > 18.8 && m.pos[t + 1]! < 19 && Math.abs(m.pos[t]!) < 3)
-          expect(m.nrm[t + 1]!).toBeGreaterThan(0);
+          expect(nrm[t + 1]!).toBeGreaterThan(0);
       }
     }
     expect(mirrored).toBeGreaterThan(1);
@@ -196,9 +199,10 @@ describe('a hand-made model on a lot', () => {
     expect(m.far!.height).toBe(m.height);
     const colours = (x: ModelData) => {
       const s = new Set<string>();
-      for (let i = 0; i < x.pos.length; i += 3)
-        if (x.pos[i + 1]! > 3.2 && x.emi[i / 3] === 0 && !x.win![i / 3])
-          s.add([0, 1, 2].map((c) => x.col[i + c]!.toFixed(3)).join(','));
+      const { pos, col } = x;
+      for (let i = 0; i < pos.length; i += 3)
+        if (pos[i + 1]! > 3.2 && x.emi[i / 3] === 0 && !x.win![i / 3])
+          s.add([0, 1, 2].map((c) => col[i + c]!.toFixed(3)).join(','));
       return s;
     };
     const near = colours(m);

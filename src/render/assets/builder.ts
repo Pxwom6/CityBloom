@@ -46,6 +46,11 @@ export interface ModelData {
    */
   pane?: Int16Array;
   rim?: Uint16Array;
+  /**
+   * What a hand-made look keeps of its normals (over 127) and colours (over 65535): a city wears hundreds of looks,
+   * and these were half of what each took. Its `nrm` and `col` are unpacked anew each time they are asked for.
+   */
+  packed?: { nrm: Int8Array; col: Uint16Array };
 }
 
 /** How far out a window's frame may reach, in half its glass (`ModelData.pane`). */

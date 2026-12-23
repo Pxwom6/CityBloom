@@ -37,6 +37,8 @@ let port = 4320;
 function serve(dir) {
   const root = resolve(dir);
   const zipped = new Map();
+  /** What the page was really sent: three workers ask for one script, and the browser fetches it once. */
+  const sent = [];
   const server = createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname.slice(1)) || 'index.html';
     const file = normalize(join(root, rel));
@@ -46,6 +48,7 @@ function serve(dir) {
       return res.writeHead(404).end();
     }
     if (!zipped.has(file)) zipped.set(file, gzipSync(readFileSync(file)));
+    sent.push([rel, zipped.get(file).length]);
     res.writeHead(200, {
       'content-length': zipped.get(file).length,
       'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
@@ -55,7 +58,7 @@ function serve(dir) {
     res.end(zipped.get(file));
   });
   server.listen(port, '127.0.0.1');
-  return { url: `http://localhost:${port++}`, server };
+  return { url: `http://localhost:${port++}`, server, sent };
 }
 
 const settings = (quality) =>
@@ -242,33 +245,26 @@ async function rest({ page }, forget) {
 async function weigh() {
   const browser = await chromium.launch({ args: ['--use-angle=metal'] });
   for (const [label, dir] of builds.split(',').map((d) => d.split('='))) {
-    const { url, server } = serve(dir);
-    const context = await browser.newContext({ viewport: { width: 900, height: 600 } });
+    const { url, server, sent } = serve(dir);
+    // (The service worker fetches the whole game again behind the page: only what the page asks for counts.)
+    const context = await browser.newContext({
+      viewport: { width: 900, height: 600 },
+      serviceWorkers: 'block',
+    });
     await context.addInitScript((s) => localStorage.setItem('citybloom.settings', s), settings('low'));
     const page = await context.newPage();
-    const got = [];
-    page.on('response', (r) => got.push(r));
-    // (The service worker fetches the whole game again behind the page: only what the page asks for counts.)
-    const kilobytes = async () => {
-      const sizes = await Promise.all(
-        got
-          .splice(0)
-          .filter((r) => !r.fromServiceWorker() && !r.request().serviceWorker())
-          .map(async (r) => [
-            new URL(r.url()).pathname,
-            Number((await r.allHeaders())['content-length'] ?? 0),
-          ]),
-      );
-      const all = sizes.reduce((s, [, n]) => s + n, 0) / 1e3;
-      const models = sizes.filter(([f]) => /\/(models|designs|designWorker)-/.test(f));
+    const kilobytes = () => {
+      const files = sent.splice(0);
+      const all = files.reduce((s, [, n]) => s + n, 0) / 1e3;
+      const models = files.filter(([f]) => /\/(models|designs|designWorker)-/.test(f));
       return `${all.toFixed(0)} KB, ${models.map(([f, n]) => `${f.split('/').pop()} ${(n / 1e3).toFixed(0)}`).join(', ')}`;
     };
     await page.goto(url);
     await up(page, 'menu');
-    console.log(`${label.padEnd(8)} before the menu: ${await kilobytes()}`);
+    console.log(`${label.padEnd(8)} before the menu: ${kilobytes()}`);
     await page.goto(`${url}/?new=1&name=Probe&difficulty=normal&sandbox=0&disasters=0`);
     await up(page, 'play');
-    console.log(`${label.padEnd(8)} then before a city: ${await kilobytes()}`);
+    console.log(`${label.padEnd(8)} then before a city: ${kilobytes()}`);
     await context.close();
     server.close();
   }

@@ -2,49 +2,13 @@ import { h, render, type ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Apart } from '../src/ui/Apart';
-
-/** Enough of a page for the interface to be drawn into: elements, text, and their order. */
-class FakeNode {
-  parentNode: FakeNode | null = null;
-  childNodes: FakeNode[] = [];
-  attributes: { name: string; value: string }[] = [];
-  data = '';
-  constructor(
-    readonly nodeType: number,
-    readonly localName: string,
-  ) {}
-  get firstChild() {
-    return this.childNodes[0] ?? null;
-  }
-  get nextSibling(): FakeNode | null {
-    const all = this.parentNode?.childNodes ?? [];
-    return all[all.indexOf(this) + 1] ?? null;
-  }
-  insertBefore(n: FakeNode, before: FakeNode | null) {
-    n.parentNode?.removeChild(n);
-    const at = before ? this.childNodes.indexOf(before) : this.childNodes.length;
-    this.childNodes.splice(at, 0, n);
-    n.parentNode = this;
-    return n;
-  }
-  removeChild(n: FakeNode) {
-    this.childNodes = this.childNodes.filter((c) => c !== n);
-    n.parentNode = null;
-  }
-  get text(): string {
-    return this.nodeType === 3 ? this.data : this.childNodes.map((c) => c.text).join('');
-  }
-}
-const element = (name: string) => new FakeNode(1, name);
+import { miniPage, type MiniNode } from './miniPage';
 
 describe('parts of the screen', () => {
+  let page: MiniNode;
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal('document', {
-      createElement: element,
-      createElementNS: (_: string, name: string) => element(name),
-      createTextNode: (data: string) => Object.assign(new FakeNode(3, ''), { data }),
-    });
+    page = miniPage();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
   afterEach(() => {
@@ -71,7 +35,6 @@ describe('parts of the screen', () => {
       };
     };
     const set = (n: number) => news.forEach((f) => f(n));
-    const page = element('div');
     const parts = [part('bar'), part('card', true), part('tools')];
     render(h(Apart, null, null, ...parts.map((c) => h(c, null))), page as never);
     await vi.advanceTimersByTimeAsync(100);

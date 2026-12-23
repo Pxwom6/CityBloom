@@ -67,6 +67,8 @@ export function FriendsDiplomacy({ d }: { d: DiplomacySummary }) {
     game.friends.clearRefusal(`terms:${slot}`);
     setBuilder({ slot, mode, terms, n: ++openings });
   };
+  // (A friend may leave the region while terms for them are being written: there is nobody to send them to.)
+  const writingTo = builder && d.friends.find((f) => f.slot === builder.slot);
   const roomWar = (w: FriendWar) => fv.wars.find((x) => x.id === w.friend!.room);
   const roomPact = (p: FriendPact) => fv.pacts.find((x) => x.id === p.room);
   return (
@@ -138,11 +140,11 @@ export function FriendsDiplomacy({ d }: { d: DiplomacySummary }) {
         </p>
       ))}
 
-      {builder && (
+      {builder && writingTo && (
         <FriendTermsBuilder
           key={builder.n}
           d={d}
-          friend={d.friends.find((f) => f.slot === builder.slot)!}
+          friend={writingTo}
           mode={builder.mode}
           initial={builder.terms}
           refusal={game.friends.refusal(`terms:${builder.slot}`)}

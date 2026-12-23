@@ -163,6 +163,13 @@ export class PlaceTool implements Tool {
     this.game.notify();
   }
 
+  /** City buildings have gone (burnt down, or cleared by a friend): one being moved is let go of, and it is said. */
+  gone(): void {
+    if (this.moving === null || this.game.world.civics.has(this.moving)) return;
+    this.stopMove();
+    this.game.toast('The move is off: that building isn’t there any more', 'bad', 5000);
+  }
+
   private stopMove(): void {
     this.moving = null;
     this.pose = null;

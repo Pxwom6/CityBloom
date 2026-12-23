@@ -1,9 +1,11 @@
 // Dev (new buildings): the houses in real streets, photographed through the game: a grid of roads with houses on
 // both sides of each, mixed as a town mixes them, in the paints the game gives them.
 // Usage: node scripts/dev/housestreet.mjs outDir [--dist dist-next] [--views street,above,…] [--seed 1]
-//        [--mix poor|middling|show] [--size 1600x1000] [--port 4335] [--name street] [--from -104]
+//        [--mix poor|middling|flats|show] [--further 1.3] [--size 1600x1000] [--port 4335] [--name street] [--from -104]
 //        [--rows "R001:0 R003-2:1/-/R012-3"]  each side of the streets by hand, in turn: a house and which of its
 //        paints; `-` leaves a side empty, `_8` leaves 8 m
+//        `--mix flats` is a street of flats, with the houses and corner shops that stand among them; tall streets
+//        want `--further` to fit in the picture
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -56,7 +58,48 @@ const TOWNS = {
     'R013-4': 104,
     'R023-3': 1,
   },
+  flats: {
+    R101: 20,
+    'R101-2': 20,
+    'R101-3': 20,
+    R102: 2,
+    'R102-2': 5,
+    'R102-3': 8,
+    R103: 25,
+    'R103-2': 2,
+    'R103-3': 25,
+    'R103-4': 25,
+    R111: 10,
+    'R111-2': 10,
+    R112: 2,
+    'R112-2': 12,
+    'R112-3': 14,
+    R113: 2,
+    'R113-2': 60,
+    'R113-3': 60,
+    'R113-4': 60,
+    R121: 2,
+    'R121-2': 2,
+    R122: 1,
+    'R122-2': 2,
+    'R122-3': 2,
+    R123: 1,
+    'R123-2': 3,
+    'R123-3': 3,
+    'R013-2': 12,
+    'R013-3': 12,
+    'R013-4': 12,
+    'R003-2': 4,
+    'R003-3': 4,
+    C001: 3,
+    'C001-2': 3,
+    'C001-3': 3,
+    C011: 3,
+    'C011-2': 3,
+  },
 };
+/** The narrow blocks of flats share a 16 m lot, two of a kind, as they do in the game. */
+const PAIRED = '^R1.3';
 /** Every house once or twice, for the picture of all of them. */
 const SHOW = {
   R001: 1,
@@ -152,8 +195,9 @@ try {
   await page.waitForTimeout(2500); // the loading screen's fade
   await page.addStyleTag({ content: '#ui { display: none !important; }' });
   const mid = await page.evaluate(
-    async ({ weights, seed, ROWS, FROM }) => {
+    async ({ weights, seed, ROWS, FROM, PAIRED }) => {
       const g = window.__game;
+      const wide = (d) => (d.w === 8 && new RegExp(PAIRED).test(d.def) ? 16 : d.w);
       const z0 = (await g.getState()).highwayZ;
       await g.dispatch({ type: 'cheat', cheat: 'unlockAll' });
       await g.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 900000 });
@@ -178,15 +222,18 @@ try {
       const ids = Object.keys(weights).filter((id) => designs.has(id));
       // Which look of a design's type wears it, by trying them.
       const looks = new Map();
+      let tried = 0;
       for (const id of ids) {
         const d = designs.get(id);
         const found = [];
         for (let from = 0; from < 96 && found.length < 8; from += 12) {
+          // Each try on ground of its own: touching neighbours of one kind change their looks to differ.
+          const z = z0 + 500 + (tried++ % 12) * 60;
           const items = Array.from({ length: 12 }, (_, k) => ({
             def: d.def,
-            w: d.w / 8,
+            w: wide(d) / 8,
             d: d.d / 8,
-            at: { x: 200 + k * 60, z: z0 + 700 },
+            at: { x: 200 + k * 60, z },
             variant: from + k,
           }));
           const base = 1000 + looks.size * 100 + from;
@@ -238,15 +285,15 @@ try {
             used.set(id, n + 1);
             items.push({
               def: d.def,
-              w: d.w / 8,
+              w: wide(d) / 8,
               d: d.d / 8,
-              at: { x: x + d.w / 2, z: c.z + dz + (north ? -1 : 1) * (width + d.d / 2) },
+              at: { x: x + wide(d) / 2, z: c.z + dz + (north ? -1 : 1) * (width + d.d / 2) },
               angle: north ? 0 : Math.PI,
               variant: set[(k === undefined ? n + Math.floor(roll() * 3) : Number(k)) % set.length],
             });
             names.push(id);
             last = id;
-            x += d.w;
+            x += wide(d);
           }
         }
       g.standBuildings(items);
@@ -258,11 +305,12 @@ try {
       seed: Number(flag('seed', '1')),
       ROWS,
       FROM: Number(flag('from', '-104')),
+      PAIRED,
     },
   );
   console.log(`${mid.names.length} houses on streets at ${mid.laid.join(', ')}; looks: ${mid.looks}`);
   for (const v of [...views].sort((a, b) => VIEWS[a].hour - VIEWS[b].hour)) {
-    const o = VIEWS[v];
+    const o = { ...VIEWS[v], distance: VIEWS[v].distance * Number(flag('further', '1')) };
     await page.evaluate(
       async ({ o, mid, tilt }) => {
         const g = window.__game;

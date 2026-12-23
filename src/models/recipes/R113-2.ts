@@ -25,11 +25,11 @@ const recipe: Recipe = {
     { p: 'block', at: [0, 0, -2.75], o: { w: 8, d: 6.5, h: 3.5, skin: 'wall_alt' } },
     { p: 'block', at: [0, 3.5, -5.5], o: { w: 8, d: 1, h: 15 } },
     { p: 'block', at: [0, 3.5, -2.25], o: { w: 7.5, d: 5.5, h: 15, top: 'paving' } },
-    { p: 'block', at: [0, 0, 2.75], o: { w: 5.5, d: 4.5, h: 15.5, top: 'paving' } },
+    { p: 'block', at: [0, 0, 2.75], o: { w: 5.5, d: 4.5, h: 9.5, top: 'grass' } },
     { p: 'flat_cornice', at: [0, 3.35, -6], o: { w: 8, h: 0.3, out: 0.2, style: 'line' } },
     { p: 'flat_cornice', at: [0, 18, -6], o: { w: 8, h: 0.85, out: 0.55, blocks: 6 } },
     { p: 'flat_rim', at: [0, 18.5, -2.25], o: { w: 7.5, d: 5.5, h: 0.75, sides: 'all but the front' } },
-    { p: 'flat_rim', at: [0, 15.5, 2.75], o: { w: 5.5, d: 4.5, h: 0.75, sides: 'all but the front' } },
+    { p: 'flat_rim', at: [0, 9.5, 2.75], o: { w: 5.5, d: 4.5, h: 0.75, sides: 'all but the front' } },
 
     // The bay and its hat.
     {
@@ -61,9 +61,17 @@ const recipe: Recipe = {
     { p: 'window', at: [-2.35, 4.35, -6], o: { w: 1.25, h: 1.75, sill: true }, up: [5, 3] },
 
     // The back and the sides.
-    { p: 'window', at: [0, 1, 5], turn: 4, o: { w: 1, h: 1.5, frame: 'thin' }, row: [2, 2.5], up: [5, 3] },
-    { p: 'window', at: [2.75, 4, 2.75], turn: 6, o: { w: 1, h: 1.5, frame: 'thin' }, up: [4, 3] },
-    { p: 'window', at: [-2.75, 4, 2.75], turn: 2, o: { w: 1, h: 1.5, frame: 'thin' }, up: [4, 3] },
+    { p: 'window', at: [0, 1, 5], turn: 4, o: { w: 1, h: 1.5, frame: 'thin' }, row: [2, 2.5], up: [3, 3] },
+    { p: 'window', at: [2.75, 4, 2.75], turn: 6, o: { w: 1, h: 1.5, frame: 'thin' }, up: [2, 3] },
+    { p: 'window', at: [-2.75, 4, 2.75], turn: 2, o: { w: 1, h: 1.5, frame: 'thin' }, up: [2, 3] },
+    {
+      p: 'window',
+      at: [0, 10.35, 0.5],
+      turn: 4,
+      o: { w: 1, h: 1.5, frame: 'thin' },
+      row: [3, 2.25],
+      up: [3, 3],
+    },
     { p: 'window', at: [-3.75, 4.35, -2.25], turn: 2, o: { w: 1, h: 1.5, frame: 'thin' }, up: [5, 3] },
     { p: 'window', at: [3.75, 4.35, -2.25], turn: 6, o: { w: 1, h: 1.5, frame: 'thin' }, up: [5, 3] },
     { p: 'flat_stack', at: [-2.5, 18.5, -1], turn: 2, o: { w: 1.75, h: 2.5, pots: 3 } },

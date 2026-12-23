@@ -1322,9 +1322,13 @@ export const flatCornice = piece({
               [-out, h],
               [0, h],
             ];
-    m.part('cornice', o.skin, (t) =>
-      prismX(t, line, -o.w / 2, o.w / 2, { skip: ([a], [b]) => a === 0 && b === 0 }),
-    );
+    // In lengths too short for the skyline to keep: a street of them would cost it a good deal.
+    const n = Math.ceil(o.w / 7.75 - 1e-6);
+    for (let k = 0; k < n; k++)
+      m.part('cornice', o.skin, (t) => {
+        const [x0, x1] = [-o.w / 2 + (o.w * k) / n, -o.w / 2 + (o.w * (k + 1)) / n];
+        prismX(t, line, x0, x1, { skip: ([a], [b]) => a === 0 && b === 0 });
+      });
     // Under a metre tall, or the game would think they hold the cornice up and keep them from far away.
     const drop = Math.min(h * 0.6, 0.95 - h * 0.3);
     for (let k = 0; k < o.blocks; k++)

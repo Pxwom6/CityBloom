@@ -30,7 +30,7 @@ const recipe: Recipe = {
       at: [0, 3.25, -6.5],
       o: { w: 8, h: 0.35, out: 0.3, style: 'shelf', skin: 'accent' },
     },
-    { p: 'flat_cornice', at: [0, 17.75, -6.5], o: { w: 8, h: 1.25, out: 0.75, blocks: 7, skin: 'accent' } },
+    { p: 'flat_cornice', at: [0, 17.75, -6.5], o: { w: 8, h: 1.25, out: 0.75, blocks: 5, skin: 'accent' } },
     {
       p: 'flat_rim',
       at: [0, 18.5, -2.5],

@@ -6,8 +6,8 @@ const terrace = (k: number): Use[] => {
   const y = 3.6 + k * 3;
   const tree = {
     round: ['round', 0.9, 2],
-    tall: ['tall', 0.65, 2.75],
-    broad: ['broad', 1.05, 2],
+    tall: ['tall', 0.65, 2.25],
+    broad: ['broad', 1, 2],
   } as const;
   const [a, b] = [
     [tree.broad, tree.tall],
@@ -20,7 +20,7 @@ const terrace = (k: number): Use[] => {
     {
       p: 'flat_balcony',
       at: [s * 1.1, y, -5],
-      o: { w: 5.5, out: 1.9, front: 'panel', skin: 'trim', slab: 'trim', doors: 'door and window' },
+      o: { w: 5.25, out: 1.9, front: 'panel', skin: 'trim', slab: 'trim', doors: 'door and window' },
     },
     { p: 'flat_tree', at: [s * 2.75, y + 0.2, -6.15], o: { shape: a[0], r: a[1], h: a[2], tub: 'none' } },
     { p: 'flat_tree', at: [s * -0.9, y + 0.2, -6.3], o: { shape: b[0], r: b[1], h: b[2], tub: 'none' } },
@@ -52,11 +52,8 @@ const recipe: Recipe = {
     { p: 'block', at: [0, 0, -1], o: { w: 7.5, d: 6, h: 18.5, top: 'grass' } },
     { p: 'block', at: [0, 0, 3.25], o: { w: 6, d: 2.5, h: 15.5, top: 'grass' } },
     { p: 'panel', at: [0, 0, -5], o: { w: 8, h: 3.3, out: 0.1, skin: 'wood' } },
-    {
-      p: 'shopfront',
-      at: [0, 0.1, -5.1],
-      o: { w: 5, h: 2.75, panes: 2, door: 'middle', base: 0.25, skin: 'trim' },
-    },
+    { p: 'door', at: [0, 0.1, -5.1], o: { w: 2, h: 2.75, glass: 'over', leaves: 2 } },
+    { p: 'window', at: [0, 0.4, -5.1], o: { w: 1.75, h: 2.25 }, row: [2, 4.75] },
     ...[0, 1, 2, 3, 4].flatMap(terrace),
     { p: 'flat_rim', at: [0, 18.5, -1], o: { w: 7.5, d: 6, h: 0.75 } },
     { p: 'flat_tree', at: [2.2, 18.5, -3.2], o: { shape: 'broad', r: 1.5, h: 3.5, trunk: 1, tub: 'none' } },

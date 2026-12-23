@@ -114,7 +114,7 @@ test('City Life: islands and desert among six lands in sight, and a town begun o
 });
 
 /**
- * What a player does first with a ferry, and what refused it twenty-five times running (the lands' first real
+ * What a player does first with a ferry, and what refused it 34 times running (the lands' first real
  * playthrough): drag a street down to the beach, take up the pier, and point out to sea past the street's end.
  */
 test('City Life: a ferry pier goes on where a street ends at the shore, for its price on the islands', async ({

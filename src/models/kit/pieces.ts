@@ -2,6 +2,7 @@ import type { Piece } from './piece';
 import * as extras from './extras';
 import * as openings from './openings';
 import * as roofs from './roofs';
+import * as civic from './shelves/civic';
 import * as factories from './shelves/factories';
 import * as flats from './shelves/flats';
 import * as highstreet from './shelves/highstreet';
@@ -39,4 +40,5 @@ export const PIECES = shelve([
   towers,
   offices,
   works,
+  civic,
 ]);

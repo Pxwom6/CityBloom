@@ -335,6 +335,39 @@ describe('the skyline’s budget', () => {
       for (let q = 12 * 4; q < top; q++) expect(at.has(q), `${q / 4} m up at ${skyline}`).toBe(true);
     }
   });
+
+  it('gives room only to what is not drawn plainer already, and never for what holds something up', () => {
+    // The port: a lighthouse's striped shaft under its lamp, and piles of boxes, each one great box from far off.
+    const port = makeDesign(
+      recipes.find((r) => r.id === 'seaport')!,
+      {
+        kind: 'civic',
+        def: 'seaport',
+        design: 1,
+        skyline: skylineOf('seaport', skylines),
+      },
+    );
+    const seen = (level: number, x0: number, x1: number, z0: number, z1: number) => {
+      const at = new Set<number>();
+      let n = 0;
+      port.triFlags.forEach((f, t) => {
+        if (!(f & level)) return;
+        const v = [0, 1, 2].map((k) => [0, 1, 2].map((c) => port.positions[port.index[t * 3 + k]! * 3 + c]!));
+        const [x, z] = [0, 2].map((c) => (v[0]![c]! + v[1]![c]! + v[2]![c]!) / 3);
+        if (x! < x0 || x! > x1 || z! < z0 || z! > z1) return;
+        const y = v.map((q) => q[1]!);
+        if (Math.max(...y) > 1) n++;
+        for (let q = Math.floor(Math.min(...y)); q <= Math.max(...y); q++) at.add(q);
+      });
+      return { at, n };
+    };
+    const shaft = seen(TRI_SKY, 82, 96, 27, 41).at;
+    for (let y = 1; y < 34; y++) expect(shaft.has(y), `the lighthouse, ${y} m up`).toBe(true);
+    // Four piles in a row: a box each, not the thirty they are made of.
+    const [far, sky] = [TRI_FAR, TRI_SKY].map((l) => seen(l, -87, -69, -9, 23).n);
+    expect(far).toBeGreaterThan(150);
+    expect(sky).toBeLessThanOrEqual(48);
+  });
 });
 
 describe('a window from afar', () => {

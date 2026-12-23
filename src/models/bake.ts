@@ -1165,13 +1165,14 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     });
     const worth = (pi: number) =>
       (areas[pi]! / skyOf[pi]!) * Math.max(info[pi]!.u > 0 ? 0.3 : 0.15, tellsApart(src[pi]!.color, around));
-    // (Never for a wall, a roof, or what stands tall: those are its shape.)
+    // (Never for a wall, a roof, or what stands up: that is its shape, or holds something.)
     const least = src.flatMap((p, pi) =>
       skyOf[pi] &&
       !fixed.has(pi) &&
       !info[pi]!.u &&
       !STAYS.has(p.material) &&
-      !(((p.sure ?? 0) & TRI_SKY) !== 0 || (solid[pi]! && info[pi]!.ext[1] >= SKY_KEEP.part))
+      ((p.sure ?? 0) & TRI_SKY) === 0 &&
+      info[pi]!.ext[1] < 1
         ? [pi]
         : [],
     );
@@ -1224,6 +1225,12 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       src.forEach((_, pi) => {
         if (!skyOf[pi] || boxes[pi]!.min[1] < 1) return;
         if (src.some((__, o) => o !== pi && skyOf[o]! > 0 && within(pi, o, 0.3))) return;
+        // (What was only brought back goes again: a lamp's hat, without its post.)
+        if (added.includes(pi)) {
+          info[pi]!.keep[1] = false;
+          changed = true;
+          return;
+        }
         const under = src
           .flatMap((p, o) =>
             o !== pi && drawnIn(p, TRI_SKY) && boxes[o]!.min[1] < boxes[pi]!.min[1] && within(pi, o, 0.2)

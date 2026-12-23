@@ -428,19 +428,18 @@ function plainRounds(m: Maker, own: readonly KitPart[], make: (m: Maker) => void
 
 /**
  * What a piece leaves off the skyline is drawn there after all if the building has room for it (`KitPart.room`):
- * a landfill's tyres, the arms over a pool. Not what the piece has something plainer in the place of.
+ * a landfill's tyres, the arms over a pool. Not what the piece has something plainer in the place of: of the same
+ * name, or all round it (each pile of a port's boxes is one great box there).
  */
 function ifRoom(own: readonly KitPart[]): void {
-  const plainer = own.filter((p) => p.on === TRI_SKY).map((p) => ({ ...p, ...extent(p.tris) }));
+  const plainer = own.filter((p) => p.on === TRI_SKY);
+  const round = extent(plainer.flatMap((p) => p.tris));
   for (const p of own) {
     if (p.on !== (TRI_NEAR | TRI_FAR) || isGlass(p)) continue;
     const { lo, hi } = extent(p.tris);
-    const covered = plainer.some(
-      (q) =>
-        q.name === p.name ||
-        (q.role === p.role && [0, 1, 2].every((k) => lo[k]! > q.lo[k]! - 0.25 && hi[k]! < q.hi[k]! + 0.25)),
-    );
-    if (!covered) p.room = true;
+    if (plainer.some((q) => q.name === p.name)) continue;
+    if ([0, 1, 2].every((k) => lo[k]! > round.lo[k]! - 0.25 && hi[k]! < round.hi[k]! + 0.25)) continue;
+    p.room = true;
   }
 }
 /** The box round some triangles. */

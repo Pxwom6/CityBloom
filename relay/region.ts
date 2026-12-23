@@ -162,6 +162,11 @@ export interface RegionCityView {
   thumb: string | null;
   /** Ms since the room last heard from it. */
   quietFor: number;
+  /**
+   * How old the report is (ms). An online region sleeps between one report and the next and wakes with what
+   * it last wrote down, so a page may be sent an older one than it has had (`RegionLink` keeps the newer).
+   */
+  toldFor?: number;
   /** A save of the city is kept for visitors. */
   visitable: boolean;
   /** Where war is allowed (M36): raids it may still take today (UTC), by the region's limit. */
@@ -523,6 +528,8 @@ interface City {
   report: RegionReport | null;
   thumb: string | null;
   heard: number;
+  /** When it sent the report kept here (ms). */
+  told?: number;
   /** A save of it is kept for visitors. */
   saved?: boolean;
   /** When that save was last kept (ms; F8). */
@@ -1386,6 +1393,24 @@ export class RegionRoom {
   /** After a Durable Object wakes: a socket, the city it spoke for and the protocol its page said. */
   reattach(conn: RegionConn, slot: number, tag?: { v?: number } | null): void {
     this.conns.set(conn, this.connState(slot, tag?.v));
+    if (slot) this.slept.add(slot);
+  }
+
+  /**
+   * Cities whose connection held while the region slept, until they next report. It sleeps between one
+   * report and the next (they come every half minute, and it's put to sleep after ten seconds), and what it
+   * heard since its record was last written, five minutes ago at most, went with it.
+   */
+  private slept = new Set<number>();
+
+  /** The fair clock goes on at 1× for the time since the city was last heard (M37). */
+  private playFair(city: City, now: number): void {
+    if (!city.fair) return;
+    // Two minutes at most, as a city away isn't playing here; one that was here all along while the region
+    // slept has as long as the record may be behind.
+    const most = FAIR.gapMax + (this.slept.delete(city.slot) ? this.limits.keepEvery : 0);
+    const gain = Math.min(Math.max(0, now - city.fair.at), most) / FAIR.msPerHour;
+    city.fair = { hours: Math.round((city.fair.hours + gain) * 1000) / 1000, at: now };
   }
 
   closed(conn: RegionConn): void {
@@ -1401,6 +1426,12 @@ export class RegionRoom {
     if (this.meta?.match && !this.online(st.slot)) {
       if ((this.meta.host ?? 1) === st.slot) this.meta.match.hostAway = this.env.now();
       this.advanceMatch(this.env.now());
+    }
+    // (Woken by its leaving: what it played since the record was written is put down first.)
+    const left = this.slept.has(st.slot) && this.meta?.cities.find((c) => c.slot === st.slot);
+    if (left && left.fair) {
+      this.playFair(left, this.env.now());
+      this.dirty = true;
     }
     // A city leaving: what's changed is written now, not left to a timer that may never run.
     if (this.dirty) this.save(this.conns.size ? 'change' : 'empty');
@@ -1528,6 +1559,7 @@ export class RegionRoom {
         report: c.report,
         thumb: thumbs || !m.match ? c.thumb : null,
         quietFor: Math.max(0, now - c.heard),
+        ...(c.told !== undefined ? { toldFor: Math.max(0, now - c.told) } : {}),
         visitable: !!c.saved,
         ...(m.rules?.war
           ? {
@@ -1864,6 +1896,10 @@ export class RegionRoom {
         // report has no counts of the past to be news).
         if (st.v < ATOM_PROTOCOL) delete m.report.atom;
         const firstReport = city.report === null;
+        // (After a sleep, how old the record's is: one city's reports may never be the ones that find the
+        // region's record due, and they'd not be written down at all.)
+        const since = now - (city.told ?? now);
+        city.told = now;
         city.name = m.city;
         city.report = m.report;
         // The fair clock (M37): started at the city's war clock, then moved on at 1× for the time
@@ -1871,10 +1907,7 @@ export class RegionRoom {
         // the rest now and then.
         if (m.report.clock !== undefined) {
           if (!city.fair) city.fair = { hours: m.report.clock, at: now };
-          else {
-            const gain = Math.min(Math.max(0, now - city.fair.at), FAIR.gapMax) / FAIR.msPerHour;
-            city.fair = { hours: Math.round((city.fair.hours + gain) * 1000) / 1000, at: now };
-          }
+          else this.playFair(city, now);
         }
         if (m.thumb) city.thumb = m.thumb;
         const p = this.meta.project;
@@ -1887,7 +1920,7 @@ export class RegionRoom {
         if (built || atomKept || matters(city) !== was) this.changed(slot);
         else if (kept() !== before) {
           this.dirty = true;
-          if (now - this.lastSaved >= this.limits.keepEvery) this.save();
+          if (Math.max(now - this.lastSaved, since) >= this.limits.keepEvery) this.save();
         }
         return;
       }

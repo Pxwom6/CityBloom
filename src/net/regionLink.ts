@@ -516,7 +516,7 @@ export class RegionLink {
           // is handled after the welcome has set what it changes; one from a link since lost is dropped.)
           const held: RegionRoomMsg[] = (this.friendsHeld = []);
           try {
-            await this.take(m.region);
+            await this.take(this.newer(m.region));
             await this.sendGifts();
             await this.reportNow(true);
             this.started?.resolve();
@@ -532,7 +532,7 @@ export class RegionLink {
         }
         return;
       case 'region':
-        await this.take(m.region);
+        await this.take(this.newer(m.region));
         return;
       case 'gave':
         await this.giftAnswered(m.id, m.counted);
@@ -819,6 +819,33 @@ export class RegionLink {
   /** The latest save the region keeps of a city in it (M35: battles fought there are fought in it). */
   fetchSave(slot: number): Promise<SaveFile> {
     return fetchCitySave(this.connect, slot, this.opts.mayor);
+  }
+
+  /** Each city's newest report this page has had, and when it was made (this page's clock, ms). */
+  private newest = new Map<number, { at: number; report: RegionReport | null; fair?: number }>();
+
+  /**
+   * An online region sleeps between reports and wakes with its last record, minutes old: whoever speaks
+   * first is told of the others as they were then. What this page has heard since stands (their power for
+   * sale went and came back every quarter minute, and with it the lights of whoever bought it).
+   */
+  private newer(view: RegionView): RegionView {
+    // (A match's figures are its own: `MatchSink`.)
+    if (this.match) return view;
+    const now = performance.now();
+    return {
+      ...view,
+      cities: view.cities.map((c) => {
+        if (c.toldFor === undefined) return c;
+        const at = now - c.toldFor;
+        const had = this.newest.get(c.slot);
+        // (Give or take what the line takes.)
+        if (had && had.report && at < had.at - 5_000)
+          return { ...c, report: had.report, ...(had.fair !== undefined ? { fair: had.fair } : {}) };
+        this.newest.set(c.slot, { at, report: c.report, ...(c.fair !== undefined ? { fair: c.fair } : {}) });
+        return c;
+      }),
+    };
   }
 
   /** The region's news into this city's sim. */

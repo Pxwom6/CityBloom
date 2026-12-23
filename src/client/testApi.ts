@@ -746,9 +746,19 @@ export interface TestApi {
    */
   loadWarModels(): Promise<{ models: number; units: number }>;
   getWarModels(): { asked: boolean; designs: string[]; units: string[] };
-  /** Dev (phase 3): civic buildings side by side, wrapping after `width` metres; each with its add-ons, fill and stage. */
+  /**
+   * Dev (phase 3): civic buildings side by side, wrapping after `width` metres; each with its add-ons, fill and stage.
+   * One with a place of its own (`on`: its middle, and which way it faces) stands there instead.
+   */
   showCivics(
-    items: { def: string; variant?: number; modules?: string[]; fill?: number; stage?: number }[],
+    items: {
+      def: string;
+      variant?: number;
+      modules?: string[];
+      fill?: number;
+      stage?: number;
+      on?: { x: number; z: number; angle: number };
+    }[],
     at: { x: number; z: number },
     width: number,
   ): { id: number; def: string; x: number; z: number }[];
@@ -2281,7 +2291,7 @@ export function installTestApi(game: Game): TestApi {
       for (const it of items) {
         const def = CIVIC.get(it.def) ?? warStandIn(it.def);
         if (!def) continue;
-        if (x > at.x && x + def.w > at.x + width) {
+        if (!it.on && x > at.x && x + def.w > at.x + width) {
           x = at.x;
           z += deep + 12;
           deep = 0;
@@ -2289,10 +2299,10 @@ export function installTestApi(game: Game): TestApi {
         upserts.push({
           id: id++,
           def: def.id,
-          x: x + def.w / 2,
-          z: z + def.d / 2,
-          y: seat(x, z, def.w, def.d),
-          angle: 0,
+          x: it.on?.x ?? x + def.w / 2,
+          z: it.on?.z ?? z + def.d / 2,
+          y: it.on ? seat(it.on.x - def.w / 2, it.on.z - def.d / 2, def.w, def.d) : seat(x, z, def.w, def.d),
+          angle: it.on?.angle ?? 0,
           side: 1,
           access: true,
           fill: it.fill ?? 0,
@@ -2303,6 +2313,7 @@ export function installTestApi(game: Game): TestApi {
           modules: it.modules ?? [],
           stage: it.stage,
         });
+        if (it.on) continue;
         x += def.w + 12;
         deep = Math.max(deep, def.d);
       }

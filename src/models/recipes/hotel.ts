@@ -1,6 +1,6 @@
 import type { Recipe, Use } from '../kit/recipe';
 
-/** The grand hotel: an ivory palace under a copper-green roof, red awnings at its windows and a gold canopy over the carpet. */
+/** The grand hotel: a pink palace under copper-green roofs, a white front with a dome over it, red awnings and a gold-edged canopy. */
 const rows = (
   at: [number, number, number],
   n: number,
@@ -19,6 +19,7 @@ const rows = (
 const pavilion = (x: number): Use[] => [
   { p: 'block', at: [x, 0, 1.5], o: { w: 7, d: 14, h: 21 } },
   { p: 'band', at: [x, 20.5, 1.5], o: { w: 7, d: 14, style: 'cornice', h: 0.75, out: 0.45 } },
+  { p: 'band', at: [x, 4.4, 1.5], o: { w: 7, d: 14, style: 'line', h: 0.4, out: 0.2 } },
   { p: 'hip_roof', at: [x, 21, 1.5], o: { w: 7, d: 14, style: 'mansard', rise: 4, courses: 2, eave: 0.3 } },
   { p: 'hip_roof', at: [x, 26.4, 1.5], o: { w: 5, d: 12, rise: 1.5, courses: 1, eave: 0 } },
   {
@@ -42,7 +43,7 @@ const recipe: Recipe = {
   w: 32,
   d: 28,
   paint: {
-    wall: 'ivory',
+    wall: 'flamingo',
     wall_alt: 'cream',
     roof: 'verdigris',
     accent: 'verdigris',
@@ -64,14 +65,14 @@ const recipe: Recipe = {
       o: { w: 16, d: 11, style: 'mansard', rise: 3.5, courses: 2, eave: 0.3 },
     },
     { p: 'hip_roof', at: [0, 22.75, 2], o: { w: 14, d: 9, rise: 1.5, courses: 1, eave: 0 } },
+    { p: 'band', at: [0, 4.4, 2], o: { w: 16, d: 11, style: 'line', h: 0.4, out: 0.2 } },
     ...pavilion(11),
     ...pavilion(-11),
-    { p: 'flat_cornice', at: [0, 4.25, -3.5], o: { w: 15, h: 0.5, out: 0.3, style: 'line' } },
 
     // Its middle: a dome over the door.
-    { p: 'block', at: [0, 0, -3], o: { w: 7, d: 3, h: 20 } },
+    { p: 'block', at: [0, 0, -3], o: { w: 7, d: 3, h: 20, skin: 'trim' } },
     { p: 'band', at: [0, 19.5, -2], o: { w: 7, d: 5, style: 'cornice', h: 0.75, out: 0.45 } },
-    { p: 'block', at: [0, 18, 0.25], o: { w: 7.5, d: 7.5, h: 5.25, top: 'paving' } },
+    { p: 'block', at: [0, 18, 0.25], o: { w: 7.5, d: 7.5, h: 5.25, skin: 'trim', top: 'paving' } },
     {
       p: 'hs_grand_dome',
       at: [0, 23.25, 0.25],

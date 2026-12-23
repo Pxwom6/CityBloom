@@ -2,6 +2,7 @@ import type { Piece } from './piece';
 import * as extras from './extras';
 import * as openings from './openings';
 import * as roofs from './roofs';
+import * as flats from './shelves/flats';
 import * as houses from './shelves/houses';
 import * as walls from './walls';
 import * as shops from './shelves/shops';
@@ -20,4 +21,4 @@ export function shelve(shelves: readonly object[]): ReadonlyMap<string, Piece> {
 }
 
 /** Every piece in the kit. */
-export const PIECES = shelve([walls, openings, roofs, extras, houses, shops]);
+export const PIECES = shelve([walls, openings, roofs, extras, houses, shops, flats]);

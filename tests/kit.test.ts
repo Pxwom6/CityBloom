@@ -102,6 +102,9 @@ export function holes(all: Tris, host: Tris): string[] {
   return out;
 }
 
+/** Pieces with panes that look across their own middle. */
+const INWARD = new Set(['saw_roof', 'flat_folds', 'flat_shape_row']);
+
 describe('the kit’s pieces', () => {
   it('has every shelf filled, each piece with a plain name', () => {
     const shelves = new Set([...PIECES.values()].map((p) => p.shelf));
@@ -119,10 +122,11 @@ describe('the kit’s pieces', () => {
         expect(all.length, JSON.stringify(o)).toBeGreaterThan(0);
         expect(all.every(Number.isFinite), JSON.stringify(o)).toBe(true);
         // Measured from the plane it sits on, every part holds more than nothing: none is inside out. (A
-        // saw-tooth's glass faces the middle of the roof from the far teeth; the ribbon is tried on its own.)
+        // saw-tooth's glass faces the middle of the roof from the far teeth, and so do the windows of a folded
+        // front and of a crescent's ends; the ribbon and the window are tried on their own.)
         for (const q of parts) {
           expect(q.tris.length % 9).toBe(0);
-          if (p.id === 'saw_roof' && openEdges(q.tris).length) continue;
+          if (INWARD.has(p.id) && openEdges(q.tris).length) continue;
           expect(volume6(q.tris), `${q.name} ${JSON.stringify(o)}`).toBeGreaterThan(0);
         }
         expect(holes(all, hostOf(p, o)).slice(0, 3).join('; '), JSON.stringify(o)).toBe('');

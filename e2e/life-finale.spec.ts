@@ -35,9 +35,10 @@ import { findSpot, frames, screen, settings, settledHint, state } from './ui';
  * unlocks, the stadium's building site, and the weather for a hot day and a storm. The clock stands still but
  * where a step runs it, so the same town grows every time and nothing waits on a machine's speed.
  *
- * A picture of every step is kept in test-results/life-finale. Run it with `npm run playthrough -- life-finale`,
- * or on the Mac's GPU `PLAYTHROUGH=1 npx playwright test -c playwright.gpu.config.ts life-finale` (about ten
- * minutes).
+ * A picture of every step is kept in test-results/life-finale, and both towns, for the project's own pictures
+ * (`scripts/dev/citylifesheet.mjs`). On the Mac's GPU, about eight minutes:
+ * `npm run build:e2e && PLAYTHROUGH=1 npx playwright test -c playwright.gpu.config.ts life-finale`; drawn in
+ * software (`npm run playthrough -- life-finale`) it draws less and takes longer.
  */
 test.skip(!LIFE_FEATURES.every((f) => CITY_LIFE[f]), 'City Life isn’t all ready in this build');
 closeContextsAfterEach();
@@ -45,6 +46,11 @@ test.use({ actionTimeout: 60_000 });
 
 const OUT = 'test-results/life-finale';
 mkdirSync(OUT, { recursive: true });
+
+/** Drawn in software (the main config, the VM): the least the game can draw, and more time to do it in. */
+const inSoftware = () => JSON.stringify(test.info().project.use.launchOptions ?? {}).includes('swiftshader');
+const plain = () => (inSoftware() ? { quality: 'low', shadows: false, drawDistance: 'near' } : {});
+const minutes = (n: number) => test.setTimeout((inSoftware() ? 5 : 1) * n * 60_000);
 
 let shots = 0;
 const log = (msg: string) => console.log(`[life] ${msg}`);
@@ -289,9 +295,9 @@ const openCity = async (page: Page, tab: string) => {
 test('City Life’s end, 1: a year and more on the Islands, a flood in the Desert, a lesson, and home again @playthrough', async ({
   page,
 }) => {
-  test.setTimeout(20 * 60_000);
+  minutes(15);
   const errs = watchErrors(page);
-  await settings(page, { reportsNotice: true, autosaveMinutes: 0 });
+  await settings(page, { reportsNotice: true, autosaveMinutes: 0, ...plain() });
   const { laid, avenue, sand, sites } = plan();
   const TOWN = 'Biscuit Bay';
 
@@ -685,6 +691,9 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await expect(page.getByTestId('toast').filter({ hasText: 'flash flood' }).first()).toContainText(
       /about \d hours/,
     );
+    // (The card for the village it has become is read first: it lies over the weather's.)
+    const banner = page.getByTestId('milestone-banner');
+    while (await banner.count()) await banner.click({ timeout: 2_000 }).catch(() => undefined);
     await page.getByTestId('weather').click();
     await expect(page.getByTestId('weather-panel')).toContainText('Flash flood warning');
     const flash = await page.evaluate(() => window.__game!.getWeather().sim.flash!);
@@ -804,13 +813,14 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
     test(`City Life’s end, ${upright ? 2 : 3}: the heart of it by touch, ${orient} @playthrough`, async ({
       page,
     }) => {
-      test.setTimeout(12 * 60_000);
+      minutes(8);
       const errs = watchErrors(page);
       await settings(page, {
         quality: 'phone',
         reportsNotice: true,
         autosaveMinutes: 0,
         timelapse: false,
+        ...(inSoftware() ? { shadows: false, drawDistance: 'near' } : {}),
       });
       const { laid, avenue, sand } = plan();
       const pic = (name: string) => snap(page, `${orient}-${name}`);

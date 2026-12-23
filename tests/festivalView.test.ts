@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SKY, clearest, standsRound } from '../src/client/clearView';
-import { poseFor } from '../src/client/paperPicture';
+import { poseFor, skyReady } from '../src/client/paperPicture';
 import { partyNow } from '../src/client/paper';
 import type { ClientWorld } from '../src/client/world';
 import type { CityStats } from '../src/sim/protocol';
@@ -120,5 +120,17 @@ describe('the parks a festival can be held in', () => {
       'Pocket park, Cobbler Road, Old Town (1)',
       'Pocket park, Cobbler Road, Old Town (2)',
     ]);
+  });
+});
+
+describe('the paper’s picture of fireworks', () => {
+  it('waits for shells to open, less choosily as it goes on, and never gives up on a paused sky', () => {
+    expect(skyReady(2, 0)).toBe(true);
+    expect(skyReady(1, 0)).toBe(false);
+    expect(skyReady(1, 2_000)).toBe(true);
+    expect(skyReady(0, 3_900)).toBe(false);
+    expect(skyReady(0, 4_100)).toBe(true);
+    // (Paused, no time runs: `ran` stays where it was.)
+    expect(skyReady(0, 0)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 // Dev: City Life's pictures for the README, and `docs/screenshots/city-life.jpg`, the tall sheet that shows a
-// friend at a glance what is new. Every picture on it is the game's own, taken here in the town the playthrough
-// grew (`e2e/life-finale.spec.ts` leaves it in test-results/life-finale), played on through the rest of its year.
-// Usage: npm run build:e2e && node scripts/dev/citylifesheet.mjs [town.citybloom] [out dir] [--only sheet]
+// friend at a glance what is new. Every picture on it is the game's own, taken here in the two towns the playthrough
+// grew (`e2e/life-finale.spec.ts` leaves them in test-results/life-finale), played on through the rest of the year.
+// Usage: npm run build:e2e && node scripts/dev/citylifesheet.mjs [dir of the two towns] [out dir] [--only laptop,desert,phone,sheet]
 //   env DIST (dist-e2e), PORT (4188), ANGLE (metal on a Mac, else swiftshader); no window is opened.
 import { chromium, devices } from '@playwright/test';
 import { spawn } from 'node:child_process';
@@ -10,7 +10,7 @@ import { clickMain } from './menu.mjs';
 
 const args = process.argv.slice(2).filter((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--only');
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
-const town = args[0] ?? 'test-results/life-finale/biscuit-bay.citybloom';
+const from = args[0] ?? 'test-results/life-finale';
 const out = args[1] ?? 'docs/screenshots';
 const raw = process.env.RAW ?? 'test-results/life-sheet';
 const PORT = Number(process.env.PORT ?? 4188);
@@ -26,7 +26,7 @@ await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch({ args: [`--use-angle=${ANGLE}`, '--enable-unsafe-swiftshader'] });
 
 /** The town open on a page of its own, the clock stood still. */
-async function open(options, settings) {
+async function open(town, options, settings) {
   const ctx = await browser.newContext(options);
   const page = await ctx.newPage();
   const tap = !!options.hasTouch;
@@ -40,7 +40,10 @@ async function open(options, settings) {
   });
   await page.goto(base);
   await clickMain(page, 'main-load', { tap });
-  await Promise.all([page.waitForURL(/\?load=/), page.getByTestId('import-file').setInputFiles(town)]);
+  await Promise.all([
+    page.waitForURL(/\?load=/),
+    page.getByTestId('import-file').setInputFiles(`${from}/${town}.citybloom`),
+  ]);
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
     timeout: 180_000,
   });
@@ -80,6 +83,7 @@ async function open(options, settings) {
     ui: (on) =>
       g((on) => {
         document.getElementById('ui').style.visibility = on ? '' : 'hidden';
+        document.querySelector('.street-labels').style.visibility = on ? '' : 'hidden';
         for (const k of ['icons', 'zones']) window.__game.showGroup(k, on);
       }, on),
     shot: async (name, o = {}) => {
@@ -105,6 +109,7 @@ const FINE = ['clear', 0, 60];
 /** July on the bay, a diary, the cup final, its front page, New Year and the sticker book. */
 async function laptop() {
   const t = await open(
+    'biscuit-bay',
     { viewport: { width: 1600, height: 1000 } },
     { quality: 'high', shadows: true, drawDistance: 'far' },
   );
@@ -178,12 +183,31 @@ async function laptop() {
   await page.context().close();
 }
 
+/** Dustwater, under its mesas, with the river that is all its water. */
+async function desert() {
+  const t = await open(
+    'dustwater',
+    { viewport: { width: 1600, height: 1000 } },
+    { quality: 'high', shadows: true, drawDistance: 'far' },
+  );
+  await t.playTo(5, 12);
+  await t.weather(...FINE);
+  await t.playTo(5, 17.5);
+  await t.ui(false);
+  await t.look({ x: 430, z: 960, distance: 420, yaw: 0.15, tilt: -0.12 });
+  await t.shot('desert');
+  await t.page.context().close();
+}
+
 /** The same town in a player's hand. */
 async function phone() {
   const { defaultBrowserType: _webkit, ...iphone } = devices['iPhone 13'];
-  const t = await open({ ...iphone, deviceScaleFactor: 2 }, { quality: 'high', shadows: true });
+  const t = await open(
+    'biscuit-bay',
+    { ...iphone, deviceScaleFactor: 2 },
+    { quality: 'high', shadows: true },
+  );
   const { page } = t;
-  const at = await t.civic('plaza');
   await t.playTo(6, 9);
   await t.weather(...HOT);
   await t.playTo(6, 13.5);
@@ -191,7 +215,6 @@ async function phone() {
   await t.look({ x: 400, z: 1420, distance: 190, yaw: 0.5, tilt: -0.05 });
   await t.live(() => window.__game.getWaterLife().then((w) => w.drawn.bathers > 10));
   await t.shot('phone');
-  void at;
   await page.context().close();
 }
 
@@ -269,11 +292,11 @@ async function readme() {
   await page.close();
 }
 
+const wanted = (what) => !only || only.split(',').includes(what);
 try {
-  if (only !== 'sheet') {
-    await laptop();
-    await phone();
-  }
+  if (wanted('laptop')) await laptop();
+  if (wanted('desert')) await desert();
+  if (wanted('phone')) await phone();
   await sheet();
   await readme();
 } finally {

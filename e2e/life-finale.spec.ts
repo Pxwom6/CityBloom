@@ -761,6 +761,11 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await page.goto('./');
     await clickMain(page, 'main-load', { timeout: 120_000 });
     await expect(page.getByTestId(`slot-${slot}`)).toContainText('Biscuit Bay, cup winners');
+    // (Each town on its own land: Dustwater, saved as it was left, stands on sand.)
+    const land = (id: string) =>
+      page.getByTestId(`slot-${id}`).locator('.savecard-pic img').getAttribute('src');
+    expect(decodeURIComponent((await land('auto'))!)).toContain('#e6c48e');
+    expect(decodeURIComponent((await land(slot))!)).not.toContain('#e6c48e');
     await snap(page, 'load');
     await page.getByTestId(`load-${slot}`).click();
     await inCity(page);
@@ -888,6 +893,11 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await f.tap(home);
       await expect(page.getByTestId('home-people')).toBeVisible();
       await tap(page, 'home-person');
+      // (No square of the browser's own over a face just tapped.)
+      const flash = page.getByTestId('home-person').first();
+      expect(
+        await flash.evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-tap-highlight-color')),
+      ).toBe('rgba(0, 0, 0, 0)');
       const friend = (await page.getByTestId('person-name').innerText()).trim();
       await fits('[data-testid="inspector"]');
       await pic('first-resident');
@@ -907,8 +917,10 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
         pier.z + Math.sin(pier.angle) * d,
       ]);
       const spot = await holdForSpot(page, f, spots, 'the pier');
+      // (One price for it, in the hint and on the bill: the ground levelled for it is in both.)
+      const [price] = (await settledHint(page)).text.match(/\$[\d,]+/)!;
       await f.tap(spot);
-      await expect(page.getByTestId('tool-question')).toBeVisible();
+      await expect(page.getByTestId('tool-question')).toContainText(`costs ${price}`);
       await pic('a-pier-asked');
       await answerTap(page, 'Ferry pier');
       await tap(page, 'tool-select');

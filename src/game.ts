@@ -2774,6 +2774,8 @@ export class Game {
     this.life.save(add);
     // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
     add.city = this.city.id;
+    // For its picture in the lists: a desert town isn't drawn in a meadow.
+    add.climate = this.world.stats.weather.climate;
     return add;
   }
 

@@ -83,7 +83,8 @@ async function open(town, options, settings) {
     ui: (on) =>
       g((on) => {
         document.getElementById('ui').style.visibility = on ? '' : 'hidden';
-        document.querySelector('.street-labels').style.visibility = on ? '' : 'hidden';
+        for (const el of document.querySelectorAll('.street-labels, .people-tags'))
+          el.style.display = on ? '' : 'none';
         for (const k of ['icons', 'zones']) window.__game.showGroup(k, on);
       }, on),
     shot: async (name, o = {}) => {
@@ -136,7 +137,7 @@ async function laptop() {
   await t.look({ x: 350, z: 1405, distance: 110, yaw: 0.2, tilt: -0.1 });
   await t.shot('beach');
   await t.playTo(6, 16.5);
-  await t.look({ x: at.x, z: at.z + 8, distance: 78, yaw: 1.0, tilt: -0.08 });
+  await t.look({ x: at.x - 6, z: at.z + 14, distance: 46, yaw: 1.05, tilt: -0.06 });
   await t.live(() => window.__game.getFestivals().then((f) => f.drawn.crowd > 60));
   await t.shot('fair');
 
@@ -144,7 +145,12 @@ async function laptop() {
   await t.ui(true);
   await t.quiet();
   await page.getByTestId('open-people').click();
-  await page.getByTestId('people-open').first().click();
+  await page
+    .getByTestId('people-card')
+    .filter({ hasNotText: 'Looking for work' })
+    .first()
+    .getByTestId('people-open')
+    .click();
   await page.getByTestId('people-diary').waitFor();
   await page.locator('[data-testid=people-panel]').screenshot({ path: `${raw}/diary.png` });
   await close();
@@ -154,7 +160,7 @@ async function laptop() {
   await t.weather(...FINE);
   await t.playTo(10, 20.4);
   await t.ui(false);
-  await t.look({ x: ground.x, z: ground.z, distance: 215, yaw: 0.5, tilt: 0.12 });
+  await t.look({ x: ground.x, z: ground.z, distance: 150, yaw: 0.6, tilt: 0.2 });
   await t.live(() => window.__game.getFestivals().then((f) => f.drawn.stands > 200));
   await t.shot('final');
   await t.playTo(11, 0.1);
@@ -169,6 +175,12 @@ async function laptop() {
   // The book, open at the page with the most in it.
   await page.getByTestId('open-stickers').click();
   await page.getByTestId('sticker-page-building').click();
+  // (Each new one is stuck in as its page is turned to.)
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
+  );
   await page.locator('[data-testid=stickers-panel]').screenshot({ path: `${raw}/stickers.png` });
   await close();
 
@@ -177,8 +189,8 @@ async function laptop() {
   await t.weather(...FINE);
   await t.playTo(0, 21.5);
   await t.ui(false);
-  await t.look({ x: at.x, z: at.z + 40, distance: 300, yaw: 0.35, tilt: -0.26 });
-  await t.live(() => window.__game.getFestivals().then((f) => f.drawn.sparks > 700));
+  await t.look({ x: at.x, z: at.z + 40, distance: 230, yaw: 0.35, tilt: -0.25 });
+  await t.live(() => window.__game.getFestivals().then((f) => f.drawn.sparks > 1_100));
   await t.shot('night');
   await page.context().close();
 }
@@ -227,7 +239,7 @@ async function sheet() {
     * { box-sizing: border-box; margin: 0; }
     body { width: 1200px; background: #f4eedf; color: #24303c; font: 500 21px/1.35 Inter, system-ui, sans-serif; }
     header { position: relative; height: 640px; overflow: hidden; }
-    header img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; display: block; }
+    header img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; display: block; }
     header div { position: absolute; left: 44px; top: 34px; color: #1d3a4f; }
     h1 { font-size: 92px; line-height: 1; letter-spacing: -2.5px; font-weight: 850; }
     header p { font-size: 28px; font-weight: 650; margin-top: 10px; }
@@ -238,20 +250,23 @@ async function sheet() {
     figcaption { padding: 14px 20px 17px; }
     figcaption b { display: block; font-size: 27px; font-weight: 800; letter-spacing: -.3px; }
     figcaption span { color: #55606c; }
-    .third { grid-column: span 2; height: 640px; } .half { grid-column: span 3; height: 440px; } .wide { grid-column: span 6; height: 600px; }
+    .third { grid-column: span 2; height: 640px; } .half { grid-column: span 3; height: 440px; }
     .page img { object-position: top; }
+    .paper img { object-fit: contain; background: #f6eedc; }
+    .most { grid-column: span 4; height: 660px; } .hand { grid-column: span 2; height: 660px; }
     footer { padding: 4px 0 34px; text-align: center; font-weight: 700; font-size: 25px; }
   </style>
   <header><img src="${pic('bay')}" alt=""><div><h1>City Life</h1><p>New in Citybloom</p></div></header>
   <main>
     ${card('third page', 'diary', 'Everybody has a name', 'Follow six. They keep diaries.')}
-    ${card('third page', 'paper', 'A newspaper, monthly', 'Only what happened. Plus jokes.')}
+    ${card('third page paper', 'paper', 'A newspaper, monthly', 'Only what happened. Plus jokes.')}
     ${card('third page', 'stickers', '69 stickers to win', 'Some repaint your town.')}
     ${card('half', 'fair', 'Festivals', 'Pick from six. The street shuts.')}
     ${card('half', 'final', 'Your own team', 'Five rounds, then the cup final.')}
     ${card('half', 'beach', 'The seaside', 'Paint a beach. Hope for sun.')}
     ${card('half', 'desert', 'The Desert', 'Mesas, one river, flash floods.')}
-    ${card('wide', 'night', 'New Year, seen from the ferry', 'The Islands: a warm sea, and whole towns only a boat goes to.')}
+    ${card('most', 'night', 'The Islands', 'A warm sea, ferries, and New Year over the bay.')}
+    ${card('hand page', 'phone', 'On your phone too', 'All of it, by thumb.')}
   </main>
   <footer>Free, in your browser: pxwom6.github.io/CityBloom</footer>`;
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });

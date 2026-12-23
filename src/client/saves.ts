@@ -1,3 +1,4 @@
+import { CLIMATES, type ClimateId } from '../data/climate';
 import type { PackedSave, SaveFile } from '../sim/save';
 import { decodeSave, encodeSave } from '../sim/saveBytes';
 import { AUTO, planAutosave, tooMany, type PageCity } from './autosave';
@@ -25,6 +26,8 @@ export interface SlotInfo {
   bytes: number;
   /** A weekly challenge city (M44): its week, and whether its challenge has ended. */
   challenge?: { week: number; done: boolean };
+  /** What its land is like, for its picture. Older records have none. */
+  climate?: ClimateId;
   /** Whose save it is (`SaveMeta.city`), and the scenario it's a try at. Older records have neither. */
   city?: string;
   scenario?: string;
@@ -89,6 +92,8 @@ export function newSlotId(): string {
 /** A save's record: a city's own comes from the worker finished (`SimClient.savePacked`), others whole. */
 export function slotRecord(slot: string, save: SaveFile | PackedSave, label?: string): SlotRecord {
   const data = 'data' in save ? save.data : encodeSave(save);
+  // (A file may say anything: only a climate there is.)
+  const climate = (Object.keys(CLIMATES) as ClimateId[]).find((c) => c === save.meta.climate);
   return {
     slot,
     label: label?.trim() || defaultLabel(slot, save.meta.cityName),
@@ -99,6 +104,7 @@ export function slotRecord(slot: string, save: SaveFile | PackedSave, label?: st
     bytes: data.byteLength,
     ...(save.meta.challenge ? { challenge: { ...save.meta.challenge } } : {}),
     ...(save.meta.city ? { city: save.meta.city } : {}),
+    ...(climate ? { climate } : {}),
     data,
   };
 }

@@ -34,7 +34,9 @@ export type Container =
   | 'districts'
   /** War (M34): units and training (a base's are stood down with it, and come back with an undo). */
   | 'units'
-  | 'orders';
+  | 'orders'
+  /** Who built what in a shared city (M31): forgotten with an undo, known again with a redo. */
+  | 'builtBy';
 
 export const CONTAINERS: readonly Container[] = [
   'buildings',
@@ -50,6 +52,7 @@ export const CONTAINERS: readonly Container[] = [
   'districts',
   'units',
   'orders',
+  'builtBy',
 ];
 
 /**
@@ -86,6 +89,7 @@ const STRUCTURAL: Record<Container, true | false | readonly string[]> = {
   // undo); its health and whereabouts change freely.
   units: ['kind', 'base'],
   orders: false,
+  builtBy: false,
 };
 
 /**
@@ -171,7 +175,10 @@ export const EDITOR_SCOPE: Scope = {
   arrays: ['terrainDelta', 'trees', 'mapOre', 'mapOil'],
 };
 /** Districts (M21): their records and the painted cells. */
-export const DISTRICT_SCOPE: Scope = { containers: ['districts'], arrays: ['districtCells'] };
+export const DISTRICT_SCOPE: Scope = {
+  containers: ['districts', 'builtBy'],
+  arrays: ['districtCells'],
+};
 /** The beach (City Life): its painted cells, and the trees that stood on them. */
 export const BEACH_SCOPE: Scope = { containers: [], arrays: ['beach', 'trees'] };
 
@@ -395,11 +402,19 @@ function sameStructure(c: Container, cur: unknown, recorded: string): boolean {
 /**
  * Apply an edit backwards (`undo`) or forwards (`redo`). Checks first, so a refused edit changes
  * nothing; returns what changed, or why it can't.
+ *
+ * Ids: an undo gives back the ones its action took, if none have been given out since, so a redo may find some
+ * of them given to something else (a house that grew in between). What comes back keeps its own ids, and the
+ * count goes on past them all, with one id left out: no older edit then finds the count as it left it, and none
+ * can take it back below what is standing. Without that the next road built got the ids of the one redone, and
+ * the two were one road, its lots and its buildings mixed up. (`oldIds`: the weekly challenges whose runs were
+ * recorded with the count left where it was.)
  */
 export function applyEdit(
   s: SimState,
   edit: Edit,
   dir: 'undo' | 'redo',
+  oldIds = false,
 ): { ok: true; touched: Touched } | { ok: false; reason: string } {
   const from = (ch: Change) => (dir === 'undo' ? ch.a : ch.b);
   const to = (ch: Change) => (dir === 'undo' ? ch.b : ch.a);
@@ -446,7 +461,11 @@ export function applyEdit(
     }
     if (ch.c.startsWith('v:')) {
       const k = ch.c.slice(2) as ValueKey;
-      if (enc(valueOf(s, k)) !== want) continue;
+      if (enc(valueOf(s, k)) !== want) {
+        if (k === 'nextId' && dir === 'redo' && !oldIds)
+          s.nextId = Math.max(s.nextId, dec(next as string) as number) + 1;
+        continue;
+      }
       setValue(s, k, dec(next as string));
       touched.values.add(k);
       continue;

@@ -541,6 +541,11 @@ export class Sim {
       footprintBlocked: (rect) => this.civicBlocks(rect),
       buildingMoved: (id, block, col) => this.buildingMoved(id, block, col),
       buildingLost: (id) => this.removeBuilding(id),
+      // Both halves of a road are whoever's the whole was (M31).
+      segmentSplit: (id, first, second) => {
+        const by = state.builtBy.get(id);
+        if (by !== undefined) state.builtBy.set(first, by).set(second, by);
+      },
     });
     for (const b of state.buildings.values()) this.indexBuilding(b);
     for (const c of state.civics.values()) this.indexCivic(c);
@@ -1355,9 +1360,7 @@ export class Sim {
   removeCivic(id: number): void {
     const c = this.state.civics.get(id);
     if (!c) return;
-    for (const v of [...this.state.vehicles.values()]) if (v.home === id) this.state.vehicles.delete(v.id);
-    // A military base's units are stood down with it (M34).
-    baseRemoved(this, id);
+    this.leavesWith(id);
     // The atom bomb's plant halves its fuel, its silo loses the bomb (M40).
     atomCivicRemoved(this, c);
     this.state.civics.delete(id);
@@ -1371,6 +1374,12 @@ export class Sim {
     const pad = DMath.hypot(r.hw, r.hd) + 40;
     this.net.revalidate({ minX: c.x - pad, minZ: c.z - pad, maxX: c.x + pad, maxZ: c.z + pad });
     this.events.push({ kind: 'civicRemoved', id });
+  }
+
+  /** What goes with a civic building: its vehicles, and a military base's units and training (M34). */
+  private leavesWith(id: number): void {
+    for (const v of [...this.state.vehicles.values()]) if (v.home === id) this.state.vehicles.delete(v.id);
+    baseRemoved(this, id);
   }
 
   /** Roads whose snow changed since the last frame (M22). */
@@ -2169,14 +2178,22 @@ export class Sim {
     if (!edit) return fail(dir === 'undo' ? 'Nothing to undo' : 'Nothing to redo');
     const cost = dir === 'undo' ? edit.treasury : -edit.treasury;
     if (dryRun) return ok(cost, { info: { label: edit.label } });
-    // The race's buildings can't be undone away while they hold something (the bulldozer's rule).
+    // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule).
     const held = atomUndoRefusal(this, edit, dir);
     if (held) return fail(`Can't ${dir} the ${edit.label}: ${held}`, { info: { label: edit.label } });
     this.syncRng();
-    const r = applyEdit(this.state, edit, dir);
+    const r = applyEdit(this.state, edit, dir, !!lifeForbids(this));
     if (!r.ok) return fail(`Can't ${dir} the ${edit.label}: ${r.reason}`, { info: { label: edit.label } });
     from.pop();
     (dir === 'undo' ? h.redo : h.undo).push(edit);
+    // A building taken away by an undone placement (or a redone bulldozing) leaves as a bulldozed one does: the
+    // edit knows nothing of the trucks it has sent out since, or of the units a base has trained.
+    if (!lifeForbids(this))
+      for (const id of r.touched.ids.civics ?? [])
+        if (!this.state.civics.has(id)) {
+          this.leavesWith(id);
+          this.vehiclesDirty = true;
+        }
     this.afterEdit(r.touched);
     return ok(cost, { info: { label: edit.label } });
   }

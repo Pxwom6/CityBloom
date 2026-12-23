@@ -225,6 +225,103 @@ describe('undo and redo (M14)', () => {
   });
 });
 
+describe('an undo and a redo with time in between', () => {
+  /** Every id in the city, of whatever kind, and the most of them. */
+  const lastId = (sim: Sim) => {
+    const s = sim.state;
+    const all = [s.net.nodes, s.net.segments, s.net.blocks, s.buildings, s.civics, s.vehicles, s.incidents];
+    return Math.max(...all.flatMap((m) => [...m.keys()]));
+  };
+  /** Each road's own record and its lots', as they stand. */
+  const roads = (sim: Sim) => {
+    const { segments, blocks } = sim.state.net;
+    return new Map(
+      [...segments.values()].map((g) => [
+        g.id,
+        JSON.stringify([g.a, g.b, g.cx, g.cz, blocks.get(g.left)?.seg, blocks.get(g.right)?.seg]),
+      ]),
+    );
+  };
+
+  it('roads redone after the city has grown keep their ids to themselves: the next road takes new ones', () => {
+    const { sim } = grownTown();
+    const c = connectPoint(sim);
+    const out = (x: number) =>
+      road(sim, [
+        { x: c.x + x, z: c.z - 100 },
+        { x: c.x + x, z: c.z + 200 },
+      ]);
+    const free = sim.state.nextId;
+    for (const x of [600, 700, 800]) out(x);
+    const built = sim.state.nextId;
+    for (let k = 0; k < 3; k++) expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    // The ids they had are given back, and what comes along in the meantime takes the first of them.
+    expect(sim.state.nextId).toBe(free);
+    for (let k = 0; k < 2_000 && sim.state.nextId === free; k++) sim.step();
+    expect(sim.state.nextId).toBeGreaterThan(free);
+    expect(sim.state.nextId).toBeLessThan(built);
+    for (let k = 0; k < 3; k++) {
+      const r = sim.dispatch({ type: 'redo' });
+      expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+      expect(sim.state.nextId).toBeGreaterThan(lastId(sim));
+    }
+    const before = roads(sim);
+    out(900);
+    const after = roads(sim);
+    for (const [id, was] of before) expect(after.get(id), `road ${id}`).toBe(was);
+    expect(after.size).toBe(before.size + 1);
+    // And back through them both, as far as the undo goes, no id comes round again.
+    for (let k = 0; k < 6 && sim.dispatch({ type: 'undo' }).ok; k++) {
+      expect(sim.state.nextId).toBeGreaterThan(lastId(sim));
+      sim.advance(60);
+    }
+  });
+
+  it('a landfill undone takes the trucks it has sent out with it, as a bulldozed one does', () => {
+    const { sim, streets } = grownTown();
+    // The town's own goes first, so there is something to collect.
+    const old = [...sim.state.civics.values()].find((c) => c.def === 'landfill')!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: old.id } }).ok).toBe(true);
+    sim.advance(2 * TICKS_PER_DAY);
+    const landfill = placeAlong(sim, 'landfill', streets.at(-1)!);
+    const out = () => [...sim.state.vehicles.values()].filter((v) => v.home === landfill).length;
+    for (let k = 0; k < 600 && !out(); k++) sim.step();
+    expect(out()).toBeGreaterThan(0);
+    const u = sim.dispatch({ type: 'undo' });
+    expect(u.ok, u.ok ? '' : u.reason).toBe(true);
+    expect(sim.state.civics.has(landfill)).toBe(false);
+    expect(out()).toBe(0);
+  });
+
+  it('in a shared city, who built it is forgotten with an undo and known again with a redo', () => {
+    const { sim } = grownTown();
+    sim.shared = true;
+    const c = connectPoint(sim);
+    const r = sim.dispatch(
+      {
+        type: 'buildRoad',
+        road: 'street',
+        points: [
+          { x: c.x + 700, z: c.z - 100 },
+          { x: c.x + 700, z: c.z + 200 },
+        ],
+      },
+      2,
+    );
+    expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    const mine = () => [...sim.state.builtBy].filter(([, by]) => by === 2).map(([id]) => id);
+    const built = mine();
+    expect(built.length).toBeGreaterThan(0);
+    const known = sim.hash();
+    expect(sim.dispatch({ type: 'undo' }, 2).ok).toBe(true);
+    // Its ids go to whatever comes next, which player 2 didn't build.
+    expect(mine()).toEqual([]);
+    expect(sim.dispatch({ type: 'redo' }, 2).ok).toBe(true);
+    expect(mine()).toEqual(built);
+    expect(sim.hash()).toBe(known);
+  });
+});
+
 describe('moving buildings (M14)', () => {
   it('a civic building moves with its add-ons for a small fee, frees its old site, and undoes exactly', () => {
     const { sim, streets } = grownTown();

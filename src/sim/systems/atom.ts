@@ -32,7 +32,7 @@ import { requirementContext } from './projects';
 import { blackedOut, bombStopped, domeTakesBomb, superWorking } from './supers';
 import { civicOutput } from './utilities';
 import { startWinter } from './weather';
-import { materialBill, takeStock } from './war';
+import { baseKeepsSuper, materialBill, takeStock } from './war';
 import { atomChronicle, worldTurns } from './atomWorld';
 import { rivalAhead, rivalRaces, type RivalRace } from './atomRival';
 
@@ -1410,15 +1410,15 @@ export function atomKeeps(sim: Sim, c: Civic): string | null {
 /**
  * Why an undo or redo can't be done, or null: it would take away a plant or a silo that holds the
  * race (an undone placement, a redone bulldozing), which bulldozing refuses (`atomKeeps`) and which
- * would otherwise go round `removeCivic`'s losses and leave a bomb with no silo. The check is made
- * before anything changes.
+ * would otherwise go round `removeCivic`'s losses and leave a bomb with no silo; or a base that keeps a
+ * superweapon (`baseKeepsSuper`), for the same reason. The check is made before anything changes.
  */
 export function atomUndoRefusal(sim: Sim, edit: Edit, dir: 'undo' | 'redo'): string | null {
   for (const ch of edit.changes) {
     // A whole building going: the entity's value after the edit is nothing.
     if (ch.c !== 'civics' || ch.f !== undefined || (dir === 'undo' ? ch.b : ch.a) !== null) continue;
     const c = sim.state.civics.get(ch.id!);
-    const held = c ? atomKeeps(sim, c) : null;
+    const held = c ? (baseKeepsSuper(sim, c.id) ?? atomKeeps(sim, c)) : null;
     if (held) return held;
   }
   return null;

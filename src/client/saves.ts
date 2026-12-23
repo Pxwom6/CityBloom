@@ -1,7 +1,7 @@
 import { CLIMATES, type ClimateId } from '../data/climate';
 import type { PackedSave, SaveFile } from '../sim/save';
 import { decodeSave, encodeSave } from '../sim/saveBytes';
-import { AUTO, planAutosave, tooMany, type PageCity } from './autosave';
+import { asideNames, asideSlot, AUTO, planAutosave, tooMany, type PageCity } from './autosave';
 
 export { decodeSave, encodeSave };
 
@@ -158,24 +158,39 @@ export async function writeAutosave(
         const req = s.get(slot) as IDBRequest<SlotRecord | undefined>;
         req.onsuccess = () => then(req.result);
       };
+      /** The ones set aside under these names, by name. */
+      const aside = (names: string[], then: (found: Map<string, SlotRecord>) => void) => {
+        const found = new Map<string, SlotRecord>();
+        const next = (k: number): void => {
+          if (k === names.length) return then(found);
+          get(asideSlot(names[k]!), (r) => {
+            if (r) found.set(names[k]!, r);
+            next(k + 1);
+          });
+        };
+        next(0);
+      };
       get(AUTO, (current) =>
-        get(`${AUTO}-${me.id}`, (mine) => {
-          const write = (before?: SlotRecord) => {
-            const plan = planAutosave(me, rec.cityName, current, (name) => (name === me.id ? mine : before));
+        aside(asideNames(me.id), (mine) => {
+          const write = (theirs: Map<string, SlotRecord>) => {
+            const plan = planAutosave(
+              me,
+              rec.cityName,
+              current,
+              (name) => mine.get(name) ?? theirs.get(name),
+            );
             Object.assign(rec, { slot: plan.slot, label: plan.label });
-            if (plan.drop) s.delete(plan.drop);
+            for (const slot of plan.drop) s.delete(slot);
             if (plan.aside && current) s.put({ ...current, ...plan.aside });
             s.put(rec);
             // Another one in the list: the ones past keeping go. (A friend's room's own is always new or its own.)
-            if (!plan.aside && (plan.slot === AUTO || mine)) return;
+            if (!plan.aside && (plan.slot === AUTO || mine.size)) return;
             const all = s.getAll() as IDBRequest<SlotRecord[]>;
             all.onsuccess = () => tooMany(all.result.map(infoOf)).forEach((slot) => s.delete(slot));
           };
-          const first = planAutosave(me, rec.cityName, current, (name) =>
-            name === me.id ? mine : undefined,
-          );
-          if (first.aside && first.aside.city !== me.id) get(first.aside.slot, write);
-          else write();
+          const first = planAutosave(me, rec.cityName, current, (name) => mine.get(name));
+          if (first.aside && first.aside.city !== me.id) aside(asideNames(first.aside.city), write);
+          else write(new Map());
         }),
       );
     });

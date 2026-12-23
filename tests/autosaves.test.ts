@@ -184,6 +184,29 @@ describe('a second city and the first one’s autosave', () => {
     await (await page('', { slot: 's2' })).away();
     expect((await list()).filter((l) => l.includes('Kitsbury'))).toHaveLength(2);
   });
+
+  it('going back to an earlier save and playing on: another city takes neither autosave away', async () => {
+    const a = await page('Ashford', { pop: 100, tick: 1000 });
+    expect(await a.g.saveTo('s1', 'Ashford, early', true)).toBe(true);
+    // On to a year that went wrong, and back to the save before it.
+    await a.away(90_000, 20_000);
+    const again = await page('', { slot: 's1' });
+    await again.away(40_000, 9_000);
+    await (await page('Brookton')).away();
+    await (await page('Kitsbury')).away();
+    const ashfords = async () =>
+      (await saves.listSlots()).filter((s) => s.label === 'Autosave: Ashford').map((s) => s.population);
+    expect((await ashfords()).sort((x, y) => x - y)).toEqual([9100, 20100]);
+    // Taken up again it's the autosave, and its place in the list goes; the other stays.
+    const kept = (await saves.listSlots()).find((s) => s.population === 9100)!;
+    const on = await page('', { slot: kept.slot });
+    await on.away(100, 1);
+    await on.away(100, 1);
+    expect((await saves.readSlot('auto'))!.meta.population).toBe(9102);
+    expect(await ashfords()).toEqual([20100]);
+    await (await page('Kitsbury')).away();
+    expect((await ashfords()).sort((x, y) => x - y)).toEqual([9102, 20100]);
+  });
 });
 
 describe('the number of autosaves', () => {

@@ -655,6 +655,8 @@ export interface TestApi {
     /** Column by column (repeating): under construction, abandoned, on fire, rubble… */
     states?: { state?: number; progress?: number; fire?: number; variant?: number }[],
   ): void;
+  /** Say that a new version is waiting, as the service worker does; it reloads the page as it is. */
+  updateWaiting(): void;
   /** Every big project at every construction stage and finished, in rows from `at` (dev, M17). */
   showProjects(at: { x: number; z: number }): void;
   /**
@@ -2377,6 +2379,11 @@ export function installTestApi(game: Game): TestApi {
     getWarModels: () => {
       const { designs, units } = handmade.warList();
       return { asked: warModelsAsked(), designs: designs.map((m) => m.id), units: units.map((u) => u.id) };
+    },
+    updateWaiting: () => {
+      game.updates.waiting = true;
+      game.updates.apply = () => location.reload();
+      game.notify();
     },
     showProjects: (at) => {
       const w = game.world;

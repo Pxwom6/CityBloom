@@ -19,8 +19,8 @@ import {
 } from '../src/data/people';
 import { cleanFollowed, diaryText, personOf, residentsOf, type Followed } from '../src/client/people';
 import { begin, hear, monthOf, newMonth, review } from '../src/client/peopleDiary';
-import { linesFor, stageOf } from '../src/client/peopleLife';
-import { fullName, personKey, samePerson } from '../src/client/peopleWho';
+import { isResidents, linesFor, stageOf } from '../src/client/peopleLife';
+import { fullName, personKey, samePerson, type PersonId } from '../src/client/peopleWho';
 import { FESTIVAL_IDS } from '../src/data/festivals';
 import type { TripSample } from '../src/sim/systems/traffic';
 import { Sim } from '../src/sim/sim';
@@ -237,6 +237,46 @@ describe('the people of a town', () => {
         expect(a.people.doing(who[k]!, facts)).toMatchObject({ kind: 'work', at: t.to });
       expect(a.people.onTrip(t, true)!.person.age).toBeGreaterThanOrEqual(AGES.adult);
     }
+  });
+
+  it('nobody is out twice at once, on foot or behind the wheel, and who is on a trip is the same on every page', () => {
+    const sim = town();
+    sim.advance(24 * 60);
+    const residents = (page: PeoplePage) => page.world.trips.filter((t) => isResidents(page.world, t));
+    /** Everybody who will sets out, in an order of the page's own. */
+    const fill = (page: PeoplePage, turned: boolean) => {
+      const { pedestrians, traffic } = page.game.renderer;
+      const trips = residents(page).filter((t) => t.purpose !== 'event');
+      const first = new Map<string, string>();
+      let kept = 0;
+      for (let round = 0; round < 3; round++)
+        for (const [k, trip] of (turned ? [...trips].reverse() : trips).entries()) {
+          const driving = (turned ? trips.length - 1 - k : k) % 2 === round % 2;
+          const who = page.people.setsOut(trip, driving);
+          if (who === null) kept++;
+          if (typeof who !== 'object' || !who) continue;
+          const p = page.people.person(who);
+          expect(p.age).toBeGreaterThanOrEqual(driving ? AGES.adult : 10);
+          const list = (driving ? traffic.cars : pedestrians.walkers) as unknown[];
+          list.push({ id: list.length, trip, who });
+          const name = `${trip.from}:${trip.to}:${trip.purpose}`;
+          if (trip.purpose === 'work' && !first.has(name)) first.set(name, personKey(who));
+        }
+      const out = [...pedestrians.walkers, ...traffic.cars].map((o) => personKey(o.who as PersonId));
+      expect(out.length).toBeGreaterThan(60);
+      expect(new Set(out).size).toBe(out.length);
+      // (A home has only so many: the rest of the round's cars and walkers stay in.)
+      expect(kept).toBeGreaterThan(0);
+      return first;
+    };
+    const [a, b] = [new PeoplePage(sim), new PeoplePage(sim)];
+    const was = fill(a, false);
+    expect(fill(b, true)).toEqual(was);
+    // The next round of traffic, with everybody of this one still on the road: they stay who they are.
+    sim.advance(24 * 60);
+    a.world.applyFrame(structuredClone(sim.collectFrame()));
+    a.people.begin(null);
+    fill(a, false);
   });
 
   it('do as their home’s figures say: about as many work and learn as the sim has it', async () => {

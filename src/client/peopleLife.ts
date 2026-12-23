@@ -182,7 +182,10 @@ const among = (town: Town, p: Person, what: number, share: number): boolean =>
   rollOf(seedIn(town), p.id, what) % 1000 < Math.round(share * 1000);
 
 /** The share of a home's workers with a job, and of those the share with it in a neighbouring town. */
-export function workShare(facts: HomeFacts): { employed: number; away: number } {
+export function workShare(facts: Pick<HomeFacts, 'workers' | 'employed' | 'toRegion'>): {
+  employed: number;
+  away: number;
+} {
   return {
     employed: facts.workers > 0 ? Math.min(1, facts.employed / facts.workers) : 1,
     away: facts.employed > 0 ? Math.min(1, facts.toRegion / facts.employed) : 0,
@@ -190,7 +193,12 @@ export function workShare(facts: HomeFacts): { employed: number; away: number } 
 }
 
 /** Which of a home's people have a job as its figures stand (`slack`: how much worse they must get to lose it). */
-export function hasWork(town: Town, p: Person, facts: HomeFacts, slack = 0): boolean {
+export function hasWork(
+  town: Town,
+  p: Person,
+  facts: Pick<HomeFacts, 'workers' | 'employed' | 'toRegion'>,
+  slack = 0,
+): boolean {
   return among(town, p, 201, workShare(facts).employed + slack);
 }
 export const worksAway = (town: Town, p: Person, facts: HomeFacts): boolean =>
@@ -358,57 +366,151 @@ export function mindOf(
 /** Nobody younger is out on an errand alone. */
 const ERRAND_AGE = 10;
 
+/** What a home tells of itself that decides who of it is out (`HomeFacts`, or the building on this page). */
+export type Household = Pick<
+  HomeFacts,
+  'id' | 'born' | 'lived' | 'pop' | 'workers' | 'employed' | 'toRegion'
+>;
+
 /** Whether this trip could be theirs. */
-export function couldBe(
-  town: Town,
-  p: Person,
-  trip: TripSample,
-  facts: HomeFacts,
-  driving: boolean,
-): boolean {
+export function couldBe(town: Town, p: Person, trip: TripSample, home: Household, driving: boolean): boolean {
   if (trip.purpose === 'shop') return p.age >= (driving ? AGES.adult : ERRAND_AGE);
   // (A festival or a match is for everybody old enough to walk there.)
   if (trip.purpose === 'event') return p.age >= AGES.child;
-  return stageOf(p.age) === 'adult' && hasWork(town, p, facts);
+  return stageOf(p.age) === 'adult' && hasWork(town, p, home);
+}
+
+const working = (t: TripSample): boolean => t.purpose !== 'shop' && t.purpose !== 'event';
+/** Where a trip to work goes, as a workplace is kept (`AWAY`, or the building). */
+const workOf = (t: TripSample): number => (t.purpose === 'outcommute' ? AWAY : t.to);
+/** Trips alike to whoever makes them: what for, and where to. */
+const alike = (t: TripSample): string => `${working(t) ? `work:${workOf(t)}` : `${t.purpose}:${t.to}`}`;
+
+/** One of the home's errands: who is on it, in order, and how far its own draw of the home's people has got. */
+interface Errand {
+  trip: TripSample;
+  who: Person[];
+  key: number;
+  asked: Set<number>;
+  j: number;
+  /** Nobody else of the home could be on it. */
+  over: boolean;
 }
 
 /**
- * Which of a home's residents a trip is (a walker's or a car's), the same one each time it is seen: each trip
- * draws slots in an order of its own and the first who could be on it is. It comes to someone else only when
- * they have gone. `ours`: residents of the home who go first where the trip could be theirs, for the player
- * follows them and would like to see them about.
+ * Who of a home is on which of its trips this round of traffic. Somebody is on one trip and no other, so nobody
+ * walks down one street while they drive along the next. Each errand (`alike`) has the home's people in an order
+ * of its own; the first who could be on it and is on no other goes, and when every errand has somebody, round
+ * again for a second on each. So it comes of the city's seed, the home and the round's trips alone, and is the
+ * same on every page of a shared city.
+ *
+ * `ours`: residents of the home who go first where the trip could be theirs, for the player follows them and
+ * would like to see them about (in a city of the player's own: a friend follows others).
  */
-export function whoIs(
-  town: Town,
-  trip: TripSample,
-  facts: HomeFacts,
-  tick: number,
-  driving: boolean,
-  ours: readonly { id: PersonId; work?: number }[] = [],
-): Person | null {
-  if (!facts.lived || facts.pop < 1) return null;
-  const seed = seedIn(town);
-  const working = trip.purpose !== 'shop' && trip.purpose !== 'event';
-  for (const f of ours) {
-    if (f.id.home !== facts.id || f.id.born !== facts.born) continue;
-    const p = personOf(seed, f.id, tick);
-    const where = trip.purpose === 'outcommute' ? AWAY : trip.to;
-    if (working ? f.work === where : couldBe(town, p, trip, facts, driving)) return p;
+export class Outings {
+  private readonly errands = new Map<string, Errand>();
+  private readonly taken = new Set<number>();
+  private readonly people = new Map<number, Person>();
+  private readonly seed: string;
+  private rounds = 0;
+
+  constructor(
+    private readonly town: Town,
+    private readonly home: Household,
+    trips: readonly TripSample[],
+    private readonly tick: number,
+    private readonly ours: readonly { id: PersonId; work?: number }[] = [],
+  ) {
+    this.seed = seedIn(town);
+    // (Work first: that is where they are met going, and what they do from then on.)
+    const rank = (t: TripSample) => (working(t) ? 0 : t.purpose === 'shop' ? 1 : 2);
+    for (const t of [...trips].sort((a, b) => rank(a) - rank(b) || a.to - b.to)) this.errand(t);
   }
-  const key = mix(seedOf(seed), facts.id, facts.born, trip.to, working ? 1 : 0, 9);
-  const asked = new Set<number>();
-  const most = Math.min(facts.pop, 120);
-  let grownUp: Person | null = null;
-  for (let j = 0; asked.size < most && j < 20_000; j++) {
-    const slot = mix(key, j) % 1024;
-    if (slot >= facts.pop || asked.has(slot)) continue;
-    asked.add(slot);
-    const p = residentAt(seed, facts, slot, tick);
-    if (couldBe(town, p, trip, facts, driving)) return p;
-    if (!grownUp && p.age >= AGES.adult) grownUp = p;
+
+  private errand(trip: TripSample): Errand {
+    const name = alike(trip);
+    let e = this.errands.get(name);
+    if (!e) {
+      const key = mix(seedOf(this.seed), this.home.id, this.home.born, trip.to, working(trip) ? 1 : 0, 9);
+      e = { trip, who: [], key, asked: new Set(), j: 0, over: !this.home.lived || this.home.pop < 1 };
+      this.errands.set(name, e);
+    }
+    return e;
   }
-  // Nobody fits (a home of the retired, say): any grown-up of the house.
-  return grownUp ?? residentAt(seed, facts, 0, tick);
+
+  private at(slot: number): Person {
+    let p = this.people.get(slot);
+    if (!p) this.people.set(slot, (p = residentAt(this.seed, this.home, slot, this.tick)));
+    return p;
+  }
+
+  /** The next of the home for an errand (on foot: whoever drives is picked from those old enough). */
+  private next(e: Errand): Person | null {
+    const { town, home } = this;
+    for (const f of this.ours) {
+      if (f.id.home !== home.id || f.id.born !== home.born || this.taken.has(f.id.slot)) continue;
+      const p = personOf(this.seed, f.id, this.tick);
+      if (working(e.trip) ? f.work === workOf(e.trip) : couldBe(town, p, e.trip, home, false)) return p;
+    }
+    const most = Math.min(home.pop, 120);
+    for (; e.asked.size < most && e.j < 20_000; e.j++) {
+      const slot = mix(e.key, e.j) % 1024;
+      if (slot >= home.pop || e.asked.has(slot)) continue;
+      e.asked.add(slot);
+      // (Whoever is followed goes to their own work and nobody else's.)
+      if (this.taken.has(slot) || (working(e.trip) && this.ours.some((f) => f.id.slot === slot))) continue;
+      const p = this.at(slot);
+      if (couldBe(town, p, e.trip, home, false)) return p;
+    }
+    return null;
+  }
+
+  private go(e: Errand, p: Person): void {
+    this.taken.add(p.id.slot);
+    e.who.push(p);
+  }
+
+  /** One more on every errand that has anybody left for it. */
+  private round(): void {
+    const without: Errand[] = [];
+    for (const e of this.errands.values()) {
+      if (e.over) continue;
+      const p = this.next(e);
+      if (p) this.go(e, p);
+      else if (this.rounds === 0) without.push(e);
+      else e.over = true;
+    }
+    // Nobody fits (a home of the retired, say): any grown-up of the house who is not out already.
+    for (const e of without) {
+      e.over = true;
+      for (let slot = 0; slot < Math.min(this.home.pop, 120); slot++)
+        if (!this.taken.has(slot) && this.at(slot).age >= AGES.adult) {
+          this.go(e, this.at(slot));
+          break;
+        }
+    }
+    this.rounds++;
+  }
+
+  /** The `n`th of the home's people on a trip, or null: there aren't so many. Behind the wheel: of driving age. */
+  who(trip: TripSample, driving: boolean, n = 0): Person | null {
+    const e = this.errand(trip);
+    for (let k = 0; ; k++) {
+      while (e.who.length <= k && !e.over) {
+        if (e.who.length >= this.rounds) this.round();
+        else {
+          // An errand that came up after the first had gone out (a festival's): somebody of those still in.
+          const p = this.next(e);
+          if (p) this.go(e, p);
+          else e.over = true;
+        }
+      }
+      const p = e.who[k];
+      if (!p) return null;
+      if (driving && p.age < AGES.adult) continue;
+      if (n-- === 0) return p;
+    }
+  }
 }
 
 /** What they have gone to the shops for: the trip's own, so it is the same there and back. */

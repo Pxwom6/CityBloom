@@ -634,7 +634,7 @@ function MatchCountdown() {
  * the strip the styles keep for them.) */
 function Confetti() {
   return (
-    <span class="confetti" aria-hidden="true">
+    <span class="match-confetti" aria-hidden="true">
       {Array.from({ length: 30 }, (_, i) => {
         const stays = i % 3 === 0;
         return (

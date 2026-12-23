@@ -356,6 +356,7 @@ function Notice() {
     !game.modal &&
     !game.panel &&
     !game.photo &&
+    !game.timelapseCard &&
     game.celebration === null &&
     !game.tip &&
     !game.tutorialCard();

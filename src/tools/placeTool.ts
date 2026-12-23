@@ -407,7 +407,8 @@ export class PlaceTool implements Tool {
           .filter((r) => net.st.segments.has(r.seg))
           .map((r) => {
             const seg = net.segment(r.seg);
-            return { curve: net.curve(r.seg), v: r.v, half: ROAD_TYPES[seg.type].width / 2 + 1 };
+            const half = ROAD_TYPES[seg.type].width / 2 + 1;
+            return { curve: net.curve(r.seg), v: r.v, half, deck: this.game.world.deckOf(r.seg) };
           });
         g.showCoverage(list);
         // The cursor may have moved on while we waited.

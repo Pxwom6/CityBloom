@@ -65,6 +65,8 @@ export interface StoryTemplate {
   needs: readonly string[];
   /** Only for news that carries all of these tags (`!tag`: only without it). */
   when?: readonly string[];
+  /** The story it carries on (its id): told only since that one was, and before anything that would do as well. */
+  follows?: string;
 }
 
 /** The paper's name by the city's size: `{town}` in it, how the page is set, and what it calls itself. */

@@ -233,6 +233,8 @@ export interface MilitaryDetails {
    * while it is closed for repairs, before its first shift has come, and for a shelter (always open).
    */
   idle: string | null;
+  /** On an island only a ferry reaches (City Life): its staff all live on its own side of the water. */
+  ownSide: boolean;
   hq: boolean;
   /** Residents it shelters; what it defends against; how far its radar sees (M35). */
   shelters: number;
@@ -492,10 +494,22 @@ export interface DisasterData {
   craters: Crater[];
 }
 
+/** A home as a round of traffic found it: its id, the tick it was built, and its people, workers and those with work. */
+export interface TripHome {
+  id: number;
+  born: number;
+  pop: number;
+  workers: number;
+  employed: number;
+  toRegion: number;
+}
+
 /** Traffic for the client: daily volumes per segment and sampled trips for visible vehicles. */
 export interface TrafficData {
   vol: [number, number][];
   trips: TripSample[];
+  /** The homes those trips are made from, as they stood then: who of each is on which comes of it (City Life). */
+  homes: TripHome[];
   /** Capacity factor from road maintenance funding. */
   capScale: number;
 }

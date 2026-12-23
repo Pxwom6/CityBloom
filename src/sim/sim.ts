@@ -35,6 +35,7 @@ import type {
   DistrictData,
   VehicleData,
   BuildingData,
+  TripHome,
   CityStats,
   FrameDiff,
   ForceData,
@@ -171,6 +172,7 @@ import {
   civicOutput,
   emptyUtilityStats,
   supplyBalance,
+  supplyForEmptied,
   updateUtilities,
   utilityConsequences,
 } from './systems/utilities';
@@ -519,6 +521,8 @@ export class Sim {
   private vehiclesDirty = true;
   /** Sampled trips for visible traffic (derived each assignment round; not saved). */
   tripSamples: TripSample[] = [];
+  /** The homes they are made from, as that round found them. */
+  tripHomes: TripHome[] = [];
   private trafficDirty = true;
   private congestedCache: { key: string; costs: Float64Array } | null = null;
   private flagCache = new Map<number, number>();
@@ -899,6 +903,7 @@ export class Sim {
     return {
       vol: [...this.state.traffic].sort((a, b) => a[0] - b[0]),
       trips: this.tripSamples.map((t) => ({ ...t, legs: t.legs.map((l) => ({ ...l })) })),
+      homes: this.tripHomes.map((h) => ({ ...h })),
       capScale: 0.8 + 0.2 * Math.min(1, this.fundingEff('roads')),
     };
   }
@@ -3279,7 +3284,7 @@ export class Sim {
     // An abandoned building has no mood of its own: what it would be like to move back in says why nobody
     // does (it said nothing at all, and three texts send the player here to see why).
     const empty = b.state === BState.Abandoned;
-    const as = empty ? ifLivedIn(b) : b;
+    const as = empty ? ifLivedIn(b, supplyForEmptied(this).get(b.id)) : b;
     const factors = b.state === BState.Active || b.pop > 0 || empty ? happinessFactors(this, as) : [];
     return {
       id: b.id,

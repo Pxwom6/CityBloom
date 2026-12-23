@@ -16,6 +16,9 @@ import {
 import { ferryWays } from '../src/sim/systems/ferries';
 import { newSim } from './helpers';
 
+/** Two boats pass this near, middle to middle (half of it each, m). */
+const LEAST_ABREAST = 3.3;
+
 /** How ferries are seen to move (City Life, feature 4), without a pixel of it. */
 const pose = (): FerryPose => ({ x: 0, z: 0, heading: 0, speed: 0, leg: 0, d: 0, dir: 1 });
 
@@ -204,6 +207,63 @@ describe.skipIf(!lifeReady('water'))('a ferry on its way', () => {
         expect(step).toBeLessThan(FERRY_PACE * 0.5 * 1.36 + 0.3);
         play(from + 530, 3 * run.period, false);
         expect(way.lag).toBe(0);
+      }
+  });
+
+  it('with more boats than piers, the rest lie at anchor off one, none in another’s way, and join in again', () => {
+    const path = Array.from({ length: 151 }, (_, i) => ({ x: i * 8, z: 0 }));
+    for (const boats of [3, 4, 5])
+      for (const from of [0, 90, 333]) {
+        const run = new FerryRun(path, [0, 1_200], boats, () => -9);
+        expect(run.boats).toBe(boats);
+        const way = new GiveWay();
+        const o = pose();
+        const was: { x: number; z: number }[] = [];
+        let step = 0;
+        let now = 0;
+        const play = (at: number, ticks: number, stay: boolean) => {
+          for (let t = 0; t < ticks; t += 0.5) {
+            now = at + t;
+            way.step(run, now, 0.5, [], stay);
+            for (let k = 0; k < boats; k++) {
+              way.at(run, k, now, o);
+              if (was[k]) step = Math.max(step, Math.hypot(o.x - was[k]!.x, o.z - was[k]!.z));
+              was[k] = { x: o.x, z: o.z };
+            }
+          }
+        };
+        const off = (p: { x: number }) => Math.min(p.x, 1_200 - p.x);
+        const lying = () => {
+          expect(was.filter((p) => off(p) < 20).length, 'at the piers').toBeGreaterThan(0);
+          for (const p of was) expect(off(p), 'metres off a pier').toBeLessThan(180);
+          for (const [i, p] of was.entries())
+            for (const q of was.slice(i + 1))
+              expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(2 * LEAST_ABREAST);
+        };
+        play(from, 40, false);
+        play(from + 40, 2_400, true);
+        expect(way.lying).toBe(true);
+        lying();
+        const lay = structuredClone(was);
+        play(from + 2_440, 30, true);
+        was.forEach((p, k) => expect(p.x).toBeCloseTo(lay[k]!.x, 1));
+        // Off again when it is over: nobody jumps, and before long all are where the line's clock has them.
+        play(from + 2_470, 4 * run.period, false);
+        expect(step).toBeLessThan(FERRY_PACE * 0.5 * 1.36 + 0.3);
+        expect(way.lag).toBe(0);
+        was.forEach((p, k) => {
+          run.at(k, now, o);
+          expect(p.x).toBeCloseTo(o.x, 1);
+        });
+        // A city opened or fast-forwarded into the storm has them lying there at once.
+        was.length = 0;
+        const late = new GiveWay();
+        late.step(run, 9_000, 1_440, [], true);
+        for (let k = 0; k < boats; k++) {
+          late.at(run, k, 9_000, o);
+          was[k] = { x: o.x, z: o.z };
+        }
+        lying();
       }
   });
 

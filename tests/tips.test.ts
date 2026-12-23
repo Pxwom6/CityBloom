@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { tellFestivals } from '../src/client/festivalsTold';
 import { TIPS, pickTip } from '../src/client/tutorial';
 import { newcomerNote, raidNote } from '../src/client/friendsWar';
 import { raidVerdict } from '../src/net/regionLink';
@@ -328,9 +329,13 @@ describe('tips for City Life', () => {
     issues?: number;
     unread?: boolean;
     followed?: number;
+    /** The city's id, where it matters. */
+    id?: string;
   }) =>
     ({
       challengeDef: null,
+      city: { id: o.id ?? 'tips' },
+      tip: null,
       life: {
         people: { followed: Array(o.followed ?? 0).fill({}) },
         paper: { issues: Array(o.issues ?? 0).fill({}), unread: !!o.unread },
@@ -367,6 +372,17 @@ describe('tips for City Life', () => {
     expect(says('festivals', { peak: 900, civics: [park], festivals: { next: { id: 'harvest' } } })).toBe(
       false,
     );
+    // The notice in the month before one says as much: a city that has had either isn't told again.
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+    });
+    expect(tellFestivals('told')).toBe(true);
+    expect(tellFestivals('told')).toBe(false);
+    expect(says('festivals', { peak: 900, civics: [park], id: 'told' })).toBe(false);
+    expect(says('festivals', { peak: 900, civics: [park], id: 'another' })).toBe(true);
+    vi.unstubAllGlobals();
     expect(says('team', { civics: [{ def: 'stadium', stage: 2 }] })).toBe(false);
     expect(says('team', { civics: [{ def: 'stadium' }] })).toBe(true);
     expect([says('ferry', {}), says('ferry', { civics: [{ def: 'ferrypier' }] })]).toEqual([false, true]);

@@ -8,10 +8,10 @@ export const SCENERY_RES = (MAP_SIZE - 2 * SCENERY_START) / SCENERY_STEP + 1;
 
 /**
  * A shore beyond the map, near it, is drawn finer than the rest of the scenery where the land is all shore (the
- * islands): 32 m triangles cut a flat beach into teeth. Each cell of the scenery the waterline may cross within
- * `reach` metres of the map is cut into `cut` × `cut`.
+ * islands) or its one river has steep banks (the desert): 32 m triangles cut both into teeth. Each cell of the
+ * scenery the waterline may cross within `reach` metres of the map is cut into `cut` × `cut`.
  */
-export const FINE_SHORE = { cut: 4, reach: 360, low: -1.6, high: 1.5 };
+export const FINE_SHORE = { cut: 4, reach: { islands: 360, desert: 1_100 }, low: -1.6, high: 1.5 };
 
 /** Ground that things are laid on: its height, and the size of the cells it is drawn in there. */
 export interface Ground {
@@ -38,17 +38,17 @@ export class DrawnGround implements Ground {
   constructor(
     private heights: Float32Array,
     private beyond: (x: number, z: number) => number,
-    /** Is this a land whose shores are drawn finer? */
-    private readonly fine = false,
+    /** How far beyond the map this land's shores are drawn finer (m): not at all, on most. */
+    private readonly reach = 0,
   ) {}
 
   /** Is a cell of the scenery (by its first corner) drawn finer? */
   isFine(i: number, j: number): boolean {
-    if (!this.fine || i < 0 || j < 0 || i >= SCENERY_RES - 1 || j >= SCENERY_RES - 1) return false;
+    if (!this.reach || i < 0 || j < 0 || i >= SCENERY_RES - 1 || j >= SCENERY_RES - 1) return false;
     const x = SCENERY_START + i * SCENERY_STEP;
     const z = SCENERY_START + j * SCENERY_STEP;
     const off = (v: number) => Math.max(0, -v - SCENERY_STEP, v - MAP_SIZE);
-    if (Math.max(off(x), off(z)) > FINE_SHORE.reach) return false;
+    if (Math.max(off(x), off(z)) > this.reach) return false;
     if (x >= 0 && x < MAP_SIZE && z >= 0 && z < MAP_SIZE) return false;
     const a = this.sceneryAt(i, j);
     const b = this.sceneryAt(i + 1, j);

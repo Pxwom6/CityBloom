@@ -99,6 +99,8 @@ export class Mover {
   /** 1, less while it appears or shrinks away; `leaving` once it is turning off. */
   size = 1;
   leaving = false;
+  /** Ticks it has left on a street closed to it (`CLEARED`), once it is on one. */
+  clears = Infinity;
   age = 0;
   x = 0;
   y = 0;
@@ -219,7 +221,7 @@ function inSwing(m: Mover, j: Join, x: number, z: number): boolean {
 /** The way a vehicle is on or has asked for, if it is one it swings wide on (`inSwing`). */
 function swing(m: Mover): Join | null {
   const j = m.join ?? (m.out?.kind === 'back' ? m.out : m.via);
-  return j && (j.kind === 'back' || (j.kind === 'turn' && m.half > 4.5)) ? j : null;
+  return j && !j.flip && (j.kind === 'back' || (j.kind === 'turn' && m.half > 4.5)) ? j : null;
 }
 
 /** Is (x, z) on a vehicle, or within a step of it? */
@@ -230,6 +232,11 @@ function within(m: Mover, x: number, z: number): boolean {
   const s = Math.sin(m.heading);
   return Math.abs(dx * c + dz * s) < m.half + 0.5 && Math.abs(dz * c - dx * s) < 1.65;
 }
+/**
+ * Ticks by which the last car is off a street closed to it: one near the end drives out, the rest turn in at the
+ * kerb, one after another. (Left to drive off they were among the stalls and the crowd for up to five hours.)
+ */
+const CLEARED = 48;
 /** Ticks one waits to turn back in the road before people on the pavement stop to let it. */
 const TURN_ASK = 8;
 /** How far beyond a corner a long vehicle's ends still are as its middle goes by it, metres. */
@@ -246,8 +253,9 @@ export class RoadFlow {
   /** Ticks until the next train reaches each crossing, as of this frame (the rail vehicles' map). */
   trainEta: ReadonlyMap<number, number> = new Map();
   /**
-   * Streets closed to cars (segment ids), whatever for: none sets out along one or turns into one, and
-   * a car whose way leads there turns off at the junction before it. Closed with `closeStreets`.
+   * Streets closed to cars (segment ids), whatever for: none sets out along one or turns into one, a car
+   * whose way leads there turns off at the junction before it, and those on one are soon off it (`CLEARED`).
+   * Closed with `closeStreets`.
    */
   closedStreets: ReadonlySet<number> = new Set();
   /** Arms of junctions (`armKey`) someone is crossing on foot, or has asked to. */
@@ -535,7 +543,10 @@ export class RoadFlow {
         if (i && i.node >= 0 && m.t - m.half < m.tail) this.occupy(i.node, m, i);
         // Or still across the road where it turned back.
         else if (i?.kind === 'back' && m.t - m.half < i.lead) this.sweep(m, i);
-        if (m.out?.kind === 'back' && (m.back || (m.waited > TURN_BACK_WAIT && m.t > m.end - m.half)))
+        if (
+          m.out?.kind === 'back' &&
+          (m.back || m.out.flip || (m.waited > TURN_BACK_WAIT && m.t > m.end - m.half))
+        )
           this.sweep(m, m.out);
       }
       if (m.half > 4.5) this.trail(m);
@@ -568,7 +579,13 @@ export class RoadFlow {
     const len = this.world.net.curve(j.b.seg).length;
     for (const key of j.sweeps!) {
       const u = key & 2 ? s : len - s;
-      this.enter(this.laneAt(key), m, u - 14, u + m.half + 1, false);
+      // (A tram changing ends takes the road behind it, back to its crossover: whoever follows it waits short of
+      // that from when it draws up, or neither could ever move.)
+      if (!j.flip) this.enter(this.laneAt(key), m, u - 14, u + m.half + 1, false);
+      else if ((key & 2) === (j.from & 2)) this.enter(this.laneAt(key), m, u - j.lead, u, false);
+      else if (m.back || m.join || m.into === j || m.waited > TURN_BACK_WAIT)
+        // (Those coming the other way let it over once it has stood a while, as they do a bus turning.)
+        this.enter(this.laneAt(key), m, u, u + j.lead, false);
     }
   }
 
@@ -956,17 +973,19 @@ export class RoadFlow {
     const s = j.b.s0;
     if (this.crossed(j.b.seg, s - m.half - 3, s + m.half + 3)) return false;
     // Its nose and tail swing out over the pavement.
-    for (const p of this.people) if (inSwing(m, j, p.x, p.z)) return false;
+    if (!j.flip) for (const p of this.people) if (inSwing(m, j, p.x, p.z)) return false;
     const len = this.world.net.curve(j.b.seg).length;
     for (const key of j.sweeps!) {
-      const u = key & 2 ? s : len - s;
+      const at = key & 2 ? s : len - s;
+      const half = j.flip ? j.lead / 2 : 5.5;
+      const u = !j.flip ? at : (key & 2) === (j.from & 2) ? at - half : at + half;
       const lane = this.lane(key);
       for (let i = 0; i < lane.n; i++) {
         const e = lane.list[i]!;
         if (e.m === m || e.m.parked) continue;
-        if (e.front > u - 5.5 && e.rear < u + 5.5) return false;
+        if (e.front > u - half && e.rear < u + half) return false;
         // One coming on that couldn't pull up in time.
-        if (e.main && e.front <= u - 5.5 && e.front + (e.m.v * e.m.v) / BRAKE + 2 > u - 5.5) return false;
+        if (e.main && e.front <= u - half && e.front + (e.m.v * e.m.v) / BRAKE + 2 > u - half) return false;
       }
     }
     return true;
@@ -1068,6 +1087,11 @@ export class RoadFlow {
 
   private drive(m: Mover, dt: number): void {
     m.age += dt;
+    if (m.kind === 'car' && this.closedStreets.size && !m.join && !m.leaving) {
+      if (!this.closedStreets.has(m.legs[m.leg]!.seg)) m.clears = Infinity;
+      else if (m.clears === Infinity) m.clears = CLEARED * (0.3 + 0.7 * ((m.id * 0.618034) % 1));
+      else if ((m.clears -= dt) <= 0) m.leaving = true;
+    }
     if (m.leaving) {
       m.size -= dt / FADE_TICKS;
       m.v = 0;
@@ -1125,11 +1149,12 @@ export class RoadFlow {
           }
         }
       } else if (m.out?.kind === 'back' && !m.back) {
-        // It waits still straight along the road, its nose no more than started round.
-        const line = left - m.half + 1;
+        // It waits still straight along the road, its nose no more than started round (a tram changing ends has
+        // no round to go: it draws up to the end of its run).
+        const line = m.out.flip ? left : left - m.half + 1;
         if (line < look) {
           m.back = this.mayTurnBack(m, m.out);
-          if (m.back || m.waited > TURN_ASK) this.turning.push(m);
+          if (!m.out.flip && (m.back || m.waited > TURN_ASK)) this.turning.push(m);
         }
         if (!m.back && line < room) {
           room = Math.max(0, line);
@@ -1230,7 +1255,7 @@ export class RoadFlow {
       move = m.t - m.end;
       m.t = m.end;
       m.join = m.out;
-      m.jt = 0;
+      m.jt = m.out.flip;
     }
   }
 
@@ -1276,7 +1301,8 @@ export class RoadFlow {
         i--;
         continue;
       }
-      if (next && pos > len - next.cut) {
+      // (Not past the end of the leg where a tram changes ends: its nose stands there.)
+      if (next && pos > len - next.cut && !(next.flip && pos <= len + 0.5)) {
         pos -= len - next.cut;
         j = next;
         continue;

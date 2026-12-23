@@ -215,4 +215,60 @@ describe('people on foot', () => {
       expect(over, 'set down past the line').toEqual([]);
     }
   }, 60_000);
+
+  it('walk back the way they came from a road nobody lets them over, and nobody vanishes at the kerb', () => {
+    const s = morning(RAIL, 7);
+    s.view.cam = { x: 344, z: 1000, distance: 60 };
+    s.flow.clearToCross = () => false;
+    const last = new Map<number, { x: number; z: number; waited: number; homeward: boolean }>();
+    const back = new Set<number>();
+    let [vanished, waited] = [0, 0];
+    let hop = 0;
+    for (let k = 0; k < 4000; k++) {
+      s.step(0.2);
+      const here = new Set(s.people.walkers.map((w) => w.id));
+      for (const [id, was] of last)
+        if (!here.has(id)) {
+          if (was.waited > 200) vanished++;
+          last.delete(id);
+        }
+      for (const w of s.people.walkers) {
+        const was = last.get(w.id);
+        if (was) hop = Math.max(hop, Math.hypot(w.x - was.x, w.z - was.z));
+        if (was && was.homeward !== w.homeward) back.add(w.id);
+        waited = Math.max(waited, w.waited);
+        last.set(w.id, { x: w.x, z: w.z, waited: w.waited, homeward: w.homeward });
+      }
+    }
+    expect(waited, 'ticks somebody waited').toBeGreaterThan(200);
+    expect(back.size, 'people who turned back').toBeGreaterThan(5);
+    expect(vanished, 'people gone from where they waited').toBe(0);
+    expect(hop, 'the farthest anyone moved in a step, m').toBeLessThan(0.7);
+  }, 60_000);
+
+  it('with nobody left at home for a trip the street is as full as it will be, and paused nobody turns up', () => {
+    const s = morning(RAIL, 7);
+    // (A city opened from a save has its trips worked out over its first hours.)
+    while (!s.world.trips.length) s.step(0.8);
+    s.view.cam = { x: 344, z: 1000, distance: 200 };
+    // One of each home is out at a time, as `People.setsOut` has it for the smallest.
+    let asked = 0;
+    s.people.who = (trip) => {
+      asked++;
+      return s.people.walkers.some((w) => w.trip.from === trip.from)
+        ? null
+        : { home: trip.from, born: 0, slot: 0 };
+    };
+    for (let k = 0; k < 60; k++) s.step(0.13);
+    expect(s.people.count).toBeGreaterThan(10);
+    for (let k = 0; k < 40; k++) s.step(0);
+    const there = s.people.walkers.map((w) => w.id);
+    asked = 0;
+    for (let k = 0; k < 200; k++) s.step(0);
+    expect(s.people.walkers.map((w) => w.id)).toEqual(there);
+    expect(asked, 'asked again while nothing moves').toBe(0);
+    // And the homes are asked again as people get back.
+    for (let k = 0; k < 600; k++) s.step(0.5);
+    expect(asked).toBeGreaterThan(5);
+  }, 60_000);
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
 import { BState } from '../src/sim/world/buildings';
-import { TICKS_PER_MONTH } from '../src/sim/time';
+import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { CIVIC } from '../src/data/civic';
 import {
   buildTown,
@@ -114,6 +114,40 @@ describe('utilities', () => {
     expect(countBuildings(sim, (b) => b.state === BState.Abandoned)).toBeGreaterThan(10);
     expect(sim.state.totals.population).toBeLessThan(pop * 0.7);
     expect(sim.state.totals.jobsFilled).toBeLessThan(jobs * 0.5);
+  });
+
+  it('homes and shops that a long power cut emptied fill again once it is back', () => {
+    const sim = newSim({ disasters: false });
+    buildTown(sim);
+    const { civics } = serveTown(sim);
+    sim.advance(TICKS_PER_MONTH * 2);
+    const pop = sim.state.totals.population;
+    const coal = sim.state.civics.get(civics.find((id) => sim.state.civics.get(id)!.def === 'coal')!)!;
+    // Two days and a half with the plant shut for repairs.
+    coal.damage = 60;
+    const empty = () => [...sim.state.buildings.values()].filter((b) => b.state === BState.Abandoned);
+    for (let h = 0; h < 60; h++) {
+      coal.damage = 60;
+      sim.advance(TICKS_PER_HOUR);
+    }
+    const left = new Set(empty().map((b) => b.id));
+    expect(left.size).toBeGreaterThan(20);
+    expect(empty().every((b) => b.power === 0)).toBe(true);
+    coal.damage = 0;
+    sim.advance(3 * TICKS_PER_HOUR);
+    // The wires are live again, and the inspector no longer says otherwise.
+    expect(served(sim, 'power')).toBeGreaterThan(0.9);
+    const lit = empty().filter((b) => left.has(b.id));
+    expect(lit.length).toBeGreaterThan(20);
+    for (const b of lit)
+      expect(sim.buildingDetails(b.id)!.factors.map((f) => f.label)).not.toContain('No power');
+    sim.advance(TICKS_PER_MONTH * 2);
+    // Most are lived in or open again rather than fallen to ruin.
+    const now = [...left].map((id) => sim.state.buildings.get(id));
+    expect(now.filter((b) => b?.state === BState.Active && b.pop > 0).length).toBeGreaterThan(
+      left.size * 0.45,
+    );
+    expect(sim.state.totals.population).toBeGreaterThan(pop * 0.9);
   });
 
   it('when capacity runs short, buildings farthest from the plant go without first', () => {

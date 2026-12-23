@@ -9,6 +9,7 @@ import { LONG_COMMUTE, TRAM } from '../data/balance';
 import { RAIDS } from '../data/battle';
 import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
+import { festivalsTold } from './festivalsTold';
 import { lifeReady } from '../data/cityLife';
 import type { MapPreset } from '../data/world';
 import type { CameraPose } from '../render/camera';
@@ -1123,7 +1124,9 @@ export const TIPS: Tip[] = [
       lifeReady('festivals') &&
       reached(g, Math.min(...FESTIVALS.map((f) => f.shows.small.unlockPopulation))) &&
       hasCivic(g, (d, cat) => cat === 'parks' && !CIVIC.get(d)?.leisure) &&
-      !g.world.stats.festivals?.next,
+      !g.world.stats.festivals?.next &&
+      // (The notice in the month before one says it too: once is enough.)
+      (g.tip?.id === 'festivals' || !festivalsTold(g.city.id)),
   },
   {
     id: 'team',

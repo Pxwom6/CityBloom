@@ -676,7 +676,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
       </aside>
     );
   const end = walker ? undefined : game.world.civics.get(car.trip.to)?.def;
-  const forward = car.legs[0] === car.trip.legs[0];
+  const forward = 'homeward' in car ? !car.homeward : car.legs[0] === car.trip.legs[0];
   const [title, what] =
     car.trip.purpose === 'event'
       ? guestWords(game, car.trip, walker, !forward)
@@ -715,7 +715,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
           ×
         </button>
       </header>
-      <TripPerson kind={walker ? 'walker' : 'car'} id={id} trip={car.trip} back={!forward} />
+      <TripPerson kind={walker ? 'walker' : 'car'} id={id} trip={car.trip} back={!forward} who={car.who} />
       <dl data-testid="car-trip">
         <dt>From</dt>
         <dd>{name(from)}</dd>

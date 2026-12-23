@@ -603,9 +603,7 @@ export class WaterLifeRenderer {
       // (They sail in anything but a storm, as the sim has it: `boatsStayIn`.)
       way.step(run, f.tick, dt, this.ships, this.world.stats.weather.kind === 'storm');
       for (let k = 0; k < run.boats; k++) {
-        run.at(k, f.tick - way.lag, o);
-        if (way.lying && o.speed) continue;
-        o.speed *= Math.min(1, way.rate);
+        way.at(run, k, f.tick, o);
         this.ferries.push({ ...o, line });
         const [y, roll, pitch] = swell(o.x, o.z, o.heading, f.time, 0.7);
         this.flocks.ferry.add(o.x, y, o.z, o.heading, 1, WHITE, roll, pitch);

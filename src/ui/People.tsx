@@ -6,7 +6,7 @@ import { FACE, FOLLOW } from '../data/people';
 import { festivalWords } from '../data/festivals';
 import { isResidents, stageOf, type Mind } from '../client/peopleLife';
 import { diaryText, type DiaryEntry, type Followed, type Person, type Sighting } from '../client/people';
-import { fullName, personKey, samePerson } from '../client/peopleWho';
+import { fullName, personKey, samePerson, type PersonId } from '../client/peopleWho';
 import { lifeReady } from '../data/cityLife';
 import type { HomeFacts } from '../sim/systems/homeFacts';
 import type { TripSample } from '../sim/systems/traffic';
@@ -365,15 +365,21 @@ const STRANGERS: Partial<Record<TripSample['purpose'], string>> = {
  * Who a clicked walker or car is (their inspector's one line of City Life). `back`: on the way home. Without a
  * trip they have arrived: whoever was last looked at, if this was they, so nobody is gone mid-sentence.
  */
-export function TripPerson(p: { kind: 'walker' | 'car'; id: number; trip?: TripSample; back?: boolean }) {
+export function TripPerson(p: {
+  kind: 'walker' | 'car';
+  id: number;
+  trip?: TripSample;
+  back?: boolean;
+  who?: PersonId | number;
+}) {
   const game = useGame();
   if (!lifeReady('people') || game.readOnly) return null;
   const people = game.life.people;
-  if (p.trip) people.lastTrip = { kind: p.kind, id: p.id, trip: p.trip, back: !!p.back };
+  if (p.trip) people.lastTrip = { kind: p.kind, id: p.id, trip: p.trip, back: !!p.back, who: p.who };
   const seen = people.lastTrip;
   if (!seen || seen.kind !== p.kind || seen.id !== p.id) return null;
   const { trip, back } = seen;
-  const who = people.onTrip(trip, p.kind === 'car');
+  const who = people.onTrip(trip, p.kind === 'car', undefined, seen.who);
   if (!who) return null;
   const { person, facts } = who;
   let bound: string | undefined;

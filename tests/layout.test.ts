@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ARROW,
   arrowAt,
+  nameCut,
   barsClass,
   besideClass,
   clearSpot,
@@ -86,6 +87,19 @@ describe('the top bar folding when what it shows doesn’t fit (phase 5 checks)'
     // The bomb stopped: back to folded, then to the full bar where that fits.
     expect(topbarFolds(2, 740, 1076, 310)).toBe(1);
     expect(topbarFolds(1, 1050, 1076, 0)).toBe(0);
+  });
+});
+
+describe('the city’s name in the top bar', () => {
+  it('counts as cut until all of it shows, but for one longer than most', () => {
+    expect(nameCut(180, 180, 16)).toBe(0);
+    expect(nameCut(62, 104, 16)).toBe(42);
+    expect(nameCut(179.5, 180, 16)).toBe(0);
+    // Forty letters are cut at any width: no buttons go for them.
+    expect(nameCut(200, 330, 16)).toBe(0);
+    expect(nameCut(100, 330, 16)).toBe(100);
+    // A war city at 1280 px: its bar is as wide as it may be with the name cut, so it folds a step.
+    expect(topbarFolds(0, 1256 + nameCut(62, 104, 16), 1256, 0)).toBe(1);
   });
 });
 

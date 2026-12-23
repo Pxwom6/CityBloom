@@ -38,6 +38,7 @@ import {
   errandOf,
   isResidents,
   mindOf,
+  Outings,
   placeName,
   placeOf,
   roleWords,
@@ -45,8 +46,8 @@ import {
   streetOf,
   strangerOn,
   whereWords,
-  whoIs,
   type Doing,
+  type Household,
   type Mind,
   type Town,
 } from './peopleLife';
@@ -92,6 +93,10 @@ const STALE_MS = 2_000;
 const OLD_MS = 10_000;
 const HOMES_KEPT = 60;
 const MET_KEPT = 400;
+/** Homes whose people out and about are remembered: more than there are trips in a round (`TRAFFIC.samples`). */
+const OUT_KEPT = 500;
+/** As many of a home may be out at once, while it hasn't said how many live there. */
+const UNKNOWN_OUT = 2;
 /** How far apart the doors are that the player is introduced at, where the town has the streets for it (m). */
 const APART = 220;
 /** Between questions for the followed (ms). */
@@ -111,7 +116,13 @@ export class People implements LifePart {
   /** Homes introductions have been to, so that each is to a new door. */
   private called = new Set<number>();
   /** The walker or car last looked at, and its trip: they may arrive while the player is reading. */
-  lastTrip: { kind: 'walker' | 'car'; id: number; trip: TripSample; back: boolean } | null = null;
+  lastTrip: {
+    kind: 'walker' | 'car';
+    id: number;
+    trip: TripSample;
+    back: boolean;
+    who?: PersonId | number;
+  } | null = null;
   /** The name on the map under a pointer, and whose it is (the page's name tags say; none while none are up). */
   tagAt: (x: number, y: number) => { kind: 'walker' | 'car'; id: number } | null = () => null;
   /** A city of the player's own is open: a lesson's town, or a match's, keeps no diaries. */
@@ -128,7 +139,9 @@ export class People implements LifePart {
   /** The followed whose home is still to be asked this month. */
   private due = new Set<string>();
   private doings = new WeakMap<HomeFacts, Map<string, Doing>>();
-  private trips = new WeakMap<HomeFacts, Map<string, Person | null>>();
+  /** Who of each home is on which of its trips, for as long as that stands (`outings`). */
+  private out = new Map<number, { of: string; outings: Outings }>();
+  private round: { version: number; trips: Map<number, TripSample[]> } = { version: -1, trips: new Map() };
   private readonly town: Town;
 
   constructor(private readonly game: Game) {
@@ -154,6 +167,8 @@ export class People implements LifePart {
     this.homes.clear();
     this.met.clear();
     this.mem.clear();
+    this.out.clear();
+    this.round.version = -1;
     this.monthNow = monthOf(this.tick);
     this.due = new Set(this.followed.map((f) => personKey(f.id)));
     this.showing = this.introduced = this.lastTrip = null;
@@ -372,26 +387,89 @@ export class People implements LifePart {
     return this.town.street(at.x, at.z);
   }
 
+  /** The residents' trips of this round of traffic, by the home they set out from. */
+  private tripsFrom(home: number): readonly TripSample[] {
+    const { world } = this.game;
+    if (this.round.version !== world.trafficVersion) {
+      this.round = { version: world.trafficVersion, trips: new Map() };
+      for (const t of world.trips)
+        if (isResidents(world, t)) {
+          const from = this.round.trips.get(t.from);
+          if (from) from.push(t);
+          else this.round.trips.set(t.from, [t]);
+        }
+    }
+    return this.round.trips.get(home) ?? [];
+  }
+
+  /**
+   * Who of a home is on which of its trips: worked out once a round. From the home as that round found it, the
+   * same on every page of a room; one nobody of was sampled (they walk to a festival) is as it says itself.
+   */
+  private outings(at: Pick<Household, 'id' | 'born'>, facts?: HomeFacts | null): Outings | null {
+    const { world } = this.game;
+    const was = world.tripHomes.get(at.id);
+    const home = was ? { ...was, lived: true } : facts;
+    if (!home) return null;
+    // (In a shared city nobody goes first for being followed: each player follows their own.)
+    const ours = this.game.net ? [] : this.of(home);
+    const of = [world.trafficVersion, monthOf(this.tick), home.born, home.pop, home.workers, home.employed]
+      .concat(ours.map((f) => `${f.id.slot}.${f.id.turn ?? 0}.${f.work}`) as never[])
+      .join();
+    let o = this.out.get(home.id);
+    if (o?.of !== of) {
+      o = { of, outings: new Outings(this.town, home, this.tripsFrom(home.id), this.tick, ours) };
+      this.out.delete(home.id);
+      this.out.set(home.id, o);
+      if (this.out.size > OUT_KEPT) this.out.delete(this.out.keys().next().value!);
+    }
+    return o.outings;
+  }
+
+  /**
+   * Who a walker or a car just setting out on a trip is (`PedestrianRenderer.who`, `TrafficRenderer.who`): the
+   * first of those of the home on it who isn't out already. A number: their home hasn't said who lives there, and
+   * this is the how-manieth of them out. Null: they all are, so nobody sets out. Undefined: somebody from out of
+   * town, whom there is no end of.
+   */
+  setsOut(trip: TripSample, driving: boolean): PersonId | number | null | undefined {
+    const { world, renderer } = this.game;
+    if (!isResidents(world, trip)) return undefined;
+    const out: (PersonId | number)[] = [];
+    for (const list of [renderer.pedestrians.walkers, renderer.traffic.cars])
+      for (const o of list) if (o.trip.from === trip.from && o.who !== undefined) out.push(o.who);
+    const outings = this.outings({ id: trip.from, born: 0 });
+    for (let n = 0; n <= out.length; n++) {
+      if (!outings) {
+        if (n >= UNKNOWN_OUT) return null;
+        if (!out.includes(n)) return n;
+        continue;
+      }
+      const p = outings.who(trip, driving, n);
+      if (!p) return null;
+      if (!out.some((o) => typeof o === 'object' && samePerson(o, p.id))) return p.id;
+    }
+    return null;
+  }
+
   /**
    * Who a walker's or a car's trip is, and whether they live here: null until their home has answered.
-   * `facts`: what is known of the home already, for whoever isn't to ask again.
+   * `facts`: what is known of the home already, for whoever isn't to ask again. `who`: who set out on it
+   * (`setsOut`): they stay who they are, whatever the next round of traffic brings.
    */
   onTrip(
     trip: TripSample,
     driving: boolean,
     facts: HomeFacts | null = isResidents(this.game.world, trip) ? this.home(trip.from) : null,
+    who?: PersonId | number,
   ): { person: Person; facts: HomeFacts | null } | null {
     if (!isResidents(this.game.world, trip))
       return { person: strangerOn(this.town, trip, this.tick), facts: null };
-    if (!facts) return null;
-    // (Worked out once for each answer of the home's: a busy street is looked over several times a second.)
-    let there = this.trips.get(facts);
-    if (!there) this.trips.set(facts, (there = new Map()));
-    const ours = this.of(facts);
-    const key = `${trip.to}:${trip.purpose}:${driving}:${ours.map((f) => `${f.id.slot}.${f.work}`).join()}`;
-    let person = there.get(key);
-    if (person === undefined)
-      there.set(key, (person = whoIs(this.town, trip, facts, this.tick, driving, ours)));
+    if (!facts?.lived || facts.pop < 1) return null;
+    const person =
+      typeof who === 'object'
+        ? this.person(who)
+        : (this.outings(facts, facts)?.who(trip, driving, who ?? 0) ?? null);
     if (!person) return null;
     // Met on the way to work: that is where they work.
     if (trip.purpose !== 'shop' && trip.purpose !== 'event' && !this.follows(person.id)) {
@@ -435,14 +513,17 @@ export class People implements LifePart {
     const homes = new Set(this.followed.filter((f) => !f.gone).map((f) => f.id.home));
     if (!homes.size && !also) return [];
     const out: Sighting[] = [];
-    const look = (kind: 'walker' | 'car', list: readonly { id: number; trip: TripSample }[]) => {
+    const look = (
+      kind: 'walker' | 'car',
+      list: readonly { id: number; trip: TripSample; who?: PersonId | number }[],
+    ) => {
       for (const o of list) {
         const picked = also?.kind === kind && also.id === o.id;
         if (!picked && !homes.has(o.trip.from)) continue;
         if (!picked && !isResidents(this.game.world, o.trip)) continue;
-        const who = this.onTrip(o.trip, kind === 'car', this.homes.get(o.trip.from)?.facts ?? null);
+        if (typeof o.who === 'object' && !picked && !this.follows(o.who)) continue;
+        const who = this.onTrip(o.trip, kind === 'car', this.homes.get(o.trip.from)?.facts ?? null, o.who);
         if (!who || !(picked || this.follows(who.person.id))) continue;
-        // (Somebody can be sampled twice over: they are only ever in one place.)
         if (out.some((s) => samePerson(s.person.id, who.person.id))) continue;
         out.push({ kind, id: o.id, person: who.person });
       }

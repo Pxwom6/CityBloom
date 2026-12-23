@@ -462,7 +462,8 @@ export function scenarioSummary(sim: Sim): ScenarioSummary | null {
     status: sc.status,
     stars: sc.stars,
     reason: sc.reason,
-    monthsLeft: Math.max(0, (deadline(sc, def) - now) / TICKS_PER_MONTH),
+    // (Its time runs out as a month closes, so the first month is a longer one: it counts as one all the same.)
+    monthsLeft: Math.min(def.months, Math.max(0, (deadline(sc, def) - now) / TICKS_PER_MONTH)),
     monthsTaken: (now - sc.start) / TICKS_PER_MONTH,
     ...(challengeDef(sim)
       ? {

@@ -287,7 +287,7 @@ export class GameRenderer {
       building: (b) => this.buildings.model(b),
     };
     this.scene.add(this.effects.group);
-    this.coverageMap = new RoadTint((x, z) => world.heightAt(x, z), 'diverging', 0.85);
+    this.coverageMap = new RoadTint(world.ground, 'diverging', 0.85);
     this.scene.add(this.coverageMap.group);
     this.traffic = new TrafficRenderer(world, flow.shape.heightOn, flow, this.vehicleLights);
     this.traffic.group.add(this.vehicleLights.points);
@@ -335,9 +335,9 @@ export class GameRenderer {
     this.scene.add(this.streetLights.group);
     this.streetProps = new StreetProps(world, this.roads);
     this.scene.add(this.streetProps.group);
-    this.routeTint = new RoadTint((x, z) => world.heightAt(x, z), 'sequential', 0.7);
+    this.routeTint = new RoadTint(world.ground, 'sequential', 0.7);
     this.scene.add(this.routeTint.group);
-    this.ghost = new GhostRenderer((x, z) => world.heightAt(x, z));
+    this.ghost = new GhostRenderer((x, z) => world.heightAt(x, z), world.ground);
     this.scene.add(this.ghost.group);
     this.presence = new PresenceLayer((x, z) => world.heightAt(x, z), canvas);
     this.scene.add(this.presence.group);

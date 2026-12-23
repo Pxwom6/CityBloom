@@ -84,10 +84,17 @@ export function writeStory(
   for (const t of STORIES) {
     if (t.kind !== item.kind || !fits(t.when, tags)) continue;
     if (leads && (used.led.get(t.id) ?? Infinity) < PAPER.rest) continue;
+    // (The crab can't come back before it has gone, nor twice.)
+    const before = t.follows === undefined ? 0 : (used.any.get(t.follows) ?? Infinity);
+    if (before >= (used.any.get(t.id) ?? Infinity) || before === Infinity) continue;
     const words = fillTemplate(t, item.facts);
     // (Fitting the news is what makes it particular, not where it stands on the page.)
     if (words)
-      kin.push({ t, words, close: (t.when ?? []).filter((w) => w !== 'lead' && !w.startsWith('!')).length });
+      kin.push({
+        t,
+        words,
+        close: (t.when ?? []).filter((w) => w !== 'lead' && !w.startsWith('!')).length + (t.follows ? 1 : 0),
+      });
   }
   const story = (k: (typeof kin)[number]): Story => ({
     kind: item.kind,

@@ -79,6 +79,19 @@ function pose(view: string, gen: TerrainGen): Pose {
       const [x, z] = land.washes[1]!.points[9]!;
       return at(x, z, 260, 0.9, 0.4);
     }
+    // Where the river leaves the map, from over the last of it.
+    if (view === 'edge') {
+      let at0 = { x: 0, z: 0, h: Infinity };
+      for (let v = 100; v < MAP_SIZE - 100; v += 8)
+        for (const [x, z] of [
+          [v, 0],
+          [v, MAP_SIZE],
+          [MAP_SIZE, v],
+        ] as const)
+          if (gen.height(x, z) < at0.h) at0 = { x, z, h: gen.height(x, z) };
+      const yaw = at0.x === MAP_SIZE ? Math.PI * 1.5 : at0.z === 0 ? 0 : Math.PI;
+      return at(at0.x, at0.z, 420, yaw + 0.3, 0.4);
+    }
     if (view === 'table') return at(MAP_SIZE - 330, land.table.z ? MAP_SIZE - 330 : 330, 700, 2.2, 0.25);
     if (view === 'dunes') return at(MAP_SIZE - 200, land.dunes.z ? MAP_SIZE - 200 : 200, 500, 0.8, 0.35);
     const p = land.pool;

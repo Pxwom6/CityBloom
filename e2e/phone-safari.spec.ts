@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { watchErrors } from './helpers';
-import { fingers, phone } from './phone';
+import { fingers, phone, touches } from './phone';
 import { frames, settings } from './ui';
 
 /**
@@ -12,6 +12,8 @@ import { frames, settings } from './ui';
  * - A swipe in from the left edge is the browser's Back: it left the city, unsaved.
  * - A tapped button stays "hovered" until the next touch elsewhere: the tool just chosen went pale
  *   with a white label.
+ * - Sound may start as a finger lifts, never as it comes down, and stops for good when a call or another
+ *   app takes it, until the next tap: the game was silent on every iPhone (seen in the iOS simulator).
  */
 test.use(phone('iPhone 13', 'portrait'));
 
@@ -20,6 +22,10 @@ const LIGHT = { reportsNotice: true, quality: 'phone', shadows: false, drawDista
 
 async function openCity(page: Page): Promise<void> {
   await settings(page, LIGHT);
+  // (Playwright's WebKit is a Mac's: a phone has five.)
+  await page.addInitScript(() => {
+    if (!navigator.maxTouchPoints) Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 });
+  });
   await page.goto('./?paused=1&seed=phone');
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
   await frames(page, 3);
@@ -41,12 +47,7 @@ const gesture = (page: Page, type: string, scale: number, rotation: number) =>
 
 /** Two fingers from `a0`, `b0` to `a1`, `b1` as an iPhone reports them: touches, and a gesture event after each move. */
 async function safariTwo(page: Page, a0: Pt, b0: Pt, a1: Pt, b1: Pt, steps = 8): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: (Pt & { id: number })[]) =>
-    cdp.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: points.map((p) => ({ x: p.x, y: p.y, id: p.id, radiusX: 3, radiusY: 3, force: 1 })),
-    });
+  const send = await touches(page);
   const lerp = (a: Pt, b: Pt, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   const apart = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
   const angle = (a: Pt, b: Pt) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
@@ -246,12 +247,9 @@ test('iPhone: Back in a city steps out of what is open and never leaves; a hidde
   const refused = await page.evaluate(() => {
     const scene = document.getElementById('scene')!;
     const touchAt = (x: number) => {
-      const t = new Touch({ identifier: 9, target: scene, clientX: x, clientY: 300 });
-      const e = new TouchEvent('touchstart', {
-        bubbles: true,
-        cancelable: true,
-        changedTouches: [t],
-        touches: [t],
+      // (A plain event with its touch on it: a page can't make a real one in every browser.)
+      const e = Object.assign(new Event('touchstart', { bubbles: true, cancelable: true }), {
+        changedTouches: [{ identifier: 9, target: scene, clientX: x, clientY: 300 }],
       });
       scene.dispatchEvent(e);
       return e.defaultPrevented;
@@ -279,5 +277,44 @@ test('iPhone: Back in a city steps out of what is open and never leaves; a hidde
   // Hidden again straight away: it was only just saved.
   await hide();
   expect((await shell()).app.hideSaves).toBe(1);
+  errs.check();
+});
+
+test('iPhone: a tap starts the sound, and the next one brings it back after a call', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errs = watchErrors(page);
+  // Safari's rule: a context begins, or begins again, only while a finger lifts, a click or a key is dealt with.
+  await page.addInitScript(() => {
+    const Real = window.AudioContext;
+    const may = () => {
+      const e = window.event;
+      if (!e) return false;
+      if (e.type === 'pointerdown') return (e as PointerEvent).pointerType === 'mouse';
+      return ['pointerup', 'touchend', 'click', 'keydown'].includes(e.type);
+    };
+    const all: AudioContext[] = [];
+    window.AudioContext = class extends Real {
+      constructor() {
+        super();
+        all.push(this);
+        if (!may()) void super.suspend();
+      }
+      override resume(): Promise<void> {
+        return may() ? super.resume() : new Promise(() => undefined);
+      }
+    };
+    // A call comes in: the sound stops, whatever the page wants.
+    (window as unknown as { call: () => unknown }).call = () =>
+      Promise.all(all.map((c) => Real.prototype.suspend.call(c)));
+  });
+  await openCity(page);
+  const running = () => page.evaluate(() => window.__game!.getAudio().running);
+  expect(await running(), 'nothing before the first tap').toBe(false);
+  await page.getByTestId('tool-road').tap();
+  await expect.poll(running, { message: 'the first tap' }).toBe(true);
+  await page.evaluate(() => (window as unknown as { call: () => unknown }).call());
+  await expect.poll(running).toBe(false);
+  await page.getByTestId('tool-select').tap();
+  await expect.poll(running, { message: 'a tap after a call' }).toBe(true);
   errs.check();
 });

@@ -885,7 +885,8 @@
 /* A whole page at once is worth more of the screen than a list is. */
 #ui[data-phone][data-orient='portrait'] aside.life.panel:has(.sticker-book) {
   max-height: calc(
-    calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep)
+    calc(var(--vh) * 100) - var(--topbar-height) - var(--scoreboard) - var(--toolbar-height) - var(--keep) -
+      env(safe-area-inset-top)
   );
 }
 #ui[data-phone] .sticker-place {

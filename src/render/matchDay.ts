@@ -8,6 +8,7 @@
  * The ground is the hand-made stadium's (`assets/models/stadium.glb`): three tiers round a 60 by 40 pitch.
  */
 import {
+  type Camera,
   CanvasTexture,
   Color,
   Group,
@@ -638,6 +639,12 @@ transformed.y += jump;`,
     }
   }
 
+  /** Is the board over this place on the picture (in -1 to 1 each way)? Nothing else is written across it. */
+  boardOver(nx: number, ny: number, camera: Camera): boolean {
+    const board = this.board?.sprite;
+    return !!board?.visible && this.signs.visible && signOver(board, nx, ny, camera);
+  }
+
   /** The score, on a board over the far side of the ground. */
   private score(g: Ground, line: Scoreline, seen: boolean, f: LifeFrame): void {
     if (!seen) {
@@ -712,6 +719,21 @@ transformed.y += jump;`,
       this.onSound?.('matchCrowd');
     }
   }
+}
+
+/** Is a sign that always faces the camera (at `position`, `scale` metres across and up) over a place on the picture? */
+export function signOver(
+  sign: { position: Vector3; scale: Vector3 },
+  nx: number,
+  ny: number,
+  camera: Camera,
+): boolean {
+  const at = sign.position.clone().applyMatrix4(camera.matrixWorldInverse);
+  if (at.z >= 0) return false;
+  const e = camera.projectionMatrix.elements;
+  const half = { x: (sign.scale.x * e[0]!) / 2 / -at.z, y: (sign.scale.y * e[5]!) / 2 / -at.z };
+  at.applyMatrix4(camera.projectionMatrix);
+  return Math.abs(nx - at.x) < half.x && Math.abs(ny - at.y) < half.y;
 }
 
 /** The board: each club in its colours, the score between them, and how far it has got underneath. */

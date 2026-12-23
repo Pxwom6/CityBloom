@@ -29,7 +29,10 @@ const base = Sim.create({ seed: 'auto', preset: 'river' }).save('2026-12-22T00:0
 let clock = Date.parse('2026-12-22T10:00:00.000Z');
 
 /** A page with a city on it, as far as saving goes; `slot` opens one from the saves. */
-async function page(name: string, o: { pop?: number; tick?: number; slot?: string; scenario?: string } = {}) {
+async function page(
+  name: string,
+  o: { pop?: number; tick?: number; slot?: string; scenario?: string; climate?: string } = {},
+) {
   let { pop = 1000, tick = 5000 } = o;
   const g = Object.create(Game.prototype) as GameClass;
   const opened = o.slot ? await saves.readSlot(o.slot) : null;
@@ -58,7 +61,13 @@ async function page(name: string, o: { pop?: number; tick?: number; slot?: strin
     toast: () => undefined,
     world: {
       options: {},
-      stats: { cityName: name, bankrupt: false, scenario: o.scenario ? { id: o.scenario } : null, tick },
+      stats: {
+        cityName: name,
+        bankrupt: false,
+        scenario: o.scenario ? { id: o.scenario } : null,
+        tick,
+        weather: { climate: o.climate ?? 'temperate' },
+      },
     },
     client: {
       // (The worker's part: the finished file, with the page's lines in its head.)
@@ -90,6 +99,15 @@ async function page(name: string, o: { pop?: number; tick?: number; slot?: strin
   };
 }
 const list = async () => (await saves.listSlots()).map((s) => `${s.label} | ${s.cityName} | ${s.population}`);
+
+describe('a save’s card', () => {
+  it('knows the land its town stands on, and nothing a file made up', async () => {
+    await (await page('Dustwater', { climate: 'arid' })).away();
+    expect((await saves.listSlots()).find((s) => s.cityName === 'Dustwater')!.climate).toBe('arid');
+    const odd = { ...structuredClone(base), meta: { ...base.meta, climate: '<b>moon</b>' } };
+    expect(saves.slotRecord('import', odd).climate).toBeUndefined();
+  });
+});
 
 describe('a second city and the first one’s autosave', () => {
   it('starting another and putting the page away keeps both, each by its name', async () => {

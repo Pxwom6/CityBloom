@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { choose } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -100,7 +101,7 @@ test('M14: trackpad pan, pinch and rotate; undo and redo a bulldoze and a zoning
   await page.evaluate(() => window.__game!.waitFrames(2));
   const h0 = await hash(page);
   await page.getByTestId('tool-zone').click();
-  await page.getByTestId('zone-C').click();
+  await choose(page, 'zone-C');
   const a = await screen(page, 60, cz - 140);
   const b = await screen(page, 460, cz - 140);
   await page.mouse.move(a.x, a.y);

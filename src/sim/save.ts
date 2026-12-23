@@ -55,6 +55,8 @@ export interface SaveMeta {
   models?: { hash: string; name: string; target: unknown; glb: string }[];
   /** A weekly challenge city (M44): its week, and whether the challenge has ended (the load list's mark). */
   challenge?: { week: number; done: boolean };
+  /** What its land is like (`ClimateId`), for its picture in the lists; written by the page. Older saves have none. */
+  climate?: string;
   /**
    * City Life's page part, written by the page beside the city and never by the sim: the residents the
    * player follows, with their diaries. (The newspaper's issues stay on the device, under `city` above, and

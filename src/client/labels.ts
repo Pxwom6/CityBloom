@@ -44,8 +44,12 @@ export class StreetLabels {
         if (this.v.z > 1) return null;
         return { x: ((this.v.x + 1) / 2) * this.rect.width, y: ((1 - this.v.y) / 2) * this.rect.height };
       },
-      covered: (x, y) =>
-        game.renderer.buildingOver((x / this.rect.width) * 2 - 1, 1 - (y / this.rect.height) * 2),
+      covered: (x, y) => {
+        const [nx, ny] = [(x / this.rect.width) * 2 - 1, 1 - (y / this.rect.height) * 2];
+        const r = game.renderer;
+        // (The names are written over everything drawn: a match's scoreboard had one across it.)
+        return r.life.festivals.match.boardOver(nx, ny, r.camera) || r.buildingOver(nx, ny);
+      },
     };
   }
 

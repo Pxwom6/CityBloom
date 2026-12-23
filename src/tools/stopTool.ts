@@ -132,10 +132,11 @@ export class StopTool implements Tool {
         text: `A ${tram ? 'tram' : 'bus'} stop here costs $${TRANSIT.stopCost}.`,
         yes: 'Build it',
         no: 'Cancel',
+        about: [r.info as { x: number; z: number }],
         onYes: () => {
           this.asked = null;
           ghost.showSnap(null);
-          this.place(g, tram);
+          this.place(g, tram, true);
         },
         onNo: () => {
           this.asked = null;
@@ -149,14 +150,16 @@ export class StopTool implements Tool {
 
   pointerDown(p: ToolPointer): void {
     const at = p.button === 0 ? this.spot(p) : null;
-    if (at) this.place(at, this.tram);
+    if (at) this.place(at, this.tram, false);
   }
 
-  private place(at: Vec2, tram: boolean): void {
+  private place(at: Vec2, tram: boolean, touch: boolean): void {
     void this.game.dispatch({ type: 'placeStop', x: at.x, z: at.z, tram }).then((r) => {
       if (r.ok) {
         this.game.audio?.play('build');
         this.game.toast(tram ? 'Tram stop placed' : 'Bus stop placed', 'ok', 1500);
+        // By touch it is put down, as a building is, with public transport's row left open.
+        if (touch && this.game.tools.active === this) this.game.tools.putDown();
       } else {
         this.game.audio?.play('error');
         this.game.setHint({ ...this.pointer, text: r.reason, tone: 'bad' });

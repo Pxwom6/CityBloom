@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { closeContextsAfterEach, newContext, skipGraphicsCheck, clickMain } from './helpers';
-import { placeFromToolbar } from './ui';
+import { choose, placeFromToolbar } from './ui';
 
 /**
  * M42's Learn lessons, every one played through the real interface from the main menu's Learn screen
@@ -119,7 +119,7 @@ test('every Learn lesson, played on its town from the main menu', async ({ brows
   await step(page, 'trafficRoad');
   await above(page, cz);
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   let p = await at(page, 584, cz);
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
@@ -130,7 +130,7 @@ test('every Learn lesson, played on its town from the main menu', async ({ brows
   await step(page, 'trafficBus');
   await placeFromToolbar(page, 'transit', 'busdepot', spots(cz));
   await page.getByTestId('tool-transit').click();
-  await page.getByTestId('place-busstop').click();
+  await choose(page, 'place-busstop');
   for (const [x, dz] of [
     [117, -80],
     [211, -60],

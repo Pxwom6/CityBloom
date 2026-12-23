@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
-import { frames, screen, settledHint, state } from './ui';
+import { choose, frames, screen, settledHint, state } from './ui';
 
 /** Playthrough fixes to roads (PLAYTHROUGH-FIXES.md), through the road tool. */
 
@@ -46,7 +46,7 @@ test('P2: an upgrade or a new road that demolishes buildings says how many and a
   await frames(page, 2);
   await page.getByTestId('tool-road').click();
   await page.getByTestId('mode-upgrade').click();
-  await page.getByTestId('road-boulevard').click();
+  await choose(page, 'road-boulevard');
   const p = await screen(page, pick!.x, pick!.z);
   await page.mouse.move(p.x, p.y, { steps: 3 });
   const hint = await settledHint(page);
@@ -91,7 +91,7 @@ test('P2: an upgrade or a new road that demolishes buildings says how many and a
   await page.keyboard.press('Escape');
   await page.getByTestId('tool-road').click();
   await page.getByTestId('mode-straight').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   // A cut along the blocks either side of the avenue that goes through some of the town.
   const cut = await page.evaluate(async (cz) => {
     const g = window.__game!;
@@ -191,7 +191,7 @@ test('P1: a road that joins nothing says so; a cut-off stretch is shown everywhe
 
   // Drawing a street out in the fields: the hint says it joins nothing.
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   const s0 = (await state(page)).segments;
   const a = await moveTo(cx + 150, cz + 90);
   await page.mouse.click(a.x, a.y);
@@ -299,7 +299,7 @@ async function streetAndRoadTool(page: Page, distance: number) {
   );
   await frames(page, 2);
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   const hint = () =>
     page.evaluate(() => {
       const el = document.querySelector('[data-testid="tool-hint"]');

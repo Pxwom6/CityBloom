@@ -2,7 +2,8 @@
  * Where the town's papers are kept (City Life, feature 2): IndexedDB `citybloom-paper`, a database of its own
  * like the timelapse's. An issue by city and month, its picture with it; a record per city, with when it was
  * last printed. Each city keeps `PAPER.issues`; every city's together stay under `PAPER.totalBytes`: past it,
- * the city printed least lately goes.
+ * the city printed least lately goes. A picture is kept as its bytes: Safari keeps no Blob in a private tab
+ * (the whole issue was refused with it), and has been known to lose one kept in an ordinary tab.
  */
 import { MASTHEADS, PAPER } from '../data/paper';
 import { WEATHER_KINDS } from '../data/climate';
@@ -14,7 +15,7 @@ interface IssueRecord {
   city: string;
   month: number;
   issue: Issue;
-  picture?: Blob;
+  picture?: ArrayBuffer;
   bytes: number;
 }
 
@@ -43,6 +44,14 @@ const range = (city: string) => IDBKeyRange.bound([city, -Infinity], [city, Infi
 
 export class PaperStore {
   private opening: Promise<IDBDatabase> | null = null;
+  /** One change after another, in the order they were asked for. */
+  private last: Promise<unknown> = Promise.resolve();
+
+  private inTurn<T>(change: () => Promise<T>): Promise<T> {
+    const next = this.last.then(change, change);
+    this.last = next.catch(() => undefined);
+    return next;
+  }
 
   private db(): Promise<IDBDatabase> {
     this.opening ??= new Promise((resolve, reject) => {
@@ -61,36 +70,44 @@ export class PaperStore {
   async issues(city: string): Promise<unknown[]> {
     const db = await this.db();
     const all: IssueRecord[] = await req(db.transaction('issues').objectStore('issues').getAll(range(city)));
-    return all.map((r) => ({ ...r.issue, ...(r.picture ? { picture: r.picture } : {}) }));
+    return all.map((r) => ({
+      ...r.issue,
+      ...(r.picture ? { picture: new Blob([r.picture], { type: 'image/jpeg' }) } : {}),
+    }));
   }
 
-  private static record(city: string, { picture, ...issue }: PrintedIssue): IssueRecord {
+  private static async record(city: string, { picture, ...issue }: PrintedIssue): Promise<IssueRecord> {
     const bytes = (picture?.size ?? 0) + JSON.stringify(issue).length;
-    return { city, month: issue.month, issue, bytes, ...(picture ? { picture } : {}) };
+    const kept = await picture?.arrayBuffer();
+    return { city, month: issue.month, issue, bytes, ...(kept ? { picture: kept } : {}) };
   }
 
   /** Keep an issue as it is. */
-  async put(city: string, issue: PrintedIssue): Promise<void> {
-    const db = await this.db();
-    const tx = db.transaction('issues', 'readwrite');
-    tx.objectStore('issues').put(PaperStore.record(city, issue));
-    await done(tx);
+  put(city: string, issue: PrintedIssue): Promise<void> {
+    return this.inTurn(async () => {
+      const [db, record] = await Promise.all([this.db(), PaperStore.record(city, issue)]);
+      const tx = db.transaction('issues', 'readwrite');
+      tx.objectStore('issues').put(record);
+      await done(tx);
+    });
   }
 
   /**
    * A new issue is out: keep it, let the months in `drop` go, and mark the city as printed now. Any issue of
    * a later month goes too: the city was played again from an earlier save, and what it told never was.
    */
-  async publish(city: string, name: string, issue: PrintedIssue, drop: readonly number[]): Promise<void> {
-    const db = await this.db();
-    const tx = db.transaction(['issues', 'cities'], 'readwrite');
-    const store = tx.objectStore('issues');
-    for (const month of drop) store.delete([city, month]);
-    store.delete(IDBKeyRange.bound([city, issue.month], [city, Infinity], true));
-    store.put(PaperStore.record(city, issue));
-    tx.objectStore('cities').put({ id: city, name, lastAt: Date.now() } satisfies CityRecord);
-    await done(tx);
-    await this.makeRoom(city);
+  publish(city: string, name: string, issue: PrintedIssue, drop: readonly number[]): Promise<void> {
+    return this.inTurn(async () => {
+      const [db, record] = await Promise.all([this.db(), PaperStore.record(city, issue)]);
+      const tx = db.transaction(['issues', 'cities'], 'readwrite');
+      const store = tx.objectStore('issues');
+      for (const month of drop) store.delete([city, month]);
+      store.delete(IDBKeyRange.bound([city, issue.month], [city, Infinity], true));
+      store.put(record);
+      tx.objectStore('cities').put({ id: city, name, lastAt: Date.now() } satisfies CityRecord);
+      await done(tx);
+      await this.makeRoom(city);
+    });
   }
 
   /** Past the limit for every city together, the cities printed least lately go (never `keep`). */

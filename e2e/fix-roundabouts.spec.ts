@@ -69,7 +69,8 @@ test('P5: a cramped crossroads takes a smaller ring, [ and ] size it, and a refu
   const big = await ring();
   expect(big.size).toBe(12);
   expect(big.short.length).toBeGreaterThan(0);
-  expect((await hint()).text).toMatch(/road east runs 30 m to the next junction/);
+  // (The words are drawn a moment after the ring is worked out.)
+  await expect.poll(async () => (await hint()).text).toMatch(/road east runs 30 m to the next junction/);
   expect((await hint()).text).toContain('One up to 20 m across would fit');
   await expect(page.getByTestId('ring-size')).toContainText('24 m across');
   await shot(page, 'fixes-p5-too-big');

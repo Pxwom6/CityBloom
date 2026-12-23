@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LabelLayout, uprightAngle, type LabelView, type Spot } from '../src/client/labelLayout';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { signOver } from '../src/render/matchDay';
+import { LabelLayout, across, uprightAngle, type LabelView, type Spot } from '../src/client/labelLayout';
 
 /** The street names move with their roads and keep off the towers (they lagged a few frames behind). */
 
@@ -78,5 +80,53 @@ describe('street names on the map', () => {
       const r = (a * Math.PI) / 180;
       expect(Math.abs(uprightAngle(Math.cos(r), Math.sin(r)))).toBeLessThanOrEqual(90);
     }
+  });
+});
+
+describe('two names on the picture', () => {
+  it('are never written across each other: the nearer street has the place', () => {
+    const l = new LabelLayout();
+    // (Two streets 8 px apart, as they lie when seen from low down.)
+    const streets = [spot(1, 'Sycamore Way', 0, 0), spot(2, 'Cypress Road', 10, 4)];
+    l.choose(streets, above(0, 0));
+    expect(l.place(above(0, 0)).map((p) => p.name)).toEqual(['Sycamore Way']);
+    // With another good spot along it, the second street is named there.
+    l.clear();
+    l.choose([...streets, spot(3, 'Cypress Road', 90, 4)], above(0, 0));
+    expect(l.place(above(0, 0)).map((p) => p.id)).toEqual([1, 3]);
+  });
+
+  it('may stand side by side, and cross only where neither has its letters', () => {
+    const at = (x: number, y: number, angle: number) => ({ id: 0, name: 'Badger Road', x, y, angle });
+    expect(across(at(0, 0, 0), at(0, 10, 0))).toBe(true);
+    expect(across(at(0, 0, 0), at(0, 20, 0))).toBe(false);
+    expect(across(at(0, 0, 0), at(0, 0, 90))).toBe(true);
+    expect(across(at(0, 0, 0), at(56, 0, 90))).toBe(false);
+    expect(across(at(0, 0, 0), at(90, 0, 0))).toBe(false);
+  });
+});
+
+describe('a sign over the map', () => {
+  // City Life's cup final had "Badger Road" written across its scoreboard.
+  it('covers what is behind it on the picture, and nothing beside it or once the camera turns away', () => {
+    const camera = new PerspectiveCamera(40, 1.6, 1, 5000);
+    camera.position.set(0, 100, 200);
+    camera.lookAt(0, 30, 0);
+    camera.updateMatrixWorld();
+    const board = { position: new Vector3(0, 30, 0), scale: new Vector3(60, 16, 1) };
+    const at = (x: number, y: number) => {
+      // (A point on the board's own plane, as it faces the camera.)
+      const p = new Vector3(x, y, 0).applyQuaternion(camera.quaternion).add(board.position);
+      const s = p.project(camera);
+      return signOver(board, s.x, s.y, camera);
+    };
+    expect(at(0, 0)).toBe(true);
+    expect(at(29, 7)).toBe(true);
+    expect(at(-29, -7)).toBe(true);
+    expect(at(31, 0)).toBe(false);
+    expect(at(0, 9)).toBe(false);
+    camera.lookAt(0, 100, 400);
+    camera.updateMatrixWorld();
+    expect(signOver(board, 0, 0, camera)).toBe(false);
   });
 });

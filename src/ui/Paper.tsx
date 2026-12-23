@@ -284,10 +284,11 @@ export function PaperPanel() {
           class="btn active"
           data-testid="paper-share"
           disabled={sharing}
+          aria-busy={sharing}
           title="A picture of this page, to send or keep"
           onClick={() => void share()}
         >
-          {sharing ? 'Printing…' : 'Share'}
+          Share
         </button>
       </div>
       {issue.shared && <Shared game={game} />}

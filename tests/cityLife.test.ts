@@ -17,7 +17,7 @@ import { ALL_PRESETS, MAP_PRESETS } from '../src/data/world';
 import { cleanFollowed, diaryText, personOf, residentsOf } from '../src/client/people';
 import { composeIssue, masthead, rankNews, writeIssue, writeStory, type Issue } from '../src/client/paper';
 import { MonthLog, gatherNews, knownOf } from '../src/client/paperNews';
-import { evenLines, fitText, wrapText } from '../src/client/paperShare';
+import { drawPicture, evenLines, fitText, wrapText } from '../src/client/paperShare';
 import { cleanIssue, overLimit } from '../src/client/paperStore';
 import { StreetNames } from '../src/client/names';
 import { ClientWorld } from '../src/client/world';
@@ -377,6 +377,42 @@ describe('the newspaper', () => {
     expect(overLimit(cities, issues, 399, 'here')).toEqual(['older']);
     expect(overLimit(cities, issues, 250, 'here')).toEqual(['older', 'old']);
     expect(overLimit(cities, issues, 0, 'here')).toEqual(['older', 'old', 'new']);
+  });
+
+  it('takes the colour out of a solemn picture, with a filter or without (Safari’s canvas has none)', () => {
+    const laid = (filters: boolean, solemn: boolean) => {
+      const seen: { mode: string; fill: string; filter: string; what: string }[] = [];
+      const own: Record<string, unknown> = { globalCompositeOperation: 'source-over', fillStyle: '' };
+      if (filters) own.filter = 'none';
+      const note = (what: string) => () =>
+        seen.push({
+          what,
+          mode: String(own.globalCompositeOperation),
+          fill: String(own.fillStyle),
+          filter: filters ? String(own.filter) : 'none',
+        });
+      own.drawImage = note('picture');
+      own.fillRect = note('fill');
+      own.save = own.restore = () => undefined;
+      drawPicture(
+        own as unknown as CanvasRenderingContext2D,
+        { width: 50, height: 30 } as HTMLImageElement,
+        0,
+        0,
+        100,
+        60,
+        false,
+        solemn,
+        { soft: '#555', body: 'serif' },
+      );
+      return seen.slice(seen.findIndex((s) => s.what === 'picture'));
+    };
+    expect(laid(true, true)[0]!.filter).toContain('grayscale(1)');
+    expect(laid(true, true).some((s) => s.mode === 'saturation')).toBe(false);
+    expect(laid(false, true)[1]).toMatchObject({ what: 'fill', mode: 'saturation', fill: '#808080' });
+    // The warm wash goes on as usual after it, and an everyday picture keeps its colours.
+    expect(laid(false, true)[2]).toMatchObject({ what: 'fill', mode: 'source-over' });
+    expect(laid(false, false).some((s) => s.mode === 'saturation')).toBe(false);
   });
 
   it('the page to share: words wrap, a long name fits, a headline breaks evenly', () => {

@@ -1,12 +1,14 @@
 // Dev (new buildings): the houses in real streets, photographed through the game: a grid of roads with houses on
 // both sides of each, mixed as a town mixes them, in the paints the game gives them.
 // Usage: node scripts/dev/housestreet.mjs outDir [--dist dist-next] [--views street,above,…] [--seed 1]
-//        [--mix poor|middling|flats|works|allworks|young|small|allsmall|show] [--far 1.3] [--aim -12] [--apart 64] (metres between the
+//        [--mix poor|middling|flats|works|allworks|young|small|allsmall|edge|allbig|show] [--far 1.3] [--aim -12] [--apart 64] (metres between the
 //        streets) [--size 1600x1000] [--port 4335] [--name street] [--from -104]
 //        [--rows "R001:0 R003-2:1/-/R012-3"]  each side of the streets by hand, in turn: a house and which of its
 //        paints; `-` leaves a side empty, `_8` leaves 8 m
 //        `--mix young` is the edge of a young town, its houses, shops and small works together; `small` and
 //        `allsmall` are the small works and farms alone, as often as they stand and one of each
+//        `--mix edge` is the edge of a grown city, its big works among factories, small works and flats, and
+//        `allbig` the big works and labs alone, one of each (both want `--apart 84`: their lots are deep)
 //        `--mix flats` is a street of flats, with the houses and corner shops that stand among them; tall streets
 //        want `--far` to fit in the picture, and `--aim -12` looks that many metres beyond the street
 import { chromium } from '@playwright/test';
@@ -160,6 +162,42 @@ TOWNS.young = {
   C011: 12,
   'C011-2': 12,
 };
+/** The big works and the labs, as often as 24 saved cities wear them: the calm ones nearly always. */
+const BIG = {
+  I211: 50,
+  'I211-2': 50,
+  'I213-2': 40,
+  'I213-3': 40,
+  I201: 24,
+  'I201-2': 24,
+  I213: 8,
+  'I213-4': 8,
+  I203: 2,
+  'I203-2': 2,
+  'I203-3': 2,
+  'I203-4': 2,
+  I223: 3,
+  'I223-2': 3,
+  'I223-3': 3,
+  'I223-4': 3,
+};
+/** The edge of a grown city: the big works, with the factories, the small works and the homes that stand there. */
+TOWNS.edge = {
+  ...BIG,
+  ...Object.fromEntries(WORKS.map(([id, n]) => [id, n / 6])),
+  ...Object.fromEntries(SMALL.map(([id, n]) => [id, n / 10])),
+  'R113-2': 10,
+  'R113-3': 10,
+  'R103-3': 10,
+  'R013-2': 12,
+  'R013-4': 12,
+  C001: 6,
+};
+TOWNS.allbig = Object.fromEntries(
+  ['I201', 'I202', 'I203', 'I211', 'I212', 'I213', 'I221', 'I222', 'I223'].flatMap((d) =>
+    [d, `${d}-2`, `${d}-3`, `${d}-4`].map((id) => [id, 1]),
+  ),
+);
 /** Every house once or twice, for the picture of all of them. */
 const SHOW = {
   R001: 1,

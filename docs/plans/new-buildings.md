@@ -376,6 +376,48 @@ All 14 and the extra truck's garage, on their own shelf of 32 pieces (`src/model
   town is founded on that map. `scripts/dev/utility-edge.json` is this batch's town; `landfill%0.9` is how full it is (in
   `civicshots.ts` too), and `--look` takes how far down the picture its middle sits as a seventh number.
 
+### Batch 9, the big works and high-tech, as made
+
+All 27 are in `src/models/recipes/` (I201 to I223-4), on their own shelf of 39 pieces (`src/models/kit/shelves/tech.ts`,
+ids starting `tech_`). Pictures: `tech-sheet.jpg`, `tech-street.jpg`, `tech-night.jpg` and `tech-above.jpg` in
+`docs/screenshots/new-buildings/`.
+
+| | What each makes | How a child knows it |
+| --- | --- | --- |
+| Heavy (I20x) | Paper, barrels, sardines, tiles, cement, ships, tubas, scrap cars, diggers | paper roll roof; half-sunk giant barrel; opened sardine tin; giant lapped tiles; tipped cement mixer; half-built ship; smoking giant tuba; arcade claw machine; giant yellow digger |
+| Light (I21x) | Dice, envelopes, bubble gum, toothpaste, soap, balloons, suitcases, accordions, xylophones | windows as pips; sealed envelope roof; giant gumball machine; squeezed toothpaste tube; overflowing bubble bath; balloons lift roof; strapped standing suitcase; folded bellows middle; graded rainbow bars |
+| High-tech (I22x) | Computers, wind, food, dinosaurs, genes, light, weather, gyroscopes, a moon base | open laptop building; giant fan mouth; spiralling round gardens; hatching baby dinosaur; twisting DNA ladder; prism splits rainbow; cloud-topped tower; nested spinning rings; domes joined by tubes |
+
+| The big works and labs together | Old | New |
+| --- | --- | --- |
+| In the file (budgets 77,600) | 34,518 | 48,452 |
+| Close up | 29,152 | 48,527 |
+| Far | 22,131 | 33,759 |
+| Skyline | 14,507 | 9,787 |
+
+- **What cities wear decided who is calm.** In 24 saved cities the light works stand on nearly every big lot (I211 99
+  times, I213 96), then the paper mill and barrel works (I201, 46). Those are single shapes in one paint: a die, an
+  envelope, a suitcase, an accordion, a barrel, a roll of paper. I203, I212 and I223 stand three to nine times, and I202, I221
+  and I222 never do: they carry the showpieces (shipyard, claw machine, dinosaur, moon base).
+- None passes 1.3 times its old skyline. As those cities wear them they cost 0.6 times the old ones there, and 1.8 times
+  close up.
+- **What a street of them taught.** A white roof with a blue flap was the loudest thing in town once four stood in view, so
+  the envelope's flap now takes its own walls' colour. The accordion lost its yellow rims. The xylophone's sheds became
+  four workshops that step back with the bars.
+- **Signs that mean something else.** The seal and the laptop's badge were hearts, which here mean health; they are stars,
+  and never a red one on its own. Nothing in the batch is a weapon, has letters or shows a brand.
+- An open shape (a horn, a tray, half an eggshell) must be closed or have its inside made as well, or the check reads it as
+  inside out. The tuba's bell, the sky farm's trays and the shell all failed first.
+- `turret`'s radius is to its flats, so windows sit exactly at it. A `row` follows its piece's turn. A `window_band` can't
+  stand inside a `window` group.
+- **One window group for each lit pane** of a dome, and the skyline's panes in groups of their own: a group is measured
+  whole, and longer than 4.5 m it is cut into runs, differently in the file and in the game.
+- Keep one or two marks of the thing on the skyline: without its hoops the barrel was a brown hill.
+- `housestreet.mjs` takes `--mix edge` (a grown city's edge: these among factories, small works, flats and houses, as often
+  as they stand) and `allbig` (one of each); both want `--apart 84`.
+- **The three weakest.** The sardine tin: its fish show only from above, and from the street it is a rounded box. The light
+  lab: from half the corners the prism hides its rainbow. The envelope: from behind it is a plain white roof.
+
 ## Three ideas for skins
 
 | Skin | What it is | Cost |

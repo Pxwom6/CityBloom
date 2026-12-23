@@ -106,7 +106,7 @@ from then the new lands join in.
 - [x] **A freeze, in the live game too:** a street built, split or bulldozed in the four ticks while people are matched to
   work could stop the city for a month or more, unable to save (411 of 1,350 tries made to hit it; now none, and the other
   939 come out as they did, to the hash)
-- [x] **Three hunts for faults of that kind**, nearly all of them in the live game too, each with a test that fails without
+- [x] **Three hunts for faults of that kind**, most of them in the live game too, each with a test that fails without
   its fix (24 December):
   - The simulation: a fuzzer (`scripts/dev/fuzz.ts`) gives fifty towns random commands of every kind at random moments
     (about 92,000 so far; the last 17,000 clean). A plough whose depot is cut off, and a road taken up in the middle of a
@@ -125,6 +125,7 @@ from then the new lands join in.
 | --- | --- | --- |
 | 100,000 sim, month 6, average tick (two runs) | 0.247, 0.240 | 0.247, 0.269 |
 | Worst tick | 14.5, 15.5 | 15.5, 15.5 |
+| The same with the three hunts in, beside City Life without them (24 December, a busy Mac) | 0.300, 0.277 | 0.271, 0.261 |
 | High: overview / city / street (22 December) | 8.2 / 13.3 / 11.3 | 8.2 / 12.8 / 11.0 |
 | Phone: overview / city / street (22 December) | 3.45 / 2.7 / 1.7 | 3.15 / 2.6 / 1.7 |
 | 20,000 town's memory on a phone (budget 700 MB) | 447 MB | 437 MB, 507 with everything in it |
@@ -135,20 +136,22 @@ A 100,000 city with everything in it: 0.716 ms a tick (0.681 without), worst 6.3
 match 0.13 and 0.19. **Over budget:** a match and a final on Phone cost more than a third of High; finding the ways of 16
 or more piers took up to 33 ms (15 wanted), and the quicker search was not shown to meet it.
 
-**Balance** (careful mayor, 20 years, seed `balance`): River 61,943 residents, $1.58M, 72 % (59,592 and $1.14M on the live
-version); Islands 23,387, $1.52M, 80 %; Desert 38,499, $1.38M, 77 %. All six festivals held big cost a 23,000 town about
-$3,200 a month of its $115,000.
+**Balance** (careful mayor, 20 years, seed `balance`): River 55,317 residents, $1.24M, 72 % (59,592 and $1.14M on the live
+version); Islands 21,904, $1.56M, 80 %; Desert 38,881, $1.20M, 78 %. One river city says little: the three hunts' fixes moved
+twelve of them by -14 to +15 %, and by -1.1 % on average (give or take 2.3). All six festivals held big cost a 23,000 town
+about $3,200 a month of its $115,000.
 
-**Tests on the finished code:** the owner's Mac, 24 December 2026.
-- Unit: 3,058 tests in 322 files, all pass.
-- Browser, on the GPU: 120 of 120 sets (371 tests) on the finished code. The round before it found three small faults
-  (the milestone's card over the battle map, the sliders' figure outside its card at the largest words, notes of a new
-  sticker over that map) and three tests behind the game; all put right. In software, a spread of 21 sets
+**Tests on the finished code:** the owner's Mac, 24 December 2026, with the three hunts in.
+- Unit: 3,141 tests in 335 files pass, 1 skipped.
+- Browser, on the GPU: 121 of 121 sets (376 tests), at the first try. In software, before the hunts, a spread of 21 sets
   (the Mac was busy with seven other jobs): 18 pass at once. Festivals passes run again as it was. The seaside's test
   now waits for the bathers to be gone from the picture and taps again if a slow page took a tap for a press; the
   newspaper's longest test has ten minutes instead of five. Both then pass whole.
+- The relay's timing tests: 26 of 26 (one raced the clock on a busy Mac: it takes the next match now).
 - City Life's playthrough (`life-finale`), all three parts: a laptop and a phone both ways up.
 - Cross-browser: Chromium and WebKit give Node's hash on the Mac, and Firefox on GitHub.
+- WebKit, Safari's engine: a city that stops and its way back, the first hour, autosaves, the lobby, and an online race with
+  its rematches. Tests that send fingers through Chromium's own tools can't run there.
 - The weekly challenge's weeks 56 to 107: 52 of 52 won, 52 of 52 replayed to the same hash.
 
 **Known and left:**
@@ -157,7 +160,7 @@ $3,200 a month of its $115,000.
 - A renamed city's battle reports keep the founding name. A crime the police miss is never gone back to.
 - War models aren't fetched again on a page where their download failed. A shared city's autosave made in the middle of a
   round of matching can be a few hundred dollars out. Somebody joining at the very moment a room restarts is told to try again.
-- The hunts' fixes to pages haven't been tried in Safari, nor with a page hidden for an hour (tested in Chromium and in Node).
+- A page hidden for an hour and then come back to has only been tested in Node.
 - By mouse in WebKit the island spec ends at 991 residents, where it wants 1,000: read as the spec's margin.
 - The owner has played it on an iPhone; what came after that was tried only in the simulator. Not tried anywhere: Safari
   with its bars hidden and several tabs open, then turned; a timelapse in a private tab.

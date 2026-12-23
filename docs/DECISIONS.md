@@ -3642,6 +3642,8 @@ version 35; everything new in the state is absent until it is first used, so an 
 - *Going back to an earlier save and playing on keeps both*: the autosave set aside is no longer the further one only.
 - *What homes hear, what a route costs and how far a plough depot reaches are worked out from the city as it stands*, never
   from when somebody last asked, so a city and its copy agree. Challenges before week 56 count a comeback as they did.
+- *Fire engines, ambulances and bin lorries go by the roads as they are now*, not as they were at the turn of the hour. The
+  first four cities came out smaller for it (1 to 14 %), so twelve were played each way: level, -1.1 % give or take 2.3.
 - *Undo pays back every stage of a big project that was paid for.* It gave back the first alone.
 - *A road crossing one broken by an earthquake doesn't mend it.*
 - *An online room writes down where time stopped*, three seconds after a pause, and a region what it was told, eight seconds

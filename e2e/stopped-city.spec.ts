@@ -126,3 +126,16 @@ test('the picture comes back with the graphics, and a page that isn’t given th
   await again;
   expect(await tick(page)).toBeGreaterThanOrEqual(3000);
 });
+
+test('a frame that can’t be drawn isn’t the last, and a picture that has stopped says so', async ({
+  page,
+}) => {
+  await openGame(page, '&seed=stops');
+  await page.evaluate(() => window.__game!.breakDrawing(5));
+  await page.evaluate(() => window.__game!.waitFrames(20));
+  await expect(card(page)).toHaveCount(0);
+  await page.evaluate(() => window.__game!.breakDrawing(1e9));
+  await expect(card(page)).toHaveAttribute('data-trouble', 'blind', { timeout: 30_000 });
+  await page.screenshot({ path: 'test-results/blind.png' });
+  await expect(page.getByTestId('stopped-reopen')).toBeEnabled();
+});

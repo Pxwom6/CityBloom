@@ -18,7 +18,7 @@ const TROUBLE = {
   ],
   blind: [
     'The picture has gone',
-    'The browser took the game’s graphics away, as it may when it runs short of memory. The city itself is fine.',
+    'The game can’t draw the city any more. The browser may have run short of memory for it; the city itself is fine.',
   ],
 } as const;
 

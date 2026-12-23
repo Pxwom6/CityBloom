@@ -52,6 +52,7 @@ import { planMatch, type MatchPlan } from './client/matchBoot';
 import { isAutosave, openedCity, roomCity } from './client/autosave';
 import { onNow } from './client/lifeNotices';
 import { relayUrl, signalling } from './net/multiplayer';
+import { runFrames } from './client/frameLoop';
 import { webSocketLink } from './net/link';
 import { p2pConnect } from './net/p2p';
 import { fetchCitySave } from './net/regionLink';
@@ -825,14 +826,18 @@ async function boot(): Promise<void> {
     window.addEventListener(type, touched, { passive: true, capture: true });
   // A hidden page draws nothing: the browser stops animation frames (and the audio engine suspends).
   game.screenFit.watch();
-  const loop = (now: number) => {
-    // (An iPhone turned on its side may never say so, or say so too soon.)
-    game.screenFit.check();
-    // The frame cap, the battery saver and still scenes skip frames (M49).
-    if (game.frameDue(now)) game.frame(now);
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
+  runFrames({
+    next: (f) => void requestAnimationFrame(f),
+    draw: (now) => {
+      // (An iPhone turned on its side may never say so, or say so too soon.)
+      game.screenFit.check();
+      // The frame cap, the battery saver and still scenes skip frames (M49).
+      if (!game.frameDue(now)) return false;
+      game.frame(now);
+      return true;
+    },
+    failed: (yes) => (game.undrawn = yes),
+  });
   document.getElementById('boot')?.classList.add('hidden');
   if (!atMenu) void bringTheRest();
 }

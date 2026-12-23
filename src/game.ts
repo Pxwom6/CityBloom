@@ -3135,7 +3135,7 @@ export class Game {
   /** Whether the city still runs (`cityHealth.ts`). */
   readonly health = new CityHealth({
     messages: () => this.client.messages,
-    blind: () => this.renderer.blind,
+    blind: () => this.renderer.blind || this.undrawn,
     visible: () => document.visibilityState === 'visible',
     giveUp: (why) => {
       reportProblem('worker', why);
@@ -3147,6 +3147,9 @@ export class Game {
       this.drawNow();
     },
   });
+
+  /** The latest frame couldn't be drawn (`runFrames`). */
+  undrawn = false;
 
   /** The city can't go on, so that what it is now is no good save of it (its picture gone, it is). */
   get halted(): boolean {

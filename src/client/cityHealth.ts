@@ -10,7 +10,7 @@ export const BLIND_MS = 8_000;
 export interface HealthHost {
   /** Messages heard from the city's worker so far; it speaks at least once a second, whatever the city does. */
   messages(): number;
-  /** The browser has taken the graphics away. */
+  /** The city can't be drawn: the browser has taken the graphics away, or drawing goes wrong. */
   blind(): boolean;
   /** The page is on show (a hidden one's timers and workers are the browser's to slow down). */
   visible(): boolean;
@@ -28,8 +28,8 @@ export interface HealthHost {
  *
  * - `stopped`: the worker answers, but time can't go on (it says so itself). It can still be saved.
  * - `silent`: nothing has been heard from it. What was asked of it fails; if it speaks again, all is well.
- * - `blind`: the city goes on, but its picture has gone (a phone short of memory takes the graphics from a page) and
- *   hasn't come back.
+ * - `blind`: the city goes on, but its picture has gone and hasn't come back (a phone short of memory takes the
+ *   graphics from a page; or every frame fails).
  */
 export class CityHealth {
   trouble: 'stopped' | 'silent' | 'blind' | null = null;

@@ -428,6 +428,8 @@ export interface TestApi {
   netPerturb(kind?: 'id'): void;
   /** Something goes wrong in the city's worker, for good: every tick fails, no question is answered, or it goes silent. */
   breakDown(kind: 'ticks' | 'questions' | 'silence'): void;
+  /** The next frames, this many of them, can't be drawn. */
+  breakDrawing(frames: number): void;
   /** The browser takes the graphics away (it is asked to), and gives them back. */
   loseGraphics(): void;
   returnGraphics(): void;
@@ -1394,6 +1396,15 @@ export function installTestApi(game: Game): TestApi {
     netDrop: () => game.net?.session.dropForTest(),
     netPerturb: (kind) => game.client.perturb(kind),
     breakDown: (kind) => game.client.breakDown(kind),
+    breakDrawing: (frames) => {
+      const r = game.renderer;
+      const draw = r.frame.bind(r);
+      let left = frames;
+      r.frame = (dt) => {
+        if (left-- > 0) throw new Error('Broken for a test');
+        draw(dt);
+      };
+    },
     loseGraphics: () => game.renderer.renderer.forceContextLoss(),
     returnGraphics: () => game.renderer.renderer.forceContextRestore(),
     getTutorial: () => {

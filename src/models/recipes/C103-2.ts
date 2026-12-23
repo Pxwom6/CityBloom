@@ -30,7 +30,7 @@ const recipe: Recipe = {
 
     // The steps: 15.5 m, 17.5 m and 19.5 m.
     { p: 'block', at: [0, 4.25, 0], o: { w: 15, d: 12.5, h: 11.25, top: 'paving' } },
-    { p: 'hs_rim', at: [0, 15.1, 0], o: { w: 15, d: 12.5, h: 0.9, out: 0.25, style: 'plain' } },
+    { p: 'hs_rim', at: [0, 15.1, 0], o: { w: 15, d: 12.5, h: 0.9, out: 0.15, style: 'plain' } },
     { p: 'block', at: [0, 4.25, -1.75], o: { w: 10.5, d: 9.5, h: 13.25, top: 'paving' } },
     { p: 'hs_front_ledge', at: [0, 17.5, -6.5], o: { w: 10.75, h: 0.3, out: 0.15, style: 'line' } },
     { p: 'block', at: [0, 4.25, -2.75], o: { w: 7.5, d: 8, h: 15.25, top: 'paving' } },

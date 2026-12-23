@@ -18,7 +18,7 @@ const recipe: Recipe = {
   paint: {
     wall: 'ivory',
     wall_alt: 'white',
-    accent: 'brick',
+    accent: 'red',
     awning: 'red',
     sign: 'yellow',
     roof: 'slate',
@@ -48,7 +48,11 @@ const recipe: Recipe = {
         glass: 'shop_glass',
       },
     },
-    { p: 'hs_stage_curtain', at: [0, 0.05, -8.9], o: { w: 13.75, h: 10.75, folds: 4, scallops: 7 } },
+    {
+      p: 'hs_stage_curtain',
+      at: [0, 0.05, -8.9],
+      o: { w: 13.75, h: 10.75, folds: 4, scallops: 7, skin: 'accent' },
+    },
     { p: 'block', at: [0, 10.75, -9], o: { w: 13.75, d: 2, h: 2.75, skin: 'wall_alt' } },
     {
       p: 'hs_front_ledge',

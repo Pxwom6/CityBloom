@@ -8,7 +8,7 @@ const recipe: Recipe = {
   w: 16,
   d: 16,
   paint: {
-    wall: 'white',
+    wall: 'mint',
     wall_alt: 'cream',
     roof: 'slate',
     accent: 'teal',
@@ -22,7 +22,7 @@ const recipe: Recipe = {
     {
       p: 'hs_sweep_block',
       at: [0, 0, 0.25],
-      o: { w: 14.5, d: 12, low: 9, high: 16.5, eave: 0.5, roof: 'accent' },
+      o: { w: 14.5, d: 12, low: 9, high: 16.5, eave: 0.5, roof: 'roof' },
     },
 
     // Glass from side to side, a storey more of it as the roof goes up, behind the blades.

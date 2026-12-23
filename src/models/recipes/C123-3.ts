@@ -8,7 +8,7 @@ const recipe: Recipe = {
   w: 16,
   d: 16,
   paint: {
-    wall: 'ivory',
+    wall: 'sky',
     wall_alt: 'white',
     roof: 'slate',
     accent: 'brick',

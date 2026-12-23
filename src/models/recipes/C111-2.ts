@@ -36,8 +36,8 @@ const recipe: Recipe = {
       },
     },
     { p: 'dormer', at: [0, 8.5, -5.75], o: { w: 2.25, h: 2, d: 3, top: 'arch' }, row: [3, 4.75] },
-    { p: 'chimney', at: [7.25, 10.5, -0.5], o: { w: 1, d: 1.5, h: 4, pots: 2 } },
-    { p: 'chimney', at: [-7.25, 10.5, -0.5], o: { w: 1, d: 1.5, h: 4, pots: 2 } },
+    { p: 'chimney', at: [7.25, 10.5, -0.5], o: { w: 1, d: 1.5, h: 4, pots: 2, skin: 'wall_alt' } },
+    { p: 'chimney', at: [-7.25, 10.5, -0.5], o: { w: 1, d: 1.5, h: 4, pots: 2, skin: 'wall_alt' } },
 
     // The shops, and the café with its tables out.
     {

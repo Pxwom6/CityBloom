@@ -8,14 +8,14 @@ const recipe: Recipe = {
   w: 16,
   d: 16,
   paint: {
-    wall: 'white',
+    wall: 'blush',
     wall_alt: 'cream',
     roof: 'slate',
     accent: 'teal',
     awning: 'blue',
     sign: 'yellow',
     door: 'navy',
-    metal: 'navy',
+    metal: 'steel',
   },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 16, d: 16, of: 'paving' } },
@@ -61,7 +61,7 @@ const recipe: Recipe = {
     {
       p: 'hs_bow_ledge',
       at: [0, 11, -5],
-      o: { w: 15.5, bow: 2, flats: 5, h: 0.75, out: 0.35, wall: true, skin: 'wall' },
+      o: { w: 16, bow: 2, flats: 5, h: 0.75, out: 0.35, wall: true, skin: 'wall' },
     },
 
     // A long glass room on the roof.

@@ -729,7 +729,7 @@ export const bowLedge = piece({
     skin: pick('Colour', WALL_SKINS, 'trim'),
   },
   build(o, m) {
-    const way = bow(o.w, o.bow, o.flats).reverse();
+    const way = bow(o.w, o.bow, o.flats);
     const line: P2[] = o.wall
       ? [
           [0, 0],
@@ -743,7 +743,31 @@ export const bowLedge = piece({
           [o.out, o.h],
           [0, o.h],
         ];
-    m.part(o.wall ? 'parapet' : 'cornice', o.skin, (t) => sweep(t, way, line, { closed: false, ring: true }));
+    // Its ends are cut off flush with the ends of the wall, so that a neighbour's can run on from them.
+    const x = o.w / 2;
+    const rings = line.map(([by, y]) => {
+      const at = by ? offset(way, by, false) : [...way];
+      const n = at.length - 1;
+      const cut = (a: P2, b: P2, to: number): P2 => [
+        to,
+        a[1] + ((b[1] - a[1]) * (to - a[0])) / (b[0] - a[0]),
+      ];
+      at[0] = cut(at[0]!, at[1]!, x);
+      at[n] = cut(at[n]!, at[n - 1]!, -x);
+      return at.map(([px, z]) => [px, y, z] as V3);
+    });
+    m.part(o.wall ? 'parapet' : 'cornice', o.skin, (t) => {
+      rings.forEach((r, k) => drape(t, r, rings[(k + 1) % rings.length]!));
+      for (const [k, s] of [
+        [0, 1],
+        [way.length - 1, -1],
+      ] as const)
+        cap(
+          t,
+          rings.map((r) => r[k]!),
+          [s, 0, 0],
+        );
+    });
   },
   host() {
     const t: Tris = [];

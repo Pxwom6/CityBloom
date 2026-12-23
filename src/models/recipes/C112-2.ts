@@ -21,8 +21,13 @@ const recipe: Recipe = {
     // Two pale feet, and the way through between them.
     { p: 'block', at: [5, 0, 0], o: { w: 5, d: 12.5, h: 8, skin: 'wall_alt' } },
     { p: 'block', at: [-5, 0, 0], o: { w: 5, d: 12.5, h: 8, skin: 'wall_alt' } },
-    { p: 'arcade', at: [0, 2, -5.75], o: { w: 5.25, h: 6, out: 0.75, n: 1, pier: 0.5, skin: 'trim' } },
-    { p: 'arcade', at: [0, 2, 5.5], turn: 4, o: { w: 5.25, h: 6, out: 0.75, n: 1, pier: 0.5, skin: 'trim' } },
+    { p: 'arcade', at: [0, 2, -5.75], o: { w: 5.25, h: 6, out: 0.75, n: 1, pier: 0.5, skin: 'wall_alt' } },
+    {
+      p: 'arcade',
+      at: [0, 2, 5.5],
+      turn: 4,
+      o: { w: 5.25, h: 6, out: 0.75, n: 1, pier: 0.5, skin: 'wall_alt' },
+    },
     { p: 'window', at: [2.5, 0.75, 0], turn: 2, o: { w: 2, h: 2.5, frame: 'flat' }, row: [2, 4], up: [2, 4] },
     {
       p: 'window',
@@ -78,12 +83,13 @@ const recipe: Recipe = {
     { p: 'window', at: [-7.5, 0.75, 0], turn: 2, o: { w: 2, h: 2.5, frame: 'flat' }, row: [2, 5] },
     {
       p: 'window',
-      at: [0, 5.85, 6.25],
+      at: [0, 8.85, 6.25],
       turn: 4,
-      o: { w: 1.25, h: 2, frame: 'flat' },
+      o: { w: 1.5, h: 2, frame: 'flat' },
       row: [4, 3.5],
-      up: [3, 3],
+      up: [2, 3],
     },
+    { p: 'window', at: [0, 5, 6.25], turn: 4, o: { w: 1.5, h: 2, frame: 'flat' }, row: [2, 10] },
     { p: 'door', at: [5, 0.1, 6.25], turn: 4, o: { w: 1.25, h: 2.25 } },
     { p: 'window', at: [-5, 0.9, 6.25], turn: 4, o: { w: 1.5, h: 1.75, frame: 'flat' } },
   ],

@@ -95,6 +95,35 @@ export function readPaint(given: unknown, no: (what: string) => void): Partial<R
   return out;
 }
 
+const RECIPE_KEYS = ['v', 'id', 'name', 'w', 'd', 'paint', 'pieces'];
+const USE_KEYS = ['p', 'at', 'turn', 'flip', 'o', 'row', 'up', 'paint'];
+
+/**
+ * Is there anything in it that isn't a building: words, or a list of who knows what, tucked in beside the pieces?
+ * What the kit doesn't know (a piece, a colour) `readRecipe` says already; this is for what it passes over.
+ */
+export function carriesMore(data: unknown): boolean {
+  const extra = (v: unknown, keys: readonly string[]) =>
+    !v || typeof v !== 'object' || Object.keys(v).some((k) => !keys.includes(k));
+  if (extra(data, RECIPE_KEYS)) return true;
+  const { pieces, id, name } = data as { pieces?: unknown; id?: unknown; name?: unknown };
+  if (id !== 'mine' || name !== 'Mine' || !Array.isArray(pieces)) return true;
+  return pieces.some((u: unknown) => {
+    if (extra(u, USE_KEYS)) return true;
+    const { p, o, turn, flip, row, up } = u as Record<string, unknown>;
+    const run = (v: unknown) => v === undefined || (Array.isArray(v) && v.length === 2 && v.every(num));
+    if ((turn !== undefined && !num(turn)) || (flip !== undefined && flip !== true)) return true;
+    if (!run(row) || !run(up)) return true;
+    if (o === undefined) return false;
+    const params = typeof p === 'string' ? PIECES.get(p)?.params : undefined;
+    if (!params || extra(o, Object.keys(params))) return true;
+    return Object.entries(o as object).some(([key, v]) => {
+      const q = params[key]!;
+      return q.kind === 'pick' ? !(q.of as readonly unknown[]).includes(v) : typeof v === 'string';
+    });
+  });
+}
+
 export type ReadRecipe = { recipe: Recipe; notes: string[] } | { recipe: null; notes: string[] };
 
 /**

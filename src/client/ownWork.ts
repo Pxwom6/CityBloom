@@ -5,7 +5,7 @@ import { canHaveLook, targetOfDef } from '../models/customCheck';
 import { assets } from '../render/assets/registry';
 import { handmade } from '../render/assets/handmade';
 import { designs } from './models';
-import { NAMELESS, textOf, type StoredModel } from './myBuildings';
+import { textOf, type StoredModel } from './myBuildings';
 import type { Work } from './works';
 
 /** Buildings from the builder in the city: their models, and a building of the city's as one of the player's. */
@@ -22,7 +22,7 @@ export async function modelOfWork(game: Game, w: Work): Promise<StoredModel | nu
     return game.buildings.get(had.hash) ?? had;
   }
   const before = game.works.get(w.id)?.made;
-  const m = await game.buildings.addRecipe(w.text, w.name || NAMELESS, w.target);
+  const m = await game.buildings.addRecipe(w.text, w.name, w.target);
   if (!m) return null;
   const now = game.works.get(w.id);
   if (!now) {

@@ -1178,7 +1178,7 @@ export class Game {
       save: async () => {
         const s = await this.client.save();
         // The models its buildings wear, so a friend visiting sees them (M46), within the region's cap.
-        const models = this.buildings.forSave(this.looksInCity(), REGION_MODEL_CHARS, false);
+        const models = this.buildings.forSave(this.looksInCity(), REGION_MODEL_CHARS);
         if (models.length) s.meta.models = models;
         // And the lamps, buses and flag the player's sticker book has dressed it in.
         const looks = lookIds(this.life.stickers.record.looks);

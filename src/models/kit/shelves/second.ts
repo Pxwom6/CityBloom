@@ -4579,6 +4579,53 @@ export const shellFront = piece({
   },
 });
 
+/** A cow's patches on a wall: where each lies from the middle of the foot, its size, and how far it is turned. */
+const PATCHES = {
+  /** Round a barn's door and windows, up into its gable. */
+  gable: [
+    [-3, 4.6, 1.05, 0.75, 0],
+    [2.7, 5.5, 0.75, 0.95, 2],
+    [0.3, 7, 0.95, 0.5, 4],
+    [4.3, 3.3, 0.6, 0.75, 1],
+    [-4.35, 0.8, 0.5, 0.6, 3],
+  ],
+  /** Between a long wall's windows. */
+  side: [
+    [-4.6, 2.3, 0.45, 0.75, 1],
+    [-1.6, 1.1, 0.5, 0.65, 4],
+    [1.6, 2.7, 0.55, 0.55, 2],
+    [4.6, 1.2, 0.45, 0.7, 5],
+  ],
+} as const;
+
+/** What tells a dairy's barn from the next: its walls have the cow's own coat, and its roof may be any colour. */
+export const cowhide = piece({
+  id: 'again_cowhide',
+  name: 'Cowhide patches',
+  shelf: 'walls',
+  sits: 'wall',
+  params: {
+    on: pick('Wall', ['gable', 'side'], 'gable'),
+    skin: pick('Patches', SKINS, 'metal'),
+  },
+  build(o, m) {
+    const wall: Face4 = [
+      [5, 0, 0],
+      [-5, 0, 0],
+      [-5, 10, 0],
+      [5, 10, 0],
+    ];
+    for (const [x, y, w, h, turn] of PATCHES[o.on as keyof typeof PATCHES]) {
+      // Not quite round, no two the same way up.
+      const line = [1, 0.82, 1.05, 0.78, 1, 0.9, 0.74].map((r, k): P2 => {
+        const [c, s] = cosSin(((k + turn) * 4) / 7);
+        return [c * r * w, s * r * h];
+      });
+      drawn(m, 'hide_patch', o.skin, (t) => patch(t, wall, 0.5 + x / 10, y / 10, line), undefined, null);
+    }
+  },
+});
+
 /** Outline of a strawberry, a metre or so across at size 1. */
 const BERRY: readonly P2[] = [
   [0, -1],

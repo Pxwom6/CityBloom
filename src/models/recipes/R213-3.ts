@@ -9,7 +9,7 @@ const recipe: Recipe = {
   name: 'Tall old roof',
   w: 24,
   d: 24,
-  paint: { roof: 'slate', wall: 'brick', accent: 'verdigris', awning: 'green', door: 'teal', sign: 'yellow' },
+  paint: { roof: 'slate', wall: 'cream', accent: 'verdigris', awning: 'green', door: 'teal', sign: 'yellow' },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'grass' } },
     { p: 'ground', at: [0, 0, -10], o: { w: 9, d: 4, of: 'paving', layer: 1 } },

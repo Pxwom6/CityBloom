@@ -33,6 +33,13 @@ import { WALL_SKINS } from '../walls';
 
 const SKINS = ['accent', 'awning', 'sign', 'metal', 'trim', 'wood', 'roof', 'wall', 'wall_alt'] as const;
 
+/**
+ * What parts too fine for the distance are called: a seam, a button's rim, a drip. The far and the skyline
+ * versions leave out a `tile` whatever its size, where they would keep any other part that a roof seems to
+ * rest on (src/models/bake.ts).
+ */
+const FINE = 'tile';
+
 // ---------------------------------------------------------------- shapes
 
 type Axis = 'x' | 'y' | 'z';
@@ -233,7 +240,7 @@ export const shedRoof = piece({
     const high = offset(over, -0.11, false);
     for (let k = 0; k < o.seams; k++) {
       const c = o.seams === 1 ? 0 : -z + 0.1 + ((2 * z - 0.2) * k) / (o.seams - 1);
-      m.part('roof_seam', o.skin, (t) => {
+      m.part(FINE, o.skin, (t) => {
         const [p, q] = [c - 0.09, c + 0.09];
         for (let i = 0; i < n; i++) {
           const [a, b, c1, e] = [high[i]!, high[i + 1]!, over[i]!, over[i + 1]!];
@@ -422,17 +429,26 @@ export const bottleKiln = piece({
   build(o, m) {
     const { r, h } = o;
     const line: P2[] = [
-      [r * 0.94, 0],
+      [r * 0.96, 0],
       [r, h * 0.2],
       [r * 0.88, h * 0.42],
       [r * 0.42, h * 0.7],
-      [r * 0.32, h * 0.93],
-      [r * 0.42, h * 0.95],
-      [r * 0.42, h],
-      [r * 0.2, h],
-      [0, h - 0.3],
+      [r * 0.3, h],
+      [0, h - 0.2],
     ];
     m.part('smoke_stack', o.skin, (t) => lathe(t, line, 8));
+    m.part('kiln_lip', o.skin, (t) =>
+      lathe(
+        t,
+        [
+          [r * 0.32, h * 0.92],
+          [r * 0.4, h * 0.94],
+          [r * 0.4, h - 0.02],
+          [r * 0.28, h + 0.02],
+        ],
+        8,
+      ),
+    );
     const at = (y: number): number => {
       const i = Math.max(
         1,
@@ -447,10 +463,9 @@ export const bottleKiln = piece({
         lathe(
           t,
           [
-            [at(y - 0.14), y - 0.14],
-            [at(y - 0.14) + 0.09, y - 0.12],
-            [at(y + 0.14) + 0.09, y + 0.12],
-            [at(y + 0.14), y + 0.14],
+            [at(y - 0.2), y - 0.2],
+            [at(y) + 0.12, y],
+            [at(y + 0.2), y + 0.2],
           ],
           8,
         ),
@@ -461,7 +476,7 @@ export const bottleKiln = piece({
     m.at({ at: [0, 0, -r] }, () => fireInto(m, w, Math.min(2.25, h * 0.24), 0.35, o.skin, 0.6));
   },
   host(o) {
-    // The ground, and the oven its fire door is built into.
+    // The ground, and the oven its fire door and its lip are built into.
     const t: Tris = [];
     const [r, h] = [o.r as number, o.h as number];
     box(t, -99, 99, -2, 0, -99, 99);
@@ -469,10 +484,12 @@ export const bottleKiln = piece({
       t,
       [
         [0, 0],
-        [r * 0.94, 0],
+        [r * 0.96, 0],
         [r, h * 0.2],
         [r * 0.88, h * 0.42],
-        [0, h * 0.42],
+        [r * 0.42, h * 0.7],
+        [r * 0.3, h],
+        [0, h],
       ],
       8,
     );
@@ -502,6 +519,41 @@ function fireInto(m: Maker, w: number, h: number, out: number, skin: Role, into 
     ),
   );
 }
+
+/** A plain round flue of sheet, a band or two about it and a little hat. It smokes. */
+export const flue = piece({
+  id: 'fac_flue',
+  name: 'Sheet flue',
+  shelf: 'industry',
+  sits: 'ground',
+  params: {
+    r: size('Radius', 0.75, 0.25, 3, 0.05),
+    h: size('Height', 14, 3, 40),
+    bands: count('Bands', 2, 0, 5),
+    skin: pick('Colour', ['trim', 'metal', 'accent', 'awning', 'sign', 'wall_alt'], 'trim'),
+    band: pick('Bands’ colour', ['accent', 'awning', 'metal', 'trim', 'sign'], 'accent'),
+  },
+  build(o, m) {
+    const { r, h } = o;
+    m.part('smoke_stack', o.skin, (t) =>
+      lathe(
+        t,
+        [
+          [r, 0],
+          [r * 0.8, h],
+          [0, h - 0.2],
+        ],
+        8,
+      ),
+    );
+    for (let k = 0; k < o.bands; k++) {
+      const y = h * (0.96 - k * 0.13);
+      m.part('flue_band', o.band, (t) =>
+        ringInto(t, r * (1 - (0.2 * y) / h), y - h * 0.03, h * 0.045, 0.1, 8),
+      );
+    }
+  },
+});
 
 /** A furnace's mouth in a wall: a brick hood, a glow by day and by night, and what runs out of it. */
 export const fireMouth = piece({
@@ -553,12 +605,20 @@ export const brewCopper = piece({
           [r, 0],
           [r, h * 0.34],
           [r * 0.86, h * 0.54],
-          [r * 0.5, h * 0.7],
-          [r * 0.17, h * 0.8],
-          [r * 0.13, h],
-          [0, h],
+          [r * 0.48, h * 0.7],
+          [0, h * 0.78],
         ],
         o.sides,
+      ),
+    );
+    m.part('copper_neck', o.skin, (t) =>
+      lathe(
+        t,
+        [
+          [r * 0.2, h * 0.7],
+          [r * 0.13, h - 0.02],
+        ],
+        6,
       ),
     );
     m.part('copper_band', o.band, (t) => ringInto(t, r, h * 0.34 - 0.14, 0.28, 0.12, o.sides));
@@ -575,6 +635,25 @@ export const brewCopper = piece({
         6,
       );
     });
+  },
+  host(o) {
+    // The ground, and the copper its neck stands in.
+    const t: Tris = [];
+    const [r, h] = [o.r as number, o.h as number];
+    box(t, -99, 99, -2, 0, -99, 99);
+    lathe(
+      t,
+      [
+        [0, 0],
+        [r, 0],
+        [r, h * 0.34],
+        [r * 0.86, h * 0.54],
+        [r * 0.48, h * 0.7],
+        [0, h * 0.78],
+      ],
+      o.sides as number,
+    );
+    return t;
   },
 });
 
@@ -609,19 +688,16 @@ export const cottonReel = piece({
   },
   build(o, m) {
     const { r, h } = o;
-    const n = 10;
+    // A small one is seen from far enough off to be plain.
+    const plain = r < 1.4;
+    const n = 8;
     const [axis, at]: [Axis, V3] = o.lying ? ['z', [0, r, -h / 2]] : ['y', [0, 0, 0]];
     const lip = h * 0.13;
     m.part('reel', o.skin, (t) =>
       spun(
         t,
         axis,
-        [
-          [0, 0],
-          [r, 0],
-          [r, lip],
-          [r * 0.55, lip + h * 0.09],
-        ],
+        [...(o.lying ? ([[0, 0]] as P2[]) : []), [r, 0], [r, lip], [r * 0.55, lip + h * 0.09]],
         n,
         at,
       ),
@@ -634,22 +710,34 @@ export const cottonReel = piece({
           [r * 0.55, h - lip - h * 0.09],
           [r, h - lip],
           [r, h],
-          [r * 0.3, h],
-          [r * 0.3, h - 0.25],
-          [0, h - 0.25],
+          [0, h],
         ],
         n,
         at,
       ),
     );
+    if (!plain)
+      m.part('reel_hole', 'metal', (t) =>
+        spun(
+          t,
+          axis,
+          [
+            [r * 0.3, h + 0.04],
+            [0, h + 0.05],
+          ],
+          n,
+          at,
+        ),
+      );
     // The thread bellies out a little, wound in broad turns.
     m.part('thread', o.thread, (t) => {
       const [a, b] = [lip + h * 0.02, h - lip - h * 0.02];
-      const line = Array.from({ length: 7 }, (_, i): P2 => {
-        const k = i / 6;
-        return [r * (i % 2 ? 0.88 : 0.79), a + (b - a) * k];
-      });
-      spun(t, axis, [[0, a], ...line, [0, b]], n, at);
+      const turns = plain ? 2 : 4;
+      const line = Array.from({ length: turns + 1 }, (_, i): P2 => [
+        r * (i % 2 ? 0.88 : 0.79),
+        a + ((b - a) * i) / turns,
+      ]);
+      spun(t, axis, line, n, at);
     });
   },
   host(o) {
@@ -807,9 +895,8 @@ export const tyreStack = piece({
   },
   build(o, m) {
     m.part('tyre_stack', o.skin, (t) => {
-      const line: P2[] = [[o.r * 0.86, 0]];
-      for (let k = 0; k < o.n; k++)
-        line.push([o.r, (k + 0.35) * o.thick], [o.r, (k + 0.65) * o.thick], [o.r * 0.86, (k + 1) * o.thick]);
+      const line: P2[] = [[o.r * 0.84, 0]];
+      for (let k = 0; k < o.n; k++) line.push([o.r, (k + 0.5) * o.thick], [o.r * 0.84, (k + 1) * o.thick]);
       const y = o.n * o.thick;
       lathe(t, [...line, [o.r * 0.5, y], [o.r * 0.5, y - o.thick * 0.6], [0, y - o.thick * 0.6]], 8);
     });
@@ -946,19 +1033,26 @@ export const giantBottle = piece({
       lathe(
         t,
         [
-          [r * 0.94, 0],
-          [r, h * 0.05],
+          [r, 0],
           [r, h * 0.52],
           [r * 0.36, h * 0.7],
-          [r * 0.3, h * 0.88],
-          [r * 0.42, h * 0.88],
-          [r * 0.42, h * 0.94],
+          [r * 0.3, h * 0.94],
           [0, h * 0.94],
         ],
         8,
       ),
     );
-    m.part('bottle_label', o.label, (t) => ringInto(t, r, h * 0.16, h * 0.24, 0.05, 8));
+    m.part('bottle_lip', o.skin, (t) => ringInto(t, r * 0.31, h * 0.87, h * 0.06, r * 0.1, 8));
+    m.part('bottle_label', o.label, (t) =>
+      lathe(
+        t,
+        [
+          [r + 0.05, h * 0.16],
+          [r + 0.05, h * 0.4],
+        ],
+        8,
+      ),
+    );
     m.part('cork', o.cork, (t) =>
       lathe(
         t,
@@ -1100,10 +1194,8 @@ export const sawBlade = piece({
       m.part('saw_hub', o.hub, (t) => {
         const one: P2[] = [
           [o.r * 0.34, 0],
-          [o.r * 0.34, 0.14],
-          [o.r * 0.12, 0.14],
-          [o.r * 0.12, 0.4],
-          [0, 0.4],
+          [o.r * 0.28, 0.24],
+          [0, 0.3],
         ];
         const up: Tris = [];
         lathe(up, one, 8);
@@ -1134,7 +1226,7 @@ export const logPile = piece({
     const R = o.r / Math.cos(Math.PI / 6);
     for (let j = 0; j < Math.min(o.tiers, o.n); j++)
       for (let i = 0; i < o.n - j; i++) {
-        const at: V3 = [(i - (o.n - j - 1) / 2) * R * 1.98, o.r + j * o.r * 1.76, 0];
+        const at: V3 = [(i - (o.n - j - 1) / 2) * o.r * 2.04, R + j * R * 1.52, 0];
         // Each log lies a little out of line with its neighbour.
         const by = ((i * 2 + j) % 3) * 0.13 - 0.13;
         const [z0, z1] = [-o.l / 2 + by + 0.13, o.l / 2 + by - 0.13];
@@ -1227,14 +1319,7 @@ export const giantButton = piece({
     const n = 12;
     const ring = (by: number, z: number): V3[] => ngon(n, by).map(([x, y]) => [x, y, z] as V3);
     const out = Math.max(0.24, r * 0.2);
-    const rings: [number, number][] = [
-      [r, 0],
-      [r, -out * 0.6],
-      [r * 0.9, -out],
-      [r * 0.76, -out],
-      [r * 0.68, -out * 0.55],
-    ];
-    m.part('button', o.skin, (t) => {
+    const round = (t: Tris, rings: [number, number][]) => {
       for (let j = 0; j + 1 < rings.length; j++) {
         const [a, b] = [ring(...rings[j]!), ring(...rings[j + 1]!)];
         for (let i = 0; i < n; i++) {
@@ -1242,7 +1327,25 @@ export const giantButton = piece({
           quad(t, a[i]!, a[k]!, b[k]!, b[i]!);
         }
       }
-      cap(t, ring(...rings[4]!), [0, 0, -1]);
+    };
+    // Its bevel and its face are all the skyline draws; the side and the raised rim show from nearer.
+    m.part('button', o.skin, (t) => {
+      round(t, [
+        [r, -out * 0.6],
+        [r * 0.9, -out],
+      ]);
+      cap(t, ring(r * 0.92, -out * 0.55), [0, 0, -1]);
+    });
+    m.part(FINE, o.skin, (t) => {
+      round(t, [
+        [r, 0],
+        [r, -out * 0.6],
+      ]);
+      round(t, [
+        [r * 0.9, -out],
+        [r * 0.76, -out],
+        [r * 0.68, -out * 0.55],
+      ]);
     });
     const z = out * 0.55 + 0.05;
     const h = r * 0.24;
@@ -1265,6 +1368,84 @@ export const giantButton = piece({
         quad(t, p(h + b, s * h - b), p(-h + b, -s * h - b), p(-h - b, -s * h + b), p(h - b, s * h + b));
       }
     });
+  },
+  host(o) {
+    // The wall, and the button itself: its face runs on under its raised rim.
+    const t: Tris = [];
+    box(t, -99, 99, -99, 199, 0, 2);
+    const r = o.r as number;
+    const out = Math.max(0.24, r * 0.2);
+    spun(
+      t,
+      'z',
+      [
+        [0, -out],
+        [r * 0.9, -out],
+        [r, -out * 0.6],
+        [r, 0],
+        [0, 0],
+      ],
+      12,
+    );
+    return t;
+  },
+});
+
+/** Big buttons lying one on another, the top one's four holes showing. */
+export const buttonPile = piece({
+  id: 'fac_button_pile',
+  name: 'Pile of buttons',
+  shelf: 'industry',
+  sits: 'top',
+  params: {
+    r: size('Radius', 1.25, 0.5, 5),
+    n: count('How many', 3, 1, 5),
+    skin: pick('Top one', ['sign', 'awning', 'accent', 'trim', 'metal', 'wood'], 'sign'),
+    second: pick('Every other one', ['awning', 'sign', 'accent', 'trim', 'metal', 'wood'], 'awning'),
+  },
+  build(o, m) {
+    const { r, n } = o;
+    const h = Math.max(0.3, r * 0.26);
+    for (let k = 0; k < n; k++) {
+      // Not quite one above another, as a child leaves them.
+      const [c, s] = cosSin(k * 1.3 + 0.4);
+      const [x, z] = k ? [c * r * 0.14, s * r * 0.14] : [0, 0];
+      const y = k * h;
+      const last = k === n - 1;
+      m.part('button', (n - 1 - k) % 2 ? o.second : o.skin, (t) =>
+        lathe(
+          t,
+          [
+            ...(k ? ([[0, y]] as P2[]) : []),
+            [r * 0.92, y],
+            [r, y + h * 0.4],
+            [r * 0.9, y + h],
+            ...(last
+              ? ([
+                  [r * 0.74, y + h],
+                  [r * 0.66, y + h * 0.6],
+                  [0, y + h * 0.6],
+                ] as P2[])
+              : ([[0, y + h]] as P2[])),
+          ],
+          10,
+          x,
+          z,
+        ),
+      );
+      if (last)
+        m.part('button_hole', 'metal', (t) => {
+          for (const sx of [-1, 1])
+            for (const sz of [-1, 1])
+              cap(
+                t,
+                ngon(6, r * 0.14).map(
+                  ([u, v]) => [x + u + sx * r * 0.24, y + h * 0.6 + 0.05, z + v + sz * r * 0.24] as V3,
+                ),
+                [0, 1, 0],
+              );
+        });
+    }
   },
 });
 
@@ -1359,14 +1540,32 @@ export const jamJar = piece({
   },
   build(o, m) {
     const { r, h } = o;
+    // The jar's straight side and its lid are parts of their own: the skyline draws those two alone.
     m.part('jar', o.jam, (t) =>
+      lathe(
+        t,
+        [
+          [r, h * 0.07],
+          [r, h * 0.66],
+        ],
+        8,
+      ),
+    );
+    m.part('jar_foot', o.jam, (t) =>
       lathe(
         t,
         [
           [r * 0.9, 0],
           [r, h * 0.07],
+        ],
+        8,
+      ),
+    );
+    m.part('jar_neck', o.jam, (t) =>
+      lathe(
+        t,
+        [
           [r, h * 0.66],
-          [r * 0.76, h * 0.77],
           [r * 0.74, h * 0.79],
         ],
         8,
@@ -1376,10 +1575,8 @@ export const jamJar = piece({
       lathe(
         t,
         [
-          [r * 0.68, h * 0.8],
-          [r * 1.02, h * 0.74],
-          [r * 0.84, h * 0.87],
-          [r * 0.8, h * 0.98],
+          [r * 0.94, h * 0.72],
+          [r * 0.8, h * 0.92],
           [0, h],
         ],
         8,
@@ -1449,9 +1646,16 @@ export const paintVat = piece({
         [
           [r, 0],
           [r, h],
+        ],
+        n,
+      ),
+    );
+    m.part('vat_rim', o.skin, (t) =>
+      lathe(
+        t,
+        [
+          [r, h],
           [r - lip, h],
-          [r - lip, h - 0.3],
-          [0, h - 0.3],
         ],
         n,
       ),
@@ -1628,13 +1832,23 @@ export const giantDrum = piece({
     m.part('drum_head', 'trim', (t) =>
       cap(
         t,
-        ngon(n, r - 0.2).map(([x, z]) => [x, h - 0.18, z] as V3),
+        ngon(n, r - 0.2).map(([x, z]) => [x, h - 0.12, z] as V3),
         [0, 1, 0],
       ),
     );
     const w = r * Math.tan(Math.PI / n);
-    m.part('drum_rim', o.rim, (t) => {
-      ringInto(t, r, 0.02, lip, 0.2, n);
+    m.part('drum_rim', o.rim, (t) =>
+      lathe(
+        t,
+        [
+          [r + 0.2, 0],
+          [r + 0.2, lip - 0.08],
+          [r, lip],
+        ],
+        n,
+      ),
+    );
+    m.part('drum_rim', o.rim, (t) =>
       lathe(
         t,
         [
@@ -1642,11 +1856,10 @@ export const giantDrum = piece({
           [r + 0.2, h - lip + 0.08],
           [r + 0.2, h],
           [r - 0.25, h],
-          [r - 0.25, h - 0.18],
         ],
         n,
-      );
-    });
+      ),
+    );
     if (o.laces)
       m.part('drum_lace', 'trim', (t) => {
         const [y0, y1] = [lip, h - lip];
@@ -1783,8 +1996,16 @@ export const chocolateFountain = piece({
           [r * 0.8, 0],
           [r, deep * 0.55],
           [r, deep],
-          [r - 0.25, deep],
-          [r - 0.25, deep - 0.2],
+        ],
+        n,
+      ),
+    );
+    m.part('fountain_rim', o.bowl, (t) =>
+      lathe(
+        t,
+        [
+          [r, deep],
+          [r - 0.3, deep],
         ],
         n,
       ),
@@ -1792,14 +2013,14 @@ export const chocolateFountain = piece({
     m.part('fountain_pool', o.flow, (t) =>
       cap(
         t,
-        ngon(n, r - 0.25).map(([x, z]) => [x, deep - 0.2, z] as V3),
+        ngon(n, r - 0.1).map(([x, z]) => [x, deep - 0.12, z] as V3),
         [0, 1, 0],
       ),
     );
     const step = (h - deep) / o.tiers;
     for (let k = 0; k < o.tiers; k++) {
       const R = r * (0.74 - k * (0.52 / o.tiers));
-      const [y, top] = [deep - 0.2 + k * step, deep + (k + 1) * step];
+      const [y, top] = [deep - 0.2 + k * step - (k ? step * 0.12 : 0), deep + (k + 1) * step];
       // Each tier a skirt of chocolate over a pale foot, its top a low dome.
       m.part('fountain_foot', o.bowl, (t) =>
         lathe(
@@ -1816,14 +2037,14 @@ export const chocolateFountain = piece({
           t,
           [
             [0, top - step * 0.5],
-            [R * 0.86, top - step * 0.72],
-            [R, top - step * 0.34],
-            [R * 0.94, top - step * 0.16],
+            [R, top - step * 0.95],
+            [R * 0.88, top - step * 0.2],
             [0, top],
           ],
           n,
         ),
       );
+      m.part(FINE, o.bowl, (t) => ringInto(t, R * 0.88, top - step * 0.32, step * 0.14, 0.14, n));
     }
   },
   host(o) {
@@ -1844,8 +2065,18 @@ export const chocolateFountain = piece({
     );
     const step = (h - deep) / n;
     for (let k = 0; k < n; k++) {
+      const R = r * (0.74 - k * (0.52 / n));
       const top = deep + (k + 1) * step;
-      box(t, -r * 0.36, r * 0.36, top - step * 0.72, top - step * 0.2, -r * 0.36, r * 0.36);
+      lathe(
+        t,
+        [
+          [0, top - step * 0.5],
+          [R, top - step * 0.95],
+          [R * 0.88, top - step * 0.2],
+          [0, top],
+        ],
+        12,
+      );
     }
     return t;
   },
@@ -1964,6 +2195,122 @@ export const rollingPin = piece({
   },
 });
 
+/** A clock lying on its back on a flat roof, for whoever looks down. */
+export const roofClock = piece({
+  id: 'fac_roof_clock',
+  name: 'Clock on the roof',
+  shelf: 'rooftop',
+  sits: 'top',
+  params: {
+    r: size('Radius', 4, 1, 12),
+    face: pick('Face', ['trim', 'sign', 'awning', 'accent', 'metal'], 'trim'),
+    rim: pick('Rim and hands', ['accent', 'awning', 'sign', 'metal', 'wood', 'trim'], 'accent'),
+  },
+  build(o, m) {
+    const { r } = o;
+    const n = 12;
+    const h = Math.min(0.5, r * 0.12);
+    m.part('roof_dial', o.face, (t) =>
+      cap(
+        t,
+        ngon(n, r * 0.9).map(([x, z]) => [x, h * 0.5, z] as V3),
+        [0, 1, 0],
+      ),
+    );
+    m.part('roof_dial_rim', o.rim, (t) =>
+      lathe(
+        t,
+        [
+          [r, 0],
+          [r * 0.97, h],
+          [r * 0.87, h],
+          [r * 0.85, h * 0.5],
+        ],
+        n,
+      ),
+    );
+    const y = h * 0.5 + 0.06;
+    const bar = (t: Tris, a: P2, b: P2, w: number) => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const [nx, nz] = [(-(b[1] - a[1]) / l) * w, ((b[0] - a[0]) / l) * w];
+      cap(
+        t,
+        [
+          [a[0] + nx, y, a[1] + nz],
+          [b[0] + nx, y, b[1] + nz],
+          [b[0] - nx, y, b[1] - nz],
+          [a[0] - nx, y, a[1] - nz],
+        ],
+        [0, 1, 0],
+      );
+    };
+    m.part('roof_dial_mark', 'metal', (t) => {
+      for (let k = 0; k < 12; k++) {
+        const [c, s] = cosSin(k / 3);
+        const from = k % 3 ? 0.72 : 0.64;
+        bar(t, [c * r * from, s * r * from], [c * r * 0.8, s * r * 0.8], r * (k % 3 ? 0.022 : 0.04));
+      }
+    });
+    // Ten to two, as clocks are always painted: from the road, twelve is at the back.
+    m.part('roof_dial_hand', o.rim, (t) => {
+      const hand = (hour: number, l: number, w: number) => {
+        const [c, s] = cosSin(1 + hour / 3);
+        bar(t, [-c * r * 0.08, -s * r * 0.08], [c * r * l, s * r * l], r * w);
+      };
+      hand(10, 0.4, 0.05);
+      hand(2, 0.58, 0.035);
+    });
+  },
+  host() {
+    const t: Tris = [];
+    box(t, -99, 99, -2, 0.31, -99, 99);
+    return t;
+  },
+});
+
+/** Something thick and sweet that has run over an edge and down a wall, in drips long and short. */
+export const drips = piece({
+  id: 'fac_drips',
+  name: 'Thick drips',
+  shelf: 'walls',
+  sits: 'wall',
+  params: {
+    w: size('Width', 8, 1, 32),
+    drop: size('Longest drip', 1.75, 0.5, 6),
+    n: count('Drips', 5, 1, 16),
+    out: size('Thickness', 0.35, 0.1, 1, 0.05),
+    skin: pick('Colour', SKINS, 'wood'),
+  },
+  build(o, m) {
+    const step = o.w / o.n;
+    // Each drip hangs from the edge at 0: a rounded end, and a gentle rise to the next one.
+    for (let k = 0; k < o.n; k++)
+      m.part(FINE, o.skin, (t) => {
+        const x = -o.w / 2 + k * step;
+        const y = -o.drop * [0.72, 1, 0.58, 0.88, 0.66][k % 5]!;
+        const seam = -o.drop * 0.3;
+        const line: P2[] = [
+          [x, 0],
+          [x, seam],
+          [x + step * 0.17, y + step * 0.12],
+          [x + step * 0.33, y],
+          [x + step * 0.67, y],
+          [x + step * 0.83, y + step * 0.12],
+          [x + step, seam],
+          [x + step, 0],
+        ];
+        // A short fat drip still ends above its own rounding.
+        for (const p of line) p[1] = Math.max(p[1], y);
+        prismZ(t, line, -o.out, 0, { open: 'end' });
+      });
+  },
+  host() {
+    const t: Tris = [];
+    box(t, -99, 99, -99, 199, 0, 2);
+    return t;
+  },
+});
+
 /** A round biscuit with a crimped edge and drops of chocolate, lying flat or stood on its rim. */
 export const giantBiscuit = piece({
   id: 'fac_giant_biscuit',
@@ -1974,7 +2321,7 @@ export const giantBiscuit = piece({
     r: size('Radius', 1.5, 0.5, 5),
     thick: size('Thickness', 0.5, 0.25, 2),
     lying: yes('Lying flat', false),
-    drops: count('Drops', 5, 0, 7),
+    drops: count('Drops', 6, 0, 8),
     skin: pick('Colour', ['wall_alt', 'wood', 'sign', 'accent', 'trim', 'wall'], 'wall_alt'),
     drop: pick('Drops of', ['wood', 'accent', 'awning', 'sign', 'metal', 'trim'], 'accent'),
   },
@@ -1992,13 +2339,12 @@ export const giantBiscuit = piece({
         );
     };
     const n = 9;
-    const wide = r / Math.cos((0.56 * Math.PI) / n);
+    const wide = r / Math.cos((0.5 * Math.PI) / n);
     const line: P2[] = [];
     for (let k = 0; k < n; k++)
       for (const [f, d] of [
-        [-0.28, 1],
-        [0.28, 1],
-        [0.5, 0.92],
+        [-0.25, 1],
+        [0.25, 1],
       ] as const) {
         const [c, s] = cosSin(((k + f) * 4) / n + 1);
         line.push([c * wide * d, s * wide * d]);
@@ -2025,14 +2371,14 @@ export const giantBiscuit = piece({
         c * by,
         s * by,
       );
-      // On the side that shows from above, or on both once it stands.
-      if (o.lying) m.part('biscuit_drop', o.drop, (t) => put(t, one));
-      else
-        for (const front of [true, false])
-          m.part('biscuit_drop', o.drop, (t) => {
-            // The front is the underside turned half over about a line across it.
-            put(t, front ? one.map((v, i) => (i % 3 === 0 ? v : i % 3 === 1 ? thick - v : -v)) : one);
-          });
+      // On the side that shows: the top, or the front once it stands.
+      m.part('biscuit_drop', o.drop, (t) =>
+        put(
+          t,
+          // The front is the underside turned half over about a line across it.
+          o.lying ? one : one.map((v, i) => (i % 3 === 0 ? v : i % 3 === 1 ? thick - v : -v)),
+        ),
+      );
     }
   },
 });
@@ -3184,7 +3530,7 @@ export const steamEngine = piece({
     const gap = o.wheels > 1 ? (z - w * 1.1 - from) / (o.wheels - 1) : 0;
     for (const e of [-1, 1]) {
       for (let k = 0; k < o.wheels; k++)
-        m.part('engine_wheel', o.skin, (t) => {
+        m.part(FINE, o.skin, (t) => {
           const line: P2[] = [
             [0, 0],
             [w, 0],
@@ -3268,13 +3614,21 @@ export const potRow = piece({
   },
   build(o, m) {
     const s = o.s;
-    const tall: P2[] = [
-      [0.26, 0],
-      [0.44, 0.42],
-      [0.3, 0.78],
-      [0.38, 0.95],
-      [0, 0.85],
-    ];
+    const tall: P2[] =
+      s < 2
+        ? [
+            [0.27, 0],
+            [0.44, 0.42],
+            [0.31, 0.92],
+            [0, 0.84],
+          ]
+        : [
+            [0.26, 0],
+            [0.44, 0.42],
+            [0.3, 0.78],
+            [0.38, 0.95],
+            [0, 0.85],
+          ];
     const squat: P2[] = [
       [0.28, 0],
       [0.46, 0.5],

@@ -1,7 +1,8 @@
 // Dev (new buildings): the houses in real streets, photographed through the game: a grid of roads with houses on
 // both sides of each, mixed as a town mixes them, in the paints the game gives them.
 // Usage: node scripts/dev/housestreet.mjs outDir [--dist dist-next] [--views street,above,…] [--seed 1]
-//        [--mix poor|middling|show] [--size 1600x1000] [--port 4335] [--name street] [--from -104]
+//        [--mix poor|middling|show|works|allworks] [--apart 64] (metres between the streets)
+//        [--size 1600x1000] [--port 4335] [--name street] [--from -104]
 //        [--rows "R001:0 R003-2:1/-/R012-3"]  each side of the streets by hand, in turn: a house and which of its
 //        paints; `-` leaves a side empty, `_8` leaves 8 m
 import { chromium } from '@playwright/test';
@@ -57,6 +58,31 @@ const TOWNS = {
     'R023-3': 1,
   },
 };
+/** The factories of ordinary cities, as often as 22 saved ones wear them, and every one of them once. */
+const WORKS = [
+  ['I101', 201],
+  ['I101-2', 240],
+  ['I101-3', 200],
+  ['I111', 138],
+  ['I111-2', 146],
+  ['I111-3', 136],
+  ['I113-2', 91],
+  ['I113-3', 123],
+  ['I103-2', 38],
+  ['I103-3', 39],
+  ['I113', 19],
+  ['I113-4', 12],
+  ['I103-5', 11],
+  ['I103-4', 8],
+  ['I113-5', 8],
+  ['I103', 6],
+];
+TOWNS.works = Object.fromEntries(WORKS);
+TOWNS.allworks = Object.fromEntries(
+  ['I101', 'I102', 'I103', 'I111', 'I112', 'I113', 'I121', 'I122', 'I123'].flatMap((d) =>
+    [d, `${d}-2`, `${d}-3`, `${d}-4`, `${d}-5`].map((id) => [id, 1]),
+  ),
+);
 /** Every house once or twice, for the picture of all of them. */
 const SHOW = {
   R001: 1,
@@ -152,7 +178,7 @@ try {
   await page.waitForTimeout(2500); // the loading screen's fade
   await page.addStyleTag({ content: '#ui { display: none !important; }' });
   const mid = await page.evaluate(
-    async ({ weights, seed, ROWS, FROM }) => {
+    async ({ weights, seed, ROWS, FROM, APART }) => {
       const g = window.__game;
       const z0 = (await g.getState()).highwayZ;
       await g.dispatch({ type: 'cheat', cheat: 'unlockAll' });
@@ -162,8 +188,8 @@ try {
         return r.ok;
       };
       const c = { x: 260, z: z0 };
-      // Three streets side by side, 64 m apart, joined at one end.
-      const STREETS = [0, -64, 64];
+      // Three streets side by side, joined at one end.
+      const STREETS = [0, -APART, APART];
       await road({ x: 24, z: z0 }, { x: 400, z: z0 });
       const laid = [0];
       for (const dz of STREETS.slice(1))
@@ -258,6 +284,7 @@ try {
       seed: Number(flag('seed', '1')),
       ROWS,
       FROM: Number(flag('from', '-104')),
+      APART: Number(flag('apart', '64')),
     },
   );
   console.log(`${mid.names.length} houses on streets at ${mid.laid.join(', ')}; looks: ${mid.looks}`);

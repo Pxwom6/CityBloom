@@ -24,7 +24,7 @@ export interface LabelView {
   height: number;
   /** Where a point of the world is on the screen; null behind the camera. */
   project(x: number, y: number, z: number): { x: number; y: number } | null;
-  /** Is there a building in front of the ground at this place on the screen? */
+  /** Is there a building, or a sign, in front of the ground at this place on the screen? */
   covered(x: number, y: number): boolean;
 }
 

@@ -884,6 +884,7 @@ export class Game {
     changed: () => this.notify(),
     fetchSave: (slot) =>
       this.region ? this.region.fetchSave(slot) : Promise.reject(new Error('Not in a region')),
+    reachable: () => (this.region ? this.region.state === 'in' : !this.boundRegion),
     // Out of touch: waits (its region may come back); in no region at all now: nothing will answer.
     postBattle: (slot, input, away) =>
       this.region

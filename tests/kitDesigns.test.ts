@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { buildDesigns, keyOf, readSkylines, skylineOf } from '../scripts/lib/designPipeline';
@@ -18,7 +18,9 @@ import { PIECES } from '../src/models/kit/pieces';
 import { buildRecipe, readRecipe, type Recipe } from '../src/models/kit/recipe';
 import { stubOf } from '../src/models/kit/stubs';
 import { ROLE_INDEX } from '../src/models/roles';
-import { appearance, buildHandModel } from '../src/render/assets/handmade';
+import { appearance, buildHandModel, handmade } from '../src/render/assets/handmade';
+import { assets } from '../src/render/assets/registry';
+import { Sim } from '../src/sim/sim';
 
 const recipes = await loadRecipes();
 const skylines = readSkylines();
@@ -103,7 +105,7 @@ describe('the kit’s buildings, as the game gets them', () => {
       expect(bare.pos).toHaveLength(0);
     });
 
-    it(`${r.id} keeps to 1.3 times the skyline of the building it takes the place of`, () => {
+    it(`${r.id} keeps to the triangles a skyline may have for the building it takes the place of`, () => {
       const limit = skylineOf(r.id, skylines);
       expect(limit).toBeGreaterThan(0);
       // (Or is made of nothing but what makes it what it is: its walls, its roof, its outline.)
@@ -228,9 +230,24 @@ describe('the fade from near to far', () => {
         const reach = (level: number) => {
           const at = [Infinity, -Infinity, Infinity, -Infinity];
           made.triFlags.forEach((f, t) => {
-            if (!(f & level) || made.triRole[t] !== ROLE_INDEX.get(role as never)) return;
+            if (!(f & level)) return;
+            // (A window's glass and its frame may be one face, the frame painted round the glass.)
+            const [of, tx, tz, along, up, half, tall] = made.rims?.[(made.triRim?.[t] ?? 0) - 1] ?? [];
+            const within = (v: number, mid: number, by: number) => Math.min(mid + by, Math.max(mid - by, v));
+            if (
+              of === undefined
+                ? made.triRole[t] !== ROLE_INDEX.get(role as never)
+                : !['glass', 'frame'].includes(role)
+            )
+              return;
             for (let k = 0; k < 3; k++) {
-              const [x, y] = made.positions.slice(made.index[t * 3 + k]! * 3) as unknown as [number, number];
+              const p = made.positions.slice(made.index[t * 3 + k]! * 3);
+              let [x, y] = [p[0]!, p[1]!];
+              if (of !== undefined && role === 'glass') {
+                const s = x * tx! + p[2]! * tz!;
+                x += (within(s, along!, half!) - s) * tx!;
+                y = within(y, up!, tall!);
+              }
               at[0] = Math.min(at[0]!, x);
               at[1] = Math.max(at[1]!, x);
               at[2] = Math.min(at[2]!, y);
@@ -267,28 +284,127 @@ describe('the skyline’s budget', () => {
   const roles = (m: ReturnType<typeof makeDesign>) =>
     new Set([...m.triRole].filter((_, t) => m.triFlags[t]! & TRI_SKY));
 
-  it('leaves out fittings first and windows last, and never its walls and roof', () => {
+  it('leaves out what shows least for what it costs, and never its walls and roof', () => {
     const has = (m: ReturnType<typeof makeDesign>, r: string) => roles(m).has(ROLE_INDEX.get(r)!);
     const free = makeDesign(tower, target);
-    for (const r of ['wall', 'roof', 'glass', 'metal', 'accent']) expect(has(free, r), r).toBe(true);
+    const all = ['metal', 'accent', 'trim', 'glass'] as const;
+    for (const r of ['wall', 'roof', ...all]) expect(has(free, r), r).toBe(true);
     // As it loses ever more of it, triangle by triangle, down to those two.
-    let glass = true;
-    let fittings = true;
+    const last = new Map<string, number>();
     const bare = makeDesign(tower, { ...target, skyline: 1 }).counts.sky;
     for (let skyline = free.counts.sky; skyline >= bare; skyline -= 1) {
       const m = makeDesign(tower, { ...target, skyline });
       expect(m.counts.sky).toBeLessThanOrEqual(skyline);
       expect([has(m, 'wall'), has(m, 'roof')], `at ${skyline}`).toEqual([true, true]);
-      // What is gone stays gone, and no window goes while a fitting is left.
-      if (!fittings) expect(has(m, 'metal') || has(m, 'accent')).toBe(false);
-      fittings = has(m, 'metal') || has(m, 'accent');
-      if (!glass) expect(has(m, 'glass')).toBe(false);
-      glass = has(m, 'glass');
-      if (!glass) expect(fittings).toBe(false);
+      for (const r of all) if (has(m, r)) last.set(r, skyline);
     }
-    expect([glass, fittings]).toEqual([false, false]);
+    expect(all.map((r) => has(makeDesign(tower, { ...target, skyline: bare }), r))).toEqual(
+      all.map(() => false),
+    );
+    // A duct of many small faces is gone long before the windows, big and dark on the wall, two triangles each.
+    expect(last.get('metal')!).toBeGreaterThan(last.get('glass')!);
     const tight = makeDesign(tower, { ...target, skyline: free.counts.sky - 10 });
     // Close up and from the next street nothing changes.
     expect([tight.counts.near, tight.counts.far]).toEqual([free.counts.near, free.counts.far]);
   });
+
+  it('never leaves a lid floating over what it lay on', () => {
+    const tank = readRecipe({
+      v: 1,
+      id: 'X3',
+      w: 16,
+      d: 16,
+      pieces: [
+        { p: 'block', at: [0, 0, 0], o: { w: 14, d: 14, h: 12 } },
+        { p: 'water_tank', at: [0, 12, 0], o: { r: 2.25, h: 3.25, legs: 0 } },
+        { p: 'reel', at: [4, 12, 4], o: {} },
+        { p: 'window', at: [-5, 2, -7], row: [4, 3.5], up: [3, 3.25] },
+      ],
+    }).recipe!;
+    const free = makeDesign(tank, target).counts.sky;
+    for (let skyline = free; skyline > 10; skyline -= 3) {
+      const m = makeDesign(tank, { ...target, skyline });
+      /** The heights something on the roof is drawn at, in quarters of a metre. */
+      const at = new Set<number>();
+      m.triFlags.forEach((f, t) => {
+        if (!(f & TRI_SKY)) return;
+        const y = [0, 1, 2].map((k) => m.positions[m.index[t * 3 + k]! * 3 + 1]!);
+        for (let q = Math.floor(Math.min(...y) * 4); q <= Math.max(...y) * 4; q++) at.add(q);
+      });
+      const top = Math.max(...at);
+      for (let q = 12 * 4; q < top; q++) expect(at.has(q), `${q / 4} m up at ${skyline}`).toBe(true);
+    }
+  });
+});
+
+describe('a window from afar', () => {
+  const target = { kind: 'zoned' as const, def: 'X', design: 1 };
+  const role = (r: string) => ROLE_INDEX.get(r)!;
+
+  it('is its glass and its frame in one face, whichever way its wall looks', () => {
+    for (const turn of [0, 2, 4, 6]) {
+      const r = readRecipe({
+        v: 1,
+        id: 'X4',
+        w: 32,
+        d: 32,
+        pieces: [{ p: 'window', at: [3, 5, -4], turn, o: { w: 1.5, h: 2 } }],
+      }).recipe!;
+      const m = makeDesign(r, target);
+      const far = [...m.triFlags.keys()].filter((t) => m.triFlags[t]! & TRI_FAR);
+      expect(far.length).toBe(2);
+      expect(far.map((t) => m.triRole[t])).toEqual([role('glass'), role('glass')]);
+      const [of, tx, tz, along, up, half, tall, outer, inner] = m.rims![m.triRim![far[0]!]! - 1]!;
+      expect(of).toBe(role('frame'));
+      // Where it says the glass is, the glass close up is.
+      const glass = [...m.triFlags.keys()].filter(
+        (t) => m.triFlags[t]! & TRI_NEAR && m.triRole[t] === role('glass'),
+      );
+      const [across, high]: [number[], number[]] = [[], []];
+      for (const t of glass)
+        for (let k = 0; k < 3; k++) {
+          const [x, y, z] = m.positions.slice(m.index[t * 3 + k]! * 3) as unknown as [number, number, number];
+          across.push(x * tx! + z * tz!);
+          high.push(y);
+        }
+      expect(Math.min(...across)).toBeCloseTo(along! - half!, 2);
+      expect(Math.max(...across)).toBeCloseTo(along! + half!, 2);
+      expect(Math.min(...high)).toBeCloseTo(up! - tall!, 2);
+      expect(Math.max(...high)).toBeCloseTo(up! + tall!, 2);
+      expect(outer).toBeGreaterThanOrEqual(0);
+      expect(inner).toBeGreaterThan(0);
+      // And close up it is drawn as before: nothing there is painted on.
+      m.triFlags.forEach((f, t) => {
+        if (f & TRI_NEAR) expect(m.triRim![t]).toBe(0);
+      });
+    }
+  });
+
+  it('keeps its own shape where it isn’t square', () => {
+    const m = makeDesign(alone('window', { top: 'round' }, 2), target);
+    expect(m.rims).toBeUndefined();
+    const drawn = new Set([...m.triRole].filter((_, t) => m.triFlags[t]! & TRI_FAR));
+    expect([drawn.has(role('glass')), drawn.has(role('frame'))]).toEqual([true, true]);
+  });
+});
+
+describe('the skyline of a real city', () => {
+  // A design may have far more triangles than the old one it takes the place of; what counts is what cities wear.
+  for (const save of ['public/demo.citybloom', 'Saves/Town20k.citybloom'])
+    it(`${save} costs little more than it did`, () => {
+      const sim = Sim.fromSave(JSON.parse(gunzipSync(readFileSync(save)).toString('utf8')));
+      const now = new Map(built.designs.map((d) => [d.made.id, d.made.counts.sky]));
+      handmade.set(built.designs.map((d) => d.made));
+      let [was, is] = [0, 0];
+      for (const b of sim.state.buildings.values()) {
+        const m = assets.zonedDesign(b.def, b.w, b.d, b.variant);
+        if (!m || !skylines[m.id]) continue;
+        const copies = Math.max(1, Math.round((b.w * 8) / m.w));
+        was += skylines[m.id]! * copies;
+        is += now.get(m.id)! * copies;
+      }
+      handmade.set([]);
+      expect(was).toBeGreaterThan(100_000);
+      expect(is / was).toBeLessThan(1.35);
+    });
 });

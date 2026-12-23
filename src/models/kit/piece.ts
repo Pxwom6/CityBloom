@@ -22,6 +22,27 @@ export interface KitPart {
   sure?: number;
   /** Not on the skyline, unless there is room for it (`BakeOptions.skyline`). */
   room?: boolean;
+  /** A window with its frame, as one face (`frames.ts`): the frame's colour, and where in it the glass is. */
+  rim?: Rim;
+}
+
+/**
+ * Where a window's glass lies in the face drawn for it and its frame: the way along the wall (x, z), the middle of
+ * the glass along that and up, half its width and height, and how far the frame stands out of the wall at its
+ * outer edge and round the glass.
+ */
+export interface Rim {
+  role: Role;
+  at: [
+    x: number,
+    z: number,
+    along: number,
+    up: number,
+    half: number,
+    tall: number,
+    outer: number,
+    inner: number,
+  ];
 }
 
 export type Param =

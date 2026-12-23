@@ -15,7 +15,16 @@ import {
   type BakedUnit,
 } from '../../models/baked';
 import { ROLES, type Role } from '../../models/spec';
-import { SURF_CAR, SURF_GRASS, SURF_HEDGE, modelRng, type ModelData } from './builder';
+import {
+  PANE,
+  SURF_CAR,
+  SURF_GRASS,
+  SURF_HEDGE,
+  modelRng,
+  rimCode,
+  rimShape,
+  type ModelData,
+} from './builder';
 import { PALETTES } from './models';
 
 /**
@@ -122,6 +131,11 @@ class Soup {
   private win = new Uint16Array(3 * 1024);
   /** Per triangle: does it cast a shadow worth drawing (M26); `casting` for the next ones. */
   private shade = new Uint8Array(1024);
+  /** Per corner of a window drawn with its frame: where in it, and the frame's colour (`ModelData.pane`, `rim`). */
+  private pane: Int16Array | null = null;
+  private rim: Uint16Array | null = null;
+  /** The window the next triangles are, if they are one of those. */
+  framing: Framing | null = null;
   /** Triangles so far. */
   private n = 0;
   /** The highest point drawn. */
@@ -133,7 +147,7 @@ class Soup {
     const need = this.n + more;
     if (need <= this.shade.length) return;
     const cap = Math.max(need, this.shade.length * 2);
-    const grown = <A extends Float32Array | Uint16Array | Uint8Array>(to: A, from: A): A => (
+    const grown = <A extends Float32Array | Int16Array | Uint16Array | Uint8Array>(to: A, from: A): A => (
       to.set(from),
       to
     );
@@ -143,6 +157,8 @@ class Soup {
     this.emi = grown(new Float32Array(3 * cap), this.emi);
     this.win = grown(new Uint16Array(3 * cap), this.win);
     this.shade = grown(new Uint8Array(cap), this.shade);
+    if (this.pane) this.pane = grown(new Int16Array(6 * cap), this.pane);
+    if (this.rim) this.rim = grown(new Uint16Array(3 * cap), this.rim);
   }
 
   /** A triangle, its corners counter-clockwise from outside; colour darkened near the ground. */
@@ -186,6 +202,20 @@ class Soup {
     this.corner(t * 3, ay, col, emi, win);
     this.corner(t * 3 + 1, by, col, emi, win);
     this.corner(t * 3 + 2, cy, col, emi, win);
+    if (!this.framing) return;
+    this.pane ??= new Int16Array(2 * this.win.length);
+    this.rim ??= new Uint16Array(this.win.length);
+    for (let k = 0; k < 3; k++) this.frame(t * 3 + k, this.framing);
+  }
+
+  /** Where in its window a corner lies, and the frame's colour there (darkened near the ground as a wall is). */
+  private frame(i: number, f: Framing): void {
+    const [x, y, z] = [this.pos[i * 3]!, this.pos[i * 3 + 1]!, this.pos[i * 3 + 2]!];
+    const code = (v: number) => Math.max(-32767, Math.min(32767, Math.round((v / PANE) * 32767)));
+    this.pane![i * 2] = code(x * f.x + z * f.z + f.along);
+    this.pane![i * 2 + 1] = code(y * f.y + f.up);
+    const ao = 0.78 + 0.22 * Math.min(1, y / 3);
+    this.rim![i] = rimCode(f.col.r * ao, f.col.g * ao, f.col.b * ao, f.shape);
   }
 
   private corner(i: number, y: number, col: Color, emi: number, win: number): void {
@@ -230,8 +260,20 @@ class Soup {
       win: this.win.slice(0, n * 3),
       winChance,
       shade: this.shade.slice(0, n),
+      ...(this.pane && this.rim ? { pane: this.pane.slice(0, n * 6), rim: this.rim.slice(0, n * 3) } : {}),
     };
   }
+}
+
+/** Where a point lies in a window: `x·x + z·z + along` across it and `y·y + up` up it, ±1 at its glass's edge. */
+interface Framing {
+  x: number;
+  z: number;
+  along: number;
+  y: number;
+  up: number;
+  col: Color;
+  shape: number;
 }
 
 interface Copy {
@@ -398,6 +440,31 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       // Its shadow: not a pane's, nothing's on the ground, and close up not the small fittings
       // (the distant versions leave them out; their shadows are a few pixels).
       out.casting = u === 0 && !(f & TRI_GROUND) && (level !== TRI_NEAR || (f & TRI_FAR) !== 0);
+      const rim = model.triRim?.[t];
+      if (rim) {
+        const [of, tx, tz, along, up, half, tall, outer, inner] = model.rims![rim - 1] as [
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+        ];
+        const flip = c.mirror ? -1 : 1;
+        out.framing = {
+          // (Mirrored, across still runs the same way of the wall as it faces.)
+          x: (flip * tx) / (sx * half),
+          z: (flip * tz) / (sz * half),
+          along: (-flip * ((c.x * tx) / sx + (c.z * tz) / sz + along)) / half,
+          y: 1 / (c.scale * tall),
+          up: -(c.y / c.scale + up) / tall,
+          col: c.paint[of] ?? WHITE,
+          shape: rimShape(outer, inner),
+        };
+      } else out.framing = null;
       if (cut === Infinity) {
         out.tri(v[0]!, v[1]!, v[2]!, v[3]!, v[4]!, v[5]!, v[6]!, v[7]!, v[8]!, col, emi, win);
       } else {
@@ -415,6 +482,7 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       }
     }
   }
+  out.framing = null;
 }
 
 const WHITE = new Color(1, 1, 1);

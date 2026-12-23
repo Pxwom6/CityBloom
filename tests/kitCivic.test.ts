@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { loadWide, problemsOf } from '../scripts/kit/wide';
-import { readSkylines, skylineOf } from '../scripts/lib/designPipeline';
+import { readSkylines, SKYLINE_LEAST, SKYLINE_SHARE, skylineOf } from '../scripts/lib/designPipeline';
 import { MODELS_DIR, NEXT_MODELS_DIR, readBudgets } from '../scripts/lib/modelPipeline';
 import { CIVIC } from '../src/data/civic';
 import { MODULES } from '../src/data/modules';
@@ -67,7 +67,7 @@ describe('the city’s own buildings', () => {
       expect(report.triangles).toBeLessThanOrEqual(budgets.get(r.id)!);
       // As the game makes it, and against the old model's own skyline, not only the list of them.
       const { sky } = bakeModel(old.file!, old.report).counts;
-      expect(designOf(r).counts.sky).toBeLessThanOrEqual(Math.max(40, sky * 1.3));
+      expect(designOf(r).counts.sky).toBeLessThanOrEqual(Math.max(SKYLINE_LEAST, sky * SKYLINE_SHARE));
     });
 
   it('keeps those too wide for a recipe of today apart, their files made all the same', () => {

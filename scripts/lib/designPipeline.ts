@@ -16,9 +16,14 @@ import { targetOf } from '../../src/models/spec';
 /** Triangles each earlier model has on the skyline (scripts/kit/skylines.ts writes it). */
 export const SKYLINES = 'scripts/kit/skylines.json';
 /** A kit building's skyline may have this many times the triangles of the one it takes the place of. */
-export const SKYLINE_SHARE = 1.3;
-/** … and never fewer than this: a few old corner shops have twenty, too few for a shop with an idea of its own. */
-export const SKYLINE_LEAST = 40;
+export const SKYLINE_SHARE = 1.5;
+/**
+ * … and never fewer than this: the old corner shops have twenty and the old flats a hundred, too few for walls,
+ * roofs and rows of windows. What tells too little for what it costs is left out anyway (`TELLS_SKY` in
+ * src/models/bake.ts), so few designs come near it: by what real cities wear a skyline has 1.2 to 1.3 times the
+ * triangles it had.
+ */
+export const SKYLINE_LEAST = 320;
 
 export function readSkylines(root = '.'): Record<string, number> {
   return JSON.parse(readFileSync(join(root, SKYLINES), 'utf8')) as Record<string, number>;

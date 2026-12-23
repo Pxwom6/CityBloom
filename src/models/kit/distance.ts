@@ -1,6 +1,7 @@
 import { TRI_FAR, TRI_NEAR, TRI_SKY } from '../baked';
 import type { Role } from '../roles';
 import { EMBLEMS } from './extras';
+import { framedPanes } from './frames';
 import {
   box,
   cap,
@@ -10,6 +11,7 @@ import {
   plan,
   prismZ,
   quad,
+  roughly,
   sweep,
   type P2,
   type Tris,
@@ -398,6 +400,22 @@ const isGlass = (p: KitPart) => p.role === 'glass' || p.role === 'shop_glass';
 /** The versions a part is drawn in, less one. */
 const without = (p: KitPart, level: number) => (p.on ?? TRI_NEAR | TRI_FAR | TRI_SKY) & ~level;
 
+/** How far a round thing's outline may be from its own on the skyline (m): half a pixel there. */
+const ROUND = 0.25;
+
+/** On the skyline a piece's round things (a reel, a silo, a great cup) have the few sides that show there. */
+function plainRounds(parts: KitPart[], from: number, make: () => KitPart[]): void {
+  const plain = make();
+  const mine = parts.slice(from);
+  if (plain.length !== mine.length) return;
+  mine.forEach((p, i) => {
+    const q = plain[i]!;
+    if (isGlass(p) || !((p.on ?? TRI_SKY) & TRI_SKY) || q.tris.length >= p.tris.length) return;
+    parts.push({ ...p, tris: q.tris, on: TRI_SKY });
+    p.on = without(p, TRI_SKY);
+  });
+}
+
 /** A recipe's parts for every distance: those of its file, and what stands in for some of them far off. */
 export function levelParts(r: Recipe): KitPart[] {
   const m = new Maker(true);
@@ -413,7 +431,14 @@ export function levelParts(r: Recipe): KitPart[] {
       m.only(TRI_FAR, () => makeUse(m, u, plain.make(o)), true);
     }
     const standIn = SKYLINE[u.p]?.(o, u, r) ?? 'itself';
-    if (standIn === 'itself') continue;
+    if (standIn === 'itself') {
+      plainRounds(m.parts, from, () => {
+        const plainer = new Maker(true);
+        roughly(ROUND, () => makeUse(plainer, u, () => piece.build(o, plainer)));
+        return plainer.parts;
+      });
+      continue;
+    }
     const mine = m.parts.length;
     for (const p of m.parts.slice(from)) if (!isGlass(p)) p.on = without(p, TRI_SKY);
     if (standIn === 'nothing') {
@@ -424,5 +449,6 @@ export function levelParts(r: Recipe): KitPart[] {
     const made = m.parts.splice(mine).filter((p) => !isGlass(p));
     m.parts.push(...made);
   }
+  m.parts.splice(0, m.parts.length, ...framedPanes(m.parts));
   return finish(m);
 }

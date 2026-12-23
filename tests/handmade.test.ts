@@ -6,7 +6,14 @@ import { groundLift, inspectModel } from '../src/models/check';
 import { decodeModels, encodeModels } from '../src/models/codec';
 import { readBudgets } from '../scripts/lib/modelPipeline';
 import { GROUND_FLOOR } from '../src/models/spec';
-import { SURF_CAR, SURF_GRASS, type ModelData } from '../src/render/assets/builder';
+import {
+  SURF_CAR,
+  SURF_GRASS,
+  rimCode,
+  rimColour,
+  rimShape,
+  type ModelData,
+} from '../src/render/assets/builder';
 import {
   BASE_TOP,
   HandmadeModels,
@@ -220,7 +227,7 @@ describe('a hand-made model on a lot', () => {
     for (let i = 0; i < out.n; i++)
       if (m.win![i] === strips) {
         strip++;
-        expect(out.emi[i]).toBe(0);
+        expect(out.glow(i)).toBe(0);
       }
     expect(strip).toBeGreaterThan(0);
     // Every run lights at a chance of 1.
@@ -237,7 +244,7 @@ describe('a hand-made model on a lot', () => {
       const out = new Arrays(false);
       appendModel(out, m, 0, 0, 0, 0, look, undefined, seed);
       const on = new Set<number>();
-      for (let i = 0; i < out.n; i++) if (m.win![i] && out.emi[i]! > 0) on.add(m.win![i]!);
+      for (let i = 0; i < out.n; i++) if (m.win![i] && out.glow(i) > 0) on.add(m.win![i]!);
       return on;
     };
     const a = lit(101);
@@ -254,6 +261,36 @@ describe('a hand-made model on a lot', () => {
     // Lit panes glow at 0.6 to 1; an abandoned building is dark.
     expect(lit(101, true).size).toBe(0);
     expect(lit(101, 0.8).size).toBe(0);
+  });
+
+  it('packs a vertex into 28 bytes and loses nothing the eye would miss', () => {
+    const out = new Arrays(false);
+    const turn = Math.sqrt(0.5);
+    out.push(1234.5, 6.25, -77, 0, turn, -turn, 0.25, 0.5, 1, SURF_GRASS, 0);
+    out.push(1, 2, 3, 1, 0, 0, 0, 0.001, 0.2, 0.9, 0);
+    out.frame(0, 32767, rimCode(0.8, 0.8, 0.7, rimShape(0.2, 0.06)));
+    const g = out.geometry();
+    const names = ['position', 'face', 'paint', 'pane'];
+    expect(names.map((k) => g.getAttribute(k).count)).toEqual([2, 2, 2, 2]);
+    const bytes = names.reduce((s, k) => s + (g.getAttribute(k).array as Uint8Array).byteLength, 0);
+    expect(bytes / 2).toBe(28);
+    expect([out.at(0), out.at(1)]).toEqual([
+      [1234.5, 6.25, -77],
+      [1, 2, 3],
+    ]);
+    const [face, paint, pane] = [g.getAttribute('face'), g.getAttribute('paint'), g.getAttribute('pane')];
+    [0, turn, -turn].forEach((v, k) => expect(face.getComponent(0, k)).toBeCloseTo(v, 1));
+    expect(Math.abs(out.glow(0) - SURF_GRASS)).toBeLessThan(0.02);
+    expect(Math.abs(out.glow(1) - 0.9)).toBeLessThan(0.02);
+    expect(paint.getX(0)).toBeCloseTo(0.25, 4);
+    expect(paint.getY(1)).toBeCloseTo(0.001, 4);
+    // Only the second is in a window drawn with its frame.
+    expect([pane.getX(0), pane.getY(0), pane.getY(1)]).toEqual([0, 0, 1]);
+    const code = Math.round(paint.getW(1) * 65535);
+    const [r, , b] = rimColour(code);
+    expect(Math.abs(r - 0.8)).toBeLessThan(0.07);
+    expect(Math.abs(b - 0.7)).toBeLessThan(0.07);
+    expect(code >> 12).toBe(rimShape(0.2, 0.06));
   });
 
   it('plants the game trees where the model marks them, wherever the copy stands', () => {

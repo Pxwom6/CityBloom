@@ -39,7 +39,36 @@ export interface ModelData {
    * but lit panes and what lies flat on the ground.
    */
   shade?: Uint8Array;
+  /**
+   * Windows drawn from afar with their frames, two triangles for both (`BakedModel.rims`). Per vertex: where in
+   * the window it lies, across and up, in half its glass over `PANE` of 32767 (0, 0: not one of them), and the
+   * frame's colour and shape as `rimCode` packs them.
+   */
+  pane?: Int16Array;
+  rim?: Uint16Array;
 }
+
+/** How far out a window's frame may reach, in half its glass (`ModelData.pane`). */
+export const PANE = 4;
+/**
+ * A window frame's colour (linear) in 12 bits, finer in the darks as the eye is, and its shape in three more: how
+ * far it stands out of the wall at its outer edge, and round the glass (the nearest of these, m).
+ */
+export const FRAME_OUTER = [0, 0.06, 0.15, 0.2] as const;
+export const FRAME_INNER = [0.06, 0.2] as const;
+export const rimCode = (r: number, g: number, b: number, shape = 0): number =>
+  (shape << 12) | (four(r) << 8) | (four(g) << 4) | four(b);
+export const rimColour = (code: number): [number, number, number] => [
+  unfour(code >> 8),
+  unfour(code >> 4),
+  unfour(code),
+];
+export const rimShape = (outer: number, inner: number): number =>
+  (nearest(FRAME_INNER, inner) << 2) | nearest(FRAME_OUTER, outer);
+const four = (v: number) => Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 15);
+const unfour = (v: number) => ((v & 15) / 15) ** 2;
+const nearest = (of: readonly number[], v: number) =>
+  of.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(of[best]! - v) ? i : best), 0);
 
 /** `emi` tags for surfaces that change with the seasons. */
 export const SURF_GRASS = -1;

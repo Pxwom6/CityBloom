@@ -59,6 +59,14 @@ export interface BakedModel {
   triFlags: Uint8Array;
   triUnit: Uint16Array;
   triGroup: Uint8Array;
+  /**
+   * Kit buildings only: the windows drawn from afar with their frames as one face, and per triangle which of them
+   * it is (0 = none, else an index + 1). Each is the frame's role, the way along its wall (x, z), the middle of its
+   * glass along that and up, half the glass's width and height, and how far the frame stands out of the wall at its
+   * outer edge and round the glass (m).
+   */
+  rims?: number[][];
+  triRim?: Uint16Array;
   /** The file's colour for each role it uses, linear RGB (role index → colour). */
   colors: Record<number, [number, number, number]>;
   /** Kind of each window unit. */

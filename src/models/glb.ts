@@ -34,6 +34,8 @@ export interface GlbPart {
   sure?: number;
   /** Not on the skyline, but there may be room for it (`BakeOptions.skyline`). */
   room?: boolean;
+  /** A window and its frame as one face: the frame's role, and where the glass is in it (`Rim` in kit/piece.ts). */
+  rim?: { role: string; at: number[] };
 }
 
 export interface GlbFile {

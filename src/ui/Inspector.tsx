@@ -683,6 +683,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
         <TripPerson kind={walker ? 'walker' : 'car'} id={id} />
       </aside>
     );
+  const forward = 'homeward' in car ? !car.homeward : car.legs[0] === car.trip.legs[0];
   const byRail = !walker && game.world.civics.get(car.trip.to)?.def === 'railfreight';
   const bySea = !walker && game.world.civics.get(car.trip.to)?.def === 'seaport';
   // Goods cross on the ferry in vans (City Life).
@@ -699,9 +700,8 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
             ? ['Export truck', 'Taking goods to the rail freight terminal, to go on by train']
             : ['Import truck', 'Bringing goods off the train at the rail freight terminal']
           : car.trip.purpose === 'event'
-            ? guestWords(game, car.trip, walker, car.legs[0] !== car.trip.legs[0])
+            ? guestWords(game, car.trip, walker, !forward)
             : ((walker ? WALKING : PURPOSE)[car.trip.purpose] ?? ['Vehicle', '']);
-  const forward = car.legs[0] === car.trip.legs[0];
   // (Over the water by ferry, City Life: this is the drive or the walk at one end of it.)
   const pier = car.trip.ferry && (forward === (car.trip.ferry === 'to') ? 'to' : 'off');
   const afloat = pier === 'to' ? ', and catching the ferry' : pier === 'off' ? ', off the ferry' : '';
@@ -725,7 +725,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
           ×
         </button>
       </header>
-      <TripPerson kind={walker ? 'walker' : 'car'} id={id} trip={car.trip} back={!forward} />
+      <TripPerson kind={walker ? 'walker' : 'car'} id={id} trip={car.trip} back={!forward} who={car.who} />
       <dl data-testid="car-trip">
         <dt>From</dt>
         <dd>{name(from)}</dd>

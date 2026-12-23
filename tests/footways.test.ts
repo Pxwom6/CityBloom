@@ -215,4 +215,34 @@ describe('people on foot', () => {
       expect(over, 'set down past the line').toEqual([]);
     }
   }, 60_000);
+
+  it('walk back the way they came from a road nobody lets them over, and nobody vanishes at the kerb', () => {
+    const s = morning(RAIL, 7);
+    s.view.cam = { x: 344, z: 1000, distance: 60 };
+    s.flow.clearToCross = () => false;
+    const last = new Map<number, { x: number; z: number; waited: number; homeward: boolean }>();
+    const back = new Set<number>();
+    let [vanished, waited] = [0, 0];
+    let hop = 0;
+    for (let k = 0; k < 4000; k++) {
+      s.step(0.2);
+      const here = new Set(s.people.walkers.map((w) => w.id));
+      for (const [id, was] of last)
+        if (!here.has(id)) {
+          if (was.waited > 200) vanished++;
+          last.delete(id);
+        }
+      for (const w of s.people.walkers) {
+        const was = last.get(w.id);
+        if (was) hop = Math.max(hop, Math.hypot(w.x - was.x, w.z - was.z));
+        if (was && was.homeward !== w.homeward) back.add(w.id);
+        waited = Math.max(waited, w.waited);
+        last.set(w.id, { x: w.x, z: w.z, waited: w.waited, homeward: w.homeward });
+      }
+    }
+    expect(waited, 'ticks somebody waited').toBeGreaterThan(200);
+    expect(back.size, 'people who turned back').toBeGreaterThan(5);
+    expect(vanished, 'people gone from where they waited').toBe(0);
+    expect(hop, 'the farthest anyone moved in a step, m').toBeLessThan(0.7);
+  }, 60_000);
 });

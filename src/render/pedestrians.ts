@@ -1,4 +1,5 @@
 import { Color, Group, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import type { PersonId } from '../client/peopleWho';
 import type { ClientWorld } from '../client/world';
 import { TRAFFIC } from '../data/balance';
 import { ROAD_TYPES } from '../data/roads';
@@ -24,7 +25,7 @@ const MAX = 240;
 const PACE = 1.4 * VEHICLE_SPEED_SCALE;
 /**
  * They step out across a road smartly, when it is clear; after some ticks at the kerb the traffic stops
- * for them, and if that is no use they think better of it.
+ * for them, and if that is no use they think better of it and walk back the way they came.
  */
 const CROSS_PACE = 1.7;
 const CROSS_ASK = 20;
@@ -50,11 +51,16 @@ export interface Walker {
   /** On that way: the point they are making for (-1 while on the street), and ticks spent waiting to cross. */
   to: number;
   waited: number;
+  /** On the way back from where the trip goes; and whether they have turned back once at a road nobody let them over. */
+  homeward: boolean;
+  turned?: boolean;
   /** Where they are on the pavement's line, and how far to the side of it they keep, so nobody walks inside anybody. */
   px: number;
   pz: number;
   ox: number;
   oz: number;
+  /** Which resident it is, if one of the city's (`PedestrianRenderer.who`). */
+  who?: PersonId | number;
   /** Walking to a festival or a match (City Life), in this shirt if it matters. */
   guest?: boolean;
   shirt?: Color;
@@ -111,6 +117,8 @@ export class PedestrianRenderer {
   closedStreets: ReadonlySet<number> = new Set();
   /** Who else is out: people walking to a festival or a match, or home from it (`FestivalEffects.guests`). */
   guests: Guests | null = null;
+  /** Who sets out on a trip (`People.setsOut`): nobody is out twice at once. Null: nobody is left to. */
+  who: ((trip: TripSample, driving: boolean) => PersonId | number | null | undefined) | null = null;
   private mesh: InstancedMesh;
   private shirts: InstancedMesh;
   private nextId = 1;
@@ -225,6 +233,7 @@ export class PedestrianRenderer {
       way: null,
       to: -1,
       waited: 0,
+      homeward: back,
       px: 0,
       pz: 0,
       ...apart(this.nextId),
@@ -261,6 +270,9 @@ export class PedestrianRenderer {
     }
     // Nor under a bus turning round.
     if (this.flow.swingsAt(Infinity, Infinity, w.px + w.ox, w.pz + w.oz)) return;
+    const who = this.who?.(trip, false);
+    if (who === null) return;
+    w.who = who;
     this.walkers.push(w);
   }
 
@@ -336,7 +348,8 @@ export class PedestrianRenderer {
           w.waited += budget;
           // A little patience, then the traffic stops for them.
           if (w.waited > CROSS_ASK) this.flow.feet.add(road);
-          return w.waited < CROSS_WAIT;
+          if (w.waited >= CROSS_WAIT) this.turnBack(w);
+          return true;
         }
         // Off the kerb (marked by a wait below nothing until they are across).
         w.waited = -1;
@@ -373,6 +386,33 @@ export class PedestrianRenderer {
       w.to++;
     }
     return true;
+  }
+
+  /** Nobody lets them over: back round the corner as far as they have come, and along the street again. */
+  private turnBack(w: Walker): void {
+    if (w.turned) {
+      // Held up on the way back too: in at the nearest door.
+      w.indoors ??= 0;
+      return;
+    }
+    const l = w.legs[w.leg]!;
+    const way = w.way!;
+    const at = { x: 0, y: 0, z: 0 };
+    this.flow.shape.legPoint(l, w.end, footOffset(this.world, l.seg) * w.side, at);
+    const pts: number[] = [];
+    const over: number[] = [];
+    // (They stand at the point before the one they were making for.)
+    for (let k = w.to - 1; k >= 0; k--) {
+      if (k > 0) pts.push(way.pts[k * 2 - 2]!, way.pts[k * 2 - 1]!);
+      else pts.push(at.x, at.z);
+      over.push(way.over[k]!);
+    }
+    const lead = Math.abs(l.s1 - l.s0) - w.end;
+    w.way = { cut: 0, lead, side: -w.side as 1 | -1, pts, over };
+    w.legs = [{ ...l }, ...reversed(w.legs.slice(0, w.leg + 1))];
+    w.leg = w.to = w.waited = 0;
+    w.homeward = !w.homeward;
+    w.turned = true;
   }
 
   /** How far along the street they can go before a level crossing's barriers. */
@@ -440,7 +480,7 @@ export class PedestrianRenderer {
       w.z = w.pz + w.oz;
       const l = w.legs[w.leg]!;
       const seg = this.world.netState.segments.get(l.seg)!;
-      if (this.closedStreets.has(l.seg)) w.indoors = (w.indoors ?? 0) + dt / GO_IN;
+      if (w.indoors !== undefined || this.closedStreets.has(l.seg)) w.indoors = (w.indoors ?? 0) + dt / GO_IN;
       if ((w.indoors ?? 0) >= 1) continue;
       const rt = ROAD_TYPES[seg.type];
       const crossing = w.to >= 0 && w.way!.over[w.to]! >= 0 && w.waited < 0;

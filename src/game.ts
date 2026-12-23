@@ -127,6 +127,8 @@ import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
 import { ChallengeClient, keepBest, loadGroups, type ChallengeNow, type PostReply } from './client/challenge';
 import type { ChallengeDef } from './data/challenges';
 import { TimelapseRecorder } from './client/timelapse';
+import { keepOwnName, keptOwnName, sideName } from './client/sideNames';
+import { lifeReady } from './data/cityLife';
 import { CityLife } from './client/cityLife';
 import { lifeNotice } from './client/lifeNotices';
 import { MyBuildings, REGION_MODEL_CHARS } from './client/myBuildings';
@@ -420,6 +422,10 @@ export class Game {
   ) {
     install.onChange = () => this.notify();
     this.wireLive();
+    // Each walker and car is one resident (City Life), and nobody is out twice at once.
+    if (lifeReady('people'))
+      renderer.traffic.who = renderer.pedestrians.who = (trip, driving) =>
+        this.life.people.setsOut(trip, driving);
     client.onFrame((diff, perf, speed) => {
       this.world.applyFrame(diff);
       // A city with war on (M34) has the Military category in its toolbar, and the war models.

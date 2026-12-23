@@ -435,6 +435,13 @@ export class MatchRound {
     });
     applyVolumes(sim, flows.next);
     sim.tripSamples = this.trips.samples;
+    sim.tripHomes = [];
+    for (const id of new Set(sim.tripSamples.map((t) => t.from))) {
+      const b = sim.state.buildings.get(id);
+      if (b?.zone !== ZONE_R || b.pop < 1) continue;
+      const { born, pop, seekers: workers, employed, toRegion = 0 } = b;
+      sim.tripHomes.push({ id, born, pop, workers, employed, toRegion });
+    }
     sim.trafficChanged();
   }
 }

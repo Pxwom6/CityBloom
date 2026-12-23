@@ -8,6 +8,7 @@ import type {
   Snapshot,
   TrafficData,
   TransitData,
+  TripHome,
   VehicleData,
   DisasterData,
   DistrictData,
@@ -95,6 +96,8 @@ export class ClientWorld {
   /** Daily traffic per segment and sampled trips (updated every assignment round). */
   traffic = new Map<number, number>();
   trips: TripSample[] = [];
+  /** The homes they set out from, as that round found them. */
+  tripHomes = new Map<number, TripHome>();
   /** Bumped whenever traffic data arrives. */
   trafficVersion = 0;
   /** Bus stops and lines. */
@@ -262,6 +265,7 @@ export class ClientWorld {
   private setTraffic(t: TrafficData): void {
     this.traffic = new Map(t.vol);
     this.trips = t.trips;
+    this.tripHomes = new Map(t.homes.map((h) => [h.id, h]));
     this.capScale = t.capScale;
     this.trafficVersion++;
   }

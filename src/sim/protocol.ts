@@ -492,10 +492,22 @@ export interface DisasterData {
   craters: Crater[];
 }
 
+/** A home as a round of traffic found it: its id, the tick it was built, and its people, workers and those with work. */
+export interface TripHome {
+  id: number;
+  born: number;
+  pop: number;
+  workers: number;
+  employed: number;
+  toRegion: number;
+}
+
 /** Traffic for the client: daily volumes per segment and sampled trips for visible vehicles. */
 export interface TrafficData {
   vol: [number, number][];
   trips: TripSample[];
+  /** The homes those trips are made from, as they stood then: who of each is on which comes of it (City Life). */
+  homes: TripHome[];
   /** Capacity factor from road maintenance funding. */
   capScale: number;
 }

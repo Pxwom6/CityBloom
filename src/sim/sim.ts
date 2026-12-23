@@ -35,6 +35,7 @@ import type {
   DistrictData,
   VehicleData,
   BuildingData,
+  TripHome,
   CityStats,
   FrameDiff,
   ForceData,
@@ -518,6 +519,8 @@ export class Sim {
   private vehiclesDirty = true;
   /** Sampled trips for visible traffic (derived each assignment round; not saved). */
   tripSamples: TripSample[] = [];
+  /** The homes they are made from, as that round found them. */
+  tripHomes: TripHome[] = [];
   private trafficDirty = true;
   private congestedCache: { key: string; costs: Float64Array } | null = null;
   private flagCache = new Map<number, number>();
@@ -898,6 +901,7 @@ export class Sim {
     return {
       vol: [...this.state.traffic].sort((a, b) => a[0] - b[0]),
       trips: this.tripSamples.map((t) => ({ ...t, legs: t.legs.map((l) => ({ ...l })) })),
+      homes: this.tripHomes.map((h) => ({ ...h })),
       capScale: 0.8 + 0.2 * Math.min(1, this.fundingEff('roads')),
     };
   }

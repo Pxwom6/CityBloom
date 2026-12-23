@@ -4,7 +4,7 @@ import { encodeSave } from '../src/client/saves';
 import { lifeReady } from '../src/data/cityLife';
 import { TICKS_PER_MONTH, dateOf } from '../src/sim/time';
 import { lifeTown } from '../tests/lifeTown';
-import { auditButtons, auditText, clickMain, watchErrors } from './helpers';
+import { auditButtons, auditText, clickMain, tabKey, watchErrors } from './helpers';
 import { onMap, phoneInHand, phoneProblems, type Orient } from './phone';
 import { frames, screen, settings } from './ui';
 
@@ -282,7 +282,7 @@ test('by the keyboard alone, at a desk', async ({ page }) => {
   await press('city-tab-festivals');
   // The year's tabs one after another by Tab, and a size chosen by Space, which doesn't start the clock.
   await page.getByTestId('festival-newyear').focus();
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(tabKey(page));
   await expect(page.getByTestId('festival-townday')).toBeFocused();
   expect(await ring('festival-townday')).toBe(true);
   await page.keyboard.press('Enter');

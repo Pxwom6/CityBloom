@@ -5,12 +5,12 @@ import {
   answerTap,
   fingers,
   holdForSpot,
+  insets,
   nothingCovered,
   onMap,
   ownersPhone,
   phoneProblems,
   pickBuilding,
-  safeAreas,
   type Insets,
   type Orient,
 } from './phone';
@@ -32,8 +32,8 @@ type Box = { left: number; top: number; right: number; bottom: number };
 
 const QUICK = { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' };
 
-async function open(page: Page, url: string, insets: Insets): Promise<void> {
-  await safeAreas(page, insets);
+async function open(page: Page, url: string, sides: Insets): Promise<void> {
+  await insets(page, sides);
   await settings(page, QUICK);
   await page.goto(url);
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
@@ -700,6 +700,27 @@ for (const [name, orient] of [
         await page.getByTestId('milestone-close').tap();
         await expect(card).toHaveCount(0);
       }
+      // A tip is as small a card: a heading, a line or two and its buttons, with the whole of it a tap away.
+      // (The tutorial over first: folded, then opened whole, it has the way out.)
+      if (await page.getByTestId('tutorial-fold').isVisible()) await page.getByTestId('tutorial-fold').tap();
+      await page.getByTestId('tutorial').tap();
+      await page.getByTestId('tutorial-skip').tap();
+      await expect(page.getByTestId('tutorial')).toHaveCount(0);
+      for (const id of ['junctions', 'friendsAtWar', 'people']) {
+        expect(await page.evaluate((id) => window.__game!.showTip(id), id)).toBe(true);
+        const tip = page.getByTestId('tip');
+        await expect(tip.locator('h3')).toBeVisible();
+        await page.waitForTimeout(500);
+        const t = (await tip.boundingBox())!;
+        expect(t.width, id).toBeLessThanOrEqual(orient === 'landscape' ? 260 : 330);
+        expect(t.height, id).toBeLessThan(170);
+        await nothingCovered(page, `the tip ${id}`);
+        expect(await phoneProblems(page, '[data-testid=tip]'), id).toEqual([]);
+      }
+      await page.getByTestId('tip-more').tap();
+      await expect(page.getByTestId('tip')).toContainText('they keep a diary, and you are in it');
+      await page.getByTestId('tip-ok').tap();
+      await expect(page.getByTestId('tip')).toHaveCount(0);
       // It waits for a panel to close, and goes by itself in the end.
       await page.getByTestId('open-budget').tap();
       await page.evaluate(() => window.__game!.celebrate(1));

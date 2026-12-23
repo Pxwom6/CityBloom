@@ -214,6 +214,7 @@ export function NewGame() {
           <input
             type="text"
             maxLength={40}
+            autoComplete="off"
             value={name}
             data-testid="new-name"
             onInput={(e) => setName((e.target as HTMLInputElement).value)}

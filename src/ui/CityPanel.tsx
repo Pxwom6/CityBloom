@@ -82,6 +82,7 @@ export function CityPanel() {
                   key={st.cityName}
                   type="text"
                   maxLength={40}
+                  autoComplete="off"
                   defaultValue={st.cityName}
                   data-testid="city-rename"
                   onKeyDown={(e) => {

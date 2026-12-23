@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useGameUpdates } from './hooks';
 import { cardWords, touchScreen, wordsFor, type TutorialStep } from '../client/tutorial';
 import { CIVIC_DEFS } from '../data/civic';
+import { TIP_WORDS } from '../client/tipWords';
 import { isPhone, type Game } from '../game';
 import { arrowAt, type ArrowWay } from './layout';
 import { insets, wordsAround } from './onMap';
@@ -412,15 +413,36 @@ export function TutorialCard() {
   );
 }
 
-/** A contextual tip, shown once when its moment comes. */
+/**
+ * A contextual tip, shown once when its moment comes: what it is about, and what to do. On a phone it is a small
+ * card, as the tutorial's is, with a line or two (`TIP_WORDS`); a tap on it has the whole tip.
+ */
 export function TipCard() {
   const game = useGameUpdates(300);
   const tip = game.tip;
+  /** The tip opened to be read whole. */
+  const [whole, setWhole] = useState<string | null>(null);
   if (!tip || game.mode !== 'play' || game.screen || game.panel) return null;
+  // (Something open, or asking, has a phone's screen first: the tip waits.)
+  const phone = isPhone();
+  if (phone && (game.selected || game.popup || game.question)) return null;
+  const words = TIP_WORDS[tip.id];
+  const small = phone && !!words && whole !== tip.id;
   return (
-    <div class="guide tip-card panel" data-testid="tip" role="status">
+    <div class={`guide tip-card panel ${small ? 'guide-small' : ''}`} data-testid="tip" role="status">
+      {small && (
+        <button
+          class="guide-fold"
+          data-testid="tip-more"
+          aria-label="Read the whole tip"
+          onClick={() => setWhole(tip.id)}
+        >
+          ▾
+        </button>
+      )}
       <div class="guide-kicker">Tip</div>
-      <p>{wordsFor(tip, touchScreen())}</p>
+      {words && <h3>{words.title}</h3>}
+      <p>{small ? words.short : wordsFor(tip, touchScreen())}</p>
       <div class="guide-actions">
         <button class="btn quiet" data-testid="tip-off" onClick={() => game.dismissTip(true)}>
           No more tips

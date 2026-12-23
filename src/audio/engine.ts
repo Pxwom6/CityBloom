@@ -16,8 +16,15 @@ const MIN_GAP: Partial<Record<SoundName, number>> = {
 };
 
 /**
+ * What may start sound. A mouse's press does; a finger's doesn't, only its lifting (in Safari, a context
+ * made as the finger comes down stays silent), so every one of them is listened to, for good: an iPhone
+ * stops the sound by itself for a call, the lock screen or another app, and only a press brings it back.
+ */
+const STARTS = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+
+/**
  * Procedural audio: effects on demand and an ambient bed that follows the view. The browser only
- * allows audio after a user gesture, so the context is created on the first click or key press.
+ * allows audio after a user gesture, so the context is created on the first press or key.
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -28,15 +35,22 @@ export class AudioEngine {
   private last = new Map<SoundName, number>();
   /** Sounds actually scheduled, by name (tests and the debug panel read this). */
   readonly played: Partial<Record<SoundName, number>> = {};
-  private unlock = () => this.start();
 
   constructor(private settings: Settings) {
-    window.addEventListener('pointerdown', this.unlock, true);
-    window.addEventListener('keydown', this.unlock, true);
+    for (const type of STARTS)
+      window.addEventListener(
+        type,
+        (e) => {
+          if (type === 'pointerdown' && (e as PointerEvent).pointerType !== 'mouse') return;
+          this.start();
+        },
+        { capture: true, passive: true },
+      );
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
-      if (document.hidden) void this.ctx.suspend();
-      else void this.ctx.resume();
+      // (Safari refuses either while something else has the sound: the next press tries again.)
+      if (document.hidden) void this.ctx.suspend().catch(() => undefined);
+      else void this.ctx.resume().catch(() => undefined);
     });
     // Every button in the interface ticks softly.
     document.addEventListener(
@@ -49,10 +63,11 @@ export class AudioEngine {
     );
   }
 
-  /** Create the audio graph (idempotent); must run inside a user gesture the first time. */
+  /** Create the audio graph, or wake it (idempotent); must run inside a user gesture. */
   start(): void {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended' && !document.hidden) void this.ctx.resume();
+      // (Not running: 'suspended', or Safari's own 'interrupted'.)
+      if (this.ctx.state !== 'running' && !document.hidden) void this.ctx.resume().catch(() => undefined);
       return;
     }
     const AC = window.AudioContext as typeof AudioContext | undefined;
@@ -70,8 +85,6 @@ export class AudioEngine {
     this.master.connect(comp).connect(ctx.destination);
     this.bed = new AmbientBed(ctx, this.amb);
     this.apply(this.settings);
-    window.removeEventListener('pointerdown', this.unlock, true);
-    window.removeEventListener('keydown', this.unlock, true);
   }
 
   get running(): boolean {

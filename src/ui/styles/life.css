@@ -119,3 +119,15 @@
   top: -3px;
   right: -3px;
 }
+/* Sideways it stands at the right: only that side needs room for a notch, the band's × included, and the band
+   is as thin as its × lets it be. */
+#ui[data-phone][data-orient='landscape'] .life-body {
+  padding-left: var(--space-3);
+}
+#ui[data-phone][data-orient='landscape'] aside.life.panel {
+  padding-left: 0;
+}
+#ui[data-phone][data-orient='landscape'] aside.life.panel > header {
+  padding-block: 2px;
+  padding-right: max(var(--space-3), var(--safe-right));
+}

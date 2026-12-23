@@ -1065,7 +1065,10 @@ body {
   flex-basis: auto;
   margin: 0 auto 0 0;
 }
-.guide.guide-small .guide-actions > .btn.quiet {
+.guide.guide-small.tip-card .guide-actions > .btn.quiet {
+  margin: 0 auto 0 calc(-1 * var(--space-3));
+}
+.guide.guide-small:not(.tip-card) .guide-actions > .btn.quiet {
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) auto;
 }
 /*
@@ -5829,6 +5832,13 @@ body {
 #ui[data-phone][data-orient='landscape'] .phone-bar .tool-btn {
   height: 2.9rem;
 }
+/* (Safari with its tabs on show leaves a page 280 px high, where the full room for the home bar, which is in the
+   middle, put the tools' first row over the top bar.) */
+@media (max-height: 300px) {
+  #ui[data-phone][data-orient='landscape'] {
+    --foot: max(var(--space-1), calc(env(safe-area-inset-bottom) - 0.75rem));
+  }
+}
 /* A tool's options: a card at the foot, as long as they are, not a slab to the edge. */
 #ui[data-phone][data-orient='landscape'] .subbar {
   max-width: 100%;
@@ -5909,6 +5919,14 @@ body {
 }
 #ui[data-phone][data-orient='landscape'] aside.panel > header {
   padding-left: 1rem;
+}
+/* A list that scrolls in a panel runs to the edge of the screen, under the phone's home bar, and its end stops
+   clear of it: a blank strip there took a tenth of what Safari leaves of a phone held sideways. */
+#ui[data-phone][data-orient='landscape'] aside.panel:has(> .advisors-list:last-child) {
+  padding-bottom: 0;
+}
+#ui[data-phone][data-orient='landscape'] aside.panel > .advisors-list:last-child {
+  padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
 }
 /* A data map's or a disaster's menu: a sheet above the bar. */
 #ui[data-phone] .maps-menu {

@@ -81,7 +81,7 @@ export const TRAIN = {
   push: 3.2,
   brakes: 3.5,
   /** How hard the station and the brakes slow it. */
-  slows: { station: 4, brakes: 7 },
+  slows: { station: 4, brakes: 12 },
   /** Slower than this on its own and it has stopped. */
   crawl: 1.1,
   /** The fastest it should come into its station. */

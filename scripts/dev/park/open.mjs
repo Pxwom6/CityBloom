@@ -20,7 +20,7 @@ export async function open({ port, width, height, scale = 2, phone = false }) {
     await page.goto(`${url}/?editor=new&flat=1&seed=models&preset=lakes&name=Studio`);
     await page.waitForFunction(() => window.__game?.ready, null, { timeout: 240000 });
     await page.waitForTimeout(2500);
-    await page.addStyleTag({ content: '#ui { display: none !important; }' });
+    await page.addStyleTag({ content: '#ui, .editor-label { display: none !important; }' });
     const all = await page.evaluate(async () => {
       window.__stage = await import('/scripts/dev/park/stage.ts');
       return window.__stage.rides();
@@ -47,7 +47,7 @@ export async function sheet(browser, path, { title, cols, pictures, wide = 1600,
     <h1>${title}</h1>${note ? `<h2>${note}</h2>` : ''}<div class="grid">${pictures
       .map(([f, words]) => `<div><img src="${src(f)}"><p>${words || '&nbsp;'}</p></div>`)
       .join('')}</div>`;
-  const p = await browser.newPage({ viewport: { width: wide, height: 1000 } });
+  const p = await browser.newPage({ viewport: { width: wide, height: 200 } });
   await p.setContent(html, { waitUntil: 'load' });
   await p.screenshot({ path, fullPage: true, type: 'jpeg', quality: 84 });
   await p.close();

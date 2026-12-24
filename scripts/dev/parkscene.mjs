@@ -57,7 +57,7 @@ try {
   const stats = () => page.evaluate(async () => {
     const g = window.__game;
     await g.waitFrames(12);
-    const { calls, triangles } = g.getState().renderStats;
+    const { calls, triangles } = (await g.getState()).renderStats;
     return { calls, triangles };
   }); // prettier-ignore
   const look = (v) =>
@@ -72,11 +72,6 @@ try {
       { v, mid },
     );
   if (phone) await page.evaluate(() => window.__game.setSettings({ quality: 'phone' }));
-  const empty = {};
-  for (const [name, v] of Object.entries(VIEWS)) {
-    await look(v);
-    empty[name] = await stats();
-  }
   await page.evaluate(
     async ({ things, paths, mid }) => {
       const g = window.__game;
@@ -96,17 +91,29 @@ try {
   );
   const sum = (k) => THINGS.reduce((s, [id]) => s + kinds.get(id)[k], 0);
   console.log(`all of it: near ${sum('near')}, far ${sum('far')}, sky ${sum('sky')} triangles`);
+  const shown = [];
   for (const hour of flag('hours', '13,21.5').split(',').map(Number)) {
     await page.evaluate((h) => window.__game.setHour(h), hour);
     for (const [name, v] of Object.entries(VIEWS)) {
       await look(v);
-      const with_ = await stats();
+      const { calls, triangles } = await stats();
+      shown.push({ name, v, hour, calls, triangles });
       await page.waitForTimeout(500);
       await page.screenshot({
         path: `${out}/${name}-${hour >= 19 ? 'night' : 'day'}${phone ? '-phone' : ''}.png`,
       });
-      console.log(`${name} at ${hour}: ${with_.calls} calls, ${with_.triangles} triangles; without the park ${empty[name].calls}, ${empty[name].triangles}`); // prettier-ignore
     }
+  }
+  // The same views once more with the park taken away.
+  await page.evaluate(async () => {
+    await window.__stage.empty();
+    await window.__game.waitFrames(30);
+  });
+  for (const { name, v, hour, ...on } of shown) {
+    await page.evaluate((h) => window.__game.setHour(h), hour);
+    await look(v);
+    const off = await stats();
+    console.log(`${name} at ${hour}: the park is ${on.calls - off.calls} calls, ${on.triangles - off.triangles} triangles (${on.calls} and ${on.triangles} in all)`); // prettier-ignore
   }
 } finally {
   await close();

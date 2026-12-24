@@ -3,8 +3,8 @@ import { TRI_FAR, TRI_NEAR, TRI_SKY } from '../baked';
 import type { Colour } from '../kit/colours';
 import { kitFile } from '../kit/design';
 import { nearer } from '../kit/drawing';
-import { box, cap, loft, type Tris, type V3 } from '../kit/geometry';
-import { folk, outward, rod, SHIRTS, star, unit, type Folk } from '../kit/parkToys';
+import { box, loft, type Tris, type V3 } from '../kit/geometry';
+import { folk, outward, rod, SHIRTS, solid, star, unit, type Folk } from '../kit/parkToys';
 import { Maker } from '../kit/piece';
 import { finish, type Recipe } from '../kit/recipe';
 import { atan2, cos, hypot } from '../maths';
@@ -72,13 +72,9 @@ function along(
   round: boolean,
 ): void {
   const rings = frames.map((f) => line.map(([r, u]) => from(f, r, u)));
-  outward(t, (q) => {
-    loft(q, rings);
-    if (round) return;
-    const [a, b] = [frames[0]!.way, frames[frames.length - 1]!.way];
-    cap(q, rings[0]!, [-a[0], -a[1], -a[2]]);
-    cap(q, rings[rings.length - 1]!, b);
-  });
+  if (round) return outward(t, (q) => loft(q, rings));
+  const [a, b] = [frames[0]!.way, frames[frames.length - 1]!.way];
+  solid(t, rings, [-a[0], -a[1], -a[2]], b);
 }
 const square = (r: number, u: number, w: number, h = w): [number, number][] => [
   [r - w, u - h],
@@ -155,40 +151,48 @@ function steelLegs(t: Tris, track: Track, clear: Clear, n: number, thin = 1): vo
 
 /** Legs, for a wooden one: a ladder of beams across the track, each tied to the next. */
 function woodLegs(t: Tris, track: Track, clear: Clear, plain: boolean): void {
-  let last: { f: Frame; posts: V3[] } | null = null;
+  let last: { f: Frame; posts: Post[] } | null = null;
   const storey = 4.6;
   for (const f of legsOf(track, plain ? 8 : 4.4, clear)) {
-    const side = flat(f.right);
-    const h = f.at[1] - 0.25;
-    if (h < 0.4) {
-      last = null;
-      continue;
-    }
-    const foot = (k: number, y: number): V3 => {
-      const w = k * (1.0 + (h - y) * 0.07);
-      return [f.at[0] + side[0] * w, y, f.at[2] + side[2] * w];
-    };
-    const posts = [1, -1].map((k) => foot(k, 0)).filter((p) => clear(p[0], p[2], f.at[1], 1.6));
-    for (const k of [1, -1])
-      if (posts.some((p) => p[0] === foot(k, 0)[0])) rod(t, foot(k, 0), foot(k, h), 0.13, 4);
-    if (!plain && posts.length === 2)
-      for (let y = storey; y < h - 0.5; y += storey) {
-        rod(t, foot(1.25, y), foot(-1.25, y), 0.1, 3);
-        rod(t, foot(1, y - storey), foot(-1, y), 0.075, 3);
-      }
-    // Along to the one before, storey by storey.
-    if (!plain && last && f.s - last.f.s < 7 && posts.length === 2 && last.posts.length === 2) {
-      const g = last.f;
-      const other = (k: number, y: number): V3 => {
-        const w = k * (1.0 + (g.at[1] - 0.25 - y) * 0.07);
-        const s = flat(g.right);
-        return [g.at[0] + s[0] * w, y, g.at[2] + s[2] * w];
+    // Each ends under its own rail: where the track leans, one is taller than the other.
+    const posts = [1, -1].flatMap((k): Post[] => {
+      const top = from(f, k * 0.98, -0.36);
+      const side = flat([f.right[0] * k, 0, f.right[2] * k]);
+      const p: Post = {
+        h: top[1],
+        at: (y, more = 0) => {
+          const w = (top[1] - y) * 0.07 + more;
+          return [top[0] + side[0] * w, y, top[2] + side[2] * w];
+        },
       };
-      for (let y = storey; y < Math.min(h, g.at[1] - 0.25) - 0.5; y += storey)
-        for (const k of [1, -1]) rod(t, other(k, y), foot(k, y), 0.085, 3);
+      const foot = p.at(0);
+      return p.h > 0.3 && clear(foot[0], foot[2], f.at[1], 1.6) ? [p] : [];
+    });
+    for (const p of posts) rod(t, p.at(0), p.at(p.h), 0.13, 4);
+    const [a, b] = posts;
+    // (Where another train goes by between them they do without.)
+    if (!plain && a && b && clear(f.at[0], f.at[2], f.at[1], 2.4)) {
+      const low = Math.min(a.h, b.h);
+      for (let y = storey; y < low - 0.5; y += storey) {
+        rod(t, a.at(y, 0.25), b.at(y, 0.25), 0.1, 3);
+        rod(t, a.at(y - storey), b.at(y), 0.075, 3);
+      }
+      // Along to the one before, storey by storey.
+      const mid = last && [(f.at[0] + last.f.at[0]) / 2, (f.at[2] + last.f.at[2]) / 2];
+      if (last && f.s - last.f.s < 7 && last.posts.length === 2 && clear(mid![0]!, mid![1]!, f.at[1], 2.6))
+        posts.forEach((p, k) => {
+          const q = last!.posts[k]!;
+          for (let y = storey; y < Math.min(p.h, q.h) - 0.5; y += storey) rod(t, q.at(y), p.at(y), 0.085, 3);
+        });
     }
     last = { f, posts };
   }
+}
+
+/** A wooden post: how high it goes, and where it is at a height (`more`: so much further out). */
+interface Post {
+  h: number;
+  at: (y: number, more?: number) => V3;
 }
 
 /** What holds a loop and a corkscrew up: a gate over the top of it that it hangs from, and a post at each side. */
@@ -293,11 +297,7 @@ function station(m: Maker, track: Track, people: boolean): void {
           [e, roof - 0.3, wide],
           [e, roof + 1.15, 0],
         ];
-        outward(t, (o) => {
-          loft(o, [line(p), line(q)]);
-          cap(o, line(p), [-1, 0, 0]);
-          cap(o, line(q), [1, 0, 0]);
-        });
+        solid(t, [line(p), line(q)], [-1, 0, 0], [1, 0, 0]);
       }
     });
   for (const e of [-1, 1])
@@ -349,17 +349,14 @@ function gem(t: Tris, [x, y, z]: V3, r: number): void {
     [[x, y + r, z]],
   ]);
 }
-const shard = (t: Tris, [x, y, z]: V3, r: number): void =>
-  outward(t, (q) => {
-    const [a, b, c, d]: V3[] = [
-      [x + r, y - r * 0.6, z],
-      [x - r * 0.6, y - r * 0.6, z + r],
-      [x - r * 0.6, y - r * 0.6, z - r],
-      [x, y + r, z],
-    ];
-    loft(q, [[a!, b!, c!], [d!]]);
-    cap(q, [a!, b!, c!], [0, -1, 0]);
-  });
+function shard(t: Tris, [x, y, z]: V3, r: number): void {
+  const foot: V3[] = [
+    [x + r, y - r * 0.6, z],
+    [x - r * 0.6, y - r * 0.6, z + r],
+    [x - r * 0.6, y - r * 0.6, z - r],
+  ];
+  solid(t, [foot, [[x, y + r, z]]], [0, -1, 0], null);
+}
 
 /** Every part of a coaster. */
 export function coasterParts(track: Track, look: CoasterLook): Maker {
@@ -398,11 +395,7 @@ export function coasterParts(track: Track, look: CoasterLook): Maker {
           V3[],
           V3[],
         ];
-        outward(t, (q) => {
-          loft(q, [a, b]);
-          cap(q, a, [-f.way[0], -f.way[1], -f.way[2]]);
-          cap(q, b, f.way);
-        });
+        solid(t, [a, b], [-f.way[0], -f.way[1], -f.way[2]], f.way);
       }
     });
   });
@@ -482,19 +475,16 @@ export function coasterParts(track: Track, look: CoasterLook): Maker {
           const [q, r] = [-0.35, 0.35].map((l) =>
             square(0, 0.04, 0.16, 0.14).map(([x, y]) => from(f, x, y, l)),
           ) as [V3[], V3[]];
-          outward(t, (o) => {
-            loft(o, [q, r]);
-            cap(o, q, [-f.way[0], -f.way[1], -f.way[2]]);
-            cap(o, r, f.way);
-          });
+          solid(t, [q, r], [-f.way[0], -f.way[1], -f.way[2]], f.way);
         }
       });
   });
-  // Lamps all along, first on one side and then on the other.
+  // Lamps all along, on both sides.
   const lamps = Math.round(long / 3.8);
   const lamp = (make: (t: Tris, at: V3) => void, each: number) => (t: Tris) => {
     for (let i = 0; i < lamps; i += each)
-      make(t, from(frameAt(track, ((i + 0.5) * long) / lamps), i % 2 ? 0.95 : -0.95, -0.12));
+      for (const side of [-0.95, 0.95])
+        make(t, from(frameAt(track, ((i + 0.5) * long) / lamps), side, -0.12));
   };
   m.only(
     TRI_NEAR,

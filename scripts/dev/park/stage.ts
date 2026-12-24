@@ -11,7 +11,6 @@ import { readRecipe, type Recipe } from '../../../src/models/kit/recipe';
 import { bestSpot, coasterModel } from '../../../src/models/park/coaster';
 import { COASTER_LOOKS } from '../../../src/models/park/looks';
 import { buildHandModel, handmade } from '../../../src/render/assets/handmade';
-import { PALETTES } from '../../../src/render/assets/models';
 import { assets } from '../../../src/render/assets/registry';
 import { ParkTrain } from '../../../src/render/parkTrain';
 import { GameRenderer } from '../../../src/render/renderer';
@@ -62,7 +61,7 @@ export function rides(): Shown[] {
     if (!made.has(id)) made.set(id, coasterModel(id, c.track, COASTER_LOOKS[r.id]!, r));
   }
   handmade.setWar([...made.values()], []);
-  // A coaster stands on the park's grass, not on a paved lot.
+  // A coaster stands on the park's own grass, not on a paved lot.
   for (const r of READY_COASTERS)
     assets.override(`coaster-${r.id}`, () =>
       buildHandModel(made.get(`coaster-${r.id}`)!, {
@@ -71,7 +70,7 @@ export function rides(): Shown[] {
         seed: 0,
         lit: 0.6,
         mirror: false,
-        base: PALETTES.grass,
+        base: null,
         own: ['sign', 'awning'],
       }),
     );
@@ -166,6 +165,11 @@ export async function look(
   const ctl = g.controller;
   own ??= ctl.update.bind(ctl);
   const back = own;
+  const sits = how && 'seat' in how ? how.seat : -1;
+  trains.forEach((t, i) => {
+    t.it.seated = i === sits;
+    t.it.update(t.s);
+  });
   if (!how) {
     ctl.update = back;
     g.camera.up.set(0, 1, 0);
@@ -204,3 +208,11 @@ export async function look(
 /** How high the ground is there. */
 export const ground = async (x: number, z: number): Promise<number> =>
   (await renderer()).world.heightAt(x, z);
+
+/** The field as it was: no ride, no coaster, no train and no path. */
+export async function empty(): Promise<void> {
+  clear();
+  const { world } = await renderer();
+  const removed = [...world.civics.keys()].filter((id) => id >= 9_700_000);
+  world.applyFrame({ tick: world.stats.tick, stats: world.stats, civics: { upserts: [], removed } });
+}

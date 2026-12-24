@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PARK_BUDGETS, READY_COASTERS } from '../../src/data/park';
 import type { BakedModel } from '../../src/models/baked';
@@ -12,8 +13,9 @@ import { coasterModel, coasterParts } from '../../src/models/park/coaster';
 import { COASTER_LOOKS } from '../../src/models/park/looks';
 import { ARMS, trainShapes } from '../../src/models/park/train';
 import { readTurn } from '../../src/models/turns';
+import { ParkTrain, roundAt, WAIT } from '../../src/render/parkTrain';
 import { readyRing, ringFromLine } from '../../src/sim/park/ring';
-import { layTrack, TRACK, type Track } from '../../src/sim/park/track';
+import { layTrack, spotAt, TRACK, TRAIN, type Track } from '../../src/sim/park/track';
 import { drawn } from './parkSection';
 
 /** The theme park's toys (src/models/kit/shelves/park*.ts, src/models/park): closed, on their sites, within budget. */
@@ -63,14 +65,19 @@ function against(q: V3, t: Tris, but: number): boolean {
   return false;
 }
 
-/** Edges of one face alone that neither stand on the ground nor run along or into another face. */
+/**
+ * Two faces that run their edge the same way, one of them inside out; and edges of one face alone that neither stand on the ground nor run along or into another
+ * face.
+ */
 function gaps(all: Tris): string[] {
   const out: string[] = [];
   for (const e of openEdges(all)) {
-    const free = [0.1, 0.5, 0.9].some((f) => {
-      const q = [0, 1, 2].map((c) => e.a[c]! + (e.b[c]! - e.a[c]!) * f) as V3;
-      return q[1] > 0.02 && !against(q, all, e.face);
-    });
+    const free =
+      e.why === 'faces disagree' ||
+      [0.1, 0.5, 0.9].some((f) => {
+        const q = [0, 1, 2].map((c) => e.a[c]! + (e.b[c]! - e.a[c]!) * f) as V3;
+        return q[1] > 0.02 && !against(q, all, e.face);
+      });
     if (free)
       out.push(
         `${e.why} at ${e.a.map((v) => v.toFixed(2)).join(',')} to ${e.b.map((v) => v.toFixed(2)).join(',')}`,
@@ -178,7 +185,6 @@ describe('the rides and stalls', () => {
 
 describe('a coaster drawn along its track', () => {
   const height = (t: Track, i: number) => t.at[i * 3 + 1]!;
-
   it.each(READY_COASTERS.map((r) => [r.name, r] as const))(
     '%s keeps to its budget, near, far and on the skyline',
     (_, r) => {
@@ -194,73 +200,87 @@ describe('a coaster drawn along its track', () => {
     },
   );
 
+  /** The three, one from each line somebody drew, and a bit that goes nowhere yet, as while somebody is at it. */
+  const tracks = [
+    ...READY_COASTERS.map((r) => readyRing(r.ring).track),
+    ...(['oval', 'eight', 'bean'] as const).flatMap((s) => {
+      const l = ringFromLine(drawn(s), 'wild');
+      return l.ring ? [l.coaster.track] : [];
+    }),
+    layTrack({
+      x: 0,
+      y: 1.2,
+      z: 0,
+      turn: 0,
+      pieces: [
+        { p: 'station', l: 16 },
+        { p: 'lift', l: 20, up: 12 },
+      ],
+    }),
+  ];
+
   it('is whole: every part closed and the right way out, whatever the track does', () => {
-    const lines = (['oval', 'eight', 'bean'] as const).map((s) => ringFromLine(drawn(s), 'wild'));
-    const tracks = [
-      ...READY_COASTERS.map((r) => readyRing(r.ring).track),
-      ...lines.flatMap((l) => (l.ring ? [l.coaster.track] : [])),
-      // A bit of track that goes nowhere yet, as it is while somebody is at it.
-      layTrack({
-        x: 0,
-        y: 1.2,
-        z: 0,
-        turn: 0,
-        pieces: [
-          { p: 'station', l: 16 },
-          { p: 'lift', l: 20, up: 12 },
-        ],
-      }),
-    ];
     expect(tracks).toHaveLength(7);
+    // What stands on the platform, or holds the roof up from it, has no lid there.
+    const stands = new Set(['station_post', 'rider_legs']);
+    for (const [i, track] of tracks.entries())
+      for (const style of ['steel', 'wood'] as const)
+        for (const p of coasterParts(track, { style }).parts) {
+          const said = `${i} ${style} ${p.name}`;
+          expect(p.tris.every(Number.isFinite), said).toBe(true);
+          const open = openEdges(p.tris);
+          const bad = open.filter(
+            (e) => e.why === 'faces disagree' || (Math.max(e.a[1], e.b[1]) > 0.02 && !stands.has(p.name)),
+          );
+          expect(bad.slice(0, 2), said).toEqual([]);
+          if (!open.length) expect(volume6(p.tris), said).toBeGreaterThan(0);
+        }
+  });
+
+  it('has no leg, brace or gate where a train goes by', () => {
+    // Close up and from a little way off: on the skyline a leg is a sliver.
     for (const [i, track] of tracks.entries())
       for (const style of ['steel', 'wood'] as const) {
-        const m = coasterParts(track, { style });
-        for (const p of m.parts) {
-          expect(p.tris.every(Number.isFinite)).toBe(true);
-          expect(
-            openEdges(p.tris).filter((e) => Math.max(e.a[1], e.b[1]) > 0.02 && e.why !== 'many faces'),
-            `${i} ${style} ${p.name}`,
-          ).toEqual([]);
-          if (!openEdges(p.tris).length) expect(volume6(p.tris), p.name).toBeGreaterThan(0);
+        const near = new Map<string, number[]>();
+        const key = (x: number, z: number) => `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
+        // Where the riders are, all along.
+        for (let k = 0; k < track.n; k++) {
+          const at = [0, 1, 2].map((c) => track.at[k * 3 + c]! + track.up[k * 3 + c]! * TRACK.body.up);
+          const q = key(at[0]!, at[2]!);
+          near.set(q, [...(near.get(q) ?? []), ...at]);
         }
+        const legs = coasterParts(track, { style }).parts.filter(
+          (p) => p.name === 'leg' && (p.on ?? TRI_NEAR) & (TRI_NEAR | TRI_FAR),
+        );
+        expect(legs.length).toBeGreaterThan(0);
+        let closest = Infinity;
+        let where = '';
+        for (const { tris } of legs)
+          for (let v = 0; v < tris.length; v += 9)
+            for (let e = 0; e < 3; e++) {
+              const [a, b] = [v + e * 3, v + ((e + 1) % 3) * 3];
+              const d = [0, 1, 2].map((c) => tris[b + c]! - tris[a + c]!);
+              const parts = Math.ceil(Math.hypot(...d) / 0.4);
+              for (let q = 0; q <= parts; q++) {
+                const [x, y, z] = d.map((l, c) => tris[a + c]! + (l * q) / (parts || 1)) as [
+                  number,
+                  number,
+                  number,
+                ];
+                for (const dx of [-2, 2])
+                  for (const dz of [-2, 2]) {
+                    const by = near.get(key(x + dx, z + dz)) ?? [];
+                    for (let k = 0; k < by.length; k += 3) {
+                      const away = Math.hypot(by[k]! - x, by[k + 1]! - y, by[k + 2]! - z);
+                      if (away < closest) [closest, where] = [away, `${i} ${style} at ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`]; // prettier-ignore
+                    }
+                  }
+              }
+            }
+        // A car is three quarters of a metre to each side, and people wave.
+        expect(closest, where).toBeGreaterThan(1.2);
       }
-  });
-
-  it('has no leg where a train goes by', () => {
-    for (const r of READY_COASTERS) {
-      const { track } = readyRing(r.ring);
-      const m = coasterParts(track, COASTER_LOOKS[r.id]!);
-      const legs = m.parts
-        .filter((p) => p.name === 'leg' && (p.on ?? TRI_NEAR | TRI_FAR) & TRI_NEAR)
-        .flatMap((p) => p.tris);
-      // Every foot on the ground, against every bit of track that is low enough to run into what stands on it.
-      let feet = 0;
-      for (let v = 0; v < legs.length; v += 3) {
-        if (legs[v + 1]! > 0.01) continue;
-        feet++;
-        for (let i = 0; i < track.n; i += 2) {
-          if (height(track, i) > 4) continue;
-          const d = Math.hypot(track.at[i * 3]! - legs[v]!, track.at[i * 3 + 2]! - legs[v + 2]!);
-          // (Its own track, straight above a short leg, is what it holds up.)
-          if (d < 1.2)
-            expect(
-              underOwn(track, legs[v]!, legs[v + 2]!),
-              `${r.id} at ${legs[v]!.toFixed(1)},${legs[v + 2]!.toFixed(1)}`,
-            ).toBe(true);
-        }
-      }
-      expect(feet).toBeGreaterThan(40);
-    }
-  });
-
-  /** Does all the track over this spot belong to one stretch (nothing passes below another)? */
-  function underOwn(track: Track, x: number, z: number): boolean {
-    const over: number[] = [];
-    for (let i = 0; i < track.n; i++)
-      if (Math.hypot(track.at[i * 3]! - x, track.at[i * 3 + 2]! - z) < 1.2) over.push(track.s[i]!);
-    const apart = (a: number, b: number) => Math.min(Math.abs(a - b), track.length - Math.abs(a - b));
-    return over.every((s) => apart(s, over[0]!) < TRACK.apart);
-  }
+  }, 60_000);
 
   it('has a train of three kinds of car within its budget, and arms that reach the bar', () => {
     for (const look of ['caterpillar', 'dipper', 'noodle'] as const) {
@@ -281,5 +301,76 @@ describe('a coaster drawn along its track', () => {
       expect(hand).toBeLessThan(-0.4);
       expect(ARMS.y + Math.sin(ARMS.up) * -hand).toBeGreaterThan(1.5);
     }
+  });
+});
+
+describe('a train by the city’s clock', () => {
+  const { track, ride } = readyRing(READY_COASTERS[1]!.ring);
+  const all = ride.seconds + WAIT;
+
+  it('waits in its station, goes round, and is there again when the next round begins', () => {
+    expect(roundAt(ride, 0, true, false)).toEqual({ on: null, kept: false });
+    expect(roundAt(ride, WAIT + 5, true, false).on).toBeCloseTo(5, 9);
+    expect(roundAt(ride, all * 7 + WAIT + 5, true, false).on).toBeCloseTo(5, 6);
+    expect(roundAt(ride, all * 3 + 1, true, false).on).toBeNull();
+  });
+
+  it('comes home when the power goes, stays there, and falls in with the clock again', () => {
+    const goes = (from: number, open: (t: number) => boolean, to: number) => {
+      const seen: (number | null)[] = [];
+      let kept = false;
+      for (let t = from; t < to; t += 0.5) {
+        const r = roundAt(ride, t, open(t), kept);
+        kept = r.kept;
+        seen.push(r.on);
+      }
+      return seen;
+    };
+    // Off ten seconds into its round, on again ten seconds into the next but one.
+    const seen = goes(0, (t) => t < WAIT + 10 || t > all * 2 + WAIT + 10, all * 4);
+    const at = (t: number) => seen[Math.round(t / 0.5)];
+    expect(at(WAIT + 20)).not.toBeNull();
+    for (let t = all + 1; t < all * 3; t += 5) expect(at(t), `${t}`).toBeNull();
+    expect(at(Math.ceil(all * 3 + WAIT + 5))).toBeGreaterThan(3);
+  });
+
+  it('has every car on the rails, the front one ahead, and each rider’s arms at their shoulders', () => {
+    const train = new ParkTrain(track, ride, 'dipper');
+    train.run(WAIT + 20, true, 0);
+    const at = train.at(20);
+    // One drawing for all of it, and one for its lamps.
+    expect(train.group.children.length).toBeLessThanOrEqual(2);
+    expect(train.bones).toHaveLength(TRAIN.cars * 2);
+    const off = train.bones.map((bone) => {
+      const p = new Vector3().setFromMatrixPosition(bone.matrixWorld);
+      expect(p.distanceTo(new Vector3(...spotAt(track, at).at))).toBeLessThan(TRAIN.cars * TRAIN.gap);
+      return Math.min(
+        ...Array.from({ length: track.n }, (_, k) =>
+          Math.hypot(p.x - track.at[k * 3]!, p.y - track.at[k * 3 + 1]!, p.z - track.at[k * 3 + 2]!),
+        ),
+      );
+    });
+    for (const [i, d] of off.entries()) {
+      expect(d).toBeLessThan(i < TRAIN.cars ? 0.4 : 1.4);
+      if (i >= TRAIN.cars) expect(d).toBeGreaterThan(0.8);
+    }
+    const [eye, look, up] = [new Vector3(), new Vector3(), new Vector3()];
+    train.front(at, eye, look, up);
+    // Whoever sits in front looks along the track, over it and not under it.
+    const nose = spotAt(track, at + ((TRAIN.cars - 1) / 2) * TRAIN.gap);
+    expect(
+      look
+        .clone()
+        .sub(eye)
+        .normalize()
+        .dot(new Vector3(...nose.way)),
+    ).toBeGreaterThan(0.7);
+    expect(
+      eye
+        .clone()
+        .sub(new Vector3(...nose.at))
+        .dot(up),
+    ).toBeGreaterThan(1.2);
+    train.dispose();
   });
 });

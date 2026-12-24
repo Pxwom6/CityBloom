@@ -1,8 +1,8 @@
 import type { Colour } from '../kit/colours';
 import { linear } from '../kit/colours';
 import { nearer } from '../kit/drawing';
-import { box, cap, loft, softRect, type Tris, type V3 } from '../kit/geometry';
-import { ball, folk, outward, put, rod, SHIRTS } from '../kit/parkToys';
+import { box, cap, softRect, type Tris, type V3 } from '../kit/geometry';
+import { ball, folk, put, rod, SHIRTS, solid } from '../kit/parkToys';
 import { Maker, type KitPart } from '../kit/piece';
 import { colourOf, finish } from '../kit/recipe';
 import { sin } from '../maths';
@@ -31,23 +31,20 @@ export const TRAIN_PAINT: Record<TrainLook, Partial<Record<Role, Colour>>> = {
 
 const ring = (w: number, l: number, y: number, z = 0, soft = 0.3): V3[] =>
   softRect(w, l, Math.min(w, l) * soft, 1).map(([x, q]) => [x, y, q + z]);
-const solid =
+const tub =
   (rings: V3[][]) =>
-  (t: Tris): void =>
-    outward(t, (q) => {
-      loft(q, rings);
-      cap(q, rings[0]!, [0, -1, 0]);
-      cap(q, rings[rings.length - 1]!, [0, 1, 0]);
-    });
+  (t: Tris): void => {
+    solid(t, rings, [0, -1, 0], [0, 1, 0]);
+  };
 
 /** What every car has: wheels, a tub, a seat back, a bar and the two in it. */
 function car(m: Maker, skin: Role, trim: Role, seed: number): void {
   m.part('car_wheel', 'metal', (t) => box(t, -0.72, 0.72, -0.12, 0.2, -0.85, 0.85));
-  m.part('car', skin, solid([ring(1.3, 2.1, 0.12), ring(1.56, 2.34, 0.42), ring(1.6, 2.36, 0.9)]));
-  m.part('car_trim', trim, solid([ring(1.62, 2.38, 0.84), ring(1.72, 2.48, 0.92), ring(1.62, 2.38, 1.0)]));
+  m.part('car', skin, tub([ring(1.3, 2.1, 0.12), ring(1.56, 2.34, 0.42), ring(1.6, 2.36, 0.9)]));
+  m.part('car_trim', trim, tub([ring(1.62, 2.38, 0.84), ring(1.72, 2.48, 0.92), ring(1.62, 2.38, 1.0)]));
   // What they sit in: dark, just under the rim.
   m.part('car_in', 'metal', (t) => cap(t, ring(1.36, 1.7, 1.02, 0.1), [0, 1, 0]));
-  m.part('car_seat', skin, solid([ring(1.4, 0.3, 0.9, 0.92), ring(1.3, 0.24, 1.62, 1.0)]));
+  m.part('car_seat', skin, tub([ring(1.4, 0.3, 0.9, 0.92), ring(1.3, 0.24, 1.62, 1.0)]));
   nearer(m, 'car_bar', trim, (t) => rod(t, [-0.72, 1.12, -0.28], [0.72, 1.12, -0.28], 0.06, 5));
   folk(
     m,
@@ -117,7 +114,7 @@ function build(look: TrainLook, kind: CarKind, seed: number): KitPart[] {
       m.part(
         'nose',
         'accent',
-        solid([ring(1.2, 0.7, 0.14, -1.3), ring(1.46, 1.1, 0.5, -1.36), ring(1.3, 0.7, 0.98, -1.2)]),
+        tub([ring(1.2, 0.7, 0.14, -1.3), ring(1.46, 1.1, 0.5, -1.36), ring(1.3, 0.7, 0.98, -1.2)]),
       );
       nearer(m, 'nose_ring', 'sign', (t) =>
         put(t, [0, 0.62, -1.92], 0, (q) => ball(q, [0, 0, 0], 0.34, 10, 0.34)),
@@ -150,7 +147,7 @@ function build(look: TrainLook, kind: CarKind, seed: number): KitPart[] {
       m.part(
         'nose',
         'accent',
-        solid([ring(0.9, 0.5, 0.2, -1.3), ring(1.5, 1.2, 0.62, -1.3), ring(1.58, 1.4, 1.0, -1.2)]),
+        tub([ring(0.9, 0.5, 0.2, -1.3), ring(1.5, 1.2, 0.62, -1.3), ring(1.58, 1.4, 1.0, -1.2)]),
       );
       face(m, 0.86, -1.86, 0.95);
       nearer(m, 'chopstick', 'awning', (t) => {

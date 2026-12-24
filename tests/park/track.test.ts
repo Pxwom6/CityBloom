@@ -60,7 +60,7 @@ const EACH: Record<PieceKind, TrackPiece[]> = {
   ],
   hill: [
     { p: 'hill', l: 36, h: 9 },
-    { p: 'hill', l: 9, h: 3 },
+    { p: 'hill', l: 10.5, h: 3 },
   ],
   loop: [
     { p: 'loop', r: 6 },

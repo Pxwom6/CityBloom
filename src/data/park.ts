@@ -23,7 +23,7 @@ export const READY_COASTERS: readonly ReadyCoaster[] = [
     name: 'The Hungry Caterpillar',
     mood: 'gentle',
     w: 72,
-    d: 40,
+    d: 44,
     ring: {
       corners: [
         { x: -30, z: -16, r: 10 },
@@ -83,7 +83,7 @@ export const READY_COASTERS: readonly ReadyCoaster[] = [
     id: 'noodle',
     name: 'The Mighty Noodle',
     mood: 'wild',
-    w: 132,
+    w: 136,
     d: 100,
     ring: {
       corners: [

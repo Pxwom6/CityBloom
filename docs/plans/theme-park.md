@@ -50,7 +50,7 @@ bottom; drag one out on to the grass (it hangs a thumb's height above the finger
 and then tap a place; then ✓, turn, or ✗ beside it. **Paths** are drawn with a finger, 4 m wide, and a ride within 12 m
 of one joins it by itself, so that nobody has to learn what an entrance is.
 
-**The park itself:** tap *Theme park* in the Build sheet, then a road: the gate goes there with a field of 64 × 64 m
+**The park itself:** tap *Theme park* in the Build sheet, then a road: the gate goes there with a field of 96 × 80 m
 behind it, enough for four rides and the small coaster. Make it bigger by painting, as a district or a beach is painted
 (16 m squares, at most 288 of them: 270 × 270 m). A fence goes round by itself. One park to a city: one gate, one price
 and one crowd are easier to understand than three.
@@ -144,7 +144,9 @@ opens a newer save drops a key it doesn't know, which is what the beach did.
 
 The trains run on the city's display clock and the ride's own timetable (`placeAt(track, ride, seconds)`), so friends see
 the same train at the same place and not one message is sent for it. A paused city stops them, in the air if need be.
-Rides are `power` turns: shut or without power they stand still, and stand without people (`riders: false`).
+Rides are `power` turns, so shut or without power they wind down to a stand in six seconds, as every machine in the city
+does, and stand without people (`riders: false`). A coaster lets its train come home first and keeps it in the station; when
+it opens again the train sets out with the clock's next round, so it is at the same place on every screen (`roundAt`).
 
 **Cost in the sim:** a coaster is laid and checked when it changes and when a city loads, and never again: 0.5 to 1.2 ms on this Mac while it was busy.
 The hourly sums are a few dozen multiplications.
@@ -190,13 +192,39 @@ two loops and a dive under its own first climb).
 - **A loop steps 3.2 m aside** as it goes round, so that it clears itself; its run sets off a little askew to make up for it.
 - **Hills are as long as the train is fast there:** riders are lifted off the seat, and not thrown or flattened.
 - **Bends lean by the speed they are taken at**, eased in five metres before; flat where the train only creeps.
+- **Brakes are strong** (a bit over a weight, as no real ride's are): eight metres stop anything a drawn line can make. With
+  gentler ones half the lines drawn "came home too fast", which is no mistake a player could see coming.
+- **A line is read four ways, closely to freely,** and dressed in some fifty for each; the best that runs is kept. An oval
+  the size of a football pitch is 2.8 gentle, 5.6 classic and 8 wild with three loops (15 to 160 ms, in a worker).
+- **Without power a train comes home first** and waits, so nobody ever hangs upside down in a blackout.
 - **No ride is scary.** The ghost house smiles, has a tongue for a carpet, and is toured in bathtubs.
 - **The sunflower wheel is a third of the landmark wheel's size** and nothing like it: flower pots for cabins, and a face
   that looks at you whatever goes round it.
 
 ### What it costs to draw
 
-_Measured: see the table at the end._
+Triangles close up, from afar and on the skyline (`PARK_BUDGETS` in `src/data/park.ts` holds them to it, with a test):
+
+| | Near | Far | Skyline |
+| --- | --- | --- | --- |
+| Teacups, carousel, dodgems, sunflower wheel | 3,786, 3,464, 3,292, 3,008 | 2,180, 1,948, 1,483, 1,752 | 410, 154, 112, 164 |
+| Ghost house, swing ship, drop tower, helter-skelter | 2,322, 1,744, 1,690, 1,636 | 1,314, 817, 978, 700 | 254, 208, 176, 118 |
+| Queue, gate, stalls, bench and lamp | 1,772, 1,426, about 720, 414 | 312, 718, 290 to 540, 46 | 0, 156, 70 to 160, 0 |
+| The Hungry Caterpillar, 170 m | @cat |
+| Grandad's Dipper, 505 m | @dip |
+| The Mighty Noodle, 634 m | @noo |
+| A train of five cars with ten people | 2,400 to 3,700 | 960 | none |
+
+Rides and coasters are drawn as the city's buildings are, many to a call, so they add triangles and hardly any calls. A train
+is @calls calls of its own (front, middle and back car, their lamps, and the arms): one mesh for all of it is the first
+thing to save if a park is dear on a phone, and far away its cars are a third as many triangles.
+
+**A whole park** (three coasters, eight rides, three stalls, gate, queues, benches) against the same field without it:
+
+@scene
+
+Making a coaster's model takes 20 to 40 ms and packing it 50 to 100 (on this Mac, busy): in a worker, once, when it is built
+or a city loads. While somebody bends one, only the rails and legs are drawn again.
 
 ## 8. The order
 

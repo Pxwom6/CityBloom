@@ -73,11 +73,12 @@ const STEEP = { lift: 1.3, drop: 1.06, hill: 2.3 } as const;
 
 /**
  * How long a hill must be to be taken at a speed (its square, at the foot): long enough that nobody is pressed flat at
- * the bottom or thrown out at the top, a little lifted off the seat being the point of it.
+ * the bottom or thrown out at the top, a little lifted off the seat being the point of it. (And never so short that the
+ * cars would ride over it like a seesaw.)
  */
 function hillFor(h: number, v2: number): number {
   const over = Math.max(9, v2 - 2 * TRAIN.g * h);
-  const round = Math.max(over / 7.2, v2 / 13);
+  const round = Math.max(over / 7.2, v2 / 13, 7.5);
   return 2 * Math.sqrt(Math.max(0, 2 * h * round - h * h));
 }
 
@@ -539,7 +540,7 @@ export function ringFromLine(
   let why: string | null = null;
   let drawn = false;
   // Close to the line, and more freely: long runs make better hills, and a thumb is no ruler.
-  for (const loose of [5, 8, 12]) {
+  for (const loose of [5, 8, 12, 16]) {
     const corners = cornersOf(line, loose);
     if (!corners) continue;
     drawn = true;
@@ -576,10 +577,12 @@ export function ringFromLine(
               bumps ||= coaster.wrong.some((w) => w.kind === 'self');
               continue;
             }
-            const { score, wobble } = coaster.thrill;
-            // A gentle one is as good as it is near to gentle, and doesn't wobble.
+            const { score, wobble, facts } = coaster.thrill;
+            // A gentle one is as good as it is near to gentle, and doesn't wobble; a wild one stands on its head.
             const good =
-              mood === 'gentle' ? 10 - Math.abs(want.best - score) - wobble : score - wobble * 0.12;
+              mood === 'gentle'
+                ? 10 - Math.abs(want.best - score) - wobble
+                : score - wobble * 0.12 + (want.wild && facts.over ? 1 : 0);
             const worth = good - loose * 0.05;
             found = true;
             if (!best || worth > best.worth) best = { ring, coaster, worth };
@@ -598,7 +601,7 @@ export function ringFromLine(
     const easy = eased(best.ring);
     const coaster = readyRing(easy, site);
     const { score, wobble } = best.coaster.thrill;
-    if (!coaster.say && coaster.thrill.score > score - 0.4 && coaster.thrill.wobble < wobble + 0.5)
+    if (!coaster.say && coaster.thrill.score > score - 0.15 && coaster.thrill.wobble < wobble + 0.5)
       return { ring: easy, coaster };
     return { ring: best.ring, coaster: best.coaster };
   }

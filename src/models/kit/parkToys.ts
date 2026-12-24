@@ -48,6 +48,26 @@ export function rod(t: Tris, a: V3, b: V3, r: number, n = 4, to = r): void {
   cap(t, q, d);
 }
 
+/**
+ * Skin over rings of points and a lid on each end, looking the way it says (`null`: none, it sits on something). The
+ * rings may run either way round: the skin is made to look out as the lids do.
+ */
+export function solid(t: Tris, rings: readonly V3[][], first: V3 | null, last: V3 | null): void {
+  const [r, look, out] = first ? [rings[0]!, first, -1] : [rings[rings.length - 1]!, last!, 1];
+  // Which way the ring runs: its area, as a way to look.
+  const n: V3 = [0, 0, 0];
+  r.forEach((p, i) => {
+    const q = r[(i + 1) % r.length]!;
+    n[0] += (p[1] - q[1]) * (p[2] + q[2]);
+    n[1] += (p[2] - q[2]) * (p[0] + q[0]);
+    n[2] += (p[0] - q[0]) * (p[1] + q[1]);
+  });
+  const right = (n[0] * look[0] + n[1] * look[1] + n[2] * look[2]) * out > 0;
+  loft(t, right ? rings : rings.map((q) => [...q].reverse()));
+  if (first) cap(t, r, first);
+  if (last) cap(t, rings[rings.length - 1]!, last);
+}
+
 /** Something closed, made whichever way round came easiest and turned to face outwards. */
 export function outward(t: Tris, make: (t: Tris) => void): void {
   const own: Tris = [];
@@ -216,9 +236,7 @@ export function folk(m: Maker, list: readonly Folk[]): void {
     place(into('rider_shirt', f.shirt), (t) => {
       const ring = (w: number, d: number, h: number): V3[] => rect(w, d).map(([x, z]) => [x, y + h, z]);
       const [low, high] = [ring(0.42, 0.28, 0), ring(0.52, 0.32, 0.6)];
-      loft(t, [low, high]);
-      cap(t, low, [0, -1, 0]);
-      cap(t, high, [0, 1, 0]);
+      solid(t, [low, high], [0, -1, 0], [0, 1, 0]);
     });
     place(into('rider_skin', skin), (t) => {
       lathe(

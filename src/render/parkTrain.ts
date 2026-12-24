@@ -1,11 +1,14 @@
 import {
+  Bone,
   BufferAttribute,
   BufferGeometry,
+  DetachedBindMode,
   Group,
-  InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  Skeleton,
+  SkinnedMesh,
   Vector3,
 } from 'three';
 import { ARMS, trainShapes, type CarKind, type Coloured, type TrainLook } from '../models/park/train';
@@ -17,21 +20,65 @@ import { along, placeAt, spotAt, TRAIN, type Ride, type Track } from '../sim/par
  * brakes and in the station. Drawing only. Not in the game yet: the park's pictures bring it along.
  */
 
-/** Where the camera sits at the front: over the rails, back from the front car's middle, and how far ahead it looks (m). */
-export const FRONT = { up: 1.72, back: -0.15, ahead: 9 } as const;
+/**
+ * Where the camera sits at the front: over the rails (higher behind the caterpillar's big head), back from the front
+ * car's middle, and how far ahead it looks (m).
+ */
+export const FRONT = { up: { caterpillar: 2.3, dipper: 1.72, noodle: 1.8 }, back: -0.15, ahead: 9 } as const;
 
 const KINDS: readonly CarKind[] = Array.from({ length: TRAIN.cars }, (_, i) =>
   i === 0 ? 'front' : i === TRAIN.cars - 1 ? 'back' : 'middle',
 );
 
-function geometry(c: Coloured, lamps: boolean): BufferGeometry | null {
-  const [a, b] = lamps ? [c.lamps, c.at.length / 3] : [0, c.lamps];
-  if (a >= b) return null;
+/** Shapes in one mesh, each moved by a bone of its own: their corners that are lamps, or those that aren't. */
+function geometry(
+  shapes: readonly { shape: Coloured; bone: number }[],
+  lamps: boolean,
+): BufferGeometry | null {
+  const part = ({ shape: c }: { shape: Coloured }) =>
+    lamps ? [c.lamps, c.at.length / 3] : ([0, c.lamps] as const);
+  const count = shapes.reduce((n, q) => n + part(q)[1]! - part(q)[0]!, 0);
+  if (!count) return null;
+  const at = new Float32Array(count * 3);
+  const colour = new Float32Array(count * 3);
+  const bone = new Uint8Array(count * 4);
+  const whole = new Uint8Array(count * 4);
+  let n = 0;
+  for (const q of shapes) {
+    const [a, b] = part(q);
+    at.set(q.shape.at.subarray(a! * 3, b! * 3), n * 3);
+    colour.set(q.shape.colour.subarray(a! * 3, b! * 3), n * 3);
+    for (let i = a!; i < b!; i++, n++) [bone[n * 4], whole[n * 4]] = [q.bone, 255];
+  }
   const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(c.at.slice(a * 3, b * 3), 3));
-  g.setAttribute('color', new BufferAttribute(c.colour.slice(a * 3, b * 3), 3));
+  g.setAttribute('position', new BufferAttribute(at, 3));
+  g.setAttribute('color', new BufferAttribute(colour, 3));
+  g.setAttribute('skinIndex', new BufferAttribute(bone, 4));
+  g.setAttribute('skinWeight', new BufferAttribute(whole, 4, true));
   g.computeVertexNormals();
   return g;
+}
+
+/** How long a train stands in its station while people get off and on (s). */
+export const WAIT = 11;
+
+/**
+ * Where a train is by the city's clock (`t`, seconds): the seconds into its round, or null while it stands in its
+ * station. A coaster that is shut, or has no power, lets its train come home first and keeps it there; when it opens
+ * again the train sets out with the next round of the clock, so everybody in a shared city sees it at the same place.
+ */
+export function roundAt(
+  ride: Ride,
+  t: number,
+  open: boolean,
+  kept: boolean,
+): { on: number | null; kept: boolean } {
+  const all = ride.seconds + WAIT;
+  const q = ((t % all) + all) % all;
+  const on = q < WAIT ? null : q - WAIT;
+  // (It is only ever kept, and let go, in the station.)
+  const stays = on === null ? !open : kept;
+  return { on: stays ? null : on, kept: stays };
 }
 
 const RIGHT = new Vector3();
@@ -64,40 +111,42 @@ export function armsUp(track: Track, s: number): number {
 
 export class ParkTrain {
   readonly group = new Group();
-  private cars: { mesh: InstancedMesh; which: number[] }[] = [];
-  private arms: InstancedMesh;
+  /** Where each car is, and then each row's arms: one drawing for the whole train, and one for its lamps. */
+  readonly bones = Array.from({ length: KINDS.length * 2 }, () => new Bone());
+  private skeleton = new Skeleton(
+    this.bones,
+    this.bones.map(() => new Matrix4()),
+  );
   private raised = KINDS.map(() => 0);
+  private kept = false;
+  /** Somebody looks out of the front seat: whoever sits there isn't drawn waving into their eyes. */
+  seated = false;
   private lit = new MeshLambertMaterial({ vertexColors: true });
   private lamp = new MeshBasicMaterial({ vertexColors: true });
-  private m = new Matrix4();
-  private arm = new Matrix4();
 
   constructor(
     readonly track: Track,
     readonly ride: Ride,
-    look: TrainLook,
+    private look: TrainLook,
     far = false,
   ) {
-    const shapes = trainShapes(look);
-    for (const kind of ['front', 'middle', 'back'] as const) {
-      const which = KINDS.flatMap((k, i) => (k === kind ? [i] : []));
-      const shape = shapes.cars[kind][far ? 'far' : 'near'];
-      for (const lamps of [false, true]) {
-        const g = geometry(shape, lamps);
-        if (g) this.cars.push({ mesh: this.add(g, lamps ? this.lamp : this.lit, which.length), which });
-      }
+    const { cars, arms } = trainShapes(look);
+    const shapes = KINDS.map((k, bone) => ({ shape: cars[k][far ? 'far' : 'near'], bone }));
+    if (!far) KINDS.forEach((_, i) => shapes.push({ shape: arms, bone: KINDS.length + i }));
+    for (const [lamps, mat] of [
+      [false, this.lit],
+      [true, this.lamp],
+    ] as const) {
+      const g = geometry(shapes, lamps);
+      if (!g) continue;
+      const mesh = new SkinnedMesh(g, mat);
+      mesh.bindMode = DetachedBindMode;
+      mesh.bind(this.skeleton, new Matrix4());
+      // (It goes all over the park: never looked for in one place.)
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = !lamps;
+      this.group.add(mesh);
     }
-    this.arms = this.add(geometry(shapes.arms, false)!, this.lit, KINDS.length);
-    this.arms.visible = !far;
-  }
-
-  private add(g: BufferGeometry, mat: MeshLambertMaterial | MeshBasicMaterial, n: number): InstancedMesh {
-    const mesh = new InstancedMesh(g, mat, n);
-    // (It goes all over the park: never looked for in one place.)
-    mesh.frustumCulled = false;
-    mesh.castShadow = mesh.receiveShadow = mat === this.lit;
-    this.group.add(mesh);
-    return mesh;
   }
 
   /** Metres along the track of the train's middle, `t` seconds after it set out. */
@@ -105,24 +154,28 @@ export class ParkTrain {
     return placeAt(this.track, this.ride, t);
   }
 
+  /** Puts it where the city's clock says (seconds), its coaster open and with power or not; `dt` since the last time. */
+  run(clock: number, open: boolean, dt: number): void {
+    const { on, kept } = roundAt(this.ride, clock, open, this.kept);
+    this.kept = kept;
+    this.update(this.at(on ?? 0), dt, clock);
+  }
+
   /** Puts every car where it is with the train's middle `s` metres along; `dt` since the last time (0: at once). */
   update(s: number, dt = 0, time = 0): void {
-    const place = (i: number) => along(this.track, s + ((KINDS.length - 1) / 2 - i) * TRAIN.gap);
-    for (const { mesh, which } of this.cars) {
-      which.forEach((i, k) => mesh.setMatrixAt(k, carMatrix(this.track, place(i), this.m)));
-      mesh.instanceMatrix.needsUpdate = true;
-    }
     for (let i = 0; i < KINDS.length; i++) {
-      const want = armsUp(this.track, place(i));
+      const at = along(this.track, s + ((KINDS.length - 1) / 2 - i) * TRAIN.gap);
+      const car = carMatrix(this.track, at, this.bones[i]!.matrixWorld);
+      const want = armsUp(this.track, at);
       this.raised[i] = dt ? this.raised[i]! + (want - this.raised[i]!) * Math.min(1, dt * 7) : want;
       const up = this.raised[i]!;
       // In the air they wave a little, no two rows alike.
       const a = up * (ARMS.up + Math.sin(time * 9 + i * 2.1) * 0.13);
-      carMatrix(this.track, place(i), this.m);
-      this.arm.makeRotationX(a).setPosition(0, ARMS.y, ARMS.z);
-      this.arms.setMatrixAt(i, this.m.multiply(this.arm));
+      const arms = this.bones[KINDS.length + i]!.matrixWorld;
+      if (!i && this.seated) arms.makeScale(0, 0, 0);
+      else arms.makeRotationX(a).setPosition(0, ARMS.y, ARMS.z);
+      arms.premultiply(car);
     }
-    this.arms.instanceMatrix.needsUpdate = true;
   }
 
   /** The eyes of whoever sits at the front, and where they look, with the train's middle `s` metres along. */
@@ -130,15 +183,14 @@ export class ParkTrain {
     const at = along(this.track, s + ((KINDS.length - 1) / 2) * TRAIN.gap + FRONT.back);
     const p = spotAt(this.track, at);
     const q = spotAt(this.track, at + FRONT.ahead);
-    eye.set(...p.at).addScaledVector(up.set(...p.up), FRONT.up);
-    look.set(...q.at).addScaledVector(AT.set(...q.up), FRONT.up * 0.75);
+    const high = FRONT.up[this.look];
+    eye.set(...p.at).addScaledVector(up.set(...p.up), high);
+    look.set(...q.at).addScaledVector(AT.set(...q.up), high * 0.75);
   }
 
   dispose(): void {
-    for (const c of [...this.cars, { mesh: this.arms }]) {
-      c.mesh.geometry.dispose();
-      c.mesh.dispose();
-    }
+    for (const mesh of this.group.children as SkinnedMesh[]) mesh.geometry.dispose();
+    this.skeleton.dispose();
     this.lit.dispose();
     this.lamp.dispose();
     this.group.removeFromParent();

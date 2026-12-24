@@ -1,7 +1,7 @@
 import { cos, sin } from '../../maths';
 import type { Role } from '../../roles';
 import { drawn, nearer, turnsFor } from '../drawing';
-import { box, cap, lathe, loft, prismY, quad, type P2, type Tris, type V3 } from '../geometry';
+import { box, lathe, loft, prismY, type P2, type Tris, type V3 } from '../geometry';
 import {
   add,
   ball,
@@ -13,6 +13,7 @@ import {
   put,
   RIDERS,
   rod,
+  solid,
   SECOND,
   SHIRTS,
   sides,
@@ -55,9 +56,7 @@ function horse(m: Maker, at: V3, yaw: number, saddle: Role, mane: Role, rider: R
       ring(-0.4, 0, 0.27, 0.33),
       ring(-0.68, 0.1, 0.16, 0.22),
     ];
-    loft(t, body);
-    cap(t, body[0]!, [0, 0, 1]);
-    cap(t, body[3]!, [0, 0, -1]);
+    solid(t, body, [0, 0, 1], [0, 0, -1]);
     rod(t, [0, 0.05, -0.5], [0, 0.78, -0.86], 0.2, 5, 0.15);
     rod(t, [0, 0.86, -0.72], [0, 0.62, -1.28], 0.17, 5, 0.1);
     for (const [x, z, bend] of [
@@ -81,9 +80,7 @@ function horse(m: Maker, at: V3, yaw: number, saddle: Role, mane: Role, rider: R
       [-0.34, -0.22, z],
     ];
     const [a, b] = [ring(0.3), ring(-0.22)];
-    loft(t, [a, b]);
-    cap(t, a, [0, 0, 1]);
-    cap(t, b, [0, 0, -1]);
+    solid(t, [a, b], [0, 0, 1], [0, 0, -1]);
   });
   if (rider)
     folk(m, [
@@ -212,12 +209,7 @@ export const carousel = piece({
             const mid = ((i + 1) * TURN) / n;
             const way: V3 = [cos(mid), 0, sin(mid)];
             const [f, b] = [face(r + 0.52), face(r + 0.4)];
-            cap(t, f, way);
-            cap(t, b, [-way[0], 0, -way[2]]);
-            for (let k = 0; k < 5; k++) {
-              const j = (k + 1) % 5;
-              quad(t, f[j]!, f[k]!, b[k]!, b[j]!);
-            }
+            solid(t, [f, b], way, [-way[0], 0, -way[2]]);
           }
         });
       bulbs(
@@ -531,9 +523,7 @@ export const ship = piece({
       m.part('ship_hull', o.skin, (t) => {
         const ribs = us.map((u) => rib(u, 1, 0));
         // (Its deck is sunk in: closed at the rail by the seats' floor.)
-        loft(t, ribs.map((q) => [...q].reverse()).reverse());
-        cap(t, ribs[0]!, [-1, 0, 0]);
-        cap(t, ribs[6]!, [1, 0, 0]);
+        solid(t, ribs, [-1, 0, 0], [1, 0, 0]);
       });
       nearer(m, 'ship_stripe', o.second, (t) => {
         const ribs = us.map((u) => {
@@ -546,13 +536,8 @@ export const ship = piece({
           ] as V3[];
         });
         for (const s of [1, -1]) {
-          const side = ribs.map((q) => {
-            const p = q.map(([x, y, z]): V3 => [x, y, z * s]);
-            return s > 0 ? p : p.reverse();
-          });
-          loft(t, side.map((q) => [...q].reverse()).reverse());
-          cap(t, side[0]!, [-1, 0, 0]);
-          cap(t, side[6]!, [1, 0, 0]);
+          const side = ribs.map((q) => q.map(([x, y, z]): V3 => [x, y, z * s]));
+          solid(t, side, [-1, 0, 0], [1, 0, 0]);
         }
       });
       // Two arms to the axle on each side, with a ring of lamps where they meet.

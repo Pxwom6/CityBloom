@@ -15,6 +15,7 @@ import {
   put,
   RIDERS,
   rod,
+  solid,
   SECOND,
   SHIRTS,
   star,
@@ -246,31 +247,20 @@ export const slide = piece({
 function bumper(m: Maker, skin: Role, up: number, driver: Folk | null): void {
   const ring = (w: number, l: number, y: number, z = 0): V3[] =>
     softRect(w, l, Math.min(w, l) * 0.42, 1).map(([x, q]) => [x, y, q + z]);
-  const solid = (rings: V3[][]) => (t: Tris) =>
-    outward(t, (q) => {
-      loft(q, rings);
-      cap(q, rings[0]!, [0, -1, 0]);
-      cap(q, rings[rings.length - 1]!, [0, 1, 0]);
-    });
-  m.part(
-    'car_rubber',
-    'metal',
-    solid([ring(1.45, 2.05, 0.08), ring(1.6, 2.2, 0.24), ring(1.45, 2.05, 0.42)]),
-  );
-  m.part('car', skin, solid([ring(1.3, 1.9, 0.4), ring(1.24, 1.8, 0.66), ring(0.9, 0.9, 0.86, -0.4)]));
-  nearer(m, 'car_stripe', 'trim', (t) =>
-    outward(t, (q) => {
-      const line = (x: number): V3[] => [
-        [x, 0.66, -0.94],
-        [x, 0.9, -0.82],
-        [x, 0.92, -0.02],
-        [x, 0.6, -0.02],
-      ];
-      loft(q, [line(-0.13), line(0.13)]);
-      cap(q, line(-0.13), [-1, 0, 0]);
-      cap(q, line(0.13), [1, 0, 0]);
-    }),
-  );
+  const tub = (rings: V3[][]) => (t: Tris) => {
+    solid(t, rings, [0, -1, 0], [0, 1, 0]);
+  };
+  m.part('car_rubber', 'metal', tub([ring(1.45, 2.05, 0.08), ring(1.6, 2.2, 0.24), ring(1.45, 2.05, 0.42)]));
+  m.part('car', skin, tub([ring(1.3, 1.9, 0.4), ring(1.24, 1.8, 0.66), ring(0.9, 0.9, 0.86, -0.4)]));
+  nearer(m, 'car_stripe', 'trim', (t) => {
+    const line = (x: number): V3[] => [
+      [x, 0.66, -0.94],
+      [x, 0.9, -0.82],
+      [x, 0.92, -0.02],
+      [x, 0.6, -0.02],
+    ];
+    solid(t, [line(-0.13), line(0.13)], [-1, 0, 0], [1, 0, 0]);
+  });
   nearer(m, 'car_seat', skin, (t) => box(t, -0.5, 0.5, 0.6, 1.25, 0.62, 0.84));
   bulbs(
     m,
@@ -333,16 +323,13 @@ export const dodgems = piece({
           [a, up + 0.62],
         ];
         if (along === 'x') prismZ(t, face, at - 0.12, at + 0.12);
-        else
-          outward(t, (q) => {
-            const [f, g] = [at - 0.12, at + 0.12].map((x) => face.map(([z, y]): V3 => [x, y, z])) as [
-              V3[],
-              V3[],
-            ];
-            loft(q, [f, g]);
-            cap(q, f, [-1, 0, 0]);
-            cap(q, g, [1, 0, 0]);
-          });
+        else {
+          const [f, g] = [at - 0.12, at + 0.12].map((x) => face.map(([z, y]): V3 => [x, y, z])) as [
+            V3[],
+            V3[],
+          ];
+          solid(t, [f, g], [-1, 0, 0], [1, 0, 0]);
+        }
       }
     };
     for (const k of [0, 1])
@@ -383,23 +370,19 @@ export const dodgems = piece({
     });
     for (const s of [-1, 1])
       m.at({ at: [s * 2.5, up + 1.2, -z1 + 0.1] }, () =>
-        nearer(m, 'ride_sign_car', s < 0 ? 'door' : 'frame', (t) =>
-          outward(t, (q) => {
-            const side: P2[] = [
-              [-s * 1.5, 0],
-              [-s * 1.45, 0.5],
-              [-s * 0.6, 0.75],
-              [0, 0.72],
-              [s * 0.3, 1.2],
-              [s * 0.7, 1.2],
-              [s * 0.7, 0],
-            ];
-            const [f, g] = [-0.16, 0.16].map((z) => side.map(([x, y]): V3 => [x, y, z])) as [V3[], V3[]];
-            loft(q, [f, g]);
-            cap(q, f, [0, 0, -1]);
-            cap(q, g, [0, 0, 1]);
-          }),
-        ),
+        nearer(m, 'ride_sign_car', s < 0 ? 'door' : 'frame', (t) => {
+          const side: P2[] = [
+            [-s * 1.5, 0],
+            [-s * 1.45, 0.5],
+            [-s * 0.6, 0.75],
+            [0, 0.72],
+            [s * 0.3, 1.2],
+            [s * 0.7, 1.2],
+            [s * 0.7, 0],
+          ];
+          const [f, g] = [-0.16, 0.16].map((z) => side.map(([x, y]): V3 => [x, y, z])) as [V3[], V3[]];
+          solid(t, [f, g], [0, 0, -1], [0, 0, 1]);
+        }),
       );
     // Five rings of two, every other one the other way round; each car wags as it goes.
     const rings: P2[] = [
@@ -606,11 +589,7 @@ export const flower = piece({
               const a = ((i + 0.5) * TURN) / 14;
               return [cos(a) * R, sin(a) * R, d];
             });
-          outward(q, (u) => {
-            loft(u, [disc(r * 0.36, 0.34), disc(r * 0.38, 0), disc(r * 0.3, -0.26)]);
-            cap(u, disc(r * 0.36, 0.34), [0, 0, 1]);
-            cap(u, disc(r * 0.3, -0.26), [0, 0, -1]);
-          });
+          solid(q, [disc(r * 0.36, 0.34), disc(r * 0.38, 0), disc(r * 0.3, -0.26)], [0, 0, 1], [0, 0, -1]);
         }),
       );
       nearer(m, 'ride_smile', 'trim', (t) =>
@@ -645,12 +624,9 @@ export const haunted = piece({
     const d = 6.6;
     const ring = (x: number, y: number, a: number, b: number, z = 0, tip = 0): V3[] =>
       rect(a, b).map(([p, q]): V3 => [p + x, y + (tip * p) / a, q + z]);
-    const stack = (t: Tris, rings: V3[][], open = false) =>
-      outward(t, (q) => {
-        loft(q, rings);
-        if (!open) cap(q, rings[0]!, [0, -1, 0]);
-        cap(q, rings[rings.length - 1]!, [0, 1, 0]);
-      });
+    const stack = (t: Tris, rings: V3[][], open = false) => {
+      solid(t, rings, open ? null : [0, -1, 0], [0, 1, 0]);
+    };
     m.part('ride_step', 'trim', (t) =>
       box(t, -w / 2 - 0.5, w / 2 + 0.5, 0, 0.35, -d / 2 - 0.5, d / 2 + 0.5, ['y-']),
     );
@@ -671,14 +647,10 @@ export const haunted = piece({
         ring(2.5, 11.7, w * 0.05, d * 0.07, 0, 0.3),
       ]),
     );
-    nearer(m, 'house_band', 'sign', (t) =>
-      outward(t, (q) => {
-        const a = [ring(-0.1, 6.08, w * 1.24, d * 1.27, 0, 0.5), ring(-0.1, 6.3, w * 1.36, d * 1.4, 0, 0.5)];
-        loft(q, a);
-        cap(q, a[0]!, [0, -1, 0]);
-        cap(q, a[1]!, [0, 1, 0]);
-      }),
-    );
+    nearer(m, 'house_band', 'sign', (t) => {
+      const a = [ring(-0.1, 6.08, w * 1.24, d * 1.27, 0, 0.5), ring(-0.1, 6.3, w * 1.36, d * 1.4, 0, 0.5)];
+      solid(t, a, [0, -1, 0], [0, 1, 0]);
+    });
     // Its face: two round windows that look left and right, sleepy lids, and a grin with two teeth for a door.
     const front = -d * 0.51 - 0.12;
     const eyes: { x: number; y: number; r: number }[] = [
@@ -700,12 +672,10 @@ export const haunted = piece({
         const a = (from + ((to - from) * i) / k) * TURN;
         return [x + cos(a) * r, y + sin(a) * r];
       });
-      outward(t, (q) => {
+      {
         const [f, g] = [z0, z1].map((z) => round.map(([a, b]): V3 => [a, b, z])) as [V3[], V3[]];
-        loft(q, [f, g]);
-        cap(q, f, [0, 0, -1]);
-        cap(q, g, [0, 0, 1]);
-      });
+        solid(t, [f, g], [0, 0, -1], [0, 0, 1]);
+      }
     };
     m.part('eye_rim', 'trim', (t) => {
       for (const e of eyes) disc(t, e.x, e.y, e.r + 0.24, front - 0.1, front + 0.5);
@@ -763,17 +733,15 @@ export const haunted = piece({
         [-h, y + 0.02, z],
         [-h, y - 0.08, z],
       ];
-      outward(t, (q) => {
+      {
         const way = [
           line(front, 0.5, 0.85),
           line(front - 0.8, 0.48, 0.92),
           line(front - 2, 0.12, 1),
           line(front - 3, 0.12, 0.62),
         ];
-        loft(q, way);
-        cap(q, way[0]!, [0, 0, 1]);
-        cap(q, way[3]!, [0, 0, -1]);
-      });
+        solid(t, way, [0, 0, 1], [0, 0, -1]);
+      }
     });
     // Side windows, crooked, somebody's candle in each.
     nearer(m, 'house_lobby', 'shop_glass', (t) => {
@@ -1169,21 +1137,18 @@ export const gate = piece({
       const a = Math.PI * u;
       return [cos(a) * (x - 0.6 + r), 4.3 + sin(a) * (1.9 + r)];
     };
-    const band = (parts: number) => (t: Tris) =>
-      outward(t, (q) => {
-        const rings = Array.from({ length: parts + 1 }, (_, i): V3[] => {
-          const [a, b] = [arc(0, i / parts), arc(1.05, i / parts)];
-          return [
-            [a[0], a[1], -0.25],
-            [b[0], b[1], -0.25],
-            [b[0], b[1], 0.25],
-            [a[0], a[1], 0.25],
-          ];
-        });
-        loft(q, rings);
-        cap(q, rings[0]!, [0, -1, 0]);
-        cap(q, rings[parts]!, [0, -1, 0]);
+    const band = (parts: number) => (t: Tris) => {
+      const rings = Array.from({ length: parts + 1 }, (_, i): V3[] => {
+        const [a, b] = [arc(0, i / parts), arc(1.05, i / parts)];
+        return [
+          [a[0], a[1], -0.25],
+          [b[0], b[1], -0.25],
+          [b[0], b[1], 0.25],
+          [a[0], a[1], 0.25],
+        ];
       });
+      solid(t, rings, [0, -1, 0], [0, -1, 0]);
+    };
     drawn(m, 'gate_arch', o.hat, band(16), band(8), band(4));
     nearer(m, 'gate_arch_edge', 'sign', (t) => {
       for (const r of [0, 1.05])
@@ -1299,12 +1264,10 @@ export const bench = piece({
 
 /** An outline [z, y] about a place along x, `half` thick to each side. */
 function plank(t: Tris, x: number, half: number, line: readonly P2[]): void {
-  outward(t, (q) => {
+  {
     const [a, b] = [x - half, x + half].map((k) => line.map(([z, y]): V3 => [k, y, z])) as [V3[], V3[]];
-    loft(q, [a, b]);
-    cap(q, a, [-1, 0, 0]);
-    cap(q, b, [1, 0, 0]);
-  });
+    solid(t, [a, b], [-1, 0, 0], [1, 0, 0]);
+  }
 }
 
 export const queue = piece({
@@ -1417,10 +1380,8 @@ export const lamp = piece({
 
 /** A little three-cornered flag, thin, hanging in the plane that faces the road. */
 function flag(t: Tris, line: readonly V3[]): void {
-  outward(t, (q) => {
+  {
     const [a, b] = [-0.03, 0.03].map((z) => line.map(([x, y]): V3 => [x, y, z])) as [V3[], V3[]];
-    loft(q, [a, b]);
-    cap(q, a, [0, 0, -1]);
-    cap(q, b, [0, 0, 1]);
-  });
+    solid(t, [a, b], [0, 0, -1], [0, 0, 1]);
+  }
 }

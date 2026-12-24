@@ -3644,6 +3644,43 @@ body {
 .room-players .name {
   flex: 1;
 }
+/* How a player's connection is: three bars and a word. */
+.line-sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.line-sign .bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.line-sign i {
+  width: 4px;
+  height: 5px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.3;
+}
+.line-sign i:nth-child(2) {
+  height: 9px;
+}
+.line-sign i:nth-child(3) {
+  height: 13px;
+}
+.line-sign i.on {
+  opacity: 1;
+}
+.line-sign.good i.on {
+  background: var(--color-positive);
+}
+.line-sign.slow,
+.line-sign.lost {
+  color: var(--color-text);
+  font-weight: 600;
+}
 .room-host {
   display: flex;
   gap: 1rem;

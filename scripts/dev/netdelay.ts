@@ -16,6 +16,7 @@ import { loopbackPair, type Link } from '../../src/net/link';
 import { RoomSession } from '../../src/net/session';
 import { Sim } from '../../src/sim/sim';
 import { SPEED_TICKS_PER_SECOND } from '../../src/sim/time';
+import { showTime } from '../../src/client/showTime';
 import type { Command } from '../../src/sim/commands';
 import type { Speed } from '../../relay/protocol';
 import { buildTown, serveTown } from '../../tests/helpers';
@@ -23,27 +24,37 @@ import { buildTown, serveTown } from '../../tests/helpers';
 const seconds = Number(process.argv[2] ?? 40);
 const speeds = (process.argv[3] ?? '1,3').split(',').map(Number) as Speed[];
 const lines = (process.argv[4] ?? '60,150,400').split(',').map(Number);
+/** `OLD=1`: the time on show as it was before `showTime`. */
+const old = !!process.env.OLD;
 const cases = (process.argv[5] ?? 'plain,hiccup,slow').split(',');
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** One way of a line: when its last message arrives, and those under way. */
+interface Way {
+  at: number;
+  queue: (() => void)[];
+}
 
 /** A line with a delay of half of `rtt` each way and some jitter, in order as a socket keeps it. */
 class SlowLine {
   heldUntil = 0;
   constructor(private readonly rtt: number) {}
-  send(fn: () => void, last: { at: number }): void {
+  send(fn: () => void, way: Way): void {
     const now = performance.now();
     const jitter = Math.random() ** 3 * this.rtt * 0.5;
-    last.at = Math.max(last.at, now + this.rtt / 2 + jitter, this.heldUntil);
-    setTimeout(fn, last.at - now);
+    way.at = Math.max(way.at, now + this.rtt / 2 + jitter, this.heldUntil);
+    // (Whichever timer rings first delivers the oldest: two timers due together may ring in either order.)
+    way.queue.push(fn);
+    setTimeout(() => way.queue.shift()!(), way.at - now);
   }
 }
 
 function connectTo(room: Room, line: SlowLine): () => Promise<Link> {
   return async () => {
     const [mine, theirs] = loopbackPair();
-    const down = { at: 0 };
-    const up = { at: 0 };
+    const down: Way = { at: 0, queue: [] };
+    const up: Way = { at: 0, queue: [] };
     const conn = {
       send: (m: unknown) => {
         const text = JSON.stringify(m);
@@ -77,7 +88,8 @@ const pct = (list: number[], p: number) => {
   const l = [...list].sort((a, b) => a - b);
   return l.length ? l[Math.min(l.length - 1, Math.floor(l.length * p))]! : NaN;
 };
-const ms = (list: number[]) => `${pct(list, 0.5).toFixed(0).padStart(5)} ${pct(list, 0.95).toFixed(0).padStart(5)}`;
+const ms = (list: number[]) =>
+  `${pct(list, 0.5).toFixed(0).padStart(5)} ${pct(list, 0.95).toFixed(0).padStart(5)}`;
 
 async function play(kind: string, speed: Speed, rtt: number): Promise<string> {
   const room = new Room('DELAY2', 'local', new MemoryStore(), { now: () => performance.now() });
@@ -98,7 +110,8 @@ async function play(kind: string, speed: Speed, rtt: number): Promise<string> {
     s.onApplied = (a) => {
       if (a.ev.kind === 'cmd') p.applied.set(`${a.ev.by}:${a.ev.ref}`, performance.now());
     };
-    s.onNotice = (n) => n.kind === 'warn' && console.log(`  (${kind} ${speed}x ${rtt} ms, ${p.s.me?.name}: ${n.text})`);
+    s.onNotice = (n) =>
+      n.kind === 'warn' && console.log(`  (${kind} ${speed}x ${rtt} ms, ${p.s.me?.name}: ${n.text})`);
     s.onResync = (m) => console.log(`  (${kind} ${speed}x ${rtt} ms: out of step at ${m.tick})`);
     await s.start();
     players.push(p);
@@ -126,9 +139,8 @@ async function play(kind: string, speed: Speed, rtt: number): Promise<string> {
     last = now;
     for (const p of players) {
       p.behind.push(room.allowed - p.d.tick);
-      const next = p.shown + dt * tps;
-      const to = Math.min(next, p.d.tick + 8);
-      if (to < next - 0.01) p.frozen += dt;
+      const to = old ? Math.min(p.shown + dt * tps, p.d.tick + 8) : showTime(p.shown, p.d.tick, dt, tps);
+      if (to < p.shown + dt * tps * 0.1) p.frozen += dt;
       p.shown = Math.max(to, p.shown);
       if (Math.abs(p.shown - p.d.tick) > 30) {
         p.shown = p.d.tick;
@@ -156,8 +168,9 @@ async function play(kind: string, speed: Speed, rtt: number): Promise<string> {
         if (!r.ok) return console.log('  refused:', r.reason);
         const key = `${me.s.you}:${ref}`;
         if (me === guest) own.push(performance.now() - at);
-        while (!mate.applied.has(key)) await sleep(5);
-        if (me === host) mates.push(mate.applied.get(key)! - at);
+        // (A mate given a fresh copy of the city meanwhile has it there, and never applies it.)
+        while (!mate.applied.has(key) && performance.now() - at < 20_000) await sleep(5);
+        if (me === host && mate.applied.has(key)) mates.push(mate.applied.get(key)! - at);
       }),
     );
     await sleep(600 + Math.random() * 500);
@@ -188,7 +201,10 @@ async function play(kind: string, speed: Speed, rtt: number): Promise<string> {
   );
 }
 
-console.log(`What the guest does until it stands (median, 95th; ms): in the guest's own city; what the host does, in the guest's`);
+console.log(
+  `What the guest does until it stands (median, 95th; ms): in the guest's own city; what the host does, in the guest's`,
+);
 for (const kind of cases)
-  for (const speed of speeds) for (const row of await Promise.all(lines.map((l) => play(kind, speed, l)))) console.log(row);
+  for (const speed of speeds)
+    for (const row of await Promise.all(lines.map((l) => play(kind, speed, l)))) console.log(row);
 process.exit(0);

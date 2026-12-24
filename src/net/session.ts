@@ -113,6 +113,11 @@ export function leadTicks(speed: Speed, tps: readonly number[] = SPEED_TICKS_PER
  */
 export const CATCH_UP_LEAD = 60;
 
+/** How a player's connection is, in the players' list. */
+export type LineState = 'good' | 'slow' | 'lost';
+/** What makes it one or the other (ms; `behind` in seconds of play). */
+const LINE = { askEvery: 10_000, slow: 450, quiet: 2500, lost: 8000, behind: 3 } as const;
+
 export function waitedFor(p: PlayerInfo): boolean {
   return p.online && p.visible && (!p.joining || !!p.catchUp);
 }
@@ -156,6 +161,10 @@ export class RoomSession {
   /** The snapshot this game's city came from (`SnapshotMeta.seq`; -2: none, it made the room). */
   private copy = -2;
   private lastStatus = { tick: -1, at: 0, visible: true };
+  /** The line to the room: when it was last heard, a question out on it, and how long the last answer took (ms). */
+  private heardAt = 0;
+  private askedAt = 0;
+  private trip: number | null = null;
   private clockAcc = 0;
   /**
    * How far this game, keeping time, has asked the room to let the city go. The room's answer to the last word
@@ -225,6 +234,7 @@ export class RoomSession {
     // three-second lead, and few enough messages for an online room's free plan (M33).
     this.timers.push(setInterval(() => this.statusTick(), this.opts.statusEvery ?? 1000));
     this.timers.push(setInterval(() => this.clockTick(), this.opts.clockEvery ?? 500));
+    this.timers.push(setInterval(() => this.askLine(), LINE.askEvery));
     return p;
   }
 
@@ -234,6 +244,32 @@ export class RoomSession {
 
   get isHost(): boolean {
     return !!this.me?.host;
+  }
+
+  /** Ask the room for a word back, to know how long the way there and back is. (It answers in its sleep.) */
+  private askLine(): void {
+    if (!this.link || this.state !== 'playing' || this.askedAt || !(this.opts.visible?.() ?? true)) return;
+    this.askedAt = this.now();
+    this.link.send('ping');
+  }
+
+  /**
+   * How a player's connection is, for the players' list: this one's own by how long the room takes to answer
+   * and how long it has been silent, the others' by how far their game is behind the city.
+   */
+  lineOf(p: PlayerInfo): LineState | null {
+    if (!p.online || this.state === 'closed') return null;
+    const tps = this.pacedAt;
+    if (p.id === this.you) {
+      if (this.state !== 'playing' && this.state !== 'joining') return 'lost';
+      const quiet = this.now() - this.heardAt;
+      // (A city standing still says nothing by itself; one that runs, twice a second.)
+      const silent = tps > 0 || (this.askedAt && this.trip !== null) ? quiet : 0;
+      if (silent > LINE.lost) return 'lost';
+      if (silent > LINE.quiet || (this.trip ?? 0) > LINE.slow) return 'slow';
+    }
+    const tick = p.id === this.you ? this.driver.tick : p.tick;
+    return tps > 0 && !p.joining && (this.allowed - tick) / tps > LINE.behind ? 'slow' : 'good';
   }
 
   get isPacer(): boolean {
@@ -256,7 +292,12 @@ export class RoomSession {
       link.onmessage = (t) => {
         this.received.messages++;
         this.received.bytes += t.length;
-        if (t === 'pong') return;
+        this.heardAt = this.now();
+        if (t === 'pong') {
+          if (this.askedAt) this.trip = this.now() - this.askedAt;
+          this.askedAt = 0;
+          return;
+        }
         let m: RoomMsg;
         try {
           m = JSON.parse(t) as RoomMsg;
@@ -299,6 +340,7 @@ export class RoomSession {
 
   private dropped(why: string): void {
     this.link = null;
+    this.askedAt = 0;
     this.clockAt = 0;
     if (this.state === 'closed') return;
     for (const w of this.pending.values()) if (!w.ordered) w.dropped = true;

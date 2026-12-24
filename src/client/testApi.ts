@@ -772,8 +772,10 @@ export interface TestApi {
   };
   /** How far round the first wheel of the first city building of a kind is (radians), or null without one. */
   turnOf(def: string): number | null;
+  /** The most frames a second to draw now, 0: every one the screen offers (`Game.frameLimit`). */
+  frameLimit(): number;
   /** Is the shader's turning the same sum as the game's own (`probeTurns`)? */
-  probeTurns(): { rows: number; off: number; way: number };
+  probeTurns(): { rows: number; off: number; way: number; fair: number };
   /**
    * What turning costs in the view on show: so many frames drawn as fast as they come, half of them with all that
    * turns standing still. The usual time of each (ms): the page's own work, and until the picture is done.
@@ -2610,6 +2612,7 @@ export function installTestApi(game: Game): TestApi {
       const i = c ? (civics.model(c).turns ?? []).findIndex((t) => t.by !== 'vane') : -1;
       return i < 0 ? null : angleOf(buildings.turns.row(civics.row(c!.id) + i), buildings.turns.time.now);
     },
+    frameLimit: () => game.frameLimit(performance.now()),
     probeTurns: () => probeTurns(game.renderer.buildings.turns),
     designTurns: (id) => {
       const m = handmade.list().find((d) => d.id === id);

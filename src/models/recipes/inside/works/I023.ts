@@ -9,6 +9,7 @@ import {
   facing,
   lathe,
   p,
+  type P2,
   pipe,
   round,
   sin,
@@ -667,6 +668,124 @@ function loop2(t: Tris, x: number, y: number, z: number, R: number, r: number): 
   );
 }
 
+/** The escape submarine. It's a bath. */
+export const escape = piece({
+  id: 'in_i023_escape',
+  name: 'Escape submarine',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'own',
+  params: { c: skin('sunflower', 'Outside') },
+  build(o, m) {
+    const tub =
+      (list: P2[]) =>
+      (t: Tris): void =>
+        warp(
+          t,
+          (q) => lathe(q, list, 22),
+          (x, y, z) => v(x * 1.75, y + (x > 0.3 ? (x - 0.3) * 0.25 : 0) * (y > 0.3 ? 1 : 0), z),
+        );
+    m.part(
+      o.c,
+      tub([p(0, 0.14), p(0.3, 0.16), p(0.42, 0.34), p(0.45, 0.62), p(0.5, 0.64), p(0.5, 0.7), p(0.42, 0.7)]),
+      shiny,
+    );
+    m.part('snow', tub([p(0.43, 0.7), p(0.4, 0.62), p(0.38, 0.4), p(0, 0.4)]), shiny);
+    m.part(
+      'gold',
+      (t) => {
+        for (const s of SIDES)
+          for (const z of SIDES)
+            pipe(t, [v(s * 0.5, 0.22, z * 0.24), v(s * 0.62, 0.05, z * 0.32)], [0.06, 0.05], 6);
+        // The tap; the funnel (it's a plunger).
+        pipe(t, bend([-0.72, 0.68, 0], [-0.72, 1.02, 0], [-0.5, 0.9, 0], 5), 0.035, 7);
+        for (const s of SIDES) ball(t, -0.74, 0.78, s * 0.15, 0.05, 1, 7, 4);
+      },
+      shiny,
+    );
+    m.part('pool', (t) => disc(t, 0, 0.6, 0, 0.39, 22, 1), { gloss: 1, casts: false });
+    m.part(
+      'snow',
+      (t) => {
+        for (const [x, z, r] of [
+          [0.35, 0.1, 0.13],
+          [0.5, -0.08, 0.1],
+          [0.2, -0.15, 0.09],
+          [-0.3, 0.14, 0.1],
+        ] as const)
+          ball(t, x, 0.62, z, r, 0.7, 9, 5);
+      },
+      matt,
+    );
+    m.toy(
+      {
+        name: 'escape submarine',
+        kind: 'once',
+        secs: 3.2,
+        sound: 'splash',
+        says: [
+          'In an emergency, turn on the hot tap.',
+          'It seats one. Two, if you’re friends.',
+          'It’s been tested. In the bath. It IS the bath.',
+        ],
+      },
+      () => {
+        m.move({ k: 'spin', axis: [1, 0, 0], at: [0, 0.42, 0], rate: 1.4 }, () =>
+          m.part(
+            'tomato',
+            (t) => {
+              for (let i = 0; i < 3; i++) {
+                const [a, b] = [cos(i * 2.09), sin(i * 2.09)];
+                egg(
+                  t,
+                  0.95,
+                  0.42 + a * 0.15,
+                  b * 0.15,
+                  0.03,
+                  0.05 + Math.abs(a) * 0.09,
+                  0.05 + Math.abs(b) * 0.09,
+                  8,
+                  5,
+                );
+              }
+              ball(t, 0.96, 0.42, 0, 0.06, 1, 7, 4);
+            },
+            shiny,
+          ),
+        );
+        m.part('gold', (t) => rod(t, v(0.7, 0.42, 0), v(0.95, 0.42, 0), 0.03, 6), shiny);
+        m.move({ k: 'swing', axis: [0, 1, 0], at: [-0.15, 0, 0.0], by: 0.7, every: 1.3 }, () => {
+          m.part(
+            'teal',
+            (t) =>
+              pipe(
+                t,
+                [v(-0.15, 0.5, 0), v(-0.15, 1.32, 0), v(-0.15, 1.42, -0.04), v(-0.15, 1.42, -0.2)],
+                0.055,
+                8,
+              ),
+            shiny,
+          );
+          m.part('ice', (t) => plate(t, -0.15, 1.42, -0.21, 0.045, 0.01, 9), { glow: 0.5, casts: false });
+        });
+        m.move({ k: 'bob', way: [0.05, 0.05, 0], every: 0.7 }, () => {
+          m.part(
+            'yellow',
+            (t) => {
+              egg(t, 0.12, 0.65, -0.02, 0.14, 0.09, 0.1, 9, 5);
+              ball(t, 0.03, 0.78, -0.03, 0.075, 1, 9, 5);
+            },
+            shiny,
+          );
+          m.part('marigold', (t) => egg(t, 0.03, 0.77, -0.12, 0.035, 0.014, 0.04, 6, 3), shiny);
+          eyes(m, 0.03, 0.805, -0.085, 0.033, 0.018);
+        });
+      },
+    );
+    m.solid(-0.85, 1, -0.5, 0.5, 0.75);
+  },
+});
+
 /** Stores. It's jam. */
 export const jam = piece({
   id: 'in_i023_jam',
@@ -882,6 +1001,7 @@ const room: RoomRecipe = {
     { p: 'in_bunk', wall: ['left', 2.1], o: { skin: 'sunflower' } },
     { p: 'in_i023_jam', at: [-4.05, 0, -1.35], deg: -48, o: { n: 5, rows: 2 } },
     { p: 'in_i023_diver', at: [4.15, 0, -0.45], deg: 46, o: { c: 'tomato' } },
+    { p: 'in_i023_escape', at: [-2.05, 0, -0.95], deg: -16, o: { c: 'sunflower' } },
     { p: 'in_i023_drip', at: [2.75, 0, -1.0], o: { h: 3.3 } },
     { p: 'in_pendant', at: [3.3, 0, -0.9], o: { skin: 'tomato', drop: 0.8, kind: 'ball' } },
     { p: 'in_pendant', at: [-2.9, 0, -1.2], o: { skin: 'sunflower', drop: 0.9, kind: 'ball' } },

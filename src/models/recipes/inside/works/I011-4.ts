@@ -27,6 +27,7 @@ import {
   eyes,
   facing2,
   flat,
+  folk,
   lit,
   matt,
   mouse,
@@ -508,6 +509,186 @@ export const planks = piece({
   },
 });
 
+/** The apprentice. He does the legs. */
+export const beaver = piece({
+  id: 'in_i011_4_beaver',
+  name: 'Beaver, who does the legs',
+  shelf: 'pets',
+  zero: 'middle',
+  solid: 'own',
+  params: {},
+  build(_o, m) {
+    // Two posts, and a log across them; the end he's had is a very good chair leg.
+    m.part(
+      'walnut',
+      (t) => {
+        for (const x of [-0.85, 0.85]) {
+          bx(t, x, 0, -0.35, 0.16, 0.5, 0.3, 0.03);
+          bx(t, x, 0, -0.35, 0.3, 0.08, 0.5, 0.02);
+        }
+      },
+      satin,
+    );
+    m.toy(
+      {
+        name: 'beaver',
+        kind: 'once',
+        secs: 3.2,
+        sound: 'type',
+        says: [
+          'Chomp chomp chomp chomp. (Turned oak, by hand. By tooth.)',
+          'He’s not allowed near the stairs.',
+          'He asked to be paid in stairs.',
+          'Best apprentice we’ve had. Eats his mistakes.',
+        ],
+      },
+      () => {
+        m.move({ k: 'spin', axis: [1, 0, 0], at: [0, 0.62, -0.35], rate: 1.2 }, () => {
+          const along =
+            (list: readonly (readonly [number, number])[]) =>
+            (t: Tris): void =>
+              warp(
+                t,
+                (q) =>
+                  lathe(
+                    q,
+                    list.map(([r, x]) => p(r, x)),
+                    14,
+                  ),
+                (x, y, z) => v(y, 0.62 + x, -0.35 + z),
+              );
+          m.part(
+            'chestnut',
+            along([
+              [0, 0.02],
+              [0.2, 0.02],
+              [0.21, 0.5],
+              [0.2, 0.98],
+              [0, 0.98],
+            ]),
+            matt,
+          );
+          m.part(
+            'bread',
+            along([
+              [0, 0.975],
+              [0.17, 0.975],
+              [0.17, 0.985],
+              [0, 0.985],
+            ]),
+            matt,
+          );
+          m.part(
+            'butter',
+            along([
+              [0, -0.98],
+              [0.1, -0.98],
+              [0.13, -0.92],
+              [0.07, -0.82],
+              [0.16, -0.7],
+              [0.16, -0.62],
+              [0.08, -0.52],
+              [0.1, -0.3],
+              [0.07, -0.2],
+              [0.14, -0.12],
+              [0.07, -0.05],
+              [0.2, 0.03],
+            ]),
+            satin,
+          );
+        });
+        m.move({ k: 'swing', axis: [1, 0, 0], at: [0.1, 0.1, 0.25], by: 0.09, every: 0.18 }, () =>
+          m.at({ at: [0.1, 0, 0.28], scale: 1.18 }, () => {
+            folk(m, {
+              c: 'chestnut',
+              belly: 'biscuit',
+              ear: 'small',
+              muzzle: 'biscuit',
+              nose: 'ink',
+              arms: 'front',
+              fat: 1.2,
+              body: () => {
+                m.part(
+                  'teal',
+                  (t) =>
+                    warp(
+                      t,
+                      (q) => lathe(q, [p(0.255, 0.12), p(0.262, 0.2), p(0.22, 0.4)], 14),
+                      (x, y, z) => v(x, y, z),
+                    ),
+                  matt,
+                );
+              },
+              head: () => {
+                m.part(
+                  'snow',
+                  (t) => {
+                    for (const q of SIDES) bx(t, q * 0.026, -0.2, -0.225, 0.045, 0.1, 0.03, 0.008);
+                  },
+                  shiny,
+                );
+                m.part('sunflower', (t) => bx(t, 0.19, 0.03, -0.06, 0.03, 0.035, 0.24, 0.005), satin);
+              },
+            });
+            // A flat tail, for hammering.
+            m.part(
+              'walnut',
+              (t) =>
+                m.at({}, () =>
+                  warp(
+                    t,
+                    (q) => egg(q, 0, 0, 0, 0.17, 0.035, 0.3, 14, 5),
+                    (x, y, z) => v(x + 0.1, y + 0.05, z + 0.5),
+                  ),
+                ),
+              satin,
+            );
+          }),
+        );
+        appears(m, [-0.1, 0.7, -0.4], () => {
+          for (let i = 0; i < 9; i++)
+            m.move(
+              {
+                k: 'ride',
+                way: [cos(i * 2.4) * 0.6, 0.35 - (i % 3) * 0.3, -0.5 + sin(i * 2.4) * 0.4],
+                every: 0.7,
+                phase: i / 9,
+              },
+              () =>
+                m.part(i % 2 ? 'butter' : 'bread', (t) => bx(t, -0.05, 0.72, -0.42, 0.07, 0.02, 0.05, 0.004)),
+            );
+        });
+      },
+    );
+    // What he's done today, in a bucket.
+    m.part(
+      'tomato',
+      (t) => lathe(t, [p(0, 0), p(0.2, 0), p(0.26, 0.4), p(0.23, 0.4), p(0, 0.36)], 14, 1.12, 0.35),
+      shiny,
+    );
+    m.part(
+      'butter',
+      (t) => {
+        for (let i = 0; i < 4; i++) {
+          const [dx, dz] = [cos(i * 1.6 + 0.4), sin(i * 1.6 + 0.4)];
+          pipe(
+            t,
+            Array.from({ length: 7 }, (_, k) =>
+              v(1.12 + dx * (0.05 + k * 0.03), 0.25 + k * 0.13, 0.35 + dz * (0.05 + k * 0.03)),
+            ),
+            [0.05, 0.035, 0.06, 0.035, 0.065, 0.035, 0.055],
+            7,
+          );
+        }
+      },
+      satin,
+    );
+    m.solid(-0.98, 0.98, -0.6, -0.1, 0.8);
+    m.solidRound(0.1, 0.3, 0.3, 1.1);
+    m.solidRound(1.12, 0.35, 0.25, 1);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'I011-4',
@@ -517,7 +698,7 @@ const room: RoomRecipe = {
   h: 4.1,
   floor: 'boards',
   paper: 'half',
-  dim: 0.15,
+  dim: 0.3,
   paint: {
     floor: 'larch',
     floor2: 'honey',
@@ -548,7 +729,8 @@ const room: RoomRecipe = {
     { p: 'in_i011_4_shadows', wall: ['back', 3.05, 1.55], o: { s: 1 } },
     { p: 'in_i011_4_curls', at: [-3.4, 0, -0.55], o: { r: 1.2 } },
     { p: 'in_i011_4_curls', at: [0.4, 0, -2.0], o: { r: 0.6, who: false } },
-    { p: 'in_i011_4_toolbox', at: [2.75, 0, -1.55], deg: 24 },
+    { p: 'in_i011_4_toolbox', at: [-1.3, 0, -1.95], deg: -10 },
+    { p: 'in_i011_4_beaver', at: [3.75, 0, -0.75], deg: 34 },
     { p: 'in_i011_4_ladder', at: [2.75, 0, 0.35], deg: -62, o: { h: 1.75 } },
     { p: 'in_i011_4_planks', wall: ['back', -3.6], o: { n: 7, h: 3 } },
     { p: 'in_pendant', at: [-2.6, 0, 0.3], o: { skin: 'sunflower', drop: 1.2, kind: 'ball' } },

@@ -37,7 +37,10 @@ async function main() {
       const { me, car } = d;
       if (me.bump > 1.5) {
         bumps++;
-        if (n === watch) console.log(`  bump ${f(me.bump, 1)} at ${f(car.x, 1)},${f(car.z, 1)}, ${f(d.follow?.off ?? 0, 1)} m off`);
+        if (n === watch)
+          console.log(
+            `  bump ${f(me.bump, 1)} at ${f(car.x, 1)},${f(car.z, 1)}, ${f(d.follow?.off ?? 0, 1)} m off`,
+          );
       }
       job.step(me, DT);
       if (job.aboard) {
@@ -57,6 +60,8 @@ async function main() {
     );
   }
   shares.sort((p, q) => p - q);
-  console.log(`median ${f(shares[shares.length >> 1] ?? 0, 2)} of par, one in five over ${f(shares[Math.floor(shares.length * 0.8)] ?? 0, 2)}`);
+  console.log(
+    `median ${f(shares[shares.length >> 1] ?? 0, 2)} of par, one in five over ${f(shares[Math.floor(shares.length * 0.8)] ?? 0, 2)}`,
+  );
 }
 void main();

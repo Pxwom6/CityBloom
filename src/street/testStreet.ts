@@ -1,5 +1,7 @@
 import { Vector3 } from 'three';
 import type { Game } from '../game';
+import type { Jobs } from './jobs/jobs';
+import type { JobKind } from './jobs/types';
 import { along, tour, type TourPoint } from './tour';
 
 /** A tour of the streets with the camera behind an unseen walker, timed frame by frame (`scripts/dev/streetprobe.mjs`). */
@@ -49,7 +51,40 @@ export function streetTests(game: Game) {
     for (const p of [c.goal, c.current])
       Object.assign(p, { x: a.x, z: a.z, distance: 14, yaw: h + Math.PI, tilt: 0 });
   };
+  const jobs = () => game.street?.parts.find((p): p is Jobs => (p as Jobs).name === 'jobs') ?? null;
   return {
+    /** The street's jobs (src/street/jobs): what is on, who waits by the kerb, the purse; null up here. */
+    jobs() {
+      const j = jobs();
+      if (!j) return null;
+      const { job, card, hud, purse } = j;
+      const goal = job?.goals[0];
+      return {
+        ...{
+          kind: job?.kind ?? null,
+          line: job?.line ?? null,
+          left: job?.left ?? null,
+          coins: job?.coins ?? 0,
+        },
+        ...{ goals: job?.goals.map((s) => ({ ...s })) ?? [], result: job?.result ?? null },
+        ...{ card: !!card && j.clock >= card.at, far: hud.far, arrow: hud.arrow, purse },
+        way: goal && j.follow ? { left: j.follow.left, off: j.follow.off } : null,
+        waiting: j.waiting.map((o) => ({ kind: o.kind, stop: { ...o.stop } })),
+      };
+    },
+    takeJob: (kind: JobKind) => jobs()?.start(kind) ?? false,
+    /** Hands on the wheel that follow a job's arrows (a plain, careful driver), until called with false. */
+    async pilot(on: boolean) {
+      const s = game.street;
+      if (!s) return;
+      const was = s.parts.findIndex((p) => (p as { name?: string }).name === 'pilot');
+      if (was >= 0) s.parts.splice(was, 1);
+      s.controls.release();
+      if (!on) return;
+      const { hands } = await import('./jobs/pilot');
+      const drive = hands(s, () => jobs());
+      s.parts.push(Object.assign({ frame: drive }, { name: 'pilot' }));
+    },
     /** Down into the street, as the tool bar's button and a tap would (`Game.goDown`). */
     goDown: (at: { x: number; z: number; car?: number }) => game.goDown(at),
     /** The player down there: their record, and what is going on round them; null up here. */

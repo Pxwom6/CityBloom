@@ -30,7 +30,9 @@ const me = (at: { x: number; z: number }, o: Partial<Me> = {}): Me => ({
 });
 
 function open(file: string) {
-  const sim = Sim.fromSave(decodeSave(new Uint8Array(readFileSync(file))) as Parameters<typeof Sim.fromSave>[0]);
+  const sim = Sim.fromSave(
+    decodeSave(new Uint8Array(readFileSync(file))) as Parameters<typeof Sim.fromSave>[0],
+  );
   sim.testMode = true;
   const world = new ClientWorld(sim.snapshot());
   world.applyFrame(sim.collectFrame());
@@ -118,15 +120,18 @@ describe('the purse', () => {
     expect(e.record).toBe(false);
     p = e.purse;
     e = earn(p, go(40));
-    expect(e).toMatchObject({ record: false, purse: { coins: 90, best: { taxi: { coins: 50 } }, goes: { taxi: 2 } } });
+    expect(e).toMatchObject({
+      record: false,
+      purse: { coins: 90, best: { taxi: { coins: 50 } }, goes: { taxi: 2 } },
+    });
     e = earn(e.purse, go(80));
     expect(e).toMatchObject({ record: true, purse: { coins: 170, best: { taxi: { coins: 80, stars: 3 } } } });
   });
 
   it('survives nonsense, a full disk and a browser that keeps nothing', () => {
-    expect(cleanPurse({ coins: 'lots', best: { taxi: 7, fire: { coins: -4 }, chase: { coins: 1e9, stars: 99 } } })).toEqual(
-      { coins: 0, best: { chase: { coins: 999, stars: 3 } }, goes: {} },
-    );
+    expect(
+      cleanPurse({ coins: 'lots', best: { taxi: 7, fire: { coins: -4 }, chase: { coins: 1e9, stars: 99 } } }),
+    ).toEqual({ coins: 0, best: { chase: { coins: 999, stars: 3 } }, goes: {} });
     const store = new Map([[PURSE_KEY, '{oh no']]);
     expect(readPurse({ getItem: (k) => store.get(k) ?? null }).coins).toBe(0);
     expect(readPurse(null).coins).toBe(0);
@@ -232,7 +237,9 @@ for (const file of ['Saves/Ashton.citybloom', 'Saves/Town20k.citybloom', 'Saves/
         expect(Math.hypot(s.x - s.px, s.z - s.pz)).toBeLessThan(6);
         expect(map.stands(s)).toBe(true);
         const ahead = { x: s.px + Math.cos(s.faces) * 3, z: s.pz + Math.sin(s.faces) * 3 };
-        expect(Math.hypot(ahead.x - s.x, ahead.z - s.z)).toBeLessThan(Math.hypot(s.px - s.x, s.pz - s.z) + 0.6);
+        expect(Math.hypot(ahead.x - s.x, ahead.z - s.z)).toBeLessThan(
+          Math.hypot(s.px - s.x, s.pz - s.z) + 0.6,
+        );
       }
     });
 
@@ -253,7 +260,9 @@ for (const file of ['Saves/Ashton.citybloom', 'Saves/Town20k.citybloom', 'Saves/
         const told = play(map, job, me(map.kerb(map.on(at.x, at.z, 200)!.seg, 20, 1)), v, (m, t) => {
           m.bump = bump && Math.floor(t * 20) % 60 === 0 ? bump : 0;
         });
-        expect(told.map((e) => e.what)).toEqual(expect.arrayContaining(['start', 'aboard', 'say', 'away', 'done']));
+        expect(told.map((e) => e.what)).toEqual(
+          expect.arrayContaining(['start', 'aboard', 'say', 'away', 'done']),
+        );
         expect(job.result!.won).toBe(true);
         expect(job.goals).toEqual([]);
         coins.push(job.result!.coins);
@@ -415,7 +424,8 @@ function hamlet(homes: number) {
     const up = () => [...sim.state.buildings.values()].filter((b) => b.state === 1);
     for (let k = 0; k < 60 && up().length < homes; k++) sim.advance(240);
     for (const b of [...sim.state.buildings.values()])
-      if (!up().slice(0, homes).includes(b)) sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: b.id } });
+      if (!up().slice(0, homes).includes(b))
+        sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: b.id } });
   }
   const world = new ClientWorld(sim.snapshot());
   world.applyFrame(sim.collectFrame());

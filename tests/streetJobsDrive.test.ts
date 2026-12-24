@@ -50,7 +50,10 @@ describe('driven for real', () => {
           job.step(d.me, DT);
           if (job.aboard) took += DT;
         }
-        expect(job.result, `ride ${n} to ${job.to.name}, now at ${d.car.x.toFixed(0)},${d.car.z.toFixed(0)}`).not.toBeNull();
+        expect(
+          job.result,
+          `ride ${n} to ${job.to.name}, now at ${d.car.x.toFixed(0)},${d.car.z.toFixed(0)}`,
+        ).not.toBeNull();
         rows.push({ par: job.of / RULES.taxi.slack, took, coins: job.result!.coins, bumps });
       }
       console.log(
@@ -111,7 +114,9 @@ describe('driven for real', () => {
         if (roof(p.x, p.z) > job.up + 0.35) into++;
         boings += job.told().filter((e) => e.what === 'boing').length;
       }
-      said.push(`${job.result?.won ? 'caught' : 'away'} at ${t.toFixed(0)}s, ${job.picked} coins, ${boings} boings, ${into} in a car`);
+      said.push(
+        `${job.result?.won ? 'caught' : 'away'} at ${t.toFixed(0)}s, ${job.picked} coins, ${boings} boings, ${into} in a car`,
+      );
       if (job.result?.won) caught++;
       expect(into, 'frames inside a car').toBeLessThan(12);
       d.done();

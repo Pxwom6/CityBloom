@@ -175,14 +175,21 @@ export class Delivery implements Job {
     this.doors = [...kept, ...more];
     if (!this.doors.length) return this.giveIn();
     this.time(from);
-    this.events.push({ what: 'changed' }, { what: 'say', words: 'The road’s gone! Somebody else will want it.' });
+    this.events.push(
+      { what: 'changed' },
+      { what: 'say', words: 'The road’s gone! Somebody else will want it.' },
+    );
   }
 
   private giveIn(): void {
     const won = this.given > 0;
-    this.result = result('delivery', won, 'Change of plan', 'The road has gone, but the thought was lovely.', [
-      { label: 'Delivered', coins: this.given * R.each },
-    ]);
+    this.result = result(
+      'delivery',
+      won,
+      'Change of plan',
+      'The road has gone, but the thought was lovely.',
+      [{ label: 'Delivered', coins: this.given * R.each }],
+    );
     this.coins = this.result.coins;
     this.events.push({ what: 'done', won: false });
   }

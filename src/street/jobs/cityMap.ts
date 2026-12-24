@@ -91,7 +91,9 @@ export class CityMap {
   };
   /** A road people live on: somebody can stand at its kerb. */
   private kerbed = (id: number): boolean =>
-    this.drivable(id) && ROAD_TYPES[this.world.netState.segments.get(id)!.type].access && !this.world.deck(id);
+    this.drivable(id) &&
+    ROAD_TYPES[this.world.netState.segments.get(id)!.type].access &&
+    !this.world.deck(id);
 
   on(x: number, z: number, within = 60): On | null {
     return this.world.net.nearestSegment({ x, z }, within, this.drivable);

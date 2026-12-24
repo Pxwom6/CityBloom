@@ -93,6 +93,17 @@ export class OwnCar {
     who.set(x, y, z, 0, { gone: 0, speed: 0, sit: true, wave: -1, time: 0 });
   }
 
+  /** Something on its roof, or somebody beside the driver: it leans as the car does. */
+  wear(o: Object3D): void {
+    this.tilt.add(o);
+  }
+
+  /** Where a passenger sits, beside the driver: their feet's zero. */
+  get passenger(): readonly [number, number, number] {
+    const [x, y, z] = partsOf(this.model).seat;
+    return [x, y, -z];
+  }
+
   /** Off its springs again: what is drawn follows the sums. */
   show(dt: number, still: boolean): void {
     const b = this.body;

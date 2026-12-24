@@ -1,5 +1,6 @@
 /** Down in the street, on foot and at the wheel: the way there, and what is over the view (`STREET`). */
 import '../ui/styles/street.css';
+import '../ui/styles/street-jobs.css';
 import type { Game } from '../game';
 import { Street } from '../street/street';
 

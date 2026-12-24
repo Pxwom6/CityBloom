@@ -81,7 +81,9 @@ export class Getaway {
       if (worth > top) [best, top] = [{ seg: id, s0: fwd ? 0 : long, s1: fwd ? long : 0 }, worth];
     }
     // The end of the road: round he turns, and past them.
-    return best ?? { seg: seg.id, s0: this.leg.s1, s1: this.leg.s1 > this.leg.s0 ? 0 : net.curve(seg.id).length };
+    return (
+      best ?? { seg: seg.id, s0: this.leg.s1, s1: this.leg.s1 > this.leg.s0 ? 0 : net.curve(seg.id).length }
+    );
   }
 
   private lay(me: { x: number; z: number }): void {

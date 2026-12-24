@@ -149,6 +149,8 @@ export class RoadTool implements Tool {
    * the segments it made and a spot in the middle of them, so that undoing one takes the pen back too.
    */
   private links: { from: SnapResult; segs: readonly number[]; on: Vec2 | null }[] = [];
+  /** The pen at the end of a road the room hasn't answered for: what is drawn from it joins that road. */
+  private onItsWay: SnapResult | null = null;
   /** A preview has needed real earthworks or run into steep ground (drives a one-time tip). */
   sawEarthworks = false;
 
@@ -617,7 +619,7 @@ export class RoadTool implements Tool {
     const fresh = this.lastResult && this.lastResult.seq === this.previewSeq;
     // P1: a road that joins nothing, or only cut-off roads, says so (from the last answer, so the
     // hint doesn't flicker while a fresh one comes back).
-    const links = res?.ok ? linkNotes(res.info) : [];
+    const links = this.start && this.start === this.onItsWay ? [] : res?.ok ? linkNotes(res.info) : [];
     const state = !res ? 'pending' : res.ok ? (links.length ? 'unlinked' : 'ok') : 'bad';
     // A fresh preview carries the planned pieces (split at junctions) and their graded profiles.
     const info = fresh ? (res?.info as PreviewInfo | undefined) : undefined;
@@ -863,6 +865,7 @@ export class RoadTool implements Tool {
       // (A dragged road leaves nothing in hand; the next one may be on its way already.)
       if (!pen) return res.ok;
       const waiting = this.start === pen;
+      if (this.onItsWay === pen) this.onItsWay = null;
       if (res.ok) {
         if (waiting) this.start = this.snap(pen, null);
         if (from) this.links = [...this.links, this.linkOf(from, res)];
@@ -914,7 +917,7 @@ export class RoadTool implements Tool {
     if (this.mode === 'free' || !chain) return null;
     const end = cmd.points[cmd.points.length - 1]!;
     this.links = links;
-    this.start = { x: end.x, z: end.z, kind: 'free' };
+    this.onItsWay = this.start = { x: end.x, z: end.z, kind: 'free' };
     return this.start;
   }
 

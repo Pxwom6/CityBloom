@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame, shot } from './helpers';
 import { phone } from './phone';
-import { choose, findSpot, screen } from './ui';
+import { choose, findSpot, screen, settledHint } from './ui';
 
 closeContextsAfterEach();
 
@@ -119,6 +119,10 @@ test('what I do is on show at once, before the room has heard of it, and taken b
   await expect.poll(async () => (await show(sam, 230, cz - 110)).road).toBe(true);
   expect(await segments(ada)).toBe(roads);
   expect(await segments(sam)).toBe(roads);
+  // (What is drawn next joins a road that is on its way: nothing warns that it joins none.)
+  const beyond = await screen(sam, 360, cz - 60);
+  await sam.mouse.move(beyond.x, beyond.y, { steps: 4 });
+  expect((await settledHint(sam)).text).not.toContain('join');
   await shot(sam, 'net-smooth-ahead');
   await letGo(sam);
   await expect.poll(() => segments(ada), { timeout: 20_000 }).toBeGreaterThanOrEqual(roads + 2);
@@ -178,18 +182,14 @@ test('what I do is on show at once, before the room has heard of it, and taken b
   await sam.mouse.click(p.x, p.y);
   await expect.poll(async () => (await civics(sam, 'firestation')).length).toBe(1);
   const spent = (await show(sam, 0, 0)).purse;
-  const hers = await ada.evaluate(
-    (c) =>
-      window.__game!.dispatch({
-        type: 'placeBuilding',
-        def: 'firestation',
-        x: c.x,
-        z: c.z,
-        angle: c.angle,
-        side: 1,
-      }),
-    real!,
-  );
+  // (Which of the building's sides faces the road, the first question tells.)
+  const hers = await ada.evaluate(async (c) => {
+    const g = window.__game!;
+    const { x, z, angle } = c;
+    const put = (side: 1 | -1) => ({ type: 'placeBuilding', def: 'firestation', x, z, angle, side }) as const;
+    const side = (await g.preview(put(1))).ok ? 1 : -1;
+    return g.dispatch(put(side));
+  }, real!);
   expect(hers.ok, JSON.stringify(hers)).toBe(true);
   // Hers comes to his city while his still waits: both are on show for the moment, one is real.
   await expect.poll(async () => (await civics(ada, 'firestation')).length, { timeout: 20_000 }).toBe(1);

@@ -22,7 +22,7 @@ import {
   type V3,
 } from '../geometry';
 import { frame, pane, ribbon, strip } from '../openings';
-import { hand as clockHand, turnsFor } from '../drawing';
+import { hand as clockHand, nearer, turnsFor } from '../drawing';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from '../piece';
 import { WALL_SKINS } from '../walls';
 
@@ -1187,6 +1187,8 @@ export const sawBlade = piece({
     up: size('Middle above its foot', 1.5, 0, 9),
     skin: pick('Colour', ['metal', 'trim', 'accent'], 'metal'),
     hub: pick('Middle', ['accent', 'sign', 'awning', 'trim'], 'accent'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const line: P2[] = [];
@@ -1198,9 +1200,21 @@ export const sawBlade = piece({
         const [c, s] = cosSin(((k + f) * 4) / o.teeth);
         line.push([c * o.r * d, s * o.r * d + o.up]);
       }
-    m.turn({ at: [0, o.up, 0], axis: [0, 0, 1], by: 'power', rate: turnsFor(o.r, 1.5, 8) }, () =>
-      m.part('saw_blade', o.skin, (t) => prismZ(t, line, -0.14, 0.14)),
-    );
+    // Marked, it cuts with the steep side of its teeth too.
+    const rate = turnsFor(o.r, 1.5, 8) * (o.seen ? -1 : 1);
+    m.turn({ at: [0, o.up, 0], axis: [0, 0, 1], by: 'power', rate }, () => {
+      m.part('saw_blade', o.skin, (t) => prismZ(t, line, -0.14, 0.14));
+      // Two painted flashes, or nobody could tell that it goes round. (Three would look like a warning.)
+      for (let k = 0; o.seen && k < 2; k++)
+        nearer(m, 'saw_mark', o.hub, (t) => {
+          const p = (q: number, a: number, e: number): V3 => {
+            const [c, s] = cosSin(k * 2 + a);
+            return [c * o.r * q, s * o.r * q + o.up, e * 0.17];
+          };
+          for (const e of [-1, 1])
+            cap(t, [p(0.32, 0, e), p(0.76, 0.16, e), p(0.76, 0.42, e), p(0.32, 0.36, e)], [0, 0, e]);
+        });
+    });
     for (const e of [-1, 1])
       m.part('saw_hub', o.hub, (t) => {
         const one: P2[] = [

@@ -247,6 +247,28 @@ describe('a hand-made model on a lot', () => {
     expect([...m.winChance!].filter((c) => c === 1).length).toBeGreaterThanOrEqual(runs);
   });
 
+  it('face the way they stand, whichever way their street runs', async () => {
+    // (A round porch and a round roof, whose sides look every way there is.)
+    for (const id of ['C012-2', 'convention']) {
+      const m = buildHandModel(await kit(id), opts(24, 24, 3));
+      const { nrm } = m.packed!;
+      const off = new Set<string>();
+      for (let deg = 0; deg < 360; deg++) {
+        const out = new Arrays(false);
+        const yaw = (deg * Math.PI) / 180;
+        appendModel(out, m, 0, 0, 0, yaw);
+        const face = out.geometry().getAttribute('face').array;
+        for (let t = 0; t < out.n; t += 3) {
+          const [x, z] = [nrm[t * 3]!, nrm[t * 3 + 2]!];
+          const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+          const [dx, dz] = [face[t * 4]! - (x * c + z * s), face[t * 4 + 2]! - (z * c - x * s)];
+          if (Math.max(Math.abs(dx), Math.abs(dz)) > 1) off.add(`${x} ${z} at ${deg}`);
+        }
+      }
+      expect([...off], id).toEqual([]);
+    }
+  });
+
   it('go into a block straight from their packed numbers as they do corner by corner', async () => {
     const [w, d] = [24, 24];
     const near = buildHandModel(M.R103!, opts(w, d));

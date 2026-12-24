@@ -168,6 +168,13 @@ describe('a painted building, made', () => {
       expect(painted.packed!.nrm).toBe(built.packed!.nrm);
       expect(painted.packed!.col).not.toEqual(built.packed!.col);
       expect(assets.zoned(def, w, d, 0, 'seaside')).toBe(painted);
+      // From afar too, in whatever order they are first drawn.
+      const autumn = assets.zoned(def, w, d, 0, 'autumn');
+      expect(autumn.sky!.pos, `${def} on the skyline`).toBe(built.sky!.pos);
+      expect(painted.far!.pos, `${def} from afar`).toBe(built.far!.pos);
+      expect(autumn.far!.packed!.nrm).toBe(built.far!.packed!.nrm);
+      expect(painted.sky!.pos).toBe(built.sky!.pos);
+      expect(autumn.pos).toBe(built.pos);
       // Neon shines after dark, and in the daytime is a colour like any other.
       const neon = assets.zoned(def, w, d, 0, 'neon');
       expect(neon.pos).toBe(built.pos);

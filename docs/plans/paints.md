@@ -5,10 +5,9 @@ Paper or Neon Night. "As built" is the mix there always was, to the pixel, and w
 the build before and by this one, by day and by night: nothing differs but the chimneys' smoke.) Pictures:
 `docs/screenshots/new-buildings/paints-*.jpg`.
 
-**Shipping:** the command `setPaint` takes the multiplayer protocol to **11**. The branch `builder` takes 11 as well, for
-its recipes: the two must ship together, as one version 11. (Merging: keep both lines of the comment above
-`PROTOCOL_VERSION`; the three tests that name the number want 11 either way.) A shared city needs both players on 11. A
-region still takes 5 to 11, and an older page visiting a painted city sees it as built.
+**Shipping:** the command `setPaint` takes the multiplayer protocol to **11**, as the builder's recipes do: the two are
+one version 11 and ship together. A shared city needs both players on 11. A region still takes 5 to 11, and an older page
+visiting a painted city sees it as built.
 
 ## What a paint does
 

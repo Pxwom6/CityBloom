@@ -665,3 +665,66 @@ export function tillOn(
     }),
   );
 }
+
+/** A fish, its nose to −x and its middle at zero, `l` long and `h` deep. */
+export function fish(m: RoomMaker, c: string, belly: string, l: number, h: number, stripe?: string): void {
+  const oval = Array.from({ length: 10 }, (_, i) =>
+    p(-cos((i / 10) * TAU) * h * 0.32, sin((i / 10) * TAU) * h * 0.5),
+  );
+  const line: (readonly [number, number, number])[] = [
+    [-0.5, 0.12, 0.16],
+    [-0.44, 0.5, 0.52],
+    [-0.3, 0.88, 0.9],
+    [-0.08, 1, 1],
+    [0.16, 0.76, 0.76],
+    [0.32, 0.38, 0.4],
+    [0.4, 0.16, 0.24],
+  ];
+  m.part(
+    c,
+    (t) =>
+      drawn(
+        t,
+        oval,
+        line.map(([x, z, y]) => [x * l, z, y] as const),
+      ),
+    { gloss: 1, crease: 50 },
+  );
+  m.part(
+    `${c}-`,
+    (t) => {
+      board(
+        t,
+        [p(0.36 * l, 0), p(0.53 * l, h * 0.42), p(0.48 * l, 0), p(0.53 * l, -h * 0.42)],
+        -h * 0.05,
+        h * 0.1,
+        h * 0.02,
+      );
+      board(t, [p(-0.16 * l, h * 0.44), p(0.02 * l, h * 0.74), p(0.16 * l, h * 0.36)], -h * 0.04, h * 0.08);
+      for (const s of [-1, 1])
+        board(
+          t,
+          [p(-0.12 * l, -h * 0.05), p(0.06 * l, -h * 0.24), p(0.05 * l, h * 0.04)],
+          s * h * 0.33 - h * 0.03,
+          h * 0.06,
+        );
+    },
+    satin,
+  );
+  m.part(belly, (t) => ball(t, -0.1 * l, -h * 0.16, 0, h * 0.31, 1.12, 10, 5), shiny);
+  if (stripe)
+    m.part(stripe, (t) => {
+      for (const x of [-0.02, 0.1, 0.21])
+        for (const s of [-1, 1])
+          board(
+            t,
+            [p(x * l, h * 0.36), p((x + 0.05) * l, h * 0.36), p((x + 0.03) * l, -h * 0.05)],
+            s * h * 0.27 - h * 0.04,
+            h * 0.08,
+          );
+    });
+  for (const s of [-1, 1]) {
+    m.part('snow', (t) => ball(t, -0.36 * l, h * 0.12, s * h * 0.2, h * 0.11, 1, 8, 5), shiny);
+    m.part('ink', (t) => ball(t, -0.375 * l, h * 0.12, s * h * 0.285, h * 0.055, 1, 6, 4), shiny);
+  }
+}

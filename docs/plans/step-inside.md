@@ -48,3 +48,28 @@ metro, tunnels, traffic lights.
 
 ## How it is done
 _Filled in by each step: the code map, what was measured, what was decided and why._
+
+### Step 1: what the street costs (measured first, 24 December 2026)
+
+`npm run build:test && node scripts/dev/streetprobe.mjs [--city f] [--hours 13,22] [--pace walk,run,drive] [--throttle 4]`
+opens a saved city as the owner's phone would (874 x 402, the Phone graphics) with the CPU slowed, moves the camera
+2.4 to 3.4 m above the pavement or the lane, and times every frame. On this Mac's graphics, uncapped, while three other
+agents worked (so the worst figures are pessimistic):
+
+| City, CPU 4x slower | Work a frame, middle / 95th / worst | Calls | Triangles |
+| --- | --- | --- | --- |
+| 20k residents, 13:00, walking and driving | 2.8 / 4.7 / 15 ms | 100 | 0.94 M |
+| 20k, CPU 6x slower, day and night | 6.7 / 10 / 29 ms | 96 | 0.92 M |
+| 100k residents, 13:00, walking and driving | 7.1 / 11 / 41 ms | 143 | 1.83 M |
+| 100k, 22:00 | 6.0 / 9 / 38 ms | 137 | 1.84 M |
+| 100k with shadows | 7.3 / 10.5 / 36 ms | 262 | 3.09 M |
+
+- **It holds.** A steady 30 leaves 33 ms, 60 leaves 16.7; the middle frame needs 3 to 7. Down in the street the frustum
+  sees a sector of the city, and Phone hands near models over at 73 to 99 m already, so street level is lighter than the
+  city view (the Phone target is 250 calls and 2.5 M triangles).
+- **What is dear is not the drawing but the pauses**: a 128 m block of near models put together in one go is 15 to 40 ms
+  (4x slower), and arriving somewhere new builds several at once (100 to 300 ms). So: `LodChunks.slice`, a chunk that is
+  not missing from the picture is put together a few buildings a frame, the nearest first, the old mesh standing until the
+  new one is done; and the glide down is when the blocks round the landing are made.
+- **Shadows** double the calls and add 1.2 M triangles: left as the player's settings have them (off on Phone); what moves
+  near the player gets a soft round shadow of its own instead.

@@ -68,6 +68,7 @@ import type { AmbientMix } from '../audio/mix';
 import type { Stamped } from '../sim/lockstep';
 import { listSlots, readSlot, type SlotInfo } from './saves';
 import type { DesignsState } from './designs';
+import { streetTests } from '../street/testStreet';
 import { designs, loadWarModels, warModelsAsked } from './models';
 import type { UnitShown } from '../render/units';
 import { MILITARY_SITES } from '../render/assets/militaryModels';
@@ -657,6 +658,8 @@ export interface TestApi {
   };
   /** Resolves after n rendered frames (lets screenshots settle). */
   waitFrames(n: number): Promise<void>;
+  /** Down in the street (Step Inside): its tours, its state and its tests' ways in. */
+  street: ReturnType<typeof streetTests>;
   /** The kit's buildings: how many are made, kept on the device, drawn with, and waited for. */
   getDesigns(): DesignsState;
   errors: string[];
@@ -1051,6 +1054,7 @@ export function installTestApi(game: Game): TestApi {
   const shared = { checksums: [] as [number, string][], applied: 0, late: 0, listening: false };
   const api: TestApi = {
     ready: true,
+    street: streetTests(game),
     getNet: () => {
       const mp = game.net;
       if (!mp) return null;

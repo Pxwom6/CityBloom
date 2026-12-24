@@ -5,7 +5,7 @@ import type { Command, CommandResult } from '../sim/commands';
 import { compass, mid, type Vec2 } from '../sim/geom';
 import type { Game } from '../game';
 import { modKey } from '../client/platform';
-import { fitFreeform, snapPoint, type SnapResult } from './snap';
+import { fitFreeform, joinEnds, snapPoint, type SnapResult } from './snap';
 import { touchScreen } from '../client/touchWords';
 import { along, clickSlop, footprint, type Tool, type ToolPointer } from './tool';
 import type { GhostProfile } from '../render/ghost';
@@ -323,7 +323,7 @@ export class RoadTool implements Tool {
     }
     const way = this.oneWay && !ROAD_TYPES[this.type].oneWay ? { oneway: true } : {};
     if (this.mode === 'free') {
-      const path = this.freeEnd ? [...this.freePath, this.freeEnd] : this.freePath;
+      const path = this.freeEnd ? joinEnds(this.freePath, this.freeEnd) : this.freePath;
       if (path.length < 2) return null;
       return { type: 'buildRoad', road: this.type, points: fitFreeform(path), ...way };
     }
@@ -860,6 +860,7 @@ export class RoadTool implements Tool {
       this.start = pen;
       this.control = null;
       this.freePath = [];
+      this.freeEnd = null;
       this.links = link ? [...this.links, link] : [];
       this.queued = null;
       this.lastResult = null;
@@ -1173,9 +1174,7 @@ export class RoadTool implements Tool {
       this.dragging = false;
       // Built to the end the ghost showed (PR #14 review); snapped here if the pointer never moved.
       this.loose = p.alt;
-      const end = this.freeEnd ?? (p.ground ? this.snap(p.ground, null, this.freeArriving(p.ground)) : null);
-      this.freeEnd = null;
-      if (end) this.freePath.push(end);
+      this.freeEnd ??= p.ground ? this.snap(p.ground, null, this.freeArriving(p.ground)) : null;
       // (A stroke let go can't be carried on: refused or turned down it goes, as a dragged road does.)
       void this.commit(false);
       return;

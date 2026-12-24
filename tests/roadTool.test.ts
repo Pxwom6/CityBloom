@@ -5,8 +5,9 @@ import type { Command, CommandResult } from '../src/sim/commands';
 import type { Vec2 } from '../src/sim/geom';
 import type { Sim } from '../src/sim/sim';
 import { RoadTool, type RoadMode } from '../src/tools/roadTool';
+import { joinEnds } from '../src/tools/snap';
 import type { ToolHint, ToolPointer, ToolQuestion } from '../src/tools/tool';
-import { connectPoint, newSim } from './helpers';
+import { connectPoint, newSim, road } from './helpers';
 
 /**
  * The road tool as the page plays it: a real city, the page's own mirror of it, and stand-ins for the
@@ -308,5 +309,47 @@ describe('drawing on in a shared city before the room has answered', () => {
     await r.settle();
     expect(r.g.tools.activeId).toBe('select');
     expect(r.streets()).toHaveLength(2);
+  });
+});
+
+describe('a free-form road drawn up to a street', () => {
+  const street = (sim: Sim, c: Vec2) =>
+    road(sim, [
+      { x: c.x, z: c.z },
+      { x: c.x + 300, z: c.z },
+    ]);
+
+  it('joins it wherever the ring says so, let go short of its middle or past it', async () => {
+    for (const distance of [500, 1200])
+      for (const past of [0, 6, 10, 14, 24]) {
+        const what = `${past} m past, from ${distance} m up`;
+        const r = rig({ mode: 'free', distance });
+        await r.change((sim) => street(sim, r.c));
+        await r.hand.drag(...stroke(150, 160, -past));
+        expect(r.seen.answers[0], what).toMatchObject({ ok: true });
+        if (r.seen.snap)
+          expect(r.sim.net.segmentsAt(r.sim.net.nearestNode(r.seen.snap, 1)!.id), what).toHaveLength(3);
+      }
+  });
+
+  it('starts from it, though the button went down on its far side', async () => {
+    for (const past of [6, 14, 24]) {
+      const r = rig({ mode: 'free', distance: 1200 });
+      await r.change((sim) => street(sim, r.c));
+      await r.hand.drag(...stroke(150, -past, 160));
+      expect(r.seen.answers[0], `${past} m past`).toMatchObject({ ok: true, info: { link: 'highway' } });
+    }
+  });
+
+  it('keeps the shape it was drawn in, but for the last of it', async () => {
+    // A quarter circle into the street: the same with an end that never goes past it.
+    const path = (n: number): Vec2[] =>
+      Array.from({ length: n }, (_, k) => ({ x: 100 * Math.sin(k / 12), z: 100 * Math.cos(k / 12) }));
+    const end = path(20)[19]!;
+    expect(joinEnds(path(19), end)).toEqual(path(20));
+    const past = joinEnds(path(21), end);
+    expect(past.at(-1)).toEqual(end);
+    expect(past.slice(0, -1)).toEqual(path(past.length - 1));
+    expect(past.length).toBeGreaterThanOrEqual(18);
   });
 });

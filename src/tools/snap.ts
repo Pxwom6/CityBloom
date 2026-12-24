@@ -147,6 +147,30 @@ function nearJoin(
     : { x: target.x, z: target.z, kind: 'segment', seg: best.id };
 }
 
+/**
+ * A drawn path to the spot its end snapped to. A hand often goes a little past the road it draws up to
+ * before letting go: with those points kept, the path came back on itself in a hairpin no road can take.
+ * What was drawn past the spot, and twice as far before it, makes way for a line straight in.
+ */
+function pathTo(path: Vec2[], end: Vec2): Vec2[] {
+  const far = (k: number) => Math.hypot(path[k]!.x - end.x, path[k]!.z - end.z);
+  let n = path.length;
+  if (n > 1 && far(n - 2) < far(n - 1)) {
+    const past = far(n - 1);
+    while (n > 1 && far(n - 1) <= 2 * past) n--;
+  }
+  return [...path.slice(0, n), end];
+}
+
+/**
+ * A free-form path from the spot its start snapped to (`path[0]`) to the one its end did. A start can lie
+ * behind the first points drawn too: the button went down past the road the path then crosses.
+ */
+export function joinEnds(path: Vec2[], end: Vec2): Vec2[] {
+  const back = pathTo(path, end).reverse();
+  return pathTo(back.slice(0, -1), back[back.length - 1]!).reverse();
+}
+
 /** Fit a drawn polyline with a chain of quadratic pieces: returns [a, c, b, c, b, ...]. */
 export function fitFreeform(path: Vec2[], spacing = 48): Vec2[] {
   if (path.length < 2) return path.slice();

@@ -89,6 +89,10 @@ held to 60 a second, this Mac's graphics):
 
 What a phone's own graphics chip makes of it nobody here can measure: that is what the gears are for.
 
+**For whoever never steps in** (`download.mjs --no-sw --city`, against `new-buildings` ad8a9e33): 4 KB more before the
+menu (1,562 KB for 1,558, gzipped) and 1 KB more before a city (146 for 145). The street's own part, 43 KB, is fetched the
+first time somebody goes down, and what it made is given back when they come up (`e2e/step-inside.spec.ts`).
+
 ### How it is put together
 
 `Game.goDown({x, z, car?})` fetches the late part (`src/late/street.ts`, behind `STREET` in `src/client/streetPart.ts`)

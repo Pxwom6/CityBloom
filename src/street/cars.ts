@@ -43,9 +43,13 @@ export class OwnCar {
   private readonly wheels: { hub: Group; tyre: Object3D; front: boolean }[] = [];
   private readonly shell: BufferGeometry;
   private readonly beam: Mesh;
-  private readonly plain = seeThrough(new MeshLambertMaterial({ vertexColors: true }));
+  private readonly plain = seeThrough(
+    new MeshLambertMaterial({ vertexColors: true }),
+    this.group.matrixWorld,
+  );
   private readonly glass = seeThrough(
     new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }),
+    this.group.matrixWorld,
   );
   /** Metres its wheels have rolled. */
   private rolled = 0;

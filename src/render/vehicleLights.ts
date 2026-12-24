@@ -55,6 +55,8 @@ export class VehicleLights {
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             gl_Position = projectionMatrix * mv;
             gl_PointSize = max(2.0, 0.9 * uScale / max(1.0, -mv.z));
+            // (Down in the street a car may brush by the camera: its lamps don't fill the picture.)
+            vCol *= smoothstep(1.0, 3.2, -mv.z);
           }`,
         fragmentShader: /* glsl */ `
           varying vec3 vCol;

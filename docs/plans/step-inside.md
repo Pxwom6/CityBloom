@@ -141,10 +141,18 @@ stops at once, never spins.
   with thin wheels tucked under the body there was road between a car and its shadow, and it seemed to float.
 - **The camera swings round posts and trunks** (at most 43 degrees, to the nearer side, and back), so that nobody is
   behind a lamp post and they stay where they are in the picture; the stick's "on" doesn't swing with it. Walls bring it in.
-- **A vehicle between the camera and the player is seen through** where they stand, in dots (`seeThrough.ts`; a car that
-  waits behind somebody in the road used to fill the bottom of the picture). Any new close-up vehicle's material goes
-  through `seeThrough(material)`. A person who stands in its way isn't drawn.
-- **On a phone held upright** the camera stands a fifth further back and all but behind them: the picture is narrow.
+- **A vehicle between the camera and the player fades away** as a whole, in dots, as long as it stands there
+  (`seeThrough.ts`; a car that waits behind somebody in the road used to fill the bottom of the picture, and a hole cut in
+  it left its roof). Any new close-up vehicle's material goes through `seeThrough(material, its matrixWorld)`. A person who
+  stands in its way isn't drawn.
+- **On a phone held upright** the camera stands a fifth further back, all but behind them, and looks a little lower: the
+  picture is narrow and high.
+- **Shadows have an allowance of their own down here** (`Lighting.closeUp`, `CitySunShadow.lean`): the map's, 0.3 m along
+  the light and 0.4 m up, is nothing from the sky, and in the street it took a car's bumper and a person's shoes out of
+  their own shadow. Here it is a texel and a half of each cascade.
+- **A thumb counts from when it is set down**: also while the camera is still on its way down, held quite still
+  (`Controls.wait`). The pad once began to listen after the first picture, and a thumb set down before that was lost until
+  it was lifted.
 - **Trains stop for nobody**: whoever stands on the track as one comes by hops off it (`trains.ts`).
 - **Dull grass was November**: the saved city's own season. In spring the lawns are the map's bright green down here too;
   a design's tufts take its own lawn's colour.

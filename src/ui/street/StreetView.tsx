@@ -121,8 +121,9 @@ function Pad({
       show(dx, dy);
     };
     const down = (e: PointerEvent) => {
-      if (s.phase !== 'on' || shut.current) return;
       const mouse = e.pointerType === 'mouse';
+      // (A thumb set down while the street is still coming walks them off as soon as they stand in it.)
+      if (shut.current || s.phase === 'up' || (mouse && s.phase !== 'on')) return;
       touched(!mouse);
       const r = el.getBoundingClientRect();
       const left = e.clientX - r.left < r.width * 0.46;
@@ -138,13 +139,14 @@ function Pad({
         });
     };
     const move = (e: PointerEvent) => {
+      if (shut.current) return;
       if (stick?.id === e.pointerId) return push(e);
       const l = looks.get(e.pointerId);
       if (document.pointerLockElement === el) {
         controls.look(e.movementX * LOOK.locked, -e.movementY * LOOK.locked);
         return;
       }
-      // A thumb that has rested there since before it counted (on the way down, under the card).
+      // A thumb that has rested there since before it counted (under the card).
       if (!l) return e.pointerType === 'mouse' ? undefined : down(e);
       const k = l.mouse ? LOOK.mouse : LOOK.touch;
       controls.look((e.clientX - l.x) * k, -(e.clientY - l.y) * k * 0.8);

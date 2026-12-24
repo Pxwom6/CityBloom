@@ -257,6 +257,20 @@ describe('the car, in numbers', () => {
 });
 
 describe('two thumbs, or keys', () => {
+  it('keep what is held on the way down for the moment they stand there, and forget what was tapped', () => {
+    const c = new Controls();
+    c.stick.y = 1;
+    c.key('KeyW', true);
+    c.press('jump');
+    c.look(1, 0);
+    c.wait();
+    expect(c.took('jump')).toBe(false);
+    expect(c.takeLook(0, false).x).toBe(0);
+    expect(c.steps(0).x).toBeGreaterThan(0.5);
+    c.key('KeyW', false);
+    expect(c.steps(0).x, 'the thumb alone').toBeGreaterThan(0.9);
+  });
+
   it('a thumb walks where the view looks; pushed up at the wheel it drives, pulled down it brakes', () => {
     const c = new Controls();
     c.stick.y = 1;

@@ -6,6 +6,7 @@ import {
   ball,
   bend,
   board,
+  box,
   cos,
   drum,
   facing,
@@ -16,6 +17,7 @@ import {
   round,
   sin,
   soft,
+  star,
   v,
   type P2,
   type Tris,
@@ -955,6 +957,124 @@ export const counter = piece({
   },
 });
 
+/** The camera that does it while you wait. It catches everybody blinking. */
+export const instant = piece({
+  id: 'in_c012_2_instant',
+  name: 'Camera that hands you the picture',
+  shelf: 'fun',
+  zero: 'middle',
+  params: { skin: skin('butter') },
+  build(o, m) {
+    m.part('navy', (t) => soft(t, -0.62, 0.62, 0, 0.22, -0.42, 0.42, 0.04), satin);
+    m.part(
+      o.skin,
+      (t) => {
+        soft(t, -0.66, 0.66, 0.2, 0.62, -0.46, 0.46, 0.08);
+        soft(t, -0.62, 0.62, 0.55, 1.16, -0.3, 0.44, 0.09);
+      },
+      satin,
+    );
+    m.part(
+      'ink',
+      (t) => {
+        soft(t, -0.52, 0.52, 0.34, 0.44, -0.475, -0.4, 0.01);
+        pipe(t, [v(0, 0.86, -0.28), v(0, 0.86, -0.46)], 0.25, 18);
+      },
+      satin,
+    );
+    m.part(
+      'chrome',
+      (t) =>
+        pipe(
+          t,
+          Array.from({ length: 19 }, (_, i) =>
+            v(cos((i / 18) * 6.28318) * 0.25, 0.86 + sin((i / 18) * 6.28318) * 0.25, -0.46),
+          ),
+          0.03,
+          5,
+        ),
+      shiny,
+    );
+    m.part('glass', (t) => ball(t, 0, 0.86, -0.42, 0.19, 1, 14, 8), shiny);
+    m.part('snow', (t) => ball(t, -0.07, 0.95, -0.59, 0.03, 1, 6, 3), { glow: 0.5 });
+    ['tomato', 'marigold', 'sunflower', 'leaf', 'blue'].forEach((c, i) =>
+      m.part(c, (t) => box(t, 0.32 + i * 0.05, 0.37 + i * 0.05, 0.64, 1.0, -0.305, -0.29), {
+        crease: 0,
+        casts: false,
+        gloss: 0.5,
+      }),
+    );
+    m.toy(
+      {
+        name: 'instant camera',
+        kind: 'once',
+        secs: 3.4,
+        sound: 'click',
+        says: [
+          'You blinked.',
+          'Everybody blinks. It’s got nine hundred of them.',
+          'Say “cheese”. Say “bigger cheese”.',
+          'Shake it. No, the picture. Not me.',
+        ],
+      },
+      () => {
+        m.part('cream2', (t) => soft(t, -0.52, -0.3, 0.9, 1.06, -0.34, -0.26, 0.02), { glow: 0.3 });
+        m.move({ k: 'flicker', at: [-0.41, 0.98, -0.36], by: 0, rate: 0 }, () =>
+          m.part('snow', (t) => board(t, star(8, 0.3, 0.1, -0.41, 0.98), -0.38, 0.01), {
+            glow: 1,
+            casts: false,
+          }),
+        );
+        m.move({ k: 'open', way: [0, -0.05, -0.5], time: 0.9 }, () => {
+          m.part('snow', (t) => soft(t, -0.36, 0.36, 0.38, 0.4, -0.42, 0.2, 0.006), matt);
+          // Whoever came in last, with their eyes shut.
+          m.part(
+            'pool',
+            (t) =>
+              facing(
+                t,
+                [v(-0.29, 0.402, -0.26), v(0.29, 0.402, -0.26), v(0.29, 0.402, 0.16), v(-0.29, 0.402, 0.16)],
+                [0, 1, 0],
+              ),
+            { crease: 0, casts: false },
+          );
+          m.part(
+            'peach',
+            (t) => {
+              facing(
+                t,
+                Array.from({ length: 14 }, (_, i) =>
+                  v(cos(i * 0.4488) * 0.15, 0.405, -0.06 + sin(i * 0.4488) * 0.15),
+                ),
+                [0, 1, 0],
+              );
+            },
+            { crease: 0, casts: false },
+          );
+          m.part(
+            'ink',
+            (t) => {
+              for (const s of [-1, 1])
+                facing(
+                  t,
+                  [
+                    v(s * 0.06 - 0.03, 0.408, -0.08),
+                    v(s * 0.06 + 0.03, 0.408, -0.08),
+                    v(s * 0.06 + 0.03, 0.408, -0.065),
+                    v(s * 0.06 - 0.03, 0.408, -0.065),
+                  ],
+                  [0, 1, 0],
+                );
+            },
+            { crease: 0, casts: false },
+          );
+        });
+      },
+    );
+    m.place([0.1, 0, -1.15], 'look', 'stand', 180);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C012-2',
@@ -1001,6 +1121,7 @@ const room: RoomRecipe = {
     { p: 'in_c012_2_trays', wall: ['left', -0.35], o: { w: 1.7 } },
     { p: 'in_c012_2_line', wall: ['left', 0.1, 2.75], o: { w: 3.9, n: 6, seed: 1 } },
     { p: 'in_c012_2_line', wall: [4, 0, 3.1], o: { w: 1.9, n: 3, seed: 2 } },
+    { p: 'in_c012_2_instant', at: [2.35, 0, -1.55], deg: 16, o: { skin: 'butter' } },
     { p: 'in_beanbag', at: [-3.3, 0, -1.6], deg: 60, o: { skin: 'tomato' } },
     { p: 'in_pendant', at: [2.3, 0, 0.7], o: { kind: 'cone', skin: 'tomato', drop: 0.9 } },
     { p: 'in_pendant', at: [-1.7, 0, -0.9], o: { kind: 'cone', skin: 'sunflower', drop: 0.8 } },

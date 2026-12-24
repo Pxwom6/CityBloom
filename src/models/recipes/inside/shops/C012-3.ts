@@ -831,6 +831,62 @@ export const fitting = piece({
   },
 });
 
+/** The padded top of the boot, all the way round, and the stitching under it. */
+export const collar = piece({
+  id: 'in_c012_3_collar',
+  name: 'Padded boot top',
+  shelf: 'walls',
+  zero: 'wall',
+  params: {
+    w: size('Width', 4, 0.5, 12, 0.1),
+    h: size('Top at', 4, 2, 6, 0.1),
+    skin: skin('tomato'),
+    low: size('Seam at', 0.55, 0, 3, 0.05),
+  },
+  build(o, m) {
+    const n = Math.max(1, Math.round(o.w / 0.72));
+    const s = o.w / n;
+    m.part(
+      o.skin,
+      (t) => {
+        for (let i = 0; i < n; i++)
+          soft(
+            t,
+            (i - n / 2) * s + 0.01,
+            (i + 1 - n / 2) * s - 0.01,
+            o.h - 0.5,
+            o.h - 0.02,
+            -0.22,
+            0.02,
+            0.1,
+          );
+      },
+      { gloss: 0.5 },
+    );
+    m.part(
+      'butter',
+      (t) => {
+        const k = Math.round(o.w / 0.26);
+        for (let i = 0; i < k; i++)
+          for (const y of [o.h - 0.62, o.h - 0.72, ...(o.low > 0 ? [o.low, o.low + 0.1] : [])]) {
+            const x = ((i + 0.5) / k - 0.5) * o.w;
+            facing(
+              t,
+              [
+                v(x - 0.075, y - 0.016, -0.012),
+                v(x + 0.075, y - 0.016, -0.012),
+                v(x + 0.075, y + 0.016, -0.012),
+                v(x - 0.075, y + 0.016, -0.012),
+              ],
+              [0, 0, -1],
+            );
+          }
+      },
+      { crease: 0, casts: false, gloss: 0.3 },
+    );
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C012-3',
@@ -866,6 +922,10 @@ const room: RoomRecipe = {
   ],
   pieces: [
     { p: 'in_c012_3_insole', at: [0, 0, -0.9], o: { l: 5.6, w: 2.3 } },
+    { p: 'in_c012_3_collar', wall: ['back', -2.45], o: { w: 4.1, h: 4 } },
+    { p: 'in_c012_3_collar', wall: ['back', 3.2], o: { w: 2.6, h: 4 } },
+    { p: 'in_c012_3_collar', wall: ['left', 0], o: { w: 6.35, h: 4 } },
+    { p: 'in_c012_3_collar', wall: ['right', 0], o: { w: 6.35, h: 4 } },
     { p: 'in_c012_3_laces', wall: ['back', 0.75], o: { w: 2.1, h: 3.9, n: 6 } },
     { p: 'in_c012_3_horn', wall: ['back', -3.55], o: { h: 1.8 } },
     { p: 'in_c012_3_wall', wall: ['back', 3.2], o: { n: 3, rows: 4, seed: 2 } },

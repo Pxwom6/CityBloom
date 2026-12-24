@@ -29,12 +29,11 @@ function pacer(trip: () => number, others: Partial<PlayerInfo>[] = []) {
     joining: false,
   };
   const link: Link = { send: () => undefined, close: () => undefined, onmessage: null, onclose: null };
-  const hear = (m: RoomMsg | string, after = 0) =>
-    setTimeout(() => link.onmessage?.(typeof m === 'string' ? m : JSON.stringify(m)), after);
+  const hear = (m: RoomMsg, after = 0) => setTimeout(() => link.onmessage?.(JSON.stringify(m)), after);
   const mates = others.map((o, i) => ({ ...me, id: i + 2, name: `P${i + 2}`, host: false, ...o }));
   let pongs = true;
   link.send = (t) => {
-    if (t === 'ping') return void (pongs && hear('pong', trip()));
+    if (t === 'ping') return void (pongs && setTimeout(() => link.onpong?.(), trip()));
     const m = JSON.parse(t) as ClientMsg;
     said.push({ at: performance.now(), m });
     if (m.t === 'hello')
@@ -178,5 +177,61 @@ describe('what a page has left to run (net-smooth)', () => {
       [2, 101, 3],
       [2, 102],
     ]);
+  });
+});
+
+describe('back from a pocket (net-smooth)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('a page that comes back tries the room at once, not when its last wait is up', async () => {
+    let up = true;
+    let tries = 0;
+    let link: Link | null = null;
+    const driver = {
+      tick: 0,
+      share: () => undefined,
+      stamped: () => undefined,
+      unshare: () => undefined,
+      onShared: () => () => undefined,
+    } as unknown as SimDriver;
+    const s = new RoomSession(
+      driver,
+      () => {
+        tries++;
+        if (!up) return Promise.reject(new Error('no network'));
+        link = { send: () => undefined, close: () => undefined, onmessage: null, onclose: null };
+        return Promise.resolve(link);
+      },
+      { name: 'Ada', color: 0 },
+    );
+    void s.start();
+    await vi.advanceTimersByTimeAsync(10);
+    link!.onmessage!(
+      JSON.stringify({
+        t: 'welcome',
+        you: 1,
+        secret: 's',
+        room: { speed: 1, pacer: 2 },
+        players: [],
+        join: 'upload',
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(10);
+    up = false;
+    link!.onclose!('gone');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(s.state).toBe('reconnecting');
+    // The next try is a quarter of a minute off by now.
+    const before = tries;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(tries - before).toBeLessThanOrEqual(1);
+    up = true;
+    const then = tries;
+    s.wake();
+    s.wake();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(tries).toBe(then + 1);
+    s.leave();
   });
 });

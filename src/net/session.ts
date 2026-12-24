@@ -235,6 +235,10 @@ export class RoomSession {
     this.timers.push(setInterval(() => this.statusTick(), this.opts.statusEvery ?? 1000));
     this.timers.push(setInterval(() => this.clockTick(), this.opts.clockEvery ?? 500));
     this.timers.push(setInterval(() => this.askLine(), LINE.askEvery));
+    if (typeof window !== 'undefined') {
+      window.addEventListener?.('online', this.woken);
+      window.document?.addEventListener?.('visibilitychange', this.woken);
+    }
     return p;
   }
 
@@ -292,11 +296,7 @@ export class RoomSession {
         this.received.messages++;
         this.received.bytes += t.length;
         this.heardAt = this.now();
-        if (t === 'pong') {
-          if (this.askedAt) this.trip = this.now() - this.askedAt;
-          this.askedAt = 0;
-          return;
-        }
+        if (t === 'pong') return;
         let m: RoomMsg;
         try {
           m = JSON.parse(t) as RoomMsg;
@@ -306,6 +306,11 @@ export class RoomSession {
         this.chain = this.chain
           .then(() => this.receive(m))
           .catch((err: unknown) => this.fail(err instanceof Error ? err.message : String(err)));
+      };
+      link.onpong = () => {
+        this.heardAt = this.now();
+        if (this.askedAt) this.trip = this.now() - this.askedAt;
+        this.askedAt = 0;
       };
       // After any messages still being handled (an error comes just before its close).
       link.onclose = (why) => {
@@ -348,10 +353,27 @@ export class RoomSession {
     this.state = 'reconnecting';
     this.changed();
     const wait = Math.min(15_000, 500 * 2 ** this.retry++);
-    setTimeout(() => {
+    this.tryAgain = setTimeout(() => {
+      this.tryAgain = null;
       if (this.state === 'reconnecting') void this.open(true);
     }, wait);
   }
+
+  /** The next try to get back into the room, while one is waited for. */
+  private tryAgain: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Back on the page, or on a network: the next try is made now. (The tries of a page out of sight come ever
+   * further apart, and its player sat looking at "Reconnecting…" for what was left of the last wait.)
+   */
+  wake(): void {
+    if (this.state !== 'reconnecting' || !this.tryAgain || !(this.opts.visible?.() ?? true)) return;
+    clearTimeout(this.tryAgain);
+    this.tryAgain = null;
+    this.retry = 0;
+    void this.open(true);
+  }
+  private readonly woken = (): void => this.wake();
 
   private fail(text: string): void {
     if (this.state === 'closed') return;
@@ -383,6 +405,10 @@ export class RoomSession {
   }
 
   private stopTimers(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener?.('online', this.woken);
+      window.document?.removeEventListener?.('visibilitychange', this.woken);
+    }
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
   }

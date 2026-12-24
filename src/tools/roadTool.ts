@@ -839,12 +839,15 @@ export class RoadTool implements Tool {
     const touch = this.game.pointerType === 'touch';
     const from = this.start;
     if (!confirmed && (await this.askFirst(cmd, () => void this.commit(chain, cmd), !chain))) return false;
+    // In a shared city the answer takes its time, and the pen doesn't wait for it.
+    const early = !!this.game.net && this.lastResult?.res.ok !== false;
+    const pen = early ? this.penOn(cmd, chain, touch) : null;
     const { res, live } = await this.send(cmd, epoch);
     if (res.ok) this.game.audio?.play('build');
     else {
       this.game.audio?.play('error');
       // The ghost showed a chained road red; a dragged one, or one given up on, needs saying.
-      if (!chain || !live) {
+      if (!chain || !live || early) {
         const why = res.reason.charAt(0).toLowerCase() + res.reason.slice(1);
         this.game.toast(`Can't build that road: ${why}.`, 'bad', 3000);
       }
@@ -856,21 +859,63 @@ export class RoadTool implements Tool {
       this.putDown();
       return true;
     }
+    if (early) {
+      // (A dragged road leaves nothing in hand; the next one may be on its way already.)
+      if (!pen) return res.ok;
+      const waiting = this.start === pen;
+      if (res.ok) {
+        if (waiting) this.start = this.snap(pen, null);
+        if (from) this.links = [...this.links, this.linkOf(from, res)];
+      } else if (waiting) {
+        // Back to where the road was drawn from, unless the player has gone on already.
+        this.start = from;
+        this.lastResult = { seq: this.previewSeq, res };
+      }
+      this.refresh();
+      return res.ok;
+    }
     if (res.ok) {
       const end = cmd.points[cmd.points.length - 1]!;
       const links = this.links;
       this.reset();
       if (this.mode !== 'free' && chain) {
         this.start = this.snap(end, null);
-        const segs = res.created ?? [];
-        const seg = segs.find((id) => this.game.world.netState.segments.has(id));
-        const curve = seg === undefined ? null : this.game.world.net.curve(seg);
-        if (from) this.links = [...links, { from, segs, on: curve && curve.pointAt(curve.length / 2) }];
+        if (from) this.links = [...links, this.linkOf(from, res)];
       }
     } else if (chain) this.lastResult = { seq: this.previewSeq, res };
     else this.reset();
     this.refresh();
     return res.ok;
+  }
+
+  /** A road of the chain: where it was drawn from, and what it became. */
+  private linkOf(from: SnapResult, res: CommandResult): RoadTool['links'][number] {
+    const segs = (res.ok && res.created) || [];
+    const seg = segs.find((id) => this.game.world.netState.segments.has(id));
+    const curve = seg === undefined ? null : this.game.world.net.curve(seg);
+    return { from, segs, on: curve && curve.pointAt(curve.length / 2) };
+  }
+
+  /**
+   * A shared city: the road is on its way to the room and on show already (`ahead.ts`), and the tool goes on at
+   * once as it does when a road is built. The pen where it now stands, for a chain.
+   */
+  private penOn(
+    cmd: Extract<Command, { type: 'buildRoad' }>,
+    chain: boolean,
+    touch: boolean,
+  ): SnapResult | null {
+    if (touch) {
+      this.putDown();
+      return null;
+    }
+    const links = this.links;
+    this.reset();
+    if (this.mode === 'free' || !chain) return null;
+    const end = cmd.points[cmd.points.length - 1]!;
+    this.links = links;
+    this.start = { x: end.x, z: end.z, kind: 'free' };
+    return this.start;
   }
 
   /**

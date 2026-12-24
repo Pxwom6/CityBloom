@@ -161,7 +161,7 @@ describe('what I do in a shared city is on show at once (net-smooth)', () => {
 
   it('whatever is shown and however the room decides, it comes to the same city', () => {
     const { sim, shown, plain, ahead, roads, frame } = town();
-    const rng = new Rng('ahead-soak');
+    const rng = Rng.fromSeed('ahead-soak');
     const c = connectPoint(sim);
     /** Sent, and when the room answers (frames from now); some never get there. */
     const line: { key: number; cmd: Command; due: number; lost: boolean }[] = [];

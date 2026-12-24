@@ -467,8 +467,6 @@ async function boot(): Promise<void> {
   await models;
   // Every building's look is chosen now, and what it wears is here before any of it is on show.
   const looks = new Looks(world);
-  // (One that can't be made on this device: every building chooses again, as the page would later.)
-  whenModelsCome((all) => void (all && looks.clear()));
   const wearing = designs.bring(worn(world, looks));
   const atMenu = menu || !!joinError;
   const town = atMenu ? null : await TOWN.within(TOWN_DEADLINE);

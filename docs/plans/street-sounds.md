@@ -165,4 +165,5 @@ page's time twenty times a second. It has not been timed on a phone.
 - **A pavement is stone, a pier is wood**, a home's lot and a park are grass, every other lot is paved
   (`src/street/underfoot.ts`).
 - **Tyres and brakes answer the driver.** They sound for a turn of the wheel or a foot on the brake (`StreetHost.braking`), never
-  for the bends a car takes by itself or for a bump: 25 minutes of nobody steering would otherwise be 25 minutes of squeaks.
+  for the bends a car takes by itself or for a bump. Guessed from the loss of speed alone, the brakes squeaked 11 times in five
+  minutes of driving with nobody braking.

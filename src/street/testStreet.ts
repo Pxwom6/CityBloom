@@ -24,8 +24,8 @@ export interface TourOptions {
   back: number;
   up: number;
   at?: { x: number; z: number };
-  /** Put chunks together a slice a frame (ms; `LodChunks.slice`), as the street does. */
-  slice?: number;
+  /** The street's own look (`GameRenderer.setStreet`), as it is down there. */
+  look?: { slice: number; haze: number; shadows: number };
 }
 
 /** The street view's own tests and tools, beside the game's test API (`window.__game.street`). */
@@ -103,8 +103,7 @@ export function streetTests(game: Game) {
         let last = t0;
         let was = built();
         const own = r.frame.bind(r);
-        const chunks = [r.buildings.chunks, r.civics.chunks];
-        for (const c of chunks) c.slice = o.slice ?? 0;
+        r.setStreet(o.look ?? null);
         r.controller.eye = {
           place: () => look(path, out.metres, o),
         };
@@ -125,7 +124,7 @@ export function streetTests(game: Game) {
             r.frame = own;
             r.controller.eye = null;
             r.camera.fov = 45;
-            for (const c of chunks) c.slice = 0;
+            r.setStreet(null);
             resolve(out);
           }
         };

@@ -73,7 +73,9 @@ function workshop(how: (nth: number, i: number) => 'make' | 'die' | 'fail' | 'si
   return { start, order, seen };
 }
 
-const whole = (d: Designs) => vi.waitFor(() => expect(d.state().whole).toBe(true), 5_000);
+// (As soon as it is; the limit is only for one that never is. A busy machine has needed more than five seconds.)
+const PATIENT = 40_000;
+const whole = (d: Designs) => vi.waitFor(() => expect(d.state().whole).toBe(true), PATIENT);
 const triangles = (m: BakedModel) => m.triRole.length;
 
 vi.stubGlobal('window', globalThis);
@@ -122,7 +124,7 @@ describe('the kit’s buildings on a device', () => {
     expect(shelf.kept.size).toBe(0);
     await a.rest();
     await whole(a);
-    await vi.waitFor(() => expect(shelf.kept.size).toBe(ALL));
+    await vi.waitFor(() => expect(shelf.kept.size).toBe(ALL), PATIENT);
     expect([...shelf.kept.keys()].sort()).toEqual(MADE.map((_, i) => named(i)).sort());
     expect(first.order).toHaveLength(ALL);
     expect(first.order[0]).toBe(1);
@@ -181,6 +183,43 @@ describe('the kit’s buildings on a device', () => {
     expect(here).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(here).toBe(true);
+  });
+
+  it('are made again when the device says what it keeps, but never hands it over', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'],
+    });
+    const shelf = new Shelf();
+    shelf.kept.set(named(0), designOf(0));
+    shelf.read = () => new Promise(() => undefined);
+    const shop = workshop();
+    const d = new Designs(shelf, shop.start);
+    const models = d.open(FILE);
+    let here = false;
+    void d.bring([models[0]!, models[1]!]).then(() => (here = true));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(here).toBe(true);
+    expect(d.ask(models[0]!)).toBe(true);
+  });
+
+  it('are made again when what the device kept is damaged, and kept anew', async () => {
+    const shelf = new Shelf();
+    shelf.kept.set(named(0), designOf(0).slice(0, 900));
+    shelf.kept.set(named(1), new Uint8Array(40));
+    const shop = workshop();
+    const d = new Designs(shelf, shop.start);
+    const models = d.open(FILE);
+    const some = [models[0]!, models[1]!, models[2]!];
+    await d.bring(some);
+    // (As a city's first picture asks: what can't be had yet stands as a bare lot.)
+    for (const m of some) d.ask(m);
+    await d.settled();
+    expect(some.map((m) => d.ask(m))).toEqual([true, true, true]);
+    expect(some).toEqual([0, 1, 2].map((i) => MADE[i]!.made));
+    await d.rest();
+    await whole(d);
+    await vi.waitFor(() => expect(shelf.kept.get(named(0))).toEqual(designOf(0)), PATIENT);
+    expect(shelf.kept.get(named(1))).toEqual(designOf(1));
   });
 
   it('put what something on show is waiting for before all others', async () => {

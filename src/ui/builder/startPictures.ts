@@ -16,7 +16,9 @@ export async function picturesOf(
     view.resize(width, height, { x: 0, y: 0, w: width, h: height });
     for (const [i, r] of list.entries()) {
       view.show(r);
-      got(i, view.picture(r, width, height));
+      const picture = view.picture(r, width, height);
+      if (!picture) break;
+      got(i, picture);
       // (A finger that comes now is answered between two of them.)
       await new Promise((done) => setTimeout(done, 0));
     }

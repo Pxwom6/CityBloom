@@ -121,7 +121,7 @@ function Pad({
       const r = el.getBoundingClientRect();
       const left = e.clientX - r.left < r.width * 0.46;
       const mine = s.game.settings.leftHanded ? !left : left;
-      el.setPointerCapture(e.pointerId);
+      hold(el, e.pointerId);
       if (!mouse && mine && !stick) {
         stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
         controls.stick.held = true;
@@ -191,6 +191,15 @@ function Pad({
   );
 }
 
+/** A press stays the element's own wherever the finger slides; one that is over already is still a press. */
+function hold(el: HTMLElement, id: number): void {
+  try {
+    el.setPointerCapture(id);
+  } catch {
+    // (The browser knows no such pointer any more, or it was made by a page: it counts all the same.)
+  }
+}
+
 /** The mouse to itself (a browser may refuse, and then dragging looks round as before). */
 async function askLock(el: HTMLElement): Promise<void> {
   try {
@@ -243,7 +252,7 @@ function Big(p: {
     last.current = performance.now();
     e.preventDefault();
     e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    hold(e.currentTarget as HTMLElement, e.pointerId);
     (e.currentTarget as HTMLElement).dataset.on = '';
     p.press?.();
     p.hold?.(true);

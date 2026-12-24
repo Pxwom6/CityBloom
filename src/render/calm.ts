@@ -28,6 +28,11 @@ export class Calm {
     return this.reduceFlashes;
   }
 
+  /** The player asked for less movement: wheels, sails and flags stand still too. */
+  get rest(): boolean {
+    return this.lessMotion();
+  }
+
   /** The view may not shake now. */
   get still(): boolean {
     return !this.moving || this.reduceFlashes || this.lessMotion();

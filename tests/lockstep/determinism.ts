@@ -22,6 +22,7 @@ import { runAtomSection } from './atomSection';
 import { runMatchSection } from './matchSection';
 import { runChallengeSection } from './challengeSection';
 import { runLooksSection } from './looksSection';
+import { runPaintSection } from './paintSection';
 import { runLifeSection, type LifeResult } from './lifeSection';
 
 export interface DeterminismResult {
@@ -62,6 +63,8 @@ export interface DeterminismResult {
   challenge: string[];
   /** Players' own buildings (M46): landmarks and looks by hash, undo, a month, a save (`looksSection.ts`). */
   looks: string[];
+  /** Paints: a city's and its districts', undo, a save, and the colours they give (`paintSection.ts`). */
+  paints: string[];
   /** City Life: festivals chosen, a beach painted, undone and kept, the new lands' ground (`lifeSection.ts`). */
   life: LifeResult;
   used: CommandType[];
@@ -763,6 +766,7 @@ export function runDeterminism(
   }
   // City Life, in towns of its own, last.
   const life = runLifeSection(note);
+  const paints = runPaintSection(note);
   return {
     months: hashes,
     population: sim.state.totals.population,
@@ -780,6 +784,7 @@ export function runDeterminism(
     challenge,
     looks,
     life,
+    paints,
     used: [...used].sort(),
     refused,
   };

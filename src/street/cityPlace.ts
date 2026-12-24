@@ -40,6 +40,8 @@ const STIR = 7;
 const AGAIN = 90;
 const TRUNK = 0.28;
 const LAMP = 0.12;
+/** A car's height. */
+const CAR = 1.55;
 /** Half how wide each kind of vehicle is, and how tall. */
 const BULK: Record<Mover['kind'], { wide: number; tall: number }> = {
   car: { wide: 0.92, tall: 1.55 },
@@ -231,6 +233,20 @@ export class CityPlace implements Place {
     },
   };
 
+  /** The roof of a car left standing over (x, z); -Infinity where there is none. */
+  readonly roof = (x: number, z: number): number => {
+    let top = -Infinity;
+    for (const c of this.parked) {
+      const [dx, dz] = [x - c.x, z - c.z];
+      const [u, v] = [
+        dx * Math.cos(c.heading) + dz * Math.sin(c.heading),
+        dz * Math.cos(c.heading) - dx * Math.sin(c.heading),
+      ];
+      if (Math.abs(u) < c.half + 0.25 && Math.abs(v) < c.wide + 0.25) top = Math.max(top, c.y + CAR);
+    }
+    return top;
+  };
+
   walls(x: number, z: number, r: number, lo: number, hi: number, each: (w: Wall) => void): void {
     for (const p of this.parts) p.walls(x, z, r, lo, hi, each);
     for (const m of this.city.movers) {
@@ -241,7 +257,7 @@ export class CityPlace implements Place {
     }
     for (const c of this.parked)
       if (Math.abs(c.x - x) < r + 6 && Math.abs(c.z - z) < r + 6)
-        box(c.x, c.y, c.z, c.heading, c.half, c.wide, 1.55, lo, hi, each);
+        box(c.x, c.y, c.z, c.heading, c.half, c.wide, CAR, lo, hi, each);
   }
 
   posts(x: number, z: number, r: number, lo: number, hi: number, each: (p: Post) => void): void {

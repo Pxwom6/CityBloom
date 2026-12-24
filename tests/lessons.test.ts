@@ -7,9 +7,10 @@ import { Sim } from '../src/sim/sim';
 import { SAVE_VERSION } from '../src/sim/save';
 import { FESTIVAL } from '../src/data/festivals';
 import { TICKS_PER_HOUR, dateOf } from '../src/sim/time';
+import { placeAlong } from './helpers';
 
 describe('Learn', () => {
-  it('covers what the brief asks, war marked opt-in and making buildings with the Workshop (M47)', () => {
+  it('covers what the brief asks, war marked opt-in and making buildings in the builder', () => {
     expect(LESSONS.map((l) => l.id)).toEqual([
       'traffic',
       'money',
@@ -22,8 +23,22 @@ describe('Learn', () => {
       'buildings',
     ]);
     expect(LESSONS.find((l) => l.id === 'war')!.optIn).toBeTruthy();
-    // Ready since M47: the Workshop's lesson, on a town of its own.
-    expect(LESSONS.find((l) => l.id === 'buildings')!).toMatchObject({ save: 'buildings.citybloom' });
+    // The builder, piece by piece, on a town of its own; a 3D file is a line at its end (the Workshop has it).
+    const own = LESSONS.find((l) => l.id === 'buildings')!;
+    expect(own.save).toBe('buildings.citybloom');
+    expect(own.steps.map((s) => s.id)).toEqual([
+      'buildOpen',
+      'buildPlot',
+      'buildWalls',
+      'buildRoof',
+      'buildWindows',
+      'buildColour',
+      'buildPlace',
+      'buildStand',
+      'lessonDone',
+    ]);
+    expect(own.steps.at(-1)!.text).toContain('3D file');
+    for (const s of own.steps.slice(0, -1)) expect(s.text).not.toMatch(/3D|Workshop|GLB/);
     expect(LESSONS.every((l) => !l.soon)).toBe(true);
     for (const l of LESSONS) expect(l.minutes).toBeGreaterThanOrEqual(2);
   });
@@ -45,6 +60,18 @@ describe('Learn', () => {
       sim.testMode = true;
       sim.advance(TICKS_PER_HOUR);
     }
+  });
+
+  it('making buildings has room beside a road for one of 16 m, or the biggest', () => {
+    const sim = Sim.fromSave(decodeSave(readFileSync('public/lessons/buildings.citybloom')));
+    const roads = [...sim.state.net.segments.values()].filter((s) => s.type === 'avenue');
+    const end = roads.reduce((a, b) => (b.id > a.id ? b : a));
+    const at = sim.net.curve(end.id).pointAt(sim.net.curve(end.id).length / 2);
+    const built = [...sim.state.buildings.values(), ...sim.state.civics.values()];
+    expect(Math.min(...built.map((b) => Math.hypot(b.x - at.x, b.z - at.z)))).toBeGreaterThan(60);
+    sim.testMode = true;
+    for (const def of ['landmark2', 'landmark4'])
+      expect(() => placeAlong(sim, def, end.id), def).not.toThrow();
   });
 
   it('City life opens on a July morning, in a town that may hold a fair that day and has chosen none', () => {

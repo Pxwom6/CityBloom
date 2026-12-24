@@ -42,7 +42,7 @@ const recipe: Recipe = {
     { p: 'shopfront', at: [5.25, 0.1, -8], o: { w: 9.5, h: 4.25, panes: 4, door: 'left' } },
     { p: 'shopfront', at: [-5.25, 0.1, -8], o: { w: 9.5, h: 4.25, panes: 4, door: 'right' } },
     { p: 'canopy', at: [0, 4.75, -8], o: { w: 16, out: 2 } },
-    { p: 'again_lava_lamp', at: [0, 6, 1.5], o: { r: 8.75, h: 84, rows: 12 } },
+    { p: 'again_lava_lamp', at: [0, 6, 1.5], o: { r: 8.75, h: 84, rows: 12, lively: true } },
     { p: 'tree_spot', at: [9.5, 0, -10.5] },
     { p: 'tree_spot', at: [-9.5, 0, -10.5] },
     { p: 'planter', at: [0, 0, -10.75], o: { w: 5, d: 1, of: 'awning', skin: 'trim' } },

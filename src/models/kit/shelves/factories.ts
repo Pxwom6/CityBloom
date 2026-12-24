@@ -22,6 +22,7 @@ import {
   type V3,
 } from '../geometry';
 import { frame, pane, ribbon, strip } from '../openings';
+import { hand as clockHand, nearer, turnsFor } from '../drawing';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from '../piece';
 import { WALL_SKINS } from '../walls';
 
@@ -1186,6 +1187,8 @@ export const sawBlade = piece({
     up: size('Middle above its foot', 1.5, 0, 9),
     skin: pick('Colour', ['metal', 'trim', 'accent'], 'metal'),
     hub: pick('Middle', ['accent', 'sign', 'awning', 'trim'], 'accent'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const line: P2[] = [];
@@ -1197,7 +1200,21 @@ export const sawBlade = piece({
         const [c, s] = cosSin(((k + f) * 4) / o.teeth);
         line.push([c * o.r * d, s * o.r * d + o.up]);
       }
-    m.part('saw_blade', o.skin, (t) => prismZ(t, line, -0.14, 0.14));
+    // Marked, it cuts with the steep side of its teeth too.
+    const rate = turnsFor(o.r, 1.5, 8) * (o.seen ? -1 : 1);
+    m.turn({ at: [0, o.up, 0], axis: [0, 0, 1], by: 'power', rate }, () => {
+      m.part('saw_blade', o.skin, (t) => prismZ(t, line, -0.14, 0.14));
+      // Two painted flashes, or nobody could tell that it goes round. (Three would look like a warning.)
+      for (let k = 0; o.seen && k < 2; k++)
+        nearer(m, 'saw_mark', o.hub, (t) => {
+          const p = (q: number, a: number, e: number): V3 => {
+            const [c, s] = cosSin(k * 2 + a);
+            return [c * o.r * q, s * o.r * q + o.up, e * 0.17];
+          };
+          for (const e of [-1, 1])
+            cap(t, [p(0.32, 0, e), p(0.76, 0.16, e), p(0.76, 0.42, e), p(0.32, 0.36, e)], [0, 0, e]);
+        });
+    });
     for (const e of [-1, 1])
       m.part('saw_hub', o.hub, (t) => {
         const one: P2[] = [
@@ -2180,14 +2197,16 @@ export const roofClock = piece({
       }
     });
     // Ten to two, as clocks are always painted: from the road, twelve is at the back.
-    m.part('roof_dial_hand', o.rim, (t) => {
-      const hand = (hour: number, l: number, w: number) => {
-        const [c, s] = cosSin(1 + hour / 3);
-        bar(t, [-c * r * 0.08, -s * r * 0.08], [c * r * l, s * r * l], r * w);
-      };
-      hand(10, 0.4, 0.05);
-      hand(2, 0.58, 0.035);
-    });
+    for (const [which, hour, l, w] of [
+      ['hours', 10, 0.4, 0.05],
+      ['minutes', 2, 0.58, 0.035],
+    ] as const)
+      clockHand(m, which, hour / 12, [0, y, 0], [0, 1, 0], () =>
+        m.part('roof_dial_hand', o.rim, (t) => {
+          const [c, s] = cosSin(1 + hour / 3);
+          bar(t, [-c * r * 0.08, -s * r * 0.08], [c * r * l, s * r * l], r * w);
+        }),
+      );
   },
   host() {
     const t: Tris = [];
@@ -2858,59 +2877,62 @@ export const skyDish = piece({
         8,
       ),
     );
-    for (const e of [-1, 1])
-      m.part('dish_yoke', o.base, (t) => {
-        const p: P2[] = [
-          [-r * 0.2, o.mount - 0.02],
-          [r * 0.3, o.mount - 0.02],
-          [r * 0.34, y + r * 0.1],
-          [r * 0.02, y + r * 0.1],
-        ];
-        prismX(t, p, e * r * 0.2 - r * 0.045, e * r * 0.2 + r * 0.045);
+    // It looks slowly from one side of the sky to the other and back.
+    m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'power', rate: 0.6, swing: 0.7 }, () => {
+      for (const e of [-1, 1])
+        m.part('dish_yoke', o.base, (t) => {
+          const p: P2[] = [
+            [-r * 0.2, o.mount - 0.02],
+            [r * 0.3, o.mount - 0.02],
+            [r * 0.34, y + r * 0.1],
+            [r * 0.02, y + r * 0.1],
+          ];
+          prismX(t, p, e * r * 0.2 - r * 0.045, e * r * 0.2 + r * 0.045);
+        });
+      // Made looking straight up, then leant toward the road.
+      const tilted = (name: string, skin: Role, make: (t: Tris) => void) =>
+        m.part(name, skin, (t) => {
+          const one: Tris = [];
+          make(one);
+          leant(t, one, 'x', -0.5, hub);
+        });
+      tilted('dish', o.skin, (t) =>
+        lathe(
+          t,
+          [
+            [0, y - r * 0.14],
+            [r * 0.55, y - r * 0.02],
+            [r, y + r * 0.34],
+            [r * 0.95, y + r * 0.35],
+            [r * 0.52, y + r * 0.07],
+            [0, y - r * 0.04],
+          ],
+          12,
+          hub[0],
+          hub[2],
+        ),
+      );
+      tilted('dish_horn', o.horn, (t) =>
+        lathe(
+          t,
+          [
+            [0, y + r * 0.52],
+            [r * 0.1, y + r * 0.52],
+            [r * 0.1, y + r * 0.72],
+            [0, y + r * 0.76],
+          ],
+          6,
+          hub[0],
+          hub[2],
+        ),
+      );
+      tilted('dish_stay', 'metal', (t) => {
+        for (let k = 0; k < 3; k++) {
+          const [c, s] = cosSin((k * 4) / 3 + 1);
+          const at = (by: number, h: number): V3 => [c * by + hub[0], h, s * by + hub[2]];
+          rod(t, at(r * 0.72, y + r * 0.18), at(r * 0.05, y + r * 0.62), r * 0.025);
+        }
       });
-    // Made looking straight up, then leant toward the road.
-    const tilted = (name: string, skin: Role, make: (t: Tris) => void) =>
-      m.part(name, skin, (t) => {
-        const one: Tris = [];
-        make(one);
-        leant(t, one, 'x', -0.5, hub);
-      });
-    tilted('dish', o.skin, (t) =>
-      lathe(
-        t,
-        [
-          [0, y - r * 0.14],
-          [r * 0.55, y - r * 0.02],
-          [r, y + r * 0.34],
-          [r * 0.95, y + r * 0.35],
-          [r * 0.52, y + r * 0.07],
-          [0, y - r * 0.04],
-        ],
-        12,
-        hub[0],
-        hub[2],
-      ),
-    );
-    tilted('dish_horn', o.horn, (t) =>
-      lathe(
-        t,
-        [
-          [0, y + r * 0.52],
-          [r * 0.1, y + r * 0.52],
-          [r * 0.1, y + r * 0.72],
-          [0, y + r * 0.76],
-        ],
-        6,
-        hub[0],
-        hub[2],
-      ),
-    );
-    tilted('dish_stay', 'metal', (t) => {
-      for (let k = 0; k < 3; k++) {
-        const [c, s] = cosSin((k * 4) / 3 + 1);
-        const at = (by: number, h: number): V3 => [c * by + hub[0], h, s * by + hub[2]];
-        rod(t, at(r * 0.72, y + r * 0.18), at(r * 0.05, y + r * 0.62), r * 0.025);
-      }
     });
   },
 });

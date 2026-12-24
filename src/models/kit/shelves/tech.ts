@@ -21,6 +21,7 @@ import {
   type Tris,
   type V3,
 } from '../geometry';
+import { sectors, turnsFor } from '../drawing';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from '../piece';
 import { WALL_SKINS } from '../walls';
 import { FINE, arc, ball, rod, spun } from './factories';
@@ -976,27 +977,34 @@ export const mixerDrum = piece({
         t,
         made((q) => drum(q, [line[0]!, line[2]!, line[4]!, line[7]!], 8)),
       );
-    drawn(m, 'mixer_drum', o.skin, flights(0), undefined, plain);
-    drawn(m, 'mixer_stripe', o.second, flights(1), undefined, null);
-    // Its mouth: a lip, and the dark inside.
-    nearer(m, 'mixer_mouth', o.frame, (t) =>
-      set(
-        t,
-        made((q) => {
-          const [a, y] = line[line.length - 1]!;
-          lathe(
-            q,
-            [
-              [a, y],
-              [a, y + 0.3],
-              [a * 0.8, y + 0.3],
-              [a * 0.6, y - l * 0.1],
-              [0, y - l * 0.12],
-            ],
-            n,
-          );
-        }),
-      ),
+    const way: Tris = [];
+    set(way, [0, 1, 0, 0, 1, 0, 0, 1, 0]);
+    m.turn(
+      { at: [0, up, 0], axis: [way[0]!, way[1]! - up, way[2]!], by: 'power', rate: turnsFor(r, 1.5, 6) },
+      () => {
+        drawn(m, 'mixer_drum', o.skin, flights(0), undefined, plain);
+        drawn(m, 'mixer_stripe', o.second, flights(1), undefined, null);
+        // Its mouth: a lip, and the dark inside.
+        nearer(m, 'mixer_mouth', o.frame, (t) =>
+          set(
+            t,
+            made((q) => {
+              const [a, y] = line[line.length - 1]!;
+              lathe(
+                q,
+                [
+                  [a, y],
+                  [a, y + 0.3],
+                  [a * 0.8, y + 0.3],
+                  [a * 0.6, y - l * 0.1],
+                  [0, y - l * 0.12],
+                ],
+                n,
+              );
+            }),
+          ),
+        );
+      },
     );
     // The ring it turns on, and the frame that holds it up by both sides.
     nearer(m, 'mixer_ring', o.frame, (t) =>
@@ -3125,6 +3133,8 @@ export const windTunnel = piece({
     blade: pick('Blades’ colour', SKINS, 'awning'),
     dark: pick('Inside', SKINS, 'metal'),
     foot: pick('Feet', SKINS, 'wall_alt'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { l, r } = o;
@@ -3245,9 +3255,10 @@ export const windTunnel = piece({
     // The fan.
     const fan = z0 + 0.9;
     const blades =
-      (n: number, thick: number): Make =>
+      (n: number, thick: number, marked: boolean): Make =>
       (t) => {
         for (let i = 0; i < n; i++) {
+          if ((o.seen && !i) !== marked) continue;
           const [c, s] = cosSin(1 + (4 * i) / n);
           const flat = way([0, 0, -1], [c, s, 0]);
           const w = way(unit(along(flat.n, [flat.u, 0.45])), flat.v);
@@ -3273,22 +3284,28 @@ export const windTunnel = piece({
             away(t, f, mid);
         }
       };
-    drawn(m, 'fan', o.blade, blades(o.blades, 0.2), undefined, blades(5, 0.2));
-    nearer(m, 'fan_hub', o.band, (t) =>
-      spun(
-        t,
-        'z',
-        [
-          [0, fan - 0.9],
-          [r * 0.12, fan - 0.6],
-          [r * 0.18, fan],
-          [r * 0.18, deep],
-          [0, deep],
-        ],
-        8,
-        at,
-      ),
-    );
+    // (Marked, it draws the air in, by the way its blades lean.)
+    const rate = turnsFor(r, 4, 14) * (o.seen ? -1 : 1);
+    m.turn({ at, axis: [0, 0, 1], by: 'power', rate }, () => {
+      drawn(m, 'fan', o.blade, blades(o.blades, 0.2, false), undefined, blades(5, 0.2, false));
+      // One blade in the bands' colour, to follow round.
+      if (o.seen) drawn(m, 'fan', o.band, blades(o.blades, 0.2, true), undefined, blades(5, 0.2, true));
+      nearer(m, 'fan_hub', o.band, (t) =>
+        spun(
+          t,
+          'z',
+          [
+            [0, fan - 0.9],
+            [r * 0.12, fan - 0.6],
+            [r * 0.18, fan],
+            [r * 0.18, deep],
+            [0, deep],
+          ],
+          8,
+          at,
+        ),
+      );
+    });
     // Its feet.
     m.part('tunnel_foot', o.foot, (t) => {
       for (const [k, q] of [
@@ -4015,6 +4032,8 @@ export const gyroscope = piece({
     third: pick('Inner ring', SKINS, 'trim'),
     wheel: pick('Wheel', SKINS, 'awning'),
     metal: pick('Stand', SKINS, 'metal'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { r } = o;
@@ -4043,53 +4062,88 @@ export const gyroscope = piece({
       undefined,
       ring(r, 7, r * 0.1, r * 0.12, a!),
     );
-    drawn(
-      m,
-      'ring',
-      o.second,
-      ring(r * 0.83, 16, r * 0.09, r * 0.1, b!),
-      undefined,
-      ring(r * 0.83, 6, r * 0.09, r * 0.12, b!),
+    // The outer one is held. The next goes round in it, the last in that one, about the line it hangs from, and the
+    // wheel in the last about its axle, each carried by the one before.
+    const by = (axis: V3, rate: number, make: () => void) => m.turn({ at, axis, by: 'power', rate }, make);
+    const line = (from: V3, turn: V3): V3 => {
+      const t: Tris = [];
+      put(t, [...from, ...from, ...from], [0, 0, 0], ...turn);
+      return [t[0]!, t[1]!, t[2]!];
+    };
+    const second = (make: () => void) => by([0, 1, 0], turnsFor(r, 0.9, 5), make);
+    const third = (make: () => void) => second(() => by(line([1, 0, 0], b!), -turnsFor(r, 1.3, 7), make));
+    second(() =>
+      drawn(
+        m,
+        'ring',
+        o.second,
+        ring(r * 0.83, 16, r * 0.09, r * 0.1, b!),
+        undefined,
+        ring(r * 0.83, 6, r * 0.09, r * 0.12, b!),
+      ),
     );
-    drawn(m, 'ring', o.third, ring(r * 0.67, 14, r * 0.08, r * 0.09, c!), undefined, null);
+    third(() => drawn(m, 'ring', o.third, ring(r * 0.67, 14, r * 0.08, r * 0.09, c!), undefined, null));
     // The wheel lies level but for a lean, on its axle.
     const lean = [0.12, 0, 0.1] as const;
+    /** Its faces in quarters, every other one marked: a plain wheel goes round and nobody sees it. */
     const wheel =
+      (n: number, marked: boolean): Make =>
+      (t) => {
+        const [e, q] = [r * 0.09, r * 0.4];
+        const line: P2[] = [
+          [0, -e],
+          [q, -e],
+          [r * 0.46, 0],
+          [q, e],
+          [0, e],
+        ];
+        for (let j = 0; j + 1 < line.length; j++) {
+          const band = made((b) => lathe(b, [line[j]!, line[j + 1]!], n));
+          const part = made((b) => sectors(b, band, 4, (k) => k % 2 === (marked ? 1 : 0)));
+          put(t, part, at, ...lean);
+        }
+      };
+    const flies = (make: () => void) => third(() => by(line([0, 1, 0], [...lean]), turnsFor(r, 3, 12), make));
+    const plain =
       (n: number): Make =>
-      (t) =>
+      (t) => {
+        const line: P2[] = [
+          [r * 0.4, -r * 0.09],
+          [r * 0.46, 0],
+          [r * 0.4, r * 0.09],
+        ];
+        put(
+          t,
+          made((q) => drum(q, line, n)),
+          at,
+          ...lean,
+        );
+      };
+    if (!o.seen) flies(() => drawn(m, 'flywheel', o.wheel, plain(12), undefined, plain(6)));
+    else {
+      flies(() => drawn(m, 'flywheel', o.wheel, wheel(12, false), undefined, wheel(8, false)));
+      flies(() => drawn(m, 'flywheel', o.third, wheel(12, true), undefined, wheel(8, true)));
+    }
+    flies(() =>
+      nearer(m, 'axle', o.metal, (t) => {
         put(
           t,
           made((q) =>
             drum(
               q,
               [
-                [r * 0.4, -r * 0.09],
-                [r * 0.46, 0],
-                [r * 0.4, r * 0.09],
+                [r * 0.05, -r * 0.62],
+                [r * 0.05, r * 0.62],
               ],
-              n,
+              6,
             ),
           ),
           at,
           ...lean,
         );
-    drawn(m, 'flywheel', o.wheel, wheel(12), undefined, wheel(6));
+      }),
+    );
     nearer(m, 'axle', o.metal, (t) => {
-      put(
-        t,
-        made((q) =>
-          drum(
-            q,
-            [
-              [r * 0.05, -r * 0.62],
-              [r * 0.05, r * 0.62],
-            ],
-            6,
-          ),
-        ),
-        at,
-        ...lean,
-      );
       // Where the rings hang in each other.
       for (const e of [-1, 1]) {
         ball(t, [0, y + e * r * 0.86, 0], [r * 0.09, r * 0.09, r * 0.09], 6, 3);

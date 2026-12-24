@@ -23,7 +23,11 @@ export const PERMISSIONS: readonly { id: Permission; label: string; blurb: strin
     blurb: 'roads, buildings, stops and beaches someone else laid',
   },
   { id: 'money', label: 'Taxes, budget and loans', blurb: 'tax rates, department funding, loans' },
-  { id: 'policies', label: 'Policies', blurb: 'city and district policies, election promises, festivals' },
+  {
+    id: 'policies',
+    label: 'Policies',
+    blurb: 'city and district policies, paints, election promises, festivals',
+  },
   { id: 'projects', label: 'Big projects', blurb: 'start a stadium, an expo and the like' },
   { id: 'spend', label: 'Spend above the limit', blurb: 'anything costing more than the limit at once' },
   { id: 'speed', label: 'Pause and speed', blurb: 'pause the city or change its speed' },
@@ -126,6 +130,8 @@ const NEED: Partial<Record<Command['type'], Permission>> = {
   // like a road or a park; what it costs still counts against the host's spending limit.)
   setFestival: 'policies',
   setClub: 'policies',
+  // The colours of the city or of a district (free) go with a district's other rules.
+  setPaint: 'policies',
 };
 
 const WORDS: Record<Permission, string> = {
@@ -144,6 +150,7 @@ const WORDS: Record<Permission, string> = {
 const OWN_WORDS: Partial<Record<Command['type'], string>> = {
   setFestival: 'choose the festivals',
   setClub: 'back the team',
+  setPaint: 'paint the city',
 };
 
 /**

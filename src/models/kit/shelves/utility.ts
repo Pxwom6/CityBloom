@@ -18,6 +18,7 @@ import {
   type V3,
 } from '../geometry';
 import { windowInto } from '../openings';
+import { turnsFor } from '../drawing';
 import { count, pick, piece, size, yes, type Maker } from '../piece';
 import { FINE, ball, leant, spun } from './factories';
 
@@ -777,6 +778,8 @@ export const pinwheel = piece({
     heart: pick('Button', COLOUR, 'sign'),
     pole: pick('Stick', COLOUR, 'trim'),
     stripe: pick('Stripes', COLOUR, 'accent'),
+    /** (Added later: off, it looks the way it was built.) */
+    faces: yes('Comes round into the wind', false),
   },
   build(o, m) {
     const { h, r, sails: n } = o;
@@ -803,10 +806,10 @@ export const pinwheel = piece({
         k % 2 ? null : (t) => stripe(t, line, y0, y1, 5, 0.1),
       );
     }
-    // Clear of the stick, so it could turn.
+    // Clear of the stick, so it can turn: with the clock, the fold of each sail first.
     const back = -p * 0.62 - 0.35;
     const out = r * 0.2 + 0.1;
-    m.in('rotor', () => {
+    const rotor = () => {
       const at = (q: number, a: number, z: number): V3 => [cos(a) * q, h + sin(a) * q, z];
       const step = TURN / n;
       const sail = (i: number): [V3, V3, V3, V3] => {
@@ -850,21 +853,28 @@ export const pinwheel = piece({
           [0, h, 0],
         ),
       );
-    });
-    nearer(m, 'axle', o.heart, (t) =>
-      spun(
-        t,
-        'z',
-        [
-          [0, back - 0.02],
-          [p * 0.45, back - 0.02],
-          [p * 0.45, p * 0.62 + 0.3],
-          [0, p * 0.62 + 0.3],
-        ],
-        6,
-        [0, h, 0],
-      ),
-    );
+    };
+    const goes = { at: [0, h, back] as V3, axis: [0, 0, 1] as V3, by: 'wind' as const, rate: turnsFor(r, 4) };
+    // The whole head comes round on the stick to look into the wind.
+    const head = () => {
+      m.in('rotor', () => m.turn(goes, rotor));
+      nearer(m, 'axle', o.heart, (t) =>
+        spun(
+          t,
+          'z',
+          [
+            [0, back - 0.02],
+            [p * 0.45, back - 0.02],
+            [p * 0.45, p * 0.62 + 0.3],
+            [0, p * 0.62 + 0.3],
+          ],
+          6,
+          [0, h, 0],
+        ),
+      );
+    };
+    if (o.faces) m.turn({ at: [0, h, 0], axis: [0, 1, 0], by: 'vane', rate: 0, rest: Math.PI / 2 }, head);
+    else head();
   },
 });
 
@@ -1517,6 +1527,8 @@ export const bucketWheel = piece({
     spoke: pick('Spokes', COLOUR, 'wood'),
     bucket: pick('Buckets’ colour', COLOUR, 'accent'),
     leg: pick('Legs', COLOUR, 'wood'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { r, n, wide } = o;
@@ -1524,79 +1536,85 @@ export const bucketWheel = piece({
     const y = r + b * 1.5 + o.foot;
     const z = wide / 2;
     const e = Math.max(0.1, r * 0.03);
-    for (const s of [-1, 1])
+    // Up on the left and over, as its full buckets go.
+    const goes = { at: [0, y, 0] as V3, axis: [0, 0, 1] as V3, by: 'power' as const, rate: turnsFor(r, 1) };
+    const rims = () => {
+      for (const s of [-1, 1])
+        drawn(
+          m,
+          'wheel_rim',
+          o.rim,
+          (t) => hoop(t, [0, y], r, r - e * 2.6, s * z - e, s * z + e, Math.max(10, n)),
+          s > 0 ? null : (t) => hoop(t, [0, y], r * 1.07, r * 0.8, -0.12, 0.12, 9, true),
+        );
+    };
+    m.turn(goes, rims);
+    m.turn(goes, () =>
       drawn(
         m,
-        'wheel_rim',
-        o.rim,
-        (t) => hoop(t, [0, y], r, r - e * 2.6, s * z - e, s * z + e, Math.max(10, n)),
-        s > 0 ? null : (t) => hoop(t, [0, y], r * 1.07, r * 0.8, -0.12, 0.12, 9, true),
-      );
-    drawn(
-      m,
-      'wheel_spoke',
-      o.spoke,
-      (t) => {
-        for (const s of [-1, 1])
-          for (let k = 0; k < 6; k++) {
-            const a = ((k + 0.5) * TURN) / 6;
-            const at = (q: number): V3 => [cos(a) * q, y + sin(a) * q, s * z * 0.9];
-            bar(t, at(r * 0.08), at(r - e * 2), e * 0.9, 3);
+        'wheel_spoke',
+        o.spoke,
+        (t) => {
+          for (const s of [-1, 1])
+            for (let k = 0; k < 6; k++) {
+              const a = ((k + 0.5) * TURN) / 6;
+              const at = (q: number): V3 => [cos(a) * q, y + sin(a) * q, s * z * 0.9];
+              bar(t, at(r * 0.08), at(r - e * 2), e * 0.9, 3);
+            }
+        },
+        (t) => {
+          for (const [i, k] of [0.5, 1.5].entries()) {
+            const a = (k * TURN) / 4;
+            const [c, s] = [cos(a), sin(a)];
+            const q = r * 0.06;
+            const p = (f: number, g: number): V3 => [c * f - s * g, y + s * f + c * g, 0.05 * i];
+            for (const f of [-1, 1])
+              cap(t, [p(-r * 0.9, -q), p(r * 0.9, -q), p(r * 0.9, q), p(-r * 0.9, q)], [0, 0, f]);
           }
-      },
-      (t) => {
-        for (const [i, k] of [0.5, 1.5].entries()) {
-          const a = (k * TURN) / 4;
-          const [c, s] = [cos(a), sin(a)];
-          const q = r * 0.06;
-          const p = (f: number, g: number): V3 => [c * f - s * g, y + s * f + c * g, 0.05 * i];
-          for (const f of [-1, 1])
-            cap(t, [p(-r * 0.9, -q), p(r * 0.9, -q), p(r * 0.9, q), p(-r * 0.9, q)], [0, 0, f]);
-        }
-      },
-    );
-    m.part('wheel_axle', o.rim, (t) =>
-      spun(
-        t,
-        'z',
-        [
-          [0, -z - 0.75],
-          [r * 0.1, -z - 0.75],
-          [r * 0.1, z + 0.75],
-          [0, z + 0.75],
-        ],
-        6,
-        [0, y, 0],
+        },
       ),
     );
-    // Buckets hang upright whatever the wheel does; those going up are full.
+    m.turn(goes, () =>
+      m.part('wheel_axle', o.rim, (t) =>
+        spun(
+          t,
+          'z',
+          [
+            [0, -z - 0.75],
+            [r * 0.1, -z - 0.75],
+            [r * 0.1, z + 0.75],
+            [0, z + 0.75],
+          ],
+          6,
+          [0, y, 0],
+        ),
+      ),
+    );
+    // Buckets hang upright whatever the wheel does, each full to its brim.
     const hang = (i: number): V3 => {
       const a = ((i + 0.25) * TURN) / n;
       return [cos(a) * r, y + sin(a) * r, 0];
     };
-    nearer(m, 'bucket', o.bucket, (t) => {
-      for (let i = 0; i < n; i++) {
-        const [cx, cy] = hang(i);
+    const bucket = (i: number) => {
+      const [cx, cy] = hang(i);
+      // (Ten alike look the same a tenth of the way round: one can be followed.)
+      nearer(m, 'bucket', o.seen && i % 5 === 0 ? 'sign' : o.bucket, (t) => {
         const ring = (q: number, h: number): V3[] =>
           rect(q * 2, z * 1.7).map(([u, v]) => [cx + u, cy + h, v]);
         const [low, high] = [ring(b * 0.66, -b * 1.5), ring(b, b * 0.35)];
         cap(t, low, [0, -1, 0]);
         loft(t, [low, high]);
         cap(t, high, [0, 1, 0]);
-      }
-    });
-    nearer(m, 'bucket_water', 'water', (t) => {
-      for (let i = 0; i < n; i++) {
-        const [cx, cy] = hang(i);
-        // (Up on the left, down empty on the right.)
-        if (cx < r * 0.05) continue;
+      });
+      nearer(m, 'bucket_water', 'water', (t) =>
         cap(
           t,
           rect(b * 1.6, z * 1.4).map(([u, v]): V3 => [cx + u, cy + b * 0.42, v]),
           [0, 1, 0],
-        );
-      }
-    });
+        ),
+      );
+    };
+    for (let i = 0; i < n; i++) m.turn(goes, () => m.level(hang(i), () => bucket(i)));
     drawn(
       m,
       'wheel_leg',
@@ -1857,7 +1875,10 @@ export const washPool = piece({
       box(one, -r, r, y, y + 0.8, -w, w, ['x-', 'x+']);
       put(t, one, 0.5);
     };
-    drawn(m, 'pool_arm', o.bridge, arm, r > 4 ? plainArm : null);
+    // It goes once round the pool in a couple of minutes: a stir, not a whisk.
+    m.turn({ at: [0, y, 0], axis: [0, 1, 0], by: 'power', rate: turnsFor(r, 0.5) }, () =>
+      drawn(m, 'pool_arm', o.bridge, arm, r > 4 ? plainArm : null),
+    );
     nearer(m, 'arm_motor', o.bridge, (t) => {
       const q = r * 0.13;
       drum(

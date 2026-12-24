@@ -56,7 +56,7 @@ export function cardWide(w: number, scale: number): number {
 }
 
 /** What a card's two lines of words and its edges take of it. */
-const WORDS = 33;
+const WORDS = 36;
 /** The size of the pictures on cards in so many rows: Safari doesn't work out what is left of a row by itself. */
 export function pictureIn(px: number, s: Pick<Screen, 'foot' | 'scale'>): number {
   const rows = rowsIn(px, s);

@@ -25,7 +25,7 @@ describe('the tray under the building', () => {
       const rows = rowsIn(px, s);
       expect(rows).toBeGreaterThanOrEqual(1);
       // Its pictures and their words fit in the rows: 44 for the tabs, 8 over them, 6 between.
-      const all = 52 * s.scale + rows * (pictureIn(px, s) + 33 * s.scale) + (rows - 1) * 6 + s.foot;
+      const all = 52 * s.scale + rows * (pictureIn(px, s) + 36 * s.scale) + (rows - 1) * 6 + s.foot;
       expect(all).toBeLessThanOrEqual(px + 1);
     }
   });

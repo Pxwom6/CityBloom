@@ -135,6 +135,28 @@ describe('a tapped piece', () => {
     sound(r);
   });
 
+  it('another awning where there is no opening left without one stands clear of the first', () => {
+    const r = tapped(
+      plot(16),
+      'block',
+      'shopfront',
+      'awning',
+      'awning',
+      'awning',
+      'awning',
+      'awning',
+      'awning',
+    );
+    const on = only(r, 'awning').map((u) => ({ turn: u.turn ?? 0, ...onWall(u) }));
+    expect(on.length).toBe(6);
+    on.forEach((a, i) =>
+      on.slice(i + 1, 4).forEach((b) => {
+        const apart = a.turn !== b.turn || a.u1 <= b.u0 || b.u1 <= a.u0 || a.y1 <= b.y0 || b.y1 <= a.y0;
+        expect(apart, `${i}`).toBe(true);
+      }),
+    );
+  });
+
   it('a tree goes on the grass, clear of the house and of the last tree', () => {
     const r = tapped(plot(16), 'block', 'tree', 'tree', 'tree');
     const trees = only(r, 'tree_spot');

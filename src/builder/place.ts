@@ -325,11 +325,18 @@ function overOpening(uses: readonly Use[], p: Use, eye: Eye, prefer: number): Us
     const y = Math.min(w.y1 - 0.02 - Math.max(0, box.y1), o.y1 + (box.y0 < -0.3 ? 0.65 : 0.1));
     return hang(q, w, mid, y);
   }
-  const w = walls[0];
-  if (!w) return null;
-  const q = fitWidth(p, Math.min(6, w.u1 - w.u0));
-  const { box } = shapeOf(q);
-  return hang(q, w, (w.u0 + w.u1) / 2, Math.min(w.y1 - box.y1, w.y0 + 3.4));
+  // Every opening has one: in the middle of a wall that has none there, or above those there are.
+  const places = walls.map((w) => {
+    const q = fitWidth(p, Math.min(6, w.u1 - w.u0));
+    const { box } = shapeOf(q);
+    const [mid, half] = [(w.u0 + w.u1) / 2, (box.x1 - box.x0) / 2];
+    const y = Math.min(w.y1 - box.y1, w.y0 + 3.4);
+    const there = covers(w).filter((c) => c.u0 < mid + half - 0.1 && c.u1 > mid - half + 0.1);
+    const above = Math.max(y, ...there.map((c) => c.y1 + 0.3 - box.y0));
+    return { w, q, mid, y, above, free: !there.length, fits: above + box.y1 <= w.y1 };
+  });
+  const at = places.find((x) => x.free) ?? places.find((x) => x.fits) ?? places[0];
+  return at ? hang(at.q, at.w, at.mid, at.free || !at.fits ? at.y : at.above) : null;
 }
 
 /** How many of what runs along a piece suit its width. */

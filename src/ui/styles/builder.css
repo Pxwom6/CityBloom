@@ -483,7 +483,7 @@
   gap: 6px;
   padding-bottom: 0;
 }
-.bld-desk[data-shape='tall'] .bld-tile {
+.bld .bld-desk[data-shape='tall'] .bld-tile {
   grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0;
   padding: 2px 3px 3px;
@@ -498,14 +498,15 @@
   grid-template-rows: 1fr auto;
   justify-items: center;
   align-items: center;
-  min-height: 104px;
-  padding: 4px 3px 6px;
+  min-height: 112px;
   border-radius: 14px;
-  font-size: 0.75rem;
-  line-height: 1.15;
   text-align: center;
 }
+/* (Named twice, to come before what every button here is.) */
 .bld .bld-tile {
+  padding: 4px 3px 5px;
+  font-size: var(--font-size-sm);
+  line-height: 1.15;
   background: var(--bld-tile);
 }
 .bld-tile canvas {

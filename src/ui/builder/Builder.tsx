@@ -58,7 +58,12 @@ export function BuilderScreen() {
         const w = game.works.get(on.work);
         if (w) studio.resume(w, on.civic ?? null);
       });
-    return () => studio.dispose();
+    // (Learn's lesson goes on as it opens, and as it closes.)
+    studio.notify();
+    return () => {
+      studio.dispose();
+      if (studio.lesson) game.tutorial.check();
+    };
   }, [studio]);
   // The page may go without a word: what is there is kept each time it is put away.
   useEffect(() => {

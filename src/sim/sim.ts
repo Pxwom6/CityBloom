@@ -2366,7 +2366,8 @@ export class Sim {
       if (this.state.beach) this.beachChanged(false);
     }
     for (const i of t.arrays.trees ?? []) this.markTreesDirty(i);
-    if (t.ids.districts || t.arrays.districtCells?.length || t.values.has('paint')) this.districtsChanged();
+    if (t.ids.districts || t.arrays.districtCells?.length || t.values.has('paint') || t.values.has('dress'))
+      this.districtsChanged();
     if (t.arrays.beach?.length) this.beachChanged();
     this.flagCache.clear();
   }

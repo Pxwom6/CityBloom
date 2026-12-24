@@ -706,6 +706,15 @@ const ROOM = 0.25;
 function chosen(s: Solid, m: BakedModel, all: Line[]): Line[] {
   const out: Rated[] = [];
   let long = 0;
+  // How far the roofs reach the way a ridge runs: a string on a small piece of one (between two seams, say) looks lost.
+  const reach = [0, 2].map((c) => {
+    const at = all.flatMap((l) => l.at.filter((_, i) => i % 3 === c));
+    return Math.max(...at) - Math.min(...at);
+  });
+  const wide = ({ at }: Line): number => {
+    const [dx, dz] = [Math.abs(at.at(-3)! - at[0]!), Math.abs(at.at(-1)! - at[2]!)];
+    return (dx * reach[0]! + dz * reach[1]!) / (dx + dz || 1);
+  };
   const waiting = all
     .map((l) => rated(l, m))
     .filter((r) => r.by > 0 && r.l.length >= LINE_SHORT)
@@ -720,7 +729,7 @@ function chosen(s: Solid, m: BakedModel, all: Line[]): Line[] {
         // (A cord with nothing on it is no string of lights.)
         const need = ROOM * larger(r.y);
         if (l.drop.filter((d) => d < need).length * 2 > l.drop.length) continue;
-      } else if (!shorter(l, 0.45)) continue;
+      } else if (!shorter(l, 0.45) || l.length < 0.4 * wide(l)) continue;
       out.push(r);
       long += l.length;
     }

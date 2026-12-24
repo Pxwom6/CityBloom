@@ -55,6 +55,35 @@ describe('dressing up', () => {
     ]);
   });
 
+  it('is told to the page however it comes and goes: chosen, undone and done again', () => {
+    const { sim, harbour } = town();
+    const w = new ClientWorld(structuredClone(sim.snapshot()));
+    const seen = () => {
+      w.applyFrame(structuredClone(sim.collectFrame()));
+      return [w.paint, w.dress, w.districts.get(harbour)?.dress ?? null];
+    };
+    const told: unknown[] = [];
+    for (const cmd of [
+      { type: 'setPaint', paint: 'paper' },
+      { type: 'setDress', dress: 'winter' },
+      { type: 'setDress', dress: 'spooky', district: harbour },
+      ...[{ type: 'undo' }, { type: 'undo' }, { type: 'redo' }, { type: 'undo' }, { type: 'undo' }],
+    ] as const) {
+      expect(sim.dispatch(cmd).ok).toBe(true);
+      told.push(seen());
+    }
+    expect(told).toEqual([
+      ['paper', null, null],
+      ['paper', 'winter', null],
+      ['paper', 'winter', 'spooky'],
+      ['paper', 'winter', null],
+      ['paper', null, null],
+      ['paper', 'winter', null],
+      ['paper', null, null],
+      [null, null, null],
+    ]);
+  });
+
   it('is chosen for the whole city or a district, over any paint, for nothing, and undone', () => {
     const { sim, harbour, end } = town();
     sim.dispatch({ type: 'setPaint', paint: 'sweets' });

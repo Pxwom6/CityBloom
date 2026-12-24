@@ -37,3 +37,54 @@ in Australia would miss: koalas and capybaras (in a hot bath, with an orange on 
 - **Names come from a list** (`ZOO_NAMES`): nobody can write anything another player reads.
 - **More kinds beat more of the same**: each new kind makes the whole zoo draw better; a second pen of one kind counts a quarter.
 - **Weekly challenges are played without it** (as City Life's buildings before week 56), so no recorded run or score moves.
+
+## The sums
+
+A piece must be joined to the gate, and an enclosure must have a keeper, to be open (`zooLook`, `src/sim/systems/zoo.ts`,
+worked out once a game hour).
+
+- What the zoo has to show: the sum of `draw` over its kinds (a second enclosure of a kind counts a quarter), times
+  1 + 5 % for each kind beyond the first (55 % at most).
+- Who could come: 160 from outside and 7 % of the residents a day. Visitors on a fine day are
+  `reach × draw / (reach + draw)`: a grand zoo in a village fills no faster than a small one, and the other way round.
+- Rain keeps a quarter to a half of them away, a storm most. Snack stalls (one for four enclosures) bring a tenth more.
+- Each pays $5, and $2 at a stall if there are stalls enough. Three in five are from out of town, and count among the city's
+  visitors (`tourism`), so shops and hotels feel them.
+- Homes within 620 m of the gate are happier for it: 7 points at the gate with six kinds, fading with the walk.
+
+## The models
+
+Fifteen recipes (`src/models/recipes/zoo*.ts`) from a shelf of new pieces (`src/models/kit/shelves/zoo.ts`: fences, rocks,
+igloos, a giant ball of wool, climbing frames, gum trees with seats…), all of them in the builder for players too. What every
+enclosure has alike (path, fence, board with a paw, lanterns, a bench) is `plot()` in `src/models/zooPlot.ts`. Budgets are in
+`docs/models/PROMPTS-6.md`; they use a third to a half of them.
+
+## The animals
+
+`src/render/zooAnimals.ts` models them in code (420 to 1,360 triangles close up, about half that further off);
+`src/render/zooHerd.ts` draws every animal of a kind in one call and moves legs, heads, ears, tails and trunks on the graphics
+card. `src/render/zooPens.ts` says where they walk, sit and sleep in each enclosure, and `tests/zooPens.test.ts` holds that to
+the recipes: nothing stands in a way, every seat has something under it. `src/render/zoo.ts` plays the day: a stroll, a stop,
+a drink, penguins in a queue up the steps and down the slide, a lion in a cardboard box, everybody asleep by nine with a z or two
+over them; and the visitors on the paths while it is open.
+
+- They come with a part of the game of their own (`src/late/zoo.ts`), fetched once a city has a piece of a zoo.
+- Beyond half the distance they are drawn to, they stand still; beyond it they aren't drawn; close up they cast a shadow
+  (not on a phone or Low).
+- What they do is the page's own: two friends in one city see the same animals, not the same hop.
+
+## Decided on the way
+
+- One zoo a city (`unique` gate): one place to be proud of, and one set of sums.
+- 24 enclosures at most: past that another adds only work for the graphics card.
+- The gate can't be moved while pieces are joined to it: the whole zoo would have to follow. Undo and bulldozing work.
+- Every piece is levelled to the gate's height, so paths meet; that is why a zoo on a steep hill is refused as too steep.
+- Zoo pieces are never a target in a battle, nor hit by a stray one: nobody and nothing in a zoo is ever hurt.
+- No zoo in a scenario or a weekly challenge being played: their goals and boards were made without it. The button isn't
+  shown there.
+- An animal picked before there is a gate puts the gate in hand and says so, rather than being greyed out.
+- By touch the place is offered as soon as an animal is picked, and the map moves to it if it is off the screen.
+- A swap costs what the new animals do less what the old ones would refund; undo gives the old ones back, name and all.
+- In a shared city, whoever may only build can add pieces and name stars; changing who lives in an enclosure somebody else built
+  needs the right to bulldoze.
+- One sticker, "The whole ark" (all twelve kinds), on the Trade page: the only page with room for one.

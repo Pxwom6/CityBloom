@@ -43,9 +43,19 @@ export function addPiece(sim: Sim, def: string): number {
 export function layZoo(
   sim: Sim,
   animals: readonly AnimalId[] = ANIMALS,
-  o: { keepers?: number; stalls?: number } = {},
+  o: {
+    keepers?: number;
+    stalls?: number;
+    /** Where the gate goes, or the first road with room for it. */
+    gate?: { x: number; z: number; angle: number; side: 1 | -1 };
+  } = {},
 ) {
-  const gate = placeGate(sim);
+  let gate: number;
+  if (o.gate) {
+    const r = sim.dispatch({ type: 'placeBuilding', def: 'zoogate', ...o.gate });
+    if (!r.ok) throw new Error(r.reason);
+    gate = r.created![0]!;
+  } else gate = placeGate(sim);
   const pens = animals.map((a) => addPiece(sim, zooId(a)));
   const keepers = Array.from({ length: o.keepers ?? Math.max(0, Math.ceil((pens.length - 2) / 4)) }, () =>
     addPiece(sim, 'zookeeper'),

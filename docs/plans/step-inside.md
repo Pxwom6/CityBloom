@@ -192,8 +192,10 @@ Decided:
 - **Go alone works in each of them** (`guide.ts` reckons with the car's own grip and brakes), so a bus turns tighter than
   a real one (5.5 m): with 9.6 m it ended against the lamp post opposite every corner. Trams and boats have no use for it
   (`ToyCar.steers`).
-- **Stuck for 2.5 s, "Lift me out"** (`rescue.ts`, `ToyCar.held`): up it goes and down again on the nearest lane with room
-  for all of it, as a hand puts a toy car back. Driven wildly in a dense town any of them can get wedged for good.
+- **Stuck for 4 s, "Lift me out"** (`rescue.ts`, `ToyCar.held`): up it goes and down again on the nearest lane with room
+  for all of it, as a hand puts a toy car back; turned round where the road ends, which a bus is too long to turn in.
+  Nobody presses it? A long one is put back by itself after 6.5 s, a car after 10 (`ToyCar.lost`). Left to drive alone
+  for four minutes in two towns' traffic a bus needs that once or twice a minute, a taxi hardly ever.
 - **Every shape is closed** (tested edge by edge): a slice too thin for its bevel takes a smaller one (`drawnIn`,
   `pinched`), and a cap uses every point of its outline (`tiles`), so that no light comes through a seam.
 

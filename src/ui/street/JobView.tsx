@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { typingIn } from '../../client/keys';
 import { Chase } from '../../street/jobs/chase';
 import { Delivery } from '../../street/jobs/delivery';
@@ -102,8 +102,8 @@ function Stars({ n, of = 3 }: { n: number; of?: number }) {
 function Layer({ jobs, redraw }: { jobs: Jobs; redraw: () => void }) {
   const { job, card, listOpen, purse } = jobs;
   const shown = card && jobs.clock >= card.at ? card : null;
-  // The keys of what is open come before the street's own (Escape would go up to the city).
-  useEffect(() => {
+  // The keys of what is open come before the street's own (Escape would go up to the city); there with the button.
+  useLayoutEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (typingIn(e) || e.metaKey || e.ctrlKey || e.altKey || e.repeat || jobs.host.game.screen) return;
       const open = jobs.card && jobs.clock >= jobs.card.at;

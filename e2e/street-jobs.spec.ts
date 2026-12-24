@@ -129,6 +129,7 @@ test.describe('on a laptop', () => {
     await settings(page, { quality: 'low', shadows: false, drawDistance: 'near', streetCard: true });
     await downInTown(page, false);
     const list = page.getByTestId('jobs-list');
+    await expect(page.getByTestId('jobs-open')).toBeVisible();
     await page.keyboard.press('KeyJ');
     await expect(list).toBeVisible();
     await page.keyboard.press('Escape');

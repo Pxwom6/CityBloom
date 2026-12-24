@@ -97,6 +97,9 @@ protocol 11, so everybody in a shared city needs this version.
   limit there and passes alone on the MacBook.
 - Cross-browser: Chromium, WebKit and Firefox pass on GitHub.
 - Browser: TODO-ROUND
+- Playthroughs on 2e1688ae, on the GPU: City Life's first part (`life-finale`) and all three of phase 5's (`phase5-finale`) pass.
+
+**The first download:** 1,558 KB before the main menu, gzipped (1,706 with City Life; `download.mjs`).
 
 **What it costs a phone** (`main` and this branch one after the other, a busy Mac; the table is in `playtest-new.md`): about
 a tenth more triangles, as many draw calls, no more memory, and less of it in the 110,000 city. Putting a block of the city

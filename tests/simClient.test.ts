@@ -161,13 +161,17 @@ describe('what a tool has just been told (net-smooth)', () => {
     };
     await look(8, 100);
     await look(16, 200);
+    expect(client.justLooked(park(16))).toEqual({ ok: true, cost: 200 });
     expect(client.takeLooked(park(8))).toEqual({ ok: true, cost: 100 });
     // Something was pressed: the rest was said of the city before it.
     expect(client.takeLooked(park(16))).toBeNull();
     await look(24, 300);
     expect(client.takeLooked(park(25))).toBeNull();
     await look(24, 300);
-    vi.advanceTimersByTime(6000);
+    vi.advanceTimersByTime(1500);
+    expect(client.justLooked(park(24), 1000)).toBeNull();
+    expect(client.justLooked(park(24))).toEqual({ ok: true, cost: 300 });
+    vi.advanceTimersByTime(4500);
     expect(client.takeLooked(park(24))).toBeNull();
     // What is asked after a press is no tool looking round: nobody is shown it, nothing is kept.
     await look(32, 400, true);

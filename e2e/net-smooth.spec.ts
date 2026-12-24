@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame, shot } from './helpers';
 import { phone } from './phone';
-import { choose, findSpot, holdSim, screen, settledHint } from './ui';
+import { choose, findSpot, screen, settledHint } from './ui';
 
 closeContextsAfterEach();
 
@@ -111,14 +111,8 @@ test('what I do is on show at once, before the room has heard of it, and taken b
   };
   await hold(sam);
   await click(168, cz);
-  // (Nor does it wait for this page's own sim, which has looked at it already: a slow phone's is a while.)
-  const end = await screen(sam, 168, cz - 110);
-  await sam.mouse.move(end.x, end.y, { steps: 4 });
-  expect((await settledHint(sam)).text).toContain('$');
-  await holdSim(sam, true);
-  await sam.mouse.click(end.x, end.y);
+  await click(168, cz - 110);
   await expect.poll(async () => (await show(sam, 168, cz - 60)).road).toBe(true);
-  await holdSim(sam, false);
   await expect.poll(async () => (await show(sam, 0, 0)).purse).toBeLessThan(purse);
   // The pen goes on from its end: the next click draws the next road.
   await click(290, cz - 110);

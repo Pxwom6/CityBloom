@@ -229,14 +229,19 @@ export class SimClient implements SimDriver {
   private looked: { cmd: string; r: CommandResult; at: number }[] = [];
 
   /**
-   * What the sim has just said of this very command, if a tool asked before it was pressed: no need to ask again
-   * (a slow phone waits a quarter of a second for it). Used once: whatever is pressed may change the rest.
+   * What the sim has just said of this very command (`within` ms), if a tool asked before it was pressed: no need
+   * to ask again (a slow phone waits a quarter of a second for it).
    */
-  takeLooked(cmd: Command): CommandResult | null {
+  justLooked(cmd: Command, within = LOOKED_MS): CommandResult | null {
     const key = JSON.stringify(cmd);
-    const known = this.looked.findLast((l) => l.cmd === key && performance.now() - l.at < LOOKED_MS);
+    return this.looked.findLast((l) => l.cmd === key && performance.now() - l.at < within)?.r ?? null;
+  }
+
+  /** The same, used up: whatever is pressed may change the rest. */
+  takeLooked(cmd: Command): CommandResult | null {
+    const known = this.justLooked(cmd);
     this.looked = [];
-    return known?.r ?? null;
+    return known;
   }
 
   /** Ask the sim. It may fail (a fault in the sim, or no worker to ask): whoever asks says what then. */

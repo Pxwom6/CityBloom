@@ -717,7 +717,9 @@ export class RoadTool implements Tool {
     // By touch (M49), anything that costs money waits for a yes: a finger can't hover to see the
     // price first, and a slip shouldn't spend.
     const touch = this.game.pointerType === 'touch';
-    const pre = await this.game.client.preview(cmd);
+    // (In a shared city the road stands at the press: what the sim said within the last second will do.)
+    const { client, net } = this.game;
+    const pre = (net && client.justLooked(cmd, 1000)) || (await client.preview(cmd));
     const ids = pre.ok ? doomedOf(pre.info) : [];
     const cost = pre.ok ? pre.cost : 0;
     // Nothing to demolish (and nothing to pay by touch): built as clicked, even if Escape came

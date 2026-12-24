@@ -201,9 +201,11 @@ Decided:
 
 What it costs (a 20k city by day on the owner's phone's picture, sideways, the CPU four times slower, while other
 helpers kept the Mac busy; none, near, far, none … turn and turn about): thirty more of them standing in the street add
-0.2 ms to a frame's work (5.7 to 5.9 ms), 7 draw calls and 51,000 triangles; as from afar, 5 calls and 18,000. The late part
+0.2 ms to a frame's work (5.7 to 5.9 ms), 7 draw calls and 51,000 triangles; as from afar, 5 calls and 18,000.
+On 25 December, with everything else of the street joined, no more could be told from the noise (7.6 ms without, 7.3 near, 7.7
+far; 13 calls and 169,000 triangles more near by, of 1.7 million). The late part
 grows by 25 kB gzipped, the first download by nothing.
 
 `node scripts/dev/garagesheet.mjs <out.png> [--kinds …] [--views front,side,back,chase,seat] [--night] [--as near|far]`
-draws the sheets, `npx tsx scripts/dev/garagecount.ts` counts triangles, and `scripts/dev/garagecost.mjs` measures a street with
+draws the sheets, `npx tsx scripts/dev/garagecount.ts` counts triangles, `e2e/garage.spec.ts` plays it by touch, and `scripts/dev/garagecost.mjs` measures a street with
 thirty of them. Test API: `street.drive(kind)`, `street.crowd(n)`.

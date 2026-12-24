@@ -146,7 +146,7 @@ import { samplesBox, seatHeight } from './world/earthworks';
 import { computeTotals, emptyTotals } from './systems/totals';
 import { emptyDemand, updateDemand } from './systems/demand';
 import { updateLandValue, waterDistance } from './systems/landValue';
-import { growthPass, ifLivedIn, lifecycle } from './systems/growth';
+import { emptyOutlook, growthPass, lifecycle } from './systems/growth';
 import { computeHappiness, happinessFactors, updateHappiness } from './systems/happiness';
 import { MatchRound } from './systems/commute';
 import { advise } from './systems/advisors';
@@ -177,7 +177,6 @@ import {
   civicOutput,
   emptyUtilityStats,
   supplyBalance,
-  supplyForEmptied,
   updateUtilities,
   utilityConsequences,
 } from './systems/utilities';
@@ -3475,8 +3474,8 @@ export class Sim {
     const def = defOf(b);
     // An abandoned building has no mood of its own: what it would be like to move back in says why nobody
     // does (it said nothing at all, and three texts send the player here to see why).
-    const empty = b.state === BState.Abandoned;
-    const as = empty ? ifLivedIn(b, supplyForEmptied(this).get(b.id)) : b;
+    const empty = b.state === BState.Abandoned ? emptyOutlook(this, b) : null;
+    const as = empty?.as ?? b;
     const factors = b.state === BState.Active || b.pop > 0 || empty ? happinessFactors(this, as) : [];
     return {
       id: b.id,
@@ -3499,6 +3498,7 @@ export class Sim {
       factors,
       distress: b.distress,
       abandonAt: GROWTH.abandonAt,
+      empty: empty && { back: empty.back, tooLate: empty.tooLate },
       isResidential: b.zone === ZONE_R,
       connected: this.isBuildingConnected(b),
       byBoat: !!this.ferryOnly(this.state.net.blocks.get(b.block)?.seg ?? 0),

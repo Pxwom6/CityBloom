@@ -4,7 +4,7 @@ import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
 import { PANELS, WAR, piece } from './parts';
-import { GROWTH, TRAM, TRANSIT } from '../data/balance';
+import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
 import type { Command } from '../sim/commands';
 import { useEffect, useState } from 'preact/hooks';
@@ -1267,11 +1267,8 @@ function EmptyBuilding({ d }: { d: BuildingDetails }) {
   return (
     <section data-testid="inspector-why-empty">
       <h3>Why it stands empty</h3>
-      {e.returning ? (
-        <p>
-          Things are better here now: people should move back within about{' '}
-          {calendarSpan(GROWTH.reoccupyHours)}.
-        </p>
+      {e.better ? (
+        <p>{e.better}</p>
       ) : (
         <>
           <Factors list={e.why} />

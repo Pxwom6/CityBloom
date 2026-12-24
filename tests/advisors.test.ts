@@ -412,7 +412,7 @@ describe('an abandoned building says why it stands empty', () => {
     expect(worst.value).toBeLessThan(-0.1);
     // What the inspector makes of it: the reason, what would help, and how long the shell stands.
     const now = whyEmpty(d, sim.stats().utilities);
-    expect(now.returning).toBe(false);
+    expect(now.better).toBeNull();
     expect(now.why[0]!.label).toBe('No power');
     expect(now.open[0]!.label).toBe('No power');
     expect(now.ruin).toMatch(/^Left empty it falls into ruin in about 4 months, /);

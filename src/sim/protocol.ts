@@ -322,6 +322,8 @@ export interface BuildingDetails {
   factors: Factor[];
   distress: number;
   abandonAt: number;
+  /** An abandoned building: the hours until people move back (null: nobody will), or that it's too late for it. */
+  empty: { back: number | null; tooLate: boolean } | null;
   isResidential: boolean;
   connected: boolean;
   /** On roads only a ferry joins to the highway (City Life). */

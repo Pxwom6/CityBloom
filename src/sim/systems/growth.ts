@@ -301,6 +301,29 @@ export function ifLivedIn(b: Building, supply?: Record<Utility, number>): Buildi
   return as;
 }
 const supplied = (s: Record<Utility, number>): boolean => s.power >= 0.5 && s.water >= 0.5;
+/** Can one emptied in the dark still count on the lights that are back? (Later it is too far gone.) */
+const inTime = (b: Building): boolean => b.good > 0 || b.distress < GROWTH.abandonAt + GROWTH.darkHours;
+
+/** What becomes of an abandoned building as things stand, by the rules of `lifecycle` (for the inspector). */
+export interface EmptyOutlook {
+  /** The building with people in it again: its factors say what keeps them away. */
+  as: Building;
+  /** Hours until people move back, or null where nobody will. */
+  back: number | null;
+  /** All is well there now, but it stood empty too long: it falls into ruin before anyone moves back. */
+  tooLate: boolean;
+}
+
+export function emptyOutlook(sim: Sim, b: Building): EmptyOutlook {
+  const supply = supplyForEmptied(sim).get(b.id);
+  const as = ifLivedIn(b, inTime(b) && !lifeForbids(sim) ? supply : undefined);
+  const wanted = (home: Building) =>
+    computeHappiness(sim, home) >= GROWTH.reoccupyHappiness && sim.isBuildingConnected(b);
+  const hours = Math.max(1, GROWTH.reoccupyHours - b.good);
+  const left = GROWTH.abandonAt + GROWTH.abandonedDecayHours - b.distress;
+  const back = hours <= left && wanted(as) ? hours : null;
+  return { as, back, tooLate: back === null && wanted(ifLivedIn(b, supply)) };
+}
 
 /** Hourly lifecycle: distress and abandonment, recovery, upgrades. */
 export function lifecycle(sim: Sim): void {
@@ -314,8 +337,7 @@ export function lifecycle(sim: Sim): void {
     const b = s.buildings.get(id);
     if (!b) continue;
     if (b.state === BState.Abandoned) {
-      const now =
-        b.good > 0 || b.distress < GROWTH.abandonAt + GROWTH.darkHours ? supply?.get(b.id) : undefined;
+      const now = inTime(b) ? supply?.get(b.id) : undefined;
       const h = computeHappiness(sim, ifLivedIn(b, now));
       b.good = h >= GROWTH.reoccupyHappiness && sim.isBuildingConnected(b) ? b.good + 1 : 0;
       if (b.good >= GROWTH.reoccupyHours) {

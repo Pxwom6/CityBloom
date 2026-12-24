@@ -54,6 +54,113 @@ function meet(a: Plane, b: Plane, c: Plane, out: Vector3): Vector3 {
     .divideScalar(det);
 }
 
+type Spot = { x: number; y: number };
+
+/**
+ * An outline (anticlockwise) drawn in by `by`. A side too short for it is gone, and its neighbours meet instead: drawn
+ * in side by side they would cross. `on`: which of the new points each of the old ones has become.
+ */
+export function drawnIn(ring: readonly Spot[], by: number): { points: Spot[]; on: number[] } {
+  // (Hard corners are there twice, once for each side's light.)
+  const spots: Spot[] = [];
+  const spot = ring.map((p) => {
+    const last = spots.at(-1);
+    if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 1e-6) spots.push(p);
+    return spots.length - 1;
+  });
+  const n = spots.length;
+  const sides = spots.map((p, i) => {
+    const q = spots[(i + 1) % n]!;
+    const l = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    const [x, y] = [(q.x - p.x) / l, (q.y - p.y) / l];
+    // (Its line, moved in: x, y with x·ox + y·oy = d.)
+    return { x, y, ox: y, oy: -x, d: p.x * y - p.y * x - by, at: i };
+  });
+  type Side = (typeof sides)[number];
+  const meet = (a: Side, b: Side): Spot => {
+    const p = spots[b.at]!;
+    const across = a.x * b.y - a.y * b.x;
+    if ((a.at + 1) % n === b.at || Math.abs(across) < 1e-3) {
+      const k = Math.max(0.35, 1 + a.ox * b.ox + a.oy * b.oy);
+      return { x: p.x - ((a.ox + b.ox) / k) * by, y: p.y - ((a.oy + b.oy) / k) * by };
+    }
+    return { x: (a.d * b.oy - b.d * a.oy) / across, y: (a.ox * b.d - b.ox * a.d) / across };
+  };
+  let left = sides;
+  let points: Spot[] = [];
+  for (;;) {
+    points = left.map((b, i) => meet(left.at(i - 1)!, b));
+    if (!by || left.length <= 3) break;
+    // The one that is most turned round goes first.
+    let [worst, short] = [-1, 1e-4];
+    left.forEach((b, i) => {
+      const [p, q] = [points[i]!, points[(i + 1) % left.length]!];
+      const long = (q.x - p.x) * b.x + (q.y - p.y) * b.y;
+      if (long < short) [worst, short] = [i, long];
+    });
+    if (worst < 0) break;
+    left = left.filter((_, i) => i !== worst);
+  }
+  // A spot is where the last side left before it meets the first one after it.
+  const at = spots.map((_, i) => {
+    const k = left.findIndex((b) => b.at >= i);
+    return k < 0 ? 0 : k;
+  });
+  return { points, on: spot.map((i) => at[i]!) };
+}
+
+/** Does an outline cross itself, or as good as touch, or has it turned inside out? */
+function pinched(points: readonly Spot[]): boolean {
+  const n = points.length;
+  if (
+    points.reduce((sum, a, i) => sum + a.x * points[(i + 1) % n]!.y - a.y * points[(i + 1) % n]!.x, 0) < 0.002
+  )
+    return true;
+  const off = (p: Spot, a: Spot, b: Spot) => {
+    const [x, y] = [b.x - a.x, b.y - a.y];
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y) / (x * x + y * y || 1)));
+    return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t);
+  };
+  const side = (a: Spot, b: Spot, p: Spot) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 0;
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [points[i]!, points[(i + 1) % n]!];
+    for (let k = i + 2; k < n; k++) {
+      if (!i && k === n - 1) continue;
+      const [c, d] = [points[k]!, points[(k + 1) % n]!];
+      if (side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b)) return true;
+      if (Math.min(off(a, c, d), off(b, c, d), off(c, a, b), off(d, a, b)) < 0.004) return true;
+    }
+  }
+  return false;
+}
+
+/** An outline cut into triangles that use every point of it, those on a straight side too: nothing opens along it. */
+export function tiles(points: readonly Spot[]): [number, number, number][] {
+  const faces = ShapeUtils.triangulateShape(
+    points.map((p) => new Vector2(p.x, p.y)),
+    [],
+  ) as [number, number, number][];
+  const used = new Set(faces.flat());
+  points.forEach((p, i) => {
+    if (used.has(i)) return;
+    for (const [f, face] of faces.entries()) {
+      const k = [0, 1, 2].findIndex((e) => {
+        const [a, b] = [points[face[e]!]!, points[face[(e + 1) % 3]!]!];
+        const [x, y] = [b.x - a.x, b.y - a.y];
+        const l = Math.hypot(x, y) || 1;
+        const along = ((p.x - a.x) * x + (p.y - a.y) * y) / l;
+        return along > 0 && along < l && Math.abs((p.x - a.x) * y - (p.y - a.y) * x) / l < 1e-5;
+      });
+      if (k < 0) continue;
+      const [a, b, c] = [face[k]!, face[(k + 1) % 3]!, face[(k + 2) % 3]!];
+      faces.splice(f, 1, [a, i, c], [i, b, c]);
+      used.add(i);
+      break;
+    }
+  });
+  return faces;
+}
+
 export class Chunk {
   readonly pos: number[] = [];
   readonly nrm: number[] = [];
@@ -284,6 +391,13 @@ export class Chunk {
     z = 0,
   ): this {
     this.tint.set(color);
+    // (A corner that isn't one is only triangles, unless the sides start to lean in there.)
+    outline = outline.filter((o, i) => {
+      const [a, b] = [outline.at(i - 1)!, outline[(i + 1) % outline.length]!];
+      const bend = (o[0] - a[0]) * (b[1] - o[1]) - (o[1] - a[1]) * (b[0] - o[0]);
+      const leans = narrow.by && Math.min(a[1], b[1]) < narrow.from && Math.max(a[1], b[1]) > narrow.from;
+      return Math.abs(bend) > 1e-6 || leans;
+    });
     const n = outline.length;
     let area = 0;
     for (let i = 0; i < n; i++) {
@@ -318,34 +432,24 @@ export class Chunk {
       ring.push({ x: px + v.x * k, y: py + v.y * k, nx: v.y, ny: -v.x });
     }
     const m = ring.length;
-    const bevel = this.fine ? r : 0;
-    // The caps' own outline, drawn in by the bevel.
-    const inner = ring.map((p, i) => {
-      if (!bevel) return { x: p.x, y: p.y };
-      let [ix, iy] = [0, 0];
-      const [a, b] = [ring[(i - 1 + m) % m]!, ring[(i + 1) % m]!];
-      const e = (q: { x: number; y: number }, s: { x: number; y: number }) => {
-        const l = Math.hypot(s.x - q.x, s.y - q.y);
-        return l < 1e-6 ? null : ([(s.y - q.y) / l, -(s.x - q.x) / l] as const);
-      };
-      const [f, g] = [e(a, p), e(p, b)];
-      const [fx, fy] = f ?? g!;
-      const [gx, gy] = g ?? f!;
-      const k = 1 + fx * gx + fy * gy;
-      ix = (fx + gx) / Math.max(0.35, k);
-      iy = (fy + gy) / Math.max(0.35, k);
-      return { x: p.x - ix * bevel, y: p.y - iy * bevel };
-    });
+    let bevel = this.fine ? r : 0;
+    // The caps' own outline, drawn in by the bevel; `on` says which of its points each of the ring's is. (Where it is
+    // a thin one, only by as much as there is.)
+    let { points: inner, on } = drawnIn(ring, bevel);
+    for (let k = 0; bevel && k < 8 && pinched(inner); k++)
+      ({ points: inner, on } = drawnIn(ring, (bevel *= 0.75)));
     const wide = (y: number) => half - Math.max(0, y - narrow.from) * narrow.by;
-    const flat = inner.map((p) => new Vector2(p.x, p.y));
-    const faces = ShapeUtils.triangulateShape(flat, []);
+    const faces = tiles(inner);
     const rims: number[][] = [];
     for (const s of [1, -1]) {
       const cap = inner.map((p) => this.put(p.x, p.y, z + s * wide(p.y), 0, narrow.by, s));
-      for (const [a, b, c] of faces) this.tri(cap[a!]!, cap[b!]!, cap[c!]!);
+      for (const [a, b, c] of faces) this.tri(cap[a]!, cap[b]!, cap[c]!);
       const rim = ring.map((p) => this.put(p.x, p.y, z + s * (wide(p.y) - bevel), p.nx, p.ny, 0));
       if (bevel)
-        for (let i = 0; i < m; i++) this.quad(cap[i]!, cap[(i + 1) % m]!, rim[(i + 1) % m]!, rim[i]!);
+        for (let i = 0; i < m; i++) {
+          const j = (i + 1) % m;
+          this.quad(cap[on[i]!]!, cap[on[j]!]!, rim[j]!, rim[i]!);
+        }
       rims.push(rim);
     }
     const [p, q] = rims as [number[], number[]];

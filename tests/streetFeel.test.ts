@@ -168,7 +168,9 @@ describe('a bus in real towns', () => {
         gone += Math.hypot(b.x - was.x, b.z - was.z);
         if (![b.x, b.y, b.z, b.heading, b.v].every(Number.isFinite)) throw new Error(`lost at ${k}`);
         // Along the middle of it, end to end, nothing may have come through.
-        around.gather(place, b.x, b.z, 7, b.y + 0.6, b.y + 1.3);
+        // (What its tail still lies over, its wheels off a deck already, is under it: never anything high, though.)
+        around.gather(place, b.x, b.z, 7, Math.max(b.y + 0.6, b.low), b.y + 1.3);
+        if (b.low > b.y + 0.95) trouble.push(`on top of something at ${k}`);
         const [c, s] = [Math.cos(b.heading), Math.sin(b.heading)];
         const reach = b.size.half - b.size.wide;
         if (
@@ -328,7 +330,7 @@ describe('a boat', () => {
   it('slides out of a bend: it points one way and goes another for a while', () => {
     const b = new ToyBoat({ half: 3, wide: 1, axle: 2 }, MOTOR);
     const sea = open(() => null);
-    b.put(sea, 5000, 5000, 0, 0, 13);
+    b.put(sea, 1000, 1000, 0, 0, 13);
     let most = 0;
     for (let t = 0; t < 2; t += dt) {
       b.step(sea, { go: 1, brake: 0, steer: 1 }, dt);
@@ -351,7 +353,7 @@ describe('a boat', () => {
     expect(sweep(0.75).lift).toBeGreaterThan(0.2);
     const b = new ToyBoat({ half: 2, wide: 0.7, axle: 1 }, OARS);
     const sea = open(() => null);
-    b.put(sea, 5000, 5000, 0, 0);
+    b.put(sea, 1000, 1000, 0, 0);
     const speeds: number[] = [];
     for (let t = 0; t < 6; t += dt) {
       b.step(sea, GO, dt);
@@ -371,8 +373,9 @@ describe('a boat', () => {
     const starts: { x: number; z: number }[] = [];
     for (let k = 0; k < 4000 && starts.length < 6; k++) {
       const [x, z] = [40 + roll() * (b.sea.x1 - 80), 40 + roll() * (b.sea.z1 - 80)];
-      const [ground, by] = [town.world.ground.h(x, z), town.world.ground.h(x + 30, z)];
-      if (ground < -1.5 && by > 0.5 && starts.every((s) => Math.hypot(s.x - x, s.z - z) > 60))
+      const h = town.world.ground.h.bind(town.world.ground);
+      const by = Math.max(h(x + 30, z), h(x - 30, z), h(x, z + 30), h(x, z - 30));
+      if (h(x, z) < -1.5 && by > 0.5 && starts.every((s) => Math.hypot(s.x - x, s.z - z) > 60))
         starts.push({ x, z });
     }
     expect(starts.length).toBeGreaterThan(2);

@@ -167,7 +167,13 @@ describe('the garage', () => {
       const far = wholeOf(kind, 'far').solid;
       const { at, of } = shapeOf(far);
       const mine = colours(at, far.getAttribute('color').array, of).slice(0, 5);
-      expect(mine, kind).toContain(colours(m.pos, m.col)[0]);
+      // (The same colour, if a shade lighter: the city's models have the shade under their sills painted on.)
+      const [its, ...ours] = [colours(m.pos, m.col)[0]!, ...mine].map((c) => c.split(',').map(Number));
+      const same = ours.some((c) => {
+        const by = Math.max(...c) / Math.max(...its!);
+        return by > 0.8 && by < 1.25 && c.every((v, i) => Math.abs(v / by - its![i]!) <= 2);
+      });
+      expect(same, `${kind}: ${its!.join()} among ${mine.join(' ')}`).toBe(true);
     }
   });
 

@@ -216,7 +216,7 @@ function tramCar(b: Chunk, g: Chunk, half: number, nose: boolean): void {
   }
   // Its bogies, half hidden.
   for (const x of [-half + 2, half - 2]) {
-    b.block([x - 1.1, 0.12, -0.92], [x + 1.1, 0.42, 0.92], '#2b2f33', 0.05);
+    b.block([x - 1.1, b.fine ? 0.12 : 0.02, -0.92], [x + 1.1, 0.42, 0.92], '#2b2f33', 0.05);
     b.near(() => {
       for (const t of [1, -1])
         for (const s of [1, -1])
@@ -270,7 +270,7 @@ export const tram: Recipe = {
     });
     b.lights(LAMP.sign, () => b.block([4.06, 2.78, -0.62], [4.24, 3.04, 0.62], '#ffd98a', 0.04));
     b.near(() => {
-      for (const s of [1, -1]) b.slab([4.2, 1.56, s * 1.12 - 0.05], [4.36, 2.1, s * 1.12 + 0.05], TRAM.body);
+      for (const s of [1, -1]) b.rod([4.32, 1.54, s * 1.12], [4.07, 2.76, s * 1.11], 0.07, TRAM.body, 4);
       b.inside(() => {
         b.block([3.86, 1.52, -0.9], [4.24, 1.68, 0.9], TRIM, 0.05);
         b.rod([3.92, 1.66, -0.3], [3.86, 1.92, -0.3], 0.035, '#c9a13b', 5, 0.05);
@@ -365,7 +365,7 @@ function ribs(
 ): P3[][] {
   return at.map(([x, deck, foot, top, low0 = keel]) => {
     const inner = Math.max(0.015, deck - thick);
-    const low = Math.min(top - 0.04, floor);
+    const low = Math.max(low0 + 0.03, Math.min(top - 0.04, floor));
     const base = Math.max(0.01, Math.min(inner, foot + (deck - foot) * 0.45 - thick * 0.6));
     return [
       [x, low0, -foot],

@@ -19,6 +19,8 @@ export class LongCar extends ToyCar {
   private readonly rounds: number[];
   private readonly was = { x: 0, z: 0, heading: 0 };
   private readonly spots: Moved[];
+  /** Walls that end below this are under it (m). */
+  low = 0;
 
   constructor(size: CarSize, feel: Drive) {
     super(size, feel);
@@ -30,7 +32,28 @@ export class LongCar extends ToyCar {
 
   override put(place: Place, x: number, z: number, up: number, heading: number, v = 0): void {
     super.put(place, x, z, up, heading, v);
+    this.low = this.y + this.feel.step;
     this.remember();
+  }
+
+  /**
+   * What it can step on to is under it, and so is what its tail still lies over when its wheels have dropped off a
+   * deck or a kerb: that is no wall inside it all at once, for it to stick on.
+   */
+  private lie(place: Place): number {
+    const low = this.y + this.feel.step;
+    if (low < this.low) {
+      const [c, s] = [Math.cos(this.heading), Math.sin(this.heading)];
+      let top = low;
+      for (const u of this.rounds)
+        for (const v of [0, this.size.wide * 0.8, -this.size.wide * 0.8])
+          top = Math.max(
+            top,
+            (place.floor(this.x + c * u - s * v, this.z + s * u + c * v, this.low) ?? low) + 0.005,
+          );
+      this.low = Math.min(this.low, top);
+    } else this.low = low;
+    return this.low;
   }
 
   private remember(): void {
@@ -55,7 +78,7 @@ export class LongCar extends ToyCar {
   protected override shuffle(place: Place, aim: number, dt: number): void {
     const { was } = this;
     super.shuffle(place, aim, dt);
-    this.around.gather(place, this.x, this.z, this.size.half + 0.6, this.y + this.feel.step, this.y + 1.4);
+    this.around.gather(place, this.x, this.z, this.size.half + 0.6, this.lie(place), this.y + 1.4);
     if (this.tight(this.x, this.z, this.heading) < this.tight(was.x, was.z, was.heading) - 1e-4) {
       this.way += was.heading - this.heading;
       Object.assign(this, was);
@@ -66,7 +89,7 @@ export class LongCar extends ToyCar {
     const { half, wide } = this.size;
     const { rounds, spots, around } = this;
     const far = Math.sqrt(dx * dx + dz * dz);
-    around.gather(place, this.x, this.z, half + far + 0.2, this.y + this.feel.step, this.y + 1.4);
+    around.gather(place, this.x, this.z, half + far + 0.2, this.lie(place), this.y + 1.4);
     let { x, z, heading } = this;
     let [mx, mz] = [dx, dz];
     let [nx, nz] = [0, 0];

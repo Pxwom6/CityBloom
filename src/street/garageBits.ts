@@ -19,11 +19,13 @@ export const PALE = '#f6f6f2';
 export function wheel(b: Chunk, r: number, wide: number, hub: string = HUB): void {
   const w = wide / 2;
   if (!b.own) {
+    // (Far off it has six corners: half in and half out of the round it stands for.)
+    const o = b.fine ? r : r * 1.07;
     b.lathe(
       [
         [0, -w],
-        [r, -w],
-        [r, w],
+        [o, -w],
+        [o, w],
         [0, w],
       ],
       b.fine ? 11 : 10,

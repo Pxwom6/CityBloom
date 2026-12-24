@@ -22,9 +22,11 @@ const [W, H] = [844, 390];
 function picture() {
   const camera = new PerspectiveCamera(60, W / H, 0.1, 3000);
   camera.position.set(0, 2, 0);
-  camera.lookAt(10, 2, 0);
+  camera.lookAt(10, 0.8, 0);
   camera.updateMatrixWorld(true);
-  const tags = new Tags({ parentElement: element(), nextSibling: null } as unknown as HTMLCanvasElement);
+  const host = element();
+  const tags = new Tags({ parentElement: host, nextSibling: null } as unknown as HTMLCanvasElement);
+  const layer = host.children[0] as { children: unknown[] };
   const show = (people: [x: number, z: number][], from = 0) => {
     tags.update(
       people.map(([x, z], k): TagWants => {
@@ -46,7 +48,12 @@ function picture() {
     );
     return tags.shown();
   };
-  return { show };
+  const turned = () => {
+    const tag = layer.children[0] as { children: { className: string; style: { transform: string } }[] };
+    const arrow = tag.children.find((c) => c.className === 'mate-arrow')!;
+    return Number(/rotate\((.*)rad\)/.exec(arrow.style.transform)![1]);
+  };
+  return { show, turned };
 }
 
 describe('names in the street', () => {
@@ -68,6 +75,21 @@ describe('names in the street', () => {
       // The side they are on: z is to the right of somebody who looks along x.
       const z = Math.sin(a / 57.3);
       if (Math.abs(z) > 0.3) expect(Math.sign(t.x - W / 2)).toBe(Math.sign(z));
+    }
+  });
+
+  it('have an arrow that points outwards for the side, and down for behind', () => {
+    const { show, turned } = picture();
+    const arrow = (x: number, z: number) => {
+      expect(show([[x, z]])[1]!.edge).toBe(true);
+      return turned();
+    };
+    // (0 points to the right, a quarter turn down. The camera looks down a little, as it does behind a player.)
+    for (const far of [8, 150]) {
+      expect(arrow(0.2 * far, far)).toBeCloseTo(0, 1);
+      expect(arrow(0.2 * far, -far)).toBeCloseTo(Math.PI, 1);
+      expect(arrow(-far, 0.2 * far)).toBeCloseTo(Math.PI / 2 - 0.2, 1);
+      expect(arrow(-far, -0.2 * far)).toBeCloseTo(Math.PI / 2 + 0.2, 1);
     }
   });
 

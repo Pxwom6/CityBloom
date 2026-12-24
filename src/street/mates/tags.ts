@@ -114,7 +114,7 @@ export class Tags {
     const depth = Math.max(0.3, Math.abs(v.z));
     const up = Math.tan((camera.fov * Math.PI) / 360);
     const nx = v.x / (depth * up * camera.aspect);
-    let ny = v.y / (depth * up);
+    const ny = v.y / (depth * up);
     const out = behind || Math.abs(nx) > 1 || Math.abs(ny) > 1;
     const { el } = t;
     if (out && !want.edge) {
@@ -130,15 +130,17 @@ export class Tags {
     let y = ((1 - ny) / 2) * h;
     const side = Math.min(w / 2, EDGE.x + half);
     if (out) {
-      // At the side they are nearer by (it doesn't flutter for one straight behind), above the player's thumbs; the
-      // arrow says where: down for behind.
-      if (behind) ny = Math.min(ny, -0.2);
-      if (Math.abs(nx) > 0.15) t.side = nx > 0 ? 1 : -1;
-      const long = Math.max(Math.abs(nx), Math.abs(ny), 1e-3);
-      t.arrow.style.transform = `rotate(${Math.atan2((-ny / long) * h, (nx / long) * w).toFixed(2)}rad)`;
+      // At the side they are nearer by (it doesn't flutter for one straight behind), above the player's thumbs. The arrow
+      // points outwards, and turns down the more behind they are; straight up or down is for another floor.
+      if (Math.abs(v.x) > 0.1 * Math.hypot(v.x, v.z)) t.side = v.x > 0 ? 1 : -1;
+      const over = !behind && Math.abs(nx) <= 1;
+      const down = over
+        ? -Math.sign(ny) * (Math.PI / 2)
+        : Math.max(0, Math.atan2(Math.abs(v.x), -v.z) - Math.PI / 2);
+      t.arrow.style.transform = `rotate(${(t.side > 0 ? down : Math.PI - down).toFixed(2)}rad)`;
       x = t.side > 0 ? w - side : side;
       const low = h * LOWEST;
-      y = Math.max(EDGE.top, Math.min(low, ((1 - ny / long) / 2) * h));
+      y = Math.max(EDGE.top, Math.min(low, h * (0.38 + (0.12 * down) / (Math.PI / 2))));
       const spots = taken[t.side];
       const free = (at: number) => spots.every((o) => Math.abs(o - at) >= APART);
       for (let k = 1; !free(y) && k < 12; k++) {

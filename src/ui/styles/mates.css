@@ -139,6 +139,16 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* (As wide as its words, however narrow the phone: a long name is cut, never the time.) */
+.street-parts:has(.mates-line) {
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+}
+.mates-line span:first-child:not(:last-child) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .mates-line[data-warn] {
   background: #b3372c;
 }
@@ -373,6 +383,15 @@
   font: var(--font-weight-bold) var(--font-size-lg) var(--font-display);
 }
 @media (max-width: 40rem) {
+  /* Upright the friends' button is where the street's sign would be: the sign goes under it, if there is room. */
+  .street-view:has(~ .mates-over) .street-sign {
+    top: calc(var(--in-top) + 3.6rem);
+    max-width: 80vw;
+  }
+  .street-view:has(.mates-line) .street-sign,
+  .street-view:has(~ .mates-over :is(.mates-card, .mates-panel)) .street-sign {
+    display: none;
+  }
   .mates-cols {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);

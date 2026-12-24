@@ -155,12 +155,13 @@ describe('the shelf of shared maps', () => {
     expect((await shelf.share({ token: tokenOf(1), map: packed(0) }, HOME, T)).ok).toBe(true);
   });
 
-  it('can’t be filled: a flood every day for a year keeps no more than 61 days of it, within the rows of a day', async () => {
+  it('can’t be filled: a flood every day keeps no more than 61 days of it, within the rows of a day', async () => {
     const limits = { perDayAll: 4, perAddress: 4, perDevice: 4, shares: { rate: 1000, burst: 1000 } };
     const { shelf } = await shelfAt(limits);
     let most = 0;
     let rows = 0;
-    for (let d = 0; d < 365; d++) {
+    // (Two hundred days: a map's last row is gone after 121.)
+    for (let d = 0; d < 200; d++) {
       const now = T + d * DAY;
       const before = shelf.rowsWritten;
       // Six tries a day at new maps, and one at making the oldest last: only four of any kind are taken.

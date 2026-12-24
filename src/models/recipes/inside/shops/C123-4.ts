@@ -990,125 +990,137 @@ export const penguins = piece({
   },
 });
 
-/** Shops on two floors at once. The feet do groceries. */
-export const giraffe = piece({
-  id: 'in_c123_4_giraffe',
-  name: 'Giraffe in scarves',
+/** Shops on two floors at once, and has done since there was only the one. The feet do shoes. */
+export const longneck = piece({
+  id: 'in_c123_4_longneck',
+  name: 'Dinosaur in scarves',
   shelf: 'show',
   zero: 'middle',
   solid: 'own',
-  params: { h: size('Height', 3.9, 2.8, 5, 0.1), skin: skin('sunflower') },
+  params: { h: size('Height', 3.9, 2.8, 5, 0.1), skin: skin('periwinkle'), spots: skin('plum', 'Spots') },
   build(o, m) {
     const { h } = o;
-    const neck = (k: number) => v(-0.42 - k * 0.14, 1.75 + k * (h - 0.45 - 1.75), -k * 0.16);
+    const neck = (k: number) => v(-0.42 - k * 0.14, 1.35 + k * (h - 0.45 - 1.35), -k * 0.16);
+    const legs = [
+      [0.36, 0.24],
+      [0.36, -0.24],
+      [-0.32, 0.24],
+      [-0.32, -0.24],
+    ] as const;
     m.toy(
       {
-        name: 'giraffe',
+        name: 'oldest customer',
         kind: 'once',
         secs: 3,
         sound: 'whee',
         says: [
-          'Scarves are on the second floor. And the first. And the stairs.',
-          'She does ladies’ hats and gentlemen’s shoes without moving.',
+          'She’s been coming since we opened. And a good while before.',
+          'Scarves are on the first floor. And the ground floor. And the stairs.',
           'I’ll take four. End to end.',
-          'What’s the weather like up there? — Wool.',
+          'She does ladies’ hats and gentlemen’s boots without moving.',
         ],
       },
       () => {
         m.part(
           o.skin,
           (t) => {
-            pipe(t, [v(0.5, 1.42, 0), v(0.1, 1.5, 0), v(-0.3, 1.62, 0)], [0.27, 0.36, 0.32], 12);
-            for (const x of [0.42, -0.3])
-              for (const s of [-1, 1])
-                pipe(
-                  t,
-                  [v(x, 1.4, s * 0.16), v(x - 0.02, 0.72, s * 0.17), v(x, 0.1, s * 0.17)],
-                  [0.14, 0.075, 0.065],
-                  8,
-                );
-            pipe(t, bend([0.72, 1.45, 0], [0.9, 1.4, 0], [0.88, 1.0, 0], 5), 0.03, 5);
+            pipe(
+              t,
+              [v(0.72, 0.9, 0), v(0.42, 1.02, 0), v(0.05, 1.08, 0), v(-0.3, 1.2, 0), v(-0.44, 1.42, 0)],
+              [0.26, 0.43, 0.48, 0.38, 0.25],
+              13,
+            );
+            pipe(
+              t,
+              bend([0.72, 0.9, 0], [1.2, 0.75, 0.05], [1.45, 0.16, 0.25], 6),
+              [0.26, 0.2, 0.15, 0.11, 0.07, 0.045, 0.015],
+              9,
+            );
+            for (const [x, z] of legs) pipe(t, [v(x, 0.9, z), v(x, 0.1, z)], [0.2, 0.14], 9);
           },
-          { gloss: 0.2 },
+          { gloss: 0.35 },
         );
-        m.move({ k: 'swing', axis: [0, 0, 1], at: [-0.36, 1.65, 0], by: 0.05, every: 1.1 }, () => {
+        m.part(
+          o.spots,
+          (t) => {
+            for (const [x, y, z, r] of [
+              [0.3, 1.38, -0.2, 0.09],
+              [0.02, 1.46, -0.22, 0.11],
+              [0.16, 1.22, -0.38, 0.09],
+              [-0.2, 1.42, -0.24, 0.08],
+              [0.5, 1.2, -0.24, 0.07],
+              [-0.12, 1.16, -0.4, 0.07],
+            ] as const)
+              ball(t, x, y, z, r, 1, 8, 4);
+          },
+          { gloss: 0.3 },
+        );
+        m.move({ k: 'swing', axis: [0, 0, 1], at: [-0.36, 1.3, 0], by: 0.05, every: 1.1 }, () => {
           const [e, f] = [neck(1), neck(0)];
           m.part(
             o.skin,
             (t) => {
-              pipe(t, [f, neck(0.5), e], [0.24, 0.165, 0.14], 11);
+              pipe(t, [f, neck(0.5), e], [0.25, 0.165, 0.14], 11);
               pipe(
                 t,
                 [
-                  v(e[0] + 0.08, e[1] + 0.14, e[2] + 0.06),
-                  v(e[0] - 0.1, e[1] + 0.1, e[2] - 0.12),
-                  v(e[0] - 0.3, e[1] - 0.02, e[2] - 0.32),
+                  v(e[0] + 0.1, e[1] + 0.12, e[2] + 0.07),
+                  v(e[0] - 0.08, e[1] + 0.13, e[2] - 0.1),
+                  v(e[0] - 0.3, e[1] + 0.02, e[2] - 0.32),
+                  v(e[0] - 0.36, e[1], e[2] - 0.38),
                 ],
-                [0.17, 0.19, 0.13],
-                11,
+                [0.16, 0.215, 0.18, 0.13],
+                12,
               );
-              for (const s of [-1, 1]) {
-                pipe(
-                  t,
-                  [
-                    v(e[0] + 0.02 + s * 0.12, e[1] + 0.22, e[2] + s * -0.08),
-                    v(e[0] + 0.02 + s * 0.3, e[1] + 0.27, e[2] + s * -0.16),
-                  ],
-                  [0.06, 0.02],
-                  6,
-                );
-                pipe(
-                  t,
-                  [
-                    v(e[0] + 0.02 + s * 0.05, e[1] + 0.24, e[2] - s * 0.04),
-                    v(e[0] + 0.03 + s * 0.06, e[1] + 0.42, e[2] - s * 0.04),
-                  ],
-                  0.022,
-                  5,
-                );
-              }
             },
-            { gloss: 0.2 },
+            { gloss: 0.35 },
           );
           m.part(
-            'oak',
+            'snow',
             (t) => {
               for (const s of [-1, 1])
-                ball(t, e[0] + 0.03 + s * 0.06, e[1] + 0.44, e[2] - s * 0.04, 0.045, 1, 7, 4);
-              for (const [k, d] of [
-                [0.12, 0.2],
-                [0.24, -0.4],
-                [0.52, 0.35],
-                [0.66, -0.3],
-                [0.94, 0.1],
-              ] as const) {
-                const q = neck(k);
-                ball(t, q[0] + d * 0.25, q[1], q[2] - (0.215 - k * 0.09), 0.065, 1, 7, 4);
-              }
+                ball(t, e[0] - 0.13 + s * 0.13, e[1] + 0.25, e[2] - 0.17 - s * 0.1, 0.065, 1.1, 9, 5);
             },
-            { gloss: 0.1 },
+            shiny,
           );
-          m.part('crema', (t) => ball(t, e[0] - 0.33, e[1] - 0.05, e[2] - 0.35, 0.125, 0.85, 10, 6), {
-            gloss: 0.3,
-          });
           m.part(
             'ink',
             (t) => {
               for (const s of [-1, 1]) {
-                ball(t, e[0] - 0.13 + s * 0.13, e[1] + 0.18, e[2] - 0.2 - s * 0.1, 0.035, 1.25, 7, 5);
-                ball(t, e[0] - 0.4 + s * 0.04, e[1] - 0.01, e[2] - 0.43 - s * 0.03, 0.016, 1, 5, 3);
+                ball(t, e[0] - 0.17 + s * 0.12, e[1] + 0.25, e[2] - 0.215 - s * 0.11, 0.033, 1.2, 7, 5);
+                ball(t, e[0] - 0.42 + s * 0.05, e[1] + 0.07, e[2] - 0.45 - s * 0.04, 0.014, 1, 5, 3);
               }
             },
             shiny,
           );
+          m.part(
+            'flamingo',
+            (t) => {
+              for (const s of [-1, 1])
+                ball(t, e[0] - 0.22 + s * 0.17, e[1] + 0.07, e[2] - 0.22 - s * 0.17, 0.05, 0.8, 7, 4);
+            },
+            { gloss: 0.4 },
+          );
+          // Her good hat.
+          m.part(
+            'sunflower',
+            (t) => {
+              drum(t, e[0] + 0.02, e[2] + 0.02, e[1] + 0.29, e[1] + 0.315, 0.26, 14, 0.008);
+              dome(t, e[0] + 0.02, e[1] + 0.31, e[2] + 0.02, 0.15, 0.13, 11, 3);
+            },
+            { gloss: 0.1 },
+          );
+          m.part('tomato', (t) => ball(t, e[0] - 0.1, e[1] + 0.37, e[2] - 0.1, 0.055, 1, 7, 4), {
+            gloss: 0.3,
+          });
           // The scarves so far.
-          ['tomato', 'teal', 'flamingo', 'navy'].forEach((c, i) => {
-            const q = neck(0.16 + i * 0.21);
-            const r = 0.25 - i * 0.022;
+          ['tomato', 'teal', 'sunflower', 'navy'].forEach((c, i) => {
+            const q = neck(0.2 + i * 0.2);
+            const r = 0.245 - i * 0.022;
             m.part(
               c,
               (t) => {
-                hoop(t, q[0], q[1], q[2], r, 0.065, 13, 6);
+                hoop(t, q[0], q[1], q[2], r, 0.065, 12, 6);
                 pipe(
                   t,
                   [
@@ -1131,39 +1143,21 @@ export const giraffe = piece({
             );
           });
         });
-        m.part(
-          'oak',
-          (t) => {
-            for (const [x, y, z, r] of [
-              [0.32, 1.55, -0.3, 0.11],
-              [0.06, 1.62, -0.33, 0.12],
-              [0.12, 1.36, -0.32, 0.09],
-              [-0.2, 1.6, -0.3, 0.1],
-              [0.48, 1.34, -0.24, 0.08],
-              [0.41, 0.95, -0.25, 0.05],
-              [-0.31, 1.0, -0.26, 0.05],
-            ] as const)
-              ball(t, x, y, z, r, 1, 8, 4);
-            pipe(t, [v(0.88, 1.05, 0), v(0.88, 0.85, 0)], [0.05, 0.015], 6);
-          },
-          { gloss: 0.1 },
-        );
         // …and what her feet bought.
         m.part(
           'tomato',
           (t) => {
-            for (const x of [0.42, -0.3])
-              for (const s of [-1, 1]) {
-                pipe(t, [v(x, 0.02, s * 0.17), v(x, 0.3, s * 0.17)], 0.105, 9);
-                ball(t, x - 0.08, 0.06, s * 0.17, 0.12, 0.6, 9, 4);
-              }
+            for (const [x, z] of legs) {
+              pipe(t, [v(x, 0.02, z), v(x, 0.34, z)], 0.175, 9);
+              ball(t, x - 0.1, 0.07, z, 0.18, 0.6, 9, 4);
+            }
           },
           { gloss: 0.9 },
         );
       },
     );
-    m.solid(-0.75, 0.62, -0.32, 0.32, h);
-    m.place([-0.1, 0, -1.15], 'watch', 'stand', 180);
+    m.solid(-0.75, 0.75, -0.42, 0.42, 1.6);
+    m.place([-0.1, 0, -1.2], 'watch', 'stand', 180);
   },
 });
 
@@ -1293,7 +1287,7 @@ const room: RoomRecipe = {
   says: [
     'Ground floor: everything. First floor: looking at everything.',
     'I’m just browsing. I’ve been browsing since March.',
-    'Gentlemen’s gloves? Up the giraffe and turn left.',
+    'Gentlemen’s gloves? Up the dinosaur and turn left.',
     'We have a dome. You can’t buy the dome. Two people have asked.',
     'Has anyone seen a very small pair of very many shoes?',
     'Quietly, please. He’s dusting the gravy boats.',
@@ -1309,7 +1303,7 @@ const room: RoomRecipe = {
     { p: 'in_c123_4_ring', at: [0, 0, -1.5], o: { r: 1.35 } },
     { p: 'in_c123_4_caterpillar', at: [3.6, 0, -0.5], deg: 40, o: { n: 7 } },
     { p: 'in_c123_4_penguins', at: [-3.5, 0, -1.75], deg: -18 },
-    { p: 'in_c123_4_giraffe', at: [-3.35, 0, 1.75], deg: -8, o: { h: 3.95 } },
+    { p: 'in_c123_4_longneck', at: [-3.4, 0, 1.7], deg: -8, o: { h: 3.95 } },
     { p: 'in_till', at: at(52, 0.72), deg: 50, o: { w: 1.7, skin: 'navy', front: 'star' } },
     { p: 'in_c123_4_chandelier', at: [0, 0, 2.7], o: { r: 0.75, drop: 0.1 } },
   ],

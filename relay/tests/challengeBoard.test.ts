@@ -202,6 +202,25 @@ describe('M44 the weekly challenge board', () => {
     expect(later.id).toBeGreaterThan(other.id);
   });
 
+  it('counts an address’s verdict on a run once, also after the board has been put away', async () => {
+    const db = await nodeSql(':memory:');
+    const first = new ChallengeBoard(db.sql, T);
+    const { id } = first.post(score(), 'j1', T) as { id: number };
+    first.verdict({ id, ok: true }, '10.0.0.1', T);
+    // The same store, a new object: as Cloudflare does when nobody has asked for a minute or two.
+    const again = new ChallengeBoard(db.sql, T + 120_000);
+    again.verdict({ id, ok: true }, '10.0.0.1', T + 120_000);
+    expect(again.ownerRows(46)[0]).toMatchObject({ status: 'checked', checks: 1 });
+    again.verdict({ id, ok: true }, '10.0.0.2', T + 120_000);
+    expect(again.ownerRows(46)[0]).toMatchObject({ checks: 2 });
+    // It keeps no address, nor enough to tell one from, and nothing once the week has gone.
+    const kept = () => db.sql.exec<{ k: string; v: string }>('SELECT k, v FROM kv').toArray();
+    const judges = kept().find((r) => r.k === `judges:${id}`)!.v;
+    expect(judges).toMatch(/^[0-9a-f]{4} [0-9a-f]{4}$/);
+    again.sweep(weekStart(48));
+    expect(kept().map((r) => r.k)).toEqual(['budget']);
+  });
+
   it('turns over at the week’s change: last week’s results stay, older go; a late run within the hour', async () => {
     const b = await boardAt();
     b.post(score({ name: 'Old' }), 'r1', T);

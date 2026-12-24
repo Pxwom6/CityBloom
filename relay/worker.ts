@@ -295,7 +295,8 @@ export class ChallengeObject extends DurableObject<Env> {
         query: url.searchParams,
         header: (n) => req.headers.get(n),
         text: () => boundedText(req, BOARD_LIMITS.body + 1),
-        // For rate limits in the moment only: hashed in memory, never stored.
+        // For rate limits in the moment, hashed in memory; a few digits of its hash are kept beside each run
+        // it has judged (`judge`).
         address: req.headers.get('CF-Connecting-IP') ?? '',
       },
       this.board,

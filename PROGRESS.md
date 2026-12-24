@@ -73,6 +73,17 @@ holds the phase's end too. Reasons for every call are in `docs/DECISIONS.md`, "P
 brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 5 is complete and
 merged (its notes stay below and in git).
 
+## Maps shared with a code (December 2026)
+Branch `map-codes`, on top of `new-buildings`; plan and the free plan's numbers in `docs/plans/map-codes.md`, reasons in
+`docs/DECISIONS.md`. No new save version or protocol. The relay gets one more Durable Object, `MapsObject` (migration `v5`), at
+its next deploy: nothing to set up, but another branch that adds a migration has to be numbered after it.
+
+- [x] A map made in the editor gets a code (`K7QM-2RXP`) that works for 60 days; a friend types it, or opens the link, sees the
+  land turn, names it, then keeps it or plays. Kept maps need no internet
+- [x] Nothing the maker wrote travels; a map from somebody else is checked on the relay and again in the page
+- [x] The owner sees the maps in the owner area, and can take one down for good
+- To try on the phone: "Send it…" opens the iPhone's own share sheet (the emulation has none)
+
 ## City Life (December 2026)
 The next content update, six features the owner picked. Branch `city-life`, on top of the polish update; one pull request
 into `main`, which the owner merges. The brief is `docs/plans/city-life.md`, how the work was split

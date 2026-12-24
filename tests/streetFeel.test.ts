@@ -222,6 +222,51 @@ describe('with Go held and nobody steering', () => {
     }
     console.log('Go alone, on the road:', said.join(', '));
   }, 240_000);
+
+  it('and in the traffic they queue, get round what stands in the way, and need lifting out hardly ever', async () => {
+    const said: string[] = [];
+    for (const [file, seed] of [
+      ['Saves/Ashton.citybloom', 9],
+      ['Saves/Town20k.citybloom', 10],
+    ] as const) {
+      const town = await streetTown(file);
+      const { flow, world } = town;
+      for (const kind of ['bus', 'fire', 'taxi'] as const) {
+        const b = bodyFor(kind, partsFor(kind));
+        const place = new CityPlace(town.city);
+        const me = { x: 0, z: 0, heading: 0, half: b.size.half, wide: b.size.wide };
+        flow.strangers.push(me);
+        let [gone, hops, still] = [0, 0, 0];
+        const minutes = 4;
+        const p = along(tour(world, { seed, length: 200, by: 'lane' }), 20);
+        place.look(p.x, p.z);
+        b.put(place, p.x, p.z, p.y + 3, p.heading);
+        for (let k = 0; k < 30 * 60 * minutes; k++) {
+          Object.assign(me, { x: b.x, z: b.z, heading: b.heading });
+          town.step(8 / 30);
+          place.look(b.x, b.z);
+          lead(world, flow.shape, b, flow.movers, 8, 1 / 30);
+          const was = { x: b.x, z: b.z };
+          b.step(place, GO, 1 / 30, (x, z) => town.roads.onRoad(x, z, 0.4));
+          gone += Math.hypot(b.x - was.x, b.z - was.z);
+          if (b.held > 4) still++;
+          if (!b.lost) continue;
+          const to = laneFor(world, flow.shape, place, b);
+          if (!to) continue;
+          hops++;
+          b.put(place, to.x, to.z, to.y + 1, to.heading);
+        }
+        flow.strangers.length = 0;
+        said.push(
+          `${file.slice(6, 12)} ${kind} ${Math.round(gone / minutes)} m a minute, ${hops} hops, stuck for ${Math.round(still / 30)} s`,
+        );
+        expect(gone / minutes, `${kind} in ${file}`).toBeGreaterThan(300);
+        // (The long ones can't turn where a road ends: there, and in tight corners, twice a minute at the most.)
+        expect(hops, `${kind} in ${file}`).toBeLessThanOrEqual(kind === 'taxi' ? 3 : 2 * minutes);
+      }
+    }
+    console.log('Go alone, in the traffic:', said.join('; '));
+  }, 240_000);
 });
 
 describe('wedged', () => {

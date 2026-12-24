@@ -236,7 +236,7 @@ export class Townsfolk {
     me: Coming,
     dt: number,
     time: number,
-    blobs: Blobs | null,
+    blobs: Blobs,
     cam: { x: number; z: number } | null = null,
   ): void {
     this.frame++;
@@ -293,7 +293,7 @@ export class Townsfolk {
           time: time + w.id,
         },
       );
-      if (size > 0.02) blobs?.add(w.x + k.ox, w.y, w.z + k.oz, heading, 0.34 * size, 0.36 * size, 0, lift);
+      if (size > 0.02) blobs.add(w.x + k.ox, w.y, w.z + k.oz, heading, 0.34 * size, 0.36 * size, 0, lift);
     }
     if (this.frame % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.frame - 200) this.known.delete(id);

@@ -23,8 +23,8 @@ const OUT = 0.015;
 const TOP = { out: 0.07, back: 0.24, thick: 0.1, step: 0.035 };
 /** Metres to a turn of the picture: four courses high. */
 const SIZE = 2;
-/** The share of a tall wall that ivy hangs from, and how tall it has to be (m). */
-const IVY = { share: 0.16, tall: 0.9 };
+/** The share of a tall wall that ivy hangs from, how tall it has to be (m), and how many leaves a clump has. */
+const IVY = { share: 0.15, tall: 0.9, leaves: 46 };
 
 const STONE = new Color('#cfc6b4');
 const CAP = new Color('#e2dac9');
@@ -92,7 +92,7 @@ function dress(place: CityPlace, b: NearBuilding): Laid {
     const n = Math.max(1, Math.round(long / RUN));
     const [ux, uz] = [(e.x - a.x) / long, (e.z - a.z) / long];
     // The stones face outwards whichever way round the design has its corners.
-    const flip = ux * nz - uz * nx > 0;
+    const flip = ux * nz - uz * nx < 0;
     const foot = (t: number) => {
       const x = a.x + ux * t + nx * 0.25;
       const z = a.z + uz * t + nz * 0.25;
@@ -129,13 +129,15 @@ function dress(place: CityPlace, b: NearBuilding): Laid {
       if (top - Math.min(l0, l1) < TALL) continue;
       const out3 = [nx, 0, nz] as const;
       const [u0, u1] = [(t0 + side * 0.7) / SIZE, (t1 + side * 0.7) / SIZE];
-      const v = (y: number) => (y - top) / SIZE;
-      const [b0, b1] = [l0 - 0.06, l1 - 0.06];
+      // (By the height over the sea: the courses run on from lot to lot.)
+      const v = (y: number) => y / SIZE;
+      // (Where the hill comes up past the top at one end, no higher than that.)
+      const [b0, b1] = [Math.min(l0 - 0.06, top - 0.02), Math.min(l1 - 0.06, top - 0.02)];
       quad(out.courses, [at(t0, OUT, b0), at(t1, OUT, b1), at(t1, OUT, top), at(t0, OUT, top)], out3, STONE, [
         [u0, v(b0)],
         [u1, v(b1)],
-        [u1, 0],
-        [u0, 0],
+        [u1, v(top)],
+        [u0, v(top)],
       ]);
       // Its coping, a stone to a run, each a little lighter or darker than the last.
       const [y0, y1] = [top - TOP.thick, top + TOP.step];
@@ -163,22 +165,31 @@ function dress(place: CityPlace, b: NearBuilding): Laid {
       // Ivy over the edge here and there.
       const tall = top - Math.min(l0, l1);
       if (tall < IVY.tall || hash(b.id * 13 + side * 5, k + 400) > IVY.share) continue;
-      const drop = Math.min(tall * 0.8, 1.9);
-      for (let j = 0; j < 26; j++) {
+      const drop = Math.min(tall * 0.75, 1.5);
+      const mid = (t0 + t1) / 2;
+      for (let j = 0; j < IVY.leaves; j++) {
         const roll = hash(b.id + side * 31 + k * 57, j);
-        const more = hash(j, b.id + k * 11);
-        // Thick at the top, and in strands below.
-        const down = roll * roll * drop;
-        const strand = Math.round(more * 4) / 4 - 0.5;
-        const t = (t0 + t1) / 2 + (more - 0.5) * 1.5 * (1 - down / drop) + strand * 0.9 * (down / drop);
-        const y = top + 0.07 - down;
-        const r = 0.085 + 0.05 * hash(j, k);
-        const o = (y > y0 - 0.04 ? TOP.out : OUT) + 0.02 + 0.03 * roll;
-        if (t < 0.1 || t > long - 0.1 || y < Math.max(l0, l1) + 0.1) continue;
+        const more = hash(j, b.id + k * 11) - 0.5;
+        // A cushion over the edge, and three strands that hang from it.
+        const strand = j % 3;
+        const hangs = j > IVY.leaves * 0.45;
+        const down = hangs ? 0.2 + (drop - 0.2) * roll * (0.65 + 0.35 * hash(strand, b.id + k)) : 0.32 * roll;
+        const t = mid + (hangs ? (strand - 1) * 0.42 + more * 0.26 : more * 1.7);
+        const y = top + 0.1 - down;
+        const size = 0.17 - 0.07 * (down / drop) + 0.03 * more;
+        const o = (y > y0 - 0.1 ? TOP.out : OUT) + 0.02 + 0.05 * hash(j, k);
+        if (t < 0.15 || t > long - 0.15 || y < Math.max(l0, l1) + 0.1) continue;
+        // (Its leaves lie over one another like tiles, each tipped its own way.)
+        const tip = more * size;
         quad(
           out.rest,
-          [at(t - r, o + 0.02, y), at(t, o, y - r), at(t + r, o + 0.02, y), at(t, o + 0.03, y + r)],
-          [nx * 0.8, 0.6, nz * 0.8],
+          [
+            at(t - size, o, y + tip),
+            at(t + tip, o + 0.03, y - size),
+            at(t + size, o, y - tip),
+            at(t - tip, o + 0.01, y + size),
+          ],
+          [nx * 0.7, 0.7, nz * 0.7],
           GREENS[Math.floor(roll * 41) % GREENS.length]!,
         );
       }

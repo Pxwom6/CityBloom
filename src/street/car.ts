@@ -42,7 +42,17 @@ export const DRIVE = {
   stir: 0.3,
   /** Turning on the spot hasn't done it (s): it rolls back a little by itself, so long and so fast, and tries again. */
   jammed: 1.3,
-  roll: { for: 0.75, v: 3.2 },
+  roll: { for: 0.75, v: 3.2, more: 0.4 },
+  /** So near where it was (m) after so long with the pedal down (s) is getting nowhere, whatever it does there. */
+  nowhere: { near: 1.6, after: 2.6 },
+  /** And this is lost: it is put back on its road (`backOnRoad`). */
+  lost: { near: 6, after: 10 },
+  /**
+   * And then goes by whatever stands in its lane, for so long (s): so far to the left of it (m, right is more than
+   * nothing), or if that is shut, to the right, over the pavement; and then straight at it again: it may have gone.
+   */
+  past: 2.6,
+  by: [-3, 2.7, 0],
   step: 0.42,
   dt: 1 / 60,
 };
@@ -95,15 +105,23 @@ export class ToyCar {
   /** Is nobody steering, so that it follows that; and has it come off its road so? It looks for the way back then. */
   led = false;
   strayed = false;
+  /** So long behind somebody who doesn't move (s, `lead`). */
+  queued = 0;
+  /** Going by something that stands in its lane: for so much longer (s), how it does it, and where it last gave up. */
+  private past = 0;
+  private manner = -1;
+  /** Times in a row it gave up in about the same place. */
+  private again = 0;
+  private readonly gaveUp = { x: Infinity, z: Infinity };
   /** Off the road (slower, and it throws up grass and leaves). */
   rough = false;
   /** Goes where its wheels point: a tram keeps to its rails instead, and a boat to the water. */
   readonly steers: boolean = true;
+  /** Where it has been getting nowhere, and for how long (s): in the small, and altogether. */
+  private readonly near = { x: 0, z: 0, t: 0 };
+  private readonly far = { x: 0, z: 0, t: 0 };
   /** Set for a frame when it bumps into something: how hard (m/s). */
   bumped = 0;
-  /** How long it has had a pedal down and got nowhere (s): wedged, if it goes on. */
-  held = 0;
-  private readonly spot = { x: 0, z: 0 };
   /** Which way it goes, a moment behind the way it points. */
   protected way = 0;
   private wasBack = false;
@@ -136,10 +154,14 @@ export class ToyCar {
     this.wheel = this.dip = this.lean = 0;
     this.pinned = this.side = this.swung = this.rolling = 0;
     this.strayed = false;
+    this.queued = this.past = 0;
+    this.gaveUp.x = Infinity;
+    this.again = 0;
+    Object.assign(this.near, { x, z, t: 0 });
+    Object.assign(this.far, { x, z, t: 0 });
     this.guide = null;
-    this.from.x = this.spot.x = x;
-    this.from.z = this.spot.z = z;
-    this.held = 0;
+    this.from.x = x;
+    this.from.z = z;
     this.y = place.floor(x, z, up) ?? 0;
     this.settle(place, 1);
   }
@@ -147,6 +169,48 @@ export class ToyCar {
   /** What of it stands on the ground: itself, or each of a tram's cars. */
   get stands(): readonly { x: number; y: number; z: number; heading: number; pitch: number }[] {
     return [this];
+  }
+
+  /** So far beside its lane it drives now, to go by something (m to the right). */
+  get beside(): number {
+    return this.past > 0 ? this.feel.by[this.manner]! : 0;
+  }
+
+  /** How long it has been about where it is with the pedal down (s). */
+  get held(): number {
+    return this.far.t;
+  }
+
+  /** Has it been in one spot with the pedal down for so long that nothing will get it out? */
+  get lost(): boolean {
+    return this.far.t > this.feel.lost.after;
+  }
+
+  /** How long it has been within `most` of where it was (s); from here anew once it is further. */
+  private waits(from: { x: number; z: number; t: number }, most: number): number {
+    if ((this.x - from.x) ** 2 + (this.z - from.z) ** 2 > most * most) {
+      from.x = this.x;
+      from.z = this.z;
+      from.t = 0;
+    }
+    return from.t;
+  }
+
+  /** No way on here: back a little, and round it, another way than the last time unless that got it somewhere. */
+  goBy(): void {
+    const { by, roll, past } = this.feel;
+    const far = Math.hypot(this.x - this.gaveUp.x, this.z - this.gaveUp.z);
+    if (far > 30) this.manner = 0;
+    else if (far < 6) this.manner = (this.manner + 1) % by.length;
+    this.again = far < 6 ? Math.min(4, this.again + 1) : 0;
+    // (Backing out it swings its nose one way, and the next time the other.)
+    this.side = this.again % 2 ? -(this.side || 1) : this.side || 1;
+    this.gaveUp.x = this.x;
+    this.gaveUp.z = this.z;
+    this.rolling = roll.for + roll.more * this.again;
+    this.near.t = 0;
+    this.past = past;
+    this.pinned = this.queued = 0;
   }
 
   /** How sharply it turns now (radians a second) with the wheel all the way over. */
@@ -203,6 +267,7 @@ export class ToyCar {
     const hand = Math.max(-1, Math.min(1, ask.steer));
     this.led = !hand;
     if (hand) this.strayed = false;
+    this.past = hand ? 0 : Math.max(0, this.past - (this.rolling > 0 ? 0 : dt));
     let aim = hand;
     if (guide && this.v > 0.5) {
       const want = wrap(guide.heading - this.heading) / D.follow / this.turnRate();
@@ -230,18 +295,14 @@ export class ToyCar {
     } else if (this.touched < 0.1) this.pinned += dt;
     if (this.rolling > 0) this.pinned = 0;
     else if (this.pinned > D.jammed && !this.wasBack) {
-      this.rolling = D.roll.for;
-      this.pinned = 0;
-      this.side ||= 1;
+      this.goBy();
     } else if (this.pinned > D.patience) this.shuffle(place, hand, dt);
     else if (!this.pinned && this.v > 2) this.side = this.swung = 0;
+    if (this.waits(this.near, D.nowhere.near) > D.nowhere.after && this.rolling <= 0) this.goBy();
+    this.near.t += ask.go > 0.3 && !this.queued ? dt : 0;
+    this.waits(this.far, D.lost.near);
+    this.far.t += ask.go > 0.3 ? dt : 0;
     this.settle(place, 1 - Math.exp(-dt / 0.06));
-
-    if ((this.x - this.spot.x) ** 2 + (this.z - this.spot.z) ** 2 > 4) {
-      this.held = 0;
-      this.spot.x = this.x;
-      this.spot.z = this.z;
-    } else if (ask.go > 0.05 || ask.brake > 0.05) this.held += dt;
 
     const ease = 1 - Math.exp(-dt / 0.12);
     this.dip += (Math.max(-1, Math.min(1, (was - this.v) / dt / 26)) * 0.05 - this.dip) * ease;
@@ -274,8 +335,10 @@ export class ToyCar {
     const [ax, az, bx, bz] = ends as [number, number, number, number];
     const heading = Math.atan2(az - bz, ax - bx);
     const turned = Math.abs(wrap(heading - was));
-    this.x = (ax + bx) / 2;
-    this.z = (az + bz) / 2;
+    const [mx, mz] = [(ax + bx) / 2, (az + bz) / 2];
+    const pushed = this.middle(mx, mz, heading);
+    this.x = pushed ? this.to.x : mx;
+    this.z = pushed ? this.to.z : mz;
     this.way = wrap(this.way + wrap(heading - was));
     this.heading = heading;
     this.wheel += (this.side * back - this.wheel) * Math.min(1, dt / 0.1);
@@ -299,15 +362,23 @@ export class ToyCar {
     slide(this.around, { x: this.x + c, z: this.z + s }, dx, dz, wide, to);
     const [ax, az, hitA, nax, naz] = [to.x, to.z, to.hit, to.nx, to.nz];
     slide(this.around, { x: this.x - c, z: this.z - s }, dx, dz, wide, to);
-    const hit = hitA || to.hit;
+    let hit = hitA || to.hit;
     let x = (ax + to.x) / 2;
     let z = (az + to.z) / 2;
     let heading = this.heading;
+    if (hit) heading = Math.atan2(az - to.z, ax - to.x);
+    let nx = nax + to.nx;
+    let nz = naz + to.nz;
+    const push = this.middle(x, z, heading);
+    if (push) {
+      hit = true;
+      x = to.x;
+      z = to.z;
+      nx += to.nx;
+      nz += to.nz;
+    }
     let met = hit;
     if (hit) {
-      heading = Math.atan2(az - to.z, ax - to.x);
-      const nx = nax + to.nx;
-      const nz = naz + to.nz;
       const n = Math.sqrt(nx * nx + nz * nz) || 1;
       this.wall.x = nx / n;
       this.wall.z = nz / n;
@@ -332,6 +403,27 @@ export class ToyCar {
     this.way = wrap(this.way + wrap(heading - this.heading));
     this.heading = heading;
     return met;
+  }
+
+  /**
+   * Its two ends clear, the end of a hedge may still stand between them: its middle is kept out of that too. Pushed
+   * aside (to `this.to`)? Not where that would put an end through a wall: it stays where it is then.
+   */
+  private middle(x: number, z: number, heading: number): boolean {
+    const { to, around } = this;
+    const { half, wide } = this.size;
+    slide(around, this, x - this.x, z - this.z, wide, to);
+    if (!to.hit) return false;
+    const reach = Math.max(0.1, half - wide);
+    for (const end of [reach, -reach]) {
+      const [ox, oz] = [Math.cos(this.heading) * end, Math.sin(this.heading) * end];
+      const [nx, nz] = [Math.cos(heading) * end, Math.sin(heading) * end];
+      if (around.between(this.x + ox, this.z + oz, to.x + nx, to.z + nz)) {
+        to.x = this.x;
+        to.z = this.z;
+      }
+    }
+    return true;
   }
 
   /** Would a wheel stand in the water, where none does now? */

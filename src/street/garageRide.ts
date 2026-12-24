@@ -12,6 +12,8 @@ import { ToyTram } from './tram';
 
 /** From this half length on a car goes round corners as a bus does (m). */
 const LONG = 2.8;
+/** A long one that can't get out of somewhere is not left to try for as long as a small car is (`DRIVE.lost`). */
+const PATIENT = { near: 6, after: 6.5 };
 /** Seconds the blue lights go round after the horn. */
 const CALLED = 6;
 
@@ -23,11 +25,11 @@ export function bodyFor(model: CarModel, p: CarParts): ToyCar {
   if (v.on === 'rails') return new ToyTram(size);
   if (v.on === 'water') return new ToyBoat(size, model === 'rowboat' ? OARS : MOTOR);
   // (They are bigger than the everyday cars, and need more room to try again in.)
-  const feel = { ...DRIVE, roll: { for: 1.5, v: 3.2 }, ...v.feel };
+  const feel = { ...DRIVE, roll: { ...DRIVE.roll, for: 1.5 }, ...v.feel };
   // (A long one turns about its back wheels, wherever they are.)
   return p.half < LONG
     ? new ToyCar(size, feel)
-    : new LongCar({ ...size, axle: (p.axles[0]! - p.axles.at(-1)!) / 2 }, feel);
+    : new LongCar({ ...size, axle: (p.axles[0]! - p.axles.at(-1)!) / 2 }, { ...feel, lost: PATIENT });
 }
 
 /** What one of the garage's has over the everyday cars: lamps that shine, a key, oars, two cars behind it. */

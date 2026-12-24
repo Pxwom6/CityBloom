@@ -232,7 +232,7 @@ export class CityPlace implements Place {
   /** The same place without what moves: the camera isn't pushed about by a car that draws up behind. */
   readonly still: Place = {
     floor: (x, z, up) => this.floor(x, z, up),
-    posts: () => undefined,
+    posts: (x, z, r, lo, hi, each) => this.posts(x, z, r, lo, hi, each),
     walls: (x, z, r, lo, hi, each) => {
       for (const p of this.parts) p.walls(x, z, r, lo, hi, each);
     },

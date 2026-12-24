@@ -98,6 +98,38 @@ describe('the camera behind the shoulder', () => {
     expect(view.distance).toBeGreaterThan(3);
   });
 
+  it('steps round a lamp post that would stand before them, and back', () => {
+    for (const off of [-0.4, -0.1, 0, 0.2, 0.5])
+      for (const back of [1, 2, 2.8]) {
+        const who = { x: 0, y: 0, z: 0, heading: 0, speed: 0 };
+        const post = { x: -back, z: off, r: 0.12, y0: -0.5, y1: 6 };
+        const lamp: Place = { ...PLAIN, posts: (_x, _z, _r, _lo, _hi, each) => each(post) };
+        const view = new Shoulder();
+        view.set(who, false);
+        for (let k = 0; k < 90; k++) view.follow(lamp, who, 1 / 60);
+        const long = Math.hypot(view.x, view.z);
+        const beside = Math.abs(post.x * view.z - post.z * view.x) / long;
+        expect(beside, `${off} ${back}`).toBeGreaterThan(0.3);
+        const was = view.z;
+        view.follow(lamp, who, 1 / 60);
+        expect(Math.abs(view.z - was), 'stands still').toBeLessThan(0.01);
+        for (let k = 0; k < 200; k++) view.follow(PLAIN, who, 1 / 60);
+        expect(view.z).toBeCloseTo(FOLLOW.foot.side, 2);
+      }
+  });
+
+  it('sees over a car left standing behind them', () => {
+    const who = { x: 0, y: 0, z: 0, heading: 0, speed: 0 };
+    const view = new Shoulder();
+    view.set(who, false);
+    view.turn(0, 0.13);
+    const car = (x: number) => (x < -1 && x > -3.2 ? 1.55 : -Infinity);
+    for (let k = 0; k < 90; k++) view.follow(PLAIN, who, 1 / 60, 0, car);
+    // The line from their shoulders to it clears the roof.
+    const at = (t: number) => FOLLOW.foot.up + (view.y - FOLLOW.foot.up) * t;
+    for (const x of [-1.1, -2, -3.1]) expect(at(x / view.x)).toBeGreaterThan(1.55);
+  });
+
   it('comes round behind the car by itself once the hand rests', () => {
     const view = new Shoulder();
     const who = { x: 0, y: 0, z: 0, heading: 0, speed: 12 };

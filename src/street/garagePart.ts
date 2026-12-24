@@ -34,8 +34,8 @@ const CITY: Record<string, GarageKind> = {
 };
 /** How near a bus or a tram one has to be to get in (m), and how slow it goes (m/s). */
 const REACH = { board: 4, slow: 3, boat: 6.5 };
-/** Getting nowhere with a pedal down for so long (s) is being stuck. */
-const STUCK = 2.5;
+/** Getting nowhere with a pedal down for so long (s) is being stuck: by then it has tried to back out by itself. */
+const STUCK = 4;
 /** Ticks of the city's clock to a second at 1x. */
 const TICKS = 8;
 

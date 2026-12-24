@@ -3672,6 +3672,8 @@ All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind l
 - *A code to a friend is a building and nothing else*, some 150 letters, by lists that only ever grow. A link shows what is in
   it and keeps nothing by itself.
 - *Learn's lesson about buildings is the builder's*, and a 3D file is a line at its end.
+- *In a painted city "Make it mine" opens the house in its paint*, in the kit's nearest colours: that is the house the
+  player pressed. Two colours joined the kit for it, hot pink and lavender. A paint never reaches what a player built.
 - *Notices pass over the builder without taking a finger*, and "New version" waits until it is closed: it lay over the
   building. (Safari told first visits of a new version, one in six when the page was busy. It no longer does.)
 - *Names typed for a building never leave the device*, in a save either.

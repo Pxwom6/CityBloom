@@ -867,6 +867,152 @@ export const glider = piece({
   },
 });
 
+/** Baggage reclaim: a daisy, going round. Nobody has claimed the snail. */
+export const reclaim = piece({
+  id: 'in_c213_2_reclaim',
+  name: 'Baggage reclaim',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { r: size('How big', 0.86, 0.5, 1.4, 0.02), skin: skin('snow'), n: count('Petals', 12, 7, 18) },
+  build(o, m) {
+    const r = o.r;
+    m.part('leaf', (t) => drum(t, 0, 0, 0, 0.2, r * 0.62, 22, 0.03), satin);
+    m.toy(
+      {
+        name: 'baggage reclaim',
+        on: true,
+        sound: 'whirr',
+        says: [
+          'That’s mine. No, that’s an acorn.',
+          'Mine’s the matchbox with the ribbon on.',
+          'The snail’s been round nine times. He says it’s the best holiday he’s had.',
+          'We’ve lost a glove. It was somebody’s tent.',
+        ],
+      },
+      () =>
+        m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0], rate: 0.09 }, () => {
+          m.part(
+            o.skin,
+            (t) => {
+              for (let i = 0; i < o.n; i++) {
+                const a = (i / o.n) * TAU;
+                const [c, s] = [cos(a), sin(a)];
+                pipe(
+                  t,
+                  [
+                    v(c * r * 0.3, 0.25, s * r * 0.3),
+                    v(c * r * 0.72, 0.25, s * r * 0.72),
+                    v(c * r * 0.98, 0.25, s * r * 0.98),
+                  ],
+                  [r * 0.1, r * 0.2, r * 0.13],
+                  7,
+                );
+              }
+            },
+            { gloss: 0.4 },
+          );
+          m.part(
+            'sunflower',
+            (t) => {
+              lathe(t, [p(r * 0.36, 0.26), p(r * 0.36, 0.42), p(r * 0.24, 0.54), p(0, 0.58)], 18);
+            },
+            matt,
+          );
+          const on = (i: number, make: () => void) =>
+            m.at({ deg: i * 72 }, () => m.at({ at: [0, 0.25 + r * 0.16, -r * 0.7] }, make));
+          // A matchbox with a ribbon, an acorn, a thimble, a very small suitcase with a sticker, and the snail.
+          on(0, () => {
+            m.part('lagoon', (t) => soft(t, -0.2, 0.2, 0, 0.15, -0.13, 0.13, 0.015), satin);
+            m.part(
+              'tomato',
+              (t) => {
+                box(t, -0.03, 0.03, 0, 0.158, -0.137, 0.137, ['y-']);
+                box(t, -0.206, 0.206, 0, 0.156, -0.02, 0.02, ['y-']);
+                for (const s of [-1, 1]) ball(t, s * 0.07, 0.185, 0, 0.055, 0.6, 8, 4);
+              },
+              satin,
+            );
+          });
+          on(1, () => {
+            m.part('biscuit', (t) => ball(t, 0, 0.12, 0, 0.125, 1.1, 12, 7), shiny);
+            m.part(
+              'umber',
+              (t) => {
+                lathe(t, [p(0.15, 0.17), p(0.13, 0.26), p(0, 0.3)], 12);
+                pipe(t, [v(0, 0.28, 0), v(0.03, 0.38, 0)], 0.02, 5);
+              },
+              matt,
+            );
+          });
+          on(2, () => {
+            m.part(
+              'steel',
+              (t) => {
+                lathe(t, [p(0.15, 0), p(0.11, 0.24), p(0.07, 0.29), p(0, 0.3)], 14);
+                hoop(t, 0, 0.02, 0, 0.15, 0.018, 14, 5);
+              },
+              shiny,
+            );
+          });
+          on(3, () => {
+            m.part('coral', (t) => soft(t, -0.21, 0.21, 0.02, 0.3, -0.08, 0.08, 0.03), satin);
+            m.part(
+              'umber',
+              (t) => {
+                pipe(t, bend([-0.07, 0.29, 0], [0, 0.4, 0], [0.07, 0.29, 0], 5), 0.016, 5);
+                for (const s of [-1, 1])
+                  box(t, s * 0.12 - 0.02, s * 0.12 + 0.02, 0.02, 0.304, -0.085, 0.085, ['y-']);
+              },
+              satin,
+            );
+            m.part('sunflower', (t) => board(t, round(9, 0.05, 0, 0.17), -0.09, 0.012), flat);
+          });
+          on(4, () =>
+            m.at({ deg: 90 }, () => {
+              m.part(
+                'butter',
+                (t) =>
+                  pipe(
+                    t,
+                    [v(0, 0.03, 0.22), v(0, 0.05, 0), v(0, 0.06, -0.18), v(0, 0.17, -0.24)],
+                    [0.01, 0.06, 0.06, 0.055],
+                    8,
+                  ),
+                { gloss: 0.6 },
+              );
+              m.part(
+                'plum',
+                (t) => pipe(t, [v(-0.07, 0.19, 0.03), v(0.07, 0.19, 0.03)], [0.14, 0.14], 14),
+                shiny,
+              );
+              m.part(
+                'periwinkle',
+                (t) => {
+                  for (const s of [-1, 1])
+                    pipe(
+                      t,
+                      Array.from({ length: 12 }, (_, i) => {
+                        const a = i * 0.75;
+                        const q = 0.12 - i * 0.009;
+                        return v(s * 0.078, 0.19 + sin(a) * q, 0.03 + cos(a) * q);
+                      }),
+                      0.012,
+                      4,
+                    );
+                },
+                shiny,
+              );
+              eyes(m, 0, 0.27, -0.25, 0.045, 0.032);
+            }),
+          );
+        }),
+    );
+    m.solidRound(0, 0, r * 0.95, 0.5);
+    m.place([0, 0, r + 0.45], 'watch', 'stand', 0);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C213-2',
@@ -913,6 +1059,7 @@ const room: RoomRecipe = {
     { p: 'in_c213_2_delayed', at: [-4.6, 0, 0.7], o: { drop: 1.3 } },
     { p: 'in_c213_2_glider', at: [3.0, 0, 2.4], deg: 28, o: { s: 2, drop: 0.75 } },
     { p: 'in_tower_lamp', at: [-4.4, 0, -3.0], o: { drop: 0.4, skin: 'coral', power: 2.2 } },
+    { p: 'in_c213_2_reclaim', at: [-3.9, 0, -2.9], o: { r: 0.86 } },
     { p: 'in_doormat', at: [0, 0, -4.0], o: { w: 1.5, skin: 'navy' } },
   ],
 };

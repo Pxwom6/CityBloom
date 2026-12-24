@@ -19,7 +19,7 @@ import {
   sin,
   v,
 } from '../../../../inside/shapes';
-import { TAU, around, bx, egg, flat, half, lit, mat, plate, rod, shiny } from './_town';
+import { TAU, around, bx, egg, eyes, flat, half, lit, mat, plate, rod, shiny } from './_town';
 
 /** The recycling works: three bins as tall as a house, knocked into one room. Everything in it used to be something. */
 
@@ -927,6 +927,115 @@ export const box = piece({
   },
 });
 
+/** A hippo, of papier-mâché, on pram wheels. She is made of last week. */
+export const hippo = piece({
+  id: 'in_recycling_hippo',
+  name: 'Paper hippo on wheels',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'own',
+  params: { s: size('How big', 1, 0.6, 1.6, 0.05) },
+  build(o, m) {
+    m.at({ at: [0, 0, 0], scale: o.s }, () => {
+      m.part('crust', (t) => bx(t, 0, 0.2, 0.05, 0.62, 0.07, 1.2, 0.02), half);
+      m.part(
+        'poppy',
+        (t) => {
+          for (const x of [-1, 1])
+            for (const z of [-0.36, 0.46]) pipe(t, [v(x * 0.33, 0.16, z), v(x * 0.41, 0.16, z)], 0.16, 14);
+        },
+        half,
+      );
+      m.part(
+        'snow',
+        (t) => {
+          for (const x of [-1, 1])
+            for (const z of [-0.36, 0.46]) pipe(t, [v(x * 0.4, 0.16, z), v(x * 0.425, 0.16, z)], 0.06, 9);
+        },
+        half,
+      );
+      m.toy(
+        {
+          name: 'paper hippo',
+          kind: 'once',
+          secs: 2.4,
+          sound: 'squeak',
+          says: [
+            'She’s made of last week. She’s very well read.',
+            'Don’t leave her in the rain. She turns back into the news.',
+            'Hop on! She only goes round and round. It’s that sort of place.',
+          ],
+        },
+        () =>
+          m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 0.3, 0], by: 0.08, every: 0.8 }, () => {
+            m.part(
+              'paper',
+              (t) => {
+                egg(t, 0, 0.68, 0.18, 0.4, 0.38, 0.56, 14, 8);
+                egg(t, 0, 0.92, -0.44, 0.27, 0.26, 0.28, 13, 7);
+                egg(t, 0, 0.8, -0.72, 0.29, 0.2, 0.22, 13, 7);
+                for (const x of [-1, 1]) {
+                  for (const z of [-0.12, 0.46])
+                    pipe(t, [v(x * 0.23, 0.5, z), v(x * 0.23, 0.26, z)], 0.13, 9);
+                  egg(t, x * 0.2, 1.16, -0.36, 0.06, 0.08, 0.04, 8, 5);
+                }
+              },
+              { gloss: 0.1 },
+            );
+            // Columns, with pictures, and one good headline.
+            m.part(
+              'ink',
+              (t) => {
+                for (const x of [-1, 1])
+                  for (let i = 0; i < 3; i++)
+                    for (let j = 0; j < 5; j++) {
+                      const [y, z] = [0.86 - j * 0.075, -0.06 + i * 0.22];
+                      const [e, f] = [(y - 0.68) / 0.38, (z - 0.18) / 0.56];
+                      const q = 1 - e * e - f * f;
+                      bx(
+                        t,
+                        x * 0.4 * Math.sqrt(Math.max(0, q)),
+                        y,
+                        z,
+                        0.014,
+                        j ? 0.018 : 0.045,
+                        j % 2 ? 0.13 : 0.16,
+                        0.002,
+                      );
+                    }
+                for (const x of [-1, 1]) egg(t, x * 0.09, 0.9, -0.91, 0.03, 0.024, 0.02, 7, 4);
+              },
+              flat,
+            );
+            m.part(
+              'poppy',
+              (t) => {
+                for (const x of [-1, 1]) egg(t, x * 0.2, 1.165, -0.385, 0.036, 0.05, 0.03, 7, 4);
+                pipe(t, bend([-0.18, 0.76, -0.88], [0, 0.66, -0.95], [0.18, 0.76, -0.88], 6), 0.014, 4);
+              },
+              flat,
+            );
+            eyes(m, 1.06, -0.65, 0.12, 0.038);
+            // A saddle.
+            m.part('pool', (t) => egg(t, 0, 1.0, 0.22, 0.26, 0.09, 0.26, 12, 5), half);
+          }),
+      );
+      m.part(
+        'oat',
+        (t) =>
+          pipe(
+            t,
+            [v(0, 0.23, -0.54), v(0.08, 0.05, -0.76), v(0.3, 0.02, -0.98), v(0.5, 0.02, -0.92)],
+            0.016,
+            5,
+          ),
+        flat,
+      );
+    });
+    m.solid(-0.42 * o.s, 0.42 * o.s, -0.85 * o.s, 0.72 * o.s, 1.1 * o.s);
+  },
+});
+
 /** The floor: green for bottles, blue for paper, yellow for tins. Please walk in the right one. */
 export const thirds = piece({
   id: 'in_recycling_floor',
@@ -1014,6 +1123,7 @@ const room: RoomRecipe = {
     { p: 'in_pegs', wall: ['right', -1.1, 1.6], o: { n: 3, of: 'aprons', boots: false } },
     { p: 'in_pendant', at: [4.1, 0, -0.9], o: { skin: 'leaf', drop: 0.7, power: 1.4 } },
     { p: 'in_pendant', at: [-4.5, 0, -0.3], o: { skin: 'sunflower', drop: 0.7, power: 1.4 } },
+    { p: 'in_recycling_hippo', at: [-0.9, 0, -1.9], deg: -40, o: { s: 1.05 } },
   ],
 };
 export default room;

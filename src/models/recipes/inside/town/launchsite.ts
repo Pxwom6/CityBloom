@@ -1001,6 +1001,8 @@ const room: RoomRecipe = {
     { p: 'in_giant', at: [4.85, 0, -2.6], deg: 30, o: { of: 'planes', s: 3, i: 1 } },
     { p: 'in_flag', wall: ['left', 1.4, 3.1], o: { w: 3, kind: 'bunting' } },
     { p: 'in_water_cooler', wall: ['right', -1.0] },
+    { p: 'in_pendant', at: [3.4, 0, -2.2], o: { skin: 'sunflower', kind: 'star', drop: 0.8, power: 1.4 } },
+    { p: 'in_pendant', at: [-3.6, 0, -2.2], o: { skin: 'sunflower', kind: 'star', drop: 0.8, power: 1.4 } },
   ],
 };
 export default room;

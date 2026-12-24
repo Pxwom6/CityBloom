@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { typingIn } from '../../client/keys';
 import type { Press } from '../../street/controls';
@@ -81,7 +81,8 @@ function Pad({
   const ref = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // (The moment the card is gone, not a tenth of a second later: a thumb down before that went unheard till it was lifted.)
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el || off) return;
     const { controls } = s;
@@ -210,7 +211,7 @@ async function askLock(el: HTMLElement): Promise<void> {
 }
 
 function Keys({ street: s, card, done }: { street: Street; card: boolean; done: () => void }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (typingIn(e) || e.metaKey || e.ctrlKey || e.altKey || s.game.screen) return;
       if (card) {

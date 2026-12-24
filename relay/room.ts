@@ -31,6 +31,7 @@ import {
   type Speed,
   playerColor,
   MAX_CLOCK_STEP,
+  COMMAND_RATE,
 } from './protocol';
 import { may, roomRefusal, setPerms, type SharedRules } from '../src/sim/rules';
 import { MATCH } from '../src/data/match';
@@ -128,13 +129,14 @@ export interface RoomLimits {
 
 /**
  * Online defaults. An honest game sends about 8 messages a second at most (progress 1, clock 2,
- * presence 4, the odd command); a four-player eight-hour day writes well under a tenth of the budget.
+ * presence 4, the odd command), and up to `COMMAND_RATE` more while a brush is dragged; a four-player
+ * eight-hour day writes well under a tenth of the budget.
  */
 export const ROOM_LIMITS: RoomLimits = {
   rate: 20,
   burst: 80,
-  cmdRate: 8,
-  cmdBurst: 40,
+  cmdRate: COMMAND_RATE.rate,
+  cmdBurst: COMMAND_RATE.burst,
   ctlRate: 2,
   ctlBurst: 10,
   dailyRows: 5000,

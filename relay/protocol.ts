@@ -1193,6 +1193,12 @@ export function cleanModelPart(m: Record<string, unknown>): ModelPartMsg | null 
 /** How far the pacer may move time in one message (30 game minutes). */
 export const MAX_CLOCK_STEP = 30 * 60;
 
+/**
+ * Commands a second a room takes of a player, and a burst (F8). A page keeps a shade under both and sends what is
+ * over as the room will take it (`RoomSession.command`): a brush dragged briskly asks for more than this.
+ */
+export const COMMAND_RATE = { rate: 10, burst: 50 } as const;
+
 /** The region project: what it costs all told, and the power it gives its contributors (MW). */
 export const REGION_PROJECT = { name: 'Sunfield Commons', goal: 600_000, power: 1_600 };
 

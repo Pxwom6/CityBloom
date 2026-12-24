@@ -151,6 +151,43 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('a brush dragged briskly', () => {
+  it('paints all it passes over, however fast it goes, and the player stays in the room', async () => {
+    const { all } = await players([{}, {}]);
+    const sam = all[1]!;
+    const answers: unknown[] = [];
+    // Fourteen seconds of the smallest brush at thirty strokes a second, its hand on show all the while.
+    for (let k = 0; k < 420; k++) {
+      void sam.session.command(ROAD).then((r) => answers.push(r));
+      if (k % 7 === 0) sam.session.sendPresence({ at: [k, 0], tool: 'zone' });
+      await later(33);
+    }
+    expect(sam.session.state).toBe('playing');
+    await later(40_000);
+    expect(answers).toHaveLength(420);
+    expect(new Set(answers.map((a) => JSON.stringify(a)))).toEqual(new Set(['{"ok":true,"cost":0}']));
+    expect(sam.session.state).toBe('playing');
+  });
+
+  it('strokes still to go when the line drops are answered with the rest, and none goes late', async () => {
+    const { room, all } = await players([{}, {}]);
+    const sam = all[1]!;
+    const answers: { ok: boolean }[] = [];
+    for (let k = 0; k < 100; k++) void sam.session.command(ROAD).then((r) => answers.push(r));
+    await later(20);
+    sam.net.closed!();
+    await later(3000);
+    expect(sam.session.state).toBe('playing');
+    expect(answers).toHaveLength(100);
+    const done = answers.filter((a) => a.ok).length;
+    expect(done).toBeGreaterThan(30);
+    expect(done).toBeLessThan(60);
+    const before = room.received;
+    await later(500);
+    expect(room.received - before).toBeLessThan(8);
+  });
+});
+
 describe('what was sent as the line dropped', () => {
   it('a command that never reached the room is answered once the player is back in it', async () => {
     const { all } = await players([{}, {}]);

@@ -153,9 +153,9 @@ export const wave = piece({
           { gloss: 0.4 },
         );
         // Somebody small is always on top of it.
-        const [a, b] = [rows[3]![4]!, rows[9]![4]!];
-        m.move({ k: 'bob', way: [b[0] - a[0], b[1] - a[1], b[2] - a[2]], every: 5 }, () =>
-          m.at({ at: [a[0], a[1] + 0.1, a[2]], tip: 6 }, () => {
+        const [a, l, r] = [rows[7]![4]!, rows[3]![4]!, rows[11]![4]!];
+        m.move({ k: 'bob', way: [(r[0] - l[0]) / 2, (r[1] - l[1]) / 2, (r[2] - l[2]) / 2], every: 5 }, () =>
+          m.at({ at: [a[0], a[1] + 0.02, a[2]], tip: 3 }, () => {
             m.at({ scale: 0.55 }, () => deck(m, 1.5, 0.42, 0.05, 'tomato', 'snow'));
             m.part(
               'crust',

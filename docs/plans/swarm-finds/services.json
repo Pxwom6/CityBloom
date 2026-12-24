@@ -1,0 +1,119 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "A fire engine, patrol car or ambulance on its way turns round and drops the call when any road ahead of it is split by a new street, and the hourly retry then treats the fire as answered until that engine is home.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/vehicles.ts:172",
+     "/home/user/CityBloom/src/sim/systems/vehicles.ts:141",
+     "/home/user/CityBloom/src/sim/systems/incidents.ts:179"
+    ],
+    "player": "The player joins a street to a road an engine or patrol car is using. The engine turns back although the way is still open, and a home that would have been saved burns down while other engines stand idle at the station. A crime is never answered again, and the notice then blames the player: 'A crime went unanswered. Police coverage is thin.'",
+    "repro": "P=/tmp/claude-0/s/387275475300/scratchpad/probes/services; cd /home/user/CityBloom; run `npx tsx $P/split.ts none` then `npx tsx $P/split.ts side fire 200 700` (a street joined 700 m along, 200 ticks into the drive). Crime: `npx tsx $P/splitcall.ts police none` then `npx tsx $P/splitcall.ts police side 100 850`.",
+    "evidence": "split.ts none: 'tick 407 34:work fire 100%', 'tick 532 fireOut the home'. split.ts side fire 200 700: 'side at 200 ticks, x 700 : built', 'tick 201 34:back fire 85%', 'tick 402 46:out fire 100%', 'tick 688 destroyed the home' (one engine of three was out; nothing was sent between 201 and 402). splitcall police none: 'tick 321 crimeStopped'. splitcall police side: 'street joined at 100 ticks: true', 'tick 101 35:back', 'tick 202 none out', 'tick 420 crime'.",
+    "cause": "Splitting a road gives both halves new ids. stepVehicles sees a leg whose segment is gone and always calls sendHome for a vehicle that is out (the comment says 'reroute or give up', but nothing reroutes to the target). If the segment it is standing on was split, it is simply despawned. incidentsHour then builds `engines` from every fire vehicle's target whatever its phase, so an engine driving home with the burning building still as its target blocks the hourly retry. Crimes are never retried.",
+    "fix": "In stepVehicles, for phase 'out', try driveOn(sim, v, v.target, buildingAccess(target)) before sendHome. When the current segment is gone, first find the vehicle's place on the nearest segment. In incidentsHour count only engines with phase 'out' or 'work'. Keep the old behaviour in challenges before week 56 (lifeForbids). Garbage trucks and ploughs share this code: their target may be a segment or a round, so limit it to the three emergency kinds or let each kind say how to reroute."
+   },
+   {
+    "title": "The station that answers a call is often not the nearest: how far it stands along its road is ignored, ties go to the lowest id, and the search runs against one-way roads, so a patient can die with a free ambulance 447 m up the road.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/incidents.ts:64",
+     "/home/user/CityBloom/src/sim/systems/incidents.ts:74",
+     "/home/user/CityBloom/src/sim/systems/incidents.ts:77",
+     "/home/user/CityBloom/src/sim/systems/incidents.ts:85"
+    ],
+    "player": "A new fire station built beside the homes is passed over for an older one further away, so engines, patrol cars and ambulances arrive later. With one-way roads it can cost a life: no ambulance is sent, a resident dies, and the advisor says 'The ambulances at home are too far away to be there in time. Build a clinic near the patient.'",
+    "repro": "P=/tmp/claude-0/s/387275475300/scratchpad/probes/services; cd /home/user/CityBloom. Real cities: `npx tsx $P/nearest.ts Saves/Town20k.citybloom 7` and `npx tsx $P/nearest.ts public/demo.citybloom 5` (compares dispatch()'s choice with every free station's own route). Two stations on a plain two-way street: `npx tsx $P/oneway1.ts two firestation`. The death: `npx tsx $P/oneway2.ts one`, and `two` for the same town without one-way roads.",
+    "evidence": "Town20k: 'fire ... not the nearest 46 (42%)', 'police ... 50 (45%)', 'health ... 78 (71%)', mean ticks 151 against a best of 138 for ambulances. demo: 'police ... 32 (16%) over an hour later 31', fire worst {sent 1852, sentTicks 158, sentMetres 440, nearest 7049, nearestTicks 40, nearestMetres 110}. Two-way street: 'upstream station 34 ... drive 375 m, 169 ticks', 'downstream station 35 ... drive 83 m, 37 ticks', 'engine from 34'. One-way: 'clinic 42 up the road ... drive 447 m, 201 ticks; ambulances out 0', 'clinic 43 past the home ... drive 2225 m, 1001 ticks', 'ONE-WAY no ambulance sent', 'death after 600 ticks'. The same town two-way: 'patientSaved after 52 ticks'.",
+    "cause": "dispatch() runs a Dijkstra outward from the building's nearest junction, using forward edges, so along the one-way roads away from the fire instead of towards it. It lists each station at both ends of its road segment with no cost for the distance along it (a segment can be 350 m), stops at the first junction that has any station, and takes Math.min of the ids there. Only that one station is then routed. For ambulances a route that is too slow returns null without trying another. DESIGN.md says 'the nearest station (by road time from the fire) with an engine at home'.",
+    "fix": "Search from both ends of the building's road with the real distance to each, along arriving edges when g.hasOneWay (runReverse) and with congestedCosts. Add each station's own distance to its junction and keep the best until the search cost passes it, with stations on the building's own segment compared directly. It changes which vehicle goes, so goldens and the balance runs move, and weekly challenges before the change need the old choice (as firstRules/lifeForbids do)."
+   },
+   {
+    "title": "On one-way roads the coverage map counts driving against the arrows, and homes just before a school or clinic on such a road get no seats or beds although the map shows them fully covered.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/services.ts:88",
+     "/home/user/CityBloom/src/sim/systems/services.ts:93",
+     "/home/user/CityBloom/src/sim/systems/services.ts:240"
+    ],
+    "player": "With a one-way pair, homes on the block before the station show full fire and health cover, but the engine has a 2 km drive round. Children whose way to the school is straight along the road have no place while the school stands almost empty, and the sick there lie without care. The map, the inspector and the advisor ('Schools are coping') all say it is fine, so the player can't find the reason.",
+    "repro": "P=/tmp/claude-0/s/387275475300/scratchpad/probes/services; cd /home/user/CityBloom; `npx tsx $P/oneway4.ts one 500` and `npx tsx $P/oneway4.ts two 500` (school and clinic on a 500 m ring); `npx tsx $P/oneway3.ts one` (what the cover shown means in metres driven).",
+    "evidence": "oneway4 one 500: 'home 203 m before the school: map's school cover 1.00, share of its children with a seat 0, health cover 1, beds for its sick 0 No primary school places nearby -0.036', 'school: seats filled 4 / 300 buildings covered 19', 'Schools are coping'. The same ring two-way: every home sampled has a seat 1. oneway3 one: 'ONE-WAY home at x 753 (the block before), fire station at x 902: 149 m apart, drive 2191 m = 986 ticks; ... cover shown 1 (range 55 s = 611 m)', then 'no ambulance sent', 'death after 600 ticks'.",
+    "cause": "stationCoverage samples each road as min(ta + s/v, tb + (len - s)/v, |s - own|/v) without looking at seg.oneway, so it drives any road from either end and either way along the station's own road. civicStart likewise starts from both ends of a one-way road. fill() hands out seats and beds along edges leaving the school or clinic, but pupils and patients travel towards it, so homes upstream on the same road are only reached by going all the way round and fall out of range.",
+    "fix": "In stationCoverage drop the term that runs against seg.oneway (and the own-road term on the wrong side), and give civicStart only the end a one-way road leads to when vehicles leave. For fill() (education and beds) search along arriving edges (runReverse, starting from the ends that lead to the building) when g.hasOneWay. Nothing changes in a city without one-way roads. Cities with them will see coverage shrink where it was false; keep earlier challenge weeks as they were."
+   },
+   {
+    "title": "When the fire or health budget is cut, the advisors report vehicles that do not exist and tell the player to spend on buildings that cannot help; nothing mentions the budget.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:226",
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:234",
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:507",
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:513",
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:605",
+     "/home/user/CityBloom/src/ui/Inspector.tsx:1331"
+    ],
+    "player": "With health at 45% or less a clinic has no ambulance at all, yet the advisor says 'Every ambulance is out. Add an ambulance bay' ($5,000; at 15% it still adds none). With fire at 15%, 'Engines are on their way' while no engine exists and the home burns down. At 0% it says to build another fire station beside the one that is there. With health at 0%, 'The sick are cared for ... in care' while no one has a bed.",
+    "repro": "P=/tmp/claude-0/s/387275475300/scratchpad/probes/services; cd /home/user/CityBloom; `npx tsx $P/budget.ts 15`, `npx tsx $P/budget.ts 45`, `npx tsx $P/budget.ts 0`, `npx tsx $P/incare.ts 0` (the number is the funding per cent set with setFunding, as the Budget slider does in steps of 5).",
+    "evidence": "budget.ts 15: 'firestation {\"kind\":\"fire\",\"vehicles\":0,\"out\":0,...}', 'home 72 m from the fire station: fire cover 0.15 engines out 0', '[safety 3] 1 fire burning / Engines are on their way.', '[health 1] 1 patient waiting for an ambulance / Every ambulance is out. Add an ambulance bay to a clinic or hospital (click it): two more each. Or build a clinic nearby.', 'ticks an engine was out 0 the home is burned down'. budget.ts 45: clinic 'vehicles':0,'out':0 and the same 'Every ambulance is out'. budget.ts 0: 'No fire station can reach them quickly. Build one nearby.' at 72 m from a station. incare.ts 0: '\"The sick are cared for: 7 residents unwell and in care.\" | sick 6.7, of them in a bed 0.0; the clinic's beds filled 0 / 0'.",
+    "cause": "ambulanceAdvice computes fleet = round(vehicles x funding). At fleet 0 the 'too far' test (out*2 < fleet) is false and out >= fleet is true, so it says every ambulance is out. The fire advice and the building inspector (Inspector.tsx:1331, same test, read in the code and not run in the page) only ask whether covFire > 0, not whether an engine is out or could be. 'The sick are cared for' only asks for a clinic to stand and untreated to be at most 1% of the population.",
+    "fix": "In ambulanceAdvice handle fleet === 0 first ('The health budget is too low to run an ambulance: raise it in the Budget panel'). For fires, say engines are on their way only when a fire vehicle is out for one of them, and when a station stands but round(vehicles x funding) is 0 name the budget. For 'cared for', check that most of the sick are treated. Text only; advisors.test.ts and the phone's short lines may need new cases."
+   },
+   {
+    "title": "An engine or ambulance called to a building on its own road drives straight against a one-way road's arrows.",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/graph.ts:409"
+    ],
+    "player": "The fire engine is seen driving the wrong way up a one-way street into the oncoming traffic, up to a whole block (350 m).",
+    "repro": "cd /home/user/CityBloom; npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/services/oneway3.ts one (last lines)",
+    "evidence": "'engine 70 for the home at x 831: road 20 runs one way, a to b (x 760 to 1110); its legs [{\"seg\":20,\"s0\":142,\"s1\":71}]', 'tick 8 out at x 884', 'tick 16 out at x 866', 'tick 24 out at x 849'.",
+    "cause": "routeBetween returns one straight leg whenever from.seg === to.seg, without checking the segment's oneway. Every other case in the function respects it.",
+    "fix": "When the segment is one-way and to.s lies behind from.s, fall through to the search (leave by the end it runs to, come back in by the other), and return the straight leg only if no way round exists. The search skips edges on from.seg and to.seg, which is right here. A call just behind a station then takes the way round, so it should go in with the nearest-station fix, which would pick another station if one is closer. routeBetween also serves garbage trucks and other routes, so challenge replays need the old rule."
+   },
+   {
+    "title": "A station's 'Buildings covered' drops to 0 as soon as its department's funding goes below 50%, though it still serves everyone in reach.",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/sim.ts:3444"
+    ],
+    "player": "Moving the slider from 50% to 45% makes the inspector say the fire station covers 0 buildings (from 49) and the school 0 (from 21), while an engine still answers and the school's seats are full.",
+    "repro": "cd /home/user/CityBloom; npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/services/budget.ts 50 ; npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/services/budget.ts 45 (the lines with \"kind\")",
+    "evidence": "50: 'firestation {\"kind\":\"fire\",\"vehicles\":2,\"out\":0,\"reach\":49,...}', 'primary {... \"reach\":21,\"seats\":150,\"used\":148}'. 45: 'firestation {\"kind\":\"fire\",\"vehicles\":1,\"out\":0,\"reach\":0,...}', 'primary {... \"reach\":0,\"seats\":135,\"used\":135}', and 'ticks an engine was out 285 the home is standing, fire 0'.",
+    "cause": "serviceDetails counts buildings whose coverage from this station is at least a fixed 0.5, but coverage is capped at the funding share (value = min(1, eff)), so below 50% no building can ever count.",
+    "fix": "Compare against half of the station's own full value (0.5 * Math.min(1, eff)), with 0 at eff 0. It only changes the inspector's number."
+   },
+   {
+    "title": "The advisor says rubble is cleared 'faster near a fire station', but it always takes the same time.",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:475",
+     "/home/user/CityBloom/src/sim/systems/incidents.ts:219"
+    ],
+    "player": "After a disaster the player may build a fire station by the ruins to clear them sooner, and it does nothing for them.",
+    "repro": "cd /home/user/CityBloom; npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/services/rubble.ts with ; npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/services/rubble.ts none",
+    "evidence": "'5 lots of rubble / Crews clear rubble within about 2 months, faster near a fire station.' With the station: 'near fire cover 1 72 m from the station: cleared after 35.7 hours'. Station bulldozed: 'near fire cover 0 72 m ...: cleared after 35.7 hours' and 'far fire cover 0 410 m ...: cleared after 35.7 hours'.",
+    "cause": "incidentsHour adds 1 to b.rubbleH an hour for every ruin and clears it at SERVICES.rubbleClearHours. No fire coverage or station is read anywhere for it.",
+    "fix": "Drop 'faster near a fire station' from the text. Making it true would change the sim and its goldens."
+   },
+   {
+    "title": "Moving a fire station to an unjoined road, then Undo, a wait and Redo leaves the station one engine short for good.",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/history.ts:485",
+     "/home/user/CityBloom/src/sim/history.ts:511",
+     "/home/user/CityBloom/src/sim/world/civic.ts:614"
+    ],
+    "player": "The station can only ever send two of its three engines, also after saving and loading, and its inspector shows 0 / 3 out, so there is no sign of it. (A clinic with an ambulance bay goes through the same code; not run.)",
+    "repro": "cd /home/user/CityBloom; npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/services/outleak.ts (two engines on their way home; the station is moved to a road joined to nothing; Undo; one engine gets home; Redo; five days pass).",
+    "evidence": "'one is home tick 3412 out 1 its vehicles 50:back', 'redo true', 'redone tick 3412 out 1 its vehicles none', 'five days on tick 10612 out 1 its vehicles none | inspector {\"kind\":\"fire\",\"vehicles\":3,\"out\":0,...}', 'after save and load: out 1'.",
+    "cause": "The move despawns engines that have no way home, so the edit records those vehicles as removed and civic.out going 2 to 0. On redo, applyEdit deletes the vehicle still out whatever its state, but skips the out field because it is no longer 2, so out is never lowered. dispatch() reads c.out; the inspector counts the vehicles, so it hides the difference. The opposite mismatch (out 2, vehicles 3) turned up once in the random run outfuzz.ts 77, after an undone move.",
+    "fix": "In Sim.afterEdit, when vehicles or civics were touched, set each touched civic's out to the number of vehicles whose home it is (not under lifeForbids, so old challenge runs replay)."
+   }
+  ],
+  "covered": "All probes are in /tmp/claude-0/s/387275475300/scratchpad/probes/services/ and share lib.ts. They were run through the `slot` wrapper.\n\nI read services.ts, incidents.ts, health.ts, vehicles.ts, homeFacts.ts, the routing in graph.ts, civic.ts (place, move, bulldoze), history.ts, the sim's hourly loop and afterEdit, disasters' collapse and damage, growth's lifecycle, and the safety, health and education parts of the advisors.\n\nTried and found sound:\n- Two random runs of about 4,000 commands each (place, move, bulldoze, add-ons, undo, redo, roads, one-way, upgrades, budgets, fires; outfuzz.ts): no vehicle was left without a station, and no building burned off the burning list. The one `out` mismatch is reported above.\n- In 400 random placements the coverage preview matched the built station's coverage exactly, the price matched, and the access road stayed the same.\n- A save taken mid-run loads to the same hash.\n- In a shared city, undoing another player's moved clinic after a friend built at its old or new road either restores its road or is refused with a reason.\n- An ambulance turned back is called again within the hour.\n- Whether the town is saved in the middle of commute matching makes no difference beyond the documented settling.\n\nSeen but too small to report as faults:\n- The advisor still counts patients of a home bulldozed since, for up to ten game hours (gone.ts).\n- Children of a home being rebuilt lose their school place for those few hours (upgrade.ts).",
+  "notCovered": "- Nothing was run in the browser. The inspector's 'Fire engines are on their way' line is read from the code, with the sim's numbers proved headlessly.\n- How service vehicles are drawn, their sounds and the coverage map's colours.\n- Fire, police and health across ferries: read only, no probe. Services stay on their own side by design.\n- Calls over roads closed by quakes and floods.\n- Ambulance rules inside weekly challenges, including week 53's change.\n- Battles and raids setting fires, the saucer and the duck, and fallout's sickness.\n- A full bug-by-bug check of the fixes: none was written or tried."
+ }
+}

@@ -21,6 +21,7 @@ import { Shell } from './Shell';
 import { TipCard, TutorialCard } from './Guide';
 import { RoomIntroCard } from './RoomIntro';
 import { ShortcutSheet } from './ShortcutSheet';
+import { SillyCard } from './Silly';
 import { PhotoMode } from './PhotoMode';
 import { LifePanels } from './Life';
 import { PaperNotice } from './Paper';
@@ -182,6 +183,7 @@ export function TownApp({ game }: { game: Game }) {
               <BattleBar />
               <LiveBar />
               <AtomCountdown />
+              <SillyCard />
               <CleanupBar />
               <Friends />
               <MoneyBanner />

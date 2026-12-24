@@ -147,6 +147,20 @@ describe('M44 a challenge run replays to the same city', () => {
     expect(runProblem({ ...run, end: 10_000_000 })).toBe('An end past the challenge');
   });
 
+  it('replays a run played over two visits: what the page does by itself on opening a save is not a move', () => {
+    const r = playSome(def);
+    // The page asks for a region's unheard gifts back whenever it opens a saved city; here there are none.
+    expect(r.act({ type: 'giftsBack' }).ok).toBe(true);
+    r.sim.advance(TICKS_PER_MONTH / 4);
+    const run = r.run();
+    expect(run.entries.some((e) => 'cmd' in e && e.cmd.type === 'giftsBack')).toBe(true);
+    expect(runProblem(run)).toBeNull();
+    expect(replayRun(run)).toMatchObject({ ok: true, hash: run.hash, score: run.score });
+    // The page's other private commands still end a run.
+    const paid = { tick: run.end, cmd: { type: 'contributeProject', amount: 5 } as Command };
+    expect(runProblem({ ...run, entries: [...run.entries, paid] })).toMatch(/no player could give/);
+  });
+
   it('freezes the run where the challenge ended: playing on afterwards doesn’t change what replays', () => {
     // A short challenge (as an owner's pin might be), played to its end and on.
     const short = { ...def, months: 2, goals: [{ ...def.goals[0]!, min: 1e9 }] } as ChallengeDef;

@@ -36,9 +36,18 @@ const ids = (lists: string[], show: Show) =>
 /** The show each design makes; what isn't here makes none. */
 export const SHOWS: ReadonlyMap<string, Show> = new Map([...ids(CHARACTERS, 1), ...ids(SHOWPIECES, 2)]);
 
+/** Designs with letters on them: no copy of one is mirrored left to right, or its letters would read backwards. */
+export const LETTERED: ReadonlySet<string> = new Set(['R203-2']);
+
 export const SHOW = {
   /** Of a lot's twelve looks, how many are a character’s, and how many a showpiece’s. */
   looks: { 1: 2, 2: 2 } satisfies Record<Show, number>,
   /** How far apart (m) two of one character, or of one showpiece, stand at the least. */
   sight: { 1: 80, 2: 150 } satisfies Record<Show, number>,
+  /** A tower taller than this (m) is seen over the roofs from all over town: its like stand this much further off. */
+  tower: { over: 40, times: 4 },
 };
+
+/** From how far (m) another of a design would be one too many. */
+export const sightOf = (show: Show, tall: number): number =>
+  SHOW.sight[show] * (tall > SHOW.tower.over ? SHOW.tower.times : 1);

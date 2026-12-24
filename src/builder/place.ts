@@ -19,7 +19,20 @@ import {
   type OnTop,
   type OnWall,
 } from './site';
-import { along, boxOf, drop, facesOf, facing, onWall, pieceOf, settingsOf, shapeOf, snap } from './shapes';
+import {
+  along,
+  boxesMeet,
+  boxOf,
+  drop,
+  facesOf,
+  facing,
+  onWall,
+  pieceOf,
+  settingsOf,
+  shapeOf,
+  snap,
+  type Box,
+} from './shapes';
 
 /**
  * Where a piece goes when it is tapped on the tray: a window in the first free bay of the wall that faces the
@@ -468,7 +481,14 @@ function atWindow(uses: readonly Use[], p: Use, eye: Eye, prefer: number, sill: 
 }
 
 function fromStorey(uses: readonly Use[], given: Use, eye: Eye, prefer: number): Use | null {
-  const walls = wallsFacing(uses, eye, prefer);
+  // Upstairs first, wherever there is one: a wall of its own on top of another, or one of two floors and more.
+  // (Of the walls that look at the player: nothing goes round the back while there is room in front.)
+  const upstairs = (w: OnWall) => {
+    const [nx, nz] = facing(w.turn);
+    return nx * eye[0] + nz * eye[1] > 0.3 && (w.y0 > 2 || storeysOf(w).length > 1);
+  };
+  const faced = wallsFacing(uses, eye, prefer);
+  const walls = [...faced.filter(upstairs), ...faced.filter((w) => !upstairs(w))];
   for (const w of walls) {
     const floors = storeysOf(w);
     const p = setIn(toWall(given, w), {
@@ -483,7 +503,7 @@ function fromStorey(uses: readonly Use[], given: Use, eye: Eye, prefer: number):
     const from = floors.length > 1 ? floors.slice(1) : [Math.max(w.y0 + 0.25, high)];
     for (const y of from)
       for (const u of baysOf(w, box.x1 - box.x0)) {
-        const r = { u0: u + box.x0, u1: u + box.x1, y0: y, y1: y + 1 };
+        const r = { u0: u + box.x0, u1: u + box.x1, y0: y, y1: y + Math.max(1, box.y1) };
         if (hung.some((v) => r.u0 < v.u1 && r.u1 > v.u0 && r.y0 < v.y1 && r.y1 > v.y0)) continue;
         if (!open(uses, w, u, y + 0.5)) continue;
         return hang(p, w, u, y);
@@ -916,17 +936,22 @@ function onSlope(uses: readonly Use[], p: Use, eye: Eye, prefer: number): Use | 
   if (!top) return null;
   const [w, d] = [top.x1 - top.x0, top.z1 - top.z0];
   const [cx, cz] = [(top.x0 + top.x1) / 2, (top.z0 + top.z1) / 2];
+  // (What stands on the roof is no roof: a second chimney doesn't go on top of the first, nor through a tank.)
+  const other = onTop(uses, top.i);
   for (const [kx, kz] of [
     [0.28, 0.2],
     [-0.28, 0.2],
     [0.28, -0.2],
     [-0.28, -0.2],
     [0, 0.1],
+    [0.4, 0.36],
+    [-0.4, 0.36],
+    [0.4, -0.36],
+    [-0.4, -0.36],
   ] as const) {
     const q = at(p, snap(cx + kx * w, 0.25), 0, snap(cz + kz * d, 0.25), 0);
-    const y = restAt(uses, q);
-    const c = at(q, q.at[0], y, q.at[2]);
-    if (!uses.some((v) => v.p === p.p && Math.hypot(v.at[0] - c.at[0], v.at[2] - c.at[2]) < 0.9)) return c;
+    const c = at(q, q.at[0], restAt(uses, q, other), q.at[2]);
+    if (!inTheWay(uses, boxOf(c), 0.05, (v) => !other(v) || isRing(uses[v]!))) return c;
   }
   return at(p, cx, restAt(uses, at(p, cx, 0, cz)), cz);
 }
@@ -957,6 +982,17 @@ function highest(uses: readonly Use[], prefer = -1): (OnTop & { flat: boolean })
 /** The ground something covers (m²). */
 const spread = (b: { x0: number; x1: number; z0: number; z1: number }) => (b.x1 - b.x0) * (b.z1 - b.z0);
 
+/** Kept with the roofs on their shelf, but no roof: chimneys, dormers, tanks. */
+const PERCHED = new Set<Fit>(['slope', 'roof', 'crown']);
+/** Which pieces stand on a roof, rather than being one or the walls under it. */
+const onTop =
+  (uses: readonly Use[], roof: number) =>
+  (i: number): boolean =>
+    i !== roof && !isBody(uses[i]!) && (pieceOf(uses[i]!).shelf !== 'roofs' || PERCHED.has(fitOf(uses[i]!)!));
+
+/** How far the middles of two boxes are apart, seen from above. */
+const off = (a: Box, b: Box) => Math.hypot(a.x0 + a.x1 - b.x0 - b.x1, a.z0 + a.z1 - b.z0 - b.z1) / 2;
+
 /** The flat roof something rests on, standing just there. */
 const roofAt = (uses: readonly Use[], [x, y, z]: Use['at']) =>
   topsOf(uses)
@@ -980,16 +1016,17 @@ function onRoof(uses: readonly Use[], p: Use, prefer: number, middle: boolean): 
     const q = own > 1.8 ? scaled(p, k) : p;
     const b = shapeOf(q).box;
     const c = at(q, cx - (Math.abs(b.x0 + b.x1) > 0.6 ? (b.x0 + b.x1) / 2 : 0), 0, cz, 0);
-    // (A flag or a chimney there steps aside: `stepAside`.)
+    // (A flag or a chimney there steps aside: `stepAside`. A roof of teeth or a gable is stood on in its dips.)
+    const under = top.flat ? top.y : boxOf(uses[top.i]!).y0;
     const taken = uses.some(
       (v, i) =>
         i !== top.i &&
         !/cap$/.test(fitOf(v) ?? '') &&
         spread(boxOf(v)) > spread(b) * 0.4 &&
         pieceOf(v).sits !== 'wall' &&
-        v.at[1] > top.y - 1.5 &&
+        v.at[1] > under - 1.5 &&
         !isRing(v) &&
-        Math.hypot(v.at[0] - c.at[0], v.at[2] - c.at[2]) < 0.8 &&
+        off(boxOf(v), boxOf(c)) < Math.max(0.8, (b.x1 - b.x0) * 0.35) &&
         boxOf(v).y1 > top.y + 0.6 &&
         !isBody(v),
     );
@@ -999,26 +1036,64 @@ function onRoof(uses: readonly Use[], p: Use, prefer: number, middle: boolean): 
     };
     if (!taken) return at(c, c.at[0], restAt(uses, c, slim), c.at[2]);
   }
-  const q = own > Math.min(w, d) * 0.8 ? scaled(p, Math.max(0.5, (Math.min(w, d) * 0.7) / own)) : p;
-  const b = shapeOf(q).box;
-  const [mx, mz] = [w / 2 - (b.x1 - b.x0) / 2 - 0.45, d / 2 - (b.z1 - b.z0) / 2 - 0.45];
-  let best: Use | null = null;
-  let least = Infinity;
-  for (let i = -2; i <= 2; i++)
-    for (let k = -2; k <= 2; k++) {
-      const [x, z] = [snap(cx + (Math.max(0, mx) * i) / 2, 0.25), snap(cz + (Math.max(0, mz) * k) / 2, 0.25)];
-      const c = at(q, x, top.flat ? top.y : restAt(uses, at(q, x, 0, z)), z);
-      const hit = inTheWay(
-        uses,
-        { ...boxOf(c), y0: c.at[1] + 0.15 },
-        0.15,
-        (j) => j === top.i || isRing(uses[j]!),
-      );
-      // The back first, then to the sides, so the front keeps its face.
-      const cost = hit * 100 + (2 - k) + Math.abs(Math.abs(i) - 1) * 0.6 + (i < 0 ? 0.1 : 0);
-      if (cost < least) [least, best] = [cost, c];
+  const asBig = own > Math.min(w, d) * 0.8 ? scaled(p, Math.max(0.5, (Math.min(w, d) * 0.7) / own)) : p;
+  const onIt = onTop(uses, top.i);
+  const spot = (q: Use): [number, Use] => {
+    const b = shapeOf(q).box;
+    const [mx, mz] = [w / 2 - (b.x1 - b.x0) / 2 - 0.45, d / 2 - (b.z1 - b.z0) / 2 - 0.45];
+    let best = q;
+    let least = Infinity;
+    for (let i = -2; i <= 2; i++)
+      for (let k = -2; k <= 2; k++) {
+        const [x, z] = [
+          snap(cx + (Math.max(0, mx) * i) / 2, 0.25),
+          snap(cz + (Math.max(0, mz) * k) / 2, 0.25),
+        ];
+        const c = at(q, x, top.flat ? top.y : restAt(uses, at(q, x, 0, z), onIt), z);
+        const hit = inTheWay(
+          uses,
+          { ...boxOf(c), y0: c.at[1] + 0.15 },
+          0.15,
+          (j) => j === top.i || isRing(uses[j]!),
+        );
+        // The back first, then to the sides, so the front keeps its face.
+        const cost = hit * 100 + (2 - k) + Math.abs(Math.abs(i) - 1) * 0.6 + (i < 0 ? 0.1 : 0);
+        if (cost < least) [least, best] = [cost, c];
+      }
+    return [least, best];
+  };
+  const [cost, best] = spot(asBig);
+  if (cost < 100 || !middle || own <= 1.8) return best;
+  // No room beside the showpiece that is there: smaller beside it, or else a tower of the two.
+  for (const k of [0.75, 0.55]) {
+    const [less, small] = spot(scaled(asBig, k));
+    if (less < 100) return small;
+  }
+  const there = boxOf(best);
+  const big = uses
+    .map((v, i) => ({ i, b: boxOf(v) }))
+    .filter(
+      ({ i, b }) =>
+        onIt(i) &&
+        !isRing(uses[i]!) &&
+        pieceOf(uses[i]!).sits !== 'wall' &&
+        boxesMeet(there, b) &&
+        spread(b) > spread(there) * 0.3,
+    )
+    .sort((v, u) => u.b.y1 - v.b.y1)[0];
+  if (!big) return best;
+  const { b } = big;
+  // Its highest place: a duck's head, not its back.
+  let [x, y, z] = [0, -Infinity, 0];
+  for (let i = 1; i < 8; i++)
+    for (let k = 1; k < 8; k++) {
+      const [px, pz] = [b.x0 + ((b.x1 - b.x0) * i) / 8, b.z0 + ((b.z1 - b.z0) * k) / 8];
+      const h = drop(uses, px, pz, (j) => j !== big.i)?.at[1] ?? -Infinity;
+      if (h > y + 0.05) [x, y, z] = [px, h, pz];
     }
-  return best;
+  // (No wider than what carries it.)
+  const small = scaled(asBig, Math.min(0.75, Math.max(b.x1 - b.x0, b.z1 - b.z0) / own));
+  return y > top.y ? at(small, snap(x, 0.25), snap(y - 0.15), snap(z, 0.25)) : best;
 }
 
 /** What a showpiece came down on, a flag or a chimney, steps aside to a corner of the roof that is free. */

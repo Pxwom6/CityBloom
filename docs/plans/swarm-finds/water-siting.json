@@ -1,0 +1,153 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "Changing an avenue or boulevard to a street silently cuts off every civic building on it: power, water, clinic and school all lose their road at once.",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:254",
+     "/home/user/CityBloom/src/sim/world/civic.ts:268",
+     "/home/user/CityBloom/src/sim/sim.ts:1340",
+     "/home/user/CityBloom/src/sim/actions/roads.ts:144"
+    ],
+    "player": "The road tool's upgrade offers an avenue-to-street change for free, and the preview shows cost 0 and nothing demolished. After the click, every power plant, pump, clinic, school, fire station and pier along that road has no road, so the town goes dark and dry. I found this with a ferry pier (its boats' road was gone), but it happens to every civic building.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/water-siting/narrow.ts   (the pier's own case: upgrade.ts in the same folder)",
+    "evidence": "avenue (16 m) -> street (8 m): ok preview says {\"ok\":true,\"cost\":0,\"demolish\":0} | pump NO ROAD, wind NO ROAD, clinic NO ROAD, primary NO ROAD, septic NO ROAD, firestation NO ROAD | power supply 70 -> 0\nboulevard (22 m) -> street (8 m): ok preview says {\"ok\":true,\"cost\":0,\"demolish\":0} | pump NO ROAD, wind NO ROAD, clinic NO ROAD, primary NO ROAD, septic NO ROAD, firestation NO ROAD | power supply 70 -> 0\n(boulevard -> avenue and street -> dirt keep their roads)",
+    "cause": "A building's front stands at the old road's half width + 0.5 m from the centre line. findAccess accepts a road only within the NEW half width + 4 m. From an avenue (8 m) to a street (4 m) that is 8.5 m against 8 m, so it returns null. markNetworkChanged runs findAccess again for every civic building, and upgradeRoad checks civic buildings only for widening, never for being left behind. Zoned lots slide in with the road; civic buildings don't.",
+    "fix": "In findAccess, when re-attaching buildings that already stand, use a reach that doesn't depend on the road's present width (the widest road's half width + 4 m). Keep the tight reach for new placements in checkPlacement. It must be in findAccess itself, because every later road change anywhere runs it again. Risk: a building might pick a different nearby road, so keep its present segment when that is still in reach. Weekly challenge replays before week 56 need the old rule."
+   },
+   {
+    "title": "River pumps and sewage outflows go up backwards: their bucket wheel and outlet face dry land with the road between them and the river, and beside a shore street that is usually the only way the game allows.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:374",
+     "/home/user/CityBloom/src/sim/world/civic.ts:357",
+     "/home/user/CityBloom/src/data/civic.ts:269",
+     "/home/user/CityBloom/src/data/civic.ts:284",
+     "/home/user/CityBloom/src/tools/placeTool.ts:334"
+    ],
+    "player": "A player lays a street along the river and picks the river pump. On the water side it says \"Can't build on water\". On the land side it says fine, and the pump goes up with its bucket wheel dipping into a strip of blue on a meadow, the street between it and the river. The outflow empties its slime onto the grass, away from the water. With a street run straight down to the shore, the pump can only stand beside it, so its back points along the bank.",
+    "repro": "cd /home/user/CityBloom && P=/tmp/claude-0/s/387275475300/scratchpad/probes/water-siting && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx $P/sweep.ts river a,b,c 3 && node $P/an4.mjs   (needs a sweep-<preset>.json for all six presets; they are there already). Pictures: node $P/mkcases.mjs, then slot npx tsx $P/pose.ts, then /tmp/claude-0/s/387275475300/scratchpad/bin/browser node $P/shots.mjs $P/pics backwards, and CASES=cases2.json with outflowback",
+    "evidence": "river riverpump allowed 496, back within 12 m of water 11, nothing wet within 30 m behind 322 (65%); outflow 53%. The other five presets give 49-66%.\nStreet 14 m from the water, river: river pump on the water side allowed 0 of 168 | on the land side allowed 153 of 168 (coast 0 of 63 against 51 of 63; highlands 0 of 168 against 135 of 168).\nPictures looked at: pics/backwards-0-0.png, pics/backwards-0-1.png (wheel on the meadow, road, then the river) and pics/outflowback-0-0.png.",
+    "cause": "nearWater only measures the distance from the middle's 16 m cell to the nearest wet cell and never asks on which side the water is. The models put the wheel and the outlet at the back (docs/plans/new-buildings.md: \"at the back, over the water\"). Neither building has the waterfront exemption for its back edge, so on a narrow bank the right way round is refused as \"Can't build on water\". The place tool's road-end pose is only for piers.",
+    "fix": "Treat the two like the shore's other buildings: let the back edge stand over water, need water within some 30 m straight behind it, refuse otherwise with \"Turn it round: its back must be to the water\", and let them use roadEndPose. A smaller fix is in the picture only: turn the model to face whichever side the water is. A new rule could break the balance mayor's pump siting, tests/lands.test.ts and tests/seasideTown.ts, and it must keep out of challenges before week 56 (lifeForbids). Buildings already standing would stay as they are."
+   },
+   {
+    "title": "A pier built out over the water sinks below the surface when something ordinary is built beside it.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/sim.ts:3144",
+     "/home/user/CityBloom/src/sim/world/earthworks.ts:226",
+     "/home/user/CityBloom/src/sim/world/civic.ts:360",
+     "/home/user/CityBloom/src/sim/sim.ts:3121"
+    ],
+    "player": "The ferry pier stands properly at the street's end. The player adds a side street, puts a river pump beside the street, or upgrades that street to an avenue. The pier drops under the river: only its roof and lamp tops show, with the floating stage still at the surface. It is saved that way, and only an undo brings it back.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/water-siting/sunk.ts   (how often: seat2.ts; before and after pictures: shots.mjs, case \"sunk\")",
+    "evidence": "a side street off it, 22 m back from the water | deck 0.64 m above the water line -> -1.84 m | saved and loaded -1.84 | undone 0.64\nits own street upgraded to an avenue | deck 0.64 m above the water line -> -1.84 m | saved and loaded -1.84\na river pump beside its street | deck 0.64 m above the water line -> -1.42 m\nHow often (seat2.ts): river, pump beside the street: done 61, pier dropped 19; highlands 21 of 67; islands 20 of 120.\nPictures looked at: pics/sunk-0-0.png (whole) and pics/sunk-1-0.png (drowned).",
+    "cause": "checkPlacement gives a pier that is all over water the height of the road it starts from (lo = hi = from). groundMoved, and undo's standingOn, seat every civic building near any moved ground again with seatHeight: the highest ground under its corners and edges. For a pier that is the river bed.",
+    "fix": "One function for a civic building's height, used at placement, in groundMoved and in standingOn: for waterfront 'pier' ignore points below SHORE_HEIGHT and use the road's height when none is dry. Piers already sunk in saves need seating once on load. Challenge replays before week 56 need care, though no pier can be in those."
+   },
+   {
+    "title": "On the desert and the islands, a seaport's container ships sail over dry land.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/ports.ts:128",
+     "/home/user/CityBloom/src/render/portTracks.ts:240",
+     "/home/user/CityBloom/src/sim/world/civic.ts:425"
+    ],
+    "player": "In the desert a seaport can be built on the oasis pool, a pond about 150 m across. A 90 m container ship then slides out of the pond, through the palms and off across the sand to the edge of the map. On the islands about four in ten allowed seaports send ships straight through another island.",
+    "repro": "cd /home/user/CityBloom && P=/tmp/claude-0/s/387275475300/scratchpad/probes/water-siting && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx $P/desertport2.ts   (a real town with a working port; saves desertport2.citybloom), then /tmp/claude-0/s/387275475300/scratchpad/bin/browser node $P/shipshot.mjs $P/desertport2.citybloom $P/pics/desertship 300 340. How often: slot npx tsx $P/ports.ts desert a,d,citybloom 1 and slot npx tsx $P/ports.ts islands a,b 6",
+    "evidence": "seaport built at 742 1535 | population 473 truckloads a day put on ships 57 visitors by sea 221 connected true | ships drawn 691 over dry land 342\ndesert seaports accepted 40 | page finds no berth 12 | drawn ship crosses dry land 28 (so every one has one fault or the other)\nislands seaports accepted 34 | page finds no berth 11 | drawn ship crosses dry land 14; coast: 22 accepted, 0 over land\nPictures looked at: pics/desertship-340-0.png and -1.png (stern on the grass among palms), pics/desertship-300-0.png (a whole ship in the sand).",
+    "cause": "shipAt is a fixed path 1,300 m straight out from the berth. PortRenderer.berth tries five swing widths against the water, looks only at the first 450 m, and when none fits falls through to the tightest (40 m) and draws the ship anyway. checkPlacement asks for one point of 6 m deep water within 60 m, never for a way out to sea. PROGRESS.md lists a ship that \"could cross a headland\" on a very irregular coast. That was written before these two lands, where it is the rule.",
+    "fix": "In the picture, draw a ship only as far out as its path is wet, fading it out there as it now does at sea; with no room at all, let it lie at the berth and come and go by fading. In the sim, refuse a seaport whose water doesn't run on for some hundreds of metres or reach the map's edge, which stops the oasis port. A new rule would leave standing ports alone."
+   },
+   {
+    "title": "About three in ten seaports on the islands and the desert never show a ship, though they ship goods and bring visitors by sea.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/ports.ts:140",
+     "/home/user/CityBloom/src/sim/world/civic.ts:214",
+     "/home/user/CityBloom/src/sim/world/civic.ts:232"
+    ],
+    "player": "The seaport is accepted and pays, its card counts truckloads and visitors, and its quay stays empty for good.",
+    "repro": "cd /home/user/CityBloom && P=/tmp/claude-0/s/387275475300/scratchpad/probes/water-siting && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx $P/ports-render.ts   (cases A and B, the page's own PortRenderer) and slot npx tsx $P/desertport.ts (a working town)",
+    "evidence": "A seaport built (ok) at 1678, 542; ships drawn in a day of 720 looks: 0\nB seaport built (ok) at 845, 616; ships drawn in a day of 720 looks: 0\nC seaport built (ok) at 1074, 398; ships drawn in a day of 720 looks: 1382\nDesert town: \"population 473 truckloads a day put on ships 57 visitors by sea 221 connected true / ships drawn 0\"\nSweep: islands page finds no berth 11 of 34; desert 12 of 40; coast 0 of 22",
+    "cause": "The sim's berth() looks along three lines behind the quay (the middle and 35 % of the width to each side), 10 to 60 m out. The page's own copy, commented \"as the sim finds it\", looks only down the middle, 20 to 70 m out. Where only one side has 6 m of water the page finds nothing and skips the port.",
+    "fix": "Have PortRenderer use the sim's own berth rule: give it a heightAt version and call that, as pierBerth already is for ferries. The ship would then lie off to one side at some ports. Fix it together with the ships over land, since these ports have narrow water."
+   },
+   {
+    "title": "Fishing piers and marinas are allowed where their far end stands on dry land.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:241",
+     "/home/user/CityBloom/src/sim/world/civic.ts:432",
+     "/home/user/CityBloom/src/render/waterLife.ts:385",
+     "/home/user/CityBloom/src/render/waterLife.ts:357"
+    ],
+    "player": "The tool says yes and a fishing pier goes up as a boardwalk across a meadow, not a metre of it over water, with anglers fishing into the grass (it still draws its visitors). A marina on a curved shore has one jetty in the lake and the other's gangway running out into a field, with as few as 1 to 5 boats, and is still paid for all 24 berths.",
+    "repro": "cd /home/user/CityBloom && P=/tmp/claude-0/s/387275475300/scratchpad/probes/water-siting && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx $P/fishing.ts coast lakes islands desert && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx $P/marina.ts lakes islands   (they read the sweep-<preset>.json files). Pictures: CASES=cases2.json shots.mjs dryfishing, CASES=cases3.json shots.mjs drymarina",
+    "evidence": "coast fishing piers allowed 259 | their far end over dry land 6 | not a metre of them over water 6\nislands 334 | 14 | 14; lakes 187 | 9 | 8; desert 342 | 3 | 3 (example: seed c, coast, deck 10.38 m, ground at the end 2.6 m)\nMarinas, boats drawn of 24: lakes 169 {\"6-11\":25,\"12-19\":47,\"20+\":78,\"1-5\":19}; islands 269 {\"12-19\":47,\"20+\":174,\"1-5\":12,\"6-11\":36}\nPictures looked at: pics/dryfishing-0-0.png and -0-1.png, pics/drymarina-0-0.png and -0-1.png.",
+    "cause": "WATERFRONT.pier asks for boat-deep water at one point of three, anywhere up to 24 m beyond the back edge. That suits the ferry pier, whose gangway reaches out to its stage. The fishing pier's deck ends 12 m past the back edge and the marina's two jetties are 27 m apart, and neither has to have water under it.",
+    "fix": "A reach for each building: the fishing pier needs water at its real end (within 12 m of the back edge), and the marina needs it under both jetties (or its berths' pay follows the berths that fit). It refuses about 2 to 4 % of today's fishing piers and more marinas on Lakelands. Keep existing ones as they are."
+   },
+   {
+    "title": "Moving the city's only ferry pier promises that boats will join the new road to the highway, but the pier it counts on is the one being moved.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/ferries.ts:893",
+     "/home/user/CityBloom/src/sim/world/civic.ts:645",
+     "/home/user/CityBloom/src/tools/placeTool.ts:18"
+    ],
+    "player": "The player picks up their one pier and holds it over the far bank. The hint says \"boats will join this road to the highway: homes can grow here\". They pay, and there is one pier, no line, and nothing can grow there. Between two spots on the same bank it says \"on the same water as another pier\" when there is none.",
+    "repro": "cd /home/user/CityBloom && P=/tmp/claude-0/s/387275475300/scratchpad/probes/water-siting && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx $P/movepier2.ts && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx $P/movepier.ts",
+    "evidence": "a | moving the only pier across the river, the hint says: Move the ferry pier here · $1454 · boats will join this road to the highway: homes can grow here\n  moved true | piers 1 | lines 0 | can homes grow on that street (joined to the highway)? false\na new pier at A, the first : ok 0 | · the first on this water: build a second to sail to\nthat pier, moved from A to B : ok 1 | · on the same water as another pier\nmoved true | piers in the city 1 | ferry lines 0",
+    "cause": "pierWouldJoin goes through every ferryPiers(sim) with nothing left out. moveCivic's preview calls it through withOutput without saying which building is moving, so the pier counts itself at its old place.",
+    "fix": "Pass the moving building's id through withOutput to pierWouldJoin and skip it. Preview only: no command, save or replay changes."
+   },
+   {
+    "title": "On Lakelands, River Valley and Highlands a seaport or naval yard can never be built, yet the refusal sends the player looking for \"a deep lake\".",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:426",
+     "/home/user/CityBloom/src/sim/world/civic.ts:429",
+     "/home/user/CityBloom/src/sim/world/civic.ts:206",
+     "/home/user/CityBloom/src/sim/terrain/generate.ts:249",
+     "/home/user/CityBloom/src/sim/terrain/generate.ts:261"
+    ],
+    "player": "On the map called Lakelands the player unlocks the seaport, lays streets round lake after lake and is told each time \"Needs deep water along its back for the ships (the sea or a deep lake)\". No lake on any Lakelands map is deep enough, and the terrain tool can't deepen one. A rivals city there can't have a navy either, and nothing says so.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/water-siting/depth.ts   (refusals: sweep-lakes.log, sweep-river.log and sweep-highlands.log in the same folder)",
+    "evidence": "deepest / samples 6 m deep / wet samples, eight seeds each:\nlakes -5.0/0/3353 -5.0/0/5081 -5.0/0/3224 -5.0/0/3384 -5.0/0/2719 -5.0/0/6106 -5.0/0/3344 -5.0/0/3826\nriver -4.5/0/... and highlands -4.5/0/... on all eight seeds\nSweep, lakes seaport: {\"Can't build on water\":80,\"Needs deep water along its back for the ships (the sea or a deep lake)\":49,\"Outside the city limits\":11}, never OK; naval yard the same",
+    "cause": "BERTH_DEPTH is -6 m. The generator's lakes stop at exactly -5 m and its rivers at -4.5 m, so only the coast, the islands and the desert's pool can pass.",
+    "fix": "Smallest: when the map has no sample at BERTH_DEPTH or lower, say so (\"No water on this map is deep enough for ships: they need the sea\"), and show it on the button too. Editor maps can be deeper, so the check must read the map and not its name. Deepening the lakes would change every Lakelands map and its goldens."
+   },
+   {
+    "title": "A ferry pier, marina or fishing pier can be put against a bridge's raised ramp, where it stands up to 5 m below the road it is said to start from.",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:268",
+     "/home/user/CityBloom/src/sim/world/civic.ts:276"
+    ],
+    "player": "Beside a bridge the pier sits down under the deck with its front door against the bridge's side and no way up to the road, yet it counts as facing it.",
+    "repro": "cd /home/user/CityBloom && P=/tmp/claude-0/s/387275475300/scratchpad/probes/water-siting && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx $P/bridge.ts ; picture: CASES=cases2.json /tmp/claude-0/s/387275475300/scratchpad/bin/browser node $P/shots.mjs $P/pics underbridge",
+    "evidence": "river bridges 8 spots allowed beside them 951 where the road is more than 1.5 m over the building it serves 97 {\"ferrypier\":25,\"marina\":39,\"fishingpier\":24,\"outflow\":8,\"wind\":1}\n{\"def\":\"ferrypier\",\"gap\":5.1,\"road\":5.7,\"y\":0.6,...}\nPictures looked at: pics/underbridge-0-0.png and -0-1.png.",
+    "cause": "pierRoad is meant to give the height where a pier meets its road, but it reads the ground under the road (terrain.heightAt) and not the deck (sim.roadHeightAt). findAccess takes any road in reach, however high its deck. Other civic buildings do the same: beside the desert's bridges outflows, wind turbines and river pumps are allowed there too.",
+    "fix": "In pierRoad, return null (\"Must start from a road on the shore\") where the road's deck is more than about 1.5 m over the ground there. Limited to piers it breaks nothing standing. For every civic building it would be a wider rule change."
+   },
+   {
+    "title": "A flood closes a pier as \"under water\" even when the water never reaches its deck.",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/disasters.ts:399",
+     "/home/user/CityBloom/src/sim/systems/disasters.ts:435"
+    ],
+    "player": "The ferry stops, and the advisor calls the pier under water, from the first hour the river rises until the last of it has drained: 4 to 8 hours longer than the water is over the deck. A pier on a high bank is closed though the water stays below it.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/water-siting/flood.ts",
+    "evidence": "highlands a: deck 10.13 m, flood's highest 8.71 m; hours out of service \"under water\" 18, hours the water was over the deck 0\nislands a: deck 4.43 m, flood's highest 5.30 m; hours out of service \"under water\" 22, hours the water was over the deck 14, hours its street was closed 0\npiers 20 | closed as under water by a flood that never reached the deck 1",
+    "cause": "underFlood compares the flood's level with the ground at the building's middle. For a pier on piles that is the river bed, always below any level above nought.",
+    "fix": "For waterfront 'pier' compare the level with the building's own height (c.y). Fix the sinking pier first, or a sunk pier would read as flooded for ever."
+   }
+  ],
+  "covered": "Shore sweeps: all six presets, three seeds each, about 180 stretches of shore. Each had streets along it and down to it, with all eight waterside buildings (river pump, outflow, seaport, ferry pier, marina, fishing pier, naval yard, coastal gun) tried on both sides and at road ends. Denser sweeps followed for seaports (islands, coast, desert) and naval yards (islands, coast), using the page's own ship and boat code.\n\nFound sound:\n- Seaport, naval yard, coastal gun and all three piers always had water behind them when allowed; none was backwards. High quays (13 m, looked at) are drawn well.\n- \"Next to water\" is steady to within a cell or two, and none of the eight was refused for want of water with water within 8 m behind it.\n- A pier at a road's end faces straight out.\n- Naval boats berth only in water. Up to four of eight are left out in narrow spots; the code treats those as indoors.\n- Terraforming never touches water, so the shore can't move in a running city.\n- Undo after nearby work restores a sunk pier. Pier heights survive save and load.\n- The code for preview and command is one and the same check.\n\nAlso seen, not listed as a fault: a marina with no road at all still earns its moorings ($499 a month against $320 upkeep) while its visitors fall to nought. A bridge may be built right across a pier's landing.",
+  "notCovered": "- The place tool with a real mouse or finger on the page (poses were made with the tool's own pose functions, headlessly).\n- Custom maps from the editor.\n- A pump fouled by an outflow through a town's growth (only the code was read: distance alone decides it, there is no upstream or downstream).\n- Rivals-city pictures of the naval yard and coastal gun, and expeditions from them.\n- Players' own models on the shore.\n- Two-player rooms.\n- Whether zoned houses beside raised bridge ramps have the same height gap as the civic buildings do.\n- Sweeps were three seeds a preset at spaced points, so the percentages are samples, not counts of every shore."
+ }
+}

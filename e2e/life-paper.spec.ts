@@ -178,6 +178,9 @@ for (const [device, orient] of cases) {
       await settled(page);
       await nothingCovered(page, `the notice, ${orient}`);
       expect(await phoneProblems(page, '[data-testid="paper-notice"]')).toEqual([]);
+      // The headline is there to be read, all of it.
+      const headline = notice.locator('strong');
+      expect(await headline.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
       // Put away, it leaves a dot on the way in and doesn't come back this month.
       await page.getByTestId('paper-notice-close').tap();
       await expect(notice).toHaveCount(0);

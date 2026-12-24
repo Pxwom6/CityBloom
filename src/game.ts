@@ -22,12 +22,16 @@ import { OverlayController } from './client/overlay';
 import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
 import { FollowHeading, behind } from './client/followHeading';
+import { SILLY, isSilly } from './data/silly';
+import { SillyFollow, freePart, type Lens, type Watched } from './client/sillyFollow';
+import { dishOf, sillyNotice, sillyNow, sillyReport, type SillyNow } from './client/sillyWords';
 import { watchFunding } from './client/funding';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
 import { outOfRoom } from './client/idb';
 import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
+import { shareOrDownload } from './client/shareFile';
 import { loadWarModels } from './client/models';
 import { STREET } from './client/streetPart';
 import { StreetMates } from './client/streetMates';
@@ -180,8 +184,8 @@ export interface PhotoState extends PhotoView {
   follow: FollowTarget | null;
   /** Waiting for a click on something to follow. */
   picking: boolean;
-  /** The last photo saved (size), or why following stopped. */
-  saved: { width: number; height: number; bytes: number } | null;
+  /** The last photo saved (its size; `shared`: through a phone's share sheet), or why following stopped. */
+  saved: { width: number; height: number; bytes: number; shared: boolean } | null;
   note: string | null;
 }
 
@@ -557,6 +561,10 @@ export class Game {
     };
     // City Life: the rockets, the band and the crowd, as the page shows them.
     renderer.life.festivals.onSound = (name) => {
+      if (!this.inMenu()) this.audio?.play(name);
+    };
+    // The flying saucer and the giant duck, heard from near by.
+    renderer.silly.onSound = (name) => {
       if (!this.inMenu()) this.audio?.play(name);
     };
     // The atom bomb in the sky (M40 step 11b): the countdown card's "Look at the missile".
@@ -2344,7 +2352,8 @@ export class Game {
   /** A disaster starting: notify, fly-to point, and a sound to match. */
   private disasterNotice(id: number): void {
     const d = this.world.disasters.active.find((x) => x.id === id);
-    if (!d) return;
+    // (A saucer's and a duck's are the silly disasters' own: `sillyWords.ts`.)
+    if (!d || isSilly(d.kind)) return;
     const where = this.names.address(d.x, d.z);
     const at = { x: d.x, z: d.z };
     if (d.kind === 'earthquake') {
@@ -2386,6 +2395,11 @@ export class Game {
 
   /** What a disaster left behind, when it's over. */
   private disasterReport(info: Record<string, number | string>): void {
+    const silly = sillyReport(info);
+    if (silly) {
+      this.notice(`over:${String(info.kind)}`, silly.text, silly.tone, silly.at);
+      return;
+    }
     const name = { earthquake: 'earthquake', tornado: 'tornado', flood: 'flood', meteor: 'meteor strike' }[
       String(info.kind)
     ];
@@ -2412,8 +2426,10 @@ export class Game {
       return nameInSentence((c && CIVIC.get(c.def)?.name) ?? 'building');
     };
     // City buildings hit or repaired: each by its own name, those of one moment in one line.
+    // (A flying saucer's or a giant duck's card says it already: those only go in the list.)
+    const visited = this.world.disasters.active.some((d) => d.visit);
     for (const n of buildingNotices(events, nameOf))
-      this.notice(n.key, n.text, n.tone, this.placeOf(n.at), n.toast);
+      this.notice(n.key, n.text, n.tone, this.placeOf(n.at), n.toast && !visited);
     for (const e of events) {
       const at = this.placeOf(e.id);
       // (Said inside a sentence: "The enrichment plant is open!")
@@ -2423,6 +2439,19 @@ export class Game {
       // City Life: festivals, match days and the water (`lifeNotices.ts`).
       const life = lifeNotice(e);
       if (life) this.notice(life.key, life.text, life.tone, life.at ?? at, life.toast);
+      const silly = sillyNotice(e, this.world.disasters.active, (x, z) => this.names.address(x, z));
+      if (silly) {
+        // (On a phone an open sheet covers the card.)
+        const card = e.kind === 'sillyComing' || e.kind === 'disaster';
+        this.notice(
+          silly.key,
+          silly.text,
+          silly.tone,
+          silly.at ?? at,
+          silly.toast || (card && isPhone() && !!this.panel),
+        );
+        if (card) this.audio?.play(e.info?.what === 'duck' ? 'squeak' : 'saucer');
+      }
       if (e.kind === 'closed')
         this.notice('closed', 'A business closed: no power or water for 12 hours.', 'bad', at);
       else if (e.kind === 'abandoned')
@@ -3495,9 +3524,11 @@ export class Game {
     return best;
   }
 
-  /** A click in photo mode: while picking, follow what's under it. */
+  /** A click in photo mode: while picking, follow what's under it; with the controls hidden, they come back. */
   photoClick(clientX: number, clientY: number): void {
     const p = this.photo;
+    // (A phone has no H to press: hidden there, they were gone for good.)
+    if (p && !p.panel && !p.picking) return this.setPhoto({ panel: true });
     if (!p?.picking) return;
     const g = this.renderer.controller.screenToGround(clientX, clientY);
     const f = g ? this.followableNear(g.x, g.z, 12) : null;
@@ -3570,8 +3601,8 @@ export class Game {
     p.focus = c.current.distance;
   }
 
-  /** Save the view as a PNG (photo mode), downloaded to the player's computer. */
-  async savePhoto(): Promise<{ width: number; height: number; bytes: number } | null> {
+  /** Save the view as a PNG (photo mode): to a computer's downloads, or through a phone's share sheet. */
+  async savePhoto(): Promise<PhotoState['saved']> {
     const p = this.photo;
     if (!p) return null;
     const shot = this.renderer.capture(p.scale);
@@ -3582,14 +3613,12 @@ export class Game {
     }
     const d = dateOf(this.world.stats.tick);
     const name = `${this.world.stats.cityName} ${MONTH_NAMES[d.month]} year ${d.year}.png`;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    // (On a phone the share sheet, with Save Image in it: a plain download went to an iPhone's Files, where
+    // nobody looks for a photo.)
+    const how = await shareOrDownload(blob, name, this.world.stats.cityName);
+    if (how === 'cancelled') return null;
     this.audio?.play('place');
-    const saved = { width: shot.width, height: shot.height, bytes: blob.size };
+    const saved = { width: shot.width, height: shot.height, bytes: blob.size, shared: how === 'shared' };
     this.setPhoto({ saved, note: null });
     return saved;
   }
@@ -3871,6 +3900,69 @@ export class Game {
     this.notify();
   }
 
+  /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
+  readonly sillyFollow = new SillyFollow();
+  private get sillyLens(): Lens {
+    const { controller, camera } = this.renderer;
+    const half = Math.tan((camera.fov * Math.PI) / 360);
+    return {
+      pitch: (v) => controller.pitchFor(v),
+      ground: (x, z) => Math.max(0, this.world.ground.h(x, z)),
+      half,
+      wide: half * camera.aspect,
+    };
+  }
+
+  /** What the card about one of them says now, or null with none about. */
+  sillyNow(): SillyNow | null {
+    const w = this.world;
+    return sillyNow(w.disasters, w.displayTick, (id) => dishOf(w.civics.get(id)?.def), this.lightsCost());
+  }
+
+  /** What an hour with the lights out costs (the sim's `lightsCost`). */
+  lightsCost(): number {
+    return Math.max(10, Math.round(this.world.stats.population * SILLY.lights.perResident));
+  }
+
+  /** Every window and street lamp out, or on again: a flying saucer finds nothing to look at in the dark. */
+  setLightsOut(on: boolean): void {
+    void this.dispatch({ type: 'lightsOut', on }).then((r) => {
+      if (r.ok) this.audio?.play(on ? 'powerDown' : 'click');
+      else this.toast(r.reason, 'bad');
+    });
+  }
+
+  /** The one that is here as it is drawn, or, in the moment before it first is, about where it stands. */
+  private sillySeen(): Watched | null {
+    const drawn = this.renderer.silly.watched;
+    if (drawn) return drawn;
+    const now = this.sillyNow();
+    if (!now || now.coming) return null;
+    const { x, z } = now.at;
+    return { x, y: this.world.ground.h(x, z) + 25, z, tall: 50, across: 45, a: null };
+  }
+
+  /** The card's "Watch it": fly to it and stay with it, or stop. */
+  toggleSillyFollow(): void {
+    const c = this.renderer.controller;
+    if (this.sillyFollow.on) this.sillyFollow.stop();
+    else {
+      const now = this.sillyNow();
+      const seen = this.sillySeen();
+      if (!seen || !now) return;
+      const over = ['.topbar', '.toolbar-wrap', '.phone-bar', '.silly-card']
+        .map((what) => document.querySelector(what)?.getBoundingClientRect())
+        .filter((r) => r !== undefined);
+      this.sillyFollow.free = freePart(window.innerWidth, window.innerHeight, over);
+      this.following = 0;
+      this.battleFollow.stop();
+      this.oneSheet('map');
+      c.setPose(this.sillyFollow.start(now.kind, seen, c.goal, this.sillyLens), false);
+      this.sillyFollow.sent(c.goal);
+    }
+    this.notify();
+  }
+
   /** Fly to a building or city building by id. */
   flyToId(id: number): void {
     const at = this.placeOf(id);
@@ -4132,6 +4224,14 @@ export class Game {
       if (view) {
         c.setPose(view, false);
         this.battleFollow.sent(c.goal);
+      } else this.notify();
+    }
+    if (this.sillyFollow.on) {
+      const c = this.renderer.controller;
+      const view = this.sillyFollow.aim(this.sillySeen(), c.goal, this.sillyLens, dt, prefersReducedMotion());
+      if (view) {
+        c.setPose(view, false);
+        this.sillyFollow.sent(c.goal);
       } else this.notify();
     }
     this.mates.frame(now);

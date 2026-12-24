@@ -47,9 +47,11 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * found its city on another map and be scored against the rest. In a room, too: the host's looks for the town
  * (`looks`, kept with the room), one page's paper for everybody (`paper`, `pneed`) and a quick reaction (`cheer`),
  * both only passed on; and `here` names what is being built.
- * 11: buildings put together in the builder, and paints. A building goes by its recipe, a few kilobytes of text, as a
- * model does (`mneed`, `mpart` with `kit`), in one part and with no name: a page on 10 wouldn't know one for what it
- * is. And a shared city's commands may be `setPaint`, for the city or a district, which it can't play.
+ * 11: buildings put together in the builder, paints, and silly disasters, which ship together as one version. A
+ * building goes by its recipe, a few kilobytes of text, as a model does (`mneed`, `mpart` with `kit`), in one part and
+ * with no name: a page on 10 wouldn't know one for what it is. A shared city's commands may be `setPaint`, for the
+ * city or a district, and `layBread` and `lightsOut`, for a giant duck or a flying saucer that comes to it: a page on
+ * 10 can play none of these and would come to another town.
  * 12: Step Inside, with mates (docs/plans/street-mates.md): friends down in the street (`st`) and the games they play
  * there (`sg`), passed on and never kept, in a shared city and round a city of a region somebody is visiting (`stin`,
  * `stwho`). A room keeps to 12; a region takes 5 to 12 (an older page visiting a city sees the game's own look, as it

@@ -13,7 +13,6 @@ const recipe: Recipe = {
     roof: 'slate',
     accent: 'brick',
     door: 'teal',
-    wood: 'larch',
     awning: 'red',
     sign: 'yellow',
   },
@@ -22,16 +21,16 @@ const recipe: Recipe = {
     { p: 'ground', at: [-1.5, 0, -5.9], o: { w: 1.25, d: 4.25, of: 'paving', layer: 1 } },
     { p: 'hedge', at: [1.75, 0, -7.55], o: { w: 4, d: 0.75, h: 0.75 } },
 
-    // Three rooms, one on another.
+    // Three rooms, one on another (none of bare wood, which keeps its colour in every paint).
     { p: 'block', at: [0, 0, 0.25], o: { w: 6.25, d: 7.75, h: 3, skin: 'wall_alt', top: 'paving' } },
     { p: 'band', at: [0, 2.8, 0.25], o: { w: 6.25, d: 7.75, style: 'cornice', h: 0.35, out: 0.2 } },
     { p: 'block', at: [-0.65, 3, -0.4], o: { w: 5, d: 5.75, h: 2.75, top: 'paving' } },
     { p: 'band', at: [-0.65, 5.55, -0.4], o: { w: 5, d: 5.75, style: 'cornice', h: 0.35, out: 0.2 } },
-    { p: 'block', at: [-0.15, 5.75, 0], o: { w: 3.75, d: 3.75, h: 1.75, skin: 'wood' } },
+    { p: 'block', at: [-0.15, 5.75, 0], o: { w: 3.75, d: 3.75, h: 1.75, skin: 'wall_alt' } },
     {
       p: 'house_roof',
       at: [-0.15, 7.5, 0],
-      o: { w: 3.75, d: 3.75, rise: 2.25, eave: 0.35, courses: 2, ends: 'wood' },
+      o: { w: 3.75, d: 3.75, rise: 2.25, eave: 0.35, courses: 2, ends: 'wall_alt' },
     },
 
     // The front.

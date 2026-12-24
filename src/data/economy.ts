@@ -204,6 +204,8 @@ export const LEDGER_LABELS: Record<string, string> = {
   clubBacking: 'Backing the city’s team',
   beaches: 'Beaches',
   moorings: 'Marina moorings',
+  bread: 'Bread for a giant duck',
+  lightsOut: 'Shops shut with the lights out',
 };
 
 export function ledgerLabel(key: string): string {

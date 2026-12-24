@@ -40,6 +40,7 @@ import { loadProfile, regionRejoin, storedProfile } from './client/profile';
 import { askName } from './ui/JoinPrompt';
 import { PANELS, SCREENS, WAR } from './ui/parts';
 import { FESTIVALS, FestivalShow } from './render/festivalShow';
+import { SILLY_PICTURE, SillyShow } from './render/sillyShow';
 import { WAR_PICTURE } from './render/warScene';
 import { WORDS } from './client/paperType';
 import { menuSubFromHistory } from './ui/Shell';
@@ -83,7 +84,7 @@ const REST_AFTER = 1_200;
 /** Everything a city may want later, in the order it is likely to: nobody should ever wait for any of it. */
 async function bringTheRest(): Promise<void> {
   await new Promise((done) => setTimeout(done, REST_AFTER));
-  for (const part of [PANELS, SCREENS, FESTIVALS, WORDS]) await part.load();
+  for (const part of [PANELS, SCREENS, FESTIVALS, SILLY_PICTURE, WORDS]) await part.load();
 }
 
 /**
@@ -482,6 +483,7 @@ async function boot(): Promise<void> {
       ? [SCREENS]
       : []),
     ...(!atMenu && FestivalShow.on(world) ? [FESTIVALS] : []),
+    ...(!atMenu && SillyShow.on(world) ? [SILLY_PICTURE] : []),
     ...(editing ? [PANELS] : []),
   ];
   for (const part of now) void part.load();

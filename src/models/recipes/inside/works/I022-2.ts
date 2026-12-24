@@ -125,7 +125,7 @@ export const printer = piece({
             says: [
               [
                 'Ting. A cup. It took four hours.',
-                'Hold it with both hands. It’s 0.3 % air.',
+                'Hold it with both hands. It’s 0.3% air.',
                 'You can see the layers. That’s where the tea gets out.',
                 'That one’s a first try. It’s inside out.',
               ][i]!,

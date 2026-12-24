@@ -152,11 +152,31 @@ describe('a friend’s city in a town’s place', () => {
     expect(rows(ada)).not.toContain('sell power');
     sam.sim.dispatch({ type: 'setDeal', neighbour: n.id, resource: 'power', direction: 'buy', amount: 0 });
     expect(rows(sam)).toEqual([]);
-    // And a friend's deal isn't the city's to change.
+  });
+
+  it('can end a friend’s deal only once the city is out of the region', async () => {
+    const ada = player('Ada');
+    const sam = player('Sam');
+    await meet(newRoom('RGNABE'), [ada, sam]);
+    const n = sam.sim.state.region.neighbours.find((x) => x.player)!;
+    sam.sim.dispatch({ type: 'setDeal', neighbour: n.id, resource: 'power', direction: 'buy', amount: 40 });
+    await everyoneReports([sam, ada]);
     const at = ada.sim.state.region.neighbours.find((x) => x.player)!;
     at.player!.offers.buy.power = 100;
-    ada.sim.dispatch({ type: 'setDeal', neighbour: at.id, resource: 'power', direction: 'sell', amount: 0 });
+    const set = (amount: number) =>
+      ada.sim.dispatch({ type: 'setDeal', neighbour: at.id, resource: 'power', direction: 'sell', amount });
+    // A deal of Ada's own stands beside his, and ends first.
+    set(20);
+    expect(dealsOf(ada)).toEqual(['theirs: sell 40 power, Samton', 'own: sell 20 power, Samton']);
+    set(0);
     expect(dealsOf(ada)).toEqual(['theirs: sell 40 power, Samton']);
+    // In the region his is back with the next news; out of it, it is over.
+    set(0);
+    await everyoneReports([sam, ada]);
+    expect(dealsOf(ada)).toEqual(['theirs: sell 40 power, Samton']);
+    await ada.link!.leave();
+    set(0);
+    expect(dealsOf(ada)).toEqual([]);
   });
 });
 

@@ -363,6 +363,27 @@ function NeighbourCard({ n }: { n: N }) {
             {amount(d.resource, d.delivered)} went through in the last hour,{' '}
             {formatMoney(d.delivered * REGION.playerPrice[d.resource])}/month{' '}
             {d.direction === 'sell' ? 'earned' : 'paid'}.
+            {/* Out of the region there's nobody else to end it. */}
+            {!game.region && (
+              <>
+                {' '}
+                <button
+                  class="btn small"
+                  data-testid={`remote-deal-${n.id}-${d.direction}-${d.resource}-end`}
+                  onClick={() =>
+                    void game.dispatch({
+                      type: 'setDeal',
+                      neighbour: n.id,
+                      resource: d.resource,
+                      direction: d.direction,
+                      amount: 0,
+                    })
+                  }
+                >
+                  End
+                </button>
+              </>
+            )}
           </p>
         ))}
       {dealRows(n, game.world.stats.region.deals).map((o) => (

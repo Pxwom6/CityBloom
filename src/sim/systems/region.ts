@@ -496,12 +496,17 @@ export function setDeal(
   if (!DEAL_RESOURCES.includes(resource)) return { ok: false, reason: 'Nothing to trade there' };
   const cap = capacity(sim, n, resource, direction);
   const deals = sim.state.region.deals;
-  // (A friend's own deal is theirs to change or end.)
-  const i = deals.findIndex(
-    (d) => !d.remote && d.neighbour === n.id && d.resource === resource && d.direction === direction,
-  );
+  const at = (remote: boolean) =>
+    deals.findIndex(
+      (d) =>
+        !!d.remote === remote && d.neighbour === n.id && d.resource === resource && d.direction === direction,
+    );
+  // (A friend's own deal is theirs to change.)
+  const i = at(false);
   if (!(amount > 0)) {
-    if (i >= 0 && apply) deals.splice(i, 1);
+    // Theirs may be ended too: in the region it is back with the next news, and out of it nobody else can.
+    const end = i >= 0 ? i : at(true);
+    if (end >= 0 && apply) deals.splice(end, 1);
     return { ok: true };
   }
   // A town held by another (M39, scenarios) trades with nobody until it is freed.

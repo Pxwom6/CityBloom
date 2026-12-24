@@ -734,7 +734,7 @@ const room: RoomRecipe = {
     { p: 'in_r023_3_cushion', at: [1.15, 0.25, -0.25], deg: 180, o: { skin: 'sunflower' } },
     { p: 'in_r023_3_cushion', at: [0.35, 0.25, 1.78], o: { skin: 'plum' } },
     { p: 'in_r023_3_cushion', at: [1.15, 0.25, 1.78], o: { skin: 'tomato' } },
-    { p: 'in_r023_3_lantern', at: [0.75, 0, 0.75], o: { r: 0.3, drop: 0.7, skin: 'milk' } },
+    { p: 'in_r023_3_lantern', at: [0.75, 0, 0.75], o: { r: 0.26, drop: 0.4, skin: 'milk' } },
     { p: 'in_r023_3_lantern', at: [2.95, 0, 2.2], o: { r: 0.2, drop: 0.55, skin: 'tomato' } },
     { p: 'in_r023_3_lantern', at: [3.35, 0, 1.7], o: { r: 0.16, drop: 0.95, skin: 'tomato' } },
     { p: 'in_r023_3_bonsai', at: [3.1, 0.25, 2.35], deg: 10, o: { s: 1.2 } },

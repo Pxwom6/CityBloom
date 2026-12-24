@@ -330,7 +330,7 @@ export const cupboard = piece({
         ];
         for (const [q, x, z, s] of out)
           show(m, [x * 0.8, 0.6, -d], () =>
-            m.at({ at: [x, 0.02, z], deg: x * 90, scale: s }, () => good(m, q, 1)),
+            m.at({ at: [x * 1.25, 0.02, z], deg: x * 90, scale: s * 1.55 }, () => good(m, q, 1)),
           );
       },
     );
@@ -412,7 +412,7 @@ const room: RoomRecipe = {
     { p: 'in_r022_3_frame', wall: ['back', -1.55, 1.65], o: { w: 2.5, h: 1.6, skin: 'tomato' } },
     { p: 'in_r022_3_cupboard', wall: ['back', 2.05], o: { w: 2.7 } },
     { p: 'in_counter', wall: ['left', -1.2], o: { w: 2.2, skin: 'snow', top: 'snow', has: 'both' } },
-    { p: 'in_r022_3_orange', at: [0.25, 0, 0.55] },
+    { p: 'in_r022_3_orange', at: [-0.35, 0, 0.55] },
     { p: 'in_r022_3_chair', at: [1.95, 0, 0.85], deg: 25 },
     { p: 'in_r022_3_cat', at: [2.95, 0, 0.55], deg: 0 },
     { p: 'in_floor_lamp', at: [3.4, 0, 2.1], o: { kind: 'arc', skin: 'tomato' } },

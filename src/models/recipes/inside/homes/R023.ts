@@ -805,6 +805,62 @@ export const chandelier = piece({
   },
 });
 
+/** Torches, for storming one's own kitchen. */
+export const torch = piece({
+  id: 'in_r023_torch',
+  name: 'Torch on the wall',
+  shelf: 'lights',
+  zero: 'wall',
+  solid: 'none',
+  params: {},
+  build(_o, m) {
+    m.part(
+      'iron',
+      (t) => {
+        soft(t, -0.06, 0.06, -0.2, 0.12, -0.03, 0, 0.01);
+        pipe(t, [v(0, -0.1, -0.02), v(0, -0.12, -0.16)], 0.018, 5);
+        hoop(t, 0, 0.03, -0.17, 0.06, 0.014, 10, 4);
+      },
+      shiny,
+    );
+    m.part('walnut', (t) => pipe(t, [v(0, -0.32, -0.12), v(0, 0.16, -0.2)], [0.03, 0.052], 8), {
+      gloss: 0.3,
+    });
+    m.toy(
+      {
+        name: 'torch',
+        dusk: true,
+        sound: 'match',
+        says: [
+          'For storming castles. Mostly it’s for finding slippers.',
+          'Do not pull. It opens the airing cupboard.',
+        ],
+      },
+      () => {
+        for (const [x, s, r, c] of [
+          [0, 1.2, 1, 'flame'],
+          [0.03, 0.75, 1.5, 'lemon'],
+        ] as const)
+          m.move({ k: 'flicker', at: [x, 0.15, -0.21], by: 0.2, rate: r }, () =>
+            m.part(
+              c,
+              (t) =>
+                lathe(
+                  t,
+                  [p(0, 0.14), p(0.07 * s, 0.23), p(0.04 * s, 0.14 + 0.2 * s), p(0, 0.14 + 0.32 * s)],
+                  9,
+                  x,
+                  -0.21 - (c === 'lemon' ? 0.04 : 0),
+                ),
+              { glow: 1, casts: false },
+            ),
+          );
+        m.lamp([0, 0.45, -0.35], 'flame', 1.3, 4.6);
+      },
+    );
+  },
+});
+
 /** The pocket castle: all the trimmings, and it's bin day. */
 const room: RoomRecipe = {
   v: 1,
@@ -813,6 +869,7 @@ const room: RoomRecipe = {
   w: 9.4,
   d: 6.6,
   h: 3.4,
+  dim: 0.35,
   floor: 'stone',
   paper: 'brick',
   paint: { floor: 'mauve', floor2: 'lilac', wood: 'walnut', wall: 'stone', trim: 'cream2' },
@@ -827,7 +884,9 @@ const room: RoomRecipe = {
   pieces: [
     { p: 'in_r023_thrones', wall: ['back', 0], o: { carpet: 'tomato' } },
     { p: 'in_r023_shields', wall: ['back', -0.05, 2.75], o: { of: 3, apart: 0.95 } },
-    { p: 'in_r023_chandelier', at: [0, 0, -0.35], o: { r: 0.8, drop: 0.7 } },
+    { p: 'in_r023_chandelier', at: [-2.95, 0, -1.2], o: { r: 0.6, drop: 0.45 } },
+    { p: 'in_r023_torch', wall: ['back', -1.95, 2.35] },
+    { p: 'in_r023_torch', wall: ['back', 1.85, 2.35] },
     { p: 'in_r023_armour', at: [2.55, 0, 2.6], deg: 12, o: { plume: 'tomato' } },
     { p: 'in_r023_dragon', at: [3.65, 0, 1.75], deg: 30 },
     { p: 'in_counter', wall: ['left', -1.5], o: { w: 2, skin: 'one', has: 'both' } },

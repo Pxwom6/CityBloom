@@ -598,6 +598,96 @@ export const urn = piece({
   },
 });
 
+/** An eternal flame. It is off on Tuesdays. */
+export const brazier = piece({
+  id: 'in_r021_flame',
+  name: 'Eternal flame',
+  shelf: 'lights',
+  zero: 'middle',
+  solid: 'own',
+  params: { h: size('Height', 1.25, 0.5, 1.8, 0.05) },
+  build(o, m) {
+    m.solidRound(0, 0, 0.16, o.h);
+    m.part(
+      'gold',
+      (t) => {
+        for (let i = 0; i < 3; i++) {
+          const a = i * 2.094 + 0.5;
+          pipe(
+            t,
+            bend(
+              [cos(a) * 0.2, 0, sin(a) * 0.2],
+              [cos(a) * 0.02, o.h * 0.55, sin(a) * 0.02],
+              [cos(a) * 0.17, o.h, sin(a) * 0.17],
+              6,
+            ),
+            0.018,
+            5,
+          );
+        }
+        hoop(t, 0, o.h * 0.45, 0, 0.07, 0.014, 12, 4);
+        lathe(
+          t,
+          [
+            p(0, o.h - 0.06),
+            p(0.14, o.h - 0.04),
+            p(0.26, o.h + 0.07),
+            p(0.27, o.h + 0.09),
+            p(0.24, o.h + 0.085),
+            p(0, o.h + 0.03),
+          ],
+          18,
+        );
+      },
+      shiny,
+    );
+    m.part('coal', (t) => {
+      for (let i = 0; i < 7; i++)
+        ball(t, i ? cos(i * 1.05) * 0.13 : 0, o.h + 0.07, i ? sin(i * 1.05) * 0.13 : 0, 0.05, 0.8, 5, 3);
+    });
+    m.toy(
+      {
+        name: 'eternal flame',
+        dusk: true,
+        sound: 'fire',
+        says: [
+          'Eternal. Except Tuesdays.',
+          'It has burned for a thousand years. We relight it at six.',
+          'Marshmallow?',
+        ],
+      },
+      () => {
+        for (const [x, z, s, r, c] of [
+          [0, 0, 1.25, 1, 'flame'],
+          [-0.09, 0.03, 0.8, 1.4, 'flame'],
+          [0.09, -0.03, 0.85, 1.2, 'flame'],
+          [0, -0.07, 0.75, 1.7, 'lemon'],
+        ] as const)
+          m.move({ k: 'flicker', at: [x, o.h + 0.07, z], by: 0.2, rate: r }, () =>
+            m.part(
+              c,
+              (t) =>
+                lathe(
+                  t,
+                  [
+                    p(0, o.h + 0.06),
+                    p(0.075 * s, o.h + 0.15),
+                    p(0.045 * s, o.h + 0.26 * s),
+                    p(0, o.h + 0.42 * s),
+                  ],
+                  9,
+                  x,
+                  z,
+                ),
+              { glow: 1, casts: false },
+            ),
+          );
+        m.lamp([0, o.h + 0.7, 0.05], 'flame', 1.5, 5.5);
+      },
+    );
+  },
+});
+
 /** The garden temple: worship is at seven, with bubbles. */
 const room: RoomRecipe = {
   v: 1,
@@ -606,6 +696,7 @@ const room: RoomRecipe = {
   w: 8,
   d: 6.2,
   h: 3.1,
+  dim: 0.4,
   floor: 'check',
   paper: 'plain',
   paint: { floor: 'snow', floor2: 'mintice', wood: 'larch', wall: 'mint', trim: 'snow' },
@@ -625,6 +716,8 @@ const room: RoomRecipe = {
     { p: 'in_r021_pillar', at: [-3.4, 0, 0.65], o: { is: 'a pillar', h: 1.15 } },
     { p: 'in_cat', at: [-3.4, 1.15, 0.65], deg: 35, o: { pose: 'sitting', skin: 'snow' } },
     { p: 'in_counter', wall: ['left', -1.3], o: { w: 1.9, skin: 'snow', top: 'verdigris', has: 'both' } },
+    { p: 'in_r021_flame', at: [1.95, 0, 1.4] },
+    { p: 'in_r021_flame', at: [-1.95, 0, 1.4] },
     { p: 'in_r021_statue', at: [-1.65, 0, -0.15], deg: 20 },
     { p: 'in_r021_urn', at: [0.95, 0, 0.55], o: { s: 0.9 } },
     { p: 'in_r021_urn', at: [3.5, 0, 2.6], o: { s: 1.2 } },

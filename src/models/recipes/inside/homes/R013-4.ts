@@ -6,13 +6,18 @@ import {
   board,
   box,
   cos,
+  facing,
   hoop,
+  lathe,
   pipe,
+  p,
+  rad,
   round,
   sin,
   soft,
   star,
   v,
+  type V3,
 } from '../../../../inside/shapes';
 import { good } from '../../../kit/shelves/insideGoods';
 import { cup, candle } from '../../../kit/shelves/insideHome';
@@ -546,19 +551,206 @@ export const bicycle = piece({
   },
 });
 
+/** The good tiles: a windmill that took somebody nine years, and it still goes round. */
+export const tiles = piece({
+  id: 'in_r013_4_tiles',
+  name: 'Windmill in blue tiles',
+  shelf: 'walls',
+  zero: 'wall',
+  solid: 'none',
+  params: {},
+  build(_o, m) {
+    const s = 0.23;
+    m.part(
+      'denim',
+      (t) => box(t, -s * 2.5 - 0.03, s * 2.5 + 0.03, -s * 2 - 0.03, s * 2 + 0.03, -0.02, 0, ['z+']),
+      flat,
+    );
+    m.part(
+      'snow',
+      (t) => {
+        for (let i = 0; i < 5; i++)
+          for (let j = 0; j < 4; j++)
+            soft(
+              t,
+              (i - 2.5) * s + 0.006,
+              (i - 1.5) * s - 0.006,
+              (j - 2) * s + 0.006,
+              (j - 1) * s - 0.006,
+              -0.035,
+              -0.015,
+              0.006,
+            );
+      },
+      { gloss: 1 },
+    );
+    m.part(
+      'denim',
+      (t) => {
+        for (const [i, j] of [
+          [0, 0],
+          [4, 0],
+          [0, 3],
+          [4, 3],
+          [0, 1],
+          [4, 2],
+        ] as const)
+          board(t, flower(4, 0.06, (i - 2) * s, (j - 1.5) * s), -0.041, 0.006);
+        board(t, [p(-0.15, -0.36), p(0.15, -0.36), p(0.1, 0.06), p(-0.1, 0.06)], -0.043, 0.008);
+        board(t, [p(-0.11, 0.07), p(0.11, 0.07), p(0.05, 0.17), p(-0.05, 0.17)], -0.043, 0.008);
+        board(t, [p(-0.45, -0.4), p(0.45, -0.4), p(0.42, -0.36), p(-0.42, -0.36)], -0.043, 0.008);
+      },
+      flat,
+    );
+    m.part(
+      'snow',
+      (t) => {
+        board(t, [p(-0.035, -0.36), p(0.035, -0.36), p(0.035, -0.24), p(-0.035, -0.24)], -0.048, 0.006);
+        board(t, round(8, 0.03, 0, -0.1), -0.048, 0.006);
+      },
+      flat,
+    );
+    m.toy(
+      {
+        name: 'tile windmill',
+        on: true,
+        sound: 'creak',
+        says: [
+          'Nine years. He ran out of blue in the last week.',
+          'It grinds nothing, beautifully.',
+          'One tile’s a fake. We don’t talk about the tile.',
+        ],
+      },
+      () =>
+        m.move({ k: 'spin', axis: [0, 0, 1], at: [0, 0.08, 0], rate: 0.08 }, () =>
+          m.part(
+            'denim-',
+            (t) => {
+              for (let i = 0; i < 4; i++) {
+                const a = rad(i * 90 + 20);
+                const [c, n] = [cos(a), sin(a)];
+                const q = (u: number, w: number) => p(c * u - n * w, 0.08 + n * u + c * w);
+                board(
+                  t,
+                  [q(0, -0.012), q(0.36, -0.012), q(0.36, 0.075), q(0.08, 0.06), q(0.07, 0.012), q(0, 0.012)],
+                  -0.056,
+                  0.008,
+                );
+              }
+              board(t, round(9, 0.03, 0, 0.08), -0.064, 0.01);
+            },
+            flat,
+          ),
+        ),
+    );
+  },
+});
+
+/** Tulips. In 1637 this lot would have bought the house. */
+export const tulips = piece({
+  id: 'in_r013_4_tulips',
+  name: 'Tulips, a great many',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'own',
+  params: {},
+  build(_o, m) {
+    m.solid(-0.62, 0.62, -0.2, 0.2, 0.5);
+    m.part('larch', (t) => soft(t, -0.62, 0.62, 0, 0.09, -0.2, 0.2, 0.012), { gloss: 0.3 });
+    m.toy(
+      {
+        name: 'tulips',
+        kind: 'once',
+        secs: 2.4,
+        sound: 'swish',
+        says: [
+          'In 1637 the yellow ones would have bought the house.',
+          'Smell of nothing at all. Lovely.',
+          'Sold! To the goat with the wheelbarrow.',
+        ],
+      },
+      () => {
+        for (const [b, c] of [
+          [-0.4, 'tomato'],
+          [0, 'sunflower'],
+          [0.4, 'plum'],
+        ] as const) {
+          m.part(
+            'steel',
+            (t) => {
+              lathe(
+                t,
+                [p(0, 0.1), p(0.12, 0.1), p(0.16, 0.38), p(0.17, 0.39), p(0.15, 0.39), p(0, 0.34)],
+                14,
+                b,
+                0,
+              );
+            },
+            shiny,
+          );
+          m.move({ k: 'swing', axis: [0, 0, 1], at: [b, 0.35, 0], by: 0.09, every: 0.8 + b * 0.2 }, () => {
+            const at = (i: number): V3 =>
+              v(b + (i ? cos(i * 1.05) * 0.17 : 0), 0.78 + (i % 3) * 0.06, i ? sin(i * 1.05) * 0.15 : 0);
+            m.part('leaf', (t) => {
+              for (let i = 0; i < 7; i++) {
+                const q = at(i);
+                pipe(t, [v(b + (q[0] - b) * 0.4, 0.34, q[2] * 0.4), q], 0.011, 4);
+                if (i % 2)
+                  facing(
+                    t,
+                    [
+                      v(b + (q[0] - b) * 0.5, 0.36, q[2] * 0.5),
+                      v(b + (q[0] - b) * 1.5 + 0.03, 0.56, q[2] * 1.4),
+                      v(b + (q[0] - b) * 1.7, 0.72, q[2] * 1.7),
+                      v(b + (q[0] - b) * 1.4 - 0.03, 0.54, q[2] * 1.5),
+                    ],
+                    [q[0] - b, 0.6, q[2] - 0.2],
+                  );
+              }
+            });
+            m.part(
+              c,
+              (t) => {
+                for (let i = 0; i < 7; i++) {
+                  const [x, y, z] = at(i);
+                  lathe(
+                    t,
+                    [
+                      p(0, y - 0.01),
+                      p(0.05, y + 0.02),
+                      p(0.058, y + 0.07),
+                      p(0.036, y + 0.13),
+                      p(0, y + 0.1),
+                    ],
+                    7,
+                    x,
+                    z,
+                  );
+                }
+              },
+              { gloss: 0.5 },
+            );
+          });
+        }
+      },
+    );
+  },
+});
+
 /** The curly-gabled canal house: five metres across, so everything lives in the walls, and the walls take turns. */
 const room: RoomRecipe = {
   v: 1,
   id: 'R013-4',
   name: 'Curly-gabled canal house',
-  w: 5.2,
+  w: 4.9,
   d: 7.6,
   h: 3.3,
+  dim: 0.45,
   floor: 'check',
   paper: 'half',
   paint: { floor: 'snow', floor2: 'slate', wood: 'larch', wall: 'cream2', wall2: 'denim', trim: 'snow' },
   openings: [
-    { kind: 'door', wall: 'front', along: 1.35, w: 1.2, h: 2.4, glass: true, c: 'pine' },
+    { kind: 'door', wall: 'front', along: 1.3, w: 1.2, h: 2.4, glass: true, c: 'pine' },
     { kind: 'window', wall: 'front', along: -0.1, w: 1.15, h: 1.8, up: 0.8, bars: 'grid' },
     { kind: 'window', wall: 'front', along: -1.6, w: 1.15, h: 1.8, up: 0.8, bars: 'grid' },
     { kind: 'window', wall: 'left', along: -2.6, w: 1.1, h: 1.6, up: 1.05, bars: 'grid' },
@@ -569,9 +761,9 @@ const room: RoomRecipe = {
     { p: 'in_counter', wall: ['left', -2.6], o: { w: 1.9, skin: 'snow', has: 'both' } },
     { p: 'in_fridge', wall: ['right', 3.25], o: { skin: 'tomato' } },
     { p: 'in_r013_4_table', wall: ['left', 1.0, 0.78], o: { w: 1.4 } },
-    { p: 'in_stool', at: [2.1, 0, 0.0], o: { kind: 'wood', skin: 'tomato' } },
-    { p: 'in_stool', at: [1.15, 0, 1.0], o: { kind: 'wood', skin: 'sunflower' } },
-    { p: 'in_stool', at: [2.1, 0, 2.0], o: { kind: 'wood', skin: 'teal' } },
+    { p: 'in_stool', at: [1.9, 0, 0.05], o: { kind: 'wood', skin: 'tomato' } },
+    { p: 'in_stool', at: [0.95, 0, 1.0], o: { kind: 'wood', skin: 'sunflower' } },
+    { p: 'in_stool', at: [1.9, 0, 1.95], o: { kind: 'wood', skin: 'teal' } },
     { p: 'in_r013_4_bed', wall: ['left', 2.95, 0.42], o: { quilt: 'tomato' } },
     { p: 'in_r013_4_piano', wall: ['left', -0.75, 0.72], o: { skin: 'navy' } },
     { p: 'in_r013_4_hoist', at: [-0.3, 0, 2.3], deg: 14 },
@@ -582,11 +774,14 @@ const room: RoomRecipe = {
       o: { w: 1.4, l: 1.8, pattern: 'stripes', quilt: 'denim', head: 'round' },
     },
     { nook: 'bed', wall: ['back', 1.65] },
-    { nook: 'fond', at: [-1.9, 0, 0.25], deg: -90 },
-    { p: 'in_rug', at: [0.1, 0, -0.3], o: { w: 1.3, d: 2.6, kind: 'border', a: 'tomato', b: 'cream2' } },
-    { p: 'in_plant', at: [-2.15, 0, 1.75], o: { h: 1.1, kind: 9 } },
-    { p: 'in_doormat', at: [1.35, 0, -3.65] },
-    { nook: 'pet', at: [-0.2, 0.02, -0.9], deg: 20 },
+    { nook: 'fond', at: [0.2, 0, -2.15], deg: 0 },
+    { p: 'in_rug', at: [0.25, 0, -0.35], o: { w: 1.2, d: 2.4, kind: 'border', a: 'tomato', b: 'cream2' } },
+    { p: 'in_r013_4_tulips', at: [-2.05, 0, 1.05], deg: 90 },
+    { p: 'in_r013_4_tiles', wall: ['back', 1.72, 2.15] },
+    { p: 'in_pendant', at: [1.65, 0, 1.0], o: { kind: 'teacup', drop: 1.25, skin: 'denim', power: 1.4 } },
+    { p: 'in_pendant', at: [-0.3, 0, -1.1], o: { kind: 'teacup', drop: 0.75, skin: 'tomato', power: 1.2 } },
+    { p: 'in_doormat', at: [1.3, 0, -3.65] },
+    { nook: 'pet', at: [0.1, 0.02, -0.9], deg: 20 },
   ],
 };
 export default room;

@@ -105,6 +105,26 @@ describe('M44 the weekly challenge board', () => {
     expect(rows.map((r) => r.run)).toEqual([true, true, false]);
   });
 
+  it('gives the places of dropped and removed scores to new ones once a week is full', async () => {
+    const b = await boardAt({ perWeek: 4 });
+    const post = (name: string, points: number, k: string) =>
+      b.post(score({ name, score: points }), k, T) as { ok: boolean; id: number };
+    const dropped = [post('Kit', 9000, 'p1'), post('Sam', 8000, 'p2')];
+    b.setStatus(post('Lou', 7000, 'p3').id, 'remove');
+    post('Ada', 3000, 'p4');
+    for (const [k, d] of dropped.entries()) b.verdict({ id: d.id, ok: false }, `no${k}`, T);
+    expect(b.board(46, null).rows.map((r) => r.name)).toEqual(['Ada']);
+    // Each makes room, the removed one last, before anything on the board does.
+    expect(post('Bo', 100, 'p5').ok).toBe(true);
+    expect(post('Cy', 200, 'p6').ok).toBe(true);
+    expect(b.ownerRows(46).map((r) => r.name)).toEqual(['Lou', 'Ada', 'Cy', 'Bo']);
+    expect(post('Di', 300, 'p7').ok).toBe(true);
+    // Full of scores that are on the board: a new one has to beat the lowest.
+    expect(post('Ed', 100, 'p8')).toMatchObject({ ok: false, why: 'Not in this week’s top 500' });
+    expect(post('Fi', 150, 'p9').ok).toBe(true);
+    expect(b.board(46, null).rows.map((r) => r.name)).toEqual(['Ada', 'Di', 'Cy', 'Fi']);
+  });
+
   it('shows a group’s board among everyone’s', async () => {
     const b = await boardAt();
     b.post(score({ name: 'Kit', score: 4000 }), 'g1', T);

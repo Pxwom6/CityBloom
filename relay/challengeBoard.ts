@@ -12,9 +12,9 @@
  * the owner, who can put it back).
  *
  * What it keeps, and for how long (DECISIONS "M44"): this week's and last week's entries (at most 500 a
- * week, the lowest go first), each top-100 entry's run (gzipped, at most 256 kB of base64), the owner's
- * pins and word list. Older weeks are deleted on the next write and by a daily alarm. At most 5,000 rows
- * written a UTC day. Nothing names a player beyond the display name they chose; addresses are hashed with
+ * week: the dropped and removed make room first, then the lowest), each top-100 entry's run (gzipped, at
+ * most 256 kB of base64), the owner's pins and word list. Older weeks are deleted on the next write and by
+ * a daily alarm. At most 5,000 rows written a UTC day. Nothing names a player beyond the display name they chose; addresses are hashed with
  * a salt that lives in memory only, and forgotten with it.
  */
 import { LazyTables, KV, type Sql } from './sqlStore';
@@ -278,12 +278,15 @@ export class ChallengeBoard extends LazyTables {
     const count =
       this.read<{ n: number }>('SELECT count(*) AS n FROM entries WHERE week = ?', week)[0]?.n ?? 0;
     if (!mine && count >= this.limits.perWeek) {
-      const lowest = this.read<{ id: number; score: number }>(
-        'SELECT id, score FROM entries WHERE week = ? ORDER BY score ASC, at DESC LIMIT 1',
+      // Full: one that isn't on the board makes room first (dropped, then removed), and after those the
+      // lowest there, if this one beats it.
+      const last = this.read<{ id: number; score: number; status: EntryStatus }>(
+        "SELECT id, score, status FROM entries WHERE week = ? ORDER BY status = 'dropped' DESC, status = 'removed' DESC, score ASC, at DESC LIMIT 1",
         week,
       )[0];
-      if (lowest && lowest.score >= score) return bad('Not in this week’s top 500', 200);
-      if (lowest) this.write('DELETE FROM entries WHERE id = ?', lowest.id);
+      if (last && SHOWN.includes(last.status) && last.score >= score)
+        return bad('Not in this week’s top 500', 200);
+      if (last) this.write('DELETE FROM entries WHERE id = ?', last.id);
     }
     if (mine)
       this.write(

@@ -224,11 +224,12 @@ function unseen(parts: KitPart[]): KitPart[] {
   const all = parts.map((p) => bounds(p.tris));
   // (Not a stand-in for a piece seen from far off: it isn't there in the other versions.)
   const blocks = parts.flatMap((p, i) =>
-    p.on === undefined && isBox(p.tris, all[i]!) ? [{ i, b: all[i]! }] : [],
+    p.on === undefined && !p.turn && isBox(p.tris, all[i]!) ? [{ i, b: all[i]! }] : [],
   );
   const out: KitPart[] = [];
   parts.forEach((p, i) => {
-    if (blocks.some((b) => b.i === i)) return void out.push(p);
+    // (What turns shows every side of itself in time, and hides nothing for long.)
+    if (p.turn || blocks.some((b) => b.i === i)) return void out.push(p);
     const near = blocks.filter(
       ({ b }) =>
         b.x0 < all[i]!.x1 + 0.1 &&

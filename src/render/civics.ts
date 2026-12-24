@@ -7,6 +7,13 @@ import type { ModelData } from './assets/builder';
 import type { BakedModel } from '../models/baked';
 import { buildingYaw } from './buildings';
 import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
+import type { Running } from './turning';
+
+/** Does a site work? Not while it is being built, repaired or stands in water, nor without a road to it. */
+function runs(c: CivicData): Running {
+  const on = c.stage === undefined && c.damage <= 0 && !c.flooded && c.access;
+  return { power: on, wind: on };
+}
 
 /** Civic buildings are merged per chunk of this many metres: drawn at every distance, near, far, skyline. */
 const CHUNKS: [number, number, number, number] = [512, 128, 128, 512];
@@ -23,6 +30,8 @@ export class CivicRenderer {
   readonly chunks: LodChunks;
   /** What each civic's model depends on; unchanged means no rebuild. */
   private looks = new Map<number, string>();
+  /** The first of its rows in the table of what turns, for each with something that does. */
+  private rows = new Map<number, number>();
   /** Those whose model isn't whole yet (`ModelData.waiting`). */
   private waiting = new Set<number>();
   /**
@@ -33,7 +42,7 @@ export class CivicRenderer {
 
   constructor(
     private world: ClientWorld,
-    materials: LodMaterials,
+    private materials: LodMaterials,
   ) {
     // Civic chunks rebuild as soon as they change (they change rarely, and a placed building
     // should appear at once).
@@ -90,6 +99,7 @@ export class CivicRenderer {
       look: false,
       seed: c.id,
       reach: def ? Math.hypot(def.w, def.d) / 2 + 2 : 30,
+      row0: this.rows.get(id),
       foot: this.world.civicFoot(c),
     };
   }
@@ -100,17 +110,37 @@ export class CivicRenderer {
       this.heights.delete(id);
       this.looks.delete(id);
       this.waiting.delete(id);
+      this.turn(id, null, null);
       this.chunks.set(id, null);
       return;
     }
     const look = this.look(c);
-    if (this.looks.get(id) === look) return;
+    if (this.looks.get(id) === look) {
+      const row = this.rows.get(id);
+      if (row) this.materials.turning?.table.run(row, runs(c));
+      return;
+    }
     this.looks.set(id, look);
     const model = this.model(c);
+    this.turn(id, c, model);
     this.heights.set(id, model.height);
     if (model.waiting) this.waiting.add(id);
     else this.waiting.delete(id);
     this.chunks.set(id, c);
+  }
+
+  /** Rows of its own for what turns on a site, where it stands now; or its old ones given back. */
+  private turn(id: number, c: CivicData | null, m: ModelData | null): void {
+    const table = this.materials.turning?.table;
+    if (!table) return;
+    const was = this.rows.get(id);
+    const row =
+      c && m?.turns
+        ? table.take(m.turns, { x: c.x, y: c.y, z: c.z, yaw: buildingYaw(c), seed: ~c.id }, runs(c))
+        : 0;
+    if (was) table.drop(was);
+    if (row) this.rows.set(id, row);
+    else this.rows.delete(id);
   }
 
   /**

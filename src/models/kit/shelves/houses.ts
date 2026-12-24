@@ -22,6 +22,7 @@ import {
   type V3,
 } from '../geometry';
 import { frame, opening, pane, strip, TOPS, windowInto } from '../openings';
+import { turnsFor } from '../drawing';
 import { count, Maker, pick, piece, size, wallAndGround, yes } from '../piece';
 import { CORNERS, WALL_SKINS, WHICH, outline, pitch } from '../walls';
 
@@ -584,24 +585,27 @@ export const sails = piece({
         quad(t, f[i]!, f[j]!, g[j]!, g[i]!);
       }
     };
-    // All the cloth in one part: together it is large enough to stay on the skyline.
-    m.part('sail_cloth', o.cloth, (t) => {
-      for (let k = 0; k < o.n; k++)
-        slab(t, k, [o.r * 0.24, o.r * 0.97], [0.08, o.wide], [-0.62, -0.54], true);
-    });
-    const bars = Math.max(2, Math.round(o.r / 1.25));
-    for (let k = 0; k < o.n; k++) {
-      m.part('sail_pole', o.pole, (t) => slab(t, k, [0.1, o.r], [-0.13, 0.13], [-0.7, -0.5], false));
-      m.part('sail_bar', o.pole, (t) => {
-        for (let i = 0; i <= bars; i++) {
-          const u = o.r * (0.27 + (0.67 * i) / bars);
-          slab(t, k, [u - 0.07, u + 0.07], [0.05, o.wide], [-0.66, -0.5], true);
-        }
+    // They go round with the wind, against the clock for whoever stands in front.
+    m.turn({ at: [0, 0, 0], axis: [0, 0, 1], by: 'wind', rate: turnsFor(o.r, 2.5) }, () => {
+      // All the cloth in one part: together it is large enough to stay on the skyline.
+      m.part('sail_cloth', o.cloth, (t) => {
+        for (let k = 0; k < o.n; k++)
+          slab(t, k, [o.r * 0.24, o.r * 0.97], [0.08, o.wide], [-0.62, -0.54], true);
       });
-    }
-    m.part('sail_hub', o.pole, (t) => {
-      const ring = (r: number, z: number) => ngon(6, r).map(([x, y]) => [x, y, z] as V3);
-      loft(t, [ring(0.36, 0), ring(0.36, -0.78), [[0, 0, -1.02]]]);
+      const bars = Math.max(2, Math.round(o.r / 1.25));
+      for (let k = 0; k < o.n; k++) {
+        m.part('sail_pole', o.pole, (t) => slab(t, k, [0.1, o.r], [-0.13, 0.13], [-0.7, -0.5], false));
+        m.part('sail_bar', o.pole, (t) => {
+          for (let i = 0; i <= bars; i++) {
+            const u = o.r * (0.27 + (0.67 * i) / bars);
+            slab(t, k, [u - 0.07, u + 0.07], [0.05, o.wide], [-0.66, -0.5], true);
+          }
+        });
+      }
+      m.part('sail_hub', o.pole, (t) => {
+        const ring = (r: number, z: number) => ngon(6, r).map(([x, y]) => [x, y, z] as V3);
+        loft(t, [ring(0.36, 0), ring(0.36, -0.78), [[0, 0, -1.02]]]);
+      });
     });
   },
   host() {
@@ -1435,15 +1439,18 @@ export const pennant = piece({
   },
   build(o, m) {
     m.part('flag_pole', 'trim', (t) => box(t, -0.07, 0.07, 0, o.h, -0.07, 0.07, ['y-']));
-    m.part('flag', o.skin, (t) => {
-      const [y0, y1] = [o.h - 0.75, o.h - 0.08];
-      const line: P2[] = [
-        [0.05, y0],
-        [0.05 + o.w, (y0 + y1) / 2],
-        [0.05, y1],
-      ];
-      prismZ(t, line, -0.05, 0.05, { skip: (a, b) => a[0] === 0.05 && b[0] === 0.05 });
-    });
+    // It flies whichever way the wind blows.
+    m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'vane', rate: 11, swing: 0.13, rest: 0 }, () =>
+      m.part('flag', o.skin, (t) => {
+        const [y0, y1] = [o.h - 0.75, o.h - 0.08];
+        const line: P2[] = [
+          [0.05, y0],
+          [0.05 + o.w, (y0 + y1) / 2],
+          [0.05, y1],
+        ];
+        prismZ(t, line, -0.05, 0.05, { skip: (a, b) => a[0] === 0.05 && b[0] === 0.05 });
+      }),
+    );
   },
 });
 

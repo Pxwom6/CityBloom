@@ -9,7 +9,7 @@ import { recipeGlb } from '../src/models/kit/glb';
 import type { Recipe } from '../src/models/kit/recipe';
 import { PIECES } from '../src/models/kit/pieces';
 import { buildRecipe } from '../src/models/kit/recipe';
-import { countsOf } from './kitCounts';
+import { ADDED, countsOf, withAdded } from './kitCounts';
 
 /**
  * The towers of flats: thirty-three of them, no two alike, no side of any left blank, on the lots of the
@@ -61,7 +61,7 @@ function facing(t: ArrayLike<number>, i: number): { x: number; z: number; y: num
 
 describe('the towers of flats', () => {
   it('are all there, each with an idea of its own', () => {
-    expect(towers.map((r) => r.id).sort()).toEqual(old);
+    expect(towers.map((r) => r.id).sort()).toEqual(withAdded(old, /^R2/));
     expect(new Set(towers.map((r) => r.name)).size).toBe(towers.length);
   });
 
@@ -69,7 +69,8 @@ describe('the towers of flats', () => {
     const total = { old: 0, new: 0 };
     const common = { old: 0, new: 0 };
     for (const r of towers) {
-      const was = counts(readFileSync(join(MODELS_DIR, `${r.id}.glb`)), `${r.id}.glb`);
+      const before = ADDED[r.id] ?? r.id;
+      const was = counts(readFileSync(join(MODELS_DIR, `${before}.glb`)), `${before}.glb`);
       const now = counts(recipeGlb(r), `${r.id}.glb`, r);
       expect({ w: now.lot.w, d: now.lot.d }, r.id).toEqual({ w: was.lot.w, d: was.lot.d });
       expect(now.sky, `${r.id} on the skyline`).toBeLessThanOrEqual(HEAVIER[r.id] ?? was.sky * MORE);

@@ -29,9 +29,14 @@ export function readSkylines(root = '.'): Record<string, number> {
   return JSON.parse(readFileSync(join(root, SKYLINES), 'utf8')) as Record<string, number>;
 }
 
-/** The most triangles a design may have on the skyline; 0 for one that takes no model's place. */
-export const skylineOf = (id: string, was: Record<string, number>): number =>
-  was[id] ? Math.max(SKYLINE_LEAST, Math.floor(was[id] * SKYLINE_SHARE)) : 0;
+/**
+ * The most triangles a design may have on the skyline: by the model it takes the place of, or, one more of a type than
+ * there were models, by that type's first (as `budgetFor` does close up); 0 for one of no type that had any.
+ */
+export const skylineOf = (id: string, was: Record<string, number>): number => {
+  const had = was[id] ?? was[id.replace(/-\d+$/, '')];
+  return had ? Math.max(SKYLINE_LEAST, Math.floor(had * SKYLINE_SHARE)) : 0;
+};
 
 export const keyOf = (bytes: Uint8Array): string =>
   createHash('sha256').update(bytes).digest('base64url').slice(0, 7);

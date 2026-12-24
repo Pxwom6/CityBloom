@@ -62,7 +62,10 @@ try {
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
     timeout: 120_000,
   });
-  if (!env.UI) await page.addStyleTag({ content: '#ui { visibility: hidden !important; }' });
+  if (!env.UI)
+    await page.addStyleTag({
+      content: '#ui, .street-labels, .people-tags { visibility: hidden !important; }',
+    });
   await page.evaluate((season) => {
     const g = window.__game;
     g.setSpeed(0);

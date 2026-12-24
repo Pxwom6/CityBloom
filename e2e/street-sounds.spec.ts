@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { buildTownViaApi, openGame, watchErrors } from './helpers';
+import { settings } from './ui';
 
 /** Step Inside: what is heard down in the street (src/audio/street*.ts, src/street/sound.ts, ear.ts). */
 
@@ -32,6 +33,8 @@ test('feet, a car, its horn and its doors are heard as the player goes, and noth
 }) => {
   test.setTimeout(300_000);
   const log = watchErrors(page);
+  // (The first visit's card has been read.)
+  await settings(page, { streetCard: true });
   await openGame(page);
   await buildTownViaApi(page);
   const sounds = () => page.evaluate(() => window.__game!.street.sounds());
@@ -48,8 +51,6 @@ test('feet, a car, its horn and its doors are heard as the player goes, and noth
     .poll(() => page.evaluate(() => window.__game!.street.now()?.phase), { timeout: 60_000 })
     .toBe('on');
 
-  // (The first time, a card says how; the street waits for it.)
-  await page.getByRole('button', { name: 'Off we go' }).click();
   await page.keyboard.down('KeyW');
   await expect
     .poll(async () => (await played('stepStone')) + (await played('stepGrass')), { timeout: 60_000 })

@@ -12,7 +12,7 @@ const recipe: Recipe = {
     wall: 'mint',
     wall_alt: 'sand',
     roof: 'slate',
-    accent: 'copper',
+    accent: 'crust',
     awning: 'red',
     sign: 'yellow',
     wood: 'oak',

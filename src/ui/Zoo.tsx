@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { CIVIC } from '../data/civic';
 import { defOn } from '../data/lands';
 import { ANIMAL, ANIMALS, ZOO, ZOO_NAMES, zooId, type AnimalId } from '../data/zoo';
@@ -101,7 +101,7 @@ export function shortName(id: string): string {
   const a = CIVIC.get(id)?.zoo?.animal;
   if (!a) return SHORT[id] ?? id;
   const { one, many } = ANIMAL.get(a)!;
-  return one[0]!.toUpperCase() + one.slice(1) + (many > 1 && a !== 'panda' ? 's' : '');
+  return one[0]!.toUpperCase() + one.slice(1) + (many > 1 ? 's' : '');
 }
 
 const WHY: Record<NonNullable<ZooDetails['why']>, string> = {
@@ -115,6 +115,11 @@ const WHY: Record<NonNullable<ZooDetails['why']>, string> = {
 export function ZooSection({ civicId, z, refund }: { civicId: number; z: ZooDetails; refund: number }) {
   const game = useGameUpdates(500);
   const [open, setOpen] = useState<'who' | 'name' | null>(null);
+  // What was opened is brought into sight: on a phone the sheet is short, and its list would open under the edge.
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) list.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
   const st = game.world.stats;
   const mine = (cmd: { animal?: AnimalId; name?: string }) => {
     setOpen(null);
@@ -153,7 +158,7 @@ export function ZooSection({ civicId, z, refund }: { civicId: number; z: ZooDeta
             </button>
           </div>
           {open === 'name' && (
-            <div class="zoo-names" data-testid="zoo-names">
+            <div class="zoo-names" data-testid="zoo-names" ref={list}>
               {ZOO_NAMES.map((n) => (
                 <button
                   key={n}
@@ -175,7 +180,7 @@ export function ZooSection({ civicId, z, refund }: { civicId: number; z: ZooDeta
             Somebody else can live here
           </button>
           {open === 'who' && (
-            <div class="zoo-who" data-testid="zoo-who">
+            <div class="zoo-who" data-testid="zoo-who" ref={list}>
               {ANIMALS.filter((a) => a !== info.id).map((a) => {
                 const d = CIVIC.get(zooId(a))!;
                 const locked = !st.unlockAll && st.peak < d.unlockPopulation;

@@ -406,7 +406,8 @@ export class ZooEffects {
       this.herd.add(animal, !p.near, b);
       if (o.sleep > 0.9 && p.near && dt >= 0) this.snore(p, o, b);
     }
-    if (p.near && life.shower) this.shower(p, life.shower);
+    // (Turned off at night: whoever is in the pool has gone to sleep.)
+    if (p.near && life.shower && hour > 6 && hour < 20) this.shower(p, life.shower);
     if (p.dist < this.quality.near * 1.5 && life.steam) this.steam(p, life.steam.at, life.steam.r);
   }
 
@@ -425,12 +426,14 @@ export class ZooEffects {
   private walker(p: Pen, o: One, b: Beast, dt: number, bed: boolean): void {
     const r = o.round!;
     const { walk, rest, leg } = this.beat(o);
-    const at = ((o.life % (walk + rest)) + walk + rest) % (walk + rest);
-    const stopped = at >= walk;
+    const now = () => ((o.life % (walk + rest)) + walk + rest) % (walk + rest);
     // Tired, it goes on to its next stop and lies down there; up again, it has a moment to itself first.
-    const tired = bed && stopped;
+    const tired = bed && now() >= walk;
     o.sleep = clamp01(o.sleep + (tired ? dt : -dt) / 4);
     if (!tired && o.sleep <= 0) o.life += dt;
+    // (Where it is comes after: a step behind its own count, it would be a stop too far on for a frame.)
+    const at = now();
+    const stopped = at >= walk;
     const n = Math.floor(o.life / (walk + rest));
     const u = clamp01(at / walk);
     const gone = n * leg + leg * smooth(u);
@@ -546,11 +549,12 @@ export class ZooEffects {
     const { line, legs, round } = this.circuit;
     const { many, beds } = p.life.circuit!;
     const home = legs.at(-3)!.from;
-    const at = (((o.life + (o.place! * round) / many) % round) + round) % round;
+    const now = () => (((o.life + (o.place! * round) / many) % round) + round) % round;
     // Bedtime: each gets off as it comes past the igloo.
-    const past = bed && at >= home && at < home + 1.5;
+    const past = bed && now() >= home && now() < home + 1.5;
     o.sleep = clamp01(o.sleep + (past ? dt : -dt) / 5);
     if (!past && o.sleep <= 0) o.life += dt;
+    const at = now();
     let leg = legs[0]!;
     for (const l of legs) if (at >= l.from) leg = l;
     const u = leg.to > leg.from ? (at - leg.from) / (leg.to - leg.from) : 0;

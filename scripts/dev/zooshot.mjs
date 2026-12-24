@@ -1,7 +1,7 @@
 // Dev (docs/plans/zoo.md): pictures of a zoo, by day and by night, with its row of pieces and its cards.
 // Usage: npx tsx scripts/dev/zootown.ts zoo.citybloom && npx vite build --mode test --outDir dist-zoo
 //        node scripts/dev/zooshot.mjs zoo.citybloom outDir
-//   ONLY=above,gate,far,night,row,card,swap,pens,<animal>…   HOUR=11   QUALITY=high|medium|low|phone   DIST=dist-zoo
+//   ONLY=above,gate,far,night,row,card,swap,pens,<animal>…,cost (frame times with and without what moves)   HOUR=11   QUALITY=high|medium|low|phone   DIST=dist-zoo
 //   PORT=4211   DEVICE=iphone|iphone-landscape   GPU: Metal, headless (METAL=0 for software)   BARE=1 no interface
 import { chromium, devices } from '@playwright/test';
 import { spawn } from 'node:child_process';
@@ -35,7 +35,10 @@ const browser = await chromium.launch({
   args:
     process.env.METAL === '0'
       ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist']
-      : ['--use-angle=metal'],
+      : [
+          '--use-angle=metal',
+          ...(only?.includes('cost') ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
+        ],
 });
 const device = process.env.DEVICE;
 const { defaultBrowserType: _no, ...phone } = device
@@ -108,6 +111,34 @@ try {
     if (!animal || !(only?.includes(animal) || only?.includes('pens'))) continue;
     await shot(animal, pose(c, c.def.startsWith('zoo_') ? 46 : 32, front + 0.45, 0.22));
   }
+  // What the animals and the visitors cost a frame, against the same view without them: by turns, six times.
+  if (only?.includes('cost'))
+    for (const [name, at] of [
+      ['the whole zoo', pose(mid, 230, front + 0.5, 0.35)],
+      ['one enclosure', pose(civ.find((c) => c.def === 'zoo_flamingo') ?? mid, 46, front + 0.45, 0.22)],
+    ]) {
+      await page.evaluate((p) => window.__game.setCamera(p), at);
+      await page.evaluate(() => window.__game.setSpeed(1));
+      await frames(10);
+      const seen = { with: [], without: [] };
+      for (let k = 0; k < 6; k++)
+        for (const on of [true, false]) {
+          const s = await page.evaluate(async (on) => {
+            window.__game.showGroup('zoo', on);
+            await window.__game.waitFrames(5);
+            return window.__game.recordFrames(1500);
+          }, on);
+          seen[on ? 'with' : 'without'].push(...s.interval);
+        }
+      await page.evaluate(() => window.__game.showGroup('zoo', true));
+      const say = (a) => {
+        a.sort((x, y) => x - y);
+        return `${(a.reduce((n, x) => n + x, 0) / a.length).toFixed(2)} ms a frame, middle ${a[a.length >> 1].toFixed(2)}, p95 ${a[Math.floor(a.length * 0.95)].toFixed(2)} (${a.length})`;
+      };
+      const { drawn } = await page.evaluate(() => window.__game.getZoo());
+      console.log(`${name}: with ${say(seen.with)}; without ${say(seen.without)}`, JSON.stringify(drawn));
+      await page.evaluate(() => window.__game.setSpeed(0));
+    }
   if (want('row')) {
     if (device) await page.getByTestId('tool-build').tap();
     if (device) await page.getByTestId('tool-zoo').tap();

@@ -15,7 +15,7 @@ const recipe: Recipe = {
     awning: 'red',
     sign: 'yellow',
     wood: 'oak',
-    metal: 'coal',
+    metal: 'navy',
     trim: 'snow',
     door: 'cocoa',
   },
@@ -24,7 +24,10 @@ const recipe: Recipe = {
     // The way in, and the letters over it.
     { p: 'pillars', at: [0, 0, -2], o: { w: 10, n: 2, r: 0.75, h: 6, style: 'post', skin: 'accent' } },
     { p: 'block', at: [0, 5.5, -2], o: { w: 12, d: 1.5, h: 1, skin: 'accent' } },
-    { p: 'zoo_letters', at: [0, 6.5, -2], o: { h: 4, d: 0.9, c: 'trim' } },
+    // (On a board, front and back: it says ZOO from the street and from inside.)
+    { p: 'block', at: [0, 6.5, -2], o: { w: 11.5, d: 0.5, h: 4.5, skin: 'metal' } },
+    { p: 'zoo_letters', at: [0, 6.75, -2.5], o: { h: 4, d: 0.5, c: 'trim' } },
+    { p: 'zoo_letters', at: [0, 6.75, -1.5], turn: 4, o: { h: 4, d: 0.5, c: 'trim' } },
     { p: 'bunting', at: [0, 5.4, -2.8], o: { w: 8.5, n: 9, sag: 0.75 } },
     { p: 'zoo_giraffe', at: [11.75, 0.05, -1.5], turn: 4, o: { h: 10.5 } },
     { p: 'zoo_giraffe', at: [-11.75, 0.05, -1.5], o: { h: 10.5, scarf: 'accent' } },

@@ -2027,7 +2027,8 @@ export function installTestApi(game: Game): TestApi {
     },
     groupShown: (name) => game.renderer.scene.children.find((c) => c.name === name)?.visible ?? null,
     showGroup: (name, visible) => {
-      const o = game.renderer.scene.children.find((c) => c.name === name);
+      const { scene } = game.renderer;
+      const o = scene.children.find((c) => c.name === name) ?? scene.getObjectByName(name);
       if (o) o.visible = visible;
     },
     setTone: (mapping, exposure) => {

@@ -521,13 +521,18 @@ export const zooClimb = piece({
   },
   build(o, m) {
     const [x, z, e] = [o.w / 2, o.d / 2, 0.16];
-    m.part('climb_post', o.posts, (t) => {
-      for (const s of [-1, 1])
-        for (const q of [-1, 1]) box(t, s * x - e, s * x + e, 0, o.h, q * z - e, q * z + e, ['y-']);
-    });
-    m.part('climb_bar', o.a, (t) => {
-      for (const q of [-1, 1]) box(t, -x - 0.3, x + 0.3, o.h, o.h + 0.22, q * z - e, q * z + e);
-    });
+    // (What it is from far off: thin posts and rails would be left out.)
+    const frame = () => {
+      m.part('climb_post', o.posts, (t) => {
+        for (const s of [-1, 1])
+          for (const q of [-1, 1]) box(t, s * x - e, s * x + e, 0, o.h, q * z - e, q * z + e, ['y-']);
+      });
+      m.part('climb_bar', o.a, (t) => {
+        for (const q of [-1, 1]) box(t, -x - 0.3, x + 0.3, o.h, o.h + 0.22, q * z - e, q * z + e);
+      });
+    };
+    near(m, frame);
+    afar(m, frame);
     // The decks go up like stairs, from one side to the other.
     m.part('climb_deck', o.deck, (t) => {
       const wide = o.w * (o.decks > 1 ? 0.46 : 0.8);
@@ -568,11 +573,15 @@ export const zooSwing = piece({
   },
   build(o, m) {
     const [x, r] = [o.w / 2, Math.max(0.12, o.h * 0.035)];
-    m.part('swing_frame', o.skin, (t) => {
-      for (const s of [-1, 1])
-        for (const q of [-1, 1]) rod(t, [s * x * 1.12, 0, q * o.h * 0.22], [s * x, o.h, 0], r, 5);
-      rod(t, [-x - 0.3, o.h, 0], [x + 0.3, o.h, 0], r * 1.1, 6);
-    });
+    const frame = () => {
+      m.part('swing_frame', o.skin, (t) => {
+        for (const s of [-1, 1])
+          for (const q of [-1, 1]) rod(t, [s * x * 1.12, 0, q * o.h * 0.22], [s * x, o.h, 0], r, 5);
+        rod(t, [-x - 0.3, o.h, 0], [x + 0.3, o.h, 0], r * 1.1, 6);
+      });
+    };
+    near(m, frame);
+    afar(m, frame);
     const R = Math.min(o.w * 0.28, o.h * 0.26);
     const y = Math.max(R + 0.2, o.h * 0.4);
     m.turn({ at: [0, o.h, 0], axis: [1, 0, 0], by: 'wind', rate: 14, swing: 0.16 }, () => {
@@ -610,22 +619,27 @@ export const zooGum = piece({
       const tip: V3 = [cos(a) * out, h * (0.74 + 0.05 * throwOf(k, o.look + 2)), sin(a) * out];
       return { seat, tip };
     };
-    m.part('gum_trunk', o.trunk, (t) => {
-      rod(t, [0, 0, 0], add(fork, [0, r * 0.5, 0]), r * 1.5, 6, r * 1.1);
-      for (let k = 0; k < o.arms; k++) {
-        const { seat, tip } = arm(k);
-        rod(t, fork, seat, r * 0.95, 5, r * 0.75);
-        rod(t, add(seat, [0, -r * 0.4, 0]), tip, r * 0.72, 5, r * 0.5);
-      }
-    });
-    m.part('gum_leaves', 'hedge', (t) => {
-      for (let k = 0; k < o.arms; k++) {
-        const { tip } = arm(k);
-        const q = h * (0.17 + 0.04 * throwOf(k, o.look + 4));
-        ball(t, add(tip, [0, h * 0.06, 0]), q, q * 0.66, 7, 4);
-      }
-      ball(t, [0, h * 0.9, 0], h * 0.17, h * 0.1, 7, 4);
-    });
+    const tree = (plain: boolean) => {
+      const [n, sides, rings] = plain ? [3, 5, 3] : [5, 7, 4];
+      m.part('gum_trunk', o.trunk, (t) => {
+        rod(t, [0, 0, 0], add(fork, [0, r * 0.5, 0]), r * 1.5, n + 1, r * 1.1);
+        for (let k = 0; k < o.arms; k++) {
+          const { seat, tip } = arm(k);
+          rod(t, fork, seat, r * 0.95, n, r * 0.75);
+          rod(t, add(seat, [0, -r * 0.4, 0]), tip, r * 0.72, n, r * 0.5);
+        }
+      });
+      m.part('gum_leaves', 'hedge', (t) => {
+        for (let k = 0; k < o.arms; k++) {
+          const { tip } = arm(k);
+          const q = h * (0.17 + 0.04 * throwOf(k, o.look + 4));
+          ball(t, add(tip, [0, h * 0.06, 0]), q, q * 0.66, sides, rings);
+        }
+        ball(t, [0, h * 0.9, 0], h * 0.17, h * 0.1, sides, rings);
+      });
+    };
+    near(m, () => tree(false));
+    afar(m, () => tree(true));
     if (o.seats)
       m.part('gum_seat', o.seat, (t) => {
         for (let k = 0; k < Math.min(o.seats, o.arms); k++) {

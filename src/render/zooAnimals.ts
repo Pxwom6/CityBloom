@@ -716,7 +716,7 @@ function panda(m: Clay): void {
 }
 
 function kangaroo(m: Clay): void {
-  const fur = '#c9683a';
+  const fur = '#b04f2a';
   const cream = '#f7d9b4';
   m.leg = 0.35;
   both((s) => {
@@ -731,7 +731,7 @@ function kangaroo(m: Clay): void {
         fur,
         5,
       );
-      m.ball([0.22, 0.1, s * 0.42], [0.56, 0.1, 0.15], '#8f4324', { n: 6, rings: 3 });
+      m.ball([0.22, 0.1, s * 0.42], [0.56, 0.1, 0.15], '#7a3719', { n: 6, rings: 3 });
     });
     m.part(s > 0 ? J.armL : J.armR, [0.38, 1.75, s * 0.26], () => {
       m.limb(
@@ -744,7 +744,7 @@ function kangaroo(m: Clay): void {
         fur,
         5,
       );
-      m.ball([0.9, 1.54, s * 0.25], 0.1, '#8f4324', { n: 5, rings: 3 });
+      m.ball([0.9, 1.54, s * 0.25], 0.1, '#7a3719', { n: 5, rings: 3 });
     });
   });
   m.limb(
@@ -785,9 +785,9 @@ function kangaroo(m: Clay): void {
   );
   // A joey looks out of the pouch.
   m.part(J.extra, [0.5, 0.95, 0], () => {
-    m.ball([0.6, 1.12, 0], [0.22, 0.2, 0.2], '#dd8350', { n: 7, rings: 5 });
+    m.ball([0.6, 1.12, 0], [0.22, 0.2, 0.2], '#c9683a', { n: 7, rings: 5 });
     m.ball([0.76, 1.06, 0], [0.12, 0.09, 0.1], cream, { n: 5, rings: 3 });
-    both((s) => m.ball([0.55, 1.38, s * 0.12], [0.05, 0.17, 0.07], '#dd8350', { n: 5, rings: 3 }));
+    both((s) => m.ball([0.55, 1.38, s * 0.12], [0.05, 0.17, 0.07], '#c9683a', { n: 5, rings: 3 }));
     m.eyes(0.74, 1.18, 0.1, 0.045);
   });
   m.head(0.36, 2.05, () => {

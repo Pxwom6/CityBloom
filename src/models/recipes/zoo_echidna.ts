@@ -10,7 +10,7 @@ const recipe: Recipe = {
   d: 32,
   paint: {
     wall: 'cream',
-    wall_alt: 'stone',
+    wall_alt: 'sand',
     roof: 'pine',
     accent: 'rust',
     awning: 'red',
@@ -22,7 +22,7 @@ const recipe: Recipe = {
   },
   pieces: [
     ...plot({ h: 1 }),
-    { p: 'zoo_patch', at: [-1, 0.05, 1], o: { w: 21, d: 19, h: 0.15, skin: 'wood', look: 2, sides: 16 } },
+    { p: 'zoo_patch', at: [-1, 0.05, 1], o: { w: 21, d: 19, h: 0.15, skin: 'wall_alt', look: 2, sides: 16 } },
     { p: 'zoo_mound', at: [6.5, 0.1, 7.5], o: { h: 5.5, r: 2, n: 5 } },
     { p: 'zoo_mound', at: [-9, 0.1, -2.5], o: { h: 3.25, r: 1.25, n: 3, look: 4 } },
     { p: 'zoo_log', at: [-1.5, 0.1, 9], o: { l: 7, r: 1.25 } },

@@ -555,6 +555,7 @@ describe('every sticker of the city’s can be won', () => {
     expect(won(sim)).not.toContain('wholeArk');
     addPiece(sim, zooId(ANIMALS[11]!));
     zooTurn(sim);
+    expect(see(sim).zooKinds).toBe(12);
     expect(won(sim)).toContain('wholeArk');
   });
 

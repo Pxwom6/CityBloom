@@ -58,7 +58,7 @@ const matrices = (o: Object3D): number[] => {
   const out: number[] = [];
   o.traverse((m) => {
     const i = m as InstancedMesh;
-    if (i.isInstancedMesh && /zoo-herd|herd/.test(`${i.name}${i.parent?.name ?? ''}`))
+    if (i.isInstancedMesh && i.parent?.name === 'zoo-animals')
       out.push(...i.instanceMatrix.array.slice(0, i.count * 16));
   });
   return out;
@@ -77,9 +77,9 @@ describe('the zoo by day and by night', () => {
   it('at night they have all gone to bed and the visitors home', () => {
     const v = look(zoo.sim, 170);
     v.hour(12, 4);
-    // Eight in the evening till midnight, half a minute at the game's own pace: those on their way round get to their
+    // Eight in the evening till four, a minute at the game's own pace: those on their way round get to their
     // next stop first.
-    v.hour(20, 16 * 30);
+    v.hour(20, 16 * 60);
     expect(v.s.people).toBe(0);
     expect(v.s.asleep).toBe(heads);
     // Opened at night they are asleep from the first.

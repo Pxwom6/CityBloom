@@ -555,10 +555,13 @@ export const CIVIC_DEFS: CivicDef[] = [
   },
 ];
 
-/** Can a player's own model stand in for this civic building (M46)? Any but a big project. */
+/**
+ * Can a player's own model stand in for this civic building (M46)? Any but a big project, and an enclosure at the
+ * zoo: its animals know their way round what is in it.
+ */
 export function takesLook(def: string): boolean {
   const d = CIVIC.get(def);
-  return !!d && d.category !== 'project' && !d.project;
+  return !!d && d.category !== 'project' && !d.project && d.zoo?.part !== 'pen';
 }
 
 /** A model's hash as rooms, saves and the sim know it (M46). */

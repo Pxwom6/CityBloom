@@ -276,6 +276,15 @@ describe('an enclosure’s own command', () => {
     expect(say({ civic: pens[0], animal: 'turtle' }).ok).toBe(false);
   });
 
+  it('takes no model of a player’s own in an enclosure, where the animals know their way, but its other buildings do', () => {
+    const sim = park();
+    const { gate, pens } = layZoo(sim, ['turtle']);
+    const look = '0123456789abcdef';
+    expect(sim.dispatch({ type: 'setLook', civic: pens[0]!, look })).toMatchObject({ ok: false });
+    expect(sim.state.civics.get(pens[0]!)!.look).toBeUndefined();
+    expect(sim.dispatch({ type: 'setLook', civic: gate, look }).ok).toBe(true);
+  });
+
   it('in a shared city anyone may join in, but not turn out what another built', () => {
     const rules: SharedRules = { host: 1, perms: { 2: [] }, spendLimit: null };
     const builder = () => 3;

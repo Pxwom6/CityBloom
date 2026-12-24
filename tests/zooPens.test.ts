@@ -96,23 +96,24 @@ describe.each(ANIMALS.map((a) => [a]))('the %s’ enclosure', (animal) => {
 
   it('has something under everyone who sits, and nothing in their lap', () => {
     const bad: string[] = [];
-    const spots: [P3, number][] = [
-      ...pen.seats.map((s): [P3, number] => [s.at, s.young ? 0.55 : 1]),
+    const spots: [at: P3, size: number, back?: number][] = [
+      ...pen.seats.map((s): [P3, number, number?] => [s.at, s.young ? 0.55 : 1, s.up]),
       ...(pen.circuit?.beds ?? []).map((b): [P3, number] => [b, 1]),
     ];
-    for (const [[x, y, z], size] of spots) {
+    for (const [[x, y, z], size, back] of spots) {
       const there = at(x, z);
       // Those in the water float in it: there is nothing to stand on, and it comes up to their chins.
       const water = there.find(
         (h) => /^(pond|tub_pond)$/.test(h.part) && h.y > y - 0.3 && h.y < y + tall * size,
       );
-      const from = water ? water.y : y + 0.3;
+      // What is under it isn't in its lap.
+      const from = Math.max(water ? water.y + 0.1 : 0, y + 0.3);
       const floor = Math.max(...there.filter((h) => h.y < y + 0.3).map((h) => h.y), -9);
-      if (!water && Math.abs(floor - y) > 0.3)
+      // (One that sits back on its tail has its middle higher.)
+      if (!water && Math.abs(floor - y) > (back ? 0.4 : 0.3))
         bad.push(`${x}, ${y}, ${z}: the floor is at ${floor.toFixed(2)}`);
       for (const h of there)
-        if (h.y > from + 0.1 && h.y < y + tall * size)
-          bad.push(`${x}, ${y}, ${z}: ${h.part} at ${h.y.toFixed(1)}`);
+        if (h.y > from && h.y < y + tall * size) bad.push(`${x}, ${y}, ${z}: ${h.part} at ${h.y.toFixed(1)}`);
     }
     expect(bad).toEqual([]);
   });

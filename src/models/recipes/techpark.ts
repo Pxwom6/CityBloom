@@ -18,7 +18,7 @@ const recipe: Recipe = {
     metal: 'gunmetal',
   },
   pieces: [
-    { p: 'move_field', at: [0, 0, 0], o: { w: 56, d: 40, of: 'grass' } },
+    { p: 'move_field', at: [0, 0, 0], o: { w: 56, d: 40, up: 0.05, of: 'grass' } },
     { p: 'ground', at: [-9, 0, -14], o: { w: 5, d: 12, of: 'paving', layer: 1 } },
     { p: 'ground', at: [2, 0, -8.5], o: { w: 44, d: 3, of: 'paving', layer: 1 } },
 

@@ -592,16 +592,13 @@
   align-self: stretch;
   width: auto;
 }
+/* (Wide enough sideways for two lines to hold a headline: with one it said "Bloomfield gets a…".) */
 #ui[data-phone][data-orient='landscape'] .under-bar .guide.paper-notice {
-  max-width: 17rem;
+  max-width: 20rem;
 }
 #ui[data-phone] .paper-notice-close {
   min-width: 44px;
   min-height: 44px;
-}
-#ui[data-phone] .paper-notice-text strong {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   .paper-cover {

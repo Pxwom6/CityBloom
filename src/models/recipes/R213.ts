@@ -10,10 +10,11 @@ const slice = (k: number): Use[] => {
   const top = 4.5 + floors * 3;
   const body = { w: 19, d: DEEP, high: 1.75, sill: 0.7 };
   const uses: Use[] = [
-    // The storeys that show over the step before, and the walls down both sides.
+    // The storeys that show over the step before, and the walls down both sides (a hair lower, or their
+    // roofs show through the lawns).
     {
       p: 'tow_floors',
-      at: [0, 4.5 + under * 3, z],
+      at: [0, 4.55 + under * 3, z],
       o: {
         ...body,
         floors: floors - under,

@@ -1,0 +1,142 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "A street made one-way against the way it was drawn turns a bus line's times into NaN: 'every NaN min', no riders at all, though the buses still go round",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/transit.ts:159",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:163",
+     "/home/user/CityBloom/src/ui/Inspector.tsx:242"
+    ],
+    "player": "The One-way tool goes two-way, then one way, then the other way. The second click is the harmful one. The line keeps its stops and its six buses, but nobody rides any more: 1,062 trips a day fell to 0. The bus stop's card reads 'Buses 6 · every NaN min'. Nothing tells the player why, and those commuters are back in cars. One-way pairs of streets are what the transport advisor itself recommends for a jam.",
+    "repro": "Sim: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/transit/nan.ts (nan2.ts in the same folder compares it with a twin city left two-way). Real page, with the real one-way tool: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/transit/page.mjs. Its city is made by mksaves.ts; its log is page.log and its picture stop-nan.png, all in that folder.",
+    "evidence": "Page: 'STOP before: ... Buses / 6 · every 1 min / Here / 61 getting on or off a day / On the line / 1,062 trips/day'. Tool hints: 'two-way → one-way east · free', then 'one-way east → one-way west · free'. 'STOP after: ... 5 stops from the bus depot ... Buses / 6 · every NaN min / Here / 0 getting on or off a day / On the line / 0 trips/day'. Sim: 'seg 12 (street) dir -1: loop NaN headway NaN capacity NaN'. After 0.25, 1 and 2 further months the one-way city has busRiders [0], [0], [0] and its two-way twin [1055], [1012], [1006].",
+    "cause": "legSeconds reads a road's congestion from the edge that leaves its `a` end: ratio = peak[k] / Math.max(1e-6, g.cost[k]). When oneway is -1 that is the wrong-way edge. Its cost and its peak cost are both Infinity, so the ratio is NaN, and it spreads to stopTime, loopTime, headway and capacityPerHour. In busTime no `t < best.t` is ever true, so nobody takes the bus.",
+    "fix": "In legSeconds, take the ratio from whichever of the road's two edges has a finite cost (skip an edge whose g.cost is Infinity and look from seg.b). It changes nothing in a city without such a street. Riders and traffic do change in cities that have one, so weekly challenges before week 56 may need the old rule through lifeForbids."
+   },
+   {
+    "title": "One stop that buses can reach but not come back from stops every bus (or tram) in town, and the depot gives a false reason",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/transit.ts:196",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:240",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:258",
+     "/home/user/CityBloom/src/sim/sim.ts:3335"
+    ],
+    "player": "One street made one-way, for free and with no warning, can end the whole line although only one stop is affected. The depot's card then says 'No bus stops this depot can reach (another depot may be nearer)' in a town with one depot that can reach all of them. In an eight-stop town, 11 of the 46 possible one-way changes stopped every bus. For trams, most one-way changes on the track did.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/transit/oneway2.ts (buses). Same command with tram2.ts in that folder for trams.",
+    "evidence": "'bus from 136: stops 137,138,139,141,140,142,143,144 · 6 vehicles ... riders 1122'. Then 'road 31 (street) one-way 1: no buses at all. Buses could reach 8 of 8 stops, and get back from 7. {\"stops\":0,\"buses\":0,...\"why\":\"No bus stops this depot can reach (another depot may be nearer).\"}'. 'two hours on, riders a day: 0'. '11 of 46 one-way changes stopped every bus in town'. Trams: 'tram road 46 (street) one-way 1: NO TRAMS', while the same street the other way gives 'stops 7, every 157 s, trams 2'.",
+    "cause": "Stops are given to a depot by the drive to them only. The tour then needs a route from each stop to the next and back to the depot. One missing route sets okLine = false and `continue` drops the depot's whole line. A stop that can't be reached at all is simply left out, so the two directions behave differently. transitDetails has no words for this case.",
+    "fix": "When giving out stops, also require a route from the stop back to the depot (route(stop, d.access)) and leave out those without one, as unreachable stops are. That stop's own card then says no buses call there. It costs one more route per stop and depot, and only when g.hasOneWay. Lines change in cities with such streets, so mind the challenge replays."
+   },
+   {
+    "title": "Building a second bus or tram depot can take the buses away from stops that had them, or end the only line in town",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/transit.ts:196",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:215",
+     "/home/user/CityBloom/src/sim/sim.ts:3335"
+    ],
+    "player": "A player who wants more buses builds a second depot near the far stop. That stop now belongs to the new depot, which has only one stop and so runs nothing, and the first depot no longer goes there. With two stops the whole service ends. With three, riders fell from 1,048 to 356 a day while the player pays for two depots. Both cards blame 'another depot may be nearer', and the lone stop's card asks for 'at least one more stop' when there are two.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/transit/twodepots.ts (2, 3 and 4 stops). Same command with twodepots-riders.ts for the same in a living town.",
+    "evidence": "'2 stops (137,138), one depot 136 / bus from 136: stops 137,138 · 6 vehicles'. Then 'a second depot 139 near the jobs: / NO LINE AT ALL / first depot {\"stops\":0,...\"why\":\"No bus stops this depot can reach (another depot may be nearer).\"} / second depot {\"stops\":0,... same} / stops served before 2 after 0'. Living town: 'stops 137,138,139 ... riders a day 1048'. After the second depot: 'bus from 136: stops 137,138 ... riders 356', 'second depot ... stops 0', 'riders a day 356'.",
+    "cause": "loopLines gives every stop to the depot that reaches it soonest, then skips any depot with fewer than two stops (`if (!list || list.length < 2) continue`). It never gives the lone stop back to a depot that could serve it.",
+    "fix": "After stops are given out, a depot left with one stop gives it to the next-soonest depot that has one or more (repeat in id order until nothing changes), so two depots with one stop each become one line of two. The split when both depots have two or more stops stays as DECISIONS has it. It changes lines in existing cities laid out this way, so mind the challenges and the goldens."
+   },
+   {
+    "title": "The ghost of a ferry pier promises 'boats will join this road to the highway: homes can grow here' where no boat will ever come, because the crossing is too long",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/ferries.ts:893",
+     "/home/user/CityBloom/src/sim/systems/ferries.ts:908",
+     "/home/user/CityBloom/src/sim/systems/ferries.ts:886",
+     "/home/user/CityBloom/src/tools/placeTool.ts:21"
+    ],
+    "player": "On the islands the player pays about $10,000 for the pier, plus its street, on an island the hint said would be joined. No line runs and the road stays cut off. The pier then says 'land, shallows or a low bridge is in the way', which is false too: there is open water all the way and it is only too far. On the nine of ten islands seeds that showed it, the promise was broken at 17 to 48 % of the sites where it was made.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/transit/farpier.ts isle3,isle4 (other seeds tried: a,b c,d isle5,e isle1 isle2). To see that distance is the only cause, run farwhy.mts in the same folder with 'isle4 2600' and then 'isle4 9000'.",
+    "evidence": "'isle3: ghost says \" · boats will join this road to the highway: homes can grow here\"; paid $10000; road reaches the highway: false; pier says \"No other pier can be reached from here: land, shallows or a low bridge is in the way.\"; the two piers 1671 m apart in a straight line'. 'isle3 { ghostsThatPromised: 41, noBoatsCame: 13 }', 'isle4 { ghostsThatPromised: 86, noBoatsCame: 35 }', 'c { ghostsThatPromised: 40, noBoatsCame: 19 }', 'isle5 { ghostsThatPromised: 44, noBoatsCame: 21 }'. farwhy: 'isle4 longest crossing 2600 m: promised 45, no boats 22', 'isle4 longest crossing 9000 m: promised 45, no boats 0'.",
+    "cause": "pierWouldJoin only asks whether the two landings are on the same water (the flood fill in sameWater) and never how far apart they are by boat. findWays gives up past FERRY.maxLeg, counted in cost: a step near a shore costs up to four times one in open water, so some shorter ways are refused as well. ferryTrouble has no words for 'too far'.",
+    "fix": "Answer from the same search the lines use: with the ghost's landing as one more stand, spread from it once over the kept sea and count only piers whose cost is within the limit. Keep the result while the ghost stays on one sample, as sameWater is kept now. Give ferryTrouble a 'too far for a ferry: a pier on the way would do' case when the piers are on one water. The ghost costs a little more to move."
+   },
+   {
+    "title": "Buses drive the wrong way along a one-way street that has two of their stops on it",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/graph.ts:409",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:219"
+    ],
+    "player": "With arrows painted on the road, the player's own buses come up it against the traffic, in the same lanes. The line's times count that short cut, so the service looks quicker than any legal route. It happens with the first click of the One-way tool; no second click is needed.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/transit/wrongway2.ts (writes wrongway.citybloom). Then /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/transit/page2.mjs 214 430 600. Picture: /tmp/claude-0/s/387275475300/scratchpad/probes/transit/wrongway.png",
+    "evidence": "Sim: 'street 57 (Sorrel Row) one-way a->b, every 79 s, 9 stops: buses driven the wrong way 130->40 m; street from {\"x\":214,\"z\":430} to {\"x\":214,\"z\":600}'. Page, bus positions as drawn on that street (oneway 1, so z should only rise): 'bus 4 on it, z: 551 480 476 471 438 434 431 ...'.",
+    "cause": "routeBetween returns a single direct leg whenever from.seg === to.seg, whichever way the road runs. Between two stops on one street, or a depot and a stop on it, the one-way direction is never looked at.",
+    "fix": "In routeBetween, take the direct leg only when the road is two-way or the leg runs with it. Otherwise search as usual, leaving by the allowed end and coming back in by the other. The search then has to accept the same street as start and end. Service vehicles also call routeBetween, so they would go round the block too; mind the challenges before week 56."
+   },
+   {
+    "title": "While one of two piers (or stations) is being repaired or is under water, the other one's card tells the player to build another",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/ferries.ts:884",
+     "/home/user/CityBloom/src/sim/sim.ts:3328"
+    ],
+    "player": "After a quake or a flood the working pier reads 'It needs somewhere to go: build a second pier across the water', though the second pier stands there and will be back within days. Following it costs $10,000 or more for nothing. A station says the same of its neighbour: 'Build another station on track connected to this one'.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/transit/repair.ts (piers). For stations, the first lines of tram2.ts in the same folder.",
+    "evidence": "'working: 2 piers on the line, why: null'. 'home pier damaged for 72 h. Its own card: No boats call until it is repaired and the water has gone down.' 'the island pier's card: It needs somewhere to go: build a second pier across the water.' 'home pier flooded; the island pier's card: It needs somewhere to go: build a second pier across the water.' 'one of two stations damaged; the other says: Build another station on track connected to this one to start a train line.'",
+    "cause": "ferryTrouble counts other piers with ferryPiers(sim), which lists only those in service. transitDetails gives its one train sentence whenever there is no line, whatever the reason.",
+    "fix": "In ferryTrouble, when ferryWays(sim, true) (as built) has a way through this pier, say the pier across the water is being repaired or is under water. Do the same for stations with an offline one on the same track. Words only."
+   },
+   {
+    "title": "Buses keep running down a street an earthquake has closed",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/graph.ts:409",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:180"
+    ],
+    "player": "The street is painted red as closed and cars route round it, but the yellow buses drive along it for the hours it is broken, because a stop stands on it. A stop on a closed street also lets the line go in at one end and out at the other, straight through the closure.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/transit/quake.ts (needs bustown.citybloom from mksaves.ts; writes quaked.citybloom). wrongway.ts in the same folder shows the through run. Page: page2.mjs, picture quaked.png.",
+    "evidence": "'quake at +470,-100: 5 broken streets, buses run 3 stops; broken streets on the buses' way: 57 (Sorrel Row, 120 m of driving)'. wrongway.ts: 'road closed by damage: 27 ... bus drives closed road 27 from 130 to 170 m of 170 / from 170 to 28 m of 170'. Page: 'quaked road ... bus 6 on it, z: 435 477 485 495 558 564 ...'.",
+    "cause": "RoadGraph leaves blocked roads out of its edges, but routeBetween starts and ends on from.seg and to.seg without asking whether they are blocked, and loopLines doesn't ask either. A stop on a closed street therefore counts as reachable from both its ends.",
+    "fix": "In loopLines, leave out stops (and depots) whose road is in sim.blockedSegments(). The line then runs without that stop until the road is mended, as it does when a stop can't be reached. Riders dip for some hours after a disaster."
+   },
+   {
+    "title": "Some ferry riders walk over the sea: people who live and work on the same island use the pier on the other one",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/transit.ts:393"
+    ],
+    "player": "Across a narrow strait the ferry's rider count includes people with no reason to cross. They 'walk' 290 to 430 m over open water to the far pier and sail back, or the reverse. In two islands towns it was 58 of 738 and 43 of 529 trips a day.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/transit/phantom2.ts isle1 (and seed b)",
+    "evidence": "'isle1: the piers stand 283 m apart on two islands with no bridge; 9 junctions count as within a walk of the pier on the OTHER island, e.g. a junction 291 m away, 71 % of the way over water, \"270 s on foot\"'. 'riders 738 a day, of whom 680 had to cross; the other 58 live and work on one and the same island and can only have used the boat by walking over the sea to it or from it'.",
+    "cause": "stopsNearNodes takes every junction within a straight line of the stop, whatever lies between, even when the two are on parts of the road network that don't join. By the same code, stops across a river with no bridge would count too; I did not try that.",
+    "fix": "In stopsNearNodes, skip a junction whose g.component differs from the component of the road the stop or pier stands on. Stations stand on rail, so leave trains as they are or use their nearest road. Riders drop a little on narrow straits."
+   },
+   {
+    "title": "On a very short crossing a third pier can leave less room on the boats, although the game says it makes more",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/ferries.ts:856",
+     "/home/user/CityBloom/src/sim/systems/ferryAdvice.ts:104"
+    ],
+    "player": "'The ferry is full ... build another pier on either shore and more boats sail.' Where the strait is under about 160 m, 4 to 8 of 24 possible places for the third pier leave slightly less room than two piers had, for $10,000 or more.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/transit/thirdpier.ts b (and a)",
+    "evidence": "'b: two piers, 158 m over: 1 boats, every 168 s, room for 6172 people and 85 vans a day'. 'a third pier at 24 places within 420 m: 8 of them leave LESS room; worst: {\"room\":5834,\"vans\":81,\"boats\":2,\"len\":558.86...,\"head\":177.69...}'. 'a: ... room for 6960 ... 4 of them leave LESS room; worst 6815'. None on isle1, isle4, c or d, whose crossings are 241 m or more.",
+    "cause": "The number of boats is a whole number, floor(loopTime / apart). On a short two-pier line one boat already comes round faster than minHeadway. The longer loop past a third pier is rounded down to two boats that come less often than that one did.",
+    "fix": "Let a line of three or more piers run at least as often as it would between its best two (one boat more where funded boats allow). Or say in the advice only where it helps. Room on some existing lines would rise a little."
+   },
+   {
+    "title": "The bulldozer calls a tram stop a bus stop",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/tools/bulldozeTool.ts:65"
+    ],
+    "player": "With the bulldozer over a tram stop the hint says 'Remove bus stop · refund $100'. A bus stop can stand right beside a tram stop, so the player can't tell which of the two will go.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/transit/words.ts (the tool's own code over a real tram stop, with the page's parts stubbed)",
+    "evidence": "'stop 139 tram: true | hint: Remove bus stop · refund $100'",
+    "cause": "describe() returns the fixed words 'Remove bus stop' for every stop and never looks at BusStop.tram.",
+    "fix": "Read this.game.world.stops.get(t.id)?.tram and say 'Remove tram stop'. Words only."
+   }
+  ],
+  "covered": "I read transit.ts, ferries.ts, crossings.ts, ferryAdvice.ts, commute.ts, graph.ts, stopTool.ts, bulldozeTool.ts, loopLines.ts, turnRound.ts and ferryRun.ts, and the transit parts of sim.ts and Inspector.tsx.\n\nTried and found sound:\n- Six seeds of 260 random road, one-way (first direction only), tram track, stop, roundabout, terrain, undo and redo commands on a town with buses, trams and trains. After each command, every stop stood on a road it may use, at the right place along it. No line jumped or ran over a missing road, and a city loaded from its save ran the same lines.\n- NaN from a one-way street stays inside the bus line. Traffic, jobs, population and the save hold, and the hash is the same after a load.\n- Upgrades can't leave a stop on a city highway: they are refused.\n- 112 random pairs of piers on the coast preset: every line the ghost promised came.\n- A pier that is damaged or flooded gives the right words on its own card.\n- On the real page, stop and depot figures agree with the sim before any fault is provoked.\n\nAnother hunter's folder (/tmp/claude-0/s/387275475300/scratchpad/probes/traffic/bus-oneway.ts) has a probe for the same NaN one-way fault, so expect it twice.",
+  "notCovered": "- Phone taps with the stop tool, and stops, piers or lines in a shared room or a region.\n- Boats and trams as drawn (storms at anchor, ferries giving way to ships, trams changing ends). I looked only at buses on the page.\n- Depot modules (extra bus bay) and the funding slider: from the code, the line's figures don't refresh until the next traffic round, but I didn't run it.\n- Ridership map colours, scenario and sticker counts of riders, and the free buses policy by district.\n- Islands reached by two crossings in a row, beyond reading the code.\n- Whether the proposed fixes move the war, peace or challenge goldens.\n- The pier's false promise was proved with the game's own preview and hint code in the sim, not by moving the ghost on the page."
+ }
+}

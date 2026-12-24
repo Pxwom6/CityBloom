@@ -54,18 +54,21 @@ const recipe: Recipe = {
     { p: 'move_field', at: [15, 0, 8], o: { w: 150, d: 13, of: 'asphalt', up: 0.2 } },
     { p: 'move_field', at: [0, 0, 20], o: { w: 14, d: 12, of: 'asphalt', up: 0.15 }, row: [3, 48] },
     { p: 'move_line', at: [15, 0.2, 6], o: { l: 146, w: 0.5, skin: 'sign' } },
-    { p: 'move_line', at: [0, 0.15, 16], turn: 2, o: { l: 19, w: 0.5, skin: 'sign' } },
-    { p: 'move_line', at: [-50, 0.15, 16], turn: 2, o: { l: 19, w: 0.5, skin: 'sign' } },
-    { p: 'move_line', at: [50, 0.15, 16], turn: 2, o: { l: 19, w: 0.5, skin: 'sign' } },
-    { p: 'move_line', at: [23.5, 0.15, -11], turn: 2, o: { l: 30, w: 0.5, skin: 'sign' } },
-    { p: 'move_line', at: [63.5, 0.15, -11], turn: 2, o: { l: 30, w: 0.5, skin: 'sign' } },
-    { p: 'move_line', at: [-16.5, 0.15, -11], turn: 2, o: { l: 30, w: 0.5, skin: 'sign' } },
+    // (These cross the strip, which is a little higher: their paint lies on top of it.)
+    { p: 'move_line', at: [0, 0.15, 16], turn: 2, o: { l: 19, w: 0.5, up: 0.1, skin: 'sign' } },
+    { p: 'move_line', at: [-50, 0.15, 16], turn: 2, o: { l: 19, w: 0.5, up: 0.1, skin: 'sign' } },
+    { p: 'move_line', at: [50, 0.15, 16], turn: 2, o: { l: 19, w: 0.5, up: 0.1, skin: 'sign' } },
+    { p: 'move_line', at: [23.5, 0.15, -11], turn: 2, o: { l: 30, w: 0.5, up: 0.1, skin: 'sign' } },
+    { p: 'move_line', at: [63.5, 0.15, -11], turn: 2, o: { l: 30, w: 0.5, up: 0.1, skin: 'sign' } },
+    { p: 'move_line', at: [-16.5, 0.15, -11], turn: 2, o: { l: 30, w: 0.5, up: 0.1, skin: 'sign' } },
 
     // The terminal, and its bridges to the planes.
     { p: 'move_gull', at: [0, 0.1, -37.25], o: { w: 184, d: 30, h: 21 } },
     ...gate(20),
     ...gate(60),
     ...gate(-20),
+    // The way in: a porch out from the glass, its doors, and a roof for the taxis.
+    { p: 'block', at: [0, 0.1, -47.6], o: { w: 15, d: 3.25, h: 5, skin: 'trim' } },
     { p: 'canopy', at: [0, 4.5, -49.25], o: { w: 16, out: 4, h: 0.5, posts: 4, tall: 4.25, skin: 'accent' } },
     { p: 'door', at: [0, 0.1, -49.25], o: { w: 3, h: 3.5, leaves: 2, glass: 'full' }, row: [3, 4.5] },
 

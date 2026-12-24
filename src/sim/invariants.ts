@@ -1,3 +1,5 @@
+import { SILLY, isSilly } from '../data/silly';
+import { visitSound } from './systems/silly';
 import type { Sim } from './sim';
 import { ATOM, RIVAL_STAGES, WINTER } from '../data/atom';
 import { FESTIVAL, LEAGUE, type FestivalId } from '../data/festivals';
@@ -86,6 +88,7 @@ export function checkInvariants(sim: Sim): void {
   checkWinters(sim);
   checkFlash(sim);
   checkFestivals(sim);
+  checkSilly(sim);
   checkBeach(sim);
 }
 
@@ -125,6 +128,33 @@ function checkFestivals(sim: Sim): void {
   const m = season.match;
   if (m && (![m.kickOff, m.until, m.crowd].every(Number.isFinite) || m.until <= m.kickOff))
     throw new InvariantError(`a match from ${m.kickOff} to ${m.until}`);
+}
+
+/** A flying saucer or a giant duck: one at a time, on its way or here, whole, and nothing of it that never fades. */
+function checkSilly(sim: Sim): void {
+  const { silly, disasters, tick } = sim.state;
+  const here = disasters.filter((d) => isSilly(d.kind) || d.visit);
+  if (!silly) {
+    if (here.length) throw new InvariantError(`a ${here[0]!.kind} in a city that has never seen one`);
+    return;
+  }
+  if (here.length > 1 || (here.length && silly.coming))
+    throw new InvariantError('two silly visitors at once');
+  for (const d of here) {
+    if (!visitSound(d))
+      throw new InvariantError(`a ${d.kind}'s visit: ${JSON.stringify(d.visit)?.slice(0, 200)}`);
+    if (d.visit!.until < tick) throw new InvariantError(`a ${d.kind} stuck at ${d.visit!.act}`);
+  }
+  if (silly.coming && !(silly.coming.at >= tick))
+    throw new InvariantError(`a ${silly.coming.kind} that never came`);
+  if ((silly.bread?.length ?? 1) < 1 || (silly.bread?.length ?? 0) > SILLY.bread.most)
+    throw new InvariantError(`${silly.bread?.length} spreads of bread`);
+  if ((silly.dark !== undefined || silly.bread) && !here.length && !silly.coming)
+    throw new InvariantError('lights out, or bread put out, for nobody');
+  if (silly.marks.length > SILLY.marks) throw new InvariantError(`${silly.marks.length} marks`);
+  for (const m of silly.marks)
+    if (![m.x, m.z, m.a, m.r, m.from, m.until].every(Number.isFinite) || m.until <= m.from)
+      throw new InvariantError(`a ${m.k} left at ${m.x}, ${m.z} from ${m.from} to ${m.until}`);
 }
 
 /** The beach (City Life): one byte a raster cell, painted or not, and gone once nothing is painted. */

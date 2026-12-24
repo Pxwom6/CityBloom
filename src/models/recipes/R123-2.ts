@@ -29,7 +29,7 @@ const recipe: Recipe = {
     { p: 'flat_cornice', at: [0, 3.5, -6], o: { w: 8, h: 0.4, out: 0.3, style: 'shelf' } },
     { p: 'flat_cornice', at: [0, 18, -6], o: { w: 8, h: 0.75, out: 0.5, blocks: 5 } },
     { p: 'flat_rim', at: [0, 18.5, -2.25], o: { w: 7.5, d: 5.5, h: 0.5 } },
-    { p: 'flat_crest', at: [0, 18.95, -5.85], o: { w: 7.75, n: 7, h: 1.5 } },
+    { p: 'flat_crest', at: [0, 18.75, -5.85], o: { w: 7.75, n: 7, h: 1.5 } },
 
     // The water gate and its steps.
     { p: 'stairs', at: [0, 0, -6], o: { w: 4, n: 3, rise: 0.5, tread: 0.4, skin: 'trim' } },

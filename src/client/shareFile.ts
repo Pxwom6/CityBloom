@@ -1,3 +1,5 @@
+import { touchScreen } from './touchWords';
+
 /**
  * Hand a file to the player (M45, as M49's save export does): on a phone or tablet whose browser can
  * share files, the share sheet (a group chat, Photos, Files); elsewhere, or if sharing is refused, a
@@ -8,8 +10,8 @@ export async function shareOrDownload(
   name: string,
   title: string,
 ): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const touch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0;
-  if (touch && typeof File === 'function' && navigator.canShare) {
+  // (By the main pointer: a laptop with a touch screen saves its files like any other computer.)
+  if (touchScreen() && typeof File === 'function' && navigator.canShare) {
     const file = new File([blob], name, { type: blob.type });
     if (navigator.canShare({ files: [file] })) {
       try {

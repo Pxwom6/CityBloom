@@ -42,8 +42,12 @@ const recipe: Recipe = {
     { p: 'window', at: [17, 2.5, 18], turn: 4, o: { w: 3, h: 1.5, frame: 'flat' }, row: [2, 8] },
     { p: 'roll_door', at: [-9, 0.1, 20], turn: 4, o: { w: 4, h: 3.5, ribs: 3 } },
 
-    // The open one.
-    { p: 'move_parcel', at: [17, 0, 11], o: { w: 14, d: 14, h: 8, tape: 2, second: 'accent', open: true } },
+    // The open one (its door and windows are where the others have their arrows).
+    {
+      p: 'move_parcel',
+      at: [17, 0, 11],
+      o: { w: 14, d: 14, h: 8, tape: 2, second: 'accent', open: true, marks: 'none' },
+    },
     { p: 'civ_ball', at: [14, 6.5, 9], o: { r: 3, skin: 'awning' } },
     { p: 'civ_ball', at: [20, 6.5, 13.5], o: { r: 2.5, skin: 'sign' } },
     {

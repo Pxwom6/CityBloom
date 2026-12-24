@@ -1,0 +1,150 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "After pressing Move on a building, picking a different building from the same toolbar row still moves the first one, under the other one's name",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/tools/placeTool.ts:194",
+     "/home/user/CityBloom/src/tools/placeTool.ts:262",
+     "/home/user/CityBloom/src/tools/manager.ts:245",
+     "/home/user/CityBloom/src/ui/Toolbar.tsx:611"
+    ],
+    "player": "You press Move on a pump, change your mind and pick Septic tanks from the open row, then click. No septic tanks are built. The working pump is taken away from its place and put there, you are charged, and the game says 'Septic tanks moved'. If the picked building has another size (clinic then hospital), it can't be put down at all: a spot where a hospital may be built says 'Must face a road' until you leave the tool. The same goes for one of the player's own landmarks, by reading only (setOwn calls setDef).",
+    "repro": "Real page: /tmp/claude-0/s/387275475300/scratchpad/bin/browser timeout 480 node /tmp/claude-0/s/387275475300/scratchpad/probes/placing/page.mjs (part 1; serves dist-test on port 4633; saved log in /tmp/claude-0/s/387275475300/scratchpad/probes/placing/page.log). Headless, on a real save: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/movepick.ts",
+    "evidence": "Real page, real clicks: \"1. before: pump@174,586 / Move pressed; the row shows: place-options place-pump* place-riverpump place-outflow place-septic place-treatment / Septic tanks pressed, hint over the street: \\\"Move the septic tanks here · $500 · about 146 of 260 water here\\\" / clicked: pump@194,614 | toasts [\\\"Septic tanks moved\\\"]\". Headless on Town20k: \"recycling in hand, works pressed ... clicked: toast [ 'Public works depot moved' ] | recycling: 4, works: 1 | the recycling is at [ 143, 895 ]\" (it was at 674, 463), and \"hospital pressed, mouse where one may be built. hint \\\"Must face a road\\\" ... clicked: toast [] | clinic: 7, hospital: 2\".",
+    "cause": "PlaceTool.setDef changes `def` but never clears `moving`. The place tool is already the active tool, so ToolManager.use does not deactivate it (deactivate is what clears `moving`). command() then sends moveBuilding with the old id, while the pose, footprint, hint and toast use the new def.",
+    "fix": "In setDef, set `this.moving = null` (startMove calls setDef first and sets `moving` after it, so moving still works). Little can break; add a test for Move, then another button in the row."
+   },
+   {
+    "title": "City buildings can be put down on the ring road of a roundabout",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:395",
+     "/home/user/CityBloom/src/sim/world/network.ts:751"
+    ],
+    "player": "Beside a roundabout the ghost is good and the click builds a clinic, wind turbine or hospital standing on the ring's lanes. The picture shows all three on the road.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/ring.ts (and ring2.ts for the reverse order). Real page: page.mjs, part 2; picture /tmp/claude-0/s/387275475300/scratchpad/probes/placing/ring-built.png",
+    "evidence": "ring.ts: \"roundabout 24 {...} ring radius 24 ring outer 28 / clinic spots accepted reaching into the ring: 168 nearest edge 8.8 m from the middle (ring from 20.0 to 28.0) ... built true\"; the same 168 for wind, septic, pump, fire station, park, police and hospital, and 88 with the default radius of 14. Real page, by mouse: \"clinic hint \\\"Clinic · $8,000 · $300/mo upkeep\\\" -> ... clinic@282,584\", \"wind@248,615\", \"hospital@291,630\" around a ring centred on 264,600, and the screenshot shows them on the lanes. The other order is refused (ring2.ts): with a clinic at the corner, the roundabout answers \"A building is in the way of the ring\".",
+    "cause": "checkPlacement tests the footprint only against the road segments' curves. The ring belongs to the junction node, not to a segment. Zoned lots have an explicit ring test (cellStaticValid in network.ts); city buildings have none.",
+    "fix": "In checkPlacement, also refuse 'Overlaps a road' when the footprint comes nearer a node with `roundabout` than roundabout + ringWidth/2 + the kerb. That covers moves too. Buildings already standing there must stay. Recorded weekly-challenge runs that built there would replay differently, so keep it out of earlier weeks with lifeForbids."
+   },
+   {
+    "title": "Undo and redo put a city building back on top of a house that has grown on its site",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/history.ts:433",
+     "/home/user/CityBloom/src/sim/history.ts:380"
+    ],
+    "player": "Bulldoze or move a park, clinic or school, zone the empty site, let a house grow, then press Undo twice. The building comes back with the house still standing inside it, and people go on living there. The same happens with Redo after undoing a building placed over empty lots.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/undoover.ts Saves/Ashton.citybloom primary,clinic,firestation,police,landfill (or with no arguments: Town20k). Redo: the same with redoover.ts",
+    "evidence": "Ashton: \"clinic #82 zoned { cells: 4 } grown on its site 1 | undo 1 ok {\\\"label\\\":\\\"zoning\\\"} | undo 2 ok {\\\"label\\\":\\\"bulldozing\\\"} | overlaps 0 -> {\\\"n\\\":1,\\\"ex\\\":[\\\"clinic#82 over R011#445 pop 0\\\"]} / invariants hold / three days on {... \\\"clinic#82 over R011#445 pop 4\\\"}\". Town20k: \"primary#756 over R111#12112 pop 20\" three days on. Both also happen when the building was moved instead of bulldozed. redoover.ts: \"grown on the spot 2 redo {\\\"ok\\\":true,\\\"cost\\\":8000,\\\"info\\\":{\\\"label\\\":\\\"clinic\\\"}} | houses under the clinic now: R111#463\".",
+    "cause": "applyEdit checks only the fields the edit itself changes. The lots' `valid` still reads as the edit left it, so the check passes. The house is in the same cells' `bld`, which the edit never touched and nobody looks at. A refusal for this exact case is already written (REASONS.blocks, 'buildings have grown or lots have changed there since').",
+    "fix": "In applyEdit's check, refuse with REASONS.blocks when the edit turns a cell's `valid` to 0 while that cell holds a `bld` that is not part of the edit. Some undos that now succeed will be refused, so recorded challenge runs need the old rule kept for earlier weeks."
+   },
+   {
+    "title": "An airport can be built right across a river",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:325"
+    ],
+    "player": "Beside a street on one bank the ghost is good, and the airport is built with its runway, terminal and lawn lying straight over the river, which runs in on one side and out on the other. Everything else is told 'Can't build on water'.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/bank.ts (natural maps, streets on one bank, the tool's own snapped spots). Real page: /tmp/claude-0/s/387275475300/scratchpad/bin/browser timeout 420 node /tmp/claude-0/s/387275475300/scratchpad/probes/placing/airshot.mjs; picture /tmp/claude-0/s/387275475300/scratchpad/probes/placing/airport-river.png. By hand: seed a, river map, street from 1323,434 to 1172,438, airport with the mouse at 1314,460",
+    "evidence": "bank.ts: \"river a: street [[1323,434],[1172,438]] mouse at 1314,460: hint \\\"Airport · $191,877 · $1,900/mo upkeep\\\"\", then the water under the footprint, row by row: \"..~~~~~~~~~~~.................\". Counts of snapped places allowed across water: river a 3 of 98, river b 4 of 85, desert a 13 of 116, desert b 11 of 121. In the real page the click built \"[[\\\"airport\\\",1315,506]]\" and the screenshot shows the river on both sides of it. A second probe (astride.ts) built one with \"open water under it 35% deepest -4.5 m\".",
+    "cause": "checkPlacement looks for water at nine points only: the middle, the corners and the middles of the sides. The airport is 300 m wide, so those points are 150 m apart along it and a river passes between them. Every building uses the same nine points; the airport is the one where this was seen in ordinary placing.",
+    "fix": "Sample the footprint on a grid no coarser than about 12-16 m for the water test, leaving out a quay's back edge and piers as now. Airports already standing keep their place. Recorded challenge runs with such a placement need the old rule for earlier weeks."
+   },
+   {
+    "title": "The placing preview counts fewer houses than the building really takes, sometimes none when one goes",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:437",
+     "/home/user/CityBloom/src/sim/sim.ts:1357"
+    ],
+    "player": "The hint names no houses, or says 'replaces 2 buildings', and more come down when you click. By touch the question that ought to warn you doesn't.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/demolish.ts Saves/Town20k.citybloom 400 (also Saves/Ashton.citybloom and public/scenarios/terraces.citybloom)",
+    "evidence": "Town20k: \"placed 275 count wrong 9 said none but took some 2\"; terraces: \"placed 268 count wrong 14 said none but took some 1\"; Ashton: \"placed 251 count wrong 15\". Examples: \"park_large at 665.5,410.6 ... said 0, gone 1 (6:R003)\", \"library at 206.9,236.0 ... said 2, gone 3\", \"hospital at 403.5,735.1 ... said 5, gone 7\", \"hotel at 467.2,813.5 ... said 2, gone 4\". That is 3-6 % of placements in built-up streets.",
+    "cause": "The preview counts houses whose footprint, shrunk by 0.5 m, meets the building's rectangle, also shrunk by 0.5 m. What really goes is decided afterwards by Network.revalidate with civicBlocks, which tests whole lot cells against a rectangle shrunk by 0.3 m, and also drops lots that the levelled pad has made too steep.",
+    "fix": "Count with the same test: cells against civicRect(c, 0.3), plus Network.revalidate(box, dryRun) for the levelled ground, as road previews already do. It costs a little more per preview, so measure it on the 100k city."
+   },
+   {
+    "title": "Moving a building never says that houses will be cleared, and a big project never says what levelling its site adds to the bill",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/tools/placeTool.ts:269",
+     "/home/user/CityBloom/src/tools/placeTool.ts:284",
+     "/home/user/CityBloom/src/tools/placeTool.ts:484"
+    ],
+    "player": "Move a school over some homes and the hint gives only the price; four buildings go, unannounced. By touch the question gives only the price too. A stadium that says '$380,000 now' took $430,976. By touch, a stadium that clears 17 buildings asks only about the money (the mouse hint does name them).",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/tooltext.ts, then the same with projecttext.ts",
+    "evidence": "tooltext.ts: \"MOVE primary: hint (ok): \\\"Move the primary school here · $1,000\\\" / a finger is asked: \\\"Moving the primary school here costs $1,000.\\\" yes: Move it red: true / toast [\\\"Primary school moved\\\"] | buildings cleared: 4 people and jobs in them: 24\". projecttext.ts: \"stadium sites 43 first stage 380000 dearest 430976 over $1,000 more than said: 41\"; \"hint: \\\"City stadium · $380,000 now for the groundworks, $1,600,000 in all over 10 months · $10,000/mo upkeep\\\" ... paid: 430976\"; \"a finger is asked: \\\"City stadium here costs $380,000 now, $1,600,000 in all.\\\" red: true / paid: 385241 buildings cleared: 17\".",
+    "cause": "In hintFor the moving branch returns before the 'replaces N buildings' part is added. In tap() the moving and staged-project wordings leave out info.demolish. A project's price text is built from the stage prices and ignores the reply's own cost, which includes the earthworks.",
+    "fix": "Add '· replaces N buildings' to the moving hint, name the count in both touch questions, and use the reply's cost for a project's first payment. Wording only; tests that match these strings may need the new words."
+   },
+   {
+    "title": "In a shared city, Undo can give the city two of a building it may have only one of",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/sim.ts:2236",
+     "/home/user/CityBloom/src/sim/history.ts:433"
+    ],
+    "player": "One player bulldozes the clock tower or the stadium, a friend builds a new one elsewhere, and the first player presses Undo. The city now has two, with two lots of upkeep and effects.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/coopundo.ts",
+    "evidence": "\"clocktower built by 1: 12054 / 1 bulldozes it: true / 2 builds one elsewhere: 12055 / 1 presses undo: {\\\"ok\\\":true,\\\"cost\\\":7500,\\\"info\\\":{\\\"label\\\":\\\"bulldozing\\\"}} / the city has 2 of the unique clocktower\"; the same with the stadium: \"the city has 2 of the unique stadium\".",
+    "cause": "Each player has a history of their own. checkPlacement refuses a second unique building, but undoRedo/applyEdit brings the old one back without asking that question.",
+    "fix": "When an edit brings a civic back, refuse the undo or redo if its def is unique and the city already has one, with a reason such as 'the city has another one now'. One player alone never meets this."
+   },
+   {
+    "title": "A building right at a corner loses its road, and its power or sewage, when a narrow road is laid beside it",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:254"
+    ],
+    "player": "A wind turbine and septic tanks work beside a boulevard. Lay a dirt road along their side and both stop: no road, no power. Placing a small building in the same spot says 'Must face a road' while its front stands on the boulevard's kerb. It is a band of 0.5 to 4 m near corners of a wide road with a narrow one.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/corner.ts",
+    "evidence": "\"boulevard (half 14) with a dirt (half 3), septic 14 m wide: Overlaps a road at 8..10 m from the corner | Must face a road at 10.5..14 m from the corner | ok at 14.5..39.5 m\". Laid afterwards: \"before: wind access {\\\"seg\\\":12,...} septic access {\\\"seg\\\":8,...} power {\\\"supply\\\":70...} / dirt road laid beside them: true | wind access null septic access null power {\\\"supply\\\":0...}\". It is rare: none of about 20,000 spots tried with the tool in four real towns gave this refusal (faces.ts).",
+    "cause": "findAccess takes the road with the nearest centre line. That is the narrow side road, whose half-width + 4 m doesn't reach the front, so it answers null and never tries the wide road the front does touch.",
+    "fix": "Choose among the roads whose half-width + 4 m reaches the front point, nearest kerb first. The road a corner building uses could change in old saves, so check the goldens and recorded challenge runs."
+   },
+   {
+    "title": "Moving the only ferry pier promises boats that won't run: it counts itself as the other pier",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:492",
+     "/home/user/CityBloom/src/sim/systems/ferries.ts:893"
+    ],
+    "player": "With one pier left, moving it to the island says 'boats will join this road to the highway: homes can grow here'. After the move there is one pier, no boats, and nothing joined.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/pier.ts",
+    "evidence": "\"move the only pier there: preview {\\\"ok\\\":true,\\\"cost\\\":1000,\\\"info\\\":{...,\\\"joins\\\":1,\\\"opens\\\":\\\"here\\\"}} / hint after the price: \\\" · boats will join this road to the highway: homes can grow here\\\" / moved true piers 1 island road joined after the move: false\".",
+    "cause": "pierWouldJoin goes through every pier in the city, the one being moved included, at its old place.",
+    "fix": "Pass the moved building's id through to pierWouldJoin and skip that pier. Only the preview's words change."
+   },
+   {
+    "title": "A park moved during its festival leaves the fair and the closed street at the old site",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/festivals.ts:281"
+    ],
+    "player": "The park goes, but its stalls stay on the empty ground and that street stays shut to the traffic on screen, while the park at its new place has no fair.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/fairmove.ts",
+    "evidence": "\"park 371 1431 fair stands at 371 1431 stalls 18 street closed [ 51 ] / moved for 400 earth null / an hour later: park 74 1432 | fair stands at 371 1431 | street closed [ 51 ] | festival still on true\".",
+    "cause": "The fair is laid again only when keyOf changes, and that key holds the building's id, type and look but not its place. A move that needs no levelling changes no road or terrain version. The match-day key in matchDay.ts has the same gap by reading; that one was not run.",
+    "fix": "Add the civic's x, z and angle to the key, and to the one in matchDay.ts. Drawing only, no change to the sim."
+   },
+   {
+    "title": "A double click when placing a building beeps an error and leaves a red 'Overlaps another building' over the new one",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/tools/placeTool.ts:446"
+    ],
+    "player": "A double click builds it, then at once plays the error sound and shows a red footprint and a refusal on the building you just made. After a move it says 'It is already here'.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/placing/words.ts",
+    "evidence": "\"double click: sounds [ 'place', 'error' ] hint left: bad \\\"Overlaps another building\\\" footprint bad / double click moving: sounds [ 'place', 'error' ] toasts [ 'Wind turbines moved' ] hint left: bad \\\"It is already here\\\"\".",
+    "cause": "The tool keeps quiet over the building just put down while the mouse stays there (`built`), but pointerDown ignores the pointer's `again` mark for a double click's second press and sends the command a second time.",
+    "fix": "In pointerDown, return when the press is marked `again` and `built` is still under the pointer. A real second click later must still count."
+   }
+  ],
+  "covered": "Tried by running, and found sound:\n- Preview against result: on about 5,000 random placements over highlands, desert, river, coast and lakes maps, the previewed price was the price charged, and every placement previewed as good was accepted (poke.ts, seat.ts).\n- Coverage rings: for 11 service types the preview's coverage equalled the built one (covprev.ts, worst difference 0.000).\n- Snapping: about 20,000 spots from the tool's own snapping along the streets of four real towns never gave 'Must face a road', and a building was never reached from a road other than the one it snapped to (faces.ts).\n- Water: buildings other than the airport showed almost no open water in accepted footprints on natural maps.\n- Undoing a plain placement was never refused.\n- A challenge's building area could not be escaped by a move in any meaningful way (moves.ts).\n- The new designs' fronts, sites and add-on corners are already held by tests/kitCivic.test.ts, which I read but did not run.\nKnown trade-offs I did not report: buildings seated at the highest corner on steep streets, and buildings beside viaducts (houses do the same).\nSeen by eye in the real page: the buildings on a roundabout, and the airport across the river. The Move mix-up was confirmed in the real page from its log. The other finds were run headless only.",
+  "notCovered": "- The new civic designs' fronts were not looked at in the browser.\n- Not tried: moving military bases or the headquarters during a battle, how modules and annexes are drawn, and placing by touch on a phone in a browser (the touch questions were tested headless).\n- Whether an airport across a river blocks ferry routes was not tried.\n- The match-day version of the festival fault was read, not run.\n- The cost of each fix was not measured, and no fix was tried.\nSmall things seen in probes and left out as findings (refuse.ts, words.ts): a region's great work with no levelling cost is refused with 'Not enough money' when the treasury is below zero; a research park can't be moved once the university is gone ('Needs a university first'); and some hints write 'military hq' in lower case.\nNo memory notes were used for any of this."
+ }
+}

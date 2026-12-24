@@ -1,13 +1,13 @@
-// The Workshop (M47), for looking at and for the guide's pictures: the Learn page's Making buildings
-// lesson opens its town with the Workshop; through the UI a 2×2 landmark is picked, the prompt filled
+// The Workshop (M47), for looking at and for the guide's pictures: My buildings' small town opens on
+// "Bring in a 3D file"; through the UI a 2×2 landmark is picked, the prompt filled
 // in (and the Blender steps shown), a first try that floats and faces backwards checked (the teacher's
 // notes), the fixed model checked, seen in its street by day and night, added and placed in the town.
 // Usage (after `npm run build:test`): node scripts/dev/workshopshot.mjs <outDir> [--guide]
 // --guide writes the pictures the guide uses into docs/screenshots/workshop-*.png as well.
-// Env: PORT (4184), QUALITY (medium).
+// Env: PORT (4184), QUALITY (medium; high on the GPU), GPU=headless or 1 (gpuLaunch.mjs).
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync } from 'node:fs';
-import { chromium } from 'playwright';
+import { GPU, launchBrowser } from './gpuLaunch.mjs';
 
 const out = process.argv[2] ?? 'shots/workshop';
 const guide = process.argv.includes('--guide');
@@ -37,20 +37,27 @@ for (let i = 0; i < 50; i++) {
   }
   await new Promise((r) => setTimeout(r, 200));
 }
-const browser = await chromium.launch({
-  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
-});
+const browser = await launchBrowser();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
-await ctx.addInitScript((q) => {
-  localStorage.setItem(
-    'citybloom.settings',
-    JSON.stringify({ tips: false, graphicsChecked: true, quality: q, reportsNotice: true, timelapse: false }),
-  );
-}, process.env.QUALITY ?? 'medium');
+await ctx.addInitScript(
+  (q) => {
+    localStorage.setItem(
+      'citybloom.settings',
+      JSON.stringify({
+        tips: false,
+        graphicsChecked: true,
+        quality: q,
+        reportsNotice: true,
+        timelapse: false,
+      }),
+    );
+  },
+  process.env.QUALITY ?? (GPU ? 'high' : 'medium'),
+);
 const page = await ctx.newPage();
 page.on('console', (m) => m.type() === 'error' && console.log(`[page] ${m.text()}`));
-await page.goto(`${game}?lesson=buildings`);
+await page.goto(`${game}?workshop=1&tab=file`);
 await page.waitForFunction(
   () => window.__game?.ready === true && window.__game.getShell().mode === 'play',
   null,

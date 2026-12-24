@@ -35,7 +35,8 @@ const recipe: Recipe = {
     { p: 'ground', at: [0, 0, 2.5], o: { w: 40, d: 23, of: 'paving', layer: 1 }, row: [5, 40] },
     { p: 'war_runway', at: [0, 0.05, 31], o: { l: 199, d: 14, dashes: 10 } },
     { p: 'war_runway', at: [0, 0.05, 18.5], o: { l: 184, d: 9, kind: 'taxiway', line: 'sign' } },
-    { p: 'war_pad', at: [60, 0.05, 2], o: { r: 7 }, row: [3, 22] },
+    // (On the paving, not in it.)
+    { p: 'war_pad', at: [60, 0.1, 2], o: { r: 7 }, row: [3, 22] },
 
     // The tower, and the crew's house at its foot.
     { p: 'war_mast', at: [-91, 0.05, -25], o: { r: 5.5, top: 4.5, h: 13, stripes: 5, sides: 12 } },

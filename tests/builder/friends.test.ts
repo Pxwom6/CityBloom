@@ -51,8 +51,11 @@ function page(p: TestPlayer, worn: string[]) {
   };
   const models = new RoomModels(game as unknown as Game);
   models.attach(p.session);
+  // A minute on each time, from the page's own clock, by which a refusal is told: late in a long run of the suite
+  // that had passed a clock begun at nothing, and what was refused wasn't asked for again.
   let now = 0;
-  return { game, buildings, models, look: () => models.frame((now += 60_000)), redrawn: () => redrawn };
+  const look = () => models.frame((now = Math.max(now, performance.now()) + 60_000));
+  return { game, buildings, models, look, redrawn: () => redrawn };
 }
 
 let players: TestPlayer[] = [];

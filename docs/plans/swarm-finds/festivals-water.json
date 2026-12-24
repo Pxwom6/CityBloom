@@ -1,0 +1,137 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "Moving a festival's park while the festival is on leaves the festival behind: stalls, lights and crowd stay on the bare old lot, and the homes' good cheer stays there too",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:588",
+     "/home/user/CityBloom/src/sim/sim.ts:1378",
+     "/home/user/CityBloom/src/sim/systems/festivals.ts:325",
+     "/home/user/CityBloom/src/sim/systems/festivals.ts:430",
+     "/home/user/CityBloom/src/render/festivals.ts:273",
+     "/home/user/CityBloom/src/render/matchDay.ts:262"
+    ],
+    "player": "The plaza is moved for a few hundred dollars while a paid-for fair is on. The fair goes on being drawn on empty grass where the plaza was, with that street still shut to cars, while the plaza stands empty at its new place. If the move also levels ground, the picture jumps to the new place, but the mood lift and the place the city gives for the festival still stay at the old lot, and so does the 'still talking about it' glow afterwards. Nothing is said. The stadium does the same: moved on match day, its match is still drawn on the old site and the old street stays shut.",
+    "repro": "Mood (headless): cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water/a-move-park.ts\n\nDrawing, stadium included (headless): same command with /tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water/l-move-draw.ts\n\nIn the browser: cd /home/user/CityBloom && P=/tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water; /tmp/claude-0/s/387275475300/scratchpad/bin/browser timeout 500 node $P/h-browser-move.mjs $P/fest.citybloom $P/pose.json. It writes move0.png, move1-old-lot.png and move2-new-lot.png in that folder. Its last step (opening the Festivals tab to press Watch) times out because the script does not find the tab; that is the script's fault, not the game's, and everything before it has run by then.",
+    "evidence": "Browser: 'before | plaza at 390 953 | festival at {\"x\":389.5,\"z\":953}'; 'moved {\"ok\":true,\"cost\":400,...}'; 'after | plaza at 139 785 | festival at {\"x\":389.5,\"z\":953}', and still drawn afterwards: 'lights 307, crowd 121, stalls 20, closed 1'. I looked at both pictures: move1-old-lot.png shows the bunting, bandstand, crowd and stalled street on bare grass; move2-new-lot.png shows the plaza at its new lot with nothing on it.\n\nHeadless mood, park moved from 135,460 to 472,845: 'h12 park at 472 845 | festival at [135, 460] | mood beside the park 0.027 | mood at the old lot 0.100', the same every hour until it closed.\n\nStadium: 'stadium stands at 311,1188, its match is drawn at 507,1396 | streets shut to cars 337,51'.",
+    "cause": "hold() copies the park's x and z into festivals.now, and closeFestival copies them on into the glow. moveCivic/relocateCivic keep the building's id and never touch that copy; the type's comment only thinks of the park being bulldozed. On the page, FestivalEffects.keyOf() and the key in MatchEffects.update() are made of the civic's id, roadsVersion and the like, but not of where the building stands, so nothing is laid out again when it moves.",
+    "fix": "In relocateCivic (or moveCivic), when festivals.now.civic is the building moved, set now.x and now.z to its new place. Add the civic's x, z and angle to both render keys. This changes the state only in a city that moves a park in mid-festival, so the goldens should not move, but it is a sim rule change: check it against the replay of recorded challenge runs (lifeForbids keeps festivals out of challenges before week 56). Undoing the move must put now.x and now.z back as well. Refusing to move a park while its festival is on would be the simpler alternative."
+   },
+   {
+    "title": "A beach under a flood stays open and 'Packed', and counts its visitors, with 11 m of water over the sand",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/waterLeisure.ts:268",
+     "/home/user/CityBloom/src/sim/systems/waterLeisure.ts:353",
+     "/home/user/CityBloom/src/sim/systems/waterLeisure.ts:505",
+     "/home/user/CityBloom/src/render/waterLife.ts:579"
+    ],
+    "player": "In a flood on a warm day, sunshades and bathers go on being drawn under the flood water, and the beach's card reads 'Packed' with 40 visitors a day. The city goes on counting those visitors, while the marina beside it is rightly closed (its moorings fall to 0).",
+    "repro": "Headless: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water/b-beach.ts\n\nBrowser: cd /home/user/CityBloom && P=/tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water; /tmp/claude-0/s/387275475300/scratchpad/bin/browser timeout 420 node $P/g-browser-beach.mjs $P/water.citybloom flood (writes flood.png and flood-card.png there). The weather is held warm with the test cheat and the flood is the disaster command.",
+    "evidence": "Headless: 'h13 flood level 11.04 m, cells under water 10/10; the city says open 10, crowd 0.95, visitors 48, foul false; weather clear' and 'h15 flood level 11.04 m, cells under water 10/10; the city says open 10, crowd 1, visitors 50'.\n\nBrowser, four hours into a flood of size 12.5: report {open 8, dirty 0, crowd 1, visitors 40, moorings 0}, drawn {bathers 80, boats 15}; the card: 'The beach | ... | Packed | Sand | 192 m (64 m out of use) | Visitors | 40 a day, at this rate'. flood-card.png shows the sunshades under the brown water.",
+    "cause": "beachUse() sorts painted cells by roads, buildings, reshaped ground and pollution only. Neither it, beachVisitors(), waterReport() nor drawBeach() on the page looks at the floods in progress (floodLevel in disasters.ts), although civic buildings are marked flooded.",
+    "fix": "In beachUse(), or in one helper shared by beachVisitors, waterReport and beachMood, count a cell whose ground is below an active flood's level as out of use, and draw nobody there. beachView already sends the cell states hourly, so the page would follow if such cells were sent as closed. Do not send them as 'dirty', or a flood would raise the 'Dirty water has emptied it' notice and story. It changes visitor income slightly in flooded cities with beaches, so it needs the same care as any rule change with recorded challenge runs."
+   },
+   {
+    "title": "With the mouse, a beach brush drag that begins on sand already laid, or a little off the shore, lays nothing for the whole drag",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/tools/beachTool.ts:192",
+     "/home/user/CityBloom/src/tools/beachTool.ts:271"
+    ],
+    "player": "Someone extending a beach presses on the end of the sand (or on the grass just inland) and drags along the shore. Nothing is laid, although the hint beside the pointer reads 'Beach here: $120' as the drag passes over good shore. The same drag the other way round works. By touch the whole path counts wherever it begins, and the zone brush paints on from any start.",
+    "repro": "cd /home/user/CityBloom && P=/tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water; /tmp/claude-0/s/387275475300/scratchpad/bin/browser timeout 420 node $P/g-browser-beach.mjs $P/water.citybloom brush. It takes up part of the beach, picks the beach tool and makes three mouse drags. The last run's output is kept in g-brush.out beside it.",
+    "evidence": "'from laid sand on to bare sand | hint where it began: Already a beach | where it ended: Beach here: $120 · brush 32 m ([ ]) | beach 7 -> 7'\n'from the grass inland on to bare sand | hint where it began: Too far from the water for a beach | where it ended: Beach here: $120 · brush 32 m ([ ]) | beach 7 -> 7'\n'the same drag the other way | hint where it began: Beach here: $120 | where it ended: Already a beach | beach 7 -> 9 | said: Beach laid: 2 stretches of sand, $120'",
+    "cause": "pointerDown() paints only if something under the first press can change; otherwise it calls refuse(), whose first line is this.stop(). That ends the stroke (painting = false), so pointerMove() never paints. The touch path and ZoneTool.pointerDown() (which I read, not ran) do not end the stroke there. Saying why at the press looks deliberate; ending the drag looks like a side effect of it.",
+    "fix": "Do not stop the stroke on the press: leave painting on, and say the reason in pointerUp() only if the whole drag laid nothing. A plain click on bad ground would then still say why, but on release rather than on press. paint() already ignores 'Already a beach'; it stops the stroke on any other refusal, so a drag begun off the shore also needs paint() to skip points where take() finds nothing."
+   },
+   {
+    "title": "A beach the city holds empty for dirty water is drawn full of bathers after the save is opened again",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/waterLife.ts:909",
+     "/home/user/CityBloom/src/render/waterLife.ts:564",
+     "/home/user/CityBloom/src/sim/systems/waterLeisure.ts:332"
+    ],
+    "player": "The beach was emptied by dirty water and has been partly cleaned, so between a fifth and a half of it is still dirty. Until the save is reopened the sand is drawn empty, which agrees with its card. After reopening it is drawn with a crowd, while the city still has it closed with no visitors, until the water is clean enough for the city to reopen it.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water/j-foul-after-load.ts. It writes the ground pollution under the beach by hand to stand in for an outflow being moved, and calls the page's own beachFoul() on the ClientWorld's beach as WaterLifeRenderer does. I did not take a picture of this one in the browser.",
+    "evidence": "'some of it cleaned   the city: open 5 dirty 3 foul true visitors 0 | the page draws it empty'\n'opened again         the city: open 5 dirty 3 foul true visitors 0 | the page draws it with a crowd'",
+    "cause": "Closing and reopening use different thresholds (half and a fifth), so the answer depends on what it was before. The sim keeps that in shore.foul, which is saved. The page works it out again for itself with beachFoul(beach, this.foul), and this.foul starts false on every page, so between the two thresholds a fresh page comes to the opposite answer.",
+    "fix": "Send the sim's own shore.foul to the page with the beach (or in the stats) and use that instead of beachFoul(). It adds one flag to the snapshot and frame; anything that builds a ClientWorld by hand in tests would need it to be optional."
+   },
+   {
+    "title": "Sand that has been built over still gives the homes near it their 'Beach nearby' lift, as long as any other beach is open anywhere on the map",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/waterLeisure.ts:397",
+     "/home/user/CityBloom/src/sim/systems/waterLeisure.ts:445"
+    ],
+    "player": "Homes beside a beach that now lies under an avenue (or raised ground) keep the full mood lift for it. The card calls the same sand 'out of use' and its land value is rightly gone.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water/d-covered-beach.ts (sand under an avenue), and the same with ' raise' added (sand under raised ground)",
+    "evidence": "'all the near sand under an avenue    open 1 (within a walk of the home: 0), out of use 10; mood \"Beach nearby\" 0.012, land value added 0.000'\n'the covered sand taken up as well    open 1 (within a walk of the home: 0), out of use 0; mood \"Beach nearby\" 0.000'\nThe one open stretch is 1891 m away, and the walk is 420 m. With ' raise' the result is the same. The lift was 0.012 in the cool month tried; the most it can be is BEACH.mood, 0.05.",
+    "cause": "beachNear() builds its field from every painted cell in state.beach and caches it by beachEdits, which building over sand does not change. beachMood() only scales it by open / (open + dirty), and covered cells are in neither. shoreValue() uses beachUse().open, so the two disagree.",
+    "fix": "Build beachNear()'s field from the painted cells that are not in beachUse().built, and compare the list as shoreValue() does instead of the edit counter alone. It moves the mood of cities with covered sand, so treat it as a rule change for recorded challenge runs, and check the tick cost, since beachMood() is asked once per home."
+   },
+   {
+    "title": "A festival chosen on its own day says 'in 12 months' and is then held and charged for within the hour",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/festivals.ts:173",
+     "/home/user/CityBloom/src/sim/systems/festivals.ts:233",
+     "/home/user/CityBloom/src/ui/Festivals.tsx:398"
+    ],
+    "player": "At noon on the day, the player picks 'big' for a festival whose card says it is next due in 12 months. Forty-eight minutes later it is on and $8,000 has gone.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water/e-glow-gap.ts (first two lines of output)",
+    "evidence": "'chosen at 12:00 on the day itself: the card says \"in 12 months\"'\n'it is on 48 minutes later, spent $8000'",
+    "cause": "due() deliberately lets a choice made late open the same day while half its hours are still to come (FESTIVAL_DAY.late = 0.5). nextOpening(), which feeds the card's wait and the 'next' in the summary, only looks for an opening at or after now, so once the hour has passed it answers next year.",
+    "fix": "In festivalsReport() and festivalsSummary(), answer today's opening when due() would still open it, so the card reads 'any minute now'. nextOpening() itself can stay as it is. The calendar's 'next' would then be a tick just past in that window, so check what else reads it (waitWords already copes: anything under an hour is 'any minute now')."
+   },
+   {
+    "title": "When a fair and a match are on the same street, the traffic is told every frame that the closed streets have changed",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/festivals.ts:281",
+     "/home/user/CityBloom/src/render/renderer.ts:1113",
+     "/home/user/CityBloom/src/render/roadFlow.ts:394"
+    ],
+    "player": "Nothing visible that I could find: cars moved just the same. It wastes frame time for as long as both are on: 0.43 ms a frame with 58 cars and 0.65 ms a frame with 152 cars, on this busy cloud VM, against 0.001 ms. It needs a park or plaza sharing the stadium's street and a festival on a match day.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water/l-move-draw.ts (told 60 times in 60 frames on one street, then 0 once they are on two streets). For the cost: the same with f-same-street.ts, with and without --fixed (tells the traffic once only); CITY=Saves/Town20k.citybloom in front for the bigger town.",
+    "evidence": "'in 60 frames in which nothing changed, the traffic was told 60 times that the closed streets had (1 closed)', and after the plaza and stadium were moved to different streets '... told 0 times ... (2 closed)'.\nTown20k: 'AS IT IS | ... told they had changed in 240 of 240 frames, 0.650 ms a frame | cars 151.6 at a standstill 18.1% mean speed 1.80 m a tick'; with --fixed '0.001 ms a frame | cars 151.6 at a standstill 18.1% mean speed 1.80 m a tick'.",
+    "cause": "FestivalEffects.shut() compares want.length, an array of two that both name the same segment, with this.streets.size, a Set of one. They never match, so 'moved' is set every frame and the renderer calls RoadFlow.closeStreets(), which settles every car again.",
+    "fix": "Make the wanted streets a Set first and compare the two sizes. Nothing else depends on the duplicate."
+   },
+   {
+    "title": "A marina cut off from the highway still earns its moorings and its card shows a full day's visitors, though the city counts none",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/waterLeisure.ts:343",
+     "/home/user/CityBloom/src/sim/systems/waterLeisure.ts:361",
+     "/home/user/CityBloom/src/sim/systems/waterLeisure.ts:382",
+     "/home/user/CityBloom/src/sim/systems/waterLeisure.ts:526"
+    ],
+    "player": "With its road cut, the marina goes on paying $624 a month and its card goes on saying 180 visitors, while the city's own count of visitors has dropped.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water/k-marina-cut.ts (bulldozes the streets nearest the marina until its own is cut off)",
+    "evidence": "'whole | on the highway true | counted visitors in all 265 | its card {\"kind\":\"marina\",\"visitors\":180,\"most\":180,\"moorings\":624} | moorings paid 624'\n'cut off | on the highway false | counted visitors in all 105 | its card {\"kind\":\"marina\",\"visitors\":180,\"most\":180,\"moorings\":624} | moorings paid 624'",
+    "cause": "leisure(), which waterVisitors() uses, asks for a road that reaches the highway. moorings(), leisureVisitors() and leisureDetails() only ask civicOnline().",
+    "fix": "Use the same test in all of them: moorings() could walk leisure(sim), and leisureDetails() could answer 0 when the marina is cut off. If the moorings are meant to be paid by boat owners who come by water, only the card's visitors need it. A money change needs the usual care with recorded challenge runs."
+   },
+   {
+    "title": "For the hour after a festival closes, homes near it lose its lift altogether before the 'Still talking about the festival' lift begins",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/festivals.ts:208",
+     "/home/user/CityBloom/src/sim/systems/festivals.ts:421",
+     "/home/user/CityBloom/src/sim/systems/happiness.ts:106"
+    ],
+    "player": "A home beside the park dips for one game hour as the festival ends and then goes up again. Its mood list shows neither line in that hour.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/festivals-water/e-glow-gap.ts",
+    "evidence": "\"17:40 home's mood 0.756 (all 0.784) factor Festival nearby 0.097\"\n\"18:40 home's mood 0.659 (all 0.700) factor none\"\n\"19:40 home's mood 0.715 (all 0.727) factor Still talking about the festival 0.056\"\n(The whole city's average dips in that hour too; the missing 0.097 is the part that is the festival's.)",
+    "cause": "festivalNow() stops at 'until', on the hour, but the glow is only set by closeFestival() in festivalsHour at 48 minutes past. Happiness runs at 36 minutes past, between the two, and finds neither.",
+    "fix": "In festivalMood(), when f.now is set but past its 'until' and the glow is not yet there, give the glow's share (mood * FESTIVAL_DAY.glow.share). The factor's label already falls to the right words then. It changes the mood for one hour after each festival, so it is a small rule change for recorded challenge runs."
+   }
+  ],
+  "covered": "Run and found sound:\n- The stadium's season over five years on two seeds, with random damage, bulldozing and undo, changes of backing, and saving and loading in the middle (i-season-fuzz.ts). Every team had played the same number of rounds, wins matched defeats, goals balanced, no team appeared twice, titles matched the events, the odds added up to 1, no next match was in the past, and the game's own invariants held every hour. The one thing it flagged was a match abandoned because its ground went out of service after the club's backing was paid: the money is not returned. I took that as reasonable and did not report it.\n- Which parks can hold a festival: only the small park, large park and plaza; the marina and fishing pier are left out.\n- Beach cells covered by a road or by raised ground are correctly taken out of use and lose their land value.\n- Dirty water closing and reopening the beach in the sim, and a marina closing in a flood.\n- Cars near a closed street keep moving, on Ashton and Town20k, with none given up on.\n\nRead only, and nothing found wrong: one festival at a time, choices that fall back to another park when the chosen one is gone, a festival called off when its park is bulldozed, flooded, damaged or cut off, a club without a stadium, undo of beach strokes, stroke numbering, and trees not growing back on sand.",
+  "notCovered": "- The 'Watch' button after a park is moved: my script did not find the Festivals tab. By the code it would fly to the old lot, but I did not see that.\n- A browser picture of the crowd on a dirty beach after a reload; that find rests on the page's own function run headless.\n- Anything by touch, on a phone layout, or at High quality; all browser runs were in software at Low.\n- Festivals and beaches with friends in a room, in a region, or in weekly challenges.\n- Festivals under random play: only the season was fuzzed.\n- Where piers and marinas may be placed, and ferries, which I left to the water-siting and transit hunters.\n- Frame costs were measured on a heavily shared VM, so only the comparison between them means anything."
+ }
+}

@@ -836,6 +836,8 @@ export class GameRenderer {
 
   /** Down in the street (src/street): how the city is drawn from there, or null up here. */
   private street: StreetLook | null = null;
+  /** Whoever else has lamps to light after dark (friends' cars down in the street). */
+  readonly lampsToo = new Set<(lights: VehicleLights) => void>();
 
   /**
    * The player goes down into the street, or comes back up: the map's marks go, blocks are put together a slice
@@ -1094,6 +1096,7 @@ export class GameRenderer {
     this.vehicleLights.night = l.night;
     this.vehicleLights.begin();
     this.street?.lamps?.(this.vehicleLights);
+    for (const lit of this.lampsToo) lit(this.vehicleLights);
     const t0 = performance.now();
     this.vehicles.update(this.world.displayTick);
     this.traffic.update(this.world.displayTick);

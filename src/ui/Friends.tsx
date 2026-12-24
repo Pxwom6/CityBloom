@@ -532,7 +532,17 @@ export function RoomPanel() {
                 {p.host ? 'host' : ''}
                 {!p.online ? ' away' : p.joining ? ' joining…' : room?.pacer === p.id ? ' keeps time' : ''}
               </span>
-              {p.id !== s.you && p.online && (
+              {p.id !== s.you && p.online && game.mates.isDown(p.id) && (
+                <button
+                  class="btn small active"
+                  data-testid={`room-meet-${p.id}`}
+                  title={`${p.name} is down in the street: go down beside them`}
+                  onClick={() => void game.mates.here?.goTo(p.id)}
+                >
+                  Go to
+                </button>
+              )}
+              {p.id !== s.you && p.online && !game.mates.isDown(p.id) && (
                 <button
                   class={`btn small ${game.following === p.id ? 'active' : ''}`}
                   data-testid={`room-follow-${p.id}`}

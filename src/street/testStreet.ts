@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { ROAD_TYPES } from '../data/roads';
 import type { Game } from '../game';
 import { along, tour, type TourPoint } from './tour';
 
@@ -64,14 +65,61 @@ export function streetTests(game: Game) {
         view: { yaw: s.view.yaw, pitch: s.view.pitch, distance: s.view.distance, share: s.view.share },
       };
     },
+    /** Friends in the street and the game with them, as this page has them; null while there is nobody. */
+    mates: () => game.mates.here?.report() ?? null,
+    /** Ask something of a game, or for one (`Mates.act`, `Mates.ask`). */
+    mate: (a: 'join' | 'leave' | 'start' | 'again' | 'race' | 'hide', long = false) =>
+      a === 'race' || a === 'hide' ? game.mates.here?.ask(a, long) : game.mates.here?.act(a),
+    /** So many metres short of a race's finish. */
+    short: (m: number) => game.mates.here?.short(m) ?? false,
     /** Set the player down elsewhere, facing `heading` (tests and pictures). */
-    put(x: number, z: number, heading: number) {
+    put(x: number, z: number, heading: number, up = game.world.ground.h(x, z) + 6) {
       const s = game.street;
       if (!s || s.car) return false;
       s.place.look(x, z);
-      const ok = s.walker.put(s.place, x, z, game.world.ground.h(x, z) + 6, heading);
+      const ok = s.walker.put(s.place, x, z, up, heading);
       s.view.set(s.walker, false);
       return ok;
+    },
+    /** A pavement on the flat, one on a bridge and one on a slope, near the middle of town (null: there is none). */
+    heights() {
+      const { world } = game;
+      const mid = r.controller.goal;
+      const out: Record<string, { x: number; z: number; h: number; side: number; up: number } | null> = {
+        ...{ pavement: null, bridge: null, slope: null },
+      };
+      const best: Record<string, number> = { pavement: Infinity, bridge: Infinity, slope: 0.045 };
+      for (const seg of world.netState.segments.values()) {
+        const type = ROAD_TYPES[seg.type];
+        const curve = world.net.curve(seg.id);
+        if (!type.sidewalk || !type.access || curve.length < 40) continue;
+        const s = curve.length / 2;
+        const p = curve.pointAt(s);
+        const t = curve.tangentAt(s);
+        const y = world.roadHeight(seg.id, s, p.x, p.z);
+        const over = y - world.ground.h(p.x, p.z);
+        const steep =
+          Math.abs(
+            world.roadHeight(seg.id, s + 8, curve.pointAt(s + 8).x, curve.pointAt(s + 8).z) -
+              world.roadHeight(seg.id, s - 8, curve.pointAt(s - 8).x, curve.pointAt(s - 8).z),
+          ) / 16;
+        const far = Math.hypot(p.x - mid.x, p.z - mid.z);
+        const at = {
+          x: p.x,
+          z: p.z,
+          h: Math.atan2(t.z, t.x),
+          side: type.width / 2 + type.sidewalk / 2,
+          up: y + 1.2,
+        };
+        const kind = over > 1.5 ? 'bridge' : steep > 0.045 ? 'slope' : steep < 0.004 ? 'pavement' : null;
+        if (!kind) continue;
+        const score = kind === 'slope' ? -steep : far;
+        if (score < (kind === 'slope' ? -best[kind]! : best[kind]!)) {
+          best[kind] = Math.abs(score);
+          out[kind] = at;
+        }
+      }
+      return out;
     },
     /** Where a tour starts: a spot on a pavement, `m` metres along it. */
     spot(seed: number, m = 0, by: 'foot' | 'lane' = 'foot') {

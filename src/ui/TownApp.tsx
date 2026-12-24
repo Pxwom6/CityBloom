@@ -31,6 +31,7 @@ import { OnItsWay, useLater } from './Later';
 import { PANELS, SCREENS, WAR, atWar, piece } from './parts';
 import { goTo } from '../client/goTo';
 import { STREET } from '../client/streetPart';
+import { MATES } from '../client/streetMates';
 
 const RoomPanel = piece(
   SCREENS,
@@ -135,6 +136,7 @@ export function TownApp({ game }: { game: Game }) {
       <GameContext.Provider value={game}>
         <Apart>
           <STREET.here.StreetView />
+          {MATES.here && game.mates.here && <MATES.here.MatesDown mates={game.mates.here} />}
           <StoppedCard />
         </Apart>
       </GameContext.Provider>
@@ -181,6 +183,7 @@ export function TownApp({ game }: { game: Game }) {
               <LiveBar />
               <AtomCountdown />
               <CleanupBar />
+              <FriendsBelow />
               <MoneyBanner />
               <BackupCard />
               {isPhone() && <MilestoneBanner />}
@@ -326,6 +329,13 @@ function BackupCard() {
   );
 }
 
+/** Friends down in the street want a game, or one is looking round this city (Step Inside). */
+function FriendsBelow() {
+  const game = useGameUpdates(1000);
+  const part = useLater(MATES, false);
+  return part && game.mates.here ? <part.MatesUp mates={game.mates.here} /> : null;
+}
+
 /** The end of a city that ran out of money. */
 function Bankrupt() {
   const game = useGameUpdates(300);
@@ -388,6 +398,16 @@ function VisitBanner() {
         Visiting <strong>{game.world.stats.cityName}</strong> as it was last saved: look round, nothing can be
         changed.
       </span>
+      <button
+        class="btn active"
+        data-testid="visit-walk"
+        onClick={() => {
+          const { x, z } = game.renderer.controller.goal;
+          void game.goDown({ x, z });
+        }}
+      >
+        Walk about
+      </button>
       <button class="btn" onClick={() => (history.length > 1 ? history.back() : window.close())}>
         Back to my city
       </button>

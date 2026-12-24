@@ -28,6 +28,8 @@ import { TokenBucket } from '../../relay/limits';
 import { permsOf, setPerms, type Permission } from '../sim/rules';
 import { MATCH } from '../data/match';
 import type { Link } from './link';
+import type { StreetMsg } from '../../relay/street';
+import { StreetBox } from './streetLine';
 import { decodeSnapshot, encodeSnapshot, SnapshotAssembler } from './snapshot';
 
 export type SessionState = 'connecting' | 'joining' | 'playing' | 'reconnecting' | 'closed';
@@ -167,6 +169,8 @@ export class RoomSession {
 
   /** Where the others are and what they're doing (M31), with when it was heard (ms). */
   readonly presence = new Map<number, Presence & { heard: number }>();
+  /** Friends down in the street (Step Inside). */
+  readonly street = new StreetBox();
   onPing: ((from: number, at: [number, number]) => void) | null = null;
   /** A quick reaction from another player, by its place in `MATCH.emotes`. */
   onCheer: ((from: number, e: number) => void) | null = null;
@@ -287,6 +291,7 @@ export class RoomSession {
 
   private dropped(why: string): void {
     this.link = null;
+    this.street.hear({ t: 'gone' });
     if (this.state === 'closed') return;
     for (const w of this.pending.values()) if (!w.ordered) w.dropped = true;
     if (!this.you) return this.fail(`The connection closed: ${why}`);
@@ -457,6 +462,10 @@ export class RoomSession {
         return;
       case 'cheer':
         this.onCheer?.(m.from, m.e);
+        return;
+      case 'st':
+      case 'sg':
+        this.street.hear(m);
         return;
       case 'mneed':
         this.onModelNeed?.(m.from, m.hash);
@@ -689,6 +698,11 @@ export class RoomSession {
 
   ping(at: [number, number]): void {
     this.send({ t: 'ping', at });
+  }
+
+  /** Down in the street: where this player is, and the games there (`src/street/mates` keeps it sparing). */
+  sendStreet(m: StreetMsg): void {
+    if (this.state === 'playing') this.send(m);
   }
 
   setSpeed(speed: Speed): void {

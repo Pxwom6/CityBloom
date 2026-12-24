@@ -9,6 +9,8 @@ export interface Facing extends Spot {
   /** (cos, sin) of it is (x, z). */
   heading: number;
 }
+/** A place on a road: which, and how far along it (for its height). */
+export interface OnRoad extends Facing, On {}
 
 /** Where a race starts and ends, and how far that is by road (m). */
 export interface Course {
@@ -112,9 +114,9 @@ export class Field {
   }
 
   /** The way there: a place on the road every `gap` metres for `metres`, each facing on along it. */
-  way(p: Spot, metres: number, gap: number, first = gap): Facing[] {
+  way(p: Spot, metres: number, gap: number, first = gap): OnRoad[] {
     const { net, state } = this.roads;
-    const out: Facing[] = [];
+    const out: OnRoad[] = [];
     const hit = net.nearestSegment(p, 60, drives(this.roads));
     if (!hit || !this.at) return out;
     let at: On = hit;
@@ -130,7 +132,7 @@ export class Field {
         const s = at.s + way * (next - gone);
         const q = curve.pointAt(s);
         const t = curve.tangentAt(s);
-        out.push({ x: q.x, z: q.z, heading: Math.atan2(t.z * way, t.x * way) });
+        out.push({ x: q.x, z: q.z, heading: Math.atan2(t.z * way, t.x * way), seg: at.seg, s });
         next += gap;
       }
       gone += long;

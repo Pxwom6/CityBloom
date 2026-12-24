@@ -54,7 +54,8 @@ import { isAutosave, openedCity, roomCity } from './client/autosave';
 import { onNow } from './client/lifeNotices';
 import { relayUrl, signalling } from './net/multiplayer';
 import { runFrames } from './client/frameLoop';
-import { webSocketLink } from './net/link';
+import { webSocketLink, type Link } from './net/link';
+import { VisitLine } from './net/streetLine';
 import { p2pConnect } from './net/p2p';
 import { fetchCitySave } from './net/regionLink';
 import { codeKind, formatInvite, inviteProblem, parseInvite, type Invite } from '../relay/protocol';
@@ -255,6 +256,7 @@ async function boot(): Promise<void> {
   const visitInvite = params.get('visit') ? parseInvite(params.get('visit')!) : null;
   let visited: SaveFile | null = null;
   let visitError: string | null = params.has('visit') ? inviteProblem(visitInvite) : null;
+  let toRegion: (() => Promise<Link>) | null = null;
   if (visitInvite && !visitError) {
     bootStatus('Fetching the city from the region…');
     const url = relayUrl();
@@ -266,6 +268,7 @@ async function boot(): Promise<void> {
               ? webSocketLink(`${url}/region/${code}`)
               : Promise.reject(new Error('Online regions aren’t set up'))
         : () => p2pConnect(code, key!, signalling());
+    toRegion = connect;
     visited = await fetchCitySave(connect, Number(params.get('city') ?? 0), loadProfile().name).catch(
       (err: unknown) => {
         visitError = `That city couldn’t be fetched from the region (${err instanceof Error ? err.message : String(err)}).`;
@@ -542,6 +545,8 @@ async function boot(): Promise<void> {
     history.replaceState(null, '', location.pathname);
   } else if (visited) {
     game.readOnly = true;
+    // Down in its street the visitor may meet whose it is, or another visitor (Step Inside).
+    if (toRegion) game.mates.use(new VisitLine(toRegion, Number(params.get('city') ?? 0), loadProfile()));
     // A friend's city brings the models its buildings wear (M46), checked as any are.
     if (visited.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(visited.meta.models));
     // And the paint its player has put on it.

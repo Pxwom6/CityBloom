@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryStore, type Conn, type Room } from '../room';
 import { PROTOCOL_VERSION, type RoomMsg } from '../protocol';
-import { FakeClock, makeRoom } from './harness';
+import type { Link } from '../../src/net/link';
+import { FakeClock, loopTo, makeRoom, player, stopAll, until } from './harness';
+import { Sim } from '../../src/sim/sim';
 
 /**
  * A room's first moments: its code is on the host's screen before the city has gone up to it, which takes many
- * seconds for a big city on a phone's line. Whoever comes in meanwhile waits for the city.
+ * seconds for a big city on a phone's line. Whoever comes in meanwhile waits for the city, and a line that drops
+ * on the way costs nothing but the time to send it again.
  */
 interface Raw {
   conn: Conn;
@@ -39,6 +42,10 @@ const part = (n: number, parts = 3) => ({
 });
 const tax = { type: 'setTax', zone: 'R', wealth: 'all', rate: 0.1 };
 const kinds = (r: Raw, t: RoomMsg['t']) => r.got.filter((m) => m.t === t);
+const me = (r: Raw) => {
+  const w = r.got.findLast((m) => m.t === 'welcome')!;
+  return { id: w.you, secret: w.secret };
+};
 
 /** Ada has made a room, and the first of the three parts of her city is in it. */
 function opening() {
@@ -108,4 +115,56 @@ describe('a friend with the code before the city is up', () => {
     cy.say(hello('Cy'));
     expect(kinds(cy, 'error')).toMatchObject([{ code: 'gone' }]);
   });
+});
+
+describe('a host whose line drops while the city goes up', () => {
+  it('is asked for the city again, whole', () => {
+    const { store, room, ada } = opening();
+    const ben = raw(room);
+    ben.say(hello('Ben'));
+    room.closed(ada.conn);
+    const back = raw(room);
+    back.say(hello('Ada', { rejoin: { ...me(ada), seq: -1, allow: 0 } }));
+    expect(back.got.findLast((m) => m.t === 'welcome')).toMatchObject({ join: 'upload' });
+    back.say(part(1));
+    back.say(part(2));
+    expect(store.snapshot).toBeNull();
+    back.say(part(0));
+    expect(store.snapshot?.parts).toHaveLength(3);
+    expect(kinds(ben, 'snap')).toHaveLength(3);
+  });
+
+  it('plays on with friends as if nothing had happened', async () => {
+    const store = new MemoryStore();
+    const room = makeRoom('FIRST3', store);
+    const connect = loopTo(room);
+    let tries = 0;
+    const flaky = async (): Promise<Link> => {
+      const link = await connect();
+      if (tries++) return link;
+      // The first time, the line goes as the city does.
+      const send = link.send.bind(link);
+      link.send = (t) => {
+        if (!t.includes('"t":"snap"')) return send(t);
+        link.close();
+        link.onclose?.('lost');
+      };
+      return link;
+    };
+    const ada = player('Ada', flaky, Sim.create({ seed: 'first' }), {
+      create: { cityName: 'Adaville', speed: 1 },
+    });
+    const ben = player('Ben', loopTo(room), null);
+    try {
+      await ada.session.start();
+      await until(() => store.snapshot !== null, 5000, 'the city to reach the room');
+      expect(tries).toBe(2);
+      await ben.session.start();
+      await until(() => ben.driver.tick > 100, 5000, 'time to run');
+      expect((await ada.session.command({ type: 'renameCity', name: 'Adatown' })).ok).toBe(true);
+      await until(() => ben.driver.sim.state.cityName === 'Adatown', 5000, 'the name to reach Ben');
+    } finally {
+      stopAll([ada, ben]);
+    }
+  }, 30_000);
 });

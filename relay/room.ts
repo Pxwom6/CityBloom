@@ -653,7 +653,12 @@ export class Room {
           this.timeMoved(this.env.now());
         }
         const behind = ran > this.allowed || missed.some((e) => e.tick < ran);
-        if (seq >= from && seq <= this.seq && !lost && !behind && !this.waiting.has(p.id)) {
+        if (p.host && this.cityComing && seq >= -1) {
+          // The line dropped with their city on its way: they send it again, whole.
+          this.incoming = null;
+          p.joining = true;
+          conn.send(this.welcome(p, 'upload'));
+        } else if (seq >= from && seq <= this.seq && !lost && !behind && !this.waiting.has(p.id)) {
           p.joining = false;
           conn.send(this.welcome(p, 'events'));
           conn.send({ t: 'ev', list: missed, allow: this.allowed });

@@ -45,6 +45,16 @@ describe('the edge of the plot', () => {
     expect(friendsTake(small)).toBe(null);
   });
 
+  it('a piece wider than the whole plot isn’t brought to it, where it would be lost the next time', async () => {
+    // (The solar array is 128 m across, and its tower's mirrors 38: "Make it mine" opens it on a landmark's 32.)
+    const { default: array } = await import('../../src/models/recipes/helioarray');
+    const mine = onNewPlot(array, 32, 32);
+    for (const u of mine.pieces) expect(onPlot(u, mine), u.p).toBe(true);
+    const again = readRecipe(JSON.parse(recipeText(mine)));
+    expect([again.notes, again.recipe!.pieces.length]).toEqual([[], mine.pieces.length]);
+    expect(friendsTake(mine)).toBe(null);
+  });
+
   it('a tree turned an eighth is where it is: it can’t be dragged off the plot, and lost', () => {
     const s = new BuilderSession(plot(16, 16, { p: 'tree_spot', at: [5, 0, 5], turn: 1 }));
     const b = boxOf(s.recipe.pieces[1]!);

@@ -18,6 +18,7 @@ import {
   wallsFacing,
 } from './place';
 import {
+  backInside,
   baseOf,
   hostOf,
   hungOn,
@@ -27,6 +28,7 @@ import {
   onPlot,
   onTheWall,
   open,
+  pastOf,
   pointOn,
   withDependants,
   withSetting,
@@ -780,11 +782,18 @@ export function onNewPlot(r: Recipe, w: number, d: number): Recipe {
       ? { ...withSetting(u, { w, d }), at: [0, u.at[1], 0] as [number, number, number] }
       : moved(u, 0, 0, dz),
   );
+  // (Wider than the whole plot however small it is made, as the solar array's tower is on a landmark's: it isn't
+  // brought. Left where it was, far off the plot, it would be gone the next time the building is opened.)
+  const huge: number[] = [];
   for (let k = 0; k < pieces.length; k++) {
     const u = pieces[k]!;
     if (k === base || onPlot(u, to) || (pieceOf(u).sits === 'wall' && hostOf(pieces, k) >= 0)) continue;
-    pieces = change(pieces, k, keepIn(to, u));
+    const inside = keepIn(to, u);
+    pieces = change(pieces, k, inside);
+    if (!backInside(boxOf(inside), to, pastOf(u))) huge.push(k);
   }
+  const gone = withDependants(pieces, huge);
+  if (huge.length) pieces = pieces.filter((_, k) => !gone.has(k));
   return { ...to, pieces: tidyIn(to, pieces) };
 }
 

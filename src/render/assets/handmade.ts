@@ -433,6 +433,13 @@ function layout(model: BakedModel, o: HandOptions): Copy[] {
   return copies;
 }
 
+/** Where a design's copies stand on a lot, and which are mirrored (the street view finds their doors by it). */
+export const standing = (
+  model: BakedModel,
+  o: Omit<HandOptions, 'lit' | 'base'>,
+): { x: number; z: number; mirror: boolean }[] =>
+  layout(model, { ...o, lit: 0, base: null }).map(({ x, z, mirror }) => ({ x, z, mirror }));
+
 /**
  * How a design looks on a lot, as a string: each copy's design, mirroring and paint. Two lots with
  * the same string look the same (whatever their depth: a yard behind is all that differs).

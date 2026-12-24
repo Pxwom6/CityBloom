@@ -487,9 +487,8 @@ function caterpillar(m: RoomMaker, a: string, b: string, shoes: boolean, every =
           shoes ? 'tomato' : a,
           (t) => {
             for (const s of [-1, 1])
-              shoes
-                ? soft(t, x - 0.09, x + 0.05, 0, 0.08, s * 0.1 - 0.04, s * 0.1 + 0.04, 0.02)
-                : ball(t, x, 0.05, s * 0.1, 0.04, 1, 6, 3);
+              if (shoes) soft(t, x - 0.09, x + 0.05, 0, 0.08, s * 0.1 - 0.04, s * 0.1 + 0.04, 0.02);
+              else ball(t, x, 0.05, s * 0.1, 0.04, 1, 6, 3);
           },
           shiny,
         );

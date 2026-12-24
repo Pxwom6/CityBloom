@@ -84,7 +84,7 @@ A mayor should build it for fun and be glad of it in the books. Numbers to begin
 | Popcorn, ice cream, balloons | 3,000 each | 25 | 3 each, and what people spend |
 | Bench and lamp, queue rails | 200, 300 | 1 | people wait longer |
 
-So the caterpillar costs 28,000 (fun 36), Grandad's Dipper 75,000 (70), the Mighty Noodle 100,000 (95).
+So the Grub costs 28,000 (fun 36), Grandad's Dipper 75,000 (70), the Mighty Noodle 100,000 (95).
 
 - **How many come** a day: the fun of all that is open (the second of a kind counts half, the third a quarter) × 3 ×
   how many could come (0.35 for a village up to 1 at 25,000 residents, with the city's visitors on top) × the weather
@@ -134,8 +134,8 @@ opens a newer save drops a key it doesn't know, which is what the beach did.
 | `coasters` | up to 3: the ring, a train and colours by number, a name by number, `rev` | 300 to 900 each |
 | `day` | yesterday's guests, takings, how full each ride was | 200 |
 
-- **Names are picked, not typed**: two short lists ("The Mighty", "Grandad's", "The Hungry" … "Noodle", "Dipper",
-  "Caterpillar"), kept as two numbers. A friend's typed name must not reach another player's screen; and these are funnier.
+- **Names are picked, not typed**: two short lists ("The Mighty", "Grandad's", "The Peckish" … "Noodle", "Dipper",
+  "Grub"), kept as two numbers. A friend's typed name must not reach another player's screen; and these are funnier.
 - **The track is never saved**, only its ring. So once this ships **the sums in `track.ts` and `ring.ts` may not change for
   old rings**: a different bend radius would drive somebody's coaster through their carousel. A ring gets a `v`, and a new
   way of laying keeps the old one for old rings (as `SERVICES.emergencyChallengeWeek` does for old weeks).
@@ -191,7 +191,7 @@ The hourly sums are a few dozen multiplications.
 Pictures are in `docs/screenshots/theme-park/`: `rides.jpg`, `coasters-day.jpg`, `coasters-night.jpg`, `front-seat.jpg` (an
 iPhone's size), `lines.jpg`, `thumb.jpg`, `park.jpg` and `park-phone.jpg` (by day and by night).
 
-**The three:** _The Hungry Caterpillar_ (gentle), _Grandad's Dipper_ (wooden, exciting) and _The Mighty Noodle_ (wild:
+**The three:** _The Peckish Grub_ (gentle), _Grandad's Dipper_ (wooden, exciting) and _The Mighty Noodle_ (wild:
 two loops and a dive under its own first climb). They were found by trying some thousands of small changes to a sketch and
 keeping what scored best without wobbling.
 
@@ -223,7 +223,7 @@ Triangles close up, from afar and on the skyline (`PARK_BUDGETS` in `src/data/pa
 | Teacups, carousel, dodgems, sunflower wheel | 3,786, 3,464, 3,292, 3,008 | 2,176, 2,020, 1,555, 2,000 | 410, 154, 112, 164 |
 | Ghost house, swing ship, drop tower, helter-skelter | 2,322, 1,744, 1,690, 1,636 | 1,346, 833, 970, 738 | 254, 208, 176, 118 |
 | Queue, gate, stalls, bench and lamp | 1,772, 1,426, about 720, 414 | 318, 722, 310 to 560, 140 | 0, 156, 70 to 160, 0 |
-| The Hungry Caterpillar, 170 m | 6,103 | 2,039 | 290 |
+| The Peckish Grub, 170 m | 6,103 | 2,039 | 290 |
 | Grandad's Dipper, 505 m | 18,854 | 4,588 | 579 |
 | The Mighty Noodle, 634 m | 16,719 | 4,941 | 736 |
 | A train of five cars with ten people | 2,500 to 4,300 | 700 | none |

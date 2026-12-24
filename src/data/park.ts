@@ -20,7 +20,7 @@ export interface ReadyCoaster {
 export const READY_COASTERS: readonly ReadyCoaster[] = [
   {
     id: 'caterpillar',
-    name: 'The Hungry Caterpillar',
+    name: 'The Peckish Grub',
     mood: 'gentle',
     w: 72,
     d: 44,

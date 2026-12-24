@@ -102,7 +102,10 @@ protocol 11, so everybody in a shared city needs this version.
 - Cross-browser: Chromium, WebKit and Firefox pass on GitHub.
 - Browser, 124 sets: on the GPU 123 pass, all but `m15-publish`, which is made for a page without one and passes there.
 - Browser, in software: 94 of 124 pass on the iMac Pro, an old and busy Intel Mac, where a page draws a frame a second or
-  less. 17 of the other 30 were tried again in software on the MacBook: TODO-ROUND
+  less. 17 of the other 30 were tried again in software on the MacBook: 15 pass now (paints
+  and turning once their waits were made fair to a page without a chip), and two fail the same way on `main`: the challenge's
+  Monday roll-over (`m44-challenge`) and a building picked up by a double tap, sideways (`owner-phone`). The other 13, twelve
+  of them for two players or more and `fix-layout`, were not tried again in software.
 - Playthroughs on 2e1688ae, on the GPU: City Life's first part (`life-finale`) and all three of phase 5's (`phase5-finale`) pass.
 
 **The first download:** 1,558 KB before the main menu, gzipped (1,706 with City Life; `download.mjs`).

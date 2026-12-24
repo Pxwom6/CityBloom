@@ -128,7 +128,7 @@ test('a paint for the city and another for a district, by mouse and keys', async
   await page.getByTestId('open-city').click();
   await page.getByTestId('city-tab-paint').click();
   await expect(page.locator('.paint-card')).toHaveCount(9);
-  await expect(page.locator('.paint-picture img')).toHaveCount(9, { timeout: 60_000 });
+  await expect(page.locator('.paint-picture img')).toHaveCount(9, { timeout: 240_000 });
   await expect(page.getByTestId('paint-built')).toHaveAttribute('aria-checked', 'true');
   expect(await auditButtons(page, 'the paints')).toEqual([]);
   expect(await auditText(page, 'the paints', '[data-testid=city-panel]')).toEqual([]);
@@ -248,7 +248,7 @@ for (const orient of ['landscape', 'portrait'] as Orient[])
       await page.getByTestId('open-more').tap();
       await page.getByTestId('open-city').tap();
       await page.getByTestId('city-tab-paint').tap();
-      await expect(page.locator('.paint-picture img')).toHaveCount(9, { timeout: 60_000 });
+      await expect(page.locator('.paint-picture img')).toHaveCount(9, { timeout: 240_000 });
       // The map between the bars and the sheet.
       const sheet = (await page.getByTestId('city-panel').boundingBox())!;
       const top = (await page.locator('.topbar').boundingBox())!;

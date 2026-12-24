@@ -3686,6 +3686,9 @@ All of it, with what each batch taught, is in `docs/plans/new-buildings.md`. The
   looks wrong.
 - *Paid a little, a wheel goes at its full pace; paid nothing, it stands*: half-hearted wheels look broken, not poor.
 - *From the skyline only what is big goes on turning, and clock hands*, which mustn't tell another time from afar.
+- *The test of the shader's sum allows for the device's own sine* (`probeTurns().fair`): the software renderer's is out by
+  0.0002, 1,500 times a graphics chip's, and that is a centimetre at the end of a long sail. On a chip the limit is still 4 mm.
+- *And it holds the sun*: shadows creep between two pictures, further the slower the machine.
 
 ## Paints (colours for a city or a district)
 
@@ -3699,6 +3702,10 @@ All of it, with the reasons, is in `docs/plans/paints.md`. The ones that bind la
 - *The City panel's Achievements tab is called Awards*: six tabs have to fit a phone.
 - *Walls keep their tone*: a set has colours for pale, sunny and brick walls, as painting all of them from one list made towers shout.
 - *Weekly challenges before week 56 refuse a paint*: pages from before would throw such a run off the board.
+- *A city being painted is no still scene* (`Game.isStill`): it takes 30 to 90 frames, which at a paused city's ten a second
+  was up to nine seconds for a paint tried on.
+- *A camera lent for a picture gives everything back* (`CameraController.lend`): the timelapse's pictures left the height the
+  player looks from behind, and the view hopped every three hours of the game.
 
 ## The builder (building your own out of pieces)
 

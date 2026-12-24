@@ -9,7 +9,7 @@ import {
   type Setting,
   type Use,
 } from '../models/kit/recipe';
-import { tooMuch } from '../models/kit/theirs';
+import { tooMuch, worthMaking } from '../models/kit/theirs';
 import { Bits, fromLetters, lettersFor, Reader, toLetters, Writer } from './bits';
 import { CODE_COLOURS, CODE_PIECES, CODE_ROLES, WERE } from './codeList';
 import { fromText, recipeText } from './text';
@@ -246,7 +246,7 @@ function read(letters: string): ReadCode {
   if (check(body).some((b, i) => b !== all[size - 3 + i])) return { why: WHY.wrong };
   try {
     const { recipe, notes } = readRecipe(building(new Reader(body.subarray(2)), null));
-    if (!recipe || notes.length || tooMuch(recipe, buildRecipe(recipe))) return { why: WHY.strange };
+    if (!recipe || notes.length || tooMuch(recipe, buildRecipe(recipe, worthMaking(recipe)))) return { why: WHY.strange };
     return { recipe, code: MARK + VERSION + mine };
   } catch (e) {
     return { why: e instanceof Unknown ? WHY.newer : WHY.strange };

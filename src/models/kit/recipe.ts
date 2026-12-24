@@ -211,9 +211,12 @@ export function makeUse(m: Maker, u: Use, make: (m: Maker) => void): void {
 /** Parts to the millimetre, less the triangles nobody can ever see. */
 export const finish = (m: Maker): KitPart[] => unseen(m.parts.map((p) => ({ ...p, tris: p.tris.map(tidy) })));
 
-/** A recipe's named meshes, each triangle where it stands, less those nobody can ever see. */
-export function buildRecipe(r: Recipe): KitPart[] {
-  const m = new Maker();
+/**
+ * A recipe's named meshes, each triangle where it stands, less those nobody can ever see. `most`: it stops there
+ * (`TooMuch`). Twelve hundred of the kit's biggest piece are thirteen million triangles, and no phone holds those.
+ */
+export function buildRecipe(r: Recipe, most = Infinity): KitPart[] {
+  const m = new Maker(false, most);
   for (const u of r.pieces) {
     const piece = PIECES.get(u.p);
     if (!piece) continue;

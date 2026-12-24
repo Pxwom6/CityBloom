@@ -7,7 +7,7 @@
 import { designBytes, readDesignFile, unpackRecipes } from '../models/kit/pack';
 import { plainName } from '../builder/named';
 import { buildRecipe, carriesMore, readRecipe, triangles, type Recipe } from '../models/kit/recipe';
-import { tooMuch } from '../models/kit/theirs';
+import { tooMuch, worthMaking } from '../models/kit/theirs';
 import type { DesignFile, Target } from '../models/kit/stubs';
 import { plotRoom } from '../models/plotRoom';
 
@@ -58,7 +58,8 @@ function makeOwn(text: string, target: Target, theirs = false): OwnMade {
   if (!recipe) return { own: true, failed: notes.join('; ') };
   if (theirs && (notes.length || carriesMore(given)))
     return { own: true, failed: notes[0] ?? 'there is something in it that isn’t a building' };
-  const parts = buildRecipe(recipe);
+  // (One with far too much in it stops there: made whole, it would take the page down with it.)
+  const parts = buildRecipe(recipe, worthMaking(recipe));
   const tris = triangles(parts);
   const most = plotRoom(recipe.w, recipe.d);
   const no = theirs

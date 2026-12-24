@@ -11,7 +11,9 @@ import {
   round,
   sin,
   soft,
+  star,
   v,
+  type P2,
   type Tris,
   type V3,
 } from '../../../../inside/shapes';
@@ -50,6 +52,9 @@ export const disc = (t: Tris, x: number, y: number, z: number, r: number, n = 14
     round(n, r).map(([a, b]) => [x + a, y, z + b * sz] as V3),
     [0, 1, 0],
   );
+
+/** A plump star, for whatever hangs over a bed. */
+export const star5 = (r: number): P2[] => star(5, r, r * 0.5);
 
 /** A blob on the floor, a bit different by `seed`. */
 export function splat(t: Tris, x: number, y: number, z: number, r: number, seed = 1): void {

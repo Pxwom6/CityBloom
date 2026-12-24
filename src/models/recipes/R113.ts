@@ -42,8 +42,8 @@ const recipe: Recipe = {
       at: [0, 9.5, -1.5],
       o: { w: 6.25, d: 3, h: 0.5, arch: 1, skin: 'accent', top: 'grass' },
     },
-    { p: 'fence', at: [0, 10, -2.9], o: { w: 6, h: 1 } },
-    { p: 'fence', at: [0, 10, -0.1], o: { w: 6, h: 1 } },
+    { p: 'fence', at: [0, 10, -2.85], o: { w: 6, h: 1 } },
+    { p: 'fence', at: [0, 10, -0.15], o: { w: 6, h: 1 } },
     { p: 'parasol', at: [0, 6.65, -2], o: { r: 1.25 } },
 
     // Rooms with a balcony each on the inner side, plain windows on the outer.

@@ -13,6 +13,9 @@ const MIN_GAP: Partial<Record<SoundName, number>> = {
   firework: 0.22,
   fireworkCrackle: 0.6,
   matchCheer: 1.5,
+  squeak: 0.28,
+  gobble: 0.5,
+  splash: 1,
 };
 
 /**

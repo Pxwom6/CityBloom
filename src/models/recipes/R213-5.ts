@@ -35,10 +35,10 @@ const recipe: Recipe = {
     },
     {
       p: 'shopfront',
-      at: [0, 0.1, -7.25],
+      at: [0, 0.1, -6.7],
       o: { w: 5, h: 3.25, panes: 2, door: 'middle', base: 0.25, skin: 'door' },
     },
-    { p: 'awning', at: [0, 3.8, -7.35], o: { w: 5.5, out: 2, drop: 0.75, stripes: 5, edge: 0.4 } },
+    { p: 'awning', at: [0, 3.8, -6.8], o: { w: 5.5, out: 2, drop: 0.75, stripes: 5, edge: 0.4 } },
 
     {
       p: 'tow_floors',

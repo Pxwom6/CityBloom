@@ -7,7 +7,7 @@ import { decodeSave, encodeSave } from '../src/client/saves';
 import { Sim } from '../src/sim/sim';
 import { TICKS_PER_HOUR } from '../src/sim/time';
 import { LESSONS } from '../src/client/lessons';
-import { buildTown, connectPoint, placeAlong, serveTown } from '../tests/helpers';
+import { buildTown, connectPoint, placeAlong, road, serveTown } from '../tests/helpers';
 import { toMorning } from './lib/scenarioCities';
 
 /**
@@ -95,8 +95,20 @@ const RECIPES: Record<string, () => Sim> = {
       },
     }),
   friends: () => town('lessonfriends', 'Twinbury', true, 6, { pumps: 2 }),
-  // A small served town for the Workshop (M47): somewhere to place what's made.
-  buildings: () => town('lessonbuildings', 'Maker’s Green', true, 5, { pumps: 2 }),
+  // A small served town, and beyond it a road with nothing beside it yet: somewhere to stand what is built.
+  buildings: () => {
+    const sim = town('lessonbuildings', 'Maker’s Green', true, 5, { pumps: 2 });
+    const c = connectPoint(sim);
+    road(
+      sim,
+      [
+        { x: c.x + 560, z: c.z },
+        { x: c.x + 760, z: c.z },
+      ],
+      'avenue',
+    );
+    return sim;
+  },
   // A town with rivals and a garrison (the HQ, barracks, bunkers, squads): Hold the Line's starting town.
   war: () => Sim.fromSave(decodeSave(readFileSync('public/scenarios/holdline.citybloom'))),
 };

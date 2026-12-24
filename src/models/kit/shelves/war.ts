@@ -21,7 +21,7 @@ import {
   type Tris,
   type V3,
 } from '../geometry';
-import { turnsFor } from '../drawing';
+import { sectors, turnsFor } from '../drawing';
 import { count, pick, piece, size, yes, type Maker } from '../piece';
 
 /**
@@ -2807,6 +2807,8 @@ export const top = piece({
     c: pick('And also', COLOUR, 'trim'),
     stand: pick('Stand', COLOUR, 'accent'),
     windows: yes('Portholes', true),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { r } = o;
@@ -2829,9 +2831,18 @@ export const top = piece({
       m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'power', rate: turnsFor(r, 3, 12) }, make);
     spins(() => {
       near(m, () => {
+        // Its shoulders in stripes that wind round it: in plain rings it would seem to stand still.
+        const winds = o.seen ? [2, 5, 6] : [];
+        const striped = (i: number, k: number) => winds.includes(i) && (k + i) % 4 === 0;
         for (const skin of new Set(skins))
           m.part('top', skin, (t) =>
-            skins.forEach((s, i) => s === skin && lathe(t, [at(line[i]!), at(line[i + 1]!)], n)),
+            skins.forEach((s, i) => {
+              const ring: Tris = [];
+              lathe(ring, [at(line[i]!), at(line[i + 1]!)], n);
+              if (s === skin && !winds.includes(i)) return t.push(...ring);
+              const stripe = s === o.c ? o.a : o.c;
+              sectors(t, ring, 12, (k) => (striped(i, k) ? stripe : s) === skin);
+            }),
           );
         m.part('top_knob', o.b, (t) =>
           lathe(
@@ -2850,7 +2861,15 @@ export const top = piece({
       afar(m, () => {
         m.part('top', o.a, (t) => lathe(t, [at(line[1]!), at(line[3]!)], 8));
         m.part('top', o.b, (t) => lathe(t, [at(line[3]!), at(line[4]!)], 8));
-        m.part('top', o.a, (t) => lathe(t, [at(line[4]!), at(line[6]!), [0, r * 1.7]], 8));
+        if (!o.seen) m.part('top', o.a, (t) => lathe(t, [at(line[4]!), at(line[6]!), [0, r * 1.7]], 8));
+        const shoulder: Tris = [];
+        if (o.seen) lathe(shoulder, [at(line[4]!), at(line[6]!)], 8);
+        for (const [skin, marked] of [
+          [o.a, false],
+          [o.c, true],
+        ] as const)
+          if (o.seen) m.part('top', skin, (t) => sectors(t, shoulder, 8, (k) => (k % 4 === 0) === marked));
+        if (o.seen) m.part('top', o.a, (t) => lathe(t, [at(line[6]!), [0, r * 1.7]], 8));
         m.part('top_knob', o.b, (t) =>
           lathe(
             t,

@@ -138,7 +138,7 @@ export const TILES: readonly Tile[] = [
   ]),
   ...shelf('doors', [
     ['door', 'Door', 'door', 'foot', { w: 1.25, h: 2.25 }],
-    ['door-round', 'Round-topped door', 'door', 'foot', { w: 1.25, h: 2.5, top: 'round' }],
+    ['door-round', 'Arched door', 'door', 'foot', { w: 1.25, h: 2.5, top: 'round' }],
     ['door-double', 'Double doors', 'door', 'foot', { w: 2, h: 2.5, leaves: 2, glass: 'full' }],
     ['porch', 'Porch', 'porch', 'step', { w: 2.25, out: 1.25, h: 2.5 }],
     ['canopy', 'Canopy', 'canopy', 'over', { out: 1.25, h: 0.3 }],
@@ -154,7 +154,7 @@ export const TILES: readonly Tile[] = [
   ...shelf('shops', [
     ['shopfront', 'Shop window', 'shopfront', 'front', { h: 2.75 }],
     ['top-lights', 'With small panes', 'top_light_front', 'front', { h: 2.75 }],
-    ['arched-shop', 'Arched shop window', 'arched_shop', 'foot', { w: 2, h: 2.75 }],
+    ['arched-shop', 'Arched shopfront', 'arched_shop', 'foot', { w: 2, h: 2.75 }],
     ['awning', 'Awning', 'awning', 'over', { out: 1.25, drop: 0.75, edge: 0.3 }],
     ['sign', 'Sign board', 'sign', 'board', { w: 4, h: 0.75 }],
     ['hanging-sign', 'Hanging sign', 'hs_hanging_sign', 'board', { size: 1 }],

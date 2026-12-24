@@ -14,8 +14,10 @@ import {
   handmade,
   HandLook,
   nearestClear,
+  standing,
   VARIANTS,
   type Inset,
+  type Stands,
   type Wheel,
 } from './handmade';
 import type { BakedModel } from '../../models/baked';
@@ -28,6 +30,8 @@ export { VARIANTS };
 // after M28: at three in four, glass towers whose windows run a floor wide glowed as cream slabs).
 const LIT = { [ZONE_R]: 0.58, [ZONE_C]: 0.45, [ZONE_I]: 0.5 } as Record<number, number>;
 const CIVIC_LIT = 0.6;
+/** A civic building's signs and awnings say what it is: they keep their colours. */
+const CIVIC_KEEPS = ['sign', 'awning'] as const;
 
 /** The lot surface under a zoned building: what shows where a hand-made model leaves a yard. */
 function lotSurface(def: ZonedDef): Color {
@@ -117,7 +121,7 @@ export class AssetRegistry {
       if (m instanceof HandLook) {
         let all = this.twins.get(own);
         if (!all) this.twins.set(own, (all = new Map()));
-        m.twins = all.values();
+        m.twins = all;
         all.set(paint ?? '', m);
       }
     }
@@ -162,6 +166,20 @@ export class AssetRegistry {
     const hand = this.zonedDesign(def, w, d, look);
     if (hand) return appearance(hand, { ...handLook(def, w, d, look), paint });
     return `${this.key(def, w, d, variant)}`;
+  }
+
+  /** How each copy of the design a zoned building wears stands there: its colours (a paint's too), and mirrored or not. */
+  zonedStanding(def: string, w: number, d: number, variant: number, paint: PaintId | null): Stands[] {
+    const look = variant % VARIANTS;
+    const hand = this.zonedDesign(def, w, d, look);
+    return hand ? standing(hand, { ...handLook(def, w, d, look), paint }) : [];
+  }
+
+  /** The same for a civic building's own design. */
+  civicStanding(def: string, variant: number): Stands[] {
+    const hand = handmade.civic(def, variant % 4);
+    const d = CIVIC.get(def)!;
+    return hand ? standing(hand, { W: d.w, D: d.d, seed: variant % 4, mirror: false, own: CIVIC_KEEPS }) : [];
   }
 
   /**
@@ -261,8 +279,7 @@ function civicModel(
     mirror: false,
     base: PALETTES.pave,
     fill: def.garbage?.storage ? fill : undefined,
-    // A civic building's signs and awnings say what it is: they keep their colours.
-    own: ['sign', 'awning'] as const,
+    own: CIVIC_KEEPS,
   };
   if (!handmade.here(hand)) return bareLot(hand, o);
   const insets: Inset[] = [];

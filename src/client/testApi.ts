@@ -74,6 +74,7 @@ import type { Turn } from '../models/baked';
 import { probeTurns } from './turnProbe';
 import { handmade } from '../render/assets/handmade';
 import { touching } from '../render/buildingLooks';
+import { angleOf } from '../render/turning';
 import type { AmbientMix } from '../audio/mix';
 import type { Stamped } from '../sim/lockstep';
 import { listSlots, readSlot, type SlotInfo } from './saves';
@@ -771,8 +772,12 @@ export interface TestApi {
     blocks: number;
     rows: number;
     bytes: number;
+    /** Buildings whose machines are winding down or up. */
+    winding: number;
     meshes: [turning: number, all: number];
   };
+  /** How far round the first wheel of the first city building of a kind is (radians), or null without one. */
+  turnOf(def: string): number | null;
   /** Is the shader's turning the same sum as the game's own (`probeTurns`)? */
   probeTurns(): { rows: number; off: number; way: number };
   /**
@@ -2551,6 +2556,12 @@ export function installTestApi(game: Game): TestApi {
       };
       const of = ([work, done]: number[][]) => ({ work: middle(work!), done: middle(done!) });
       return { turning: of(took.turning), still: of(took.still) };
+    },
+    turnOf: (def) => {
+      const { buildings, civics } = game.renderer;
+      const c = [...game.world.civics.values()].find((c) => c.def === def && civics.row(c.id));
+      const i = c ? (civics.model(c).turns ?? []).findIndex((t) => t.by !== 'vane') : -1;
+      return i < 0 ? null : angleOf(buildings.turns.row(civics.row(c!.id) + i), buildings.turns.time.now);
     },
     probeTurns: () => probeTurns(game.renderer.buildings.turns),
     designTurns: (id) => {

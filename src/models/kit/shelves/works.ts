@@ -2200,6 +2200,8 @@ export const waterWheel = piece({
     trough: yes('Trough', true),
     skin: pick('Colour', SKINS, 'wood'),
     rim: pick('Rims', SKINS, 'trim'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { r, wide } = o;
@@ -2222,8 +2224,9 @@ export const waterWheel = piece({
             ? (t) => hoop(t, [0, y], r, r * 0.72, a, b, 8, true)
             : (t) => box(t, -0.2, 0.2, y - 0.2, y + 0.2, a, b),
         );
-      m.part('wheel_paddle', o.skin, (t) => {
+      const paddles = (marked: boolean) => (t: Tris) => {
         for (let k = 0; k < n; k++) {
+          if ((o.seen && k % 5 === 0) !== marked) continue;
           const [c, s] = cosSin((k * 4) / n);
           const at = (q: number, side: number): P2 => [c * q - s * side, y + s * q + c * side];
           prismZ(
@@ -2233,7 +2236,10 @@ export const waterWheel = piece({
             z1 - 0.1,
           );
         }
-      });
+      };
+      m.part('wheel_paddle', o.skin, paddles(false));
+      // (Alike all round, it would look the same again a paddle on.)
+      if (o.seen) m.part('wheel_paddle', 'accent', paddles(true));
       m.part('wheel_spoke', o.skin, (t) => {
         for (const k of [0, 1, 2]) {
           const [c, s] = cosSin((k * 2) / 3 + 0.2);

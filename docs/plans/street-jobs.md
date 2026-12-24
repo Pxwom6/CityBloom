@@ -40,6 +40,8 @@ One go is 40 to 100 seconds, ends on a small card (stars, coins, best so far) an
 - **The arrows go round a jam** if that is quicker: a road as full as it can be counts as half as fast, at that hour.
 - **No about-turn into a queue.** The way looks at the cars beside the player: with the other lane full it goes on round
   the block, and gives the time for that.
+- **The robber stays in town.** He never takes a highway, and rather a road with houses along it: followed out into the
+  fields he was no fun at all.
 - **The robber has no arrows**: his dropped coins are the trail, and the arrow by the words points at him. A wrong turn
   costs a coin or two and no more, for he dawdles when he is far ahead.
 - **The big arrow floats over the player's roof** and points the way over the roads; it is gone while the robber is in sight
@@ -88,7 +90,8 @@ pfft · `siren` nee-naw, twice, on the way to a fire · `done` the card, won · 
 
 By the plain driver among the town's own traffic, on the jobs' own clocks (24 December, after the lane guide):
 
-- Taxi rides: seven in each of three towns paid 54 to 100 coins, most of them 75 and more, none hopeless.
+- Taxi rides: seven in each of three towns paid 45 to 100 coins, two in three of them 75 or more, none hopeless
+  (a bare fare is 40).
 - Deliveries used 0.33 to 0.86 of the clock over six rounds in the town of 20,000, 0.41 in the middle. The driver never
   hesitates and never misses a throw; somebody who does has less to spare.
 - The robber was caught in four of four, after 30 to 48 seconds, with 35 or 36 coins picked up.

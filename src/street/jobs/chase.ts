@@ -56,7 +56,19 @@ export class Getaway {
     this.at = on;
   }
 
-  /** Which road next: not back, not into a dead end, and away from whoever is after him. */
+  /** Do houses or shops stand along a road? He would rather be seen. */
+  private lively(id: number): boolean {
+    const { world } = this.map;
+    const curve = world.net.curve(id);
+    const off = ROAD_TYPES[world.netState.segments.get(id)!.type].width / 2 + 9;
+    return [0.25, 0.5, 0.75].some((k) => {
+      const p = curve.pointAt(curve.length * k);
+      const t = curve.tangentAt(curve.length * k);
+      return [off, -off].some((m) => world.buildingAt(p.x - t.z * m, p.z + t.x * m));
+    });
+  }
+
+  /** Which road next: not back, not into a dead end nor on to a highway, and away from whoever is after him. */
   private next(me: { x: number; z: number }): Leg {
     const { world } = this.map;
     const { net, netState } = world;
@@ -67,16 +79,23 @@ export class Getaway {
     const away = { x: (at.x - me.x) / far, z: (at.z - me.z) / far };
     let best: Leg | null = null;
     let top = -Infinity;
+    const slow = (id: number) => this.map.drivable(id) && ROAD_TYPES[netState.segments.get(id)!.type].access;
+    const fast = !slow(seg.id);
     for (const id of net.segmentsAt(node)) {
       const s = netState.segments.get(id)!;
-      if (id === seg.id || !this.map.drivable(id)) continue;
+      if (id === seg.id || !(fast ? this.map.drivable(id) : slow(id))) continue;
       const fwd = s.a === node;
       if (s.oneway && s.oneway > 0 !== fwd) continue;
       const d = net.directionAt(id, node);
       const end = fwd ? s.b : s.a;
-      const on = net.segmentsAt(end).filter(this.map.drivable).length > 1;
+      const on = net.segmentsAt(end).filter(slow).length > 1;
       const worth =
-        d.x * away.x + d.z * away.z + this.roll() * 1.1 - (on ? 0 : 4) - (ROAD_TYPES[s.type].access ? 0 : 3);
+        d.x * away.x +
+        d.z * away.z +
+        this.roll() * 1.1 -
+        (on ? 0 : 4) -
+        (slow(id) ? 0 : 3) +
+        (this.lively(id) ? 1.4 : 0);
       const long = net.curve(id).length;
       if (worth > top) [best, top] = [{ seg: id, s0: fwd ? 0 : long, s1: fwd ? long : 0 }, worth];
     }

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/client/saves';
 import { ClientWorld } from '../src/client/world';
+import { ROAD_TYPES } from '../src/data/roads';
 import { ZONE_R } from '../src/data/zones';
 import { Sim } from '../src/sim/sim';
 import { checksum } from '../src/sim/sync';
@@ -338,6 +339,41 @@ for (const file of ['Saves/Ashton.citybloom', 'Saves/Town20k.citybloom', 'Saves/
       const job = Chase.make(map, me(start), NONE, dice(9))!;
       for (let t = 0; t < 95; t += 1 / 20) job.step(me(start), 1 / 20);
       expect(job.result).toMatchObject({ won: false, title: 'Got away!' });
+    });
+
+    it('a robber stays in town: never on to a highway, and among the houses most of the way', () => {
+      const { map, world } = town;
+      const at = middle(world);
+      const streets = [...world.netState.segments.values()].filter(
+        (o) => map.drivable(o.id) && ROAD_TYPES[o.type].access,
+      );
+      const from = (o: { id: number }) => {
+        const p = map.middle(o.id);
+        return Math.hypot(p.x - at.x, p.z - at.z);
+      };
+      streets.sort((p, q) => from(p) - from(q));
+      let [built, all] = [0, 0];
+      for (let seed = 0; seed < 24; seed++) {
+        const o = streets[seed * Math.max(1, Math.floor(streets.length / 60))]!;
+        if (!o) break;
+        const job = Chase.make(map, me(map.middle(o.id)), NONE, dice(seed + 40))!;
+        const { pos } = job.way;
+        const far = me({ x: 0, z: 0 });
+        for (let t = 0; t < 90 && !job.result; t += 0.25) {
+          // (Somebody keeps so far behind him that he never dawdles for them.)
+          Object.assign(far, {
+            x: pos.x - Math.cos(pos.heading) * 30,
+            z: pos.z - Math.sin(pos.heading) * 30,
+          });
+          job.step(far, 0.25);
+          const on = map.on(pos.x, pos.z, 14)!;
+          expect(ROAD_TYPES[world.netState.segments.get(on.seg)!.type].access, `seed ${seed}`).toBe(true);
+          all++;
+          if (map.near(pos.x, pos.z, 45, dice(1), 1).length) built++;
+        }
+      }
+      console.log(file, 'the robber among houses', (built / all).toFixed(2));
+      expect(built / all).toBeGreaterThan(0.6);
     });
 
     it('looks for places without counting the whole city over', () => {

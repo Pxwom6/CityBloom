@@ -489,7 +489,7 @@ export class Street implements StreetHost {
   /** The car they drive is another from now on, there and then, and goes on as it went. */
   swap(car: OwnCar): void {
     const { car: was, place } = this;
-    if (!was || this.hop) return;
+    if (!was) return;
     const { x, y, z, heading, v } = was.body;
     car.body.put(place, x, z, y + 1, heading, v);
     this.car = car;
@@ -497,7 +497,8 @@ export class Street implements StreetHost {
     const { strangers } = this.game.renderer.traffic.flow;
     drop(strangers, was.stranger);
     strangers.push(car.stranger);
-    car.seat(this.figure);
+    // (Still on their way in, they land in this one.)
+    if (!this.hop) car.seat(this.figure);
     car.show(0, this.game.lessMotion);
     was.dispose();
   }

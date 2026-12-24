@@ -255,7 +255,8 @@ export class Jobs implements StreetPart {
     const { map } = this.ready();
     const { x, z } = host.self;
     const on = map.on(x, z, 45);
-    if (!on || this.coming) return;
+    this.sendBack();
+    if (!on) return;
     const { net } = host.game.world;
     const p = net.curve(on.seg).pointAt(on.s);
     const t = net.curve(on.seg).tangentAt(on.s);
@@ -273,19 +274,27 @@ export class Jobs implements StreetPart {
     this.puffOff({ x: at.x, y: car.body.y - 0.6, z: at.z });
   }
 
+  /** The one still in the air was for another job. */
+  private sendBack(): void {
+    const c = this.coming;
+    if (!c) return;
+    c.gone();
+    if (this.hat?.car === c.car) this.dropHat();
+    c.car.dispose();
+    this.coming = null;
+  }
+
   private comingDown(dt: number): void {
     const c = this.coming;
     if (!c) return;
     c.t += dt;
     c.car.show(dt, this.host.game.lessMotion);
     if (c.t < DROP) return;
+    // (They took another while it fell: this one isn't wanted.)
+    if (this.host.car || !this.job) return this.sendBack();
     c.gone();
     this.coming = null;
-    // (They took another while it fell: this one isn't wanted.)
-    if (this.host.car || !this.job) {
-      if (this.hat?.car === c.car) this.dropHat();
-      c.car.dispose();
-    } else this.host.board(c.car);
+    this.host.board(c.car);
   }
 
   private wearHat(car: OwnCar): void {
@@ -978,8 +987,7 @@ export class Jobs implements StreetPart {
   }
 
   dispose(): void {
-    this.coming?.gone();
-    this.coming?.car.dispose();
+    this.sendBack();
     this.dropHat();
     this.rider?.dispose();
     for (const p of this.people.values()) p.who.dispose();

@@ -22,8 +22,8 @@ import {
 import { hasRoom, History, meterOf, type Meter, type Step } from './doc';
 import { carry, grip, type Grip, type Held } from './drag';
 import { inSet, nameOf, paintAll, paintOne, pour, type PaintSet } from './paint';
-import { autoPlace, isBody, newRoof, roofUnder, type Eye } from './place';
-import { baseOf, isBase, withSetting } from './site';
+import { autoPlace, isBody, keepIn, newRoof, roofUnder, type Eye } from './place';
+import { baseOf, isBase, onPlot, withSetting } from './site';
 import { cast, pieceOf, type Ray } from './shapes';
 
 /**
@@ -96,8 +96,11 @@ export class BuilderSession {
   private take(c: Changed, tag = '', landed = false): boolean {
     const was = this.kept;
     if (c.say) this.say(c.say);
-    const same = c.pieces.length === was.pieces.length && c.pieces.every((u, k) => u === was.pieces[k]);
-    const next = same ? was : { ...was, pieces: c.pieces };
+    // (What was changed is on the plot: past its edge, a friend's page would not make the building.)
+    const before = new Set(was.pieces);
+    const pieces = c.pieces.map((u) => (before.has(u) || onPlot(u, was) ? u : keepIn(was, u)));
+    const same = pieces.length === was.pieces.length && pieces.every((u, k) => u === was.pieces[k]);
+    const next = same ? was : { ...was, pieces };
     if (!same && !hasRoom(next, was)) {
       this.say('The plot is full: take something away first');
       this.tell();

@@ -28,7 +28,17 @@ const monster: Recipe = {
       p: 'tow_moon_gate',
       at: [0, 0, 0],
       // (Its floors, windows and bars at their most: some ten thousand triangles.)
-      o: { w: 32, d: 16, floors: 30, win: 0.5, apart: 1, fill: true, bars: 'middle', life: 'boxes', on: 'all' },
+      o: {
+        w: 32,
+        d: 16,
+        floors: 30,
+        win: 0.5,
+        apart: 1,
+        fill: true,
+        bars: 'middle',
+        life: 'boxes',
+        on: 'all',
+      },
       row: [40, 0.05],
       up: [30, 0.05],
     },
@@ -39,7 +49,9 @@ describe('a building far too big to make', () => {
   it('is a proper recipe, as far as anyone can tell by reading it', () => {
     const { recipe, notes } = readRecipe(monster);
     expect(notes).toEqual([]);
-    expect(triangles(buildRecipe({ ...recipe!, pieces: [{ ...recipe!.pieces[0]!, row: [1, 0], up: [1, 0] }] }))).toBeGreaterThan(5_000);
+    expect(
+      triangles(buildRecipe({ ...recipe!, pieces: [{ ...recipe!.pieces[0]!, row: [1, 0], up: [1, 0] }] })),
+    ).toBeGreaterThan(5_000);
   });
 
   it('stops being made as soon as it is plainly too much', () => {
@@ -48,7 +60,9 @@ describe('a building far too big to make', () => {
 
   it('is no building when it comes as a code', () => {
     const t0 = performance.now();
-    expect(fromCode(toCode(monster))).toEqual({ why: expect.stringMatching(/isn’t for a building/) as string });
+    expect(fromCode(toCode(monster))).toEqual({
+      why: expect.stringMatching(/isn’t for a building/) as string,
+    });
     // (Whole it takes gigabytes and never ends; this is a safety net, not a stopwatch.)
     expect(performance.now() - t0).toBeLessThan(10_000);
   });
@@ -57,7 +71,9 @@ describe('a building far too big to make', () => {
     const text = recipeText(monster);
     const mine = new MyBuildings();
     const hash = await modelHash(new TextEncoder().encode(text));
-    expect(await mine.adopt([{ hash, name: '', target: { kind: 'landmark', size: 4 }, recipe: text }])).toBe(0);
+    expect(await mine.adopt([{ hash, name: '', target: { kind: 'landmark', size: 4 }, recipe: text }])).toBe(
+      0,
+    );
     expect(mine.all()).toEqual([]);
   });
 

@@ -356,7 +356,7 @@ export function fitted(u: Use, w: Pick<OnWall, 'u0' | 'u1' | 'y0' | 'y1'>): Use 
 
 /** Everything in the plot again, where turning or growing took something past its edge. */
 export const tidyIn = (r: Pick<Recipe, 'w' | 'd'>, uses: readonly Use[]): Use[] =>
-  uses.map((u) => (isBase(u, r) || onPlot(u, r) ? u : keepIn(r, u)));
+  uses.map((u) => (onPlot(u, r) ? u : keepIn(r, u)));
 
 /** One more like it, beside it: in the next free bay of its wall, or next to it on the ground. */
 export function copy(r: Recipe, i: number): Changed {

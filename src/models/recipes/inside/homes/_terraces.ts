@@ -1,3 +1,4 @@
+import { figureParts, JOINTS, PIVOT, type Build } from '../../../../inside/figure';
 import { pick, piece, size, skin } from '../../../../inside/furniture';
 import type { Motion, RoomMaker } from '../../../../inside/maker';
 import { wallsOf } from '../../../../inside/plan';
@@ -807,3 +808,27 @@ export const sconce = piece({
     });
   },
 });
+
+/** One of the town's own people, made to stay: `held` leans (forwards) and tips (outwards) an arm, a leg or a head. */
+export function someone(
+  m: RoomMaker,
+  build: Build,
+  held: Partial<Record<(typeof JOINTS)[number], readonly [number, number]>> = {},
+  legs = true,
+): void {
+  for (const f of figureParts(build)) {
+    const name = JOINTS[f.joint]!;
+    if (!legs && (name === 'legL' || name === 'legR')) continue;
+    const [lean, tip] = held[name] ?? [0, 0];
+    const [x, y, z] = PIVOT[name];
+    m.at({ at: [x, y, z], lean, tip }, () =>
+      m.at({ at: [-x, -y, -z] }, () =>
+        m.part(f.part.c, (t) => t.push(...f.part.t), {
+          gloss: f.part.gloss,
+          glow: f.part.glow,
+          casts: f.part.casts,
+        }),
+      ),
+    );
+  }
+}

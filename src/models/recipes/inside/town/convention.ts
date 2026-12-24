@@ -997,6 +997,7 @@ const room: RoomRecipe = {
     { p: 'in_convention_lamp', wall: [10, 0, 2.3] },
     { p: 'in_convention_lamp', wall: [4, 0.2, 2.3] },
     { p: 'in_convention_lamp', wall: [6, -0.2, 2.9] },
+    { p: 'in_floor_lamp', at: [-1.95, 0, -2.3], o: { skin: 'coral' } },
     { p: 'in_doormat', at: [0, 0, -4], o: { w: 1.7, skin: 'coral' } },
   ],
 };

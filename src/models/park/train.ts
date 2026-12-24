@@ -164,7 +164,21 @@ function build(look: TrainLook, kind: CarKind, seed: number): KitPart[] {
     if (kind === 'back')
       nearer(m, 'spoon', 'trim', (t) => rod(t, [0.3, 0.9, 0.9], [0.55, 2.1, 1.7], 0.07, 5, 0.12));
   }
-  return finish(m);
+  return aloft(m);
+}
+
+/**
+ * Finished as a building's parts are, but in the air: what lies on the ground is left out of those, and a train is seen
+ * from below.
+ */
+function aloft(m: Maker): KitPart[] {
+  const lift = (parts: readonly KitPart[], by: number) => {
+    for (const { tris } of parts) for (let i = 1; i < tris.length; i += 3) tris[i] = tris[i]! + by;
+  };
+  lift(m.parts, 10);
+  const parts = finish(m);
+  lift(parts, -10);
+  return parts;
 }
 
 /** Both riders' arms, made about their shoulders with their hands on the bar. */
@@ -179,7 +193,7 @@ function arms(seed: number): KitPart[] {
         ball(t, hand, 0.12, 5);
       }
     });
-  return finish(m);
+  return aloft(m);
 }
 
 /** Triangles with a colour at every corner: what is drawn close up and from afar. */

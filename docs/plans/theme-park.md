@@ -25,7 +25,8 @@ tricks.* In that order, each on its own is already a coaster that runs, so one c
 1. **Draw it.** The camera goes up over the park and looks nearly straight down, so the finger reaches everything. A fat
    chalk line follows it, a ring round the start lights up when the finger is near it again, and lines may cross. Let go:
    the line becomes a coaster, which grows out of the ground along the way it was drawn, and a train sets out on it at
-   once. Three words at the bottom, **Gentle · Classic · Wild**, dress the same line again.
+   once. Three words by the left thumb, **Gentle · Classic · Wild**, dress the same line again. The view keeps the whole
+   coaster between those and the card on the right, so that no corner is ever under a button.
 2. **Pull it into shape.** Each corner is a bead, 30 points wide to look at and 56 to touch. Dragged, the bead goes
    along with its two runs and the track is laid afresh at every move (about a millisecond), so it always shows what would be built.
    Hold two beads' run in the middle to add a corner; drop a bead on its neighbour to lose one.

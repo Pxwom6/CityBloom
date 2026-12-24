@@ -296,6 +296,12 @@ describe('a coaster drawn along its track', () => {
         if (kind !== 'front') expect(Math.min(...z)).toBeGreaterThan(-1.36);
         if (kind !== 'back') expect(Math.max(...z)).toBeLessThan(1.36);
       }
+      // Whole from below too: a train is seen upside down. (Lifted, so that nothing counts as lying on the ground.)
+      const up = (c: Float32Array) =>
+        Array.from(c, (v, i) => Math.round((i % 3 === 1 ? v + 10 : v) * 1000) / 1000);
+      expect(gaps(up(t.arms.at)), look).toEqual([]);
+      for (const kind of ['front', 'middle', 'back'] as const)
+        expect(gaps(up(t.cars[kind].near.at)), `${look} ${kind}`).toEqual([]);
       // Made about the shoulder, forward and down on the bar.
       const hand = Math.min(...Array.from({ length: t.arms.at.length / 3 }, (_, i) => t.arms.at[i * 3 + 2]!));
       expect(hand).toBeLessThan(-0.4);

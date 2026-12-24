@@ -92,7 +92,7 @@ try {
         const y = await st.ground(x, z);
         g.setCamera({ x, z, distance: 200, yaw: 0, tilt: 0 });
         // (Between the words on the left and the card on the right, and clear of the line of words above.)
-        await st.look({ eye: [x + 9, y + 158, z + 32], at: [x + 9, y, z - 7], fov: 45 });
+        await st.look({ eye: [x + 19, y + 174, z + 33], at: [x + 19, y, z - 6], fov: 45 });
         await g.waitFrames(16);
         return { x, z };
       },

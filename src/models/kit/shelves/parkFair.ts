@@ -1,4 +1,3 @@
-import { TRI_FAR, TRI_NEAR } from '../../baked';
 import { cos, sin } from '../../maths';
 import type { Role } from '../../roles';
 import { drawn, hoop, nearer, turnsFor } from '../drawing';
@@ -1238,10 +1237,12 @@ export const bench = piece({
   },
   build(o, m) {
     const x = o.w / 2;
-    m.part('bench', o.skin, (t) => {
+    // (There from afar too, or people would sit on air.)
+    const seat = (t: Tris) => {
       box(t, -x, x, 0.42, 0.56, -0.32, 0.24);
       box(t, -x, x, 0.72, 1.14, 0.24, 0.36);
-    });
+    };
+    drawn(m, 'bench', o.skin, seat, seat, null);
     nearer(m, 'bench_leg', 'sign', (t) => {
       for (const s of [-1, 1]) {
         plank(t, s * (x - 0.22), 0.09, [
@@ -1360,12 +1361,11 @@ export const lamp = piece({
       );
     });
     nearer(m, 'lamp_arm', o.skin, (t) => rod(t, [-0.62, h - 0.1, 0], [0.62, h - 0.1, 0], 0.07, 4));
-    m.only(TRI_NEAR | TRI_FAR, () =>
-      m.part('lamp', 'light', (t) => {
-        ball(t, [0, h + 0.36, 0], 0.34, 8);
-        for (const s of [-1, 1]) ball(t, [s * 0.62, h + 0.2, 0], 0.24, 6);
-      }),
-    );
+    const lamps = (n: number, less: number) => (t: Tris) => {
+      ball(t, [0, h + 0.36, 0], 0.34, n);
+      for (const s of [-1, 1]) ball(t, [s * 0.62, h + 0.2, 0], 0.24, less);
+    };
+    drawn(m, 'lamp', 'light', lamps(8, 6), lamps(5, 4), null);
     // Bunting off the arms, so that a row of them joins hands.
     nearer(m, 'lamp_flag', 'awning', (t) => {
       for (const s of [-1, 1])

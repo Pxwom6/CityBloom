@@ -727,6 +727,7 @@ const room: RoomRecipe = {
     { p: 'in_r211_lamp', at: [-2.25, 0, 2.2], deg: 20, o: { h: 2 } },
     { p: 'in_r211_lamp', at: [2.05, 0, 0.95], deg: 40, o: { h: 1.6 } },
     { nook: 'table', at: [2.3, 0, -1.65] },
+    { p: 'in_pendant', at: [2.3, 0, -1.65], o: { kind: 'cone', drop: 1.5, skin: 'one', power: 1.1 } },
     { nook: 'bed', wall: ['right', -0.35] },
     { nook: 'fond', at: [-1.4, 0, -1.45], deg: 12 },
     { nook: 'pet', at: [0.2, 0, -1.5], deg: -15 },

@@ -436,6 +436,7 @@ const room: RoomRecipe = {
     { p: 'in_r202_2_pot', at: [-0.68, 0, -1.7] },
     { p: 'in_r202_2_cloud', at: [-0.68, 0, -1.6], o: { drop: 1.35, rain: 0.8 } },
     { p: 'in_r202_2_sun', wall: ['back', 2.7, 2.45] },
+    { p: 'in_pendant', at: [TX, 0, TZ], o: { kind: 'paper', drop: 1.35, skin: 'bulb', power: 1.1 } },
     {
       p: 'in_table',
       at: [TX, 0, TZ],

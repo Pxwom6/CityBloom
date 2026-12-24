@@ -267,6 +267,7 @@ export class ChallengeBoard extends LazyTables {
     this.addresses.set(a, now);
     this.players.set(p, now);
     this.sweep(now);
+    const id = this.newId(now);
     // The player's best counts: a lower score than their own leaves the board as it was.
     const mine = this.read<Row>(
       `SELECT ${META} FROM entries WHERE week = ? AND player = ?`,
@@ -293,7 +294,8 @@ export class ChallengeBoard extends LazyTables {
     }
     if (mine)
       this.write(
-        'UPDATE entries SET name = ?, groups = ?, score = ?, hash = ?, at = ?, status = ?, checks = 0, run = ? WHERE id = ?',
+        'UPDATE entries SET id = ?, name = ?, groups = ?, score = ?, hash = ?, at = ?, status = ?, checks = 0, run = ? WHERE id = ?',
+        id,
         name,
         JSON.stringify(groups),
         score,
@@ -305,7 +307,8 @@ export class ChallengeBoard extends LazyTables {
       );
     else
       this.write(
-        'INSERT INTO entries (week, player, name, groups, score, hash, at, status, checks, run) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)',
+        'INSERT INTO entries (id, week, player, name, groups, score, hash, at, status, checks, run) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)',
+        id,
         week,
         r.player,
         name,
@@ -325,6 +328,15 @@ export class ChallengeBoard extends LazyTables {
     this.trimRuns(week as number);
     this.put('budget', JSON.stringify(this.budget.record(now)));
     return { ok: true, id: row.id, rank: this.rankOf(row), best: true };
+  }
+
+  /**
+   * A new run's number, a player's better one included: pages keep the numbers of those they have checked, and
+   * a verdict names one, so none is given twice. The time, so an empty table starts from no earlier ones.
+   */
+  private newId(now: number): number {
+    const last = this.read<{ id: number | null }>('SELECT max(id) AS id FROM entries')[0]?.id ?? 0;
+    return Math.max(now, last + 1);
   }
 
   private hasIndex = false;

@@ -183,6 +183,25 @@ describe('M44 the weekly challenge board', () => {
     expect(last.ok).toBe(false);
   });
 
+  it('gives every run a number of its own, so a verdict on one is never taken for another’s', async () => {
+    const b = await boardAt();
+    const me = score({ player: 'meplayer2', score: 2000 });
+    const first = b.post(me, 'n1', T) as { id: number };
+    b.verdict({ id: first.id, ok: true }, 'v1', T);
+    // A better score is a new run: to be checked by the pages that checked the old one too.
+    const better = b.post({ ...me, score: 2500 }, 'n2', T + BOARD_LIMITS.scoreEvery) as { id: number };
+    const other = b.post(score(), 'n3', T + BOARD_LIMITS.scoreEvery) as { id: number };
+    expect(new Set([first.id, better.id, other.id]).size).toBe(3);
+    expect(b.board(46, null).rows.find((r) => r.id === better.id)).toMatchObject({ checked: false });
+    expect(b.verdict({ id: first.id, ok: false }, 'v2', T)).toMatchObject({ ok: false });
+    expect(b.run(first.id)).toBeNull();
+    expect(b.verdict({ id: better.id, ok: true }, 'v1', T)).toEqual({ ok: true, status: 'checked' });
+    // Once a quiet fortnight has emptied the board, the numbers don't start again.
+    expect(b.sweep(weekStart(48))).toBe(false);
+    const later = b.post(score({ week: 48 }), 'n4', weekStart(48) + 1000) as { id: number };
+    expect(later.id).toBeGreaterThan(other.id);
+  });
+
   it('turns over at the week’s change: last week’s results stay, older go; a late run within the hour', async () => {
     const b = await boardAt();
     b.post(score({ name: 'Old' }), 'r1', T);

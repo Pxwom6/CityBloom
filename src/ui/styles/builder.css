@@ -1147,3 +1147,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* (A notice passes over the building without taking the finger that is at work on it.) */
+#ui:has(.bld) .toasts,
+#ui:has(.bld) .toasts * {
+  pointer-events: none;
+}

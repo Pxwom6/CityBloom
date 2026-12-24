@@ -792,8 +792,8 @@ const room: RoomRecipe = {
   floor: 'carpet',
   paper: 'plain',
   paint: {
-    floor: 'mist',
-    floor2: 'mist',
+    floor: 'birch',
+    floor2: 'birch',
     wall: 'snow',
     wall2: 'mist',
     trim: 'snow',

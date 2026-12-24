@@ -666,8 +666,8 @@ const room: RoomRecipe = {
   floor: 'boards',
   paper: 'dado',
   paint: {
-    floor: 'pinewood',
-    floor2: 'larch',
+    floor: 'toast',
+    floor2: 'oak',
     wall: 'verdigris',
     wall2: 'teal',
     trim: 'larch',

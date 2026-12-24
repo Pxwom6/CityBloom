@@ -108,11 +108,11 @@ describe('a regional rail link for older cities (Phase 2 review)', () => {
     const util = sim.net.nearestSegment({ x: 300, z: hz + 260 }, 60)!;
     road(sim, [
       { x: 46, z: hz + 320 },
-      { x: 250, z: hz + 320 },
+      { x: 290, z: hz + 320 },
     ]);
     road(sim, [
-      { x: 250, z: hz + 320 },
-      { x: 250, z: util.z },
+      { x: 290, z: hz + 320 },
+      { x: 290, z: util.z },
     ]);
     sim.dispatch({
       type: 'zone',

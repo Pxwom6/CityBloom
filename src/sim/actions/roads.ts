@@ -1,13 +1,15 @@
 import { ROAD_RULES, ROAD_TYPES, isRail, roadClass, roadHalfWidth, type RoadTypeId } from '../../data/roads';
 import { GRID_CELL, GRID_RES } from '../../data/world';
 import { fail, ok, type BulldozeTarget, type CommandResult } from '../commands';
-import { Curve, compass, pointRectDistance, type Vec2 } from '../geom';
+import { CIVIC_HEIGHTS } from '../../models/heights';
+import { Curve, compass, dist, mid, pointRectDistance, rectsOverlap, type Vec2 } from '../geom';
 import { footprint } from '../world/buildings';
 import { bulldozeCivic, civicRect } from '../world/civic';
 import type { Sim } from '../sim';
 import { applyRoadPlan, planRoad, type RoadPlan } from '../world/roadPlanner';
 import { planEarthworks, reshapeGround, settledHeight, type EarthPlan } from '../world/earthworks';
-import { gradeProfile } from '../world/grading';
+import { gradeProfile, profileAt } from '../world/grading';
+import { deckAt, deckProfile } from '../world/bridge';
 import { lifeForbids } from '../systems/scenario';
 import { removeStop } from '../systems/transit';
 import { JUNCTION, TRAM } from '../../data/balance';
@@ -76,6 +78,9 @@ export function buildRoad(
     grade: gradeInfo(plan),
   };
   if (!plan.ok) return fail(plan.reason ?? 'Invalid road', { at: plan.at, info: preview });
+  // (A weekly challenge from before this is played on by its old rule: its runs may have such roads.)
+  const civic = lifeForbids(sim) ? null : civicInTheWay(sim, plan);
+  if (civic) return fail('A civic building is in the way', { at: civic, info: preview });
   if (dryRun) return ok(plan.cost, { info: preview });
   // Railways run both ways (M20).
   plan.oneway = oneway && road !== 'rail';
@@ -380,6 +385,52 @@ export function buildingsInTheWay(
     }
   }
   return [...out].sort((a, b) => a - b);
+}
+
+/** A deck goes over a civic building this far or more above its roof, metres (its girders, and some air). */
+const OVER_ROOF = 2;
+/** For buildings with no height of their own on record (military ones, a player's landmark), metres. */
+const TALL = 40;
+
+/**
+ * Where a planned road would run through a civic building, or null. The road's own strip decides, square at
+ * its ends: one that runs past a building's front, or sets off the other way from the road it faces, is
+ * clear of it however wide, and so is a deck high enough to pass over its roof.
+ */
+function civicInTheWay(sim: Sim, plan: RoadPlan): Vec2 | null {
+  const hw = roadHalfWidth(plan.type);
+  for (const [i, p] of plan.pieces.entries()) {
+    const curve = new Curve(p.a, p.c, p.b);
+    for (const id of sim.civHash.query(curve.bbox(hw))) {
+      const c = sim.state.civics.get(id)!;
+      // (As much as a building may overlap a road it is placed beside.)
+      const r = civicRect(c, 0.5);
+      const roof = c.y + (CIVIC_HEIGHTS[c.def] ?? TALL) + OVER_ROOF;
+      for (let k = 0; k + 1 < curve.xs.length; k++) {
+        const a = { x: curve.xs[k]!, z: curve.zs[k]! };
+        const b = { x: curve.xs[k + 1]!, z: curve.zs[k + 1]! };
+        const m = mid(a, b);
+        const half = dist(a, b) / 2;
+        if (pointRectDistance(m, r) > hw + half) continue;
+        const strip = { x: m.x, z: m.z, hw: half, hd: hw, angle: DMath.atan2(b.z - a.z, b.x - a.x) };
+        if (rectsOverlap(strip, r) && surfaceAt(sim, plan, i, curve.cum[k]! + half) < roof) return m;
+      }
+    }
+  }
+  return null;
+}
+
+/** How high piece `i` of a planned road runs `s` metres along it: its graded profile, or its bridge's deck. */
+function surfaceAt(sim: Sim, plan: RoadPlan, i: number, s: number): number {
+  const prof = plan.profiles[i];
+  if (prof) return profileAt(prof, s);
+  const p = plan.pieces[i]!;
+  const deck = deckProfile(
+    new Curve(p.a, p.c, p.b, 4),
+    (x, z) => sim.terrain.heightAt(x, z),
+    ROAD_TYPES[plan.type].maxGrade,
+  );
+  return deck ? deckAt(deck, s) : -Infinity;
 }
 
 /**

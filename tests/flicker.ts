@@ -206,3 +206,47 @@ export function lostDoors(r: Recipe): string[] {
   }
   return lost;
 }
+
+/** Further than this from anything, a thing hangs in the air. */
+const NEAR = 0.13;
+/** Smaller than this, it is a spark, a flame over its wick or a line on the ground. */
+const TINY = 0.7;
+
+/** What of a design stands on nothing: joined, through whatever it touches, to nothing on the ground. */
+export function hangs(r: Recipe): { name: string; at: V3 }[] {
+  const things: { name: string; lo: number[]; hi: number[] }[] = [];
+  for (const { name, tris: t } of buildRecipe(r)) {
+    if (name === 'tree_spot') continue;
+    // A part holds several things: triangles that share a corner are of one.
+    const of = Array.from({ length: t.length / 9 }, (_, i) => i);
+    const root = (i: number): number => (of[i] === i ? i : (of[i] = root(of[i]!)));
+    const corner = new Map<string, number>();
+    of.forEach((_, i) => {
+      for (let k = 0; k < 9; k += 3) {
+        const key = [0, 1, 2].map((c) => Math.round(t[i * 9 + k + c]! * 50)).join();
+        const met = corner.get(key);
+        if (met === undefined) corner.set(key, i);
+        else of[root(i)] = root(met);
+      }
+    });
+    const boxes = new Map<number, (typeof things)[number]>();
+    of.forEach((_, i) => {
+      const id = root(i);
+      if (!boxes.has(id)) boxes.set(id, { name, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
+      const b = boxes.get(id)!;
+      for (let k = 0; k < 9; k++) {
+        b.lo[k % 3] = Math.min(b.lo[k % 3]!, t[i * 9 + k]!);
+        b.hi[k % 3] = Math.max(b.hi[k % 3]!, t[i * 9 + k]!);
+      }
+    });
+    things.push(...boxes.values());
+  }
+  const held = new Set(things.filter((b) => b.lo[1]! < 0.15));
+  for (const a of held)
+    for (const b of things)
+      if (!held.has(b) && [0, 1, 2].every((k) => a.lo[k]! - NEAR <= b.hi[k]! && b.lo[k]! - NEAR <= a.hi[k]!))
+        held.add(b);
+  return things
+    .filter((b) => !held.has(b) && Math.max(...b.hi.map((h, k) => h - b.lo[k]!)) > TINY)
+    .map(({ name, lo, hi }) => ({ name, at: lo.map((l, k) => (l + hi[k]!) / 2) as unknown as V3 }));
+}

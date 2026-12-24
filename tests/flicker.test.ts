@@ -6,7 +6,7 @@ import { loadWar } from '../scripts/kit/war';
 import { fromText } from '../src/builder/text';
 import { makeDesign } from '../src/models/kit/design';
 import type { Recipe } from '../src/models/kit/recipe';
-import { flickers, lostDoors } from './flicker';
+import { flickers, hangs, lostDoors } from './flicker';
 
 /**
  * No building flickers: nowhere on one do two colours lie in one plane, as the lawns of the garden staircase did in
@@ -86,5 +86,40 @@ describe('every door', () => {
     expect(lostDoors(house(-4))).toEqual([]);
     expect(lostDoors(house(-3.5))).toEqual([expect.stringContaining('inside a wall')]);
     expect(lostDoors(house(-5))).toEqual([expect.stringContaining('in the air')]);
+  });
+});
+
+describe('everything stands on something', () => {
+  /** What is meant to hang: by a rope between two beams, on the wind, or by a thread too thin to see. */
+  const HUNG = [
+    /^bunting$/,
+    /^(flame_door|flask_bubble|sun|bay_line|pump_mane)$/,
+    /^(crane_rope|magnet|magnet_end|shipping_box|tile)$/,
+  ];
+
+  it('on every design: no tower over its roof, no dish beside its wall', () => {
+    const odd = designs.flatMap((r) =>
+      hangs(r)
+        .filter((h) => !HUNG.some((x) => x.test(h.name)))
+        .map((h) => `${r.id}: ${h.name} at ${h.at.map((c) => c.toFixed(1)).join()}`),
+    );
+    expect(odd).toEqual([]);
+  });
+
+  it('and one that does not is found', () => {
+    const tower = (y: number): Recipe => ({
+      v: 1,
+      id: 'tower',
+      name: 'Tower',
+      w: 16,
+      d: 16,
+      paint: {},
+      pieces: [
+        { p: 'block', at: [0, 0, 0], o: { w: 8, d: 8, h: 4 } },
+        { p: 'block', at: [0, y, 0], o: { w: 4, d: 4, h: 2 } },
+      ],
+    });
+    expect(hangs(tower(4))).toEqual([]);
+    expect(hangs(tower(4.5)).map((h) => h.name)).toEqual(['wall']);
   });
 });

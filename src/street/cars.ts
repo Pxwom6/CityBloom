@@ -1,4 +1,15 @@
-import { Color, Group, Mesh, MeshLambertMaterial, type BufferGeometry, type Object3D } from 'three';
+import {
+  AdditiveBlending,
+  Color,
+  Group,
+  Mesh,
+  MeshLambertMaterial,
+  PlaneGeometry,
+  ShaderMaterial,
+  type BufferGeometry,
+  type Object3D,
+} from 'three';
+import type { VehicleLights } from '../render/vehicleLights';
 import type { Stranger } from '../render/roadFlow';
 import { ToyCar } from './car';
 import type { Place } from './place';
@@ -28,6 +39,7 @@ export class OwnCar {
   private readonly tilt = new Group();
   private readonly wheels: { hub: Group; tyre: Object3D; front: boolean }[] = [];
   private readonly shell: BufferGeometry;
+  private readonly beam: Mesh;
   private readonly plain = new MeshLambertMaterial({ vertexColors: true });
   private readonly glass = new MeshLambertMaterial({
     vertexColors: true,
@@ -67,7 +79,9 @@ export class OwnCar {
         this.group.add(hub);
       }
     });
-    this.group.add(this.tilt);
+    this.beam = beam();
+    this.beam.position.set(p.half + 7.5, 0.06, 0);
+    this.group.add(this.tilt, this.beam);
     this.group.name = 'street-car';
   }
 
@@ -107,6 +121,18 @@ export class OwnCar {
     Object.assign(this.stranger, { x: b.x, z: b.z, heading: b.heading });
   }
 
+  /** Its lamps after dark, and what they light of the road in front. */
+  light(lights: VehicleLights, braking: boolean): void {
+    const b = this.body;
+    const at = { x: b.x, y: b.y, z: b.z, heading: b.heading, pitch: b.pitch };
+    const n = b.size.half;
+    lights.add(at, n, n, b.size.wide * 0.68, 0.72);
+    if (braking) lights.add(at, 0, n, b.size.wide * 0.68, 0.72);
+    const night = Math.max(0, (lights.night - 0.25) / 0.75);
+    this.beam.visible = night > 0;
+    (this.beam.material as ShaderMaterial).uniforms.uNight!.value = night;
+  }
+
   /** Somewhere to stand beside it: the driver's side, or the other. */
   beside(side: 1 | -1): { x: number; z: number } {
     const b = this.body;
@@ -136,6 +162,41 @@ export class OwnCar {
   dispose(): void {
     this.group.removeFromParent();
     this.shell.dispose();
+    this.beam.geometry.dispose();
+    (this.beam.material as ShaderMaterial).dispose();
     for (const m of [this.plain, this.glass]) m.dispose();
   }
+}
+
+/** Two headlamps' light on the road, longer than it is wide. */
+function beam(): Mesh {
+  const m = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -8,
+    polygonOffsetUnits: -8,
+    uniforms: { uNight: { value: 0 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vAt;
+      void main() {
+        vAt = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uNight;
+      varying vec2 vAt;
+      void main() {
+        float wide = mix(0.22, 1.0, vAt.x);
+        float side = abs(vAt.y * 2.0 - 1.0) / wide;
+        float a = (1.0 - smoothstep(0.35, 1.0, side)) * smoothstep(0.0, 0.12, vAt.x) * pow(1.0 - vAt.x, 1.3);
+        gl_FragColor = vec4(vec3(1.0, 0.9, 0.66) * a * 0.55 * uNight, a);
+      }`,
+  });
+  const g = new PlaneGeometry(15, 9).rotateX(-Math.PI / 2);
+  const mesh = new Mesh(g, m);
+  mesh.renderOrder = 5;
+  mesh.visible = false;
+  return mesh;
 }

@@ -1,0 +1,61 @@
+import type { Group } from 'three';
+import type { ComponentType } from 'preact';
+import type { Game } from '../game';
+import type { Stranger } from '../render/roadFlow';
+import type { OwnCar } from './cars';
+import type { CityPlace } from './cityPlace';
+import type { StreetSelf } from './self';
+import type { Bus } from './sound';
+import type { StreetEvent } from './street';
+
+/**
+ * How anything else joins in down in the street (jobs, friends, more to drive) without `street.ts` knowing of it: a
+ * part is made when the player comes down and put away when they go back up. Add yours to `PARTS` below.
+ */
+export type MakePart = (street: StreetHost) => StreetPart;
+
+export interface StreetPart {
+  /** Every frame once the player has moved, before the city is drawn (`dt` in seconds of real time). */
+  frame?(dt: number): void;
+  /** Several times a second: something to do here, for the button over the thumb; null when there is nothing. */
+  offer?(): Offer | null;
+  /** Something happened to the player: a step, a horn, a bump (`StreetEvent`; `how` is how hard, or how many). */
+  heard?(what: StreetEvent, how?: number): void;
+  /** Drawn over the view, between the two top corners: keep it small, and under 44 px high on a phone. */
+  View?: ComponentType<{ street: StreetHost }>;
+  /** The player goes back up: take down whatever isn't in `scene` (that goes by itself, but dispose of what you made). */
+  dispose?(): void;
+}
+
+/** A button that shows while the player is near something: the nearest offer has it. */
+export interface Offer {
+  /** One or two words: "Go in", "Pick up". */
+  label: string;
+  /** How far off it is (m): the nearest is shown. */
+  away: number;
+  go(): void;
+}
+
+/** What a part is given of the street. */
+export interface StreetHost {
+  readonly game: Game;
+  /** The player, as they are now: read it, never write it. */
+  readonly self: Readonly<StreetSelf>;
+  /** Put your meshes in here (the city's own metres). */
+  readonly scene: Group;
+  /** The ground, the walls and what stands about, for anything of yours that walks or drives. */
+  readonly place: CityPlace;
+  /** The car they are in; null on foot. */
+  readonly car: OwnCar | null;
+  /** Put them at the wheel of a car you made (`OwnCar`), with the hop. */
+  board(car: OwnCar): void;
+  /** A body the traffic must brake for and the player bumps into, until the function it returns is called. Move it freely. */
+  inTheWay(body: Stranger & { y: number }): () => void;
+  /** Where to play a sound, or null (muted, or nothing touched yet). */
+  sound(): Bus | null;
+  /** A few words over the view for a moment ("Delivered!"). */
+  say(words: string): void;
+}
+
+/** Everything that joins in, in the order it is asked. */
+export const PARTS: MakePart[] = [];

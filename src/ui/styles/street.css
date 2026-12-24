@@ -231,6 +231,52 @@
 .street-card-foot .btn {
   min-height: 44px;
 }
+/* What the street's parts show (src/street/parts.ts): under the sign, between the two top corners. */
+.street-parts {
+  position: absolute;
+  top: calc(var(--in-top) + 3.2rem);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 50vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.street-said {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  max-width: 70vw;
+  padding: 0.4rem 1.1rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-strong);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-lg);
+  text-align: center;
+  pointer-events: none;
+  animation: street-sign 2.6s ease-out forwards;
+}
+.street-big.offer {
+  background: #7fd0ff;
+}
+/* A photo taken: a frame round the view for a moment, no flash. */
+.street-flash {
+  position: absolute;
+  inset: 0;
+  border: 14px solid #fff;
+  pointer-events: none;
+  animation: street-flash 0.38s ease-out forwards;
+}
+@keyframes street-flash {
+  to {
+    opacity: 0;
+  }
+}
 @media (max-height: 25rem) {
   .street-art {
     width: 12.5rem;

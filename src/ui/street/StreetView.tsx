@@ -6,7 +6,7 @@ import type { Street } from '../../street/street';
 import { useGameUpdates } from '../hooks';
 import { IconWheel } from '../icons';
 import { StreetCard } from './StreetCard';
-import { IconBrake, IconDoor, IconGo, IconHorn, IconJump, IconSnap, IconUp, IconWave } from './icons';
+import { IconBrake, IconGo, IconHorn, IconJump, IconSnap, IconUp, IconWave } from './icons';
 
 /** How far the thumb goes from where it landed to the stick's edge (px), and how far past it the stick comes along. */
 const EDGE = 52;
@@ -38,6 +38,11 @@ export function StreetView() {
       <Pad street={s} off={card} touched={setTouch} />
       <Keys street={s} card={card} done={read} />
       <StreetSign street={s} />
+      <Said street={s} />
+      {s.phase === 'on' && !card && (
+        <div class="street-parts">{s.parts.map((p, k) => p.View && <p.View key={k} street={s} />)}</div>
+      )}
+      {performance.now() - s.flash < 400 && <div class="street-flash" key={s.flash} />}
       {s.phase !== 'up' && (
         <button
           class="street-up"
@@ -289,10 +294,9 @@ function Buttons({ street: s, touch }: { street: Street; touch: boolean }) {
         )}
       </div>
       <div class="street-buttons">
-        {s.door && (
-          <Big id="enter" class="act" label="Go in" hint={key('G')} press={press('enter')}>
-            <IconDoor />
-            <span>Go in</span>
+        {s.offer && (
+          <Big id="offer" class="act offer" label={s.offer.label} hint={key('G')} press={press('enter')}>
+            <span>{s.offer.label}</span>
           </Big>
         )}
         {s.act && (
@@ -334,6 +338,16 @@ function StreetSign({ street: s }: { street: Street }) {
   return (
     <div class="street-sign" data-testid="street-sign" key={sign.name} role="status">
       {sign.name}
+    </div>
+  );
+}
+
+/** A few words from whatever goes on down here (`StreetHost.say`). */
+function Said({ street: s }: { street: Street }) {
+  if (!s.said || performance.now() - s.said.at > 2600) return null;
+  return (
+    <div class="street-said" data-testid="street-said" key={s.said.at} role="status">
+      {s.said.words}
     </div>
   );
 }

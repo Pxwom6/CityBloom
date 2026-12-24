@@ -49,8 +49,3 @@ export const IconSnap = (p: P) => (
     <circle cx="12" cy="13" r="3.4" />
   </svg>
 );
-export const IconDoor = (p: P) => (
-  <svg {...base} {...p}>
-    <path d="M6 21V4h9v17M3 21h18M15 6l4 1.5V21M12 12.5v1" />
-  </svg>
-);

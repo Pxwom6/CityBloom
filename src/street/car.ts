@@ -23,6 +23,14 @@ export const DRIVE = {
   /** A thumb's wobble: nothing under `dead`, and gently at first (the power its push is raised to). */
   dead: 0.09,
   gentle: 1.7,
+  /** What a hard turn at speed costs (m/s a second, wheel all the way over at the top): it slows into a corner. */
+  scrub: 7,
+  /**
+   * The road's own help: with the wheel left alone the car comes round to run along it, if it is off by no more
+   * than `lane` (radians), in about `straighten` seconds. A thumb can't hold a line as a hand on a wheel does.
+   */
+  lane: 0.22,
+  straighten: 0.55,
   /** How soon the car goes the way it points (s): its weight. */
   weight: 0.09,
   step: 0.42,
@@ -67,6 +75,10 @@ export class ToyCar {
   /** How it leans on its springs, forward and to the side (radians): for show. */
   dip = 0;
   lean = 0;
+  /** As fast as this road lets it go, if not `DRIVE.top`: a motorway is no lane. */
+  top = DRIVE.top;
+  /** Which way the road runs here (radians, either way along it); null off the road. */
+  road: number | null = null;
   /** Off the road (slower, and it throws up grass and leaves). */
   rough = false;
   /** Set for a frame when it bumps into something: how hard (m/s). */
@@ -105,7 +117,7 @@ export class ToyCar {
   private tick(place: Place, ask: Pedals, dt: number): void {
     const D = DRIVE;
     const was = this.v;
-    const top = this.rough ? D.offRoad : D.top;
+    const top = this.rough ? D.offRoad : this.top;
     // Brake first, then back: a new press of the brake from a standstill reverses.
     if (ask.brake > 0.05 && ask.go <= 0.05) {
       if (this.v > 0.3 && !this.wasBack) this.v = Math.max(0, this.v - D.brake * ask.brake * dt);
@@ -133,6 +145,13 @@ export class ToyCar {
     this.wheel += Math.max(-turn, Math.min(turn, aim - this.wheel));
     const rate = this.turnRate() * this.wheel * Math.sign(this.v);
     this.heading = wrap(this.heading + rate * dt);
+    if (this.v > 0) this.v = Math.max(0, this.v - D.scrub * Math.abs(this.wheel) * (this.v / D.top) * dt);
+    if (this.road !== null && !aim && Math.abs(this.wheel) < 0.02 && this.v > 3) {
+      // (Along it one way or the other: whichever is nearer.)
+      const off = wrap((this.road - this.heading) * 2) / 2;
+      if (Math.abs(off) < D.lane)
+        this.heading = wrap(this.heading + off * (1 - Math.exp(-dt / D.straighten)));
+    }
     this.way = wrap(this.way + wrap(this.heading - this.way) * (1 - Math.exp(-dt / D.weight)));
 
     const gone = this.v * dt;

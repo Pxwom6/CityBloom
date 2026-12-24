@@ -170,6 +170,8 @@ export interface StreetLook {
   haze: number;
   /** How far shadows reach (m). */
   shadows: number;
+  /** The lamps of what the player drives, after dark. */
+  lamps?: (lights: VehicleLights) => void;
 }
 
 export class GameRenderer {
@@ -1091,6 +1093,7 @@ export class GameRenderer {
     this.civics.update(this.camera.position, this.buildings.range, false, view);
     this.vehicleLights.night = l.night;
     this.vehicleLights.begin();
+    this.street?.lamps?.(this.vehicleLights);
     const t0 = performance.now();
     this.vehicles.update(this.world.displayTick);
     this.traffic.update(this.world.displayTick);

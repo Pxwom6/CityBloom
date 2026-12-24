@@ -51,7 +51,7 @@ async function stirred(page: Page): Promise<number> {
 }
 
 test('a pinwheel goes round while the city runs, and only then', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const errs = watchErrors(page);
   await page.setViewportSize({ width: 640, height: 480 });
   await openGame(page, '&seed=models&preset=lakes');
@@ -83,6 +83,8 @@ test('a pinwheel goes round while the city runs, and only then', async ({ page }
 
   // Less movement asked for: the wheels stand, though the city goes on.
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // (The sun is held: the shadows go on creeping, and the slower the machine the further between two pictures.)
+  await page.evaluate(() => window.__game!.setHour(11.5));
   await frames(page, 2);
   const still = await page.evaluate(() => window.__game!.getTurning().wind);
   expect(await stirred(page)).toBeLessThan(running * 0.1);
@@ -124,7 +126,7 @@ test('the shader turns a point as the game reckons it, and a device makes the tu
 });
 
 test('nobody pays for the power: the pinwheel winds down, stands, and winds up again', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(900_000);
   const errs = watchErrors(page);
   await openGame(page, '&seed=models&preset=lakes');
   await settled(page);
@@ -157,7 +159,8 @@ test('nobody pays for the power: the pinwheel winds down, stands, and winds up a
       g.setSpeed(1);
       return seen;
     });
-  const settledDown = () => expect.poll(async () => (await turning()).winding, { timeout: 60_000 }).toBe(0);
+  // (Six seconds on the wheels' own clock, which goes on a tenth of a second a frame at the most.)
+  const settledDown = () => expect.poll(async () => (await turning()).winding, { timeout: 240_000 }).toBe(0);
   const [wind, wheel] = [await goes('wind'), await goes('wheel')];
   expect(wind).toBeGreaterThan(1);
   expect(wheel).toBeGreaterThan(0.2);

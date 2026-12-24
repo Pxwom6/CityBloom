@@ -715,7 +715,7 @@ export const snapper = piece({
     m.solidRound(0, 0, 0.47, 1.9);
     for (const [x, z] of posts) m.solidRound(x, z, 0.1, 0.7);
     m.solidRound(0.98, -1.12, 0.24, 0.8);
-    m.place([-0.2, 0, -1.5], 'look', 'stand', 175);
+    m.place([-0.85, 0, -1.3], 'shop', 'stand', -145);
   },
 });
 
@@ -1116,7 +1116,7 @@ export const stones = piece({
       { ...matt, casts: false },
     );
     m.part(
-      'leaf',
+      'meadow',
       (t) => {
         for (let i = 0; i < o.tufts; i++) {
           const [x, z] = [(speck(i, 21) - 0.5) * o.w, (speck(i, 22) - 0.42) * o.l * 1.2];
@@ -1153,8 +1153,8 @@ const room: RoomRecipe = {
   floor: 'carpet',
   paper: 'half',
   paint: {
-    floor: 'meadow',
-    floor2: 'meadow',
+    floor: 'leaf',
+    floor2: 'leaf',
     wall: 'pistachio',
     wall2: 'snow',
     trim: 'snow',

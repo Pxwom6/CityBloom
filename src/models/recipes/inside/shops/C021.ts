@@ -281,7 +281,7 @@ export const nested = piece({
         );
       },
     );
-    m.place([-0.95, 0, -0.35], 'look', 'stand', -110);
+    m.place([-0.95, 0, -0.35], 'shop', 'stand', -110);
   },
 });
 

@@ -410,7 +410,7 @@ export const clock = piece({
         }),
     );
     m.solid(-0.62, 0.62, -0.55, 0, 3.4);
-    m.place([-0.75, 0, -1.2], 'look', 'stand', 160);
+    m.place([-0.75, 0, -1.2], 'shop', 'stand', 160);
   },
 });
 
@@ -694,7 +694,7 @@ export const parrot = piece({
         );
       },
     );
-    m.place([-0.2, 0, -0.8], 'look', 'stand', 170);
+    m.place([0.72, 0, -0.35], 'shop', 'stand', 95);
   },
 });
 function hoop2(t: Tris, y: number, r: number): void {
@@ -1195,8 +1195,8 @@ const room: RoomRecipe = {
   paper: 'planks',
   dim: 0.15,
   paint: {
-    floor: 'lagoon',
-    floor2: 'verdigris',
+    floor: 'verdigris',
+    floor2: 'lagoon',
     wall: 'larch',
     wall2: 'oak',
     trim: 'walnut',

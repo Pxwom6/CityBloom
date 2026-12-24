@@ -766,7 +766,7 @@ export const mystery = piece({
         );
       },
     );
-    m.place([-0.95, 0, -0.2], 'look', 'stand', -100);
+    m.place([-0.95, 0, -0.2], 'shop', 'stand', -100);
   },
 });
 

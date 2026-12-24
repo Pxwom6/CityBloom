@@ -168,7 +168,7 @@ export const boat = piece({
     );
     m.solid(-1.4, 1.4, -0.58, 0.58, 0.9);
     m.place([0.5, 0, -1], 'shop', 'stand', 180);
-    m.place([-0.9, 0, 1], 'look', 'stand', 0);
+    m.place([-0.9, 0, 1], 'shop', 'stand', 0);
   },
 });
 
@@ -490,7 +490,7 @@ export const diner = piece({
           }),
         ),
     );
-    m.place([-1, 0, -0.35], 'look', 'stand', -120);
+    m.place([-1, 0, -0.35], 'shop', 'stand', -120);
   },
 });
 
@@ -590,7 +590,7 @@ export const nose = piece({
               0.004,
             );
         },
-        { clear: 0.6, casts: false, crease: 0 },
+        { clear: true, casts: false, crease: 0 },
       );
     });
   },

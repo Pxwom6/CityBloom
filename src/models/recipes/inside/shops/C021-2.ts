@@ -215,7 +215,7 @@ export const stone = piece({
     );
     m.solidRound(0, 0, 0.92, 1.9);
     for (const [x, z] of posts) m.solidRound(x, z, 0.12, 0.7);
-    m.place([0.3, 0, -1.95], 'look', 'stand', 175);
+    m.place([-1.35, 0, -1.35], 'shop', 'stand', -135);
   },
 });
 
@@ -648,7 +648,7 @@ export const safe = piece({
         },
       );
     });
-    m.place([-0.6 * o.s, 0, -1.25], 'look', 'stand', 160);
+    m.place([-0.6 * o.s, 0, -1.25], 'shop', 'stand', 160);
   },
 });
 

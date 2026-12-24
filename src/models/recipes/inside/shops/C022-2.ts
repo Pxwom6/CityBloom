@@ -317,7 +317,7 @@ export const sea = piece({
     card(m, -w / 2 - 0.42, up + 0.2);
     m.solid(-w * 0.52, w * 0.52, -0.7, 0, 1);
     m.solidRound(-0.35, -out * 0.92, 0.42, 1);
-    m.place([0.35, 0, -out * 1.62], 'look', 'stand', 180);
+    m.place([0.35, 0, -out * 1.62], 'shop', 'stand', 180);
   },
 });
 
@@ -687,7 +687,7 @@ export const mop = piece({
           m.part('tomato', (t) => ball(t, -0.33, 1.92, 0.05, 0.06, 0.8, 8, 4), satin);
         }),
     );
-    m.place([-0.85, 0, -0.55], 'look', 'stand', -130);
+    m.place([-0.85, 0, -0.55], 'shop', 'stand', -130);
   },
 });
 
@@ -785,7 +785,7 @@ export const statue = piece({
           }),
         ),
     );
-    m.place([0.85, 0, -0.5], 'look', 'stand', 120);
+    m.place([0.85, 0, -0.5], 'shop', 'stand', 120);
   },
 });
 

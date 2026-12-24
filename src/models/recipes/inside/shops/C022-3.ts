@@ -336,7 +336,7 @@ export const fountain = piece({
       );
     });
     m.solidRound(0, 0, 1.0 * k, 2);
-    m.place([0.75, 0, -1.5 * k], 'look', 'stand', 160);
+    m.place([1.45 * k, 0, -0.85 * k], 'shop', 'stand', 120);
   },
 });
 function strawberry(m: RoomMaker, at: V3, s = 1): void {
@@ -727,7 +727,7 @@ export const box = piece({
             m.part(
               c,
               (t) => {
-                const q = heart(0.44, 0, 0, 7);
+                const q = heart(0.44);
                 const n = q.length;
                 for (let k = 0; k < n; k++) {
                   const [a, b] = [q[k]!, q[(k + 1) % n]!];
@@ -889,7 +889,7 @@ export const rabbit = piece({
           }),
         ),
     );
-    m.place([0.35, 0, -0.95], 'look', 'stand', 170);
+    m.place([0.95, 0, -0.15], 'shop', 'stand', 95);
   },
 });
 

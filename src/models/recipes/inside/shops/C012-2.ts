@@ -677,7 +677,7 @@ export const camera = piece({
       },
     );
     m.solid(-0.45, 0.45, -0.75, 0.95, 1.7);
-    m.place([-0.95, 0, 0.1], 'look', 'stand', -110);
+    m.place([-0.95, 0, 0.1], 'shop', 'stand', -110);
   },
 });
 
@@ -1071,7 +1071,7 @@ export const instant = piece({
         });
       },
     );
-    m.place([0.1, 0, -1.15], 'look', 'stand', 180);
+    m.place([1.05, 0, -0.45], 'shop', 'stand', 110);
   },
 });
 
@@ -1083,7 +1083,6 @@ const room: RoomRecipe = {
   d: 6,
   h: 3.7,
   shape: 'cut',
-  cut: 1.6,
   dim: 0.45,
   floor: 'carpet',
   paper: 'plain',

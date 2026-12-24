@@ -385,7 +385,7 @@ export const trick = piece({
       },
     );
     m.solidRound(0, 0, 0.72, 1.4);
-    m.place([0.1, 0, -1.25], 'look', 'stand', 180);
+    m.place([1.2, 0, -0.5], 'shop', 'stand', 110);
   },
 });
 

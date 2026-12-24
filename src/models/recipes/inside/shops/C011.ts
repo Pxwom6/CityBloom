@@ -359,7 +359,7 @@ export const poodle = piece({
           );
       },
     );
-    m.place([-0.75, 0, -0.35], 'look', 'stand', -110);
+    m.place([-0.75, 0, -0.35], 'shop', 'stand', -110);
   },
 });
 

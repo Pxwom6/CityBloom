@@ -333,7 +333,7 @@ export const pyramid = piece({
         ball(t, 0, 0.36, -0.034, 0.045, 1, 7, 4);
       });
     });
-    m.place([-w / 2 - 0.45, 0, -0.35], 'look', 'stand', -110);
+    m.place([-w / 2 - 0.45, 0, -0.35], 'shop', 'stand', -110);
   },
 });
 
@@ -503,7 +503,7 @@ export const changing = piece({
       },
     );
     m.solidRound(0, z, 0.92, 2.1);
-    m.place([0.35, 0, -2.25], 'look', 'stand', 180);
+    m.place([0.35, 0, -2.25], 'shop', 'stand', 180);
   },
 });
 
@@ -650,7 +650,7 @@ export const apple = piece({
           );
       });
     });
-    m.place([0.55 * o.s, 0, -0.95 * o.s], 'look', 'stand', 150);
+    m.place([1.05 * o.s, 0, -0.35 * o.s], 'shop', 'stand', 105);
   },
 });
 

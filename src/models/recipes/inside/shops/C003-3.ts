@@ -300,7 +300,7 @@ export const wheel = piece({
       for (let i = 1; i < 13; i += 2)
         drum(t, wire[i]![0], -0.09, wire[i]![1] - 0.02, wire[i]![1] + 0.05, 0.035, 7, 0.005);
     });
-    m.place([0.1, 0, -1.35], 'look', 'stand', 180);
+    m.place([0.1, 0, -1.35], 'shop', 'stand', 180);
   },
 });
 
@@ -777,7 +777,7 @@ export const phone = piece({
         });
       },
     );
-    m.place([-0.35, 0, -0.95], 'look', 'stand', 160);
+    m.place([-0.35, 0, -0.95], 'shop', 'stand', 160);
   },
 });
 

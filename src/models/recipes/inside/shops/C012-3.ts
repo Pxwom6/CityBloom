@@ -505,7 +505,7 @@ export const centipede = piece({
       const q = at(i);
       m.solidRound(q[0] + 0.1, q[2], 0.3, i ? 0.5 : 0.95);
     }
-    m.place([-0.4, 0, 0.98], 'look', 'stand', 0);
+    m.place([-0.4, 0, 0.98], 'shop', 'stand', 0);
   },
 });
 
@@ -578,7 +578,7 @@ export const slipper = piece({
       { clear: true, gloss: 1, casts: false },
     );
     m.part('gold', (t) => ball(t, 0, 1.51, 0, 0.04, 1, 8, 5), shiny);
-    m.place([0.1, 0, -0.95], 'look', 'stand', 180);
+    m.place([0.1, 0, -0.95], 'shop', 'stand', 180);
   },
 });
 

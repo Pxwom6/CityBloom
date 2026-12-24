@@ -336,7 +336,7 @@ export const noodles = piece({
         ),
     );
     m.solidRound(0, 0, r * 0.98, 1);
-    m.place([0.15, 0, -r - 0.5], 'look', 'stand', 180);
+    m.place([0.15, 0, -r - 0.5], 'shop', 'stand', 180);
   },
 });
 
@@ -725,7 +725,7 @@ export const pizza = piece({
     );
     m.solidRound(0.75, -0.95, 0.88, 2.2);
     m.solid(-1.8, -0.3, -1.55, -0.22, 0.87);
-    m.place([-1.0, 0, -1.98], 'look', 'stand', 175);
+    m.place([-0.15, 0, -2.0], 'shop', 'stand', 175);
   },
 });
 
@@ -933,7 +933,7 @@ export const table = piece({
         says: ['Pass the salt. No, further. No, further.', 'Is anybody sitting here? You are. Right.'],
       },
       () =>
-        m.move({ k: 'ride', way: [w * 0.3, 0, 0], every: 0.7 }, () => {
+        m.move({ k: 'ride', way: [w * 0.3, 0, 0], every: 0.7, phase: 0 }, () => {
           m.part('snow', (t) => drum(t, -w * 0.15, 0, 0.78, 0.92, 0.045, 10, 0.01), shiny);
           m.part('chrome', (t) => dome(t, -w * 0.15, 0.92, 0, 0.045, 0.035, 9, 3), shiny);
         }),

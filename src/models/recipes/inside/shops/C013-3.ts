@@ -595,7 +595,7 @@ export const horn = piece({
         },
       );
     });
-    m.place([0.35, 0, -1.05], 'look', 'stand', 170);
+    m.place([0.35, 0, -1.05], 'shop', 'stand', 170);
   },
 });
 

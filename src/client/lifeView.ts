@@ -9,6 +9,8 @@ import { GRID_CELL, GRID_RES } from '../data/world';
 import type { WaterReport } from '../sim/systems/waterLeisure';
 import type { FestivalStats } from '../render/festivals';
 import type { WaterLifeStats } from '../render/waterLife';
+import type { ZooStats } from '../render/zoo';
+import type { ZooState } from '../sim/systems/zoo';
 
 export interface FestivalsView {
   ready: boolean;
@@ -25,6 +27,16 @@ export async function festivalsView(game: Game): Promise<FestivalsView> {
     drawn: { ...game.renderer.life.festivals.stats },
   };
 }
+
+/** The zoo as the city counts it, and what this page draws of it (`getZoo`). */
+export interface ZooView {
+  summary: ZooState | null;
+  drawn: ZooStats;
+}
+export const zooView = (game: Game): ZooView => ({
+  summary: game.world.stats.zoo,
+  drawn: { ...game.renderer.life.zoo.stats },
+});
 
 export interface WaterView {
   ready: boolean;

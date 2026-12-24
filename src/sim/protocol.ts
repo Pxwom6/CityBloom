@@ -30,7 +30,7 @@ import type { Leg } from './systems/graph';
 import type { ServiceKind } from '../data/civic';
 import type { LiveCall } from './systems/raids';
 import type { leisureDetails } from './systems/waterLeisure';
-import type { ZooDetails } from './systems/zoo';
+import type { ZooDetails, ZooState } from './systems/zoo';
 
 export interface CityStats {
   tick: number;
@@ -100,6 +100,8 @@ export interface CityStats {
   war: WarSummary | null;
   /** Festivals (City Life): the one on now and the next; null in a city that has chosen none. */
   festivals: FestivalsSummary | null;
+  /** The zoo as it was at the last hour; null in a city without a zoo gate. */
+  zoo: ZooState | null;
 }
 
 export interface ElectionSummary {

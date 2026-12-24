@@ -11,6 +11,7 @@ import type { Calm } from './calm';
 import { FestivalShow } from './festivalShow';
 import { WATER_QUALITY, WaterLifeRenderer } from './waterLife';
 import type { WeatherLook, WeatherUniforms } from './weather';
+import { ZooShow } from './zooShow';
 
 /** What a frame is drawn with. */
 export interface LifeFrame {
@@ -34,20 +35,24 @@ export class LifeRenderer {
   readonly group = new Group();
   readonly festivals: FestivalShow;
   readonly water: WaterLifeRenderer;
+  readonly zoo: ZooShow;
 
   constructor(world: ClientWorld, calm: Calm, weather: WeatherUniforms) {
     this.festivals = new FestivalShow(world, calm);
     this.water = new WaterLifeRenderer(world, weather);
-    this.group.add(this.festivals.group, this.water.group);
+    this.zoo = new ZooShow(world, calm);
+    this.group.add(this.festivals.group, this.water.group, this.zoo.group);
   }
 
   setQuality(q: Quality): void {
     this.festivals.setQuality(q);
     this.water.quality = WATER_QUALITY[q];
+    this.zoo.setQuality(q);
   }
 
   update(f: LifeFrame): void {
     if (lifeReady('festivals')) this.festivals.update(f);
     if (lifeReady('water')) this.water.update(f);
+    this.zoo.update(f);
   }
 }

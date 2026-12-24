@@ -87,6 +87,9 @@ void zooPose(inout vec3 p, inout vec3 n) {
   } else if (kind == ${f(JOINT.armL)} || kind == ${f(JOINT.armR)}) {
     float a = iPose.z * 2.3 + iGo.y * 0.35 * abs(sin(iGo.x)) + 0.04 * (1.0 + sin(uTime * 1.3 + own));
     zooTurnX(p, n, at.yz, kind == ${f(JOINT.armL)} ? -a : a);
+  } else if (kind == ${f(JOINT.wingL)} || kind == ${f(JOINT.wingR)}) {
+    float a = 0.3 * iGo.y * abs(sin(iGo.x)) + 0.05 * (1.0 + sin(uTime * 1.3 + own));
+    zooTurnX(p, n, at.yz, kind == ${f(JOINT.wingL)} ? -a : a);
   } else if (kind == ${f(JOINT.oarL)} || kind == ${f(JOINT.oarR)}) {
     zooTurnY(p, n, at.xz, (kind == ${f(JOINT.oarL)} ? 1.0 : -1.0) * sin(iGo.x) * iGo.y);
   } else if (kind == ${f(JOINT.extra)}) p = mix(at, p, iGo.w);

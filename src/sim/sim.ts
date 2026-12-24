@@ -2666,6 +2666,7 @@ export class Sim {
         : null,
       war: this.warStats(),
       festivals: festivalsSummary(this),
+      zoo: this.state.zoo ? { ...this.state.zoo } : null,
     };
   }
 

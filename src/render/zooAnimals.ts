@@ -35,6 +35,9 @@ export const JOINT = {
   extra: 11,
   /** A leg that is tucked up with `special`: a flamingo's. */
   tuck: 12,
+  /** Wings that stay folded but for a shuffle as it goes. */
+  wingL: 13,
+  wingR: 14,
 } as const;
 
 interface BallOptions {
@@ -590,7 +593,7 @@ function flamingo(m: Clay): void {
   m.ball([-0.1, 1.72, 0], [0.62, 0.4, 0.36], pink, { n: 9, rings: 6, pitch: -0.12 });
   m.ball([-0.72, 1.72, 0], [0.26, 0.13, 0.18], deep, { n: 6, rings: 4, pitch: -0.3 });
   both((s) =>
-    m.part(s > 0 ? J.armL : J.armR, [0.05, 1.95, s * 0.28], () =>
+    m.part(s > 0 ? J.wingL : J.wingR, [0.05, 1.95, s * 0.28], () =>
       m.ball([-0.18, 1.78, s * 0.34], [0.48, 0.26, 0.08], '#ffa9bf', { n: 7, rings: 4, pitch: -0.15 }),
     ),
   );
@@ -717,7 +720,7 @@ function kangaroo(m: Clay): void {
   const cream = '#f7d9b4';
   m.leg = 0.35;
   both((s) => {
-    m.part(s > 0 ? J.legA : J.legB, [-0.1, 0.85, s * 0.36], () => {
+    m.part(J.legA, [-0.1, 0.85, s * 0.36], () => {
       m.ball([-0.05, 0.82, s * 0.4], [0.46, 0.52, 0.22], fur, { n: 8, rings: 5, pitch: 0.3 });
       m.limb(
         [

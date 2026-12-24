@@ -25,8 +25,11 @@ Friends who share a city see each other down in the street, wave, honk, race and
 
 A kind of car the page doesn't know is passed on and drawn as the plain hatchback, never refused: more kinds are coming.
 
-**Older pages.** A shared city has always taken only its own version and says kindly which page is to reload
-(`versionWords`). A region still takes 5 to 12; a page before 12 is told nothing of the street and shown to nobody in it.
+**Older pages, told plainly.** A shared city has always taken only its own version: a page on 11 hears "This city is on a
+newer version of Citybloom: reload to update, then come back with the same code. New in it: meet your friends down in the
+street, race them and play hide and seek". A region still takes 5 to 12 and all of it goes on working for a page on 11. The
+first time a friend walks in its city that page hears, once, "Sam is walking about in your city. Reload Citybloom to see them
+there and go down to say hello: this page is from before that", and Sam hears "Ada is here too, but has to reload to see you".
 
 ## Who decides
 
@@ -49,6 +52,9 @@ without timers works too.
   passes on less to whoever is far away. Standing still costs nothing.
 - **Shown 160 ms behind**, on the sender's clock: smooth on a line that delivers in lumps.
 - **Friends above are toy balloons** in their colour, over the place they look at.
+- **An arrow to a friend out of the picture** stands at the side they are nearer by, in the upper half: below are the thumbs,
+  in the middle the player. Two never lie on each other; if there is no room the farthest is left to the panel.
+- **"Stop playing"** is in the panel, and on the counting screen, which covers the rest. The others play on if enough are left.
 - **Emotes reuse `cheer`.** One set, one cap, already tested.
 - **Hidden players aren't shown to whoever looks**: no name, no arrow. The room still sends their place, since it sends
   everyone's; a changed page could read it. Among mates that is a fair trade for one road of messages.

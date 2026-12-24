@@ -21,7 +21,7 @@ export function Tray({ studio }: { studio: Studio }) {
     // After this frame: the cards are on show at once and their pictures follow.
     const t = setTimeout(() => studio.pictures(shelf, canvases.current, PICTURE), 0);
     return () => clearTimeout(t);
-  }, [shelf, paint, studio.view]);
+  }, [shelf, paint, studio.view, studio.backs]);
   useEffect(() => {
     const stops = [tabs.current, tiles.current].flatMap((el) => (el ? [markMore(el)] : []));
     return () => stops.forEach((stop) => stop());

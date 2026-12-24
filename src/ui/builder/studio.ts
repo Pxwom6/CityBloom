@@ -240,6 +240,8 @@ export class Studio {
 
   // ---- the view
 
+  /** Times the phone has given the graphics back: what couldn't be drawn meanwhile is drawn then. */
+  backs = 0;
   attach(canvas: HTMLCanvasElement): void {
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
     try {
@@ -249,6 +251,11 @@ export class Studio {
       });
       this.view.calm = prefersReducedMotion();
       this.view.setNight(this.night);
+      this.view.onBack = () => {
+        this.backs++;
+        void this.keepNow();
+        this.notify();
+      };
     } catch (e) {
       console.warn('The builder can’t draw here', e);
       this.blind = true;
@@ -437,7 +444,7 @@ export class Studio {
   /** Draw these tiles' pictures in the building's own paint (drawn already in this paint: nothing to do). */
   pictures(shelf: ShelfId, canvases: Map<string, HTMLCanvasElement>, px: number): void {
     const s = this.session;
-    if (!s || !this.view) return;
+    if (!s || !this.view || this.view.lost) return;
     const key = JSON.stringify(s.recipe.paint ?? {}) + px;
     const list: TilePicture[] = [];
     for (const t of TILES) {
@@ -491,7 +498,8 @@ export class Studio {
     const { session: s, work: w } = this;
     if (!s || !w?.text || s.carrying) return;
     if (s.empty && !w.picture) return;
-    const picture = this.view?.picture(s.kept, CARD.w, CARD.h) ?? w.picture;
+    // (None can be taken while the phone has the graphics: the last one is better than a blank.)
+    const picture = this.view?.picture(s.kept, CARD.w, CARD.h) || w.picture;
     this.draw();
     this.work = { ...this.work!, picture };
     await this.game.works.keep(this.work);

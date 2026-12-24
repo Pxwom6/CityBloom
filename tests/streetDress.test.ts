@@ -1,4 +1,4 @@
-import type { BufferAttribute } from 'three';
+import { Vector3, type BufferAttribute } from 'three';
 import { describe, expect, it } from 'vitest';
 import { isRail } from '../src/data/roads';
 import type { WeatherLook } from '../src/render/weather';
@@ -36,10 +36,18 @@ describe('the ground near the player', () => {
       const at = courses!.geometry.getAttribute('position') as BufferAttribute;
       const face = courses!.geometry.getAttribute('normal') as BufferAttribute;
       most = Math.max(most, at.count + (rest!.geometry.getAttribute('position')?.count ?? 0));
-      for (let i = 0; i < at.count; i += 101) {
-        const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+      for (let i = 0; i < at.count; i += 99) {
+        const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(at, i + k)) as [
+          Vector3,
+          Vector3,
+          Vector3,
+        ];
+        const out = new Vector3().fromBufferAttribute(face, i);
+        const { x, y, z } = a.clone().add(b).add(c).divideScalar(3);
+        // Seen from outside, not from within the hill.
+        expect(b.sub(a).cross(c.sub(a)).dot(out)).toBeGreaterThan(0);
         // A step back from it is the lot it holds up: some building's own ground, no lower than the stones' top.
-        const [bx, bz] = [x - face.getX(i) * 0.2, z - face.getZ(i) * 0.2];
+        const [bx, bz] = [x - out.x * 0.2, z - out.z * 0.2];
         const held = place.buildings.some((o) => o.standing.floor(bx, bz, y + 8) >= y - 0.35);
         expect(held, `${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`).toBe(true);
       }

@@ -99,10 +99,11 @@ test('M24: Over the Ridge through the UI: the terrain tool cuts a pass (a drag u
   await expect.poll(() => hash(page), { timeout: 20_000 }).toBe(h0);
   await expect(page.locator('.toast').filter({ hasText: 'Undone: lowering ground' })).toBeVisible();
 
-  // Lower the saddle, a few drags at a time, until the street fits through.
+  // Lower the saddle, a few drags at a time, until the street fits through. (How much a drag digs is a matter of
+  // how long it takes, and Safari's engine is quick about it: there the fifth round was sometimes a little short.)
   let through = false;
   let drags = 0;
-  for (let round = 0; round < 5 && !through; round++) {
+  for (let round = 0; round < 10 && !through; round++) {
     await terrainTool(page, 'lower');
     for (let k = 0; k < 3; k++, drags++)
       await drag(

@@ -10,13 +10,14 @@ import { rimCode, rimColour, type ModelData } from './assets/builder';
 /**
  * What a vertex of a merged mesh holds, 28 bytes of it (as floats it was 40, and a phone's city is mostly this):
  * where it is; which way it faces and its glow (`GLOW`); its colour; and for a window drawn from afar with its
- * frame, where in the window it lies (`PANE`) and the frame's colour, packed into the colour's fourth number.
+ * frame, where in the window it lies (`PANE`) and the frame's colour, packed into the colour's fourth number. What
+ * isn't such a window has that number to spare: there it says what the vertex goes round with (`TurnTable`; 0: nothing).
  */
 interface Buffers {
   pos: Float32Array;
   /** Which way it faces, and its glow or its season's tag over `GLOW`. */
   face: Int8Array;
-  /** Its colour (linear), and a frame's as `rimCode` packs it. */
+  /** Its colour (linear), and a frame's as `rimCode` packs it, or its row in the table of what turns. */
   paint: Uint16Array;
   /** Across and up a window, in half its glass (±1 at the glass's edge) over `PANE`; 0, 0: no window's frame. */
   pane: Int16Array;
@@ -71,6 +72,11 @@ export function dress(
   d.paint[k + 2] = short(b);
 }
 
+/** It goes round with this row of the table of what turns (`TurnTable`; 0: it stands still). */
+export function dressTurn(d: Dressing, i: number, row: number): void {
+  d.paint[i * 4 + 3] = row;
+}
+
 /** Put it on a geometry; the attributes come back, for one that is written again. */
 export function putOn(g: BufferGeometry, d: Dressing): BufferAttribute[] {
   const made = [
@@ -89,6 +95,8 @@ export class Arrays {
   /** Room, in vertices, and how many there are. */
   private cap: number;
   n = 0;
+  /** Does anything in it turn? */
+  turns = false;
   /**
    * Triangles that cast no shadow worth drawing (panes, small fittings, anything flat on the
    * ground), kept apart and put after the rest, so the shadow pass draws only the first part
@@ -175,7 +183,7 @@ export class Arrays {
    * and put in its place, its colours as they are. What `appendModel` does with most of a city, corner by corner
    * the same, for a third of the time: a triangle faces one way, and its colours are packed already.
    *
-   * In two goes on purpose, where each stands and then the rest: all in one loop, Safari 26's engine kept too many
+   * In small goes on purpose, where each stands, then the rest, then what turns: all in one loop, Safari 26's engine kept too many
    * numbers at once, lost some of them after two thousand buildings or so, and every building it put together from
    * then on was gone from the map (e2e-xb/drawing.spec.ts, in WebKit).
    */
@@ -189,12 +197,19 @@ export class Arrays {
     lit: Float32Array | null,
     clipTo: number,
     foot: number,
+    row0 = 0,
   ): void {
     const [casters, rest] = [this.n, this.rest?.n ?? 0];
+    const again = () => {
+      this.n = casters;
+      if (this.rest) this.rest.n = rest;
+    };
     this.standLook(m, x, y, z, c, s, clipTo, foot);
-    this.n = casters;
-    if (this.rest) this.rest.n = rest;
+    again();
     this.dressLook(m, c, s, lit);
+    if (!row0 || !m.turning) return;
+    again();
+    this.turnLook(m.shade, m.turning, row0);
   }
 
   /** … its corners where they stand, */
@@ -263,6 +278,21 @@ export class Arrays {
     }
   }
 
+  /** … and last what goes round, with its row of the table of what turns (what turns has no window's frame). */
+  private turnLook(shade: Uint8Array, turning: ArrayLike<number>, row0: number): void {
+    this.turns = true;
+    for (let t = 0; t < shade.length; t++) {
+      const to = this.rest && !shade[t] ? this.rest : this;
+      const from = to.n;
+      to.n += 3;
+      if (!turning[t]) continue;
+      for (let i = from; i < from + 3; i++) {
+        to.b.paint[i * 4 + 3] = row0 + turning[t]! - 1;
+        to.b.pane[i * 2] = to.b.pane[i * 2 + 1] = 0;
+      }
+    }
+  }
+
   /** The last vertex lies in a window drawn with its frame: where, and the frame's colour. */
   frame(across: number, up: number, code: number): void {
     const i = this.n - 1;
@@ -271,6 +301,15 @@ export class Arrays {
     this.b.paint[i * 4 + 3] = code;
   }
 
+  /** The last vertex goes round with this row of the table of what turns. */
+  turn(row: number): void {
+    this.b.paint[(this.n - 1) * 4 + 3] = row;
+  }
+
+  /** The row a vertex goes round with, or the colour of its window's frame (for tests). */
+  row(i: number): number {
+    return this.b.paint[i * 4 + 3]!;
+  }
   /** A vertex's place and its glow (for tests). */
   at(i: number): [x: number, y: number, z: number] {
     const p = this.b.pos;
@@ -378,7 +417,8 @@ const TINTED = new Float64Array(3);
 /**
  * Transform a model into world space (position, yaw) and append it; optionally darken as abandoned.
  * `seed` tells one copy of a model from the next (its lit windows). `foot` is how far down the lot's
- * base goes (negative): further than every model has it where the ground falls away more than that.
+ * base goes (negative): further than every model has it where the ground falls away more than that. `row0`: the
+ * first of the building's rows in the table of what turns (`TurnTable.take`); without, it is all still.
  */
 export function appendModel(
   out: Arrays,
@@ -391,6 +431,7 @@ export function appendModel(
   clipTo?: number,
   seed = 0,
   foot = -BASE_DEPTH,
+  row0 = 0,
 ): void {
   // true = abandoned (greyed, dark windows); a number = charred by fire to that degree (0..1).
   const char = typeof abandoned === 'number' ? abandoned : 0;
@@ -409,7 +450,9 @@ export function appendModel(
   const win = m.win;
   const lit = win && m.winChance ? litWindows(m.winChance, seed) : null;
   if (packed && m.shade && !abandoned)
-    return out.pushLook(m as Required<ModelData>, x, y, z, c, s, lit, clipTo ?? 1e6, foot);
+    return out.pushLook(m as Required<ModelData>, x, y, z, c, s, lit, clipTo ?? 1e6, foot, row0);
+  const turning = row0 ? m.turning : undefined;
+  if (turning) out.turns = true;
   const dark = abandoned === true || char > 0.3;
   const pane = m.pane;
   /** A colour as this copy wears it, into `TINTED`. */
@@ -455,7 +498,9 @@ export function appendModel(
       e > 0 && dark ? 0 : e,
       clipTo ?? 1e6,
     );
-    if (pane && (pane[i * 2] || pane[i * 2 + 1])) {
+    const mine = turning?.[Math.floor(i / 3)];
+    if (mine) dst.turn(row0 + mine - 1);
+    else if (pane && (pane[i * 2] || pane[i * 2 + 1])) {
       const code = m.rim![i]!;
       tint(...rimColour(code));
       dst.frame(pane[i * 2]!, pane[i * 2 + 1]!, rimCode(TINTED[0]!, TINTED[1]!, TINTED[2]!, code >> 12));

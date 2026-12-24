@@ -137,6 +137,39 @@ describe('a hand-made model on a lot', () => {
     expect(cars()).toBe(0);
   });
 
+  it('puts a garden shed with a pitched roof and a door behind a house', () => {
+    const lids = new Set<string>();
+    for (let seed = 0; seed < VARIANTS; seed++) {
+      const m = buildHandModel(M.R001!, { ...opts(8, 24, seed), base: PALETTES.grass, yard: 'R' });
+      // What stands at the back of the lot, close up and from afar.
+      const at = (d: ModelData) => {
+        const { pos, nrm, col } = d;
+        const found: { up: number; side: number; front: boolean; colour: string }[] = [];
+        for (let t = 0; t < pos.length; t += 9) {
+          const y = Math.min(pos[t + 1]!, pos[t + 4]!, pos[t + 7]!);
+          const top = Math.max(pos[t + 1]!, pos[t + 4]!, pos[t + 7]!);
+          if (Math.min(pos[t + 2]!, pos[t + 5]!, pos[t + 8]!) < 9 || top < BASE_TOP + 0.5) continue;
+          const colour = [0, 1, 2].map((k) => col[t + k]!.toFixed(2)).join();
+          found.push({ up: nrm[t + 1]!, side: nrm[t]!, front: nrm[t + 2]! < -0.9 && y < 1, colour });
+        }
+        return found;
+      };
+      const [near, far] = [at(m), at(m.far!)];
+      for (const shed of [near, far]) {
+        // Two slopes, one each way, and no flat lid: snow would make that the colour of the ground.
+        expect(shed.filter((f) => f.up > 0.3 && f.side > 0.3).length, `${seed}`).toBe(2);
+        expect(shed.filter((f) => f.up > 0.3 && f.side < -0.3).length, `${seed}`).toBe(2);
+        expect(shed.filter((f) => f.up > 0.95)).toEqual([]);
+      }
+      // The door looks at the house, in a colour the boards aren't.
+      expect(new Set(near.filter((f) => f.front).map((f) => f.colour)).size).toBeGreaterThan(1);
+      expect(far.length).toBeLessThan(near.length);
+      lids.add(near.find((f) => f.up > 0.3)!.colour);
+    }
+    // Not the same shed in every garden.
+    expect(lids.size).toBeGreaterThan(2);
+  });
+
   it('drops the windows a neighbour in the row hides, and keeps the outer ones', () => {
     const one = buildHandModel(M.R103!, opts(8, 16));
     const two = buildHandModel(M.R103!, opts(16, 16));
@@ -245,6 +278,28 @@ describe('a hand-made model on a lot', () => {
     // Every run lights at a chance of 1.
     const runs = [...M.convention!.units].filter((k) => k === UNIT_BAND).length;
     expect([...m.winChance!].filter((c) => c === 1).length).toBeGreaterThanOrEqual(runs);
+  });
+
+  it('face the way they stand, whichever way their street runs', async () => {
+    // (A round porch and a round roof, whose sides look every way there is.)
+    for (const id of ['C012-2', 'convention']) {
+      const m = buildHandModel(await kit(id), opts(24, 24, 3));
+      const { nrm } = m.packed!;
+      const off = new Set<string>();
+      for (let deg = 0; deg < 360; deg++) {
+        const out = new Arrays(false);
+        const yaw = (deg * Math.PI) / 180;
+        appendModel(out, m, 0, 0, 0, yaw);
+        const face = out.geometry().getAttribute('face').array;
+        for (let t = 0; t < out.n; t += 3) {
+          const [x, z] = [nrm[t * 3]!, nrm[t * 3 + 2]!];
+          const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+          const [dx, dz] = [face[t * 4]! - (x * c + z * s), face[t * 4 + 2]! - (z * c - x * s)];
+          if (Math.max(Math.abs(dx), Math.abs(dz)) > 1) off.add(`${x} ${z} at ${deg}`);
+        }
+      }
+      expect([...off], id).toEqual([]);
+    }
   });
 
   it('go into a block straight from their packed numbers as they do corner by corner', async () => {

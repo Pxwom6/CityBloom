@@ -19,6 +19,7 @@ import {
   LatheGeometry,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   MeshPhongMaterial,
   PCFSoftShadowMap,
@@ -33,10 +34,12 @@ import {
   WebGLRenderer,
   type Material,
 } from 'three';
-import type { ModelData } from './assets/builder';
+import type { PaintId } from '../data/paints';
+import { OWN_GLOW, type ModelData } from './assets/builder';
 import { assets } from './assets/registry';
+import { glowOf } from './paints';
 
-export type ToySceneId = 'together' | 'region' | 'join' | 'race' | 'rich' | 'happy' | 'mixed';
+export type ToySceneId = 'together' | 'region' | 'join' | 'race' | 'rich' | 'happy' | 'mixed' | 'street';
 
 /** The players' colours the pictures use (the first four of `PLAYER_COLORS`). */
 const PLAYERS = [0xe4572e, 0x2e86de, 0x2bb673, 0xf2a541] as const;
@@ -64,6 +67,14 @@ function slab(w: number, d: number, r: number, height: number, top: number, colo
   return new Mesh(g, std(color));
 }
 
+function shape(pos: Float32Array, nrm: Float32Array, col: Float32Array): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('normal', new BufferAttribute(nrm, 3));
+  g.setAttribute('color', new BufferAttribute(col, 3));
+  return g;
+}
+
 /** A steady number from 0 to 1. */
 function hash(n: number): number {
   let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
@@ -78,6 +89,13 @@ class Builder {
   /** Kit buildings it stands without: they have been asked for (src/client/designs.ts). */
   waiting = false;
   private building = new MeshLambertMaterial({ vertexColors: true });
+  private shining = new MeshBasicMaterial({ vertexColors: true });
+
+  /** The paint its homes, shops and works wear, and whether its lamps are lit (`glowOf`). */
+  constructor(
+    private paint: PaintId | null = null,
+    private night = false,
+  ) {}
 
   add(m: Mesh | Group, x = 0, y = 0, z = 0): Mesh | Group {
     m.position.add(new Vector3(x, y, z));
@@ -95,11 +113,7 @@ class Builder {
   /** A building, and how tall it is. */
   private model(m: ModelData, x: number, z: number, turn: number): number {
     if (m.waiting) this.waiting = true;
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(m.pos, 3));
-    g.setAttribute('normal', new BufferAttribute(m.nrm, 3));
-    g.setAttribute('color', new BufferAttribute(m.col, 3));
-    const mesh = new Mesh(g, this.building);
+    const mesh = this.night ? this.lit(m) : new Mesh(shape(m.pos, m.nrm, m.col), this.building);
     // (Models face −z; the camera stands on the other side.)
     mesh.rotation.y = Math.PI + (turn * Math.PI) / 2;
     mesh.position.set(x, 0.05, z);
@@ -107,9 +121,27 @@ class Builder {
     return m.height;
   }
 
+  /** After dark: what shines (its neon in its own colour, half of its windows) apart from what doesn't. */
+  private lit(m: ModelData): Group {
+    const { pos, nrm, col, emi, win } = m;
+    const parts = [false, true].map((shines) => {
+      const at: number[] = [];
+      for (let i = 0; i < emi.length; i += 3) {
+        const pane = !!win?.[i] && hash(win[i]!) < 0.6;
+        if ((emi[i]! > OWN_GLOW || pane) === shines) at.push(i, i + 1, i + 2);
+      }
+      const of = (a: Float32Array) =>
+        Float32Array.from(at.flatMap((i) => [a[i * 3]!, a[i * 3 + 1]!, a[i * 3 + 2]!]));
+      const paint = of(col);
+      if (shines) at.forEach((i, k) => win?.[i] && paint.set([1, 0.66, 0.33], k * 3));
+      return new Mesh(shape(of(pos), of(nrm), paint), shines ? this.shining : this.building);
+    });
+    return new Group().add(...parts);
+  }
+
   /** A home, shop or works (`R013`), its lot in cells. */
   zoned(def: string, w: number, d: number, look: number, x: number, z: number, turn = 0): number {
-    return this.model(assets.zoned(def, w, d, look), x, z, turn);
+    return this.model(assets.zoned(def, w, d, look, this.paint), x, z, turn);
   }
 
   civic(def: string, x: number, z: number, turn = 0): number {
@@ -443,6 +475,14 @@ const SCENES: Record<ToySceneId, (b: Builder) => void> = {
     b.balloon(25, 46, -10, 0xf2a541, 6.4);
     b.balloon(37, 35, -8, 0x2e86de, 6.4);
   },
+  /** An everyday street: homes, flats and a shop (a paint's card, `picture`'s `paint`). */
+  street: (b) => {
+    b.add(slab(36, 36, 4, 1.2, 0, 0x8cc05a));
+    b.zoned('R113', 2, 2, 1, -8.6, -8.6);
+    b.zoned('R113', 2, 2, 2, 8.6, -8.6);
+    b.zoned('R013', 2, 2, 1, -8.6, 8.6);
+    b.zoned('C013', 2, 2, 0, 8.6, 8.6);
+  },
   /** A bit of each, and the cup. */
   mixed: (b) => {
     b.land(0, 0, 108, 62);
@@ -469,6 +509,8 @@ export class ToyBox {
   private renderer: WebGLRenderer;
   private scene = new Scene();
   private camera = new PerspectiveCamera(24, 1, 10, 2000);
+  private sun = new DirectionalLight(0xfff1d6, 2.7);
+  private sky = new HemisphereLight(0xe4f1ff, 0xa39c7a, 1.5);
 
   constructor() {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
@@ -476,7 +518,7 @@ export class ToyBox {
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFSoftShadowMap;
-    const sun = new DirectionalLight(0xfff1d6, 2.7);
+    const { sun, sky } = this;
     sun.position.set(-110, 190, 120);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -489,12 +531,20 @@ export class ToyBox {
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -10.2;
     floor.receiveShadow = true;
-    this.scene.add(sun, new HemisphereLight(0xe4f1ff, 0xa39c7a, 1.5), floor);
+    this.scene.add(sun, sky, floor);
   }
 
-  /** A scene as a picture, filling it but for a margin. Null while a building in it is still being made. */
-  picture(id: ToySceneId, width: number, height: number): string | null {
-    const b = new Builder();
+  /**
+   * A scene as a picture, filling it but for a margin, its homes and shops in a paint if one is given (after dark, in
+   * one that shines then). Null while a building in it is still being made.
+   */
+  picture(id: ToySceneId, width: number, height: number, paint: PaintId | null = null): string | null {
+    const night = !!paint && !!glowOf(paint);
+    const b = new Builder(paint, night);
+    this.sun.intensity = night ? 0.5 : 2.7;
+    this.sun.color.set(night ? 0x9db4ff : 0xfff1d6);
+    this.sky.intensity = night ? 0.9 : 1.5;
+    this.sky.color.set(night ? 0x8fa0ff : 0xe4f1ff);
     SCENES[id](b);
     if (b.waiting) return null;
     b.group.traverse((o) => {

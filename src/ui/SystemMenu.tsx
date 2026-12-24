@@ -59,8 +59,10 @@ export function Toasts() {
 function UpdateNotice() {
   const game = useGame();
   const u = game.updates;
-  // (It can wait for the end of a quick match: whoever reloads is out of it.)
-  if (!u.waiting || u.dismissed || (game.match.active && !game.match.kept)) return null;
+  // (It can wait for the end of a quick match: whoever reloads is out of it. And for the builder to be closed: it
+  // would lie over the building.)
+  if (!u.waiting || u.dismissed || (game.match.active && !game.match.kept) || game.screen === 'builder')
+    return null;
   return (
     <div class="toast update-notice" role="status" data-testid="update-notice">
       <strong>New version of Citybloom</strong>

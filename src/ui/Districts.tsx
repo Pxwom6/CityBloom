@@ -3,6 +3,7 @@ import { POLICIES, policyCost } from '../data/policies';
 import type { DistrictReport } from '../sim/protocol';
 import { districtColour } from '../client/districtView';
 import { formatMoney, useAsked, useGameUpdates } from './hooks';
+import { DistrictPaint, DistrictPaints } from './Paints';
 import { percent } from '../data/percent';
 
 /**
@@ -18,6 +19,8 @@ export function DistrictsPanel() {
     useAsked<DistrictReport[]>(game, open ? { type: 'districts' } : null, 1000, { again: version }) ?? [];
   if (!open) return null;
   const w = game.world;
+  const { painting } = game.districts;
+  if (painting && w.districts.has(painting)) return <DistrictPaints game={game} district={painting} />;
   const st = w.stats;
   const list = [...w.districts.values()].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
   const sel =
@@ -53,8 +56,8 @@ export function DistrictsPanel() {
         {!list.length && (
           <p class="muted" data-testid="districts-empty">
             Paint a district with the district tool{touchScreen() ? '' : ' (I)'}: it takes the neighbourhood's
-            name, which you can change here. A district can have its own policies, and data maps can show it
-            alone.
+            name, which you can change here. A district can have its own colours and policies, and data maps
+            can show it alone.
           </p>
         )}
         {list.length > 0 && (
@@ -99,6 +102,7 @@ export function DistrictsPanel() {
                 }}
               />
             </label>
+            <DistrictPaint game={game} district={d.id} />
             {rep && (
               <dl data-testid="district-figures">
                 <dt>Residents</dt>

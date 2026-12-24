@@ -32,6 +32,8 @@ interface Columns {
   up: (0 | [number, number])[];
   /** By `kind.setting`: a number, the number of the choice, 0 or 1, or `USUAL`. */
   o: Record<string, number[]>;
+  /** Colours of pieces' own: which piece, then role and colour in turn (both by number). Left out where none has. */
+  wears?: number[][];
 }
 
 const mm = (v: number) => Math.round(v * 1000);
@@ -75,6 +77,14 @@ export function packDesigns(designs: readonly PackedDesign[]): Uint8Array {
     }
     c.n.push(r.pieces.length);
     for (const u of r.pieces) {
+      if (u.paint)
+        (c.wears ??= []).push([
+          c.p.length,
+          ...Object.entries(u.paint).flatMap(([role, colour]) => {
+            if (!colours.includes(colour)) colours.push(colour);
+            return [ROLES.indexOf(role as Role), colours.indexOf(colour)];
+          }),
+        ]);
       const piece = PIECES.get(u.p);
       if (!piece) throw new Error(`${r.id}: the kit has no ${u.p}`);
       if (!c.kinds.includes(u.p)) c.kinds.push(u.p);
@@ -113,6 +123,7 @@ export function packDesigns(designs: readonly PackedDesign[]): Uint8Array {
 export function unpackRecipes(f: DesignFile): Recipe[] {
   const c = f.pieces as Columns;
   const read: Record<string, number> = {};
+  const wears = new Map(c.wears?.map(([which, ...of]) => [which!, of]));
   let at = 0;
   return f.id.map((id, i) => {
     const pieces: Use[] = [];
@@ -127,6 +138,10 @@ export function unpackRecipes(f: DesignFile): Recipe[] {
         o[key] = readSetting(p, c.o[`${kind}.${key}`]?.[nth] ?? USUAL);
       const [turn, flip] = [c.t[at]! % 8, c.t[at]! >= 8];
       const [row, up] = [c.row[at], c.up[at]];
+      const own = wears.get(at);
+      const paint: Partial<Record<Role, Colour>> = {};
+      for (let q = 0; own && q < own.length; q += 2)
+        paint[ROLES[own[q]!]!] = f.colours[own[q + 1]!] as Colour;
       pieces.push({
         p: kind,
         at: [metres(c.x[at]!), metres(c.y[at]!), metres(c.z[at]!)],
@@ -135,6 +150,7 @@ export function unpackRecipes(f: DesignFile): Recipe[] {
         o,
         ...(row ? { row: [row[0], metres(row[1])] } : {}),
         ...(up ? { up: [up[0], metres(up[1])] } : {}),
+        ...(own ? { paint } : {}),
       });
     }
     return {

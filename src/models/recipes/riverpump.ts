@@ -22,7 +22,7 @@ const recipe: Recipe = {
     { p: 'ground', at: [0, 0, -3], o: { w: 20, d: 14, of: 'grass' } },
     { p: 'ground', at: [0, 0, 7], o: { w: 20, d: 6, of: 'water' } },
     { p: 'low_wall', at: [0, 0, 4], turn: 4, o: { w: 19.75, h: 0.5, skin: 'wall_alt' } },
-    { p: 'util_bucket_wheel', at: [3.75, 0, 6.75], turn: 4, o: { r: 5, n: 10, trough: 5 } },
+    { p: 'util_bucket_wheel', at: [3.75, 0, 6.75], turn: 4, o: { r: 5, n: 10, trough: 5, seen: true } },
     { p: 'util_pier', at: [3.75, 0, 3.5], o: { l: 6, w: 3, h: 0.75, posts: 2, cap: 'none' } },
     {
       p: 'util_wash_pool',

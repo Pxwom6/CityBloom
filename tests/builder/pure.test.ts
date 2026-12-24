@@ -19,7 +19,7 @@ import {
 } from '../../src/builder/change';
 import { hasRoom, History, madeOf, meterOf } from '../../src/builder/doc';
 import { carry, grip } from '../../src/builder/drag';
-import { dip, inSet, PAINT_SETS, PAINTS, skinsOf } from '../../src/builder/paint';
+import { inSet, PAINT_SETS, PAINTS } from '../../src/builder/paint';
 import { autoPlace, isBody, overBody, roofOf, useOf, type Eye } from '../../src/builder/place';
 import { hostOf, onPlot } from '../../src/builder/site';
 import { boxOf, cast, onWall, pieceOf, settingsOf, shapeOf, type Ray } from '../../src/builder/shapes';
@@ -135,6 +135,28 @@ describe('a tapped piece', () => {
     sound(r);
   });
 
+  it('another awning where there is no opening left without one stands clear of the first', () => {
+    const r = tapped(
+      plot(16),
+      'block',
+      'shopfront',
+      'awning',
+      'awning',
+      'awning',
+      'awning',
+      'awning',
+      'awning',
+    );
+    const on = only(r, 'awning').map((u) => ({ turn: u.turn ?? 0, ...onWall(u) }));
+    expect(on.length).toBe(6);
+    on.forEach((a, i) =>
+      on.slice(i + 1, 4).forEach((b) => {
+        const apart = a.turn !== b.turn || a.u1 <= b.u0 || b.u1 <= a.u0 || a.y1 <= b.y0 || b.y1 <= a.y0;
+        expect(apart, `${i}`).toBe(true);
+      }),
+    );
+  });
+
   it('a tree goes on the grass, clear of the house and of the last tree', () => {
     const r = tapped(plot(16), 'block', 'tree', 'tree', 'tree');
     const trees = only(r, 'tree_spot');
@@ -206,6 +228,59 @@ describe('a showpiece', () => {
       expect(u.at[1]).toBeCloseTo(keep.y1, 0);
       expect(u.at[0] > keep.x0 && u.at[0] < keep.x1 && u.at[2] > keep.z0 && u.at[2] < keep.z1).toBe(true);
     }
+  });
+});
+
+describe('more than one showpiece', () => {
+  /** How much of one box lies in the other, of the second. */
+  const inside = (a: Use, b: Use) => {
+    const [p, q] = [boxOf(a), boxOf(b)];
+    const over = (a0: number, a1: number, b0: number, b1: number) =>
+      Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)) / (b1 - b0);
+    return over(p.x0, p.x1, q.x0, q.x1) * over(p.y0, p.y1, q.y0, q.y1) * over(p.z0, p.z1, q.z0, q.z1);
+  };
+  const flat = (w: number) => tapped(plot(w), 'block', 'flat');
+  const bases = [flat(16), flat(24), tapped(plot(16), 'block', 'pitched')].concat(
+    STARTS.filter((s) => ['shop', 'castle', 'factory', 'lighthouse'].includes(s.id)).map((s) => s.recipe),
+  );
+
+  it.each([
+    ['duck', 'apple'],
+    ['apple', 'duck'],
+    ['teddy', 'duck'],
+    ['planet', 'teapot'],
+    ['duck', 'teddy'],
+    ['duck', 'robot'],
+    ['cup', 'ice-cream'],
+  ])('%s, then %s: beside it, or standing on top of it, never in the middle of it', (a, b) => {
+    for (const base of bases) {
+      const one = autoPlace(base, TILE.get(a)!, FRONT);
+      const two = autoPlace({ ...base, pieces: one.pieces }, TILE.get(b)!, FRONT);
+      expect(inside(two.pieces[one.i]!, two.pieces[two.i]!)).toBeLessThan(0.3);
+      sound({ ...base, pieces: two.pieces });
+    }
+  });
+
+  it('three are a crowd, and none is in another', () => {
+    const r = tapped(plot(16), 'block', 'flat', 'duck', 'apple', 'teddy');
+    const three = r.pieces.slice(-3);
+    for (const u of three) for (const v of three) if (u !== v) expect(inside(u, v)).toBeLessThan(0.3);
+    sound(r);
+  });
+});
+
+describe('a second thing on the roof', () => {
+  const things = ['chimney', 'chimneys', 'water-tank', 'air', 'skylight', 'pergola'];
+
+  it.each(['flat', 'pitched', 'hipped'])('on a %s one it stands beside the first, not on it', (roof) => {
+    for (const a of things)
+      for (const b of things) {
+        const r = tapped(plot(16), 'block', roof, a, b);
+        const [p, q] = r.pieces.slice(-2).map(boxOf) as [ReturnType<typeof boxOf>, ReturnType<typeof boxOf>];
+        const met = p.x0 < q.x1 && q.x0 < p.x1 && p.z0 < q.z1 && q.z0 < p.z1;
+        expect(met, `${a}, then ${b}`).toBe(false);
+        sound(r);
+      }
   });
 });
 
@@ -445,27 +520,8 @@ describe('paint', () => {
     for (const s of PAINT_SETS) for (const c of Object.values(s.paint)) expect(COLOURS[c]).toBeDefined();
   });
 
-  it('gives one block a colour and leaves the other as it was, while there are pots left', () => {
-    let r = tapped(plot(24), 'block', 'block', 'block');
-    const colour = (k: number) => {
-      const role = settingsOf(r.pieces[k]!).skin as 'wall';
-      return r.paint?.[role] ?? (role === 'wall' ? 'cream' : role);
-    };
-    const a = dip(r, 1, 'skin', 'honey');
-    r = a.recipe;
-    expect(a.others).toBe(0);
-    const b = dip(r, 2, 'skin', 'lagoon');
-    r = b.recipe;
-    expect(b.others).toBe(0);
-    expect([colour(1), colour(2)]).toEqual(['honey', 'lagoon']);
-    // The same colour again shares its pot.
-    r = dip(r, 3, 'skin', 'honey').recipe;
-    expect(settingsOf(r.pieces[3]!).skin).toBe(settingsOf(r.pieces[1]!).skin);
-  });
-
-  it('knows a tile’s colour choice', () => {
-    expect(skinsOf(useOf(TILE.get('block')!)).map((s) => s.key)).toEqual(['skin']);
-    sound(inSet(tapped(plot(16), 'block', 'pitched'), PAINT_SETS[3]!));
+  it('paints a building it can still read back', () => {
+    sound(inSet(tapped(plot(16), 'block', 'pitched', 'awning', 'duck'), PAINT_SETS[3]!));
   });
 });
 

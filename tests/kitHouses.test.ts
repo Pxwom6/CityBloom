@@ -6,7 +6,7 @@ import { loadRecipes } from '../scripts/kit/recipes';
 import { bakeModel } from '../src/models/bake';
 import { inspectModel } from '../src/models/check';
 import { recipeGlb } from '../src/models/kit/glb';
-import type { Recipe } from '../src/models/kit/recipe';
+import { buildRecipe, type Recipe } from '../src/models/kit/recipe';
 import { countsOf } from './kitCounts';
 
 /** How much more a new building may cost on the skyline than the one it replaces, where thousands stand. */
@@ -60,5 +60,12 @@ describe('the houses made again', () => {
       total.new += now.sky;
     }
     expect(total.new).toBeLessThanOrEqual(total.old * MORE);
+  });
+
+  it('leave no bare wood on the pile of rooms, a common house: wood keeps its colour in every paint', () => {
+    const pile = buildRecipe(houses.find((r) => r.id === 'R003-2')!);
+    const up = (t: ArrayLike<number>) => Math.max(...Array.from(t).filter((_, i) => i % 3 === 1));
+    expect(pile.filter((p) => p.role === 'wall_alt' && up(p.tris) > 9)).not.toEqual([]);
+    expect(pile.filter((p) => p.role === 'wood' && up(p.tris) > 5).map((p) => p.name)).toEqual([]);
   });
 });

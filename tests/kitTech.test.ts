@@ -11,6 +11,7 @@ import { PIECES } from '../src/models/kit/pieces';
 import { buildRecipe, type Recipe } from '../src/models/kit/recipe';
 import * as shelf from '../src/models/kit/shelves/tech';
 import { targetOf } from '../src/models/spec';
+import { ADDED, withAdded } from './kitCounts';
 
 const budgets = readBudgets('.');
 const skylines = readSkylines('.');
@@ -27,7 +28,7 @@ const SHARED = /^(tech_(conveyor|tube_walk)|again_latte_cup)$/;
 
 describe('the big works and the high-tech made again', () => {
   it('are all there, each with a name no other building has', () => {
-    expect(works.map((r) => r.id).sort()).toEqual(old);
+    expect(works.map((r) => r.id).sort()).toEqual(withAdded(old, /^I2/));
     expect(old).toHaveLength(27);
     for (const r of works) expect(all.filter((q) => q.name === r.name).map((q) => q.id)).toEqual([r.id]);
   });
@@ -36,7 +37,8 @@ describe('the big works and the high-tech made again', () => {
     const seen = new Map<string, string>();
     for (const r of all) {
       const own = known(r).filter((p) => !SHARED.test(p));
-      if (r.id.startsWith('I2')) expect(own.length, r.id).toBeGreaterThan(0);
+      // (The added ones are the plain buildings between the others.)
+      if (r.id.startsWith('I2') && !ADDED[r.id]) expect(own.length, r.id).toBeGreaterThan(0);
       for (const p of own) {
         expect(seen.get(p), `${p} of ${r.id}`).toBeUndefined();
         seen.set(p, r.id);

@@ -27,6 +27,8 @@ const HANDS = { waiting: (navigator.hardwareConcurrency || 4) >= 6 ? 3 : 2, afte
 const AHEAD = 2;
 /** The longest the page waits to hear what the device has kept (ms) before it starts making them. */
 const STORE_WAIT = 1_500;
+/** … and for what it says it has to be handed over (ms; all a city wears comes in well under a second). */
+const READ_WAIT = 5_000;
 /** A worker silent for this long (ms) with work in hand has died (a phone out of memory): another takes over. */
 const SILENT = 15_000;
 /** Workers that may die in a row, with nothing made between: after that, what isn't made takes another look. */
@@ -215,7 +217,18 @@ export class Designs {
     const d = this.of.get(m);
     if (!d) return false;
     if (d.bytes) {
-      Object.assign(m, decodeModels(d.bytes)[0]!);
+      let made: BakedModel;
+      try {
+        made = decodeModels(d.bytes)[0]!;
+      } catch (e) {
+        if (!d.kept) throw e;
+        // Damaged on the device: made again, and kept anew.
+        this.store.drop([d.name]);
+        Object.assign(d, { kept: false, bytes: null, state: 'idle', asked: true } satisfies Partial<Design>);
+        this.fetch([d]);
+        return false;
+      }
+      Object.assign(m, made);
       delete m.waiting;
       d.asked = false;
       if (d.kept) d.bytes = null;
@@ -261,9 +274,14 @@ export class Designs {
 
   private async read(some: Design[]): Promise<void> {
     for (const d of some) d.state = 'reading';
-    const got = await this.store.read(some.map((d) => d.name));
+    const got = await Promise.race([
+      this.store.read(some.map((d) => d.name)),
+      new Promise<null>((done) => setTimeout(done, READ_WAIT, null)),
+    ]);
+    // (It has them and won't hand them over: not asked again on this visit.)
+    if (!got) for (const d of this.list) d.kept = false;
     some.forEach((d, k) => {
-      const bytes = got[k];
+      const bytes = got?.[k];
       if (bytes) {
         this.counts.found++;
         this.came(d, bytes);

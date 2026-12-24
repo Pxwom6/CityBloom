@@ -140,7 +140,7 @@ async function laptop() {
   await t.look({ x: 350, z: 1405, distance: 110, yaw: 0.2, tilt: -0.1 });
   await t.shot('beach');
   await t.playTo(6, 16.5);
-  await t.look({ x: at.x - 6, z: at.z + 14, distance: 46, yaw: 1.05, tilt: -0.06 });
+  await t.look({ x: at.x - 6, z: at.z + 14, distance: 46, yaw: 0.75, tilt: 0 });
   await t.live(() => window.__game.getFestivals().then((f) => f.drawn.crowd > 60));
   await t.shot('fair');
 
@@ -193,9 +193,9 @@ async function laptop() {
   await t.playTo(0, 21.5);
   await t.ui(false);
   await t.look({ x: at.x, z: at.z + 20, distance: 245, yaw: 0.35, tilt: -0.25 });
-  // The brightest of a dozen moments, a third of a second or so apart.
+  // The brightest of 45 moments, a third of a second or so apart.
   let best = -1;
-  for (let k = 0; k < 12; k++) {
+  for (let k = 0; k < 45; k++) {
     await t.live((k) => window.__game.getFestivals().then((f) => f.drawn.sparks > 300 + k), k);
     await page.waitForTimeout(350);
     const { white, warm, lum } = await g(() => window.__game.frameStats());
@@ -271,7 +271,7 @@ async function sheet() {
   <main>
     ${card('third page', 'diary', 'Everybody has a name', 'Follow six. They keep diaries.')}
     ${card('third page paper', 'paper', 'A newspaper, monthly', 'Only what happened. Plus jokes.')}
-    ${card('third page', 'stickers', '69 stickers to win', 'Some repaint your town.')}
+    ${card('third page', 'stickers', '71 stickers to win', 'Some repaint your town.')}
     ${card('half', 'fair', 'Festivals', 'Pick from six. The street shuts.')}
     ${card('half', 'final', 'Your own team', 'Five rounds, then the cup final.')}
     ${card('half', 'beach', 'The seaside', 'Paint a beach. Hope for sun.')}

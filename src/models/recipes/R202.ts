@@ -1,18 +1,18 @@
 import type { Recipe, Use } from '../kit/recipe';
 
 /** The court: a broad house of flats standing on three great archways, with a flag on each of its two towers. */
-const body = { w: 22, d: 12, floors: 10, storey: 3.1, high: 1.75, sill: 0.7, bars: 'middle' };
+const body = { w: 22, d: 12, floors: 10, storey: 3, high: 1.75, sill: 0.7, bars: 'middle' };
 const tower = (x: number): Use[] => [
-  { p: 'block', at: [x, 44, 0], o: { w: 4, d: 11.5, h: 4.5, skin: 'wall' } },
-  { p: 'band', at: [x, 47.75, 0], o: { w: 4, d: 11.5, style: 'cornice', h: 0.75, out: 0.5 } },
-  { p: 'round_window', at: [x, 46, -5.75], o: { r: 1, bars: 'cross' } },
-  { p: 'round_window', at: [x, 46, 5.75], turn: 4, o: { r: 1, bars: 'cross' } },
-  { p: 'pennant', at: [x, 48.5, 0], o: { h: 4.5, w: 2.25, skin: 'awning' } },
+  { p: 'block', at: [x, 43, 0], o: { w: 4, d: 11.5, h: 4.5, skin: 'wall' } },
+  { p: 'band', at: [x, 46.75, 0], o: { w: 4, d: 11.5, style: 'cornice', h: 0.75, out: 0.5 } },
+  { p: 'round_window', at: [x, 45, -5.75], o: { r: 1, bars: 'cross' } },
+  { p: 'round_window', at: [x, 45, 5.75], turn: 4, o: { r: 1, bars: 'cross' } },
+  { p: 'pennant', at: [x, 47.5, 0], o: { h: 4.5, w: 2.25, skin: 'awning' } },
 ];
 const stack = (x: number): Use => ({
   p: 'tow_balconies',
   at: [x, 13, -6],
-  o: { w: 3, floors: 10, storey: 3.1, out: 1.25, skin: 'accent', walls: 'trim', wall: 0.5, door: 2.25 },
+  o: { w: 3, floors: 10, storey: 3, out: 1.25, skin: 'accent', walls: 'trim', wall: 0.5, door: 2.25 },
 });
 
 const recipe: Recipe = {

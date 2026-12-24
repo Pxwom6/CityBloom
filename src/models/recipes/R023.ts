@@ -46,8 +46,8 @@ const recipe: Recipe = {
       at: [-4.25, 7.5, -3.25],
       o: { w: 3.5, d: 3.5, corner: 'cut', r: 1, rise: 3.5, eave: 0.35, courses: 2 },
     },
-    { p: 'window', at: [4.25, 1.5, -5], o: { w: 0.75, h: 1.5, top: 'round' }, up: [2, 3.25] },
-    { p: 'window', at: [-4.25, 1.5, -5], o: { w: 0.75, h: 1.5, top: 'round' }, up: [2, 3.25] },
+    { p: 'window', at: [4.25, 1.5, -4.75], o: { w: 0.75, h: 1.5, top: 'round' }, up: [2, 3.25] },
+    { p: 'window', at: [-4.25, 1.5, -4.75], o: { w: 0.75, h: 1.5, top: 'round' }, up: [2, 3.25] },
     { p: 'turret', at: [2.25, 6, 2.25], o: { r: 1.25, h: 3.5, skin: 'wall' } },
     {
       p: 'hat_roof',

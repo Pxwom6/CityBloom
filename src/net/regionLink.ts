@@ -36,6 +36,7 @@ import { inputOfRecord } from './liveRecord';
 import type { BattleInput } from '../sim/battle/types';
 import { battleHasSuper } from '../sim/systems/regionOps';
 import { formatInt } from '../sim/dmath';
+import { partedWords } from '../client/regionWords';
 
 /** What a region link needs from the city: its own commands and queries, and a save. */
 export interface CityPort {
@@ -878,7 +879,9 @@ export class RegionLink {
         this.cap = cap;
         void this.city.command({ type: 'warClock', cap });
       }
-      await update;
+      const r = await update;
+      const parted = r.ok ? (r.info?.parted as string[] | undefined) : undefined;
+      if (parted) this.onNotice?.(partedWords(parted));
       // A friend's cloud over the border (M40): now that the city knows the friend, its sim takes it in.
       await this.atom?.update?.(news);
       // A friend that wasn't a neighbour yet may be one now: what the region said of it is applied.

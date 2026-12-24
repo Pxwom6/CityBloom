@@ -495,8 +495,9 @@ export function setDeal(
   if (!DEAL_RESOURCES.includes(resource)) return { ok: false, reason: 'Nothing to trade there' };
   const cap = capacity(sim, n, resource, direction);
   const deals = sim.state.region.deals;
+  // (A friend's own deal is theirs to change or end.)
   const i = deals.findIndex(
-    (d) => d.neighbour === n.id && d.resource === resource && d.direction === direction,
+    (d) => !d.remote && d.neighbour === n.id && d.resource === resource && d.direction === direction,
   );
   if (!(amount > 0)) {
     if (i >= 0 && apply) deals.splice(i, 1);
@@ -610,16 +611,25 @@ export interface RegionUpdate {
 /**
  * The shared region's latest news (M32): the other cities take the neighbours' places (in the
  * order they joined; places nobody has taken keep their simulated towns), the deals they signed
- * with this city become its side of them, and the region project's progress.
+ * with this city become its side of them, and the region project's progress. Returns the names of
+ * the neighbours whose places were taken while the city had deals with them.
  */
-export function applyRegionUpdate(sim: Sim, u: RegionUpdate): void {
+export function applyRegionUpdate(sim: Sim, u: RegionUpdate): string[] {
   const r = sim.state.region;
+  const parted: string[] = [];
+  // Whatever the city had with who stood at a place goes with them, their deals too: the next one there
+  // agreed to none of it.
+  const part = (n: Neighbour) => {
+    if (r.deals.some((d) => d.neighbour === n.id && !d.remote)) parted.push(n.name);
+    r.deals = r.deals.filter((d) => d.neighbour !== n.id);
+    forgetNeighbour(sim, n.id);
+  };
   for (const c of [...u.cities].sort((a, b) => a.slot - b.slot)) {
-    const n = r.neighbours.find((x) => x.player?.slot === c.slot) ?? r.neighbours.find((x) => !x.player);
+    const known = r.neighbours.find((x) => x.player?.slot === c.slot);
+    const n = known ?? r.neighbours.find((x) => !x.player);
     if (!n) continue;
-    // A friend's city isn't a computer rival: its war stance is its own, and whatever the city had
-    // with the town it replaces ends (M36).
-    if (n.rival) forgetNeighbour(sim, n.id);
+    // A friend's city isn't a computer rival: its war stance is its own (M36).
+    if (!known) part(n);
     delete n.rival;
     n.name = c.name;
     n.kind = c.kind;
@@ -688,6 +698,7 @@ export function applyRegionUpdate(sim: Sim, u: RegionUpdate): void {
     r.rules = rules;
     startWar(sim);
   } else delete r.rules;
+  return parted;
 }
 
 /** What this city offers the others in a shared region (M32): its spare and its needs, its people. */

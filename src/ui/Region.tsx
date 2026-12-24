@@ -1,12 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import {
-  DEAL_RESOURCES,
-  NEIGHBOUR_KIND,
-  REGION,
-  type DealDirection,
-  type DealResource,
-} from '../data/region';
+import { NEIGHBOUR_KIND, REGION, type DealDirection, type DealResource } from '../data/region';
 import type { RegionSummary, RivalNeighbour } from '../sim/systems/region';
 import type { RegionLink } from '../net/regionLink';
 import { calendarSpan, HOURS_PER_DAY } from '../sim/time';
@@ -27,7 +21,7 @@ import { Slider } from './Slider';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import { regionRejoin } from '../client/profile';
-import { giftWords } from '../client/regionWords';
+import { dealRows, giftWords } from '../client/regionWords';
 import { copyText } from '../client/copyText';
 
 /**
@@ -180,7 +174,9 @@ function DealRow(props: { n: N; res: DealResource; dir: DealDirection }) {
   const game = useGameUpdates(500);
   const { n, res, dir } = props;
   const deals = game.world.stats.region.deals;
-  const deal = deals.find((d) => d.neighbour === n.id && d.resource === res && d.direction === dir);
+  const deal = deals.find(
+    (d) => d.neighbour === n.id && d.resource === res && d.direction === dir && !d.remote,
+  );
   const cap = n.offers[dir][res];
   const [want, setWant] = useState<number | null>(null);
   const value = Math.min(cap, want ?? deal?.amount ?? Math.round(cap / 2));
@@ -300,9 +296,6 @@ function NeighbourCard({ n }: { n: N }) {
   const f = flows?.byNeighbour.find((x) => x.id === n.id);
   const def = NEIGHBOUR_KIND[n.kind];
   const growth = n.trend * 100;
-  const offers = (['buy', 'sell'] as const).flatMap((dir) =>
-    DEAL_RESOURCES.filter((res) => n.offers[dir][res] > 0).map((res) => ({ dir, res })),
-  );
   const pl = n.player;
   const view = pl ? game.region?.view?.cities.find((c) => c.slot === pl.slot) : undefined;
   return (
@@ -372,16 +365,9 @@ function NeighbourCard({ n }: { n: N }) {
             {d.direction === 'sell' ? 'earned' : 'paid'}.
           </p>
         ))}
-      {offers
-        .filter(
-          (o) =>
-            !game.world.stats.region.deals.some(
-              (d) => d.remote && d.neighbour === n.id && d.resource === o.res && d.direction === o.dir,
-            ),
-        )
-        .map((o) => (
-          <DealRow key={`${o.dir}-${o.res}`} n={n} res={o.res} dir={o.dir} />
-        ))}
+      {dealRows(n, game.world.stats.region.deals).map((o) => (
+        <DealRow key={`${o.dir}-${o.res}`} n={n} res={o.res} dir={o.dir} />
+      ))}
     </section>
   );
 }

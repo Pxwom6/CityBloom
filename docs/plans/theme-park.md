@@ -189,7 +189,7 @@ The hourly sums are a few dozen multiplications.
 | `scripts/dev/parkshot.mjs` (rides), `coastershot.mjs`, `linesshot.mjs` (lines and what becomes of them), `parkscene.mjs` (a whole park, and its cost), `thumbsketch.mjs` (the three thumb steps), `scripts/dev/park/` | The pictures, in the game's own light, on port 4270 |
 
 Pictures are in `docs/screenshots/theme-park/`: `rides.jpg`, `coasters-day.jpg`, `coasters-night.jpg`, `front-seat.jpg` (an
-iPhone's size), `lines.jpg`, `thumb.jpg`, `park-day.jpg`, `park-night.jpg`.
+iPhone's size), `lines.jpg`, `thumb.jpg`, `park.jpg` and `park-phone.jpg` (by day and by night).
 
 **The three:** _The Hungry Caterpillar_ (gentle), _Grandad's Dipper_ (wooden, exciting) and _The Mighty Noodle_ (wild:
 two loops and a dive under its own first climb). They were found by trying some thousands of small changes to a sketch and
@@ -220,9 +220,9 @@ Triangles close up, from afar and on the skyline (`PARK_BUDGETS` in `src/data/pa
 
 | | Near | Far | Skyline |
 | --- | --- | --- | --- |
-| Teacups, carousel, dodgems, sunflower wheel | 3,786, 3,464, 3,292, 3,008 | 2,156, 1,988, 1,467, 1,968 | 410, 154, 112, 164 |
-| Ghost house, swing ship, drop tower, helter-skelter | 2,322, 1,744, 1,690, 1,636 | 1,326, 793, 954, 686 | 254, 208, 176, 118 |
-| Queue, gate, stalls, bench and lamp | 1,772, 1,426, about 720, 414 | 318, 698, 290 to 540, 140 | 0, 156, 70 to 160, 0 |
+| Teacups, carousel, dodgems, sunflower wheel | 3,786, 3,464, 3,292, 3,008 | 2,176, 2,020, 1,555, 2,000 | 410, 154, 112, 164 |
+| Ghost house, swing ship, drop tower, helter-skelter | 2,322, 1,744, 1,690, 1,636 | 1,346, 833, 970, 738 | 254, 208, 176, 118 |
+| Queue, gate, stalls, bench and lamp | 1,772, 1,426, about 720, 414 | 318, 722, 310 to 560, 140 | 0, 156, 70 to 160, 0 |
 | The Hungry Caterpillar, 170 m | 6,103 | 2,039 | 290 |
 | Grandad's Dipper, 505 m | 18,854 | 4,588 | 579 |
 | The Mighty Noodle, 634 m | 16,719 | 4,941 | 736 |
@@ -235,10 +235,10 @@ is one mesh for its cars, people and arms, and one for its lamps; far away it is
 
 | | Calls | Triangles, shadows and all |
 | --- | --- | --- |
-| Laptop, High: the whole park from above, at the gate, inside it | 31, 28, 33 more | 165,000, 143,000, 162,000 more |
-| Phone, its own graphics, the same places | 33, 35, 35 more | 124,000, 167,000, 167,000 more |
+| Laptop, High: the whole park from above, at the gate, inside it | 31, 28, 33 more | 166,000, 143,000, 163,000 more |
+| Phone, its own graphics, the same places | 33, 35, 35 more | 127,000, 169,000, 169,000 more |
 
-A phone may use 250 calls and 2.5 million triangles in all, and with nothing else round it this field takes 77 and 615,000 at
+A phone may use 250 calls and 2.5 million triangles in all, and with nothing else round it this field takes 77 and 617,000 at
 most, so a park has room beside a town. What it does to a phone's frame time has not been measured yet: that belongs to step
 2, in a real city, on the owner's phone.
 

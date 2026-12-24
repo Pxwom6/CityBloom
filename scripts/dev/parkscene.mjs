@@ -1,7 +1,7 @@
 // Dev (theme park): a whole park in the game's own light, and what it costs to draw.
 // Usage: node scripts/dev/parkscene.mjs outDir [--size 1200x700] [--port 4270] [--phone] [--hours 13,21.5]
 import { mkdirSync } from 'node:fs';
-import { open } from './park/open.mjs';
+import { open, sheet } from './park/open.mjs';
 
 const argv = process.argv.slice(2);
 const VALUES = ['size', 'port', 'hours'];
@@ -50,7 +50,7 @@ const VIEWS = {
   walk: { eye: [-2, 2.6, 66], at: [34, 6, 6], fov: 65 },
 };
 
-const { page, all, close } = await open({ port: Number(flag('port', '4270')), width, height, scale: phone ? 3 : 2, phone }); // prettier-ignore
+const { page, browser, all, close } = await open({ port: Number(flag('port', '4270')), width, height, scale: phone ? 3 : 2, phone }); // prettier-ignore
 try {
   const kinds = new Map(all.map((r) => [r.id, r]));
   const mid = { x: 1000, z: 1000 };
@@ -111,6 +111,16 @@ try {
       });
     }
   }
+  const to = flag('sheet');
+  if (to)
+    await sheet(browser, to, {
+      title: phone ? 'The whole park on an iPhone held sideways' : 'The whole park',
+      note: 'All fourteen rides and stalls and three coasters on one field: from above, at the gate, inside.',
+      cols: 2,
+      pictures: Object.keys(VIEWS).flatMap((v) =>
+        ['day', 'night'].map((t) => [`${out}/${v}-${t}${phone ? '-phone' : ''}.png`, '']),
+      ),
+    });
   // The same views once more with the park taken away.
   await page.evaluate(async () => {
     await window.__stage.empty();

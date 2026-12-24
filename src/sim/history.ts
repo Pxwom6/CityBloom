@@ -535,6 +535,11 @@ export function applyEdit(
     if (cur === undefined) return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };
     const v = (cur as Record<string, unknown>)[ch.f];
     const now = ch.i !== undefined ? (v as ArrayLike<number>)[ch.i] : v === undefined ? null : enc(v);
+    // Zoning under a home that has grown since is left alone (below): the undo left it, and the redo finds it so.
+    if (c === 'blocks' && ch.f === 'zone' && !asRecorded && now === to(ch)) {
+      const b = cur as { bld: Int32Array };
+      if (b.bld[ch.i!] && !lotsInEdit.has(`${ch.id}:${ch.i}`)) continue;
+    }
     if (now !== want) return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };
     // A lot the edit makes unfit to build on has a home of its own by now.
     if (c === 'blocks' && ch.f === 'valid' && !to(ch) && !asRecorded) {

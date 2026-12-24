@@ -288,6 +288,37 @@ describe('one stroke that changes a thing and then takes it away', () => {
   });
 });
 
+describe('zoning undone after a home has grown on it', () => {
+  it('can be done again at once, the home keeping its lot all along', () => {
+    const sim = newSim({ sandbox: true });
+    buildTown(sim, { zone: false });
+    serveTown(sim);
+    sim.advance(600);
+    const c = connectPoint(sim);
+    const points = [
+      { x: c.x + 20, z: c.z - 100 },
+      { x: c.x + 470, z: c.z - 100 },
+    ];
+    expect(sim.dispatch({ type: 'zone', zone: 'R', area: { kind: 'brush', points, radius: 60 } }).ok).toBe(
+      true,
+    );
+    const zoned = () =>
+      [...sim.state.net.blocks.values()].reduce((n, b) => n + b.zone.reduce((m, z) => m + (z ? 1 : 0), 0), 0);
+    const all = zoned();
+    for (let k = 0; k < 600 && !sim.state.buildings.size; k++) sim.step();
+    expect(sim.state.buildings.size).toBeGreaterThan(0);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    const under = zoned();
+    expect(under).toBeGreaterThan(0);
+    expect(under).toBeLessThan(all);
+    expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true });
+    expect(zoned()).toBe(all);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect(zoned()).toBe(under);
+    checkInvariants(sim);
+  });
+});
+
 describe('the weather on a road', () => {
   it('doesn’t keep it from being undone: laid in snow, undone once it has melted, and the other way about', () => {
     for (const [then, now] of [

@@ -42,6 +42,8 @@ export class Shoulder {
   distance = 3.5;
   /** On foot or at the wheel: `at` goes from one to the other. */
   driving = false;
+  /** How far behind what they drive, and how high: a bus wants more than a scooter. */
+  car: { back: number; up: number } = FOLLOW.car;
   private at = 0;
   /** The height it looks from, following the feet a little behind (a kerb is no jolt). */
   private height = NaN;
@@ -75,7 +77,8 @@ export class Shoulder {
     const F = FOLLOW;
     this.rest += dt;
     this.at += ((this.driving ? 1 : 0) - this.at) * (1 - Math.exp(-dt / 0.25));
-    const mix = (k: 'back' | 'up' | 'side') => F.foot[k] + (F.car[k] - F.foot[k]) * this.at;
+    const wheel = { ...F.car, ...this.car };
+    const mix = (k: 'back' | 'up' | 'side') => F.foot[k] + (wheel[k] - F.foot[k]) * this.at;
     if (this.driving) {
       if (this.rest > F.rest) {
         // Behind the car, backwards as well as forwards: it swings round less the slower it goes.

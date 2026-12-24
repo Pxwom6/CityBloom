@@ -16,10 +16,10 @@ export const CREAM = '#f3ead6';
 export const PALE = '#f6f6f2';
 
 /** A wheel at its own middle, its outside at +z: a tyre, and a hub with corners, so that it is seen to turn. */
-export function wheel(b: Chunk, r: number, wide: number, hub: string = HUB, sides = b.own ? 13 : 11): void {
+export function wheel(b: Chunk, r: number, wide: number, hub: string = HUB): void {
   const w = wide / 2;
-  if (!b.fine) {
-    b.lathe([[0, -w], [r, -w], [r, w], [0, w]], 12, TYRE);
+  if (!b.own) {
+    b.lathe([[0, -w], [r, -w], [r, w], [0, w]], b.fine ? 11 : 10, TYRE);
     b.lathe([[0, w - 0.03], [r * 0.56, w - 0.03], [r * 0.5, w + 0.03], [0, w + 0.03]], 6, hub);
     return;
   }
@@ -31,7 +31,7 @@ export function wheel(b: Chunk, r: number, wide: number, hub: string = HUB, side
       [r * 0.84, w],
       [0, w],
     ],
-    sides,
+    13,
     TYRE,
   );
   b.lathe(

@@ -1,7 +1,7 @@
 import type { BufferGeometry } from 'three';
 import { lookVersion } from '../render/looks';
 import type { Drive } from './car';
-import { Chunk, type P3, type Turn } from './chunky';
+import { Chunk, TURN, type P3, type Turn } from './chunky';
 import { wheels } from './garageBits';
 import { bubble, cabrio, estate, pickup, police, scooter, taxi } from './garageCars';
 import { bus, motorboat, rowboat, tram, tramMiddle } from './garageTransport';
@@ -204,6 +204,18 @@ export function voiceOf(kind: string): Voice {
   return kind === 'van' ? voice('hornVan', 1, 'engineVan') : voice('hornCar', 1, 'engineCar');
 }
 
+/** The ones that come when a car is called, one after another: each time a surprise. */
+export const CALLED = [
+  ...['cabrio', 'taxi', 'bubble', 'icecream', 'scooter', 'fire', 'pickup', 'police', 'bus', 'estate', 'delivery'],
+  ...['garbage', 'ambulance', 'plough'],
+] as readonly GarageKind[];
+let calls = 0;
+/** The next to come, and its colour: the player's own where it is painted at all. */
+export function nextCalled(own: string): { kind: GarageKind; colour: string } {
+  const kind = CALLED[calls++ % CALLED.length]!;
+  return { kind, colour: RECIPES[kind].paint ?? own };
+}
+
 // Shapes ---------------------------------------------------------------------------------------------
 
 /** One in parts, as `toys.ts` has a car, and what moves on it. */
@@ -271,7 +283,7 @@ export function wholeOf(kind: GarageKind, level: Level): Whole {
     r.glass?.(glass);
     if (r.wheels.axles.length) wheels(solid, r.wheels, r.wheel);
     for (const m of r.moving ?? []) solid.turns(m.turn, m.at, () => solid.at(m.at, m.make));
-    if (near) r.driver?.(solid, r.seat);
+    if (near) solid.turns(TURN.who, r.seat, () => r.driver?.(solid, r.seat));
     else solid.with(glass);
     w = { solid: solid.build(true), glass: near && glass.triangles ? glass.build() : null };
     wholes.set(key, w);

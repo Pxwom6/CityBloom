@@ -13,7 +13,7 @@ import type { VehicleLights } from '../render/vehicleLights';
 import type { Stranger } from '../render/roadFlow';
 import { ToyBoat } from './boat';
 import type { ToyCar } from './car';
-import { emptyGarage, isGarageKind, voiceOf, type Voice } from './garage';
+import { emptyGarage, isGarageKind, VEHICLES, voiceOf, type Voice } from './garage';
 import { bodyFor, Fittings } from './garageRide';
 import type { Place } from './place';
 import { Figure } from './people';
@@ -58,6 +58,8 @@ export class OwnCar {
   drop = Infinity;
   /** What one of the garage's has over the everyday cars (`garageRide.ts`). */
   readonly fit: Fittings | null;
+  /** Left farther off than this (m), it is driven home. A tram isn't left in the others' way for long. */
+  readonly stay: number;
   /** Where they can step ashore, looked for by `lands`. */
   private shore: { x: number; y: number; z: number } | null = null;
 
@@ -95,6 +97,7 @@ export class OwnCar {
     this.fit = isGarageKind(model)
       ? new Fittings(model, this.group, this.tilt, this.plain, this.glass)
       : null;
+    this.stay = isGarageKind(model) && VEHICLES[model].on !== 'road' ? 45 : 140;
   }
 
   /** What its horn and its motor are called (`garage.ts`): whoever makes the sounds has each. */
@@ -169,7 +172,7 @@ export class OwnCar {
   }
 
   /** Somewhere to stand beside it: the driver's side, or the other. */
-  beside(side: 1 | -1): { x: number; z: number } {
+  beside(side: 1 | -1): { x: number; z: number; y?: number } {
     if (this.shore) return this.shore;
     const b = this.body;
     const out = b.size.wide + 0.55;
@@ -177,6 +180,17 @@ export class OwnCar {
       x: b.x + Math.sin(b.heading) * out * side,
       z: b.z - Math.cos(b.heading) * out * side,
     };
+  }
+
+  /** Whoever drove it has got out: its lamps go out. */
+  leave(): void {
+    this.fit?.off();
+    this.beam.visible = false;
+  }
+
+  /** How far behind it the view stands, and how high; none: as behind any car. */
+  get view(): { back: number; up: number } | null {
+    return isGarageKind(this.model) ? VEHICLES[this.model].view : null;
   }
 
   /** How far (x, z) is from its sides (m). */

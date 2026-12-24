@@ -43,6 +43,8 @@ export class LoopLines {
   private nextId = 1;
   /** Vehicles of a line whose road has just changed, by depot, till the sim sends its new way round. */
   private lost = new Map<number, Mover[]>();
+  /** How many of a depot's the player has for a while (`lend`). */
+  private readonly lent = new Map<number, number>();
 
   constructor(
     private world: ClientWorld,
@@ -60,11 +62,23 @@ export class LoopLines {
       this.rebuild(roads);
     }
     for (const loop of this.loops) {
-      while (loop.movers.length > loop.want) this.flow.remove(loop.movers.pop()!);
+      const want = loop.want - (this.lent.get(loop.depot) ?? 0);
+      while (loop.movers.length > want) this.flow.remove(loop.movers.pop()!);
       for (let i = loop.movers.length - 1; i >= 0; i--) if (loop.movers[i]!.gone) loop.movers.splice(i, 1);
-      if (loop.movers.length < loop.want) this.start(loop, tick);
+      if (loop.movers.length < want) this.start(loop, tick, want);
       this.spread(loop);
     }
+  }
+
+  /** The player takes one out (Step Inside): its line runs one short until what this returns is called. */
+  lend(m: Mover): { line: Readonly<Loop>; back: () => void } | null {
+    const line = this.loops.find((l) => l.movers.includes(m));
+    if (!line) return null;
+    const { depot } = line;
+    line.movers.splice(line.movers.indexOf(m), 1);
+    this.flow.remove(m);
+    this.lent.set(depot, (this.lent.get(depot) ?? 0) + 1);
+    return { line, back: () => this.lent.set(depot, this.lent.get(depot)! - 1) };
   }
 
   private rebuild(roads: boolean): void {
@@ -176,10 +190,10 @@ export class LoopLines {
   }
 
   /** Put out the vehicles a line is short of, evenly round it, where there is room for them. */
-  private start(loop: Loop, tick: number): void {
+  private start(loop: Loop, tick: number, want: number): void {
     if (loop.length < 1) return;
-    for (let k = loop.movers.length; k < loop.want; k++) {
-      const d = (tick * this.kind.top + (k * loop.length) / loop.want) % loop.length;
+    for (let k = loop.movers.length; k < want; k++) {
+      const d = (tick * this.kind.top + (k * loop.length) / want) % loop.length;
       let i = 0;
       while (i < loop.legs.length - 1 && loop.at[i + 1]! <= d) i++;
       const lead = loop.joins[(i - 1 + loop.legs.length) % loop.legs.length]!.lead;

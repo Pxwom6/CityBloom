@@ -20,6 +20,7 @@ import { DRIVE, type ToyCar } from './car';
 import { forgetCars, OwnCar } from './cars';
 import { CityPlace } from './cityPlace';
 import { Controls } from './controls';
+import { nextCalled } from './garage';
 import { Glide } from './glide';
 import { landing, streetAt } from './landing';
 import { Pace } from './pace';
@@ -28,7 +29,7 @@ import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
 import { StreetSound, type Bus, type Under } from './sound';
-import { Shoulder } from './shoulder';
+import { FOLLOW, Shoulder } from './shoulder';
 import { manyPainted, wholeCar, type CarModel } from './toys';
 import { Walker } from './walker';
 
@@ -150,7 +151,7 @@ export class Street implements StreetHost {
     r.traffic.dress({ shapes: dress, paint: this.paint });
     r.setStreet({
       ...{ slice: 3, haze: 0.5, shadows: 170 },
-      lamps: (l) => this.car?.light(l, this.braking),
+      lamps: (l) => this.car?.light(l, this.braking, r.calm.soft),
     });
 
     const phone = game.settings.quality === 'phone';
@@ -409,6 +410,7 @@ export class Street implements StreetHost {
     if (!strangers.includes(car.stranger)) strangers.push(car.stranger);
     drop(this.place.parked, car.stranger);
     this.view.driving = true;
+    this.view.car = car.view ?? FOLLOW.car;
     this.wave = -1;
     if (hop) {
       this.hop = { x: walker.x, y: walker.y, z: walker.z, t: 0 };
@@ -450,13 +452,14 @@ export class Street implements StreetHost {
     for (const side of [-1, 1] as const) {
       const at = car.beside(side);
       if (
-        walker.put(place, at.x, at.z, b.y + 1, b.heading) &&
+        walker.put(place, at.x, at.z, Math.max(b.y + 1, (at.y ?? 0) + 0.5), b.heading) &&
         Math.hypot(walker.x - at.x, walker.z - at.z) < 1.2
       )
         break;
     }
     this.scene.add(this.figure.group);
     this.car = null;
+    car.leave();
     this.sounds.motor(null, false);
     this.left.push(car);
     while (this.left.length > KEPT) this.giveUp(this.left[0]!);
@@ -498,7 +501,9 @@ export class Street implements StreetHost {
       const seg = netState.segments.get(id);
       return !!seg && ROAD_TYPES[seg.type].lanes > 0 && !RAILS.has(seg.type);
     });
-    const car = new OwnCar('hatch', this.self.colours.cap);
+    const next = nextCalled(this.self.colours.cap);
+    const car = new OwnCar(next.kind, next.colour);
+    const { half, wide } = car.body.size;
     let at = { x: walker.x + Math.cos(this.view.yaw) * 5, z: walker.z + Math.sin(this.view.yaw) * 5 };
     let heading = this.view.yaw;
     if (road) {
@@ -512,10 +517,10 @@ export class Street implements StreetHost {
         const t = curve.tangentAt(s);
         // By the kerb on their side of the road, pointing the way that side drives.
         const side = (walker.x - p.x) * -t.z + (walker.z - p.z) * t.x > 0 ? 1 : -1;
-        const off = Math.max(1.2, type.width / 2 - 1.4) * side;
+        const off = Math.max(1.2, type.width / 2 - wide - 0.5) * side;
         at = { x: p.x - t.z * off, z: p.z + t.x * off };
         heading = Math.atan2(t.z * side, t.x * side);
-        if (flow.movers.every((m) => Math.hypot(m.x - at.x, m.z - at.z) > 7)) break;
+        if (flow.movers.every((m) => Math.hypot(m.x - at.x, m.z - at.z) > half + 5)) break;
       }
     }
     place.look(at.x, at.z);
@@ -615,6 +620,7 @@ export class Street implements StreetHost {
 
   private honk(): void {
     const b = this.car!.body;
+    this.car!.honk();
     this.on('horn');
     // Somebody near answers.
     const near = this.game.renderer.traffic.cars.filter((c) => Math.hypot(c.x - b.x, c.z - b.z) < 45);
@@ -627,7 +633,7 @@ export class Street implements StreetHost {
     if (this.lookedFor > 0) return;
     this.lookedFor = 0.15;
     const was = this.act;
-    if (this.car) this.act = Math.abs(this.car.body.v) < 9 ? 'out' : null;
+    if (this.car) this.act = Math.abs(this.car.body.v) < 9 && this.car.lands(this.place) ? 'out' : null;
     else if (this.nearOwn(HOP_IN) ?? this.nearCar(HOP_IN)) {
       this.act = 'in';
       this.actAt = this.clock;
@@ -725,7 +731,7 @@ export class Street implements StreetHost {
       }
     blobs?.end();
     // One that was left far behind has been driven home.
-    for (const c of [...this.left]) if (c.away(near.x, near.z) > 140) this.giveUp(c);
+    for (const c of [...this.left]) if (c.away(near.x, near.z) > c.stay) this.giveUp(c);
   }
 
   /** A frame took so long: the picture is made to fit (`Pace`). */

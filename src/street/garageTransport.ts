@@ -25,12 +25,12 @@ export const bus: Recipe = {
     b.slice([[-5.5, 0.52], [5.46, 0.52], [5.5, 1.36, 0.06], [-5.5, 1.36, 0.06]], 1.16, paint, 0.1);
     b.slice([[-5.5, 2.5, 0.05], [5.42, 2.5, 0.05], [5.36, 2.98, 0.2], [-5.42, 3.02, 0.2]], 1.15, paint, 0.14);
     b.block([-5.3, 2.96, -0.96], [5.16, 3.08, 0.96], roof, 0.05);
-    g.block([-5.42, 1.32, -1.1], [5.44, 2.54, 1.1], GLASS, 0.05, [0.02, 0.12, 0.02]);
+    g.lights(LAMP.window, () => g.block([-5.42, 1.32, -1.1], [5.44, 2.54, 1.1], GLASS, 0.05, [0.02, 0.12, 0.02]));
     if (look?.hoops)
       for (const x of [-4.4, -1.9, 0.6, 3.1])
         for (const s of [1, -1]) {
-          b.slab([x, 0.56, s * 1.15 - 0.03], [x + 1.1, 1.34, s * 1.15 + 0.025], look.hoops);
-          b.slab([x, 2.54, s * 1.14 - 0.03], [x + 1.1, 2.9, s * 1.14 + 0.025], look.hoops);
+          b.plate(s, 1.15, 0.03, 0.025, [x, 0.56], [x + 1.1, 1.34], look.hoops);
+          b.plate(s, 1.14, 0.03, 0.025, [x, 2.54], [x + 1.1, 2.9], look.hoops);
         }
     b.block([-3.6, 3.04, -0.8], [-1.2, 3.28, 0.8], '#d9dcde', 0.08);
     for (const s of [1, -1]) {
@@ -110,7 +110,7 @@ function tramCar(b: Chunk, g: Chunk, half: number, nose: boolean): void {
     0.16,
   );
   b.block([-half + 0.3, 3.2, -0.8], [half - 0.9, 3.34, 0.8], TRAM.roof, 0.05);
-  g.block([-half + 0.05, 1.54, -1.17], [front, 2.76, 1.17], GLASS, 0.05, [0, nose ? 0.26 : 0, 0.01]);
+  g.lights(LAMP.window, () => g.block([-half + 0.05, 1.54, -1.17], [front, 2.76, 1.17], GLASS, 0.05, [0, nose ? 0.26 : 0, 0.01]));
   const posts = nose ? [-half + 0.1, -half + 1.7, -half + 4.5, half - 1.7] : [-half + 0.1, -1.3, 1.3, half - 0.1];
   for (const s of [1, -1]) {
     for (const x of b.fine ? posts : []) b.slab([x - 0.07, 1.56, s * 1.17 - 0.04], [x + 0.07, 2.74, s * 1.17 + 0.04], TRAM.body);
@@ -118,7 +118,7 @@ function tramCar(b: Chunk, g: Chunk, half: number, nose: boolean): void {
     const x = nose ? -half + 3.1 : 0;
     b.slab([x - 0.66, 0.4, s * 1.2 - 0.05], [x + 0.66, 2.74, s * 1.2 + 0.05], TRAM.skirt);
     b.near(() => {
-      for (const t of [1, -1]) b.slab([x + t * 0.32 - 0.25, 0.6, s * 1.2 - 0.04], [x + t * 0.32 + 0.25, 2.6, s * 1.2 + 0.065], '#5d7284');
+      for (const t of [1, -1]) b.plate(s, 1.2, 0.04, 0.065, [x + t * 0.32 - 0.25, 0.6], [x + t * 0.32 + 0.25, 2.6], '#5d7284');
     });
   }
   // Its bogies, half hidden.

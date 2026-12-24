@@ -125,7 +125,7 @@ export class TransitRenderer {
 
   readonly flow: RoadFlow;
   readonly lights: VehicleLights;
-  private lines: LoopLines;
+  readonly lines: LoopLines;
 
   constructor(
     private world: ClientWorld,
@@ -208,14 +208,15 @@ export class TransitRenderer {
     this.lines.sync(displayTick);
     this.flow.advance(displayTick);
     let n = 0;
+    let drawn = 0;
     for (const loop of this.lines.loops)
       for (const m of loop.movers) {
         if (n >= 256 || m.gone) continue;
-        this.busPoses[n] = m;
-        this.buses.setMatrixAt(n++, pose(this.m, m, 0.25));
+        this.busPoses[n++] = m;
+        if (!this.flow.near?.(m, 'bus')) this.buses.setMatrixAt(drawn++, pose(this.m, m, 0.25));
         this.lights.add(m, 5.5, 5.5, 0.8, 1.1);
       }
-    this.buses.count = n;
+    this.buses.count = drawn;
     uploadInstances(this.buses);
     this.busCount = n;
     this.busPoses.length = n;

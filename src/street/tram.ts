@@ -72,14 +72,14 @@ export class Track implements Rails {
     out.z = pts[a + 2]! + (pts[b + 2]! - pts[a + 2]!) * t;
   }
 
-  /** How far along it is nearest to a place. */
-  nearest(x: number, z: number): { s: number; d: number } {
+  /** How far along it is nearest to a place, of where `ok` says. */
+  nearest(x: number, z: number, ok?: (s: number) => boolean): { s: number; d: number } {
     let [s, best] = [0, Infinity];
     const p = { x: 0, y: 0, z: 0 };
     for (let k = 0; k < this.long; k += 1.5) {
       this.at(k, p);
       const d = (p.x - x) ** 2 + (p.z - z) ** 2;
-      if (d < best) [best, s] = [d, k];
+      if (d < best && (!ok || ok(k))) [best, s] = [d, k];
     }
     return { s, d: Math.sqrt(best) };
   }

@@ -19,6 +19,7 @@ export function glowAt(out: number[], night: number, braking: boolean, call: num
   out[LAMP.back] = braking ? 1.5 : 0.7 * dark;
   out[LAMP.sign] = 0.25 + 0.75 * dark;
   out[LAMP.inside] = 0.1 + 0.9 * dark;
+  out[LAMP.window] = 0.55 * dark;
   // One and then the other; softened, both of them glowing up and down.
   const beat = call === null ? 0 : soft ? 0.55 + 0.35 * Math.sin(call * 3) : (call * 3.1) % 1 < 0.5 ? 1 : 0;
   out[LAMP.blueA] = call === null ? 0 : beat * 2.2;
@@ -28,8 +29,12 @@ export function glowAt(out: number[], night: number, braking: boolean, call: num
 
 const LIT_VERTEX = /* glsl */ `
   attribute float aLamp;
-  uniform float uGlow[7];
-  varying float vGlow;`;
+  uniform float uGlow[${Object.keys(LAMP).length}];
+  varying float vGlow;
+  // (A bus lit inside is seen as one warm window.)
+  vec3 lit(vec3 c) {
+    return int(aLamp + 0.5) == ${LAMP.window} ? mix(c, vec3(1.0, 0.74, 0.36), min(1.0, uGlow[${LAMP.window}] * 1.5)) : c;
+  }`;
 const LIT_FRAGMENT = /* glsl */ `totalEmissiveRadiance += vColor.rgb * vGlow;`;
 
 /** Lamps on a vehicle in parts (one the player drives), whose colours are its own already. */
@@ -38,6 +43,7 @@ export function lampLit(m: MeshLambertMaterial, glow: Glow): void {
     s.uniforms.uGlow = glow;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${LIT_VERTEX}`)
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = lit(vColor.rgb);')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = uGlow[int(aLamp + 0.5)];');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vGlow;')
@@ -46,7 +52,8 @@ export function lampLit(m: MeshLambertMaterial, glow: Glow): void {
   m.customProgramCacheKey = () => 'garage-lamps';
 }
 
-/** Many in one piece each: `aRun` is how far each has rolled (m), how it steers, its blue lights (0 or 1), braking. */
+/** Many in one piece each: `aRun` is how far each has rolled (m), how it steers (over 50: nobody aboard), its
+ * blue lights (0 or 1), braking. */
 export function fleetMaterial(glow: Glow): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => {
@@ -72,13 +79,13 @@ export function fleetMaterial(glow: Glow): MeshLambertMaterial {
             float a = -aRun.x * 0.8;
             float c = cos(a), s = sin(a);
             v = vec3(v.x, c * v.y - s * v.z, s * v.y + c * v.z);
-          }
+          } else if (aTurn.w > 5.5 && aRun.y > 50.0) v = vec3(0.0);
           return v;
         }`,
       )
       .replace(
         '#include <color_vertex>',
-        `vColor = vec4(color.rgb, 1.0);
+        `vColor = vec4(lit(color.rgb), 1.0);
         #ifdef USE_INSTANCING_COLOR
           if (color.x + color.y + color.z > 2.99) vColor.rgb = instanceColor.rgb;
         #endif`,
@@ -101,6 +108,8 @@ export function fleetMaterial(glow: Glow): MeshLambertMaterial {
 }
 
 /** Their windows: seen through, a little. */
-export function windowMaterial(): MeshLambertMaterial {
-  return new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false });
+export function windowMaterial(glow: Glow): MeshLambertMaterial {
+  const m = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false });
+  lampLit(m, glow);
+  return m;
 }

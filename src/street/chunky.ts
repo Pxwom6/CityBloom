@@ -12,10 +12,10 @@ export type P3 = readonly [number, number, number];
 export type Corner = readonly [number, number, number?];
 
 /** What of a vehicle shines, and when (`garageLook.ts`): each piece of it carries one of these. */
-export const LAMP = { none: 0, front: 1, back: 2, blueA: 3, blueB: 4, sign: 5, inside: 6 } as const;
+export const LAMP = { none: 0, front: 1, back: 2, blueA: 3, blueB: 4, sign: 5, inside: 6, window: 7 } as const;
 export type Lamp = (typeof LAMP)[keyof typeof LAMP];
 /** What moves on a vehicle seen as one piece: its wheels, those in front, a wind-up key, a propeller, two oars. */
-export const TURN = { none: 0, wheel: 1, steered: 2, key: 3, left: 4, right: 5 } as const;
+export const TURN = { none: 0, wheel: 1, steered: 2, key: 3, left: 4, right: 5, who: 6 } as const;
 export type Turn = (typeof TURN)[keyof typeof TURN];
 
 const BITS = [1, 2, 4] as const;
@@ -178,7 +178,7 @@ export class Chunk {
     );
     // (Too fine a bevel is only triangles: sooner so on one of many than on the player's own.)
     const soft = Math.min(r, thin * 0.42);
-    const round = this.fine && soft >= (this.own ? 0.024 : 0.05) ? soft : 0;
+    const round = this.fine && soft > (this.own ? 0.024 : 0.05) ? soft : 0;
     const v: number[][] = [];
     const p = new Vector3();
     for (let i = 0; i < 8; i++)
@@ -228,6 +228,12 @@ export class Chunk {
   /** A flat little block without round edges: 12 triangles. */
   slab(a: P3, b: P3, color: Color | string): this {
     return this.block(a, b, color, 0);
+  }
+
+  /** A thin one on a side of it (`s`: 1 right, -1 left), `out` proud of a face `z` metres out and `into` it. */
+  plate(s: number, z: number, into: number, out: number, a: readonly [number, number], b: readonly [number, number], color: Color | string): this {
+    const [n, f] = s > 0 ? [z - into, z + out] : [-z - out, -z + into];
+    return this.slab([a[0], a[1], n], [b[0], b[1], f], color);
   }
 
   /**

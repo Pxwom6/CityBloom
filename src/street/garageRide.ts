@@ -48,6 +48,7 @@ export class Fittings {
     glass: MeshLambertMaterial,
   ) {
     lampLit(plain, this.glow);
+    lampLit(glass, this.glow);
     const mesh = (g: BufferGeometry, m: MeshLambertMaterial, to: Group) => {
       const o = new Mesh(g, m);
       o.castShadow = m !== glass;
@@ -82,6 +83,13 @@ export class Fittings {
 
   honk(): void {
     if (partsFor(this.kind).beacons) this.call = 0;
+  }
+
+  /** Nobody at the wheel: dark. */
+  off(): void {
+    this.glow.value.fill(0);
+    this.call = null;
+    this.who = null;
   }
 
   show(b: ToyCar, dt: number, still: boolean): void {

@@ -1,8 +1,47 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { speck } from '../../../../inside/shell';
-import { ball, bend, board, cos, dome, drum, hoop, lathe, p, pipe, round, sin, soft, star, v, type P2, type Tris } from '../../../../inside/shapes';
-import { shiny, satin, matt, flat, lit, glass, TAU, SIDES, egg, rod, plate, loop, mat, patch, appears, around, disc, eyes, facing2, mouse } from './_works-three';
+import {
+  ball,
+  bend,
+  board,
+  cos,
+  dome,
+  drum,
+  hoop,
+  lathe,
+  p,
+  pipe,
+  round,
+  sin,
+  soft,
+  star,
+  v,
+  type P2,
+  type Tris,
+} from '../../../../inside/shapes';
+import {
+  shiny,
+  satin,
+  matt,
+  flat,
+  lit,
+  glass,
+  TAU,
+  SIDES,
+  egg,
+  rod,
+  plate,
+  loop,
+  mat,
+  patch,
+  appears,
+  around,
+  disc,
+  eyes,
+  facing2,
+  mouse,
+} from './_works-three';
 
 /** The moon base: nobody weighs much, the kettle has a house of its own, and somebody has left the bathroom light on. */
 

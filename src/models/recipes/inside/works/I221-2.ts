@@ -1,8 +1,45 @@
 import { count, pick, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import { ball, bend, board, cos, dome, drum, facing, heart, hoop, lathe, p, pipe, round, sin, soft, v, type P2, type V3 } from '../../../../inside/shapes';
+import {
+  ball,
+  bend,
+  board,
+  cos,
+  dome,
+  drum,
+  facing,
+  heart,
+  hoop,
+  lathe,
+  p,
+  pipe,
+  round,
+  sin,
+  soft,
+  v,
+  type P2,
+  type V3,
+} from '../../../../inside/shapes';
 import { cup } from '../../../kit/shelves/insideHome';
-import { shiny, satin, matt, flat, lit, TAU, SIDES, bx, egg, rod, plate, loop, someone, smile, eyes, facing2, townie } from './_works-three';
+import {
+  shiny,
+  satin,
+  matt,
+  flat,
+  lit,
+  TAU,
+  SIDES,
+  bx,
+  egg,
+  rod,
+  plate,
+  loop,
+  someone,
+  smile,
+  eyes,
+  facing2,
+  townie,
+} from './_works-three';
 
 /** The wind tunnel: always on, always from the left; and at two o'clock, a pig. */
 

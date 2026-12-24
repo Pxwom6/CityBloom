@@ -1,8 +1,39 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { speck } from '../../../../inside/shell';
-import { ball, bend, board, cos, drum, facing, heart, lathe, p, pipe, sin, soft, v, type V3 } from '../../../../inside/shapes';
-import { shiny, satin, matt, flat, lit, TAU, SIDES, egg, rod, plate, eyes, bird } from './_works-three';
+import {
+  ball,
+  bend,
+  board,
+  cos,
+  drum,
+  facing,
+  heart,
+  lathe,
+  p,
+  pipe,
+  sin,
+  soft,
+  v,
+  type Tris,
+  type V3,
+} from '../../../../inside/shapes';
+import {
+  shiny,
+  satin,
+  matt,
+  flat,
+  lit,
+  TAU,
+  SIDES,
+  egg,
+  rod,
+  plate,
+  appears,
+  eyes,
+  bird,
+  mouse,
+} from './_works-three';
 
 /** The accordion works: the biggest one breathes in and out along the wall, and two birds on it have nearly met. */
 
@@ -490,6 +521,111 @@ export const lantern = piece({
   },
 });
 
+/** The song, folded like the thing that plays it; and a mouse who has got as far as page nine. */
+export const score = piece({
+  id: 'in_i213_3_score',
+  name: 'A very long song',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'none',
+  params: {
+    n: count('Pages', 9, 4, 12),
+    w: size('How wide a page', 0.62, 0.4, 0.9, 0.02),
+    h: size('How tall', 1.15, 0.6, 1.6, 0.05),
+  },
+  build(o, m) {
+    const [n, w, h] = [o.n, o.w, o.h];
+    const left = (n * w) / 2;
+    const up = (i: number) => (i % 2 ? 0.17 : 0.02);
+    // (Read from the front, left to right: the picture's left is +x, and the top of a page is towards the back.)
+    const at = (i: number, a: number, b: number, over = 0): V3 =>
+      v(left - (i + a) * w, up(i) + (up(i + 1) - up(i)) * a + 0.012 + over, (b - 0.5) * h);
+    const quad = (t: Tris, i: number, a0: number, a1: number, b0: number, b1: number, over: number): void =>
+      facing(
+        t,
+        [at(i, a0, b0, over), at(i, a1, b0, over), at(i, a1, b1, over), at(i, a0, b1, over)],
+        [0, 1, 0],
+      );
+    for (const k of [0, 1])
+      m.part(
+        k ? 'cream2' : 'paper',
+        (t) => {
+          for (let i = k; i < n; i += 2) quad(t, i, 0, 1, 0, 1, 0);
+        },
+        { gloss: 0, crease: 0 },
+      );
+    m.part(
+      'steel',
+      (t) => {
+        for (let i = 0; i < n; i++)
+          for (const b of [0.2, 0.62])
+            for (let l = 0; l < 4; l++) quad(t, i, 0, 1, b + l * 0.065, b + l * 0.065 + 0.014, 0.006);
+      },
+      flat,
+    );
+    const C = ['tomato', 'marigold', 'leaf', 'pool', 'plum'];
+    C.forEach((c, k) =>
+      m.part(
+        c,
+        (t) => {
+          for (let j = k; j < n * 4 - 2; j += C.length) {
+            const [i, a] = [Math.floor(j / 2) % n, j % 2 ? 0.74 : 0.3];
+            const b = (j >= n * 2 ? 0.2 : 0.62) + 0.02 + speck(j, 3) * 0.17;
+            const ring = Array.from({ length: 9 }, (_, q) =>
+              at(i, a + (cos((q / 9) * TAU) * 0.06) / w, b + (sin((q / 9) * TAU) * 0.045) / h, 0.014),
+            );
+            facing(t, ring, [0, 1, 0]);
+            quad(t, i, a + 0.034 / w, a + 0.06 / w, b, b + 0.19 / h, 0.014);
+          }
+        },
+        flat,
+      ),
+    );
+    m.toy(
+      {
+        name: 'very long song',
+        kind: 'once',
+        secs: 2.6,
+        sound: 'musicbox',
+        says: [
+          'It’s one song. It’s nine pages. It’s mostly the same bit.',
+          'She nodded off on page nine. It’s page nine that does it.',
+          'Don’t wake her. She’ll start again from the beginning.',
+          'Page six is a rest.',
+        ],
+      },
+      () => {
+        // The one who was turning the pages.
+        m.at({ at: [-left + w * 0.45, 0.14, -h * 0.12], deg: 40, tip: 78, scale: 1.5 }, () =>
+          m.move({ k: 'bob', way: [0, 0.012, 0], every: 2.6 }, () => mouse(m, 'mist'), false),
+        );
+        // What comes off a page when it is touched.
+        for (let i = 0; i < 3; i++)
+          appears(m, [left - (1.5 + i * 2.6) * w, 0.2, 0.1], () =>
+            m.move({ k: 'bob', way: [0.05, 0.55, 0], every: 2.6, phase: i * 0.12 }, () =>
+              m.part(
+                C[i + 1]!,
+                (t) => {
+                  const x = left - (1.5 + i * 2.6) * w;
+                  ball(t, x, 0.35, 0.1, 0.085, 0.8, 9, 6);
+                  rod(t, v(x - 0.07, 0.36, 0.1), v(x - 0.07, 0.74, 0.1), 0.018, 5);
+                  pipe(
+                    t,
+                    bend([x - 0.07, 0.73, 0.1], [x - 0.2, 0.68, 0.1], [x - 0.18, 0.55, 0.1], 4),
+                    0.02,
+                    5,
+                  );
+                },
+                shiny,
+              ),
+            ),
+          );
+      },
+    );
+    m.place([left - w * 2.5, 0, -h * 0.5 - 0.35], 'watch', 'stand', 180);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'I213-3',
@@ -553,6 +689,7 @@ const room: RoomRecipe = {
     { p: 'in_i213_3_lantern', at: [0.45, 0, 1.75], o: { drop: 0.1, skin: 'coral', r: 0.42 } },
     { p: 'in_i213_3_lantern', at: [-3.1, 0, 1.75], o: { drop: 0.1, skin: 'honey' } },
     { p: 'in_i213_3_lantern', at: [-5.1, 0, 0.9], o: { drop: 0.3, skin: 'teal', r: 0.3 } },
+    { p: 'in_i213_3_score', at: [1.7, 0, -2.0], deg: 5, o: { n: 9, w: 0.62, h: 1.1 } },
     { p: 'in_doormat', at: [-2.8, 0, -3.35], o: { w: 1.4 } },
   ],
 };

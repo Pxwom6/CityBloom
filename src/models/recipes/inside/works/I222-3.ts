@@ -2,8 +2,44 @@ import { pick, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomSound } from '../../../../inside/sounds';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { speck } from '../../../../inside/shell';
-import { ball, bend, board, cos, drum, hoop, lathe, p, pipe, round, sin, soft, star, v, type Tris, type V3 } from '../../../../inside/shapes';
-import { shiny, satin, matt, flat, lit, glass, TAU, SIDES, bx, egg, rod, plate, chip, smile, eyes, folk, bird, facing2 } from './_works-three';
+import {
+  ball,
+  bend,
+  board,
+  cos,
+  drum,
+  hoop,
+  lathe,
+  p,
+  pipe,
+  round,
+  sin,
+  soft,
+  star,
+  v,
+  type Tris,
+  type V3,
+} from '../../../../inside/shapes';
+import {
+  shiny,
+  satin,
+  matt,
+  flat,
+  lit,
+  glass,
+  TAU,
+  SIDES,
+  bx,
+  egg,
+  rod,
+  plate,
+  chip,
+  smile,
+  eyes,
+  folk,
+  bird,
+  facing2,
+} from './_works-three';
 
 /** The gene lab: they read the order out loud, and wrote down what they heard. */
 

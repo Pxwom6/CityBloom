@@ -1,9 +1,41 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomMaker } from '../../../../inside/maker';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import { ball, bend, cos, drum, facing, hoop, lathe, p, pipe, sin, soft, v, type P2, type Tris, type V3 } from '../../../../inside/shapes';
+import {
+  ball,
+  bend,
+  cos,
+  drum,
+  facing,
+  hoop,
+  lathe,
+  p,
+  pipe,
+  sin,
+  soft,
+  v,
+  type P2,
+  type Tris,
+  type V3,
+} from '../../../../inside/shapes';
 import { catSitting } from '../../../kit/shelves/insideHome';
-import { shiny, satin, flat, lit, TAU, SIDES, bx, plate, loop, mat, chip, smile, disc, eyes, beltOf } from './_works-three';
+import {
+  shiny,
+  satin,
+  flat,
+  lit,
+  TAU,
+  SIDES,
+  bx,
+  plate,
+  loop,
+  mat,
+  chip,
+  smile,
+  disc,
+  eyes,
+  beltOf,
+} from './_works-three';
 
 /** The dice works: you are inside a die, the floor is the game, and what is thrown in the middle is done. */
 

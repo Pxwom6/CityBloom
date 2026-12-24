@@ -93,7 +93,7 @@ export const stove = piece({
     // Its frill, half way up: a shelf, if you're careful.
     m.part(
       'snow',
-      (t) => lathe(t, [p(0.6, 1.98), p(0.95, 1.84), p(1.0, 1.76), p(0.9, 1.78), p(0.6, 1.9)], 20),
+      (t) => lathe(t, [p(0.6, 1.9), p(0.9, 1.78), p(1.0, 1.76), p(0.95, 1.84), p(0.6, 1.98)], 20),
       half,
     );
     for (const [a, c] of [

@@ -44,11 +44,23 @@ export const glass: PartOptions = { clear: true, gloss: 1 };
 export const bx = (t: Tris, x: number, y: number, z: number, w: number, h: number, d: number, r = 0.03) =>
   soft(t, x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2, r);
 
-/** What `make` makes, its corners moved one by one. */
+/**
+ * What `make` makes, its corners moved one by one. Where that turns it inside out, as in a mirror (y and z changed
+ * places, say), each face is wound the other way round, or nobody would see it from outside.
+ */
 export function warp(t: Tris, make: (q: Tris) => void, to: (x: number, y: number, z: number) => V3): void {
   const q: Tris = [];
   make(q);
-  for (let i = 0; i < q.length; i += 3) t.push(...to(q[i]!, q[i + 1]!, q[i + 2]!));
+  const e = 1e-3;
+  for (let i = 0; i < q.length; i += 9) {
+    const [x, y, z] = [0, 1, 2].map((k) => (q[i + k]! + q[i + 3 + k]! + q[i + 6 + k]!) / 3) as V3;
+    const [o, a, b, c] = [to(x, y, z), to(x + e, y, z), to(x, y + e, z), to(x, y, z + e)];
+    const [ax, ay, az] = [a[0] - o[0], a[1] - o[1], a[2] - o[2]];
+    const [bx, by, bz] = [b[0] - o[0], b[1] - o[1], b[2] - o[2]];
+    const [cx, cy, cz] = [c[0] - o[0], c[1] - o[1], c[2] - o[2]];
+    const mirrored = ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx) < -1e-15;
+    for (const k of mirrored ? [0, 6, 3] : [0, 3, 6]) t.push(...to(q[i + k]!, q[i + k + 1]!, q[i + k + 2]!));
+  }
 }
 /** A ball longer one way than another. */
 export const egg = (t: Tris, at: V3, rx: number, ry: number, rz: number, n = 10, rings = 6): void =>
@@ -438,7 +450,7 @@ export function peakedCap(m: RoomMaker, r: number, c = 'navy', band = 'tomato'):
   m.part(
     c,
     (t) =>
-      lathe(t, [p(0, r * 0.55), p(r * 1.18, r * 0.62), p(r * 1.22, r * 0.5), p(r, r * 0.3), p(r, 0.0)], 16),
+      lathe(t, [p(r, 0), p(r, r * 0.3), p(r * 1.22, r * 0.5), p(r * 1.18, r * 0.62), p(0, r * 0.55)], 16),
     { gloss: 0.3, crease: 40 },
   );
   m.part(band, (t) => drum(t, 0, 0, 0, r * 0.3, r * 1.03, 16, 0.004), { gloss: 0.3 });

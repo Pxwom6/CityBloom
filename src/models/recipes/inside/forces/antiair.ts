@@ -186,7 +186,7 @@ export const bigDrum = piece({
         ],
       },
       () => {
-        m.move({ k: 'bob', way: [0, 0, 0.05], every: 0.3 }, () => {
+        m.move({ k: 'bob', way: [0, 0, -0.06], every: 0.3 }, () => {
           across(0.36, 0.43, o.r - 0.03, 'ivory', { gloss: 0.4 });
           m.part('poppy', (t) => plate(t, 0, y, -0.43, o.r * 0.62, 0.012, 24), flat);
           m.part('sunflower', (t) => badge(t, 0, y, -0.445, o.r * 1.05, 0.02), shiny);

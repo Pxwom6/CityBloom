@@ -9,7 +9,7 @@ import type { KitPart } from '../models/kit/piece';
 
 /** What makes a building one kind or another, the plainest first. */
 const KINDS: readonly [name: string, ...pieces: string[]][] = [
-  ['Windmill', 'sails'],
+  ['Windmill', 'mill_cap', 'sails'],
   ['Lighthouse', 'lantern'],
   ['Castle', 'battlements'],
   ['Cinema', 'film_canopy'],
@@ -41,6 +41,7 @@ const THINGS: Readonly<Record<string, string>> = {
   tow_planet: 'a planet',
   fac_airship: 'an airship',
   sails: 'windmill sails',
+  mill_cap: 'windmill sails',
   off_crown: 'a crown',
   giant_record: 'a giant record',
   giant_gem: 'a giant jewel',

@@ -9,7 +9,7 @@ import type { ClientWorld } from './client/world';
 import type { GameRenderer } from './render/renderer';
 import type { CameraPresetName, CameraPose } from './render/camera';
 import type { Command, CommandResult } from './sim/commands';
-import type { WorkerPerf } from './sim/protocol';
+import type { BudgetReport, WorkerPerf } from './sim/protocol';
 import { MONTH_NAMES, SPEED_TICKS_PER_SECOND, dateOf, type Speed } from './sim/time';
 import { ToolManager } from './tools/manager';
 import { CIVIC, LOOK_HASH } from './data/civic';
@@ -22,6 +22,7 @@ import { OverlayController } from './client/overlay';
 import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
 import { FollowHeading, behind } from './client/followHeading';
+import { watchFunding } from './client/funding';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
@@ -575,6 +576,11 @@ export class Game {
     this.regionView = new RegionView(this);
     // Players' own models (M46): drawn when here, and a friend's only with friends' buildings shown.
     renderer.civics.customLook = (hash, def) => this.customModel(hash, def);
+    watchFunding(
+      world,
+      () => client.query<BudgetReport>({ type: 'budget' }),
+      (funding) => renderer.civics.paid(funding),
+    );
     this.buildings.inUse = () => this.looksInCity();
     this.workshop.onChange = () => this.notify();
     this.buildings.onChange = () => {

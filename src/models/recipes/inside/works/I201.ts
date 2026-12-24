@@ -249,9 +249,9 @@ export const machine = piece({
             ),
           );
         });
-        m.move({ k: 'bob', way: [0, 0.7, 0], every: 3 }, () =>
-          m.move({ k: 'spin', axis: [0, 1, 0], at: [0.6, 0, -1.4], rate: 1 / 6 }, () =>
-            m.at({ at: [-x - 0.35, 1.25, -0.6], deg: 160, lean: -12 }, () => dart(m, 0.95)),
+        m.move({ k: 'bob', way: [0, 1.7, 0], every: 6 }, () =>
+          m.move({ k: 'spin', axis: [0, 1, 0], at: [-2, 0, -2.6], rate: -1 / 6 }, () =>
+            m.at({ at: [-x - 0.35, 1.25, -0.6], deg: 45, lean: -10 }, () => dart(m, 0.95, 'sunflower')),
           ),
         );
       },

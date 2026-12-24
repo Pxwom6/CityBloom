@@ -141,7 +141,7 @@ export const desk = piece({
           secs: 2.6,
           sound: 'clunk',
           says: [
-            'Toast at 60 %. Toast at 80 %. Toast.',
+            'Toast at 60%. Toast at 80%. Toast.',
             'It used to run half the town. Now: crumpets.',
             'Stand well back. Butter ready.',
           ],

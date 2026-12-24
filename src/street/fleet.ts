@@ -30,6 +30,8 @@ export interface Going {
 }
 
 interface Line {
+  /** The garage's shape it draws. */
+  of: BufferGeometry;
   solid: InstancedMesh;
   glass: InstancedMesh | null;
   run: InstancedBufferAttribute;
@@ -59,7 +61,13 @@ export class Fleet {
   begin(night: number, time: number, soft: boolean): void {
     glowAt(this.glow.value, night, false, time, soft);
     this.count = 0;
-    for (const l of this.lines.values()) {
+    for (const [key, l] of this.lines) {
+      // (A bus wears what the sticker book says, and may be given another look while they are down here.)
+      if (key.startsWith('bus/') && wholeOf('bus', key.slice(4) as Level).solid !== l.of) {
+        this.drop(l);
+        this.lines.delete(key);
+        continue;
+      }
       l.n = 0;
       l.solid.count = 0;
       if (l.glass) l.glass.count = 0;
@@ -125,7 +133,7 @@ export class Fleet {
     solid.castShadow = level === 'near';
     const glass = whole.glass ? mesh(whole.glass, this.pane, `${kind}-glass`) : null;
     if (glass) glass.renderOrder = 4;
-    const l: Line = { solid, glass, run, n: 0 };
+    const l: Line = { of: whole.solid, solid, glass, run, n: 0 };
     if (was) {
       l.n = was.n;
       for (let i = 0; i < was.n; i++) {

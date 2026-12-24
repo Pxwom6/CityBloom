@@ -638,7 +638,7 @@ const room: RoomRecipe = {
     'Walk softly. No, softer.',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: 0, w: 2, h: 2.6, style: 'barn', c: 'red' },
+    { kind: 'door', wall: 'front', along: 0, w: 2, h: 2.6, c: 'red' },
     { kind: 'window', wall: 'front', along: -3.2, w: 1.5, h: 1.3, up: 1.1 },
     { kind: 'window', wall: 'back', along: -3.2, w: 1.5, h: 1.3, up: 1.6, top: 'arch' },
     { kind: 'window', wall: 'back', along: 0.3, w: 1.5, h: 1.3, up: 1.6, top: 'arch' },

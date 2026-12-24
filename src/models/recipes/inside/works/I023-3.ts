@@ -397,7 +397,7 @@ export const drawers = piece({
 export const rule = piece({
   id: 'in_i023_3_rule',
   name: 'The rule about watering',
-  shelf: 'garden',
+  shelf: 'fun',
   zero: 'middle',
   solid: 'round',
   params: {},

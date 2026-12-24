@@ -223,7 +223,7 @@ export const grin = piece({
 export const soup = piece({
   id: 'in_i012_3_soup',
   name: 'Soup, on the candle',
-  shelf: 'cook',
+  shelf: 'kitchen',
   zero: 'middle',
   solid: 'own',
   params: { s: size('How big', 1, 0.6, 1.4, 0.05) },
@@ -605,7 +605,7 @@ const room: RoomRecipe = {
     'Every October somebody tries to scoop us.',
   ],
   openings: [
-    { kind: 'door', wall: 0, along: 0, w: 1.9, h: 2.6, style: 'barn', c: 'navy' },
+    { kind: 'door', wall: 0, along: 0, w: 1.9, h: 2.6, c: 'navy' },
     { kind: 'window', wall: 5, along: 0, w: 1.0, h: 1.0, up: 1.8, top: 'round' },
     { kind: 'window', wall: 9, along: 0, w: 1.0, h: 1.0, up: 1.8, top: 'round' },
   ],

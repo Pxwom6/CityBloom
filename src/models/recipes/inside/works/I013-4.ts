@@ -282,7 +282,7 @@ export const tunnel = piece({
 export const bed = piece({
   id: 'in_i013_4_bed',
   name: 'Strawberry bed',
-  shelf: 'plants',
+  shelf: 'fun',
   zero: 'middle',
   solid: 'own',
   params: {
@@ -467,7 +467,7 @@ export const slug = piece({
 export const cream = piece({
   id: 'in_i013_4_cream',
   name: 'Cream, on tap',
-  shelf: 'cook',
+  shelf: 'kitchen',
   zero: 'middle',
   solid: 'round',
   params: {},
@@ -558,7 +558,7 @@ const room: RoomRecipe = {
     'One for the box. One for me. One for me.',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: 0, w: 2.2, h: 2.6, style: 'barn', c: 'teal' },
+    { kind: 'door', wall: 'front', along: 0, w: 2.2, h: 2.6, c: 'teal' },
     { kind: 'window', wall: 'front', along: 3.2, w: 1.5, h: 1.3, up: 1.1 },
     { kind: 'window', wall: 'front', along: -3.2, w: 1.5, h: 1.3, up: 1.1 },
     { kind: 'window', wall: 'left', along: -0.4, w: 2, h: 1.8, up: 0.9, top: 'arch' },

@@ -469,7 +469,7 @@ export const sun = piece({
 export const petals = piece({
   id: 'in_i011_3_petals',
   name: 'Petal carpet',
-  shelf: 'rugs',
+  shelf: 'walls',
   zero: 'middle',
   solid: 'none',
   params: { r: size('How big', 2.2, 1, 4, 0.1), n: count('Stripes', 6, 2, 8) },
@@ -648,7 +648,7 @@ const room: RoomRecipe = {
     'Has anyone seen Pam? She was carrying a bunch.',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: 0.5, w: 2, h: 2.6, style: 'barn', c: 'teal' },
+    { kind: 'door', wall: 'front', along: 0.5, w: 2, h: 2.6, c: 'teal' },
     { kind: 'window', wall: 'front', along: -3, w: 1.6, h: 1.4, up: 1 },
     { kind: 'window', wall: 'back', along: -3.0, w: 1.5, h: 1.5, up: 1.45, top: 'arch' },
     { kind: 'window', wall: 'left', along: -0.9, w: 1.6, h: 1.6, up: 1.05, top: 'arch' },

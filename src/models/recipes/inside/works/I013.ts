@@ -440,7 +440,7 @@ export const queue = piece({
 export const puddle = piece({
   id: 'in_i013_puddle',
   name: 'Sticky patch',
-  shelf: 'rugs',
+  shelf: 'walls',
   zero: 'middle',
   solid: 'none',
   params: { r: size('How big', 0.95, 0.4, 2, 0.05) },

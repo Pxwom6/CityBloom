@@ -488,7 +488,7 @@ export const stand = piece({
 export const tracks = piece({
   id: 'in_i011_2_tracks',
   name: 'Tyre tracks',
-  shelf: 'rugs',
+  shelf: 'walls',
   zero: 'middle',
   solid: 'none',
   params: { w: size('Width', 6, 2, 10, 0.5), d: size('Depth', 1.6, 0.4, 4, 0.1) },
@@ -588,7 +588,7 @@ const room: RoomRecipe = {
     'Who’s had my left pedal?',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: -2.6, w: 2.4, h: 2.7, style: 'roll', c: 'navy' },
+    { kind: 'door', wall: 'front', along: -2.6, w: 2.4, h: 2.7, c: 'navy' },
     { kind: 'window', wall: 'front', along: 2.4, w: 2, h: 1.4, up: 1.1 },
     { kind: 'window', wall: 'back', along: -3.9, w: 1.3, h: 1.4, up: 1.4 },
     { kind: 'window', wall: 'left', along: -1.6, w: 1.5, h: 1.4, up: 1.3 },

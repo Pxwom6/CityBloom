@@ -774,7 +774,7 @@ const room: RoomRecipe = {
     'Jam or jam?',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: -2.6, w: 2.2, h: 2.6, style: 'roll', c: 'navy' },
+    { kind: 'door', wall: 'front', along: -2.6, w: 2.2, h: 2.6, c: 'navy' },
     { kind: 'door', wall: 'front', along: 2.4, w: 1.4, h: 2.4, glass: true, c: 'navy' },
   ],
   pieces: [

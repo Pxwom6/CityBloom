@@ -209,7 +209,11 @@ export const long = piece({
             m.move({ k: 'bob', way: [0, 0.12, 0], every: 0.5 }, () =>
               someone(
                 m,
-                { face: { skin: 1, hair: 5, cut: 1, hat: 0, shirt: 0, glasses: true }, age: 70, wear: 'lab' },
+                {
+                  face: { skin: 1, hair: 5, cut: 1, hat: 0, shirt: 0, glasses: true },
+                  age: 70,
+                  wear: 'coat',
+                },
                 { armL: [10, 150], armR: [0, -14] },
                 true,
               ),

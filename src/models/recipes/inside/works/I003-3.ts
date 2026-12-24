@@ -47,7 +47,7 @@ import {
 export const element = piece({
   id: 'in_i003_3_element',
   name: 'The element',
-  shelf: 'rugs',
+  shelf: 'walls',
   zero: 'middle',
   solid: 'none',
   params: { r: size('How far across', 1.9, 0.8, 3, 0.1) },
@@ -142,7 +142,7 @@ function kettle(m: RoomMaker, c: string, kind: number): void {
 export const range = piece({
   id: 'in_i003_3_range',
   name: 'Kettles on the boil',
-  shelf: 'cook',
+  shelf: 'kitchen',
   zero: 'middle',
   params: { n: count('How many', 6, 3, 9), r: size('Bend', 3.2, 2, 6, 0.1), skin: skin('navy', 'Range') },
   build(o, m) {

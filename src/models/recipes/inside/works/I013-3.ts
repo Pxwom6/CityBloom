@@ -90,7 +90,7 @@ function motif(kind: number): P2[][] {
 export const carpet = piece({
   id: 'in_i013_3_carpet',
   name: 'Quilt, as carpet',
-  shelf: 'rugs',
+  shelf: 'walls',
   zero: 'middle',
   solid: 'none',
   params: {

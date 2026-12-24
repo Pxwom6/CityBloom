@@ -543,7 +543,7 @@ export const stool = piece({
 export const patches = piece({
   id: 'in_i011_patches',
   name: 'Cow patches',
-  shelf: 'rugs',
+  shelf: 'walls',
   zero: 'middle',
   solid: 'none',
   params: {
@@ -634,7 +634,7 @@ const room: RoomRecipe = {
     'Everything here’s semi-skimmed but the boss.',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: 1.2, w: 2, h: 2.6, style: 'barn', c: 'tomato' },
+    { kind: 'door', wall: 'front', along: 1.2, w: 2, h: 2.6, c: 'tomato' },
     { kind: 'window', wall: 'front', along: -2.6, w: 1.6, h: 1.4, up: 1.1 },
     { kind: 'window', wall: 'left', along: -1.4, w: 1.5, h: 1.5, up: 1.2 },
     { kind: 'window', wall: 'right', along: 0.7, w: 1.5, h: 1.4, up: 1.1 },

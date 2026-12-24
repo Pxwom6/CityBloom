@@ -276,7 +276,7 @@ export const level = piece({
 export const tube = piece({
   id: 'in_i022_pipe',
   name: 'Pipe to the kitchen',
-  shelf: 'cook',
+  shelf: 'kitchen',
   zero: 'middle',
   solid: 'round',
   params: { h: size('Height', 1.05, 0.5, 2, 0.05) },

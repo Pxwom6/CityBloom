@@ -536,7 +536,7 @@ const room: RoomRecipe = {
     'It’ll be done by Friday. I didn’t say which.',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: 1.75, w: 2, h: 2.7, style: 'barn', c: 'oak' },
+    { kind: 'door', wall: 'front', along: 1.75, w: 2, h: 2.7, c: 'oak' },
     { kind: 'window', wall: 'front', along: -2.4, w: 1.6, h: 1.4, up: 1.1 },
 
     { kind: 'window', wall: 'left', along: 0.2, w: 2.2, h: 1.7, up: 1.3 },

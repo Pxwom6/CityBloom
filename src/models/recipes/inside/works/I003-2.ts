@@ -609,7 +609,7 @@ const room: RoomRecipe = {
     'Best before: yes.',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: -1.8, w: 2.2, h: 2.6, style: 'barn', c: 'tomato' },
+    { kind: 'door', wall: 'front', along: -1.8, w: 2.2, h: 2.6, c: 'tomato' },
     { kind: 'window', wall: 'front', along: 2.6, w: 1.6, h: 1.3, up: 1.1 },
     { kind: 'window', wall: 'left', along: -1.7, w: 1.3, h: 1.3, up: 1.4 },
     { kind: 'window', wall: 'right', along: 0.4, w: 1.4, h: 1.3, up: 1.2 },

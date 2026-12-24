@@ -271,7 +271,7 @@ export const assistant = piece({
         m.move({ k: 'bob', way: [0, 0.16, 0], every: 0.7 }, () => {
           someone(
             m,
-            { face: { skin: 2, hair: 5, cut: 3, hat: 0, shirt: 0, glasses: true }, age: 30, wear: 'lab' },
+            { face: { skin: 2, hair: 5, cut: 3, hat: 0, shirt: 0, glasses: true }, age: 30, wear: 'coat' },
             { armL: [20, 118], armR: [20, -118] },
           );
         });

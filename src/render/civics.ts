@@ -158,6 +158,11 @@ export class CivicRenderer {
       this.materials.turning?.table.run(this.rows.get(c.id)!, civicRuns(c, this.around.of(c)));
   }
 
+  /** The first of a building's rows in the table of what turns, or 0 (tests). */
+  row(id: number): number {
+    return this.rows.get(id) ?? 0;
+  }
+
   private lookRound(): void {
     for (const id of this.machines) {
       const c = this.world.civics.get(id);

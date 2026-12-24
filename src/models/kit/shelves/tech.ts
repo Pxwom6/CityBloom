@@ -3282,7 +3282,8 @@ export const windTunnel = piece({
             away(t, f, mid);
         }
       };
-    m.turn({ at, axis: [0, 0, 1], by: 'power', rate: turnsFor(r, 4, 14) }, () => {
+    // (The way its blades lean, this draws the air in.)
+    m.turn({ at, axis: [0, 0, 1], by: 'power', rate: -turnsFor(r, 4, 14) }, () => {
       drawn(m, 'fan', o.blade, blades(o.blades, 0.2, false), undefined, blades(5, 0.2, false));
       // One blade in the bands' colour, to follow round.
       drawn(m, 'fan', o.band, blades(o.blades, 0.2, true), undefined, blades(5, 0.2, true));
@@ -4085,11 +4086,11 @@ export const gyroscope = piece({
       (t) => {
         const [e, q] = [r * 0.09, r * 0.4];
         const line: P2[] = [
-          [q * 0.02, -e],
+          [0, -e],
           [q, -e],
           [r * 0.46, 0],
           [q, e],
-          [q * 0.02, e],
+          [0, e],
         ];
         for (let j = 0; j + 1 < line.length; j++) {
           const band = made((b) => lathe(b, [line[j]!, line[j + 1]!], n));

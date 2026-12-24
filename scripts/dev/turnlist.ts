@@ -25,7 +25,7 @@ const line = (m: BakedModel) => {
     const text =
       `  ${t.by.padEnd(5)} rate ${f(t.rate, 2)}${t.swing === undefined ? '' : ` swing ${t.swing.toFixed(3)}`}` +
       ` r ${f(s.radius)} m, rim ${f(s.speed, 2)} m/s, axle ${t.axis.map((v) => v.toFixed(2)).join(' ')}` +
-      `, area ${f(s.area)}, differs ${f(s.least * 100, 0)}..${f(s.most * 100, 0)} %, again ${s.again.toFixed(3)}${t.on ? ` on ${t.on}` : ''}`;
+      `, area ${f(s.area)}, off ${s.off.toFixed(3)}, differs ${f(s.least * 100, 0)}..${f(s.most * 100, 0)} %, again ${s.again.toFixed(3)}${t.on ? ` on ${t.on}` : ''}`;
     had.set(text, (had.get(text) ?? 0) + 1);
   }
   for (const [text, n] of had) console.log(`${text}${n > 1 ? `  x${n}` : ''}`);

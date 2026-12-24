@@ -556,6 +556,51 @@ export const taperWindow = piece({
   },
 });
 
+/** The sails on their shaft, going round; `behind`: the shaft closed at the back, where it goes into no wall. */
+function turning(
+  o: { r: number; wide: number; n: number; turn: number; pole: Role; cloth: Role },
+  m: Maker,
+  behind = false,
+): void {
+  /** A flat box along sail `k`: from `a` to `b` out, `x0` to `x1` across, between two depths. */
+  const slab = (t: Tris, k: number, [a, b]: P2, [x0, x1]: P2, [z0, z1]: P2, thin: boolean) => {
+    const [c, s] = cosSin(((k + o.turn) * 4) / o.n);
+    const at = (u: number, v: number, z: number): V3 => [u * c - v * s, u * s + v * c, z];
+    const ring = (z: number): V3[] => [at(a, x0, z), at(b, x0, z), at(b, x1, z), at(a, x1, z)];
+    const [f, g] = [ring(z0), ring(z1)];
+    quad(t, f[3]!, f[2]!, f[1]!, f[0]!);
+    quad(t, g[0]!, g[1]!, g[2]!, g[3]!);
+    if (thin) return;
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      quad(t, f[i]!, f[j]!, g[j]!, g[i]!);
+    }
+  };
+  // They go round with the wind, against the clock for whoever stands in front, pole first and cloth behind.
+  m.turn({ at: [0, 0, 0], axis: [0, 0, 1], by: 'wind', rate: -turnsFor(o.r, 2.5) }, () => {
+    // All the cloth in one part: together it is large enough to stay on the skyline.
+    m.part('sail_cloth', o.cloth, (t) => {
+      for (let k = 0; k < o.n; k++)
+        slab(t, k, [o.r * 0.24, o.r * 0.97], [0.08, o.wide], [-0.62, -0.54], true);
+    });
+    const bars = Math.max(2, Math.round(o.r / 1.25));
+    for (let k = 0; k < o.n; k++) {
+      m.part('sail_pole', o.pole, (t) => slab(t, k, [0.1, o.r], [-0.13, 0.13], [-0.7, -0.5], false));
+      m.part('sail_bar', o.pole, (t) => {
+        for (let i = 0; i <= bars; i++) {
+          const u = o.r * (0.27 + (0.67 * i) / bars);
+          slab(t, k, [u - 0.07, u + 0.07], [0.05, o.wide], [-0.66, -0.5], true);
+        }
+      });
+    }
+    m.part('sail_hub', o.pole, (t) => {
+      const ring = (r: number, z: number) => ngon(6, r).map(([x, y]) => [x, y, z] as V3);
+      loft(t, [ring(0.36, 0), ring(0.36, -0.78), [[0, 0, -1.02]]]);
+      if (behind) cap(t, ring(0.36, 0), [0, 0, 1]);
+    });
+  });
+}
+
 /** Four sails on a boss, at rest: poles with cloth down one side of each, barred. */
 export const sails = piece({
   id: 'sails',
@@ -570,44 +615,7 @@ export const sails = piece({
     pole: pick('Poles', ['wood', 'trim', 'metal'], 'wood'),
     cloth: pick('Cloth', ['trim', 'awning', 'sign', 'wall_alt'], 'trim'),
   },
-  build(o, m) {
-    /** A flat box along sail `k`: from `a` to `b` out, `x0` to `x1` across, between two depths. */
-    const slab = (t: Tris, k: number, [a, b]: P2, [x0, x1]: P2, [z0, z1]: P2, thin: boolean) => {
-      const [c, s] = cosSin(((k + o.turn) * 4) / o.n);
-      const at = (u: number, v: number, z: number): V3 => [u * c - v * s, u * s + v * c, z];
-      const ring = (z: number): V3[] => [at(a, x0, z), at(b, x0, z), at(b, x1, z), at(a, x1, z)];
-      const [f, g] = [ring(z0), ring(z1)];
-      quad(t, f[3]!, f[2]!, f[1]!, f[0]!);
-      quad(t, g[0]!, g[1]!, g[2]!, g[3]!);
-      if (thin) return;
-      for (let i = 0; i < 4; i++) {
-        const j = (i + 1) % 4;
-        quad(t, f[i]!, f[j]!, g[j]!, g[i]!);
-      }
-    };
-    // They go round with the wind, against the clock for whoever stands in front, pole first and cloth behind.
-    m.turn({ at: [0, 0, 0], axis: [0, 0, 1], by: 'wind', rate: -turnsFor(o.r, 2.5) }, () => {
-      // All the cloth in one part: together it is large enough to stay on the skyline.
-      m.part('sail_cloth', o.cloth, (t) => {
-        for (let k = 0; k < o.n; k++)
-          slab(t, k, [o.r * 0.24, o.r * 0.97], [0.08, o.wide], [-0.62, -0.54], true);
-      });
-      const bars = Math.max(2, Math.round(o.r / 1.25));
-      for (let k = 0; k < o.n; k++) {
-        m.part('sail_pole', o.pole, (t) => slab(t, k, [0.1, o.r], [-0.13, 0.13], [-0.7, -0.5], false));
-        m.part('sail_bar', o.pole, (t) => {
-          for (let i = 0; i <= bars; i++) {
-            const u = o.r * (0.27 + (0.67 * i) / bars);
-            slab(t, k, [u - 0.07, u + 0.07], [0.05, o.wide], [-0.66, -0.5], true);
-          }
-        });
-      }
-      m.part('sail_hub', o.pole, (t) => {
-        const ring = (r: number, z: number) => ngon(6, r).map(([x, y]) => [x, y, z] as V3);
-        loft(t, [ring(0.36, 0), ring(0.36, -0.78), [[0, 0, -1.02]]]);
-      });
-    });
-  },
+  build: (o, m) => turning(o, m),
   host() {
     const t: Tris = [];
     box(t, -20, 20, -20, 20, 0, 2);
@@ -644,7 +652,7 @@ export const millCap = piece({
         cap(t, rings[3]!, [0, 1, 0]);
       });
       m.at({ at: [0, h * 0.38, -r * 0.9] }, () =>
-        sails.build({ r: o.sails, wide: o.wide, n: o.n, turn: 0.5, pole: o.pole, cloth: o.cloth }, m),
+        turning({ r: o.sails, wide: o.wide, n: o.n, turn: 0.5, pole: o.pole, cloth: o.cloth }, m, true),
       );
       m.part('mill_tail', o.pole, (t) =>
         box(t, -0.09, 0.09, h * 0.42, h * 0.42 + 0.18, r * 0.8, r * 1.5, ['z-']),

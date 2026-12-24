@@ -1,13 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadRecipes } from '../scripts/kit/recipes';
+import { loadWar, makeWarDesign, readWarSkylines } from '../scripts/kit/war';
+import { shownTurns } from '../scripts/lib/turnShow';
 import { bakeModel, TRI_NEAR, type BakedModel } from '../src/models/bake';
+import type { Turn } from '../src/models/baked';
 import { inspectModel } from '../src/models/check';
 import { decodeModels, encodeModels } from '../src/models/codec';
 import { makeDesign } from '../src/models/kit/design';
 import { Maker } from '../src/models/kit/piece';
 import { PIECES } from '../src/models/kit/pieces';
 import { readSettings } from '../src/models/kit/recipe';
+import { ROLES } from '../src/models/roles';
 import { targetOf } from '../src/models/spec';
 import { DEEPEST, FASTEST, putTurn, readTurn, turned, type PartTurn } from '../src/models/turns';
 import { readBudgets } from '../scripts/lib/modelPipeline';
@@ -24,6 +28,13 @@ import { SPEED_TICKS_PER_SECOND } from '../src/sim/time';
 
 const TAU = Math.PI * 2;
 type P3 = [number, number, number];
+const cross = (a: P3, b: P3): P3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const dot = (a: P3, b: P3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const sum = (l: number[]) => l.reduce((s, v) => s + v, 0);
 const ALL = { power: true, wind: true };
 const here = (o: Partial<Standing> = {}): Standing => ({ x: 0, y: 0, z: 0, yaw: 0, seed: 1, ...o });
 
@@ -122,6 +133,176 @@ describe('the pieces that turn', () => {
         }
       }
     }
+  });
+});
+
+/** Every design's recipe made, city and war: only those with something that turns. */
+const everything = async (): Promise<BakedModel[]> => {
+  const [sky, war] = [readWarSkylines(), await loadWar()];
+  const city = await loadRecipes();
+  return [
+    ...city.map((r) => {
+      const t = targetOf(r.id)!;
+      return makeDesign(r, { kind: t.kind, def: t.def, design: t.design });
+    }),
+    ...war.map((r) => makeWarDesign(r, sky)),
+  ].filter((m) => m.turns?.length);
+};
+
+describe('on every building', () => {
+  it('what goes round shows that it does, turns about its own middle, and no faster than its size allows', async () => {
+    const all = await everything();
+    expect(all.length).toBeGreaterThanOrEqual(82);
+    let wheels = 0;
+    for (const m of all)
+      // (Hands and flags show where they point, and a head that looks into the wind has no pace; what only nods is seen to.)
+      for (const s of shownTurns(
+        m,
+        (t) => (t.by === 'power' || t.by === 'wind') && Math.abs(t.swing ?? 9) > 3,
+      )) {
+        const { by, rate } = s.turn;
+        const what = `${m.id} ${s.index} ${by}`;
+        expect(s.speed, what).toBeLessThan(5);
+        wheels++;
+        expect(s.speed, what).toBeGreaterThan(0.4);
+        expect(Math.abs(rate), what).toBeGreaterThan(0);
+        // A tenth of it, and a square metre, looks different part of the way round; and not the same again too soon.
+        expect(s.most, what).toBeGreaterThan(0.1);
+        expect(s.most * s.area, what).toBeGreaterThan(1);
+        expect(s.again, what).toBeGreaterThan(0.12);
+        // (Cabins and buckets hang a little under their pins.)
+        expect(s.off, what).toBeLessThan(m.turns!.some((t) => t.level) ? 0.06 : 0.01);
+      }
+    expect(wheels).toBeGreaterThan(18);
+  }, 120_000);
+
+  it('goes the way it would: pushed by the wind, or drawing it in, teeth first, cloth last', async () => {
+    /** Over a turn's own faces (area, the way each looks, and its middle from the axle). */
+    const faces = (m: BakedModel, by: string) => {
+      const i = m.turns!.findIndex((t) => t.by === by);
+      const turn = m.turns![i]!;
+      const out: { area: number; n: P3; p: P3; role: number }[] = [];
+      m.triTurn!.forEach((k, f) => {
+        if (k !== i + 1 || !(m.triFlags[f]! & TRI_NEAR)) return;
+        const [a, b, c] = [0, 1, 2].map((v) =>
+          [0, 1, 2].map((x) => m.positions[m.index[f * 3 + v]! * 3 + x]! - turn.at[x]!),
+        ) as [P3, P3, P3];
+        const [u, w] = [b.map((v, x) => v - a[x]!), c.map((v, x) => v - a[x]!)] as [P3, P3];
+        const n = cross(u, w);
+        const area = Math.hypot(...n) / 2;
+        out.push({ area, n: n.map((v) => v / (2 * area)) as P3, p: a.map((v, x) => (v + b[x]! + c[x]!) / 3) as P3, role: m.triRole[f]! }); // prettier-ignore
+      });
+      return { turn, faces: out };
+    };
+    /** How a point of it moves (turned by a radian). */
+    const goes = (t: Turn, p: P3): P3 => cross(t.axis.map((v) => v * Math.sign(t.rate)) as P3, p);
+
+    // The pinwheel: the wind blows from before it (to +z) on what looks at it, and that pushes it on.
+    const wind = faces(await design('wind'), 'wind');
+    let push = 0;
+    for (const f of wind.faces) if (f.n[2] < 0) push -= f.area * -f.n[2] * dot(f.n, goes(wind.turn, f.p));
+    expect(push).toBeGreaterThan(10);
+    // The wind tunnel's fan: the leading side of each blade pushes the air behind it.
+    const fan = faces(await design('I221-2'), 'power');
+    let drawn = 0;
+    for (const f of fan.faces) drawn += f.area * Math.max(0, dot(f.n, goes(fan.turn, f.p))) * f.n[2];
+    expect(drawn).toBeGreaterThan(10);
+    // The saw: the steep side of a tooth looks the way it goes, a long slope behind it. So of its edge, the
+    // little that leads leads squarely.
+    const saw = faces(await design('I103-5'), 'power');
+    const edge = saw.faces
+      .filter((f) => Math.abs(f.n[2]) < 0.1)
+      .map((f) => {
+        const v = goes(saw.turn, f.p);
+        return { area: f.area, on: dot(f.n, v) / Math.hypot(...v) };
+      });
+    const mean = (l: typeof edge) =>
+      l.reduce((s, f) => s + f.on * f.area, 0) / l.reduce((s, f) => s + f.area, 0);
+    expect(mean(edge.filter((f) => f.on > 0))).toBeGreaterThan(-mean(edge.filter((f) => f.on < 0)) + 0.2);
+    // The mill's sails: the pole goes first, the cloth follows.
+    const mill = faces(await design('R003'), 'wind');
+    const cloth = mill.faces.filter((f) => ROLES[f.role] === 'trim');
+    const pole = mill.faces.filter((f) => ROLES[f.role] === 'wood');
+    const middle = (l: typeof cloth) => {
+      // (How far each lies ahead of the nearest pole's line: the poles stand at the quarters, turned a little.)
+      const at = l.map((f) => Math.atan2(f.p[1], f.p[0]) * 4);
+      return Math.atan2(sum(at.map((a, i) => Math.sin(a) * l[i]!.area)), sum(at.map((a, i) => Math.cos(a) * l[i]!.area))) / 4; // prettier-ignore
+    };
+    const ahead = middle(cloth) - middle(pole);
+    const off = ahead - (Math.PI / 2) * Math.round(ahead / (Math.PI / 2));
+    expect(Math.sign(off)).toBe(-Math.sign(mill.turn.rate * mill.turn.axis[2]));
+    // For whoever stands before it (looking to +z), against the clock.
+    expect(Math.sign(mill.turn.rate * mill.turn.axis[2])).toBe(-1);
+  });
+});
+
+describe('into the wind', () => {
+  it('a row of turbines and mills looks one way, however each stands, and flags fly from it', async () => {
+    const table = new TurnTable();
+    const [wind, mill] = [await design('wind'), await design('R003')];
+    for (const way of [0, 1.3, -2.2]) {
+      table.time.now.way = way;
+      for (const [k, m] of [wind, mill, wind, mill, wind].entries())
+        for (const flip of [false, true]) {
+          const yaw = k * 1.3;
+          const base = table.take(m.turns!, here({ x: k * 20, yaw, flip, seed: k + 1 }), ALL);
+          const head = m.turns!.findIndex((t) => t.by === 'vane' && t.rate === 0);
+          const sails = m.turns!.findIndex((t) => t.by === 'wind');
+          expect(m.turns![sails]!.on).toBe(head + 1);
+          // Its front is made looking to −z, and stands turned as its building is.
+          const f = flip ? -1 : 1;
+          const made: P3 = [0 * f * Math.cos(yaw) - Math.sin(yaw), 0, -Math.cos(yaw)];
+          const { n } = table.carry(base + head, [0, 0, 0], made);
+          expect(n[0]! * Math.cos(way) + n[2]! * Math.sin(way), `${m.id} ${k} ${flip}`).toBeCloseTo(-1, 4);
+          // The sails go with it: carried, they still turn about the line the wind blows along.
+          const axle = table.carry(base + head, [0, 0, 0], table.row(base + sails).axis).n;
+          expect(Math.abs(axle[0]! * Math.cos(way) + axle[2]! * Math.sin(way))).toBeCloseTo(1, 4);
+        }
+    }
+  });
+
+  it('comes round slowly when the wind changes, by the shorter way, and holds while the game is paused', () => {
+    const t = new TurnTable();
+    let tick = 0;
+    const run = (s: number, way: number, o: { still?: boolean; paused?: boolean; wind?: number } = {}) => {
+      const seen: number[] = [];
+      for (let i = 0; i < s * 30; i++) {
+        t.time.frame(
+          (tick += o.paused ? 0 : SPEED_TICKS_PER_SECOND[1] / 30),
+          1 / 30,
+          o.wind ?? 1,
+          way,
+          o.still,
+        );
+        seen.push(t.time.now.way);
+      }
+      return seen;
+    };
+    // As the page opens it is there already.
+    expect(run(0.1, 3)[0]).toBe(3);
+    const round = run(40, -3);
+    round.forEach((v, i) => {
+      const step = v - (round[i - 1] ?? 3);
+      expect(step).toBeGreaterThanOrEqual(-1e-9);
+      expect(step).toBeLessThan(0.0045);
+    });
+    // Over π, not back through nought: a sixth of a turn, not five.
+    expect(round.at(-1)).toBeCloseTo(TAU - 3, 2);
+    expect(run(5, 0, { paused: true }).at(-1)).toBe(round.at(-1));
+    expect(run(5, 0, { still: true }).at(-1)).toBe(round.at(-1));
+
+    // A gust is felt over a few seconds, not in one picture; and with no wind the sails come to a stand.
+    const pace = (s: number, wind: number) => {
+      const was = t.time.now.wind;
+      run(s, 0, { wind });
+      return ((t.time.now.wind - was) * 60) / s;
+    };
+    expect(pace(1, 1)).toBeCloseTo(1, 1);
+    expect(pace(0.1, 1.7)).toBeLessThan(1.05);
+    run(15, 0, { wind: 1.7 });
+    expect(pace(1, 1.7)).toBeCloseTo(1.7, 1);
+    run(30, 0, { wind: 0 });
+    expect(pace(1, 0)).toBeLessThan(0.001);
   });
 });
 
@@ -382,6 +563,12 @@ describe('the table of what turns', () => {
       expect(up.at(-1)).toBeCloseTo(pace, 4);
       expect(t.row(row).since).toBe(0);
     }
+  });
+
+  it('keeps its place when its clock starts again', () => {
+    const t = new TurnTable();
+    const row = t.take([wheel], here(), ALL);
+    at(t, row, { power: 0 }).forEach((v, k) => expect(v).toBeCloseTo(at(t, row, { power: 60 })[k]!, 2));
   });
 
   it('turned back half way, goes on from the pace it has', () => {

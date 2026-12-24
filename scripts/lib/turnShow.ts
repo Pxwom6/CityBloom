@@ -1,4 +1,4 @@
-import type { BakedModel, Turn } from '../../src/models/baked';
+import { TRI_NEAR, type BakedModel, type Turn } from '../../src/models/baked';
 import { turned } from '../../src/models/turns';
 
 /**
@@ -14,11 +14,13 @@ export interface Shown {
   /** From its axle to its furthest point (m), and how fast that point goes (m/s; what swings: at its quickest). */
   radius: number;
   speed: number;
-  /** Its largest side as someone sees it from in front of the axle or beside it (m²). */
+  /** Half its surface: what can be seen of it at once, or a little more (m²). */
   area: number;
-  /** The most of it that ever looks different, and the least once it is 30° or more from where it was. */
+  /** The most of it that ever looks different (0 to 1), and the least once it is 30° or more from where it was. */
   most: number;
   least: number;
+  /** How far its middle is from its axle, of its radius (0: it goes round true). */
+  off: number;
   /** After what part of a turn it looks the same again: 1 when only a whole turn does it. */
   again: number;
 }
@@ -40,22 +42,22 @@ function carriedBy(m: BakedModel, index: number): number[] {
   return out;
 }
 
-/** What turns on a model by `turn`, with what it shows of it. (Cabins hung level count as their carrier's.) */
-export function shownTurns(m: BakedModel, near = 2): Shown[] {
+/** Each of a model's turns that `is` asks for, with what it shows of it. (Cabins hung level count as their carrier's.) */
+export function shownTurns(m: BakedModel, is: (t: Turn) => boolean = () => true): Shown[] {
   const out: Shown[] = [];
   const corner = (k: number, c: number): P3 => {
     const i = m.index[k * 3 + c]! * 3;
     return [m.positions[i]!, m.positions[i + 1]!, m.positions[i + 2]!];
   };
   (m.turns ?? []).forEach((turn, index) => {
-    if (turn.level) return;
+    if (turn.level || !is(turn)) return;
     const { at, axis } = turn;
     const from = (p: P3): number => {
       const d = p.map((v, i) => v - at[i]!) as P3;
       const along = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2];
       return Math.hypot(d[0] - axis[0] * along, d[1] - axis[1] * along, d[2] - axis[2] * along);
     };
-    const tris = carriedBy(m, index).filter((k) => m.triFlags[k]! & near);
+    const tris = carriedBy(m, index).filter((k) => m.triFlags[k]! & TRI_NEAR);
     if (!tris.length) return;
     let radius = 0;
     for (const k of tris) for (let c = 0; c < 3; c++) radius = Math.max(radius, from(corner(k, c)));
@@ -63,6 +65,7 @@ export function shownTurns(m: BakedModel, near = 2): Shown[] {
     const gap = Math.max(0.04, radius / 22);
     const pts: { p: P3; role: number; w: number }[] = [];
     let area = 0;
+    const middle: P3 = [0, 0, 0];
     for (const k of tris) {
       const [a, b, c] = [corner(k, 0), corner(k, 1), corner(k, 2)];
       const u = b.map((v, i) => v - a[i]!) as P3;
@@ -70,6 +73,7 @@ export function shownTurns(m: BakedModel, near = 2): Shown[] {
       const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
       const size = Math.hypot(...n) / 2;
       area += size;
+      for (let x = 0; x < 3; x++) middle[x]! += (size * (a[x]! + b[x]! + c[x]!)) / 3;
       const rows = Math.max(1, Math.min(60, Math.ceil(Math.max(Math.hypot(...u), Math.hypot(...v)) / gap)));
       const each = size / ((rows * (rows + 1)) / 2);
       for (let i = 0; i < rows; i++)
@@ -113,7 +117,10 @@ export function shownTurns(m: BakedModel, near = 2): Shown[] {
       for (const q of some) if (!alike(turned(q.p, at, axis, (s / STEPS) * TAU), q.role)) off += q.w;
       differs.push(off / whole);
     }
-    const same = differs.findIndex((d) => d < 0.015);
+    // (The first few degrees hardly differ from where it was: once it has clearly gone, when is it back?)
+    const most = Math.max(...differs);
+    const gone = differs.findIndex((d) => d > most / 2);
+    const same = differs.findIndex((d, i) => i > gone && d < most / 4);
     const swing = turn.swing ?? 0;
     out.push({
       index,
@@ -125,8 +132,9 @@ export function shownTurns(m: BakedModel, near = 2): Shown[] {
         (swing ? Math.abs(swing) : 1) *
         (turn.by === 'hour' ? 1 / 60 : 1),
       area: area / 2,
-      most: Math.max(...differs),
+      most,
       least: Math.min(...differs.slice(5, STEPS - 6)),
+      off: from(middle.map((v) => v / area) as P3) / radius,
       again: same < 0 ? 1 : (same + 1) / STEPS,
     });
   });

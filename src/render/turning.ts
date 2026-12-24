@@ -470,8 +470,9 @@ export class TurnTable {
   }
 
   /**
-   * The clocks where there is no city, `dt` seconds on: a good breeze, and a clock that starts at ten past ten. `still`:
-   * everything as it was made.
+   * The clocks where there is no city, `dt` seconds on: a good breeze from a little to one side of the front, so that a
+   * mill looks forward and a flag is seen from the side; and a clock that starts at ten past ten. `still`: everything
+   * as it was made.
    */
   play(dt: number, still = false): void {
     this.alone += still ? 0 : dt * USUAL;
@@ -479,7 +480,7 @@ export class TurnTable {
       this.alone,
       dt,
       1,
-      Math.PI + 0.3,
+      Math.PI / 2 + 0.25,
       still,
       (TEN_PAST_TEN + this.alone / TICKS_PER_HOUR) % 24,
     );
@@ -495,11 +496,11 @@ export class TurnTable {
     this.uniforms.uTurnClock.value.set(power, wind, hour, way);
   }
 
-  /** How many buildings have something that turns, their rows, and what the table takes (bytes). */
-  stats(): { blocks: number; rows: number; bytes: number } {
+  /** How many buildings have something that turns (and how many are winding down or up), their rows, and its bytes. */
+  stats(): { blocks: number; rows: number; bytes: number; winding: number } {
     let rows = 0;
     for (const b of this.blocks.values()) rows += b.rows;
-    return { blocks: this.blocks.size, rows, bytes: this.rows.byteLength };
+    return { blocks: this.blocks.size, rows, bytes: this.rows.byteLength, winding: this.winding.size };
   }
 }
 

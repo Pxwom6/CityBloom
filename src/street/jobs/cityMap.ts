@@ -18,6 +18,9 @@ const PACE: Record<RoadTypeId, number> = {
 };
 /** A road as full as it can be is driven this much slower (its queues), and how full one is before it is felt at all. */
 const JAM = { slow: 1.1, from: 0.35, full: 1.2 };
+/** How far over the land a road and a pavement are drawn (m; `roadStyle.ts`). */
+const ROAD_UP = 0.2;
+const WALK_UP = 0.34;
 /** Seconds a junction costs, and turning round in the road. */
 const JUNCTION = 1.6;
 const ROUND = 5;
@@ -67,7 +70,7 @@ export class CityMap {
   private closed = new Set<number>();
 
   constructor(readonly world: ClientWorld) {
-    this.shape = new RoadShape(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
+    this.shape = new RoadShape(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z) + ROAD_UP);
     this.refresh();
   }
 
@@ -97,6 +100,17 @@ export class CityMap {
 
   on(x: number, z: number, within = 60): On | null {
     return this.world.net.nearestSegment({ x, z }, within, this.drivable);
+  }
+
+  /** What one stands on at a spot, as it is drawn: a road, the pavement beside it, or the land. */
+  top(x: number, z: number): number {
+    const { world } = this;
+    const on = this.on(x, z, 24);
+    const land = Math.max(0, world.ground.h(x, z));
+    if (!on) return land;
+    const type = ROAD_TYPES[world.netState.segments.get(on.seg)!.type];
+    if (on.d <= type.width / 2) return world.roadHeight(on.seg, on.s, x, z) + ROAD_UP;
+    return on.d <= type.width / 2 + type.sidewalk ? world.roadHeight(on.seg, on.s, x, z) + WALK_UP : land;
   }
 
   // Places --------------------------------------------------------------------------------------------
@@ -338,7 +352,7 @@ export class CityMap {
     legs.forEach((l, i) => (lead = this.pave(raw, l, lead, legs[i + 1])));
     // The last few metres go over to the kerb.
     const end = raw.length - 3;
-    const y = this.world.roadHeight(to.seg, to.s, to.x, to.z);
+    const y = this.world.roadHeight(to.seg, to.s, to.x, to.z) + ROAD_UP;
     if (end < 0 || Math.hypot(raw[end]! - to.x, raw[end + 2]! - to.z) > 0.5) raw.push(to.x, y, to.z);
     return { ...evenly(raw), seconds };
   }

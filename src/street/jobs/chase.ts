@@ -220,11 +220,9 @@ export class Chase implements Job {
 
   step(me: Me, dt: number): void {
     for (const c of this.dropped) c.t += dt;
+    // (Caught in the middle of a hop, he comes down first.)
+    if (this.tagged) return this.fall(dt, 0);
     if (this.result) return;
-    if (this.tagged) {
-      this.fall(dt, 0);
-      return;
-    }
     this.left = Math.max(0, this.left! - dt);
     const t = R.last - this.left;
     const p = this.way.pos;

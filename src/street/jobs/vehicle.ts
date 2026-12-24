@@ -69,7 +69,6 @@ export function goodsShape(what: Goods): BufferGeometry {
     t.block([-0.34, 0, -0.34], [0.34, 0.56, 0.34], '#6fb1e4', 0.05)
       .block([-0.35, 0, -0.07], [0.35, 0.575, 0.07], '#e2574c', 0.02)
       .block([-0.07, 0, -0.35], [0.07, 0.575, 0.35], '#e2574c', 0.02);
-  if (what === 'pizza') return t.build();
   return t.build();
 }
 
@@ -111,7 +110,7 @@ export class Hat {
         m.castShadow = true;
         // (Pizzas in a pile, the rest side by side.)
         if (flat) m.position.set(0, 0.06 + k * 0.18, 0);
-        else m.position.set(k === 2 ? 0.32 : -0.24, 0.06, k === 2 ? 0 : k ? 0.3 : -0.3).multiplyScalar(1);
+        else m.position.set(k === 2 ? 0.32 : -0.24, 0.06, k === 2 ? 0 : k ? 0.3 : -0.3);
         m.rotation.y = k * 0.35;
         if (!flat) m.scale.setScalar(0.85);
         this.load.push(m);

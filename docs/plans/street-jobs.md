@@ -32,4 +32,44 @@ One go is 40 to 100 seconds, ends on a small card (stars, coins, best so far) an
 - **Small towns:** with three houses there are taxi rides between them or to a named street's end, "Nan's cakes" for want of
   a shop, and a fire to put out; a job nobody could do says in the list what the town needs first.
 - **Nobody is hurt.** The robber can't be run over (he is tagged a car's length off), the flames have faces, no weapons.
-- **Names** are first names from `src/data/people.ts`, not claimed to be that home's residents.
+- **Names** are first names of the jobs' own (`words.ts`), not claimed to be that home's residents. A district's name is
+  typed by players, so no job ever says one; street names are the game's own.
+- **The arrows go round a jam** if that is quicker: a road as full as it can be counts as half as fast, at that hour.
+- **The robber has no arrows**: his dropped coins are the trail, and the arrow by the words points at him. A wrong turn
+  costs a coin or two and no more, for he dawdles when he is far ahead.
+- **One car a job.** Giving up leaves the player at the wheel of what they drive, without its hat.
+
+## Where things are
+
+| File | What |
+| --- | --- |
+| `src/street/jobs/types.ts` | a stop, the player as the rules see them, a job, its events, its result |
+| `cityMap.ts` | the roads: kerbs, ways over them (lane, corners, seconds), how high the pavement is; `Follow` |
+| `choose.ts`, `offers.ts` | who wants what, where; who waits by the kerb round the player |
+| `rules.ts`, `arrive.ts` | every number; stopping in the ring |
+| `taxi.ts`, `delivery.ts`, `fire.ts` + `hose.ts`, `chase.ts` | the four |
+| `best.ts` | the purse (`citybloom.streetJobs` in this device's storage), cleaned as it is read |
+| `words.ts`, `icons.ts` | everything said, every picture |
+| `jobs.ts` | the part: runs all of the above each frame |
+| `scene.ts`, `folk.ts`, `vehicle.ts`, `front.ts`, `sound.ts` | what is seen and heard |
+| `pilot.ts` | a plain driver, for the tests and the pictures only |
+| `src/ui/street/JobView.tsx`, `styles/street-jobs.css` | the button, the list, the line, the card |
+
+- **The garage's taxi, fire engine and police car** go in the table at the top of `vehicle.ts` (`RIDES`); one that has a
+  sign or a lamp of its own needs no `Hat` for that job.
+- **Tools:** `npx tsx scripts/dev/streetjobs.ts <save> [seed] [rides]` drives rides and says how long each took of its
+  par; `node scripts/dev/streetjobshot.mjs <out>` plays all four in a browser and takes pictures of each.
+
+## The sounds (`sound.ts`, `jobSound(bus, name, how)`)
+
+Each has a small stand-in made of tones until better ones come; `how` is a count.
+
+`start` a job is taken · `aboard` somebody or something is in · `ouch` a passenger is bumped · `coin` picked up or
+counted out (`how` climbs) · `throw` a parcel flies · `cheer` caught, or a fire out · `hurry` little time left · `boing`
+the scooter hops · `giggle` the robber is cheeky · `hiss` water on a flame (several a second) · `out` a flame goes
+pfft · `siren` nee-naw, twice, on the way to a fire · `done` the card, won · `away` the card, not won · `press` a button.
+
+## Measured
+
+Rides by the plain driver among the town's own traffic (16 each, seconds taken against par): the river save 0.88
+in the middle, Ashton 0.84, a town of 20,000 0.74; one in five over 1.07, 1.77 and 0.81. The slow ones sat in a jam.

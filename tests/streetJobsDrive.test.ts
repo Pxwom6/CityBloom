@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Chase } from '../src/street/jobs/chase';
 import { fareNear } from '../src/street/jobs/choose';
-import { CityMap, Follow } from '../src/street/jobs/cityMap';
+import { CityMap, type Follow } from '../src/street/jobs/cityMap';
+import { after } from '../src/street/jobs/pilot';
 import { RULES } from '../src/street/jobs/rules';
 import { Taxi } from '../src/street/jobs/taxi';
 import { Driver, DT } from './streetDriver';
+import { CityPlace } from '../src/street/cityPlace';
 import { streetTown } from './streetTown';
 
 /**
@@ -68,6 +70,32 @@ describe('driven for real', () => {
       d.done();
     }, 300_000);
 
+  it('whoever waits stands on the pavement as the street has it, and the arrows lie on the road', async () => {
+    const town = await streetTown('Saves/Ashton.citybloom', 3);
+    const map = new CityMap(town.world);
+    const place = new CityPlace(town.city);
+    let seen = 0;
+    for (const b of town.world.buildings.values()) {
+      if (b.id % 5) continue;
+      const s = map.stopAt(b.id);
+      if (!s) continue;
+      place.look(s.px, s.pz);
+      const y = map.top(s.px, s.pz);
+      expect(Math.abs(place.floor(s.px, s.pz, y + 0.6)! - y), `feet at ${s.name}`).toBeLessThan(0.08);
+      const way = map.route(
+        { x: s.x, z: s.z },
+        map.streetStop(s.seg, () => 0.9)!,
+      );
+      const pts = way?.pts ?? [];
+      for (let i = 0; i < Math.min(pts.length, 24); i += 3) {
+        const road = place.floor(pts[i]!, pts[i + 2]!, pts[i + 1]! + 0.6)!;
+        expect(Math.abs(road - pts[i + 1]!), `arrows at ${s.name}`).toBeLessThan(0.2);
+      }
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(20);
+  }, 120_000);
+
   it('a robber hops over the traffic, and somebody who keeps after him tags him', async () => {
     const town = await streetTown('Saves/Town20k.citybloom', 5);
     const map = new CityMap(town.world);
@@ -104,10 +132,7 @@ describe('driven for real', () => {
         const p = job.way.pos;
         if ((ask -= DT) <= 0) {
           ask = 0.4;
-          const on = map.on(p.x, p.z, 20);
-          const spot = on && { ...map.kerb(on.seg, on.s, 1), x: p.x, z: p.z, r: 1 };
-          const way = spot && map.route(d.car, { ...spot, kind: 'street', id: on.seg, name: '' });
-          next = way && new Follow(way);
+          next = after(map, d.car, p);
         }
         d.step(null, next);
         job.step(d.me, DT);

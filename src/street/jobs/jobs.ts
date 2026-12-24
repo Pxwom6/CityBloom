@@ -57,7 +57,7 @@ export class Jobs implements StreetPart {
   readonly hud = { arrow: null as number | null, far: null as number | null };
   clock = 0;
   readonly View: FunctionComponent<{ street: StreetHost }>;
-  private map: CityMap | null = null;
+  map: CityMap | null = null;
   private offers: Offers | null = null;
   private readonly scene: JobScene;
   private readonly bubbles: Bubbles;
@@ -73,7 +73,6 @@ export class Jobs implements StreetPart {
   private readonly people = new Map<string, { who: Someone; seen: number }>();
   private frames = 0;
   private readonly shapes: Partial<Record<'scooter' | 'sack', BufferGeometry>> = {};
-  private boxes: { shape: BufferGeometry; mesh: Mesh }[] = [];
   private turn: { to: P3; t: number } | null = null;
   private hissed = 0;
   private siren = 0;
@@ -81,7 +80,7 @@ export class Jobs implements StreetPart {
 
   constructor(readonly host: StreetHost) {
     const { world } = host.game;
-    this.scene = new JobScene((x, z) => world.ground.h(x, z));
+    this.scene = new JobScene((x, z) => this.map?.top(x, z) ?? world.ground.h(x, z));
     this.bubbles = new Bubbles(this.scene.group);
     host.scene.add(this.scene.group);
     this.purse = readPurse(storage());
@@ -498,8 +497,12 @@ export class Jobs implements StreetPart {
 
   // What is seen --------------------------------------------------------------------------------------
 
+  /** How high the pavement is where somebody stands at a stop (asked for all the time: worked out once). */
+  private readonly heights = new WeakMap<Stop, number>();
   private height(s: Stop): number {
-    return this.host.game.world.ground.h(s.px, s.pz);
+    let y = this.heights.get(s);
+    if (y === undefined) this.heights.set(s, (y = this.ready().map.top(s.px, s.pz)));
+    return y;
   }
   private over(s: Stop): P3 {
     return { x: s.px, y: this.height(s) + 1.9, z: s.pz };
@@ -539,7 +542,7 @@ export class Jobs implements StreetPart {
     const mood: Mood = near ? 'hail' : 'plain';
     who.set(
       s.px,
-      this.height(s) + 0.02,
+      this.height(s),
       s.pz,
       heading,
       {
@@ -551,7 +554,7 @@ export class Jobs implements StreetPart {
 
   private show(dt: number): void {
     const { scene, bubbles, job, host } = this;
-    const { self, game } = host;
+    const { game } = host;
     const still = game.lessMotion;
     const cam = game.renderer.camera.position;
     const far = (p: { x: number; z: number }) => Math.hypot(p.x - cam.x, p.z - cam.z);
@@ -600,7 +603,6 @@ export class Jobs implements StreetPart {
         p.who.dispose();
         this.people.delete(key);
       }
-    void self;
   }
 
   private showRobber(job: Chase): void {
@@ -704,7 +706,6 @@ export class Jobs implements StreetPart {
   private send(shape: BufferGeometry, from: P3, to: P3, long: number, landed: () => void): void {
     const mesh = new Mesh(shape, this.scene.material);
     this.scene.group.add(mesh);
-    this.boxes.push({ shape, mesh });
     let t = 0;
     this.acts.push((dt) => {
       t += dt / long;

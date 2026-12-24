@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import type { Game } from '../game';
+import type { Fire } from './jobs/fire';
 import type { Jobs } from './jobs/jobs';
 import type { JobKind } from './jobs/types';
 import { along, tour, type TourPoint } from './tour';
@@ -73,6 +74,19 @@ export function streetTests(game: Game) {
       };
     },
     takeJob: (kind: JobKind) => jobs()?.start(kind) ?? false,
+    /** The other thumb: the view turned a good part of the way to the first flame still alight. False: they are all out. */
+    aimAtFire() {
+      const s = game.street;
+      const job = jobs()?.job;
+      const flames = job?.kind === 'fire' ? (job as Fire).flames : [];
+      const f = flames.find((o) => o.heat > 0);
+      if (!s || !f) return false;
+      const { position: p } = r.camera;
+      const yaw = Math.atan2(f.z - p.z, f.x - p.x) - s.view.yaw;
+      const pitch = Math.atan2(f.y - p.y, Math.hypot(f.x - p.x, f.z - p.z)) - s.view.pitch;
+      s.controls.look(Math.atan2(Math.sin(yaw), Math.cos(yaw)), pitch);
+      return true;
+    },
     /** Hands on the wheel that follow a job's arrows (a plain, careful driver), until called with false. */
     async pilot(on: boolean) {
       const s = game.street;

@@ -1,8 +1,9 @@
 import type { Mover } from '../../render/roadFlow';
 import { DRIVE, type Pedals, type ToyCar } from '../car';
 import { wrap } from '../body';
-import type { Follow } from './cityMap';
-import type { Stop } from './types';
+import { Chase } from './chase';
+import { Follow, type CityMap } from './cityMap';
+import type { Job, Stop } from './types';
 
 /** How far to the left of the line they keep to get round a queue (m). */
 const PASS = 3.8;
@@ -85,33 +86,55 @@ interface Seat {
   readonly game: { renderer: { traffic: { flow: { movers: readonly Mover[] } } } };
 }
 interface Asks {
-  readonly job: { readonly goals: readonly Stop[] } | null;
+  readonly job: Job | null;
   readonly follow: Follow | null;
+  readonly map: CityMap | null;
+}
+
+/** The way over the roads to somebody who is on them (the robber has no arrows of his own). */
+export function after(
+  map: CityMap,
+  from: { x: number; z: number; heading?: number },
+  p: { x: number; z: number },
+): Follow | null {
+  const on = map.on(p.x, p.z, 20);
+  const spot = on && { ...map.kerb(on.seg, on.s, 1), x: p.x, z: p.z, r: 1 };
+  const way = spot && map.route(from, { ...spot, kind: 'street', id: on.seg, name: '' });
+  return way && new Follow(way);
 }
 
 /** The pilot at the player's own wheel and buttons, a frame at a time: for the browser tests and the pictures. */
 export function hands(s: Seat, jobs: () => Asks | null): (dt: number) => void {
   const pilot = new Pilot();
+  let chase: Follow | null = null;
+  let ask = 0;
   return (dt) => {
     const { stick, pedals } = s.controls;
     const j = jobs();
-    const to = j?.job?.goals[0];
+    const job = j?.job ?? null;
     const car = s.car?.body;
-    if (!car || !to || !j.follow) {
+    if (job instanceof Chase && !job.result && car && j?.map && (ask -= dt) <= 0) {
+      ask = 0.4;
+      chase = after(j.map, car, job.way.pos);
+    } else if (!(job instanceof Chase)) chase = null;
+    const to = job?.goals[0] ?? null;
+    const way = chase ?? (to && j?.follow);
+    if (!car || !way || job?.result) {
       stick.x = 0;
-      pedals.go = pedals.brake = false;
+      pedals.go = false;
+      // (There, or nothing to do: they stop.)
+      pedals.brake = !!car && car.v > 0.5;
       return;
     }
-    const ask = pilot.drive(car, j.follow, to, dt, (left) =>
-      room(car, s.game.renderer.traffic.flow.movers, left),
-    );
+    const over = (left: number) => room(car, s.game.renderer.traffic.flow.movers, left);
+    const want = pilot.drive(car, way, chase ? null : to, dt, over);
     stick.held = true;
     // (A thumb's push is gentle in the middle: the wheel wanted, as a push.)
-    const w = Math.abs(ask.steer);
-    stick.x =
-      w < 0.02 ? 0 : Math.sign(ask.steer) * (DRIVE.dead + (1 - DRIVE.dead) * Math.pow(w, 1 / DRIVE.gentle));
-    pedals.go = ask.go > 0.25;
-    pedals.brake = ask.brake > 0.15;
+    const w = Math.abs(want.steer);
+    const push = DRIVE.dead + (1 - DRIVE.dead) * Math.pow(w, 1 / DRIVE.gentle);
+    stick.x = w < 0.02 ? 0 : Math.sign(want.steer) * push;
+    pedals.go = want.go > 0.25;
+    pedals.brake = want.brake > 0.15;
   };
 }
 

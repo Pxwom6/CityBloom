@@ -461,7 +461,7 @@ class Ring {
       [r - 0.45, r].forEach((d, i) => {
         const x = s.x + Math.cos(a) * d;
         const z = s.z + Math.sin(a) * d;
-        this.at.set([x, ground(x, z) + 0.1, z], (k * 2 + i) * 3);
+        this.at.set([x, ground(x, z) + 0.07, z], (k * 2 + i) * 3);
       });
     }
     this.flat.attributes.position!.needsUpdate = true;

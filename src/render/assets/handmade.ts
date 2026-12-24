@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { SHOW, type Show } from '../../data/showpieces';
+import { LETTERED, SHOW, type Show } from '../../data/showpieces';
 import {
   DRIVEN_GROUPS,
   TRI_FAR,
@@ -470,7 +470,7 @@ function layout(model: BakedModel, o: HandOptions): Copy[] {
     copies.push({
       x: -o.W / 2 + model.w * (k + 0.5),
       z,
-      mirror: o.mirror && flip,
+      mirror: o.mirror && flip && !LETTERED.has(model.id),
       paint,
       unit0: k * model.units.length,
       turn0: k * (model.turns?.length ?? 0),

@@ -36,6 +36,9 @@ const ids = (lists: string[], show: Show) =>
 /** The show each design makes; what isn't here makes none. */
 export const SHOWS: ReadonlyMap<string, Show> = new Map([...ids(CHARACTERS, 1), ...ids(SHOWPIECES, 2)]);
 
+/** Designs with letters on them: no copy of one is mirrored left to right, or its letters would read backwards. */
+export const LETTERED: ReadonlySet<string> = new Set(['R203-2']);
+
 export const SHOW = {
   /** Of a lot's twelve looks, how many are a character’s, and how many a showpiece’s. */
   looks: { 1: 2, 2: 2 } satisfies Record<Show, number>,

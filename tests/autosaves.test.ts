@@ -90,6 +90,7 @@ async function page(
   g.city = opened ? auto.openedCity(o.slot!, opened.meta) : auto.newCity(tick);
   return {
     g,
+    at,
     /** Time passes, and the page is put away (a phone's app switcher). */
     away: async (ticks = 100, people = 0) => {
       at.tick += ticks;
@@ -245,6 +246,26 @@ describe('the number of autosaves', () => {
     await a.away();
     for (let k = 0; k < 8; k++) await (await page(`Empty${k}`, { pop: 0 })).away();
     expect((await saves.listSlots()).filter((s) => !auto.isAutosave(s.slot))).toHaveLength(8);
+  });
+});
+
+describe('a save made by hand', () => {
+  it('stays the moment it was when a battle is watched: the city as it is now goes to the autosave', async () => {
+    const goTo = vi.fn();
+    vi.stubGlobal('location', { pathname: '/', replace: goTo });
+    const a = await page('Warton', { pop: 1519, tick: 7859 });
+    expect(await a.g.saveTo('s1', 'Before the war', true)).toBe(true);
+    // (The battles' own database, beside the saves in this stand-in.)
+    idb.stores.set('battles', {
+      keyPath: 'id',
+      rows: new Map([['raid-1', { id: 'raid-1', townKey: null }]]),
+    });
+    a.at.tick = 36_749;
+    a.at.pop = 1522;
+    await a.g.watchBattle('raid-1');
+    expect((await list()).sort()).toEqual(['Autosave | Warton | 1522', 'Before the war | Warton | 1519']);
+    // And Back to my city opens the city as it was left.
+    expect(goTo).toHaveBeenCalledWith('/?battle=raid-1&back=auto');
   });
 });
 

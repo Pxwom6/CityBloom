@@ -3743,7 +3743,8 @@ export class Game {
   /** Fly the camera to a spot (advisors, notifications), optionally opening a data map. */
   /**
    * Watch a battle fought in a neighbour's town (M35): the city is saved, and the town opens in this
-   * page, read-only, where the battle plays out again. "Back to my city" reopens the save.
+   * page, read-only, where the battle plays out again. "Back to my city" reopens the save, which is the
+   * autosave: the one made by hand is a moment its player kept, and was written over without a word.
    */
   async watchBattle(id: string): Promise<void> {
     // Only when this browser keeps the battle and its town: otherwise there's nothing to show.
@@ -3752,14 +3753,13 @@ export class Game {
       this.toast('That battle’s replay isn’t kept in this browser.', 'info');
       return;
     }
-    const slot = this.slot ?? AUTO;
-    if (!this.readOnly && !(await this.saveTo(slot, undefined, true))) {
+    if (!this.readOnly && !(await this.saveTo(AUTO, 'Autosave', true))) {
       this.toast('The city couldn’t be saved first, so the battle can’t be shown now.', 'bad');
       return;
     }
     if (!this.readOnly) keepOwnName(ownName(this.world));
     goTo(
-      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`,
+      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? AUTO)}`,
     );
   }
 

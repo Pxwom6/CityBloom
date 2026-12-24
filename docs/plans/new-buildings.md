@@ -689,7 +689,8 @@ numbers against the game's, a pinwheel running, paused and asked to be still).
 
 #### Standing still, into the wind, and seen to turn
 
-Pictures, before and after: `docs/screenshots/turning-right/`.
+Pictures: `docs/screenshots/turning-right/` (`before-after.jpg`: three moments before on the left, three after on the right; `town.jpg`: a
+row of turbines, and the great clock before and in a power cut).
 
 **What stands still when** (`src/render/running.ts`), from what the page was told already; the simulation is as it was.
 
@@ -741,9 +742,24 @@ hundredth of its radius (a wheel with cabins to a twentieth: they hang under the
 (`tests/builder/golden.test.ts`). So the marks, the right way round and the head that faces the wind are settings added at the end (`seen`,
 `faces`, `lively`), off unless asked for: the game's own designs ask. `mill_cap` is a new piece.
 
+**What it costs: nothing to be measured.** The same views before and after, two rounds each, back to back (the Mac was busy); the
+page's work a frame, and the whole picture (ms):
+
+| | Town of 20,000, before | after | City of 100,000, before | after |
+| --- | --- | --- | --- | --- |
+| Phone, whole city | 0.25 / 2.33 | 0.26 / 2.35 | 0.36 / 4.93 | 0.34 / 4.91 |
+| Phone, street | 0.24 / 2.48 | 0.22 / 2.42 | 0.29 / 2.84 | 0.28 / 2.86 |
+| High, city | 0.46 / 10.84 | 0.43 / 10.78 | 0.66 / 14.72 | 0.60 / 14.32 |
+| High, street | 0.48 / 12.38 | 0.48 / 12.44 | 0.60 / 11.97 | 0.58 / 11.90 |
+
+As many draw calls, as many blocks where something turns, a table as large. Looking round the city buildings takes 0.2 ms once a
+game hour in both; stopping every machine of the town at once 0.35 ms, and 0.007 ms a frame while they slow.
+
 **Left to do.** The builder's tray still lays a saw, a fan or a pinwheel with those settings off, and has no tile of its own for the
 mill's cap (the ready-made windmill has one); a sail hung on a wall goes round cloth first, as it did. A turbine told to stop in dead calm
-waits, still, for the wind to come back before it winds down. A city building with no houses within 120 m can't tell a local power cut.
+waits, still, for the wind to come back before it winds down. A city building with no houses within 120 m can't tell a local power cut. Windows stay lit in a
+power cut, as they always have, so a clock that stands still there is told by its icon more than by the dark. The lava lamp still moves
+little from a distance.
 
 ### Four more everyday buildings
 

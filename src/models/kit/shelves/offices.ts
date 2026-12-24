@@ -503,7 +503,10 @@ export const officeFloors = piece({
       const side = o.corner !== 'tube' && Math.abs(n[0]) > Math.abs(n[2]);
       glaze(m, f, { ...(o as Look), cols: side ? o.colsSide : o.cols, gap: side ? 0 : o.gap });
     }
-    if (o.lip > 0.2) ledge(m, head, o.h - Math.min(o.lip, o.h), Math.min(o.lip, o.h), o.lipOut, o.lipSkin);
+    // (Piers go up into the ledge, as high as it is: a hair over them, or their ends show through its top in specks.)
+    const proud = o.piers === 'none' ? 0 : 0.02;
+    if (o.lip > 0.2)
+      ledge(m, head, o.h - Math.min(o.lip, o.h), Math.min(o.lip, o.h) + proud, o.lipOut, o.lipSkin);
   },
   host: (o) => between(o.top === 'none' ? (o.h as number) : 999),
 });

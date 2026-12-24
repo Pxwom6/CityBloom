@@ -1007,7 +1007,12 @@ export class RoadTool implements Tool {
         const ground = { x: p.ground.x, z: p.ground.z };
         this.onClick(p, () => {
           const bend = !this.control;
-          if (bend) this.control = ground;
+          if (bend) {
+            // Straight on from the start (or on the grid) where the line shown was; a road near it is no
+            // place for a bend to snap to.
+            const at = this.snap(ground, this.start, this.start);
+            this.control = at.kind === 'angle' || at.kind === 'grid' ? { x: at.x, z: at.z } : ground;
+          }
           // The end joins a road it nearly reaches, arriving from the bend (P1).
           this.cursor = this.snap(ground, null, this.control ?? this.start);
           if (!bend) void this.commit();

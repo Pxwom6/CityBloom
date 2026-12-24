@@ -354,6 +354,27 @@ describe('a free-form road drawn up to a street', () => {
   });
 });
 
+describe('the curve tool', () => {
+  it('puts the bend where its line showed it: straight on from the street it carries on', async () => {
+    const r = rig({ mode: 'curve' });
+    await r.change((sim) => road(sim, [r.spot([0, 100]), r.spot([100, 100])]));
+    await r.hand.click([100, 100]);
+    await r.hand.move([200, 107]);
+    const shown = r.seen.ghost!.pieces[0]!.b;
+    expect(shown.z).toBeCloseTo(r.spot([0, 100]).z, 5);
+    await r.hand.click([200, 107]);
+    await r.hand.click([260, 220]);
+    const cmd = r.seen.sent[0]!;
+    expect(cmd.type === 'buildRoad' && cmd.points[1]).toEqual({ x: shown.x, z: shown.z });
+    // With Alt held it goes exactly where it is put.
+    await r.hand.click([200, 300], { alt: true });
+    await r.hand.click([300, 305], { alt: true });
+    await r.hand.click([400, 400], { alt: true });
+    const loose = r.seen.sent[1]!;
+    expect(loose.type === 'buildRoad' && loose.points[1]).toEqual(r.spot([200, 300]));
+  });
+});
+
 describe('what the hint says', () => {
   it('gives a curve’s metres along the curve, the ones its price is for', async () => {
     const r = rig({ mode: 'curve' });

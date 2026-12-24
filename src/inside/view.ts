@@ -51,8 +51,10 @@ import { THICK } from './shell';
 import { lightAt, type Light, type When } from './sky';
 
 /**
- * A room on the screen: a canvas and a graphics context of its own, as the builder has, given back when the player
- * leaves (the city's picture waits behind it and is drawn once a second). Everything in the room is one mesh, everybody
+ * A room on the screen: a canvas and a graphics context of its own, as the builder has (the city's picture waits
+ * behind it and is drawn once a second). All rooms share the one: a browser keeps some sixteen contexts at the most and
+ * Safari counts those already closed, so a new one for each door would end in the city's own being taken. When the
+ * player leaves, everything in it is given back but the compiled shaders. Everything in the room is one mesh, everybody
  * in it another; what moves is moved by a small table the graphics chip looks up (`uMoves`), so a room full of
  * things that turn, swing and light up is still a handful of draw calls.
  */
@@ -213,7 +215,31 @@ export interface ViewOptions {
   shadowSize?: number;
 }
 
+/** The one there is, while nobody is in a room. */
+let resting: RoomView | null = null;
+
 export class RoomView {
+  /** The rooms' one view: the last door's, or a new one. Throws where the browser has no picture left to give. */
+  static borrow(opts: ViewOptions): RoomView {
+    const had = resting;
+    resting = null;
+    if (had && !had.renderer.getContext().isContextLost()) {
+      had.setOptions(opts);
+      return had;
+    }
+    // (A phone takes the context of a page that has been away for long.)
+    had?.dispose();
+    return new RoomView(document.createElement('canvas'), opts);
+  }
+  /** The player has gone out: the memory goes back, and the canvas waits for the next door. */
+  static giveBack(view: RoomView): void {
+    view.empty();
+    view.canvas.remove();
+    view.resize(1, 1, { x: 0, y: 0, w: 1, h: 1 });
+    view.stats.frames = 0;
+    resting = view;
+  }
+
   private renderer: WebGLRenderer;
   private scene = new Scene();
   readonly camera = new PerspectiveCamera(FOV, 1, 0.5, 120);
@@ -276,19 +302,14 @@ export class RoomView {
       alpha: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(opts.pixelRatio);
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
-    this.renderer.shadowMap.enabled = opts.shadows;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.info.autoReset = false;
-    const side = opts.shadowSize ?? 1024;
     for (const [l, bias, radius] of [
       [this.key, -0.0012, 5],
       [this.sun, -0.0014, 2],
     ] as const) {
-      l.castShadow = opts.shadows;
-      l.shadow.mapSize.set(side, side);
       l.shadow.bias = bias;
       l.shadow.normalBias = 0.03;
       l.shadow.radius = radius;
@@ -373,6 +394,20 @@ export class RoomView {
     this.back.frustumCulled = false;
     this.back.renderOrder = -10;
     this.scene.add(this.back);
+    this.setOptions(opts);
+  }
+
+  private setOptions(opts: ViewOptions): void {
+    this.renderer.setPixelRatio(opts.pixelRatio);
+    if (this.renderer.shadowMap.enabled !== opts.shadows) {
+      this.renderer.shadowMap.enabled = opts.shadows;
+      for (const m of [this.solid, this.clear, this.people]) m.needsUpdate = true;
+    }
+    const side = opts.shadowSize ?? 1024;
+    for (const l of [this.key, this.sun]) {
+      l.castShadow = opts.shadows;
+      l.shadow.mapSize.set(side, side);
+    }
   }
 
   // ---- what is shown
@@ -690,8 +725,8 @@ export class RoomView {
 
   resize(width: number, height: number, free: Rect): void {
     if (width !== this.width || height !== this.height) {
-      this.width = Math.max(2, width);
-      this.height = Math.max(2, height);
+      this.width = Math.max(1, width);
+      this.height = Math.max(1, height);
       this.renderer.setSize(this.width, this.height, false);
     }
     this.free = free;
@@ -990,15 +1025,31 @@ export class RoomView {
     return of(this.body) + of(this.glass) + of(this.crowd);
   }
 
-  dispose(): void {
+  /** What it holds on the graphics chip: the same number of each after twenty rooms as after one. */
+  held(): { geometries: number; textures: number } {
+    const { geometries, textures } = this.renderer.info.memory;
+    return { geometries, textures };
+  }
+
+  private empty(): void {
     this.clearRoom();
+    this.toys = [];
+    for (const m of [this.solid, this.clear, this.people, this.depth, this.peopleDepth, this.paneMaterial])
+      if (m.uniforms.uMoves) m.uniforms.uMoves.value = null;
+    this.shade.dispose();
+    for (const l of [this.key, this.sun]) {
+      l.shadow.map?.dispose();
+      l.shadow.map = null;
+    }
+    this.renderer.renderLists.dispose();
+  }
+
+  dispose(): void {
+    this.empty();
     for (const m of [this.solid, this.clear, this.people, this.depth, this.peopleDepth]) m.dispose();
     for (const m of [this.paneMaterial, this.backMaterial, this.haloMaterial]) m.dispose();
     this.back.geometry.dispose();
-    this.shade.dispose();
-    this.key.shadow.map?.dispose();
-    this.sun.shadow.map?.dispose();
     this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();
   }
 }

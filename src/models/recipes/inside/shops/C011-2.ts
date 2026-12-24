@@ -1,4 +1,4 @@
-import { flatOutline, steam } from '../../../kit/shelves/insideHome';
+import { candle, flatOutline, steam } from '../../../kit/shelves/insideHome';
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import { outline } from '../../../../inside/plan';
 import type { RoomRecipe } from '../../../../inside/recipe';
@@ -197,6 +197,7 @@ export const table = piece({
         m.part('coffee', (t) => drum(t, 0, 0, 0.055, 0.062, 0.06, 12, 0), shiny);
         steam(m, 0, 0.1, 0, 1, 'snow', 0.8);
       });
+    candle(m, 0, 0.7, -0.24, 0.2, 0.75);
   },
 });
 
@@ -242,7 +243,7 @@ export const spoonLamp = piece({
             shiny,
           );
           m.part('bulb', (t) => ball(t, 0, -0.03, 0, 0.1, 1, 10, 6), { glow: 1 });
-          m.lamp([0, -0.15, 0], 'bulb', 0.9, 4.5);
+          m.lamp([0, -0.15, 0], 'amber', 1.15, 4.5);
         },
       ),
     );

@@ -2865,7 +2865,7 @@ export function fire(m: RoomMaker, x: number, y: number, z: number, on: boolean,
   });
 }
 
-export function candle(m: RoomMaker, x: number, y: number, z: number, h: number): void {
+export function candle(m: RoomMaker, x: number, y: number, z: number, h: number, power = 0.3): void {
   m.part('brass', (t) => drum(t, x, z, y, y + 0.015, 0.05, 10, 0.004), { gloss: 1 });
   m.part('cream2', (t) => drum(t, x, z, y + 0.012, y + h, 0.022, 8, 0.005));
   m.toy({ name: 'candle', sound: 'match', dusk: true }, () => {
@@ -2875,7 +2875,7 @@ export function candle(m: RoomMaker, x: number, y: number, z: number, h: number)
         casts: false,
       }),
     );
-    m.lamp([x, y + h + 0.05, z], 'flame', 0.3, 2);
+    m.lamp([x, y + h + 0.05, z], 'flame', power, 1.4 + 2 * power);
   });
 }
 

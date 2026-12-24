@@ -82,6 +82,9 @@ export function lightAt(w: When): Light {
     night,
   );
 
+  /** The quarter of an hour between the two, which is neither a paler day nor a brighter night. */
+  const dusk = 4 * night * day * 0.8 * (1 - dull * 0.6);
+
   const dayBack: [RGB, RGB] = [
     mix(hex(0xcfe6f2), hex(0xf6c9a4), gold),
     mix(hex(0xf7eedd), hex(0xf9dcc0), gold),
@@ -89,14 +92,14 @@ export function lightAt(w: When): Light {
   const nightBack: [RGB, RGB] = [hex(0x171a38), hex(0x2c2c55)];
   const greyBack: [RGB, RGB] = [hex(0xc3ced8), hex(0xe4e4df)];
   const back: [RGB, RGB] = [
-    mix(mix(dayBack[0], greyBack[0], dull * 0.7), nightBack[0], night),
-    mix(mix(dayBack[1], greyBack[1], dull * 0.7), nightBack[1], night),
+    mix(mix(mix(dayBack[0], greyBack[0], dull * 0.7), nightBack[0], night), hex(0x5f5f9e), dusk),
+    mix(mix(mix(dayBack[1], greyBack[1], dull * 0.7), nightBack[1], night), hex(0xe3a596), dusk),
   ];
   const daySky: [RGB, RGB] = [hex(0x6db7ee), mix(hex(0xd3ecfa), hex(0xffbf86), gold)];
   const greySky: [RGB, RGB] = [hex(0x9fb0bf), hex(0xd3dade)];
   const sky: [RGB, RGB] = [
-    mix(mix(daySky[0], greySky[0], dull), hex(0x10163a), night),
-    mix(mix(daySky[1], greySky[1], dull), hex(0x2f3a73), night),
+    mix(mix(mix(daySky[0], greySky[0], dull), hex(0x10163a), night), hex(0x4c589f), dusk),
+    mix(mix(mix(daySky[1], greySky[1], dull), hex(0x2f3a73), night), hex(0xf0a78e), dusk),
   ];
   return {
     night,

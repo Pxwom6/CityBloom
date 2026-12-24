@@ -201,7 +201,9 @@ test.describe('on an iPhone held sideways', () => {
       await expect.poll(async () => (await room(page))?.design, { timeout: 60_000 }).toBe(design);
       const r = await inside(page);
       seen.push(`${design} ${r.own}`);
-      expect(r.view.tris, design).toBeLessThan(45_000);
+      // (Drawn twice, once for its shadows: a room of 26,000 at the most, and some 3,000 for everybody in it. A quiet
+      // street is ten times that.)
+      expect(r.view.tris, design).toBeLessThan(110_000);
       expect(r.view.calls, design).toBeLessThan(14);
       await page.getByTestId('inside-out').tap();
       await expect(page.getByTestId('inside')).toHaveCount(0);
@@ -283,7 +285,7 @@ test('twenty doors one after another: every room gives its memory back', async (
   page.on('console', (m) => said.push(m.text()));
   await settings(page, { reportsNotice: true, shadows: false });
   await page.goto('./?room=R001&hour=11');
-  await inside(page);
+  const first = (await inside(page)).view.held;
   let most = 0;
   for (let k = 0; k < 20; k++) {
     await page.evaluate(() => window.__game!.comeOut());
@@ -295,6 +297,11 @@ test('twenty doors one after another: every room gives its memory back', async (
       .toBeGreaterThan(1);
     most = Math.max(most, (await room(page))!.view.bytes);
   }
+  // Back at the first door: as much is held as the first time, and nothing of the twenty in between.
+  await page.evaluate(() => window.__game!.comeOut());
+  await expect(page.getByTestId('inside')).toHaveCount(0);
+  await page.evaluate(() => window.__game!.goInside({ design: 'R001', when: { hour: 11 } }));
+  expect((await inside(page)).view.held).toEqual(first);
   // (A browser keeps sixteen pictures at the most, and drops the oldest, which is the city's, for a seventeenth.)
   expect(said.filter((t) => /context/i.test(t) && /too many|lost/i.test(t))).toEqual([]);
   // (Its shapes: a few megabytes, where a street has a hundred.)

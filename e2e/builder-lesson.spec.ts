@@ -96,7 +96,13 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
           [-40, 0, 40].map((dx) => [c.x + dx, c.z + dz] as [number, number]),
         );
       });
-      await f.tap(await holdForSpot(page, f, spots, 'the house'));
+      const spot = await holdForSpot(page, f, spots, 'the house');
+      // (On a page that draws slowly a tap sent to it lasts past half a second, which is a long press: tapped again.)
+      const question = page.getByTestId('tool-question');
+      await expect(async () => {
+        if (!(await question.isVisible())) await f.tap(spot);
+        await expect(question).toBeVisible({ timeout: 5000 });
+      }).toPass({ timeout: 60_000 });
       await answerTap(page);
       await step('lessonDone');
       await expect(page.getByTestId('tutorial')).toContainText('3D file');

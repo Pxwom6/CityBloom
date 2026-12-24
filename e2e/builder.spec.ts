@@ -340,6 +340,7 @@ test('a building goes to a friend as a link or a code, looked at first and kept 
   expect(code).toMatch(/^CB1[0-9A-Za-z]{60,240}$/);
   const sent = (await builder(page))!.recipe;
   errs.check();
+  await mine.close();
 
   // The friend's phone, by the link: it stands there, and there is nothing of it anywhere until they keep it.
   const theirs = await newContext(browser, phone('iPhone 13', 'portrait'));

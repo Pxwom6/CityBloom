@@ -56,8 +56,8 @@ export function DistrictsPanel() {
         {!list.length && (
           <p class="muted" data-testid="districts-empty">
             Paint a district with the district tool{touchScreen() ? '' : ' (I)'}: it takes the neighbourhood's
-            name, which you can change here. A district can have its own policies, and data maps can show it
-            alone.
+            name, which you can change here. A district can have its own colours and policies, and data maps can
+            show it alone.
           </p>
         )}
         {list.length > 0 && (

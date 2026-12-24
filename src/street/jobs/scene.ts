@@ -233,7 +233,7 @@ export class JobScene {
     const ball = () => new IcosahedronGeometry(0.5, 1);
     this.drops = new Many(
       ball(),
-      new MeshBasicMaterial({ color: '#9fdcff', transparent: true, opacity: 0.86 }),
+      new MeshBasicMaterial({ color: '#b9e6ff', transparent: true, opacity: 0.9 }),
       90,
       'water',
     );
@@ -340,9 +340,9 @@ export class JobScene {
       const tall = size * (1 + Math.sin(t * 1.7) * 0.09);
       m4.compose(
         v1.set(
-          f.x + f.nx * 0.35 + shiver,
+          f.x + f.nx * 0.6 + shiver,
           f.y - 0.45 + Math.abs(Math.sin(t * 0.5)) * 0.12,
-          f.z + f.nz * 0.35 + shiver,
+          f.z + f.nz * 0.6 + shiver,
         ),
         q.multiply(q2),
         v2.set(size * (2 - tall / size), tall, size * (2 - tall / size)),
@@ -356,7 +356,7 @@ export class JobScene {
   water(from: P3 | null, to: P3 | null, time: number): void {
     this.drops.begin();
     if (from && to) {
-      const n = 46;
+      const n = 54;
       const at = { x: 0, y: 0, z: 0 };
       for (let k = 0; k < n; k++) {
         const f = (k / n + time * 1.9) % 1;
@@ -366,7 +366,7 @@ export class JobScene {
         m4.compose(
           v1.set(at.x + Math.cos(a) * loose, at.y + Math.sin(a * 1.7) * loose, at.z + Math.sin(a) * loose),
           q.identity(),
-          v2.setScalar(0.17 + f * 0.2),
+          v2.setScalar(0.24 + f * 0.26),
         );
         this.drops.put(m4);
       }

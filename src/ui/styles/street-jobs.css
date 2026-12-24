@@ -44,8 +44,15 @@
   transform: translateY(2px);
   box-shadow: 0 1px 0 rgba(40, 52, 66, 0.28);
 }
-.jobs-word {
-  color: var(--color-text-muted);
+.jobs-purse {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-purse svg {
+  width: 1.35rem;
+  height: 1.35rem;
 }
 /* Nobody has taken a job yet: the coin hops now and then. */
 .jobs-open[data-new] svg {
@@ -446,8 +453,8 @@
   .street-view[data-job] .street-said {
     margin-top: 2.6rem;
   }
-  .jobs-word {
-    display: none;
+  .jobs-open {
+    padding: 0 var(--space-3);
   }
 }
 @media (prefers-reduced-motion: reduce) {

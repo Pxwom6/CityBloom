@@ -16,6 +16,7 @@ import { sack, scooter, Someone, type Mood, type Role } from './folk';
 import { aim, type P3 } from './hose';
 import { TINT, type IconName } from './icons';
 import { Offers, type Waiting } from './offers';
+import { queued } from './queue';
 import { RULES } from './rules';
 import { Bubbles, JobScene } from './scene';
 import { jobSound, type JobSound } from './sound';
@@ -119,6 +120,7 @@ export class Jobs implements StreetPart {
     return {
       ...{ x: self.x, z: self.z, heading: self.heading, speed: self.speed, driving },
       ...{ bump: driving ? car.body.bumped : 0, rough: driving && car.body.rough },
+      held: driving && queued(car.body, this.host.game.renderer.traffic.flow.movers),
     };
   }
 
@@ -190,7 +192,10 @@ export class Jobs implements StreetPart {
     this.to = null;
     this.turn = null;
     this.dropHat();
-    this.rider?.dispose();
+    if (this.rider) {
+      this.loose.delete(this.rider);
+      this.rider.dispose();
+    }
     this.rider = null;
   }
 
@@ -547,10 +552,12 @@ export class Jobs implements StreetPart {
     return p.who;
   }
 
+  private readonly loose = new Set<Someone>();
   /** Taken off the pavement for a part of their own: they stand there no more. */
   private borrow(key: string, role: Role): Someone {
     const who = this.someone(key, role);
     this.people.delete(key);
+    this.loose.add(who);
     return who;
   }
 
@@ -706,7 +713,7 @@ export class Jobs implements StreetPart {
     const side = game.settings.leftHanded ? -1 : 1;
     const x = self.x + Math.cos(yaw) * on - Math.sin(yaw) * over * side;
     const z = self.z + Math.sin(yaw) * on + Math.cos(yaw) * over * side;
-    const y = host.place.floor(x, z, self.y + 1.6) ?? p.y;
+    const y = host.place.floor(x, z, self.y + 0.7) ?? p.y;
     const left = new Mesh((this.shapes.scooter ??= scooter()), scene.material);
     left.scale.setScalar(1.18);
     left.position.set(p.x, p.y + 0.12, p.z);
@@ -809,6 +816,7 @@ export class Jobs implements StreetPart {
   private shrink(who: Someone, t: number, last: number): boolean {
     who.group.scale.setScalar(Math.max(0.01, Math.min(1, (last - t) / 0.3)));
     if (t < last) return true;
+    this.loose.delete(who);
     who.dispose();
     return false;
   }
@@ -927,6 +935,7 @@ export class Jobs implements StreetPart {
     this.dropHat();
     this.rider?.dispose();
     for (const p of this.people.values()) p.who.dispose();
+    for (const who of this.loose) who.dispose();
     for (const g of [...Object.values(this.shapes), ...this.goods.values()]) g.dispose();
     this.bubbles.dispose();
     this.scene.dispose();

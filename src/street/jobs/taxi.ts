@@ -74,7 +74,7 @@ export class Taxi implements Job {
       this.say(pick(TAXI.hop, this.roll).replace('{place}', where(this.to)));
       return;
     }
-    this.took += dt;
+    if (!me.held) this.took += dt;
     this.quiet -= dt;
     if (me.bump > 1.5) {
       this.smile = Math.max(0, this.smile - Math.min(R.most, me.bump * R.bump));

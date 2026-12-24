@@ -3,6 +3,7 @@ import { DRIVE, type Pedals, type ToyCar } from '../car';
 import { wrap } from '../body';
 import { Chase } from './chase';
 import { Follow, type CityMap } from './cityMap';
+import { room } from './queue';
 import type { Job, Stop } from './types';
 
 /** How far to the left of the line they keep to get round a queue (m). */
@@ -152,20 +153,4 @@ export function hands(s: Seat, jobs: () => Asks | null): (dt: number) => void {
     pedals.go = want.go > 0.25;
     pedals.brake = want.brake > 0.15;
   };
-}
-
-/** How far it is to the tail of whatever drives ahead of a car (m), `left` metres to the left of straight on. */
-export function room(car: ToyCar, movers: readonly Mover[], left = 0): number {
-  const c = Math.cos(car.heading);
-  const s = Math.sin(car.heading);
-  let near = Infinity;
-  for (const m of movers) {
-    const dx = m.x - car.x;
-    const dz = m.z - car.z;
-    if (m.gone || m.size < 0.6 || Math.abs(dx) > 45 || Math.abs(dz) > 45) continue;
-    const ahead = dx * c + dz * s;
-    if (ahead > 0 && Math.abs(dz * c - dx * s + left) < 1.9)
-      near = Math.min(near, ahead - m.half - car.size.half);
-  }
-  return near;
 }

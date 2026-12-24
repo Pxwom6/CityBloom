@@ -38,7 +38,7 @@ export function JobView({ jobs }: { jobs: Jobs }) {
       if (now === was) return;
       was = now;
       // (The street's sign and its words keep clear of the line.)
-      view.toggleAttribute('data-job', !!jobs.job && !jobs.card);
+      view.toggleAttribute('data-job', !!jobs.job);
       render(<Layer jobs={jobs} redraw={draw} />, layer);
     };
     draw();
@@ -137,9 +137,14 @@ function Layer({ jobs, redraw }: { jobs: Jobs; redraw: () => void }) {
           aria-expanded={listOpen}
           onClick={act(() => jobs.toggleList())}
         >
-          <Pic of="coin" />
-          <span>{purse.coins ? purse.coins.toLocaleString('en-GB') : 'Jobs'}</span>
-          {purse.coins > 0 && <span class="jobs-word">Jobs</span>}
+          {!purse.coins && <Pic of="coin" />}
+          <span>Jobs</span>
+          {purse.coins > 0 && (
+            <span class="jobs-purse" aria-label={`${purse.coins} coins`}>
+              <Pic of="coin" />
+              {purse.coins.toLocaleString('en-GB')}
+            </span>
+          )}
           <kbd>J</kbd>
         </button>
       )}

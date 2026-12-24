@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Chase } from '../src/street/jobs/chase';
-import { fareNear } from '../src/street/jobs/choose';
+import { Delivery } from '../src/street/jobs/delivery';
+import { fareNear, shopNear } from '../src/street/jobs/choose';
 import { CityMap, type Follow } from '../src/street/jobs/cityMap';
 import { after } from '../src/street/jobs/pilot';
 import { RULES } from '../src/street/jobs/rules';
@@ -45,18 +46,22 @@ describe('driven for real', () => {
         const job = Taxi.make(map, fare, lately, roll)!;
         lately.add(fare.id).add(job.to.id);
         let bumps = 0;
-        let took = 0;
         for (let t = 0; t < 240 && !job.result; t += DT) {
           d.step(job.goals[0]!);
           if (d.me.bump > 1.5) bumps++;
           job.step(d.me, DT);
-          if (job.aboard) took += DT;
         }
         expect(
           job.result,
           `ride ${n} to ${job.to.name}, now at ${d.car.x.toFixed(0)},${d.car.z.toFixed(0)}`,
         ).not.toBeNull();
-        rows.push({ par: job.of / RULES.taxi.slack, took, coins: job.result!.coins, bumps });
+        // (By the job's own clock, which waits in a queue.)
+        rows.push({
+          par: job.of / RULES.taxi.slack,
+          took: job.of - job.left!,
+          coins: job.result!.coins,
+          bumps,
+        });
       }
       console.log(
         file,
@@ -64,11 +69,47 @@ describe('driven for real', () => {
       );
       const share = rows.map((r) => r.took / r.par).sort((a, b) => a - b);
       // Half the rides inside par or near it, and none so late that nothing is left of the tip but bad luck.
-      expect(share[3]).toBeLessThan(1.25);
+      expect(share[3]).toBeLessThan(1.15);
       expect(share[3]).toBeGreaterThan(0.45);
       expect(rows.reduce((a, r) => a + r.coins, 0) / rows.length).toBeGreaterThan(65);
       d.done();
     }, 300_000);
+
+  it('a round of deliveries is a race a careful driver wins, but not with half the time to spare', async () => {
+    const town = await streetTown('Saves/Town20k.citybloom', 4);
+    const map = new CityMap(town.world);
+    const roll = dice(4);
+    for (let k = 0; k < 400; k++) town.step(1);
+    const all = [...town.world.buildings.values()];
+    const mean = (of: (b: (typeof all)[number]) => number) => all.reduce((n, b) => n + of(b), 0) / all.length;
+    const at = map.on(
+      mean((b) => b.x),
+      mean((b) => b.z),
+      400,
+    )!;
+    const start = map.kerb(at.seg, at.s, 1);
+    const d = new Driver(town, map, { x: start.x, z: start.z, heading: start.faces + Math.PI / 2 });
+    const used: number[] = [];
+    const lately = new Set<number>();
+    for (let n = 0; n < 6; n++) {
+      const shop = shopNear(map, d.car.x, d.car.z, lately, roll)!;
+      const job = Delivery.make(map, shop.stop, shop.goods, roll)!;
+      lately.add(shop.stop.id);
+      for (let t = 0; t < 300 && !job.result; t += DT) {
+        d.step(job.goals[0]!);
+        job.step(d.me, DT);
+        if (job.inReach(d.me)) job.throwTo(d.me);
+      }
+      expect(job.result, `round ${n}`).not.toBeNull();
+      used.push(1 - job.left! / job.of);
+    }
+    d.done();
+    console.log(used.map((u) => u.toFixed(2)).join('  '));
+    used.sort((a, b) => a - b);
+    expect(used[3]).toBeGreaterThan(0.38);
+    expect(used[3]).toBeLessThan(0.8);
+    expect(used.filter((u) => u < 1).length).toBeGreaterThanOrEqual(5);
+  }, 300_000);
 
   it('whoever waits stands on the pavement as the street has it, and the arrows lie on the road', async () => {
     const town = await streetTown('Saves/Ashton.citybloom', 3);

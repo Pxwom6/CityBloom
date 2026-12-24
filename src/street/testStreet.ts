@@ -73,6 +73,25 @@ export function streetTests(game: Game) {
         waiting: j.waiting.map((o) => ({ kind: o.kind, stop: { ...o.stop } })),
       };
     },
+    /** What the jobs take of a frame, over the next `n` of them (ms: the mean, the 95th percentile and the longest). */
+    timeJobs(n = 240): Promise<{ mean: number; p95: number; max: number } | null> {
+      const j = jobs();
+      if (!j) return Promise.resolve(null);
+      const own = j.frame.bind(j);
+      const took: number[] = [];
+      return new Promise((resolve) => {
+        j.frame = (dt) => {
+          const t = performance.now();
+          own(dt);
+          took.push(performance.now() - t);
+          if (took.length < n) return;
+          j.frame = own;
+          const by = [...took].sort((a, b) => a - b);
+          const mean = took.reduce((a, b) => a + b, 0) / n;
+          resolve({ mean, p95: by[Math.floor(n * 0.95)]!, max: by[n - 1]! });
+        };
+      });
+    },
     takeJob: (kind: JobKind) => jobs()?.start(kind) ?? false,
     /** The other thumb: the view turned a good part of the way to the first flame still alight. False: they are all out. */
     aimAtFire() {

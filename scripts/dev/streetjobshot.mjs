@@ -133,6 +133,10 @@ try {
     await shot(`${kind}-start`);
     await pilot(true);
   };
+  if (only.includes('idle')) {
+    const ms = await page.evaluate(() => window.__game.street.timeJobs());
+    console.log('waiting, ms:', ms.mean.toFixed(3), 'p95', ms.p95.toFixed(2), 'max', ms.max.toFixed(1));
+  }
   if (only.includes('taxi')) {
     await take('taxi');
     await until(() => /to /.test(window.__game.street.jobs().line));
@@ -140,6 +144,8 @@ try {
     await shot('taxi-hop');
     await wait(1800);
     await shot('taxi-ride');
+    const ms = await page.evaluate(() => window.__game.street.timeJobs());
+    console.log('a frame of it, ms:', ms.mean.toFixed(3), 'p95', ms.p95.toFixed(2), 'max', ms.max.toFixed(1));
     await until(() => (window.__game.street.jobs().way?.left ?? 0) < 45);
     await shot('taxi-near');
     await until(() => !!window.__game.street.jobs().result);
@@ -196,9 +202,6 @@ try {
       if ((await jobs()).result) break;
       await shot(`chase-${k}`);
     }
-    await until(
-      () => !!window.__game.street.jobs().result || /robber/.test(window.__game.street.jobs().line) === false,
-    );
     await until(() => !!window.__game.street.jobs().result);
     await wait(500);
     await shot('chase-caught');

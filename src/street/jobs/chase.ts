@@ -223,8 +223,8 @@ export class Chase implements Job {
     // (Caught in the middle of a hop, he comes down first.)
     if (this.tagged) return this.fall(dt, 0);
     if (this.result) return;
-    this.left = Math.max(0, this.left! - dt);
-    const t = R.last - this.left;
+    if (!me.held) this.left = Math.max(0, this.left! - dt);
+    const t = R.last - this.left!;
     const p = this.way.pos;
     const d = (this.near = Math.hypot(me.x - p.x, me.z - p.z));
     this.speed += (this.pace(d, t, me.driving) - this.speed) * (1 - Math.exp(-dt / 0.5));
@@ -251,12 +251,12 @@ export class Chase implements Job {
       this.quiet = 7 + this.roll() * 6;
       this.events.push({ what: 'cheeky' }, { what: 'say', words: pick(CHASE.cheeky, this.roll) });
     }
-    if (!this.hurried && this.left < 12) {
+    if (!this.hurried && this.left! < 12) {
       this.hurried = true;
       this.events.push({ what: 'hurry' });
     }
     if (d < (me.driving ? R.tag : R.onFoot)) this.tag();
-    else if (this.left <= 0) this.away();
+    else if (this.left! <= 0) this.away();
   }
 
   /** Over whatever stands in the road: the scooter has a good spring in it. */

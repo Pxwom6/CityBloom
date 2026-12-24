@@ -2,7 +2,8 @@ import type { Stranger } from '../src/render/roadFlow';
 import { ToyCar } from '../src/street/car';
 import { CityPlace } from '../src/street/cityPlace';
 import { Follow, type CityMap } from '../src/street/jobs/cityMap';
-import { Pilot, room } from '../src/street/jobs/pilot';
+import { Pilot } from '../src/street/jobs/pilot';
+import { queued, room } from '../src/street/jobs/queue';
 import type { Me, Stop } from '../src/street/jobs/types';
 import type { StreetTown } from './streetTown';
 
@@ -32,7 +33,16 @@ export class Driver {
 
   get me(): Me {
     const { x, z, heading, v, bumped, rough } = this.car;
-    return { x, z, heading, speed: v, driving: true, bump: bumped, rough };
+    return {
+      x,
+      z,
+      heading,
+      speed: v,
+      driving: true,
+      bump: bumped,
+      rough,
+      held: queued(this.car, this.town.flow.movers),
+    };
   }
 
   /** How far it is to the tail of whatever is ahead in the way (m). */

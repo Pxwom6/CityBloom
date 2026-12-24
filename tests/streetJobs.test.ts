@@ -350,9 +350,11 @@ for (const file of ['Saves/Ashton.citybloom', 'Saves/Town20k.citybloom', 'Saves/
     });
   });
 
+/** Six flames up a front, for want of a picture of it. */
+const perch = (s: Stop): Flame[] =>
+  [0, 1, 2, 3, 4, 5].map((k) => ({ x: s.px, y: 2 + k, z: s.pz, heat: 1, nx: 1, nz: 0 }));
+
 describe('a real fire and a pretend one', () => {
-  const perch = (s: Stop): Flame[] =>
-    [0, 1, 2, 3, 4, 5].map((k) => ({ x: s.px, y: 2 + k, z: s.pz, heat: 1, nx: 1, nz: 0 }));
   const hose = (job: Fire, m: Me) => {
     m.driving = !job.hosing;
     if (job.spraying) job.soak(job.flames.findIndex((f) => f.heat > 0));
@@ -566,6 +568,34 @@ describe('a paused city', () => {
     for (let k = 0; k < 50; k++) idle.step(me(idle.fare), 0);
     expect(idle.left).toBe(left);
     expect(checksum(t.sim)).toBe(before);
+  });
+});
+
+describe('a queue', () => {
+  it('stops the clock of all four while they stand behind somebody, and lets it go on after', () => {
+    const { world, map } = open('Saves/Ashton.citybloom');
+    const at = middle(world);
+    const roll = dice(8);
+    const taxi = Taxi.make(map, fareNear(map, at.x, at.z, NONE, roll)!, NONE, roll)!;
+    const shop = shopNear(map, at.x, at.z, NONE, roll)!;
+    const round = Delivery.make(map, shop.stop, shop.goods, roll)!;
+    const fire = Fire.make(map, me(at), NONE, roll, perch)!;
+    const robber = Chase.make(map, me(at), NONE, roll)!;
+    for (let k = 0; k < 10; k++) {
+      taxi.step(me(taxi.fare), 0.1);
+      round.step(me(shop.stop), 0.1);
+    }
+    // (Out in the fields, where nothing else happens to them.)
+    const off = { x: at.x + 900, z: at.z };
+    for (const job of [taxi, round, fire, robber]) {
+      job.step(me(off), 0.1);
+      const left = job.left!;
+      expect(left, job.kind).toBeGreaterThan(5);
+      for (let k = 0; k < 50; k++) job.step({ ...me(off), held: true }, 0.1);
+      expect(job.left, job.kind).toBe(left);
+      job.step(me(off), 1);
+      expect(job.left, job.kind).toBeCloseTo(left - 1, 5);
+    }
   });
 });
 

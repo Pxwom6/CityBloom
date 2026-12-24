@@ -36,6 +36,8 @@ export interface Me {
   /** How hard they bumped into something this frame (0: they didn't), and whether they are off the road. */
   bump: number;
   rough: boolean;
+  /** Stuck behind somebody: no clock runs. */
+  held?: boolean;
 }
 
 /** Something that has just happened, for the sounds, the words over the view and the figures. */

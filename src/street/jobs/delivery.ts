@@ -92,7 +92,7 @@ export class Delivery implements Job {
       if (there) this.load(me);
       return;
     }
-    this.left = Math.max(0, this.left! - dt);
+    if (!me.held) this.left = Math.max(0, this.left! - dt);
     // (Stopped at the door without a throw: handed over, as anybody would.)
     if (there && this.throwTo(me)) return;
     if (this.result) return;
@@ -100,11 +100,11 @@ export class Delivery implements Job {
       this.ask = AGAIN;
       this.order(me);
     }
-    if (!this.hurried && this.left < 8) {
+    if (!this.hurried && this.left! < 8) {
       this.hurried = true;
       this.events.push({ what: 'hurry' });
     }
-    if (this.left <= 0) this.finish();
+    if (this.left! <= 0) this.finish();
   }
 
   /** The nearest over the roads first; the one the arrows lead to stays unless another is a good deal nearer. */
@@ -129,7 +129,7 @@ export class Delivery implements Job {
     });
   }
 
-  /** As long as the whole round takes a careful driver, and half as long again. */
+  /** What the whole round takes over the roads, and a quarter more: a careful driver has some to spare. */
   private time(from: { x: number; z: number }): void {
     let at: { x: number; z: number } = from;
     let seconds = 0;

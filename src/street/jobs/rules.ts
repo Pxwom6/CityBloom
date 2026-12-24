@@ -29,7 +29,7 @@ export const RULES = {
     drops: 3,
     /** Seconds of driving from one to the next, at most, and how much longer than the way the clock gives. */
     leg: [5, 26],
-    slack: 1.55,
+    slack: 1.25,
     /** How far off whoever waits can catch (m), and how fast going makes it a great throw (m/s). */
     reach: 17,
     onFoot: 7,

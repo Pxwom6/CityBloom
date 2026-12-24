@@ -98,7 +98,7 @@ export class Fire implements Job {
     this.at = me;
     if (this.result) return;
     if (!this.hosing) {
-      this.took += dt;
+      if (!me.held) this.took += dt;
       if (this.real && !(this.map.world.buildings.get(this.to.id)?.fire ?? 0)) return this.beaten();
       if (!this.arrive.step(me, dt, [this.to])) return;
       this.hosing = true;

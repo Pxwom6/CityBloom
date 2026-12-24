@@ -23,6 +23,8 @@ One go is 40 to 100 seconds, ends on a small card (stars, coins, best so far) an
 - **Fail softly.** Only deliveries and the robber have a clock that can run out, and both pay for what was done.
 - **Time is fair to the way**, not to the straight line: seconds over the roads at what a careful thumb drives, plus some
   for each turn and for setting off (`rules.ts`), measured against a driver made of sums in the real towns.
+- **The clock waits in a queue.** Standing behind somebody is nobody's fault: no job's clock runs then. In a busy town that
+  was what made one ride in five hopeless.
 - **Coins, not dollars.** The city's money is dollars; pocket money is coins, so nobody takes one for the other.
 - **A score is out of about a hundred whatever the distance**, so that a best score is skill, not a long road.
 - **The job's clock is the page's** (seconds the player could act), so it goes on in a paused city, where the player can
@@ -46,7 +48,7 @@ One go is 40 to 100 seconds, ends on a small card (stars, coins, best so far) an
 | `src/street/jobs/types.ts` | a stop, the player as the rules see them, a job, its events, its result |
 | `cityMap.ts` | the roads: kerbs, ways over them (lane, corners, seconds), how high the pavement is; `Follow` |
 | `choose.ts`, `offers.ts` | who wants what, where; who waits by the kerb round the player |
-| `rules.ts`, `arrive.ts` | every number; stopping in the ring |
+| `rules.ts`, `arrive.ts`, `queue.ts` | every number; stopping in the ring; standing behind somebody |
 | `taxi.ts`, `delivery.ts`, `fire.ts` + `hose.ts`, `chase.ts` | the four |
 | `best.ts` | the purse (`citybloom.streetJobs` in this device's storage), cleaned as it is read |
 | `words.ts`, `icons.ts` | everything said, every picture |

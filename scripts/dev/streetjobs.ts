@@ -67,7 +67,7 @@ async function main() {
       }
       job.step(me, DT);
       if (job.aboard) {
-        took += DT;
+        took = job.of - job.left!;
         if (Math.abs(car.v) < 1) still += DT;
         if (Math.abs(car.v) < 1 && d.clear() < 8) held += DT;
       }

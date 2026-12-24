@@ -12,6 +12,7 @@ import { partHashes } from './sync';
 import { Lockstep, type Applied } from './lockstep';
 import type { MainToWorker, SharedSnapshot, WatchedRun, WorkerPerf, WorkerToMain } from './protocol';
 import { DesyncLog, type FoundingOptions } from './desyncLog';
+import { SharedPace } from './sharedPace';
 import type { Command, CommandLogEntry } from './commands';
 import type { RunEntry } from './runReplay';
 import { challengeDef, challengeScoreNow } from './systems/scenario';
@@ -112,6 +113,7 @@ function watchTick(): boolean {
 
 /** The room's runner while the city is shared, and who this machine is. */
 let lockstep: Lockstep | null = null;
+let pace = new SharedPace();
 let player = 0;
 let applied: Applied[] = [];
 let lastChecksum = 0;
@@ -170,22 +172,20 @@ function runShared(elapsed: number): void {
   const t0 = performance.now();
   if (ls.behind === 0 && ls.pending) ls.run(0);
   const tps = SPEED_TICKS_PER_SECOND[speed];
-  due += (elapsed / 1000) * tps;
-  // Paused (the room stopped where it is) or far behind: straight there.
-  const catchUp = tps === 0 || ls.behind > Math.max(48, tps * 2);
   bulk = ls.behind > Math.max(BULK_BEHIND, tps * BULK_SECONDS);
   const budget = bulk ? BULK_BUDGET_MS : SHARED_BUDGET_MS;
-  let n = catchUp ? Infinity : Math.floor(due);
-  while (n > 0 && ls.behind > 0 && performance.now() - t0 < budget) {
-    n--;
-    if (!catchUp) due--;
+  const n = pace.turn(elapsed, tps, ls.behind, ls.ordered);
+  let ran = 0;
+  while (ran < n && ls.behind > 0 && performance.now() - t0 < budget) {
+    ran++;
     timeTick(() => ls.run(1));
     // The full check at each month's end (about 40 ms at 100k residents, outside the tick).
     if (isMonthStart(ls.sim.tick))
       post({ type: 'monthHashes', tick: ls.sim.tick, parts: partHashes(ls.sim) });
   }
-  // Time not run because the room hasn't allowed it yet isn't banked (or the city would race after).
-  if (ls.behind === 0) due = Math.min(due, 1);
+  // What is ordered at the tick reached stands now, not a turn later.
+  if (ls.pending && ls.ordered === 0) ls.run(0);
+  pace.ran(ran, ls.behind);
   for (const [tick, sum] of ls.checksums)
     if (tick > lastChecksum) {
       post({ type: 'checksum', tick, sum });
@@ -334,6 +334,7 @@ setInterval(loop, 50);
 
 function share(s: Sim, lastSeq: number, eventHash?: number): void {
   lockstep = new Lockstep(s, lastSeq);
+  pace = new SharedPace();
   if (eventHash !== undefined) lockstep.eventHash = eventHash;
   s.viewer = player;
   lastChecksum = s.tick;
@@ -531,6 +532,8 @@ function handle(msg: MainToWorker): void {
         if (r !== 'repeat') desyncLog.event(e);
       }
       lockstep.allow(msg.allow);
+      // Something a player did: done now rather than at the loop's next turn.
+      if (msg.events.length && !bulk) loop();
       break;
     }
     case 'command': {

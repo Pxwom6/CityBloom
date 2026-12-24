@@ -27,6 +27,7 @@ import type { SimDriver } from './driver';
 import { TokenBucket } from '../../relay/limits';
 import { permsOf, setPerms, type Permission } from '../sim/rules';
 import { MATCH } from '../data/match';
+import { KeepUp } from './keepUp';
 import type { Link } from './link';
 import { decodeSnapshot, encodeSnapshot, SnapshotAssembler } from './snapshot';
 
@@ -93,9 +94,13 @@ export interface NetNotice {
   from?: number;
 }
 
-/** How many game ticks the pacer lets the city run ahead of the slowest player (3 s of play). */
+/**
+ * How many game ticks the pacer lets the city run ahead of the slowest player: four seconds of play, at any
+ * speed. A line that stops for a moment holds nobody up; a machine that can't keep up slows the city long
+ * before (`KeepUp`).
+ */
 export function leadTicks(speed: Speed, tps: readonly number[] = SPEED_TICKS_PER_SECOND): number {
-  return Math.max(48, tps[speed]! * 3);
+  return tps[speed]! * 4;
 }
 
 /**
@@ -152,6 +157,13 @@ export class RoomSession {
   private copy = -2;
   private lastStatus = { tick: -1, at: 0, visible: true };
   private clockAcc = 0;
+  /**
+   * How far this game, keeping time, has asked the room to let the city go. The room's answer to the last word
+   * can be on its way still when the next is due (a slow line): reckoned from the answer, the time between was
+   * lost, and the whole city ran a quarter slow.
+   */
+  private clockAt = 0;
+  private keepUp = new KeepUp();
   private lastClock = 0;
   private lastAllowAt = 0;
   private timers: ReturnType<typeof setInterval>[] = [];
@@ -287,6 +299,7 @@ export class RoomSession {
 
   private dropped(why: string): void {
     this.link = null;
+    this.clockAt = 0;
     if (this.state === 'closed') return;
     for (const w of this.pending.values()) if (!w.ordered) w.dropped = true;
     if (!this.you) return this.fail(`The connection closed: ${why}`);
@@ -473,7 +486,9 @@ export class RoomSession {
       case 'ticks':
         for (const [id, tick] of m.ticks) {
           const p = this.players.find((x) => x.id === id);
-          if (p) p.tick = tick;
+          if (!p) continue;
+          p.tick = tick;
+          this.keepUp.note(id, tick, Math.max(this.allowed, this.clockAt), this.pacedAt, this.now());
         }
         return;
       case 'room':
@@ -575,6 +590,7 @@ export class RoomSession {
     const tick = this.driver.tick;
     const visible = this.opts.visible?.() ?? true;
     const now = this.now();
+    this.keepUp.note(this.you, tick, Math.max(this.allowed, this.clockAt), this.pacedAt, now);
     const quiet = tick === this.lastStatus.tick && visible === this.lastStatus.visible && !this.sums.length;
     // Who the city waits for, also while it stands still waiting for them (M49: a held joiner).
     this.updateWaiting(now);
@@ -614,38 +630,47 @@ export class RoomSession {
     if (!room || !this.isPacer || room.speed === 0 || this.state !== 'playing' || !this.link) {
       this.lastClock = now;
       this.clockAcc = 0;
+      this.clockAt = 0;
       return;
     }
-    this.clockAcc += ((now - this.lastClock) / 1000) * this.tps[room.speed]!;
+    const waited = this.players.filter((p) => p.id === this.you || waitedFor(p));
+    const pace = this.keepUp.pace(waited.map((p) => p.id));
+    this.clockAcc += ((now - this.lastClock) / 1000) * this.tps[room.speed]! * pace;
     this.lastClock = now;
     const n = Math.floor(this.clockAcc);
     if (n < 1) return;
     let slowest = this.driver.tick;
     let catching = Infinity;
-    for (const p of this.players) {
-      // Not waited for: games in a background tab (the browser slows them right down), and players
-      // catching up once the room's hold for them is over (M49); they catch up when they come back.
-      if (!waitedFor(p) || p.id === this.you) continue;
+    // Not waited for: games in a background tab (the browser slows them right down), and players
+    // catching up once the room's hold for them is over (M49); they catch up when they come back.
+    for (const p of waited) {
+      if (p.id === this.you) continue;
       slowest = Math.min(slowest, p.tick);
       // A player catching up is waited for closer, so they come within the room's in-step reach.
       if (p.joining) catching = Math.min(catching, p.tick);
     }
     const lead = leadTicks(room.speed, this.tps);
+    const from = Math.max(this.allowed, this.clockAt);
     const target = Math.min(
-      this.allowed + n,
+      from + n,
       slowest + lead,
       catching + Math.min(lead, CATCH_UP_LEAD),
       this.allowed + MAX_CLOCK_STEP,
     );
-    if (target <= this.allowed) {
+    if (target <= from) {
       // Waiting: don't bank the time, or the city would race to catch up afterwards.
       this.clockAcc = Math.min(this.clockAcc, 2);
       return;
     }
-    this.clockAcc -= target - this.allowed;
-    this.allowed = target;
+    this.clockAcc -= target - from;
+    this.clockAt = target;
     this.lastAllowAt = now;
     this.send({ t: 'clock', allow: target });
+  }
+
+  /** The ticks a second the room's speed asks for. */
+  private get pacedAt(): number {
+    return this.tps[this.room?.speed ?? 0]!;
   }
 
   private updateWaiting(now: number): void {

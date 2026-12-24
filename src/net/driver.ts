@@ -7,6 +7,7 @@ import { Lockstep } from '../sim/lockstep';
 import type { SharedSnapshot } from '../sim/protocol';
 import type { SaveFile } from '../sim/save';
 import { Sim } from '../sim/sim';
+import { SharedPace } from '../sim/sharedPace';
 import { partHashes } from '../sim/sync';
 import { isMonthStart } from '../sim/time';
 import type { SharedMessage } from '../client/simClient';
@@ -36,6 +37,16 @@ export class HeadlessDriver implements SimDriver {
   private lastSum = 0;
   /** Slow this player down (ms of extra work per tick), to test waiting for a slow machine. */
   slowMs = 0;
+  /**
+   * Run at this many ticks a second between the room's words, as the worker does (`SharedPace`), instead
+   * of straight to where the room allows.
+   */
+  pace: (() => number) | null = null;
+  private paced = new SharedPace();
+  private lastPump = performance.now();
+  /** The most ticks a second this machine manages: a slow one, without holding up the others in this thread. */
+  most = Infinity;
+  private spare = 0;
   /** Stop running (as a frozen tab would). */
   frozen = false;
   /** Errors applying the room's events or running the city (F7), as the worker would post them. */
@@ -123,6 +134,7 @@ export class HeadlessDriver implements SimDriver {
     if (!ls) return;
     for (const e of events) if (ls.push(e) === 'late') this.emit({ type: 'late', tick: e.tick, seq: e.seq });
     ls.allow(allow);
+    if (this.pace && events.length) this.pump();
   }
 
   async loadShared(snapshot: SharedSnapshot, player: number): Promise<void> {
@@ -157,8 +169,15 @@ export class HeadlessDriver implements SimDriver {
     if (!ls || this.frozen) return;
     const t0 = performance.now();
     if (ls.behind === 0 && ls.pending) ls.run(0);
-    while (ls.behind > 0 && performance.now() - t0 < this.budgetMs) {
+    const elapsed = Math.min(250, t0 - this.lastPump);
+    this.lastPump = t0;
+    this.spare = Math.min(this.most, this.spare + (elapsed / 1000) * this.most);
+    const want = this.pace ? this.paced.turn(elapsed, this.pace(), ls.behind, ls.ordered) : Infinity;
+    const n = this.most === Infinity ? want : Math.min(want, Math.floor(this.spare));
+    let ran = 0;
+    while (ran < n && ls.behind > 0 && performance.now() - t0 < this.budgetMs) {
       ls.run(1);
+      ran++;
       if (this.slowMs) {
         const until = performance.now() + this.slowMs;
         while (performance.now() < until) {
@@ -168,6 +187,9 @@ export class HeadlessDriver implements SimDriver {
       if (this.monthHashes && isMonthStart(ls.sim.tick))
         this.emit({ type: 'monthHashes', tick: ls.sim.tick, parts: partHashes(ls.sim) });
     }
+    if (this.pace && ls.pending && ls.ordered === 0) ls.run(0);
+    if (this.most !== Infinity) this.spare -= ran;
+    this.paced.ran(ran, ls.behind);
     for (const [tick, sum] of ls.checksums)
       if (tick > this.lastSum) {
         this.emit({ type: 'checksum', tick, sum });

@@ -543,7 +543,7 @@ async function boot(): Promise<void> {
   } else if (visited) {
     game.readOnly = true;
     // A friend's city brings the models its buildings wear (M46), checked as any are.
-    if (visited.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(visited.meta.models));
+    if (visited.meta.models) void game.buildings.adopt(visited.meta.models);
     // And the paint its player has put on it.
     game.life.stickers.dressAs({ name: world.stats.cityName, looks: cleanLooks(visited.meta.life?.looks) });
     game.setSpeed(0);
@@ -721,7 +721,7 @@ async function boot(): Promise<void> {
     if (!lesson && !workshopTown) game.life.begin(save?.meta ?? null);
     else if (lesson?.life) game.life.begin(null, true);
     // The players' own models the city's buildings wear (M46), checked and kept as a friend's would be.
-    if (save?.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(save.meta.models));
+    if (save?.meta.models) void game.buildings.adopt(save.meta.models);
     // A new city takes the player's seasons and weather settings (M22); saves and scenarios keep theirs.
     if (!save && !scenario && !challengePlay) {
       const { seasons, weather } = game.settings;

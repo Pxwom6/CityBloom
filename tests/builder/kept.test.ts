@@ -83,6 +83,20 @@ describe('a building from the builder in a city’s save', () => {
   });
 });
 
+describe('words hidden in a friend’s building', () => {
+  it('aren’t passed on: a key given twice, or a text spaced out, is no building the game wrote', async () => {
+    const mine = new MyBuildings();
+    const text = recipeText(shop);
+    const twice = text.replace('"name":"Mine"', '"name":"call me on this number","name":"Mine"');
+    const spaced = text.replace('"v":1,', `"v":1,${' '.repeat(400)}`);
+    for (const t of [twice, spaced]) {
+      expect(JSON.parse(t)).toEqual(JSON.parse(text));
+      expect(await mine.take(await hashOf(t), t, on(shop))).toBeNull();
+    }
+    expect(await mine.take(await hashOf(text), text, on(shop))).not.toBeNull();
+  });
+});
+
 describe('the shelf', () => {
   it('is there at once in a new version of the game, which makes each again behind it', async () => {
     const m = (await new MyBuildings().addRecipe(recipeText(shop), 'Shop', on(shop)))!;

@@ -587,8 +587,17 @@ export class Game {
       this.renderer.civics.redrawLooks();
       this.notify();
     };
+    this.works.onUnkept = (w, why) => {
+      const full = outOfRoom(why) ? ', which has no room left' : '';
+      this.toast(
+        `“${w.name}” couldn’t be kept on this device${full}. To keep it, press Done, then Send to a friend, and save its code.`,
+        'bad',
+        9000,
+      );
+    };
     this.buildings.onUnkept = (m, why) => {
-      if (!m.mine) return;
+      // (One from the builder is made again from its pieces: those are what must be kept.)
+      if (!m.mine || m.kit !== undefined) return;
       const full = outOfRoom(why) ? ', which has no room left' : '';
       this.toast(
         `“${m.name}” couldn’t be kept on this device${full}. It’s here until you close the game: share its file to keep it.`,
@@ -1090,6 +1099,9 @@ export class Game {
 
   /** The open builder, as the tests read it (`getBuilder`). */
   builderProbe: (() => BuilderState | null) | null = null;
+
+  /** One step back inside the open builder; false when there is none left to take but out of it. */
+  builderBack: (() => boolean) | null = null;
 
   /** What stands in the open builder, for the lesson about it: how many pieces off each shelf, and any painted. */
   builderNow: (() => { shelves: Partial<Record<ShelfId, number>>; painted: boolean } | null) | null = null;
@@ -3024,6 +3036,11 @@ export class Game {
     this.drawNow();
   }
 
+  /** Out of the screen on top, by Escape or Back: in the builder a step at a time, as there is a building in it. */
+  stepOut(): void {
+    if (this.screen !== 'builder' || !this.builderBack?.()) this.closeScreen();
+  }
+
   /** Close every menu and carry on playing. */
   resume(): void {
     if (this.mode !== 'play') return;
@@ -3191,7 +3208,7 @@ export class Game {
    * else what Escape does (leave the tool, close the panel, open the pause menu).
    */
   back(): void {
-    if (this.screen) this.closeScreen();
+    if (this.screen) this.stepOut();
     else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
   }

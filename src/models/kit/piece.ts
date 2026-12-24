@@ -145,6 +145,13 @@ function placed(p: V3, { at, turn, flip }: Place): V3 {
 /** What says what a thing is, small as it may be, is drawn from afar: a clock without hands is a blank disc. */
 const TELLS = /(^|_)hands?$/;
 
+/** A building with more in it than it was given room for: it isn't made any further. */
+export class TooMuch extends Error {
+  constructor(most: number) {
+    super(`more than ${most} triangles`);
+  }
+}
+
 /** Gathers a building's parts, each piece where it is put. */
 export class Maker {
   readonly parts: KitPart[] = [];
@@ -162,8 +169,17 @@ export class Maker {
   /** What turns the parts being made. */
   private turning: PartTurn | undefined;
 
-  /** `levels`: make what a building looks like from far off too (the game's model), not only close up (its file). */
-  constructor(readonly levels = false) {}
+  /** Triangles made so far. */
+  private made = 0;
+
+  /**
+   * `levels`: make what a building looks like from far off too (the game's model), not only close up (its file).
+   * `most`: stop (`TooMuch`) once there are more triangles than this, for a building nobody has looked at yet.
+   */
+  constructor(
+    readonly levels = false,
+    private readonly most = Infinity,
+  ) {}
 
   /** Parts made inside are moved to a place (within the place around it). */
   at(place: { at?: V3; turn?: number; flip?: boolean }, make: () => void): void {
@@ -291,6 +307,8 @@ export class Maker {
     let tris: Tris = [];
     make(tris);
     if (!tris.length) return;
+    this.made += tris.length / 9;
+    if (this.made > this.most) throw new TooMuch(this.most);
     const sure = this.levels ? this.sure | (this.inFrame(name, tris) || TELLS.test(name) ? TRI_FAR : 0) : 0;
     for (let i = this.stack.length - 1; i >= 0; i--) tris = moved(tris, this.stack[i]!);
     const own = this.wears?.[role];

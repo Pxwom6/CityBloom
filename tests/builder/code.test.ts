@@ -115,6 +115,23 @@ describe('a building’s code', () => {
     expect(why('CB1'.repeat(5_000))).not.toBe('a building');
   });
 
+  it('looks at one code of a text, not at a page of them one after another', () => {
+    // (Each arrived whole and is for a building too big to make, which is only known by beginning to make it.)
+    const huge = toCode({
+      ...shop,
+      w: 32,
+      d: 32,
+      pieces: [
+        { p: 'work_crops', at: [0, 0, 0], o: { l: 24, n: 6, of: 'pumpkins' }, row: [40, 0.1], up: [30, 0.1] },
+      ],
+    });
+    expect(why(huge)).toMatch(/isn’t for a building/);
+    const sent = toCode(castle);
+    expect(why(`${huge} ${sent}`)).toMatch(/isn’t for a building/);
+    // Letters that only look like one don't hide it.
+    expect(back(`CB1 or CB12 or CB1nonsense, then ${sent}`)).toBe(recipeText(castle));
+  });
+
   it('writes numbers and letters that read back, to the last', () => {
     const w = new Writer();
     const nums = Array.from({ length: 400 }, (_, i) => ((i * 7919) % 613) * (i % 3 ? 1 : 40));

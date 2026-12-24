@@ -5,6 +5,12 @@ import { bounds, triangles, type Recipe } from './recipe';
 /** How far a building of somebody else's may reach past its plot (a sign hangs over the pavement), and how high (m). */
 const REACH = { past: 1, high: 160 };
 
+/**
+ * The most triangles worth making of a recipe to find out whether it is too much for its plot: plenty more than any
+ * building's, whose walls hide some of what is in it, and few enough for a phone to make in a moment.
+ */
+export const worthMaking = (r: Pick<Recipe, 'w' | 'd'>): number => plotRoom(r.w, r.d) * 8;
+
 /** Why a building that came from somebody else isn't made, though every piece of it is the kit's: too much, too big. */
 export function tooMuch(r: Recipe, parts: readonly KitPart[]): string | null {
   const real = parts.filter((p) => p.name !== 'tree_spot');

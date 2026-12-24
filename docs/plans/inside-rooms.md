@@ -66,7 +66,7 @@ nooks enough that nobody notices.
 - **R123-2 Venetian flats.** The floor by the door is water, with a small *gondola tied to the coat stand*. Masks on the wall, one of them winks. Lace light over everything. Wellingtons in gold.
 - **R123-3 Forest flats.** A tree up the middle with a *squirrel's flat in it, letter box and all*. Stump stools, moss rug, an owl who is the alarm clock and hates mornings.
 
-## 3. Tower flats (`homes/`, 26; some share)
+## 3. Tower flats (`homes/`, 28; some share)
 
 Every one looks down on the town: test them with `--high 0.8`, at dusk.
 
@@ -80,6 +80,8 @@ Every one looks down on the town: test them with `--high 0.8`, at dusk.
 - **R203-3 Round stair tower.** Round, with one long shelf that climbs the wall: *a marble run, a toy train and the bread* all go down it. Somebody lives entirely on the landing.
 - **R203-4 Clock crown.** Behind the clock's face: huge hands go past the window backwards, a *pendulum swings through the sitting room*, furniture kept out of its way. Earmuffs for noon.
 - **R203-5 Four white chimneys.** The old control desk is the kitchen: *a lever for toast, a dial for bath water, a red lamp for burnt*. Turbine for a sofa table. Hard hats on the pegs, one for the baby.
+- **R203-6 Tall gabled house.** Right under the ridge: the beams come down to a *swing hung from the highest one*, a chimney through the middle of the room with a *warm brick everybody touches in passing*. A rowing boat for a bed, since it is the same shape. The pigeon outside has a doorbell.
+- **R203-7 Rounded terraces.** A cabin on a liner that never sails: round corners, a deck chair with a rug, *shuffleboard down the hall*, a *porthole on the fridge*. The hedge outside is cut into waves, and the cat is on lookout.
 - **R211 Greenhouse on top.** Shares with **R222-3** (winter garden dome). Glass overhead, a hammock between palms, a *tortoise on patrol*, tomatoes given names. A thermometer everyone taps.
 - **R211-2 Corner balconies and a pergola.** Shares with **R213-4**, **R212-4**. Open on two corners: herbs, a grill, a table tennis table that is also the dining table, *the ball still going*. A pigeon with a ring of keys.
 - **R212-2 Folded front with three gables.** Three narrow rooms like pages: sleeping, eating, dancing, with the *lamp that follows you* from one to the next.
@@ -204,7 +206,7 @@ Every one looks down on the town: test them with `--high 0.8`, at dusk.
 - **park_small.** The bandstand from under: tubas, folding chairs, a duckling in each. *The enormous duck looks in.*
 - **park_large.** The boat house: *boats called in by number, but nobody has come in since eleven*; oars, life jackets for swans, a map of the maze with a tired face drawn on it.
 
-## 8. Workshops and farms (`works/`, 29)
+## 8. Workshops and farms (`works/`, 30)
 
 - **I001 Blacksmith.** The anvil as a table for lunch, a horse in slippers waiting on its shoes, *hammer: sparks, a tune*. Horseshoes, one gate, a very delicate iron daisy.
 - **I001-2 Candle maker.** Everything has dripped. A thousand on the walls, *one breath and they're all out; they come back one by one*. A birthday cake for the building.
@@ -219,6 +221,7 @@ Every one looks down on the town: test them with `--high 0.8`, at dusk.
 - **I011 Dairy.** The cow has a chair and a paper. *The milk goes round the room in glass pipes.* Cheeses with name tags. The cow's portrait, as a calf.
 - **I011-2 Bicycle maker.** One wheel as tall as the room with a hamster's ladder up to it. *Pedal: the lights come on.* A bicycle for seven, one for a snake.
 - **I011-3 Flower farm.** The packing shed: rainbow buckets, stripes of petals on the floor, a *bee signing for a delivery*. A very big bunch with legs.
+- **I011-4 Joiner’s shop.** One chair, half made, as big as the room, and *a very small one on its seat, finished and perfect*. Shavings lie in curls to jump in; a *plane pushes one curl out longer than the room*. The tools' shadows are painted on the wall, and one of them is a cat's.
 - **I012 Guitar maker.** Inside the guitar: the round hole is the sky, six strings go over your head. *Pull one; the chairs hum.* A tiny one in a matchbox, in tune.
 - **I012-2 Egg farm.** Egg boxes for furniture; hens at a sorting desk with stamps: large, small, *odd*. *One egg is ticking* (it hatches, a chick, in a hat).
 - **I012-3 Pumpkin farm.** Inside it: orange, ribbed, seeds for cushions, eyes for windows. *Pull the vine: it grins outside.* Soup.
@@ -288,10 +291,11 @@ Every one has a belt or something else that never stops, one enormous product, a
 - **I203-3 Scrap works.** *In goes a car, out comes a cube; in goes a cube, out comes a slightly smaller cube.* The boss's sofa is a bonnet; the lamps are lamps.
 - **I203-4 Digger works.** Seven, mother to baby; *the smallest has a bucket and spade*. The sandpit is quality control.
 
-## 11. Works, three, and the laboratories (`works/`, 18)
+## 11. Works, three, and the laboratories (`works/`, 19)
 
 - **I211 Dice works.** *Roll one, big as a fridge: that many workers sit down.* The testing room has thrown a hundred sixes and gone very quiet.
 - **I211-2 Envelope works.** A tongue on a roller (*lick*), stamps with ducks on; a letter to the building itself, opened with ceremony each morning.
+- **I211-3 Woollen mill.** *Pull the thread*: the jumper on the wall gets shorter and the ball by the door gets bigger, and back. Dye vats like paint pots with a sheep looking into each, choosing. Everybody's scarf turns out to be one scarf.
 - **I212 Bubble-gum works.** *One bubble, pink, up to the ceiling, bang*, everybody's fringe. Shoes that stayed here, with nobody in them, from when the floor was wet.
 - **I212-2 Toothpaste works.** The stripe goes in here: a man with a very long brush and a *very steady hand*. A crocodile in the testing chair, enjoying.
 - **I212-3 Soap works.** Bubbles, with things in: a duck, a hat, *the manager (pop)*. The cleanest floor in the city: a rope to hold.

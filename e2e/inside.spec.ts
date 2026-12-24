@@ -29,7 +29,8 @@ async function openTown(page: Page, tap: boolean): Promise<void> {
   );
 }
 
-const room = (page: Page) => page.evaluate(() => window.__game!.getInside());
+/** (Null as well while the page is still being opened.) */
+const room = (page: Page) => page.evaluate(() => window.__game?.getInside() ?? null);
 /** The room is there, drawn, and its colours reached the screen. */
 async function inside(page: Page): Promise<NonNullable<Awaited<ReturnType<typeof room>>>> {
   await expect(page.getByTestId('inside')).toHaveAttribute('data-phase', 'open', { timeout: 60_000 });

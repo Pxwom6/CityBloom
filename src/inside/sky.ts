@@ -74,11 +74,11 @@ export function lightAt(w: When): Light {
   const moonlight = scale(moon, 0.34 * night * (1 - dull * 0.7));
 
   const dayUp = mix(mix(hex(0xfff8ee), hex(0xffe2c4), gold), hex(0xdfe6ee), dull * 0.7);
-  const up = mix(scale(dayUp, 0.92), hex(0x5a6aa8), night * 0.94);
-  const down = mix(scale(mix(hex(0xf0ddc4), hex(0xf0c39a), gold), 0.74), hex(0x3b3a63), night * 0.94);
+  const up = mix(scale(dayUp, 0.92), hex(0x3f4c8c), night * 0.96);
+  const down = mix(scale(mix(hex(0xf0ddc4), hex(0xf0c39a), gold), 0.74), hex(0x2b2a50), night * 0.96);
   const key = mix(
     scale(mix([1, 0.965, 0.9], [1, 0.83, 0.64], gold), 1.0 - dull * 0.3),
-    [0.34, 0.4, 0.66],
+    [0.22, 0.27, 0.5],
     night,
   );
 

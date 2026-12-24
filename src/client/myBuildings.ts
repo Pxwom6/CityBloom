@@ -147,16 +147,23 @@ export class MyBuildings {
   readonly ready: Promise<void>;
 
   constructor() {
-    this.ready = this.loadAll().catch(() => undefined);
+    // (Ready once they are read: those to be made again follow behind, and a city or a friend doesn't wait for them.)
+    this.ready = this.loadAll()
+      .then((all) => void this.renew(all))
+      .catch(() => undefined);
   }
 
-  private async loadAll(): Promise<void> {
+  private async loadAll(): Promise<StoredModel[]> {
     const all = await this.kept.use((db) =>
       inStore(db, 'models', 'readonly', (s) => s.getAll() as IDBRequest<StoredModel[]>),
     );
     for (const m of all) this.models.set(m.hash, m);
     this.onChange?.();
-    // Buildings from the builder that an older game made: made again, one at a time, behind everything else.
+    return all;
+  }
+
+  /** Buildings from the builder that an older game made: made again, one at a time, behind everything else. */
+  private async renew(all: readonly StoredModel[]): Promise<void> {
     for (const m of all) if (m.kit !== undefined && m.kit !== BUILD_ID) await this.again(m);
   }
 

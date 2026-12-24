@@ -2,12 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STARTS } from '../../src/builder/starts';
 import { recipeText } from '../../src/builder/text';
 import { modelHash } from '../../src/client/modelCheck';
-import { MyBuildings, REGION_MODEL_CHARS, type SavedModel } from '../../src/client/myBuildings';
+import {
+  MyBuildings,
+  REGION_MODEL_CHARS,
+  type SavedModel,
+  type StoredModel,
+} from '../../src/client/myBuildings';
 import type { CustomTarget } from '../../src/models/customCheck';
 import { FakeIdb, FakeKeyRange } from '../fakeIdb';
 import { pageHere } from './pageHere';
 
-/** A player's buildings on a real device: a city put away before all of it was here. */
+/** A player's buildings on a real device: a game just updated, a city put away before it was all here. */
 pageHere();
 let idb: FakeIdb;
 beforeEach(() => {
@@ -53,5 +58,32 @@ describe('a city that brings buildings', () => {
     await here.adopt([forged]);
     expect(here.forSave([forged.hash])).toEqual([]);
     expect(here.forSave([one.hash], REGION_MODEL_CHARS)).toEqual([]);
+  });
+});
+
+describe('the game updated since', () => {
+  it('has the player’s buildings at once, and makes them again behind that', async () => {
+    const old = new MyBuildings();
+    const m = (await old.addRecipe(recipeText(recipe('shop')), 'Mine', target))!;
+    const rows = idb.rows('models') as unknown as StoredModel[];
+    rows[0]!.kit = 'an older game';
+    idb.stores.get('models')!.rows.set(m.hash, rows[0] as never);
+    // (Nothing is made until the test says so, as on a slow phone with a shelf of them.)
+    let make: (() => void)[] = [];
+    vi.stubGlobal(
+      'Worker',
+      class {
+        postMessage() {
+          make.push(() => undefined);
+        }
+        terminate() {
+          make = [];
+        }
+      },
+    );
+    const now = new MyBuildings();
+    await now.ready;
+    expect(now.get(m.hash)?.name).toBe('Mine');
+    await vi.waitFor(() => expect(make).toHaveLength(1));
   });
 });

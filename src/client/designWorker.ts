@@ -5,7 +5,9 @@
  * file at all, a building somebody made in the builder, from its recipe (`src/client/makeOwn.ts`).
  */
 import { designBytes, readDesignFile, unpackRecipes } from '../models/kit/pack';
-import { buildRecipe, readRecipe, triangles, type Recipe } from '../models/kit/recipe';
+import { plainName } from '../builder/named';
+import { buildRecipe, carriesMore, readRecipe, triangles, type Recipe } from '../models/kit/recipe';
+import { tooMuch, worthMaking } from '../models/kit/theirs';
 import type { DesignFile, Target } from '../models/kit/stubs';
 import { plotRoom } from '../models/plotRoom';
 
@@ -22,6 +24,8 @@ export interface DesignJob {
 export interface OwnJob {
   own: string;
   target: Target;
+  /** Somebody else's: it must be a building the kit knows to its last piece, standing on its plot, and nothing more. */
+  theirs?: boolean;
 }
 export interface OwnMade {
   own: true;
@@ -29,6 +33,8 @@ export interface OwnMade {
   size?: { w: number; d: number };
   /** Triangles it draws close up. */
   tris?: number;
+  /** What it is, in the game's own words. */
+  name?: string;
   failed?: string;
 }
 export interface DesignMade {
@@ -46,15 +52,27 @@ const post = (m: DesignMade | OwnMade, transfer: Transferable[] = []) =>
   (globalThis as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(m, transfer);
 
 /** A recipe nobody has checked: read as any stranger's is, and no bigger than its plot allows. */
-function makeOwn(text: string, target: Target): OwnMade {
-  const { recipe, notes } = readRecipe(JSON.parse(text));
+function makeOwn(text: string, target: Target, theirs = false): OwnMade {
+  const given = JSON.parse(text) as unknown;
+  const { recipe, notes } = readRecipe(given);
   if (!recipe) return { own: true, failed: notes.join('; ') };
-  const tris = triangles(buildRecipe(recipe).filter((p) => p.name !== 'tree_spot'));
+  // (Written as this game writes them, to the letter: a key given twice, or a page of spaces, is read by nobody, and
+  // what was hidden in it would go from phone to phone.)
+  if (theirs && (notes.length || carriesMore(given) || JSON.stringify(given) !== text))
+    return { own: true, failed: notes[0] ?? 'there is something in it that isn’t a building' };
+  // (One with far too much in it stops there: made whole, it would take the page down with it.)
+  const parts = buildRecipe(recipe, worthMaking(recipe));
+  const tris = triangles(parts);
   const most = plotRoom(recipe.w, recipe.d);
-  if (tris > most * 1.02) return { own: true, failed: `${tris} triangles, and its plot takes ${most}` };
+  const no = theirs
+    ? tooMuch(recipe, parts)
+    : tris > most * 1.02
+      ? `${tris} triangles, and its plot takes ${most}`
+      : null;
+  if (no) return { own: true, failed: no };
   const made = designBytes(recipe, { ...target, skyline: Math.round(most / 8) });
   const bytes = made.slice().buffer as ArrayBuffer;
-  return { own: true, bytes, size: { w: recipe.w, d: recipe.d }, tris };
+  return { own: true, bytes, size: { w: recipe.w, d: recipe.d }, tris, name: plainName(recipe, parts) };
 }
 
 /** Spins until what took from `t0` to now has taken `slow` times as long. */
@@ -70,7 +88,7 @@ globalThis.onmessage = (e: MessageEvent<DesignOpen | DesignJob | OwnJob>) => {
   if ('own' in m) {
     let r: OwnMade;
     try {
-      r = makeOwn(m.own, m.target);
+      r = makeOwn(m.own, m.target, m.theirs);
     } catch (err) {
       r = { own: true, failed: String(err) };
     }

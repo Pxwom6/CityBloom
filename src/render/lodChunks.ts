@@ -2,6 +2,7 @@ import { Group, Mesh, Sphere, Vector3, type Material, type PerspectiveCamera } f
 import type { ModelData } from './assets/builder';
 import { Arrays, appendModel, casterVertices, drawCastersOnly } from './modelMerge';
 import { releaseAfterUpload } from './release';
+import type { TurnTable } from './turning';
 
 /**
  * Buildings merged into chunk meshes, at up to three levels of detail (phase 3). A model with
@@ -43,6 +44,8 @@ export interface ChunkItem {
   seed: number;
   /** How far the building reaches from (x, z): half its footprint's diagonal (m). */
   reach: number;
+  /** The first of its rows in the table of what turns (`TurnTable.take`); 0 or none: nothing on it does. */
+  row0?: number;
   /** How far down its lot's base goes to reach the ground all round (m, negative; `appendModel`). */
   foot?: number;
 }
@@ -52,11 +55,15 @@ export interface LodMaterials {
   colour: Material[];
   /** The same fades for the shadow pass (none for plain). */
   depth: (Material | undefined)[];
+  /** Both again for the blocks where something turns, and the table that says how: no other block pays for it. */
+  turning?: { colour: Material[]; depth: Material[]; table: TurnTable };
 }
 
 interface Chunk {
   ids: Set<number>;
   mesh: Mesh | null;
+  /** The rows its mesh was built with, where something in it turns. */
+  rows: number[] | null;
   dirty: boolean;
   /** When its mesh was last built (ms, the page's clock): a stale one waits its level's `GAP` (M49). */
   at: number;
@@ -136,6 +143,10 @@ export class LodChunks {
    * busy city's changes cost a slow phone a few builds a second, not one every frame). 0: no limit.
    */
   staleEvery = 0;
+  /** The town is being painted (`Paintwork`): a stale chunk a frame, whatever `GAP` and `staleEvery` say. */
+  hurry = false;
+  /** Stale chunks on show that are waiting for their turn alone, as of the last frame. */
+  behind = 0;
   private staleAt = -Infinity;
   private turn = 0;
 
@@ -174,6 +185,7 @@ export class LodChunks {
           (c = {
             ids: new Set(),
             mesh: null,
+            rows: null,
             dirty: true,
             at: -Infinity,
             cx: 0,
@@ -196,6 +208,8 @@ export class LodChunks {
     this.group.remove(m);
     m.geometry.dispose();
     c.mesh = null;
+    if (c.rows) for (const r of c.rows) this.materials.turning!.table.drop(r);
+    c.rows = null;
   }
 
   private measure(c: Chunk): void {
@@ -244,15 +258,33 @@ export class LodChunks {
     }
     if (!list.length) return false;
     const arr = new Arrays(false, true, { casters, rest });
+    const turning = this.materials.turning;
     for (const [it, m] of list)
-      appendModel(arr, m, it.x, it.y, it.z, it.yaw, it.look, undefined, it.seed, it.foot);
+      appendModel(
+        arr,
+        m,
+        it.x,
+        it.y,
+        it.z,
+        it.yaw,
+        it.look,
+        undefined,
+        it.seed,
+        it.foot,
+        turning ? it.row0 : undefined,
+      );
     if (!arr.total) return false;
+    if (turning && arr.turns) {
+      c.rows = list.flatMap(([it, m]) => (it.row0 && m.turning ? [it.row0] : []));
+      for (const r of c.rows) turning.table.hold(r);
+    }
     // The chunk's own sphere (every building's lot and height) bounds its mesh: no pass over it.
     if (!c.bounds) this.measure(c);
     const geometry = arr.geometry(new Sphere(new Vector3(c.cx, c.cy, c.cz), c.r + 1));
     releaseAfterUpload(geometry);
-    const mesh = new Mesh(geometry, this.materials.colour[level]);
-    mesh.customDepthMaterial = this.materials.depth[level];
+    const wear = c.rows ? turning! : this.materials;
+    const mesh = new Mesh(geometry, wear.colour[level]);
+    mesh.customDepthMaterial = wear.depth[level];
     drawCastersOnly(mesh);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -279,6 +311,9 @@ export class LodChunks {
     // (A missing chunk nobody sees takes its turn even where changes don't: the city's own buildings.)
     let unseen = all ? Infinity : 1;
     const f = this.force;
+    this.behind = 0;
+    const every = this.hurry ? 0 : this.staleEvery;
+    const rest = (l: number) => (this.hurry ? (l === SKY ? 500 : 0) : GAP[l]! * this.gapScale);
     // The levels take turns at the rebuild budget, so a stream of changes can't keep the far
     // and skyline meshes waiting behind the near ones.
     const first = this.turn++ % 4;
@@ -316,10 +351,7 @@ export class LodChunks {
           else if (
             (need || soon) &&
             budget > 0 &&
-            (all ||
-              (c.mesh
-                ? now - c.at >= GAP[l]! * this.gapScale && now - this.staleAt >= this.staleEvery
-                : seen || unseen > 0))
+            (all || (c.mesh ? now - c.at >= rest(l) && now - this.staleAt >= every : seen || unseen > 0))
           ) {
             const stale = !!c.mesh;
             if (this.rebuild(k, c, l, now)) {
@@ -328,6 +360,7 @@ export class LodChunks {
             }
             if (stale) this.staleAt = now;
           } else if (!need && !soon) this.drop(c);
+          else if (need && c.mesh && now - c.at >= rest(l)) this.behind++;
         } else if (f === null && l === NEAR && c.mesh && dMin > range.nearEnd + EVICT) {
           this.drop(c);
           c.dirty = true;
@@ -344,8 +377,9 @@ export class LodChunks {
               : l === FAR
                 ? dMin > range.nearEnd && dMax < range.skyStart
                 : l === SKY && dMin > range.skyEnd);
-          c.mesh.material = this.materials.colour[whole ? PLAIN : l]!;
-          c.mesh.customDepthMaterial = whole ? undefined : this.materials.depth[l];
+          const wear = c.rows && !this.asStill ? this.materials.turning! : this.materials;
+          c.mesh.material = wear.colour[whole ? PLAIN : l]!;
+          c.mesh.customDepthMaterial = wear.depth[whole ? PLAIN : l];
         }
       }
     }
@@ -359,6 +393,15 @@ export class LodChunks {
         c.dirty = true;
         c.at = -Infinity;
       }
+  }
+
+  /** Dev: what turns stands as it was made, to see what turning costs (test API `turnsCost`). */
+  asStill = false;
+
+  /** Meshes on show with something in them that turns, of all on show (debugging and tests). */
+  turning(): [turning: number, all: number] {
+    const on = this.chunks.flatMap((level) => [...level.values()].filter((c) => c.mesh?.visible));
+    return [on.filter((c) => c.rows).length, on.length];
   }
 
   /** Triangles in the meshes on show, by level (debugging and tests). */

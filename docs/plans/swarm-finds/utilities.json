@@ -1,0 +1,137 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "A power or water deal between two friends' cities cuts itself down: the seller sends and is paid for one amount while the buyer gets and pays for another, and the buyer can go dark",
+    "severity": "high",
+    "files": [
+     "src/sim/systems/region.ts:790",
+     "src/sim/systems/region.ts:791",
+     "src/sim/systems/region.ts:326",
+     "src/sim/systems/region.ts:382",
+     "src/net/regionLink.ts:156"
+    ],
+    "player": "In a shared region a friend who buys what the panel offers gets about a sixth of it from the next report on, while the seller's city goes on sending and earning for all of it. A city that relied on it is blacked out within hours although the friend sends every megawatt. When the seller signs instead, the buyer goes on receiving and paying in full while the seller is paid almost nothing. A city can also offer a friend power it only buys in from a computer town: the friend gets it and pays, and the seller earns nothing.",
+    "repro": "/tmp/claude-0/s/387275475300/scratchpad/probes/utilities/region2.ts uses the real RegionRoom, RegionLink, regionReport and two real Sims. Run: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/utilities/region2.ts buy   (also: dark, sell, resell). Each prints ten hours of the same deal as both cities see it. In play: two friends in a region, one signs the slider's full amount of the other's power, then both wait for the next 30 s report.",
+    "evidence": "buy: \"Sam signs for everything Ada offers: 651\" / \"hour 1: Ada sends 651 MW and earns $1627.5/month | Sam gets 651 MW\" / \"hour 2: Ada sends 651 MW and earns $1627.5/month | Sam gets 115 MW and pays $287.5/month\" / \"hour 10: Ada sends 651 MW and earns $1627.5/month | Sam gets 77 MW and pays $192.5/month\". dark: \"hour 1: Ada sends 94 MW ... Sam gets 94 MW ... 5 buildings short, 4 dark\" / \"hour 2: Ada sends 94 MW and earns $235/month | Sam gets 16 MW and pays $40/month | ... 58 buildings short, 57 dark\" / \"hour 7: Ada sends 80 MW ... Sam gets 0 MW ... 103 dark\". sell: \"hour 2: Ada sends 3 MW and earns $7.5/month | Sam gets 105 MW and pays $262.5/month\". resell: \"hour 1: Ada sends 0 MW and earns $0/month | Sam gets 237 MW and pays $592.5/month\".",
+    "cause": "regionReport works out what a city offers from utilityStats.supply - demand, but demand already includes what it sells to that very friend, and supply includes what it bought (deals and the great work's share). So the deal shrinks the offer that caps it: capacity() for a player neighbour is the last offer and regionImport delivers min(amount, capacity), while the seller's side sends d.amount because the deal is remote. The need (offers.buy) likewise falls to nothing once the buyer is supplied, which cuts off a seller who signed. docs/DECISIONS.md M32 says a deal \"comes to the same money in both cities\". relay/tests/region.test.ts only tries 50 of about 800 MW spare, which is too small to show it.",
+    "fix": "In regionReport reckon the offer from the city's own surplus with deals taken out (own supply less everything bought and the project's share, less its own use, not counting what is sold to friends), and the need as own use less own supply. A stricter fix has the seller report what each remote deal really delivered and the buyer take that. Watch two friends each buying the same offer: the seller scales its sales down, so the buyers would still get more than is sent unless the delivered figure is passed on, which changes the protocol. The report's cleaner and freeplan tests read the same fields."
+   },
+   {
+    "title": "A garbage deal between friends takes the buyer's money and garbage, but the seller gets neither",
+    "severity": "high",
+    "files": [
+     "src/sim/systems/region.ts:408",
+     "src/sim/systems/region.ts:808"
+    ],
+    "player": "A friend with a recycling centre or incinerator is shown as offering to process garbage. The city that signs pays (here $6,480 a month) and its landfill empties. The friend's city earns $0 for ever, processes nothing, and shows the deal as \"0 went through\". The garbage and the money vanish between the two.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/utilities/region3.ts   (two real cities in a real region room; Ada has a recycling centre, Sam signs for all she offers, twelve hours pass)",
+    "evidence": "\"Ada offers to process 480 a day\" / \"Ada's side: {...\"resource\":\"garbage\",\"direction\":\"sell\",\"amount\":480,\"delivered\":0,...\"remote\":true}\" / \"Sam's side: {...\"amount\":480,\"delivered\":480...}\" / \"Sam's landfill 20000 -> 19848; Sam pays $6480/month\" / \"Ada earns $0/month; her recycling did 0 today, her landfill holds 67\"",
+    "cause": "The seller's side of garbageDealsHour takes min(d.amount, capacity(sim, n, 'garbage', 'sell')). For a player that capacity is the friend's reported offers.buy.garbage, which regionReport always sends as 0. regionExport has the exemption for a deal the other city signed (\"if (d.remote) return d.amount\"), and garbageDealsHour does not.",
+    "fix": "In garbageDealsHour take d.amount for a remote 'sell' deal, as regionExport does (still nothing when dealStopped). It then uses up the seller's plants' daily room and landfill, as the deal says. No golden without a player neighbour moves."
+   },
+   {
+    "title": "When a friend's city takes a computer town's place in the region, the deals with that town become deals with the friend, who is billed for something they never agreed to and cannot end",
+    "severity": "high",
+    "files": [
+     "src/sim/systems/region.ts:619",
+     "src/sim/systems/region.ts:664",
+     "src/sim/systems/region.ts:814",
+     "src/ui/Region.tsx:304"
+    ],
+    "player": "Sam has long sold power and water to a resort town. He joins a region and Ada's city takes that town's place. Ada, who makes 900 MW and needs 86, is now charged about $1,408 every month for Sam's power and water as \"their deal\", which has no End button. It is still charged two months after she leaves the region. Sam earns $0 where he earned $4,282. His own rows, with their End buttons, are gone from his panel, because rows are drawn only where the friend's current offer is above 0.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/utilities/replaced.ts sam2   (also: sam, whose first neighbour is a suburb)",
+    "evidence": "\"Sam before: [ 'own deal: sell 300 power with Bramcliffe (resort town), 300 through', 'own deal: sell 263 water with Bramcliffe ...', ...] {\"imports\":0,\"exports\":4282}\" / \"Ada before: [] {\"imports\":0,\"exports\":0} power 900/86\" / \"Sam after joining: [ 'own deal: sell 300 power with Adaville (a player), 0 through', ...] {\"imports\":0,\"exports\":0}\" / \"Ada after joining: [ 'THEIR deal: buy 300 power with Samford (a player), 300 through', 'THEIR deal: buy 263 water with Samford (a player), 263 through', ...] {\"imports\":-1407.5,\"exports\":0}\" / \"rows with an End button in Sam's Region panel (offers above 0): [ 'buy power', 'buy water' ]\" / \"Ada two months after leaving the region: [ 'THEIR deal: buy 300 power ...300 through', ...] ... last month's ledger, imports: -1408\". (The missing rows are inferred from the same offers > 0 test that Region.tsx uses. I did not open this pair of cities in a browser.)",
+    "cause": "applyRegionUpdate renames neighbour n and gives it a player, but keeps every non-remote deal whose neighbour is n.id. Only a rival's war dealings are ended (forgetNeighbour), and only with war on. regionReport then sends those old deals to the friend as if just signed. NeighbourCard lists rows by offers[dir][res] > 0, not by whether a deal exists.",
+    "fix": "In applyRegionUpdate, when a place first goes from town to player (n.player was absent), drop the deals with n.id. In NeighbourCard also show a row wherever the city has a deal of its own, so it can always be ended. A page that rejoins keeps n.player, so its real deals stand. A city whose homes ran on the town's power loses that power when a friend takes the place, so a notice would be kind."
+   },
+   {
+    "title": "A full landfill never stops working once a neighbour takes even 5 units a day, and plants run far past their daily limit, because trucks set out for any scrap of room",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/garbage.ts:88",
+     "src/sim/systems/garbage.ts:63",
+     "src/sim/systems/garbage.ts:213",
+     "src/sim/systems/garbage.ts:215"
+    ],
+    "player": "A deal costing $75 a month makes a full landfill bottomless. The inspector says 100 % used and the Region panel says the landfill \"is full\", yet all 1,700 units a day are collected and simply disappear. Without the deal the same town has piles at 112 buildings. When a landfill nears full the game's own advisor suggests such a deal. By the same fault a recycling centre with extra trucks reaches 2,967 of its 1,600 a day.",
+    "repro": "cd /home/user/CityBloom && S=/tmp/claude-0/s/387275475300/scratchpad; $S/bin/slot npx tsx $S/probes/utilities/fullfill.ts   (the same saved town for ten days with a full landfill and a deal of 0, 5 and 24 a day)   and   $S/bin/slot npx tsx $S/probes/utilities/plantcap.ts recycling   (a recycling centre with four extra trucks and no landfill)",
+    "evidence": "\"deal 0/day: ... trucks unloaded 906 at a full landfill ... VANISHED 903 ... piles at 112 buildings\" / \"deal 5/day: ... in 10 days the city made 17198, the neighbour took 50, trucks unloaded 17068 at a full landfill; still held 97 more; ... VANISHED 17017\" / \"inspector: landfill 100 % used, collected 2153 a day of 1711 made, on the streets 662, piles at 0 buildings\". plantcap: \"day 3: ... processed that day at most 2494 of 1600\", \"day 11: ... processed that day at most 2967 of 1600; panel says plants process 1600\".",
+    "cause": "dispatchGarbage asks only garbageFull (stored >= storage, or processedToday >= process) at the moment of leaving. One free unit sends every free truck out for up to 400 each. On return stored = min(storage, stored + load) throws the rest away, and processedToday has no cap at all.",
+    "fix": "Give a site its room left (storage - stored, or process - processedToday) less what its trucks already out may bring (load, or capacity while empty), and send a truck only while that is above about one load, or let the truck carry on to a site with room. Growth in towns with one busy plant will change, so rerun balance, and keep the old rule for weekly challenges before the update (lifeForbids or a week number)."
+   },
+   {
+    "title": "A city's share of the region's great work (Sunfield Commons) is left out of the winter forecast and the power map, so a lit city is told it will have 0 MW",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/utilities.ts:399",
+     "src/sim/systems/overlays.ts:106",
+     "src/sim/systems/advisors.ts:995"
+    ],
+    "player": "A city supplied by its share of the great work is told in the Region panel \"you'd have 0 MW: 791 MW short\" beside \"You make 700 MW\". An amber advisor card says \"we make 0 MW. Build more power before next month\". The power map paints every street \"No supply\" while every building is served. A player would spend thousands on plants for a shortage the game has overstated by the whole share.",
+    "repro": "cd /home/user/CityBloom && S=/tmp/claude-0/s/387275475300/scratchpad; $S/bin/slot npx tsx $S/probes/utilities/winterproject.ts   and   $S/bin/slot npx tsx $S/probes/utilities/overlayproject.ts . For the real page: npx tsx $S/probes/utilities/mksaves.ts, then $S/bin/browser node $S/probes/utilities/panel.mjs sunshare",
+    "evidence": "winterproject: \"month 11: supply 700 demand 678 short 0 | panel make 700 use 678 | winter in 1: need 752 have 0 | [2] Winter will need more power: Heating will lift demand to about 752 MW by midwinter; we make 0 MW. Build more power before next month.\" Real page: \"You make 700 MW and use 701 MW ... heating will lift your use to about 791 MW; you'd have 0 MW: 791 MW short.\" overlayproject: \"its share of Sunfield Commons only: supply 700 MW, demand 601, 172 buildings served, 0 short; the power map paints 0 streets \"Supplied\" and 24 \"No supply\"\".",
+    "cause": "regionImport and supplyForEmptied add region.project.power when it is built. powerOutlook counts only the city's own plants and its deals, and computeOverlay lights the highway's network only for a deal that delivered.",
+    "fix": "Add region.project.built ? region.project.power : 0 to `have` in powerOutlook, and count it as a source at the highway's end in computeOverlay for 'power'. No city without a built region project changes."
+   },
+   {
+    "title": "What recycling centres earn is missing from the budget's forecast, so the advisor says the city loses money while its treasury grows",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/garbage.ts:216",
+     "src/sim/systems/economy.ts:197",
+     "src/sim/sim.ts:2733",
+     "src/sim/systems/advisors.ts:256"
+    ],
+    "player": "With two recycling centres about $1,600 a month comes in that the budget's per-month column and net never show. A careful mayor is told \"Spending more than we earn: We lose $134 a month ... Raise taxes\" in a month when the treasury grew by $1,316. The gap grows with every centre.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/utilities/recyclemoney.ts thin   (without `thin`: a city in the black, the same gap)",
+    "evidence": "\"month 1: pop 3184; budget's monthly net on average -317, treasury really changed 1316; trade: budget 0, ledger 1635 | advisor: Spending more than we earn: We lose $134 a month; our biggest cost is garbage upkeep. Raise taxes a point or two, trim funding, or grow the tax base.\" / \"month 3: ... budget's monthly net on average -150, treasury really changed 2129; trade: budget 0, ledger 2277 | advisor: Spending more than we earn: We lose $201 a month\"",
+    "cause": "The income is booked straight to the 'trade' line as each truck unloads (accrue in the garbage vehicle's home handler), and monthlyRates, which feeds the projection, the net and the finance advice, has no term for it.",
+    "fix": "Add an estimate for show only: the last day's units times revenuePerUnit for each working centre, in the projection and in advise. It must not go into the rates that economyHour books, or it would be paid twice. The balance mayors read monthlyRates too, so changing that function itself would move balance runs and challenge replays."
+   },
+   {
+    "title": "Bulldoze, undo, play on, redo by mistake, undo: the building comes back as it was at the first bulldozing, so a big project loses the stages paid for since and a landfill loses its garbage",
+    "severity": "medium",
+    "files": [
+     "src/sim/sim.ts:2251",
+     "src/sim/history.ts:494",
+     "src/sim/sim.ts:2270"
+    ],
+    "player": "A mayor who once bulldozed and undid a stadium's building site, played eight months, then pressed Redo by accident and Undo at once gets the stadium back at its first stage. $1,220,000 of later stages and all those months are gone, with only $305,000 back. A landfill holding 18,061 comes back holding 967.",
+    "repro": "cd /home/user/CityBloom && S=/tmp/claude-0/s/387275475300/scratchpad; $S/bin/slot npx tsx $S/probes/utilities/redoundo.ts stadium 8   and   $S/bin/slot npx tsx $S/probes/utilities/redoundo.ts landfill",
+    "evidence": "stadium: \"months later {\"stored\":0,\"build\":{\"stage\":2,\"months\":1,...},\"cost\":1600000} treasury 3539155\" / \"redo {\"ok\":true,\"cost\":-400000...}\" / \"undone at once {...\"build\":{\"stage\":0,\"months\":0,\"waiting\":false},...\"cost\":380000} treasury 3844155\". landfill: \"months later {\"stored\":18061,...}\" / \"undone at once {\"stored\":967,...}\"",
+    "cause": "A redo of a bulldozing deletes the building as it stands now, but the edit keeps the copy from the first bulldozing, and the next undo restores that copy. The redo check passes because only def, place and modules are compared. paidSince pays the bulldozer's share of the later stages at the redo and is never reversed at the undo.",
+    "fix": "When a redo removes a whole civic building, first write its present state into the edit (the change's `b`, the vehicles that are its own, and the treasury and ledger with what the redo really paid), so the undo that follows puts back what was just taken. Guard it with lifeForbids, as the code around it is, so old challenge replays hold."
+   },
+   {
+    "title": "Garbage trucks from a landfill on a one-way street out of it vanish with their loads, so the landfill never fills",
+    "severity": "low",
+    "files": [
+     "src/sim/systems/vehicles.ts:147",
+     "src/sim/systems/garbage.ts:201",
+     "src/sim/systems/garbage.ts:71"
+    ],
+    "player": "With the landfill's street set one way towards town the trucks go out, empty the town and disappear. The city stays clean, the landfill stays at 0 %, the inspector says \"collected 0 a day\", and nothing says the trucks have no way back.",
+    "repro": "cd /home/user/CityBloom && S=/tmp/claude-0/s/387275475300/scratchpad; $S/bin/slot npx tsx $S/probes/utilities/oneway.ts 1   (and `oneway.ts 0` for the same town with a two-way street)",
+    "evidence": "one way: \"made 12630: on streets 799, in trucks 275, buried 0, vanished 11555; inspector: trucks out 4 of 4, collected 0 a day of 2115, piles at 1\". two way: \"made 12457: on streets 730, in trucks 603, buried 11125, vanished -1\". The utilities advice in the one-way run has no line about garbage.",
+    "cause": "dispatchGarbage checks only the way there. sendHome takes a vehicle off the road when there is no route home, and its load goes with it (never unloaded, never put back).",
+    "fix": "In dispatchGarbage and nextStop skip a building with no route back to the site when the graph has one-way roads. Piles then form and the \"can't reach\" advice should count them (garbageCovered needs the same test). It costs one more route search per truck, in cities with one-way roads only."
+   },
+   {
+    "title": "A city with no landfill at all is told its garbage goes to landfill, \"which is full\"",
+    "severity": "low",
+    "files": [
+     "src/ui/Region.tsx:147",
+     "src/sim/systems/utilities.ts:467"
+    ],
+    "player": "The Region panel of a young town that has never built a landfill reads \"The other 565 a day goes to landfill, which is full.\" It sends the player looking for a full landfill instead of saying nobody collects the garbage yet.",
+    "repro": "cd /home/user/CityBloom && S=/tmp/claude-0/s/387275475300/scratchpad; $S/bin/slot npx tsx $S/probes/utilities/mksaves.ts, then $S/bin/browser node $S/probes/utilities/panel.mjs nofill   (loads the town through the load screen of dist-test on port 4731 and prints the panel's text; picture in $S/probes/utilities/nofill.png)",
+    "evidence": "Text of region-supply on the real page: \"GARBAGE You make 565 a day; your plants process 0 a day. The other 565 a day goes to landfill, which is full.\" The save has power, water and sewage and no garbage site.",
+    "cause": "The panel tells a full landfill only by g.room <= 0, and room is also 0 when there is no working landfill.",
+    "fix": "Have supplyBalance say how many working landfills there are (or test storage), and word none as \"nobody takes it yet: build a landfill\". It changes only the query's shape and one line of text."
+   }
+  ],
+  "covered": "Read closely: utilities.ts, garbage.ts, vehicles.ts, region.ts, graph.ts, the undo code, civic placement and moving, and the utilities, weather and region advice, plus the supply panel and the garbage part of the inspector.\n\nTried and found sound:\n- **Garbage conservation:** in a town left alone, what is made equals streets + trucks + landfill (0 lost over three game hours-long half days, and -1 over eight days). About the same with roads drawn off the avenue while trucks were out.\n- **Trucks out against real vehicles:** 43 random runs of moves, bulldozing, undo and redo, modules and new roads at odd moments gave no mismatch.\n- **By reading only:** served, demand and left-over per road network; one-way streets carry power and water both ways; ties and unreachable buildings in the serving order; military power need; bought power never resold to computer towns; supply for emptied homes; a pump's preview against its real output.\n- **Region panel:** make, use and landfill-room lines matched the city in three towns loaded into the real page, apart from the faults listed.",
+  "notCovered": "- The friends' deal faults were run headlessly with the real room and link code, not in two browser pages. The missing deal rows in the replaced-town find come from reading Region.tsx plus the offers the probe printed.\n- Not tried: a friend's blackout tower and a raid's half-working plants, drought and flash floods against pumps, power and garbage on ferry-only islands, polluted river pumps beside outflows, a highway link cut while deals run, and the desert and island lands.\n- Big cities (20k and 100k saves) were not probed for utilities.\n- Fixes are proposals only; none was applied or tested."
+ }
+}

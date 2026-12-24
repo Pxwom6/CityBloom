@@ -5,7 +5,7 @@ import { canHaveLook, targetOfDef } from '../models/customCheck';
 import { assets } from '../render/assets/registry';
 import { handmade } from '../render/assets/handmade';
 import { designs } from './models';
-import { NAMELESS, textOf, type StoredModel } from './myBuildings';
+import { textOf, type StoredModel } from './myBuildings';
 import type { Work } from './works';
 
 /** Buildings from the builder in the city: their models, and a building of the city's as one of the player's. */
@@ -22,7 +22,7 @@ export async function modelOfWork(game: Game, w: Work): Promise<StoredModel | nu
     return game.buildings.get(had.hash) ?? had;
   }
   const before = game.works.get(w.id)?.made;
-  const m = await game.buildings.addRecipe(w.text, w.name || NAMELESS, w.target);
+  const m = await game.buildings.addRecipe(w.text, w.name, w.target);
   if (!m) return null;
   const now = game.works.get(w.id);
   if (!now) {
@@ -42,8 +42,11 @@ export function mineOf(game: Game, what: { building: number } | { civic: number 
   if ('building' in what) {
     const b = game.world.buildings.get(what.building);
     if (!b) return null;
-    const m = assets.zonedDesign(b.def, b.w, b.d, game.renderer.buildings.look(b));
-    const design = m && designs.recipeAt(m);
+    const look = game.renderer.buildings.look(b);
+    const m = assets.zonedDesign(b.def, b.w, b.d, look);
+    const at = m && designs.recipeAt(m);
+    const paint = game.renderer.buildings.paintwork.of(b);
+    const design = at && { ...at, copies: assets.zonedStanding(b.def, b.w, b.d, look, paint) };
     return design ? { design, name: ZONED_DEFS.get(b.def)?.name ?? '', target: null } : null;
   }
   const c = game.world.civics.get(what.civic);
@@ -60,6 +63,7 @@ export function mineOf(game: Game, what: { building: number } | { civic: number 
     return { text: textOf(m), name: m.mine ? m.name : def.name, target: m.target, ...back };
   }
   const m = handmade.civic(def.id, c.variant % 4);
-  const design = m && designs.recipeAt(m);
+  const at = m && designs.recipeAt(m);
+  const design = at && { ...at, copies: assets.civicStanding(def.id, c.variant) };
   return design ? { design, name: def.name, target: takes ? targetOfDef(def.id) : null, ...back } : null;
 }

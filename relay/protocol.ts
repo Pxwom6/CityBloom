@@ -46,8 +46,14 @@ import { MATCH } from '../src/data/match';
  * found its city on another map and be scored against the rest. In a room, too: the host's looks for the town
  * (`looks`, kept with the room), one page's paper for everybody (`paper`, `pneed`) and a quick reaction (`cheer`),
  * both only passed on; and `here` names what is being built.
+ * 11: buildings put together in the builder, paints, and silly disasters, which ship together as one version. A
+ * building goes by its recipe, a few kilobytes of text, as a model does (`mneed`, `mpart` with `kit`), in one part and
+ * with no name: a page on 10 wouldn't know one for what it is. A shared city's commands may be `setPaint`, for the
+ * city or a district, and `layBread` and `lightsOut`, for a giant duck or a flying saucer that comes to it: a page on
+ * 10 can play none of these and would come to another town. So a room keeps to 11; a region takes 5 to 11 (an older
+ * page visiting a city sees the game's own look, as it was built).
  */
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */
@@ -58,6 +64,8 @@ export const ATOM_PROTOCOL = 7;
 export const MATCH_PROTOCOL = 8;
 /** The first protocol with City Life: its commands in a shared city, and matches on its two lands. */
 export const LIFE_PROTOCOL = 10;
+/** The first protocol with buildings from the builder. */
+export const KIT_PROTOCOL = 11;
 
 /**
  * What a page is told that can't play here for its version. `old`: the page is the older one, and a reload
@@ -399,6 +407,8 @@ export interface ModelPartMsg {
   part: number;
   parts: number;
   data: string;
+  /** From the builder: `data` is its recipe's text, whole. It has no name: that is its maker's own. */
+  kit?: true;
   name?: string;
   target?: { kind: 'landmark'; size: number } | { kind: 'look'; def: string };
 }
@@ -1165,8 +1175,12 @@ export function cleanModelPart(m: Record<string, unknown>): ModelPartMsg | null 
     parts: m.parts as number,
     data: m.data,
   };
+  if (m.kit !== undefined) {
+    if (m.kit !== true || m.parts !== 1) return null;
+    out.kit = true;
+  }
   if (m.part === 0) {
-    if (typeof m.name === 'string') out.name = cleanCityName(m.name).slice(0, 40);
+    if (typeof m.name === 'string' && !out.kit) out.name = cleanCityName(m.name).slice(0, 40);
     const t = m.target as { kind?: unknown; size?: unknown; def?: unknown } | undefined;
     if (t?.kind === 'landmark' && isInt(t.size, 1, 4))
       out.target = { kind: 'landmark', size: t.size as number };

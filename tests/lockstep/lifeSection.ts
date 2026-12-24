@@ -6,6 +6,7 @@
 import type { Command, CommandResult } from '../../src/sim/commands';
 import { runFestivalSection } from './festivalSection';
 import { runLandsSection } from './landsSection';
+import { runSillySection } from './sillySection';
 import { runWaterSection } from './waterSection';
 
 export type Note = (cmd: Command, r: CommandResult) => CommandResult;
@@ -14,8 +15,15 @@ export interface LifeResult {
   festivals: string[];
   water: string[];
   lands: string[];
+  /** A flying saucer and a giant duck: whole visits (`sillySection.ts`). */
+  silly: string[];
 }
 
 export function runLifeSection(note: Note): LifeResult {
-  return { festivals: runFestivalSection(note), water: runWaterSection(note), lands: runLandsSection() };
+  return {
+    festivals: runFestivalSection(note),
+    water: runWaterSection(note),
+    lands: runLandsSection(),
+    silly: runSillySection(note),
+  };
 }

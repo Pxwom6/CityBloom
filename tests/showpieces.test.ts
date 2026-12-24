@@ -3,39 +3,18 @@ import { loadRecipes } from '../scripts/kit/recipes';
 import { reachable } from '../scripts/lib/zonedLots';
 import type { ClientWorld } from '../src/client/world';
 import { ZONED_DEFS } from '../src/data/buildings';
-import { SHOW, SHOWS } from '../src/data/showpieces';
+import { LETTERED, SHOW, SHOWS, sightOf } from '../src/data/showpieces';
 import { CELL } from '../src/data/zones';
-import type { BakedModel } from '../src/models/baked';
-import { linear } from '../src/models/kit/colours';
-import { colourOf, type Recipe } from '../src/models/kit/recipe';
-import { targetOf } from '../src/models/spec';
-import { ROLES } from '../src/models/roles';
 import { assets, VARIANTS } from '../src/render/assets/registry';
-import { handmade } from '../src/render/assets/handmade';
+import { appearance, handmade } from '../src/render/assets/handmade';
 import { inOrder, likelyWorn, Looks, touching, worn } from '../src/render/buildingLooks';
 import type { BuildingData } from '../src/sim/protocol';
 import { SpatialHash } from '../src/sim/world/spatial';
+import { known } from './knownDesign';
 
 const recipes = await loadRecipes();
 const zoned = recipes.filter((r) => ZONED_DEFS.has(r.id.slice(0, 4)));
 
-/** What is known of a design before it is made: its lot, its colours, and how much of a show it makes. */
-const known = (r: Recipe): BakedModel => ({
-  ...{ id: r.id, kind: 'zoned', def: r.id.slice(0, 4), design: targetOf(r.id)!.design },
-  ...{ w: r.w, d: r.d, h: 10, over: { front: 0, back: 0, side: 0 }, party: false },
-  ...{ positions: new Float32Array(), index: new Uint32Array(), triRole: new Uint8Array() },
-  ...{ triFlags: new Uint8Array(), triUnit: new Uint16Array(), triGroup: new Uint8Array() },
-  colors: Object.fromEntries(ROLES.map((role, i) => [i, linear(colourOf(r, role))])),
-  ...{
-    units: new Uint8Array(),
-    occupied: new Uint8Array(),
-    approach: new Uint8Array(),
-    trees: [],
-    stacks: [],
-  },
-  counts: { file: 0, near: 0, far: 0, sky: 0 },
-  show: SHOWS.get(r.id),
-});
 const designs = zoned.map(known);
 
 /** A page's copy of a city's buildings: just what looks go by. */
@@ -102,6 +81,21 @@ describe('how much of a show each building makes', () => {
     expect([...SHOWS.keys()].filter((id) => !ids.has(id))).toEqual([]);
     // Most buildings are everyday ones.
     expect(SHOWS.size).toBeLessThan(ids.size / 2);
+  });
+
+  it('never draws letters in a mirror', () => {
+    // Every design with an A, a B or a C on one of its blocks is known to have them…
+    const lettered = zoned.filter((r) => r.pieces.some((p) => /^[A-Z]$/.test(String(p.o?.sign ?? ''))));
+    expect([...LETTERED].sort()).toEqual(lettered.map((r) => r.id).sort());
+    // …and none of its looks is turned left to right, as every other look of the rest is.
+    const mirrored = (id: string) => {
+      const m = designs.find((d) => d.id === id)!;
+      const at = (rank: number) =>
+        appearance(m, { W: m.w, D: m.d, seed: rank, rank, mirror: true }).includes('~');
+      return Array.from({ length: VARIANTS }, (_, rank) => at(rank)).filter(Boolean).length;
+    };
+    for (const id of LETTERED) expect(mirrored(id), id).toBe(0);
+    expect(mirrored('R203')).toBeGreaterThan(0);
   });
 
   it('leaves an everyday building to choose on nearly every lot', () => {
@@ -181,6 +175,25 @@ describe('a city of them', () => {
       const before = loud.filter((o) => o.id < b.id && apart(o, b) < SHOW.sight[design(o).show!]);
       const others = new Set(before.map((o) => design(o).id));
       if (others.size < 2) expect([...others]).not.toContain(design(b).id);
+    }
+  });
+
+  it('has one tower of letters to a skyline, however long the row of towers', () => {
+    const letters = known(zoned.find((r) => r.id === 'R203-2')!);
+    expect(letters.show).toBe(2);
+    // (Towers as tall as they are made: what is known of the others here is a house's height.)
+    handmade.set(designs.map((m) => (/^[RC]2/.test(m.id) ? { ...m, h: 60 } : m)));
+    try {
+      const towers = town(11, [`R203@${letters.w / CELL}x${letters.d / CELL}`, 'R003@1x2']);
+      const seen = new Looks(towers.world);
+      const abc = inOrder(towers.world).filter((b) => look(seen, b).design?.id === letters.id);
+      expect(abc.length).toBeGreaterThan(0);
+      for (const a of abc)
+        for (const b of abc) if (a.id < b.id) expect(apart(a, b)).toBeGreaterThanOrEqual(sightOf(2, 60));
+      expect(sightOf(2, 60)).toBeGreaterThan(SHOW.sight[2]);
+      expect(sightOf(2, 10)).toBe(SHOW.sight[2]);
+    } finally {
+      handmade.set(designs);
     }
   });
 

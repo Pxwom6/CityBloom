@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { blackShare, closeContextsAfterEach, settled, watchErrors } from './helpers';
+import { blackShare, closeContextsAfterEach, newContext, settled, watchErrors } from './helpers';
 import { answerTap, fingers, holdForSpot, insets, phone, phoneProblems, type Orient } from './phone';
 import { findSpot, frames, screen } from './ui';
 
@@ -62,6 +62,26 @@ const played = (page: Page) =>
 /** What is on the plot, by the ids of its pieces. */
 const pieces = async (page: Page) => (await builder(page))!.recipe.pieces.map((u) => u.p);
 
+/**
+ * The last piece put on, where it is on the screen once the view stands still: it glides back for a building that has
+ * grown out of sight, and a finger put where the piece was a moment ago turns the view instead. (A real one sees it move,
+ * and the game stops the view under it.)
+ */
+async function lastPiece(page: Page): Promise<{ x: number; y: number; w: number; h: number }> {
+  const at = async () => {
+    const { x, y, w, h } = (await builder(page))!.pieces.at(-1)!;
+    return { x, y, w, h };
+  };
+  await expect
+    .poll(async () => {
+      const was = await at();
+      await frames(page, 4);
+      return JSON.stringify(await at()) === JSON.stringify(was);
+    })
+    .toBe(true);
+  return at();
+}
+
 /** Save the city, and come back to it from its save. */
 async function reopen(page: Page): Promise<void> {
   expect(await page.evaluate(() => window.__game!.autosaveNow())).toBe(true);
@@ -103,6 +123,35 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await expect(page.getByTestId('builder-tray')).toBeVisible();
       await fine('an empty plot');
 
+      // Held upright, the tray's grip gives the pieces more room, and the building keeps a window all the same.
+      const f = await fingers(page);
+      const rows = () =>
+        page.$$eval(
+          '.bld-tile',
+          (t) => new Set(t.map((x) => Math.round(x.getBoundingClientRect().top))).size,
+        );
+      // (Its picture inside each card, over its words: WebKit works out heights another way.)
+      const out = await page.$$eval('.bld-tile', (all) =>
+        all.flatMap((t) => {
+          const [card, picture, words] = [t, t.children[0]!, t.children[1]!].map((e) =>
+            e.getBoundingClientRect(),
+          );
+          return picture!.top < card!.top || picture!.bottom > words!.top + 1 ? [t.textContent] : [];
+        }),
+      );
+      expect(out).toEqual([]);
+      if (orient === 'portrait') {
+        const was = await rows();
+        const g = (await page.getByTestId('builder-grip').boundingBox())!;
+        const at = { x: g.x + g.width / 2, y: g.y + g.height - 6 };
+        await f.drag([at, { x: at.x, y: at.y - 90 }, { x: at.x, y: at.y - 220 }]);
+        await expect.poll(rows).toBeGreaterThan(was);
+        expect((await builder(page))!.free.h).toBeGreaterThan(145);
+        await fine('the tray pulled up');
+        await tap('builder-grip');
+        await expect.poll(rows).toBe(was);
+      } else await expect(page.getByTestId('builder-grip')).toBeHidden();
+
       // Eight taps: a shop with an awning, a sign and a roof on.
       await tap('builder-tile-block');
       await tap('builder-shelf-shops');
@@ -129,8 +178,7 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await tap('builder-tile-window');
       const at = async () => (await builder(page))!.recipe.pieces.at(-1)!.at;
       const was = await at();
-      const from = (await builder(page))!.pieces.at(-1)!;
-      const f = await fingers(page);
+      const from = await lastPiece(page);
       const mid = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
       await f.drag([mid, { x: mid.x - 50, y: mid.y + 4 }]);
       await frames(page, 3);
@@ -258,4 +306,77 @@ test('a shop with a mouse and keys on a laptop, into the city and back', async (
   await expect.poll(async () => (await landmarks(page))[0]!.look).not.toBe(hash);
   await expect.poll(async () => (await owned(page)).drawn).toBe(1);
   errs.check();
+});
+
+test('a building goes to a friend as a link or a code, looked at first and kept only when they say so', async ({
+  browser,
+  browserName,
+}) => {
+  test.setTimeout(300_000);
+  const mine = await newContext(browser, { viewport: { width: 1280, height: 800 } });
+  // (WebKit lets no test read the clipboard: there, what the page wrote on it, when the page was let.)
+  if (browserName === 'chromium') await mine.grantPermissions(['clipboard-read', 'clipboard-write']);
+  else
+    await mine.addInitScript(() => {
+      const c = navigator.clipboard;
+      const write = c.writeText.bind(c);
+      let on = '';
+      c.writeText = (text) => write(text).then(() => void (on = text));
+      c.readText = () => Promise.resolve(on);
+    });
+  const page = await mine.newPage();
+  const errs = watchErrors(page);
+  await prepare(page);
+  await page.goto('./?screen=builder');
+  await page.getByTestId('builder-start-cafe').click();
+  await page.getByTestId('builder-done').click();
+  await page.getByTestId('builder-name').fill('Mum’s café, 12 Acacia Avenue');
+  await expect(page.getByTestId('builder-send')).toBeEnabled({ timeout: 30_000 });
+  await page.getByTestId('builder-send').click();
+  await expect(page.getByTestId('builder-sent')).toContainText('The link is copied');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const code = await page.getByTestId('builder-code-out').inputValue();
+  expect(link).toBe(`${new URL('./', page.url()).href}?build=${code}`);
+  expect(code).toMatch(/^CB1[0-9A-Za-z]{60,240}$/);
+  const sent = (await builder(page))!.recipe;
+  errs.check();
+  await mine.close();
+
+  // The friend's phone, by the link: it stands there, and there is nothing of it anywhere until they keep it.
+  const theirs = await newContext(browser, phone('iPhone 13', 'portrait'));
+  const p = await theirs.newPage();
+  const theirErrs = watchErrors(p);
+  await prepare(p, { quality: 'phone', shadows: false });
+  await insets(p, { top: 47, bottom: 34 });
+  await p.goto(link);
+  await expect(p.getByTestId('builder-looking')).toContainText('Shop with a giant cup');
+  await frames(p, 3);
+  expect(await blackShare(p, await p.getByTestId('builder-canvas').screenshot())).toBeLessThan(0.02);
+  expect(await p.evaluate(() => [location.search, document.body.innerText.includes('Acacia')])).toEqual([
+    '',
+    false,
+  ]);
+  const where = (r: typeof sent) => r.pieces.map((u) => [u.p, u.at]);
+  expect(where((await builder(p))!.recipe)).toEqual(where(sent));
+  await frames(p, 3);
+  expect(await phoneProblems(p, '[data-testid=builder]'), 'a friend’s building').toEqual([]);
+  await p.getByTestId('builder-not-now').tap();
+  await expect(p.getByTestId('builder-front')).toBeVisible();
+  await expect(p.getByTestId('builder-works')).toHaveCount(0);
+
+  // By the code, with a letter lost on the way, then all of it in a message.
+  await p.getByTestId('builder-code').tap();
+  const box = p.getByTestId('builder-code-in');
+  await box.fill(code.slice(0, 40) + code.slice(41));
+  await p.getByTestId('builder-code-look').tap();
+  await expect(p.getByTestId('builder-code-why')).toContainText(/end of that code is missing|mistake in it/);
+  expect(await phoneProblems(p, '[data-testid=builder]'), 'the box for a code').toEqual([]);
+  await box.fill(`Look what I made: ${code} do you like it?`);
+  await p.getByTestId('builder-keep').tap();
+  await p.getByTestId('builder-shelf-fun').tap();
+  await p.getByTestId('builder-tile-duck').tap();
+  expect((await pieces(p)).slice(0, sent.pieces.length)).toEqual(sent.pieces.map((u) => u.p));
+  await p.getByTestId('builder-back').tap();
+  await expect(p.getByTestId('builder-works')).toContainText('Shop with a giant cup');
+  theirErrs.check();
 });

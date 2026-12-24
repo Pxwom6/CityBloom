@@ -620,10 +620,163 @@ to 97 to 326 (96 to 334).
 - **To look again:** `npx tsx scripts/dev/againsheet.ts` stands designs up from every side, one build or two beside each
   other, and `node scripts/dev/againcity.mjs` looks at saved cities from chosen places at chosen hours; both say how at
   the top. `modelcensus.mjs` counts everyday buildings, characters and showpieces.
-- **Still the weakest.** The lots of the 16 m towers of flats (R203) fit only the round stair tower and the letter
-  blocks, so a long row of them is one shape in many colours: another everyday design there would do more than any
-  paint. The flower farm's stripes and the envelopes are still a lot where the bench city has seventy of each. The chess
-  knight is thin from the side, and the convention centre's new back needs a camera that comes close.
+- **Still the weakest.** (The narrow towers' long rows, the flower farms and the envelopes have company since: "Four more
+  everyday buildings" below.) The chess knight is thin from the side, and the convention centre's new back needs a camera that comes close.
+
+### What turns, as made
+
+Sixty-two of the city's buildings, and the war ones with a flag, now have something that moves, and so do the pieces in the
+builder. Pictures, each row a building at moments a little apart: `turning-sights.jpg`, `turning-town.jpg` and
+`turning-war.jpg`.
+
+| How | What |
+| --- | --- |
+| Goes round, by its own machine | big wheel (its cabins stay level), bucket wheel, ore mine's winding wheels (one way, then the other), carousel, wind tunnel's fan, gyroscope (ring in ring in ring, and its wheel), cement drum, saw, water wheel, barber's pole, washing pool's arm, wind-up key, spinning tops |
+| Swings or nods | the oil well's donkey with its rod, the great clock's pendulum, the radar's ear, the sky dish, the lava lamp's drops |
+| By the wind | the pinwheel and the windmill's sails, whose heads come round to look into it; flags, pennants, windsocks and the oast house's cowls point down it |
+| Tells the time | both hands of every clock, the tunnel's watch included |
+
+**Said on the piece, as plain data.** `m.turn({ at, axis, by, rate }, () => …)` in a piece's `build` marks what is made inside
+it: the axle, what drives it (`power`, `wind`, `hour`, `vane`), and how fast (turns a minute). `m.level(at, …)` inside that is a cabin
+carried round and kept upright; a turn inside a turn is carried (three deep). `m.bob` rises and falls. Placing, turning, mirroring and
+rows of pieces move the axle with the triangles: mirrored, a wheel goes the other way and a clock's hands still go clockwise. A model
+file carries it too (`extras.turn`), and a stranger's file is read number by number, with a top speed (`src/models/turns.ts`).
+
+**Turned in the vertex shader** (`src/render/turning.ts`). A vertex is 28 bytes as before: the fourth number of its
+colour packs a window's frame, and stood empty everywhere else, so there it says which row of a table the vertex goes
+by. A row is an axle, a speed and a start (48 bytes, one for each thing that turns in the city); four clocks are all
+that is sent each frame. Shadows turn with what casts them. Near and far turn, and from the skyline what is big.
+
+- **No draw call more.** Blocks of buildings where nothing turns wear the material they always did.
+- **By the display clock.** Paused, it stands, and a still scene goes on at 10 (or 5) frames a second. At 3× wheels go 1.4 times as fast,
+  not three times: hands tell the city's time, whatever the speed. "Reduce motion" stops wheels, sails and flags, and hands
+  then move once an hour.
+- **By the weather on show.** The simulation's wind has a direction but no strength, so how hard it blows is taken
+  from the weather everyone sees (`breeze`): hardest in a storm, none in thick fog, with a slow swell.
+- **Each at its own pace**, up to an eighth quicker or slower, from its number: no two in step, but the parts of one
+  machine keep together.
+- **Stopped, and on from there**: see "Standing still, into the wind, and seen to turn" below.
+- The builder turns its pieces at 24 pictures a second for half a minute after the last touch, then rests.
+
+**What it costs**, in the 100,000-people city (2,158 buildings, 317 with something that turns, 467 parts), each view drawn
+over and over with the parts turning and with them standing (`__game.turnsCost(400)`: the page's own work, and until the
+picture is done; the Mac was never quite quiet, so a per cent either way means nothing):
+
+| | Blocks with something that turns | The page's work | The whole picture |
+| --- | --- | --- | --- |
+| Phone, whole city | 12 of 29 | +0.5 to 2.0 % (0.02 ms) | +1.4 to 2.0 % |
+| Phone, city | 20 of 59 | 0 to +0.5 % | +0.3 to 0.4 % |
+| Phone, street | 27 of 79 | +0.2 to 1.0 % | +2.1 to 2.6 % (0.06 ms) |
+| High, whole city | 12 of 29 | -1.1 % | +1.3 % |
+| High, city | 55 of 177 | +3.4 % (0.05 ms) | +1.0 % |
+| High, street | 56 of 190 | +3.0 % (0.03 ms) | +0.5 % |
+
+- Memory: 28 bytes a vertex still; the table is 98 KB, room for 2,048 parts, and grows by doubling. No draw call and no
+  triangle more.
+- With every flag turning on the skyline too, 22 of the whole city's 29 blocks had something in them and it cost 2 to 4 %. So from
+  there only what moves over 5.25 m goes on (the great wheel, turbines, pumps, a carousel; a swaying beam or a lava lamp's blob
+  stands), and clock hands, which must not tell another time from afar.
+- On an iPhone's screen in the same city (`phoneprobe.mjs`, before and after): geometry kept on the processor's side 150 and 151 MB,
+  the page's own memory 633 and 637 MB.
+
+**What stands still, and why.** The giant record (cut flat by the shop's roof), the jukebox's and turntable's records (round and plain:
+nobody could tell), the giant drone and the airship (parked), the bell, the claws, dials and gauges. Buildings on the
+menu's cards and in the tray stand as they are made: ten past ten.
+
+**To look again:** `node scripts/dev/turnshot.mjs <out> wind:2.4 C011 …` takes strips of anything that turns. Tests:
+`tests/turning.test.ts` (the data on the pieces, files, copies, clocks and the table) and `e2e/turning.spec.ts` (the shader's own
+numbers against the game's, a pinwheel running, paused and asked to be still).
+
+#### Standing still, into the wind, and seen to turn
+
+Pictures: `docs/screenshots/turning-right/` (`before-after.jpg`: three moments before on the left, three after on the right; `town.jpg`: a
+row of turbines, and the great clock before and in a power cut).
+
+**What stands still when** (`src/render/running.ts`), from what the page was told already; the simulation is as it was.
+
+| | Its machines and clocks stand | What the wind turns stands too |
+| --- | --- | --- |
+| A home, shop or factory | no power, or no way to it from the highway | empty, burning, flooded, closed |
+| A city building | its street is dark or cut off; the forces' with no crew, no power or no fuel to spin | being built, damaged, flooded, no road, its department paid nothing |
+
+- **A street's power is read off its houses.** In the simulation a city building draws no power and has no staff, so nobody says
+  whether it has any; but its six nearest neighbours (within 120 m) know, and it does as most of them do. With none near, it is dark only
+  when the whole city is. *Why: a great clock ticking over a black street looks wrong, and this is what a player sees.*
+- **Water and power works go on in the dark.** *Why: their water does go on being pumped in the simulation; a still pump would
+  send a player looking for a fault that isn't there.*
+- **Paid nothing is switched off.** The page reads the budget as a city opens and once a month (`src/client/funding.ts`), and at once
+  while the budget is open. At 5 % it goes at its full pace: *half-hearted wheels look broken, not poor.*
+- **Down and up in six seconds**, slower by the same amount each moment, and turned back half way it goes on from the pace it has.
+  A row of the table says since when; the shader does the rest, so a wheel is written about twice each time it stops or starts, and never
+  in between. A pendulum and the oil well's donkey finish their swing and rest in the middle. A clock stops dead, and once it goes
+  again its hands sweep round to the time (four seconds). Redrawn in its burnt or empty colours, a building's wheels go on from where they were.
+- A flag flies, and a turbine's head faces the wind, whatever becomes of the building.
+
+**Into the wind.** The pinwheel's rotor and axle, and the windmill's whole cap with its sails and a tail (a new piece, `mill_cap`),
+sit in a `vane` turn with the wind's turn inside, so every one of them in a city looks the same way and nothing new was asked of the
+shader. The way the wind blows and how hard are both eased: a gust is felt over three seconds, and heads come round at up to seven
+degrees a second by the shorter way, slowing as they get there. Paused or asked to be still, they hold. In the builder the wind comes from
+a little to one side of the front, so a mill looks forward and a flag is seen from the side. R003 is a metre taller, so its sails
+clear the cottage whichever way they look, and 46 triangles lighter.
+
+**Seen to turn.** `npx tsx scripts/dev/turnlist.ts` measures how much of each wheel looks different part of the way round, and how
+soon it looks the same again. Round, plain things now carry a mark, within the budgets they had:
+
+| Design | Before | Now |
+| --- | --- | --- |
+| Saw, I103-5 | a plain blade: teeth alone moved (under 5 %) | two red flashes (three looked like a warning sign) |
+| Spinning tops, enrichment (war) | plain rings (under 1 %) | stripes wound round their shoulders |
+| Gyroscope, I223-3 | its inner wheel plain (0 %) | the wheel in quarters, two colours |
+| Winding wheels, oremine | plain rims (under 17 %) | every fourth length of the rim white |
+| Bucket wheel, riverpump | ten alike buckets | every fifth yellow |
+| Water wheel, I013-2 | ten alike paddles | every fifth red |
+| Wind tunnel's fan, I221-2 | dark blades in a dark mouth | one orange blade |
+| Lava lamp, C203-4 | a bob too small and slow to see | a third larger, half as quick again |
+
+**The right way round.** Three went backwards: the windmill (cloth first; now the pole leads, against the clock from the front), the saw
+(teeth trailing) and the wind tunnel's fan (it blew out of its own mouth). The test
+in `tests/turning.test.ts` reckons each from its own faces: which way the wind pushes a pinwheel, which way a fan pushes air. Every wheel's middle is on its axle to a
+hundredth of its radius (a wheel with cabins to a twentieth: they hang under their pins), and no rim goes faster than 4 m/s.
+
+**Nothing a player built changes.** The pieces were there before, and the builder holds each to its triangles
+(`tests/builder/golden.test.ts`). So the marks, the right way round and the head that faces the wind are settings added at the end (`seen`,
+`faces`, `lively`), off unless asked for: the game's own designs ask. `mill_cap` is a new piece.
+
+**What it costs: nothing to be measured.** The same views before and after, two rounds each, back to back (the Mac was busy); the
+page's work a frame, and the whole picture (ms):
+
+| | Town of 20,000, before | after | City of 100,000, before | after |
+| --- | --- | --- | --- | --- |
+| Phone, whole city | 0.25 / 2.33 | 0.26 / 2.35 | 0.36 / 4.93 | 0.34 / 4.91 |
+| Phone, street | 0.24 / 2.48 | 0.22 / 2.42 | 0.29 / 2.84 | 0.28 / 2.86 |
+| High, city | 0.46 / 10.84 | 0.43 / 10.78 | 0.66 / 14.72 | 0.60 / 14.32 |
+| High, street | 0.48 / 12.38 | 0.48 / 12.44 | 0.60 / 11.97 | 0.58 / 11.90 |
+
+As many draw calls, as many blocks where something turns, a table as large. Looking round the city buildings takes 0.2 ms once a
+game hour in both; stopping every machine of the town at once 0.35 ms, and 0.007 ms a frame while they slow.
+
+**Left to do.** The builder's tray still lays a saw, a fan or a pinwheel with those settings off, and has no tile of its own for the
+mill's cap (the ready-made windmill has one); a sail hung on a wall goes round cloth first, as it did. A turbine told to stop in dead calm
+waits, still, for the wind to come back before it winds down. A city building with no houses within 120 m can't tell a local power cut. Windows stay lit in a
+power cut, as they always have, so a clock that stands still there is told by its icon more than by the dark. The lava lamp still moves
+little from a distance.
+
+### Four more everyday buildings
+
+The lots of the 16 m towers of flats (R203) fitted one everyday design and a showpiece, the lots of the flower farm (I011) and the envelope works
+(I211) one each beside a character. `added-towers.jpg`, `added-works.jpg`.
+
+| New | What it is | Triangles | Budget |
+| --- | --- | --- | --- |
+| R203-6 | a house drawn out to eighty metres: a tiled gable, two chimneys, one bay from the door to the roof | 2,188 | 3,000 |
+| R203-7 | rounded corners, two hedged terraces, the upper one in a colour of its own, a water tank | 2,330 | 3,000 |
+| I211-3 | a woollen mill: four floors of windows, a stair tower with a flag, a low dye house | 1,852 | 2,500 |
+| I011-4 | a joiner's shop: a tiled roof, barn doors, planks under a lean-to, a flag on the ridge | 754 | 800 |
+
+They are new numbers, not old ones given another meaning. What a lot offers decides who wears what, so some buildings in cities
+already begun have another look now: 132 of the bench city's 2,158, 24 of 764 in the town of 20,000, 22 of the
+menu's 1,001, none of Ashton's 192, and only on those three kinds of lot. Nothing in a save or the simulation changes, and
+two players with the same game see the same street. A few houses repainted once is cheap for rows that no longer repeat.
 
 ## Three ideas for skins
 

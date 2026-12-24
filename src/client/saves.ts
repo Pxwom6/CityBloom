@@ -3,7 +3,7 @@ import type { PackedSave, SaveFile } from '../sim/save';
 import { decodeSave, encodeSave } from '../sim/saveBytes';
 import { committed, inStore, withDb } from './idb';
 import { shareOrDownload } from './shareFile';
-import { asideNames, asideSlot, AUTO, planAutosave, tooMany, type PageCity } from './autosave';
+import { asideNames, asideSlot, AUTO, CHALLENGE, planAutosave, tooMany, type PageCity } from './autosave';
 
 export { decodeSave, encodeSave };
 
@@ -163,6 +163,27 @@ export async function writeAutosave(
         else write(new Map());
       }),
     );
+    await done;
+  });
+  return infoOf(rec);
+}
+
+/**
+ * Autosave a weekly challenge's city over the last one. A city of the player's own saved there by hand
+ * (the Save screen offered it once) is moved to a slot of its own first, in the same transaction.
+ */
+export async function writeChallenge(save: SaveFile | PackedSave, label?: string): Promise<SlotInfo> {
+  const rec = slotRecord(CHALLENGE, save, label);
+  await withDb(openDb, async (db) => {
+    const t = db.transaction(STORE, 'readwrite');
+    const done = committed(t);
+    const s = t.objectStore(STORE);
+    const req = s.get(CHALLENGE) as IDBRequest<SlotRecord | undefined>;
+    req.onsuccess = () => {
+      const old = req.result;
+      if (old && !old.challenge) s.put({ ...old, slot: newSlotId(), label: old.cityName });
+      s.put(rec);
+    };
     await done;
   });
   return infoOf(rec);

@@ -267,6 +267,46 @@ describe('a save made by hand', () => {
     // And Back to my city opens the city as it was left.
     expect(goTo).toHaveBeenCalledWith('/?battle=raid-1&back=auto');
   });
+
+  it('never goes where the weekly challenge saves itself, for the next one to write over', async () => {
+    const week = (n: number) => ({ id: `week-${n}`, week: n });
+    const challenge = async (n: number) => {
+      const c = await page('Challenge town', { pop: 0, scenario: `week-${n}` });
+      c.g.world.options.challenge = week(n) as never;
+      const pack = c.g.client.savePacked.bind(c.g.client);
+      c.g.client.savePacked = (add) => pack({ ...add, challenge: { week: n, done: false } });
+      expect(await c.g.saveTo('auto', 'Autosave', true)).toBe(true);
+    };
+    await challenge(49);
+    // (The Save screen doesn't offer it; nor does anything else that names it get there.)
+    expect(auto.gamesOwn('challenge')).toBe(true);
+    const a = await page('Ashford', { pop: 3000 });
+    expect(await a.g.saveTo('challenge', 'Challenge, week 50', true)).toBe(true);
+    expect((await list()).sort()).toEqual([
+      'Ashford | Ashford | 3000',
+      'Challenge, week 50 | Challenge town | 0',
+    ]);
+    await challenge(50);
+    expect((await list()).sort()).toEqual([
+      'Ashford | Ashford | 3000',
+      'Challenge, week 51 | Challenge town | 0',
+    ]);
+  });
+
+  it('that went there before this is moved out of the challenge’s way, not written over', async () => {
+    await saves.writeSlot(
+      'challenge',
+      { ...base, meta: { ...base.meta, cityName: 'Ashford', population: 3000 } },
+      'Challenge, week 50',
+    );
+    const c = await page('Challenge town', { pop: 0, scenario: 'week-50' });
+    c.g.world.options.challenge = { id: 'week-50', week: 50 } as never;
+    expect(await c.g.saveTo('auto', 'Autosave', true)).toBe(true);
+    expect((await list()).sort()).toEqual([
+      'Ashford | Ashford | 3000',
+      'Challenge, week 51 | Challenge town | 0',
+    ]);
+  });
 });
 
 describe('a friend’s room and the player’s own autosave', () => {

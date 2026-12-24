@@ -30,7 +30,14 @@ import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
 import { outOfRoom } from './client/idb';
-import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
+import {
+  exportSave,
+  newSlotId,
+  writeAutosave,
+  writeChallenge,
+  writeSlot,
+  type SlotInfo,
+} from './client/saves';
 import { shareOrDownload } from './client/shareFile';
 import { loadWarModels } from './client/models';
 import { formatNumber } from './ui/hooks';
@@ -120,7 +127,7 @@ import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
 import { forgetLastRoom, keepLastRoom } from './client/lastRoom';
-import { AUTO, inFriendsRoom, isAutosave, newCity, ownCopy, type PageCity } from './client/autosave';
+import { AUTO, CHALLENGE, gamesOwn, inFriendsRoom, newCity, ownCopy, type PageCity } from './client/autosave';
 import { cutWords } from './client/matchWords';
 import {
   DRAW_DISTANCE_PARAMS,
@@ -3132,10 +3139,11 @@ export class Game {
     const auto = slot === AUTO;
     const challenge = this.challengeDef;
     if (challenge && auto && !inFriendsRoom(this.city)) {
-      slot = 'challenge';
+      slot = CHALLENGE;
       label = `Challenge, week ${challenge.week + 1}`;
-    } else if (!auto && isAutosave(slot)) {
-      // An autosave set aside is another city's, never the place for a save by hand.
+    } else if (!auto && gamesOwn(slot)) {
+      // An autosave set aside is another city's, and the challenge's goes with the next one: neither is the
+      // place for a save by hand.
       slot = newSlotId();
       label = undefined;
     }
@@ -3162,7 +3170,7 @@ export class Game {
       if (slot === AUTO) {
         info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
         this.city = { ...this.city, wrote: info.savedAt };
-      } else info = await writeSlot(slot, s, label);
+      } else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
       this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
       if (!auto) {

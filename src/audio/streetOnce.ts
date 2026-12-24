@@ -402,7 +402,7 @@ const DOORS = {
   airBrakes: {
     make(k: Kit) {
       k.puff(0, {
-        f: line(0, 2600, 0.35, 1300),
+        f: line(0, 1900, 0.35, 950),
         q: 0.6,
         gain: 0.5,
         a: 0.012,
@@ -410,7 +410,7 @@ const DOORS = {
         d: 0.32,
       });
       k.puff(0.44, {
-        f: line(0, 2200, 0.12, 1500),
+        f: line(0, 1700, 0.12, 1100),
         q: 0.7,
         gain: 0.26,
         a: 0.01,

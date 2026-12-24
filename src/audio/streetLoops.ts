@@ -659,7 +659,7 @@ export const LOOPS = {
     start: rush({
       ...{
         colour: 'white',
-        band: (n) => 1300 + 900 * n,
+        band: (n) => 1000 + 700 * n,
         q: 0.5,
         loud: (n) => 0.55 * Math.pow(clamp(n), 0.7),
       },

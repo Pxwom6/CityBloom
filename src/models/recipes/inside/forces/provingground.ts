@@ -896,7 +896,7 @@ const room: RoomRecipe = {
   w: 13.2,
   d: 8.6,
   h: 3.4,
-  floor: 'carpet',
+  floor: 'check',
   paint: { wall: 'pool', wall2: 'sky', floor: 'meadow', floor2: 'leaf', trim: 'snow', wood: 'larch' },
   says: [
     'It got up again! It always gets up again.',
@@ -919,8 +919,8 @@ const room: RoomRecipe = {
     { p: 'in_provingground_stall', at: [2.6, 0, -1.9], deg: -4 },
     { p: 'in_provingground_paint', at: [-4.1, 0, 1.75], deg: 20 },
     { p: 'in_provingground_track', at: [-3.8, 0, -1.9] },
-    { p: 'in_toys_lantern', at: [2.6, 0, 0.2], o: { drop: 0, skin: 'poppy', power: 2.2, s: 1.6 } },
-    { p: 'in_toys_lantern', at: [-2.9, 0, 0.0], o: { drop: 0, skin: 'poppy', power: 2.2, s: 1.6 } },
+    { p: 'in_toys_lantern', at: [2.6, 0, 0.2], o: { drop: 0, skin: 'poppy', power: 3.3, s: 1.6 } },
+    { p: 'in_toys_lantern', at: [-2.9, 0, 0.0], o: { drop: 0, skin: 'poppy', power: 3.3, s: 1.6 } },
     { p: 'in_doormat', at: [0.4, 0, -3.85], o: { w: 1.4, skin: 'poppy' } },
   ],
 };

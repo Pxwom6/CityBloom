@@ -855,7 +855,13 @@ export function ferryLines(sim: Sim): BusLine[] {
     );
     // (More piers, more places to load at once: a third or a fourth makes room for more boats.)
     const apart = (FERRY.minHeadway * 2) / way.piers.length;
-    const boats = Math.max(1, Math.min(funded, Math.floor(loopTime / apart)));
+    // (Over a narrow strait one boat is back sooner than that, and a third pier would have had everyone wait
+    // longer for two: they come at least as often as that one did.)
+    let back: number = FERRY.minHeadway;
+    for (let k = 1; k < way.dist.length; k++)
+      back = Math.min(back, 2 * (2 * FERRY.dwell + ferrySeconds(way.dist[k]! - way.dist[k - 1]!)));
+    const wanted = way.piers.length > 2 && back < FERRY.minHeadway ? Math.ceil(loopTime / back) : 1;
+    const boats = Math.max(1, Math.min(funded, Math.max(wanted, Math.floor(loopTime / apart))));
     out.push({
       mode: 'ferry',
       shuttle: true,

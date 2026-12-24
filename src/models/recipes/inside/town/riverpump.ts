@@ -692,8 +692,8 @@ const room: RoomRecipe = {
     { p: 'in_floor_lamp', at: [-4.5, 0, -0.35], o: { skin: 'sunflower', kind: 'shade' } },
     { p: 'in_side_table', at: [-3.4, 0, -2.4], o: { on: 'tea' } },
     { p: 'in_pegs', wall: ['right', 0.2, 1.55], o: { n: 3, of: 'coats', boots: true } },
-    { p: 'in_pendant', at: [4.3, 0, -1.6], o: { skin: 'one', drop: 0.6 } },
-    { p: 'in_pendant', at: [-1.3, 0, -2.6], o: { skin: 'one', drop: 0.6 } },
+    { p: 'in_pendant', at: [4.3, 0, -1.6], o: { skin: 'one', drop: 0.6, power: 1.4 } },
+    { p: 'in_pendant', at: [-1.3, 0, -2.6], o: { skin: 'one', drop: 0.6, power: 1.4 } },
   ],
 };
 export default room;

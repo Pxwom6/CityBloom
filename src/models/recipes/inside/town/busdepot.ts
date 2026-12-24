@@ -679,9 +679,9 @@ const room: RoomRecipe = {
     { p: 'in_counter', wall: ['back', 4.4], o: { w: 2.2, skin: 'three', has: 'both' } },
     { p: 'in_busdepot_cones', at: [1.75, 0, 0.35] },
     { p: 'in_clock', wall: ['back', 3.05, 3.2], o: { r: 0.3, kind: 'round', skin: 'two' } },
-    { p: 'in_pendant', at: [-3.6, 0, -1.5], o: { skin: 'two', drop: 0.6 } },
-    { p: 'in_pendant', at: [0.9, 0, -2.2], o: { skin: 'two', drop: 0.5 } },
-    { p: 'in_pendant', at: [4.4, 0, -1.6], o: { skin: 'two', drop: 0.5 } },
+    { p: 'in_pendant', at: [-3.6, 0, -1.5], o: { skin: 'two', drop: 0.6, power: 1.4 } },
+    { p: 'in_pendant', at: [0.9, 0, -2.2], o: { skin: 'two', drop: 0.5, power: 1.4 } },
+    { p: 'in_pendant', at: [4.4, 0, -1.6], o: { skin: 'two', drop: 0.5, power: 1.4 } },
   ],
 };
 export default room;

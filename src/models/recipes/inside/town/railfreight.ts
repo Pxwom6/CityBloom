@@ -757,7 +757,7 @@ const room: RoomRecipe = {
     { p: 'in_side_table', at: [4.4, 0, 0.2], o: { on: 'lamp' } },
     { p: 'in_railfreight_clock', at: [4.7, 0, 1.9], o: { r: 0.34, drop: 0.25 } },
     { p: 'in_flag', wall: ['left', 0.4, 3.35], o: { w: 5, kind: 'bunting' } },
-    { p: 'in_pendant', at: [-2.9, 0, -2.4], o: { skin: 'one', drop: 0.7 } },
+    { p: 'in_pendant', at: [-2.9, 0, -2.4], o: { skin: 'one', drop: 0.7, power: 1.4 } },
   ],
 };
 export default room;

@@ -702,7 +702,7 @@ const room: RoomRecipe = {
     { p: 'in_outflow_blob', at: [2.2, 0, 0.45], deg: 16, o: { s: 1.15 } },
     { p: 'in_pegs', wall: ['right', -0.75, 1.6], o: { n: 3, of: 'coats', boots: false } },
     { p: 'in_giant', at: [0.1, 0, -2.0], deg: 14, o: { of: 'ducks', s: 4 } },
-    { p: 'in_pendant', at: [1.5, 0, -0.6], o: { skin: 'white', drop: 0.4, kind: 'ball' } },
+    { p: 'in_pendant', at: [1.5, 0, -0.6], o: { skin: 'white', drop: 0.4, kind: 'ball', power: 1.4 } },
   ],
 };
 export default room;

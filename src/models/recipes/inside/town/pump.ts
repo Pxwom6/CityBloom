@@ -513,8 +513,8 @@ const room: RoomRecipe = {
     { p: 'in_pond', at: [0.75, 0, -1.55], o: { w: 1.7, d: 1.1, who: 'boat', edge: 'verdigris' } },
     { p: 'in_pegs', wall: ['left', -0.2, 1.5], o: { n: 2, of: 'coats', boots: true, skin: 'larch' } },
     { p: 'in_giant', at: [-3.9, 0, -1.7], deg: -30, o: { of: 'ducks', s: 6 } },
-    { p: 'in_pendant', at: [0.3, 0, 0.6], o: { skin: 'one', drop: 0.6 } },
-    { p: 'in_pendant', at: [-3.7, 0, -0.6], o: { skin: 'one', drop: 0.5 } },
+    { p: 'in_pendant', at: [0.3, 0, 0.6], o: { skin: 'one', drop: 0.6, power: 1.4 } },
+    { p: 'in_pendant', at: [-3.7, 0, -0.6], o: { skin: 'one', drop: 0.5, power: 1.4 } },
     { p: 'in_doormat', at: [-0.6, 0, -2.75], o: { w: 1.2 } },
   ],
 };

@@ -774,8 +774,8 @@ const room: RoomRecipe = {
     { p: 'in_lockers', wall: ['right', 0.2], o: { n: 6, high: 1.2, skin: 'three' } },
     { p: 'in_globe', at: [-4.7, 0, 2.7], o: { r: 0.4 } },
     { p: 'in_giant', at: [4.7, 0, -2.2], o: { of: 'balls', s: 3, i: 2 } },
-    { p: 'in_pendant', at: [2.9, 0, -0.9], o: { skin: 'one', drop: 0.5 } },
-    { p: 'in_pendant', at: [-2.6, 0, -0.9], o: { skin: 'one', drop: 0.5 } },
+    { p: 'in_pendant', at: [2.9, 0, -0.9], o: { skin: 'one', drop: 0.5, power: 1.4 } },
+    { p: 'in_pendant', at: [-2.6, 0, -0.9], o: { skin: 'one', drop: 0.5, power: 1.4 } },
   ],
 };
 export default room;

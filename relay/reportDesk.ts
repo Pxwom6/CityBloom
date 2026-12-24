@@ -244,6 +244,9 @@ export class ReportDesk extends LazyTables {
     const c = cleanReport(raw);
     if (!c.ok) return { ok: false, status: 400, why: c.why };
     const r = c.report;
+    // A build made after today tells nothing of when: left out, so an entry marked fixed is never waiting for
+    // a later one still.
+    if (r.env.built !== undefined && r.env.built > now + DAY_MS) delete r.env.built;
     const size = JSON.stringify(r).length;
     if (size > REPORT_CAPS.body) return { ok: false, status: 413, why: 'That report is too big' };
     const key = reportKey(r);

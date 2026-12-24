@@ -314,6 +314,18 @@ describe('the report desk', () => {
     expect(d.add(error('Boom', 'b300', undefined, 300), 'a', 4)).toMatchObject({ reopened: true });
   });
 
+  it('takes no word for a build made after today: a problem marked fixed can still come back', async () => {
+    const { desk: d } = await desk(OPEN);
+    const now = 100 * DAY_MS;
+    const r = d.add(error('Boom', 'b200', undefined, 99 * DAY_MS), 'a', now);
+    const key = r.ok ? r.key : '';
+    expect(d.add(error('Boom', 'odd', undefined, 1e15), 'b', now)).toMatchObject({ ok: true });
+    expect(d.group(key)).toMatchObject({ count: 2, builds: [{ build: 'odd' }, { build: 'b200' }] });
+    d.setStatus(key, 'fixed', now);
+    const next = error('Boom', 'b300', undefined, 101 * DAY_MS);
+    expect(d.add(next, 'a', 102 * DAY_MS)).toMatchObject({ reopened: true });
+  });
+
   it('keeps every written report, with its message and picture, as an item of one entry', async () => {
     const { desk: d } = await desk();
     const user = (note: string): Report => ({

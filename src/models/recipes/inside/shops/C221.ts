@@ -1,6 +1,6 @@
 import { size, piece, skin, yes } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import { ball, board, drum, lathe, p, pipe, round, soft, v, type Tris } from '../../../../inside/shapes';
+import { ball, board, drum, lathe, p, pipe, soft, v, type Tris } from '../../../../inside/shapes';
 import { good } from '../../../kit/shelves/insideGoods';
 import {
   appears,

@@ -253,9 +253,33 @@ describe('a line drawn with a finger', () => {
       expect(ringFromLine(line, 'classic').ring).not.toBeNull();
   });
 
+  it('a line too small for a train is made larger, and no more than it needs', () => {
+    for (const shape of ['oval', 'eight', 'bean'] as const)
+      for (const k of [0.25, 0.35, 0.45])
+        for (const mood of ['gentle', 'classic', 'wild'] as const) {
+          const c = ringFromLine(drawn(shape, k), mood);
+          expect(c.ring, `${shape} ${k} ${mood}: ${'say' in c ? c.say : ''}`).not.toBeNull();
+          if (!c.ring) continue;
+          expect(c.coaster.say).toBeNull();
+          if (k < 0.4) expect(c.grown).toBeGreaterThan(1);
+          expect(c.grown).toBeLessThanOrEqual(2.5);
+          // Where it was drawn: about the same middle.
+          const [x, z] = [0, 2].map((a) => {
+            const at = Array.from({ length: c.coaster.track.n }, (_, i) => c.coaster.track.at[i * 3 + a]!);
+            return (Math.min(...at) + Math.max(...at)) / 2;
+          });
+          expect(Math.hypot(x!, z!)).toBeLessThan(24);
+        }
+    expect(ringFromLine(drawn('oval')).grown).toBe(1);
+    // Not over the park's fence, though.
+    const inside = (x: number, z: number) => Math.hypot(x, z) < 24;
+    expect(ringFromLine(drawn('oval', 0.35), 'gentle', { inside }).ring).toBeNull();
+  });
+
   it('what can’t be done is said kindly', () => {
     const say = (line: ReturnType<typeof drawn>) => (ringFromLine(line, 'classic') as { say: string }).say;
-    expect(say(drawn('oval', 0.15))).toMatch(/^Draw a bigger ring/);
+    // (A dab, 13 m across: no ring at all.)
+    expect(say(drawn('oval', 0.1))).toMatch(/^Draw a bigger ring/);
     expect(say([])).toMatch(/^Draw a bigger ring/);
     expect(
       cornersOf([

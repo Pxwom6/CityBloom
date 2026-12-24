@@ -45,6 +45,11 @@ test, and every one with room for its things meets itself to the millimetre. Wha
 said kindly: no room for all this here, a corner too sharp, the hill too high for the train, into itself, through the
 carousel, outside the park.
 
+**The first line anybody draws is too small** for a train (it wants a ring some 70 m wide). So it isn't sent back: it is
+made larger about its middle until a good one can go round it, at most two and a half times (`grown`), and a line of words
+says so: _"Made it a bit bigger, so the train can get round."_ Only a dab, or a ring that would grow over the fence, is asked
+for again.
+
 **A line that crosses itself** goes over itself: when the way it is dressed bumps, the train is kept up on high a run or
 two longer before it drops.
 
@@ -254,7 +259,7 @@ Each step ends playable and is worth keeping by itself.
 5. **Queues and wobble people can see**, the paper's stories, festivals in the park, lights at night, a lesson in Learn.
 6. **On foot:** in at the gate, along the queue and into a seat, and beside a friend.
 
-**Weak spots to watch:** the first line somebody draws is small and round, and small rings only take a gentle coaster
-(the words must ask for bigger, not scold); points are rounded off, as a train can't turn on one, so a star comes out as a
+**Weak spots to watch:** a ring 70 to 90 m wide scores about 3 in every mood, Wild too, so the card should say that a bigger one
+would be wilder; points are rounded off, as a train can't turn on one, so a star comes out as a
 pebble and a heart keeps only its bottom tip; a park on a slope (`ground` is checked, but nothing levels it yet: the plan
 is to let the legs do it, 8 m of difference at most); and three wild coasters side by side on a phone.

@@ -598,16 +598,49 @@ const MOODS: Record<Mood, { top: readonly number[]; best: number; wild: boolean;
   wild: { top: [30, 26, 22, 18, 14, 11], best: 10, wild: true, bend: 13 },
 };
 
+type FromLine = { ring: Ring; coaster: Coaster } | { ring: null; say: string };
+
+/** A line that fails and is no wider than this (m) is made larger, step by step; one under the other is only a dab. */
+const SMALL = { under: 110, over: 14, by: [1.25, 1.6, 2, 2.5] } as const;
+/** What a coaster must score to stop at, once a line has to be made larger. */
+const WORTH_IT: Record<Mood, number> = { gentle: 0, classic: 3.5, wild: 5 };
+
 /**
- * A coaster from a line drawn with a finger, its hills and tricks chosen for it: every way of dressing it that can be
- * built is tried, and the best kept. Null with the reason when there is none. (A hundred rounds or so: some tens of
- * milliseconds, for a worker.)
+ * A coaster from a line drawn with a finger. The first line anybody draws is small, and too small for a train: rather
+ * than ask for it again, it is made larger about its middle until one can go round it (`grown`: how many times as large,
+ * 1 as it was drawn). Null with the reason when there is none.
  */
 export function ringFromLine(
   line: readonly P2[],
   mood: Mood = 'classic',
   site: TrackSite = {},
-): { ring: Ring; coaster: Coaster } | { ring: null; say: string } {
+): FromLine & { grown: number } {
+  const as = lineAsDrawn(line, mood, site);
+  if (as.ring) return { ...as, grown: 1 };
+  const [xs, zs] = [line.map((p) => p[0]), line.map((p) => p[1])];
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const wide = Math.max(x1 - x0, z1 - z0);
+  if (!(wide > SMALL.over && wide < SMALL.under)) return { ...as, grown: 1 };
+  const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  let best: { ring: Ring; coaster: Coaster; grown: number } | null = null;
+  for (const k of SMALL.by) {
+    const c = lineAsDrawn(
+      line.map((p): P2 => [x + (p[0] - x) * k, z + (p[1] - z) * k]),
+      mood,
+      site,
+    );
+    if (!c.ring || (best && c.coaster.thrill.score <= best.coaster.thrill.score)) continue;
+    best = { ...c, grown: k };
+    if (c.coaster.thrill.score >= WORTH_IT[mood]) break;
+  }
+  return best ?? { ...as, grown: 1 };
+}
+
+/**
+ * The line as large as it is, its hills and tricks chosen for it: every way of dressing it that can be built is tried,
+ * and the best kept. (A hundred rounds or so: some tens of milliseconds, for a worker.)
+ */
+function lineAsDrawn(line: readonly P2[], mood: Mood, site: TrackSite): FromLine {
   const want = MOODS[mood];
   type Made = { ring: Ring; coaster: Coaster };
   let best: (Made & { worth: number }) | null = null;

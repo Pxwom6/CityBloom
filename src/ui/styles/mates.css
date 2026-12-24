@@ -31,13 +31,14 @@
   font-weight: var(--font-weight-medium);
   font-size: 0.8125rem;
 }
+/* A long head with a notch: which end is the tip must be plain at any slant. */
 .mate-arrow {
   display: none;
-  width: 0;
-  height: 0;
-  border: 0.38rem solid transparent;
-  border-left: 0.6rem solid #fff;
-  border-right-width: 0;
+  flex: none;
+  width: 1rem;
+  height: 0.85rem;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%);
 }
 .mate-tag[data-edge='1'] .mate-arrow {
   display: block;

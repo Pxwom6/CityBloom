@@ -5,7 +5,7 @@ import { decodeSave, encodeSave } from '../../src/client/saves';
 import { CIVIC } from '../../src/data/civic';
 import type { Command } from '../../src/sim/commands';
 import { may, permsOf, ROLES, roomRefusal, setPerms, type SharedRules } from '../../src/sim/rules';
-import { newTown } from './scriptedTown';
+import { newTown, placeAlong } from './scriptedTown';
 
 describe('who built what, and who may do what (M31)', () => {
   it('a v24 save loads with nobody recorded as having built anything', () => {
@@ -130,6 +130,80 @@ describe('whose a road is, once another crosses it', () => {
     expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: halves[0]!.id } }, 1).ok).toBe(
       true,
     );
+  });
+});
+
+describe('a city its host had already built when the room opened', () => {
+  /** The host's avenue, clinic and bus stop from before the room, and a guest who may not bulldoze the others' work. */
+  const opened = () => {
+    const sim = Sim.create({ seed: 'citybloom', preset: 'river', sandbox: true });
+    sim.testMode = true;
+    const n = sim.state.net.nodes.get(sim.state.highway.connect)!;
+    const made = (cmd: Command, by = 0) => {
+      const r = sim.dispatch(cmd, by);
+      expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+      return r.ok ? (r.created ?? []) : [];
+    };
+    const road = (type: 'avenue' | 'street', x1: number, z1: number, x2: number, z2: number): Command => ({
+      type: 'buildRoad',
+      road: type,
+      points: [
+        { x: n.x + x1, z: n.z + z1 },
+        { x: n.x + x2, z: n.z + z2 },
+      ],
+    });
+    made(road('avenue', 0, 0, 400, 0));
+    const avenue = [...sim.state.net.segments.values()].find((g) => g.type === 'avenue')!.id;
+    const clinic = placeAlong(sim, (c) => sim.dispatch(c), 'clinic', [avenue])!;
+    const [stop] = made({ type: 'placeStop', x: n.x + 200, z: n.z });
+    sim.shared = true;
+    sim.rules = { host: 1, perms: { 2: ['money'] }, spendLimit: null };
+    const clear = (kind: 'segment' | 'civic' | 'stop' | 'building', id: number, by: number) =>
+      sim.dispatch({ type: 'bulldoze', target: { kind, id } }, by);
+    return { sim, made, road, avenue, clinic, stop: stop!, clear };
+  };
+  const NO = { ok: false, reason: "The host hasn't let you bulldoze what others built" };
+
+  it('what stood there is the host’s: a guest who may not bulldoze others’ work leaves it standing', () => {
+    const { avenue, clinic, stop, clear } = opened();
+    expect(clear('stop', stop, 2)).toMatchObject(NO);
+    expect(clear('civic', clinic, 2)).toMatchObject(NO);
+    expect(clear('segment', avenue, 2)).toMatchObject(NO);
+    expect(clear('stop', stop, 1).ok).toBe(true);
+    expect(clear('civic', clinic, 1).ok).toBe(true);
+    // One the host has let may.
+    expect(clear('segment', avenue, 3).ok).toBe(true);
+  });
+
+  it('a road a guest’s road crosses stays the host’s, and the guest’s own is theirs to take up', () => {
+    const { sim, made, road, clear } = opened();
+    const mine = made(road('street', 100, -160, 100, 160), 2);
+    const halves = [...sim.state.net.segments.values()].filter((g) => g.type === 'avenue');
+    expect(halves.length).toBeGreaterThan(1);
+    for (const { id } of halves) expect(clear('segment', id, 2)).toMatchObject(NO);
+    // Still theirs in a copy of the city saved and shared again.
+    const back = Sim.fromSave(JSON.parse(JSON.stringify(sim.save())) as SaveFile);
+    back.shared = true;
+    back.rules = sim.rules;
+    for (const id of mine)
+      expect(back.dispatch({ type: 'bulldoze', target: { kind: 'segment', id } }, 2).ok).toBe(true);
+  });
+
+  it('a district a guest names gives them no say over a road with the same number', () => {
+    const { sim, made, avenue, clear } = opened();
+    for (let k = 0; !sim.state.districts.has(avenue) && k < 40; k++)
+      made({ type: 'createDistrict', name: `Quarter ${k}` }, 2);
+    expect(sim.state.districts.has(avenue)).toBe(true);
+    expect(clear('segment', avenue, 2)).toMatchObject(NO);
+  });
+
+  it('a home that grew by itself is nobody’s, as before', () => {
+    const { sim, made, avenue, clear } = opened();
+    made({ type: 'zone', zone: 'R', area: { kind: 'segment', id: avenue } }, 1);
+    for (let k = 0; !sim.state.buildings.size && k < 20; k++) sim.advance(240);
+    const [id] = sim.state.buildings.keys();
+    expect(id).toBeDefined();
+    expect(clear('building', id!, 2).ok).toBe(true);
   });
 });
 

@@ -232,10 +232,15 @@ export function simRefusal(
   if (!rules || !player) return null;
   const r = roomRefusal(rules, player, cmd);
   if (r) return r;
-  if (cmd.type === 'bulldoze' && !may(rules, player, 'bulldoze')) {
-    const by = builder(cmd.target.id);
-    if (by !== undefined && by !== player) return `The host hasn't let you ${WORDS.bulldoze}`;
-  }
+  // What nobody is on record as having built was there when the room opened: the host's. (Only homes, shops and
+  // works are nobody's: they grew by themselves.)
+  if (
+    cmd.type === 'bulldoze' &&
+    cmd.target.kind !== 'building' &&
+    !may(rules, player, 'bulldoze') &&
+    builder(cmd.target.id) !== player
+  )
+    return `The host hasn't let you ${WORDS.bulldoze}`;
   if (rules.spendLimit !== null && cost > rules.spendLimit && !may(rules, player, 'spend'))
     return `Spending over $${formatInt(rules.spendLimit)} at once needs the host's say-so`;
   return null;

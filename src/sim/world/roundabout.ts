@@ -251,8 +251,8 @@ export function straightenLosses(net: Network, st: Straightening): number[] {
   return [...out].sort((a, b) => a - b);
 }
 
-/** Take the bend in: drop the arm's road out to N and lay a straight road from the centre to N. */
-export function straighten(net: Network, centre: number, st: Straightening): void {
+/** Take the bend in: drop the arm's road out to N and lay a straight road from the centre to N (its id is returned). */
+export function straighten(net: Network, centre: number, st: Straightening): number {
   const chain = st.arm.chain;
   const first = net.segment(chain[0]!);
   const type = first.type;
@@ -278,8 +278,8 @@ export function straighten(net: Network, centre: number, st: Straightening): voi
   for (const x of [...between].sort((a, b) => a - b)) net.removeNodeIfOrphan(x);
   const a = net.node(centre);
   const b = net.node(n);
-  net.createSegment(centre, n, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, type, {
+  return net.createSegment(centre, n, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, type, {
     zoned: true,
     ...(name !== undefined ? { name } : {}),
-  });
+  }).id;
 }

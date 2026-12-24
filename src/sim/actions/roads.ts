@@ -718,7 +718,12 @@ export function placeRoundabout(
   let nodeId: number;
   if ('node' in site) nodeId = site.node;
   else nodeId = net.splitSegment(site.seg, site.s).node.id;
-  for (const t of chosen.straighten) straighten(net, nodeId, t);
+  for (const t of chosen.straighten) {
+    // Laid straight, the road is still whoever's it was (M31).
+    const by = sim.state.builtBy.get(t.arm.chain[0]!);
+    const laid = straighten(net, nodeId, t);
+    if (by !== undefined) sim.state.builtBy.set(laid, by);
+  }
   for (const id of chosen.doomed) if (sim.state.buildings.has(id)) sim.removeBuilding(id);
   clearTreesIn(sim, centre, outer + 1);
   net.node(nodeId).roundabout = r;

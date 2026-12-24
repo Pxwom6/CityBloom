@@ -267,6 +267,17 @@ describe('roundabouts near bends and tight junctions (P5)', () => {
     );
   });
 
+  it('leave a road laid straight into the ring with whoever built it', () => {
+    const { sim, node } = cross('street', (sim, j) => {
+      road(sim, [j, at(j, 12)]);
+      road(sim, [at(j, 12), at(j, 130, 90)]);
+    });
+    for (const id of sim.state.net.segments.keys()) sim.state.builtBy.set(id, 2);
+    const res = sim.dispatch({ type: 'roundabout', node });
+    expect(res.ok && info(res).straightened).toBe(1);
+    for (const id of sim.net.segmentsAt(node)) expect(sim.state.builtBy.get(id)).toBe(2);
+  });
+
   it('take in a bend inside the ring, rebuilding the road into it straight', () => {
     // The east road bends 12 m out: no ring fits without taking the bend in.
     const { sim, node, j } = cross('street', (sim, j) => {

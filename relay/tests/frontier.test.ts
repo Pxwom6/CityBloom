@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryStore, type Conn, type Room } from '../room';
+import { MemoryStore, SNAPSHOT_EVERY, type Conn, type Room } from '../room';
 import { PROTOCOL_VERSION, type RoomMsg } from '../protocol';
 import type { SimDriver } from '../../src/net/driver';
 import { loopbackPair } from '../../src/net/link';
@@ -298,5 +298,28 @@ describe('a command the room stamped behind this game', () => {
     const r = await s.command({ type: 'undo' });
     expect(r.ok).toBe(false);
     s.leave();
+  });
+});
+
+describe('the city a room keeps', () => {
+  it('is fresh again ten minutes after one was lost with a line that dropped', () => {
+    const { clock, store, ada, me, room } = running();
+    const settle = (r: Raw) => events(r).findLast((e) => e.ev.kind === 'settle')!;
+    ada.say({ t: 'cmd', ref: 1, cmd: tax });
+    clock.advance(SNAPSHOT_EVERY + 1000);
+    ada.say({ t: 'clock', allow: 1010 });
+    const lost = settle(ada);
+    expect(lost).toMatchObject({ tick: 1010 });
+    // The copy never arrives. Ada is back a second later, and plays on alone.
+    room().closed(ada.conn);
+    clock.advance(1000);
+    const back = raw(room);
+    back.say(hello('Ada', { rejoin: { ...me, seq: lost.seq, allow: 1010 } }));
+    expect(welcomed(back).join).toBe('events');
+    clock.advance(SNAPSHOT_EVERY + 1000);
+    back.say({ t: 'clock', allow: 1020 });
+    expect(settle(back)).toMatchObject({ tick: 1020 });
+    back.say(snap(1020, settle(back).seq, 'later'));
+    expect(store.snapshot!.meta.tick).toBe(1020);
   });
 });

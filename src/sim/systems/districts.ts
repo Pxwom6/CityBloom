@@ -103,6 +103,22 @@ export function paintDistrict(
   return ok(0, { info: { cells: cells.length } });
 }
 
+/** Would this stroke change where some district's own policies or colours hold? */
+export function movesDistrictRules(
+  sim: Sim,
+  district: number,
+  area: { points: Vec2[]; radius: number },
+): boolean {
+  const s = sim.state;
+  const ruled = new Set<number>();
+  for (const d of s.districts.values()) if (d.policies.length || d.paint !== undefined) ruled.add(d.id);
+  if (!ruled.size) return false;
+  return cellsNearPath(area.points, area.radius).some((k) => {
+    const was = s.districtCells[k]!;
+    return was !== district && (ruled.has(district) || ruled.has(was));
+  });
+}
+
 export function renameDistrict(sim: Sim, district: number, name: string, dryRun: boolean): CommandResult {
   const d = sim.state.districts.get(district);
   if (!d) return fail('No such district');

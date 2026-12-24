@@ -109,6 +109,28 @@ describe('players’ models through a room (M46)', () => {
     expect(of(bo, 'mpart')).toHaveLength(2);
   });
 
+  it('a model nobody has begun to send is asked for again when a player waiting for it asks again', () => {
+    const { clock, ada, bo, cy, ids } = room3();
+    cy.say({ t: 'mneed', hash: HASH });
+    // Straight away again, or another player's ask: they wait with the first.
+    clock.advance(1000);
+    cy.say({ t: 'mneed', hash: HASH });
+    bo.say({ t: 'mneed', hash: HASH });
+    expect(of(ada, 'mneed')).toHaveLength(1);
+    // Twenty seconds on, as a page does.
+    clock.advance(19_000);
+    cy.say({ t: 'mneed', hash: HASH });
+    expect(of(ada, 'mneed').at(-1)).toEqual({ t: 'mneed', from: ids.cy, hash: HASH });
+    expect(of(ada, 'mneed')).toHaveLength(2);
+    // Its half a minute starts afresh.
+    clock.advance(20_000);
+    ada.say(part(HASH, 0, 2));
+    cy.say({ t: 'mneed', hash: HASH });
+    expect(of(ada, 'mneed')).toHaveLength(2);
+    ada.say(part(HASH, 1, 2));
+    for (const r of [bo, cy]) expect(of(r, 'mpart')).toHaveLength(2);
+  });
+
   it('takes only parts within the caps, from players, as base64', () => {
     expect(cleanModelPart({ hash: HASH, part: 0, parts: 1, data: 'QUJD' })).not.toBeNull();
     expect(cleanModelPart({ hash: 'nothex!!nothex!!', part: 0, parts: 1, data: 'QUJD' })).toBeNull();

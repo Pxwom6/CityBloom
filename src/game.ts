@@ -2867,7 +2867,12 @@ export class Game {
 
   setRandomDisasters(on: boolean): void {
     this.randomDisasters = on;
-    void this.dispatch({ type: 'setDisasters', on });
+    void this.dispatch({ type: 'setDisasters', on }).then((r) => {
+      if (r.ok) return;
+      // (In a friend's city it may not be this player's to choose.)
+      this.randomDisasters = !on;
+      this.toast(r.reason, 'bad');
+    });
     this.notify();
   }
 

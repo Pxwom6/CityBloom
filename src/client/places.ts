@@ -7,8 +7,9 @@
  * the same proof goes to local storage as well, for the next tab: the secret stays in this browser, and
  * goes only to the room it's from. Two tabs must still be able to be two players, so a place is taken up
  * only if no tab is using it: a tab holds a lock (Web Locks) by its place's name for as long as it is
- * there, and the browser lets go of it however the tab ends. Where a browser has no locks, a new tab is
- * a new player, as before.
+ * there, and the browser lets go of it however the tab ends. A duplicated tab starts with a copy of the
+ * first one's session storage, so a place remembered there is asked for in the same way (`back`). Where a
+ * browser has no locks, a new tab is a new player, as before.
  */
 
 /** What is kept of a place: who, the proof, and what the page needs to come back (a match's city). */
@@ -27,6 +28,8 @@ export interface PlacesHost {
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key'> & { readonly length: number };
   /** Hold `name` if nobody has it: resolves with a release, or null when another tab holds it. */
   hold(name: string): Promise<(() => void) | null>;
+  /** False where the browser has no way to hold a name: nobody can say then what another tab is doing. */
+  readonly locks?: boolean;
   now(): number;
 }
 
@@ -34,14 +37,21 @@ export interface PlacesHost {
 export const PLACE_DAYS = 60;
 /** The most places kept of one room (tabs of one browser that were players in it). */
 export const PLACES_EACH = 4;
+/** How long a reloaded page waits for the one it replaces to let go of its place, asking this often (ms). */
+const BACK_WAIT = 3000;
+const BACK_EVERY = 150;
 
 const key = (kind: PlaceKind, code: string) => `citybloom.place.${kind}.${code}`;
 const lock = (kind: PlaceKind, code: string, who: number) => `${key(kind, code)}.${who}`;
 export type PlaceKind = 'room' | 'match';
 
+/** The browser has locks, but won't let this page use them. */
+let refused = false;
+const lockManager = () => (typeof navigator === 'undefined' || refused ? undefined : navigator.locks);
+
 /** Hold a name with the browser's Web Locks for as long as this tab lives (or until released). */
 function webLock(name: string): Promise<(() => void) | null> {
-  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  const locks = lockManager();
   if (!locks) return Promise.resolve(null);
   return new Promise((resolve) => {
     locks
@@ -52,13 +62,23 @@ function webLock(name: string): Promise<(() => void) | null> {
         }
         return new Promise<void>((release) => resolve(release));
       })
-      .catch(() => resolve(null));
+      .catch(() => {
+        refused = true;
+        resolve(null);
+      });
   });
 }
 
 function browserHost(): PlacesHost | null {
   try {
-    return { storage: localStorage, hold: webLock, now: () => Date.now() };
+    return {
+      storage: localStorage,
+      hold: webLock,
+      get locks() {
+        return !!lockManager();
+      },
+      now: () => Date.now(),
+    };
   } catch {
     return null;
   }
@@ -129,6 +149,20 @@ export class Places {
       .sort((a, b) => Number(b.host) - Number(a.host) || b.at - a.at);
     for (const p of list) if (await this.hold(kind, code, p.who)) return p.data;
     return null;
+  }
+
+  /**
+   * May this tab come back as who its session storage says it was? A reload may, once the page before it has let
+   * go; a duplicate of a tab still there may not. (With no locks to ask, it may: a reload is far the likelier.)
+   */
+  async back(kind: PlaceKind, code: string, who: number): Promise<boolean> {
+    const h = this.host;
+    for (let t = 0; h && t <= BACK_WAIT; t += BACK_EVERY) {
+      if (await this.hold(kind, code, who)) return true;
+      if (h.locks === false) return true;
+      await new Promise((r) => setTimeout(r, BACK_EVERY));
+    }
+    return !h;
   }
 
   /** This tab is at a place: kept for a later tab, and held so that no other tab takes it meanwhile. */

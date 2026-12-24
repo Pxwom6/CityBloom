@@ -112,7 +112,7 @@ const shapeKey = (u: Use) => JSON.stringify([u.p, u.o ?? {}, u.row ?? 0, u.up ??
 
 const ofUse = new WeakMap<Use, Shape>();
 
-/** A piece's triangles in its own space. Two uses that differ only in where they stand share one. */
+/** A piece's triangles in its own space. Two uses that differ only in where they stand, or in colour, share one. */
 export function shapeOf(u: Use): Shape {
   const had = ofUse.get(u);
   if (had) return had;
@@ -123,7 +123,7 @@ export function shapeOf(u: Use): Shape {
     const piece = pieceOf(u);
     const m = new Maker();
     const o = settingsOf(u);
-    makeUse(m, { ...u, at: [0, 0, 0], turn: 0, flip: false }, () => piece.build(o, m));
+    makeUse(m, { ...u, at: [0, 0, 0], turn: 0, flip: false, paint: undefined }, () => piece.build(o, m));
     let box: Box | null = null;
     let tris = 0;
     for (const p of m.parts) {
@@ -131,7 +131,10 @@ export function shapeOf(u: Use): Shape {
       if (p.name !== 'tree_spot') tris += p.tris.length / 9;
     }
     // (A tree's place is a small box in the file: what the player sees there is a tree.)
-    if (u.p === 'tree_spot') box = { x0: -1.5, x1: 1.5, y0: 0, y1: 5.5, z0: -1.5, z1: 1.5 };
+    if (u.p === 'tree_spot') {
+      const half = 1.5 + (((u.row?.[0] ?? 1) - 1) * Math.abs(u.row?.[1] ?? 0)) / 2;
+      box = { x0: -half, x1: half, y0: 0, y1: 5.5, z0: -1.5, z1: 1.5 };
+    }
     s = { key, parts: m.parts, box: box ?? NO_BOX, tris };
   }
   shapes.set(key, s);
@@ -174,7 +177,14 @@ export function boxOf(u: Use): Box {
     const l = s.box;
     for (const x of [l.x0, l.x1])
       for (const z of [l.z0, l.z1]) for (const y of [l.y0, l.y1]) out = grow(out, ...toWorld(u, x, y, z));
-  } else if (u.p === 'tree_spot') out = { ...s.box };
+  } else if (u.p === 'tree_spot') {
+    // (Its places in the row, and room for a tree round each.)
+    for (const x of [s.box.x0 + 1.5, s.box.x1 - 1.5]) {
+      const [cx, y, cz] = toWorld(u, x, 0, 0);
+      out = grow(out, cx - 1.5, y, cz - 1.5);
+      out = grow(out, cx + 1.5, y + s.box.y1, cz + 1.5);
+    }
+  }
   // (Turned an eighth, a box round its box would be half as big again.)
   else
     for (const p of s.parts)

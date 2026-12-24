@@ -26,7 +26,7 @@ const recipe: Recipe = {
     { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'grass' } },
     { p: 'ground', at: [4, 0, 0], o: { w: 13, d: 24, of: 'paving', layer: 1 } },
 
-    { p: 'tech_wind_tunnel', at: [4.25, 0, -0.5], o: { l: 21, r: 5.75, up: 0.75, blades: 6 } },
+    { p: 'tech_wind_tunnel', at: [4.25, 0, -0.5], o: { l: 21, r: 5.75, up: 0.75, blades: 6, seen: true } },
 
     // The control rooms beside it.
     { p: 'block', at: [-6.5, 0, 1.5], o: { w: 8, d: 16, h: 6, corner: 'round', which: 'right', r: 2 } },

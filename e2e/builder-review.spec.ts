@@ -1,0 +1,163 @@
+import { expect, test, type Page } from '@playwright/test';
+import { closeContextsAfterEach, watchErrors } from './helpers';
+import { insets, phone, touches } from './phone';
+import { frames } from './ui';
+
+closeContextsAfterEach();
+
+/** The builder in clumsy hands and on a phone that is put away: what a review of it found (December 2026). */
+
+const builder = (p: Page) => p.evaluate(() => window.__game!.getBuilder()!);
+const count = async (p: Page) => (await builder(p)).pieces.length;
+const middle = async (p: Page, id: string) => {
+  const b = (await p.getByTestId(id).boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+/** The buildings in the device's own store, by how many pieces each has and whether there is a picture of it. */
+const kept = (p: Page) =>
+  p.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((done) => {
+      const q = indexedDB.open('citybloom-builder');
+      q.onsuccess = () => done(q.result);
+    });
+    const all = await new Promise<{ text: string; picture: string }[]>((done) => {
+      const q = db.transaction('works').objectStore('works').getAll();
+      q.onsuccess = () => done(q.result as { text: string; picture: string }[]);
+    });
+    db.close();
+    return all.map((w) => ({
+      pieces: (JSON.parse(w.text) as { pieces: unknown[] }).pieces.length,
+      picture: w.picture,
+    }));
+  });
+
+/** The builder open on the shop to start from. */
+async function shop(page: Page, touch: boolean): Promise<number> {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'citybloom.settings',
+      JSON.stringify({ tips: false, graphicsChecked: true, reportsNotice: true }),
+    ),
+  );
+  await page.goto('./?screen=builder');
+  const start = page.getByTestId('builder-start-shop');
+  await (touch ? start.tap() : start.click());
+  await expect.poll(async () => (await builder(page))?.view?.frames ?? 0).toBeGreaterThan(0);
+  await frames(page, 4);
+  return count(page);
+}
+
+test.describe('by touch', () => {
+  test.use({ ...phone('iPhone 13', 'landscape') });
+
+  test('another shelf opened while a piece is carried out of this one: it goes back, and the building is kept', async ({
+    page,
+  }) => {
+    const errs = watchErrors(page);
+    await insets(page, { left: 47, right: 47, bottom: 21 });
+    const n = await shop(page, true);
+    const send = await touches(page);
+    const from = await middle(page, 'builder-tile-block');
+    const at = (k: number) => ({ id: 1, x: from.x + (330 - from.x) * k, y: from.y + (190 - from.y) * k });
+    await send('touchStart', [at(0)]);
+    for (let k = 1; k <= 8; k++) await send('touchMove', [at(k / 8)]);
+    await expect.poll(() => count(page)).toBe(n + 1);
+    // The tab is pressed meanwhile. (Chrome makes no click of a second finger while the first is down, so the press is
+    // made here: what is tested is that the piece is let go of when its card is gone, whoever pressed.)
+    await page.getByTestId('builder-shelf-windows').evaluate((tab: HTMLElement) => tab.click());
+    await expect(page.getByTestId('builder-tile-window')).toBeVisible();
+    await send('touchMove', [at(0.9)]);
+    await send('touchEnd', []);
+    await expect.poll(() => count(page)).toBe(n);
+    // Nothing is left in the air: the next piece is put on, and all of it is kept.
+    await page.getByTestId('builder-floor').tap();
+    await expect.poll(() => count(page)).toBeGreaterThan(n);
+    const now = await count(page);
+    await expect.poll(async () => (await kept(page)).map((w) => w.pieces)).toEqual([now]);
+    errs.check();
+  });
+
+  test('the phone takes the graphics away and gives them back: the building is there again, and its picture was not lost', async ({
+    page,
+  }) => {
+    const errs = watchErrors(page);
+    await shop(page, true);
+    await page.getByTestId('builder-floor').tap();
+    await expect.poll(async () => (await kept(page))[0]?.picture.length ?? 0).toBeGreaterThan(5_000);
+    const [before] = await kept(page);
+    const lose = (back: boolean) =>
+      page.evaluate((back) => {
+        const w = window as unknown as { lost?: WEBGL_lose_context };
+        const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="builder-canvas"]')!;
+        w.lost ??= canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+        const said = new Promise((done) =>
+          canvas.addEventListener(back ? 'webglcontextrestored' : 'webglcontextlost', done, { once: true }),
+        );
+        if (back) w.lost.restoreContext();
+        else w.lost.loseContext();
+        return said.then(() => undefined);
+      }, back);
+    await lose(false);
+    // A change made meanwhile is kept, with the last picture there is.
+    await page.getByTestId('builder-floor').tap();
+    await expect.poll(async () => (await kept(page))[0]!.pieces).toBeGreaterThan(before!.pieces);
+    expect((await kept(page))[0]!.picture).toBe(before!.picture);
+    await frames(page, 4);
+    const drawn = (await builder(page)).view!.frames;
+    await lose(true);
+    await expect.poll(async () => (await builder(page)).view!.frames).toBeGreaterThan(drawn);
+    await expect.poll(async () => (await kept(page))[0]!.picture).not.toBe(before!.picture);
+    expect((await kept(page))[0]!.picture.length).toBeGreaterThan(5_000);
+    errs.check();
+  });
+});
+
+test('Escape while a piece is dragged puts it back, and leaves the rest as it is', async ({ page }) => {
+  const errs = watchErrors(page);
+  const n = await shop(page, false);
+  const from = await middle(page, 'builder-tile-block');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(420, 320, { steps: 8 });
+  await expect.poll(() => count(page)).toBe(n + 1);
+  // (Keys for the piece in hand are for one that stands: they do nothing to one in the air.)
+  await page.keyboard.press('r');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => count(page)).toBe(n);
+  await page.mouse.move(440, 330, { steps: 3 });
+  await page.mouse.up();
+  await frames(page, 2);
+  expect(await count(page)).toBe(n);
+  await expect(page.getByTestId('builder')).toBeVisible();
+  errs.check();
+});
+
+test.describe('Back', () => {
+  test.use({ ...phone('iPhone 13', 'landscape') });
+
+  test('steps out of a panel, then the building, then the builder, and nothing is lost', async ({ page }) => {
+    const errs = watchErrors(page);
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'citybloom.settings',
+        JSON.stringify({ tips: false, graphicsChecked: true, reportsNotice: true }),
+      ),
+    );
+    await page.goto('./');
+    await page.getByTestId('main-create').tap();
+    await page.getByTestId('main-builder').tap();
+    await page.getByTestId('builder-start-shop').tap();
+    await expect.poll(async () => (await builder(page))?.view?.frames ?? 0).toBeGreaterThan(0);
+    await page.getByTestId('builder-paint').tap();
+    await expect(page.getByTestId('builder-panel-back')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId('builder-panel-back')).toHaveCount(0);
+    await expect(page.getByTestId('builder-canvas')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId('builder-front')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId('builder')).toHaveCount(0);
+    await expect(page.getByTestId('main-builder')).toBeVisible();
+    errs.check();
+  });
+});

@@ -33,10 +33,12 @@ export interface GlbPart {
   on?: number;
   /** It stays in those however small it is (a shop's giant fruit). */
   sure?: number;
+  /** A kit piece's own colour, in place of its role's (`BakedModel.own`): linear RGB. */
+  own?: [number, number, number];
   /** Not on the skyline, but there may be room for it (`BakeOptions.skyline`). */
   room?: boolean;
-  /** A window and its frame as one face: the frame's role, and where the glass is in it (`Rim` in kit/piece.ts). */
-  rim?: { role: string; at: number[] };
+  /** A window and its frame as one face: the frame's role (or its own colour), and where the glass is in it (`Rim` in kit/piece.ts). */
+  rim?: { role: string; at: number[]; own?: [number, number, number] };
   /** What turns it, if it turns: a kit building's parts (in a file, the node's `extras.turn`). */
   turn?: PartTurn;
 }

@@ -188,16 +188,18 @@ class Layer {
     const list = uses.map((u) => [u, pointsOf(shapeOf(u))] as const);
     const n = list.reduce((s, [, p]) => s + p.n, 0);
     this.grow(n);
-    const colours = ROLES.map((r) => {
-      const c = new Color(COLOURS[colourIn(paint, r)]);
+    const rgbOf = (r: Role, own?: Paint) => {
+      const c = new Color(COLOURS[own?.[r] ?? colourIn(paint, r)]);
       return [c.r, c.g, c.b];
-    });
+    };
+    const pots = ROLES.map((r) => rgbOf(r));
     const { pos, worn } = this;
     let at = 0;
     for (const [u, p] of list) {
       const a = ((u.turn ?? 0) * Math.PI) / 4;
       const [c, s, f] = [Math.cos(a), Math.sin(a), u.flip ? -1 : 1];
       const [px, py, pz] = u.at;
+      const colours = u.paint ? ROLES.map((r, k) => (u.paint![r] ? rgbOf(r, u.paint) : pots[k]!)) : pots;
       const place = Math.round(px * 20) * 73 + Math.round(py * 20) * 179 + Math.round(pz * 20) * 283;
       const row0 = table?.take(
         p.turns,
@@ -388,6 +390,8 @@ export class BuilderView {
   private gone = false;
   /** Told after each picture (the bar over the piece in hand follows it). */
   onDraw: (() => void) | null = null;
+  /** Told when a phone that took the graphics away (asleep, or short of memory) has given them back. */
+  onBack: (() => void) | null = null;
   /** No glides, no bounces. */
   calm = false;
   /** Pictures drawn, and what the last one cost (ms). */
@@ -398,6 +402,14 @@ export class BuilderView {
     opts: { pixelRatio: number; shadows: boolean },
   ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+    // (After the renderer's own listener, which has its things ready again by then. Nothing is drawn unless something
+    // changes, so without this the building stayed gone till it was touched.)
+    canvas.addEventListener('webglcontextrestored', () => {
+      if (this.gone) return;
+      this.renderer.shadowMap.needsUpdate = true;
+      this.redraw();
+      this.onBack?.();
+    });
     this.renderer.setPixelRatio(opts.pixelRatio);
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.autoClear = false;
@@ -460,6 +472,11 @@ export class BuilderView {
     this.tileMesh = new Mesh(this.tileLayer.geometry, this.material);
     this.tileMesh.frustumCulled = false;
     this.tileScene.add(lamp, new HemisphereLight(0xeaf4ff, 0xb9b094, 1.7), this.tileMesh, this.tileTrees);
+  }
+
+  /** The phone has taken the graphics away: nothing can be drawn, and no picture taken, till they are back. */
+  get lost(): boolean {
+    return this.renderer.getContext().isContextLost();
   }
 
   // ---- what is shown
@@ -937,7 +954,7 @@ export class BuilderView {
 
   /** The tray's pictures, drawn on this canvas a sheet at a time and copied out before anyone sees. */
   tiles(list: readonly TilePicture[], paint: Paint | undefined, px: number): void {
-    if (this.gone || !list.length) return;
+    if (this.gone || this.lost || !list.length) return;
     const r = this.renderer;
     const pr = r.getPixelRatio();
     const across = Math.max(1, Math.floor(this.width / px));
@@ -1000,8 +1017,9 @@ export class BuilderView {
     this.renderer.render(this.tileScene, c);
   }
 
-  /** The building from over its front corner, for its card: a picture as an address. */
+  /** The building from over its front corner, for its card: a picture as an address, or '' when none can be taken. */
   picture(r: Recipe, width: number, height: number): string {
+    if (this.lost) return '';
     const was = { pose: this.pose, goal: this.goal, free: this.free, showing: this.showing };
     const full: Rect = { x: 0, y: 0, w: this.width, h: this.height };
     this.stillMesh.visible = true;

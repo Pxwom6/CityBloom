@@ -123,6 +123,66 @@ test('the shader turns a point as the game reckons it, and a device makes the tu
   errs.check();
 });
 
+test('nobody pays for the power: the pinwheel winds down, stands, and winds up again', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errs = watchErrors(page);
+  await openGame(page, '&seed=models&preset=lakes');
+  await settled(page);
+  await wheels(page);
+  await page.evaluate(() => window.__game!.setSpeed(1));
+  const turning = () => page.evaluate(() => window.__game!.getTurning());
+  /** How fast a wheel goes over the next two seconds of the machines' clock (turns a minute). */
+  const goes = (def: string) =>
+    page.evaluate(async (def) => {
+      const g = window.__game!;
+      let [was, sum] = [g.turnOf(def)!, 0];
+      const from = g.getTurning().power;
+      while (g.getTurning().power < from + 0.03) {
+        await g.waitFrames(1);
+        const now = g.turnOf(def)!;
+        sum += Math.atan2(Math.sin(now - was), Math.cos(now - was));
+        was = now;
+      }
+      return Math.abs(sum) / (2 * Math.PI) / (g.getTurning().power - from);
+    }, def);
+  /** Waits until something begins to wind down or up, and holds the city there to look at it. */
+  const caught = () =>
+    page.evaluate(async () => {
+      const g = window.__game!;
+      while (g.getTurning().winding !== 1) await g.waitFrames(1);
+      g.setSpeed(0);
+      await g.waitFrames(1);
+      const seen = { winding: g.getTurning().winding, off: g.probeTurns().off };
+      g.setSpeed(1);
+      return seen;
+    });
+  const settledDown = () => expect.poll(async () => (await turning()).winding, { timeout: 60_000 }).toBe(0);
+  const [wind, wheel] = [await goes('wind'), await goes('wheel')];
+  expect(wind).toBeGreaterThan(1);
+  expect(wheel).toBeGreaterThan(0.2);
+
+  // As a player does it: the budget, its departments, and Power pulled down to nothing.
+  await page.getByTestId('open-budget').click();
+  await page.getByTestId('budget-tab-funding').click();
+  const slider = page.getByTestId('funding-power');
+  await slider.focus();
+  await slider.press('Home');
+  // While it slows the shader does the same sum as the game.
+  const slowing = await caught();
+  expect(slowing.winding).toBe(1);
+  expect(slowing.off).toBeLessThan(0.004);
+  await settledDown();
+  expect(await goes('wind')).toBeLessThan(1e-6);
+  // (The wheel is in the parks' pay, and turns on.)
+  expect(await goes('wheel')).toBeGreaterThan(wheel * 0.8);
+
+  await slider.press('End');
+  expect((await caught()).off).toBeLessThan(0.004);
+  await settledDown();
+  expect(await goes('wind')).toBeGreaterThan(wind * 0.5);
+  errs.check();
+});
+
 for (const calm of [false, true])
   test(`in the builder a windmill’s sails ${calm ? 'stand still for a player who asked for less movement' : 'go round'}`, async ({
     page,
@@ -137,7 +197,7 @@ for (const calm of [false, true])
     await page.getByTestId('builder-start-windmill').click();
     await expect(page.getByTestId('builder-canvas')).toBeVisible();
     const pieces = await page.evaluate(() => window.__game!.getBuilder()!.recipe.pieces.map((u) => u.p));
-    expect(pieces).toContain('sails');
+    expect(pieces).toContain('mill_cap');
     const frames = () => page.evaluate(() => window.__game!.getBuilder()!.view!.frames);
     // (Once the view has glided to the building.)
     await page.waitForTimeout(3000);

@@ -77,6 +77,7 @@ interface Entry {
     | 'triFlags'
     | 'triUnit'
     | 'triGroup'
+    | 'triOwn'
     | 'units'
     | 'occupied'
     | 'approach'
@@ -98,7 +99,7 @@ interface Entry {
     | 'occupied'
     | 'approach',
     [number, number]
-  > & { triRim?: [number, number]; triTurn?: [number, number] };
+  > & { triOwn?: [number, number]; triRim?: [number, number]; triTurn?: [number, number] };
 }
 
 /** The arrays of a model, in the order the file holds them. */
@@ -144,6 +145,7 @@ export function encodeModels(models: BakedModel[]): Uint8Array {
       triFlags,
       triUnit,
       triGroup,
+      triOwn,
       units,
       occupied,
       approach,
@@ -164,12 +166,13 @@ export function encodeModels(models: BakedModel[]): Uint8Array {
     };
     void positions;
     const entry: Entry = { meta, scale, wide, at: {} as Entry['at'] };
-    return { entry, arrays, triRim, triTurn };
+    return { entry, arrays, triOwn, triRim, triTurn };
   });
   // Kind by kind, so like numbers sit together for gzip.
   for (const kind of KINDS)
     for (const { entry, arrays } of packed) entry.at[kind] = [put(arrays[kind]), arrays[kind].length];
-  // (A model without any keeps the file it had.)
+  // (Only where a piece has a colour of its own, or a window its frame in one face: a model without keeps the file it had.)
+  for (const { entry, triOwn } of packed) if (triOwn) entry.at.triOwn = [put(triOwn), triOwn.length];
   for (const { entry, triRim } of packed) if (triRim) entry.at.triRim = [put(triRim), triRim.length];
   for (const { entry, triTurn } of packed) if (triTurn) entry.at.triTurn = [put(triTurn), triTurn.length];
   const entries = packed.map((p) => p.entry);
@@ -230,6 +233,7 @@ export function decodeModels(bytes: Uint8Array): BakedModel[] {
       triFlags: new Uint8Array(copy(e.at.triFlags, 1)),
       triUnit: new Uint16Array(copy(e.at.triUnit, 2)),
       triGroup: new Uint8Array(copy(e.at.triGroup, 1)),
+      ...(e.at.triOwn ? { triOwn: new Uint8Array(copy(e.at.triOwn, 1)) } : {}),
       ...(e.at.triRim ? { triRim: new Uint16Array(copy(e.at.triRim, 2)) } : {}),
       ...(e.at.triTurn ? { triTurn: new Uint8Array(copy(e.at.triTurn, 1)) } : {}),
       units: new Uint8Array(copy(e.at.units, 1)),

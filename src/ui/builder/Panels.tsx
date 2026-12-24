@@ -1,16 +1,17 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
+  alike,
   colourIn,
   colourName,
-  fixedRoles,
+  colourOn,
   hexOf,
   PAINT_SETS,
   PAINTS,
+  partsOf,
   POTS,
-  potName,
   rolesIn,
-  skinsOf,
+  skinKeys,
 } from '../../builder/paint';
 import { baseOf } from '../../builder/site';
 import { pieceOf, settingsOf } from '../../builder/shapes';
@@ -21,6 +22,7 @@ import type { Param } from '../../models/kit/piece';
 import type { Setting } from '../../models/kit/recipe';
 import type { Role } from '../../models/roles';
 import { IconBack } from '../icons';
+import { markMore } from '../layout';
 import { IconDown, IconLeft, IconMiddle, IconMinus, IconPlus, IconRight, IconUp } from './icons';
 import type { Studio } from './studio';
 
@@ -44,14 +46,27 @@ export function Panel({ studio }: { studio: Studio }) {
   }
 }
 
-function Frame(p: { studio: Studio; title: string; children: ComponentChildren; aside?: ComponentChildren }) {
+function Frame(p: {
+  studio: Studio;
+  title: string;
+  children: ComponentChildren;
+  /** Its parts to choose from: a line of their own, or upright beside the way back. */
+  tabs?: ComponentChildren;
+  aside?: ComponentChildren;
+}) {
   return (
     <section class="bld-panel" data-testid={`builder-panel-${p.studio.panel}`} aria-label={p.title}>
-      <header>
-        <button class="bld-panel-back" data-testid="builder-panel-back" onClick={() => p.studio.open(null)}>
+      <header data-tabs={!!p.tabs}>
+        <button
+          class="bld-panel-back"
+          aria-label={`Back from ${p.title}`}
+          data-testid="builder-panel-back"
+          onClick={() => p.studio.open(null)}
+        >
           <IconBack />
           <span>{p.title}</span>
         </button>
+        {p.tabs}
         {p.aside}
       </header>
       <div class="bld-panel-body">{p.children}</div>
@@ -184,7 +199,7 @@ function SizePanel({ studio }: { studio: Studio }) {
   const u = s.recipe.pieces[s.i];
   if (!u) return null;
   const now = settingsOf(u);
-  const colours = new Set(skinsOf(u).map((x) => x.key));
+  const colours = skinKeys(u);
   const params = Object.entries(pieceOf(u).params)
     .filter(([key]) => !colours.has(key))
     // (Which corners are round is no question while none is.)
@@ -278,8 +293,15 @@ function Parts(p: {
   on: string;
   pick: (id: string) => void;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => markMore(row.current!), [p.of.length]);
+  useEffect(() => {
+    row.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [p.on]);
   return (
-    <div class="bld-parts" role="tablist" aria-label="Part to paint">
+    <div class="bld-parts" role="tablist" aria-label="Part to paint" ref={row}>
       {p.of.map((x) => (
         <button
           key={x.id}
@@ -301,30 +323,36 @@ function ColourPanel({ studio }: { studio: Studio }) {
   const u = s.recipe.pieces[s.i];
   const [part, setPart] = useState('');
   if (!u) return null;
-  const { paint } = s.recipe;
-  const skins = skinsOf(u);
-  const own = skins.map((x) => ({
-    id: `set-${x.key}`,
-    name: x.name === 'Colour' ? s.nameOf() : x.name,
-    colour: x.role === 'none' ? null : colourIn(paint, x.role as Role),
+  const parts = partsOf(u).map((x) => ({
+    ...x,
+    colour: x.role && colourOn(s.recipe.paint, u, x.role),
   }));
-  const shared = fixedRoles(u).map((role) => ({
-    id: `pot-${role}`,
-    name: `All ${potName(role).toLowerCase()}`,
-    colour: colourIn(paint, role),
-  }));
-  const all = [...own, ...shared];
-  const on = all.find((x) => x.id === part) ?? all[0];
+  const on = parts.find((x) => x.id === part) ?? parts[0];
+  const others = on ? alike(s.recipe, s.i, on.id) : 0;
   return (
-    <Frame studio={studio} title={`${s.nameOf()}: colour`}>
-      {all.length > 1 && <Parts of={all} on={on!.id} pick={setPart} />}
-      {on && (
-        <Swatches
-          on={on.colour}
-          pick={(c) =>
-            on.id.startsWith('set-') ? s.colour(on.id.slice(4), c) : s.pot(on.id.slice(4) as Role, c)
-          }
-        />
+    <Frame
+      studio={studio}
+      title={`${s.nameOf()}: colour`}
+      tabs={parts.length > 1 && <Parts of={parts} on={on!.id} pick={setPart} />}
+      aside={
+        others > 0 && (
+          <button
+            class="bld-all"
+            role="switch"
+            aria-checked={studio.allLike}
+            data-testid="builder-all-like"
+            onClick={() => studio.setAllLike(!studio.allLike)}
+          >
+            <i aria-hidden="true" />
+            <b>All like this</b>
+          </button>
+        )
+      }
+    >
+      {on ? (
+        <Swatches on={on.colour} pick={(c) => s.colour(on.id, c, studio.allLike && others > 0)} />
+      ) : (
+        <p class="bld-words">Trees take their colours from the seasons.</p>
       )}
     </Frame>
   );
@@ -342,12 +370,17 @@ function PaintPanel({ studio }: { studio: Studio }) {
   }));
   const on = pots.find((p) => p.id === part);
   return (
-    <Frame studio={studio} title="Paint">
-      <Parts
-        of={[{ id: 'sets', name: 'Paint sets', colour: null }, ...pots]}
-        on={on?.id ?? 'sets'}
-        pick={setPart}
-      />
+    <Frame
+      studio={studio}
+      title="Paint"
+      tabs={
+        <Parts
+          of={[{ id: 'sets', name: 'Paint sets', colour: null }, ...pots]}
+          on={on?.id ?? 'sets'}
+          pick={setPart}
+        />
+      }
+    >
       {on ? (
         <Swatches on={on.colour} pick={(c) => s.pot(on.id as Role, c)} />
       ) : (

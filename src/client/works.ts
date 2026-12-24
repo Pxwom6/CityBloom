@@ -55,8 +55,10 @@ export class Works {
   });
   private coming: Promise<void> | null = null;
   onChange: (() => void) | null = null;
-  /** The device wouldn't keep one. */
-  onUnkept: ((why: unknown) => void) | null = null;
+  /** The device won't keep what is being made (it is full, say): the game says so, once. */
+  onUnkept: ((w: Work, why: unknown) => void) | null = null;
+  /** The last one written wasn't kept: it is here only until the page closes. */
+  unkept = false;
 
   /** They are read off the device when somebody first asks. */
   get ready(): Promise<void> {
@@ -112,10 +114,14 @@ export class Works {
     await this.kept
       .use((db) => inStore(db, 'works', 'readwrite', (s) => s.put(w)))
       .then(() => {
+        this.unkept = false;
         const now = this.unfinished();
         if (now?.id === w.id && now.at <= w.at) localStorage.removeItem(NOW_KEY);
       })
-      .catch((e: unknown) => this.onUnkept?.(e));
+      .catch((e: unknown) => {
+        if (!this.unkept) this.onUnkept?.(w, e);
+        this.unkept = true;
+      });
     this.onChange?.();
   }
 

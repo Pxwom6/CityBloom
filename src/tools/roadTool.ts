@@ -997,6 +997,8 @@ export class RoadTool implements Tool {
       this.refresh();
       return;
     }
+    // The second press of a double click on a start, a bend or an end is not the next one of them.
+    if (this.start && p.again) return;
     if (this.mode === 'curve') {
       if (!this.start) {
         this.start = this.snap(p.ground, null);

@@ -375,6 +375,34 @@ describe('the curve tool', () => {
   });
 });
 
+describe('a double click while a curve is drawn', () => {
+  it('counts once, on the start, the bend and the end', async () => {
+    const r = rig({ mode: 'curve' });
+    for (const p of [
+      [100, 100],
+      [200, 100],
+      [220, 200],
+    ] as const) {
+      await r.hand.click(p);
+      await r.hand.click(p, { again: true });
+    }
+    expect(r.seen.sent).toHaveLength(1);
+    const cmd = r.seen.sent[0]!;
+    expect(cmd.type === 'buildRoad' && cmd.points.map(({ x, z }) => ({ x, z }))).toEqual(
+      (
+        [
+          [100, 100],
+          [200, 100],
+          [220, 200],
+        ] as const
+      ).map(r.spot),
+    );
+    // The next curve's bend is still to come.
+    await r.hand.move([300, 200]);
+    expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot([220, 200]));
+  });
+});
+
 describe('what the hint says', () => {
   it('gives a curve’s metres along the curve, the ones its price is for', async () => {
     const r = rig({ mode: 'curve' });

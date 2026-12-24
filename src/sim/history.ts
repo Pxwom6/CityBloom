@@ -276,6 +276,8 @@ export interface Edit {
   orders: { c: Container; b: number[]; a: number[] }[];
   /** Zoning strokes merge into one edit. */
   stroke?: number;
+  /** The next id when it was last done or undone: what has that one or a later one was built since (`groundTaken`). */
+  since?: number;
 }
 
 /** One player's undo and redo stacks (newest last). */
@@ -394,6 +396,25 @@ export function merge(into: Edit, later: Omit<Edit, 'label' | 'tick'>, asRecorde
   into.treasury += later.treasury;
   for (const [k, d] of Object.entries(later.ledger)) into.ledger[k] = (into.ledger[k] ?? 0) + d;
   for (const k of later.newLines) if (!into.newLines.includes(k)) into.newLines.push(k);
+}
+
+/** What each of a container's entities an undo or a redo changes comes to: null for one that goes. */
+export function outcome<T>(
+  now: ReadonlyMap<number, T>,
+  edit: Edit,
+  dir: 'undo' | 'redo',
+  c: Container,
+): Map<number, T | null> {
+  const side = dir === 'undo' ? 'b' : 'a';
+  const fields = new Map<number, Change[]>();
+  const out = new Map<number, T | null>();
+  for (const ch of edit.changes) {
+    if (ch.c !== c) continue;
+    if (ch.f === undefined) out.set(ch.id!, ch[side] === null ? null : (dec(ch[side] as string) as T));
+    else if (now.has(ch.id!)) fields.set(ch.id!, [...(fields.get(ch.id!) ?? []), ch]);
+  }
+  for (const [id, list] of fields) out.set(id, dec(withFields(full(snap(now.get(id))), list, side)) as T);
+  return out;
 }
 
 /** What applying an edit changed, so the sim can re-index and tell the client. */

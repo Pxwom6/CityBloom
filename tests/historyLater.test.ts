@@ -14,7 +14,16 @@ import { TICKS_PER_MONTH } from '../src/sim/time';
 import { spawnVehicle } from '../src/sim/systems/vehicles';
 import { civicRect } from '../src/sim/world/civic';
 import { footprint } from '../src/sim/world/buildings';
-import { buildTown, connectPoint, newSim, placeAlong, road, roadsidePose, serveTown } from './helpers';
+import {
+  buildTown,
+  connectPoint,
+  newSim,
+  overlappingValidCells,
+  placeAlong,
+  road,
+  roadsidePose,
+  serveTown,
+} from './helpers';
 
 const segAt = (sim: Sim, p: { x: number; z: number }) => sim.net.nearestSegment(p, 3)!.seg;
 const clear = (id: number): Command => ({ type: 'bulldoze', target: { kind: 'segment', id } });
@@ -95,6 +104,119 @@ describe('two players’ undos in a shared city', () => {
     expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'stop', id: stop.id } }, 1).ok).toBe(true);
     expect(sim.dispatch(clear(seg), 2).ok).toBe(true);
     expect(sim.dispatch({ type: 'undo' }, 1)).toMatchObject({ ok: false });
+    goesOn(sim);
+  });
+});
+
+describe('what a friend has built since', () => {
+  const taken = { ok: false, reason: expect.stringMatching(/: something else has been built there since$/) };
+  /** An avenue two are playing beside, with a street of player 1's across it. */
+  const town = () => {
+    const sim = newSim({ sandbox: true });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const c = connectPoint(sim);
+    const at = (dx: number, dz: number) => ({ x: c.x + dx, z: c.z + dz });
+    road(sim, [at(0, 0), at(400, 0)], 'avenue');
+    sim.setHistoryState([]);
+    sim.shared = true;
+    const street = (by: number, a: [number, number], b: [number, number]) => {
+      const r = sim.dispatch({ type: 'buildRoad', road: 'street', points: [at(...a), at(...b)] }, by);
+      expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    };
+    street(1, [150, 0], [150, 170]);
+    const seg = () => segAt(sim, at(150, 100));
+    const undo = (by: number) => sim.dispatch({ type: 'undo' }, by);
+    return { sim, at, street, seg, undo };
+  };
+  /** That building beside a road, wherever there is room from `from` on. */
+  const beside = (sim: Sim, def: string, seg: number, by: number, from = 20, sides: (1 | -1)[] = [1, -1]) => {
+    const { length } = sim.net.curve(seg);
+    for (let s = from; s < length - 10; s += 4)
+      for (const side of sides) {
+        const pose = roadsidePose(sim, seg, s, side, CIVIC.get(def)!.d);
+        const r = sim.dispatch({ type: 'placeBuilding', def, ...pose }, by);
+        if (r.ok) return r.created![0]!;
+      }
+    throw new Error(`no room for ${def}`);
+  };
+
+  it('is not crossed, or covered, by a street brought back', () => {
+    for (const [a, b] of [
+      [
+        [80, 90],
+        [230, 90],
+      ],
+      // The very same street drawn again, and one beside it whose lots are where the old one's were.
+      [
+        [150, 0],
+        [150, 170],
+      ],
+      [
+        [185, 0],
+        [185, 170],
+      ],
+    ] as [number, number][][]) {
+      const { sim, street, seg, undo } = town();
+      expect(sim.dispatch(clear(seg()), 1).ok).toBe(true);
+      street(2, a!, b!);
+      expect(undo(1), `${a} to ${b}`).toMatchObject(taken);
+      expect(overlappingValidCells(sim)).toBe(0);
+      goesOn(sim);
+      // The friend's gone again, back it comes.
+      expect(undo(2).ok).toBe(true);
+      expect(undo(1)).toMatchObject({ ok: true });
+      expect(overlappingValidCells(sim)).toBe(0);
+      goesOn(sim);
+    }
+  });
+
+  it('is no reason to refuse where it is out of the way', () => {
+    const { sim, at, street, seg, undo } = town();
+    expect(sim.dispatch(clear(seg()), 1).ok).toBe(true);
+    street(2, [240, 60], [240, 230]);
+    beside(sim, 'primary', segAt(sim, at(240, 100)), 2, 60, [1]);
+    const r = undo(1);
+    expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    expect(overlappingValidCells(sim)).toBe(0);
+    goesOn(sim);
+  });
+
+  it('keeps an avenue made narrower from being widened into it, and a street’s lots from under it', () => {
+    const one = town();
+    const wide = segAt(one.sim, one.at(300, 0));
+    expect(one.sim.dispatch({ type: 'upgradeRoad', seg: wide, road: 'dirt' }, 1).ok).toBe(true);
+    const school = beside(one.sim, 'primary', wide, 2);
+    expect(one.undo(1)).toMatchObject(taken);
+    expect(one.sim.net.segment(wide).type).toBe('dirt');
+    goesOn(one.sim);
+
+    // One moved there is as much in the way as a new one.
+    const pose = roadsidePose(one.sim, wide, 120, 1, CIVIC.get('primary')!.d);
+    expect(one.sim.dispatch({ type: 'moveBuilding', id: school, ...pose }, 2).ok).toBe(true);
+    one.sim.historyOf(1).undo.at(-1)!.since = one.sim.state.nextId;
+    expect(one.undo(1)).toMatchObject(taken);
+
+    // On the ground the street's lots had, though not on the street itself.
+    const two = town();
+    expect(two.sim.dispatch(clear(two.seg()), 1).ok).toBe(true);
+    const site = beside(two.sim, 'primary', segAt(two.sim, two.at(300, 0)), 2, 24, [-1]);
+    const { x } = two.sim.state.civics.get(site)!;
+    expect(Math.abs(x - two.at(150, 0).x)).toBeLessThan(60);
+    expect(two.undo(1)).toMatchObject(taken);
+    goesOn(two.sim);
+  });
+
+  it('may be the one there can be of its kind', () => {
+    const { sim, at, seg, undo } = town();
+    const tower = beside(sim, 'clocktower', seg(), 1);
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: tower } }, 1).ok).toBe(true);
+    const theirs = beside(sim, 'clocktower', segAt(sim, at(300, 0)), 2);
+    expect(undo(1)).toMatchObject({
+      ok: false,
+      reason: "Can't undo the bulldozing: the city has another clock tower now",
+    });
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: theirs } }, 2).ok).toBe(true);
+    expect(undo(1)).toMatchObject({ ok: true });
     goesOn(sim);
   });
 });

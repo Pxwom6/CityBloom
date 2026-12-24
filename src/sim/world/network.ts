@@ -718,6 +718,11 @@ export class Network {
     return false;
   }
 
+  /** Does this road's surface cover a corner or the middle of that cell? */
+  cellOnRoad(blockId: number, idx: number, seg: number): boolean {
+    return this.onRoad(this.cellPoints(blockId, idx), this.curve(seg), this.halfWidth(seg));
+  }
+
   /**
    * Buildings standing on a lot that a road along `curve`, `hw` wide each side, would cover (P2):
    * the lots `cellStaticValid` would then refuse, so building the road removes exactly these.

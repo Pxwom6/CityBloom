@@ -142,6 +142,7 @@ import {
 } from './systems/region';
 import { railTerminals } from './systems/rail';
 import { SpatialHash } from './world/spatial';
+import { groundTaken } from './world/groundTaken';
 import { samplesBox, seatHeight } from './world/earthworks';
 import { computeTotals, emptyTotals } from './systems/totals';
 import { emptyDemand, updateDemand } from './systems/demand';
@@ -2243,7 +2244,27 @@ export class Sim {
       });
       if (h.undo.length > HISTORY_LIMIT) h.undo.shift();
     }
+    this.builtFrom(h.undo[h.undo.length - 1]!);
     h.redo = [];
+  }
+
+  /** The civic buildings other players have moved since an edit was made (a move gives no new id). */
+  private movedSince(edit: Edit): Set<number> {
+    const out = new Set<number>();
+    for (const [player, h] of this.histories)
+      if (player !== this.actor)
+        for (const e of h.undo)
+          if (e.tick >= edit.tick)
+            for (const ch of e.changes) if (ch.c === 'civics' && ch.f === 'x') out.add(ch.id!);
+    return out;
+  }
+
+  /** This edit is of now: what is built from here on is new to it, as it is to every edit whose ids are given back. */
+  private builtFrom(edit: Edit): void {
+    const { nextId } = this.state;
+    edit.since = nextId;
+    for (const h of this.histories.values())
+      for (const e of [...h.undo, ...h.redo]) if ((e.since ?? 0) > nextId) e.since = nextId;
   }
 
   private undoRedo(dir: 'undo' | 'redo', dryRun: boolean): CommandResult {
@@ -2259,8 +2280,11 @@ export class Sim {
     if (dir === 'redo' && cost > 0 && cost > treasury && !options.sandbox && !lifeForbids(this))
       return fail(`Can't redo the ${edit.label}: not enough money`, { info: { label: edit.label } });
     if (dryRun) return ok(cost, { info: { label: edit.label } });
-    // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule).
-    const held = atomUndoRefusal(this, edit, dir);
+    // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule), and
+    // nothing comes back on top of what a friend has built since.
+    const held =
+      atomUndoRefusal(this, edit, dir) ??
+      (lifeForbids(this) ? null : groundTaken(this, edit, dir, this.movedSince(edit)));
     if (held) return fail(`Can't ${dir} the ${edit.label}: ${held}`, { info: { label: edit.label } });
     this.syncRng();
     const r = applyEdit(this.state, edit, dir, !!lifeForbids(this));
@@ -2282,6 +2306,7 @@ export class Sim {
           this.vehiclesDirty = true;
         }
     this.afterEdit(r.touched);
+    this.builtFrom(edit);
     return ok(cost, { info: { label: edit.label } });
   }
 

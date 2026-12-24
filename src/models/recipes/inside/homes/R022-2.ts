@@ -1,4 +1,4 @@
-import type { RoomRecipe } from '../../../../inside/recipe';
+import type { RoomRecipe, RoomUse } from '../../../../inside/recipe';
 import { piece, size, skin } from '../../../../inside/furniture';
 import {
   ball,

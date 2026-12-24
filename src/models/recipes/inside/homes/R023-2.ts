@@ -467,7 +467,7 @@ const room: RoomRecipe = {
   h: 3.2,
   floor: 'tiles',
   paper: 'half',
-  paint: { floor: 'peach', floor2: 'apricot', wood: 'larch', wall: 'ivory', wall2: 'sage', trim: 'snow' },
+  paint: { floor: 'apricot', floor2: 'salmon', wood: 'larch', wall: 'ivory', wall2: 'sage', trim: 'snow' },
   openings: [
     { kind: 'door', wall: 'front', along: 0, w: 1.4, h: 2.4, top: 'round', c: 'walnut' },
     { kind: 'window', wall: 'front', along: 2.5, w: 1.25, h: 1.5 },

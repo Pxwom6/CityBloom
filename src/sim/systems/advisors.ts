@@ -14,7 +14,7 @@ import type { Sim } from '../sim';
 import { BState, type Building } from '../world/buildings';
 import { civicDef, civicOnline, civicVehicles } from '../world/civic';
 import { garbageCovered, garbageFull, trucksFor } from './garbage';
-import { waitingEmergencies } from './incidents';
+import { engineAt, waitingEmergencies } from './incidents';
 import { unploughable } from './ploughs';
 import { seasonEase, weatherUse, winterDepth } from './weather';
 import { coldestDay, powerOutlook, winterOutlook } from './utilities';
@@ -506,17 +506,25 @@ export function advise(sim: Sim): Advice[] {
     });
   }
   const burning = s.burning.map((id) => s.buildings.get(id)).filter((b): b is Building => !!b);
-  if (burning.length)
+  if (burning.length) {
+    const engines = engineAt(sim);
+    const sent = burning.filter((b) => engines.has(b.id)).length;
     out.push({
       advisor: 'safety',
       severity: 3,
       title: `${plural(burning.length, 'fire')} burning`,
-      text: burning.some((b) => b.covFire > 0)
-        ? 'Engines are on their way.'
-        : 'No fire station can reach them quickly. Build one nearby.',
+      text:
+        sent === burning.length
+          ? 'Engines are on their way.'
+          : sent
+            ? `Engines are on their way to ${sent} of them. The rest wait until one is free: another fire station would help.`
+            : burning.some((b) => b.covFire > 0)
+              ? 'Every engine nearby is out, and none is on its way yet. Another fire station would help.'
+              : 'No fire station can reach them quickly. Build one nearby.',
       at: { x: burning[0]!.x, z: burning[0]!.z },
       map: 'fire',
     });
+  }
   const noFire = list.filter((b) => b.covFire < 0.3);
   if (noFire.length > list.length * 0.1 && list.length > 10)
     out.push({

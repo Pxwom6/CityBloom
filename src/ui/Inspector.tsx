@@ -1324,7 +1324,11 @@ function BuildingInspector({ id }: { id: number }) {
       {d.fire > 0 && (
         <div class="warn fire" data-testid="inspector-fire">
           On fire ({Math.round(d.fire * 100)}%).{' '}
-          {d.coverage.fire > 0 ? 'Fire engines are on their way.' : 'No fire station can reach it quickly.'}
+          {d.engine
+            ? 'Fire engines are on their way.'
+            : d.coverage.fire > 0
+              ? 'No fire engine is free to come yet.'
+              : 'No fire station can reach it quickly.'}
         </div>
       )}
       {d.state === 3 && (

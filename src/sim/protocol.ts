@@ -339,6 +339,8 @@ export interface BuildingDetails {
   coverage: { fire: number; police: number; health: number; education: number; park: number };
   crime: number;
   fire: number;
+  /** Is a fire engine there, or on its way? */
+  engine: boolean;
   /** Residents: sick now, share of them in care, average education (0..3); air pollution here. */
   sick: number;
   treated: number;

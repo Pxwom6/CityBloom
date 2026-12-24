@@ -467,3 +467,33 @@ describe('the city wants more homes', () => {
     expect(wants(sim).text).toBe('Zone more residential land along roads with access to the highway.');
   });
 });
+
+describe('fires and engines', () => {
+  it('says which fires an engine is coming to, and which have to wait', () => {
+    const sim = newSim({ disasters: false });
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_MONTH * 2 + 200);
+    const homes = [...sim.state.buildings.values()].filter(
+      (b) => b.zone === ZONE_R && b.state === BState.Active && b.covFire > 0,
+    );
+    const light = (b: Building) =>
+      expect(sim.dispatch({ type: 'cheat', cheat: 'ignite', id: b.id }).ok).toBe(true);
+    const fires = () => advise(sim).find((a) => /burning$/.test(a.title))!;
+    light(homes[0]!);
+    expect(fires().text).toBe('Engines are on their way.');
+    expect(sim.buildingDetails(homes[0]!.id)!.engine).toBe(true);
+    // More fires than the one station has engines.
+    for (let k = 1; k < 10; k++) light(homes[k * 5]!);
+    const sent = new Set(
+      [...sim.state.vehicles.values()].filter((v) => v.kind === 'fire').map((v) => v.target),
+    ).size;
+    expect(sent).toBeGreaterThan(1);
+    expect(sent).toBeLessThan(sim.state.burning.length);
+    expect(fires().text).toBe(
+      `Engines are on their way to ${sent} of them. The rest wait until one is free: another fire station would help.`,
+    );
+    const told = sim.state.burning.filter((id) => sim.buildingDetails(id)!.engine);
+    expect(told.length).toBe(sent);
+  });
+});

@@ -173,6 +173,13 @@ export function crimeRisk(sim: Sim, b: Building): number {
   );
 }
 
+/** The burning buildings an engine is at, or on its way to. */
+export function engineAt(sim: Sim): Set<number> {
+  const at = new Set<number>();
+  for (const v of sim.state.vehicles.values()) if (v.kind === 'fire' && v.phase !== 'back') at.add(v.target);
+  return at;
+}
+
 /** Hourly: roll fires, crimes and emergencies; retry dispatch for fires and patients still waiting. */
 export function incidentsHour(sim: Sim): void {
   const s = sim.state;

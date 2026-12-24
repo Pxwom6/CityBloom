@@ -226,7 +226,7 @@ import {
   stationCoverage,
   type Coverage,
 } from './systems/services';
-import { ignite, incidentsHour, incidentsTick } from './systems/incidents';
+import { engineAt, ignite, incidentsHour, incidentsTick } from './systems/incidents';
 import { layBread, lightsOut } from './systems/silly';
 import { disastersHour, disastersTick, floodedSegments, startDisaster } from './systems/disasters';
 import { progressHour } from './systems/progress';
@@ -3532,6 +3532,7 @@ export class Sim {
       edu: Math.round(b.edu * 100) / 100,
       air: Math.round(fieldAt(this.state.airPollution, b.x, b.z) * 100) / 100,
       fire: b.fire,
+      engine: b.fire > 0 && engineAt(this).has(b.id),
     };
   }
 }

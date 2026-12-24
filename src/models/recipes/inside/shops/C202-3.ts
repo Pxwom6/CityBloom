@@ -19,7 +19,7 @@ import {
   v,
   type Tris,
 } from '../../../../inside/shapes';
-import { appears, around, during, flat, glasses, satin, shiny, smile, splat, TAU } from './_towers';
+import { appears, around, during, facing2, flat, glasses, satin, shiny, smile, splat, TAU } from './_towers';
 
 /** The club sandwich: a diner between the layers, with the cocktail stick coming down through the middle of it. */
 
@@ -649,6 +649,122 @@ export const toastFloor = piece({
   },
 });
 
+/** Eight of them, in step, with most of somebody's lunch. */
+export const ants = piece({
+  id: 'in_c202_3_ants',
+  name: 'Ants, with a takeaway',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'none',
+  params: { n: count('Ants', 8, 3, 12), apart: size('Apart', 0.52, 0.4, 1, 0.02), skin: skin('umber') },
+  build(o, m) {
+    const long = (o.n - 1) * o.apart;
+    const cargo = [
+      'flag',
+      'crisp',
+      'cheese',
+      'tomato',
+      'crisp',
+      'gherkin',
+      'cherry',
+      'none',
+      'cheese',
+      'crisp',
+      'tomato',
+      'gherkin',
+    ];
+    m.toy(
+      {
+        name: 'the ants',
+        kind: 'once',
+        secs: 4,
+        sound: 'scratch',
+        says: [
+          'Left, left, left, left, left, left. Right.',
+          'It’s a takeaway. We’re taking it away.',
+          'The one at the back’s only carrying a tune.',
+          'We ordered it in 1998. It’s only just been dropped.',
+        ],
+      },
+      () =>
+        m.move({ k: 'bob', way: [-0.9, 0, 0], every: 4 }, () => {
+          for (let i = 0; i < o.n; i++)
+            m.at({ at: [-long / 2 + i * o.apart, 0, i % 2 ? 0.05 : -0.05] }, () =>
+              m.move({ k: 'bob', way: [0, 0.05, 0], every: 0.36, phase: i / 3 }, () => {
+                m.part(
+                  o.skin,
+                  (t) => {
+                    ball(t, 0.14, 0.12, 0, 0.095, 0.85, 9, 5);
+                    ball(t, 0, 0.12, 0, 0.06, 1, 8, 5);
+                    ball(t, -0.12, 0.15, 0, 0.085, 0.95, 9, 6);
+                    for (const s of [-1, 1]) {
+                      for (const k of [-1, 0, 1])
+                        pipe(
+                          t,
+                          [v(k * 0.03, 0.12, s * 0.03), v(k * 0.07, 0.15, s * 0.11), v(k * 0.1, 0, s * 0.15)],
+                          0.012,
+                          4,
+                        );
+                      pipe(t, [v(-0.15, 0.2, s * 0.03), v(-0.22, 0.29, s * 0.07)], 0.009, 3);
+                    }
+                  },
+                  { gloss: 0.7 },
+                );
+                m.part('snow', (t) => {
+                  for (const s of [-1, 1]) ball(t, -0.19, 0.175, s * 0.042, 0.024, 1, 6, 4);
+                });
+                m.part('ink', (t) => {
+                  for (const s of [-1, 1]) ball(t, -0.208, 0.175, s * 0.046, 0.012, 1, 5, 3);
+                });
+                const what = cargo[i]!;
+                if (what === 'flag') {
+                  m.part('larch', (t) => pipe(t, [v(0, 0.16, 0), v(0, 0.62, 0)], 0.013, 4));
+                  m.part('tomato', (t) => facing2(t, [v(0, 0.6, 0), v(0, 0.42, 0), v(0.25, 0.51, 0)]), {
+                    gloss: 0.3,
+                  });
+                } else if (what === 'crisp')
+                  m.part(
+                    'sunflower',
+                    (t) => {
+                      for (let k = 0; k < 6; k++) {
+                        const [a, b] = [(k / 6 - 0.5) * 0.44, ((k + 1) / 6 - 0.5) * 0.44];
+                        const [ya, yb] = [0.25 + a * a * 2.4, 0.25 + b * b * 2.4];
+                        const w = 0.17 - Math.abs(k - 2.5) * 0.02;
+                        facing2(t, [v(a, ya, -w), v(b, yb, -w), v(b, yb, w), v(a, ya, w)]);
+                      }
+                    },
+                    { gloss: 0.3 },
+                  );
+                else if (what === 'cheese')
+                  m.part('cheese', (t) => {
+                    const q = [v(-0.18, 0.23, 0), v(0.16, 0.23, -0.17), v(0.16, 0.23, 0.17)];
+                    const u = q.map(([a, b, c]) => v(a, b + 0.11, c));
+                    facing(t, u, [0, 1, 0]);
+                    facing(t, [q[0]!, q[1]!, u[1]!, u[0]!], [-0.4, 0, -1]);
+                    facing(t, [q[0]!, q[2]!, u[2]!, u[0]!], [-0.4, 0, 1]);
+                    facing(t, [q[1]!, q[2]!, u[2]!, u[1]!], [1, 0, 0]);
+                  });
+                else if (what === 'tomato' || what === 'gherkin') {
+                  m.part(
+                    what === 'tomato' ? 'tomato' : 'lettuce-',
+                    (t) => drum(t, 0, 0, 0.225, 0.265, 0.19, 16, 0.012),
+                    { gloss: 0.8 },
+                  );
+                  m.part(what === 'tomato' ? 'coral+' : 'lettuce+', (t) =>
+                    drum(t, 0, 0, 0.262, 0.27, 0.145, 14, 0.002),
+                  );
+                } else if (what === 'cherry') {
+                  m.part('jam', (t) => ball(t, 0, 0.34, 0, 0.15, 1, 11, 7), { gloss: 1 });
+                  m.part('leaf', (t) => pipe(t, [v(0, 0.48, 0), v(0.06, 0.62, 0)], 0.012, 4));
+                }
+              }),
+            );
+        }),
+    );
+    m.place([0, 0, 0.9], 'watch', 'stand', 0);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C202-3',
@@ -703,6 +819,7 @@ const room: RoomRecipe = {
     { p: 'in_c202_3_sauce', at: [4.6, 0, 0.1], o: { h: 1.2, skin: 'sunflower' } },
     { p: 'in_tower_lamp', at: [3.0, 0, -0.6], o: { drop: 0.35, skin: 'tomato', power: 1.8 } },
     { p: 'in_tower_lamp', at: [-3.0, 0, -1.2], o: { drop: 0.35, skin: 'lettuce', power: 1.7 } },
+    { p: 'in_c202_3_ants', at: [0.4, 0, -2.45], deg: -4, o: { n: 9 } },
     { p: 'in_doormat', at: [0, 0, -3.5], o: { w: 1.4, skin: 'leaf' } },
   ],
 };

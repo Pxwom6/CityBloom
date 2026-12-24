@@ -1,4 +1,3 @@
-import { figureParts, JOINTS, PIVOT, type Build } from '../../../../inside/figure';
 import { count, pick, piece, size, skin } from '../../../../inside/furniture';
 import type { Motion, RoomMaker } from '../../../../inside/maker';
 import {

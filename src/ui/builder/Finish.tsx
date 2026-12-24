@@ -93,7 +93,11 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
         )}
         {model === null && (
           <p class="bld-warn">
-            {full ? 'It is too full for its plot: take a piece or two away.' : 'It has nothing on it yet.'}
+            {full
+              ? 'It is too full for its plot: take a piece or two away.'
+              : studio.session!.empty
+                ? 'It has nothing on it yet.'
+                : 'It couldn’t be got ready for a city just now. Go back to it, then press Done again.'}
           </p>
         )}
         <div class="bld-finish-ways">

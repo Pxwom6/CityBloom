@@ -159,17 +159,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
         e.preventDefault();
         e.stopPropagation();
       };
-      if (e.code === 'Escape') {
-        if (studio.finishing) studio.finishing = false;
-        else if (studio.panel) studio.panel = null;
-        else if (z.i >= 0) z.select(-1);
-        else {
-          void studio.leave();
-          return done();
-        }
-        studio.notify();
-        return done();
-      }
+      if (e.code === 'Escape') return (void studio.back(), done());
       if (studio.finishing || (studio.looking && !/^Arrow/.test(e.code))) return;
       const cmd = e.metaKey || e.ctrlKey;
       if (cmd && e.code === 'KeyZ') {

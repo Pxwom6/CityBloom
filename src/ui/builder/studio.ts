@@ -3,9 +3,9 @@ import { TILES, tileOfPiece, type ShelfId } from '../../builder/catalogue';
 import { inOwnColours } from '../../builder/paint';
 import { useOf } from '../../builder/place';
 import { plainName } from '../../builder/named';
-import { recipeText, fromText } from '../../builder/text';
+import { readText, recipeText } from '../../builder/text';
 import { BuilderSession } from '../../builder/session';
-import { boxOf, shapeOf, type Ray } from '../../builder/shapes';
+import { boxOf, forgetShapes, shapeOf, type Ray } from '../../builder/shapes';
 import { onNewPlot } from '../../builder/change';
 import { isBase, withDependants } from '../../builder/site';
 import type { SoundName } from '../../audio/sounds';
@@ -66,6 +66,7 @@ export class Studio {
   constructor(readonly game: Game) {
     game.builderProbe = () => this.probe();
     game.builderNow = () => this.now();
+    game.builderBack = () => this.back();
   }
 
   /** For Learn's lesson about it: what is on the plot, by the tray's shelves. */
@@ -153,13 +154,21 @@ export class Studio {
 
   /** One of the player's own again. */
   resume(w: Work, civic: number | null = null): boolean {
-    const r = fromText(w.text);
-    if (!r) return false;
+    const { recipe: r, whole } = readText(w.text);
+    if (!r) {
+      this.game.toast('This building was made by another version of the game. It is kept as it is', 'bad');
+      return false;
+    }
     // (One kept before every setting was written out is, now.)
     const text = recipeText(r);
-    this.work = { ...w, text, hash: text === w.text ? w.hash : null };
+    const { made, ...rest } = w;
+    this.work = { ...rest, text, hash: text === w.text ? w.hash : null, ...(made ? { made } : {}) };
+    // With pieces this version of the game hasn't got: what can be shown is a copy, and the whole one stays.
+    if (!whole) this.work = { ...rest, id: this.game.works.newId(), text, hash: null, picture: '' };
     this.civic = civic;
     this.set(r);
+    if (!whole)
+      this.tell('Some of its pieces aren’t in this version of the game. This is a copy without them');
     return true;
   }
 
@@ -199,9 +208,24 @@ export class Studio {
     this.notify();
   }
 
+  /** Escape, or a phone's Back (a swipe in from the edge of the view): one step out, whatever is open. */
+  back(): boolean {
+    const { session: s } = this;
+    if (s?.carrying) this.letGo();
+    else if (this.code) this.code = false;
+    else if (!s) return false;
+    else if (this.finishing) this.finishing = false;
+    else if (this.panel) this.panel = null;
+    else if (s.i >= 0) s.select(-1);
+    else void this.leave();
+    this.notify();
+    return true;
+  }
+
   dispose(): void {
     this.game.builderProbe = null;
     this.game.builderNow = null;
+    this.game.builderBack = null;
     clearTimeout(this.noteTimer);
     this.letGo();
     if (this.session && this.work) {
@@ -211,6 +235,7 @@ export class Studio {
     clearTimeout(this.keepTimer);
     this.view?.dispose();
     this.view = null;
+    forgetShapes();
   }
 
   // ---- the view

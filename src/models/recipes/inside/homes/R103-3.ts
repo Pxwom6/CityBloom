@@ -684,6 +684,185 @@ export const snowflake = piece({
   },
 });
 
+/** One sheet, no scissors. It's the elephant in the room, and nobody has brought it up. */
+export const elephant = piece({
+  id: 'in_r103_3_elephant',
+  name: 'Paper elephant in the room',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: {
+    s: size('How big', 1.1, 0.5, 1.6, 0.05),
+    skin: skin('periwinkle'),
+    inside: skin('cream2', 'Back of the paper'),
+  },
+  build(o, m) {
+    const k = o.s;
+    m.solid(-0.95 * k, 0.85 * k, -0.36 * k, 0.36 * k, 1.4 * k);
+    m.at({ scale: k }, () => {
+      const [S, A, R] = [v(-0.35, 1.42, 0), v(0.15, 1.52, 0), v(0.72, 1.2, 0)];
+      const both = (t: Tris, q: readonly (readonly [number, number, number])[]) => {
+        for (const z of [-1, 1])
+          sheet(
+            t,
+            q.map((c) => v(c[0], c[1], c[2] * z)),
+          );
+      };
+      const [B1, B2, F1, F2, H1, H2] = [
+        v(-0.1, 0.62, 0.36),
+        v(0.34, 0.64, 0.36),
+        v(-0.5, 0, 0.32),
+        v(-0.16, 0, 0.34),
+        v(0.4, 0, 0.34),
+        v(0.78, 0, 0.3),
+      ];
+      const paper = { crease: 0, gloss: 0 };
+      m.part(
+        o.skin,
+        (t) => {
+          both(t, [S, A, B1]);
+          both(t, [A, R, B2]);
+          both(t, [S, B1, F2, F1]);
+          both(t, [R, H2, H1, B2]);
+        },
+        paper,
+      );
+      m.part(
+        `${o.skin}-`,
+        (t) => {
+          both(t, [A, B2, B1]);
+          both(t, [R, v(0.84, 0.6, 0.05), H2]);
+          both(t, [B1, B2, v(0.12, 0.66, 0)]);
+        },
+        paper,
+      );
+      m.part(
+        `${o.skin}+`,
+        (t) => {
+          both(t, [R, v(0.95, 0.72, 0), v(0.86, 0.66, 0.05)]);
+          both(t, [F1, F2, v(-0.33, 0.2, 0.36)]);
+          both(t, [H1, H2, v(0.59, 0.2, 0.35)]);
+        },
+        paper,
+      );
+      m.toy(
+        {
+          name: 'elephant',
+          kind: 'once',
+          secs: 2.8,
+          sound: 'toot',
+          says: [
+            'So. Nobody’s going to mention it.',
+            'It’s the elephant in the room.',
+            'It never forgets a fold.',
+            'One cup of tea and it’s a hat again.',
+          ],
+        },
+        () => {
+          m.move({ k: 'swing', axis: [0, 0, 1], at: [-0.4, 1.2, 0], by: 0.07, every: 1.2 }, () => {
+            const [T, W, C, N] = [
+              v(-0.62, 1.46, 0),
+              v(-0.92, 1.16, 0),
+              v(-0.66, 0.84, 0.25),
+              v(-0.34, 0.86, 0.33),
+            ];
+            m.part(
+              o.skin,
+              (t) => {
+                both(t, [T, W, C]);
+                both(t, [S, T, C]);
+              },
+              paper,
+            );
+            m.part(
+              `${o.skin}-`,
+              (t) => {
+                both(t, [S, C, N]);
+                both(t, [W, v(-0.98, 0.8, 0.07), C]);
+              },
+              paper,
+            );
+            m.part(
+              'snow',
+              (t) => {
+                both(t, [v(-0.8, 0.86, 0.17), v(-0.72, 0.8, 0.22), v(-1.08, 0.66, 0.24)]);
+              },
+              paper,
+            );
+            m.part(
+              'ink',
+              (t) => {
+                for (const z of [-1, 1]) ball(t, -0.76, 1.16, z * 0.125, 0.034, 1.1, 7, 4);
+              },
+              shiny,
+            );
+            // The trunk goes up for a toot.
+            m.move({ k: 'open', axis: [0, 0, 1], at: [-0.95, 0.98, 0], by: -1.1, time: 0.4 }, () => {
+              m.part(
+                o.skin,
+                (t) => {
+                  both(t, [W, v(-0.98, 0.8, 0.09), v(-1.1, 0.5, 0.06), v(-1.08, 0.84, 0)]);
+                  both(t, [v(-1.1, 0.5, 0.06), v(-1.2, 0.2, 0.05), v(-1.32, 0.3, 0)]);
+                },
+                paper,
+              );
+              m.part(
+                `${o.skin}+`,
+                (t) => {
+                  both(t, [v(-1.08, 0.84, 0), v(-1.1, 0.5, 0.06), v(-1.32, 0.3, 0)]);
+                  both(t, [v(-1.2, 0.2, 0.05), v(-1.32, 0.3, 0), v(-1.46, 0.36, 0.01)]);
+                },
+                paper,
+              );
+            });
+            for (const z of [-1, 1])
+              m.move(
+                { k: 'swing', axis: [0, 1, 0], at: [-0.52, 1, z * 0.16], by: z * 0.32, every: 0.6 },
+                () => {
+                  const e = (x: number, y: number, d: number) => v(x, y, d * z);
+                  m.part(
+                    o.skin,
+                    (t) => {
+                      sheet(t, [e(-0.56, 1.36, 0.1), e(-0.12, 1.36, 0.5), e(-0.02, 0.98, 0.56)]);
+                    },
+                    paper,
+                  );
+                  m.part(
+                    `${o.skin}+`,
+                    (t) => {
+                      sheet(t, [
+                        e(-0.56, 1.36, 0.1),
+                        e(-0.02, 0.98, 0.56),
+                        e(-0.24, 0.66, 0.46),
+                        e(-0.58, 0.86, 0.27),
+                      ]);
+                    },
+                    paper,
+                  );
+                  m.part(
+                    o.inside,
+                    (t) => {
+                      sheet(
+                        t,
+                        [
+                          e(-0.44, 1.2, 0.25),
+                          e(-0.14, 1.0, 0.5),
+                          e(-0.27, 0.8, 0.44),
+                          e(-0.48, 0.92, 0.31),
+                        ].map((c) => v(c[0], c[1], c[2] + z * 0.02)),
+                      );
+                    },
+                    paper,
+                  );
+                },
+              );
+          });
+        },
+      );
+    });
+  },
+});
+
 /** The paper-fan flats: everything in it is folded, and it is all very well until somebody opens a window. */
 const room: RoomRecipe = {
   v: 1,
@@ -715,7 +894,8 @@ const room: RoomRecipe = {
     { p: 'in_r103_3_lantern', at: [0.75, 0, 2.35], o: { h: 0.95 } },
     { p: 'in_pendant', at: [1.55, 0, -0.2], o: { drop: 0.6, kind: 'paper', skin: 'cream2' } },
     { p: 'in_r103_3_lantern', at: [-3.75, 0, 1.0], o: { h: 1.15, skin: 'peach' } },
-    { p: 'in_r103_3_flake', at: [0.35, 0, 0.55], deg: -10, o: { r: 1.2 } },
+    { p: 'in_r103_3_flake', at: [0.65, 0, 0.55], deg: -10, o: { r: 1.45 } },
+    { p: 'in_r103_3_elephant', at: [0.7, 0, 0.75], deg: 14, o: { s: 1.05 } },
     { p: 'in_r103_3_boat', wall: ['left', 1.55] },
     { nook: 'bed', wall: ['left', -0.6] },
     { nook: 'table', at: [-2.0, 0, -1.15] },

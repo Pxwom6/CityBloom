@@ -8,6 +8,7 @@ import type { Vec2 } from '../src/sim/geom';
 import { Sim } from '../src/sim/sim';
 import { mapFromGenerator, packHeights, unpackHeights } from '../src/sim/terrain/customMap';
 import { roadsidePose } from '../src/sim/world/civic';
+import { ringOuter } from '../src/sim/world/roundabout';
 import { newSim } from './helpers';
 
 /** A city whose ground is `height`, with everything open to it. */
@@ -291,5 +292,46 @@ describe('changing a road to another type', () => {
       Math.round(300 * (ROAD_TYPES.avenue.costPerMetre - ROAD_TYPES.street.costPerMetre)),
     );
     expect(why(change(sim, built(street)[0]!, 'dirt'))).toBe('built');
+  });
+});
+
+describe('roundabouts and the ground they lie on', () => {
+  const ring = (sim: Sim, x: number, z: number, radius?: number) =>
+    sim.dispatch({ type: 'roundabout', at: { x, z }, ...(radius ? { radius } : {}) });
+
+  it('none goes on a bridge or its ramps, nor on a viaduct', () => {
+    const sim = cityOn((x) => (x > 600 && x < 700 ? -6 : 1));
+    built(lay(sim, 'street', at(460, 400), at(840, 400)));
+    for (const x of [650, 590, 720])
+      expect(why(ring(sim, x, 400)), `at ${x}`).toBe("A roundabout can't go on a bridge");
+    expect(why(ring(sim, 490, 400))).toBe('built');
+    const flat = cityOn(() => 6);
+    built(lay(flat, 'rail', at(700, 250), at(700, 550)));
+    const over = built(lay(flat, 'boulevard', at(510, 400), at(890, 400)));
+    expect(over.length).toBe(1);
+    expect(why(ring(flat, 672, 400))).toBe("A roundabout can't go on a bridge");
+    expect(why(ring(flat, 540, 400))).toBe('built');
+  });
+
+  it('beside the shore it is a smaller one, or none', () => {
+    const sim = cityOn((x) => (x > 640 ? -6 : 1));
+    built(lay(sim, 'avenue', at(620, 250), at(620, 550)));
+    const wide = ring(sim, 620, 400, 24);
+    expect(why(wide)).toBe('No room for a roundabout: the ring would stand in the water');
+    built(ring(sim, 620, 400));
+    const node = [...sim.state.net.nodes.values()].find((n) => n.roundabout)!;
+    const outer = ringOuter(node.roundabout!);
+    for (let k = 0; k < 64; k++) {
+      const [x, z] = [Math.cos((k * Math.PI) / 32), Math.sin((k * Math.PI) / 32)];
+      expect(sim.terrain.heightAt(node.x + x * outer, node.z + z * outer)).toBeGreaterThanOrEqual(
+        SHORE_HEIGHT,
+      );
+    }
+  });
+
+  it('a weekly challenge from before has them where it had them', () => {
+    const sim = inOldChallenge(cityOn((x) => (x > 600 && x < 700 ? -6 : 1)));
+    built(lay(sim, 'street', at(460, 400), at(840, 400)));
+    expect(why(ring(sim, 650, 400))).toBe('built');
   });
 });

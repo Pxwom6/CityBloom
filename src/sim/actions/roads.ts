@@ -9,7 +9,7 @@ import {
   roadHalfWidth,
   type RoadTypeId,
 } from '../../data/roads';
-import { GRID_CELL, GRID_RES } from '../../data/world';
+import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
 import { fail, ok, type BulldozeTarget, type CommandResult } from '../commands';
 import { CIVIC_HEIGHTS } from '../../models/heights';
 import {
@@ -46,6 +46,7 @@ import {
   straighteningsOverlap,
   type ArmEnd,
   type ArmShortfall,
+  type RingArm,
   type RingSite,
   type Straightening,
 } from '../world/roundabout';
@@ -739,6 +740,30 @@ const WHAT: Record<ArmEnd, string> = {
   end: 'the end of the road',
 };
 
+/** Why a ring of radius `r` has no ground to lie on: its roads are up on a bridge there, or it reaches over water. */
+function offTheGround(sim: Sim, site: RoundaboutSite, arms: RingArm[], r: number): string | null {
+  const ground = (p: Vec2) => sim.terrain.heightAt(p.x, p.z);
+  const outer = ringOuter(r);
+  for (const arm of arms) {
+    const curve = sim.net.curve(arm.seg);
+    const far = sim.net.segment(arm.seg).b === arm.firstNode;
+    for (let d = 0; d <= Math.min(outer, arm.first); d += 4) {
+      const s = 'node' in site ? (far ? d : curve.length - d) : far ? site.s + d : site.s - d;
+      const p = curve.pointAt(s);
+      if (sim.roadHeightAt(arm.seg, s, p.x, p.z) > Math.max(0, ground(p)) + 1)
+        return "A roundabout can't go on a bridge";
+    }
+  }
+  const c = 'node' in site ? sim.net.node(site.node) : site;
+  for (let k = 0; k < 32; k++) {
+    const [x, z] = [DMath.cos((k * Math.PI) / 16), DMath.sin((k * Math.PI) / 16)];
+    for (const d of [r, outer])
+      if (ground({ x: c.x + x * d, z: c.z + z * d }) < SHORE_HEIGHT)
+        return 'No room for a roundabout: the ring would stand in the water';
+  }
+  return null;
+}
+
 /**
  * Put a roundabout on a junction, or on a road at `at` (M19). `radius` is the ring's centre line;
  * without one the site gets the usual size for the widest road meeting it, or the largest smaller
@@ -782,6 +807,8 @@ export function placeRoundabout(
   // The roads that will meet the ring, each measured out to what stops it.
   const arms = ringArms(net, site);
   if (arms.length < 2) return fail('A roundabout needs at least two roads meeting it');
+  // (A weekly challenge from before week 56 keeps the rules its runs were recorded by.)
+  const asItWas = !!lifeForbids(sim);
   let widest: RoadTypeId = 'street';
   for (const a of arms) {
     const t = net.segment(a.seg).type;
@@ -826,6 +853,8 @@ export function placeRoundabout(
     // Two bends on the one road (it loops back into the junction): refused, not half done.
     if (straighteningsOverlap(straighten))
       return { ok: false, reason: 'The roads into the ring loop round into each other', at: centre };
+    const off = asItWas ? null : offTheGround(sim, site, arms, r);
+    if (off) return { ok: false, reason: off, at: centre };
     // Other roads through the ring (an arm's own road beyond its first junction may come near).
     const own = new Set(arms.map((a) => a.seg));
     const later = new Set(arms.flatMap((a) => a.chain.slice(1)));

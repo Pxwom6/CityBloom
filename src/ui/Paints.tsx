@@ -76,15 +76,21 @@ export function PaintChooser({ game, district }: { game: Game; district?: number
   };
   const keep = () => {
     if (!tried || no) return;
+    const kept = work.trial;
     work.keeping = true;
+    const drop = () => {
+      if (work.trial !== kept) return;
+      work.trial = null;
+      work.keeping = false;
+    };
     const paint = tried === 'city' ? null : tried;
     setTried(null);
     void game
       .dispatch({ type: 'setPaint', paint, ...(district === undefined ? {} : { district }) })
       .then((r) => {
-        if (r.ok) return;
-        work.trial = null;
-        work.keeping = false;
+        // (The city says so within a frame or two, unless it was undone in the same breath.)
+        if (r.ok) return void window.setTimeout(drop, 2000);
+        drop();
         game.toast(r.reason, 'bad');
       });
   };
@@ -171,6 +177,7 @@ export function PaintChooser({ game, district }: { game: Game; district?: number
 /** The City panel's Paint tab. */
 export function PaintTab({ game }: { game: Game }) {
   const own = [...game.world.districts.values()].filter((d) => d.paint);
+  if (paintRefusal(game)) return <PaintChooser game={game} />;
   return (
     <>
       <PaintChooser game={game} />

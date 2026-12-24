@@ -7,7 +7,8 @@ the guide for whoever makes rooms. The rooms still to make, with an idea for eac
 
 **A room is a scene of its own.** Going in puts a small theatre over the street (`src/inside/view.ts`, a canvas of its
 own, as the builder has). The city goes on behind it but is hardly drawn, so a room can be full and still cost less
-than the street. Leaving gives the canvas and its memory back.
+than the street. All rooms share one canvas, kept for the next door (Safari counts closed ones, and after sixteen takes the
+oldest away); leaving gives back everything in it.
 
 **It is looked at like a doll's house**: from the street side, a little from above and from the right, all of it in one
 picture. A wall between you and the room folds down to its skirting board, and whatever hangs on it goes with it.
@@ -249,6 +250,8 @@ A batch ends with a sheet of all its rooms (`--hours 15,21`), the weakest three 
 - **A workplace asks its twenty nearest homes, not the whole city**, so that a door opens in a moment on a phone in a town of
   a hundred thousand; whoever is missing comes in from out of town. So a neighbour is met at work, a stranger now and then.
 - **Out by the button or by the door**: walking back through the door you came in at leaves, as it should.
+- **Nights are dark enough for lamps.** At first a room lit itself as well at night as by day; now the lamps do it, and dusk
+  has colours of its own, lilac over rose.
 - **Players' own buildings** open on the plain lodge for now. A recipe is data that is read as a stranger's (`readRoom`),
   so the builder can furnish one later; `says` from anybody but us is never shown.
 

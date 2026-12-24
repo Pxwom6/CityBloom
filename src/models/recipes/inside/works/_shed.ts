@@ -88,6 +88,15 @@ export const loop = (t: Tris, x: number, y: number, z: number, R: number, r: num
     (q) => hoop(q, 0, 0, 0, R, r, n, k),
     (a, b, c) => [x + a, y + c, z - b],
   );
+/** A flat ring on the floor. */
+export function ring(t: Tris, x: number, y: number, z: number, r0: number, r1: number, n = 24): void {
+  const [a, b] = [round(n, r0), round(n, r1)];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const at = (q: P2): V3 => v(x + q[0], y, z + q[1]);
+    facing(t, [at(a[i]!), at(b[i]!), at(b[j]!), at(a[j]!)], [0, 1, 0]);
+  }
+}
 /** A flat four-sided patch on the floor. */
 export const mat = (t: Tris, x0: number, x1: number, z0: number, z1: number, y: number): void =>
   facing(t, [v(x0, y, z0), v(x1, y, z0), v(x1, y, z1), v(x0, y, z1)], [0, 1, 0]);
@@ -133,6 +142,7 @@ export function someone(
   build: Build,
   held: Partial<Record<(typeof JOINTS)[number], readonly [number, number]>> = {},
   legs = false,
+  dye: (c: string) => string = (c) => c,
 ): void {
   for (const f of figureParts(build)) {
     const name = JOINTS[f.joint]!;
@@ -141,7 +151,7 @@ export function someone(
     const [x, y, z] = PIVOT[name];
     m.at({ at: [x, y, z], lean, tip }, () =>
       m.at({ at: [-x, -y, -z] }, () =>
-        m.part(f.part.c, (t) => t.push(...f.part.t), {
+        m.part(dye(f.part.c), (t) => t.push(...f.part.t), {
           gloss: f.part.gloss,
           glow: f.part.glow,
           casts: f.part.casts,

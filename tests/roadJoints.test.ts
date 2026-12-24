@@ -498,3 +498,31 @@ describe('two roads between the same two junctions', () => {
     expect(sim.preview({ type: 'buildRoad', road: 'street', points: crescent(40) }).ok).toBe(true);
   });
 });
+
+describe('a long road into a bridge', () => {
+  it('leaves the ground under the bridge’s ramps as it was, and climbs no steeper there', () => {
+    // (Three of the 86 roads with a bridge drawn at random on two maps came out up to twice as steep.)
+    for (const [preset, seed, type, points] of [
+      ['highlands', 'hill', 'street', line(673.9, 1273.8, 1587.8, 1036.7)],
+      ['river', 'citybloom', 'avenue', line(1828.1, 1296.8, 1068.6, 1205.4)],
+    ] as const) {
+      const sim = newSim({ preset, seed, sandbox: true });
+      sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+      const r = sim.dispatch({ type: 'buildRoad', road: type, points: [...points] });
+      if (!r.ok) continue;
+      const pieces = (r.info as { grade: { pieces: unknown[] } }).grade.pieces;
+      let bridges = 0;
+      r.created!.forEach((id, i) => {
+        if (pieces[i]) return;
+        bridges++;
+        const c = sim.net.curve(id);
+        const h = (s: number) => sim.roadHeightAt(id, s, c.pointAt(s).x, c.pointAt(s).z);
+        for (let s = 0; s + 16 <= c.length; s += 4)
+          expect(Math.abs(h(s + 16) - h(s)) / 16, `${preset}, ${s} m along its bridge`).toBeLessThan(
+            ROAD_TYPES[type].maxGrade * 1.05,
+          );
+      });
+      expect(bridges).toBeGreaterThan(0);
+    }
+  });
+});

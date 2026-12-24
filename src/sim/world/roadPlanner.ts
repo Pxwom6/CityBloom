@@ -698,6 +698,13 @@ function planCut(
     });
     return out;
   };
+  const heightAt = (x: number, z: number) => terrain.heightAt(x, z);
+  /** Does the stroke run on into piece `i` across water? Its bridge starts on the ground as it is. */
+  const bridgeOn = (i: number, from: number): boolean => {
+    const q = finalPieces[i];
+    if (asItWas || !q || chainId[i] !== chainId[from]) return false;
+    return !!deckProfile(new Curve(q.a, q.c, q.b, 4), heightAt, rt.maxGrade);
+  };
   for (let pi = 0; pi < finalPieces.length; pi++) {
     const p = finalPieces[pi]!;
     const joins: [boolean, boolean] = [
@@ -773,17 +780,18 @@ function planCut(
       continue;
     }
     // On dry land: a graded profile, cut and filled (M13). Ends that join an existing road, or an
-    // earlier piece of this one, are pinned to its height; a new dead end is free.
-    const pin = (e: Endpoint): number | null => {
-      if (e.kind === 'new') return endHeights.get(endKey(e)) ?? null;
+    // earlier piece of this one, are pinned to its height, and those that run on into a bridge to the ground it
+    // starts from; a new dead end is free.
+    const pin = (e: Endpoint, beside: number): number | null => {
+      if (e.kind === 'new' && !bridgeOn(beside, pi)) return endHeights.get(endKey(e)) ?? null;
       return terrain.heightAt(e.x, e.z);
     };
     const prof = gradeProfile(
       curve,
       (x, z) => terrain.heightAt(x, z),
       type,
-      pin(p.ea),
-      pin(p.eb),
+      pin(p.ea, pi - 1),
+      pin(p.eb, pi + 1),
       passesFor(pi),
       joins,
     );
@@ -1000,7 +1008,8 @@ function planCut(
         curve: new Curve(p.a, p.c, p.b, 4),
         type,
         prof,
-        joined: [p.ea.kind !== 'new', p.eb.kind !== 'new'],
+        // (The ground past a joint with a bridge is the bridge's own.)
+        joined: [p.ea.kind !== 'new' || bridgeOn(i - 1, i), p.eb.kind !== 'new' || bridgeOn(i + 1, i)],
       });
   });
   plan.earth = planEarthworks(terrain, net, earthPieces, keep?.(finalPieces));

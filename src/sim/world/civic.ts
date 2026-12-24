@@ -18,7 +18,8 @@ import type { Sim } from '../sim';
 import { clearTreesUnder, footprint as zonedFootprint } from './buildings';
 import { sendHome } from '../systems/vehicles';
 import { planPad, reshapeGround, seatHeight, type EarthPlan } from './earthworks';
-import { RAIL } from '../../data/balance';
+import { ringOuter } from './roundabout';
+import { JUNCTION, RAIL } from '../../data/balance';
 import { defOn, type LandKind } from '../../data/lands';
 import { FERRY } from '../../data/waterLife';
 import { DMath, formatInt } from '../dmath';
@@ -482,6 +483,14 @@ export function checkPlacement(
         return { ...res, reason: 'Overlaps a road' };
     }
   }
+  // (The ring of a roundabout is a road too, but belongs to its junction. Buildings already on one stay there.)
+  const ring = rad + ringOuter(JUNCTION.maxRadius);
+  const rings = lifeForbids(sim)
+    ? []
+    : sim.net.nodesIn({ minX: x - ring, minZ: z - ring, maxX: x + ring, maxZ: z + ring });
+  for (const n of rings)
+    if (n.roundabout && pointRectDistance(n, shrunk) < ringOuter(n.roundabout))
+      return { ...res, reason: 'Overlaps a road' };
   // Other civic buildings.
   for (const id of sim.civHash.queryPoint(x, z, rad + 80)) {
     if (id === ignoreCivic) continue;

@@ -329,6 +329,30 @@ describe('roundabouts and the ground they lie on', () => {
     }
   });
 
+  it('no civic building is put on the ring', () => {
+    const sim = cityOn(() => 6);
+    const [street] = built(lay(sim, 'street', at(500, 600), at(860, 600)));
+    const spot = (def: string, s: number, side: 1 | -1) =>
+      ({
+        type: 'placeBuilding',
+        def,
+        ...roadsidePose(sim.net, street!, s, side, CIVIC.get(def)!.d),
+      }) as const;
+    const beside = ['clinic', 'wind', 'police', 'park_small'].map((def) => spot(def, 180 + 14, 1));
+    for (const cmd of beside) expect(why(sim.preview(cmd))).toBe('built');
+    built(ring(sim, 680, 600, 24));
+    for (const cmd of beside) {
+      const { def } = cmd;
+      expect(why(sim.preview(cmd)), def).toBe('Overlaps a road');
+      const far = { ...cmd, x: cmd.x + ringOuter(24) + CIVIC.get(def)!.w / 2 - 13 };
+      expect(why(sim.preview(far)), `${def} clear of it`).toBe('built');
+    }
+    // Neither is one moved there.
+    const id = built(sim.dispatch({ ...beside[0]!, x: 560 }))[0]!;
+    const { x, z, angle, side } = beside[0]!;
+    expect(why(sim.preview({ type: 'moveBuilding', id, x, z, angle, side }))).toBe('Overlaps a road');
+  });
+
   it('a weekly challenge from before has them where it had them', () => {
     const sim = inOldChallenge(cityOn((x) => (x > 600 && x < 700 ? -6 : 1)));
     built(lay(sim, 'street', at(460, 400), at(840, 400)));

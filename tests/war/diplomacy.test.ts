@@ -374,6 +374,44 @@ describe('M36: treaties, pacts and allies', () => {
     expect(dip(sim).log.some((e) => e.text.includes('broke'))).toBe(true);
   });
 
+  it('a pact of friendship turns back the raid that is on its way, and the city’s own force', () => {
+    const { sim } = warTown();
+    const n = rivals(sim)[0]!;
+    disarm(sim);
+    n.rival!.personality = 'honourable';
+    for (const term of [
+      { k: 'nonAggression', months: 24 },
+      { k: 'alliance' },
+      { k: 'defensivePact' },
+    ] satisfies Term[]) {
+      const w = sim.state.war!;
+      if (w.diplomacy) w.diplomacy.pacts = [];
+      n.rival!.relation = 80;
+      ok(sim, { type: 'cheat', cheat: 'raidIn', hours: 12, neighbour: n.id });
+      expect(w.incoming?.map((r) => r.from)).toEqual([n.id]);
+      const sent = ok(sim, {
+        type: 'sendForce',
+        units: [...w.units.keys()],
+        to: n.id,
+        route: 'highway',
+        target: 'military',
+        stance: 'bold',
+      }).created![0]!;
+      const force = () => w.expeditions?.find((e) => e.id === sent);
+      force()!.arrive += 12 * H; // (still on the road when the answer comes)
+      ok(sim, { type: 'propose', neighbour: n.id, terms: [term] });
+      sim.advance(3 * H);
+      expect(dip(sim).pacts.map((p) => p.term.k)).toEqual([term.k]);
+      expect(w.incoming ?? [], term.k).toHaveLength(0);
+      expect(force()?.state ?? 'back', term.k).toBe('back');
+      // Nobody comes, and the pact holds.
+      sim.advance(M);
+      expect(w.battle).toBeUndefined();
+      expect(w.reports ?? []).toHaveLength(0);
+      expect(force()).toBeUndefined();
+    }
+  });
+
   it('computer neighbours weigh terms by character: a mercantile one won’t take an embargo', () => {
     const { sim } = warTown();
     const n = rivals(sim)[0]!;

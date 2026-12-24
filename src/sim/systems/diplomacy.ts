@@ -974,12 +974,15 @@ function sign(sim: Sim, n: Neighbour, terms: Term[], imposed: boolean): void {
       case 'release':
         d.pacts = d.pacts.filter((p) => !(p.with === n.id && sameDistrict(p.term, t)));
         break;
+      // (Signed with a raid already on the road, these stop it as a ceasefire does.)
       case 'nonAggression':
         pact(t, { until: s.tick + t.months * M });
+        stopFighting(sim, n.id);
         break;
       case 'alliance':
       case 'defensivePact':
         pact(t);
+        stopFighting(sim, n.id);
         break;
       case 'embargo':
         pact(t);

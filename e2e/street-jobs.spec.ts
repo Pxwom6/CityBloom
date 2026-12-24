@@ -95,6 +95,14 @@ test.describe('on the owner’s phone, sideways', () => {
     await expect(card).toBeVisible({ timeout: 300_000 });
     await page.evaluate(() => window.__game!.street.pilot(false));
     await tidy('the card');
+    // The other way round for somebody left-handed: beside their pedals, not under them.
+    const end = async () => (await card.boundingBox())!;
+    const { x } = await end();
+    await page.evaluate(() => window.__game!.setSettings({ leftHanded: true }));
+    await expect.poll(async () => (await end()).x).toBeGreaterThan(x + 100);
+    await tidy('the card, left-handed');
+    await page.evaluate(() => window.__game!.setSettings({ leftHanded: false }));
+    await expect.poll(async () => Math.round((await end()).x - x)).toBe(0);
     const { result, purse } = await jobs(page);
     expect(result!.won).toBe(true);
     expect(result!.coins).toBe(result!.lines.reduce((n, l) => n + l.coins, 0));

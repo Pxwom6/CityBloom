@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
 import type { Sim } from '../src/sim/sim';
+import { routeBetween, type Leg } from '../src/sim/systems/graph';
 import type { BusLine } from '../src/sim/systems/transit';
 import { TICKS_PER_MONTH } from '../src/sim/time';
 import { connectPoint, newSim, placeAlong, road } from './helpers';
@@ -47,6 +48,12 @@ function blocks() {
 }
 
 const buses = (sim: Sim): BusLine[] => sim.lines().filter((l) => l.mode === 'bus');
+
+/** The junction a leg starts (0) or ends (1) at. */
+function endOf(sim: Sim, l: Leg, end: 0 | 1): number {
+  const s = sim.state.net.segments.get(l.seg)!;
+  return (end ? l.s1 : l.s0) < 1 ? s.a : s.b;
+}
 
 /** The city plays a weekly challenge from before week 56: its runs were recorded by the rules of then. */
 function inOldChallenge(sim: Sim): void {
@@ -99,6 +106,41 @@ describe('bus lines on one-way streets', () => {
     sim.dispatch({ type: 'setOneWay', seg: at(160, 0), dir: -1 });
     inOldChallenge(sim);
     expect(buses(sim)[0]!.loopTime).toBeNaN();
+  });
+
+  it('go round the block to a stop they have passed, never back up the street', () => {
+    const { sim, at, stop, oneWay } = blocks();
+    placeAlong(sim, 'busdepot', at(80, -75));
+    stop(240, -30);
+    stop(240, -110);
+    const seg = oneWay(240, -75, 240, -150);
+    const way = sim.state.net.segments.get(seg)!.oneway!;
+    const against = () => buses(sim)[0]!.legs.filter((l) => l.seg === seg && (l.s1 - l.s0) * way < 0);
+    expect(buses(sim)[0]!.stops).toHaveLength(2);
+    expect(against()).toEqual([]);
+    // Turned round, the nearest is the first on the way still, or the bus goes round for it.
+    oneWay(240, -75, 240, 0);
+    expect(buses(sim)[0]!.stops).toHaveLength(2);
+    expect(buses(sim)[0]!.legs.filter((l) => l.seg === seg && (l.s1 - l.s0) * -way < 0)).toEqual([]);
+    // The way there is the street along the arrow, or the streets round the block, each on from the last.
+    const drive = (s0: number, s1: number) =>
+      routeBetween(
+        sim.graph(),
+        sim.net,
+        { seg, s: s0 },
+        { seg, s: s1 },
+        () => 10,
+        undefined,
+        Infinity,
+        false,
+      )!;
+    const [up, down] = way > 0 ? [100, 40] : [40, 100];
+    expect(drive(up, down)).toEqual([{ seg, s0: up, s1: down }]);
+    const round = drive(down, up);
+    expect(round.length).toBeGreaterThan(3);
+    expect([round[0]!.s0, round.at(-1)!.s1]).toEqual([down, up]);
+    expect(round.filter((l) => l.seg === seg && (l.s1 - l.s0) * -way < 0)).toEqual([]);
+    round.reduce((a, b) => (expect(endOf(sim, a, 1)).toBe(endOf(sim, b, 0)), b));
   });
 
   it('leave out a stop with no way back from it, and serve the rest', () => {

@@ -193,11 +193,12 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
   const share = tram ? TRAM.trafficShare : 1;
   const secs = (l: Leg) => legSeconds(sim, l, peak, share);
   const speed = (id: number) => (ROAD_TYPES[sim.net.segment(id).type].speed / 3.6) * 0.999;
-  // Buses pick their way round the rush-hour traffic; trams follow the track.
-  const route = (a: { seg: number; s: number }, b: { seg: number; s: number }) =>
-    tram ? routeBetween(g, sim.net, a, b, speed) : routeBetween(g, sim.net, a, b, speed, (k) => peak[k]!);
   // (A challenge from before City Life keeps the lines its runs were recorded with.)
   const asRecorded = !!lifeForbids(sim);
+  // Buses pick their way round the rush-hour traffic; trams follow the track.
+  const cost = tram ? undefined : (k: number) => peak[k]!;
+  const route = (a: { seg: number; s: number }, b: { seg: number; s: number }) =>
+    routeBetween(g, sim.net, a, b, speed, cost, Infinity, asRecorded);
   // Assign stops to depots by drive time.
   const byDepot = new Map<number, { stop: BusStop; depots: { id: number; t: number }[] }[]>();
   for (const st of stops) {

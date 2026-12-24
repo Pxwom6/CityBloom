@@ -114,6 +114,8 @@ test('a map shared from the editor is played on by a friend, on a phone held sid
   await ready(maker);
   await playing(maker);
   const theirs = await land(maker);
+  // (Their part is done: drawn in software, their page would hold the friend's up.)
+  await maker.context().close();
 
   // The friend, who has never been here: the code typed small, with a space.
   const friend = await iphone(browser, 'landscape');
@@ -153,6 +155,7 @@ test('from the new-city screen a friend’s map is picked with the rest as it wa
   const maker = await laptop(browser);
   await make(maker, 'fernhill', 'Fern Hill');
   const code = await share(maker);
+  await maker.context().close();
   const page = await laptop(browser);
   await page.goto('./');
   await ready(page);
@@ -203,6 +206,7 @@ test('a link opens the map upright on a phone; kept, it plays with no internet',
   const maker = await laptop(browser);
   await make(maker, 'lanternreach', 'Lantern Reach');
   const code = await share(maker);
+  await maker.context().close();
 
   const friend = await iphone(browser, 'portrait');
   // A link with something else written in it: none of that is shown.
@@ -280,6 +284,7 @@ test('a draft can’t be shared, a code runs out, and the owner can take a map d
     timeout: 60_000,
   });
   await expect(maker.getByTestId('mapcode')).toHaveCount(0);
+  await maker.context().close();
 
   const friend = await laptop(browser);
   await friend.goto('./');

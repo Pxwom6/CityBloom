@@ -789,6 +789,75 @@ export const statue = piece({
   },
 });
 
+/** “Nearly”. It took nine years, and the snail was not in the plans. */
+export const nearly = piece({
+  id: 'in_c022_2_nearly',
+  name: 'Something nearly falling over',
+  shelf: 'show',
+  zero: 'middle',
+  params: {},
+  build(_o, m) {
+    m.part(
+      'snow',
+      (t) => {
+        drum(t, 0, 0, 0, 0.1, 0.66, 24, 0.02);
+        drum(t, 0, 0, 0.1, 0.18, 0.56, 24, 0.02);
+      },
+      satin,
+    );
+    m.toy(
+      {
+        name: 'the balancing one',
+        kind: 'once',
+        secs: 3.2,
+        sound: 'boing',
+        says: ['Nobody breathe.', 'It’s called “Nearly”.', 'It took nine years. The snail took ten.'],
+      },
+      () =>
+        m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0.18, 0], by: 0.09, every: 0.8 }, () => {
+          m.part('blue', (t) => ball(t, 0, 0.5, 0, 0.33, 1, 18, 10), shiny);
+          m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0.83, 0], by: -0.16, every: 0.8 }, () => {
+            m.at({ at: [0, 0.82, 0], deg: 14, tip: 4 }, () => {
+              m.part('sunflower', (t) => soft(t, -0.72, 0.62, 0, 0.13, -0.2, 0.2, 0.03), satin);
+              // The snail, on the long end, which is why it stays up.
+              m.at({ at: [-0.56, 0.13, 0] }, () => {
+                m.part(
+                  'lime',
+                  (t) => {
+                    pipe(t, [v(0.16, 0.03, 0), v(-0.06, 0.04, 0), v(-0.14, 0.13, 0)], [0.02, 0.045, 0.05], 7);
+                    for (const z of [-0.03, 0.03])
+                      pipe(t, [v(-0.14, 0.15, z), v(-0.18, 0.25, z * 1.6)], 0.012, 4);
+                  },
+                  satin,
+                );
+                m.part('flamingo', (t) => ball(t, 0.05, 0.15, 0, 0.12, 1, 12, 7), shiny);
+                m.part(
+                  'ink',
+                  (t) => {
+                    for (const z of [-0.048, 0.048]) ball(t, -0.182, 0.26, z, 0.024, 1, 6, 4);
+                  },
+                  shiny,
+                );
+              });
+            });
+            m.at({ at: [0.1, 0.96, 0], deg: 32, tip: 5 }, () => {
+              m.part('red', (t) => soft(t, -0.22, 0.22, 0, 0.44, -0.22, 0.22, 0.04), satin);
+              m.at({ at: [-0.02, 0.44, 0], tip: -7 }, () => {
+                m.part(
+                  'teal',
+                  (t) => lathe(t, [p(0, 0), p(0.24, 0), p(0.24, 0.03), p(0.02, 0.5), p(0, 0.5)], 18),
+                  satin,
+                );
+                m.part('marigold', (t) => ball(t, 0, 0.58, 0, 0.11, 1, 12, 7), shiny);
+              });
+            });
+          });
+        }),
+    );
+    m.place([0.35, 0, -1.05], 'shop', 'stand', 165);
+  },
+});
+
 /** Shapes, on wires. They mean whatever you had for breakfast. */
 export const mobile = piece({
   id: 'in_c022_2_mobile',
@@ -985,6 +1054,7 @@ const room: RoomRecipe = {
     { p: 'in_c022_2_picture', wall: ['back', 3.45, 2.6], o: { k: 2, w: 1.1, h: 1.35, c: 'butter' } },
     { p: 'in_c022_2_mop', at: [3.65, 0, -0.55], deg: -24 },
     { p: 'in_c022_2_statue', at: [-3.55, 0, 0.35], deg: 20 },
+    { p: 'in_c022_2_nearly', at: [-0.7, 0, -1.2], deg: -8 },
     { p: 'in_bench', at: [2.6, 0, -2.1], deg: 180, o: { w: 1.7, skin: 'red' } },
     {
       p: 'in_till',

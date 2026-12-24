@@ -910,6 +910,69 @@ export const trays = piece({
   },
 });
 
+/** The shutter, underfoot: six blades that close with a click. */
+export const iris = piece({
+  id: 'in_c012_2_iris',
+  name: 'Shutter in the floor',
+  shelf: 'walls',
+  zero: 'middle',
+  solid: 'own',
+  params: { r: size('Radius', 0.9, 0.5, 1.6, 0.05) },
+  build(o, m) {
+    m.at({ scale: o.r }, () => {
+      m.part('ink', (t) => disc(t, 0, 0.022, 0, 1.1, 32), { gloss: 1, casts: false });
+      m.part('butter', (t) => disc(t, 0, 0.032, 0, 0.5, 18), { glow: 0.5, casts: false });
+      m.toy(
+        {
+          name: 'shutter',
+          kind: 'once',
+          secs: 1.1,
+          sound: 'click',
+          says: [
+            'Click. You had your eyes shut.',
+            'Click. That was your left foot.',
+            'One more. He blinked.',
+          ],
+        },
+        () =>
+          m.move({ k: 'open', axis: [0, 1, 0], at: [0, 0, 0], by: 1.0472, time: 0.12 }, () => {
+            const A = 0.36;
+            const at = (i: number): P2 => p(cos((i * Math.PI) / 3) * A, sin((i * Math.PI) / 3) * A);
+            /** From corner `i`, the way the last edge was going, to the rim. */
+            const out = (i: number): P2 => {
+              const [a, b] = [at(i - 1), at(i)];
+              const [dx, dz] = [(b[0] - a[0]) / A, (b[1] - a[1]) / A];
+              const k = b[0] * dx + b[1] * dz;
+              const far = -k + Math.sqrt(k * k + 1 - A * A);
+              return p(b[0] + dx * far, b[1] + dz * far);
+            };
+            ['tomato', 'sunflower', 'teal', 'periwinkle', 'flamingo', 'sky'].forEach((c, i) =>
+              m.part(
+                c,
+                (t) => {
+                  const [e0, e1] = [out(i), out(i + 1)];
+                  const rim: P2[] = [];
+                  for (let q = 1; q < 6; q++) {
+                    const [x, z] = [e1[0] + ((e0[0] - e1[0]) * q) / 6, e1[1] + ((e0[1] - e1[1]) * q) / 6];
+                    const l = Math.sqrt(x * x + z * z);
+                    rim.push(p(x / l, z / l));
+                  }
+                  const ring = [at(i), at(i + 1), e1, ...rim, e0];
+                  facing(
+                    t,
+                    ring.map(([x, z]) => v(x, 0.044, z)),
+                    [0, 1, 0],
+                  );
+                },
+                flat,
+              ),
+            );
+          }),
+      );
+    });
+  },
+});
+
 /** The counter: a camera back, with its buttons, and a till. */
 export const counter = piece({
   id: 'in_c012_2_counter',
@@ -1113,6 +1176,7 @@ const room: RoomRecipe = {
   pieces: [
     { p: 'in_c012_2_lens', wall: ['back', -0.5, 1.95], o: { r: 1.3 } },
     { p: 'in_c012_2_film', at: [0.5, 0, -0.75], o: { l: 3.6, w: 1.15 } },
+    { p: 'in_c012_2_iris', at: [-1.45, 0, -1.95] },
     { p: 'in_c012_2_counter', at: [2.35, 0, 1.15], deg: -22, o: { w: 1.9 } },
     { p: 'in_c012_2_studio', wall: [2, 0], o: { w: 1.75 } },
     { p: 'in_c012_2_camera', at: [-1.5, 0, -0.5], deg: 142 },

@@ -168,7 +168,7 @@ export const boat = piece({
     );
     m.solid(-1.4, 1.4, -0.58, 0.58, 0.9);
     m.place([0.5, 0, -1], 'shop', 'stand', 180);
-    m.place([-0.9, 0, 1], 'shop', 'stand', 0);
+    m.place([1.95, 0, -0.25], 'shop', 'stand', 95);
   },
 });
 

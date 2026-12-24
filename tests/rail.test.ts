@@ -145,4 +145,22 @@ describe('railways in the network (M20)', () => {
       long.preview({ type: 'buildRoad', road: 'rail', points: [there(600, -150), there(600, 90)] }),
     ).toMatchObject({ ok: false });
   });
+
+  it('cross each other at a shallow angle, as they branch, and say so at any other', () => {
+    const { sim, at } = town('goods');
+    road(sim, [at(100, -250), at(700, -250)], 'rail');
+    const across = (deg: number) => {
+      const a = (deg * Math.PI) / 180;
+      const [dx, dz] = [Math.cos(a) * 150, Math.sin(a) * 150];
+      return [at(400 - dx, -250 - dz), at(400 + dx, -250 + dz)];
+    };
+    for (const deg of [30, 60, 90])
+      expect(sim.preview({ type: 'buildRoad', road: 'rail', points: across(deg) })).toMatchObject({
+        ok: false,
+        reason: 'Railways cross each other only at a shallow angle (25° at most)',
+      });
+    road(sim, across(20), 'rail');
+    const n = sim.net.nearestNode(at(400, -250), 1)!;
+    expect(sim.net.segmentsAt(n.id)).toHaveLength(4);
+  });
 });

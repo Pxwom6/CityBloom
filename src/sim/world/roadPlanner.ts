@@ -515,7 +515,9 @@ function planCut(
         const ta = curve.tangentAt(x.sa);
         const tb = other.tangentAt(x.sb);
         const ang = angleDiff(angleOf(ta), angleOf(tb));
-        if (Math.min(ang, Math.PI - ang) < ROAD_RULES.minAngleDeg * DEG)
+        // (Railways cross as they branch: at a shallow angle, never a square one.)
+        const rails = !asItWas && isRail(type) && isRail(seg.type);
+        if (Math.min(ang, Math.PI - ang) < (rails ? ROAD_RULES.mergeAngleDeg : ROAD_RULES.minAngleDeg) * DEG)
           return fail(plan, 'Roads cross at too shallow an angle', x);
         if (!isCut(x.sa, ep)) cuts.push({ s: x.sa, ep });
       }
@@ -900,7 +902,9 @@ function planCut(
         if (isRail(type) && isRail(types[j]!) && d > 25 * DEG && d < 155 * DEG)
           return fail(
             plan,
-            'A railway can’t turn a corner: curve it round, or branch off at a shallow angle',
+            v.dirs.length > 1 && v.newDirs.length > 1
+              ? 'Railways cross each other only at a shallow angle (25° at most)'
+              : 'A railway can’t turn a corner: curve it round, or branch off at a shallow angle',
             v.pos,
           );
         if (d < minAng) {

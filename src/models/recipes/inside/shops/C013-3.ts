@@ -740,6 +740,96 @@ export const lava = piece({
   },
 });
 
+/** The deck’s own knobs, as big as dustbin lids, for a record as big as a shop. */
+export const knobs = piece({
+  id: 'in_c013_3_knobs',
+  name: 'Knobs for the big record',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { r: size('The record’s size', 1.7, 0.8, 3, 0.1) },
+  build(o, m) {
+    const [x, z] = [-o.r + 0.02, -o.r + 0.16];
+    m.part(
+      'cream2',
+      (t) => {
+        for (let i = 0; i < 11; i++) {
+          const a = 2.6 + i * 0.41;
+          const [c, q] = [cos(a), sin(a)];
+          const [w, l0, l1] = [0.018, 0.3, i === 10 ? 0.42 : 0.36];
+          facing(
+            t,
+            [
+              v(x + c * l0 - q * w, 0.146, z + q * l0 + c * w),
+              v(x + c * l1 - q * w, 0.146, z + q * l1 + c * w),
+              v(x + c * l1 + q * w, 0.146, z + q * l1 - c * w),
+              v(x + c * l0 + q * w, 0.146, z + q * l0 - c * w),
+            ],
+            [0, 1, 0],
+          );
+        }
+      },
+      flat,
+    );
+    m.toy(
+      {
+        name: 'volume',
+        kind: 'once',
+        secs: 2,
+        sound: 'disco',
+        says: ['WHAT?', 'It goes up to Tuesday.', 'PARDON? …Oh. That’s just my jumper.'],
+      },
+      () =>
+        m.move({ k: 'swing', axis: [0, 1, 0], at: [x, 0, z], by: 0.9, every: 0.9 }, () => {
+          m.part(
+            'marigold',
+            (t) => {
+              drum(t, x, z, 0.14, 0.34, 0.25, 20, 0.04);
+            },
+            satin,
+          );
+          m.part(
+            'cream2',
+            (t) => {
+              soft(t, x - 0.025, x + 0.025, 0.33, 0.352, z - 0.22, z - 0.04, 0.008);
+            },
+            flat,
+          );
+        }),
+    );
+    // Go, and stop.
+    const X = o.r + 0.24;
+    m.toy(
+      {
+        name: 'stop button',
+        kind: 'switch',
+        sound: 'clunk',
+        says: ['Everybody stop! …And carry on.', 'Don’t press that. Oh well.'],
+      },
+      () => {
+        m.part('gunmetal', (t) => soft(t, X - 0.2, X + 0.2, 0.13, 0.17, z - 0.18, z + 0.18, 0.03), satin);
+        m.move({ k: 'open', way: [0, -0.045, 0], time: 0.1 }, () =>
+          m.part('tomato', (t) => drum(t, X, z, 0.16, 0.25, 0.14, 16, 0.03), { gloss: 1, glow: 0.4 }),
+        );
+      },
+    );
+    // How fast: a slider nobody can agree about.
+    m.part('ink', (t) => soft(t, X - 0.03, X + 0.03, 0.135, 0.15, z + 0.42, z + 1.5, 0.005), flat);
+    m.part(
+      'cream2',
+      (t) => {
+        for (let i = 0; i < 5; i++)
+          soft(t, X - 0.13, X - 0.07, 0.138, 0.148, z + 0.46 + i * 0.25, z + 0.48 + i * 0.25, 0.002);
+      },
+      flat,
+    );
+    m.move({ k: 'bob', way: [0, 0, 0.36], every: 7 }, () =>
+      m.part('chrome', (t) => soft(t, X - 0.1, X + 0.1, 0.145, 0.24, z + 0.9, z + 1.02, 0.02), shiny),
+    );
+    m.solidRound(x, z, 0.24, 0.34);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C013-3',
@@ -780,6 +870,7 @@ const room: RoomRecipe = {
       o: { w: 1.9, k },
     })),
     { p: 'in_record', at: [-0.05, 0, -0.55], o: { r: 1.7, skin: 'tomato', arm: true, ride: true } },
+    { p: 'in_c013_3_knobs', at: [-0.05, 0, -0.55], o: { r: 1.7 } },
     { p: 'in_c013_3_tape', at: [0.35, 0, 2.05], o: { w: 2.1 } },
     { p: 'in_c013_3_horn', at: [-2.05, 0, 1.75], deg: 24 },
     { p: 'in_c013_3_bins', at: [2.85, 0, 0.62], deg: -58, o: { n: 3, seed: 2 } },

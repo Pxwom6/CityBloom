@@ -141,7 +141,7 @@ export class RoomStage {
     private readonly to: RoomOpening,
   ) {
     this.controls = to.controls ?? new Controls();
-    this.controls.forget();
+    this.controls.wait();
     this.you = {
       key: 'you',
       build: {
@@ -264,7 +264,7 @@ export class RoomStage {
     if (this.isOut) return;
     this.isOut = true;
     this.said = null;
-    this.controls.forget();
+    this.controls.wait();
     this.to.left?.();
   }
 

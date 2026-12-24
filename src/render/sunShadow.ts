@@ -52,6 +52,7 @@ const up = new Vector3();
 const centre = new Vector3();
 const tmp = new Vector3();
 const corner = new Vector3();
+const towards = new Matrix4();
 /** The view frustum's corners at unit depth (view space), from the projection. */
 const rays = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 const pts: Vector3[] = Array.from({ length: 48 }, () => new Vector3());
@@ -60,6 +61,11 @@ export class CitySunShadow extends SunLightShadow {
   fit: ShadowFit = { yLo: -10, yHi: 150, far: 1500 };
   /** Two cascades only when the far edge of the ground in view is this much further than the near. */
   splitRatio = SPLIT_RATIO;
+  /**
+   * Down in the street: what is lit is looked up so many texels of its own cascade towards the sun, in place of the
+   * fixed allowance the map has, in which a car's bumper and a person's shoes threw no shadow. 0: the map's.
+   */
+  lean = 0;
   /** How many cascades are in use this frame (tests and the debug panel). */
   inUse = 0;
 
@@ -222,7 +228,12 @@ export class CitySunShadow extends SunLightShadow {
       cascadeCam.far = maxZ + 1000 - minZ + 2 * shadowNear + 10;
       cascadeCam.updateProjectionMatrix();
       cascadeCam.updateMatrixWorld();
-      self._updateMatrix(cascadeCam, self._matrices[i]!, self._frustums[i]!, self._viewports[i]!);
+      const matrix = self._matrices[i]!;
+      self._updateMatrix(cascadeCam, matrix, self._frustums[i]!, self._viewports[i]!);
+      if (this.lean) {
+        const by = -this.lean * texel;
+        matrix.multiply(towards.makeTranslation(lightDir.x * by, lightDir.y * by, lightDir.z * by));
+      }
     }
   }
 }

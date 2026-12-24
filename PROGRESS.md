@@ -258,6 +258,10 @@ Layout:
   on an iPhone 13; sideways the picture is down the left, 308 x 220, with the orders beside it)
 
 **To try on the phone** (iPhone, Safari; nothing here can be checked in the VM):
+- Step inside (More → Walk, then tap a street), held sideways: put the left thumb down while the camera is still coming
+  and push: you walk off at once. Both thumbs together: walk and look, then drive and steer. After five minutes of
+  driving in the biggest city, is the picture still smooth and sharp, and is the phone only warm? (Sharpness and
+  shadows give way by themselves: `src/street/pace.ts`.)
 - New buildings: build something in the builder with the real keyboard up (its name, a friend's code); put a second finger
   down in the middle of a drag; let the phone sleep with the builder open and come back: the building is there and drawn.
 - Save one photo in photo mode: the share sheet should open, with Save Image in it.

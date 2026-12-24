@@ -228,8 +228,7 @@ export class Lighting {
     this.sun.shadow = this.shadow;
     this.sun.castShadow = true;
     this.shadow.mapSize.set(2048, 2048);
-    this.shadow.bias = -0.0003;
-    this.shadow.normalBias = 0.4;
+    this.closeUp(false);
     this.shadow.camera.near = 10;
     scene.add(this.sun, this.hemi, this.ambient);
     this.skyMat = new ShaderMaterial({
@@ -291,6 +290,13 @@ export class Lighting {
     scene.add(this.sky);
     scene.fog = this.fog;
     this.update(12);
+  }
+
+  /** Shadows as the map has them, or for eyes a metre and a half above the road. */
+  closeUp(on: boolean): void {
+    this.shadow.bias = on ? 0 : -0.0003;
+    this.shadow.normalBias = on ? 0.05 : 0.4;
+    this.shadow.lean = on ? 1.5 : 0;
   }
 
   update(hour: number): void {

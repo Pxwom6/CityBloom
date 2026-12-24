@@ -33,12 +33,6 @@ export class Controls {
     return this.pressed.delete(p);
   }
 
-  /** What was pressed and turned and never asked about is forgotten; what is held is held still. */
-  forget(): void {
-    this.pressed.clear();
-    this.looked = { x: 0, y: 0 };
-  }
-
   look(x: number, y: number): void {
     this.looked.x += x;
     this.looked.y += y;
@@ -75,6 +69,12 @@ export class Controls {
     this.stick.x = this.stick.y = 0;
     this.stick.held = false;
     this.pedals.go = this.pedals.brake = this.hornHeld = false;
+    this.looked = { x: 0, y: 0 };
+  }
+
+  /** On the way down, or through a door: what is held stays held and counts from the first moment there; what was tapped is forgotten. */
+  wait(): void {
+    this.pressed.clear();
     this.looked = { x: 0, y: 0 };
   }
 

@@ -129,7 +129,7 @@ export function manyPainted(): MeshLambertMaterial {
       #endif`,
     );
   };
-  return seeThrough(m, '-painted');
+  return seeThrough(m, null, '-painted');
 }
 
 // People --------------------------------------------------------------------------------------------

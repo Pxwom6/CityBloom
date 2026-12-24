@@ -234,7 +234,7 @@ export class Street implements StreetHost {
     if (this.indoors.phase === 'in') return this.record();
     this.clock += dt;
     const { controls, walker, place } = this;
-    if (this.indoors.away) controls.forget();
+    if (this.indoors.away) controls.wait();
     else if (this.phase === 'on') {
       if (controls.took('up')) return this.leave();
       if (controls.took('wave')) this.greet();
@@ -245,7 +245,7 @@ export class Street implements StreetHost {
       const look = controls.takeLook(dt, !!this.car);
       // (The view's right is a heading that grows.)
       this.view.turn(look.x, look.y);
-    } else controls.release();
+    } else controls.wait();
     if (this.wave >= 0 && (this.wave += dt) > WAVE) this.wave = -1;
 
     if (this.hop) this.hopping(dt);
@@ -410,18 +410,17 @@ export class Street implements StreetHost {
       const fast = this.car && !this.game.lessMotion ? Math.max(0, Math.abs(self.speed) - 9) * 0.55 : 0;
       cam.fov = (aspect > 1 ? 54 : 70) + fast;
       cam.position.set(view.x, view.y, view.z);
-      const p = Math.cos(view.pitch);
+      const p = Math.cos(view.tip);
       cam.lookAt(
         view.x + Math.cos(view.look) * p,
-        view.y + Math.sin(view.pitch),
+        view.y + Math.sin(view.tip),
         view.z + Math.sin(view.look) * p,
       );
     }
     const there = this.glide?.place(cam, dt) ?? true;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    if (this.phase === 'on')
-      lookPast(cam, who.x, who.y + 0.9, who.z, this.car ? this.car.body.size.half + 0.3 : 0.5);
+    if (this.phase === 'on') lookPast(who.x, who.y, who.z, this.car ? this.car.body.size.half + 0.3 : 0.5);
     else lookPastNobody();
     c.target.set(self.x, self.y + 1.4, self.z);
     for (const pose of [c.goal, c.current])

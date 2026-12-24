@@ -359,7 +359,7 @@ export type ClientMsg =
    * snapshot its city came from (`SnapshotMeta.seq`; -2: none), so that what it said of the city it had
    * isn't taken for the fresh one the room has just sent it.
    */
-  | { t: 'status'; tick: number; visible: boolean; sums?: [number, string][]; copy?: number }
+  | { t: 'status'; tick: number; visible: boolean; sums?: [number, string][]; copy?: number; back?: number }
   /** A snapshot part (the city at a settle event, or the first upload). */
   | { t: 'snap'; meta: SnapshotMeta; part: number; data: string }
   | { t: 'speed'; speed: Speed }
@@ -431,7 +431,7 @@ export type RoomMsg =
   | { t: 'ev'; list: Stamped[]; allow: number }
   | { t: 'players'; list: PlayerInfo[] }
   /** How far each player's game has got (sent as they report it, for the pacer and "Waiting for…"). */
-  | { t: 'ticks'; ticks: [number, number][] }
+  | { t: 'ticks'; ticks: [id: number, tick: number, back?: number][] }
   | { t: 'room'; room: RoomInfo }
   | { t: 'snap'; meta: SnapshotMeta; part: number; data: string; reason: 'join' | 'resync' }
   /** A player fell out of step and is being caught up (shown to everyone). */
@@ -750,6 +750,8 @@ export function parseClientMsg(raw: string): ClientMsg | null {
         if (!isInt(m.copy, -2, 1e12)) return null;
         out.copy = m.copy as number;
       }
+      // (How many ticks it has been allowed and not run yet: nothing to refuse a page over.)
+      if (isInt(m.back, 0, 1e12)) out.back = m.back as number;
       return out;
     }
     case 'snap': {

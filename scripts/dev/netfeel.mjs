@@ -4,7 +4,7 @@
 // then how evenly the time on show and the mate's cursor move while the city runs.
 //
 //   VITE_RELAY_URL=ws://127.0.0.1:8901 npx vite build --mode test --outDir dist-feel
-//   node scripts/dev/netfeel.mjs [--dist dist-feel] [--lines 60,150,400] [--rounds 4] [--slow 4] [--shots dir]
+//   node scripts/dev/netfeel.mjs [--dist dist-feel] [--port 4500] [--relay 8900] [--lines 60,150,400] [--rounds 4] [--slow 4] [--shots dir]
 //
 // --slow: the guest's page runs on a processor so many times slower. Ports 4500 (pages), 8900 (relay), 8901
 // (the slowed line in front of it).
@@ -24,7 +24,9 @@ const lines = arg('lines', '60,150,400').split(',').map(Number);
 const rounds = Number(arg('rounds', '4'));
 const slow = Number(arg('slow', '1'));
 const shots = arg('shots', '');
-const [PAGES, RELAY, LINE] = [Number(arg('port', '4500')), 8900, 8901];
+const PAGES = Number(arg('port', '4500'));
+const RELAY = Number(arg('relay', '8900'));
+const LINE = RELAY + 1;
 if (shots) await mkdir(shots, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -39,19 +41,19 @@ const TYPES = {
 };
 const pages = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const file = path === '/' ? 'index.html' : path;
   try {
-    const body = await readFile(join(dist, path === '/' ? 'index.html' : path));
-    res.writeHead(200, {
-      'content-type': TYPES[extname(path === '/' ? '.html' : path)] ?? 'application/octet-stream',
-    });
+    const body = await readFile(join(dist, file));
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
     res.end(body);
   } catch {
     res.writeHead(404).end();
   }
 }).listen(PAGES, '127.0.0.1');
-const relay = spawn('npx', ['tsx', 'relay/local.ts', String(RELAY)], {
+const relay = spawn(process.execPath, ['--import', 'tsx', 'relay/local.ts', String(RELAY)], {
   stdio: ['ignore', 'pipe', 'inherit'],
 });
+process.on('exit', () => relay.kill());
 await new Promise((r) => relay.stdout.once('data', r));
 let rtt = 0;
 let sent = 0;

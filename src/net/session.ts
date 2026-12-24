@@ -116,7 +116,7 @@ export const CATCH_UP_LEAD = 60;
 /** How a player's connection is, in the players' list. */
 export type LineState = 'good' | 'slow' | 'lost';
 /** What makes it one or the other (ms; `behind` in seconds of play). */
-const LINE = { askEvery: 10_000, slow: 450, quiet: 2500, lost: 8000, behind: 3 } as const;
+const LINE = { askEvery: 10_000, slow: 450, quiet: 2500, lost: 8000, behind: 1.5 } as const;
 
 export function waitedFor(p: PlayerInfo): boolean {
   return p.online && p.visible && (!p.joining || !!p.catchUp);
@@ -268,8 +268,7 @@ export class RoomSession {
       if (silent > LINE.lost) return 'lost';
       if (silent > LINE.quiet || (this.trip ?? 0) > LINE.slow) return 'slow';
     }
-    const tick = p.id === this.you ? this.driver.tick : p.tick;
-    return tps > 0 && !p.joining && (this.allowed - tick) / tps > LINE.behind ? 'slow' : 'good';
+    return tps > 0 && !p.joining && this.keepUp.left(p.id) > LINE.behind ? 'slow' : 'good';
   }
 
   get isPacer(): boolean {
@@ -526,11 +525,18 @@ export class RoomSession {
         this.onPaperNeed?.(m.from, m.since);
         return;
       case 'ticks':
-        for (const [id, tick] of m.ticks) {
+        for (const [id, tick, back] of m.ticks) {
           const p = this.players.find((x) => x.id === id);
           if (!p) continue;
           p.tick = tick;
-          this.keepUp.note(id, tick, Math.max(this.allowed, this.clockAt), this.pacedAt, this.now());
+          this.keepUp.note(
+            id,
+            tick,
+            back ?? null,
+            Math.max(this.allowed, this.clockAt),
+            this.pacedAt,
+            this.now(),
+          );
         }
         return;
       case 'room':
@@ -632,7 +638,8 @@ export class RoomSession {
     const tick = this.driver.tick;
     const visible = this.opts.visible?.() ?? true;
     const now = this.now();
-    this.keepUp.note(this.you, tick, Math.max(this.allowed, this.clockAt), this.pacedAt, now);
+    const back = Math.max(0, this.allowed - tick);
+    this.keepUp.note(this.you, tick, back, Math.max(this.allowed, this.clockAt), this.pacedAt, now);
     const quiet = tick === this.lastStatus.tick && visible === this.lastStatus.visible && !this.sums.length;
     // Who the city waits for, also while it stands still waiting for them (M49: a held joiner).
     this.updateWaiting(now);
@@ -662,7 +669,7 @@ export class RoomSession {
     }
     this.lastStatus = { tick, at: now, visible };
     const sums = this.sums.splice(0);
-    this.send({ t: 'status', tick, visible, copy: this.copy, ...(sums.length ? { sums } : {}) });
+    this.send({ t: 'status', tick, visible, copy: this.copy, back, ...(sums.length ? { sums } : {}) });
   }
 
   /** The pacer moves time on, at the room's speed, never more than a lead ahead of the slowest player. */

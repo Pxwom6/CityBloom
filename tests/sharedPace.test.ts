@@ -61,63 +61,80 @@ describe('how a shared city runs between the room’s words (net-smooth)', () =>
   });
 });
 
-/** A phone that manages `can` of the speed, in a city that goes at the pace `KeepUp` gives. */
-function slowPhone(can: number, tps: number, seconds: number, trip = 0.1) {
+/** A phone that manages `can` of the speed on a line that takes `trip`, in a city at the pace `KeepUp` gives. */
+function slowPhone(can: number, tps: number, seconds: number, trip = 0.1, says = true) {
   const keep = new KeepUp();
-  let allowed = 0;
   let tick = 0;
+  const allowed = [0];
   const lags: number[] = [];
   const paces: number[] = [];
   for (let k = 1; k <= seconds * 20; k++) {
-    allowed += (keep.pace([1]) * tps) / 20;
-    tick = Math.min(allowed - trip * tps, tick + (can * tps) / 20);
-    if (k % 20 === 0) {
-      keep.note(1, Math.floor(tick), Math.floor(allowed), tps, (k / 20) * 1000);
-      lags.push((allowed - tick) / tps);
-      paces.push(keep.pace([1]));
-    }
+    allowed.push(allowed.at(-1)! + (keep.pace([1]) * tps) / 20);
+    // What it has heard: the room's word of a moment ago, twice a second.
+    const heard = allowed[Math.max(0, Math.floor((k - trip * 20) / 10) * 10)]!;
+    tick = Math.min(heard, tick + (can * tps) / 20);
+    if (k % 20) continue;
+    const far = allowed.at(-1)!;
+    keep.note(
+      1,
+      Math.floor(tick),
+      says ? Math.floor(heard - tick) : null,
+      Math.floor(far),
+      tps,
+      (k / 20) * 1000,
+    );
+    lags.push((far - tick) / tps);
+    paces.push(keep.pace([1]));
   }
   return { lags, paces };
 }
+const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
 
 describe('a city at the pace of its slowest machine (net-smooth)', () => {
-  for (const can of [0.4, 0.66, 0.9])
-    it(`a phone that manages ${can * 100} % of the speed is kept close behind`, () => {
-      const { lags, paces } = slowPhone(can, 24, 90);
-      expect(Math.max(...lags)).toBeLessThan(4);
-      // Settled: within a second and a half, and the city near what the phone can do.
-      for (const l of lags.slice(40)) expect(l).toBeLessThan(1.5);
-      const mean = paces.slice(40).reduce((a, b) => a + b, 0) / paces.slice(40).length;
-      expect(mean).toBeGreaterThan(can * 0.85);
-      expect(mean).toBeLessThan(can * 1.1);
-    });
+  for (const tps of [8, 24])
+    for (const can of [0.4, 0.66, 0.9])
+      it(`a phone that manages ${can * 100} % of ${tps} ticks a second is kept close behind`, () => {
+        const { lags, paces } = slowPhone(can, tps, 120);
+        expect(Math.max(...lags)).toBeLessThan(3.5);
+        // Settled: a second or so behind, and the city near what the phone can do.
+        expect(mean(lags.slice(20))).toBeLessThan(1.5);
+        expect(Math.max(...lags.slice(20))).toBeLessThan(2.2);
+        expect(mean(paces.slice(20))).toBeGreaterThan(can * 0.85);
+        expect(mean(paces.slice(20))).toBeLessThan(can * 1.1);
+      });
 
-  it('a machine that keeps up costs nobody anything', () => {
-    expect(slowPhone(3, 24, 60).paces.every((p) => p === 1)).toBe(true);
-    // Nor a slow line: far behind by the time it takes to say so, and no slower.
-    expect(slowPhone(3, 24, 60, 0.6).paces.every((p) => p === 1)).toBe(true);
+  it('a machine that keeps up costs nobody anything, however long its line', () => {
+    for (const trip of [0.1, 0.6, 1.5])
+      expect(slowPhone(3, 24, 60, trip).paces.every((p) => p === 1)).toBe(true);
+    expect(slowPhone(3, 24, 60, 0.4, false).paces.every((p) => p === 1)).toBe(true);
+  });
+
+  it('nor does a slow phone on a long line drag the city down to nothing', () => {
+    expect(mean(slowPhone(0.6, 24, 120, 1.1).paces.slice(20))).toBeGreaterThan(0.5);
   });
 
   it('one held up for a moment is not a slow one', () => {
     const keep = new KeepUp();
-    keep.note(1, 0, 10, 24, 0);
-    keep.note(1, 24, 34, 24, 1000);
+    keep.note(1, 0, 10, 10, 24, 0);
+    keep.note(1, 24, 10, 34, 24, 1000);
     // Three seconds without a word, then it hurries.
-    keep.note(1, 24, 106, 24, 4000);
+    keep.note(1, 24, 82, 106, 24, 4000);
     expect(keep.pace([1])).toBe(1);
-    keep.note(1, 100, 130, 24, 5000);
+    keep.note(1, 70, 60, 130, 24, 5000);
+    expect(keep.pace([1])).toBe(1);
+    keep.note(1, 140, 14, 154, 24, 6000);
     expect(keep.pace([1])).toBe(1);
   });
 
   it('once it can keep up again the speed comes back', () => {
     const keep = new KeepUp();
     let tick = 0;
-    for (let s = 0; s < 6; s++) keep.note(1, (tick += 12), tick + 50, 24, s * 1000);
+    for (let s = 0; s < 8; s++) keep.note(1, (tick += 12), 40 + s * 12, 40 + tick + s * 12, 24, s * 1000);
     expect(keep.pace([1])).toBeLessThan(0.6);
     expect(keep.pace([1])).toBeGreaterThanOrEqual(KEEP_UP.least);
     // (Only whom the city waits for counts.)
     expect(keep.pace([2])).toBe(1);
-    for (let s = 6; s < 60; s++) keep.note(1, (tick += 24), tick + 6, 24, s * 1000);
+    for (let s = 8; s < 80; s++) keep.note(1, (tick += 24), 6, tick + 6, 24, s * 1000);
     expect(keep.pace([1])).toBe(1);
   });
 });

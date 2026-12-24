@@ -1,4 +1,4 @@
-import { piece, pick, size, skin, yes } from '../../../../inside/furniture';
+import { piece, size, skin, yes } from '../../../../inside/furniture';
 import type { Motion, PartOptions, RoomMaker } from '../../../../inside/maker';
 import { wallsOf, type Shape } from '../../../../inside/plan';
 import {
@@ -233,28 +233,6 @@ export function ribbon(t: Tris, way: readonly P2[], z: number, w: number): void 
     facing(t, q, n);
     facing(t, q, [-n[0], -n[1], 0]);
   }
-}
-
-/** Paw prints from here to there on the floor. */
-export function paws(m: RoomMaker, c: string, way: readonly P2[], y = 0.008, s = 1): void {
-  m.part(
-    c,
-    (t) => {
-      for (let i = 0; i + 1 < way.length; i++) {
-        const [a, b] = [way[i]!, way[i + 1]!];
-        const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
-        const l = Math.sqrt(dx * dx + dz * dz) || 1;
-        const k = (i % 2 ? 1 : -1) * 0.075 * s;
-        const [x, z] = [a[0] - (dz / l) * k, a[1] + (dx / l) * k];
-        disc(t, x, y, z, 0.05 * s, 7);
-        for (const q of [-0.8, 0, 0.8]) {
-          const [f, r] = [0.075 * s * cos(q * 0.8), 0.075 * s * sin(q * 0.8)];
-          disc(t, x + (dx / l) * f - (dz / l) * r, y, z + (dz / l) * f + (dx / l) * r, 0.022 * s, 5);
-        }
-      }
-    },
-    flat,
-  );
 }
 
 /** A bow, tied: two loops, two tails and the knot, flat against z 0 and facing −z. `s` across. */
@@ -1131,75 +1109,6 @@ export const factoryLamp = piece({
       m.part(o.c, (t) => ball(t, 0, y + r * 0.1, 0, r * 0.24, 1, 8, 5), lit);
       m.lamp([0, y - 0.05, 0], o.c, o.power, o.reach);
     });
-  },
-});
-
-/** Marks on a factory floor: a bay to stand things in, arrows, a crossing, a ring. */
-export const mark = piece({
-  id: 'in_w2_mark',
-  name: 'Floor marks',
-  shelf: 'walls',
-  zero: 'middle',
-  solid: 'none',
-  params: {
-    w: size('Width', 2, 0.3, 14, 0.1),
-    d: size('Depth', 1.4, 0.2, 9, 0.1),
-    kind: pick('Kind', ['bay', 'zebra', 'arrows', 'ring', 'plain'], 'bay'),
-    skin: skin('sunflower'),
-    y: size('Over what', 0.01, 0.005, 0.1, 0.005),
-  },
-  build(o, m) {
-    const { w, d, y } = o;
-    m.part(
-      o.skin,
-      (t) => {
-        const e = 0.09;
-        if (o.kind === 'bay') {
-          for (const s of SIDES) {
-            mat(t, -w / 2, w / 2, (s * d) / 2 - (s > 0 ? e : 0), (s * d) / 2 + (s > 0 ? 0 : e), y);
-            mat(t, (s * w) / 2 - (s > 0 ? e : 0), (s * w) / 2 + (s > 0 ? 0 : e), -d / 2 + e, d / 2 - e, y);
-          }
-        } else if (o.kind === 'zebra') {
-          const n = Math.max(2, Math.round(w / 0.62));
-          for (let i = 0; i < n; i++) {
-            const x = -w / 2 + ((i + 0.5) * w) / n;
-            mat(t, x - w / n / 4, x + w / n / 4, -d / 2, d / 2, y);
-          }
-        } else if (o.kind === 'arrows') {
-          const n = Math.max(1, Math.round(w / 0.8));
-          for (let i = 0; i < n; i++) {
-            const x = -w / 2 + ((i + 0.5) * w) / n;
-            for (const s of SIDES)
-              facing(
-                t,
-                [
-                  v(x - 0.18, y, 0),
-                  v(x + 0.02, y, 0),
-                  v(x - 0.14, y, (s * d) / 2),
-                  v(x - 0.34, y, (s * d) / 2),
-                ],
-                [0, 1, 0],
-              );
-          }
-        } else if (o.kind === 'ring')
-          around(28, (c, s, _i, a) => {
-            const [c2, s2] = [cos(a + TAU / 28), sin(a + TAU / 28)];
-            const k = 1 - 0.12 / (w / 2);
-            facing(
-              t,
-              [
-                v((c * w) / 2, y, (s * d) / 2),
-                v((c2 * w) / 2, y, (s2 * d) / 2),
-                v(((c2 * w) / 2) * k, y, ((s2 * d) / 2) * k),
-                v(((c * w) / 2) * k, y, ((s * d) / 2) * k),
-              ],
-              [0, 1, 0],
-            );
-          });
-        else mat(t, -w / 2, w / 2, -d / 2, d / 2, y);
-      },
-      { crease: 0, casts: false, gloss: 0.2 },
-    );
   },
 });
 

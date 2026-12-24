@@ -3,7 +3,7 @@ import { ROAD_TYPES } from '../../data/roads';
 import { fail, ok, type CommandResult } from '../commands';
 import type { Sim } from '../sim';
 import { civicBuses, civicDef, civicOnline, type Civic } from '../world/civic';
-import { routeBetween, type Leg } from './graph';
+import { RoadGraph, routeBetween, type Leg } from './graph';
 import { DMath, formatInt } from '../dmath';
 import { FERRY } from '../../data/waterLife';
 import type { Vec2 } from '../geom';
@@ -400,13 +400,30 @@ export function trainLines(sim: Sim): BusLine[] {
   return out;
 }
 
-/** Why a depot, a station or a pier has no line, for its inspector. */
+/** Does a station share its track with another, were nothing on it damaged or under water? */
+function stationOnTrack(sim: Sim, c: Civic): boolean {
+  const g = sim.blockedSegments().size ? new RoadGraph(sim.net, undefined, 'rail') : sim.railGraph();
+  const track = (x: Civic) => {
+    const seg = x.access && sim.state.net.segments.get(x.access.seg);
+    return seg ? g.componentOfNode(seg.a) : -1;
+  };
+  const own = track(c);
+  return (
+    own >= 0 && [...sim.state.civics.values()].some((x) => x !== c && civicDef(x).rail && track(x) === own)
+  );
+}
+
+/** Why a depot, a station or a pier has no line, for its inspector and the transport advisor. */
 export function noLineWhy(sim: Sim, c: Civic, mode: TransitMode): string | null {
   if (mode === 'ferry') return ferryTrouble(sim, c);
   const vehicles = { bus: 'buses', tram: 'trams', train: 'trains' }[mode];
   if (c.access && closedTo(sim).has(c.access.seg))
     return `The ${mode === 'train' ? 'track beside it' : 'road in front'} is closed: no ${vehicles} run until it is mended and dry.`;
-  if (mode === 'train') return 'Build another station on track connected to this one to start a train line.';
+  if (!civicOnline(c)) return `No ${vehicles} run until it is repaired and the water has gone down.`;
+  if (mode === 'train')
+    return stationOnTrack(sim, c)
+      ? 'The next station or the track to it is being repaired or under water: trains run again once it is mended and dry.'
+      : 'Build another station on track connected to this one to start a train line.';
   const tram = mode === 'tram';
   if (tram && !(c.access && sim.state.net.segments.get(c.access.seg)?.tram))
     return 'The road in front has no tram track: lay track on it (Roads → Tram track).';

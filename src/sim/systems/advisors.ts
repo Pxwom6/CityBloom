@@ -23,6 +23,7 @@ import { junctionKind, junctionVC, segVC } from './traffic';
 import { monthlyRates } from './economy';
 import { ferryAdvice } from './ferryAdvice';
 import { ferryTrouble } from './ferries';
+import { noLineWhy } from './transit';
 import { campaignOpen, councilUntil, monthsToVote, projectedShare } from './elections';
 import { ELECTIONS } from '../../data/elections';
 import { CIVIC } from '../../data/civic';
@@ -824,9 +825,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'transport',
       severity: 1,
       title: d.rail ? 'A station with no trains' : 'A tram depot with no line',
-      text: d.rail
-        ? 'Trains run between two or more stations on connected track. Build another station along this railway.'
-        : 'Its trams need the road in front to have tram track, and at least two tram stops on track they can reach.',
+      text: noLineWhy(sim, c, d.rail ? 'train' : 'tram')!,
       at: { x: c.x, z: c.z },
     });
     break;

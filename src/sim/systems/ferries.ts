@@ -881,6 +881,8 @@ export function ferryLines(sim: Sim): BusLine[] {
 export function ferryTrouble(sim: Sim, c: Civic): string | null {
   if (ferryWays(sim).some((w) => w.piers.some((p) => p.id === c.id))) return null;
   if (!civicOnline(c)) return 'No boats call until it is repaired and the water has gone down.';
+  if (ferryWays(sim, true).some((w) => w.piers.some((p) => p.id === c.id)))
+    return 'The pier across the water is being repaired or under water: boats sail again once it is mended and dry.';
   const others = ferryPiers(sim).filter((p) => p.civic.id !== c.id);
   if (!others.length) return 'It needs somewhere to go: build a second pier across the water.';
   if (!pierLanding(sim, c)) return 'The water in front of it is too shallow for a boat.';

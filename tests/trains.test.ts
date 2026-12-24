@@ -111,8 +111,21 @@ describe('trains (M20)', () => {
     // The middle one's: neither side has anywhere to go.
     close(480);
     expect(called()).toEqual([]);
+    const why = (id: number) => sim.civicDetails(id)!.transit!.why;
+    expect(why(a!)).toMatch(/run again once it is mended/);
     close(null);
     expect(called()).toEqual([[a, mid, b]]);
+    // Two of the three damaged: the last one waits for them, and nobody is told to build another.
+    for (const id of [mid!, b!]) {
+      sim.state.civics.get(id)!.damage = 48;
+      sim.civicStatusChanged(id);
+    }
+    expect(called()).toEqual([]);
+    expect(why(a!)).toMatch(/run again once it is mended/);
+    expect(why(b!)).toMatch(/until it is repaired/);
+    expect(advise(sim).find((x) => x.title === 'A station with no trains')!.text).toBe(why(a!));
+    for (const id of [mid!, b!]) sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
+    expect(why(a!)).toMatch(/Build another station/);
   });
 
   it('a train line beside a jammed link takes commuters out of their cars', () => {

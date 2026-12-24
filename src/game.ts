@@ -3509,7 +3509,7 @@ export class Game {
     p.focus = c.current.distance;
   }
 
-  /** Save the view as a PNG (photo mode), downloaded to the player's computer. */
+  /** Save the view as a PNG (photo mode): to a computer's downloads, or through a phone's share sheet. */
   async savePhoto(): Promise<PhotoState['saved']> {
     const p = this.photo;
     if (!p) return null;

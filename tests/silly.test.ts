@@ -13,7 +13,7 @@ import { cityCentre } from '../src/sim/systems/disasters';
 import { sillyAt, sillyVisitors, type SillyAct } from '../src/sim/systems/silly';
 import { checksum } from '../src/sim/sync';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
-import { BState } from '../src/sim/world/buildings';
+import { accessOf, BState } from '../src/sim/world/buildings';
 import { lakeTown } from './disasterTown';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 
@@ -165,6 +165,39 @@ describe('the flying saucer', () => {
     expect(left).toBeGreaterThan(0);
     expect(seen.up.at(-1)).toBe('car');
     expect(seen.down).toEqual(['car']);
+  });
+});
+
+describe('what the saucer has in its beam can go while it has it', () => {
+  /** The first house lifted, and what is done to it while it hangs there. */
+  const withHouse = (undo: (sim: Sim, house: number) => void) => {
+    const sim = copy(inland);
+    expect(loose(sim, 'ufo').ok).toBe(true);
+    let done = false;
+    const seen = play(sim, (act) => {
+      const now = sim.state.disasters.find((d) => d.visit)!.visit!.now;
+      if (done || act !== 'beam' || now?.what !== 'house') return;
+      done = true;
+      undo(sim, now.id);
+      expect(sim.state.buildings.has(now.id)).toBe(false);
+    });
+    expect(done).toBe(true);
+    expect(seen.acts.at(-1)).toBe('leave');
+    return seen;
+  };
+
+  it('the house is bulldozed', () => {
+    const seen = withHouse((sim, id) => {
+      expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id } }).ok).toBe(true);
+    });
+    expect(seen.over).not.toBeNull();
+  });
+
+  it('the road in front of it is bulldozed', () => {
+    withHouse((sim, id) => {
+      const { seg } = accessOf(sim, sim.state.buildings.get(id)!)!;
+      expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: seg } }).ok).toBe(true);
+    });
   });
 });
 

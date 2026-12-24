@@ -18,6 +18,12 @@ export const CHALLENGE_TOWN = 'Challenge town';
 /** The most entries a run may hold (a long, busy run has a few thousand). */
 export const RUN_MAX_ENTRIES = 30_000;
 
+/**
+ * What the page asks of any city it opens, which does nothing in a challenge's: not a move, so the worker keeps it
+ * out of a run. Runs recorded while it was kept hold some, and are as good as any other.
+ */
+export const NOT_A_MOVE: ReadonlySet<Command['type']> = new Set<Command['type']>(['giftsBack']);
+
 /** A command the player gave, or a save that settled the city (both at a tick). */
 export type RunEntry = { tick: number; cmd: Command } | { tick: number; settle: true };
 
@@ -53,6 +59,7 @@ export function runProblem(run: ChallengeRun): string | null {
       if (e.settle !== true) return 'A bad entry';
       continue;
     }
+    if (NOT_A_MOVE.has((e.cmd as Command | undefined)?.type as Command['type'])) continue;
     const c = checkCommand(e.cmd);
     if ('problem' in c)
       return `A command no player could give (${String((e.cmd as { type?: unknown })?.type)})`;
@@ -82,7 +89,7 @@ export function replayRun(run: ChallengeRun, each?: (sim: Sim) => void): ReplayR
       const e = run.entries[i++]!;
       // (The command as the player's city took it: `runProblem` has checked each one already.)
       if ('settle' in e) sim.save('', true);
-      else sim.dispatch(e.cmd);
+      else if (!NOT_A_MOVE.has(e.cmd.type)) sim.dispatch(e.cmd);
     }
     each?.(sim);
     if (sim.tick >= run.end) break;

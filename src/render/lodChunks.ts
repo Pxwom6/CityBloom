@@ -48,6 +48,8 @@ export interface ChunkItem {
   row0?: number;
   /** How far down its lot's base goes to reach the ground all round (m, negative; `appendModel`). */
   foot?: number;
+  /** What it is dressed up with (`src/render/dress`), drawn in the same mesh. */
+  dress?: ModelData | null;
 }
 
 export interface LodMaterials {
@@ -251,10 +253,13 @@ export class LodChunks {
       if (!it) continue;
       const m = versionOf(it.model, level);
       if (!m) continue;
-      list.push([it, m]);
-      const cv = casterVertices(m);
-      casters += cv;
-      rest += m.pos.length / 3 - cv;
+      const trim = level === PLAIN || !it.dress ? null : versionOf(it.dress, level);
+      for (const made of trim ? [m, trim] : [m]) {
+        list.push([it, made]);
+        const cv = casterVertices(made);
+        casters += cv;
+        rest += made.pos.length / 3 - cv;
+      }
     }
     if (!list.length) return false;
     const arr = new Arrays(false, true, { casters, rest });

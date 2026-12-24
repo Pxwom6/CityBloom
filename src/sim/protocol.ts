@@ -17,6 +17,7 @@ import type { RunEntry } from './runReplay';
 import type { GameOptions } from './state';
 import type { SaveFile, SaveMeta } from './save';
 import type { Speed } from './time';
+import type { DressChoice } from '../data/dress';
 import type { PaintId } from '../data/paints';
 import type { RoadTypeId } from '../data/roads';
 import type { Factor } from './systems/demand';
@@ -633,10 +634,13 @@ export interface DistrictData {
     policies: string[];
     /** Its own paint, 'built' for as built, or none of its own (it wears the city's). */
     paint?: PaintId | 'built';
+    /** What it is dressed up with, 'none' for nothing at all, or whatever the city is. */
+    dress?: DressChoice | 'none';
   }[];
   cells: Uint8Array;
-  /** The whole city's paint, where it has one. */
+  /** The whole city's paint, where it has one, and what it is dressed up with. */
   paint?: PaintId;
+  dress?: DressChoice;
 }
 
 /** One district's figures for its panel (M21); id 0 is everywhere outside a district. */

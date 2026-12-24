@@ -11,6 +11,7 @@ import {
   Vector4,
 } from 'three';
 import type { ClientWorld } from '../client/world';
+import type { DressId } from '../data/dress';
 import type { BuildingData } from '../sim/protocol';
 import { CELL } from '../data/zones';
 import { assets } from './assets/registry';
@@ -391,6 +392,7 @@ export class BuildingRenderer {
       z: number;
       yaw: number;
       foot: number;
+      dress: DressId | null;
     }
   >();
   /** The colours each building wears: its city's or district's paint (src/data/paints.ts). */
@@ -440,13 +442,14 @@ export class BuildingRenderer {
     this.chunks = new LodChunks('buildings', CHUNKS, mine, (id) => this.item(id));
     this.group.add(this.chunks.group);
     this.paintwork = new Paintwork(world, {
-      ready: (b, paint, away) => {
+      ready: (b, paint, away, dress) => {
         const m = assets.zoned(b.def, b.w, b.d, this.look(b), paint);
         const r = this.range;
         // (Each level is painted when it is first asked for: here, not as a whole block's mesh is built.)
         if (away < r.nearEnd + 200) void m.packed;
         if (away > r.nearStart - 200 && away < r.skyEnd + 200) void m.far;
         if (away > r.skyStart - 200) void m.sky;
+        if (dress) assets.dress(b.def, b.w, b.d, this.look(b), dress);
       },
       done: (ids) => {
         this.chunks.hurry = true;
@@ -457,7 +460,10 @@ export class BuildingRenderer {
         }
       },
       behind: () => this.chunks.behind,
-      finished: (worn) => assets.keepPaints(worn),
+      finished: (worn, dressed) => {
+        assets.keepPaints(worn);
+        assets.keepDresses(dressed);
+      },
     });
     world.onBuildings((changed, removed) => {
       const others = this.looks.settle([...removed, ...changed]);
@@ -508,7 +514,15 @@ export class BuildingRenderer {
       reach: Math.hypot(b.w, b.d) * (CELL / 2) + 2,
       row0: this.rows.get(id),
       foot: this.world.buildingFoot(b),
+      dress: this.dress(b),
     };
+  }
+
+  /** What it is dressed up with, if it is: nobody hangs lights on an empty house, or one on fire. */
+  private dress(b: BuildingData): ModelData | null {
+    const set = this.paintwork.dressOf(b);
+    if (!set || b.state === STATE_ABANDONED || b.state === STATE_RUBBLE || b.fire > 0) return null;
+    return assets.dress(b.def, b.w, b.d, this.look(b), set);
   }
 
   /** Keep the construction cells up to date with a building that appeared, changed or went. */
@@ -557,13 +571,18 @@ export class BuildingRenderer {
       drawn.y === b.y &&
       drawn.z === b.z &&
       drawn.yaw === buildingYaw(b) &&
+      drawn.dress === this.paintwork.dressOf(b) &&
       Math.abs(drawn.foot - foot) < 0.1
     ) {
       const row = this.rows.get(id);
       if (row) this.turns.run(row, runs(b));
       return;
     }
-    this.drawn.set(id, { model: m, state: b.state, look, x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), foot });
+    const dress = this.paintwork.dressOf(b);
+    this.drawn.set(id, {
+      ...{ model: m, state: b.state, look, foot, dress },
+      ...{ x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b) },
+    });
     this.turn(id, b.state === STATE_CONSTRUCTION ? null : b, m);
     this.chunks.set(id, b.state === STATE_CONSTRUCTION ? null : b);
   }

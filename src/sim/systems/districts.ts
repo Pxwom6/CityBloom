@@ -1,4 +1,5 @@
 import { DISTRICT } from '../../data/balance';
+import { isDressChoice, type DressChoice } from '../../data/dress';
 import { isPaint, type PaintId } from '../../data/paints';
 import { POLICY, type PolicyId } from '../../data/policies';
 import { GRID_CELL, GRID_RES } from '../../data/world';
@@ -26,6 +27,8 @@ export interface District {
   policies: string[];
   /** Its own paint, or 'built' for as built in a painted city; with no such key it wears the city's. */
   paint?: PaintId | 'built';
+  /** What it is dressed up with ('none': nothing), where that isn't the city's (`setDress`). */
+  dress?: DressChoice | 'none';
 }
 
 export function emptyDistrictCells(): Uint8Array {
@@ -188,11 +191,53 @@ export function setPaint(
   return ok(0);
 }
 
-/** A save's paints, read like a stranger's: one this version doesn't know leaves that place as it was built. */
-export function repairPaints(s: Pick<SimState, 'paint' | 'districts'>): void {
+/**
+ * Dress up the whole city or one district (src/data/dress.ts): for show alone, and free, as a paint is. `dress` is a
+ * set, 'season' for whichever suits the time of year, 'none' for nothing, or null for a district that goes back to
+ * doing as the city does. A choice taken back leaves no trace.
+ */
+export function setDress(
+  sim: Sim,
+  dress: DressChoice | 'none' | null,
+  district: number | undefined,
+  dryRun: boolean,
+): CommandResult {
+  const s = sim.state;
+  if (lifeForbids(sim)) return fail('This week’s challenge keeps the streets it was built with');
+  if (dress !== null && dress !== 'none' && !isDressChoice(dress))
+    return fail('Nothing to dress up in by that name');
+  if (district === undefined) {
+    const to = dress && dress !== 'none' ? dress : undefined;
+    if (to === s.dress)
+      return fail(to ? 'The city is dressed like that already' : 'The city isn’t dressed up');
+    if (dryRun) return ok(0);
+    if (to) s.dress = to;
+    else delete s.dress;
+  } else {
+    const d = s.districts.get(district);
+    if (!d) return fail('No such district');
+    const to = dress ?? undefined;
+    if (to === d.dress)
+      return fail(to ? `${d.name} is dressed like that already` : `${d.name} dresses up as the city does`);
+    if (dryRun) return ok(0);
+    if (to) d.dress = to;
+    else delete d.dress;
+  }
+  sim.districtsChanged();
+  return ok(0);
+}
+
+/**
+ * A save's paints and what it is dressed up in, read like a stranger's: one this version doesn't know leaves that
+ * place as it was built, and undressed.
+ */
+export function repairPaints(s: Pick<SimState, 'paint' | 'dress' | 'districts'>): void {
   if (s.paint !== undefined && !isPaint(s.paint)) delete s.paint;
-  for (const d of s.districts.values())
+  if (s.dress !== undefined && !isDressChoice(s.dress)) delete s.dress;
+  for (const d of s.districts.values()) {
     if (d.paint !== undefined && d.paint !== 'built' && !isPaint(d.paint)) delete d.paint;
+    if (d.dress !== undefined && d.dress !== 'none' && !isDressChoice(d.dress)) delete d.dress;
+  }
 }
 
 export interface DistrictFigures {

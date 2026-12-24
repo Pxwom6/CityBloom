@@ -39,6 +39,7 @@ import type { SimDriver } from './net/driver';
 import { loadProfile, regionRejoin, storedProfile } from './client/profile';
 import { askName } from './ui/JoinPrompt';
 import { PANELS, SCREENS, WAR } from './ui/parts';
+import { DRESSING, dressedUp } from './render/dress';
 import { FESTIVALS, FestivalShow } from './render/festivalShow';
 import { WAR_PICTURE } from './render/warScene';
 import { WORDS } from './client/paperType';
@@ -82,7 +83,7 @@ const REST_AFTER = 1_200;
 /** Everything a city may want later, in the order it is likely to: nobody should ever wait for any of it. */
 async function bringTheRest(): Promise<void> {
   await new Promise((done) => setTimeout(done, REST_AFTER));
-  for (const part of [PANELS, SCREENS, FESTIVALS, WORDS]) await part.load();
+  for (const part of [PANELS, SCREENS, FESTIVALS, WORDS, DRESSING]) await part.load();
 }
 
 /**
@@ -479,6 +480,7 @@ async function boot(): Promise<void> {
       ? [SCREENS]
       : []),
     ...(!atMenu && FestivalShow.on(world) ? [FESTIVALS] : []),
+    ...(!atMenu && dressedUp(world) ? [DRESSING] : []),
     ...(editing ? [PANELS] : []),
   ];
   for (const part of now) void part.load();

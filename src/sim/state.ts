@@ -20,6 +20,7 @@ import type { Crater, Disaster } from './systems/disasters';
 import type { TourismState } from './systems/specialisations';
 import { TERRAIN_VERSION } from './terrain/generate';
 import type { District } from './systems/districts';
+import type { DressChoice } from '../data/dress';
 import type { PaintId } from '../data/paints';
 import type { WeatherState } from './systems/weather';
 import type { Fallout } from './systems/fallout';
@@ -207,4 +208,6 @@ export interface SimState {
   shore?: ShoreState;
   /** The paint the whole city wears (`setPaint`, src/data/paints.ts); a city as built has no such key. */
   paint?: PaintId;
+  /** What the whole city is dressed up with (`setDress`, src/data/dress.ts); no key: nothing. */
+  dress?: DressChoice;
 }

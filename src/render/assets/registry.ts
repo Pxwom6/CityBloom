@@ -2,6 +2,7 @@ import { Color } from 'three';
 import { ZONED_DEFS, type ZonedDef } from '../../data/buildings';
 import { CIVIC, type CivicDef } from '../../data/civic';
 import { CELL, ZONE_C, ZONE_I, ZONE_R } from '../../data/zones';
+import type { DressId } from '../../data/dress';
 import type { PaintId } from '../../data/paints';
 import { ModelBuilder, type ModelData } from './builder';
 import { PALETTES, buildZonedModel } from './models';
@@ -14,10 +15,13 @@ import {
   handmade,
   HandLook,
   nearestClear,
+  standing,
+  useOf,
   VARIANTS,
   type Inset,
   type Wheel,
 } from './handmade';
+import { DRESSING } from '../dress';
 import type { BakedModel } from '../../models/baked';
 import { REPAINTED } from '../../models/spec';
 
@@ -67,6 +71,8 @@ export class AssetRegistry {
   private overrides = new Map<string, () => ModelData>();
   /** Each zoned look in every paint it is worn in: they differ in their colours alone. */
   private twins = new Map<string, Map<string, HandLook>>();
+  /** What the looks are dressed up with, by look and set. */
+  private dressed = new Map<string, ModelData>();
   private handVersion = handmade.version;
 
   key(def: string, w: number, d: number, variant: number): string {
@@ -86,6 +92,7 @@ export class AssetRegistry {
     this.handVersion = handmade.version;
     this.cache.clear();
     this.twins.clear();
+    this.dressed.clear();
   }
 
   /**
@@ -122,6 +129,31 @@ export class AssetRegistry {
       }
     }
     return m;
+  }
+
+  /**
+   * What a zoned building of this look is dressed up with (`src/render/dress`), whatever paint it wears: a model to
+   * be drawn with its own, or null for one the generator made, or that isn't here yet.
+   */
+  dress(def: string, w: number, d: number, variant: number, set: DressId): ModelData | null {
+    this.fresh();
+    const look = variant % VARIANTS;
+    const hand = this.zonedDesign(def, w, d, look);
+    const made = DRESSING.here;
+    if (!made || !hand || hand.waiting) return null;
+    const k = `${this.key(def, w, d, look)}|${set}`;
+    let m = this.dressed.get(k);
+    if (!m) {
+      const o = handLook(def, w, d, look);
+      this.dressed.set(k, (m = made.dressing(hand, standing(hand, o), useOf(def), set, o.rank)));
+    }
+    return m;
+  }
+
+  /** Let go of the sets nothing is dressed in any more. */
+  keepDresses(worn: ReadonlySet<DressId>): void {
+    for (const k of this.dressed.keys())
+      if (!worn.has(k.slice(k.lastIndexOf('|') + 1) as DressId)) this.dressed.delete(k);
   }
 
   /** Let go of the looks in paints nothing wears any more (null: as built). */

@@ -18,6 +18,7 @@ import { BUILDABLE_ROADS } from '../data/roads';
 import { CIVIC, LOOK_HASH } from '../data/civic';
 import { DEPTS, LOAN_OPTIONS } from '../data/economy';
 import { PROMISES } from '../data/elections';
+import { isDressChoice } from '../data/dress';
 import { isPaint } from '../data/paints';
 import { POLICY } from '../data/policies';
 import { MODULE } from '../data/modules';
@@ -301,6 +302,15 @@ const CHECKS: Record<CommandType, Check> = {
       ? {
           type: 'setPaint',
           paint: c.paint,
+          ...(c.district === undefined ? {} : { district: c.district }),
+        }
+      : BAD,
+  setDress: (c) =>
+    (c.dress === null || c.dress === 'none' || isDressChoice(c.dress)) &&
+    (c.district === undefined || isInt(c.district, 1, 255))
+      ? {
+          type: 'setDress',
+          dress: c.dress,
           ...(c.district === undefined ? {} : { district: c.district }),
         }
       : BAD,

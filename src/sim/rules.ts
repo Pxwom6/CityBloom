@@ -132,6 +132,7 @@ const NEED: Partial<Record<Command['type'], Permission>> = {
   setClub: 'policies',
   // The colours of the city or of a district (free) go with a district's other rules.
   setPaint: 'policies',
+  setDress: 'policies',
 };
 
 const WORDS: Record<Permission, string> = {
@@ -151,6 +152,7 @@ const OWN_WORDS: Partial<Record<Command['type'], string>> = {
   setFestival: 'choose the festivals',
   setClub: 'back the team',
   setPaint: 'paint the city',
+  setDress: 'dress up the city',
 };
 
 /**

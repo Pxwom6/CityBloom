@@ -168,7 +168,6 @@ export const lost = piece({
     put(2, y0, 'crowns', 2.2, 0);
     put(3, y0, 'ducks', 3.2, 0, 30);
     put(1, y1, 'balls', 2.6, 1);
-    m.place([w / 2 + 0.35, 0, -0.95], 'watch', 'stand', 130);
     m.place([-0.55, 0, -1.25], 'work', 'work', 180);
   },
 });

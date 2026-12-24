@@ -1159,7 +1159,9 @@ export class Room {
   private askSettle(reason: 'snapshot' | 'autosave'): boolean {
     const taker = this.info.pacer;
     if (!taker || this.cityComing || this.budget.over(this.env.now())) return false;
-    if (this.settleAsked && this.settleAsked.taker === taker) return true;
+    // One at a time, unless it was never answered: a line may drop with the city on its way up it.
+    const asked = this.settleAsked;
+    if (asked?.taker === taker && this.env.now() - asked.at < SETTLE_WAIT) return true;
     const e = this.order({ kind: 'settle', taker, reason });
     this.setSettle({ seq: e.seq, taker, at: this.env.now() });
     this.lastSnapshot = this.env.now();

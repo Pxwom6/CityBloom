@@ -3,6 +3,7 @@
  * back must have something to stand on. Otherwise it is refused, and says why.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
+import { ClientWorld } from '../src/client/world';
 import type { Command } from '../src/sim/commands';
 import { pointRectDistance } from '../src/sim/geom';
 import { checkInvariants } from '../src/sim/invariants';
@@ -93,6 +94,32 @@ describe('two players’ undos in a shared city', () => {
     expect(sim.dispatch(clear(seg), 2).ok).toBe(true);
     expect(sim.dispatch({ type: 'undo' }, 1)).toMatchObject({ ok: false });
     goesOn(sim);
+  });
+});
+
+describe('a page that catches up', () => {
+  it('keeps the corners of a street drawn after one was undone, which have the same numbers', () => {
+    const sim = newSim({ sandbox: true });
+    const c = connectPoint(sim);
+    const at = (dx: number, dz: number) => ({ x: c.x + dx, z: c.z + dz });
+    road(sim, [at(0, 0), at(300, 0)]);
+    road(sim, [at(100, -90), at(100, 90)]);
+    const page = new ClientWorld(sim.snapshot());
+    sim.collectFrame();
+    // A friend's line is quiet over both, and the park beside them.
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    road(sim, [at(180, -90), at(180, 90)]);
+    placeAlong(sim, 'park_small', segAt(sim, at(180, 60)));
+    const frame = sim.collectFrame();
+    expect(frame.net!.removedNodes.some((id) => frame.net!.nodes.some((n) => n.id === id))).toBe(true);
+    page.applyFrame(frame);
+    const fresh = new ClientWorld(sim.snapshot());
+    const sorted = <T>(m: Map<number, T>) => [...m].sort((a, b) => a[0] - b[0]);
+    expect(sorted(page.netState.nodes)).toEqual(sorted(fresh.netState.nodes));
+    expect(sorted(page.net.adj)).toEqual(sorted(fresh.net.adj));
+    expect([...page.civics.keys()]).toEqual([...fresh.civics.keys()]);
+    for (const n of page.netState.nodes.keys()) expect(page.junctionKind(n)).toBe(fresh.junctionKind(n));
+    expect(page.roadIslands().list).toEqual(fresh.roadIslands().list);
   });
 });
 

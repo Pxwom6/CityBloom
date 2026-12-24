@@ -558,6 +558,13 @@ export class ClientWorld {
       ch.nodes.add(sg.a);
       ch.nodes.add(sg.b);
     }
+    // (Gone before the new ones come: an undo gives its numbers back, so a page catching up over an undone street and
+    // the next one drawn is told of one corner's end and another's start under the same number.)
+    for (const id of d.removedNodes) {
+      st.nodes.delete(id);
+      net.adj.delete(id);
+      ch.nodes.add(id);
+    }
     for (const n of d.nodes) {
       st.nodes.set(n.id, { ...n });
       if (!net.adj.has(n.id)) net.adj.set(n.id, []);
@@ -608,11 +615,6 @@ export class ClientWorld {
         net.indexBlock(b);
         ch.blocks.add(bid);
       }
-    }
-    for (const id of d.removedNodes) {
-      st.nodes.delete(id);
-      net.adj.delete(id);
-      ch.nodes.add(id);
     }
     if (ch.segments.size || ch.nodes.size) this.roadsVersion++;
     for (const l of this.netListeners) l(ch);

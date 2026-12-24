@@ -437,7 +437,10 @@ function planCut(
   const curves = resolved.map((r) => new Curve(r.a, r.c, r.b));
   for (let i = 0; i < curves.length; i++) {
     for (let j = i + 2; j < curves.length; j++) {
-      const x = curveCrossings(curves[i]!, curves[j]!);
+      // (One that comes round to where it began only meets itself there.)
+      const [start, end] = [resolved[i]!.ea, resolved[j]!.eb];
+      const ring = !asItWas && sameEndpoint(start, end);
+      const x = curveCrossings(curves[i]!, curves[j]!).filter((q) => !ring || dist(q, epPos(start)) > 0.6);
       if (x.length) return fail(plan, 'Road crosses itself', x[0]);
     }
   }

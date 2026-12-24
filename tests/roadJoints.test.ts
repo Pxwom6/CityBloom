@@ -394,3 +394,42 @@ describe('roads up on a deck', () => {
     road(sim, line(1217, 900, 1300, 900));
   });
 });
+
+describe('free-hand rings', () => {
+  const ring = (cx: number, cz: number, r: number, turns = 1) => {
+    const path: Vec2[] = [];
+    const n = Math.round((2 * Math.PI * r * turns) / 6.5);
+    for (let k = 0; k <= n; k++) {
+      const a = (2 * Math.PI * turns * k) / n;
+      path.push({ x: cx - Math.cos(a) * r, z: cz - Math.sin(a) * r });
+    }
+    if (turns === 1) path[n] = { ...path[0]! };
+    return fitFreeform(path);
+  };
+
+  it('may come back to the junction they left, or to where they began', () => {
+    const sim = plain();
+    const street = road(sim, line(750, 900, 900, 900)).created![0]!;
+    const end = sim.net.segment(street).b;
+    const points = ring(960, 900, 60);
+    const laid = road(sim, points).created!;
+    expect(sim.net.segmentsAt(end)).toHaveLength(3);
+    expect(new Set(laid.flatMap((id) => [sim.net.segment(id).a, sim.net.segment(id).b])).size).toBe(
+      laid.length,
+    );
+    sim.dispatch({ type: 'undo' });
+    expect(planRoad(sim.net, sim.terrain, 'street', points, 1e9, true, undefined, true).reason).toBe(
+      'Road crosses itself',
+    );
+    road(sim, ring(1200, 700, 60));
+  });
+
+  it('may not go on across themselves', () => {
+    const sim = plain();
+    expect(sim.preview({ type: 'buildRoad', road: 'street', points: ring(900, 900, 60, 1.4) })).toMatchObject(
+      {
+        ok: false,
+      },
+    );
+  });
+});

@@ -328,6 +328,19 @@ describe('the report desk', () => {
     expect(full.report.shot).toMatch(/^data:image\/jpeg/);
   });
 
+  it('opens the written reports again for every new one, whatever build it comes from', async () => {
+    const { desk: d } = await desk();
+    const user = (note: string): Report => ({ kind: 'user', env, message: '', stack: '', at: 1, note });
+    d.add(user('The bus went through a house'), 'a', 1);
+    d.setStatus('user', 'fixed', 2);
+    // Another player, on the same build: not what was fixed.
+    expect(d.add(user('My save is gone'), 'b', 3)).toMatchObject({ ok: true, reopened: false, kept: true });
+    expect(d.groups('fixed')).toEqual([]);
+    expect(d.groups('open')).toMatchObject([
+      { key: 'user', items: [{ note: 'My save is gone' }, { note: 'The bus went through a house' }] },
+    ]);
+  });
+
   it('can’t be filled past its caps by a modified client, and never turns new problems away for good', async () => {
     const { desk: d } = await desk({ maxGroups: 20, ...OPEN });
     for (let i = 0; i < 60; i++)

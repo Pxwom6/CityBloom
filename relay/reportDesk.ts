@@ -260,7 +260,10 @@ export class ReportDesk extends LazyTables {
     // An entry marked fixed reopens when it comes back from a build the fix didn't cover.
     let reopened = false;
     let status: GroupStatus = (old?.status as GroupStatus) ?? 'open';
-    if (old && status === 'fixed') {
+    if (r.kind === 'user') {
+      // Written reports share the one entry: each is something new to read, whatever was fixed before it.
+      status = 'open';
+    } else if (old && status === 'fixed') {
       // Newer: built after every build it had come from when it was fixed (from the build's commit
       // time); a page too old to say when it was built counts as newer only if it's a build not seen.
       const newer =

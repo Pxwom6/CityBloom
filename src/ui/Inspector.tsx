@@ -24,7 +24,7 @@ import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
 import { plural } from '../sim/words';
 import { mineOf } from '../client/ownWork';
-import { IconBuild, IconBulldozer, IconMove, IconWalk, IconWheel } from './icons';
+import { IconBuild, IconBulldozer, IconHouse, IconMove, IconWalk, IconWheel } from './icons';
 import { percent } from '../data/percent';
 import { FERRY } from '../data/waterLife';
 import { BeachInspector, ShoreFigures } from './WaterLife';
@@ -811,6 +811,24 @@ function MakeItMine({ what }: { what: { building: number } | { civic: number } }
   );
 }
 
+/** Inside: every building has a door, and somebody behind it. */
+function GoInside({ what }: { what: { building: number } | { civic: number } }) {
+  const game = useGame();
+  return (
+    <div class="inspector-mine inspector-inside">
+      <button
+        class="btn"
+        data-testid="inspector-inside"
+        title="Go in and have a look round"
+        onClick={() => game.goInside({ door: what })}
+      >
+        <IconHouse />
+        <span>Go inside</span>
+      </button>
+    </div>
+  );
+}
+
 function CivicInspector({ id }: { id: number }) {
   const game = useGameUpdates(200);
   const d = useAsked<CivicDetails | null>(game, { type: 'civic', id }, 700, {
@@ -837,6 +855,7 @@ function CivicInspector({ id }: { id: number }) {
           ×
         </button>
       </header>
+      <GoInside what={{ civic: d.id }} />
       {!d.access && (
         <div class="warn">
           {d.transit?.mode === 'train'
@@ -1344,6 +1363,7 @@ function BuildingInspector({ id }: { id: number }) {
         {STATE_NAMES[d.state]}
         {d.state === 0 ? ` · ${Math.round(d.progress * 100)}%` : ''}
       </div>
+      {d.state === 1 && <GoInside what={{ building: d.id }} />}
       {!d.connected && (
         <div class="warn" data-testid="inspector-cut-off">
           {d.byBoat

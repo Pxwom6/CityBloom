@@ -43,6 +43,8 @@ export const EXTRAS = [
   /^assets\/(late-)?builder-[\w-]+\.(js|css)$/,
   // Down in the street, on foot and at the wheel: the same.
   /^assets\/(late-)?street-[\w-]+\.(js|css)$/,
+  // The rooms inside the buildings, and the furniture: from the first door somebody opens.
+  /^assets\/(late-)?(inside|rooms)-[\w-]+\.(js|css)$/,
 ];
 
 /** What a first visit downloads, gzipped as Pages sends it (bytes): every file but the extras. */

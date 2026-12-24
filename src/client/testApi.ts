@@ -43,6 +43,8 @@ import { CIVIC, type CivicDef } from '../data/civic';
 import { roadsidePose } from '../sim/world/civic';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { BuilderState, Game } from '../game';
+import type { RoomState } from '../ui/inside/stage';
+import type { When } from '../inside/sky';
 import type { Recipe } from '../models/kit/recipe';
 import { BUILDER } from '../ui/parts';
 import type { ClientWorld } from './world';
@@ -220,6 +222,15 @@ export interface TestApi {
   drawRecipes(recipes: Recipe[], width: number, height: number): Promise<string[]>;
   /** The builder's building, the piece in hand and where each is on the screen (null: it isn't open on one). */
   getBuilder(): BuilderState | null;
+  /** Go into a building, by a door (`{building}`, `{civic}`), or into a design's room with made-up people. */
+  goInside(
+    on: { building: number } | { civic: number } | { design: string; seed?: number; when?: Partial<When> },
+    n?: number,
+  ): void;
+  /** Out of it. */
+  comeOut(): void;
+  /** The room the player is in (null: they are outside). */
+  getInside(): RoomState | null;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
   /** Show a contextual tip, as its moment would (false: there is none by that name). */
   showTip(id: string): boolean;
@@ -633,6 +644,7 @@ export interface TestApi {
   /** Render-side building list (id, position, state). */
   getBuildings(): {
     id: number;
+    def: string;
     x: number;
     z: number;
     state: number;
@@ -1047,6 +1059,28 @@ declare global {
   }
 }
 
+/** `?room=<design>&hour=&season=&weather=&snow=&high=&roomSeed=`: a design's room, with made-up people in it. */
+export function roomFromAddress(game: Game, params: URLSearchParams): void {
+  const design = params.get('room');
+  if (!design) return;
+  const n = (key: string) => (params.has(key) ? Number(params.get(key)) : undefined);
+  const high = n('high');
+  game.goInside({
+    pretend: {
+      design,
+      seed: n('roomSeed'),
+      high,
+      when: {
+        hour: n('hour') ?? 11,
+        season: (params.get('season') ?? 'summer') as When['season'],
+        weather: (params.get('weather') ?? 'clear') as When['weather'],
+        snow: n('snow'),
+        high,
+      },
+    },
+  });
+}
+
 export function installTestApi(game: Game): TestApi {
   /** Where a dev-gallery building sits: on the highest ground under its footprint, as the sim seats lots. */
   const seat = (x: number, z: number, W: number, D: number): number => {
@@ -1166,6 +1200,14 @@ export function installTestApi(game: Game): TestApi {
       return out;
     },
     getBuilder: () => game.builderProbe?.() ?? null,
+    goInside: (on, n) =>
+      game.goInside(
+        'design' in on
+          ? { pretend: { ...on, when: { hour: 11, season: 'summer', weather: 'clear', ...on.when } } }
+          : { door: on, n },
+      ),
+    comeOut: () => game.comeOut(),
+    getInside: () => game.insideProbe?.() ?? null,
     getMyBuildings: async () => {
       await game.buildings.ready;
       const inCity = game.looksInCity();
@@ -1898,6 +1940,7 @@ export function installTestApi(game: Game): TestApi {
     getBuildings: () =>
       [...game.world.buildings.values()].map((b) => ({
         id: b.id,
+        def: b.def,
         x: b.x,
         z: b.z,
         state: b.state,
@@ -2656,7 +2699,7 @@ export function installTestApi(game: Game): TestApi {
     },
     getAudio: () => ({
       running: game.audio?.running ?? false,
-      played: { ...game.audio?.played },
+      played: { ...game.audio?.played } as Record<string, number>,
       ambient: game.audio?.ambient ?? null,
     }),
   };

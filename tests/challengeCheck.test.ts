@@ -129,6 +129,14 @@ describe('checking the runs on the board', () => {
     }
   });
 
+  it('checks one that others have found right as well, once', async () => {
+    const b = boardOf({ 1: { run: honest.run } });
+    const rows = b.rows.map((r) => ({ ...r, checked: true }));
+    expect(await checkBoard(b.client, rows, 5)).toEqual([{ id: 1, ok: false }]);
+    expect(await checkBoard(b.client, rows, 5)).toEqual([]);
+    expect(b.told).toEqual([{ id: 1, ok: false }]);
+  });
+
   it('says nothing of one it couldn’t fetch, or in a browser that opens none, and asks again next time', async () => {
     const b = boardOf({ 1: null });
     expect(await checkBoard(b.client, b.rows, 5)).toEqual([]);

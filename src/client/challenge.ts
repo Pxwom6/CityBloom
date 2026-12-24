@@ -490,7 +490,8 @@ export async function checkBoard(
   let slow = 0;
   for (const row of rows) {
     if (found.length + slow >= max) break;
-    if (!row.run || row.checked || wasChecked(row.id)) continue;
+    // (One with a tick as well: that is what other pages found.)
+    if (!row.run || wasChecked(row.id)) continue;
     let ok: boolean;
     try {
       const r = await checkRun((await client.fetchRun(row.id)).run);

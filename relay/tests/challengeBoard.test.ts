@@ -221,6 +221,20 @@ describe('M44 the weekly challenge board', () => {
     expect(kept().map((r) => r.k)).toEqual(['budget']);
   });
 
+  it('writes nothing down for one more page that agrees with enough others', async () => {
+    const db = await nodeSql(':memory:');
+    const b = new ChallengeBoard(db.sql, T);
+    const { id } = b.post(score(), 'k0', T) as { id: number };
+    for (const v of ['k1', 'k2']) b.verdict({ id, ok: true }, v, T);
+    const rows = db.written();
+    for (let k = 0; k < 50; k++)
+      expect(b.verdict({ id, ok: true }, `more${k}`, T)).toEqual({ ok: true, status: 'checked' });
+    expect(db.written()).toBe(rows);
+    // One that doesn't agree is: the owner is to look.
+    expect(b.verdict({ id, ok: false }, 'k3', T)).toEqual({ ok: true, status: 'disputed' });
+    expect(b.board(46, null).rows[0]).toMatchObject({ id, checked: false });
+  });
+
   it('turns over at the week’s change: last week’s results stay, older go; a late run within the hour', async () => {
     const b = await boardAt();
     b.post(score({ name: 'Old' }), 'r1', T);

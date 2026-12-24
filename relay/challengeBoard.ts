@@ -52,8 +52,6 @@ export const BOARD_LIMITS = {
   rowsPerDay: 5000,
   /** An entry checked by this many pages stays when one says otherwise: the owner looks. */
   trusted: 2,
-  /** Of the addresses that have judged an entry, this many are known again. */
-  judges: 200,
   /** The owner key and wrong tries, as the report desk's. */
   ownerKeyMin: 20,
   ownerTries: { rate: 1 / 60, burst: 5 },
@@ -464,25 +462,25 @@ export class ChallengeBoard extends LazyTables {
     if (!b.take(now)) return { ok: false, why: 'Too many verdicts: wait a while' };
     const row = this.read<Row>(`SELECT ${META} FROM entries WHERE id = ?`, r.id)[0];
     if (!row || !SHOWN.includes(row.status)) return { ok: false, why: 'No such entry' };
+    let status: EntryStatus;
+    if (r.ok) status = row.status === 'disputed' ? 'disputed' : 'checked';
+    else status = row.checks >= this.limits.trusted ? 'disputed' : 'dropped';
+    // Every page that shows the board checks its top runs: once enough have agreed, one more that says the
+    // same is thanked and not written down (the day's rows are for scores too).
+    if (status === row.status && row.checks >= this.limits.trusted) return { ok: true, status };
     // One verdict from an address on an entry counts: two pages agreeing means two homes. Kept with the
     // board, not in memory, so it holds however long there is between them.
     const judges = (this.get(`judges:${row.id}`) ?? '').split(' ').filter(Boolean);
     const judge = this.judge(address, row.week);
     if (judges.includes(judge)) return { ok: true, status: row.status };
     if (this.budget.over(now)) return { ok: false, why: 'The board is full for today' };
-    this.put(`judges:${row.id}`, [...judges, judge].slice(-this.limits.judges).join(' '));
-    let status: EntryStatus = row.status;
-    if (r.ok) {
-      this.write(
-        'UPDATE entries SET checks = checks + 1, status = ? WHERE id = ?',
-        row.status === 'disputed' ? 'disputed' : 'checked',
-        row.id,
-      );
-      status = row.status === 'disputed' ? 'disputed' : 'checked';
-    } else {
-      status = row.checks >= this.limits.trusted ? 'disputed' : 'dropped';
-      this.write('UPDATE entries SET status = ? WHERE id = ?', status, row.id);
-    }
+    this.put(`judges:${row.id}`, [...judges, judge].join(' '));
+    this.write(
+      'UPDATE entries SET checks = checks + ?, status = ? WHERE id = ?',
+      r.ok ? 1 : 0,
+      status,
+      row.id,
+    );
     this.put('budget', JSON.stringify(this.budget.record(now)));
     return { ok: true, status };
   }

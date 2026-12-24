@@ -481,6 +481,14 @@ export function expeditionsTick(sim: Sim): void {
   const w = sim.state.war;
   if (!w?.expeditions?.length) return;
   const s = sim.state;
+  // A force with nobody left in it (its base was cleared or lost while it was out) is no force: it raids
+  // no one. (One whose battle is with the region, or a friend's, is let go when that is answered.)
+  const manned = (e: Expedition) =>
+    (e.state === 'fighting' && (e.settling || e.help)) || e.units.some((id) => w.units.has(id));
+  if (!w.expeditions.every(manned)) {
+    w.expeditions = w.expeditions.filter(manned);
+    sim.warChanged();
+  }
   for (const e of w.expeditions) {
     // A city shared with friends can't report a battle fought away (its page alone could): the
     // force turns back instead, everywhere alike. One that hears nothing of its battle comes home.

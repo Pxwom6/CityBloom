@@ -491,6 +491,8 @@ const room: RoomRecipe = {
     { p: 'in_r003_3_porch', wall: ['back', 0], o: { w: 7.9 } },
     { p: 'in_r003_3_swing', at: [2.3, 0.26, 2.05] },
     { p: 'in_rocker', at: [-1.45, 0.26, 2.05], deg: 15, o: { pillow: 'three' } },
+    { p: 'in_pendant', at: [0.95, 0, 2.3], o: { kind: 'ball', drop: 0.8, skin: 'marigold', power: 1.3 } },
+    { p: 'in_pendant', at: [-0.95, 0, 2.3], o: { kind: 'ball', drop: 0.8, skin: 'marigold', power: 1.3 } },
     { p: 'in_side_table', at: [-2.2, 0.26, 2.2], o: { on: 'tea' } },
     { p: 'in_plant', at: [3.55, 0.26, 2.5], o: { h: 0.8, kind: 2 } },
     { p: 'in_plant', at: [-3.55, 0.26, 2.5], o: { h: 0.9, kind: 9 } },

@@ -283,7 +283,7 @@
 .street-view[data-job] .street-said {
   top: auto;
   bottom: calc(var(--in-foot) + 0.5rem);
-  max-width: min(26rem, 40vw);
+  max-width: min(26rem, 36vw);
   border-radius: 1.3rem;
   font-size: var(--font-size-md);
 }

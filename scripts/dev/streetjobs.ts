@@ -18,7 +18,7 @@ async function main() {
   let s = seed;
   const roll = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
   const town = await streetTown(file, seed);
-  const map = new CityMap(town.world);
+  const map = new CityMap(town.world, town.flow.movers);
   const all = [...town.world.buildings.values()];
   const m = all.reduce((p, o) => ({ x: p.x + o.x / all.length, z: p.z + o.z / all.length }), { x: 0, z: 0 });
   for (let k = 0; k < 400; k++) town.step(1);
@@ -38,6 +38,11 @@ async function main() {
         d.step(job.goals[0]!);
         job.step(d.me, DT);
         if (job.inReach(d.me)) job.throwTo(d.me);
+        const { car } = d;
+        if (n === watch && Math.round(t / DT) % 60 === 0)
+          console.log(
+            `  ${f(t)} s ${job.line} ${f(car.x, 1)},${f(car.z, 1)} v ${f(car.v, 1)} off ${f(d.follow?.off ?? 0, 1)} left ${f(d.follow?.left ?? 0)} clear ${f(d.clear(), 1)} ${d.me.held ? 'held' : ''}`,
+          );
       }
       const used = job.of - (job.left ?? 0);
       shares.push(used / job.of);

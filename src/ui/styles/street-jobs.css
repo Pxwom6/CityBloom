@@ -198,6 +198,9 @@
   font-size: var(--font-size-md);
   line-height: 1.2;
 }
+.jobs-way:empty {
+  display: none;
+}
 .jobs-way {
   display: flex;
   align-items: center;
@@ -441,7 +444,23 @@
   }
 }
 /* A phone held upright: the line goes under the two top corners, as wide as the screen. */
+/* On a phone the street's sign keeps clear of the Jobs button: narrower sideways, a row down upright. */
+.street-view[data-touch] .street-sign {
+  max-width: 30vw;
+}
 @media (max-width: 40rem) and (orientation: portrait) {
+  .street-view[data-touch]:not([data-job]) .street-sign {
+    top: calc(var(--in-top) + 3.7rem);
+    max-width: 80vw;
+  }
+  /* Over the road, not over the pedals. */
+  .jobs-end {
+    left: 50%;
+    right: auto !important;
+    top: calc(var(--in-top) + 3.7rem);
+    bottom: auto;
+    margin-left: calc(min(21rem, 100% - var(--in-left) - var(--in-right)) / -2);
+  }
   .jobs-line {
     top: calc(var(--in-top) + 56px);
     width: calc(100% - var(--in-left) - var(--in-right));

@@ -103,7 +103,7 @@ export class Jobs implements StreetPart {
 
   /** The roads, worked out the first time they are wanted: the way down has enough to do. */
   private ready(): { map: CityMap; offers: Offers } {
-    this.map ??= new CityMap(this.host.game.world);
+    this.map ??= new CityMap(this.host.game.world, this.host.game.renderer.traffic.flow.movers);
     this.offers ??= new Offers(this.map, this.roll, (s) => cityShape(this.host.game, s, this.roll));
     return { map: this.map, offers: this.offers };
   }

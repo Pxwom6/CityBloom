@@ -37,8 +37,18 @@ One go is 40 to 100 seconds, ends on a small card (stars, coins, best so far) an
 - **Names** are first names of the jobs' own (`words.ts`), not claimed to be that home's residents. A district's name is
   typed by players, so no job ever says one; street names are the game's own.
 - **The arrows go round a jam** if that is quicker: a road as full as it can be counts as half as fast, at that hour.
+- **No about-turn into a queue.** The way looks at the cars beside the player: with the other lane full it goes on round
+  the block, and gives the time for that.
 - **The robber has no arrows**: his dropped coins are the trail, and the arrow by the words points at him. A wrong turn
   costs a coin or two and no more, for he dawdles when he is far ahead.
+- **The big arrow floats over the player's roof** and points the way over the roads; it is gone while the robber is in sight
+  ahead, for it would hide him. Smaller ones lie on the road itself.
+- **The engine pulls up out of the way.** Hop out and it rolls on a few metres, or it would stand between hose and fire.
+- **A caught robber hops to the kerb** to say sorry where he can be seen, his scooter left lying; the card stands to one
+  side, so the wave, the balloons and the steam are seen beside it (upright: over the road, off the pedals).
+- **Hop out on the kerb's side** where there is room (`street.ts` `getOut`), for that is where all the jobs are.
+- **Deliveries give a quarter more than the way takes.** With half as much again a careful driver used 0.4 of the clock:
+  no race at all.
 - **One car a job.** Giving up leaves the player at the wheel of what they drive, without its hat.
 
 ## Where things are
@@ -73,5 +83,10 @@ pfft · `siren` nee-naw, twice, on the way to a fire · `done` the card, won · 
 
 ## Measured
 
-Rides by the plain driver among the town's own traffic (16 each, seconds taken against par): the river save 0.88
-in the middle, Ashton 0.84, a town of 20,000 0.74; one in five over 1.07, 1.77 and 0.81. The slow ones sat in a jam.
+By the plain driver among the town's own traffic, on the jobs' own clocks (24 December, after the lane guide):
+
+- Taxi rides, seconds of par: the river save 0.93 in the middle, Ashton 0.72 to 0.99, a town of 20,000 0.72; seven rides in
+  each town paid 54 to 100 coins, none of them hopeless.
+- Deliveries used 0.40 to 1.00 of the clock over six rounds in the town of 20,000, 0.6 in the middle.
+- The robber was caught in four of four, after 30 to 48 seconds, with 35 or 36 coins picked up.
+- A frame of the jobs took 0.05 ms on the Mac (the longest of 240: 0.2 ms), which was busy at the time.

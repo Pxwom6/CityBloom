@@ -28,7 +28,7 @@ describe('driven for real', () => {
   for (const [file, seed] of TOWNS)
     it(`${file}: rides across town end where they should, and a careful driver has time enough`, async () => {
       const town = await streetTown(file, seed);
-      const map = new CityMap(town.world);
+      const map = new CityMap(town.world, town.flow.movers);
       const roll = dice(seed);
       const middle = [...town.world.buildings.values()].reduce(
         (a, b, _, l) => ({ x: a.x + b.x / l.length, z: a.z + b.z / l.length }),
@@ -77,7 +77,7 @@ describe('driven for real', () => {
 
   it('a round of deliveries is a race a careful driver wins, but not with half the time to spare', async () => {
     const town = await streetTown('Saves/Town20k.citybloom', 4);
-    const map = new CityMap(town.world);
+    const map = new CityMap(town.world, town.flow.movers);
     const roll = dice(4);
     for (let k = 0; k < 400; k++) town.step(1);
     const all = [...town.world.buildings.values()];
@@ -95,7 +95,8 @@ describe('driven for real', () => {
       const shop = shopNear(map, d.car.x, d.car.z, lately, roll)!;
       const job = Delivery.make(map, shop.stop, shop.goods, roll)!;
       lately.add(shop.stop.id);
-      for (let t = 0; t < 300 && !job.result; t += DT) {
+      // (Its clock starts with the parcels aboard; getting to them out of a jam may take this driver minutes.)
+      for (let t = 0; t < 900 && !job.result; t += DT) {
         d.step(job.goals[0]!);
         job.step(d.me, DT);
         if (job.inReach(d.me)) job.throwTo(d.me);
@@ -113,7 +114,7 @@ describe('driven for real', () => {
 
   it('whoever waits stands on the pavement as the street has it, and the arrows lie on the road', async () => {
     const town = await streetTown('Saves/Ashton.citybloom', 3);
-    const map = new CityMap(town.world);
+    const map = new CityMap(town.world, town.flow.movers);
     const place = new CityPlace(town.city);
     let seen = 0;
     for (const b of town.world.buildings.values()) {
@@ -139,7 +140,7 @@ describe('driven for real', () => {
 
   it('a robber hops over the traffic, and somebody who keeps after him tags him', async () => {
     const town = await streetTown('Saves/Town20k.citybloom', 5);
-    const map = new CityMap(town.world);
+    const map = new CityMap(town.world, town.flow.movers);
     const middle = [...town.world.buildings.values()].reduce(
       (a, b, _, l) => ({ x: a.x + b.x / l.length, z: a.z + b.z / l.length }),
       { x: 0, z: 0 },

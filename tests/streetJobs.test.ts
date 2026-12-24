@@ -354,6 +354,37 @@ for (const file of ['Saves/Ashton.citybloom', 'Saves/Town20k.citybloom', 'Saves/
 const perch = (s: Stop): Flame[] =>
   [0, 1, 2, 3, 4, 5].map((k) => ({ x: s.px, y: 2 + k, z: s.pz, heat: 1, nx: 1, nz: 0 }));
 
+describe('facing the wrong way', () => {
+  it('turns about in an empty road, and goes on round the block when the other lane is full', () => {
+    const { world, map } = open('Saves/Town20k.citybloom');
+    const roll = dice(12);
+    const at = middle(world);
+    const stops = map
+      .near(at.x, at.z, 600, roll, 120)
+      .map((id) => map.stopAt(id))
+      .filter((s) => !!s);
+    const back = (full: number) => {
+      let turns = 0;
+      for (let k = 0; k + 1 < stops.length; k += 2) {
+        const [a, b] = [stops[k]!, stops[k + 1]!];
+        world.segVC = (seg) => (seg === a.seg ? full : 0);
+        const way = (r: { pts: Float32Array }) => Math.atan2(r.pts[14]! - r.pts[2]!, r.pts[12]! - r.pts[0]!);
+        const free = map.route(a, b);
+        if (!free || free.metres < 40) continue;
+        const heading = way(free) + Math.PI;
+        const r = map.route({ ...a, heading }, b)!;
+        expect(r.seconds).toBeGreaterThanOrEqual(free.seconds);
+        if (Math.cos(way(r) - heading) < 0) turns++;
+      }
+      return turns;
+    };
+    const [empty, full] = [back(0), back(1.2)];
+    expect(empty).toBeGreaterThan(15);
+    // (The rest have no block to go round, or a long one.)
+    expect(full).toBeLessThanOrEqual(empty - 10);
+  });
+});
+
 describe('a real fire and a pretend one', () => {
   const hose = (job: Fire, m: Me) => {
     m.driving = !job.hosing;

@@ -21,9 +21,10 @@ const JAM = { slow: 1.1, from: 0.35, full: 1.2 };
 /** How far over the land a road and a pavement are drawn (m; `roadStyle.ts`). */
 const ROAD_UP = 0.2;
 const WALK_UP = 0.34;
-/** Seconds a junction costs, and turning round in the road. */
+/** Seconds a junction costs. */
 const JUNCTION = 1.6;
-const ROUND = 5;
+/** To turn about in the road: with the other lane empty, and with it as full as it can be. */
+const ROUND = { free: 5, full: 40 };
 /** Coming at a place from the wrong side of a road too wide to cross (s). */
 const FAR_SIDE = 25;
 /** Points along a route are this far apart (m). */
@@ -69,7 +70,11 @@ export class CityMap {
   /** Roads nobody can drive on now: damaged, or under water. */
   private closed = new Set<number>();
 
-  constructor(readonly world: ClientWorld) {
+  constructor(
+    readonly world: ClientWorld,
+    /** The town's traffic, if there is a street full of it to look at. */
+    private readonly movers: readonly { x: number; z: number; heading: number }[] = [],
+  ) {
     this.shape = new RoadShape(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z) + ROAD_UP);
     this.refresh();
   }
@@ -199,9 +204,24 @@ export class CityMap {
 
   /** As fast as one gets along a road at this hour: the arrows go round a jam if that is quicker. */
   private pace(seg: number): number {
+    return PACE[this.world.netState.segments.get(seg)!.type] / (1 + JAM.slow * this.jam(seg));
+  }
+
+  /** How full a road is at this hour, from 0 (nothing to notice) to 1. */
+  private jam(seg: number): number {
     const vc = this.world.segVC(seg, hourShare(this.world.displayTick));
-    const jam = Math.max(0, Math.min(1, (vc - JAM.from) / (JAM.full - JAM.from)));
-    return PACE[this.world.netState.segments.get(seg)!.type] / (1 + JAM.slow * jam);
+    return Math.max(0, Math.min(1, (vc - JAM.from) / (JAM.full - JAM.from)));
+  }
+
+  /** What it takes to turn about on a road: with a queue in the other lane it is quicker round the block. */
+  private about(on: On, heading: number | null): number {
+    const p = this.world.net.curve(on.seg).pointAt(on.s);
+    let coming = 0;
+    if (heading !== null)
+      for (const m of this.movers)
+        if (Math.hypot(m.x - p.x, m.z - p.z) < 20 && Math.cos(m.heading - heading) < -0.7) coming++;
+    const full = Math.max(this.jam(on.seg), Math.min(1, coming / 4));
+    return ROUND.free + (ROUND.full - ROUND.free) * full;
   }
 
   /** Setting out along a road from the middle of it: its two ends, and what each costs. */
@@ -211,14 +231,15 @@ export class CityMap {
     const v = this.pace(on.seg);
     const t = curve.tangentAt(on.s);
     const fwd = heading === null ? 0 : Math.cos(heading) * t.x + Math.sin(heading) * t.z;
+    const about = this.about(on, heading);
     const out: { node: number; cost: number }[] = [];
     if (seg.oneway !== -1)
       out.push({
         node: this.graph.index.get(seg.b)!,
-        cost: (curve.length - on.s) / v + (fwd < -0.3 ? ROUND : 0),
+        cost: (curve.length - on.s) / v + (fwd < -0.3 ? about : 0),
       });
     if (seg.oneway !== 1)
-      out.push({ node: this.graph.index.get(seg.a)!, cost: on.s / v + (fwd > 0.3 ? ROUND : 0) });
+      out.push({ node: this.graph.index.get(seg.a)!, cost: on.s / v + (fwd > 0.3 ? about : 0) });
     return out;
   }
 
@@ -308,7 +329,7 @@ export class CityMap {
       const t = this.world.net.curve(on.seg).tangentAt(on.s);
       const way = Math.sign(to.s - on.s) || 1;
       const back = heading !== null && (Math.cos(heading) * t.x + Math.sin(heading) * t.z) * way < -0.3;
-      const seconds = Math.abs(to.s - on.s) / this.pace(on.seg) + (back ? ROUND : 0);
+      const seconds = Math.abs(to.s - on.s) / this.pace(on.seg) + (back ? this.about(on, heading) : 0);
       best = { legs: [{ seg: on.seg, s0: on.s, s1: to.s }], seconds };
     }
     const ends = this.ends(to);
@@ -321,7 +342,8 @@ export class CityMap {
         if (ends.some((e) => e.node === n)) done.set(n, c);
         return done.size < new Set(ends.map((e) => e.node)).size;
       },
-      this.cost,
+      // (Never on to the end of the road and back along it: that is turning about too.)
+      (k) => (g.seg[k] === on.seg ? Infinity : this.cost(k)),
       true,
     );
     for (const e of ends) {

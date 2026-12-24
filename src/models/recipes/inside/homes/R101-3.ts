@@ -16,7 +16,7 @@ import {
   type P2,
 } from '../../../../inside/shapes';
 import { legs, steam } from '../../../kit/shelves/insideHome';
-import { shiny, satin, matt, flat, lit, show, rod, disc, cloth, lamp, animal, bowl } from './_terraces';
+import { shiny, satin, matt, flat, lit, show, rod, disc, lamp, animal, bowl } from './_terraces';
 
 /** One of three: carved, with a bear's own ears on its back, in whatever size you are. */
 export const bearChair = piece({

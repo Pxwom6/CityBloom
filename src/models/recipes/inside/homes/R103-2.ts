@@ -26,7 +26,6 @@ import {
   rod,
   rope,
   around,
-  ring,
   cloth,
   lamp,
   bird,

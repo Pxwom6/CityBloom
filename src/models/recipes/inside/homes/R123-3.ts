@@ -14,7 +14,6 @@ import {
   sin,
   soft,
   v,
-  cap,
   type Tris,
 } from '../../../../inside/shapes';
 import {
@@ -481,7 +480,7 @@ export const mushrooms = piece({
   build(o, m) {
     const h = o.h;
     m.solidRound(0, 0, 0.2, h);
-    const cap = (t: Tris, x: number, z: number, y: number, r: number) =>
+    const hat = (t: Tris, x: number, z: number, y: number, r: number) =>
       lathe(
         t,
         [
@@ -533,7 +532,7 @@ export const mushrooms = piece({
         m.part(
           o.skin,
           (t) => {
-            for (const [x, z, y, r] of all) cap(t, x, z, y, r);
+            for (const [x, z, y, r] of all) hat(t, x, z, y, r);
           },
           { gloss: 0.7, glow: 0.25, casts: false },
         );
@@ -918,40 +917,41 @@ const room: RoomRecipe = {
   w: 9.4,
   d: 6.4,
   h: 3.5,
+  yaw: -0.22,
   floor: 'boards',
   dim: 0.42,
   paint: { floor: 'larch', floor2: 'birch', wood: 'oak', trim: 'larch', wall: 'mintice' },
   openings: [
     { kind: 'door', wall: 'front', along: 0, w: 1.9, h: 2.4, c: 'oak' },
-    { kind: 'window', wall: 'back', along: 2.75, w: 1.7, h: 1.6, up: 1.0, bars: 'middle' },
-    { kind: 'window', wall: 'back', along: -2.7, w: 1.7, h: 1.6, up: 1.0, bars: 'middle' },
-    { kind: 'window', wall: 'left', along: 0.8, w: 1.3, h: 1.5, up: 1.1, bars: 'middle' },
+    { kind: 'window', wall: 'back', along: -2.75, w: 1.7, h: 1.6, up: 1.0, bars: 'middle' },
+    { kind: 'window', wall: 'back', along: 2.7, w: 1.7, h: 1.6, up: 1.0, bars: 'middle' },
+    { kind: 'window', wall: 'right', along: -0.8, w: 1.3, h: 1.5, up: 1.1, bars: 'middle' },
   ],
   pieces: [
     { p: 'in_r123_3_birches', wall: ['back', 0, 0], o: { w: 3.5, of: 1 } },
-    { p: 'in_r123_3_birches', wall: ['back', 4.15, 0], o: { w: 1, of: 2 } },
-    { p: 'in_r123_3_birches', wall: ['back', -4.1, 0], o: { w: 1, of: 0 } },
-    { p: 'in_r123_3_birches', wall: ['left', -1.5, 0], o: { w: 3, of: 3 } },
-    { p: 'in_r123_3_birches', wall: ['right', 0, 0], o: { w: 6, of: 4 } },
-    { p: 'in_r123_3_tree', at: [0.35, 0, 1.55], o: { h: 3.4 } },
-    { p: 'in_r123_3_moss', at: [0.2, 0, 0.15], o: { r: 1.9 } },
-    { p: 'in_r123_3_stump', at: [-1.05, 0, 0.1], o: { r: 0.3 } },
-    { p: 'in_r123_3_stump', at: [1.4, 0, 0.35], o: { r: 0.32, h: 0.48 } },
-    { p: 'in_r123_3_owl', at: [2.35, 0, 2.55], deg: 12, o: { h: 1.15 } },
-    { p: 'in_r123_3_mushrooms', at: [3.95, 0, 2.4], o: { h: 1.25 } },
-    { p: 'in_r123_3_mushrooms', at: [-1.7, 0, 2.55], o: { h: 1.0, skin: 'coral' } },
-    { p: 'in_r123_3_deer', at: [-1.6, 0, -1.65], deg: 65 },
-    { p: 'in_counter', wall: ['left', -0.75], o: { w: 2, skin: 'moss', has: 'both', top: 'birch' } },
-    { p: 'in_r123_3_acorns', wall: ['left', 0.0, 2.0] },
-    { p: 'in_r123_3_acorns', wall: ['right', 1.0, 2.0] },
-    { nook: 'pet', at: [0.9, 0, -1.9], deg: 20 },
-    { nook: 'table', at: [2.35, 0, -1.45] },
+    { p: 'in_r123_3_birches', wall: ['back', -4.15, 0], o: { w: 1, of: 2 } },
+    { p: 'in_r123_3_birches', wall: ['back', 4.1, 0], o: { w: 1, of: 0 } },
+    { p: 'in_r123_3_birches', wall: ['right', 1.5, 0], o: { w: 3, of: 3 } },
+    { p: 'in_r123_3_birches', wall: ['left', 0, 0], o: { w: 6, of: 4 } },
+    { p: 'in_r123_3_tree', at: [-0.35, 0, 1.55], o: { h: 3.4 } },
+    { p: 'in_r123_3_moss', at: [-0.2, 0, 0.15], o: { r: 1.9 } },
+    { p: 'in_r123_3_stump', at: [1.05, 0, 0.1], o: { r: 0.3 } },
+    { p: 'in_r123_3_stump', at: [-1.4, 0, 0.35], o: { r: 0.32, h: 0.48 } },
+    { p: 'in_r123_3_owl', at: [-2.35, 0, 2.55], deg: -12, o: { h: 1.15 } },
+    { p: 'in_r123_3_mushrooms', at: [-3.95, 0, 2.4], o: { h: 1.25 } },
+    { p: 'in_r123_3_mushrooms', at: [1.7, 0, 2.55], o: { h: 1.0, skin: 'coral' } },
+    { p: 'in_r123_3_deer', at: [1.6, 0, -1.65], deg: -65 },
+    { p: 'in_counter', wall: ['right', 0.75], o: { w: 2, skin: 'moss', has: 'both', top: 'birch' } },
+    { p: 'in_r123_3_acorns', wall: ['right', 0, 2.0] },
+    { p: 'in_r123_3_acorns', wall: ['left', -1.0, 2.0] },
+    { nook: 'pet', at: [-0.9, 0, -1.9], deg: -20 },
+    { nook: 'table', at: [-2.35, 0, -1.45] },
     {
       p: 'in_bed',
-      wall: ['right', -1.55],
+      wall: ['left', 1.55],
       o: { w: 1.6, l: 1.95, quilt: 'moss', pattern: 'patch', head: 'round', skin: 'umber' },
     },
-    { nook: 'bed', wall: ['right', 0.45] },
+    { nook: 'bed', wall: ['left', -0.45] },
     { p: 'in_doormat', at: [0, 0, -2.8], o: { skin: 'moss' } },
   ],
 };

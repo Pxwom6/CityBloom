@@ -92,3 +92,11 @@ whoever is above.
   320 m off, once a second; within 320 m, 2.4 a second at most; standing still, nothing after the last word said twice.
 - **Caps** (`STREET_LIMITS`): 7 a second a player (burst 16), 40 a second a room (burst 80), 2 asks of a game a second. After
   400,000 street messages in a UTC day, a fifth of the day's plan, the room asks everybody to keep to one a second.
+
+## What it costs a page
+
+- **The first download**: 1.7 KB packed (the door and the line to the room). The rest is the late part `mates` (39 KB, 15 KB
+  packed, and its styles), fetched when a friend goes down or this player does in a shared city.
+- **A frame** with 1, 3 and 7 friends driving round the player at an iPhone's size sideways (`matesshot.mjs --only crowd`):
+  0.05, 0.06 and 0.07 ms of work on the owner's Mac, and 0, 16 and 45 draw calls (15,600 triangles) more than the 99 (677,000)
+  of the street without them. Not measured on a phone.

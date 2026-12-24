@@ -2,7 +2,7 @@ import { FURNITURE } from '../../src/inside/pieces';
 import { isHue, isPot } from '../../src/inside/colours';
 import { wayTo } from '../../src/inside/crowd';
 import { blocked, floorUnder, reach } from '../../src/inside/ground';
-import { PLACE_FOR, type Solid } from '../../src/inside/maker';
+import { PLACE_FOR, type Motion, type Solid } from '../../src/inside/maker';
 import { pretend } from '../../src/inside/pretend';
 import { readRoom, ROOM_LIMITS } from '../../src/inside/recipe';
 import { dress } from '../../src/inside/dress';
@@ -23,6 +23,16 @@ export interface RoomReport {
   open: number;
   problems: string[];
 }
+
+/** The numbers each movement can't do without. */
+const NEEDS: Partial<Record<Motion['k'], string[]>> = {
+  spin: ['axis', 'at', 'rate'],
+  swing: ['axis', 'at', 'by', 'every'],
+  bob: ['way', 'every'],
+  ride: ['way', 'every', 'phase'],
+  flicker: ['at', 'by', 'rate'],
+  hand: ['axis', 'at'],
+};
 
 /** Households a home is tried with: from one alone to five. */
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -52,6 +62,14 @@ export function checkRoom(id: string, own: unknown): RoomReport {
     for (const p of b.parts) {
       const c = p.c.replace(/[+-]+$/, '');
       if (!isPot(c) && !isHue(c) && !/^#[0-9a-f]{6}$/i.test(c)) say(`${name(p.of)} has no colour ${p.c}`);
+    }
+
+    // A movement with a number missing takes what moves by it out of the picture altogether.
+    for (const p of b.parts) {
+      const { m } = b.movers[p.mover]!;
+      for (const k of NEEDS[m.k] ?? [])
+        if (![(m as unknown as Record<string, unknown>)[k]].flat().every(Number.isFinite))
+          say(`${name(p.of)}: a "${m.k}" with no ${k}, so that it isn't drawn`);
     }
 
     // Through a wall, or the floor. (What hangs in a window may lie a little in it.)

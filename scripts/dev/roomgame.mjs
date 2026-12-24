@@ -1,9 +1,10 @@
 // Dev: rooms as they are in the game, with its buttons over them, in a real town's buildings:
 //   npx vite build --mode test --base /CityBloom/ --outDir dist-rooms && node scripts/dev/roomgame.mjs <out> [--city save.citybloom]
 //     [--doors R,C,I,primary,firestation] [--rooms R001,C022@21] [--on phone,upright,laptop] [--hour 10]
-//     [--dist dist-rooms] [--port 4520]
+//     [--dist dist-rooms] [--port 4520] [--hint] [--say]
 // A door is the first building of a zone (R, R2 …, C, I) or of a kind of the city's own; a room is a design's, with
-// made-up people (`@21`: at that hour). It prints what each room says of itself, and photographs it.
+// made-up people (`@21`: at that hour). `--hint` shows how to walk, as on a first visit; `--say` has somebody speak.
+// It prints what each room says of itself, and photographs it.
 import { chromium, devices } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -32,13 +33,14 @@ try {
     const page = await (await browser.newContext(views[on])).newPage();
     page.on('console', (m) => m.type() === 'error' && console.log(`${on} console:`, m.text().slice(0, 600)));
     page.on('pageerror', (e) => console.log(`${on} page error:`, e.stack));
-    await page.addInitScript(() => {
+    await page.addInitScript((hint) => {
       if (location.protocol !== 'http:') return;
       localStorage.setItem(
         'citybloom.settings',
         JSON.stringify({ tips: false, graphicsChecked: true, reportsNotice: true, installOffered: true }),
       );
-    });
+      if (!hint) localStorage.setItem('citybloom.insideTold', '1');
+    }, rest.includes('--hint'));
     const url = `http://127.0.0.1:${port}/CityBloom/`;
     const playing = () =>
       page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
@@ -74,6 +76,15 @@ try {
           (window.__game.getInside()?.view.frames ?? 0) > 20 || window.__game.getInside()?.phase !== 'open',
       );
       await page.waitForTimeout(500);
+      if (rest.includes('--say')) {
+        const at = await page.evaluate(() => {
+          const names = [...document.querySelectorAll('.ins-name')].filter((e) => e.style.opacity === '1');
+          const r = names[names.length >> 1]?.getBoundingClientRect();
+          return r && [r.x + r.width / 2, r.bottom + 16];
+        });
+        if (at) await (views[on].hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at));
+        await page.waitForTimeout(600);
+      }
       const { toys, people, view, ...r } = await page.evaluate(() => window.__game.getInside());
       console.log(on, name, JSON.stringify(r));
       console.log('  ', people.map((p) => `${p.name} (${p.as}, ${p.role}, ${p.pose})`).join('; '));

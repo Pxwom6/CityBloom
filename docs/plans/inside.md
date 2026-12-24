@@ -171,7 +171,8 @@ No `Math.sin`, `Math.cos` or `**` (engines differ in the last digit): use `sin` 
 6. **Floor to walk on.** About half of it, with a way from the door to everything.
 7. **Something at each height**: rug, table, wall, and one thing hanging down.
 8. **A window** with the town in it, so that the hour and the weather come in; none in a cinema or a bunker.
-9. **It is good at night.** Two to five lamps, and not all of them on the ceiling.
+9. **It is good at night.** Two to five lamps, and not all of them on the ceiling. The room's own light is
+   low after dark, so a lamp makes a pool: put one by whatever you want looked at.
 
 **Sizes.** A home 6.5–9 m by 5–6; a shop 7–11 by 5–7; a works 11–14 by 7–8; never over 14 by 9, for a small room fills a
 phone and a large one shrinks everything in it. Walls 2.7 to 3.8 m. People are 1.5 m tall with large heads: a seat is at

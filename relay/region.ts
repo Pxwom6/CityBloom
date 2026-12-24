@@ -1425,12 +1425,8 @@ export class RegionRoom {
     this.sweep(this.env.now());
     if (!st?.slot) return;
     if (!this.online(st.slot)) this.incoming.delete(st.slot);
-    // A quick match (M43): a host whose page has gone keeps the part a while (a reload, a dropped
-    // connection), then it passes on; the clock may have something to do.
-    if (this.meta?.match && !this.online(st.slot)) {
-      if ((this.meta.host ?? 1) === st.slot) this.meta.match.hostAway = this.env.now();
-      this.advanceMatch(this.env.now());
-    }
+    // A quick match (M43): its host may have gone, and the clock may have something to do.
+    if (this.meta?.match && !this.online(st.slot)) this.advanceMatch(this.env.now());
     // (Woken by its leaving: what it played since the record was written is put down first.)
     const left = this.slept.has(st.slot) && this.meta?.cities.find((c) => c.slot === st.slot);
     if (left && left.fair) {
@@ -2394,6 +2390,8 @@ export class RegionRoom {
     if (m.v >= LIVE_PROTOCOL) this.liveWelcome(conn, city);
     // Proposals for it to answer and treaties it hasn't applied, oldest first.
     for (const msg of friends?.after ?? []) conn.send(msg);
+    // A match with nobody to host it has been waiting for someone to come (M43).
+    if (this.meta.match) this.advanceMatch(now);
     this.broadcast();
   }
 
@@ -2444,13 +2442,7 @@ export class RegionRoom {
     if (!m) return;
     const online = (slot: number) => this.online(slot);
     let changed = false;
-    // The host is back, or has been away past the grace: the part passes on.
-    const host = this.meta!.host ?? 1;
-    if (m.hostAway !== undefined && online(host)) delete m.hostAway;
-    if (m.hostAway !== undefined && now - m.hostAway >= MATCH.hostGraceMs) {
-      delete m.hostAway;
-      this.handOver(host);
-    }
+    this.mindHost(now);
     if (autoStartDue(m, online, now)) {
       startMatch(m, now, online);
       changed = true;
@@ -2500,9 +2492,9 @@ export class RegionRoom {
               ? (m.lobbyAt ?? now) + MATCH.rematchWaitMs
               : undefined;
     const graceDue = m.hostAway !== undefined ? m.hostAway + MATCH.hostGraceMs : undefined;
-    const due =
-      phaseDue === undefined ? graceDue : graceDue === undefined ? phaseDue : Math.min(phaseDue, graceDue);
-    if (due === undefined) {
+    // (A moment already past is waiting for somebody to come, not for the clock.)
+    const due = Math.min(...[phaseDue, graceDue].map((at) => (at !== undefined && at > now ? at : Infinity)));
+    if (due === Infinity) {
       this.matchTimerOff?.();
       this.matchTimerOff = null;
       return;
@@ -2521,16 +2513,39 @@ export class RegionRoom {
     for (const c of this.conns.keys()) c.send(msg);
   }
 
-  /** The host (online) has gone or left the match: the next city still in it, here, takes over. */
+  /**
+   * An online host whose page has gone keeps the part a while (a reload, a dropped connection), then it
+   * passes on; that of one who left the match passes on at once. With nobody here to take it, the first to
+   * come does. (Since when it's been away is written down: a room asleep meanwhile would start again.)
+   */
+  private mindHost(now: number): void {
+    const meta = this.meta!;
+    const m = meta.match!;
+    if (meta.kind === 'p2p') return;
+    const host = meta.host ?? 1;
+    const left = !meta.cities.some((c) => c.slot === host) || !!m.players.find((p) => p.slot === host)?.left;
+    if (!left && this.online(host)) {
+      if (m.hostAway === undefined) return;
+      delete m.hostAway;
+      this.changed(host);
+    } else if (!left && m.hostAway === undefined) {
+      m.hostAway = now;
+      this.changed(host);
+    } else if (left || now - m.hostAway! >= MATCH.hostGraceMs) this.handOver(host);
+  }
+
+  /** The host (online) has gone or left the match: the next city here takes over, one still playing first. */
   private handOver(gone: number): void {
     const meta = this.meta!;
     const m = meta.match!;
     if ((meta.host ?? 1) !== gone || meta.kind === 'p2p') return;
+    const player = (slot: number) => m.players.find((p) => p.slot === slot);
     const next = meta.cities
-      .filter((c) => c.slot !== gone && this.online(c.slot) && !m.players.find((p) => p.slot === c.slot)?.out)
-      .sort((a, b) => a.slot - b.slot)[0];
+      .filter((c) => c.slot !== gone && this.online(c.slot) && !player(c.slot)?.left)
+      .sort((a, b) => Number(!!player(a.slot)?.out) - Number(!!player(b.slot)?.out) || a.slot - b.slot)[0];
     if (!next) return;
     meta.host = next.slot;
+    delete m.hostAway;
     for (const [c, s] of this.conns)
       c.send({
         t: 'notice',

@@ -50,6 +50,7 @@ import { checkInvariants } from '../../src/sim/invariants';
 import type { Query } from '../../src/sim/protocol';
 import { Rng } from '../../src/sim/rng';
 import { decodeSave, encodeSave } from '../../src/sim/saveBytes';
+import { DISASTER_KINDS } from '../../src/sim/systems/disasters';
 import { campaignOpen } from '../../src/sim/systems/elections';
 import { readSaveFile, stateToCanonicalJson, type SaveFile } from '../../src/sim/save';
 import { Sim } from '../../src/sim/sim';
@@ -865,11 +866,14 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
     case 'disaster':
       return {
         type,
-        kind: r.pick(['earthquake', 'tornado', 'flood', 'meteor'] as const),
+        kind: r.pick(DISASTER_KINDS),
         at: somewhere(r, sim),
       };
     case 'setDisasters':
+    case 'lightsOut':
       return { type, on: bool() };
+    case 'layBread':
+      return { type, at: somewhere(r, sim) };
     case 'setWeather':
       return {
         type,
@@ -1577,6 +1581,8 @@ const HEAVY: CommandType[] = [
   'terraform',
   'zone',
   'disaster',
+  'layBread',
+  'lightsOut',
 ];
 /** What a city at war is asked to do much of the time. */
 const HEAVY_WAR: CommandType[] = [

@@ -117,6 +117,28 @@ describe('the cross-browser determinism script', () => {
     expect(Math.max(...riders!.split(' ').map((r) => Number(r.split(':')[1])))).toBeGreaterThan(50);
   });
 
+  // A flying saucer and a giant duck, each left alone and then with what a mayor can do about it.
+  it('the silly section has two visits of each, and the dark and the bread change them', () => {
+    const { silly } = run().life;
+    const acts = (from: number) => {
+      const end = silly.findIndex((l, i) => i >= from && /^(ufo|duck) /.test(l));
+      return { list: silly.slice(from, end).map((l) => l.split(' ')[1]!), next: end + 2 };
+    };
+    const lit = acts(0);
+    const dark = acts(lit.next);
+    const alone = acts(dark.next);
+    const fed = acts(alone.next);
+    expect(lit.list).toEqual(expect.arrayContaining(['arrive', 'look', 'beam', 'drop', 'press', 'leave']));
+    expect(dark.list.filter((a) => a === 'beam').length).toBeLessThan(
+      lit.list.filter((a) => a === 'beam').length,
+    );
+    expect(alone.list).toContain('eat');
+    expect(fed.list.filter((a) => a === 'eat').length).toBeGreaterThan(0);
+    const refused = run().refused;
+    expect(refused.some((r) => r.startsWith('lightsOut: '))).toBe(true);
+    expect(refused.some((r) => r.startsWith('layBread: '))).toBe(true);
+  });
+
   it('the challenge section plays a run to its end and replays it to the same city', () => {
     const [, ended, replayed] = run().challenge;
     const [status, end, hash, score] = ended!.split(' ');

@@ -1,0 +1,142 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "In the map editor on a tablet, every two-finger pinch or pan also paints under the first finger, and a touch the system takes over goes on painting with no finger on the screen",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/tools/mapTool.ts:64",
+     "/home/user/CityBloom/src/tools/mapTool.ts:126",
+     "/home/user/CityBloom/src/tools/manager.ts:123",
+     "/home/user/CityBloom/src/tools/manager.ts:323"
+    ],
+    "player": "On an iPad or Android tablet two fingers are the only way to move the camera in the editor, because one finger paints. So each zoom or pan raises a hill, digs a pit or floods the ground where the first finger rests. With the highway or railway entry in hand, a pinch moves the entry there, and Undo can't bring it back. If the system cancels the touch (a system gesture, for example), the ground keeps rising for as long as the page is open. The same missing cancel lets a pen stroke with the in-city terrain tool keep digging and spending after the pen has gone.",
+    "repro": "cd /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor && ../../bin/browser node tablet-pinch.mjs ; ../../bin/browser node tablet-cancel.mjs ; ../../bin/browser node pen-cancel.mjs (each starts its own preview server on dist-test; the first two use Playwright's iPad Pro 11 landscape profile with real CDP touches, pen-cancel.mjs dispatches synthetic pen events)",
+    "evidence": "tablet-pinch: \"before: height 9.39 edits {edited:0}\"; \"pinch of 4 moves in 5578 ms\"; \"after: height 19.82 edits {edited:188 ... maxFill:10.43}\", while the camera distance went 900 -> 794. With the entry tool: \"highway before 825\", \"highway after a pinch at ( 727 604 ) 1150\". tablet-cancel: \"events seen [pointerdown, pointercancel]\", then \"no finger on the screen, height there 13.86 / 21.31 / 28.76 / 37.70\" over 9 s. pen-cancel, terrain tool in a paused city: \"money 60000\", \"+1 s 58794\", \"+4 s 53367\", \"+4 s 48543\", \"+4 s 43719\". (The software-drawn pinch took 5 s. The tool applies a pass about every 140 ms, so a 1 s pinch is roughly 7 passes.)",
+    "cause": "ToolManager.onDown tells the tool of a second finger only through the optional active.pointerCancel?.(). MapTool has none, so its 140 ms setInterval goes on applying at this.at. In entry mode pointerDown sends setMapEntry on the press itself. The window's 'pointercancel' listener (manager.ts:123) clears the manager's own state but never tells the active tool, so any tool with a timer (MapTool, or TerrainTool with a pen or mouse) paints on.",
+    "fix": "Give MapTool a pointerCancel() { this.stop(); }, and have the manager's pointercancel listener call this.active.pointerCancel?.() when the cancelled pointer was the one pressed. Set an entry on release (pointerUp) rather than on press. Hold back the first dab by touch until a move or about 150 ms, or the first finger of every pinch still leaves one dab. Risk: BeachTool, RoadTool and SelectTool already have pointerCancel and would now hear it on a system cancel too, which is what they want."
+   },
+   {
+    "title": "The terrain tool's Raise (and Smooth, Level, Lower) cuts any ground above 200 m down by up to 40 m in one pass, and charges for it",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/terraform.ts:154"
+    ],
+    "player": "The map editor builds hills up to 290 m (about 8 s of holding Raise at full strength). In a city on such a map, one click of Raise on the mountain blows a 40 m crater in its top and costs $69,120. The hint does show the price, but not that the ground will go down.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor/raise200.ts",
+    "evidence": "\"editor: Raise held for 57 passes at strength 3 (about 8.0 s): peak 262.1 m\"; \"playable: true\"; \"raise one pass: centre 262.1 -> 222.1 m; 40 m out 210.3 ; cost $ 69120 {volume:276480, cut:276480, fill:0}\". Lower, smooth and level give the same result.",
+    "cause": "t = Math.min(t, TERRAFORM.maxHeight, base + maxChange) is applied whatever the ground's present height, so ground already above 200 m is pulled down to 200, then held at base - 40 by the next line. The falloff no longer counts either: every sample under the brush drops. The floor rule just below guards against this (Math.min(cur, floor)); the ceiling doesn't.",
+    "fix": "Never let a limit move ground past where it is: t = Math.min(t, Math.max(cur, Math.min(maxHeight, base + maxChange))), and likewise t = Math.max(t, Math.min(cur, base - maxChange)). It can't affect generated maps (the highest of 72 sampled was 117 m), so goldens and challenge replays should stay put. Raise above 200 m then says \"Can't raise the ground any higher here\"."
+   },
+   {
+    "title": "On a phone, a long finger stroke with the terrain tool is refused with \"Invalid brush\" and nothing is dug",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/tools/terrainTool.ts:169",
+     "/home/user/CityBloom/src/sim/actions/terraform.ts:21"
+    ],
+    "player": "The player scribbles over a hillside to level it, lifts the finger expecting the price, and gets a red \"Invalid brush\". The whole stroke is lost with no hint that it was too long. The smaller the brush, the sooner it happens: about 64 points at a quarter of the brush radius each, so about 250 m with the smallest brush, 500 m with a 32 m brush and 770 m with the default.",
+    "repro": "cd /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor && ../../bin/browser node phone-stroke.mjs (iPhone 13 profile, More > Terrain, real CDP touches)",
+    "evidence": "\"default brush, 75 moves: [Raise: this stroke costs $5,582. Cancel Do it]\"; \"default brush, 130 moves: [\\\"Invalid brush\\\"]\"; \"32 m brush, 40 moves: [Raise: this stroke costs $2,824 ...]\"; \"32 m brush, 75 moves: [\\\"Invalid brush\\\"]\".",
+    "cause": "By touch the stroke is gathered into this.path with no limit and sent as one command. terraform() and commandCheck.ts refuse more than 64 points. BeachTool, which works the same way, thins its path with thinned() and STROKE_MOST; TerrainTool was never given that.",
+    "fix": "In TerrainTool.pointerMove use this.path = thinned([...this.path, at]) from beachTool.ts, better moved to strokes.ts. Thinning only straightens the polyline between kept points, and the brush covers the rest. Page only, no sim change."
+   },
+   {
+    "title": "Undo and Redo in the map editor are neither checked nor saved: the playability verdict stays wrong and reopening the map brings the undone edit back",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/game.ts:3692",
+     "/home/user/CityBloom/src/client/editor.ts:38",
+     "/home/user/CityBloom/src/ui/Editor.tsx:112"
+    ],
+    "player": "Sea painted over the highway's way in shows \"1 problem\". After Undo the land is back, but the bar goes on saying \"1 problem\" (or goes on saying \"Playable\" the other way round) and Save shows no unsaved mark. If the tab is closed or reloaded, the map opens with the flooded entrance the player had undone. Main menu and Play save first, so those routes are safe.",
+    "repro": "cd /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor && ../../bin/browser node editor-undo.mjs",
+    "evidence": "\"new flat map: Playable | height 6.00\"; \"after a stroke of Sea there, 8 s later: 1 problem | height -14.00 | save button: Save\"; \"Undo, 10 s later: 1 problem | height 6.00 | save button: Save\"; \"the tab closed and the map opened again: 1 problem | height -14.00\".",
+    "cause": "MapEditor.changed() starts the check, sets the unsaved mark and starts the draft timer. It is called only by MapTool and the name, climate and railway controls. Game.history(), which the buttons and Ctrl+Z go through, never calls it.",
+    "fix": "In Game.history(), after r.ok: this.editor?.changed(). Nothing else uses the editor object, so nothing in a city changes."
+   },
+   {
+    "title": "The map editor's draft is never saved while the player keeps painting, so closing or reloading the tab loses the lot without a word",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/client/editor.ts:43"
+    ],
+    "player": "The editor keeps \"a draft saved a few seconds after each change, so nothing is lost\", but every change puts the save off by another 5 s. Anyone painting strokes less than 5 s apart, or holding the brush, has nothing saved however long they work. A reload, a crash or a closed tab then opens the old map, and the browser doesn't ask first.",
+    "repro": "cd /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor && ../../bin/browser node editor-draft.mjs",
+    "evidence": "\"twelve hills raised in 44 s; heights [9,9,9,9,9,11,9,11,9,11,12,11] save button \\\"Save •\\\"\"; \"the page reloaded (asked anything first: false ); heights [6,6,6,6,6,6,6,6,6,6,6,6]\".",
+    "cause": "changed() clears and restarts draftTimer on every edit, a debounce with no longest wait. There is no save when the page is hidden or closed, because Game.saveOnHide and autosave return early outside mode 'play'.",
+    "fix": "Leave a running draftTimer alone (if (!this.draftTimer) this.draftTimer = setTimeout(...)), so a draft goes at most 5 s after the first unsaved change. Also save when the page goes out of sight if dirty. save() must keep an edit made while it was writing: it sets dirty = false afterwards, so count the edits. Cost: an exportMap and a gzip every 5 s of steady painting, worth a glance on a slow tablet."
+   },
+   {
+    "title": "On maps made in the editor, trees beyond the map's edge hang in the air, up to 23 m up, all round every flat-meadow map tried",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/trees.ts:463",
+     "/home/user/CityBloom/src/client/world.ts:623"
+    ],
+    "player": "On the Flat meadow map, the editor's blank sheet, and on any map whose edges were raised or lowered, big trees float over the ground just outside the city limit. The same applies in cities founded on those maps.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor/scenery-trees.ts (counts; it repeats the placing loop of trees.ts against ClientWorld.heightAt). Pictures: cd /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor && ../../bin/browser node floating-trees.mjs '[[665,5,60,0,-0.6],[2045,1655,60,-1.57,-0.6]]'. Saved ones: /tmp/claude-0/s/387275475300/scratchpad/shots/floating-sheet.png (top left and bottom right)",
+    "evidence": "\"flat meadow, code edit: trees beyond the map 5931, within 400 m 433; more than 2 m above the ground 128; worst 22.7 m at 2181,1655 (ground 2.9 m)\"; codes a1, b2 and c3: 119, 180 and 146 floating, and 12 buried on b2; \"river, untouched ... 0\". In the pictures conifers stand against the sky with bare air under their trunks.",
+    "cause": "The scenery's ground is drawn at world.heightAt, which carries a custom map's edge outward for 400 m over the generator's land. buildScenery chooses the trees by world.heightAt too, but stands each one at gen.height(p.x, p.z) - 0.2, the generator's own ground.",
+    "fix": "Use this.world.heightAt(p.x, p.z) - 0.2 (or world.ground.h, the ground exactly as drawn). Generated maps other than the islands don't change, since heightAt is gen.height there, and the islands' 130 m blend then matches as well."
+   },
+   {
+    "title": "Moving the highway or railway entry (or taking the railway away) in the map editor can't be undone: Undo takes back the last brush stroke instead",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/sim.ts:2125",
+     "/home/user/CityBloom/src/sim/actions/mapEdit.ts:195"
+    ],
+    "player": "One stray click with the entry tool moves the highway to wherever the click was, and Ctrl+Z then removes the hill painted before it while the highway stays moved.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor/entry-undo.ts",
+    "evidence": "\"hill 51.0 highway 825 rail 1085\"; \"move the highway {ok:true ... z:1600} -> highway 1600\"; \"Undo {ok:true, cost:0, info:{label:\\\"raise\\\"}}\"; \"hill 6.0 highway 1600\".",
+    "cause": "undoScope() returns EDITOR_SCOPE only for editMap. setMapEntry (and setMapInfo's climate) fall to the default null, so they leave no edit on the undo stack. Nothing in DECISIONS says this is on purpose.",
+    "fix": "Give setMapEntry a scope that captures the map's highwayZ and railZ (a new VALUES key such as 'mapEntries', read and written through state.map), with labels 'highway entry' and 'railway entry'; climate could join it. Watch the history's value list: it is compared for every command, so the key must read null in a city without a map. The page must call editor.changed() after the undo (see the undo find)."
+   },
+   {
+    "title": "With the map code box left empty, New city and the map editor show one land and found another",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/ui/menus/NewCity.tsx:58",
+     "/home/user/CityBloom/src/ui/menus/NewCity.tsx:94",
+     "/home/user/CityBloom/src/ui/Maps.tsx:63",
+     "/home/user/CityBloom/src/ui/Maps.tsx:77"
+    ],
+    "player": "The player clears the code, sees a land on the table with its share of flat ground, water and woods, presses Build, and gets a different map.",
+    "repro": "cd /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor && ../../bin/browser node blank-code.mjs (run on the New city screen; Maps.tsx has the same two lines but was not run)",
+    "evidence": "\"code citybloom: 78% easy to build on 5% water 26% woods\"; \"code hhyk0n: 86% easy to build on 5% water 27% woods\"; \"code left empty: 78% easy to build on 5% water 26% woods\"; the city founded from the empty box: \"?new=1&name=Ashfield&seed=df88ci&preset=river...\".",
+    "cause": "The preview uses seed.trim() || 'citybloom', while start uses seed.trim() || randomSeed().",
+    "fix": "Start with the code that is on show (seed: code) in both screens. Or choose the random code once, when the box is emptied, and use it for both."
+   },
+   {
+    "title": "On a player's own map with the Desert climate, flash floods are announced that stand below the ground they are meant to flood",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/flashFlood.ts:44",
+     "/home/user/CityBloom/src/sim/systems/flashFlood.ts:70",
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:1055"
+    ],
+    "player": "On a flat-meadow map with a lake and the Desert climate, a strong storm brings the \"Flash flood coming\" warning and nothing gets wet. The advice also speaks of a dry riverbed and a desert floor this map hasn't got.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor/flash-custom.ts (storms are brought on by the test-mode weather cheat)",
+    "evidence": "Four warnings out of four: \"water 5.6 m high at (251, 669); the ground there 6.0 m; lowest building within 400 m stands at 6.0 m; advisor: Flash flood coming - Water will run down the dry riverbed in about 6 hours ... The desert floor stays dry\"; \"flood under way true level 5.6 buildings under it 0\".",
+    "cause": "course() has a branch for maps without washes: it picks a home near the water. But the level is always FLASH_FLOOD.level, 4.6 to 5.8 m of absolute height, tuned to the generated desert (riverbeds at 2 to 6 m, floor at 7 m). Flat meadow is 6 m, so the water can never reach it.",
+    "fix": "Where the spot came from a home rather than a wash, take the level from the ground (floodPeak, as ordinary floods do, or heightAt(at) plus a metre or so), or send no warning if nothing near lies below the level. Give the advice a second wording for maps without washes. Only cities on custom maps change. Challenges on custom maps would need the lifeForbids guard if any of them is arid."
+   },
+   {
+    "title": "A damaged or made-up .citymap answers with raw program errors, or passes as playable and then no city can open on it",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/terrain/customMap.ts:346",
+     "/home/user/CityBloom/src/client/maps.ts:43"
+    ],
+    "player": "A bad file from a mate gives a notice like \"Ctor is not a constructor\" instead of \"That file is not a Citybloom map\". One whose climate is an odd word such as \"constructor\" is accepted as playable, but founding a city on it throws in the sim. Heights are not limited either: 44 km cliffs are \"playable\".",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor/hostile.ts (headless; the two import screens show err.message as the notice)",
+    "evidence": "\"JSON null -> says: Cannot read properties of null (reading 'format')\"; \"unknown typed array tag -> says: Ctor is not a constructor\"; \"odd byte count heights -> says: byte length of Int16Array should be a multiple of 2\"; \"climate constructor -> opened; playable true ... city: TypeError: Cannot read properties of undefined (reading '1') at calendarMean\"; \"heights off the scale -> opened; playable true; highest 44569\".",
+    "cause": "validMap tests o.climate in CLIMATES, which is true for names every object inherits (constructor, toString, __proto__), and it never looks at the heights the deltas add up to. decodeMapFile wraps only the JSON step in its try, so file.format on null and errors from decodeValue reach the player as they are.",
+    "fix": "Use Object.hasOwn(CLIMATES, o.climate). Refuse heights outside MAP_MIN_HEIGHT to MAP_MAX_HEIGHT after unpacking. Put file.format and decodeValue inside a try that throws the \"damaged\" message. Maps written by the editor are already within those heights (packHeights clamps), so none would be refused."
+   }
+  ],
+  "covered": "Read closely: world/terraform.ts, actions/terraform.ts, actions/mapEdit.ts, terrain/customMap.ts, terrain.ts, generate.ts, the terraform and editor parts of history.ts and sim.ts, maps.ts, client/editor.ts, terrainTool, mapTool, beachTool, Editor.tsx, Maps.tsx and NewCity.tsx.\n\nTried and found sound:\n- Random terraforming over two real towns (Town20k and Ashton): 200 strokes and about 1,000 passes each, with all four modes and every brush size, close to buildings and roads. No building or civic building moved or was lost, no road surface moved, no ground became wet, and the lots matched a fresh look (one lot in Town20k differed; not chased).\n- Speed: a 64-point stroke across the whole map with the biggest brush took under 0.4 s on the 21k city.\n- 72 generated maps (12 seeds on each of six lands) all pass the playability check, with a railway.\n- Odd maps with a mayor playing for 6 to 10 game months: all ground at 0.95 m, a desert with no river, and islands filled in. All grew, kept the invariants and reloaded to the same hash. On a half-disc island with sea all round nothing broke, but the scripted mayor's street grid didn't fit, so nobody moved in.\n- A cut-off .citymap, a highway or railway put 1e9 m away, an empty or million-letter name and a million-letter seed were all handled.\n- A sea painted along the west edge: the regional highway stays drawn on the water's surface.\n- Beaches under raised ground and undo over things built since were read, not run, and look handled.",
+  "notCovered": "- The run on an all-290 m plateau didn't finish in its time.\n- Terraforming in a room with two players was not tried.\n- WebKit and Safari were not tried: tablet and phone touches were Chromium's, and the pen events were synthetic.\n- Not proved: terraforming while a flood or battle is under way, and a quick mouse flick ending short on a slow page (moves are skipped while a pass is being answered).\n- For the districts and zoning hunters: ZoneTool and DistrictTool also have no pointerCancel, so the first finger of a pinch leaves one dab of paint. I read that in the code and did not run it.\n- All probe scripts are in /tmp/claude-0/s/387275475300/scratchpad/probes/terrain-editor/. The browser ones need no arguments, except floating-trees.mjs, which takes its camera list. When all agents are running, the browser queue can take over ten minutes."
+ }
+}

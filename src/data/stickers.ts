@@ -24,6 +24,7 @@ export type StickerPageId =
   | 'weather'
   | 'disasters'
   | 'trade'
+  | 'zoo'
   | 'war'
   | 'friends'
   | 'making'
@@ -47,6 +48,7 @@ export const STICKER_PAGES: readonly StickerPage[] = [
   { id: 'weather', name: 'Weather', line: 'Whatever falls out of the sky.', colour: '#2b7596' },
   { id: 'disasters', name: 'Disasters', line: 'It was like that when we got here.', colour: '#a1402c' },
   { id: 'trade', name: 'Trade', line: 'Things in, things out, people through.', colour: '#1f7670' },
+  { id: 'zoo', name: 'Zoo', line: 'Everybody here has a name and a favourite snack.', colour: '#8a5a1e' },
   { id: 'war', name: 'War', line: 'For cities founded with rival neighbours.', colour: '#5f6a36' },
   { id: 'friends', name: 'Friends', line: 'Better with someone to blame.', colour: '#7650ac' },
   { id: 'making', name: 'Making', line: 'Made by you, not by the game.', colour: '#a85512' },
@@ -106,8 +108,10 @@ export const STICKER_FACTS = [
   'beach',
   'islanders',
   'desertFolk',
-  // The zoo: kinds of animal in open enclosures.
+  // The zoo: kinds of animal in open enclosures, visitors a day, and stars with a name somebody chose.
   'zooKinds',
+  'zooGuests',
+  'zooNamed',
 ] as const;
 export type StickerFact = (typeof STICKER_FACTS)[number];
 
@@ -130,6 +134,8 @@ export const PAGE_COUNTS = [
   'challenges',
   'followed',
   'papers',
+  'ducks',
+  'saucers',
 ] as const;
 export type PageCount = (typeof PAGE_COUNTS)[number];
 
@@ -434,6 +440,13 @@ export const ALL_STICKERS: readonly StickerDef[] = [
     blurb: 'Build a park beside a meteor’s crater.',
     check: city('craterParks'),
   },
+  {
+    id: 'bigBreakfast',
+    page: 'disasters',
+    name: 'Mind the duck',
+    blurb: 'See a giant duck through its breakfast, and off again.',
+    check: page('ducks'),
+  },
   // Trade.
   old('touristTrap'),
   {
@@ -465,10 +478,47 @@ export const ALL_STICKERS: readonly StickerDef[] = [
     check: city('diggings'),
   },
   {
-    id: 'wholeArk',
+    id: 'foreignExchange',
     page: 'trade',
+    name: 'Foreign exchange',
+    blurb: 'See off a flying saucer: some things go, some things come back.',
+    check: page('saucers'),
+  },
+  // The zoo.
+  {
+    id: 'openDay',
+    page: 'zoo',
+    name: 'Open day',
+    blurb: 'Your zoo has its first visitors. One has dropped an ice cream.',
+    check: city('zooGuests'),
+  },
+  {
+    id: 'headKeeper',
+    page: 'zoo',
+    name: 'Head keeper',
+    blurb: 'Three kinds of animal, all fed, brushed and told they are lovely.',
+    check: city('zooKinds', 3),
+  },
+  {
+    id: 'answersToBiscuit',
+    page: 'zoo',
+    name: 'Answers to Biscuit',
+    blurb: 'You gave the star of an enclosure a new name.',
+    check: city('zooNamed'),
+  },
+  {
+    id: 'formAQueue',
+    page: 'zoo',
+    name: 'Form a queue',
+    blurb: '500 people a day come to see your animals. The penguins are used to it.',
+    check: city('zooGuests', 500),
+  },
+  {
+    id: 'wholeArk',
+    page: 'zoo',
     name: 'The whole ark',
     blurb: 'A zoo with all twelve kinds of animal.',
+    shiny: true,
     check: city('zooKinds', 12),
   },
   // War.

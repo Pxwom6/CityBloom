@@ -47,6 +47,7 @@ import { twoDistricts } from './trafficTown';
 import { addUnit, friendTakesPlace, rivals, treaty, warCity } from './war/economyHelpers';
 import { islandTown } from './waterTown';
 import { addPiece, layZoo, zooTurn } from './zooTown';
+import { zooSite } from '../scripts/lib/zooSite';
 import { ANIMALS, zooId } from '../src/data/zoo';
 
 const load = (file: string): Sim => {
@@ -551,12 +552,23 @@ describe('every sticker of the city’s can be won', () => {
     buildTown(sim, { length: 420, streets: 2 });
     layZoo(sim, ANIMALS.slice(0, 11));
     zooTurn(sim);
-    expect(see(sim).zooKinds).toBe(11);
+    expect(see(sim)).toMatchObject({ zooKinds: 11, zooNamed: 0 });
+    expect(won(sim)).toEqual(expect.arrayContaining(['openDay', 'headKeeper']));
     expect(won(sim)).not.toContain('wholeArk');
-    addPiece(sim, zooId(ANIMALS[11]!));
+    const last = addPiece(sim, zooId(ANIMALS[11]!));
     zooTurn(sim);
-    expect(see(sim).zooKinds).toBe(12);
-    expect(won(sim)).toContain('wholeArk');
+    sim.dispatch({ type: 'zooPen', civic: last, name: 'Biscuit' });
+    expect(see(sim)).toMatchObject({ zooKinds: 12, zooNamed: 1 });
+    expect(won(sim)).toEqual(expect.arrayContaining(['wholeArk', 'answersToBiscuit']));
+    expect(won(sim)).not.toContain('formAQueue');
+  });
+
+  it('a zoo in a town with enough people to queue for it', () => {
+    const sim = rich(load('Saves/Town20k.citybloom'));
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    layZoo(sim, ANIMALS, { keepers: 3, stalls: 3, gate: zooSite(sim, 100, 144)! });
+    for (let k = 0; k < 48 && see(sim).zooGuests < 500; k++) sim.advance(TICKS_PER_HOUR);
+    expect(won(sim)).toContain('formAQueue');
   });
 
   it('and between them, those towns have won every one that this build has', () => {

@@ -17,6 +17,7 @@ import { repairFestivals } from './systems/festivals';
 import { repairStars, repairZoo } from './systems/zoo';
 import { repairPaints } from './systems/districts';
 import { repairShore } from './systems/waterLeisure';
+import { repairSilly } from './systems/silly';
 import type { Personality } from '../data/war';
 
 /** Bump when the saved state shape changes, and add a migration from the previous version. */
@@ -423,6 +424,7 @@ function repairState(state: SimState): void {
     else delete state.zoo;
   }
   repairStars(state);
+  repairSilly(state);
   // A paint there isn't (one of a later version's, say) is dropped too: that place is as it was built.
   repairPaints(state);
 }

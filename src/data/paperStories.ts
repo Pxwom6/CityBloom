@@ -952,6 +952,75 @@ tell('disaster', 'meteor', [
   'Something falls out of the sky',
   'It came down by {street} and has left a hole that wasn’t there before. Scientists are interested. The owner of the garden is interested in the scientists filling it in.',
 ]);
+// A flying saucer, and a giant duck (`sillyWords.ts` has what is said on screen).
+tell(
+  'disaster',
+  'ufo lit',
+  [
+    'Visitors from further off than usual',
+    'They came down over {street} one evening, looked at everything, bought nothing and left a very tidy pattern in a field. {town} is already selling postcards of it.',
+  ],
+  [
+    'Shed sets off without owner',
+    'It went up in a green light near {street} and came down somewhere else, with the spade still in it. Its owner would like to thank whoever oiled the hinges.',
+  ],
+  [
+    'Car found on roof',
+    'It was parked quite legally on {street} until the evening of the lights. The roof’s owner has been advised that it cannot be given a ticket up there.',
+  ],
+);
+tell('disaster', 'ufo painted', [
+  'House returned in the wrong colour',
+  'The family near {street} waved it off, and then waved it back. They had been meaning to paint it for years, they say, though possibly not like that.',
+]);
+tell('disaster', 'ufo gone', [
+  'House missing, family fine',
+  'It was last seen from {street}, going straight up. The family had stepped out to look and are staying with friends. The insurers have asked for a better drawing.',
+]);
+tell(
+  'disaster',
+  'ufo dark',
+  [
+    '{town} pretends to be out',
+    'Every light in {town} was put out. The thing over {street} had a look, sighed and went home. The trick had only ever been tried on carol singers.',
+  ],
+  [
+    'Nothing to see here, says {town}, in the dark',
+    'It worked. Whatever was up there drew one small circle in a field and left. A number of people on {street} have still not found their other shoe.',
+  ],
+);
+tell(
+  'disaster',
+  'duck',
+  [
+    'Large bird',
+    'That was the whole of the first report, from {street}. The second said that it was yellow. The third was mostly squeaking.',
+  ],
+  [
+    'Footprints: a guide',
+    'If it is a metre long, it was a dog and you are standing too close. If it has a bench in it, it was the duck. Most of those are around {street}.',
+  ],
+);
+tell('disaster', 'duck squashed', [
+  'Duck sorry, say neighbours',
+  '{Fallen} went flat near {street} while everybody was outside waving. The duck is said to have looked round twice. Crews are at work, and the lots will be built on again.',
+]);
+tell('disaster', 'duck neat', [
+  'Duck minds its feet',
+  'It crossed {town} from one side to the other and trod on nobody’s house. People on {street} have asked whether it could come back and explain how to the lorries.',
+]);
+tell('disaster', 'duck bread', [
+  'Bakers save the day, and most of {street}',
+  'The bread went out, the duck went after it, and that was that. The bakers of {town} say they have never been thanked like this for yesterday’s loaves.',
+]);
+tell('disaster', 'duck afloat', [
+  'New arrival on the water',
+  'It is yellow, taller than the town hall would be, and has not stopped smiling. Boats have been asked to go round. People from {hood} have brought it a sandwich.',
+]);
+tell('disaster', 'duck egg', [
+  'Egg',
+  'It was there in the morning, beside the footprints. Nobody in {town} has a pan the size, and nobody on {street} wants to be the one to knock.',
+]);
 tell(
   'fire',
   'out',

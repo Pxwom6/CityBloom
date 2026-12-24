@@ -87,4 +87,10 @@ over them; and the visitors on the paths while it is open.
 - A swap costs what the new animals do less what the old ones would refund; undo gives the old ones back, name and all.
 - In a shared city, whoever may only build can add pieces and name stars; changing who lives in an enclosure somebody else built
   needs the right to bulldoze.
-- One sticker, "The whole ark" (all twelve kinds), on the Trade page: the only page with room for one.
+- A page of its own in the sticker book, with five on it (the other pages are full at six): the first visitors, three
+  kinds, a star given a name, 500 visitors a day, and all twelve kinds, gold-edged.
+- An enclosure takes no model of a player's own: its animals walk round what is in it. The gate, the keeper's house and the
+  stall do. "Make it mine" on an enclosure opens a copy in the builder, as a landmark.
+- The gate says ZOO on both sides: half of all gates are first seen from inside, because the camera looks north.
+- New buildings with no model before them may have on the skyline what one their size had (`FIRST_OF_THEIR_KIND` in
+  `scripts/lib/designPipeline.ts`).

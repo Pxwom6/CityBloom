@@ -2044,18 +2044,17 @@ export const cheeseWedge = piece({
   },
   build(o, m) {
     const x0 = o.tip / 2;
-    const run = o.l * Math.SQRT1_2;
     const R = o.l + o.tip * Math.SQRT1_2;
     const deep = R - x0;
     const z0 = -deep / 2;
     const back = arc(R, 0.5, 1.5, 5, 0, z0 - x0);
-    const line: P2[] = [[-x0, z0], [x0, z0], ...back];
     const rim = 0.45;
     const inside = back.map(([x, z]) => [x * (1 - rim / R), z0 - x0 + (z - z0 + x0) * (1 - rim / R)] as P2);
-    // The far end of each cut face is an end of the rind.
-    const far = (p: P2) => p[1] > z0 + run - 0.01;
+    // The cheese ends where its rind begins: the far end of each cut face is an end of the rind.
+    const line: P2[] = [[-x0, z0], [x0, z0], ...inside];
+    const far = Math.min(...inside.map((p) => p[1])) - 0.01;
     m.part(o.skin === 'wall_alt' ? 'wall_alt' : 'wall', o.skin, (t) =>
-      prismY(t, line, 0, o.h, { skip: (a, b) => far(a) && far(b) }),
+      prismY(t, line, 0, o.h, { open: 'start', skip: (a, b) => a[1] > far && b[1] > far }),
     );
     m.part('rind', o.rind, (t) =>
       prismY(t, [...back, ...inside.reverse()], 0, o.h + 0.16, { open: 'start' }),

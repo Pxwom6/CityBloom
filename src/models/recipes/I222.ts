@@ -33,7 +33,7 @@ const recipe: Recipe = {
       o: { r: 2.5, n: 5, wide: 5.75, first: 3.75, step: 3.25, out: 3.75, turn: 0.8, from: 2.6 },
     },
     { p: 'tow_glass_dome', at: [0, 17.1, -4.5], o: { r: 2.5, h: 2.5, drum: 0.5, sides: 8, finial: 'none' } },
-    { p: 'door', at: [0, 0.05, -6.85], o: { w: 2, h: 2.75, leaves: 2, glass: 'full' } },
+    { p: 'door', at: [0, 0.05, -7], o: { w: 2, h: 2.75, leaves: 2, glass: 'full' } },
     { p: 'ground', at: [0, 0, -11.5], o: { w: 3, d: 9, of: 'paving', layer: 1 } },
     {
       p: 'work_crops',

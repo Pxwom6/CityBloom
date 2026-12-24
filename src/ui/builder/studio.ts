@@ -5,7 +5,7 @@ import { useOf } from '../../builder/place';
 import { plainName } from '../../builder/named';
 import { readText, recipeText } from '../../builder/text';
 import { BuilderSession } from '../../builder/session';
-import { boxOf, forgetShapes, shapeOf, type Ray } from '../../builder/shapes';
+import { boxOf, forgetShapes, pieceOf, shapeOf, type Ray } from '../../builder/shapes';
 import { onNewPlot } from '../../builder/change';
 import { isBase, withDependants } from '../../builder/site';
 import type { SoundName } from '../../audio/sounds';
@@ -304,8 +304,11 @@ export class Studio {
     if (!s) return;
     this.draw();
     if (s.carrying) return;
+    // One put on by a tap may have gone to a wall that looks away: the view comes round to it.
+    const put = s.landed >= 0 && s.landed === s.i ? s.recipe.pieces[s.landed] : undefined;
     s.landed = -1;
     this.view?.keepInView(s.recipe.pieces);
+    if (put && pieceOf(put).sits === 'wall') this.view?.seeWall(put.turn ?? 0);
     if (s.said && s.said.n !== this.said) {
       this.said = s.said.n;
       this.tell(s.said.text);

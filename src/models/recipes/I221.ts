@@ -37,10 +37,10 @@ const recipe: Recipe = {
     { p: 'window', at: [-10, 1.25, -1.75], turn: 2, o: { w: 2.5, h: 2, frame: 'deep' }, row: [4, 3] },
 
     // The screen, and what stands behind it.
-    { p: 'block', at: [0, 0, 5.75], o: { w: 21, d: 2.5, h: 5 } },
+    { p: 'block', at: [0, 0, 5.9], o: { w: 21, d: 2.25, h: 5 } },
     { p: 'tech_laptop_lid', at: [0, 5, 5], o: { w: 21, h: 11, lean: 1.75, thick: 0.9 } },
-    { p: 'roll_door', at: [5, 0.05, 7], turn: 4, o: { w: 4, h: 3.75, ribs: 5 } },
-    { p: 'window', at: [-3.5, 1.5, 7], turn: 4, o: { w: 2.5, h: 2, frame: 'deep' }, row: [3, 3.5] },
+    { p: 'roll_door', at: [5, 0.05, 7.05], turn: 4, o: { w: 4, h: 3.75, ribs: 5 } },
+    { p: 'window', at: [-3.5, 1.5, 7.05], turn: 4, o: { w: 2.5, h: 2, frame: 'deep' }, row: [3, 3.5] },
     { p: 'crates', at: [-9.5, 0, 9.5], o: { n: 3, size: 1.1, skin: 'metal' } },
   ],
 };

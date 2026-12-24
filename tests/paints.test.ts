@@ -274,6 +274,20 @@ describe('painting a town', () => {
     expect(log.worn).toEqual([['autumn']]);
   });
 
+  it('lets go of what was made ready for a trial taken off before a block of it was done', () => {
+    const { p, log } = town();
+    p.update(eye);
+    p.trial = { paint: 'neon' };
+    // (A phone: no more than a building's look fits in a frame.)
+    p.frameMs = -1;
+    p.update(eye);
+    expect([p.busy, log.done.length, log.worn.length]).toEqual([true, 0, 0]);
+    p.trial = null;
+    p.update(eye);
+    expect([p.busy, log.done.length]).toEqual([false, 0]);
+    expect(log.worn).toEqual([[null]]);
+  });
+
   it('gives a district its own, “as built” too, and a trial shows on this page until it is kept or dropped', () => {
     const { w, p, wears, log } = town();
     w.districts.set(1, { id: 1, name: 'Harbour', color: 0, policies: [], paint: 'built' });

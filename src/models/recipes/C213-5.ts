@@ -38,6 +38,7 @@ const recipe: Recipe = {
         glass: 'shop_glass',
         skin: 'wall_alt',
         lip: 0.75,
+        lipOut: 0.5,
         lipSkin: 'accent',
         piers: 'trim',
       },

@@ -133,6 +133,24 @@ export function checksum(sim: Sim): string {
     m.int(s.zoo.tickets);
     m.num(s.zoo.glad);
   }
+  // A flying saucer or a giant duck, only once one has been seen: where it is up to, and what it left.
+  const y = s.silly;
+  if (y) {
+    m.int(y.coming?.at ?? -1);
+    m.int(y.dark ?? -1);
+    for (const b of y.bread ?? []) m.num(b.x + b.z * 3);
+    for (const k of y.marks) {
+      m.int(k.from);
+      m.num(k.x + k.z * 3);
+    }
+    for (const d of s.disasters)
+      if (d.visit) {
+        m.str(d.visit.act);
+        m.int(d.visit.until);
+        for (const v of d.visit.way) m.num(v);
+        m.int(d.visit.steps ?? d.visit.wants?.length ?? 0);
+      }
+  }
   // War (M34), only where it's on: a peaceful city's checksum is as before.
   const w = s.war;
   if (w) {

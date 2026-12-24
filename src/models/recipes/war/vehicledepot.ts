@@ -48,7 +48,7 @@ const recipe: Recipe = {
     ...bay(0, 2),
     ...bay(9, 3),
     ...bay(18, 4),
-    { p: 'pier', at: [0, 0, -6], o: { w: 1, h: 6, out: 0.35, skin: 'wall_alt' }, row: [6, 9] },
+    { p: 'pier', at: [0, 0, -6], o: { w: 1, h: 6, out: 0.4, skin: 'wall_alt' }, row: [6, 9] },
     { p: 'war_spanner', at: [0, 8.4, 2.25], o: { l: 38, thick: 1.25 } },
     {
       p: 'window',

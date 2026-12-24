@@ -63,6 +63,8 @@ import {
   IconTornado,
   IconWaves,
   IconMeteor,
+  IconSaucer,
+  IconDuck,
   IconLandmark,
   IconCrate,
   IconOneWay,
@@ -752,9 +754,7 @@ export function Toolbar() {
             }}
             tip={{
               title: 'Disasters',
-              lines: [
-                'Set off an earthquake, tornado, flood or meteor strike, or switch random disasters off.',
-              ],
+              lines: ['Set off anything from an earthquake to a giant duck, or switch random disasters off.'],
             }}
           >
             <IconAlert />
@@ -1152,7 +1152,14 @@ export function ToolQuestionCard() {
   );
 }
 
-const DISASTER_ICONS = { earthquake: IconQuake, tornado: IconTornado, flood: IconWaves, meteor: IconMeteor };
+const DISASTER_ICONS = {
+  earthquake: IconQuake,
+  tornado: IconTornado,
+  flood: IconWaves,
+  meteor: IconMeteor,
+  ufo: IconSaucer,
+  duck: IconDuck,
+};
 
 /** Pick a disaster to aim, and switch random disasters on or off. */
 function DisastersMenu({ onClose }: { onClose: () => void }) {

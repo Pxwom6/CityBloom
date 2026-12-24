@@ -29,6 +29,7 @@ import type { WarState } from './systems/war';
 import type { Festivals } from './systems/festivals';
 import type { ZooState } from './systems/zoo';
 import type { ShoreState } from './systems/waterLeisure';
+import type { Silly } from './systems/silly';
 
 export type { Difficulty };
 
@@ -208,6 +209,11 @@ export interface SimState {
   shore?: ShoreState;
   /** The zoo as it was at the last hour (`systems/zoo.ts`); a city without a zoo gate has no such key. */
   zoo?: ZooState;
+  /**
+   * The flying saucer and the giant duck (docs/plans/silly-disasters.md): one on its way, and what they left.
+   * Made when the first is seen; any other city has no such key.
+   */
+  silly?: Silly;
   /** The paint the whole city wears (`setPaint`, src/data/paints.ts); a city as built has no such key. */
   paint?: PaintId;
 }

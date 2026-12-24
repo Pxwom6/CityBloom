@@ -6,6 +6,7 @@
  *
  * The other features' news (festivals, matches, the water, stickers) is `paperLife.ts`.
  */
+import { isSilly } from '../data/silly';
 import { CIVIC, type CivicDef } from '../data/civic';
 import { CLIMATES, seasonOf, type WeatherKind } from '../data/climate';
 import { MILESTONES } from '../data/progression';
@@ -475,11 +476,36 @@ const spanOf = (d: CivicDef): number => 55 + Math.max(d.w, d.d) * 1.5;
 function trouble(m: MonthNews, add: Add): void {
   const { log, world } = m;
   for (const e of log.of('disasterOver')) {
+    const down = Number(e.info.destroyed) || 0;
+    if (isSilly(String(e.info.kind))) {
+      // The month's best story, whatever else there was; its picture is of what was left behind.
+      const says = Number(e.info.taken) ? ['lit'] : ['dark'];
+      const tags =
+        e.info.kind === 'ufo'
+          ? ['ufo', ...says, ...(Number(e.info.painted) ? ['painted'] : []), ...(down ? ['gone'] : [])]
+          : [
+              'duck',
+              down ? 'squashed' : 'neat',
+              Number(e.info.chute) ? 'egg' : 'afloat',
+              ...(Number(e.info.bread) ? ['bread'] : []),
+            ];
+      add(
+        'disaster',
+        94,
+        { Fallen: capital(some(down, 'building')) },
+        {
+          tags,
+          at: e.at,
+          span: e.info.kind === 'ufo' ? 150 : Number(e.info.chute) ? 70 : 130,
+          tone: down ? 'bad' : 'good',
+        },
+      );
+      continue;
+    }
     const what = { earthquake: 'earthquake', tornado: 'tornado', flood: 'flood', meteor: 'meteor' }[
       String(e.info.kind)
     ];
     if (!what) continue;
-    const down = Number(e.info.destroyed) || 0;
     const hurt = (Number(e.info.damaged) || 0) + (Number(e.info.roads) || 0);
     // (The desert's river come and gone, and nothing broken: `paperLife.ts` tells it.)
     if (what === 'flood' && !down && !hurt && log.of('flashFlood').length) continue;

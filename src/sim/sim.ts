@@ -226,6 +226,7 @@ import {
   type Coverage,
 } from './systems/services';
 import { ignite, incidentsHour, incidentsTick } from './systems/incidents';
+import { layBread, lightsOut } from './systems/silly';
 import { disastersHour, disastersTick, floodedSegments, startDisaster } from './systems/disasters';
 import { progressHour } from './systems/progress';
 import { extractionPerDay, specialisationsHour } from './systems/specialisations';
@@ -392,6 +393,10 @@ export type SimEvent = {
     | 'civicMoved'
     | 'disaster'
     | 'disasterOver'
+    // A silly one is seen on its way (`silly.ts`); a house it trod on, and one that went up and stayed up.
+    | 'sillyComing'
+    | 'squashed'
+    | 'beamed'
     | 'civicDamaged'
     | 'civicRepaired'
     | 'civicDestroyed'
@@ -1815,6 +1820,10 @@ export class Sim {
         if (r.ok && !dryRun) this.disastersDirty = true;
         return r;
       }
+      case 'layBread':
+        return layBread(this, cmd.at, dryRun);
+      case 'lightsOut':
+        return lightsOut(this, cmd.on, dryRun);
       case 'setPolicy': {
         const def = POLICY.get(cmd.id);
         if (!def) return fail('No such policy');
@@ -2830,10 +2839,11 @@ export class Sim {
     const s = this.state;
     const flooded = floodedSegments(this);
     return {
-      active: s.disasters.map((d) => ({ ...d })),
+      active: s.disasters.map((d) => (d.visit ? structuredClone(d) : { ...d })),
       damaged: [...s.roadDamage.keys()].sort((a, b) => a - b),
       flooded: [...flooded].sort((a, b) => a - b),
       craters: s.craters.map((c) => ({ ...c })),
+      ...(s.silly ? { silly: structuredClone(s.silly) } : {}),
     };
   }
 

@@ -28,7 +28,6 @@ import {
   around,
   laidOut,
   mat,
-  ring,
   cloth,
   lamp,
   bird,

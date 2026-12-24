@@ -744,7 +744,7 @@ export const slip = piece({
         says: ['Wheeeee.', 'We did put a sign up. It slid off.'],
       },
       () => {
-        m.part('ice', (t) => splat(t, 0, 0.008, 0, o.r, 4), { gloss: 1, crease: 0, casts: false });
+        m.part('screen', (t) => splat(t, 0, 0.008, 0, o.r, 4), { gloss: 1, crease: 0, casts: false });
       },
     );
     m.part(
@@ -845,7 +845,7 @@ const room: RoomRecipe = {
   paint: {
     floor: 'powder',
     floor2: 'snow',
-    wall: 'ice',
+    wall: 'powder',
     wall2: 'blue',
     trim: 'snow',
     one: 'blue',

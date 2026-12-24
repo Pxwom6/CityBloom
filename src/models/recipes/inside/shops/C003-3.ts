@@ -160,7 +160,7 @@ export const beat = piece({
       () => {
         m.move({ k: 'flicker', at: [0, -o.drop, 0], by: 0.07, rate: 1.1 }, () => {
           m.part('tomato', (t) => board(t, heart(o.s, 0, -o.drop), -0.16, 0.32, 0.11), {
-            glow: 0.8,
+            glow: 0.3,
             gloss: 1,
             casts: false,
           });
@@ -898,8 +898,8 @@ const room: RoomRecipe = {
   floor: 'carpet',
   paper: 'plain',
   paint: {
-    floor: 'cream2',
-    floor2: 'cream2',
+    floor: 'crema',
+    floor2: 'crema',
     wall: 'apricot',
     wall2: 'ginger',
     trim: 'coral',

@@ -857,7 +857,7 @@ export const jigsaw = piece({
   params: { n: count('Across', 5, 2, 9), k: count('Deep', 3, 2, 7), s: size('Each', 1.05, 0.5, 1.6, 0.05) },
   build(o, m) {
     const { n, k, s } = o;
-    const cs = ['sky', 'butter', 'icing', 'mintice'];
+    const cs = ['periwinkle', 'marigold', 'salmon', 'lettuce'];
     const lost = Math.floor((n * k) / 2) + 2;
     const at = (i: number) => [((i % n) + 0.5 - n / 2) * s, (Math.floor(i / n) + 0.5 - k / 2) * s] as const;
     cs.forEach((c, q) =>

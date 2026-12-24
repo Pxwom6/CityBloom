@@ -48,7 +48,7 @@ worked out once a game hour).
 - Who could come: 160 from outside and 7 % of the residents a day. Visitors on a fine day are
   `reach × draw / (reach + draw)`: a grand zoo in a village fills no faster than a small one, and the other way round.
 - Rain keeps a quarter to a half of them away, a storm most. Snack stalls (one for four enclosures) bring a tenth more.
-- Each pays $5, and $2 at a stall if there are stalls enough. Three in five are from out of town, and count among the city's
+- Each pays $4, and $2 at a stall if there are stalls enough. Three in five are from out of town, and count among the city's
   visitors (`tourism`), so shops and hotels feel them.
 - Homes within 620 m of the gate are happier for it: 7 points at the gate with six kinds, fading with the walk.
 

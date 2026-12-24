@@ -209,6 +209,9 @@ export function FriendMapScreen() {
   const [facts, setFacts] = useState<MapFacts | null>(null);
   // The code being looked for: an answer to an earlier one is dropped.
   const asked = useRef<string | null>(null);
+  // Whether the land found is one they have already, and its being kept: each asked once, however fast the taps.
+  const owned = useRef<Promise<MapInfo | null>>(Promise.resolve(null));
+  const keeping = useRef<Promise<string | null> | null>(null);
   const look = async (input: string) => {
     const code = parseMapCode(input);
     if (!code) return setWhy(mapCodeProblem(input));
@@ -226,10 +229,12 @@ export function FriendMapScreen() {
       asked.current = null;
       return setWhy(LOOK_WORDS[r.why satisfies CodeNo]);
     }
+    keeping.current = null;
+    owned.current = sameLand(r.map);
     setFound({ code, map: r.map });
     setTyped(formatMapCode(code));
     (document.activeElement as HTMLElement | null)?.blur();
-    const own = await sameLand(r.map);
+    const own = await owned.current;
     if (asked.current === code) setSame(own);
   };
   const type = (text: string) => {
@@ -250,19 +255,21 @@ export function FriendMapScreen() {
   }, []);
   const src = useMemo(() => found && customSource(`friend:${found.code}`, found.map), [found]);
   /** The map among the player's own: the one they had, or this one kept now under their name for it. */
-  const keep = async (): Promise<string | null> => {
-    if (same) return same.id;
-    if (kept) return kept;
+  const write = async (): Promise<string | null> => {
+    const own = await owned.current;
+    if (own) return own.id;
     const id = newMapId();
     try {
       await writeMap(id, { ...found!.map, name: name.trim() || FRIENDS_MAP }, true);
     } catch {
+      keeping.current = null;
       game.toast('The map couldn’t be kept in this browser: its storage is full or turned off.', 'bad', 6000);
       return null;
     }
     setKept(id);
     return id;
   };
+  const keep = () => (keeping.current ??= write());
   const play = async () => {
     const id = await keep();
     if (!id) return;

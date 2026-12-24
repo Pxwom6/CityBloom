@@ -36,7 +36,9 @@ bytes or it is thrown away.
 - **No words.** The map's name stays with its maker; whoever gets it names it. One more thing is typed by a player: the
   seed (the "Map code" on the new-city screen), which the scenery past the map's edge, the wind and the ground water
   come from. It is **sealed**: the generator only ever uses it hashed, so what travels is the hash part way through
-  (`sealSeed`, 32 bytes, `src/sim/rng.ts`), which gives the same land to the bit and can't be read back. Without
+  (`sealSeed`, 32 bytes, `src/sim/rng.ts`), which gives the same land to the bit. Nobody reads it by
+  looking, on the relay or in a save; it is a plain fast hash, though, so somebody who set a program to guessing could
+  find a short word (never the map's name, which isn't sent at all). Without
   this a mate would get either the maker's words or a river that stops at the edge of the map.
 - **Untrusted at every hop.** The relay looks at a glance: size, mark, land and climate it knows, entries on the map.
   The page unpacks with a fixed limit (a "bomb" can't grow), checks the sum, every height within the game's limits,
@@ -82,7 +84,8 @@ Nothing about a player is kept: the device's token and the address only as today
 is thrown away each day (as the submissions desk does).
 
 The owner sees the list in the owner area's Maps tab, with a picture, and can take one down: its code stops and the
-same map can't be shared again.
+same map can never be shared again (its two small rows, without the ground, are kept for good). A map changed by one brush
+stroke is another map, and would have to be taken down too.
 
 ## 4. The screens
 - **Share this map** (`src/ui/MapCodes.tsx`, screen `shareMap`): from a map's card in Create → Map editor and from the editor's bar.
@@ -101,3 +104,16 @@ same map can't be shared again.
 - **A code has no first letter of its own**: eight characters already tell it from a room's six.
 - **No picture of the map on the relay, no count of plays**: neither is needed, and a count is a row written each look.
 - **Sharing from a phone** works for maps kept there, though the editor itself needs a bigger screen.
+
+## 6. For whoever works on this next
+- **Code:** the wire `relay/mapWire.ts`, the shelf `relay/mapShelf.ts` + `mapShelfHttp.ts` (limits in `SHELF_LIMITS`), `MapsObject` in
+  `relay/worker.ts`; the page's side `src/client/mapPack.ts` (pack, unpack, `landHash`), `mapCodes.ts` (asking the relay, the words for
+  each no), `mapDoor.ts` (how a screen is opened with a map or a code); the screens `src/ui/MapCodes.tsx`, their looks
+  `src/ui/styles/menus/mapshare.css`; the owner's tab `src/owner/OwnerMaps.tsx`.
+- **Changing the packing** needs a new version number in the head: a map shared before keeps the old one for up to 60 days.
+- **Tests:** `relay/tests/mapShelf.test.ts` (caps, floods, garbage, running out, a full shelf, the owner), `tests/mapPack.test.ts` (every land,
+  damaged and hostile maps, the seal), `tests/mapCodes.test.ts` (the page's side against the shelf itself), `e2e/map-codes.spec.ts`
+  (two players through the screens; its pictures go to `test-results/map-codes`). Test API `landHash()`: the land a page has, and
+  the scenery past its edges.
+- **Pictures:** `npm run build:test`, a relay (`npm run relay`), then `node scripts/dev/mapcodeshot.mjs <out>`: every screen on a laptop
+  and on phones both ways up.

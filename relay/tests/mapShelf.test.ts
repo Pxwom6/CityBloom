@@ -191,6 +191,23 @@ describe('the shelf of shared maps', () => {
       expect(sql.exec(`SELECT * FROM ${t}`).toArray(), t).toEqual([]);
   });
 
+  it('never lets a map the owner took down come back, and keeps nothing of its ground', async () => {
+    const { shelf, sql } = await shelfAt();
+    const r = await shelf.share({ token: tokenOf(1), map: packed(0) }, HOME, T);
+    if (!r.ok) throw new Error(r.kind);
+    expect(shelf.remove(r.code, T)).toBe(true);
+    expect(sql.exec('SELECT * FROM lands').toArray()).toEqual([]);
+    const years = T + 1000 * DAY;
+    // Nothing is left to look after, so the daily sweep stops until another map is shared.
+    expect(shelf.sweep(T + DAY)).toBe(false);
+    expect(shelf.sweep(years)).toBe(false);
+    expect(shelf.look(r.code, HOME, years)).toEqual({ ok: false, kind: 'gone' });
+    expect(await shelf.share({ token: tokenOf(2), map: packed(0) }, HOME, years)).toEqual({
+      ok: false,
+      kind: 'gone',
+    });
+  });
+
   it('gives a map shared again another 60 days only once it has under 30 left', async () => {
     const { shelf } = await shelfAt();
     const map = { token: tokenOf(1), map: packed(0) };

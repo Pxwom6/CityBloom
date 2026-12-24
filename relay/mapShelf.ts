@@ -223,7 +223,8 @@ export class MapShelf extends LazyTables {
     this.clean(Math.floor(now / DAY_MS));
     const tell = this.limits.tellDays * DAY_MS;
     for (const { code, hash, until } of this.read<Row>(
-      'SELECT code, hash, until FROM maps WHERE until <= ?',
+      // (One the owner took down keeps its two small rows for good, or it could come back.)
+      'SELECT code, hash, until FROM maps WHERE until <= ? AND gone = 0',
       now,
     )) {
       if (this.read('SELECT code FROM lands WHERE code = ?', code).length)
@@ -232,8 +233,8 @@ export class MapShelf extends LazyTables {
       this.write('DELETE FROM hashes WHERE hash = ?', hash);
       this.write('DELETE FROM maps WHERE code = ?', code);
     }
-    const left = (table: string) => this.read(`SELECT 1 FROM ${table} LIMIT 1`).length > 0;
-    return left('maps') || left('rates');
+    const left = (rows: string) => this.read(`SELECT 1 FROM ${rows} LIMIT 1`).length > 0;
+    return left('maps WHERE gone = 0') || left('rates');
   }
 
   /** When the sweep should next look: early in the next UTC day. */
@@ -274,7 +275,7 @@ export class MapShelf extends LazyTables {
     return this.read<{ data: string }>('SELECT data FROM lands WHERE code = ?', code)[0]?.data ?? null;
   }
 
-  /** Take a map down: its ground goes at once, its code says so, and the same land can't be shared again. */
+  /** Take a map down: its ground goes at once, its code says so, and the same land can't be shared again, ever. */
   remove(code: string, now: number): boolean {
     if (!this.row(code)) return false;
     this.write(

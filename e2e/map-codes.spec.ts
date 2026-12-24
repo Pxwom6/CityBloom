@@ -14,13 +14,26 @@ closeContextsAfterEach();
 const RELAY = (process.env.E2E_RELAY_URL ?? 'ws://127.0.0.1:8787').replace(/^ws/, 'http');
 const KEY = 'e2e-owner-key-0123456789';
 /** What the maker writes: the map's name, and the seed typed as its land's code. */
-const WORDS = ['Kev', 'Hideout', 'grandma', 'biscuits'];
+const WORDS = ['Kevin', 'Hideout', 'grandma', 'biscuits'];
+const wordsIn = (text: string) => WORDS.filter((w) => text.toLowerCase().includes(w.toLowerCase()));
 const land = (page: Page) => page.evaluate(() => window.__game!.landHash());
 const ready = (page: Page) =>
   page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
 
 const picture = (page: Page, name: string) =>
   page.screenshot({ path: `test-results/map-codes/${name}.png`, animations: 'disabled', scale: 'css' });
+
+/** The city is open, however the page came to it (it may still be on its way there). */
+const playing = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page
+          .evaluate(() => window.__game?.ready === true && window.__game.getShell().mode)
+          .catch(() => 'on its way'),
+      { timeout: 120_000 },
+    )
+    .toBe('play');
 
 async function laptop(browser: Browser): Promise<Page> {
   const ctx = await newContext(browser, {
@@ -74,7 +87,7 @@ test('a map shared from the editor is played on by a friend, on a phone held sid
   maker.on('request', (r) => {
     if (r.url().startsWith(RELAY)) sent.push(`${r.url()} ${r.postData() ?? ''}`);
   });
-  await make(maker, 'grandma biscuits', 'Kev’s Hideout');
+  await make(maker, 'grandma biscuits', 'Kevin’s Hideout');
   const code = await share(maker);
   expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   await expect(maker.getByTestId('mapcode-until')).toContainText(/works until \d+ [A-Z][a-z]+/);
@@ -90,15 +103,16 @@ test('a map shared from the editor is played on by a friend, on a phone held sid
   const posts = sent.filter((s) => s.includes('/maps '));
   expect(posts).toHaveLength(1);
   const body = JSON.parse(posts[0]!.slice(posts[0]!.indexOf('{'))) as { map: string };
-  const all = posts[0]! + Buffer.from(body.map, 'base64').toString('latin1');
-  for (const w of WORDS) expect(all).not.toContain(w);
+  expect(Object.keys(body).sort()).toEqual(['map', 'token']);
+  expect(wordsIn(Buffer.from(body.map, 'base64').toString('latin1'))).toEqual([]);
+  expect(wordsIn(posts[0]!.replace(body.map, ''))).toEqual([]);
   // The maker plays on it.
   await maker.getByTestId('shell-back').click();
   await expect(maker.getByTestId('share-map')).toHaveCount(0);
   await maker.getByTestId('editor-play').click();
   await maker.waitForURL((u) => !u.search.includes('editor'));
   await ready(maker);
-  await expect.poll(() => maker.evaluate(() => window.__game!.getShell().mode)).toBe('play');
+  await playing(maker);
   const theirs = await land(maker);
 
   // The friend, who has never been here: the code typed small, with a space.
@@ -119,11 +133,7 @@ test('a map shared from the editor is played on by a friend, on a phone held sid
   await picture(friend, 'found-side');
   await friend.getByTestId('friendmap-play').tap();
   await friend.waitForURL((u) => !u.search.includes('mapcode'));
-  await expect
-    .poll(() => friend.evaluate(() => window.__game?.ready === true && window.__game.getShell().mode), {
-      timeout: 120_000,
-    })
-    .toBe('play');
+  await playing(friend);
   expect(await land(friend)).toBe(theirs);
   const map = (await friend.evaluate(() => window.__game!.getState())).map;
   expect(map).toMatchObject({ name: 'Moon Bay' });
@@ -132,7 +142,7 @@ test('a map shared from the editor is played on by a friend, on a phone held sid
     () => document.documentElement.outerHTML + JSON.stringify({ ...localStorage }),
   );
   const save = await friend.evaluate(async () => JSON.stringify((await window.__game!.getState()).options));
-  for (const w of WORDS) expect(page + save).not.toContain(w);
+  expect(wordsIn(page + save)).toEqual([]);
   check();
 });
 
@@ -184,11 +194,7 @@ test('from the new-city screen a friend’s map is picked with the rest as it wa
   await page.getByTestId('friendmap-play').click();
   await expect(page.locator('[data-testid^="newmap-m"]')).toHaveCount(1);
   await page.getByTestId('new-start').click();
-  await expect
-    .poll(() => page.evaluate(() => window.__game?.ready === true && window.__game.getShell().mode), {
-      timeout: 120_000,
-    })
-    .toBe('play');
+  await playing(page);
   expect((await page.evaluate(() => window.__game!.getState())).map).toMatchObject({ name: 'Fernish' });
 });
 
@@ -208,11 +214,15 @@ test('a link opens the map upright on a phone; kept, it plays with no internet',
   await nothingCovered(friend, 'a friend’s map, upright');
   await picture(friend, 'found-upright');
   await friend.getByTestId('friendmap-name').fill('Lamp Land');
-  await friend.getByTestId('friendmap-keep').tap();
+  // (Three quick taps keep one map: the next screen would show the others.)
+  await friend.getByTestId('friendmap-keep').evaluate((b: HTMLElement) => {
+    for (let n = 0; n < 3; n++) b.click();
+  });
   await expect(friend.getByTestId('friendmap-keep')).toHaveText('Kept');
   // Passed on from the phone: the same land, so the same code.
   await friend.getByTestId('shell-back').tap();
   await clickMain(friend, 'main-editor', { tap: true });
+  await expect(friend.locator('[data-testid^="maps-share-"]')).toHaveCount(1);
   await friend.locator('[data-testid^="maps-share-"]').tap();
   await expect(friend.getByTestId('mapcode')).toHaveAttribute('data-code', code, { timeout: 60_000 });
   expect(await phoneProblems(friend, '[data-testid=share-map]')).toEqual([]);
@@ -234,15 +244,7 @@ test('a link opens the map upright on a phone; kept, it plays with no internet',
   await friend.locator('[data-testid^="newmap-m"]').tap();
   await expect(friend.getByTestId('new-game')).toContainText('Lamp Land');
   await friend.getByTestId('new-start').tap();
-  await expect
-    .poll(
-      () =>
-        friend
-          .evaluate(() => window.__game?.ready === true && window.__game.getShell().mode)
-          .catch(() => 'on its way'),
-      { timeout: 120_000 },
-    )
-    .toBe('play');
+  await playing(friend);
   expect((await friend.evaluate(() => window.__game!.getState())).map).toMatchObject({ name: 'Lamp Land' });
 });
 
@@ -253,18 +255,19 @@ test('a draft can’t be shared, a code runs out, and the owner can take a map d
   const code = await share(maker);
   await maker.getByTestId('shell-back').click();
   // The sea over the whole start area: nobody could play on it.
-  await maker.evaluate(() =>
-    window.__game!.dispatch({
-      type: 'editMap',
-      brush: 'sea',
-      points: [
-        { x: 0, z: 0 },
-        { x: 0, z: 2048 },
-      ],
-      radius: 300,
-      stroke: 99,
-    }),
-  );
+  const drowned = await maker.evaluate(async () => {
+    const points = [
+      { x: 0, z: 0 },
+      { x: 0, z: 2048 },
+    ];
+    let ok = false;
+    for (let n = 0; n < 30; n++)
+      ok =
+        (await window.__game!.dispatch({ type: 'editMap', brush: 'sea', points, radius: 250, stroke: 99 }))
+          .ok || ok;
+    return ok;
+  });
+  expect(drowned).toBe(true);
   await maker.getByTestId('editor-share').click();
   await expect(maker.getByTestId('mapcode-problem')).toHaveText(/Nobody could play on this map yet/, {
     timeout: 60_000,

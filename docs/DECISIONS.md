@@ -3681,3 +3681,15 @@ All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind l
 - *An online room writes down where time stopped*, three seconds after a pause, and a region what it was told, eight seconds
   after the last word: both are put to sleep at ten. A few rows more an evening, well inside the free plan.
 - *Paying a loan off early still doesn't win Debt free*: the peace golden holds that, and a new rule there would move old cities.
+
+## Maps shared with a code
+- *A short code the relay keeps the map under, not the map as text*: a real map packs to 50 to 70 KB, far too long to paste.
+- *A map lives 60 days on the relay and the maker is told the date*; whoever keeps it has it for good. Looking at one doesn't
+  lengthen its life, which would cost a row written at every look.
+- *At most 100 new maps a day from everybody*, so the shelf can't fill the free plan however hard it is pushed.
+- *The maker's words never travel*: not the map's name, nor the seed they typed, which goes hashed part way (sealed), so that
+  the scenery past the edge stays the same. A program could still guess a short word from it; nobody reads one by looking.
+- *The same land always has the same code*: pressing Share twice, or passing a map on, costs nothing.
+- *Only a map that can be played can be shared*, so nobody is sent one they can't use.
+- *A map the owner takes down can't be shared again.*
+- *Play founds a city at once from a link or Create*; from the new-city screen it goes back there with the rest as it was.

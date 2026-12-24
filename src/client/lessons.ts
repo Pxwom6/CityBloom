@@ -123,7 +123,7 @@ const inBuilder = (target: string): Pick<TutorialStep, 'target' | 'instead'> => 
   instead: [
     {
       when: (g) => g.screen !== 'builder',
-      text: 'Go on in the builder: open Landmarks, then Build your own.',
+      text: 'Go on in the builder: open Tourism and landmarks, then Build your own.',
       target: 'tool-landmark',
     },
   ],
@@ -568,7 +568,7 @@ export const LESSONS: Lesson[] = [
         title: 'Build your own',
         text:
           'Every building here is put together from pieces, and you can put together your own. ' +
-          'Open Landmarks, then Build your own.',
+          'Open Tourism and landmarks, then Build your own.',
         target: 'tool-landmark',
         pick: () => 'place-build',
         done: (g) => saw(g, 'screen:builder'),

@@ -3650,9 +3650,17 @@ version 35; everything new in the state is absent until it is first used, so an 
 All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind later work:
 
 - *What a player builds is a kit recipe, kept as its text*: any building of the game's can be opened and changed, and a
-  city carries a few KB. The usual settings are left out of the text, so a kit piece's own settings never change now.
-- *No save version and no protocol change*: a save's `models` may hold a `recipe` in place of a `glb`, which an older
-  game skips. Rooms and regions don't carry them yet, and show the game's own look.
+  city carries a few KB. Every setting and colour is written out, so what is usual for a piece may move; what a piece
+  makes of the same settings may not (`tests/builder/golden.test.ts`).
+- *No save version*: a save's `models` may hold a `recipe` in place of a `glb`, which an older game skips.
+- *Friends see what a player builds as soon as it stands* (the owner's choice: it is made only of the game's own pieces).
+  Protocol 11 carries the recipe, the page that gets it checks all of it, and no name goes along: friends read one made of
+  the game's own words.
+- *A piece has a colour of its own from the first tap*, with "All like this" beside it for the shared pot, and a paint set
+  paints over both: nobody should have to know what a pot is.
+- *A code to a friend is a building and nothing else*, some 150 letters, by lists that only ever grow. A link shows what is in
+  it and keeps nothing by itself.
+- *Learn's lesson about buildings is the builder's*, and a 3D file is a line at its end.
 - *Names typed for a building never leave the device*, in a save either.
 - *The Workshop is My buildings' second tab, "Bring in a 3D file"*: the builder comes first.
 

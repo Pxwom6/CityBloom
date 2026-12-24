@@ -99,7 +99,7 @@ const SIDE: Record<ArrowWay, string> = { up: 'below', down: 'above', left: 'afte
  * window resized); hidden when the button isn't on screen (folded into a menu on a narrow window), and where
  * it could only stand on another button or on words: the ring round the button says it there (`arrowAt`).
  */
-export function GuidePointer({ testid }: { testid: string }) {
+function GuidePointer({ testid }: { testid: string }) {
   const [at, setAt] = useState<ReturnType<typeof arrowAt>>(null);
   useEffect(() => {
     const place = () => {

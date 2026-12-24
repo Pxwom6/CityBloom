@@ -62,6 +62,26 @@ const played = (page: Page) =>
 /** What is on the plot, by the ids of its pieces. */
 const pieces = async (page: Page) => (await builder(page))!.recipe.pieces.map((u) => u.p);
 
+/**
+ * The last piece put on, where it is on the screen once the view stands still: it glides back for a building that has
+ * grown out of sight, and a finger put where the piece was a moment ago turns the view instead. (A real one sees it move,
+ * and the game stops the view under it.)
+ */
+async function lastPiece(page: Page): Promise<{ x: number; y: number; w: number; h: number }> {
+  const at = async () => {
+    const { x, y, w, h } = (await builder(page))!.pieces.at(-1)!;
+    return { x, y, w, h };
+  };
+  await expect
+    .poll(async () => {
+      const was = await at();
+      await frames(page, 4);
+      return JSON.stringify(await at()) === JSON.stringify(was);
+    })
+    .toBe(true);
+  return at();
+}
+
 /** Save the city, and come back to it from its save. */
 async function reopen(page: Page): Promise<void> {
   expect(await page.evaluate(() => window.__game!.autosaveNow())).toBe(true);
@@ -158,7 +178,7 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await tap('builder-tile-window');
       const at = async () => (await builder(page))!.recipe.pieces.at(-1)!.at;
       const was = await at();
-      const from = (await builder(page))!.pieces.at(-1)!;
+      const from = await lastPiece(page);
       const mid = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
       await f.drag([mid, { x: mid.x - 50, y: mid.y + 4 }]);
       await frames(page, 3);

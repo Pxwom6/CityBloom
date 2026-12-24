@@ -47,7 +47,9 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       };
       const tap = (id: string) => page.getByTestId(id).tap();
       await step('buildOpen');
-      await expect(page.getByTestId('tutorial')).toContainText('Open Landmarks, then Build your own');
+      await expect(page.getByTestId('tutorial')).toContainText(
+        'Open Tourism and landmarks, then Build your own',
+      );
       await tap('tool-build');
       await tap('tool-landmark');
       await tap('place-build');

@@ -5,6 +5,8 @@ import type { ModelData } from '../render/assets/builder';
 import { buildingYaw } from '../render/buildings';
 import type { Mover } from '../render/roadFlow';
 import type { BuildingData, CivicData } from '../sim/protocol';
+import type { Door } from '../models/kit/doors';
+import { doorsAt, type Stood, type StreetDoor } from './doors';
 import { Standing, type Place } from './place';
 import { Solid, type Post, type Wall } from './solid';
 
@@ -13,6 +15,10 @@ export interface CityShapes {
   readonly world: ClientWorld;
   building(b: BuildingData): ModelData;
   civic(c: CivicData): ModelData;
+  /** How a building's design stands on its lot, for its doors (`doors.ts`); null for a generated one. */
+  stood(kind: 'building' | 'civic', id: number): Stood | null;
+  /** Every design's doors, by its name. */
+  readonly doors: Readonly<Record<string, readonly Door[]>>;
   /** A road's (`s12`) or a junction's (`n12`) own triangles, and what stands along a road's pavements. */
   road(key: string): Float32Array | undefined;
   props(seg: number): Float32Array | undefined;
@@ -62,6 +68,8 @@ export interface NearBuilding {
   standing: Standing;
   /** How far its lot reaches from its middle (m). */
   reach: number;
+  /** Its doors, once somebody has asked. */
+  ways?: StreetDoor[];
 }
 
 /**
@@ -103,6 +111,11 @@ export class CityPlace implements Place {
     this.gatherBuildings(x, z);
     this.gatherRoads(x, z);
     this.gatherPosts(x, z);
+  }
+
+  /** A near building's doors as it stands, its front ones first. */
+  doors(b: NearBuilding): StreetDoor[] {
+    return (b.ways ??= doorsAt(this.city.doors, this.city.stood(b.kind, b.id), b.standing));
   }
 
   /** Forget it all (the player has gone back up). */

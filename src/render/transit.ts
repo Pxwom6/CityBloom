@@ -189,6 +189,9 @@ export class TransitRenderer {
     this.stops.instanceMatrix.needsUpdate = true;
     this.tramStops.count = j;
     this.tramStops.instanceMatrix.needsUpdate = true;
+    // Where they stand now: three.js works that out once, and a city with no stops yet had none in view ever after.
+    this.stops.computeBoundingSphere();
+    this.tramStops.computeBoundingSphere();
   }
 
   /** The looks as the buses were painted (the sticker book, City Life). */

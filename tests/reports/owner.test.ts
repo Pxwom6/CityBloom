@@ -64,6 +64,28 @@ describe('copy for Claude Code', () => {
     );
   });
 
+  it('fences the builds, browsers and quality too: a page says what those are', () => {
+    const said = ['Some words', 'and some more', 'still more', 'the last'];
+    const [build = '', browser = '', other = '', quality = ''] = said;
+    const t = groupForClaude(
+      group({
+        builds: [{ build, count: 2 }],
+        browsers: [
+          { browser, count: 2 },
+          { browser: other, count: 1 },
+        ],
+        env: { ...env, quality },
+      }),
+    );
+    // What stands outside every fence is the owner area's own.
+    const outside = t.replace(/```text\n[^]*?\n```/g, '');
+    for (const words of said) {
+      expect(t).toContain(words);
+      expect(outside).not.toContain(words);
+    }
+    expect(outside).toContain('Seen 12 times');
+  });
+
   it('lists written reports’ messages, and for a desync where its replay starts and how to run it', () => {
     const written = groupForClaude(
       group({

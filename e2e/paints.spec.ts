@@ -59,9 +59,12 @@ const look = async (page: Page, at: { x: number; z: number }, distance: number) 
 };
 
 const paint = (page: Page) => page.evaluate(() => window.__game!.getPaint());
-/** Every building in its new colours, and drawn in them. */
+/**
+ * Every building in its new colours, and drawn in them. (A town takes some thirty to ninety frames, however fast they
+ * come: two seconds on a graphics chip, and a minute or more without one.)
+ */
 async function painted(page: Page): Promise<void> {
-  await expect.poll(async () => (await paint(page)).busy, { timeout: 60_000 }).toBe(false);
+  await expect.poll(async () => (await paint(page)).busy, { timeout: 180_000 }).toBe(false);
   await frames(page, 8);
 }
 
@@ -95,8 +98,29 @@ const changed = (page: Page, a: string, b: string): Promise<number> =>
     [a, b],
   );
 
-test('a paint for the city and another for a district, by mouse and keys', async ({ page }) => {
+test('a paused city is painted at full pace, though it rests again once it is done', async ({ page }) => {
   test.setTimeout(420_000);
+  const errs = watchErrors(page);
+  await page.addInitScript(() => localStorage.setItem('citybloom.idle', 'on'));
+  await town(page);
+  const limit = () => page.evaluate(() => window.__game!.frameLimit());
+  await expect.poll(limit, { timeout: 60_000 }).toBe(10);
+  const painting = await page.evaluate(async () => {
+    const g = window.__game!;
+    g.tryPaint('seaside');
+    const until = performance.now() + 60_000;
+    while (!g.getPaint().busy && performance.now() < until) await new Promise(requestAnimationFrame);
+    return { busy: g.getPaint().busy, limit: g.frameLimit() };
+  });
+  expect(painting.busy).toBe(true);
+  expect(painting.limit).not.toBe(10);
+  await painted(page);
+  await expect.poll(limit, { timeout: 60_000 }).toBe(10);
+  errs.check();
+});
+
+test('a paint for the city and another for a district, by mouse and keys', async ({ page }) => {
+  test.setTimeout(900_000);
   const errs = watchErrors(page);
   const at = await town(page);
   const clip = { x: 460, y: 120, width: 640, height: 520 };
@@ -104,7 +128,7 @@ test('a paint for the city and another for a district, by mouse and keys', async
   await page.getByTestId('open-city').click();
   await page.getByTestId('city-tab-paint').click();
   await expect(page.locator('.paint-card')).toHaveCount(9);
-  await expect(page.locator('.paint-picture img')).toHaveCount(9, { timeout: 60_000 });
+  await expect(page.locator('.paint-picture img')).toHaveCount(9, { timeout: 240_000 });
   await expect(page.getByTestId('paint-built')).toHaveAttribute('aria-checked', 'true');
   expect(await auditButtons(page, 'the paints')).toEqual([]);
   expect(await auditText(page, 'the paints', '[data-testid=city-panel]')).toEqual([]);
@@ -200,7 +224,7 @@ test('a paint for the city and another for a district, by mouse and keys', async
 });
 
 test('a city with no district yet is shown how to make one from the colours', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   await settings(page, { reportsNotice: true });
   await page.goto('./?paused=1&seed=paints');
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
@@ -218,13 +242,13 @@ for (const orient of ['landscape', 'portrait'] as Orient[])
   test.describe(`iPhone 13 ${orient}`, () => {
     test.use({ ...phone('iPhone 13', orient) });
     test('a paint for the city and another for a district, by touch', async ({ page }) => {
-      test.setTimeout(420_000);
+      test.setTimeout(900_000);
       const errs = watchErrors(page);
       const at = await town(page, { quality: 'phone', shadows: false, drawDistance: 'near' });
       await page.getByTestId('open-more').tap();
       await page.getByTestId('open-city').tap();
       await page.getByTestId('city-tab-paint').tap();
-      await expect(page.locator('.paint-picture img')).toHaveCount(9, { timeout: 60_000 });
+      await expect(page.locator('.paint-picture img')).toHaveCount(9, { timeout: 240_000 });
       // The map between the bars and the sheet.
       const sheet = (await page.getByTestId('city-panel').boundingBox())!;
       const top = (await page.locator('.topbar').boundingBox())!;
@@ -289,7 +313,7 @@ for (const orient of ['landscape', 'portrait'] as Orient[])
 test('in a shared city everybody sees the paint that was kept, and nobody the one being tried', async ({
   browser,
 }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(900_000);
   const [ada, sam] = await Promise.all(
     ['Ada', 'Sam'].map(async (name, color) => {
       const context = await newContext(browser, { viewport: { width: 1100, height: 720 } });

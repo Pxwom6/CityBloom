@@ -31,6 +31,9 @@ type SharedListener = (msg: SharedMessage) => void;
 /** What a command or a preview comes to when the worker is not there to try it. */
 const NOBODY_THERE: CommandResult = { ok: false, reason: 'The city isn’t answering' };
 
+/** How long the sim's answer to a tool looking round is good for, once the thing is pressed (ms). */
+const LOOKED_MS = 5000;
+
 /** Typed wrapper around the sim worker: request/reply by id, frames to listeners. */
 export class SimClient implements SimDriver {
   private worker: Worker;
@@ -211,7 +214,29 @@ export class SimClient implements SimDriver {
   /** (`quiet`: not a tool looking round, but what has just been done.) */
   preview(cmd: Command, quiet = false): Promise<CommandResult> {
     if (!quiet) this.onPreview?.(cmd);
-    return this.request<CommandResult>((id) => ({ type: 'preview', id, cmd })).catch(() => NOBODY_THERE);
+    const answer = this.request<CommandResult>((id) => ({ type: 'preview', id, cmd })).catch(
+      () => NOBODY_THERE,
+    );
+    if (quiet) return answer;
+    return answer.then((r) => {
+      this.looked.push({ cmd: JSON.stringify(cmd), r, at: performance.now() });
+      if (this.looked.length > 4) this.looked.shift();
+      return r;
+    });
+  }
+
+  /** What the sim last said of what the tools were looking at. */
+  private looked: { cmd: string; r: CommandResult; at: number }[] = [];
+
+  /**
+   * What the sim has just said of this very command, if a tool asked before it was pressed: no need to ask again
+   * (a slow phone waits a quarter of a second for it). Used once: whatever is pressed may change the rest.
+   */
+  takeLooked(cmd: Command): CommandResult | null {
+    const key = JSON.stringify(cmd);
+    const known = this.looked.findLast((l) => l.cmd === key && performance.now() - l.at < LOOKED_MS);
+    this.looked = [];
+    return known?.r ?? null;
   }
 
   /** Ask the sim. It may fail (a fault in the sim, or no worker to ask): whoever asks says what then. */

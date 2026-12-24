@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bootProblem } from '../src/client/bootProblem';
 import { SimClient } from '../src/client/simClient';
+import type { Command } from '../src/sim/commands';
 import type { MainToWorker, WorkerToMain } from '../src/sim/protocol';
 import type { SaveFile } from '../src/sim/save';
 
@@ -128,5 +129,49 @@ describe('a sim worker that can’t start', () => {
     worker.onerror!({});
     expect(await state(before)).toMatch(/^failed/);
     expect(await state(client.save())).toMatch(/^failed/);
+  });
+});
+
+describe('what a tool has just been told (net-smooth)', () => {
+  beforeEach(() => vi.stubGlobal('Worker', FakeWorker));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const park = (x: number): Command => ({
+    type: 'placeBuilding',
+    def: 'park_small',
+    x,
+    z: 0,
+    angle: 0,
+    side: 1,
+  });
+
+  it('is known when it is pressed: that very command’s, for a few seconds, and once', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const client = new SimClient();
+    const worker = FakeWorker.last;
+    const looked: Command[] = [];
+    client.onPreview = (c) => looked.push(c);
+    const look = async (x: number, cost: number, quiet = false) => {
+      const p = client.preview(park(x), quiet);
+      const id = (worker.sent.at(-1) as { id: number }).id;
+      worker.onmessage!({ data: { type: 'reply', id, result: { ok: true, cost } } });
+      return p;
+    };
+    await look(8, 100);
+    await look(16, 200);
+    expect(client.takeLooked(park(8))).toEqual({ ok: true, cost: 100 });
+    // Something was pressed: the rest was said of the city before it.
+    expect(client.takeLooked(park(16))).toBeNull();
+    await look(24, 300);
+    expect(client.takeLooked(park(25))).toBeNull();
+    await look(24, 300);
+    vi.advanceTimersByTime(6000);
+    expect(client.takeLooked(park(24))).toBeNull();
+    // What is asked after a press is no tool looking round: nobody is shown it, nothing is kept.
+    await look(32, 400, true);
+    expect(client.takeLooked(park(32))).toBeNull();
+    expect(looked).toHaveLength(4);
   });
 });

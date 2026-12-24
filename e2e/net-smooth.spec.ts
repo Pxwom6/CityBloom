@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame, shot } from './helpers';
 import { phone } from './phone';
-import { choose, findSpot, screen, settledHint } from './ui';
+import { choose, findSpot, holdSim, screen, settledHint } from './ui';
 
 closeContextsAfterEach();
 
@@ -20,15 +20,15 @@ async function player(browser: Browser, name: string, color: number): Promise<Pa
       const s = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
       localStorage.setItem(key, JSON.stringify({ ...s, tips: false, graphicsChecked: true, quality: 'low' }));
       // The line can be held: what this page says waits, in order, until it is let go.
-      const w = window as unknown as { __hold?: boolean; __letGo?: () => void };
+      const w = window as unknown as { __line?: boolean; __letGo?: () => void };
       const send = WebSocket.prototype.send;
       const held: [WebSocket, Parameters<WebSocket['send']>[0]][] = [];
       WebSocket.prototype.send = function (this: WebSocket, data) {
-        if (w.__hold) held.push([this, data]);
+        if (w.__line) held.push([this, data]);
         else send.call(this, data);
       };
       w.__letGo = () => {
-        w.__hold = false;
+        w.__line = false;
         for (const [ws, data] of held.splice(0)) send.call(ws, data);
       };
     },
@@ -36,7 +36,7 @@ async function player(browser: Browser, name: string, color: number): Promise<Pa
   );
   return ctx.newPage();
 }
-const hold = (p: Page) => p.evaluate(() => void ((window as unknown as { __hold: boolean }).__hold = true));
+const hold = (p: Page) => p.evaluate(() => void ((window as unknown as { __line: boolean }).__line = true));
 const letGo = (p: Page) => p.evaluate(() => (window as unknown as { __letGo: () => void }).__letGo());
 const net = (p: Page) => p.evaluate(() => window.__game?.getNet() ?? null);
 const show = (p: Page, x: number, z: number) => p.evaluate(([x, z]) => window.__game!.onShow(x!, z!), [x, z]);
@@ -111,8 +111,14 @@ test('what I do is on show at once, before the room has heard of it, and taken b
   };
   await hold(sam);
   await click(168, cz);
-  await click(168, cz - 110);
+  // (Nor does it wait for this page's own sim, which has looked at it already: a slow phone's is a while.)
+  const end = await screen(sam, 168, cz - 110);
+  await sam.mouse.move(end.x, end.y, { steps: 4 });
+  expect((await settledHint(sam)).text).toContain('$');
+  await holdSim(sam, true);
+  await sam.mouse.click(end.x, end.y);
   await expect.poll(async () => (await show(sam, 168, cz - 60)).road).toBe(true);
+  await holdSim(sam, false);
   await expect.poll(async () => (await show(sam, 0, 0)).purse).toBeLessThan(purse);
   // The pen goes on from its end: the next click draws the next road.
   await click(290, cz - 110);

@@ -707,8 +707,8 @@ export class Game {
     let sound: AheadSound | null = null;
     const s = this.net!.session;
     // (What the host hasn't let this player do, the room turns down: the sim knows nothing of that.)
-    if (Ahead.can(cmd) && s.room && !roomRefusal(s.room.rules, s.you, cmd))
-      void this.client.preview(cmd, true).then((p) => {
+    if (Ahead.can(cmd) && s.room && !roomRefusal(s.room.rules, s.you, cmd)) {
+      const show = (p: CommandResult) => {
         if (answered || !this.net) return;
         sound = this.ahead.show(key, cmd, p);
         if (sound) this.audio?.play(sound);
@@ -716,7 +716,11 @@ export class Game {
         // The outline in hand goes: the building itself stands there now.
         if (cmd.type === 'placeBuilding') this.renderer.ghost.showFootprint(null, 'ok');
         this.notify();
-      });
+      };
+      const known = this.client.takeLooked(cmd);
+      if (known) show(known);
+      else void this.client.preview(cmd, true).then(show);
+    }
     return (r) => {
       answered = true;
       const wasShown = this.ahead.shows(key);

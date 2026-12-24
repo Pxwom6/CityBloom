@@ -36,6 +36,7 @@ export const DRIVE = {
   step: 0.42,
   dt: 1 / 60,
 };
+export type Drive = typeof DRIVE;
 
 /** What the driver asks: pedals 0 to 1 (`brake` reverses once it stands), and the wheel -1 (left) to 1. */
 export interface Pedals {
@@ -84,12 +85,16 @@ export class ToyCar {
   /** Set for a frame when it bumps into something: how hard (m/s). */
   bumped = 0;
   /** Which way it goes, a moment behind the way it points. */
-  private way = 0;
+  protected way = 0;
   private wasBack = false;
-  private readonly around = new Around();
-  private readonly to: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
+  protected readonly around = new Around();
+  protected readonly to: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
 
-  constructor(readonly size: CarSize) {}
+  /** `feel`: how this one drives (`garage.ts`), if not as `DRIVE` has it. */
+  constructor(
+    readonly size: CarSize,
+    readonly feel: Drive = DRIVE,
+  ) {}
 
   put(place: Place, x: number, z: number, up: number, heading: number, v = 0): void {
     this.x = x;
@@ -103,7 +108,13 @@ export class ToyCar {
 
   /** How sharply it turns now (radians a second) with the wheel all the way over. */
   turnRate(v = Math.abs(this.v)): number {
-    return v < 0.01 ? 0 : Math.min(v / DRIVE.tight, DRIVE.grip / v);
+    return v < 0.01 ? 0 : Math.min(v / this.feel.tight, this.feel.grip / v);
+  }
+
+  /** How far to the side of its nose its middle goes in a turn (radians): a long one's tail follows round. */
+  protected slip(rate: number): number {
+    void rate;
+    return 0;
   }
 
   /** `dt` seconds of it; `onRoad` says whether a place is road. */
@@ -115,9 +126,9 @@ export class ToyCar {
   }
 
   private tick(place: Place, ask: Pedals, dt: number): void {
-    const D = DRIVE;
+    const D = this.feel;
     const was = this.v;
-    const top = this.rough ? D.offRoad : this.top;
+    const top = this.rough ? D.offRoad : (this.top * D.top) / DRIVE.top;
     // Brake first, then back: a new press of the brake from a standstill reverses.
     if (ask.brake > 0.05 && ask.go <= 0.05) {
       if (this.v > 0.3 && !this.wasBack) this.v = Math.max(0, this.v - D.brake * ask.brake * dt);
@@ -152,7 +163,7 @@ export class ToyCar {
       if (Math.abs(off) < D.lane)
         this.heading = wrap(this.heading + off * (1 - Math.exp(-dt / D.straighten)));
     }
-    this.way = wrap(this.way + wrap(this.heading - this.way) * (1 - Math.exp(-dt / D.weight)));
+    this.way = wrap(this.way + wrap(this.heading + this.slip(rate) - this.way) * (1 - Math.exp(-dt / D.weight)));
 
     const gone = this.v * dt;
     if (gone) this.go(place, Math.cos(this.way) * gone, Math.sin(this.way) * gone);
@@ -164,7 +175,7 @@ export class ToyCar {
   }
 
   /** Move it, its two ends each kept out of the walls, so that it swings round what it catches on. */
-  private go(place: Place, dx: number, dz: number): void {
+  protected go(place: Place, dx: number, dz: number): void {
     const { half, wide } = this.size;
     const reach = Math.max(0.1, half - wide);
     const far = Math.sqrt(dx * dx + dz * dz);
@@ -204,7 +215,7 @@ export class ToyCar {
   }
 
   /** Would a wheel stand in the water, where none does now? */
-  private wet(place: Place, x: number, z: number, heading: number): boolean {
+  protected wet(place: Place, x: number, z: number, heading: number): boolean {
     const c = Math.cos(heading) * this.size.axle;
     const s = Math.sin(heading) * this.size.axle;
     const up = this.y + DRIVE.step + 0.4;
@@ -213,7 +224,7 @@ export class ToyCar {
   }
 
   /** Down on to its wheels: the height under its four corners, and how that tips it. */
-  private settle(place: Place, ease: number): void {
+  protected settle(place: Place, ease: number): void {
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
     const { axle, wide } = this.size;

@@ -21,6 +21,8 @@ export interface Stance {
   /** Up in the air, or sitting. */
   air?: boolean;
   sit?: boolean;
+  /** Sitting, how far forward their legs go (radians). */
+  legs?: number;
   /** Seconds into a wave, or less than nothing. */
   wave: number;
   /** Seconds of the page's clock, for standing about (0: stand like a post). */
@@ -63,7 +65,8 @@ export function limbs(s: Stance, out: Limbs): Limbs {
     out.lean = 0.1;
   }
   if (s.sit) {
-    [out.legL, out.legR, out.armL, out.armR] = [1.5, 1.5, 1.05, 1.05];
+    const legs = s.legs ?? 1.5;
+    [out.legL, out.legR, out.armL, out.armR] = [legs, legs, 1.05, 1.05];
     out.lean = out.bob = 0;
   }
   if (s.wave >= 0 && s.wave < WAVE) {

@@ -11,13 +11,17 @@ import {
 } from 'three';
 import type { VehicleLights } from '../render/vehicleLights';
 import type { Stranger } from '../render/roadFlow';
-import { ToyCar } from './car';
+import { ToyBoat } from './boat';
+import type { ToyCar } from './car';
+import { emptyGarage, isGarageKind, VEHICLES, type Horn } from './garage';
+import { bodyFor, Fittings } from './garageRide';
 import type { Place } from './place';
 import { Figure } from './people';
 import { carParts, painted, type CarModel, type CarParts } from './toys';
 
 const parts = new Map<CarModel, CarParts>();
 const partsOf = (m: CarModel): CarParts => {
+  if (isGarageKind(m)) return carParts(m);
   let p = parts.get(m);
   if (!p) parts.set(m, (p = carParts(m)));
   return p;
@@ -26,6 +30,7 @@ const partsOf = (m: CarModel): CarParts => {
 export function forgetCars(): void {
   for (const p of parts.values()) for (const g of [p.body, p.glass, p.wheel]) g.dispose();
   parts.clear();
+  emptyGarage();
 }
 
 /**
@@ -51,13 +56,17 @@ export class OwnCar {
   private rolled = 0;
   /** Seconds since it dropped out of the sky (`call`): it bounces on its springs. */
   drop = Infinity;
+  /** What one of the garage's has over the everyday cars (`garageRide.ts`). */
+  readonly fit: Fittings | null;
+  /** Where they can step ashore, looked for by `lands`. */
+  private shore: { x: number; y: number; z: number } | null = null;
 
   constructor(
     readonly model: CarModel,
     readonly colour: string,
   ) {
     const p = partsOf(model);
-    this.body = new ToyCar({ half: p.half, wide: p.wide, axle: Math.abs(p.axles[0]!) });
+    this.body = bodyFor(model, p);
     this.stranger = { x: 0, z: 0, heading: 0, half: p.half, wide: p.wide };
     this.shell = painted(p.body, new Color(colour));
     const mesh = (g: BufferGeometry, m: MeshLambertMaterial, to: Object3D) => {
@@ -83,14 +92,36 @@ export class OwnCar {
     this.beam.position.set(p.half + 7.5, 0.06, 0);
     this.group.add(this.tilt, this.beam);
     this.group.name = 'street-car';
+    this.fit = isGarageKind(model)
+      ? new Fittings(model, this.group, this.tilt, this.plain, this.glass)
+      : null;
+  }
+
+  /** What its horn is called (`garage.ts`): whoever makes the sounds gives each a voice. */
+  get horn(): Horn {
+    return isGarageKind(this.model) ? VEHICLES[this.model].horn : 'beep';
+  }
+
+  /** The horn: with blue lights on the roof, those too. */
+  honk(): void {
+    this.fit?.honk();
+  }
+
+  /** May they get out here? Out on the water there is nowhere to. */
+  lands(place: Place): boolean {
+    if (!(this.body instanceof ToyBoat)) return true;
+    this.shore = this.body.ashore(place);
+    return !!this.shore;
   }
 
   /** Whoever is at the wheel is seen through the windows. */
   seat(who: Figure | null): void {
     if (!who) return;
-    const [x, y, z] = partsOf(this.model).seat;
+    const { seat, facing = 0, legs } = partsOf(this.model);
+    const [x, y, z] = seat;
     this.tilt.add(who.group);
-    who.set(x, y, z, 0, { gone: 0, speed: 0, sit: true, wave: -1, time: 0 });
+    who.set(x, y, z, facing, { gone: 0, speed: 0, sit: true, legs, wave: -1, time: 0 });
+    if (this.fit) this.fit.who = who;
   }
 
   /** Off its springs again: what is drawn follows the sums. */
@@ -111,23 +142,27 @@ export class OwnCar {
     this.group.rotation.set(0, -b.heading, 0);
     this.group.rotateZ(b.pitch);
     this.group.rotateX(b.roll);
-    this.tilt.rotation.set(still ? 0 : b.lean, 0, still ? 0 : -b.dip);
+    this.tilt.rotation.set(still ? 0 : -b.lean, 0, still ? 0 : -b.dip);
     this.rolled += b.v * dt;
     const r = partsOf(this.model).radius;
     for (const w of this.wheels) {
       if (w.front) w.hub.rotation.y = -b.wheel * 0.5;
       w.tyre.rotation.z = -this.rolled / r;
     }
+    this.fit?.show(b, dt, still);
     Object.assign(this.stranger, { x: b.x, z: b.z, heading: b.heading });
   }
 
   /** Its lamps after dark, and what they light of the road in front. */
-  light(lights: VehicleLights, braking: boolean): void {
+  light(lights: VehicleLights, braking: boolean, soft = false): void {
     const b = this.body;
     const at = { x: b.x, y: b.y, z: b.z, heading: b.heading, pitch: b.pitch };
     const n = b.size.half;
-    lights.add(at, n, n, b.size.wide * 0.68, 0.72);
-    if (braking) lights.add(at, 0, n, b.size.wide * 0.68, 0.72);
+    if (this.fit) this.fit.light(b, lights, braking, soft);
+    else {
+      lights.add(at, n, n, b.size.wide * 0.68, 0.72);
+      if (braking) lights.add(at, 0, n, b.size.wide * 0.68, 0.72);
+    }
     const night = Math.max(0, (lights.night - 0.25) / 0.75);
     this.beam.visible = night > 0;
     (this.beam.material as ShaderMaterial).uniforms.uNight!.value = night;
@@ -135,6 +170,7 @@ export class OwnCar {
 
   /** Somewhere to stand beside it: the driver's side, or the other. */
   beside(side: 1 | -1): { x: number; z: number } {
+    if (this.shore) return this.shore;
     const b = this.body;
     const out = b.size.wide + 0.55;
     return {

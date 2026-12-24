@@ -1,0 +1,117 @@
+import { slide, type Moved } from './body';
+import { ToyCar, type CarSize, type Drive } from './car';
+import type { Place } from './place';
+
+/**
+ * Which way the middle of a long one goes in a turn (radians from its nose): it turns about its back wheels, so its
+ * middle swings out and its tail follows round inside, as a bus's does.
+ */
+export function swing(rate: number, rear: number, v: number): number {
+  return Math.abs(v) < 0.3 ? 0 : Math.atan((rate * rear) / v);
+}
+
+/** No nearer a wall than this share of its width may any of its rounds come (as `body.ts` has it). */
+const SQUEEZE = 0.45;
+
+/** A bus, a fire engine, a dustcart: a car too long to be two rounds, so that no lamp post gets in at its side. */
+export class LongCar extends ToyCar {
+  /** Where along it its rounds are (m from its middle). */
+  private readonly rounds: number[];
+  private readonly was = { x: 0, z: 0, heading: 0 };
+  private readonly spots: Moved[];
+
+  constructor(size: CarSize, feel: Drive) {
+    super(size, feel);
+    const reach = size.half - size.wide;
+    const n = Math.max(2, Math.ceil((reach * 2) / (size.wide * 1.25)) + 1);
+    this.rounds = [...Array(n).keys()].map((k) => -reach + (2 * reach * k) / (n - 1));
+    this.spots = this.rounds.map(() => ({ x: 0, z: 0, nx: 0, nz: 0, hit: false }));
+  }
+
+  override put(place: Place, x: number, z: number, up: number, heading: number, v = 0): void {
+    super.put(place, x, z, up, heading, v);
+    this.remember();
+  }
+
+  private remember(): void {
+    this.was.x = this.x;
+    this.was.z = this.z;
+    this.was.heading = this.heading;
+  }
+
+  protected override slip(rate: number): number {
+    return swing(rate, this.size.axle, this.v);
+  }
+
+  /** The tightest any of its rounds is, stood so. */
+  private tight(x: number, z: number, heading: number): number {
+    const [c, s] = [Math.cos(heading), Math.sin(heading)];
+    let d = this.size.wide;
+    for (const u of this.rounds) d = Math.min(d, this.around.clearance(x + c * u, z + s * u, d));
+    return d;
+  }
+
+  protected override go(place: Place, dx: number, dz: number): void {
+    const { half, wide } = this.size;
+    const { rounds, spots, around } = this;
+    const far = Math.sqrt(dx * dx + dz * dz);
+    around.gather(place, this.x, this.z, half + far + 0.2, this.y + this.feel.step, this.y + 1.4);
+    let { x, z, heading } = this;
+    let [mx, mz] = [dx, dz];
+    let [nx, nz] = [0, 0];
+    let hit = false;
+    // Each round slides along what it meets, and the whole is laid as near to where they came as it will go; again,
+    // until they agree.
+    for (let turn = 0; turn < 4; turn++) {
+      const [c, s] = [Math.cos(heading), Math.sin(heading)];
+      let met = false;
+      let [sx, sz, along, across] = [0, 0, 0, 0];
+      rounds.forEach((u, k) => {
+        const to = slide(around, { x: x + c * u, z: z + s * u }, mx, mz, wide, spots[k]!);
+        met ||= to.hit;
+        sx += to.x;
+        sz += to.z;
+        nx += to.nx;
+        nz += to.nz;
+      });
+      if (!met) {
+        x += mx;
+        z += mz;
+        break;
+      }
+      hit = true;
+      x = sx / rounds.length;
+      z = sz / rounds.length;
+      rounds.forEach((u, k) => {
+        along += u * (spots[k]!.x - x);
+        across += u * (spots[k]!.z - z);
+      });
+      heading = Math.atan2(across, along);
+      [mx, mz] = [0, 0];
+    }
+    if (hit) {
+      const n = Math.sqrt(nx * nx + nz * nz) || 1;
+      const into = -(Math.cos(this.way) * nx + Math.sin(this.way) * nz) / n;
+      const v = Math.abs(this.v) * Math.max(0, into * Math.sign(this.v));
+      if (v > 1.2) this.bumped = Math.max(this.bumped, v);
+      this.v *= 1 - Math.min(1, Math.max(0, into * Math.sign(this.v))) * 1.1;
+      // Wedged: it stays as it stood.
+      const now = this.tight(x, z, heading);
+      const { was } = this;
+      if (now < wide * SQUEEZE && now < this.tight(was.x, was.z, was.heading)) {
+        ({ x, z, heading } = was);
+        this.v *= -0.1;
+      }
+    }
+    if (place.floor(x, z, this.y + this.feel.step) === null || this.wet(place, x, z, heading)) {
+      if (Math.abs(this.v) > 1.2) this.bumped = Math.max(this.bumped, Math.abs(this.v) * 0.6);
+      this.v *= -0.15;
+      ({ x, z, heading } = this.was);
+    }
+    this.x = x;
+    this.z = z;
+    this.way += heading - this.heading;
+    this.heading = heading;
+    this.remember();
+  }
+}

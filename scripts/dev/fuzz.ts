@@ -982,6 +982,7 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
       return {
         type,
         update: {
+          endDeals: true as const,
           ...(r.chance(0.1) ? { fresh: true as const } : {}),
           cities: cities as never,
           contracts:

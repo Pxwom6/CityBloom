@@ -616,6 +616,12 @@ export interface RegionUpdate {
   /** The region's war rules (M34); none from an older region: peace. */
   rules?: RegionWarRules;
   /**
+   * The city's deals with a town end when a friend's city takes its place: every page says so
+   * (`regionUpdateFor`). Without it they pass to the friend's city, as they once did and as the
+   * cross-browser script's town, whose hashes are kept, still plays.
+   */
+  endDeals?: true;
+  /**
    * The city has just been given a place of its own here: the friends it knows are from the region it
    * was in before (a region in its host's browser is a new one each time), and theirs were places there.
    */
@@ -634,8 +640,10 @@ export function applyRegionUpdate(sim: Sim, u: RegionUpdate): string[] {
   // Whatever the city had with who stood at a place goes with them, their deals too: the next one there
   // agreed to none of it.
   const part = (n: Neighbour) => {
-    if (r.deals.some((d) => d.neighbour === n.id && !d.remote)) parted.push(n.name);
-    r.deals = r.deals.filter((d) => d.neighbour !== n.id);
+    if (u.endDeals) {
+      if (r.deals.some((d) => d.neighbour === n.id && !d.remote)) parted.push(n.name);
+      r.deals = r.deals.filter((d) => d.neighbour !== n.id);
+    }
     forgetNeighbour(sim, n.id);
   };
   const old = u.fresh ? r.neighbours.filter((n) => n.player) : [];

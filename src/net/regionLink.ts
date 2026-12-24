@@ -171,6 +171,7 @@ export function regionUpdateFor(
   const p = view.project;
   const mine = p.by[slot] ?? 0;
   return {
+    endDeals: true,
     cities: others.map((c) => ({
       slot: c.slot,
       name: c.name,

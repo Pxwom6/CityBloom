@@ -84,6 +84,37 @@ describe('trains (M20)', () => {
     void track;
   });
 
+  it('no train calls on track that is closed for repairs, at its ends or between them', () => {
+    const sim = newSim({ seed: 'tr2' });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 900_000 });
+    const c = connectPoint(sim);
+    const at = (x: number) => ({ x: c.x + x, z: c.z + 160 });
+    for (const x of [60, 340, 620]) road(sim, [at(x), at(x + 280)], 'rail');
+    const segAt = (x: number) => sim.net.nearestSegment(at(x), 4)!.seg;
+    const [a, mid, b] = [200, 480, 760].map((x) => placeAlong(sim, 'station', segAt(x)));
+    const called = () =>
+      sim
+        .lines()
+        .filter((l) => l.mode === 'train')
+        .map((l) => l.stops.slice().sort((p, q) => p - q));
+    expect(called()).toEqual([[a, mid, b]]);
+    const close = (x: number | null) => {
+      sim.state.roadDamage.clear();
+      if (x !== null) sim.state.roadDamage.set(segAt(x), 12);
+      sim.roadsBlockedChanged();
+    };
+    // The last station's own track: the line ends at the one before it.
+    close(760);
+    expect(called()).toEqual([[a, mid]]);
+    expect(sim.civicDetails(b!)!.transit!.why).toMatch(/closed/);
+    // The middle one's: neither side has anywhere to go.
+    close(480);
+    expect(called()).toEqual([]);
+    close(null);
+    expect(called()).toEqual([[a, mid, b]]);
+  });
+
   it('a train line beside a jammed link takes commuters out of their cars', () => {
     // Homes west, jobs east, and one dirt road between them (the M6 jam town).
     const sim = newSim({ seed: 'rail' });

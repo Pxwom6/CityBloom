@@ -2,12 +2,12 @@ import { RAIL, TRAFFIC, TRAM, TRANSIT } from '../../data/balance';
 import { ROAD_TYPES } from '../../data/roads';
 import { fail, ok, type CommandResult } from '../commands';
 import type { Sim } from '../sim';
-import { civicBuses, civicDef, civicOnline } from '../world/civic';
+import { civicBuses, civicDef, civicOnline, type Civic } from '../world/civic';
 import { routeBetween, type Leg } from './graph';
 import { DMath, formatInt } from '../dmath';
 import { FERRY } from '../../data/waterLife';
 import type { Vec2 } from '../geom';
-import { ferryLines } from './ferries';
+import { ferryLines, ferryTrouble } from './ferries';
 import { lifeForbids } from './scenario';
 
 /**
@@ -169,6 +169,14 @@ function legSeconds(sim: Sim, l: Leg, peak: Float64Array, share = 1): number {
   return (Math.abs(l.s1 - l.s0) / Math.max(1e-6, len)) * free * (1 + (ratio - 1) * share);
 }
 
+/**
+ * Roads and track a disaster has closed: nothing calls there until they are mended (a route leaves them out in
+ * its middle, but starts and ends where it is told to). A challenge from before City Life was run without this.
+ */
+export function closedTo(sim: Sim): ReadonlySet<number> {
+  return lifeForbids(sim) ? new Set() : sim.blockedSegments();
+}
+
 /** Every bus, tram (M20), train (M20) and ferry (City Life) line. A pure function of the network, depots, stops, funding and traffic. */
 export function computeLines(sim: Sim): BusLine[] {
   return [...loopLines(sim, 'bus'), ...loopLines(sim, 'tram'), ...trainLines(sim), ...ferryLines(sim)];
@@ -181,12 +189,16 @@ export function computeLines(sim: Sim): BusLine[] {
 function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
   const s = sim.state;
   const tram = mode === 'tram';
+  const closed = closedTo(sim);
   const depots = [...s.civics.values()]
     .filter((c) => (tram ? civicDef(c).tram : civicDef(c).transit) && c.access && civicOnline(c))
     // Trams leave the depot along the tracked road it faces.
     .filter((c) => !tram || !!s.net.segments.get(c.access!.seg)?.tram)
+    .filter((c) => !closed.has(c.access!.seg))
     .sort((a, b) => a.id - b.id);
-  const stops = [...s.transit.stops.values()].filter((st) => !!st.tram === tram).sort((a, b) => a.id - b.id);
+  const stops = [...s.transit.stops.values()]
+    .filter((st) => !!st.tram === tram && !closed.has(st.seg))
+    .sort((a, b) => a.id - b.id);
   if (!depots.length || stops.length < 2) return [];
   const g = tram ? sim.tramGraph() : sim.graph();
   const peak = sim.peakCosts();
@@ -309,8 +321,10 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
 export function trainLines(sim: Sim): BusLine[] {
   const s = sim.state;
   const rg = sim.railGraph();
+  const closed = closedTo(sim);
   const stations = [...s.civics.values()]
     .filter((c) => civicDef(c).rail && c.access && civicOnline(c) && s.net.segments.has(c.access.seg))
+    .filter((c) => !closed.has(c.access!.seg))
     .sort((a, b) => a.id - b.id);
   if (stations.length < 2) return [];
   const groups = new Map<number, typeof stations>();
@@ -384,6 +398,21 @@ export function trainLines(sim: Sim): BusLine[] {
     });
   }
   return out;
+}
+
+/** Why a depot, a station or a pier has no line, for its inspector. */
+export function noLineWhy(sim: Sim, c: Civic, mode: TransitMode): string | null {
+  if (mode === 'ferry') return ferryTrouble(sim, c);
+  const vehicles = { bus: 'buses', tram: 'trams', train: 'trains' }[mode];
+  if (c.access && closedTo(sim).has(c.access.seg))
+    return `The ${mode === 'train' ? 'track beside it' : 'road in front'} is closed: no ${vehicles} run until it is mended and dry.`;
+  if (mode === 'train') return 'Build another station on track connected to this one to start a train line.';
+  const tram = mode === 'tram';
+  if (tram && !(c.access && sim.state.net.segments.get(c.access.seg)?.tram))
+    return 'The road in front has no tram track: lay track on it (Roads → Tram track).';
+  if ([...sim.state.transit.stops.values()].filter((s) => !!s.tram === tram).length < 2)
+    return `Place at least two ${mode} stops on ${tram ? 'tram track' : 'roads'} this depot can reach to start a line.`;
+  return `No ${mode} stops this depot can reach${tram ? ' along the track' : ''}${sim.graph().hasOneWay ? ' and come back from' : ''} (another depot may be nearer). It needs two of its own to run a line.`;
 }
 
 /** How much further than to a bus stop people walk, and the seconds a ride's comfort is worth to them. */

@@ -193,6 +193,47 @@ describe('bus lines on one-way streets', () => {
   });
 });
 
+describe('streets a disaster has closed', () => {
+  /** Break the street under a place for some hours, as a quake does. */
+  const close = (sim: Sim, seg: number, hours: number) => {
+    if (hours) sim.state.roadDamage.set(seg, hours);
+    else sim.state.roadDamage.delete(seg);
+    sim.roadsBlockedChanged();
+  };
+
+  it('have no buses on them: the line runs without their stops until they are mended', () => {
+    const { sim, at, stop } = blocks();
+    const depot = placeAlong(sim, 'busdepot', at(80, -75));
+    const stops = [stop(160, 0), stop(320, -150), stop(400, -75)];
+    const before = buses(sim)[0]!.stops;
+    close(sim, at(400, -75), 12);
+    const [line] = buses(sim);
+    expect(line!.stops.slice().sort((a, b) => a - b)).toEqual(stops.slice(0, 2));
+    expect(line!.legs.some((l) => l.seg === at(400, -75))).toBe(false);
+    close(sim, at(400, -75), 0);
+    expect(buses(sim)[0]!.stops).toEqual(before);
+    // The street in front of the depot: no bus gets out, and its card says so.
+    close(sim, at(80, -75), 12);
+    expect(buses(sim)).toEqual([]);
+    expect(sim.civicDetails(depot)!.transit!.why).toMatch(/closed/);
+    inOldChallenge(sim);
+    expect(buses(sim), 'as a run from before week 56 was played').toHaveLength(1);
+  });
+
+  it('(nor trams, with the track in them)', () => {
+    const { sim, at } = blocks();
+    const c = connectPoint(sim);
+    for (const x of [40, 160]) sim.dispatch({ type: 'setTram', seg: at(x, 0), on: true });
+    placeAlong(sim, 'tramdepot', at(160, 0));
+    for (const x of [30, 120, 190])
+      expect(sim.dispatch({ type: 'placeStop', x: c.x + x, z: c.z, tram: true }).ok).toBe(true);
+    const trams = () => sim.lines().filter((l) => l.mode === 'tram');
+    expect(trams()[0]!.stops).toHaveLength(3);
+    close(sim, at(40, 0), 12);
+    expect(trams()[0]!.stops).toHaveLength(2);
+  });
+});
+
 describe('two bus depots', () => {
   /** One depot by the highway and its stops, then a second at the far end of town. */
   const town = (at: [number, number][]) => {

@@ -562,6 +562,7 @@ const room: RoomRecipe = {
     { p: 'in_shelf', wall: [4, 0, 1.45], o: { w: 1.2, of: 'cups', skin: 'milk' } },
     { nook: 'fond', at: [3.45, 0, 1.75], deg: 45 },
     { nook: 'table', at: [2.4, 0, -1.5] },
+    { p: 'in_pendant', at: [2.4, 0, -1.5], o: { kind: 'ball', drop: 1.4, skin: 'icing', power: 1.1 } },
     { nook: 'bed', wall: [1, 1.5] },
     { nook: 'bed', wall: [1, 0.02] },
     { nook: 'pet', at: [0.6, 0, 0.05], deg: 30 },

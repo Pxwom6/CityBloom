@@ -185,9 +185,9 @@ export const pool = piece({
                 const q = Array.from({ length: 14 }, (_, k) => {
                   const a = (k / 13) * 6.28319;
                   const r = 0.38 + 0.07 * sin(a * 3 + i);
-                  return v(x + cos(a) * r * 1.3, 0.024, -D * 0.5 - o.sun + sin(a) * r);
+                  return v(x + cos(a) * r * 1.3, 0.02 + i * 0.002, -D * 0.5 - o.sun + sin(a) * r);
                 });
-                pipe(t, q, 0.013, 3);
+                facing(t, q.slice(0, -1), [0, 1, 0]);
               },
               { ...flat, casts: false, glow: 0.35 },
             ),
@@ -199,9 +199,9 @@ export const pool = piece({
         ] as const)
           m.move({ k: 'ride', way: [-(o.w - 2.3), 0, 0], every, phase: ph }, () => {
             m.at({ at: [W - 1.4, y + 0.27, z], scale: 1.15 }, () => swimmer(m, skinTone, trunks, cap));
-            m.at({ at: [W - 1.4, 0.034, z - o.sun] }, () =>
+            m.at({ at: [W - 1.4, 0.05, z - o.sun] }, () =>
               m.part(
-                'steel',
+                'pool-',
                 (t) => {
                   const e = (x: number, zz: number, a: number, b: number) =>
                     facing(

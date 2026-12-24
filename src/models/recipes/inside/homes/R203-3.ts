@@ -417,11 +417,7 @@ export const steps = piece({
   build(o, m) {
     for (let i = 0; i < 4; i++) {
       const y = 0.28 * (i + 1);
-      m.part(
-        o.skin,
-        (t) => soft(t, -0.32, 0.32, y - 0.06, y, -0.55 + i * 0.27, -0.25 + i * 0.27, 0.02),
-        satin,
-      );
+      m.part(o.skin, (t) => soft(t, -0.32, 0.32, 0, y, -0.55 + i * 0.27, -0.25 + i * 0.27, 0.02), satin);
       m.step(-0.32, 0.32, -0.55 + i * 0.27, -0.25 + i * 0.27 + (i === 3 ? 0 : 0), y);
     }
     m.part(

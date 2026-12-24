@@ -317,18 +317,18 @@ export const basket = piece({
             'terracotta',
             (t) => {
               for (let i = 0; i < 6; i++) {
-                const y = 0.18 - i * 0.14;
-                const x = 0.2 + (i % 2 ? 0.05 : -0.05);
+                const y = 0.2 - i * 0.16;
+                const x = 0.2 + 0.03 * sin(i * 1.3);
                 pipe(
                   t,
                   [
-                    v(x - 0.03, y + 0.075, 0),
-                    v(x, y + 0.05, 0),
-                    v(x, y - 0.03, 0),
-                    v(x + 0.03, y - 0.055, 0),
+                    v(x, y + 0.085, 0),
+                    v(x + 0.012, y + 0.055, -0.01),
+                    v(x + 0.012, y - 0.045, -0.01),
+                    v(x, y - 0.075, 0),
                   ],
-                  [0.018, 0.048, 0.048, 0.018],
-                  7,
+                  [0.02, 0.062, 0.062, 0.02],
+                  8,
                 );
               }
             },
@@ -512,6 +512,7 @@ const room: RoomRecipe = {
     { p: 'in_r203_sheep', at: [-1.35, 0, -0.75], o: { r: 0.95 } },
     { p: 'in_rug', at: [2.1, 0, -1.55], o: { w: 2.7, d: 2.3, kind: 'check', a: 'tomato', b: 'snow' } },
     { nook: 'table', at: [2.1, 0, -1.55] },
+    { p: 'in_pendant', at: [2.1, 0, -1.55], o: { kind: 'paper', drop: 1.5, skin: 'bulb', power: 1.1 } },
     { p: 'in_r203_picnic', at: [0.45, 0, -0.35], deg: 0 },
     { p: 'in_tree', at: [-3.75, 0, 2.3], o: { h: 2.5, kind: 'round', tub: false } },
     { p: 'in_r203_jar', at: [-0.3, 0, 1.75] },

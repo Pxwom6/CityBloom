@@ -340,6 +340,31 @@ export const sky = piece({
   },
 });
 
+/** Where the lamp goes when nobody is looking: its footprints, small and yellow, from room to room. */
+export const steps = piece({
+  id: 'in_r212_2_steps',
+  name: 'Lamp’s footprints',
+  shelf: 'walls',
+  zero: 'middle',
+  solid: 'none',
+  params: { w: size('How far', 6.9, 1, 12, 0.1), skin: skin('sunflower') },
+  build(o, m) {
+    const n = Math.round(o.w / 0.3);
+    m.part(
+      o.skin,
+      (t) => {
+        for (let i = 0; i <= n; i++) {
+          const x = o.w / 2 - (i * o.w) / n;
+          const z = 0.22 * sin(i * 0.55) + (i % 2 ? 0.08 : -0.08);
+          disc(t, x, 0.012, z, 0.07, 9, 0.62);
+          for (let k = -1; k < 2; k++) disc(t, x - 0.09, 0.012, z + k * 0.035, 0.017, 6);
+        }
+      },
+      flat,
+    );
+  },
+});
+
 /** A strip of small dance lights under the eaves. */
 export const glow = piece({
   id: 'in_r212_2_pots',
@@ -438,8 +463,10 @@ const room: RoomRecipe = {
     // At table.
     { p: 'in_counter', wall: ['back', 0], o: { w: 2, skin: 'three', has: 'both' } },
     { p: 'in_r212_2_follow', at: [0, 0, 1.45], o: { w: 2.98, d: 3.2, rug: 'sunflower', note: 4 } },
-    { nook: 'table', at: [2.5, 0, -1.75] },
-    { p: 'in_pendant', at: [2.5, 0, -1.75], o: { kind: 'cone', drop: 1.6, skin: 'tomato', power: 1 } },
+    { nook: 'table', at: [0, 0, 0.95] },
+    { p: 'in_sofa', wall: ['left', -1.15], o: { w: 1.9, skin: 'two', pillow: 'three' } },
+    { p: 'in_rug', at: [3.0, 0, -1.65], o: { w: 1.9, d: 1.5, kind: 'heart', a: 'two', b: 'cream' } },
+    { p: 'in_floor_lamp', at: [4.35, 0, -2.6], o: { skin: 'three', kind: 'shade' } },
     // At a dance.
     { p: 'in_jukebox', wall: ['back', 4.2], o: { skin: 'tomato' } },
     { p: 'in_r212_2_pots', wall: ['back', 3.25, 2.3], o: { w: 2.4 } },
@@ -448,6 +475,7 @@ const room: RoomRecipe = {
     { nook: 'bed', wall: ['right', 1.75] },
     { nook: 'fond', at: [-1.0, 0, -1.3], deg: 10 },
     { nook: 'pet', at: [0.9, 0, -0.7], deg: 20 },
+    { p: 'in_r212_2_steps', at: [0, 0, -0.75], o: { w: 6.9 } },
     { p: 'in_doormat', at: [0, 0, -2.8] },
   ],
 };

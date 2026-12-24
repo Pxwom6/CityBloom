@@ -659,6 +659,7 @@ const room: RoomRecipe = {
     { p: 'in_r222_2_cupboard', wall: ['back', -3.35], o: { h: 2.2, a: 0.8, b: 1.85 } },
     { p: 'in_r222_2_rack', wall: ['back', -0.75], o: { n: 3 } },
     { p: 'in_r222_2_bed', wall: ['back', 2.7], o: { quilt: 'lagoon' } },
+    { p: 'in_rug', at: [-0.95, 0, 0.3], o: { w: 2.9, d: 2, kind: 'border', a: 'navy', b: 'three' } },
     { p: 'in_r222_2_lifter', at: [-0.75, 0, 0.35], deg: -8 },
     { p: 'in_r222_2_bird', at: [-1.75, 0, 0.35], deg: -60 },
     { p: 'in_r222_2_chair', at: [2.2, 0, 1.05], deg: 12 },

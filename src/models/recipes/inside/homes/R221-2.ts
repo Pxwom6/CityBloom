@@ -90,6 +90,23 @@ export const rim = piece({
       },
       flat,
     );
+    // The great flower in the middle of it, as on every tray there ever was.
+    for (const q of [0, 1])
+      m.part(
+        q ? 'blush' : 'salmon',
+        (t) =>
+          around(8, (c, s, n) => {
+            if (n % 2 !== q) return;
+            const at = (k: number, e: number) => v(c * k - s * e - 1, 0.009, s * k + c * e - 1.55);
+            facing(
+              t,
+              [at(0.3, 0), at(0.75, 0.24), at(1.05, 0.2), at(1.25, 0), at(1.05, -0.2), at(0.75, -0.24)],
+              [0, 1, 0],
+            );
+          }),
+        flat,
+      );
+    m.part('sunflower', (t) => disc(t, -1, 0.011, -1.55, 0.3, 14), flat);
   },
 });
 

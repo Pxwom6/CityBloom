@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/sim/saveBytes';
 import { Sim } from '../src/sim/sim';
 import { emptyGround } from '../src/sim/systems/growth';
+import { happinessFactors } from '../src/sim/systems/happiness';
 import { zonedDef } from '../src/data/buildings';
 import { ZONE_C, ZONE_I, ZONE_R, type ZoneCode } from '../src/data/zones';
 import { advise, type Advice } from '../src/sim/systems/advisors';
@@ -495,5 +496,34 @@ describe('fires and engines', () => {
     );
     const told = sim.state.burning.filter((id) => sim.buildingDetails(id)!.engine);
     expect(told.length).toBe(sent);
+  });
+});
+
+describe('a business shut for want of one thing', () => {
+  it('names the water it lacks, and says nothing of power it has', () => {
+    const sim = newSim({ disasters: false });
+    buildTown(sim);
+    const { civics } = serveTown(sim);
+    sim.advance(TICKS_PER_MONTH * 2);
+    for (const id of civics)
+      if (sim.state.civics.get(id)?.def === 'pump')
+        expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } }).ok).toBe(true);
+    sim.advance(TICKS_PER_HOUR * 14);
+    const shut = [...sim.state.buildings.values()].filter(
+      (b) => b.state === BState.Active && b.closed && b.power >= 0.5 && b.water < 0.5,
+    );
+    expect(shut.length).toBeGreaterThan(3);
+    for (const b of shut) {
+      const labels = sim.buildingDetails(b.id)!.factors.map((f) => f.label);
+      expect(labels).toContain('Closed: no water');
+      expect(labels.join()).not.toMatch(/no power/i);
+    }
+    // (Shut in the dark, or for both, it says that.)
+    const b = shut[0]!;
+    const label = () => happinessFactors(sim, b).find((f) => f.label.startsWith('Closed'))!.label;
+    b.power = 0;
+    expect(label()).toBe('Closed: no power or water');
+    b.water = 1;
+    expect(label()).toBe('Closed: no power');
   });
 });

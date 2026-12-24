@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { doorsOf, noEntry, siteAt } from '../../src/inside/census';
+import { bellsOf, doorsOf, siteAt } from '../../src/inside/census';
+import { noEntry } from '../../src/client/entry';
 import { asleepAt, HOURS, openSite } from '../../src/inside/site';
 import { AT_SCHOOL, AT_WORK } from '../../src/client/people';
 import { personKey } from '../../src/client/peopleWho';
@@ -110,6 +111,27 @@ describe('behind the doors of a town', () => {
     const before = partHashes(sim);
     await everybody(doors(sim));
     expect(partHashes(sim)).toEqual(before);
+  });
+
+  it('the bells of a block say whose they are, and who would answer', async () => {
+    until(sim, 23.5);
+    const page = doors(sim);
+    let blocks = 0;
+    for (const b of page.world.buildings.values()) {
+      const bells = await bellsOf(page.game, { building: b.id });
+      if (!bells.length) continue;
+      blocks++;
+      expect(bells.length).toBeGreaterThan(1);
+      for (const bell of bells) {
+        const site = (await siteAt(page.game, { building: b.id }, bell.n))!;
+        expect(site.doors).toBe(bells.length);
+        expect(site.house!.people.map((p) => p.family)).toContain(bell.family);
+        expect(bell).toMatchObject({ people: site.house!.people.length, home: site.guests.length });
+        expect(bell.asleep).toBe(bell.home > 0);
+      }
+    }
+    for (const c of page.world.civics.values()) expect(await bellsOf(page.game, { civic: c.id })).toEqual([]);
+    expect(blocks).toBeGreaterThan(0);
   });
 
   it('says why nobody can come in', () => {

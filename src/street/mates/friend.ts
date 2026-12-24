@@ -100,7 +100,9 @@ export class Friend {
     if (!p) return;
     this.at = p;
     this.time += dt;
-    this.group.visible = true;
+    // (Behind a door: nothing of them is in the street but their name over it.)
+    this.group.visible = !this.inside;
+    if (this.inside) return;
     const { car } = this;
     // About as tall as a name on the screen, from any height.
     this.scale = far === null ? 1 : Math.max(1, Math.min(car ? 16 : 26, far / (car ? 62 : 40)));
@@ -121,6 +123,11 @@ export class Friend {
       const { half, wide } = this.stranger;
       blobs.add(p.x, p.y, p.z, p.heading, car ? half * 1.1 : 0.5, car ? wide * 1.2 : 0.5, this.tilt);
     }
+  }
+
+  /** Have they gone in somewhere? */
+  get inside(): boolean {
+    return this.at?.doing === 'inside';
   }
 
   private drive(car: OwnCar, p: Pose, dt: number, still: boolean): void {
@@ -144,7 +151,7 @@ export class Friend {
 
   /** Their lamps after dark. */
   light(lights: VehicleLights): void {
-    if (!this.car || !this.at || this.scale > 1.5) return;
+    if (!this.car || !this.at || this.inside || this.scale > 1.5) return;
     const b = this.car.body;
     // (Its own group stands where the car is: for the lamps it is told so.)
     Object.assign(b, { x: this.at.x, y: this.at.y, z: this.at.z });

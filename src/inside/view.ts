@@ -74,7 +74,7 @@ export interface Shown {
   at: [number, number, number];
   /** Degrees, 0 to the street, as a piece's. */
   face: number;
-  pose: Pose | 'walk';
+  pose: Pose | 'walk' | 'jump';
   /** How fast they walk (0 to 1), and how far they have come. */
   walk?: number;
   phase?: number;
@@ -734,10 +734,10 @@ export class RoomView {
     this.backMaterial.uniforms.uWide!.value = this.width / this.height;
   }
 
-  /** One finger: round the room, and higher or lower. */
-  orbit(dx: number, dy: number): void {
-    this.goal.yaw += dx * 0.006;
-    this.goal.tilt = Math.min(TILT.most, Math.max(TILT.least, this.goal.tilt + dy * 0.005));
+  /** The player looks round (radians), as in the street: to the right, and up. */
+  turn(right: number, up: number): void {
+    this.goal.yaw -= right;
+    this.goal.tilt = Math.min(TILT.most, Math.max(TILT.least, this.goal.tilt - up));
   }
   zoom(k: number): void {
     this.goal.near = Math.min(3, Math.max(0.8, this.goal.near * k));

@@ -23,7 +23,8 @@ import {
   type StreetGame,
 } from './streetGame';
 
-export const DOINGS = ['stand', 'walk', 'run', 'jump', 'wave', 'drive'] as const;
+/** (`inside`: behind the door of a building there. New ones go at the end: they are sent as places in this.) */
+export const DOINGS = ['stand', 'walk', 'run', 'jump', 'wave', 'drive', 'inside'] as const;
 export type Doing = (typeof DOINGS)[number];
 
 /**

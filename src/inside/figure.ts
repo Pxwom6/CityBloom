@@ -1,5 +1,6 @@
 import { FACE, GREY } from '../data/people';
 import type { Face } from '../client/peopleWho';
+import type { Outfit } from '../client/profile';
 import type { Pose } from './maker';
 import { RoomMaker, type Part } from './maker';
 import { ball, bend, dome, facing, p, pipe, soft, v, type V3 } from './shapes';
@@ -7,7 +8,7 @@ import { ball, bend, dome, facing, p, pipe, soft, v, type V3 } from './shapes';
 /**
  * A toy person: a round head on a peg of a body, arms and legs that swing, their own hair, hat, glasses and shirt
  * (`Face`, as the People panel draws them). Made of the room's own parts; six joints, moved each frame by `pose`.
- * The one the player walks about as is one of these too, until the street's own walker takes its place.
+ * The one the player walks about as is one of these too, in what they wear in the street (`outfit`).
  */
 
 export interface Build {
@@ -16,6 +17,8 @@ export interface Build {
   age: number;
   /** What they have on for work, over their shirt. */
   wear?: Wear;
+  /** The player: their own cap, colours and rucksack, as in the street. */
+  outfit?: Outfit;
 }
 export type Wear = 'apron' | 'overalls' | 'fire' | 'chef' | 'coat' | 'gown' | 'none';
 
@@ -44,15 +47,16 @@ const hexName = (hex: string) => hex;
 /** Somebody's parts, joint by joint, standing at the origin and facing −z. Colours are hex codes. */
 export function figureParts(b: Build): { joint: number; part: Part }[] {
   const out: { joint: number; part: Part }[] = [];
-  const { face: f, age } = b;
-  const skin = hexName(FACE.skin[f.skin] ?? FACE.skin[0]!);
-  const hair = hexName(FACE.hair[f.hair] ?? FACE.hair[GREY]!);
-  const shirt = hexName(FACE.shirt[f.shirt] ?? FACE.shirt[0]!);
+  const { face: f, age, outfit: mine } = b;
+  const skin = hexName(mine?.skin ?? FACE.skin[f.skin] ?? FACE.skin[0]!);
+  const hair = hexName(mine?.hair ?? FACE.hair[f.hair] ?? FACE.hair[GREY]!);
+  const shirt = hexName(mine?.shirt ?? FACE.shirt[f.shirt] ?? FACE.shirt[0]!);
   const cut = FACE.cut[f.cut] ?? 'short';
-  const hat = b.wear === 'fire' || b.wear === 'chef' ? 'none' : (FACE.hat[f.hat] ?? 'none');
+  const hat = mine ? 'cap' : b.wear === 'fire' || b.wear === 'chef' ? 'none' : (FACE.hat[f.hat] ?? 'none');
   const wear = b.wear ?? 'none';
   const trousers =
-    wear === 'fire' ? '#8a3a2c' : ['#3c4a63', '#54606e', '#6b5442', '#3f5a52'][(f.shirt + f.cut) % 4]!;
+    mine?.trousers ??
+    (wear === 'fire' ? '#8a3a2c' : ['#3c4a63', '#54606e', '#6b5442', '#3f5a52'][(f.shirt + f.cut) % 4]!);
   const joint = (name: (typeof JOINTS)[number], make: (m: RoomMaker) => void) => {
     const m = new RoomMaker();
     make(m);
@@ -82,6 +86,17 @@ export function figureParts(b: Build): { joint: number; part: Part }[] {
     if (wear === 'coat') m.part('#8fb6d9', (t) => soft(t, 0.05, 0.13, 0.72, 0.8, -0.225, -0.18, 0.01));
     if (wear === 'gown')
       m.part('#3a4668', (t) => peg(t, [p(0.2, 0.2), p(0.245, 0.24), p(0.235, 0.6), p(0.19, 0.96)]));
+    if (mine) {
+      // The rucksack, with its pocket, and its straps in front.
+      m.part(mine.pack, (t) => {
+        soft(t, -0.17, 0.17, 0.52, 0.95, 0.13, 0.35, 0.07);
+        soft(t, -0.12, 0.12, 0.55, 0.72, 0.33, 0.41, 0.035);
+      });
+      m.part(`${mine.pack}-`, (t) => {
+        for (const x of [-0.115, 0.115])
+          pipe(t, [v(x, 0.99, 0.06), v(x, 0.93, -0.175), v(x * 1.05, 0.62, -0.215)], 0.022, 5);
+      });
+    }
   });
   for (const s of [1, -1] as const) {
     joint(s > 0 ? 'armL' : 'armR', (m) => {
@@ -103,7 +118,7 @@ export function figureParts(b: Build): { joint: number; part: Part }[] {
       const x = s * 0.1;
       m.part(trousers, (t) => pipe(t, [v(x, 0.46, 0), v(x, 0.09, 0)], [0.088, 0.075], 7), { gloss: 0.2 });
       m.part(
-        wear === 'fire' ? '#33343a' : '#4a3a34',
+        mine?.shoes ?? (wear === 'fire' ? '#33343a' : '#4a3a34'),
         (t) => {
           soft(t, x - 0.075, x + 0.075, 0, 0.1, -0.16, 0.08, 0.035);
         },
@@ -171,14 +186,16 @@ export function figureParts(b: Build): { joint: number; part: Part }[] {
     }
     hairOn(m, age < 1 ? 'bald' : cut, hair, y, hat !== 'none' || wear === 'fire' || wear === 'chef');
     if (hat === 'cap') {
+      const cap = mine?.cap ?? 'one';
       m.part(
-        'one',
+        cap,
         (t) => {
           dome(t, 0, y + 0.08, 0.01, 0.262, 0.2, 14, 4);
+          if (mine) ball(t, 0, y + 0.29, 0.01, 0.03, 0.8, 7, 4);
         },
         { gloss: 0.3 },
       );
-      m.part('one-', (t) => soft(t, -0.15, 0.15, y + 0.075, y + 0.1, -0.42, -0.18, 0.012), { gloss: 0.3 });
+      m.part(`${cap}-`, (t) => soft(t, -0.15, 0.15, y + 0.075, y + 0.1, -0.42, -0.18, 0.012), { gloss: 0.3 });
     } else if (hat === 'beanie') {
       m.part('two', (t) => dome(t, 0, y + 0.06, 0.01, 0.268, 0.25, 14, 5));
       m.part('two+', (t) => {
@@ -348,7 +365,14 @@ export interface Held {
 }
 
 /** `t` seconds, `walk` 0 (still) to 1, `phase` metres walked, `own` a number of theirs so nobody moves in step. */
-export function poseAt(pose: Pose | 'walk', t: number, own: number, walk = 0, phase = 0, calm = false): Held {
+export function poseAt(
+  pose: Pose | 'walk' | 'jump',
+  t: number,
+  own: number,
+  walk = 0,
+  phase = 0,
+  calm = false,
+): Held {
   const s = calm ? 0 : 1;
   const breath = Math.sin(t * 1.7 + own) * 0.012 * s;
   const look = Math.sin(t * 0.43 + own * 3) * Math.sin(t * 0.29 + own) * s;
@@ -370,7 +394,10 @@ export function poseAt(pose: Pose | 'walk', t: number, own: number, walk = 0, ph
     ];
     return still;
   }
-  if (pose === 'sit') {
+  if (pose === 'jump') {
+    still.up = 0;
+    still.turns = [p(-0.1, 0), p(0.08, 0), p(1.1, 0.5), p(-1.1, -0.5), p(0.65, 0), p(-0.45, 0)];
+  } else if (pose === 'sit') {
     still.up = -0.44 + breath * 0.6;
     still.turns = [
       p(0.02, 0),

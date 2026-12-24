@@ -146,3 +146,20 @@ export function regionRejoin(
   if (invite) return { invite, rejoin };
   return rejoin ? { invite: bound!.invite, rejoin } : null;
 }
+
+/** What the player goes about in, in the street and indoors alike: a red cap, their own colour, a yellow rucksack. */
+export const OUTFIT = {
+  cap: '#d8433b',
+  hair: '#5b3a24',
+  skin: '#e2b08a',
+  trousers: '#3d5a8a',
+  shoes: '#f4f4f0',
+  pack: '#f2b632',
+} as const;
+export type Outfit = { readonly [K in keyof typeof OUTFIT | 'shirt']: string };
+
+/** Theirs: `color` is the one the room gave them, which nobody else there has. */
+export const myOutfit = (color?: number | null): Outfit => ({
+  ...OUTFIT,
+  shirt: PLAYER_COLORS[color ?? storedProfile()?.color ?? 1] ?? '#2f7fd0',
+});

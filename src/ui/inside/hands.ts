@@ -2,17 +2,19 @@ import { atScreenEdge } from '../touch';
 import type { RoomStage } from './stage';
 
 /**
- * Hands in a room. A finger put down on the walking side and drawn is the thumb stick, wherever it was put down; on
- * the other side it turns the room, two fingers there come nearer, and a finger that hasn't moved is a tap. The
- * mouse: drag to turn, wheel to come nearer, click a thing to use it or the floor to walk there. Keys: the arrows
- * or W A S D to walk, E, Enter or the space bar for what is in reach, Q and R to turn.
+ * Hands in a room: the street's own (`src/street/controls.ts`), so that whoever walks in goes on as they went. A finger
+ * put down on the walking side and drawn is the thumb stick, wherever it was put down; on the other side it turns the
+ * room, two fingers there come nearer, and a finger that hasn't moved is a tap. The mouse: drag to turn, wheel to come
+ * nearer, click a thing to use it or the floor to walk there. Keys: W A S D to walk, with Shift to run, the space bar to
+ * jump, Q and E or the arrows to turn, G for what is in reach.
  */
 
-/** A press this still is a tap (CSS px); how far a thumb goes for full tilt. */
+/** A press this still is a tap (CSS px). */
 const SLOP = { mouse: 5, touch: 10 };
-export const STICK = 46;
-/** Which thumb walks, kept on this device. */
-const SIDE = 'citybloom.insideHand';
+/** How far a thumb goes for full tilt (px), how far past that the stick comes along, and what a px turns (radians). */
+export const STICK = 52;
+const DRAG = 1.2;
+const TURN = 0.0058;
 
 interface Down {
   x: number;
@@ -40,13 +42,10 @@ export function keep(key: string, value: string): void {
 export const kept = read;
 
 export class Hands {
-  side: 'left' | 'right' = read(SIDE) === 'right' ? 'right' : 'left';
   /** The stick in use: where it was put down, and how far it is drawn (px). Null: at rest. */
   stick: { x: number; y: number; dx: number; dy: number } | null = null;
   onStick: () => void = () => undefined;
   private down = new Map<number, Down>();
-  private keys = new Set<string>();
-  private raf = 0;
   private stops: (() => void)[] = [];
 
   constructor(
@@ -91,15 +90,10 @@ export class Hands {
     on(window, 'blur', () => this.letGo());
   }
 
-  setSide(side: 'left' | 'right'): void {
-    this.side = side;
-    keep(SIDE, side);
-  }
-
   private walks(x: number): boolean {
     const { width, left } = this.el.getBoundingClientRect();
     const k = (x - left) / width;
-    return this.side === 'left' ? k < 0.45 : k > 0.55;
+    return this.stage.leftHanded ? k > 0.54 : k < 0.46;
   }
 
   private press(e: PointerEvent): void {
@@ -123,17 +117,23 @@ export class Hands {
     [d.x, d.y] = [e.clientX, e.clientY];
     if (d.as === 'wait' && Math.hypot(d.x - d.x0, d.y - d.y0) > (d.touch ? SLOP.touch : SLOP.mouse))
       d.as = d.touch && this.walks(d.x0) && !this.stick ? 'stick' : 'turn';
+    const { controls } = this.stage;
     if (d.as === 'stick') {
-      const [sx, sy] = [d.x - d.x0, d.y - d.y0];
-      const l = Math.hypot(sx, sy);
-      const k = l > STICK ? STICK / l : 1;
+      let [sx, sy] = [d.x - d.x0, d.y - d.y0];
+      const far = Math.hypot(sx, sy);
+      // (A thumb that slides on takes the stick with it, so that turning back answers at once.)
+      if (far > STICK * DRAG) {
+        const k = 1 - (STICK * DRAG) / far;
+        d.x0 += sx * k;
+        d.y0 += sy * k;
+        [sx, sy] = [d.x - d.x0, d.y - d.y0];
+      }
+      const now = Math.max(STICK, Math.hypot(sx, sy));
       const { left, top } = this.el.getBoundingClientRect();
-      this.stick = { x: d.x0 - left, y: d.y0 - top, dx: sx * k, dy: sy * k };
-      // (Nothing at all near the middle, then gently more.)
-      const p = Math.max(0, Math.min(1, l / STICK) - 0.14) / 0.86;
-      this.stage.push = l ? { x: (sx / l) * p, y: (-sy / l) * p } : { x: 0, y: 0 };
+      this.stick = { x: d.x0 - left, y: d.y0 - top, dx: (sx / now) * STICK, dy: (sy / now) * STICK };
+      Object.assign(controls.stick, { x: sx / now, y: -sy / now, held: true });
       this.onStick();
-    } else if (d.as === 'turn') this.stage.view?.orbit(-dx, dy);
+    } else if (d.as === 'turn') controls.look(dx * TURN, -dy * TURN * 0.8);
     else if (before > 0 && all.length === 2) this.stage.view?.zoom(gap() / before);
   }
 
@@ -141,67 +141,44 @@ export class Hands {
     const d = this.down.get(e.pointerId);
     if (!d) return;
     this.down.delete(e.pointerId);
-    if (d.as === 'stick') {
-      this.stick = null;
-      this.stage.push = { x: 0, y: 0 };
-      this.onStick();
-    } else if (d.as === 'wait' && !cancelled) {
+    if (d.as === 'stick') this.dropStick();
+    else if (d.as === 'wait' && !cancelled) {
       const { left, top } = this.el.getBoundingClientRect();
       this.stage.tap(e.clientX - left, e.clientY - top, d.touch);
     } else if (d.as === 'pinch') for (const o of this.down.values()) if (o.as === 'pinch') o.as = 'done';
+  }
+
+  private dropStick(): void {
+    this.stick = null;
+    Object.assign(this.stage.controls.stick, { x: 0, y: 0, held: false });
+    this.onStick();
   }
 
   // ---- keys
 
   private key(e: KeyboardEvent, down: boolean): void {
     if (e.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const walk = /^(Arrow(Up|Down|Left|Right)|Key[WASDQR])$/.test(e.code);
-    if (walk) {
-      if (down) this.keys.add(e.code);
-      else this.keys.delete(e.code);
-      if (down) e.preventDefault();
-      e.stopPropagation();
-      this.steer();
-      return;
-    }
+    // (The way out is Escape's, as on every screen; a key let go is let go whatever else is held.)
+    if (e.code === 'Escape' || (down && (e.metaKey || e.ctrlKey || e.altKey))) return;
     // (Enter and the space bar press the button that has the focus, if one has.)
-    const press = e.code === 'KeyE' || ((e.code === 'Enter' || e.code === 'Space') && !onButton(e.target));
-    if (!press) return;
+    if ((e.code === 'Enter' || e.code === 'Space') && onButton(e.target)) return;
+    if (!this.stage.controls.key(e.code, down, e.repeat)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (down && !e.repeat) this.stage.act();
-  }
-
-  private steer(): void {
-    const has = (...c: string[]) => (c.some((k) => this.keys.has(k)) ? 1 : 0);
-    const x = has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA');
-    const y = has('ArrowUp', 'KeyW') - has('ArrowDown', 'KeyS');
-    const l = Math.hypot(x, y) || 1;
-    this.stage.push = { x: x / l, y: y / l };
-    const turning = this.keys.has('KeyQ') || this.keys.has('KeyR');
-    if (turning && !this.raf) this.raf = requestAnimationFrame(() => this.turn());
-  }
-  private turn(): void {
-    this.raf = 0;
-    const by = (this.keys.has('KeyR') ? 1 : 0) - (this.keys.has('KeyQ') ? 1 : 0);
-    if (!by) return;
-    this.stage.view?.orbit(by * 5, 0);
-    this.raf = requestAnimationFrame(() => this.turn());
   }
 
   private letGo(): void {
-    this.keys.clear();
     this.down.clear();
-    this.stick = null;
-    this.stage.push = { x: 0, y: 0 };
-    this.onStick();
+    this.dropStick();
+    this.stage.controls.release();
   }
 
+  /** They are on their way out: the thumb is let go of, but a key held goes on being held in the street. */
   stop(): void {
-    this.letGo();
-    cancelAnimationFrame(this.raf);
+    this.down.clear();
+    if (this.stick) this.dropStick();
     for (const s of this.stops) s();
+    this.stops = [];
   }
 }
 

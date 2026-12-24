@@ -43,6 +43,12 @@ export class Pace {
     return GEARS[this.gear]!;
   }
 
+  /** They were indoors, and the picture is being made anew: not the phone's fault either. */
+  again(): void {
+    this.frames = [];
+    this.skip = 30;
+  }
+
   /** A frame came `gap` ms after the last, and took `work` ms of the page. True when the gear changed. */
   note(gap: number, work: number): boolean {
     if (this.skip > 0) {

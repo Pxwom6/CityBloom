@@ -62,6 +62,16 @@ export class StreetSound {
         burst(ctx, out, t, { colour: 'brown', filter: 'lowpass', f0: 380, gain: 0.34, dur: 0.1 });
         burst(ctx, out, t + 0.035, { f0: 1900, q: 2, gain: 0.07, dur: 0.03 });
         break;
+      case 'knock':
+        for (const [k, at] of [0, 0.13].entries())
+          burst(ctx, out, t + at, {
+            colour: 'brown',
+            filter: 'lowpass',
+            f0: 900 - k * 120,
+            gain: 0.3,
+            dur: 0.05,
+          });
+        break;
       case 'bump':
         burst(ctx, out, t, {
           colour: 'brown',

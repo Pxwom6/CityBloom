@@ -35,7 +35,7 @@ export function floorUnder(g: Pick<RoomGround, 'steps'>, x: number, z: number, y
   return best;
 }
 /** How high a step is over a spot, or null: it isn't over it. */
-function heightOn(s: RoomGround['steps'][number], x: number, z: number): number | null {
+export function heightOn(s: RoomGround['steps'][number], x: number, z: number): number | null {
   const [dx, dz] = [x - s.x, z - s.z];
   const [c, n] = [cos(rad(s.deg)), sin(rad(s.deg))];
   // (Back into the step's own square: `at` turned x into x·c, −x·s.)

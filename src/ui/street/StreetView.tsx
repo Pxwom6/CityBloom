@@ -24,7 +24,10 @@ export function StreetView() {
   const s = game.street;
   const [touch, setTouch] = useState(coarse);
   if (!s) return null;
-  const card = !game.settings.streetCard && s.phase === 'on';
+  // (There from the first moment of the way down, or it comes up over hands that are already walking.)
+  const card = !game.settings.streetCard && s.phase !== 'up';
+  // At a door, and behind it, nothing of the street's is over the view.
+  const bare = s.indoors.away;
   const read = () => game.updateSettings({ streetCard: true });
   return (
     <div
@@ -37,13 +40,13 @@ export function StreetView() {
     >
       <Pad street={s} off={card} touched={setTouch} />
       <Keys street={s} card={card} done={read} />
-      <StreetSign street={s} />
+      {!bare && <StreetSign street={s} />}
       <Said street={s} />
-      {s.phase === 'on' && !card && (
+      {s.phase === 'on' && !card && !bare && (
         <div class="street-parts">{s.parts.map((p, k) => p.View && <p.View key={k} street={s} />)}</div>
       )}
       {performance.now() - s.flash < 400 && <div class="street-flash" key={s.flash} />}
-      {s.phase !== 'up' && (
+      {s.phase !== 'up' && !bare && (
         <button
           class="street-up"
           data-testid="street-up"
@@ -55,7 +58,7 @@ export function StreetView() {
           {!touch && <kbd>Esc</kbd>}
         </button>
       )}
-      {s.phase === 'on' && !card && <Buttons street={s} touch={touch} />}
+      {s.phase === 'on' && !card && !bare && <Buttons street={s} touch={touch} />}
       {card && (
         <StreetCard
           touch={touch}
@@ -311,8 +314,17 @@ function Buttons({ street: s, touch }: { street: Street; touch: boolean }) {
       </div>
       <div class="street-buttons">
         {s.offer && (
-          <Big id="offer" class="act offer" label={s.offer.label} hint={key('G')} press={press('enter')}>
-            <span>{s.offer.label}</span>
+          <Big
+            id="offer"
+            class="act offer"
+            label={[s.offer.label, s.offer.note].filter(Boolean).join(': ')}
+            hint={key('G')}
+            press={press('enter')}
+          >
+            <span>
+              {s.offer.label}
+              {s.offer.note && <small>{s.offer.note}</small>}
+            </span>
           </Big>
         )}
         {s.act && (

@@ -165,6 +165,9 @@ const lotOf = (b: { x: number; z: number; w: number; d: number }): Ground => ({
   r: (Math.hypot(b.w, b.d) * CELL) / 2,
 });
 
+/** Pixels to a CSS pixel while nothing of the city is seen (`GameRenderer.rest`). */
+const RESTING = 0.05;
+
 /** How the city is drawn from down in the street. */
 export interface StreetLook {
   /** ms a frame for putting blocks of buildings together (`LodChunks.slice`). */
@@ -717,7 +720,7 @@ export class GameRenderer {
     const h = this.canvas.clientHeight || window.innerHeight;
     const cap = Number.isFinite(this.maxPixels) ? Math.sqrt(this.maxPixels / Math.max(1, w * h)) : Infinity;
     // Rounded so a resize by a pixel or two doesn't rebuild the post targets.
-    const wanted = this.streetRatio ?? this.wantedRatio;
+    const wanted = this.resting ? RESTING : (this.streetRatio ?? this.wantedRatio);
     return Math.round(Math.min(window.devicePixelRatio || 1, wanted, cap) * 100) / 100;
   }
 
@@ -888,6 +891,31 @@ export class GameRenderer {
     if (!look) this.camera.fov = DEFAULT_FOV;
     this.sharpness(null);
   }
+
+  /**
+   * Nothing of the city is seen (the player is in a room, which fills the screen): it goes on, but isn't drawn, and
+   * what the picture is made in is given back meanwhile. `frame` draws nothing until this is off again.
+   */
+  rest(on: boolean): void {
+    if (this.resting === on) return;
+    this.resting = on;
+    if (on) this.post.dispose();
+    this.resize();
+  }
+  resting = false;
+
+  /** Once the city has been drawn so many times more; a page out of sight, which draws nothing, isn't waited for. */
+  drawn(frames: number): Promise<void> {
+    return new Promise((done) => {
+      const one = { left: frames, done };
+      this.waiting.push(one);
+      setTimeout(() => {
+        this.waiting = this.waiting.filter((w) => w !== one);
+        done();
+      }, 900);
+    });
+  }
+  private waiting: { left: number; done: () => void }[] = [];
 
   /** Pixels to a CSS pixel in the street, as fine as the device keeps up with; null: the quality's own. */
   sharpness(ratio: number | null): void {
@@ -1211,6 +1239,7 @@ export class GameRenderer {
     this.trees.updateLod(this.camera.position.x, this.camera.position.y, this.camera.position.z);
     this.water.update(this.time);
     this.water.setLight(l, this.weather.overcast, pxPerMetre);
+    if (this.resting) return;
 
     this.renderer.info.reset();
     // Photo mode draws through its lens when it has anything to do.
@@ -1272,5 +1301,7 @@ export class GameRenderer {
       smoke: this.effects.smokeParticles,
       atom: { ...(this.war?.atom.stats ?? NO_BOMB) },
     };
+    for (const w of this.waiting) if (--w.left <= 0) w.done();
+    this.waiting = this.waiting.filter((w) => w.left > 0);
   }
 }

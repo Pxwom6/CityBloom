@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { doorsOf } from '../src/models/kit/doors';
 import { CityPlace } from '../src/street/cityPlace';
-import { doorBy, doorstep, goIn } from '../src/street/doors';
+import { doorBy, doorstep } from '../src/street/doors';
 import { along, tour } from '../src/street/tour';
 import { WALK, Walker } from '../src/street/walker';
 import { streetTown } from './streetTown';
@@ -60,6 +60,4 @@ describe('doors', () => {
       expect(out / doors).toBeGreaterThan(0.97);
       expect(asked / doors).toBeGreaterThan(0.85);
     }, 120_000);
-
-  it('is not open yet', () => expect(goIn(1, 0)).toBe(false));
 });

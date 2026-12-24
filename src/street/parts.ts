@@ -3,7 +3,7 @@ import type { ComponentType } from 'preact';
 import type { Game } from '../game';
 import type { Stranger } from '../render/roadFlow';
 import type { OwnCar } from './cars';
-import type { CityPlace } from './cityPlace';
+import type { CityPlace, NearBuilding } from './cityPlace';
 import { jobs } from './jobs/jobs';
 import { mates } from './mates/part';
 import type { StreetSelf } from './self';
@@ -33,6 +33,8 @@ export interface StreetPart {
 export interface Offer {
   /** One or two words: "Go in", "Pick up". */
   label: string;
+  /** What it is, under that, smaller: a building's name. */
+  note?: string;
   /** How far off it is (m): the nearest is shown. */
   away: number;
   go(): void;
@@ -59,6 +61,10 @@ export interface StreetHost {
   sound(): Bus | null;
   /** A few words over the view for a moment ("Delivered!"). */
   say(words: string): void;
+  /** Through one of a building's doors (`place.doors`), on foot; a knock, where nobody can go in. */
+  enter(b: NearBuilding, door: number): void;
+  /** What a building is called. */
+  nameOf(b: NearBuilding): string;
 }
 
 /** Everything that joins in, in the order it is asked. */

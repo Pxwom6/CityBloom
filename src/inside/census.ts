@@ -17,14 +17,12 @@ import type { HomeFacts } from '../sim/systems/homeFacts';
 import type { TripSample } from '../sim/systems/traffic';
 import { dateOf, hourOfDay, TICKS_PER_HOUR } from '../sim/time';
 import { BState } from '../sim/world/buildings';
+import { noEntry, type Door } from '../client/entry';
 import type { House } from './household';
 import type { Coat } from './paint';
 import { asleepAt, atHome, guestOf, HOURS, openAt, wearFor, type Site } from './site';
 import type { Weather, When } from './sky';
 import type { Guest } from './who';
-
-/** A door in the city: a building that grew, or one of the city's own. */
-export type Door = { building: number } | { civic: number };
 
 /** Homes round a place that are asked who works, learns or calls there, and of each, how many people. */
 const HOMES = 20;
@@ -36,24 +34,6 @@ const DOORS = 60;
 /** How far apart two places are, squared: exactly the same number in every browser. */
 const apart = (a: { x: number; z: number }, b: { x: number; z: number }): number =>
   (a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z);
-
-/** Why nobody can go in, in a few words, or null: come in. */
-export function noEntry(game: Game, on: Door): string | null {
-  if ('building' in on) {
-    const b = game.world.buildings.get(on.building);
-    if (!b || b.state === BState.Rubble) return 'There’s nothing there to go into.';
-    if (b.state === BState.Construction) return 'Still being built. Mind the wet paint.';
-    if (b.state === BState.Abandoned) return 'Nobody’s home, and the door’s stuck.';
-    return null;
-  }
-  const c = game.world.civics.get(on.civic);
-  const def = c && CIVIC.get(c.def);
-  if (!c || !def) return 'There’s nothing there to go into.';
-  if (c.flooded) return 'It’s full of water. Even the ducks are waiting outside.';
-  if (c.damage > 0) return 'Being mended. Come back soon.';
-  if (c.stage !== undefined) return 'Still being built. Mind the wet paint.';
-  return null;
-}
 
 /** Its colours as it wears them. */
 function coatOf(m: BakedModel | null, look: string | null): Coat {
@@ -223,6 +203,38 @@ export async function siteAt(game: Game, on: Door, door = 0): Promise<Site | nul
   };
   site.guests = await atWork(game, town, site, { id: c.id, x: c.x, z: c.z }, tick);
   return site;
+}
+
+/** A bell at the front of a block of flats: whose it is, and whether anybody would answer. */
+export interface Bell {
+  n: number;
+  family: string;
+  people: number;
+  home: number;
+  /** All those who are in are in bed. */
+  asleep: boolean;
+}
+
+/** The bells of a building, from the ground floor up; none where there is only the one door. */
+export async function bellsOf(game: Game, on: Door): Promise<Bell[]> {
+  if (!('building' in on) || noEntry(game, on)) return [];
+  const facts = await ask(game, on.building);
+  if (!facts?.lived) return [];
+  const tick = game.world.stats.tick;
+  const hour = hourOfDay(tick);
+  const doors = doorsOf(game.world.options.seed, facts, tick);
+  if (doors.length < 2) return [];
+  return doors.map((slot, n) => {
+    const people = household(game, facts, slot);
+    const home = people.filter((p) => {
+      const d = game.life.people.doing(p, facts);
+      return atHome(d, hour) && !out(game, p, d, facts, tick);
+    });
+    return {
+      ...{ n, family: people[0]?.family ?? '', people: people.length, home: home.length },
+      asleep: home.length > 0 && home.every((p) => asleepAt(p.age, hour)),
+    };
+  });
 }
 
 /** Those of one door: the household that begins at a slot, as many of it as live there now. */

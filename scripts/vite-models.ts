@@ -36,7 +36,7 @@ const KIT_ID = 'virtual:citybloom-designs';
 const KIT_RESOLVED = '\0' + KIT_ID;
 const WAR_ID = 'virtual:citybloom-war-models';
 const WAR_RESOLVED = '\0' + WAR_ID;
-/** Every design's doors, for the street view alone (src/street/doors.ts): it goes in that late part's own file. */
+/** Every design's doors, and what it is called, for the street view alone (src/street/doors.ts): it goes in that late part's own file. */
 const DOORS_ID = 'virtual:citybloom-doors';
 const DOORS_RESOLVED = '\0' + DOORS_ID;
 
@@ -120,9 +120,12 @@ export function models(): Plugin {
   const buildDoors = async (): Promise<string> => {
     const kit = readRecipes(await recipeFiles('allRecipes.ts')).recipes;
     const war = readWarRecipes(await recipeFiles('allWarRecipes.ts')).recipes;
-    const doors = Object.fromEntries([...kit, ...war].map((r) => [r.id, doorsOf(r)]));
+    const all = [...kit, ...war];
+    const doors = Object.fromEntries(all.map((r) => [r.id, doorsOf(r)]));
+    const names = Object.fromEntries(all.map((r) => [r.id, r.name]));
     // (One string is a third of the work of as many small arrays for the page to read.)
-    return `export default JSON.parse(${JSON.stringify(JSON.stringify(doors))});`;
+    const read = (v: unknown) => `JSON.parse(${JSON.stringify(JSON.stringify(v))})`;
+    return `export default ${read(doors)};\nexport const NAMES = ${read(names)};`;
   };
 
   const buildWar = async (): Promise<Built> => {

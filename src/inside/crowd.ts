@@ -24,8 +24,9 @@ export function wayTo(
   g: Pick<RoomGround, 'walls' | 'solids' | 'steps'>,
   from: readonly [number, number, number],
   to: readonly [number, number, number],
+  /** How wide whoever goes there is (m). */
+  r = WALKER.r - 0.07,
 ): [number, number, number][] | null {
-  const r = WALKER.r - 0.07;
   type Square = [i: number, j: number, y: number];
   /** How far a square is from a spot (squared), a step up or down counting half. */
   const off = ([i, j, y]: Square, to: readonly [number, number, number]) =>
@@ -75,10 +76,12 @@ export function wayTo(
   const out = way.map((q, n) => {
     const [lo, hi] = [way[Math.max(0, n - 3)]!, way[Math.min(way.length - 1, n + 3)]!];
     const [x, z] = [(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2];
-    // (Not a corner with a chair in it.)
+    // (Not on a stair, which is gone up tread by tread, nor a corner with a chair in it.)
+    if (lo[1] !== q[1] || hi[1] !== q[1]) return q;
     return (blocked(g, x, z, q[1], 0.1) ? q : [x, q[1], z]) as [number, number, number];
   });
-  return out.filter((_, n) => n % 2 === 0 || n === out.length - 1);
+  const level = (n: number) => out[n - 1]?.[1] === out[n]![1] && out[n]![1] === out[n + 1]?.[1];
+  return out.filter((_, n) => n % 2 === 0 || !level(n));
 }
 
 interface One {

@@ -33,6 +33,12 @@ export class Controls {
     return this.pressed.delete(p);
   }
 
+  /** What was pressed and turned and never asked about is forgotten; what is held is held still. */
+  forget(): void {
+    this.pressed.clear();
+    this.looked = { x: 0, y: 0 };
+  }
+
   look(x: number, y: number): void {
     this.looked.x += x;
     this.looked.y += y;
@@ -77,8 +83,8 @@ export class Controls {
     return any(plus) - any(minus);
   }
 
-  /** On foot, looking along `yaw`: which way in the world, and how fast (its length, 1 for a run). */
-  steps(yaw: number): Steps & { side: number } {
+  /** To the right and forward, and how fast (its length, 1 for a run). */
+  private pushed(): { x: number; y: number } {
     let { x, y } = this.stick;
     let far = Math.min(1, Math.sqrt(x * x + y * y));
     if (far > 0) {
@@ -93,6 +99,18 @@ export class Controls {
       const pace = (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') ? 1 : JOG) / Math.hypot(kx, ky);
       [x, y] = [kx * pace, ky * pace];
     }
+    return { x, y };
+  }
+
+  /** Which way they are pushed, from straight on (radians, to the right); null: not at all. */
+  get lean(): number | null {
+    const { x, y } = this.pushed();
+    return x || y ? Math.atan2(x, y) : null;
+  }
+
+  /** On foot, looking along `yaw`: which way in the world, and how fast (its length, 1 for a run). */
+  steps(yaw: number): Steps & { side: number } {
+    const { x, y } = this.pushed();
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
     return {
@@ -122,6 +140,29 @@ export class Controls {
   /** What a card or a test shows of the hands: is anything held at all? */
   get busy(): boolean {
     return this.keys.size > 0 || this.stick.held;
+  }
+}
+
+/**
+ * A key held across a doorway goes on meaning the way they were going there, however the next view lies, until it is let
+ * go of or another way is pushed.
+ */
+export class Carry {
+  private from: number | null;
+
+  constructor(
+    private readonly hands: Controls,
+    /** The way they go (a heading). */
+    private readonly way: number,
+  ) {
+    this.from = hands.lean;
+  }
+
+  /** The yaw their steps go by, where the view's own is `yaw`. */
+  yaw(yaw: number): number {
+    const { lean } = this.hands;
+    if (this.from === null || lean === null || Math.cos(lean - this.from) < 0.8) this.from = null;
+    return this.from === null ? yaw : this.way - this.from;
   }
 }
 

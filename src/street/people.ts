@@ -9,6 +9,7 @@ import {
   Vector3,
   type BufferGeometry,
 } from 'three';
+import { OUTFIT } from '../client/profile';
 import { SHIRTS, type Walker as Passer } from '../render/pedestrians';
 import type { Blobs } from './blobs';
 import { BODY, capShape, packShape, personParts, type PersonParts } from './toys';
@@ -85,7 +86,7 @@ export class Figure {
   private readonly pose = fresh();
 
   constructor(colours: { cap: string; shirt: string }) {
-    const p = personParts('#3d5a8a');
+    const p = personParts(OUTFIT.trousers, OUTFIT.skin, OUTFIT.shoes);
     const paint = (c: string) => {
       const m = new MeshLambertMaterial({ vertexColors: true, color: new Color(c) });
       this.made.mat.push(m);
@@ -103,9 +104,9 @@ export class Figure {
     };
     mesh(p.rest, plain);
     mesh(p.shirt, shirt);
-    mesh(p.hair, paint('#5b3a24'));
+    mesh(p.hair, paint(OUTFIT.hair));
     mesh(capShape(), cap);
-    mesh(packShape(), paint('#f2b632'));
+    mesh(packShape(), paint(OUTFIT.pack));
     this.parts = {
       armL: mesh(p.arm, plain),
       armR: mesh(p.arm, plain),

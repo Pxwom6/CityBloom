@@ -12,6 +12,7 @@ import {
   cleanStreet,
   type StreetNews,
   type StreetSample,
+  DOINGS,
 } from '../street';
 import { GAME } from '../streetGame';
 import { nodeSql } from '../nodeSql';
@@ -79,7 +80,7 @@ describe('what a page says of the street', () => {
       [-1, 0, 0, 0, 0, 0, 0],
       [1, 0, 1e6, 0, 0, 0, 0],
       [1, 0, 0, 0, 0, 99_999, 0],
-      [1, 0, 0, 0, 0, 0, 6],
+      [1, 0, 0, 0, 0, 0, DOINGS.length],
       [1, '2', 0, 0, 0, 0, 0],
       [1, [2], 0, 0, 0, 0, 0],
     ])

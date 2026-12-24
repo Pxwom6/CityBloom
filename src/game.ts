@@ -1141,6 +1141,8 @@ export class Game {
   /** The door the player has gone in by, and the open room as the tests read it (`getInside`). */
   insideOn: RoomOpening | null = null;
   insideProbe: (() => RoomState) | null = null;
+  /** The open room's own way of ending: into the street it was come in from. */
+  insideLeave: (() => Promise<void>) | null = null;
 
   /** Into a building, by a door of it. The city goes on outside, at its own pace or not at all. */
   goInside(on: RoomOpening): void {
@@ -1152,7 +1154,9 @@ export class Game {
   }
   /** Out onto the street again. */
   comeOut(): void {
-    if (this.screen === 'inside') this.closeScreen();
+    if (this.screen !== 'inside') return;
+    if (this.insideLeave) void this.insideLeave();
+    else this.closeScreen();
   }
 
   /** My buildings' tab (M47): the player's models, or the Workshop. */
@@ -3104,6 +3108,7 @@ export class Game {
 
   /** Out of the screen on top, by Escape or Back: in the builder a step at a time, as there is a building in it. */
   stepOut(): void {
+    if (this.screen === 'inside') return this.comeOut();
     if (this.screen !== 'builder' || !this.builderBack?.()) this.closeScreen();
   }
 
@@ -4209,8 +4214,8 @@ export class Game {
   /** The most frames a second to draw now (0: every one the screen offers), M49. */
   frameLimit(now: number): number {
     // Behind the builder nothing of the city is seen: the graphics chip is the builder's.
-    // (Nor in a room: its windows have a view of their own.)
-    if (this.screen === 'builder' || this.screen === 'inside') return BEHIND_FPS;
+    // (Nor in a room, once it is all there: its windows have a view of their own.)
+    if (this.screen === 'builder' || this.renderer.resting) return BEHIND_FPS;
     if (this.street) return this.street.fps;
     return frameCap({
       fpsCap: this.settings.fpsCap,
@@ -4296,7 +4301,7 @@ export class Game {
     }
     if (this.mode !== 'menu') this.atomFrame(now);
     // A timelapse frame, when one is due, drawn before the player's own (M45).
-    if (!this.street) this.timelapse.frame();
+    if (!this.street && !this.renderer.resting) this.timelapse.frame();
     this.renderer.frame(dt);
     this.mates.here?.names();
     if (this.viewerStart > 0 && --this.viewerStart === 0) {

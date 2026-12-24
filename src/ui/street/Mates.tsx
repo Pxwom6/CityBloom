@@ -307,8 +307,9 @@ function Panel({ mates: m }: P) {
                       : 'up above'
                     : p.hidden
                       ? 'hiding!'
-                      : [p.where, p.away !== null && metres(p.away)].filter(Boolean).join(', ') ||
-                        'in the street'}
+                      : [p.inside && 'indoors', p.where, p.away !== null && metres(p.away)]
+                          .filter(Boolean)
+                          .join(', ') || 'in the street'}
                 </small>
               </span>
               {p.down && !p.hidden && (

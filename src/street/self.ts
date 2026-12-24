@@ -12,7 +12,7 @@ export interface StreetSelf {
   heading: number;
   /** Metres a second along the way they go; at the wheel, backwards is less than nothing. */
   speed: number;
-  doing: 'stand' | 'walk' | 'run' | 'jump' | 'wave' | 'drive';
+  doing: 'stand' | 'walk' | 'run' | 'jump' | 'wave' | 'drive' | 'inside';
   /** What they are driving, and its colour (#rrggbb). */
   car: { model: CarModel; colour: string } | null;
   /** Their cap and shirt (#rrggbb). */

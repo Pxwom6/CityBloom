@@ -6,7 +6,7 @@ import {
   type InstancedMesh,
   type BufferGeometry,
 } from 'three';
-import DOORS from 'virtual:citybloom-doors';
+import DOORS, { NAMES } from 'virtual:citybloom-doors';
 import type { Game } from '../game';
 import type { CameraController, CameraPose } from '../render/camera';
 import type { Stranger } from '../render/roadFlow';
@@ -15,17 +15,19 @@ import type { ClientWorld } from '../client/world';
 import { assets } from '../render/assets/registry';
 import type { BuildingRenderer } from '../render/buildings';
 import { ROAD_TYPES } from '../data/roads';
-import { PLAYER_COLORS } from '../../relay/protocol';
+import { ZONED_DEFS } from '../data/buildings';
+import { CIVIC } from '../data/civic';
 import { fileName, shareOrDownload } from '../client/shareFile';
-import { storedProfile } from '../client/profile';
+import { myOutfit } from '../client/profile';
 import type { Speed } from '../sim/time';
 import { Blobs } from './blobs';
 import { Around, slide, wrap, type Moved } from './body';
 import { DRIVE, type ToyCar } from './car';
 import { forgetCars, OwnCar } from './cars';
-import { CityPlace } from './cityPlace';
+import { CityPlace, type NearBuilding } from './cityPlace';
 import { Controls } from './controls';
-import { doorPart, doorstep, type Stood } from './doors';
+import { doorPart, type Stood } from './doors';
+import { Indoors } from './indoors';
 import { Glide } from './glide';
 import { backOnRoad, lead } from './guide';
 import { landing, streetAt } from './landing';
@@ -95,6 +97,8 @@ export class Street implements StreetHost {
   /** A few words over the view, and when they were said (page clock, ms). */
   said: { words: string; at: number } | null = null;
   readonly parts: StreetPart[] = [];
+  /** At a door, behind it, out of it again (`Game.goInside`). */
+  readonly indoors = new Indoors(this);
   /** The name of the street they have just come into, and when (page clock, ms), for the sign. */
   sign: { name: string; at: number } | null = null;
   readonly scene = new Group();
@@ -140,11 +144,10 @@ export class Street implements StreetHost {
     this.home = { pose: { ...c.goal }, camera: c.camera.clone() };
     this.speedWas = game.speed;
     const phone = game.settings.quality === 'phone';
-    // (In a friend's city the room's colour for them, which nobody else there has.)
-    const me = PLAYER_COLORS[game.mates.line?.color ?? storedProfile()?.color ?? 1] ?? '#2f7fd0';
+    const { cap, shirt } = myOutfit(game.mates.line?.color);
     this.self = {
       ...{ x: at.x, y: 0, z: at.z, heading: 0, speed: 0, doing: 'stand', car: null, street: null },
-      colours: { cap: '#d8433b', shirt: me },
+      colours: { cap, shirt },
     };
     this.place = new CityPlace({
       world,
@@ -200,7 +203,7 @@ export class Street implements StreetHost {
 
   /** Is the player's hand on it (not while the camera is on its way)? */
   get live(): boolean {
-    return this.phase === 'on';
+    return this.phase === 'on' && !this.indoors.busy;
   }
 
   /** How fine and how often the picture is drawn, on a phone (`GEARS`). */
@@ -227,13 +230,16 @@ export class Street implements StreetHost {
   /** A frame of the player's own doings, before the city is drawn. */
   frame(dt: number): void {
     if (this.phase === 'up') return;
+    // (They are in a room: all of it waits as they left it, and the others are told.)
+    if (this.indoors.phase === 'in') return this.record();
     this.clock += dt;
     const { controls, walker, place } = this;
-    if (this.phase === 'on') {
+    if (this.indoors.away) controls.forget();
+    else if (this.phase === 'on') {
       if (controls.took('up')) return this.leave();
       if (controls.took('wave')) this.greet();
       if (controls.took('act')) this.doAct();
-      if (controls.took('enter') && !this.hop) this.offer?.go();
+      if (controls.took('enter') && !this.hop && this.live) this.offer?.go();
       if (controls.took('horn') && this.car) this.honk();
       if (controls.took('photo')) void this.snap();
       const look = controls.takeLook(dt, !!this.car);
@@ -263,10 +269,13 @@ export class Street implements StreetHost {
       if (b.lost) this.hopBack(this.car);
     } else {
       place.look(walker.x, walker.z);
-      const ask = this.live ? controls.steps(this.view.yaw) : { x: 0, z: 0, jump: false, side: 0 };
       const was = walker.gone;
       const flying = !walker.grounded;
-      walker.step(place, ask, dt);
+      const led = this.indoors.frame(dt);
+      const { yaw: ahead } = this.view;
+      const yaw = led ? ahead : (this.indoors.carry?.yaw(ahead) ?? ahead);
+      const ask = this.live && !led ? controls.steps(yaw) : { x: 0, z: 0, jump: false, side: 0 };
+      if (!led) walker.step(place, ask, dt);
       if (this.wave >= 0 && walker.speed > 1) this.wave = -1;
       if (!flying && !walker.grounded && walker.vy > 0) this.on('jump');
       if (walker.landed > 1) this.on('land', walker.landed);
@@ -288,8 +297,8 @@ export class Street implements StreetHost {
   private side = 0;
   private braking = false;
 
-  private on(what: StreetEvent, how?: number): void {
-    this.sounds.play(what, how, this.under);
+  on(what: StreetEvent, how?: number, under = this.under): void {
+    this.sounds.play(what, how, under);
     for (const p of this.parts) p.heard?.(what, how);
   }
 
@@ -710,15 +719,23 @@ export class Street implements StreetHost {
     await shareOrDownload(blob, fileName(cityName, `street${where}.png`), `Down in ${cityName}`);
   }
 
-  /** Out of a building again (`goIn`): on the step of the door they went in at, facing the street. */
-  comeOut(buildingId: number, door: number): boolean {
-    const { place, walker, view } = this;
-    const b = place.buildings.find((o) => o.id === buildingId);
-    const way = b && place.doors(b)[door];
-    const at = way && doorstep(place, way, WALK.r);
-    if (!at || !walker.put(place, at.x, at.z, at.y + 0.5, at.heading)) return false;
-    view.set(walker, false);
-    return true;
+  enter(b: NearBuilding, door: number): void {
+    this.indoors.enter(b, door);
+  }
+
+  nameOf(b: NearBuilding): string {
+    const { world, renderer } = this.game;
+    const civic = b.kind === 'civic' ? world.civics.get(b.id) : undefined;
+    if (civic) return CIVIC.get(civic.def)?.name ?? 'Somewhere';
+    const design = stoodAs(world, renderer.buildings, b.kind, b.id)?.design;
+    return NAMES[design ?? ''] ?? ZONED_DEFS.get(world.buildings.get(b.id)?.def ?? '')?.name ?? 'Somewhere';
+  }
+
+  /** They are back from indoors: the picture that rested meanwhile is made anew, which is not the phone's fault. */
+  rested(): void {
+    this.game.renderer.rest(false);
+    this.pace?.again();
+    Object.assign(this.off, { x: 0, y: 0, z: 0 });
   }
 
   private greet(): void {
@@ -748,7 +765,7 @@ export class Street implements StreetHost {
       this.actAt = this.clock;
     } else if (this.clock - this.actAt > 0.7) this.act = 'call';
     const best = this.parts.flatMap((p) => p.offer?.() ?? []).sort((a, b) => a.away - b.away)[0] ?? null;
-    if (best?.label !== this.offer?.label) this.game.drawNow();
+    if (best?.label !== this.offer?.label || best?.note !== this.offer?.note) this.game.drawNow();
     this.offer = best;
     const name = streetAt(this.game.world, this.self.x, this.self.z);
     this.self.street = name;
@@ -775,15 +792,17 @@ export class Street implements StreetHost {
     self.car = car ? { model: car.model, colour: car.colour } : null;
     self.doing = car
       ? 'drive'
-      : !walker.grounded
-        ? 'jump'
-        : this.wave >= 0
-          ? 'wave'
-          : self.speed < 0.3
-            ? 'stand'
-            : self.speed < 3.2
-              ? 'walk'
-              : 'run';
+      : this.indoors.phase === 'in'
+        ? 'inside'
+        : !walker.grounded
+          ? 'jump'
+          : this.wave >= 0
+            ? 'wave'
+            : self.speed < 0.3
+              ? 'stand'
+              : self.speed < 3.2
+                ? 'walk'
+                : 'run';
     Object.assign(this.foot, { x: walker.x, z: walker.z, heading: walker.heading });
     const size = car ? car.body.size : FOOT;
     Object.assign(this.me, {
@@ -859,7 +878,7 @@ export class Street implements StreetHost {
 
   /** A frame took so long: the picture is made to fit (`Pace`). */
   timed(gap: number, work: number): void {
-    if (this.phase !== 'on' || !this.pace?.note(gap, work)) return;
+    if (this.phase !== 'on' || this.indoors.phase === 'in' || !this.pace?.note(gap, work)) return;
     lastGear = this.pace.gear;
     this.shift();
   }
@@ -915,6 +934,7 @@ export type StreetEvent =
   | 'hop'
   | 'hopped'
   | 'door'
+  | 'knock'
   | 'bump'
   | 'horn'
   | 'answer'

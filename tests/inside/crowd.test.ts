@@ -6,7 +6,7 @@ import { NOISES } from '../../src/inside/noises';
 import { pretend } from '../../src/inside/pretend';
 import { openSite, type Site } from '../../src/inside/site';
 import { ROOM_SOUNDS } from '../../src/inside/sounds';
-import { step, walkerAt } from '../../src/inside/walk';
+import { BODY, RoomPlace, Stroll, walkerIn } from '../../src/inside/roomPlace';
 
 /** People and the player on the floor of a room: round the furniture, never through it. */
 
@@ -91,19 +91,43 @@ describe('the player', () => {
   it('stays on the floor and between the walls, wherever they are pushed', () => {
     for (const design of ['R001', 'R213-2', 'C011-2', 'firestation']) {
       const { ground } = open(design, 11);
-      const w = walkerAt(ground);
+      const place = new RoomPlace(ground);
+      const w = walkerIn(ground);
       let turn = 1;
       for (let k = 0; k < 4000; k++) {
         if (k % 40 === 0) turn = (turn * 48271) % 2147483647;
         const a = (turn % 360) * (Math.PI / 180);
-        step(w, ground, Math.cos(a), Math.sin(a), 1 / 30);
+        w.step(place, { x: Math.cos(a), z: Math.sin(a), jump: k % 97 === 0 }, 1 / 30);
         for (const wall of ground.walls)
           expect((w.x - wall.mid[0]) * wall.n[0] + (w.z - wall.mid[1]) * wall.n[1]).toBeGreaterThan(0.1);
         expect(w.y).toBeGreaterThanOrEqual(floorUnder(ground, w.x, w.z, w.y) - 0.6);
       }
-      expect(w.far).toBeGreaterThan(20);
+      expect(w.gone).toBeGreaterThan(20);
     }
   });
+});
+
+describe('the player goes where they are sent', () => {
+  it.each([...rooms.keys(), 'I101', 'R013', 'C001'])(
+    '%s: to everybody there, on their own feet',
+    (design) => {
+      const { ground, cast } = open(design, 11);
+      const place = new RoomPlace(ground);
+      for (const p of cast) {
+        const w = walkerIn(ground);
+        const way = wayTo(ground, [w.x, 0, w.z], p.at, BODY.r)!;
+        const end = way.at(-1)!;
+        const stroll = new Stroll([...way]);
+        for (let k = 0; k < 60 * 30; k++) {
+          const ask = stroll.ask(w, 1 / 60);
+          if (!ask) break;
+          w.step(place, ask, 1 / 60);
+        }
+        const off = Math.hypot(w.x - end[0], w.z - end[2]);
+        expect(off, `${p.key} at ${p.at.join()}, stuck at ${w.x},${w.y},${w.z}`).toBeLessThan(0.2);
+      }
+    },
+  );
 });
 
 describe('the sounds of a room', () => {

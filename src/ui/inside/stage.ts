@@ -1,7 +1,8 @@
 import type { Game } from '../../game';
 import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
-import { noEntry, siteAt, whenOf, type Door } from '../../inside/census';
+import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
+import { noEntry, type Door } from '../../client/entry';
 import { NOISES } from '../../inside/noises';
 import type { Pretend } from '../../inside/pretend';
 import { pretend } from '../../inside/pretend';
@@ -10,7 +11,10 @@ import type { RoomSound } from '../../inside/sounds';
 import { openAt, openSite, type Opened, type Site } from '../../inside/site';
 import type { InRoom } from '../../inside/who';
 import { RoomView, type Rect, type Shown } from '../../inside/view';
-import { step, walkerAt, type Walker } from '../../inside/walk';
+import { BODY, faceOf, RoomPlace, Stroll, walkerIn } from '../../inside/roomPlace';
+import { myOutfit } from '../../client/profile';
+import { Carry, Controls } from '../../street/controls';
+import type { Walker } from '../../street/walker';
 
 /**
  * Being in a room: the site behind the door, its view, whoever is walking about in it, and what a finger or a key
@@ -23,11 +27,19 @@ export type RoomOpening = (
       door: Door;
       /** Which of a home's doors. */
       n?: number;
+      /** Where there are several, the bells are looked at first. */
+      bells?: boolean;
     }
   | { pretend: Pretend }
 ) & {
   /** Told once they are out again: whoever walks the street puts them back on the pavement. */
   left?: () => void;
+  /** They came in on foot from the street: the hands go on as they were, and the city's picture may rest. */
+  controls?: Controls;
+  /** The first room is open. */
+  entered?: () => void;
+  /** Their steps, and their jumps, are heard as in the street. */
+  heard?: (what: 'step' | 'jump' | 'land', how: number) => void;
 };
 
 /** What the test API tells of an open room. */
@@ -56,7 +68,7 @@ export interface RoomState {
   };
 }
 
-type Phase = 'coming' | 'open' | 'shut' | 'blind';
+type Phase = 'coming' | 'bells' | 'open' | 'shut' | 'blind';
 type Hand = { toy: number } | { who: string };
 export interface Said {
   /** Over whom, or over which toy. */
@@ -66,12 +78,10 @@ export interface Said {
   n: number;
 }
 
-/** The player, until the street's own walker comes in here too. */
-const YOU = {
-  key: 'you',
-  build: { face: { skin: 1, hair: 1, cut: 3, hat: 1, shirt: 2, glasses: false }, age: 14 },
-  pose: 'stand' as const,
-};
+/** How old the player looks beside the rest: not quite grown up. */
+const AGE = 16;
+/** Metres to a step, for its sound. */
+const STEP = 0.8;
 /** How long a line stays up (ms), and a toy's. */
 const SAID = 5_200;
 /** How near a toy or a person is within reach (m). */
@@ -86,11 +96,16 @@ export class RoomStage {
   view: RoomView | null = null;
   hand: Hand | null = null;
   said: Said | null = null;
-  /** The thumb stick, or the keys: right and away, 1 at full tilt. */
-  push = { x: 0, y: 0 };
+  /** The street's own hands, if they walked in from there. */
+  readonly controls: Controls;
+  bells: Bell[] = [];
   walker: Walker | null = null;
+  private floor: RoomPlace | null = null;
+  private carry: Carry | null = null;
+  private readonly you: Pick<Shown, 'key' | 'build' | 'pose'>;
   private crowd: Crowd | null = null;
-  private route: [number, number, number][] = [];
+  /** On their way to a spot that was tapped. */
+  private stroll: Stroll | null = null;
   private size = { w: 0, h: 0 };
   free: Rect = { x: 0, y: 0, w: 1, h: 1 };
   /** Where the buttons along the top end. */
@@ -113,13 +128,38 @@ export class RoomStage {
   private readonly told = new Set<() => void>();
   /** Each frame, once drawn: the names over heads follow. */
   onFrame: () => void = () => undefined;
+  /** The colour of what is round the room at this hour: what is behind it as it comes and goes. */
+  get tone(): string {
+    const c = this.view?.light.back[1] ?? [0.94, 0.91, 0.86];
+    return `rgb(${c.map((v) => Math.round(v * 255)).join(' ')})`;
+  }
   /** They walked out of the door. */
   onOut: () => void = () => undefined;
 
   constructor(
     private readonly game: Game,
     private readonly to: RoomOpening,
-  ) {}
+  ) {
+    this.controls = to.controls ?? new Controls();
+    this.controls.forget();
+    this.you = {
+      key: 'you',
+      build: {
+        face: { skin: 1, hair: 1, cut: 0, hat: 0, shirt: 0, glasses: false },
+        age: AGE,
+        outfit: myOutfit(game.mates.line?.color),
+      },
+      pose: 'stand',
+    };
+  }
+
+  /** Did they walk in from the street? */
+  get onFoot(): boolean {
+    return !!this.to.controls;
+  }
+  get leftHanded(): boolean {
+    return this.game.settings.leftHanded;
+  }
 
   subscribe(fn: () => void): () => void {
     this.told.add(fn);
@@ -137,13 +177,22 @@ export class RoomStage {
       : siteAt(this.game, this.to.door, n);
   }
 
-  async enter(n = 'n' in this.to ? (this.to.n ?? 0) : 0): Promise<void> {
+  /** To the door: where there are several bells and none is asked for, those first. */
+  async enter(n = 'n' in this.to ? this.to.n : undefined): Promise<void> {
     const ask = ++this.asking;
     this.phase = 'coming';
     this.said = this.hand = null;
     this.notify();
     const no = 'door' in this.to ? noEntry(this.game, this.to.door) : null;
-    const site = no ? null : await this.siteFor(n).catch(() => null);
+    if (n === undefined && !no && 'door' in this.to && this.to.bells) {
+      this.bells = await bellsOf(this.game, this.to.door).catch(() => []);
+      if (ask !== this.asking) return;
+      if (this.bells.length > 1) {
+        this.phase = 'bells';
+        return this.notify();
+      }
+    }
+    const site = no ? null : await this.siteFor(n ?? 0).catch(() => null);
     const recipe = site && (await roomOf(site.design));
     if (ask !== this.asking) return;
     if (!site) {
@@ -155,10 +204,20 @@ export class RoomStage {
     this.site = site;
     this.own = !!recipe;
     this.opened = openSite(site, recipe);
-    this.walker = walkerAt(this.opened.ground);
+    this.walker = walkerIn(this.opened.ground);
+    this.floor = new RoomPlace(this.opened.ground);
+    // (A key held at the door goes on taking them in, whichever way the room lies on the screen.)
+    this.carry = new Carry(this.controls, this.walker.heading);
     this.crowd = new Crowd(this.opened.ground, this.opened.cast, this.calm);
     this.hour = site.when.hour;
-    this.route = [];
+    // In over the doorstep, on to the mat.
+    const { start, door } = this.opened.ground;
+    this.stroll = this.calm ? null : new Stroll([[start.x, 0, start.z]]);
+    if (!this.calm) {
+      const k = 0.55;
+      this.walker.x += (door.x - start.x) * k;
+      this.walker.z += (door.z - start.z) * k;
+    }
     this.on.clear();
     this.greeted.clear();
     this.away = false;
@@ -199,14 +258,24 @@ export class RoomStage {
     this.raf = requestAnimationFrame((t) => this.frame(t));
   }
 
-  /** Out: everything on the graphics chip goes back. */
+  private isOut = false;
+  /** They are out: whoever minds the street puts them back there. The room is still on show till `leave`. */
+  out(): void {
+    if (this.isOut) return;
+    this.isOut = true;
+    this.said = null;
+    this.controls.forget();
+    this.to.left?.();
+  }
+
+  /** It is over: everything on the graphics chip goes back. */
   leave(): void {
     this.asking++;
     cancelAnimationFrame(this.raf);
     if (this.view) RoomView.giveBack(this.view);
     this.view = this.crowd = this.opened = null;
     this.told.clear();
-    this.to.left?.();
+    this.out();
   }
 
   private show(): void {
@@ -238,7 +307,7 @@ export class RoomStage {
 
   private frame(now: number): void {
     this.raf = requestAnimationFrame((t) => this.frame(t));
-    if (document.hidden || !this.view || !this.opened || !this.walker) return;
+    if (document.hidden || this.isOut || !this.view || !this.opened || !this.walker) return;
     const { fpsCap, batterySaver } = this.game.settings;
     const cap = batterySaver ? 30 : fpsCap;
     if (cap && now - this.drawn < 1000 / cap - 3) return;
@@ -248,7 +317,11 @@ export class RoomStage {
     this.crowd!.step(dt);
     this.look();
     const w = this.walker;
-    const you: Shown = { ...YOU, at: [w.x, w.y, w.z], face: w.face, walk: w.pace, phase: w.far };
+    const you: Shown = {
+      ...this.you,
+      ...{ at: [w.x, w.y, w.z], face: faceOf(w.heading), pose: w.grounded ? 'stand' : 'jump' },
+      ...{ walk: w.grounded ? Math.min(1, w.speed / 3.2) : 0, phase: w.gone },
+    };
     this.view.setPeople([...this.crowd!.shown, you]);
     this.view.follow(w.x, w.z);
     this.view.draw(now);
@@ -265,26 +338,28 @@ export class RoomStage {
 
   private walk(dt: number): void {
     const { ground } = this.opened!;
+    const { controls } = this;
     const w = this.walker!;
     const view = this.view!;
-    let [dx, dz] = [0, 0];
-    const { x, y } = this.push;
-    if (x * x + y * y > 0.01) {
-      this.route = [];
-      // (Away is up the picture, right is right of it, whichever way the room is turned.)
-      const [c, s] = [Math.cos(view.yaw), Math.sin(view.yaw)];
-      [dx, dz] = [-c * x + s * y, s * x + c * y];
-    } else if (this.route.length) {
-      const [px, , pz] = this.route[0]!;
-      const [ax, az] = [px - w.x, pz - w.z];
-      const d = Math.hypot(ax, az);
-      if (d < 0.14) this.route.shift();
-      else [dx, dz] = [ax / d, az / d];
+    const turn = controls.takeLook(dt, false);
+    if (turn.x || turn.y) view.turn(turn.x, turn.y);
+    if (controls.took('enter') || controls.took('act')) this.act();
+    // (Away is up the picture, right is right of it, whichever way the room is turned.)
+    const ahead = Math.PI / 2 - view.yaw;
+    const ask = controls.steps(this.carry?.yaw(ahead) ?? ahead);
+    if (ask.x * ask.x + ask.z * ask.z > 0.0025) this.stroll = null;
+    else if (this.stroll) {
+      const go = this.stroll.ask(w, dt);
+      if (go) Object.assign(ask, go);
+      else this.stroll = null;
     }
-    const before = [w.x, w.z];
-    step(w, ground, dx, dz, dt);
-    // (Stuck on somebody's chair: near enough.)
-    if (this.route.length && Math.hypot(w.x - before[0]!, w.z - before[1]!) < 0.0005) this.route = [];
+    const [was, flying] = [w.gone, !w.grounded];
+    w.step(this.floor!, ask, dt);
+    const { heard } = this.to;
+    if (!flying && !w.grounded && w.vy > 0) heard?.('jump', 1);
+    if (w.landed > 1) heard?.('land', w.landed);
+    if (Math.floor(was / STEP) !== Math.floor(w.gone / STEP)) heard?.('step', w.speed);
+    const [dx, dz] = [ask.x, ask.z];
 
     // Out by the door they came in at.
     const { door } = ground;
@@ -292,7 +367,7 @@ export class RoomStage {
     const off = (w.x - wall.mid[0]) * wall.n[0] + (w.z - wall.mid[1]) * wall.n[1];
     const side = Math.hypot(w.x - door.x - wall.n[0] * off, w.z - door.z - wall.n[1] * off);
     if (off > 1 || side > 1.3) this.away = true;
-    else if (this.away && off < 0.34 && side < door.w / 2 && dx * wall.n[0] + dz * wall.n[1] < -0.6) {
+    else if (this.away && off < 0.34 && side < door.w / 2 && dx * wall.n[0] + dz * wall.n[1] < -0.3) {
       this.away = false;
       this.onOut();
     }
@@ -367,8 +442,8 @@ export class RoomStage {
       if (p) this.greet(p);
     } else {
       const at = view.floorAt(x, y);
-      const way = at && wayTo(opened.ground, [walker.x, walker.y, walker.z], [at[0], 0, at[1]]);
-      if (way) this.route = way.slice(1);
+      const way = at && wayTo(opened.ground, [walker.x, walker.y, walker.z], [at[0], 0, at[1]], BODY.r);
+      if (way) this.stroll = new Stroll(way.slice(1));
     }
   }
 
@@ -482,7 +557,7 @@ export class RoomStage {
       doors: site?.doors ?? 1,
       hour: site?.when.hour ?? 0,
       you: walker
-        ? { x: walker.x, z: walker.z, y: walker.y, face: walker.face }
+        ? { x: walker.x, z: walker.z, y: walker.y, face: faceOf(walker.heading) }
         : { x: 0, z: 0, y: 0, face: 0 },
       toys: (opened?.built.toys ?? []).map((t, i) => {
         const { min, max } = t.box;

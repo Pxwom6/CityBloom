@@ -1,18 +1,25 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks';
+import type { Bell } from '../../inside/census';
 import { useGame } from '../hooks';
 import { IconBack } from '../icons';
+import { IconJump } from '../street/icons';
 import { Hands, keep, kept } from './hands';
 import { RoomStage } from './stage';
 
 /**
  * Inside a building (docs/plans/inside.md): the room fills the screen, with as little over it as can be. The way
- * out is always there; a name hangs over everybody; what is in reach has a button.
+ * out is always there; a name hangs over everybody; what is in reach has a button. Whoever walked in from the street
+ * finds the stick and the buttons where they were out there.
  */
 
 /** Has this player walked, and looked round, before? */
 const TOLD = 'citybloom.insideTold';
+/** How long the room takes to fade in, and out into the street (ms); `inside.css` has the same. */
+const FADE = 240;
 
 const byTouch = (): boolean => matchMedia('(pointer: coarse)').matches;
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export function RoomScreen() {
   const game = useGame();
@@ -24,11 +31,9 @@ export function RoomScreen() {
   const bubble = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLSpanElement>(null);
   const stick = useRef<HTMLDivElement>(null);
-  const hands = useRef<Hands | null>(null);
   const [told, setTold] = useState(() => kept(TOLD) === '1');
   /** Asked for again, by the question mark: it stays until it is pressed once more. */
   const [asked, setAsked] = useState(false);
-  const [side, setSide] = useState<'left' | 'right'>('left');
   const touch = useMemo(byTouch, []);
 
   const on = game.insideOn;
@@ -36,13 +41,13 @@ export function RoomScreen() {
   const leave = () => game.comeOut();
 
   useEffect(() => {
-    if (!stage) return;
+    if (!stage || !on) return;
     const el = root.current!;
+    let [over_, resting] = [false, 0];
     stage.subscribe(() => draw(0));
     stage.onOut = leave;
     stage.attach(canvas.current!);
-    const h = (hands.current = new Hands(canvas.current!, stage));
-    setSide(h.side);
+    const h = new Hands(canvas.current!, stage);
     const fit = () => {
       const all = el.getBoundingClientRect();
       const f = free.current!.getBoundingClientRect();
@@ -69,15 +74,43 @@ export function RoomScreen() {
       }
       if (knob.current) knob.current.style.transform = s ? `translate(${s.dx}px, ${s.dy}px)` : '';
     };
-    stage.onFrame = () => follow(stage, over.current, bubble.current);
+    let drawn = false;
+    stage.onFrame = () => {
+      follow(stage, over.current, bubble.current);
+      if (stage.phase !== 'open') return void (drawn = false);
+      if (drawn) return;
+      drawn = true;
+      // (The first of it is there: it comes up softly over the street, and then the city needn't be drawn.)
+      el.style.setProperty('--ins-back', stage.tone);
+      el.dataset.drawn = '';
+      on.entered?.();
+      resting ||= window.setTimeout(() => !over_ && game.renderer.rest(true), FADE + 60);
+    };
     game.insideProbe = () => stage.state();
+    game.insideLeave = async () => {
+      if (over_) return;
+      over_ = true;
+      clearTimeout(resting);
+      h.stop();
+      // Their feet are on the pavement before the room has gone: the street is there under it as it fades.
+      game.renderer.rest(false);
+      stage.out();
+      if (el.dataset.drawn === '') {
+        await game.renderer.drawn(2);
+        el.dataset.gone = '';
+        if (!game.lessMotion) await wait(FADE);
+      }
+      if (game.insideOn === on && game.screen === 'inside') game.closeScreen();
+    };
     void stage.enter();
     el.focus({ preventScroll: true });
     return () => {
+      over_ = true;
+      clearTimeout(resting);
       watch.disconnect();
       h.stop();
-      hands.current = null;
-      game.insideProbe = null;
+      game.insideProbe = game.insideLeave = null;
+      game.renderer.rest(false);
       stage.leave();
     };
   }, [stage]);
@@ -86,7 +119,7 @@ export function RoomScreen() {
   useEffect(() => {
     if (told || !stage) return;
     const t = setInterval(() => {
-      if ((stage.walker?.far ?? 0) < 2.5) return;
+      if ((stage.walker?.gone ?? 0) < 2.5) return;
       keep(TOLD, '1');
       setTold(true);
     }, 400);
@@ -97,10 +130,10 @@ export function RoomScreen() {
   const { site, phase, said } = stage;
   const words = stage.handWords;
   const name = site ? (stage.own ? stage.opened!.recipe.name : site.name) : '';
+  const side = game.settings.leftHanded ? 'right' : 'left';
   const swap = () => {
-    const to = side === 'left' ? 'right' : 'left';
-    hands.current?.setSide(to);
-    setSide(to);
+    game.updateSettings({ leftHanded: !game.settings.leftHanded });
+    draw(0);
   };
 
   return (
@@ -114,7 +147,10 @@ export function RoomScreen() {
       data-phase={phase}
       data-side={side}
       data-touch={touch || undefined}
+      data-foot={stage.onFoot || undefined}
+      data-calm={game.lessMotion || undefined}
     >
+      <div class="ins-back" />
       <div ref={canvas} class="ins-canvas" data-testid="inside-canvas" />
       <div class="ins-over" ref={over} aria-hidden="true">
         {phase === 'open' &&
@@ -174,33 +210,40 @@ export function RoomScreen() {
           <span ref={knob} />
         </div>
       )}
-      {phase === 'open' && (
+      {phase === 'open' && (!told || asked) && (
         <div class="ins-foot">
-          {(!told || asked) && (
-            <p class="ins-how" data-testid="inside-how">
-              {touch ? (
-                <>
-                  <span>
-                    Drag {side === 'left' ? 'on the left' : 'on the right'} to walk, on the other side to look
-                    round. Tap anything.
-                  </span>
-                  <button data-testid="inside-swap" onClick={swap}>
-                    Other hand
-                  </button>
-                </>
-              ) : (
+          <p class="ins-how" data-testid="inside-how">
+            {touch ? (
+              <>
                 <span>
-                  <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrows walk, <kbd>E</kbd> uses
-                  what’s near. Drag to look round, click anything.
+                  Drag {side === 'left' ? 'on the left' : 'on the right'} to walk, on the other side to look
+                  round. Tap anything.
                 </span>
-              )}
-            </p>
-          )}
+                <button data-testid="inside-swap" onClick={swap}>
+                  Other hand
+                </button>
+              </>
+            ) : (
+              <span>
+                <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walk, <kbd>G</kbd> uses what’s near. Drag
+                to look round, click anything.
+              </span>
+            )}
+          </p>
+        </div>
+      )}
+      {phase === 'open' && (
+        <div class="ins-hands">
           {words && (
-            <button class="ins-act" data-testid="inside-act" onClick={() => stage.act()}>
-              {words}
-              {!touch && <kbd>E</kbd>}
-            </button>
+            <Press class="ins-act" id="inside-act" on={() => stage.controls.press('enter')}>
+              <span>{words}</span>
+              {!touch && <kbd>G</kbd>}
+            </Press>
+          )}
+          {touch && (
+            <Press class="ins-jump" id="inside-jump" label="Jump" on={() => stage.controls.press('jump')}>
+              <IconJump />
+            </Press>
           )}
         </div>
       )}
@@ -209,6 +252,7 @@ export function RoomScreen() {
           Knock, knock…
         </p>
       )}
+      {phase === 'bells' && <Bells bells={stage.bells} ring={(n) => void stage.enter(n)} />}
       {(phase === 'shut' || phase === 'blind') && (
         <div class="ins-shut" data-testid="inside-shut">
           <p>{stage.why}</p>
@@ -216,6 +260,70 @@ export function RoomScreen() {
         </div>
       )}
     </div>
+  );
+}
+
+/** A button that answers as it is touched, whatever the other thumb is doing (a phone clicks with one finger only). */
+function Press(p: {
+  class: string;
+  id: string;
+  label?: string;
+  on: () => void;
+  children: ComponentChildren;
+}) {
+  const last = useRef(-Infinity);
+  return (
+    <button
+      type="button"
+      class={p.class}
+      data-testid={p.id}
+      aria-label={p.label}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        last.current = performance.now();
+        p.on();
+      }}
+      // (Enter on it, or a reader's own press: no finger went down first.)
+      onClick={() => performance.now() - last.current > 900 && p.on()}
+    >
+      {p.children}
+    </button>
+  );
+}
+
+const isIn = (b: Bell): string =>
+  !b.home ? 'Nobody in' : b.asleep ? 'In bed' : b.people === 1 ? 'In' : `${b.home} in`;
+
+/** The bells by the front door of a block of flats: whose it is, and a light where somebody is in. */
+function Bells({ bells, ring }: { bells: readonly Bell[]; ring: (n: number) => void }) {
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus({ preventScroll: true }), []);
+  const at = Math.max(
+    0,
+    bells.findIndex((b) => b.home && !b.asleep),
+  );
+  return (
+    <section class="ins-bells" data-testid="inside-bells" aria-label="Whose bell?">
+      <h2>Whose bell?</h2>
+      <ul>
+        {bells.map((b, k) => (
+          <li key={b.n}>
+            <button
+              ref={k === at ? first : undefined}
+              data-testid={`bell-${b.n}`}
+              data-in={b.home ? (b.asleep ? 'bed' : 'up') : undefined}
+              onClick={() => ring(b.n)}
+            >
+              <i aria-hidden="true">{b.n + 1}</i>
+              <span>
+                <b>{b.family}</b>
+                <small>{isIn(b)}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

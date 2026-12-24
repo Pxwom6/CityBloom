@@ -264,6 +264,20 @@
 .street-big.offer {
   background: #7fd0ff;
 }
+.street-big.offer span {
+  max-width: 13rem;
+  line-height: 1.15;
+}
+/* What it is: the name of whatever is behind the door. */
+.street-big.offer small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-family);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
 /* A photo taken: a frame round the view for a moment, no flash. */
 .street-flash {
   position: absolute;

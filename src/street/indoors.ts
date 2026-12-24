@@ -1,0 +1,183 @@
+import { doorOf, doorstep, type StreetDoor } from './doors';
+import type { NearBuilding } from './cityPlace';
+import { Carry } from './controls';
+import { noEntry } from '../client/entry';
+import type { Street } from './street';
+import { WALK } from './walker';
+
+/** Somewhere to stand, and the way they face there. */
+interface Spot {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+}
+
+/** How fast they go through a door (m/s), and how long it takes at the least and the most (s). */
+const THROUGH = 3.2;
+const LONG = { least: 0.18, most: 0.75 };
+/** How far before the sill they stop to knock (m). */
+const BEFORE = 0.3;
+
+/** A few steps that are taken for them: to a door, or out of one. */
+export class Led {
+  private t = 0;
+  private readonly from: Spot;
+  private readonly long: number;
+
+  constructor(
+    from: Readonly<Spot>,
+    private readonly to: Readonly<Spot>,
+  ) {
+    const { x, y, z, heading } = from;
+    this.from = { x, y, z, heading };
+    this.long = Math.max(LONG.least, Math.min(LONG.most, this.far / THROUGH));
+  }
+
+  private get far(): number {
+    return Math.hypot(this.to.x - this.from.x, this.to.z - this.from.z);
+  }
+  get done(): boolean {
+    return this.t >= this.long;
+  }
+
+  /** `dt` seconds on: where they are, which way they face, how fast they go. */
+  on(dt: number): Spot & { speed: number } {
+    this.t = Math.min(this.long, this.t + dt);
+    const k = this.t / this.long;
+    const { from, to } = this;
+    const turn = Math.atan2(Math.sin(to.heading - from.heading), Math.cos(to.heading - from.heading));
+    return {
+      ...{
+        x: from.x + (to.x - from.x) * k,
+        y: from.y + (to.y - from.y) * k,
+        z: from.z + (to.z - from.z) * k,
+      },
+      heading: from.heading + turn * Math.min(1, k * 2.2),
+      speed: this.done ? 0 : this.far / this.long,
+    };
+  }
+}
+
+/**
+ * The player at a door of the city, behind it, and out of it again. While they are in a room the street rests as they
+ * left it: a job, a parked car, whoever was near. The place of the door is remembered, not the building: whatever
+ * becomes of that meanwhile, they come out where they went in.
+ */
+export class Indoors {
+  /** On the pavement; walking to a door or waiting at it; behind it; walking out of it. */
+  phase: 'out' | 'at' | 'in' | 'leaving' = 'out';
+  private door: StreetDoor | null = null;
+  private steps: Led | null = null;
+  private ask: (() => void) | null = null;
+  /** A key held as they came out goes on meaning "away from the door" until it is let go of. */
+  carry: Carry | null = null;
+
+  constructor(private readonly s: Street) {}
+
+  /** Is the street not the player's to walk in just now? */
+  get busy(): boolean {
+    return this.phase !== 'out';
+  }
+  /** Are they at a door or behind it: what is over the street is out of the way? */
+  get away(): boolean {
+    return this.phase === 'at' || this.phase === 'in';
+  }
+
+  enter(b: NearBuilding, door: number): void {
+    const { s } = this;
+    const { game, walker } = s;
+    const way = s.place.doors(b)[door];
+    if (!way || this.busy || s.car || !s.live) return;
+    const on = doorOf(b);
+    const no = noEntry(game, on);
+    if (no) {
+      s.on('knock');
+      return s.say(no);
+    }
+    if (game.mates.here?.hiding) return s.say('No hiding indoors!');
+    this.phase = 'at';
+    this.door = way;
+    s.on('knock');
+    const to = {
+      ...{ x: way.x + Math.cos(way.out) * BEFORE, y: way.y, z: way.z + Math.sin(way.out) * BEFORE },
+      heading: way.out + Math.PI,
+    };
+    this.steps = new Led(walker, to);
+    this.ask = () =>
+      game.goInside({
+        ...{ door: on, bells: true, controls: s.controls },
+        entered: () => this.entered(),
+        left: () => this.back(),
+        heard: (what, how) => s.on(what, how, 'wood'),
+      });
+    game.drawNow();
+  }
+
+  /** The first room is open: they are behind the door, and the street waits for them. */
+  private entered(): void {
+    if (this.phase !== 'at') return;
+    this.phase = 'in';
+    this.steps = null;
+    this.s.game.drawNow();
+  }
+
+  /** Out of it (`RoomOpening.left`): a step or two away from the door, back to it. */
+  private back(): void {
+    const { s, door } = this;
+    const { game, place, walker, view } = s;
+    // (Nobody came to the door: they stand at it still.)
+    if (this.phase === 'at') return this.over();
+    if (this.phase !== 'in' || !door) return;
+    s.rested();
+    place.look(door.x, door.z);
+    const at = doorstep(place, door, WALK.r);
+    const here = { x: door.x, y: at?.y ?? door.y, z: door.z, heading: door.out };
+    this.carry = new Carry(s.controls, door.out);
+    this.phase = 'leaving';
+    if (at) {
+      this.steps = game.lessMotion ? null : new Led(here, at);
+      Object.assign(walker, this.steps ? here : at, { vx: 0, vz: 0, vy: 0, grounded: true });
+    } else walker.put(place, here.x, here.z, here.y + 0.5, here.heading);
+    view.set(walker, false);
+    if (!this.steps) this.over();
+    s.on('door');
+  }
+
+  /** They are wanted in the street at once (a race begins). */
+  drop(): void {
+    if (!this.busy) return;
+    const was = this.phase;
+    this.over();
+    if (was === 'in') this.s.rested();
+    this.s.game.comeOut();
+  }
+
+  private over(): void {
+    this.phase = 'out';
+    this.door = this.steps = this.ask = null;
+    this.s.game.drawNow();
+  }
+
+  /** Their steps to a door and out of one. False: the player walks for themselves. */
+  frame(dt: number): boolean {
+    if (this.phase === 'out') return false;
+    const { walker } = this.s;
+    const { steps } = this;
+    if (steps && !steps.done) {
+      const at = steps.on(dt);
+      walker.led(at, at.speed, dt);
+      return true;
+    }
+    walker.led(walker, 0, dt);
+    if (this.phase === 'leaving') this.over();
+    else if (this.ask) {
+      const { ask } = this;
+      this.ask = null;
+      ask();
+      // (Something else is in front: a card that must be answered.)
+      if (this.s.game.screen !== 'inside') this.over();
+    }
+    return true;
+  }
+}

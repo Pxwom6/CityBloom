@@ -96,14 +96,22 @@ export class Mates {
   // ------------------------------------------------------------------ who is there
 
   /** Everybody else there, with what this page knows of each. */
-  people(): (StreetPerson & { down: boolean; hidden: boolean; where: string | null; away: number | null })[] {
+  people(): (StreetPerson & {
+    down: boolean;
+    hidden: boolean;
+    inside: boolean;
+    where: string | null;
+    away: number | null;
+  })[] {
     const me = this.g.street?.self;
     return this.line.others().map((p) => {
-      const at = this.friends.get(p.id)?.at;
+      const f = this.friends.get(p.id);
+      const at = f?.at;
       return {
         ...{ id: p.id, name: p.name, color: p.color, ...(p.owner ? { owner: true as const } : {}) },
         down: !!at,
         hidden: this.hides(p.id),
+        inside: !!f?.inside && !this.hides(p.id),
         where: at && !this.hides(p.id) ? streetAt(this.g.world, at.x, at.z) : null,
         away: at && me && !this.hides(p.id) ? Math.hypot(at.x - me.x, at.z - me.z) : null,
       };
@@ -258,16 +266,19 @@ export class Mates {
       f.show(now, dt, far, still, this.blobs);
       const { at } = f;
       if (!at) continue;
-      if (!strangers.includes(f.stranger)) strangers.push(f.stranger);
+      const there = strangers.indexOf(f.stranger);
+      if (f.inside && there >= 0) strangers.splice(there, 1);
+      else if (!f.inside && there < 0) strangers.push(f.stranger);
       if (this.hides(id)) continue;
       const off = near ? Math.hypot(at.x - s.self.x, at.z - s.self.z) : 0;
       tags.push({
         ...{ id, name: this.name(id), colour: this.colour(id), x: at.x, y: at.y + f.tall, z: at.z },
-        ...{ note: near && off > 14 ? metres(off) : null, edge: near, dim: off > 260, off },
+        ...{ note: f.inside ? 'indoors' : near && off > 14 ? metres(off) : null },
+        ...{ edge: near, dim: off > 260, off },
       });
     }
     this.blobs?.end();
-    if (s?.phase === 'on' && !this.held) this.room(s, dt);
+    if (s?.phase === 'on' && !s.indoors.busy && !this.held) this.room(s, dt);
     if (near) this.above(others, tags, dt, still);
     else this.clearBalloons();
     this.play(s, now, dt);
@@ -280,7 +291,8 @@ export class Mates {
     const size = car ? car.body.size : { half: 0.4, wide: 0.4 };
     const there: Shape[] = [];
     for (const [id, f] of this.friends)
-      if (f.at && Math.abs(f.at.y - me.y) < 2) there.push({ ...f.stranger, id, drives: !!f.car });
+      if (f.at && !f.inside && Math.abs(f.at.y - me.y) < 2)
+        there.push({ ...f.stranger, id, drives: !!f.car });
     const { x, z, heading } = me;
     const go = makeRoom({ id: this.line.you, x, z, heading, ...size, drives: !!car }, there, dt);
     if (!go) return;
@@ -442,6 +454,12 @@ export class Mates {
     return player(this.game, this.line.you);
   }
 
+  /** Are they in a round of hide and seek? (Nobody goes indoors then: they would never be found.) */
+  get hiding(): boolean {
+    const { game: g } = this;
+    return g?.kind === 'hide' && g.phase !== 'over' && this.me?.state === 'in';
+  }
+
   /** Ask the others for a game from here. Null, or why not. */
   ask(kind: GameKind, long = false): string | null {
     const s = this.g.street;
@@ -533,6 +551,8 @@ export class Mates {
   private phase(s: Street, g: StreetGame): void {
     const you = this.line.you;
     this.counted = -1;
+    // (It begins in the street, for whoever is still indoors too.)
+    if (g.phase === 'ready') s.indoors.drop();
     if (g.phase === 'ready' && g.kind === 'race') {
       // On the grid, at the wheel: whoever is on foot is given a car in their colour, so that nobody runs for it.
       const slot = grid(

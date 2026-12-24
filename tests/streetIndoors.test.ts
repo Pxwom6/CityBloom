@@ -1,0 +1,212 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { Game } from '../src/game';
+import { BState } from '../src/sim/world/buildings';
+import { CityPlace } from '../src/street/cityPlace';
+import { Carry, Controls } from '../src/street/controls';
+import { doorBy, doorstep } from '../src/street/doors';
+import { Indoors } from '../src/street/indoors';
+import { Shoulder } from '../src/street/shoulder';
+import type { Street } from '../src/street/street';
+import { along, tour } from '../src/street/tour';
+import { WALK, Walker } from '../src/street/walker';
+import type { RoomOpening } from '../src/ui/inside/stage';
+import { streetTown } from './streetTown';
+
+/** Into a building by one of its doors, and out of the same one (`src/street/indoors.ts`). */
+
+type Town = Awaited<ReturnType<typeof streetTown>>;
+let town: Town;
+beforeAll(async () => void (town = await streetTown('Saves/Ashton.citybloom')), 120_000);
+
+/** Somebody in the street with a room behind every door that opens when it is told to. */
+function street(o: { hiding?: boolean; still?: boolean; refuse?: boolean } = {}) {
+  const place = new CityPlace(town.city);
+  const controls = new Controls();
+  const walker = new Walker();
+  const view = new Shoulder();
+  const heard: string[] = [];
+  const said: string[] = [];
+  let opening: RoomOpening | null = null;
+  const game = {
+    world: town.world,
+    screen: null as string | null,
+    lessMotion: !!o.still,
+    mates: { here: { hiding: !!o.hiding } },
+    goInside(on: RoomOpening) {
+      if (o.refuse) return;
+      opening = on;
+      this.screen = 'inside';
+    },
+    comeOut() {
+      this.screen = null;
+      opening?.left?.();
+    },
+    drawNow: () => undefined,
+  };
+  const s = {
+    ...{ place, controls, walker, view, car: null, live: true, rests: 0 },
+    game: game as unknown as Game,
+    on: (what: string) => heard.push(what),
+    say: (words: string) => said.push(words),
+    rested: () => s.rests++,
+  };
+  const indoors = new Indoors(s as unknown as Street);
+  /** Frames of it, sixty to a second. */
+  const run = (seconds: number) => {
+    for (let k = 0; k < seconds * 60; k++) indoors.frame(1 / 60);
+  };
+  return { ...{ place, controls, walker, view, heard, said, game, indoors, run, s }, room: () => opening };
+}
+
+/** The first building on a walk through the town: they stand on its step. */
+function aDoor(at: ReturnType<typeof street>) {
+  const path = tour(town.world, { seed: 4, length: 900, by: 'foot' });
+  for (let m = 0; m < 900; m += 6) {
+    const p = along(path, m);
+    at.place.look(p.x, p.z);
+    for (const b of at.place.buildings) {
+      if (b.kind !== 'building') continue;
+      const doors = at.place.doors(b);
+      const step = doorstep(at.place, doors[0]!, WALK.r);
+      if (!step || !at.walker.put(at.place, step.x, step.z, step.y + 0.5, step.heading)) continue;
+      const by = doorBy(doors, at.walker.x, at.walker.y, at.walker.z);
+      if (by) return { b, door: by.door, way: doors[by.door]! };
+    }
+  }
+  throw new Error('no door');
+}
+
+describe('through a door', () => {
+  it('to it, behind it, and out of the same one, facing away', () => {
+    const t = street();
+    const { b, door, way } = aDoor(t);
+    t.indoors.enter(b, door);
+    expect(t.indoors.phase).toBe('at');
+    expect(t.room()).toBeNull();
+    t.run(1);
+    // Before the sill, facing the door, and still there: the room isn't open yet.
+    expect(Math.hypot(t.walker.x - way.x, t.walker.z - way.z)).toBeLessThan(0.4);
+    expect(Math.cos(t.walker.heading - way.out)).toBeLessThan(-0.99);
+    expect(t.room()).toMatchObject({ door: { building: b.id }, bells: true });
+    expect(t.indoors.away).toBe(true);
+    t.room()!.entered!();
+    expect(t.indoors.phase).toBe('in');
+
+    t.game.comeOut();
+    expect(t.indoors.phase).toBe('leaving');
+    expect(t.s.rests).toBe(1);
+    t.run(1);
+    expect(t.indoors.phase).toBe('out');
+    expect(Math.cos(t.walker.heading - way.out)).toBeGreaterThan(0.99);
+    const out = (t.walker.x - way.x) * Math.cos(way.out) + (t.walker.z - way.z) * Math.sin(way.out);
+    expect(out).toBeGreaterThan(0.5);
+    expect(out).toBeLessThan(4.5);
+    expect(Math.cos(t.view.yaw - way.out)).toBeGreaterThan(0.99);
+    expect(t.heard).toEqual(['knock', 'door']);
+  });
+
+  it('nobody opens: they stand where they stood, and nothing had to rest', () => {
+    const t = street();
+    const { b, door } = aDoor(t);
+    t.indoors.enter(b, door);
+    t.run(1);
+    const at = { x: t.walker.x, z: t.walker.z };
+    t.game.comeOut();
+    expect(t.indoors.phase).toBe('out');
+    expect(t.walker).toMatchObject(at);
+    expect(t.s.rests).toBe(0);
+  });
+
+  it('a card that must be answered came up instead: the street is theirs again', () => {
+    const t = street({ refuse: true });
+    const { b, door } = aDoor(t);
+    t.indoors.enter(b, door);
+    t.run(1);
+    expect(t.indoors.phase).toBe('out');
+  });
+
+  it('an empty house is knocked at, and says why', () => {
+    const t = street();
+    const { b, door } = aDoor(t);
+    const it_ = town.world.buildings.get(b.id)!;
+    const was = it_.state;
+    it_.state = BState.Abandoned;
+    t.indoors.enter(b, door);
+    it_.state = was;
+    expect(t.indoors.phase).toBe('out');
+    expect(t.said).toEqual([expect.stringMatching(/Nobody/)]);
+  });
+
+  it('it was pulled down meanwhile: they come out where its door was', () => {
+    const t = street();
+    const { b, door, way } = aDoor(t);
+    t.indoors.enter(b, door);
+    t.run(1);
+    t.room()!.entered!();
+    const it_ = town.world.buildings.get(b.id)!;
+    town.world.buildings.delete(b.id);
+    t.place.look(1e5, 1e5);
+    t.game.comeOut();
+    t.run(1);
+    town.world.buildings.set(b.id, it_);
+    expect(Math.hypot(t.walker.x - way.x, t.walker.z - way.z)).toBeLessThan(5);
+    expect(t.indoors.phase).toBe('out');
+  });
+
+  it('nobody hides indoors, and a race calls them out at once', () => {
+    const hiding = street({ hiding: true });
+    const d = aDoor(hiding);
+    hiding.indoors.enter(d.b, d.door);
+    expect(hiding.indoors.phase).toBe('out');
+    expect(hiding.said).toHaveLength(1);
+
+    const t = street();
+    const { b, door } = aDoor(t);
+    t.indoors.enter(b, door);
+    t.run(1);
+    t.room()!.entered!();
+    t.indoors.drop();
+    expect(t.indoors.phase).toBe('out');
+    expect(t.game.screen).toBeNull();
+    expect(t.s.rests).toBe(1);
+  });
+
+  it('with less motion they are there at once', () => {
+    const t = street({ still: true });
+    const { b, door, way } = aDoor(t);
+    t.indoors.enter(b, door);
+    t.run(1);
+    t.room()!.entered!();
+    t.game.comeOut();
+    expect(t.indoors.phase).toBe('out');
+    expect(Math.hypot(t.walker.x - way.x, t.walker.z - way.z)).toBeGreaterThan(0.5);
+  });
+});
+
+describe('a key held across a doorway', () => {
+  const heading = (c: Controls, yaw: number) => {
+    const s = c.steps(yaw);
+    return Math.atan2(s.z, s.x);
+  };
+  it('goes on meaning the way they went, until it is let go of or turned', () => {
+    const c = new Controls();
+    c.key('KeyS', true);
+    // (Down the picture and out of the door; in the street they face away from it, and so does the camera.)
+    const carry = new Carry(c, 1);
+    expect(heading(c, carry.yaw(1))).toBeCloseTo(1);
+    // A little to the side of it is still it.
+    c.key('KeyA', true);
+    c.key('KeyS', false);
+    expect(Math.cos(heading(c, carry.yaw(1)) - (1 - Math.PI / 2))).toBeCloseTo(1);
+    // And from now on the keys mean what they always do.
+    c.key('KeyA', false);
+    c.key('KeyS', true);
+    expect(Math.cos(heading(c, carry.yaw(1)) - (1 + Math.PI))).toBeCloseTo(1);
+  });
+  it('nothing held: nothing changes', () => {
+    const c = new Controls();
+    const carry = new Carry(c, 1);
+    c.key('KeyW', true);
+    expect(heading(c, carry.yaw(2))).toBeCloseTo(2);
+  });
+});

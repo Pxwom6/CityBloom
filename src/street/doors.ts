@@ -1,21 +1,15 @@
-import type { Door } from '../models/kit/doors';
+import { noEntry, type Door } from '../client/entry';
+import type { Door as Way } from '../models/kit/doors';
+import { INSIDE } from '../ui/parts';
+import type { NearBuilding } from './cityPlace';
 import type { MakePart } from './parts';
 import type { Place, Standing } from './place';
 import { clearSpot } from './body';
 
 /**
- * Going indoors (docs/plans/inside.md): where a building's doors are as it stands, the button by one, and the one
- * function that button calls. The rooms are another part's; until they are here nothing is open, and the button stays
- * hidden (`DOORS_OPEN`).
+ * Going indoors (docs/plans/inside.md): where a building's doors are as it stands, the button by one, and the few steps
+ * through it and out again. The room behind it is another part's (`Game.goInside`).
  */
-export const DOORS_OPEN = false;
-
-/** `door` counts a building's doors as `doorsAt` lists them. False: not open yet. */
-export function goIn(buildingId: number, door: number): boolean {
-  void buildingId;
-  void door;
-  return false;
-}
 
 /** The way a design stands on a lot: each copy of it, how far along and whether it is mirrored. */
 export interface Stood {
@@ -39,7 +33,7 @@ export interface StreetDoor {
  * middle of its front.
  */
 export function doorsAt(
-  table: Readonly<Record<string, readonly Door[]>>,
+  table: Readonly<Record<string, readonly Way[]>>,
   stood: Stood | null,
   standing: Standing,
 ): StreetDoor[] {
@@ -91,21 +85,27 @@ export function doorBy(doors: readonly StreetDoor[], x: number, y: number, z: nu
   return best as { door: number; away: number } | null;
 }
 
-/** The button by a door. */
+/** The button by a door: what is behind it, or a knock where nobody can go in just now. */
 export const doorPart: MakePart = (street) => ({
   offer() {
-    if (!DOORS_OPEN || street.car) return null;
+    if (street.car) return null;
     const { x, y, z } = street.self;
-    let best: { id: number; door: number; away: number } | null = null;
+    let best: { b: NearBuilding; door: number; away: number } | null = null;
     for (const b of street.place.buildings) {
       const by = doorBy(street.place.doors(b), x, y, z);
-      if (by && by.away < (best?.away ?? Infinity)) best = { id: b.id, ...by };
+      if (by && by.away < (best?.away ?? Infinity)) best = { b, ...by };
     }
     if (!best) return null;
-    const { id, door, away } = best;
+    const { b, door, away } = best;
+    // (The rooms' part of the game is fetched while they stand there: the door opens the sooner.)
+    if (!INSIDE.here) void INSIDE.load();
     return {
-      ...{ label: 'Go in', away },
-      go: () => void (goIn(id, door) || street.say('Not open yet')),
+      ...{ label: noEntry(street.game, doorOf(b)) ? 'Knock' : 'Go in', note: street.nameOf(b), away },
+      go: () => street.enter(b, door),
     };
   },
 });
+
+/** The building, as the rooms know a door. */
+export const doorOf = (b: Pick<NearBuilding, 'kind' | 'id'>): Door =>
+  b.kind === 'building' ? { building: b.id } : { civic: b.id };

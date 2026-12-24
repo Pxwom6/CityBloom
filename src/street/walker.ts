@@ -22,6 +22,9 @@ export const WALK = {
   dt: 1 / 60,
 };
 
+/** How big somebody is, and the highest step they take: their own size in the street, a little less among furniture. */
+export type Size = Pick<typeof WALK, 'r' | 'tall' | 'step'>;
+
 /** What the player asks of them: a way to go in the world (its length up to 1: a run), and a jump. */
 export interface Steps {
   x: number;
@@ -49,19 +52,30 @@ export class Walker {
   private readonly around = new Around();
   private readonly to: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
 
+  constructor(private readonly size: Size = WALK) {}
+
   get speed(): number {
     return Math.sqrt(this.vx * this.vx + this.vz * this.vz);
   }
 
   /** Put them down somewhere: there, or at the nearest place there is room for them. False: there is none. */
   put(place: Place, x: number, z: number, up: number, heading = this.heading): boolean {
-    const at = clearSpot(place, x, z, up, WALK.r + 0.02, 24);
+    const at = clearSpot(place, x, z, up, this.size.r + 0.02, 24);
     if (!at) return false;
     Object.assign(this, at);
     this.heading = heading;
     this.vx = this.vy = this.vz = 0;
     this.grounded = true;
     return true;
+  }
+
+  /** Taken to a spot, whatever is in the way (through a door): their legs go as fast as they do. */
+  led(to: { x: number; y: number; z: number; heading: number }, speed: number, dt: number): void {
+    const { x, y, z, heading } = to;
+    Object.assign(this, { x, y, z, heading, vy: 0, grounded: true, landed: 0, touching: false });
+    this.vx = Math.cos(heading) * speed;
+    this.vz = Math.sin(heading) * speed;
+    this.gone += speed * dt;
   }
 
   /** `dt` seconds of it. */
@@ -94,7 +108,8 @@ export class Walker {
       this.y += this.vy * dt;
     }
     this.go(place, this.vx * dt, this.vz * dt);
-    const reach = this.grounded ? W.step : 0.12;
+    const { step } = this.size;
+    const reach = this.grounded ? step : 0.12;
     const floor = place.floor(this.x, this.z, this.y + reach);
     if (floor === null) {
       // The floor went from under them (water rose, a road was cleared): to the nearest there is.
@@ -102,7 +117,7 @@ export class Walker {
       return;
     }
     if (this.grounded) {
-      if (floor < this.y - W.step - 0.1) {
+      if (floor < this.y - step - 0.1) {
         this.grounded = false;
         this.vy = 0;
       } else this.y = floor;
@@ -118,7 +133,7 @@ export class Walker {
   private go(place: Place, dx: number, dz: number): void {
     const far = Math.sqrt(dx * dx + dz * dz);
     if (far < 1e-5) return;
-    const W = WALK;
+    const W = this.size;
     const lo = this.y + (this.grounded ? W.step : 0.12);
     this.around.gather(place, this.x, this.z, W.r + far + 0.1, lo, this.y + W.tall - 0.15);
     const to = this.to;

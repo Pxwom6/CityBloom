@@ -94,3 +94,43 @@ over them; and the visitors on the paths while it is open.
 - The gate says ZOO on both sides: half of all gates are first seen from inside, because the camera looks north.
 - New buildings with no model before them may have on the skyline what one their size had (`FIRST_OF_THEIR_KIND` in
   `scripts/lib/designPipeline.ts`).
+
+## Numbers (25 December, with everything of 3c3dc3f1 in it)
+
+**Balance**, four months in a town of 21,000 (`scripts/dev/zoo.ts Saves/Town20k.citybloom 4`), a month against the same town
+left alone:
+
+| Built | Price | Money a month | Zoo's visitors a day | Mood, points | Pays back |
+| --- | --- | --- | --- | --- | --- |
+| Zoo, 3 kinds | $41,000 | +$1,401 | 238 | +1.2 | 2.4 years |
+| Zoo, 6 kinds | $77,000 | +$2,182 | 491 | +1.0 | 2.9 years |
+| Zoo, 12 kinds | $166,000 | +$3,289 | 863 | +0.9 | 4.2 years |
+| Zoo, 6 kinds, no keeper or snacks | $65,000 | +$194 | 165 | +1.7 | 28 years |
+| 14 large parks, what 12 kinds cost | $166,000 | +$1,500 | | +8.3 | |
+| Stadium | $1,600,000 | +$15,192 | | −1.3 | 8.8 years |
+
+So: a zoo pays a little and is there to be looked at, parks are the better buy for mood, a stadium for money. In a town of
+1,300 three kinds bring $238 a month, six break even, and twelve lose $1,484: a small town wants a small zoo.
+
+**A zoo of 24 in the city of 100,000**: 1,761 visitors a day. Its hour in the sim takes 0.16 to 0.23 ms. A tick was 1.19 ms with
+it and 1.38 without on the iMac when that was half busy, 10.8 and 10.5 ms when it was swamped: no difference that can be told
+from the noise. Drawing it, on a MacBook that was doing other things too: the whole zoo in view took 10.35 ms a frame at High
+against 10.13 with the animals and visitors hidden (phone quality: 2.23 against 2.10), and one enclosure close up made no
+difference. That is 11 to 14 draws and 16,000 to 37,000 triangles for up to 91 animals and 70 visitors.
+
+**Download**, gzipped: 21 KB more before the menu (1,558 to 1,579) and 6 KB more behind the city. 10 KB of it are the new kit
+pieces, which the design worker and the workshop both carry, 4 the rules in the sim, 3 the fifteen recipes, 2 the placing.
+The animals, the visitors and the enclosure's card are late parts.
+
+## Tools
+
+- `npx tsx scripts/dev/zoo.ts <save> [months]`: the table above. `npx tsx scripts/dev/zoobench.ts city.gz [days] [rounds]`: the sim's time.
+- `npx tsx scripts/dev/zootown.ts <out.citybloom> [--in save] [--pens n]`: a town with a zoo laid out in it.
+- `npx vite build --mode test --outDir dist-zoo`, then `node scripts/dev/zooshot.mjs <save> <out>`: pictures (`ONLY=gate,above,row,card,
+  swap,night,<animal>,cost`, `DEVICE=iphone-landscape`, `QUALITY`, `HOUR`, `BARE=1`). `cost` times frames with the zoo's show and without.
+
+## The weakest things
+
+- No sounds: the animals say nothing.
+- Every piece is level with the gate, so a zoo on a hillside is refused; the player has to level the ground first.
+- What the animals do is each page's own: "look, he's on the slide" isn't true on a friend's phone.

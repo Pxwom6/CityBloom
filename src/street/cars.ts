@@ -33,6 +33,8 @@ export function forgetCars(): void {
  * what the traffic sees of it (`Stranger`).
  */
 export class OwnCar {
+  /** Left in the road with nobody near, for so long (s). */
+  alone = 0;
   readonly body: ToyCar;
   readonly group = new Group();
   readonly stranger: Stranger;

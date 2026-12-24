@@ -1,6 +1,7 @@
 import type { InstancedMesh } from 'three';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { makeDesign } from '../src/models/kit/design';
+import { doorsOf, type Door } from '../src/models/kit/doors';
 import { targetOf } from '../src/models/spec';
 import { handmade } from '../src/render/assets/handmade';
 import { assets } from '../src/render/assets/registry';
@@ -12,10 +13,12 @@ import { TreeRenderer } from '../src/render/trees';
 import type { CityShapes } from '../src/street/cityPlace';
 import { streets } from './streets';
 
+const doorTable: Record<string, Door[]> = {};
 let designs: Promise<void> | null = null;
 /** Every design of the kit, made as a player's device makes them. */
 export const withDesigns = (): Promise<void> =>
-  (designs ??= loadRecipes().then((recipes) =>
+  (designs ??= loadRecipes().then((recipes) => {
+    for (const r of recipes) doorTable[r.id] = doorsOf(r);
     handmade.set(
       recipes.map((r) => {
         const t = targetOf(r.id)!;
@@ -23,8 +26,8 @@ export const withDesigns = (): Promise<void> =>
           typeof makeDesign
         >[1]);
       }),
-    ),
-  ));
+    );
+  }));
 
 /** A saved city with its traffic (`streets.ts`), and its shapes as the street view has them from the renderer. */
 export async function streetTown(file: string, seed = 7) {
@@ -48,6 +51,13 @@ export async function streetTown(file: string, seed = 7) {
         ? assets.rubble(b.w, b.d, b.variant)
         : assets.zoned(b.def, b.w, b.d, looks.look(b)),
     civic: (c) => assets.civic(c.def, c.variant, c.fill, c.modules ?? [], c.stage),
+    stood: (kind, id) => {
+      const b = kind === 'building' ? world.buildings.get(id) : undefined;
+      if (b) return assets.zonedStood(b.def, b.w, b.d, looks.look(b));
+      const c = kind === 'civic' ? world.civics.get(id) : undefined;
+      return c ? assets.civicStood(c.def, c.variant) : null;
+    },
+    doors: doorTable,
     road: (key) => roads.shapeOf(key),
     props: (id) => props.shapeOf(id),
     lamps: () => ({ at: lights.places, count: lights.count }),

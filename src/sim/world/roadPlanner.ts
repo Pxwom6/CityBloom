@@ -710,7 +710,8 @@ function planCut(
       const win = Math.max(1, Math.round(ROAD_RULES.gradeWindow / 4));
       for (let i = 0; i + win < heights.length; i++) {
         const run = curve.cum[i + win]! - curve.cum[i]!;
-        if (run > 0 && Math.abs(heights[i + win]! - heights[i]!) / run > rt.maxGrade)
+        // (With the slack an upgrade has: the ramps of most types climb at just their limit, and round past it.)
+        if (run > 0 && Math.abs(heights[i + win]! - heights[i]!) / run > rt.maxGrade * (asItWas ? 1 : 1.02))
           return fail(
             plan,
             'Too steep beside the bridge: bring it in over flatter banks',

@@ -7,6 +7,7 @@ import {
   levelCrossing,
   type RoadTypeId,
 } from '../src/data/roads';
+import { HEIGHT_RES, HEIGHT_STEP } from '../src/data/world';
 import { Curve, curveCrossings, dist, splitBezier, type Vec2 } from '../src/sim/geom';
 import type { CommandResult } from '../src/sim/commands';
 import type { Sim } from '../src/sim/sim';
@@ -327,5 +328,29 @@ describe('the joints between a road’s own pieces', () => {
     expect(built).toBeGreaterThan(250);
     expect(refused).toBeGreaterThan(100);
     expect(crossed).toBeGreaterThan(250);
+  });
+});
+
+describe('bridges on low, level banks', () => {
+  /** A river 100 m wide between banks 2 m above the water. */
+  const river = () => {
+    const sim = plain();
+    for (const heights of [sim.terrain.heights, sim.terrain.base])
+      heights.forEach((_, i) => {
+        const x = (i % HEIGHT_RES) * HEIGHT_STEP;
+        heights[i] = x > 800 && x < 900 ? -6 : 2;
+      });
+    return sim;
+  };
+
+  it('take any road but a dirt one, however gently its ramps must climb', () => {
+    const sim = river();
+    for (const type of ['street', 'avenue', 'boulevard', 'motorway', 'ramp', 'rail'] as const) {
+      const points = line(600, 700, 1100, 700);
+      expect(sim.preview({ type: 'buildRoad', road: type, points }), type).toMatchObject({ ok: true });
+    }
+    const asItWas = (type: RoadTypeId) =>
+      planRoad(sim.net, sim.terrain, type, line(660, 700, 1040, 700), 1e9, true, undefined, true).ok;
+    expect([asItWas('street'), asItWas('boulevard')]).toEqual([true, false]);
   });
 });

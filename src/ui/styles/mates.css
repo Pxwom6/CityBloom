@@ -242,6 +242,13 @@
   padding: 0.25rem 0.3rem;
   line-height: 1.2;
 }
+.mates-stopping {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mates-eyes .btn {
+  min-height: 48px;
+  margin-top: var(--space-2);
+}
 .mates-why {
   margin: var(--space-2) 0 0;
   font-size: var(--font-size-sm);

@@ -1,6 +1,6 @@
 // Two friends in one city, down in the street together (Step Inside, with mates): pictures of each page.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8910 npx vite build --mode test --outDir dist-mates
-//   node scripts/dev/matesshot.mjs <out> [--only meet,cars,night,panel,race,hide,above,heights] [--device phone|laptop|upright]
+//   node scripts/dev/matesshot.mjs <out> [--only meet,cars,night,panel,race,hide,above,heights,crowd] [--device phone|laptop|upright]
 //   [--dist dist-mates] [--port 4310] [--relay 8910] [--city Saves/Ashton.citybloom] [--seed 3] [--quality phone]
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -167,10 +167,17 @@ try {
     await shot(ada, 'above');
     await goUp(sam);
     await down(ada, spot);
-    await ada.waitForTimeout(1500);
-    await ada.evaluate(() => {
-      window.__game.street.put(...(({ x, z }) => [x, z])(window.__game.street.now()), 0);
-    });
+    // Sam looks at the spot from above: Ada steps back along the pavement and looks that way.
+    await ada.evaluate(
+      ([seed, at]) => {
+        const g = window.__game.street;
+        const p = g.spot(seed, 78);
+        g.put(p.x, p.z, Math.atan2(at.z - p.z, at.x - p.x));
+      },
+      [seed, spot],
+    );
+    await ada.waitForTimeout(2600);
+    console.log('balloon', JSON.stringify((await mates(ada)).balloons));
     await shot(ada, 'balloon');
     await goUp(ada);
   }
@@ -204,10 +211,17 @@ try {
     await shot(ada, 'cars');
     console.log(JSON.stringify((await mates(ada)).friends[0]));
   }
+  if (only.includes('crowd'))
+    for (const n of [1, 3, 7])
+      console.log(JSON.stringify(await ada.evaluate((n) => window.__game.street.crowd(n), n)));
   if (only.includes('heights')) {
     // A friend stands as high as this page's own floor is there: on a pavement, a bridge and a slope.
-    if ((await sam.evaluate(() => window.__game.street.now().doing)) === 'drive')
+    if ((await sam.evaluate(() => window.__game.street.now().doing)) === 'drive') {
       await sam.keyboard.press('f');
+      await sam.waitForFunction(() => window.__game.street.now()?.doing === 'stand', null, {
+        timeout: 20_000,
+      });
+    }
     const places = await ada.evaluate(() => window.__game.street.heights());
     for (const [name, p] of Object.entries(places)) {
       if (!p) {

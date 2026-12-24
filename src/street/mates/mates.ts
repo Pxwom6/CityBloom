@@ -257,7 +257,7 @@ export class Mates {
       const off = near ? Math.hypot(at.x - s.self.x, at.z - s.self.z) : 0;
       tags.push({
         ...{ id, name: this.name(id), colour: this.colour(id), x: at.x, y: at.y + f.tall, z: at.z },
-        ...{ note: near && off > 14 ? metres(off) : null, edge: near, dim: off > 260 },
+        ...{ note: near && off > 14 ? metres(off) : null, edge: near, dim: off > 260, off },
       });
     }
     this.blobs?.end();
@@ -294,7 +294,7 @@ export class Mates {
       const { x, y, z } = b.group.position;
       tags.push({
         ...{ id: p.id, name: p.name, colour: this.colour(p.id), x, y: y + b.tall, z },
-        ...{ note: 'up above', edge: false, dim: true },
+        ...{ note: 'up above', edge: false, dim: true, off: Infinity },
       });
     }
     for (const [id, b] of this.balloons)

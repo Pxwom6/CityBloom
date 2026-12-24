@@ -190,9 +190,11 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   // On foot, both of them.
   for (const p of [ada, sam])
     await expect.poll(async () => (await now(p))!.car, { timeout: 30_000 }).toBeNull();
+  // Whoever counts sees nothing else, and has a way out of it: with one left there is no game.
+  await (seeker === 1 ? ada : sam).getByTestId('mates-stop').click();
+  for (const p of [ada, sam]) await expect.poll(() => game(p)).toBeNull();
   await sam.getByTestId('street-up').tap();
   await expect.poll(async () => await now(sam), { timeout: 60_000 }).toBeNull();
-  await expect.poll(() => game(ada)).toBeNull();
   await expect.poll(async () => (await mates(ada))!.friends.length).toBe(0);
   // Ada sees him up above, a balloon over what he looks at.
   await expect.poll(async () => (await mates(ada))!.balloons, { timeout: 30_000 }).toEqual([2]);

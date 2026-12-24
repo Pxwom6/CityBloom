@@ -1,0 +1,90 @@
+import { PerspectiveCamera } from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Tags, type TagWants } from '../src/street/mates/tags';
+
+/** As much of a page as the names use. */
+const element = () => {
+  const el = {
+    ...{ className: '', textContent: '', hidden: false, offsetWidth: 96, children: [] as unknown[] },
+    dataset: {} as Record<string, string>,
+    style: { setProperty() {}, display: '', transform: '' },
+    appendChild: (c: unknown) => el.children.push(c),
+    insertBefore: (c: unknown) => el.children.push(c),
+    remove() {},
+  };
+  return el;
+};
+beforeEach(() => vi.stubGlobal('document', { createElement: element, body: element() }));
+afterEach(() => vi.unstubAllGlobals());
+
+/** An iPhone held sideways, the player's eye looking along x from the origin. */
+const [W, H] = [844, 390];
+function picture() {
+  const camera = new PerspectiveCamera(60, W / H, 0.1, 3000);
+  camera.position.set(0, 2, 0);
+  camera.lookAt(10, 2, 0);
+  camera.updateMatrixWorld(true);
+  const tags = new Tags({ parentElement: element(), nextSibling: null } as unknown as HTMLCanvasElement);
+  const show = (people: [x: number, z: number][], from = 0) => {
+    tags.update(
+      people.map(([x, z], k): TagWants => {
+        const off = Math.hypot(x, z);
+        return {
+          id: from + k + 1,
+          name: `P${k}`,
+          colour: '#fff',
+          x,
+          y: 2,
+          z,
+          note: '20 m',
+          edge: true,
+          dim: false,
+          off,
+        };
+      }),
+      ...([camera, W, H, 0] as const),
+    );
+    return tags.shown();
+  };
+  return { show };
+}
+
+describe('names in the street', () => {
+  it('stand over whoever is in the picture', () => {
+    const { show } = picture();
+    const t = show([[20, 0]])[1]!;
+    expect(t.edge).toBe(false);
+    expect(t.x).toBeCloseTo(W / 2, 3);
+  });
+
+  it('point at the others from the sides, above the thumbs and never over the player', () => {
+    const { show } = picture();
+    for (let a = 0; a < 360; a += 7) {
+      const t = show([[Math.cos(a / 57.3) * 40, Math.sin(a / 57.3) * 40]])[1]!;
+      if (!t.edge) continue;
+      expect(t.y).toBeLessThanOrEqual(H / 2);
+      expect(t.y).toBeGreaterThanOrEqual(74);
+      expect(Math.abs(t.x - W / 2)).toBeGreaterThan(250);
+      // The side they are on: z is to the right of somebody who looks along x.
+      const z = Math.sin(a / 57.3);
+      if (Math.abs(z) > 0.3) expect(Math.sign(t.x - W / 2)).toBe(Math.sign(z));
+    }
+  });
+
+  it('do not flutter from side to side for a friend straight behind', () => {
+    const { show } = picture();
+    const was = show([[-30, 6]])[1]!.x;
+    for (const z of [1, -1, 0.5, -0.5]) expect(show([[-30, z]])[1]!.x).toBe(was);
+    expect(show([[-30, -9]])[1]!.x).toBeLessThan(was);
+  });
+
+  it('never lie on each other, and the nearest have the first pick', () => {
+    const { show } = picture();
+    const seven = show([8, 9, 10, 11, 12, 13, 14].map((m) => [-m, m * 0.7] as [number, number]));
+    const ys = Object.values(seven).map((t) => t.y);
+    expect(ys.length).toBeGreaterThan(2);
+    for (const [k, a] of ys.entries())
+      for (const b of ys.slice(k + 1)) expect(Math.abs(a - b)).toBeGreaterThanOrEqual(31);
+    expect(Object.keys(seven)[0]).toBe('1');
+  });
+});

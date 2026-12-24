@@ -14,6 +14,8 @@ export interface TagWants {
   edge: boolean;
   /** Fainter: far off. */
   dim: boolean;
+  /** How far off (m): of two at the same edge the nearer has the better place. */
+  off: number;
 }
 
 interface Tag {
@@ -25,11 +27,16 @@ interface Tag {
   wide: number;
   said: string;
   shown: { x: number; y: number } | null;
+  /** The edge they are pointed at from: left (-1) or right (1). */
+  side: -1 | 1;
 }
 
 const v = new Vector3();
 /** Room at the picture's edges for what stands there (px): the buttons at the top, thumbs at the sides. */
 const EDGE = { x: 58, top: 74, foot: 46 };
+/** Names at an edge keep above the thumbs (a share of the height) and clear of each other (px). */
+const LOWEST = 0.5;
+const APART = 31;
 const EMOTE_MS = 3200;
 
 /** Friends' names over the street and the city, as the page's own words (never as markup). */
@@ -58,7 +65,7 @@ export class Tags {
     };
     t = {
       ...{ el, arrow: make('arrow'), name: make('name'), note: make('note') },
-      ...{ emote: null, wide: 0, said: '', shown: null },
+      ...{ emote: null, wide: 0, said: '', shown: null, side: 1 },
     };
     el.style.display = 'none';
     this.layer.appendChild(el);
@@ -68,7 +75,8 @@ export class Tags {
 
   update(wants: readonly TagWants[], camera: PerspectiveCamera, w: number, h: number, now: number): void {
     const keep = new Set<number>();
-    for (const want of wants) {
+    const taken: Record<-1 | 1, number[]> = { [-1]: [], 1: [] };
+    for (const want of [...wants].sort((a, b) => a.off - b.off)) {
       keep.add(want.id);
       const t = this.tag(want);
       const said = `${want.name}|${want.note ?? ''}|${want.colour}`;
@@ -80,7 +88,7 @@ export class Tags {
         t.el.style.setProperty('--player', want.colour);
         t.wide = 0;
       }
-      this.place(t, want, camera, w, h);
+      this.place(t, want, camera, w, h, taken);
       if (t.emote && now > t.emote.until) {
         t.emote.el.remove();
         t.emote = null;
@@ -93,12 +101,19 @@ export class Tags {
       }
   }
 
-  private place(t: Tag, want: TagWants, camera: PerspectiveCamera, w: number, h: number): void {
+  private place(
+    t: Tag,
+    want: TagWants,
+    camera: PerspectiveCamera,
+    w: number,
+    h: number,
+    taken: Record<-1 | 1, number[]>,
+  ): void {
     v.set(want.x, want.y, want.z).applyMatrix4(camera.matrixWorldInverse);
     const behind = v.z > -0.3;
     const depth = Math.max(0.3, Math.abs(v.z));
     const up = Math.tan((camera.fov * Math.PI) / 360);
-    let nx = v.x / (depth * up * camera.aspect);
+    const nx = v.x / (depth * up * camera.aspect);
     let ny = v.y / (depth * up);
     const out = behind || Math.abs(nx) > 1 || Math.abs(ny) > 1;
     const { el } = t;
@@ -113,18 +128,32 @@ export class Tags {
     const half = t.wide / 2;
     let x = ((nx + 1) / 2) * w;
     let y = ((1 - ny) / 2) * h;
+    const side = Math.min(w / 2, EDGE.x + half);
     if (out) {
-      // Straight behind reads as down there: to the side they are nearer by, at the height of the eye.
+      // At the side they are nearer by (it doesn't flutter for one straight behind), above the player's thumbs; the
+      // arrow says where: down for behind.
       if (behind) ny = Math.min(ny, -0.2);
+      if (Math.abs(nx) > 0.15) t.side = nx > 0 ? 1 : -1;
       const long = Math.max(Math.abs(nx), Math.abs(ny), 1e-3);
-      nx /= long;
-      ny /= long;
-      x = ((nx + 1) / 2) * w;
-      y = ((1 - ny) / 2) * h;
-      t.arrow.style.transform = `rotate(${Math.atan2(-ny * h, nx * w).toFixed(2)}rad)`;
+      t.arrow.style.transform = `rotate(${Math.atan2((-ny / long) * h, (nx / long) * w).toFixed(2)}rad)`;
+      x = t.side > 0 ? w - side : side;
+      const low = h * LOWEST;
+      y = Math.max(EDGE.top, Math.min(low, ((1 - ny / long) / 2) * h));
+      const spots = taken[t.side];
+      const free = (at: number) => spots.every((o) => Math.abs(o - at) >= APART);
+      for (let k = 1; !free(y) && k < 12; k++) {
+        const near = [y - k * APART, y + k * APART].find((at) => at >= EDGE.top && at <= low && free(at));
+        if (near !== undefined) y = near;
+      }
+      // (No room left: those are the farthest ones, and the panel has them.)
+      if (!free(y)) {
+        el.style.display = 'none';
+        t.shown = null;
+        return;
+      }
+      spots.push(y);
     }
     el.dataset.edge = out ? '1' : '';
-    const side = Math.min(w / 2, EDGE.x + half);
     x = Math.max(side, Math.min(w - side, x));
     y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y));
     t.shown = { x, y };

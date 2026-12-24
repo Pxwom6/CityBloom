@@ -116,6 +116,7 @@ function Counting({ mates: m, g }: P & { g: StreetGame }) {
         <p>No peeking!</p>
         <strong key={left}>{left}</strong>
         <p>The others are hiding. Then find them all.</p>
+        <Stop mates={m} />
       </div>
     );
   return (
@@ -126,6 +127,21 @@ function Counting({ mates: m, g }: P & { g: StreetGame }) {
     </div>
   );
 }
+
+/** Out of a game that is on: the others play on, if enough of them are left. */
+const Stop = ({ mates: m }: P) => (
+  <button
+    type="button"
+    class="btn"
+    data-testid="mates-stop"
+    onClick={() => {
+      m.open = false;
+      m.act('leave');
+    }}
+  >
+    Stop playing
+  </button>
+);
 
 const NAMES = { race: 'A race', hide: 'Hide and seek' } as const;
 
@@ -268,6 +284,7 @@ function Panel({ mates: m }: P) {
   }, [m]);
   const ask = (kind: 'race' | 'hide', long = false) => setWhy(m.ask(kind, long));
   const busy = !!m.game && m.game.phase !== 'over';
+  const playingNow = busy && !!m.me;
   return (
     <div class="mates-panel panel" data-testid="mates-panel">
       <header>
@@ -333,36 +350,33 @@ function Panel({ mates: m }: P) {
               </button>
             ))}
           </div>
-          <div class="mates-games" role="group" aria-label="Play">
-            <button
-              type="button"
-              class="btn"
-              disabled={busy}
-              data-testid="mates-race"
-              onClick={() => ask('race')}
-            >
-              Race<small>about {metres(RACES.short)}</small>
-            </button>
-            <button
-              type="button"
-              class="btn"
-              disabled={busy}
-              data-testid="mates-race-long"
-              onClick={() => ask('race', true)}
-            >
-              Long race<small>about {metres(RACES.long)}</small>
-            </button>
-            <button
-              type="button"
-              class="btn"
-              disabled={busy}
-              data-testid="mates-hide"
-              onClick={() => ask('hide')}
-            >
-              Hide and seek<small>{Math.round(GAME.seek / 60_000)} minutes</small>
-            </button>
-          </div>
-          {(why || busy) && <p class="mates-why">{why ?? 'There’s a game on already.'}</p>}
+          {playingNow ? (
+            <div class="mates-games mates-stopping">
+              <Stop mates={m} />
+            </div>
+          ) : (
+            !busy && (
+              <div class="mates-games" role="group" aria-label="Play">
+                <button type="button" class="btn" data-testid="mates-race" onClick={() => ask('race')}>
+                  Race<small>about {metres(RACES.short)}</small>
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  data-testid="mates-race-long"
+                  onClick={() => ask('race', true)}
+                >
+                  Long race<small>about {metres(RACES.long)}</small>
+                </button>
+                <button type="button" class="btn" data-testid="mates-hide" onClick={() => ask('hide')}>
+                  Hide and seek<small>{Math.round(GAME.seek / 60_000)} minutes</small>
+                </button>
+              </div>
+            )
+          )}
+          {(why || (busy && !playingNow)) && (
+            <p class="mates-why">{why ?? 'They are in the middle of a game. You can play the next one.'}</p>
+          )}
         </div>
       </div>
     </div>

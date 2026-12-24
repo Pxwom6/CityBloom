@@ -70,6 +70,62 @@ export function streetTests(game: Game) {
     /** Ask something of a game, or for one (`Mates.act`, `Mates.ask`). */
     mate: (a: 'join' | 'leave' | 'start' | 'again' | 'race' | 'hide', long = false) =>
       a === 'race' || a === 'hide' ? game.mates.here?.ask(a, long) : game.mates.here?.act(a),
+    /**
+     * What so many friends near by cost this page, driving round the player: the friends' own work a frame (ms) and
+     * the draw calls and triangles of the picture, without them and with. (Made up on this page: nobody hears of it.)
+     */
+    async crowd(n: number, seconds = 3) {
+      const m = game.mates.here;
+      const s = game.street;
+      if (!m || !s) return null;
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const picture = async () => {
+        for (let k = 0; k < 6; k++) await frame();
+        return { calls: r.lastStats.calls, triangles: r.lastStats.triangles };
+      };
+      const without = await picture();
+      const { x, y, z } = s.self;
+      const say = (now: number) => {
+        for (let k = 0; k < n; k++) {
+          const a = now / 2600 + (k * 6.283) / n;
+          const by: [number, number, number, number, number, number, number] = [
+            Math.round(now),
+            Math.round((x + Math.cos(a) * (12 + k * 3)) * 100),
+            Math.round(y * 100),
+            Math.round((z + Math.sin(a) * (12 + k * 3)) * 100),
+            Math.round(Math.atan2(Math.cos(a), -Math.sin(a)) * 1000),
+            800,
+            5,
+          ];
+          m.line.box.hear({
+            t: 'st',
+            from: 900 + k,
+            s: by,
+            w: { cap: '#d8433b', car: ['sedan', '#2f7fd0'] },
+          });
+        }
+      };
+      let [ms, frames] = [0, 0];
+      const own = m.frame.bind(m);
+      m.frame = (dt) => {
+        const t = performance.now();
+        own(dt);
+        ms += performance.now() - t;
+        frames++;
+      };
+      const t0 = performance.now();
+      let last = 0;
+      let most = without;
+      while (performance.now() - t0 < seconds * 1000) {
+        if (performance.now() - last > 200) say((last = performance.now()));
+        await frame();
+        if (r.lastStats.calls > most.calls)
+          most = { calls: r.lastStats.calls, triangles: r.lastStats.triangles };
+      }
+      m.frame = own;
+      for (let k = 0; k < n; k++) m.line.box.hear({ t: 'st', from: 900 + k, up: true });
+      return { n, ms: ms / Math.max(1, frames), without, with: most };
+    },
     /** So many metres short of a race's finish. */
     short: (m: number) => game.mates.here?.short(m) ?? false,
     /** Set the player down elsewhere, facing `heading` (tests and pictures). */

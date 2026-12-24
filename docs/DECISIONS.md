@@ -3789,3 +3789,38 @@ All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind l
   would have left those waiting for it with nothing.
 - *The spending limit stops at a billion dollars*: more than that means "no limit" in practice, and the box shows what
   the room took.
+
+**The weekly board, reports and submissions**
+
+- *A run that doesn't open, or that the game can't play through, counts as one that didn't replay*: the board's
+  honesty rests on pages answering for every run they're given. Only a failed request, a worker that won't start, a
+  browser with no DecompressionStream or a machine out of memory says nothing.
+- *A page opens at most 16 MB of a run and gives its replay five minutes*: a balance mayor's run packs to under a
+  kilobyte. One that takes too long gets no verdict (an honest run on a slow phone would look the same) and that
+  browser leaves it alone; it counts towards the one or two runs checked a visit, so a visit's cost is bounded.
+- *A replay settles the city where the player saved instead of making the save*: `Sim.settle()` is all that a save
+  does to the city, so the hashes are the same and no cap on saves is needed.
+- *A full week makes room in this order: dropped, removed by the owner, then the lowest on the board*: a removed entry
+  is also what keeps its player from posting the same again, so it goes after the dropped ones.
+- *A score the owner removes stays off for the week, whatever the player posts next*, until Put back; a dropped one
+  may be posted again, to be checked afresh. (A new browser id still gets round it, as noted under M44.).
+- *An entry's number is the time it came in, or one past the highest there*, and a player's better score takes a new
+  one: pages remember what they checked by number. The live table can't be given AUTOINCREMENT, and a counter would
+  cost a row a post.
+- *Who has judged a run is kept with the board as four hex digits of a salted hash each* (kv rows `judges:<id>` and
+  `salt:<week>`, deleted with their week; this replaces M44's 'in memory'): the object is put away within a minute or
+  two. In kv because a new table wouldn't appear in the live store (`LazyTables` makes tables only when the first is
+  missing), and four digits because they can't be turned back into an address.
+- *Pages check the top runs they haven't checked themselves, ticked or not*, as M44 meant; the board writes nothing
+  for a verdict that changes nothing once two homes have agreed, so visitors don't use up the 5,000 rows a day.
+- *Watching a run is as strict as checking it*: a run holding a command no player could give isn't played, and the
+  board hears that it didn't replay.
+- *A week's challenge can't be pinned or unpinned once it has a score on the board*: the runs in were played on the
+  challenge as it was. Pinning the same one again is no change and is taken; next week's can be pinned at any time.
+- *A written report always opens its entry again*: they share one entry, but each is something new to read. Errors and
+  desyncs keep the rule of the newer build.
+- *The desks' per-address limits count an IPv6 address by its first 56 bits* (`homeOf` in `relay/limits.ts`): /56 is
+  what a provider commonly gives a home, and stopping at /64 would count such a home up to 256 times. Neighbours given
+  less (phones on some networks) share the count, as homes behind one IPv4 address already do.
+- *A report's build date is left out if it is more than a day after the desk's own clock*: a build's date is its
+  commit's, and the report still counts.

@@ -14,19 +14,24 @@ import {
   UNIT_SHOP,
   type BakedModel,
   type BakedUnit,
+  type Turn,
 } from '../../models/baked';
 import { ROLES, type Role } from '../../models/spec';
+import { putTurn } from '../../models/turns';
 import {
   PANE,
   SURF_CAR,
   SURF_GRASS,
   SURF_HEDGE,
+  OWN_GLOW,
   modelRng,
   rimCode,
   rimShape,
   type ModelData,
 } from './builder';
 import { PALETTES } from './models';
+import type { PaintId } from '../../data/paints';
+import { glowOf, paintCopy, type Canvas, type Tone, type Use } from '../paints';
 
 /**
  * Hand-made models in the game (phase 3). The build converts each GLB into triangles tagged by
@@ -115,6 +120,8 @@ export interface HandOptions {
    * building's signs and awnings say what it is (a hospital's red cross).
    */
   own?: readonly Role[];
+  /** The paint its city or district wears (`src/render/paints.ts`); none: as built. */
+  paint?: PaintId | null;
 }
 
 const STONE = PALETTES.stone;
@@ -124,6 +131,19 @@ const EARTH = new Color('#8b7355');
 
 const byte = (v: number) => Math.round(v * 127);
 const short = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 65535);
+
+/**
+ * A packed normal kept within what a byte holds however its street runs. Rounded up both across and along it could
+ * be longer than 127, and a building turned to have that face square on wrote 128, which a byte reads as -128: one
+ * side of a round tower lit from the back.
+ */
+function shorten(nrm: Int8Array, at: number): void {
+  const x = nrm[at]!;
+  const z = nrm[at + 2]!;
+  if (x * x + z * z < 127.5 * 127.5) return;
+  if (Math.abs(x) > Math.abs(z)) nrm[at] = x - Math.sign(x);
+  else nrm[at + 2] = z - Math.sign(z);
+}
 
 /** Triangles being gathered for one level of detail. */
 class Soup {
@@ -148,6 +168,9 @@ class Soup {
   private rim: Uint16Array | null = null;
   /** The window the next triangles are, if they are one of those. */
   framing: Framing | null = null;
+  /** Per triangle: what it goes round with (`ModelData.turning`), and what the next ones do. */
+  private turn: Uint16Array | null = null;
+  turning = 0;
   /** The colour last painted with, and as it is written down. */
   private dye = [NaN, NaN, NaN];
   private dyed = [0, 0, 0];
@@ -174,6 +197,7 @@ class Soup {
     this.shade = grown(new Uint8Array(cap), this.shade);
     if (this.pane) this.pane = grown(new Int16Array(6 * cap), this.pane);
     if (this.rim) this.rim = grown(new Uint16Array(3 * cap), this.rim);
+    if (this.turn) this.turn = grown(new Uint16Array(cap), this.turn);
   }
 
   /** A triangle, its corners counter-clockwise from outside; colour darkened near the ground. */
@@ -209,9 +233,11 @@ class Soup {
     pos[v + 6] = cx;
     pos[v + 7] = cy;
     pos[v + 8] = cz;
-    nrm[v] = nrm[v + 3] = nrm[v + 6] = byte(nx / l);
-    nrm[v + 1] = nrm[v + 4] = nrm[v + 7] = byte(ny / l);
-    nrm[v + 2] = nrm[v + 5] = nrm[v + 8] = byte(nz / l);
+    nrm[v] = byte(nx / l);
+    nrm[v + 1] = byte(ny / l);
+    nrm[v + 2] = byte(nz / l);
+    shorten(nrm, v);
+    for (let k = v + 3; k < v + 9; k++) nrm[k] = nrm[k - 3]!;
     this.maxY = Math.max(this.maxY, ay, by, cy);
     this.shade[t] = this.casting ? 1 : 0;
     const { dye, dyed } = this;
@@ -223,6 +249,7 @@ class Soup {
     this.corner(t * 3, ay, col, emi, win);
     this.corner(t * 3 + 1, by, col, emi, win);
     this.corner(t * 3 + 2, cy, col, emi, win);
+    if (this.turning) (this.turn ??= new Uint16Array(this.shade.length))[t] = this.turning;
     if (!this.framing) return;
     this.pane ??= new Int16Array(2 * this.win.length);
     this.rim ??= new Uint16Array(this.win.length);
@@ -266,6 +293,7 @@ class Soup {
       this.nrm[at] = byte(nrm[i]!);
       this.col[at] = short(col[i]!);
     }
+    for (let at = this.n * 9; at < (this.n + more) * 9; at += 3) shorten(this.nrm, at);
     this.emi.set(emi, this.n * 3);
     this.win.fill(0, this.n * 3, (this.n + more) * 3);
     // A generated piece casts but for its lit panes and what lies on the ground.
@@ -297,11 +325,13 @@ class Soup {
       winChance,
       shade: this.shade.slice(0, n),
       ...(this.pane && this.rim ? { pane: this.pane.slice(0, n * 6), rim: this.rim.slice(0, n * 3) } : {}),
+      ...(this.turn ? { turning: this.turn.slice(0, n) } : {}),
     };
     this.n = 0;
     this.maxY = -Infinity;
     this.casting = false;
-    this.framing = this.pane = this.rim = null;
+    this.framing = this.pane = this.rim = this.turn = null;
+    this.turning = 0;
     Soup.spare = this;
     return made;
   }
@@ -324,8 +354,9 @@ interface Copy {
   mirror: boolean;
   /** Colour by role for this copy. */
   paint: (Color | undefined)[];
-  /** The first window of this copy among the whole model's. */
+  /** The first window of this copy among the whole model's, and what turns before its own does. */
   unit0: number;
+  turn0: number;
   /** A neighbour in the row hides this copy's side: at +x, at −x. */
   joinPos: boolean;
   joinNeg: boolean;
@@ -348,6 +379,8 @@ function offset(id: string, role: Role): number {
 interface Wardrobe {
   own: (Color | undefined)[];
   families: [role: Role, family: Color[]][];
+  /** What a paint may colour of it, once it has been asked. */
+  canvas?: Canvas;
 }
 const wardrobes = new WeakMap<BakedModel['colors'], Wardrobe>();
 function wardrobe(model: BakedModel): Wardrobe {
@@ -372,6 +405,38 @@ function hexOf(c: Color): string {
   let h = hexes.get(c);
   if (h === undefined) hexes.set(c, (h = c.getHexString()));
   return h;
+}
+
+/** White as a design's trim is by default, and as good as that. */
+const PLAIN_TRIM = new Color('#fdfaf3');
+const GLASS = [ROLE.glass, ROLE.shop_glass];
+const useOf = (def: string): Use =>
+  def[0] === 'R' ? 'homes' : def[0] === 'I' ? 'works' : def[1] === '2' ? 'offices' : 'shops';
+
+/** What a paint may colour of a design: what the game repaints anyway, its doors and its plain white trim. */
+function canvasOf(model: BakedModel): Canvas {
+  const w = wardrobe(model);
+  if (w.canvas) return w.canvas;
+  const of = (role: Role) => w.families.find(([r]) => r === role)?.[1];
+  const tone = (role: Role): Tone | null => {
+    const f = of(role);
+    return !f ? null : f === PALETTES.brick ? 'brick' : f === PALETTES.sunny ? 'sunny' : 'pale';
+  };
+  const trim = w.own[ROLE.trim];
+  const wall = w.own[ROLE.wall] ?? w.own[ROLE.wall_alt];
+  return (w.canvas = {
+    id: model.id,
+    use: useOf(model.def),
+    wall: tone('wall'),
+    wall_alt: tone('wall_alt'),
+    roof: !!of('roof'),
+    awning: !!of('awning'),
+    sign: !!of('sign'),
+    door: !!w.own[ROLE.door],
+    trim: !!trim && distance(trim, PLAIN_TRIM) < 0.04,
+    own: wall ? parseInt(hexOf(wall), 16) : 0xffffff,
+    glass: GLASS.flatMap((r) => (w.own[r] ? [parseInt(hexOf(w.own[r]!), 16)] : [])),
+  });
 }
 
 /** Where a model's copies stand on a lot, and how each is painted. */
@@ -424,17 +489,24 @@ function layout(model: BakedModel, o: HandOptions): Copy[] {
       mirror: o.mirror && flip,
       paint,
       unit0: k * model.units.length,
+      turn0: k * (model.turns?.length ?? 0),
       joinPos: model.party && k < n - 1,
       joinNeg: model.party && k > 0,
       scale: 1,
       y: 0,
     });
   }
+  // A paint changes the colours and nothing else: which way round each copy stands is as it was.
+  if (o.paint)
+    copies.forEach((c, k) => {
+      const worn = paintCopy(o.paint!, canvasOf(model), rank, k);
+      for (const role in worn) c.paint[ROLE[role as Role]] = worn[role as Role]!.colour;
+    });
   return copies;
 }
 
 /** Where a design's copies stand on a lot, and which are mirrored (the street view finds their doors by it). */
-export const standing = (
+export const copiesOn = (
   model: BakedModel,
   o: Omit<HandOptions, 'lit' | 'base'>,
 ): { x: number; z: number; mirror: boolean }[] =>
@@ -446,11 +518,69 @@ export const standing = (
  */
 export function appearance(
   model: BakedModel,
-  o: Pick<HandOptions, 'W' | 'D' | 'seed' | 'rank' | 'mirror' | 'own'>,
+  o: Pick<HandOptions, 'W' | 'D' | 'seed' | 'rank' | 'mirror' | 'own' | 'paint'>,
 ): string {
   return layout(model, { ...o, lit: 0, base: null })
     .map((c) => `${model.id}${c.mirror ? '~' : ''}:${c.paint.map((p) => (p ? hexOf(p) : '')).join(',')}`)
     .join('|');
+}
+
+/** A copy of a design as it stands in the city: mirrored or not, and its colour for each role (`#rrggbb`). */
+export interface Stands {
+  mirror: boolean;
+  paint: Partial<Record<Role, string>>;
+}
+
+/** How each copy of a design on a lot stands, from the left as seen from behind (−x first). */
+export const standing = (
+  model: BakedModel,
+  o: Pick<HandOptions, 'W' | 'D' | 'seed' | 'rank' | 'mirror' | 'own' | 'paint'>,
+): Stands[] =>
+  layout(model, { ...o, lit: 0, base: null }).map((c) => ({
+    mirror: c.mirror,
+    paint: Object.fromEntries(
+      ROLES.flatMap((role, k) => (c.paint[k] ? [[role, `#${c.paint[k].getHexString()}`]] : [])),
+    ),
+  }));
+
+/** The colours a repainted role may come in (the tests: each has a name in the kit). */
+export const REPAINTS: readonly Color[] = Object.values(FAMILIES).flat(2);
+
+/** What moves further than this from where it stands (m) turns on the skyline too. */
+const SKY_TURNS = 5.25;
+const skyTurnsOf = new WeakMap<BakedModel, boolean[]>();
+
+/**
+ * Which of a model's turns are big enough to be seen from the skyline's distance: a great wheel, a turbine, and a
+ * clock's hands, that must not tell another time from there. A flag or a saw is a few points high by then, and with
+ * them nearly every block of the city would be drawn as one where something turns.
+ */
+function skyTurns(model: BakedModel): boolean[] {
+  let told = skyTurnsOf.get(model);
+  if (told || !model.turns) return told ?? [];
+  const reach = model.turns.map(() => 0);
+  model.triTurn!.forEach((n, t) => {
+    if (!n || !(model.triFlags[t]! & TRI_SKY)) return;
+    const { at, axis } = model.turns![n - 1]!;
+    for (let k = 0; k < 3; k++) {
+      const i = model.index[t * 3 + k]! * 3;
+      const d = at.map((v, c) => model.positions[i + c]! - v);
+      const along = d[0]! * axis[0] + d[1]! * axis[1] + d[2]! * axis[2];
+      const r = Math.sqrt(Math.max(0, d[0]! ** 2 + d[1]! ** 2 + d[2]! ** 2 - along ** 2));
+      reach[n - 1] = Math.max(reach[n - 1]!, r);
+    }
+  });
+  told = [];
+  // (What carries another comes before it.)
+  for (const [i, t] of model.turns.entries())
+    told.push(
+      t.by === 'hour' || reach[i]! * Math.min(1, t.swing ?? 1) > SKY_TURNS || (!!t.on && told[t.on - 1]!),
+    );
+  // A turbine's head comes round with its sails, however little there is to it.
+  for (let i = told.length - 1; i >= 0; i--)
+    if (told[i] && model.turns[i]!.on) told[model.turns[i]!.on! - 1] = true;
+  skyTurnsOf.set(model, told);
+  return told;
 }
 
 /** Emit one level of detail of a model's copies into a soup. */
@@ -460,7 +590,12 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
   const moundScale = o.fill === undefined ? 1 : (1 + 12 * Math.max(0, Math.min(1, o.fill))) / 13;
   const building = o.reveal !== undefined;
   const cut = building ? model.h * o.reveal! : Infinity;
+  const glow = o.paint ? glowOf(o.paint) : null;
+  const shine = glow && ROLES.map((r) => (glow[r] ? OWN_GLOW + glow[r] : 0));
   const v = new Float64Array(9);
+  // What pieces have in a colour of their own is never repainted.
+  const owns = model.own?.map((c) => new Color(c[0], c[1], c[2]));
+  const told = level === TRI_SKY ? skyTurns(model) : [];
   for (const c of copies) {
     const sx = (c.mirror ? -c.scale : c.scale) * (c.turn ? -1 : 1);
     const sz = c.turn ? -c.scale : c.scale;
@@ -488,7 +623,8 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
           v[3 + k] = v[6 + k]!;
           v[6 + k] = s;
         }
-      let col = c.paint[role] ?? WHITE;
+      const own = model.triOwn?.[t];
+      let col = (own ? owns![own - 1] : c.paint[role]) ?? WHITE;
       let emi = 0;
       let win = 0;
       const u = model.triUnit[t]!;
@@ -501,6 +637,8 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       else if (role === ROLE.hedge) emi = SURF_HEDGE;
       // A war building's lamps (the atom silo's searchlights) are lit all night, as bright as a lit window.
       else if (role === ROLE.light) emi = LAMP;
+      // A paint's neon, in its own colour; not on what kept a piece's.
+      else if (shine && !own) emi = shine[role]!;
       // A building site: bare earth until the last stage, and nothing lit until it opens.
       if (o.bare && (role === ROLE.grass || role === ROLE.hedge || role === ROLE.water)) {
         col = EARTH;
@@ -513,9 +651,12 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       // Its shadow: not a pane's, nothing's on the ground, and close up not the small fittings
       // (the distant versions leave them out; their shadows are a few pixels).
       out.casting = u === 0 && !(f & TRI_GROUND) && (level !== TRI_NEAR || (f & TRI_FAR) !== 0);
+      // (Nothing turns on a building site.)
+      const turning = building ? 0 : (model.triTurn?.[t] ?? 0);
+      out.turning = turning && (level !== TRI_SKY || told![turning - 1]) ? c.turn0 + turning : 0;
       const rim = model.triRim?.[t];
       if (rim) {
-        const [of, tx, tz, along, up, half, tall, outer, inner] = model.rims![rim - 1] as [
+        const [of, tx, tz, along, up, half, tall, outer, inner, framed] = model.rims![rim - 1] as [
           number,
           number,
           number,
@@ -525,6 +666,7 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
           number,
           number,
           number,
+          number?,
         ];
         const flip = c.mirror ? -1 : 1;
         out.framing = {
@@ -534,7 +676,7 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
           along: (-flip * ((c.x * tx) / sx + (c.z * tz) / sz + along)) / half,
           y: 1 / (c.scale * tall),
           up: -(c.y / c.scale + up) / tall,
-          col: c.paint[of] ?? WHITE,
+          col: (framed ? owns![framed - 1] : c.paint[of]) ?? WHITE,
           shape: rimShape(outer, inner),
         };
       } else out.framing = null;
@@ -556,6 +698,24 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
     }
   }
   out.framing = null;
+  out.turning = 0;
+}
+
+/** What turns in a model's copies, each where it stands on the lot (`ModelData.turns`), after `before` others. */
+function turnsOf(model: BakedModel, copies: Copy[]): Turn[] {
+  return copies.flatMap((c) =>
+    (model.turns ?? []).map((t) => ({
+      ...putTurn(t, {
+        at: [c.x, c.y, c.z],
+        angle: c.turn ? Math.PI : 0,
+        c: c.turn ? -1 : 1,
+        s: 0,
+        flip: c.mirror,
+        scale: c.scale,
+      }),
+      ...(t.on ? { on: t.on + c.turn0 } : {}),
+    })),
+  );
 }
 
 const WHITE = new Color(1, 1, 1);
@@ -1034,15 +1194,35 @@ function topOf(m: BakedModel): number {
 }
 const tops = new WeakMap<BakedModel['positions'], number>();
 
+/** Take everything but the colours from a look that differs in nothing else, so that it is held once. */
+function share(m: ModelData, like: ModelData, glows: boolean): boolean {
+  if (!m.packed || !like.packed || m.pos.length !== like.pos.length) return false;
+  m.pos = like.pos;
+  m.packed.nrm = like.packed.nrm;
+  // (Neon is a colour too.)
+  if (!glows) m.emi = like.emi;
+  m.win = like.win;
+  m.winChance = like.winChance;
+  m.shade = like.shade;
+  if (m.pane) m.pane = like.pane;
+  if (m.turning) m.turning = like.turning;
+  return true;
+}
+
 /**
  * One look of a hand-made design. Each level of detail is painted the first time it is drawn: a city opens
  * from far enough off that few of its looks are ever seen close up, and those are most of the triangles.
  */
-class HandLook implements ModelData {
+export class HandLook implements ModelData {
   readonly distant = true;
   trees?: Float32Array;
   stacks?: Float32Array;
   waiting?: readonly BakedModel[];
+  /** The same look in every paint (this one too): whatever isn't a colour is held once for all of them. */
+  twins: ReadonlyMap<string, HandLook> = new Map();
+  /** Its paint shines after dark (`glowOf`). */
+  glows = false;
+  turns?: readonly Turn[];
   private made = new Map<number, ModelData>();
   private tall: number | null = null;
 
@@ -1056,6 +1236,10 @@ class HandLook implements ModelData {
     if (!m) {
       // (As tall as what is drawn close up, whichever level it is.)
       m = this.paint(level, level === TRI_NEAR ? (this.tall ?? undefined) : this.height);
+      for (const t of this.twins.values()) {
+        const like = t.made.get(level);
+        if (like && share(m, like, this.glows || t.glows)) break;
+      }
       this.made.set(level, m);
     }
     return m;
@@ -1098,6 +1282,9 @@ class HandLook implements ModelData {
   get shade(): Uint8Array | undefined {
     return this.at(TRI_NEAR).shade;
   }
+  get turning(): Uint16Array | undefined {
+    return this.at(TRI_NEAR).turning;
+  }
 }
 
 export function buildHandModel(
@@ -1126,9 +1313,14 @@ export function buildHandModel(
       chances.push(kind === UNIT_SHOP ? 0.9 : kind === UNIT_GLOW || kind === UNIT_DARK ? 0 : o.lit);
   };
   for (let k = 0; k < copies.length; k++) chance(model);
+  const turns = o.reveal === undefined ? turnsOf(model, copies) : [];
   for (const a of inset) {
-    for (const c of a.copies) c.unit0 = chances.length;
+    for (const c of a.copies) {
+      c.unit0 = chances.length;
+      c.turn0 = turns.length;
+    }
     chance(a.model);
+    if (o.reveal === undefined) turns.push(...turnsOf(a.model, a.copies));
   }
   // The yard a shallow model leaves at the back of its lot (M27).
   const yardFrom = copies.length ? copies[0]!.z + model.d / 2 : o.D / 2;
@@ -1148,6 +1340,7 @@ export function buildHandModel(
     return s.build(height ?? Math.max(0, s.maxY), lit);
   };
   const near = new HandLook(model.id, level);
+  near.glows = !!o.paint && !!glowOf(o.paint);
   // Its height without drawing it, where that is the design's own (all but a site being built, or filled).
   if (o.fill === undefined && o.reveal === undefined && !insets.length && !extra.length)
     near.height = Math.max(o.base ? BASE_TOP : 0, topOf(model));
@@ -1171,6 +1364,7 @@ export function buildHandModel(
   };
   near.trees = place(model.trees, !!o.bare);
   near.stacks = place(model.stacks, o.reveal !== undefined);
+  if (turns.length) near.turns = turns;
   return near;
 }
 

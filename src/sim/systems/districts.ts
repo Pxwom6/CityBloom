@@ -1,9 +1,12 @@
 import { DISTRICT } from '../../data/balance';
+import { isPaint, type PaintId } from '../../data/paints';
 import { POLICY, type PolicyId } from '../../data/policies';
 import { GRID_CELL, GRID_RES } from '../../data/world';
 import { fail, ok, type CommandResult } from '../commands';
 import type { Vec2 } from '../geom';
 import type { Sim } from '../sim';
+import type { SimState } from '../state';
+import { lifeForbids } from './scenario';
 import { BState } from '../world/buildings';
 import { ZONE_R } from '../../data/zones';
 import { DMath, formatInt } from '../dmath';
@@ -21,6 +24,8 @@ export interface District {
   color: number;
   /** Policies in force here only (sorted). */
   policies: string[];
+  /** Its own paint, or 'built' for as built in a painted city; with no such key it wears the city's. */
+  paint?: PaintId | 'built';
 }
 
 export function emptyDistrictCells(): Uint8Array {
@@ -147,6 +152,47 @@ export function setDistrictPolicy(
   sim.districtsChanged();
   if (policy === 'freeTransit') sim.transitChanged();
   return ok(0);
+}
+
+/**
+ * Paint the whole city or one district (src/data/paints.ts): colours alone, and free. `paint` is a set, 'built' for
+ * as built, or null for a district that goes back to wearing the city's. A choice taken back leaves no trace, so a
+ * city never painted, or painted and put back, saves and hashes as it always did.
+ */
+export function setPaint(
+  sim: Sim,
+  paint: PaintId | 'built' | null,
+  district: number | undefined,
+  dryRun: boolean,
+): CommandResult {
+  const s = sim.state;
+  // (A run of an earlier week is watched by pages that don't know this command.)
+  if (lifeForbids(sim)) return fail('This week’s challenge keeps the colours it was built in');
+  if (paint !== null && paint !== 'built' && !isPaint(paint)) return fail('No such paint');
+  if (district === undefined) {
+    const to = paint && paint !== 'built' ? paint : undefined;
+    if (to === s.paint) return fail(to ? 'The city wears that already' : 'The city is as it was built');
+    if (dryRun) return ok(0);
+    if (to) s.paint = to;
+    else delete s.paint;
+  } else {
+    const d = s.districts.get(district);
+    if (!d) return fail('No such district');
+    const to = paint ?? undefined;
+    if (to === d.paint) return fail(to ? `${d.name} wears that already` : `${d.name} wears the city’s paint`);
+    if (dryRun) return ok(0);
+    if (to) d.paint = to;
+    else delete d.paint;
+  }
+  sim.districtsChanged();
+  return ok(0);
+}
+
+/** A save's paints, read like a stranger's: one this version doesn't know leaves that place as it was built. */
+export function repairPaints(s: Pick<SimState, 'paint' | 'districts'>): void {
+  if (s.paint !== undefined && !isPaint(s.paint)) delete s.paint;
+  for (const d of s.districts.values())
+    if (d.paint !== undefined && d.paint !== 'built' && !isPaint(d.paint)) delete d.paint;
 }
 
 export interface DistrictFigures {

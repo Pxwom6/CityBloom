@@ -1,8 +1,25 @@
 import { TRI_FAR, TRI_NEAR, TRI_SKY } from '../baked';
 import type { Role } from '../roles';
-import { box, moved, type Place, type Tris, type V3 } from './geometry';
+import { putTurn, tidyTurn, type PartTurn } from '../turns';
+import type { Colour } from './colours';
+import { box, cosSin, moved, type Place, type Tris, type V3 } from './geometry';
 
 /**
+ * WHAT MAY AND MAY NOT CHANGE. Players build with these pieces, and what somebody has built may never change by
+ * itself: it is kept as its recipe, every setting and colour written out (`src/builder/text.ts`), and made again from
+ * it by whatever version of the game opens it next. So, once a version with a piece in it has gone out to players:
+ *
+ *   - What a piece makes of the same settings stays as it is, to the millimetre: its triangles, their roles, the
+ *     names of its parts, and what of it goes round. No piece, setting, choice or colour is renamed or taken away, no range made narrower, and
+ *     no step coarser.
+ *   - To make one better, add: a piece; a setting that, left as its default, changes nothing (a recipe kept before
+ *     it doesn't have it, and gets the default); a choice at the end of a list; a wider range; a finer step.
+ *   - A default may move: what players built has the old one written out. (The game's own recipes don't, and move
+ *     with it.) The default of a setting added later may not, for the same reason as above.
+ *
+ * tests/builder/golden.test.ts holds every piece, and a few whole buildings, to the triangles they had, and
+ * tests/builder/code.test.ts the lists. `npx tsx scripts/builder/golden.ts` adds what is new to them.
+ *
  * What a piece of the kit is: an id, a plain name, where it sits, the sizes it comes in, and a function
  * that makes its parts. Sizes step in quarter metres (so pieces always meet), and every value a piece can
  * take is listed here: a recipe is checked against it, and the in-game builder can draw its sliders from it.
@@ -16,12 +33,16 @@ export interface KitPart {
   group?: string;
   unit?: number;
   tris: Tris;
+  /** The piece's own colour for this part, in place of the building's for its role (`Use.paint`). */
+  own?: Colour;
   /** The versions it is drawn in (`distance.ts`): every one when left out. */
   on?: number;
   /** The versions it stays in however small it is (`TRI_FAR`, `TRI_SKY`). */
   sure?: number;
   /** Not on the skyline, unless there is room for it (`BakeOptions.skyline`). */
   room?: boolean;
+  /** What turns it, if it turns (`Maker.turn`). */
+  turn?: PartTurn;
   /** A window with its frame, as one face (`frames.ts`): the frame's colour, and where in it the glass is. */
   rim?: Rim;
 }
@@ -33,6 +54,8 @@ export interface KitPart {
  */
 export interface Rim {
   role: Role;
+  /** The frame's own colour, where the piece has one. */
+  own?: KitPart['own'];
   at: [
     x: number,
     z: number,
@@ -112,8 +135,22 @@ export const pick = <const T extends readonly string[]>(name: string, of: T, def
   ({ kind: 'pick', name, of, def }) as const;
 export const yes = (name: string, def: boolean) => ({ kind: 'yes', name, def }) as const;
 
+/** Where a place puts a point. */
+function placed(p: V3, { at, turn, flip }: Place): V3 {
+  const [c, s] = cosSin(turn / 2);
+  const x = flip ? -p[0] : p[0];
+  return [x * c + p[2] * s + at[0], p[1] + at[1], -x * s + p[2] * c + at[2]];
+}
+
 /** What says what a thing is, small as it may be, is drawn from afar: a clock without hands is a blank disc. */
 const TELLS = /(^|_)hands?$/;
+
+/** A building with more in it than it was given room for: it isn't made any further. */
+export class TooMuch extends Error {
+  constructor(most: number) {
+    super(`more than ${most} triangles`);
+  }
+}
 
 /** Gathers a building's parts, each piece where it is put. */
 export class Maker {
@@ -124,11 +161,25 @@ export class Maker {
   /** The versions the parts being made are drawn in, and those they stay in however small. */
   private on: number | undefined;
   private sure = 0;
+  /** The colours of its own that the piece being made has. */
+  private wears: Partial<Record<Role, Colour>> | undefined;
   /** What lies between these, flat against the wall, is in a frame (`holds`). */
   private held: { x: [number, number]; y: [number, number] } | null = null;
 
-  /** `levels`: make what a building looks like from far off too (the game's model), not only close up (its file). */
-  constructor(readonly levels = false) {}
+  /** What turns the parts being made. */
+  private turning: PartTurn | undefined;
+
+  /** Triangles made so far. */
+  private made = 0;
+
+  /**
+   * `levels`: make what a building looks like from far off too (the game's model), not only close up (its file).
+   * `most`: stop (`TooMuch`) once there are more triangles than this, for a building nobody has looked at yet.
+   */
+  constructor(
+    readonly levels = false,
+    private readonly most = Infinity,
+  ) {}
 
   /** Parts made inside are moved to a place (within the place around it). */
   at(place: { at?: V3; turn?: number; flip?: boolean }, make: () => void): void {
@@ -138,6 +189,14 @@ export class Maker {
     make();
     this.stack.pop();
     this.held = before;
+  }
+
+  /** Parts made inside wear these colours in place of the building's. */
+  wearing(paint: Partial<Record<Role, Colour>> | undefined, make: () => void): void {
+    const before = this.wears;
+    this.wears = paint;
+    make();
+    this.wears = before;
   }
 
   /** Parts made inside are drawn in some versions only (`TRI_NEAR`, `TRI_FAR`, `TRI_SKY`), `sure` however small. */
@@ -199,6 +258,42 @@ export class Maker {
     return true;
   }
 
+  /**
+   * Parts made inside turn: about a point and an axle given at the place they are made, driven as `Turn` says. A turn
+   * inside a turn is carried round by it (a ring in a ring); `level` hangs level while it is (a big wheel's cars).
+   * They are made as they stand when nothing moves; how they turn is the display's, near and far.
+   */
+  turn(t: Omit<PartTurn, 'on'>, make: () => void): void {
+    const before = this.turning;
+    let put: Omit<PartTurn, 'on'> = t;
+    for (let i = this.stack.length - 1; i >= 0; i--) {
+      const { at, turn, flip } = this.stack[i]!;
+      const [c, s] = cosSin(turn / 2);
+      put = putTurn(put, { at, angle: (turn * Math.PI) / 4, c, s, flip });
+    }
+    this.turning = tidyTurn({ ...put, ...(before ? { on: before } : {}) });
+    make();
+    this.turning = before;
+  }
+
+  /** Inside a turn: parts that hang level from this point while it carries them round. */
+  level(at: V3, make: () => void): void {
+    const by = this.turning;
+    if (!by) return make();
+    let hung = at;
+    for (let i = this.stack.length - 1; i >= 0; i--) hung = placed(hung, this.stack[i]!);
+    this.turning = tidyTurn({ ...by, at: hung, level: true, on: by });
+    make();
+    this.turning = by;
+  }
+
+  /** Parts made inside go up and down: `rise` metres each way from where they are made, `rate` times a minute. */
+  bob(rise: number, rate: number, by: PartTurn['by'], make: () => void): void {
+    // (Along an arc about a point a quarter of a mile off: as straight as makes no odds.)
+    const far = 400;
+    this.turn({ at: [far, 0, 0], axis: [0, 0, 1], by, rate, swing: rise / far }, make);
+  }
+
   /** Parts made inside belong to one named thing: a `window` with its glass and its frame. */
   in(name: string, make: () => void): void {
     const before = this.group;
@@ -212,14 +307,19 @@ export class Maker {
     let tris: Tris = [];
     make(tris);
     if (!tris.length) return;
+    this.made += tris.length / 9;
+    if (this.made > this.most) throw new TooMuch(this.most);
     const sure = this.levels ? this.sure | (this.inFrame(name, tris) || TELLS.test(name) ? TRI_FAR : 0) : 0;
     for (let i = this.stack.length - 1; i >= 0; i--) tris = moved(tris, this.stack[i]!);
+    const own = this.wears?.[role];
     this.parts.push({
       name,
       role,
       ...(this.group ? { group: this.group.name, unit: this.group.unit } : {}),
       ...(this.on === undefined ? {} : { on: this.on }),
       ...(sure ? { sure } : {}),
+      ...(own ? { own } : {}),
+      ...(this.turning ? { turn: this.turning } : {}),
       tris,
     });
   }

@@ -84,7 +84,7 @@ const corner = (f: Face, s: number, y: number) =>
 export function framedPanes(parts: readonly KitPart[]): KitPart[] {
   const windows = new Map<number, KitPart[]>();
   for (const p of parts) {
-    if (p.unit === undefined) continue;
+    if (p.unit === undefined || p.turn) continue;
     const had = windows.get(p.unit);
     if (had) had.push(p);
     else windows.set(p.unit, [p]);
@@ -115,6 +115,7 @@ export function framedPanes(parts: readonly KitPart[]): KitPart[] {
       sure: (glass.sure ?? 0) | TRI_FAR,
       rim: {
         role: card.role,
+        ...(card.own ? { own: card.own } : {}),
         at: [-c.nz, c.nx, (g.a + g.b) / 2, (g.lo + g.hi) / 2, hx, hy, ...relief(w, c, g)],
       },
     });

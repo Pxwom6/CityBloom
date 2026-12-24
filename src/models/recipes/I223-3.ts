@@ -30,7 +30,11 @@ const recipe: Recipe = {
     { p: 'turret_band', at: [1, 4.5, -2.5], o: { r: 8, h: 0.5, out: 0.3, sides: 8 } },
     { p: 'turret', at: [1, 4.75, -2.5], o: { r: 6, h: 3, sides: 8, skin: 'wall' } },
     { p: 'turret_band', at: [1, 7.5, -2.5], o: { r: 6, h: 0.5, out: 0.5, sides: 8 } },
-    { p: 'tech_gyroscope', at: [1, 7.9, -2.5], o: { r: 6, foot: 1.5, second: 'wood', wheel: 'accent' } },
+    {
+      p: 'tech_gyroscope',
+      at: [1, 7.9, -2.5],
+      o: { r: 6, foot: 1.5, second: 'wood', wheel: 'accent', seen: true },
+    },
 
     { p: 'door', at: [1, 0.05, -10.5], o: { w: 3, h: 3.25, leaves: 2, glass: 'full' } },
     { p: 'window', at: [6.65, 1.25, -8.15], turn: 7, o: { w: 2.5, h: 2.25, frame: 'deep' } },

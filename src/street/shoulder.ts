@@ -43,10 +43,14 @@ export class Shoulder {
   /** On foot or at the wheel: `at` goes from one to the other. */
   driving = false;
   private at = 0;
+  /** Lifted so far, to see over a car that stands between it and them (m). */
+  private over = 0;
   /** The height it looks from, following the feet a little behind (a kerb is no jolt). */
   private height = NaN;
   /** Seconds since the player turned it. */
   private rest = 10;
+  /** Turning by itself to show them something (`face`). */
+  private to: number | null = null;
   private readonly around = new Around();
 
   /** Behind somebody, at once. */
@@ -64,14 +68,22 @@ export class Shoulder {
   turn(dYaw: number, dPitch: number): void {
     this.yaw = wrap(this.yaw + dYaw);
     this.pitch = Math.max(FOLLOW.down, Math.min(FOLLOW.upTo, this.pitch + dPitch));
-    if (dYaw || dPitch) this.rest = 0;
+    if (dYaw || dPitch) {
+      this.rest = 0;
+      this.to = null;
+    }
+  }
+
+  /** Something happened over there: it comes into view, unless the player is looking that way or takes over. */
+  face(yaw: number): void {
+    if (Math.abs(wrap(yaw - this.yaw)) > 0.35) this.to = yaw;
   }
 
   /**
    * A frame of it. `side` is how far the stick is pushed to the side on foot: the view comes round with it, so that
-   * one thumb is enough to go round a corner.
+   * one thumb is enough to go round a corner. `low` is the top of whatever stands about that can be seen over.
    */
-  follow(place: Place, who: Followed, dt: number, side = 0): void {
+  follow(place: Place, who: Followed, dt: number, side = 0, low?: (x: number, z: number) => number): void {
     const F = FOLLOW;
     this.rest += dt;
     this.at += ((this.driving ? 1 : 0) - this.at) * (1 - Math.exp(-dt / 0.25));
@@ -84,6 +96,12 @@ export class Shoulder {
         this.pitch += (F.car.pitch - this.pitch) * (1 - Math.exp(-dt / 0.6));
       }
     } else if (side && this.rest > 0.15) this.yaw = wrap(this.yaw + side * 1.45 * dt);
+
+    if (this.to !== null) {
+      const off = wrap(this.to - this.yaw);
+      this.yaw = wrap(this.yaw + off * (1 - Math.exp(-dt / 0.2)));
+      if (Math.abs(off) < 0.05 || this.driving) this.to = null;
+    }
 
     if (Number.isNaN(this.height) || Math.abs(who.y - this.height) > 4) this.height = who.y;
     this.height += (who.y - this.height) * (1 - Math.exp(-dt / 0.09));
@@ -105,6 +123,14 @@ export class Shoulder {
     this.x = px + dx * s;
     this.y = py + dy * s;
     this.z = pz + dz * s;
+    let lift = 0;
+    if (low && !this.driving)
+      for (let t = 0.2; t < 1.05; t += 0.2) {
+        const h = low(px + dx * s * t, pz + dz * s * t);
+        if (h > -Infinity) lift = Math.max(lift, Math.min(1.3, (h + 0.3 - py) / t + py - this.y));
+      }
+    this.over += (lift - this.over) * (1 - Math.exp(-dt / 0.14));
+    this.y += this.over;
     // Over the ground that rises behind them.
     const floor = place.floor(this.x, this.z, Math.max(this.y, who.y) + 0.9);
     if (floor !== null) this.y = Math.max(this.y, floor + F.low);

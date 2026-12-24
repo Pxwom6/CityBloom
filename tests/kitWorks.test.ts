@@ -11,6 +11,7 @@ import { PIECES } from '../src/models/kit/pieces';
 import { buildRecipe, type Recipe } from '../src/models/kit/recipe';
 import * as shelf from '../src/models/kit/shelves/works';
 import { targetOf } from '../src/models/spec';
+import { ADDED, withAdded } from './kitCounts';
 
 const budgets = readBudgets('.');
 const skylines = readSkylines('.');
@@ -25,7 +26,7 @@ const known = (r: Recipe) => [...new Set(r.pieces.map((p) => p.p).filter((p) => 
 
 describe('the small works and farms made again', () => {
   it('are all there, each with a name no other building has', () => {
-    expect(works.map((r) => r.id).sort()).toEqual(old);
+    expect(works.map((r) => r.id).sort()).toEqual(withAdded(old, /^I0/));
     for (const r of works) expect(all.filter((q) => q.name === r.name).map((q) => q.id)).toEqual([r.id]);
   });
 
@@ -35,7 +36,8 @@ describe('the small works and farms made again', () => {
     const seen = new Map<string, string>();
     for (const r of works) {
       const own = known(r).filter((p) => !shared.test(p));
-      if (r.id !== 'I011-3') expect(own.length, r.id).toBeGreaterThan(0);
+      // (The added ones are the plain buildings between the others.)
+      if (r.id !== 'I011-3' && !ADDED[r.id]) expect(own.length, r.id).toBeGreaterThan(0);
       for (const p of own) {
         expect(seen.get(p), `${p} of ${r.id}`).toBeUndefined();
         seen.set(p, r.id);

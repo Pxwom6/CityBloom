@@ -21,6 +21,7 @@ import {
   type Tris,
   type V3,
 } from '../geometry';
+import { turnsFor } from '../drawing';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from '../piece';
 import { WALL_SKINS } from '../walls';
 import { FINE, arc, ball, rod, spun } from './factories';
@@ -976,27 +977,34 @@ export const mixerDrum = piece({
         t,
         made((q) => drum(q, [line[0]!, line[2]!, line[4]!, line[7]!], 8)),
       );
-    drawn(m, 'mixer_drum', o.skin, flights(0), undefined, plain);
-    drawn(m, 'mixer_stripe', o.second, flights(1), undefined, null);
-    // Its mouth: a lip, and the dark inside.
-    nearer(m, 'mixer_mouth', o.frame, (t) =>
-      set(
-        t,
-        made((q) => {
-          const [a, y] = line[line.length - 1]!;
-          lathe(
-            q,
-            [
-              [a, y],
-              [a, y + 0.3],
-              [a * 0.8, y + 0.3],
-              [a * 0.6, y - l * 0.1],
-              [0, y - l * 0.12],
-            ],
-            n,
-          );
-        }),
-      ),
+    const way: Tris = [];
+    set(way, [0, 1, 0, 0, 1, 0, 0, 1, 0]);
+    m.turn(
+      { at: [0, up, 0], axis: [way[0]!, way[1]! - up, way[2]!], by: 'power', rate: turnsFor(r, 1.5, 6) },
+      () => {
+        drawn(m, 'mixer_drum', o.skin, flights(0), undefined, plain);
+        drawn(m, 'mixer_stripe', o.second, flights(1), undefined, null);
+        // Its mouth: a lip, and the dark inside.
+        nearer(m, 'mixer_mouth', o.frame, (t) =>
+          set(
+            t,
+            made((q) => {
+              const [a, y] = line[line.length - 1]!;
+              lathe(
+                q,
+                [
+                  [a, y],
+                  [a, y + 0.3],
+                  [a * 0.8, y + 0.3],
+                  [a * 0.6, y - l * 0.1],
+                  [0, y - l * 0.12],
+                ],
+                n,
+              );
+            }),
+          ),
+        );
+      },
     );
     // The ring it turns on, and the frame that holds it up by both sides.
     nearer(m, 'mixer_ring', o.frame, (t) =>
@@ -3273,22 +3281,24 @@ export const windTunnel = piece({
             away(t, f, mid);
         }
       };
-    drawn(m, 'fan', o.blade, blades(o.blades, 0.2), undefined, blades(5, 0.2));
-    nearer(m, 'fan_hub', o.band, (t) =>
-      spun(
-        t,
-        'z',
-        [
-          [0, fan - 0.9],
-          [r * 0.12, fan - 0.6],
-          [r * 0.18, fan],
-          [r * 0.18, deep],
-          [0, deep],
-        ],
-        8,
-        at,
-      ),
-    );
+    m.turn({ at, axis: [0, 0, 1], by: 'power', rate: turnsFor(r, 4, 14) }, () => {
+      drawn(m, 'fan', o.blade, blades(o.blades, 0.2), undefined, blades(5, 0.2));
+      nearer(m, 'fan_hub', o.band, (t) =>
+        spun(
+          t,
+          'z',
+          [
+            [0, fan - 0.9],
+            [r * 0.12, fan - 0.6],
+            [r * 0.18, fan],
+            [r * 0.18, deep],
+            [0, deep],
+          ],
+          8,
+          at,
+        ),
+      );
+    });
     // Its feet.
     m.part('tunnel_foot', o.foot, (t) => {
       for (const [k, q] of [
@@ -4043,15 +4053,27 @@ export const gyroscope = piece({
       undefined,
       ring(r, 7, r * 0.1, r * 0.12, a!),
     );
-    drawn(
-      m,
-      'ring',
-      o.second,
-      ring(r * 0.83, 16, r * 0.09, r * 0.1, b!),
-      undefined,
-      ring(r * 0.83, 6, r * 0.09, r * 0.12, b!),
+    // The outer one is held. The next goes round in it, the last in that one, about the line it hangs from, and the
+    // wheel in the last about its axle, each carried by the one before.
+    const by = (axis: V3, rate: number, make: () => void) => m.turn({ at, axis, by: 'power', rate }, make);
+    const line = (from: V3, turn: V3): V3 => {
+      const t: Tris = [];
+      put(t, [...from, ...from, ...from], [0, 0, 0], ...turn);
+      return [t[0]!, t[1]!, t[2]!];
+    };
+    const second = (make: () => void) => by([0, 1, 0], turnsFor(r, 0.9, 5), make);
+    const third = (make: () => void) => second(() => by(line([1, 0, 0], b!), -turnsFor(r, 1.3, 7), make));
+    second(() =>
+      drawn(
+        m,
+        'ring',
+        o.second,
+        ring(r * 0.83, 16, r * 0.09, r * 0.1, b!),
+        undefined,
+        ring(r * 0.83, 6, r * 0.09, r * 0.12, b!),
+      ),
     );
-    drawn(m, 'ring', o.third, ring(r * 0.67, 14, r * 0.08, r * 0.09, c!), undefined, null);
+    third(() => drawn(m, 'ring', o.third, ring(r * 0.67, 14, r * 0.08, r * 0.09, c!), undefined, null));
     // The wheel lies level but for a lean, on its axle.
     const lean = [0.12, 0, 0.1] as const;
     const wheel =
@@ -4073,23 +4095,28 @@ export const gyroscope = piece({
           at,
           ...lean,
         );
-    drawn(m, 'flywheel', o.wheel, wheel(12), undefined, wheel(6));
-    nearer(m, 'axle', o.metal, (t) => {
-      put(
-        t,
-        made((q) =>
-          drum(
-            q,
-            [
-              [r * 0.05, -r * 0.62],
-              [r * 0.05, r * 0.62],
-            ],
-            6,
+    const flies = (make: () => void) => third(() => by(line([0, 1, 0], [...lean]), turnsFor(r, 3, 12), make));
+    flies(() => drawn(m, 'flywheel', o.wheel, wheel(12), undefined, wheel(6)));
+    flies(() =>
+      nearer(m, 'axle', o.metal, (t) => {
+        put(
+          t,
+          made((q) =>
+            drum(
+              q,
+              [
+                [r * 0.05, -r * 0.62],
+                [r * 0.05, r * 0.62],
+              ],
+              6,
+            ),
           ),
-        ),
-        at,
-        ...lean,
-      );
+          at,
+          ...lean,
+        );
+      }),
+    );
+    nearer(m, 'axle', o.metal, (t) => {
       // Where the rings hang in each other.
       for (const e of [-1, 1]) {
         ball(t, [0, y + e * r * 0.86, 0], [r * 0.09, r * 0.09, r * 0.09], 6, 3);

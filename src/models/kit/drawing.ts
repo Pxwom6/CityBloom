@@ -11,6 +11,27 @@ const FINE = 'tile';
 
 export type Make = (t: Tris) => void;
 
+/** Turns a minute for something this big (its radius, m), its rim going at so many metres a second: great things go slowly. */
+export const turnsFor = (r: number, speed = 2, most = 10): number =>
+  Math.min(most, Math.round((speed * 600) / (Math.PI * 2 * r)) / 10);
+
+/**
+ * A clock's hand, made where it shows a time: `shown` is how far round it is there (0 to 1, clockwise from the
+ * top), `out` the way the clock's face looks. In the city it tells the time.
+ */
+export const hand = (
+  m: Maker,
+  which: 'hours' | 'minutes',
+  shown: number,
+  at: V3,
+  out: V3,
+  make: () => void,
+): void =>
+  m.turn(
+    { at, axis: out, by: 'hour', rate: which === 'hours' ? 1 / 12 : 1, rest: shown * Math.PI * 2 },
+    make,
+  );
+
 /** One part, and what is drawn in its place from afar and on the skyline, where it says (null: nothing). */
 export function drawn(m: Maker, name: string, role: Role, near: Make, far?: Make, sky?: Make | null): void {
   if (!m.levels || (!far && sky === undefined)) return m.part(name, role, near);

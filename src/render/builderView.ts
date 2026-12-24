@@ -40,10 +40,13 @@ import { colourIn, type Paint } from '../builder/paint';
 import { COLOURS } from '../models/kit/colours';
 import type { Recipe, Use } from '../models/kit/recipe';
 import { ROLES, ROLE_INDEX, type Role } from '../models/roles';
-import { makeMaterial, type BuildingUniforms } from './buildings';
-import { dress, dressing, putOn, type Dressing } from './modelMerge';
+import type { Turn } from '../models/baked';
+import { turnList } from '../models/turns';
+import { makeDepthMaterial, makeMaterial, type BuildingUniforms } from './buildings';
+import { dress, dressing, dressTurn, putOn, type Dressing } from './modelMerge';
 import { PAL } from './palette';
 import type { TerrainUniforms } from './terrain';
+import { TURN_GLSL, TURNED_GLSL, TurnTable } from './turning';
 import type { WeatherUniforms } from './weather';
 
 export interface Rect {
@@ -75,6 +78,24 @@ export interface Showing {
   pop?: boolean;
 }
 
+/** Wheels and sails: pictures a second, and for how long after the last touch (ms). */
+const TURN_FPS = 24;
+const TURNS_FOR = 30_000;
+
+/** A plain material that turns what turns. */
+function turnToo(m: Material, table: TurnTable): void {
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, table.uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nattribute vec4 face;\nattribute vec4 paint;\nattribute vec2 pane;\n${TURN_GLSL}`,
+      )
+      .replace('#include <begin_vertex>', `${TURNED_GLSL}\nvec3 transformed = turnedAt;`);
+  };
+  m.customProgramCacheKey = () => 'turns-too';
+}
+
 const FOV = 28;
 const TILT = { least: 0.06, most: 1.45 };
 const LIT: ReadonlySet<Role> = new Set(['glass', 'shop_glass', 'light']);
@@ -84,6 +105,9 @@ interface Points {
   nrm: Float32Array;
   role: Uint8Array;
   lit: Float32Array;
+  /** What turns, and which of it each point goes round with (0: none), where anything does. */
+  turns: Turn[];
+  turn: Uint8Array;
   n: number;
 }
 
@@ -100,8 +124,11 @@ function pointsOf(s: Shape): Points {
     nrm: new Float32Array(n * 3),
     role: new Uint8Array(n),
     lit: new Float32Array(n),
+    turns: [],
+    turn: new Uint8Array(n),
     n,
   };
+  const turnNumber = turnList(p.turns);
   let at = 0;
   parts.forEach((q, k) => {
     const t = q.tris;
@@ -109,6 +136,7 @@ function pointsOf(s: Shape): Points {
     // (Which window of the piece it is: some are lit at night and some aren't.)
     const lit = LIT.has(q.role) ? 1 + ((k + (q.unit ?? 0) * 7) % 64) : 0;
     p!.pos.set(t, at * 3);
+    p!.turn.fill(turnNumber(q.turn), at, at + t.length / 3);
     for (let i = 0; i < t.length; i += 9) {
       const ux = t[i + 3]! - t[i]!;
       const uy = t[i + 4]! - t[i + 1]!;
@@ -152,8 +180,11 @@ class Layer {
     for (const a of this.sent) a.setUsage(DynamicDrawUsage);
   }
 
-  /** Write these pieces, where they stand and in their paint. `shade`: darker near the ground, as in the city. */
-  write(uses: readonly Use[], paint: Paint | undefined, shade: boolean): void {
+  /**
+   * Write these pieces, where they stand and in their paint. `shade`: darker near the ground, as in the city. `table`:
+   * for what turns on them (without, they are still).
+   */
+  write(uses: readonly Use[], paint: Paint | undefined, shade: boolean, table?: TurnTable): void {
     const list = uses.map((u) => [u, pointsOf(shapeOf(u))] as const);
     const n = list.reduce((s, [, p]) => s + p.n, 0);
     this.grow(n);
@@ -168,6 +199,11 @@ class Layer {
       const [c, s, f] = [Math.cos(a), Math.sin(a), u.flip ? -1 : 1];
       const [px, py, pz] = u.at;
       const place = Math.round(px * 20) * 73 + Math.round(py * 20) * 179 + Math.round(pz * 20) * 283;
+      const row0 = table?.take(
+        p.turns,
+        { x: px, y: py, z: pz, yaw: a, flip: f < 0, seed: place },
+        { power: true, wind: true },
+      );
       for (let i = 0; i < p.n; i++) {
         // (Mirrored, each triangle is walked the other way round, to keep facing out.)
         const from = f < 0 ? i - (i % 3) + (2 - (i % 3)) : i;
@@ -183,6 +219,7 @@ class Layer {
         const glow = lit && Math.imul(place + lit * 97, 2654435761) >>> 0 > 1.2e9 ? 1 : 0;
         const [ax, az] = [nx * c + nz * s, -nx * s + nz * c];
         dress(worn, at, ax, ny, az, rgb[0]! * ao, rgb[1]! * ao, rgb[2]! * ao, glow);
+        dressTurn(worn, at, row0 && p.turn[from] ? row0 + p.turn[from]! - 1 : 0);
         at++;
       }
     }
@@ -316,6 +353,12 @@ export class BuilderView {
   };
   private overlay = new DataTexture(new Uint8Array(4), 1, 1);
   private material: Material;
+  /** Wheels, sails and hands turn here too. */
+  private turns = new TurnTable();
+  private turnedAt = 0;
+  private touchedAt = 0;
+  private nextTurn = 0;
+  private shadow: Material;
   /** Where the piece in hand is, for its outline. */
   private mask = new WebGLRenderTarget(4, 4);
   private maskMaterial = new MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
@@ -366,12 +409,15 @@ export class BuilderView {
       uOverlayOn: { value: 0 },
       uMapSize: { value: 1 },
     } as unknown as TerrainUniforms;
-    this.material = makeMaterial(this.uniforms, terrain, false, this.weather, 0);
+    this.material = makeMaterial(this.uniforms, terrain, false, this.weather, 0, false, this.turns.uniforms);
+    this.shadow = makeDepthMaterial(this.uniforms, 0, this.turns.uniforms);
+    turnToo(this.maskMaterial, this.turns);
     this.stillMesh = new Mesh(this.still.geometry, this.material);
     this.handMesh = new Mesh(this.hand.geometry, this.material);
     for (const m of [this.stillMesh, this.handMesh]) {
       m.castShadow = m.receiveShadow = true;
       m.frustumCulled = false;
+      m.customDepthMaterial = this.shadow;
     }
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -427,15 +473,18 @@ export class BuilderView {
     }
     this.showing = how;
     const inHand = (i: number) => !!how.hand?.has(i);
+    this.turns.clear();
     this.still.write(
       r.pieces.filter((_, i) => !inHand(i)),
       r.paint,
       true,
+      this.turns,
     );
     this.hand.write(
       r.pieces.filter((_, i) => inHand(i)),
       r.paint,
       true,
+      this.turns,
     );
     this.handMesh.visible = this.hand.count > 0;
     this.plant(r.pieces, this.trees);
@@ -777,6 +826,11 @@ export class BuilderView {
   // ---- drawing
 
   redraw(): void {
+    this.touchedAt = performance.now();
+    this.next();
+  }
+
+  private next(): void {
     if (this.raf || this.gone) return;
     this.raf = requestAnimationFrame((t) => {
       this.raf = 0;
@@ -789,6 +843,7 @@ export class BuilderView {
     const dt = Math.min(0.05, this.last ? (t - this.last) / 1000 : 0.016);
     this.last = t;
     let more = false;
+    if (this.turns.busy) this.turnOn(t);
     if (this.goal) {
       const k = 1 - Math.exp(-dt * 9);
       let off = 0;
@@ -816,7 +871,27 @@ export class BuilderView {
       else more = true;
     }
     if (more) this.redraw();
-    else this.last = 0;
+    else {
+      this.last = 0;
+      this.turnAgain();
+    }
+  }
+
+  /** Wheels and sails go on; the shadows of them too. */
+  private turnOn(t: number): void {
+    this.turns.play(Math.min(0.1, Math.max(0, (t - this.turnedAt) / 1000)), this.calm);
+    this.turnedAt = t;
+    if (!this.calm) this.renderer.shadowMap.needsUpdate = true;
+  }
+
+  /**
+   * Another picture before long, for what turns: at a film's pace, and only for a while after the player last did
+   * something, so a builder left open doesn't keep a phone busy.
+   */
+  private turnAgain(): void {
+    if (!this.turns.busy || this.calm || performance.now() - this.touchedAt > TURNS_FOR) return;
+    clearTimeout(this.nextTurn);
+    this.nextTurn = window.setTimeout(() => this.next(), 1000 / TURN_FPS - 8);
   }
 
   /** The bounce of a piece just put down: up a little, then on its place. */
@@ -990,6 +1065,7 @@ export class BuilderView {
   dispose(): void {
     this.gone = true;
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.nextTurn);
     this.drop(this.around);
     this.still.dispose();
     this.hand.dispose();
@@ -999,6 +1075,8 @@ export class BuilderView {
     (this.ground.material as Material).dispose();
     this.neighbour.dispose();
     this.material.dispose();
+    this.shadow.dispose();
+    this.turns.uniforms.uTurns.value.dispose();
     this.maskMaterial.dispose();
     this.outline.dispose();
     this.mask.dispose();

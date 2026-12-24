@@ -63,6 +63,8 @@ import type { SupplyBalance } from '../sim/systems/utilities';
 import type { PhotoState } from '../game';
 import { HEIGHT_RES, HEIGHT_STEP } from '../data/world';
 import type { ModelData } from '../render/assets/builder';
+import type { Turn } from '../models/baked';
+import { probeTurns } from './turnProbe';
 import { handmade } from '../render/assets/handmade';
 import { touching } from '../render/buildingLooks';
 import type { AmbientMix } from '../audio/mix';
@@ -749,6 +751,29 @@ export interface TestApi {
     civics: Record<'plain' | 'near' | 'far' | 'sky', number>;
     rebuilt: number;
   };
+  /**
+   * What turns on the city's buildings (render/turning.ts): the clocks (minutes run, minutes of wind, the hour, the way
+   * it blows), how many buildings and parts turn, the table's size, and the meshes on show that hold any, of all.
+   */
+  getTurning(): {
+    power: number;
+    wind: number;
+    hour: number;
+    way: number;
+    blocks: number;
+    rows: number;
+    bytes: number;
+    meshes: [turning: number, all: number];
+  };
+  /** Is the shader's turning the same sum as the game's own (`probeTurns`)? */
+  probeTurns(): { rows: number; off: number; way: number };
+  /**
+   * What turning costs in the view on show: so many frames drawn as fast as they come, half of them with all that
+   * turns standing still. The usual time of each (ms): the page's own work, and until the picture is done.
+   */
+  turnsCost(frames: number): Record<'turning' | 'still', { work: number; done: number }>;
+  /** A hand-made design's turns, and a number that stands for which of its triangles go round with which. */
+  designTurns(id: string): { turns: readonly Turn[]; tris: number } | null;
   getModels(): {
     id: number;
     def: string;
@@ -2485,6 +2510,48 @@ export function installTestApi(game: Game): TestApi {
       civics: game.renderer.civics.chunks.stats(),
       rebuilt: game.renderer.buildings.chunks.rebuilt + game.renderer.civics.chunks.rebuilt,
     }),
+    getTurning: () => {
+      const { buildings, civics } = game.renderer;
+      const [a, b] = [buildings.chunks.turning(), civics.chunks.turning()];
+      return { ...buildings.turns.time.now, ...buildings.turns.stats(), meshes: [a[0] + b[0], a[1] + b[1]] };
+    },
+    turnsCost: (frames) => {
+      const r = game.renderer;
+      const gl = r.renderer.getContext();
+      const px = new Uint8Array(4);
+      const took = { turning: [[], []] as number[][], still: [[], []] as number[][] };
+      for (let i = 0; i < frames; i++) {
+        // (One, the other, the other, the one: whatever comes every second frame falls on both.)
+        const what = (i + 1) & 2 ? 'turning' : 'still';
+        r.buildings.chunks.asStill = what === 'still';
+        r.civics.chunks.asStill = what === 'still';
+        const t0 = performance.now();
+        // (A thirtieth on: far enough for the shadows to be drawn again every time.)
+        r.frame(1 / 30);
+        took[what][0]!.push(performance.now() - t0);
+        // (Reading a point waits for the picture.)
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        took[what][1]!.push(performance.now() - t0);
+      }
+      r.buildings.chunks.asStill = false;
+      r.civics.chunks.asStill = false;
+      // (The mean of the middle half: the clock's ticks are too coarse for one middle frame.)
+      const middle = (a: number[]) => {
+        const half = a.sort((x, y) => x - y).slice(a.length >> 2, a.length - (a.length >> 2));
+        return half.reduce((s, v) => s + v, 0) / half.length;
+      };
+      const of = ([work, done]: number[][]) => ({ work: middle(work!), done: middle(done!) });
+      return { turning: of(took.turning), still: of(took.still) };
+    },
+    probeTurns: () => probeTurns(game.renderer.buildings.turns),
+    designTurns: (id) => {
+      const m = handmade.list().find((d) => d.id === id);
+      if (!m) return null;
+      return {
+        turns: m.turns ?? [],
+        tris: Array.from(m.triTurn ?? []).reduce((h, t) => (h * 31 + t) % 1000003, 7),
+      };
+    },
     getModels: () => {
       const r = game.renderer.buildings;
       const tris = (m: ModelData | undefined) => (m ? m.pos.length / 9 : 0);

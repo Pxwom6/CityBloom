@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import type { BakedModel } from '../../models/baked';
+import type { BakedModel, Turn } from '../../models/baked';
 
 /**
  * Procedural model builder. Local space: x along the road (width), z away from the road (the front
@@ -46,6 +46,12 @@ export interface ModelData {
    */
   pane?: Int16Array;
   rim?: Uint16Array;
+  /**
+   * What turns (`BakedModel.turns`, each where its copy stands on the lot), and per triangle which of them it goes
+   * round with (0: none, else its place in the list + 1).
+   */
+  turns?: readonly Turn[];
+  turning?: Uint16Array;
   /**
    * What a hand-made look keeps of its normals (over 127) and colours (over 65535): a city wears hundreds of looks,
    * and these were half of what each took. Its `nrm` and `col` are unpacked anew each time they are asked for.

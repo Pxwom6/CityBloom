@@ -251,22 +251,6 @@ export function strip(t: Tris, way: readonly V3[], w: number, take = (_i: number
   }
 }
 
-/** A ribbon through the air: a strip along points in the x–y plane at depth z, seen from both sides. */
-function ribbon(t: Tris, way: readonly P2[], z: number, w: number): void {
-  for (let i = 0; i + 1 < way.length; i++) {
-    const [a, b] = [way[i]!, way[i + 1]!];
-    const q = [
-      v(a[0], a[1], z - w / 2),
-      v(b[0], b[1], z - w / 2),
-      v(b[0], b[1], z + w / 2),
-      v(a[0], a[1], z + w / 2),
-    ];
-    const n: V3 = [-(b[1] - a[1]), b[0] - a[0], 0];
-    facing(t, q, n);
-    facing(t, q, [-n[0], -n[1], 0]);
-  }
-}
-
 /** A bow, tied: two loops, two tails and the knot, flat against z 0 and facing −z. `s` across. */
 export function bow(m: RoomMaker, c: string, s: number, tails = 0.7): void {
   m.part(

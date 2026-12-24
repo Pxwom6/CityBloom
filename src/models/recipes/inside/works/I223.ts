@@ -1,8 +1,43 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import { ball, board, cos, drum, facing, heart, lathe, p, pipe, round, sin, soft, star, v, type P2, type V3 } from '../../../../inside/shapes';
+import {
+  ball,
+  board,
+  cos,
+  drum,
+  facing,
+  heart,
+  lathe,
+  p,
+  pipe,
+  round,
+  sin,
+  soft,
+  star,
+  v,
+  type P2,
+  type V3,
+} from '../../../../inside/shapes';
 import { catSitting } from '../../../kit/shelves/insideHome';
-import { shiny, satin, matt, flat, lit, glass, SIDES, egg, rod, plate, mat, appears, someone, eyes, facing2, mouse, townie } from './_works-three';
+import {
+  shiny,
+  satin,
+  matt,
+  flat,
+  lit,
+  glass,
+  SIDES,
+  egg,
+  rod,
+  plate,
+  mat,
+  appears,
+  someone,
+  eyes,
+  facing2,
+  mouse,
+  townie,
+} from './_works-three';
 
 /** The light lab: one white beam in, seven ducks out; and a very small mouse with a very large shadow. */
 

@@ -163,4 +163,20 @@ describe('railways in the network (M20)', () => {
     const n = sim.net.nearestNode(at(400, -250), 1)!;
     expect(sim.net.segmentsAt(n.id)).toHaveLength(4);
   });
+
+  it('are told of the regional railway, not the highway, where it is what they meet', () => {
+    const { sim } = town('goods');
+    const n = sim.net.node(sim.state.railway!.connect);
+    for (const type of ['street', 'rail'] as const)
+      expect(
+        sim.preview({
+          type: 'buildRoad',
+          road: type,
+          points: [
+            { x: 14, z: n.z - 60 },
+            { x: 14, z: n.z + 60 },
+          ],
+        }),
+      ).toMatchObject({ ok: false, reason: "Can't cross the regional railway" });
+  });
 });

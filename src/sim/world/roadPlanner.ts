@@ -502,7 +502,7 @@ function planCut(
           continue;
         }
         if (ROAD_TYPES[seg.type].buildable === false)
-          return fail(plan, "Can't cross the regional highway", x);
+          return fail(plan, `Can't cross the regional ${isRail(seg.type) ? 'railway' : 'highway'}`, x);
         const ep = meetingPoint(net, sid, x.sb);
         // A level crossing (M20) is mid-road, never at a junction.
         if (

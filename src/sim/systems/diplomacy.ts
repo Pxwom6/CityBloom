@@ -1528,7 +1528,13 @@ export function diplomacyHour(sim: Sim): void {
     if (war.friend) continue;
     if (!war.opened && s.tick >= war.opens) {
       war.opened = true;
-      note(sim, war.with, 'opened', `The war with ${war.name} has begun`);
+      const trades = s.region.deals.some((x) => x.neighbour === war.with);
+      note(
+        sim,
+        war.with,
+        'opened',
+        `The war with ${war.name} has begun${trades ? ': its deals with the city stop until the fighting does' : ''}`,
+      );
     }
     if (war.hold && pactsWith(sim, war.with, 'ceasefire').length) {
       // A ceasefire freezes the front: the hold neither runs on nor counts.

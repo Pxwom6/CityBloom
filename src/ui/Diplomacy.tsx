@@ -20,7 +20,7 @@ import { WEARINESS } from '../data/warEconomy';
 import type { Command } from '../sim/commands';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
 import { TICKS_PER_HOUR, calendarSpan, dateOf, formatDate } from '../sim/time';
-import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
+import { formatMoney, formatNumber, useGame, useGameUpdates, useOneOrder } from './hooks';
 import { FriendsDiplomacy } from './DiplomacyFriends';
 import { TERM_HINTS, firstTerm, openTerms } from './termsView';
 import { pactLeft } from './warView';
@@ -521,6 +521,7 @@ function NeighbourRow({
   const [reason, setReason] = useState('');
   const order = useOneOrder();
   const atWar = d.wars.some((w) => w.with === n.id);
+  const trades = useGame().world.stats.region.deals.some((x) => x.neighbour === n.id);
   const canDeclare = !n.declare || n.breaks;
   return (
     <div class="dip-neighbour" data-testid={`dip-neighbour-${n.id}`}>
@@ -588,6 +589,7 @@ function NeighbourRow({
           <p class="muted">
             The war opens {DIPLOMACY.warningHours} hours after it’s declared. {n.name}’s allies may come to
             its side.
+            {trades && ' The city’s deals with it stop while the war is fought.'}
           </p>
           <button
             class="btn danger"

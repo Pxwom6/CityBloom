@@ -164,11 +164,11 @@ export const VEHICLES: Record<GarageKind, Vehicle> = {
     feel: { top: 19, offRoad: 7, back: 4, pull: 5.6, brake: 14, coast: 2, tight: 9.6, grip: 7.6, over: 0.42, centre: 0.26, weight: 0.12, scrub: 4 },
   },
   tram: {
-    ...{ name: 'Tram', on: 'rails', horn: 'bell', colour: '#efe6cf', sway: 1, view: { back: 11, up: 3.6 } },
+    ...{ name: 'Tram', on: 'rails', horn: 'bell', colour: '#efe6cf', sway: 1, view: { back: 7.4, up: 3.5 } },
     feel: {},
   },
   tramMiddle: {
-    ...{ name: 'Tram', on: 'rails', horn: 'bell', colour: '#efe6cf', sway: 1, view: { back: 11, up: 3.6 } },
+    ...{ name: 'Tram', on: 'rails', horn: 'bell', colour: '#efe6cf', sway: 1, view: { back: 7.4, up: 3.5 } },
     feel: {},
   },
   motorboat: {

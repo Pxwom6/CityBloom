@@ -79,7 +79,7 @@ export const bus: Recipe = {
   wheel: (b) => wheel(b, 0.55, 0.34),
   driver: (b, at) => {
     driver(b, at, '#4a6fa5', '#2f3b48');
-    ([[2.1, -0.66], [0.4, -0.66], [-1.1, 0.66], [-2.9, -0.66], [-4.5, 0.6], [-4.4, -0.62]] as const).forEach(([x, z], k) =>
+    ([[2.1, -0.66], [0.3, -0.66], [-1.1, 0.66], [-4.2, -0.62], [-4.7, 0.5]] as const).forEach(([x, z], k) =>
       rider(b, [x, 1.38, z], SHIRTS[k]!, ['#2c2320', '#8a5a2b', '#c99a4b', '#a9a39c'][k % 4]!),
     );
   },
@@ -98,8 +98,9 @@ function tramCar(b: Chunk, g: Chunk, half: number, nose: boolean): void {
     TRAM.body,
     0.1,
   );
-  b.slab([-half + 0.04, 0.32, -1.25], [half - 0.34, 0.92, 1.25], TRAM.skirt);
-  b.slab([-half + 0.02, 1.2, -1.25], [half - 0.1, 1.4, 1.25], TRAM.skirt);
+  const end = nose ? half - 0.34 : half - 0.04;
+  b.slab([-half + 0.04, 0.32, -1.25], [end, 0.92, 1.25], TRAM.skirt);
+  b.slab([-half + 0.04, 1.2, -1.25], [nose ? half - 0.1 : end, 1.4, 1.25], TRAM.skirt);
   b.slice(
     nose
       ? [[-half, 2.72, 0.04], [half - 0.3, 2.72, 0.04], [half - 0.42, 3.16, 0.2], [-half, 3.26, 0.16]]
@@ -126,7 +127,7 @@ function tramCar(b: Chunk, g: Chunk, half: number, nose: boolean): void {
     b.near(() => {
       for (const t of [1, -1])
         for (const s of [1, -1])
-          b.turns(TURN.wheel, [x + t * 0.66, 0.3, s * 0.78], () => b.at([x + t * 0.66, 0.3, s * 0.78], () => wheel(b, 0.3, 0.14, '#8f969d', 10), [0, s > 0 ? 0 : Math.PI, 0]));
+          b.turns(TURN.wheel, [x + t * 0.66, 0.3, s * 0.78], () => b.at([x + t * 0.66, 0.3, s * 0.78], () => b.lathe([[0, -0.07], [0.3, -0.07], [0.3, 0.07], [0, 0.07]], 9, '#4a4e55'), [0, s > 0 ? 0 : Math.PI, 0]));
     });
   }
 }
@@ -152,7 +153,7 @@ export const tram: Recipe = {
         b.block([2.72, 1.5, -0.3], [2.9, 2.2, 0.3], SEAT, 0.06);
       });
       // The bell on its brow.
-      b.at([4.34, 3.12, 0.8], () => b.lathe([[0, 0], [0.12, 0], [0.1, 0.09], [0.03, 0.15], [0, 0.16]], 8, '#e0b545'), [-Math.PI / 2, 0, 0]);
+      b.at([3.98, 3.12, 0.74], () => b.lathe([[0, 0], [0.12, 0], [0.1, 0.09], [0.03, 0.15], [0, 0.16]], 8, '#e0b545'), [-Math.PI / 2, 0, 0]);
     });
   },
   wheel: (b) => wheel(b, 0.3, 0.14, '#8f969d', 10),

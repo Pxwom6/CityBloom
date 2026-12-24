@@ -37,8 +37,8 @@ export function wheel(b: Chunk, r: number, wide: number, hub: string = HUB, side
   b.lathe(
     [
       [0, w - 0.03],
-      [r * 0.6, w - 0.03],
-      [r * 0.46, w + 0.035],
+      [r * 0.56, w - 0.03],
+      [r * 0.44, w + 0.035],
       [0, w + 0.05],
     ],
     6,
@@ -147,7 +147,7 @@ export function rider(b: Chunk, at: P3, shirt: string, hair = '#5b3a24', skin = 
   b.at(at, () => {
     b.block([-0.14, 0, -0.21], [0.14, 0.42, 0.21], shirt, 0, [0.03, 0.03, 0.06]);
     b.ball([0.01, 0.6, 0], 0.2, skin, 6, 4);
-    b.ball([-0.05, 0.66, 0], [0.2, 0.19, 0.21], hair, 6, 4);
+    b.block([-0.21, 0.62, -0.19], [0.1, 0.84, 0.19], hair, 0, [0.04, 0.05, 0.05]);
   });
 }
 

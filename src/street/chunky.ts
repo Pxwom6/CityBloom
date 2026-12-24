@@ -176,8 +176,9 @@ export class Chunk {
         })),
       ),
     );
-    // (Too fine a bevel is only triangles.)
-    const round = this.fine && Math.min(r, thin * 0.42) >= 0.024 ? Math.min(r, thin * 0.42) : 0;
+    // (Too fine a bevel is only triangles: sooner so on one of many than on the player's own.)
+    const soft = Math.min(r, thin * 0.42);
+    const round = this.fine && soft >= (this.own ? 0.024 : 0.05) ? soft : 0;
     const v: number[][] = [];
     const p = new Vector3();
     for (let i = 0; i < 8; i++)

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/client/saves';
+import { DISTRICT } from '../src/data/balance';
 import { Sim } from '../src/sim/sim';
 import { districtAt, districtFigures } from '../src/sim/systems/districts';
 import { TICKS_PER_MONTH } from '../src/sim/time';
@@ -93,6 +94,23 @@ describe('undoing districts in a shared city', () => {
     expect(sim.dispatch({ type: 'removeDistrict', district: 2 }, 2).ok).toBe(true);
     redo(1);
     expect([cells(1), cells(2)]).toEqual([0, 0]);
+  });
+});
+
+describe('who built what in a shared city', () => {
+  it('is not muddled by districts, which have numbers of their own', () => {
+    const { sim, make } = shared();
+    const c = connectPoint(sim);
+    const r = sim.dispatch({ type: 'buildRoad', road: 'street', points: [c, { x: c.x + 200, z: c.z }] }, 1);
+    const seg = r.ok ? r.created![0]! : 0;
+    expect(seg).toBeLessThan(DISTRICT.limit);
+    for (let k = 1; k <= seg; k++) expect(make(2, `Quarter ${k}`).ok).toBe(true);
+    expect(sim.state.builtBy.get(seg)).toBe(1);
+    // Nor does a district keep a road that has gone on the list.
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: seg } }, 1).ok).toBe(true);
+    sim.advance(TICKS_PER_MONTH);
+    expect(sim.state.districts.has(seg)).toBe(true);
+    expect(sim.state.builtBy.has(seg)).toBe(false);
   });
 });
 

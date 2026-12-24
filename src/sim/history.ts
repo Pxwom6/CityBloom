@@ -181,10 +181,7 @@ export const EDITOR_SCOPE: Scope = {
   arrays: ['terrainDelta', 'trees', 'mapOre', 'mapOil'],
 };
 /** Districts (M21): their records and the painted cells. */
-export const DISTRICT_SCOPE: Scope = {
-  containers: ['districts', 'builtBy'],
-  arrays: ['districtCells'],
-};
+export const DISTRICT_SCOPE: Scope = { containers: ['districts'], arrays: ['districtCells'] };
 /** The beach (City Life): its painted cells, and the trees that stood on them. */
 export const BEACH_SCOPE: Scope = { containers: [], arrays: ['beach', 'trees'] };
 

@@ -1532,7 +1532,10 @@ export class Sim {
     }
     const pre = scope ? capture(this.state, scope) : null;
     const result = this.apply(cmd, false);
-    if (result.ok && by && this.shared) for (const id of result.created ?? []) this.state.builtBy.set(id, by);
+    // (Districts are numbered on their own from 1, as the first roads were: a guest who made eight had the road
+    // numbered 8 down as theirs, to bulldoze.)
+    if (result.ok && by && this.shared && cmd.type !== 'createDistrict')
+      for (const id of result.created ?? []) this.state.builtBy.set(id, by);
     if (result.ok) {
       this.log.push({
         tick: this.state.tick,
@@ -1548,13 +1551,7 @@ export class Sim {
   private forgetBuilders(): void {
     const s = this.state;
     for (const id of s.builtBy.keys())
-      if (
-        !s.net.segments.has(id) &&
-        !s.net.nodes.has(id) &&
-        !s.civics.has(id) &&
-        !s.transit.stops.has(id) &&
-        !s.districts.has(id)
-      )
+      if (!s.net.segments.has(id) && !s.net.nodes.has(id) && !s.civics.has(id) && !s.transit.stops.has(id))
         s.builtBy.delete(id);
   }
 

@@ -18,9 +18,11 @@ async function relay() {
   const shelf = new MapShelf((await nodeSql(':memory:')).sql, T);
   const clock = { now: T };
   const sent: string[] = [];
+  const asked: RequestInit[] = [];
   const fetcher = (async (url: string, init: RequestInit = {}) => {
     const u = new URL(url);
     if (init.body) sent.push(String(init.body));
+    asked.push(init);
     const r = await mapShelfHttp(
       {
         method: init.method ?? 'GET',
@@ -36,7 +38,7 @@ async function relay() {
     );
     return new Response(JSON.stringify(r?.json ?? {}), { status: r?.status ?? 404 });
   }) as typeof fetch;
-  return { client: new MapCodeClient('http://relay.test', fetcher), clock, sent };
+  return { client: new MapCodeClient('http://relay.test', fetcher), clock, sent, asked };
 }
 const answering = (status: number, body: string) =>
   new MapCodeClient('http://relay.test', () => Promise.resolve(new Response(body, { status })));
@@ -63,12 +65,16 @@ describe('sharing a map with a code', () => {
   });
 
   it('says what became of a code', async () => {
-    const { client, clock } = await relay();
+    const { client, clock, asked } = await relay();
     const r = await client.share(map);
     if (!r.ok) throw new Error(r.why);
     expect(await client.find('K7QM2RXP')).toEqual({ ok: false, why: 'none' });
     clock.now = r.until;
     expect(await client.find(r.code)).toEqual({ ok: false, why: 'old' });
+    // Shared again it has the same code, and the browser hasn't kept the last answer to it.
+    expect(await client.share(map)).toMatchObject({ ok: true, code: r.code });
+    expect(await client.find(r.code)).toMatchObject({ ok: true });
+    expect(asked.map((i) => i.cache)).toEqual(asked.map(() => 'no-store'));
     clock.now = T;
     for (let i = 0; i < 12; i++) await client.find('K7QM2RXP');
     expect(await client.find(r.code)).toEqual({ ok: false, why: 'busy' });
@@ -87,7 +93,8 @@ describe('sharing a map with a code', () => {
       [404, JSON.stringify({ kind: 7 }), 'down'],
     ] as const)
       expect(await answering(status, body).find('K7QM2RXP'), body).toEqual({ ok: false, why });
-    expect(await answering(200, JSON.stringify({ code: 7 })).share(map)).toEqual({ ok: false, why: 'down' });
+    for (const reply of [{ code: 7 }, { code: '<b>hello</b>', until: 1 }, { code: 'K7QM2RXP' }])
+      expect(await answering(200, JSON.stringify(reply)).share(map)).toEqual({ ok: false, why: 'down' });
   });
 
   it('says so with no relay, no connection, or too much on the map', async () => {

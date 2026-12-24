@@ -199,9 +199,15 @@ export function FriendMapScreen() {
   const [slots] = useSlots();
   // Opened over the new-city screen: the map goes back there with the rest of what was chosen.
   const [choosing] = useState(() => game.screens.includes('newGame'));
-  const [typed, setTyped] = useState(() => mapDoor.code);
+  // Of a link only a code is shown: the rest of it is whatever somebody wrote there.
+  const [given] = useState(() => parseMapCode(mapDoor.code));
+  const [typed, setTyped] = useState(() => (given ? formatMapCode(given) : ''));
   const [busy, setBusy] = useState(false);
-  const [why, setWhy] = useState<string | null>(null);
+  const [why, setWhy] = useState<string | null>(() =>
+    mapDoor.code.trim() && !given
+      ? 'There’s no map’s code in that link. Type the one your friend sent.'
+      : null,
+  );
   const [found, setFound] = useState<{ code: string; map: MapData } | null>(null);
   const [same, setSame] = useState<MapInfo | null>(null);
   const [kept, setKept] = useState<string | null>(null);
@@ -250,7 +256,7 @@ export function FriendMapScreen() {
   };
   useEffect(() => {
     mapDoor.code = '';
-    if (typed) void look(typed);
+    if (given) void look(given);
     return () => void (asked.current = null);
   }, []);
   const src = useMemo(() => found && customSource(`friend:${found.code}`, found.map), [found]);

@@ -1,10 +1,11 @@
+import { deflateSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { packMap, unpackMap, landHash } from '../../src/client/mapPack';
 import { mapFromGenerator, type MapData } from '../../src/sim/terrain/customMap';
 import { startRelay } from '../local';
 import { MapShelf, SHELF_LIMITS } from '../mapShelf';
 import { mapShelfHttp } from '../mapShelfHttp';
-import { MAP_CODE, MAP_WIRE, toBase64 } from '../mapWire';
+import { GROUND_BYTES, MAP_CODE, MAP_WIRE, toBase64 } from '../mapWire';
 import { nodeSql } from '../nodeSql';
 import type { HttpRequest } from '../reportsHttp';
 import type { Sql } from '../sqlStore';
@@ -98,6 +99,8 @@ describe('the shelf of shared maps', () => {
       f(b);
       return b.toString('base64');
     };
+    const under = (ground: Uint8Array) =>
+      Buffer.concat([good.subarray(0, 60), deflateSync(ground, { level: 9 })]).toString('base64');
     const token = tokenOf(1);
     const bad: unknown[] = [
       null,
@@ -114,6 +117,14 @@ describe('the shelf of shared maps', () => {
       { token, map: other((b) => (b[4] = 99)) },
       { token, map: other((b) => b.writeDoubleLE(1e12, 8)) },
       { token, map: `${'A'.repeat(MAP_WIRE.chars)}AAAA` },
+      // Not somewhere to keep files, nor words: a map's head with something else under it, or after it.
+      {
+        token,
+        map: Buffer.concat([good.subarray(0, 60), Buffer.from('my diary '.repeat(500))]).toString('base64'),
+      },
+      { token, map: Buffer.concat([good, Buffer.from('meet me behind the shop')]).toString('base64') },
+      { token, map: under(new Uint8Array(60_000_000)) },
+      { token, map: under(new Uint8Array(GROUND_BYTES)) },
     ];
     for (const [i, raw] of bad.entries())
       expect(await shelf.share(raw, `10.0.2.${i}`, T), String(i)).toEqual({ ok: false, kind: 'bad' });

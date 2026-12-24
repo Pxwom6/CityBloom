@@ -205,6 +205,12 @@ test('a link opens the map upright on a phone; kept, it plays with no internet',
   const code = await share(maker);
 
   const friend = await iphone(browser, 'portrait');
+  // A link with something else written in it: none of that is shown.
+  await friend.goto('./?mapcode=You+smell+of+cheese');
+  await ready(friend);
+  await expect(friend.getByTestId('friendmap-problem')).toHaveText(/no map’s code in that link/);
+  await expect(friend.getByTestId('friendmap-code')).toHaveValue('');
+  expect(await friend.evaluate(() => document.documentElement.outerHTML)).not.toMatch(/smell|cheese/);
   await friend.goto(`./?mapcode=${code}`);
   await ready(friend);
   await expect(friend.getByTestId('friendmap-play')).toBeVisible({ timeout: 60_000 });

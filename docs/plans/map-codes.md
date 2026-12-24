@@ -28,7 +28,7 @@ differences: ten times the bytes for a lightly edited land, but nobody waits for
 on the generator staying as it is.
 
 ## 2. What travels, and what doesn't
-`relay/mapWire.ts` (the head, the code; nothing imported, so the relay and the pages read it alike) and
+`relay/mapWire.ts` (the head, the code) and `relay/mapGround.ts` (unpacking), which the relay and the pages share, and
 `src/client/mapPack.ts` (the ground). A 60-byte head: a mark and version, the land and climate as numbers, where the
 highway and railway come in, the sealed seed, a checksum; then the ground, deflated. It unpacks to exactly 181,250
 bytes or it is thrown away.
@@ -40,9 +40,15 @@ bytes or it is thrown away.
   looking, on the relay or in a save; it is a plain fast hash, though, so somebody who set a program to guessing could
   find a short word (never the map's name, which isn't sent at all). Without
   this a mate would get either the maker's words or a river that stops at the edge of the map.
-- **Untrusted at every hop.** The relay looks at a glance: size, mark, land and climate it knows, entries on the map.
-  The page unpacks with a fixed limit (a "bomb" can't grow), checks the sum, every height within the game's limits,
-  `validMap`, then `checkMap` in full; only then is anything drawn. A map that isn't playable is refused.
+- **Untrusted at every hop.** The relay takes a map's head (size, mark, land and climate it knows, entries on the map) with a
+  map's ground under it, to the byte, and nothing after it: it is no place to keep files or words. The page asks the same
+  again, then every height within the game's limits, `validMap` and `checkMap` in full; only then is anything drawn. A map
+  that isn't playable is refused.
+- **A small code can't grow into something huge**: it is unpacked 2 KB at a time and dropped as soon as it is too long (95 MB
+  in 92 KB held the page for half a second before). **A long message can't hold the page up**: its first 2,000 letters are
+  read, and one code of them, the game's own link first. **Words can't ride along**: bytes after the ground are refused, only a
+  code is shown of a link (not what else somebody wrote in it), and whoever keeps a map and passes it on packs its land
+  afresh. (A land is still 180 KB of its maker's choosing: they could draw a word in hills. That is what taking down is for.)
 - Only a playable map can be shared, so nobody is sent one they can't play.
 
 ## 3. The relay's part, and the free plan's numbers

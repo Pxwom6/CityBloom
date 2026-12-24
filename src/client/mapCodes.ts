@@ -1,5 +1,5 @@
 import type { ShelfNo } from '../../relay/mapShelf';
-import { formatMapCode, fromBase64, toBase64 } from '../../relay/mapWire';
+import { MAP_CODE, formatMapCode, fromBase64, toBase64 } from '../../relay/mapWire';
 import type { MapData } from '../sim/terrain/customMap';
 import { landHash, packMap, unpackMap } from './mapPack';
 import { listMaps, readMap, type MapInfo } from './maps';
@@ -75,7 +75,13 @@ export class MapCodeClient {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), PATIENCE_MS);
     try {
-      const res = await this.fetcher(`${this.base}${path}`, { ...init, signal: stop.signal });
+      // (Never out of the browser's store: Chrome keeps a 410 for good, so a code that ran out and was shared
+      // again would have run out for ever.)
+      const res = await this.fetcher(`${this.base}${path}`, {
+        ...init,
+        cache: 'no-store',
+        signal: stop.signal,
+      });
       const json = (await res.json()) as Record<string, unknown>;
       if (res.ok) return { json };
       const kind = json.kind;
@@ -99,7 +105,7 @@ export class MapCodeClient {
     });
     if ('why' in r) return { ok: false, why: r.why };
     const { code, until } = r.json;
-    return typeof code === 'string' && typeof until === 'number'
+    return typeof code === 'string' && MAP_CODE.test(code) && typeof until === 'number'
       ? { ok: true, code, until }
       : { ok: false, why: 'down' };
   }

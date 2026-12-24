@@ -14,7 +14,8 @@
  * if every one were the biggest allowed.
  */
 import { DailyRows, DAY_MS, TokenBucket, type RowBudget } from './limits';
-import { fromBase64, MAP_CODE, MAP_WIRE, makeMapCode, readHead } from './mapWire';
+import { openPacked } from './mapGround';
+import { fromBase64, MAP_CODE, MAP_WIRE, makeMapCode } from './mapWire';
 import { secureIndex } from './protocol';
 import { safeEqual } from './reportDesk';
 import { KV, LazyTables, type Sql } from './sqlStore';
@@ -133,7 +134,7 @@ export class MapShelf extends LazyTables {
     if (!r || typeof r !== 'object' || typeof r.token !== 'string' || !TOKEN.test(r.token)) return no('bad');
     if (typeof r.map !== 'string' || r.map.length > MAP_WIRE.chars) return no('bad');
     const bytes = fromBase64(r.map);
-    if (!bytes || !readHead(bytes)) return no('bad');
+    if (!bytes || !openPacked(bytes)) return no('bad');
     const hash = (await sha256(bytes)).slice(0, 32);
     const day = Math.floor(now / DAY_MS);
     const known = this.read<{ code: string }>('SELECT code FROM hashes WHERE hash = ?', hash)[0]?.code;

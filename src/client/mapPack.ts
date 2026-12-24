@@ -1,5 +1,6 @@
-import { deflateSync, inflateSync } from 'fflate';
-import { MAP_WIRE, readHead, writeHead, type MapHead } from '../../relay/mapWire';
+import { deflateSync } from 'fflate';
+import { openPacked } from '../../relay/mapGround';
+import { GROUND_BYTES, MAP_WIRE, sumOf, writeHead, type MapHead } from '../../relay/mapWire';
 import { GRID_RES, HEIGHT_RES } from '../data/world';
 import { sealSeed } from '../sim/rng';
 import {
@@ -21,8 +22,6 @@ const N = HEIGHT_RES;
 const G = GRID_RES;
 const CELLS = N * N;
 const LAYER = G * G;
-/** A map's ground always unpacks to this many bytes: anything else isn't one. */
-export const GROUND_BYTES = 2 * CELLS + 3 * LAYER;
 
 /** What the three neighbours already passed lead one to expect at (i, j). */
 const expected = (a: ArrayLike<number>, w: number, i: number, j: number): number => {
@@ -66,13 +65,6 @@ function ground(map: MapData): Uint8Array | null {
   return out;
 }
 
-/** FNV-1a over bytes. */
-function sumOf(bytes: Uint8Array): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i]!, 0x01000193);
-  return h >>> 0;
-}
-
 const headOf = (map: MapData, sum: number): MapHead => ({
   land: map.preset,
   climate: map.climate,
@@ -111,20 +103,13 @@ export const FRIENDS_MAP = 'A friend’s map';
 
 /**
  * Unpack a map somebody else sent, trusting nothing: the head, exactly as many bytes of ground as a map
- * has (it is never unpacked into more), its checksum, every height one the game allows, and the game's own
- * two checks. Null if any of it is wrong, or the map can't be played.
+ * has and nothing after them (`openPacked`), its checksum, every height one the game allows, and the game's
+ * own two checks. Null if any of it is wrong, or the map can't be played.
  */
 export function unpackMap(bytes: Uint8Array): MapData | null {
-  const head = readHead(bytes);
-  if (!head) return null;
-  let raw: Uint8Array;
-  try {
-    // (One byte to spare, so ground that goes on too long shows as too long.)
-    raw = inflateSync(bytes.subarray(MAP_WIRE.head), { out: new Uint8Array(GROUND_BYTES + 1) });
-  } catch {
-    return null;
-  }
-  if (raw.length !== GROUND_BYTES || sumOf(raw) !== head.sum) return null;
+  const packed = openPacked(bytes);
+  if (!packed) return null;
+  const { head, ground: raw } = packed;
   const cm = new Int32Array(CELLS);
   const heights = new Int16Array(CELLS);
   for (let j = 0; j < N; j++)

@@ -1,7 +1,9 @@
 import { deflateSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { ridgeMap } from '../scripts/lib/ridgeMap';
+import { openPacked } from '../relay/mapGround';
 import {
+  GROUND_BYTES,
   MAP_WIRE,
   WIRE_CLIMATES,
   WIRE_LANDS,
@@ -11,9 +13,11 @@ import {
   mapCodeProblem,
   parseMapCode,
   readHead,
+  sumOf,
   toBase64,
+  writeHead,
 } from '../relay/mapWire';
-import { FRIENDS_MAP, GROUND_BYTES, landHash, packMap, unpackMap } from '../src/client/mapPack';
+import { FRIENDS_MAP, landHash, packMap, unpackMap } from '../src/client/mapPack';
 import { CLIMATES } from '../src/data/climate';
 import { MAP_PRESETS, type MapPreset } from '../src/data/world';
 import { Rng, isSealed, sealSeed, seedFromString } from '../src/sim/rng';
@@ -135,6 +139,61 @@ describe('a map packed for a code', () => {
     for (const [what, bytes] of bad) expect(unpackMap(bytes), what).toBeNull();
   });
 
+  it('stops a small one that unpacks into something huge as soon as it is too long', () => {
+    // How far into a packed map anything looks.
+    let read = 0;
+    class Watched extends Uint8Array {
+      override subarray(from?: number, to?: number): Uint8Array<ArrayBuffer> {
+        read = Math.max(read, to ?? 0);
+        return super.subarray(from, to) as Uint8Array<ArrayBuffer>;
+      }
+    }
+    const watched = (b: Uint8Array): boolean => {
+      read = 0;
+      return openPacked(new Watched(b)) !== null;
+    };
+    const good = packMap(drawn('lakes'))!;
+    expect(watched(good)).toBe(true);
+    expect(read).toBeGreaterThan(good.length - 2_100);
+    // 60 MB of nothing in some 60 kB, under a real map's head: a page that unpacked it all would stand still.
+    const body = deflateSync(new Uint8Array(60_000_000), { level: 9 });
+    const bomb = new Uint8Array(MAP_WIRE.head + body.length);
+    bomb.set(good.subarray(0, MAP_WIRE.head));
+    bomb.set(body, MAP_WIRE.head);
+    expect(bomb.length).toBeLessThan(MAP_WIRE.bytes);
+    expect(bomb.length).toBeGreaterThan(50_000);
+    // (Its checksum is its own, too: nothing but the length gives it away.)
+    const head = readHead(good)!;
+    bomb.set(writeHead({ ...head, sum: sumOf(new Uint8Array(60_000_000)) }));
+    expect(watched(bomb)).toBe(false);
+    expect(read).toBeLessThanOrEqual(2 * 2_048);
+    expect(unpackMap(bomb)).toBeNull();
+  });
+
+  it('is refused with anything hidden after its end, or in its spare bytes', () => {
+    const words = new TextEncoder().encode('meet me behind the shop');
+    for (const land of lands) {
+      const good = packMap(drawn(land))!;
+      expect(openPacked(good), land).not.toBeNull();
+      for (const n of [1, 2, words.length]) {
+        const more = new Uint8Array(good.length + n);
+        more.set(good);
+        more.set(words.subarray(0, n), good.length);
+        expect(openPacked(more), `${land} and ${n} more`).toBeNull();
+        expect(unpackMap(more)).toBeNull();
+      }
+    }
+    // Whatever way it was packed, whoever keeps it and passes it on passes on the land and nothing else.
+    const map = drawn('river');
+    const good = packMap(map)!;
+    const loose = deflateSync(openPacked(good)!.ground, { level: 1 });
+    const other = new Uint8Array(MAP_WIRE.head + loose.length);
+    other.set(good.subarray(0, MAP_WIRE.head));
+    other.set(loose, MAP_WIRE.head);
+    expect(toBase64(other)).not.toBe(toBase64(good));
+    expect(toBase64(packMap(unpackMap(other)!)!)).toBe(toBase64(good));
+  });
+
   it('is refused if a height is out of this world, or the map can’t be played', () => {
     const flat = mapFromGenerator('m', 'lakes', 'x', true);
     // Up a kilometre in the far corner, in steps a brush couldn't make.
@@ -200,6 +259,9 @@ describe('the code', () => {
     ])
       expect(parseMapCode(typed), typed).toBe('K7QM2RXP');
     expect(formatMapCode('K7QM2RXP')).toBe('K7QM-2RXP');
+    // The game's own link, though something else in the message looks like a code.
+    const link = 'https://example.com/CityBloom/?mapcode=K7QM-2RXP';
+    expect(parseMapCode(`HEHE-HAHA here it is ${link}`)).toBe('K7QM2RXP');
     for (let i = 0; i < 200; i++) {
       const code = makeMapCode();
       expect(parseMapCode(formatMapCode(code).toLowerCase())).toBe(code);
@@ -216,9 +278,22 @@ describe('the code', () => {
     expect(mapCodeProblem('K7QM-2RXI')).toMatch(/never has 0, O/);
   });
 
+  it('is one, however many a message has, and only the start of a very long one is read', () => {
+    const codes = Array.from({ length: 100_000 }, () => formatMapCode(makeMapCode()));
+    expect(parseMapCode(codes.join(' '))).toBe(codes[0]!.replace('-', ''));
+    expect(parseMapCode(codes.join('\n?mapcode='))).toBe(codes[1]!.replace('-', ''));
+    for (const long of ['K7QM-2RX '.repeat(300_000), '-'.repeat(3_000_000), ' '.repeat(3_000_000)]) {
+      expect(parseMapCode(long)).toBeNull();
+      expect(parseMapCode(`${long}K7QM-2RXP`)).toBeNull();
+      expect(mapCodeProblem(long)).toMatch(/too long|Type the code/);
+    }
+  });
+
   it('takes tidy base64 only', () => {
     expect(fromBase64('AAEC')).toEqual(Uint8Array.of(0, 1, 2));
     for (const bad of ['AAE', 'AA=C', 'A A=', '<b>=']) expect(fromBase64(bad)).toBeNull();
+    expect(fromBase64('AAAA'.repeat(MAP_WIRE.chars / 4))).not.toBeNull();
+    expect(fromBase64('AAAA'.repeat(MAP_WIRE.chars / 4 + 1))).toBeNull();
     expect(readHead(new Uint8Array(200))).toBeNull();
   });
 });

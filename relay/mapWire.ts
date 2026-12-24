@@ -1,7 +1,7 @@
 /**
  * A map shared with a code (docs/plans/map-codes.md): the code itself, and the head of a packed map. Read
- * alike by the relay, which looks at a map only at a glance, and by the pages, which unpack and check all of
- * it (`src/client/mapPack.ts`). Nothing in it is text a player wrote: the map's name stays with its maker, and
+ * alike by the relay, which sees that a map is one (`relay/mapGround.ts`), and by the pages, which check all of
+ * it too (`src/client/mapPack.ts`). Nothing in it is text a player wrote: the map's name stays with its maker, and
  * the seed its scenery comes from travels sealed (`sealSeed`).
  *
  * The head, 60 bytes, little-endian: `CBM` and the version; the land and the climate as numbers; two spare
@@ -22,6 +22,9 @@ export const MAP_WIRE = {
   /** The side of a map, metres. */
   side: 2048,
 } as const;
+
+/** A map's ground always unpacks to this many bytes: 257 x 257 heights of two, and three layers of 128 x 128. */
+export const GROUND_BYTES = 181_250;
 
 /** Lands and climates by number: only ever added to at the end, or a code already out opens as another land. */
 export const WIRE_LANDS = ['river', 'coast', 'lakes', 'highlands', 'islands', 'desert'] as const;
@@ -70,6 +73,13 @@ export function readHead(b: Uint8Array): MapHead | null {
   return { land, climate, highwayZ, railZ: rail === -1 ? null : rail, seal, sum: v.getUint32(56, true) };
 }
 
+/** The ground's checksum: FNV-1a over its bytes. */
+export function sumOf(bytes: Uint8Array): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i]!, 0x01000193);
+  return h >>> 0;
+}
+
 export function toBase64(bytes: Uint8Array): string {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -78,7 +88,7 @@ export function toBase64(bytes: Uint8Array): string {
 
 /** Base64 to bytes, or null if it isn't (tidy base64 only: one map has one spelling). */
 export function fromBase64(text: string): Uint8Array | null {
-  if (text.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return null;
+  if (text.length > MAP_WIRE.chars || text.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return null;
   try {
     const bin = atob(text);
     const out = new Uint8Array(bin.length);
@@ -109,23 +119,30 @@ export const MAP_CODE = new RegExp(`^${ONE}{${MAP_CODE_LENGTH}}$`);
 /** A code inside a message or a link: two fours with a dash, and nothing of the kind touching them. */
 const IN_TEXT = new RegExp(`(?:^|[^A-Z0-9-])(${ONE}{4})-(${ONE}{4})(?![A-Z0-9-])`);
 
+/** The game's own link, whatever else is in the message. */
+const IN_LINK = new RegExp(`[?&]MAPCODE=(${ONE}{4})-?(${ONE}{4})(?![A-Z0-9-])`);
+/** As much of what was pasted as is read: a message is a few lines, not a book. */
+const MOST = 2_000;
+
 const bare = (input: string): string => input.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 /**
  * A map's code as a mate typed or pasted it: any case, with spaces, dashes or dots anywhere, or inside the
- * whole message or link it came in. Null if there isn't one.
+ * whole message or link it came in. One code is read of it: the link's, or else the first. Null if there isn't
+ * one.
  */
 export function parseMapCode(input: string): string | null {
-  const s = bare(input);
+  const text = input.slice(0, MOST).toUpperCase();
+  const s = bare(text);
   if (MAP_CODE.test(s)) return s;
-  const m = IN_TEXT.exec(input.toUpperCase());
+  const m = IN_LINK.exec(text) ?? IN_TEXT.exec(text);
   return m ? m[1]! + m[2]! : null;
 }
 
 /** What is wrong with a code as typed, in the player's words, or null. */
 export function mapCodeProblem(input: string): string | null {
   if (parseMapCode(input)) return null;
-  const s = bare(input);
+  const s = bare(input.slice(0, MOST));
   if (!s) return 'Type the code your friend sent you.';
   if (s.length === MAP_CODE_LENGTH && /[01ILO]/.test(s))
     return 'A code never has 0, O, 1, I or L in it. Have another look at it.';

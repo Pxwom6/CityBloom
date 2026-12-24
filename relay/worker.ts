@@ -408,7 +408,12 @@ export class MapsObject extends DurableObject<Env> {
       await this.ctx.storage.setAlarm(this.shelf.nextSweep(now));
     return new Response(r ? JSON.stringify(r.json) : 'not found', {
       status: r?.status ?? 404,
-      headers: { 'content-type': r ? 'application/json' : 'text/plain', ...cors },
+      headers: {
+        'content-type': r ? 'application/json' : 'text/plain',
+        // What a code says changes: it runs out, and is shared again.
+        'cache-control': 'no-store',
+        ...cors,
+      },
     });
   }
 

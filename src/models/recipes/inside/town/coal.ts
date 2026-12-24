@@ -768,7 +768,7 @@ const room: RoomRecipe = {
       o: { w: 4.4, d: 2.9, kind: 'rings', round: true, a: 'tomato', b: 'cream2' },
     },
     { p: 'in_coal_slippers', at: [0.75, 0, -0.35], deg: 188, o: { l: 1.35, skin: 'three' } },
-    { p: 'in_armchair', at: [-2.35, 0, -0.45], deg: 125, o: { skin: 'one', pillow: 'marigold' } },
+    { p: 'in_armchair', at: [-2.35, 0, -0.45], deg: -145, o: { skin: 'one', pillow: 'marigold' } },
     { p: 'in_coal_story', at: [-1.6, 0, -1.35], o: { skin: 'two' } },
     { p: 'in_coal_toast', at: [-0.95, 0, 0.55], deg: 14, o: { l: 1.5 } },
     { p: 'in_cat', at: [-0.6, 0, -1.05], deg: 200, o: { pose: 'stretched' } },

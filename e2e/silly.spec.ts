@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, watchErrors } from './helpers';
-import { answerTap, fingers, holdForSpot, phoneInHand, phoneProblems } from './phone';
+import { answerTap, fingers, holdForSpot, onMap, phoneInHand, phoneProblems } from './phone';
 import { findSpot, frames, screen, settings, state } from './ui';
 
 /**
@@ -190,7 +190,13 @@ test.describe('by touch, on a phone held sideways', () => {
       await page.getByTestId(`disaster-${kind}`).tap();
       // (Drawn in software the button's own press comes a while after the finger has left it.)
       await expect.poll(() => page.evaluate(() => window.__game!.getTools().active)).toBe('disaster');
-      await f.tap(await screen(page, 250, cz - 40));
+      // (On a page this slow a made-up tap can last past half a second, which is a long press: then it is tapped again.)
+      const tapFor = (p: { x: number; y: number }, what: string) =>
+        expect(async () => {
+          await f.tap(p);
+          await expect(page.getByTestId(what)).toBeVisible({ timeout: 4_000 });
+        }).toPass({ timeout: 60_000 });
+      await tapFor(await screen(page, 250, cz - 40), 'silly-card');
       await expect(page.getByTestId('silly-card')).toHaveAttribute('data-kind', kind);
       expect(await phoneProblems(page, '[data-testid="silly-card"]')).toEqual([]);
       if (kind === 'duck') {
@@ -201,7 +207,7 @@ test.describe('by touch, on a phone held sideways', () => {
         for (const z of [-140, -170, -110, 60, 120])
           for (const x of [200, 300, 250, 340]) spots.push([x, cz + z]);
         const at = await holdForSpot(page, f, spots, 'the bread');
-        await f.tap(at);
+        await tapFor(at, 'tool-question');
         await answerTap(page, /cost \$/);
         await expect.poll(async () => (await silly(page)).silly?.bread?.length).toBe(1);
       } else {
@@ -219,12 +225,14 @@ test.describe('by touch, on a phone held sideways', () => {
       const seen = await screen(page, v.x, v.z);
       const box = (await page.getByTestId('silly-card').boundingBox())!;
       expect(seen.y).toBeGreaterThan(box.y + box.height);
-      // One finger along the map takes the camera back.
+      // One finger along the map takes the camera back. (From where the map is bare: a sticker just won has its note up.)
       const { width, height } = page.viewportSize()!;
-      await f.drag([
-        { x: width * 0.6, y: height * 0.62 },
-        { x: width * 0.45, y: height * 0.68 },
-      ]);
+      const spots = [0.62, 0.7, 0.78, 0.86, 0.92].flatMap((y) =>
+        [0.45, 0.3, 0.6, 0.75].map((x) => ({ x: width * x, y: height * y })),
+      );
+      let from: { x: number; y: number } | undefined;
+      for (const p of spots) if (!from && (await onMap(page, p))) from = p;
+      await f.drag([from!, { x: from!.x - 90, y: from!.y + 15 }]);
       await expect(page.getByTestId('silly-watch')).toHaveText('Watch it');
       await until(page, null);
       await expect(page.getByTestId('silly-card')).toHaveCount(0);

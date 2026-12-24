@@ -48,7 +48,8 @@ and was a weaker joke, so the time went into making these two better.
 - **Drawing.** `src/render/silly.ts` and `sillyModels.ts`, in a late part (`src/late/silly.ts`): the first download stays
   as it was. Every shape is made in code. Moved by the display clock; with less movement asked for they sway and bob
   less, and the lamps and the beam keep still. The view that "Watch it" keeps is `src/client/sillyFollow.ts`: it stands
-  clear of the card, turns with the duck and lets go when the player moves the map.
+  far enough off for the whole visitor to fit beside the bars and the card (upright a phone is narrower than the duck is
+  long), turns with the duck and lets go when the player moves the map.
 - **Card.** `src/ui/Silly.tsx`, one of the cards under the top bar; its words are `src/client/sillyWords.ts`. What the
   card already says isn't said again in a notice.
 - **Paper and stickers.** Thirteen stories (`paperStories.ts`), told by what happened (dark, bread, squashed, afloat …). *Mind the duck* is

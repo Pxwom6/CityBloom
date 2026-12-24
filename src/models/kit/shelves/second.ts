@@ -4402,7 +4402,7 @@ export const quayCrane = piece({
     // The cabin hangs under the arm; the box on its ropes under the boom, or by the legs when that is up.
     const run = o.lift > 0.1 ? 0 : hinge[0] + long * 0.62;
     const cab = o.lift > 0.1 ? z * 0.2 : hinge[0] + long * 0.32;
-    m.part('crane_cabin', o.second, (t) => box(t, g * 0.4, g * 0.4 + e * 4, arm - e * 3.4, arm + e * 1.2, cab - e * 2, cab + e * 2)); // prettier-ignore
+    m.part('crane_cabin', o.second, (t) => box(t, g * 0.4, g * 0.4 + e * 4, arm - e * 3.4, arm + e * 1.1, cab - e * 2, cab + e * 2)); // prettier-ignore
     nearer(m, 'cabin_glass', 'glass', (t) => {
       const [, side, back, right] = boxSides(e * 4, e * 4, arm - e * 2.8, arm - e * 0.9, cab);
       for (const f of [side, back, right])

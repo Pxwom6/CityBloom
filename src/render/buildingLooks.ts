@@ -1,5 +1,5 @@
 import type { ClientWorld } from '../client/world';
-import { SHOW } from '../data/showpieces';
+import { sightOf } from '../data/showpieces';
 import { CELL } from '../data/zones';
 import type { BakedModel } from '../models/baked';
 import type { BuildingData } from '../sim/protocol';
@@ -24,7 +24,6 @@ type Placed = Pick<BuildingData, 'id' | 'def' | 'x' | 'z' | 'w' | 'd' | 'variant
 const same = (a: Placed, b: Placed): boolean =>
   a.def === b.def && a.w === b.w && a.d === b.d && a.x === b.x && a.z === b.z && a.variant === b.variant;
 
-const FAR_SIGHT = Math.max(...Object.values(SHOW.sight));
 /** Lots are at most four cells a side. */
 const LOT_REACH = 4 * CELL + 2;
 
@@ -76,7 +75,10 @@ export class Looks {
     let look = b.variant % VARIANTS;
     if (looks[look]!.show) {
       const worn = new Set<string>();
-      for (const o of this.near(b, FAR_SIGHT)) {
+      const reach = Math.max(
+        ...looks.map(({ show, design }) => (show && design ? sightOf(show, design.h) : 0)),
+      );
+      for (const o of this.near(b, reach)) {
         const { show } = o.id < b.id ? this.get(o) : { show: null };
         if (show && apart(o, b) < show.sight) worn.add(show.id);
       }
@@ -104,7 +106,7 @@ export class Looks {
       at: { id, def, x, z, w, d, variant },
       look,
       seen,
-      show: show && design ? { id: design.id, sight: SHOW.sight[show] } : null,
+      show: show && design ? { id: design.id, sight: sightOf(show, design.h) } : null,
       was: had?.was ?? had,
     };
     this.looks.set(id, kept);
@@ -126,7 +128,7 @@ export class Looks {
     const again = new Set<number>();
     /** Those a building's look may matter to: younger ones that touch it, or that make a show in sight of it. */
     const tell = ({ at, show }: Kept) => {
-      for (const o of this.near(at, show ? FAR_SIGHT : LOT_REACH))
+      for (const o of this.near(at, Math.max(show?.sight ?? 0, LOT_REACH)))
         if (
           o.id > at.id &&
           this.looks.has(o.id) &&

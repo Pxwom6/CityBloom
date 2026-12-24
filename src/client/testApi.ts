@@ -4,6 +4,7 @@ import type { PeopleReport } from './people';
 import type { PaperReport } from './paper';
 import type { StickersReport } from './stickers';
 import { festivalsView, waterView, type FestivalsView, type WaterView } from './lifeView';
+import { sillyView, type SillyView } from './sillyView';
 import { cleanTarget, fromBase64 } from './myBuildings';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
 import type { FriendsWarClient } from './friendsWar';
@@ -246,7 +247,7 @@ export interface TestApi {
   /** Test builds: a view's frames and a city's bytes at most (the thinning on a "long" city, quickly). */
   setTimelapseLimits(perView: number, cityBytes: number): void;
   /** Draw and keep the next timelapse frame now. */
-  captureTimelapse(): void;
+  captureTimelapse(): Promise<void>;
   /**
    * A quick match (M43) as this page sees it: the room's match (phase, round, settings, players, the
    * result), the scoreboard, this city's place, the page's clock (ms left), the hash it sent last,
@@ -832,6 +833,8 @@ export interface TestApi {
   ): { id: number; def: string; x: number; z: number }[];
   /** Disasters under way, damaged and flooded roads and craters, as the client sees them. */
   getDisasters(): DisasterData;
+  /** The flying saucer or the giant duck in town: what it is doing, where, what it left, and what is drawn. */
+  getSilly(): SillyView;
   /** What a click at this screen position would select. */
   pickAt(x: number, y: number): { kind: string; id: number } | null;
   /** Change player settings (as the menu does); returns the tilt-shift frame count. */
@@ -1218,7 +1221,11 @@ export function installTestApi(game: Game): TestApi {
     setTimelapseStep: (ticks) => {
       game.timelapse.step = ticks;
     },
-    captureTimelapse: () => game.timelapse.capture(),
+    captureTimelapse: async () => {
+      // (One at a time, as the game's own are: two at once counted as one.)
+      while (game.timelapse.busy) await new Promise((r) => setTimeout(r, 5));
+      game.timelapse.capture();
+    },
     setTimelapseLimits: (perView, cityBytes) => {
       game.timelapse.limits = { perView, cityBytes };
     },
@@ -1943,6 +1950,7 @@ export function installTestApi(game: Game): TestApi {
     renderSounds,
     pickAt: (x, y) => game.renderer.pick(x, y),
     getDisasters: () => game.world.disasters,
+    getSilly: () => sillyView(game.world, game.renderer.silly.stats),
     setSettings: (patch) => {
       game.updateSettings(patch);
       return game.renderer.tiltShift.frames;

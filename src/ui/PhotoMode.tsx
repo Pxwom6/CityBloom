@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { FollowTarget } from '../game';
 import { GRADES, GRADE_IDS } from '../render/photo';
 import { hourOfDay } from '../sim/time';
+import { touchScreen, touchWords } from '../client/touchWords';
 import { useGameUpdates } from './hooks';
 import { Check, Segmented } from './Shell';
 import { Slider } from './Slider';
@@ -68,7 +69,7 @@ export function PhotoMode() {
   if (!p.panel)
     return hint ? (
       <div class="photo-hint" data-testid="photo-hint">
-        Photo mode · H shows the controls
+        {touchScreen() ? 'Tap the picture for the controls' : 'Photo mode · H or a click shows the controls'}
       </div>
     ) : null;
   const liveHour = hourOfDay(game.world.displayTick);
@@ -258,7 +259,7 @@ export function PhotoMode() {
           on={p.running}
           testid="photo-running"
           label="Keep the city running"
-          hint="(Space)"
+          hint={touchScreen() ? undefined : '(Space)'}
           set={(running) => game.setPhoto({ running })}
         />
         <Check
@@ -289,17 +290,19 @@ export function PhotoMode() {
       </section>
       {p.saved && (
         <p class="photo-note-line" data-testid="photo-saved">
-          Saved {p.saved.width} × {p.saved.height} ({(p.saved.bytes / 1e6).toFixed(1)} MB).
+          {p.saved.shared ? 'Done:' : 'Saved'} {p.saved.width} × {p.saved.height} (
+          {(p.saved.bytes / 1e6).toFixed(1)} MB).
         </p>
       )}
       {p.note && (
         <p class="photo-note-line warn" data-testid="photo-note">
-          {p.note}
+          {touchScreen() ? touchWords(p.note) : p.note}
         </p>
       )}
       <p class="photo-keys">
-        Drag to pan, right-drag to turn, wheel to zoom; closer and lower than usual. WASD, Q/E, R/F · H hides
-        · Enter saves · Esc leaves
+        {touchScreen()
+          ? 'Drag to move, pinch to zoom, twist two fingers to turn: closer and lower than usual.'
+          : 'Drag to pan, right-drag to turn, wheel to zoom; closer and lower than usual. WASD, Q/E, R/F · H hides · Enter saves · Esc leaves'}
       </p>
     </aside>
   );

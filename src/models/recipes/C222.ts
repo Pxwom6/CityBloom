@@ -43,7 +43,7 @@ const recipe: Recipe = {
         top: 'grass',
       },
     },
-    { p: 'off_portal', at: [0, 0, -7.6], o: { w: 5, h: 5.5, out: 1.25, top: 'round' } },
+    { p: 'off_portal', at: [0, 0, -8.15], o: { w: 5, h: 5.5, out: 1.25, top: 'round' } },
     { p: 'off_egg_cup', at: [0, 6, 1.5], o: { r: 9.75, h: 20, foot: 7.5, waist: 4.5 } },
     { p: 'off_egg', at: [0, 24.5, 1.5], o: { r: 10, h: 27, sunk: 0.2, rings: 8, band: 'none', space: 1.4 } },
     { p: 'tree_spot', at: [9, 0, -10] },

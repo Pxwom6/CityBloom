@@ -217,7 +217,7 @@ export const hugger = piece({
       someone(
         m,
         { face: { skin: 1, hair: 6, cut: 2, hat: 0, shirt: 3, glasses: true }, age: 70, wear: 'none' },
-        { armL: [-72, 34], armR: [-72, -34], head: [8, 6] },
+        { armL: [-72, 34], armR: [-72, -34], head: [-10, 6] },
         ['legL', 'legR'],
       );
     });
@@ -455,7 +455,7 @@ export const eye = piece({
       () =>
         m.move({ k: 'swing', axis: [0, 0, 1], at: [0, o.h, 0], by: 0.1, every: 0.5 }, () => {
           m.at({ at: [0, o.h + 0.03, 0] }, () =>
-            someone(m, folk(1, 'overalls'), { armL: [-108, 6], armR: [-108, -6], head: [-10, 0] }),
+            someone(m, folk(1, 'overalls'), { armL: [-108, 6], armR: [-108, -6], head: [8, 0] }),
           );
           m.at({ at: [0, o.h + 1.05, -0.5] }, () => {
             m.part('ink', (t) => ball(t, 0, 0, 0, 0.15, 1, 12, 8), shiny);
@@ -555,7 +555,9 @@ export const railway = piece({
                     },
                     shiny,
                   );
-                  m.at({ at: [0, 0.18, 0], scale: 0.3, deg: 90 }, () => bearOn(m, FUR[i]!, true, true, 0.7));
+                  m.at({ at: [0, 0.18, 0], scale: 0.3, deg: 90 }, () =>
+                    bearOn(m, FUR[i % 5]!, true, true, 0.7),
+                  );
                 }
               }),
             );

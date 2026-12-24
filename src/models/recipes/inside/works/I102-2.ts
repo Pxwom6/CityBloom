@@ -149,7 +149,7 @@ export const rack = piece({
       x -= r + gap;
     });
     for (const s of [-1, 1]) m.solid(s * (a - 0.14) - 0.14, s * (a - 0.14) + 0.14, -0.6, 0.6, h);
-    m.place([a - 1.6, 0, -0.95], 'work', 'work', 180);
+    m.place([-0.4, 0, -0.95], 'work', 'work', 180);
   },
 });
 

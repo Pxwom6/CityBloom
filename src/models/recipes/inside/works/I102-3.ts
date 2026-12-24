@@ -558,7 +558,7 @@ const room: RoomRecipe = {
   h: 3.9,
   floor: 'concrete',
   paper: 'half',
-  paint: { floor: 'vanilla', floor2: 'biscuit', wall2: 'dusk', one: 'red', two: 'sunflower' },
+  paint: { floor: 'pistachio', floor2: 'sage', wall2: 'dusk', one: 'red', two: 'sunflower' },
   says: [
     'It’s been a round day.',
     'I’m not tired. The tyre’s tyred. I’m Geoff.',

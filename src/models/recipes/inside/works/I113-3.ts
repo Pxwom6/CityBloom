@@ -865,7 +865,7 @@ export const late = piece({
           someone(
             m,
             { ...folk(0, 'none', 60), face: { skin: 0, hair: 6, cut: 2, hat: 0, shirt: 7, glasses: true } },
-            { armL: [-68, 8], armR: [-68, -8], head: [22, 0] },
+            { armL: [-68, 8], armR: [-68, -8], head: [-18, 0] },
           );
           m.part(
             'soot',

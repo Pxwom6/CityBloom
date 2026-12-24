@@ -127,7 +127,10 @@ export const folk = (i: number, wear: Wear = 'overalls', age = 40): Build => {
 };
 
 type Held = Partial<Record<(typeof JOINTS)[number], readonly [number, number]>>;
-/** Somebody who is always here. `held` turns arms and head (degrees: back and over); `without` leaves joints out. */
+/**
+ * Somebody who is always here. `held` turns what hangs on each joint, in degrees: an arm or a leg at −90 is straight
+ * out in front, at −180 straight up; a head's first number tips it back. `without` leaves joints out.
+ */
 export function someone(
   m: RoomMaker,
   build: Build,
@@ -139,7 +142,7 @@ export function someone(
     if (without.includes(name)) continue;
     const [lean, tip] = held[name] ?? [0, 0];
     const [x, y, z] = PIVOT[name];
-    m.at({ at: [x, y, z], lean, tip }, () =>
+    m.at({ at: [x, y, z], lean: name === 'head' || name === 'body' ? lean : -lean, tip }, () =>
       m.at({ at: [-x, -y, -z] }, () =>
         m.part(f.part.c, (t) => t.push(...f.part.t), {
           gloss: f.part.gloss,

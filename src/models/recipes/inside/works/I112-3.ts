@@ -449,7 +449,7 @@ export const drummer = piece({
       },
       () => {
         m.at({ at: [0, 0.0, 0.42] }, () => {
-          someone(m, folk(2, 'none'), { armL: [-62, 10], armR: [-62, -10], head: [6, 0] }, ['legL', 'legR']);
+          someone(m, folk(2, 'none'), { armL: [-62, 10], armR: [-62, -10], head: [-8, 0] }, ['legL', 'legR']);
           muffs(m, 1.27, 0.26, 'tomato');
         });
         m.part(

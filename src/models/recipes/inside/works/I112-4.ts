@@ -467,7 +467,7 @@ export const floor = piece({
                 age: 62,
                 wear: 'overalls',
               },
-              { armL: [-62, -16], armR: [-22, 24], head: [10, 8] },
+              { armL: [-62, -16], armR: [-22, 24], head: [-10, 8] },
               ['legL', 'legR'],
             ),
           );
@@ -600,7 +600,7 @@ const room: RoomRecipe = {
   h: 4.2,
   floor: 'parquet',
   paper: 'half',
-  paint: { floor: 'larch', floor2: 'apricot', wall2: 'butter' },
+  paint: { floor: 'biscuit', floor2: 'almond', wall2: 'butter' },
   says: [
     'Pull up a — oh.',
     'I’d sit down, but it’s wet.',

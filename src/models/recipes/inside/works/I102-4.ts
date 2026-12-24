@@ -242,7 +242,7 @@ export const crane = piece({
             m.part(
               'tomato',
               (t) => {
-                for (const q of [-1, 1]) ball(t, q * o.s * 0.25, o.s * 0.78, 0, o.s * 0.088, 1, 10, 6);
+                for (const q of [-1, 1]) ball(t, q * o.s * 0.25, o.s * 0.78, 0, o.s * 0.107, 1, 10, 6);
               },
               shiny,
             );

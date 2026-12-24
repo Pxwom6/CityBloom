@@ -844,7 +844,7 @@ const room: RoomRecipe = {
     { p: 'in_i112_2_rain', at: [3.1, 0, 1.75], o: { w: 5.4, d: 3.6, h: 4 } },
     { p: 'in_i112_2_rail', wall: ['back', 2.6, 3.3], o: { n: 7, bat: 4 } },
     { p: 'in_i112_2_lady', at: [-1.15, 0, 0.2], deg: 4, o: { h: 3.9 } },
-    { p: 'in_i112_2_wind', at: [-3.6, 0, -1.5], deg: -20 },
+    { p: 'in_i112_2_wind', at: [-3.35, 0, -1.6], deg: -20 },
     { p: 'in_i112_2_belt', at: [-3.7, 0, 2.55], o: { w: 4.6 } },
     { p: 'in_w1_lunch', at: [4.9, 0, -2.3], deg: -26, o: { skin: 'sunflower', s: 1.6 } },
     { p: 'in_w1_lamp', at: [2.6, 0, -1.5], o: { drop: 0.8, skin: 'one' } },

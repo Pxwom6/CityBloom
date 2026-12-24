@@ -5,7 +5,7 @@
 // challenge screen, the brief, the goals panel, the end card before and after posting, the board (all,
 // friends), the replay viewer, and the screen and end card on a phone both ways up.
 // Usage (after `npm run build:test`): node scripts/dev/challengeshot.mjs <outDir>
-// Env: GPU=1 (headed Chrome on the GPU at High: scripts/dev/gpuLaunch.mjs), QUALITY.
+// Env: PORT (8787) and WEB (4180; a build made with the same VITE_RELAY_URL), GPU=1 (headed Chrome on the GPU at High: scripts/dev/gpuLaunch.mjs), QUALITY.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { devices } from 'playwright';
@@ -15,14 +15,16 @@ import { clickMain } from './menu.mjs';
 const out = process.argv[2] ?? 'shots/challenge';
 mkdirSync(out, { recursive: true });
 const KEY = 'challenge-shot-key-0123456789';
-const RELAY = 'http://127.0.0.1:8787';
-const GAME = 'http://localhost:4180/index.html';
+const PORT = process.env.PORT ?? '8787';
+const WEB = process.env.WEB ?? '4180';
+const RELAY = `http://127.0.0.1:${PORT}`;
+const GAME = `http://localhost:${WEB}/index.html`;
 const kids = [
-  spawn('npx', ['tsx', 'relay/local.ts', '8787', '--owner-key', KEY, '--board-every', '1'], {
+  spawn('npx', ['tsx', 'relay/local.ts', PORT, '--owner-key', KEY, '--board-every', '1'], {
     stdio: 'ignore',
     detached: true,
   }),
-  spawn('node', ['e2e/serve.mjs', 'dist-test', '4180', '/'], { stdio: 'ignore', detached: true }),
+  spawn('node', ['e2e/serve.mjs', 'dist-test', WEB, '/'], { stdio: 'ignore', detached: true }),
 ];
 const stop = () =>
   kids.forEach((k) => {
@@ -259,7 +261,7 @@ for (const [name, dev] of [
 }
 // The owner area: the week's entries, the pin and the word filter.
 const o = await newPage({ viewport: { width: 900, height: 1100 } });
-await o.page.goto('http://localhost:4180/owner.html');
+await o.page.goto(`http://localhost:${WEB}/owner.html`);
 await o.page.fill('[data-testid=owner-key]', KEY);
 await o.page.click('[data-testid=owner-signin-go]');
 await o.page.getByTestId('owner-section-challenge').click();

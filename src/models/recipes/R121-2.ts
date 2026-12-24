@@ -44,9 +44,10 @@ const recipe: Recipe = {
     { p: 'window', at: [7, 4.2, -1.25], o: { w: 1.25, h: 1.5, frame: 'deep' } },
     { p: 'door', at: [-0.75, 6.6, -0.5], o: { w: 1.5, h: 2.25, glass: 'light' } },
 
-    { p: 'flat_rim', at: [-5.4, 3.5, 0.75], o: { w: 5, d: 8.5, h: 0.75, thick: 0.35 } },
-    { p: 'flat_rim', at: [-0.75, 6.5, -0.25], o: { w: 4.5, d: 8.5, h: 0.75, thick: 0.35 } },
-    { p: 'flat_rim', at: [4.65, 3.5, -0.75], o: { w: 6.5, d: 8.5, h: 0.75, thick: 0.35 } },
+    // (Each a little inside its cube's own edge, or it shows through the walls of the cube above.)
+    { p: 'flat_rim', at: [-5.4, 3.5, 0.75], o: { w: 4.75, d: 8.25, h: 0.75, thick: 0.35 } },
+    { p: 'flat_rim', at: [-0.75, 6.5, -0.25], o: { w: 4.25, d: 8.25, h: 0.75, thick: 0.35 } },
+    { p: 'flat_rim', at: [4.65, 3.5, -0.75], o: { w: 6.25, d: 8.25, h: 0.75, thick: 0.35 } },
     { p: 'flat_pergola', at: [5, 3.5, -3.2], o: { w: 5, d: 3, h: 2.5, slats: 5 } },
     { p: 'parasol', at: [-5.4, 3.5, -1.75], o: { r: 1 } },
     { p: 'parasol', at: [-0.75, 6.5, -2.75], o: { r: 1 } },

@@ -1,0 +1,129 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "A road drawn across another road sometimes makes no junction: both lie flat across each other and stay unconnected",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:315",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:352",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:272",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:151"
+    ],
+    "player": "An avenue dragged 620 m from the highway crosses an existing street. The road is built and looks like a crossroads, but the street stays cut off, with the 'no road link' icon on the crossing. Nothing was said while drawing. It happens on any straight road over 400 m, and on about 3 % of free-hand streets drawn across a street. A city highway hit by the same fault lies flat across the street instead of passing 7.5 m over it, and a railway gets no level crossing.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-draw/cutcross.ts (straight and free-hand). Highways and railways: .../roads-draw/cutover.ts. On the game's own maps: .../roads-draw/hills.ts. In the real page with the mouse: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node .../roads-draw/shots3.mjs 4394 .../roads-draw/out (picture out/nojunction.png). By hand: put a street at x, then drag a 620 m road across it so that the road's middle falls 1 to 2 m to either side of the street.",
+    "evidence": "cutcross.ts: 'street -1.5 m: built, CROSSES WITH NO JUNCTION #9 x #18 at 900.0,900.0; can cars get from one to the other: false; preview says \"none\"' (the same at ±1.1, ±1.5 and ±1.9 m; a proper junction at 0 and ±0.9). 'free-hand streets drawn right across it: 809 built, 26 of them cross it with no junction'. hills.ts: 'avenues of 520 to 800 m from the highway over five streets: 843 drawn; 12 cross a street with no junction'. cutover.ts: 'new motorway of 600 m over a street ... -1.9: built, 0.0 m above it, no junction' against '-8: built, 7.5 m above it'. Real page: hint '$16,354 · 620 m · climbs 10% (max 12%) · earthworks $234' with no warning, then islands [{segs:[9],length:200}] and junctionAt.arms 2. The picture shows Sedge Row and Bluebell Avenue crossing flat with the cut-off icon on the crossing.",
+    "cause": "A long road is cut into equal parts (evenCuts, over 400 m) and a free-hand one into pieces of about 48 m. planCut treats each internal joint like a real road end. resolveAnchor joins a joint to a road only within 1 m (segmentTolerance), while the crossing loop skips every crossing within 2 m of a piece's end (`x.sa < 2 || x.sa > curve.length - 2`), on the idea that the end has already joined. A joint 1 to 2 m from the crossed road falls between the two rules, so neither piece reports the crossing. The clearance check is also skipped there, because the joint counts as a junction of the two new pieces (skipA/skipB). Dead ends near a joint are missed the same way at line 352.",
+    "fix": "Treat internal joints differently from the road's two real ends. Before resolving anchors, find the crossings of the whole uncut piece and move any joint that falls within about minLength (12 m) of a crossing or a node on the path onto it (for a passed-over road, move it clear). At the least, never drop a crossing near an internal joint. This also cures the false refusals in the next finding. Weekly challenges before week 56 replay old roads, so keep the old rule for them, as `asItWas` / lifeForbids does for the dry cuts."
+   },
+   {
+    "title": "Good roads are refused as 'Too close to another road or junction' because of the planner's own invisible joints; free-hand fails about 4 times in 10 across a single street",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:504",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:151",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:212",
+     "/home/user/CityBloom/src/tools/snap.ts:151"
+    ],
+    "player": "A free-hand street drawn across one existing street turns red about 40 % of the time, saying it is too close to a road or junction, though there is nothing near but the street it means to cross. A long straight avenue over several cross streets is refused at more than a quarter of lengths. Drawing it a few metres longer or shorter works, and nothing hints at that.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-draw/cutrefuse.ts and .../roads-draw/hills.ts. One case: a street at x=900, then a street from (606,900) to (1206,900) on flat ground.",
+    "evidence": "cutrefuse.ts: 'straight 380 m street across it, its middle -20..20 m past the street: refused at []'. 'straight 600 m street ...: refused at [-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,2,3,4,5,6,7,8,9,10,11]'. 'the reason given: Too close to another road or junction {\"x\":903,\"z\":900}'. 'free-hand streets right across it: 1006 drawn, {\"built\":584,\"Too close to another road or junction\":415,...}; 415 of the refused are fine where there is no street to cross'. hills.ts on real maps: '843 drawn; ... 240 refused as \"Too close to another road or junction\", 240 of which are fine 24 m longer or shorter'.",
+    "cause": "The planner splits the new road at each crossing and also at its own joints. A joint 2 to 12 m from a crossing leaves a sub-piece shorter than ROAD_RULES.minLength (12 m), and the `p.length < minLength` check refuses the whole road. Free-hand has a joint every 48 m or so, so a 24 m window in every 48 m is bad. Straight roads over 400 m have one such window at each cut.",
+    "fix": "The same change as the finding above: move or drop internal joints that come within minLength of a crossing or a node. Pieces may then run a little over 400 m, or differ a little from 48 m. Keep the old rule for challenges before week 56."
+   },
+   {
+    "title": "A road can be built straight through any civic building (power station, school, clinic, fire station, park), with no refusal or warning, and the building stays standing on it",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:41",
+     "/home/user/CityBloom/src/sim/actions/roads.ts:67",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:481"
+    ],
+    "player": "Dragging a street through the coal power station shows an ordinary blue ghost with '$1,300 · 130 m'. On release the street runs under the building and out of the back of it. Nothing is demolished, asked or said. Railways, avenues and highways do the same. An upgrade, a roundabout and the regional rail link all refuse civic buildings.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-draw/civic2.ts. In the real page with the mouse: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node .../roads-draw/shots.mjs 4391 .../roads-draw/out (pictures out/civic-drawing.png and out/civic-after.png). In a grown town: .../roads-draw/demolish.ts.",
+    "evidence": "civic2.ts: 'coal preview true demolish [] | build true | still standing true | road centre line to its footprint 0 m (half width 6)', and the same for primary, clinic, firestation and park_small. Real page: 'hint while drawing at x=160: $1,300 · 130 m · climbs 4% (max 16%)', then 'segments 3 -> 5 question? 0 toasts []'. The picture shows Lark Street coming out of the back of the coal plant and Vale Road out of the back of the school. demolish.ts, random roads in a grown town: 'civic-in-road: 23' of 136 built.",
+    "cause": "planRoad looks only at roads, water, slopes and roundabouts, and buildRoad looks only at zoned buildings (bldHash, roadLosses). Civic buildings are consulted only to keep the earth under them still (keepUnder). upgradeRoad has the missing test ('A civic building is in the way', actions/roads.ts:183) and buildRoad does not. I found nothing in DECISIONS.md that makes this deliberate.",
+    "fix": "In buildRoad, after planning, refuse with 'A civic building is in the way' and `at` when any piece's centre line comes within the road's half width of civicRect(c), as upgradeRoad does. A slim tolerance is needed so that roads running past a building's front still pass. A piece on a high deck could be exempt. Mayors' and scenario recipes that relied on it could change, and challenge replays before week 56 need the old behaviour."
+   },
+   {
+    "title": "A new city highway takes far more buildings than its preview and its question say (24 named, 49 gone)",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:410",
+     "/home/user/CityBloom/src/sim/actions/roads.ts:67"
+    ],
+    "player": "The card says 'This road demolishes 24 buildings'. The player agrees and 49 go. A street or avenue climbing over a city highway does it on a smaller scale, and can take a building with no question asked at all. Undo brings them back if the player notices.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-draw/undercount.ts citybloom street,avenue,motorway,rail 30. The cause of one case: .../roads-draw/why.ts. Streets over a highway: .../roads-draw/overtown.ts.",
+    "evidence": "undercount.ts: 'motorway: 30 roads, count wrong for 28 ...; named 511, gone 813; worst: 24 named, 49 gone, viaduct 64 m'. Street, avenue and rail on the level were each wrong 0 of 30. why.ts: 'named 24, gone 49, never named 25; steepest a lot may be: 0.22 / building 298: its nearest lot is 14 m from the road's edge; steepest lot 0.02 before, 0.37 after / ... too steep after: 25 of 25'. overtown.ts: '273 roads over it, count wrong for 70; named 944, gone 1137', including 'street at 259 from -140: named 0, gone 1'.",
+    "cause": "roadLosses counts only the lots under the road's surface and the lots at splits. applyRoadPlan then lays the embankments (up to 8 m, sloping 1 in 3) and calls revalidate over the earthworks' box, which removes every lot the slope leaves too steep. keepUnder holds only the ground within 2 m of a footprint, and the 8 m height samples beyond it tilt the lot. An upgrade's preview does lay the earth for a moment first (upgradeLosses), but a new road's does not.",
+    "fix": "In roadLosses, also lay plan.earth into the heights for a moment (try/finally, as upgradeLosses does), judge the occupied lots in the earth box with revalidate(box, true) or cellStaticValid, add those losses, and put the heights back. It costs time on every hover, so run it only when plan.earth has edits and occupied lots in its box. Widening keepUnder to whole lots instead would change what gets built."
+   },
+   {
+    "title": "A street can cross or join a water bridge's approach ramp, leaving the bridge's end hanging in the air above the junction",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:463"
+    ],
+    "player": "A riverside street drawn across a bridge's approach is accepted. The bridge then ends in a cut-off slab up to 3.8 m above the junction, with traffic stepping up onto it. Drawing the bridge from that same street is refused, because it needs about 68 m of land for its ramps.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-draw/bridgescan.ts (the game's own maps) and .../roads-draw/bridge.ts (flat banks). Picture: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node .../roads-draw/shots2.mjs 4392 .../roads-draw/out (out/step-a.png, out/step-b.png).",
+    "evidence": "bridgescan.ts: '67 bridges, 7236 riverside streets tried within 40 m of the water, 3996 built; steps over 0.5 m: 189, over 1.5 m: 60, over 2.5 m: 16 / 3.8 m: citybloom/river bridge at z=750, street 6 m from the water: surfaces at the junction 1.9, 5.7, 1.9, 1.9 m'. bridge.ts: 'street across at 10 m from the water (bridge surface 2.8 m up): BUILT. halves: #13 130 m on the ground | #16 230 m, deck above the ground at its ends 2.9 and 0.0 m'. The pictures show the bridge's end floating over the crossing street.",
+    "cause": "The check that a road may be joined only where it is back on the ground reads `seg.deck`, which exists only for dry-land viaducts. A water bridge's deck is derived from the terrain (deckProfile), so a split on its ramp is never refused. The far half then derives a deck that starts high, while the near half has no water and lies on the ground.",
+    "fix": "For a split segment with no `deck`, work out deckProfile as separation() already does, and refuse when deckAt(sp.s) is more than about 1 m above the ground, with the same message. Some riverside streets that used to be allowed will be refused. Keep the old rule for challenges before week 56."
+   },
+   {
+    "title": "Roads cannot pass over a city highway near its invisible joints, or a city highway over a street's joint: refused across 40 to 50 m with misleading reasons",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:717",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:352",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:355"
+    ],
+    "player": "An 800 m city highway has an unmarked joint in its middle. A street crossing it there is told 'Too close to another road' or 'Join the city highway with a ramp', though the same street passes over happily 25 m further along. Every highway over 400 m has such spots, about one place in nine.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-draw/joints.ts",
+    "evidence": "'motorway 800 m long from z=500 to 1300, in 2 segments (joint at z=900); a street straight across at each z from 700 to 1100: 358 x \"ok\"; 38 x \"Too close to another road\" [879..897, 903..921]; 5 x \"Join the city highway with a ramp\" [898,899,900,901,902]'. An avenue is refused at 53 of 401 places. A new motorway over an 800 m street is refused at 42 places round its joint, yet accepted exactly on it.",
+    "cause": "The clearance test excuses closeness only to the very segment that is passed over (`o.seg === sid`), not to the next segment of the same road beyond the joint, which is just as near and just as far below. Within 2.5 m of the joint the 'nodes lying on the new road join it' loop takes the joint as a junction. Its exception exists only for a new highway over local roads, not for a local road over a highway.",
+    "fix": "Excuse segments that share a node with the crossed segment when the new road is at the same height difference above or below them. In the node loop, also skip nodes whose roads are all grade separated from the new one, recording the crossing instead. Take care that ramps joining there still count as obstacles."
+   },
+   {
+    "title": "A free-hand road that loops back to the junction it started from is always refused as 'Road crosses itself'",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:295"
+    ],
+    "player": "Drawing a crescent or ring free-hand from the end of a street round and back to it turns red with 'Road crosses itself', though it crosses nothing. The tool itself snaps the end onto the starting junction. The same loop drawn piece by piece in curve mode is accepted.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-draw/loops.ts. The real page is part of .../roads-draw/shots.mjs (out/loop.png).",
+    "evidence": "'circle of 60 m back to the street's end REFUSED: Road crosses itself {\"sa\":0,\"sb\":47.05...,\"x\":900,\"z\":900}'. 'drop of 80 m as one road REFUSED: Road crosses itself {\"sa\":0,...}', then 'the same drop piece by piece: 4 of 4 built'. The screenshot shows the red 'Road crosses itself' hint at the street's end.",
+    "cause": "The self-crossing test compares every pair of pieces two or more apart. The first and last piece of a loop share their start and end point, so curveCrossings reports a crossing at arc length 0, which is the shared junction itself.",
+    "fix": "Ignore a crossing that lies on an endpoint both pieces share (sameEndpoint of the first piece's ea and the last piece's eb, within about 0.6 m). The 28° angle check at that junction still guards a loop that closes too sharply."
+   },
+   {
+    "title": "A second road between the same two junctions is allowed to lie on top of the first",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:523",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:696"
+    ],
+    "player": "With a gently bent road between two junctions up to about 90 m apart, a straight road between the same two is accepted. The two overlap: avenues 8 m apart that need 21 m, or boulevards 12 m apart that need 28 m. Each is paid for and draws through the other.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-draw/lens.ts. Picture from shots2.mjs: out/lens.png. It also turned up in random play through the tool's own snapping (geo.ts e river 700 ui).",
+    "evidence": "lens.ts: 'avenue, junctions 60 m apart: second road BUILT 8.0 m from the first at the middle (carriageway 16 m, with pavements 21 m, unjoined roads must keep 23 m)'. 'boulevard, junctions 90 m apart: second road BUILT 12.0 m from the first at the middle (carriageway 22 m, with pavements 28 m, unjoined roads must keep 30 m)'. geo.ts: 'lens: boulevard#877(46.5m) and street#319(50.2m) join the same two junctions, 8.3 m apart in the middle (corridors need 20)'.",
+    "cause": "'A road already exists here' looks only at control points within 6 m of each other. The clearance check skips skipA from one end and skipB from the other, so when the road is shorter than the two together no point of it is ever checked against the other road.",
+    "fix": "When both ends of a piece are nodes joined directly by an existing segment, also require the middles to be at least the two half widths apart, else say 'Too close to another road'. It would refuse a few tight crescents that are allowed today."
+   },
+   {
+    "title": "A road can be joined to a long road's joint while that joint is up on a deck, leaving a 7.5 m drop",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:463",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:541"
+    ],
+    "player": "Where a long street passes over a city highway and its own joint falls on the deck, the road tool shows a junction to snap to there. A road drawn from it is built on the ground 7.5 m below, and the game treats the two as connected.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-draw/overpass.ts (needs the joint about 14 to 18 m from the highway's middle)",
+    "evidence": "'== street over a city highway 17 m from its joint: the joint stands 7.5 m up / street T from the joint: BUILT for $1737; road surfaces at the joint: street #14 7.5 m, street #18 7.5 m, street #22 0.0 m'. The avenue does the same at 14 m and 17 m.",
+    "cause": "The rule 'Roads can't meet on a viaduct' is applied only to plan.splits. An end that resolves to an existing node is never checked, and its height is pinned to the terrain, not to the deck that meets there.",
+    "fix": "Apply the same height check to node endpoints: if any road at the node has a `deck` whose end stands more than 1 m above the ground, refuse with the same message. A joined continuation of the same stroke must stay allowed."
+   }
+  ],
+  "covered": "Read closely: network.ts, roadPlanner.ts, bridge.ts, grading.ts, spatial.ts, geom.ts, islands.ts, actions/roads.ts, roadTool.ts and snap.ts.\n\nTried with about 4,000 random roads on six networks, both raw and through the tool's own snapping, plus about 15,000 roads aimed at one junction from every side:\n- Found sound: no zero-length or self-joined segments, no lot marked good that isn't, names always present.\n- Found sound: preview price always equal to the price charged, invariants held.\n- Found sound: 136 random roads in a grown town each undone back to the same hash.\n- Found sound: preview's demolished list exact for streets, avenues and railways on the level (90 of 90).\n- Found sound: loops drawn piece by piece, small hand-drawn loops (431 built, none crossing itself), roads off the map, joins to the regional highway, level crossings away from joints.\n\nReal page: civic buildings, the free-hand loop and the missing junction were done with the mouse; the bridge step and the two overlapping avenues were built by command. Pictures are in /tmp/claude-0/s/387275475300/scratchpad/probes/roads-draw/out.\n\nSeen but not listed as finds:\n- With Alt held (no snapping), a road started 1 to 2 m short of a street close to a crossroads crosses it with no junction (near.ts). It is the same line 315 as the first find.\n- Splits can leave 3 to 6 m stubs of an existing road, because only the new road's pieces must be 12 m or more. I saw no harm from them beyond crowded junction mouths.",
+  "notCovered": "- Roundabouts and straightened bends, one-way and tram changes, and upgrades beyond reading the code.\n- Ramps and railways under heavy random drawing: only targeted cases were tried.\n- Island and desert lands.\n- Phones and touch.\n- Shared cities: two players drawing at once.\n- How cars behave on the faulty junctions.\n- Whether any fix changes the balance runs or the stored challenge replays."
+ }
+}

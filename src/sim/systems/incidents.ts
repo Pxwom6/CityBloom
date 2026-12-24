@@ -273,7 +273,7 @@ export function incidentsTick(sim: Sim): void {
 export function toRubble(
   sim: Sim,
   b: Building,
-  why: 'destroyed' | 'decayed' | 'collapsed' = 'destroyed',
+  why: 'destroyed' | 'decayed' | 'collapsed' | 'squashed' | 'beamed' = 'destroyed',
 ): void {
   b.state = BState.Rubble;
   b.fire = 0;

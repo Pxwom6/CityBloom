@@ -999,7 +999,11 @@ export const flatHoist = piece({
     const z = -o.out + 0.3;
     m.part('hoist_wheel', 'metal', (t) => box(t, -0.09, 0.09, -0.42, 0, z - 0.2, z + 0.2, ['y+']));
     m.part('hoist_rope', 'trim', (t) =>
-      box(t, -0.04, 0.04, -o.drop, -0.42, z - 0.04, z + 0.04, ['y+', 'y-']),
+      // (A sofa is tied round its seat.)
+      box(t, -0.04, 0.04, o.load === 'sofa' ? -o.drop - 0.7 : -o.drop, -0.42, z - 0.04, z + 0.04, [
+        'y+',
+        'y-',
+      ]),
     );
     const y = -o.drop;
     if (o.load === 'hook')

@@ -1967,7 +1967,16 @@ export const envelopeRoof = piece({
       ];
       const [k, e] = [0.16, 0.0686];
       const peak = on(0, 0);
-      const line = [on(-0.98, 1), on(0.98, 1), on(k, k), on(e, -e), on(0, -tip), on(-e, -e), on(-k, k)];
+      // (Its long edge a hair out from the eaves', which would show through it.)
+      const line = [
+        on(-0.98, 1.004),
+        on(0.98, 1.004),
+        on(k, k),
+        on(e, -e),
+        on(0, -tip),
+        on(-e, -e),
+        on(-k, k),
+      ];
       // Its back half lies on the back of the roof; the tip folds down over the front.
       quad(t, line[0]!, line[1]!, line[2]!, line[6]!);
       tri(t, line[6]!, line[2]!, peak);
@@ -3220,7 +3229,7 @@ export const windTunnel = piece({
         );
     nearer(m, 'tunnel_band', o.band, (t) => {
       band(z0 + 0.15, z0 + l * 0.05, r - 0.02)(t);
-      band(z1 - l * 0.04, z1, r * 0.84)(t);
+      band(z1 - l * 0.04, z1 + 0.03, r * 0.84)(t);
     });
     // Glass round its waist, where whatever is being tried stands in the wind.
     m.part('window_band', 'glass', (t) =>
@@ -3887,12 +3896,13 @@ export const rainbowFan = piece({
         const over = 0.35;
         const q = (i: number, e: 0 | 1, by: number, up: number): V3 => {
           const b = P(i, e, y(k, e) + up);
-          if (!e) return [b[0], b[1], b[2] + by];
+          // (A hair past the wall's own face, which would show through its ends.)
+          if (!e) return [b[0] + 0.02, b[1], b[2] + by];
           // (Past the end wall, the way it was going.)
           const on = over / o.l;
           return [b[0] - over, b[1] + on * (y(k, 1) - y(k, 0)), b[2] + by + on * (z(i, 1) - z(i, 0))];
         };
-        const [a, b] = [k ? 0 : -over, k === o.n - 1 ? over : 0];
+        const [a, b] = [k ? -0.02 : -over, k === o.n - 1 ? over : 0];
         const [lo, hi] = [-0.1, 0.5];
         const c = [q(k, 0, a, lo), q(k + 1, 0, b, lo), q(k + 1, 1, b, lo), q(k, 1, a, lo)];
         const d = [q(k, 0, a, hi), q(k + 1, 0, b, hi), q(k + 1, 1, b, hi), q(k, 1, a, hi)];

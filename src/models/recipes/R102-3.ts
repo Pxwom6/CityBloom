@@ -23,7 +23,7 @@ const recipe: Recipe = {
     { p: 'ground', at: [0, 0, -6.75], o: { w: 2.5, d: 2.5, of: 'paving', layer: 1 } },
     { p: 'hedge', at: [0, 0, -7.25], o: { w: 5.5, d: 0.75, h: 0.75 }, row: [2, 9.25] },
     { p: 'again_pot', at: [0, 0, 0.25], o: { r: 7.25, h: 10.5, taper: 0.8, brim: 2.25, rows: 3 } },
-    { p: 'door', at: [0, 0.05, -5.15], o: { w: 2, h: 2.5, glass: 'light', leaves: 2, top: 'arch' } },
+    { p: 'door', at: [0, 0.05, -5.35], o: { w: 2, h: 2.5, glass: 'light', leaves: 2, top: 'arch' } },
     { p: 'canopy', at: [0, 2.8, -5.3], o: { w: 3, out: 1.25, h: 0.25, skin: 'accent' } },
 
     // The village.
@@ -52,7 +52,7 @@ const recipe: Recipe = {
     { p: 'door', at: [3.7, 10.6, -2.75], o: { w: 1.25, h: 2, glass: 'light' } },
     { p: 'chimney', at: [4.4, 13.75, -0.25], o: { w: 0.75, d: 0.75, h: 1.75, skin: 'accent' } },
     { p: 'washing', at: [0.1, 10.5, -4.2], o: { w: 4.25, n: 5 } },
-    { p: 'door', at: [0, 0.05, 5.65], turn: 4, o: { w: 1.5, h: 2.5 } },
+    { p: 'door', at: [0, 0.05, 5.85], turn: 4, o: { w: 1.5, h: 2.5 } },
     { p: 'tree_spot', at: [6, 0, 6.75] },
     { p: 'tree_spot', at: [-6, 0, 6.75] },
   ],

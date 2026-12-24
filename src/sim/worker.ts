@@ -13,7 +13,7 @@ import { Lockstep, type Applied } from './lockstep';
 import type { MainToWorker, SharedSnapshot, WatchedRun, WorkerPerf, WorkerToMain } from './protocol';
 import { DesyncLog, type FoundingOptions } from './desyncLog';
 import type { Command, CommandLogEntry } from './commands';
-import type { RunEntry } from './runReplay';
+import { NOT_A_MOVE, type RunEntry } from './runReplay';
 import { challengeDef, challengeScoreNow } from './systems/scenario';
 import type { RunFinal } from './save';
 import { packSave } from './saveBytes';
@@ -547,7 +547,7 @@ function handle(msg: MainToWorker): void {
       const tick = sim.tick;
       const result = sim.dispatch(msg.cmd);
       // A challenge's run keeps what the city took (M44).
-      if (run && result.ok) {
+      if (run && result.ok && !NOT_A_MOVE.has(msg.cmd.type)) {
         run.entries.push({ tick, cmd: JSON.parse(JSON.stringify(msg.cmd)) as Command });
         freezeRun();
       }

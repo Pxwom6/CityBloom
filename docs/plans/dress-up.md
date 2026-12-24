@@ -48,8 +48,8 @@ Every place is read off the made building, on the page, the first time a dressed
 - **Yard**: ground with nothing on it and open sky over it, away from the door and the game's own tree.
 
 *Why from the shape and not written into the 318 recipes:* nothing to download, nothing for whoever makes the next building
-to remember, and a player's own building could be dressed the same way later. It takes about 10 ms a design (worst 38 ms, on
-a very busy Mac), once, and only in a dressed town.
+to remember, and a player's own building could be dressed the same way later. It takes about 3.5 ms a design (worst 12 ms, on
+a busy Mac), once, and only in a dressed town.
 
 **The test looks another way** (`tests/dress.test.ts`, `scripts/lib/dressCheck.ts`). The finder asks what stands over a
 point; the test adds up how much of the building is seen all round from it. Every single thing on every zoned design, in
@@ -61,8 +61,8 @@ every set: it touches what it hangs on (10 cm at most) or stands on the ground, 
 - What a look wears is a model of its own (`dressing` in `sets.ts`), appended after the building in the **same block's
   mesh**: no draw call more, no new vertex data, and the three small loops Safari needs are as they were.
 - Three versions: everything close up; from afar a dash of colour every few steps along the strings, and a simple shape
-  (two to four faces) for what stands in the yard; two strokes of light on the skyline, and nothing there for the sets that don't shine. *Why dashes:* the first try had dots, one face each.
-  From 230 m, where a phone's player mostly looks from, a town with its winter lights up looked like one without. Dashes
+  (two to four faces) for what stands in the yard; two strokes of light on the skyline, and nothing there for the sets
+  that don't shine. *Why dashes:* the first try had dots, one face each. From 230 m, where a phone's player mostly looks from, a town with its winter lights up looked like one without. Dashes
   have two faces, so the test's limits went from 26 to 40 faces from afar and from 3 to 4 on the skyline.
 - A bulb is two faces, a pennant one. A building wears at most `DRESS_MOST` (330) faces: a long string hangs its things
   further apart sooner than it has more of them.
@@ -80,6 +80,29 @@ down. A tip tells of it once a town has 2,000 people.
 
 *Why two halves and not one long list:* a colour and something to put up are chosen separately, and a phone held sideways
 shows two cards at a time.
+
+## What it costs
+
+Measured on the MacBook on 25 December, the same build dressed against undressed, one after the other, with other work on
+the Mac (so the times are rough; the memory isn't):
+
+| City and set | On the graphics chip | Arrays | Heap | A frame's work |
+| --- | --- | --- | --- | --- |
+| Town20k, winter | 59.1 → 63.1 MB (+6.8 %) | +5.6 % | +1.8 MB | 1.7 → 1.7 ms |
+| Town20k, spooky | +6.1 % | +5.2 % | +1.8 MB | 1.7 → 1.3 ms |
+| Town20k, blossom | +6.6 % | +5.6 % | +1.7 MB | 1.7 → 1.6 ms |
+| Town20k, fête | +5.6 % | +4.6 % | +1.8 MB | 1.7 → 1.9 ms |
+| Town20k, lanterns | +5.6 % | +4.8 % | +1.8 MB | 1.7 → 2.2 ms |
+| Town20k at a phone's quality, winter | 58.6 → 62.1 MB (+6.0 %) | +3.8 % | +1.8 MB | 0.9 → 1.0 ms |
+| The 100k city, winter | 113.4 → 118.3 MB (+4.3 %) | +4.4 % | +3.2 MB | 1.5 → 1.6 ms |
+
+- A frame's work goes up and down by as much between two runs of the same thing, so no difference shows.
+- Memory is a little over the few per cent hoped for. The near version holds it: about 190 faces a building in winter
+  beside the 1,230 of the building itself. Fewer would be seen: the strings are what makes it.
+- Opening a dressed city takes 0.2 to 0.7 s longer.
+- Putting it up on a phone (the processor slowed to a quarter) takes 1 to 2 s, block by block from the middle of the view.
+  The worst frames are 50 ms in winter, 33 ms in blossom.
+- **Undressed: nothing.** The first download stays 2.2 MB, and nothing of it is fetched. The part itself is 13 kB.
 
 ## Where it is kept
 

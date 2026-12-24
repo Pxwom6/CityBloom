@@ -114,7 +114,7 @@ export const drummer = piece({
               },
               shiny,
             );
-            m.part('ivory', (t) => pipe(t, [v(0, 0.44, -0.455), v(0, 0.441, -0.468)], 0.235, 16), matt);
+            m.part('ivory', (t) => pipe(t, [v(0, 0.438, -0.45), v(0, 0.442, -0.476)], 0.235, 16), matt);
             for (const s of SIDES)
               m.move(
                 {

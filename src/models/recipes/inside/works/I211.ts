@@ -1,9 +1,41 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomMaker } from '../../../../inside/maker';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import { ball, bend, cos, drum, facing, hoop, lathe, p, pipe, sin, soft, v, type P2, type Tris, type V3 } from '../../../../inside/shapes';
+import {
+  ball,
+  bend,
+  cos,
+  drum,
+  facing,
+  hoop,
+  lathe,
+  p,
+  pipe,
+  sin,
+  soft,
+  v,
+  type P2,
+  type Tris,
+  type V3,
+} from '../../../../inside/shapes';
 import { catSitting } from '../../../kit/shelves/insideHome';
-import { shiny, satin, flat, lit, TAU, SIDES, bx, plate, loop, mat, chip, smile, disc, eyes, beltOf } from './_works-three';
+import {
+  shiny,
+  satin,
+  flat,
+  lit,
+  TAU,
+  SIDES,
+  bx,
+  plate,
+  loop,
+  mat,
+  chip,
+  smile,
+  disc,
+  eyes,
+  beltOf,
+} from './_works-three';
 
 /** The dice works: you are inside a die, the floor is the game, and what is thrown in the middle is done. */
 
@@ -493,9 +525,13 @@ export const ladder = piece({
   params: { h: size('How tall', 2.5, 1.4, 3.2, 0.1), skin: skin('sunflower') },
   build(o, m) {
     const at = (x: number, k: number): V3 => v(x, k * o.h, -0.95 + k * 0.85);
-    m.part(o.skin, (t) => {
-      for (const s of SIDES) pipe(t, [at(s * 0.3, 0), at(s * 0.26, 1)], 0.05, 6);
-    }, satin);
+    m.part(
+      o.skin,
+      (t) => {
+        for (const s of SIDES) pipe(t, [at(s * 0.3, 0), at(s * 0.26, 1)], 0.05, 6);
+      },
+      satin,
+    );
     const n = Math.round(o.h / 0.36);
     for (let i = 1; i < n; i++)
       m.part('snow', (t) => pipe(t, [at(-0.29, i / n), at(0.29, i / n)], 0.035, 6), satin);
@@ -524,15 +560,19 @@ export const tally = piece({
     const w = o.w;
     m.part('walnut', (t) => soft(t, -w / 2 - 0.06, w / 2 + 0.06, -0.62, 0.62, -0.05, 0, 0.02), satin);
     m.part('slateboard', (t) => chip(t, 0, -0.56, -0.053, w, 1.12), flat);
-    m.part('chalk', (t) => {
-      // One small heap for each number, and one that goes off the top.
-      for (let i = 0; i < 6; i++) {
-        const x = w * 0.4 - (i * w * 0.8) / 5;
-        spots(t, i + 1, [x, -0.44, -0.056], v(1, 0, 0), v(0, 1, 0), [0, 0, -1], 0.2, 6);
-        chip(t, x, -0.31, -0.056, 0.2, 0.015);
-      }
-      for (let k = 0; k < 8; k++) chip(t, -w * 0.4, -0.27 + k * 0.095, -0.056, 0.17, 0.06);
-    }, flat);
+    m.part(
+      'chalk',
+      (t) => {
+        // One small heap for each number, and one that goes off the top.
+        for (let i = 0; i < 6; i++) {
+          const x = w * 0.4 - (i * w * 0.8) / 5;
+          spots(t, i + 1, [x, -0.44, -0.056], v(1, 0, 0), v(0, 1, 0), [0, 0, -1], 0.2, 6);
+          chip(t, x, -0.31, -0.056, 0.2, 0.015);
+        }
+        for (let k = 0; k < 8; k++) chip(t, -w * 0.4, -0.27 + k * 0.095, -0.056, 0.17, 0.06);
+      },
+      flat,
+    );
   },
 });
 

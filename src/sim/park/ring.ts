@@ -517,6 +517,75 @@ export function cornersOf(line: readonly P2[], loose = 5): Corner[] | null {
   return null;
 }
 
+/** What can be tapped on to a run: five things, and `smooth`, which takes them off again. */
+export type Trick = 'hill' | 'drop' | 'loop' | 'corkscrew' | 'brakes' | 'smooth';
+export const TRICKS: readonly Trick[] = ['hill', 'drop', 'loop', 'corkscrew', 'brakes', 'smooth'];
+
+const SIZES: Record<Exclude<Trick, 'smooth'>, readonly Thing[]> = {
+  hill: [17, 14, 11.5, 9.5, 8, 6.5, 5, 4, 3, 2.4].map((h) => ({ t: 'hill', h })),
+  drop: [{ t: 'drop', to: 1.5 }],
+  loop: [8, 7, 6, 5, 4.4].map((r) => ({ t: 'loop', r })),
+  corkscrew: [{ t: 'corkscrew' }, { t: 'corkscrew', side: -1 }],
+  brakes: [{ t: 'brakes' }],
+};
+
+/**
+ * The same coaster with something more on one of its runs, as large as goes there and still gets the train home: nobody
+ * is asked for metres. Null where nothing of the kind fits, with the reason; `smooth` leaves only what it can't do without.
+ */
+export function withTrick(
+  ring: Ring,
+  run: number,
+  trick: Trick,
+  site: TrackSite = {},
+): { ring: Ring; coaster: Coaster } | { ring: null; say: string } {
+  const old = ring.runs[run];
+  if (!old) return { ring: null, say: 'Tap a stretch of the track first.' };
+  const other = (things: Thing[]): Ring => ({
+    ...ring,
+    runs: ring.runs.map((r, k) => (k === run ? things : r)),
+  });
+  if (trick === 'smooth') {
+    const less = old.filter((t) => t.t !== 'hill' && !isWild(t));
+    if (less.length === old.length) return { ring: null, say: 'It’s as smooth as can be here.' };
+    const smooth = other(less);
+    const coaster = readyRing(smooth, site);
+    return coaster.say ? { ring: null, say: coaster.say } : { ring: smooth, coaster };
+  }
+  if (old.length >= RING.things[0] || ring.runs.reduce((n, r) => n + r.length, 0) >= RING.things[1])
+    return { ring: null, say: 'That’s enough for one stretch! Try another.' };
+  if (trick === 'brakes' && old.some((t) => t.t === 'brakes'))
+    return { ring: null, say: 'There are brakes here already.' };
+  // Before the brakes and the station it comes home to, or in front of what is there already.
+  const home = old.findIndex((t) => t.t === 'brakes' || t.t === 'station');
+  const last = home > 0 ? home : old.length;
+  let best: { ring: Ring; coaster: Coaster; worth: number } | null = null;
+  let why: string | null = null;
+  for (const at of last && old[0]!.t !== 'station' ? [last, 0] : [last]) {
+    let found = 0;
+    for (const thing of SIZES[trick]) {
+      const next = other([...old.slice(0, at), thing, ...old.slice(at)]);
+      const coaster = readyRing(next, site);
+      if (coaster.say) {
+        why = coaster.say;
+        continue;
+      }
+      const piece = coaster.of.findIndex((o) => 'thing' in o && o.run === run && o.thing === at);
+      if (trick === 'drop' && (coaster.plan.pieces[piece]?.up ?? 0) > -2) {
+        why = 'It’s down low here already.';
+        continue;
+      }
+      const { score, wobble } = coaster.thrill;
+      const worth = score - wobble * 0.12;
+      if (!best || worth > best.worth) best = { ring: next, coaster, worth };
+      // (The largest that goes, or the one below it.)
+      if (++found > 1) break;
+    }
+  }
+  if (best) return { ring: best.ring, coaster: best.coaster };
+  return { ring: null, say: why ?? 'There isn’t room for that here.' };
+}
+
 /** What each mood wants: how high the first hill may be, how good is good enough, and what may be on the way. */
 const MOODS: Record<Mood, { top: readonly number[]; best: number; wild: boolean; bend: number }> = {
   gentle: { top: [8, 10, 7, 6], best: 2.8, wild: false, bend: 11 },

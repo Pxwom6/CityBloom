@@ -8,6 +8,8 @@ import {
   RING,
   ringFromLine,
   sayRing,
+  TRICKS,
+  withTrick,
   type Ring,
 } from '../../src/sim/park/ring';
 import { thrillWord } from '../../src/sim/park/track';
@@ -272,6 +274,70 @@ describe('a line drawn with a finger', () => {
     const c = ringFromLine(drawn('oval'), 'classic', { ground });
     if (c.ring) expect(c.coaster.wrong).toEqual([]);
     else expect(c.say).toMatch(/hill|higher|ground/);
+  });
+});
+
+describe('a trick tapped on to a run', () => {
+  const made = (['oval', 'eight', 'bean'] as const).map((s) => {
+    const c = ringFromLine(drawn(s), 'classic');
+    if (!c.ring) throw new Error(c.say);
+    return c;
+  });
+
+  it('is as large as goes there and gets the train home, or says why it can’t be', () => {
+    let done = 0;
+    for (const { ring } of made)
+      ring.runs.forEach((_, run) => {
+        for (const trick of TRICKS) {
+          const c = withTrick(ring, run, trick);
+          if (!c.ring) {
+            expect(c.say.length).toBeLessThanOrEqual(92);
+            expect(c.say).toMatch(/^[A-Z].*[.!]$/);
+            continue;
+          }
+          done++;
+          expect(c.coaster.say).toBeNull();
+          // What is kept is a ring like any other, and only this run of it is new.
+          expect(readRing(c.ring)).toEqual(c.ring);
+          expect(c.ring.corners).toEqual(ring.corners);
+          c.ring.runs.forEach((r, k) => k !== run && expect(r).toEqual(ring.runs[k]));
+          expect(c.ring.runs[run]!.length).toBe(
+            trick === 'smooth'
+              ? ring.runs[run]!.filter((t) => !['hill', 'loop', 'corkscrew'].includes(t.t)).length
+              : ring.runs[run]!.length + 1,
+          );
+        }
+      });
+    expect(done).toBeGreaterThan(40);
+  });
+
+  it('gives every coaster somewhere for a loop, and a loop is worth having', () => {
+    for (const { ring, coaster } of made) {
+      const gains = ring.runs.map((_, run) => {
+        const c = withTrick(ring, run, 'loop');
+        return c.ring ? c.coaster.thrill.score - coaster.thrill.score : 0;
+      });
+      expect(Math.max(...gains)).toBeGreaterThan(0.8);
+    }
+  });
+
+  it('knows when it has been done already', () => {
+    const { ring } = made[0]!;
+    const down = ring.runs.findIndex((r) => r.some((t) => t.t === 'hill'));
+    const smooth = withTrick(ring, down, 'smooth');
+    expect(smooth.ring).not.toBeNull();
+    expect(withTrick(smooth.ring!, down, 'smooth')).toEqual({
+      ring: null,
+      say: 'It’s as smooth as can be here.',
+    });
+    const brakes = ring.runs.findIndex((r) => r.some((t) => t.t === 'brakes'));
+    expect(withTrick(ring, brakes, 'brakes')).toEqual({ ring: null, say: 'There are brakes here already.' });
+    expect(withTrick(ring, 99, 'hill').ring).toBeNull();
+    const full = {
+      ...ring,
+      runs: ring.runs.map((r, k) => (k === down ? Array(RING.things[0]).fill(r[0]) : r)),
+    };
+    expect(withTrick(full, down, 'hill')).toMatchObject({ say: expect.stringContaining('enough') as string });
   });
 });
 

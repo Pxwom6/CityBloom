@@ -14,7 +14,17 @@ import { buildHandModel, handmade } from '../../../src/render/assets/handmade';
 import { assets } from '../../../src/render/assets/registry';
 import { ParkTrain } from '../../../src/render/parkTrain';
 import { GameRenderer } from '../../../src/render/renderer';
-import { readyRing, type Coaster } from '../../../src/sim/park/ring';
+import { thrillWord } from '../../../src/sim/park/track';
+import {
+  readyRing,
+  ringFromLine,
+  TRICKS,
+  withTrick,
+  type Coaster,
+  type Mood,
+  type Ring,
+} from '../../../src/sim/park/ring';
+import { LINES } from './lines';
 
 const files = import.meta.glob('../../../src/models/recipes/park/*.ts', { eager: true, import: 'default' });
 const recipes = Object.values(files) as Recipe[];
@@ -47,6 +57,18 @@ export interface Shown {
   facts?: Coaster['thrill']['facts'] & { score: number; wobble: number };
 }
 
+interface Standing {
+  id: string;
+  name: string;
+  w: number;
+  d: number;
+  look: string;
+  c: Coaster;
+}
+const looks = new Map<string, string>();
+const rings = new Map<string, Ring>();
+const WEARS: Record<Mood, string> = { gentle: 'caterpillar', classic: 'dipper', wild: 'noodle' };
+
 /** Every ride and coaster, made and known to the game by its name. */
 export function rides(): Shown[] {
   for (const r of recipes) {
@@ -54,17 +76,32 @@ export function rides(): Shown[] {
     if (!recipe || notes.length) throw new Error(`${r.id}: ${notes.join('; ')}`);
     if (!made.has(r.id)) made.set(r.id, makeDesign(recipe, { kind: 'civic', def: r.id, design: 1 }));
   }
-  for (const r of READY_COASTERS) {
-    const id = `coaster-${r.id}`;
-    const c = readyRing(r.ring);
+  const coasters: Standing[] = [
+    ...READY_COASTERS.map((r) => ({ ...r, id: `coaster-${r.id}`, look: r.id, c: readyRing(r.ring) })),
+    // … and what becomes of a line drawn with a finger, in each mood.
+    ...Object.entries(LINES).flatMap(([id, { name, line }]) =>
+      (['gentle', 'classic', 'wild'] as const).flatMap((mood): Standing[] => {
+        const c = ringFromLine(line, mood);
+        if (!c.ring) return [];
+        const { track } = c.coaster;
+        const far = (axis: 0 | 2) =>
+          Math.max(...Array.from({ length: track.n }, (_, i) => Math.abs(track.at[i * 3 + axis]!)));
+        const [w, d] = [0, 2].map((a) => Math.ceil((far(a as 0 | 2) + 5) / 2) * 4) as [number, number];
+        rings.set(`line-${id}-${mood}`, c.ring);
+        return [{ id: `line-${id}-${mood}`, name, w, d, look: WEARS[mood], c: c.coaster }];
+      }),
+    ),
+  ];
+  for (const { id, w, d, look, c } of coasters) {
     laid.set(id, c);
-    if (!made.has(id)) made.set(id, coasterModel(id, c.track, COASTER_LOOKS[r.id]!, r));
+    looks.set(id, look);
+    if (!made.has(id)) made.set(id, coasterModel(id, c.track, COASTER_LOOKS[look]!, { w, d }));
   }
   handmade.setWar([...made.values()], []);
   // A coaster stands on the park's own grass, not on a paved lot.
-  for (const r of READY_COASTERS)
-    assets.override(`coaster-${r.id}`, () =>
-      buildHandModel(made.get(`coaster-${r.id}`)!, {
+  for (const r of coasters)
+    assets.override(r.id, () =>
+      buildHandModel(made.get(r.id)!, {
         W: r.w,
         D: r.d,
         seed: 0,
@@ -80,10 +117,9 @@ export function rides(): Shown[] {
   };
   return [
     ...recipes.map((r) => ({ id: r.id, name: r.name, w: r.w, d: r.d, ...count(r.id) })),
-    ...READY_COASTERS.map((r) => {
-      const id = `coaster-${r.id}`;
-      const { facts, score, wobble } = laid.get(id)!.thrill;
-      return { id, name: r.name, w: r.w, d: r.d, ...count(id), facts: { ...facts, score, wobble } };
+    ...coasters.map(({ id, name, w, d, c }) => {
+      const { facts, score, wobble } = c.thrill;
+      return { id, name, w, d, ...count(id), facts: { ...facts, score, wobble } };
     }),
   ];
 }
@@ -111,7 +147,7 @@ export function clear(): void {
 export async function board(id: string, x: number, z: number, far = false): Promise<void> {
   const g = await renderer();
   const c = laid.get(id)!;
-  const it = new ParkTrain(c.track, c.ride, COASTER_LOOKS[id.slice('coaster-'.length)]!.train, far);
+  const it = new ParkTrain(c.track, c.ride, COASTER_LOOKS[looks.get(id)!]!.train, far);
   it.group.position.set(x, g.world.heightAt(x, z), z);
   it.group.rotation.y = Math.PI;
   it.group.updateMatrixWorld();
@@ -204,6 +240,40 @@ export async function look(
     c.updateMatrixWorld();
   };
 }
+
+/** A coaster made of a line, as its owner would see it while bending it: corners, runs, and what each trick would do. */
+export function bending(id: string, run: number) {
+  const ring = rings.get(id)!;
+  const { track, thrill } = laid.get(id)!;
+  let high = 0;
+  for (let i = 0; i < track.n; i++) high += track.at[i * 3 + 1]! / track.n;
+  return {
+    corners: ring.corners.map((c) => [c.x, 0, c.z]),
+    runs: ring.runs.map((r) => r.map((t) => t.t)),
+    // (docs/plans/theme-park.md, what it costs.)
+    price: Math.round((9000 + track.length * (90 + 6 * high) + 2500 * thrill.facts.over) / 100) * 100,
+    word: thrillWord(thrill.score),
+    tricks: TRICKS.map((trick) => {
+      const c = withTrick(ring, run, trick);
+      return { trick, gain: c.ring ? c.coaster.thrill.score - thrill.score : null, say: c.ring ? '' : c.say };
+    }),
+  };
+}
+
+/** Where places of the coaster whose site's middle is here are on the screen (px); y over the ground. */
+export async function onScreen(x: number, z: number, at: readonly number[][]): Promise<number[][]> {
+  const g = await renderer();
+  const y = g.world.heightAt(x, z);
+  const { clientWidth: w, clientHeight: h } = g.renderer.domElement;
+  return at.map(([a, b, c]) => {
+    const p = new Vector3(x - a!, y + b!, z - c!).project(g.camera);
+    return [((p.x + 1) * w) / 2, ((1 - p.y) * h) / 2];
+  });
+}
+
+/** The lines as they were drawn (metres; the road's side first). */
+export const lines = (): { id: string; name: string; line: readonly (readonly [number, number])[] }[] =>
+  Object.entries(LINES).map(([id, l]) => ({ id, ...l }));
 
 /** How high the ground is there. */
 export const ground = async (x: number, z: number): Promise<number> =>

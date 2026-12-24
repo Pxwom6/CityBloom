@@ -152,6 +152,13 @@ export function readRoom(data: unknown): ReadRoom {
   if (!isId(r.id)) return no('has no proper id');
   for (const k of Object.keys(r).slice(0, 40))
     if (!WORDS.has(k)) notes.push(`a room has no "${k.slice(0, 20)}"`);
+  for (const [k, of] of [
+    ['shape', SHAPES],
+    ['floor', FLOORS],
+    ['paper', PAPERS],
+  ] as const)
+    if (r[k] !== undefined && !(of as readonly unknown[]).includes(r[k]))
+      notes.push(`there is no ${k} "${String(r[k]).slice(0, 20)}"`);
   if (!num(r.w) || !num(r.d) || r.w < ROOM_LIMITS.least || r.d < ROOM_LIMITS.least)
     return no('is no size to stand up in');
   if (r.w > ROOM_LIMITS.widest || r.d > ROOM_LIMITS.deepest) return no('is too big for one picture');

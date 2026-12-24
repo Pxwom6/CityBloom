@@ -77,11 +77,12 @@ describe('a room told by somebody else', () => {
 
   it('says which of its words nobody knows', () => {
     const { room, notes } = readRoom(
-      plain({ cut: true, pieces: [{ p: 'in_dragon', at: [0, 0, 0] }, { p: 'in_chair' }] }),
+      plain({ cut: true, floor: 'lava', pieces: [{ p: 'in_dragon', at: [0, 0, 0] }, { p: 'in_chair' }] }),
     );
     expect(room?.pieces).toEqual([]);
     expect(notes).toEqual([
       'a room has no "cut"',
+      'there is no floor "lava"',
       'piece 1: there is no in_dragon',
       'piece 2 (in_chair) is nowhere',
     ]);

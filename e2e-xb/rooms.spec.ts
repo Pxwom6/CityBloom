@@ -22,6 +22,7 @@ async function wanted(): Promise<string[]> {
     logLevel: 'error',
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     appType: 'custom',
+    optimizeDeps: { noDiscovery: true },
   });
   try {
     const m = (await server.ssrLoadModule('/tests/inside/browserEntry.ts')) as {

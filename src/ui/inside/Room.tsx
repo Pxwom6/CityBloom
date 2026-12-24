@@ -18,7 +18,7 @@ export function RoomScreen() {
   const game = useGame();
   const [, draw] = useReducer((n: number) => n + 1, 0);
   const root = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
   const free = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
@@ -46,6 +46,7 @@ export function RoomScreen() {
     const fit = () => {
       const all = el.getBoundingClientRect();
       const f = free.current!.getBoundingClientRect();
+      stage.bar = free.current!.previousElementSibling!.getBoundingClientRect().bottom - all.top;
       stage.place(all.width, all.height, {
         x: f.left - all.left,
         y: f.top - all.top,
@@ -114,7 +115,7 @@ export function RoomScreen() {
       data-side={side}
       data-touch={touch || undefined}
     >
-      <canvas ref={canvas} class="ins-canvas" data-testid="inside-canvas" />
+      <div ref={canvas} class="ins-canvas" data-testid="inside-canvas" />
       <div class="ins-over" ref={over} aria-hidden="true">
         {phase === 'open' &&
           stage.people.map((p) => (
@@ -220,6 +221,25 @@ export function RoomScreen() {
 
 /** Names over heads and the line somebody says, moved each frame; of two names in one place, the nearer shows. */
 function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement | null): void {
+  // What is said, over whoever says it, and kept on the screen…
+  let said: { x0: number; x1: number; y0: number; y1: number } | null = null;
+  const p = bubble && stage.said ? stage.over(stage.said.over) : null;
+  if (bubble && p) {
+    const { x, y, w, h } = stage.free;
+    const half = bubble.offsetWidth / 2 + 4;
+    const tall = bubble.offsetHeight;
+    const left = Math.min(x + w - half, Math.max(x + half, p[0]));
+    // (Under the buttons, where the room goes up between them.)
+    const top = Math.min(y + h - 8, Math.max(Math.max(y, stage.bar) + tall + 4, p[1] - 4));
+    bubble.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
+    bubble.style.setProperty(
+      '--tail',
+      `${Math.max(-half + 24, Math.min(half - 24, p[0] - left)).toFixed(1)}px`,
+    );
+    bubble.style.visibility = 'visible';
+    said = { x0: left - half, x1: left + half, y0: top - tall, y1: top };
+  }
+  // …and the names it leaves room for.
   if (over) {
     const put: [number, number][] = [];
     const tags = [...over.children] as HTMLElement[];
@@ -231,26 +251,12 @@ function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement 
       const hidden =
         !p ||
         el.dataset.who === talking ||
+        (said && p[0] > said.x0 - 18 && p[0] < said.x1 + 18 && p[1] > said.y0 && p[1] - 18 < said.y1) ||
         put.some(([x, y]) => Math.abs(x - p[0]) < 46 && Math.abs(y - p[1]) < 19);
       el.style.opacity = hidden ? '0' : '1';
       if (!p) continue;
       el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -100%)`;
       if (!hidden) put.push(p);
     }
-  }
-  if (bubble && stage.said) {
-    const p = stage.over(stage.said.over);
-    if (!p) return;
-    const { x, y, w, h } = stage.free;
-    const half = bubble.offsetWidth / 2 + 4;
-    const tall = bubble.offsetHeight;
-    const left = Math.min(x + w - half, Math.max(x + half, p[0]));
-    const top = Math.min(y + h - 8, Math.max(y + tall + 4, p[1] - 4));
-    bubble.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
-    bubble.style.setProperty(
-      '--tail',
-      `${Math.max(-half + 24, Math.min(half - 24, p[0] - left)).toFixed(1)}px`,
-    );
-    bubble.style.visibility = 'visible';
   }
 }

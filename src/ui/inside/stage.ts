@@ -46,7 +46,14 @@ export interface RoomState {
   hand: string | null;
   said: string | null;
   free: Rect;
-  view: { frames: number; calls: number; tris: number; ms: number; bytes: number };
+  view: {
+    frames: number;
+    calls: number;
+    tris: number;
+    ms: number;
+    bytes: number;
+    held: { geometries: number; textures: number } | null;
+  };
 }
 
 type Phase = 'coming' | 'open' | 'shut' | 'blind';
@@ -84,9 +91,10 @@ export class RoomStage {
   walker: Walker | null = null;
   private crowd: Crowd | null = null;
   private route: [number, number, number][] = [];
-  private canvas: HTMLCanvasElement | null = null;
   private size = { w: 0, h: 0 };
   free: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  /** Where the buttons along the top end. */
+  bar = 0;
   private raf = 0;
   private last = 0;
   private drawn = -Infinity;
@@ -168,17 +176,18 @@ export class RoomStage {
     );
   }
 
-  attach(canvas: HTMLCanvasElement): void {
-    this.canvas = canvas;
+  /** The rooms' picture goes into `frame`. */
+  attach(frame: HTMLElement): void {
     const { quality } = this.game.settings;
     const small = Math.min(window.innerWidth, window.innerHeight) < 600;
     try {
-      this.view = new RoomView(canvas, {
+      this.view = RoomView.borrow({
         pixelRatio: Math.min(quality === 'low' ? 1 : 2, window.devicePixelRatio || 1),
         shadows: quality !== 'low',
         shadowSize: small || quality === 'phone' ? 1024 : 1536,
       });
       this.view.calm = this.calm;
+      frame.append(this.view.canvas);
     } catch (e) {
       console.warn('A room can’t be drawn here', e);
       this.phase = 'blind';
@@ -190,13 +199,12 @@ export class RoomStage {
     this.raf = requestAnimationFrame((t) => this.frame(t));
   }
 
-  /** Out: the canvas and everything on the graphics chip go back. */
+  /** Out: everything on the graphics chip goes back. */
   leave(): void {
     this.asking++;
     cancelAnimationFrame(this.raf);
-    this.view?.dispose();
+    if (this.view) RoomView.giveBack(this.view);
     this.view = this.crowd = this.opened = null;
-    this.canvas = null;
     this.told.clear();
     this.to.left?.();
   }
@@ -500,11 +508,15 @@ export class RoomStage {
       hand: this.handWords,
       said: this.said?.text ?? null,
       free: this.free,
-      view: { ...(view?.stats ?? { frames: 0, calls: 0, tris: 0, ms: 0 }), bytes: view?.bytes() ?? 0 },
+      view: {
+        ...(view?.stats ?? { frames: 0, calls: 0, tris: 0, ms: 0 }),
+        bytes: view?.bytes() ?? 0,
+        held: view?.held() ?? null,
+      },
     };
   }
 
   get ready(): boolean {
-    return this.phase === 'open' && !!this.canvas;
+    return this.phase === 'open' && !!this.view;
   }
 }

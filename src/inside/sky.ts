@@ -74,13 +74,16 @@ export function lightAt(w: When): Light {
   const moonlight = scale(moon, 0.34 * night * (1 - dull * 0.7));
 
   const dayUp = mix(mix(hex(0xfff8ee), hex(0xffe2c4), gold), hex(0xdfe6ee), dull * 0.7);
-  const up = mix(scale(dayUp, 0.92), hex(0x5a6aa8), night * 0.94);
-  const down = mix(scale(mix(hex(0xf0ddc4), hex(0xf0c39a), gold), 0.74), hex(0x3b3a63), night * 0.94);
+  const up = mix(scale(dayUp, 0.92), hex(0x3f4c8c), night * 0.96);
+  const down = mix(scale(mix(hex(0xf0ddc4), hex(0xf0c39a), gold), 0.74), hex(0x2b2a50), night * 0.96);
   const key = mix(
     scale(mix([1, 0.965, 0.9], [1, 0.83, 0.64], gold), 1.0 - dull * 0.3),
-    [0.34, 0.4, 0.66],
+    [0.22, 0.27, 0.5],
     night,
   );
+
+  /** The quarter of an hour between the two, which is neither a paler day nor a brighter night. */
+  const dusk = 4 * night * day * 0.8 * (1 - dull * 0.6);
 
   const dayBack: [RGB, RGB] = [
     mix(hex(0xcfe6f2), hex(0xf6c9a4), gold),
@@ -89,14 +92,14 @@ export function lightAt(w: When): Light {
   const nightBack: [RGB, RGB] = [hex(0x171a38), hex(0x2c2c55)];
   const greyBack: [RGB, RGB] = [hex(0xc3ced8), hex(0xe4e4df)];
   const back: [RGB, RGB] = [
-    mix(mix(dayBack[0], greyBack[0], dull * 0.7), nightBack[0], night),
-    mix(mix(dayBack[1], greyBack[1], dull * 0.7), nightBack[1], night),
+    mix(mix(mix(dayBack[0], greyBack[0], dull * 0.7), nightBack[0], night), hex(0x5f5f9e), dusk),
+    mix(mix(mix(dayBack[1], greyBack[1], dull * 0.7), nightBack[1], night), hex(0xe3a596), dusk),
   ];
   const daySky: [RGB, RGB] = [hex(0x6db7ee), mix(hex(0xd3ecfa), hex(0xffbf86), gold)];
   const greySky: [RGB, RGB] = [hex(0x9fb0bf), hex(0xd3dade)];
   const sky: [RGB, RGB] = [
-    mix(mix(daySky[0], greySky[0], dull), hex(0x10163a), night),
-    mix(mix(daySky[1], greySky[1], dull), hex(0x2f3a73), night),
+    mix(mix(mix(daySky[0], greySky[0], dull), hex(0x10163a), night), hex(0x4c589f), dusk),
+    mix(mix(mix(daySky[1], greySky[1], dull), hex(0x2f3a73), night), hex(0xf0a78e), dusk),
   ];
   return {
     night,

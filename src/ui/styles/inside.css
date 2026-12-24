@@ -50,6 +50,11 @@
   cursor: grab;
   transition: opacity 0.28s ease;
 }
+.ins-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .ins-canvas:active {
   cursor: grabbing;
 }
@@ -306,6 +311,10 @@
 }
 /* A phone held sideways has room to spare beside the room, and none in front of it. */
 @media (max-height: 480px) and (min-width: 600px) {
+  /* (And the buttons are in its corners: the back wall comes up between them.) */
+  .ins-free {
+    margin-top: -34px;
+  }
   .ins[data-touch] .ins-how {
     flex-direction: column;
     align-items: stretch;

@@ -18,7 +18,7 @@ import {
   v,
   type P2,
 } from '../../../../inside/shapes';
-import { appears, flat, patch, shiny, squiggle, TAU } from './_highstreet';
+import { appears, blot, flat, patch, shiny, squiggle, TAU } from './_highstreet';
 
 /** Inside the typewriter: a writers' office, where you walk over the keys and the letter on the wall gets longer. */
 
@@ -612,6 +612,113 @@ export const letters = piece({
   },
 });
 
+/** Correcting fluid, all over the carpet. It isn't a stain; it's a correction. */
+export const fluid = piece({
+  id: 'in_c122_fluid',
+  name: 'Spilt correcting fluid',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { s: size('How big', 1, 0.6, 1.8, 0.05), steps: count('Footprints', 7, 0, 14) },
+  build(o, m) {
+    const { s } = o;
+    m.part(
+      'snow',
+      (t) => {
+        patch(t, blot(0.62 * s, -0.75 * s, 0, 3, 22, 0.7), 0.012);
+        patch(t, blot(0.17 * s, -1.5 * s, 0.35 * s, 1, 12), 0.011);
+      },
+      { gloss: 1, casts: false },
+    );
+    // Whoever it was went off to sit down.
+    m.part(
+      'snow',
+      (t) => {
+        for (let i = 0; i < o.steps; i++) {
+          const [x, z] = [0.05 + i * 0.27, 0.62 + (i % 2) * 0.24 + i * 0.02];
+          const k = 1 - i * 0.055;
+          patch(t, blot(0.1 * k, x, z, 0, 9, 0.55), 0.01);
+          patch(t, blot(0.055 * k, x - 0.16, z, 0, 7, 0.8), 0.01);
+        }
+      },
+      { gloss: 0.6, casts: false },
+    );
+    m.toy(
+      {
+        name: 'correcting fluid',
+        kind: 'once',
+        secs: 2.2,
+        sound: 'glug',
+        says: [
+          'It’s not a stain. It’s a correction.',
+          'Mind the white bit. There used to be a rug there.',
+          'We only spilt it once. We’ve corrected it since. That’s the problem.',
+        ],
+      },
+      () => {
+        m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 0.02, 0], by: 0.22, every: 0.7 }, () =>
+          m.at({ at: [-0.32 * s, 0.31 * s, 0], tip: 90, scale: s }, () => {
+            m.part(
+              'navy',
+              (t) =>
+                lathe(
+                  t,
+                  [
+                    p(0, -0.95),
+                    p(0.27, -0.95),
+                    p(0.3, -0.9),
+                    p(0.3, -0.3),
+                    p(0.25, -0.18),
+                    p(0.14, -0.1),
+                    p(0.13, 0),
+                  ],
+                  14,
+                ),
+              { gloss: 0.9 },
+            );
+            m.part(
+              'snow',
+              (t) => {
+                lathe(t, [p(0.304, -0.82), p(0.304, -0.42)], 14);
+                lathe(t, [p(0.1, 0.004), p(0, 0.004)], 12);
+              },
+              { gloss: 0.4 },
+            );
+            m.part(
+              'tomato',
+              (t) => {
+                for (const z of [-1, 1]) board(t, heart(0.13, 0, -0.64), z * 0.31 - 0.005, 0.01);
+              },
+              flat,
+            );
+          }),
+        );
+        for (let i = 0; i < 2; i++)
+          m.move({ k: 'bob', way: [0, 0.06, 0], every: 0.8 + i * 0.3 }, () =>
+            m.part(
+              'snow',
+              (t) => ball(t, (-0.6 - i * 0.35) * s, 0.0, (i ? 0.14 : -0.12) * s, 0.07 * s, 0.7, 9, 5),
+              { gloss: 1 },
+            ),
+          );
+      },
+    );
+    // Its lid, and the brush in it, where they rolled.
+    m.at({ at: [-0.35 * s, 0.14 * s, -0.62 * s], deg: 28, tip: 90, scale: s }, () => {
+      m.part('ink', (t) => lathe(t, [p(0, -0.3), p(0.13, -0.3), p(0.14, -0.27), p(0.14, 0), p(0, 0)], 13), {
+        gloss: 0.7,
+      });
+      m.part('chrome', (t) => pipe(t, [v(0, 0, 0), v(0, 0.36, 0)], 0.022, 5), shiny);
+      m.part(
+        'snow',
+        (t) => pipe(t, [v(0, 0.34, 0), v(0, 0.44, 0), v(0, 0.52, 0)], [0.035, 0.045, 0.008], 7),
+        { gloss: 0.8 },
+      );
+    });
+    m.solid(-0.35 * s, 0.68 * s, -0.3 * s, 0.3 * s, 0.7);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C122',
@@ -659,7 +766,7 @@ const room: RoomRecipe = {
     },
     { p: 'in_book_pile', at: [4.7, 0, 2.7] },
     { p: 'in_armchair', at: [2.1, 0, -2.35], deg: 200, o: { skin: 'tomato', pillow: 'sunflower' } },
-    { p: 'in_giant', at: [0.1, 0, -2.75], deg: 78, o: { of: 'pencils', s: 5, i: 1 } },
+    { p: 'in_c122_fluid', at: [0.35, 0, -2.75], deg: 0, o: { s: 0.95 } },
     { p: 'in_pendant', at: [3.6, 0, 0.4], o: { kind: 'cone', drop: 1, skin: 'sunflower' } },
     { p: 'in_pendant', at: [0, 0, -0.4], o: { kind: 'cone', drop: 0.6, skin: 'sunflower', power: 1.2 } },
     { p: 'in_pendant', at: [-3.6, 0, 0], o: { kind: 'cone', drop: 1, skin: 'sunflower' } },

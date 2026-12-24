@@ -1,3 +1,4 @@
+import { pick, piece, size, skin } from '../../../../inside/furniture';
 import type { Motion, RoomMaker } from '../../../../inside/maker';
 import { wallsOf } from '../../../../inside/plan';
 import {
@@ -21,7 +22,7 @@ import {
 
 /**
  * What the terraces' and the walk-up flats' rooms share: cloth and rope, washing, leaves, bedding for beds that aren't
- * beds, birds and the animals who have moved in. Only helpers: each flat's own things are in its own file.
+ * beds, birds and the animals who have moved in, and the lamp on the wall. Each flat's own things are in its own file.
  */
 
 export const shiny = { gloss: 1 } as const;
@@ -721,3 +722,88 @@ export function castors(m: RoomMaker, w: number, d: number, z = 0, r = 0.055): v
     shiny,
   );
 }
+
+/** A duckling on its feet (or afloat), about 0.3 high, facing −z, and what it has on its head. */
+export function duckling(m: RoomMaker, c = 'sunflower', s = 1, hat?: () => void): void {
+  m.at({ scale: s }, () => {
+    m.part(
+      c,
+      (t) => {
+        ball(t, 0, 0.1, 0.03, 0.13, 0.78, 10, 5);
+        ball(t, 0, 0.25, -0.06, 0.09, 1, 10, 6);
+        pipe(t, [v(0, 0.13, 0.13), v(0, 0.2, 0.2)], [0.05, 0.012], 5);
+      },
+      satin,
+    );
+    m.part('marigold', (t) => pipe(t, [v(0, 0.24, -0.13), v(0, 0.23, -0.2)], [0.036, 0.024], 7), satin);
+    eyes(m, 0, 0.275, -0.14, 0.038, 0.014, false);
+    hat?.();
+  });
+}
+
+/** Both sides of one flat piece of paper (or card) with these corners. */
+export function sheet(t: Tris, q: readonly V3[]): void {
+  const [a, b, c] = [q[0]!, q[1]!, q[2]!];
+  const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const [wx, wy, wz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n: V3 = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx];
+  const l = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) || 1;
+  facing(t, q, n);
+  facing(
+    t,
+    q.map((k) => [k[0] - (n[0] * 0.006) / l, k[1] - (n[1] * 0.006) / l, k[2] - (n[2] * 0.006) / l] as V3),
+    [-n[0], -n[1], -n[2]],
+  );
+}
+
+/** A lamp on the wall, out of the way of whoever is looking in: a shade, a globe, or candles that never burn down. */
+export const sconce = piece({
+  id: 'in_terrace_sconce',
+  name: 'Wall lamp',
+  shelf: 'lights',
+  zero: 'wall',
+  params: {
+    kind: pick('Kind', ['shade', 'globe', 'candles'], 'shade'),
+    skin: skin('cream', 'Shade'),
+    arm: skin('brass', 'Arm'),
+    power: size('How bright', 1.1, 0.3, 2, 0.1),
+  },
+  build(o, m) {
+    m.part(
+      o.arm,
+      (t) => {
+        const q: P2[] = Array.from({ length: 12 }, (_, i) =>
+          p(cos((i * TAU) / 12) * 0.07, sin((i * TAU) / 12) * 0.1),
+        );
+        board(t, q, -0.03, 0.03, 0.01);
+        const arms = o.kind === 'candles' ? [-0.13, 0.13] : [0];
+        for (const x of arms) {
+          pipe(t, bend([0, -0.02, -0.02], [x, -0.12, -0.1], [x, 0, -0.17], 5), 0.016, 5);
+          drum(t, x, -0.17, 0, 0.03, 0.045, 9, 0.008);
+        }
+      },
+      shiny,
+    );
+    lamp(m, { name: 'wall lamp', at: [0, 0.05, -0.45], c: 'flame', power: o.power, reach: 4.6 }, () => {
+      if (o.kind === 'candles') {
+        m.part(
+          'ivory',
+          (t) => {
+            for (const x of [-0.13, 0.13]) rod(t, v(x, 0.03, -0.17), v(x, 0.17, -0.17), 0.024, 7);
+          },
+          satin,
+        );
+        for (const x of [-0.13, 0.13])
+          m.move({ k: 'flicker', at: [x, 0.17, -0.17], by: 0.14, rate: 5 }, () =>
+            m.part('flame', (t) => lathe(t, [p(0, 0.17), p(0.026, 0.2), p(0, 0.28)], 7, x, -0.17), lit),
+          );
+      } else if (o.kind === 'globe')
+        m.part(o.skin, (t) => ball(t, 0, 0.12, -0.17, 0.11, 1, 12, 7), { glow: 0.95, casts: false });
+      else
+        m.part(o.skin, (t) => lathe(t, [p(0.14, 0.04), p(0.085, 0.24), p(0, 0.24)], 13, 0, -0.17), {
+          glow: 0.75,
+          casts: false,
+        });
+    });
+  },
+});

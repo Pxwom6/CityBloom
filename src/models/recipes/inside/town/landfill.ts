@@ -163,7 +163,7 @@ export const tellies = piece({
               );
           });
         }
-        m.lamp([0, 1.2 * k, -1.2], 'neonblue', 0.9, 4);
+        m.lamp([0, 1.2 * k, -0.4], 'neonblue', 1.2, 4.5);
       },
     );
     // The one with a fish in.

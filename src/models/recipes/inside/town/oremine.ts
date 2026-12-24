@@ -243,7 +243,7 @@ export const roundabout = piece({
             m.part(c, (t) => gem(t, r * k, l * k), { glow: 0.6, crease: 0, gloss: 1 }),
           );
       });
-      m.lamp([x, gy + 0.25, z - 0.6], c, 0.5, 2.6);
+      m.lamp([x, gy + 0.2, z], c, 0.7, 2.8);
       m.toy(
         {
           name: `${name} crystal`,
@@ -276,7 +276,7 @@ export const roundabout = piece({
               lit,
             ),
           );
-          m.lamp([x, gy + 0.25, z - 0.6], c, 0.6, 3);
+          m.lamp([x, gy + 0.2, z], c, 0.9, 3.4);
         },
       );
     }
@@ -456,7 +456,7 @@ export const crystals = piece({
         m.part(o.c, (t) => gem(t, 0.1 * k, (0.75 - i * 0.05) * k), { glow: 0.6, gloss: 1, crease: 0 }),
       );
     }
-    m.lamp([0, 0.6 * k, -0.6 * k], o.c, 0.6 * k, 3);
+    m.lamp([0, 0.5 * k, 0], o.c, 0.8 * k, 3.2);
     m.toy({ name: 'crystal', kind: 'once', secs: 1.8, sound: 'chime', note: o.note, says: [] }, () => {
       m.at({ at: [0, 0.2 * k, 0], tip: -3 }, () =>
         m.part(o.c, (t) => gem(t, 0.16 * k, 1.25 * k), { glow: 0.8, gloss: 1, crease: 0 }),
@@ -480,7 +480,7 @@ export const crystals = piece({
           lit,
         ),
       );
-      m.lamp([0, 0.8 * k, -0.4 * k], o.c, 0.8 * k, 3.4);
+      m.lamp([0, 0.8 * k, 0], o.c, 1 * k, 3.6);
     });
   },
 });

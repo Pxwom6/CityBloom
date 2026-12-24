@@ -138,7 +138,7 @@ export const sun = piece({
           },
           { casts: false, glow: 0.3 },
         );
-        m.lamp([0, y, -r * 1.2], 'bulb', 1.6, 7);
+        m.lamp([0, y, 0], 'bulb', 2, 7);
       },
     );
   },
@@ -189,7 +189,7 @@ export const patch = piece({
               ),
             { glow: 0.95, casts: false, crease: 0 },
           );
-          m.lamp([R, 0.9, 0], 'neonyellow', 0.9, 2.6);
+          m.lamp([R, 0.05, 0], 'neonyellow', 0.9, 2.6);
           // Gladys got there first.
           m.at({ at: [R, 0.03, 0.02], deg: 20, scale: 1.45 }, () => {
             m.part(
@@ -409,7 +409,7 @@ export const jars = piece({
             },
             { glow: 1, casts: false },
           );
-          m.lamp([0, y + 0.1, -0.7], 'neonyellow', 0.45, 2.2);
+          m.lamp([0, y + 0.1, -0.15], 'neonyellow', 0.6, 2.4);
         },
       );
       m.part(
@@ -557,7 +557,7 @@ export const thermos = piece({
                 lit,
               ),
           );
-        m.lamp([0, h * 1.05, -0.4], 'neonyellow', 1.4, 4);
+        m.lamp([0, h * 0.9, 0], 'neonyellow', 1.6, 4.5);
       },
     );
   },

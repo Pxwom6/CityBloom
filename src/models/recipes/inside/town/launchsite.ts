@@ -267,7 +267,7 @@ export const view = piece({
       },
       half,
     );
-    m.lamp([0, y0 + h * 0.5, -1.2], 'pool', 1.1, 5);
+    m.lamp([0, y0 + h * 0.5, 0], 'pool', 1.6, 6);
     m.solid(-w * 0.43, w * 0.43, -0.3, 0, y0 + 0.1);
   },
 });

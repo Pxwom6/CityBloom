@@ -542,7 +542,7 @@ export const moon = piece({
           },
           { glow: 0.9, casts: false, crease: 0 },
         );
-        m.lamp([0, 0, -0.5], 'neonyellow', 0.4, 2);
+        m.lamp([0, 0, 0], 'neonyellow', 0.6, 2.4);
       },
     );
     m.part(

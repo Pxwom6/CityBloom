@@ -3,7 +3,7 @@ import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { ball, bend, board, cos, drum, facing, lathe, p, pipe, sin, v } from '../../../../inside/shapes';
 import { speck } from '../../../../inside/shell';
-import { TAU, bx, canary, clipboard, egg, flat, half, lit, plate, rod, shiny, warp } from './_town';
+import { TAU, bx, canary, clipboard, egg, flat, half, plate, rod, shiny, warp } from './_town';
 
 /** The coal station: inside the sooty old giant, who is only grumpy before breakfast. */
 
@@ -38,6 +38,9 @@ function lump(t: number[], x: number, y: number, z: number, r: number, i: number
 }
 
 /** The giant's tummy: a round furnace with a riveted door, two dials for a brow and a good fire down. */
+/** Flames: their own colour, not white hot. */
+const burning = { glow: 0.5, casts: false };
+
 export const furnace = piece({
   id: 'in_coal_furnace',
   name: 'The giant’s tummy',
@@ -130,7 +133,7 @@ export const furnace = piece({
               z,
               0.02,
             ),
-          lit,
+          burning,
         ),
       );
     for (const [x, h, w, c, dz, rate] of [
@@ -150,7 +153,8 @@ export const furnace = piece({
       },
       half,
     );
-    m.lamp([0, y - 0.1, front - 0.9], 'flame', 2, 6);
+    // (The light stands behind the flames: in front, it would bleach them.)
+    m.lamp([0, y - 0.1, front + 0.06], 'flame', 2.4, 6.5);
     m.toy(
       {
         name: 'tummy',
@@ -185,7 +189,7 @@ export const furnace = piece({
                   front - 0.2,
                   0.02,
                 ),
-              lit,
+              burning,
             ),
           );
         // Two dials for eyes, that open wide.
@@ -198,7 +202,7 @@ export const furnace = piece({
                 casts: false,
               }),
           );
-        m.lamp([0, y, front - 1.2], 'marigold', 1.4, 5);
+        m.lamp([0, y, front + 0.06], 'marigold', 2, 6);
       },
     );
     for (const s of [-1, 1]) {

@@ -65,7 +65,7 @@ export const pool = piece({
         ],
       },
       () => {
-        m.part('neonblue', (t) => disc(t, 0, 0.36, 0, r * 0.98, 32), { glow: 0.8, casts: false, crease: 0 });
+        m.part('neonblue', (t) => disc(t, 0, 0.36, 0, r * 0.98, 32), { glow: 0.6, casts: false, crease: 0 });
         // The rods, standing about on the bottom like candles on a cake.
         m.part('snow', (t) => around(9, r * 0.5, (x, z) => drum(t, x, z, 0.362, 0.372, 0.1, 12, 0)), {
           glow: 1,
@@ -92,7 +92,7 @@ export const pool = piece({
                 { clear: true, glow: 0.4 },
               ),
           );
-        m.lamp([0, 0.9, 0], 'neonblue', 1.5, 5.5);
+        m.lamp([0, 0.3, 0], 'neonblue', 2, 5.5);
       },
     );
     m.part('sky', (t) => disc(t, 0, 0.34, 0, r * 0.98, 32), { gloss: 1, casts: false, crease: 0 });
@@ -600,7 +600,7 @@ const room: RoomRecipe = {
   paper: 'half',
   paint: {
     floor: 'snow',
-    floor2: 'mist',
+    floor2: 'sky',
     wall: 'mint',
     wall2: 'teal',
     trim: 'snow',

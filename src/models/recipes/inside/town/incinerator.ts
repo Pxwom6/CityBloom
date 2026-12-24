@@ -358,7 +358,7 @@ export const mouth = piece({
             m.part('marigold', (t) => plate(t, s * w * 0.24, 1.62, -0.74, 0.17, 0.04, 16), { glow: 0.7 });
             m.part('ink', (t) => plate(t, s * w * 0.24 + 0.03, 1.6, -0.78, 0.07, 0.02, 12), shiny);
           });
-        m.lamp([0, 0.8, -1.4], 'flame', 1.2, 4);
+        m.lamp([0, 0.8, -0.2], 'flame', 1.6, 5);
       },
     );
     m.part(

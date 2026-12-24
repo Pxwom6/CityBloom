@@ -96,7 +96,7 @@ export const clock = piece({
       },
     );
     m.part('brass', (t) => plate(t, 0, 0, -0.1, r * 0.09, 0.06, 14), shiny);
-    m.lamp([0, 0, -0.6], 'bulb', 0.7, 3.6);
+    m.lamp([0, 0, 0.02], 'bulb', 0.9, 4);
   },
 });
 

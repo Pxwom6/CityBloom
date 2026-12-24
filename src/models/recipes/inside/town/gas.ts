@@ -69,7 +69,7 @@ export const hob = piece({
                   z + fz + sin(a) * 0.03,
                 ),
               ),
-            { glow: 0.95, casts: false },
+            { glow: 0.6, casts: false },
           );
           m.part(
             'ice',
@@ -86,7 +86,7 @@ export const hob = piece({
             lit,
           );
         });
-        m.lamp([x, h + 0.5, z], 'neonblue', 0.55, 3);
+        m.lamp([x, h + 0.16, z], 'neonblue', 0.7, 3);
         // Its knob, on the front, that points at what it is doing.
         const kx = x * 1.5 - (i > 1 ? Math.sign(x) * 0.55 : 0) - (i < 2 ? -Math.sign(x) * 0.18 : 0);
         m.move({ k: 'open', axis: [0, 0, 1], at: [kx, 0.42, 0], by: 1.57 }, () => {
@@ -736,7 +736,7 @@ export const globes = piece({
               { glow: 0.55, casts: false },
             ),
           );
-          m.lamp([x, y, -r * 1.3], 'neonblue', 0.4, 2.4);
+          m.lamp([x, y, 0], 'neonblue', 0.6, 2.6);
         },
       );
       m.part('ice', (t) => ball(t, x, y, 0, r, 1, 18, 10), { clear: true, gloss: 1 });

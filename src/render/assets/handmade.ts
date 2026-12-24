@@ -457,6 +457,38 @@ export function appearance(
     .join('|');
 }
 
+/** What reaches further than this from its axle (m) turns on the skyline too. */
+const SKY_TURNS = 5.25;
+const skyTurnsOf = new WeakMap<BakedModel, boolean[]>();
+
+/**
+ * Which of a model's turns are big enough to be seen from the skyline's distance: a great wheel, a turbine, and a
+ * clock's hands, that must not tell another time from there. A flag or a saw is a few points high by then, and with
+ * them nearly every block of the city would be drawn as one where something turns.
+ */
+function skyTurns(model: BakedModel): boolean[] {
+  let told = skyTurnsOf.get(model);
+  if (told || !model.turns) return told ?? [];
+  const reach = model.turns.map(() => 0);
+  model.triTurn!.forEach((n, t) => {
+    if (!n || !(model.triFlags[t]! & TRI_SKY)) return;
+    const { at, axis } = model.turns![n - 1]!;
+    for (let k = 0; k < 3; k++) {
+      const i = model.index[t * 3 + k]! * 3;
+      const d = at.map((v, c) => model.positions[i + c]! - v);
+      const along = d[0]! * axis[0] + d[1]! * axis[1] + d[2]! * axis[2];
+      const r = Math.sqrt(Math.max(0, d[0]! ** 2 + d[1]! ** 2 + d[2]! ** 2 - along ** 2));
+      reach[n - 1] = Math.max(reach[n - 1]!, r);
+    }
+  });
+  told = [];
+  // (What carries another comes before it.)
+  for (const [i, t] of model.turns.entries())
+    told.push(t.by === 'hour' || reach[i]! > SKY_TURNS || (!!t.on && told[t.on - 1]!));
+  skyTurnsOf.set(model, told);
+  return told;
+}
+
 /** Emit one level of detail of a model's copies into a soup. */
 function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, out: Soup): void {
   const P = model.positions;
@@ -465,6 +497,7 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
   const building = o.reveal !== undefined;
   const cut = building ? model.h * o.reveal! : Infinity;
   const v = new Float64Array(9);
+  const told = level === TRI_SKY ? skyTurns(model) : [];
   for (const c of copies) {
     const sx = (c.mirror ? -c.scale : c.scale) * (c.turn ? -1 : 1);
     const sz = c.turn ? -c.scale : c.scale;
@@ -519,7 +552,7 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       out.casting = u === 0 && !(f & TRI_GROUND) && (level !== TRI_NEAR || (f & TRI_FAR) !== 0);
       // (Nothing turns on a building site.)
       const turning = building ? 0 : (model.triTurn?.[t] ?? 0);
-      out.turning = turning && c.turn0 + turning;
+      out.turning = turning && (level !== TRI_SKY || told![turning - 1]) ? c.turn0 + turning : 0;
       const rim = model.triRim?.[t];
       if (rim) {
         const [of, tx, tz, along, up, half, tall, outer, inner] = model.rims![rim - 1] as [

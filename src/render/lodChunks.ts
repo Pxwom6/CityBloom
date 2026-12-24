@@ -372,7 +372,7 @@ export class LodChunks {
               : l === FAR
                 ? dMin > range.nearEnd && dMax < range.skyStart
                 : l === SKY && dMin > range.skyEnd);
-          const wear = c.rows ? this.materials.turning! : this.materials;
+          const wear = c.rows && !this.asStill ? this.materials.turning! : this.materials;
           c.mesh.material = wear.colour[whole ? PLAIN : l]!;
           c.mesh.customDepthMaterial = wear.depth[whole ? PLAIN : l];
         }
@@ -389,6 +389,9 @@ export class LodChunks {
         c.at = -Infinity;
       }
   }
+
+  /** Dev: what turns stands as it was made, to see what turning costs (test API `turnsCost`). */
+  asStill = false;
 
   /** Meshes on show with something in them that turns, of all on show (debugging and tests). */
   turning(): [turning: number, all: number] {

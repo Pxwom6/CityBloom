@@ -174,7 +174,21 @@ describe('a building that turns', () => {
     }
   });
 
-  it('gives each of its copies rows of its own, near and far; from the skyline too', async () => {
+  it('goes on turning on the skyline if it is big or tells the time, and not for a flag', async () => {
+    const o = { seed: 0, lit: 0.5, mirror: true, base: PALETTES.grass };
+    const sky = async (id: string): Promise<Set<string>> => {
+      const m = await design(id);
+      const look = buildHandModel(m, { ...o, W: m.w, D: m.d }).sky!;
+      return new Set([...(look.turning ?? [])].flatMap((t) => (t ? [m.turns![t - 1]!.by] : [])));
+    };
+    expect(await sky('wheel')).toEqual(new Set(['power']));
+    expect(await sky('wind')).toEqual(new Set(['wind']));
+    expect(await sky('clocktower')).toEqual(new Set(['hour']));
+    expect(await sky('works')).toEqual(new Set());
+    expect(await sky('I103-5')).toEqual(new Set());
+  });
+
+  it('gives each of its copies rows of its own, near and far', async () => {
     const m = await design('R003');
     const look = buildHandModel(m, { W: m.w, D: m.d, seed: 0, lit: 0.5, mirror: true, base: PALETTES.grass });
     expect(look.turns!.length).toBe(m.turns!.length);

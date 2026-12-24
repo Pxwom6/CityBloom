@@ -33,8 +33,10 @@ import {
   rod,
   plate,
   mat,
+  patch,
   chip,
   smile,
+  disc,
   eyes,
   folk,
   facing2,
@@ -917,6 +919,87 @@ export const label = piece({
   },
 });
 
+/** Where the big case has been: stickers, as big as rugs, and one that has been half scraped off. */
+export const stickers = piece({
+  id: 'in_i213_2_stickers',
+  name: 'Sticker from somewhere',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'none',
+  params: {
+    of: pick('Where', ['mountain', 'island', 'duck'], 'mountain'),
+    r: size('How big', 0.95, 0.5, 1.6, 0.05),
+  },
+  build(o, m) {
+    const r = o.r;
+    // (Flat on the floor, seen from the front: up in the picture is towards the back.)
+    const on = (c: string, y: number, q: readonly P2[]) =>
+      m.part(
+        c,
+        (t) =>
+          patch(
+            t,
+            q.map(([a, b]) => p(a * r, b * r)),
+            y,
+          ),
+        { ...flat, gloss: 0.8 },
+      );
+    const arc = (k: number, from: number, to: number): P2[] =>
+      Array.from({ length: 13 }, (_, i) =>
+        p(cos(from + ((to - from) * i) / 12) * k, sin(from + ((to - from) * i) / 12) * k),
+      );
+    const [edge, sky] =
+      o.of === 'mountain'
+        ? ['sunflower', 'pool']
+        : o.of === 'island'
+          ? ['tomato', 'honey']
+          : ['plum', 'mintice'];
+    m.part('snow', (t) => disc(t, 0, 0.012, 0, r * 1.06, 30), flat);
+    m.part(edge, (t) => disc(t, 0, 0.026, 0, r, 30), { ...flat, gloss: 0.8 });
+    m.part(sky, (t) => disc(t, 0, 0.04, 0, r * 0.82, 30), { ...flat, gloss: 0.8 });
+    if (o.of === 'mountain') {
+      on('dusk', 0.054, [
+        p(-0.66, -0.42),
+        p(0.66, -0.42),
+        p(0.42, 0.02),
+        p(0.26, -0.1),
+        p(-0.08, 0.56),
+        p(-0.44, 0.04),
+      ]);
+      on('paper', 0.068, [
+        p(-0.08, 0.56),
+        p(0.08, 0.24),
+        p(-0.02, 0.3),
+        p(-0.1, 0.2),
+        p(-0.17, 0.3),
+        p(-0.26, 0.3),
+      ]);
+      on('leaf', 0.068, [...arc(0.8, 3.7, 5.72)]);
+    } else if (o.of === 'island') {
+      on('blue', 0.054, [...arc(0.8, 3.45, 5.97)]);
+      on(
+        'birch',
+        0.068,
+        [...arc(0.4, 0, 3.14)].map(([a, b]) => p(a, b * 0.45 - 0.3)),
+      );
+      on('walnut', 0.082, [p(-0.02, -0.16), p(0.06, -0.16), p(0.14, 0.24), p(0.08, 0.26)]);
+      for (const a of [0.2, 1.1, 2.1, 3.0])
+        on('leaf', 0.096, [
+          p(0.1, 0.26),
+          p(0.1 + cos(a) * 0.2 - sin(a) * 0.07, 0.28 + sin(a) * 0.2 + cos(a) * 0.07),
+          p(0.1 + cos(a) * 0.42, 0.22 + sin(a) * 0.36),
+          p(0.1 + cos(a) * 0.2 + sin(a) * 0.07, 0.24 + sin(a) * 0.2 - cos(a) * 0.05),
+        ]);
+    } else {
+      on('sunflower', 0.054, round(18, 0.36, 0.08, -0.14, 0.7));
+      on('sunflower', 0.054, round(16, 0.2, -0.2, 0.2));
+      on('marigold', 0.068, [p(-0.36, 0.26), p(-0.58, 0.18), p(-0.36, 0.12)]);
+      on('ink', 0.068, round(9, 0.035, -0.24, 0.25));
+      on('pool', 0.068, [...arc(0.8, 3.85, 5.57)]);
+    }
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'I213-2',
@@ -994,6 +1077,10 @@ const room: RoomRecipe = {
     { p: 'in_i213_2_label', at: [3.1, 0, 0.5], o: { drop: 0.35, skin: 'sunflower' } },
     { p: 'in_i213_2_label', at: [-0.4, 0, 0.7], o: { drop: 0.35, skin: 'tomato' } },
     { p: 'in_i213_2_label', at: [-3.7, 0, 0.3], o: { drop: 0.45, skin: 'pool' } },
+    { p: 'in_i213_2_stickers', at: [0.6, 0, -0.35], deg: -10, o: { of: 'mountain', r: 1.0 } },
+    { p: 'in_i213_2_stickers', at: [-2.4, 0, -1.9], deg: 14, o: { of: 'island', r: 0.95 } },
+    { p: 'in_i213_2_stickers', at: [3.9, 0, -2.75], deg: 18, o: { of: 'duck', r: 0.7 } },
+    { p: 'in_i213_2_label', at: [-0.9, 0, -2.0], o: { drop: 0.3, skin: 'leaf', power: 1.7 } },
     { p: 'in_doormat', at: [1.6, 0, -3.45], o: { w: 1.4 } },
   ],
 };

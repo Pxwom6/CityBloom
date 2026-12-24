@@ -221,10 +221,10 @@ Triangles close up, from afar and on the skyline (`PARK_BUDGETS` in `src/data/pa
 | The Hungry Caterpillar, 170 m | 6,103 | 2,039 | 290 |
 | Grandad's Dipper, 505 m | 18,854 | 4,588 | 579 |
 | The Mighty Noodle, 634 m | 16,719 | 4,941 | 736 |
-| A train of five cars with ten people | 2,400 to 3,700 | 960 | none |
+| A train of five cars with ten people | 2,500 to 4,300 | 700 | none |
 
 Rides and coasters are drawn as the city's buildings are, many to a call, so they add triangles and hardly any calls. A train
-is one mesh for its cars, people and arms, and one for its lamps; far away its cars are a third as many triangles.
+is one mesh for its cars, people and arms, and one for its lamps; far away it is a quarter as many triangles.
 
 **A whole park** (three coasters, eight rides, three stalls, gate, queues, benches) against the same field without it:
 

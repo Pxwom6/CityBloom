@@ -4,7 +4,7 @@ import type { Colour } from '../kit/colours';
 import { kitFile } from '../kit/design';
 import { nearer } from '../kit/drawing';
 import { box, loft, type Tris, type V3 } from '../kit/geometry';
-import { folk, outward, rod, SHIRTS, solid, star, unit, type Folk } from '../kit/parkToys';
+import { folk, gem, outward, rod, shard, SHIRTS, solid, star, unit, type Folk } from '../kit/parkToys';
 import { Maker } from '../kit/piece';
 import { finish, type Recipe } from '../kit/recipe';
 import { atan2, cos, hypot } from '../maths';
@@ -334,28 +334,6 @@ function station(m: Maker, track: Track, people: boolean): void {
       };
     }),
   );
-}
-
-/** A lamp's glass: eight sides close up, four from afar. */
-function gem(t: Tris, [x, y, z]: V3, r: number): void {
-  loft(t, [
-    [[x, y - r, z]],
-    [
-      [x + r, y, z],
-      [x, y, z - r],
-      [x - r, y, z],
-      [x, y, z + r],
-    ],
-    [[x, y + r, z]],
-  ]);
-}
-function shard(t: Tris, [x, y, z]: V3, r: number): void {
-  const foot: V3[] = [
-    [x + r, y - r * 0.6, z],
-    [x - r * 0.6, y - r * 0.6, z + r],
-    [x - r * 0.6, y - r * 0.6, z - r],
-  ];
-  solid(t, [foot, [[x, y + r, z]]], [0, -1, 0], null);
 }
 
 /** Every part of a coaster. */

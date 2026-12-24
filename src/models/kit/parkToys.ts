@@ -143,21 +143,38 @@ export function ball(t: Tris, [x, y, z]: V3, r: number, n = 6, tall = r): void {
   );
 }
 
-/** Lamps: small bright studs, lit all night. */
+/** A lamp's glass: eight sides close up, four from afar. */
+export function gem(t: Tris, [x, y, z]: V3, r: number): void {
+  loft(t, [
+    [[x, y - r, z]],
+    [
+      [x + r, y, z],
+      [x, y, z - r],
+      [x - r, y, z],
+      [x, y, z + r],
+    ],
+    [[x, y + r, z]],
+  ]);
+}
+export function shard(t: Tris, [x, y, z]: V3, r: number): void {
+  const foot: V3[] = [
+    [x + r, y - r * 0.6, z],
+    [x - r * 0.6, y - r * 0.6, z + r],
+    [x - r * 0.6, y - r * 0.6, z - r],
+  ];
+  solid(t, [foot, [[x, y + r, z]]], [0, -1, 0], null);
+}
+
+/** Lamps: small bright studs, lit all night; from afar every other one, and larger, or a fair would go dark. */
 export function bulbs(m: Maker, at: readonly V3[], r = 0.12): void {
-  nearer(m, 'bulb', 'light', (t) => {
-    for (const [x, y, z] of at)
-      loft(t, [
-        [[x, y - r, z]],
-        [
-          [x + r, y, z],
-          [x, y, z - r],
-          [x - r, y, z],
-          [x, y, z + r],
-        ],
-        [[x, y + r, z]],
-      ]);
-  });
+  drawn(
+    m,
+    'bulb',
+    'light',
+    (t) => at.forEach((p) => gem(t, p, r)),
+    (t) => at.forEach((p, i) => i % 2 || shard(t, p, r * 2.4)),
+    null,
+  );
 }
 
 /** A pennant on a short pole that flies whichever way the wind blows. */

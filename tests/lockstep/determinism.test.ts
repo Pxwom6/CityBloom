@@ -2,6 +2,7 @@ import { lifeReady } from '../../src/data/cityLife';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../../src/client/saves';
+import { PAINTS } from '../../src/data/paints';
 import { SCENARIO } from '../../src/data/scenarios';
 import { THROTTLES } from './atomSection';
 import { runDeterminism, type DeterminismResult } from './determinism';
@@ -54,6 +55,20 @@ describe('the cross-browser determinism script', () => {
     expect(loaded).toBe(kept);
   });
 
+  // Paints: undone, the first leaves nothing behind; a removed district comes back in its own; the save loads to the
+  // same city; and the colours are the ones written down here, in every browser.
+  it('the paints section paints a city and its districts, and every engine gives the same colours', () => {
+    const [bare, worn, removed, back, saves, sums] = run().paints;
+    expect(bare).toBe('true');
+    expect(worn).toBe('seaside Harbour:neon Old End:built');
+    expect(removed).toBe('seaside Old End:built');
+    expect(back!.split(' ').sort().join(' ')).toBe('End:- Harbour:neon Old seaside');
+    const [loaded, kept] = saves!.split(' ');
+    expect(loaded).toBe(kept);
+    // (The browsers' are held to these by the cross-browser test.)
+    expect(new Set(Object.values(JSON.parse(sums!) as object)).size).toBe(PAINTS.length);
+  });
+
   // City Life: a choice taken back leaves the city as it was, a beach undone leaves none, and the save
   // with both in it loads to the same city a month on.
   it('the life section keeps festivals and a beach, takes them back to nothing, and saves them', () => {
@@ -87,6 +102,28 @@ describe('the cross-browser determinism script', () => {
     const [way, riders] = water.slice(5);
     expect(way).toMatch(/^ferry 3 piers \d{2,} points 0,/);
     expect(Math.max(...riders!.split(' ').map((r) => Number(r.split(':')[1])))).toBeGreaterThan(50);
+  });
+
+  // A flying saucer and a giant duck, each left alone and then with what a mayor can do about it.
+  it('the silly section has two visits of each, and the dark and the bread change them', () => {
+    const { silly } = run().life;
+    const acts = (from: number) => {
+      const end = silly.findIndex((l, i) => i >= from && /^(ufo|duck) /.test(l));
+      return { list: silly.slice(from, end).map((l) => l.split(' ')[1]!), next: end + 2 };
+    };
+    const lit = acts(0);
+    const dark = acts(lit.next);
+    const alone = acts(dark.next);
+    const fed = acts(alone.next);
+    expect(lit.list).toEqual(expect.arrayContaining(['arrive', 'look', 'beam', 'drop', 'press', 'leave']));
+    expect(dark.list.filter((a) => a === 'beam').length).toBeLessThan(
+      lit.list.filter((a) => a === 'beam').length,
+    );
+    expect(alone.list).toContain('eat');
+    expect(fed.list.filter((a) => a === 'eat').length).toBeGreaterThan(0);
+    const refused = run().refused;
+    expect(refused.some((r) => r.startsWith('lightsOut: '))).toBe(true);
+    expect(refused.some((r) => r.startsWith('layBread: '))).toBe(true);
   });
 
   it('the challenge section plays a run to its end and replays it to the same city', () => {

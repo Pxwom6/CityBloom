@@ -2,6 +2,7 @@ import { CLIMATES, type ClimateId } from '../data/climate';
 import type { PackedSave, SaveFile } from '../sim/save';
 import { decodeSave, encodeSave } from '../sim/saveBytes';
 import { committed, inStore, withDb } from './idb';
+import { shareOrDownload } from './shareFile';
 import { asideNames, asideSlot, AUTO, planAutosave, tooMany, type PageCity } from './autosave';
 
 export { decodeSave, encodeSave };
@@ -211,29 +212,8 @@ export async function exportSave(save: SaveFile): Promise<'shared' | 'downloaded
   const bytes = encodeSave(forFile(save));
   const safe = save.meta.cityName.replace(/[^a-z0-9-_]+/gi, '_') || 'city';
   const name = `${safe}.citybloom`;
-  const touch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0;
-  if (touch && typeof File === 'function' && navigator.canShare) {
-    const file = new File([bytes.slice().buffer as ArrayBuffer], name, { type: 'application/octet-stream' });
-    if (navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: save.meta.cityName });
-        return 'shared';
-      } catch (err) {
-        // Closed by the player: nothing more. Refused (no gesture left, say): download instead.
-        if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled';
-      }
-    }
-  }
   const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return 'downloaded';
+  return shareOrDownload(blob, name, save.meta.cityName);
 }
 
 /**

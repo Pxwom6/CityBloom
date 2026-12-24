@@ -1,0 +1,95 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "Pressing Watch on a battle report silently overwrites the player's own named save with the city as it is now, and the save loses its name",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/game.ts:3755",
+     "/home/user/CityBloom/src/game.ts:3756",
+     "/home/user/CityBloom/src/game.ts:1956",
+     "/home/user/CityBloom/src/client/saves.ts:91"
+    ],
+    "player": "A player saves by hand as \"Before the war\", plays on, then presses Watch on a battle report. The save \"Before the war\" now holds the present city and is renamed to the plain city name. No question is asked and nothing says so. The earlier point they kept is gone for good. (The city itself is not lost, only the kept earlier state.)",
+    "repro": "Probe: /tmp/claude-0/s/387275475300/scratchpad/probes/saves/watch.mjs. Run: cd /tmp/claude-0/s/387275475300/scratchpad/probes/saves && ../../bin/browser node watch.mjs 4652. It uses out/warcity.citybloom, which is already made (by mkwar.ts). By hand: in a city with rivals, open the pause menu and use Save as new with a name, play on through a raid, open War room > Reports, press Watch, then look at the Load screen.",
+    "evidence": "out/watch.log:\n13:03:52 saves after Save as new:\n   smy1kotprb1 | \"Before the war\" | Warton | pop 1519 | tick 7859\n13:05:01 played on to tick 36749\n13:05:27 watching\n13:05:41 saves now:\n   smy1kotprb1 | \"Warton\" | Warton | pop 1522 | tick 36749\nerrors []\nPicture: /tmp/claude-0/s/387275475300/scratchpad/probes/saves/out/watch-load.png",
+    "cause": "watchBattle does `const slot = this.slot ?? AUTO; ... await this.saveTo(slot, undefined, true)`. `this.slot` is the slot last saved to by hand or opened from. Because it is quiet and has no label, slotRecord falls back to defaultLabel (the city's name). docs/DECISIONS.md line 151 says manual saves are never overwritten without a confirm. watchReplay (replays from the region's history) is right beside it and should be checked for the same path; I ran only the battle report's Watch button.",
+    "fix": "In watchBattle, save to the autosave instead: `await this.saveTo(AUTO, 'Autosave', true)`, and keep `back` as `this.savedIn ?? AUTO`. What it could change: \"Back to my city\" then opens the autosave, so `game.slot` is no longer the hand-made slot after coming back. A lesson town or an unkept match city refuses an autosave (saveTo returns false for slot 'auto'), so those would need the old path or a new slot. Rerun e2e m35-battle and m39-history."
+   },
+   {
+    "title": "An own city saved by hand over the \"Challenge, week N\" entry is wiped without a word by the next weekly challenge's autosave",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/ui/menus/Saves.tsx:248",
+     "/home/user/CityBloom/src/game.ts:3135",
+     "/home/user/CityBloom/src/game.ts:3138"
+    ],
+    "player": "The Save screen lists last week's finished challenge as a save to overwrite. A player who saves their own city there is told it is saved. The entry still reads \"Challenge, week 50\". The next time they play a weekly challenge, its autosave takes that slot and their city's save is gone.",
+    "repro": "Probe: /tmp/claude-0/s/387275475300/scratchpad/probes/saves/challenge.mjs. Run: cd /tmp/claude-0/s/387275475300/scratchpad/probes/saves && ../../bin/browser node challenge.mjs 4655. By hand: play a weekly challenge until it autosaves, open your own city, Save city > Overwrite \"Challenge, week N\" > yes, then start another week's challenge and let it autosave.",
+    "evidence": "out/challenge.log:\nthe Save screen offers to save over: Overwrite Challenge, week 50\nAshford saved there by hand:\n   challenge | \"Challenge, week 50\" | Ashford | tick 3000 | challenge null\nthis week's challenge, saved by itself: true\nsaves:\n   challenge | \"Challenge, week 51\" | Challenge town | tick 0 | challenge {\"week\":50,\"done\":false}\nerrors []\nAfter the last step no Ashford save was left in the list. (The probe never let Ashford autosave; in long play it would normally have an autosave as well.)",
+    "cause": "The slot `challenge` is written by autosaves (saveTo redirects a challenge city's AUTO to it with a plain writeSlot), but the Save screen only filters out slots for which isAutosave() is true, and `challenge` isn't one. saveTo likewise only moves a hand-made save away from isAutosave slots.",
+    "fix": "Treat `challenge` as an autosave slot when saving by hand: leave it out of `others` in Saves.tsx, and in saveTo's `!auto && isAutosave(slot)` branch also give a new slot id when slot is 'challenge'. Don't simply widen isAutosave() without checking its other callers (the autosave tidying in autosave.ts could then delete or move the challenge). A city already saved there before the fix would still be at risk, so writing a challenge autosave could first set aside a record that has no `challenge` in it."
+   },
+   {
+    "title": "After going back to an earlier save, the timelapse mixes in the abandoned future and ends on it",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/ui/Timelapse.tsx:331",
+     "/home/user/CityBloom/src/ui/Timelapse.tsx:136",
+     "/home/user/CityBloom/src/client/timelapse.ts:76"
+    ],
+    "player": "A player saves, plays on (a disaster, say), doesn't like it, loads the earlier save and carries on. Their timelapse video then jumps between the two lives and finishes on pictures of a city that never was, for example with meteor craters their city doesn't have. The card also counts those frames.",
+    "repro": "Probe: /tmp/claude-0/s/387275475300/scratchpad/probes/saves/tl.mjs (after `npx tsx mkfiles.ts`, whose files are already in out/). Run: cd /tmp/claude-0/s/387275475300/scratchpad/probes/saves && ../../bin/browser node tl.mjs 4653. By hand: save by hand, play eight game months with timelapses on, load that save, play one or two months, open City history > Make timelapse.",
+    "evidence": "out/tl.log:\nsecond life; frames {\"now\":12974,\"population\":1584,\"wide\":[[10080,1610],[11520,1586],[11527,1586],[12960,1584],[12974,1584],[14400,1583],[15840,1655],[17280,1745],[18720,1769]], ...}\nthe city is at tick 12974; frames of the life left behind still in its timelapse: 4 of 9 (wide)\ncard says ... Harbourside, 11 frames since Oct, Year 1 ...\nthe frame the video ends on is of tick 18720\nPictures: out/tl-card.png and out/tl-last.jpg (the last frame, with the craters of the life left behind), both in /tmp/claude-0/s/387275475300/scratchpad/probes/saves/.",
+    "cause": "Frames are stored by [timelapse key, view, tick] and the key travels in the save, so both lives share one list. TimelapseRecorder.begin and the card and video (`game.timelapse.store.frames(key, view)`) use every stored frame, with no check against the city's present tick. The newspaper does make this check (paper.ts keeps only issues with tick <= now).",
+    "fix": "Where frames are read for the card, the flipbook and the video, keep only those with tick <= the city's tick. That stops the video ending in the wrong life. To stop the mixing once the second life passes those months, frames later than the present tick should be superseded as new ones are recorded. Deleting them on load would take them from the player's other save, which still shares the key, so giving the replayed life a key of its own from that point is the safer full fix. The frame counts on the card come from the kept record and need the same filter."
+   },
+   {
+    "title": "One imported city file with a missing figure in its head leaves the game without a main menu on every later visit",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/ui/menus/common.tsx:197",
+     "/home/user/CityBloom/src/client/saves.ts:86",
+     "/home/user/CityBloom/src/client/saves.ts:186",
+     "/home/user/CityBloom/src/ui/menus/MainMenu.tsx:253",
+     "/home/user/CityBloom/src/ui/menus/Saves.tsx:68"
+    ],
+    "player": "A damaged, hand-edited or malicious .citybloom file opens and plays normally. From then on the main menu is blank on every visit: only the demo town, no Play, Load or Settings. The player's other cities are still in the browser but can't be reached or the bad one deleted from the menu. It needs a file the game itself would not have written.",
+    "repro": "Probe: /tmp/claude-0/s/387275475300/scratchpad/probes/saves/import.mjs (files made by mkfiles.ts, already in out/). Run: cd /tmp/claude-0/s/387275475300/scratchpad/probes/saves && ../../bin/browser node import.mjs nopop 4651. It imports two good cities and then out/nopop.citybloom, whose meta has no `population`, and goes back to the menu twice. Related, on the store alone: cd /home/user/CityBloom && npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/saves/listodd.mts.",
+    "evidence": "out/import1.log:\n[nopop] brought in nopop: opened true {\"mode\":\"play\",...}\n[nopop] main menu, first visit after: \"\"\n[nopop] main menu, a reload later: \"\"\n[nopop] saveList: [[..,\"nopop (imported)\",..],[..,\"good (imported)\",..],[..,\"good (imported)\",..]]\n[nopop] errors: [\"nopop console: Part of the screen couldn't be drawn; it is tried again. TypeError: Cannot read properties of undefined (reading 'toLocaleString')...\nPicture: out/menu-nopop.png.\nSame cause with no `savedAt` (listodd.mts, the game's saves.ts on the repo's stand-in IndexedDB, not in a browser):\nand one saved after it -> listSlots threw: Cannot read properties of undefined (reading 'localeCompare')\nIn the browser a file without savedAt gave no error with the three saves I tried, all with older dates; that it empties the list there is from reading useSlots, not seen.",
+    "cause": "ImportInput checks only that `meta` and `state` exist. slotRecord copies population, tick, savedAt, cityName and challenge from the file's meta as they are (only climate is checked). The menu's Continue button and the save list then call toLocaleString on the missing figure and the whole menu throws; Apart leaves it out and retries for ever.",
+    "fix": "Clean the head in one place: in slotRecord and again in listSlots (so records already stored are healed), make population and tick finite numbers >= 0, savedAt and cityName strings, and drop a challenge whose week isn't a number. Low risk: files the game writes always have these. A peer-to-peer host's room copies go through the same writeSlot, so they would be covered too."
+   },
+   {
+    "title": "A city file from a newer version is kept and offered as Continue, but the game only says \"That save wouldn't open.\"",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/client/notOpened.ts:26",
+     "/home/user/CityBloom/src/ui/menus/common.tsx:197",
+     "/home/user/CityBloom/src/sim/save.ts:373"
+    ],
+    "player": "Someone on an older cached version of the game who imports a friend's newer file is told only that it wouldn't open, with no hint that updating the game would fix it. The file still becomes the menu's big Continue button, which can't open it.",
+    "repro": "Probe: /tmp/claude-0/s/387275475300/scratchpad/probes/saves/import.mjs. Run: cd /tmp/claude-0/s/387275475300/scratchpad/probes/saves && ../../bin/browser node import.mjs newer 4651 (out/newer.citybloom is a good city with its version set to 36).",
+    "evidence": "out/import1.log:\n[newer] brought in newer: opened true {\"mode\":\"menu\",\"screens\":[\"main\",\"load\"],\"toasts\":[\"That save wouldn't open.\"]}\n[newer] main menu, a reload later: \"Citybloom | Continue newer (imported), 1 h ago | newer | 1,610 residents ...\"",
+    "cause": "The import stores the file before anything has looked at its version. Loading it throws \"Save is from a newer version (36)\", but notOpened gives one fixed text for every save that arrived and didn't open.",
+    "fix": "In ImportInput, refuse a file whose version is above SAVE_VERSION before writeSlot, and say it was made by a newer version of the game and that reloading will update it. For saves already kept, pass the reason on to notOpened. Nothing else depends on the present wording except any test that quotes it."
+   },
+   {
+    "title": "A peer-to-peer host's room copies are kept with no date, so the newest sorts to the bottom of the Load screen reading just \"Saved\"",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/net/multiplayer.ts:125",
+     "/home/user/CityBloom/src/sim/lockstep.ts:160",
+     "/home/user/CityBloom/src/client/saves.ts:186"
+    ],
+    "player": "Each time a player shares their city peer to peer, another \"Shared: <city>\" save appears, with no time on it and below every other save. After three evenings there are three that look exactly alike, and the player can't tell which is the latest.",
+    "repro": "Probe: /tmp/claude-0/s/387275475300/scratchpad/probes/saves/p2p.mjs (it starts a local relay of its own on 18787). Run: cd /tmp/claude-0/s/387275475300/scratchpad/probes/saves && ../../bin/browser node p2p.mjs 4654. By hand: invite friends peer to peer from the same city on three visits, then open Load.",
+    "evidence": "out/p2p.log:\nauto | \"Autosave\" | tick 0 | savedAt \"2026-12-24T13:21:38.933Z\"\nroomAMDEWS | \"Shared: Ashford\" | tick 0 | savedAt \"\"\nroomAYFGAT | \"Shared: Ashford\" | tick 0 | savedAt \"\"\nroomTE5TCW | \"Shared: Ashford\" | tick 0 | savedAt \"\"\nload screen says: ... Shared: Ashford | 0 residents | Mar, Year 1 | Saved | Load | Export | Delete | Shared: Ashford | 0 residents | Mar, Year 1 | Saved | ... (three times)\nThe probe's city was paused at its first tick; with real play the residents and month would differ between copies, but the missing time would not. Picture: out/p2p-load.png.",
+    "cause": "The room's snapshot is made by Lockstep.rebirth with `old.save('')`, an empty date, because every machine must make the same bytes. The host's page stores that meta unchanged with writeSlot, and listSlots sorts by savedAt, where an empty string comes last.",
+    "fix": "In multiplayer.ts, give the copy this page's own time when it is stored: writeSlot(`room${code}`, { ...snap.save, meta: { ...snap.save.meta, savedAt: new Date().toISOString() } }, ...). The snapshot itself must stay as it is, since players compare it. What it changes: the room copy can then become the menu's Continue ahead of the host's autosave, so check e2e fix-friends."
+   }
+  ],
+  "covered": "Found sound, by running:\n- Fuzz tool (scripts/dev/fuzz.ts), two seeds: 36 trials of 50 steps over all towns, and 15 trials of 40 steps using the newer commands (paint, bread, lights out, beach, districts, clubs, festivals, undo). 0 kinds of failure, so saves reopened to the same city and played on alike.\n- Load-time repair on real saucer and duck visits: 8 visits of 8,640 ticks each, changed by repair 0 times (sillyrepair.ts).\n- Cut-short files: one save cut at 60 lengths, every one refused cleanly with \"unexpected EOF\" (cut.ts). The read can ask for gigabytes of memory on a cut file; no crash seen, so not reported.\n- State a save can't carry, looked for while disasters ran on the saved towns (exotic.ts). Only negative zeros in weather and demand turned up; I did not show that they change anything.\n\nJudged sound by reading only: autosave rules and two tabs, IndexedDB commit handling, places kept behind a Web Lock, migrations, the reader for hostile keys such as __proto__, My buildings and builder recipes through save and load, followed residents and the paper over an earlier save.\n\nAll probes, logs and pictures are in /tmp/claude-0/s/387275475300/scratchpad/probes/saves/ (logs and pictures in out/). Nothing in the repository was changed.",
+  "notCovered": "- Other odd heads for an imported file (no tick, no name, a non-text name, a bad challenge, a future date) are prepared in mkfiles.ts but were not run in the browser. They go through the same unchecked path as the missing population.\n- A missing savedAt emptying the save list was seen only as listSlots throwing on the stand-in IndexedDB, not in a real page.\n- A full disk and two tabs saving at once were read, not run.\n- Watching a replay from the region's history, for the same overwriting as the battle report.\n- Safari and Firefox, and a real phone.\n- unsettled.ts (a save taken in the middle of a matching round) never finished; docs/DECISIONS.md says that case is deliberate."
+ }
+}

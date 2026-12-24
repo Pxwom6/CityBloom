@@ -47,7 +47,7 @@ const recipe: Recipe = {
       turn: 2,
       o: { w: 5, d: 4.25, rise: 2, skin: 'awning', ends: 'wall', seams: 0, eave: 0.4 },
     },
-    { p: 'roll_door', at: [-18.35, 0.1, -0.75], turn: 2, flip: true, o: { w: 2.5, h: 2.25, ribs: 3 } },
+    { p: 'roll_door', at: [-18.35, 0.1, -0.75], turn: 6, o: { w: 2.5, h: 2.25, ribs: 3 } },
     { p: 'ground', at: [-16.4, 0, -0.75], o: { w: 3.75, d: 1.5, of: 'wood', layer: 3 } },
 
     // The maze, a gold star at its heart.

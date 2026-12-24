@@ -18,6 +18,7 @@ import { BUILDABLE_ROADS } from '../data/roads';
 import { CIVIC, LOOK_HASH } from '../data/civic';
 import { DEPTS, LOAN_OPTIONS } from '../data/economy';
 import { PROMISES } from '../data/elections';
+import { isPaint } from '../data/paints';
 import { POLICY } from '../data/policies';
 import { MODULE } from '../data/modules';
 import { DEAL_RESOURCES } from '../data/region';
@@ -69,10 +70,14 @@ export const PAGE_ONLY: ReadonlySet<CommandType> = new Set<CommandType>([
   'atomFirst',
 ]);
 
-const DISASTERS = { earthquake: true, tornado: true, flood: true, meteor: true } as const satisfies Record<
-  DisasterKind,
-  true
->;
+const DISASTERS = {
+  earthquake: true,
+  tornado: true,
+  flood: true,
+  meteor: true,
+  ufo: true,
+  duck: true,
+} as const satisfies Record<DisasterKind, true>;
 
 type Fields = Record<string, unknown>;
 type Check = (c: Fields) => Command | string;
@@ -236,6 +241,11 @@ const CHECKS: Record<CommandType, Check> = {
       : BAD;
   },
   setDisasters: (c) => (isBool(c.on) ? { type: 'setDisasters', on: c.on } : BAD),
+  layBread: (c) => {
+    const at = vec(c.at);
+    return at ? { type: 'layBread', at } : BAD;
+  },
+  lightsOut: (c) => (isBool(c.on) ? { type: 'lightsOut', on: c.on } : BAD),
   setWeather: (c) => {
     if (c.seasons !== undefined && !isBool(c.seasons)) return BAD;
     if (c.intensity !== undefined && !oneOf(c.intensity, [0, 1, 2, 3] as const)) return BAD;
@@ -292,6 +302,15 @@ const CHECKS: Record<CommandType, Check> = {
           district: c.district,
           policy: c.policy as Extract<Command, { type: 'setDistrictPolicy' }>['policy'],
           on: c.on,
+        }
+      : BAD,
+  setPaint: (c) =>
+    (c.paint === null || c.paint === 'built' || isPaint(c.paint)) &&
+    (c.district === undefined || isInt(c.district, 1, 255))
+      ? {
+          type: 'setPaint',
+          paint: c.paint,
+          ...(c.district === undefined ? {} : { district: c.district }),
         }
       : BAD,
   buildRailLink: (c) => (isCoord(c.z) ? { type: 'buildRailLink', z: c.z } : BAD),

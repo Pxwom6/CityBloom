@@ -309,8 +309,7 @@ const windmill = start(
   [
     u('ground', [0, 0, -5.5], { w: 1.75, d: 5, of: 'paving', layer: 1 }),
     u('taper_tower', [0, 0, 1], { r: 3, h: 9, sides: 12, lean: 0.1, stripes: 1 }),
-    u('cone_roof', [0, 9, 1], { r: 2, rise: 2.5, sides: 12, flared: false }),
-    u('sails', [0, 7.5, -1.25], { r: 4.25 }),
+    u('mill_cap', [0, 9, 1], { r: 2.25, h: 2.5, sails: 4.25, tail: 'sign' }),
     u('door', [0, 0.1, -1.9], { w: 1.5, h: 2.5, top: 'round' }),
     u('round_window', [0, 4.25, -1.55], { r: 0.75 }),
     u('work_crops', [-5.25, 0, 3], { n: 3, l: 8, apart: 1.5 }),

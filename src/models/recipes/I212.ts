@@ -25,7 +25,9 @@ const recipe: Recipe = {
     { p: 'ground', at: [3.5, 0, -8], o: { w: 14, d: 15, of: 'paving', layer: 1 } },
 
     { p: 'tech_gumball', at: [3.75, 0, -7.5], o: { r: 5.25, foot: 7.5 } },
-    { p: 'door', at: [3.75, 0.05, -11.9], o: { w: 2, h: 2.5, leaves: 2, glass: 'full' } },
+    // A porch, since its foot leans back.
+    { p: 'block', at: [3.75, 0, -11.6], o: { w: 2.75, d: 1.5, h: 3 } },
+    { p: 'door', at: [3.75, 0.05, -12.35], o: { w: 2, h: 2.5, leaves: 2, glass: 'full' } },
 
     // The hall.
     { p: 'block', at: [0, 0, 6], o: { w: 21, d: 15.5, h: 6.5, skin: 'wall_alt' } },

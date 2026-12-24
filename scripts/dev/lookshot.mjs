@@ -4,7 +4,7 @@
 // night, at whole-city and street zoom).
 // Usage: npm run build:test && node scripts/dev/lookshot.mjs city.gz outDir [--views overview,city,street]
 //          [--hours 6.3,13,18.6,22] [--season summer|winter|…] [--quality high] [--dist dist-test]
-//          [--label name] [--at x,z] [--sheet]
+//          [--label name] [--at x,z] [--sheet] [--headless]
 // `--at x,z` centres every preset on that point; `--sheet` also tiles the pictures, a row a view.
 import { chromium } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
@@ -44,14 +44,22 @@ const server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', Stri
   detached: true,
 });
 await new Promise((r) => setTimeout(r, 1500));
-const browser = await chromium.launch({
-  channel: 'chrome',
-  headless: false,
-  args: ['--window-size=1512,945', '--window-position=0,0'],
-});
+// `--headless`: no window, Playwright's Chromium on the Mac's GPU, a page as large as that window's.
+const headless = argv.includes('--headless');
+const browser = await chromium.launch(
+  headless
+    ? { args: ['--use-angle=metal'] }
+    : {
+        channel: 'chrome',
+        headless: false,
+        args: ['--window-size=1512,945', '--window-position=0,0'],
+      },
+);
 const files = [];
 try {
-  const page = await browser.newPage({ viewport: null });
+  const page = await browser.newPage(
+    headless ? { viewport: { width: 1512, height: 781 }, deviceScaleFactor: 2 } : { viewport: null },
+  );
   page.on('console', (m) => m.type() === 'error' && console.log('console error:', m.text()));
   await page.addInitScript(
     (p) =>

@@ -4,7 +4,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { buildDesigns, keyOf, readSkylines, skylineOf } from '../scripts/lib/designPipeline';
-import { MODELS_DIR, readBudgets } from '../scripts/lib/modelPipeline';
+import { MODELS_DIR, buildModels, readBudgets } from '../scripts/lib/modelPipeline';
 import { bakeModel } from '../src/models/bake';
 import { TRI_FAR, TRI_NEAR, TRI_SKY } from '../src/models/baked';
 import { inspectModel } from '../src/models/check';
@@ -422,21 +422,28 @@ describe('a window from afar', () => {
 });
 
 describe('the skyline of a real city', () => {
-  // A design may have far more triangles than the old one it takes the place of; what counts is what cities wear.
+  // A design may have far more triangles than the old one it takes the place of; what counts is what cities wear:
+  // the same city, with every building in the old models and in these (a lot may wear another design than it did).
+  const before = buildModels('.', MODELS_DIR).models;
+  const skylineIn = (sim: Sim, models: typeof before): number => {
+    handmade.set(models);
+    const sky = new Map(models.map((m) => [m.id, m.counts.sky]));
+    let total = 0;
+    for (const b of sim.state.buildings.values()) {
+      const m = assets.zonedDesign(b.def, b.w, b.d, b.variant);
+      if (m) total += sky.get(m.id)! * Math.max(1, Math.round((b.w * 8) / m.w));
+    }
+    handmade.set([]);
+    return total;
+  };
   for (const save of ['public/demo.citybloom', 'Saves/Town20k.citybloom'])
     it(`${save} costs little more than it did`, () => {
       const sim = Sim.fromSave(JSON.parse(gunzipSync(readFileSync(save)).toString('utf8')));
-      const now = new Map(built.designs.map((d) => [d.made.id, d.made.counts.sky]));
-      handmade.set(built.designs.map((d) => d.made));
-      let [was, is] = [0, 0];
-      for (const b of sim.state.buildings.values()) {
-        const m = assets.zonedDesign(b.def, b.w, b.d, b.variant);
-        if (!m || !skylines[m.id]) continue;
-        const copies = Math.max(1, Math.round((b.w * 8) / m.w));
-        was += skylines[m.id]! * copies;
-        is += now.get(m.id)! * copies;
-      }
-      handmade.set([]);
+      const was = skylineIn(sim, before);
+      const is = skylineIn(
+        sim,
+        built.designs.map((d) => d.made),
+      );
       expect(was).toBeGreaterThan(100_000);
       expect(is / was).toBeLessThan(1.35);
     });

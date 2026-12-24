@@ -1,0 +1,169 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "For 3 game minutes in every 120, while commuters are being matched again, every home and shop is shown as if most people had lost their jobs, and a pause there leaves it standing",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/commute.ts:120",
+     "/home/user/CityBloom/src/sim/sim.ts:2377",
+     "/home/user/CityBloom/src/sim/sim.ts:2709",
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:848",
+     "/home/user/CityBloom/src/sim/systems/homeFacts.ts:1",
+     "/home/user/CityBloom/src/sim/systems/thoughts.ts:1"
+    ],
+    "player": "Pausing at minute 30, 31 or 32 of an even hour (2.5 % of pauses) leaves the inspector saying 'Employed 0', 'Commute —', 'Shopping nearby 0%', 'Residents without jobs -15%', 'Few shops nearby -6%' and advising more jobs and shops for a home that is perfectly well. The mood total beside them does not match the factors. The resident feed says 'Another rejection letter today.' and 'Business is dead around here.' The Finance advisor's income more than halves while the top bar stays right. A followed resident's diary opened in those minutes gets a false 'laid off' line that is saved for good, then 'job back' the next month.",
+    "repro": "Real page: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/mksave.ts , then /tmp/claude-0/s/387275475300/scratchpad/bin/browser timeout 420 node /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/page.mjs 4377 recover (look at the two 'tick' lines). No browser: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/round.ts Ashton ; the same with roundadvice.ts Town20k ; the same with diary.ts 30 (control: diary.ts 29).",
+    "evidence": "Real inspector: 'tick 5309 (minute 29 of 120) before the round: Employed 10 Commute 2 min Shopping nearby 100% Everyone has a job 0% Shops nearby +4%' then 'tick 5310 (minute 30 of 120) one minute on, paused: Employed 0 Commute — Shopping nearby 0% Residents without jobs -15% Few shops nearby -6%'. roundadvice.ts Town20k: the top bar says 55154 throughout, the Finance advisor '$55,154' -> '$23,481' -> '$32,297' -> '$45,009' -> '$55,204'. diary.ts 30: the home says '0 of 25 employed' while 'unemployed in the city then: 0 of 801', and the saved diary gets a 'laidOff' entry; at minute 29 nothing is written.",
+    "cause": "The MatchRound constructor zeroes employed, commute and shop on every home, and staff and customers on every business, then fills them in again over four ticks. Sim.staffed (sim.ts:2377) shows the figures from before the round only to the budget and the top bar's money. buildingDetails, homeFacts, thoughts, advise (monthlyRates without `staffed`, avgCommute), districtReports and stats.avgCommute read the half-filled fields.",
+    "fix": "Keep each home's figures from before the round too (employed, commute, shop, toRegion) next to the businesses' in MatchRound.before, and answer all the page's questions through that view while a round is under way. A question must not finish the round itself: that would make the state depend on who asked and break lockstep. Risk is small if only the page's view changes: no save or hash moves."
+   },
+   {
+    "title": "Empty homes that the inspector says people 'should move back within about a month' fall to ruin first",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/growth.ts:318",
+     "/home/user/CityBloom/src/sim/systems/growth.ts:333",
+     "/home/user/CityBloom/src/client/whyEmpty.ts:39"
+    ],
+    "player": "The player repairs the road (or the power) to an emptied district, reads on every building 'Things are better here now: people should move back within about a month', waits as told, and the whole district turns to rubble within a day.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/returning.ts 100 (road link cut for 100 h, then undone; control: returning.ts 70). Power cut instead: returningdark.ts 100 (control: 80). On the real page: run mksave.ts, then page.mjs 4377 late, as in the first find.",
+    "evidence": "returning.ts 100: '150 still stand empty; of 150 the inspector says \"Things are better here now: people should move back within about a month.\"' then '1 lived in again, 149 fallen into ruin'. returningdark.ts 100: 'of 73 the inspector says \"Things are better here now...\"', 'e.g. #135: distress 102 of 144, good hours counted 0 of 24', '60 h later: 0 lived in again, 73 fallen into ruin'. Controls: 70 h gives 150 lived in again and 0 ruined; 80 h of dark gives 74 and 0. Real page: 'Abandoned ... Things are better here now: people should move back within about a month.' and 20 hours later the same house reads 'Rubble. In ruins. The rubble is cleared within about 2 months.'",
+    "cause": "An abandoned building keeps ageing towards ruin (b.distress++ each hour, ruin at 144) even while its 24 good hours are being counted, so one with fewer than 24 hours left can never be lived in again. Homes emptied in the dark for more than 48 hours are not even counted (GROWTH.darkHours). whyEmpty's `returning` looks only at the road link and the mood, not at the time left or the dark rule. DECISIONS.md:3624 makes the late ruin deliberate for dark homes; the promise is still false.",
+    "fix": "Smallest: `returning` is true only if the hours left to ruin exceed the good hours still needed (and the dark rule allows it); otherwise say the building is too far gone and will be cleared. That is page only. Better for the player: stop ageing while the good hours count. That changes the sim, so it must be kept out of challenge weeks before the change (lifeForbids) and would move balance figures."
+   },
+   {
+    "title": "The inspector's 'Unhappy: residents will move out in about N hours' is shown on happy, recovering homes, and gives twice the real time for homes cut off from the highway",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/ui/Inspector.tsx:1297",
+     "/home/user/CityBloom/src/ui/Inspector.tsx:1421",
+     "/home/user/CityBloom/src/sim/systems/growth.ts:344"
+    ],
+    "player": "After a power cut is mended, homes at 78 % mood carry a red warning that everyone will leave in hours, for up to a day, and nobody ever does. In the other direction, a street cut off from the highway says 46 hours and is empty in 24, so the player who trusts it is too late.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/distress.ts ; the same with cutoff.ts. Real page: page.mjs 4377 recover, as in the first find (picture: /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/recover.png).",
+    "evidence": "Real page, power restored 3 h before: 'MOOD 78% ... Power Yes Water Yes Sewage Yes ... Unhappy: residents will move out in about 18 hours if nothing changes.' distress.ts: 'lights on 11 h: mood 0.753 power 1 distress 24: Unhappy: residents will move out in about 24 hours', at 13 h '28 hours'; nobody left. cutoff.ts: '+1 h: distress 2 ... in about 46 hours', and the homes are abandoned at 24 h.",
+    "cause": "The warning is shown whenever distress > 0 and counts abandonAt minus distress as hours. Distress falls by 2 an hour once things are fine, and rises by 2 an hour when cut off from the highway. The advisors' hoursToEmpty (advisors.ts:65) already allows for the cut-off rate; the inspector does not.",
+    "fix": "Show the warning only while distress is rising (mood under GROWTH.distressHappiness, dark, or not connected), and halve the hours when `connected` is false. Otherwise say nothing, or that it is recovering. Page only."
+   },
+   {
+    "title": "When the highway link is cut, the red advice says the homes are unhappy for want of a school",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:904",
+     "/home/user/CityBloom/src/game.ts:2833"
+    ],
+    "player": "A player who breaks the road to the highway in a town missing any one service gets an urgent card and a notice telling them to build a school (or clinic, station) first, with a 23-hour countdown. The money goes on the wrong thing while the town empties.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/shrink.ts 0",
+    "evidence": "Before the cut: 'no shrink advice unhappy homes 0'. After it: '[3 planning] The town will shrink without services: 94 homes are unhappy: the town has no school yet. Build a school first. Unhappy homes start to empty in about 23 hours. {\"why\":\"services\",\"hours\":23}', while those homes' largest factor is 'No road link to the highway -0.4'.",
+    "cause": "`declining` takes every home with distress and a low mood that has power and water, without checking that it is connected to the highway, or that missing services are what pulled its mood down.",
+    "fix": "Leave homes out of `declining` where !sim.isBuildingConnected(b), and preferably also those whose mood would still be under the threshold without the missing services. Advice only, so no save or hash moves."
+   },
+   {
+    "title": "A 'Shorter commutes' election promise made in the same three minutes is measured against a half-counted commute for good",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/elections.ts:112",
+     "/home/user/CityBloom/src/sim/systems/elections.ts:176",
+     "/home/user/CityBloom/src/sim/sim.ts:2709"
+    ],
+    "player": "A promise meant to be a 10 % cut in commuting becomes a 45 % cut that can hardly be kept, and breaking it costs votes at the next election. It takes a promise made (often while paused) in 3 of every 120 game minutes, so it is rare, but nothing shows it happened.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/promise.ts (Town20k and Ashton, minutes 29 to 33)",
+    "evidence": "Town20k at minute 30: 'measured against 122 s; the city's average commute is 199 s; to keep it: 109 s or less (45% shorter, not 10%)'; minute 31 records 130 s, minute 32 records 146 s, minute 33 the right 199 s. Ashton at minute 30: 79 s against 103 s.",
+    "cause": "setPromise stores baseline(), which calls sim.avgCommute() over homes whose commute the matching round has just zeroed and only partly filled in again.",
+    "fix": "Take the average from the figures before the round when one is under way (kept in MatchRound, so every machine gets the same answer). It changes what a command stores, so check challenge replays and rooms with mixed page versions."
+   },
+   {
+    "title": "'Fire engines are on their way' is said of fires no engine was sent to",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:507",
+     "/home/user/CityBloom/src/ui/Inspector.tsx:1331"
+    ],
+    "player": "In a spreading fire the player is told help is coming to every burning building, when all the engines are already busy elsewhere and more stations or engines are what is needed.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/engines.ts",
+    "evidence": "'10 on fire, engines out for 3 of them. Advisor: \"10 fires burning: Engines are on their way.\"' and '#151 (29% alight, no engine sent): inspector says \"Fire engines are on their way.\"', which stayed so for over an hour of game time. (No home was lost for it in this run.)",
+    "cause": "Both texts are chosen by fire cover (covFire > 0, whether a station can reach the place), not by whether an engine has that fire as its target.",
+    "fix": "Count the fire vehicles heading for or at each fire: in advise() say 'Engines are at 3 of 10', and give BuildingDetails a flag for the inspector, with 'Every engine is busy' where none is sent. Words only."
+   },
+   {
+    "title": "A business shut only for want of water is told to build a power plant",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/ui/Inspector.tsx:616",
+     "/home/user/CityBloom/src/sim/systems/happiness.ts:78"
+    ],
+    "player": "'Would help' lists 'Power: build or expand a power plant within reach' for a factory whose power is at 100 %.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/closed.ts",
+    "evidence": "'#153 Factory closed true: power 1, water 0', Would help: [\"Water: add a pump connected by road\", \"Power: build or expand a power plant within reach\", \"More homes...\"]",
+    "cause": "The factor's label 'Closed: no power or water' matches the unanchored pattern /no power|power shortage/i.",
+    "fix": "Name what is really missing in the label ('Closed: no water'), or anchor the pattern to the start of the label. Check any test that quotes the label."
+   },
+   {
+    "title": "The power map paints every road 'No supply' in a town run on the region's shared great work",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/overlays.ts:99",
+     "/home/user/CityBloom/src/sim/systems/region.ts:359"
+    ],
+    "player": "In a region with friends, a city fed by the finished Sunfield Commons and with no plant of its own sees all its streets marked as unpowered while every building has power.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/projectmap.ts",
+    "evidence": "'buildings with full power: 62 of 62 {supply:400...}'; road samples on the map: 'No supply' 417, 'Supplied' 0.",
+    "cause": "The map marks a road network supplied for the city's own plants and for deals bought from neighbours, but not for region.project.built and its power, which regionImport adds to the supply.",
+    "fix": "For the power map, also add the highway's component when s.region.project?.built and its power is above 0. Map only."
+   },
+   {
+    "title": "The advisor tells a small town to add an ambulance bay it is not allowed to build",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:239",
+     "/home/user/CityBloom/src/data/modules.ts:1"
+    ],
+    "player": "A town under 2,000 residents follows the advice, clicks its clinic and is refused.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/advicefalse.ts",
+    "evidence": "Ashton, population 1,331: 'Every ambulance is out. Add an ambulance bay to a clinic or hospital (click it): two more each.' Doing so returns {\"ok\":false,\"reason\":\"Unlocks at 2,000 residents\"}",
+    "cause": "ambulanceAdvice offers the module without looking at its unlockPopulation. (The sentence that follows, 'Or build a clinic nearby', does work.)",
+    "fix": "Offer the bay only when the module is unlocked, otherwise go straight to 'Build a clinic nearby'."
+   },
+   {
+    "title": "The advisor keeps saying to buy extra garbage trucks when every site already has all it can take",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:157"
+    ],
+    "player": "The first remedy offered is refused at every landfill in the city, and the card stays for days.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/advicefalse.ts",
+    "evidence": "Town20k with all 9 sites at 4 of 4 extra trucks: 'Buy extra trucks at the landfill (click it), or add a site nearer these streets.' in 64 of 72 hours; buying one returns \"Already has 4\".",
+    "cause": "garbageAdvice never checks how many truck modules a site has against the module's max.",
+    "fix": "Mention extra trucks only if some working site has fewer than the maximum, and point at that site."
+   },
+   {
+    "title": "The advisor says rubble clears faster near a fire station; it does not",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:475",
+     "/home/user/CityBloom/src/sim/systems/incidents.ts:214"
+    ],
+    "player": "A player may build a fire station to clear a ruined district sooner, for nothing.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 110 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/advicefalse.ts",
+    "evidence": "'Crews clear rubble within about 2 months, faster near a fire station.' Hours measured to clear five ruins beside a station: 36 36 36 36 36; five with no fire cover: 36 36 36 36 36.",
+    "cause": "The rubble clearing in incidents.ts uses only its own fixed timer; nothing in it reads fire cover.",
+    "fix": "Drop 'faster near a fire station' from the text. Making it true instead would be a sim change."
+   },
+   {
+    "title": "The flash flood warning says 'in about 1 hours' in its last hour",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:1055"
+    ],
+    "player": "A small slip of grammar on an urgent card in desert towns.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot timeout 100 npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/flash.ts",
+    "evidence": "'Water will run down the dry riverbed in about 2 hours, and over the river's' then, an hour on, 'Water will run down the dry riverbed in about 1 hours, and over the river's'",
+    "cause": "The number is put before a fixed 'hours' instead of going through plural().",
+    "fix": "Use plural(n, 'hour')."
+   }
+  ],
+  "covered": "Run and found sound:\n- No NaN or infinite value in any building field, mood factor or map (Ashton and Town20k). Outside a matching round, the factors shown are the ones computeHappiness adds up.\n- Asking never changes the city: two copies of Ashton were given the same random commands (bulldoze, undo, redo, funding, policies), one also asked for maps, advice, thoughts, inspectors, budget, supply and districts at odd minutes. Hashes were the same after 72 h on two seeds (asked.ts: 505 and 541 askings, 97 and 75 commands taken).\n- Saving in the middle of a matching round (minutes 29 to 33) and opening the save again: same hash on opening and a day on; an opened save shows whole figures, not half ones (midsave.ts, midopen.ts).\n- Advisors on Ashton, Town20k, the demo town and a legacy save otherwise read true, apart from the finds above. In the desert the flash flood warning counts down to the right hour.\n- Three of the finds were seen on the real page in Chromium, not only in the sim: the inspector in the middle of a round, the false 'will move out' warning, and the empty home that falls to ruin.\n\nChecked by reading the code only:\n- The noise and loudness caches are keyed on roads, traffic and city building status; the water distance, beach and district policy caches are reset by earthworks and undo.\n- The land value, noise, crime, air and ground pollution maps draw the same fields the sim keeps (air scaled by 2.5).\n- The bankruptcy hours in the finance advice match the rule.",
+  "notCovered": "- Wind: upwind against downwind homes was not measured in a run; the wind code was only read.\n- The data maps were compared with the sim's fields, not looked at as drawn pixels on the page.\n- War weariness, fallout and nuclear winter in mood and sickness; sickness and schooling over many years; land value on islands or beside beaches over a long run.\n- The Districts panel's figures during a matching round (it reads the same half-filled fields, but its output was not quoted).\n- Shared rooms: whether two players' pages show different half-round figures.\n- The late road-cut and late power-cut ruin was tried on one test town only (tests/helpers buildTown), at 70 and 100 h cut off and 80 and 100 h dark.\n- Seen but left out as too small: six homes in Town20k show 'No police nearby +1%' or 'No high school places nearby +1%' in green (signs.ts), and the health advice says the sick are 'in care' while the only clinic is closed for repair (cared.ts).\n- Nothing in /home/user/CityBloom was changed. The probes are in /tmp/claude-0/s/387275475300/scratchpad/probes/mood-land/."
+ }
+}

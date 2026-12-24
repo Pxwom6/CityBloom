@@ -576,7 +576,7 @@ export const pizza = piece({
               { glow: 1, casts: false },
             ),
         );
-      m.lamp([0, 1.0, -1.25], 'marigold', 1.2, 3);
+      m.lamp([0, 0.45, -1.95], 'marigold', 0.9, 3);
     });
     // The table he works at.
     m.part('teal', (t) => soft(t, -1.75, -0.35, 0, 0.8, -1.5, -0.85, 0.03), satin);

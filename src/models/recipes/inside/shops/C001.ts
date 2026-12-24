@@ -103,9 +103,9 @@ export const oven = piece({
         says: ['Two hundred and twenty degrees, and delighted.', 'It hums while it bakes. Listen.'],
       },
       () => {
-        m.part('flame', (t) => board(t, grin(1.62, 0.56, 1.24), -D - 0.03, 0.04), { glow: 0.75 });
-        m.part('sunflower', (t) => board(t, grin(1.2, 0.3, 1.02), -D - 0.034, 0.03), { glow: 0.9 });
-        m.lamp([0, 0.95, -D - 0.5], 'flame', 1.5, 5);
+        m.part('flame', (t) => board(t, grin(1.62, 0.56, 1.24), -D - 0.03, 0.04), { glow: 0.45 });
+        m.part('sunflower', (t) => board(t, grin(1.2, 0.3, 1.02), -D - 0.034, 0.03), { glow: 0.55 });
+        m.lamp([0, 0.45, -D - 1.25], 'flame', 1.1, 5);
       },
     );
     // Its eyes are two little round windows, looking at whoever is at the door.

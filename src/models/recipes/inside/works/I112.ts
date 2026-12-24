@@ -216,7 +216,7 @@ export const hugger = piece({
     m.at({ at: [0, 0.02, 0.05] }, () => {
       someone(
         m,
-        { face: { skin: 1, hair: 5, cut: 3, hat: 0, shirt: 3, glasses: true }, age: 70, wear: 'none' },
+        { face: { skin: 1, hair: 6, cut: 2, hat: 0, shirt: 3, glasses: true }, age: 70, wear: 'none' },
         { armL: [-72, 34], armR: [-72, -34], head: [8, 6] },
         ['legL', 'legR'],
       );
@@ -648,7 +648,7 @@ export const railway = piece({
               someone(
                 m,
                 {
-                  face: { skin: 1, hair: 5, cut: 2, hat: 0, shirt: 2, glasses: true },
+                  face: { skin: 3, hair: 0, cut: 6, hat: 0, shirt: 2, glasses: true },
                   age: 55,
                   wear: 'none',
                 },

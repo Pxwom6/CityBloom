@@ -354,7 +354,7 @@ export const jigsaw = piece({
           ),
       );
     });
-    m.place([0.3 * k, 0, -1.25 * k], 'work', 'stand', 180);
+    m.place([1.5 * k, 0, 0.1 * k], 'work', 'stand', 90);
   },
 });
 
@@ -600,8 +600,8 @@ const room: RoomRecipe = {
   pieces: [
     { p: 'in_bunker_plates', wall: [4, -0.7], o: { w: 2.5, i: 1 } },
     { p: 'in_bunker_plates', wall: [3, 0], o: { w: 3.6 } },
-    { p: 'in_bunker_plates', wall: [6, 0], o: { w: 3.2, i: 1 } },
-    { p: 'in_bunker_plates', wall: [2, 0], o: { w: 3.2, i: 1 } },
+    { p: 'in_bunker_plates', wall: [6, 0], o: { w: 2.5, i: 1 } },
+    { p: 'in_bunker_plates', wall: [2, 0], o: { w: 2.5, i: 1 } },
     { p: 'in_bunker_periscope', at: [1.5, 0, 0.7], deg: -10, o: { drop: 1.8 } },
     { p: 'in_bunker_clock', wall: [4, 1.55] },
     { p: 'in_bunker_cup', at: [-3.2, 0, 1.95] },

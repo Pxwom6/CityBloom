@@ -3645,6 +3645,17 @@ version 35; everything new in the state is absent until it is first used, so an 
   pastels read grey in daylight. A test holds that no earlier model takes it.
 - *The fruit shop's fruit is always red*: painted as a sign it came out blue.
 
+## Paints (colours for a city or a district)
+
+All of it, with the reasons, is in `docs/plans/paints.md`. The ones that bind later work:
+
+- *A paint is colours and nothing else*, on homes, shops, offices and works: services, landmarks and players' own say what
+  they are by theirs.
+- *A set's id is never used again*, and one this version doesn't know leaves the place as built.
+- *Trying one on is the page's affair, keeping it the city's*: friends don't watch a player make up their mind.
+- *Protocol 11, shared with the builder*: the two ship together.
+- *The City panel's Achievements tab is called Awards*: six tabs have to fit a phone.
+
 ## The builder (building your own out of pieces)
 
 All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind later work:
@@ -3661,6 +3672,8 @@ All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind l
 - *A code to a friend is a building and nothing else*, some 150 letters, by lists that only ever grow. A link shows what is in
   it and keeps nothing by itself.
 - *Learn's lesson about buildings is the builder's*, and a 3D file is a line at its end.
+- *In a painted city "Make it mine" opens the house in its paint*, in the kit's nearest colours: that is the house the
+  player pressed. Two colours joined the kit for it, hot pink and lavender. A paint never reaches what a player built.
 - *Notices pass over the builder without taking a finger*, and "New version" waits until it is closed: it lay over the
   building. (Safari told first visits of a new version, one in six when the page was busy. It no longer does.)
 - *Names typed for a building never leave the device*, in a save either.

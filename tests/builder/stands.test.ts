@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { paintOne } from '../../src/builder/paint';
-import { asItStands, colourNamed } from '../../src/builder/stands';
+import { apart, asItStands, colourNamed, colourNear } from '../../src/builder/stands';
+import { PAINTS as SETS } from '../../src/data/paints';
 import { COLOURS } from '../../src/models/kit/colours';
 import { makeDesign } from '../../src/models/kit/design';
 import type { Recipe } from '../../src/models/kit/recipe';
@@ -8,6 +9,7 @@ import { REPAINTED } from '../../src/models/roles';
 import { targetOf } from '../../src/models/spec';
 import { buildHandModel, REPAINTS, standing } from '../../src/render/assets/handmade';
 import type { ModelData } from '../../src/render/assets/builder';
+import { OWN_GLOW } from '../../src/render/assets/builder';
 import { loadRecipes } from '../../scripts/kit/recipes';
 
 /** "Make it mine" opens a building of the city's in the colours and the way round that copy stands in. */
@@ -82,5 +84,57 @@ describe('Make it mine', () => {
     });
     expect(mirrors).toBeGreaterThan(15);
     expect(rows).toBeGreaterThan(8);
+  });
+
+  it('opens a house in a painted city in that paint, as near as the kit has it', async () => {
+    const homes = (await loadRecipes()).filter((r) => /^R/.test(r.id)).filter((_, i) => i % 9 === 0);
+    let [painted, all, far] = [0, 0, 0];
+    for (const r of homes) {
+      const t = targetOf(r.id)!;
+      const m = makeDesign(r, { kind: t.kind, def: t.def, design: t.design });
+      const lot = { W: r.w, D: r.d, seed: 1, rank: 1, mirror: true };
+      const plain = standing(m, lot)[0]!;
+      for (const { id } of SETS) {
+        const copies = standing(m, { ...lot, paint: id });
+        const [c] = copies;
+        expect(c!.mirror).toBe(plain.mirror);
+        const { paint } = asItStands(r, copies);
+        if (c!.paint.wall !== plain.paint.wall) painted++;
+        for (const role of ['wall', 'roof', 'door'] as const) {
+          if (!c!.paint[role]) continue;
+          expect(paint![role]).toBe(colourNear(c!.paint[role]));
+          const off = apart(COLOURS[paint![role]!], c!.paint[role]);
+          expect(off, `${id}: ${c!.paint[role]} as ${paint![role]}`).toBeLessThan(0.11);
+          all++;
+          if (off > 0.075) far++;
+        }
+      }
+    }
+    expect(painted).toBeGreaterThan(homes.length * 6);
+    // (Nine in ten are hard to tell from the paint's own.)
+    expect(far / all).toBeLessThan(0.1);
+  });
+
+  it('a paint leaves a piece’s own colour alone, and lights nothing of it at night', async () => {
+    const [design] = (await loadRecipes()).filter((r) => r.pieces.some((u) => u.p === 'awning'));
+    const at = design!.pieces.findIndex((u) => u.p === 'awning');
+    const t = targetOf(design!.id)!;
+    const drawn = (r: Recipe) => {
+      const m = makeDesign(r, { kind: t.kind, def: t.def, design: t.design });
+      const lot = { W: r.w, D: r.d, seed: 0, lit: 0, mirror: false, base: null };
+      return buildHandModel(m, { ...lot, paint: 'neon' as const });
+    };
+    const glowing = (m: ModelData) => [...m.emi].filter((e) => e >= OWN_GLOW).length;
+    const own = paintOne(paintOne(design!, at, 'awning', 'poppy'), at, 'trim', 'poppy');
+    expect(glowing(drawn(design!))).toBeGreaterThan(glowing(drawn(own)));
+    const poppy = (m: ModelData) => {
+      const { col } = m;
+      let n = 0;
+      for (let i = 0; i < col.length; i += 3)
+        if (col[i]! > 0.6 && col[i + 1]! < 0.07 && col[i + 2]! < 0.04) n++;
+      return n;
+    };
+    expect(poppy(drawn(design!))).toBe(0);
+    expect(poppy(drawn(own))).toBeGreaterThan(20);
   });
 });

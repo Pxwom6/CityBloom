@@ -20,8 +20,42 @@ export interface Copy {
 
 const NAMED = new Map<string, Colour>();
 for (const [name, hex] of Object.entries(COLOURS)) if (!NAMED.has(hex)) NAMED.set(hex, name as Colour);
-/** The kit's name for a colour. */
+/** The kit's name for a colour of the city's own palettes. */
 export const colourNamed = (hex: string): Colour | undefined => NAMED.get(hex.toLowerCase());
+
+/** A colour as the eye has it (Oklab: lightness, green to red, blue to yellow). */
+function seen(hex: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * b);
+  const m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b);
+  const s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+  return [
+    0.2105 * l + 0.7936 * m - 0.0041 * s,
+    1.978 * l - 2.4286 * m + 0.4506 * s,
+    0.0259 * l + 0.7828 * m - 0.8087 * s,
+  ];
+}
+/** How far apart two colours look: some 0.02 is hard to see, 0.1 another colour. */
+export function apart(a: string, b: string): number {
+  const [x, y] = [seen(a), seen(b)];
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+}
+
+/**
+ * The kit's colour nearest one. A city's or district's paint (`src/render/paints.ts`) has hundreds of its own, and a
+ * picker with all of those would be no help to anybody.
+ */
+const nearest = new Map<string, Colour>();
+export function colourNear(hex: string): Colour {
+  const had = colourNamed(hex) ?? nearest.get(hex);
+  if (had) return had;
+  const [name] = [...NAMED].reduce((best, it) => (apart(hex, it[0]) < apart(hex, best[0]) ? it : best));
+  nearest.set(hex, NAMED.get(name)!);
+  return NAMED.get(name)!;
+}
 
 /** The other way round, left to right. */
 const mirrored = (u: Use): Use => {
@@ -39,9 +73,8 @@ const mirrored = (u: Use): Use => {
 function paintOf(r: Recipe, c: Copy): Paint {
   const out: Paint = { ...r.paint };
   for (const [role, hex] of Object.entries(c.paint) as [Role, string][]) {
-    const name = colourNamed(hex);
-    if (name && COLOURS[name] !== COLOURS[out[role] ?? name]) out[role] = name;
-    else if (name && !out[role]) out[role] = name;
+    const name = colourNear(hex);
+    if (COLOURS[name] !== COLOURS[out[role] ?? name] || !out[role]) out[role] = name;
   }
   return out;
 }

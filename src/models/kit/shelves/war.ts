@@ -21,6 +21,7 @@ import {
   type Tris,
   type V3,
 } from '../geometry';
+import { sectors, turnsFor } from '../drawing';
 import { count, pick, piece, size, yes, type Maker } from '../piece';
 
 /**
@@ -1484,21 +1485,24 @@ export const ear = piece({
       );
       leaned(t, flat, o.lean, o.stand);
     };
-    m.part('radar_dish', o.skin, (t) => lay(t, EAR, -thick, thick, false));
-    const bowl = EAR.slice(3, 12).map(([a, b]): P2 => [0.09 + (a - 0.09) * 0.76, 0.14 + (b - 0.14) * 0.78]);
-    afar(m, () => m.part('radar_bowl', o.inner, (t) => lay(t, bowl, thick - 0.02, thick + 0.08, true)));
-    near(m, () => {
-      m.part('radar_bowl', o.inner, (t) => lay(t, bowl, thick - 0.02, thick + 0.08, true));
-      m.part('radar_curl', o.skin, (t) => {
-        const way: P2[] = [
-          [-0.2, 0.52],
-          [0.1, 0.62],
-          [0.34, 0.42],
-          [0.36, 0.12],
-          [0.16, -0.12],
-          [-0.02, -0.34],
-        ];
-        lay(t, ribbonOf(way, [0.05, 0.09, 0.1, 0.1, 0.09, 0.05]), thick, thick * 1.9, true);
+    // It turns from one side to the other, listening.
+    m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'power', rate: 1.5, swing: 0.8 }, () => {
+      m.part('radar_dish', o.skin, (t) => lay(t, EAR, -thick, thick, false));
+      const bowl = EAR.slice(3, 12).map(([a, b]): P2 => [0.09 + (a - 0.09) * 0.76, 0.14 + (b - 0.14) * 0.78]);
+      afar(m, () => m.part('radar_bowl', o.inner, (t) => lay(t, bowl, thick - 0.02, thick + 0.08, true)));
+      near(m, () => {
+        m.part('radar_bowl', o.inner, (t) => lay(t, bowl, thick - 0.02, thick + 0.08, true));
+        m.part('radar_curl', o.skin, (t) => {
+          const way: P2[] = [
+            [-0.2, 0.52],
+            [0.1, 0.62],
+            [0.34, 0.42],
+            [0.36, 0.12],
+            [0.16, -0.12],
+            [-0.02, -0.34],
+          ];
+          lay(t, ribbonOf(way, [0.05, 0.09, 0.1, 0.1, 0.09, 0.05]), thick, thick * 1.9, true);
+        });
       });
     });
   },
@@ -1811,36 +1815,39 @@ export const windKey = piece({
         8,
       ),
     );
-    m.part('key_shaft', o.skin, (t) =>
-      lathe(
-        t,
-        [
-          [s, s - 0.1],
-          [s, h + r * 1.4],
-          [0, h + r * 1.4],
-        ],
-        6,
-      ),
-    );
-    const c = h + r * 0.95;
-    const wing = (t: Tris, q: number, n: number) => {
-      const at = (k: number, z: number): V3[] =>
-        Array.from({ length: n }, (_, i) => {
-          const g = ((i + 0.5) * TURN) / n;
-          return [q * (r * 0.95 + s * 0.6) + cos(g) * k, c + sin(g) * k * 0.92, z];
-        });
-      loft(t, [at(r * 0.52, -w), at(r, -w), at(r, w), at(r * 0.52, w), at(r * 0.52, -w)]);
-    };
-    for (const [make, n] of [
-      [near, 12],
-      [afar, 7],
-    ] as const)
-      make(m, () =>
-        m.part('key_wing', o.skin, (t) => {
-          wing(t, -1, n);
-          wing(t, 1, n);
-        }),
+    // Running down, against the way it was wound.
+    m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'power', rate: turnsFor(r * 2, 1, 4) }, () => {
+      m.part('key_shaft', o.skin, (t) =>
+        lathe(
+          t,
+          [
+            [s, s - 0.1],
+            [s, h + r * 1.4],
+            [0, h + r * 1.4],
+          ],
+          6,
+        ),
       );
+      const c = h + r * 0.95;
+      const wing = (t: Tris, q: number, n: number) => {
+        const at = (k: number, z: number): V3[] =>
+          Array.from({ length: n }, (_, i) => {
+            const g = ((i + 0.5) * TURN) / n;
+            return [q * (r * 0.95 + s * 0.6) + cos(g) * k, c + sin(g) * k * 0.92, z];
+          });
+        loft(t, [at(r * 0.52, -w), at(r, -w), at(r, w), at(r * 0.52, w), at(r * 0.52, -w)]);
+      };
+      for (const [make, n] of [
+        [near, 12],
+        [afar, 7],
+      ] as const)
+        make(m, () =>
+          m.part('key_wing', o.skin, (t) => {
+            wing(t, -1, n);
+            wing(t, 1, n);
+          }),
+        );
+    });
   },
 });
 
@@ -2800,6 +2807,8 @@ export const top = piece({
     c: pick('And also', COLOUR, 'trim'),
     stand: pick('Stand', COLOUR, 'accent'),
     windows: yes('Portholes', true),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { r } = o;
@@ -2818,40 +2827,61 @@ export const top = piece({
     ];
     const skins = [o.a, o.a, o.c, o.b, o.c, o.a, o.b, o.b];
     const at = (f: P2): P2 => [f[0] * r, f[1] * r];
-    near(m, () => {
-      for (const skin of new Set(skins))
-        m.part('top', skin, (t) =>
-          skins.forEach((s, i) => s === skin && lathe(t, [at(line[i]!), at(line[i + 1]!)], n)),
+    const spins = (make: () => void) =>
+      m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'power', rate: turnsFor(r, 3, 12) }, make);
+    spins(() => {
+      near(m, () => {
+        // Its shoulders in stripes that wind round it: in plain rings it would seem to stand still.
+        const winds = o.seen ? [2, 5, 6] : [];
+        const striped = (i: number, k: number) => winds.includes(i) && (k + i) % 4 === 0;
+        for (const skin of new Set(skins))
+          m.part('top', skin, (t) =>
+            skins.forEach((s, i) => {
+              const ring: Tris = [];
+              lathe(ring, [at(line[i]!), at(line[i + 1]!)], n);
+              if (s === skin && !winds.includes(i)) return t.push(...ring);
+              const stripe = s === o.c ? o.a : o.c;
+              sectors(t, ring, 12, (k) => (striped(i, k) ? stripe : s) === skin);
+            }),
+          );
+        m.part('top_knob', o.b, (t) =>
+          lathe(
+            t,
+            [
+              [r * 0.09, r * 1.65],
+              [r * 0.09, r * 2],
+              [r * 0.2, r * 2.06],
+              [r * 0.2, r * 2.24],
+              [0, r * 2.32],
+            ],
+            8,
+          ),
         );
-      m.part('top_knob', o.b, (t) =>
-        lathe(
-          t,
-          [
-            [r * 0.09, r * 1.65],
-            [r * 0.09, r * 2],
-            [r * 0.2, r * 2.06],
-            [r * 0.2, r * 2.24],
-            [0, r * 2.32],
-          ],
-          8,
-        ),
-      );
-    });
-    afar(m, () => {
-      m.part('top', o.a, (t) => lathe(t, [at(line[1]!), at(line[3]!)], 8));
-      m.part('top', o.b, (t) => lathe(t, [at(line[3]!), at(line[4]!)], 8));
-      m.part('top', o.a, (t) => lathe(t, [at(line[4]!), at(line[6]!), [0, r * 1.7]], 8));
-      m.part('top_knob', o.b, (t) =>
-        lathe(
-          t,
-          [
-            [r * 0.15, r * 1.6],
-            [r * 0.15, r * 2.2],
-            [0, r * 2.25],
-          ],
-          4,
-        ),
-      );
+      });
+      afar(m, () => {
+        m.part('top', o.a, (t) => lathe(t, [at(line[1]!), at(line[3]!)], 8));
+        m.part('top', o.b, (t) => lathe(t, [at(line[3]!), at(line[4]!)], 8));
+        if (!o.seen) m.part('top', o.a, (t) => lathe(t, [at(line[4]!), at(line[6]!), [0, r * 1.7]], 8));
+        const shoulder: Tris = [];
+        if (o.seen) lathe(shoulder, [at(line[4]!), at(line[6]!)], 8);
+        for (const [skin, marked] of [
+          [o.a, false],
+          [o.c, true],
+        ] as const)
+          if (o.seen) m.part('top', skin, (t) => sectors(t, shoulder, 8, (k) => (k % 4 === 0) === marked));
+        if (o.seen) m.part('top', o.a, (t) => lathe(t, [at(line[6]!), [0, r * 1.7]], 8));
+        m.part('top_knob', o.b, (t) =>
+          lathe(
+            t,
+            [
+              [r * 0.15, r * 1.6],
+              [r * 0.15, r * 2.2],
+              [0, r * 2.25],
+            ],
+            4,
+          ),
+        );
+      });
     });
     // The ring it turns in, on its feet.
     m.part('top_stand', o.stand, (t) => {
@@ -2868,10 +2898,12 @@ export const top = piece({
     });
     if (o.windows) {
       const [low, high] = [level(plan(ngon(n, r)), r * 0.88), level(plan(ngon(n, r)), r * 1.1)];
-      for (let i = 0; i < n; i++)
-        m.in('window', () =>
-          m.part('window_glass', 'glass', (t) => inset(t, facet(low, high, i), 0.6, 0.07)),
-        );
+      spins(() => {
+        for (let i = 0; i < n; i++)
+          m.in('window', () =>
+            m.part('window_glass', 'glass', (t) => inset(t, facet(low, high, i), 0.6, 0.07)),
+          );
+      });
     }
   },
 });
@@ -3773,22 +3805,25 @@ export const windsock = piece({
     m.part('windsock_pole', o.b, (t) => rod(t, [0, 0, 0], [0, o.h, 0], 0.1 + o.h * 0.006, 4));
     const n = 5;
     const at = (i: number) => r * (1 - (i / n) * 0.55);
-    for (const k of [0, 1])
-      m.part('windsock', k ? o.b : o.a, (t) => {
-        for (let i = k; i < n; i += 2)
-          spindle(
-            t,
-            [0, o.h - r, 0],
-            [1, -0.16, 0],
-            [
-              ...(i ? [] : [[0, 0.02] as P2]),
-              [at(i), (i / n) * o.l],
-              [at(i + 1), ((i + 1) / n) * o.l],
-              ...(i === n - 1 ? [[0, o.l] as P2] : []),
-            ],
-            6,
-          );
-      });
+    // It streams away from the wind.
+    m.turn({ at: [0, o.h, 0], axis: [0, 1, 0], by: 'vane', rate: 5, swing: 0.14, rest: 0 }, () => {
+      for (const k of [0, 1])
+        m.part('windsock', k ? o.b : o.a, (t) => {
+          for (let i = k; i < n; i += 2)
+            spindle(
+              t,
+              [0, o.h - r, 0],
+              [1, -0.16, 0],
+              [
+                ...(i ? [] : [[0, 0.02] as P2]),
+                [at(i), (i / n) * o.l],
+                [at(i + 1), ((i + 1) / n) * o.l],
+                ...(i === n - 1 ? [[0, o.l] as P2] : []),
+              ],
+              6,
+            );
+        });
+    });
   },
 });
 

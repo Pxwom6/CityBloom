@@ -46,9 +46,10 @@ import { MATCH } from '../src/data/match';
  * found its city on another map and be scored against the rest. In a room, too: the host's looks for the town
  * (`looks`, kept with the room), one page's paper for everybody (`paper`, `pneed`) and a quick reaction (`cheer`),
  * both only passed on; and `here` names what is being built.
- * 11: buildings put together in the builder: they go by their recipe, a few kilobytes of text, as a model does
- * (`mneed`, `mpart` with `kit`), in one part and with no name. A page on 10 wouldn't know one for what it is, so a
- * room keeps to 11; a region takes 5 to 11 (an older page visiting a city sees the game's own look).
+ * 11: buildings put together in the builder, and paints. A building goes by its recipe, a few kilobytes of text, as a
+ * model does (`mneed`, `mpart` with `kit`), in one part and with no name: a page on 10 wouldn't know one for what it
+ * is. And a shared city's commands may be `setPaint`, for the city or a district, which it can't play. So a room keeps
+ * to 11; a region takes 5 to 11 (an older page visiting a city sees the game's own look, as it was built).
  */
 export const PROTOCOL_VERSION = 11;
 /** The oldest page a region still serves (no live battles for it). */

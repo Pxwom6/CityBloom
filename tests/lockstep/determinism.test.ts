@@ -2,6 +2,7 @@ import { lifeReady } from '../../src/data/cityLife';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../../src/client/saves';
+import { PAINTS } from '../../src/data/paints';
 import { SCENARIO } from '../../src/data/scenarios';
 import { THROTTLES } from './atomSection';
 import { runDeterminism, type DeterminismResult } from './determinism';
@@ -52,6 +53,20 @@ describe('the cross-browser determinism script', () => {
     const [worn, , , [loaded, kept]] = [...run().looks.slice(0, 3), run().looks[3]!.split(' ')];
     expect(worn).toMatch(/^\d+:0123456789abcdef \d+:c581231f80504240 \d+:c581231f80504240$/);
     expect(loaded).toBe(kept);
+  });
+
+  // Paints: undone, the first leaves nothing behind; a removed district comes back in its own; the save loads to the
+  // same city; and the colours are the ones written down here, in every browser.
+  it('the paints section paints a city and its districts, and every engine gives the same colours', () => {
+    const [bare, worn, removed, back, saves, sums] = run().paints;
+    expect(bare).toBe('true');
+    expect(worn).toBe('seaside Harbour:neon Old End:built');
+    expect(removed).toBe('seaside Old End:built');
+    expect(back!.split(' ').sort().join(' ')).toBe('End:- Harbour:neon Old seaside');
+    const [loaded, kept] = saves!.split(' ');
+    expect(loaded).toBe(kept);
+    // (The browsers' are held to these by the cross-browser test.)
+    expect(new Set(Object.values(JSON.parse(sums!) as object)).size).toBe(PAINTS.length);
   });
 
   // City Life: a choice taken back leaves the city as it was, a beach undone leaves none, and the save

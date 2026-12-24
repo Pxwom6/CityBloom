@@ -2529,6 +2529,15 @@ body {
 }
 
 /* City panel: progress, policies, achievements (M10) */
+/* (The City panel's six tabs in one line, on a phone too.) */
+.city > .tabs {
+  padding: 0;
+  justify-content: space-between;
+}
+.city .tab {
+  padding-left: 0.3rem;
+  padding-right: 0.3rem;
+}
 .city-btn {
   padding: var(--space-1) var(--space-2);
 }
@@ -5726,17 +5735,16 @@ body {
   ) {
   --side-sheet: calc(min(24rem, 52vw) + var(--safe-right));
 }
-/* (Five tabs in a line.) */
+/* (Six tabs in a line.) */
 #ui[data-phone][data-orient='landscape']:has(.city.panel) {
   --side-sheet: calc(min(22.5rem, 52vw) + var(--safe-right));
 }
-#ui[data-phone][data-orient='landscape'] .city > .tabs {
-  padding: 0;
-  justify-content: space-between;
+#ui[data-phone] .city > .tabs {
+  gap: 0;
 }
-#ui[data-phone][data-orient='landscape'] .city .tab {
-  padding-left: 0.3rem;
-  padding-right: 0.3rem;
+#ui[data-phone] .city .tab {
+  padding-left: 0.22rem;
+  padding-right: 0.22rem;
 }
 #ui[data-phone][data-orient='landscape']:has(aside.panel) {
   --edge-right: calc(var(--side-sheet) + var(--space-2));
@@ -6172,15 +6180,6 @@ body {
 #ui[data-phone][data-orient='portrait'] .budget .tab {
   padding-left: var(--space-2);
   padding-right: var(--space-2);
-}
-/* (The City panel's are longer words: the edge cut Achievements short.) */
-#ui[data-phone][data-orient='portrait'] .city > .tabs {
-  padding: 0;
-  justify-content: space-between;
-}
-#ui[data-phone][data-orient='portrait'] .city .tab {
-  padding-left: 0.28rem;
-  padding-right: 0.28rem;
 }
 /* The war room's tabs: one row that scrolls (eleven of them took three rows of a short screen). The end with
    more fades out, as the tool options' does (`markMore`), and the open one is brought into view. */

@@ -16,11 +16,12 @@ export interface Goldens {
 
 export const GOLDEN_FILE = 'tests/fixtures/builder/golden.json';
 
-/** A building's triangles in millimetres, by part, role and colour. */
+/** A building's triangles in millimetres, by part, role and colour, and what goes round of it. */
 export function hashOf(text: string): string {
   const h = createHash('sha256');
   for (const p of buildRecipe(fromText(text)!)) {
     h.update(`${p.name}|${p.role}|${p.own ?? ''}|${p.group ?? ''}|`);
+    if (p.turn) h.update(`${JSON.stringify(p.turn)}|`);
     h.update(p.tris.map((v) => Math.round(v * 1000) || 0).join());
   }
   return h.digest('hex').slice(0, 16);

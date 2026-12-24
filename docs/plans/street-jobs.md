@@ -47,6 +47,8 @@ One go is 40 to 100 seconds, ends on a small card (stars, coins, best so far) an
 - **The engine pulls up out of the way.** Hop out and it rolls on a few metres, or it would stand between hose and fire.
 - **A caught robber hops to the kerb** to say sorry where he can be seen, his scooter left lying; the card stands to one
   side, so the wave, the balloons and the steam are seen beside it (upright: over the road, off the pedals).
+- **What is said stands at the foot of the view**, as in a film: at the top it covered the arrow and the road. The engine
+  that has no room to roll on is by the kerb further along in a puff, and the camera looks over a queue behind the player.
 - **Hop out on the kerb's side** where there is room (`street.ts` `getOut`), for that is where all the jobs are.
 - **Deliveries give a quarter more than the way takes.** With half as much again a careful driver used 0.4 of the clock:
   no race at all.
@@ -69,7 +71,7 @@ One go is 40 to 100 seconds, ends on a small card (stars, coins, best so far) an
 | `src/ui/street/JobView.tsx`, `styles/street-jobs.css` | the button, the list, the line, the card |
 
 - **The garage's taxi, fire engine and police car** go in the table at the top of `vehicle.ts` (`RIDES`); one that has a
-  sign or a lamp of its own needs no `Hat` for that job.
+  sign or a lamp of its own needs no `Hat` for that job (`wearHat` in `jobs.ts`; a delivery's load still does).
 - **Tools:** `npx tsx scripts/dev/streetjobs.ts <save> [seed] [rides]` drives rides and says how long each took of its
   par; `node scripts/dev/streetjobshot.mjs <out>` plays all four in a browser and takes pictures of each.
 
@@ -86,8 +88,8 @@ pfft · `siren` nee-naw, twice, on the way to a fire · `done` the card, won · 
 
 By the plain driver among the town's own traffic, on the jobs' own clocks (24 December, after the lane guide):
 
-- Taxi rides, seconds of par: the river save 0.93 in the middle, Ashton 0.72 to 0.99, a town of 20,000 0.72; seven rides in
-  each town paid 54 to 100 coins, none of them hopeless.
-- Deliveries used 0.40 to 1.00 of the clock over six rounds in the town of 20,000, 0.6 in the middle.
+- Taxi rides: seven in each of three towns paid 54 to 100 coins, most of them 75 and more, none hopeless.
+- Deliveries used 0.33 to 0.86 of the clock over six rounds in the town of 20,000, 0.41 in the middle. The driver never
+  hesitates and never misses a throw; somebody who does has less to spare.
 - The robber was caught in four of four, after 30 to 48 seconds, with 35 or 36 coins picked up.
 - A frame of the jobs took 0.05 ms on the Mac (the longest of 240: 0.2 ms), which was busy at the time.

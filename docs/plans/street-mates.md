@@ -48,6 +48,8 @@ without timers works too.
 ## Decisions, with why
 
 - **Friends walk through each other**, and the traffic brakes for them. A friend who could block you could spoil the game.
+  Two in one place make room (`apart.ts`): each page moves its own player over, a car to its side only, too slowly to hold
+  anybody up. Without it two racers whose cars both keep to the lane drive the whole race inside each other.
 - **The room thins, the sender predicts.** A page sends only when the others' guess of it is wrong (`teller.ts`), and the room
   passes on less to whoever is far away. Standing still costs nothing.
 - **Shown 160 ms behind**, on the sender's clock: smooth on a line that delivers in lumps.

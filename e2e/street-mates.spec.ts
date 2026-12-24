@@ -117,6 +117,13 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   }
   for (const part of ['street', 'mates'])
     expect(await phoneProblems(sam, `[data-testid="${part}"]`)).toEqual([]);
+  for (const p of [ada, sam]) {
+    const [city, chip] = [
+      await p.getByTestId('street-up').boundingBox(),
+      await p.getByTestId('mates-chip').boundingBox(),
+    ];
+    expect(chip!.x).toBeGreaterThanOrEqual(city!.x + city!.width);
+  }
 
   // A walk is followed, a wave seen, a car driven.
   await ada.keyboard.down('KeyW');
@@ -188,8 +195,8 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
     }
     throw new Error('nowhere far enough');
   });
+  await expect.poll(() => apart(ada, sam)).toBeGreaterThan(60);
   expect((await now(sam))!.car).not.toBeNull();
-  expect(await apart(ada, sam)).toBeGreaterThan(60);
   await ada.getByTestId('mates-chip').click();
   await ada.getByTestId('mates-hide').click();
   await expect(ada.getByTestId('mates-start')).toBeDisabled({ timeout: 10_000 });

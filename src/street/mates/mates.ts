@@ -9,11 +9,13 @@ import { isRail, ROAD_TYPES } from '../../data/roads';
 import type { Game } from '../../game';
 import type { StreetLine, StreetPerson, StreetWord } from '../../net/streetLine';
 import { Blobs } from '../blobs';
+import { Around, slide, type Moved } from '../body';
 import { OwnCar } from '../cars';
 import { landing, streetAt } from '../landing';
 import type { Street } from '../street';
 import { course, Field, grid, type Facing, type Roads } from './course';
 import { GameMarks } from './finish';
+import { makeRoom, type Shape } from './apart';
 import { Balloon, Friend } from './friend';
 import { Tags, type TagWants } from './tags';
 import { Teller, type Watcher } from './teller';
@@ -265,10 +267,30 @@ export class Mates {
       });
     }
     this.blobs?.end();
+    if (s?.phase === 'on' && !this.held) this.room(s, dt);
     if (near) this.above(others, tags, dt, still);
     else this.clearBalloons();
     this.play(s, now, dt);
   }
+
+  /** Two friends in one place: this player makes room, as the other does on their own page, but never into a wall. */
+  private room(s: Street, dt: number): void {
+    const { car, walker } = s;
+    const me = car?.body ?? walker;
+    const size = car ? car.body.size : { half: 0.4, wide: 0.4 };
+    const there: Shape[] = [];
+    for (const [id, f] of this.friends)
+      if (f.at && Math.abs(f.at.y - me.y) < 2) there.push({ ...f.stranger, id, drives: !!f.car });
+    const { x, z, heading } = me;
+    const go = makeRoom({ id: this.line.you, x, z, heading, ...size, drives: !!car }, there, dt);
+    if (!go) return;
+    this.around.gather(s.place, x, z, size.wide + 1, me.y + 0.5, me.y + 1.4);
+    slide(this.around, me, go.x, go.z, size.wide, this.moved);
+    me.x = this.moved.x;
+    me.z = this.moved.z;
+  }
+  private readonly around = new Around();
+  private readonly moved: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
 
   private named: TagWants[] = [];
   /** Once the camera stands where it will: the names over them. */

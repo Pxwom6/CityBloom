@@ -106,6 +106,10 @@
   font: var(--font-weight-bold) var(--font-size-md) var(--font-display);
   cursor: pointer;
 }
+/* (Where there are keys "City" says which one it is, and is longer.) */
+.street-view:not([data-touch]) ~ .mates-over .mates-chip {
+  left: calc(var(--in-left) + 9.2rem);
+}
 .mates-chip svg {
   width: 1.5rem;
   height: 1.5rem;

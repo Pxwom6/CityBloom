@@ -454,9 +454,22 @@ function linkInfo(sim: Sim, plan: RoadPlan): 'highway' | 'island' | 'none' | und
   return joined ? 'island' : 'none';
 }
 
+/** The buildings earthworks would leave on lots too steep to stand on: they are laid for a moment, and put back. */
+function earthLosses(sim: Sim, earth: EarthPlan): number[] {
+  const t = sim.terrain;
+  const heights = earth.idx.map((i) => t.heights[i]!);
+  try {
+    earth.idx.forEach((i, n) => (t.heights[i] = settledHeight(t.base[i]!, earth.to[n]!)));
+    return sim.net.buildingsOnBadGround(earth.box!);
+  } finally {
+    earth.idx.forEach((i, n) => (t.heights[i] = heights[n]!));
+  }
+}
+
 /**
  * The buildings a planned road will demolish (P2), as building it judges them: lots its surface
- * covers (a curve as the network makes a segment's), and lots lost where it splits a street.
+ * covers (a curve as the network makes a segment's), lots lost where it splits a street, and lots
+ * its cuttings and embankments tilt.
  */
 function roadLosses(sim: Sim, plan: RoadPlan): number[] {
   const out = new Set<number>();
@@ -464,6 +477,7 @@ function roadLosses(sim: Sim, plan: RoadPlan): number[] {
   for (const p of plan.pieces)
     for (const id of sim.net.buildingsUnder(new Curve(p.a, p.c, p.b), hw)) out.add(id);
   for (const sp of plan.splits) for (const id of sim.net.splitLosses(sp.seg, sp.s)) out.add(id);
+  if (plan.earth?.box) for (const id of earthLosses(sim, plan.earth)) out.add(id);
   return [...out].sort((a, b) => a - b);
 }
 

@@ -198,6 +198,8 @@ const CAUGHT_UP = 120;
 export const JOIN_HOLD = 30_000;
 /** How long to wait for the pacer's snapshot before falling back to the stored one (ms). */
 const SETTLE_WAIT = 8_000;
+/** How long a room waits for its host to be back with the city it was never sent whole (ms). */
+const HOST_BACK = 20_000;
 /** Checksums kept for comparing (game hours). */
 const KEEP_SUMS = 48;
 /** Save the room's clock at most this often while it runs (ms); always on pause and when all leave. */
@@ -216,6 +218,7 @@ const SEQ_BLOCK = 256;
 /** Past the day's budget, the record is still saved as the room empties, but at most this often. */
 const OVER_BUDGET_SAVE = 10 * 60_000;
 const SLOW_DOWN = 'Slow down a little';
+const NO_CITY = 'This room has no city yet: ask the host to open it';
 /** Take a snapshot this often while the city runs (ms), so a returning player catches up quickly. */
 export const SNAPSHOT_EVERY = 10 * 60_000;
 
@@ -291,10 +294,21 @@ export class Room {
     if (meta) this.restore(meta);
   }
 
-  /** Does the room hold a city yet? */
+  /** Has the room been made? */
   get exists(): boolean {
     return this.players.size > 0;
   }
+
+  /**
+   * Is its first city still on the way up from the host? Its code is on the host's screen by then, so friends may
+   * be in already. Nothing is ordered until it is here: the city says which event comes first, and at what tick.
+   */
+  private get cityComing(): boolean {
+    return this.snapshotSeq === null && this.seq === -1;
+  }
+
+  /** When the host's line dropped with the city on its way (ms). */
+  private hostLeft = -Infinity;
 
   get online(): number {
     let n = 0;
@@ -545,6 +559,7 @@ export class Room {
     p.conn = null;
     this.waiting.delete(p.id);
     if (this.incoming?.from === p.id) this.incoming = null;
+    if (p.host) this.hostLeft = this.env.now();
     this.forgetModels(p.id);
     this.choosePacer();
     this.broadcastPlayers();
@@ -570,7 +585,9 @@ export class Room {
     const msg = parseClientMsg(raw);
     if (!msg) return this.reject(conn, 'bad-message', 'A message the room could not read');
     this.checkStall(now);
+    this.checkHost(now);
     this.checkHolds(now);
+    if (!this.conns.has(conn)) return;
     if (msg.t === 'hello') return this.hello(conn, msg);
     const p = st.player ? this.players.get(st.player) : null;
     if (!p) return this.reject(conn, 'bad-message', 'Say hello first');
@@ -716,6 +733,11 @@ export class Room {
           p.conn?.send({ t: 'refused', ref: m.ref, reason: dailyLimitText('room') });
           return;
         }
+        if (this.cityComing) {
+          const reason = 'The city is still on its way to the room: try again in a moment';
+          p.conn?.send({ t: 'refused', ref: m.ref, reason });
+          return;
+        }
         // Every field checked, and only a clean copy ordered (F7): a malformed command would throw
         // or hang in every player's game. Cheats and page-only commands never come from players.
         const checked = checkCommand(m.cmd);
@@ -732,7 +754,7 @@ export class Room {
         return;
       }
       case 'clock': {
-        if (p.id !== this.info.pacer) return;
+        if (p.id !== this.info.pacer || this.cityComing) return;
         if (m.allow <= this.allowed || m.allow > this.allowed + MAX_CLOCK_STEP) return;
         this.allowed = m.allow;
         this.restored = false;
@@ -810,7 +832,8 @@ export class Room {
         else if (m.customBuildings === false) r.customBuildings = false;
         if (JSON.stringify(r) === before) return;
         // Every game applies the same rules at the same tick: the sim checks what the room can't.
-        this.order({ kind: 'rules', rules: JSON.parse(JSON.stringify(r)) as SharedRules });
+        // (Set before the city is up, they follow it: `snapPart`.)
+        if (!this.cityComing) this.orderRules();
         this.broadcastRoom();
         this.saveMeta();
         return;
@@ -923,6 +946,10 @@ export class Room {
     if (JSON.stringify(this.info) === before) return;
     this.broadcastRoom();
     this.saveMeta();
+  }
+
+  private orderRules(): void {
+    this.order({ kind: 'rules', rules: JSON.parse(JSON.stringify(this.info.rules)) as SharedRules });
   }
 
   /** Stamp an event at the frontier and send it to everyone in step. */
@@ -1068,7 +1095,7 @@ export class Room {
    */
   private askSettle(reason: 'snapshot' | 'autosave'): boolean {
     const taker = this.info.pacer;
-    if (!taker || this.budget.over(this.env.now())) return false;
+    if (!taker || this.cityComing || this.budget.over(this.env.now())) return false;
     if (this.settleAsked && this.settleAsked.taker === taker) return true;
     const e = this.order({ kind: 'settle', taker, reason });
     this.setSettle({ seq: e.seq, taker, at: this.env.now() });
@@ -1098,12 +1125,28 @@ export class Room {
     }
   }
 
+  /** Friends waiting for a city whose host has gone and not come back are told so, not left waiting. */
+  private checkHost(now: number): void {
+    if (!this.waiting.size || !this.cityComing || !this.hostGone(now)) return;
+    for (const id of [...this.waiting.keys()]) {
+      const conn = this.players.get(id)?.conn;
+      if (conn) this.reject(conn, 'gone', NO_CITY);
+    }
+  }
+
+  private hostGone(now: number): boolean {
+    const host = [...this.players.values()].find((p) => p.host);
+    return !host?.conn && now - this.hostLeft > HOST_BACK;
+  }
+
   /** Get a player the city: a fresh snapshot from the pacer if anyone's playing, else the stored one. */
   private serveSnapshot(p: Player, reason: 'join' | 'resync'): void {
     this.waiting.set(p.id, reason);
+    // (The first is on its way up, or its host will be back in a moment to send it: `snapPart` serves those waiting.)
+    if (this.cityComing && !this.hostGone(this.env.now())) return;
     if (this.info.pacer && this.info.pacer !== p.id && this.askSettle('snapshot')) return;
     const stored = this.snapshotSeq === null ? null : this.store.loadSnapshot();
-    if (!stored) return this.reject(p.conn!, 'gone', 'This room has no city yet: ask the host to open it');
+    if (!stored) return this.reject(p.conn!, 'gone', NO_CITY);
     this.sendSnapshot(p, stored, reason);
   }
 
@@ -1134,7 +1177,7 @@ export class Room {
   }
 
   private snapPart(p: Player, m: Extract<ClientMsg, { t: 'snap' }>): void {
-    const upload = p.host && this.seq === -1 && this.snapshotSeq === null;
+    const upload = p.host && this.cityComing;
     const asked = this.settleAsked && this.settleAsked.taker === p.id && m.meta.seq === this.settleAsked.seq;
     if (!upload && !asked) return;
     // One snapshot in flight (F8): a new one from the player the room waits on replaces the last,
@@ -1177,15 +1220,16 @@ export class Room {
       p.conn?.send({ t: 'ev', list: [], allow: this.allowed });
       this.choosePacer();
       this.broadcastRoom();
-      this.broadcastPlayers();
-    } else {
-      this.setSettle(null);
-      for (const [id, reason] of [...this.waiting]) {
-        const w = this.players.get(id);
-        if (w) this.sendSnapshot(w, snap, reason);
-      }
-      this.broadcastPlayers();
+    } else this.setSettle(null);
+    for (const [id, reason] of [...this.waiting]) {
+      const w = this.players.get(id);
+      if (w) this.sendSnapshot(w, snap, reason);
     }
+    this.broadcastPlayers();
+    // What the host allowed while the city was on its way.
+    const { perms, spendLimit, customBuildings } = this.info.rules;
+    if (upload && (Object.keys(perms).length || spendLimit !== null || customBuildings === false))
+      this.orderRules();
     if (keep) this.saveMeta();
   }
 

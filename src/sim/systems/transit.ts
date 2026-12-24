@@ -8,6 +8,7 @@ import { DMath, formatInt } from '../dmath';
 import { FERRY } from '../../data/waterLife';
 import type { Vec2 } from '../geom';
 import { ferryLines } from './ferries';
+import { lifeForbids } from './scenario';
 
 /**
  * Buses (DESIGN §3.8): the player places a depot and stops; each stop is served by the depot it
@@ -155,8 +156,10 @@ function legSeconds(sim: Sim, l: Leg, peak: Float64Array, share = 1): number {
   if (!seg) return 0;
   const len = sim.net.curve(l.seg).length;
   const free = g.segSeconds.get(l.seg) ?? len / (ROAD_TYPES[seg.type].speed / 3.6);
-  // The congested/free ratio of this segment, from any of its edges.
-  const ia = g.index.get(seg.a)!;
+  // The congested/free ratio of this segment, from the edge leaving `a`. (On a street one-way from b to a that
+  // one can't be driven: it costs Infinity, busy or not, and the whole line's times came to NaN. A challenge
+  // from before City Life keeps them.)
+  const ia = g.index.get(seg.oneway === -1 && !lifeForbids(sim) ? seg.b : seg.a)!;
   let ratio = 1;
   for (let k = g.start[ia]!; k < g.start[ia + 1]!; k++)
     if (g.seg[k] === l.seg) {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GRADE_SEP,
   ROAD_RULES,
+  ROAD_TYPES,
   gradeSeparated,
   isRail,
   levelCrossing,
@@ -392,6 +393,42 @@ describe('roads up on a deck', () => {
     // At its end, on the ground, it is a road like any other.
     road(sim, line(1217, 900, 1217, 1000));
     road(sim, line(1217, 900, 1300, 900));
+  });
+
+  it('come down without a step, wherever their cut falls', () => {
+    for (const [there, type] of [
+      ['street', 'motorway'],
+      ['motorway', 'street'],
+      ['boulevard', 'rail'],
+    ] as const) {
+      const sim = plain();
+      let decked = 0;
+      for (let off = -31; off <= 32; off += 3) {
+        // (On and off the 8 m squares the ground is made of.)
+        const x = 900.2 + (off & 7) / 2;
+        road(sim, line(x + off, 710, x + off, 1090), there);
+        const laid = road(sim, line(x - 300, 900, x + 300, 900), type).created!;
+        const [one, two] = laid.map((id) => sim.net.curve(id).length);
+        expect(laid).toHaveLength(2);
+        const [a, b] = [sim.roadHeightAt(laid[0]!, one!, x, 900), sim.roadHeightAt(laid[1]!, 0, x, 900)];
+        expect(two).toBeGreaterThan(0);
+        expect(Math.abs(a - b), `a ${type} over a ${there} ${off} m from its cut`).toBeLessThan(0.1);
+        // And all the way along, no more than its grade.
+        const heights: number[] = [];
+        for (const id of laid) {
+          const c = sim.net.curve(id);
+          for (let s = 0; s <= c.length; s += 4) heights.push(sim.roadHeightAt(id, s, c.pointAt(s).x, 900));
+        }
+        const steepest = Math.max(...heights.map((h, i) => (i ? Math.abs(h - heights[i - 1]!) : 0)));
+        expect(steepest, `a ${type} over a ${there} ${off} m from its cut`).toBeLessThan(
+          4 * ROAD_TYPES[type].maxGrade + 0.15,
+        );
+        decked += laid.filter((id) => sim.net.segment(id).deck).length;
+        sim.dispatch({ type: 'undo' });
+        sim.dispatch({ type: 'undo' });
+      }
+      expect(decked).toBeGreaterThan(17);
+    }
   });
 });
 

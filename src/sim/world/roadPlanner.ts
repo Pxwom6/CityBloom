@@ -10,7 +10,7 @@ import {
   roadHalfWidth,
   type RoadTypeId,
 } from '../../data/roads';
-import { MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
+import { HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
 import { JUNCTION } from '../../data/balance';
 import {
   Curve,
@@ -78,6 +78,11 @@ export interface RoadPlan {
   splits: { seg: number; s: number; x: number; z: number }[];
   /** Graded profile of each piece on dry land (null where it crosses water on a bridge). M13. */
   profiles: (GradeProfile | null)[];
+  /**
+   * Pieces that keep their graded heights as a deck (M13): those on a viaduct, and one that a viaduct runs on into,
+   * where the ground between them isn't filled up to the road.
+   */
+  decked: boolean[];
   /** The cut and fill that lays it into the ground; its cost is included in `cost`. */
   earth: EarthPlan | null;
   /** New pieces are one-way, in the direction they were drawn (M19). */
@@ -384,6 +389,7 @@ function planCut(
     pieces: [],
     splits: [],
     profiles: [],
+    decked: [],
     earth: null,
   };
   const rt = ROAD_TYPES[type];
@@ -788,6 +794,22 @@ function planCut(
     plan.profiles.push(prof);
   }
 
+  /** Is piece `i` up on a viaduct within a height sample of its start (or its end)? */
+  const raisedBy = (i: number, end: boolean): boolean => {
+    const raised = plan.profiles[i]?.raised;
+    // (One more than its length: the last two may stand all but on each other.)
+    const n = HEIGHT_STEP / GRADING.step + 2;
+    return !!raised && (end ? raised.slice(-n) : raised.slice(0, n)).includes(1);
+  };
+  plan.decked = plan.profiles.map(
+    (prof, i) =>
+      !!prof &&
+      (prof.raisedLength > 0 ||
+        (!asItWas &&
+          ((chainId[i - 1] === chainId[i] && raisedBy(i - 1, true)) ||
+            (chainId[i + 1] === chainId[i] && raisedBy(i + 1, false))))),
+  );
+
   // Angles at every endpoint, counting existing roads, split halves and new pieces.
   const endpointDirs = new Map<
     string,
@@ -1044,7 +1066,7 @@ export function applyRoadPlan(
     if (plan.oneway || ROAD_TYPES[plan.type].oneWay) seg.oneway = 1;
     // A viaduct over dry ground keeps its graded heights (M13).
     const prof = plan.profiles[i];
-    if (prof && prof.raisedLength > 0) seg.deck = Array.from(prof.h, (h) => Math.round(h * 100) / 100);
+    if (prof && plan.decked[i]) seg.deck = Array.from(prof.h, (h) => Math.round(h * 100) / 100);
     result.segments.push(seg.id);
   });
   const earthBox = earthworks?.() ?? null;

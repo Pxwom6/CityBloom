@@ -51,6 +51,11 @@ export function runProblem(run: ChallengeRun): string | null {
   if (!Array.isArray(run.entries) || run.entries.length > RUN_MAX_ENTRIES) return 'Too many entries';
   if (!Number.isInteger(run.end) || run.end < 0 || run.end > runMaxTick(run.def))
     return 'An end past the challenge';
+  return entriesProblem(run);
+}
+
+/** The same of a run's entries alone, as a page watching one asks before its city takes any. */
+export function entriesProblem(run: Pick<ChallengeRun, 'entries' | 'end'>): string | null {
   let last = 0;
   for (const e of run.entries) {
     if (!e || !Number.isInteger(e.tick) || e.tick < last || e.tick > run.end) return 'Entries out of order';

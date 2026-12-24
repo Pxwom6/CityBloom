@@ -13,7 +13,7 @@ import { Lockstep, type Applied } from './lockstep';
 import type { MainToWorker, SharedSnapshot, WatchedRun, WorkerPerf, WorkerToMain } from './protocol';
 import { DesyncLog, type FoundingOptions } from './desyncLog';
 import type { Command, CommandLogEntry } from './commands';
-import { NOT_A_MOVE, type RunEntry } from './runReplay';
+import { NOT_A_MOVE, entriesProblem, type RunEntry } from './runReplay';
 import { challengeDef, challengeScoreNow } from './systems/scenario';
 import type { RunFinal } from './save';
 import { packSave } from './saveBytes';
@@ -633,6 +633,11 @@ function handle(msg: MainToWorker): void {
       // The run's own entries now; the player's city takes none of its own (the page is read-only).
       run = null;
       watching = { ...msg.run, i: 0, rush: false, done: false };
+      // Watching is checking, and as strict: a run that holds what no player could give isn't played at all.
+      if (entriesProblem(msg.run)) {
+        watching.done = true;
+        post({ type: 'runDone', ok: false, hash: '', score: 0, tick: sim.tick });
+      }
       break;
     case 'watchRush':
       if (watching) watching.rush = msg.on;

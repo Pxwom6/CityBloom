@@ -20,6 +20,7 @@ import {
   around,
   bx,
   critter,
+  disc,
   dozing,
   eyes,
   flat,
@@ -467,6 +468,121 @@ export const night = piece({
   },
 });
 
+/** The bedtime story, big enough for three trams to see the pictures. It goes out, it turns round and it comes home. */
+export const story = piece({
+  id: 'in_tramdepot_story',
+  name: 'Big bedtime book',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'none',
+  params: { skin: skin('plum', 'Cover') },
+  build(o, m) {
+    m.part(o.skin, (t) => bx(t, 0, 0, 0, 2.06, 0.05, 1.36, 0.02), half);
+    m.part(
+      'vanilla',
+      (t) => {
+        for (const s of [-1, 1]) bx(t, s * 0.49, 0.05, 0, 0.96, 0.07, 1.24, 0.02);
+      },
+      matt,
+    );
+    // A night, a hill, a moon, and somebody red on the way home.
+    const y = 0.124;
+    m.part('navy', (t) => mat(t, 0.08, 0.9, -0.2, 0.54, y), { ...flat, gloss: 0 });
+    m.part('leaf', (t) => mat(t, 0.08, 0.9, -0.34, -0.18, y + 0.003), { ...flat, gloss: 0 });
+    m.part(
+      'butter',
+      (t) => {
+        disc(t, 0.72, y + 0.004, 0.36, 0.11, 16);
+        for (const [x, z] of [
+          [0.2, 0.42],
+          [0.36, 0.3],
+          [0.5, 0.46],
+        ] as const)
+          disc(t, x, y + 0.004, z, 0.022, 6);
+      },
+      { ...flat, glow: 0.35 },
+    );
+    m.part(
+      'poppy',
+      (t) => {
+        mat(t, 0.24, 0.66, -0.16, 0.12, y + 0.006);
+        mat(t, 0.3, 0.6, 0.12, 0.17, y + 0.006);
+      },
+      flat,
+    );
+    m.part(
+      'bulb',
+      (t) => {
+        for (const x of [0.28, 0.41, 0.54]) mat(t, x, x + 0.08, 0.0, 0.08, y + 0.009);
+      },
+      { ...flat, glow: 0.4 },
+    );
+    m.part(
+      'ink',
+      (t) => {
+        for (const x of [0.33, 0.57]) disc(t, x, y + 0.009, -0.17, 0.045, 12);
+      },
+      flat,
+    );
+    // Under the page: home, and in bed.
+    m.part('navy', (t) => mat(t, -0.9, -0.08, -0.46, 0.4, y), flat);
+    m.part(
+      'poppy',
+      (t) => {
+        mat(t, -0.76, -0.22, -0.2, 0.2, y + 0.003);
+        mat(t, -0.7, -0.28, 0.2, 0.26, y + 0.003);
+      },
+      flat,
+    );
+    m.part(
+      'butter',
+      (t) => {
+        for (const x of [-0.72, -0.55, -0.38]) mat(t, x, x + 0.12, 0.07, 0.17, y + 0.006);
+        disc(t, -0.17, y + 0.006, 0.3, 0.05, 12);
+      },
+      { ...flat, glow: 0.35 },
+    );
+    m.part('periwinkle', (t) => mat(t, -0.84, -0.14, -0.4, -0.08, y + 0.006), flat);
+    m.part('flamingo', (t) => mat(t, -0.84, -0.14, -0.14, -0.08, y + 0.009), flat);
+    m.part(
+      'ink',
+      (t) => {
+        for (const x of [-0.64, -0.42]) mat(t, x, x + 0.08, 0.0, 0.02, y + 0.006);
+        mat(t, -0.66, -0.32, 0.47, 0.51, y + 0.003);
+      },
+      flat,
+    );
+    m.toy(
+      {
+        name: 'bedtime book',
+        kind: 'once',
+        secs: 5,
+        sound: 'swish',
+        says: [
+          'She went to the end of the line. She turned round. She came home. The end.',
+          'Chapter two is the same, but the other way.',
+          'They like the bit where it stops at the stops.',
+        ],
+      },
+      () =>
+        m.move({ k: 'open', axis: [0, 0, 1], at: [0, y + 0.012, 0], by: -3.02, time: 0.9 }, () => {
+          m.part('vanilla', (t) => bx(t, -0.48, y + 0.008, 0, 0.92, 0.008, 1.2, 0.002), {
+            gloss: 0.03,
+            casts: false,
+          });
+          m.part(
+            'slate',
+            (t) => {
+              for (let i = 0; i < 6; i++)
+                mat(t, -0.84 + (i === 5 ? 0.4 : 0), -0.14, 0.4 - i * 0.16, 0.44 - i * 0.16, y + 0.019);
+            },
+            flat,
+          );
+        }),
+    );
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'tramdepot',
@@ -508,8 +624,12 @@ const room: RoomRecipe = {
     { p: 'in_tramdepot_turntable', at: [1.2, 0, -1.05] },
     { p: 'in_tramdepot_bells', wall: ['back', 4.8, 2.2], o: { n: 5 } },
     { p: 'in_tramdepot_levers', at: [-3.4, 0, -0.9], deg: 14 },
-    { p: 'in_rest_lantern', at: [2.9, 0, 0.4], o: { drop: 0, skin: 'poppy', power: 2, s: 1.6 } },
-    { p: 'in_rest_lantern', at: [-2.6, 0, 0.4], o: { drop: 0, skin: 'poppy', power: 2, s: 1.6 } },
+    { p: 'in_rest_lantern', at: [2.9, 0, 0.4], o: { drop: 0, skin: 'poppy', power: 3, s: 1.6 } },
+    { p: 'in_rest_lantern', at: [-2.6, 0, 0.4], o: { drop: 0, skin: 'poppy', power: 3, s: 1.6 } },
+    { p: 'in_rest_rug', at: [4.55, 0, -2.6], o: { r: 1.55, a: 'navy', b: 'sunflower', kind: 'rings' } },
+    { p: 'in_tramdepot_story', at: [4.2, 0, -2.95], deg: -8 },
+    { p: 'in_armchair', at: [5.25, 0, -2.0], deg: 62, o: { skin: 'plum', pillow: 'sunflower' } },
+    { p: 'in_floor_lamp', at: [5.75, 0, -0.95], o: { skin: 'marigold' } },
     { p: 'in_doormat', at: [-0.4, 0, -4.05], o: { w: 1.5, skin: 'poppy' } },
   ],
 };

@@ -215,9 +215,10 @@ export function guideFor(
   return { heading, top };
 }
 
-/** So much room is left behind whoever is in front (m), and so long is a car that doesn't move waited for (s). */
+/** So much room is left behind whoever is in front (m). */
 const ROOM = 1.8;
-const WAIT = 2.5;
+/** One that doesn't move is waited for so long (s): standing there by itself, or the last of a queue. */
+const WAIT = { one: 3, queue: 14 };
 
 /** As fast as it may go and still stop behind whoever is ahead of it in its lane (m/s). */
 function behind(car: ToyCar, traffic: readonly Ahead[], ticks: number): number {
@@ -234,6 +235,19 @@ function behind(car: ToyCar, traffic: readonly Ahead[], ticks: number): number {
     top = Math.min(top, Math.sqrt((m.v * ticks * same) ** 2 + 2 * LOOK.slow * gap));
   }
   return top;
+}
+
+/** Does whoever is ahead stand behind somebody else? */
+function inQueue(car: ToyCar, traffic: readonly Ahead[]): boolean {
+  const [c, s] = [Math.cos(car.heading), Math.sin(car.heading)];
+  let n = 0;
+  for (const m of traffic) {
+    const [dx, dz] = [m.x - car.x, m.z - car.z];
+    const along = dx * c + dz * s;
+    if (m.gone || along < 0 || along > 22 || Math.abs(dz * c - dx * s) > 2) continue;
+    if (Math.cos(m.heading - car.heading) > 0.3 && Math.abs(m.y - car.y) < 3) n++;
+  }
+  return n > 1;
 }
 
 /**
@@ -257,7 +271,7 @@ export function lead(
   const top = behind(car, traffic, ticks);
   car.guide.top = Math.min(car.guide.top, Math.max(top, 0.01));
   car.queued = top < 1 && Math.abs(car.v) < 0.5 ? car.queued + dt : top > 3 ? 0 : car.queued;
-  if (car.queued > WAIT) car.goBy();
+  if (car.queued > WAIT.queue || (car.queued > WAIT.one && !inQueue(car, traffic))) car.goBy();
 }
 
 /** A free place on the lane of the road nearest to a car that is lost, for it to hop to; null: there is none. */

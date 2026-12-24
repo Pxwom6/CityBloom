@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { typingIn } from '../../client/keys';
 import type { Press } from '../../street/controls';
@@ -81,9 +81,15 @@ function Pad({
   const ref = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  const shut = useRef(off);
+  shut.current = off;
+  // (With the picture, not after it: a thumb set down the moment the card has gone counts.)
+  useLayoutEffect(() => {
+    if (off) s.controls.release();
+  }, [s, off]);
+  useLayoutEffect(() => {
     const el = ref.current;
-    if (!el || off) return;
+    if (!el) return;
     const { controls } = s;
     let stick: { id: number; x: number; y: number } | null = null;
     const looks = new Map<
@@ -115,7 +121,7 @@ function Pad({
       show(dx, dy);
     };
     const down = (e: PointerEvent) => {
-      if (s.phase !== 'on') return;
+      if (s.phase !== 'on' || shut.current) return;
       const mouse = e.pointerType === 'mouse';
       touched(!mouse);
       const r = el.getBoundingClientRect();
@@ -138,7 +144,8 @@ function Pad({
         controls.look(e.movementX * LOOK.locked, -e.movementY * LOOK.locked);
         return;
       }
-      if (!l) return;
+      // A thumb that has rested there since before it counted (on the way down, under the card).
+      if (!l) return e.pointerType === 'mouse' ? undefined : down(e);
       const k = l.mouse ? LOOK.mouse : LOOK.touch;
       controls.look((e.clientX - l.x) * k, -(e.clientY - l.y) * k * 0.8);
       l.x = e.clientX;
@@ -181,7 +188,7 @@ function Pad({
       if (document.pointerLockElement === el) document.exitPointerLock();
       controls.release();
     };
-  }, [s, off]);
+  }, [s]);
   return (
     <div class="street-pad" ref={ref} data-testid="street-pad">
       <div class="street-stick" ref={ring}>

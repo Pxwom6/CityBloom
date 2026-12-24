@@ -301,7 +301,7 @@ export class ToyCar {
     if (this.waits(this.near, D.nowhere.near) > D.nowhere.after && this.rolling <= 0) this.goBy();
     this.near.t += ask.go > 0.3 && !this.queued ? dt : 0;
     this.waits(this.far, D.lost.near);
-    this.far.t += ask.go > 0.3 ? dt : 0;
+    this.far.t += ask.go > 0.3 && !this.queued ? dt : 0;
     this.settle(place, 1 - Math.exp(-dt / 0.06));
 
     const ease = 1 - Math.exp(-dt / 0.12);

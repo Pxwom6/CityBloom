@@ -100,7 +100,7 @@ describe('the camera behind the shoulder', () => {
 
   it('steps round a lamp post that would stand before them, and back', () => {
     for (const off of [-0.4, -0.1, 0, 0.2, 0.5])
-      for (const back of [1, 2, 2.8]) {
+      for (const back of [0.5, 1, 2, 2.8]) {
         const who = { x: 0, y: 0, z: 0, heading: 0, speed: 0 };
         const post = { x: -back, z: off, r: 0.12, y0: -0.5, y1: 6 };
         const lamp: Place = { ...PLAIN, posts: (_x, _z, _r, _lo, _hi, each) => each(post) };
@@ -110,6 +110,10 @@ describe('the camera behind the shoulder', () => {
         const long = Math.hypot(view.x, view.z);
         const beside = Math.abs(post.x * view.z - post.z * view.x) / long;
         expect(beside, `${off} ${back}`).toBeGreaterThan(0.3);
+        // They stay where they were in the picture, upright phones included.
+        const seen = Math.atan2(-view.z, -view.x) - view.look;
+        expect(seen).toBeCloseTo(-Math.atan2(FOLLOW.foot.side, 3.5 * Math.cos(FOLLOW.foot.pitch)), 2);
+        expect(view.yaw, 'and "on" is on for the stick').toBe(0);
         const was = view.z;
         view.follow(lamp, who, 1 / 60);
         expect(Math.abs(view.z - was), 'stands still').toBeLessThan(0.01);

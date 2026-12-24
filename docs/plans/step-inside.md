@@ -77,6 +77,18 @@ agents worked (so the worst figures are pessimistic):
   picture than anything else tried. So a phone has them on in the street whatever its settings say, and a gear without
   them, with a soft round patch under whoever moves, for one that can't keep up (`pace.ts`).
 
+**The real thing, once built** (`streetshot.mjs … --throttle 4 --do "wait 2; time 8 run; car; time 10 go"`: the player
+running and then driving, tufts, stones, people and near shadows and all, 874 x 402, Phone, the CPU 4x slower, the picture
+held to 60 a second, this Mac's graphics):
+
+| City | On foot: work, middle / 95th / worst | At the wheel | Calls, triangles | Frames that came late |
+| --- | --- | --- | --- | --- |
+| 20k residents | 1.4 / 2.0 / 6.1 ms | | 162, 1.68 M | none of 480 |
+| 100k residents | 2.4 / 5.0 / 7.4 ms | 3.1 / 6.6 / 12 ms | 131 to 209, 1.9 to 2.7 M | none of 1,080 |
+| The menu's town (hills) | 2.3 / 4.4 / 8.6 ms | 1.8 / 3.1 / 4.6 ms | 99 to 150, 0.95 to 1.5 M | none of 1,080 |
+
+What a phone's own graphics chip makes of it nobody here can measure: that is what the gears are for.
+
 ### How it is put together
 
 `Game.goDown({x, z, car?})` fetches the late part (`src/late/street.ts`, behind `STREET` in `src/client/streetPart.ts`)
@@ -89,7 +101,7 @@ moves the player once a frame (`Street.frame`, called by `Game.frame`), stands t
 | `solid.ts`, `place.ts` | The shape of anything near the ground from its triangles (floors, walls), and `Place`: the three questions a body asks of where it is. `SolidPlace` makes one of any solids: a room |
 | `cityPlace.ts` | The city as a `Place`: ground, roads, bridges, buildings, trees, lamp posts, vehicles |
 | `body.ts`, `walker.ts`, `car.ts` | Sliding along walls; a person on foot; a car. Pure sums on a `Place`, no city, no screen |
-| `shoulder.ts`, `glide.ts` | The camera behind them, brought in by walls; the way down and up |
+| `shoulder.ts`, `glide.ts`, `seeThrough.ts` | The camera behind them, brought in by walls; the way down and up; vehicles in between, seen through |
 | `controls.ts` | Two thumbs, keys and mouse, all into one record |
 | `guide.ts` | The lane ahead of a car with nobody steering: along its road, round bends, on over junctions, round at a dead end |
 | `toys.ts`, `people.ts`, `cars.ts`, `puffs.ts`, `blobs.ts` | What is drawn: people and cars close up, leaves, soft shadows |
@@ -116,11 +128,24 @@ stops at once, never spins.
 - **Nobody steering, it keeps to its lane** (`guide.ts`): a child who only holds Go gets a tour of the town. The stick has
   the last word at once; a car steered off the road by hand goes straight on, one that came off it by itself goes back.
 - **It works its own way out**: nose against a wall it turns where it stands towards its lane, and after 1.3 s rolls back a
-  little and tries again. Reverse exists; nobody needs it.
+  little and tries again, further each time. Reverse exists; nobody needs it.
+- **In the traffic with only Go held** it keeps behind whoever is in front, and waits its turn in a queue (14 s at most);
+  behind one that stands there alone it waits 3 s, then backs out and goes round: to the left, or over the pavement, or
+  straight on if it has gone. Ten seconds within 6 m, queues apart, and it hops back on to its road, as a toy may: 0 to 3
+  times in 200 s in four towns, in which it covers 1,990 to 3,010 m.
 - **A called car parks half on the kerb, ahead of the player and in view**, clear of lamp posts: in the lane it held up the
   traffic. One left in a lane is driven home after 7 s with nobody near.
 - **Doors are read when the game is built** (`virtual:citybloom-doors`), from the recipes: the packed models only hold
   triangles, and finding a door among those on a phone would be guesswork.
+- **Cars stand on fat wheels** that show from behind, with a dark patch right under them beside the sun's own shadow:
+  with thin wheels tucked under the body there was road between a car and its shadow, and it seemed to float.
+- **The camera swings round posts and trunks** (at most 43 degrees, to the nearer side, and back), so that nobody is
+  behind a lamp post and they stay where they are in the picture; the stick's "on" doesn't swing with it. Walls bring it in.
+- **A vehicle between the camera and the player is seen through** where they stand, in dots (`seeThrough.ts`; a car that
+  waits behind somebody in the road used to fill the bottom of the picture). Any new close-up vehicle's material goes
+  through `seeThrough(material)`. A person who stands in its way isn't drawn.
+- **On a phone held upright** the camera stands a fifth further back and all but behind them: the picture is narrow.
+- **Trains stop for nobody**: whoever stands on the track as one comes by hops off it (`trains.ts`).
 - **Dull grass was November**: the saved city's own season. In spring the lawns are the map's bright green down here too;
   a design's tufts take its own lawn's colour.
 

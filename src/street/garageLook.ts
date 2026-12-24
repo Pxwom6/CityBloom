@@ -1,5 +1,6 @@
 import { MeshLambertMaterial, type IUniform } from 'three';
 import { LAMP } from './chunky';
+import { seeThrough } from './seeThrough';
 
 /**
  * What the garage's vehicles are drawn with. One program for all of them: the paint goes on what is white, lamps shine
@@ -55,7 +56,7 @@ export function lampLit(m: MeshLambertMaterial, glow: Glow): void {
       .replace('#include <common>', '#include <common>\nvarying float vGlow;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${LIT_FRAGMENT}`);
   };
-  m.customProgramCacheKey = () => 'garage-lamps';
+  seeThrough(m, '-garage-lamps');
 }
 
 /** Many in one piece each: `aRun` is how far each has rolled (m), how it steers (over 50: nobody aboard), its
@@ -112,8 +113,7 @@ export function fleetMaterial(glow: Glow): MeshLambertMaterial {
       .replace('#include <common>', '#include <common>\nvarying float vGlow;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${LIT_FRAGMENT}`);
   };
-  m.customProgramCacheKey = () => 'garage-fleet';
-  return m;
+  return seeThrough(m, '-garage-fleet');
 }
 
 /** Their windows: seen through, a little. */

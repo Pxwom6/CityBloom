@@ -121,7 +121,7 @@ export class AssetRegistry {
       if (m instanceof HandLook) {
         let all = this.twins.get(own);
         if (!all) this.twins.set(own, (all = new Map()));
-        m.twins = all.values();
+        m.twins = all;
         all.set(paint ?? '', m);
       }
     }

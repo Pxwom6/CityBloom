@@ -9,6 +9,7 @@ import { surprise } from '../../src/builder/surprise';
 import { recipeText } from '../../src/builder/text';
 import { modelHash } from '../../src/client/modelCheck';
 import {
+  FRIENDS_KEPT,
   MyBuildings,
   REGION_MODEL_CHARS,
   textOf,
@@ -177,6 +178,20 @@ describe('a building from the builder between friends', () => {
     await until(() => b.models.stats.refused > before, 20_000, 'the swapped one to be refused');
     b.look();
     expect([b.buildings.all().length, b.models.stats.asked]).toEqual([0, asked + 2]);
+  });
+
+  it('asks for no more than a phone can hold, however many somebody stands in the city', async () => {
+    const { ada } = await room2();
+    const worn = Array.from({ length: FRIENDS_KEPT.worn + 40 }, (_, i) => i.toString(16).padStart(16, '0'));
+    const a = page(ada, worn);
+    const have = (n: number) => (h: string) =>
+      worn.indexOf(h) < n ? ({ hash: h, mine: false } as StoredModel) : undefined;
+    a.buildings.get = have(FRIENDS_KEPT.worn);
+    a.look();
+    expect(a.models.stats.asked).toBe(0);
+    a.buildings.get = have(FRIENDS_KEPT.worn - 2);
+    a.look();
+    expect(a.models.stats.asked).toBe(2);
   });
 
   it('a room passes on a recipe in one part, and drops a name put with it', () => {

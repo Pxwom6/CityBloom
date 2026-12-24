@@ -12,7 +12,7 @@
  */
 import { MODEL_PART, MODEL_PARTS, type ModelPartMsg } from '../../relay/protocol';
 import { CUSTOM, targetOfDef } from '../models/customCheck';
-import { cleanTarget, fromBase64, toBase64, WORK_CHARS } from './myBuildings';
+import { cleanTarget, FRIENDS_KEPT, fromBase64, toBase64, WORK_CHARS } from './myBuildings';
 import { modelHash } from './modelCheck';
 import type { Game } from '../game';
 import type { RoomSession as Session } from '../net/session';
@@ -97,8 +97,10 @@ export class RoomModels {
     let flying = 0;
     for (const [hash, at] of this.asked)
       if (!this.game.buildings.get(hash) && (this.arriving.has(hash) || now - at < ASK_AGAIN_MS)) flying++;
-    for (const hash of this.game.looksInCity()) {
-      if (flying >= IN_FLIGHT) break;
+    const worn = this.game.looksInCity();
+    const theirs = worn.filter((h) => this.game.buildings.get(h)?.mine === false).length;
+    for (const hash of worn) {
+      if (flying >= IN_FLIGHT || theirs + flying >= FRIENDS_KEPT.worn) break;
       if (this.game.buildings.get(hash) || this.refused.has(hash) || this.arriving.has(hash)) continue;
       const at = this.asked.get(hash);
       if (at !== undefined && now - at < ASK_AGAIN_MS) continue;

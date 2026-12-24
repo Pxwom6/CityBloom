@@ -5760,10 +5760,10 @@ body {
 #ui[data-phone][data-orient='landscape']:has(.city.panel) {
   --side-sheet: calc(min(22.5rem, 52vw) + var(--safe-right));
 }
-#ui[data-phone][data-orient='landscape'] .city > .tabs {
+#ui[data-phone] .city > .tabs {
   gap: 0;
 }
-#ui[data-phone][data-orient='landscape'] .city .tab {
+#ui[data-phone] .city .tab {
   padding-left: 0.22rem;
   padding-right: 0.22rem;
 }

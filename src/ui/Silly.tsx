@@ -31,7 +31,7 @@ export function SillyCard() {
             data-testid="silly-lights"
             aria-pressed={now.lights === 'out'}
             title={`Every window and street lamp in the city goes dark. The shops lose ${formatMoney(game.lightsCost())} an hour.`}
-            onClick={() => game.setLightsOut(now.lights === 'on')}
+            onClick={() => game.setLightsOut(game.sillyNow()?.lights === 'on')}
           >
             {now.lights === 'out' ? 'Lights on again' : 'Lights out'}
           </button>
@@ -42,7 +42,7 @@ export function SillyCard() {
             data-testid="silly-bread"
             aria-pressed={laying}
             title="The duck goes to the nearest bread there is, and does less harm on the way if that is well placed"
-            onClick={() => game.tools.use(laying ? 'select' : 'bread')}
+            onClick={() => game.tools.use(game.tools.activeId === 'bread' ? 'select' : 'bread')}
           >
             {laying ? 'Never mind' : `Put out bread · ${formatMoney(SILLY.bread.cost)}`}
           </button>
@@ -58,7 +58,12 @@ export function SillyCard() {
                 ? 'The camera stays with it: press, or move the map, to stop'
                 : 'Fly to it and stay with it'
           }
-          onClick={() => (now.coming ? game.flyTo(now.at) : game.toggleSillyFollow())}
+          onClick={() => {
+            // (It may have come since this was drawn.)
+            const at = game.sillyNow();
+            if (at?.coming) game.flyTo(at.at);
+            else game.toggleSillyFollow();
+          }}
         >
           {now.coming ? 'Show me where' : watching ? 'Stop watching' : 'Watch it'}
         </button>

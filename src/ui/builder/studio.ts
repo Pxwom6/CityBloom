@@ -3,9 +3,9 @@ import { TILES, tileOfPiece, type ShelfId } from '../../builder/catalogue';
 import { inOwnColours } from '../../builder/paint';
 import { useOf } from '../../builder/place';
 import { plainName } from '../../builder/named';
-import { recipeText, fromText } from '../../builder/text';
+import { readText, recipeText } from '../../builder/text';
 import { BuilderSession } from '../../builder/session';
-import { boxOf, shapeOf, type Ray } from '../../builder/shapes';
+import { boxOf, forgetShapes, shapeOf, type Ray } from '../../builder/shapes';
 import { onNewPlot } from '../../builder/change';
 import { isBase, withDependants } from '../../builder/site';
 import type { SoundName } from '../../audio/sounds';
@@ -66,6 +66,7 @@ export class Studio {
   constructor(readonly game: Game) {
     game.builderProbe = () => this.probe();
     game.builderNow = () => this.now();
+    game.builderBack = () => this.back();
   }
 
   /** For Learn's lesson about it: what is on the plot, by the tray's shelves. */
@@ -153,13 +154,21 @@ export class Studio {
 
   /** One of the player's own again. */
   resume(w: Work, civic: number | null = null): boolean {
-    const r = fromText(w.text);
-    if (!r) return false;
+    const { recipe: r, whole } = readText(w.text);
+    if (!r) {
+      this.game.toast('This building was made by another version of the game. It is kept as it is', 'bad');
+      return false;
+    }
     // (One kept before every setting was written out is, now.)
     const text = recipeText(r);
-    this.work = { ...w, text, hash: text === w.text ? w.hash : null };
+    const { made, ...rest } = w;
+    this.work = { ...rest, text, hash: text === w.text ? w.hash : null, ...(made ? { made } : {}) };
+    // With pieces this version of the game hasn't got: what can be shown is a copy, and the whole one stays.
+    if (!whole) this.work = { ...rest, id: this.game.works.newId(), text, hash: null, picture: '' };
     this.civic = civic;
     this.set(r);
+    if (!whole)
+      this.tell('Some of its pieces aren’t in this version of the game. This is a copy without them');
     return true;
   }
 
@@ -188,6 +197,7 @@ export class Studio {
 
   /** Back to the front page, the building kept as it is. */
   async leave(): Promise<void> {
+    this.letGo();
     await this.keepNow();
     void this.makeModel();
     this.session = null;
@@ -198,10 +208,26 @@ export class Studio {
     this.notify();
   }
 
+  /** Escape, or a phone's Back (a swipe in from the edge of the view): one step out, whatever is open. */
+  back(): boolean {
+    const { session: s } = this;
+    if (s?.carrying) this.letGo();
+    else if (this.code) this.code = false;
+    else if (!s) return false;
+    else if (this.finishing) this.finishing = false;
+    else if (this.panel) this.panel = null;
+    else if (s.i >= 0) s.select(-1);
+    else void this.leave();
+    this.notify();
+    return true;
+  }
+
   dispose(): void {
     this.game.builderProbe = null;
     this.game.builderNow = null;
+    this.game.builderBack = null;
     clearTimeout(this.noteTimer);
+    this.letGo();
     if (this.session && this.work) {
       void this.keepNow();
       void this.makeModel();
@@ -209,10 +235,13 @@ export class Studio {
     clearTimeout(this.keepTimer);
     this.view?.dispose();
     this.view = null;
+    forgetShapes();
   }
 
   // ---- the view
 
+  /** Times the phone has given the graphics back: what couldn't be drawn meanwhile is drawn then. */
+  backs = 0;
   attach(canvas: HTMLCanvasElement): void {
     const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
     try {
@@ -222,6 +251,11 @@ export class Studio {
       });
       this.view.calm = prefersReducedMotion();
       this.view.setNight(this.night);
+      this.view.onBack = () => {
+        this.backs++;
+        void this.keepNow();
+        this.notify();
+      };
     } catch (e) {
       console.warn('The builder can’t draw here', e);
       this.blind = true;
@@ -334,20 +368,21 @@ export class Studio {
   }
 
   /** Take hold of the piece in hand where the finger is. */
-  lift(x: number, y: number): void {
+  lift(x: number, y: number): boolean {
     const s = this.session!;
+    if (!s.lift(s.i)) return false;
     const [ax, ay] = this.anchor();
     this.offset = [ax - x, ay - y];
-    s.lift(s.i);
+    return true;
   }
   /** Take one from the tray: it hangs over the finger, to be seen. */
-  liftTile(tile: string, x: number, y: number, touch: boolean): void {
+  liftTile(tile: string, x: number, y: number, touch: boolean): boolean {
     const s = this.session;
-    if (!s || !this.view) return;
-    s.liftNew(tile, this.view.eye());
+    if (!s || !this.view || !s.liftNew(tile, this.view.eye())) return false;
     this.offset = [0, touch ? -46 : 0];
     this.panel = null;
     this.carryTo(x, y);
+    return true;
   }
   carryTo(x: number, y: number): void {
     const v = this.view;
@@ -361,6 +396,13 @@ export class Studio {
   }
   cancel(): void {
     this.session?.cancel();
+  }
+  /**
+   * What is carried goes back where it was, if anything is: the finger that has it may never be heard of again (the
+   * tray it came from is gone, the page is put away), and nothing is kept while a piece is in the air.
+   */
+  letGo(): void {
+    if (this.session?.carrying) this.session.cancel();
   }
 
   // ---- buttons
@@ -402,7 +444,7 @@ export class Studio {
   /** Draw these tiles' pictures in the building's own paint (drawn already in this paint: nothing to do). */
   pictures(shelf: ShelfId, canvases: Map<string, HTMLCanvasElement>, px: number): void {
     const s = this.session;
-    if (!s || !this.view) return;
+    if (!s || !this.view || this.view.lost) return;
     const key = JSON.stringify(s.recipe.paint ?? {}) + px;
     const list: TilePicture[] = [];
     for (const t of TILES) {
@@ -425,6 +467,7 @@ export class Studio {
   finish(): void {
     const { session: s, work: w } = this;
     if (!s || !w) return;
+    this.letGo();
     s.select(-1);
     if (!w.text) this.work = { ...w, text: recipeText(s.kept), at: Date.now() };
     this.panel = null;
@@ -455,7 +498,8 @@ export class Studio {
     const { session: s, work: w } = this;
     if (!s || !w?.text || s.carrying) return;
     if (s.empty && !w.picture) return;
-    const picture = this.view?.picture(s.kept, CARD.w, CARD.h) ?? w.picture;
+    // (None can be taken while the phone has the graphics: the last one is better than a blank.)
+    const picture = this.view?.picture(s.kept, CARD.w, CARD.h) || w.picture;
     this.draw();
     this.work = { ...this.work!, picture };
     await this.game.works.keep(this.work);

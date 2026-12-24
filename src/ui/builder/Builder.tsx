@@ -68,7 +68,9 @@ export function BuilderScreen() {
   // The page may go without a word: what is there is kept each time it is put away.
   useEffect(() => {
     const away = () => {
-      if (document.visibilityState === 'hidden') void studio.keepNow();
+      if (document.visibilityState !== 'hidden') return;
+      studio.letGo();
+      void studio.keepNow();
     };
     document.addEventListener('visibilitychange', away);
     window.addEventListener('pagehide', away);
@@ -157,17 +159,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
         e.preventDefault();
         e.stopPropagation();
       };
-      if (e.code === 'Escape') {
-        if (studio.finishing) studio.finishing = false;
-        else if (studio.panel) studio.panel = null;
-        else if (z.i >= 0) z.select(-1);
-        else {
-          void studio.leave();
-          return done();
-        }
-        studio.notify();
-        return done();
-      }
+      if (e.code === 'Escape') return (void studio.back(), done());
       if (studio.finishing || (studio.looking && !/^Arrow/.test(e.code))) return;
       const cmd = e.metaKey || e.ctrlKey;
       if (cmd && e.code === 'KeyZ') {

@@ -6,7 +6,7 @@ let answer: ((data: unknown) => void) | null = null;
 let busy: Promise<void> = Promise.resolve();
 
 /** The page's worker, made here: the real one's code, asked and answered in turn. */
-class WorkerHere {
+export class WorkerHere {
   onmessage: ((e: MessageEvent) => void) | null = null;
   onerror: ((e: ErrorEvent) => void) | null = null;
   postMessage(m: unknown) {

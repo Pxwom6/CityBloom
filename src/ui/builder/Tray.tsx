@@ -21,7 +21,7 @@ export function Tray({ studio }: { studio: Studio }) {
     // After this frame: the cards are on show at once and their pictures follow.
     const t = setTimeout(() => studio.pictures(shelf, canvases.current, PICTURE), 0);
     return () => clearTimeout(t);
-  }, [shelf, paint, studio.view]);
+  }, [shelf, paint, studio.view, studio.backs]);
   useEffect(() => {
     const stops = [tabs.current, tiles.current].flatMap((el) => (el ? [markMore(el)] : []));
     return () => stops.forEach((stop) => stop());
@@ -70,6 +70,13 @@ function Card(props: { tile: Tile; studio: Studio; canvases: Map<string, HTMLCan
   const pull = useRef<{ id: number; x: number; y: number; out: boolean } | null>(null);
   /** Pulled out with the finger, so the click that follows isn't a tap. */
   const pulled = useRef(0);
+  // (Another finger may open another shelf or a panel meanwhile: this card goes, and its finger is heard no more.)
+  useEffect(
+    () => () => {
+      if (pull.current?.out) studio.letGo();
+    },
+    [studio],
+  );
   const inView = (x: number, y: number): [number, number, boolean] => {
     const c = studio.view?.canvas.getBoundingClientRect();
     if (!c) return [0, 0, false];
@@ -96,8 +103,8 @@ function Card(props: { tile: Tile; studio: Studio; canvases: Map<string, HTMLCan
         const touch = e.pointerType !== 'mouse';
         if (!p.out) {
           if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < (touch ? 12 : 6)) return;
-          p.out = true;
-          studio.liftTile(tile.id, x, y, touch);
+          if (studio.liftTile(tile.id, x, y, touch)) p.out = true;
+          else pull.current = null;
         } else studio.carryTo(x, y);
       }}
       onPointerUp={(e) => {

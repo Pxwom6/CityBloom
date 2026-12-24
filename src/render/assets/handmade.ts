@@ -132,6 +132,19 @@ const EARTH = new Color('#8b7355');
 const byte = (v: number) => Math.round(v * 127);
 const short = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 65535);
 
+/**
+ * A packed normal kept within what a byte holds however its street runs. Rounded up both across and along it could
+ * be longer than 127, and a building turned to have that face square on wrote 128, which a byte reads as -128: one
+ * side of a round tower lit from the back.
+ */
+function shorten(nrm: Int8Array, at: number): void {
+  const x = nrm[at]!;
+  const z = nrm[at + 2]!;
+  if (x * x + z * z < 127.5 * 127.5) return;
+  if (Math.abs(x) > Math.abs(z)) nrm[at] = x - Math.sign(x);
+  else nrm[at + 2] = z - Math.sign(z);
+}
+
 /** Triangles being gathered for one level of detail. */
 class Soup {
   /** The last one's arrays, for the next: a city's looks are painted by the hundred as it opens. */
@@ -220,9 +233,11 @@ class Soup {
     pos[v + 6] = cx;
     pos[v + 7] = cy;
     pos[v + 8] = cz;
-    nrm[v] = nrm[v + 3] = nrm[v + 6] = byte(nx / l);
-    nrm[v + 1] = nrm[v + 4] = nrm[v + 7] = byte(ny / l);
-    nrm[v + 2] = nrm[v + 5] = nrm[v + 8] = byte(nz / l);
+    nrm[v] = byte(nx / l);
+    nrm[v + 1] = byte(ny / l);
+    nrm[v + 2] = byte(nz / l);
+    shorten(nrm, v);
+    for (let k = v + 3; k < v + 9; k++) nrm[k] = nrm[k - 3]!;
     this.maxY = Math.max(this.maxY, ay, by, cy);
     this.shade[t] = this.casting ? 1 : 0;
     const { dye, dyed } = this;
@@ -278,6 +293,7 @@ class Soup {
       this.nrm[at] = byte(nrm[i]!);
       this.col[at] = short(col[i]!);
     }
+    for (let at = this.n * 9; at < (this.n + more) * 9; at += 3) shorten(this.nrm, at);
     this.emi.set(emi, this.n * 3);
     this.win.fill(0, this.n * 3, (this.n + more) * 3);
     // A generated piece casts but for its lit panes and what lies on the ground.

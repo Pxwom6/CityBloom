@@ -21,7 +21,7 @@ const open = (design: string, hour: number) => {
 };
 
 describe('the way across a room', () => {
-  it.each(['R001', 'C121', 'firestation', 'I101'])(
+  it.each([...rooms.keys(), 'I101', 'R013', 'C001'])(
     '%s: from the door to everybody, on the floor',
     (design) => {
       const { ground, cast } = open(design, 11);

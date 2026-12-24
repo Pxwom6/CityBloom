@@ -30,8 +30,8 @@ gives the same room to everybody, because everything that varies comes from a ha
 
 ## Going in, about and out
 
-`game.openRoom({ door: { building: id } | { civic: id }, n? })` opens the screen `room` (a late part, `src/late/inside.ts`:
-`src/ui/inside/Room.tsx`, its hands `hands.ts` and its working half `stage.ts`); `game.leaveRoom()`, the Out button,
+`game.goInside({ door: { building: id } | { civic: id }, n? })` opens the screen `inside` (a late part, `src/late/inside.ts`:
+`src/ui/inside/Room.tsx`, its hands `hands.ts` and its working half `stage.ts`); `game.comeOut()`, the Out button,
 Escape, the phone's Back and walking out of the door all come out again. In the city the button is "Go inside", at the
 top of a building's panel. While you are in, the city goes on at 1× (or stays paused) and is drawn once a second.
 
@@ -51,7 +51,7 @@ and the way in from it), `solids` (boxes turned by an angle, and round ones, eac
 (floors, stairs, pits: `floorUnder` says how high the floor is), `door`, and `start` with the heading to come in at. What
 the walker hands back is one small record: `x, z, y`, which way it faces, how fast it goes and how far it has come
 (`walk.ts` `Walker`), and its looks (`Build`: a face, an age). Put the street's own in `YOU` in `stage.ts`, and its step in
-place of `walk.ts`'s `step`; nothing else knows who is walking. `openRoom({ …, left })` is told when they
+place of `walk.ts`'s `step`; nothing else knows who is walking. `goInside({ …, left })` is told when they
 are out on the pavement again.
 
 ## Making a room
@@ -96,7 +96,7 @@ door at `x: 1` there is `along: 1` here, and its doormat is at `[1, 0, −d/2 + 
 at the door.
 What hangs from the ceiling hangs at height 0; give it a height to hang it from under something (a lamp under an upstairs).
 
-**What a recipe may say.** `shape`: `square`, `cut` (the two far corners off), `eight`, `round` (walls are numbered from
+**What a recipe may say.** `shape`: `'square'`, `'cut'` (the two far corners off), `'eight'`, `'round'` (walls are numbered from
 the front one, to the right). `floor`: boards, check, tiles, carpet, stone, concrete, parquet.
 `paper`: plain, stripes, dado, tiles, brick, planks, dots, half.
 `openings`: `window`, `door` (`glass: true` for a shop's), `gap`, each with `along`, `w`, `h`, `up`, `top` (flat, arch,

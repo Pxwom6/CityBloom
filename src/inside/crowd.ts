@@ -1,4 +1,4 @@
-import { blocked, floorUnder, WALKER, type RoomGround } from './ground';
+import { blocked, floorUnder, spotKey, WALKER, type RoomGround } from './ground';
 import { personKey } from '../client/peopleWho';
 import { mealtimeAt, placeAll, type Guest, type InRoom } from './who';
 
@@ -10,6 +10,14 @@ import { mealtimeAt, placeAll, type Guest, type InRoom } from './who';
 const CELL = 0.15;
 /** Metres a second: they are at home, and in no hurry. */
 const PACE = 1.35;
+/** How near they must come to a chair or a bed to be in it: past one other chair, at a table in a corner. */
+const NEAR = 1.75;
+const BESIDE = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
 
 /** The way from one spot to another, round the furniture: the floor's squares, breadth first. Null: there is none. */
 export function wayTo(
@@ -18,59 +26,57 @@ export function wayTo(
   to: readonly [number, number, number],
 ): [number, number, number][] | null {
   const r = WALKER.r - 0.07;
-  /** The free square nearest a spot: next to a chair, for somebody on it. */
-  const near = ([x, y, z]: readonly [number, number, number]): [number, number, number] | null => {
-    let best: [number, number, number] | null = null;
-    let least = Infinity;
-    const [i0, j0] = [Math.round(x / CELL), Math.round(z / CELL)];
-    for (let i = -9; i <= 9; i++)
-      for (let j = -9; j <= 9; j++) {
-        const [a, b] = [(i0 + i) * CELL, (j0 + j) * CELL];
-        const h = floorUnder(g, a, b, Math.max(0, y - 0.2));
-        const d = (a - x) ** 2 + (b - z) ** 2 + (h - y) ** 2 * 0.5;
-        if (d < least && !blocked(g, a, b, h, r)) [best, least] = [[i0 + i, j0 + j, h], d];
-      }
-    return best;
-  };
-  const [a, b] = [near(from), near(to)];
-  if (!a || !b) return null;
-  const key = (i: number, j: number, h: number) =>
-    ((i + 200) * 1000 + j + 200) * 8 + Math.min(7, Math.round(h / 0.9));
-  const back = new Map<number, number>();
-  const cells: [number, number, number][] = [a];
-  back.set(key(...a), -1);
-  let found = -1;
-  for (let n = 0; n < cells.length && found < 0; n++) {
-    const [i, j, y] = cells[n]!;
-    if (i === b[0] && j === b[1] && Math.abs(y - b[2]) < 0.5) {
-      found = n;
-      break;
+  type Square = [i: number, j: number, y: number];
+  /** How far a square is from a spot (squared), a step up or down counting half. */
+  const off = ([i, j, y]: Square, to: readonly [number, number, number]) =>
+    (i * CELL - to[0]) ** 2 + (j * CELL - to[2]) ** 2 + (y - to[1]) ** 2 * 0.5;
+  // Where they get up from: the free squares about it, the nearest first.
+  const starts: Square[] = [];
+  const [i0, j0] = [Math.round(from[0] / CELL), Math.round(from[2] / CELL)];
+  for (let i = i0 - 9; i <= i0 + 9; i++)
+    for (let j = j0 - 9; j <= j0 + 9; j++) {
+      const h = floorUnder(g, i * CELL, j * CELL, Math.max(0, from[1] - 0.2));
+      if (!blocked(g, i * CELL, j * CELL, h, r)) starts.push([i, j, h]);
     }
-    for (const [di, dj] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
-      const [x, z] = [(i + di) * CELL, (j + dj) * CELL];
-      const h = floorUnder(g, x, z, y);
-      const k = key(i + di, j + dj, h);
-      if (back.has(k) || blocked(g, x, z, h, r)) continue;
-      back.set(k, n);
-      cells.push([i + di, j + dj, h]);
-    }
-  }
-  if (found < 0) return null;
+  starts.sort((a, b) => off(a, from) - off(b, from));
+  // From there over the floor, to the square nearest where they are going that there is a way to. (The very nearest
+  // may be a gap between a bed and the wall; and so may the first they get up to: then from the next that isn't.)
+  const seen = new Set<number>();
   const way: [number, number, number][] = [];
-  for (let n = found; n >= 0; n = back.get(key(...cells[n]!))!) {
-    const [i, j, h] = cells[n]!;
-    way.push([i * CELL, h, j * CELL]);
+  for (const start of starts) {
+    if (seen.has(spotKey(...start))) continue;
+    seen.add(spotKey(...start));
+    const cells: Square[] = [start];
+    const back = [-1];
+    let [found, least] = [0, off(start, to)];
+    for (let n = 0; n < cells.length; n++) {
+      const [i, j, y] = cells[n]!;
+      for (const [di, dj] of BESIDE) {
+        const [x, z] = [(i + di) * CELL, (j + dj) * CELL];
+        const h = floorUnder(g, x, z, y);
+        const k = spotKey(i + di, j + dj, h);
+        if (seen.has(k) || blocked(g, x, z, h, r)) continue;
+        seen.add(k);
+        const next: Square = [i + di, j + dj, h];
+        const d = off(next, to);
+        if (d < least) [found, least] = [cells.length, d];
+        cells.push(next);
+        back.push(n);
+      }
+    }
+    if (least > NEAR * NEAR) continue;
+    for (let n = found; n >= 0; n = back[n]!)
+      way.push([cells[n]![0] * CELL, cells[n]![2], cells[n]![1] * CELL]);
+    break;
   }
+  if (!way.length) return null;
   way.reverse();
   // Corners cut: each point is the middle of its neighbours, so nobody walks in steps like a rook.
   const out = way.map((q, n) => {
     const [lo, hi] = [way[Math.max(0, n - 3)]!, way[Math.min(way.length - 1, n + 3)]!];
-    return [(lo[0] + hi[0]) / 2, q[1], (lo[2] + hi[2]) / 2] as [number, number, number];
+    const [x, z] = [(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2];
+    // (Not a corner with a chair in it.)
+    return (blocked(g, x, z, q[1], 0.1) ? q : [x, q[1], z]) as [number, number, number];
   });
   return out.filter((_, n) => n % 2 === 0 || n === out.length - 1);
 }

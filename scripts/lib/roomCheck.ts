@@ -1,7 +1,8 @@
 import { FURNITURE } from '../../src/inside/pieces';
 import { isHue, isPot } from '../../src/inside/colours';
+import { wayTo } from '../../src/inside/crowd';
 import { blocked, floorUnder, reach } from '../../src/inside/ground';
-import type { Solid } from '../../src/inside/maker';
+import { PLACE_FOR, type Solid } from '../../src/inside/maker';
 import { pretend } from '../../src/inside/pretend';
 import { readRoom, ROOM_LIMITS } from '../../src/inside/recipe';
 import { dress } from '../../src/inside/dress';
@@ -107,6 +108,12 @@ export function checkRoom(id: string, own: unknown): RoomReport {
         !g.walls.every((w) => (p.at[0] - w.mid[0]) * w.n[0] + (p.at[2] - w.mid[1]) * w.n[1] > 0.05)
       )
         say(`somebody at ${name(p.of)} would be in a wall`);
+    for (const p of b.places)
+      if (!(PLACE_FOR as readonly string[]).includes(p.use))
+        say(`${name(p.of)} has a place for "${p.use}", which nobody does`);
+    for (const p of b.places)
+      if (!wayTo(g, [g.start.x, 0, g.start.z], p.at))
+        say(`nobody can walk to where ${name(p.of)} has somebody ${p.pose === 'lie' ? 'asleep' : 'be'}`);
     if (floorUnder(g, g.start.x, g.start.z, 0) > 0.15) say('the door opens on a step');
 
     if (b.tris > best.tris) best.tris = b.tris;

@@ -2266,6 +2266,11 @@ export class Sim {
     from.pop();
     (dir === 'undo' ? h.redo : h.undo).push(edit);
     if (back) this.earn(back, dir === 'undo' ? 'projects' : 'refunds');
+    // The undo of a bulldozing done again takes back what it paid this time.
+    if (back && dir === 'redo') {
+      edit.treasury += back;
+      edit.ledger.refunds = (edit.ledger.refunds ?? 0) + back;
+    }
     // A building taken away by an undone placement (or a redone bulldozing) leaves as a bulldozed one does: the
     // edit knows nothing of the trucks it has sent out since, or of the units a base has trained.
     if (!lifeForbids(this))
@@ -2281,7 +2286,9 @@ export class Sim {
   /**
    * What the city has put into the buildings this undo or redo takes away since the edit was made (a big project's
    * later stages, M17: the edit knows only of the first), and what of it comes back: all of it when a placement is
-   * undone, as its price does, and the bulldozer's share when a bulldozing is done again.
+   * undone, as its price does, and the bulldozer's share when a bulldozing is done again. (Less than nothing for one
+   * bulldozed finished, taken back to before it was placed and redone as a site: it was paid for as finished, and
+   * going round again and again made money.)
    */
   private paidSince(edit: Edit, dir: 'undo' | 'redo'): number {
     let back = 0;
@@ -2293,8 +2300,8 @@ export class Sim {
       // (The atom bomb's two buildings pay nothing back, M40.)
       if (!c || civicDef(c).refundShare === 0) continue;
       const then = (JSON.parse(was) as Civic).cost;
-      if (!(c.cost > then)) continue;
-      back += dir === 'undo' ? c.cost - then : civicRefund(c) - civicRefund({ ...c, cost: then });
+      if (dir === 'redo') back += civicRefund(c) - civicRefund({ ...c, cost: then });
+      else if (c.cost > then) back += c.cost - then;
     }
     return back;
   }

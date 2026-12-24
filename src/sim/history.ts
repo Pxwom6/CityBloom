@@ -530,6 +530,9 @@ export function applyEdit(
     const cur = map.get(ch.id!);
     if (ch.f === undefined) {
       if (next === null) {
+        // What a redo takes away is what its undo brings back, as it is by now: the edit's own copy is from the
+        // first time, and a stadium bulldozed again months later came back at its groundworks.
+        if (dir === 'redo' && !asRecorded) ch.b = cur === undefined ? null : full(snap(cur));
         if (cur !== undefined) map.delete(ch.id!);
       } else if (cur === undefined || structural(c) || enc(cur) === want) {
         const v = dec(next as string);

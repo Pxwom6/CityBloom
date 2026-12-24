@@ -530,6 +530,88 @@ export const drafts = piece({
   },
 });
 
+/** What the publishers said, framed. One of them said yes; it was to a different question. */
+export const letters = piece({
+  id: 'in_c122_letters',
+  name: 'Framed rejections',
+  shelf: 'walls',
+  zero: 'wall',
+  params: {
+    w: size('Width', 2.4, 1, 5, 0.1),
+    h: size('Height', 1.6, 0.6, 3, 0.1),
+    yes: count('Which said yes', 4, 0, 20),
+  },
+  build(o, m) {
+    const [cols, rows] = [Math.round(o.w / 0.6), Math.round(o.h / 0.78)];
+    const cs = ['coal', 'walnut', 'teal', 'plum', 'navy'];
+    m.toy(
+      {
+        name: 'framed letters',
+        kind: 'once',
+        secs: 1.8,
+        sound: 'swish',
+        says: [
+          'Dear Sir or Monkey. No.',
+          'This one said yes! It was to the lunch order.',
+          '“We laughed, we cried, we’re sending it back.”',
+          'He keeps them all. He says they’re reviews.',
+        ],
+      },
+      () => {
+        for (let i = 0; i < cols * rows; i++) {
+          const [c, r] = [i % cols, Math.floor(i / cols)];
+          const [x, y] = [
+            (c - (cols - 1) / 2) * 0.6 + (r % 2 ? 0.08 : -0.05),
+            0.36 + r * 0.78 + ((c * 3) % 2) * 0.06,
+          ];
+          const yes = i === o.yes;
+          m.move(
+            {
+              k: 'swing',
+              axis: [0, 0, 1],
+              at: [x, y + 0.34, 0],
+              by: i % 2 ? 0.16 : -0.16,
+              every: 0.4 + (i % 3) * 0.07,
+            },
+            () =>
+              m.at({ at: [x, y, 0], tip: ((i * 7) % 5) - 2 }, () => {
+                m.part(
+                  yes ? 'gold' : cs[(i * 3) % 5]!,
+                  (t) => soft(t, -0.24, 0.24, -0.32, 0.32, -0.06, 0, 0.015),
+                  { gloss: 0.7 },
+                );
+                m.part('snow', (t) => box(t, -0.19, 0.19, -0.27, 0.27, -0.066, -0.06), flat);
+                m.part(
+                  'ink',
+                  (t) => {
+                    for (let q = 0; q < 3; q++)
+                      squiggle(t, 0.14, -0.14 + (q === 2 ? 0.12 : 0), 0.19 - q * 0.08, -0.07, 0.03, i + q);
+                  },
+                  flat,
+                );
+                m.part(
+                  yes ? 'leaf' : 'tomato',
+                  (t) => {
+                    if (yes) board(t, heart(0.1, 0, -0.13), -0.08, 0.01);
+                    else
+                      for (const s of [-1, 1])
+                        pipe(
+                          t,
+                          [v(-0.08, -0.13 - s * 0.08, -0.072), v(0.08, -0.13 + s * 0.08, -0.072)],
+                          0.02,
+                          4,
+                        );
+                  },
+                  flat,
+                );
+              }),
+          );
+        }
+      },
+    );
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C122',
@@ -566,6 +648,7 @@ const room: RoomRecipe = {
   ],
   pieces: [
     { p: 'in_c122_works', wall: ['back', 0], o: { w: 7, h: 4.15 } },
+    { p: 'in_c122_letters', wall: ['left', -1.5, 1.5], o: { w: 3, h: 2.3, yes: 6 } },
     { p: 'in_c122_monkeys', at: [4.1, 0, -0.55], deg: 70, o: { n: 3 } },
     { p: 'in_c122_drafts', at: [-4.05, 0, 0.75], deg: -24, o: { n: 14 } },
     {

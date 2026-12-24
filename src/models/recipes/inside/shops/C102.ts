@@ -501,6 +501,151 @@ export const pens = piece({
   },
 });
 
+/** In, out, and pending. She's been pending since the spring. */
+export const trays = piece({
+  id: 'in_c102_trays',
+  name: 'Trays, one of them slept in',
+  shelf: 'storage',
+  zero: 'middle',
+  params: { w: size('Width', 2, 1.6, 3, 0.1), skin: skin('ink') },
+  build(o, m) {
+    const x = o.w / 2;
+    const ys = [0.16, 0.62, 1.08];
+    m.part(
+      o.skin,
+      (t) => {
+        for (const a of [-1, 1])
+          for (const z of [-0.42, 0.42]) pipe(t, [v(a * x, 0, z), v(a * x, 1.3, z)], 0.028, 5);
+        for (const y of ys) {
+          for (const k of [0, 0.2]) {
+            pipe(t, [v(-x, y + k, 0.42), v(x, y + k, 0.42)], 0.018, 4);
+            if (!k) pipe(t, [v(-x, y, -0.42), v(x, y, -0.42)], 0.018, 4);
+            for (const a of [-1, 1]) pipe(t, [v(a * x, y + k, -0.42), v(a * x, y + k, 0.42)], 0.018, 4);
+          }
+          for (let i = 1; i < 10; i++) {
+            const u = -x + (i / 10) * o.w;
+            pipe(t, [v(u, y, -0.42), v(u, y, 0.42)], 0.01, 3);
+          }
+        }
+      },
+      { gloss: 0.7 },
+    );
+    m.part(
+      'snow',
+      (t) => {
+        for (let i = 0; i < 6; i++)
+          box(
+            t,
+            -x + 0.1 + (i % 3) * 0.05,
+            x - 0.16 + (i % 2) * 0.06,
+            0.18 + i * 0.035,
+            0.205 + i * 0.035,
+            -0.4 + (i % 3) * 0.03,
+            0.36,
+          );
+        for (let i = 0; i < 2; i++)
+          box(t, -x + 0.2, x - 0.3 + i * 0.1, 0.64 + i * 0.035, 0.665 + i * 0.035, -0.36, 0.3 + i * 0.05);
+        soft(t, x - 0.52, x - 0.08, 1.11, 1.24, -0.34, 0.34, 0.05);
+      },
+      card,
+    );
+    // The signs on the ends: an arrow in, an arrow out, and three dots.
+    m.part(
+      'sunflower',
+      (t) => {
+        for (const y of ys) soft(t, -0.24, 0.24, y - 0.03, y + 0.2, -0.47, -0.43, 0.012);
+      },
+      { gloss: 0.3 },
+    );
+    m.part(
+      'ink',
+      (t) => {
+        for (const [y, d] of [
+          [0.705, 1],
+          [0.245, -1],
+        ] as const) {
+          box(t, -0.12, 0.12, y - 0.018, y + 0.018, -0.478, -0.47);
+          const tip = [p(d * 0.17, y), p(d * 0.08, y + 0.06), p(d * 0.08, y - 0.06)];
+          board(t, d > 0 ? tip : tip.slice().reverse(), -0.478, 0.008);
+        }
+        for (const u of [-1, 0, 1]) board(t, round(8, 0.026, u * 0.09, 1.165), -0.478, 0.008);
+      },
+      flat,
+    );
+    m.toy(
+      {
+        name: 'pending',
+        kind: 'once',
+        secs: 3,
+        sound: 'creak',
+        says: [
+          'Zzz… awaiting signature… zzz…',
+          'She’s pending. She’s been pending since the spring.',
+          'Shh. If she goes in the other tray, she has to go home.',
+        ],
+      },
+      () => {
+        m.at({ at: [-0.68, 1.3, 0.02], deg: 90 }, () =>
+          m.at({ lean: 90 }, () => {
+            m.part(
+              'plum',
+              (t) =>
+                pipe(
+                  t,
+                  [
+                    v(-0.19, 1.33, -0.19),
+                    v(-0.07, 1.33, -0.255),
+                    v(0.07, 1.33, -0.255),
+                    v(0.19, 1.33, -0.19),
+                  ],
+                  0.062,
+                  7,
+                ),
+              { gloss: 0.2 },
+            );
+            someone(
+              m,
+              { face: { skin: 2, hair: 3, cut: 2, hat: 0, shirt: 4, glasses: false }, age: 34, wear: 'none' },
+              { armL: [-20, 0], armR: [-20, 0] },
+              true,
+            );
+          }),
+        );
+        // Her blanket is a form, and it goes up and down.
+        m.move({ k: 'bob', way: [0, 0.05, 0], every: 1.6 }, () => {
+          m.part(
+            'butter',
+            (t) => {
+              const row = (u: number) => [
+                v(u, 1.15, -0.4),
+                v(u, 1.42, -0.33),
+                v(u, 1.52, 0.02),
+                v(u, 1.42, 0.36),
+                v(u, 1.15, 0.4),
+              ];
+              const [a, b] = [row(-x + 0.08), row(0.12)];
+              for (let i = 0; i < 4; i++)
+                t.push(...a[i]!, ...a[i + 1]!, ...b[i + 1]!, ...a[i]!, ...b[i + 1]!, ...b[i]!);
+              for (let i = 0; i < 4; i++)
+                t.push(...b[i + 1]!, ...a[i + 1]!, ...a[i]!, ...b[i]!, ...b[i + 1]!, ...a[i]!);
+            },
+            { gloss: 0.05, crease: 60 },
+          );
+          m.part(
+            'navy',
+            (t) => {
+              for (let i = 0; i < 3; i++)
+                scribble(t, -x + 0.2, -0.08, -0.2 + i * 0.11, 1.482 + i * 0.024, 0.05, i);
+            },
+            flat,
+          );
+        });
+      },
+    );
+    m.solid(-x, x, -0.45, 0.45, 1.5);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C102',
@@ -586,7 +731,8 @@ const room: RoomRecipe = {
     },
     { p: 'in_c102_clip', at: [-3.35, 0, -0.35], deg: -8, o: { s: 1.3 } },
     { p: 'in_c102_cabinet', at: [4.75, 0, 0.3], deg: 52, o: { w: 1.5, n: 3, skin: 'marigold' } },
-    { p: 'in_c102_note', at: [2.7, 0, -2.0], deg: -16 },
+    { p: 'in_c102_note', at: [2.55, 0, -2.0], deg: -16 },
+    { p: 'in_c102_trays', at: [4.55, 0, -1.85], deg: 74, o: { w: 1.9, skin: 'navy' } },
     { p: 'in_c102_pens', at: [-4.55, 0, 0.75], deg: 20 },
     { p: 'in_c102_runner', wall: ['right', 0, 1.0], o: { w: 5.4 } },
     { p: 'in_c102_stapler', at: [-1.2, 0, -2.3], deg: 8 },

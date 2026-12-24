@@ -28,6 +28,7 @@ import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
 import { outOfRoom } from './client/idb';
 import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
+import { shareOrDownload } from './client/shareFile';
 import { loadWarModels } from './client/models';
 import { formatNumber } from './ui/hooks';
 import {
@@ -176,8 +177,8 @@ export interface PhotoState extends PhotoView {
   follow: FollowTarget | null;
   /** Waiting for a click on something to follow. */
   picking: boolean;
-  /** The last photo saved (size), or why following stopped. */
-  saved: { width: number; height: number; bytes: number } | null;
+  /** The last photo saved (its size; `shared`: through a phone's share sheet), or why following stopped. */
+  saved: { width: number; height: number; bytes: number; shared: boolean } | null;
   note: string | null;
 }
 
@@ -3431,9 +3432,11 @@ export class Game {
     return best;
   }
 
-  /** A click in photo mode: while picking, follow what's under it. */
+  /** A click in photo mode: while picking, follow what's under it; with the controls hidden, they come back. */
   photoClick(clientX: number, clientY: number): void {
     const p = this.photo;
+    // (A phone has no H to press: hidden there, they were gone for good.)
+    if (p && !p.panel && !p.picking) return this.setPhoto({ panel: true });
     if (!p?.picking) return;
     const g = this.renderer.controller.screenToGround(clientX, clientY);
     const f = g ? this.followableNear(g.x, g.z, 12) : null;
@@ -3507,7 +3510,7 @@ export class Game {
   }
 
   /** Save the view as a PNG (photo mode), downloaded to the player's computer. */
-  async savePhoto(): Promise<{ width: number; height: number; bytes: number } | null> {
+  async savePhoto(): Promise<PhotoState['saved']> {
     const p = this.photo;
     if (!p) return null;
     const shot = this.renderer.capture(p.scale);
@@ -3518,14 +3521,12 @@ export class Game {
     }
     const d = dateOf(this.world.stats.tick);
     const name = `${this.world.stats.cityName} ${MONTH_NAMES[d.month]} year ${d.year}.png`;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    // (On a phone the share sheet, with Save Image in it: a plain download went to an iPhone's Files, where
+    // nobody looks for a photo.)
+    const how = await shareOrDownload(blob, name, this.world.stats.cityName);
+    if (how === 'cancelled') return null;
     this.audio?.play('place');
-    const saved = { width: shot.width, height: shot.height, bytes: blob.size };
+    const saved = { width: shot.width, height: shot.height, bytes: blob.size, shared: how === 'shared' };
     this.setPhoto({ saved, note: null });
     return saved;
   }

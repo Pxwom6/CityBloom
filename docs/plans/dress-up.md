@@ -99,10 +99,11 @@ the Mac (so the times are rough; the memory isn't):
 - A frame's work goes up and down by as much between two runs of the same thing, so no difference shows.
 - Memory is a little over the few per cent hoped for. The near version holds it: about 190 faces a building in winter
   beside the 1,230 of the building itself. Fewer would be seen: the strings are what makes it.
-- Opening a dressed city takes 0.2 to 0.7 s longer.
+- Opening a dressed city takes 0.1 to 0.7 s longer.
 - Putting it up on a phone (the processor slowed to a quarter) takes 1 to 2 s, block by block from the middle of the view.
   The worst frames are 50 ms in winter, 33 ms in blossom.
-- **Undressed: nothing.** The first download stays 2.2 MB, and nothing of it is fetched. The part itself is 13 kB.
+- **Undressed: as good as nothing.** The first download stays 2.2 MB (half a kilobyte more of it), and nothing else is
+  fetched. The part itself is 13 kB.
 
 ## Where it is kept
 

@@ -69,6 +69,17 @@ describe('the cross-browser determinism script', () => {
     expect(new Set(Object.values(JSON.parse(sums!) as object)).size).toBe(PAINTS.length);
   });
 
+  it('the dress section dresses a city and its districts, and takes it all down to nothing', () => {
+    const [bare, worn, removed, back, saves, year] = run().dress;
+    expect(bare).toBe('true');
+    expect(worn).toBe('Harbour:winter Station:none season');
+    expect(removed).toBe('Station:none season');
+    expect(back).toBe('Harbour:winter Station:- season');
+    const [loaded, kept] = saves!.split(' ');
+    expect(loaded).toBe(kept);
+    expect(year!.split(' ')).toHaveLength(12);
+  });
+
   // City Life: a choice taken back leaves the city as it was, a beach undone leaves none, and the save
   // with both in it loads to the same city a month on.
   it('the life section keeps festivals and a beach, takes them back to nothing, and saves them', () => {

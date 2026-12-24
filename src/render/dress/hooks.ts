@@ -27,7 +27,10 @@ export interface Line {
   at: number[];
   out: number[];
   length: number;
+  /** An eave's: how far something may hang down in front of the wall, every `DROP_STEP` from its start (m). */
+  drop: number[];
 }
+export const DROP_STEP = 0.25;
 
 export interface Door {
   /** The middle of its foot, in the plane of its leaf; and the way out. */
@@ -38,8 +41,13 @@ export interface Door {
   nz: number;
   w: number;
   h: number;
-  /** How far whatever is on the leaf or round it stands out: what is hung there hangs in front of that. */
-  proud: number;
+  /**
+   * How far whatever is on the leaf stands out at the height of one's eyes: what is hung there hangs in front of
+   * that. Null where something else stands in the way of it.
+   */
+  proud: number | null;
+  /** Points over it a garland can be fixed at, from one side to the other (x, y, z each); none if there is no room. */
+  over: number[];
   /** The ground beside it, where something may stand: left and right as one looks at it. */
   beside: (Spot | null)[];
 }
@@ -67,11 +75,20 @@ export interface Spot {
 /** Strings hang no lower than this, and are no shorter (m). */
 const LINE_LOW = 2.1;
 const LINE_SHORT = 1.8;
+/** … a design has no use for more of them than this together. */
+const LINE_MOST = 80;
+/** The furthest down anything hangs (m). */
+const DROP_MOST = 1.6;
 /** Room a string wants in front of its edge. */
 const HANGS = 0.16;
 /** Whatever is put up stays this far inside its own lot at the sides and the back; it may lean over the pavement. */
 const INSIDE = 0.02;
 const PAVEMENT = 0.45;
+
+/** Something on a door further out than this is no place for a wreath (m). */
+const PROUD = 0.14;
+/** The flowers and leaves of a garland over a door. */
+const ARCH = 7;
 
 const NOT_AN_EDGE = new Set(
   (['glass', 'shop_glass', 'grass', 'paving', 'asphalt', 'water', 'hedge'] as Role[]).map((r) =>
@@ -184,6 +201,66 @@ class Solid {
     });
     return ok && !this.has(x, from, z);
   }
+
+  /** Is there nothing over a point but the sky? */
+  sky(x: number, z: number, y: number): boolean {
+    let open = true;
+    this.over(x + 0.0031, z + 0.0017, (at) => {
+      if (at > y) open = false;
+    });
+    return open;
+  }
+
+  /** How far away on the ground plan the nearest face is that reaches between two heights, up to `most`. */
+  apart(x: number, z: number, y0: number, y1: number, most: number): number {
+    const { p } = this;
+    let best = most;
+    for (let a = 0; a < p.length; a += 9) {
+      if (Math.min(p[a + 1]!, p[a + 4]!, p[a + 7]!) > y1 || Math.max(p[a + 1]!, p[a + 4]!, p[a + 7]!) < y0)
+        continue;
+      if (
+        Math.min(p[a]!, p[a + 3]!, p[a + 6]!) > x + best ||
+        Math.max(p[a]!, p[a + 3]!, p[a + 6]!) < x - best
+      )
+        continue;
+      for (let k = 0; k < 9; k += 3) {
+        const [i, j] = [a + k, a + ((k + 3) % 9)];
+        const [ex, ez] = [p[j]! - p[i]!, p[j + 2]! - p[i + 2]!];
+        const f = ((x - p[i]!) * ex + (z - p[i + 2]!) * ez) / (ex * ex + ez * ez || 1);
+        const g = Math.min(1, Math.max(0, f));
+        best = Math.min(best, hypot(p[i]! + ex * g - x, p[i + 2]! + ez * g - z));
+      }
+    }
+    return best;
+  }
+
+  /**
+   * The first upright face one meets coming in from the street towards a point: how far out from the point it is
+   * (`from` to `to`, m), or null if there is none.
+   */
+  front(x: number, y: number, z: number, nx: number, nz: number, from: number, to: number): number | null {
+    const { p, n } = this;
+    let best: number | null = null;
+    for (let t = 0, a = 0; t < this.count; t++, a += 9) {
+      const facing = n[t * 3]! * nx + n[t * 3 + 2]! * nz;
+      if (facing < 0.6) continue;
+      if (Math.min(p[a + 1]!, p[a + 4]!, p[a + 7]!) > y || Math.max(p[a + 1]!, p[a + 4]!, p[a + 7]!) < y)
+        continue;
+      const behind =
+        (x - p[a]!) * n[t * 3]! + (y - p[a + 1]!) * n[t * 3 + 1]! + (z - p[a + 2]!) * n[t * 3 + 2]!;
+      const o = -behind / facing;
+      if (o < from || o > to || (best !== null && o <= best)) continue;
+      let within = true;
+      for (let k = 0; k < 9 && within; k += 3) {
+        const [i, j] = [a + k, a + ((k + 3) % 9)];
+        const [eu, ev] = [(p[j]! - p[i]!) * nz - (p[j + 2]! - p[i + 2]!) * nx, p[j + 1]! - p[i + 1]!];
+        const [u, v] = [(x - p[i]!) * nz - (z - p[i + 2]!) * nx, y - p[i + 1]!];
+        within = eu * v - ev * u >= -0.004 * hypot(eu, ev);
+      }
+      if (within) best = o;
+    }
+    return best;
+  }
 }
 
 const found = new WeakMap<BakedModel['positions'], Hooks>();
@@ -277,9 +354,53 @@ function linesOf(s: Solid, m: BakedModel): Line[] {
       if (made) break;
     }
   }
-  const lines = chained(edges, at).flatMap((l) => freeOf(s, m, l));
-  return chosen(lines, m);
+  return chosen(s, m, chained(edges, at));
 }
+
+/** Does something stand in front of an eave, a sign or a wider crown? Then nobody would see what hangs there. */
+function hidden(s: Solid, l: Line): boolean {
+  for (let k = 0; k * 2 < l.out.length; k++) {
+    const [ax, ay, az, bx, by, bz] = l.at.slice(k * 3, k * 3 + 6) as Six;
+    const [ox, oz] = [l.out[k * 2]!, l.out[k * 2 + 1]!];
+    const n = Math.ceil(hypot(bx - ax, by - ay, bz - az) / 1.5);
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n;
+      const at = [ax + (bx - ax) * f, ay + (by - ay) * f - 0.12, az + (bz - az) * f] as const;
+      if (l.kind === 'ridge') {
+        if (s.apart(at[0], at[2], at[1] + 0.16, at[1] + 0.4, 0.2) < 0.15) return true;
+      } else if (s.front(...at, ox, oz, 0.02, 2.5) !== null) return true;
+    }
+  }
+  return false;
+}
+
+/** How far down it is clear in front of an eave, step by step. */
+function dropsOf(s: Solid, l: Line): number[] {
+  const out: number[] = [];
+  for (let k = 0, from = 0; k * 2 < l.out.length; k++) {
+    const [ax, ay, az, bx, by, bz] = l.at.slice(k * 3, k * 3 + 6) as Six;
+    const [ox, oz] = [l.out[k * 2]!, l.out[k * 2 + 1]!];
+    const d = hypot(bx - ax, by - ay, bz - az);
+    for (; out.length * DROP_STEP <= from + d + 1e-9;) {
+      const f = d ? Math.min(0.98, Math.max(0.02, (out.length * DROP_STEP - from) / d)) : 0.5;
+      const [x, y, z] = [ax + (bx - ax) * f, ay + (by - ay) * f, az + (bz - az) * f];
+      let down = 0;
+      while (
+        down < DROP_MOST &&
+        y - down > 0.5 &&
+        !s.has(x + ox * 0.045, y - down - 0.1, z + oz * 0.045) &&
+        !s.has(x + ox * 0.22, y - down - 0.1, z + oz * 0.22) &&
+        !s.has(x + ox * 0.42, y - down - 0.1, z + oz * 0.42)
+      )
+        down += 0.1;
+      // (Clear of whatever is below, by a little.)
+      out.push(down < DROP_MOST ? Math.max(0, down - 0.12) : down);
+    }
+    from += d;
+  }
+  return out;
+}
+type Six = [number, number, number, number, number, number];
 
 /** Edges that meet end to end and look the same way, as one line. */
 function chained(edges: Edge[], at: (v: number) => [number, number, number]): Line[] {
@@ -326,7 +447,12 @@ function chained(edges: Edge[], at: (v: number) => [number, number, number]): Li
       kind: e.kind,
       at: verts.flatMap(at),
       out: ways.flatMap((o) => [o.ox, o.oz]),
-      length: 0,
+      length: verts.reduce((d, v, i) => {
+        if (!i) return 0;
+        const [a, b] = [at(verts[i - 1]!), at(v)];
+        return d + hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      }, 0),
+      drop: [],
     });
   }
   return out;
@@ -338,7 +464,7 @@ function freeOf(s: Solid, m: BakedModel, l: Line): Line[] {
   const out: Line[] = [];
   let run: Line | null = null;
   const put = (x: number, y: number, z: number, k: number) => {
-    if (!run) run = { kind: l.kind, at: [x, y, z], out: [], length: 0 };
+    if (!run) run = { kind: l.kind, at: [x, y, z], out: [], length: 0, drop: [] };
     else {
       const n = run.at.length;
       const d = hypot(x - run.at[n - 3]!, y - run.at[n - 2]!, z - run.at[n - 1]!);
@@ -381,7 +507,8 @@ function freeOf(s: Solid, m: BakedModel, l: Line): Line[] {
           : onLot(m, x + ox * HANGS, z + oz * HANGS) &&
             !s.has(x + ox * HANGS, y + 0.02, z + oz * HANGS) &&
             !s.has(x + ox * HANGS, y - 0.3, z + oz * HANGS) &&
-            !s.has(x + ox * 0.05, y + 0.06, z + oz * 0.05);
+            !s.has(x + ox * 0.05, y + 0.06, z + oz * 0.05) &&
+            !s.has(x + ox * 0.05, y - 0.06, z + oz * 0.05);
       if (ok) {
         if (i > 0 && !was) end();
         put(ax + (bx - ax) * f, ay + (by - ay) * f, az + (bz - az) * f, k);
@@ -417,42 +544,72 @@ const middle = (l: Line): [number, number, number] => {
   return [x / n, y / n, z / n];
 };
 
-/** The lines worth hanging something on, the best first: what shows from the street and from above, not each twice. */
-function chosen(lines: Line[], m: BakedModel): Line[] {
-  const rated = lines
-    .map((l) => {
-      const [x, y, z] = middle(l);
-      let [ox, oz] = [0, 0];
-      for (let k = 0; k < l.out.length; k += 2) {
-        ox += l.out[k]!;
-        oz += l.out[k + 1]!;
-      }
-      const o = hypot(ox, oz) || 1;
-      [ox, oz] = [ox / o, oz / o];
-      // An edge that looks inwards (the inner side of a parapet) is a string nobody sees.
-      const inwards = l.kind === 'eave' && ox * x + oz * z < -0.3;
-      const front = l.kind === 'ridge' ? 1.1 : oz < -0.5 ? 1.5 : oz > 0.5 ? 0.55 : 0.9;
-      const high = 1 + 0.4 * Math.min(1, y / m.h);
-      return { l, x, y, z, ox, oz, by: inwards ? 0 : Math.min(l.length, 14) * front * high };
-    })
-    .filter((r) => r.by > 0)
-    // (Ties by place, so every engine has them in one order.)
-    .sort((a, b) => b.by - a.by || a.y - b.y || a.x - b.x || a.z - b.z);
-  const out: typeof rated = [];
-  for (const r of rated) {
-    const twice = out.some((o) => {
-      if (o.l.kind !== r.l.kind) return false;
-      if (r.l.kind === 'eave' && o.ox * r.ox + o.oz * r.oz < 0.7) return false;
-      if (Math.abs(o.y - r.y) > 2) return false;
-      const [dx, dz] = [r.x - o.x, r.z - o.z];
-      // How far one stands in front of the other, and whether they run side by side.
-      const deep = Math.abs(dx * o.ox + dz * o.oz);
-      const along = Math.abs(-dx * o.oz + dz * o.ox);
-      return deep < 1.3 && along < (o.l.length + r.l.length) / 2 - 0.4;
-    });
-    if (!twice) out.push(r);
+interface Rated {
+  l: Line;
+  x: number;
+  y: number;
+  z: number;
+  ox: number;
+  oz: number;
+  by: number;
+}
+/** How much a line is worth hanging something on: what shows from the street and from above. */
+function rated(l: Line, m: BakedModel): Rated {
+  const [x, y, z] = middle(l);
+  let [ox, oz, in_] = [0, 0, 0];
+  for (let k = 0; k < l.out.length; k += 2) {
+    ox += l.out[k]!;
+    oz += l.out[k + 1]!;
+    // (Stretch by stretch: a ring looks every way at once.)
+    const i = (k / 2) * 3;
+    const [mx, mz] = [(l.at[i]! + l.at[i + 3]!) / 2, (l.at[i + 2]! + l.at[i + 5]!) / 2];
+    if (l.out[k]! * mx + l.out[k + 1]! * mz < -0.3) in_++;
   }
-  return out.map((r) => r.l);
+  const o = hypot(ox, oz) || 1;
+  [ox, oz] = [ox / o, oz / o];
+  // An edge that looks inwards (the inner side of a parapet) is a string nobody sees.
+  const inwards = l.kind === 'eave' && in_ * 4 > l.out.length;
+  const front = l.kind === 'ridge' ? 1.1 : oz < -0.5 ? 1.5 : oz > 0.5 ? 0.55 : 0.9;
+  const high = 1 + 0.4 * Math.min(1, y / m.h);
+  return { l, x, y, z, ox, oz, by: inwards ? 0 : Math.min(l.length, 14) * front * high };
+}
+// (Ties by place, so every engine has them in one order.)
+const better = (a: Rated, b: Rated): number => b.by - a.by || a.y - b.y || a.x - b.x || a.z - b.z;
+
+/** Does a line run beside another that is there already, a string beside a string? */
+function twice(r: Rated, o: Rated): boolean {
+  if (o.l.kind !== r.l.kind) return false;
+  if (r.l.kind === 'eave' && o.ox * r.ox + o.oz * r.oz < 0.7) return false;
+  if (Math.abs(o.y - r.y) > 2) return false;
+  const [dx, dz] = [r.x - o.x, r.z - o.z];
+  // How far one stands in front of the other, and whether they run side by side.
+  const deep = Math.abs(dx * o.ox + dz * o.oz);
+  const along = Math.abs(-dx * o.oz + dz * o.ox);
+  return deep < 1.3 && along < (o.l.length + r.l.length) / 2 - 0.4;
+}
+
+/**
+ * The best lines of all, the best first, each only where there is room, and no more than a building has a use for:
+ * finding out whether there is room takes the time.
+ */
+function chosen(s: Solid, m: BakedModel, all: Line[]): Line[] {
+  const out: Rated[] = [];
+  let long = 0;
+  const waiting = all
+    .map((l) => rated(l, m))
+    .filter((r) => r.by > 0 && r.l.length >= LINE_SHORT)
+    .sort(better);
+  for (const w of waiting) {
+    if (long > LINE_MOST) break;
+    for (const l of freeOf(s, m, w.l)) {
+      const r = rated(l, m);
+      if (r.by <= 0 || out.some((o) => twice(r, o)) || hidden(s, l)) continue;
+      if (l.kind === 'eave') l.drop = dropsOf(s, l);
+      out.push(r);
+      long += l.length;
+    }
+  }
+  return out.sort(better).map((r) => r.l);
 }
 
 // ---- doors, sills and the ground
@@ -463,21 +620,26 @@ interface Flat {
   a1: number;
   y0: number;
   y1: number;
+  /** The plane of its largest face. */
   o: number;
+  size: number;
   nx: number;
   nz: number;
 }
 
 /** Upright faces as patches of wall: those that look one way and touch (or as good as) are one. */
-function patches(s: Solid, want: (t: number) => boolean, gap: number, deep: number): Flat[] {
+function patches(s: Solid, faces: readonly number[], gap: number, deep: number): Flat[] {
   const out: Flat[] = [];
   const { p, n } = s;
-  for (let t = 0; t < s.count; t++) {
-    if (!want(t)) continue;
+  for (const t of faces) {
     if (Math.abs(n[t * 3 + 1]!) > 0.2) continue;
     const l = hypot(n[t * 3]!, n[t * 3 + 2]!);
     const [nx, nz] = [n[t * 3]! / l, n[t * 3 + 2]! / l];
-    const f: Flat = { a0: Infinity, a1: -Infinity, y0: Infinity, y1: -Infinity, o: -Infinity, nx, nz };
+    const f: Flat = {
+      ...{ a0: Infinity, a1: -Infinity, y0: Infinity, y1: -Infinity, o: 0, size: 0 },
+      nx,
+      nz,
+    };
     for (let k = 0; k < 3; k++) {
       const i = t * 9 + k * 3;
       const a = -p[i]! * nz + p[i + 2]! * nx;
@@ -485,8 +647,9 @@ function patches(s: Solid, want: (t: number) => boolean, gap: number, deep: numb
       f.a1 = Math.max(f.a1, a);
       f.y0 = Math.min(f.y0, p[i + 1]!);
       f.y1 = Math.max(f.y1, p[i + 1]!);
-      f.o = Math.max(f.o, p[i]! * nx + p[i + 2]! * nz);
+      f.o += (p[i]! * nx + p[i + 2]! * nz) / 3;
     }
+    f.size = (f.a1 - f.a0) * (f.y1 - f.y0);
     out.push(f);
   }
   // Joined until nothing more touches.
@@ -501,7 +664,7 @@ function patches(s: Solid, want: (t: number) => boolean, gap: number, deep: numb
         f.a1 = Math.max(f.a1, g.a1);
         f.y0 = Math.min(f.y0, g.y0);
         f.y1 = Math.max(f.y1, g.y1);
-        f.o = Math.max(f.o, g.o);
+        if (g.size > f.size) [f.o, f.size] = [g.o, g.size];
         out.splice(j, 1);
         again = true;
       }
@@ -518,6 +681,8 @@ const ofFlat = (f: Pick<Flat, 'nx' | 'nz'>, a: number, o: number): [number, numb
 /** How clear the ground is round a point on it, up to `most` (m); 0: something stands there. */
 function room(s: Solid, m: BakedModel, x: number, z: number, y: number, tall: number, most: number): number {
   if (!onLot(m, x, z, 0.15) || !s.clear(x, z, y + 0.12, y + tall)) return 0;
+  // (Walls are upright: nothing stands over a point beside one.)
+  most = Math.min(most, s.apart(x, z, y + 0.12, y + tall, most + 0.1) - 0.05);
   let r = 0;
   for (let next = 0.2; next <= most + 1e-9; next += 0.2) {
     const k = Math.max(8, Math.round(next * 10));
@@ -554,7 +719,9 @@ const CIRCLE: [number, number][] = (() => {
 
 function doorsOf(s: Solid, m: BakedModel): Door[] {
   const out: Door[] = [];
-  for (const f of patches(s, (t) => s.role[t] === DOOR, 0.3, 0.3)) {
+  const faces: number[] = [];
+  for (let t = 0; t < s.count; t++) if (s.role[t] === DOOR) faces.push(t);
+  for (const f of patches(s, faces, 0.3, 0.3)) {
     const [w, h] = [f.a1 - f.a0, f.y1 - f.y0];
     if (w < 0.6 || w > 7 || h < 1.5 || h > 6.5 || f.y0 > 3) continue;
     const a = (f.a0 + f.a1) / 2;
@@ -562,14 +729,15 @@ function doorsOf(s: Solid, m: BakedModel): Door[] {
     // One can walk up to it.
     const [px, pz] = ofFlat(f, a, f.o + 0.7);
     if (s.has(px, f.y0 + 1, pz) || !onLot(m, px, pz)) continue;
-    // Whatever is on it or round it, as far as it stands out at the height a wreath hangs.
-    let proud = 0;
-    for (const u of [-0.25, 0, 0.25])
-      for (const v of [0.55, 0.65, 0.75])
-        for (let o = 0.02; o < 0.3; o += 0.04) {
-          const [qx, qz] = ofFlat(f, a + u * Math.min(w, 1.2), f.o + o);
-          if (s.has(qx, f.y0 + h * v, qz)) proud = Math.max(proud, o + 0.04);
-        }
+    // Whatever is on it (a knocker, a panel), as far as it stands out where a wreath would hang.
+    let proud: number | null = 0;
+    for (const u of [-0.24, 0, 0.24])
+      for (const v of [0.55, 0.66, 0.78]) {
+        const [qx, qz] = ofFlat(f, a + u * Math.min(w, 1.1), f.o);
+        const o = s.front(qx, f.y0 + h * v, qz, f.nx, f.nz, -0.1, 0.5);
+        if (o === null || o > PROUD) proud = null;
+        else if (proud !== null) proud = Math.max(proud, o);
+      }
     const beside = [-1, 1].map((side): Spot | null => {
       let best: Spot | null = null;
       for (const across of [0.45, 0.65, 0.9])
@@ -583,7 +751,20 @@ function doorsOf(s: Solid, m: BakedModel): Door[] {
         }
       return best;
     });
-    out.push({ x, y: f.y0, z, nx: f.nx, nz: f.nz, w, h, proud, beside });
+    // An arch over it, each of its points on the wall or the frame, wherever that is.
+    const over: number[] = [];
+    for (let i = 0; i < ARCH; i++) {
+      const u = (2 * (i + 0.5)) / ARCH - 1;
+      const v = f.y1 + 0.16 + 0.26 * (1 - u * u);
+      const [qx, qz] = ofFlat(f, a + (u * (w + 0.5)) / 2, f.o);
+      const outs = [0.12, 0.02, -0.1, -0.2].map((d) => s.front(qx, v + d, qz, f.nx, f.nz, -0.4, 0.6) ?? -1);
+      const o = Math.max(...outs);
+      // (Nothing overhead, and the wall behind its upper half.)
+      if (o > 0.45 || o < -0.4 || Math.min(outs[0]!, outs[1]!) < o - 0.07) continue;
+      over.push(qx + f.nx * (o + 0.02), v, qz + f.nz * (o + 0.02));
+    }
+    if (over.length < 3 * (ARCH - 2)) over.length = 0;
+    out.push({ x, y: f.y0, z, nx: f.nx, nz: f.nz, w, h, proud, over, beside });
   }
   // The front door first: the one nearest the street, and the ones that look at it.
   return out.sort((p, q) => p.nz - q.nz || p.z - q.z || p.x - q.x);
@@ -591,19 +772,18 @@ function doorsOf(s: Solid, m: BakedModel): Door[] {
 
 function sillsOf(s: Solid, m: BakedModel): Sill[] {
   const out: Sill[] = [];
-  const units = new Set<number>();
-  for (let t = 0; t < s.count; t++)
-    if (s.unit[t] && m.units[s.unit[t]! - 1] === UNIT_WINDOW) units.add(s.unit[t]!);
-  const by = new Map<number, Flat[]>();
-  for (const u of units)
-    by.set(
-      u,
-      patches(s, (t) => s.unit[t] === u, 0.6, 0.2),
-    );
-  for (const list of by.values())
-    for (const f of list) {
+  const units = new Map<number, number[]>();
+  for (let t = 0; t < s.count; t++) {
+    const u = s.unit[t]!;
+    if (!u || m.units[u - 1] !== UNIT_WINDOW) continue;
+    const list = units.get(u);
+    if (list) list.push(t);
+    else units.set(u, [t]);
+  }
+  for (const faces of units.values())
+    for (const f of patches(s, faces, 0.6, 0.2)) {
       const [w, h] = [f.a1 - f.a0, f.y1 - f.y0];
-      if (w < 0.7 || w > 3.2 || h < 0.7 || f.y0 < 0.7) continue;
+      if (w < 0.7 || w > 3.2 || h < 0.7 || f.y0 < 0.7 || f.y0 > 30) continue;
       const a = (f.a0 + f.a1) / 2;
       const has = (u: number, o: number, y: number) => {
         const [x, z] = ofFlat(f, a + u, f.o + o);
@@ -618,7 +798,22 @@ function sillsOf(s: Solid, m: BakedModel): Sill[] {
         )
       )
         continue;
-      const [x, z] = ofFlat(f, a, f.o);
+      // The box hangs on the wall under the glass, a little further out than that, where the wall is even.
+      const walls = [-1, -0.5, 0, 0.5, 1].flatMap((e) =>
+        [0.08, 0.38].map((down) => {
+          const [qx, qz] = ofFlat(f, a + e * half, f.o);
+          return s.front(qx, f.y0 - down, qz, f.nx, f.nz, -0.12, 2.5) ?? -1;
+        }),
+      );
+      const wall = Math.max(...walls);
+      if (wall > 0.17 || wall < -0.12 || wall - Math.min(...walls) > 0.09) continue;
+      // (Nor a wall right beside it.)
+      const beside = [-half, half].some((u) => {
+        const [qx, qz] = ofFlat(f, a + u, f.o + wall + 0.25);
+        return s.apart(qx, qz, f.y0 - 0.4, f.y0 + 0.2, 0.2) < 0.12;
+      });
+      if (beside) continue;
+      const [x, z] = ofFlat(f, a, f.o + wall);
       const [px, pz] = ofFlat(f, a, f.o + 0.45);
       if (!onLot(m, px, pz)) continue;
       out.push({ x, y: f.y0, z, nx: f.nx, nz: f.nz, w });
@@ -628,38 +823,42 @@ function sillsOf(s: Solid, m: BakedModel): Sill[] {
 }
 
 function yardOf(s: Solid, m: BakedModel, doors: Door[]): Spot[] {
-  const out: (Spot & { by: number })[] = [];
+  const some: (Spot & { by: number })[] = [];
   const STEP = 0.5;
   for (let x = -m.w / 2 + 0.9; x <= m.w / 2 - 0.9 + 1e-9; x += STEP)
     for (let z = -m.d / 2 + 0.9; z <= m.d / 2 - 0.9 + 1e-9; z += STEP) {
       const f = s.floor(x, z, 0.5);
+      if (!s.sky(x, z, (f?.y ?? 0) + 0.1)) continue;
       const lawn = !f || f.role === GRASS;
       if (!lawn && !PAVED.has(f.role)) continue;
       const y = f?.y ?? 0.04;
-      const r = room(s, m, x, z, y, 2.4, 1.6);
-      if (r < 0.6) continue;
-      // Clear of the way to a door, and of the tree the game plants.
-      if (
-        doors.some(
-          (d) =>
-            Math.abs(-(x - d.x) * d.nz + (z - d.z) * d.nx) < d.w / 2 + 0.4 + 0.5 * r &&
-            (x - d.x) * d.nx + (z - d.z) * d.nz > 0 &&
-            (x - d.x) * d.nx + (z - d.z) * d.nz < 3,
-        )
-      )
-        continue;
-      let tree = false;
-      for (let i = 0; i < m.trees.length; i += 3)
-        if (hypot(x - m.trees[i]!, z - m.trees[i + 2]!) < 1.7) tree = true;
-      if (tree) continue;
+      // (Clear of walls, first: that is quickly known.)
+      const r = s.apart(x, z, y + 0.12, y + SHOWN, ROOMY + 0.05) - 0.05;
       const near = (m.d / 2 - z) / m.d;
-      out.push({ x, y, z, r, lawn, by: r + 1.2 * near + (lawn ? 1 : 0) });
+      if (r >= 0.6) some.push({ x, y, z, r, lawn, by: r + 1.2 * near + (lawn ? 1 : 0) });
     }
-  out.sort((p, q) => q.by - p.by || p.z - q.z || p.x - q.x);
+  some.sort((p, q) => q.by - p.by || p.z - q.z || p.x - q.x);
   const kept: Spot[] = [];
-  for (const { x, y, z, r, lawn } of out) {
+  for (const { x, y, z, lawn } of some) {
     if (kept.length >= 4) break;
-    if (kept.every((k) => hypot(k.x - x, k.z - z) > 2.4)) kept.push({ x, y, z, r, lawn });
+    if (kept.some((k) => hypot(k.x - x, k.z - z) <= 2.4)) continue;
+    let tree = false;
+    for (let i = 0; i < m.trees.length; i += 3)
+      if (hypot(x - m.trees[i]!, z - m.trees[i + 2]!) < 1.7) tree = true;
+    if (tree) continue;
+    const r = room(s, m, x, z, y, SHOWN, ROOMY);
+    if (r < 0.6) continue;
+    // Clear of the way to a door.
+    const way = doors.some(
+      (d) =>
+        Math.abs(-(x - d.x) * d.nz + (z - d.z) * d.nx) < d.w / 2 + 0.4 + 0.5 * r &&
+        (x - d.x) * d.nx + (z - d.z) * d.nz > 0 &&
+        (x - d.x) * d.nx + (z - d.z) * d.nz < 3,
+    );
+    if (!way) kept.push({ x, y, z, r, lawn });
   }
   return kept;
 }
+/** What stands in a yard is no taller than this, and wants no more room round it than this (m). */
+const SHOWN = 2.4;
+const ROOMY = 1.6;

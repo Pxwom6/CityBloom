@@ -1,0 +1,83 @@
+# Dressing up: buildings for the seasons and festivals
+
+The second step of the skins (the first: `paints.md`). A player gives the whole city, or one district, something to put up:
+**Winter lights, Spooky, Spring blossom, Summer fête or Harvest lanterns**, or **By the season**, which changes by itself
+through the year. It goes on over any paint. Pictures: `docs/screenshots/dress-up/`.
+
+**Shipping:** the command `setDress` travels in shared cities, so it needs protocol **11**, the number the paints and the
+builder took. The three must ship together, as one version 11. The save version stays 35.
+
+## What goes up
+
+| Set | Along the roofs | At the door | In the yard | After dark |
+| --- | --- | --- | --- | --- |
+| Winter lights | Strings of bulbs, five colour mixes | A wreath; a small fir on the step | A snowman, or a fir | Bulbs shine in their own colours |
+| Spooky | Paper ghosts and bats on the lowest string, bulbs above | A cobweb in the corner, pumpkins | A big pumpkin | Ghosts, bulbs and the pumpkins' grins |
+| Spring blossom | A garland of flowers and leaves | A garland over it, tubs | A tub; boxes under the windows | Nothing |
+| Summer fête | Bunting | | A parasol; a paddling pool with a duck | Nothing |
+| Harvest lanterns | Paper lanterns | A bale of hay, a pumpkin | A bale with a pumpkin on it | The lanterns |
+
+- **Homes, shops, offices and works** dress up. Services, landmarks, big projects, stations, war buildings and what players
+  built don't, as with paints: a fire station is found by its look.
+- **Empty, burning, burnt and unfinished buildings have nothing up.** Lights on a burnt house would be sad.
+- **Friendly, never scary**: the ghosts smile and have pink cheeks, the bats smile, no skulls, no graves.
+- **The lights are steady.** Twinkling would need a clock per bulb and would bother players who turned flashes down.
+- **Neighbours differ**: the mix of colours, which strings, and what stands in the yard go by the design and its look. So
+  everybody in a shared city sees the same.
+
+## By the season
+
+By the city's own calendar (`seasonDress` in `src/data/dress.ts`): December to February winter, March to May blossom, June to
+August fête, September lanterns, October spooky, November lanterns. While a festival is held its own set is up: the blossom,
+midsummer, harvest and lights festivals. The calendar is the same in every climate, as the game's months are, so an
+island town has its lights in December too, without the snow.
+
+## Where things hang (`src/render/dress/hooks.ts`)
+
+Every place is read off the made building, on the page, the first time a dressed building of that design is drawn:
+
+- **Lines**: edges between a face that looks up and one that looks out (eaves, gables, cornices, awnings), and between two
+  slopes (ridges), chained corner to corner. Only the stretches with free air in front, at least 2.1 m up and on the lot.
+  For each quarter metre it notes how far something may hang down before it meets anything.
+- **Doors**: a patch of door a person could walk up to; how far its knocker stands out; the ground on either side.
+- **Sills**: the foot of a window with a wall behind it and room for a box in front.
+- **Yard**: ground with nothing on it and nothing over it, away from the door and the game's own tree.
+
+*Why from the shape and not written into the 318 recipes:* nothing to download, nothing for whoever makes the next building
+to remember, and a player's own building could be dressed the same way later. It takes about 7 ms a design (worst 59 ms, on
+a very busy Mac), once, and only in a dressed town.
+
+**The test looks another way** (`tests/dress.test.ts`, `scripts/lib/dressCheck.ts`). The finder asks what stands over a
+point; the test adds up how much of the building is seen all round from it. Every single thing on every zoned design, in
+every set: it touches what it hangs on (10 cm at most) or stands on the ground, no corner is deeper in a wall than a nail
+(7 cm), and nothing leaves the lot but over the pavement.
+
+## How it is drawn
+
+- What a look wears is a model of its own (`dressing` in `sets.ts`), appended after the building in the **same block's
+  mesh**: no draw call more, no new vertex data, and the three small loops Safari needs are as they were.
+- Three versions: everything close up; one face every few steps along the strings from afar; two or three points of light
+  on the skyline, and none for the sets that don't shine.
+- A bulb is two faces, a pennant one. A building wears at most `DRESS_MOST` faces.
+- One model per design, look and set, for all paints; let go when nothing wears it.
+- The painter that changes paints a block at a time changes these too (`paintwork.ts`).
+- The code is a part of its own (`src/late/dress.ts`), fetched when a town that is dressed opens or somebody looks at the
+  cards, and kept for offline play from then on, as the builder is. A dressed city waits for it on the loading screen.
+
+## Where it is chosen
+
+City panel, Paint, then **Dressing up** beside **Colours**; and the same in a district's *Paint it*. Cards show two homes and
+a shop in each set, the ones that shine by night. *By the season* is one street with a quarter of it in each season. A press
+tries it on, on this page alone; a second press or *Keep* makes it the city's; *Put it back*, Escape or leaving takes it
+down. A tip tells of it once a town has 2,000 people.
+
+*Why two halves and not one long list:* a colour and something to put up are chosen separately, and a phone held sideways
+shows two cards at a time.
+
+## Where it is kept
+
+- `SimState.dress` and `District.dress`, neither there until used, and gone again when taken back. A district has no key (it
+  does as the city does), `'none'`, a set or `'season'`.
+- Something this version doesn't know is dropped on load, and that place is undressed.
+- Permission `policies`, free, undone like other work, refused in weekly challenges before week 56: all as for paints.
+- Nothing in the rules reads it. A dressed town and its twin grow to the same hash.

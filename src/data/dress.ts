@@ -54,3 +54,7 @@ const FOR: Partial<Record<FestivalId, DressId>> = {
  */
 export const seasonDress = (month: number, festival?: FestivalId): DressId =>
   (festival && FOR[festival]) ?? MONTHS[((month % 12) + 12) % 12]!;
+
+/** What a choice is called; nothing: 'Nothing up'. */
+export const dressName = (c: string | null | undefined): string =>
+  c === 'season' ? 'By the season' : (DRESSES.find((d) => d.id === c)?.name ?? 'Nothing up');

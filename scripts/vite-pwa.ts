@@ -41,6 +41,8 @@ export const EXTRAS = [
   /^assets\/(battleWorker|runCheckWorker)-[\w-]+\.js$/,
   // The builder, with every piece of the kit: somebody who never opens it never needs it.
   /^assets\/(late-)?builder-[\w-]+\.(js|css)$/,
+  // What buildings are dressed up with: only a town that is, or somebody choosing.
+  /^assets\/(late-)?dress-[\w-]+\.js$/,
 ];
 
 /** What a first visit downloads, gzipped as Pages sends it (bytes): every file but the extras. */

@@ -3,18 +3,22 @@ import type { DressId } from '../../data/dress';
 import type { BakedModel } from '../../models/baked';
 import { hypot } from '../../models/maths';
 import type { ModelData } from '../assets/builder';
-import { hooksOf, type Door, type Hooks, type Line, type Sill, type Spot } from './hooks';
+import { DROP_STEP, hooksOf, type Door, type Hooks, type Line, type Sill, type Spot } from './hooks';
 import {
   bale,
   bat,
+  bloom,
   cord,
   firTree,
   flowerBox,
   gem,
+  GEM_LONG,
   ghost,
   INK,
   lantern,
+  LANTERN_LONG,
   parasol,
+  peak,
   pennant,
   pool,
   pumpkin,
@@ -48,6 +52,8 @@ export interface Standing {
 const C = (list: string[]) => list.map((h) => new Color(h));
 /** How bright a bulb is after dark, in its own colour (a lit window is 0.6 to 1; 2 is the most there is). */
 const BULB = 0.7;
+/** … and a paper lantern, which is much larger: warm, not white. */
+const PAPER_GLOW = 0.55;
 const BULBS = [
   C(['#ff2a1c', '#ffb400', '#12c84a', '#1f7dff', '#ff3d9a']),
   C(['#ffb648', '#ffa62e']),
@@ -56,10 +62,10 @@ const BULBS = [
   C(['#12c84a', '#ff2a1c', '#ffb400']),
 ];
 const FLOWERS = [
-  C(['#ff9ec4', '#ffffff', '#ffd23f']),
-  C(['#f56fa1', '#ffc4dc', '#ffffff']),
+  C(['#ff86b6', '#ffffff', '#ff86b6', '#ffd23f']),
+  C(['#f2528f', '#ffc4dc']),
   C(['#b98bea', '#ffffff', '#ff9ec4']),
-  C(['#ffb347', '#ffffff', '#ff7f9c']),
+  C(['#ffa62e', '#ffffff', '#ff6f93']),
 ];
 const PENNANTS = [
   C(['#e8463c', '#ffffff', '#2f86dd', '#ffcb2e']),
@@ -68,11 +74,11 @@ const PENNANTS = [
   C(['#ef5b3f', '#ffd23f', '#3aa95c', '#ffffff', '#3f8fe0']),
 ];
 const PAPER = [
-  C(['#ff5a3c', '#ffb02e', '#ff5a3c', '#ffd34d']),
-  C(['#ffb02e', '#ff7a3c']),
-  C(['#ff5a3c', '#ffb02e', '#6cc24a', '#ffb02e']),
+  C(['#ff3a14', '#ffa414', '#ff3a14', '#ffc81e']),
+  C(['#ffa414', '#ff5f14']),
+  C(['#ff3a14', '#ffa414', '#58b52e', '#ffa414']),
 ];
-const SPOOK = C(['#ff8a1f', '#a867ff', '#ff8a1f', '#6fe05a']);
+const SPOOK = C(['#ff7a0a', '#9a4dff', '#ff7a0a', '#4fd63a']);
 
 /** The most one copy of a design may be hung with, close up (triangles): a street has dozens. */
 export const DRESS_MOST = 330;
@@ -95,6 +101,7 @@ function placed(h: Hooks, c: Standing, w: number): Hooks {
       })),
     doors: h.doors.map((d) => ({
       ...way(d),
+      over: d.over.map((v, i) => (i % 3 === 0 ? v * f + c.x : i % 3 === 2 ? v + c.z : v)),
       beside: (f < 0 ? [...d.beside].reverse() : d.beside).map((s) => s && move(s)),
     })),
     sills: h.sills.filter((s) => !joined(s.x * f, s.nx * f)).map(way),
@@ -118,33 +125,47 @@ const seedOf = (id: string, look: number): number => {
   return h;
 };
 
+/** How long each stretch of a line is. */
+const stretches = (l: Line): number[] =>
+  Array.from({ length: l.out.length / 2 }, (_, k) =>
+    hypot(
+      l.at[k * 3 + 3]! - l.at[k * 3]!,
+      l.at[k * 3 + 4]! - l.at[k * 3 + 1]!,
+      l.at[k * 3 + 5]! - l.at[k * 3 + 2]!,
+    ),
+  );
+
+/** A point so many metres along a line, and the way out there. */
+type Along = readonly [x: number, y: number, z: number, ox: number, oz: number];
+function spot(l: Line, parts: number[], at: number): Along {
+  let [k, from] = [0, 0];
+  while (at > from + parts[k]! && k + 1 < parts.length) from += parts[k++]!;
+  const f = parts[k]! > 0 ? Math.min(1, (at - from) / parts[k]!) : 0;
+  const p = (c: number) => l.at[k * 3 + c]! + (l.at[k * 3 + 3 + c]! - l.at[k * 3 + c]!) * f;
+  return [p(0), p(1), p(2), l.out[k * 2]!, l.out[k * 2 + 1]!];
+}
+
 /** Each place along a line, a step apart, its ends alike: where, the way out, and how far along. */
 function along(
   l: Line,
   step: number,
-  each: (x: number, y: number, z: number, ox: number, oz: number, i: number) => void,
-): number {
+  /**
+   * … how far down it is clear there, `half` a thing's width to either side of it, and the points so far along the
+   * line to its left and right.
+   */
+  each: (p: Along, i: number, down: number, ends: () => [Along, Along]) => void,
+  half = 0,
+): void {
   const n = Math.max(1, Math.round(l.length / step));
-  const gap = l.length / n;
-  let [k, from] = [0, 0];
-  const len = (i: number) =>
-    hypot(
-      l.at[i * 3 + 3]! - l.at[i * 3]!,
-      l.at[i * 3 + 4]! - l.at[i * 3 + 1]!,
-      l.at[i * 3 + 5]! - l.at[i * 3 + 2]!,
-    );
-  let here = len(0);
+  const parts = stretches(l);
+  const last = l.drop.length - 1;
   for (let i = 0; i < n; i++) {
-    const at = gap * (i + 0.5);
-    while (at > from + here && k * 2 + 2 < l.out.length) {
-      from += here;
-      here = len(++k);
-    }
-    const f = here > 0 ? (at - from) / here : 0;
-    const p = (c: number) => l.at[k * 3 + c]! + (l.at[k * 3 + 3 + c]! - l.at[k * 3 + c]!) * f;
-    each(p(0), p(1), p(2), l.out[k * 2]!, l.out[k * 2 + 1]!, i);
+    const at = (l.length / n) * (i + 0.5);
+    let down = Infinity;
+    for (let d = Math.floor((at - half) / DROP_STEP); d <= Math.ceil((at + half) / DROP_STEP); d++)
+      down = Math.min(down, l.drop[Math.min(last, Math.max(0, d))] ?? Infinity);
+    each(spot(l, parts, at), i, down, () => [spot(l, parts, at - half), spot(l, parts, at + half)]);
   }
-  return n;
 }
 
 /** The first lines of a building, the best, until there are so many metres of them; the last cut to fit. */
@@ -189,6 +210,14 @@ interface Job {
   r: () => number;
 }
 
+/** The most things on a building's strings together (a tower's stand further apart). */
+const STRUNG = 58;
+/** How far apart things are along a building's lines: `step`, or further where there would be too many. */
+const spread = (lines: readonly Line[], step: number): number =>
+  Math.max(step, lines.reduce((d, l) => d + l.length, 0) / STRUNG);
+/** Less room than this, of what a thing would like, and it isn't hung there. */
+const TIGHT = 0.5;
+
 /** Bulbs, flowers or berries along its lines. */
 function strings(
   j: Job,
@@ -198,18 +227,18 @@ function strings(
   step: number,
   size: number,
 ): void {
+  const least = spread(lines, step);
   for (const l of lines) {
     const k = j.big(l.at[1]!);
-    along(l, step * k, (x, y, z, ox, oz, i) => {
+    along(l, Math.max(least, step * k), ([x, y, z, ox, oz], i, down) => {
       const col = cols[i % cols.length]!;
-      if (l.kind === 'ridge') {
-        // (Seen from above and from both sides: it looks up the street and lies back.)
-        gem(j.t, { x, y: y + size * k * 0.9, z, nx: 0, nz: -1 }, size * k, col, glow);
-      } else
+      if (l.kind === 'ridge') return peak(j.t, x, y - 0.16 * size * k, z, 0.8 * size * k, col, glow);
+      const fit = Math.min(1, down / (GEM_LONG * size * k));
+      if (fit > TIGHT)
         gem(
           j.t,
-          { x: x + ox * 0.03, y: y - 0.05 * k, z: z + oz * 0.03, nx: ox, nz: oz },
-          size * k,
+          { x: x + ox * 0.045, y: y - 0.01, z: z + oz * 0.045, nx: ox, nz: oz },
+          size * k * fit,
           col,
           glow,
         );
@@ -217,17 +246,18 @@ function strings(
   }
 }
 
-const front = (d: Door | undefined): d is Door => !!d;
 /** The door people come in by, if it is one a person could knock on. */
 const knocker = (h: Hooks): Door | undefined => h.doors.find((d) => d.w <= 2.6);
+/** … and something can hang on. */
+const bare = (d: Door | undefined): d is Door & { proud: number } => !!d && d.proud !== null;
 const besides = (d: Door | undefined): Spot[] => (d ? d.beside.filter((s): s is Spot => !!s) : []);
 /** Something that stands at a spot and looks at the street, a little to one side. */
 const standing = (s: Spot, turn = 0): Place =>
   turned({ x: s.x, y: s.y, z: s.z, nx: 0, nz: -1 }, Math.sqrt(1 - turn * turn), turn);
-const onDoor = (d: Door, up: number, out = 0): Place => ({
-  x: d.x + d.nx * (d.proud + 0.02 + out),
+const onDoor = (d: Door & { proud: number }, up: number): Place => ({
+  x: d.x + d.nx * (d.proud + 0.02),
   y: d.y + up,
-  z: d.z + d.nz * (d.proud + 0.02 + out),
+  z: d.z + d.nz * (d.proud + 0.02),
   nx: d.nx,
   nz: d.nz,
 });
@@ -240,7 +270,7 @@ const SETS: Record<DressId, (j: Job) => void> = {
     for (const l of lines) wire(t, l, INK.wire);
     strings(j, lines, cols, BULB, 0.8, 0.2);
     const door = knocker(h);
-    if (front(door)) wreath(t, onDoor(door, Math.min(door.h * 0.68, 1.75)), Math.min(0.42, door.w * 0.4));
+    if (bare(door)) wreath(t, onDoor(door, Math.min(door.h * 0.68, 1.75)), Math.min(0.42, door.w * 0.4));
     const by = besides(door);
     const lawn = h.yard.filter((s) => s.lawn);
     if (use === 'homes' && lawn.length && r() < 0.45) snowman(t, standing(lawn[0]!, (r() - 0.5) * 0.7));
@@ -259,22 +289,30 @@ const SETS: Record<DressId, (j: Job) => void> = {
     for (const l of lines) {
       wire(t, l, INK.bat);
       if (l !== low) {
-        strings(j, [l], SPOOK, 1.3, 1.1, 0.15);
+        strings(j, [l], SPOOK, BULB, 1.1, 0.19);
         continue;
       }
       const k = j.big(l.at[1]!);
-      along(l, 1.7 * k, (x, y, z, ox, oz, i) => {
-        const f: Place = { x: x + ox * 0.05, y: y - 0.08, z: z + oz * 0.05, nx: ox, nz: oz, k };
-        if ((i + look) % 2) bat(t, { ...f, y: f.y - 0.22 * k }, 0.85);
-        else ghost(t, f, 0.75);
-      });
+      along(
+        l,
+        Math.max(1.7 * k, l.length / 8),
+        ([x, y, z, ox, oz], i, down) => {
+          const flies = (i + look) % 2 === 1;
+          const fit = Math.min(1, down / ((flies ? 0.42 : 0.82) * k));
+          if (fit <= TIGHT) return;
+          const f: Place = { x: x + ox * 0.02, y: y - 0.02, z: z + oz * 0.02, nx: ox, nz: oz, k: k * fit };
+          if (flies) bat(t, { ...f, y: f.y - 0.17 * f.k! }, 0.85);
+          else ghost(t, f, 0.75);
+        },
+        0.3 * k,
+      );
     }
     const door = knocker(h);
     const by = besides(door);
     by.forEach((s, i) => {
       pumpkin(t, standing(s, i ? -0.3 : 0.3), Math.min(0.38, s.r * 0.8), true);
     });
-    if (front(door))
+    if (bare(door))
       web(
         t,
         {
@@ -295,23 +333,22 @@ const SETS: Record<DressId, (j: Job) => void> = {
     const cols = FLOWERS[look % FLOWERS.length]!;
     const lines = some(h.lines, j.string * 0.62, (l) => l.kind === 'eave');
     for (const l of lines) wire(t, l, INK.leaf, 0.1);
-    strings(j, lines, [...cols, INK.leaf], 0, 0.72, 0.19);
+    strings(
+      j,
+      lines,
+      cols.flatMap((c) => [c, INK.leaf]),
+      0,
+      0.42,
+      0.22,
+    );
     const boxes = use === 'homes' ? 4 : 5;
     for (const s of h.sills.slice(0, boxes)) box(t, s, cols);
     const door = knocker(h);
-    if (front(door)) {
-      // A garland over it.
-      const n = 7;
-      for (let i = 0; i < n; i++) {
-        const u = ((i + 0.5) / n - 0.5) * (door.w + 0.5);
-        const v = door.h + 0.12 + 0.28 * (1 - ((2 * u) / (door.w + 0.5)) ** 2);
-        const f = onDoor(door, v);
-        gem(
-          t,
-          { ...f, x: f.x + u * door.nz, z: f.z - u * door.nx },
-          0.17,
-          i % 2 ? INK.leaf : cols[(i / 2) % cols.length]!,
-        );
+    if (door) {
+      const { over, nx, nz } = door;
+      for (let i = 0; i < over.length; i += 3) {
+        const col = i % 2 ? INK.leaf : cols[(i / 6) % cols.length]!;
+        gem(t, { x: over[i]!, y: over[i + 1]! + 0.14, z: over[i + 2]!, nx, nz }, 0.17, col);
       }
       for (const s of besides(door)) tub(t, standing(s), cols, 0.32);
     }
@@ -322,52 +359,62 @@ const SETS: Record<DressId, (j: Job) => void> = {
     const { t, h, use, look, r } = j;
     const cols = PENNANTS[look % PENNANTS.length]!;
     const lines = some(h.lines, j.string, (l) => l.kind === 'eave');
+    const least = spread(lines, 0.62);
     for (const l of lines) {
       wire(t, l, INK.cord, 0.06);
       const k = j.big(l.at[1]!);
-      const step = 0.62 * k;
-      const half = 0.24 * k;
-      along(l, step, (x, y, z, ox, oz, i) => {
-        // (Along the edge it hangs on, sloping as that does.)
-        const s = slope(l, x, y, z);
-        const p = (m: number) => [
-          x + s[0]! * m + ox * 0.045,
-          y + s[1]! * m - 0.03,
-          z + s[2]! * m + oz * 0.045,
-        ];
-        pennant(t, p(-half), p(half), 0.56 * k, ox, oz, cols[i % cols.length]!);
-      });
+      const step = Math.max(least, 0.62 * k);
+      const half = 0.39 * step;
+      along(
+        l,
+        step,
+        ([x, y, z, ox, oz], i, down, ends) => {
+          const long = Math.min(0.56 * k, down);
+          if (long < 0.56 * k * TIGHT) return;
+          const [a, b] = ends().map(([x, y, z]) => [x + ox * 0.045, y - 0.03, z + oz * 0.045]);
+          const foot = [x + ox * 0.095, y - 0.03 - long, z + oz * 0.095];
+          pennant(t, a!, b!, foot, ox, oz, cols[i % cols.length]!);
+        },
+        half,
+      );
     }
     const [a, b] = [cols[0]!, cols[1]!];
+    const shade = (s: Spot, tall: number) =>
+      parasol(t, standing(s), Math.min(tall, 1.35 + s.r * 0.6), Math.min(1.35, s.r * 0.95 + 0.05), a, b);
     const spots = h.yard.filter((s) => s.r >= 0.8);
     const lawn = spots.find((s) => s.lawn);
     if (use === 'homes' && lawn && r() < 0.55) {
       pool(t, standing(lawn), Math.min(1.15, lawn.r * 0.85), b, a);
       const next = spots.find((s) => s !== lawn && s.r >= 1);
-      if (next) parasol(t, standing(next), Math.min(2.4, 1.4 + next.r * 0.5), a, b);
-    } else if (spots[0]) parasol(t, standing(spots[0]), Math.min(2.5, 1.35 + spots[0].r * 0.55), a, b);
-    else
-      for (const s of besides(knocker(h))
-        .filter((s) => s.r >= 0.6)
-        .slice(0, 1))
-        parasol(t, standing(s), 1.9, a, b);
+      if (next) shade(next, 2.4);
+    } else if (spots[0]) shade(spots[0], 2.4);
+    else for (const s of besides(knocker(h))) tub(t, standing(s), cols, 0.32);
   },
 
   lanterns(j) {
     const { t, h, use, look, r } = j;
     const cols = PAPER[look % PAPER.length]!;
     const lines = some(h.lines, j.string * 0.8, (l) => l.kind === 'eave');
+    const least = spread(lines, 0);
     for (const l of lines) {
       wire(t, l, INK.pumpkinDark, 0.045);
       const k = j.big(l.at[1]!);
-      along(l, 1.9 * k, (x, y, z, ox, oz, i) =>
-        lantern(
-          t,
-          { x: x + ox * 0.04, y, z: z + oz * 0.04, nx: ox, nz: oz },
-          0.3 * k,
-          cols[i % cols.length]!,
-          1.2,
-        ),
+      const r = 0.32 * k;
+      along(
+        l,
+        Math.max(1.9 * k, (least * STRUNG) / 24),
+        ([x, y, z, ox, oz], i, down) => {
+          const fit = Math.min(1, down / (LANTERN_LONG * r));
+          if (fit > TIGHT)
+            lantern(
+              t,
+              { x: x + ox * 0.02, y: y - 0.01, z: z + oz * 0.02, nx: ox, nz: oz },
+              r * fit,
+              cols[i % cols.length]!,
+              PAPER_GLOW,
+            );
+        },
+        r,
       );
     }
     const door = knocker(h);
@@ -379,30 +426,6 @@ const SETS: Record<DressId, (j: Job) => void> = {
       bale(t, standing(yard[0]!, 0.35), Math.min(1.5, yard[0]!.r * 1.3));
   },
 };
-
-/** The way along the line at a point on it (a unit vector). */
-function slope(l: Line, x: number, y: number, z: number): [number, number, number] {
-  let best: [number, number, number] = [1, 0, 0];
-  let least = Infinity;
-  for (let k = 0; k * 2 < l.out.length; k++) {
-    const [ax, ay, az, bx, by, bz] = l.at.slice(k * 3, k * 3 + 6) as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
-    const d = hypot(bx - ax, by - ay, bz - az);
-    if (d < 1e-6) continue;
-    const u: [number, number, number] = [(bx - ax) / d, (by - ay) / d, (bz - az) / d];
-    const s = (x - ax) * u[0] + (y - ay) * u[1] + (z - az) * u[2];
-    if (s < -1e-3 || s > d + 1e-3) continue;
-    const off = hypot(ax + u[0] * s - x, ay + u[1] * s - y, az + u[2] * s - z);
-    if (off < least) [best, least] = [u, off];
-  }
-  return best;
-}
 
 const box = (t: Trim, s: Sill, cols: readonly Color[]) =>
   flowerBox(
@@ -425,7 +448,7 @@ function tub(t: Trim, f: Place, cols: readonly Color[], r: number): void {
         [-0.1, 1.3, 0.75],
         [0.25, 1.45, -0.5],
       ][i]!;
-      gem(
+      bloom(
         t,
         {
           ...f,
@@ -453,11 +476,11 @@ function bowl(t: Trim, f: Place, r: number): void {
 
 /** The colours of a set's strings from afar, their glow, and how far apart the dots are (m). */
 const AFAR: Record<DressId, { cols: readonly (readonly Color[])[]; glow: number; step: number }> = {
-  winter: { cols: BULBS, glow: 1.9, step: 2.6 },
-  spooky: { cols: [SPOOK], glow: 1.4, step: 3.6 },
+  winter: { cols: BULBS, glow: 1.4, step: 2.6 },
+  spooky: { cols: [SPOOK], glow: 1.1, step: 3.6 },
   blossom: { cols: FLOWERS, glow: 0, step: 2.2 },
   fete: { cols: PENNANTS, glow: 0, step: 2 },
-  lanterns: { cols: PAPER, glow: 1.5, step: 3 },
+  lanterns: { cols: PAPER, glow: 1.1, step: 3 },
 };
 /** A dot of colour: one face, as wide as it is from its string, that looks out and a little up. */
 function dot(
@@ -490,7 +513,7 @@ function afar(t: Trim, h: Hooks, set: DressId, look: number, string: number, sky
   let n = 0;
   for (const l of lines) {
     const long = sky ? Math.max(l.length / 3, 5) : step * (1 + Math.min(1, l.at[1]! / 40));
-    along(l, long, (x, y, z, ox, oz, i) => {
+    along(l, long, ([x, y, z, ox, oz], i) => {
       if (sky && n >= 3) return;
       n++;
       dot(t, x, y, z, ox, oz, sky ? 0.62 : 0.3 + Math.min(0.2, y / 200), cols[i % cols.length]!, glow);

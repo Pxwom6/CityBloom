@@ -13,3 +13,7 @@ export const dressedUp = (world: ClientWorld): boolean =>
 /** What a place that dresses by the season wears now: by the city's own calendar and the festival being held. */
 export const seasonNow = (world: ClientWorld): DressId =>
   seasonDress(dateOf(world.displayTick).month, world.stats.festivals?.now?.id);
+
+/** The sets that are at their best after dark: a card shows them then. */
+const SHINE: ReadonlySet<DressId> = new Set(['winter', 'spooky', 'lanterns']);
+export const shinesAtNight = (set: DressId): boolean => SHINE.has(set);

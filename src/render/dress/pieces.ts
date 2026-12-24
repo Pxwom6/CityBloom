@@ -26,6 +26,7 @@ export const INK = {
   pumpkinDark: C('#db6c17'),
   stalk: C('#5f7d34'),
   paper: C('#fdfbf4'),
+  cheek: C('#ff9db0'),
   bat: C('#5b4486'),
   web: C('#f4f2fb'),
   hay: C('#eac765'),
@@ -167,24 +168,48 @@ function round(n: number): (readonly [number, number])[] {
   return list;
 }
 
+/** How far down a bulb of size 1 hangs from what it is given, and how far it comes out. */
+export const GEM_LONG = 2.05;
 /**
- * A bulb, a flower or a berry: two faces that make a diamond, its foot further out than its head, so that it shows
+ * A bulb, a flower or a berry, hung by its head: two faces that make a diamond, its foot further out than its head, so that it shows
  * from the street and from above. They are lit as if they looked left and right, which gives it a round look, and
  * never as if they looked up: snow would lie on every bulb.
  */
 export function gem(t: Trim, f: Place, s: number, col: Color, glow?: number): void {
   t.thing('bulb', () => {
     const [top, left, right, foot] = [
-      put(f, [0, 0.95 * s, 0]),
-      put(f, [-0.8 * s, 0, 0.55 * s]),
-      put(f, [0.8 * s, 0, 0.55 * s]),
-      put(f, [0, -1.1 * s, 1.05 * s]),
+      put(f, [0, 0, 0]),
+      put(f, [-0.8 * s, -0.95 * s, 0.55 * s]),
+      put(f, [0.8 * s, -0.95 * s, 0.55 * s]),
+      put(f, [0, -GEM_LONG * s, 1.05 * s]),
     ];
     const way = (m: number) => [0.55 * m * f.nz + 0.65 * f.nx, 0.52, -0.55 * m * f.nx + 0.65 * f.nz];
     t.tri(top, left, foot, col, glow, way(-1));
     t.tri(top, foot, right, col, glow, way(1));
   });
 }
+
+/** The same with its middle at the place given. */
+export const bloom = (t: Trim, f: Place, s: number, col: Color, glow?: number): void =>
+  gem(t, { ...f, y: f.y + 0.95 * s * (f.k ?? 1) }, s, col, glow);
+
+/** A bulb that stands up on a ridge, to be seen from both sides of it. */
+export function peak(t: Trim, x: number, y: number, z: number, s: number, col: Color, glow?: number): void {
+  t.thing('bulb', () => {
+    const foot = [0, 1, 2].map((i) => [x + s * TRIANGLE[i]![0], y, z + s * TRIANGLE[i]![1]] as const);
+    for (let i = 0; i < 3; i++) {
+      const [c, d] = [TRIANGLE[i]!, TRIANGLE[(i + 1) % 3]!];
+      const l = Math.hypot(c[0] + d[0], c[1] + d[1]);
+      const way = [(0.85 * (c[0] + d[0])) / l, 0.52, (0.85 * (c[1] + d[1])) / l];
+      t.tri(foot[(i + 1) % 3]!, foot[i]!, [x, y + 2 * s, z], col, glow, way);
+    }
+  });
+}
+const TRIANGLE = [
+  [0, -0.95],
+  [0.82, 0.48],
+  [-0.82, 0.48],
+] as const;
 
 /** A thing on the ground, turned out of rings: (radius, height) from its foot up; a ring of no radius is a tip. */
 function turnery(
@@ -272,7 +297,7 @@ export function wreath(t: Trim, f: Place, r: number): void {
       [0.62, 0.36],
       [-0.7, -0.3],
     ] as const)
-      gem(t, { ...f, ...at(f, [u * r, v * r, 0.06]) }, 0.17 * r, INK.gold, 0.5);
+      bloom(t, { ...f, ...at(f, [u * r, v * r, 0.06]) }, 0.17 * r, INK.gold, 0.5);
     bow(t, { ...f, ...at(f, [0, -0.78 * r, 0.1]) }, 0.42 * r, INK.berry);
   });
 }
@@ -403,7 +428,7 @@ export function firTree(t: Trim, f: Place, h: number, lights: readonly Color[], 
       const r = (low ? 0.33 * (1 - (y - 0.13) / 0.49) : 0.25 * (1 - (y - 0.44) / 0.54)) * h * 0.94;
       // (Facing away from the trunk.)
       const [nx, nz] = [c * f.nz - s * f.nx, -c * f.nx - s * f.nz];
-      gem(
+      bloom(
         t,
         { ...f, ...at(f, [r * c, y * h, -r * s]), nx, nz },
         0.05 * h + 0.05,
@@ -479,7 +504,7 @@ export function ghost(t: Trim, f: Place, h: number, wave = 1): void {
   t.thing('ghost', () => {
     const w = 0.36 * h;
     const line: P3[] = [
-      [0, 0, 0.04],
+      [0, 0, 0.01],
       [-0.62 * w, -0.1 * h, 0.05],
       [-w, -0.36 * h, 0.05],
       [-w * 1.08, -0.94 * h, 0.03],
@@ -496,37 +521,43 @@ export function ghost(t: Trim, f: Place, h: number, wave = 1): void {
       if (wave > 0) face(t, f, mid, a, b, INK.paper, 0.45);
       else face(t, f, mid, b, a, INK.paper, 0.45);
     }
+    // Round eyes, pink cheeks and a smile: nobody is to be frightened of it.
     const o = 0.17;
-    for (const u of [-0.4, 0.4])
-      card(
-        t,
-        f,
-        [u * w - 0.09 * h, -0.4 * h, o],
-        [u * w + 0.09 * h, -0.4 * h, o],
-        [u * w + 0.07 * h, -0.22 * h, o],
-        [u * w - 0.07 * h, -0.22 * h, o],
-        INK.coal,
-      );
-    face(t, f, [-0.13 * h, -0.5 * h, o], [0, -0.62 * h, o], [0.13 * h, -0.5 * h, o], INK.coal);
+    const q = (u: number, v: number): P3 => [u * h, v * h, o];
+    for (const u of [-0.12, 0.12]) {
+      card(t, f, q(u - 0.05, -0.36), q(u, -0.44), q(u + 0.05, -0.36), q(u, -0.28), INK.coal);
+      const m = u * 1.75;
+      face(t, f, q(m - 0.055, -0.46), q(m, -0.52), q(m + 0.055, -0.46), INK.cheek);
+    }
+    face(t, f, q(-0.09, -0.49), q(0, -0.575), q(0, -0.525), INK.coal);
+    face(t, f, q(0.09, -0.49), q(0, -0.525), q(0, -0.575), INK.coal);
   });
 }
 
 /** A bat cut out of paper, with a smile too. */
 export function bat(t: Trim, f: Place, w: number): void {
   t.thing('bat', () => {
-    const p = (u: number, v: number, o = 0.06): P3 => [u * w, v * w, o];
+    const p = (u: number, v: number, o = 0.02): P3 => [u * w, v * w, o];
     // A body with ears, and a wing to each side with two points below.
-    card(t, f, p(-0.1, -0.2, 0.1), p(0.1, -0.2, 0.1), p(0.12, 0.08, 0.1), p(-0.12, 0.08, 0.1), INK.bat);
-    face(t, f, p(-0.12, 0.08, 0.1), p(-0.01, 0.08, 0.1), p(-0.1, 0.2, 0.1), INK.bat);
-    face(t, f, p(0.01, 0.08, 0.1), p(0.12, 0.08, 0.1), p(0.1, 0.2, 0.1), INK.bat);
-    face(t, f, p(0.1, -0.12, 0.1), p(0.28, -0.2), p(0.3, 0.14), INK.bat);
+    card(
+      t,
+      f,
+      p(-0.1, -0.2, 0.035),
+      p(0.1, -0.2, 0.035),
+      p(0.12, 0.08, 0.035),
+      p(-0.12, 0.08, 0.035),
+      INK.bat,
+    );
+    face(t, f, p(-0.12, 0.08, 0.035), p(-0.01, 0.08, 0.035), p(-0.1, 0.2, 0.035), INK.bat);
+    face(t, f, p(0.01, 0.08, 0.035), p(0.12, 0.08, 0.035), p(0.1, 0.2, 0.035), INK.bat);
+    face(t, f, p(0.1, -0.12, 0.035), p(0.28, -0.2), p(0.3, 0.14), INK.bat);
     face(t, f, p(0.28, -0.08), p(0.5, -0.16), p(0.3, 0.14), INK.bat);
-    face(t, f, p(0.1, -0.12, 0.1), p(0.3, 0.14), p(0.12, 0.04, 0.1), INK.bat);
-    face(t, f, p(-0.1, -0.12, 0.1), p(-0.3, 0.14), p(-0.28, -0.2), INK.bat);
+    face(t, f, p(0.1, -0.12, 0.035), p(0.3, 0.14), p(0.12, 0.04, 0.035), INK.bat);
+    face(t, f, p(-0.1, -0.12, 0.035), p(-0.3, 0.14), p(-0.28, -0.2), INK.bat);
     face(t, f, p(-0.28, -0.08), p(-0.3, 0.14), p(-0.5, -0.16), INK.bat);
-    face(t, f, p(-0.1, -0.12, 0.1), p(-0.12, 0.04, 0.1), p(-0.3, 0.14), INK.bat);
+    face(t, f, p(-0.1, -0.12, 0.035), p(-0.12, 0.04, 0.035), p(-0.3, 0.14), INK.bat);
     for (const u of [-0.05, 0.05])
-      face(t, f, p(u - 0.035, -0.03, 0.12), p(u + 0.035, -0.03, 0.12), p(u, 0.04, 0.12), INK.gold, 1.2);
+      face(t, f, p(u - 0.035, -0.03, 0.05), p(u + 0.035, -0.03, 0.05), p(u, 0.04, 0.05), INK.gold, 1.2);
   });
 }
 
@@ -534,7 +565,7 @@ export function bat(t: Trim, f: Place, w: number): void {
 export function web(t: Trim, f: Place, s: number, m: 1 | -1): void {
   t.thing('web', () => {
     const flat = (a: P3, b: P3, c: P3) =>
-      m > 0 ? face(t, f, a, b, c, INK.web, 0.2) : face(t, f, a, c, b, INK.web, 0.2);
+      m > 0 ? face(t, f, a, b, c, INK.web) : face(t, f, a, c, b, INK.web);
     const dirs = [0, 1, 2, 3].map((i) => {
       const a = (Math.PI / 2) * (i / 3);
       return [-Math.cos(a) * m, -Math.sin(a)] as const;
@@ -545,7 +576,7 @@ export function web(t: Trim, f: Place, s: number, m: 1 | -1): void {
       (d[1] * r + d[0] * side) * s,
       0.02,
     ];
-    for (const d of dirs) face(t, f, p(d, 0, w / s), p(d, 0, -w / s), p(d, 1), INK.web, 0.2);
+    for (const d of dirs) face(t, f, p(d, 0, w / s), p(d, 0, -w / s), p(d, 1), INK.web);
     for (const r of [0.45, 0.85])
       for (let i = 0; i < 3; i++) {
         const [a, b] = [dirs[i]!, dirs[i + 1]!];
@@ -556,12 +587,12 @@ export function web(t: Trim, f: Place, s: number, m: 1 | -1): void {
   });
 }
 
-/** A pennant hung from its cord. */
+/** A pennant hung from its cord by two corners; the third is `foot`. */
 export function pennant(
   t: Trim,
   a: readonly number[],
   b: readonly number[],
-  drop: number,
+  foot: readonly number[],
   nx: number,
   nz: number,
   col: Color,
@@ -569,12 +600,7 @@ export function pennant(
   t.thing('pennant', () => {
     const right = (b[0]! - a[0]!) * nz - (b[2]! - a[2]!) * nx >= 0;
     const [l, r] = right ? [a, b] : [b, a];
-    t.tri(
-      l,
-      [(l[0]! + r[0]!) / 2 + nx * 0.05, (l[1]! + r[1]!) / 2 - drop, (l[2]! + r[2]!) / 2 + nz * 0.05],
-      r,
-      col,
-    );
+    t.tri(l, foot, r, col);
   });
 }
 
@@ -591,51 +617,27 @@ export function flowerBox(t: Trim, f: Place, w: number, blooms: readonly Color[]
     const n = Math.max(3, Math.round(w / 0.36));
     for (let i = 0; i < n; i++) {
       const x = -u + (w * (i + 0.5)) / n;
-      gem(t, { ...f, ...at(f, [x, 0.1 + 0.05 * (i % 2), 0.2]) }, 0.17, blooms[i % blooms.length]!);
+      bloom(t, { ...f, ...at(f, [x, 0.1 + 0.05 * (i % 2), 0.2]) }, 0.17, blooms[i % blooms.length]!);
     }
   });
 }
 
+/** How far down a lantern of radius 1 hangs. */
+export const LANTERN_LONG = 2.15;
 /** A paper lantern on its cord: its front half, which is all that shows. */
 export function lantern(t: Trim, f: Place, r: number, col: Color, glow: number): void {
   t.thing('lantern', () => {
-    const rows = [
-      [0.45, -0.25, 0.2],
-      [1, -1.05, 0.62],
-      [0.45, -1.85, 0.2],
-    ] as const;
-    for (let k = 0; k < 2; k++) {
-      const [[a, y0, o0], [b, y1, o1]] = [rows[k]!, rows[k + 1]!];
-      card(
-        t,
-        f,
-        [0, y1 * r, o1 * 1.6 * r],
-        [0, y0 * r, o0 * 1.6 * r],
-        [-a * r, y0 * r, 0.02],
-        [-b * r, y1 * r, 0.02],
-        col,
-        glow,
-      );
-      card(
-        t,
-        f,
-        [0, y1 * r, o1 * 1.6 * r],
-        [b * r, y1 * r, 0.02],
-        [a * r, y0 * r, 0.02],
-        [0, y0 * r, o0 * 1.6 * r],
-        col,
-        glow,
-      );
-    }
-    // Its tassel.
-    face(
-      t,
-      f,
-      [-0.12 * r, -1.85 * r, 0.1 * r],
-      [0, -2.6 * r, 0.1 * r],
-      [0.12 * r, -1.85 * r, 0.1 * r],
-      INK.gold,
-    );
+    const line: P3[] = [
+      [-0.45 * r, -0.2 * r, 0.02],
+      [-r, -1.15 * r, 0.02],
+      [-0.45 * r, -2.1 * r, 0.02],
+      [0.45 * r, -2.1 * r, 0.02],
+      [r, -1.15 * r, 0.02],
+      [0.45 * r, -0.2 * r, 0.02],
+    ];
+    line.forEach((a, i) => face(t, f, [0, -1.15 * r, 0.85 * r], a, line[(i + 1) % 6]!, col, glow));
+    // What it hangs by.
+    face(t, f, [-0.16 * r, -0.24 * r, 0.03], [0.16 * r, -0.24 * r, 0.03], [0, 0, 0], INK.pumpkinDark);
   });
 }
 
@@ -654,10 +656,9 @@ export function bale(t: Trim, f: Place, w: number): void {
   });
 }
 
-/** A parasol over a round table. */
-export function parasol(t: Trim, f: Place, h: number, a: Color, b: Color): void {
+/** A parasol over a round table: `h` high, `r` round. */
+export function parasol(t: Trim, f: Place, h: number, r: number, a: Color, b: Color): void {
   t.thing('parasol', () => {
-    const r = 0.55 * h;
     t.casting = true;
     turnery(
       t,
@@ -684,8 +685,8 @@ export function parasol(t: Trim, f: Place, h: number, a: Color, b: Color): void 
       f,
       6,
       [
-        [0.24 * h, 0.33 * h],
-        [0.24 * h, 0.36 * h],
+        [0.44 * r, 0.33 * h],
+        [0.44 * r, 0.36 * h],
         [0, 0.36 * h],
       ],
       () => INK.pole,
@@ -744,6 +745,6 @@ export function pool(t: Trim, f: Place, r: number, a: Color, b: Color): void {
       ],
       () => INK.duck,
     );
-    gem(t, { ...d, ...at(d, [0.15, 0.17, 0]) }, 0.045, INK.carrot);
+    bloom(t, { ...d, ...at(d, [0.15, 0.17, 0]) }, 0.045, INK.carrot);
   });
 }

@@ -601,7 +601,15 @@ export interface TestApi {
   };
   tryDress(dress?: DressChoice | null, district?: number): void;
   getDistricts(): {
-    list: { id: number; name: string; color: number; policies: string[]; paint?: string; cells: number }[];
+    list: {
+      id: number;
+      name: string;
+      color: number;
+      policies: string[];
+      paint?: string;
+      dress?: string;
+      cells: number;
+    }[];
     selected: number;
   };
   /** Trams and trains as last drawn (M20): the front of each. */

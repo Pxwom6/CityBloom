@@ -34,12 +34,15 @@ import {
   WebGLRenderer,
   type Material,
 } from 'three';
+import type { DressId } from '../data/dress';
 import type { PaintId } from '../data/paints';
 import { OWN_GLOW, type ModelData } from './assets/builder';
 import { assets } from './assets/registry';
+import { DRESSING, shinesAtNight } from './dress';
 import { glowOf } from './paints';
 
-export type ToySceneId = 'together' | 'region' | 'join' | 'race' | 'rich' | 'happy' | 'mixed' | 'street';
+export type ToySceneId =
+  'together' | 'region' | 'join' | 'race' | 'rich' | 'happy' | 'mixed' | 'street' | 'corner';
 
 /** The players' colours the pictures use (the first four of `PLAYER_COLORS`). */
 const PLAYERS = [0xe4572e, 0x2e86de, 0x2bb673, 0xf2a541] as const;
@@ -95,6 +98,8 @@ class Builder {
   constructor(
     private paint: PaintId | null = null,
     private night = false,
+    /** What they are dressed up with. */
+    readonly dress: DressId | null = null,
   ) {}
 
   add(m: Mesh | Group, x = 0, y = 0, z = 0): Mesh | Group {
@@ -113,12 +118,15 @@ class Builder {
   /** A building, and how tall it is. */
   private model(m: ModelData, x: number, z: number, turn: number): number {
     if (m.waiting) this.waiting = true;
-    const mesh = this.night ? this.lit(m) : new Mesh(shape(m.pos, m.nrm, m.col), this.building);
+    this.place(this.night ? this.lit(m) : new Mesh(shape(m.pos, m.nrm, m.col), this.building), x, z, turn);
+    return m.height;
+  }
+
+  private place(mesh: Mesh | Group, x: number, z: number, turn: number): void {
     // (Models face −z; the camera stands on the other side.)
     mesh.rotation.y = Math.PI + (turn * Math.PI) / 2;
     mesh.position.set(x, 0.05, z);
     this.group.add(mesh);
-    return m.height;
   }
 
   /** After dark: what shines (its neon in its own colour, half of its windows) apart from what doesn't. */
@@ -141,7 +149,18 @@ class Builder {
 
   /** A home, shop or works (`R013`), its lot in cells. */
   zoned(def: string, w: number, d: number, look: number, x: number, z: number, turn = 0): number {
-    return this.model(assets.zoned(def, w, d, look, this.paint), x, z, turn);
+    const tall = this.model(assets.zoned(def, w, d, look, this.paint), x, z, turn);
+    if (this.dress) {
+      const m = assets.dress(def, w, d, look, this.dress);
+      if (!m) this.waiting = true;
+      else {
+        const up = this.night ? this.lit(m) : new Mesh(shape(m.pos, m.nrm, m.col), this.building);
+        // (Every set's picture is framed as the bare street is, so that they can stand in for one another.)
+        up.traverse((o) => (o.userData.unframed = true));
+        this.place(up, x, z, turn);
+      }
+    }
+    return tall;
   }
 
   civic(def: string, x: number, z: number, turn = 0): number {
@@ -319,6 +338,15 @@ class Builder {
   }
 }
 
+/** The ground of each set's time of year. */
+const GROUND: Record<DressId, number> = {
+  winter: 0xeaf1fa,
+  spooky: 0xa8a14e,
+  blossom: 0x86ca52,
+  fete: 0x8cc05a,
+  lanterns: 0xb5a552,
+};
+
 const SCENES: Record<ToySceneId, (b: Builder) => void> = {
   /** One town, everyone's pins in it. */
   together: (b) => {
@@ -483,6 +511,13 @@ const SCENES: Record<ToySceneId, (b: Builder) => void> = {
     b.zoned('R013', 2, 2, 1, -8.6, 8.6);
     b.zoned('C013', 2, 2, 0, 8.6, 8.6);
   },
+  /** Two homes and the shop between them, near enough to see what is up on them (`picture`'s `dress`). */
+  corner: (b) => {
+    b.add(slab(52, 19, 4, 1.2, 0, b.dress ? GROUND[b.dress] : 0x8cc05a));
+    b.zoned('R013', 2, 2, 1, -16.6, 0);
+    b.zoned('C013', 2, 2, 0, 0, 0);
+    b.zoned('R013', 2, 2, 2, 16.6, 0);
+  },
   /** A bit of each, and the cup. */
   mixed: (b) => {
     b.land(0, 0, 108, 62);
@@ -536,11 +571,21 @@ export class ToyBox {
 
   /**
    * A scene as a picture, filling it but for a margin, its homes and shops in a paint if one is given (after dark, in
-   * one that shines then). Null while a building in it is still being made.
+   * one that shines then) or dressed up. Null while a building in it is still being made.
    */
-  picture(id: ToySceneId, width: number, height: number, paint: PaintId | null = null): string | null {
-    const night = !!paint && !!glowOf(paint);
-    const b = new Builder(paint, night);
+  picture(
+    id: ToySceneId,
+    width: number,
+    height: number,
+    paint: PaintId | null = null,
+    dress: DressId | null = null,
+  ): string | null {
+    if (dress && !DRESSING.here) {
+      void DRESSING.load();
+      return null;
+    }
+    const night = (!!paint && !!glowOf(paint)) || (!!dress && shinesAtNight(dress));
+    const b = new Builder(paint, night, dress);
     this.sun.intensity = night ? 0.5 : 2.7;
     this.sun.color.set(night ? 0x9db4ff : 0xfff1d6);
     this.sky.intensity = night ? 0.9 : 1.5;
@@ -583,7 +628,7 @@ export class ToyBox {
     let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
     const p = new Vector3();
     group.traverse((o) => {
-      if (!(o as Mesh).isMesh) return;
+      if (!(o as Mesh).isMesh || o.userData.unframed) return;
       const box = new Box3().setFromObject(o);
       for (let i = 0; i < 8; i++) {
         p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);

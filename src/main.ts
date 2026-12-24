@@ -83,7 +83,7 @@ const REST_AFTER = 1_200;
 /** Everything a city may want later, in the order it is likely to: nobody should ever wait for any of it. */
 async function bringTheRest(): Promise<void> {
   await new Promise((done) => setTimeout(done, REST_AFTER));
-  for (const part of [PANELS, SCREENS, FESTIVALS, WORDS, DRESSING]) await part.load();
+  for (const part of [PANELS, SCREENS, FESTIVALS, WORDS]) await part.load();
 }
 
 /**

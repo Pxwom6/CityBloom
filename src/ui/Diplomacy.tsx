@@ -677,8 +677,14 @@ function TermsBuilder({
   const districts = [...game.world.districts.values()];
   /** The towns this neighbour holds as its subjects (a scenario's): the ones a Liberation term can free. */
   const subjects = d.neighbours.filter((x) => x.subjectOf === to);
-  /** The districts a term may name: free ones to occupy, occupied ones to hand back. */
-  const choices = (k: 'occupy' | 'release', side: 'us' | 'them'): { id: number; label: string }[] => {
+  /** The districts a term may name (`row`, in the draft): free ones to occupy, occupied ones to hand back. */
+  const choices = (
+    k: 'occupy' | 'release',
+    side: 'us' | 'them',
+    row = -1,
+  ): { id: number; label: string }[] => {
+    // None that another term of the draft names already.
+    const listed = terms.flatMap((t, i) => (i !== row && t.k === k && t.side === side ? [t.district] : []));
     const held = d.pacts
       .filter((p) => p.with === to && p.term.k === 'occupy' && p.term.side === side)
       .map((p) => (p.term as { district: number }).district);
@@ -686,7 +692,7 @@ function TermsBuilder({
       side === 'us'
         ? districts.map((x) => ({ id: x.id, label: x.name }))
         : [1, 2, 3].map((q) => ({ id: q, label: `its ${QUARTERS[q]} quarter` }));
-    return all.filter((o) => (k === 'release' ? held.includes(o.id) : !held.includes(o.id)));
+    return all.filter((o) => held.includes(o.id) === (k === 'release') && !listed.includes(o.id));
   };
   const set = (k: number, t: Term) => setTerms(terms.map((x, i) => (i === k ? t : x)));
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0));
@@ -702,7 +708,7 @@ function TermsBuilder({
         const v = (e.target as HTMLSelectElement).value as 'us' | 'them';
         // A district picked on one side means nothing on the other: the first that fits.
         if ((t.k === 'occupy' || t.k === 'release') && field === 'side')
-          return set(k, { ...t, side: v, district: choices(t.k, v)[0]?.id ?? 1 });
+          return set(k, { ...t, side: v, district: choices(t.k, v, k)[0]?.id ?? 1 });
         set(k, { ...t, [field]: v } as Term);
       }}
     >
@@ -732,7 +738,7 @@ function TermsBuilder({
     );
   };
   const district = (k: number, t: Extract<Term, { k: 'occupy' | 'release' }>) => {
-    const opts = choices(t.k, t.side);
+    const opts = choices(t.k, t.side, k);
     return opts.length ? (
       <select
         data-testid={`dip-term-${k}-district`}

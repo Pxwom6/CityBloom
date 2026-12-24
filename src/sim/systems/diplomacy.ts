@@ -831,6 +831,9 @@ export function termsRefusal(sim: Sim, to: number, terms: Term[]): string | null
   const L = DIPLOMACY.limits;
   const peace = kinds.includes('peace');
   for (const t of terms) {
+    // Several quarters can change hands in one treaty, each once (one named twice was paid for twice).
+    if (terms.some((x) => x !== t && x.k === t.k && sameDistrict(x, t)))
+      return 'That district is listed twice';
     switch (t.k) {
       case 'ceasefire':
         if (!war) return `The city isn’t at war with ${n.name}`;

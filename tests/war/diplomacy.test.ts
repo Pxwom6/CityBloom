@@ -11,7 +11,7 @@ import { CIVIC } from '../../src/data/civic';
 import { battleLayout } from '../../src/sim/battle/layout';
 import { BATTLE_VERSION, type BattleInput } from '../../src/sim/battle/types';
 import type { AwayResult } from '../../src/sim/systems/expeditions';
-import { scoreHomeBattle } from '../../src/sim/systems/diplomacy';
+import { scoreHomeBattle, termsRefusal } from '../../src/sim/systems/diplomacy';
 import type { BattleReport } from '../../src/sim/systems/raids';
 import { regionReport, type Neighbour } from '../../src/sim/systems/region';
 import { militaryDetails } from '../../src/sim/systems/war';
@@ -429,16 +429,18 @@ describe('M36: treaties, pacts and allies', () => {
   });
 });
 
+/** A new war city with no town yet, and a neighbour fond of it. */
+function fondCity(): { sim: Sim; n: Neighbour } {
+  const sim = newSim({ rivals: true, disasters: false });
+  disarm(sim);
+  const n = rivals(sim)[0]!;
+  n.rival!.personality = 'cautious';
+  n.rival!.relation = 80;
+  return { sim, n };
+}
+
 describe('a computer neighbour gives nothing away in peace', () => {
-  /** A new war city with a neighbour fond of it, and its answer to these terms: the log's last word. */
-  const city = () => {
-    const sim = newSim({ rivals: true, disasters: false });
-    disarm(sim);
-    const n = rivals(sim)[0]!;
-    n.rival!.personality = 'cautious';
-    n.rival!.relation = 80;
-    return { sim, n };
-  };
+  /** Its answer to these terms: the log's last word. */
   const answer = (sim: Sim, n: Neighbour, terms: Term[]) => {
     ok(sim, { type: 'propose', neighbour: n.id, terms });
     sim.advance(3 * H);
@@ -446,7 +448,7 @@ describe('a computer neighbour gives nothing away in peace', () => {
   };
 
   it('no money and no land for the asking, and it likes the city no more for having asked', () => {
-    const { sim, n } = city();
+    const { sim, n } = fondCity();
     for (const terms of [
       [{ k: 'reparations', payer: 'them', amount: 500 }],
       [{ k: 'tribute', payer: 'them', amount: 200, months: 12 }],
@@ -476,7 +478,7 @@ describe('a computer neighbour gives nothing away in peace', () => {
   });
 
   it('it still pays to win back a quarter, for its freedom, or for a war it is losing to end', () => {
-    const { sim, n } = city();
+    const { sim, n } = fondCity();
     ok(sim, {
       type: 'cheat',
       cheat: 'proposal',
@@ -504,6 +506,21 @@ describe('a computer neighbour gives nothing away in peace', () => {
     );
     const paid = [...sim.state.economy.history.map((h) => h.lines), sim.state.economy.month];
     expect(paid.reduce((a, l) => a + (l.reparationsIn ?? 0), 0)).toBe(9_000);
+  });
+});
+
+describe('a treaty names each district once', () => {
+  it('to occupy or to hand back: two quarters are two, and one twice over is refused', () => {
+    const { sim, n } = fondCity();
+    const occupy = (district: number): Term => ({ k: 'occupy', side: 'them', district });
+    const release = (district: number): Term => ({ k: 'release', side: 'them', district });
+    expect(termsRefusal(sim, n.id, [occupy(1), occupy(2), occupy(1)])).toBe('That district is listed twice');
+    const terms = [occupy(1), occupy(2)];
+    ok(sim, { type: 'cheat', cheat: 'proposal', neighbour: n.id, terms });
+    ok(sim, { type: 'answerProposal', proposal: dip(sim).proposals[0]!.id, accept: true });
+    expect(dip(sim).pacts.map((p) => p.term)).toEqual(terms);
+    expect(termsRefusal(sim, n.id, [release(1), release(1)])).toBe('That district is listed twice');
+    expect(termsRefusal(sim, n.id, [release(1), release(2), occupy(3)])).toBeNull();
   });
 });
 

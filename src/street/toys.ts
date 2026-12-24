@@ -304,6 +304,9 @@ const wheelShape = (r: number, wide: number, t = new Toy(), at: P3 = [0, 0, 0], 
       0.01,
     );
 
+/** Is this a kind of car this page has? (A friend's newer page may say one it hasn't.) */
+export const isCar = (model: string): model is CarModel => Object.hasOwn(LOOKS, model);
+
 export function carParts(model: CarModel): CarParts {
   const look = LOOKS[model];
   const { body, glass } = bodyOf(model);

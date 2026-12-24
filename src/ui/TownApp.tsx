@@ -32,6 +32,7 @@ import { OnItsWay, useLater } from './Later';
 import { PANELS, SCREENS, WAR, atWar, piece } from './parts';
 import { goTo } from '../client/goTo';
 import { STREET } from '../client/streetPart';
+import { MATES } from '../client/streetMates';
 
 const RoomPanel = piece(
   SCREENS,
@@ -136,6 +137,7 @@ export function TownApp({ game }: { game: Game }) {
       <GameContext.Provider value={game}>
         <Apart>
           <STREET.here.StreetView />
+          <Friends down />
           <StoppedCard />
         </Apart>
       </GameContext.Provider>
@@ -183,6 +185,7 @@ export function TownApp({ game }: { game: Game }) {
               <AtomCountdown />
               <SillyCard />
               <CleanupBar />
+              <Friends />
               <MoneyBanner />
               <BackupCard />
               {isPhone() && <MilestoneBanner />}
@@ -328,6 +331,18 @@ function BackupCard() {
   );
 }
 
+/**
+ * Friends in the street (Step Inside): `down` there, their button and the games; from above, one who wants a game or is
+ * looking round this city. (What draws it comes when somebody first goes down, which may be after the player has.)
+ */
+function Friends({ down }: { down?: boolean }) {
+  const game = useGameUpdates(500);
+  const part = useLater(MATES, false);
+  const { here } = game.mates;
+  if (!part || !here) return null;
+  return down ? <part.MatesDown mates={here} /> : <part.MatesUp mates={here} />;
+}
+
 /** The end of a city that ran out of money. */
 function Bankrupt() {
   const game = useGameUpdates(300);
@@ -390,6 +405,16 @@ function VisitBanner() {
         Visiting <strong>{game.world.stats.cityName}</strong> as it was last saved: look round, nothing can be
         changed.
       </span>
+      <button
+        class="btn active"
+        data-testid="visit-walk"
+        onClick={() => {
+          const { x, z } = game.renderer.controller.goal;
+          void game.goDown({ x, z });
+        }}
+      >
+        Walk about
+      </button>
       <button class="btn" onClick={() => (history.length > 1 ? history.back() : window.close())}>
         Back to my city
       </button>

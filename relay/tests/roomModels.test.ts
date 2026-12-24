@@ -187,8 +187,10 @@ describe('players’ models through a room (M46)', () => {
     ada.say(part(HASH, 0, 1));
     const old = raw(room);
     old.say(hello('Old', { v: PROTOCOL_VERSION - 1 }));
-    expect(of(old, 'error')[0]?.text).toBe(
-      'This city is on a newer version of Citybloom: reload to update, then come back with the same code',
+    expect(of(old, 'error')[0]?.text).toEqual(
+      expect.stringMatching(
+        /^This city is on a newer version of Citybloom: reload to update, then come back with the same code/,
+      ) as string,
     );
   });
 

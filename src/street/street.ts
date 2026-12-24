@@ -140,7 +140,8 @@ export class Street implements StreetHost {
     this.home = { pose: { ...c.goal }, camera: c.camera.clone() };
     this.speedWas = game.speed;
     const phone = game.settings.quality === 'phone';
-    const me = PLAYER_COLORS[storedProfile()?.color ?? 1] ?? '#2f7fd0';
+    // (In a friend's city the room's colour for them, which nobody else there has.)
+    const me = PLAYER_COLORS[game.mates.line?.color ?? storedProfile()?.color ?? 1] ?? '#2f7fd0';
     this.self = {
       ...{ x: at.x, y: 0, z: at.z, heading: 0, speed: 0, doing: 'stand', car: null, street: null },
       colours: { cap: '#d8433b', shirt: me },

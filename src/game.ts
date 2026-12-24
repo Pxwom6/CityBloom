@@ -34,6 +34,8 @@ import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from '
 import { shareOrDownload } from './client/shareFile';
 import { loadWarModels } from './client/models';
 import { STREET } from './client/streetPart';
+import { StreetMates } from './client/streetMates';
+import { RoomLine } from './net/streetLine';
 import type { Street } from './street/street';
 import { formatNumber } from './ui/hooks';
 import {
@@ -756,6 +758,7 @@ export class Game {
   /** Over the ground while a match is on there, or else over the one who sent it. */
   private showCheer(p: PlayerInfo, e: number): void {
     const s = this.net!.session;
+    if (this.mates.cheered(p.id, e)) return;
     const match = this.world.stats.festivals?.match;
     const ground = match && this.world.civics.get(match.civic);
     const at: [number, number] | null = ground
@@ -798,9 +801,14 @@ export class Game {
         });
     }
     const here = this.here;
+    // (Down in the street the others hear of this player another way: `StreetMates`. Their pointer goes.)
+    if (this.street && here.last !== 'down') {
+      s.sendPresence({ at: null, tool: 'select' });
+      here.last = 'down';
+    }
     const active = this.tools.activeId;
     const tool = active === 'place' ? `place:${this.tools.place.def}` : active;
-    if (now - here.sentAt > 250) {
+    if (now - here.sentAt > 250 && !this.street) {
       const ghost = active === 'select' ? null : this.toolGhost(now);
       const g = r.controller.goal;
       const camDue = now - here.camAt > 600;
@@ -1479,6 +1487,7 @@ export class Game {
       ...extra,
     });
     this.region = link;
+    this.mates.use(link.street);
     this.regionCode = code;
     this.regionKey = key;
     this.live.attach(link);
@@ -1597,6 +1606,7 @@ export class Game {
   leaveRegion(say = true): void {
     const link = this.region;
     this.region = null;
+    this.mates.use(null);
     this.regionCode = null;
     this.regionKey = null;
     this.live.detach();
@@ -1859,6 +1869,7 @@ export class Game {
 
   attachNet(mp: Multiplayer): void {
     this.net = mp;
+    this.mates.use(new RoomLine(mp.session));
     // (What was said in the last room stays there.)
     this.chatLog = [];
     this.recentOthers = [];
@@ -1986,6 +1997,7 @@ export class Game {
     const mp = this.net;
     if (!mp) return;
     this.net = null;
+    this.mates.use(null);
     this.following = 0;
     this.panelGone();
     this.roomKept = -Infinity;
@@ -3387,6 +3399,8 @@ export class Game {
   /** The player down in the street, on foot or at the wheel; null up here. */
   street: Street | null = null;
   private goingDown = false;
+  /** Friends down there too. */
+  readonly mates = new StreetMates(this);
 
   /** May the player go down into the street now? */
   get canGoDown(): boolean {
@@ -3408,6 +3422,7 @@ export class Game {
       this.popup = null;
       this.shortcutsOpen = false;
       this.street = part.goDown(this, at);
+      this.mates.down();
     } finally {
       this.goingDown = false;
       clearTimeout(slow);
@@ -4179,6 +4194,7 @@ export class Game {
    */
   isStill(now: number): boolean {
     if (this.mode !== 'play' || this.photo || this.street || this.net || this.viewing) return false;
+    if (this.mates.here?.anyDown) return false;
     if (now - this.lastInputAt < 1500) return false;
     if (this.speed !== 0 && this.screens.length === 0) return false;
     if (this.world.stats.war?.battle) return false;
@@ -4241,6 +4257,7 @@ export class Game {
         this.sillyFollow.sent(c.goal);
       } else this.notify();
     }
+    this.mates.frame(now);
     this.presenceFrame(now);
     if (this.net) this.roomModels.frame(now);
     const check = this.graphicsCheck?.frame(now, document.visibilityState === 'visible');
@@ -4278,6 +4295,7 @@ export class Game {
     // A timelapse frame, when one is due, drawn before the player's own (M45).
     if (!this.street) this.timelapse.frame();
     this.renderer.frame(dt);
+    this.mates.here?.names();
     if (this.viewerStart > 0 && --this.viewerStart === 0) {
       this.setSpeed(1);
       setTimeout(() => this.followBattle(), 1500);

@@ -26,6 +26,7 @@ import type {
   RegionWinter,
 } from '../../relay/region';
 import type { Link } from './link';
+import { RegionLine } from './streetLine';
 import type { RegionWarRules, UnitKind } from '../data/war';
 import type { SabotageTarget } from '../data/intel';
 import type { Branch, TierKey } from '../data/research';
@@ -318,6 +319,8 @@ export class RegionLink {
   replays: { message(m: RegionRoomMsg): boolean } | null = null;
   /** A quick match (M43): see `MatchSink`. */
   match: MatchSink | null = null;
+  /** Whoever is looking round this city, down in its street with its player (Step Inside). */
+  readonly street = new RegionLine((m) => this.send(m as RegionClientMsg));
   /**
    * The room's words about wars and treaties that came while a welcome was still being taken (the view
    * and the first report take a moment): they wait for it, because the welcome sets the lists they change.
@@ -457,6 +460,7 @@ export class RegionLink {
 
   private dropped(): void {
     this.link = null;
+    this.street.dropped();
     if (this.state === 'closed') return;
     if (!this.slot) return this.fail('The connection closed');
     if (this.state !== 'reconnecting') this.onNotice?.(`Reconnecting to the ${this.what}…`);
@@ -486,6 +490,7 @@ export class RegionLink {
     if (this.state === 'closed') return;
     if (this.replays?.message(m)) return;
     if (this.match?.message(m)) return;
+    if (this.street.take(m)) return;
     switch (m.t) {
       case 'rwelcome':
         if (m.region.match && !this.match) {

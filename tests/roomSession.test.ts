@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStore, Room, type Conn } from '../relay/room';
-import { PROTOCOL_VERSION, type RoomMsg } from '../relay/protocol';
+import { PROTOCOL_VERSION, STREET_PROTOCOL, type RoomMsg } from '../relay/protocol';
 import type { Stamped } from '../src/sim/lockstep';
 import type { SharedMessage } from '../src/client/simClient';
 import type { SaveFile } from '../src/sim/save';
@@ -357,7 +357,8 @@ describe('sharing a city', () => {
     await later(50);
     expect(says.find((m) => m.t === 'speed')).toEqual({ t: 'speed', speed: 0 });
     expect(says.findIndex((m) => m.t === 'speed')).toBeLessThan(says.findIndex((m) => m.t === 'snap'));
-    // (Asked for, so it needed no new protocol; City Life, then the builder, paints and a duck have raised it since.)
-    expect(PROTOCOL_VERSION).toBe(11);
+    // (Asked for, so it needed no new protocol; City Life, then the builder, paints and a duck, then friends down in
+    // the street have raised it since.)
+    expect(PROTOCOL_VERSION).toBe(STREET_PROTOCOL);
   });
 });

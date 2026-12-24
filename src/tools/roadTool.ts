@@ -71,6 +71,14 @@ export function gradeNotes(info: PreviewInfo | undefined): string[] {
   return out;
 }
 
+/** One road of a chain drawn click by click (`RoadTool.links`). */
+interface Link {
+  from: SnapResult;
+  /** The segments it made; null until the sim has answered. */
+  segs: readonly number[] | null;
+  on: Vec2 | null;
+}
+
 export type RoadMode = 'straight' | 'curve' | 'free' | 'upgrade' | 'oneway' | 'roundabout' | 'tram';
 
 const MODES: RoadMode[] = ['straight', 'curve', 'free', 'upgrade', 'oneway', 'roundabout', 'tram'];
@@ -148,7 +156,7 @@ export class RoadTool implements Tool {
    * The roads built click by click in the chain being drawn, oldest first: where each was drawn from,
    * the segments it made and a spot in the middle of them, so that undoing one takes the pen back too.
    */
-  private links: { from: SnapResult; segs: readonly number[]; on: Vec2 | null }[] = [];
+  private links: Link[] = [];
   /** A preview has needed real earthworks or run into steep ground (drives a one-time tip). */
   sawEarthworks = false;
 
@@ -706,11 +714,12 @@ export class RoadTool implements Tool {
   }
 
   /**
-   * A road or upgrade that would demolish buildings asks first (P2), as bulldozing does: true while
+   * A road or upgrade that would demolish buildings asks first (P2), as bulldozing does: 'asked' while
    * the question is open, and `go` runs if the player says yes. The road stays drawn meanwhile; a
    * no keeps a click–click road's start (pick another end) and drops a dragged one (`drop`).
+   * Otherwise it is to be sent as it is, and the answer is what the sim thinks of it now.
    */
-  private async askFirst(cmd: Command, go: () => void, drop = false): Promise<boolean> {
+  private async askFirst(cmd: Command, go: () => void, drop = false): Promise<'asked' | 'fits' | 'refused'> {
     const epoch = this.epoch;
     // By touch (M49), anything that costs money waits for a yes: a finger can't hover to see the
     // price first, and a slip shouldn't spend.
@@ -720,9 +729,9 @@ export class RoadTool implements Tool {
     const cost = pre.ok ? pre.cost : 0;
     // Nothing to demolish (and nothing to pay by touch): built as clicked, even if Escape came
     // meanwhile (P11). A road that can't be built is sent as it is, for the sim's reason.
-    if (!ids.length && !(touch && cost > 0)) return false;
+    if (!ids.length && !(touch && cost > 0)) return pre.ok ? 'fits' : 'refused';
     // A yes is needed, and Escape, a mode change or leaving the tool came first: nothing.
-    if (epoch !== this.epoch || this.game.tools.activeId !== 'road') return true;
+    if (epoch !== this.epoch || this.game.tools.activeId !== 'road') return 'asked';
     const n = ids.length;
     const what =
       cmd.type === 'upgradeRoad'
@@ -750,7 +759,7 @@ export class RoadTool implements Tool {
         this.refresh();
       },
     });
-    return true;
+    return 'asked';
   }
 
   /** Lay or take up tram track on the road under the pointer (M20); part of a drag's stroke. */
@@ -781,7 +790,7 @@ export class RoadTool implements Tool {
     if (
       !confirmed &&
       cmd.type === 'roundabout' &&
-      (await this.askFirst(cmd, () => void this.commitEdit(cmd)))
+      (await this.askFirst(cmd, () => void this.commitEdit(cmd))) === 'asked'
     )
       return;
     const { res, live } = await this.send(cmd, epoch);
@@ -814,7 +823,7 @@ export class RoadTool implements Tool {
     if (!cmd || cmd.type !== 'upgradeRoad') return;
     // Replies count from the click, not from after the question (P11).
     const epoch = this.epoch;
-    if (!confirmed && (await this.askFirst(cmd, () => void this.commitUpgrade(cmd)))) return;
+    if (!confirmed && (await this.askFirst(cmd, () => void this.commitUpgrade(cmd))) === 'asked') return;
     const { res, live } = await this.send(cmd, epoch);
     if (res.ok) {
       this.game.audio?.play('build');
@@ -826,10 +835,14 @@ export class RoadTool implements Tool {
   }
 
   /**
-   * Build the road being drawn. Click–click drawing keeps going from where the road ended (`chain`);
+   * Build the road being drawn. Click–click drawing keeps going from where the road ends (`chain`);
    * a drag draws one road, so the next drag starts wherever the player presses. By touch either way the
    * tool is put down once the road is built (`putDown`). A drag that can't be
    * built starts over too, with the reason in a toast (the ghost showed it red while dragging).
+   *
+   * The pen goes on, or is lifted, as the road is sent, not when the answer comes: a shared city takes up
+   * to a second over that, and until then the next click was drawn from the old start and the next drag was
+   * lost. The answer touches only what is its own, whatever has been begun since.
    */
   private async commit(chain = true, confirmed?: Command): Promise<boolean> {
     const cmd = confirmed ?? this.currentCommand();
@@ -837,14 +850,34 @@ export class RoadTool implements Tool {
     // Replies count from the click (P11): an Escape while it was counted still ends the chain.
     const epoch = this.epoch;
     const touch = this.game.pointerType === 'touch';
-    const from = this.start;
-    if (!confirmed && (await this.askFirst(cmd, () => void this.commit(chain, cmd), !chain))) return false;
+    const { start: from, control, freePath: path } = this;
+    const pre = confirmed ? 'fits' : await this.askFirst(cmd, () => void this.commit(chain, cmd), !chain);
+    if (pre === 'asked') return false;
+    // (The end carries how it was snapped, if it was.)
+    const pen: SnapResult | null = chain ? { kind: 'free', ...cmd.points[cmd.points.length - 1]! } : null;
+    const link: Link | null = pen && from && { from, segs: null, on: null };
+    const goOn = () => {
+      this.start = pen;
+      this.control = null;
+      this.freePath = [];
+      this.links = link ? [...this.links, link] : [];
+      this.queued = null;
+      this.lastResult = null;
+    };
+    // (One that can't be built as things stand leaves a chain's pen where it is, to pick another end.)
+    const moved =
+      epoch === this.epoch && this.start === from && this.freePath === path && (pre === 'fits' || !chain);
+    if (moved) goOn();
+    // A finger moves the map again at once: the room's outline of the road stands in for the ghost.
+    if (moved && touch && pre === 'fits' && this.game.net) this.putDown();
     const { res, live } = await this.send(cmd, epoch);
+    // Whether the pen is where this road left it.
+    const mine = live && this.start === (moved ? pen : from);
     if (res.ok) this.game.audio?.play('build');
     else {
       this.game.audio?.play('error');
       // The ghost showed a chained road red; a dragged one, or one given up on, needs saying.
-      if (!chain || !live) {
+      if (!chain || !mine) {
         const why = res.reason.charAt(0).toLowerCase() + res.reason.slice(1);
         this.game.toast(`Can't build that road: ${why}.`, 'bad', 3000);
       }
@@ -857,18 +890,28 @@ export class RoadTool implements Tool {
       return true;
     }
     if (res.ok) {
-      const end = cmd.points[cmd.points.length - 1]!;
-      const links = this.links;
-      this.reset();
-      if (chain) {
-        this.start = this.snap(end, null);
-        const segs = res.created ?? [];
-        const seg = segs.find((id) => this.game.world.netState.segments.has(id));
-        const curve = seg === undefined ? null : this.game.world.net.curve(seg);
-        if (from) this.links = [...links, { from, segs, on: curve && curve.pointAt(curve.length / 2) }];
+      if (!moved && mine) goOn();
+      if (pen) {
+        // Its end is a junction now, to carry straight on from.
+        Object.assign(pen, { node: undefined, seg: undefined }, this.snap(pen, null));
+        if (link) {
+          const { net, netState } = this.game.world;
+          link.segs = res.created ?? [];
+          const seg = link.segs.find((id) => netState.segments.has(id));
+          const curve = seg === undefined ? null : net.curve(seg);
+          link.on = curve && curve.pointAt(curve.length / 2);
+        }
       }
-    } else if (chain) this.lastResult = { seq: this.previewSeq, res };
-    else this.reset();
+    } else {
+      this.links = this.links.filter((l) => l !== link);
+      if (chain && mine) {
+        this.start = from;
+        this.control = control;
+        this.lastResult = { seq: this.previewSeq, res };
+      }
+    }
+    if (!this.drawing) this.reset();
+    else if (res.ok) this.game.renderer.ghost.showClear(null);
     this.refresh();
     return res.ok;
   }
@@ -882,7 +925,9 @@ export class RoadTool implements Tool {
     const { net, netState } = this.game.world;
     let at = this.start;
     for (let l = this.links.at(-1); l; l = this.links.at(-1)) {
-      if (l.segs.some((id) => netState.segments.has(id)) || (l.on && net.nearestSegment(l.on, 1.5))) break;
+      // (One still on its way was sent after the undo: it stands.)
+      if (!l.segs || l.segs.some((id) => netState.segments.has(id))) break;
+      if (l.on && net.nearestSegment(l.on, 1.5)) break;
       this.links.pop();
       at = l.from;
     }

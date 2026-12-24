@@ -6,7 +6,7 @@ import type { Vec2 } from '../src/sim/geom';
 import type { Sim } from '../src/sim/sim';
 import { RoadTool, type RoadMode } from '../src/tools/roadTool';
 import type { ToolHint, ToolPointer, ToolQuestion } from '../src/tools/tool';
-import { connectPoint, newSim, road } from './helpers';
+import { connectPoint, newSim } from './helpers';
 
 /**
  * The road tool as the page plays it: a real city, the page's own mirror of it, and stand-ins for the
@@ -110,18 +110,25 @@ function rig(o: { distance?: number; touch?: boolean; mode?: RoadMode } = {}) {
       await settle();
     },
     async click(p: Spot, over?: Partial<ToolPointer>) {
-      if (g.pointerType === 'mouse') tool.pointerMove(at(p, over));
+      if (g.pointerType === 'mouse') await hand.move(p, over);
       tool.pointerDown(at(p, over));
       tool.pointerUp(at(p, over));
       await settle();
     },
+    async press(p: Spot) {
+      if (g.pointerType === 'mouse') tool.pointerMove(at(p));
+      tool.pointerDown(at(p));
+      await settle();
+    },
+    async release(p: Spot) {
+      tool.pointerMove(at(p));
+      tool.pointerUp(at(p));
+      await settle();
+    },
     async drag(...path: Spot[]) {
-      if (g.pointerType === 'mouse') tool.pointerMove(at(path[0]!));
-      tool.pointerDown(at(path[0]!));
-      for (const p of path.slice(1)) tool.pointerMove(at(p));
-      await settle();
-      tool.pointerUp(at(path.at(-1)!));
-      await settle();
+      await hand.press(path[0]!);
+      for (const p of path.slice(1)) await hand.move(p);
+      await hand.release(path.at(-1)!);
     },
   };
   return {
@@ -186,5 +193,120 @@ describe('a free-form road refused or turned down', () => {
     expect(r.tool.drawing).toBe(false);
     expect(r.seen.ghost).toBeNull();
     expect(r.seen.hint?.text).toContain('Press and draw');
+  });
+});
+
+describe('drawing on in a shared city before the room has answered', () => {
+  const A: Spot = [100, 100];
+  const B: Spot = [200, 100];
+  const C: Spot = [200, 200];
+  /** Where the commands sent went from and to. */
+  const sent = (r: ReturnType<typeof rig>) =>
+    r.seen.sent.map((x) => {
+      const pts = x.type === 'buildRoad' ? x.points : [];
+      return [pts[0]!, pts.at(-1)!].map((p) => `${p.x - r.c.x},${p.z - r.c.z}`).join(' ');
+    });
+
+  it('a chain goes on from where the last road ends', async () => {
+    const r = rig();
+    r.g.net = {};
+    await r.hand.click(A);
+    await r.hand.click(B);
+    await r.hand.click(C);
+    expect(sent(r)).toEqual(['100,100 200,100', '200,100 200,200']);
+    await r.answer();
+    // The answer to the first leaves the pen at the end of the second.
+    await r.hand.move([300, 200]);
+    expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot(C));
+    await r.answer();
+    expect(r.streets()).toEqual(['100,100 200,100', '200,100 200,200']);
+    // An Undo takes the pen back along it, as ever.
+    await r.change((sim) => sim.dispatch({ type: 'undo' }));
+    r.tool.undone();
+    await r.hand.move([300, 100]);
+    expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot(B));
+  });
+
+  it('each drag and each stroke builds its own road, whenever the answers come', async () => {
+    for (const mode of ['straight', 'free'] as const) {
+      const r = rig({ mode });
+      r.g.net = {};
+      for (const z of [100, 160, 220]) {
+        await r.hand.press([100, z]);
+        await r.hand.move([130, z]);
+        // The road before last is answered with this one half drawn.
+        if (z === 220) await r.answer();
+        await r.hand.move([170, z]);
+        await r.hand.release([200, z]);
+      }
+      await r.answer();
+      await r.answer();
+      expect(sent(r), mode).toEqual(['100,100 200,100', '100,160 200,160', '100,220 200,220']);
+      expect(r.seen.answers.map((a) => a.ok)).toEqual([true, true, true]);
+      expect(r.seen.toasts).toEqual([]);
+      expect(r.tool.drawing).toBe(false);
+      expect(r.seen.ghost).toBeNull();
+    }
+  });
+
+  it('a curve’s next click is the next curve’s bend', async () => {
+    const r = rig({ mode: 'curve' });
+    r.g.net = {};
+    for (const p of [A, B, C, [200, 300], [300, 300]] as const) await r.hand.click(p);
+    expect(r.seen.sent.map((x) => x.type === 'buildRoad' && x.points.length)).toEqual([3, 3]);
+    expect(sent(r)).toEqual(['100,100 200,200', '200,200 300,300']);
+  });
+
+  it('refused after all, the pen goes back; gone on with, a toast says so', async () => {
+    const r = rig();
+    r.g.net = {};
+    await r.hand.click(A);
+    await r.hand.click(B);
+    // Somebody else spends the money first.
+    r.sim.state.treasury = 0;
+    await r.answer();
+    expect(r.seen.answers[0]?.ok).toBe(false);
+    expect(r.seen.toasts).toEqual([]);
+    await r.hand.move(C);
+    expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot(A));
+
+    r.sim.state.treasury = 1_000_000;
+    await r.hand.move([160, 220]);
+    await r.hand.click(C);
+    await r.hand.click([300, 200]);
+    r.sim.state.treasury = 0;
+    await r.answer();
+    expect(r.seen.toasts).toHaveLength(1);
+    expect(r.seen.toasts[0]).toMatch(/^Can't build that road: not enough money/i);
+    await r.hand.move([400, 300]);
+    expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot([300, 200]));
+  });
+
+  it('a road that can’t be built leaves the pen where it was', async () => {
+    const r = rig();
+    r.g.net = {};
+    await r.hand.click(A);
+    await r.hand.click([103, 100]);
+    await r.hand.move(C);
+    expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot(A));
+  });
+
+  it('by touch it is put down as it is sent, so that a finger moves the map', async () => {
+    const r = rig({ touch: true });
+    r.g.net = {};
+    await r.hand.drag(A, B);
+    r.g.answer(true);
+    await r.settle();
+    expect(r.g.tools.activeId).toBe('select');
+    await r.answer();
+    expect(r.streets()).toEqual(['100,100 200,100']);
+    // Alone, the ghost stands until the road does, a moment later.
+    r.g.net = null;
+    r.g.tools.use('road');
+    await r.hand.drag([100, 160], [200, 160]);
+    r.g.answer(true);
+    await r.settle();
+    expect(r.g.tools.activeId).toBe('select');
+    expect(r.streets()).toHaveLength(2);
   });
 });

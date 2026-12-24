@@ -83,7 +83,7 @@ describe('a ring', () => {
       });
       const ring = readRing({ corners, runs })!;
       const c = readyRing(ring);
-      for (const v of c.track.at) expect(Number.isFinite(v)).toBe(true);
+      expect(c.track.at.every(Number.isFinite)).toBe(true);
       if (c.problems.length) {
         tight++;
         expect(c.say).toBe(sayRing(c.problems[0]!));
@@ -285,9 +285,10 @@ describe('a trick tapped on to a run', () => {
   });
 
   it('is as large as goes there and gets the train home, or says why it can’t be', () => {
-    let done = 0;
-    for (const { ring } of made)
-      ring.runs.forEach((_, run) => {
+    const but = (r: Ring['runs'][number], ...kinds: string[]) => r.filter((t) => !kinds.includes(t.t));
+    for (const { ring } of made) {
+      const went = new Set<string>();
+      ring.runs.forEach((was, run) => {
         for (const trick of TRICKS) {
           const c = withTrick(ring, run, trick);
           if (!c.ring) {
@@ -295,20 +296,21 @@ describe('a trick tapped on to a run', () => {
             expect(c.say).toMatch(/^[A-Z].*[.!]$/);
             continue;
           }
-          done++;
+          went.add(trick);
           expect(c.coaster.say).toBeNull();
           // What is kept is a ring like any other, and only this run of it is new.
           expect(readRing(c.ring)).toEqual(c.ring);
           expect(c.ring.corners).toEqual(ring.corners);
           c.ring.runs.forEach((r, k) => k !== run && expect(r).toEqual(ring.runs[k]));
-          expect(c.ring.runs[run]!.length).toBe(
-            trick === 'smooth'
-              ? ring.runs[run]!.filter((t) => !['hill', 'loop', 'corkscrew'].includes(t.t)).length
-              : ring.runs[run]!.length + 1,
-          );
+          const now = c.ring.runs[run]!;
+          if (trick === 'smooth') expect(now).toEqual(but(was, 'hill', 'loop', 'corkscrew'));
+          // One thing more, and everything else as it was; or all but the hills, which made room for it.
+          else expect([was.length, but(was, 'hill').length]).toContain(now.length - 1);
         }
       });
-    expect(done).toBeGreaterThan(40);
+      // There is somewhere for each of the three that people come for.
+      expect([...went]).toEqual(expect.arrayContaining(['hill', 'loop', 'corkscrew']));
+    }
   });
 
   it('gives every coaster somewhere for a loop, and a loop is worth having', () => {

@@ -556,31 +556,36 @@ export function withTrick(
     return { ring: null, say: 'That’s enough for one stretch! Try another.' };
   if (trick === 'brakes' && old.some((t) => t.t === 'brakes'))
     return { ring: null, say: 'There are brakes here already.' };
-  // Before the brakes and the station it comes home to, or in front of what is there already.
-  const home = old.findIndex((t) => t.t === 'brakes' || t.t === 'station');
-  const last = home > 0 ? home : old.length;
   let best: { ring: Ring; coaster: Coaster; worth: number } | null = null;
   let why: string | null = null;
-  for (const at of last && old[0]!.t !== 'station' ? [last, 0] : [last]) {
-    let found = 0;
-    for (const thing of SIZES[trick]) {
-      const next = other([...old.slice(0, at), thing, ...old.slice(at)]);
-      const coaster = readyRing(next, site);
-      if (coaster.say) {
-        why = coaster.say;
-        continue;
+  // Beside what is there; and where that takes all the room, in place of the hills.
+  const bare = old.filter((t) => t.t !== 'hill');
+  for (const base of bare.length < old.length ? [old, bare] : [old]) {
+    // Before the brakes and the station it comes home to, or in front of what is there already.
+    const home = base.findIndex((t) => t.t === 'brakes' || t.t === 'station');
+    const last = home > 0 ? home : base.length;
+    for (const at of last && base[0]!.t !== 'station' ? [last, 0] : [last]) {
+      let found = 0;
+      for (const thing of SIZES[trick]) {
+        const next = other([...base.slice(0, at), thing, ...base.slice(at)]);
+        const coaster = readyRing(next, site);
+        if (coaster.say) {
+          why = coaster.say;
+          continue;
+        }
+        const piece = coaster.of.findIndex((o) => 'thing' in o && o.run === run && o.thing === at);
+        if (trick === 'drop' && (coaster.plan.pieces[piece]?.up ?? 0) > -2) {
+          why = 'It’s down low here already.';
+          continue;
+        }
+        const { score, wobble } = coaster.thrill;
+        const worth = score - wobble * 0.12;
+        if (!best || worth > best.worth) best = { ring: next, coaster, worth };
+        // (The largest that goes, or the one below it.)
+        if (++found > 1) break;
       }
-      const piece = coaster.of.findIndex((o) => 'thing' in o && o.run === run && o.thing === at);
-      if (trick === 'drop' && (coaster.plan.pieces[piece]?.up ?? 0) > -2) {
-        why = 'It’s down low here already.';
-        continue;
-      }
-      const { score, wobble } = coaster.thrill;
-      const worth = score - wobble * 0.12;
-      if (!best || worth > best.worth) best = { ring: next, coaster, worth };
-      // (The largest that goes, or the one below it.)
-      if (++found > 1) break;
     }
+    if (best) break;
   }
   if (best) return { ring: best.ring, coaster: best.coaster };
   return { ring: null, say: why ?? 'There isn’t room for that here.' };

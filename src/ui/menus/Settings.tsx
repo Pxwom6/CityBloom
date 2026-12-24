@@ -26,6 +26,7 @@ import {
   IconTornado,
   IconTree,
   IconVote,
+  IconWalk,
 } from '../icons';
 import { MenuScreen, Section, Toggle } from './kit';
 import { qualityPicture } from './qualityPictures';
@@ -579,6 +580,14 @@ function Controls({ game }: { game: Game }) {
             label="Edge scrolling"
             hint="The view moves when the pointer touches the screen’s edge"
             set={(edgeScroll) => set({ edgeScroll })}
+          />
+          <Toggle
+            icon={IconWalk}
+            on={s.leftHanded}
+            testid="left-handed"
+            label="Left-handed in the street"
+            hint="Down in your city by touch: the right thumb walks and the buttons are on the left"
+            set={(leftHanded) => set({ leftHanded })}
           />
         </div>
         {moves(MOVES, 'Moving the view')}

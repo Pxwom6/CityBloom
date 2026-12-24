@@ -1,16 +1,21 @@
-/** How sharp the picture is (pixels to a CSS pixel) and how often it is drawn, from the finest down. */
+/** How sharp the picture is (pixels to a CSS pixel), how often it is drawn and whether things throw shadows, from the finest down. */
 export interface Gear {
   fps: number;
   sharp: number;
+  shade: boolean;
 }
 
 export const GEARS: readonly Gear[] = [
-  { fps: 60, sharp: 1.6 },
-  { fps: 60, sharp: 1.25 },
-  { fps: 30, sharp: 1.6 },
-  { fps: 30, sharp: 1.25 },
-  { fps: 30, sharp: 1 },
+  { fps: 60, sharp: 1.6, shade: true },
+  { fps: 60, sharp: 1.25, shade: true },
+  { fps: 60, sharp: 1.25, shade: false },
+  { fps: 30, sharp: 1.6, shade: true },
+  { fps: 30, sharp: 1.25, shade: true },
+  { fps: 30, sharp: 1.25, shade: false },
+  { fps: 30, sharp: 1, shade: false },
 ];
+/** The first of them at thirty frames a second: where somebody who saves battery starts. */
+export const THIRTY = GEARS.findIndex((g) => g.fps === 30);
 
 /** Frames looked at before deciding, and the share of them that may come late. */
 const LOOK = 75;
@@ -57,7 +62,7 @@ export class Pace {
     if (late < LATE || this.gear >= GEARS.length - 1) return false;
     // A screen that only offers thirty (an iPhone saving power): no use making the picture coarser for it.
     const held = this.now.fps === 60 && gaps[mid]! > 30 && gaps[mid]! < 37 && works[mid]! < 12;
-    this.gear = held ? GEARS.findIndex((g) => g.fps === 30) : this.gear + 1;
+    this.gear = held ? THIRTY : this.gear + 1;
     this.skip = 20;
     return true;
   }

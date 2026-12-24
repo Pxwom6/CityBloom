@@ -228,6 +228,25 @@ test.describe('on a laptop', () => {
     // (Escape went up to the city and no further: no pause menu.)
     expect(await page.evaluate(() => window.__game!.getShell().mode)).toBe('play');
     expect(await page.evaluate(() => window.__game!.hash())).toBe(hash);
+
+    // What it takes is given back: down and up again and again leaves no more behind than the first time did.
+    const held = async () => {
+      await frames(page, 6);
+      const { geometries, textures } = (await page.evaluate(() => window.__game!.getState())).renderStats;
+      return { geometries, textures };
+    };
+    const first = await held();
+    for (let k = 0; k < 3; k++) {
+      await page.evaluate((s) => window.__game!.street.goDown(s), STREET);
+      await down(page);
+      await page.keyboard.press('KeyF');
+      await page.waitForTimeout(600);
+      await page.keyboard.press('Escape');
+      await up(page);
+    }
+    const last = await held();
+    expect(last.textures).toBeLessThanOrEqual(first.textures + 1);
+    expect(last.geometries).toBeLessThanOrEqual(first.geometries + 6);
     errs.check();
   });
 });

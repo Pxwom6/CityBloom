@@ -84,7 +84,7 @@ for (const [name, tremble, road] of [
 ] as const) {
   const c = car(18);
   const hand = thumb(5, tremble);
-  c.road = road;
+  c.guide = { heading: road, top: Infinity };
   let worst = 0;
   let turned = 0;
   let last = c.heading;
@@ -120,7 +120,8 @@ function corner(way: 1 | -1, early: number, push: number, colour: string) {
     9,
     () => {
       const turned = Math.abs(c.heading);
-      c.road = c.x < -6 ? 0 : Math.abs(c.z) > 7 ? Math.PI / 2 : null;
+      const to = c.x < -6 ? 0 : Math.abs(c.z) > 7 ? (way * Math.PI) / 2 : null;
+      c.guide = to === null ? null : { heading: to, top: Infinity };
       const near = c.x > begin && turned < Math.PI / 2 - 0.12;
       const steer = steerOf(hand(near ? way * push : 0));
       const slow = c.x > -early && turned < 0.9;

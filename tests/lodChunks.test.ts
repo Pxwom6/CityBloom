@@ -1,4 +1,4 @@
-import { Frustum, Matrix4, MeshBasicMaterial, PerspectiveCamera, Sphere, Vector3 } from 'three';
+import { Frustum, Matrix4, MeshBasicMaterial, PerspectiveCamera, Sphere, Vector3, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { ModelData } from '../src/render/assets/builder';
 import { LodChunks, View, type LodRange } from '../src/render/lodChunks';
@@ -75,6 +75,28 @@ describe('the blocks of buildings', () => {
       for (let i = 0; i < all; i++) chunks.update(eye, RANGE, false, view, 48 + i * 16);
       expect(chunks.group.children.length).toBe(all);
     }
+  });
+
+  it('put together a slice at a time (the street view) are never missing from the picture, and come to the same', () => {
+    const whole = town();
+    whole.update(eye, RANGE, true);
+    const chunks = town();
+    // (So short a slice that a frame puts one house in.)
+    chunks.slice = 1e-6;
+    const view = new View();
+    chunks.update(eye, RANGE, false, view.from(camera(0)), 0);
+    expect(wanted(chunks, camera(0))).toEqual(wanted(whole, camera(0)));
+    for (let i = 1; i < 4000 && chunks.group.children.length < whole.group.children.length; i++)
+      chunks.update(eye, RANGE, false, view, i * 16);
+    const corners = (c: LodChunks) =>
+      c.group.children.map((m) => `${m.name} ${(m as Mesh).geometry.getAttribute('position').count}`).sort();
+    expect(corners(chunks)).toEqual(corners(whole));
+    // Back up on the map: the block in hand is let go and built the usual way.
+    chunks.set(1, { x: -400, z: -400 });
+    chunks.update(eye, RANGE, false, view, 90_000);
+    chunks.slice = 0;
+    for (let i = 0; i < 8; i++) chunks.update(eye, RANGE, false, view, 100_000 + i * 1000);
+    expect(corners(chunks)).toEqual(corners(whole));
   });
 
   it('are all built at once for a picture', () => {

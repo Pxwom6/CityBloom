@@ -4,7 +4,7 @@
 // on the way, draw calls and triangles. Drawn on this Mac's graphics without a window, uncapped.
 // Usage: npm run build:test && node scripts/dev/streetprobe.mjs [--city Saves/Town20k.citybloom] [--quality phone]
 //   [--throttle 4] [--hours 13,22] [--pace walk,drive] [--seconds 10] [--seed 3] [--out dir] [--profile]
-//   [--init "js run in the page first"] [--laptop] [--set '{"back":6}']
+//   [--shadows 60 (the phone's quality with real shadows, so far (m))] [--init "js run in the page first"] [--laptop] [--set '{"back":6}']
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, devices } from 'playwright';
@@ -90,6 +90,7 @@ try {
     sound: false,
     music: false,
     ...SETTINGS[quality],
+    ...(flag('shadows', '') ? { shadows: true } : {}),
   });
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await clickMain(page, 'main-load', { timeout: 120_000 });
@@ -113,7 +114,9 @@ try {
       g.setSpeed(1);
     }, hour);
     for (const pace of flag('pace', 'walk,drive').split(',')) {
-      const o = { seed: Number(flag('seed', '3')), seconds, ...PACE[pace], ...JSON.parse(flag('set', '{}')) };
+      const look = { slice: 3, haze: 0.5, shadows: Number(flag('shadows', '170')) };
+      const set = JSON.parse(flag('set', '{}'));
+      const o = { seed: Number(flag('seed', '3')), seconds, look, ...PACE[pace], ...set };
       await page.waitForTimeout(1000);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
       if (on('profile')) {

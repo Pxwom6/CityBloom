@@ -152,6 +152,9 @@ interface Player {
   secret: string;
   tick: number;
   visible: boolean;
+  /** When they were last heard from (ms, the room's clock), and whether that's too long ago (`SILENT`). */
+  heard: number;
+  silent: boolean;
   joining: boolean;
   /**
    * Until when the city waits for this player catching up after a snapshot (ms, the room's clock; 0:
@@ -200,6 +203,12 @@ const CAUGHT_UP = 120;
 export const JOIN_HOLD = 30_000;
 /** How long to wait for the pacer's snapshot before falling back to the stored one (ms). */
 const SETTLE_WAIT = 8_000;
+/**
+ * While the city runs, every page says where it is every second or two. One not heard from for this long (ms) has
+ * a lid shut on it or a phone asleep, whatever its connection says: nobody waits for it till it speaks again.
+ * Longer than a page is ever held up by a big city's save.
+ */
+const SILENT = 10_000;
 /** How long a room waits for its host to be back with the city it was never sent whole (ms). */
 const HOST_BACK = 20_000;
 /** Checksums kept for comparing (game hours). */
@@ -242,6 +251,8 @@ export class Room {
   private nextPlayer = 1;
   private seq = -1;
   allowed = 0;
+  /** Since when the city runs (ms, the room's clock): while it's paused, nobody has anything to say. */
+  private movingSince = 0;
   private events: Stamped[] = [];
   private kicked = new Set<number>();
   /** The one snapshot arriving in parts (F8: a script can't fill memory with half-sent ones). */
@@ -347,7 +358,15 @@ export class Room {
       muted: meta.info.muted ?? [],
     };
     for (const p of meta.players)
-      this.players.set(p.id, { ...p, visible: false, joining: false, holdUntil: 0, conn: null });
+      this.players.set(p.id, {
+        ...p,
+        visible: false,
+        heard: 0,
+        silent: false,
+        joining: false,
+        holdUntil: 0,
+        conn: null,
+      });
     this.nextPlayer = meta.nextPlayer;
     this.allowed = this.savedAllowed = meta.allowed;
     this.kicked = new Set(meta.kicked);
@@ -398,6 +417,7 @@ export class Room {
     if (!p) return conn.close(4000, 'gone');
     p.conn = conn;
     p.visible = true;
+    p.heard = this.env.now();
     this.conns.set(conn, this.connState(player));
     this.choosePacer();
   }
@@ -593,7 +613,28 @@ export class Room {
     if (msg.t === 'hello') return this.hello(conn, msg);
     const p = st.player ? this.players.get(st.player) : null;
     if (!p) return this.reject(conn, 'bad-message', 'Say hello first');
+    this.checkSilent(p, now);
     this.handle(p, st, msg, now);
+  }
+
+  /**
+   * Somebody spoke: is anyone else holding the city up who hasn't for a while? Its connection may stay open for
+   * minutes after a lid is shut. (Asked as the others speak, so a room with nobody in it can sleep.)
+   */
+  private checkSilent(speaker: Player, now: number): void {
+    speaker.heard = now;
+    let changed = speaker.silent;
+    speaker.silent = false;
+    if (this.info.speed > 0 && !this.cityComing)
+      for (const p of this.players.values()) {
+        if (!p.conn || p.silent || p.joining || !p.visible) continue;
+        if (now - Math.max(p.heard, this.movingSince) < SILENT) continue;
+        if (p.id !== this.info.pacer && p.tick >= this.allowed) continue;
+        p.silent = changed = true;
+      }
+    if (!changed) return;
+    this.choosePacer();
+    this.broadcastPlayers();
   }
 
   private reject(conn: Conn, code: Extract<RoomMsg, { t: 'error' }>['code'], text: string): void {
@@ -638,6 +679,8 @@ export class Room {
           old.close(4001, 'replaced');
         }
         p.conn = conn;
+        p.heard = this.env.now();
+        p.silent = false;
         delete p.copy;
         p.name = m.name;
         p.color = this.colourFor(m.color, p);
@@ -714,6 +757,8 @@ export class Room {
       secret: makeSecret(),
       tick: this.allowed,
       visible: true,
+      heard: this.env.now(),
+      silent: false,
       joining: false,
       holdUntil: 0,
       conn,
@@ -910,6 +955,7 @@ export class Room {
 
   setSpeed(speed: Speed): void {
     if (this.info.speed === speed) return;
+    if (this.info.speed === 0) this.movingSince = this.env.now();
     this.info.speed = speed;
     this.broadcastRoom();
     if (speed === 0) this.saveMeta();
@@ -1061,7 +1107,7 @@ export class Room {
       online: !!p.conn,
       host: p.host,
       tick: p.tick,
-      visible: p.visible,
+      visible: p.visible && !p.silent,
       joining: p.joining,
       // Catching up with its city loaded, and waited for (M49).
       ...(p.joining && p.holdUntil > now && !this.waiting.has(p.id) ? { catchUp: true } : {}),
@@ -1078,14 +1124,17 @@ export class Room {
 
   /**
    * The pacer: the host while their game is in front, else the first player whose game is, else
-   * anyone online and in step. Background tabs are slowed by the browser, so they don't keep time.
+   * anyone online and in step. Background tabs are slowed by the browser, so they don't keep time, and one
+   * that has gone silent least of all.
    */
   private choosePacer(): void {
     const ready = [...this.players.values()].filter((p) => p.conn && !p.joining).sort((a, b) => a.id - b.id);
+    const awake = ready.filter((p) => !p.silent);
     const pick =
-      ready.find((p) => p.host && p.visible) ??
-      ready.find((p) => p.visible) ??
-      ready.find((p) => p.host) ??
+      awake.find((p) => p.host && p.visible) ??
+      awake.find((p) => p.visible) ??
+      awake.find((p) => p.host) ??
+      awake[0] ??
       ready[0];
     const id = pick?.id ?? 0;
     if (id !== this.info.pacer) {

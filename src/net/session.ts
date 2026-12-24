@@ -603,9 +603,11 @@ export class RoomSession {
     // Report while the city runs; when it stands still, only a keep-alive now and then, which an
     // online room answers without waking up.
     // While joining, keep the room hearing from us (it checks on a stalled snapshot as messages come).
-    // So does a player the room still counts as catching up (M49: its hold ends on a message).
+    // So does a player the room still counts as catching up (M49: its hold ends on a message), and one whose
+    // city stands still though its time runs: the room stops waiting for whoever says nothing at all.
     const catching = this.players.some((p) => p.id === this.you && p.joining);
-    if (quiet && (this.state === 'joining' || catching) && now - this.lastStatus.at > 2000) {
+    const held = (this.room?.speed ?? 0) > 0;
+    if (quiet && (this.state === 'joining' || catching || held) && now - this.lastStatus.at > 2000) {
       this.lastStatus.at = now;
       this.send({ t: 'status', tick, visible, copy: this.copy });
       return;

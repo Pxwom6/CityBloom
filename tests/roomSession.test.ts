@@ -189,6 +189,68 @@ describe('one player in two tabs', () => {
   });
 });
 
+describe('a lid shut on a friend’s laptop', () => {
+  /** The page says nothing more, and its connection stays open. */
+  const asleep = (p: { net: { eat: boolean } }, on: boolean) => (p.net.eat = on);
+
+  it('stops the city for a few seconds, not for good: the next player keeps time till they’re back', async () => {
+    const { room, all } = await players([{}, {}, {}]);
+    const [ada, sam, kit] = all;
+    ada!.session.setSpeed(1);
+    await later(3000);
+    expect(room.info.pacer).toBe(1);
+    asleep(ada!, true);
+    const at = sam!.driver.tick;
+    await later(5000);
+    // (No sooner than a page might be held up by a long save.)
+    expect(room.info.pacer).toBe(1);
+    await later(15_000);
+    expect(room.info.pacer).toBe(2);
+    expect(sam!.driver.tick).toBeGreaterThan(at + 50);
+    expect(kit!.driver.tick).toBeGreaterThan(at + 50);
+    expect([sam!.session.waitingFor, kit!.session.waitingFor]).toEqual([null, null]);
+    // The lid opens: the host keeps time again.
+    asleep(ada!, false);
+    await later(3000);
+    expect(room.info.pacer).toBe(1);
+    const back = sam!.driver.tick;
+    await later(3000);
+    expect(sam!.driver.tick).toBeGreaterThan(back);
+  });
+
+  it('nor when it’s a guest’s, and nobody who only waits is taken for asleep', async () => {
+    const { room, all } = await players([{}, {}, {}]);
+    const [ada, sam, kit] = all;
+    ada!.session.setSpeed(1);
+    await later(3000);
+    asleep(kit!, true);
+    const at = ada!.driver.tick;
+    await later(9000);
+    expect(ada!.session.waitingFor).toBe('Kit');
+    await later(9000);
+    expect(ada!.driver.tick).toBeGreaterThan(at + 50);
+    expect(ada!.session.waitingFor).toBeNull();
+    expect(room.info.pacer).toBe(1);
+    const shown = (id: number) => ada!.session.players.find((p) => p.id === id)!.visible;
+    expect([1, 2, 3].map(shown)).toEqual([true, true, false]);
+    asleep(kit!, false);
+    await later(1500);
+    expect([1, 2, 3].map(shown)).toEqual([true, true, true]);
+    expect(sam!.session.state).toBe('playing');
+  });
+
+  it('nobody is taken for asleep because the city was paused for a while', async () => {
+    const { room, all } = await players([{}, {}]);
+    const [ada, sam] = all;
+    ada!.session.setSpeed(0);
+    await later(10 * 60_000);
+    sam!.session.setSpeed(1);
+    await later(200);
+    expect(room.info.pacer).toBe(1);
+    expect(sam!.session.players.map((p) => p.visible)).toEqual([true, true]);
+  });
+});
+
 describe('a brush dragged briskly', () => {
   it('paints all it passes over, however fast it goes, and the player stays in the room', async () => {
     const { all } = await players([{}, {}]);

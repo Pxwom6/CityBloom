@@ -506,6 +506,16 @@ export function coasterParts(track: Track, look: CoasterLook): Maker {
       ),
     true,
   );
+  // … and on the skyline a few big ones, one side and then the other: a phone draws a coaster so from 300 m, by night too.
+  m.only(
+    TRI_SKY,
+    () =>
+      m.part('bulb', 'light', (t) => {
+        for (let i = 0; i < lamps; i += 4)
+          shard(t, from(frameAt(track, ((i + 0.5) * long) / lamps), i % 8 ? 0.8 : -0.8, 0.1), 0.6);
+      }),
+    true,
+  );
   station(m, track, look.people !== false);
   return m;
 }

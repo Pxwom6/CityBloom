@@ -203,6 +203,7 @@ keeping what scored best without wobbling.
   gentler ones half the lines drawn "came home too fast", which is no mistake a player could see coming.
 - **A line is read four ways, closely to freely,** and dressed in some fifty for each; the best that runs is kept. An oval
   the size of a football pitch is 2.8 gentle, 5.6 classic and 8 wild with three loops (30 to 450 ms on this Mac while it was busy, so in a worker).
+- **People from afar are a body and a head**, two dabs of colour, and never a shirt with nobody in it.
 - **Without power a train comes home first** and waits, so nobody ever hangs upside down in a blackout.
 - **No ride is scary.** The ghost house smiles, has a tongue for a carpet, and is toured in bathtubs.
 - **The sunflower wheel is a third of the landmark wheel's size** and nothing like it: flower pots for cabins, and a face
@@ -214,12 +215,12 @@ Triangles close up, from afar and on the skyline (`PARK_BUDGETS` in `src/data/pa
 
 | | Near | Far | Skyline |
 | --- | --- | --- | --- |
-| Teacups, carousel, dodgems, sunflower wheel | 3,786, 3,464, 3,292, 3,008 | 2,180, 1,948, 1,483, 1,752 | 410, 154, 112, 164 |
-| Ghost house, swing ship, drop tower, helter-skelter | 2,322, 1,744, 1,690, 1,636 | 1,314, 817, 978, 700 | 254, 208, 176, 118 |
-| Queue, gate, stalls, bench and lamp | 1,772, 1,426, about 720, 414 | 312, 718, 290 to 540, 46 | 0, 156, 70 to 160, 0 |
-| The Hungry Caterpillar, 170 m | 6,103 | 1,999 | 242 |
-| Grandad's Dipper, 505 m | 18,854 | 4,548 | 443 |
-| The Mighty Noodle, 634 m | 16,719 | 4,901 | 568 |
+| Teacups, carousel, dodgems, sunflower wheel | 3,786, 3,464, 3,292, 3,008 | 2,156, 1,988, 1,467, 1,968 | 410, 154, 112, 164 |
+| Ghost house, swing ship, drop tower, helter-skelter | 2,322, 1,744, 1,690, 1,636 | 1,326, 793, 954, 686 | 254, 208, 176, 118 |
+| Queue, gate, stalls, bench and lamp | 1,772, 1,426, about 720, 414 | 318, 698, 290 to 540, 140 | 0, 156, 70 to 160, 0 |
+| The Hungry Caterpillar, 170 m | 6,103 | 2,039 | 290 |
+| Grandad's Dipper, 505 m | 18,854 | 4,588 | 579 |
+| The Mighty Noodle, 634 m | 16,719 | 4,941 | 736 |
 | A train of five cars with ten people | 2,400 to 3,700 | 960 | none |
 
 Rides and coasters are drawn as the city's buildings are, many to a call, so they add triangles and hardly any calls. A train
@@ -227,7 +228,14 @@ is one mesh for its cars, people and arms, and one for its lamps; far away its c
 
 **A whole park** (three coasters, eight rides, three stalls, gate, queues, benches) against the same field without it:
 
-@scene
+| | Calls | Triangles, shadows and all |
+| --- | --- | --- |
+| Laptop, High: the whole park from above, at the gate, inside it | 31, 28, 33 more | 165,000, 143,000, 162,000 more |
+| Phone, its own graphics, the same places | 33, 35, 35 more | 124,000, 167,000, 167,000 more |
+
+A phone may use 250 calls and 2.5 million triangles in all, and with nothing else round it this field takes 77 and 615,000 at
+most, so a park has room beside a town. What it does to a phone's frame time has not been measured yet: that belongs to step
+2, in a real city, on the owner's phone.
 
 Making a coaster's model takes 20 to 40 ms and packing it 50 to 100 (on this Mac, busy): in a worker, once, when it is built
 or a city loads. While somebody bends one, only the rails and legs are drawn again.
@@ -247,5 +255,6 @@ Each step ends playable and is worth keeping by itself.
 6. **On foot:** in at the gate, along the queue and into a seat, and beside a friend.
 
 **Weak spots to watch:** the first line somebody draws is small and round, and small rings only take a gentle coaster
-(the words must ask for bigger, not scold); a park on a slope (`ground` is checked, but nothing levels it yet: the plan
+(the words must ask for bigger, not scold); points are rounded off, as a train can't turn on one, so a star comes out as a
+pebble and a heart keeps only its bottom tip; a park on a slope (`ground` is checked, but nothing levels it yet: the plan
 is to let the legs do it, 8 m of difference at most); and three wild coasters side by side on a phone.

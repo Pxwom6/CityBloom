@@ -11,7 +11,7 @@ import { choose, frames, screen, settings } from './ui';
  */
 type Box = { x: number; y: number; width: number; height: number };
 
-/** The menu's demo town, stopped at one in the afternoon, seen from over its middle. */
+/** The menu's demo town, stopped at one in the afternoon, seen from where most homes are. */
 async function town(page: Page, extra: Record<string, unknown> = {}): Promise<{ x: number; z: number }> {
   await settings(page, { reportsNotice: true, ...extra });
   await page.goto('./');
@@ -29,11 +29,17 @@ async function town(page: Page, extra: Record<string, unknown> = {}): Promise<{ 
     const g = window.__game!;
     g.setSpeed(0);
     g.setHour(13);
-    const homes = (await g.getBuildings()).filter((b) => b.zone === 1);
-    const mid = (k: 'x' | 'z') => homes.map((b) => b[k]).sort((a, b) => a - b)[homes.length >> 1]!;
-    return { x: mid('x'), z: mid('z') };
+    // Where the homes stand closest.
+    const homes = (await g.getBuildings()).filter((b) => b.zone === 1 && b.state === 1);
+    const near = (h: { x: number; z: number }) =>
+      homes.filter((o) => Math.abs(o.x - h.x) < 70 && Math.abs(o.z - h.z) < 70).length;
+    const { x, z } = homes.reduce((best, h) => (near(h) > near(best) ? h : best));
+    return { x, z };
   });
-  await look(page, at, 260);
+  await look(page, at, 200);
+  // (A month's notices go by themselves, and would be in the pictures.)
+  for (const id of ['toast', 'sticker-note'])
+    await expect(page.getByTestId(id)).toHaveCount(0, { timeout: 60_000 });
   return at;
 }
 const look = async (page: Page, at: { x: number; z: number }, distance: number) => {

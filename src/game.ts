@@ -4202,6 +4202,7 @@ export class Game {
     // A timelapse frame, when one is due, drawn before the player's own (M45).
     this.timelapse.frame();
     this.renderer.frame(dt);
+    this.tools.follow();
     if (this.viewerStart > 0 && --this.viewerStart === 0) {
       this.setSpeed(1);
       setTimeout(() => this.followBattle(), 1500);

@@ -1198,6 +1198,8 @@ export class RoadTool implements Tool {
     }
     if (e.code === 'KeyG' && !e.shiftKey) {
       this.grid = !this.grid;
+      // (The ghost goes to the grid, or off it, now: a click would build there.)
+      this.game.tools.nudge();
       this.game.notify();
       return true;
     }

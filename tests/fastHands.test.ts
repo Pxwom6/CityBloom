@@ -216,7 +216,7 @@ function stand() {
       controller: {
         // A screen pixel is a metre of ground.
         screenToGround: (x: number, y: number) => ({ x, z: y }),
-        current: { distance: 500 },
+        current: { x: 0, z: 0, distance: 500, yaw: 0, tilt: 0 },
         leftDragPans: true,
         isDragging: false,
         endDrag() {},
@@ -614,6 +614,72 @@ describe('both mouse buttons at once', () => {
     hand.button('right', true, 300, 900);
     hand.button('right', false, 300, 900);
     expect(tools.activeId).toBe('select');
+  });
+});
+
+describe('the map moved under a mouse that stays where it is', () => {
+  /** The camera goes east by `by` metres. */
+  const pan = ({ g, tools }: ReturnType<typeof stand>, by: number) => {
+    const view = g.renderer.controller;
+    const was = view.screenToGround;
+    view.screenToGround = (x: number, y: number) => ({ ...was(x, y), x: was(x, y).x + by });
+    view.current = { ...view.current, x: view.current.x + by };
+    tools.follow();
+  };
+  const drawn = (tools: ToolManager) => {
+    const cmd = (tools.road as unknown as { currentCommand(): Command | null }).currentCommand();
+    return cmd?.type === 'buildRoad' ? cmd.points.at(-1) : null;
+  };
+
+  it('the road drawn reaches to where the pointer now is, as a click would build it', async () => {
+    const s = stand();
+    const { tools, hand, sent } = s;
+    tools.use('road');
+    const from = { x: c.x + 500, z: c.z - 400 };
+    hand.move(from.x, from.z);
+    hand.click(from.x, from.z);
+    hand.wait(1000);
+    hand.move(from.x + 130, from.z);
+    expect(drawn(tools)).toMatchObject({ x: from.x + 130, z: from.z });
+    pan(s, 174);
+    expect(drawn(tools)).toMatchObject({ x: from.x + 304, z: from.z });
+    hand.click(from.x + 130, from.z);
+    await flush();
+    const road = sent.find((x) => x.type === 'buildRoad');
+    expect(road?.type === 'buildRoad' && road.points.at(-1)).toMatchObject({ x: from.x + 304, z: from.z });
+  });
+
+  it('and the grid switched on with G is shown before the click', () => {
+    const { tools, hand } = stand();
+    tools.use('road');
+    const from = { x: 8 * 100, z: 8 * 60 };
+    hand.click(from.x, from.z);
+    hand.wait(1000);
+    hand.move(from.x + 61, from.z + 27);
+    expect(drawn(tools)).toMatchObject({ x: from.x + 61, z: from.z + 27 });
+    hand.key('KeyG');
+    expect(drawn(tools)).toMatchObject({ x: from.x + 64, z: from.z + 24 });
+  });
+
+  it('nothing is said of a finger, of a mouse off the map, or while a card asks', () => {
+    const s = stand();
+    const { g, tools, hand } = s;
+    tools.use('road');
+    let told = 0;
+    tools.road.pointerMove = () => void told++;
+    hand.click(500, 700, 'touch');
+    pan(s, 50);
+    expect(told, 'a finger that has gone').toBe(0);
+    hand.move(500, 700);
+    told = 0;
+    tools.follow();
+    expect(told, 'nothing moved').toBe(0);
+    pan(s, 50);
+    expect(told).toBe(1);
+    g.question = {} as ToolQuestion;
+    pan(s, 50);
+    g.question = null;
+    expect(told, 'a question stands where it was asked').toBe(1);
   });
 });
 

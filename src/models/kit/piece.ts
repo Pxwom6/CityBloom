@@ -1,9 +1,25 @@
 import { TRI_FAR, TRI_NEAR, TRI_SKY } from '../baked';
 import type { Role } from '../roles';
 import { putTurn, tidyTurn, type PartTurn } from '../turns';
+import type { Colour } from './colours';
 import { box, cosSin, moved, type Place, type Tris, type V3 } from './geometry';
 
 /**
+ * WHAT MAY AND MAY NOT CHANGE. Players build with these pieces, and what somebody has built may never change by
+ * itself: it is kept as its recipe, every setting and colour written out (`src/builder/text.ts`), and made again from
+ * it by whatever version of the game opens it next. So, once a version with a piece in it has gone out to players:
+ *
+ *   - What a piece makes of the same settings stays as it is, to the millimetre: its triangles, their roles, the
+ *     names of its parts, and what of it goes round. No piece, setting, choice or colour is renamed or taken away, no range made narrower, and
+ *     no step coarser.
+ *   - To make one better, add: a piece; a setting that, left as its default, changes nothing (a recipe kept before
+ *     it doesn't have it, and gets the default); a choice at the end of a list; a wider range; a finer step.
+ *   - A default may move: what players built has the old one written out. (The game's own recipes don't, and move
+ *     with it.) The default of a setting added later may not, for the same reason as above.
+ *
+ * tests/builder/golden.test.ts holds every piece, and a few whole buildings, to the triangles they had, and
+ * tests/builder/code.test.ts the lists. `npx tsx scripts/builder/golden.ts` adds what is new to them.
+ *
  * What a piece of the kit is: an id, a plain name, where it sits, the sizes it comes in, and a function
  * that makes its parts. Sizes step in quarter metres (so pieces always meet), and every value a piece can
  * take is listed here: a recipe is checked against it, and the in-game builder can draw its sliders from it.
@@ -17,6 +33,8 @@ export interface KitPart {
   group?: string;
   unit?: number;
   tris: Tris;
+  /** The piece's own colour for this part, in place of the building's for its role (`Use.paint`). */
+  own?: Colour;
   /** The versions it is drawn in (`distance.ts`): every one when left out. */
   on?: number;
   /** The versions it stays in however small it is (`TRI_FAR`, `TRI_SKY`). */
@@ -36,6 +54,8 @@ export interface KitPart {
  */
 export interface Rim {
   role: Role;
+  /** The frame's own colour, where the piece has one. */
+  own?: KitPart['own'];
   at: [
     x: number,
     z: number,
@@ -134,6 +154,8 @@ export class Maker {
   /** The versions the parts being made are drawn in, and those they stay in however small. */
   private on: number | undefined;
   private sure = 0;
+  /** The colours of its own that the piece being made has. */
+  private wears: Partial<Record<Role, Colour>> | undefined;
   /** What lies between these, flat against the wall, is in a frame (`holds`). */
   private held: { x: [number, number]; y: [number, number] } | null = null;
 
@@ -151,6 +173,14 @@ export class Maker {
     make();
     this.stack.pop();
     this.held = before;
+  }
+
+  /** Parts made inside wear these colours in place of the building's. */
+  wearing(paint: Partial<Record<Role, Colour>> | undefined, make: () => void): void {
+    const before = this.wears;
+    this.wears = paint;
+    make();
+    this.wears = before;
   }
 
   /** Parts made inside are drawn in some versions only (`TRI_NEAR`, `TRI_FAR`, `TRI_SKY`), `sure` however small. */
@@ -263,12 +293,14 @@ export class Maker {
     if (!tris.length) return;
     const sure = this.levels ? this.sure | (this.inFrame(name, tris) || TELLS.test(name) ? TRI_FAR : 0) : 0;
     for (let i = this.stack.length - 1; i >= 0; i--) tris = moved(tris, this.stack[i]!);
+    const own = this.wears?.[role];
     this.parts.push({
       name,
       role,
       ...(this.group ? { group: this.group.name, unit: this.group.unit } : {}),
       ...(this.on === undefined ? {} : { on: this.on }),
       ...(sure ? { sure } : {}),
+      ...(own ? { own } : {}),
       ...(this.turning ? { turn: this.turning } : {}),
       tris,
     });

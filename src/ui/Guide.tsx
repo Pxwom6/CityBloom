@@ -8,7 +8,7 @@ import { arrowAt, type ArrowWay } from './layout';
 import { insets, wordsAround } from './onMap';
 
 /** Pulse the button a tutorial step points at. */
-function useHighlight(testid: string | undefined) {
+export function useHighlight(testid: string | undefined) {
   useEffect(() => {
     if (!testid) return;
     // A data attribute rather than a class: Preact owns the class list and may rewrite it. Followed

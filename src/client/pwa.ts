@@ -34,12 +34,14 @@ export class AppUpdates {
     sw.register(url, { scope })
       .then((reg) => {
         this.reg = reg;
-        if (reg.waiting && sw.controller) this.found();
+        if (reg.waiting && reg.active && sw.controller) this.found();
         reg.addEventListener('updatefound', () => {
           const next = reg.installing;
+          // With none at work yet this is the first install, not an update. (Asked now: Safari may put the page in the
+          // first one's hands before it says that it is installed, and a first visit was told of a new version.)
+          const update = !!reg.active;
           next?.addEventListener('statechange', () => {
-            // With no controller yet this is the first install, not an update.
-            if (next.state === 'installed' && sw.controller) this.found();
+            if (update && next.state === 'installed' && sw.controller) this.found();
           });
         });
         void sw.ready.then(() => {

@@ -45,9 +45,6 @@ export interface SavedModel {
   recipe?: string;
 }
 
-/** What a builder's building is called where its maker's own name for it isn't known. */
-export const NAMELESS = 'Built from pieces';
-
 /**
  * Base64 of models a region's copy of a city may carry (M46): visitors see them, and the copy stays
  * well within the region's cap on a city's save (`MAX_SNAPSHOT_PARTS`, 8 MB of base64).
@@ -167,12 +164,15 @@ export class MyBuildings {
     const r = await makeOwn(textOf(m), m.target);
     // (One the kit can no longer make keeps what it was made into.)
     const now = this.models.get(m.hash);
-    if (now) await this.put({ ...now, kit: BUILD_ID, ...('why' in r ? {} : r) });
+    if (!now) return;
+    const made = 'why' in r ? {} : { baked: r.baked, size: r.size, tris: r.tris };
+    await this.put({ ...now, kit: BUILD_ID, ...made });
   }
 
   /**
    * A building from the builder: made of its recipe's text and kept under the text's own hash. `null` when it
-   * can't be made.
+   * can't be made. With no name for it (a friend's building: what its maker calls it stays with them), it is called
+   * what it is, in the game's own words.
    */
   async addRecipe(
     text: string,
@@ -184,18 +184,19 @@ export class MyBuildings {
     const hash = await modelHash(bytes);
     const had = this.models.get(hash);
     if (had && (had.mine || !mine)) {
-      if (mine && (had.name !== name || targetId(had.target) !== targetId(target)))
-        await this.put({ ...had, name: cleanModelName(name), target });
+      const called = name ? cleanModelName(name) : had.name;
+      if (mine && (had.name !== called || targetId(had.target) !== targetId(target)))
+        await this.put({ ...had, name: called, target });
       return this.models.get(hash)!;
     }
-    const r = await makeOwn(text, target);
+    const r = await makeOwn(text, target, !mine);
     if ('why' in r) {
       console.warn(`A building of the builder’s wasn’t made: ${r.why}`);
       return null;
     }
     const model: StoredModel = {
       hash,
-      name: cleanModelName(name),
+      name: cleanModelName(name || r.name),
       target,
       size: r.size,
       tris: r.tris,
@@ -306,10 +307,10 @@ export class MyBuildings {
 
   /**
    * The models a city's buildings wear, as its save carries them; with `maxChars`, only as many as fit
-   * in that much base64 (smallest first: a region's copy of the city must stay within its cap), and without
-   * `recipes`, none from the builder (a region's visitors see the game's own look in their place for now).
+   * in that much base64 (smallest first, so buildings from the builder before any file: a region's copy of the
+   * city must stay within its cap).
    */
-  forSave(hashes: Iterable<string>, maxChars = Infinity, recipes = true): SavedModel[] {
+  forSave(hashes: Iterable<string>, maxChars = Infinity): SavedModel[] {
     const out: SavedModel[] = [];
     const list = [...new Set(hashes)]
       .map((h) => this.models.get(h))
@@ -318,7 +319,9 @@ export class MyBuildings {
     let chars = 0;
     for (const m of list) {
       if (m.kit !== undefined) {
-        if (recipes) out.push({ hash: m.hash, name: '', target: m.target, recipe: textOf(m) });
+        if (chars + m.bytes.length > maxChars) break;
+        chars += m.bytes.length;
+        out.push({ hash: m.hash, name: '', target: m.target, recipe: textOf(m) });
         continue;
       }
       const glb = toBase64(m.bytes);
@@ -327,6 +330,16 @@ export class MyBuildings {
       out.push({ hash: m.hash, name: m.name, target: m.target, glb });
     }
     return out;
+  }
+
+  /**
+   * A building of a friend's, from the builder: its text as it came with a city or through a room. It must be what
+   * its hash names, and a building and nothing else; then it is made here, by this page's own kit.
+   */
+  async take(hash: string, recipe: string, target: CustomTarget): Promise<StoredModel | null> {
+    if (recipe.length > WORK_CHARS) return null;
+    if ((await modelHash(new TextEncoder().encode(recipe))) !== hash) return null;
+    return this.addRecipe(recipe, '', target, false);
   }
 
   /**
@@ -343,9 +356,7 @@ export class MyBuildings {
       if (typeof raw?.hash !== 'string' || !LOOK_HASH.test(raw.hash) || this.models.has(raw.hash)) continue;
       const target = cleanTarget(raw.target);
       if (target && typeof raw.recipe === 'string') {
-        if (raw.recipe.length > WORK_CHARS) continue;
-        if ((await modelHash(new TextEncoder().encode(raw.recipe))) !== raw.hash) continue;
-        if (await this.addRecipe(raw.recipe, NAMELESS, target, false)) n++;
+        if (await this.take(raw.hash, raw.recipe, target)) n++;
         continue;
       }
       if (!target || typeof raw.glb !== 'string' || raw.glb.length > (CUSTOM.maxBytes * 4) / 3 + 8) continue;

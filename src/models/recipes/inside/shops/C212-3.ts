@@ -754,8 +754,8 @@ const room: RoomRecipe = {
     { p: 'in_c212_3_bundle', at: [-3.7, 0, -1.7], deg: 28, o: { n: 4 } },
     { p: 'in_c212_3_bundle', at: [3.9, 0, -1.5], deg: -20, o: { n: 5 } },
     { p: 'in_c212_3_plane', at: [0, 0, 0], o: { r: 2.7, drop: 0.55, s: 0.9 } },
-    { p: 'in_tower_lamp', at: [2.5, 0, -0.9], o: { drop: 0.6, skin: 'tomato', power: 2 } },
-    { p: 'in_tower_lamp', at: [-2.4, 0, -0.9], o: { drop: 0.6, skin: 'tomato', power: 2 } },
+    { p: 'in_tower_lamp', at: [0.9, 0, -3.4], o: { drop: 0.6, skin: 'tomato', power: 2 } },
+    { p: 'in_tower_lamp', at: [-1.5, 0, -2.8], o: { drop: 0.6, skin: 'tomato', power: 2 } },
     { p: 'in_doormat', at: [0, 0, -4.6], o: { w: 1.4, skin: 'tomato' } },
   ],
 };

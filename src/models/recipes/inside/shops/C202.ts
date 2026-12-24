@@ -840,7 +840,7 @@ const room: RoomRecipe = {
       deg: -90,
       o: { w: 1.3, skin: 'mahogany', on: 'papers', seat: 'tomato' },
     },
-    { p: 'in_tower_lamp', at: [2.2, 0, -1.4], o: { drop: 0.35, skin: 'tomato', power: 2.2 } },
+    { p: 'in_tower_lamp', at: [1.3, 0, -3.2], o: { drop: 0.35, skin: 'tomato', power: 2.2 } },
     {
       p: 'in_tower_lamp',
       at: [-1.9, 0, -1.4],

@@ -736,8 +736,8 @@ const room: RoomRecipe = {
     { p: 'in_c213_bat', at: [3.7, 0, -1.7], o: { drop: 1.3 } },
     { p: 'in_c213_tea', at: [3.6, 0, 1.9], o: { r: 0.75 } },
     { p: 'in_armchair', at: [-3.9, 0, -1.1], deg: -130, o: { skin: 'tomato', pillow: 'sunflower' } },
-    { p: 'in_tower_lamp', at: [1.8, 0, -2.0], o: { drop: 0.4, skin: 'navy', power: 2.7 } },
-    { p: 'in_tower_lamp', at: [-1.9, 0, -2.0], o: { drop: 0.4, skin: 'navy', power: 2.7 } },
+    { p: 'in_tower_lamp', at: [2.6, 0, -3.2], o: { drop: 0.4, skin: 'navy', power: 2.7 } },
+    { p: 'in_tower_lamp', at: [-3.2, 0, -3.1], o: { drop: 0.4, skin: 'navy', power: 2.7 } },
     { p: 'in_doormat', at: [0, 0, -3.7], o: { w: 1.4, skin: 'tomato' } },
   ],
 };

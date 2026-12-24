@@ -1039,7 +1039,7 @@ const room: RoomRecipe = {
     { p: 'in_c213_3_wigs', wall: ['left', 0.4], o: { n: 5 } },
     { p: 'in_c213_3_sheep', at: [2.4, 0, -1.2], deg: -24, o: { s: 1.35 } },
     { p: 'in_sofa', at: [-3.9, 0, -2.6], deg: 150, o: { w: 2, skin: 'teal', pillow: 'coral' } },
-    { p: 'in_tower_lamp', at: [1.2, 0, -2.0], o: { drop: 0.4, skin: 'coral', power: 2 } },
+    { p: 'in_tower_lamp', at: [2.3, 0, -3.3], o: { drop: 0.4, skin: 'coral', power: 2 } },
     { p: 'in_doormat', at: [0, 0, -3.9], o: { w: 1.4, skin: 'teal' } },
   ],
 };

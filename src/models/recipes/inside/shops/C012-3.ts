@@ -915,8 +915,8 @@ const room: RoomRecipe = {
     'Walk up and down in them. Now slide.',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: 0.4, w: 1.4, h: 2.4, glass: true, c: 'teal' },
-    { kind: 'window', wall: 'front', along: 2.6, w: 1.8, h: 1.7, up: 0.7 },
+    { kind: 'door', wall: 'front', along: -0.75, w: 1.4, h: 2.4, glass: true, c: 'teal' },
+    { kind: 'window', wall: 'front', along: 1.9, w: 2.6, h: 1.7, up: 0.7 },
     { kind: 'window', wall: 'left', along: -0.6, w: 1.2, h: 1.5, up: 2, top: 'round' },
     { kind: 'window', wall: 'right', along: 0.6, w: 1.3, h: 1.5, up: 1.1, top: 'round' },
   ],

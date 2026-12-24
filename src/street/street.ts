@@ -27,7 +27,7 @@ import { CityPlace } from './cityPlace';
 import { Controls } from './controls';
 import { doorPart, doorstep, type Stood } from './doors';
 import { Glide } from './glide';
-import { lead } from './guide';
+import { backOnRoad, lead } from './guide';
 import { landing, streetAt } from './landing';
 import { Lawn } from './lawn';
 import { Stonework } from './stonework';
@@ -245,7 +245,7 @@ export class Street implements StreetHost {
       const b = this.car.body;
       place.look(b.x, b.z);
       const { roads } = this.game.renderer;
-      this.readRoad(b);
+      this.readRoad(b, dt);
       const ask = this.live ? controls.drive() : REST;
       this.braking = ask.brake > 0 && b.v > 0.5;
       b.step(place, ask, dt, (x, z) => roads.onRoad(x, z, 0.4));
@@ -258,6 +258,7 @@ export class Street implements StreetHost {
         this.puffs.throw(b.x - c, b.y, b.z - s, b.heading, 1 + quick * 0.12, this.litter(), 3);
       }
       if (b.bumped) this.on('bump', b.bumped);
+      if (b.lost) this.hopBack(this.car);
     } else {
       place.look(walker.x, walker.z);
       const ask = this.live ? controls.steps(this.view.yaw) : { x: 0, z: 0, jump: false, side: 0 };
@@ -307,6 +308,21 @@ export class Street implements StreetHost {
     return under === 'grass' && season[2] > 0.45 ? 'leaf' : under;
   }
 
+  /** Jammed for good, whatever it tried: it is a toy, and is set down on its road again. */
+  private hopBack(car: OwnCar): void {
+    const { flow } = this.game.renderer.traffic;
+    const b = car.body;
+    const to = backOnRoad(this.game.world, flow.shape, b, flow.movers);
+    // (Traffic all along it: once there is room.)
+    if (!to) return;
+    const { x, y, z } = b;
+    this.place.look(to.x, to.z);
+    b.put(this.place, to.x, to.z, to.y + 1.5, to.heading);
+    car.drop = 0;
+    Object.assign(this.off, { x: x - b.x, y: y - b.y, z: z - b.z });
+    this.on('call');
+  }
+
   /** Off the railway, on foot or car and all, as a train comes by (`trains.ts`). */
   private mindTheTrain(dt: number): void {
     const { walker, place, game } = this;
@@ -341,14 +357,15 @@ export class Street implements StreetHost {
   private readonly moved: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
 
   /** The road under the wheels, and where it goes on: how fast it may be taken, and the lane ahead. */
-  private readRoad(b: ToyCar): void {
+  private readRoad(b: ToyCar, dt: number): void {
     const { world, renderer } = this.game;
     const hit = world.net.nearestSegment(b, 14);
     const type = hit && ROAD_TYPES[world.netState.segments.get(hit.seg)!.type];
     // A little more than the traffic does on the wide ones: 60 km/h is what a boulevard's cars drive at.
     const quick = type && hit.d < type.width / 2 + 1 && type.lanes > 0 ? type.speed : 0;
     b.top = quick > 60 ? 38 : quick >= 60 ? 30 : DRIVE.top;
-    lead(world, renderer.traffic.flow.shape, b);
+    const { flow } = renderer.traffic;
+    lead(world, flow.shape, b, flow.movers, TICKS * this.game.speed, dt);
   }
 
   /** `CameraController.eye`: the camera's turn, after the player has moved and before the city is drawn. */

@@ -338,7 +338,7 @@ export const snail = piece({
         ],
       },
       () => {
-        m.move({ k: 'open', turn: 0, axis: [0, 1, 0], at: [0, 0, 0], way: [0, 0.18, 0.1] }, () =>
+        m.move({ k: 'open', way: [0, 0.2, 0.08] }, () =>
           m.part(
             'lettuce',
             (t) => {

@@ -192,7 +192,7 @@ export const lighthouse = piece({
                 for (const s of [-1, 1])
                   pipe(t, [v(s * 0.24, Y, 0), v(s * 1.9, Y - 0.12, 0)], [0.1, 0.46], 14);
               },
-              { clear: true, glow: 0.55, casts: false, gloss: 0 },
+              { clear: true, glow: 0.4, casts: false, gloss: 0 },
             ),
           );
         });
@@ -519,7 +519,7 @@ const room: RoomRecipe = {
   shape: 'round',
   floor: 'stone',
   paper: 'half',
-  paint: { floor: 'mist', wood: 'mahogany', wall: 'snow', wall2: 'lagoon' },
+  paint: { floor: 'sand', wood: 'mahogany', wall: 'snow', wall2: 'lagoon' },
   openings: [
     { kind: 'door', wall: 0, along: 0, w: 1.3, h: 2.35, top: 'round', c: 'navy' },
     { kind: 'window', wall: 7, along: 0, w: 1, h: 1.3, up: 1.15, c: 'snow' },

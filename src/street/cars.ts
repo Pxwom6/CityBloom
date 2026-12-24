@@ -35,6 +35,8 @@ export function forgetCars(): void {
 export class OwnCar {
   /** Left in the road with nobody near, for so long (s). */
   alone = 0;
+  /** Which side they get out on if there is room: the kerb's (-1), or the other. */
+  door: 1 | -1 = -1;
   readonly body: ToyCar;
   readonly group = new Group();
   readonly stranger: Stranger;

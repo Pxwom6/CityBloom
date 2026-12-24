@@ -80,6 +80,8 @@ function play(map: CityMap, job: Job, from: Me, v: number, each?: (m: Me, t: num
     each?.(m, t);
     job.step(m, dt);
     told.push(...job.told());
+    // (Read every moment by what is over the view, to the very end and after it.)
+    expect(job.line).toMatch(/\w/);
   }
   return told;
 }

@@ -4,7 +4,7 @@ import type { CityMap } from './cityMap';
 import type { Flame } from './hose';
 import { quickness, result, RULES } from './rules';
 import { pick, type Job, type JobEvent, type Me, type Result, type Roll, type Stop } from './types';
-import { FIRE, where } from './words';
+import { FIRE, short, where } from './words';
 
 const R = RULES.fire;
 
@@ -78,7 +78,7 @@ export class Fire implements Job {
   }
 
   get line(): string {
-    if (!this.hosing) return `Fire at ${where(this.to)}!`;
+    if (!this.hosing) return `Fire at ${short(this.to)}!`;
     if (this.at.driving) return 'Hop out and grab the hose!';
     if (!this.near) return 'Back to the fire!';
     const n = this.burningLeft;

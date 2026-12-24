@@ -52,6 +52,7 @@ export class Delivery implements Job {
     const g = GOODS[this.goods];
     if (!this.loaded) return `Fetch the ${this.all > 1 ? g.many : g.one}`;
     const n = this.doors.length;
+    if (!n) return 'All out!';
     return `${n > 1 ? `${n} ${g.many}` : `Last ${g.one}`} · ${short(this.doors[0]!)}`;
   }
 

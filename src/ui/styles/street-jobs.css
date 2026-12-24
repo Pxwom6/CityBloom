@@ -261,9 +261,31 @@
   stroke-width: 3;
   stroke-linecap: round;
 }
-/* The street's own sign and words make room for the line. */
+/* The street's own sign and words make room for the line: the words under it, the sign under the way back up. */
 .street-view[data-job] .street-sign {
-  top: calc(var(--in-top) + 3.9rem);
+  left: var(--in-left);
+  top: calc(var(--in-top) + 3.7rem);
+  max-width: 30vw;
+  font-size: var(--font-size-sm);
+  animation-name: jobs-sign;
+}
+.street-view[data-job] .street-said {
+  top: calc(var(--in-top) + 3.6rem);
+}
+@keyframes jobs-sign {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.6rem);
+  }
+  7%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
 }
 
 .jobs-sight {
@@ -287,18 +309,28 @@
   background: #7fd0ff;
 }
 
+/* To one side, for whoever has just been helped is waving on the other. */
 .jobs-end {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  left: var(--in-left);
+  bottom: var(--in-foot);
   width: min(21rem, calc(100% - var(--in-left) - var(--in-right)));
-  max-height: calc(100% - var(--in-top) - var(--in-foot));
+  max-height: calc(100% - var(--in-top) - 56px - var(--in-foot));
   overflow-y: auto;
-  transform: translate(-50%, -50%);
   padding: var(--space-3) var(--space-4) var(--space-4);
   pointer-events: auto;
   background: var(--color-surface-strong);
   animation: jobs-in 260ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.street-view[data-hand='left'][data-touch] .jobs-end {
+  left: auto;
+  right: var(--in-right);
+}
+@media (min-width: 60rem) and (min-height: 32rem) {
+  .jobs-end {
+    left: 7%;
+    bottom: 16%;
+  }
 }
 .jobs-end,
 .jobs-end * {
@@ -307,7 +339,7 @@
 @keyframes jobs-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -44%) scale(0.94);
+    transform: translateY(1.2rem) scale(0.94);
   }
 }
 .jobs-end-head {
@@ -407,14 +439,22 @@
     top: calc(var(--in-top) + 56px);
     width: calc(100% - var(--in-left) - var(--in-right));
   }
-  .street-view[data-job] .street-sign {
-    top: calc(var(--in-top) + 56px + 3.9rem);
+  .street-view[data-job] .street-sign,
+  .street-view[data-job] .street-said {
+    top: calc(var(--in-top) + 56px + 3.7rem);
+  }
+  .street-view[data-job] .street-said {
+    margin-top: 2.6rem;
   }
   .jobs-word {
     display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .street-view[data-job] .street-sign {
+    animation-name: street-sign-still;
+    transform: none;
+  }
   .jobs-open svg,
   .jobs-end,
   .jobs-end .jobs-stars svg {

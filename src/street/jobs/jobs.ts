@@ -4,6 +4,7 @@ import { wrap } from '../body';
 import type { OwnCar } from '../cars';
 import type { MakePart, Offer, StreetHost, StreetPart } from '../parts';
 import { WAVE } from '../people';
+import type { CarModel } from '../toys';
 import { JobView } from '../../ui/street/JobView';
 import { cityShape } from './front';
 import { earn, keepPurse, readPurse, type Purse } from './best';
@@ -21,7 +22,7 @@ import { jobSound, type JobSound } from './sound';
 import { Taxi } from './taxi';
 import type { Job, JobEvent, JobKind, Me, Result, Stop } from './types';
 import { goodsShape, Hat, jobCar } from './vehicle';
-import { NAMES, NEEDS } from './words';
+import { GOODS, NAMES, NEEDS } from './words';
 
 const TINTS = Object.fromEntries(Object.entries(TINT).map(([k, v]) => [k, new Color(v)])) as Record<
   JobKind,
@@ -30,9 +31,14 @@ const TINTS = Object.fromEntries(Object.entries(TINT).map(([k, v]) => [k, new Co
 /** Seconds from the job's own vehicle dropping out of the sky to the hop in. */
 const DROP = 0.85;
 /** Off the arrows by so much (m) for so long (s), and they are laid anew. */
+/** How far the engine rolls on once they are out at a fire (m). */
+const ROLL = 8;
 const LOST = { far: 14, long: 0.9 };
 /** The nearest the button for somebody by the kerb shows (m), at the wheel and on foot. */
 const BESIDE = { car: 10, foot: 5.5 };
+
+/** How high over a car the arrow floats: clear of what is on its roof (m). */
+const OVER: Record<CarModel, number> = { sedan: 2.75, hatch: 2.75, van: 3.35, truck: 4.1 };
 
 /** The card at the end of a go. */
 export interface EndCard {
@@ -175,7 +181,9 @@ export class Jobs implements StreetPart {
 
   private clear(): void {
     const { job } = this;
-    if (job instanceof Chase) this.puffOff(job.way.pos);
+    if (job instanceof Chase) this.puffOff(this.beaten?.to ?? job.way.pos);
+    this.beaten?.scooter.removeFromParent();
+    this.beaten = null;
     this.job = null;
     this.card = null;
     this.follow = null;
@@ -217,7 +225,8 @@ export class Jobs implements StreetPart {
     let at = map.kerb(on.seg, on.s + 4, side);
     for (const along of [4, 7, -5, 11, -9, 15, -14]) {
       const k = map.kerb(on.seg, on.s + along, side);
-      if (!movers.every((m) => Math.hypot(m.x - k.x, m.z - k.z) > 7)) continue;
+      const others = [...movers, ...host.place.parked];
+      if (!others.every((m) => Math.hypot(m.x - k.x, m.z - k.z) > 7)) continue;
       at = k;
       break;
     }
@@ -356,7 +365,7 @@ export class Jobs implements StreetPart {
     const o = this.beside(me);
     return (
       o && {
-        label: NAMES[o.kind].go,
+        label: o.goods ? `Take the ${GOODS[o.goods].many}` : NAMES[o.kind].go,
         away: Math.hypot(o.stop.px - me.x, o.stop.pz - me.z),
         go: () => void this.start(o.kind, o),
       }
@@ -404,8 +413,17 @@ export class Jobs implements StreetPart {
           this.sound('giggle');
           break;
         case 'arrived':
-          // (Out with them, hose in hand, and looking at it.)
-          if (host.car) host.game.street!.controls.press('act');
+          // (Out with them on the fire's side, hose in hand, and looking at it; the engine pulls up out of the way.)
+          if (host.car) {
+            const { car } = host;
+            const { x, z, heading } = car.body;
+            const right =
+              ((job as Fire).to.px - x) * -Math.sin(heading) + ((job as Fire).to.pz - z) * Math.cos(heading) >
+              0;
+            car.door = right ? -1 : 1;
+            host.game.street!.controls.press('act');
+            this.pullUp(car);
+          }
           this.turn = { to: this.heart(), t: 0 };
           this.sound('aboard');
           break;
@@ -417,7 +435,9 @@ export class Jobs implements StreetPart {
           break;
         case 'cheer':
           this.sound('cheer');
-          scene.confetti({ x: host.self.x, y: host.self.y + 2, z: host.self.z }, 50);
+          // (Over whoever or whatever it was about, not in the player's eyes.)
+          if (job instanceof Fire) scene.confetti({ ...this.heart(), y: host.self.y + 3 }, 60);
+          else if (job instanceof Chase) this.caught(job);
           break;
         case 'ouch':
         case 'hurry':
@@ -518,7 +538,9 @@ export class Jobs implements StreetPart {
       if (role === 'robber') {
         const mesh = (g: BufferGeometry) => new Mesh(g, this.scene.material);
         who.carry(mesh((this.shapes.sack ??= sack())));
-        who.group.add(mesh((this.shapes.scooter ??= scooter())));
+        const ride = mesh((this.shapes.scooter ??= scooter()));
+        ride.name = 'scooter';
+        who.group.add(ride);
       }
     }
     p.seen = this.frames;
@@ -587,15 +609,20 @@ export class Jobs implements StreetPart {
           });
       } else if (job instanceof Fire && !job.hosing) over('fire', 'fire', job.to, true);
     }
-    if (job instanceof Chase) this.showRobber(job);
+    if (job instanceof Chase) this.showRobber(job, dt);
     scene.coinsAt(job instanceof Chase ? job.dropped : [], this.clock);
     scene.flamesAt(job instanceof Fire ? job.flames : [], this.clock, this.wet);
     scene.water(this.jet?.from ?? null, this.jet?.to ?? null, this.clock);
     const rings = job && !(job instanceof Fire && job.hosing) ? job.goals : [];
     scene.ringsAt(rings, TINTS[job?.kind ?? 'taxi'], this.clock, still);
+    this.point(dt, still);
     scene.trail(job && !job.result ? this.follow : null, TINTS[job?.kind ?? 'taxi'], this.clock, still);
     this.hat?.hat.frame(this.clock, game.settings.reduceFlashes || still);
-    this.acts = this.acts.filter((a) => a(dt));
+    // (One may start the next as it goes: those come on the end.)
+    const now = this.acts;
+    this.acts = [];
+    const on = now.filter((a) => a(dt));
+    this.acts = [...on, ...this.acts];
     scene.frame(dt);
     bubbles.end();
     for (const [key, p] of this.people)
@@ -605,24 +632,108 @@ export class Jobs implements StreetPart {
       }
   }
 
-  private showRobber(job: Chase): void {
+  /** The arrow over their head or their roof, turned the way they are to go. */
+  private pointAt: number | null = null;
+  private point(dt: number, still: boolean): void {
+    const { hud, job, host } = this;
+    const yaw = host.game.street!.view.yaw;
+    // (The robber in plain sight ahead needs none: it would only hide him.)
+    const seen = job instanceof Chase && Math.abs(hud.arrow ?? 0) < 0.4 && (hud.far ?? 0) < 60;
+    if (
+      !this.live ||
+      !job ||
+      job.result ||
+      hud.arrow === null ||
+      (hud.far ?? 0) < 15 ||
+      seen ||
+      this.coming
+    ) {
+      this.pointAt = null;
+      return this.scene.pointer(null);
+    }
+    // (Round to the new way in a moment, the short way.)
+    this.pointAt =
+      this.pointAt === null || still
+        ? hud.arrow
+        : wrap(this.pointAt + wrap(hud.arrow - this.pointAt) * (1 - Math.exp(-dt / 0.1)));
+    const { x, y, z } = host.self;
+    const up = host.car ? OVER[host.car.model] : 2.35;
+    const nod = still ? 0 : Math.sin(this.clock * 4) * 0.07;
+    this.scene.pointer({ x, y: y + up + nod, z }, yaw, this.pointAt, TINTS[job.kind]);
+  }
+
+  /** The engine rolls on by a length or so, if the road there is free, or back: it stood between them and the fire. */
+  private pullUp(car: OwnCar): void {
+    const b = car.body;
+    const { half } = b.size;
+    const c = Math.cos(b.heading);
+    const s = Math.sin(b.heading);
+    const free = (way: number) => {
+      const spots = [...this.host.game.renderer.traffic.flow.movers, ...this.host.place.parked];
+      return spots.every((m) => {
+        const [dx, dz] = [m.x - b.x, m.z - b.z];
+        const on = (dx * c + dz * s) * way;
+        const near = m.x === b.x && m.z === b.z;
+        return near || on < 0 || on > half * 2 + ROLL + 3 || Math.abs(dz * c - dx * s) > 2.6;
+      });
+    };
+    const way = free(1) ? 1 : free(-1) ? -1 : 0;
+    if (!way) return;
+    const from = { x: b.x, z: b.z };
+    let t = 0;
+    this.acts.push((dt) => {
+      // (Not while they are still in it.)
+      if (this.host.car === car) return t === 0;
+      const { place } = this.host;
+      t = Math.min(1, t + dt / 1.1);
+      const gone = t * t * (3 - 2 * t) * ROLL * way;
+      const { heading } = b;
+      const y = b.y;
+      b.put(place, from.x + c * gone, from.z + s * gone, y + 1, heading);
+      Object.assign(car.stranger, { x: b.x, z: b.z, heading, y: b.y });
+      return t < 1;
+    });
+  }
+
+  /** Where he stands once he is caught: beside the road ahead, on the side the card leaves free. */
+  private beaten: { from: P3; to: P3; t: number; scooter: Mesh } | null = null;
+  private caught(job: Chase): void {
+    const { host, scene } = this;
+    const { self, game } = host;
+    const p = job.way.pos;
+    const yaw = game.street!.view.yaw;
+    const [on, over] = host.car ? [8, 3.8] : [3.6, 1.2];
+    const side = game.settings.leftHanded ? -1 : 1;
+    const x = self.x + Math.cos(yaw) * on - Math.sin(yaw) * over * side;
+    const z = self.z + Math.sin(yaw) * on + Math.cos(yaw) * over * side;
+    const y = host.place.floor(x, z, self.y + 1.6) ?? p.y;
+    const left = new Mesh((this.shapes.scooter ??= scooter()), scene.material);
+    left.scale.setScalar(1.18);
+    left.position.set(p.x, p.y + 0.12, p.z);
+    left.rotation.set(1.35, -p.heading, 0, 'YXZ');
+    scene.group.add(left);
+    this.beaten = { from: { x: p.x, y: p.y + job.up, z: p.z }, to: { x, y, z }, t: 0, scooter: left };
+    scene.confetti({ x, y: y + 2.4, z }, 46);
+  }
+
+  private showRobber(job: Chase, dt: number): void {
     const { self, game } = this.host;
     const who = this.someone('robber', 'robber');
     const p = job.way.pos;
     const t = this.clock;
     who.group.scale.setScalar(1.18);
-    if (job.tagged) {
-      // Off the scooter they look at their toes, then wave.
-      const to = Math.atan2(self.z - p.z, self.x - p.x);
-      const since = this.card ? t - this.card.at + 1.3 : 0;
-      who.set(
-        p.x,
-        p.y + job.up,
-        p.z,
-        to,
-        { gone: 0, speed: 0, wave: -1, time: t },
-        since < 2.6 ? 'sorry' : 'hail',
-      );
+    const b = this.beaten;
+    if (job.tagged && b) {
+      // Off the scooter with a hop, a look at their toes, then a wave.
+      b.t += dt;
+      const k = Math.min(1, b.t / 0.6);
+      const x = b.from.x + (b.to.x - b.from.x) * k;
+      const z = b.from.z + (b.to.z - b.from.z) * k;
+      const y = b.from.y + (b.to.y - b.from.y) * k + Math.sin(k * Math.PI) * 1.4;
+      const to = Math.atan2(self.z - z, self.x - x);
+      const ride = who.group.getObjectByName('scooter');
+      if (ride) ride.visible = false;
+      who.set(x, y, z, to, { gone: 0, speed: 0, air: k < 1, wave: -1, time: t }, b.t < 3 ? 'sorry' : 'hail');
       return;
     }
     if (job.result) {

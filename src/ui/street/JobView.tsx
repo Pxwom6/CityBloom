@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { typingIn } from '../../client/keys';
 import { Chase } from '../../street/jobs/chase';
+import { Delivery } from '../../street/jobs/delivery';
 import { Fire } from '../../street/jobs/fire';
 import { ICONS, TINT, type IconName } from '../../street/jobs/icons';
 import type { EndCard, Jobs } from '../../street/jobs/jobs';
@@ -205,7 +206,11 @@ function Line({ jobs, job, stop }: { jobs: Jobs; job: Job; stop: () => void }) {
   return (
     <div class="jobs-line" data-testid="jobs-line" data-kind={job.kind} style={{ '--tint': TINT[job.kind] }}>
       <span class="jobs-pic">
-        {job instanceof Taxi && job.aboard ? <Face smile={job.smile} /> : <Pic of={job.kind} />}
+        {job instanceof Taxi && job.aboard ? (
+          <Face smile={job.smile} />
+        ) : (
+          <Pic of={job instanceof Delivery ? job.goods : job.kind} />
+        )}
       </span>
       <span class="jobs-now">
         <b role="status">{job.line}</b>

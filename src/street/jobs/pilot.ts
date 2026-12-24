@@ -16,7 +16,11 @@ const PASS = 3.8;
 export class Pilot {
   private stuck = 0;
   private back = 0;
-  private way: 1 | -1 = 1;
+  /** The wheel as they back out, and how many times running that has got them nowhere. */
+  private way = 0;
+  private tries = 0;
+  private readonly from = { x: 0, z: 0 };
+  private readonly stood = { x: 0, z: 0 };
   /** Seconds they have sat behind somebody, and seconds more they keep to the other side to get past. */
   private held = 0;
   private passing = 0;
@@ -44,16 +48,28 @@ export class Pilot {
     const aside = this.passing > 0 && beside > 26 ? PASS : 0;
     if (aside) clear = beside;
     const { p } = this;
-    this.stuck = Math.abs(car.v) < 0.5 ? this.stuck + dt : 0;
+    // (Going to and fro on the spot is getting nowhere too.)
+    this.stuck += dt;
+    if (Math.hypot(car.x - this.stood.x, car.z - this.stood.z) > 1.5) {
+      this.stood.x = car.x;
+      this.stood.z = car.z;
+      this.stuck = 0;
+    }
     if (this.back > 0) {
       this.back -= dt;
-      return { go: 0, brake: 1, steer: this.way * 0.8 };
+      return { go: 0, brake: 1, steer: this.way };
     }
     const left = to ? Math.hypot(to.x - car.x, to.z - car.z) : Infinity;
-    if (this.stuck > 2.4 && !(to && left < to.r)) {
+    // (Behind somebody, they give them a while.)
+    if (this.stuck > (clear < 9 ? 6 : 1.8) && !(to && left < to.r)) {
+      // As a three-point turn goes: back with the wheel the other way. That didn't do it: straight back, and further.
+      const again = Math.hypot(car.x - this.from.x, car.z - this.from.z) < 6;
+      this.tries = again ? this.tries + 1 : 0;
+      Object.assign(this.from, { x: car.x, z: car.z });
+      const on = follow.ahead(6, p) ? wrap(Math.atan2(p.z - car.z, p.x - car.x) - car.heading) : 1;
+      this.way = this.tries % 3 === 0 ? -Math.sign(on) : this.tries % 3 === 1 ? 0 : Math.sign(on);
+      this.back = 1.2 + 0.4 * Math.min(4, this.tries);
       this.stuck = 0;
-      this.back = 1.1;
-      this.way = this.way === 1 ? -1 : 1;
     }
     const look = 5 + Math.abs(car.v) * 0.55;
     if (!follow.ahead(look, p)) {

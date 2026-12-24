@@ -456,7 +456,7 @@ export class Street implements StreetHost {
     const stranger = car.stranger;
     this.place.parked.push(Object.assign(stranger, { y: b.y }) as (typeof this.place.parked)[number]);
     // Out on the kerb's side if there is room, away from the traffic.
-    for (const side of [-1, 1] as const) {
+    for (const side of car.door < 0 ? ([-1, 1] as const) : ([1, -1] as const)) {
       const at = car.beside(side);
       if (
         walker.put(place, at.x, at.z, b.y + 1, b.heading) &&

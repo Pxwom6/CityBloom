@@ -6,6 +6,7 @@ import {
   Color,
   CylinderGeometry,
   DoubleSide,
+  ExtrudeGeometry,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
@@ -15,6 +16,7 @@ import {
   MeshLambertMaterial,
   Quaternion,
   ShaderMaterial,
+  Shape,
   Sprite,
   SpriteMaterial,
   Vector3,
@@ -89,13 +91,13 @@ function chevron(): BufferGeometry {
       col.push(k, k, k);
     }
   };
-  const arm = (s: number, w: number, y: number, k: number) => {
-    // From the tip back and out.
-    const e = w * 0.28;
-    quad([0.95 + e, 0], [-0.55 - e, s * (1.3 + e)], [-0.95 - w - e, s * (1.3 + e)], [0.55 - w - e, 0], y, k);
+  /** One stroke of it, from the tip back and out, `o` wider all round. */
+  const arm = (side: number, o: number, y: number, k: number) => {
+    const out = side * (1.3 + o);
+    quad([1.5 + o * 1.3, 0], [0 + o * 0.7, out], [-1.5 - o, out], [0.1 - o, 0], y, k);
   };
-  for (const s of [1, -1]) arm(s, 0.42, 0, 1);
-  for (const s of [1, -1]) arm(s, 0, 0.012, 0);
+  for (const side of [1, -1]) arm(side, 0.2, 0, 1);
+  for (const side of [1, -1]) arm(side, 0, 0.012, 0);
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(Float32Array.from(pos), 3));
   g.setAttribute('color', new BufferAttribute(Float32Array.from(col), 3));
@@ -132,6 +134,23 @@ function coinShape(): BufferGeometry {
     .build();
 }
 
+/** A fat arrow lying flat that points along x: its body, or the white edge round it. */
+function arrowShape(edge: number): BufferGeometry {
+  const s = new Shape();
+  const [e, w] = [edge, 0.24 + edge];
+  s.moveTo(1.05 + e * 1.7, 0);
+  s.lineTo(0.1 - e, 0.82 + e * 1.5);
+  s.lineTo(0.1 - e, w);
+  s.lineTo(-0.95 - e, w);
+  s.lineTo(-0.95 - e, -w);
+  s.lineTo(0.1 - e, -w);
+  s.lineTo(0.1 - e, -0.82 - e * 1.5);
+  s.closePath();
+  const deep = edge ? 0.12 : 0.26;
+  const bevel = { bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 };
+  return new ExtrudeGeometry(s, { depth: deep, ...bevel }).translate(0, 0, -deep / 2).rotateX(-Math.PI / 2);
+}
+
 interface Bit {
   x: number;
   y: number;
@@ -164,6 +183,13 @@ export class JobScene {
   private bits: Bit[] = [];
   private seed = 11;
   private readonly rings: Ring[] = [];
+  private readonly arrow = new Group();
+  private readonly paint = new MeshLambertMaterial({ emissiveIntensity: 0.55 });
+  private readonly edge = new MeshLambertMaterial({
+    color: '#ffffff',
+    emissive: '#ffffff',
+    emissiveIntensity: 0.5,
+  });
   private readonly p = { x: 0, y: 0, z: 0, heading: 0 };
   private readonly to = { x: 0, y: 0, z: 0, heading: 0 };
 
@@ -214,6 +240,10 @@ export class JobScene {
     this.balls = new Many(ball(), new MeshLambertMaterial(), 220, 'bits');
     this.balls.mesh.setColorAt(0, new Color('#fff'));
     for (const m of [this.arrows, this.coins, this.flames, this.drops, this.balls]) this.group.add(m.mesh);
+    this.arrow.add(new Mesh(arrowShape(0), this.paint), new Mesh(arrowShape(0.1), this.edge));
+    this.arrow.visible = false;
+    this.arrow.scale.setScalar(0.55);
+    this.group.add(this.arrow);
     this.group.name = 'street-jobs';
   }
 
@@ -248,6 +278,18 @@ export class JobScene {
       }
     }
     arrows.end();
+  }
+
+  /** The arrow over them: seen from behind (`yaw`), leaning to the eye, turned `way` to the right of straight on. */
+  pointer(at: P3 | null, yaw = 0, way = 0, colour?: Color): void {
+    this.arrow.visible = !!at;
+    if (!at || !colour) return;
+    this.arrow.position.set(at.x, at.y, at.z);
+    q.setFromAxisAngle(UP, -yaw);
+    q2.setFromAxisAngle(ACROSS, 0.72);
+    this.arrow.quaternion.copy(q.multiply(q2)).multiply(q2.setFromAxisAngle(UP, -way));
+    this.paint.color.copy(colour);
+    this.paint.emissive.copy(colour);
   }
 
   /** A ring on the ground at each place to stop, with a column of light over it. */
@@ -360,7 +402,7 @@ export class JobScene {
     if (this.bits.length > 220) this.bits.splice(0, this.bits.length - 220);
   }
   confetti(at: P3, n = 34): void {
-    this.throw(at, n, { colours: CONFETTI, hard: 4.2, up: 7.5, last: 1.5, size: 0.17, fall: 11 });
+    this.throw(at, n, { colours: CONFETTI, hard: 2.9, up: 6.5, last: 1.5, size: 0.17, fall: 11 });
   }
   steam(at: P3, n = 9): void {
     this.throw(at, n, { colours: STEAM, hard: 1, up: 2.2, last: 1.1, size: 0.55, fall: -0.4, swell: 1.6 });
@@ -395,6 +437,9 @@ export class JobScene {
     this.group.removeFromParent();
     for (const m of [this.arrows, this.coins, this.flames, this.drops, this.balls]) m.dispose();
     for (const r of this.rings) r.dispose();
+    for (const m of this.arrow.children) (m as Mesh).geometry.dispose();
+    this.paint.dispose();
+    this.edge.dispose();
     this.material.dispose();
   }
 }

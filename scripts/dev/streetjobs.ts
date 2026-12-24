@@ -2,9 +2,11 @@
  * Taxi rides driven by the tests' plain driver in a saved city, among its own traffic: how long each took against its
  * par, what it earned, and where the time went. What the jobs' clocks (src/street/jobs/rules.ts) are set by.
  * Usage: npx tsx scripts/dev/streetjobs.ts <save> [seed] [rides] [ride to watch second by second]
+ *   `ROUNDS=1`: rounds of deliveries instead, thrown as soon as somebody is near enough.
  */
 import { CityMap } from '../../src/street/jobs/cityMap';
-import { fareNear } from '../../src/street/jobs/choose';
+import { fareNear, shopNear } from '../../src/street/jobs/choose';
+import { Delivery } from '../../src/street/jobs/delivery';
 import { RULES } from '../../src/street/jobs/rules';
 import { Taxi } from '../../src/street/jobs/taxi';
 import { Driver, DT } from '../../tests/streetDriver';
@@ -26,6 +28,27 @@ async function main() {
   const lately = new Set<number>();
   const shares: number[] = [];
   const f = (v: number, n = 0) => v.toFixed(n);
+  if (process.env.ROUNDS) {
+    for (let n = 0; n < rides; n++) {
+      const shop = shopNear(map, d.car.x, d.car.z, lately, roll);
+      const job = shop && Delivery.make(map, shop.stop, shop.goods, roll);
+      if (!shop || !job) break;
+      lately.add(shop.stop.id);
+      for (let t = 0; t < 300 && !job.result; t += DT) {
+        d.step(job.goals[0]!);
+        job.step(d.me, DT);
+        if (job.inReach(d.me)) job.throwTo(d.me);
+      }
+      const used = job.of - (job.left ?? 0);
+      shares.push(used / job.of);
+      console.log(
+        `${n}: ${job.all} of ${job.goods}, ${f(used)} s of ${f(job.of)}, ${job.result?.coins ?? 'no'} coins, ${job.result?.title}`,
+      );
+    }
+    shares.sort((p, q) => p - q);
+    console.log(`median ${f(shares[shares.length >> 1] ?? 0, 2)} of the clock`);
+    return;
+  }
   for (let n = 0; n < rides; n++) {
     const fare = fareNear(map, d.car.x, d.car.z, lately, roll);
     const job = fare && Taxi.make(map, fare, lately, roll);

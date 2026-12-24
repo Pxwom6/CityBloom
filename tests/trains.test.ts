@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/client/saves';
 import { Sim } from '../src/sim/sim';
 import { RAIL } from '../src/data/balance';
+import { CIVIC } from '../src/data/civic';
 import { CHRONICLE_SERIES, monthFigures } from '../src/sim/systems/chronicle';
 import { TICKS_PER_MONTH } from '../src/sim/time';
-import { connectPoint, newSim, placeAlong, road } from './helpers';
+import { connectPoint, newSim, placeAlong, road, roadsidePose } from './helpers';
 import { trainCorridor } from './railTown';
 import { advise } from '../src/sim/systems/advisors';
 import { twoDistricts } from './trafficTown';
@@ -126,6 +127,46 @@ describe('trains (M20)', () => {
     expect(advise(sim).find((x) => x.title === 'A station with no trains')!.text).toBe(why(a!));
     for (const id of [mid!, b!]) sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
     expect(why(a!)).toMatch(/Build another station/);
+  });
+
+  it('a station goes up where the track is on the ground, not at the foot of a viaduct', () => {
+    const sim = newSim({ seed: 'hill', preset: 'highlands' });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
+    // Across a valley: more than half of it is up on a viaduct.
+    const track = road(
+      sim,
+      [
+        { x: 960, z: 300 },
+        { x: 1340, z: 300 },
+      ],
+      'rail',
+    ).created!;
+    const { w, d } = CIVIC.get('station')!;
+    let ground = 0;
+    let high = 0;
+    for (const seg of track) {
+      const curve = sim.net.curve(seg);
+      for (let s = 24; s < curve.length - 24; s += 8)
+        for (const side of [1, -1] as const) {
+          const pose = roadsidePose(sim, seg, s, side, d);
+          const r = sim.preview({ type: 'placeBuilding', def: 'station', ...pose });
+          if (!r.ok) {
+            if (/viaduct/.test(r.reason)) high++;
+            continue;
+          }
+          // Its floor is as high as the highest ground under it, and the rails are at its platform.
+          let floor = -Infinity;
+          for (const u of [-1, 0, 1])
+            for (const v of [-1, 0, 1])
+              floor = Math.max(floor, sim.terrain.heightAt(pose.x + (u * w) / 2, pose.z + (v * d) / 2));
+          const p = curve.pointAt(s);
+          expect(sim.roadHeightAt(seg, s, p.x, p.z) - floor, `${s} m along`).toBeLessThan(3.1);
+          ground++;
+        }
+    }
+    expect(high).toBeGreaterThan(3);
+    expect(ground).toBeGreaterThan(0);
   });
 
   it('a train line beside a jammed link takes commuters out of their cars', () => {

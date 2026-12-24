@@ -125,6 +125,28 @@ describe('M44 the weekly challenge board', () => {
     expect(b.board(46, null).rows.map((r) => r.name)).toEqual(['Ada', 'Di', 'Cy', 'Fi']);
   });
 
+  it('keeps what the owner took off the board off it, until they put it back', async () => {
+    const b = await boardAt();
+    const mine = score({ player: 'theplayer1', name: 'Rude Name', score: 5000 });
+    const { id } = b.post(mine, 'm1', T) as { id: number };
+    b.setStatus(id, 'remove');
+    for (const [k, points] of [5000, 6000].entries())
+      expect(b.post({ ...mine, score: points }, `m${k + 2}`, T + (k + 1) * BOARD_LIMITS.scoreEvery)).toEqual({
+        ok: false,
+        status: 403,
+        why: 'Your score was taken off the board this week',
+      });
+    expect(b.ownerRows(46)).toMatchObject([{ id, score: 5000, status: 'removed' }]);
+    b.setStatus(id, 'restore');
+    const later = T + 3 * BOARD_LIMITS.scoreEvery;
+    expect(b.post({ ...mine, score: 6000 }, 'm4', later)).toMatchObject({ ok: true, best: true });
+    // One a page found didn't replay may be posted again, to be checked again.
+    b.verdict({ id: b.board(46, null).rows[0]!.id, ok: false }, 'v1', later);
+    const again = later + BOARD_LIMITS.scoreEvery;
+    expect(b.post({ ...mine, score: 6000 }, 'm5', again)).toMatchObject({ ok: true, best: true });
+    expect(b.board(46, null).total).toBe(1);
+  });
+
   it('shows a group’s board among everyone’s', async () => {
     const b = await boardAt();
     b.post(score({ name: 'Kit', score: 4000 }), 'g1', T);

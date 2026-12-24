@@ -273,7 +273,10 @@ export class ChallengeBoard extends LazyTables {
       week,
       r.player,
     )[0];
-    if (mine && mine.score >= score && mine.status !== 'dropped' && mine.status !== 'removed')
+    // What the owner took off stays off until they put it back. (A dropped one may be tried again: it's
+    // checked afresh.)
+    if (mine?.status === 'removed') return bad('Your score was taken off the board this week', 403);
+    if (mine && mine.score >= score && mine.status !== 'dropped')
       return { ok: true, id: mine.id, rank: this.rankOf(mine), best: false };
     const count =
       this.read<{ n: number }>('SELECT count(*) AS n FROM entries WHERE week = ?', week)[0]?.n ?? 0;

@@ -1,3 +1,4 @@
+import { hand } from './drawing';
 import type { Role } from '../roles';
 import {
   box,
@@ -951,10 +952,11 @@ export const clock = piece({
       role: o.rim,
     });
     pane(m, inner, 'clock_face', 'trim');
-    m.part('clock_hand', 'door', (t) => {
-      strip(t, -o.r * 0.05, o.r * 0.05, 0, o.r * 0.66);
-      strip(t, -o.r * 0.45, 0, -o.r * 0.05, o.r * 0.05);
-    });
+    const hour = () => m.part('clock_hand', 'door', (t) => strip(t, -o.r * 0.45, 0, -o.r * 0.05, o.r * 0.05));
+    const minute = () =>
+      m.part('minute_hand', 'door', (t) => strip(t, -o.r * 0.05, o.r * 0.05, 0, o.r * 0.66));
+    hand(m, 'minutes', 0, [0, 0, 0], [0, 0, -1], minute);
+    hand(m, 'hours', 0.25, [0, 0, 0], [0, 0, -1], hour);
   },
 });
 

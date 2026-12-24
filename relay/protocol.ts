@@ -47,10 +47,13 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * found its city on another map and be scored against the rest. In a room, too: the host's looks for the town
  * (`looks`, kept with the room), one page's paper for everybody (`paper`, `pneed`) and a quick reaction (`cheer`),
  * both only passed on; and `here` names what is being built.
- * 11: the new buildings (docs/plans/new-buildings.md), on the branch that ships before this one.
+ * 11: buildings put together in the builder, and paints. A building goes by its recipe, a few kilobytes of text, as a
+ * model does (`mneed`, `mpart` with `kit`), in one part and with no name: a page on 10 wouldn't know one for what it
+ * is. And a shared city's commands may be `setPaint`, for the city or a district, which it can't play.
  * 12: Step Inside, with mates (docs/plans/street-mates.md): friends down in the street (`st`) and the games they play
  * there (`sg`), passed on and never kept, in a shared city and round a city of a region somebody is visiting (`stin`,
- * `stwho`). A room keeps to 12; a region takes 5 to 12 and tells the street's news to pages that know it.
+ * `stwho`). A room keeps to 12; a region takes 5 to 12 (an older page visiting a city sees the game's own look, as it
+ * was built) and tells the street's news to pages that know it.
  */
 export const PROTOCOL_VERSION = 12;
 /** The oldest page a region still serves (no live battles for it). */
@@ -63,6 +66,8 @@ export const ATOM_PROTOCOL = 7;
 export const MATCH_PROTOCOL = 8;
 /** The first protocol with City Life: its commands in a shared city, and matches on its two lands. */
 export const LIFE_PROTOCOL = 10;
+/** The first protocol with buildings from the builder. */
+export const KIT_PROTOCOL = 11;
 /** The first protocol whose pages see each other down in the street (Step Inside). */
 export const STREET_PROTOCOL = 12;
 
@@ -416,6 +421,8 @@ export interface ModelPartMsg {
   part: number;
   parts: number;
   data: string;
+  /** From the builder: `data` is its recipe's text, whole. It has no name: that is its maker's own. */
+  kit?: true;
   name?: string;
   target?: { kind: 'landmark'; size: number } | { kind: 'look'; def: string };
 }
@@ -1187,8 +1194,12 @@ export function cleanModelPart(m: Record<string, unknown>): ModelPartMsg | null 
     parts: m.parts as number,
     data: m.data,
   };
+  if (m.kit !== undefined) {
+    if (m.kit !== true || m.parts !== 1) return null;
+    out.kit = true;
+  }
   if (m.part === 0) {
-    if (typeof m.name === 'string') out.name = cleanCityName(m.name).slice(0, 40);
+    if (typeof m.name === 'string' && !out.kit) out.name = cleanCityName(m.name).slice(0, 40);
     const t = m.target as { kind?: unknown; size?: unknown; def?: unknown } | undefined;
     if (t?.kind === 'landmark' && isInt(t.size, 1, 4))
       out.target = { kind: 'landmark', size: t.size as number };

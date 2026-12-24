@@ -1,7 +1,8 @@
 // The builder (docs/plans/builder.md), for looking at: every screen of it on an iPhone sideways and upright and on a
-// laptop, six buildings put together by touch alone, and twelve from "Surprise me", each on a sheet.
+// laptop, six buildings put together by touch alone, twelve from "Surprise me", one sent to a friend, and Learn's
+// lesson about it, each on a sheet.
 // Usage (after `npm run build:test`): node scripts/dev/buildershot.mjs <outDir>
-// Env: ONLY=side,up,laptop,made,surprise  PORT (4188)  DIST (dist-test)
+// Env: ONLY=side,up,laptop,made,surprise,friend,lesson  PORT (4188)  DIST (dist-test)
 //      GPU=1 draws on the Mac's GPU, several times faster.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -17,7 +18,8 @@ const server = spawn('node', ['e2e/serve.mjs', process.env.DIST ?? 'dist-test', 
   stdio: 'ignore',
 });
 process.on('exit', () => server.kill());
-const game = `http://localhost:${port}/index.html?screen=builder`;
+const site = `http://localhost:${port}/index.html`;
+const game = `${site}?screen=builder`;
 for (let i = 0; i < 50; i++) {
   try {
     if ((await fetch(game)).ok) break;
@@ -46,7 +48,7 @@ const HELD = {
   laptop: { use: { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1 }, insets: null },
 };
 
-async function open(kind) {
+async function open(kind, at = game) {
   const { use, insets } = HELD[kind];
   const ctx = await browser.newContext(use);
   await ctx.addInitScript(() =>
@@ -61,11 +63,13 @@ async function open(kind) {
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
   }
-  await page.goto(game);
+  await page.goto(at);
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 90_000 });
-  await page.getByTestId('builder-front').waitFor();
-  // (Its cards draw themselves one after another.)
-  await page.waitForFunction(() => document.querySelectorAll('.bld-cards img').length >= 12);
+  if (at === game) {
+    await page.getByTestId('builder-front').waitFor();
+    // (Its cards draw themselves one after another.)
+    await page.waitForFunction(() => document.querySelectorAll('.bld-cards img').length >= 12);
+  }
   let shelf = '';
   let presses = 0;
   const press = async (id) => {
@@ -200,6 +204,66 @@ if (want('surprise')) {
     4,
     460,
     'Twelve in a row from “Surprise me”',
+  );
+}
+if (want('friend')) {
+  const got = [];
+  const mine = await open('up');
+  await mine.follow('empty-2 walls:block shops:shopfront shops:awning shops:sign roofs:flat fun:duck');
+  // One awning pink, and only that one.
+  await mine.follow('shops:awning colour');
+  got.push(['One awning’s own colour', await mine.press('colour-flamingo').then(mine.shot)]);
+  await mine.follow('done');
+  await mine.page.waitForFunction(() => !document.querySelector('[data-testid=builder-send]').disabled);
+  await mine.follow('send');
+  got.push(['Done, and a code to send', await mine.shot()]);
+  const code = await mine.page.getByTestId('builder-code-out').inputValue();
+  await mine.close();
+  const theirs = await open('up');
+  await theirs.follow('code');
+  await theirs.page.getByTestId('builder-code-in').fill(code.slice(0, -4));
+  await theirs.follow('code-look');
+  got.push(['A code with its end missing', await theirs.shot()]);
+  await theirs.close();
+  const link = await open('up', `${site}?build=${code}`);
+  await link.page.getByTestId('builder-looking').waitFor();
+  got.push(['By the link: looked at first', await link.shot()]);
+  await link.follow('keep');
+  got.push(['Kept, and theirs to change', await link.shot()]);
+  await link.close();
+  await sheet('friend', got, 5, 330, `A building sent to a friend: a link, or these ${code.length} letters`);
+}
+
+if (want('lesson')) {
+  const b = await open('up', `${site}?lesson=buildings`);
+  const got = [];
+  const then = async (steps) => {
+    for (const s of steps) await b.page.getByTestId(s).first().tap();
+    const { step } = await b.page.evaluate(() => window.__game.getTutorial());
+    await b.page.waitForTimeout(500);
+    got.push([step, await b.shot()]);
+  };
+  await b.page.getByTestId('tutorial').waitFor();
+  await b.page.waitForTimeout(1500);
+  await then([]);
+  await then(['tool-build', 'tool-landmark']);
+  await then(['place-build']);
+  await then(['builder-empty-2']);
+  await then(['builder-tile-block']);
+  await then(['builder-shelf-roofs', 'builder-tile-pitched']);
+  await then(['builder-shelf-windows', 'builder-tile-window', 'builder-tile-window']);
+  await then(['builder-colour', 'builder-colour-lagoon']);
+  await b.page.getByTestId('builder-done').tap();
+  await b.page.waitForFunction(() => !document.querySelector('[data-testid=builder-place]').disabled);
+  await then([]);
+  await then(['builder-place']);
+  await b.close();
+  await sheet(
+    'lesson',
+    got.map(([, png], i) => [String(i + 1), png]),
+    5,
+    330,
+    'Learn’s lesson about it, on a phone',
   );
 }
 await browser.close();

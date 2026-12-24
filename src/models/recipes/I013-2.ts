@@ -36,7 +36,12 @@ const recipe: Recipe = {
       at: [2.25, 6.5, 1],
       o: { w: 10, d: 11, rise: 4.25, eave: 0.4, verge: 0.4, courses: 3 },
     },
-    { p: 'work_water_wheel', at: [-2.75, 0, 0.5], turn: 2, o: { r: 3.75, wide: 1.75, paddles: 10 } },
+    {
+      p: 'work_water_wheel',
+      at: [-2.75, 0, 0.5],
+      turn: 2,
+      o: { r: 3.75, wide: 1.75, paddles: 10, seen: true },
+    },
     { p: 'door', at: [0.25, 0.05, -4.5], o: { w: 1.75, h: 2.75, top: 'round' } },
     { p: 'window', at: [3.9, 1.25, -4.5], o: { w: 1.5, h: 1.75, bars: 'cross' }, row: [2, 2.9] },
     { p: 'window', at: [2.25, 4.1, -4.5], o: { w: 1.5, h: 1.5 }, row: [2, 5.5] },

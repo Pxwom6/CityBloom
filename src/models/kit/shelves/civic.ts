@@ -19,6 +19,7 @@ import {
   type Tris,
   type V3,
 } from '../geometry';
+import { hand, turnsFor } from '../drawing';
 import { count, pick, piece, size, yes, type Maker } from '../piece';
 
 /**
@@ -201,7 +202,10 @@ export const flag = piece({
         t.push(...b[0], ...tip, ...b[1]);
       }
     };
-    near(m, () => {
+    // It flies whichever way the wind blows, and stirs a little.
+    const flies = (make: () => void) =>
+      m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'vane', rate: 9, swing: 0.1, rest: Math.PI }, make);
+    const whole = () => {
       m.part('flag', o.skin, (t) => cloth(t));
       if (o.star === 'none') return;
       m.part('flag_star', o.star, (t) => {
@@ -219,8 +223,9 @@ export const flag = piece({
             [0, 0, q],
           );
       });
-    });
-    if (o.w >= 2) afar(m, () => m.part('flag', o.skin, (t) => cloth(t, true)));
+    };
+    flies(() => near(m, whole));
+    if (o.w >= 2) flies(() => afar(m, () => m.part('flag', o.skin, (t) => cloth(t, true))));
   },
 });
 
@@ -342,17 +347,20 @@ export const clock = piece({
     const face = o.face === 'trim' ? 'clock_face' : 'clock_lobby';
     const ring = (k: number, z: number, n = 12) =>
       plan(around(n, r * k, Math.PI / n)).map(([x, y]): V3 => [x, y, z]);
-    /** A hand from the middle towards an hour, `l` of the radius long. */
-    const hands = (t: Tris, by: number) => {
-      for (const [hour, l, e] of [
-        [10.17, 0.5, 0.075],
-        [2, 0.76, 0.055],
-      ] as const) {
-        const a = Math.PI / 2 + (hour / 12) * TURN;
-        const [c, q] = [cos(a), sin(a)];
-        const at = (f: number, s: number): V3 => [(c * f - q * s) * r, (q * f + c * s) * r, -by];
-        quad(t, at(-0.12, e), at(l, e * 0.6), at(l, -e * 0.6), at(-0.12, -e));
-      }
+    /** Its hands, each from the middle towards an hour, `l` of the radius long. */
+    const hands = (far: boolean, by: number) => {
+      for (const [which, hour, l, e] of [
+        ['hours', 10.17, 0.5, 0.075],
+        ['minutes', 2, 0.76, 0.055],
+      ] as const)
+        hand(m, which, hour / 12, [0, 0, 0], [0, 0, -1], () =>
+          m.part(far ? 'clock_far' : which === 'hours' ? 'clock_hand' : 'minute_hand', o.hand, (t) => {
+            const a = Math.PI / 2 + (hour / 12) * TURN;
+            const [c, q] = [cos(a), sin(a)];
+            const at = (f: number, s: number): V3 => [(c * f - q * s) * r, (q * f + c * s) * r, -by];
+            quad(t, at(-0.12, e), at(l, e * 0.6), at(l, -e * 0.6), at(-0.12, -e));
+          }),
+        );
     };
     near(m, () => {
       m.part('clock_rim', o.rim, (t) =>
@@ -371,13 +379,13 @@ export const clock = piece({
             quad(t, at(0.66, 0.04), at(0.8, 0.04), at(0.8, -0.04), at(0.66, -0.04));
           }
         });
-      m.part('clock_hand', o.hand, (t) => hands(t, out * 0.55 + 0.06));
+      hands(false, out * 0.55 + 0.06);
     });
     if (r < 1.25) return;
     afar(m, () => {
       m.part('clock_rim', o.rim, (t) => cap(t, ring(1, -out * 0.5, 8), [0, 0, -1]));
       m.part(face, o.face, (t) => cap(t, ring(0.84, -out, 8), [0, 0, -1]));
-      if (r >= 1.5) m.part('clock_far', o.hand, (t) => hands(t, out + 0.1));
+      if (r >= 1.5) hands(true, out + 0.1);
     });
   },
 });
@@ -2167,7 +2175,14 @@ export const wheel = piece({
     const y = o.foot + r + c * 1.7;
     const z = c * 0.62;
     const at = (a: number, k: number, zz: number): V3 => [sin(a) * k, y - cos(a) * k, zz];
-    m.in('wheel_rotor', () => {
+    // It goes round with its cabins hanging level: a minute and a half for a great one.
+    const goes = {
+      at: [0, y, 0] as V3,
+      axis: [0, 0, 1] as V3,
+      by: 'power' as const,
+      rate: turnsFor(r, 1.2, 2),
+    };
+    const rotor = () => {
       const flats = n * 2;
       const e = Math.max(0.16, r * 0.018);
       for (const s of [-1, 1])
@@ -2221,10 +2236,13 @@ export const wheel = piece({
       m.part('hub', 'sign', (t) => {
         rod(t, [0, y, -z * 1.7], [0, y, z * 1.7], r * 0.09, 10);
       });
-    });
+    };
+    m.in('wheel_rotor', () => m.turn(goes, rotor));
     // The cabins hang level under the rim.
+    const cabin = (i: number, make: () => void) =>
+      m.in('gondola', () => m.turn(goes, () => m.level(at((i * TURN) / n, r, 0), make)));
     for (let i = 0; i < n; i++)
-      m.in('gondola', () => {
+      cabin(i, () => {
         const [x, yy] = at((i * TURN) / n, r, 0);
         const [w, h] = [c * 0.62, c * 1.15];
         const top = yy - c * 0.42;
@@ -2549,12 +2567,17 @@ export const pendulum = piece({
   build(o, m) {
     const e = Math.max(0.07, o.r * 0.13);
     const y = o.r;
-    m.part('pendulum_rod', o.skin, (t) => box(t, -e, e, y, o.l, -0.2, 0, ['z+']));
-    m.part('pendulum', o.skin, (t) => {
-      const up = (r: number): P2[] => around(12, r, Math.PI / 12).map(([a, b]) => [a, b + y]);
-      const ring = (r: number, z: number) => plan(up(r)).map(([a, b]): V3 => [a, b, z]);
-      loft(t, [ring(o.r, 0), ring(o.r, -0.25), ring(o.r * 0.72, -0.4)]);
-      cap(t, ring(o.r * 0.72, -0.4), [0, 0, -1]);
+    // (As long as a real one takes for its length, and no further to the side than its case is wide.)
+    const beat = 60 / (TURN * Math.sqrt(o.l / 9.8));
+    const swing = Math.min(0.2, (o.r * 0.9) / o.l);
+    m.turn({ at: [0, o.l, 0], axis: [0, 0, 1], by: 'power', rate: beat, swing }, () => {
+      m.part('pendulum_rod', o.skin, (t) => box(t, -e, e, y, o.l, -0.2, 0, ['z+']));
+      m.part('pendulum', o.skin, (t) => {
+        const up = (r: number): P2[] => around(12, r, Math.PI / 12).map(([a, b]) => [a, b + y]);
+        const ring = (r: number, z: number) => plan(up(r)).map(([a, b]): V3 => [a, b, z]);
+        loft(t, [ring(o.r, 0), ring(o.r, -0.25), ring(o.r * 0.72, -0.4)]);
+        cap(t, ring(o.r * 0.72, -0.4), [0, 0, -1]);
+      });
     });
   },
 });

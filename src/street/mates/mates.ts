@@ -241,7 +241,11 @@ export class Mates {
     const near = !!s && s.phase !== 'up';
     const cam = r.camera.position;
     const still = g.lessMotion;
-    if (this.blobs) this.blobs.begin();
+    if (this.blobs) {
+      // (A phone goes over to shadows of the sun's when it has the time for them: `Street.shift`.)
+      this.blobs.mesh.visible = !r.lighting.sun.castShadow;
+      this.blobs.begin();
+    }
     const { strangers } = r.traffic.flow;
     const tags: TagWants[] = [];
     this.named = g.photo ? [] : tags;

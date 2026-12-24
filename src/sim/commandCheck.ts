@@ -18,6 +18,7 @@ import { BUILDABLE_ROADS } from '../data/roads';
 import { CIVIC, LOOK_HASH } from '../data/civic';
 import { DEPTS, LOAN_OPTIONS } from '../data/economy';
 import { PROMISES } from '../data/elections';
+import { isPaint } from '../data/paints';
 import { POLICY } from '../data/policies';
 import { MODULE } from '../data/modules';
 import { DEAL_RESOURCES } from '../data/region';
@@ -292,6 +293,15 @@ const CHECKS: Record<CommandType, Check> = {
           district: c.district,
           policy: c.policy as Extract<Command, { type: 'setDistrictPolicy' }>['policy'],
           on: c.on,
+        }
+      : BAD,
+  setPaint: (c) =>
+    (c.paint === null || c.paint === 'built' || isPaint(c.paint)) &&
+    (c.district === undefined || isInt(c.district, 1, 255))
+      ? {
+          type: 'setPaint',
+          paint: c.paint,
+          ...(c.district === undefined ? {} : { district: c.district }),
         }
       : BAD,
   buildRailLink: (c) => (isCoord(c.z) ? { type: 'buildRailLink', z: c.z } : BAD),

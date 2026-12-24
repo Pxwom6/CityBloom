@@ -4,6 +4,7 @@
  * is steps in the tutorial's own model (`TutorialStep`), run by the same runner and card; what a step
  * waits for is read against the town as the lesson found it (`LessonBase`).
  */
+import type { ShelfId as BuilderShelf } from '../builder/catalogue';
 import type { Game } from '../game';
 import type { TutorialStep } from './tutorial';
 import { placeView } from './clearView';
@@ -95,6 +96,37 @@ const finish = (what: string): TutorialStep => ({
   title: 'Lesson done',
   text: `That’s ${what}. Back to Learn for another lesson, or keep playing this town.`,
   pause: true,
+});
+
+/** The road with the most room beside it, for something new to stand by. */
+function room(g: Game) {
+  const built = [...g.world.buildings.values(), ...g.world.civics.values()];
+  let best: { x: number; z: number; far: number } | null = null;
+  for (const s of g.world.netState.segments.values()) {
+    if (!isPlayerRoad(s.type)) continue;
+    const at = g.world.net.curve(s.id).pointAt(g.world.net.curve(s.id).length / 2);
+    const far = Math.min(...built.map((b) => Math.hypot(b.x - at.x, b.z - at.z)));
+    if (!best || far > best.far) best = { x: at.x, z: at.z, far };
+  }
+  return best && { x: best.x, z: best.z, distance: 260, yaw: 0.3, tilt: 0.5 };
+}
+
+/** Something of the player's own stands in the city. */
+const placed = (g: Game): boolean =>
+  [...g.world.civics.values()].some((c) => !!c.look && g.buildings.get(c.look)?.mine);
+/** Has the building in the builder this many pieces off these shelves? (Further on already: yes.) */
+const has = (g: Game, shelf: BuilderShelf, n = 1): boolean =>
+  placed(g) || (g.builderNow?.()?.shelves[shelf] ?? 0) >= n;
+/** A step taken in the builder: it says so itself there, and in the city its card says how to go back. */
+const inBuilder = (target: string): Pick<TutorialStep, 'target' | 'instead'> => ({
+  target,
+  instead: [
+    {
+      when: (g) => g.screen !== 'builder',
+      text: 'Go on in the builder: open Tourism and landmarks, then Build your own.',
+      target: 'tool-landmark',
+    },
+  ],
 });
 
 export const LESSONS: Lesson[] = [
@@ -527,37 +559,77 @@ export const LESSONS: Lesson[] = [
   {
     id: 'buildings',
     title: 'Making your own buildings',
-    blurb: 'Make a building of your own and bring it into your city, with the Workshop.',
-    minutes: 10,
+    blurb: 'Put a building together from walls, a roof and windows, paint it, and stand it in a town.',
+    minutes: 4,
     save: 'buildings.citybloom',
     steps: [
       {
-        id: 'workshopOpen',
-        title: 'The Workshop',
+        id: 'buildOpen',
+        title: 'Build your own',
         text:
-          'The Workshop takes you from nothing to a building in this town in five steps: pick what to make, ' +
-          'make it (an AI 3D tool or Blender), check it, see it, use it. Close it any time: it keeps your place.',
-        panel: 'buildings',
+          'Every building here is put together from pieces, and you can put together your own. ' +
+          'Open Tourism and landmarks, then Build your own.',
+        target: 'tool-landmark',
+        pick: () => 'place-build',
+        done: (g) => saw(g, 'screen:builder'),
+      },
+      {
+        id: 'buildPlot',
+        title: 'A plot',
+        text: 'Start with an empty plot: pick 16 m.',
+        ...inBuilder('builder-empty-2'),
+        done: (g) => !!g.builderNow?.() || placed(g),
+      },
+      {
+        id: 'buildWalls',
+        title: 'Walls',
+        text: 'Pick Wall block. It lands in the middle of the plot. Drag it to move it.',
+        ...inBuilder('builder-tile-block'),
+        done: (g) => has(g, 'walls'),
+      },
+      {
+        id: 'buildRoof',
+        title: 'A roof',
+        text: 'Open Roofs and pick one. It makes itself as big as the walls.',
+        ...inBuilder('builder-shelf-roofs'),
+        done: (g) => has(g, 'roofs'),
+      },
+      {
+        id: 'buildWindows',
+        title: 'Windows and a door',
+        text: 'Open Windows and pick a few. Each goes in the next free place on the wall. Doors work the same.',
+        ...inBuilder('builder-shelf-windows'),
+        done: (g) => has(g, 'windows', 2) || has(g, 'doors') || has(g, 'shops'),
+      },
+      {
+        id: 'buildColour',
+        title: 'Colour',
+        text: 'Press any piece of your building, then Colour. Or press the grass, then Paint, for all of it.',
+        ...inBuilder('builder-colour'),
+        done: (g) => !!g.builderNow?.()?.painted || placed(g),
+      },
+      {
+        id: 'buildPlace',
+        title: 'Into the town',
+        text: 'Press Done, give it a name, then Place it.',
+        ...inBuilder('builder-done'),
+        done: (g) => (g.screen !== 'builder' && g.tools.place.look !== null) || placed(g),
+      },
+      {
+        id: 'buildStand',
+        title: 'Beside a road',
+        text: 'Now find it a place: anywhere beside a road. There is room along this one.',
+        camera: room,
+        done: placed,
+      },
+      {
+        id: 'lessonDone',
+        title: 'Lesson done',
+        text:
+          'That’s a building of your own. It is kept for all your cities, and Done has a code to send it to a friend. ' +
+          'If you have a 3D file from Blender or another tool, My buildings can bring that in too.',
         pause: true,
-        done: (g) => g.panel === 'buildings' && g.buildingsTab === 'workshop' && g.workshop.step >= 1,
       },
-      {
-        id: 'workshopCheck',
-        title: 'Make it, then check it',
-        text:
-          'Copy the prompt into your AI 3D tool, or follow the Blender steps. Then drop your GLB in step 3: the ' +
-          'check says what to fix, why, and how.',
-        panel: 'buildings',
-        done: (g) => !!g.workshop.check?.ok,
-      },
-      {
-        id: 'workshopUse',
-        title: 'See it, then use it',
-        text: 'See it in a street by day and night, then add it to My buildings and place it in this town.',
-        panel: 'buildings',
-        done: (g) => [...g.world.civics.values()].some((c) => !!c.look && g.buildings.get(c.look)?.mine),
-      },
-      finish('making a building of your own'),
     ],
   },
 ];

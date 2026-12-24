@@ -43,6 +43,13 @@ export class SimClient implements SimDriver {
   /** The city can't go on, and why; or (null) it goes on again. */
   onStuck: ((why: string | null) => void) | null = null;
   private frameListeners: FrameListener[] = [];
+  /**
+   * What the worker told of the city while nobody listened yet: a friend's city runs on while the page that joins
+   * it is still being set out, and a frame says only what changed, so one missed is a house missing for good.
+   */
+  private unheard: Parameters<FrameListener>[] = [];
+  /** The city asked for is another one, not this one brought up to date (`loadShared`). */
+  private another = false;
   private sharedListeners: SharedListener[] = [];
   private readyResolve: ((s: Snapshot) => void) | null = null;
   private readyReject: ((e: Error) => void) | null = null;
@@ -107,6 +114,7 @@ export class SimClient implements SimDriver {
       if (this.dead) return reject(this.dead);
       this.readyResolve = resolve;
       this.readyReject = reject;
+      this.another = !(msg.type === 'loadShared' && msg.resync);
       this.post(msg);
     });
   }
@@ -116,6 +124,8 @@ export class SimClient implements SimDriver {
     this.lost = null;
     switch (msg.type) {
       case 'ready':
+        // (All that was said before is in its snapshot, or of a city there was before.)
+        if (this.another) this.unheard = [];
         this.readyResolve?.(msg.snapshot);
         this.readyResolve = this.readyReject = null;
         break;
@@ -126,6 +136,7 @@ export class SimClient implements SimDriver {
       case 'frame':
         this.tick = msg.diff.stats.tick;
         this.behind = msg.perf.behind ?? 0;
+        if (!this.frameListeners.length) this.unheard.push([msg.diff, msg.perf, msg.speed]);
         for (const l of this.frameListeners) l(msg.diff, msg.perf, msg.speed);
         break;
       case 'reply': {
@@ -179,6 +190,11 @@ export class SimClient implements SimDriver {
 
   onFrame(l: FrameListener): () => void {
     this.frameListeners.push(l);
+    // What there was to hear before anybody listened: as soon as whoever does now is ready for it.
+    if (this.unheard.length)
+      queueMicrotask(() => {
+        for (const f of this.unheard.splice(0)) l(...f);
+      });
     return () => {
       this.frameListeners = this.frameListeners.filter((x) => x !== l);
     };

@@ -116,6 +116,7 @@ import {
   removeDistrict,
   renameDistrict,
   setDistrictPolicy,
+  setPaint,
 } from './systems/districts';
 import {
   initialWeather,
@@ -2001,6 +2002,8 @@ export class Sim {
         return removeDistrict(this, cmd.district, dryRun);
       case 'setDistrictPolicy':
         return setDistrictPolicy(this, cmd.district, cmd.policy, cmd.on, dryRun);
+      case 'setPaint':
+        return setPaint(this, cmd.paint, cmd.district, dryRun);
       case 'moveBuilding':
         return moveCivic(this, cmd.id, cmd.x, cmd.z, cmd.angle, cmd.side, dryRun);
       case 'setDisasters':
@@ -2117,6 +2120,7 @@ export class Sim {
       case 'renameDistrict':
       case 'removeDistrict':
       case 'setDistrictPolicy':
+      case 'setPaint':
         return DISTRICT_SCOPE;
       case 'paintBeach':
         return BEACH_SCOPE;
@@ -2169,6 +2173,8 @@ export class Sim {
         return 'district removal';
       case 'setDistrictPolicy':
         return 'district policy';
+      case 'setPaint':
+        return 'paint';
       case 'upgradeRoad':
         return 'road change';
       case 'setOneWay':
@@ -2345,7 +2351,7 @@ export class Sim {
       if (this.state.beach) this.beachChanged(false);
     }
     for (const i of t.arrays.trees ?? []) this.markTreesDirty(i);
-    if (t.ids.districts || t.arrays.districtCells?.length) this.districtsChanged();
+    if (t.ids.districts || t.arrays.districtCells?.length || t.values.has('paint')) this.districtsChanged();
     if (t.arrays.beach?.length) this.beachChanged();
     this.flagCache.clear();
   }
@@ -2805,6 +2811,7 @@ export class Sim {
     return {
       list: [...this.state.districts.values()].map((d) => ({ ...d, policies: [...d.policies] })),
       cells: this.state.districtCells.slice(),
+      ...(this.state.paint ? { paint: this.state.paint } : {}),
     };
   }
 

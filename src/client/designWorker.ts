@@ -56,7 +56,9 @@ function makeOwn(text: string, target: Target, theirs = false): OwnMade {
   const given = JSON.parse(text) as unknown;
   const { recipe, notes } = readRecipe(given);
   if (!recipe) return { own: true, failed: notes.join('; ') };
-  if (theirs && (notes.length || carriesMore(given)))
+  // (Written as this game writes them, to the letter: a key given twice, or a page of spaces, is read by nobody, and
+  // what was hidden in it would go from phone to phone.)
+  if (theirs && (notes.length || carriesMore(given) || JSON.stringify(given) !== text))
     return { own: true, failed: notes[0] ?? 'there is something in it that isn’t a building' };
   // (One with far too much in it stops there: made whole, it would take the page down with it.)
   const parts = buildRecipe(recipe, worthMaking(recipe));

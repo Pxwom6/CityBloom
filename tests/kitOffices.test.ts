@@ -55,6 +55,29 @@ describe('the shopping and office towers', () => {
     expect(common.new).toBeLessThanOrEqual(common.old * 0.85);
   });
 
+  it('have ledges that cover the piers under them: ends in one plane with its top flicker through it', () => {
+    /** The heights of the level faces of such parts that look up. */
+    const tops = (r: (typeof offices)[number], name: string) => {
+      const out = new Set<number>();
+      for (const { tris: t } of buildRecipe(r).filter((q) => q.name === name))
+        for (let i = 0; i < t.length; i += 9) {
+          const level = Math.abs(t[i + 1]! - t[i + 4]!) + Math.abs(t[i + 1]! - t[i + 7]!) < 1e-6;
+          const up =
+            (t[i + 5]! - t[i + 2]!) * (t[i + 6]! - t[i]!) - (t[i + 3]! - t[i]!) * (t[i + 8]! - t[i + 2]!) > 0;
+          if (level && up) out.add(t[i + 1]!);
+        }
+      return [...out];
+    };
+    let ledges = 0;
+    for (const r of offices)
+      for (const y of tops(r, 'cornice_lip')) {
+        ledges++;
+        for (const end of tops(r, 'pier_end'))
+          expect(Math.abs(end - y), `${r.id} at ${y} m`).toBeGreaterThan(0.01);
+      }
+    expect(ledges).toBeGreaterThan(8);
+  });
+
   for (const r of offices)
     it(`${r.id} (${r.name}) stands on its lot, with windows on every side and its way in at the front`, () => {
       const { report } = inspectModel(recipeGlb(r), `${r.id}.glb`, budgets);

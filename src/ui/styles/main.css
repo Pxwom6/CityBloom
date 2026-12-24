@@ -7180,6 +7180,8 @@ body {
 }
 .inspector-look select {
   flex: 1;
+  /* (Or a long name takes the box out past the panel's edge.) */
+  min-width: 0;
 }
 .inspector-look p {
   margin: 0;

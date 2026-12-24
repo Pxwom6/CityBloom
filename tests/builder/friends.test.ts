@@ -51,7 +51,8 @@ function page(p: TestPlayer, worn: string[]) {
   };
   const models = new RoomModels(game as unknown as Game);
   models.attach(p.session);
-  let now = 0;
+  // (The page's own clock, a minute on at each look: from nought, it fell behind in a suite that ran for minutes.)
+  let now = performance.now();
   return { game, buildings, models, look: () => models.frame((now += 60_000)), redrawn: () => redrawn };
 }
 

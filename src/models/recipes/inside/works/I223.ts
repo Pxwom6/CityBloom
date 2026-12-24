@@ -1,43 +1,8 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import {
-  ball,
-  board,
-  cos,
-  drum,
-  facing,
-  heart,
-  lathe,
-  p,
-  pipe,
-  round,
-  sin,
-  soft,
-  star,
-  v,
-  type P2,
-  type V3,
-} from '../../../../inside/shapes';
+import { ball, board, cos, drum, facing, heart, lathe, p, pipe, round, sin, soft, star, v, type P2, type V3 } from '../../../../inside/shapes';
 import { catSitting } from '../../../kit/shelves/insideHome';
-import {
-  shiny,
-  satin,
-  matt,
-  flat,
-  lit,
-  glass,
-  SIDES,
-  egg,
-  rod,
-  plate,
-  mat,
-  appears,
-  someone,
-  eyes,
-  facing2,
-  mouse,
-  townie,
-} from './_works-three';
+import { shiny, satin, matt, flat, lit, glass, SIDES, egg, rod, plate, mat, appears, someone, eyes, facing2, mouse, townie } from './_works-three';
 
 /** The light lab: one white beam in, seven ducks out; and a very small mouse with a very large shadow. */
 
@@ -246,6 +211,7 @@ export const cat = piece({
         },
         satin,
       );
+      m.place([-1.75, 0, -0.75], 'work', 'work', 120);
       m.solid(-1.45, 1.45, -0.5, 0.95, 1.6);
       m.at({ at: [0, 0.5, 0.05], scale: 2 }, () => catSitting(m, 'dalmatian'));
       const lamps: [number, string, string, string, string[]][] = [
@@ -567,6 +533,7 @@ export const dark = piece({
   solid: 'round',
   params: { s: size('How big', 1, 0.6, 1.6, 0.05) },
   build(o, m) {
+    m.place([-0.9, 0, -0.35], 'watch', 'stand', 100);
     m.at({ scale: o.s }, () => {
       m.part('birch', (t) => drum(t, 0, 0, 0, 0.42, 0.36, 18, 0.03), satin);
       m.toy(

@@ -52,9 +52,6 @@ export const bx = (
   d: number,
   r = 0.03,
 ): void => soft(t, x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2, r);
-/** The same with square edges: planks, papers, whatever there are many of. */
-export const slab = (t: Tris, x: number, y: number, z: number, w: number, h: number, d: number): void =>
-  box(t, x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2);
 
 /** What `make` makes, its corners moved one by one. */
 export function warp(t: Tris, make: (q: Tris) => void, to: (x: number, y: number, z: number) => V3): void {
@@ -255,7 +252,7 @@ export function strip(t: Tris, way: readonly V3[], w: number, take = (_i: number
 }
 
 /** A ribbon through the air: a strip along points in the x–y plane at depth z, seen from both sides. */
-export function ribbon(t: Tris, way: readonly P2[], z: number, w: number): void {
+function ribbon(t: Tris, way: readonly P2[], z: number, w: number): void {
   for (let i = 0; i + 1 < way.length; i++) {
     const [a, b] = [way[i]!, way[i + 1]!];
     const q = [
@@ -522,7 +519,7 @@ export function folk(m: RoomMaker, f: Folk): void {
   else face();
 }
 
-export interface Bird {
+interface Bird {
   c: string;
   wing?: string;
   belly?: string;
@@ -698,11 +695,6 @@ export function glasses(m: RoomMaker, c = 'ink', dark = false): void {
     );
 }
 
-/** A bow tie, under a folk's chin (made at its feet). */
-export function bowTie(m: RoomMaker, c = 'tomato', y = 0.5, z = -0.165): void {
-  m.at({ at: [0, y, z] }, () => bow(m, c, 0.22, 0));
-}
-
 /** A round hat with a brim. */
 export function hat(
   m: RoomMaker,
@@ -766,7 +758,7 @@ export const townie = (i: number, wear: Wear = 'overalls', age = 40): Build => {
 
 // ---- belts
 
-export interface BeltOptions {
+interface BeltOptions {
   w: number;
   h?: number;
   d?: number;

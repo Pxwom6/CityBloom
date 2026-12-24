@@ -1,45 +1,8 @@
 import { count, pick, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import {
-  ball,
-  bend,
-  board,
-  cos,
-  dome,
-  drum,
-  facing,
-  heart,
-  hoop,
-  lathe,
-  p,
-  pipe,
-  round,
-  sin,
-  soft,
-  v,
-  type P2,
-  type V3,
-} from '../../../../inside/shapes';
+import { ball, bend, board, cos, dome, drum, facing, heart, hoop, lathe, p, pipe, round, sin, soft, v, type P2, type V3 } from '../../../../inside/shapes';
 import { cup } from '../../../kit/shelves/insideHome';
-import {
-  shiny,
-  satin,
-  matt,
-  flat,
-  lit,
-  TAU,
-  SIDES,
-  bx,
-  egg,
-  rod,
-  plate,
-  loop,
-  someone,
-  smile,
-  eyes,
-  facing2,
-  townie,
-} from './_works-three';
+import { shiny, satin, matt, flat, lit, TAU, SIDES, bx, egg, rod, plate, loop, someone, smile, eyes, facing2, townie } from './_works-three';
 
 /** The wind tunnel: always on, always from the left; and at two o'clock, a pig. */
 
@@ -326,7 +289,7 @@ export const pig = piece({
           ),
         ),
     );
-    m.place([-0.4, 0, -1.35], 'work', 'work', 160);
+    m.place([0.95, 0, -1.15], 'work', 'work', -140);
   },
 });
 
@@ -719,6 +682,7 @@ export const tulips = piece({
     m.part('waffle', (t) => soft(t, -o.n * 0.24, o.n * 0.24, 0, 0.34, -0.26, 0.26, 0.05, true), matt);
     m.part('moss', (t) => soft(t, -o.n * 0.24 + 0.05, o.n * 0.24 - 0.05, 0.3, 0.36, -0.21, 0.21, 0.02), matt);
     m.solid(-o.n * 0.24, o.n * 0.24, -0.26, 0.26, 1.2);
+    m.place([-0.3, 0, -0.75], 'work', 'work', 180);
     m.toy(
       {
         name: 'umbrellas, in flower',
@@ -788,6 +752,7 @@ export const tea = piece({
       satin,
     );
     m.solidRound(0, 0, 0.6, 0.8);
+    m.place([0.75, 0, -0.7], 'eat', 'stand', 130);
     m.part(
       'tomato',
       (t) => {

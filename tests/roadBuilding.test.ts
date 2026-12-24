@@ -190,3 +190,47 @@ describe('roads beside the water', () => {
     expect(sim.deck(id!)).not.toBeNull();
   });
 });
+
+describe('changing a road to another type', () => {
+  const change = (sim: Sim, seg: number, road: RoadTypeId) =>
+    sim.dispatch({ type: 'upgradeRoad', seg, road });
+
+  it('a street under a city highway takes any width there is room for, and the highway stays clear of it', () => {
+    for (const to of ['avenue', 'boulevard', 'dirt'] as const) {
+      const sim = cityOn(() => 6);
+      const [street] = built(lay(sim, 'street', at(712, 200), at(712, 590)));
+      const over = built(lay(sim, 'motorway', at(500, 400), at(880, 400)))[0]!;
+      const above = () => {
+        const s = sim.net.curve(over).project(at(712, 400)).s;
+        return sim.roadHeightAt(over, s, 712, 400) - sim.terrain.heightAt(712, 400);
+      };
+      const was = above();
+      expect(why(change(sim, street!, to)), to).toBe('built');
+      expect(above()).toBeGreaterThanOrEqual(was - 0.01);
+    }
+  });
+
+  it('under one on a hillside the ground isn’t graded up into the deck', () => {
+    // A dip the street goes down into, where a wider road's gentler grade would fill the ground.
+    const sim = cityOn((_, z) => 12 + 6 * Math.min(1, Math.abs(z - 400) / 60));
+    const [street] = built(lay(sim, 'street', at(712, 200), at(712, 590)));
+    const over = built(lay(sim, 'motorway', at(500, 400), at(880, 400)))[0]!;
+    const room = (z: number) => {
+      const s = sim.net.curve(over).project(at(712, z)).s;
+      return sim.roadHeightAt(over, s, 712, z) - sim.terrain.heightAt(712, z);
+    };
+    const was = [-8, 0, 8].map((d) => room(400 + d));
+    const r = change(sim, street!, 'boulevard');
+    if (r.ok)
+      for (const [k, d] of [-8, 0, 8].entries()) expect(room(400 + d)).toBeGreaterThan(was[k]! - 0.02);
+    else expect(r.reason).toMatch(/viaduct|Too steep/);
+  });
+
+  it('but one that runs beside another road, close by, still has no room', () => {
+    const sim = cityOn(() => 6);
+    const [street] = built(lay(sim, 'street', at(500, 400), at(800, 400)));
+    built(lay(sim, 'street', at(500, 415), at(800, 415)));
+    expect(why(change(sim, street!, 'boulevard'))).toBe('Not enough room to widen here');
+    expect(why(change(sim, street!, 'dirt'))).toBe('built');
+  });
+});

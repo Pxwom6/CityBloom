@@ -50,6 +50,9 @@ const BULK: Record<Mover['kind'], { wide: number; tall: number }> = {
   tram: { wide: 1.25, tall: 3.2 },
 };
 
+/** Slower than this it is standing, or creeping on in a queue (m a tick). */
+const CREEP = 0.4;
+
 /** Shapes by what they were worked out from: once per design, and once per road until it is drawn anew. */
 const shapes = new WeakMap<object, Solid>();
 export function solidOf(of: ModelData | Float32Array): Solid {
@@ -233,17 +236,26 @@ export class CityPlace implements Place {
     },
   };
 
-  /** The roof of a car left standing over (x, z); -Infinity where there is none. */
+  /** The roof of a car left standing over (x, z), or of one in a queue; -Infinity where there is none. */
   readonly roof = (x: number, z: number): number => {
     let top = -Infinity;
-    for (const c of this.parked) {
+    const under = (
+      c: { x: number; z: number; heading: number },
+      half: number,
+      wide: number,
+      roof: number,
+    ) => {
       const [dx, dz] = [x - c.x, z - c.z];
       const [u, v] = [
         dx * Math.cos(c.heading) + dz * Math.sin(c.heading),
         dz * Math.cos(c.heading) - dx * Math.sin(c.heading),
       ];
-      if (Math.abs(u) < c.half + 0.25 && Math.abs(v) < c.wide + 0.25) top = Math.max(top, c.y + CAR);
-    }
+      if (Math.abs(u) < half + 0.25 && Math.abs(v) < wide + 0.25) top = Math.max(top, roof);
+    };
+    for (const c of this.parked) under(c, c.half, c.wide, c.y + CAR);
+    for (const m of this.city.movers)
+      if (m !== this.without && !m.gone && m.v < CREEP && Math.abs(m.x - x) < 9 && Math.abs(m.z - z) < 9)
+        under(m, m.half, BULK[m.kind].wide, m.y + 0.2 + BULK[m.kind].tall);
     return top;
   };
 

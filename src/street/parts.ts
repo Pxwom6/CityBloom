@@ -4,6 +4,7 @@ import type { Game } from '../game';
 import type { Stranger } from '../render/roadFlow';
 import type { OwnCar } from './cars';
 import type { CityPlace } from './cityPlace';
+import { jobs } from './jobs/jobs';
 import type { StreetSelf } from './self';
 import type { Bus } from './sound';
 import type { StreetEvent } from './street';
@@ -49,6 +50,8 @@ export interface StreetHost {
   readonly car: OwnCar | null;
   /** Put them at the wheel of a car you made (`OwnCar`), with the hop. */
   board(car: OwnCar): void;
+  /** Turn the car they drive into another you made: in its place, as fast as it goes. Theirs is gone for good. */
+  swap(car: OwnCar): void;
   /** A body the traffic must brake for and the player bumps into, until the function it returns is called. Move it freely. */
   inTheWay(body: Stranger & { y: number }): () => void;
   /** Where to play a sound, or null (muted, or nothing touched yet). */
@@ -58,4 +61,4 @@ export interface StreetHost {
 }
 
 /** Everything that joins in, in the order it is asked. */
-export const PARTS: MakePart[] = [];
+export const PARTS: MakePart[] = [jobs];

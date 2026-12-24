@@ -491,6 +491,23 @@ export class Street implements StreetHost {
     }
   }
 
+  /** The car they drive is another from now on, there and then, and goes on as it went. */
+  swap(car: OwnCar): void {
+    const { car: was, place } = this;
+    if (!was) return;
+    const { x, y, z, heading, v } = was.body;
+    car.body.put(place, x, z, y + 1, heading, v);
+    this.car = car;
+    this.scene.add(car.group);
+    const { strangers } = this.game.renderer.traffic.flow;
+    drop(strangers, was.stranger);
+    strangers.push(car.stranger);
+    // (Still on their way in, they land in this one.)
+    if (!this.hop) car.seat(this.figure);
+    car.show(0, this.game.lessMotion);
+    was.dispose();
+  }
+
   private hopping(dt: number): void {
     const h = this.hop!;
     const car = this.car!;
@@ -519,7 +536,7 @@ export class Street implements StreetHost {
     const stranger = car.stranger;
     this.place.parked.push(Object.assign(stranger, { y: b.y }) as (typeof this.place.parked)[number]);
     // Out on the kerb's side if there is room, away from the traffic.
-    for (const side of [-1, 1] as const) {
+    for (const side of car.door < 0 ? ([-1, 1] as const) : ([1, -1] as const)) {
       const at = car.beside(side);
       if (
         walker.put(place, at.x, at.z, b.y + 1, b.heading) &&

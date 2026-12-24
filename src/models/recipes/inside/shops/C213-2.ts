@@ -550,7 +550,7 @@ export const security = piece({
       { glow: 1, casts: false },
     );
     // The belt, and on it, in trays: her shoes.
-    m.at({ at: [-0.1, 0, -1.15] }, () => {
+    m.at({ at: [-0.1, 0, 1.05] }, () => {
       m.part(
         'steel',
         (t) => {
@@ -610,9 +610,9 @@ export const security = piece({
     m.at({ at: [0.75, 0, 0], scale: 1.12 }, () => caterpillar(m, 'meadow', 'slime', false));
     m.solid(-0.75, -0.4, -0.65, -0.4, 1.9);
     m.solid(-0.75, -0.4, 0.4, 0.65, 1.9);
-    m.solid(-1.4, 1.2, -1.5, -0.8, 0.7);
+    m.solid(-1.4, 1.2, 0.71, 1.4, 0.7);
     m.solid(0, 1.6, -0.22, 0.22, 0.9);
-    m.place([-0.1, 0, -2.0], 'work', 'stand', 180);
+    m.place([-0.1, 0, 1.72], 'work', 'stand', 0);
   },
 });
 
@@ -904,7 +904,7 @@ const room: RoomRecipe = {
   ],
   pieces: [
     { p: 'in_c213_2_flight', at: [0.1, 0, -0.75], deg: -5, o: { l: 8.2, w: 1.4 } },
-    { p: 'in_c213_2_shoes', at: [-3.2, 0, 2.95], deg: -6 },
+    { p: 'in_c213_2_shoes', at: [-3.2, 0, 2.05], deg: -4 },
     { p: 'in_c213_2_board', at: [0.6, 0, 2.7], o: { r: 0.66 } },
     { p: 'in_c213_2_gate', at: [3.0, 0, 2.7], deg: 10, o: { skin: 'flamingo' } },
     { p: 'in_c213_2_gate', at: [4.45, 0, 2.2], deg: 40, o: { skin: 'sunflower' } },

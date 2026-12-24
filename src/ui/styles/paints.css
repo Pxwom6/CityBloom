@@ -101,9 +101,6 @@
   background: var(--color-accent-strong);
   color: #fff;
 }
-.paint-card {
-  scroll-margin: var(--space-2) 0 4.5rem;
-}
 .district-paint {
   display: flex;
   align-items: center;

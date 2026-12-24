@@ -216,9 +216,12 @@ for (const orient of ['landscape', 'portrait'] as Orient[])
       expect((await paint(page)).city).toBeNull();
       expect(await changed(page, built, await picture(page, clip))).toBeGreaterThan(0.06);
       // The card tried on is whole, and so are the two buttons.
-      const buttons = (await page.getByTestId('paint-foot').boundingBox())!;
-      const card = (await page.getByTestId('paint-seaside').boundingBox())!;
-      expect(card.y + card.height).toBeLessThanOrEqual(buttons.y + 1);
+      const clear = async (card: string) => {
+        const foot = (await page.getByTestId('paint-foot').boundingBox())!;
+        const b = (await page.getByTestId(card).boundingBox())!;
+        expect(b.y + b.height, card).toBeLessThanOrEqual(foot.y + 1);
+      };
+      await clear('paint-seaside');
       await phoneShot(page, `paints-${orient}-trying`);
       await page.getByTestId('paint-back').tap();
       await painted(page);
@@ -244,6 +247,7 @@ for (const orient of ['landscape', 'portrait'] as Orient[])
       await page.getByTestId('district-paint-open').tap();
       await page.getByTestId('paint-sweets').tap();
       await painted(page);
+      await clear('paint-sweets');
       await phoneShot(page, `paints-${orient}-district`);
       await page.getByTestId('paint-keep').tap();
       const own = () => page.evaluate(() => window.__game!.getDistricts().list[0]!.paint ?? null);

@@ -39,9 +39,9 @@ type SetOf = Colours & {
 export const PAINT_SETS: Record<PaintId, SetOf> = {
   seaside: {
     pale: ['#ffffff', '#f7e7bf', '#cdeaf4', '#fff6e2', '#fbdccb', '#e3f4f0'],
-    sunny: ['#58b6dc', '#f6d27e', '#7fd4cb', '#f59b86', '#3f93cc'],
-    brick: ['#e6c08a', '#d9ab74', '#edcf9e'],
-    roofs: ['#2f86bd', '#46b3bf', '#24619a', '#6cc3df', '#e87a5e', '#3a9fd0', '#d9b070'],
+    sunny: ['#58b6dc', '#fbe6ae', '#7fd4cb', '#f7ab98', '#3f93cc'],
+    brick: ['#f4e0b6', '#ecd2a2', '#f8ead0'],
+    roofs: ['#2f86bd', '#46b3bf', '#24619a', '#6cc3df', '#e87a5e', '#3a9fd0', '#efd6a4'],
     awnings: ['#2f86c9', '#ef6a56', '#159aa6', '#ffc93f'],
     signs: ['#ffd13f', '#ff7a5f', '#ffffff', '#4fd0e6'],
     doors: ['#1f5f9c', '#e8604c', '#128e98', '#f2b632', '#ffffff'],
@@ -110,8 +110,8 @@ export const PAINT_SETS: Record<PaintId, SetOf> = {
   },
   oldtown: {
     pale: ['#f3e4c0', '#e6d4ab', '#f8f0dc', '#dbd0ba', '#eed9ac'],
-    sunny: ['#e9c98c', '#f0d9a6', '#dcb87c', '#e8cfa0', '#d9c39a'],
-    brick: ['#dfb380', '#d5a672', '#e6c194'],
+    sunny: ['#eed6a2', '#f5e4bc', '#e6c890', '#eedcb4', '#e2d0ac'],
+    brick: ['#ecd0a4', '#e4c494', '#f2dcb8'],
     roofs: ['#c05a34', '#a94a2e', '#d0744a', '#b5512f', '#c9683e', '#98452c', '#7b6a5c'],
     awnings: ['#7f2c36', '#2c5c48', '#2b4a72', '#a5792a'],
     signs: ['#e0b04a', '#7f2c36', '#2c5c48', '#c9593f'],
@@ -142,9 +142,9 @@ export const PAINT_SETS: Record<PaintId, SetOf> = {
     },
   },
   neon: {
-    pale: ['#5b5aa6', '#3a5cc0', '#7352ab', '#4a7fb3', '#8a5fb8', '#4f4f94'],
+    pale: ['#5b5aa6', '#3a5cc0', '#7352ab', '#4a7fb3', '#8a5fb8', '#5a5fc0'],
     sunny: ['#ff5fae', '#23c4d9', '#9a66f2', '#ffa24a', '#4fd99a'],
-    brick: ['#4a3f86', '#3a4c8a', '#5f3f85'],
+    brick: ['#6450b8', '#4463c8', '#8d4fae'],
     roofs: ['#ff4aa2', '#322f6e', '#22b9d6', '#53349a', '#8a52ea', '#27406f', '#3fd0a0'],
     awnings: ['#ff3f9c', '#1fd0e6', '#c9f23f', '#ffae2e'],
     signs: ['#fff04a', '#ff5fb4', '#3fe6ff', '#9dff6a'],

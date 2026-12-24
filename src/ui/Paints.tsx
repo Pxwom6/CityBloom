@@ -4,10 +4,14 @@ import { LANDS_WEEK } from '../data/challenges';
 import { GRID_CELL, GRID_RES } from '../data/world';
 import { touchScreen } from '../client/touchWords';
 import { freeMap, isPhone, type Game } from '../game';
+import { bringIn } from './layout';
 import { useCardPictures, type CardKey } from './menus/cardPictures';
 
 /** What a place may wear: a paint, as it was built, or (a district) whatever the city does. */
 type Choice = PaintId | 'built' | 'city';
+
+/** Room left round the card being tried (px). */
+const GAP = 8;
 
 const PICTURES: CardKey[] = ['paint:built', ...PAINTS.map((p): CardKey => `paint:${p.id}`)];
 
@@ -49,10 +53,16 @@ export function PaintChooser({ game, district }: { game: Game; district?: number
 
   // The card on trial, whole and clear of the buttons that have just come up.
   useEffect(() => {
-    if (tried)
-      cards.current
-        ?.querySelector(`[data-paint="${tried}"]`)
-        ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const row = cards.current;
+    const card = row?.querySelector<HTMLElement>(`[data-paint="${tried}"]`);
+    if (!row || !card) return;
+    bringIn(row, card);
+    const list = row.closest('.advisors-list');
+    const foot = row.parentElement!.querySelector('.paint-foot');
+    if (!list || !foot) return;
+    const [at, top] = [card.getBoundingClientRect(), list.getBoundingClientRect().top + GAP];
+    const under = Math.max(0, at.bottom + GAP - foot.getBoundingClientRect().top);
+    list.scrollTop += Math.min(under, at.top - top);
   }, [tried]);
 
   const attempt = (c: Choice) => {

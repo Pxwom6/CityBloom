@@ -12,7 +12,7 @@ export const CODE_PIECES: readonly string[] = list(
 );
 
 export const CODE_COLOURS: readonly Colour[] = list<Colour>(
-  `cream peach mint sky blush lilac white ivory oat mist stone sand rose honey lagoon periwinkle pistachio apricot brick redbrick terracotta slate pine snow paper oak walnut larch crust waffle steel gunmetal glass shopglass teal verdigris navy plum tomato sunflower marigold coral leaf meadow coal concrete gravel tar pool red blue green yellow copper cocoa lemon poppy flamingo slime soot rust olive drill biscuit linen vanilla frost almond rosewood umber chestnut bark chalk sage shell cloud amber violet tangerine salmon aqua lime bubblegum pebble drizzle straw clay sienna russet milk ash silver`,
+  `cream peach mint sky blush lilac white ivory oat mist stone sand rose honey lagoon periwinkle pistachio apricot brick redbrick terracotta slate pine snow paper oak walnut larch crust waffle steel gunmetal glass shopglass teal verdigris navy plum tomato sunflower marigold coral leaf meadow coal concrete gravel tar pool red blue green yellow copper cocoa lemon poppy flamingo slime soot rust olive drill biscuit linen vanilla frost almond rosewood umber chestnut bark chalk sage shell cloud amber violet tangerine salmon aqua lime bubblegum pebble drizzle straw clay sienna russet milk ash silver fuchsia lavender`,
 );
 
 /** Each role, with the colour a code means when it says nothing of it. */

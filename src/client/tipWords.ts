@@ -229,6 +229,10 @@ export const TIP_WORDS: Readonly<Record<string, { title: string; short: string }
     title: 'Your city’s film',
     short: 'City history, then Make timelapse, turns its years into a video.',
   },
+  paints: {
+    title: 'Colours for your town',
+    short: 'Try one on in the City panel, under Paint. It’s free.',
+  },
   challenge: {
     title: 'This week’s challenge',
     short: 'The same map and goals for everyone. Post your score when you are done.',

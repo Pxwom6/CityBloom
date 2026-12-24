@@ -1,5 +1,6 @@
 import { hypot } from './maths';
 import type { GlbFile, GlbPart } from './glb';
+import { turnList } from './turns';
 import {
   boxOf,
   emptyBox,
@@ -31,6 +32,7 @@ import {
   UNIT_SHOP,
   UNIT_WINDOW,
   type BakedModel,
+  type Turn,
 } from './baked';
 
 /**
@@ -45,7 +47,7 @@ export * from './baked';
 
 /** Small fittings left out of the distant versions whatever their size. */
 const FAR_DROP =
-  /^(window_frame|sill|door_frame|garage_door_frame|storefront_frame|bumper|bench.*|bin.*|bike_rack|lounger|valve|clock_hand|bay_line|tile|flower_bed_edge)$/;
+  /^(window_frame|sill|door_frame|garage_door_frame|storefront_frame|bumper|bench.*|bin.*|bike_rack|lounger|valve|clock_hand|minute_hand|bay_line|tile|flower_bed_edge)$/;
 /** Hidden-face test: how far a face may stand out of a box and still count as inside it (m). */
 const EPS = 1e-3;
 /** … and how far from a box a part can lie and still have a face it hides: looked at 2 cm out from it (m). */
@@ -667,6 +669,10 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   const rim: number[] = [];
   const rims: number[][] = [];
   const rimOf = new Map<GlbPart, number>();
+  /** Per triangle, which of its turns it goes round with (`BakedModel.turns`), and those, each once. */
+  const turn: number[] = [];
+  const turns: Turn[] = [];
+  const turnNumber = turnList(turns);
   const colors: Record<number, [number, number, number]> = {};
   /** Colours of pieces' own (`BakedModel.own`), and which each triangle wears. */
   const owns: [number, number, number][] = [];
@@ -793,6 +799,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     const [farPart, skyPart] = info[pi]!.keep as [boolean, boolean];
     // Which way a pane faces: its thinnest direction.
     const thin = ext[0] <= ext[1] && ext[0] <= ext[2] ? 0 : ext[2] <= ext[1] ? 2 : 1;
+    const turning = turnNumber(p.turn);
     const driven = DRIVEN_GROUPS.findIndex((g) => under(p, g)) + 1;
     const tally = options.tally && (options.tally.get(p) ?? [0, 0, 0, areas[pi]!]);
     if (tally) options.tally!.set(p, tally);
@@ -804,6 +811,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       flags.push(f);
       unit.push(un);
       rim.push(rimOf.get(p) ?? 0);
+      turn.push(turning);
       if (f & TRI_SKY) skyOf[pi]!++;
       if (f & TRI_FAR) farOf[pi]!++;
       if (tally) for (const [k, l] of LEVELS) if (f & l) tally[k]++;
@@ -814,7 +822,8 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     const mine = boxes[pi]!;
     const over: number[] = [];
     for (let o = 0; o < src.length; o++) {
-      if (o === pi || !solid[o]) continue;
+      // (Nothing hides what turns, nor is hidden by it: it moves out of the way.)
+      if (o === pi || !solid[o] || p.turn || src[o]!.turn) continue;
       const ob = boxes[o]!;
       let meets = true;
       for (let k = 0; k < 3 && meets; k++)
@@ -965,7 +974,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   const skyline = () => skyOf.reduce((s, n) => s + n, 0);
   // (Made again after each change: a part gone may uncover a face of another, or leave what it carried behind.)
   const again = () => {
-    for (const list of [pos, role, group, own, flags, unit, rim]) list.length = 0;
+    for (const list of [pos, role, group, own, flags, unit, rim, turn]) list.length = 0;
     options.tally?.clear();
     skyOf.fill(0);
     farOf.fill(0);
@@ -1351,6 +1360,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     triUnit: Uint16Array.from(unit),
     triGroup: Uint8Array.from(group),
     ...(rims.length ? { rims, triRim: Uint16Array.from(rim) } : {}),
+    ...(turns.length ? { turns, triTurn: Uint8Array.from(turn) } : {}),
     colors,
     ...(owns.length ? { own: owns, triOwn: Uint8Array.from(own) } : {}),
     units: Uint8Array.from(unitKinds),

@@ -25,8 +25,26 @@ const all = (type, n, each = 1) =>
   Object.fromEntries(Array.from({ length: n }, (_, k) => [k ? `${type}-${k + 1}` : type, each]));
 /** How often each tower stands: as grown cities have them (a census of the 100,000-people one), or all alike. */
 const MIXES = {
-  city: { ...all('R213', 5, 24), ...all('R212', 4, 5), ...all('R211', 2, 3), 'R203-2': 3, 'R203-3': 3 },
-  poor: { ...all('R201', 2, 12), 'R203-2': 14, 'R203-3': 14, 'R202-2': 5, 'R202-3': 5, R203: 1, R202: 1 },
+  city: {
+    ...all('R213', 5, 24),
+    ...all('R212', 4, 5),
+    ...all('R211', 2, 3),
+    'R203-2': 1,
+    'R203-3': 2,
+    'R203-6': 2,
+    'R203-7': 2,
+  },
+  poor: {
+    ...all('R201', 2, 12),
+    'R203-2': 5,
+    'R203-3': 9,
+    'R203-6': 9,
+    'R203-7': 9,
+    'R202-2': 5,
+    'R202-3': 5,
+    R203: 1,
+    R202: 1,
+  },
   rich: { ...all('R221', 2), ...all('R222', 4), ...all('R223', 5) },
   show: {
     ...all('R201', 2),

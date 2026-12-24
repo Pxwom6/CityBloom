@@ -156,14 +156,14 @@ describe('a quick match’s words', () => {
   });
 });
 
-describe('a page of another version (City Life took the protocol to 10, the builder to 11)', () => {
+describe('a page of another version (City Life took the protocol to 10, the builder and paints to 11)', () => {
   const OLD = LIFE_PROTOCOL - 1;
   const why = (r: Raw<RoomMsg> | Raw<RegionRoomMsg>) =>
     (r.got as { t: string; text?: string }[]).find((m) => m.t === 'error')?.text;
 
   it('a shared city takes only its own version, and says which of the two is to reload', () => {
     const { join } = shared();
-    expect([PROTOCOL_VERSION, LIFE_PROTOCOL]).toEqual([KIT_PROTOCOL, 10]);
+    expect([LIFE_PROTOCOL, KIT_PROTOCOL, PROTOCOL_VERSION]).toEqual([10, 11, 11]);
     expect(why(join('Old', 1, { v: PROTOCOL_VERSION - 1 }))).toMatch(/reload to update/);
     expect(why(join('Old', 1, { v: OLD }))).toMatch(/newer version of Citybloom: reload to update/);
     expect(why(join('New', 1, { v: PROTOCOL_VERSION + 1 }))).toMatch(/newer .* than the server: try again/);

@@ -75,6 +75,7 @@ export function kitFile(r: Recipe, made: readonly KitPart[]): GlbFile {
       ...(p.own ? { own: linear(p.own) } : {}),
       ...(p.room ? { room: true } : {}),
       ...(p.rim ? { rim: { ...p.rim, own: p.rim.own && linear(p.rim.own) } } : {}),
+      ...(p.turn ? { turn: p.turn } : {}),
     });
   }
   return {

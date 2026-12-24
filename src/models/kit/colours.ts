@@ -120,6 +120,9 @@ export const COLOURS = {
   milk: '#f4f4f1',
   ash: '#e6e7e4',
   silver: '#d9dcdf',
+  // The two the paints wear most that nothing above comes near:
+  fuchsia: '#f0559a',
+  lavender: '#a98de6',
 } as const;
 export type Colour = keyof typeof COLOURS;
 

@@ -235,6 +235,11 @@ its land is worth more). The Districts panel shows each one's residents, jobs, h
 value, the taxes it pays and what its services and policies cost, and can show any data map for that
 district alone.
 
+**Paints** give the whole city or one district a set of colours: Seaside, Sweet shop, Rainbow, Autumn,
+Forest, Old Town, Paper or Neon Night, which shines after dark. City panel (P) → Paint, or a district's
+own panel: press a card to see it on the city behind, press Keep to keep it. It's free, it can be undone,
+and friends who visit see it too. Services, landmarks and the buildings you made keep their colours.
+
 **Seasons and weather.** A season is three months of the game's calendar, and a new city starts in
 spring. Each map has its own climate (temperate by the river, mild and wet on the coast, hot summers
 and snowy winters by the lakes, long alpine winters in the highlands), with clear days, cloud, rain,
@@ -367,7 +372,7 @@ town: lantern lamps, a bumblebee bus, a flag.
 | Cancel, leave a tool, close a panel, pause menu | right click | | Escape |
 | Undo / redo (last 30 actions) | toolbar | | ⌘Z / ⇧⌘Z on a Mac, Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y elsewhere; U / Shift+U |
 | Pause / speeds | top bar | | Space, 1, 2, 3 |
-| Budget / advisors / notifications / city (progress, policies, election, achievements) | top bar | | M / J / N / P |
+| Budget / advisors / notifications / city (progress, paint, policies, festivals, election, awards) | top bar | | M / J / N / P |
 | City history | top bar | | Y |
 | Region: neighbours, deals, commuters and visitors | top bar towns button | | Shift+N |
 | War room (with war on and a military HQ) | top bar war room button | | Shift+M |

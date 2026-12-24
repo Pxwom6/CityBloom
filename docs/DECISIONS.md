@@ -3645,6 +3645,17 @@ version 35; everything new in the state is absent until it is first used, so an 
   pastels read grey in daylight. A test holds that no earlier model takes it.
 - *The fruit shop's fruit is always red*: painted as a sign it came out blue.
 
+## Paints (colours for a city or a district)
+
+All of it, with the reasons, is in `docs/plans/paints.md`. The ones that bind later work:
+
+- *A paint is colours and nothing else*, on homes, shops, offices and works: services, landmarks and players' own say what
+  they are by theirs.
+- *A set's id is never used again*, and one this version doesn't know leaves the place as built.
+- *Trying one on is the page's affair, keeping it the city's*: friends don't watch a player make up their mind.
+- *Protocol 11, shared with the builder*: the two ship together.
+- *The City panel's Achievements tab is called Awards*: six tabs have to fit a phone.
+
 ## The builder (building your own out of pieces)
 
 All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind later work:

@@ -73,7 +73,9 @@ function workshop(how: (nth: number, i: number) => 'make' | 'die' | 'fail' | 'si
   return { start, order, seen };
 }
 
-const whole = (d: Designs) => vi.waitFor(() => expect(d.state().whole).toBe(true), 5_000);
+// (As soon as it is; the limit is only for one that never is. A busy machine has needed more than five seconds.)
+const PATIENT = 40_000;
+const whole = (d: Designs) => vi.waitFor(() => expect(d.state().whole).toBe(true), PATIENT);
 const triangles = (m: BakedModel) => m.triRole.length;
 
 vi.stubGlobal('window', globalThis);
@@ -122,7 +124,7 @@ describe('the kit’s buildings on a device', () => {
     expect(shelf.kept.size).toBe(0);
     await a.rest();
     await whole(a);
-    await vi.waitFor(() => expect(shelf.kept.size).toBe(ALL));
+    await vi.waitFor(() => expect(shelf.kept.size).toBe(ALL), PATIENT);
     expect([...shelf.kept.keys()].sort()).toEqual(MADE.map((_, i) => named(i)).sort());
     expect(first.order).toHaveLength(ALL);
     expect(first.order[0]).toBe(1);

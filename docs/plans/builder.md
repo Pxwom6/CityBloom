@@ -81,7 +81,12 @@ It loads only when opened (`src/late/builder.ts`), and offline after that.
 - **The view has its own light and shadow but the game's material**, so a colour in the builder is that colour in the city.
   Neighbours are faint boxes, for scale.
 - **"Make it mine" opens the building as it stands**: in that copy's colours and the way round it is, and a row of copies as
-  that many buildings side by side. The city's palettes all have names among the kit's colours, so nothing is guessed.
+  that many buildings side by side. The city's palettes all have names among the kit's colours, so nothing is guessed. In a
+  painted city or district (`docs/plans/paints.md`) it opens in that paint, in the kit's nearest colours: nine in ten are
+  hard to tell from the paint's own. Neon's glow stays behind.
+- **A city's paint never reaches what a player built**, nor a piece's own colour on one of the game's buildings.
+- **What goes round goes round here too**, in the view, in the city and at a friend's: sails, wheels and hands are part of
+  the pieces. A piece that turns is held to that by the goldens, as to its shape.
 - **Friends see it as soon as it stands.** A recipe goes through a room in one `mpart` (protocol 11; a page on 10 sees the
   game's own look), in a region's visits and copies, in a match and from player to player, under the limits models had. The
   page that gets one believes none of it: `readRecipe` brings it into range, `tooMuch` holds it to its plot and its

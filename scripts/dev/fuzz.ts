@@ -27,6 +27,7 @@ import { PROMISES } from '../../src/data/elections';
 import { FESTIVAL_IDS, FESTIVAL_SIZES } from '../../src/data/festivals';
 import { MAP_BRUSHES } from '../../src/data/mapEditor';
 import { MODULES, modulesFor } from '../../src/data/modules';
+import { PAINTS } from '../../src/data/paints';
 import { POLICIES } from '../../src/data/policies';
 import { DEAL_RESOURCES } from '../../src/data/region';
 import { BRANCH_IDS, DOME_MODES, TIER_KEYS } from '../../src/data/research';
@@ -362,6 +363,7 @@ const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([
   'renameDistrict',
   'removeDistrict',
   'setDistrictPolicy',
+  'setPaint',
   'paintBeach',
   'buildRoad',
   'setOneWay',
@@ -902,6 +904,12 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
         district: someId(r, sim, keys(s.districts)) % 255 || 1,
         policy: r.pick(POLICIES.filter((p) => p.scope !== 'city' || r.chance(0.1))).id,
         on: r.chance(0.7),
+      };
+    case 'setPaint':
+      return {
+        type,
+        paint: r.pick([...PAINTS.map((p) => p.id), 'built', null] as const),
+        ...(r.chance(0.6) ? { district: someId(r, sim, keys(s.districts)) % 255 || 1 } : {}),
       };
     case 'buildRailLink':
       return { type, z: at(r, 0, MAP_SIZE) };

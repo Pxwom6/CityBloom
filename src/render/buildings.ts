@@ -17,9 +17,11 @@ import { assets } from './assets/registry';
 import { inOrder, Looks, STATE_RUBBLE } from './buildingLooks';
 import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
 import { ROOF_UNIFORM } from './looks';
-import { FRAME_INNER, FRAME_OUTER, PANE } from './assets/builder';
+import { Paintwork } from './paintwork';
+import { FRAME_INNER, FRAME_OUTER, OWN_GLOW, PANE } from './assets/builder';
 import { Arrays, GLOW, appendModel } from './modelMerge';
 import { releaseAfterUpload } from './release';
+import { TURN_GLSL, TURNED_GLSL, TurnTable, type Running, type TurnUniforms } from './turning';
 import type { ModelData } from './assets/builder';
 import type { TerrainUniforms } from './terrain';
 import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUniforms } from './weather';
@@ -42,6 +44,15 @@ export interface BuildingUniforms {
   uLod: { value: Vector4 };
   /** The camera the levels are measured from (the view's, also while shadows are drawn). */
   uLodEye: { value: Vector3 };
+}
+
+/** No power, closed, on fire, under water: what stops a building's machines (`BuildingData.flags`). */
+const NO_POWER = 2;
+const STOPPED = 32 | 128 | 1024;
+/** What goes round on a building as it is now: nothing on an empty one; no machine without power. */
+function runs(b: BuildingData): Running {
+  const well = b.state !== STATE_ABANDONED && b.fire <= 0 && !(b.flags & STOPPED);
+  return { power: well && !(b.flags & NO_POWER), wind: well };
 }
 
 /** Rotation that maps model space (front at −z) onto the lot: see DESIGN §4 and buildings.ts. */
@@ -93,6 +104,8 @@ varying vec2 vRelief;
 const float FRAME_WIDE = 0.17;
 const float FRAME_GLASS = 0.06;
 const float FRAME_CARD = 0.03;
+/** A glow past this is a surface's own, in its own colour (OWN_GLOW). */
+const float OWN = ${OWN_GLOW.toFixed(1)};
 /** Four places in a pixel, where the geometry round a window is sampled too (so its edges are as smooth). */
 const vec2 FRAME_AT[4] = vec2[4](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(-0.375, 0.125), vec2(0.125, 0.375));
 /** The share of the pixel its frame fills, and which way the frame and the glass face there, each by its share. */
@@ -134,7 +147,8 @@ const NO_ROOF = { value: new Vector4(0, 0, 0, 0) };
 
 /**
  * `lod`: 0 for a mesh drawn at every distance; 1 near, 2 far, 3 skyline (see LodChunks). `roofs`: homes and
- * businesses, whose pitched roofs take the look the player wears (the sticker book, City Life).
+ * businesses, whose pitched roofs take the look the player wears (the sticker book, City Life). `turns`: for a mesh
+ * where something turns (`TurnTable`).
  */
 export function makeMaterial(
   uniforms: BuildingUniforms,
@@ -143,12 +157,13 @@ export function makeMaterial(
   weather: WeatherUniforms | null = null,
   lod = 0,
   roofs = false,
+  turns: TurnUniforms | null = null,
 ): Material {
   const mat = new MeshLambertMaterial();
   // three.js caches programs by the onBeforeCompile source, which is the same text for every
   // variant: without distinct keys, whichever compiled first (in a new city, the clipped
   // construction one) was reused for the other, and finished buildings drew nothing.
-  mat.customProgramCacheKey = () => `${clip ? 'building-clip' : 'building'}-${lod}`;
+  mat.customProgramCacheKey = () => `${clip ? 'building-clip' : 'building'}-${lod}${turns ? '-turns' : ''}`;
   mat.defines = { LOD_LEVEL: lod };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, {
@@ -160,6 +175,7 @@ export function makeMaterial(
       uWet: weather?.uWet ?? { value: 0 },
       uGrade: weather?.uGrade ?? { value: new Vector2() },
       uRoof: roofs ? ROOF_UNIFORM : NO_ROOF,
+      ...turns,
     });
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -175,10 +191,15 @@ varying vec2 vRelief;
 varying float vEmi;
 varying vec3 vWorldPos;
 varying float vUp;
+${turns ? TURN_GLSL : ''}
 ${clip ? 'attribute float clipY;\nvarying float vClip;' : ''}`,
       )
       // (What a vertex holds: `Arrays` in modelMerge.ts.)
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = face.xyz;')
+      .replace(
+        '#include <beginnormal_vertex>',
+        turns ? `${TURNED_GLSL}\nvec3 objectNormal = turnedTo;` : 'vec3 objectNormal = face.xyz;',
+      )
+      .replace('#include <begin_vertex>', turns ? 'vec3 transformed = turnedAt;' : '#include <begin_vertex>')
       .replace(
         '#include <worldpos_vertex>',
         `#include <worldpos_vertex>
@@ -279,30 +300,42 @@ if (frame > 0.0) normal = (viewMatrix * vec4(frameFacing, 0.0)).xyz;`,
       .replace(
         '#include <emissivemap_fragment>',
         // A lit window from far off is a pixel: brighter there, so the city twinkles (M26).
-        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += uWindow * max(vEmi, 0.0) * (1.0 - frame) * uNight * 1.6 * (1.0 + 1.2 * smoothstep(350.0, 2200.0, length(vViewPosition)));`,
+        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += (vEmi > OWN ? vTint * (vEmi - OWN) : uWindow * max(vEmi, 0.0)) * (1.0 - frame) * uNight * 1.6 * (1.0 + 1.2 * smoothstep(350.0, 2200.0, length(vViewPosition)));`,
       );
   };
   return mat;
 }
 
-/** The shadow pass's material for a level of detail: it casts what that level draws. */
-export function makeDepthMaterial(uniforms: BuildingUniforms, lod: number): Material {
+/** The shadow pass's material for a level of detail: it casts what that level draws, turned as it is drawn. */
+export function makeDepthMaterial(
+  uniforms: BuildingUniforms,
+  lod: number,
+  turns: TurnUniforms | null = null,
+): Material {
   const mat = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-  mat.customProgramCacheKey = () => `building-depth-${lod}`;
+  mat.customProgramCacheKey = () => `building-depth-${lod}${turns ? '-turns' : ''}`;
   mat.defines = { LOD_LEVEL: lod, LOD_SHADOW: 1 };
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uLod: uniforms.uLod, uLodEye: uniforms.uLodEye });
+    Object.assign(shader.uniforms, { uLod: uniforms.uLod, uLodEye: uniforms.uLodEye, ...turns });
+    const holds = 'attribute vec4 face;\nattribute vec4 paint;\nattribute vec2 pane;';
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLodPos;')
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vLodPos;\n${turns ? `${holds}\n${TURN_GLSL}` : ''}`,
+      )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvLodPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+        `${turns ? `${TURNED_GLSL}\nvec3 transformed = turnedAt;` : '#include <begin_vertex>'}
+vLodPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vLodPos;\n${LOD_GLSL}`)
       .replace(
         '#include <clipping_planes_fragment>',
-        '#include <clipping_planes_fragment>\nif (lodHidden(vLodPos, gl_FragCoord.xy)) discard;',
+        `#include <clipping_planes_fragment>
+#if LOD_LEVEL != 0
+if (lodHidden(vLodPos, gl_FragCoord.xy)) discard;
+#endif`,
       );
   };
   return mat;
@@ -360,6 +393,10 @@ export class BuildingRenderer {
       foot: number;
     }
   >();
+  /** The colours each building wears: its city's or district's paint (src/data/paints.ts). */
+  readonly paintwork: Paintwork;
+  /** The first of its rows in `turns`, for each building with something that turns. */
+  private rows = new Map<number, number>();
   /** Scale on the hand-over distances (the graphics quality: coarser pixels hand over sooner). */
   lodScale = 1;
 
@@ -369,6 +406,8 @@ export class BuildingRenderer {
     weather: WeatherUniforms | null = null,
     /** Which look each building wears: chosen already, or as they are placed. */
     private looks = new Looks(world),
+    /** What turns on the city's buildings, civic ones and all. */
+    readonly turns = new TurnTable(),
   ) {
     this.material = makeMaterial(this.uniforms, terrain, false, weather);
     this.clipMaterial = makeMaterial(this.uniforms, terrain, true, weather);
@@ -378,14 +417,54 @@ export class BuildingRenderer {
         ...[1, 2, 3].map((l) => makeMaterial(this.uniforms, terrain, false, weather, l)),
       ],
       depth: [undefined, ...[1, 2, 3].map((l) => makeDepthMaterial(this.uniforms, l))],
+      turning: {
+        colour: [0, 1, 2, 3].map((l) =>
+          makeMaterial(this.uniforms, terrain, false, weather, l, false, turns.uniforms),
+        ),
+        depth: [0, 1, 2, 3].map((l) => makeDepthMaterial(this.uniforms, l, turns.uniforms)),
+        table: turns,
+      },
     };
     // Its own set, for the roofs' look alone: the same programs, so nothing more is compiled.
     const roofed = [0, 1, 2, 3].map((l) => makeMaterial(this.uniforms, terrain, false, weather, l, true));
-    const mine: LodMaterials = { colour: roofed, depth: this.lodMaterials.depth };
+    const mine: LodMaterials = {
+      colour: roofed,
+      depth: this.lodMaterials.depth,
+      turning: {
+        ...this.lodMaterials.turning!,
+        colour: [0, 1, 2, 3].map((l) =>
+          makeMaterial(this.uniforms, terrain, false, weather, l, true, turns.uniforms),
+        ),
+      },
+    };
     this.chunks = new LodChunks('buildings', CHUNKS, mine, (id) => this.item(id));
     this.group.add(this.chunks.group);
+    this.paintwork = new Paintwork(world, {
+      ready: (b, paint, away) => {
+        const m = assets.zoned(b.def, b.w, b.d, this.look(b), paint);
+        const r = this.range;
+        // (Each level is painted when it is first asked for: here, not as a whole block's mesh is built.)
+        if (away < r.nearEnd + 200) void m.packed;
+        if (away > r.nearStart - 200 && away < r.skyEnd + 200) void m.far;
+        if (away > r.skyStart - 200) void m.sky;
+      },
+      done: (ids) => {
+        this.chunks.hurry = true;
+        for (const id of ids) {
+          this.place(id);
+          const c = this.siteCells.get(this.sites.get(id) ?? NaN);
+          if (c) c.key = '';
+        }
+      },
+      behind: () => this.chunks.behind,
+      finished: (worn) => assets.keepPaints(worn),
+    });
     world.onBuildings((changed, removed) => {
       const others = this.looks.settle([...removed, ...changed]);
+      for (const id of changed) {
+        const b = world.buildings.get(id);
+        if (b) this.paintwork.came(b);
+      }
       for (const ids of [removed, changed, others]) for (const id of ids) this.place(id);
     });
     // Ground cut away beside a lot: its base goes further down.
@@ -400,6 +479,7 @@ export class BuildingRenderer {
 
   /** Put up everything that stands in the city (its models are here by now: `GameRenderer.raise`). */
   raise(): void {
+    this.paintwork.begin();
     for (const b of inOrder(this.world)) this.place(b.id);
   }
 
@@ -426,6 +506,7 @@ export class BuildingRenderer {
       look: b.fire > 0 ? Math.min(1, b.fire * 1.2) : b.state === STATE_ABANDONED,
       seed: b.id,
       reach: Math.hypot(b.w, b.d) * (CELL / 2) + 2,
+      row0: this.rows.get(id),
       foot: this.world.buildingFoot(b),
     };
   }
@@ -456,6 +537,8 @@ export class BuildingRenderer {
     if (!b) {
       this.heights.delete(id);
       this.drawn.delete(id);
+      this.paintwork.went(id);
+      this.turn(id, null);
       this.chunks.set(id, null);
       return;
     }
@@ -475,10 +558,27 @@ export class BuildingRenderer {
       drawn.z === b.z &&
       drawn.yaw === buildingYaw(b) &&
       Math.abs(drawn.foot - foot) < 0.1
-    )
+    ) {
+      const row = this.rows.get(id);
+      if (row) this.turns.run(row, runs(b));
       return;
+    }
     this.drawn.set(id, { model: m, state: b.state, look, x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), foot });
+    this.turn(id, b.state === STATE_CONSTRUCTION ? null : b, m);
     this.chunks.set(id, b.state === STATE_CONSTRUCTION ? null : b);
+  }
+
+  /** Rows of their own for a building's wheels and hands, where it stands now; or its old ones given back. */
+  private turn(id: number, b: BuildingData | null, m?: ModelData): void {
+    const was = this.rows.get(id);
+    const row =
+      b && m?.turns
+        ? this.turns.take(m.turns, { x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), seed: b.id }, runs(b))
+        : 0;
+    // (Blocks still drawn with the old ones keep them until they are built again.)
+    if (was) this.turns.drop(was);
+    if (row) this.rows.set(id, row);
+    else this.rows.delete(id);
   }
 
   /** The look a building wears (`Looks`). */
@@ -493,7 +593,7 @@ export class BuildingRenderer {
 
   model(b: BuildingData): ModelData {
     if (b.state === STATE_RUBBLE) return assets.rubble(b.w, b.d, b.variant);
-    return assets.zoned(b.def, b.w, b.d, this.look(b));
+    return assets.zoned(b.def, b.w, b.d, this.look(b), this.paintwork.of(b));
   }
 
   /**
@@ -641,7 +741,9 @@ export class BuildingRenderer {
     else if (f === 2) this.uniforms.uLod.value.set(-2, -1, 3e9, 4e9);
     else if (f === 3) this.uniforms.uLod.value.set(-4, -3, -2, -1);
     else this.uniforms.uLod.value.set(r.nearStart, r.nearEnd, r.skyStart, r.skyEnd);
+    this.paintwork.update(this.eye);
     this.chunks.update(this.eye, this.range, false, view);
+    if (this.chunks.hurry && !this.paintwork.busy && !this.chunks.behind) this.chunks.hurry = false;
     this.rebuildConstruction();
   }
 
@@ -649,6 +751,7 @@ export class BuildingRenderer {
 
   /** Finish all pending chunk rebuilds now (tests and screenshots). */
   flushAll(): void {
+    this.paintwork.update(this.eye, true);
     this.chunks.update(this.eye, this.range, true);
     this.rebuildConstruction(Infinity);
   }

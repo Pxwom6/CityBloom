@@ -353,4 +353,44 @@ describe('bridges on low, level banks', () => {
       planRoad(sim.net, sim.terrain, type, line(660, 700, 1040, 700), 1e9, true, undefined, true).ok;
     expect([asItWas('street'), asItWas('boulevard')]).toEqual([true, false]);
   });
+
+  it('are joined only where they are back on the ground', () => {
+    const sim = river();
+    road(sim, line(660, 700, 1040, 700));
+    // Across the ramp, where the bridge stands some metres up; and ending on it.
+    expect(
+      sim.preview({ type: 'buildRoad', road: 'street', points: line(780, 600, 780, 800) }),
+    ).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/bridge: join it where/),
+    });
+    expect(sim.preview({ type: 'buildRoad', road: 'street', points: line(780, 600, 780, 700) }).ok).toBe(
+      false,
+    );
+    // Before it, and at the road's end.
+    const before = road(sim, line(700, 600, 700, 800)).created!;
+    expect(before).toHaveLength(2);
+    road(sim, line(660, 700, 660, 600));
+    const across = line(780, 600, 780, 800);
+    expect(planRoad(sim.net, sim.terrain, 'street', across, 1e9, true, undefined, true).ok).toBe(true);
+  });
+});
+
+describe('roads up on a deck', () => {
+  it('are not joined at a joint of their own up there', () => {
+    const sim = plain();
+    road(sim, line(900, 700, 900, 1090), 'motorway');
+    // A street over the highway, cut 17 m past it: the joint is on the deck.
+    const over = road(sim, line(617, 900, 1217, 900)).created!;
+    expect(over).toHaveLength(2);
+    expect(surface(sim, over[1]!, 0)).toBeGreaterThan(24);
+    for (const points of [line(917, 900, 917, 1000), line(917, 820, 917, 980)])
+      expect(sim.preview({ type: 'buildRoad', road: 'street', points })).toMatchObject({
+        ok: false,
+        reason: expect.stringMatching(/viaduct: join it where/),
+      });
+    // At its end, on the ground, it is a road like any other.
+    road(sim, line(1217, 900, 1217, 1000));
+    road(sim, line(1217, 900, 1300, 900));
+  });
 });

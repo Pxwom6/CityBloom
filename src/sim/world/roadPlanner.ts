@@ -611,16 +611,31 @@ function planCut(
           epPos(e),
         );
     }
-  // A viaduct can only be joined where it's back on the ground (M13; no grade separation yet).
+  // A viaduct or a bridge can only be joined where it's back on the ground (M13; no grade separation yet): not on
+  // its ramps, nor at a joint of its own up on the deck.
+  const upInTheAir = (sid: number, s: number, at: Vec2): RoadPlan | null => {
+    const ground = terrain.heightAt(at.x, at.z);
+    const { deck } = net.segment(sid);
+    if ((!deck && asItWas) || surfaceAt(net, terrain, sid, s, ground) <= ground + 1) return null;
+    return fail(
+      plan,
+      `Roads can't meet on a ${deck ? 'viaduct' : 'bridge'}: join it where it's back on the ground`,
+      v2(at.x, at.z),
+    );
+  };
   for (const sp of plan.splits) {
-    const deck = net.segment(sp.seg).deck;
-    if (deck && profileAt({ step: GRADING.step, h: deck }, sp.s) > terrain.heightAt(sp.x, sp.z) + 1)
-      return fail(
-        plan,
-        "Roads can't meet on a viaduct: join it where it's back on the ground",
-        v2(sp.x, sp.z),
-      );
+    const no = upInTheAir(sp.seg, sp.s, sp);
+    if (no) return no;
   }
+  if (!asItWas)
+    for (const p of finalPieces)
+      for (const e of [p.ea, p.eb]) {
+        if (e.kind !== 'node') continue;
+        for (const sid of net.segmentsAt(e.id)) {
+          const no = upInTheAir(sid, net.segment(sid).a === e.id ? 0 : net.curve(sid).length, e);
+          if (no) return no;
+        }
+      }
 
   // 4. Validation.
   const hwNew = roadHalfWidth(type);
@@ -1067,6 +1082,18 @@ function articled(name: string): string {
   return /^[aeiou]/i.test(name) ? `an ${name.toLowerCase()}` : `a ${name.toLowerCase()}`;
 }
 
+/** The height of a road that is there, over `ground`: its viaduct deck, its bridge over water, or the ground itself. */
+function surfaceAt(net: Network, terrain: Terrain, sid: number, s: number, ground: number): number {
+  const seg = net.segment(sid);
+  if (seg.deck) return profileAt({ step: GRADING.step, h: seg.deck }, s);
+  const bridge = deckProfile(
+    net.curve(sid),
+    (px, pz) => terrain.heightAt(px, pz),
+    ROAD_TYPES[seg.type].maxGrade,
+  );
+  return bridge ? Math.max(ground, deckAt(bridge, s)) : ground;
+}
+
 /**
  * How a new road of `type` crossing segment `sid` at `x` avoids meeting it (M19): over it on a deck
  * when either is a highway, under it when it's a viaduct high enough, or null for an ordinary
@@ -1083,15 +1110,7 @@ function separation(
   const seg = net.segment(sid);
   const other = net.curve(sid);
   const ground = terrain.heightAt(x.x, x.z);
-  // The other road's surface there: its viaduct deck, its bridge over water, or the ground.
-  const bridge = seg.deck
-    ? null
-    : deckProfile(other, (px, pz) => terrain.heightAt(px, pz), ROAD_TYPES[seg.type].maxGrade);
-  const surface = seg.deck
-    ? profileAt({ step: GRADING.step, h: seg.deck }, x.sb)
-    : bridge
-      ? Math.max(ground, deckAt(bridge, x.sb))
-      : ground;
+  const surface = surfaceAt(net, terrain, sid, x.sb, ground);
   const under = surface - Math.max(ground, SHORE_HEIGHT) >= GRADE_SEP.clearance;
   if (!under) {
     // Railways (M20) cross streets, avenues and dirt roads on the level and other railways at a

@@ -1,4 +1,4 @@
-import { count, pick, piece, size } from '../../../../inside/furniture';
+import { count, pick, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
   ball,
@@ -574,6 +574,99 @@ export const helm = piece({
   },
 });
 
+/** The diving suit. It's let. */
+export const diver = piece({
+  id: 'in_i023_diver',
+  name: 'Diving suit, let to a goldfish',
+  shelf: 'pets',
+  zero: 'middle',
+  solid: 'round',
+  params: { c: skin('tomato', 'Suit') },
+  build(o, m) {
+    m.part(
+      o.c,
+      (t) => {
+        lathe(t, [p(0, 0.62), p(0.28, 0.6), p(0.36, 0.85), p(0.34, 1.15), p(0.24, 1.32), p(0, 1.34)], 16);
+        for (const s of SIDES) {
+          pipe(
+            t,
+            [v(s * 0.16, 0.7, 0), v(s * 0.2, 0.36, -0.02), v(s * 0.2, 0.12, -0.02)],
+            [0.17, 0.16, 0.14],
+            10,
+          );
+          pipe(
+            t,
+            bend([s * 0.28, 1.16, 0], [s * 0.6, 1.0, 0], [s * 0.46, 0.68, -0.14], 5),
+            [0.13, 0.13, 0.12, 0.11, 0.1],
+            9,
+          );
+        }
+      },
+      matt,
+    );
+    m.part(
+      'gold',
+      (t) => {
+        for (const s of SIDES) {
+          egg(t, s * 0.21, 0.1, -0.09, 0.17, 0.1, 0.27, 12, 6);
+          ball(t, s * 0.45, 0.6, -0.17, 0.12, 1, 9, 6);
+        }
+        lathe(t, [p(0.36, 1.2), p(0.38, 1.26), p(0.26, 1.36), p(0.24, 1.42), p(0.2, 1.4)], 18);
+        loop(t, 0, 1.68, -0.27, 0.23, 0.045, 22, 6);
+        for (const s of SIDES) loop2(t, s * 0.33, 1.7, 0.02, 0.12, 0.03);
+        drum(t, 0, 0.05, 1.98, 2.1, 0.09, 10, 0.02);
+      },
+      shiny,
+    );
+    m.part(
+      'gold',
+      (t) =>
+        warp(
+          t,
+          (q) => ball(q, 0, 1.68, 0, 0.36, 0.98, 18, 11),
+          (x, y, z) => v(x, y, z < -0.2 && x * x + (y - 1.68) * (y - 1.68) < 0.06 ? -0.2 : z),
+        ),
+      shiny,
+    );
+    m.part('pool', (t) => plate(t, 0, 1.68, -0.24, 0.23, 0.03, 20), { gloss: 1, glow: 0.45, casts: false });
+    m.toy(
+      {
+        name: 'diving suit',
+        kind: 'once',
+        secs: 3.2,
+        sound: 'bubbles',
+        says: [
+          'It’s let. He’s very quiet.',
+          'One bedroom, sea views, no stairs.',
+          'He put a little castle in. You can’t see it from here.',
+        ],
+      },
+      () => {
+        m.move({ k: 'bob', way: [0.1, 0.02, 0], every: 1.1 }, () =>
+          m.at({ at: [0, 1.67, -0.3] }, () => fish(m, 'marigold', 'butter', 0.23, 0.12)),
+        );
+        for (let i = 0; i < 4; i++)
+          m.move({ k: 'ride', way: [0, 0.6, 0], every: 1.5, phase: i / 4 }, () =>
+            m.part('ice', (t) => ball(t, (i - 1.5) * 0.06, 2.14, 0.05, 0.03 + (i % 2) * 0.015, 1, 7, 5), {
+              gloss: 1,
+              casts: false,
+            }),
+          );
+      },
+    );
+    m.solidRound(0, 0, 0.45, 1.9);
+  },
+});
+/** A ring facing sideways. */
+function loop2(t: Tris, x: number, y: number, z: number, R: number, r: number): void {
+  pipe(
+    t,
+    Array.from({ length: 13 }, (_, i) => v(x, y + sin((i / 12) * TAU) * R, z + cos((i / 12) * TAU) * R)),
+    r,
+    5,
+  );
+}
+
 /** Stores. It's jam. */
 export const jam = piece({
   id: 'in_i023_jam',
@@ -755,7 +848,7 @@ const room: RoomRecipe = {
   h: 3.6,
   floor: 'boards',
   paper: 'half',
-  dim: 0.35,
+  dim: 0.4,
   paint: {
     floor: 'larch',
     floor2: 'honey',
@@ -786,8 +879,9 @@ const room: RoomRecipe = {
     { p: 'in_i023_hatch', wall: ['back', 3.7, 0.45], o: { r: 0.78 } },
     { p: 'in_i023_periscope', at: [-0.4, 0, -0.15], o: { h: 3.6 } },
     { p: 'in_i023_helm', at: [1.85, 0, 1.45], deg: 14 },
-    { p: 'in_bunk', wall: ['left', 1.55], o: { skin: 'sunflower' } },
+    { p: 'in_bunk', wall: ['left', 2.1], o: { skin: 'sunflower' } },
     { p: 'in_i023_jam', at: [-4.05, 0, -1.35], deg: -48, o: { n: 5, rows: 2 } },
+    { p: 'in_i023_diver', at: [4.15, 0, -0.45], deg: 46, o: { c: 'tomato' } },
     { p: 'in_i023_drip', at: [2.75, 0, -1.0], o: { h: 3.3 } },
     { p: 'in_pendant', at: [3.3, 0, -0.9], o: { skin: 'tomato', drop: 0.8, kind: 'ball' } },
     { p: 'in_pendant', at: [-2.9, 0, -1.2], o: { skin: 'sunflower', drop: 0.9, kind: 'ball' } },

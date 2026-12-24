@@ -619,7 +619,7 @@ const room: RoomRecipe = {
   h: 3.4,
   floor: 'check',
   paper: 'dado',
-  dim: 0.12,
+  dim: 0.35,
   paint: {
     floor: 'butter',
     floor2: 'cream',

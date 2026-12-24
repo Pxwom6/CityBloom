@@ -570,7 +570,7 @@ const room: RoomRecipe = {
   shape: 'cut',
   floor: 'concrete',
   paper: 'half',
-  dim: 0.3,
+  dim: 0.45,
   paint: {
     floor: 'snow',
     floor2: 'mist',

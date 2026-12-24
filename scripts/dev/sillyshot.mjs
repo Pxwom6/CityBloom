@@ -174,7 +174,7 @@ try {
         tilt: Number(tilt),
         dark: !!env.DARK,
         // (Nobody to watch once it has gone.)
-        watch: !!env.WATCH && !/^(mark|after)/.test(act),
+        watch: !!env.WATCH && !/^(mark|after|coming)/.test(act),
       },
     );
     const f = `${out}/${String(++k).padStart(2, '0')}-${kind}-${head.replace(/[:@.#]/g, '-')}.png`;

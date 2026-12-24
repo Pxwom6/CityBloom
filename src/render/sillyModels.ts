@@ -128,6 +128,7 @@ export interface DuckRig {
   head: Object3D;
   jaw: Object3D;
   wings: [Object3D, Object3D];
+  legs: [Object3D, Object3D];
   feet: [Object3D, Object3D];
 }
 
@@ -229,13 +230,40 @@ export function duckRig(mat: Material): DuckRig {
         },
         ORANGE,
       )
-      .egg([-1.4, 4.6, 0], [1.5, 5, 1.5], ORANGE_DEEP, 10, 8);
+      .egg([-1.4, 1.1, 0], [1.9, 1.3, 1.9], ORANGE_DEEP, 10, 6);
     const f = part(g.build(), mat);
     root.add(f);
     return f;
   }) as [Mesh, Mesh];
+  // A metre long, from the ankle up: `standDuck` stretches and leans each to where it goes in under the body.
+  const legs = feet.map(() => {
+    const m = part(new Clay().egg([0, 0.5, 0], [1.75, 0.62, 1.75], ORANGE_DEEP, 12, 8).build(), mat);
+    root.add(m);
+    return m;
+  }) as [Mesh, Mesh];
   root.add(body);
-  return { root, body, head, jaw, wings, feet };
+  return { root, body, head, jaw, wings, feet, legs };
+}
+
+const UP = new Vector3(0, 1, 0);
+const ankle = new Vector3();
+const hip = new Vector3();
+
+/** Its legs, from its feet to under its body, however far apart a stride has put them. */
+export function standDuck({ body, feet, legs }: Pick<DuckRig, 'body' | 'feet' | 'legs'>): void {
+  legs.forEach((leg, i) => {
+    const foot = feet[i]!;
+    ankle.set(-1.4, 0.6, 0).applyEuler(foot.rotation).add(foot.position);
+    const reach = Math.max(-9, Math.min(9, ankle.x - body.position.x)) * 0.5;
+    hip
+      .set(reach, -5.2, i ? 4.4 : -4.4)
+      .applyEuler(body.rotation)
+      .add(body.position);
+    leg.position.copy(ankle);
+    hip.sub(ankle);
+    leg.scale.y = Math.max(1, hip.length());
+    leg.quaternion.setFromUnitVectors(UP, hip.normalize());
+  });
 }
 
 /** A striped parachute over it, with its strings: the harness is at the origin. */

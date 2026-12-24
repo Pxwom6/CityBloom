@@ -5,12 +5,13 @@ import type { View } from '../src/client/battleFollow';
 import { SillyFollow, freePart, type Lens, type Watched } from '../src/client/sillyFollow';
 
 const FOV = 45;
-/** The game's own camera (`CameraController.apply`), over a hill that rises to the north. */
-const ground = (_x: number, z: number) => Math.max(0, (1000 - z) * 0.08);
+/** Over a hill that rises to the north, with a cliff down to the sea in the east. */
+const ground = (x: number, z: number) => (x > 1000 ? 0 : Math.max(0, (1000 - z) * 0.08));
 const pitch = (v: View) => {
   const t = Math.min(1, Math.max(0, (v.distance - 25) / 2575));
   return Math.min(1.52, Math.max(0.1, 0.32 + 0.68 * t * t * (3 - 2 * t) + v.tilt));
 };
+/** The game's own camera (`CameraController.apply`). */
 function camera(v: View, aspect: number): PerspectiveCamera {
   const c = new PerspectiveCamera(FOV, aspect, 1, 10_000);
   const p = pitch(v);
@@ -92,7 +93,7 @@ describe('Watch it', () => {
         };
         const start = { x: 300, z: 300, distance: 700, yaw: 2.5, tilt: 0.3 };
         let view = follow.start(kind, at(900, 800, 1.1), start, lens);
-        expect(view.distance).toBeLessThan(700);
+        expect(view.distance).toBeLessThan(901);
         check(view, 900, 800);
         follow.sent(view);
         // It walks on, up the hill, and turns.

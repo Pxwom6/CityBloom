@@ -34,10 +34,9 @@ export interface Free {
 
 /** No higher than this is looked up to: what comes down out of the sky is waited for near the ground (m). */
 const UP_MOST = 80;
-/** How much of the free height it fills, with the camera's distance no less and no more than this (m). */
+/** How much of the free height it fills, and the most the camera's distance (to the ground it looks at) may be (m). */
 const FILLS = 0.84;
-const NEAREST = 120;
-const FARTHEST = 800;
+const FARTHEST = 900;
 /** A duck is looked at from ahead and a little to one side (radians). */
 const ASIDE = 0.75;
 
@@ -66,8 +65,8 @@ export class SillyFollow {
   private set: View | null = null;
   /** Where in the picture it is kept: clear of its own card. */
   free: Free = { x: 0, y: 0, tall: 1 };
-  /** The player has chosen how near to be. */
-  private zoomed = false;
+  /** How far from it the camera is, so that it fits in; null once the player has chosen how near to be. */
+  private near: number | null = null;
   /** The heading the view has swung to. */
   private a: number | null = null;
 
@@ -86,26 +85,17 @@ export class SillyFollow {
       yaw: now.yaw + wrap(yaw - now.yaw),
       tilt: kind === 'ufo' ? -0.12 : 0,
     };
-    this.zoomed = false;
-    v.distance = this.fits(w, v, lens);
+    this.near = this.fits(w, v, lens);
     this.set = this.at(w, v, lens);
     return this.set;
   }
 
-  /**
-   * How near it fits in. (The camera's distance is to the ground it looks at, a good way past the visitor; and it
-   * looks down more steeply from farther off, so a few goes.)
-   */
-  private fits(w: Watched, from: View, lens: Lens): number {
-    const v = { ...from };
-    const up = Math.min(w.y - lens.ground(w.x, w.z), UP_MOST);
-    for (let i = 0; i < 6; i++) {
-      const [sin, cos] = [Math.sin(lens.pitch(v)), Math.cos(lens.pitch(v))];
-      const away = (w.tall * cos) / (2 * lens.half * this.free.tall * FILLS) + (w.tall / 2) * sin;
-      const past = (up * cos - this.free.y * lens.half * away) / sin;
-      v.distance = Math.min(FARTHEST, Math.max(NEAREST, away + up * sin + past * cos));
-    }
-    return v.distance;
+  /** How near it fits in. */
+  private fits(w: Watched, v: View, lens: Lens): number {
+    const pitch = lens.pitch(v);
+    return (
+      (w.tall * Math.cos(pitch)) / (2 * lens.half * this.free.tall * FILLS) + (w.tall / 2) * Math.sin(pitch)
+    );
   }
 
   stop(): void {
@@ -128,41 +118,45 @@ export class SillyFollow {
       this.set = null;
       return null;
     }
-    let { yaw, distance } = now;
+    let { yaw } = now;
     // It grows and shrinks (a parachute, a climb over the tower blocks): the camera draws back, or comes nearer.
-    if (distance !== was.distance) this.zoomed = true;
-    if (!this.zoomed && !still) distance += (this.fits(w, now, lens) - distance) * (1 - Math.exp(-dt / 2.5));
+    if (now.distance !== was.distance) this.near = null;
+    if (this.near !== null && !still)
+      this.near += (this.fits(w, now, lens) - this.near) * (1 - Math.exp(-dt / 2.5));
     if (w.a !== null && !still) {
       if (this.a === null) this.a = w.a;
       const by = wrap(w.a - this.a) * (1 - Math.exp(-dt / 5));
       this.a += by;
       yaw -= by;
     }
-    this.set = this.at(w, { ...now, yaw, distance }, lens);
+    this.set = this.at(w, { ...now, yaw }, lens);
     return this.set;
   }
 
   /**
    * Its middle in the middle of what is free: the view is aimed past it, by as much as it stands above the ground
-   * there, and to the side. (That ground may be a hill's: a few goes find where the two meet.)
+   * there, and to the side. The camera's distance is to that ground, a good way behind the visitor. (It may be a
+   * hill's, or down by the sea; and the camera looks down more steeply from farther off: a few goes find it all.)
    */
-  private at(w: Watched, v: View, lens: Lens): View {
-    const { free } = this;
-    const [sin, cos] = [Math.sin(lens.pitch(v)), Math.cos(lens.pitch(v))];
+  private at(w: Watched, from: View, lens: Lens): View {
+    const { free, near } = this;
+    const v = { ...from };
     const y = Math.min(w.y, lens.ground(w.x, w.z) + UP_MOST);
     const down = -free.y * lens.half;
-    const spot = (by: number, side: number) => ({
-      x: w.x - Math.sin(v.yaw) * by + Math.cos(v.yaw) * side,
-      z: w.z - Math.cos(v.yaw) * by - Math.sin(v.yaw) * side,
-    });
     let [by, side] = [0, 0];
-    for (let i = 0; i < 5; i++) {
-      const p = spot(by, side);
-      const up = y - lens.ground(p.x, p.z);
-      const to = (up * cos + down * (v.distance - up * sin)) / (sin + down * cos);
-      by += (Math.min(v.distance * 0.9, Math.max(-v.distance * 0.5, to)) - by) * (i ? 0.6 : 1);
-      side = -free.x * lens.wide * (v.distance - up * sin - by * cos);
+    for (let i = 0; i < 10; i++) {
+      v.x = w.x - Math.sin(v.yaw) * by + Math.cos(v.yaw) * side;
+      v.z = w.z - Math.cos(v.yaw) * by - Math.sin(v.yaw) * side;
+      const [sin, cos] = [Math.sin(lens.pitch(v)), Math.cos(lens.pitch(v))];
+      const up = y - lens.ground(v.x, v.z);
+      const to =
+        near === null
+          ? Math.min(v.distance * 0.9, (up * cos + down * (v.distance - up * sin)) / (sin + down * cos))
+          : (up * cos + down * near) / sin;
+      by += (Math.max(-300, Math.min(700, to)) - by) * (i ? 0.6 : 1);
+      if (near !== null) v.distance = Math.min(FARTHEST, Math.max(60, near + up * sin + by * cos));
+      side = -free.x * lens.wide * (near ?? v.distance - up * sin - by * cos);
     }
-    return { ...v, ...spot(by, side) };
+    return v;
   }
 }

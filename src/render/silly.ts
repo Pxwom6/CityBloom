@@ -52,6 +52,7 @@ import {
   parachute,
   plain,
   puddlePicture,
+  standDuck,
   saucerRig,
   shed,
   toyCar,
@@ -609,6 +610,7 @@ export class SillyEffects {
     wings[0].rotation.set(flap, 0, 0);
     wings[1].rotation.set(-flap, 0, 0);
     this.placeFeet(feet, v, t, { x, z, a, y }, dangling, wet);
+    standDuck(d);
     this.rippleAt(d, x, z, wet || v.act === 'rise', f);
   }
 
@@ -713,6 +715,7 @@ export class SillyEffects {
       foot.position.set(-2 + 2 * Math.sin(this.clock * 2 + i * Math.PI), 1, i ? 5 : -5);
       foot.rotation.set(0, 0, -0.5);
     });
+    standDuck(d);
     this.rippleAt(d, d.at.x, d.at.z, dive < 0.9, f);
   }
 

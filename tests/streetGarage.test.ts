@@ -36,7 +36,11 @@ function skin(g: BufferGeometry) {
   let holds = 0;
   for (let t = 0; t < of.length; t += 3) {
     const [a, b, c] = [of[t]!, of[t + 1]!, of[t + 2]!];
-    const [p, q, r] = [a, b, c].map((i) => [at[i * 3]!, at[i * 3 + 1]!, at[i * 3 + 2]!]) as [number[], number[], number[]];
+    const [p, q, r] = [a, b, c].map((i) => [at[i * 3]!, at[i * 3 + 1]!, at[i * 3 + 2]!]) as [
+      number[],
+      number[],
+      number[],
+    ];
     holds +=
       (p[0]! * (q[1]! * r[2]! - q[2]! * r[1]!) -
         p[1]! * (q[0]! * r[2]! - q[2]! * r[0]!) +
@@ -119,7 +123,8 @@ describe('the garage', () => {
         expect(Math.abs(x)).toBeLessThan(size.half - 0.3);
         expect(Math.abs(z)).toBeLessThan(size.wide);
         // (Under a roof they have to fit: sitting they are 1.4 m from their feet's zero to their cap.)
-        if (!['scooter', 'cabrio', 'motorboat', 'rowboat'].includes(kind)) expect(y + 1.4).toBeLessThan(size.tall);
+        if (!['scooter', 'cabrio', 'motorboat', 'rowboat'].includes(kind))
+          expect(y + 1.4).toBeLessThan(size.tall);
       });
 
       it('has its lamps in front and behind, on both its sides', () => {

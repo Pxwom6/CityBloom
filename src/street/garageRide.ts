@@ -24,7 +24,9 @@ export function bodyFor(model: CarModel, p: CarParts): ToyCar {
   if (v.on === 'water') return new ToyBoat(size, model === 'rowboat' ? OARS : MOTOR);
   const feel = { ...DRIVE, ...v.feel };
   // (A long one turns about its back wheels, wherever they are.)
-  return p.half < LONG ? new ToyCar(size, feel) : new LongCar({ ...size, axle: (p.axles[0]! - p.axles.at(-1)!) / 2 }, feel);
+  return p.half < LONG
+    ? new ToyCar(size, feel)
+    : new LongCar({ ...size, axle: (p.axles[0]! - p.axles.at(-1)!) / 2 }, feel);
 }
 
 /** What one of the garage's has over the everyday cars: lamps that shine, a key, oars, two cars behind it. */

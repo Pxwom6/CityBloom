@@ -19,8 +19,26 @@ export const PALE = '#f6f6f2';
 export function wheel(b: Chunk, r: number, wide: number, hub: string = HUB): void {
   const w = wide / 2;
   if (!b.own) {
-    b.lathe([[0, -w], [r, -w], [r, w], [0, w]], b.fine ? 11 : 10, TYRE);
-    b.lathe([[0, w - 0.03], [r * 0.56, w - 0.03], [r * 0.5, w + 0.03], [0, w + 0.03]], 6, hub);
+    b.lathe(
+      [
+        [0, -w],
+        [r, -w],
+        [r, w],
+        [0, w],
+      ],
+      b.fine ? 11 : 10,
+      TYRE,
+    );
+    b.lathe(
+      [
+        [0, w - 0.03],
+        [r * 0.56, w - 0.03],
+        [r * 0.5, w + 0.03],
+        [0, w + 0.03],
+      ],
+      6,
+      hub,
+    );
     return;
   }
   b.lathe(
@@ -56,19 +74,34 @@ export function wheels(
   at.axles.forEach((x, k) => {
     for (const s of [1, -1]) {
       const hub: P3 = [x, at.radius, s * at.track];
-      b.turns(k < steered ? TURN.steered : TURN.wheel, hub, () => b.at(hub, one, [0, s > 0 ? 0 : Math.PI, 0]));
+      b.turns(k < steered ? TURN.steered : TURN.wheel, hub, () =>
+        b.at(hub, one, [0, s > 0 ? 0 : Math.PI, 0]),
+      );
     }
   });
 }
 
 /** Lamps in pairs: white in front at x, red behind; `z` out from the middle. */
-export function lamps(b: Chunk, front: number, back: number, y: number, z: number, size = 0.12, high = y): void {
+export function lamps(
+  b: Chunk,
+  front: number,
+  back: number,
+  y: number,
+  z: number,
+  size = 0.12,
+  high = y,
+): void {
   for (const s of [1, -1]) {
     b.lights(LAMP.front, () =>
       b.block([front - 0.08, y - size, s * z - size], [front + 0.03, y + size, s * z + size], FRONT, 0.04),
     );
     b.lights(LAMP.back, () =>
-      b.block([back - 0.03, high - size, s * z - size * 0.8], [back + 0.07, high + size, s * z + size * 0.8], BACK, 0.03),
+      b.block(
+        [back - 0.03, high - size, s * z - size * 0.8],
+        [back + 0.07, high + size, s * z + size * 0.8],
+        BACK,
+        0.03,
+      ),
     );
   }
 }
@@ -90,9 +123,13 @@ export function house(b: Chunk, g: Chunk, h: House, paint: string, roof = paint,
   const { x0, x1, y0, y1, w, back, front, side } = h;
   g.block([x0, y0 - 0.05, -w], [x1, y1, w], GLASS, 0.05, [back, front, side]);
   const t = w - side;
-  b.block([x0 + back - 0.05, y1 - 0.05, -t - 0.05], [x1 - front + 0.05, y1 + 0.09, t + 0.05], roof, 0.06, [
-    0.05, 0.05, 0.05,
-  ]);
+  b.block(
+    [x0 + back - 0.05, y1 - 0.05, -t - 0.05],
+    [x1 - front + 0.05, y1 + 0.09, t + 0.05],
+    roof,
+    0.06,
+    [0.05, 0.05, 0.05],
+  );
   b.near(() => {
     for (const s of [1, -1]) {
       const post = (xa: number, xb: number, r = 0.05) =>
@@ -107,25 +144,21 @@ export function house(b: Chunk, g: Chunk, h: House, paint: string, roof = paint,
 /** A steering wheel in front of somebody's hands, leaning back by `lean`, and what it stands on. */
 export function helm(b: Chunk, at: P3, r = 0.18, lean = 0.5): void {
   b.inside(() =>
-    b.at(
-      at,
-      () => {
-        b.lathe(
-          [
-            [r - 0.022, 0],
-            [r, -0.022],
-            [r + 0.022, 0],
-            [r, 0.022],
-          ],
-          10,
-          '#26282d',
-          true,
-        );
-        b.slab([-r, -0.025, -0.012], [r, 0.025, 0.012], '#4a4e55');
-        b.rod([0, 0, 0], [0, 0, -0.34], 0.03, '#4a4e55', 5);
-      },
-      [0, -Math.PI / 2, -lean],
-    ),
+    b.at(at, () => {
+      b.lathe(
+        [
+          [r - 0.022, 0],
+          [r, -0.022],
+          [r + 0.022, 0],
+          [r, 0.022],
+        ],
+        10,
+        '#26282d',
+        true,
+      );
+      b.slab([-r, -0.025, -0.012], [r, 0.025, 0.012], '#4a4e55');
+      b.rod([0, 0, 0], [0, 0, -0.34], 0.03, '#4a4e55', 5);
+    }, [0, -Math.PI / 2, -lean]),
   );
 }
 
@@ -152,7 +185,15 @@ export function rider(b: Chunk, at: P3, shirt: string, hair = '#5b3a24', skin = 
 }
 
 /** A smooth bend of an outline: the points of an arc round (x, y), from one angle to another (degrees). */
-export function arc(x: number, y: number, r: number, from: number, to: number, n: number, ry = r): [number, number][] {
+export function arc(
+  x: number,
+  y: number,
+  r: number,
+  from: number,
+  to: number,
+  n: number,
+  ry = r,
+): [number, number][] {
   return [...Array(n + 1).keys()].map((k) => {
     const a = ((from + ((to - from) * k) / n) * Math.PI) / 180;
     return [x + Math.cos(a) * r, y + Math.sin(a) * ry];

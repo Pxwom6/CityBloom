@@ -202,7 +202,9 @@ export class ToyCar {
       if (Math.abs(off) < D.lane)
         this.heading = wrap(this.heading + off * (1 - Math.exp(-dt / D.straighten)));
     }
-    this.way = wrap(this.way + wrap(this.heading + this.slip(rate) - this.way) * (1 - Math.exp(-dt / D.weight)));
+    this.way = wrap(
+      this.way + wrap(this.heading + this.slip(rate) - this.way) * (1 - Math.exp(-dt / D.weight)),
+    );
 
     const gone = this.v * dt;
     this.touched += dt;

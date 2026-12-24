@@ -12,7 +12,13 @@ export type Glow = IUniform<number[]>;
 export const noGlow = (): Glow => ({ value: Object.keys(LAMP).map(() => 0) });
 
 /** How the lamps stand at `night` (0 to 1), braking or not, the blue ones going round for `call` seconds now. */
-export function glowAt(out: number[], night: number, braking: boolean, call: number | null, soft: boolean): number[] {
+export function glowAt(
+  out: number[],
+  night: number,
+  braking: boolean,
+  call: number | null,
+  soft: boolean,
+): number[] {
   const dark = Math.max(0, Math.min(1, (night - 0.2) / 0.4));
   out[LAMP.none] = 0;
   out[LAMP.front] = 1.25 * dark;
@@ -90,7 +96,10 @@ export function fleetMaterial(glow: Glow): MeshLambertMaterial {
           if (color.x + color.y + color.z > 2.99) vColor.rgb = instanceColor.rgb;
         #endif`,
       )
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = turned(objectNormal);')
+      .replace(
+        '#include <beginnormal_vertex>',
+        '#include <beginnormal_vertex>\nobjectNormal = turned(objectNormal);',
+      )
       .replace(
         '#include <begin_vertex>',
         `vec3 transformed = aTurn.w < 0.5 ? position : turned(position - aTurn.xyz) + aTurn.xyz;
@@ -109,7 +118,12 @@ export function fleetMaterial(glow: Glow): MeshLambertMaterial {
 
 /** Their windows: seen through, a little. */
 export function windowMaterial(glow: Glow): MeshLambertMaterial {
-  const m = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false });
+  const m = new MeshLambertMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+  });
   lampLit(m, glow);
   return m;
 }

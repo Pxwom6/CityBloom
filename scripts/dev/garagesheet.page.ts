@@ -19,7 +19,14 @@ import {
 } from 'three';
 import { OwnCar } from '../../src/street/cars';
 import { Figure } from '../../src/street/people';
-import { GARAGE_KINDS, isGarageKind, partsFor, VEHICLES, wholeOf, type GarageKind } from '../../src/street/garage';
+import {
+  GARAGE_KINDS,
+  isGarageKind,
+  partsFor,
+  VEHICLES,
+  wholeOf,
+  type GarageKind,
+} from '../../src/street/garage';
 import { fleetMaterial, glowAt, noGlow, windowMaterial } from '../../src/street/garageLook';
 import type { CarModel } from '../../src/street/toys';
 
@@ -46,7 +53,9 @@ function stage(night: boolean) {
   const sky = new Color(night ? '#1d2748' : '#a9d3ee');
   s.background = sky;
   s.fog = new Fog(sky, 60, 220);
-  s.add(new HemisphereLight(night ? '#6f8ae0' : '#d6ebff', night ? '#2c3560' : '#8c7d5c', night ? 0.84 : 1.1));
+  s.add(
+    new HemisphereLight(night ? '#6f8ae0' : '#d6ebff', night ? '#2c3560' : '#8c7d5c', night ? 0.84 : 1.1),
+  );
   const sun = new DirectionalLight(night ? '#9fb4ff' : '#fff1d6', night ? 0.35 : 2.6);
   sun.position.set(14, 26, 16);
   sun.castShadow = true;
@@ -97,7 +106,13 @@ function eye(view: View, kind: CarModel, half: number, tall: number, aspect: num
   return c;
 }
 
-function made(kind: CarModel, as: NonNullable<Ask['as']>, night: boolean, call: boolean, hidden: boolean): Group {
+function made(
+  kind: CarModel,
+  as: NonNullable<Ask['as']>,
+  night: boolean,
+  call: boolean,
+  hidden: boolean,
+): Group {
   const g = new Group();
   if (as === 'own' || !isGarageKind(kind)) {
     const colour = isGarageKind(kind) ? VEHICLES[kind].colour : '#2f5d9e';
@@ -116,7 +131,10 @@ function made(kind: CarModel, as: NonNullable<Ask['as']>, night: boolean, call: 
   glowAt(glow.value, night ? 1 : 0, false, call ? 0.1 : null, false);
   const w = wholeOf(kind, as);
   const solid = new InstancedMesh(w.solid, fleetMaterial(glow), 1);
-  w.solid.setAttribute('aRun', new InstancedBufferAttribute(new Float32Array([0.35, -0.4, call ? 1 : 0, 0]), 4));
+  w.solid.setAttribute(
+    'aRun',
+    new InstancedBufferAttribute(new Float32Array([0.35, -0.4, call ? 1 : 0, 0]), 4),
+  );
   solid.setMatrixAt(0, new Matrix4());
   solid.setColorAt(0, new Color(VEHICLES[kind].colour));
   solid.castShadow = true;
@@ -141,7 +159,10 @@ function sheet(ask: Ask): { width: number; height: number } {
       const one = made(kind, as, night, call, view === 'seat');
       const size = isGarageKind(kind) ? partsFor(kind) : { half: 2.2, tall: 1.6 };
       const water = isGarageKind(kind) && VEHICLES[kind].on === 'water';
-      const sea = new Mesh(new PlaneGeometry(300, 300).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: '#3f9fc4' }));
+      const sea = new Mesh(
+        new PlaneGeometry(300, 300).rotateX(-Math.PI / 2),
+        new MeshLambertMaterial({ color: '#3f9fc4' }),
+      );
       if (water) {
         sea.position.y = 0.06;
         scene.add(sea);

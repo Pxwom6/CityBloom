@@ -62,7 +62,13 @@ export function streetTests(game: Game) {
       const near = game.renderer.traffic.cars.filter((c) => Math.hypot(c.x - s.self.x, c.z - s.self.z) < 60);
       return {
         ...s.self,
-        ...{ phase: s.phase, act: s.act, offer: s.offer?.label ?? null, sign: s.sign?.name ?? null, gear: s.gear },
+        ...{
+          phase: s.phase,
+          act: s.act,
+          offer: s.offer?.label ?? null,
+          sign: s.sign?.name ?? null,
+          gear: s.gear,
+        },
         ...{ cars: near.length, waiting: near.filter((c) => c.waited > 0).length, left: s.left.length },
         view: { yaw: s.view.yaw, pitch: s.view.pitch, distance: s.view.distance, share: s.view.share },
       };
@@ -81,7 +87,11 @@ export function streetTests(game: Game) {
       return garage()?.bring(kind, at) ?? false;
     },
     /** `n` of the garage's stand along the lanes round the player, `level` near or far (0: none), for a measurement. */
-    crowd(n: number, level: 'near' | 'far' = 'near', kinds: GarageKind[] = ['taxi', 'police', 'fire', 'garbage', 'bus']) {
+    crowd(
+      n: number,
+      level: 'near' | 'far' = 'near',
+      kinds: GarageKind[] = ['taxi', 'police', 'fire', 'garbage', 'bus'],
+    ) {
       const s = game.street;
       if (!s) return;
       const { x, z } = s.self;

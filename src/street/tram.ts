@@ -113,7 +113,13 @@ export function paceAt(rails: Rails, s: number, v: number, dir: 1 | -1 = 1): num
 }
 
 /** Its speed after `dt` seconds (backwards: less than nothing), with `room` metres clear in front of its nose. */
-export function tramSpeed(v: number, ask: Pick<Pedals, 'go' | 'brake'>, dt: number, pace: number, room = Infinity): number {
+export function tramSpeed(
+  v: number,
+  ask: Pick<Pedals, 'go' | 'brake'>,
+  dt: number,
+  pace: number,
+  room = Infinity,
+): number {
   const T = TRAMWAY;
   if (ask.brake > 0.05 && ask.go <= 0.05) {
     if (v > 0) v = Math.max(0, v - T.brake * ask.brake * dt);
@@ -210,11 +216,13 @@ export class ToyTram extends ToyCar {
     this.room.behind += gone;
     if (rails.round) this.s -= Math.floor(this.s / rails.long) * rails.long;
     const push = bendAt(rails, this.s) * this.v * this.v;
-    this.song += (Math.min(1, Math.max(0, (Math.abs(push) - 0.7) / 1.4)) - this.song) * (1 - Math.exp(-dt / 0.25));
+    this.song +=
+      (Math.min(1, Math.max(0, (Math.abs(push) - 0.7) / 1.4)) - this.song) * (1 - Math.exp(-dt / 0.25));
     // Its body swings on its springs, and swings back.
     this.sway += ((push / T.bend) * 0.05 * 42 - this.lean * 42 - this.sway * 3.4) * dt;
     this.lean += this.sway * dt;
-    this.dip += (Math.max(-1, Math.min(1, (was - this.v) / dt / 7)) * 0.016 - this.dip) * (1 - Math.exp(-dt / 0.3));
+    this.dip +=
+      (Math.max(-1, Math.min(1, (was - this.v) / dt / 7)) * 0.016 - this.dip) * (1 - Math.exp(-dt / 0.3));
   }
 
   /** Its cars, each between two places on the rails. */

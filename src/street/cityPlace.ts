@@ -222,6 +222,11 @@ export class CityPlace implements Place {
     return best < WADE ? null : best;
   }
 
+  /** (A bridge high over it is no matter, a pier is.) */
+  deep(x: number, z: number): boolean {
+    return this.city.world.ground.h(x, z) < WADE && this.floor(x, z, 1.7) === null;
+  }
+
   /** The same place without what moves: the camera isn't pushed about by a car that draws up behind. */
   readonly still: Place = {
     floor: (x, z, up) => this.floor(x, z, up),

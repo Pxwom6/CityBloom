@@ -157,7 +157,11 @@ describe('a bus in real towns', () => {
           b.put(place, t.x, t.z, t.y + 3, t.heading);
         }
         if (k % 24 === 0)
-          ask = { go: roll() < 0.75 ? 1 : 0, brake: roll() < 0.3 ? 1 : 0, steer: roll() < 0.4 ? 0 : roll() * 2 - 1 };
+          ask = {
+            go: roll() < 0.75 ? 1 : 0,
+            brake: roll() < 0.3 ? 1 : 0,
+            steer: roll() < 0.4 ? 0 : roll() * 2 - 1,
+          };
         place.look(b.x, b.z);
         const was = { x: b.x, z: b.z, heading: b.heading };
         b.step(place, ask, 1 / 30, road);
@@ -167,7 +171,10 @@ describe('a bus in real towns', () => {
         around.gather(place, b.x, b.z, 7, b.y + 0.6, b.y + 1.3);
         const [c, s] = [Math.cos(b.heading), Math.sin(b.heading)];
         const reach = b.size.half - b.size.wide;
-        if (around.between(b.x - c * reach, b.z - s * reach, b.x + c * reach, b.z + s * reach) && k % 1000 > 5)
+        if (
+          around.between(b.x - c * reach, b.z - s * reach, b.x + c * reach, b.z + s * reach) &&
+          k % 1000 > 5
+        )
           trouble.push(`a wall in it at ${k}`);
         if (around.between(was.x, was.z, b.x, b.z)) trouble.push(`through a wall at ${k}`);
       }
@@ -183,9 +190,11 @@ describe('a tram', () => {
     const pts: number[] = [];
     const n = Math.ceil((Math.PI * r) / 1.5);
     for (let x = 0; x < long; x += 1.5) pts.push(x, 0, -r);
-    for (let k = 0; k < n; k++) pts.push(long + Math.sin((k / n) * Math.PI) * r, 0, -Math.cos((k / n) * Math.PI) * r);
+    for (let k = 0; k < n; k++)
+      pts.push(long + Math.sin((k / n) * Math.PI) * r, 0, -Math.cos((k / n) * Math.PI) * r);
     for (let x = long; x > 0; x -= 1.5) pts.push(x, 0, r);
-    for (let k = 0; k < n; k++) pts.push(-Math.sin((k / n) * Math.PI) * r, 0, Math.cos((k / n) * Math.PI) * r);
+    for (let k = 0; k < n; k++)
+      pts.push(-Math.sin((k / n) * Math.PI) * r, 0, Math.cos((k / n) * Math.PI) * r);
     return new Track(pts, true);
   };
 
@@ -363,7 +372,8 @@ describe('a boat', () => {
     for (let k = 0; k < 4000 && starts.length < 6; k++) {
       const [x, z] = [40 + roll() * (b.sea.x1 - 80), 40 + roll() * (b.sea.z1 - 80)];
       const [ground, by] = [town.world.ground.h(x, z), town.world.ground.h(x + 30, z)];
-      if (ground < -1.5 && by > 0.5 && starts.every((s) => Math.hypot(s.x - x, s.z - z) > 60)) starts.push({ x, z });
+      if (ground < -1.5 && by > 0.5 && starts.every((s) => Math.hypot(s.x - x, s.z - z) > 60))
+        starts.push({ x, z });
     }
     expect(starts.length).toBeGreaterThan(2);
     let [gone, ashore] = [0, 0];
@@ -373,12 +383,15 @@ describe('a boat', () => {
       b.put(place, s.x, s.z, 0, 0);
       let ask: Pedals = GO;
       for (let k = 0; k < 2400; k++) {
-        if (k % 40 === 0) ask = { go: roll() < 0.8 ? 1 : 0, brake: roll() < 0.25 ? 1 : 0, steer: roll() * 2 - 1 };
+        if (k % 40 === 0)
+          ask = { go: roll() < 0.8 ? 1 : 0, brake: roll() < 0.25 ? 1 : 0, steer: roll() * 2 - 1 };
         place.look(b.x, b.z);
         const [x, z] = [b.x, b.z];
         b.step(place, ask, 1 / 30);
         gone += Math.hypot(b.x - x, b.z - z);
-        if (!afloat(place, b.x, b.z)) throw new Error(`on land at ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`);
+        // (Hills are no water, however high they are over it.)
+        if (!afloat(place, b.x, b.z) || town.world.ground.h(b.x, b.z) > -0.4)
+          throw new Error(`on land at ${b.x.toFixed(1)}, ${b.z.toFixed(1)}`);
         if (k % 60 === 0) {
           const at = b.ashore(place);
           if (at) {
@@ -391,4 +404,23 @@ describe('a boat', () => {
     expect(gone).toBeGreaterThan(1500);
     expect(ashore).toBeGreaterThan(3);
   }, 240_000);
+
+  it('gets away from the shore it is boarded at', async () => {
+    const town = await streetTown('Saves/Town20k.citybloom');
+    const place = new CityPlace(town.city);
+    const b = new ToyBoat({ half: 3, wide: 1.05, axle: 2 }, MOTOR);
+    // Somebody stands at the water's edge here; the lake is to the east, a hill behind them.
+    const from = { x: 1030, z: 1390 };
+    place.look(from.x, from.z);
+    expect(afloat(place, from.x - 6, from.z)).toBe(false);
+    let out = 1;
+    while (out < 8 && !b.floats(place, from.x + out, from.z, 0)) out += 0.5;
+    expect(out).toBeLessThan(6.5);
+    b.put(place, from.x + out, from.z, 0, 0);
+    for (let t = 0; t < 4; t += dt) {
+      place.look(b.x, b.z);
+      b.step(place, GO, dt);
+    }
+    expect(b.x - from.x - out).toBeGreaterThan(20);
+  }, 120_000);
 });

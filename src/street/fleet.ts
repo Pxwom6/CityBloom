@@ -86,7 +86,13 @@ export class Fleet {
     }
     l.solid.setMatrixAt(i, this.m);
     l.solid.setColorAt(i, colour);
-    l.run.setXYZW(i, how.rolled ?? 0, how.empty ? 99 : (how.steer ?? 0), how.call ? 1 : 0, how.braking ? 1 : 0);
+    l.run.setXYZW(
+      i,
+      how.rolled ?? 0,
+      how.empty ? 99 : (how.steer ?? 0),
+      how.call ? 1 : 0,
+      how.braking ? 1 : 0,
+    );
     l.solid.count = l.n;
     for (const a of [l.solid.instanceMatrix, l.solid.instanceColor!, l.run]) a.needsUpdate = true;
     if (!l.glass) return;

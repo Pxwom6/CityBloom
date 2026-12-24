@@ -22,7 +22,14 @@ import { ToyTram, TRAMWAY, TRAM_CARS, type Spot, type Track } from './tram';
 const NEAR = { close: 48, far: 130 };
 /** What the city calls them, and what they are in the garage. */
 const CITY: Record<string, GarageKind> = {
-  ...{ police: 'police', fire: 'fire', ambulance: 'ambulance', garbage: 'garbage', plough: 'plough', bus: 'bus' },
+  ...{
+    police: 'police',
+    fire: 'fire',
+    ambulance: 'ambulance',
+    garbage: 'garbage',
+    plough: 'plough',
+    bus: 'bus',
+  },
 };
 /** How near a bus or a tram one has to be to get in (m), and how slow it goes (m/s). */
 const REACH = { board: 4, slow: 3, boat: 6.5 };
@@ -120,7 +127,12 @@ export class GaragePart implements StreetPart {
           size: m.size,
         };
         // (Nobody drives from its other end.)
-        this.fleet.add(k === 1 ? 'tramMiddle' : 'tram', at, 0.25, { ...how, steer: 0, flip: k === 2, empty: k === 2 });
+        this.fleet.add(k === 1 ? 'tramMiddle' : 'tram', at, 0.25, {
+          ...how,
+          steer: 0,
+          flip: k === 2,
+          empty: k === 2,
+        });
       });
     return true;
   }
@@ -239,7 +251,10 @@ export class GaragePart implements StreetPart {
           const [x, z] = [self.x - m.x, self.z - m.z];
           if (Math.abs(m.y - self.y) > 2.5 || Math.abs(x) + Math.abs(z) > 30) continue;
           const [c, s] = [Math.cos(m.heading), Math.sin(m.heading)];
-          const [u, v] = [Math.max(0, Math.abs(x * c + z * s) - m.half), Math.max(0, Math.abs(z * c - x * s) - 1.25)];
+          const [u, v] = [
+            Math.max(0, Math.abs(x * c + z * s) - m.half),
+            Math.max(0, Math.abs(z * c - x * s) - 1.25),
+          ];
           const away = Math.hypot(u, v);
           if (away < REACH.board && (!best || away < best.away)) best = { m, kind, away, lines };
         }
@@ -288,7 +303,7 @@ export class GaragePart implements StreetPart {
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2;
         const [x, z] = [self.x + Math.cos(a) * out, self.z + Math.sin(a) * out];
-        if (place.floor(x, z, 0.3) !== null) continue;
+        if (!place.deep(x, z)) continue;
         // Along the shore, or its nose out to sea.
         for (const heading of [a + Math.PI / 2, a])
           if (this.probe.floats(place, x, z, heading)) return (this.berth = { x, z, heading, away: out });
@@ -337,7 +352,14 @@ export class GaragePart implements StreetPart {
     if (works && b.at < this.pulled) {
       const bus = this.street.sound();
       if (bus)
-        burst(bus.ctx, bus.out, bus.ctx.currentTime + 0.005, { colour: 'pink', f0: 900, f1: 420, q: 0.7, gain: 0.09, dur: 0.2 });
+        burst(bus.ctx, bus.out, bus.ctx.currentTime + 0.005, {
+          colour: 'pink',
+          f0: 900,
+          f1: 420,
+          q: 0.7,
+          gain: 0.09,
+          dur: 0.2,
+        });
     }
     this.pulled = b.at;
   }
@@ -351,7 +373,11 @@ export class GaragePart implements StreetPart {
     const near = this.standing();
     if (near) {
       const { m, kind, away, lines } = near;
-      return { label: kind === 'bus' ? 'Drive bus' : 'Drive tram', away, go: () => this.takeOut(m, kind, lines) };
+      return {
+        label: kind === 'bus' ? 'Drive bus' : 'Drive tram',
+        away,
+        go: () => this.takeOut(m, kind, lines),
+      };
     }
     const at = this.water();
     return at && { label: 'Boat', away: at.away, go: () => this.launch(at) };

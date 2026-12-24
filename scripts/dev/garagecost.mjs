@@ -15,7 +15,10 @@ const PORT = Number(flag('port', '4285'));
 const n = Number(flag('n', '30'));
 const quality = flag('quality', 'phone');
 const serve = ['vite', 'preview', '--outDir', flag('dist', 'dist-test'), '--host', '127.0.0.1'];
-const server = spawn('npx', [...serve, '--port', `${PORT}`, '--strictPort'], { stdio: 'ignore', detached: true });
+const server = spawn('npx', [...serve, '--port', `${PORT}`, '--strictPort'], {
+  stdio: 'ignore',
+  detached: true,
+});
 process.on('exit', () => {
   try {
     process.kill(-server.pid);
@@ -48,35 +51,47 @@ try {
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
     timeout: 180_000,
   });
-  await page.evaluate(async (h) => {
-    const g = window.__game;
-    g.setSpeed(0);
-    const now = ((await g.getState()).tick + 7 * 60) % 1440;
-    await g.advance((h * 60 - now + 1440) % 1440 || 1);
-    const spot = g.street.spot(3);
-    g.setCamera({ x: spot.x, z: spot.z, distance: 260, yaw: 0.4, tilt: 0 });
-    await g.waitFrames(20);
-    g.setSpeed(1);
-    await g.street.goDown(spot);
-  }, Number(flag('hour', '13')));
+  await page.evaluate(
+    async (h) => {
+      const g = window.__game;
+      g.setSpeed(0);
+      const now = ((await g.getState()).tick + 7 * 60) % 1440;
+      await g.advance((h * 60 - now + 1440) % 1440 || 1);
+      const spot = g.street.spot(3);
+      g.setCamera({ x: spot.x, z: spot.z, distance: 260, yaw: 0.4, tilt: 0 });
+      await g.waitFrames(20);
+      g.setSpeed(1);
+      await g.street.goDown(spot);
+    },
+    Number(flag('hour', '13')),
+  );
   await page.waitForFunction(() => window.__game.street.now()?.phase === 'on', null, { timeout: 60_000 });
   const cdp = await ctx.newCDPSession(page);
   const runs = { none: [], near: [], far: [] };
   for (let k = 0; k < Number(flag('rounds', '4')); k++)
     for (const what of Object.keys(runs)) {
-      await page.evaluate(([n, what]) => window.__game.street.crowd(what === 'none' ? 0 : n, what), [n, what]);
+      await page.evaluate(
+        ([n, what]) => window.__game.street.crowd(what === 'none' ? 0 : n, what),
+        [n, what],
+      );
       await page.waitForTimeout(400);
       if (what === 'near' && !k && flag('shot', '')) await page.screenshot({ path: flag('shot', '') });
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(flag('throttle', '4')) });
       const r = await page.evaluate((ms) => window.__game.recordFrames(ms), Number(flag('ms', '2500')));
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-      const { calls, triangles } = await page.evaluate(async () => (await window.__game.getState()).renderStats);
+      const { calls, triangles } = await page.evaluate(
+        async () => (await window.__game.getState()).renderStats,
+      );
       runs[what].push({ work: r.work, interval: r.interval, calls, triangles });
     }
   for (const [what, all] of Object.entries(runs)) {
     const work = all.flatMap((r) => r.work);
     const interval = all.flatMap((r) => r.interval);
-    const mid = (k) => pct(all.map((r) => r[k]), 0.5);
+    const mid = (k) =>
+      pct(
+        all.map((r) => r[k]),
+        0.5,
+      );
     console.log(
       `${what === 'none' ? 'without' : `${n} ${what}`}`.padEnd(10),
       `work ${pct(work, 0.5).toFixed(2)} / ${pct(work, 0.95).toFixed(2)} ms, every ${pct(interval, 0.5).toFixed(2)} ms,`,

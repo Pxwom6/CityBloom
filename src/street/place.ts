@@ -10,6 +10,8 @@ export interface Place {
    * nobody can stand (deep water, off the edge of the world).
    */
   floor(x: number, z: number, up: number): number | null;
+  /** Open water here, too deep to wade, with no pier over it: where a boat can be. */
+  deep?(x: number, z: number): boolean;
   /** Walls that stand between heights `lo` and `hi` and come within `r` of (x, z). */
   walls(x: number, z: number, r: number, lo: number, hi: number, each: (w: Wall) => void): void;
   /** Round things in the way, the same. */

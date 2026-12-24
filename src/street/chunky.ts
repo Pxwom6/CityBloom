@@ -12,7 +12,16 @@ export type P3 = readonly [number, number, number];
 export type Corner = readonly [number, number, number?];
 
 /** What of a vehicle shines, and when (`garageLook.ts`): each piece of it carries one of these. */
-export const LAMP = { none: 0, front: 1, back: 2, blueA: 3, blueB: 4, sign: 5, inside: 6, window: 7 } as const;
+export const LAMP = {
+  none: 0,
+  front: 1,
+  back: 2,
+  blueA: 3,
+  blueB: 4,
+  sign: 5,
+  inside: 6,
+  window: 7,
+} as const;
 export type Lamp = (typeof LAMP)[keyof typeof LAMP];
 /** What moves on a vehicle seen as one piece: its wheels, those in front, a wind-up key, a propeller, two oars. */
 export const TURN = { none: 0, wheel: 1, steered: 2, key: 3, left: 4, right: 5, who: 6 } as const;
@@ -28,9 +37,15 @@ type Plane = readonly [number, number, number, number];
 
 /** Where three planes (normal, distance) meet. */
 function meet(a: Plane, b: Plane, c: Plane, out: Vector3): Vector3 {
-  const bc = X.set(b[0], b[1], b[2]).cross(Y.set(c[0], c[1], c[2])).clone();
-  const ca = X.set(c[0], c[1], c[2]).cross(Y.set(a[0], a[1], a[2])).clone();
-  const ab = X.set(a[0], a[1], a[2]).cross(Y.set(b[0], b[1], b[2])).clone();
+  const bc = X.set(b[0], b[1], b[2])
+    .cross(Y.set(c[0], c[1], c[2]))
+    .clone();
+  const ca = X.set(c[0], c[1], c[2])
+    .cross(Y.set(a[0], a[1], a[2]))
+    .clone();
+  const ab = X.set(a[0], a[1], a[2])
+    .cross(Y.set(b[0], b[1], b[2]))
+    .clone();
   const det = a[0] * bc.x + a[1] * bc.y + a[2] * bc.z;
   return out
     .copy(bc.multiplyScalar(a[3]))
@@ -117,7 +132,11 @@ export class Chunk {
     this.pos.push(X.x, X.y, X.z);
     // (Turned by the inverse transposed: a squashed ball's light is still right.)
     const e = this.m.elements;
-    const [a, b, c] = [e[0]! ** 2 + e[1]! ** 2 + e[2]! ** 2, e[4]! ** 2 + e[5]! ** 2 + e[6]! ** 2, e[8]! ** 2 + e[9]! ** 2 + e[10]! ** 2];
+    const [a, b, c] = [
+      e[0]! ** 2 + e[1]! ** 2 + e[2]! ** 2,
+      e[4]! ** 2 + e[5]! ** 2 + e[6]! ** 2,
+      e[8]! ** 2 + e[9]! ** 2 + e[10]! ** 2,
+    ];
     N.set(nx / a, ny / b, nz / c).transformDirection(this.m);
     this.nrm.push(N.x, N.y, N.z);
     this.col.push(this.tint.r, this.tint.g, this.tint.b);
@@ -170,10 +189,12 @@ export class Chunk {
     );
     const thin = Math.min(
       ...BITS.map((bit) =>
-        Math.min(...[0, 1, 2, 3].map((k) => {
-          const i = [...Array(8).keys()].filter((j) => !(j & bit))[k]!;
-          return c[i]!.distanceTo(c[i | bit]!);
-        })),
+        Math.min(
+          ...[0, 1, 2, 3].map((k) => {
+            const i = [...Array(8).keys()].filter((j) => !(j & bit))[k]!;
+            return c[i]!.distanceTo(c[i | bit]!);
+          }),
+        ),
       ),
     );
     // (Too fine a bevel is only triangles: sooner so on one of many than on the player's own.)
@@ -212,7 +233,13 @@ export class Chunk {
    * A block from one corner to the other. `taper`: its top drawn in at the back, at the front and on each side (m);
    * `r`: how round.
    */
-  block(a: P3, b: P3, color: Color | string, r = 0.06, taper: readonly [number, number, number] = [0, 0, 0]): this {
+  block(
+    a: P3,
+    b: P3,
+    color: Color | string,
+    r = 0.06,
+    taper: readonly [number, number, number] = [0, 0, 0],
+  ): this {
     const [back, front, side] = taper;
     return this.hexa(
       [...Array(8).keys()].map((i): P3 => {
@@ -231,7 +258,15 @@ export class Chunk {
   }
 
   /** A thin one on a side of it (`s`: 1 right, -1 left), `out` proud of a face `z` metres out and `into` it. */
-  plate(s: number, z: number, into: number, out: number, a: readonly [number, number], b: readonly [number, number], color: Color | string): this {
+  plate(
+    s: number,
+    z: number,
+    into: number,
+    out: number,
+    a: readonly [number, number],
+    b: readonly [number, number],
+    color: Color | string,
+  ): this {
     const [n, f] = s > 0 ? [z - into, z + out] : [-z - out, -z + into];
     return this.slab([a[0], a[1], n], [b[0], b[1], f], color);
   }
@@ -309,7 +344,8 @@ export class Chunk {
       const cap = inner.map((p) => this.put(p.x, p.y, z + s * wide(p.y), 0, narrow.by, s));
       for (const [a, b, c] of faces) this.tri(cap[a!]!, cap[b!]!, cap[c!]!);
       const rim = ring.map((p) => this.put(p.x, p.y, z + s * (wide(p.y) - bevel), p.nx, p.ny, 0));
-      if (bevel) for (let i = 0; i < m; i++) this.quad(cap[i]!, cap[(i + 1) % m]!, rim[(i + 1) % m]!, rim[i]!);
+      if (bevel)
+        for (let i = 0; i < m; i++) this.quad(cap[i]!, cap[(i + 1) % m]!, rim[(i + 1) % m]!, rim[i]!);
       rims.push(rim);
     }
     const [p, q] = rims as [number[], number[]];
@@ -321,7 +357,12 @@ export class Chunk {
    * A piece turned on a lathe about the z axis (`at` puts it elsewhere): its outline as [how far out, how far along],
    * from one end of the axis to the other, or `loop`: a ring that never touches it.
    */
-  lathe(outline: readonly (readonly [number, number])[], sides: number, color: Color | string, loop = false): this {
+  lathe(
+    outline: readonly (readonly [number, number])[],
+    sides: number,
+    color: Color | string,
+    loop = false,
+  ): this {
     this.tint.set(color);
     const n = this.fine ? sides : Math.max(5, Math.ceil(sides * 0.6));
     const long = loop ? outline.length : outline.length - 1;
@@ -349,7 +390,8 @@ export class Chunk {
           const [c, s] = [Math.cos(t), Math.sin(t)];
           return this.put(c * p[0], s * p[0], p[1], c * l[0] || 1e-9, s * l[0], l[1]);
         });
-      const tip = (p: readonly [number, number], l: readonly [number, number]) => this.put(0, 0, p[1], 0, 0, Math.sign(l[1]) || 1);
+      const tip = (p: readonly [number, number], l: readonly [number, number]) =>
+        this.put(0, 0, p[1], 0, 0, Math.sign(l[1]) || 1);
       if (a[0] < 1e-6) {
         const t = tip(a, la);
         const r = ring(b, lb);
@@ -430,7 +472,9 @@ export class Chunk {
     const spans = ribs.length - 1;
     for (let i = 0; i < n; i++) {
       this.tint.set(colours[i % colours.length]!);
-      const lights = [...Array(spans).keys()].map((k) => face(k, i).multiplyScalar(way * Math.sign(ribs[1]![0]![0] - ribs[0]![0]![0])));
+      const lights = [...Array(spans).keys()].map((k) =>
+        face(k, i).multiplyScalar(way * Math.sign(ribs[1]![0]![0] - ribs[0]![0]![0])),
+      );
       const rows = ribs.map((rib, k) => {
         const l = new Vector3();
         if (k > 0) l.add(lights[k - 1]!);
@@ -438,7 +482,8 @@ export class Chunk {
         l.normalize();
         return [i, (i + 1) % n].map((q) => this.put(...rib[q]!, l.x, l.y, l.z));
       });
-      for (let k = 0; k < spans; k++) this.quad(rows[k]![0]!, rows[k + 1]![0]!, rows[k + 1]![1]!, rows[k]![1]!);
+      for (let k = 0; k < spans; k++)
+        this.quad(rows[k]![0]!, rows[k + 1]![0]!, rows[k + 1]![1]!, rows[k]![1]!);
     }
     this.tint.set(colours[0]!);
     const ahead = Math.sign(ribs[spans]![0]![0] - ribs[0]![0]![0]);
@@ -447,7 +492,8 @@ export class Chunk {
       [spans, ahead],
     ] as const) {
       const cap = ribs[k]!.map((p) => this.put(...p, s, 0, 0));
-      for (const [a, b, c] of ShapeUtils.triangulateShape(flat(k), [])) this.tri(cap[a!]!, cap[b!]!, cap[c!]!);
+      for (const [a, b, c] of ShapeUtils.triangulateShape(flat(k), []))
+        this.tri(cap[a!]!, cap[b!]!, cap[c!]!);
     }
     return this;
   }

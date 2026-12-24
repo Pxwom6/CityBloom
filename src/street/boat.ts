@@ -25,7 +25,16 @@ export interface Afloat {
 }
 
 export const MOTOR: Afloat = { top: 15, back: 4, push: 7.5, drift: 0.6, turn: 1.25, heave: 0.28, drag: 0.1 };
-export const OARS: Afloat = { top: 5.2, back: 1.8, push: 8, drift: 0.45, turn: 1.3, heave: 0.3, drag: 0.32, stroke: 1.15 };
+export const OARS: Afloat = {
+  top: 5.2,
+  back: 1.8,
+  push: 8,
+  drift: 0.45,
+  turn: 1.3,
+  heave: 0.3,
+  drag: 0.32,
+  stroke: 1.15,
+};
 
 /** The share of a stroke the oars are in the water. */
 const PULL = 0.48;
@@ -70,7 +79,8 @@ export function sail(w: Way, b: Afloat, ask: Pedals, dt: number, at = 0): Way {
   const bite = row
     ? Math.min(1, 0.25 + Math.abs(ahead) * 0.12 + (want ? 0.35 : 0.5) * beat * 0.6)
     : Math.min(1, 0.3 * Math.abs(want) + 0.13 * Math.abs(ahead));
-  const spin = w.spin + (ask.steer * b.turn * bite * (ahead < -0.2 ? -1 : 1) - w.spin) * (1 - Math.exp(-dt / b.heave));
+  const spin =
+    w.spin + (ask.steer * b.turn * bite * (ahead < -0.2 ? -1 : 1) - w.spin) * (1 - Math.exp(-dt / b.heave));
   return { ahead, aside, spin };
 }
 
@@ -80,8 +90,9 @@ export const rise = (v: number, top: number): number => {
   return 0.17 * Math.exp(-(((k - 0.42) / 0.24) ** 2)) + 0.055 * Math.min(1, k * 1.4);
 };
 
-/** Is there a hand's depth under a boat here? (`Place.floor` knows none where nobody can wade.) */
-export const afloat = (place: Place, x: number, z: number): boolean => place.floor(x, z, 0.3) === null;
+/** Is there water under a boat here, deep enough for it? */
+export const afloat = (place: Place, x: number, z: number): boolean =>
+  place.deep ? place.deep(x, z) : place.floor(x, z, 0.3) === null;
 
 /** A boat the player drives: a car to whoever asks, but on water. */
 export class ToyBoat extends ToyCar {
@@ -146,8 +157,10 @@ export class ToyBoat extends ToyCar {
       if (works || (this.at > 0.02 && this.at < 0.98)) this.at += ((back ? -1 : 1) * dt) / boat.stroke;
       this.at -= Math.floor(this.at);
       const hard = Math.max(ask.go, ask.brake);
-      this.oars.left += (Math.min(1, hard + Math.max(0, steer)) - this.oars.left) * (1 - Math.exp(-dt / 0.12));
-      this.oars.right += (Math.min(1, hard + Math.max(0, -steer)) - this.oars.right) * (1 - Math.exp(-dt / 0.12));
+      this.oars.left +=
+        (Math.min(1, hard + Math.max(0, steer)) - this.oars.left) * (1 - Math.exp(-dt / 0.12));
+      this.oars.right +=
+        (Math.min(1, hard + Math.max(0, -steer)) - this.oars.right) * (1 - Math.exp(-dt / 0.12));
     }
     const was = w.ahead;
     Object.assign(w, sail(w, boat, { ...ask, steer: this.wheel }, dt, this.at));
@@ -173,7 +186,9 @@ export class ToyBoat extends ToyCar {
     const { boat, run: w } = this;
     const [h, roll, pitch] = swell(this.x, this.z, -this.heading, this.time, 1);
     this.y = h;
-    const nose = boat.stroke ? 0.02 * pull(this.at) * Math.max(this.oars.left, this.oars.right) : rise(w.ahead, boat.top);
+    const nose = boat.stroke
+      ? 0.02 * pull(this.at) * Math.max(this.oars.left, this.oars.right)
+      : rise(w.ahead, boat.top);
     this.pitch += (pitch + nose - this.pitch) * ease;
     this.roll += (roll + w.spin * Math.max(-1, Math.min(1, w.ahead / 6)) * 0.2 - this.roll) * ease;
   }
@@ -271,4 +286,3 @@ export class ToyBoat extends ToyCar {
     return best;
   }
 }
-

@@ -46,7 +46,9 @@ try {
     [ask, kinds],
   );
   await page.setViewportSize({ width: size.width, height: size.height });
-  await page.locator('#c').screenshot({ path: out, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality: 88 } : {}) });
+  await page
+    .locator('#c')
+    .screenshot({ path: out, ...(out.endsWith('.jpg') ? { type: 'jpeg', quality: 88 } : {}) });
   console.log(`${out}: ${size.width} x ${size.height}`);
 } finally {
   await browser.close();

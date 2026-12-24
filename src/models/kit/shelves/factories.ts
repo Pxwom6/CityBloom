@@ -22,7 +22,7 @@ import {
   type V3,
 } from '../geometry';
 import { frame, pane, ribbon, strip } from '../openings';
-import { hand as clockHand, turnsFor } from '../drawing';
+import { hand as clockHand, nearer, turnsFor } from '../drawing';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from '../piece';
 import { WALL_SKINS } from '../walls';
 
@@ -1198,9 +1198,21 @@ export const sawBlade = piece({
         const [c, s] = cosSin(((k + f) * 4) / o.teeth);
         line.push([c * o.r * d, s * o.r * d + o.up]);
       }
-    m.turn({ at: [0, o.up, 0], axis: [0, 0, 1], by: 'power', rate: turnsFor(o.r, 1.5, 8) }, () =>
-      m.part('saw_blade', o.skin, (t) => prismZ(t, line, -0.14, 0.14)),
-    );
+    // It cuts with the steep side of its teeth.
+    m.turn({ at: [0, o.up, 0], axis: [0, 0, 1], by: 'power', rate: -turnsFor(o.r, 1.5, 8) }, () => {
+      m.part('saw_blade', o.skin, (t) => prismZ(t, line, -0.14, 0.14));
+      // Three painted flashes, or nobody could tell that it goes round.
+      nearer(m, 'saw_mark', o.hub, (t) => {
+        for (const e of [-1, 1])
+          for (let k = 0; k < 3; k++) {
+            const p = (q: number, a: number): V3 => {
+              const [c, s] = cosSin(((k + a) * 4) / 3);
+              return [c * o.r * q, s * o.r * q + o.up, e * 0.17];
+            };
+            cap(t, [p(0.3, 0), p(0.76, 0.12), p(0.76, 0.27), p(0.3, 0.2)], [0, 0, e]);
+          }
+      });
+    });
     for (const e of [-1, 1])
       m.part('saw_hub', o.hub, (t) => {
         const one: P2[] = [

@@ -14,7 +14,7 @@ import { readBudgets } from '../scripts/lib/modelPipeline';
 import { buildHandModel } from '../src/render/assets/handmade';
 import { PALETTES } from '../src/render/assets/models';
 import { Arrays, appendModel } from '../src/render/modelMerge';
-import { TurnTable, angleOf, breeze, type Standing } from '../src/render/turning';
+import { TurnTable, WINDS, angleOf, breeze, type Standing } from '../src/render/turning';
 import { SPEED_TICKS_PER_SECOND } from '../src/sim/time';
 
 /**
@@ -331,19 +331,166 @@ describe('the table of what turns', () => {
     }
   });
 
-  it('stops where it is, and goes on from there; the clocks start again without a jump', () => {
+  /** Lets a table's clocks run for `s` seconds at `fps`, and says how far round a row is after each picture. */
+  const film = (
+    t: TurnTable,
+    row: number,
+    s: number,
+    o: { fps?: number; wind?: number; hours?: number } = {},
+  ) => {
+    const fps = o.fps ?? 60;
+    const seen: number[] = [];
+    for (let i = 0; i < s * fps; i++) {
+      clock.at += SPEED_TICKS_PER_SECOND[1] / fps;
+      t.time.frame(clock.at, 1 / fps, o.wind ?? 1, 0, false, clock.hour + ((clock.at / 60) % 24));
+      t.tell();
+      seen.push(angleOf(t.row(row), t.time.now));
+    }
+    return seen;
+  };
+  const clock = { at: 0, hour: 0 };
+  /** What it turned from one picture to the next (radians, the shorter way). */
+  const steps = (a: number[]) => a.slice(1).map((v, i) => v - a[i]! - TAU * Math.round((v - a[i]!) / TAU));
+
+  it('winds down to a stand and up again, never with a jerk, and stands exactly where it stopped', () => {
+    for (const from of [0, 59.95]) {
+      const t = new TurnTable();
+      const row = t.take([wheel, sails], here(), ALL);
+      t.time.now.power = t.time.now.wind = from;
+      const whole = steps(film(t, row, 1));
+      const pace = whole[0]!;
+      expect(pace).toBeGreaterThan(0.002);
+      t.run(row, { power: false, wind: true });
+      const down = steps(film(t, row, WINDS * 60 + 0.2));
+      // Slower at every picture, by no more than a little, and none of it backwards.
+      down.forEach((v, i) => {
+        expect(v).toBeLessThanOrEqual((down[i - 1] ?? pace) + 1e-5);
+        expect(v).toBeGreaterThanOrEqual(-1e-6);
+        expect((down[i - 1] ?? pace) - v).toBeLessThan(pace / 100);
+      });
+      const [at] = film(t, row, 1 / 60);
+      expect(t.row(row).rate).toBe(0);
+      // Long after, the sails beside it going on, it stands where it stood.
+      film(t, row, 60, { fps: 5 }).forEach((v) => expect(Math.cos(v - at!)).toBeCloseTo(1, 9));
+      expect(steps(film(t, row + 1, 0.2))[0]).toBeGreaterThan(0.005);
+      t.run(row, ALL);
+      const up = steps([at!, ...film(t, row, WINDS * 60 + 0.5)]);
+      up.forEach((v, i) => {
+        expect(v - (up[i - 1] ?? 0)).toBeLessThan(pace / 100);
+        expect(v).toBeGreaterThanOrEqual((up[i - 1] ?? 0) - 1e-5);
+      });
+      expect(up.at(-1)).toBeCloseTo(pace, 4);
+      expect(t.row(row).since).toBe(0);
+    }
+  });
+
+  it('turned back half way, goes on from the pace it has', () => {
     const t = new TurnTable();
-    const row = t.take([wheel, sails], here(), ALL);
-    const before = at(t, row, { power: 12.34, wind: 20 });
+    const row = t.take([wheel], here(), ALL);
+    const [pace] = steps(film(t, row, 0.1));
+    let last = film(t, row, 0.1).at(-1)!;
+    let was = pace!;
+    // On and off as a flickering supply would have it: on, off, on, off…
+    for (let k = 0; k < 9; k++) {
+      t.run(row, k % 2 ? ALL : { power: false, wind: true });
+      for (const v of steps([last, ...film(t, row, 0.7 + 0.9 * (k % 4))])) {
+        expect(Math.abs(v - was)).toBeLessThan(pace! / 60);
+        expect(v).toBeGreaterThan(-1e-6);
+        was = v;
+      }
+      last = angleOf(t.row(row), t.time.now);
+    }
+  });
+
+  it('writes its rows as it stops and once it has, and not in between', () => {
+    const t = new TurnTable();
+    const rows = [1, 2, 3].map((seed) => t.take([wheel], here({ seed }), ALL));
+    const version = () => t.uniforms.uTurns.value.version;
+    film(t, rows[0]!, 5);
+    let was = version();
+    film(t, rows[0]!, 5);
+    expect(version()).toBe(was);
+    for (const r of rows) t.run(r, { power: false, wind: false });
+    // (Three rows, but the GPU is sent the table once a picture at most.)
+    was = version();
+    film(t, rows[0]!, WINDS * 60 - 1);
+    expect(version()).toBe(was);
+    film(t, rows[0]!, 2);
+    expect(version()).toBeGreaterThan(was);
+    was = version();
+    film(t, rows[0]!, 20);
+    // Told again what it knows: nothing.
+    for (const r of rows) t.run(r, { power: false, wind: false });
+    expect(version()).toBe(was);
+  });
+
+  it('a wheel’s cabins stay level and on it while it stops; a pendulum comes to rest hanging down', () => {
+    const t = new TurnTable();
+    const cabin = { ...wheel, at: [4, 10, 0] as P3, on: 1, level: true as const };
+    const row = t.take([wheel, cabin], here(), ALL);
+    film(t, row, 3);
+    for (const on of [{ power: false, wind: false }, ALL]) {
+      t.run(row, on);
+      for (let i = 0; i < 20; i++) {
+        film(t, row, 0.4);
+        const top = t.carry(row + 1, [4, 11, 0], [0, 1, 0]);
+        const [hub] = [t.carry(row, [4, 10, 0], [0, 1, 0]).p];
+        expect(top.n[1]).toBeCloseTo(1, 4);
+        expect(top.p[1]! - hub[1]!).toBeCloseTo(1, 3);
+        expect(top.p[0]! - hub[0]!).toBeCloseTo(0, 3);
+      }
+    }
+    const pendulum = { ...wheel, rate: 8, swing: 0.1 };
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const p = t.take([pendulum], here({ seed }), ALL);
+      film(t, p, 1.37 * seed);
+      t.run(p, { power: false, wind: false });
+      film(t, p, WINDS * 60 + 5);
+      expect(t.row(p).rate).toBe(0);
+      expect(angleOf(t.row(p), t.time.now)).toBeCloseTo(0, 3);
+    }
+  });
+
+  it('a clock stops where it is; its hands go round to the time once it goes again', () => {
+    const t = new TurnTable();
+    const minute = { ...wheel, by: 'hour' as const, rate: 1, rest: 0 };
+    const row = t.take([minute], here(), ALL);
+    film(t, row, 1);
     t.run(row, { power: false, wind: true });
-    at(t, row, {}).forEach((v, k) => expect(v).toBeCloseTo(before[k]!, 2));
-    const spun = at(t, row + 1, { wind: 20.05 });
-    const held = at(t, row, { power: 17 });
-    held.forEach((v, k) => expect(v).toBeCloseTo(before[k]!, 2));
-    expect(spun).not.toEqual(at(t, row + 1, { wind: 20 }));
+    const [at] = film(t, row, 1 / 60);
+    // Two hours and a quarter without power (at eight minutes a second).
+    film(t, row, 17, { fps: 10 }).forEach((v) => expect(Math.cos(v - at!)).toBeCloseTo(1, 6));
     t.run(row, ALL);
-    at(t, row, {}).forEach((v, k) => expect(v).toBeCloseTo(before[k]!, 2));
-    at(t, row, { power: 0 }).forEach((v, k) => expect(v).toBeCloseTo(at(t, row, { power: 60 })[k]!, 2));
+    const back = steps([at!, ...film(t, row, 6)]);
+    back.forEach((v) => expect(Math.abs(v)).toBeLessThan(0.06));
+    expect(t.row(row)).toMatchObject({ since: 0, beat: 0 });
+    const right = -TAU * (t.time.now.hour % 1);
+    expect(Math.cos(angleOf(t.row(row), t.time.now) - right)).toBeCloseTo(1, 6);
+  });
+
+  it('drawn again while it stops (greyed, charred), a wheel goes on from where it was', () => {
+    const t = new TurnTable();
+    const turns = [wheel, sails];
+    const row = t.take(turns, here(), ALL);
+    film(t, row, 4);
+    t.run(row, { power: false, wind: false });
+    film(t, row, 2);
+    const again = t.take(turns, here(), { power: false, wind: false }, row);
+    expect(again).not.toBe(row);
+    for (let i = 0; i < 8; i++) {
+      for (const k of [0, 1])
+        expect(angleOf(t.row(again + k), t.time.now)).toBeCloseTo(angleOf(t.row(row + k), t.time.now), 9);
+      film(t, row, 1);
+    }
+    expect(t.row(again).rate).toBe(0);
+    // One that was running until its house was left winds down in the new rows, not at once.
+    const b = t.take(turns, here({ seed: 5 }), ALL);
+    film(t, b, 1);
+    const left = t.take(turns, here({ seed: 5 }), { power: false, wind: false }, b);
+    expect(Math.abs(steps(film(t, left, 0.2))[0]!)).toBeGreaterThan(0.001);
+    // … and a building the page has only just heard of stands from the first.
+    const still = t.take(turns, here({ seed: 6 }), { power: false, wind: false });
+    expect(t.row(still)).toMatchObject({ rate: 0, since: 0 });
   });
 
   it('a flag flies down the wind, whatever way its house stands', () => {

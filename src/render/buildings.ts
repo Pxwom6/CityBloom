@@ -21,7 +21,8 @@ import { Paintwork } from './paintwork';
 import { FRAME_INNER, FRAME_OUTER, OWN_GLOW, PANE } from './assets/builder';
 import { Arrays, GLOW, appendModel } from './modelMerge';
 import { releaseAfterUpload } from './release';
-import { TURN_GLSL, TURNED_GLSL, TurnTable, type Running, type TurnUniforms } from './turning';
+import { buildingRuns } from './running';
+import { TURN_GLSL, TURNED_GLSL, TurnTable, type TurnUniforms } from './turning';
 import type { ModelData } from './assets/builder';
 import type { TerrainUniforms } from './terrain';
 import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUniforms } from './weather';
@@ -44,15 +45,6 @@ export interface BuildingUniforms {
   uLod: { value: Vector4 };
   /** The camera the levels are measured from (the view's, also while shadows are drawn). */
   uLodEye: { value: Vector3 };
-}
-
-/** No power, closed, on fire, under water: what stops a building's machines (`BuildingData.flags`). */
-const NO_POWER = 2;
-const STOPPED = 32 | 128 | 1024;
-/** What goes round on a building as it is now: nothing on an empty one; no machine without power. */
-function runs(b: BuildingData): Running {
-  const well = b.state !== STATE_ABANDONED && b.fire <= 0 && !(b.flags & STOPPED);
-  return { power: well && !(b.flags & NO_POWER), wind: well };
 }
 
 /** Rotation that maps model space (front at −z) onto the lot: see DESIGN §4 and buildings.ts. */
@@ -560,7 +552,7 @@ export class BuildingRenderer {
       Math.abs(drawn.foot - foot) < 0.1
     ) {
       const row = this.rows.get(id);
-      if (row) this.turns.run(row, runs(b));
+      if (row) this.turns.run(row, buildingRuns(b));
       return;
     }
     this.drawn.set(id, { model: m, state: b.state, look, x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), foot });
@@ -573,7 +565,7 @@ export class BuildingRenderer {
     const was = this.rows.get(id);
     const row =
       b && m?.turns
-        ? this.turns.take(m.turns, { x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), seed: b.id }, runs(b))
+        ? this.turns.take(m.turns, { x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), seed: b.id }, buildingRuns(b), was) // prettier-ignore
         : 0;
     // (Blocks still drawn with the old ones keep them until they are built again.)
     if (was) this.turns.drop(was);

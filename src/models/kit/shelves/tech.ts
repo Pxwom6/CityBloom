@@ -21,7 +21,7 @@ import {
   type Tris,
   type V3,
 } from '../geometry';
-import { turnsFor } from '../drawing';
+import { sectors, turnsFor } from '../drawing';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from '../piece';
 import { WALL_SKINS } from '../walls';
 import { FINE, arc, ball, rod, spun } from './factories';
@@ -3253,9 +3253,10 @@ export const windTunnel = piece({
     // The fan.
     const fan = z0 + 0.9;
     const blades =
-      (n: number, thick: number): Make =>
+      (n: number, thick: number, marked: boolean): Make =>
       (t) => {
         for (let i = 0; i < n; i++) {
+          if (!i !== marked) continue;
           const [c, s] = cosSin(1 + (4 * i) / n);
           const flat = way([0, 0, -1], [c, s, 0]);
           const w = way(unit(along(flat.n, [flat.u, 0.45])), flat.v);
@@ -3282,7 +3283,9 @@ export const windTunnel = piece({
         }
       };
     m.turn({ at, axis: [0, 0, 1], by: 'power', rate: turnsFor(r, 4, 14) }, () => {
-      drawn(m, 'fan', o.blade, blades(o.blades, 0.2), undefined, blades(5, 0.2));
+      drawn(m, 'fan', o.blade, blades(o.blades, 0.2, false), undefined, blades(5, 0.2, false));
+      // One blade in the bands' colour, to follow round.
+      drawn(m, 'fan', o.band, blades(o.blades, 0.2, true), undefined, blades(5, 0.2, true));
       nearer(m, 'fan_hub', o.band, (t) =>
         spun(
           t,
@@ -4076,27 +4079,27 @@ export const gyroscope = piece({
     third(() => drawn(m, 'ring', o.third, ring(r * 0.67, 14, r * 0.08, r * 0.09, c!), undefined, null));
     // The wheel lies level but for a lean, on its axle.
     const lean = [0.12, 0, 0.1] as const;
+    /** Its faces in quarters, every other one marked: a plain wheel goes round and nobody sees it. */
     const wheel =
-      (n: number): Make =>
-      (t) =>
-        put(
-          t,
-          made((q) =>
-            drum(
-              q,
-              [
-                [r * 0.4, -r * 0.09],
-                [r * 0.46, 0],
-                [r * 0.4, r * 0.09],
-              ],
-              n,
-            ),
-          ),
-          at,
-          ...lean,
-        );
+      (n: number, marked: boolean): Make =>
+      (t) => {
+        const [e, q] = [r * 0.09, r * 0.4];
+        const line: P2[] = [
+          [q * 0.02, -e],
+          [q, -e],
+          [r * 0.46, 0],
+          [q, e],
+          [q * 0.02, e],
+        ];
+        for (let j = 0; j + 1 < line.length; j++) {
+          const band = made((b) => lathe(b, [line[j]!, line[j + 1]!], n));
+          const part = made((b) => sectors(b, band, 4, (k) => k % 2 === (marked ? 1 : 0)));
+          put(t, part, at, ...lean);
+        }
+      };
     const flies = (make: () => void) => third(() => by(line([0, 1, 0], [...lean]), turnsFor(r, 3, 12), make));
-    flies(() => drawn(m, 'flywheel', o.wheel, wheel(12), undefined, wheel(6)));
+    flies(() => drawn(m, 'flywheel', o.wheel, wheel(12, false), undefined, wheel(8, false)));
+    flies(() => drawn(m, 'flywheel', o.third, wheel(12, true), undefined, wheel(8, true)));
     flies(() =>
       nearer(m, 'axle', o.metal, (t) => {
         put(

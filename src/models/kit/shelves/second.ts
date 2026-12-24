@@ -3594,7 +3594,7 @@ export const lavaLamp = piece({
     });
     // Each rises and sinks a little, no two together and none out of the gap its windows leave it.
     for (const [i, b] of blobs.entries())
-      m.bob(b.r[1] * 0.1, 1.1 + ((i * 7) % 5) * 0.17, 'power', () =>
+      m.bob(b.r[1] * 0.13, 1.7 + ((i * 7) % 5) * 0.26, 'power', () =>
         drawn(
           m,
           LAMP,

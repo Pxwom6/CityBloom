@@ -532,6 +532,9 @@ function skyTurns(model: BakedModel): boolean[] {
     told.push(
       t.by === 'hour' || reach[i]! * Math.min(1, t.swing ?? 1) > SKY_TURNS || (!!t.on && told[t.on - 1]!),
     );
+  // A turbine's head comes round with its sails, however little there is to it.
+  for (let i = told.length - 1; i >= 0; i--)
+    if (told[i] && model.turns[i]!.on) told[model.turns[i]!.on! - 1] = true;
   skyTurnsOf.set(model, told);
   return told;
 }

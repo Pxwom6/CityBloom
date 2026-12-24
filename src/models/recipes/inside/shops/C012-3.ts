@@ -201,7 +201,7 @@ export const insole = piece({
   shelf: 'walls',
   zero: 'middle',
   solid: 'none',
-  params: { l: size('Length', 5.4, 2, 8, 0.1), w: size('Width', 2.2, 1, 4, 0.1), skin: skin('crema') },
+  params: { l: size('Length', 5.4, 2, 8, 0.1), w: size('Width', 2.2, 1, 4, 0.1), skin: skin('cream2') },
   build(o, m) {
     // Heel to the left, toes to the right, as the boot stands.
     const line = (k: number): P2[] => {
@@ -841,8 +841,8 @@ const room: RoomRecipe = {
   floor: 'carpet',
   paper: 'plain',
   paint: {
-    floor: 'sand',
-    floor2: 'sand',
+    floor: 'crust',
+    floor2: 'crust',
     wall: 'rose',
     wall2: 'flamingo',
     trim: 'walnut',

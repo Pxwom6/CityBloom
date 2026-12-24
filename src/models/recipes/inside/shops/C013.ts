@@ -862,7 +862,7 @@ const room: RoomRecipe = {
     'Two and a giraffe, please.',
     'They filmed it here! Look, I’m running. That’s me, running.',
   ],
-  openings: [{ kind: 'door', wall: 'front', along: 0, w: 2.2, h: 2.6, glass: true, c: 'plum' }],
+  openings: [{ kind: 'door', wall: 'front', along: 0, w: 2.2, h: 2.6, c: 'plum' }],
   pieces: [
     { p: 'in_c013_carpet', at: [0, 0, -0.6], o: { w: 10, d: 6 } },
     { p: 'in_c013_screen', wall: ['back', 0], o: { w: 5.6, h: 2.7 } },

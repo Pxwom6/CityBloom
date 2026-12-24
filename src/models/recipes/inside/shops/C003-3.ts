@@ -861,7 +861,7 @@ export const tail = piece({
       () =>
         m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0, 0], by: 0.05, every: 1.6 }, () => {
           for (const [c, on] of [
-            ['apricot', 0],
+            ['cream2', 0],
             ['ginger', 1],
           ] as const)
             m.part(

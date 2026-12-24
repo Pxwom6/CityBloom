@@ -64,7 +64,7 @@ export const slice = piece({
               board(t, seg, -0.13, 0.02, 0.008);
             }
           },
-          { glow: 0.55, gloss: 0.8, casts: false },
+          { glow: 0.25, gloss: 0.8, casts: false },
         );
         m.lamp([0, 0, -0.6], flesh, 0.55, 2.8);
       },
@@ -803,7 +803,7 @@ export const grapes = piece({
               );
             }
           },
-          { glow: 0.6, gloss: 1 },
+          { glow: 0.3, gloss: 1 },
         );
         m.lamp([0, y - 0.4, -0.35], 'bulb', 1.25, 5);
       },

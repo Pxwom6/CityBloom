@@ -465,7 +465,7 @@ const room: RoomRecipe = {
     'It gave me a sock once. I’ve still got it.',
   ],
   openings: [
-    { kind: 'double', wall: 'front', along: 0.4, w: 2, h: 2.6, top: 'arch', c: 'leaf' },
+    { kind: 'door', wall: 'front', along: 0.4, w: 2, h: 2.6, top: 'arch', c: 'leaf' },
     { kind: 'window', wall: 'left', along: -0.75, w: 1.8, h: 1.7, up: 1.2, bars: 'none' },
     { kind: 'window', wall: 'front', along: -3.6, w: 1.8, h: 1.6, up: 1 },
     { kind: 'window', wall: 'front', along: 4, w: 1.8, h: 1.6, up: 1 },

@@ -123,7 +123,7 @@ export const tellies = piece({
                 },
                 { glow: 0.6, casts: false, crease: 0 },
               );
-              m.move({ k: 'ride', way: [-w * 0.8, 0, 0], every: 1.9 + i * 0.13 }, () =>
+              m.move({ k: 'ride', way: [-w * 0.8, 0, 0], every: 1.9 + i * 0.13, phase: 0 }, () =>
                 m.part('bulb', (t) => plate(t, x + w * 0.4, y - h * 0.18, -0.566, h * 0.07, 0.004, 8), lit),
               );
             } else if (kind === 1)
@@ -517,7 +517,7 @@ export const gullLamp = piece({
 export const gramophone = piece({
   id: 'in_landfill_gramophone',
   name: 'Gramophone, with a cone',
-  shelf: 'music',
+  shelf: 'fun',
   zero: 'middle',
   params: {},
   build(_o, m) {

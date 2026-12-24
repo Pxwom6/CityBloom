@@ -618,7 +618,7 @@ const room: RoomRecipe = {
     'The cloud will see you now. No, wait. It’s dropped off.',
   ],
   openings: [
-    { kind: 'double', wall: 0, along: 0, w: 1.7, h: 2.4, c: 'teal' },
+    { kind: 'door', wall: 0, along: 0, w: 1.7, h: 2.4, c: 'teal' },
     { kind: 'window', wall: 2, along: 0, w: 2, h: 1.7, up: 1.3, bars: 'none', top: 'round' },
     { kind: 'window', wall: 6, along: 0, w: 2, h: 1.7, up: 1.3, bars: 'none', top: 'round' },
   ],

@@ -307,7 +307,7 @@ export const steer = piece({
 export const cones = piece({
   id: 'in_busdepot_cones',
   name: 'A plate of cones',
-  shelf: 'food',
+  shelf: 'kitchen',
   zero: 'middle',
   solid: 'round',
   params: { r: size('Plate', 0.62, 0.4, 1, 0.05) },

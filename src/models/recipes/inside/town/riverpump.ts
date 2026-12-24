@@ -451,7 +451,7 @@ export const trough = piece({
       { gloss: 1, crease: 0, casts: false },
     );
     m.move(
-      { k: 'ride', way: [b - a, at(b) - at(a), 0], every: 5 },
+      { k: 'ride', way: [b - a, at(b) - at(a), 0], every: 5, phase: 0 },
       () => m.at({ at: [a, at(a) + 0.09, 0], deg: 90, scale: 1.5 }, () => good(m, 'boats', 0)),
       false,
     );
@@ -653,7 +653,7 @@ const room: RoomRecipe = {
   w: 10.2,
   d: 7,
   h: 3.7,
-  floor: 'planks',
+  floor: 'boards',
   paper: 'half',
   paint: {
     floor: 'birch',

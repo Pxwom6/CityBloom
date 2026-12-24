@@ -212,7 +212,7 @@ export const bins = piece({
         says: ['Tinkle, clink, clonk. That’s a Tuesday.'],
       },
       () => {
-        m.move({ k: 'ride', way: [0, -y + 0.4, -0.3], every: 0.8 }, () =>
+        m.move({ k: 'ride', way: [0, -y + 0.4, -0.3], every: 0.8, phase: 0 }, () =>
           m.part('pine', (t) => bottle(t, w, y - 0.1, -0.3, 1.2), shiny),
         );
         m.part(
@@ -249,7 +249,7 @@ export const bins = piece({
         says: ['Yesterday’s news. We’ve got all the yesterdays.'],
       },
       () => {
-        m.move({ k: 'ride', way: [0.2, -y + 0.4, -0.4], every: 0.8 }, () =>
+        m.move({ k: 'ride', way: [0.2, -y + 0.4, -0.4], every: 0.8, phase: 0 }, () =>
           m.part('paper', (t) => bx(t, -0.1, y - 0.02, -0.4, 0.42, 0.04, 0.3, 0.008), flat),
         );
         m.part(
@@ -284,7 +284,7 @@ export const bins = piece({
     m.toy(
       { name: 'tin hole', kind: 'once', secs: 1.6, sound: 'gong', says: ['Beans, beans, peaches, beans.'] },
       () => {
-        m.move({ k: 'ride', way: [0, -y + 0.4, -0.3], every: 0.8 }, () =>
+        m.move({ k: 'ride', way: [0, -y + 0.4, -0.3], every: 0.8, phase: 0 }, () =>
           tin(m, -w, y - 0.1, -0.3, 0.11, 0.24, 'tomato'),
         );
         m.part(
@@ -653,7 +653,7 @@ export const papers = piece({
 export const xylophone = piece({
   id: 'in_recycling_xylophone',
   name: 'Bottle xylophone',
-  shelf: 'music',
+  shelf: 'fun',
   zero: 'middle',
   params: { n: count('Bottles', 8, 5, 10) },
   build(o, m) {
@@ -995,7 +995,7 @@ const room: RoomRecipe = {
     'Which bin does a trombone go in? Asking for a goose.',
   ],
   openings: [
-    { kind: 'double', wall: 'front', along: 0, w: 1.9, h: 2.5, c: 'leaf' },
+    { kind: 'door', wall: 'front', along: 0, w: 1.9, h: 2.5, c: 'leaf' },
     { kind: 'window', wall: 'left', along: 0.9, w: 1.5, h: 1.5, up: 1.4, top: 'round', c: 'leaf' },
     { kind: 'window', wall: 'left', along: -1.5, w: 1.5, h: 1.5, up: 1.4, top: 'round', c: 'pool' },
     { kind: 'window', wall: 'front', along: 3.7, w: 1.7, h: 1.4, up: 1.1 },

@@ -717,7 +717,7 @@ const room: RoomRecipe = {
   shape: 'eight',
   dim: 0.3,
   floor: 'stone',
-  paper: 'bricks',
+  paper: 'brick',
   paint: {
     floor: 'mauve',
     floor2: 'dusk',
@@ -737,7 +737,7 @@ const room: RoomRecipe = {
     'The canary’s the boss. The mole’s the boss’s boss.',
     'Sandwiches at one. Mind the rope.',
   ],
-  openings: [{ kind: 'arch', wall: 0, along: 0, w: 1.9, h: 2.5, c: 'crust' }],
+  openings: [{ kind: 'gap', wall: 0, along: 0, w: 1.9, h: 2.5, top: 'arch', c: 'crust' }],
   pieces: [
     { p: 'in_oremine_roundabout', at: [0.2, 0, 0.35], o: { r: 2.25, secs: 18 } },
     { p: 'in_oremine_winder', at: [-3.6, 0, 1.7], deg: -40, o: { h: 3.1 } },

@@ -710,7 +710,7 @@ const room: RoomRecipe = {
   w: 11,
   d: 7,
   h: 3.8,
-  floor: 'planks',
+  floor: 'boards',
   paper: 'half',
   paint: {
     floor: 'larch',

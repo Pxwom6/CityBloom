@@ -420,7 +420,7 @@ export const console = piece({
 export const sandwich = piece({
   id: 'in_launchsite_sandwich',
   name: 'Somebody’s sandwich',
-  shelf: 'food',
+  shelf: 'kitchen',
   zero: 'middle',
   solid: 'none',
   params: { s: size('How big', 1, 0.5, 6, 0.1) },
@@ -978,7 +978,7 @@ const room: RoomRecipe = {
     'If it comes down in the pond, that was the plan.',
   ],
   openings: [
-    { kind: 'double', wall: 'front', along: 0, w: 1.8, h: 2.5, c: 'plum' },
+    { kind: 'door', wall: 'front', along: 0, w: 1.8, h: 2.5, c: 'plum' },
     { kind: 'window', wall: 'front', along: 3.6, w: 1.4, h: 1.4, up: 1.2, top: 'round', bars: 'none' },
     { kind: 'window', wall: 'front', along: -3.6, w: 1.4, h: 1.4, up: 1.2, top: 'round', bars: 'none' },
     { kind: 'window', wall: 'left', along: -1.6, w: 1.4, h: 1.4, up: 1.4, top: 'round', bars: 'none' },

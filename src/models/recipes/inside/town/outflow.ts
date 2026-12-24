@@ -193,7 +193,7 @@ export const bath = piece({
             { casts: false },
           );
         });
-        m.move({ k: 'ride', way: [0, -(y - 0.5), 0], every: 2 }, () =>
+        m.move({ k: 'ride', way: [0, -(y - 0.5), 0], every: 2, phase: 0 }, () =>
           m.at({ at: [0.04, y - 0.3, -1.1], tip: 30, scale: 2 }, () => good(m, 'ducks', 0)),
         );
       },
@@ -365,7 +365,7 @@ export const tea = piece({
     );
     // Always one drip.
     m.move(
-      { k: 'ride', way: [0, -(h - 0.35), 0], every: 1.6 },
+      { k: 'ride', way: [0, -(h - 0.35), 0], every: 1.6, phase: 0 },
       () => m.part('pool', (t) => ball(t, 0.98, h - 0.3, -0.2, 0.032, 1.6, 6, 4), shiny),
       false,
     );
@@ -393,7 +393,7 @@ export const tea = piece({
 export const wellies = piece({
   id: 'in_outflow_wellies',
   name: 'Rubber boots, in order',
-  shelf: 'music',
+  shelf: 'fun',
   zero: 'back',
   params: { n: count('Pairs', 6, 3, 8) },
   build(o, m) {

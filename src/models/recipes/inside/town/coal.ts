@@ -537,7 +537,7 @@ export const heap = piece({
 export const toast = piece({
   id: 'in_coal_toast',
   name: 'Marshmallows on a long fork',
-  shelf: 'food',
+  shelf: 'kitchen',
   zero: 'middle',
   params: { l: size('Length', 1.5, 1, 2.4, 0.1) },
   build(o, m) {
@@ -657,7 +657,7 @@ export const story = piece({
 export const kettle = piece({
   id: 'in_coal_kettle',
   name: 'The big kettle',
-  shelf: 'food',
+  shelf: 'kitchen',
   zero: 'middle',
   solid: 'round',
   params: { r: size('Size', 0.42, 0.25, 0.7, 0.02), skin: skin('two') },
@@ -733,7 +733,7 @@ const room: RoomRecipe = {
   h: 4.1,
   shape: 'cut',
   floor: 'stone',
-  paper: 'bricks',
+  paper: 'brick',
   dim: 0.12,
   paint: {
     floor: 'stone',

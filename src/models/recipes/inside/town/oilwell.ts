@@ -271,7 +271,7 @@ export const bucket = piece({
           );
       },
     );
-    m.move({ k: 'ride', way: [0, -0.5, 0], every: 3.2 }, () =>
+    m.move({ k: 'ride', way: [0, -0.5, 0], every: 3.2, phase: 0 }, () =>
       m.part('ink', (t) => egg(t, 0, r * 1.2 + 0.5, 0, 0.035, 0.055, 0.035, 7, 5), shiny),
     );
   },
@@ -621,7 +621,7 @@ const room: RoomRecipe = {
   w: 9.2,
   d: 6.8,
   h: 3.7,
-  floor: 'planks',
+  floor: 'boards',
   paper: 'planks',
   paint: {
     floor: 'birch',
@@ -643,7 +643,7 @@ const room: RoomRecipe = {
     'Oilskin’s on the peg if he sneezes.',
   ],
   openings: [
-    { kind: 'double', wall: 'front', along: 0.6, w: 2, h: 2.4, c: 'pine' },
+    { kind: 'door', wall: 'front', along: 0.6, w: 2, h: 2.4, c: 'pine' },
     { kind: 'window', wall: 'left', along: 0.9, w: 1.4, h: 1.2, up: 1.3, bars: 'cross' },
     { kind: 'window', wall: 'left', along: -1.4, w: 1.4, h: 1.2, up: 1.3, bars: 'cross' },
     { kind: 'window', wall: 'back', along: 0.2, w: 1.5, h: 1.2, up: 1.6, bars: 'cross' },

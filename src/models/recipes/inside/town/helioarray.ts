@@ -363,7 +363,7 @@ export const mirror = piece({
 export const jars = piece({
   id: 'in_helioarray_jars',
   name: 'Jars of sunshine',
-  shelf: 'food',
+  shelf: 'kitchen',
   zero: 'back',
   params: { n: count('Jars across', 4, 2, 7), skin: skin('wood') },
   build(o, m) {

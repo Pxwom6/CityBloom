@@ -775,7 +775,7 @@ const room: RoomRecipe = {
     'Tiptoe past the matchbox.',
   ],
   openings: [
-    { kind: 'double', wall: 'front', along: 0, w: 1.9, h: 2.6, top: 'arch', c: 'blue' },
+    { kind: 'door', wall: 'front', along: 0, w: 1.9, h: 2.6, top: 'arch', c: 'blue' },
     { kind: 'window', wall: 'front', along: 3, w: 1, h: 2, up: 0.9, top: 'arch' },
     { kind: 'window', wall: 'front', along: -3, w: 1, h: 2, up: 0.9, top: 'arch' },
     { kind: 'window', wall: 'left', along: -1, w: 1, h: 2, up: 1, top: 'arch' },

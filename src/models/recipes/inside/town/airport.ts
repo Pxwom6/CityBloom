@@ -1130,7 +1130,7 @@ const room: RoomRecipe = {
     'I packed everything. Everything. Help me lift it.',
   ],
   openings: [
-    { kind: 'double', wall: 'front', along: 0.4, w: 2.4, h: 2.6, c: 'poppy' },
+    { kind: 'door', wall: 'front', along: 0.4, w: 2.4, h: 2.6, c: 'poppy' },
     { kind: 'window', wall: 'back', along: 3.4, w: 2.6, h: 1.5, up: 1.1, top: 'round' },
     { kind: 'window', wall: 'right', along: 1.4, w: 2.4, h: 1.7, up: 1.1 },
     { kind: 'window', wall: 'front', along: 4.4, w: 2.4, h: 1.7, up: 0.9 },

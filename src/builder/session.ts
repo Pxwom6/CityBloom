@@ -113,8 +113,12 @@ export class BuilderSession {
   }
 
   // ---- picking and carrying
+  //
+  // While a finger carries a piece, another may land on any button there is. The piece in hand isn't in the building
+  // yet, so there is nothing for a button to change: it does nothing, and undo and "cancel" let go of the piece.
 
   select(i: number): void {
+    if (this.grip) return;
     const recipe = this.kept;
     const u = recipe.pieces[i];
     const to = u && !isBase(u, recipe) ? i : -1;
@@ -144,22 +148,25 @@ export class BuilderSession {
     return i;
   }
 
-  /** Take hold of a piece that is there. */
-  lift(i: number): void {
+  /** Take hold of a piece that is there. (One at a time: the second finger to take one takes nothing.) */
+  lift(i: number): boolean {
+    if (this.grip || !this.kept.pieces[i]) return false;
     this.grip = grip(this.kept.pieces, i);
     this.held = null;
+    return true;
   }
 
   /** Take a new one from the tray. */
-  liftNew(tile: string, eye: Eye): void {
+  liftNew(tile: string, eye: Eye): boolean {
     const t = TILE.get(tile);
-    if (!t) return;
+    if (!t || this.grip) return false;
     const { pieces } = this.kept;
     const put = autoPlace(this.kept, t, eye, this.i);
     // (A roof takes the old one's place only when it is put down.)
     this.fresh = t;
     this.grip = grip([...pieces, put.pieces[put.i]!], pieces.length, true);
     this.held = null;
+    return true;
   }
 
   carry(ray: Ray, eye: Eye, pull: number): void {
@@ -194,7 +201,7 @@ export class BuilderSession {
   /** A tile tapped: the piece appears where it makes sense, in hand. */
   tap(tile: string, eye: Eye): boolean {
     const t = TILE.get(tile);
-    if (!t) return false;
+    if (!t || this.grip) return false;
     this.history.rest();
     const put = autoPlace(this.kept, t, eye, this.i);
     return this.take({ pieces: put.pieces, i: put.i }, '', true);
@@ -202,7 +209,7 @@ export class BuilderSession {
 
   private act(fn: (r: Recipe, i: number) => Changed, tag = '', landed = false): boolean {
     const i = this.i;
-    if (i < 0) return false;
+    if (i < 0 || this.grip) return false;
     return this.take(fn(this.kept, i), tag ? `${tag}:${i}` : '', landed);
   }
 
@@ -225,6 +232,7 @@ export class BuilderSession {
   remove = () => this.act((r, i) => remove(r.pieces, i));
 
   floor(by: 1 | -1): boolean {
+    if (this.grip) return false;
     this.history.rest();
     return this.take((by > 0 ? addFloor : dropFloor)(this.kept, this.i));
   }
@@ -234,6 +242,7 @@ export class BuilderSession {
   /** The player has chosen a colour of it. */
   painted = false;
   private paintTo(r: Recipe, tag = ''): void {
+    if (this.grip) return;
     this.landed = -1;
     this.painted = true;
     this.history.push({ recipe: r, i: this.i }, tag);
@@ -241,7 +250,7 @@ export class BuilderSession {
   }
   /** A part of the piece in hand in another colour: this one alone, or all like it. */
   colour(part: string, c: Colour, all = false): void {
-    if (this.i < 0) return;
+    if (this.i < 0 || this.grip) return;
     this.paintTo((all ? paintAll : paintOne)(this.kept, this.i, part, c));
   }
   /** Everything in one pot. */
@@ -256,6 +265,7 @@ export class BuilderSession {
 
   /** Another building in its place (a start, a surprise), or the same on another plot. */
   replace(r: Recipe): void {
+    if (this.grip) return;
     this.history.rest();
     this.landed = -1;
     this.history.push({ recipe: r, i: -1 });
@@ -276,12 +286,11 @@ export class BuilderSession {
   }
 
   private go(s: Step | null): void {
-    this.grip = this.held = null;
     this.landed = -1;
     if (s) this.tell();
   }
-  undo = () => this.go(this.history.undo());
-  redo = () => this.go(this.history.redo());
+  undo = () => (this.grip ? this.cancel() : this.go(this.history.undo()));
+  redo = () => (this.grip ? undefined : this.go(this.history.redo()));
 
   /** What a piece sits on. */
   sits(i: number): string {

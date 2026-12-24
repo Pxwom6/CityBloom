@@ -188,6 +188,7 @@ export class Studio {
 
   /** Back to the front page, the building kept as it is. */
   async leave(): Promise<void> {
+    this.letGo();
     await this.keepNow();
     void this.makeModel();
     this.session = null;
@@ -202,6 +203,7 @@ export class Studio {
     this.game.builderProbe = null;
     this.game.builderNow = null;
     clearTimeout(this.noteTimer);
+    this.letGo();
     if (this.session && this.work) {
       void this.keepNow();
       void this.makeModel();
@@ -334,20 +336,21 @@ export class Studio {
   }
 
   /** Take hold of the piece in hand where the finger is. */
-  lift(x: number, y: number): void {
+  lift(x: number, y: number): boolean {
     const s = this.session!;
+    if (!s.lift(s.i)) return false;
     const [ax, ay] = this.anchor();
     this.offset = [ax - x, ay - y];
-    s.lift(s.i);
+    return true;
   }
   /** Take one from the tray: it hangs over the finger, to be seen. */
-  liftTile(tile: string, x: number, y: number, touch: boolean): void {
+  liftTile(tile: string, x: number, y: number, touch: boolean): boolean {
     const s = this.session;
-    if (!s || !this.view) return;
-    s.liftNew(tile, this.view.eye());
+    if (!s || !this.view || !s.liftNew(tile, this.view.eye())) return false;
     this.offset = [0, touch ? -46 : 0];
     this.panel = null;
     this.carryTo(x, y);
+    return true;
   }
   carryTo(x: number, y: number): void {
     const v = this.view;
@@ -361,6 +364,13 @@ export class Studio {
   }
   cancel(): void {
     this.session?.cancel();
+  }
+  /**
+   * What is carried goes back where it was, if anything is: the finger that has it may never be heard of again (the
+   * tray it came from is gone, the page is put away), and nothing is kept while a piece is in the air.
+   */
+  letGo(): void {
+    if (this.session?.carrying) this.session.cancel();
   }
 
   // ---- buttons
@@ -425,6 +435,7 @@ export class Studio {
   finish(): void {
     const { session: s, work: w } = this;
     if (!s || !w) return;
+    this.letGo();
     s.select(-1);
     if (!w.text) this.work = { ...w, text: recipeText(s.kept), at: Date.now() };
     this.panel = null;

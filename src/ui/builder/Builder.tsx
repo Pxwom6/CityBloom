@@ -68,7 +68,9 @@ export function BuilderScreen() {
   // The page may go without a word: what is there is kept each time it is put away.
   useEffect(() => {
     const away = () => {
-      if (document.visibilityState === 'hidden') void studio.keepNow();
+      if (document.visibilityState !== 'hidden') return;
+      studio.letGo();
+      void studio.keepNow();
     };
     document.addEventListener('visibilitychange', away);
     window.addEventListener('pagehide', away);

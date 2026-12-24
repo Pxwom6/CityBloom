@@ -898,9 +898,7 @@ export class GameRenderer {
     h: number,
     hour: number | null = null,
   ): void {
-    const c = this.controller;
-    const goal = { ...c.goal };
-    const current = { ...c.current };
+    let back: (() => void) | null = null;
     const hide = new Set(['icons', 'ghost', 'routeTint', 'coverageMap', 'zones']);
     const was = [
       ...this.scene.children.filter((k) => hide.has(k.name) || k === this.presence.group),
@@ -913,7 +911,7 @@ export class GameRenderer {
     const aspect = this.camera.aspect;
     this.hourOverride = hour;
     try {
-      c.setPose(pose, true);
+      back = this.controller.lend(pose);
       // Drawn at the frame's shape across the whole canvas, then copied at that shape: on a phone held
       // upright the picture is squeezed into the canvas and comes out right in the copy.
       this.camera.aspect = w / h;
@@ -925,12 +923,11 @@ export class GameRenderer {
       into.drawImage(this.canvas, 0, 0, this.canvas.width, this.canvas.height, 0, 0, w, h);
     } finally {
       if (this.war) this.war.atom.capturing = false;
-      Object.assign(c.goal, goal);
-      Object.assign(c.current, current);
       this.hourOverride = null;
       this.shadowAt = -Infinity;
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
+      back?.();
       for (const [k, v] of was) k.visible = v;
       this.terrain.uniforms.uOverlayOn.value = overlay;
     }

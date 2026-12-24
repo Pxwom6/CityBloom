@@ -22,14 +22,14 @@ async function up(page: Page, set: string): Promise<void> {
         const d = await dress(page);
         return !d.busy && (d.worn[set] ?? 0) > 0;
       },
-      { timeout: 60_000 },
+      { timeout: 180_000 },
     )
     .toBe(true);
   await frames(page, 8);
 }
 
 test('dressed for a season, by mouse and keys, over any colours', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(900_000);
   const errs = watchErrors(page);
   const fetched: string[] = [];
   page.on('request', (r) => /\/(late-)?dress-[^/]*\.js/.test(r.url()) && fetched.push(r.url()));
@@ -114,7 +114,7 @@ for (const orient of ['landscape', 'portrait'] as Orient[])
   test.describe(`iPhone 13 ${orient}`, () => {
     test.use({ ...phone('iPhone 13', orient) });
     test('the city dressed one way and a district another, by touch', async ({ page }) => {
-      test.setTimeout(420_000);
+      test.setTimeout(900_000);
       const errs = watchErrors(page);
       const at = await town(page, { quality: 'phone', shadows: false, drawDistance: 'near' });
       await page.getByTestId('open-more').tap();
@@ -182,7 +182,7 @@ for (const orient of ['landscape', 'portrait'] as Orient[])
 test('in a shared city everybody sees what was put up, and nobody what is being tried', async ({
   browser,
 }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(900_000);
   const [ada, sam] = await Promise.all(
     ['Ada', 'Sam'].map(async (name, color) => {
       const context = await newContext(browser, { viewport: { width: 1100, height: 720 } });

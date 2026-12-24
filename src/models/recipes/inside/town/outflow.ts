@@ -3,10 +3,31 @@ import { good } from '../../../kit/shelves/insideGoods';
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import { speck } from '../../../../inside/shell';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import { ball, bend, cos, drum, facing, lathe, p, pipe, sin, v, type V3 } from '../../../../inside/shapes';
+import {
+  ball,
+  bend,
+  cos,
+  drum,
+  facing,
+  lathe,
+  p,
+  pipe,
+  sin,
+  v,
+  type Tris,
+  type V3,
+} from '../../../../inside/shapes';
 import { TAU, around, bx, disc, egg, eyes, flat, frog, half, plate, ring, rod, shiny, warp } from './_town';
 
 /** The outflow: the caretaker's room under the bath. The plug has a chain on it. Nobody is to pull it. */
+
+/** A drop, with its point up, as drops are drawn. */
+const drop = (t: Tris, x: number, y: number, z: number, r: number): void =>
+  warp(
+    t,
+    (q) => lathe(q, [p(0, -r), p(r * 0.7, -r * 0.7), p(r, 0), p(r * 0.62, r * 0.85), p(0, r * 2.3)], 8),
+    (a, b, c) => v(a + x, b + y, c + z),
+  );
 
 /** The bath, from underneath: two golden feet, the white belly of it, and a plug on a chain. */
 export const bath = piece({
@@ -357,7 +378,7 @@ export const tea = piece({
           m.move({ k: 'ride', way: [0, -1.5, 0], every: 1, phase: (i * 0.37) % 1 }, () =>
             m.part(
               'pool',
-              (t) => ball(t, cos(i * 0.785) * 1.02, h - 0.28, sin(i * 0.785) * 1.02, 0.04, 1.5, 6, 4),
+              (t) => drop(t, cos(i * 0.785) * 1.04, h - 0.32, sin(i * 0.785) * 1.04, 0.05),
               shiny,
             ),
           );
@@ -366,7 +387,7 @@ export const tea = piece({
     // Always one drip.
     m.move(
       { k: 'ride', way: [0, -(h - 0.35), 0], every: 1.6, phase: 0 },
-      () => m.part('pool', (t) => ball(t, 0.98, h - 0.3, -0.2, 0.032, 1.6, 6, 4), shiny),
+      () => m.part('pool', (t) => drop(t, 0.98, h - 0.34, -0.2, 0.048), shiny),
       false,
     );
     for (const [x, z, d] of [
@@ -657,6 +678,117 @@ export const blob = piece({
   },
 });
 
+/** A bar of soap as long as a dog, on a wet patch of its own. It has never once been picked up. */
+export const soap = piece({
+  id: 'in_outflow_soap',
+  name: 'Soap nobody can pick up',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'own',
+  params: { w: size('Length', 0.95, 0.5, 1.6, 0.05), skin: skin('flamingo') },
+  build(o, m) {
+    const w = o.w;
+    m.part(
+      'ice',
+      (t) => {
+        egg(t, 0, 0.012, 0, w * 1.15, 0.016, w * 0.55, 22, 3);
+        egg(t, w * 0.95, 0.012, w * 0.3, w * 0.4, 0.014, w * 0.26, 14, 3);
+      },
+      { gloss: 1, casts: false },
+    );
+    // What it has left behind it, all along the wet.
+    m.part(
+      'snow',
+      (t) => {
+        for (let i = 0; i < 15; i++) {
+          const a = i * 2.4;
+          const r = 0.055 + 0.04 * ((i * 7) % 5) * 0.4;
+          ball(t, cos(a) * w * 1.08, r * 0.7, sin(a) * w * 0.52, r, 0.9, 7, 5);
+        }
+      },
+      { gloss: 0.9 },
+    );
+    m.toy(
+      {
+        name: 'soap',
+        kind: 'once',
+        secs: 2.6,
+        sound: 'slide',
+        says: [
+          'Got it! …Haven’t got it.',
+          'Nobody has ever picked it up. There’s a cup for it, in the office.',
+          'It isn’t fast. It just doesn’t like being held.',
+        ],
+      },
+      () =>
+        m.move({ k: 'bob', way: [w * 0.6, 0, 0], every: 1.3 }, () =>
+          m.move({ k: 'swing', axis: [0, 1, 0], at: [0, 0, 0], by: 0.45, every: 0.65 }, () => {
+            m.part(
+              o.skin,
+              (t) => {
+                egg(t, 0, w * 0.2, 0, w * 0.5, w * 0.17, w * 0.32, 24, 12);
+              },
+              { gloss: 1 },
+            );
+            // A duck pressed into the top, worn nearly flat, and a wet shine beside it.
+            m.part(
+              'salmon',
+              (t) => {
+                egg(t, 0.02 * w, w * 0.362, 0.01 * w, w * 0.15, w * 0.016, w * 0.09, 14, 4);
+                egg(t, -0.12 * w, w * 0.36, -0.075 * w, w * 0.07, w * 0.014, w * 0.062, 12, 4);
+                egg(t, 0.17 * w, w * 0.345, -0.04 * w, w * 0.05, w * 0.012, w * 0.028, 10, 3);
+              },
+              half,
+            );
+            m.part(
+              'snow',
+              (t) => {
+                ball(t, w * 0.36, w * 0.3, -w * 0.12, w * 0.09, 0.9, 9, 6);
+                ball(t, w * 0.27, w * 0.34, -w * 0.18, w * 0.055, 0.9, 8, 5);
+                ball(t, w * 0.44, w * 0.23, -w * 0.02, w * 0.06, 0.9, 8, 5);
+              },
+              { gloss: 0.9 },
+            );
+          }),
+        ),
+    );
+    m.solid(0, 0, w * 1.05, w * 0.64, w * 0.4);
+  },
+});
+
+/** Bubbles, coming up out of the drain in the floor, one with a passenger. */
+export const bubbles = piece({
+  id: 'in_outflow_bubbles',
+  name: 'Bubbles from below',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'none',
+  params: { n: count('Bubbles', 7, 3, 12) },
+  build(o, m) {
+    for (let i = 0; i < o.n; i++) {
+      const a = i * 2.4;
+      const r = 0.05 + ((i * 5) % 4) * 0.026;
+      const [x, z] = [cos(a) * 0.32, sin(a) * 0.24];
+      m.move(
+        {
+          k: 'ride',
+          way: [cos(a) * 0.3, 1.3 + (i % 3) * 0.2, -0.5],
+          every: 4.4 + (i % 3) * 0.7,
+          phase: (i * 0.29) % 1,
+        },
+        () => {
+          m.part(i % 3 ? 'ice' : 'blush', (t) => ball(t, x, 0.1, z, r, 1, 10, 7), { gloss: 1, casts: false });
+          m.part('snow', (t) => ball(t, x - r * 0.45, 0.1 + r * 0.5, z - r * 0.72, r * 0.24, 1, 5, 4), {
+            gloss: 1,
+            casts: false,
+          });
+        },
+        false,
+      );
+    }
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'outflow',
@@ -700,6 +832,8 @@ const room: RoomRecipe = {
     { p: 'in_outflow_wellies', wall: ['left', -0.2], o: { n: 6 } },
     { p: 'in_outflow_sponge', wall: ['right', 1.35], o: { w: 1.9 } },
     { p: 'in_outflow_blob', at: [2.2, 0, 0.45], deg: 16, o: { s: 1.15 } },
+    { p: 'in_outflow_soap', at: [-2.05, 0, -2.45], deg: 8, o: { w: 0.85, skin: 'flamingo' } },
+    { p: 'in_outflow_bubbles', at: [0, 0, 2.45], o: { n: 7 } },
     { p: 'in_pegs', wall: ['right', -0.75, 1.6], o: { n: 3, of: 'coats', boots: false } },
     { p: 'in_giant', at: [0.1, 0, -2.0], deg: 14, o: { of: 'ducks', s: 4 } },
     { p: 'in_pendant', at: [1.5, 0, -0.6], o: { skin: 'white', drop: 0.4, kind: 'ball', power: 1.4 } },

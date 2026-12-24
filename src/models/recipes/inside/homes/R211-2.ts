@@ -589,6 +589,8 @@ const room: RoomRecipe = {
   pieces: [
     { p: 'in_r211_2_pergola', at: [0.1, 0, 2.3], o: { w: 5.4, d: 1.7, h: 2.5 } },
     { p: 'in_r211_2_table', at: [0.45, 0, -0.25], o: { l: 2.7 } },
+    { p: 'in_pendant', at: [0.45, 0, -0.25], o: { kind: 'paper', drop: 1.05, skin: 'bulb', power: 1.4 } },
+    { p: 'in_floor_lamp', wall: ['right', -2.35], o: { skin: 'three', kind: 'shade' } },
     { p: 'in_r211_2_herbs', wall: [3, 1.0], o: { w: 1.7, n: 3 } },
     { p: 'in_sofa', wall: [3, -1.05], o: { w: 2, skin: 'teal', pillow: 'three' } },
     { p: 'in_r211_2_grill', at: [3.35, 0, 1.7], deg: 40 },

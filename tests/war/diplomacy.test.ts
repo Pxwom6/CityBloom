@@ -723,6 +723,59 @@ describe('M36 review: the rules hold at their edges', () => {
     ).toBe(true);
   });
 
+  it('friends’ cities taking towns’ places end the raid and the strikes between them, war declared or not', () => {
+    const { sim } = warTown();
+    disarm(sim);
+    const [n, m] = rivals(sim);
+    const w = sim.state.war!;
+    const send = (unit: number, to: number) =>
+      ok(sim, {
+        type: 'sendForce',
+        units: [unit],
+        to,
+        route: 'highway',
+        target: 'military',
+        stance: 'bold',
+      }).created![0]!;
+    const [a, b] = [...w.units.keys()];
+    const stateOf = (id: number) => w.expeditions?.find((e) => e.id === id)?.state;
+    // A squad is fighting in one town, another is on the road to the next, and raiders are on their way here.
+    const first = send(a!, n!.id);
+    for (let t = 0; t < 2 * M && stateOf(first) !== 'fighting'; t++) sim.step();
+    const second = send(b!, m!.id);
+    ok(sim, { type: 'cheat', cheat: 'rival', neighbour: n!.id, forces: 25, defences: 5 });
+    ok(sim, { type: 'cheat', cheat: 'raidIn', neighbour: n!.id, hours: 6 });
+    expect([stateOf(first), stateOf(second), w.incoming?.length]).toEqual(['fighting', 'out', 1]);
+
+    // A region without war: friends stand where the towns stood.
+    const none = { power: 0, water: 0, garbage: 0 };
+    const city = (slot: number, name: string) => ({
+      slot,
+      name,
+      mayor: name,
+      color: slot,
+      population: 4_000,
+      kind: 'suburb' as const,
+      offers: { buy: { ...none }, sell: { ...none } },
+      workers: 0,
+      jobs: 0,
+      shoppers: 0,
+      online: true,
+    });
+    ok(sim, {
+      type: 'regionUpdate',
+      update: { cities: [city(2, 'Samton'), city(3, 'Tamton')], contracts: [], project: null },
+    });
+    expect([n!.name, m!.name]).toEqual(['Samton', 'Tamton']);
+    expect(w.incoming).toBeUndefined();
+    expect([stateOf(first), stateOf(second)]).toEqual(['back', 'back']);
+    const battles = w.reports?.length ?? 0;
+    sim.advance(2 * M);
+    expect(w.reports?.length ?? 0).toBe(battles);
+    expect(w.expeditions ?? []).toHaveLength(0);
+    expect([...w.units.values()].every((u) => u.away === undefined)).toBe(true);
+  });
+
   it('a raid that finds nothing to strike scores nothing', () => {
     const { sim } = warTown();
     const n = rivals(sim)[0]!;

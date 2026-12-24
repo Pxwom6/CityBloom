@@ -82,7 +82,7 @@ const recipe: Recipe = {
 
     // The yard.
     { p: 'crates', at: [-5.75, 0, 9.75], o: { n: 5, size: 1 } },
-    { p: 'emblem', at: [6, 1.25, 9.25], turn: 4, o: { shape: 'gear', size: 2.25, skin: 'metal' } },
+    { p: 'emblem', at: [6, 1.25, 8], turn: 4, o: { shape: 'gear', size: 2.25, skin: 'metal' } },
     { p: 'hedge', at: [5, 0, -10.6], o: { w: 4, d: 0.75, h: 0.75 } },
     { p: 'hedge', at: [-5, 0, -10.6], o: { w: 4, d: 0.75, h: 0.75 } },
   ],

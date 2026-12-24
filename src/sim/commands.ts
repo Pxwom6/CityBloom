@@ -131,6 +131,9 @@ export type Command =
   | { type: 'disaster'; kind: DisasterKind; at: Vec2; size?: number; heading?: number }
   /** Random disasters on or off. */
   | { type: 'setDisasters'; on: boolean }
+  /** Bread put out for a giant duck, and the town's lights out (or on again) for a flying saucer (`silly.ts`). */
+  | { type: 'layBread'; at: Vec2 }
+  | { type: 'lightsOut'; on: boolean }
   /** Seasons on or off and how wild the weather is (M22). */
   | { type: 'setWeather'; seasons?: boolean; intensity?: WeatherIntensity }
   /** Sign, change or end (amount 0) a deal with a neighbouring town (M23). */
@@ -404,6 +407,8 @@ const COMMAND_KINDS = {
   placeBuilding: true,
   disaster: true,
   setDisasters: true,
+  layBread: true,
+  lightsOut: true,
   setWeather: true,
   setDeal: true,
   setElections: true,

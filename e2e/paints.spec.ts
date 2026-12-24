@@ -123,6 +123,21 @@ test('a paint for the city and another for a district, by mouse and keys', async
   errs.check();
 });
 
+test('a city with no district yet is shown how to make one from the colours', async ({ page }) => {
+  test.setTimeout(240_000);
+  await settings(page, { reportsNotice: true });
+  await page.goto('./?paused=1&seed=paints');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+  await page.getByTestId('open-city').click();
+  await page.getByTestId('city-tab-paint').click();
+  const way = page.getByTestId('paint-districts');
+  await expect(way).toHaveText('Make a district');
+  await way.click();
+  // The tool that marks one out is in hand, and the panel that comes with it says what a district is for.
+  await expect(page.getByTestId('districts-empty')).toContainText('its own colours');
+  expect(await page.evaluate(() => window.__game!.getTools().active)).toBe('district');
+});
+
 for (const orient of ['landscape', 'portrait'] as Orient[])
   test.describe(`iPhone 13 ${orient}`, () => {
     test.use({ ...phone('iPhone 13', orient) });

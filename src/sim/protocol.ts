@@ -8,6 +8,7 @@ import type { UnitKind } from '../data/war';
 import type { BattleFrame } from './battle/types';
 import type { ScenarioSummary } from './systems/scenario';
 import type { Crater, Disaster } from './systems/disasters';
+import type { Silly } from './systems/silly';
 /** Typed messages between the main thread and the sim worker. DESIGN.md §1.4. */
 import type { TerrainParams } from './terrain/generate';
 import type { MapData } from './terrain/customMap';
@@ -494,6 +495,8 @@ export interface DisasterData {
   damaged: number[];
   flooded: number[];
   craters: Crater[];
+  /** One on its way, bread put out, the lights out, and what the silly ones left (absent until the first). */
+  silly?: Silly;
 }
 
 /** A home as a round of traffic found it: its id, the tick it was built, and its people, workers and those with work. */

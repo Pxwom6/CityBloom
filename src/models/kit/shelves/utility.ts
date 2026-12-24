@@ -3146,8 +3146,9 @@ export const clawMachine = piece({
           [
             [0, y - 0.05],
             [0.2, y],
-            [0.2, y + 0.5],
-            [-p * 1.2, y + 0.5],
+            // (A hair over the box, whose top would show through it.)
+            [0.2, y + 0.52],
+            [-p * 1.2, y + 0.52],
           ].map(([by, v]) => rect(w + by! * 2, d + by! * 2).map(([u, q]): V3 => [u, v!, q])),
         );
     });

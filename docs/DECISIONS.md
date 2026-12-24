@@ -3635,15 +3635,57 @@ version 35; everything new in the state is absent until it is first used, so an 
 - *A milestone's card waits while the battle map is open*, as it does for the battle's bar.
 - *The browser tests' web server answers its own computer alone*: one of its switches serves any folder.
 
-## New buildings (the kit and the first four)
+**Three hunts: what stops a city, loses a save or freezes a page**
+- *A city whose every tick fails is told to the player* after ten in a row, with a save, the last save and the menu to choose
+  from. It isn't restarted by itself: the same tick would fail again.
+- *A save counts once the browser has committed it*, not once it has taken it: a full disk takes a save and throws it away.
+- *Going back to an earlier save and playing on keeps both*: the autosave set aside is no longer the further one only.
+- *What homes hear, what a route costs and how far a plough depot reaches are worked out from the city as it stands*, never
+  from when somebody last asked, so a city and its copy agree. Challenges before week 56 count a comeback as they did.
+- *Fire engines, ambulances and bin lorries go by the roads as they are now*, not as they were at the turn of the hour. The
+  first four cities came out smaller for it (1 to 14 %), so twelve were played each way: level, -1.1 % give or take 2.3.
+- *Undo pays back every stage of a big project that was paid for.* It gave back the first alone.
+- *A road crossing one broken by an earthquake doesn't mend it.*
+- *An online room writes down where time stopped*, three seconds after a pause, and a region what it was told, eight seconds
+  after the last word: both are put to sleep at ten. A few rows more an evening, well inside the free plan.
+- *Paying a loan off early still doesn't win Debt free*: the peace golden holds that, and a new rule there would move old cities.
+
+## New buildings (the kit, December 2026)
+
+All of it, with what each batch taught, is in `docs/plans/new-buildings.md`. The ones that bind later work:
 
 - *Buildings are recipes of kit pieces* (`src/models/kit`, `src/models/recipes`): the same parts serve the game's own
-  models, other hands making more, and the building maker to come.
-- *The first four wait in `assets/models/next/`*, drawn only by a build made with `MODELS_NEXT=1`: the owner decides from
-  pictures before anything is replaced.
+  models, other hands making more, and the builder.
+- *The game ships the recipes and the player's device makes the models*, in a worker, once, and keeps them: as meshes 300 new
+  buildings would have gone well past the download the old ones took. The war buildings go ready made, in the file a peaceful city
+  never fetches.
+- *What a building looks like is decided before its model is made*: a design's lot, size and colours come with its recipe, so
+  nothing turns into something else as it arrives.
+- *The old models stay in `assets/models/`* and `MODELS_NEXT=0` draws them: to compare with, and to go back to.
+- *A building is one toy, and is that toy*: the first tries that were a plain box with a toy stuck on were lost from the road
+  and in the mirrored copies, so 55 were made again.
+- *An ordinary street is made of ordinary houses*: characters 80 m from their like and showpieces 150 m, towers four times
+  that. The menu's town had 28 towers of letter blocks before.
+- *A look hangs on which buildings stand where, never on the order a page met them in*: two players see one street. The price:
+  now and then a house is repainted when an older neighbour goes.
 - *A sixth family of wall colours, the sunny ones*: a strong colour of a model's own would make every copy alike, and the
   pastels read grey in daylight. A test holds that no earlier model takes it.
-- *The fruit shop's fruit is always red*: painted as a sign it came out blue.
+- *What means its colour keeps it* (a bee, fruit, copper): in a role the game never repaints. The fruit shop's fruit came out blue.
+- *The health sign is a white cross on a red heart*: a red cross on white belongs to the Red Cross. So hearts and red stars
+  aren't used for anything else.
+- *Nothing in the war buildings is grim*: a toy box of tin soldiers, and no real marks.
+- *No design may flicker, lose a door or hang in the air, and a test searches them all*: a flicker is the one fault that catches the
+  eye by itself. *One with letters on it is never mirrored.*
+
+**What turns**
+- *Turned in the vertex shader, said on the piece as data*: no draw call and no byte a vertex more, and the builder's pieces turn too.
+- *By the display clock and the weather on show*, never the simulation's: nothing in a save or a hash knows of it.
+- *Machines stop with the power, the staff or the money, but water and power works go on in the dark*: their water is still
+  pumped, and a still pump would send a player looking for a fault that isn't there.
+- *A city building's power is read off its nearest neighbours'*: in the simulation it draws none, and a clock ticking over a black street
+  looks wrong.
+- *Paid a little, a wheel goes at its full pace; paid nothing, it stands*: half-hearted wheels look broken, not poor.
+- *From the skyline only what is big goes on turning, and clock hands*, which mustn't tell another time from afar.
 
 ## Dressing up (buildings for the seasons and festivals)
 
@@ -3666,6 +3708,8 @@ All of it, with the reasons, is in `docs/plans/paints.md`. The ones that bind la
 - *Trying one on is the page's affair, keeping it the city's*: friends don't watch a player make up their mind.
 - *Protocol 11, shared with the builder*: the two ship together.
 - *The City panel's Achievements tab is called Awards*: six tabs have to fit a phone.
+- *Walls keep their tone*: a set has colours for pale, sunny and brick walls, as painting all of them from one list made towers shout.
+- *Weekly challenges before week 56 refuse a paint*: pages from before would throw such a run off the board.
 
 ## The builder (building your own out of pieces)
 
@@ -3689,18 +3733,19 @@ All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind l
   building. (Safari told first visits of a new version, one in six when the page was busy. It no longer does.)
 - *Names typed for a building never leave the device*, in a save either.
 - *The Workshop is My buildings' second tab, "Bring in a 3D file"*: the builder comes first.
+- *Seven pieces were mended, and their goldens written again, before the release and never after*: they flickered in themselves.
+- *A piece's marks and the head that faces the wind are settings, off unless asked for*: nothing a player built changes by itself.
 
-**Three hunts: what stops a city, loses a save or freezes a page**
-- *A city whose every tick fails is told to the player* after ten in a row, with a save, the last save and the menu to choose
-  from. It isn't restarted by itself: the same tick would fail again.
-- *A save counts once the browser has committed it*, not once it has taken it: a full disk takes a save and throws it away.
-- *Going back to an earlier save and playing on keeps both*: the autosave set aside is no longer the further one only.
-- *What homes hear, what a route costs and how far a plough depot reaches are worked out from the city as it stands*, never
-  from when somebody last asked, so a city and its copy agree. Challenges before week 56 count a comeback as they did.
-- *Fire engines, ambulances and bin lorries go by the roads as they are now*, not as they were at the turn of the hour. The
-  first four cities came out smaller for it (1 to 14 %), so twelve were played each way: level, -1.1 % give or take 2.3.
-- *Undo pays back every stage of a big project that was paid for.* It gave back the first alone.
-- *A road crossing one broken by an earthquake doesn't mend it.*
-- *An online room writes down where time stopped*, three seconds after a pause, and a region what it was told, eight seconds
-  after the last word: both are put to sleep at ten. A few rows more an evening, well inside the free plan.
-- *Paying a loan off early still doesn't win Debt free*: the peace golden holds that, and a new rule there would move old cities.
+## Silly disasters (a flying saucer and a giant duck)
+
+All of it, with the reasons, is in `docs/plans/silly-disasters.md`. The ones that bind later work:
+
+- *Real disasters in the game's terms, and nobody ever hurt*: a warning, something a mayor can do, damage that is repaired, and a
+  small gain, so that they are more than a film.
+- *Two and no third*: a yeti, a snowball and a sneezing giant were weaker jokes; the time went into making these better.
+- *They never come by themselves to a scenario, a weekly challenge, a match, the map editor or a city at war*, nor can they be
+  set loose in the first three or in a raid: nothing that is scored plays otherwise than before, and no older week needs a rule.
+- *Their dice are their own*: every roll is made afresh from the seed, so no other system's rolls move.
+- *Where a visitor is at any tick is worked out, not kept*: the simulation and every page have it at the same spot.
+- *Bread is a few stalls the duck eats, not a building*: a plaza that stayed would be cheaper than a real one.
+- *Their two stickers aren't on the Silly page*, which is full at six, and count for none of the real disasters'.

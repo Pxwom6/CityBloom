@@ -63,6 +63,8 @@ const SAMPLES: Record<CommandType, Command> = {
   renameDistrict: { type: 'renameDistrict', district: 1, name: 'New Town' },
   removeDistrict: { type: 'removeDistrict', district: 1 },
   setDistrictPolicy: { type: 'setDistrictPolicy', district: 1, policy: 'heritage', on: true },
+  layBread: { type: 'layBread', at: P(500, 500) },
+  lightsOut: { type: 'lightsOut', on: true },
   setPaint: { type: 'setPaint', paint: 'seaside', district: 1 },
   setDress: { type: 'setDress', dress: 'season', district: 1 },
   buildRailLink: { type: 'buildRailLink', z: 900 },

@@ -83,7 +83,8 @@ const recipe: Recipe = {
       o: { ...body, w: 9.5, win: 2.25, apart: 3.1, on: 'back', edge: 'hedge', life: 'none' },
     },
     { p: 'tow_floors', at: [0, 4.5, 1], o: { ...body, d: 6.5, win: 2.25, apart: 3.1, on: 'sides' } },
-    { p: 'block', at: [0, 4.5, 1], o: { w: 20, d: 17, h: 45.5, top: 'grass' } },
+    // (A hair over the roofs of the storeys inside it, or they show through its lawn.)
+    { p: 'block', at: [0, 4.55, 1], o: { w: 20, d: 17, h: 45.5, top: 'grass' } },
     {
       p: 'tow_balconies',
       at: [0, 4.5, -7.5],

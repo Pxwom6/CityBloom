@@ -130,6 +130,8 @@ const NEED: Partial<Record<Command['type'], Permission>> = {
   // like a road or a park; what it costs still counts against the host's spending limit.)
   setFestival: 'policies',
   setClub: 'policies',
+  // (Bread for a giant duck is anybody's to put out, against the host's spending limit; the whole town's lights are not.)
+  lightsOut: 'policies',
   // The colours of the city or of a district (free) go with a district's other rules.
   setPaint: 'policies',
   setDress: 'policies',
@@ -151,6 +153,7 @@ const WORDS: Record<Permission, string> = {
 const OWN_WORDS: Partial<Record<Command['type'], string>> = {
   setFestival: 'choose the festivals',
   setClub: 'back the team',
+  lightsOut: 'put the town’s lights out',
   setPaint: 'paint the city',
   setDress: 'dress up the city',
 };

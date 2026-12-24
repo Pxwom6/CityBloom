@@ -101,7 +101,9 @@ export function CityPanel() {
                     if (!name) box.value = st.cityName;
                     else if (name !== st.cityName)
                       void game.dispatch({ type: 'renameCity', name }).then((r) => {
-                        if (!r.ok) game.toast(r.reason, 'bad');
+                        if (r.ok) return;
+                        box.value = st.cityName;
+                        game.toast(r.reason, 'bad');
                       });
                   }}
                 />

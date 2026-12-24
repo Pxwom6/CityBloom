@@ -112,6 +112,7 @@ import {
   createDistrict,
   districtAt,
   emptyDistrictCells,
+  movesDistrictRules,
   paintDistrict,
   removeDistrict,
   renameDistrict,
@@ -1519,7 +1520,12 @@ export class Sim {
       const dry = this.apply(cmd, true);
       if (!dry.ok) return dry;
       this.syncRng();
-      const why = simRefusal(this.rules, by, cmd, (id) => this.state.builtBy.get(id), dry.cost);
+      const why = simRefusal(this.rules, by, cmd, {
+        builder: (id) => this.state.builtBy.get(id),
+        road: (seg) => this.state.net.segments.get(seg)?.type,
+        movesRules: () => cmd.type === 'paintDistrict' && movesDistrictRules(this, cmd.district, cmd.area),
+        cost: dry.cost,
+      });
       if (why) return fail(why);
     }
     const scope = this.state.economy.bankrupt ? null : this.undoScope(cmd);

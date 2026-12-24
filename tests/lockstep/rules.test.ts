@@ -197,6 +197,36 @@ describe('a city its host had already built when the room opened', () => {
     expect(clear('segment', avenue, 2)).toMatchObject(NO);
   });
 
+  it('not moved, cut back, closed one way or blown up either; widening a road is still building', () => {
+    const { sim, made, road, avenue, clinic } = opened();
+    const no = (cmd: Command, words: RegExp, by = 2) => {
+      expect(sim.preview(cmd, by), cmd.type).toMatchObject({ ok: true });
+      const r = sim.dispatch(cmd, by);
+      expect(r.ok ? 'done' : r.reason, cmd.type).toMatch(words);
+    };
+    const c = sim.state.civics.get(clinic)!;
+    const pose = { x: c.x + 60, z: c.z, angle: c.angle, side: c.side };
+    no({ type: 'moveBuilding', id: clinic, ...pose }, /hasn't let you move what others built/);
+    no({ type: 'upgradeRoad', seg: avenue, road: 'dirt' }, /hasn't let you cut back a road/);
+    no({ type: 'setOneWay', seg: avenue, dir: 1 }, /hasn't let you change which way/);
+    no({ type: 'disaster', kind: 'meteor', at: { x: c.x, z: c.z } }, /hasn't let you set off disasters/);
+    made({ type: 'setTram', seg: avenue, on: true }, 1);
+    no({ type: 'setTram', seg: avenue, on: false }, /hasn't let you take up/);
+    made({ type: 'setTram', seg: avenue, on: false }, 1);
+    const side = made(road('street', 320, 0, 320, 160), 1)[0]!;
+    made({ type: 'upgradeRoad', seg: side, road: 'avenue' }, 2);
+    // The host's roundabout stays; one of the guest's own is theirs, and so is their street.
+    const street = made(road('street', 180, 0, 180, 160), 2)[0]!;
+    const n = sim.state.net.segments.get(street)!;
+    const ring = [n.a, n.b].find((id) => sim.net.segmentsAt(id).length > 2)!;
+    made({ type: 'roundabout', node: ring }, 1);
+    no({ type: 'removeRoundabout', node: ring }, /hasn't let you take up what others built/);
+    made({ type: 'removeRoundabout', node: ring }, 1);
+    made({ type: 'roundabout', node: ring }, 2);
+    made({ type: 'removeRoundabout', node: ring }, 2);
+    made({ type: 'upgradeRoad', seg: street, road: 'dirt' }, 2);
+  });
+
   it('a home that grew by itself is nobody’s, as before', () => {
     const { sim, made, avenue, clear } = opened();
     made({ type: 'zone', zone: 'R', area: { kind: 'segment', id: avenue } }, 1);
@@ -204,6 +234,75 @@ describe('a city its host had already built when the room opened', () => {
     const [id] = sim.state.buildings.keys();
     expect(id).toBeDefined();
     expect(clear('building', id!, 2).ok).toBe(true);
+  });
+});
+
+describe('the city’s money and its settings', () => {
+  const rules: SharedRules = {
+    host: 1,
+    spendLimit: null,
+    roles: true,
+    perms: { 2: ['bulldoze', 'speed'], 3: ['money', 'policies'] },
+  };
+
+  it('deals with the neighbours are the city’s money, and what the whole city lives by goes with its policies', () => {
+    const cmds: [Command, RegExp][] = [
+      [
+        { type: 'setDeal', neighbour: 1, resource: 'power', direction: 'buy', amount: 100 },
+        /make deals with the neighbours/,
+      ],
+      [{ type: 'renameCity', name: 'Bo Town' }, /rename the city/],
+      [{ type: 'setElections', on: false }, /turn elections on or off/],
+      [{ type: 'setDisasters', on: false }, /turn disasters on or off/],
+      [{ type: 'setWeather', seasons: false }, /change the seasons or the weather/],
+      [{ type: 'removeDistrict', district: 1 }, /dissolve a district/],
+    ];
+    for (const [cmd, words] of cmds) {
+      expect(roomRefusal(rules, 2, cmd), cmd.type).toMatch(words);
+      expect(roomRefusal(rules, 3, cmd), cmd.type).toBeNull();
+      expect(roomRefusal(rules, 1, cmd), cmd.type).toBeNull();
+    }
+  });
+
+  it('a district with policies or colours of its own keeps its ground; a plain one is anybody’s to paint', () => {
+    const sim = newTown(true);
+    sim.rules = rules;
+    const paint = (district: number, x: number, by: number) =>
+      sim.dispatch(
+        { type: 'paintDistrict', district, area: { kind: 'brush', points: [{ x, z: 0 }], radius: 40 } },
+        by,
+      );
+    for (const name of ['Old Town', 'New Town'])
+      expect(sim.dispatch({ type: 'createDistrict', name }, 1).ok).toBe(true);
+    expect(paint(1, 0, 1).ok).toBe(true);
+    expect(paint(2, 60, 2).ok).toBe(true);
+    expect(paint(1, 0, 1).ok).toBe(true);
+    const own = [
+      { type: 'setDistrictPolicy', district: 1, policy: 'heritage', on: true },
+      { type: 'setPaint', district: 1, paint: 'built' },
+    ] satisfies Command[];
+    const lift = [{ ...own[0]!, on: false } as Command, { ...own[1]!, paint: null } as Command];
+    sim.state.unlockAll = true;
+    own.forEach((cmd, k) => {
+      expect(sim.dispatch(cmd, 1)).toMatchObject({ ok: true });
+      // Rubbed out, painted over by another, or spread further.
+      for (const [d, x] of [
+        [0, 0],
+        [2, 0],
+        [1, 300],
+      ] as const) {
+        const r = paint(d, x, 2);
+        expect(r.ok ? 'done' : r.reason, cmd.type).toMatch(
+          /hasn't let you change where a district’s own rules hold/,
+        );
+      }
+      expect(paint(2, 300, 2).ok).toBe(true);
+      expect(paint(0, 300, 2).ok).toBe(true);
+      expect(paint(1, 600, 3).ok).toBe(true);
+      expect(paint(0, 600, 3).ok).toBe(true);
+      expect(sim.dispatch(lift[k]!, 1)).toMatchObject({ ok: true });
+    });
+    expect(paint(0, 0, 2).ok).toBe(true);
   });
 });
 

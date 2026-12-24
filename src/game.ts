@@ -109,7 +109,9 @@ import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
 import { brush, commandShape, doing, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
+import type { ShelfId } from './builder/catalogue';
 import type { PresenceMark } from './render/presence';
+import type { Stands } from './render/assets/handmade';
 import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
@@ -304,15 +306,17 @@ export interface BuilderState {
   work: { id: string; name: string; hash: string | null; made?: string } | null;
 }
 
-/** A building the builder opens on: one of the player's, or a recipe to begin another with. */
+/** A building the builder opens on: one of the player's, a friend's to look at, or a recipe to begin another with. */
 export type BuilderOpening =
   | { work: string; civic?: number }
+  /** Out of a link: a friend's building's code, not read yet. */
+  | { code: string }
   | ({
       name: string;
       target: CustomTarget | null;
       /** The building in the city it came from, which may wear what it becomes. */
       civic?: number;
-    } & ({ text: string } | { design: { file: Uint8Array; i: number } }));
+    } & ({ text: string } | { design: { file: Uint8Array; i: number; copies: Stands[] } }));
 
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
@@ -1087,6 +1091,9 @@ export class Game {
   /** The open builder, as the tests read it (`getBuilder`). */
   builderProbe: (() => BuilderState | null) | null = null;
 
+  /** What stands in the open builder, for the lesson about it: how many pieces off each shelf, and any painted. */
+  builderNow: (() => { shelves: Partial<Record<ShelfId, number>>; painted: boolean } | null) | null = null;
+
   openBuilder(on: BuilderOpening | null = null): void {
     this.builderOn = on;
     void this.works.ready;
@@ -1183,7 +1190,7 @@ export class Game {
       save: async () => {
         const s = await this.client.save();
         // The models its buildings wear, so a friend visiting sees them (M46), within the region's cap.
-        const models = this.buildings.forSave(this.looksInCity(), REGION_MODEL_CHARS, false);
+        const models = this.buildings.forSave(this.looksInCity(), REGION_MODEL_CHARS);
         if (models.length) s.meta.models = models;
         // And the lamps, buses and flag the player's sticker book has dressed it in.
         const looks = lookIds(this.life.stickers.record.looks);
@@ -3564,13 +3571,7 @@ export class Game {
   /** Play one of Learn's lessons on the town it opened (M42). */
   startLesson(id: string): boolean {
     this.lessonTown = true;
-    const ok = this.tutorial.startLesson(id);
-    // Making buildings (M47) is the Workshop's lesson: it opens on the Workshop's first step.
-    if (ok && id === 'buildings') {
-      this.workshop.go(0);
-      this.openWorkshop();
-    }
-    return ok;
+    return this.tutorial.startLesson(id);
   }
 
   /** Back to the main menu's Learn screen, the lesson's town left as it is (it isn't saved). */

@@ -1,5 +1,6 @@
 import type { Recipe, Setting, Use } from '../models/kit/recipe';
 import { tileOfPiece, type Fit, type Tile } from './catalogue';
+import { inOwnColours, keepColours } from './paint';
 import {
   backInside,
   floorAt,
@@ -324,11 +325,18 @@ function overOpening(uses: readonly Use[], p: Use, eye: Eye, prefer: number): Us
     const y = Math.min(w.y1 - 0.02 - Math.max(0, box.y1), o.y1 + (box.y0 < -0.3 ? 0.65 : 0.1));
     return hang(q, w, mid, y);
   }
-  const w = walls[0];
-  if (!w) return null;
-  const q = fitWidth(p, Math.min(6, w.u1 - w.u0));
-  const { box } = shapeOf(q);
-  return hang(q, w, (w.u0 + w.u1) / 2, Math.min(w.y1 - box.y1, w.y0 + 3.4));
+  // Every opening has one: in the middle of a wall that has none there, or above those there are.
+  const places = walls.map((w) => {
+    const q = fitWidth(p, Math.min(6, w.u1 - w.u0));
+    const { box } = shapeOf(q);
+    const [mid, half] = [(w.u0 + w.u1) / 2, (box.x1 - box.x0) / 2];
+    const y = Math.min(w.y1 - box.y1, w.y0 + 3.4);
+    const there = covers(w).filter((c) => c.u0 < mid + half - 0.1 && c.u1 > mid - half + 0.1);
+    const above = Math.max(y, ...there.map((c) => c.y1 + 0.3 - box.y0));
+    return { w, q, mid, y, above, free: !there.length, fits: above + box.y1 <= w.y1 };
+  });
+  const at = places.find((x) => x.free) ?? places.find((x) => x.fits) ?? places[0];
+  return at ? hang(at.q, at.w, at.mid, at.free || !at.fits ? at.y : at.above) : null;
 }
 
 /** How many of what runs along a piece suit its width. */
@@ -759,11 +767,13 @@ function roofOn(uses: Use[], p: Use, prefer: number): Placed | null {
 /** One roof in another's place: what stood on the old one is set down on the new. */
 export function newRoof(uses: readonly Use[], had: number, roof: Use): Placed {
   const on = uses.map((_, k) => (hostOf(uses, k) === had ? k : -1)).filter((k) => k >= 0);
-  const kept = uses.map((u, k) => (k === had ? roof : u));
+  // (In the old one's colours, if it had its own.)
+  const top = keepColours(roof, uses[had]!);
+  const kept = uses.map((u, k) => (k === had ? top : u));
   const out = kept.map((u, k) => (on.includes(k) ? reseat(kept, k) : u));
   const gone = new Set(on.filter((k) => pieceOf(uses[k]!).sits === 'wall'));
   const list = out.filter((_, k) => !gone.has(k));
-  return { pieces: list, i: list.indexOf(roof) };
+  return { pieces: list, i: list.indexOf(top) };
 }
 
 /** The roof this one was put down on top of, if there is one: two roofs on one body are one too many. */
@@ -1131,7 +1141,7 @@ const opensOut = (u: Use) => OPENING.has(fitOf(u)!) && (u.turn ?? 0) === 0;
 /** A piece put where it makes sense: the pieces as they are with it, and which it is. */
 export function autoPlace(r: Recipe, t: Tile, eye: Eye, prefer = -1): Placed {
   const uses = r.pieces;
-  const p = useOf(t);
+  const p = inOwnColours(useOf(t), r.paint);
   const wall = (): Use | null => {
     switch (t.fit) {
       case 'bay':

@@ -1,52 +1,22 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { recipeText } from '../../src/builder/text';
 import { STARTS } from '../../src/builder/starts';
 import { surprise } from '../../src/builder/surprise';
 import type { Game } from '../../src/game';
 import { modelOfWork } from '../../src/client/ownWork';
-import { MyBuildings, NAMELESS, textOf } from '../../src/client/myBuildings';
+import { MyBuildings, textOf } from '../../src/client/myBuildings';
 import { modelHash } from '../../src/client/modelCheck';
 import { readWork, Works } from '../../src/client/works';
 import { targetOfDef } from '../../src/models/customCheck';
 import type { Recipe } from '../../src/models/kit/recipe';
+import { pageHere } from './pageHere';
 
 /**
  * A building from the builder kept, put in a city's save and taken out of one: the recipe travels, what the player
  * typed doesn't, and whatever is wrong with one leaves the city as it was, wearing the game's own look.
  */
 
-/** The page's worker, made here: the real one's code, asked and answered in turn. */
-let answer: ((data: unknown) => void) | null = null;
-class WorkerHere {
-  onmessage: ((e: MessageEvent) => void) | null = null;
-  onerror: ((e: ErrorEvent) => void) | null = null;
-  postMessage(m: unknown) {
-    void import('../../src/client/designWorker').then(() => {
-      answer = (data) => this.onmessage?.({ data } as MessageEvent);
-      (globalThis as unknown as { onmessage(e: { data: unknown }): void }).onmessage({ data: m });
-    });
-  }
-  terminate() {
-    this.onmessage = null;
-  }
-}
-
-const store = new Map<string, string>();
-beforeEach(() => {
-  store.clear();
-  vi.stubGlobal('Worker', WorkerHere);
-  vi.stubGlobal('postMessage', (data: unknown) => answer?.(data));
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => void store.set(k, v),
-    removeItem: (k: string) => void store.delete(k),
-  });
-  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-});
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
+pageHere();
 
 const shop = STARTS.find((s) => s.id === 'shop')!.recipe;
 const on = (r: Recipe) => targetOfDef(`landmark${Math.round(Math.max(r.w, r.d) / 8)}`);
@@ -62,14 +32,14 @@ describe('a building from the builder in a city’s save', () => {
     expect(saved).toHaveLength(1);
     expect(JSON.stringify(saved)).not.toContain('secret');
     expect(JSON.stringify(saved).length).toBeLessThan(4_000);
-    // A region's visitors don't get it yet.
-    expect(mine.forSave([m.hash], Infinity, false)).toEqual([]);
+    // A region's copy has room for so much and no more.
+    expect(mine.forSave([m.hash], 100)).toEqual([]);
 
     // On another device: there, the same, and not the other player's own.
     const other = new MyBuildings();
     expect(await other.adopt(saved)).toBe(1);
     const got = other.get(m.hash)!;
-    expect([got.mine, got.name, textOf(got)]).toEqual([false, NAMELESS, recipeText(shop)]);
+    expect([got.mine, got.name, textOf(got)]).toEqual([false, 'Shop', recipeText(shop)]);
     expect(got.baked).toEqual(m.baked);
   });
 

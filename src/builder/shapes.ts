@@ -112,7 +112,7 @@ const shapeKey = (u: Use) => JSON.stringify([u.p, u.o ?? {}, u.row ?? 0, u.up ??
 
 const ofUse = new WeakMap<Use, Shape>();
 
-/** A piece's triangles in its own space. Two uses that differ only in where they stand share one. */
+/** A piece's triangles in its own space. Two uses that differ only in where they stand, or in colour, share one. */
 export function shapeOf(u: Use): Shape {
   const had = ofUse.get(u);
   if (had) return had;
@@ -123,7 +123,7 @@ export function shapeOf(u: Use): Shape {
     const piece = pieceOf(u);
     const m = new Maker();
     const o = settingsOf(u);
-    makeUse(m, { ...u, at: [0, 0, 0], turn: 0, flip: false }, () => piece.build(o, m));
+    makeUse(m, { ...u, at: [0, 0, 0], turn: 0, flip: false, paint: undefined }, () => piece.build(o, m));
     let box: Box | null = null;
     let tris = 0;
     for (const p of m.parts) {

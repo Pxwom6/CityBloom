@@ -115,6 +115,7 @@ export function framedPanes(parts: readonly KitPart[]): KitPart[] {
       sure: (glass.sure ?? 0) | TRI_FAR,
       rim: {
         role: card.role,
+        ...(card.own ? { own: card.own } : {}),
         at: [-c.nz, c.nx, (g.a + g.b) / 2, (g.lo + g.hi) / 2, hx, hy, ...relief(w, c, g)],
       },
     });

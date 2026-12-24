@@ -502,6 +502,27 @@ export function appearance(
     .join('|');
 }
 
+/** A copy of a design as it stands in the city: mirrored or not, and its colour for each role (`#rrggbb`). */
+export interface Stands {
+  mirror: boolean;
+  paint: Partial<Record<Role, string>>;
+}
+
+/** How each copy of a design on a lot stands, from the left as seen from behind (−x first). */
+export const standing = (
+  model: BakedModel,
+  o: Pick<HandOptions, 'W' | 'D' | 'seed' | 'rank' | 'mirror' | 'own' | 'paint'>,
+): Stands[] =>
+  layout(model, { ...o, lit: 0, base: null }).map((c) => ({
+    mirror: c.mirror,
+    paint: Object.fromEntries(
+      ROLES.flatMap((role, k) => (c.paint[k] ? [[role, `#${c.paint[k].getHexString()}`]] : [])),
+    ),
+  }));
+
+/** The colours a repainted role may come in (the tests: each has a name in the kit). */
+export const REPAINTS: readonly Color[] = Object.values(FAMILIES).flat(2);
+
 /** What moves further than this from where it stands (m) turns on the skyline too. */
 const SKY_TURNS = 5.25;
 const skyTurnsOf = new WeakMap<BakedModel, boolean[]>();
@@ -549,6 +570,8 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
   const glow = o.paint ? glowOf(o.paint) : null;
   const shine = glow && ROLES.map((r) => (glow[r] ? OWN_GLOW + glow[r] : 0));
   const v = new Float64Array(9);
+  // What pieces have in a colour of their own is never repainted.
+  const owns = model.own?.map((c) => new Color(c[0], c[1], c[2]));
   const told = level === TRI_SKY ? skyTurns(model) : [];
   for (const c of copies) {
     const sx = (c.mirror ? -c.scale : c.scale) * (c.turn ? -1 : 1);
@@ -577,7 +600,8 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
           v[3 + k] = v[6 + k]!;
           v[6 + k] = s;
         }
-      let col = c.paint[role] ?? WHITE;
+      const own = model.triOwn?.[t];
+      let col = (own ? owns![own - 1] : c.paint[role]) ?? WHITE;
       let emi = 0;
       let win = 0;
       const u = model.triUnit[t]!;
@@ -590,8 +614,8 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       else if (role === ROLE.hedge) emi = SURF_HEDGE;
       // A war building's lamps (the atom silo's searchlights) are lit all night, as bright as a lit window.
       else if (role === ROLE.light) emi = LAMP;
-      // A paint's neon, in its own colour.
-      else if (shine) emi = shine[role]!;
+      // A paint's neon, in its own colour; not on what kept a piece's.
+      else if (shine && !own) emi = shine[role]!;
       // A building site: bare earth until the last stage, and nothing lit until it opens.
       if (o.bare && (role === ROLE.grass || role === ROLE.hedge || role === ROLE.water)) {
         col = EARTH;
@@ -609,7 +633,7 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
       out.turning = turning && (level !== TRI_SKY || told![turning - 1]) ? c.turn0 + turning : 0;
       const rim = model.triRim?.[t];
       if (rim) {
-        const [of, tx, tz, along, up, half, tall, outer, inner] = model.rims![rim - 1] as [
+        const [of, tx, tz, along, up, half, tall, outer, inner, framed] = model.rims![rim - 1] as [
           number,
           number,
           number,
@@ -619,6 +643,7 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
           number,
           number,
           number,
+          number?,
         ];
         const flip = c.mirror ? -1 : 1;
         out.framing = {
@@ -628,7 +653,7 @@ function emit(model: BakedModel, copies: Copy[], level: number, o: HandOptions, 
           along: (-flip * ((c.x * tx) / sx + (c.z * tz) / sz + along)) / half,
           y: 1 / (c.scale * tall),
           up: -(c.y / c.scale + up) / tall,
-          col: c.paint[of] ?? WHITE,
+          col: (framed ? owns![framed - 1] : c.paint[of]) ?? WHITE,
           shape: rimShape(outer, inner),
         };
       } else out.framing = null;

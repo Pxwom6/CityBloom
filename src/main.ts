@@ -647,6 +647,13 @@ async function boot(): Promise<void> {
       game.menuSub ??= 'create';
       game.openBuilder();
     }
+    // A friend's building (`buildLink`): on its plot to be looked at. Nothing is kept until the player says so.
+    const code = params.get('build');
+    if (code) {
+      game.menuSub ??= 'create';
+      game.openBuilder({ code: code.slice(0, 32_000) });
+      history.replaceState(null, '', location.pathname);
+    }
     // A region's invite link: the friends screen, to choose the city to bring (M32).
     const invited = params.get('region') ? parseInvite(params.get('region')!) : null;
     if (invited && !inviteProblem(invited)) {

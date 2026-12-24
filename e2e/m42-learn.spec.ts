@@ -105,7 +105,7 @@ test('every Learn lesson, played on its town from the main menu', async ({ brows
   await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 90_000 });
   await clickMain(page, 'main-learn');
   await expect(page.getByTestId('learn-screen')).toBeVisible();
-  // Making buildings is the Workshop's lesson since M47 (played through in e2e/m47-workshop.spec.ts).
+  // Making buildings is the builder's lesson (played through in e2e/builder-lesson.spec.ts).
   await expect(page.getByTestId('lesson-start-buildings')).toBeEnabled();
   await expect(page.getByTestId('lesson-war')).toContainText('Rival neighbours');
   await page.screenshot({ path: `${OUT}/learn-screen.png` });

@@ -13,7 +13,7 @@
  * lost; a city's save for visitors is kept at most every ten minutes; and the region stops writing
  * at a daily row budget and says when it may be forgotten (`expiresAt`).
  */
-import type { RegionReport } from '../src/sim/systems/region';
+import type { DealWent, RegionReport } from '../src/sim/systems/region';
 import { DEAL_RESOURCES, NEIGHBOUR_KINDS } from '../src/data/region';
 import {
   PEACE_RULES,
@@ -839,6 +839,14 @@ const GIFT_ID = /^[\w.-]{1,40}$/;
 const FRIEND_SCALES: readonly FriendScale[] = ['skirmish', 'war', 'total'];
 const BATTLE_OUTCOMES: readonly BattleOutcome[] = ['raided', 'repelled', 'withdrew'];
 
+/** A deal's figure in a city's report: with whom, what of, which way, and how much. */
+const dealFigure = (d: Record<string, unknown> | null): boolean =>
+  !!d &&
+  finite(d.slot, 1, 64) &&
+  DEAL_RESOURCES.includes(d.resource as never) &&
+  (d.direction === 'buy' || d.direction === 'sell') &&
+  finite(d.amount, 0, 1e7);
+
 /** A city's report, checked for shape and bounds (the cities are friends', but a bug shouldn't spread). */
 function cleanReport(r: unknown): RegionReport | null {
   if (!r || typeof r !== 'object') return null;
@@ -850,14 +858,11 @@ function cleanReport(r: unknown): RegionReport | null {
   for (const dir of ['buy', 'sell'])
     for (const res of DEAL_RESOURCES) if (!finite(offers[dir]?.[res], 0, 1e7)) return null;
   if (!Array.isArray(o.deals) || o.deals.length > 24) return null;
-  for (const d of o.deals as Record<string, unknown>[])
-    if (
-      !finite(d.slot, 1, 64) ||
-      !DEAL_RESOURCES.includes(d.resource as never) ||
-      (d.direction !== 'buy' && d.direction !== 'sell') ||
-      !finite(d.amount, 0, 1e7)
-    )
-      return null;
+  if (!o.deals.every(dealFigure)) return null;
+  // What went through its deals last hour (theirs with it too): optional, but checked when there.
+  const went = o.went as Record<string, unknown>[] | undefined;
+  if (went !== undefined && !(Array.isArray(went) && went.length <= 48 && went.every(dealFigure)))
+    return null;
   // War (M37): optional, but checked when there.
   if (o.tiers !== undefined && !cleanTiers(o.tiers)) return null;
   if (o.counter !== undefined && !wholeIn(o.counter, 0, 1000)) return null;
@@ -901,6 +906,17 @@ function cleanReport(r: unknown): RegionReport | null {
     jobs: o.jobs as number,
     shoppers: o.shoppers as number,
     deals: (o.deals as RegionReport['deals']).map((d) => ({ ...d })),
+    ...(went
+      ? {
+          went: (went as unknown as DealWent[]).map((d) => ({
+            slot: d.slot,
+            resource: d.resource,
+            direction: d.direction,
+            amount: d.amount,
+            ...(d.own === true ? { own: true as const } : {}),
+          })),
+        }
+      : {}),
     projectBuilt: o.projectBuilt === true,
     ...(o.shield === 'new' || o.shield === 'neutral' ? { shield: o.shield } : {}),
     // War (M37): research tiers, counter-intelligence, a coast, the war clock.

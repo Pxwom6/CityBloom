@@ -357,6 +357,14 @@ export function cityUse(sim: Sim, u: Utility, k?: ReturnType<typeof weatherUse>)
   return n;
 }
 
+/** What the city's own plants or pumps give of `u` now (or under `sky`), counted as `updateUtilities` does: on a road. */
+export function cityMakes(sim: Sim, u: Utility, sky?: PowerSky): number {
+  let n = 0;
+  for (const c of sim.state.civics.values())
+    if (c.access && sim.state.net.segments.has(c.access.seg)) n += civicOutput(sim, c, u, sky);
+  return n;
+}
+
 /**
  * The coldest day a winter brings: the coldest month's mean with the deepest cold spell under it
  * (`WEATHER.offset`), and a nuclear winter of `depth` (M40) colder still. Forecasts plan for it (PR #14
@@ -383,11 +391,7 @@ export function powerOutlook(
 ): { need: number; have: number; cut: number } {
   const w = { ...sim.state.weather, mean };
   const need = cityUse(sim, 'power', weatherUse(w, tick));
-  // The plants counted as `updateUtilities` counts them: on a road.
-  let own = 0;
-  for (const c of sim.state.civics.values())
-    if (c.access && sim.state.net.segments.has(c.access.seg))
-      own += civicOutput(sim, c, 'power', winterSky(depth));
+  const own = cityMakes(sim, 'power', winterSky(depth));
   let bought = 0;
   let then = 0;
   for (const d of sim.state.region.deals) {

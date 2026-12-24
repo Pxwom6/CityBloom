@@ -7,6 +7,7 @@
 import type { Command, CommandResult } from '../sim/commands';
 import type { RaidVerdict, RegionGift, RegionReport, RegionUpdate } from '../sim/systems/region';
 import type { SaveFile } from '../sim/save';
+import { DEAL_RESOURCES, type DealDirection, type DealResource } from '../data/region';
 import {
   FAIR,
   PROTOCOL_VERSION,
@@ -136,6 +137,29 @@ export function atomFor(atom: AtomReport, slot: number): RegionAtom {
   return { ...rest, ...(mine ? { plume: mine.total } : {}) };
 }
 
+/**
+ * What a city offers the one in `slot`, from its report: what its deals with the others leave, and never less
+ * than it sent that city last hour. So a deal doesn't eat into the offer it was signed for, no friend is
+ * offered what another has already, and what the buyer gets is what the seller sends when that is less than
+ * was agreed. What the city needs is worked out the same way; sent too much, it takes a share from each.
+ */
+export function offersTo(r: RegionReport, slot: number): RegionReport['offers'] {
+  const went = (res: DealResource, dir: DealDirection, mine: boolean) =>
+    (r.went ?? []).reduce(
+      (n, d) => (d.resource === res && d.direction === dir && (d.slot === slot) === mine ? n + d.amount : n),
+      0,
+    );
+  const out: RegionReport['offers'] = { buy: { ...r.offers.buy }, sell: { ...r.offers.sell } };
+  for (const res of DEAL_RESOURCES) {
+    out.sell[res] = Math.max(went(res, 'sell', true), r.offers.sell[res] - went(res, 'sell', false));
+    const need = r.offers.buy[res];
+    const got = went(res, 'buy', true);
+    const all = got + went(res, 'buy', false);
+    out.buy[res] = Math.max(all > need ? Math.floor((got * need) / all) : got, need - (all - got));
+  }
+  return out;
+}
+
 /** The region's news as this city's `regionUpdate` (pure: tested on its own). */
 export function regionUpdateFor(
   view: RegionView,
@@ -154,7 +178,7 @@ export function regionUpdateFor(
       color: c.color,
       population: c.report!.population,
       kind: c.report!.kind,
-      offers: c.report!.offers,
+      offers: offersTo(c.report!, slot),
       workers: c.report!.workers,
       jobs: c.report!.jobs,
       shoppers: c.report!.shoppers,
@@ -170,16 +194,23 @@ export function regionUpdateFor(
       // The atom bomb (M40): its race, with the plume cut to what its air sends this way.
       ...(view.rules?.war && c.report!.atom ? { atom: atomFor(c.report!.atom, slot) } : {}),
     })),
-    // The others' deals with this city, from this city's side.
+    // The others' deals with this city, from this city's side. Where the one that signed does the sending
+    // (power and water sold, garbage taken off its hands), what came is what it says it sent.
     contracts: others.flatMap((c) =>
       c
         .report!.deals.filter((d) => d.slot === slot)
-        .map((d) => ({
-          slot: c.slot,
-          resource: d.resource,
-          direction: d.direction === 'buy' ? ('sell' as const) : ('buy' as const),
-          amount: d.amount,
-        })),
+        .map((d) => {
+          const sends = (d.resource === 'garbage') === (d.direction === 'buy');
+          const sent = c.report!.went?.find(
+            (w) => w.own && w.slot === slot && w.resource === d.resource && w.direction === d.direction,
+          );
+          return {
+            slot: c.slot,
+            resource: d.resource,
+            direction: d.direction === 'buy' ? ('sell' as const) : ('buy' as const),
+            amount: sends && sent ? Math.min(d.amount, sent.amount) : d.amount,
+          };
+        }),
     ),
     project: {
       total: p.total,

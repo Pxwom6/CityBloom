@@ -15,9 +15,11 @@ import {
 import { Rng } from '../rng';
 import type { Sim } from '../sim';
 import type { CommandResult } from '../commands';
+import { TICKS_PER_HOUR } from '../time';
 import type { RegionFlows } from './regionFlows';
 import { BERTH_DEPTH, civicDef, civicOnline } from '../world/civic';
-import { seasonAt, winterTownDrag, type WeatherState } from './weather';
+import { seasonAt, weatherUse, winterTownDrag, type WeatherState } from './weather';
+import { cityMakes, cityUse } from './utilities';
 import { cleanWarRules, type Personality, type RegionWarRules } from '../../data/war';
 import { markRivals, raidThreat, startWar } from './war';
 import { leaveFriends } from './regionOps';
@@ -353,6 +355,15 @@ function dealStopped(sim: Sim, neighbourId: number): boolean {
   );
 }
 
+/** What a deal asks for now: its amount, as far as the neighbour will trade it (the other side's plants permitting). */
+function asked(sim: Sim, d: Deal): number {
+  const n = neighbour(sim, d.neighbour);
+  if (!n || dealStopped(sim, d.neighbour)) return 0;
+  // Another player's city signed for it against this city's offer: it takes what it signed for.
+  if (d.remote && d.direction === 'sell') return d.amount;
+  return Math.min(d.amount, capacity(sim, n, d.resource, d.direction));
+}
+
 /** Power or water coming in under deals now (what the neighbours can actually send). */
 export function regionImport(sim: Sim, u: 'power' | 'water' | 'sewage'): number {
   if (u === 'sewage') return 0;
@@ -360,8 +371,7 @@ export function regionImport(sim: Sim, u: 'power' | 'water' | 'sewage'): number 
   let total = u === 'power' && sim.state.region.project?.built ? sim.state.region.project.power : 0;
   for (const d of sim.state.region.deals) {
     if (d.resource !== u || d.direction !== 'buy') continue;
-    const n = neighbour(sim, d.neighbour);
-    d.delivered = n && !dealStopped(sim, d.neighbour) ? Math.min(d.amount, capacity(sim, n, u, 'buy')) : 0;
+    d.delivered = asked(sim, d);
     total += d.delivered;
   }
   return total;
@@ -376,13 +386,7 @@ export function regionExport(sim: Sim, u: 'power' | 'water' | 'sewage', spare: n
   if (u === 'sewage') return 0;
   const sales = sim.state.region.deals.filter((d) => d.resource === u && d.direction === 'sell');
   if (!sales.length) return 0;
-  const want = sales.map((d) => {
-    const n = neighbour(sim, d.neighbour);
-    if (!n || dealStopped(sim, d.neighbour)) return 0;
-    // Another player's city signed for it against this city's offer: it takes what it signed for.
-    if (d.remote) return d.amount;
-    return Math.min(d.amount, capacity(sim, n, u, 'sell'));
-  });
+  const want = sales.map((d) => asked(sim, d));
   const total = want.reduce((a, b) => a + b, 0);
   const k = total > 0 ? Math.min(1, Math.max(0, spare) / total) : 0;
   let out = 0;
@@ -403,11 +407,7 @@ export function garbageDealsHour(sim: Sim): void {
   if (!deals.length) return;
   const civics = [...s.civics.values()].sort((a, b) => a.id - b.id);
   for (const d of deals) {
-    const n = neighbour(sim, d.neighbour);
-    const hourly =
-      n && !dealStopped(sim, d.neighbour)
-        ? Math.min(d.amount, capacity(sim, n, 'garbage', d.direction)) / 24
-        : 0;
+    const hourly = asked(sim, d) / 24;
     let moved = 0;
     if (d.direction === 'buy') {
       // They collect from the landfills at the edge of town: fullest first.
@@ -593,7 +593,10 @@ export interface RegionCity {
   atom?: RegionAtom;
 }
 
-/** A deal another city signed with this one, from this city's side. */
+/**
+ * A deal another city signed with this one, from this city's side. What it is for may be nothing just now: one
+ * whose signer does the sending (`regionUpdateFor`) is for what it sent last hour.
+ */
 export interface RegionContract {
   slot: number;
   resource: DealResource;
@@ -697,7 +700,7 @@ export function applyRegionUpdate(sim: Sim, u: RegionUpdate): string[] {
   const keep = r.deals.filter((d) => !d.remote);
   for (const k of u.contracts) {
     const n = r.neighbours.find((x) => x.player?.slot === k.slot);
-    if (!n || !(k.amount > 0)) continue;
+    if (!n || !(k.amount >= 0)) continue;
     const was = r.deals.find(
       (d) => d.remote && d.neighbour === n.id && d.resource === k.resource && d.direction === k.direction,
     );
@@ -724,16 +727,33 @@ export function applyRegionUpdate(sim: Sim, u: RegionUpdate): string[] {
   return parted;
 }
 
+/** What went through a deal between two cities of a shared region last hour, as the one that says so saw it. */
+export interface DealWent {
+  /** The other city's place. */
+  slot: number;
+  resource: DealResource;
+  direction: DealDirection;
+  amount: number;
+  /** The city that says so signed it. */
+  own?: true;
+}
+
 /** What this city offers the others in a shared region (M32): its spare and its needs, its people. */
 export interface RegionReport {
   population: number;
   kind: NeighbourKind;
+  /**
+   * What it could sell, and what it needs, before its deals with the other cities: what is left for each
+   * of them is worked out from this and `went` (`offersTo`).
+   */
   offers: Record<DealDirection, Record<DealResource, number>>;
   workers: number;
   jobs: number;
   shoppers: number;
   /** Its own deals with the other cities (the region room passes each on as the other side's). */
   deals: { slot: number; resource: DealResource; direction: DealDirection; amount: number }[];
+  /** What went through its deals with the others last hour, theirs too; none for one not an hour old. */
+  went?: DealWent[];
   /** The region project's building stands in this city. */
   projectBuilt: boolean;
   /** War (M36): why friends can't raid it, if they can't. */
@@ -819,10 +839,40 @@ export function mapHasCoast(sim: Sim): boolean {
 
 export function regionReport(sim: Sim): RegionReport {
   const s = sim.state;
-  const u = s.utilityStats;
   const t = s.totals;
-  const spare = (k: 'power' | 'water') => Math.max(0, Math.floor((u[k].supply - u[k].demand) * 0.8));
-  const short = (k: 'power' | 'water') => Math.max(0, Math.ceil(u[k].demand - u[k].supply));
+  // Its own plants' and pumps', less its own use: nothing bought in is sold on, and what its friends take
+  // or send doesn't change what it has to sell or what it needs.
+  const use = weatherUse(s.weather, s.tick);
+  const own = (k: 'power' | 'water') => Math.round(cityMakes(sim, k)) - Math.round(cityUse(sim, k, use));
+  const towns = (k: 'power' | 'water', dir: DealDirection) =>
+    s.region.deals
+      .filter((d) => d.resource === k && d.direction === dir && !neighbour(sim, d.neighbour)?.player)
+      .reduce((n, d) => n + asked(sim, d), 0);
+  const share = s.region.project?.built ? s.region.project.power : 0;
+  // (A deal's first hour isn't over: nothing can be said of it yet.)
+  const running = s.region.deals.filter(
+    (d) => neighbour(sim, d.neighbour)?.player && s.tick - d.since >= TICKS_PER_HOUR,
+  );
+  const spare = (k: 'power' | 'water') => {
+    const left = Math.max(0, Math.floor((own(k) - towns(k, 'sell')) * 0.8));
+    const sales = running.filter((d) => d.resource === k && d.direction === 'sell');
+    // Sent less than was agreed, it has no more for anybody, whatever its plants make elsewhere in the city.
+    return sales.some((d) => d.delivered < asked(sim, d))
+      ? Math.min(
+          left,
+          sales.reduce((n, d) => n + d.delivered, 0),
+        )
+      : left;
+  };
+  const short = (k: 'power' | 'water') =>
+    Math.max(0, -own(k) - towns(k, 'buy') - (k === 'power' ? share : 0));
+  const went = running.map((d): DealWent => ({
+    slot: neighbour(sim, d.neighbour)!.player!.slot,
+    resource: d.resource,
+    direction: d.direction,
+    amount: d.delivered,
+    ...(d.remote ? {} : { own: true }),
+  }));
   let process = 0;
   for (const c of s.civics.values()) {
     const g = civicDef(c).garbage;
@@ -852,6 +902,7 @@ export function regionReport(sim: Sim): RegionReport {
           ? [{ slot: n.player.slot, resource: d.resource, direction: d.direction, amount: d.amount }]
           : [];
       }),
+    ...(went.length ? { went } : {}),
     projectBuilt: [...s.civics.values()].some((c) => civicDef(c).regionProject),
     // War (M36): friends may not raid a neutral city, nor one under the newcomer bar (the region
     // room holds them to it).

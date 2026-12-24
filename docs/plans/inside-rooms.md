@@ -2,11 +2,31 @@
 
 One idea for each, in batches of about 25, for `inside.md`'s guide. An idea is a start, not an order: a better one wins,
 as long as it is still *this* building's. What is in *italics* answers a tap. Made already: R001, R213-2, C011-2, C121,
-C022, I113-4, firestation, primary.
+C022, I113-4, firestation, primary, and all of batch 1.
 
 A batch is one helper's: a folder, a file for each room, a `_` file of furniture they share, a sheet of pictures at the
 end. Two batches never touch the same file. Where it says **shares**, one recipe does for both (`also: ['…']`): give it
 nooks enough that nobody notices.
+
+## Learnt from batch 1
+
+- **Where the eye is.** The picture looks down at about 35° from the right: whatever is 1.5 m tall hides the 2 m behind it,
+  and a lamp hung at height *y* covers what stands *y* ÷ 0.7 m further back (twice it was somebody's face). The right-hand
+  wall is cut low, so what hangs on it is never seen: give the back and the left wall the things worth seeing, facing the street.
+- **The house's own door.** +x is the picture's left all the way round. Copy the door's and the front windows' `x` from the
+  building's recipe with their signs (two of ours came out on the wrong side), and its colours for `trim`, the walls and one quilt.
+- **Night is half the picture.** A room with no lamp of its own is flat lavender after dark. Two or three warm `dusk` lamps and
+  `dim: 0.35` to `0.45` do it: torches, braziers and a fire do it best. Look at 15 and 21 side by side every time.
+- **One big thing, then little ones.** The rooms that work have one thing nobody else has, taking up a quarter of the floor (a
+  tiled stove with a bed on it, a telescope through the roof, four thrones, a teapot in a jumper), then the joke, then the furniture.
+- **What a tap should show** is something that wasn't there: a pillar that is a fridge, a cupboard with everything in it, an alien
+  in the hatch. `roomshot.mjs … --tap` takes the picture with everything in use; a thing that vanishes has an `open` with an `axis`
+  and no `by`.
+- **Paint** takes plain colours only (`+` and `-` are for `m.part`). A pale floor under pale walls looks unfinished: say `floor2`.
+- **Room for the odd corner.** `fond` is up to 1.5 × 1.2 m and somebody may stand at it: keep it 1 m clear in front and off the
+  wall. A `bed` is 1.8 × 1.65. Steps climb about 30 cm at a time and need a landing at the top, clear of any chimney.
+- **Triangles:** 15,000 to 22,000 is a full room. Pipes and lathes are what cost: 5 to 8 sides will do for anything thinner than an arm.
+- **To borrow** in `homes/_small.ts`: `bedding`, `cloth`, `hat`, `bird`, `mouse`, `curled` (a cat asleep), `lantern`, `flower`, `hull`.
 
 ## 1. Small houses (`homes/`, 26)
 

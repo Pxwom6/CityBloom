@@ -1,7 +1,7 @@
 /**
  * Photographs rooms without the game around them, in a few seconds and without a build:
  *   node scripts/dev/roomshot.mjs <out.jpg> R001 C011-2 … [--hours 15,21] [--seeds 1,2] [--phone] [--across 2]
- *     [--season winter] [--weather rain] [--high 0.7] [--yaw 0.22] [--tilt 0.62] [--near 1] [--empty] [--dressed]
+ *     [--season winter] [--weather rain] [--high 0.7] [--yaw 0.22] [--tilt 0.62] [--near 1] [--empty] [--dressed] [--tap]
  * Several rooms, hours or households make one sheet, room by room; `--phone` is an iPhone held sideways. A design with
  * no room of its own is shown as it is dressed; `--dressed` shows that for one that has. It prints what each is made of.
  *   node scripts/dev/roomshot.mjs <out.jpg> --furniture seats,in_bed,_mine [--across 6] [--apart 2.4x2.6]
@@ -18,7 +18,7 @@ const opt = {};
 const ids = [];
 for (let i = 0; i < rest.length; i++) {
   if (!rest[i].startsWith('--')) ids.push(rest[i]);
-  else if (['--phone', '--empty', '--dressed'].includes(rest[i])) opt[rest[i].slice(2)] = true;
+  else if (['--phone', '--empty', '--dressed', '--tap'].includes(rest[i])) opt[rest[i].slice(2)] = true;
   else opt[rest[i].slice(2)] = rest[++i];
 }
 if (!out || (!ids.length && !opt.furniture)) throw new Error('What of, and where to?');
@@ -103,7 +103,12 @@ if (opt.furniture) {
             const pose = {};
             for (const k of ['yaw', 'tilt', 'near']) if (o[k]) pose[k] = Number(o[k]);
             s.view.setPose(pose);
-            return { ...made, ...s.draw(8) };
+            // (Everything in use: the toys on, and a second or so for doors to open.)
+            if (o.tap) {
+              s.draw(4);
+              for (const t of s.view.toys) [t.on, t.until] = [true, Infinity];
+            }
+            return { ...made, ...s.draw(o.tap ? 70 : 8) };
           },
           [id, when, Number(seed), opt],
         );

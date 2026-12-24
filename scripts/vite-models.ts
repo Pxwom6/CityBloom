@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { basename, dirname, resolve, sep } from 'node:path';
 import { runnerImport, type Plugin, type ResolvedConfig } from 'vite';
 import { encodeModels } from '../src/models/codec';
+import { doorsOf } from '../src/models/kit/doors';
 import { RECIPES_DIR, readRecipes } from './kit/recipes';
 import { standIns } from './kit/standins';
 import { WAR_RECIPES_DIR, buildWarDesigns, readWarRecipes } from './kit/war';
@@ -35,6 +36,9 @@ const KIT_ID = 'virtual:citybloom-designs';
 const KIT_RESOLVED = '\0' + KIT_ID;
 const WAR_ID = 'virtual:citybloom-war-models';
 const WAR_RESOLVED = '\0' + WAR_ID;
+/** Every design's doors, for the street view alone (src/street/doors.ts): it goes in that late part's own file. */
+const DOORS_ID = 'virtual:citybloom-doors';
+const DOORS_RESOLVED = '\0' + DOORS_ID;
 
 interface Built {
   bytes: Uint8Array;
@@ -113,6 +117,14 @@ export function models(): Plugin {
     return { models: built(old), designs: built(kit.bytes) };
   };
 
+  const buildDoors = async (): Promise<string> => {
+    const kit = readRecipes(await recipeFiles('allRecipes.ts')).recipes;
+    const war = readWarRecipes(await recipeFiles('allWarRecipes.ts')).recipes;
+    const doors = Object.fromEntries([...kit, ...war].map((r) => [r.id, doorsOf(r)]));
+    // (One string is a third of the work of as many small arrays for the page to read.)
+    return `export default JSON.parse(${JSON.stringify(JSON.stringify(doors))});`;
+  };
+
   const buildWar = async (): Promise<Built> => {
     const t0 = performance.now();
     const next = process.env.MODELS_NEXT;
@@ -134,9 +146,15 @@ export function models(): Plugin {
       config = c;
     },
     resolveId(id) {
-      return { [ID]: RESOLVED, [KIT_ID]: KIT_RESOLVED, [WAR_ID]: WAR_RESOLVED }[id];
+      return {
+        [ID]: RESOLVED,
+        [KIT_ID]: KIT_RESOLVED,
+        [WAR_ID]: WAR_RESOLVED,
+        [DOORS_ID]: DOORS_RESOLVED,
+      }[id];
     },
     async load(id) {
+      if (id === DOORS_RESOLVED) return await buildDoors();
       if (id !== RESOLVED && id !== KIT_RESOLVED && id !== WAR_RESOLVED) return undefined;
       const b =
         id === WAR_RESOLVED
@@ -190,6 +208,7 @@ export function models(): Plugin {
           cache = null;
           reload(RESOLVED);
           reload(KIT_RESOLVED);
+          reload(DOORS_RESOLVED);
         }
         if (war || both) {
           warCache = null;

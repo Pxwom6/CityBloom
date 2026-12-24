@@ -9,6 +9,7 @@ import { siteWorks } from './projectModels';
 import {
   appearance,
   buildHandModel,
+  standing,
   clearPlace,
   handmade,
   nearestClear,
@@ -110,6 +111,24 @@ export class AssetRegistry {
   /** The hand-made design a zoned building of this look wears, or null for a generated one. */
   zonedDesign(def: string, w: number, d: number, variant: number): BakedModel | null {
     return this.overrides.has(def) ? null : handmade.zoned(def, w * CELL, d * CELL, variant % VARIANTS);
+  }
+
+  /** Which design a zoned building of this look wears and how its copies stand; null for a generated one. */
+  zonedStood(def: string, w: number, d: number, variant: number) {
+    const look = variant % VARIANTS;
+    const hand = this.zonedDesign(def, w, d, look);
+    if (!hand) return null;
+    const at = standing(hand, handLook(def, w, d, look));
+    return { design: hand.id, deep: hand.d, at };
+  }
+
+  /** The same of a civic building, which has one. */
+  civicStood(def: string, variant: number) {
+    const [hand] = this.civicDesigns(def, variant);
+    const site = CIVIC.get(def);
+    if (!hand || !site) return null;
+    const at = standing(hand, { W: site.w, D: site.d, seed: variant % 4, mirror: false });
+    return { design: hand.id, deep: hand.d, at };
   }
 
   /** The looks a zoned type has on a lot of this size (`HandmadeModels.wheel`). */

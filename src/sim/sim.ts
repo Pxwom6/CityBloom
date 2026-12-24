@@ -1196,7 +1196,7 @@ export class Sim {
    * The network as built, ignoring temporary closures (damaged or flooded roads): whether a place is
    * linked to the highway at all. Routing uses `graph()`, which leaves closed roads out.
    */
-  private fullGraph(): RoadGraph {
+  fullGraph(): RoadGraph {
     if (!this.blockedSegments().size) {
       const g = this.graph();
       this.fullHighwayComponent = this.highwayComponent;

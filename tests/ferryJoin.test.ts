@@ -7,6 +7,7 @@ import { Sim } from '../src/sim/sim';
 import { advise } from '../src/sim/systems/advisors';
 import { ferryRoom } from '../src/sim/systems/crossings';
 import { ferryLines } from '../src/sim/systems/ferries';
+import { stopsNearNodes } from '../src/sim/systems/transit';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { BState } from '../src/sim/world/buildings';
 import { buildPier, placeOnRoads } from '../src/sim/ai/isles';
@@ -131,6 +132,33 @@ describe.skipIf(!lifeReady('water'))('an island only a ferry reaches', () => {
       }
     }
     for (const t of grown.tripSamples) for (const l of t.legs) expect(l.seg).toBeGreaterThan(0);
+  });
+
+  it('nobody walks over the sea to the pier on the other side, however narrow the strait', () => {
+    const sim = Sim.create({ seed: 'isle1', preset: 'islands', disasters: false });
+    sim.testMode = true;
+    const t = ferryTown(sim);
+    const lines = sim.lines();
+    const li = lines.findIndex((l) => l.mode === 'ferry');
+    const line = lines[li]!;
+    const [a, b] = line.stopPos as [{ x: number; z: number }, { x: number; z: number }];
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(320);
+    const g = sim.graph();
+    const isle = new Set(
+      t.isle.flatMap((id) => [sim.net.segment(id).a, sim.net.segment(id).b]).map((n) => g.index.get(n)),
+    );
+    /** Junctions over there, and here, that each pier is a walk from. */
+    const near = [
+      [0, 0],
+      [0, 0],
+    ];
+    for (const [n, list] of stopsNearNodes(sim, lines))
+      for (const x of list) if (x.line === li) near[x.stop]![isle.has(n) ? 0 : 1]!++;
+    const over = line.stops.indexOf(t.piers[1]);
+    expect(near[over]![0]).toBeGreaterThan(0);
+    expect(near[over]![1]).toBe(0);
+    expect(near[1 - over]![1]).toBeGreaterThan(0);
+    expect(near[1 - over]![0]).toBe(0);
   });
 
   it('plays on the same from a save, and in two players’ cities', () => {

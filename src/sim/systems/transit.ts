@@ -452,12 +452,23 @@ export function stopsNearNodes(
   lines: BusLine[],
 ): Map<number, { line: number; stop: number; walk: number }[]> {
   const g = sim.graph();
+  // (The roads as built: a street closed for repairs can still be walked. Its nodes are the same.)
+  const parts = lifeForbids(sim) ? null : sim.fullGraph();
   const out = new Map<number, { line: number; stop: number; walk: number }[]>();
   lines.forEach((line, li) => {
     // People walk further to a train or a tram (M20), or a ferry.
     const reach = TRANSIT.walkRadius * WALK_FACTOR[line.mode];
     line.stopPos.forEach((st, si) => {
+      // Nobody walks over the sea: only along the roads the stop's own street is joined to. (A station stands
+      // on its railway, which says nothing about the streets round it.)
+      const id = line.stops[si]!;
+      const seg =
+        line.mode === 'train'
+          ? undefined
+          : (sim.state.transit.stops.get(id)?.seg ?? sim.state.civics.get(id)?.access?.seg);
+      const on = seg === undefined || !parts ? -1 : parts.componentOfNode(sim.net.segment(seg).a);
       for (let n = 0; n < g.size; n++) {
+        if (on >= 0 && parts!.component[n] !== on) continue;
         const node = sim.state.net.nodes.get(g.ids[n]!)!;
         const d = DMath.hypot(node.x - st.x, node.z - st.z);
         if (d > reach) continue;

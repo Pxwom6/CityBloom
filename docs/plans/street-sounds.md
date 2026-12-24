@@ -112,7 +112,7 @@ recipe: `--set`, then look at the sheet.
 ## Measured
 
 Peak (1 clips), the loudest fifth of a second as an ear weighs it (dB), and the same through a phone's speaker, from
-`streetaudio.mjs` in Chromium; Safari's engine gives the same to within a decibel. The game's own `good` is -32, `alert` -29.
+`streetaudio.mjs` in Chromium; Safari's engine gives the same to a tenth of a decibel. The game's own `good` is -32, `alert` -29.
 
 | Sound | Peak | Loud | Phone | Sound | Peak | Loud | Phone | Sound | Peak | Loud | Phone |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -145,8 +145,9 @@ Peak (1 clips), the loudest fifth of a second as an ear weighs it (dB), and the 
 | `liftDing` | 0.08 | -32 | -32 | `engineVan` | 0.09 | -29 | -31 | `station` | 0.10 | -35 | -36 |
 
 **The busiest street there could be** (a fire engine flat out in a storm, a siren, twelve vehicles, every horn and animal, eight
-kinds of round about): 16 voices and 4 beds, peak 0.47, -20 dB; it takes about 6 % of the audio thread in Chromium and
-10 % in Safari's engine on this Mac, busy with other work, and a third of a millisecond of the page's time twenty times a second.
+kinds of round about): 16 voices and 4 beds, peak 0.47, -20 dB. Of one core it takes about 6 % in Chromium, and 10 % to 16 % in
+Safari's engine (two runs, the Mac busy with other work both times, so only a rough figure), and a third of a millisecond of the
+page's time twenty times a second. It has not been timed on a phone.
 
 ## Decided
 

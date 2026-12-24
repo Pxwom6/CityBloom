@@ -222,6 +222,24 @@ export class CameraController {
     }
   }
 
+  /**
+   * The camera lent for a picture from `pose` (`GameRenderer.captureView`), with nothing leading it about meanwhile.
+   * What comes back puts the player's own view as it was, all of it: a glide goes on, whoever is followed is followed,
+   * and it stands no higher or lower than it did, though the ground is higher or lower where the picture was taken.
+   */
+  lend(pose: CameraPose): () => void {
+    const { targetY, fling, follow, followYaw, followOffset } = this;
+    const [goal, current] = [{ ...this.goal }, { ...this.current }];
+    this.follow = null;
+    this.setPose(pose, true);
+    return () => {
+      Object.assign(this.goal, goal);
+      Object.assign(this.current, current);
+      Object.assign(this, { targetY, fling, follow, followYaw, followOffset });
+      this.apply();
+    };
+  }
+
   preset(name: CameraPresetName, instant = false): void {
     const f = this.focus();
     switch (name) {

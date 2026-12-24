@@ -231,6 +231,49 @@ describe('a showpiece', () => {
   });
 });
 
+describe('a second showpiece', () => {
+  /** How much of one box lies in the other, of the second. */
+  const inside = (a: Use, b: Use) => {
+    const [p, q] = [boxOf(a), boxOf(b)];
+    const over = (a0: number, a1: number, b0: number, b1: number) =>
+      Math.max(0, Math.min(a1, b1) - Math.max(a0, b0)) / (b1 - b0);
+    return over(p.x0, p.x1, q.x0, q.x1) * over(p.y0, p.y1, q.y0, q.y1) * over(p.z0, p.z1, q.z0, q.z1);
+  };
+  const flat = (w: number) => tapped(plot(w), 'block', 'flat');
+  const bases = [flat(16), flat(24), tapped(plot(16), 'block', 'pitched')].concat(
+    STARTS.filter((s) => ['shop', 'castle', 'factory', 'lighthouse'].includes(s.id)).map((s) => s.recipe),
+  );
+
+  it.each([
+    ['duck', 'apple'],
+    ['apple', 'duck'],
+    ['teddy', 'duck'],
+    ['planet', 'teapot'],
+  ])('%s, then %s: beside it, or standing on top of it, never in the middle of it', (a, b) => {
+    for (const base of bases) {
+      const one = autoPlace(base, TILE.get(a)!, FRONT);
+      const two = autoPlace({ ...base, pieces: one.pieces }, TILE.get(b)!, FRONT);
+      expect(inside(two.pieces[one.i]!, two.pieces[two.i]!)).toBeLessThan(0.25);
+      sound({ ...base, pieces: two.pieces });
+    }
+  });
+});
+
+describe('a second thing on the roof', () => {
+  const things = ['chimney', 'chimneys', 'water-tank', 'air', 'skylight', 'pergola'];
+
+  it.each(['flat', 'pitched', 'hipped'])('on a %s one it stands beside the first, not on it', (roof) => {
+    for (const a of things)
+      for (const b of things) {
+        const r = tapped(plot(16), 'block', roof, a, b);
+        const [p, q] = r.pieces.slice(-2).map(boxOf) as [ReturnType<typeof boxOf>, ReturnType<typeof boxOf>];
+        const met = p.x0 < q.x1 && q.x0 < p.x1 && p.z0 < q.z1 && q.z0 < p.z1;
+        expect(met, `${a}, then ${b}`).toBe(false);
+        sound(r);
+      }
+  });
+});
+
 describe('a carried piece', () => {
   const house = tapped(plot(16), 'block', 'pitched', 'window');
   const i = house.pieces.length - 1;

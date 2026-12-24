@@ -778,6 +778,8 @@ export const pinwheel = piece({
     heart: pick('Button', COLOUR, 'sign'),
     pole: pick('Stick', COLOUR, 'trim'),
     stripe: pick('Stripes', COLOUR, 'accent'),
+    /** (Added later: off, it looks the way it was built.) */
+    faces: yes('Comes round into the wind', false),
   },
   build(o, m) {
     const { h, r, sails: n } = o;
@@ -854,7 +856,7 @@ export const pinwheel = piece({
     };
     const goes = { at: [0, h, back] as V3, axis: [0, 0, 1] as V3, by: 'wind' as const, rate: turnsFor(r, 4) };
     // The whole head comes round on the stick to look into the wind.
-    m.turn({ at: [0, h, 0], axis: [0, 1, 0], by: 'vane', rate: 0, rest: Math.PI / 2 }, () => {
+    const head = () => {
       m.in('rotor', () => m.turn(goes, rotor));
       nearer(m, 'axle', o.heart, (t) =>
         spun(
@@ -870,7 +872,9 @@ export const pinwheel = piece({
           [0, h, 0],
         ),
       );
-    });
+    };
+    if (o.faces) m.turn({ at: [0, h, 0], axis: [0, 1, 0], by: 'vane', rate: 0, rest: Math.PI / 2 }, head);
+    else head();
   },
 });
 
@@ -1522,8 +1526,9 @@ export const bucketWheel = piece({
     rim: pick('Rim', COLOUR, 'trim'),
     spoke: pick('Spokes', COLOUR, 'wood'),
     bucket: pick('Buckets’ colour', COLOUR, 'accent'),
-    mark: pick('Every fifth bucket', COLOUR, 'sign'),
     leg: pick('Legs', COLOUR, 'wood'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { r, n, wide } = o;
@@ -1593,7 +1598,7 @@ export const bucketWheel = piece({
     const bucket = (i: number) => {
       const [cx, cy] = hang(i);
       // (Ten alike look the same a tenth of the way round: one can be followed.)
-      nearer(m, 'bucket', i % 5 ? o.bucket : o.mark, (t) => {
+      nearer(m, 'bucket', o.seen && i % 5 === 0 ? 'sign' : o.bucket, (t) => {
         const ring = (q: number, h: number): V3[] =>
           rect(q * 2, z * 1.7).map(([u, v]) => [cx + u, cy + h, v]);
         const [low, high] = [ring(b * 0.66, -b * 1.5), ring(b, b * 0.35)];

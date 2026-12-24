@@ -723,7 +723,7 @@ soon it looks the same again. Round, plain things now carry a mark, within the b
 
 | Design | Before | Now |
 | --- | --- | --- |
-| Saw, I103-5 | a plain blade: teeth alone moved (under 5 %) | three red flashes |
+| Saw, I103-5 | a plain blade: teeth alone moved (under 5 %) | two red flashes (three looked like a warning sign) |
 | Spinning tops, enrichment (war) | plain rings (under 1 %) | stripes wound round their shoulders |
 | Gyroscope, I223-3 | its inner wheel plain (0 %) | the wheel in quarters, two colours |
 | Winding wheels, oremine | plain rims (under 17 %) | every fourth length of the rim white |
@@ -733,9 +733,17 @@ soon it looks the same again. Round, plain things now carry a mark, within the b
 | Lava lamp, C203-4 | a bob too small and slow to see | a third larger, half as quick again |
 
 **The right way round.** Three went backwards: the windmill (cloth first; now the pole leads, against the clock from the front), the saw
-(teeth trailing) and the wind tunnel's fan (it blew out of its own mouth). The satellite dishes on shops sweep a little quicker. The test
+(teeth trailing) and the wind tunnel's fan (it blew out of its own mouth). The test
 in `tests/turning.test.ts` reckons each from its own faces: which way the wind pushes a pinwheel, which way a fan pushes air. Every wheel's middle is on its axle to a
 hundredth of its radius (a wheel with cabins to a twentieth: they hang under their pins), and no rim goes faster than 4 m/s.
+
+**Nothing a player built changes.** The pieces were there before, and the builder holds each to its triangles
+(`tests/builder/golden.test.ts`). So the marks, the right way round and the head that faces the wind are settings added at the end (`seen`,
+`faces`, `lively`), off unless asked for: the game's own designs ask. `mill_cap` is a new piece.
+
+**Left to do.** The builder's tray still lays a saw, a fan or a pinwheel with those settings off, and has no tile of its own for the
+mill's cap (the ready-made windmill has one); a sail hung on a wall goes round cloth first, as it did. A turbine told to stop in dead calm
+waits, still, for the wind to come back before it winds down. A city building with no houses within 120 m can't tell a local power cut.
 
 ### Four more everyday buildings
 

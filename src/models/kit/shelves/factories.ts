@@ -1187,6 +1187,8 @@ export const sawBlade = piece({
     up: size('Middle above its foot', 1.5, 0, 9),
     skin: pick('Colour', ['metal', 'trim', 'accent'], 'metal'),
     hub: pick('Middle', ['accent', 'sign', 'awning', 'trim'], 'accent'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const line: P2[] = [];
@@ -1198,11 +1200,12 @@ export const sawBlade = piece({
         const [c, s] = cosSin(((k + f) * 4) / o.teeth);
         line.push([c * o.r * d, s * o.r * d + o.up]);
       }
-    // It cuts with the steep side of its teeth.
-    m.turn({ at: [0, o.up, 0], axis: [0, 0, 1], by: 'power', rate: -turnsFor(o.r, 1.5, 8) }, () => {
+    // Marked, it cuts with the steep side of its teeth too.
+    const rate = turnsFor(o.r, 1.5, 8) * (o.seen ? -1 : 1);
+    m.turn({ at: [0, o.up, 0], axis: [0, 0, 1], by: 'power', rate }, () => {
       m.part('saw_blade', o.skin, (t) => prismZ(t, line, -0.14, 0.14));
       // Two painted flashes, or nobody could tell that it goes round. (Three would look like a warning.)
-      for (let k = 0; k < 2; k++)
+      for (let k = 0; o.seen && k < 2; k++)
         nearer(m, 'saw_mark', o.hub, (t) => {
           const p = (q: number, a: number, e: number): V3 => {
             const [c, s] = cosSin(k * 2 + a);
@@ -2875,9 +2878,7 @@ export const skyDish = piece({
       ),
     );
     // It looks slowly from one side of the sky to the other and back.
-    // It looks along the sky and back: a great one in a minute and a half, a small one quicker.
-    const rate = Math.min(1.8, Math.max(0.6, Math.round(45 / r) / 10));
-    m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'power', rate, swing: 0.7 }, () => {
+    m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'power', rate: 0.6, swing: 0.7 }, () => {
       for (const e of [-1, 1])
         m.part('dish_yoke', o.base, (t) => {
           const p: P2[] = [

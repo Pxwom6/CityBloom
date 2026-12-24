@@ -981,7 +981,8 @@ export const headframe = piece({
     rope: size('Ropes reach back', 0, 0, 40),
     skin: pick('Colour', COLOUR, 'awning'),
     rim: pick('Wheels', COLOUR, 'sign'),
-    mark: pick('Marks on the wheels', COLOUR, 'trim'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { h, w, back } = o;
@@ -1040,7 +1041,7 @@ export const headframe = piece({
       const rim = (t: Tris, n: number, marked: boolean) => {
         const [a, b] = [round(n, R), round(n, R * 0.8)];
         for (let i = 0; i < n; i++) {
-          if ((i % 4 === 0) !== marked) continue;
+          if ((o.seen && i % 4 === 0) !== marked) continue;
           const j = (i + 1) % n;
           const v = (p: P2, q: number): V3 => [c + q * f, y + p[1], z + p[0]];
           quad(t, v(a[i]!, 1), v(a[i]!, -1), v(a[j]!, -1), v(a[j]!, 1));
@@ -1051,8 +1052,9 @@ export const headframe = piece({
       };
       for (const [skin, marked] of [
         [o.rim, false],
-        [o.mark, true],
+        ['trim', true],
       ] as const) {
+        if (marked && !o.seen) continue;
         goes(s, () => near(m, () => m.part('winding_wheel', skin, (t) => rim(t, 12, marked))));
         if (s > 0) goes(s, () => afar(m, () => m.part('winding_wheel', skin, (t) => rim(t, 8, marked))));
       }

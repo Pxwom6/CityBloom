@@ -2311,6 +2311,10 @@
   "war_windsock": {
    "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"war_windsock\",\"at\":[0,0,0],\"o\":{\"a\":\"awning\",\"b\":\"trim\",\"h\":8,\"l\":4}}]}",
    "hash": "4400d8279ba714cb"
+  },
+  "mill_cap": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"mill_cap\",\"at\":[0,0,0],\"o\":{\"cloth\":\"trim\",\"h\":2.25,\"n\":4,\"pole\":\"wood\",\"r\":2,\"sails\":4.25,\"skin\":\"roof\",\"tail\":\"awning\",\"wide\":1.25}}]}",
+   "hash": "f74c8529f0f6dbad"
   }
  },
  "built": {

@@ -3133,6 +3133,8 @@ export const windTunnel = piece({
     blade: pick('Blades’ colour', SKINS, 'awning'),
     dark: pick('Inside', SKINS, 'metal'),
     foot: pick('Feet', SKINS, 'wall_alt'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { l, r } = o;
@@ -3256,7 +3258,7 @@ export const windTunnel = piece({
       (n: number, thick: number, marked: boolean): Make =>
       (t) => {
         for (let i = 0; i < n; i++) {
-          if (!i !== marked) continue;
+          if ((o.seen && !i) !== marked) continue;
           const [c, s] = cosSin(1 + (4 * i) / n);
           const flat = way([0, 0, -1], [c, s, 0]);
           const w = way(unit(along(flat.n, [flat.u, 0.45])), flat.v);
@@ -3282,11 +3284,12 @@ export const windTunnel = piece({
             away(t, f, mid);
         }
       };
-    // (The way its blades lean, this draws the air in.)
-    m.turn({ at, axis: [0, 0, 1], by: 'power', rate: -turnsFor(r, 4, 14) }, () => {
+    // (Marked, it draws the air in, by the way its blades lean.)
+    const rate = turnsFor(r, 4, 14) * (o.seen ? -1 : 1);
+    m.turn({ at, axis: [0, 0, 1], by: 'power', rate }, () => {
       drawn(m, 'fan', o.blade, blades(o.blades, 0.2, false), undefined, blades(5, 0.2, false));
       // One blade in the bands' colour, to follow round.
-      drawn(m, 'fan', o.band, blades(o.blades, 0.2, true), undefined, blades(5, 0.2, true));
+      if (o.seen) drawn(m, 'fan', o.band, blades(o.blades, 0.2, true), undefined, blades(5, 0.2, true));
       nearer(m, 'fan_hub', o.band, (t) =>
         spun(
           t,
@@ -4029,6 +4032,8 @@ export const gyroscope = piece({
     third: pick('Inner ring', SKINS, 'trim'),
     wheel: pick('Wheel', SKINS, 'awning'),
     metal: pick('Stand', SKINS, 'metal'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { r } = o;
@@ -4099,8 +4104,26 @@ export const gyroscope = piece({
         }
       };
     const flies = (make: () => void) => third(() => by(line([0, 1, 0], [...lean]), turnsFor(r, 3, 12), make));
-    flies(() => drawn(m, 'flywheel', o.wheel, wheel(12, false), undefined, wheel(8, false)));
-    flies(() => drawn(m, 'flywheel', o.third, wheel(12, true), undefined, wheel(8, true)));
+    const plain =
+      (n: number): Make =>
+      (t) => {
+        const line: P2[] = [
+          [r * 0.4, -r * 0.09],
+          [r * 0.46, 0],
+          [r * 0.4, r * 0.09],
+        ];
+        put(
+          t,
+          made((q) => drum(q, line, n)),
+          at,
+          ...lean,
+        );
+      };
+    if (!o.seen) flies(() => drawn(m, 'flywheel', o.wheel, plain(12), undefined, plain(6)));
+    else {
+      flies(() => drawn(m, 'flywheel', o.wheel, wheel(12, false), undefined, wheel(8, false)));
+      flies(() => drawn(m, 'flywheel', o.third, wheel(12, true), undefined, wheel(8, true)));
+    }
     flies(() =>
       nearer(m, 'axle', o.metal, (t) => {
         put(

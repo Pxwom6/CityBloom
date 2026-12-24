@@ -576,8 +576,9 @@ function turning(
       quad(t, f[i]!, f[j]!, g[j]!, g[i]!);
     }
   };
-  // They go round with the wind, against the clock for whoever stands in front, pole first and cloth behind.
-  m.turn({ at: [0, 0, 0], axis: [0, 0, 1], by: 'wind', rate: -turnsFor(o.r, 2.5) }, () => {
+  // They go round with the wind: on a mill's cap pole first and cloth behind, against the clock for whoever stands in
+  // front. (On a wall by themselves the other way, as they always did: players have built with them.)
+  m.turn({ at: [0, 0, 0], axis: [0, 0, 1], by: 'wind', rate: turnsFor(o.r, 2.5) * (behind ? -1 : 1) }, () => {
     // All the cloth in one part: together it is large enough to stay on the skyline.
     m.part('sail_cloth', o.cloth, (t) => {
       for (let k = 0; k < o.n; k++)

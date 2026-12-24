@@ -1,7 +1,8 @@
 # Paints: colours for a city or a district
 
 A player gives the whole city, or one district, a set of colours: Seaside, Sweet shop, Rainbow, Autumn, Forest, Old Town,
-Paper or Neon Night. "As built" is the mix there always was, to the pixel, and what every city starts in. Pictures:
+Paper or Neon Night. "As built" is the mix there always was, to the pixel, and what every city starts in (Ashton, drawn by the build before and by this one, by day and by night:
+not a pixel different but for the chimneys' smoke). Pictures:
 `docs/screenshots/new-buildings/paints-*.jpg`.
 
 **Shipping:** the command `setPaint` takes the multiplayer protocol to **11**. The branch `builder` takes 11 as well, for

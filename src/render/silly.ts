@@ -279,8 +279,8 @@ export class SillyEffects {
   onSound: ((name: SoundName) => void) | null = null;
   town: TownShapes | null = null;
   watched: Watched | null = null;
-  /** The ball the one that is here fills, more or less (`over`). */
-  private body: { x: number; y: number; z: number; r: number } | null = null;
+  /** The balls the one that is here fills, more or less (`over`). */
+  private body: { x: number; y: number; z: number; r: number }[] = [];
   stats: SillyStats = { duck: 0, saucer: 0, beam: 0, people: 0, marks: 0, ms: 0 };
 
   private readonly toy = new MeshPhongMaterial({
@@ -376,13 +376,13 @@ export class SillyEffects {
 
   /** Is the one that is here drawn over this spot of the picture? (Street names keep off it.) */
   over(nx: number, ny: number, camera: PerspectiveCamera): boolean {
-    const b = this.body;
-    if (!b) return false;
-    const at = this.spot.set(b.x, b.y, b.z).applyMatrix4(camera.matrixWorldInverse);
-    if (at.z > -1) return false;
     const [px, py] = [camera.projectionMatrix.elements[0]!, camera.projectionMatrix.elements[5]!];
-    const [dx, dy] = [nx * -at.z - at.x * px, ny * -at.z - at.y * py];
-    return Math.hypot(dx / px, dy / py) < b.r;
+    return this.body.some((b) => {
+      const at = this.spot.set(b.x, b.y, b.z).applyMatrix4(camera.matrixWorldInverse);
+      if (at.z > -1) return false;
+      const [dx, dy] = [nx * -at.z - at.x * px, ny * -at.z - at.y * py];
+      return Math.hypot(dx / px, dy / py) < b.r;
+    });
   }
   private readonly spot = new Vector3();
 
@@ -426,7 +426,8 @@ export class SillyEffects {
     const fresh = act !== this.act;
     this.act = act;
     this.crowd.begin();
-    if (!visit) this.watched = this.body = null;
+    if (!visit) this.watched = null;
+    this.body.length = 0;
 
     const { silly } = this.world.disasters;
     const marks = silly?.marks ?? [];
@@ -473,6 +474,11 @@ export class SillyEffects {
     }
     d.root.visible = true;
     return d;
+  }
+
+  /** From the ground to its top, as the camera that watches it takes it. */
+  private stands(x: number, z: number, top: number): { x: number; y: number; z: number } {
+    return { x, y: (this.ground(x, z) + top) / 2, z };
   }
 
   /** Where its soles are: on the ground, or, where the water is deep, hanging in it. */
@@ -586,8 +592,14 @@ export class SillyEffects {
         d.chute.scale.y = Math.max(0.02, gone);
       }
     }
-    this.watched = { x, y: y + 17, z, a };
-    this.body = { x, y: y + 20, z, r: 20 };
+    // (With its parachute over it, when it has one.)
+    const chute = v.act === 'fall' || v.act === 'up' ? 34 : 0;
+    this.watched = { ...this.stands(x, z, y + DUCK.tall + chute), tall: DUCK.tall + chute, a };
+    this.body.push({ x, y: y + 20, z, r: 20 });
+    // (Its head is down in front of it, eating; and the parachute.)
+    if (v.act === 'eat')
+      this.body.push({ x: x + Math.cos(a) * 17, y: y + 10, z: z + Math.sin(a) * 17, r: 14 });
+    if (chute) this.body.push({ x, y: y + 62, z, r: 27 });
     root.position.set(x, y, z);
     root.rotation.y = -a;
     body.position.set(nose * -4, DUCK.middle + bob + Math.min(0, nose) * 3.5, 0);
@@ -760,8 +772,8 @@ export class SillyEffects {
     const { root } = u;
     // (Not after it as it goes: over the horizon in a blink.)
     if (v.act !== 'leave' || !this.watched)
-      this.watched = { x, y: mix(this.ground(x, z), y, 0.7), z, a: null };
-    this.body = { x, y, z, r: SAUCER.rim };
+      this.watched = { ...this.stands(x, z, y + 12), tall: u.alt + 12 - this.ground(x, z), a: null };
+    this.body.push({ x, y, z, r: SAUCER.rim });
     root.visible = true;
     root.position.set(x, y, z);
     // It leans the way it flies.

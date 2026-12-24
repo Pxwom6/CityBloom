@@ -90,12 +90,25 @@ try {
           z: all.reduce((s, b) => s + b.z, 0) / all.length,
         };
       }
-      if (bread) console.log(JSON.stringify(await g.dispatch({ type: 'layBread', at: bread })));
-      return g.dispatch({ type: 'disaster', kind, at });
+      const r = await g.dispatch({ type: 'disaster', kind, at });
+      if (!bread || !r.ok) return r;
+      return g.dispatch({ type: 'layBread', at: bread });
     },
     { kind, at: point(env.AT), hour, bread: point(env.BREAD) },
   );
-  if (!started.ok) console.log('not loose:', started.reason);
+  if (!started.ok) console.log('not loose, or no bread:', started.reason);
+  if (env.UI) {
+    // (What the city had to say on opening is out of the way first.)
+    const press = (id) =>
+      page
+        .getByTestId(id)
+        .click({ timeout: 6000 })
+        .then(() => true)
+        .catch(() => false);
+    if (await press('sticker-note')) await page.keyboard.press('Escape');
+    await press('paper-notice-close');
+    await page.waitForTimeout(8000);
+  }
   let k = 0;
   for (const shot of shots) {
     const [head, ...cam] =
@@ -142,9 +155,13 @@ try {
         if (!watch) place();
         g.setSpeed(1);
         await g.waitFrames(12);
-        if (watch) document.querySelector('[data-testid="silly-watch"][aria-pressed="false"]')?.click();
-        else place();
-        if (watch) await g.waitFrames(90);
+        if (watch) {
+          // (The camera flies there while the clock waits.)
+          g.setSpeed(0);
+          document.querySelector('[data-testid="silly-watch"][aria-pressed="false"]')?.click();
+          await g.waitFrames(120);
+          g.setSpeed(1);
+        } else place();
         await g.waitFrames(3);
         return { at, silly: { ...g.getSilly(), silly: undefined } };
       },
@@ -156,7 +173,8 @@ try {
         yaw: Number(yaw),
         tilt: Number(tilt),
         dark: !!env.DARK,
-        watch: !!env.WATCH,
+        // (Nobody to watch once it has gone.)
+        watch: !!env.WATCH && !/^(mark|after)/.test(act),
       },
     );
     const f = `${out}/${String(++k).padStart(2, '0')}-${kind}-${head.replace(/[:@.#]/g, '-')}.png`;

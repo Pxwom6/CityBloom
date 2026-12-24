@@ -597,12 +597,12 @@ export function footPicture(): CanvasTexture {
     };
     // Trodden earth, darker where the toes dug in, with a rim pushed up round it.
     outline(1.16);
-    g.fillStyle = 'rgba(150,120,82,0.55)';
+    g.fillStyle = 'rgba(180,150,104,0.5)';
     g.fill();
     outline(1);
-    g.fillStyle = 'rgba(74,56,38,0.92)';
+    g.fillStyle = 'rgba(124,94,62,0.85)';
     g.fill();
-    g.strokeStyle = 'rgba(48,36,26,0.95)';
+    g.strokeStyle = 'rgba(92,67,43,0.85)';
     g.lineCap = 'round';
     g.lineWidth = 1.3 * k;
     for (const a of [-0.62, 0, 0.62]) {

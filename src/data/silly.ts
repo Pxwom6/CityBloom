@@ -41,11 +41,11 @@ export const SILLY = {
     leave: 34,
     /** A service building whose roof it borrows is shut for this many hours. */
     civicHours: 10,
-    /** The crop circle's radius: after a good look round, and in a town with its lights out. */
-    circle: { lit: 34, dark: 17 },
+    /** The crop circle's radius: after a good look round, where no field has room for that, and in a dark town. */
+    circle: { lit: 34, some: 25, dark: 17 },
     /** It is seen from the road for this many months, and looks for a field no farther off than this. */
     circleMonths: 6,
-    circleReach: 900,
+    circleReach: 1100,
   },
 
   /** Lights out: what the shops lose an hour for each resident, while the town sits in the dark. */

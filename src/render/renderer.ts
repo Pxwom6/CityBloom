@@ -34,6 +34,7 @@ import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
 import { BuildingRenderer, buildingYaw } from './buildings';
 import { View } from './lodChunks';
+import { BState } from '../sim/world/buildings';
 import type { Looks } from './buildingLooks';
 import type { ModelData } from './assets/builder';
 import { CivicRenderer } from './civics';
@@ -370,7 +371,8 @@ export class GameRenderer {
       },
       model: (id) => {
         const b = world.buildings.get(id);
-        return b ? this.buildings.model(b) : null;
+        // (As it stood: what is left of one on its way up is rubble already.)
+        return b ? this.buildings.model({ ...b, state: BState.Active }) : null;
       },
     };
     this.life.festivals.flow = flow;

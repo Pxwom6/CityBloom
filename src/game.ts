@@ -23,7 +23,7 @@ import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
 import { FollowHeading, behind } from './client/followHeading';
 import { SILLY, isSilly } from './data/silly';
-import { SillyFollow, type Lens } from './client/sillyFollow';
+import { SillyFollow, freePart, type Lens, type Watched } from './client/sillyFollow';
 import { dishOf, sillyNotice, sillyNow, sillyReport, type SillyNow } from './client/sillyWords';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
@@ -2386,8 +2386,10 @@ export class Game {
       return nameInSentence((c && CIVIC.get(c.def)?.name) ?? 'building');
     };
     // City buildings hit or repaired: each by its own name, those of one moment in one line.
+    // (A flying saucer's or a giant duck's card says it already: those only go in the list.)
+    const visited = this.world.disasters.active.some((d) => d.visit);
     for (const n of buildingNotices(events, nameOf))
-      this.notice(n.key, n.text, n.tone, this.placeOf(n.at), n.toast);
+      this.notice(n.key, n.text, n.tone, this.placeOf(n.at), n.toast && !visited);
     for (const e of events) {
       const at = this.placeOf(e.id);
       // (Said inside a sentence: "The enrichment plant is open!")
@@ -3811,10 +3813,16 @@ export class Game {
 
   /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
   readonly sillyFollow = new SillyFollow();
-  private readonly sillyLens: Lens = {
-    pitch: (v) => this.renderer.controller.pitchFor(v),
-    ground: (x, z) => Math.max(0, this.world.ground.h(x, z)),
-  };
+  private get sillyLens(): Lens {
+    const { controller, camera } = this.renderer;
+    const half = Math.tan((camera.fov * Math.PI) / 360);
+    return {
+      pitch: (v) => controller.pitchFor(v),
+      ground: (x, z) => Math.max(0, this.world.ground.h(x, z)),
+      half,
+      wide: half * camera.aspect,
+    };
+  }
 
   /** What the card about one of them says now, or null with none about. */
   sillyNow(): SillyNow | null {
@@ -3835,15 +3843,28 @@ export class Game {
     });
   }
 
+  /** The one that is here as it is drawn, or, in the moment before it first is, about where it stands. */
+  private sillySeen(): Watched | null {
+    const drawn = this.renderer.silly.watched;
+    if (drawn) return drawn;
+    const now = this.sillyNow();
+    if (!now || now.coming) return null;
+    const { x, z } = now.at;
+    return { x, y: this.world.ground.h(x, z) + 25, z, tall: 50, a: null };
+  }
+
   /** The card's "Watch it": fly to it and stay with it, or stop. */
   toggleSillyFollow(): void {
     const c = this.renderer.controller;
     if (this.sillyFollow.on) this.sillyFollow.stop();
     else {
-      const seen = this.renderer.silly.watched;
       const now = this.sillyNow();
+      const seen = this.sillySeen();
       if (!seen || !now) return;
-      this.sillyFollow.low = isPhone() ? 0.3 : 0.17;
+      const over = ['.topbar', '.toolbar-wrap', '.phone-bar', '.silly-card']
+        .map((what) => document.querySelector(what)?.getBoundingClientRect())
+        .filter((r) => r !== undefined);
+      this.sillyFollow.free = freePart(window.innerWidth, window.innerHeight, over);
       this.following = 0;
       this.battleFollow.stop();
       this.oneSheet('map');
@@ -4113,13 +4134,7 @@ export class Game {
     }
     if (this.sillyFollow.on) {
       const c = this.renderer.controller;
-      const view = this.sillyFollow.aim(
-        this.renderer.silly.watched,
-        c.goal,
-        this.sillyLens,
-        dt,
-        prefersReducedMotion(),
-      );
+      const view = this.sillyFollow.aim(this.sillySeen(), c.goal, this.sillyLens, dt, prefersReducedMotion());
       if (view) {
         c.setPose(view, false);
         this.sillyFollow.sent(c.goal);

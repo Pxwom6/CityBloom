@@ -57,11 +57,20 @@ args.forEach((a, i) => {
 });
 const t0 = s.tick;
 let was = '';
+/** The slowest tick, and the slowest a visit's own work has made one (ms, and when). */
 let worst = 0;
+let own = { ms: 0, at: '' };
+let mine = 0;
+sim.timer = (system, run) => {
+  const b = performance.now();
+  run();
+  if (system === 'disasters') mine = performance.now() - b;
+};
 while (s.silly?.coming || s.disasters.length) {
   const b = performance.now();
   sim.step();
   worst = Math.max(worst, performance.now() - b);
+  if (mine > own.ms) own = { ms: mine, at: `${s.tick - t0} (${was})` };
   for (const e of sim.events.splice(0))
     if (['disasterOver', 'squashed', 'beamed', 'sillyComing', 'civicDamaged'].includes(e.kind))
       console.log(`  ${s.tick - t0}: ${e.kind} ${e.id}`, e.info ?? '');
@@ -86,7 +95,7 @@ console.log(
   marks,
 );
 console.log(
-  `visitors a day: ${sillyVisitors(sim)}; slowest tick ${worst.toFixed(1)} ms; saved size ${JSON.stringify(s.silly).length} bytes`,
+  `visitors a day: ${sillyVisitors(sim)}; slowest tick ${worst.toFixed(1)} ms, the visit's own work at most ${own.ms.toFixed(1)} ms at ${own.at}; saved size ${JSON.stringify(s.silly).length} bytes`,
 );
 let tourism = 0;
 for (let m = 0; m < 6; m++) {

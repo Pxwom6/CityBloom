@@ -292,6 +292,12 @@ export function layBread(sim: Sim, at: Vec2, dryRun: boolean): CommandResult {
     const b = s.buildings.get(id);
     if (b && pointInRect(at, footprint(b))) return fail('Somebody’s house is in the way', { at });
   }
+  // (A park is just the place.)
+  for (const id of sim.civHash.queryPoint(at.x, at.z, 8)) {
+    const c = s.civics.get(id);
+    if (c && civicDef(c).category !== 'parks' && pointInRect(at, civicRect(c)))
+      return fail('A city building is in the way', { at });
+  }
   if (silly.bread?.some((b) => DMath.hypot(b.x - at.x, b.z - at.z) < 40))
     return fail('There is bread there already', { at });
   if (!s.options.sandbox && s.treasury < cost) return fail('Not enough money', { at });
@@ -537,10 +543,9 @@ function ufoNext(sim: Sim, d: Disaster, v: Visit): void {
     return ufoNext(sim, d, v);
   }
   if (v.act !== 'press' && !v.field) {
-    const r = v.dark ? u.circle.dark : u.circle.lit;
-    const field = openField(sim, d, r);
+    const field = openField(sim, d, v.dark ? u.circle.dark : u.circle.lit);
     if (field) {
-      v.field = { x: field.x, z: field.z, r };
+      v.field = { x: field.x, z: field.z, r: field.r };
       return flyTo(sim, v, field);
     }
   }
@@ -626,21 +631,70 @@ function setDown(sim: Sim, d: Disaster, l: Loot): void {
   d.report = { ...d.report, painted: (d.report?.painted ?? 0) + 1 };
 }
 
-/** Open, level ground with nothing on it, as near the town as there is. */
-function openField(sim: Sim, at: Vec2, r: number): Vec2 | null {
-  let best: { x: number; z: number; score: number } | null = null;
+/**
+ * Where the crop circle goes: the nearest open, level field to where it is, with few trees to press down, and seen
+ * from the houses without standing on their toes. In a town with no field that big the circle is a smaller one.
+ */
+function openField(sim: Sim, at: Vec2, most: number): (Vec2 & { r: number }) | null {
   const wd = sim.waterDist();
-  eachCell(at, SILLY.ufo.circleReach, (x, z, k) => {
-    if (x < r + 20 || z < r + 20 || x > MAP_SIZE - r - 20 || z > MAP_SIZE - r - 20) return;
-    if (wd[k]! < r + 12) return;
-    const away = DMath.hypot(x - at.x, z - at.z);
-    // (A field seen from the houses, and clear of them.)
-    const score = away + sim.state.trees[k]! * 1.5;
-    if (away < 90 || (best && score >= best.score)) return;
-    if (!clear(sim, x, z, r)) return;
-    best = { x, z, score };
-  });
-  return best;
+  const free = clearance(sim);
+  const { lit, some, dark } = SILLY.ufo.circle;
+  for (const r of [lit, some, dark]) {
+    if (r > most) continue;
+    let best: { x: number; z: number; r: number; score: number } | null = null;
+    eachCell(at, SILLY.ufo.circleReach, (x, z, k) => {
+      if (x < r + 20 || z < r + 20 || x > MAP_SIZE - r - 20 || z > MAP_SIZE - r - 20) return;
+      if (wd[k]! < r + 12 || free[k]! < r) return;
+      const away = DMath.hypot(x - at.x, z - at.z);
+      const score = away + sim.state.trees[k]! * 1.5;
+      if (away < 90 || (best && score >= best.score)) return;
+      if (!clear(sim, x, z, r)) return;
+      best = { x, z, r, score };
+    });
+    if (best) return best;
+  }
+  return null;
+}
+
+/** How far each cell of the map is from anything built (m, near enough): a look over a big city in one go. */
+function clearance(sim: Sim): Float32Array {
+  const out = new Float32Array(GRID_RES * GRID_RES).fill(1e6);
+  const built = (x: number, z: number) => {
+    const [cx, cz] = [Math.floor(x / GRID_CELL), Math.floor(z / GRID_CELL)];
+    if (cx >= 0 && cz >= 0 && cx < GRID_RES && cz < GRID_RES) out[cz * GRID_RES + cx] = 0;
+  };
+  for (const b of sim.state.buildings.values()) built(b.x, b.z);
+  for (const c of sim.state.civics.values()) built(c.x, c.z);
+  for (const id of sim.state.net.segments.keys()) {
+    const curve = sim.net.curve(id);
+    for (let along = 0; along <= curve.length; along += GRID_CELL) {
+      const p = curve.pointAt(along);
+      built(p.x, p.z);
+    }
+  }
+  const step = (k: number, from: number, by: number) => {
+    if (out[from]! + by < out[k]!) out[k] = out[from]! + by;
+  };
+  const [side, corner] = [GRID_CELL, GRID_CELL * 1.4];
+  for (let z = 0; z < GRID_RES; z++)
+    for (let x = 0; x < GRID_RES; x++) {
+      const k = z * GRID_RES + x;
+      if (x) step(k, k - 1, side);
+      if (!z) continue;
+      step(k, k - GRID_RES, side);
+      if (x) step(k, k - GRID_RES - 1, corner);
+      if (x < GRID_RES - 1) step(k, k - GRID_RES + 1, corner);
+    }
+  for (let z = GRID_RES - 1; z >= 0; z--)
+    for (let x = GRID_RES - 1; x >= 0; x--) {
+      const k = z * GRID_RES + x;
+      if (x < GRID_RES - 1) step(k, k + 1, side);
+      if (z === GRID_RES - 1) continue;
+      step(k, k + GRID_RES, side);
+      if (x < GRID_RES - 1) step(k, k + GRID_RES + 1, corner);
+      if (x) step(k, k + GRID_RES - 1, corner);
+    }
+  return out;
 }
 
 /** Nothing built within `r` of a spot, and the ground near enough level. */

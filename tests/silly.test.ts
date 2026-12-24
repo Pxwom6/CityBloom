@@ -219,6 +219,19 @@ describe('the giant duck', () => {
     // Not on top of the first, nor in the water.
     expect(sim.dispatch({ type: 'layBread', at }).ok).toBe(false);
     expect(sim.dispatch({ type: 'layBread', at: { x, z } }).ok).toBe(false);
+    // In a park, yes; not in the middle of any other city building, nor of a house.
+    const civics = [...sim.state.civics.values()];
+    const [park, plant] = [
+      civics.find((c) => c.def === 'park_small')!,
+      civics.find((c) => c.def !== 'park_small'),
+    ];
+    expect(sim.preview({ type: 'layBread', at: { x: park.x, z: park.z } }).ok).toBe(true);
+    if (plant) expect(sim.preview({ type: 'layBread', at: { x: plant.x, z: plant.z } }).ok).toBe(false);
+    const house = [...sim.state.buildings.values()][0]!;
+    expect(sim.preview({ type: 'layBread', at: { x: house.x, z: house.z } })).toMatchObject({
+      ok: false,
+      reason: 'Somebody’s house is in the way',
+    });
     let ate = { x: 0, z: 0 };
     const seen = play(sim, (act) => {
       const v = sim.state.disasters[0]!.visit!;

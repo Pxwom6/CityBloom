@@ -150,9 +150,14 @@ test.describe('on a laptop', () => {
       await expect(page.getByTestId('jobs-line')).toContainText(says);
       expect((await jobs(page)).kind).toBe(kind);
       // (The first drops out of the sky; the rest are what they drive already, turned into the job's own.)
-      await expect.poll(async () => (await now(page)).doing, { timeout: 30_000 }).toBe('drive');
-      const { car } = await now(page);
-      driven.push(`${car!.model} ${car!.colour}`);
+      const wheels = async () => {
+        const { doing, car } = await now(page);
+        return doing === 'drive' && car ? `${car.model} ${car.colour}` : 'on foot';
+      };
+      await expect
+        .poll(async () => ['on foot', ...driven].includes(await wheels()), { timeout: 30_000 })
+        .toBe(false);
+      driven.push(await wheels());
       await page.keyboard.press('KeyX');
       await expect(page.getByTestId('jobs-line')).toHaveCount(0);
       expect((await jobs(page)).kind).toBeNull();

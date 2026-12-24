@@ -127,7 +127,7 @@ export class Shoulder {
     if (low && !this.driving)
       for (let t = 0.2; t < 1.05; t += 0.2) {
         const h = low(px + dx * s * t, pz + dz * s * t);
-        if (h > -Infinity) lift = Math.max(lift, Math.min(1.3, (h + 0.3 - py) / t + py - this.y));
+        if (h > -Infinity) lift = Math.max(lift, Math.min(2.4, (h + 0.3 - py) / t + py - this.y));
       }
     this.over += (lift - this.over) * (1 - Math.exp(-dt / 0.14));
     this.y += this.over;

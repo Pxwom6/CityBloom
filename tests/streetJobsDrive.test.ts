@@ -8,6 +8,8 @@ import { RULES } from '../src/street/jobs/rules';
 import { Taxi } from '../src/street/jobs/taxi';
 import { Driver, DT } from './streetDriver';
 import { CityPlace } from '../src/street/cityPlace';
+import type { Place } from '../src/street/place';
+import { Shoulder } from '../src/street/shoulder';
 import { streetTown } from './streetTown';
 
 /**
@@ -18,6 +20,8 @@ function dice(seed: number): () => number {
   let s = seed >>> 0;
   return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32;
 }
+/** Nothing but level ground. */
+const FIELD: Place = { floor: () => -1e3, walls: () => undefined, posts: () => undefined };
 const TOWNS: [string, number][] = [
   ['Saves/Ashton.citybloom', 11],
   ['Saves/Town20k.citybloom', 12],
@@ -111,6 +115,36 @@ describe('driven for real', () => {
     expect(used[3]).toBeLessThan(0.8);
     expect(used.filter((u) => u < 1).length).toBeGreaterThanOrEqual(5);
   }, 300_000);
+
+  it('the camera looks over a queue behind somebody with a hose, and minds no car that drives past', async () => {
+    const town = await streetTown('Saves/Town20k.citybloom', 4);
+    for (let k = 0; k < 400; k++) town.step(1);
+    const place = new CityPlace(town.city);
+    const cars = town.flow.movers.filter((m) => m.kind === 'car' && !m.gone && m.size === 1);
+    const queue = cars.filter((m) => m.v === 0).slice(0, 12);
+    expect(queue.length).toBe(12);
+    for (const m of cars.filter((o) => o.v > 1).slice(0, 12))
+      if (cars.every((o) => o === m || Math.hypot(o.x - m.x, o.z - m.z) > 6))
+        expect(place.roof(m.x, m.z)).toBe(-Infinity);
+    for (const m of queue) {
+      place.look(m.x, m.z);
+      expect(place.roof(m.x, m.z)).toBeCloseTo(m.y + 1.75, 5);
+      // Somebody beside it who looks up at a window over the way, the car behind them.
+      const side = m.heading + Math.PI / 2;
+      const who = {
+        x: m.x + Math.cos(side) * 2.4,
+        y: m.y,
+        z: m.z + Math.sin(side) * 2.4,
+        heading: side,
+        speed: 0,
+      };
+      const view = new Shoulder();
+      view.set(who, false);
+      view.pitch = 0.35;
+      for (let k = 0; k < 90; k++) view.follow(FIELD, who, 1 / 30, 0, place.roof);
+      if (place.roof(view.x, view.z) > -Infinity) expect(view.y).toBeGreaterThan(m.y + 1.75);
+    }
+  }, 120_000);
 
   it('whoever waits stands on the pavement as the street has it, and the arrows lie on the road', async () => {
     const town = await streetTown('Saves/Ashton.citybloom', 3);

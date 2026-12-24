@@ -1,5 +1,5 @@
 import { count, pick, piece, size, skin, yes } from '../../../inside/furniture';
-import type { RoomMaker } from '../../../inside/maker';
+import { RoomMaker } from '../../../inside/maker';
 import { speck } from '../../../inside/shell';
 import {
   ball,
@@ -768,19 +768,640 @@ export const GOODS: Record<string, Make> = {
     });
     m.part(c(i), (t) => soft(t, -0.092, -0.06, 0, 0.055 + (i % 3) * 0.02, -0.067, 0.067, 0.004));
   },
+  choc: (m, i) => {
+    m.part(i % 2 ? 'tomato' : 'gold', (t) => soft(t, -0.09, 0.09, 0, 0.1, -0.022, 0.022, 0.004), {
+      gloss: 0.7,
+    });
+    m.part(
+      'choc',
+      (t) => {
+        for (let a = 0; a < 3; a++)
+          for (let b = 0; b < 2; b++)
+            soft(
+              t,
+              -0.085 + a * 0.058,
+              -0.031 + a * 0.058,
+              0.1 + b * 0.056,
+              0.154 + b * 0.056,
+              -0.02,
+              0.02,
+              0.008,
+            );
+      },
+      shiny,
+    );
+  },
+  coins: (m, i) =>
+    m.part(
+      'gold',
+      (t) => {
+        for (let k = 0; k < 6; k++)
+          drum(t, (speck(k, i) - 0.5) * 0.02 - 0.045, 0, k * 0.024, k * 0.024 + 0.022, 0.05, 11, 0.003);
+        for (let k = 0; k < 3; k++) drum(t, 0.06, 0.02, k * 0.024, k * 0.024 + 0.022, 0.05, 11, 0.003);
+      },
+      shiny,
+    ),
+  buttons: (m, i) => {
+    m.at({ at: [0, 0.09, 0], lean: 78 }, () => {
+      m.part(
+        c(i),
+        (t) => {
+          drum(t, 0, 0, 0, 0.018, 0.09, 14, 0.008);
+          hoop(t, 0, 0.018, 0, 0.078, 0.01, 14, 5);
+        },
+        shiny,
+      );
+      m.part(
+        'ink',
+        (t) => {
+          for (const x of [-0.022, 0.022])
+            for (const z of [-0.022, 0.022]) drum(t, x, z, 0.017, 0.02, 0.011, 7, 0);
+        },
+        flat,
+      );
+    });
+  },
+  pencils: (m, i) => {
+    for (const [k, x] of [-0.06, 0, 0.06].entries()) {
+      m.part(c(i + k), (t) => lathe(t, [p(0.022, 0), p(0.022, 0.2)], 6, x, 0), { crease: 10, gloss: 0.6 });
+      m.part('birch', (t) => lathe(t, [p(0.022, 0.2), p(0.008, 0.24)], 6, x, 0));
+      m.part(c(i + k), (t) => lathe(t, [p(0.008, 0.24), p(0, 0.256)], 6, x, 0));
+    }
+  },
+  magnets: (m) => {
+    m.part(
+      'tomato',
+      (t) => {
+        const q = bend([-0.06, 0.12, 0], [-0.07, 0.3, 0], [0, 0.25, 0], 4).concat(
+          bend([0, 0.25, 0], [0.07, 0.3, 0], [0.06, 0.12, 0], 4).slice(1),
+        );
+        pipe(t, q, 0.03, 6);
+      },
+      shiny,
+    );
+    m.part(
+      'chrome',
+      (t) => {
+        for (const s of [-1, 1]) pipe(t, [v(s * 0.06, 0.04, 0), v(s * 0.06, 0.13, 0)], 0.031, 6);
+      },
+      shiny,
+    );
+  },
+  batteries: (m, i) => {
+    m.part('ink', (t) => lathe(t, [p(0, 0), p(0.045, 0), p(0.045, 0.14)], 10), shiny);
+    m.part(
+      'copper',
+      (t) => {
+        lathe(t, [p(0.0455, 0.14), p(0.045, 0.2), p(0.02, 0.2), p(0.02, 0.22), p(0, 0.22)], 10);
+      },
+      shiny,
+    );
+    m.part(
+      i % 2 ? 'neongreen' : 'neonyellow',
+      (t) => {
+        for (let k = 0; k < 3; k++) box(t, -0.02, 0.02, 0.03 + k * 0.034, 0.055 + k * 0.034, -0.048, -0.043);
+      },
+      { glow: 0.7, casts: false },
+    );
+  },
+  phones: (m, i) => {
+    m.part(
+      c(i),
+      (t) => {
+        board(t, [p(-0.1, 0), p(0.1, 0), p(0.06, 0.11), p(-0.06, 0.11)], -0.07, 0.14, 0.012);
+        pipe(t, bend([-0.12, 0.13, 0], [0, 0.2, 0], [0.12, 0.13, 0], 5), 0.022, 6);
+        for (const s of [-1, 1]) drum(t, s * 0.12, 0, 0.09, 0.135, 0.035, 8, 0.01);
+      },
+      shiny,
+    );
+    m.part('snow', (t) => board(t, round(11, 0.04, 0, 0.055), -0.078, 0.01), flat);
+  },
+  dice: (m, i) => {
+    m.at({ deg: 20 }, () => {
+      m.part(i % 2 ? 'tomato' : 'snow', (t) => soft(t, -0.075, 0.075, 0, 0.15, -0.075, 0.075, 0.018), shiny);
+      m.part(
+        i % 2 ? 'snow' : 'ink',
+        (t) => {
+          for (const [x, y] of [
+            [-0.035, 0.04],
+            [0.035, 0.11],
+            [0, 0.075],
+            [-0.035, 0.11],
+            [0.035, 0.04],
+          ] as const)
+            board(t, round(7, 0.013, x, y), -0.077, 0.003);
+          for (const [x, z] of [
+            [-0.03, -0.03],
+            [0.03, 0.03],
+          ] as const)
+            drum(t, x, z, 0.149, 0.152, 0.014, 7, 0);
+        },
+        flat,
+      );
+    });
+  },
+  blocks: (m, i) => {
+    for (const [k, x, y] of [
+      [0, -0.055, 0],
+      [1, 0.055, 0],
+      [2, 0, 0.105],
+    ] as const) {
+      m.part(c(i + k), (t) => soft(t, x - 0.05, x + 0.05, y, y + 0.1, -0.05, 0.05, 0.008), { gloss: 0.6 });
+      m.part(
+        'snow',
+        (t) =>
+          board(
+            t,
+            k === 0
+              ? round(9, 0.028, x, y + 0.05)
+              : k === 1
+                ? star(5, 0.034, 0.015, x, y + 0.05)
+                : heart(0.055, x, y + 0.05),
+            -0.053,
+            0.004,
+          ),
+        flat,
+      );
+    }
+  },
+  bells: (m) =>
+    m.part(
+      'brass',
+      (t) => {
+        lathe(t, [p(0.1, 0.02), p(0.09, 0.04), p(0.062, 0.1), p(0.05, 0.16), p(0, 0.19)], 13);
+        ball(t, 0, 0.03, 0, 0.022, 1, 7, 4);
+        hoop(t, 0, 0.19, 0, 0.018, 0.007, 8, 4);
+      },
+      shiny,
+    ),
+  pumpkins: (m) => {
+    m.part(
+      'marigold',
+      (t) => {
+        for (let k = 0; k < 7; k++)
+          ball(t, cos(k * 0.8976) * 0.045, 0.075, sin(k * 0.8976) * 0.045, 0.07, 1.05, 7, 5);
+      },
+      { crease: 60 },
+    );
+    m.part('moss', (t) => pipe(t, [v(0, 0.14, 0), v(0.015, 0.2, 0)], [0.018, 0.01], 5));
+  },
+  strawberries: (m) => {
+    m.part(
+      'tomato2',
+      (t) => {
+        for (const [x, z] of [
+          [-0.05, 0.02],
+          [0.05, 0.02],
+          [0, -0.05],
+        ] as const)
+          lathe(t, [p(0, 0.0), p(0.03, 0.03), p(0.042, 0.075), p(0, 0.09)], 8, x, z);
+      },
+      shiny,
+    );
+    m.part('leaf', (t) => {
+      for (const [x, z] of [
+        [-0.05, 0.02],
+        [0.05, 0.02],
+        [0, -0.05],
+      ] as const)
+        lathe(t, [p(0.034, 0.083), p(0, 0.105)], 5, x, z);
+    });
+  },
+  soap: (m, i) => {
+    m.part(
+      ['mintice', 'icing', 'powder'][i % 3]!,
+      (t) => soft(t, -0.09, 0.09, 0, 0.06, -0.055, 0.055, 0.025),
+      { gloss: 0.8 },
+    );
+    m.part(
+      'snow',
+      (t) => {
+        for (let k = 0; k < 5; k++)
+          ball(
+            t,
+            (speck(k, i) - 0.5) * 0.15,
+            0.065 + speck(k, 4) * 0.05,
+            (speck(i, k) - 0.5) * 0.08,
+            0.016 + speck(k, 7) * 0.012,
+            1,
+            7,
+            4,
+          );
+      },
+      shiny,
+    );
+  },
+  toothpaste: (m, i) => {
+    m.part(
+      'snow',
+      (t) => {
+        soft(t, -0.035, 0.035, 0.03, 0.17, -0.025, 0.025, 0.018);
+        soft(t, -0.05, 0.05, 0.165, 0.18, -0.008, 0.008, 0.003);
+      },
+      shiny,
+    );
+    m.part(
+      c(i),
+      (t) => {
+        box(t, -0.036, 0.036, 0.075, 0.13, -0.0265, 0.0265);
+        drum(t, 0, 0, 0, 0.035, 0.022, 8, 0.004);
+      },
+      shiny,
+    );
+  },
+  gum: (m, i) => {
+    m.part(
+      ['icing', 'neonpink', 'mintice', 'neonblue', 'sunflower'][i % 5]!,
+      (t) => ball(t, 0, 0.075, 0, 0.075, 1, 12, 7),
+      shiny,
+    );
+  },
+  suitcases: (m, i) => {
+    m.part(
+      c(i),
+      (t) => {
+        soft(t, -0.11, 0.11, 0.01, 0.17, -0.04, 0.04, 0.014);
+        pipe(t, [v(-0.03, 0.165, 0), v(-0.03, 0.2, 0), v(0.03, 0.2, 0), v(0.03, 0.165, 0)], 0.008, 4);
+      },
+      { gloss: 0.6 },
+    );
+    m.part('wood', (t) => {
+      for (const x of [-0.06, 0.06]) box(t, x - 0.01, x + 0.01, 0.008, 0.172, -0.043, 0.043);
+    });
+  },
+  headphones: (m, i) => {
+    m.part('ink', (t) =>
+      pipe(
+        t,
+        bend([-0.08, 0.07, 0], [-0.09, 0.26, 0], [0, 0.23, 0], 4).concat(
+          bend([0, 0.23, 0], [0.09, 0.26, 0], [0.08, 0.07, 0], 4).slice(1),
+        ),
+        0.012,
+        5,
+      ),
+    );
+    m.part(
+      c(i),
+      (t) => {
+        for (const s of [-1, 1])
+          soft(t, s * 0.075 - 0.025, s * 0.075 + 0.025, 0.01, 0.11, -0.045, 0.045, 0.02);
+      },
+      shiny,
+    );
+  },
+  drones: (m, i) => {
+    m.part(c(i), (t) => soft(t, -0.045, 0.045, 0.04, 0.085, -0.045, 0.045, 0.018), shiny);
+    m.part('ink', (t) => {
+      for (const x of [-1, 1])
+        for (const z of [-1, 1]) {
+          pipe(t, [v(0, 0.065, 0), v(x * 0.09, 0.08, z * 0.09)], 0.009, 4);
+          pipe(t, [v(x * 0.035, 0.045, z * 0.035), v(x * 0.05, 0, z * 0.05)], 0.006, 4);
+        }
+    });
+    m.part(
+      'powder',
+      (t) => {
+        for (const x of [-1, 1])
+          for (const z of [-1, 1]) drum(t, x * 0.09, z * 0.09, 0.09, 0.094, 0.055, 9, 0);
+      },
+      { clear: true },
+    );
+  },
+  planes: (m, i) => {
+    m.part(
+      'snow',
+      (t) => {
+        pipe(t, [v(0.12, 0.09, 0), v(0.08, 0.09, 0), v(-0.12, 0.1, 0)], [0.012, 0.032, 0.014], 7);
+      },
+      shiny,
+    );
+    m.part(
+      c(i),
+      (t) => {
+        soft(t, -0.02, 0.045, 0.085, 0.093, -0.13, 0.13, 0.003);
+        board(t, [p(-0.13, 0.1), p(-0.08, 0.1), p(-0.12, 0.17)], -0.004, 0.008);
+        soft(t, -0.12, -0.085, 0.1, 0.106, -0.05, 0.05, 0.002);
+      },
+      shiny,
+    );
+    m.part('wood', (t) => {
+      pipe(t, [v(0, 0, 0), v(0, 0.08, 0)], 0.007, 4);
+      drum(t, 0, 0, 0, 0.012, 0.045, 9, 0.004);
+    });
+  },
+  horns: (m) =>
+    m.part(
+      'brass',
+      (t) => {
+        pipe(
+          t,
+          [v(-0.12, 0.14, 0), v(0.02, 0.14, 0), v(0.09, 0.14, 0), v(0.13, 0.14, 0)],
+          [0.01, 0.013, 0.03, 0.065],
+          9,
+        );
+        pipe(
+          t,
+          bend([-0.06, 0.14, 0], [-0.1, 0.04, 0], [0, 0.05, 0], 5).concat(
+            bend([0, 0.05, 0], [0.07, 0.05, 0], [0.03, 0.13, 0], 4),
+          ),
+          0.011,
+          5,
+        );
+        for (const x of [-0.03, 0, 0.03]) drum(t, x, 0, 0.1, 0.18, 0.011, 6, 0.003);
+        drum(t, 0, 0, 0, 0.012, 0.045, 9, 0.004);
+        pipe(t, [v(0, 0, 0), v(0, 0.06, 0)], 0.006, 4);
+      },
+      shiny,
+    ),
+  accordions: (m, i) => {
+    m.part(
+      c(i),
+      (t) => {
+        for (const s of [-1, 1]) soft(t, s * 0.095 - 0.03, s * 0.095 + 0.03, 0, 0.17, -0.05, 0.05, 0.012);
+      },
+      shiny,
+    );
+    m.part('ink', (t) => {
+      for (let k = 0; k < 5; k++)
+        soft(t, -0.065 + k * 0.026, -0.041 + k * 0.026, 0.01, 0.16, -0.045, 0.045, 0.008);
+    });
+    m.part(
+      'snow',
+      (t) => {
+        for (let k = 0; k < 5; k++) box(t, 0.09, 0.126, 0.02 + k * 0.027, 0.042 + k * 0.027, -0.054, -0.048);
+      },
+      flat,
+    );
+  },
+  bars: (m, i) => {
+    for (let k = 0; k < 5; k++)
+      m.part(
+        ['tomato', 'marigold', 'sunflower', 'leaf', 'pool'][k]!,
+        (t) =>
+          soft(
+            t,
+            -0.11 + k * 0.045,
+            -0.075 + k * 0.045,
+            0.04,
+            0.055,
+            -0.09 + k * 0.011,
+            0.09 - k * 0.011,
+            0.005,
+          ),
+        shiny,
+      );
+    m.part('wood', (t) => {
+      for (const z of [-0.05, 0.05]) box(t, -0.11, 0.11, 0, 0.04, z - 0.008, z + 0.008);
+      pipe(t, [v(-0.08, 0.06, 0.05), v(0.06, 0.09, -0.06)], 0.005, 4);
+    });
+    m.part('two', (t) => ball(t, 0.06, 0.09 + (i % 2) * 0.004, -0.06, 0.016, 1, 7, 4), shiny);
+  },
+  balloons: (m, i) => {
+    for (const [k, x, y] of [
+      [0, -0.06, 0.2],
+      [1, 0.06, 0.23],
+      [2, 0, 0.3],
+    ] as const) {
+      m.part(c(i + k), (t) => ball(t, x, y, 0, 0.055, 1.2, 9, 6), shiny);
+      m.part('snow', (t) => pipe(t, [v(x, y - 0.06, 0), v(0, 0.02, 0)], 0.003, 3), { casts: false });
+    }
+    m.part('two', (t) => soft(t, -0.03, 0.03, 0, 0.03, -0.03, 0.03, 0.008));
+  },
+  tiles: (m, i) => {
+    for (let k = 0; k < 4; k++)
+      m.part(
+        [c(i), 'snow', c(i + 1), 'terracotta'][k]!,
+        (t) =>
+          soft(t, -0.075 + speck(k, i) * 0.012, 0.075, k * 0.028, k * 0.028 + 0.025, -0.075, 0.075, 0.004),
+        { gloss: 0.8 },
+      );
+  },
+  scopes: (m) => {
+    m.part(
+      'snow',
+      (t) => {
+        soft(t, -0.06, 0.06, 0, 0.022, -0.06, 0.07, 0.008);
+        pipe(t, bend([0, 0.02, 0.05], [0, 0.17, 0.09], [0, 0.18, 0.0], 5), 0.018, 6);
+        soft(t, -0.045, 0.045, 0.07, 0.08, -0.05, 0.04, 0.003);
+      },
+      shiny,
+    );
+    m.part(
+      'ink',
+      (t) => {
+        pipe(t, [v(0, 0.1, -0.02), v(0, 0.24, 0.03)], [0.016, 0.022], 7);
+      },
+      shiny,
+    );
+  },
+  specs: (m, i) =>
+    m.part(
+      c(i),
+      (t) => {
+        for (const s of [-1, 1]) {
+          const q = round(12, 0.045, s * 0.055, 0.07);
+          for (let k = 0; k < 12; k++) {
+            const [a, b] = [q[k]!, q[(k + 1) % 12]!];
+            pipe(t, [v(a[0], a[1], -0.03), v(b[0], b[1], -0.03)], 0.008, 4);
+          }
+          pipe(t, [v(s * 0.1, 0.08, -0.03), v(s * 0.1, 0.07, 0.08), v(s * 0.1, 0.03, 0.11)], 0.007, 4);
+        }
+        pipe(t, [v(-0.012, 0.08, -0.03), v(0.012, 0.08, -0.03)], 0.008, 4);
+      },
+      shiny,
+    ),
+  flasks: (m, i) => {
+    const k = ['neongreen', 'neonpink', 'neonblue', 'marigold'][i % 4]!;
+    m.part(k, (t) => ball(t, 0, 0.065, 0, 0.06, 1, 10, 6), { glow: 0.5, gloss: 1, casts: false });
+    m.part('powder', (t) => lathe(t, [p(0.03, 0.115), p(0.024, 0.2), p(0.034, 0.21)], 9), {
+      clear: true,
+      gloss: 1,
+    });
+    m.part('wood', (t) => {
+      drum(t, 0, 0, 0.2, 0.225, 0.022, 8, 0.004);
+      hoop(t, 0, 0.012, 0, 0.045, 0.012, 10, 4);
+    });
+  },
+  matches: (m, i) => {
+    m.part(c(i), (t) => soft(t, -0.1, 0.1, 0, 0.05, -0.06, 0.06, 0.004));
+    m.part('snow', (t) => board(t, star(5, 0.02, 0.009, 0, 0.026), -0.063, 0.003), flat);
+    m.part('birch', (t) => {
+      for (let k = 0; k < 3; k++)
+        pipe(
+          t,
+          [v(-0.08, 0.056 + k * 0.012, -0.03 + k * 0.03), v(0.07, 0.058 + k * 0.012, -0.02 + k * 0.025)],
+          0.006,
+          4,
+        );
+    });
+    m.part('tomato', (t) => {
+      for (let k = 0; k < 3; k++) ball(t, 0.075, 0.058 + k * 0.012, -0.02 + k * 0.025, 0.012, 1, 6, 3);
+    });
+  },
+  logs: (m) => {
+    m.part('walnut', (t) => {
+      for (const [x, y] of [
+        [-0.05, 0.045],
+        [0.05, 0.045],
+        [0, 0.125],
+      ] as const)
+        pipe(t, [v(x, y, -0.1), v(x, y, 0.1)], 0.046, 8);
+    });
+    m.part(
+      'birch',
+      (t) => {
+        for (const [x, y] of [
+          [-0.05, 0.045],
+          [0.05, 0.045],
+          [0, 0.125],
+        ] as const)
+          board(t, round(8, 0.036, x, y), -0.103, 0.004);
+      },
+      flat,
+    );
+  },
+  spools: (m, i) => {
+    for (const [k, x] of [-0.055, 0.055].entries()) {
+      m.part('birch', (t) => {
+        drum(t, x, 0, 0, 0.018, 0.048, 10, 0.004);
+        drum(t, x, 0, 0.122, 0.14, 0.048, 10, 0.004);
+      });
+      m.part(c(i + k), (t) => lathe(t, [p(0.036, 0.018), p(0.041, 0.07), p(0.036, 0.122)], 10, x, 0), {
+        gloss: 0.4,
+      });
+    }
+  },
+  tyres: (m) => {
+    m.part('rubber', (t) => {
+      for (let k = 0; k < 3; k++) hoop(t, 0, 0.035 + k * 0.066, 0, 0.085, 0.036, 14, 7);
+    });
+    m.part('steel', (t) => drum(t, 0, 0, 0.17, 0.19, 0.045, 10, 0.004), shiny);
+  },
+  anchors: (m) =>
+    m.part(
+      'gunmetal',
+      (t) => {
+        pipe(t, [v(0, 0.03, 0), v(0, 0.22, 0)], 0.014, 6);
+        pipe(
+          t,
+          bend([-0.1, 0.09, 0], [-0.07, 0.01, 0], [0, 0.025, 0], 4).concat(
+            bend([0, 0.025, 0], [0.07, 0.01, 0], [0.1, 0.09, 0], 4).slice(1),
+          ),
+          0.015,
+          6,
+        );
+        pipe(t, [v(-0.055, 0.17, 0), v(0.055, 0.17, 0)], 0.011, 5);
+        hoop(t, 0, 0.24, 0, 0.022, 0.008, 9, 4);
+      },
+      shiny,
+    ),
+  hourglasses: (m) => {
+    m.part('wood', (t) => {
+      for (const y of [0, 0.2]) drum(t, 0, 0, y, y + 0.016, 0.065, 10, 0.004);
+      for (let k = 0; k < 3; k++)
+        pipe(
+          t,
+          [
+            v(cos(k * 2.09) * 0.055, 0.01, sin(k * 2.09) * 0.055),
+            v(cos(k * 2.09) * 0.055, 0.21, sin(k * 2.09) * 0.055),
+          ],
+          0.006,
+          4,
+        );
+    });
+    m.part('honey', (t) => {
+      lathe(t, [p(0, 0.075), p(0.04, 0.02), p(0, 0.018)].reverse(), 9);
+      lathe(t, [p(0.0, 0.115), p(0.03, 0.15), p(0, 0.152)], 9);
+    });
+    m.part(
+      'powder',
+      (t) => {
+        lathe(t, [p(0.045, 0.018), p(0.045, 0.05), p(0.008, 0.108), p(0.045, 0.165), p(0.045, 0.2)], 10);
+      },
+      { clear: true, gloss: 1 },
+    );
+  },
+  crowns: (m) => {
+    m.part(
+      'gold',
+      (t) => {
+        lathe(t, [p(0.085, 0), p(0.09, 0.06), p(0.078, 0.06), p(0.074, 0)], 14);
+        for (let k = 0; k < 6; k++) {
+          const a = k * 1.047;
+          pipe(
+            t,
+            [v(cos(a) * 0.083, 0.05, sin(a) * 0.083), v(cos(a) * 0.1, 0.14, sin(a) * 0.1)],
+            [0.03, 0.004],
+            4,
+          );
+          ball(t, cos(a) * 0.1, 0.145, sin(a) * 0.1, 0.013, 1, 6, 4);
+        }
+      },
+      shiny,
+    );
+    m.part('tomato', (t) => {
+      ball(t, 0, 0.05, 0, 0.07, 0.8, 9, 5);
+    });
+  },
+  chairs: (m, i) => {
+    m.part(
+      c(i),
+      (t) => {
+        soft(t, -0.06, 0.06, 0.1, 0.118, -0.06, 0.06, 0.005);
+        soft(t, -0.06, 0.06, 0.17, 0.25, 0.048, 0.06, 0.004);
+        for (const x of [-0.05, 0.05]) {
+          box(t, x - 0.007, x + 0.007, 0, 0.1, -0.055, -0.041);
+          box(t, x - 0.007, x + 0.007, 0, 0.2, 0.047, 0.059);
+        }
+      },
+      { gloss: 0.4 },
+    );
+  },
+  boats: (m, i) => {
+    m.part(
+      c(i),
+      (t) => {
+        board(t, [p(-0.13, 0.08), p(-0.09, 0.015), p(0.08, 0.015), p(0.14, 0.09)], -0.035, 0.07, 0.012);
+      },
+      shiny,
+    );
+    m.part('snow', (t) => {
+      board(t, [p(0.012, 0.09), p(0.1, 0.09), p(0.012, 0.25)], -0.003, 0.006);
+      board(t, [p(-0.005, 0.09), p(-0.005, 0.22), p(-0.08, 0.09)], -0.003, 0.006);
+    });
+    m.part('wood', (t) => pipe(t, [v(0.003, 0.07, 0), v(0.003, 0.27, 0)], 0.006, 4));
+  },
+  dough: (m, i) =>
+    m.part('cream2', (t) => drum(t, 0, 0, 0, 0.035, 0.1 + (i % 3) * 0.006, 13, 0.016), { gloss: 0.1 }),
   none: () => undefined,
 };
 export const GOODS_NAMES = Object.keys(GOODS);
+
+const costs = new Map<string, number>();
+/** Triangles one of these is made of: a row of accordions is a shorter row than one of tins. */
+export function costOf(of: string): number {
+  let n = costs.get(of);
+  if (n === undefined) {
+    const m = new RoomMaker();
+    good(m, of, 1);
+    costs.set(of, (n = m.parts.reduce((k, q) => k + q.t.length / 9, 0)));
+  }
+  return n;
+}
+/** How much further apart rich ones stand: a shelf of a few fine things rather than a crowd of them. */
+export const roomy = (of: string): number => Math.sqrt(Math.max(1, Math.min(6, costOf(of) / 80)));
 
 /** One of a kind of thing, standing at 0. */
 export const good = (m: RoomMaker, of: string, i: number): void => (GOODS[of] ?? GOODS.boxes!)(m, i);
 
 /** A row of them along x, `w` long, `step` apart. */
 export function rowOf(m: RoomMaker, of: string, w: number, seed: number, step = 0.26, scale = 1): void {
-  const n = Math.max(1, Math.floor(w / step + 0.01));
+  const apart = step * roomy(of);
+  const n = Math.max(1, Math.floor(w / apart + 0.3));
   for (let i = 0; i < n; i++)
-    m.at({ at: [(i - (n - 1) / 2) * step, 0, 0], deg: (speck(i, seed) - 0.5) * 24, scale }, () =>
-      good(m, of, i + seed),
+    m.at(
+      { at: [(i - (n - 1) / 2) * Math.min(apart, w / n), 0, 0], deg: (speck(i, seed) - 0.5) * 24, scale },
+      () => good(m, of, i + seed),
     );
 }
 
@@ -872,7 +1493,7 @@ export const island = piece({
         { gloss: 0.8 },
       );
       m.at({ at: [0, 0.62, 0] }, () => {
-        for (let i = 0; i < 5; i++)
+        for (let i = 0; i < (roomy(o.of) > 1.6 ? 3 : 5); i++)
           m.at({ at: [i ? cos(i * 1.57) * 0.13 : 0, i ? 0 : 0.1, i ? sin(i * 1.57) * 0.13 : 0] }, () =>
             good(m, o.of, i),
           );
@@ -897,9 +1518,13 @@ export const island = piece({
             );
             const of = (i + j) % 2 ? other : o.of;
             m.at({ at: [0, 0.07, 0] }, () => {
-              for (let k = 0; k < 6; k++)
-                m.at({ at: [((k % 3) - 1) * 0.17, 0, k < 3 ? -0.09 : 0.09], scale: 0.95 }, () =>
-                  good(m, of, k < 3 ? j : j),
+              const few = roomy(of) > 1.3;
+              for (let k = 0; k < (few ? 2 : 6); k++)
+                m.at(
+                  few
+                    ? { at: [(k - 0.5) * 0.26, 0, 0], scale: 1.3, deg: k * 20 }
+                    : { at: [((k % 3) - 1) * 0.17, 0, k < 3 ? -0.09 : 0.09], scale: 0.95 },
+                  () => good(m, of, j + (few ? k : 0)),
                 );
             });
           });
@@ -971,7 +1596,7 @@ export const giant = piece({
     if (o.on) m.part('trim', (t) => drum(t, 0, 0, 0, 0.3, 0.13 * o.s, 20, 0.03), { gloss: 0.6 });
     m.toy(
       {
-        name: 'it',
+        name: 'the big one',
         kind: 'once',
         secs: 4,
         sound: 'whirr',

@@ -21,10 +21,11 @@ import {
   star,
   v,
   type P2,
+  type Tris,
   type V3,
 } from '../../../inside/shapes';
 import { good, GOODS_NAMES, rowOf } from './insideGoods';
-import { cup, paintPicture, PICTURES, steam } from './insideHome';
+import { cup, flatOutline, paintPicture, PICTURES, steam } from './insideHome';
 
 /** Shops, cafés, arcades: what is in them beside their goods. */
 
@@ -957,7 +958,7 @@ export const danceFloor = piece({
       [w / 4, d / 6],
       [0, d / 3.4],
     ] as const)
-      m.place([x, 0.045, z], 'play', 'float', x * 50);
+      m.place([x, 0.045, z], 'play', 'dance', x * 50);
   },
 });
 
@@ -1453,7 +1454,7 @@ export const giantRecord = piece({
     m.part('gold', (t) => ball(t, 0, 0.21, 0, 0.05, 1, 9, 5), shiny);
     m.step(-r - 0.3, r + 0.55, -r - 0.15, r + 0.15, 0.17);
     if (o.arm) m.solidRound(r + 0.3, r * 0.7, 0.14, 0.6);
-    if (o.ride) m.place([-r * 0.5, 0.19, -r * 0.2], 'play', 'float', 30);
+    if (o.ride) m.place([-r * 0.5, 0.19, -r * 0.2], 'play', 'dance', 30);
   },
 });
 
@@ -1518,3 +1519,161 @@ export const parasol = piece({
     });
   },
 });
+
+/** A piano, grand or upright, that plays by itself when it is tapped: the keys go down one after another. */
+export const piano = piece({
+  id: 'in_piano',
+  name: 'Piano',
+  shelf: 'fun',
+  zero: 'middle',
+  params: {
+    kind: pick('Kind', ['grand', 'upright'], 'grand'),
+    skin: skin('ink'),
+    s: size('How big', 1, 0.6, 2.5, 0.1),
+    stool: yes('Stool', true),
+  },
+  build(o, m) {
+    m.at({ scale: o.s }, () => {
+      const grand = o.kind === 'grand';
+      const w = 0.62;
+      const front = grand ? -0.55 : -0.28;
+      m.toy(
+        {
+          name: 'piano',
+          kind: 'once',
+          secs: 5,
+          sound: 'piano',
+          says: [
+            'It knows one tune, and it is very proud of it.',
+            'Somebody has left a biscuit on middle C.',
+          ],
+        },
+        () => {
+          if (grand) {
+            // The body: straight on one side, a wave down the other.
+            const side: P2[] = [
+              p(-w, front),
+              p(w, front),
+              p(w, 0.1),
+              p(0.42, 0.42),
+              p(0.2, 0.95),
+              p(-0.25, 1.15),
+              p(-w, 0.95),
+            ];
+            m.part(
+              o.skin,
+              (t) => {
+                wallOf(t, side, 0.52, 0.76);
+                for (const [x, z] of [
+                  [-0.5, -0.4],
+                  [0.5, -0.4],
+                  [-0.2, 0.9],
+                ] as const)
+                  pipe(t, [v(x, 0.53, z), v(x, 0.03, z)], [0.05, 0.03], 7);
+              },
+              { gloss: 1 },
+            );
+            m.part('brass', (t) => flatOutline(t, side, 0.72), { gloss: 0.9 });
+            m.part(
+              'ink',
+              (t) => {
+                for (let i = 0; i < 9; i++)
+                  box(t, -0.5 + i * 0.11, -0.49 + i * 0.11, 0.722, 0.73, -0.1, 0.75 - i * 0.05);
+              },
+              { crease: 0 },
+            );
+            m.at({ at: [-w, 0.77, 0.3], tip: 38 }, () =>
+              m.part(
+                o.skin,
+                (t) =>
+                  lid(
+                    t,
+                    side.map(([x, z]) => p(x + w, z - 0.3)),
+                    0.025,
+                  ),
+                { gloss: 1, crease: 30 },
+              ),
+            );
+            m.part('brass', (t) => pipe(t, [v(0.45, 0.76, 0.15), v(0.4, 1.5, 0.15)], 0.012, 5), {
+              gloss: 0.8,
+            });
+          } else {
+            m.part(
+              o.skin,
+              (t) => {
+                soft(t, -w - 0.05, w + 0.05, 0, 1.12, -0.02, 0.3, 0.02);
+                soft(t, -w - 0.05, w + 0.05, 0.52, 0.68, front - 0.05, 0, 0.02);
+                for (const s of [-1, 1])
+                  soft(t, s * w - 0.05, s * w + 0.05, 0, 0.54, front, front + 0.1, 0.02);
+                soft(t, -w - 0.08, w + 0.08, 1.12, 1.16, -0.05, 0.32, 0.012);
+              },
+              { gloss: 0.8 },
+            );
+            m.part('one', (t) => soft(t, -0.4, 0.4, 0.78, 1.02, -0.035, 0, 0.01));
+          }
+          // The keys: whites that dip in turn, blacks that stay.
+          const y = grand ? 0.765 : 0.685;
+          const z0 = grand ? front - 0.02 : front - 0.03;
+          for (let i = 0; i < 14; i++) {
+            const x = -w + 0.06 + ((i + 0.5) * (2 * w - 0.12)) / 14;
+            m.move({ k: 'bob', way: [0, -0.02, 0], every: 0.62, phase: ((i * 5) % 14) / 14 }, () =>
+              m.part('milk', (t) => soft(t, x - 0.037, x + 0.037, y - 0.03, y, z0, z0 + 0.2, 0.005), {
+                gloss: 0.9,
+              }),
+            );
+          }
+          m.part(
+            'ink',
+            (t) => {
+              for (let i = 0; i < 13; i++)
+                if (![2, 6, 9].includes(i)) {
+                  const x = -w + 0.06 + ((i + 1) * (2 * w - 0.12)) / 14;
+                  soft(t, x - 0.02, x + 0.02, y, y + 0.022, z0 + 0.08, z0 + 0.2, 0.004);
+                }
+            },
+            { gloss: 0.8 },
+          );
+          m.part('snow', (t) => soft(t, -0.2, 0.2, y + 0.06, y + 0.32, z0 + 0.24, z0 + 0.255, 0.003), flat);
+        },
+      );
+      if (o.stool) {
+        m.part('two', (t) => soft(t, -0.24, 0.24, 0.4, 0.48, front - 0.55, front - 0.27, 0.03));
+        m.part(
+          o.skin,
+          (t) => {
+            for (const s of [-1, 1])
+              box(t, s * 0.18 - 0.03, s * 0.18 + 0.03, 0, 0.4, front - 0.5, front - 0.32);
+          },
+          { gloss: 0.8 },
+        );
+      }
+      m.place([0, o.stool ? 0.48 : 0, front - 0.42], 'play', o.stool ? 'sit' : 'stand', 180);
+    });
+  },
+});
+
+/** A flat outline (x, z) as a board lying down, `h` thick, its foot at y 0. */
+function lid(t: Tris, q: readonly P2[], h: number): void {
+  flatOutline(t, q, h);
+  const under: Tris = [];
+  flatOutline(under, q, 0);
+  for (let i = 0; i < under.length; i += 9)
+    t.push(...under.slice(i, i + 3), ...under.slice(i + 6, i + 9), ...under.slice(i + 3, i + 6));
+  wallOf(t, q, 0, h);
+}
+
+/** The side of an outline, all the way round, facing out. */
+function wallOf(t: Tris, q: readonly P2[], y0: number, y1: number): void {
+  const middle = q.reduce((s, a) => [s[0] + a[0] / q.length, s[1] + a[1] / q.length], [0, 0]);
+  q.forEach((a, i) => {
+    const b = q[(i + 1) % q.length]!;
+    const n: V3 = [a[1] - b[1], 0, b[0] - a[0]];
+    const out =
+      n[0] * ((a[0] + b[0]) / 2 - middle[0]!) + n[2] * ((a[1] + b[1]) / 2 - middle[1]!) < 0 ? -1 : 1;
+    facing(
+      t,
+      [v(a[0], y0, a[1]), v(b[0], y0, b[1]), v(b[0], y1, b[1]), v(a[0], y1, a[1])],
+      [n[0] * out, 0, n[2] * out],
+    );
+  });
+}

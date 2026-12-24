@@ -5,17 +5,22 @@ import * as home from '../models/kit/shelves/insideHome';
 import * as shop from '../models/kit/shelves/insideShop';
 import * as work from '../models/kit/shelves/insideWork';
 
-/** Every piece of furniture, by id. Two with one name would be one lost. */
-function shelve(shelves: readonly object[]): ReadonlyMap<string, InPiece> {
-  const pieces = new Map<string, InPiece>();
-  for (const shelf of shelves)
-    for (const v of Object.values(shelf as Record<string, unknown>)) {
-      if (!v || typeof v !== 'object' || !('build' in v) || !('zero' in v)) continue;
-      const p = v as InPiece;
-      if (pieces.has(p.id)) throw new Error(`Two pieces of furniture are called ${p.id}`);
-      pieces.set(p.id, p);
-    }
-  return pieces;
+const pieces = new Map<string, InPiece>();
+
+/** Every piece of furniture, by id: the shelves everybody uses, and those a zone's rooms brought along. */
+export const FURNITURE: ReadonlyMap<string, InPiece> = pieces;
+
+export const isPiece = (v: unknown): v is InPiece =>
+  !!v && typeof v === 'object' && 'build' in v && 'zero' in v && 'id' in v;
+
+/** Puts whatever furniture a file has to give with the rest. Two with one name would be one lost. */
+export function furnish(shelf: object): void {
+  for (const v of Object.values(shelf as Record<string, unknown>)) {
+    if (!isPiece(v)) continue;
+    const had = pieces.get(v.id);
+    if (had && had !== v) throw new Error(`Two pieces of furniture are called ${v.id}`);
+    pieces.set(v.id, v);
+  }
 }
 
-export const FURNITURE = shelve([home, goods, shop, work, civic]);
+for (const shelf of [home, goods, shop, work, civic]) furnish(shelf);

@@ -397,6 +397,18 @@ export function poseAt(pose: Pose | 'walk', t: number, own: number, walk = 0, ph
   } else if (pose === 'serve') {
     still.turns[2] = [0.75 + breath * 5, 0.02];
     still.turns[3] = [0.75 + Math.max(0, Math.sin(t * 0.8 + own)) * 0.5 * s, -0.02];
+  } else if (pose === 'dance') {
+    const w = Math.sin(t * 5.2 + own) * s;
+    const q = Math.sin(t * 2.6 + own) * s;
+    still.up = Math.abs(w) * 0.07;
+    still.turns = [
+      p(0, w * 0.1),
+      p(0.05, -w * 0.12),
+      p(1.4 + q * 1.1, 0.4),
+      p(1.4 - q * 1.1, -0.4),
+      p(w * 0.35, 0.06),
+      p(-w * 0.35, -0.06),
+    ];
   } else if (pose === 'float') {
     still.up = 0.5 + Math.sin(t * 1.1 + own) * 0.1 * s;
     still.turns[2] = [0.2, 1.1 + Math.sin(t * 1.3 + own) * 0.2 * s];

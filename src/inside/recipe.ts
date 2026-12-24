@@ -1,6 +1,6 @@
 import { readSettings, type Setting } from '../models/kit/recipe';
 import type { Piece } from '../models/kit/piece';
-import { isHue, isPot, POTS, USUAL_PAINT, type Paint, type Pot, type Hue } from './colours';
+import { isHue, isPot, POTS, USUAL_PAINT, type Dye, type Paint } from './colours';
 import { FURNITURE } from './pieces';
 import type { InPiece } from './furniture';
 import {
@@ -13,13 +13,13 @@ import {
   type Step,
   type Toy,
 } from './maker';
-import { onWall, outline, SHAPES, wallAt, wallsOf, type Shape, type Side, type Wall } from './plan';
+import { cos, sin } from './shapes';
+import { onWall, SHAPES, wallAt, wallsOf, type Shape, type Side, type Wall } from './plan';
 import {
   BARS,
   buildShell,
   FLOORS,
   PAPERS,
-  THICK,
   TOPS,
   type Floor,
   type Opening,
@@ -96,6 +96,15 @@ export interface RoomRecipe {
   pieces: (RoomUse | Nook)[];
   /** How dim it is kept: 0 as any room, 1 as a cinema. */
   dim?: number;
+  /**
+   * Where the picture is first taken from: 0 straight ahead, 0.22 (as it is unless told) a little from the right,
+   * so that the left wall is seen as well as the back one; −0.22 the other way about.
+   */
+  yaw?: number;
+  /** What those who work here say, now and then, instead of what is on their minds. */
+  says?: string[];
+  /** Other designs that have this room too. */
+  also?: string[];
 }
 export type OpeningGiven = Partial<Omit<Opening, 'wall'>> & { wall: WallName };
 
@@ -109,6 +118,10 @@ export const ROOM_LIMITS = {
   high: [2.4, 6] as const,
   openings: 24,
   name: 60,
+  says: 12,
+  /** Letters in a line somebody says: two rows of a bubble on a phone. */
+  line: 90,
+  yaw: 0.5,
   /** Triangles a room may have, its people left out. */
   tris: 26_000,
 };
@@ -133,7 +146,7 @@ export function readRoom(data: unknown): ReadRoom {
   if (!data || typeof data !== 'object') return no('not a room');
   const r = data as Record<string, unknown>;
   if (r.v !== 1) return no('made by another version of the furniture');
-  if (typeof r.id !== 'string' || !/^[\w-]{1,40}$/.test(r.id)) return no('has no proper id');
+  if (!isId(r.id)) return no('has no proper id');
   if (!num(r.w) || !num(r.d) || r.w < ROOM_LIMITS.least || r.d < ROOM_LIMITS.least)
     return no('is no size to stand up in');
   if (r.w > ROOM_LIMITS.widest || r.d > ROOM_LIMITS.deepest) return no('is too big for one picture');
@@ -239,10 +252,20 @@ export function readRoom(data: unknown): ReadRoom {
       openings,
       pieces,
       ...(num(r.dim) ? { dim: within(r.dim, 0, 1, 0) } : {}),
+      ...(num(r.yaw) ? { yaw: within(r.yaw, -ROOM_LIMITS.yaw, ROOM_LIMITS.yaw, 0) } : {}),
+      ...(Array.isArray(r.says) ? { says: words(r.says) } : {}),
+      ...(Array.isArray(r.also) ? { also: r.also.filter(isId).slice(0, ROOM_LIMITS.says) } : {}),
     },
     notes,
   };
 }
+
+const isId = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,40}$/.test(v);
+const words = (list: unknown[]): string[] =>
+  list
+    .filter((v): v is string => typeof v === 'string' && v.length > 0)
+    .slice(0, ROOM_LIMITS.says)
+    .map((v) => v.slice(0, ROOM_LIMITS.line));
 
 const settings = (piece: InPiece, o: unknown) => readSettings(piece as unknown as Piece, o);
 
@@ -254,6 +277,7 @@ export interface Built {
   d: number;
   h: number;
   dim: number;
+  yaw: number;
   walls: Wall[];
   door: { x: number; z: number; w: number; wall: number };
   panes: Pane[];
@@ -295,12 +319,24 @@ export interface BuildOptions {
   /** The building's own paint, for the pots the recipe leaves open. */
   paint?: Partial<Paint>;
   /** The colour of its walls outside. */
-  outside?: Hue;
+  outside?: Dye;
 }
 
+/** What a floor is like when nobody has said: wood is wood, tiles are pale. */
+const FLOOR_PAINT: Record<Floor, [Dye, Dye]> = {
+  boards: ['pinewood', 'larch'],
+  parquet: ['pinewood', 'oak'],
+  check: ['ivory', 'oat'],
+  tiles: ['ivory', 'mist'],
+  carpet: ['oat', 'oat'],
+  stone: ['stone', 'oat'],
+  concrete: ['mist', 'concrete'],
+};
+
 /** What the building puts in the pots a recipe leaves open, and the usual colours after that. */
-export function paintFor(r: Pick<RoomRecipe, 'paint'>, given: Partial<Paint> = {}): Paint {
+export function paintFor(r: Pick<RoomRecipe, 'paint' | 'floor'>, given: Partial<Paint> = {}): Paint {
   const out = { ...USUAL_PAINT };
+  [out.floor, out.floor2] = FLOOR_PAINT[r.floor ?? 'boards'];
   for (const p of POTS) {
     const c = r.paint?.[p] ?? given[p];
     if (c) out[p] = c;
@@ -350,6 +386,7 @@ export function buildRoom(r: RoomRecipe, o: BuildOptions = {}): Built {
     d: r.d,
     h: r.h,
     dim: r.dim ?? 0,
+    yaw: r.yaw ?? 0.22,
     walls,
     door: { x, z, w: front.w, wall: front.wall },
     panes,
@@ -388,7 +425,10 @@ function putPiece(m: RoomMaker, walls: readonly Wall[], u: RoomUse, high: number
     const wall = wallAt(walls, u.wall[0]);
     const w = walls[wall]!;
     const up = u.wall[2] ?? 0;
-    const [x, z] = onWall(w, u.wall[1]);
+    const at = onWall(w, u.wall[1]);
+    // (What has its zero in its middle is stood with its back to the wall, however deep it is.)
+    const out = piece.zero === 'middle' && !u.deg ? backOf(piece, o) + 0.04 : 0;
+    const [x, z] = [at[0] + w.n[0] * out, at[1] + w.n[1] * out];
     const stand = () =>
       m.at(
         { at: [x, piece.zero === 'ceiling' ? high : up, z], deg: w.deg + (u.deg ?? 0), flip: u.flip },
@@ -403,15 +443,25 @@ function putPiece(m: RoomMaker, walls: readonly Wall[], u: RoomUse, high: number
     if (piece.zero !== 'wall' && top <= TALL) m.movers[m0]!.m = { k: 'still' };
   } else {
     const [x, y, z] = u.at ?? [0, 0, 0];
-    m.at({ at: [x, piece.zero === 'ceiling' ? high : y, z], deg: u.deg ?? 0, flip: u.flip }, make);
+    // (From the ceiling, or from under whatever is `y` up.)
+    m.at({ at: [x, piece.zero === 'ceiling' && !y ? high : y, z], deg: u.deg ?? 0, flip: u.flip }, make);
   }
+}
+
+/** How far behind its zero a piece reaches (m). */
+function backOf(piece: InPiece, o: Record<string, Setting>): number {
+  const m = new RoomMaker();
+  piece.build(o, m);
+  let back = 0;
+  for (const p of m.parts) for (let i = 2; i < p.t.length; i += 3) back = Math.max(back, p.t[i]!);
+  return back;
 }
 
 /** A piece's own footprint: what of it is between the ankles and the shoulders, square to the piece. */
 function solidOf(m: RoomMaker, from: number, origin: readonly number[], isRound: boolean): void {
   const deg = m.degrees();
   const a = (deg * Math.PI) / 180;
-  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const [c, s] = [cos(a), sin(a)];
   const f = m.mirrored() ? -1 : 1;
   let [x0, x1, z0, z1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
   for (let i = from; i < m.parts.length; i++) {
@@ -433,6 +483,3 @@ function solidOf(m: RoomMaker, from: number, origin: readonly number[], isRound:
   if (isRound) m.solidRound((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2, y1);
   else m.solid(x0, x1, z0, z1, y1);
 }
-
-export { outline, THICK };
-export type { Pot };

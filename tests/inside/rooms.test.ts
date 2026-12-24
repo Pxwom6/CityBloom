@@ -1,0 +1,61 @@
+import { readdirSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { gather } from '../../src/inside/gather';
+import { FURNITURE, isPiece } from '../../src/inside/pieces';
+import { zoneOf } from '../../src/inside/rooms';
+import type { RoomRecipe } from '../../src/inside/recipe';
+import { TRADES } from '../../src/inside/trades';
+import { checkRoom } from '../../scripts/lib/roomCheck';
+
+const files = import.meta.glob<Record<string, unknown>>('../../src/models/recipes/inside/*/*.ts', {
+  eager: true,
+});
+const rooms = gather(files);
+const designs = (dir: string) =>
+  readdirSync(join(import.meta.dirname, '../../src/models', dir)).flatMap((f) =>
+    /^[\w-]+\.ts$/.test(f) ? [f.slice(0, -3)] : [],
+  );
+const all = [...designs('recipes'), ...designs('recipes/war')];
+
+describe('rooms made by hand', () => {
+  it('are filed under their design, in their zone’s folder', () => {
+    for (const [path, m] of Object.entries(files)) {
+      const name = basename(path, '.ts');
+      if (name.startsWith('_')) {
+        expect(m.default, `${path} is furniture alone`).toBeUndefined();
+        continue;
+      }
+      const r = m.default as RoomRecipe;
+      expect(r?.id, path).toBe(name);
+      expect(zoneOf(name), path).toBe(basename(dirname(path)));
+      for (const id of [name, ...(r.also ?? [])]) expect(all, path).toContain(id);
+    }
+  });
+
+  it('bring furniture named after them', () => {
+    for (const [path, m] of Object.entries(files))
+      for (const v of Object.values(m))
+        if (isPiece(v)) {
+          expect(v.id, path).toMatch(/^in_[a-z0-9]+(_[a-z0-9]+)+$/);
+          expect(FURNITURE.get(v.id), path).toBe(v);
+        }
+  });
+
+  it.each([...new Set([...rooms.values()].map((r) => r.id))])('%s is fit to be opened', (id) => {
+    expect(checkRoom(id, rooms.get(id)).problems).toEqual([]);
+  });
+});
+
+describe('rooms dressed for their trade', () => {
+  it('there is a trade for every design that is not a home', () => {
+    expect(all.filter((id) => !/^R\d/.test(id) && !TRADES[id] && !rooms.has(id))).toEqual([]);
+  });
+
+  it('every other design opens on a room that is fit to be', () => {
+    const wrong = all
+      .filter((id) => !rooms.has(id))
+      .flatMap((id) => checkRoom(id, null).problems.map((p) => `${id}: ${p}`));
+    expect(wrong).toEqual([]);
+  });
+});

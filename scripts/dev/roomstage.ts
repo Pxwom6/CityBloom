@@ -6,9 +6,22 @@ import { RoomView, type Shown } from '../../src/inside/view';
 import { buildRoom, readRoom, type Built, type RoomRecipe } from '../../src/inside/recipe';
 import { FURNITURE } from '../../src/inside/pieces';
 import type { When } from '../../src/inside/sky';
+import { gather } from '../../src/inside/gather';
+import { openSite } from '../../src/inside/site';
+import { pretend } from '../../src/inside/pretend';
+import type { Coat } from '../../src/inside/paint';
+import { COLOURS } from '../../src/models/kit/colours';
+import type { Recipe } from '../../src/models/kit/recipe';
 
-/** The recipes, put there by the script. */
-const rooms = () => (globalThis as unknown as { ROOMS: Record<string, unknown> }).ROOMS;
+/** The recipes of the rooms, and of the buildings they are in, put there by the script. */
+const put = globalThis as unknown as { ROOMS: object[]; HOUSES: { default: Recipe }[] };
+// (Not until they are asked for: this file is read before the script has put them there.)
+let kept: { rooms: ReturnType<typeof gather>; houses: Map<string, Recipe> } | null = null;
+const recipes = () =>
+  (kept ??= {
+    rooms: gather(Object.fromEntries(put.ROOMS.map((r, i) => [i, r]))),
+    houses: new Map(put.HOUSES.map((h) => [h.default?.id, h.default])),
+  });
 const canvas = document.querySelector('canvas')!;
 const view = new RoomView(canvas, { pixelRatio: devicePixelRatio, shadows: true });
 
@@ -48,12 +61,29 @@ function sheet(ids: string[], across: number, apart: [number, number]) {
 Object.assign(window, {
   stage: {
     view,
-    furniture: () => [...FURNITURE.values()].map((p) => [p.id, p.shelf, p.zero]),
+    furniture: () => recipes() && [...FURNITURE.values()].map((p) => [p.id, p.shelf, p.zero]),
     sheet,
-    show(id: string) {
-      const read = readRoom(rooms()[id]);
-      if (!read.room) throw new Error(`${id} ${read.notes.join('; ')}`);
-      return show(buildRoom(read.room), read.notes);
+    /** A door in no city: the design's room, or one dressed for its trade, with somebody in it. */
+    open(design: string, when: When, seed = 1, o: { empty?: boolean; dressed?: boolean } = {}) {
+      const { rooms, houses } = recipes();
+      const house = houses.get(design);
+      const coat: Coat = {};
+      for (const [role, c] of Object.entries(house?.paint ?? {}))
+        coat[role as keyof Coat] = COLOURS[c as keyof typeof COLOURS] ?? c;
+      const own = o.dressed ? null : (rooms.get(design) ?? null);
+      const site = pretend({ design, name: house?.name, coat, when, seed, high: when.high });
+      const notes = own ? readRoom(own).notes : [];
+      const { built, cast, ground } = openSite(site, own);
+      view.setWhen(site.when);
+      const out = show(built, notes);
+      view.setPeople(o.empty ? [] : cast);
+      return {
+        ...out,
+        own: !!own,
+        size: [built.w, built.d],
+        people: cast.map((c) => `${c.guest.person.first} ${c.guest.person.age} ${c.guest.as} ${c.pose}`),
+        unreached: ground.toys.filter((t) => !t.from).map((t) => built.toys[t.i]!.name),
+      };
     },
     when: (w: When) => view.setWhen(w),
     people: (p: Shown[]) => view.setPeople(p),

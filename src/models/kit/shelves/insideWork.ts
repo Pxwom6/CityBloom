@@ -1,5 +1,6 @@
 import { count, pick, piece, size, skin, yes } from '../../../inside/furniture';
 import type { RoomMaker } from '../../../inside/maker';
+import type { RoomSound } from '../../../inside/sounds';
 import { speck } from '../../../inside/shell';
 import {
   ball,
@@ -21,7 +22,7 @@ import {
   v,
   type P2,
 } from '../../../inside/shapes';
-import { good, GOODS_NAMES } from './insideGoods';
+import { good, GOODS_NAMES, roomy } from './insideGoods';
 import { cup, laid, legs, steam, trinket } from './insideHome';
 
 /** Offices, workshops, factories, laboratories. Machines here are toys: round corners, one big lever, a friendly noise. */
@@ -484,8 +485,9 @@ export const belt = piece({
             flat,
           ),
         );
-      for (let i = 0; i < o.n; i++)
-        m.move({ k: 'ride', way: [w - 0.3, 0, 0], every: o.slow, phase: i / o.n }, () =>
+      const n = Math.max(2, Math.round((o.n * 2) / (1 + roomy(o.of))));
+      for (let i = 0; i < n; i++)
+        m.move({ k: 'ride', way: [w - 0.3, 0, 0], every: o.slow, phase: i / n }, () =>
           m.at({ at: [-w / 2 + 0.15, h + 0.004, 0], scale: o.big, deg: speck(i, 5) * 20 - 10 }, () =>
             good(m, o.of, i),
           ),
@@ -560,7 +562,7 @@ export const machine = piece({
       {
         name: o.kind === 'arm' ? 'robot arm' : o.kind,
         on: true,
-        sound:
+        sound: (
           {
             oven: 'fire',
             press: 'thump',
@@ -571,7 +573,8 @@ export const machine = piece({
             loom: 'thump',
             printer: 'type',
             arm: 'whirr',
-          }[o.kind] ?? 'whirr',
+          } as Record<string, RoomSound>
+        )[o.kind],
         says: says[o.kind] ?? [],
       },
       () => {

@@ -1932,6 +1932,34 @@ export const fairyLights = piece({
   },
 });
 
+/** A wall between two rooms, no higher than a table lamp, so that both are seen. */
+export const partition = piece({
+  id: 'in_partition',
+  name: 'Low wall',
+  shelf: 'walls',
+  zero: 'middle',
+  solid: 'own',
+  params: {
+    w: size('Length', 3, 0.4, 12, 0.1),
+    h: size('Height', 1, 0.3, 2.4, 0.05),
+    gap: size('Way through', 0, 0, 4, 0.1),
+    along: size('Way through, along', 0, -5, 5, 0.1),
+    skin: skin('wall2'),
+    top: skin('trim', 'Top'),
+  },
+  build(o, m) {
+    const { w, h, gap } = o;
+    const at = Math.min(w / 2 - gap / 2, Math.max(gap / 2 - w / 2, o.along));
+    const runs = gap > 0.2 ? [v(-w / 2, at - gap / 2, 0), v(at + gap / 2, w / 2, 0)] : [v(-w / 2, w / 2, 0)];
+    for (const [a, b] of runs) {
+      if (b - a < 0.08) continue;
+      m.part(o.skin, (t) => box(t, a, b, 0, h - 0.05, -0.07, 0.07));
+      m.part(o.top, (t) => soft(t, a - 0.02, b + 0.02, h - 0.06, h, -0.1, 0.1, 0.015), { gloss: 0.4 });
+      m.solid(a, b, -0.08, 0.08, h);
+    }
+  },
+});
+
 // ---- on the walls
 
 export const PICTURES = [

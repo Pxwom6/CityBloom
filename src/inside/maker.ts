@@ -1,4 +1,5 @@
 import { cos, rad, sin, smoothed, type Tris, type V3 } from './shapes';
+import type { RoomSound } from './sounds';
 
 /**
  * Gathers a room: its triangles with their colours, what moves in it and how, its lamps, what answers a tap, where
@@ -52,6 +53,8 @@ export interface Part {
   mover: number;
   /** Throws a shadow (not a wall, a rug or a flame). */
   casts: boolean;
+  /** Which of the recipe's pieces it is of, −1 for the walls and the floor. */
+  of: number;
 }
 
 export interface Lamp {
@@ -72,16 +75,20 @@ export interface Toy {
   kind: 'switch' | 'once';
   secs: number;
   on: boolean;
-  sound: string;
+  sound: RoomSound;
   /** What is said when it is tapped, one of these in turn. */
   says: string[];
   /** Its box, for a finger to find. */
   box: { min: V3; max: V3 };
   /** On only when it is dark, unless somebody has touched it. */
   dusk?: boolean;
+  /** Goes when somebody steps on it, as well as when it is tapped: a piano's key in the floor. */
+  tread?: boolean;
+  /** Semitones its sound is up (or, below 0, down): a row of them plays a tune. */
+  note?: number;
 }
 
-export type Pose = 'stand' | 'sit' | 'lie' | 'work' | 'serve' | 'float';
+export type Pose = 'stand' | 'sit' | 'lie' | 'work' | 'serve' | 'dance' | 'float';
 /** Who a place is for. */
 export type PlaceFor =
   | 'rest'
@@ -105,12 +112,14 @@ export interface Place {
   face: number;
   pose: Pose;
   use: PlaceFor;
+  /** Which of the recipe's pieces it is at. */
+  of: number;
 }
 
 /** What can't be walked through: a box turned `deg`, or a round thing, between two heights. */
-export type Solid =
-  | { x: number; z: number; w: number; d: number; deg: number; y0: number; y1: number }
-  | { x: number; z: number; r: number; y0: number; y1: number };
+export type Solid = { x: number; z: number; y0: number; y1: number; of: number } & (
+  { w: number; d: number; deg: number } | { r: number }
+);
 
 /** Somewhere to stand above the room's floor: a flat plate, or (`to`) a slope that climbs to `to` along its depth. */
 export interface Step {
@@ -171,7 +180,7 @@ export class RoomMaker {
   private mover = 0;
   private toyNow = -1;
   /** The piece being made: its number, for the names of its toys. */
-  piece = 0;
+  piece = -1;
   /** How high the walls are, for what reaches the ceiling. */
   high = 3;
 
@@ -260,6 +269,7 @@ export class RoomMaker {
       clear: o.clear ?? false,
       mover,
       casts: o.casts ?? !(o.glow || o.clear),
+      of: this.piece,
     });
   }
 
@@ -298,6 +308,8 @@ export class RoomMaker {
       says: o.says ?? [],
       box: { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] },
       ...(o.dusk ? { dusk: true } : {}),
+      ...(o.tread ? { tread: true } : {}),
+      ...(o.note ? { note: o.note } : {}),
     });
     this.toyNow = this.toys.length - 1;
     make();
@@ -311,7 +323,13 @@ export class RoomMaker {
 
   /** Somewhere for a person: `face` in the piece's own degrees (0: the way the piece faces). */
   place(at: V3, use: PlaceFor, pose: Pose = 'stand', face = 0): void {
-    this.places.push({ at: this.spot(at), face: this.turn + (this.flipped ? -face : face), pose, use });
+    this.places.push({
+      at: this.spot(at),
+      face: this.turn + (this.flipped ? -face : face),
+      pose,
+      use,
+      of: this.piece,
+    });
   }
 
   /** What stops a walker: a box in the piece's own space. */
@@ -325,12 +343,13 @@ export class RoomMaker {
       deg: this.turn,
       y0: y,
       y1: y + y1 - y0,
+      of: this.piece,
     });
   }
   /** The same, round. */
   solidRound(x: number, z: number, r: number, y1 = 1, y0 = 0): void {
     const p = this.spot([x, y0, z]);
-    this.solids.push({ x: p[0], z: p[2], r, y0: p[1], y1: p[1] + y1 - y0 });
+    this.solids.push({ x: p[0], z: p[2], r, y0: p[1], y1: p[1] + y1 - y0, of: this.piece });
   }
   /** Somewhere to stand: a floor above the floor, or stairs up to `to`, away from the piece's front. */
   step(x0: number, x1: number, z0: number, z1: number, y: number, to?: number): void {

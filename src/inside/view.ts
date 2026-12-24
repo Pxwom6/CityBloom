@@ -68,6 +68,7 @@ export interface Rect {
 export interface Shown {
   key: string;
   build: Build;
+  /** Where their feet are; or, sitting or lying, what they sit or lie on. */
   at: [number, number, number];
   /** Degrees, 0 to the street, as a piece's. */
   face: number;
@@ -75,8 +76,6 @@ export interface Shown {
   /** How fast they walk (0 to 1), and how far they have come. */
   walk?: number;
   phase?: number;
-  /** The height of what they sit on. */
-  seat?: number;
 }
 
 const FOV = 27;
@@ -415,6 +414,7 @@ export class RoomView {
     this.setWhen(this.when);
     this.look.set(0, 0.7, 0);
     this.lookGoal.copy(this.look);
+    this.setPose({ yaw: room.yaw, tilt: 0.62, near: 1 });
   }
 
   private add(m: Mesh | Points): void {
@@ -665,13 +665,11 @@ export class RoomView {
       const own = [...p.key].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7);
       const held = poseAt(p.pose, this.time, own, p.walk ?? 0, p.phase ?? 0, this.calm);
       const k = sizeOf(p.build.age);
-      const sit = p.pose === 'sit';
       let root = mul(
         shift([p.at[0], p.at[1], p.at[2]]),
         about([0, 1, 0], [0, 0, 0], (p.face * Math.PI) / 180),
       );
-      // (A seat is as high as it is; a child on it has shorter legs, not a lower seat.)
-      const lift = sit ? (p.seat ?? 0.45) - 0.44 * k + held.up * 0 + (0.44 + held.up) * k * 0 : held.up * k;
+      const lift = held.up * k;
       root = mul(root, shift([0, lift, 0]));
       root = mul(root, grow([0, 0, 0], k));
       if (held.laid) root = mul(mul(root, shift([0, 0.2, 0.75])), about([1, 0, 0], [0, 0, 0], -Math.PI / 2));

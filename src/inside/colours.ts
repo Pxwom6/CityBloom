@@ -42,6 +42,8 @@ export const INDOORS = {
   tomato2: '#e2492f',
   lettuce: '#87bf4a',
   icing: '#ffc4d8',
+  salmon: '#f59a86',
+  ice: '#d9f1f7',
   mintice: '#b9ecd2',
   // Creatures.
   ginger: '#e8923c',
@@ -83,7 +85,9 @@ export type Skin = Pot | Hue;
 export const HUES: Record<Hue, string> = { ...COLOURS, ...INDOORS };
 export const SKINS: readonly Skin[] = [...POTS, ...(Object.keys(HUES) as Hue[])];
 
-export type Paint = Record<Pot, Hue>;
+/** A colour by name; or as it is, `#e8b98f`: a building's own paint, for one, is no colour of the kit's. */
+export type Dye = Hue | `#${string}`;
+export type Paint = Record<Pot, Dye>;
 
 export const USUAL_PAINT: Paint = {
   wall: 'cream',
@@ -101,6 +105,8 @@ export const USUAL_PAINT: Paint = {
 export const isHue = (v: unknown): v is Hue => typeof v === 'string' && Object.hasOwn(HUES, v);
 export const isPot = (v: unknown): v is Pot => (POTS as readonly unknown[]).includes(v);
 
+const isDye = (v: string): v is `#${string}` => /^#[0-9a-f]{6}$/i.test(v);
+
 /**
  * A colour as red, green and blue, 0 to 255 (sRGB). A name may end in `+` (lighter) or `-` (darker), twice for
  * more: a drawer a shade off its chest needs no colour of its own.
@@ -112,9 +118,8 @@ export function rgbOf(name: string, paint: Paint): [number, number, number] {
     shade += base.endsWith('+') ? 1 : -1;
     base = base.slice(0, -1);
   }
-  const hue = isPot(base) ? paint[base] : isHue(base) ? base : 'snow';
-  // (A person's own colours come as they are, `#e8b98f`.)
-  const n = parseInt((/^#[0-9a-f]{6}$/i.test(base) ? base : HUES[hue]).slice(1), 16);
+  const dye = isPot(base) ? paint[base] : base;
+  const n = parseInt((isDye(dye) ? dye : isHue(dye) ? HUES[dye] : HUES.snow).slice(1), 16);
   const mix = (v: number) =>
     Math.round(
       shade > 0 ? v + (255 - v) * Math.min(0.75, shade * 0.22) : v * Math.max(0.3, 1 + shade * 0.17),

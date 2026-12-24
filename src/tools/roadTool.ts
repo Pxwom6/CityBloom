@@ -860,7 +860,7 @@ export class RoadTool implements Tool {
       const end = cmd.points[cmd.points.length - 1]!;
       const links = this.links;
       this.reset();
-      if (this.mode !== 'free' && chain) {
+      if (chain) {
         this.start = this.snap(end, null);
         const segs = res.created ?? [];
         const seg = segs.find((id) => this.game.world.netState.segments.has(id));
@@ -1131,7 +1131,8 @@ export class RoadTool implements Tool {
       const end = this.freeEnd ?? (p.ground ? this.snap(p.ground, null, this.freeArriving(p.ground)) : null);
       this.freeEnd = null;
       if (end) this.freePath.push(end);
-      void this.commit();
+      // (A stroke let go can't be carried on: refused or turned down it goes, as a dragged road does.)
+      void this.commit(false);
       return;
     }
     if (this.mode === 'straight' && this.dragging) {

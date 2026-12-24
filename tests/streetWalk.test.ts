@@ -136,6 +136,7 @@ function joyride(town: StreetTown, seed: number, steps: number) {
   let top = 0;
   let still = 0;
   let met = 0;
+  let escape = -1;
   for (let k = 0; k < steps; k++) {
     if (k % 1500 === 0) {
       const path = tour(town.world, { seed: seed + k, length: 200, by: 'lane' });
@@ -147,13 +148,16 @@ function joyride(town: StreetTown, seed: number, steps: number) {
       place.look(t.x, t.z);
       car.put(place, t.x, t.z, t.y + 3, t.heading);
     }
-    if (k % 20 === 0) {
+    if (still > 20 && escape < k) {
+      // Up against something: back out of it for a second and a bit with the wheel over, as anybody would.
+      escape = k + 36;
+      [go, brake, steer] = go ? [0, 1, roll() < 0.5 ? -1 : 1] : [1, 0, roll() * 2 - 1];
+    }
+    if (k % 20 === 0 && k > escape) {
       const d = roll();
       [go, brake] = d < 0.72 ? [1, 0] : d < 0.92 ? [0, 1] : [0, 0];
       steer = roll() < 0.4 ? 0 : (roll() * 2 - 1) ** 3;
     }
-    // Backed into a corner: out of it the other way.
-    if (still > 25) [go, brake, steer] = roll() < 0.5 ? [1, 0, roll() * 2 - 1] : [0, 1, roll() * 2 - 1];
     town.step(8 / 30);
     place.look(car.x, car.z);
     const [px, pz] = [car.x, car.z];
@@ -191,6 +195,7 @@ describe('at the wheel in real towns', () => {
       console.log(file, 'm', Math.round(gone), 'top', top.toFixed(1), 'met', met, 'trouble', trouble.length);
       if (trouble.length) console.log(JSON.stringify(trouble.slice(0, 8)));
       expect(trouble).toEqual([]);
-      expect(gone).toBeGreaterThan(800);
+      // (That it drove about at all: this driver covers 1,600 m in an empty town, so wildly does it steer.)
+      expect(gone).toBeGreaterThan(1200);
     }, 240_000);
 });

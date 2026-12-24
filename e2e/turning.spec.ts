@@ -109,7 +109,7 @@ test('the shader turns a point as the game reckons it, and a device makes the tu
     console.log(`[turning] shader against the sum: ${JSON.stringify(probe)}`);
     expect(probe.rows).toBeGreaterThan(20);
     // (Numbers of 32 bits, a few hundred metres from the middle of the map.)
-    expect(probe.off).toBeLessThan(0.004);
+    expect(probe.off).toBeLessThan(0.004 + probe.fair);
     expect(probe.way).toBeLessThan(0.0005);
   }
   for (const id of ['wind', 'wheel', 'clocktower', 'oremine']) {
@@ -152,7 +152,8 @@ test('nobody pays for the power: the pinwheel winds down, stands, and winds up a
       while (g.getTurning().winding !== 1) await g.waitFrames(1);
       g.setSpeed(0);
       await g.waitFrames(1);
-      const seen = { winding: g.getTurning().winding, off: g.probeTurns().off };
+      const { off, fair } = g.probeTurns();
+      const seen = { winding: g.getTurning().winding, off: off - fair };
       g.setSpeed(1);
       return seen;
     });

@@ -470,3 +470,31 @@ describe('free-hand rings', () => {
     );
   });
 });
+
+describe('two roads between the same two junctions', () => {
+  it('stand clear of each other in the middle', () => {
+    const bent = (by: number) => [
+      { x: 900, z: 900 },
+      { x: 930, z: 900 + by },
+      { x: 960, z: 900 },
+    ];
+    const sim = plain();
+    road(sim, bent(16), 'avenue');
+    const straight = line(900, 900, 960, 900);
+    expect(sim.preview({ type: 'buildRoad', road: 'avenue', points: straight })).toMatchObject({
+      ok: false,
+      reason: 'Too close to another road',
+    });
+    expect(planRoad(sim.net, sim.terrain, 'avenue', straight, 1e9, true, undefined, true).ok).toBe(true);
+    // Bent well the other way there is room; and a crescent off the side of one street is held to the same.
+    road(sim, bent(-40), 'avenue');
+    road(sim, line(700, 500, 1100, 500));
+    const crescent = (by: number) => [
+      { x: 860, z: 500 },
+      { x: 890, z: 500 + by },
+      { x: 920, z: 500 },
+    ];
+    expect(sim.preview({ type: 'buildRoad', road: 'street', points: crescent(20) }).ok).toBe(false);
+    expect(sim.preview({ type: 'buildRoad', road: 'street', points: crescent(40) }).ok).toBe(true);
+  });
+});

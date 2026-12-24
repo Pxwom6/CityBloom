@@ -912,6 +912,22 @@ function planCut(
 
   // Clearance from unconnected roads (existing and other new pieces).
   const pieceCurves = finalPieces.map((p) => new Curve(p.a, p.c, p.b, 2));
+  // A second road between two junctions of one: near its ends it may come close, and a short one is all ends, so
+  // its middle has to stand clear.
+  if (!asItWas)
+    finalPieces.forEach((p, i) => {
+      const middle = pieceCurves[i]!.pointAt(p.length / 2);
+      for (const sid of net.segHash.queryPoint(middle.x, middle.z, hwNew + 16))
+        if (
+          plan.ok &&
+          endsOn(net, p.ea, sid) &&
+          endsOn(net, p.eb, sid) &&
+          !merging(type, net.segment(sid).type) &&
+          net.curve(sid).project(middle).d < hwNew + net.halfWidth(sid)
+        )
+          fail(plan, 'Too close to another road', middle);
+    });
+  if (!plan.ok) return plan;
   for (let i = 0; i < finalPieces.length; i++) {
     const p = finalPieces[i]!;
     const curve = pieceCurves[i]!;

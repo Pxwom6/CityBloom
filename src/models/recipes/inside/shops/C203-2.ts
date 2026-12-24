@@ -1,6 +1,5 @@
 import { swivel } from '../../../kit/shelves/insideWork';
 import { count, piece, size, skin } from '../../../../inside/furniture';
-import type { RoomMaker } from '../../../../inside/maker';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
   ball,

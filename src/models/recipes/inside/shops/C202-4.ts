@@ -20,7 +20,7 @@ import {
   star,
   v,
 } from '../../../../inside/shapes';
-import { appears, around, bow, during, flat, mouse, passing, satin, shiny, TAU } from './_towers';
+import { around, bow, during, flat, mouse, passing, satin, shiny, TAU } from './_towers';
 
 /** The carousel mall: the roundabout goes round in the middle of the shop, one horse short. He is in Hats. */
 

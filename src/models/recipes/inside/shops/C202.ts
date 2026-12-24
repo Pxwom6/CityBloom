@@ -20,7 +20,7 @@ import {
   v,
   type P2,
 } from '../../../../inside/shapes';
-import { appears, around, bow, flat, passing, satin, shiny, smile, TAU } from './_towers';
+import { appears, around, bow, flat, passing, satin, shiny, smile } from './_towers';
 
 /** The chequerboard tower: everybody on the staff is a piece, and the meeting is a game. */
 

@@ -429,6 +429,84 @@ describe('M36: treaties, pacts and allies', () => {
   });
 });
 
+describe('a computer neighbour gives nothing away in peace', () => {
+  /** A new war city with a neighbour fond of it, and its answer to these terms: the log's last word. */
+  const city = () => {
+    const sim = newSim({ rivals: true, disasters: false });
+    disarm(sim);
+    const n = rivals(sim)[0]!;
+    n.rival!.personality = 'cautious';
+    n.rival!.relation = 80;
+    return { sim, n };
+  };
+  const answer = (sim: Sim, n: Neighbour, terms: Term[]) => {
+    ok(sim, { type: 'propose', neighbour: n.id, terms });
+    sim.advance(3 * H);
+    return dip(sim).log.at(-1)!.text;
+  };
+
+  it('no money and no land for the asking, and it likes the city no more for having asked', () => {
+    const { sim, n } = city();
+    for (const terms of [
+      [{ k: 'reparations', payer: 'them', amount: 500 }],
+      [{ k: 'tribute', payer: 'them', amount: 200, months: 12 }],
+      [{ k: 'occupy', side: 'them', district: 1 }],
+    ] satisfies Term[][]) {
+      expect(answer(sim, n, terms)).toMatch(
+        /turns down the city’s proposal: in peace it gives up money or land only to win back what it has lost$/,
+      );
+      expect(sim.state.economy.month.reparationsIn ?? 0).toBe(0);
+      expect(dip(sim).pacts).toHaveLength(0);
+      expect(n.rival!.relation).toBeLessThanOrEqual(80);
+    }
+    // A little from the city doesn't make up for more from the neighbour.
+    answer(sim, n, [
+      { k: 'reparations', payer: 'us', amount: 100 },
+      { k: 'tribute', payer: 'them', amount: 200, months: 12 },
+    ]);
+    expect(dip(sim).pacts).toHaveLength(0);
+    // Asked for with a pact it would sign, it offers the pact alone.
+    answer(sim, n, [
+      { k: 'nonAggression', months: 24 },
+      { k: 'reparations', payer: 'them', amount: 500 },
+    ]);
+    expect(dip(sim).proposals.find((p) => p.from === 'them')?.terms).toEqual([
+      { k: 'nonAggression', months: 24 },
+    ]);
+  });
+
+  it('it still pays to win back a quarter, for its freedom, or for a war it is losing to end', () => {
+    const { sim, n } = city();
+    ok(sim, {
+      type: 'cheat',
+      cheat: 'proposal',
+      neighbour: n.id,
+      terms: [{ k: 'occupy', side: 'them', district: 1 }],
+    });
+    ok(sim, { type: 'answerProposal', proposal: dip(sim).proposals[0]!.id, accept: true });
+    expect(
+      answer(sim, n, [
+        { k: 'release', side: 'them', district: 1 },
+        { k: 'reparations', payer: 'them', amount: 2_000 },
+      ]),
+    ).toMatch(/^A treaty signed/);
+    n.rival!.vassal = { since: sim.state.tick };
+    expect(
+      answer(sim, n, [{ k: 'independence' }, { k: 'reparations', payer: 'them', amount: 3_000 }]),
+    ).toMatch(/^A treaty signed/);
+    ok(sim, { type: 'declareWar', neighbour: n.id, scale: 'war', reason: '' });
+    sim.advance(DIPLOMACY.warningHours * H + 60);
+    dip(sim).wars[0]!.score = 40;
+    // (Not in the war either: it wants the fighting stopped for its money.)
+    expect(answer(sim, n, [{ k: 'reparations', payer: 'them', amount: 500 }])).not.toMatch(/signed/);
+    expect(answer(sim, n, [{ k: 'peace' }, { k: 'reparations', payer: 'them', amount: 4_000 }])).toMatch(
+      /^A treaty signed/,
+    );
+    const paid = [...sim.state.economy.history.map((h) => h.lines), sim.state.economy.month];
+    expect(paid.reduce((a, l) => a + (l.reparationsIn ?? 0), 0)).toBe(9_000);
+  });
+});
+
 describe('M36: fairness the sim keeps', () => {
   it('a young city is not declared on, however weak; a neutral one sends no forces and goes to no war', () => {
     const { sim } = warTown();

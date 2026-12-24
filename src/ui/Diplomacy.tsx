@@ -842,8 +842,11 @@ function TermsBuilder({
               : undefined
           }
           onClick={() => {
-            // (A city offering peace in a war it is losing pays, by its own taxes.)
-            const payer = termPayer(mode, d.wars.find((w) => w.with === to)?.score);
+            // (A city offering peace in a war it is losing pays, by its own taxes, and one at peace.)
+            const back = terms.some(
+              (t) => (t.k === 'release' && t.side === 'them') || (t.k === 'independence' && theirs?.vassal),
+            );
+            const payer = termPayer(mode, d.wars.find((w) => w.with === to)?.score, back);
             // The side a term can still be about: a district held, a border not yet cleared.
             const side =
               (kind === 'release' && !choices(kind, 'them').length) ||

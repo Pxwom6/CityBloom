@@ -1375,6 +1375,25 @@ export function weigh(sim: Sim, n: Neighbour, terms: Term[]): number {
   return v + (reputationOf(sim) - DIPLOMACY.reputation.start) / 4 + r.relation / 10;
 }
 
+/**
+ * Whether these terms have a computer neighbour hand over money or land and get nothing it had lost for it: no
+ * war stopped, no quarter handed back, no freedom. It signs no such treaty, however fond it is of the city
+ * (each one made it fonder still, so its money was there for the asking).
+ */
+function givesForNothing(n: Neighbour, terms: Term[]): boolean {
+  let paid = 0;
+  let land = false;
+  for (const t of terms) {
+    if (t.k === 'peace' || t.k === 'ceasefire') return false;
+    if (t.k === 'release' && t.side === 'them') return false;
+    if (t.k === 'independence' && n.rival?.vassal) return false;
+    if (t.k === 'occupy' && t.side === 'them') land = true;
+    const sum = t.k === 'reparations' ? t.amount : t.k === 'tribute' ? t.amount * t.months : 0;
+    if (sum) paid += 'payer' in t && t.payer === 'them' ? sum : -sum;
+  }
+  return land || paid > 0;
+}
+
 /** Terms a computer neighbour would sign instead, or null when nothing near would do. */
 function counterTerms(sim: Sim, n: Neighbour, terms: Term[]): Term[] | null {
   const tries: Term[][] = [];
@@ -1406,7 +1425,8 @@ function counterTerms(sim: Sim, n: Neighbour, terms: Term[]): Term[] | null {
     const amount = tributeDemand(sim, 0.1);
     tries.push([...terms, { k: 'tribute', payer: 'us', amount, months: 12 }]);
   }
-  for (const t of tries) if (!termsRefusal(sim, n.id, t) && weigh(sim, n, t) >= 0) return t;
+  for (const t of tries)
+    if (!termsRefusal(sim, n.id, t) && !givesForNothing(n, t) && weigh(sim, n, t) >= 0) return t;
   return null;
 }
 
@@ -1421,7 +1441,8 @@ function answerFromComputer(sim: Sim, p: Proposal, rng: Rng): void {
     return;
   }
   const v = weigh(sim, n, p.terms) + rng.range(-4, 4);
-  if (v >= 0) {
+  const forNothing = givesForNothing(n, p.terms);
+  if (v >= 0 && !forNothing) {
     sign(sim, n, p.terms, false);
     return;
   }
@@ -1429,7 +1450,14 @@ function answerFromComputer(sim: Sim, p: Proposal, rng: Rng): void {
   if (counter) {
     putToCity(sim, n, counter, p.id);
     note(sim, n.id, 'countered', `${n.name} answers the city’s proposal with terms of its own`);
-  } else note(sim, n.id, 'refused', `${n.name} turns down the city’s proposal`);
+    return;
+  }
+  const why = !forNothing
+    ? ''
+    : warWith(sim, n.id)
+      ? ': it gives up money or land only for peace or a ceasefire'
+      : ': in peace it gives up money or land only to win back what it has lost';
+  note(sim, n.id, 'refused', `${n.name} turns down the city’s proposal${why}`);
 }
 
 /** A computer neighbour puts terms to the city. */

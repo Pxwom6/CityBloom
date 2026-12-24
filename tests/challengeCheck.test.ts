@@ -4,8 +4,16 @@
  * one that doesn't open, or can't be played, didn't replay. Only a request that failed says nothing.
  * The worker is the page's own (`runCheckWorker.ts`), run in this thread.
  */
+import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChallengeClient, checkBoard, packRun, type BoardRow } from '../src/client/challenge';
+import {
+  CHALLENGE_PAGE,
+  ChallengeClient,
+  checkBoard,
+  packRun,
+  wasChecked,
+  type BoardRow,
+} from '../src/client/challenge';
 import type { RunCheckReply } from '../src/client/runCheckWorker';
 import { challengeFor } from '../src/data/challenges';
 import { RUN_VERSION, replayRun, type RunEntry } from '../src/sim/runReplay';
@@ -131,5 +139,40 @@ describe('checking the runs on the board', () => {
     vi.stubGlobal('DecompressionStream', opens);
     expect(await checkBoard(c.client, c.rows, 5)).toEqual([{ id: 1, ok: true }]);
     expect([b.told, c.told]).toEqual([[], [{ id: 1, ok: true }]]);
+  });
+
+  it('opens a run no further than any player’s could go', async () => {
+    // It would replay, but for all that comes with it.
+    const padded = gzipSync(`{"v":1,"entries":[],"end":10,"more":"${'0'.repeat(40_000_000)}"}`);
+    const b = boardOf({ 1: { ...honest, run: padded.toString('base64') } });
+    await checkBoard(b.client, b.rows, 5);
+    expect(b.told).toEqual([{ id: 1, ok: false }]);
+  });
+
+  it('leaves one that takes too long to other pages, and goes on to the next', async () => {
+    const b = boardOf({ 1: honest, 2: honest, 3: honest });
+    let hung = 0;
+    let ended = 0;
+    class Hangs extends InThread {
+      override postMessage(job: unknown): void {
+        if (hung++) super.postMessage(job);
+        // The first never answers: its time is up at once.
+        else void vi.advanceTimersByTimeAsync(CHALLENGE_PAGE.checkMs);
+      }
+      override terminate(): void {
+        ended++;
+      }
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    vi.stubGlobal('Worker', Hangs);
+    try {
+      // (Two at a time are asked of this page: the slow one is one of them.)
+      expect(await checkBoard(b.client, b.rows, 2)).toEqual([{ id: 2, ok: true }]);
+      expect(b.told).toEqual([{ id: 2, ok: true }]);
+      expect([ended, wasChecked(1), wasChecked(3)]).toEqual([2, true, false]);
+    } finally {
+      vi.useRealTimers();
+      vi.stubGlobal('Worker', InThread);
+    }
   });
 });

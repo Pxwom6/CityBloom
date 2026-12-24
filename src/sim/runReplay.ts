@@ -88,7 +88,7 @@ export function replayRun(run: ChallengeRun, each?: (sim: Sim) => void): ReplayR
     while (i < run.entries.length && run.entries[i]!.tick === sim.tick) {
       const e = run.entries[i++]!;
       // (The command as the player's city took it: `runProblem` has checked each one already.)
-      if ('settle' in e) sim.save('', true);
+      if ('settle' in e) sim.settle();
       else if (!NOT_A_MOVE.has(e.cmd.type)) sim.dispatch(e.cmd);
     }
     each?.(sim);

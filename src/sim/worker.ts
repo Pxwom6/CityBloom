@@ -95,7 +95,7 @@ function watchTick(): boolean {
   const s = sim!;
   while (w.i < w.entries.length && w.entries[w.i]!.tick === s.tick) {
     const e = w.entries[w.i++]!;
-    if ('settle' in e) s.save('', true);
+    if ('settle' in e) s.settle();
     else s.dispatch(e.cmd);
   }
   if (s.tick >= w.end) {

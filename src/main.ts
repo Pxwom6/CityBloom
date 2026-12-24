@@ -5,6 +5,7 @@ import { render, h } from 'preact';
 import './ui/styles/main.css';
 import './ui/styles/menus.css';
 import './ui/styles/menus/start.css';
+import './ui/styles/menus/mapshare.css';
 import './ui/styles/menus/scenarios.css';
 import './ui/styles/menus/friends.css';
 import './ui/styles/menus/settings.css';
@@ -24,6 +25,7 @@ import { loadBattle, loadTown } from './client/battles';
 import { BATTLE_V4 } from './sim/battle/types';
 import { newMapId, readMap, writeMap } from './client/maps';
 import { MapEditor } from './client/editor';
+import { openFriendMap } from './client/mapDoor';
 import { mapFromGenerator, type MapData } from './sim/terrain/customMap';
 import { AudioEngine } from './audio/engine';
 import { loadSettings } from './client/settings';
@@ -653,6 +655,12 @@ async function boot(): Promise<void> {
       game.pendingRegion = formatInvite(invited);
       game.menuSub ??= 'multiplayer';
       game.openScreen('friends');
+      history.replaceState(null, '', location.pathname);
+    }
+    // A link to a friend's map: the land it is for, checked, then to play or keep.
+    if (params.has('mapcode')) {
+      game.menuSub ??= 'create';
+      openFriendMap(game, params.get('mapcode')!);
       history.replaceState(null, '', location.pathname);
     }
     if (missing) {

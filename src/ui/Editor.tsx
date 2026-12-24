@@ -23,6 +23,7 @@ import {
   IconWater,
 } from './icons';
 import { MapLegend, ToolButton, ToolHintLabel } from './Toolbar';
+import { Shell } from './Shell';
 import { Brush } from './Slider';
 import { percent } from '../data/percent';
 
@@ -115,6 +116,14 @@ function EditorBar() {
       </button>
       <button class="btn" data-testid="editor-export" onClick={() => void ed.exportFile()}>
         Export file
+      </button>
+      <button
+        class="btn"
+        data-testid="editor-share"
+        title="A short code a friend can type to play on this map"
+        onClick={() => void ed.share()}
+      >
+        Share
       </button>
       <button class="btn active" data-testid="editor-play" onClick={() => void ed.play()}>
         Play this map
@@ -288,6 +297,8 @@ export function EditorApp() {
       <CheckPanel />
       <MapLegend />
       <ToolHintLabel />
+      {/* The one screen the editor opens: Share this map. */}
+      <Shell />
     </>
   );
 }

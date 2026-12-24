@@ -9,7 +9,7 @@ import { LoadScreen, SaveScreen } from './menus/Saves';
 import { MainMenu, onMenuPop } from './menus/MainMenu';
 import { NewGame } from './menus/NewCity';
 import { MenuScreen, type Tint } from './menus/kit';
-import { IconFriends, IconStopwatch } from './menus/playIcons';
+import { IconFriends, IconStopwatch, IconTicket } from './menus/playIcons';
 import { SettingsScreen } from './menus/Settings';
 import { IconBug } from './menus/SettingsIcons';
 import { BUILDER, SCREENS } from './parts';
@@ -28,6 +28,20 @@ const LATER_SCREENS: Partial<
 > = {
   scenarios: { title: 'Scenarios', tint: 'blue', size: 'l', icon: IconTrophy, of: (s) => s.ScenarioScreen },
   maps: { title: 'Map editor', tint: 'orange', size: 'l', icon: IconTerrain, of: (s) => s.MapsScreen },
+  shareMap: {
+    title: 'Share this map',
+    tint: 'orange',
+    size: 'l',
+    icon: IconTicket,
+    of: (s) => s.ShareMapScreen,
+  },
+  friendMap: {
+    title: 'Play a friend’s map',
+    tint: 'orange',
+    size: 'l',
+    icon: IconTicket,
+    of: (s) => s.FriendMapScreen,
+  },
   friends: { title: 'Play with friends', tint: 'violet', icon: IconFriends, of: friendsWithLatest },
   report: { title: 'Report a problem', tint: 'red', size: 's', icon: IconBug, of: (s) => s.ReportScreen },
   submit: { title: 'Send it in', tint: 'green', icon: IconChat, of: (s) => s.SubmitScreen },

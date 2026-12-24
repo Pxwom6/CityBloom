@@ -403,3 +403,17 @@ a.owner-btn {
     gap: 6px;
   }
 }
+
+/* A shared map from above (docs/plans/map-codes.md). */
+.owner-map-land {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.8rem;
+  padding: 0.6rem 0.8rem 0.8rem;
+}
+.owner-map-land canvas {
+  width: min(18rem, 100%);
+  aspect-ratio: 1;
+  border-radius: 10px;
+}

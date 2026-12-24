@@ -1,0 +1,134 @@
+/* Maps shared with a code (docs/plans/map-codes.md): the land on one side, its code on the other. The shared pieces are ../menus.css. */
+.mapshare .mscreen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+.mapshare-land,
+.mapshare-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.mapshare-side > .mbtn {
+  align-self: flex-start;
+}
+.mapshare-side p {
+  margin: 0;
+  line-height: 1.45;
+}
+.mapshare .mapstage canvas {
+  height: clamp(12.5rem, calc(var(--vh) * 100 - 20rem), 26rem);
+}
+
+/* A code in toy letters: a tile to a letter, four and four. */
+.mapshare .codetiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1.1rem;
+  padding: 0.2rem 0 0.35rem;
+}
+.codetiles > span {
+  display: flex;
+  gap: 0.35rem;
+}
+.codetiles b {
+  display: grid;
+  place-items: center;
+  width: clamp(2.3rem, 3.4vw, 2.9rem);
+  aspect-ratio: 5 / 6;
+  border-radius: 12px;
+  background: #fff6da;
+  box-shadow:
+    inset 0 0 0 2px #edd9a0,
+    0 4px 0 #d9b866;
+  color: #4a3512;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  line-height: 1;
+}
+.codetiles > span:nth-child(2) b {
+  background: #dff1fb;
+  box-shadow:
+    inset 0 0 0 2px #a9d3ea,
+    0 4px 0 #7fb6d6;
+  color: #173f58;
+}
+.mapshare .mapshare-no {
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--m-card);
+  background: var(--tint-soft);
+  color: var(--tint-deep);
+  font-weight: 600;
+}
+
+/* The code as it is typed. */
+.mscreen .codefield {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mscreen .codefield::placeholder {
+  color: var(--color-text-muted);
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+/* An island nobody has seen yet. */
+.mystery {
+  display: grid;
+  place-items: center;
+  height: clamp(12.5rem, calc(var(--vh) * 100 - 20rem), 26rem);
+}
+.mystery svg {
+  width: min(70%, 19rem);
+  height: 88%;
+}
+.mystery-shade {
+  fill: rgba(31, 58, 77, 0.16);
+}
+.mystery.busy .mystery-isle {
+  animation: mystery-hop 0.9s var(--ease-out) infinite alternate;
+}
+@keyframes mystery-hop {
+  to {
+    transform: translateY(-9px);
+  }
+}
+
+#ui:is([data-width='xs'], [data-phone][data-orient='portrait']) .mapshare .mscreen-body {
+  display: flex;
+}
+#ui:is([data-width='xs'], [data-phone][data-orient='portrait']) .mapshare .mscreen-body > * {
+  flex: none;
+  width: 100%;
+}
+/* (What has to be typed comes over the land it is for: the keyboard covers the rest.) */
+#ui[data-phone][data-orient='portrait'] .mapshare[data-testid='friend-map'] .mapshare-side {
+  order: -1;
+}
+#ui[data-phone] .mapshare :is(.mapstage canvas, .mystery) {
+  height: clamp(9rem, calc(var(--vh) * 100 - 27rem), 18rem);
+}
+#ui[data-phone][data-orient='landscape'] .mapshare .mscreen-body {
+  gap: var(--space-4);
+}
+#ui[data-phone][data-orient='landscape'] .mapshare :is(.mapstage canvas, .mystery) {
+  height: clamp(8rem, calc(var(--vh) * 100 - 13.5rem), 15rem);
+}
+#ui[data-phone] .mapshare .codetiles {
+  gap: 0.5rem 0.9rem;
+}
+#ui[data-phone] .codetiles b {
+  width: 2.3rem;
+  font-size: 1.45rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mystery.busy .mystery-isle {
+    animation: none;
+  }
+}

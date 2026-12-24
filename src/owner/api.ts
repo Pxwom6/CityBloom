@@ -10,6 +10,7 @@ import type {
 } from '../../relay/submissions';
 import type { GroupStatus, GroupView, ItemFull, REPORT_LIMITS } from '../../relay/reportDesk';
 import type { OwnerRow } from '../../relay/challengeBoard';
+import type { MapShelf, ShelfRow } from '../../relay/mapShelf';
 import type { ChallengeDef } from '../data/challenges';
 
 export interface OwnerStatus {
@@ -38,6 +39,9 @@ export interface ChallengeWeekView {
   words: string[];
   usage: { entries: number; runs: number; runChars: number; rowsToday: number; rowsPerDay: number };
 }
+
+export type SharedMapRow = ShelfRow;
+export type SharedMapUsage = ReturnType<MapShelf['usage']>;
 
 export class OwnerApi {
   constructor(
@@ -131,6 +135,21 @@ export class OwnerApi {
 
   deleteSubmission(id: number): Promise<{ ok: true }> {
     return this.post(`/owner/submissions/${id}`, { action: 'delete' });
+  }
+
+  /** Maps shared with a code, newest first, and what they come to. */
+  maps(): Promise<{ maps: SharedMapRow[]; usage: SharedMapUsage }> {
+    return this.call('/owner/maps');
+  }
+
+  /** One map, packed. */
+  map(code: string): Promise<{ map: string }> {
+    return this.call(`/owner/maps/${code}`);
+  }
+
+  /** Take one down: its code stops, and the same map can't be shared again. */
+  removeMap(code: string): Promise<{ ok: true }> {
+    return this.post(`/owner/maps/${code}`, { action: 'delete' });
   }
 
   /** The words a credit name may not contain. */

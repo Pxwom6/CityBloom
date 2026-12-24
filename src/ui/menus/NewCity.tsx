@@ -22,29 +22,50 @@ import { checkMap, type MapData } from '../../sim/terrain/customMap';
 import { WAR_SCALES, WAR_SCALE_NAMES, type WarScale } from '../../data/war';
 import { Segmented, randomName, randomSeed, useSlots } from './common';
 import { goTo } from '../../client/goTo';
+import { mapDoor, openFriendMap, strayMapCode } from '../../client/mapDoor';
+import { keptWhile } from './keptWhile';
+import { IconTicket } from './playIcons';
 
 /** The land the four maps' cards show (the one picked is shown with the player's own code). */
 const CARD_SEED = 'postcard';
 
+/** What has been chosen, while a friend's map is looked for on the screen over this one. */
+interface Chosen {
+  name: string;
+  preset: MapPreset;
+  seed: string;
+  difficulty: Difficulty;
+  sandbox: boolean;
+  disasters: boolean;
+  elections: boolean;
+  tutorial: boolean | null;
+  rivals: boolean;
+  regionWar: boolean;
+  regionScale: WarScale;
+  mine: { id: string; map: MapData } | null;
+}
+const chosen = keptWhile<Chosen>('newGame');
+
 export function NewGame() {
   const game = useGame();
   const [slots] = useSlots();
-  const [name, setName] = useState(randomName);
-  const [preset, setPreset] = useState<MapPreset>('river');
-  const [seed, setSeed] = useState(randomSeed);
-  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
-  const [sandbox, setSandbox] = useState(false);
-  const [disasters, setDisasters] = useState(game.settings.disasters);
-  const [elections, setElections] = useState(game.settings.elections);
-  const [tutorial, setTutorial] = useState<boolean | null>(null);
+  const was = chosen.get();
+  const [name, setName] = useState(() => was?.name ?? randomName());
+  const [preset, setPreset] = useState<MapPreset>(was?.preset ?? 'river');
+  const [seed, setSeed] = useState(() => was?.seed ?? randomSeed());
+  const [difficulty, setDifficulty] = useState<Difficulty>(was?.difficulty ?? 'normal');
+  const [sandbox, setSandbox] = useState(was?.sandbox ?? false);
+  const [disasters, setDisasters] = useState(was?.disasters ?? game.settings.disasters);
+  const [elections, setElections] = useState(was?.elections ?? game.settings.elections);
+  const [tutorial, setTutorial] = useState<boolean | null>(was?.tutorial ?? null);
   // Rival neighbours (M34): off for every new city unless asked for; never remembered.
-  const [rivals, setRivals] = useState(false);
+  const [rivals, setRivals] = useState(was?.rivals ?? false);
   // A new shared region's war rules (M34), when this city starts one.
-  const [regionWar, setRegionWar] = useState(false);
-  const [regionScale, setRegionScale] = useState<WarScale>('skirmish');
+  const [regionWar, setRegionWar] = useState(was?.regionWar ?? false);
+  const [regionScale, setRegionScale] = useState<WarScale>(was?.regionScale ?? 'skirmish');
   // A map of the player's own (M24) instead of a generated one.
   const [maps, setMaps] = useState<MapInfo[]>([]);
-  const [mine, setMine] = useState<{ id: string; map: MapData } | null>(null);
+  const [mine, setMine] = useState<{ id: string; map: MapData } | null>(was?.mine ?? null);
   const mapFile = useRef<HTMLInputElement>(null);
   const [facts, setFacts] = useState<MapFacts | null>(null);
   const [, drawn] = useState(0);
@@ -66,6 +87,28 @@ export function NewGame() {
     void readMap(id).then((map) => {
       if (map) setMine({ id, map });
     });
+  // Back from a friend's map: it is the one picked.
+  useEffect(() => {
+    if (mapDoor.picked) pickMap(mapDoor.picked);
+    mapDoor.picked = null;
+  }, []);
+  const friends = (code?: string) => {
+    chosen.set(game, {
+      // (Half a map's code isn't a land's.)
+      ...{
+        name,
+        preset,
+        seed: code ? randomSeed() : seed,
+        difficulty,
+        sandbox,
+        disasters,
+        elections,
+        tutorial,
+      },
+      ...{ rivals, regionWar, regionScale, mine },
+    });
+    openFriendMap(game, code);
+  };
   const importMap = async (f: File) => {
     try {
       const map = decodeMapFile(new Uint8Array(await f.arrayBuffer()));
@@ -161,6 +204,15 @@ export function NewGame() {
             <IconFolder />
             <span>Open a map…</span>
           </button>
+          <button
+            class="mbtn quiet small"
+            data-testid="newmap-friend"
+            title="Play a friend’s map: type the code they sent you"
+            onClick={() => friends()}
+          >
+            <IconTicket />
+            <span>A friend’s map</span>
+          </button>
           <label class="mapcode" title="The same code gives the same map: send it to a mate">
             <span>{mine ? 'Map' : 'Map code'}</span>
             <input
@@ -169,7 +221,13 @@ export function NewGame() {
               value={mine ? mine.map.name : seed}
               disabled={!!mine}
               data-testid="new-seed"
-              onInput={(e) => setSeed((e.target as HTMLInputElement).value)}
+              onInput={(e) => {
+                const typed = (e.target as HTMLInputElement).value;
+                // The code of a friend's map, typed where a land's goes.
+                const map = strayMapCode(typed);
+                if (map) return friends(map);
+                setSeed(typed);
+              }}
             />
           </label>
         </div>

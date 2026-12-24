@@ -6,7 +6,7 @@
  *   ws://127.0.0.1:8787/region/<CODE>[?create=1]  a shared region (M32)
  *   ws://127.0.0.1:8787/signal/<CODE>             signalling for peer-to-peer (offers, answers, candidates)
  *
- * `npx tsx relay/local.ts [port] [--data dir] [--ttl days] [--host addr] [--atom-prep seconds] [--test-matches] [--owner-key key] [--board-every seconds] [--test-clock] [--submit-per-address n]`: it listens on this computer
+ * `npx tsx relay/local.ts [port] [--data dir] [--ttl days] [--host addr] [--atom-prep seconds] [--test-matches] [--owner-key key] [--board-every seconds] [--test-clock] [--submit-per-address n] [--maps-per-address n]`: it listens on this computer
  * only unless `--host` says otherwise (0.0.0.0 to try a phone on the same network). With --data, rooms
  * are kept in files and survive a restart, as online rooms survive everyone leaving. Run so (as `npm run relay` and the e2e
  * tests run it), it holds to the online Worker's rules (F8): rooms and regions are made only on a
@@ -17,7 +17,8 @@
  * minute long (M43); `--board-every` shortens the challenge board's wait between one address's
  * scores (3 minutes) and `--test-clock` lets the tests move the board's clock (`POST /__clock`, M44);
  * `--submit-per-address` raises the submissions desk's day cap per address (5, M48: every test page
- * shares 127.0.0.1; the cap per browser stays); the Worker online has none of these switches. It also
+ * shares 127.0.0.1; the cap per browser stays) and `--maps-per-address` the maps shared with a code (20 a day,
+ * and its looks with it); the Worker online has none of these switches. It also
  * serves the report desk and the owner area over plain HTTP (M41, `relay/reportsHttp.ts`), with the
  * owner key from `--owner-key` or OWNER_KEY; reports are kept in memory, or under `--data`.
  */
@@ -47,6 +48,8 @@ import { ChallengeBoard, BOARD_LIMITS } from './challengeBoard';
 import { challengeHttp, isBoardPath } from './challengeHttp';
 import { SubmissionsDesk, SUBMIT_LIMITS } from './submissions';
 import { isSubmitPath, submissionsHttp } from './submissionsHttp';
+import { MapShelf, SHELF_LIMITS } from './mapShelf';
+import { isMapPath, mapShelfHttp } from './mapShelfHttp';
 import { nodeSql } from './nodeSql';
 
 /** A store kept in one JSON file per room (`--data`), rewritten per batch of events. */
@@ -133,6 +136,8 @@ export interface RelayOptions {
   boardLimits?: Partial<typeof BOARD_LIMITS>;
   /** The submissions desk's limits (M48; tests make them small). */
   submitLimits?: Partial<typeof SUBMIT_LIMITS>;
+  /** The shared maps' limits (tests make them small, or the address's roomy: every test page is 127.0.0.1). */
+  mapLimits?: Partial<typeof SHELF_LIMITS>;
   /**
    * Test builds' relays only (`--test-clock`): the board's clock can be moved with
    * `POST /__clock {"at": ms}` (the week rolling over in the end-to-end tests, M44).
@@ -187,6 +192,9 @@ export async function startRelay(
     ...SUBMIT_LIMITS,
     ...opts.submitLimits,
   });
+  // Maps shared with a code, likewise.
+  const mapsDb = await nodeSql(dataDir ? join(dataDir, 'maps.sqlite') : ':memory:');
+  const maps = new MapShelf(mapsDb.sql, Date.now(), { ...SHELF_LIMITS, ...opts.mapLimits });
   let clockShift = 0;
   const boardNow = () => (opts.clock?.() ?? Date.now()) + clockShift;
   const server = createServer((req, res) => {
@@ -255,6 +263,14 @@ export async function startRelay(
           }),
       };
       void submissionsHttp(big, submissions, opts.ownerKey, boardNow()).then(
+        (r) => (r ? send(r.status, JSON.stringify(r.json), 'application/json') : send(404, 'not found')),
+        () => send(500, 'error'),
+      );
+      return;
+    }
+    // Maps shared with a code, and their owner pages, as the Worker serves them.
+    if (isMapPath(url.pathname)) {
+      void mapShelfHttp(request, maps, opts.ownerKey, boardNow()).then(
         (r) => (r ? send(r.status, JSON.stringify(r.json), 'application/json') : send(404, 'not found')),
         () => send(500, 'error'),
       );
@@ -424,6 +440,7 @@ export async function startRelay(
   };
   const sweeper = setInterval(() => {
     sweep();
+    maps.sweep(boardNow());
     reports.sweep(Date.now());
   }, SWEEP_EVERY);
   sweeper.unref();
@@ -463,6 +480,7 @@ if (process.argv[1]?.endsWith('local.ts')) {
   const prep = option('--atom-prep');
   const every = option('--board-every');
   const perAddress = option('--submit-per-address');
+  const mapsPer = Number(option('--maps-per-address') ?? 0);
   const ownerKey = option('--owner-key') ?? process.env.OWNER_KEY ?? undefined;
   const port = Number(
     args.find(
@@ -476,6 +494,7 @@ if (process.argv[1]?.endsWith('local.ts')) {
           '--owner-key',
           '--board-every',
           '--submit-per-address',
+          '--maps-per-address',
         ].includes(args[i - 1] ?? ''),
     ) ?? 8787,
   );
@@ -491,6 +510,7 @@ if (process.argv[1]?.endsWith('local.ts')) {
     ...(every ? { boardLimits: { scoreEvery: Number(every) * 1000 } } : {}),
     ...(args.includes('--test-clock') ? { testClock: true } : {}),
     ...(perAddress ? { submitLimits: { perAddress: Number(perAddress) } } : {}),
+    ...(mapsPer ? { mapLimits: { perAddress: mapsPer, looks: { rate: 10, burst: mapsPer } } } : {}),
   }).then((r) => {
     console.log(
       `Citybloom relay on ws://${host}:${r.port} (rooms at /room/CODE, signalling at /signal/CODE)`,

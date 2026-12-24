@@ -100,4 +100,53 @@ describe('bus lines on one-way streets', () => {
     inOldChallenge(sim);
     expect(buses(sim)[0]!.loopTime).toBeNaN();
   });
+
+  it('leave out a stop with no way back from it, and serve the rest', () => {
+    const { sim, at, stop, line, oneWay } = blocks();
+    line(240, -150, 240, -260);
+    const depot = placeAlong(sim, 'busdepot', at(80, -75));
+    const near = [stop(160, 0), stop(320, -150)];
+    const far = stop(240, -220);
+    expect(buses(sim)[0]!.stops).toHaveLength(3);
+    // Up the dead end is allowed; back down it is not.
+    oneWay(240, -220, 240, -260);
+    const [left] = buses(sim);
+    expect(left!.stops.slice().sort((a, b) => a - b)).toEqual(near);
+    expect(left!.stops).not.toContain(far);
+    expect(sim.civicDetails(depot)!.transit!.why).toBeNull();
+    // With only that one and another left there is no line, and the depot's card says what is wrong.
+    sim.dispatch({ type: 'bulldoze', target: { kind: 'stop', id: near[1]! } });
+    expect(buses(sim)).toEqual([]);
+    expect(sim.civicDetails(depot)!.transit!.why).toMatch(/come back from/);
+    sim.dispatch({ type: 'undo' });
+    inOldChallenge(sim);
+    expect(buses(sim), 'as a run from before week 56 was played').toEqual([]);
+  });
+
+  it('(and so do trams along their track)', () => {
+    const { sim, at, line, oneWay } = blocks();
+    line(240, -150, 240, -260);
+    for (const [x, z] of [
+      [160, 0],
+      [230, 0],
+      [240, -75],
+      [240, -220],
+    ] as const)
+      expect(sim.dispatch({ type: 'setTram', seg: at(x, z), on: true }).ok).toBe(true);
+    placeAlong(sim, 'tramdepot', at(160, 0));
+    const c = connectPoint(sim);
+    const stops = [
+      [120, 0],
+      [240, -90],
+      [240, -230],
+    ].map(([x, z]) => {
+      const r = sim.dispatch({ type: 'placeStop', x: c.x + x!, z: c.z + z!, tram: true });
+      if (!r.ok) throw new Error(r.reason);
+      return r.created![0]!;
+    });
+    const trams = () => sim.lines().filter((l) => l.mode === 'tram');
+    expect(trams()[0]!.stops).toHaveLength(3);
+    oneWay(240, -220, 240, -260);
+    expect(trams()[0]!.stops).toEqual(stops.slice(0, 2));
+  });
 });

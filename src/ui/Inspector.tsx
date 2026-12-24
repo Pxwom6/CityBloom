@@ -226,8 +226,8 @@ function StopInspector({ id }: { id: number }) {
       {!line && (
         <div class="warn" data-testid="stop-unserved">
           {tram
-            ? 'No trams call here: it needs a tram depot on connected track and at least one more tram stop.'
-            : 'No buses call here: it needs a bus depot whose buses can reach it and at least one more stop.'}
+            ? 'No trams call here: it needs a tram depot on connected track, with a way back along it, and at least one more tram stop.'
+            : 'No buses call here: it needs a bus depot whose buses can reach it and get back again, and at least one more stop.'}
         </div>
       )}
       {line && (

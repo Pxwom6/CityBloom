@@ -3348,7 +3348,7 @@ export class Sim {
               ? 'The road in front has no tram track: lay track on it (Roads → Tram track).'
               : stops < 2
                 ? `Place at least two ${mode} stops on ${mode === 'tram' ? 'tram track' : 'roads'} this depot can reach to start a line.`
-                : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''} (another depot may be nearer).`;
+                : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''}${this.graph().hasOneWay ? ' and come back from' : ''} (another depot may be nearer).`;
     }
     return {
       mode,

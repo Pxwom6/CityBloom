@@ -196,15 +196,22 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
   // Buses pick their way round the rush-hour traffic; trams follow the track.
   const route = (a: { seg: number; s: number }, b: { seg: number; s: number }) =>
     tram ? routeBetween(g, sim.net, a, b, speed) : routeBetween(g, sim.net, a, b, speed, (k) => peak[k]!);
+  // (A challenge from before City Life keeps the lines its runs were recorded with.)
+  const asRecorded = !!lifeForbids(sim);
   // Assign stops to depots by drive time.
   const byDepot = new Map<number, { stop: BusStop; t: number }[]>();
   for (const st of stops) {
     let best: { depot: number; t: number } | null = null;
     for (const d of depots) {
-      const legs = route(d.access!, { seg: st.seg, s: st.s });
+      const at = { seg: st.seg, s: st.s };
+      const legs = route(d.access!, at);
       if (!legs) continue;
       const t = legs.reduce((sum, l) => sum + secs(l), 0);
-      if (!best || t < best.t) best = { depot: d.id, t };
+      if (best && t >= best.t) continue;
+      // A stop with no way back from it (one-way streets) is left out, as one with no way to it is: the loop
+      // couldn't be closed, and one such stop ended the whole line.
+      if (g.hasOneWay && !asRecorded && !route(at, d.access!)) continue;
+      best = { depot: d.id, t };
     }
     if (!best) continue;
     const list = byDepot.get(best.depot) ?? [];

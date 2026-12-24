@@ -65,6 +65,7 @@ import { PhotoLens, type PhotoLook } from './photo';
 import { PostPipeline, type PostSettings } from './post';
 import { castNearOnly } from './sunShadow';
 import { DisasterRenderer } from './disasters';
+import { SillyShow, parkingSpot } from './sillyShow';
 import { frameLook, photoWeather, WeatherRenderer, worldLook, type WeatherLook } from './weather';
 import type { ClimateId, Season, WeatherKind } from '../data/climate';
 
@@ -218,6 +219,8 @@ export class GameRenderer {
   /** Helpers hidden for photo mode, and whether each was showing. */
   private hidden: { obj: { visible: boolean }; was: boolean }[] = [];
   readonly disasters: DisasterRenderer;
+  /** The flying saucer and the giant duck. */
+  readonly silly: SillyShow;
   readonly weather: WeatherRenderer;
   /** How much the picture may shake and flash: the disasters, the weather and the bomb all ask it. */
   readonly calm = new Calm();
@@ -342,6 +345,33 @@ export class GameRenderer {
     this.scene.add(battle, supers, atom);
     this.life = new LifeRenderer(world, this.calm, this.weather.uniforms);
     this.scene.add(this.life.group);
+    this.silly = new SillyShow(world, this.calm);
+    this.scene.add(this.silly.group);
+    this.silly.town = {
+      highest: (x, z, r) => {
+        let top = world.ground.h(x, z);
+        for (const id of world.bldHash.queryPoint(x, z, r)) {
+          const b = world.buildings.get(id);
+          if (b) top = Math.max(top, b.y + (this.buildings.heights.get(id) ?? 8));
+        }
+        for (const id of world.civHash.queryPoint(x, z, r)) {
+          const c = world.civics.get(id);
+          if (c) top = Math.max(top, c.y + (this.civics.heights.get(id) ?? 8));
+        }
+        return top;
+      },
+      roof: (id) => {
+        const b = world.buildings.get(id);
+        if (!b) return null;
+        const [c, s] = [Math.cos(buildingYaw(b)), Math.sin(buildingYaw(b))];
+        const p = parkingSpot(this.buildings.model(b), b.w * CELL, b.d * CELL);
+        return { x: b.x + p.x * c + p.z * s, y: b.y + p.y, z: b.z - p.x * s + p.z * c };
+      },
+      model: (id) => {
+        const b = world.buildings.get(id);
+        return b ? this.buildings.model(b) : null;
+      },
+    };
     this.life.festivals.flow = flow;
     this.life.festivals.trees = (id) => {
       const c = world.civics.get(id);
@@ -441,6 +471,7 @@ export class GameRenderer {
       [supers, 'supers'],
       [atom, 'atom'],
       [this.life.group, 'life'],
+      [this.silly.group, 'silly'],
       [this.streetLights.group, 'streetLights'],
       [this.streetProps.group, 'streetProps'],
       [this.routeTint.group, 'routeTint'],
@@ -1038,7 +1069,9 @@ export class GameRenderer {
     this.terrain.update(this.time, !!this.photo, this.renderer.getPixelRatio());
     this.zones.light(l.light);
     // Blacked out by a friend's tower (M37): the city's windows go dark, but for a few candles.
-    const dark = this.world.stats.war?.supers?.blackout ? 0.15 : 1;
+    // (And put out by its mayor, to send a flying saucer away: the street lamps too.)
+    const out = this.silly.lights;
+    const dark = (this.world.stats.war?.supers?.blackout ? 0.15 : 1) * out;
     const view = this.view.from(this.camera);
     this.buildings.update(l.night * dark, this.camera.position, view);
     this.civics.update(this.camera.position, this.buildings.range, false, view);
@@ -1051,7 +1084,7 @@ export class GameRenderer {
     // first at a tick moves them all.
     this.trafficMs = this.trafficMs * 0.9 + (performance.now() - t0) * 0.1;
     this.pedestrians.update(this.world.displayTick, this.controller.current);
-    this.streetLights.update(l.night, this.controller.current.distance);
+    this.streetLights.update(l.night * out, this.controller.current.distance);
     this.transit.update(this.world.displayTick);
     this.railVehicles.update(this.world.displayTick);
     this.vehicleLights.end();
@@ -1100,7 +1133,7 @@ export class GameRenderer {
       windAngle(this.world.options.seed, this.world.displayTick),
     );
     this.life.water.ships = this.ports.sailing;
-    this.life.update({
+    const frame = {
       time: this.time,
       tick: this.world.displayTick,
       camera: this.camera,
@@ -1109,7 +1142,9 @@ export class GameRenderer {
       pxPerMetre,
       look: this.weather.look,
       mapOn,
-    });
+    };
+    this.life.update(frame);
+    this.silly.update(frame);
     // The bomb's flash brightens the whole frame for a moment (M40), and its blast shakes the camera.
     if (this.war) this.renderer.toneMappingExposure *= 1 + 2.4 * this.war.atom.flash;
     this.camera.position.add(this.disasters.shake);

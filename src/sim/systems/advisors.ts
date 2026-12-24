@@ -1,3 +1,4 @@
+import { isSilly } from '../../data/silly';
 import { ROAD_TYPES, isPlayerRoad, isRail } from '../../data/roads';
 import { WINTER } from '../../data/atom';
 import { WEATHER } from '../../data/climate';
@@ -457,7 +458,8 @@ export function advise(sim: Sim): Advice[] {
   for (const d of s.disasters)
     out.push({
       advisor: 'safety',
-      severity: 3,
+      // (A silly one has a card of its own on screen, and is no emergency.)
+      severity: isSilly(d.kind) ? 2 : 3,
       title: TITLES[d.kind],
       text: ADVICE[d.kind],
       at: { x: d.x, z: d.z },

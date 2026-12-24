@@ -36,7 +36,8 @@ import { duckWay, landing, lineLength, nearestWater, stretch, waddle } from './s
  */
 export interface Silly {
   /** One has been seen and is on its way. */
-  coming?: { kind: SillyKind; x: number; z: number; at: number };
+  /** (`wet`: a duck that will come out of the water, not down out of the sky.) */
+  coming?: { kind: SillyKind; x: number; z: number; at: number; wet?: true };
   /** Bread put out for a duck, not eaten yet. */
   bread?: { x: number; z: number }[];
   /** The town has its lights out, since this tick. */
@@ -242,7 +243,7 @@ function onItsWay(sim: Sim, kind: SillyKind, near: Vec2, at: number): void {
   // The duck is seen where it will come ashore, so bread can be put in its way.
   const wet = kind === 'duck' ? nearestWater(sim, near, SILLY.duck.water) : null;
   const { x, z } = wet ?? near;
-  silly.coming = { kind, x: round1(x), z: round1(z), at };
+  silly.coming = { kind, x: round1(x), z: round1(z), at, ...(wet ? { wet: true as const } : {}) };
   silly.last = s.tick;
   sim.disastersChanged();
   sim.events.push({
@@ -374,13 +375,13 @@ function nextAct(sim: Sim, d: Disaster, v: Visit): void {
   else duckNext(sim, d, v);
 }
 
-/** It has gone: over like any other disaster, with a report of its own. */
-function goes(sim: Sim, d: Disaster, info: Record<string, number>): void {
+/** It has gone: over like any other disaster, with a report of its own, about where it left something to see. */
+function goes(sim: Sim, d: Disaster, see: Vec2, info: Record<string, number>): void {
   const silly = sim.state.silly!;
   delete silly.dark;
   delete silly.bread;
   d.end = sim.state.tick;
-  Object.assign((d.report ??= {}), info);
+  Object.assign((d.report ??= {}), info, { x: round1(see.x), z: round1(see.z) });
 }
 
 // ---------------------------------------------------------------- the saucer
@@ -486,7 +487,7 @@ function ufoNext(sim: Sim, d: Disaster, v: Visit): void {
   const wants = (v.wants ??= []);
   const aboard = (v.aboard ??= []);
   if (v.act === 'leave') {
-    return goes(sim, d, {
+    return goes(sim, d, v.field ?? at, {
       taken: d.report?.taken ?? 0,
       painted: d.report?.painted ?? 0,
       circle: v.field ? Math.round(v.field.r) : 0,
@@ -501,10 +502,7 @@ function ufoNext(sim: Sim, d: Disaster, v: Visit): void {
   if (v.act === 'go' && v.now) {
     // Over it now: down comes the beam.
     const here = [at.x, at.z];
-    if (v.now.down) {
-      setDown(sim, d, v.now);
-      return act(sim, v, 'drop', u.drop, here);
-    }
+    if (v.now.down) return act(sim, v, 'drop', u.drop, here);
     if (lift(sim, d, v.now)) return act(sim, v, 'beam', u.beam, here);
     delete v.now;
   } else if (v.act === 'go') {
@@ -514,6 +512,7 @@ function ufoNext(sim: Sim, d: Disaster, v: Visit): void {
     if (['car', 'shed', 'house'].includes(v.now!.what)) aboard.unshift(v.now!);
     delete v.now;
   } else if (v.act === 'drop') {
+    setDown(sim, d, v.now!);
     aboard.shift();
     delete v.now;
   }
@@ -590,7 +589,12 @@ function setDownAt(sim: Sim, l: Loot, d: Disaster): (Vec2 & { id: number }) | nu
   if (l.what === 'car') {
     const roofs = buildingsNear(sim, d.x, d.z, SILLY.ufo.reach).filter((b) => b.state === BState.Active);
     if (!roofs.length) return null;
-    const b = roofs[rng.int(roofs.length)]!;
+    // On the grandest of a handful, where everybody can see it.
+    let b = roofs[rng.int(roofs.length)]!;
+    for (let i = 0; i < 7; i++) {
+      const o = roofs[rng.int(roofs.length)]!;
+      if ((o.density + 1) * o.w * o.d > (b.density + 1) * b.w * b.d) b = o;
+    }
     return { x: b.x, z: b.z, id: b.id };
   }
   // The shed: in the middle of a park, or in the middle of a road.
@@ -753,7 +757,8 @@ function duckNext(sim: Sim, d: Disaster, v: Visit): void {
   const at = sillyAt(v, s.tick);
   if (v.act === 'settle' || v.act === 'up') {
     if (v.act === 'settle') mark(sim, { k: 'duck', x: at.x, z: at.z, a: at.a, r: 17 }, floatMonths);
-    return goes(sim, d, {
+    const egg = v.act === 'up' ? s.silly!.marks.findLast((m) => m.k === 'egg') : undefined;
+    return goes(sim, d, egg ?? at, {
       meals: v.meals ?? 0,
       steps: v.steps ?? 0,
       chute: v.chute ? 1 : 0,
@@ -791,12 +796,15 @@ function duckNext(sim: Sim, d: Disaster, v: Visit): void {
   walkOn(sim, d, at);
 }
 
+/** Which foot comes down at the `n`th step of a walk: 1 or −1 (right or left of its way). */
+export const footOf = (n: number): 1 | -1 => (n % 2 ? 1 : -1);
+
 /** A foot comes down every stride: on whatever is there. */
 function footfall(sim: Sim, d: Disaster, v: Visit): void {
   const t = sim.state.tick - v.from;
   if (t <= 0 || t % SILLY.duck.stride) return;
   v.steps = (v.steps ?? 0) + 1;
-  tread(sim, d, v, sillyAt(v, sim.state.tick), v.steps % 2 ? 1 : -1);
+  tread(sim, d, v, sillyAt(v, sim.state.tick), footOf(t / SILLY.duck.stride));
 }
 
 function tread(sim: Sim, d: Disaster, v: Visit, at: { x: number; z: number; a: number }, side: number): void {

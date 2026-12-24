@@ -3,6 +3,7 @@ import type { PeopleReport } from './people';
 import type { PaperReport } from './paper';
 import type { StickersReport } from './stickers';
 import { festivalsView, waterView, type FestivalsView, type WaterView } from './lifeView';
+import { sillyView, type SillyView } from './sillyView';
 import { cleanTarget, fromBase64 } from './myBuildings';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
 import type { FriendsWarClient } from './friendsWar';
@@ -786,6 +787,8 @@ export interface TestApi {
   ): { id: number; def: string; x: number; z: number }[];
   /** Disasters under way, damaged and flooded roads and craters, as the client sees them. */
   getDisasters(): DisasterData;
+  /** The flying saucer or the giant duck in town: what it is doing, where, what it left, and what is drawn. */
+  getSilly(): SillyView;
   /** What a click at this screen position would select. */
   pickAt(x: number, y: number): { kind: string; id: number } | null;
   /** Change player settings (as the menu does); returns the tilt-shift frame count. */
@@ -1882,6 +1885,7 @@ export function installTestApi(game: Game): TestApi {
     renderSounds,
     pickAt: (x, y) => game.renderer.pick(x, y),
     getDisasters: () => game.world.disasters,
+    getSilly: () => sillyView(game.world, game.renderer.silly.stats),
     setSettings: (patch) => {
       game.updateSettings(patch);
       return game.renderer.tiltShift.frames;
@@ -2478,17 +2482,15 @@ export function installTestApi(game: Game): TestApi {
       });
     },
     getHandDesigns: () =>
-      handmade
-        .list()
-        .map((m) => ({
-          id: m.id,
-          kind: m.kind,
-          def: m.def,
-          w: m.w,
-          d: m.d,
-          triangles: m.counts.file,
-          show: m.show ?? 0,
-        })),
+      handmade.list().map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        def: m.def,
+        w: m.w,
+        d: m.d,
+        triangles: m.counts.file,
+        show: m.show ?? 0,
+      })),
     civicSize: (def) => ({ w: CIVIC.get(def)?.w ?? 0, d: CIVIC.get(def)?.d ?? 0 }),
     loadWarModels: async () => {
       const got = await loadWarModels();

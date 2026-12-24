@@ -750,9 +750,7 @@ export function Toolbar() {
             }}
             tip={{
               title: 'Disasters',
-              lines: [
-                'Set off an earthquake, tornado, flood or meteor strike, or switch random disasters off.',
-              ],
+              lines: ['Set off anything from an earthquake to a giant duck, or switch random disasters off.'],
             }}
           >
             <IconAlert />

@@ -468,7 +468,14 @@ function atWindow(uses: readonly Use[], p: Use, eye: Eye, prefer: number, sill: 
 }
 
 function fromStorey(uses: readonly Use[], given: Use, eye: Eye, prefer: number): Use | null {
-  const walls = wallsFacing(uses, eye, prefer);
+  // Upstairs first, wherever there is one: a wall of its own on top of another, or one of two floors and more.
+  // (Of the walls that look at the player: nothing goes round the back while there is room in front.)
+  const upstairs = (w: OnWall) => {
+    const [nx, nz] = facing(w.turn);
+    return nx * eye[0] + nz * eye[1] > 0.3 && (w.y0 > 2 || storeysOf(w).length > 1);
+  };
+  const faced = wallsFacing(uses, eye, prefer);
+  const walls = [...faced.filter(upstairs), ...faced.filter((w) => !upstairs(w))];
   for (const w of walls) {
     const floors = storeysOf(w);
     const p = setIn(toWall(given, w), {
@@ -483,7 +490,7 @@ function fromStorey(uses: readonly Use[], given: Use, eye: Eye, prefer: number):
     const from = floors.length > 1 ? floors.slice(1) : [Math.max(w.y0 + 0.25, high)];
     for (const y of from)
       for (const u of baysOf(w, box.x1 - box.x0)) {
-        const r = { u0: u + box.x0, u1: u + box.x1, y0: y, y1: y + 1 };
+        const r = { u0: u + box.x0, u1: u + box.x1, y0: y, y1: y + Math.max(1, box.y1) };
         if (hung.some((v) => r.u0 < v.u1 && r.u1 > v.u0 && r.y0 < v.y1 && r.y1 > v.y0)) continue;
         if (!open(uses, w, u, y + 0.5)) continue;
         return hang(p, w, u, y);

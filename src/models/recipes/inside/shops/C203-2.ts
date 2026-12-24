@@ -892,7 +892,7 @@ const room: RoomRecipe = {
     { p: 'in_c203_2_protractor', at: [3.6, 0, -1.9], deg: -18, o: { r: 1.1 } },
     { p: 'in_c203_2_square', wall: ['left', 2.5, 0.12], o: { s: 1.5, skin: 'coral' } },
     { p: 'in_tower_lamp', at: [2.9, 0, 0.1], o: { drop: 0.35, skin: 'tomato', power: 1.9 } },
-    { p: 'in_tower_lamp', at: [-3.9, 0, -2.0], o: { drop: 0.35, skin: 'tomato', power: 1.9 } },
+    { p: 'in_tower_lamp', at: [-2.9, 0, 0.1], o: { drop: 0.35, skin: 'tomato', power: 1.9 } },
     { p: 'in_doormat', at: [0, 0, -3.6], o: { w: 1.4, skin: 'tomato' } },
   ],
 };

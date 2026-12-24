@@ -5,7 +5,6 @@ import {
   ball,
   bend,
   board,
-  box,
   cos,
   dome,
   drum,
@@ -553,7 +552,7 @@ export const bull = piece({
 export const china = piece({
   id: 'in_c123_4_china',
   name: 'Tower of china',
-  shelf: 'goods',
+  shelf: 'show',
   zero: 'middle',
   solid: 'round',
   params: {
@@ -1241,7 +1240,7 @@ export const chandelier = piece({
 export const mosaic = piece({
   id: 'in_c123_4_mosaic',
   name: 'Marble star in the floor',
-  shelf: 'floors',
+  shelf: 'walls',
   zero: 'middle',
   solid: 'none',
   params: {

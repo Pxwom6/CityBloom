@@ -8,7 +8,6 @@ import {
   box,
   cos,
   dome,
-  drum,
   lathe,
   p,
   pipe,

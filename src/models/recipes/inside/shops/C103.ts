@@ -3,7 +3,6 @@ import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
   ball,
-  bend,
   board,
   box,
   cos,

@@ -541,44 +541,47 @@ export const flamingo = piece({
         says: ['Ninety-eight per cent air. The rest is attitude.', 'Pffffft. It’s fine. It does that.'],
       },
       () =>
-        m.move({ k: 'swing', axis: [0, 1, 0], at: [0, 0, 0], by: 0.6, every: 6 }, () => {
-          m.part(
-            'iron',
-            (t) => {
-              for (const s of [-1, 1]) pipe(t, [v(0, 0.1, 0), v(0, -o.low, s * 0.42 * o.s)], 0.007, 3);
-            },
-            { casts: false },
-          );
-          m.at({ at: [0, -o.low, 0], scale: o.s }, () => {
+        m.move(
+          { k: 'swing', axis: [0, 1, 0], at: [0, 0, 0], by: 0.6, every: 6 },
+          () => {
             m.part(
-              'flamingo',
+              'iron',
               (t) => {
-                hoop(t, 0, 0, 0, 0.46, 0.17, 18, 9);
-                pipe(
-                  t,
-                  bend([0, 0.05, -0.5], [0, 0.95, -0.95], [0, 0.72, -0.42], 7),
-                  [0.11, 0.1, 0.09, 0.085, 0.08, 0.08, 0.09],
-                  8,
-                );
-                ball(t, 0, 0.72, -0.44, 0.14, 0.95, 10, 6);
+                for (const s of [-1, 1]) pipe(t, [v(0, 0.1, 0), v(0, -o.low, s * 0.42 * o.s)], 0.007, 3);
               },
-              { gloss: 0.9 },
+              { casts: false },
             );
-            m.part('snow', (t) => pipe(t, [v(0, 0.7, -0.52), v(0, 0.64, -0.66)], [0.075, 0.05], 7), shiny);
-            m.part('ink', (t) => ball(t, 0, 0.6, -0.68, 0.052, 1, 8, 5), shiny);
-            m.at({ at: [0, 0.77, -0.56] }, () => shades(m, 0.34, 'sunflower'));
-            m.part(
-              'icing',
-              (t) => {
-                for (const s of [-1, 1])
-                  for (let i = 0; i < 3; i++)
-                    dome(t, s * 0.52, 0.02 + i * 0.05, 0.1 + i * 0.11, 0.12, 0.09, 8, 3);
-              },
-              { gloss: 0.8 },
-            );
-          });
-        }),
-      false,
+            m.at({ at: [0, -o.low, 0], scale: o.s }, () => {
+              m.part(
+                'flamingo',
+                (t) => {
+                  hoop(t, 0, 0, 0, 0.46, 0.17, 18, 9);
+                  pipe(
+                    t,
+                    bend([0, 0.05, -0.5], [0, 0.95, -0.95], [0, 0.72, -0.42], 7),
+                    [0.11, 0.1, 0.09, 0.085, 0.08, 0.08, 0.09],
+                    8,
+                  );
+                  ball(t, 0, 0.72, -0.44, 0.14, 0.95, 10, 6);
+                },
+                { gloss: 0.9 },
+              );
+              m.part('snow', (t) => pipe(t, [v(0, 0.7, -0.52), v(0, 0.64, -0.66)], [0.075, 0.05], 7), shiny);
+              m.part('ink', (t) => ball(t, 0, 0.6, -0.68, 0.052, 1, 8, 5), shiny);
+              m.at({ at: [0, 0.77, -0.56] }, () => shades(m, 0.34, 'sunflower'));
+              m.part(
+                'icing',
+                (t) => {
+                  for (const s of [-1, 1])
+                    for (let i = 0; i < 3; i++)
+                      dome(t, s * 0.52, 0.02 + i * 0.05, 0.1 + i * 0.11, 0.12, 0.09, 8, 3);
+                },
+                { gloss: 0.8 },
+              );
+            });
+          },
+          false,
+        ),
     );
   },
 });

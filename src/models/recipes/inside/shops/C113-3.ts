@@ -4,7 +4,6 @@ import type { RoomRecipe } from '../../../../inside/recipe';
 import {
   ball,
   bend,
-  board,
   box,
   cos,
   drum,
@@ -18,7 +17,7 @@ import {
   v,
   type V3,
 } from '../../../../inside/shapes';
-import { appears, flat, gores, shiny, someone, squiggle, tagOn, TAU } from './_highstreet';
+import { appears, flat, gores, shiny, someone, squiggle } from './_highstreet';
 
 /** The mansard store: gloves, veils and scent downstairs, and up on the iron balcony a scone, divided fairly. */
 

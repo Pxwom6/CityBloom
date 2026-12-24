@@ -633,7 +633,7 @@ export const skunk = piece({
 export const roses = piece({
   id: 'in_c123_2_roses',
   name: 'Bed of roses',
-  shelf: 'garden',
+  shelf: 'show',
   zero: 'middle',
   params: {
     w: size('Width', 2, 0.8, 5, 0.1),

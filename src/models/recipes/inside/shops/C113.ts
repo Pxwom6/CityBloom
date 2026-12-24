@@ -15,7 +15,7 @@ import {
   star,
   v,
 } from '../../../../inside/shapes';
-import { appears, flat, gores, shiny, someone, TAU } from './_highstreet';
+import { appears, gores, shiny, someone, TAU } from './_highstreet';
 
 /** The popcorn palace. Somebody left the machine on in the spring, and it has been getting deeper ever since. */
 

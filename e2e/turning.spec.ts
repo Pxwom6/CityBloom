@@ -122,3 +122,38 @@ test('the shader turns a point as the game reckons it, and a device makes the tu
   }
   errs.check();
 });
+
+for (const calm of [false, true])
+  test(`in the builder a windmill’s sails ${calm ? 'stand still for a player who asked for less movement' : 'go round'}`, async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const errs = watchErrors(page);
+    await page.emulateMedia({ reducedMotion: calm ? 'reduce' : 'no-preference' });
+    await openGame(page, '&seed=mbphone&preset=river');
+    await settled(page);
+    await page.getByTestId('tool-landmark').click();
+    await page.getByTestId('place-build').click();
+    await page.getByTestId('builder-start-windmill').click();
+    await expect(page.getByTestId('builder-canvas')).toBeVisible();
+    const pieces = await page.evaluate(() => window.__game!.getBuilder()!.recipe.pieces.map((u) => u.p));
+    expect(pieces).toContain('sails');
+    const frames = () => page.evaluate(() => window.__game!.getBuilder()!.view!.frames);
+    // (Once the view has glided to the building.)
+    await page.waitForTimeout(3000);
+    const was = await frames();
+    const look = () => page.getByTestId('builder-canvas').screenshot({ animations: 'disabled' });
+    const before = await look();
+    await page.waitForTimeout(700);
+    const after = await look();
+    const drawn = (await frames()) - was;
+    console.log(`[turning] in the builder, calm ${calm}: ${drawn} pictures`);
+    if (calm) {
+      expect(drawn).toBeLessThan(4);
+      expect(after.equals(before)).toBe(true);
+    } else {
+      expect(drawn).toBeGreaterThan(5);
+      expect(after.equals(before)).toBe(false);
+    }
+    errs.check();
+  });

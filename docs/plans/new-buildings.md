@@ -665,8 +665,8 @@ picture is done; the Mac was never quite quiet, so a per cent either way means n
 
 | | Blocks with something that turns | The page's work | The whole picture |
 | --- | --- | --- | --- |
-| Phone, whole city | 12 of 29 | +0.5 % | +1.3 to 2.0 % |
-| Phone, city | 20 of 59 | +0.5 % | +0.4 % |
+| Phone, whole city | 12 of 29 | +0.5 to 2.0 % (0.02 ms) | +1.4 to 2.0 % |
+| Phone, city | 20 of 59 | 0 to +0.5 % | +0.3 to 0.4 % |
 | Phone, street | 27 of 79 | +0.2 to 1.0 % | +2.1 to 2.6 % (0.06 ms) |
 | High, whole city | 12 of 29 | -1.1 % | +1.3 % |
 | High, city | 55 of 177 | +3.4 % (0.05 ms) | +1.0 % |

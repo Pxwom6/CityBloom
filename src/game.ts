@@ -44,6 +44,7 @@ import { adviceKey } from './client/adviceNotices';
 import { atomEventNotice, ownRaceLine, quietIntel, raceNotice } from './client/atomNotices';
 import { BattleMapState } from './client/battleMapState';
 import type { BackGuard } from './client/backGuard';
+import type { RoomOpening, RoomState } from './ui/inside/stage';
 import { awayCaps, BATTLE_BUSY, BATTLE_TAKEN } from './sim/systems/raids';
 import type { BattleInput, ForceIn } from './sim/battle/types';
 import type { BattleFrame } from './sim/battle/types';
@@ -288,6 +289,8 @@ export type Screen =
   | 'challenge'
   /** Building one of one's own from pieces. */
   | 'builder'
+  /** Inside a building (docs/plans/inside.md). */
+  | 'room'
   /** Send an idea or a building in, my submissions, accepted ideas (M48). */
   | 'submit';
 
@@ -1087,6 +1090,23 @@ export class Game {
     if (this.panel === 'buildings') this.closePanel('buildings');
     if (this.screen !== 'builder') this.openScreen('builder');
     else this.drawNow();
+  }
+
+  /** The door the room screen is behind, and the open room as the tests read it (`getRoom`). */
+  roomOn: RoomOpening | null = null;
+  roomProbe: (() => RoomState) | null = null;
+
+  /** Into a building, by a door of it. The city goes on outside, at its own pace or not at all. */
+  openRoom(on: RoomOpening): void {
+    this.roomOn = on;
+    if (this.screen === 'room') return this.drawNow();
+    const alone = this.mode === 'play' && !this.net && !this.screens.length;
+    this.openScreen('room');
+    if (alone) this.setSpeed(Math.min(1, this.speedBeforeMenu ?? 0));
+  }
+  /** Out onto the street again. */
+  leaveRoom(): void {
+    if (this.screen === 'room') this.closeScreen();
   }
 
   /** My buildings' tab (M47): the player's models, or the Workshop. */
@@ -4003,7 +4023,8 @@ export class Game {
   /** The most frames a second to draw now (0: every one the screen offers), M49. */
   frameLimit(now: number): number {
     // Behind the builder nothing of the city is seen: the graphics chip is the builder's.
-    if (this.screen === 'builder') return BEHIND_FPS;
+    // (Nor in a room: its windows have a view of their own.)
+    if (this.screen === 'builder' || this.screen === 'room') return BEHIND_FPS;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,

@@ -34,11 +34,14 @@ const LIKES: Record<Guest['as'], readonly PlaceFor[]> = {
   visit: ['watch', 'rest', 'play', 'eat', 'shop'],
 };
 
+export const mealtimeAt = (hour: number): boolean =>
+  (hour >= 6.5 && hour < 9) || (hour >= 12 && hour < 13.5) || (hour >= 17.5 && hour < 20);
+
 /** Everybody to a place: the table at mealtimes, their bed at night, behind the counter or before it. */
 export function placeAll(g: RoomGround, guests: readonly Guest[], hour: number, roll: number): InRoom[] {
   const free = new Map(g.places.map((p, i) => [i, p]));
   const out: InRoom[] = [];
-  const mealtime = (hour >= 6.5 && hour < 9) || (hour >= 12 && hour < 13.5) || (hour >= 17.5 && hour < 20);
+  const mealtime = mealtimeAt(hour);
   const spare = spots(g, roll);
   guests.forEach((guest, n) => {
     const p = guest.person;

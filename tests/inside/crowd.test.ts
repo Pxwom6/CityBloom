@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { Crowd, wayTo } from '../../src/inside/crowd';
+import { blocked, floorUnder } from '../../src/inside/ground';
+import { gather } from '../../src/inside/gather';
+import { NOISES } from '../../src/inside/noises';
+import { pretend } from '../../src/inside/pretend';
+import { openSite, type Site } from '../../src/inside/site';
+import { ROOM_SOUNDS } from '../../src/inside/sounds';
+import { step, walkerAt } from '../../src/inside/walk';
+
+/** People and the player on the floor of a room: round the furniture, never through it. */
+
+const rooms = gather(
+  import.meta.glob<Record<string, unknown>>('../../src/models/recipes/inside/*/*.ts', { eager: true }),
+);
+const at = (design: string, hour: number, seed = 3): Site =>
+  pretend({ design, seed, when: { hour, season: 'summer', weather: 'clear' } });
+const open = (design: string, hour: number) => {
+  const site = at(design, hour);
+  return { site, ...openSite(site, rooms.get(design) ?? null) };
+};
+
+describe('the way across a room', () => {
+  it.each(['R001', 'C121', 'firestation', 'I101'])(
+    '%s: from the door to everybody, on the floor',
+    (design) => {
+      const { ground, cast } = open(design, 11);
+      expect(cast.length).toBeGreaterThan(0);
+      for (const p of cast) {
+        const way = wayTo(ground, [ground.start.x, 0, ground.start.z], p.at);
+        expect(way, `${p.key} at ${p.at.join()}`).not.toBeNull();
+        for (const [x, y, z] of way!) {
+          expect(Number.isFinite(x + y + z)).toBe(true);
+          // (A corner cut may graze a chair, never go through the middle of one.)
+          expect(blocked(ground, x, z, y, 0.03), `${design} ${x},${z}`).toBe(false);
+        }
+        const end = way!.at(-1)!;
+        expect(Math.hypot(end[0] - p.at[0], end[2] - p.at[2])).toBeLessThan(1.4);
+      }
+    },
+  );
+});
+
+describe('an evening at home', () => {
+  it('whoever comes home comes in by the door, and at night they are all in bed', () => {
+    const noon = open('R001', 11);
+    const some = noon.site.guests.slice(0, 1);
+    const crowd = new Crowd(
+      noon.ground,
+      noon.cast.filter((c) => c.guest === some[0]),
+    );
+    expect(crowd.shown).toHaveLength(1);
+    crowd.update(noon.site.guests, 16.9, 17, noon.site.roll);
+    expect(crowd.shown).toHaveLength(noon.site.guests.length);
+    const { door } = noon.ground;
+    const fresh = crowd.shown.filter((p) => p.guest !== some[0]);
+    for (const p of fresh) expect(Math.hypot(p.at[0] - door.x, p.at[2] - door.z)).toBeLessThan(0.3);
+    // Half a minute is enough for anybody to be where they are going.
+    for (let k = 0; k < 30 * 30; k++) crowd.step(1 / 30);
+    for (const p of crowd.shown) expect(p.pose).not.toBe('walk');
+
+    const night = at('R001', 23.5);
+    crowd.update(night.guests, 22.9, 23.5, noon.site.roll);
+    for (let k = 0; k < 30 * 30; k++) crowd.step(1 / 30);
+    expect(crowd.shown.length).toBe(night.guests.length);
+    expect(crowd.shown.some((p) => p.pose === 'lie')).toBe(true);
+    // And nobody is where somebody else is.
+    const spots = crowd.shown.map((p) => p.at.map((v) => v.toFixed(2)).join());
+    expect(new Set(spots).size).toBe(spots.length);
+  });
+
+  it('whoever goes, goes out by the door and is gone', () => {
+    const { ground, cast } = open('R001', 11);
+    const crowd = new Crowd(ground, cast);
+    crowd.update([], 7.9, 8, 1);
+    expect(crowd.shown.length).toBe(cast.length);
+    for (let k = 0; k < 30 * 30; k++) crowd.step(1 / 30);
+    expect(crowd.shown).toEqual([]);
+  });
+
+  it('with less motion they are simply there', () => {
+    const { ground, cast, site } = open('R001', 11);
+    const crowd = new Crowd(ground, [], true);
+    crowd.update(site.guests, 16.9, 17, site.roll);
+    expect(crowd.shown.length).toBe(cast.length);
+    for (const p of crowd.shown) expect(p.pose).not.toBe('walk');
+  });
+});
+
+describe('the player', () => {
+  it('stays on the floor and between the walls, wherever they are pushed', () => {
+    for (const design of ['R001', 'R213-2', 'C011-2', 'firestation']) {
+      const { ground } = open(design, 11);
+      const w = walkerAt(ground);
+      let turn = 1;
+      for (let k = 0; k < 4000; k++) {
+        if (k % 40 === 0) turn = (turn * 48271) % 2147483647;
+        const a = (turn % 360) * (Math.PI / 180);
+        step(w, ground, Math.cos(a), Math.sin(a), 1 / 30);
+        for (const wall of ground.walls)
+          expect((w.x - wall.mid[0]) * wall.n[0] + (w.z - wall.mid[1]) * wall.n[1]).toBeGreaterThan(0.1);
+        expect(w.y).toBeGreaterThanOrEqual(floorUnder(ground, w.x, w.z, w.y) - 0.6);
+      }
+      expect(w.far).toBeGreaterThan(20);
+    }
+  });
+});
+
+describe('the sounds of a room', () => {
+  it('there is one for every toy’s', () => {
+    expect(Object.keys(NOISES).sort()).toEqual([...ROOM_SOUNDS].sort());
+  });
+});

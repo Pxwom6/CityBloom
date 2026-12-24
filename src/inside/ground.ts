@@ -73,14 +73,19 @@ export function reach(g: Pick<RoomGround, 'walls' | 'solids' | 'steps' | 'start'
   has(x: number, z: number): boolean;
   spots: [x: number, z: number, y: number][];
 } {
-  const key = (i: number, j: number) => (i + 200) * 1000 + j + 200;
-  const seen = new Map<number, number>();
+  // (Under an upstairs and on it are two places.)
+  const key = (i: number, j: number, y: number) =>
+    ((i + 200) * 1000 + j + 200) * 8 + Math.min(7, Math.round(y / 0.9));
+  const flat = (i: number, j: number) => (i + 200) * 1000 + j + 200;
+  const seen = new Set<number>();
+  const any = new Set<number>();
   const spots: [number, number, number][] = [];
   const q: [number, number, number][] = [[Math.round(g.start.x / CELL), Math.round(g.start.z / CELL), 0]];
-  seen.set(key(q[0]![0], q[0]![1]), 0);
+  seen.add(key(q[0]![0], q[0]![1], 0));
   while (q.length) {
     const [i, j, y] = q.shift()!;
     spots.push([i * CELL, j * CELL, y]);
+    any.add(flat(i, j));
     for (const [a, b] of [
       [1, 0],
       [-1, 0],
@@ -88,14 +93,14 @@ export function reach(g: Pick<RoomGround, 'walls' | 'solids' | 'steps' | 'start'
       [0, -1],
     ] as const) {
       const [x, z] = [(i + a) * CELL, (j + b) * CELL];
-      if (seen.has(key(i + a, j + b))) continue;
       const h = floorUnder(g, x, z, y);
+      if (seen.has(key(i + a, j + b, h))) continue;
       if (blocked(g, x, z, h, WALKER.r - 0.03)) continue;
-      seen.set(key(i + a, j + b), h);
+      seen.add(key(i + a, j + b, h));
       q.push([i + a, j + b, h]);
     }
   }
-  return { has: (x, z) => seen.has(key(Math.round(x / CELL), Math.round(z / CELL))), spots };
+  return { has: (x, z) => any.has(flat(Math.round(x / CELL), Math.round(z / CELL))), spots };
 }
 
 export function groundOf(room: Built): RoomGround {

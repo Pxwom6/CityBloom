@@ -89,6 +89,11 @@ export function checkRoom(id: string, own: unknown): RoomReport {
           say(`${name(p.of)} and ${name(q.of)} stand ${by.toFixed(2)} m in one another`);
       }
 
+    // The doormat is at the door. (On the front wall, `along` is towards +x: it is easily turned round.)
+    for (const u of s.recipe.pieces)
+      if ('p' in u && u.p === 'in_doormat' && u.at && Math.hypot(u.at[0] - g.door.x, u.at[2] - g.door.z) > 1)
+        say(`the doormat isn't at the door, which is at x ${g.door.x.toFixed(1)}`);
+
     // The way in, and to everything.
     if (blocked(g, g.start.x, g.start.z, 0)) say('the door is blocked');
     const { spots } = reach(g);

@@ -301,6 +301,7 @@ describe('a ferry pier in hand', () => {
   it('says where its boats would go, and which roads they would join to the highway', () => {
     expect(givesHere({ info: {} })).toBe('');
     expect(givesHere({ info: { joins: 0 } })).toMatch(/build a second/);
+    expect(givesHere({ info: { joins: 0, far: true } }, true)).toMatch(/too far for a ferry/);
     expect(givesHere({ info: { joins: 1 } })).toMatch(/same water as another pier/);
     expect(givesHere({ info: { joins: 1, opens: 'here' } }, true)).toMatch(/homes can grow here/);
     expect(givesHere({ info: { joins: 1, opens: 'there' } })).toMatch(/across the water to the highway/);

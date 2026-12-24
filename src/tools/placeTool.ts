@@ -23,6 +23,7 @@ export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): str
     const opens = res.info?.opens as 'here' | 'there' | undefined;
     if (opens === 'here') return ' · boats will join this road to the highway: homes can grow here';
     if (opens === 'there') return ' · boats will join the roads across the water to the highway';
+    if (res.info?.far) return ' · too far for a ferry from the other piers: build one on the way first';
     if (joins && cutOff) return ' · no pier on this water has a road to the highway yet';
     return joins
       ? ' · on the same water as another pier'

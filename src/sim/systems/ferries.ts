@@ -1,5 +1,5 @@
 import { FERRY } from '../../data/waterLife';
-import { HEIGHT_RES, HEIGHT_STEP, SHORE_HEIGHT } from '../../data/world';
+import { HEIGHT_RES, HEIGHT_STEP } from '../../data/world';
 import { DMath } from '../dmath';
 import type { Vec2 } from '../geom';
 import type { Sim } from '../sim';
@@ -82,6 +82,8 @@ const STEP = Int32Array.from([0, 40, 26, 18, 13, 11, 10, 10]);
 const SLANT = STEP.map((c) => Math.round((c * 7) / 5));
 /** One sample's step in open water, the unit distances are read back in. */
 const OPEN = STEP[CLEAR + 1]!;
+/** The longest a way between two piers may be: `FERRY.maxLeg` of open water. */
+const LIMIT = Math.round((FERRY.maxLeg / HEIGHT_STEP) * OPEN);
 /** Costs are whole numbers under `BUCKETS`, so the queue is a ring of buckets. */
 const BUCKETS = 512;
 
@@ -284,7 +286,7 @@ const RUN = 9;
 /** One step, in the order they are looked at: west, east, north, south, then the corners between them. */
 const STEPS = [-1, 1, -N, N, -N - 1, -N + 1, N - 1, N + 1] as const;
 /** The samples waiting at each cost: a chain through `next` and `prev` from its `head`. */
-const head = new Int32Array(Math.round((FERRY.maxLeg / HEIGHT_STEP) * OPEN) + BUCKETS + 1).fill(-1);
+const head = new Int32Array(LIMIT + BUCKETS + 1).fill(-1);
 const next = new Int32Array(SIZE);
 const prev = new Int32Array(SIZE);
 /** Samples a straight run goes at most: its cost stays inside `BUCKETS` of where it set off. */
@@ -710,7 +712,6 @@ function findWays(sim: Sim, piers: { civic: Civic; landing: Vec2 }[], sea: Sea):
     if (s) stands.push(s);
   }
   const n = stands.length;
-  const limit = Math.round((FERRY.maxLeg / HEIGHT_STEP) * OPEN);
   // From each pier to every later one: how far.
   const far = new Float64Array(n * n).fill(Infinity);
   const spans = draw(sea, stands);
@@ -719,7 +720,7 @@ function findWays(sim: Sim, piers: { civic: Civic; landing: Vec2 }[], sea: Sea):
       spans,
       stands[a]!.node,
       stands.slice(a + 1).map((s) => s.node),
-      limit,
+      LIMIT,
     );
     for (let b = a + 1; b < n; b++) {
       const c = cost[stands[b]!.node]!;
@@ -729,8 +730,8 @@ function findWays(sim: Sim, piers: { civic: Civic; landing: Vec2 }[], sea: Sea):
   /** The samples passed from one pier to another: found for the pairs a line goes between, from the first of the two. */
   const passed = (a: number, b: number): number[] | null => {
     const [p, q] = [stands[Math.min(a, b)]!.node, stands[Math.max(a, b)]!.node];
-    spread(spans, p, [q], limit);
-    const w = trace(spans, p, q, limit);
+    spread(spans, p, [q], LIMIT);
+    const w = trace(spans, p, q, LIMIT);
     return w && a > b ? w.reverse() : w;
   };
   const out: FerryWay[] = [];
@@ -883,72 +884,79 @@ export function ferryTrouble(sim: Sim, c: Civic): string | null {
   const others = ferryPiers(sim).filter((p) => p.civic.id !== c.id);
   if (!others.length) return 'It needs somewhere to go: build a second pier across the water.';
   if (!pierLanding(sim, c)) return 'The water in front of it is too shallow for a boat.';
+  if (pierReach(sim, c, c.id)?.far.length)
+    return 'The other piers on this water are too far away for a ferry: build one on the way.';
   return 'No other pier can be reached from here: land, shallows or a low bridge is in the way.';
 }
 
 /**
  * Would a pier here join others, and how many? Told while it is being placed. `opens`: its boats would be what
- * joins roads to the highway, the one it faces itself (`here`) or one that another pier faces (`there`).
+ * joins roads to the highway, the one it faces itself (`here`) or one that another pier faces (`there`). `far`:
+ * there are others on this water, and all of them further than boats go.
  */
 export function pierWouldJoin(
   sim: Sim,
   site: Site,
   road: number | null,
   moving?: number,
-): { joins: number; opens?: 'here' | 'there' } {
-  const landing = pierLanding(sim, site);
-  const piers = ferryPiers(sim).filter((p) => p.civic.id !== moving);
-  if (!landing || !piers.length) return { joins: 0 };
-  const water = sameWater(sim, landing);
+): { joins: number; opens?: 'here' | 'there'; far?: true } {
+  const reach = pierReach(sim, site, moving);
+  if (!reach) return { joins: 0 };
+  const joins = reach.near.length;
+  if (!joins) return reach.far.length ? { joins, far: true } : { joins };
   const linked = (seg: number | null | undefined) => seg != null && sim.isSegmentConnected(seg);
-  let joins = 0;
-  let there = false;
-  let apart = false;
-  for (const p of piers) {
-    if (!water[nodeAt(p.landing.x, p.landing.z)]) continue;
-    joins++;
-    if (linked(p.civic.access?.seg)) there = true;
-    else apart = true;
-  }
+  const there = reach.near.some((c) => linked(c.access?.seg));
+  const apart = reach.near.some((c) => !linked(c.access?.seg));
   if (linked(road)) return apart ? { joins, opens: 'there' } : { joins };
   return there ? { joins, opens: 'here' } : { joins };
 }
 
-const flood = new WeakMap<Sim, { edits: number; at: number; water: Uint8Array }>();
-
-/** The samples of deep water joined to a point's (bridges aside): kept while the ghost stays on one water. */
-function sameWater(sim: Sim, p: Vec2): Uint8Array {
-  const start = nodeAt(p.x, p.z);
-  const had = flood.get(sim);
-  if (had && had.edits === sim.terrainEdits && had.water[start]) return had.water;
-  const h = sim.terrain.heights;
-  const water = new Uint8Array(SIZE);
-  const list: number[] = [];
-  // (The landing lies between samples: any of those round it will do.)
-  const i0 = Math.max(0, Math.min(N - 1, Math.floor(p.x / HEIGHT_STEP)));
-  const j0 = Math.max(0, Math.min(N - 1, Math.floor(p.z / HEIGHT_STEP)));
-  const add = (i: number, j: number) => {
-    if (i < 0 || j < 0 || i >= N || j >= N) return;
-    const n = j * N + i;
-    if (water[n] || h[n]! > SHORE_HEIGHT - 0.5) return;
-    water[n] = 1;
-    if (h[n]! <= FERRY.depth) list.push(n);
-  };
-  for (const [i, j] of [
-    [i0, j0],
-    [i0 + 1, j0],
-    [i0, j0 + 1],
-    [i0 + 1, j0 + 1],
-  ] as const)
-    add(i, j);
-  for (let k = 0; k < list.length; k++) {
-    const i = list[k]! % N;
-    const j = (list[k]! - i) / N;
-    add(i - 1, j);
-    add(i + 1, j);
-    add(i, j - 1);
-    add(i, j + 1);
+/**
+ * The piers boats from one at `site` would sail to (`near`), by the search their lines are found with, and those
+ * on the same water that are too far for one (`far`); null where no boat could lie. `id`: the pier that stands
+ * there, or is being moved there, which isn't one of the others.
+ */
+function pierReach(sim: Sim, site: Site, id?: number): { near: Civic[]; far: Civic[] } | null {
+  const landing = pierLanding(sim, site);
+  if (!landing) return null;
+  const others = ferryPiers(sim).filter((p) => p.civic.id !== id);
+  if (!others.length) return { near: [], far: [] };
+  const here = { ...site, id: id ?? -1 } as Civic;
+  const sea = survey(sim, [...inTheWater(sim).filter((c) => c.id !== id), here], bridges(sim));
+  const from = standOf(sim, sea.clear, here, landing);
+  if (!from) return { near: [], far: [] };
+  const stands: Stand[] = [];
+  for (const p of others) {
+    const s = standOf(sim, sea.clear, p.civic, p.landing);
+    if (s) stands.push(s);
   }
-  flood.set(sim, { edits: sim.terrainEdits, at: start, water });
+  const spans = draw(sea, [from, ...stands]);
+  spread(
+    spans,
+    from.node,
+    stands.map((s) => s.node),
+    LIMIT,
+  );
+  const near = stands.filter((s) => cost[s.node]! < FAR).map((s) => s.civic);
+  if (near.length) return { near, far: [] };
+  const water = sameWater(sea, spans, from.node);
+  return { near, far: stands.filter((s) => water[s.node]).map((s) => s.civic) };
+}
+
+/** Every sample a boat could get to from `start`, however long it took. */
+function sameWater(sea: Sea, spans: readonly Span[], start: number): Uint8Array {
+  const water = new Uint8Array(SIZE);
+  const list = [start];
+  water[start] = 1;
+  const add = (n: number) => {
+    if (water[n] || !sea.clear[n]) return;
+    water[n] = 1;
+    list.push(n);
+  };
+  for (let k = 0; k < list.length; k++) {
+    const n = list[k]!;
+    for (const d of [-1, 1, -N, N]) add(n + d);
+    for (const s of spans) if (s.from === n) add(s.to);
+  }
   return water;
 }

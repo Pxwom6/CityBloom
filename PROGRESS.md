@@ -97,13 +97,14 @@ protocol 11, so everybody in a shared city needs this version.
   a still scene
 
 **Tests** (the round on c3f6c25b; what came after it has tests of its own, which pass on ab9caa03):
-- Types and lint clean. Unit: 7,611 tests; 7,610 pass on the iMac, and the last, `tests/war/m36Golden`, ran into its time
-  limit there and passes alone on the MacBook.
-- Cross-browser: Chromium, WebKit and Firefox pass on GitHub.
+- Types and lint clean. Unit, 7,618 tests on ac419151: 7,589 pass on the iMac with five suites on it at once, and 28 ran into
+  their time limits there; the 19 files they are in pass on the MacBook on ab9caa03 (826 tests).
+- Cross-browser: Chromium, WebKit and Firefox pass on GitHub, on 4301d28e.
 - Browser, 124 sets: on the GPU 123 pass, all but `m15-publish`, which is made for a page without one and passes there.
 - Browser, in software: 94 of 124 pass on the iMac Pro, an old and busy Intel Mac, where a page draws a frame a second or
-  less. 17 of the other 30 were tried again in software on the MacBook: 15 pass now (paints
-  and turning once their waits were made fair to a page without a chip), and two fail the same way on `main`: the challenge's
+  less. 17 of the other 30 were tried again in software on the MacBook: 14 pass now (turning
+  once it was made fair to a page without a chip), five of the six tests in `paints` do and the last is still to be
+  finished on a quiet Mac, and two fail the same way on `main`: the challenge's
   Monday roll-over (`m44-challenge`) and a building picked up by a double tap, sideways (`owner-phone`). The other 13, twelve
   of them for two players or more and `fix-layout`, were not tried again in software.
 - Playthroughs on 2e1688ae, on the GPU: City Life's first part (`life-finale`) and all three of phase 5's (`phase5-finale`) pass.

@@ -5,8 +5,10 @@
  * room). Every model is checked in a worker before it is kept, wherever it came from.
  */
 import type { BakedModel } from '../models/baked';
-import { CUSTOM, type CustomProblem, type CustomTarget } from '../models/customCheck';
+import { BUILD_ID } from '../config';
+import { CUSTOM, targetId, type CustomProblem, type CustomTarget } from '../models/customCheck';
 import { CIVIC, LOOK_HASH } from '../data/civic';
+import { makeOwn } from './makeOwn';
 import { checkModelFile, modelHash } from './modelCheck';
 import { cleanCityName } from '../../relay/protocol';
 import { KeptDb, inStore } from './idb';
@@ -19,8 +21,14 @@ export interface StoredModel {
   size: { w: number; d: number };
   /** Triangles it draws: what else it fits within budget (`fitsTarget`). */
   tris: number;
+  /** Its file; for one made in the builder, its recipe's text. */
   bytes: Uint8Array;
   baked: BakedModel;
+  /**
+   * Made in the builder: `bytes` are its recipe, and this the version of the game that made `baked` of it (the
+   * kit may make another's a little differently, so a newer version makes it again).
+   */
+  kit?: string;
   /** Imported by this player (shown in My Buildings); otherwise a friend's. */
   mine: boolean;
   added: number;
@@ -31,7 +39,10 @@ export interface SavedModel {
   hash: string;
   name: string;
   target: CustomTarget;
-  glb: string;
+  /** The file, as base64; */
+  glb?: string;
+  /** or, made in the builder, its recipe's text: a few kilobytes, and no name of the player's with it. */
+  recipe?: string;
 }
 
 /**
@@ -43,9 +54,14 @@ export const REGION_MODEL_CHARS = 3_000_000;
 /**
  * Friends' models kept on this device (M46): at most this many and this many bytes; past either, the
  * ones added longest ago go first (never one the open city wears). A save's models are checked for at
- * most `adoptMs` in all.
+ * most `adoptMs` in all. `worn`: with so many different ones of friends' standing in the open city, no more are asked
+ * for: a building from the builder is a few letters to send and near a megabyte to draw, so a page that made up
+ * hundreds would fill every phone in the room.
  */
-export const FRIENDS_KEPT = { count: 48, bytes: 24 * 1_048_576, adoptMs: 60_000 } as const;
+export const FRIENDS_KEPT = { count: 48, bytes: 24 * 1_048_576, adoptMs: 60_000, worn: 120 } as const;
+
+/** What a save brought that isn't here: at most so many letters of it are held on to, to be saved again. */
+const BROUGHT_CHARS = 8_000_000;
 
 export type AddResult =
   | { ok: true; model: StoredModel; existed: boolean }
@@ -68,6 +84,12 @@ export function cleanTarget(raw: unknown): CustomTarget | null {
     return { kind: 'look', def: t.def };
   return null;
 }
+
+/** The recipe of a building from the builder. */
+export const textOf = (m: Pick<StoredModel, 'bytes'>): string => new TextDecoder().decode(m.bytes);
+
+/** Longer than any recipe the builder makes (300 pieces are some 40,000 letters). */
+export const WORK_CHARS = 120_000;
 
 export function toBase64(bytes: Uint8Array): string {
   let s = '';
@@ -115,6 +137,11 @@ export class MyBuildings {
   private readonly kept = new KeptDb('citybloom-buildings', (db) => {
     db.createObjectStore('models', { keyPath: 'hash' });
   });
+  /**
+   * What the open city's save brought and this device hasn't got: not made yet (a city is often put away moments
+   * after it is opened), or not to be made here (by a newer version of the game). The city keeps it all the same.
+   */
+  private brought = new Map<string, SavedModel>();
   /** Called when a model is added, renamed or removed (the renderer draws again). */
   onChange: (() => void) | null = null;
   /** The models the open city wears (never let go to make room). */
@@ -123,6 +150,7 @@ export class MyBuildings {
 
   constructor() {
     this.ready = this.loadAll().catch(() => undefined);
+    void this.ready.then(() => this.renew()).catch(() => undefined);
   }
 
   private async loadAll(): Promise<void> {
@@ -133,11 +161,72 @@ export class MyBuildings {
     this.onChange?.();
   }
 
+  /**
+   * Buildings from the builder that an older game made: made again, one at a time, behind everything else. (Nobody
+   * waits for it: what is on the shelf can be placed, and a city's own models fetched, as it was made before.)
+   */
+  private async renew(): Promise<void> {
+    for (const m of [...this.models.values()])
+      if (m.kit !== undefined && m.kit !== BUILD_ID) await this.again(m);
+  }
+
+  private async again(m: StoredModel): Promise<void> {
+    const r = await makeOwn(textOf(m), m.target);
+    // (One the kit can no longer make keeps what it was made into.)
+    const now = this.models.get(m.hash);
+    if (!now) return;
+    const made = 'why' in r ? {} : { baked: r.baked, size: r.size, tris: r.tris };
+    await this.put({ ...now, kit: BUILD_ID, ...made });
+  }
+
+  /**
+   * A building from the builder: made of its recipe's text and kept under the text's own hash. `null` when it
+   * can't be made. With no name for it (a friend's building: what its maker calls it stays with them), it is called
+   * what it is, in the game's own words.
+   */
+  async addRecipe(
+    text: string,
+    name: string,
+    target: CustomTarget,
+    mine = true,
+  ): Promise<StoredModel | null> {
+    const bytes = new TextEncoder().encode(text);
+    const hash = await modelHash(bytes);
+    const had = this.models.get(hash);
+    if (had && (had.mine || !mine)) {
+      const called = name ? cleanModelName(name) : had.name;
+      if (mine && (had.name !== called || targetId(had.target) !== targetId(target)))
+        await this.put({ ...had, name: called, target });
+      return this.models.get(hash)!;
+    }
+    const r = await makeOwn(text, target, !mine);
+    if ('why' in r) {
+      console.warn(`A building of the builder’s wasn’t made: ${r.why}`);
+      return null;
+    }
+    const model: StoredModel = {
+      hash,
+      name: cleanModelName(name || r.name),
+      target,
+      size: r.size,
+      tris: r.tris,
+      bytes,
+      baked: r.baked,
+      kit: BUILD_ID,
+      mine: mine || !!had?.mine,
+      added: Date.now(),
+    };
+    await this.put(model);
+    if (!model.mine) await this.trimFriends();
+    return model;
+  }
+
   /** A model couldn't be put away (the device is full, say): it is here only until the page closes. */
   onUnkept: ((m: StoredModel, why: unknown) => void) | null = null;
 
   private async put(m: StoredModel): Promise<void> {
     this.models.set(m.hash, m);
+    this.brought.delete(m.hash);
     // (It is drawn and used all the same: a city's other models were left out when one couldn't be kept.)
     await this.kept
       .use((db) => inStore(db, 'models', 'readwrite', (s) => s.put(m)))
@@ -145,7 +234,7 @@ export class MyBuildings {
     this.onChange?.();
   }
 
-  /** The player's own models, newest first. */
+  /** The player's own models, newest first: files brought in, and buildings from the builder. */
   list(): StoredModel[] {
     return [...this.models.values()].filter((m) => m.mine).sort((a, b) => b.added - a.added);
   }
@@ -229,7 +318,8 @@ export class MyBuildings {
 
   /**
    * The models a city's buildings wear, as its save carries them; with `maxChars`, only as many as fit
-   * in that much base64 (smallest first: a region's copy of the city must stay within its cap).
+   * in that much base64 (smallest first, so buildings from the builder before any file: a region's copy of the
+   * city must stay within its cap).
    */
   forSave(hashes: Iterable<string>, maxChars = Infinity): SavedModel[] {
     const out: SavedModel[] = [];
@@ -239,20 +329,63 @@ export class MyBuildings {
       .sort((a, b) => a.bytes.length - b.bytes.length);
     let chars = 0;
     for (const m of list) {
+      if (m.kit !== undefined) {
+        if (chars + m.bytes.length > maxChars) break;
+        chars += m.bytes.length;
+        out.push({ hash: m.hash, name: '', target: m.target, recipe: textOf(m) });
+        continue;
+      }
       const glb = toBase64(m.bytes);
       if (chars + glb.length > maxChars) break;
       chars += glb.length;
       out.push({ hash: m.hash, name: m.name, target: m.target, glb });
     }
+    // (A region's copy is for others to look at: only what was made here goes into that.)
+    if (maxChars === Infinity)
+      for (const h of new Set(hashes)) {
+        const b = this.models.has(h) ? undefined : this.brought.get(h);
+        if (b) out.push(b);
+      }
     return out;
+  }
+
+  /** Hold on to what a save brought, until it is here. */
+  private hold(list: readonly unknown[]): void {
+    let chars = 0;
+    for (const raw of list as Partial<SavedModel>[]) {
+      const target = cleanTarget(raw?.target);
+      if (!target || typeof raw.hash !== 'string' || !LOOK_HASH.test(raw.hash)) continue;
+      const one: SavedModel = { hash: raw.hash, name: raw.name ? cleanModelName(raw.name) : '', target };
+      if (typeof raw.recipe === 'string' && raw.recipe.length <= WORK_CHARS) one.recipe = raw.recipe;
+      else if (typeof raw.glb === 'string' && raw.glb.length <= (CUSTOM.maxBytes * 4) / 3 + 8)
+        one.glb = raw.glb;
+      else continue;
+      chars += (one.recipe ?? one.glb)!.length;
+      if (chars > BROUGHT_CHARS) return;
+      if (!this.models.has(raw.hash)) this.brought.set(raw.hash, one);
+    }
+  }
+
+  /**
+   * A building of a friend's, from the builder: its text as it came with a city or through a room. It must be what
+   * its hash names, and a building and nothing else; then it is made here, by this page's own kit.
+   */
+  async take(hash: string, recipe: string, target: CustomTarget): Promise<StoredModel | null> {
+    if (recipe.length > WORK_CHARS) return null;
+    if ((await modelHash(new TextEncoder().encode(recipe))) !== hash) return null;
+    return this.addRecipe(recipe, '', target, false);
   }
 
   /**
    * Models that came with a city or through a room: each checked as any is, kept as a friend's unless
-   * it's already here. Resolves with how many were taken in.
+   * it's already here. Resolves with how many were taken in. (Call it as the city opens, not once the device's own
+   * are read: until each is here, a save made meanwhile takes it from what was brought.)
    */
   async adopt(list: unknown): Promise<number> {
     if (!Array.isArray(list)) return 0;
+    this.hold(list);
+    await this.ready;
+    for (const h of this.brought.keys()) if (this.models.has(h)) this.brought.delete(h);
     let n = 0;
     const start = Date.now();
     for (const raw of list.slice(0, 64) as Partial<SavedModel>[]) {
@@ -260,6 +393,13 @@ export class MyBuildings {
       if (Date.now() - start > FRIENDS_KEPT.adoptMs) break;
       if (typeof raw?.hash !== 'string' || !LOOK_HASH.test(raw.hash) || this.models.has(raw.hash)) continue;
       const target = cleanTarget(raw.target);
+      if (target && typeof raw.recipe === 'string') {
+        // (Not what its hash names: it is nobody's building, and isn't handed on.)
+        const right = (await modelHash(new TextEncoder().encode(raw.recipe))) === raw.hash;
+        if (!right) this.brought.delete(raw.hash);
+        else if (await this.take(raw.hash, raw.recipe, target)) n++;
+        continue;
+      }
       if (!target || typeof raw.glb !== 'string' || raw.glb.length > (CUSTOM.maxBytes * 4) / 3 + 8) continue;
       let bytes: Uint8Array;
       try {
@@ -268,7 +408,10 @@ export class MyBuildings {
         continue;
       }
       // The bytes must be the model the hash names.
-      if ((await modelHash(bytes)) !== raw.hash) continue;
+      if ((await modelHash(bytes)) !== raw.hash) {
+        this.brought.delete(raw.hash);
+        continue;
+      }
       const r = await this.add(bytes, cleanModelName(raw.name), target, false);
       if (r.ok) n++;
     }

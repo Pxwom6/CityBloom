@@ -746,7 +746,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
     cost: 4_000,
     upkeep: 60,
     military: { jobs: 2, power: 3, shelters: 400, safety: { radius: 140, value: 0.03 } },
-    blurb: 'A grassy mound with a heavy door: residents nearby wait out a raid here, and sleep easier.',
+    blurb: 'A burrow under a giant toadstool: residents nearby wait out a raid here, and sleep easier.',
     unlockPopulation: 2_000,
     model: 'shelter',
   },
@@ -766,7 +766,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
       defends: { against: ['land'], strength: 3, range: 120 },
       safety: { radius: 100, value: 0.01 },
     },
-    blurb: 'A squat concrete strongpoint in an earth bank: it holds off ground forces on its own.',
+    blurb: 'A stubborn tortoise in a helmet, dug in: it holds off ground forces on its own.',
     unlockPopulation: 2_000,
     model: 'bunker',
   },
@@ -823,7 +823,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
       defends: { against: ['air'], strength: 5, range: 320 },
       safety: { radius: 160, value: 0.012 },
     },
-    blurb: 'A twin gun in a ring of sandbags: shoots at planes, helicopters and drones overhead.',
+    blurb: 'Two pop guns on a toy drum: they shoot at planes, helicopters and drones overhead.',
     unlockPopulation: 5_000,
     model: 'antiair',
   },
@@ -846,7 +846,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
       safety: { radius: 140, value: 0.01 },
     },
     blurb:
-      'A big gun on the shore, facing out to sea: keeps warships away. Stands with its back to the water.',
+      'A giant pop gun on the shore, facing out to sea: keeps warships away. Stands with its back to the water.',
     unlockPopulation: 5_000,
     model: 'coastalgun',
   },
@@ -969,7 +969,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
     requires: 'militaryhq',
     military: { jobs: 30, power: 20, agency: { agents: 2 } },
     blurb:
-      'The dullest office in town, with a ramp down to a garage nobody uses. Agents look round rivals’ towns, sabotage them or steal their research, and catch their spies.',
+      'An ordinary shop, as anybody can see from its hat and moustache. Agents look round rivals’ towns, sabotage them or steal their research, and catch their spies.',
     unlockPopulation: 5_000,
     model: 'spyagency',
   },
@@ -992,7 +992,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
       safety: { radius: 160, value: 0.012 },
     },
     blurb:
-      'Racks of little rockets that knock shells and bombs out of the air before they land on the city’s buildings, and shoot at aircraft.',
+      'Rockets like giant fireworks that knock shells and bombs out of the air before they land on the city’s buildings, and shoot at aircraft.',
     unlockPopulation: 10_000,
     model: 'interceptor',
   },
@@ -1013,7 +1013,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
       safety: { radius: 300, value: 0.02 },
     },
     blurb:
-      'A humming coil under a glass globe: in a battle, buildings within 300 m stand twice as much. Hungry for power.',
+      'A giant bubble blower: in a battle, buildings within 300 m stand twice as much. Hungry for power.',
     unlockPopulation: 10_000,
     model: 'shieldgen',
   },
@@ -1030,7 +1030,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
     requires: 'militaryhq',
     military: { jobs: 60, power: 600, superweapon: 'dome' },
     blurb:
-      'A spire that raises a shield over the whole city: it soaks one battle’s blows, then is down for ten months while it charges.',
+      'A giant umbrella that raises a shield over the whole city: it soaks one battle’s blows, then is down for ten months while it charges.',
     unlockPopulation: 20_000,
     model: 'domeshield',
     project: {
@@ -1057,7 +1057,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
     military: { jobs: 50, power: 500, superweapon: 'tower' },
     landValue: { radius: 160, value: -0.05 },
     blurb:
-      'A lattice tower crowned with dishes: aimed at a rival, it cuts its power, radar and maps for twelve hours, then charges for ten months.',
+      'A sleepy tower in a nightcap, with dishes for ears: aimed at a rival, it cuts its power, radar and maps for twelve hours, then charges for ten months.',
     unlockPopulation: 20_000,
     model: 'blackouttower',
     project: {
@@ -1083,7 +1083,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
     requires: 'militaryhq',
     military: { jobs: 60, power: 800, superweapon: 'gate', noise: { level: 0.5, reach: 120 } },
     blurb:
-      'A great ring on a platform: a force that steps through arrives anywhere in the region within the hour. It charges for five months after.',
+      'A conjuror’s giant hoop: a force that steps through arrives anywhere in the region within the hour. It charges for five months after.',
     unlockPopulation: 20_000,
     model: 'expressgate',
     project: {
@@ -1113,7 +1113,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
     military: { jobs: 120, power: 1_500, atom: 'plant' },
     landValue: { radius: 200, value: -0.08 },
     blurb:
-      'Two long halls, rows of round vents and a tall striped stack, walled in and guarded: it turns a nuclear plant’s power into fuel for the atom bomb, slowly, and the whole region can see it.',
+      'Three giant spinning tops, walled in and guarded: it turns a nuclear plant’s power into fuel for the atom bomb, slowly, and the whole region can see it.',
     unlockPopulation: 40_000,
     model: 'enrichment',
     project: {
@@ -1143,7 +1143,7 @@ export const MILITARY_DEFS: (CivicDef & { military: MilitaryInfo })[] = [
     refundShare: 0,
     military: { jobs: 80, power: 500, atom: 'silo' },
     blurb:
-      'A grassy hill with a huge round hatch in two sliding halves: where the atom bomb is built, kept and launched from.',
+      'A grassy hill with a giant sunflower for a lid: where the atom bomb is built, kept and launched from.',
     unlockPopulation: 40_000,
     model: 'atomsilo',
     project: {

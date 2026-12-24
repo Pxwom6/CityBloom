@@ -6,7 +6,10 @@ import { assets } from './assets/registry';
 import type { ModelData } from './assets/builder';
 import type { BakedModel } from '../models/baked';
 import { buildingYaw } from './buildings';
-import { LodChunks, type ChunkItem, type LodMaterials, type LodRange } from './lodChunks';
+import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
+import type { Dept } from '../data/economy';
+import { TICKS_PER_HOUR } from '../sim/time';
+import { civicRuns, Surroundings } from './running';
 
 /** Civic buildings are merged per chunk of this many metres: drawn at every distance, near, far, skyline. */
 const CHUNKS: [number, number, number, number] = [512, 128, 128, 512];
@@ -23,6 +26,14 @@ export class CivicRenderer {
   readonly chunks: LodChunks;
   /** What each civic's model depends on; unchanged means no rebuild. */
   private looks = new Map<number, string>();
+  /** The first of its rows in the table of what turns, for each with something that does. */
+  private rows = new Map<number, number>();
+  /** Those of them with more on them than a flag, which flies whatever happens: asked every hour if they still run. */
+  private machines = new Set<number>();
+  private around: Surroundings;
+  private asked = NaN;
+  /** Those whose model isn't whole yet (`ModelData.waiting`). */
+  private waiting = new Set<number>();
   /**
    * A player's own model by its hash (M46), or null: not on this device yet, or a friend's with
    * friends' buildings hidden. Set by the game.
@@ -31,14 +42,21 @@ export class CivicRenderer {
 
   constructor(
     private world: ClientWorld,
-    materials: LodMaterials,
+    private materials: LodMaterials,
   ) {
+    this.around = new Surroundings(world);
+    // (Its street's power goes and comes with the hour, and nobody says so of a city building.)
+    world.on('stats', () => {
+      const hour = Math.floor(world.stats.tick / TICKS_PER_HOUR);
+      if (hour === this.asked) return;
+      this.asked = hour;
+      this.lookRound();
+    });
     // Civic chunks rebuild as soon as they change (they change rarely, and a placed building
     // should appear at once).
     this.chunks = new LodChunks('civics', CHUNKS, materials, (id) => this.item(id), Infinity);
     this.chunks.gapScale = 0;
     this.group.add(this.chunks.group);
-    for (const c of world.civics.values()) this.place(c.id);
     world.onCivics((changed, removed) => {
       for (const id of removed) this.place(id);
       for (const id of changed) this.place(id);
@@ -47,6 +65,11 @@ export class CivicRenderer {
     world.onTerrain((box) => {
       for (const id of world.civHash.query(box)) this.place(id);
     });
+  }
+
+  /** Put up everything that stands in the city (`GameRenderer.raise`). */
+  raise(): void {
+    for (const c of this.world.civics.values()) this.place(c.id);
   }
 
   private look(c: CivicData): string {
@@ -84,6 +107,7 @@ export class CivicRenderer {
       look: false,
       seed: c.id,
       reach: def ? Math.hypot(def.w, def.d) / 2 + 2 : 30,
+      row0: this.rows.get(id),
       foot: this.world.civicFoot(c),
     };
   }
@@ -93,14 +117,63 @@ export class CivicRenderer {
     if (!c) {
       this.heights.delete(id);
       this.looks.delete(id);
+      this.waiting.delete(id);
+      this.turn(id, null, null);
       this.chunks.set(id, null);
       return;
     }
     const look = this.look(c);
-    if (this.looks.get(id) === look) return;
+    if (this.looks.get(id) === look) {
+      this.run(c);
+      return;
+    }
     this.looks.set(id, look);
-    this.heights.set(id, this.model(c).height);
+    const model = this.model(c);
+    this.turn(id, c, model);
+    this.heights.set(id, model.height);
+    if (model.waiting) this.waiting.add(id);
+    else this.waiting.delete(id);
     this.chunks.set(id, c);
+  }
+
+  /** Rows of its own for what turns on a site, where it stands now; or its old ones given back. */
+  private turn(id: number, c: CivicData | null, m: ModelData | null): void {
+    const table = this.materials.turning?.table;
+    if (!table) return;
+    const was = this.rows.get(id);
+    const row =
+      c && m?.turns
+        ? table.take(m.turns, { x: c.x, y: c.y, z: c.z, yaw: buildingYaw(c), seed: ~c.id }, civicRuns(c, this.around.of(c)), was) // prettier-ignore
+        : 0;
+    if (was) table.drop(was);
+    if (row) this.rows.set(id, row);
+    else this.rows.delete(id);
+    if (row && m!.turns!.some((t) => t.by !== 'vane')) this.machines.add(id);
+    else this.machines.delete(id);
+  }
+
+  /** Does it work now? What turns on it winds down, or goes on. */
+  private run(c: CivicData): void {
+    if (this.machines.has(c.id))
+      this.materials.turning?.table.run(this.rows.get(c.id)!, civicRuns(c, this.around.of(c)));
+  }
+
+  /** The first of a building's rows in the table of what turns, or 0 (tests). */
+  row(id: number): number {
+    return this.rows.get(id) ?? 0;
+  }
+
+  private lookRound(): void {
+    for (const id of this.machines) {
+      const c = this.world.civics.get(id);
+      if (c) this.run(c);
+    }
+  }
+
+  /** The departments' funding, as the page has read or set it: what gets none stands still. */
+  paid(funding: Partial<Record<Dept, number>>): void {
+    Object.assign(this.around.funding, funding);
+    this.lookRound();
   }
 
   /**
@@ -115,9 +188,21 @@ export class CivicRenderer {
     }
   }
 
+  /** As `BuildingRenderer.modelsCame`: the sites that stood waiting for a kit building are drawn again. */
+  modelsCame(all = false): CivicData[] {
+    const again: CivicData[] = [];
+    for (const c of this.world.civics.values()) {
+      if (!all && !this.waiting.has(c.id)) continue;
+      this.looks.delete(c.id);
+      this.place(c.id);
+      again.push(c);
+    }
+    return again;
+  }
+
   /** Once a frame: the levels of detail for where the camera is, and any rebuilds. */
-  update(eye: Vector3, range: LodRange, all = false): void {
-    this.chunks.update(eye, range, all);
+  update(eye: Vector3, range: LodRange, all = false, view: View | null = null): void {
+    this.chunks.update(eye, range, all, view);
   }
 
   data(id: number): CivicData | undefined {

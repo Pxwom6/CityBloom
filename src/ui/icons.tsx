@@ -233,6 +233,17 @@ export const IconMeteor = (p: P) => (
     <path d="M11 11L3 3M13 9L7 3M9 13L3 7" />
   </svg>
 );
+export const IconSaucer = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M7.5 9.5a4.5 4.5 0 019 0M2.5 12c0-1.6 4.3-2.7 9.5-2.7s9.5 1.1 9.5 2.7-4.3 2.7-9.5 2.7S2.5 13.6 2.5 12zM8 17l-2 4M12 17.5V21M16 17l2 4" />
+  </svg>
+);
+export const IconDuck = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M13.5 10.5a4 4 0 10-6.8-2.6L3 9.3l3.6 1.6c.3 1-.8 1.7-1.5 2.6C3.400 15.700 5 20 10 20h4c4.500 0 7-3 7-8.500-2 1.500-4.800 1.200-7.500-1z" />
+    <path d="M10.500 6.800v.1" />
+  </svg>
+);
 export const IconLandmark = (p: P) => (
   <svg {...base} {...p}>
     <path d="M12 2l3 5v14H9V7zM9 12h6M5 21h14" />

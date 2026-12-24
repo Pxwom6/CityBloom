@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'preact/hooks';
+import { isPaint, type PaintId } from '../../data/paints';
 import type { MapPreset } from '../../data/world';
 import { presetSource } from '../../client/mapModel';
 import { MapDiorama } from '../../render/mapDiorama';
 import { ToyBox, type ToySceneId } from '../../render/toyScenes';
 import { mapPicture } from './MapStage';
 
-/** A card's picture: a toy scene (`toy:race`), or a map as the new-city screen's cards show it (`card:river`). */
-export type CardKey = `toy:${ToySceneId}` | `card:${MapPreset}`;
+/**
+ * A card's picture: a toy scene (`toy:race`), a map as the new-city screen's cards show it (`card:river`), or an
+ * everyday street in a paint (`paint:seaside`).
+ */
+export type CardKey = `toy:${ToySceneId}` | `card:${MapPreset}` | `paint:${PaintId | 'built'}`;
 
 /** The land the maps' cards show, the new-city screen's. */
 const CARD_SEED = 'postcard';
@@ -42,7 +46,14 @@ export function useCardPictures(keys: readonly CardKey[]): (k: CardKey) => strin
         const id = k.slice(k.indexOf(':') + 1);
         if (k.startsWith('toy:')) {
           toys ??= new ToyBox();
-          kept.set(k, toys.picture(id as ToySceneId, W, H));
+          const drawn = toys.picture(id as ToySceneId, W, H);
+          if (!drawn) return void (timer = window.setTimeout(next, 120));
+          kept.set(k, drawn);
+        } else if (k.startsWith('paint:')) {
+          toys ??= new ToyBox();
+          const drawn = toys.picture('street', 320, 200, isPaint(id) ? id : null);
+          if (!drawn) return void (timer = window.setTimeout(next, 120));
+          kept.set(k, drawn);
         } else {
           maps ??= new MapDiorama(document.createElement('canvas'), { detail: 112, still: true });
           kept.set(k, maps.picture(presetSource(CARD_SEED, id as MapPreset), 352, 220));

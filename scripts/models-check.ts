@@ -1,5 +1,6 @@
 // `npm run models:check [dir|file.glb …] [--strict] [--quiet]`: check every hand-made model in
-// assets/models and assets/models/war (or the files or folders given) against the model spec in
+// assets/models and assets/models/war and the kit's war buildings in assets/models/next/war (or the
+// files or folders given) against the model spec in
 // docs/models/PROMPTS*.md and the game's own data, and print a plain report. Buildings are checked
 // on the building spec, war buildings (in a folder named `war`) with the war allowances, and units
 // (`unit-*.glb`) on the unit spec (PROMPTS-WAR.md). A model that fails is skipped by the build (the
@@ -9,13 +10,20 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { checkModel, formatReports, type ModelReport } from '../src/models/check';
 import { checkUnit, formatUnitReports, type UnitReport } from '../src/models/unit';
-import { MODELS_DIR, WAR_MODELS_DIR, isUnitFile, readBudgets, readWarSites } from './lib/modelPipeline';
+import {
+  MODELS_DIR,
+  NEXT_WAR_MODELS_DIR,
+  WAR_MODELS_DIR,
+  isUnitFile,
+  readBudgets,
+  readWarSites,
+} from './lib/modelPipeline';
 
 const args = process.argv.slice(2);
 const strict = args.includes('--strict');
 const quiet = args.includes('--quiet');
 const targets = args.filter((a) => !a.startsWith('--'));
-if (!targets.length) targets.push(MODELS_DIR, WAR_MODELS_DIR);
+if (!targets.length) targets.push(MODELS_DIR, WAR_MODELS_DIR, NEXT_WAR_MODELS_DIR);
 
 const files: string[] = [];
 for (const t of targets) {

@@ -33,6 +33,34 @@ export const UNIT_BAND = 2;
 export const UNIT_GLOW = 3;
 export const UNIT_DARK = 4;
 
+/**
+ * A part that turns: a windmill's sails, a clock's hand, a donkey's nod. Plain data in the model's own space; what
+ * turns it, and when it stands still, is the display's (src/render/turning.ts).
+ */
+export interface Turn {
+  /** A point on its axle, and the way its axle points (a unit vector). */
+  at: [number, number, number];
+  axis: [number, number, number];
+  /**
+   * What turns it: `power` (the building at work), `wind` (the city's), `hour` (a clock's hand: it tells the city's
+   * time) or `vane` (it points the way the wind blows).
+   */
+  by: 'power' | 'wind' | 'hour' | 'vane';
+  /**
+   * Turns a minute, or swings, the right-hand way about its axle (less than none: the other way). A hand: turns an
+   * hour, clockwise for whoever looks at its face, which its axle points out of.
+   */
+  rate: number;
+  /** How far it swings to each side (radians; a vane: how it flutters). Left out: it goes round and round. */
+  swing?: number;
+  /** A hand: where the model shows it (radians clockwise from the top). A vane: the way it points there (from +x to +z). */
+  rest?: number;
+  /** The turn that carries it with it (its place in the list + 1): a cabin on a wheel, a ring within a ring. */
+  on?: number;
+  /** It hangs level, however what carries it turns. */
+  level?: true;
+}
+
 export interface BakedModel {
   /** File name without `.glb`. */
   id: string;
@@ -59,8 +87,25 @@ export interface BakedModel {
   triFlags: Uint8Array;
   triUnit: Uint16Array;
   triGroup: Uint8Array;
+  /**
+   * Kit buildings only: the windows drawn from afar with their frames as one face, and per triangle which of them
+   * it is (0 = none, else an index + 1). Each is the frame's role, the way along its wall (x, z), the middle of its
+   * glass along that and up, half the glass's width and height, and how far the frame stands out of the wall at its
+   * outer edge and round the glass (m).
+   */
+  rims?: number[][];
+  triRim?: Uint16Array;
+  /** Kit buildings only: the parts that turn, and per triangle which of them it is (0 = none, else an index + 1). */
+  turns?: Turn[];
+  triTurn?: Uint8Array;
   /** The file's colour for each role it uses, linear RGB (role index → colour). */
   colors: Record<number, [number, number, number]>;
+  /**
+   * Colours some pieces of a kit building have of their own (`Use.paint`), linear RGB, and per triangle which it
+   * wears in place of its role's (0 = none, else an index + 1). Absent when none has any, as in every model file.
+   */
+  own?: [number, number, number][];
+  triOwn?: Uint8Array;
   /** Kind of each window unit. */
   units: Uint8Array;
   /**
@@ -87,6 +132,13 @@ export interface BakedModel {
   pits?: number[];
   /** Triangles in the file, drawn near, and drawn far. */
   counts: { file: number; near: number; far: number; sky: number };
+  /**
+   * A kit building whose triangles aren't here yet (its recipe is: src/client/designs.ts). All the rest of it
+   * is, but for its markers and its site's bitmaps, so whoever wears it already knows in what paint.
+   */
+  waiting?: true;
+  /** How much of a show it makes among everyday buildings (src/data/showpieces.ts); none when left out. */
+  show?: 1 | 2;
 }
 
 /** Groups whose parts the game moves, scales or holds back as one. */

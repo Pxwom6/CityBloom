@@ -1,8 +1,10 @@
+import type { PaintId } from '../data/paints';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS } from './tutorial';
 import type { PeopleReport } from './people';
 import type { PaperReport } from './paper';
 import type { StickersReport } from './stickers';
 import { festivalsView, waterView, type FestivalsView, type WaterView } from './lifeView';
+import { sillyView, type SillyView } from './sillyView';
 import { cleanTarget, fromBase64 } from './myBuildings';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
 import type { FriendsWarClient } from './friendsWar';
@@ -40,7 +42,9 @@ import {
 import { CIVIC, type CivicDef } from '../data/civic';
 import { roadsidePose } from '../sim/world/civic';
 import { ROAD_TYPES, isRail } from '../data/roads';
-import type { Game } from '../game';
+import type { BuilderState, Game } from '../game';
+import type { Recipe } from '../models/kit/recipe';
+import { BUILDER } from '../ui/parts';
 import type { ClientWorld } from './world';
 import type { Command, CommandResult } from '../sim/commands';
 import type { CameraPose, CameraPresetName } from '../render/camera';
@@ -60,12 +64,16 @@ import type { SupplyBalance } from '../sim/systems/utilities';
 import type { PhotoState } from '../game';
 import { HEIGHT_RES, HEIGHT_STEP } from '../data/world';
 import type { ModelData } from '../render/assets/builder';
+import type { Turn } from '../models/baked';
+import { probeTurns } from './turnProbe';
 import { handmade } from '../render/assets/handmade';
-import { touching } from '../render/buildings';
+import { touching } from '../render/buildingLooks';
+import { angleOf } from '../render/turning';
 import type { AmbientMix } from '../audio/mix';
 import type { Stamped } from '../sim/lockstep';
 import { listSlots, readSlot, type SlotInfo } from './saves';
-import { loadWarModels, warModelsAsked } from './models';
+import type { DesignsState } from './designs';
+import { designs, loadWarModels, warModelsAsked } from './models';
 import type { UnitShown } from '../render/units';
 import { MILITARY_SITES } from '../render/assets/militaryModels';
 import { buildCivicModel } from '../render/assets/civicModels';
@@ -207,6 +215,10 @@ export interface TestApi {
     inCity: string[];
     drawn: number;
   }>;
+  /** Pictures of these buildings as the builder draws them. */
+  drawRecipes(recipes: Recipe[], width: number, height: number): Promise<string[]>;
+  /** The builder's building, the piece in hand and where each is on the screen (null: it isn't open on one). */
+  getBuilder(): BuilderState | null;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
   /** Show a contextual tip, as its moment would (false: there is none by that name). */
   showTip(id: string): boolean;
@@ -234,7 +246,7 @@ export interface TestApi {
   /** Test builds: a view's frames and a city's bytes at most (the thinning on a "long" city, quickly). */
   setTimelapseLimits(perView: number, cityBytes: number): void;
   /** Draw and keep the next timelapse frame now. */
-  captureTimelapse(): void;
+  captureTimelapse(): Promise<void>;
   /**
    * A quick match (M43) as this page sees it: the room's match (phase, round, settings, players, the
    * result), the scoreboard, this city's place, the page's clock (ms left), the hash it sent last,
@@ -568,8 +580,20 @@ export interface TestApi {
     shelters: { id: number; x: number; z: number; tram: boolean }[];
   };
   /** Districts on the client mirror (M21): each with its cells painted, and the one selected. */
+  /**
+   * The city's colours (src/data/paints.ts): the whole city's paint, the one being tried on this page, whether
+   * blocks are still waiting for theirs, and how many buildings are drawn in each ('built': as built).
+   */
+  getPaint(): {
+    city: PaintId | null;
+    trial: { paint: PaintId | null; district?: number } | null;
+    busy: boolean;
+    worn: Record<string, number>;
+  };
+  /** Try a paint on this page, as its card does (null: as built; nothing: stop trying). */
+  tryPaint(paint?: PaintId | null, district?: number): void;
   getDistricts(): {
-    list: { id: number; name: string; color: number; policies: string[]; cells: number }[];
+    list: { id: number; name: string; color: number; policies: string[]; paint?: string; cells: number }[];
     selected: number;
   };
   /** Trams and trains as last drawn (M20): the front of each. */
@@ -650,6 +674,8 @@ export interface TestApi {
   };
   /** Resolves after n rendered frames (lets screenshots settle). */
   waitFrames(n: number): Promise<void>;
+  /** The kit's buildings: how many are made, kept on the device, drawn with, and waited for. */
+  getDesigns(): DesignsState;
   errors: string[];
   /**
    * Dev gallery: show client-side copies of zoned buildings (no sim state) in rows from `at`, one
@@ -661,6 +687,21 @@ export interface TestApi {
     variants: number,
     /** Column by column (repeating): under construction, abandoned, on fire, rubble… */
     states?: { state?: number; progress?: number; fire?: number; variant?: number }[],
+  ): void;
+  /**
+   * Dev (new buildings): stand copies of zoned buildings where you like, `at` the middle of each lot
+   * (cells `w`×`d`), fronts turned by `angle` (0 faces +z). `from` keeps several calls' copies apart.
+   */
+  standBuildings(
+    items: {
+      def: string;
+      w: number;
+      d: number;
+      at: { x: number; z: number };
+      angle?: number;
+      variant?: number;
+    }[],
+    from?: number,
   ): void;
   /** Say that a new version is waiting, as the service worker does; it reloads the page as it is. */
   updateWaiting(): void;
@@ -712,6 +753,35 @@ export interface TestApi {
     civics: Record<'plain' | 'near' | 'far' | 'sky', number>;
     rebuilt: number;
   };
+  /**
+   * What turns on the city's buildings (render/turning.ts): the clocks (minutes run, minutes of wind, the hour, the way
+   * it blows), how many buildings and parts turn, the table's size, and the meshes on show that hold any, of all.
+   */
+  getTurning(): {
+    power: number;
+    wind: number;
+    hour: number;
+    way: number;
+    blocks: number;
+    rows: number;
+    bytes: number;
+    /** Buildings whose machines are winding down or up. */
+    winding: number;
+    meshes: [turning: number, all: number];
+  };
+  /** How far round the first wheel of the first city building of a kind is (radians), or null without one. */
+  turnOf(def: string): number | null;
+  /** The most frames a second to draw now, 0: every one the screen offers (`Game.frameLimit`). */
+  frameLimit(): number;
+  /** Is the shader's turning the same sum as the game's own (`probeTurns`)? */
+  probeTurns(): { rows: number; off: number; way: number; fair: number };
+  /**
+   * What turning costs in the view on show: so many frames drawn as fast as they come, half of them with all that
+   * turns standing still. The usual time of each (ms): the page's own work, and until the picture is done.
+   */
+  turnsCost(frames: number): Record<'turning' | 'still', { work: number; done: number }>;
+  /** A hand-made design's turns, and a number that stands for which of its triangles go round with which. */
+  designTurns(id: string): { turns: readonly Turn[]; tris: number } | null;
   getModels(): {
     id: number;
     def: string;
@@ -725,8 +795,17 @@ export interface TestApi {
     sky: number;
     trees: number;
   }[];
-  /** Dev (phase 3): every hand-made design loaded, with the footprint it was accepted at (m). */
-  getHandDesigns(): { id: string; kind: 'zoned' | 'civic' | 'annex'; def: string; w: number; d: number }[];
+  /** Dev (phase 3): every hand-made design loaded, with the footprint it was accepted at (m) and its triangles. */
+  getHandDesigns(): {
+    id: string;
+    kind: 'zoned' | 'civic' | 'annex';
+    def: string;
+    w: number;
+    d: number;
+    triangles: number;
+    /** How much of a show it makes (src/data/showpieces.ts): 0 none, 1 a character, 2 a showpiece. */
+    show: 0 | 1 | 2;
+  }[];
   /** A civic building's site, in metres. */
   civicSize(def: string): { w: number; d: number };
   /**
@@ -735,14 +814,26 @@ export interface TestApi {
    */
   loadWarModels(): Promise<{ models: number; units: number }>;
   getWarModels(): { asked: boolean; designs: string[]; units: string[] };
-  /** Dev (phase 3): civic buildings side by side, wrapping after `width` metres; each with its add-ons, fill and stage. */
+  /**
+   * Dev (phase 3): civic buildings side by side, wrapping after `width` metres; each with its add-ons, fill and stage.
+   * One with a place of its own (`on`: its middle, and which way it faces) stands there instead.
+   */
   showCivics(
-    items: { def: string; variant?: number; modules?: string[]; fill?: number; stage?: number }[],
+    items: {
+      def: string;
+      variant?: number;
+      modules?: string[];
+      fill?: number;
+      stage?: number;
+      on?: { x: number; z: number; angle: number };
+    }[],
     at: { x: number; z: number },
     width: number,
   ): { id: number; def: string; x: number; z: number }[];
   /** Disasters under way, damaged and flooded roads and craters, as the client sees them. */
   getDisasters(): DisasterData;
+  /** The flying saucer or the giant duck in town: what it is doing, where, what it left, and what is drawn. */
+  getSilly(): SillyView;
   /** What a click at this screen position would select. */
   pickAt(x: number, y: number): { kind: string; id: number } | null;
   /** Change player settings (as the menu does); returns the tilt-shift frame count. */
@@ -781,6 +872,8 @@ export interface TestApi {
   showGroup(name: string, visible: boolean): void;
   /** Dev (M26): try a tone mapping and exposure on the running game. */
   setTone(mapping: 'aces' | 'neutral' | 'agx' | 'none', exposure?: number): void;
+  /** Dev (new buildings): light the scene at an hour whatever the clock says; null for the clock again. */
+  setHour(hour: number | null): void;
   /**
    * How many sampled pixels of the current view a top-level scene object changes when it's shown.
    * Shadows are frozen for both renders, so this counts only the object's own drawing.
@@ -1063,6 +1156,12 @@ export function installTestApi(game: Game): TestApi {
         stored: { wide: await list('wide'), orbit: await list('orbit') },
       };
     },
+    drawRecipes: async (recipes, width, height) => {
+      const out: string[] = [];
+      await (await BUILDER.load()).picturesOf(recipes, width, height, (i, p) => (out[i] = p));
+      return out;
+    },
+    getBuilder: () => game.builderProbe?.() ?? null,
     getMyBuildings: async () => {
       await game.buildings.ready;
       const inCity = game.looksInCity();
@@ -1120,7 +1219,11 @@ export function installTestApi(game: Game): TestApi {
     setTimelapseStep: (ticks) => {
       game.timelapse.step = ticks;
     },
-    captureTimelapse: () => game.timelapse.capture(),
+    captureTimelapse: async () => {
+      // (One at a time, as the game's own are: two at once counted as one.)
+      while (game.timelapse.busy) await new Promise((r) => setTimeout(r, 5));
+      game.timelapse.capture();
+    },
     setTimelapseLimits: (perView, cityBytes) => {
       game.timelapse.limits = { perView, cityBytes };
     },
@@ -1730,6 +1833,20 @@ export function installTestApi(game: Game): TestApi {
       counts: { ...game.renderer.ports.counts },
       shown: game.renderer.ports.shown.map((f) => ({ ...f })),
     }),
+    getPaint: () => {
+      const w = game.world;
+      const work = game.renderer.buildings.paintwork;
+      const worn: Record<string, number> = {};
+      for (const b of w.buildings.values()) {
+        const k = work.of(b) ?? 'built';
+        worn[k] = (worn[k] ?? 0) + 1;
+      }
+      return { city: w.paint, trial: work.trial, busy: work.busy, worn };
+    },
+    tryPaint: (paint, district) => {
+      const work = game.renderer.buildings.paintwork;
+      work.trial = paint === undefined ? null : { paint, ...(district === undefined ? {} : { district }) };
+    },
     getDistricts: () => {
       const w = game.world;
       const count = new Map<number, number>();
@@ -1816,17 +1933,22 @@ export function installTestApi(game: Game): TestApi {
           resolve({ interval: s.filter((_, i) => i % 2 === 0), work: s.filter((_, i) => i % 2 === 1) });
         }, ms);
       }),
-    waitFrames: (n) =>
-      new Promise((resolve) => {
+    waitFrames: async (n) => {
+      // (A picture waits for the kit's buildings in it to be made: src/client/designs.ts.)
+      await designs.settled();
+      await new Promise<void>((resolve) => {
         game.renderer.flushBuildings();
         let k = 0;
         const step = () => (++k >= n ? resolve() : requestAnimationFrame(step));
         requestAnimationFrame(step);
-      }),
+      });
+    },
+    getDesigns: () => designs.state(),
     errors: [],
     renderSounds,
     pickAt: (x, y) => game.renderer.pick(x, y),
     getDisasters: () => game.world.disasters,
+    getSilly: () => sillyView(game.world, game.renderer.silly.stats),
     setSettings: (patch) => {
       game.updateSettings(patch);
       return game.renderer.tiltShift.frames;
@@ -1911,6 +2033,9 @@ export function installTestApi(game: Game): TestApi {
     },
     setTone: (mapping, exposure) => {
       game.renderer.toneOverride = { mapping, exposure: exposure ?? 1 };
+    },
+    setHour: (hour) => {
+      game.renderer.studioHour = hour;
     },
     passBreakdown: () => {
       const r = game.renderer;
@@ -2232,6 +2357,37 @@ export function installTestApi(game: Game): TestApi {
       }
       w.applyFrame({ tick: w.stats.tick, stats: w.stats, buildings: { upserts, removed: [] } });
     },
+    standBuildings: (items, from = 0) => {
+      const w = game.world;
+      const upserts = items.flatMap((it, k): BuildingData[] => {
+        const def = ZONED_DEFS.get(it.def);
+        if (!def) return [];
+        const [W, D] = [it.w * CELL, it.d * CELL];
+        return [
+          {
+            id: 9_100_000 + from + k,
+            def: it.def,
+            zone: def.zone,
+            density: def.density,
+            wealth: def.wealth,
+            level: def.level,
+            x: it.at.x,
+            z: it.at.z,
+            y: seat(it.at.x - W / 2, it.at.z - D / 2, W, D),
+            angle: it.angle ?? 0,
+            side: 1,
+            w: it.w,
+            d: it.d,
+            state: 1,
+            progress: 1,
+            variant: it.variant ?? 0,
+            flags: 0,
+            fire: 0,
+          },
+        ];
+      });
+      w.applyFrame({ tick: w.stats.tick, stats: w.stats, buildings: { upserts, removed: [] } });
+    },
     showCivics: (items, at, width) => {
       const w = game.world;
       const upserts: CivicData[] = [];
@@ -2242,7 +2398,7 @@ export function installTestApi(game: Game): TestApi {
       for (const it of items) {
         const def = CIVIC.get(it.def) ?? warStandIn(it.def);
         if (!def) continue;
-        if (x > at.x && x + def.w > at.x + width) {
+        if (!it.on && x > at.x && x + def.w > at.x + width) {
           x = at.x;
           z += deep + 12;
           deep = 0;
@@ -2250,10 +2406,10 @@ export function installTestApi(game: Game): TestApi {
         upserts.push({
           id: id++,
           def: def.id,
-          x: x + def.w / 2,
-          z: z + def.d / 2,
-          y: seat(x, z, def.w, def.d),
-          angle: 0,
+          x: it.on?.x ?? x + def.w / 2,
+          z: it.on?.z ?? z + def.d / 2,
+          y: it.on ? seat(it.on.x - def.w / 2, it.on.z - def.d / 2, def.w, def.d) : seat(x, z, def.w, def.d),
+          angle: it.on?.angle ?? 0,
           side: 1,
           access: true,
           fill: it.fill ?? 0,
@@ -2264,6 +2420,7 @@ export function installTestApi(game: Game): TestApi {
           modules: it.modules ?? [],
           stage: it.stage,
         });
+        if (it.on) continue;
         x += def.w + 12;
         deep = Math.max(deep, def.d);
       }
@@ -2368,6 +2525,55 @@ export function installTestApi(game: Game): TestApi {
       civics: game.renderer.civics.chunks.stats(),
       rebuilt: game.renderer.buildings.chunks.rebuilt + game.renderer.civics.chunks.rebuilt,
     }),
+    getTurning: () => {
+      const { buildings, civics } = game.renderer;
+      const [a, b] = [buildings.chunks.turning(), civics.chunks.turning()];
+      return { ...buildings.turns.time.now, ...buildings.turns.stats(), meshes: [a[0] + b[0], a[1] + b[1]] };
+    },
+    turnsCost: (frames) => {
+      const r = game.renderer;
+      const gl = r.renderer.getContext();
+      const px = new Uint8Array(4);
+      const took = { turning: [[], []] as number[][], still: [[], []] as number[][] };
+      for (let i = 0; i < frames; i++) {
+        // (One, the other, the other, the one: whatever comes every second frame falls on both.)
+        const what = (i + 1) & 2 ? 'turning' : 'still';
+        r.buildings.chunks.asStill = what === 'still';
+        r.civics.chunks.asStill = what === 'still';
+        const t0 = performance.now();
+        // (A thirtieth on: far enough for the shadows to be drawn again every time.)
+        r.frame(1 / 30);
+        took[what][0]!.push(performance.now() - t0);
+        // (Reading a point waits for the picture.)
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        took[what][1]!.push(performance.now() - t0);
+      }
+      r.buildings.chunks.asStill = false;
+      r.civics.chunks.asStill = false;
+      // (The mean of the middle half: the clock's ticks are too coarse for one middle frame.)
+      const middle = (a: number[]) => {
+        const half = a.sort((x, y) => x - y).slice(a.length >> 2, a.length - (a.length >> 2));
+        return half.reduce((s, v) => s + v, 0) / half.length;
+      };
+      const of = ([work, done]: number[][]) => ({ work: middle(work!), done: middle(done!) });
+      return { turning: of(took.turning), still: of(took.still) };
+    },
+    turnOf: (def) => {
+      const { buildings, civics } = game.renderer;
+      const c = [...game.world.civics.values()].find((c) => c.def === def && civics.row(c.id));
+      const i = c ? (civics.model(c).turns ?? []).findIndex((t) => t.by !== 'vane') : -1;
+      return i < 0 ? null : angleOf(buildings.turns.row(civics.row(c!.id) + i), buildings.turns.time.now);
+    },
+    frameLimit: () => game.frameLimit(performance.now()),
+    probeTurns: () => probeTurns(game.renderer.buildings.turns),
+    designTurns: (id) => {
+      const m = handmade.list().find((d) => d.id === id);
+      if (!m) return null;
+      return {
+        turns: m.turns ?? [],
+        tris: Array.from(m.triTurn ?? []).reduce((h, t) => (h * 31 + t) % 1000003, 7),
+      };
+    },
     getModels: () => {
       const r = game.renderer.buildings;
       const tris = (m: ModelData | undefined) => (m ? m.pos.length / 9 : 0);
@@ -2388,7 +2594,15 @@ export function installTestApi(game: Game): TestApi {
       });
     },
     getHandDesigns: () =>
-      handmade.list().map((m) => ({ id: m.id, kind: m.kind, def: m.def, w: m.w, d: m.d })),
+      handmade.list().map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        def: m.def,
+        w: m.w,
+        d: m.d,
+        triangles: m.counts.file,
+        show: m.show ?? 0,
+      })),
     civicSize: (def) => ({ w: CIVIC.get(def)?.w ?? 0, d: CIVIC.get(def)?.d ?? 0 }),
     loadWarModels: async () => {
       const got = await loadWarModels();

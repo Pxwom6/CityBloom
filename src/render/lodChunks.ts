@@ -1,7 +1,8 @@
-import { Group, Mesh, Sphere, Vector3, type Material } from 'three';
+import { Group, Mesh, Sphere, Vector3, type Material, type PerspectiveCamera } from 'three';
 import type { ModelData } from './assets/builder';
 import { Arrays, appendModel, casterVertices, drawCastersOnly } from './modelMerge';
 import { releaseAfterUpload } from './release';
+import type { TurnTable } from './turning';
 
 /**
  * Buildings merged into chunk meshes, at up to three levels of detail (phase 3). A model with
@@ -12,7 +13,8 @@ import { releaseAfterUpload } from './release';
  * Each level has chunks of its own size: near ones small, so only the few round the camera are
  * drawn; skyline ones large, so the whole city is a handful of draw calls. A chunk's mesh is only
  * built when the camera is near enough to need it: the whole-city view builds skyline meshes
- * alone, and a change to a building far away rebuilds little.
+ * alone, and a change to a building far away rebuilds little. Those on the screen come first: what lies
+ * beside or behind the camera is built a chunk a frame, so a city shows itself sooner.
  */
 
 export const LEVELS = ['plain', 'near', 'far', 'sky'] as const;
@@ -42,6 +44,8 @@ export interface ChunkItem {
   seed: number;
   /** How far the building reaches from (x, z): half its footprint's diagonal (m). */
   reach: number;
+  /** The first of its rows in the table of what turns (`TurnTable.take`); 0 or none: nothing on it does. */
+  row0?: number;
   /** How far down its lot's base goes to reach the ground all round (m, negative; `appendModel`). */
   foot?: number;
 }
@@ -51,11 +55,15 @@ export interface LodMaterials {
   colour: Material[];
   /** The same fades for the shadow pass (none for plain). */
   depth: (Material | undefined)[];
+  /** Both again for the blocks where something turns, and the table that says how: no other block pays for it. */
+  turning?: { colour: Material[]; depth: Material[]; table: TurnTable };
 }
 
 interface Chunk {
   ids: Set<number>;
   mesh: Mesh | null;
+  /** The rows its mesh was built with, where something in it turns. */
+  rows: number[] | null;
   dirty: boolean;
   /** When its mesh was last built (ms, the page's clock): a stale one waits its level's `GAP` (M49). */
   at: number;
@@ -69,6 +77,8 @@ interface Chunk {
 
 /** Build a level's mesh this far before it is needed, so it is there when the fade begins. */
 const PREFETCH = 140;
+/** What is this far out of the picture (m) counts as in it: its shadow may reach in. */
+const BESIDE = 40;
 /** Drop a near mesh this far past where it is last drawn. */
 const EVICT = 700;
 /**
@@ -80,9 +90,41 @@ const EVICT = 700;
 const GAP = [250, 250, 600, 1500];
 
 function versionOf(model: ModelData, level: number): ModelData | null {
-  if (level === PLAIN) return model.far ? null : model;
-  if (!model.far) return null;
-  return level === NEAR ? model : level === FAR ? model.far : (model.sky ?? model.far);
+  const distant = model.distant ?? !!model.far;
+  if (level === PLAIN) return distant ? null : model;
+  if (!distant) return null;
+  return level === NEAR ? model : level === FAR ? model.far! : (model.sky ?? model.far!);
+}
+
+/** What a camera sees: is a sphere in the picture, or as good as? */
+export class View {
+  private e = new Float64Array(12);
+  private across = [1, 0];
+  private up = [1, 0];
+
+  /** Look through a camera as it stands now. */
+  from(camera: PerspectiveCamera): this {
+    camera.updateMatrixWorld();
+    const m = camera.matrixWorld.elements;
+    [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14].forEach((k, i) => (this.e[i] = m[k]!));
+    const tall = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
+    const half = [Math.atan(tall * camera.aspect), Math.atan(tall)];
+    [this.across, this.up] = half.map((a) => [Math.cos(a), Math.sin(a)]) as [number[], number[]];
+    return this;
+  }
+
+  sees(x: number, y: number, z: number, r: number): boolean {
+    const e = this.e;
+    const [dx, dy, dz] = [x - e[9]!, y - e[10]!, z - e[11]!];
+    const along = (i: number) => Math.abs(dx * e[i]! + dy * e[i + 1]! + dz * e[i + 2]!);
+    const ahead = -(dx * e[6]! + dy * e[7]! + dz * e[8]!);
+    const reach = r + BESIDE;
+    return (
+      ahead > -reach &&
+      along(0) * this.across[0]! - ahead * this.across[1]! < reach &&
+      along(3) * this.up[0]! - ahead * this.up[1]! < reach
+    );
+  }
 }
 
 export class LodChunks {
@@ -101,6 +143,10 @@ export class LodChunks {
    * busy city's changes cost a slow phone a few builds a second, not one every frame). 0: no limit.
    */
   staleEvery = 0;
+  /** The town is being painted (`Paintwork`): a stale chunk a frame, whatever `GAP` and `staleEvery` say. */
+  hurry = false;
+  /** Stale chunks on show that are waiting for their turn alone, as of the last frame. */
+  behind = 0;
   private staleAt = -Infinity;
   private turn = 0;
 
@@ -139,6 +185,7 @@ export class LodChunks {
           (c = {
             ids: new Set(),
             mesh: null,
+            rows: null,
             dirty: true,
             at: -Infinity,
             cx: 0,
@@ -161,6 +208,8 @@ export class LodChunks {
     this.group.remove(m);
     m.geometry.dispose();
     c.mesh = null;
+    if (c.rows) for (const r of c.rows) this.materials.turning!.table.drop(r);
+    c.rows = null;
   }
 
   private measure(c: Chunk): void {
@@ -188,7 +237,8 @@ export class LodChunks {
     c.bounds = true;
   }
 
-  private rebuild(k: number, c: Chunk, level: number, now: number): void {
+  /** Build a chunk's mesh. False: it has nothing at this level, and took no time. */
+  private rebuild(k: number, c: Chunk, level: number, now: number): boolean {
     this.drop(c);
     c.dirty = false;
     c.at = now;
@@ -206,17 +256,35 @@ export class LodChunks {
       casters += cv;
       rest += m.pos.length / 3 - cv;
     }
-    if (!list.length) return;
+    if (!list.length) return false;
     const arr = new Arrays(false, true, { casters, rest });
+    const turning = this.materials.turning;
     for (const [it, m] of list)
-      appendModel(arr, m, it.x, it.y, it.z, it.yaw, it.look, undefined, it.seed, it.foot);
-    if (!arr.total) return;
+      appendModel(
+        arr,
+        m,
+        it.x,
+        it.y,
+        it.z,
+        it.yaw,
+        it.look,
+        undefined,
+        it.seed,
+        it.foot,
+        turning ? it.row0 : undefined,
+      );
+    if (!arr.total) return false;
+    if (turning && arr.turns) {
+      c.rows = list.flatMap(([it, m]) => (it.row0 && m.turning ? [it.row0] : []));
+      for (const r of c.rows) turning.table.hold(r);
+    }
     // The chunk's own sphere (every building's lot and height) bounds its mesh: no pass over it.
     if (!c.bounds) this.measure(c);
     const geometry = arr.geometry(new Sphere(new Vector3(c.cx, c.cy, c.cz), c.r + 1));
     releaseAfterUpload(geometry);
-    const mesh = new Mesh(geometry, this.materials.colour[level]);
-    mesh.customDepthMaterial = this.materials.depth[level];
+    const wear = c.rows ? turning! : this.materials;
+    const mesh = new Mesh(geometry, wear.colour[level]);
+    mesh.customDepthMaterial = wear.depth[level];
     drawCastersOnly(mesh);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -224,15 +292,28 @@ export class LodChunks {
     c.mesh = mesh;
     this.group.add(mesh);
     this.rebuilt++;
+    return true;
   }
 
   /**
    * Once a frame: show each level's chunks that the camera's distance calls for, building the
-   * ones that are missing. `all` builds everything wanted now (tests and screenshots).
+   * ones that are missing: those `view` sees at once, the others in turn. `all` builds everything wanted now
+   * (tests and screenshots).
    */
-  update(eye: Vector3, range: LodRange, all = false, now = performance.now()): void {
+  update(
+    eye: Vector3,
+    range: LodRange,
+    all = false,
+    view: View | null = null,
+    now = performance.now(),
+  ): void {
     let budget = all ? Infinity : this.budget;
+    // (A missing chunk nobody sees takes its turn even where changes don't: the city's own buildings.)
+    let unseen = all ? Infinity : 1;
     const f = this.force;
+    this.behind = 0;
+    const every = this.hurry ? 0 : this.staleEvery;
+    const rest = (l: number) => (this.hurry ? (l === SKY ? 500 : 0) : GAP[l]! * this.gapScale);
     // The levels take turns at the rebuild budget, so a stream of changes can't keep the far
     // and skyline meshes waiting behind the near ones.
     const first = this.turn++ % 4;
@@ -264,19 +345,22 @@ export class LodChunks {
         if (f !== null && l !== PLAIN) need = soon = f === l;
         if (c.dirty) {
           // Wanted and not there at all: build it now, or there would be a hole. Wanted and
-          // stale (a building in it changed), or wanted soon: in turn, a chunk a frame.
-          if (need && !c.mesh && l !== PLAIN) this.rebuild(k, c, l, now);
+          // stale (a building in it changed), wanted soon, or out of the picture: in turn, a chunk a frame.
+          const seen = need && (!view || view.sees(c.cx, c.cy, c.cz, c.r));
+          if (seen && !c.mesh && l !== PLAIN) this.rebuild(k, c, l, now);
           else if (
             (need || soon) &&
             budget > 0 &&
-            (all ||
-              !c.mesh ||
-              (now - c.at >= GAP[l]! * this.gapScale && now - this.staleAt >= this.staleEvery))
+            (all || (c.mesh ? now - c.at >= rest(l) && now - this.staleAt >= every : seen || unseen > 0))
           ) {
-            budget--;
-            if (c.mesh) this.staleAt = now;
-            this.rebuild(k, c, l, now);
+            const stale = !!c.mesh;
+            if (this.rebuild(k, c, l, now)) {
+              budget--;
+              if (!stale && !seen) unseen--;
+            }
+            if (stale) this.staleAt = now;
           } else if (!need && !soon) this.drop(c);
+          else if (need && c.mesh && now - c.at >= rest(l)) this.behind++;
         } else if (f === null && l === NEAR && c.mesh && dMin > range.nearEnd + EVICT) {
           this.drop(c);
           c.dirty = true;
@@ -293,8 +377,9 @@ export class LodChunks {
               : l === FAR
                 ? dMin > range.nearEnd && dMax < range.skyStart
                 : l === SKY && dMin > range.skyEnd);
-          c.mesh.material = this.materials.colour[whole ? PLAIN : l]!;
-          c.mesh.customDepthMaterial = whole ? undefined : this.materials.depth[l];
+          const wear = c.rows && !this.asStill ? this.materials.turning! : this.materials;
+          c.mesh.material = wear.colour[whole ? PLAIN : l]!;
+          c.mesh.customDepthMaterial = wear.depth[whole ? PLAIN : l];
         }
       }
     }
@@ -308,6 +393,15 @@ export class LodChunks {
         c.dirty = true;
         c.at = -Infinity;
       }
+  }
+
+  /** Dev: what turns stands as it was made, to see what turning costs (test API `turnsCost`). */
+  asStill = false;
+
+  /** Meshes on show with something in them that turns, of all on show (debugging and tests). */
+  turning(): [turning: number, all: number] {
+    const on = this.chunks.flatMap((level) => [...level.values()].filter((c) => c.mesh?.visible));
+    return [on.filter((c) => c.rows).length, on.length];
   }
 
   /** Triangles in the meshes on show, by level (debugging and tests). */

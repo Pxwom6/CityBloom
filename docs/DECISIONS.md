@@ -3649,3 +3649,99 @@ version 35; everything new in the state is absent until it is first used, so an 
 - *An online room writes down where time stopped*, three seconds after a pause, and a region what it was told, eight seconds
   after the last word: both are put to sleep at ten. A few rows more an evening, well inside the free plan.
 - *Paying a loan off early still doesn't win Debt free*: the peace golden holds that, and a new rule there would move old cities.
+
+## New buildings (the kit, December 2026)
+
+All of it, with what each batch taught, is in `docs/plans/new-buildings.md`. The ones that bind later work:
+
+- *Buildings are recipes of kit pieces* (`src/models/kit`, `src/models/recipes`): the same parts serve the game's own
+  models, other hands making more, and the builder.
+- *The game ships the recipes and the player's device makes the models*, in a worker, once, and keeps them: as meshes 300 new
+  buildings would have gone well past the download the old ones took. The war buildings go ready made, in the file a peaceful city
+  never fetches.
+- *What a building looks like is decided before its model is made*: a design's lot, size and colours come with its recipe, so
+  nothing turns into something else as it arrives.
+- *The old models stay in `assets/models/`* and `MODELS_NEXT=0` draws them: to compare with, and to go back to.
+- *A building is one toy, and is that toy*: the first tries that were a plain box with a toy stuck on were lost from the road
+  and in the mirrored copies, so 55 were made again.
+- *An ordinary street is made of ordinary houses*: characters 80 m from their like and showpieces 150 m, towers four times
+  that. The menu's town had 28 towers of letter blocks before.
+- *A look hangs on which buildings stand where, never on the order a page met them in*: two players see one street. The price:
+  now and then a house is repainted when an older neighbour goes.
+- *A sixth family of wall colours, the sunny ones*: a strong colour of a model's own would make every copy alike, and the
+  pastels read grey in daylight. A test holds that no earlier model takes it.
+- *What means its colour keeps it* (a bee, fruit, copper): in a role the game never repaints. The fruit shop's fruit came out blue.
+- *The health sign is a white cross on a red heart*: a red cross on white belongs to the Red Cross. So hearts and red stars
+  aren't used for anything else.
+- *Nothing in the war buildings is grim*: a toy box of tin soldiers, and no real marks.
+- *No design may flicker, lose a door or hang in the air, and a test searches them all*: a flicker is the one fault that catches the
+  eye by itself. *One with letters on it is never mirrored.*
+
+**What turns**
+- *Turned in the vertex shader, said on the piece as data*: no draw call and no byte a vertex more, and the builder's pieces turn too.
+- *By the display clock and the weather on show*, never the simulation's: nothing in a save or a hash knows of it.
+- *Machines stop with the power, the staff or the money, but water and power works go on in the dark*: their water is still
+  pumped, and a still pump would send a player looking for a fault that isn't there.
+- *A city building's power is read off its nearest neighbours'*: in the simulation it draws none, and a clock ticking over a black street
+  looks wrong.
+- *Paid a little, a wheel goes at its full pace; paid nothing, it stands*: half-hearted wheels look broken, not poor.
+- *From the skyline only what is big goes on turning, and clock hands*, which mustn't tell another time from afar.
+- *The test of the shader's sum allows for the device's own sine* (`probeTurns().fair`): the software renderer's is out by
+  0.0002, 1,500 times a graphics chip's, and that is a centimetre at the end of a long sail. On a chip the limit is still 4 mm.
+- *And it holds the sun*: shadows creep between two pictures, further the slower the machine.
+
+## Paints (colours for a city or a district)
+
+All of it, with the reasons, is in `docs/plans/paints.md`. The ones that bind later work:
+
+- *A paint is colours and nothing else*, on homes, shops, offices and works: services, landmarks and players' own say what
+  they are by theirs.
+- *A set's id is never used again*, and one this version doesn't know leaves the place as built.
+- *Trying one on is the page's affair, keeping it the city's*: friends don't watch a player make up their mind.
+- *Protocol 11, shared with the builder*: the two ship together.
+- *The City panel's Achievements tab is called Awards*: six tabs have to fit a phone.
+- *Walls keep their tone*: a set has colours for pale, sunny and brick walls, as painting all of them from one list made towers shout.
+- *Weekly challenges before week 56 refuse a paint*: pages from before would throw such a run off the board.
+- *A city being painted is no still scene* (`Game.isStill`): it takes 30 to 90 frames, which at a paused city's ten a second
+  was up to nine seconds for a paint tried on.
+- *A camera lent for a picture gives everything back* (`CameraController.lend`): the timelapse's pictures left the height the
+  player looks from behind, and the view hopped every three hours of the game.
+
+## The builder (building your own out of pieces)
+
+All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind later work:
+
+- *What a player builds is a kit recipe, kept as its text*: any building of the game's can be opened and changed, and a
+  city carries a few KB. Every setting and colour is written out, so what is usual for a piece may move; what a piece
+  makes of the same settings may not (`tests/builder/golden.test.ts`).
+- *No save version*: a save's `models` may hold a `recipe` in place of a `glb`, which an older game skips.
+- *Friends see what a player builds as soon as it stands* (the owner's choice: it is made only of the game's own pieces).
+  Protocol 11 carries the recipe, the page that gets it checks all of it, and no name goes along: friends read one made of
+  the game's own words.
+- *A piece has a colour of its own from the first tap*, with "All like this" beside it for the shared pot, and a paint set
+  paints over both: nobody should have to know what a pot is.
+- *A code to a friend is a building and nothing else*, some 150 letters, by lists that only ever grow. A link shows what is in
+  it and keeps nothing by itself.
+- *Learn's lesson about buildings is the builder's*, and a 3D file is a line at its end.
+- *In a painted city "Make it mine" opens the house in its paint*, in the kit's nearest colours: that is the house the
+  player pressed. Two colours joined the kit for it, hot pink and lavender. A paint never reaches what a player built.
+- *Notices pass over the builder without taking a finger*, and "New version" waits until it is closed: it lay over the
+  building. (Safari told first visits of a new version, one in six when the page was busy. It no longer does.)
+- *Names typed for a building never leave the device*, in a save either.
+- *The Workshop is My buildings' second tab, "Bring in a 3D file"*: the builder comes first.
+- *Seven pieces were mended, and their goldens written again, before the release and never after*: they flickered in themselves.
+- *A piece's marks and the head that faces the wind are settings, off unless asked for*: nothing a player built changes by itself.
+
+## Silly disasters (a flying saucer and a giant duck)
+
+All of it, with the reasons, is in `docs/plans/silly-disasters.md`. The ones that bind later work:
+
+- *Real disasters in the game's terms, and nobody ever hurt*: a warning, something a mayor can do, damage that is repaired, and a
+  small gain, so that they are more than a film.
+- *Two and no third*: a yeti, a snowball and a sneezing giant were weaker jokes; the time went into making these better.
+- *They never come by themselves to a scenario, a weekly challenge, a match, the map editor or a city at war*, nor can they be
+  set loose in the first three or in a raid: nothing that is scored plays otherwise than before, and no older week needs a rule.
+- *Their dice are their own*: every roll is made afresh from the seed, so no other system's rolls move.
+- *Where a visitor is at any tick is worked out, not kept*: the simulation and every page have it at the same spot.
+- *Bread is a few stalls the duck eats, not a building*: a plaza that stayed would be cheaper than a real one.
+- *Their two stickers aren't on the Silly page*, which is full at six, and count for none of the real disasters'.

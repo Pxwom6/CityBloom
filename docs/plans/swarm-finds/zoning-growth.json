@@ -1,0 +1,122 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "One stroke of the zone brush down the middle of a block zones only one side so that it can grow; the other side is painted green and stays empty for good",
+    "severity": "high",
+    "files": [
+     "src/tools/zoneTool.ts:23",
+     "src/tools/zoneTool.ts:26",
+     "src/tools/zoneTool.ts:80",
+     "src/tools/zoneTool.ts:84"
+    ],
+    "player": "Two streets an ordinary 70 to 96 m apart, one drag of the default 24 m brush between them. The whole block turns green, but homes come up along one street only (none at all at 96 m). The same happens beside a single street when the stroke is 44 to 56 m from it. All they hear is 'The city wants more homes: Zone more residential land', which they have just done.",
+    "repro": "(1) cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/kerbtwo.ts (the real ZoneTool driven by pointer events, sending to a real Sim). (2) /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/kerbgap.ts R (one street, strokes at growing distances). (3) On the real page: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/page.mjs (own server on port 4391; pictures page-zoned.png and page-grown.png in the same folder).",
+    "evidence": "kerbtwo.ts: 'streets 76 m apart, stroke 1 m off the middle: left street: zoned by row 0 17 19 18, homes 0 | right street: zoned by row 16 18 18 18, homes 16'; 'stroke -1 m off the middle: left street: zoned by row 16 18 19 18, homes 16 | right street: zoned by row 0 17 18 18, homes 0'; 'streets 96 m apart: left street: zoned by row 0 0 16 18, homes 0 | right street: zoned by row 15 0 17 17, homes 0; demand R 0.429'. kerbgap.ts: 'stroke 40 m from the street: cells zoned by row 26 28 28 28; after 3 months 25 buildings'; 'stroke 44 m from the street: cells zoned by row 26 0 28 28; after 3 months 0 buildings, 0 residents, demand R 0.599; The city wants more homes: Zone more residential land along roads with access to the highway.' Real page: 'homes after three game days: beside the left street 0 , beside the right street 16'. The picture shows the left street's kerb row bare beside three green rows, and homes only on the right.",
+    "cause": "Lots grow only from the row at the kerb, and homes and industry need the second row too. The helper meant to cure 'zone paint that never grew' (paintKerb) has two holes. It looks only at the ONE nearest road (net.nearestSegment), so the other street whose back rows the brush also covered gets no front row. And it paints only the front row, with a 5 m brush, although kerbPoint lets it act while the brush edge is up to hw+28 m out. When the edge is past the second row's centre (hw+12 m), row 2 (and row 3) stays unzoned between the front row and the painted back rows.",
+    "fix": "In ZoneTool.paintKerb, work from the cells the stroke covered (net.cellsNearPath over the same points and radius). For every column covered on any block whose front is missing, also paint the rows between it and the kerb, in the same stroke. This is page-side only, so recorded runs, replays and shared cities do not move. Watch the most points a room accepts in one stroke, don't reach across a road the brush barely touched, and see the separate find about overwriting another zone's kerb row. tests/zoneKerb.test.ts covers only the 35 m case; add 48 m and two streets."
+   },
+   {
+    "title": "Homes and shops whose trouble has been put right still fall into ruin before anyone can move back, while the inspector promises people within a month",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/growth.ts:320",
+     "src/sim/systems/growth.ts:333",
+     "src/sim/systems/growth.ts:334",
+     "src/client/whyEmpty.ts:39",
+     "src/data/balance.ts:54"
+    ],
+    "player": "A town cut off from the highway empties. The player builds the road again, clicks an empty home and reads 'Things are better here now: people should move back within about a month' (a month is a game day). Hours later nearly every building in town collapses at once.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/lateRoad.ts (bulldozes the link to the highway, builds it again 60, 100 and 110 game hours later, asks the inspector's own whyEmpty() about every empty building, then waits a day).",
+    "evidence": "'road back after 60 h: 184 stand empty, 180 of them told \"people should move back within about a day\" (e.g. 135: 56 h from ruin, 4 good hours of 24) / a day later: lived in 180, empty 0, in ruins or gone 0'. 'road back after 100 h: 184 stand empty, 180 of them told ... (e.g. 135: 16 h from ruin, 4 good hours of 24) / a day later: lived in 0, empty 0, in ruins or gone 180'. Same at 110 h: 180 of 180 in ruins.",
+    "cause": "lifecycle() needs 24 good hours in a row to fill an abandoned building, but keeps adding to distress every hour while those good hours are being counted, and rubbles it at 48 + 96 whatever the count stands at. So whenever conditions come right 72 to 96 hours after a building emptied, ruin always wins. whyEmpty.returning looks only at the mood and the road, never at the hours left.",
+    "fix": "In lifecycle(), don't move the ruin clock while b.good > 0 (add to distress and test for ruin only when the hour was not a good one). Keep the old rule in weekly challenges before week 56 through lifeForbids(sim), as the neighbouring darkHours rule does, because runs are replayed. It can move war and legacy goldens in towns that hold abandoned buildings. The page-only alternative is for whyEmpty to promise only when 24 minus the good hours is less than the hours to ruin."
+   },
+   {
+    "title": "The inspector promises that people will move back into homes emptied by a power or water cut, when the sim has already ruled them out, always so in this week's challenge",
+    "severity": "medium",
+    "files": [
+     "src/sim/sim.ts:3463",
+     "src/sim/systems/growth.ts:311",
+     "src/sim/systems/growth.ts:318",
+     "src/client/whyEmpty.ts:39"
+    ],
+    "player": "The lights come back and every empty home says 'Things are better here now: people should move back within about a month'. Nobody ever comes, and two to three game days later they all collapse. In an ordinary city this happens once a home has stood dark for more than two days. In a weekly challenge before week 56 (week 51 was tried) it happens even with the power back within hours of the homes emptying.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/lateChallenge.ts 51 (a real week 51 challenge city) and /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/lateLights.ts (an ordinary town, power back after 80, 110 and 130 h).",
+    "evidence": "Challenge, week 51, plants rebuilt 56 h after they went: 'homes empty 24, told \"people should move back within about a month\" 24 / +24 h: lived in 0, empty 24, still promised 24 / +24 h: lived in 0, empty 24, still promised 24 / +48 h: lived in 0, empty 0, ruins or gone 24'. Ordinary town: 'power back after 110 h without: 129 homes stand empty; the inspector says of 60 that people should move back within about a day (home 135: mood 0.576, empty for 64 h, hours of good conditions counted 0) / +24 h: lived in 0, empty 60 (promised still: 60) / +24 h: lived in 0, empty 0, in ruins or gone 60'. Control, power back after 80 h: 60 of 61 lived in again a day later.",
+    "cause": "lifecycle() gives an emptied building the utilities it would get now (supplyForEmptied) only while b.good > 0 or distress < abandonAt + darkHours, and not at all where lifeForbids(sim). buildingDetails() calls ifLivedIn(b, supplyForEmptied(this).get(b.id)) with neither condition. The page is told a mood of 0.5 or more while the sim reckons with the lights off and counts no good hour ('hours of good conditions counted 0').",
+    "fix": "Put lifecycle's condition into one shared helper (the supply an emptied building counts on, or undefined) and use it in both places. The inspector then gives the real reason and how long until the ruin. It is display only and moves no state. whyEmpty already words the past reason as 'when they left', so the text may want a line saying it has stood dark too long and will be cleared for something new."
+   },
+   {
+    "title": "Painting homes behind a row zoned for shops silently turns the shops' row into homes, and Dezone with the same stroke leaves that row zoned",
+    "severity": "medium",
+    "files": [
+     "src/tools/zoneTool.ts:80",
+     "src/tools/zoneTool.ts:84",
+     "src/tools/zoneTool.ts:26"
+    ],
+    "player": "They zone shops along an avenue's kerb, then homes behind, keeping the brush circle clear of the shops. The blue kerb row, which the circle never touched, goes green and the shops never come. Rubbing the stroke out with Dezone clears the rows behind but leaves the kerb row zoned.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/kerbover.ts (the real ZoneTool: shops painted along the kerb, then homes behind, then Dezone over the homes' stroke).",
+    "evidence": "'avenue (half width 10.5): shops painted along the kerb: row 1: 27 shops 0 homes, row 2: 24 shops 0 homes' / 'then homes, 8 m brush, centre 24 m out (nearest edge of the brush 16 m from the road's middle, the kerb row's centre 14.5): row 1: 1 shops 26 homes, row 2: 0 shops 27 homes, row 3: 0 shops 26 homes' / 'the same stroke with Dezone: row 1: 1 shops 26 homes, row 2: 0 shops 0 homes, row 3: 0 shops 0 homes'. The same with a 24 m brush 40 m from an avenue and 36 m from a street.",
+    "cause": "paintKerb sends a plain zone command for the kerb row, which overwrites any empty cell whatever it is zoned, though the player's brush did not reach it. It is skipped for 'none', so Dezone does not take back what the same stroke would have painted. DECISIONS records the kerb row being painted, but not that it overwrites another zone.",
+    "fix": "Paint the kerb row only where its cells are unzoned or already this zone (the page knows them from world.netState.blocks). For Dezone, clear the kerb row in front of a stroke where it holds the same zone as the cells being cleared. Both are page side only, and best done together with the first find, since it is the same function."
+   },
+   {
+    "title": "Zoned ground that no lot can ever fit on stays empty for good, and the only advice is to zone more",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/advisors.ts:939",
+     "src/sim/systems/growth.ts:256",
+     "src/sim/systems/growth.ts:278"
+    ],
+    "player": "The playtest city Ashton stands at exactly 1,331 residents for a year with demand for homes at 0.76 to 1.0 and residential paint all over town. The advisor says every month 'The city wants more homes: Zone more residential land along roads with access to the highway', the very thing that isn't working. Nothing says that a strip one row deep (streets under about 44 m apart), or industry on a bend, never grows anything.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/deadpaint.ts Saves/Ashton.citybloom 12. Also onerow.ts (two streets 32 to 64 m apart) and curves.ts (zoned front cells left empty along bends in a sandbox city with demand held at 1) in the same folder.",
+    "evidence": "deadpaint.ts, the same at months 0, 3, 6, 9 and 12: 'pop 1331, demand R 0.822 ... 0.999 ... 0.861; free zoned front cells {\"R second row not free ground\":22,\"C a lot fits\":4,\"I too narrow\":3,\"R second row not zoned the same\":12} / The city wants more homes: Zone more residential land along roads with access to the highway.' and 'of 37 front cells no lot fitted on, 35 are still empty after 12 months'. onerow.ts: 'gap 40: ... first street rows built/zoned 22/23 22/22 0/0 0/0 | second rows built/zoned 0/22 0/0'. curves.ts: 'street I: ... front cells 299, zoned and empty 146'.",
+    "cause": "The smallest home lot is 1x2 and the smallest works 2x2 (with no more than 0.1 rad of bend between columns), and growthPass skips any column where none fits. Paint is accepted on every valid cell all the same, and the planning advice looks only at demand > 0.5, never at whether the zoned ground still empty can take a lot.",
+    "fix": "In the planning advice, count the free zoned front columns of that zone and how many can take its smallest lot (lotFits). If ground is zoned but none of it fits, say so and why: too shallow (homes need two rows behind the kerb, works two by two), too narrow or too bent, with 'Show me' on it. It only changes advice, not state. advise() runs in the sim, so keep the count cheap in a big city; tests that match the title 'The city wants more ...' (the balance mayor follows titles) should keep it."
+   },
+   {
+    "title": "Undo of a zoning stroke, then Redo straight away, is refused if even one home had started in the meantime",
+    "severity": "low",
+    "files": [
+     "src/sim/history.ts:451",
+     "src/sim/history.ts:504"
+    ],
+    "player": "They paint 474 cells with time running, press Undo a moment later, change their mind and press Redo: 'Can't redo the zoning: buildings have grown or lots have changed there since'. Nothing has changed since the Undo, and the whole stroke has to be painted again.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/undoredo.ts",
+    "evidence": "'painted 474 cells zoned 474 / 15 minutes later: buildings 6 / undo: true cells zoned 12 / redo at once: Can't redo the zoning: buildings have grown or lots have changed there since cells zoned 12 / redo again: Can't redo the zoning: buildings have grown or lots have changed there since'",
+    "cause": "Undo leaves the zoning under buildings that have grown since (the skip at history.ts:504), so those cells still hold the zone the redo would write. Redo's check wants every cell exactly as it was before the stroke (unzoned), finds those built cells zoned and refuses the whole edit.",
+    "fix": "In applyEdit's check, let a blocks.zone cell pass when it has a building not in this edit (lotsInEdit) and already holds the value about to be written; the apply step skips it anyway. Leave the old answer for asRecorded, since undo and redo are part of recorded challenge runs."
+   },
+   {
+    "title": "A cottage or corner shop on a small lot that is 'upgraded' has less room than before",
+    "severity": "low",
+    "files": [
+     "src/sim/world/buildings.ts:94",
+     "src/sim/systems/growth.ts:406",
+     "src/data/buildings.ts:37"
+    ],
+    "player": "A happy, full street rebuilds itself to level 2 and loses a resident from each house, while the demand bar asks for more homes. A level 3 house on a one-column, two-row lot holds 3 or 4 people where the first cottage held 5. Net room still rises town-wide thanks to the bigger lots, so it is small but backwards.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/upgrades.ts 8 (every upgrade that finishes in a served town, room before and after); caps.ts in the same folder lists each step.",
+    "evidence": "'upgradesFinished: 401, less: 90, same: 18, more: 293'; ''R001 1x2 (5) -> R002 1x2 (4)': 62', ''R001 1x2 (5) -> R012 1x2 (4)': 3', ''R012 1x2 (4) -> R013 1x2 (3)': 2'; 'tick 860: home 147 R001 1x2 (5) -> R002 1x2 (4), lived in by 5 before; demand for homes 0.666'. caps.ts: 'R density 0 on 1x2: level 1 wealth 0 holds 5 -> level 2 wealth 0 holds 4 (-20%)', 'R density 0 on 1x3: level 1 wealth 0 holds 8 -> level 2 wealth 0 holds 6 (-25%)'.",
+    "cause": "buildingCapacity scales the new level's capacity by the lot's share of that level's full lot. For low-density homes and shops the full lot grows faster than the capacity (1x2 for 5, 2x2 for 8, 2x3 for 12), so on an unchanged lot each level holds less; the wealth factors lower it further. DESIGN.md says an upgrade is a 'rebuild in place at level+1 (bigger model and capacity)'.",
+    "fix": "Never let an in-place upgrade lower the room: give buildingCapacity a floor of what level 1 of the same zone and density would hold on that lot, or raise the level 2 and 3 base capacities of low density. This changes growth everywhere: balance runs, goldens and recorded challenge runs move, so gate it by challenge week and rerun the balance tool."
+   },
+   {
+    "title": "The advisor says rubble clears faster near a fire station, and it does not",
+    "severity": "low",
+    "files": [
+     "src/sim/systems/advisors.ts:475",
+     "src/sim/systems/incidents.ts:217"
+    ],
+    "player": "After a disaster or a fire the safety advisor tells them 'Crews clear rubble within about 2 months, faster near a fire station'. A station built for that changes nothing: every ruin lies exactly 36 hours.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/zoning-growth/rubble.ts",
+    "evidence": "'4 lots of rubble: Crews clear rubble within about 2 months, faster near a fire station. Bulldoze it to clear a lot now.' / 'with a fire station fire cover 1: cleared after 36 h; fire cover 1: cleared after 36 h; fire cover 0.328: cleared after 36 h; fire cover 0.328: cleared after 36 h' / 'with none in town fire cover 0: cleared after 36 h' (four of four)",
+    "cause": "The hourly loop adds one to rubbleH for every ruin and removes it at rubbleClearHours (36). Nothing in the code reads fire cover, and it is the only place rubble clears.",
+    "fix": "Take the words 'faster near a fire station' out of the advice (safe: text only). Making it true would change every town with rubble, goldens and challenge runs included."
+   }
+  ],
+  "covered": "Read closely: zoning.ts, growth.ts, demand.ts, world/buildings.ts, the lots, split, merge and validity half of network.ts, history.ts, zoneTool.ts, whyEmpty.ts, happiness.ts, and the planning, safety and transport advice.\n\nTried and found sound:\n- **Lots under random play** (lotfuzz.ts; about 35 towns on four land types, up to 80 commands each: roads of six kinds, upgrades, roundabouts, bulldozing, zoning, terraforming, undo and redo, disasters, waits). After every step each building's cells were its own, valid and of its zone; buildings stood where their lot is, at its height; none overlapped another, stood on a road or in water. No fault in any finished town. Town20k, Ashton and the demo town pass the same checks.\n- **Curves, corners and dead ends** in a sandbox city on five road and zone mixes: no overlapping cells, and no building reaches more than 0.45 m into a road's corridor.\n- **Zoning over standing homes, bulldozing and rezoning, undo and redo of those in order, and painting over a ruin**: all behave as DECISIONS says.\n- **Homes that begin an upgrade in the middle of a matching round** keep their jobs (258 watched).\n- **Businesses short of workers** are not left and lived in again in a loop.\n- **Towns stuck for one reason** (homes only, shops only, high taxes): the advisors name the missing zones and the taxes.\n- **Lights back within a day and a half of the homes emptying**: people do move back.\n- The first find was also seen on the real page, with pictures.",
+  "notCovered": "- Zoning by touch on a phone in the real page. The same tool code was driven by mouse on the page, and headless with touch-type events.\n- Zoning by several players in one room, and one player's undo over another's rezoning.\n- Lots on ferry-only islands, fallout ground and heritage districts beyond reading the code.\n- Growth on ground still under flood water was read, not run.\n- The lot probe did not place or move city buildings, so lots beside those moving in and out were not checked.\n- Lots along railways only as random rail lines in the fuzz.\n- None of the suggested fixes was tried; their effect on goldens and balance is my reading of the code."
+ }
+}

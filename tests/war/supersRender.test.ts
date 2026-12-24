@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Mesh, RingGeometry } from 'three';
+import { Mesh, RingGeometry, Vector3 } from 'three';
 import type { ClientWorld } from '../../src/client/world';
+import { buildingYaw } from '../../src/render/buildings';
 import { SuperEffects } from '../../src/render/shields';
 import type { SupersSummary } from '../../src/sim/systems/supers';
 
@@ -106,5 +107,25 @@ describe('M37 superweapon effects', () => {
     const later = new SuperEffects(world({ gate: { civic: 3, wait: 100, since: 20 } }, null));
     later.update(0);
     expect(later.shown.swirl).toBe(false);
+  });
+
+  it('the swirl lies in the gate’s ring, whichever way the gate is turned', () => {
+    for (const [angle, side] of [
+      [0, 1],
+      [0, -1],
+      [Math.PI / 2, 1],
+      [0.7, -1],
+    ] as const) {
+      const w = world({ gate: { civic: 3, wait: 119, since: 0.5 } }, null);
+      const gate = w.civics.get(3)!;
+      Object.assign(gate, { angle, side });
+      const fx = new SuperEffects(w);
+      fx.update(0);
+      const swirl = fx.group.children.find((m) => m.visible) as Mesh;
+      // The ring stands in the building's own x and y: through it is its z, which its yaw turns.
+      const through = new Vector3(0, 0, 1).applyAxisAngle(new Vector3(0, 1, 0), buildingYaw(gate));
+      const out = new Vector3(0, 0, 1).applyQuaternion(swirl.quaternion);
+      expect(Math.abs(out.dot(through)), `at ${angle}, side ${side}`).toBeCloseTo(1, 5);
+    }
   });
 });

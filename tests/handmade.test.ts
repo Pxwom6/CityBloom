@@ -4,9 +4,18 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { bakeModel, TRI_GROUND, TRI_NEAR, UNIT_BAND, UNIT_DARK, type BakedModel } from '../src/models/bake';
 import { groundLift, inspectModel } from '../src/models/check';
 import { decodeModels, encodeModels } from '../src/models/codec';
+import { loadRecipes } from '../scripts/kit/recipes';
 import { readBudgets } from '../scripts/lib/modelPipeline';
-import { GROUND_FLOOR } from '../src/models/spec';
-import { SURF_CAR, SURF_GRASS, type ModelData } from '../src/render/assets/builder';
+import { makeDesign } from '../src/models/kit/design';
+import { GROUND_FLOOR, targetOf } from '../src/models/spec';
+import {
+  SURF_CAR,
+  SURF_GRASS,
+  rimCode,
+  rimColour,
+  rimShape,
+  type ModelData,
+} from '../src/render/assets/builder';
 import {
   BASE_TOP,
   HandmadeModels,
@@ -39,6 +48,12 @@ const M = Object.fromEntries(
   ).map((m) => [m.id, m]),
 ) as Record<string, BakedModel>;
 
+const kit = async (id: string): Promise<BakedModel> => {
+  const [r] = await loadRecipes([id]);
+  const t = targetOf(id)!;
+  return makeDesign(r!, { kind: t.kind, def: t.def, design: t.design });
+};
+
 const tris = (m: ModelData) => m.pos.length / 9;
 const opts = (W: number, D: number, seed = 0) => ({
   W,
@@ -62,12 +77,14 @@ function box(m: ModelData, above = false) {
 }
 /** The colour a copy's front wall is painted: that of the biggest face looking at the road, by x range. */
 function wallColour(m: ModelData, x0: number, x1: number): string {
+  // (Unpacked each time they are asked for: once is enough.)
+  const { nrm, col } = m;
   let best = '';
   let bestArea = 0;
   for (let t = 0; t < m.pos.length; t += 9) {
     const x = (m.pos[t]! + m.pos[t + 3]! + m.pos[t + 6]!) / 3;
     const y = Math.min(m.pos[t + 1]!, m.pos[t + 4]!, m.pos[t + 7]!);
-    if (x < x0 || x > x1 || y < 3.5 || m.nrm[t + 2]! > -0.9) continue;
+    if (x < x0 || x > x1 || y < 3.5 || nrm[t + 2]! > -0.9) continue;
     const ux = m.pos[t + 3]! - m.pos[t]!;
     const uy = m.pos[t + 4]! - m.pos[t + 1]!;
     const vx = m.pos[t + 6]! - m.pos[t]!;
@@ -77,7 +94,7 @@ function wallColour(m: ModelData, x0: number, x1: number): string {
     bestArea = area;
     // The upper corner's colour (the foot of a wall is darkened).
     const top = [0, 3, 6].reduce((a, k) => (m.pos[t + k + 1]! > m.pos[t + a + 1]! ? k : a), 0);
-    best = [0, 1, 2].map((c) => m.col[t + top + c]!.toFixed(3)).join(',');
+    best = [0, 1, 2].map((c) => col[t + top + c]!.toFixed(3)).join(',');
   }
   return best;
 }
@@ -120,6 +137,39 @@ describe('a hand-made model on a lot', () => {
     expect(cars()).toBe(0);
   });
 
+  it('puts a garden shed with a pitched roof and a door behind a house', () => {
+    const lids = new Set<string>();
+    for (let seed = 0; seed < VARIANTS; seed++) {
+      const m = buildHandModel(M.R001!, { ...opts(8, 24, seed), base: PALETTES.grass, yard: 'R' });
+      // What stands at the back of the lot, close up and from afar.
+      const at = (d: ModelData) => {
+        const { pos, nrm, col } = d;
+        const found: { up: number; side: number; front: boolean; colour: string }[] = [];
+        for (let t = 0; t < pos.length; t += 9) {
+          const y = Math.min(pos[t + 1]!, pos[t + 4]!, pos[t + 7]!);
+          const top = Math.max(pos[t + 1]!, pos[t + 4]!, pos[t + 7]!);
+          if (Math.min(pos[t + 2]!, pos[t + 5]!, pos[t + 8]!) < 9 || top < BASE_TOP + 0.5) continue;
+          const colour = [0, 1, 2].map((k) => col[t + k]!.toFixed(2)).join();
+          found.push({ up: nrm[t + 1]!, side: nrm[t]!, front: nrm[t + 2]! < -0.9 && y < 1, colour });
+        }
+        return found;
+      };
+      const [near, far] = [at(m), at(m.far!)];
+      for (const shed of [near, far]) {
+        // Two slopes, one each way, and no flat lid: snow would make that the colour of the ground.
+        expect(shed.filter((f) => f.up > 0.3 && f.side > 0.3).length, `${seed}`).toBe(2);
+        expect(shed.filter((f) => f.up > 0.3 && f.side < -0.3).length, `${seed}`).toBe(2);
+        expect(shed.filter((f) => f.up > 0.95)).toEqual([]);
+      }
+      // The door looks at the house, in a colour the boards aren't.
+      expect(new Set(near.filter((f) => f.front).map((f) => f.colour)).size).toBeGreaterThan(1);
+      expect(far.length).toBeLessThan(near.length);
+      lids.add(near.find((f) => f.up > 0.3)!.colour);
+    }
+    // Not the same shed in every garden.
+    expect(lids.size).toBeGreaterThan(2);
+  });
+
   it('drops the windows a neighbour in the row hides, and keeps the outer ones', () => {
     const one = buildHandModel(M.R103!, opts(8, 16));
     const two = buildHandModel(M.R103!, opts(16, 16));
@@ -150,25 +200,36 @@ describe('a hand-made model on a lot', () => {
     let mirrored = 0;
     for (let seed = 0; seed < VARIANTS; seed++) {
       const m = buildHandModel(M.R103!, opts(8, 16, seed));
+      const { nrm, col } = m;
       // The door is left of centre as drawn; mirrored, right of it.
       let doorX = 0;
       let n = 0;
       const door = new Color(...M.R103!.colors[7]!);
       for (let t = 0; t < m.pos.length; t += 9)
-        if (Math.abs(m.col[t]! / 0.78 - door.r) < 0.12 && m.pos[t + 1]! < 3.2 && m.nrm[t + 2]! < -0.9) {
+        if (Math.abs(col[t]! / 0.78 - door.r) < 0.12 && m.pos[t + 1]! < 3.2 && nrm[t + 2]! < -0.9) {
           doorX += m.pos[t]!;
           n++;
         }
       if (n && doorX / n > 0) mirrored++;
       // Roof tops still look up, and the front wall still looks at the road.
       for (let t = 0; t < m.pos.length; t += 9) {
-        const flat = Math.abs(m.nrm[t + 1]!) > 0.99;
+        const flat = Math.abs(nrm[t + 1]!) > 0.99;
         if (flat && m.pos[t + 1]! > 18.8 && m.pos[t + 1]! < 19 && Math.abs(m.pos[t]!) < 3)
-          expect(m.nrm[t + 1]!).toBeGreaterThan(0);
+          expect(nrm[t + 1]!).toBeGreaterThan(0);
       }
     }
     expect(mirrored).toBeGreaterThan(1);
     expect(mirrored).toBeLessThan(VARIANTS - 1);
+  });
+
+  it('is as tall before it is painted as it turns out to be', () => {
+    for (const m of Object.values(M))
+      for (const deep of [m.d, m.d + 8]) {
+        const look = buildHandModel(m, opts(m.w, deep, 1));
+        const told = look.height;
+        expect(told).toBeCloseTo(box(look).max[1]!, 4);
+        expect(look.far!.height).toBe(told);
+      }
   });
 
   it('has a far and a skyline version in the same paint', () => {
@@ -179,17 +240,18 @@ describe('a hand-made model on a lot', () => {
     expect(m.far!.height).toBe(m.height);
     const colours = (x: ModelData) => {
       const s = new Set<string>();
-      for (let i = 0; i < x.pos.length; i += 3)
-        if (x.pos[i + 1]! > 3.2 && x.emi[i / 3] === 0 && !x.win![i / 3])
-          s.add([0, 1, 2].map((c) => x.col[i + c]!.toFixed(3)).join(','));
+      const { pos, col } = x;
+      for (let i = 0; i < pos.length; i += 3)
+        if (pos[i + 1]! > 3.2 && x.emi[i / 3] === 0 && !x.win![i / 3])
+          s.add([0, 1, 2].map((c) => col[i + c]!.toFixed(3)).join(','));
       return s;
     };
     const near = colours(m);
     for (const c of colours(m.far!)) expect(near.has(c)).toBe(true);
     for (const c of colours(m.sky!)) expect(near.has(c)).toBe(true);
-    // The skyline version needs no plinth sides: far away nothing is seen under a lot.
+    // Each has the plinth's sides: without them a lot on a slope showed its edge going as the skyline took over.
     expect(box(m.far!).min[1]).toBe(-5);
-    expect(box(m.sky!).min[1]).toBeGreaterThanOrEqual(0);
+    expect(box(m.sky!).min[1]).toBe(-5);
     // Every window that lights is in every version, under the same number (the unlit strips
     // between a long band's runs are left out of the skyline).
     const lights = (x: ModelData) => new Set([...x.win!].filter((w) => w && m.winChance![w - 1]! > 0));
@@ -210,12 +272,63 @@ describe('a hand-made model on a lot', () => {
     for (let i = 0; i < out.n; i++)
       if (m.win![i] === strips) {
         strip++;
-        expect(out.emi[i]).toBe(0);
+        expect(out.glow(i)).toBe(0);
       }
     expect(strip).toBeGreaterThan(0);
     // Every run lights at a chance of 1.
     const runs = [...M.convention!.units].filter((k) => k === UNIT_BAND).length;
     expect([...m.winChance!].filter((c) => c === 1).length).toBeGreaterThanOrEqual(runs);
+  });
+
+  it('face the way they stand, whichever way their street runs', async () => {
+    // (A round porch and a round roof, whose sides look every way there is.)
+    for (const id of ['C012-2', 'convention']) {
+      const m = buildHandModel(await kit(id), opts(24, 24, 3));
+      const { nrm } = m.packed!;
+      const off = new Set<string>();
+      for (let deg = 0; deg < 360; deg++) {
+        const out = new Arrays(false);
+        const yaw = (deg * Math.PI) / 180;
+        appendModel(out, m, 0, 0, 0, yaw);
+        const face = out.geometry().getAttribute('face').array;
+        for (let t = 0; t < out.n; t += 3) {
+          const [x, z] = [nrm[t * 3]!, nrm[t * 3 + 2]!];
+          const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+          const [dx, dz] = [face[t * 4]! - (x * c + z * s), face[t * 4 + 2]! - (z * c - x * s)];
+          if (Math.max(Math.abs(dx), Math.abs(dz)) > 1) off.add(`${x} ${z} at ${deg}`);
+        }
+      }
+      expect([...off], id).toEqual([]);
+    }
+  });
+
+  it('go into a block straight from their packed numbers as they do corner by corner', async () => {
+    const [w, d] = [24, 24];
+    const near = buildHandModel(M.R103!, opts(w, d));
+    // (A kit building from afar has windows drawn with their frames.)
+    const framed = buildHandModel(await kit('R103-2'), opts(24, 24, 3)).far!;
+    expect(framed.pane).toBeTruthy();
+    for (const m of [near, near.far!, near.sky!, framed]) {
+      const { pos, nrm, col, emi, win, winChance, shade, pane, rim, height } = m;
+      const loose: ModelData = { pos, nrm, col, emi, win, winChance, shade, pane, rim, height };
+      expect(m.packed).toBeTruthy();
+      const [quick, slow] = [m, loose].map((x) => {
+        const out = new Arrays(true, true);
+        appendModel(out, m, 1, 2, 3, 0, false, undefined, 5);
+        appendModel(out, x, 310.5, 21, -77, 0.7, false, 40, 12, -9);
+        return out.geometry();
+      });
+      expect(quick!.userData.casters).toBe(slow!.userData.casters);
+      for (const name of ['position', 'face', 'paint', 'pane', 'clipY']) {
+        const [a, b] = [quick, slow].map((g) => g!.getAttribute(name).array);
+        expect(a!.length, name).toBe(b!.length);
+        // (A normal unpacked and packed again may round the other way.)
+        const slack = name === 'face' ? 1 : 0;
+        let off = 0;
+        for (let i = 0; i < a!.length; i++) off = Math.max(off, Math.abs(a![i]! - b![i]!));
+        expect(off, name).toBeLessThanOrEqual(slack);
+      }
+    }
   });
 
   it('each copy of a building lights its own windows, the same ones every time', () => {
@@ -227,7 +340,7 @@ describe('a hand-made model on a lot', () => {
       const out = new Arrays(false);
       appendModel(out, m, 0, 0, 0, 0, look, undefined, seed);
       const on = new Set<number>();
-      for (let i = 0; i < out.n; i++) if (m.win![i] && out.emi[i]! > 0) on.add(m.win![i]!);
+      for (let i = 0; i < out.n; i++) if (m.win![i] && out.glow(i) > 0) on.add(m.win![i]!);
       return on;
     };
     const a = lit(101);
@@ -244,6 +357,36 @@ describe('a hand-made model on a lot', () => {
     // Lit panes glow at 0.6 to 1; an abandoned building is dark.
     expect(lit(101, true).size).toBe(0);
     expect(lit(101, 0.8).size).toBe(0);
+  });
+
+  it('packs a vertex into 28 bytes and loses nothing the eye would miss', () => {
+    const out = new Arrays(false);
+    const turn = Math.sqrt(0.5);
+    out.push(1234.5, 6.25, -77, 0, turn, -turn, 0.25, 0.5, 1, SURF_GRASS, 0);
+    out.push(1, 2, 3, 1, 0, 0, 0, 0.001, 0.2, 0.9, 0);
+    out.frame(0, 32767, rimCode(0.8, 0.8, 0.7, rimShape(0.2, 0.06)));
+    const g = out.geometry();
+    const names = ['position', 'face', 'paint', 'pane'];
+    expect(names.map((k) => g.getAttribute(k).count)).toEqual([2, 2, 2, 2]);
+    const bytes = names.reduce((s, k) => s + (g.getAttribute(k).array as Uint8Array).byteLength, 0);
+    expect(bytes / 2).toBe(28);
+    expect([out.at(0), out.at(1)]).toEqual([
+      [1234.5, 6.25, -77],
+      [1, 2, 3],
+    ]);
+    const [face, paint, pane] = [g.getAttribute('face'), g.getAttribute('paint'), g.getAttribute('pane')];
+    [0, turn, -turn].forEach((v, k) => expect(face.getComponent(0, k)).toBeCloseTo(v, 1));
+    expect(Math.abs(out.glow(0) - SURF_GRASS)).toBeLessThan(0.02);
+    expect(Math.abs(out.glow(1) - 0.9)).toBeLessThan(0.02);
+    expect(paint.getX(0)).toBeCloseTo(0.25, 4);
+    expect(paint.getY(1)).toBeCloseTo(0.001, 4);
+    // Only the second is in a window drawn with its frame.
+    expect([pane.getX(0), pane.getY(0), pane.getY(1)]).toEqual([0, 0, 1]);
+    const code = Math.round(paint.getW(1) * 65535);
+    const [r, , b] = rimColour(code);
+    expect(Math.abs(r - 0.8)).toBeLessThan(0.07);
+    expect(Math.abs(b - 0.7)).toBeLessThan(0.07);
+    expect(code >> 12).toBe(rimShape(0.2, 0.06));
   });
 
   it('plants the game trees where the model marks them, wherever the copy stands', () => {

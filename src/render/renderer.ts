@@ -33,6 +33,9 @@ import { RoadRenderer } from './roads';
 import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
 import { BuildingRenderer, buildingYaw } from './buildings';
+import { View } from './lodChunks';
+import { BState } from '../sim/world/buildings';
+import type { Looks } from './buildingLooks';
 import type { ModelData } from './assets/builder';
 import { CivicRenderer } from './civics';
 import { VehicleRenderer } from './vehicles';
@@ -63,6 +66,8 @@ import { PhotoLens, type PhotoLook } from './photo';
 import { PostPipeline, type PostSettings } from './post';
 import { castNearOnly } from './sunShadow';
 import { DisasterRenderer } from './disasters';
+import { SillyShow, parkingSpot } from './sillyShow';
+import { breeze } from './turning';
 import { frameLook, photoWeather, WeatherRenderer, worldLook, type WeatherLook } from './weather';
 import type { ClimateId, Season, WeatherKind } from '../data/climate';
 
@@ -144,6 +149,22 @@ const NO_BOMB: AtomStats = {
 };
 const NO_FIGHTERS: readonly Fighter[] = [];
 
+/** Where a lot or site is, and how far it reaches. */
+interface Ground {
+  x: number;
+  z: number;
+  r: number;
+}
+const siteOf = (c: { x: number; z: number; def: string }): Ground => {
+  const d = CIVIC.get(c.def);
+  return { x: c.x, z: c.z, r: d ? Math.hypot(d.w, d.d) / 2 : 0 };
+};
+const lotOf = (b: { x: number; z: number; w: number; d: number }): Ground => ({
+  x: b.x,
+  z: b.z,
+  r: (Math.hypot(b.w, b.d) * CELL) / 2,
+});
+
 export class GameRenderer {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -200,6 +221,8 @@ export class GameRenderer {
   /** Helpers hidden for photo mode, and whether each was showing. */
   private hidden: { obj: { visible: boolean }; was: boolean }[] = [];
   readonly disasters: DisasterRenderer;
+  /** The flying saucer and the giant duck. */
+  readonly silly: SillyShow;
   readonly weather: WeatherRenderer;
   /** How much the picture may shake and flash: the disasters, the weather and the bomb all ask it. */
   readonly calm = new Calm();
@@ -240,9 +263,15 @@ export class GameRenderer {
     atom: { ...NO_BOMB },
   };
 
+  /**
+   * The land, the roads and all that is on them: more than half of the work of a scene. The city's buildings
+   * come last, with `raise`, so that the kit's are made by the workers underneath it.
+   */
   constructor(
     readonly canvas: HTMLCanvasElement,
     readonly world: ClientWorld,
+    /** The looks its buildings wear, when they are chosen already (the page brings their models first). */
+    looks?: Looks,
   ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -269,7 +298,7 @@ export class GameRenderer {
     this.scene.add(this.roads.group);
     this.zones = new ZoneRenderer(world);
     this.scene.add(this.zones.group);
-    this.buildings = new BuildingRenderer(world, this.terrain.uniforms, this.weather.uniforms);
+    this.buildings = new BuildingRenderer(world, this.terrain.uniforms, this.weather.uniforms, looks);
     this.scene.add(this.buildings.group);
     this.civics = new CivicRenderer(world, this.buildings.lodMaterials);
     this.scene.add(this.civics.group);
@@ -318,6 +347,34 @@ export class GameRenderer {
     this.scene.add(battle, supers, atom);
     this.life = new LifeRenderer(world, this.calm, this.weather.uniforms);
     this.scene.add(this.life.group);
+    this.silly = new SillyShow(world, this.calm);
+    this.scene.add(this.silly.group);
+    this.silly.town = {
+      highest: (x, z, r) => {
+        let top = world.ground.h(x, z);
+        for (const id of world.bldHash.queryPoint(x, z, r)) {
+          const b = world.buildings.get(id);
+          if (b) top = Math.max(top, b.y + (this.buildings.heights.get(id) ?? 8));
+        }
+        for (const id of world.civHash.queryPoint(x, z, r)) {
+          const c = world.civics.get(id);
+          if (c) top = Math.max(top, c.y + (this.civics.heights.get(id) ?? 8));
+        }
+        return top;
+      },
+      roof: (id) => {
+        const b = world.buildings.get(id);
+        if (!b) return null;
+        const [c, s] = [Math.cos(buildingYaw(b)), Math.sin(buildingYaw(b))];
+        const p = parkingSpot(this.buildings.model(b), b.w * CELL, b.d * CELL);
+        return { x: b.x + p.x * c + p.z * s, y: b.y + p.y, z: b.z - p.x * s + p.z * c };
+      },
+      model: (id) => {
+        const b = world.buildings.get(id);
+        // (As it stood: what is left of one on its way up is rubble already.)
+        return b ? this.buildings.model({ ...b, state: BState.Active }) : null;
+      },
+    };
     this.life.festivals.flow = flow;
     this.life.festivals.trees = (id) => {
       const c = world.civics.get(id);
@@ -376,7 +433,6 @@ export class GameRenderer {
       }
       return out;
     };
-    this.trees.rebuildAll();
     this.scene.add(this.trees.group);
     // Small things cast in the near shadow cascade only (M26). Meshes added later (more cars)
     // are marked as they come, below.
@@ -418,6 +474,7 @@ export class GameRenderer {
       [supers, 'supers'],
       [atom, 'atom'],
       [this.life.group, 'life'],
+      [this.silly.group, 'silly'],
       [this.streetLights.group, 'streetLights'],
       [this.streetProps.group, 'streetProps'],
       [this.routeTint.group, 'routeTint'],
@@ -427,20 +484,7 @@ export class GameRenderer {
     for (const [o, name] of named) o.name = name;
     // Trees by buildings (the forest's under them, a hand-made model's garden trees): every
     // tree region the lot or site touches is rebuilt when it changes, moves or goes.
-    const touch = (at: { x: number; z: number; r: number }) => {
-      for (const [dx, dz] of [
-        [0, 0],
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1],
-      ] as const)
-        this.treePoints.push({ x: at.x + dx * at.r, z: at.z + dz * at.r });
-    };
-    const siteOf = (c: { x: number; z: number; def: string }) => {
-      const d = CIVIC.get(c.def);
-      return { x: c.x, z: c.z, r: d ? Math.hypot(d.w, d.d) / 2 : 0 };
-    };
+    const touch = (at: Ground) => this.touchTrees(at);
     const sites = new Map<number, { x: number; z: number; r: number }>();
     for (const c of world.civics.values()) sites.set(c.id, siteOf(c));
     world.onCivics((changed, removed) => {
@@ -459,11 +503,6 @@ export class GameRenderer {
         if (was) touch(was);
         sites.delete(id);
       }
-    });
-    const lotOf = (b: { x: number; z: number; w: number; d: number }) => ({
-      x: b.x,
-      z: b.z,
-      r: (Math.hypot(b.w, b.d) * CELL) / 2,
     });
     const lots = new Map<number, { x: number; z: number; r: number }>();
     for (const b of world.buildings.values()) lots.set(b.id, lotOf(b));
@@ -524,6 +563,13 @@ export class GameRenderer {
       this.blind = false;
       this.redrawReleased();
     });
+  }
+
+  /** Put up the city's buildings, and plant the trees among them: their models are here. */
+  raise(): void {
+    this.buildings.raise();
+    this.civics.raise();
+    this.trees.rebuildAll();
   }
 
   /** The GPU's context has been taken away, and nothing can be drawn until it is given back. */
@@ -671,6 +717,27 @@ export class GameRenderer {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** The trees on and round a lot or site are planted again. */
+  private touchTrees(at: Ground): void {
+    for (const [dx, dz] of [
+      [0, 0],
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ] as const)
+      this.treePoints.push({ x: at.x + dx * at.r, z: at.z + dz * at.r });
+  }
+
+  /**
+   * Kit buildings were made that something here stood waiting for: it is drawn again, garden trees and all.
+   * `all`: some can't be made at all, so every building chooses its look again.
+   */
+  modelsCame(all = false): void {
+    for (const b of this.buildings.modelsCame(all)) this.touchTrees(lotOf(b));
+    for (const c of this.civics.modelsCame(all)) this.touchTrees(siteOf(c));
   }
 
   /** Build every building mesh the view needs now, rather than a chunk a frame (tests, screenshots). */
@@ -830,9 +897,7 @@ export class GameRenderer {
     h: number,
     hour: number | null = null,
   ): void {
-    const c = this.controller;
-    const goal = { ...c.goal };
-    const current = { ...c.current };
+    let back: (() => void) | null = null;
     const hide = new Set(['icons', 'ghost', 'routeTint', 'coverageMap', 'zones']);
     const was = [
       ...this.scene.children.filter((k) => hide.has(k.name) || k === this.presence.group),
@@ -845,7 +910,7 @@ export class GameRenderer {
     const aspect = this.camera.aspect;
     this.hourOverride = hour;
     try {
-      c.setPose(pose, true);
+      back = this.controller.lend(pose);
       // Drawn at the frame's shape across the whole canvas, then copied at that shape: on a phone held
       // upright the picture is squeezed into the canvas and comes out right in the copy.
       this.camera.aspect = w / h;
@@ -857,12 +922,11 @@ export class GameRenderer {
       into.drawImage(this.canvas, 0, 0, this.canvas.width, this.canvas.height, 0, 0, w, h);
     } finally {
       if (this.war) this.war.atom.capturing = false;
-      Object.assign(c.goal, goal);
-      Object.assign(c.current, current);
       this.hourOverride = null;
       this.shadowAt = -Infinity;
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
+      back?.();
       for (const [k, v] of was) k.visible = v;
       this.terrain.uniforms.uOverlayOn.value = overlay;
     }
@@ -880,6 +944,10 @@ export class GameRenderer {
   private captureRatio: number | null = null;
   /** An hour to light the frame at instead of the city's (the timelapse's frames are all by day). */
   private hourOverride: number | null = null;
+  /** Dev pictures: the hour to light the scene at, whatever the clock says (the map editor's stands still). */
+  studioHour: number | null = null;
+  /** What the frame's camera sees: buildings in the picture are built first. */
+  private view = new View();
   /** When the shadow maps were last drawn (s of frame time). */
   private shadowAt = -1;
   /** Seconds between shadow map redraws close up (0: every frame; the graphics quality's). */
@@ -914,6 +982,15 @@ export class GameRenderer {
   }
   private landClimate: ClimateId | null = null;
 
+  /** Wheels, sails, hands and flags, at the display clock's time and in the weather on show (render/turning.ts). */
+  private turnBuildings(dt: number, windWay: number, hour?: number): void {
+    const { turns } = this.buildings;
+    const { kind, strength } = this.weather.look;
+    const tick = this.world.displayTick;
+    turns.time.frame(tick, dt, breeze(kind, strength, tick), windWay, this.calm.rest, hour);
+    turns.tell();
+  }
+
   frame(dt: number): void {
     this.time += dt;
     const p = this.photo;
@@ -927,7 +1004,7 @@ export class GameRenderer {
     const hour =
       this.terrain.uniforms.uOverlayOn.value > 0.5
         ? 13
-        : (p?.hour ?? this.hourOverride ?? hourOfDay(this.world.displayTick));
+        : (p?.hour ?? this.hourOverride ?? this.studioHour ?? hourOfDay(this.world.displayTick));
     const l = this.lighting;
     const bufH0 = this.renderer.getDrawingBufferSize(this.tmpSize).y;
     const pxm = bufH0 / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
@@ -936,6 +1013,7 @@ export class GameRenderer {
     const base = worldLook(this.world);
     const look = frameLook(base, this.weatherOverride, p ? photoWeather(p, base) : null, mapOn);
     this.wearLand(look);
+    const windWay = windAngle(this.world.options.seed, this.world.displayTick);
     this.weather.update(
       dt,
       this.time,
@@ -945,6 +1023,7 @@ export class GameRenderer {
       pxm,
       this.camera.position,
     );
+    this.turnBuildings(dt, windWay, p?.hour ?? this.hourOverride ?? undefined);
     l.update(hour);
     l.groundBounce(this.weather.look.season, this.weather.look.snow);
     l.applyWeather(this.weather);
@@ -1001,9 +1080,12 @@ export class GameRenderer {
     this.terrain.update(this.time, !!this.photo, this.renderer.getPixelRatio());
     this.zones.light(l.light);
     // Blacked out by a friend's tower (M37): the city's windows go dark, but for a few candles.
-    const dark = this.world.stats.war?.supers?.blackout ? 0.15 : 1;
-    this.buildings.update(l.night * dark, this.camera.position);
-    this.civics.update(this.camera.position, this.buildings.range);
+    // (And put out by its mayor, to send a flying saucer away: the street lamps too.)
+    const out = this.silly.lights;
+    const dark = (this.world.stats.war?.supers?.blackout ? 0.15 : 1) * out;
+    const view = this.view.from(this.camera);
+    this.buildings.update(l.night * dark, this.camera.position, view);
+    this.civics.update(this.camera.position, this.buildings.range, false, view);
     this.vehicleLights.night = l.night;
     this.vehicleLights.begin();
     const t0 = performance.now();
@@ -1013,7 +1095,7 @@ export class GameRenderer {
     // first at a tick moves them all.
     this.trafficMs = this.trafficMs * 0.9 + (performance.now() - t0) * 0.1;
     this.pedestrians.update(this.world.displayTick, this.controller.current);
-    this.streetLights.update(l.night, this.controller.current.distance);
+    this.streetLights.update(l.night * out, this.controller.current.distance);
     this.transit.update(this.world.displayTick);
     this.railVehicles.update(this.world.displayTick);
     this.vehicleLights.end();
@@ -1044,25 +1126,13 @@ export class GameRenderer {
     const pxPerMetre = bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     // Smoke, dust and flood water aren't lights: they take the light of the hour (M26).
     const smokeLight = 0.35 + 0.65 * l.light;
-    this.effects.update(
-      this.time,
-      pxPerMetre,
-      windAngle(this.world.options.seed, this.world.displayTick),
-      smokeLight,
-    );
+    this.effects.update(this.time, pxPerMetre, windWay, smokeLight);
     this.disasters.update(dt, this.world.displayTick, pxPerMetre, smokeLight);
     this.war?.battle.update(this.time, pxPerMetre, smokeLight);
     this.war?.supers.update(this.time);
-    this.war?.atom.update(
-      this.time,
-      this.world.displayTick,
-      this.camera,
-      l,
-      this.controller,
-      windAngle(this.world.options.seed, this.world.displayTick),
-    );
+    this.war?.atom.update(this.time, this.world.displayTick, this.camera, l, this.controller, windWay);
     this.life.water.ships = this.ports.sailing;
-    this.life.update({
+    const frame = {
       time: this.time,
       tick: this.world.displayTick,
       camera: this.camera,
@@ -1071,7 +1141,9 @@ export class GameRenderer {
       pxPerMetre,
       look: this.weather.look,
       mapOn,
-    });
+    };
+    this.life.update(frame);
+    this.silly.update(frame);
     // The bomb's flash brightens the whole frame for a moment (M40), and its blast shakes the camera.
     if (this.war) this.renderer.toneMappingExposure *= 1 + 2.4 * this.war.atom.flash;
     this.camera.position.add(this.disasters.shake);

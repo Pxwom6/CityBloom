@@ -28,6 +28,8 @@ import {
 import type { Season } from '../data/climate';
 import type { ModelData } from './assets/builder';
 import { makeMaterial, type BuildingUniforms } from './buildings';
+import { dress, dressing, dressTurn, putOn } from './modelMerge';
+import { TurnTable, type Standing } from './turning';
 import type { TerrainUniforms } from './terrain';
 import { pureSeason, type WeatherUniforms } from './weather';
 
@@ -59,19 +61,25 @@ function lit(n: number, chance: number): boolean {
   return (h >>> 0) / 4294967296 < chance;
 }
 
-/** The model's geometry with each window lit or not, as one copy in the city would be. */
-function geometryOf(m: ModelData): BufferGeometry {
+/** The model's geometry with each window lit or not, as one copy in the city would be, and what turns on it. */
+function geometryOf(m: ModelData, table: TurnTable, seed = 0): BufferGeometry {
+  const here: Standing = { x: 0, y: 0, z: 0, yaw: 0, seed };
+  const row0 = m.turns ? table.take(m.turns, here, { power: true, wind: true }) : 0;
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(m.pos, 3));
-  g.setAttribute('normal', new BufferAttribute(m.nrm, 3));
-  g.setAttribute('color', new BufferAttribute(m.col, 3));
-  const emi = m.emi.slice();
-  if (m.win && m.winChance)
-    for (let i = 0; i < emi.length; i++) {
-      const w = m.win[i]!;
-      if (w > 0) emi[i] = lit(w, m.winChance[w - 1] ?? 0) ? 1 : 0;
-    }
-  g.setAttribute('emissive', new BufferAttribute(emi, 1));
+  // (A packed look unpacks these each time they are asked for.)
+  const { nrm, col, emi } = m;
+  const turning = row0 ? m.turning : undefined;
+  const d = dressing(emi.length);
+  for (let i = 0; i < emi.length; i++) {
+    const k = i * 3;
+    const w = m.winChance ? (m.win?.[i] ?? 0) : 0;
+    const glow = w > 0 ? (lit(w, m.winChance![w - 1] ?? 0) ? 1 : 0) : emi[i]!;
+    dress(d, i, nrm[k]!, nrm[k + 1]!, nrm[k + 2]!, col[k]!, col[k + 1]!, col[k + 2]!, glow);
+    const row = turning?.[Math.floor(i / 3)];
+    if (row) dressTurn(d, i, row0 + row - 1);
+  }
+  putOn(g, d);
   g.computeBoundingSphere();
   return g;
 }
@@ -105,6 +113,8 @@ export class ModelPreview {
     uGrade: { value: new Vector2() },
   };
   private material;
+  /** Its wheels and hands go round with their own clock, for as long as the table is alive. */
+  private turns = new TurnTable();
   private radius = 10;
   private height = 6;
   /** The turntable's angle: the model turns, the camera and sun stay (its lit side always shows). */
@@ -124,7 +134,7 @@ export class ModelPreview {
       uOverlayOn: { value: 0 },
       uMapSize: { value: 1 },
     } as unknown as TerrainUniforms;
-    this.material = makeMaterial(this.building, terrain, false, this.weather, 0);
+    this.material = makeMaterial(this.building, terrain, false, this.weather, 0, false, this.turns.uniforms);
     this.ground = new Mesh(new CircleGeometry(1, 48), new MeshLambertMaterial({ color: GROUND.summer }));
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.y = -0.02;
@@ -141,7 +151,8 @@ export class ModelPreview {
       this.group.remove(this.mesh);
       this.mesh.geometry.dispose();
     }
-    const g = geometryOf(m);
+    this.turns.clear();
+    const g = geometryOf(m, this.turns);
     this.mesh = new Mesh(g, this.material);
     this.group.add(this.mesh);
     const s = g.boundingSphere!;
@@ -164,7 +175,7 @@ export class ModelPreview {
     let left = -site.w / 2 - 2;
     let right = site.w / 2 + 2;
     neighbours.forEach((n, i) => {
-      const mesh = new Mesh(geometryOf(n.model), this.material);
+      const mesh = new Mesh(geometryOf(n.model, this.turns, i + 1), this.material);
       const onLeft = i % 2 === 0;
       const x = onLeft ? left - n.w / 2 : right + n.w / 2;
       if (onLeft) left -= n.w + 2;
@@ -254,6 +265,7 @@ export class ModelPreview {
         this.angle = Math.sin(this.clock * 0.35) * 0.55;
       } else if (this.spinning) this.angle += dt * 0.5;
       if (t - this.drawn >= 1000 / PREVIEW_FPS - 2) {
+        this.turns.play(Math.min(0.1, (t - this.drawn) / 1000), !this.spinning);
         this.drawn = t;
         this.draw();
       }
@@ -278,6 +290,7 @@ export class ModelPreview {
     this.clearStreet();
     this.mesh?.geometry.dispose();
     this.material.dispose();
+    this.turns.uniforms.uTurns.value.dispose();
     this.ground.geometry.dispose();
     this.ground.material.dispose();
     this.renderer.dispose();

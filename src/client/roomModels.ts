@@ -4,12 +4,15 @@
  * asked and never keeps. What arrives is put together, its hash checked against its bytes, then
  * checked as any model is (in a worker) before it's kept as a friend's and drawn.
  *
+ * A building from the builder goes the same way, as its recipe (`kit`): one small part, with no name, and made here
+ * by this page's own kit once it has been read as a stranger's.
+ *
  * Nothing is asked for while friends' buildings are hidden (this page's setting) or custom buildings
  * are off in the room (the host's), and a model that fails the check isn't asked for again.
  */
 import { MODEL_PART, MODEL_PARTS, type ModelPartMsg } from '../../relay/protocol';
 import { CUSTOM, targetOfDef } from '../models/customCheck';
-import { cleanTarget, fromBase64, toBase64 } from './myBuildings';
+import { cleanTarget, FRIENDS_KEPT, fromBase64, toBase64, WORK_CHARS } from './myBuildings';
 import { modelHash } from './modelCheck';
 import type { Game } from '../game';
 import type { RoomSession as Session } from '../net/session';
@@ -28,6 +31,8 @@ interface Arriving {
   got: number;
   name?: string;
   target?: unknown;
+  /** From the builder: a recipe's text, not a file. */
+  kit?: boolean;
   at: number;
 }
 
@@ -92,8 +97,10 @@ export class RoomModels {
     let flying = 0;
     for (const [hash, at] of this.asked)
       if (!this.game.buildings.get(hash) && (this.arriving.has(hash) || now - at < ASK_AGAIN_MS)) flying++;
-    for (const hash of this.game.looksInCity()) {
-      if (flying >= IN_FLIGHT) break;
+    const worn = this.game.looksInCity();
+    const theirs = worn.filter((h) => this.game.buildings.get(h)?.mine === false).length;
+    for (const hash of worn) {
+      if (flying >= IN_FLIGHT || theirs + flying >= FRIENDS_KEPT.worn) break;
       if (this.game.buildings.get(hash) || this.refused.has(hash) || this.arriving.has(hash)) continue;
       const at = this.asked.get(hash);
       if (at !== undefined && now - at < ASK_AGAIN_MS) continue;
@@ -111,7 +118,7 @@ export class RoomModels {
     if (!s || !this.allowed()) return;
     await this.game.buildings.ready;
     const m = this.game.buildings.get(hash);
-    if (!m || m.bytes.length > CUSTOM.maxBytes) return;
+    if (!m || m.bytes.length > (m.kit !== undefined ? WORK_CHARS : CUSTOM.maxBytes)) return;
     const now = performance.now();
     const last = this.answered.get(hash);
     if (last !== undefined && now - last < ANSWER_AGAIN_MS) return;
@@ -126,7 +133,12 @@ export class RoomModels {
         part: i,
         parts,
         data: b64.slice(i * MODEL_PART, (i + 1) * MODEL_PART),
-        ...(i === 0 ? { name: m.name, target: m.target } : {}),
+        // (What the player calls one from the builder stays here.)
+        ...(m.kit !== undefined
+          ? { kit: true, target: m.target }
+          : i === 0
+            ? { name: m.name, target: m.target }
+            : {}),
       };
       s.sendModelPart(msg);
       this.stats.sentChars += msg.data.length;
@@ -151,6 +163,7 @@ export class RoomModels {
     if (m.part === 0) {
       a.name = m.name;
       a.target = m.target;
+      a.kit = m.kit;
     }
     if (a.got < a.parts.length) return;
     this.arriving.delete(m.hash);
@@ -177,11 +190,16 @@ export class RoomModels {
     } catch {
       return 'wrong';
     }
-    if (bytes.length > CUSTOM.maxBytes || (await modelHash(bytes)) !== hash) return 'wrong';
+    if (bytes.length > (a.kit ? WORK_CHARS : CUSTOM.maxBytes) || (await modelHash(bytes)) !== hash)
+      return 'wrong';
     // What it was made for: as its sender said, else the building wearing it here.
     const wearer = [...this.game.world.civics.values()].find((c) => c.look === hash);
     const target = cleanTarget(a.target) ?? (wearer ? targetOfDef(wearer.def) : null);
     if (!target) return 'wrong';
+    if (a.kit) {
+      const text = new TextDecoder().decode(bytes);
+      return (await this.game.buildings.take(hash, text, target)) ? 'kept' : 'failed';
+    }
     const r = await this.game.buildings.add(bytes, a.name ?? 'A friend’s building', target, false);
     return r.ok ? 'kept' : 'failed';
   }

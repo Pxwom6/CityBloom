@@ -13,11 +13,16 @@ import {
 import type { ClientWorld } from '../client/world';
 import type { BuildingData } from '../sim/protocol';
 import { CELL } from '../data/zones';
-import { VARIANTS, assets } from './assets/registry';
-import { LodChunks, type ChunkItem, type LodMaterials, type LodRange } from './lodChunks';
+import { assets } from './assets/registry';
+import { inOrder, Looks, STATE_RUBBLE } from './buildingLooks';
+import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
 import { ROOF_UNIFORM } from './looks';
-import { Arrays, appendModel } from './modelMerge';
+import { Paintwork } from './paintwork';
+import { FRAME_INNER, FRAME_OUTER, OWN_GLOW, PANE } from './assets/builder';
+import { Arrays, GLOW, appendModel } from './modelMerge';
 import { releaseAfterUpload } from './release';
+import { buildingRuns } from './running';
+import { TURN_GLSL, TURNED_GLSL, TurnTable, type TurnUniforms } from './turning';
 import type { ModelData } from './assets/builder';
 import type { TerrainUniforms } from './terrain';
 import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUniforms } from './weather';
@@ -26,7 +31,6 @@ import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUnif
 const CHUNKS: [number, number, number, number] = [256, 128, 128, 512];
 const STATE_CONSTRUCTION = 0;
 const STATE_ABANDONED = 2;
-const STATE_RUBBLE = 3;
 const SCAFFOLD = new Color('#c98b4a');
 /** Construction sites are drawn in cells this size (m), and this many stale cells redrawn a frame (M49). */
 const SITE_CELL = 256;
@@ -78,6 +82,56 @@ bool lodHidden(vec3 p, vec2 px) {
 }
 #endif`;
 
+/**
+ * A window drawn from afar is one flat face for its glass and its frame (`frames.ts`). What the frame would show of
+ * itself from here is worked out on it: the eye's ray meets the frame's outer side, its face (a slope from its outer
+ * edge to the glass's), its side round the glass, or the glass. So its top is bright and its foot dark, as they are
+ * close up, and the hand-over between the two doesn't show.
+ */
+const FRAME_GLSL = /* glsl */ `
+varying vec3 vRim;
+varying vec2 vPane;
+varying vec2 vRelief;
+/** How wide a frame is, how far out its glass is, and this face (m). */
+const float FRAME_WIDE = 0.17;
+const float FRAME_GLASS = 0.06;
+const float FRAME_CARD = 0.03;
+/** A glow past this is a surface's own, in its own colour (OWN_GLOW). */
+const float OWN = ${OWN_GLOW.toFixed(1)};
+/** Four places in a pixel, where the geometry round a window is sampled too (so its edges are as smooth). */
+const vec2 FRAME_AT[4] = vec2[4](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(-0.375, 0.125), vec2(0.125, 0.375));
+/** The share of the pixel its frame fills, and which way the frame and the glass face there, each by its share. */
+float windowFrame(vec3 p, vec3 px, vec3 py, vec2 qx, vec2 qy, out vec3 facing, out vec3 wall) {
+  wall = normalize(cross(px, py));
+  vec3 eye = cameraPosition - p;
+  if (dot(wall, eye) < 0.0) wall = -wall;
+  vec3 across = vec3(-wall.z, 0.0, wall.x);
+  // Half the glass, in metres.
+  vec2 pixel = vec2(length(vec2(dot(px, across), dot(py, across))), length(vec2(px.y, py.y)));
+  vec2 glass = pixel / max(vec2(length(vec2(qx.x, qy.x)), length(vec2(qx.y, qy.y))), 1e-6);
+  // How far along the wall the eye's ray goes for each metre out of it.
+  vec2 slant = vec2(dot(eye, across), eye.y) / max(dot(eye, wall), 0.2 * length(eye));
+  float share = 0.0;
+  facing = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec2 q = vPane + qx * FRAME_AT[i].x + qy * FRAME_AT[i].y;
+    // Which side of the window, and how far past the edge of its glass (m).
+    vec2 past = (abs(q) - 1.0) * glass;
+    vec2 out1 = slant * sign(q);
+    vec2 inner = past + (vRelief.y - FRAME_CARD) * out1;
+    vec2 on = max(inner, past + (FRAME_GLASS - FRAME_CARD) * out1);
+    if (max(on.x, on.y) <= 0.0) continue;
+    share += 0.25;
+    bool up = on.y > on.x;
+    vec3 way = up ? vec3(0.0, sign(q.y), 0.0) : across * sign(q.x);
+    vec2 one = up ? vec2(past.y, out1.y) : vec2(past.x, out1.x);
+    if (one.x + (vRelief.x - FRAME_CARD) * one.y > FRAME_WIDE) facing += way;
+    else if (vRelief.y > 0.1 && (up ? inner.y : inner.x) < 0.0) facing -= way;
+    else facing += normalize(wall + way * (vRelief.y - vRelief.x) / FRAME_WIDE);
+  }
+  facing *= 0.25;
+  return share;
+}`;
 /** How much of the snow on a roof lies on a parked car. */
 const CAR_SNOW = '0.35';
 /** No look: its strength (w) is 0. (A bare `Vector4` has 1 there, and painted every city building's roof black.) */
@@ -85,7 +139,8 @@ const NO_ROOF = { value: new Vector4(0, 0, 0, 0) };
 
 /**
  * `lod`: 0 for a mesh drawn at every distance; 1 near, 2 far, 3 skyline (see LodChunks). `roofs`: homes and
- * businesses, whose pitched roofs take the look the player wears (the sticker book, City Life).
+ * businesses, whose pitched roofs take the look the player wears (the sticker book, City Life). `turns`: for a mesh
+ * where something turns (`TurnTable`).
  */
 export function makeMaterial(
   uniforms: BuildingUniforms,
@@ -94,12 +149,13 @@ export function makeMaterial(
   weather: WeatherUniforms | null = null,
   lod = 0,
   roofs = false,
+  turns: TurnUniforms | null = null,
 ): Material {
-  const mat = new MeshLambertMaterial({ vertexColors: true });
+  const mat = new MeshLambertMaterial();
   // three.js caches programs by the onBeforeCompile source, which is the same text for every
   // variant: without distinct keys, whichever compiled first (in a new city, the clipped
   // construction one) was reused for the other, and finished buildings drew nothing.
-  mat.customProgramCacheKey = () => `${clip ? 'building-clip' : 'building'}-${lod}`;
+  mat.customProgramCacheKey = () => `${clip ? 'building-clip' : 'building'}-${lod}${turns ? '-turns' : ''}`;
   mat.defines = { LOD_LEVEL: lod };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, {
@@ -111,21 +167,41 @@ export function makeMaterial(
       uWet: weather?.uWet ?? { value: 0 },
       uGrade: weather?.uGrade ?? { value: new Vector2() },
       uRoof: roofs ? ROOF_UNIFORM : NO_ROOF,
+      ...turns,
     });
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-attribute float emissive;
+attribute vec4 face;
+attribute vec4 paint;
+attribute vec2 pane;
+varying vec3 vTint;
+varying vec3 vRim;
+varying vec2 vPane;
+varying vec2 vRelief;
 varying float vEmi;
 varying vec3 vWorldPos;
 varying float vUp;
+${turns ? TURN_GLSL : ''}
 ${clip ? 'attribute float clipY;\nvarying float vClip;' : ''}`,
       )
+      // (What a vertex holds: `Arrays` in modelMerge.ts.)
+      .replace(
+        '#include <beginnormal_vertex>',
+        turns ? `${TURNED_GLSL}\nvec3 objectNormal = turnedTo;` : 'vec3 objectNormal = face.xyz;',
+      )
+      .replace('#include <begin_vertex>', turns ? 'vec3 transformed = turnedAt;' : '#include <begin_vertex>')
       .replace(
         '#include <worldpos_vertex>',
         `#include <worldpos_vertex>
-vEmi = emissive;
+vEmi = face.w * ${GLOW.toFixed(1)};
+vTint = paint.rgb;
+vPane = pane * ${PANE.toFixed(1)};
+int code = int(paint.a * 65535.0 + 0.5);
+vec3 rim4 = vec3((code >> 8) & 15, (code >> 4) & 15, code & 15) / 15.0;
+vRim = rim4 * rim4;
+vRelief = vec2(vec4(${FRAME_OUTER.join(', ')})[(code >> 12) & 3], (code >> 14) > 0 ? ${FRAME_INNER[1]} : ${FRAME_INNER[0]});
 vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
 vUp = normalize(mat3(modelMatrix) * objectNormal).y;
 ${clip ? 'vClip = clipY;' : ''}`,
@@ -144,9 +220,11 @@ uniform float uWet;
 uniform vec2 uGrade;
 uniform vec4 uRoof;
 uniform vec4 uSeason;
+varying vec3 vTint;
 varying float vEmi;
 varying vec3 vWorldPos;
 varying float vUp;
+${FRAME_GLSL}
 ${SNOW_NOISE_GLSL}
 ${SEASON_GLSL}
 ${GRADE_GLSL}
@@ -159,6 +237,28 @@ ${clip ? 'varying float vClip;' : ''}`,
 ${clip ? 'if (vWorldPos.y > vClip) discard;' : ''}
 #if LOD_LEVEL != 0
 if (lodHidden(vWorldPos, gl_FragCoord.xy)) discard;
+#endif
+diffuseColor.rgb *= vTint;
+// A window from afar: its glass, and its frame round it. (The near version has frames of its own.)
+float frame = 0.0;
+vec3 frameFacing = vec3(0.0);
+#if LOD_LEVEL != 1
+{
+  vec3 px = dFdx(vWorldPos);
+  vec3 py = dFdy(vWorldPos);
+  vec2 qx = dFdx(vPane);
+  vec2 qy = dFdy(vPane);
+  if (abs(vPane.x) + abs(vPane.y) > 1e-3) {
+    vec3 wall;
+    frame = windowFrame(vWorldPos, px, py, qx, qy, frameFacing, wall);
+    // (Lit as the two would be apart: the brighter one counts for more.)
+    vec2 light = vec2(dot(diffuseColor.rgb, vec3(1.0)) * (1.0 - frame), dot(vRim, vec3(1.0)));
+    frameFacing = (wall * light.x + frameFacing * light.y) / max(light.x + frame * light.y, 1e-4);
+    // (Mixed as the eye sees them, as a smoothed edge between two faces is: that is mixed after the light.)
+    vec3 mixed = mix(sqrt(diffuseColor.rgb), sqrt(vRim), frame);
+    diffuseColor.rgb = mixed * mixed;
+  }
+}
 #endif
 // Lawns and hedges in their season (a negative emissive tags them: see ModelData).
 if (vEmi < -0.5 && vEmi > -2.5) diffuseColor.rgb = vEmi < -1.5 ? seasonHedge(diffuseColor.rgb) : seasonGrass(diffuseColor.rgb);
@@ -185,32 +285,49 @@ if (uOverlayOn > 0.5) {
 }`,
       )
       .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+if (frame > 0.0) normal = (viewMatrix * vec4(frameFacing, 0.0)).xyz;`,
+      )
+      .replace(
         '#include <emissivemap_fragment>',
         // A lit window from far off is a pixel: brighter there, so the city twinkles (M26).
-        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += uWindow * max(vEmi, 0.0) * uNight * 1.6 * (1.0 + 1.2 * smoothstep(350.0, 2200.0, length(vViewPosition)));`,
+        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += (vEmi > OWN ? vTint * (vEmi - OWN) : uWindow * max(vEmi, 0.0)) * (1.0 - frame) * uNight * 1.6 * (1.0 + 1.2 * smoothstep(350.0, 2200.0, length(vViewPosition)));`,
       );
   };
   return mat;
 }
 
-/** The shadow pass's material for a level of detail: it casts what that level draws. */
-export function makeDepthMaterial(uniforms: BuildingUniforms, lod: number): Material {
+/** The shadow pass's material for a level of detail: it casts what that level draws, turned as it is drawn. */
+export function makeDepthMaterial(
+  uniforms: BuildingUniforms,
+  lod: number,
+  turns: TurnUniforms | null = null,
+): Material {
   const mat = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-  mat.customProgramCacheKey = () => `building-depth-${lod}`;
+  mat.customProgramCacheKey = () => `building-depth-${lod}${turns ? '-turns' : ''}`;
   mat.defines = { LOD_LEVEL: lod, LOD_SHADOW: 1 };
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uLod: uniforms.uLod, uLodEye: uniforms.uLodEye });
+    Object.assign(shader.uniforms, { uLod: uniforms.uLod, uLodEye: uniforms.uLodEye, ...turns });
+    const holds = 'attribute vec4 face;\nattribute vec4 paint;\nattribute vec2 pane;';
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLodPos;')
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vLodPos;\n${turns ? `${holds}\n${TURN_GLSL}` : ''}`,
+      )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvLodPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+        `${turns ? `${TURNED_GLSL}\nvec3 transformed = turnedAt;` : '#include <begin_vertex>'}
+vLodPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vLodPos;\n${LOD_GLSL}`)
       .replace(
         '#include <clipping_planes_fragment>',
-        '#include <clipping_planes_fragment>\nif (lodHidden(vLodPos, gl_FragCoord.xy)) discard;',
+        `#include <clipping_planes_fragment>
+#if LOD_LEVEL != 0
+if (lodHidden(vLodPos, gl_FragCoord.xy)) discard;
+#endif`,
       );
   };
   return mat;
@@ -254,11 +371,6 @@ export class BuildingRenderer {
   private siteAt = -Infinity;
   /** Model heights by building, for picking. */
   readonly heights = new Map<number, number>();
-  /**
-   * Which of its type's looks each building wears: its own variant, moved on where a neighbour
-   * already looks like that (no two alike side by side), and how that look appears.
-   */
-  private looks = new Map<number, { look: number; key: string; seen: string }>();
   /** What each building's chunks were last built with (updates that change nothing are skipped). */
   private drawn = new Map<
     number,
@@ -273,6 +385,10 @@ export class BuildingRenderer {
       foot: number;
     }
   >();
+  /** The colours each building wears: its city's or district's paint (src/data/paints.ts). */
+  readonly paintwork: Paintwork;
+  /** The first of its rows in `turns`, for each building with something that turns. */
+  private rows = new Map<number, number>();
   /** Scale on the hand-over distances (the graphics quality: coarser pixels hand over sooner). */
   lodScale = 1;
 
@@ -280,6 +396,10 @@ export class BuildingRenderer {
     private world: ClientWorld,
     terrain: TerrainUniforms,
     weather: WeatherUniforms | null = null,
+    /** Which look each building wears: chosen already, or as they are placed. */
+    private looks = new Looks(world),
+    /** What turns on the city's buildings, civic ones and all. */
+    readonly turns = new TurnTable(),
   ) {
     this.material = makeMaterial(this.uniforms, terrain, false, weather);
     this.clipMaterial = makeMaterial(this.uniforms, terrain, true, weather);
@@ -289,17 +409,55 @@ export class BuildingRenderer {
         ...[1, 2, 3].map((l) => makeMaterial(this.uniforms, terrain, false, weather, l)),
       ],
       depth: [undefined, ...[1, 2, 3].map((l) => makeDepthMaterial(this.uniforms, l))],
+      turning: {
+        colour: [0, 1, 2, 3].map((l) =>
+          makeMaterial(this.uniforms, terrain, false, weather, l, false, turns.uniforms),
+        ),
+        depth: [0, 1, 2, 3].map((l) => makeDepthMaterial(this.uniforms, l, turns.uniforms)),
+        table: turns,
+      },
     };
     // Its own set, for the roofs' look alone: the same programs, so nothing more is compiled.
     const roofed = [0, 1, 2, 3].map((l) => makeMaterial(this.uniforms, terrain, false, weather, l, true));
-    const mine: LodMaterials = { colour: roofed, depth: this.lodMaterials.depth };
+    const mine: LodMaterials = {
+      colour: roofed,
+      depth: this.lodMaterials.depth,
+      turning: {
+        ...this.lodMaterials.turning!,
+        colour: [0, 1, 2, 3].map((l) =>
+          makeMaterial(this.uniforms, terrain, false, weather, l, true, turns.uniforms),
+        ),
+      },
+    };
     this.chunks = new LodChunks('buildings', CHUNKS, mine, (id) => this.item(id));
     this.group.add(this.chunks.group);
-    // In id order, so which of two alike neighbours moves on is the same every time.
-    for (const b of [...world.buildings.values()].sort((a, c) => a.id - c.id)) this.place(b.id);
+    this.paintwork = new Paintwork(world, {
+      ready: (b, paint, away) => {
+        const m = assets.zoned(b.def, b.w, b.d, this.look(b), paint);
+        const r = this.range;
+        // (Each level is painted when it is first asked for: here, not as a whole block's mesh is built.)
+        if (away < r.nearEnd + 200) void m.packed;
+        if (away > r.nearStart - 200 && away < r.skyEnd + 200) void m.far;
+        if (away > r.skyStart - 200) void m.sky;
+      },
+      done: (ids) => {
+        this.chunks.hurry = true;
+        for (const id of ids) {
+          this.place(id);
+          const c = this.siteCells.get(this.sites.get(id) ?? NaN);
+          if (c) c.key = '';
+        }
+      },
+      behind: () => this.chunks.behind,
+      finished: (worn) => assets.keepPaints(worn),
+    });
     world.onBuildings((changed, removed) => {
-      for (const id of removed) this.place(id);
-      for (const id of changed) this.place(id);
+      const others = this.looks.settle([...removed, ...changed]);
+      for (const id of changed) {
+        const b = world.buildings.get(id);
+        if (b) this.paintwork.came(b);
+      }
+      for (const ids of [removed, changed, others]) for (const id of ids) this.place(id);
     });
     // Ground cut away beside a lot: its base goes further down.
     world.onTerrain((box) => {
@@ -309,6 +467,12 @@ export class BuildingRenderer {
         if (b && was !== undefined && Math.abs(world.buildingFoot(b) - was) >= 0.1) this.place(id);
       }
     });
+  }
+
+  /** Put up everything that stands in the city (its models are here by now: `GameRenderer.raise`). */
+  raise(): void {
+    this.paintwork.begin();
+    for (const b of inOrder(this.world)) this.place(b.id);
   }
 
   /** The hand-over distances in force. */
@@ -334,6 +498,7 @@ export class BuildingRenderer {
       look: b.fire > 0 ? Math.min(1, b.fire * 1.2) : b.state === STATE_ABANDONED,
       seed: b.id,
       reach: Math.hypot(b.w, b.d) * (CELL / 2) + 2,
+      row0: this.rows.get(id),
       foot: this.world.buildingFoot(b),
     };
   }
@@ -363,8 +528,9 @@ export class BuildingRenderer {
     this.placeSite(id, b);
     if (!b) {
       this.heights.delete(id);
-      this.looks.delete(id);
       this.drawn.delete(id);
+      this.paintwork.went(id);
+      this.turn(id, null);
       this.chunks.set(id, null);
       return;
     }
@@ -384,60 +550,59 @@ export class BuildingRenderer {
       drawn.z === b.z &&
       drawn.yaw === buildingYaw(b) &&
       Math.abs(drawn.foot - foot) < 0.1
-    )
+    ) {
+      const row = this.rows.get(id);
+      if (row) this.turns.run(row, buildingRuns(b));
       return;
+    }
     this.drawn.set(id, { model: m, state: b.state, look, x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), foot });
+    this.turn(id, b.state === STATE_CONSTRUCTION ? null : b, m);
     this.chunks.set(id, b.state === STATE_CONSTRUCTION ? null : b);
   }
 
-  /**
-   * The look a building wears: its variant, unless a neighbour already looks like that (the same
-   * type and size in that look, or the same hand-made design painted and turned the same way on
-   * a lot of another depth).
-   */
+  /** Rows of their own for a building's wheels and hands, where it stands now; or its old ones given back. */
+  private turn(id: number, b: BuildingData | null, m?: ModelData): void {
+    const was = this.rows.get(id);
+    const row =
+      b && m?.turns
+        ? this.turns.take(m.turns, { x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), seed: b.id }, buildingRuns(b), was) // prettier-ignore
+        : 0;
+    // (Blocks still drawn with the old ones keep them until they are built again.)
+    if (was) this.turns.drop(was);
+    if (row) this.rows.set(id, row);
+    else this.rows.delete(id);
+  }
+
+  /** The look a building wears (`Looks`). */
   look(b: BuildingData): number {
-    const key = `${b.def}|${b.w}x${b.d}`;
-    const had = this.looks.get(b.id);
-    if (had && had.key === key) return had.look;
-    const taken = new Set<string>();
-    // Lots are at most four cells a side.
-    const reach = 4 * CELL + 2;
-    const near = this.world.bldHash.query({
-      minX: b.x - reach,
-      minZ: b.z - reach,
-      maxX: b.x + reach,
-      maxZ: b.z + reach,
-    });
-    for (const id of near) {
-      if (id === b.id) continue;
-      const o = this.world.buildings.get(id);
-      const l = this.looks.get(id);
-      if (!o || !l) continue;
-      // Side by side or back to back: their lots touch.
-      if (touching(b, o)) taken.add(l.seen);
-    }
-    let look = b.variant % VARIANTS;
-    let seen = assets.zonedAppearance(b.def, b.w, b.d, look);
-    for (let k = 1; k < VARIANTS && taken.has(seen); k++) {
-      const next = (b.variant + k) % VARIANTS;
-      const s = assets.zonedAppearance(b.def, b.w, b.d, next);
-      if (taken.has(s)) continue;
-      look = next;
-      seen = s;
-    }
-    this.looks.set(b.id, { look, key, seen });
-    return look;
+    return this.looks.look(b);
   }
 
   /** How a building appears (for telling alike neighbours): equal strings look the same. */
   appearance(b: BuildingData): string {
-    const look = this.look(b);
-    return this.looks.get(b.id)?.seen ?? assets.zonedAppearance(b.def, b.w, b.d, look);
+    return this.looks.appearance(b);
   }
 
   model(b: BuildingData): ModelData {
     if (b.state === STATE_RUBBLE) return assets.rubble(b.w, b.d, b.variant);
-    return assets.zoned(b.def, b.w, b.d, this.look(b));
+    return assets.zoned(b.def, b.w, b.d, this.look(b), this.paintwork.of(b));
+  }
+
+  /**
+   * Kit buildings were made that some buildings stood waiting for (`ModelData.waiting`): those are drawn again,
+   * and returned. With `all`, the set of models changed: every building chooses its look again.
+   */
+  modelsCame(all = false): BuildingData[] {
+    if (all) this.looks.clear();
+    const again: BuildingData[] = [];
+    for (const b of inOrder(this.world)) {
+      if (!all && !this.drawn.get(b.id)?.model.waiting) continue;
+      this.place(b.id);
+      const c = this.siteCells.get(this.sites.get(b.id) ?? NaN);
+      if (c) c.key = '';
+      again.push(b);
+    }
+    return again;
   }
 
   /** Append a building's model, transformed into world space, to the arrays. */
@@ -555,7 +720,7 @@ export class BuildingRenderer {
   }
 
   /** Once a frame: the night glow, the levels of detail for where the camera is, and rebuilds. */
-  update(night: number, eye?: Vector3): void {
+  update(night: number, eye?: Vector3, view: View | null = null): void {
     this.uniforms.uNight.value = night;
     if (eye) {
       this.uniforms.uLodEye.value.copy(eye);
@@ -568,7 +733,9 @@ export class BuildingRenderer {
     else if (f === 2) this.uniforms.uLod.value.set(-2, -1, 3e9, 4e9);
     else if (f === 3) this.uniforms.uLod.value.set(-4, -3, -2, -1);
     else this.uniforms.uLod.value.set(r.nearStart, r.nearEnd, r.skyStart, r.skyEnd);
-    this.chunks.update(this.eye, this.range);
+    this.paintwork.update(this.eye);
+    this.chunks.update(this.eye, this.range, false, view);
+    if (this.chunks.hurry && !this.paintwork.busy && !this.chunks.behind) this.chunks.hurry = false;
     this.rebuildConstruction();
   }
 
@@ -576,6 +743,7 @@ export class BuildingRenderer {
 
   /** Finish all pending chunk rebuilds now (tests and screenshots). */
   flushAll(): void {
+    this.paintwork.update(this.eye, true);
     this.chunks.update(this.eye, this.range, true);
     this.rebuildConstruction(Infinity);
   }
@@ -609,8 +777,3 @@ function boxesModel(bars: number[][], col: Color): ModelData {
 }
 
 export { Arrays, appendModel } from './modelMerge';
-
-/** Do two buildings' lots touch (side by side or back to back; generously, a lot's length apart)? */
-export function touching(a: BuildingData, b: BuildingData): boolean {
-  return Math.hypot(a.x - b.x, a.z - b.z) <= Math.max(a.w, a.d, b.w, b.d) * CELL + 1.5;
-}

@@ -362,6 +362,7 @@ export const MAIN_MENU_HOME: Record<string, 'play' | 'multiplayer' | 'create'> =
   'main-match': 'multiplayer',
   'main-join-code': 'multiplayer',
   'main-join': 'multiplayer',
+  'main-builder': 'create',
   'main-buildings': 'create',
   'main-editor': 'create',
 };
@@ -423,4 +424,25 @@ export async function videoLoaded(page: Page, testId: string): Promise<void> {
       v.addEventListener('error', () => no(why()), { once: true });
     });
   });
+}
+
+/**
+ * The share of a picture (a screenshot, or an image's own address) that is black through and through. Nothing in
+ * the game's toy boxes is: a building that is has lost its colours on the way to the screen.
+ */
+export async function blackShare(page: Page, picture: Buffer | string): Promise<number> {
+  const src = typeof picture === 'string' ? picture : `data:image/png;base64,${picture.toString('base64')}`;
+  return page.evaluate(async (src) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [img.naturalWidth, img.naturalHeight];
+    const x = c.getContext('2d')!;
+    x.drawImage(img, 0, 0);
+    const { data } = x.getImageData(0, 0, c.width, c.height);
+    let black = 0;
+    for (let i = 0; i < data.length; i += 4) if (Math.max(data[i]!, data[i + 1]!, data[i + 2]!) < 10) black++;
+    return black / (data.length / 4);
+  }, src);
 }

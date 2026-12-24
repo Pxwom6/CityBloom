@@ -1,0 +1,55 @@
+import type { Recipe } from '../kit/recipe';
+
+/** The pineapple: a window in every diamond of its golden skin, and the best flats up among the leaves. */
+const recipe: Recipe = {
+  v: 1,
+  id: 'R222',
+  name: 'Pineapple tower',
+  w: 24,
+  d: 24,
+  paint: {
+    wall: 'white',
+    accent: 'leaf',
+    awning: 'poppy',
+    door: 'teal',
+    sign: 'marigold',
+    metal: 'honey',
+    wood: 'crust',
+    trim: 'ivory',
+  },
+  pieces: [
+    { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24, of: 'grass' } },
+    { p: 'ground', at: [0, 0, -10], o: { w: 7, d: 4, of: 'paving', layer: 1 } },
+    {
+      p: 'tow_floors',
+      at: [0, 0, 1],
+      o: {
+        plan: 'tube',
+        w: 20,
+        d: 20,
+        sides: 12,
+        floors: 1,
+        storey: 5,
+        win: 2.5,
+        high: 3.25,
+        sill: 0.75,
+        apart: 3.5,
+        frame: 'none',
+        bars: 'cross',
+        on: 'not_front',
+        skin: 'trim',
+        cornice: 0.8,
+        out: 0.45,
+      },
+    },
+    { p: 'door', at: [0, 0.1, -9], o: { w: 2.5, h: 3.25, leaves: 2, glass: 'full' } },
+    { p: 'awning', at: [0, 3.6, -9], o: { w: 4.5, out: 1.5, drop: 0.6, stripes: 5 } },
+    { p: 'again_pineapple', at: [0, 5, 1], o: { r: 9.5, h: 37, crown: 13 } },
+    { p: 'topiary', at: [0, 0.05, -10.5], o: { shape: 'ball', r: 1, h: 2.5, box: true }, row: [2, 7.5] },
+    { p: 'tree_spot', at: [-9.75, 0, -9.5] },
+    { p: 'tree_spot', at: [9.75, 0, -9.5] },
+    { p: 'tree_spot', at: [-10, 0, 10.25] },
+    { p: 'tree_spot', at: [10, 0, 10.25] },
+  ],
+};
+export default recipe;

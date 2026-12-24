@@ -5,6 +5,7 @@ import { formatInvite, INVITE_INPUT_MAX, inviteProblem, parseInvite } from '../.
 import {
   IconAlert,
   IconBook,
+  IconBuild,
   IconChat,
   IconCity,
   IconCompass,
@@ -79,7 +80,7 @@ function backFromSub(game: Game): void {
 export function onMenuPop(game: Game): void {
   if (game.mode !== 'menu' || !game.menuSub) return;
   if (game.screens.length > 1) {
-    game.closeScreen();
+    game.stepOut();
     history.pushState({ [MENU_STATE]: game.menuSub }, '');
     return;
   }
@@ -440,11 +441,19 @@ export function MainMenu() {
             {sub === 'create' && (
               <>
                 <Way
+                  icon={IconBuild}
+                  title="Build your own"
+                  note="A building from pieces, for all your cities"
+                  testid="main-builder"
+                  hint="Put a building of your own together from walls, roofs and windows, then place it in any city"
+                  go={() => game.openBuilder()}
+                />
+                <Way
                   icon={IconCity}
                   title="My buildings"
-                  note="Make your own in the Workshop"
+                  note="Try them in a small town, or bring in a 3D file"
                   testid="main-buildings"
-                  hint="Make a building of your own in the Workshop, then try it in a small town that isn’t saved"
+                  hint="The buildings you made, in a small town that isn’t saved, and the Workshop for 3D files"
                   go={() => goTo(`${location.pathname}?workshop=1`)}
                 />
                 <Way

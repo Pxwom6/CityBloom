@@ -9,7 +9,7 @@ import type { ClientWorld } from './client/world';
 import type { GameRenderer } from './render/renderer';
 import type { CameraPresetName, CameraPose } from './render/camera';
 import type { Command, CommandResult } from './sim/commands';
-import type { WorkerPerf } from './sim/protocol';
+import type { BudgetReport, WorkerPerf } from './sim/protocol';
 import { MONTH_NAMES, SPEED_TICKS_PER_SECOND, dateOf, type Speed } from './sim/time';
 import { ToolManager } from './tools/manager';
 import { CIVIC, LOOK_HASH } from './data/civic';
@@ -22,11 +22,16 @@ import { OverlayController } from './client/overlay';
 import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
 import { FollowHeading, behind } from './client/followHeading';
+import { SILLY, isSilly } from './data/silly';
+import { SillyFollow, freePart, type Lens, type Watched } from './client/sillyFollow';
+import { dishOf, sillyNotice, sillyNow, sillyReport, type SillyNow } from './client/sillyWords';
+import { watchFunding } from './client/funding';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
 import { outOfRoom } from './client/idb';
 import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
+import { shareOrDownload } from './client/shareFile';
 import { loadWarModels } from './client/models';
 import { formatNumber } from './ui/hooks';
 import {
@@ -100,7 +105,7 @@ import { replayVerdict, type ReplayVerdict } from './client/regionHistory';
 import { BUILD_ID, IS_TEST_BUILD } from './config';
 import { isIOS } from './client/platform';
 import { markAlive } from './client/alive';
-import { frameCap, frameDue, frameTurn } from './client/frameCap';
+import { BEHIND_FPS, frameCap, frameDue, frameTurn } from './client/frameCap';
 import { ScreenFit, screenSize } from './client/screenSize';
 import { PageAway } from './client/pageAway';
 import { CityHealth, LOOK_MS } from './client/cityHealth';
@@ -108,7 +113,9 @@ import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
 import { brush, commandShape, doing, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
+import type { ShelfId } from './builder/catalogue';
 import type { PresenceMark } from './render/presence';
+import type { Stands } from './render/assets/handmade';
 import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
@@ -143,7 +150,9 @@ import { MyBuildings, REGION_MODEL_CHARS } from './client/myBuildings';
 import { RoomModels } from './client/roomModels';
 import { WorkshopState } from './client/workshopState';
 import { SubmitClient } from './client/submissions';
-import { fitsTarget, targetOfDef } from './models/customCheck';
+import type { Recipe } from './models/kit/recipe';
+import { fitsTarget, targetOfDef, type CustomTarget } from './models/customCheck';
+import { Works } from './client/works';
 import type { BakedModel } from './models/baked';
 import type { PlayerInfo, RoomMsg } from '../relay/protocol';
 import { REPORT_CAPS, type ReportDesync } from '../relay/reports';
@@ -171,8 +180,8 @@ export interface PhotoState extends PhotoView {
   follow: FollowTarget | null;
   /** Waiting for a click on something to follow. */
   picking: boolean;
-  /** The last photo saved (size), or why following stopped. */
-  saved: { width: number; height: number; bytes: number } | null;
+  /** The last photo saved (its size; `shared`: through a phone's share sheet), or why following stopped. */
+  saved: { width: number; height: number; bytes: number; shared: boolean } | null;
   note: string | null;
 }
 
@@ -224,7 +233,7 @@ export function isPhone(): boolean {
  * data map's key), above the sheet upright, between the tools and the sheet sideways. The sheet counts as
  * tall as it may grow: its figures arrive a moment after it opens.
  */
-function freeMap(sheet: HTMLElement): Box {
+export function freeMap(sheet: HTMLElement): Box {
   const box = (s: string) => document.querySelector(`#ui ${s}`)?.getBoundingClientRect();
   const r = sheet.getBoundingClientRect();
   const { w, h } = screenSize();
@@ -284,8 +293,34 @@ export type Screen =
   | 'match'
   /** This week's challenge (M44). */
   | 'challenge'
+  /** Building one of one's own from pieces. */
+  | 'builder'
   /** Send an idea or a building in, my submissions, accepted ideas (M48). */
   | 'submit';
+
+/** What the builder holds, for the tests: its recipe, the piece in hand, and where each piece is on the screen. */
+export interface BuilderState {
+  recipe: Recipe;
+  hand: number;
+  pieces: { p: string; name: string; x: number; y: number; w: number; h: number }[];
+  meter: { tris: number; most: number; full: number };
+  /** The view's own part of the screen (CSS px). */
+  free: { x: number; y: number; w: number; h: number };
+  view: { frames: number; writeMs: number; drawMs: number; calls: number; tris: number } | null;
+  work: { id: string; name: string; hash: string | null; made?: string } | null;
+}
+
+/** A building the builder opens on: one of the player's, a friend's to look at, or a recipe to begin another with. */
+export type BuilderOpening =
+  | { work: string; civic?: number }
+  /** Out of a link: a friend's building's code, not read yet. */
+  | { code: string }
+  | ({
+      name: string;
+      target: CustomTarget | null;
+      /** The building in the city it came from, which may wear what it becomes. */
+      civic?: number;
+    } & ({ text: string } | { design: { file: Uint8Array; i: number; copies: Stands[] } }));
 
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
@@ -524,6 +559,10 @@ export class Game {
     renderer.life.festivals.onSound = (name) => {
       if (!this.inMenu()) this.audio?.play(name);
     };
+    // The flying saucer and the giant duck, heard from near by.
+    renderer.silly.onSound = (name) => {
+      if (!this.inMenu()) this.audio?.play(name);
+    };
     // The atom bomb in the sky (M40 step 11b): the countdown card's "Look at the missile".
     this.atomUi.missile = {
       available: () => !!renderer.war?.atom.canLook,
@@ -545,14 +584,28 @@ export class Game {
     this.regionView = new RegionView(this);
     // Players' own models (M46): drawn when here, and a friend's only with friends' buildings shown.
     renderer.civics.customLook = (hash, def) => this.customModel(hash, def);
+    watchFunding(
+      world,
+      () => client.query<BudgetReport>({ type: 'budget' }),
+      (funding) => renderer.civics.paid(funding),
+    );
     this.buildings.inUse = () => this.looksInCity();
     this.workshop.onChange = () => this.notify();
     this.buildings.onChange = () => {
       this.renderer.civics.redrawLooks();
       this.notify();
     };
+    this.works.onUnkept = (w, why) => {
+      const full = outOfRoom(why) ? ', which has no room left' : '';
+      this.toast(
+        `“${w.name}” couldn’t be kept on this device${full}. To keep it, press Done, then Send to a friend, and save its code.`,
+        'bad',
+        9000,
+      );
+    };
     this.buildings.onUnkept = (m, why) => {
-      if (!m.mine) return;
+      // (One from the builder is made again from its pieces: those are what must be kept.)
+      if (!m.mine || m.kit !== undefined) return;
       const full = outOfRoom(why) ? ', which has no room left' : '';
       this.toast(
         `“${m.name}” couldn’t be kept on this device${full}. It’s here until you close the game: share its file to keep it.`,
@@ -1047,6 +1100,28 @@ export class Game {
   readonly buildings = new MyBuildings();
   /** Models passed between players in a shared city (M46). */
   readonly roomModels = new RoomModels(this);
+  /** Buildings made in the builder, or being made. */
+  readonly works = new Works();
+  /** What the builder opens on: a building of the player's, one to make their own, or (null) its front page. */
+  builderOn: BuilderOpening | null = null;
+
+  /** The open builder, as the tests read it (`getBuilder`). */
+  builderProbe: (() => BuilderState | null) | null = null;
+
+  /** One step back inside the open builder; false when there is none left to take but out of it. */
+  builderBack: (() => boolean) | null = null;
+
+  /** What stands in the open builder, for the lesson about it: how many pieces off each shelf, and any painted. */
+  builderNow: (() => { shelves: Partial<Record<ShelfId, number>>; painted: boolean } | null) | null = null;
+
+  openBuilder(on: BuilderOpening | null = null): void {
+    this.builderOn = on;
+    void this.works.ready;
+    if (this.panel === 'buildings') this.closePanel('buildings');
+    if (this.screen !== 'builder') this.openScreen('builder');
+    else this.drawNow();
+  }
+
   /** My buildings' tab (M47): the player's models, or the Workshop. */
   buildingsTab: 'mine' | 'workshop' = 'mine';
   /** Where the player is in the Workshop (M47). */
@@ -2263,7 +2338,8 @@ export class Game {
   /** A disaster starting: notify, fly-to point, and a sound to match. */
   private disasterNotice(id: number): void {
     const d = this.world.disasters.active.find((x) => x.id === id);
-    if (!d) return;
+    // (A saucer's and a duck's are the silly disasters' own: `sillyWords.ts`.)
+    if (!d || isSilly(d.kind)) return;
     const where = this.names.address(d.x, d.z);
     const at = { x: d.x, z: d.z };
     if (d.kind === 'earthquake') {
@@ -2305,6 +2381,11 @@ export class Game {
 
   /** What a disaster left behind, when it's over. */
   private disasterReport(info: Record<string, number | string>): void {
+    const silly = sillyReport(info);
+    if (silly) {
+      this.notice(`over:${String(info.kind)}`, silly.text, silly.tone, silly.at);
+      return;
+    }
     const name = { earthquake: 'earthquake', tornado: 'tornado', flood: 'flood', meteor: 'meteor strike' }[
       String(info.kind)
     ];
@@ -2331,8 +2412,10 @@ export class Game {
       return nameInSentence((c && CIVIC.get(c.def)?.name) ?? 'building');
     };
     // City buildings hit or repaired: each by its own name, those of one moment in one line.
+    // (A flying saucer's or a giant duck's card says it already: those only go in the list.)
+    const visited = this.world.disasters.active.some((d) => d.visit);
     for (const n of buildingNotices(events, nameOf))
-      this.notice(n.key, n.text, n.tone, this.placeOf(n.at), n.toast);
+      this.notice(n.key, n.text, n.tone, this.placeOf(n.at), n.toast && !visited);
     for (const e of events) {
       const at = this.placeOf(e.id);
       // (Said inside a sentence: "The enrichment plant is open!")
@@ -2342,6 +2425,19 @@ export class Game {
       // City Life: festivals, match days and the water (`lifeNotices.ts`).
       const life = lifeNotice(e);
       if (life) this.notice(life.key, life.text, life.tone, life.at ?? at, life.toast);
+      const silly = sillyNotice(e, this.world.disasters.active, (x, z) => this.names.address(x, z));
+      if (silly) {
+        // (On a phone an open sheet covers the card.)
+        const card = e.kind === 'sillyComing' || e.kind === 'disaster';
+        this.notice(
+          silly.key,
+          silly.text,
+          silly.tone,
+          silly.at ?? at,
+          silly.toast || (card && isPhone() && !!this.panel),
+        );
+        if (card) this.audio?.play(e.info?.what === 'duck' ? 'squeak' : 'saucer');
+      }
       if (e.kind === 'closed')
         this.notice('closed', 'A business closed: no power or water for 12 hours.', 'bad', at);
       else if (e.kind === 'abandoned')
@@ -2969,6 +3065,11 @@ export class Game {
     this.drawNow();
   }
 
+  /** Out of the screen on top, by Escape or Back: in the builder a step at a time, as there is a building in it. */
+  stepOut(): void {
+    if (this.screen !== 'builder' || !this.builderBack?.()) this.closeScreen();
+  }
+
   /** Close every menu and carry on playing. */
   resume(): void {
     if (this.mode !== 'play') return;
@@ -3136,7 +3237,7 @@ export class Game {
    * else what Escape does (leave the tool, close the panel, open the pause menu).
    */
   back(): void {
-    if (this.screen) this.closeScreen();
+    if (this.screen) this.stepOut();
     else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
   }
@@ -3359,9 +3460,11 @@ export class Game {
     return best;
   }
 
-  /** A click in photo mode: while picking, follow what's under it. */
+  /** A click in photo mode: while picking, follow what's under it; with the controls hidden, they come back. */
   photoClick(clientX: number, clientY: number): void {
     const p = this.photo;
+    // (A phone has no H to press: hidden there, they were gone for good.)
+    if (p && !p.panel && !p.picking) return this.setPhoto({ panel: true });
     if (!p?.picking) return;
     const g = this.renderer.controller.screenToGround(clientX, clientY);
     const f = g ? this.followableNear(g.x, g.z, 12) : null;
@@ -3434,8 +3537,8 @@ export class Game {
     p.focus = c.current.distance;
   }
 
-  /** Save the view as a PNG (photo mode), downloaded to the player's computer. */
-  async savePhoto(): Promise<{ width: number; height: number; bytes: number } | null> {
+  /** Save the view as a PNG (photo mode): to a computer's downloads, or through a phone's share sheet. */
+  async savePhoto(): Promise<PhotoState['saved']> {
     const p = this.photo;
     if (!p) return null;
     const shot = this.renderer.capture(p.scale);
@@ -3446,14 +3549,12 @@ export class Game {
     }
     const d = dateOf(this.world.stats.tick);
     const name = `${this.world.stats.cityName} ${MONTH_NAMES[d.month]} year ${d.year}.png`;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    // (On a phone the share sheet, with Save Image in it: a plain download went to an iPhone's Files, where
+    // nobody looks for a photo.)
+    const how = await shareOrDownload(blob, name, this.world.stats.cityName);
+    if (how === 'cancelled') return null;
     this.audio?.play('place');
-    const saved = { width: shot.width, height: shot.height, bytes: blob.size };
+    const saved = { width: shot.width, height: shot.height, bytes: blob.size, shared: how === 'shared' };
     this.setPhoto({ saved, note: null });
     return saved;
   }
@@ -3516,13 +3617,7 @@ export class Game {
   /** Play one of Learn's lessons on the town it opened (M42). */
   startLesson(id: string): boolean {
     this.lessonTown = true;
-    const ok = this.tutorial.startLesson(id);
-    // Making buildings (M47) is the Workshop's lesson: it opens on the Workshop's first step.
-    if (ok && id === 'buildings') {
-      this.workshop.go(0);
-      this.openWorkshop();
-    }
-    return ok;
+    return this.tutorial.startLesson(id);
   }
 
   /** Back to the main menu's Learn screen, the lesson's town left as it is (it isn't saved). */
@@ -3741,6 +3836,69 @@ export class Game {
     this.notify();
   }
 
+  /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
+  readonly sillyFollow = new SillyFollow();
+  private get sillyLens(): Lens {
+    const { controller, camera } = this.renderer;
+    const half = Math.tan((camera.fov * Math.PI) / 360);
+    return {
+      pitch: (v) => controller.pitchFor(v),
+      ground: (x, z) => Math.max(0, this.world.ground.h(x, z)),
+      half,
+      wide: half * camera.aspect,
+    };
+  }
+
+  /** What the card about one of them says now, or null with none about. */
+  sillyNow(): SillyNow | null {
+    const w = this.world;
+    return sillyNow(w.disasters, w.displayTick, (id) => dishOf(w.civics.get(id)?.def), this.lightsCost());
+  }
+
+  /** What an hour with the lights out costs (the sim's `lightsCost`). */
+  lightsCost(): number {
+    return Math.max(10, Math.round(this.world.stats.population * SILLY.lights.perResident));
+  }
+
+  /** Every window and street lamp out, or on again: a flying saucer finds nothing to look at in the dark. */
+  setLightsOut(on: boolean): void {
+    void this.dispatch({ type: 'lightsOut', on }).then((r) => {
+      if (r.ok) this.audio?.play(on ? 'powerDown' : 'click');
+      else this.toast(r.reason, 'bad');
+    });
+  }
+
+  /** The one that is here as it is drawn, or, in the moment before it first is, about where it stands. */
+  private sillySeen(): Watched | null {
+    const drawn = this.renderer.silly.watched;
+    if (drawn) return drawn;
+    const now = this.sillyNow();
+    if (!now || now.coming) return null;
+    const { x, z } = now.at;
+    return { x, y: this.world.ground.h(x, z) + 25, z, tall: 50, across: 45, a: null };
+  }
+
+  /** The card's "Watch it": fly to it and stay with it, or stop. */
+  toggleSillyFollow(): void {
+    const c = this.renderer.controller;
+    if (this.sillyFollow.on) this.sillyFollow.stop();
+    else {
+      const now = this.sillyNow();
+      const seen = this.sillySeen();
+      if (!seen || !now) return;
+      const over = ['.topbar', '.toolbar-wrap', '.phone-bar', '.silly-card']
+        .map((what) => document.querySelector(what)?.getBoundingClientRect())
+        .filter((r) => r !== undefined);
+      this.sillyFollow.free = freePart(window.innerWidth, window.innerHeight, over);
+      this.following = 0;
+      this.battleFollow.stop();
+      this.oneSheet('map');
+      c.setPose(this.sillyFollow.start(now.kind, seen, c.goal, this.sillyLens), false);
+      this.sillyFollow.sent(c.goal);
+    }
+    this.notify();
+  }
+
   /** Fly to a building or city building by id. */
   flyToId(id: number): void {
     const at = this.placeOf(id);
@@ -3955,11 +4113,15 @@ export class Game {
     if (now - this.lastInputAt < 1500) return false;
     if (this.speed !== 0 && this.screens.length === 0) return false;
     if (this.world.stats.war?.battle) return false;
+    // A town being painted takes a block a frame: at a still scene's pace a paint tried on would crawl over it.
+    if (this.renderer.buildings.paintwork.busy) return false;
     return this.renderer.controller.settled();
   }
 
   /** The most frames a second to draw now (0: every one the screen offers), M49. */
   frameLimit(now: number): number {
+    // Behind the builder nothing of the city is seen: the graphics chip is the builder's.
+    if (this.screen === 'builder') return BEHIND_FPS;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,
@@ -3995,6 +4157,14 @@ export class Game {
       if (view) {
         c.setPose(view, false);
         this.battleFollow.sent(c.goal);
+      } else this.notify();
+    }
+    if (this.sillyFollow.on) {
+      const c = this.renderer.controller;
+      const view = this.sillyFollow.aim(this.sillySeen(), c.goal, this.sillyLens, dt, prefersReducedMotion());
+      if (view) {
+        c.setPose(view, false);
+        this.sillyFollow.sent(c.goal);
       } else this.notify();
     }
     this.presenceFrame(now);

@@ -30,6 +30,11 @@ const WALLS_R = [
 ].map(C);
 const WALLS_R_RICH = ['#ffffff', '#f7f3ea', '#eef1f4', '#f4ead8'].map(C);
 const ROOFS = ['#b5553b', '#8d4a3a', '#5b6470', '#7a5b45', '#4f6b5a', '#a0673f', '#6b4e3d'].map(C);
+/**
+ * Sunny walls for the remodelled buildings (docs/plans/new-buildings.md): rose, honey, lagoon, periwinkle,
+ * pistachio, apricot. Each is far enough from every other palette that no earlier model is repainted.
+ */
+const WALLS_SUNNY = ['#ee9384', '#f7cf63', '#7fcabf', '#94b3e6', '#b5d67c', '#f5aa6b'].map(C);
 const TRIM = C('#fbf8f1');
 const DOOR = C('#6b4a33');
 const GLASS = C('#3d5a73');
@@ -1084,6 +1089,7 @@ export const PALETTES = {
   wallsI: WALLS_I,
   brick: BRICK,
   modern: MODERN_WALLS.slice(0, 3),
+  sunny: WALLS_SUNNY,
   roofs: ROOFS,
   awnings: AWNINGS,
   signs: SIGNS,

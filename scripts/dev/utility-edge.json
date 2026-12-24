@@ -1,0 +1,64 @@
+{
+  "land": [
+    {
+      "brush": "water",
+      "points": [
+        [-128, -50],
+        [150, -50],
+        [420, -80]
+      ],
+      "radius": 27,
+      "strength": 3
+    },
+    {
+      "brush": "raise",
+      "points": [
+        [150, -250],
+        [230, -250]
+      ],
+      "radius": 90,
+      "strength": 3,
+      "times": 5
+    },
+    {
+      "brush": "raise",
+      "points": [
+        [-60, -470],
+        [300, -480]
+      ],
+      "radius": 130,
+      "strength": 3,
+      "times": 12
+    },
+    {
+      "brush": "forest",
+      "points": [
+        [-200, -470],
+        [350, -480]
+      ],
+      "radius": 120,
+      "strength": 3,
+      "times": 2
+    }
+  ],
+  "streets": [
+    {
+      "z": -176,
+      "from": -146,
+      "north": "helioarray _8 nuclear _8 solar _16 wind",
+      "south": ""
+    },
+    {
+      "z": -100,
+      "from": -146,
+      "north": "coal _6 gas _6 treatment _6 incinerator+garbageTruck _6 recycling+garbageTruck _6 landfill%0.9+garbageTruck+garbageTruck",
+      "south": "_20 R013-3 R011-2 R022 R002-3 _4 outflow _8 R023-2 R003-2 R012-3 _4 riverpump _4 R013-2 R001-2 R021 R002-2 C013 R012 R003-3"
+    },
+    {
+      "z": 0,
+      "from": -136,
+      "north": "R003-3 _2 septic _2 R013-2 wind _4 pump _4 R012-2 _4 riverpump _4 C011-2 _4 outflow _4 R002-2 wind _6 R013-4 _2 pump _2 R003-2 R011 _4 septic _6 R012-3",
+      "south": ""
+    }
+  ]
+}

@@ -101,7 +101,8 @@ const newDraft = (building: string | null, first: string): Draft => ({
 
 export function SubmitScreen() {
   const game = useGameUpdates(500);
-  const mine = game.buildings.list();
+  // (Files: a building from the builder has none to send yet.)
+  const mine = game.buildings.list().filter((m) => m.kit === undefined);
   const first = mine[0]?.hash ?? '';
   const [tab, setTab] = useState<Tab>(game.submitDraft.tab);
   const [draft, setDraft] = useState(() => newDraft(game.submitDraft.building, first));
@@ -370,20 +371,21 @@ function SendForm(p: {
       ) : (
         <div class="scall" data-testid="submit-no-buildings">
           <Empty icon={IconHouse} title="No buildings of yours yet">
-            Make one in the Workshop first: it’s checked there, then it can be sent in.
+            Bring in a 3D file of one first: it’s checked there, then it can be sent. (Ones from the builder
+            stay with you for now.)
           </Empty>
           <button
             class="mbtn primary"
             data-testid="submit-workshop"
             onClick={() => {
-              if (game.mode === 'menu') goTo(`${location.pathname}?workshop=1`);
+              if (game.mode === 'menu') goTo(`${location.pathname}?workshop=1&tab=file`);
               else {
                 game.resume();
                 game.openWorkshop();
               }
             }}
           >
-            <span>Open the Workshop</span>
+            <span>Bring in a 3D file</span>
           </button>
         </div>
       )}

@@ -1,0 +1,169 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "In a shared city that is running, a road click or drag made before the last road has come back from the room is drawn from the wrong place or silently lost",
+    "severity": "high",
+    "files": [
+     "src/tools/roadTool.ts:834",
+     "src/tools/roadTool.ts:862",
+     "src/tools/roadTool.ts:976",
+     "src/net/session.ts:672",
+     "relay/room.ts:929"
+    ],
+    "player": "Playing with a friend, clicking A, B, C at an ordinary pace builds A-B and then a paid diagonal A-C instead of B-C. Dragging parallel streets one after another builds the first; the next drag vanishes with no sound, toast or ghost. In curve mode, the click meant as the next bend is taken as another end. In the probes a road took about 0.4 to 1.1 s to come back with only the host in the room, on a relay on the same machine.",
+    "repro": "Without a browser: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/late.ts (the real RoadTool on a real Sim, with commands answered after 30 ms and after 900 ms).\nReal page in a real room: run /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/serve.sh start (test build on :4391, relay on :8931). Then: cd /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool && /tmp/claude-0/s/387275475300/scratchpad/bin/browser node room.mjs 600 1 ; add 'alone' for the same clicks outside a room. The drags are node roomdrag.mjs 500 1. Finish with serve.sh stop. Picture: /tmp/claude-0/s/387275475300/scratchpad/shots/rt-room-online-600.png",
+    "evidence": "room.mjs in a room: 'ms for a road to come back: 689, 435, 1039, 1073, 1142, 933 / clicked at ms 2, 771, 1563 / A-B (275,120) true | B-C (330,175) false | A-C diagonal (275,175) true'. The picture shows a V of two streets from A.\nThe same clicks alone (road back in 221-306 ms): 'A-B true | B-C true | A-C diagonal false'.\nroomdrag.mjs: 'street at 60 built: true / street at 120 built: false / street at 180 built: true / toasts: (none)'.\nlate.ts at 900 ms: 'three drags, 0.6 s apart: [ street#9 (124.0,700.0)-(224.0,700.0) L100.0 ] sounds [ build ] toasts []'; at 30 ms all three are built.",
+    "cause": "commit() moves the pen (reset(), then start = snap(end)) only after `await this.send(cmd)`. In a room, dispatch resolves when the room's order is applied at the frontier tick, not at once. Until then this.start is still the old start, so the next click is commanded from A. The next drag's press finds this.start set and is treated as a mid-chain click, which a drag then cancels. A free-form stroke can also be wiped when the late reply calls reset() while the button is down.",
+    "fix": "Move the pen on, or lift it after a drag or free-form stroke, when the command is sent, and put it back only if that command is refused. A late reply should touch only its own chain step (a per-commit token), never a stroke begun since. It could break links/undone(), which need the created ids filled in when the reply comes; the 'Keep them' path that keeps the start; and the refusal message for a chain step whose predecessor was refused."
+   },
+   {
+    "title": "A new road's preview leaves out the buildings its earthworks destroy, so the hint and the question undercount, and sometimes no question is asked at all",
+    "severity": "high",
+    "files": [
+     "src/sim/actions/roads.ts:410",
+     "src/sim/actions/roads.ts:58",
+     "src/sim/world/network.ts:748",
+     "src/sim/world/network.ts:725"
+    ],
+    "player": "A city highway drawn beside homes shows no red boxes, no 'demolishes' in the hint and no question, yet four buildings are gone when it is built. Elsewhere the card says 'This road demolishes 8 buildings' and 13 go. It is worst for the city highway (25 of 134 in the Ashton save, 14 of 33 in the 20k town), and also seen with avenues, boulevards, streets and dirt roads on hillier ground.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/unasked.ts (the road tool itself in Saves/Ashton.citybloom).\nRates and causes: npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/losscause.ts /home/user/CityBloom/Saves/Town20k.citybloom 6 80, and the same with .../Saves/Ashton.citybloom 5 80",
+    "evidence": "unasked.ts: 'hint: ok $47,704 · 164 m · climbs 5% (max 5%) · earthworks $22,142 · 24 m on a viaduct · no snapping | red boxes 0 / question asked: none | built true | paid 47704 | buildings 192 -> 188'.\nlosscause.ts, Town20k: 'motorway built 33 wrong 14 unasked 1 missed 85; avenue 163 / 3 / 1 / 5; street 160 / 1; dirt 178 / 2; boulevard 109 / 1', 'why: its ground made steeper: 94'. Ashton: 'motorway 134 built, 25 wrong, 4 unasked, 74 missed', all 74 'its ground made steeper'.\nfuzz.ts: 'This road demolishes 8 buildings beside it. Undo (Ctrl+Z) brings them back. lost 13'.",
+    "cause": "roadLosses() counts lots under the road's surface and lots lost where it splits a street. applyRoadPlan then lays the earthworks and calls net.revalidate(box), which also throws out every lot whose ground has become steeper than MAX_CELL_SLOPE (0.22). upgradeLosses() already lays the planned heights in for a moment and runs revalidate(..., true) for this reason (DECISIONS P2); a new road's preview never got the same step. keepUnder protects heights only within 2 m of a footprint, so the lot's edge still tips.",
+    "fix": "In roadLosses, when plan.earth has cells, set the settled heights in a try/finally as upgradeLosses does and add net.revalidate(plan.earth.box, true). Checking only occupied cells is enough and keeps hovering cheap. State and hashes do not change, since only the preview is touched. Risks: preview cost on every pointer move for long highways, and tests that pin exact counts."
+   },
+   {
+    "title": "A freehand road let go 6 to 14 m past the middle of a street is refused as 'Curve is too tight', though the snap ring says it joins",
+    "severity": "medium",
+    "files": [
+     "src/tools/roadTool.ts:1133",
+     "src/tools/roadTool.ts:328",
+     "src/tools/snap.ts:151"
+    ],
+    "player": "Drawing a freehand road up to a street and releasing on its far pavement or just beyond gives a red ghost and 'Curve is too tight'. The same end drawn with the straight tool joins. From 1.2 km out, everything released 6 to 28 m past the street is refused.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/overshoot.ts",
+    "evidence": "'camera 500 m, free: 0 m: built, 4 m: built, 6 m: REFUSED Curve is too tight (ring: joins the street), 8 m, 10 m, 12 m, 14 m: REFUSED Curve is too tight (ring: joins the street), 18 m: built'. 'camera 500 m, straight: 0 to 18 m: built (ring: joins the street)'. 'camera 1200 m, free: 6 to 28 m: REFUSED Curve is too tight (ring: joins the street)'.",
+    "cause": "The snapped end is appended to the drawn path, whose last points already lie beyond the street. The path doubles back on itself, and fitFreeform fits the last 48 m piece through that hairpin.",
+    "fix": "When freeEnd is snapped, drop trailing path points that lie past it before fitting, both in currentCommand and on release (for example, pop points while they are nearer the snapped end than about half a piece). Do the same at the start, where a snapped first point can lie behind the first drawn ones when zoomed out. It could shorten a deliberate small hook at the very end of a stroke."
+   },
+   {
+    "title": "Moving the map in the middle of a road leaves the ghost and price behind, and the click builds a different, dearer road",
+    "severity": "medium",
+    "files": [
+     "src/tools/roadTool.ts:1005",
+     "src/tools/roadTool.ts:972",
+     "src/tools/manager.ts:392"
+    ],
+    "player": "Click a start, then swipe with two fingers on a trackpad or hold WASD to reach the far end (the tool's own hint recommends both), then click. The ghost slid away with the map and the hint still says $1,300 for 130 m. The click builds 304 m and takes $3,040. With a mouse or trackpad nothing asks about the price.",
+    "repro": "/tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/serve.sh start ; cd /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool && /tmp/claude-0/s/387275475300/scratchpad/bin/browser node b1.mjs swipe (or 'keys') ; serve.sh stop. Pictures: /tmp/claude-0/s/387275475300/scratchpad/shots/rt-swipe.png and rt-pan.png",
+    "evidence": "'hint before the pan [warn] $1,300 · 130 m ... / ghost end on screen at x 241.96, cursor at x 493.5 / hint after the pan [warn] $1,300 · 130 m · climbs 4% (max 16%) / click: segments 2 -> 3 paid 3040 / road found at x = 200 ... 520'. With the D key: hint $1,300, paid 3116.",
+    "cause": "The cursor's ground point is worked out only in pointermove. Panning by swipe or keys sends none, but the click takes the ground under the pointer afresh and builds to it unpreviewed. Pressing G mid-road has the same gap: the grid is switched on, the ghost stays, and the click builds to the grid (a2.ts).",
+    "fix": "When the camera's pose has changed and a mouse is over the map, hand the active tool one pointerMove at the last pointer position per frame (at most as often as previews). Refresh after G too. Take care not to do it for touch, during photo mode, while a question is open, or mid-pinch."
+   },
+   {
+    "title": "When the browser takes a finger away in the middle of drawing a road, the road stays half drawn and later drags draw nothing",
+    "severity": "medium",
+    "files": [
+     "src/tools/manager.ts:123",
+     "src/tools/roadTool.ts:1096"
+    ],
+    "player": "On a phone, if the system or the browser takes the touch over mid-drag, the unfinished road's start stays in hand. The next drags stretch a ghost from that old start to the finger and lifting does nothing: no question, no road. A tap then asks the price of a road from the old start. Only the Cancel button above the row clears it.",
+    "repro": "/tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/serve.sh start ; cd /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool && /tmp/claude-0/s/387275475300/scratchpad/bin/browser node touch.mjs (Chrome touch events, a touchCancel in the middle of a drag) ; serve.sh stop",
+    "evidence": "'A plain drag first: This road costs $1,000. Cancel / Build it'.\n'The next drag, from (380,80) to (460,80): q: null, done: true, [warn] $2,236 · 224 m' (the drag was 90 m).\n'And another, from (260,120) to (340,120): q: null, [warn] $1,281 · 128 m'.\n'A tap at (420,60): This road costs $1,811.'",
+    "cause": "The window's pointercancel handler clears the manager's own marks but never tells the active tool. RoadTool keeps `start` and `dragging`, so the next press is taken as a mid-chain click, which a drag cancels.",
+    "fix": "In the pointercancel handler call this.active.pointerCancel?.() when the cancelled pointer was the tool's press (leftDown === e.pointerId, outside photo mode). RoadTool.pointerCancel already drops a begun drag and keeps a chain's earlier start. The terrain, beach and select tools have a pointerCancel too, so check that each does what is wanted there."
+   },
+   {
+    "title": "The hint gives a curve's length as the straight line between its ends",
+    "severity": "medium",
+    "files": [
+     "src/tools/roadTool.ts:633"
+    ],
+    "player": "With the Curve tool the metres shown are always too few and do not match the price beside them: '$3,001 · 209 m' for a street at $10/m that is 299 m long.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/small.ts (part 1)",
+    "evidence": "'hint: $1,948 · 170 m | built: 195 m, $1948'; 'hint: $3,001 · 209 m · climbs 2% (max 16%) · earthworks $16 | built: 299 m, $3001'; 'hint: $3,699 · 286 m | built: 370 m, $3699'. In fuzz.ts on Town20k: 'curve motorway \"$14,598 · 94 m ...\" is 154 m'.",
+    "cause": "drawGhost sums the distance from a to b of each drawn piece. A curve is one piece, so this is its chord. The preview's own info.length is there and unused.",
+    "fix": "Use info.length from the answer whose price is shown, falling back to the length of the Bezier while waiting. Nothing else reads this number; a test may match a curve's hint text."
+   },
+   {
+    "title": "A freehand road turned down or refused leaves its ghost and its message on the map",
+    "severity": "low",
+    "files": [
+     "src/tools/roadTool.ts:1134",
+     "src/tools/roadTool.ts:846",
+     "src/tools/roadTool.ts:734"
+    ],
+    "player": "By touch, pressing Cancel on 'This road costs $1,351' leaves the road drawn with its price, and nothing can build it any more; Cancel must be pressed a second time. With a mouse, a refused stroke (or one plain click) leaves a red ghost, and 'Curve is too tight' or 'Road is too short' follows the pointer everywhere, with no toast. A dragged straight road clears itself.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/small.ts (part 4); a2.ts shows the straight drag clearing",
+    "evidence": "'asks: This road costs $1,351. / after Cancel: ghost unlinked | still drawing: true | hint: $1,351 · 134 m ...'.\n'mouse, a stroke let go 10 m past a street: Curve is too tight / mouse moved 300 m on: ghost bad | still drawing: true | hint at the mouse: Curve is too tight | toasts []'.\n'mouse, one click: Road is too short / ... ghost bad | still drawing: true'.\nStraight drag after Cancel: 'ghost undefined drawing false'.",
+    "cause": "pointerUp in free mode calls commit() with its default chain = true, so askFirst gets drop = false and a refusal keeps the path. A free-form stroke cannot be carried on, so it should be treated as a drag.",
+    "fix": "Call commit(false) from the free-form release. commit() then resets on a refusal with the 'Can't build that road' toast, and drops the stroke on a no. Success is unaffected, since free mode never chains."
+   },
+   {
+    "title": "While a curve's bend is chosen the ghost shows a snapped line, but the bend goes where the pointer is, so the curve leaves the street with a kink",
+    "severity": "low",
+    "files": [
+     "src/tools/roadTool.ts:959",
+     "src/tools/roadTool.ts:1027"
+    ],
+    "player": "Carrying a street on into a curve, the ghost snaps straight on from the street, as wanted. The built curve then leaves it at a corner of up to 5 degrees. Only holding the pointer exactly on the line avoids it.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/small.ts (part 2)",
+    "evidence": "'shown: carries straight on from the street, a corner of 0.0 degrees / built: leaves the street with a corner of 4.0 degrees; angle snapping on, no Alt'. a1.ts: the ghost ended at z 700, and the command's bend was {x:224, z:707}.",
+    "cause": "The click sets this.control to the raw ground point, while the preview line before it uses snap(p.ground, start, start).",
+    "fix": "When the snap at the bend is of kind 'angle' (or 'grid' with the grid on), use the snapped point as the bend; keep the raw point for node, segment and near-miss snaps, and with Alt. It changes the exact curve scripted specs draw, so check the e2e curves."
+   },
+   {
+    "title": "A double click on a curve's start puts the bend on the start, so the click meant for the bend builds a straight road",
+    "severity": "low",
+    "files": [
+     "src/tools/roadTool.ts:951"
+    ],
+    "player": "Start a curve with a double click and the next click, meant for the bend, finishes and charges for a straight road.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/small.ts (part 3)",
+    "evidence": "'the click meant for the bend built: [ street#9 (84.0,660.0)-(184.0,660.0) L100.0 ]'. a2.ts: 'CURVE dbl: control { x: 84, z: 660 }', the start itself.",
+    "cause": "In curve mode a press with a start and no bend sets the bend whatever p.again says. Tram mode checks p.again and the curve does not.",
+    "fix": "Ignore a press with p.again while no bend is set, or a bend within a few metres of the start. Nothing else depends on it."
+   },
+   {
+    "title": "The road pen stays in the air when a redo, or a friend, takes away the road it stands on",
+    "severity": "low",
+    "files": [
+     "src/game.ts:3697",
+     "src/tools/roadTool.ts:881"
+    ],
+    "player": "After a redo that clears the road, or a friend bulldozing it, the pen still stands where the road ended. The next click builds and charges for a loose piece in the open, which is the fault undone() was written to stop for undo.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/small.ts (part 6). For redo: clear a road, Undo, start a new road from its end, Redo, click.",
+    "evidence": "'redo: roads now 0 | pen still at {x:224, z:700, kind:node, node:8} / next click built [ street#14 (224.0,700.0)-(224.0,800.0) L100.0 ]'. 'friend: roads now 0 | pen still at ... / next click built [ street#14 ... ]'. The friend case is the bulldoze applied to the sim and mirror directly, not played in a room.",
+    "cause": "history() calls tools.road.undone() only for 'undo', and nothing tells the tool when the network changes under it.",
+    "fix": "Split the 'lifted' check out of undone() and run it after a redo and whenever roads change in the mirror. Keep the walk back along the chain for undo only."
+   },
+   {
+    "title": "With 'Draw one-way' on, the hint promises a one-way railway and builds a two-way one",
+    "severity": "low",
+    "files": [
+     "src/tools/roadTool.ts:654",
+     "src/sim/actions/roads.ts:76"
+    ],
+    "player": "The hint reads 'one-way east' over a railway, but the track built runs both ways.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/small.ts (part 5)",
+    "evidence": "'hint: $21,000 · 300 m · one-way east · climbs 3% (max 4%) / built one-way: no, both ways'.",
+    "cause": "wayNotes and hintIdle look only at this.oneWay. The sim deliberately ignores it for rail (plan.oneway = oneway && road !== 'rail').",
+    "fix": "Leave the one-way words, and the oneway flag in the command, out when the type is rail. No risk seen."
+   },
+   {
+    "title": "Zoomed far out, a street that ends near a railway is pulled onto the track and refused",
+    "severity": "low",
+    "files": [
+     "src/tools/snap.ts:48"
+    ],
+    "player": "From about 1.6 km out, a street drawn across a railway and ended up to 25 m beyond it goes red with 'Roads cross railways but can't start or end on one'. The same road builds from closer in. Reach grows with distance: 16 m at 1.2 km, 30 m at 2 km.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-tool/rail.ts",
+    "evidence": "'camera 900 m: 16 m past: built, 20 m past: built, 25 m past: built'. 'camera 1600 m: 16 m past: REFUSED, 20 m past: REFUSED, 25 m past: REFUSED, 30 m past: built'. Hint at 25 m: 'Roads cross railways but can't start or end on one | end sent {x:284, z:700, kind:segment} clicked 284 675'.",
+    "cause": "snapPoint offers every buildable segment and node as a target, scaled by camera distance, including kinds the new road can never end on.",
+    "fix": "Pass the type being drawn into snapPoint and skip rail targets for roads and road targets for rail, in both the node and segment steps. Nothing joinable is lost; the sim still checks everything."
+   }
+  ],
+  "covered": "I drove the real RoadTool headlessly on a real Sim with the page's own ClientWorld mirror (rig.ts), and in the browser with mouse, trackpad wheel events and touch, alone and in a live room.\nAbout 4,000 random actions ran on Ashton, Town20k and the demo town (fuzz.ts): straight, curve, free-form, upgrade, one-way, roundabout and tram modes, all road types, grid and one-way toggles, four camera distances, mouse and touch.\nApart from the finds, these held in every action: the hint's price equals the bill; a blue ghost is never refused and a red one never built; the question's price is right; Undo gives back the money and buildings and leaves the pen on a real node or segment; a chain's pen ends on the built road's node.\nUpgrade previews gave no count mismatches. In lossfuzz and losscause, roads whose preview said OK were always accepted.\nSnapping was compared with unsnapped drawing over 1,500 random pairs at each of 400 m and 1,600 m (snapfuzz.ts).\nI read the code for stale replies after Escape or a mode change, one question replacing another, and a right click or second finger mid-stroke, and found no fault.",
+  "notCovered": "- Safari and a real phone. Pointercancel was made with Chrome's touch events, so how often iOS sends it is not measured.\n- Two real players in one room. Latency was measured with only the host in the room and a relay on this machine; online it should be longer.\n- Whether the place, zone and other tools share the pan-without-moving and pointercancel faults. I only looked for a pointerCancel method in them.\n- Upgrade and one-way hover on bridge decks (already noted as out of scope in DECISIONS P12).\n- Angle snapping on very long roads can move the end about 40 m from the pointer and into a refused spot (12 of 715 roads in snapfuzz.ts). I left it out because angle snapping is deliberate and Alt turns it off.\n- Preview time while dragging long roads in a 100k city."
+ }
+}

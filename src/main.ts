@@ -27,7 +27,8 @@ import { MapEditor } from './client/editor';
 import { mapFromGenerator, type MapData } from './sim/terrain/customMap';
 import { AudioEngine } from './audio/engine';
 import { loadSettings } from './client/settings';
-import { loadModels } from './client/models';
+import { designs, loadModels, whenModelsCome } from './client/models';
+import { likelyWorn, Looks, worn } from './render/buildingLooks';
 import { justUpdated } from './client/pwa';
 import { AppInstall } from './client/install';
 import type { Difficulty, GameOptions } from './sim/state';
@@ -39,6 +40,7 @@ import { loadProfile, regionRejoin, storedProfile } from './client/profile';
 import { askName } from './ui/JoinPrompt';
 import { PANELS, SCREENS, WAR } from './ui/parts';
 import { FESTIVALS, FestivalShow } from './render/festivalShow';
+import { SILLY_PICTURE, SillyShow } from './render/sillyShow';
 import { WAR_PICTURE } from './render/warScene';
 import { WORDS } from './client/paperType';
 import { menuSubFromHistory } from './ui/Shell';
@@ -63,6 +65,7 @@ import { pageReporter } from './client/reportHost';
 import { relayHttpBase, reportProblem, workerError, REPORTS_NOTICE } from './client/reports';
 import { ChallengeClient, markChecked, takeChallenge, wasChecked, type FetchedRun } from './client/challenge';
 import { challengeOptions } from './data/challenges';
+import { placeOwn } from './ui/ownBuildings';
 import { CHALLENGE_TOWN } from './sim/runReplay';
 
 /** The map behind the main menu, if the demo town can't be opened. */
@@ -80,7 +83,7 @@ const REST_AFTER = 1_200;
 /** Everything a city may want later, in the order it is likely to: nobody should ever wait for any of it. */
 async function bringTheRest(): Promise<void> {
   await new Promise((done) => setTimeout(done, REST_AFTER));
-  for (const part of [PANELS, SCREENS, FESTIVALS, WORDS]) await part.load();
+  for (const part of [PANELS, SCREENS, FESTIVALS, SILLY_PICTURE, WORDS]) await part.load();
 }
 
 /**
@@ -243,6 +246,8 @@ async function boot(): Promise<void> {
   bootStep(1);
   const params = new URLSearchParams(location.search);
   // The hand-made building models download while the city is made, opened or fetched from a room.
+  // (Test builds may have the kit's buildings made as slowly as a phone would.)
+  if (IS_TEST_BUILD) designs.slow = Number(localStorage.getItem('citybloom.designSlow')) || 1;
   const models = loadModels();
   // Without a city to open, show the main menu over a backdrop map. An invite carries a room's code
   // and, for a room in a player's browser, its key (F2).
@@ -403,6 +408,8 @@ async function boot(): Promise<void> {
                 ? await shippedSave('demo.citybloom')
                 : null;
   bootStep(2);
+  // The kit's buildings this city is likely to wear are made while the sim opens it.
+  if (found) void models.then(() => designs.expect(likelyWorn(found.state)));
   const opened =
     found &&
     (await client.load(found, IS_TEST_BUILD).catch((err: unknown) => {
@@ -459,6 +466,9 @@ async function boot(): Promise<void> {
   bootStep(3);
   const world = new ClientWorld(snap);
   await models;
+  // Every building's look is chosen now, and what it wears is here before any of it is on show.
+  const looks = new Looks(world);
+  const wearing = designs.bring(worn(world, looks));
   const atMenu = menu || !!joinError;
   const town = atMenu ? null : await TOWN.within(TOWN_DEADLINE);
   if (!atMenu && !town) throw new NotDownloaded('The city’s page');
@@ -470,6 +480,7 @@ async function boot(): Promise<void> {
       ? [SCREENS]
       : []),
     ...(!atMenu && FestivalShow.on(world) ? [FESTIVALS] : []),
+    ...(!atMenu && SillyShow.on(world) ? [SILLY_PICTURE] : []),
     ...(editing ? [PANELS] : []),
   ];
   for (const part of now) void part.load();
@@ -478,7 +489,13 @@ async function boot(): Promise<void> {
   bootStep(4);
   await bootDrawn();
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
-  const renderer = new GameRenderer(canvas, world);
+  const renderer = new GameRenderer(canvas, world, looks);
+  // (The workers made what the city wears while the page was at its land and its roads.)
+  const free = performance.now();
+  await wearing;
+  designs.waited = performance.now() - free;
+  renderer.raise();
+  whenModelsCome((all) => renderer.modelsCame(all));
   const game = new Game(client, world, renderer, install);
   if (town) game.bringTown(town);
   else wearKeptLooks();
@@ -528,7 +545,7 @@ async function boot(): Promise<void> {
   } else if (visited) {
     game.readOnly = true;
     // A friend's city brings the models its buildings wear (M46), checked as any are.
-    if (visited.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(visited.meta.models));
+    if (visited.meta.models) void game.buildings.adopt(visited.meta.models);
     // And the paint its player has put on it.
     game.life.stickers.dressAs({ name: world.stats.cityName, looks: cleanLooks(visited.meta.life?.looks) });
     game.setSpeed(0);
@@ -628,6 +645,17 @@ async function boot(): Promise<void> {
     if (screen === 'scenarios') game.openScreen('scenarios');
     if (screen === 'learn') game.openScreen('learn');
     if (screen === 'challenge') game.openScreen('challenge');
+    if (screen === 'builder') {
+      game.menuSub ??= 'create';
+      game.openBuilder();
+    }
+    // A friend's building (`buildLink`): on its plot to be looked at. Nothing is kept until the player says so.
+    const code = params.get('build');
+    if (code) {
+      game.menuSub ??= 'create';
+      game.openBuilder({ code: code.slice(0, 32_000) });
+      history.replaceState(null, '', location.pathname);
+    }
     // A region's invite link: the friends screen, to choose the city to bring (M32).
     const invited = params.get('region') ? parseInvite(params.get('region')!) : null;
     if (invited && !inviteProblem(invited)) {
@@ -670,13 +698,16 @@ async function boot(): Promise<void> {
       game.startLesson(lesson.id);
     }
     // My buildings from the main menu (Menu tidy): a small town to make and try buildings in, kept out
-    // of the saves like a lesson's; My buildings opens on the player's models, or the Workshop if none.
+    // of the saves like a lesson's; My buildings opens on the builder and the player's shelf, or where a 3D file is brought in.
     if (workshopTown && save) {
       game.slot = null;
       game.lessonTown = true;
-      void game.buildings.ready.then(() => {
-        if (!game.buildings.list().length) return game.openWorkshop();
-        game.buildingsTab = 'mine';
+      // From the builder: the building just made is in hand, to be put down.
+      const place = params.get('place');
+      void Promise.all([game.buildings.ready, game.works.ready]).then(() => {
+        const made = place ? game.buildings.get(place) : undefined;
+        if (made) return placeOwn(game, made);
+        game.buildingsTab = params.get('tab') === 'file' ? 'workshop' : 'mine';
         game.openPanel('buildings');
       });
       game.toast(
@@ -692,7 +723,7 @@ async function boot(): Promise<void> {
     if (!lesson && !workshopTown) game.life.begin(save?.meta ?? null);
     else if (lesson?.life) game.life.begin(null, true);
     // The players' own models the city's buildings wear (M46), checked and kept as a friend's would be.
-    if (save?.meta.models) void game.buildings.ready.then(() => game.buildings.adopt(save.meta.models));
+    if (save?.meta.models) void game.buildings.adopt(save.meta.models);
     // A new city takes the player's seasons and weather settings (M22); saves and scenarios keep theirs.
     if (!save && !scenario && !challengePlay) {
       const { seasons, weather } = game.settings;
@@ -840,6 +871,9 @@ async function boot(): Promise<void> {
   });
   document.getElementById('boot')?.classList.add('hidden');
   if (!atMenu) void bringTheRest();
+  // The kit's buildings this city doesn't wear are made behind it, but not while a first launch times its frames.
+  const behind = () => void (game.graphicsCheck ? setTimeout(behind, 500) : designs.rest());
+  setTimeout(behind, REST_AFTER);
 }
 
 /** The game can't start: the loading screen says why, with a button to try again (both in index.html). */

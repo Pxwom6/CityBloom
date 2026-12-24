@@ -1,229 +1,34 @@
 import { CELL } from '../data/zones';
 import { GlbError, parseGlb, type GlbFile, type GlbPart } from './glb';
 import {
+  boxOf,
+  emptyBox,
+  groundLift,
+  groupsNamed,
+  growBox,
+  orientFaces,
+  orientOpen,
+  under,
+  type Box3,
+} from './parts';
+import {
   GROUND_FLOOR,
-  GROUND_ROLES,
   PART,
   ROLE_INDEX,
   WAR_ALLOW,
   budgetFor,
   targetOf,
   type ModelTarget,
-  type Role,
   type WarSite,
 } from './spec';
+
+export * from './parts';
 
 /**
  * `models:check`: is a hand-made model fit for the game? It is measured against the model spec
  * (docs/models/PROMPTS*.md) and the game's own data (src/data). A model that fails is left out of
  * the game with a warning; the building keeps its generated look.
  */
-
-export interface Box3 {
-  min: [number, number, number];
-  max: [number, number, number];
-}
-
-export function emptyBox(): Box3 {
-  return { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
-}
-
-export function growBox(b: Box3, tris: Float32Array): Box3 {
-  for (let i = 0; i < tris.length; i += 3)
-    for (let k = 0; k < 3; k++) {
-      const v = tris[i + k]!;
-      if (v < b.min[k]!) b.min[k] = v;
-      if (v > b.max[k]!) b.max[k] = v;
-    }
-  return b;
-}
-
-export function boxOf(parts: GlbPart[]): Box3 {
-  const b = emptyBox();
-  for (const p of parts) growBox(b, p.tris);
-  return b;
-}
-
-/** Does a part lie flat on the ground (a lawn, a path, a car park, a pond)? */
-export function onGround(p: GlbPart, b: Box3 = growBox(emptyBox(), p.tris)): boolean {
-  return GROUND_ROLES.includes(p.material as Role) && b.max[1] < 0.35 && b.max[1] - b.min[1] < 0.3;
-}
-
-/**
- * Ground lying deeper than this (m) is in a pit the model digs (a war building's dry dock or
- * basement ramp, which the lot base leaves open), not ground laid a little low.
- */
-export const PIT = 0.05;
-
-/**
- * How far a model's own ground must be lifted to lie clear of the game's lot base: the top of its
- * lowest ground part up to `GROUND_FLOOR` (0 when it is there already). Ground in a pit (the water
- * in a dry dock) stays where it is.
- */
-export function groundLift(parts: GlbPart[]): number {
-  let lowest = Infinity;
-  for (const p of parts) {
-    const b = growBox(emptyBox(), p.tris);
-    if (onGround(p, b) && b.max[1] >= -PIT) lowest = Math.min(lowest, b.max[1]);
-  }
-  return lowest < GROUND_FLOOR - 0.001 ? GROUND_FLOOR - lowest : 0;
-}
-
-/**
- * A closed part's faces turned to agree with their neighbours and look out. A modelling tool can
- * wind the inside of a ring the wrong way (a parapet round an L-shaped roof, made as one outline
- * with a hole), and the game draws one side of a triangle, so those faces vanish and the far side
- * of the ring shows as a thin rim with the roof behind it. Each piece is walked from one face,
- * every neighbour turned to run their shared edge the other way, then the piece turned whole if
- * it encloses less than nothing. Returns the triangles (a copy when any turned) and how many
- * turned; a part whose faces agree already, or that isn't a closed surface, is left as it is.
- */
-export function orientFaces(tris: Float32Array): { tris: Float32Array; turned: number } {
-  const n = tris.length / 9;
-  const key = (i: number) => `${tris[i]!.toFixed(3)},${tris[i + 1]!.toFixed(3)},${tris[i + 2]!.toFixed(3)}`;
-  // Each face's edges, and whether it runs each one in the edge key's order.
-  const faceEdges: [string, boolean][][] = [];
-  const edges = new Map<string, number[]>();
-  for (let t = 0; t < n; t++) {
-    const v = [key(t * 9), key(t * 9 + 3), key(t * 9 + 6)];
-    const mine: [string, boolean][] = [];
-    for (let k = 0; k < 3; k++) {
-      const [a, b] = [v[k]!, v[(k + 1) % 3]!];
-      const e = a < b ? `${a}|${b}` : `${b}|${a}`;
-      mine.push([e, a < b]);
-      let list = edges.get(e);
-      if (!list) edges.set(e, (list = []));
-      list.push(t);
-    }
-    faceEdges.push(mine);
-  }
-  let disagree = false;
-  for (const [e, list] of edges) {
-    // Only a closed surface (every edge in two faces) has an inside and an outside.
-    if (list.length !== 2) return { tris, turned: 0 };
-    const way = (t: number) => faceEdges[t]!.find(([k]) => k === e)![1];
-    if (way(list[0]!) === way(list[1]!)) disagree = true;
-  }
-  if (!disagree) return { tris, turned: 0 };
-  const flip = new Int8Array(n).fill(-1);
-  for (let s = 0; s < n; s++) {
-    if (flip[s]! >= 0) continue;
-    const piece: number[] = [];
-    flip[s] = 0;
-    const queue = [s];
-    while (queue.length) {
-      const t = queue.pop()!;
-      piece.push(t);
-      for (const [e, fwd] of faceEdges[t]!) {
-        const o = edges.get(e)!.find((x) => x !== t);
-        if (o === undefined || flip[o]! >= 0) continue;
-        const ofwd = faceEdges[o]!.find(([k]) => k === e)![1];
-        // Turned or not, the neighbour runs the edge the other way from this face.
-        flip[o] = ofwd === (fwd !== (flip[t] === 1)) ? 1 : 0;
-        queue.push(o);
-      }
-    }
-    // Six times the volume it encloses, as wound: negative when it is inside out.
-    let vol = 0;
-    for (const t of piece) {
-      const i = t * 9;
-      const [ax, ay, az, bx, by, bz, cx, cy, cz] = Array.from(tris.subarray(i, i + 9));
-      const det =
-        ax! * (by! * cz! - bz! * cy!) - ay! * (bx! * cz! - bz! * cx!) + az! * (bx! * cy! - by! * cx!);
-      vol += flip[t] === 1 ? -det : det;
-    }
-    if (vol < 0) for (const t of piece) flip[t] = flip[t] === 1 ? 0 : 1;
-  }
-  const out = new Float32Array(tris);
-  let turned = 0;
-  for (let t = 0; t < n; t++) {
-    if (flip[t] !== 1) continue;
-    turned++;
-    for (let k = 0; k < 3; k++) {
-      out[t * 9 + 3 + k] = tris[t * 9 + 6 + k]!;
-      out[t * 9 + 6 + k] = tris[t * 9 + 3 + k]!;
-    }
-  }
-  return turned ? { tris: out, turned } : { tris, turned: 0 };
-}
-
-/**
- * An open part's faces turned to agree with their neighbours (war models, phase 5): `orientFaces`
- * leaves a part that isn't a closed surface alone, but a tyre stack open at the bottom with one side
- * wound the other way still shows a hole where that side should be. Each piece joined by edges two
- * faces share is walked as `orientFaces` walks a closed one; where its faces disagree, the side with
- * less area is turned round (one face of a drum, a rim's sliver). Pieces that agree are left alone.
- */
-export function orientOpen(tris: Float32Array): { tris: Float32Array; turned: number } {
-  const n = tris.length / 9;
-  const key = (i: number) => `${tris[i]!.toFixed(3)},${tris[i + 1]!.toFixed(3)},${tris[i + 2]!.toFixed(3)}`;
-  const faceEdges: [string, boolean][][] = [];
-  const edges = new Map<string, number[]>();
-  for (let t = 0; t < n; t++) {
-    const v = [key(t * 9), key(t * 9 + 3), key(t * 9 + 6)];
-    const mine: [string, boolean][] = [];
-    for (let k = 0; k < 3; k++) {
-      const [a, b] = [v[k]!, v[(k + 1) % 3]!];
-      const e = a < b ? `${a}|${b}` : `${b}|${a}`;
-      mine.push([e, a < b]);
-      let list = edges.get(e);
-      if (!list) edges.set(e, (list = []));
-      list.push(t);
-    }
-    faceEdges.push(mine);
-  }
-  const area = (t: number) => {
-    const i = t * 9;
-    const ux = tris[i + 3]! - tris[i]!;
-    const uy = tris[i + 4]! - tris[i + 1]!;
-    const uz = tris[i + 5]! - tris[i + 2]!;
-    const vx = tris[i + 6]! - tris[i]!;
-    const vy = tris[i + 7]! - tris[i + 1]!;
-    const vz = tris[i + 8]! - tris[i + 2]!;
-    return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
-  };
-  const flip = new Int8Array(n).fill(-1);
-  for (let s = 0; s < n; s++) {
-    if (flip[s]! >= 0) continue;
-    const piece: number[] = [];
-    flip[s] = 0;
-    const queue = [s];
-    while (queue.length) {
-      const t = queue.pop()!;
-      piece.push(t);
-      for (const [e, fwd] of faceEdges[t]!) {
-        const list = edges.get(e)!;
-        // Only through an edge two faces share: three or more meet where pieces cross.
-        if (list.length !== 2) continue;
-        const o = list[0] === t ? list[1]! : list[0]!;
-        if (flip[o]! >= 0) continue;
-        const ofwd = faceEdges[o]!.find(([k]) => k === e)![1];
-        flip[o] = ofwd === (fwd !== (flip[t] === 1)) ? 1 : 0;
-        queue.push(o);
-      }
-    }
-    let one = 0;
-    let other = 0;
-    for (const t of piece) {
-      if (flip[t] === 1) one += area(t);
-      else other += area(t);
-    }
-    // The faces walked from the first agree with it: keep whichever side has more area.
-    if (one > other) for (const t of piece) flip[t] = flip[t] === 1 ? 0 : 1;
-  }
-  let turned = 0;
-  const out = new Float32Array(tris);
-  for (let t = 0; t < n; t++) {
-    // Slivers (a panel's edge pinched to nothing) show either way.
-    if (flip[t] !== 1 || area(t) < 1e-3) continue;
-    turned++;
-    for (let k = 0; k < 3; k++) {
-      out[t * 9 + 3 + k] = tris[t * 9 + 6 + k]!;
-      out[t * 9 + 6 + k] = tris[t * 9 + 3 + k]!;
-    }
-  }
-  return turned ? { tris: out, turned } : { tris, turned: 0 };
-}
 
 /**
  * A box made with a bottom but no top (a crane's cab or trolley): from above it shows a hole, unless
@@ -266,26 +71,6 @@ function coveredTop(b: Box3, others: Box3[]): boolean {
         covered++;
     }
   return covered >= 0.9 * N * N;
-}
-
-/** Is this part (or a group above it) called `name`? */
-export function under(p: GlbPart, name: string): boolean {
-  return p.name === name || p.path.includes(name);
-}
-
-/** The groups named `name`: each as the parts at or below one node of that name. */
-export function groupsNamed(file: GlbFile, name: string): GlbPart[][] {
-  const byNode = new Map<number, GlbPart[]>();
-  for (const p of file.parts) {
-    // The outermost node of that name above the part (or the part's own node).
-    let found = -1;
-    for (let n = p.node; n >= 0; n = file.nodes[n]!.parent) if (file.nodes[n]!.name === name) found = n;
-    if (found < 0) continue;
-    let list = byNode.get(found);
-    if (!list) byNode.set(found, (list = []));
-    list.push(p);
-  }
-  return [...byNode.values()];
 }
 
 export interface ModelReport {

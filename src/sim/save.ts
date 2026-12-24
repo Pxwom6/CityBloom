@@ -14,7 +14,9 @@ import { legacyStreetNames } from './world/legacyStreetNames';
 import type { SimState } from './state';
 import { rivalAllies } from './systems/war';
 import { repairFestivals } from './systems/festivals';
+import { repairPaints } from './systems/districts';
 import { repairShore } from './systems/waterLeisure';
+import { repairSilly } from './systems/silly';
 import type { Personality } from '../data/war';
 
 /** Bump when the saved state shape changes, and add a migration from the previous version. */
@@ -52,7 +54,7 @@ export interface SaveMeta {
    * The players' own models its buildings wear (M46), written by the page beside the city so it opens
    * anywhere with them: each checked again when the city opens. Older saves have none.
    */
-  models?: { hash: string; name: string; target: unknown; glb: string }[];
+  models?: { hash: string; name: string; target: unknown; glb?: string; recipe?: string }[];
   /** A weekly challenge city (M44): its week, and whether the challenge has ended (the load list's mark). */
   challenge?: { week: number; done: boolean };
   /** What its land is like (`ClimateId`), for its picture in the lists; written by the page. Older saves have none. */
@@ -414,6 +416,9 @@ function repairState(state: SimState): void {
     if (shore) state.shore = shore;
     else delete state.shore;
   }
+  repairSilly(state);
+  // A paint there isn't (one of a later version's, say) is dropped too: that place is as it was built.
+  repairPaints(state);
 }
 
 export function stateToCanonicalJson(state: SimState): string {

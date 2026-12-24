@@ -14,6 +14,14 @@ import { encodeWarModels } from '../../src/models/warCodec';
 export const MODELS_DIR = 'assets/models';
 /** The war models (phase 5): their own file, fetched only in a city with war on. */
 export const WAR_MODELS_DIR = 'assets/models/war';
+/**
+ * The kit's buildings as model files, made from their recipes by scripts/kit/build.ts: to check, look at and
+ * compare. The game makes them from the recipes itself (scripts/vite-models.ts); the files in `MODELS_DIR`
+ * they took the place of are kept, for `MODELS_NEXT=0` and for the budgets the new ones keep to.
+ */
+export const NEXT_MODELS_DIR = 'assets/models/next';
+/** The war buildings among them (src/models/recipes/war): apart, as only a city with war on loads those. */
+export const NEXT_WAR_MODELS_DIR = 'assets/models/next/war';
 export const PROMPTS_DIR = 'docs/models';
 /** A batch of prompts: `PROMPTS.md` (the first), `PROMPTS-2.md`, `PROMPTS-3.md` …, and `PROMPTS-WAR.md`. */
 export const PROMPTS_NAME = /^PROMPTS(?:-(\d+|WAR))?\.md$/;
@@ -104,9 +112,26 @@ function convertBuildings(
   return { reports, models };
 }
 
-/** Check and convert every model in a folder. A model that fails, or can't be converted, is left out. */
-export function buildModels(root = '.', dir = MODELS_DIR): ModelBuild {
-  const { reports, models } = convertBuildings(root, dir, modelFiles(join(root, dir)), readBudgets(root));
+/**
+ * Check and convert every model in a folder. A model that fails, or can't be converted, is left out. `next`
+ * is a folder whose models stand in for the ones of the same name, to look at them in the game.
+ */
+export function buildModels(root = '.', dir = MODELS_DIR, next?: string): ModelBuild {
+  const budgets = readBudgets(root);
+  const { reports, models } = convertBuildings(root, dir, modelFiles(join(root, dir)), budgets);
+  if (next) {
+    const over = convertBuildings(root, next, modelFiles(join(root, next)), budgets);
+    for (const r of over.reports) {
+      const i = reports.findIndex((q) => q.file === r.file);
+      if (i >= 0) reports[i] = r;
+      else reports.push(r);
+    }
+    for (const m of over.models) {
+      const i = models.findIndex((q) => q.id === m.id);
+      if (i >= 0) models[i] = m;
+      else models.push(m);
+    }
+  }
   return { reports, models, bytes: encodeModels(models) };
 }
 
@@ -126,9 +151,14 @@ export interface WarModelBuild {
 /**
  * Check and convert the war models (phase 5, assets/models/war): the buildings on the building spec
  * with the war allowances (their sites from the game's data, or from PROMPTS-WAR.md for the ones it
- * doesn't have yet), the units on the unit spec. A model that fails is left out.
+ * doesn't have yet), the units on the unit spec. A model that fails is left out. `next` are the kit's war
+ * buildings (scripts/kit/war.ts), each in place of the model of its name.
  */
-export function buildWarModels(root = '.', dir = WAR_MODELS_DIR): WarModelBuild {
+export function buildWarModels(
+  root = '.',
+  dir = WAR_MODELS_DIR,
+  next: { reports: ModelReport[]; models: BakedModel[] } = { reports: [], models: [] },
+): WarModelBuild {
   const budgets = readBudgets(root);
   const files = modelFiles(join(root, dir));
   const { reports, models } = convertBuildings(
@@ -138,6 +168,14 @@ export function buildWarModels(root = '.', dir = WAR_MODELS_DIR): WarModelBuild 
     budgets,
     readWarSites(root),
   );
+  const over = <T>(list: T[], more: T[], key: (v: T) => string) => {
+    for (const v of more) {
+      const i = list.findIndex((w) => key(w) === key(v));
+      list[i < 0 ? list.length : i] = v;
+    }
+  };
+  over(reports, next.reports, (r) => r.file);
+  over(models, next.models, (m) => m.id);
   const unitReports: UnitReport[] = [];
   const units: BakedUnit[] = [];
   for (const f of files.filter(isUnitFile)) {

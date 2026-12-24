@@ -62,6 +62,8 @@ import {
   IconTornado,
   IconWaves,
   IconMeteor,
+  IconSaucer,
+  IconDuck,
   IconLandmark,
   IconCrate,
   IconOneWay,
@@ -376,7 +378,16 @@ export function Toolbar() {
   useLayoutEffect(() => {
     const row = phone ? wrap.current?.querySelector<HTMLElement>('.subbar') : null;
     const el = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (row && el && picked) bringIn(row, el);
+    if (!row || !el || !picked) return;
+    if (row.clientWidth) return bringIn(row, el);
+    // (Picked in a panel that is only now closing over it: as soon as the row is to be seen.)
+    const seen = new ResizeObserver(() => {
+      if (!row.clientWidth) return;
+      seen.disconnect();
+      bringIn(row, el);
+    });
+    seen.observe(row);
+    return () => seen.disconnect();
   }, [phone, optionsKey, picked]);
   // With Build, More or a maps menu open, the last tool's options step aside (M49 follow-up: two
   // sheets stacked took half a phone's screen).
@@ -581,6 +592,7 @@ export function Toolbar() {
       )}
       {(row === 'place' || row === 'stop') && (
         <div class="subbar panel" data-testid="place-options">
+          {row === 'place' && tools.place.category === 'landmark' && <BuildYourOwn />}
           {CIVIC_DEFS.filter(
             (d) =>
               d.category === (row === 'stop' ? 'transit' : tools.place.category) &&
@@ -739,9 +751,7 @@ export function Toolbar() {
             }}
             tip={{
               title: 'Disasters',
-              lines: [
-                'Set off an earthquake, tornado, flood or meteor strike, or switch random disasters off.',
-              ],
+              lines: ['Set off anything from an earthquake to a giant duck, or switch random disasters off.'],
             }}
           >
             <IconAlert />
@@ -1138,7 +1148,14 @@ export function ToolQuestionCard() {
   );
 }
 
-const DISASTER_ICONS = { earthquake: IconQuake, tornado: IconTornado, flood: IconWaves, meteor: IconMeteor };
+const DISASTER_ICONS = {
+  earthquake: IconQuake,
+  tornado: IconTornado,
+  flood: IconWaves,
+  meteor: IconMeteor,
+  ufo: IconSaucer,
+  duck: IconDuck,
+};
 
 /** Pick a disaster to aim, and switch random disasters on or off. */
 function DisastersMenu({ onClose }: { onClose: () => void }) {
@@ -1309,6 +1326,24 @@ export function RadiationTip() {
   );
 }
 
+/** The landmarks' row begins with the way into the builder. */
+function BuildYourOwn() {
+  const game = useGame();
+  return (
+    <ToolButton
+      id="place-build"
+      active={false}
+      onClick={() => game.openBuilder()}
+      tip={{
+        title: 'Build your own',
+        lines: ['Put a building of your own together from walls, roofs and windows, then place it here.'],
+      }}
+    >
+      <span class="tool-label">Build your own…</span>
+    </ToolButton>
+  );
+}
+
 /** The district tool's options (M21): the district to paint, a new one, the eraser, the brush. */
 /**
  * The player's own landmarks among the city's (M46), each placed as it is, and My buildings, where
@@ -1352,9 +1387,7 @@ function OwnLandmarks() {
         onClick={() => game.openPanel('buildings')}
         tip={{
           title: 'My buildings',
-          lines: [
-            'Add buildings you made yourself (GLB files): landmarks of your own, or new looks for the city’s buildings.',
-          ],
+          lines: ['The buildings you made: landmarks of your own, or new looks for the city’s buildings.'],
         }}
       >
         <span class="tool-label">My buildings…</span>

@@ -89,7 +89,7 @@ export const ribs = piece({
       'honey',
       (t) => {
         for (let i = 0; i < o.pulp; i++) {
-          const x = (speck(i, o.seed) - 0.5) * 1.3 + (i % 2 ? 0.35 : -0.35);
+          const x = (speck(i, o.seed) - 0.5) * 0.8 + (i % 2 ? 0.3 : -0.3);
           const l = 0.4 + speck(i, o.seed + 1) * 0.7;
           pipe(
             t,
@@ -105,7 +105,7 @@ export const ribs = piece({
       'cream',
       (t) => {
         for (let i = 0; i < o.pulp; i++) {
-          const x = (speck(i, o.seed) - 0.5) * 1.3 + (i % 2 ? 0.35 : -0.35);
+          const x = (speck(i, o.seed) - 0.5) * 0.8 + (i % 2 ? 0.3 : -0.3);
           const l = 0.4 + speck(i, o.seed + 1) * 0.7;
           egg(t, x - 0.04, o.h - l - 0.09, -0.1, 0.07, 0.11, 0.035, 8, 5);
         }
@@ -617,7 +617,7 @@ const room: RoomRecipe = {
     { p: 'in_i012_3_patch', at: [3.35, 0, -0.35], deg: 30 },
     { p: 'in_i012_3_ribs', wall: [7, 0.98], o: { seed: 1, pulp: 0 } },
     { p: 'in_i012_3_ribs', wall: [7, -0.98], o: { seed: 2, pulp: 2 } },
-    { p: 'in_i012_3_ribs', wall: [9, 0.95], o: { seed: 3, pulp: 2 } },
+    { p: 'in_i012_3_ribs', wall: [9, 0.9], o: { seed: 3, pulp: 1 } },
     { p: 'in_i012_3_ribs', wall: [9, -0.95], o: { seed: 4, pulp: 2 } },
     { p: 'in_i012_3_ribs', wall: [5, 0.95], o: { seed: 5, pulp: 2 } },
     { p: 'in_i012_3_ribs', wall: [5, -0.95], o: { seed: 6, pulp: 2 } },

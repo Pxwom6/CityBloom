@@ -114,7 +114,9 @@ test('M39 step 6: Send help is offered where the pacts allow, the picker holds t
   expect(why, 'stageLive').toBeNull();
   // (The milestone card the town's growth brought is not what these shots are about.)
   const banner = page.getByTestId('milestone-banner');
-  if (await banner.isVisible().catch(() => false)) await banner.click();
+  // (It may go by itself first.)
+  if (await banner.isVisible().catch(() => false))
+    await banner.click({ timeout: 5_000 }).catch(() => undefined);
   await expect(banner).toBeHidden();
   await expect(page.getByTestId('live-spectacle')).toBeVisible({ timeout: 60_000 });
 

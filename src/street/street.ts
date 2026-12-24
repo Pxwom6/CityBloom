@@ -6,10 +6,14 @@ import {
   type InstancedMesh,
   type BufferGeometry,
 } from 'three';
+import DOORS from 'virtual:citybloom-doors';
 import type { Game } from '../game';
 import type { CameraController, CameraPose } from '../render/camera';
 import type { Stranger } from '../render/roadFlow';
 import type { Car } from '../render/traffic';
+import type { ClientWorld } from '../client/world';
+import { assets } from '../render/assets/registry';
+import type { BuildingRenderer } from '../render/buildings';
 import { ROAD_TYPES } from '../data/roads';
 import { PLAYER_COLORS } from '../../relay/protocol';
 import { fileName, shareOrDownload } from '../client/shareFile';
@@ -20,6 +24,7 @@ import { DRIVE, type ToyCar } from './car';
 import { forgetCars, OwnCar } from './cars';
 import { CityPlace } from './cityPlace';
 import { Controls } from './controls';
+import { doorPart, doorstep, type Stood } from './doors';
 import { nextCalled } from './garage';
 import { Glide } from './glide';
 import { landing, streetAt } from './landing';
@@ -31,7 +36,7 @@ import type { StreetSelf } from './self';
 import { StreetSound, type Bus, type Under } from './sound';
 import { FOLLOW, Shoulder } from './shoulder';
 import { manyPainted, wholeCar, type CarModel } from './toys';
-import { Walker } from './walker';
+import { WALK, Walker } from './walker';
 
 /** How far off a car may be to hop into (m): the button shows within the first, a press reaches to the second. */
 const HOP_IN = 6.5;
@@ -40,6 +45,8 @@ const HOP_REACH = 11;
 const HOP = 0.42;
 /** Cars left standing at once: the oldest is driven home. */
 const KEPT = 2;
+/** One left in the road goes once they are so far from it (m) for so long (s): nobody waits behind it for ever. */
+const ALONE = { far: 9, after: 7 };
 const DOWN = { glide: 1.7, up: 1.1 };
 
 /** What the big button does now. */
@@ -132,6 +139,8 @@ export class Street implements StreetHost {
       world,
       building: (b) => r.buildings.model(b),
       civic: (v) => r.civics.model(v),
+      stood: (kind, id) => stoodAs(world, r.buildings, kind, id),
+      doors: DOORS,
       road: (key) => r.roads.shapeOf(key),
       props: (id) => r.streetProps.shapeOf(id),
       lamps: () => ({ at: r.streetLights.places, count: r.streetLights.count }),
@@ -174,7 +183,7 @@ export class Street implements StreetHost {
     if (game.speed > 1 && !game.net) game.setSpeed(1);
     this.record();
     c.eye = this.eye;
-    for (const make of PARTS) this.parts.push(make(this));
+    for (const make of [doorPart, ...PARTS]) this.parts.push(make(this));
   }
 
   /** Is the player's hand on it (not while the camera is on its way)? */
@@ -515,9 +524,10 @@ export class Street implements StreetHost {
         const s = Math.max(3, Math.min(curve.length - 3, road.s + along));
         const p = curve.pointAt(s);
         const t = curve.tangentAt(s);
-        // By the kerb on their side of the road, pointing the way that side drives.
+        // Half up on the kerb on their side of the road, pointing the way that side drives: the rest get by.
         const side = (walker.x - p.x) * -t.z + (walker.z - p.z) * t.x > 0 ? 1 : -1;
-        const off = Math.max(1.2, type.width / 2 - wide - 0.5) * side;
+        // (A long one has the lamp posts to think of, and stays in the road.)
+        const off = (type.width / 2 + (half > 2.8 ? -wide - 0.3 : 0.35)) * side;
         at = { x: p.x - t.z * off, z: p.z + t.x * off };
         heading = Math.atan2(t.z * side, t.x * side);
         if (flow.movers.every((m) => Math.hypot(m.x - at.x, m.z - at.z) > half + 5)) break;
@@ -609,6 +619,17 @@ export class Street implements StreetHost {
     const { cityName } = game.world.stats;
     const where = this.self.street ? `-${this.self.street.replace(/[^a-z0-9]+/gi, '_')}` : '';
     await shareOrDownload(blob, fileName(cityName, `street${where}.png`), `Down in ${cityName}`);
+  }
+
+  /** Out of a building again (`goIn`): on the step of the door they went in at, facing the street. */
+  comeOut(buildingId: number, door: number): boolean {
+    const { place, walker, view } = this;
+    const b = place.buildings.find((o) => o.id === buildingId);
+    const way = b && place.doors(b)[door];
+    const at = way && doorstep(place, way, WALK.r);
+    if (!at || !walker.put(place, at.x, at.z, at.y + 0.5, at.heading)) return false;
+    view.set(walker, false);
+    return true;
   }
 
   private greet(): void {
@@ -730,8 +751,20 @@ export class Street implements StreetHost {
         blobs.add(m.x, m.y + 0.2, m.z, m.heading, m.half * 1.1, m.half > 3 ? 1.6 : 1.12, m.pitch);
       }
     blobs?.end();
-    // One that was left far behind has been driven home.
-    for (const c of [...this.left]) if (c.away(near.x, near.z) > c.stay) this.giveUp(c);
+    // One left far behind has been driven home; sooner where it stands in everybody's way.
+    for (const c of [...this.left]) {
+      const away = c.away(near.x, near.z);
+      c.alone = away > ALONE.far && this.inLane(c) ? c.alone + dt : 0;
+      if (away > 140 || c.alone > ALONE.after) this.giveUp(c);
+    }
+  }
+
+  /** Does a car they left stand where others drive (and not up on the kerb)? */
+  private inLane(c: OwnCar): boolean {
+    const { net, netState } = this.game.world;
+    const hit = net.nearestSegment(c.body, 24);
+    // (Its width is what is driven on, the pavements beside it.)
+    return !!hit && hit.d < ROAD_TYPES[netState.segments.get(hit.seg)!.type].width / 2 - 0.2;
   }
 
   /** A frame took so long: the picture is made to fit (`Pace`). */
@@ -784,6 +817,19 @@ export type StreetEvent =
   | 'wave'
   | 'call'
   | 'photo';
+
+/** The design a building wears and how it stands on its lot. */
+function stoodAs(
+  world: ClientWorld,
+  r: BuildingRenderer,
+  kind: 'building' | 'civic',
+  id: number,
+): Stood | null {
+  const b = kind === 'building' ? world.buildings.get(id) : undefined;
+  if (b) return assets.zonedStood(b.def, b.w, b.d, r.look(b));
+  const c = kind === 'civic' ? world.civics.get(id) : undefined;
+  return c && !c.look ? assets.civicStood(c.def, c.variant) : null;
+}
 
 const AT = new Vector3();
 const REST = { go: 0, brake: 0, steer: 0 };

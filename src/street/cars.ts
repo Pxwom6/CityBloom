@@ -38,6 +38,8 @@ export function forgetCars(): void {
  * what the traffic sees of it (`Stranger`).
  */
 export class OwnCar {
+  /** Left in the road with nobody near, for so long (s). */
+  alone = 0;
   readonly body: ToyCar;
   readonly group = new Group();
   readonly stranger: Stranger;
@@ -58,8 +60,6 @@ export class OwnCar {
   drop = Infinity;
   /** What one of the garage's has over the everyday cars (`garageRide.ts`). */
   readonly fit: Fittings | null;
-  /** Left farther off than this (m), it is driven home. A tram isn't left in the others' way for long. */
-  readonly stay: number;
   /** Where they can step ashore, looked for by `lands`. */
   private shore: { x: number; y: number; z: number } | null = null;
 
@@ -97,7 +97,6 @@ export class OwnCar {
     this.fit = isGarageKind(model)
       ? new Fittings(model, this.group, this.tilt, this.plain, this.glass)
       : null;
-    this.stay = isGarageKind(model) && VEHICLES[model].on !== 'road' ? 45 : 140;
   }
 
   /** What its horn and its motor are called (`garage.ts`): whoever makes the sounds has each. */

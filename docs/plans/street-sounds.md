@@ -164,3 +164,5 @@ page's time twenty times a second. It has not been timed on a phone.
   allows no sound to lose more than 9 dB to a phone's speaker.
 - **A pavement is stone, a pier is wood**, a home's lot and a park are grass, every other lot is paved
   (`src/street/underfoot.ts`).
+- **Tyres and brakes answer the driver.** They sound for a turn of the wheel or a foot on the brake (`StreetHost.braking`), never
+  for the bends a car takes by itself or for a bump: 25 minutes of nobody steering would otherwise be 25 minutes of squeaks.

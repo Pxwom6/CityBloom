@@ -157,15 +157,18 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   await expect.poll(async () => (await game(ada))!.phase).toBe('ready');
   // Both at the wheel and held on the grid: a foot on the pedal moves nobody.
   await expect.poll(async () => (await mates(ada))!.held).toBe(true);
-  const grid = (await now(ada))!;
-  expect(grid.car).not.toBeNull();
+  expect((await now(ada))!.car).not.toBeNull();
   // Ada has her foot down all through the count: she stands till the off, and then it is forwards only.
   await ada.keyboard.down('KeyW');
-  const least = await ada.evaluate(async (from) => {
+  const least = await ada.evaluate(async () => {
     const { street } = window.__game!;
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    // (Where they stand is news with the next frame.)
+    for (let k = 0; k < 3; k++) await frame();
+    const from = street.now()!;
     let least = 0;
     for (let v = 0; v < 4;) {
-      await new Promise((r) => requestAnimationFrame(r));
+      await frame();
       const me = street.now()!;
       v = me.speed;
       const gone = Math.hypot(me.x - from.x, me.z - from.z);
@@ -173,7 +176,7 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
       least = Math.min(least, v);
     }
     return least;
-  }, grid);
+  });
   await ada.keyboard.up('KeyW');
   expect(least).toBeGreaterThan(-0.5);
   await expect.poll(async () => (await game(ada))!.phase, { timeout: 30_000 }).toBe('go');

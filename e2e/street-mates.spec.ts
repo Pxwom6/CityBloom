@@ -55,6 +55,12 @@ const off = async (page: Page, them: Page) => {
   return f?.at && me ? Math.hypot(f.at.x - me.x, f.at.z - me.z) : Infinity;
 };
 
+/** How far from each other the two of them are, each by their own page (m). */
+async function apart(a: Page, b: Page): Promise<number> {
+  const [p, q] = [await now(a), await now(b)];
+  return Math.hypot(p!.x - q!.x, p!.z - q!.z);
+}
+
 /** The wheel, by F: a car is called if there is none by them, and then they hop in. */
 async function hopIn(page: Page): Promise<void> {
   if ((await now(page))!.act === 'call') await page.keyboard.press('KeyF');
@@ -97,12 +103,7 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   if (!(await row.isVisible())) await ada.getByTestId('room-chip').click();
   await row.click();
   await isDown(ada);
-  await expect
-    .poll(async () => {
-      const [p, q] = [await now(ada), await now(sam)];
-      return Math.hypot(p!.x - q!.x, p!.z - q!.z);
-    })
-    .toBeLessThan(26);
+  await expect.poll(() => apart(ada, sam)).toBeLessThan(26);
 
   // Each sees the other where they are, as high as the pavement is, by name; and the buttons are all in reach.
   for (const [me, them, name] of [
@@ -177,7 +178,18 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   await ada.getByTestId('mates-done').click();
   await sam.getByTestId('mates-done').tap();
 
-  // Hide and seek: one has their eyes shut; the other goes home in the middle, and it is over for both.
+  // Hide and seek, with Sam at the wheel far across town when it starts: one has their eyes shut.
+  await sam.evaluate(() => {
+    const g = window.__game!.street;
+    const me = g.now()!;
+    for (let seed = 1; seed < 40; seed++) {
+      const p = g.spot(seed, 0, 'lane');
+      if (Math.hypot(p.x - me.x, p.z - me.z) > 120) return g.put(p.x, p.z, p.heading);
+    }
+    throw new Error('nowhere far enough');
+  });
+  expect((await now(sam))!.car).not.toBeNull();
+  expect(await apart(ada, sam)).toBeGreaterThan(60);
   await ada.getByTestId('mates-chip').click();
   await ada.getByTestId('mates-hide').click();
   await expect(ada.getByTestId('mates-start')).toBeDisabled({ timeout: 10_000 });
@@ -190,6 +202,8 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   // On foot, both of them.
   for (const p of [ada, sam])
     await expect.poll(async () => (await now(p))!.car, { timeout: 30_000 }).toBeNull();
+  // And beside each other.
+  await expect.poll(() => apart(ada, sam), { timeout: 30_000 }).toBeLessThan(31);
   // Whoever counts sees nothing else, and has a way out of it: with one left there is no game.
   await (seeker === 1 ? ada : sam).getByTestId('mates-stop').click();
   for (const p of [ada, sam]) await expect.poll(() => game(p)).toBeNull();

@@ -128,11 +128,16 @@ export function streetTests(game: Game) {
     },
     /** So many metres short of a race's finish. */
     short: (m: number) => game.mates.here?.short(m) ?? false,
-    /** Set the player down elsewhere, facing `heading` (tests and pictures). */
+    /** Set the player down elsewhere, on foot or at the wheel, facing `heading` (tests and pictures). */
     put(x: number, z: number, heading: number, up = game.world.ground.h(x, z) + 6) {
       const s = game.street;
-      if (!s || s.car) return false;
+      if (!s) return false;
       s.place.look(x, z);
+      if (s.car) {
+        const ok = s.car.body.put(s.place, x, z, up, heading);
+        s.view.set({ ...s.car.body, speed: 0 }, true);
+        return ok;
+      }
       const ok = s.walker.put(s.place, x, z, up, heading);
       s.view.set(s.walker, false);
       return ok;

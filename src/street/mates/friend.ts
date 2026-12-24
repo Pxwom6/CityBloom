@@ -197,11 +197,11 @@ export class Balloon {
     this.group.name = 'street-balloon';
   }
 
-  /** Over (x, z), as high as whoever is in it looks from, nearer the ground than that so that it is seen. */
+  /** Over (x, z), the higher the farther off whoever is in it looks from, and low enough to be seen from the street. */
   show(x: number, z: number, ground: number, far: number, dt: number, still: boolean): void {
     this.time += dt;
     const { to, group } = this;
-    Object.assign(to, { x, z, y: ground + Math.max(26, Math.min(60, far * 0.14)) });
+    Object.assign(to, { x, z, y: ground + Math.max(20, Math.min(42, far * 0.07)) });
     // (A leap across the city isn't flown.)
     const leap = !this.here || Math.hypot(to.x - group.position.x, to.z - group.position.z) > 400;
     const k = leap ? 1 : 1 - Math.exp(-dt / 0.9);
@@ -215,8 +215,9 @@ export class Balloon {
     group.scale.setScalar(1.5);
   }
 
-  get tall(): number {
-    return 16;
+  /** Where their name hangs: under the basket. */
+  get name(): number {
+    return this.group.position.y - 3.5;
   }
 
   dispose(): void {

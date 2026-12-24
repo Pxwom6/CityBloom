@@ -291,9 +291,9 @@ export class Mates {
       seen.add(p.id);
       const ground = Math.max(0, this.g.world.ground.h(eye.x, eye.z));
       b.show(eye.x, eye.z, ground, eye.far, dt, still);
-      const { x, y, z } = b.group.position;
+      const { x, z } = b.group.position;
       tags.push({
-        ...{ id: p.id, name: p.name, colour: this.colour(p.id), x, y: y + b.tall, z },
+        ...{ id: p.id, name: p.name, colour: this.colour(p.id), x, y: b.name, z },
         ...{ note: 'up above', edge: false, dim: true, off: Infinity },
       });
     }
@@ -523,8 +523,8 @@ export class Mates {
     } else if (g.phase === 'ready') {
       const start = face(g);
       const off = Math.hypot(s.self.x - start.x, s.self.z - start.z);
-      if (you === g.seeker || off > BESIDE) this.beside(s, g, you === g.seeker ? 0 : 2.5);
-      if (you === g.seeker) this.held = { x: s.walker.x, z: s.walker.z, heading: s.walker.heading };
+      this.bring = you === g.seeker || off > BESIDE;
+      this.beside(s, g);
     } else if (g.phase === 'go') {
       this.ring('go');
       s.say(
@@ -533,13 +533,20 @@ export class Mates {
     } else if (g.phase === 'over') this.ring('won');
   }
 
-  /** Beside where the game starts, on foot. */
-  private beside(s: Street, g: StreetGame, off: number): void {
-    if (s.car) s.controls.press('act');
+  /** Hide and seek starts on foot, everybody beside whoever counts: first out of the car, and then over there. */
+  private beside(s: Street, g: StreetGame): void {
+    if (s.car) return s.controls.press('act');
+    if (!this.bring) return;
+    this.bring = false;
+    const seeks = this.line.you === g.seeker;
     const a = this.line.you * 2.4;
+    const off = seeks ? 0 : 2.5;
     const at = { x: g.at[0] + Math.cos(a) * off, z: g.at[2] + Math.sin(a) * off, heading: g.at[3] };
-    if (!s.car) this.put(s, at, g.at[1] + 1.2);
+    this.put(s, at, g.at[1] + 1.2);
+    const { x, z, heading } = s.walker;
+    if (seeks) this.held = { x, z, heading };
   }
+  private bring = false;
 
   /** This player's part in the game, and what it puts in the street. */
   private play(s: Street | null, now: number, dt: number): void {
@@ -574,7 +581,7 @@ export class Mates {
 
   /** Till the off they stand where they were put. */
   private hold(s: Street, g: StreetGame): void {
-    if (g.kind === 'hide' && s.car) s.controls.press('act');
+    if (g.kind === 'hide') this.beside(s, g);
     const at = this.held;
     if (!at) return;
     s.controls.stick.x = s.controls.stick.y = 0;

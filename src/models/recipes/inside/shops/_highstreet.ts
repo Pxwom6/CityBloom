@@ -594,3 +594,23 @@ export function someone(
     m.at({ at: [x, y, z], lean, tip }, make);
   }
 }
+
+/** Every other gore of a round thing (a balloon, a parasol, a dome), from its outline [r, y]: `odd` 0 or 1 of `n`. */
+export function gores(t: Tris, line: readonly P2[], n: number, odd: number, y = 0): void {
+  for (let i = odd; i < n; i += 2) {
+    const [a, b, c] = [(i / n) * TAU, ((i + 1) / n) * TAU, ((i + 0.5) / n) * TAU];
+    for (let k = 0; k + 1 < line.length; k++) {
+      const [[r0, y0], [r1, y1]] = [line[k]!, line[k + 1]!];
+      const q = [
+        v(cos(a) * r0, y + y0, sin(a) * r0),
+        v(cos(b) * r0, y + y0, sin(b) * r0),
+        v(cos(b) * r1, y + y1, sin(b) * r1),
+        v(cos(a) * r1, y + y1, sin(a) * r1),
+      ];
+      // (Outwards: across the slope of its outline.)
+      const [dr, dy] = [r1 - r0, y1 - y0];
+      const s = dy > 0 || (dy === 0 && dr < 0) ? 1 : -1;
+      facing(t, q, [cos(c) * dy * s, -dr * s, sin(c) * dy * s]);
+    }
+  }
+}

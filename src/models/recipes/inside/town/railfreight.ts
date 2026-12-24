@@ -474,9 +474,14 @@ export const train = piece({
   shelf: 'fun',
   zero: 'middle',
   solid: 'none',
-  params: { r: size('How far round', 1.3, 0.8, 2.4, 0.05), cars: count('Wagons', 5, 2, 8) },
+  params: {
+    r: size('How far round', 1.3, 0.8, 2.4, 0.05),
+    cars: count('Wagons', 5, 2, 8),
+    s: size('How big', 1, 0.8, 2, 0.05),
+  },
   build(o, m) {
     const R = o.r;
+    const g = 0.08 * o.s;
     m.part(
       'oat',
       (t) => {
@@ -486,10 +491,10 @@ export const train = piece({
           facing(
             t,
             [
-              v(c * (R - 0.15) - s * 0.035, 0.014, s * (R - 0.15) + c * 0.035),
-              v(c * (R + 0.15) - s * 0.035, 0.014, s * (R + 0.15) + c * 0.035),
-              v(c * (R + 0.15) + s * 0.035, 0.014, s * (R + 0.15) - c * 0.035),
-              v(c * (R - 0.15) + s * 0.035, 0.014, s * (R - 0.15) - c * 0.035),
+              v(c * (R - g * 1.9) - s * 0.035, 0.014, s * (R - g * 1.9) + c * 0.035),
+              v(c * (R + g * 1.9) - s * 0.035, 0.014, s * (R + g * 1.9) + c * 0.035),
+              v(c * (R + g * 1.9) + s * 0.035, 0.014, s * (R + g * 1.9) - c * 0.035),
+              v(c * (R - g * 1.9) + s * 0.035, 0.014, s * (R - g * 1.9) - c * 0.035),
             ],
             [0, 1, 0],
           );
@@ -500,7 +505,7 @@ export const train = piece({
     m.part(
       'steel',
       (t) => {
-        for (const q of [R - 0.08, R + 0.08])
+        for (const q of [R - g, R + g])
           pipe(
             t,
             Array.from({ length: 41 }, (_, i) => v(cos((i / 40) * TAU) * q, 0.03, sin((i / 40) * TAU) * q)),
@@ -525,60 +530,141 @@ export const train = piece({
       () =>
         m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0], rate: 0.09 }, () => {
           for (let i = 0; i <= o.cars; i++) {
-            const a = -1 - (i ? 0.36 / R + (i - 1) * (0.32 / R) : 0);
-            m.at({ at: [cos(a) * R, 0.03, sin(a) * R], deg: 180 - (a * 180) / Math.PI, scale: 1.1 }, () => {
-              m.part(
-                'ink',
-                (t) => {
-                  for (const s of [-1, 1])
-                    for (const z of [-0.08, 0.08])
-                      pipe(t, [v(s * 0.06, 0.035, z), v(s * 0.095, 0.035, z)], 0.036, 8);
-                },
-                half,
-              );
-              if (!i) {
-                // (The front of the engine faces along the line.)
-                m.at({ deg: 180 }, () => {
-                  m.part(
-                    'verdigris',
-                    (t) => {
-                      pipe(t, [v(0, 0.13, -0.17), v(0, 0.13, 0.05)], 0.075, 11);
-                      bx(t, 0, 0.05, 0.1, 0.17, 0.2, 0.13, 0.015);
-                      bx(t, 0, 0.045, -0.03, 0.15, 0.03, 0.3, 0.01);
-                    },
-                    shiny,
-                  );
-                  m.part(
-                    'poppy',
-                    (t) => {
-                      bx(t, 0, 0.245, 0.1, 0.2, 0.03, 0.17, 0.012);
-                      bx(t, 0, 0.03, -0.19, 0.17, 0.035, 0.03, 0.01);
-                    },
-                    half,
-                  );
-                  m.part(
-                    'gold',
-                    (t) => {
-                      lathe(t, [p(0.024, 0.19), p(0.03, 0.26), p(0.042, 0.28), p(0, 0.28)], 9, 0, -0.12);
-                      ball(t, 0, 0.21, -0.02, 0.026, 1, 7, 4);
-                    },
-                    shiny,
-                  );
-                });
-              } else {
+            const a = -1 + (i ? (0.36 + (i - 1) * 0.32) * (o.s / R) : 0);
+            m.at(
+              { at: [cos(a) * R, 0.03, sin(a) * R], deg: 180 - (a * 180) / Math.PI, scale: 1.1 * o.s },
+              () => {
                 m.part(
-                  cs[(i - 1) % 7]!,
-                  (t) => bx(t, 0, 0.05, 0, 0.17, 0.05 + (i % 2) * 0.1, 0.25, 0.012),
+                  'ink',
+                  (t) => {
+                    for (const s of [-1, 1])
+                      for (const z of [-0.08, 0.08])
+                        pipe(t, [v(s * 0.06, 0.035, z), v(s * 0.095, 0.035, z)], 0.036, 8);
+                  },
                   half,
                 );
-                if (i % 2 === 0)
-                  m.at({ at: [0, 0.1, 0], scale: i % 4 ? 0.95 : 0.8 }, () =>
-                    good(m, i % 4 ? 'biscuits' : 'ducks', i),
+                if (!i) {
+                  // (The front of the engine faces along the line.)
+                  m.at({ deg: 180 }, () => {
+                    m.part(
+                      'verdigris',
+                      (t) => {
+                        pipe(t, [v(0, 0.13, -0.17), v(0, 0.13, 0.05)], 0.075, 11);
+                        bx(t, 0, 0.05, 0.1, 0.17, 0.2, 0.13, 0.015);
+                        bx(t, 0, 0.045, -0.03, 0.15, 0.03, 0.3, 0.01);
+                      },
+                      shiny,
+                    );
+                    m.part(
+                      'poppy',
+                      (t) => {
+                        bx(t, 0, 0.245, 0.1, 0.2, 0.03, 0.17, 0.012);
+                        bx(t, 0, 0.03, -0.19, 0.17, 0.035, 0.03, 0.01);
+                      },
+                      half,
+                    );
+                    m.part(
+                      'gold',
+                      (t) => {
+                        lathe(t, [p(0.024, 0.19), p(0.03, 0.26), p(0.042, 0.28), p(0, 0.28)], 9, 0, -0.12);
+                        ball(t, 0, 0.21, -0.02, 0.026, 1, 7, 4);
+                      },
+                      shiny,
+                    );
+                  });
+                } else {
+                  m.part(
+                    cs[(i - 1) % 7]!,
+                    (t) => bx(t, 0, 0.05, 0, 0.17, 0.05 + (i % 2) * 0.1, 0.25, 0.012),
+                    half,
                   );
-              }
-            });
+                  if (i % 2 === 0)
+                    m.at({ at: [0, 0.1, 0], scale: i % 4 ? 0.95 : 0.8 }, () =>
+                      good(m, i % 4 ? 'biscuits' : 'ducks', i),
+                    );
+                }
+              },
+            );
           }
         }),
+    );
+    // A hill, with a tunnel through it, and a sheep on top who has seen this train before.
+    const a = 2.5;
+    m.at({ at: [cos(a) * R, 0, sin(a) * R], deg: 90 - (a * 180) / Math.PI, scale: o.s }, () => {
+      m.part('leaf', (t) => egg(t, 0, 0, 0, 0.42, 0.46, 0.3, 16, 8));
+      m.part(
+        'stone',
+        (t) => {
+          for (const q of [-1, 1])
+            pipe(t, bend([q * 0.36, 0.0, -0.15], [q * 0.36, 0.52, 0], [q * 0.36, 0.0, 0.15], 8), 0.035, 6);
+        },
+        { gloss: 0.1 },
+      );
+      m.part(
+        'ink',
+        (t) => {
+          for (const q of [-1, 1]) {
+            const ring = [0, 1, 2, 3, 4, 5, 6].map((l) => {
+              const b = (l / 6) * 3.1416;
+              return v(q * 0.385, sin(b) * 0.27, cos(b) * 0.14);
+            });
+            facing(t, ring, [q, 0, 0]);
+          }
+        },
+        flat,
+      );
+      m.toy(
+        {
+          name: 'sheep',
+          kind: 'once',
+          secs: 1.2,
+          sound: 'moo',
+          says: [
+            'She’s a sheep. She learned it from a cow.',
+            'Four hundred and twelve trains. All the same one.',
+          ],
+        },
+        () =>
+          m.move({ k: 'bob', way: [0, 0.09, 0], every: 0.6 }, () => {
+            m.part(
+              'snow',
+              (t) => {
+                egg(t, 0, 0.54, 0, 0.105, 0.075, 0.075, 9, 6);
+                for (const q of [-1, 1]) egg(t, q * 0.05, 0.58, 0.01, 0.055, 0.045, 0.06, 7, 4);
+              },
+              { gloss: 0 },
+            );
+            m.part('ink', (t) => {
+              egg(t, 0.02, 0.57, -0.085, 0.038, 0.045, 0.04, 8, 5);
+              for (const q of [-1, 1]) rod(t, v(q * 0.05, 0.5, 0), v(q * 0.05, 0.43, 0), 0.012, 4);
+            });
+            m.part(
+              'milk',
+              (t) => {
+                for (const q of [-1, 1]) ball(t, 0.02 + q * 0.016, 0.58, -0.122, 0.009, 1, 5, 3);
+              },
+              half,
+            );
+          }),
+      );
+    });
+    // The station. Population: one duck, with a ticket.
+    const b = -0.25;
+    m.at(
+      { at: [cos(b) * (R + g * 4.6), 0, sin(b) * (R + g * 4.6)], deg: 90 - (b * 180) / Math.PI, scale: o.s },
+      () => {
+        m.part('stone', (t) => bx(t, 0, 0, 0, 0.62, 0.07, 0.26, 0.015), { gloss: 0.1 });
+        m.part(
+          'poppy',
+          (t) => {
+            for (const q of [-1, 1]) rod(t, v(q * 0.26, 0.06, 0.09), v(q * 0.26, 0.4, 0.09), 0.012, 5);
+            bx(t, 0, 0.4, 0.09, 0.66, 0.025, 0.16, 0.008);
+          },
+          half,
+        );
+        m.part('snow', (t) => bx(t, 0, 0.27, 0.095, 0.3, 0.08, 0.015, 0.004), flat);
+        m.at({ at: [0.14, 0.07, -0.05], scale: 1.1 }, () => good(m, 'ducks', 0));
+      },
     );
   },
 });
@@ -666,12 +752,12 @@ const room: RoomRecipe = {
     },
     { p: 'in_railfreight_crate', wall: ['right', 1.0], o: { w: 2.3, h: 1.5, of: 'shop', skin: 'three' } },
     { p: 'in_railfreight_washing', at: [-3.7, 2.75, 1.3], deg: 6, o: { w: 2.7 } },
-    { p: 'in_railfreight_train', at: [0.1, 0, -1.3], o: { r: 1.35, cars: 5 } },
+    { p: 'in_railfreight_train', at: [0.3, 0, -0.95], o: { r: 1.95, cars: 5, s: 1.6 } },
     { p: 'in_armchair', at: [3.6, 0, -0.9], deg: 60, o: { skin: 'leaf', pillow: 'sunflower' } },
     { p: 'in_side_table', at: [4.4, 0, 0.2], o: { on: 'lamp' } },
     { p: 'in_railfreight_clock', at: [4.7, 0, 1.9], o: { r: 0.34, drop: 0.25 } },
     { p: 'in_flag', wall: ['left', 0.4, 3.35], o: { w: 5, kind: 'bunting' } },
-    { p: 'in_pendant', at: [-2.2, 0, -1.9], o: { skin: 'one', drop: 0.7 } },
+    { p: 'in_pendant', at: [-2.9, 0, -2.4], o: { skin: 'one', drop: 0.7 } },
   ],
 };
 export default room;

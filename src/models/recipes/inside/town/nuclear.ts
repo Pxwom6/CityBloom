@@ -632,7 +632,17 @@ const room: RoomRecipe = {
     { p: 'in_plant', at: [2.9, 0, -2.4], o: { h: 1.1, kind: 2 } },
     { p: 'in_fairy_lights', wall: [3, 0, 2.9], o: { w: 2.6, skin: 'warm' } },
     { p: 'in_floor_lamp', at: [-4.5, 0, -0.6], o: { skin: 'sunflower', kind: 'arc' } },
-    { p: 'in_cat', at: [-2.6, 0, -1.9], deg: 30, o: { pose: 'asleep', skin: 'snow' } },
+    {
+      p: 'in_rug',
+      at: [-3.5, 0, -0.1],
+      o: { w: 2.6, d: 2.6, round: true, kind: 'rings', a: 'verdigris', b: 'snow' },
+    },
+    {
+      p: 'in_table',
+      at: [-1.7, 0, -2.45],
+      o: { w: 0.95, round: true, laid: 'tea', places: 2, skin: 'snow' },
+    },
+    { p: 'in_cat', at: [1.4, 0, -2.5], deg: 30, o: { pose: 'asleep', skin: 'ginger' } },
   ],
 };
 export default room;

@@ -478,6 +478,67 @@ export const sandwich = piece({
   },
 });
 
+/** The way in: five, four, three, two, one, on one leg. The last one is the good one. */
+export const hops = piece({
+  id: 'in_launchsite_hops',
+  name: 'Countdown hopscotch',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'none',
+  params: { n: count('Hops', 5, 3, 9), apart: size('How far apart', 0.82, 0.6, 1.1, 0.02) },
+  build(o, m) {
+    const cs = ['poppy', 'marigold', 'sunflower', 'leaf', 'pool', 'periwinkle', 'plum', 'flamingo', 'coral'];
+    for (let i = 0; i < o.n; i++) {
+      const left = o.n - i;
+      const x = ((o.n - 1) / 2 - i) * o.apart;
+      const z = i % 2 ? 0.16 : -0.16;
+      m.toy(
+        {
+          name: 'hop',
+          kind: 'once',
+          secs: 0.8,
+          sound: i === o.n - 1 ? 'zap' : 'beep',
+          tread: true,
+          note: i * 2,
+          says: i === o.n - 1 ? ['Lift off! …Just you, this time.', 'WHOOSH. Again. Again!'] : [],
+        },
+        () => {
+          m.part('snow', (t) => plate2(t, x, z, 0.37, 0.012), { gloss: 0.4, casts: false });
+          m.part(cs[left - 1]!, (t) => plate2(t, x, z, 0.32, 0.018), { gloss: 0.6, casts: false });
+          // How many are left, in dots, for those who can't count yet, which is most of mission control.
+          m.part(
+            'snow',
+            (t) => {
+              for (let k = 0; k < left; k++) {
+                const a = (k / left) * TAU + 1.57;
+                const q = left === 1 ? 0 : 0.17;
+                plate2(t, x + cos(a) * q, z + sin(a) * q, left === 1 ? 0.12 : 0.055, 0.024);
+              }
+            },
+            { gloss: 0, casts: false },
+          );
+          m.move({ k: 'flicker', at: [x, 0.03, z], by: 0, rate: 2 }, () =>
+            m.part(
+              'neonyellow',
+              (t) => {
+                for (let k = 0; k < 8; k++) {
+                  const a = (k / 8) * TAU;
+                  plate2(t, x + cos(a) * 0.42, z + sin(a) * 0.42, 0.035, 0.03);
+                }
+              },
+              { glow: 0.7, casts: false },
+            ),
+          );
+        },
+      );
+    }
+  },
+});
+/** A flat round on the floor. */
+function plate2(t: number[], x: number, z: number, r: number, h: number): void {
+  drum(t, x, z, 0, h, r, r > 0.2 ? 22 : 10, 0);
+}
+
 /** The red button, under a jam jar, with a notice. */
 export const jar = piece({
   id: 'in_launchsite_jar',
@@ -932,6 +993,7 @@ const room: RoomRecipe = {
     { p: 'in_launchsite_console', at: [2.5, 0, -0.55], o: { w: 2, of: 'lunch', i: 3 } },
     { p: 'in_launchsite_console', at: [-2.5, 0, -0.55], o: { w: 2, of: 'orbit', i: 4 } },
     { p: 'in_launchsite_jar', at: [0, 0, -0.55] },
+    { p: 'in_launchsite_hops', at: [-0.2, 0, -2.45], o: { n: 5, apart: 0.86 } },
     { p: 'in_launchsite_sandwich', at: [2.5, 0.81, -0.75], deg: 20, o: { s: 1.4 } },
     { p: 'in_launchsite_suit', at: [4.75, 0, 1.6], deg: 28 },
     { p: 'in_launchsite_moonrock', at: [-4.75, 0, 1.6], deg: -28 },

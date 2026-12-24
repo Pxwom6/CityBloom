@@ -199,25 +199,37 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
   // (A challenge from before City Life keeps the lines its runs were recorded with.)
   const asRecorded = !!lifeForbids(sim);
   // Assign stops to depots by drive time.
-  const byDepot = new Map<number, { stop: BusStop; t: number }[]>();
+  const byDepot = new Map<number, { stop: BusStop; depots: { id: number; t: number }[] }[]>();
   for (const st of stops) {
-    let best: { depot: number; t: number } | null = null;
+    const at = { seg: st.seg, s: st.s };
+    const reach: { id: number; t: number }[] = [];
     for (const d of depots) {
-      const at = { seg: st.seg, s: st.s };
       const legs = route(d.access!, at);
       if (!legs) continue;
-      const t = legs.reduce((sum, l) => sum + secs(l), 0);
-      if (best && t >= best.t) continue;
       // A stop with no way back from it (one-way streets) is left out, as one with no way to it is: the loop
       // couldn't be closed, and one such stop ended the whole line.
       if (g.hasOneWay && !asRecorded && !route(at, d.access!)) continue;
-      best = { depot: d.id, t };
+      reach.push({ id: d.id, t: legs.reduce((sum, l) => sum + secs(l), 0) });
     }
-    if (!best) continue;
-    const list = byDepot.get(best.depot) ?? [];
-    list.push({ stop: st, t: best.t });
-    byDepot.set(best.depot, list);
+    if (!reach.length) continue;
+    reach.sort((a, b) => a.t - b.t || a.id - b.id);
+    const list = byDepot.get(reach[0]!.id) ?? [];
+    list.push({ stop: st, depots: reach });
+    byDepot.set(reach[0]!.id, list);
   }
+  // A depot with one stop runs nothing, so it leaves that to the next soonest that has any: a second depot
+  // built beside a stop took it off the line that called there. (The newest first: the old line stays as it was.)
+  if (!asRecorded)
+    for (const d of [...depots].reverse()) {
+      const own = byDepot.get(d.id);
+      if (own?.length !== 1) continue;
+      const next = own[0]!.depots.find((x) => x.id !== d.id && byDepot.has(x.id));
+      if (!next) continue;
+      byDepot.delete(d.id);
+      const list = byDepot.get(next.id)!;
+      list.push(own[0]!);
+      list.sort((a, b) => a.stop.id - b.stop.id);
+    }
   const dwell = tram ? TRAM.dwell : TRANSIT.dwell;
   const lines: BusLine[] = [];
   for (const d of depots) {

@@ -150,3 +150,54 @@ describe('bus lines on one-way streets', () => {
     expect(trams()[0]!.stops).toEqual(stops.slice(0, 2));
   });
 });
+
+describe('two bus depots', () => {
+  /** One depot by the highway and its stops, then a second at the far end of town. */
+  const town = (at: [number, number][]) => {
+    const b = blocks();
+    const first = placeAlong(b.sim, 'busdepot', b.at(80, -75));
+    const stops = at.map(([x, z]) => b.stop(x, z));
+    const before = buses(b.sim);
+    expect(before.map((l) => l.depot)).toEqual([first]);
+    const second = placeAlong(b.sim, 'busdepot', b.at(400, -75));
+    return { ...b, first, second, stops, before };
+  };
+  const served = (sim: Sim) =>
+    buses(sim)
+      .flatMap((l) => l.stops)
+      .sort((a, b) => a - b);
+
+  it('a second one beside the only far stop leaves the line as it was', () => {
+    for (const at of [
+      [
+        [30, 0],
+        [400, -30],
+      ],
+      [
+        [30, 0],
+        [130, 0],
+        [400, -30],
+      ],
+    ] as [number, number][][]) {
+      const { sim, first, second, stops, before } = town(at);
+      expect(served(sim)).toEqual(stops);
+      expect(sim.civicDetails(second)!.transit!.why).toMatch(/two of its own/);
+      expect(buses(sim)[0]).toMatchObject({ depot: first, stops: before[0]!.stops });
+      inOldChallenge(sim);
+      expect(served(sim)).toHaveLength(at.length - 1 > 1 ? at.length - 1 : 0);
+    }
+  });
+
+  it('(and runs its own line once it has two stops of its own)', () => {
+    const { sim, first, second, stops } = town([
+      [30, 0],
+      [130, 0],
+      [400, -30],
+      [340, -150],
+    ]);
+    const lines = buses(sim);
+    expect(lines.map((l) => l.depot)).toEqual([first, second]);
+    expect(lines[0]!.stops).toEqual(expect.arrayContaining(stops.slice(0, 2)));
+    expect(lines[1]!.stops).toEqual(expect.arrayContaining(stops.slice(2)));
+  });
+});

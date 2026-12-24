@@ -135,6 +135,15 @@ function endsOn(net: Network, e: Endpoint, sid: number): boolean {
   return e.kind === 'node' && (net.segment(sid).a === e.id || net.segment(sid).b === e.id);
 }
 
+/** Do two segments make one road: end to end, and straight on (within 25°) where they meet? */
+function runsOn(net: Network, one: number, two: number): boolean {
+  const [s, t] = [net.segment(one), net.segment(two)];
+  if (roadClass(s.type) !== roadClass(t.type)) return false;
+  const n = s.a === t.a || s.a === t.b ? s.a : s.b === t.a || s.b === t.b ? s.b : null;
+  if (n === null) return false;
+  return angleDiff(angleOf(net.directionAt(one, n)), angleOf(net.directionAt(two, n))) > 155 * DEG;
+}
+
 /**
  * Does a road that passes over or under the roads `passed` go by junction `n` too, joining nothing there? A highway
  * goes by local junctions (M19), but the regional highway's end is for joining.
@@ -143,7 +152,7 @@ function goesBy(net: Network, type: RoadTypeId, n: number, passed: number[]): bo
   const at = net.segmentsAt(n);
   if (at.some((sid) => net.segment(sid).type === 'highway')) return false;
   if (gradeSeparated(type) && at.some((sid) => roadClass(net.segment(sid).type) === 'local')) return true;
-  return at.length > 0 && at.every((sid) => passed.includes(sid));
+  return at.length > 0 && at.every((sid) => passed.some((o) => o === sid || runsOn(net, o, sid)));
 }
 
 /** How far from its middle a roundabout's pavement ends, and the least road beyond that an arm of it needs (m). */
@@ -497,6 +506,9 @@ function planCut(
         net.segmentsAt(n.id).some((sid) => roadClass(net.segment(sid).type) === 'local')
       )
         continue;
+      // So does any road at a joint of one it passes over or under: a long highway has them, unseen.
+      const passed = over.map((o) => o.seg);
+      if (!asItWas && passed.length && goesBy(net, type, n.id, passed)) continue;
       // Railways and roads never join where one ends on the other (M20).
       if (net.segmentsAt(n.id).some((sid) => isRail(net.segment(sid).type) !== isRail(type)))
         return fail(
@@ -867,8 +879,13 @@ function planCut(
         if (d < need) {
           // Samples near a crossing with this segment are expected to be close.
           if (splitSegs.has(sid) && d < 0.5) continue;
-          // So are those passing over or under it (M19), and a ramp beside the road it merges with.
-          if (passes.some((o) => o.seg === sid && Math.abs(s - o.s) < o.skip)) continue;
+          // So are those passing over or under it, or the road it runs on into (M19), and a ramp beside the road it merges with.
+          if (
+            passes.some(
+              (o) => Math.abs(s - o.s) < o.skip && (o.seg === sid || (!asItWas && runsOn(net, o.seg, sid))),
+            )
+          )
+            continue;
           if ((mergeA.has(sid) && along < 200) || (mergeB.has(sid) && along > whole - 200)) continue;
           return fail(plan, 'Too close to another road', pt);
         }

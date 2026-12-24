@@ -202,6 +202,36 @@ describe('the joints between a road’s own pieces', () => {
     }
   });
 
+  it('a road passes over a long highway at its joints as anywhere, and a highway over a long street at its', () => {
+    for (const [there, type] of [
+      ['motorway', 'street'],
+      ['motorway', 'avenue'],
+      ['street', 'motorway'],
+    ] as const) {
+      const sim = plain();
+      const long = road(sim, line(900, 500, 900, 1300), there).created!;
+      expect(long.length, 'one joint, at z = 900').toBe(2);
+      for (let z = 870; z <= 930; z += z > 895 && z < 905 ? 0.5 : 5) {
+        const name = `a ${type} over a ${there} at z = ${z}`;
+        const r = sim.dispatch({ type: 'buildRoad', road: type, points: line(700, z, 1100, z) });
+        expect(r, name).toMatchObject({ ok: true });
+        if (!r.ok) continue;
+        expect(unjoined(sim, r.created!), name).toEqual([]);
+        expect((r.info as { splits: number }).splits, name).toBe(0);
+        // Over both halves of it, the full height.
+        const over = sim.net.nearestSegment({ x: 900, z }, 1, (id) => r.created!.includes(id))!;
+        expect(surface(sim, over.seg, over.s), name).toBeGreaterThan(20 + GRADE_SEP.clearance - 0.1);
+        sim.dispatch({ type: 'undo' });
+      }
+      // A ramp that joins there is still in the way.
+      if (there !== 'motorway') continue;
+      road(sim, line(900, 900, 1000, 960), 'ramp');
+      expect(sim.preview({ type: 'buildRoad', road: type, points: line(700, 912, 1100, 912) })).toMatchObject(
+        { ok: false },
+      );
+    }
+  });
+
   it('a weekly challenge from before week 56 keeps the roads its runs were built with', () => {
     const sim = plain();
     road(sim, line(900, 700, 900, 1090));
@@ -219,6 +249,10 @@ describe('the joints between a road’s own pieces', () => {
     expect(asItWas(6).reason).toBe('Too close to another road or junction');
     expect(asItWas(1.5)).toMatchObject({ ok: true, splits: [] });
     expect(asItWas(0).splits).toHaveLength(1);
+    road(sim, line(1100, 500, 1100, 1300), 'motorway');
+    const over = line(1000, 912, 1200, 912);
+    expect(planRoad(sim.net, sim.terrain, 'street', over, 1e9, true, undefined, true).ok).toBe(false);
+    expect(planRoad(sim.net, sim.terrain, 'street', over, 1e9, true).ok).toBe(true);
   });
 
   it('roads drawn at random across a town are refused only for what is there, and join every road they cross', () => {

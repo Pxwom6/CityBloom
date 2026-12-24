@@ -130,12 +130,13 @@ export function ear(street: StreetHost): StreetPart {
     was = v;
     braked = Math.max(0, braked - dt);
     skid ??= sounds.loop('skid');
-    const corner = (Math.abs(b.lean) / 0.07 - GRIP) * 3.2;
-    const brake = (slow / 26 - 0.7) * 2;
+    // (Only what the driver does to them: a car that finds its own way takes its bends quietly, and a bump is no brake.)
+    const corner = b.led ? 0 : (Math.abs(b.lean) / 0.07 - GRIP) * 3.2;
+    const brake = street.braking ? (slow / 26 - 0.7) * 2 : 0;
     const quick = clamp((v - 7) / 6);
     // (Grass doesn't squeak.)
     skid.set({ n: b.rough ? 0 : clamp(Math.max(corner, brake)) * quick, pitch: 1 - 0.1 * (b.size.half - 2) });
-    if (!b.rough && slow > 18 && v < 4 && v > 0.5 && !braked) {
+    if (street.braking && !b.rough && slow > 18 && v < 4 && v > 0.5 && !braked) {
       braked = 3;
       sounds.play(b.size.half > 3 ? 'airBrakes' : 'brakes', { gain: 0.8 });
     }

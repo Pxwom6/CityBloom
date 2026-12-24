@@ -285,7 +285,7 @@ export class Street implements StreetHost {
   }
 
   private side = 0;
-  private braking = false;
+  braking = false;
 
   private on(what: StreetEvent, how?: number): void {
     this.sounds.play(what, how, this.under);

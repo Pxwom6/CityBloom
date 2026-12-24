@@ -359,4 +359,10 @@ export const TRADES: Record<string, Trade> = {
   shieldgen: ['lab', 'soap', 'bottles', 'bubbles', 7],
   spyagency: ['shop', 'hats', 'specs', 'cage', 7],
   vehicledepot: ['garage', 'tools', 'tyres', 'levers'],
+  // What the city lays rather than builds, each with a hut of its own.
+  sunfield: ['power', 'lamps', 'plants', 'parasol', 6],
+  raillink: ['platform', 'parcels', 'papers', 'train', 5],
+  ferrypier: ['lodge', 'boats', 'cups', 'seal', 5],
+  marina: ['shop', 'boats', 'anchors', 'boat', 6],
+  fishingpier: ['shop', 'fish', 'tins', 'fishpond', 7],
 };

@@ -5,6 +5,7 @@ import { gather } from '../../src/inside/gather';
 import { FURNITURE, isPiece } from '../../src/inside/pieces';
 import { zoneOf } from '../../src/inside/rooms';
 import type { RoomRecipe } from '../../src/inside/recipe';
+import { CIVIC } from '../../src/data/civic';
 import { TRADES } from '../../src/inside/trades';
 import { checkRoom } from '../../scripts/lib/roomCheck';
 
@@ -50,6 +51,12 @@ describe('rooms made by hand', () => {
 describe('rooms dressed for their trade', () => {
   it('there is a trade for every design that is not a home', () => {
     expect(all.filter((id) => !/^R\d/.test(id) && !TRADES[id] && !rooms.has(id))).toEqual([]);
+  });
+
+  it('and one for everything the city builds without a design; a player’s own landmark opens on the lodge', () => {
+    const plain = [...CIVIC.keys()].filter((id) => !all.includes(id));
+    expect(plain.filter((id) => !TRADES[id])).toEqual(['landmark1', 'landmark2', 'landmark3', 'landmark4']);
+    for (const id of plain) expect(checkRoom(id, null).problems, id).toEqual([]);
   });
 
   // (Some twenty at a time, so that a slow machine isn't stopped half way through three hundred.)

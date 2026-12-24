@@ -207,7 +207,7 @@ export function planRoad(
   asItWas = false,
 ): RoadPlan {
   const long: Curve[] = [];
-  const plan = planCut(net, terrain, type, points, treasury, sandbox, keep, (c) => {
+  const plan = planCut(net, terrain, type, points, treasury, sandbox, keep, asItWas, (c) => {
     if (c.length > ROAD_RULES.maxSegmentLength) long.push(c);
     return evenCuts(c.length);
   });
@@ -216,7 +216,7 @@ export function planRoad(
   const dry = long.map((c) => dryCuts(c, terrain, ramps));
   if (dry.every((cuts) => !cuts)) return plan;
   let k = 0;
-  return planCut(net, terrain, type, points, treasury, sandbox, keep, (c) =>
+  return planCut(net, terrain, type, points, treasury, sandbox, keep, asItWas, (c) =>
     c.length > ROAD_RULES.maxSegmentLength ? (dry[k++] ?? evenCuts(c.length)) : [],
   );
 }
@@ -229,6 +229,7 @@ function planCut(
   treasury: number,
   sandbox: boolean,
   keep: ((pieces: PlanPiece[]) => (x: number, z: number) => boolean) | undefined,
+  asItWas: boolean,
   /** Where along a piece that is too long for one segment it is cut (m). */
   cutsOf: (curve: Curve) => number[],
 ): RoadPlan {
@@ -747,7 +748,7 @@ function planCut(
         joined: [p.ea.kind !== 'new', p.eb.kind !== 'new'],
       });
   });
-  plan.earth = planEarthworks(terrain, net, earthPieces, keep?.(finalPieces));
+  plan.earth = planEarthworks(terrain, net, earthPieces, keep?.(finalPieces), undefined, asItWas);
   plan.cost =
     Math.round(
       plan.length * rt.costPerMetre + plan.bridgeLength * rt.costPerMetre * (BRIDGE.costFactor - 1),

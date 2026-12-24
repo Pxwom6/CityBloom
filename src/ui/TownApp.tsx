@@ -138,6 +138,8 @@ export function TownApp({ game }: { game: Game }) {
         <Apart>
           <STREET.here.StreetView />
           <Friends down />
+          {/* (A room, from one of its doors.) */}
+          <Shell />
           <StoppedCard />
         </Apart>
       </GameContext.Provider>

@@ -214,7 +214,7 @@ test.describe('on an iPhone held sideways', () => {
   });
 });
 
-test('on a laptop: in, about by keys, a toy by E, and out by Escape or by the door', async ({ page }) => {
+test('on a laptop: in, about by keys, a toy by G, and out by Escape or by the door', async ({ page }) => {
   test.setTimeout(600_000);
   const errs = watchErrors(page);
   await settings(page, { reportsNotice: true, shadows: false });
@@ -222,9 +222,9 @@ test('on a laptop: in, about by keys, a toy by E, and out by Escape or by the do
   const r = await inside(page);
   expect(r.name).toBeTruthy();
   // How to walk is said until they have, and again whenever they ask.
-  await expect(page.getByTestId('inside-how')).toContainText('arrows');
+  await expect(page.getByTestId('inside-how')).toContainText('walk');
 
-  // W walks up the picture, until something is in reach; E uses it, or talks to them.
+  // W walks up the picture, until something is in reach; G uses it, as in the street, or talks to them.
   await page.keyboard.down('KeyW');
   await expect
     .poll(async () => (await room(page))!.you.z, { timeout: 60_000 })
@@ -244,7 +244,7 @@ test('on a laptop: in, about by keys, a toy by E, and out by Escape or by the do
   }).toPass({ timeout: 120_000 });
   await expect(page.getByTestId('inside-act')).toBeVisible();
   const before = (await room(page))!;
-  await page.keyboard.press('KeyE');
+  await page.keyboard.press('KeyG');
   await expect
     .poll(async () => {
       const now = (await room(page))!;
@@ -262,17 +262,16 @@ test('on a laptop: in, about by keys, a toy by E, and out by Escape or by the do
   // And by the door itself: up the room, and back down through it.
   await page.evaluate(() => window.__game!.goInside({ design: 'primary' }));
   const p = await inside(page);
-  await page.keyboard.down('ArrowUp');
+  await page.keyboard.down('KeyW');
   await expect
     .poll(async () => (await room(page))!.you.z, { timeout: 60_000 })
     .toBeGreaterThan(p.you.z + 1.1);
-  await page.keyboard.up('ArrowUp');
+  await page.keyboard.up('KeyW');
   await expect(async () => {
     if (!(await page.getByTestId('inside').count())) return;
     // (Straight at the doormat.)
     const { you } = (await room(page))!;
-    const key =
-      Math.abs(you.x - p.you.x) > 0.3 ? (you.x > p.you.x ? 'ArrowRight' : 'ArrowLeft') : 'ArrowDown';
+    const key = Math.abs(you.x - p.you.x) > 0.3 ? (you.x > p.you.x ? 'KeyD' : 'KeyA') : 'KeyS';
     await page.keyboard.press(key, { delay: 220 });
     await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 100 });
   }).toPass({ timeout: 120_000 });

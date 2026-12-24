@@ -19,7 +19,7 @@ let town: Town;
 beforeAll(async () => void (town = await streetTown('Saves/Ashton.citybloom')), 120_000);
 
 /** Somebody in the street with a room behind every door that opens when it is told to. */
-function street(o: { hiding?: boolean; still?: boolean; refuse?: boolean } = {}) {
+function street(o: { hiding?: boolean; still?: boolean; refuse?: boolean; slow?: boolean } = {}) {
   const place = new CityPlace(town.city);
   const controls = new Controls();
   const walker = new Walker();
@@ -50,7 +50,7 @@ function street(o: { hiding?: boolean; still?: boolean; refuse?: boolean } = {})
     say: (words: string) => said.push(words),
     rested: () => s.rests++,
   };
-  const indoors = new Indoors(s as unknown as Street);
+  const indoors = new Indoors(s as unknown as Street, () => !o.slow);
   /** Frames of it, sixty to a second. */
   const run = (seconds: number) => {
     for (let k = 0; k < seconds * 60; k++) indoors.frame(1 / 60);
@@ -123,6 +123,19 @@ describe('through a door', () => {
     t.indoors.enter(b, door);
     t.run(1);
     expect(t.indoors.phase).toBe('out');
+  });
+
+  it('the rooms are slow to come: they knock again, and in the end the street is theirs again', () => {
+    const t = street({ slow: true });
+    const { b, door } = aDoor(t);
+    t.indoors.enter(b, door);
+    t.run(3);
+    expect(t.indoors.phase).toBe('at');
+    expect(t.said).toHaveLength(1);
+    t.run(10);
+    expect(t.indoors.phase).toBe('out');
+    expect(t.said).toHaveLength(2);
+    expect(t.room()).toBeNull();
   });
 
   it('an empty house is knocked at, and says why', () => {

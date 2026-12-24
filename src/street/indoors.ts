@@ -2,6 +2,7 @@ import { doorOf, doorstep, type StreetDoor } from './doors';
 import type { NearBuilding } from './cityPlace';
 import { Carry } from './controls';
 import { noEntry } from '../client/entry';
+import { INSIDE } from '../ui/parts';
 import type { Street } from './street';
 import { WALK } from './walker';
 
@@ -16,6 +17,9 @@ interface Spot {
 /** How fast they go through a door (m/s), and how long it takes at the least and the most (s). */
 const THROUGH = 3.2;
 const LONG = { least: 0.18, most: 0.75 };
+/** Seconds before they knock again, and before they give up, while the rooms' part of the game is on its way. */
+const KNOCK = 0.7;
+const GIVE_UP = 10;
 /** How far before the sill they stop to knock (m). */
 const BEFORE = 0.3;
 
@@ -73,7 +77,11 @@ export class Indoors {
   /** A key held as they came out goes on meaning "away from the door" until it is let go of. */
   carry: Carry | null = null;
 
-  constructor(private readonly s: Street) {}
+  constructor(
+    private readonly s: Street,
+    /** Is the rooms' part of the game here? (Asked for as they come near a door.) */
+    private readonly ready: () => boolean = () => !!INSIDE.here,
+  ) {}
 
   /** Is the street not the player's to walk in just now? */
   get busy(): boolean {
@@ -97,6 +105,8 @@ export class Indoors {
     }
     if (game.mates.here?.hiding) return s.say('No hiding indoors!');
     this.phase = 'at';
+    this.waited = 0;
+    void INSIDE.load();
     this.door = way;
     s.on('knock');
     const to = {
@@ -171,6 +181,7 @@ export class Indoors {
     }
     walker.led(walker, 0, dt);
     if (this.phase === 'leaving') this.over();
+    else if (this.ask && !this.ready()) this.waitFor(dt);
     else if (this.ask) {
       const { ask } = this;
       this.ask = null;
@@ -180,4 +191,14 @@ export class Indoors {
     }
     return true;
   }
+  /** The rooms are still on their way (a first visit, a slow line): not a word at first, and not for ever. */
+  private waitFor(dt: number): void {
+    const was = this.waited;
+    this.waited += dt;
+    if (was < KNOCK && this.waited >= KNOCK) this.s.say('Knock, knock…');
+    if (this.waited < GIVE_UP) return;
+    this.s.say('Nobody has come to the door yet. Try again soon.');
+    this.over();
+  }
+  private waited = 0;
 }

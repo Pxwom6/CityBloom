@@ -129,9 +129,31 @@ export function streetTests(game: Game) {
       return {
         ...s.self,
         ...{ phase: s.phase, act: s.act, sign: s.sign?.name ?? null, gear: s.gear },
+        ...{
+          indoors: s.indoors.phase,
+          offer: s.offer && { label: s.offer.label, note: s.offer.note ?? null },
+        },
         ...{ cars: near.length, waiting: near.filter((c) => c.waited > 0).length, left: s.left.length },
         view: { yaw: s.view.yaw, pitch: s.view.pitch, distance: s.view.distance, share: s.view.share },
       };
+    },
+    /**
+     * The doors within `reach` of the player that somebody could walk to from the pavement, the nearest first: whose,
+     * where, the way out of each, and a spot `back` metres outside it.
+     */
+    doors(reach = 60, back = 4) {
+      const s = game.street;
+      if (!s) return [];
+      const { x, z } = s.self;
+      return s.place.buildings
+        .flatMap((b) => s.place.doors(b).map((d, door) => ({ b, d, door })))
+        .map(({ b, d, door }) => ({
+          ...{ kind: b.kind, id: b.id, door, name: s.nameOf(b), x: d.x, y: d.y, z: d.z, out: d.out },
+          from: { x: d.x + Math.cos(d.out) * back, z: d.z + Math.sin(d.out) * back },
+          away: Math.hypot(d.x - x, d.z - z),
+        }))
+        .filter((o) => o.away < reach && s.place.floor(o.from.x, o.from.z, o.y + 1.5) !== null)
+        .sort((a, b) => a.away - b.away);
     },
     /** Friends in the street and the game with them, as this page has them; null while there is nobody. */
     mates: () => game.mates.here?.report() ?? null,

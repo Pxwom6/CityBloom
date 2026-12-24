@@ -239,7 +239,8 @@ export class Street implements StreetHost {
       const ask = this.live ? controls.drive() : REST;
       this.braking = ask.brake > 0 && b.v > 0.5;
       b.step(place, ask, dt, (x, z) => roads.onRoad(x, z, 0.4));
-      this.sounds.motor(b.v, ask.go > 0.1);
+      // (Oars have no motor.)
+      this.sounds.motor(this.car.voice.engine ? b.v : null, ask.go > 0.1);
       const quick = Math.abs(b.v);
       if (b.rough && quick > 3 && (this.dust += dt * quick) > 1.6) {
         this.dust = 0;
@@ -732,7 +733,8 @@ export class Street implements StreetHost {
     for (const c of car ? [car, ...this.left] : this.left) {
       c.show(dt, still);
       const b = c.body;
-      blobs?.add(b.x, b.y, b.z, b.heading, b.size.half * 1.12, b.size.wide * 1.25, b.pitch);
+      for (const p of blobs ? b.stands : [])
+        blobs!.add(p.x, p.y, p.z, p.heading, b.size.half * 1.12, b.size.wide * 1.25, p.pitch);
     }
     if (!car || this.hop) {
       this.figure.set(walker.x, walker.y, walker.z, walker.heading, {

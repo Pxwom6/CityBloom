@@ -156,7 +156,7 @@ export const tram: Recipe = {
       b.at([3.98, 3.12, 0.74], () => b.lathe([[0, 0], [0.12, 0], [0.1, 0.09], [0.03, 0.15], [0, 0.16]], 8, '#e0b545'), [-Math.PI / 2, 0, 0]);
     });
   },
-  wheel: (b) => wheel(b, 0.3, 0.14, '#8f969d', 10),
+  wheel: (b) => wheel(b, 0.3, 0.14, '#8f969d'),
   driver: (b, at) => {
     driver(b, at, '#2f6b52', '#23252a');
     ([[0.9, -0.7], [-0.5, 0.7], [-2.9, -0.7], [-3.6, 0.7]] as const).forEach(([x, z], k) => rider(b, [x, 1.56, z], SHIRTS[(k * 2 + 1) % 6]!));
@@ -188,7 +188,7 @@ export const tramMiddle: Recipe = {
         }, [0, turn, 0]);
     });
   },
-  wheel: (b) => wheel(b, 0.3, 0.14, '#8f969d', 10),
+  wheel: (b) => wheel(b, 0.3, 0.14, '#8f969d'),
   driver: (b) => {
     ([[-2.9, -0.7], [-1.9, 0.7], [1.9, -0.7], [2.8, 0.7]] as const).forEach(([x, z], k) => rider(b, [x, 1.56, z], SHIRTS[k + 1]!, k % 2 ? '#a9a39c' : '#2c2320'));
   },

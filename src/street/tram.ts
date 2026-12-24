@@ -161,6 +161,10 @@ export class ToyTram extends ToyCar {
     this.cars.forEach((c, k) => (c.x = -TRAM_CARS[k]!.back));
   }
 
+  override get stands(): readonly TramCar[] {
+    return this.cars;
+  }
+
   /** On to some rails, so far along them. */
   set(rails: Rails, s: number, v = 0): void {
     Object.assign(this, { rails, s, v, lean: 0, dip: 0, wheel: 0 });

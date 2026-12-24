@@ -121,3 +121,42 @@ It is called when the player comes down, is given the `StreetHost`, and returns 
 - **Indoors:** `goIn(buildingId, door)` in `doors.ts`, hidden behind `DOORS_OPEN`.
 
 Nothing here may send a command, write a save or import what draws a menu: a part lives in the street's own late file.
+
+### The garage: everything else on wheels, rails and water
+
+`src/street/garage.ts` is the way in. Eighteen kinds (`GARAGE_KINDS`): wind-up car, holiday car, open-top, pickup, taxi,
+police car, fire engine, ambulance, dustcart, snow plough, parcel van, ice cream van, scooter, bus, tram (and its middle
+car), motor boat, rowing boat. Each has one joke, in the shape itself.
+
+- **Drive one:** `new OwnCar('taxi', recipeOf('taxi').paint ?? theirColour)` and `host.board(car)`. `car.honk()` starts blue
+  lights for six seconds where there are any.
+- **Draw many (friends, a job's cars):** a `Fleet` (`fleet.ts`): `begin(night, time, soft)` each frame, then
+  `add(kind, place, lift, { rolled, steer, call, braking, colour, empty, level })`. Two draw calls a kind near by, one far off.
+- **What it is:** `VEHICLES[kind]`: name for a button, road, rails or water, `voice` (its horn and motor by the names in
+  `docs/plans/street-sounds.md`), `feel` (what differs from `DRIVE`), `view` (where the camera stands). `partsFor(kind)` is
+  one in parts, `wholeOf(kind, 'near' | 'far')` in one piece. Shapes are made when first wanted, and `emptyGarage()` lets go.
+
+| File in `src/street/` | What it is |
+| --- | --- |
+| `chunky.ts`, `garageBits.ts` | The builder (blocks, slices, turned pieces with few triangles) and the bits they share |
+| `garageCars.ts`, `garageVans.ts`, `garageTransport.ts` | The shapes |
+| `garageLook.ts` | The materials: lamps by what they are, wheels turned in the vertex shader |
+| `garageRide.ts`, `long.ts`, `boat.ts`, `tram.ts`, `rails.ts` | How each goes: a long one's tail, a boat's slide and strokes, a tram on its line's rails |
+| `garagePart.ts` | What joins the street: the city's own ones near by, a bus or tram to drive off, a boat by the water |
+
+Decided:
+
+- **The city's own buses, trams and lorries wear these shapes within 130 m** (plain ones past 48 m) and the city's own
+  beyond: the same length and colours, so the change isn't seen. `RoadFlow.near` is the only hook in the city's drawing.
+- **A fire engine at work can't be taken, a bus or a tram that stands can**: its line runs one short (`LoopLines.lend`)
+  until the player leaves it, so the city keeps its picture and its sums.
+- **Calling a car brings the next of fourteen**, open-top first: each call is a surprise, and all of them get seen.
+- **A tram has pedals and no wheel.** It slows itself for bends and for whatever stands on the rails; at the end of a
+  line "Turn round" walks its driver to the other cab.
+- **No red cross on the ambulance** (the emblem is protected by law): two crossed plasters.
+- **A boat comes when deep water is near**, a motor boat and a rowing boat in turn, and lets the player out only where
+  there is a shore or a pier to step on to.
+
+`node scripts/dev/garagesheet.mjs <out.png> [--kinds …] [--views front,side,back,chase,seat] [--night] [--as near|far]`
+draws the sheets, `npx tsx scripts/dev/garagecount.ts` counts triangles, and `scripts/dev/garagecost.mjs` measures a street with
+thirty of them. Test API: `street.drive(kind)`, `street.crowd(n)`.

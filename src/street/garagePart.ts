@@ -59,6 +59,9 @@ export class GaragePart implements StreetPart {
   private readonly trails = new WeakMap<Mover, Trail>();
   private lent: Lent[] = [];
   private stamp = -1;
+  private asleep = true;
+  /** Stood about for a picture or a measurement (`stand`). */
+  private crowd: [GarageKind, Parameters<Fleet['add']>[1], Going][] = [];
   private time = 0;
   /** Where there is water for a boat, and where they stood when it was looked for. */
   private berth: { x: number; z: number; heading: number; away: number } | null = null;
@@ -90,7 +93,7 @@ export class GaragePart implements StreetPart {
     const { frame } = r.renderer.info.render;
     if (frame !== this.stamp) {
       this.stamp = frame;
-      this.fleet.begin(r.vehicleLights.night, this.time, r.calm.soft);
+      this.begin();
     }
     const off = Math.hypot(m.x - self.x, m.z - self.z) - m.half;
     if (off > NEAR.far || (kind !== 'tram' && !CITY[kind])) return false;
@@ -122,6 +125,13 @@ export class GaragePart implements StreetPart {
     return true;
   }
 
+  private begin(): void {
+    const { vehicleLights, calm } = this.street.game.renderer;
+    this.asleep = false;
+    this.fleet.begin(vehicleLights.night, this.time, calm.soft);
+    for (const [kind, at, how] of this.crowd) this.fleet.add(kind, at, 0, how);
+  }
+
   private trail(m: Mover): Trail {
     let t = this.trails.get(m);
     if (!t) this.trails.set(m, (t = { x: m.x, z: m.z, heading: m.heading, v: m.v, rolled: 0, steer: 0 }));
@@ -139,6 +149,9 @@ export class GaragePart implements StreetPart {
 
   frame(dt: number): void {
     this.time += dt;
+    // (The city has none of them, not one: then nobody has asked, and nothing is left standing about.)
+    if (this.asleep) this.begin();
+    this.asleep = true;
     const { car, game } = this.street;
     for (const l of [...this.lent]) {
       if (!l.car.group.parent) {
@@ -342,6 +355,31 @@ export class GaragePart implements StreetPart {
     }
     const at = this.water();
     return at && { label: 'Boat', away: at.away, go: () => this.launch(at) };
+  }
+
+  /** For tests and pictures: the player at the wheel of one, here (a tram: the city's nearest). */
+  bring(kind: GarageKind, at?: { x: number; z: number; heading: number }): boolean {
+    const { street } = this;
+    const { self, game, place } = street;
+    if (VEHICLES[kind].on === 'rails') {
+      const lines = game.renderer.railVehicles.trams;
+      const all = lines.loops.flatMap((l) => l.movers).filter((m) => !m.gone && !m.join?.flip);
+      const far = (m: Mover) => Math.hypot(m.x - self.x, m.z - self.z);
+      const m = all.sort((a, b) => far(a) - far(b))[0];
+      if (m) this.takeOut(m, 'tram', lines);
+      return !!m;
+    }
+    const { x, z, heading } = at ?? self;
+    const car = new OwnCar(kind, recipeOf(kind).paint ?? self.colours.cap);
+    place.look(x, z);
+    car.body.put(place, x, z, self.y + 3, heading);
+    street.board(car);
+    return true;
+  }
+
+  /** For pictures and measurements: these stand about too, whoever else is there. */
+  stand(who: typeof this.crowd): void {
+    this.crowd = who;
   }
 
   dispose(): void {

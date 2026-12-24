@@ -132,6 +132,11 @@ export class ToyCar {
     this.settle(place, 1);
   }
 
+  /** What of it stands on the ground: itself, or each of a tram's cars. */
+  get stands(): readonly { x: number; y: number; z: number; heading: number; pitch: number }[] {
+    return [this];
+  }
+
   /** How sharply it turns now (radians a second) with the wheel all the way over. */
   turnRate(v = Math.abs(this.v)): number {
     return v < 0.01 ? 0 : Math.min(v / this.feel.tight, this.feel.grip / v);

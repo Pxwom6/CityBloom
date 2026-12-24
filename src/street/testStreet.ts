@@ -1,5 +1,7 @@
 import { Vector3 } from 'three';
 import type { Game } from '../game';
+import type { GarageKind } from './garage';
+import type { GaragePart } from './garagePart';
 import { along, tour, type TourPoint } from './tour';
 
 /** A tour of the streets with the camera behind an unseen walker, timed frame by frame (`scripts/dev/streetprobe.mjs`). */
@@ -49,6 +51,7 @@ export function streetTests(game: Game) {
     for (const p of [c.goal, c.current])
       Object.assign(p, { x: a.x, z: a.z, distance: 14, yaw: h + Math.PI, tilt: 0 });
   };
+  const garage = () => game.street?.parts.find((p): p is GaragePart => 'bring' in p);
   return {
     /** Down into the street, as the tool bar's button and a tap would (`Game.goDown`). */
     goDown: (at: { x: number; z: number; car?: number }) => game.goDown(at),
@@ -59,7 +62,7 @@ export function streetTests(game: Game) {
       const near = game.renderer.traffic.cars.filter((c) => Math.hypot(c.x - s.self.x, c.z - s.self.z) < 60);
       return {
         ...s.self,
-        ...{ phase: s.phase, act: s.act, sign: s.sign?.name ?? null, gear: s.gear },
+        ...{ phase: s.phase, act: s.act, offer: s.offer?.label ?? null, sign: s.sign?.name ?? null, gear: s.gear },
         ...{ cars: near.length, waiting: near.filter((c) => c.waited > 0).length, left: s.left.length },
         view: { yaw: s.view.yaw, pitch: s.view.pitch, distance: s.view.distance, share: s.view.share },
       };
@@ -72,6 +75,23 @@ export function streetTests(game: Game) {
       const ok = s.walker.put(s.place, x, z, game.world.ground.h(x, z) + 6, heading);
       s.view.set(s.walker, false);
       return ok;
+    },
+    /** At the wheel of one of the garage's (`garagePart.ts`), where they are or elsewhere. */
+    drive(kind: GarageKind, at?: { x: number; z: number; heading: number }): boolean {
+      return garage()?.bring(kind, at) ?? false;
+    },
+    /** `n` of the garage's stand along the lanes round the player, `level` near or far (0: none), for a measurement. */
+    crowd(n: number, level: 'near' | 'far' = 'near', kinds: GarageKind[] = ['taxi', 'police', 'fire', 'garbage', 'bus']) {
+      const s = game.street;
+      if (!s) return;
+      const { x, z } = s.self;
+      const path = tour(game.world, { seed: 5, length: n * 14 + 40, by: 'lane', at: { x, z } });
+      garage()?.stand(
+        [...Array(n).keys()].map((k) => {
+          const p = along(path, 12 + k * 14);
+          return [kinds[k % kinds.length]!, { ...p, pitch: 0 }, { level }];
+        }),
+      );
     },
     /** Where a tour starts: a spot on a pavement, `m` metres along it. */
     spot(seed: number, m = 0, by: 'foot' | 'lane' = 'foot') {

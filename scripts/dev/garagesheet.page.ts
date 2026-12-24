@@ -122,7 +122,7 @@ function made(kind: CarModel, as: NonNullable<Ask['as']>, night: boolean, call: 
   solid.castShadow = true;
   g.add(solid);
   if (w.glass) {
-    const pane = new InstancedMesh(w.glass, windowMaterial(), 1);
+    const pane = new InstancedMesh(w.glass, windowMaterial(glow), 1);
     pane.setMatrixAt(0, new Matrix4());
     pane.renderOrder = 4;
     g.add(pane);

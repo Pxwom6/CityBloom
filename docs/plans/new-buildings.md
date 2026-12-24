@@ -645,7 +645,7 @@ file carries it too (`extras.turn`), and a stranger's file is read number by num
 **Turned in the vertex shader** (`src/render/turning.ts`). A vertex is 28 bytes as before: the fourth number of its
 colour packs a window's frame, and stood empty everywhere else, so there it says which row of a table the vertex goes
 by. A row is an axle, a speed and a start (48 bytes, one for each thing that turns in the city); four clocks are all
-that is sent each frame. Shadows turn with what casts them. Near, far and skyline all turn.
+that is sent each frame. Shadows turn with what casts them. Near and far turn, and from the skyline what is big.
 
 - **No draw call more.** Blocks of buildings where nothing turns wear the material they always did.
 - **By the display clock.** Paused, it stands, and a still scene goes on at 10 (or 5) frames a second. At 3× wheels go 1.4 times as fast,
@@ -659,7 +659,24 @@ that is sent each frame. Shadows turn with what casts them. Near, far and skylin
   a city building while damaged, flooded, being built or without a road. A flag flies whatever becomes of its house.
 - The builder turns its pieces at 24 pictures a second for half a minute after the last touch, then rests.
 
-**What it costs** is still to be measured on a quiet machine.
+**What it costs**, in the 100,000-people city (2,158 buildings, 317 with something that turns, 467 parts), each view drawn
+over and over with the parts turning and with them standing (`__game.turnsCost(400)`: the page's own work, and until the
+picture is done; the Mac was never quite quiet, so a per cent either way means nothing):
+
+| | Blocks with something that turns | The page's work | The whole picture |
+| --- | --- | --- | --- |
+| Phone, whole city | 12 of 29 | +0.5 % | +1.3 to 2.0 % |
+| Phone, city | 20 of 59 | +0.5 % | +0.4 % |
+| Phone, street | 27 of 79 | +0.2 to 1.0 % | +2.1 to 2.6 % (0.06 ms) |
+| High, whole city | 12 of 29 | -1.1 % | +1.3 % |
+| High, city | 55 of 177 | +3.4 % (0.05 ms) | +1.0 % |
+| High, street | 56 of 190 | +3.0 % (0.03 ms) | +0.5 % |
+
+- Memory: 28 bytes a vertex still; the table is 98 KB, room for 2,048 parts, and grows by doubling. No draw call and no
+  triangle more.
+- With every flag turning on the skyline too, 22 of the whole city's 29 blocks had something in them and it cost 2 to 4 %. So from
+  there only what reaches over 5.25 m from its axle goes on (great wheel, turbine, pumps, carousel), and clock hands, which must not
+  tell another time from afar.
 
 **What stands still, and why.** The giant record (cut flat by the shop's roof), the jukebox's and turntable's records (round and plain:
 nobody could tell), the giant drone and the airship (parked), the bell, the claws, dials and gauges. The page

@@ -15,6 +15,7 @@ import type { SimState } from './state';
 import { rivalAllies } from './systems/war';
 import { repairFestivals } from './systems/festivals';
 import { repairShore } from './systems/waterLeisure';
+import { repairSilly } from './systems/silly';
 import type { Personality } from '../data/war';
 
 /** Bump when the saved state shape changes, and add a migration from the previous version. */
@@ -414,6 +415,7 @@ function repairState(state: SimState): void {
     if (shore) state.shore = shore;
     else delete state.shore;
   }
+  repairSilly(state);
 }
 
 export function stateToCanonicalJson(state: SimState): string {

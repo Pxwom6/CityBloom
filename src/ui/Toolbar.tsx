@@ -62,6 +62,8 @@ import {
   IconTornado,
   IconWaves,
   IconMeteor,
+  IconSaucer,
+  IconDuck,
   IconLandmark,
   IconCrate,
   IconOneWay,
@@ -1147,7 +1149,14 @@ export function ToolQuestionCard() {
   );
 }
 
-const DISASTER_ICONS = { earthquake: IconQuake, tornado: IconTornado, flood: IconWaves, meteor: IconMeteor };
+const DISASTER_ICONS = {
+  earthquake: IconQuake,
+  tornado: IconTornado,
+  flood: IconWaves,
+  meteor: IconMeteor,
+  ufo: IconSaucer,
+  duck: IconDuck,
+};
 
 /** Pick a disaster to aim, and switch random disasters on or off. */
 function DisastersMenu({ onClose }: { onClose: () => void }) {

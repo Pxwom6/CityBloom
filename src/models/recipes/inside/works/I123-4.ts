@@ -622,6 +622,81 @@ export const cat = piece({
   },
 });
 
+/** Iron filings, and a man who could never make up his mind about his beard. */
+export const barber = piece({
+  id: 'in_i123_4_barber',
+  name: 'Magnet barber',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'own',
+  params: { skin: skin('sunflower', 'Board') },
+  build(o, m) {
+    m.solid(-0.85, 0.85, -0.2, 0.32, 2.1);
+    m.part(
+      'larch',
+      (t) => {
+        for (const s of SIDES) rod(t, v(s * 0.55, 0, -0.14), v(s * 0.42, 1.2, 0.04), 0.045, 6);
+        rod(t, v(0, 0, 0.32), v(0, 1.3, 0.08), 0.045, 6);
+      },
+      satin,
+    );
+    m.part(o.skin, (t) => soft(t, -0.85, 0.85, 0.42, 2.14, -0.03, 0.06, 0.03), shiny);
+    m.part('ivory', (t) => slab(t, 0, 0.52, -0.036, 1.5, 1.52, 0.012), satin);
+    // The man himself, as bald as an egg to begin with.
+    m.part(
+      '#f0b98d',
+      (t) => {
+        board(t, round(24, 0.42, 0, 1.26, 1.1), -0.06, 0.02);
+        for (const s of SIDES) board(t, round(10, 0.09, s * 0.44, 1.26), -0.058, 0.016);
+      },
+      { casts: false },
+    );
+    m.part(
+      'ink',
+      (t) => {
+        for (const s of SIDES) plate(t, s * 0.15, 1.36, -0.062, 0.05, 0.012, 10);
+        pipe(t, [v(-0.12, 1.06, -0.075), v(0, 1.01, -0.075), v(0.12, 1.06, -0.075)], 0.016, 4);
+      },
+      { casts: false },
+    );
+    m.part('coral', (t) => ball(t, 0, 1.22, -0.08, 0.075, 1, 9, 5), satin);
+    m.toy(
+      {
+        name: 'magnet barber',
+        sound: 'scratch',
+        says: [
+          'Beard… fringe. Beard… fringe. Sir? SIR?',
+          'A little off the top. And on to the bottom.',
+          'He was after a moustache. We got carried away.',
+        ],
+      },
+      () =>
+        m.move({ k: 'open', way: [0, 0.8, 0] }, () => {
+          const at = (i: number) => {
+            const a = 3.35 + ((i * 0.618) % 1) * 2.75;
+            const r = 0.27 + ((i * 0.37) % 1) * 0.24;
+            return [cos(a) * r, 1.2 + sin(a) * r * 1.05, a] as const;
+          };
+          m.part(
+            'coal',
+            (t) => {
+              for (let i = 0; i < 74; i++) {
+                const [x, y, a] = at(i);
+                const k = a + ((i % 5) - 2) * 0.22;
+                rod(t, v(x, y, -0.075), v(x + cos(k) * 0.11, y + sin(k) * 0.11, -0.1), 0.016, 3);
+              }
+            },
+            { gloss: 0.6, casts: false },
+          );
+          // The comb is a magnet.
+          m.at({ at: [0.02, 0.62, -0.13], tip: 180 }, () =>
+            m.at({ at: [0, -0.06, 0] }, () => shoe(m, 'tomato', 0.34, 0.32, 0.055)),
+          );
+        }),
+    );
+  },
+});
+
 /** He only came in to ask the way. */
 export const knight = piece({
   id: 'in_i123_4_knight',
@@ -755,6 +830,7 @@ const room: RoomRecipe = {
     { p: 'in_i123_4_fridge', wall: ['back', 3.0] },
     { p: 'in_i123_4_compass', at: [-3.0, 0, -0.9] },
     { p: 'in_i123_4_carts', at: [3.0, 0, -1.7] },
+    { p: 'in_i123_4_barber', at: [-4.7, 0, 1.25], deg: -42 },
     { p: 'in_i123_4_cat', at: [4.5, 0, 1.4], deg: 30 },
     { p: 'in_pallet', at: [4.9, 0, -0.1], deg: 70, o: { n: 2, of: 'tins' } },
     { p: 'in_i123_4_knight', at: [-0.75, 0, -1.1], deg: 4 },

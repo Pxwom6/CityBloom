@@ -21,6 +21,7 @@ import {
   around,
   beltOf,
   chip,
+  flat,
   lit,
   plate,
   rod,
@@ -404,6 +405,56 @@ export const wavers = piece({
   },
 });
 
+/** Ten minutes, twice a day. They are four hours old. */
+export const playtime = piece({
+  id: 'in_i122_playtime',
+  name: 'Playtime',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'none',
+  params: { n: count('How many', 4, 3, 6) },
+  build(o, m) {
+    m.part('sunflower', (t) => hoop(t, 0, 0.022, 0, 1.15, 0.035, 30, 4), flat);
+    // They are going round the oil. They get some after.
+    m.part('teal', (t) => drum(t, 0, 0, 0, 0.36, 0.2, 14, 0.02), shiny);
+    m.part(
+      'snow',
+      (t) => {
+        drum(t, 0, 0, 0.1, 0.25, 0.204, 14, 0);
+        drum(t, 0.06, 0, 0.36, 0.44, 0.05, 8, 0.01);
+      },
+      satin,
+    );
+    m.solidRound(0, 0, 0.2, 0.45);
+    m.toy(
+      {
+        name: 'playtime',
+        on: true,
+        sound: 'musicbox',
+        says: [
+          'Ring-a-ring o’ rivets…',
+          '…A-tishoo, a-tishoo, we all REBOOT!',
+          'They’re four hours old. They grow up so fast.',
+        ],
+      },
+      () =>
+        m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0], rate: 0.12 }, () => {
+          for (let i = 0; i < o.n; i++)
+            m.at({ deg: (i * 360) / o.n }, () =>
+              m.move({ k: 'bob', way: [0, 0.13, 0], every: 0.62, phase: (i % 2) * 0.5 }, () =>
+                m.at({ at: [0, 0, 0.82], scale: 0.82 }, () =>
+                  robot(m, ['coral', 'lagoon', 'sunflower', 'plum', 'meadow', 'tomato'][i]!, {
+                    eyes: 'neongreen',
+                    arms: (s) => m.at({ tip: s * 82, lean: 12 }, () => claw(m, 0.3)),
+                  }),
+                ),
+              ),
+            );
+        }),
+    );
+  },
+});
+
 /** It has left lifting. It does flowers now. */
 export const gardener = piece({
   id: 'in_i122_gardener',
@@ -747,8 +798,9 @@ const room: RoomRecipe = {
     { p: 'in_i122_heads', at: [-3.6, 0, 2.55] },
     { p: 'in_i122_wavers', at: [5.65, 0, 0.35], deg: 90, o: { n: 6 } },
     { p: 'in_i122_hearts', wall: ['back', -3.9, 1.3] },
-    { p: 'in_i122_gardener', at: [3.0, 0, -2.2], deg: 16 },
-    { p: 'in_i122_dog', at: [-2.1, 0, -1.5] },
+    { p: 'in_i122_playtime', at: [0.75, 0, -1.35] },
+    { p: 'in_i122_gardener', at: [3.4, 0, -2.2], deg: 16 },
+    { p: 'in_i122_dog', at: [-2.4, 0, -1.5] },
     { p: 'in_desk', at: [-4.9, 0, -0.5], deg: 62, o: { on: 'plans', skin: 'three', seat: 'one' } },
     { p: 'in_w2_lunch', at: [-4.6, 0, -2.5], deg: -14, o: { skin: 'three' } },
     { p: 'in_w2_lamp', at: [-3.0, 0, 0.4], o: { drop: 0.9, skin: 'marigold' } },

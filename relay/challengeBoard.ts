@@ -543,15 +543,21 @@ export class ChallengeBoard extends LazyTables {
     return true;
   }
 
-  /** The owner pins a hand-made challenge for a week (or takes the pin away: null). */
+  /**
+   * The owner pins a hand-made challenge for a week (or takes the pin away: null), until it has scores: they
+   * were played on the challenge as it is, and pages checking them on another would throw them all off.
+   */
   setPin(week: number, raw: unknown): { ok: boolean; why?: string } {
     if (!Number.isInteger(week) || week < 0 || week > 100_000) return { ok: false, why: 'Not a week' };
-    if (raw === null) {
+    const def = raw === null ? null : cleanChallengeDef(raw, week);
+    if (raw !== null && !def) return { ok: false, why: 'That isn’t a challenge the game can play' };
+    if (JSON.stringify(def) === JSON.stringify(this.pin(week))) return { ok: true };
+    if (this.top(week))
+      return { ok: false, why: 'That week has scores already, so its challenge stays: change next week’s' };
+    if (!def) {
       this.write('DELETE FROM pins WHERE week = ?', week);
       return { ok: true };
     }
-    const def = cleanChallengeDef(raw, week);
-    if (!def) return { ok: false, why: 'That isn’t a challenge the game can play' };
     this.write(
       'INSERT INTO pins (week, def) VALUES (?, ?) ON CONFLICT (week) DO UPDATE SET def = excluded.def',
       week,

@@ -239,6 +239,22 @@ describe('M44 the weekly challenge board', () => {
     expect(b.board(47, null).total).toBe(1);
   });
 
+  it('leaves a week’s challenge as it is once it has scores, which were played on it', async () => {
+    const b = await boardAt();
+    const pin = { ...challengeFor(46), name: 'The owner’s special', months: 24 };
+    expect(b.setPin(46, pin)).toEqual({ ok: true });
+    expect(b.post(score({ end: 20_000 }), 'q1', T)).toMatchObject({ ok: true });
+    const stays = { ok: false, why: expect.stringContaining('has scores already') as string };
+    expect(b.setPin(46, { ...pin, months: 12 })).toEqual(stays);
+    expect(b.setPin(46, null)).toEqual(stays);
+    expect(b.challenge(46)).toMatchObject({ name: 'The owner’s special', months: 24, pinned: true });
+    // (The same one again is no change, and next week has no scores.)
+    expect(b.setPin(46, b.pin(46))).toEqual({ ok: true });
+    expect(b.setPin(47, { ...pin, week: 47 })).toEqual({ ok: true });
+    expect(b.setPin(47, null)).toEqual({ ok: true });
+    expect(b.pin(47)).toBeNull();
+  });
+
   it('serves the board over HTTP, and the owner’s area only with the key', async () => {
     const b = await boardAt();
     const cur = await challengeHttp(req('GET', '/challenge/current'), b, KEY, T);
@@ -294,19 +310,19 @@ describe('M44 the weekly challenge board', () => {
       why: 'That name can’t go on the board: choose another',
     });
     // A pin replaces the week's challenge (checked as any challenge is).
-    const pin = { ...challengeFor(46), name: 'The owner’s special', months: 24 };
+    const pin = { ...challengeFor(47), name: 'The owner’s special', months: 24 };
     expect(
       await challengeHttp(
-        req('POST', '/owner/challenge/pin', { key: KEY, body: { week: 46, def: pin } }),
+        req('POST', '/owner/challenge/pin', { key: KEY, body: { week: 47, def: pin } }),
         b,
         KEY,
         T,
       ),
     ).toMatchObject({ status: 200 });
-    expect(b.challenge(46)).toMatchObject({ name: 'The owner’s special', months: 24, pinned: true });
+    expect(b.challenge(47)).toMatchObject({ name: 'The owner’s special', months: 24, pinned: true });
     expect(
       await challengeHttp(
-        req('POST', '/owner/challenge/pin', { key: KEY, body: { week: 46, def: { name: 'broken' } } }),
+        req('POST', '/owner/challenge/pin', { key: KEY, body: { week: 47, def: { name: 'broken' } } }),
         b,
         KEY,
         T,
